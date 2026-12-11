@@ -17,7 +17,8 @@ import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
-import PartCard, { partCardGrid } from '../components/PartCard';
+import PartCard from '../components/PartCard';
+import TvCardGrid from '../components/TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (UI §6.31.1)
 import usePartImages from '../utils/usePartImages';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
@@ -202,7 +203,7 @@ export default function StoreMonitor({ mat = null }) {
           ✅ {tr("ไม่พบความผิดปกติ — สต๊อกอยู่ในเกณฑ์ min/max และรอบส่งปกติ")}
         </div>
       ) : (
-        <div style={partCardGrid()}>
+        <TvCardGrid dataKey={`mon|${shown.length}`}>
           {shown.map((f, i) => {
             const red = f.kind === 'shortage';
             const tone = red ? 'var(--red)' : 'var(--amber)';
@@ -223,7 +224,7 @@ export default function StoreMonitor({ mat = null }) {
                 alert={blink} />
             );
           })}
-        </div>
+        </TvCardGrid>
       )}
 
       <InfoMore label={tr('แหล่งข้อมูลและขอบเขต')} size={11.5} style={{ marginTop: 16 }}>

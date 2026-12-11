@@ -340,6 +340,27 @@ export default function PMCheckData({ mode = 'pm' }) {
     setSelectedJig(jigs.find(j => j.id === equipParam) ?? null)
   }, [equipParam, jigs])
 
+  /* 🔗 ลิงก์ลึก `?insp=<id>` (11/12 · utils/inspLink.js) — มาจาก popup วันในแผน PM / สรุปรายเดือน
+     เปิดประวัติใบนั้นทันทีหลังเลือกเครื่องแล้ว (ไม่ต้องไล่หาเครื่อง→แท็บประวัติเอง)
+     · ใบต้องเป็นของเครื่องที่เลือก (`jig_id`) — ไม่ตรง/หาไม่เจอ = บอกบนจอ ห้ามเปิดใบผิดเครื่องเงียบๆ
+     · ใช้ HistoryModal ตัวเดิม ⇒ ปุ่มอนุมัติ/แก้ไขคิดสิทธิ์ที่หน้านี้เหมือนกดจากแท็บประวัติ
+     · เปิดแล้วล้าง `insp` ออกจาก URL กันปิดแล้วเด้งเปิดซ้ำ */
+  const inspParam = searchParams.get('insp')
+  const selJigId = selectedJig?.id ?? null
+  useEffect(() => {
+    if (!inspParam || !selJigId || selJigId !== equipParam) return
+    let alive = true
+    supabaseDR.from('inspections').select('*').eq('id', inspParam).maybeSingle().then(({ data, error }) => {
+      if (!alive) return
+      setParams({ insp: null })
+      if (error) { toast.error(`${tr('เปิดใบตรวจไม่สำเร็จ')}: ${error.message}`); return }
+      if (!data || data.jig_id !== selJigId) { toast.error(tr('ไม่พบใบตรวจนี้ในเครื่องที่เลือก — ดูในแท็บประวัติแทน')); setTab('history'); return }
+      setTab('history')
+      setViewInspection(data)
+    })
+    return () => { alive = false }
+  }, [inspParam, selJigId, equipParam]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // คง line filter (?line=) ไว้ตอนเลือกเครื่อง — มาจากปุ่ม "ไปหน้าตรวจ" ของ Daily PM รายไลน์
   const lineFilter = searchParams.get('line')
   /* ⚠️ ทุกตัวต้อง merge param เดิม — เขียน setSearchParams({...}) ตรงๆ จะล้าง ?tab= ของ PmHub

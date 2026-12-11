@@ -27,7 +27,8 @@ import { shipDueDate } from '../utils/pullSignal';
 import { orderShipToRows } from '../utils/shipToOrder'; // ลำดับแถวลูกค้าล็อกตามทะเบียน (24/10)
 import { buildEsmartManaged, isEsmartPlanRow } from '../utils/shipPlan'; // แผน 862 รอ e-SMART ≠ order เลยเวลา (27/10)
 import { fetchAllPages } from '../utils/fetchByIds';
-import PartCard, { partCardGrid } from '../components/PartCard';   // 🃏 การ์ดมาตรฐานเดียวกับสโตร์ (UI §6.23)
+import PartCard from '../components/PartCard';
+import TvCardGrid from '../components/TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (11/12)   // 🃏 การ์ดมาตรฐานเดียวกับสโตร์ (UI §6.23)
 import usePartImages from '../utils/usePartImages';
 import { tr, dateLocale } from '../utils/i18n';
 import { storeBtn } from '../utils/storeUi'; // วันงาน + รอบ → due_date ตามปฏิทิน (16/10)
@@ -1022,7 +1023,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
           </FilterBar>
           {/* 🃏 การ์ดรอบส่ง = `<PartCard>` มาตรฐานเดียวกับสโตร์ (28/10 · user: "การ์ดของหน้าจัดส่งยังไม่เห็นมีรูปแบบการ์ดของสโตร์")
               รูปชิ้นงาน + Part No. → ชื่องาน → MAT (UI §6.21-6.23) · สีสถานะอยู่ที่แถบซ้าย + ป้ายเท่านั้น */}
-          <div style={partCardGrid()}>
+          <TvCardGrid dataKey={`${cardFilter}|${sortMode}|${orders.length}`}>
             {cardsSorted.filter(o =>
               cardFilter === 'all' ? true
               : cardFilter === 'shipped' ? o.status === 'shipped'
@@ -1094,7 +1095,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                 </div>
               );
             })}
-          </div>
+          </TvCardGrid>
         </>
       )}
     </div>

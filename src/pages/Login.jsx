@@ -30,6 +30,14 @@ export default function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setError(null);
+    /* ✍️ ตรวจ "รูปแบบ" ชื่อผู้ใช้ก่อนส่ง (2026-12-11 · คำสั่ง user) — ไม่ถาม DB เลย
+       ⇒ ไม่ใช่ช่องเดาบัญชี (login-no-email-oracle ยังคงอยู่) · บัญชีทุกตัวในระบบมีรูป x@y ไม่มีเว้นวรรค
+       ⇒ พิมพ์ผิดรูป = "ไม่มีชื่อผู้ใช้นี้" แน่นอน · รูปถูกแต่ไม่มีบัญชี/รหัสผิด = ยังขึ้นข้อความรวมเหมือนเดิม */
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) {
+      setError('❌ ' + tr('ไม่มีชื่อผู้ใช้นี้ — ต้องพิมพ์เต็มรวมส่วนหลัง @ (เช่น somchai.abc@jig) และห้ามมีเว้นวรรค'));
+      return;
+    }
+    if (!password) { setError('❌ ' + tr('กรุณากรอกรหัสผ่าน')); return; }   // noValidate ปิด `required` ของเบราว์เซอร์ไปด้วย
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (!error) { setLoading(false); navigate(next); return; }
@@ -108,7 +116,7 @@ export default function Login() {
 
         <div style={{ height: 1, background: 'var(--border)', marginBottom: 24 }} />
 
-        <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleLogin} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
             <label style={{
               display: 'block', fontSize: 11, fontWeight: 700,

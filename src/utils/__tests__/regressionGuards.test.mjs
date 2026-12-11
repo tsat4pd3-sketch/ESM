@@ -14512,3 +14512,23 @@ test('🛡️ filter-bar-hide-tv-only — กฎซ่อนแถบกรอ�
   assert.deepEqual(bad, [], '\n\n❌ src/index.css ซ่อนแถบกรอง/ช่องค้นหาแบบไม่มีเงื่อนไข: ' + bad.join(' · ') + '\n'
     + '   แก้: ผูก selector กับบริบท เช่น `body.esm-tv-shell .filter-bar` — แทรกกฎใหม่อย่าผ่ากลาง selector เดิม\n');
 });
+
+test('🛡️ part-card-grid-via-tv — กริดการ์ด PartCard ต้องผ่าน <TvCardGrid> (จอ TV ขยาย + หมุนหน้า)', () => {
+  /* 11/12 คำสั่ง user "ใส่ทุกหน้าเลย" — กริดที่เขียน `partCardGrid()` เองในหน้า = จอ TV ได้การ์ดเล็ก 5 คอลัมน์
+     ไม่หมุนหน้า ⇒ ใช้ของกลาง `src/components/TvCardGrid.jsx` (UI §6.31.1) · เจ้าของ partCardGrid มีแค่ 2 ไฟล์นี้ */
+  /* StoreWaitCards = คอลัมน์ข้างใน Andon board (`MtnAndonBoard`) ที่อยู่ใน `TvFitBox` (ย่อ/ขยายเองให้พอดีจอ)
+     ⇒ การ์ด ×1.8 + ตัวหมุนหน้าซ้อนในกล่องที่ transform อยู่ = เลย์เอาต์ Andon พัง · ยกเว้นโดยตั้งใจ */
+  const allow = new Set(['src/components/PartCard.jsx', 'src/components/TvCardGrid.jsx', 'src/components/StoreWaitCards.jsx']);
+  const bad = [];
+  const walk = (d) => {
+    for (const n of readdirSync(join(ROOT, d))) {
+      const rel = `${d}/${n}`;
+      if (statSync(join(ROOT, rel)).isDirectory()) { if (n !== '__tests__') walk(rel); continue; }
+      if (!/\.(jsx|js)$/.test(n) || allow.has(rel)) continue;
+      const src = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+      if (/partCardGrid\(/.test(src)) bad.push(rel);
+    }
+  };
+  walk('src');
+  if (bad.length) assert.fail(`กริดการ์ดเขียน partCardGrid() เอง — ใช้ <TvCardGrid> แทน (UI §6.31.1):\n  ${bad.join('\n  ')}`);
+});

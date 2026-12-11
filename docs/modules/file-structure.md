@@ -46,8 +46,9 @@ supabase/
 └── functions/         # 11 ตัว (ซอร์สอยู่ใน repo ครบ) — รายชื่อ/กติการายตัว ดู docs/modules/edge-functions.md
                        #   ที่ต้องรู้ข้าม session: create-user/delete-user/reset-user-password = admin-only
                        #   (กันลบตัวเอง/ลบ admin · validate role กับ enum ผ่าน RPC get_user_roles ห้าม hardcode)
-                       #   · หน้า Login แยก "ไม่พบบัญชี" vs "รหัสผิด" ผ่าน RPC login_email_exists
-                       #     (anon เรียกได้ — enumeration trade-off ที่ตั้งใจ ดู migration 20260714)
+                       #   · หน้า Login **ไม่แยก** "ไม่พบบัญชี" vs "รหัสผิด" (RPC login_email_exists ถอด 12/10 ·
+                       #     ด่าน login-no-email-oracle) · 11/12 เพิ่มตรวจ "รูปแบบ" x@y ไม่มีเว้นวรรค ฝั่งจอ
+                       #     (ไม่ถาม DB) ⇒ ผิดรูป = "ไม่มีชื่อผู้ใช้นี้" · รูปถูกแต่ล้ม = ข้อความรวมเหมือนเดิม
 
 docs/                  # บังคับอ่าน: ENGINEERING-PRINCIPLES.md (ทุกงาน) · UI-CONVENTIONS.md (งาน UI) ·
                        #   PERMISSIONS-DESIGN.md (สิทธิ์/role) · OBEYA-KPI-SOURCES.md (ก่อนแตะ KPI)
@@ -62,6 +63,7 @@ docs/                  # บังคับอ่าน: ENGINEERING-PRINCIPLES.
                        #       มอบอำนาจ/เอา flow เดิมเข้า) ยังห้ามหยิบเองจนกว่า user สั่ง · ตาราง wf_* ต้องอยู่ Main
                        #     MARKETING-QNEX-DESIGN (ต้นน้ำ Marketing → NM → โรงงาน · ตาราง mkt_* ต้องอยู่ Main ·
                        #       ชุดตัวอย่าง FORD มีราคา/PO — อยู่นอก git · flowchart ของ Marketing อยู่ docs/marketing/)
+                       #     GROUP-ADMIN-DESIGN (11/12 · ชั้นผู้ดูแล + ค่าตั้งต่อบริษัท บน INET เท่านั้น — รอ user เคาะ D1–D6 ก่อน)
                        #   ⚠️ ไฟล์ *-DESIGN.md ที่ "ทำแล้ว" = เหตุผลเบื้องหลัง · ของจริงอยู่ docs/modules/
 ```
 

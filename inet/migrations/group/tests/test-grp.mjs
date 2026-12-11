@@ -135,7 +135,7 @@ create trigger t_audit after insert on public.four_m_logs for each row execute f
 grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
 `);
 
-const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql', '20261210f_grp_no_telegram_main.sql', '20261210g_grp_plant_pkey_both.sql'];
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql', '20261210f_grp_no_telegram_main.sql', '20261210g_grp_plant_pkey_both.sql', '20261211a_grp_org_tree_scope_main.sql'];
 for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
@@ -384,6 +384,40 @@ ok((await as('B', () => q(`delete from storage.objects where name = 'p5/b.jpg' r
   && (await q(`select count(*) n from grp.storage_object_plant`))[0].n == 0, '10e: B ลบไฟล์ตัวเองได้ · ทะเบียนหายตาม');
 for (let i = 0; i < 2; i++) await db.exec(load('20261210e_grp_storage_plant_both.sql', 'thai_summit_esm'));
 ok((await q(`select count(*) n from pg_policies where schemaname = 'storage' and policyname like 'grp_plant_%'`))[0].n == 3, '10e รันซ้ำได้ (ด่าน 3 ตัว)');
+// ── ขั้น C (20261211a): ผังเห็นเฉพาะกิ่งโรงงานของตัวเอง + สายหัว ──
+await db.exec(`insert into public.org_nodes values
+ ('c0000000-0000-4000-8000-000000009000','spg','SPG-X','a0000000-0000-4000-8000-000000000001',true),
+ ('c0000000-0000-4000-8000-000000009100','company','CX','c0000000-0000-4000-8000-000000009000',true),
+ ('c0000000-0000-4000-8000-000000009140','plant','P9','c0000000-0000-4000-8000-000000009100',true),
+ ('c0000000-0000-4000-8000-000000009141','section','QA','c0000000-0000-4000-8000-000000009140',true),
+ ('b0000000-0000-4000-8000-000000000043','section','QA','${P4}',true),
+ ('b0000000-0000-4000-8000-000000000053','section','QA','${P5}',true)`);
+{
+  const names = async (k) => (await as(k, () => q(`select name from public.org_nodes order by name`))).map((r) => r.name);
+  const secQA = async (k) => (await as(k, () => q(`select id from public.org_nodes where kind='section' and name='QA'`))).map((r) => r.id);
+  const nA = await names('A'), nB = await names('B'), nD = await names('D');
+  ok(['TSG', 'AMF', 'TSAT', 'P4', 'QA-P4', 'QA-P4-team'].every((x) => nA.includes(x)) && !nA.includes('P5') && !nA.includes('QA-P5') && !nA.includes('P9') && !nA.includes('SPG-X'),
+    'C: A (P4) เห็นกิ่ง P4 + สายหัว TSG/AMF/TSAT · ไม่เห็น P5/P9 ' + JSON.stringify(nA));
+  ok(nB.includes('P5') && nB.includes('QA-P5') && nB.includes('TSAT') && !nB.includes('P4') && !nB.includes('QA-P4'), 'C: B (P5) เห็นกิ่ง P5 + สายหัว · ไม่เห็น P4');
+  ok(nD.includes('P4') && nD.includes('P5') && nD.includes('QA-P4') && nD.includes('QA-P5') && !nD.includes('P9') && !nD.includes('CX'),
+    'C: D (director AMF) เห็นทุกโรงงานใต้ AMF · ไม่เห็นบริษัทใต้ SPG อื่น');
+  ok((await names('M')).length === 0, 'C: M (ไม่ผูกโหนด) ไม่เห็นผัง');
+  ok((await secQA('A')).join() === 'b0000000-0000-4000-8000-000000000043', 'C: ชื่อ "QA" ซ้ำ 3 โรงงาน → A หาเจอตัวเดียว (ของ P4)');
+  ok((await secQA('B')).join() === 'b0000000-0000-4000-8000-000000000053', 'C: B หา "QA" เจอตัวของ P5 เท่านั้น');
+  ok((await secQA('D')).length === 2, 'C: D (ดูหลายโรงงาน) เห็น QA ทุกโรงงานใต้กิ่ง (P4+P5) = ตั้งใจ');
+  ok((await q(`select name from public.org_nodes`)).map((r) => r.name).filter((x) => ['P4', 'P5', 'P9', 'CX'].includes(x)).length === 4, 'C: เจ้าของฐาน/งานระบบเห็นทั้งผัง');
+  await db.exec(`insert into public.org_assignments (profile_id, org_node_id) values ('${ids.B}','b0000000-0000-4000-8000-000000000053')`);
+  ok((await as('A', () => q(`select id from public.org_assignments where profile_id='${ids.B}'`))).length === 0, 'C: A ไม่เห็นมอบหมายของคน P5');
+  ok((await as('B', () => q(`select id from public.org_assignments where profile_id='${ids.B}'`))).length === 1, 'C: B เห็นมอบหมายของตัวเอง');
+  ok((await as('A', () => err(`insert into public.org_nodes values (gen_random_uuid(),'team','T-A','b0000000-0000-4000-8000-000000000043',true)`))) === null,
+    'C: A ยังสร้างทีมใต้ QA ของ P4 ได้ตามเดิม');
+  const rbC = await db.exec(load('20261211_grp_org_tree_scope.rollback_main.sql', 'thai_summit_esm'));
+  ok(Number(Object.values(rbC.at(-1).rows[0])[0]) === 0 && (await names('A')).includes('P9'), 'C rollback: ถอดด่านอ่าน · A กลับมาเห็นทั้งผัง');
+  for (let i = 0; i < 2; i++) await db.exec(load('20261211a_grp_org_tree_scope_main.sql', 'thai_summit_esm'));
+  ok(!(await names('A')).includes('P9'), 'C รันซ้ำหลัง rollback ได้');
+  await db.exec(`delete from public.org_assignments where profile_id='${ids.B}'`);
+}
+
 const rbS = await db.exec(load('20261210_grp_storage_plant.rollback_both.sql', 'thai_summit_esm'));
 ok(Number(Object.values(rbS.at(-1).rows[0])[0]) === 0 && (await as('B', () => q(`select name from storage.objects`))).length === 1, 'rollback 10e: ถอดด่าน · B เห็นไฟล์เดิมเหมือนก่อน');
 

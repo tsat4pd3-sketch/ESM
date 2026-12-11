@@ -1,6 +1,7 @@
 # 📊 นำเข้าตัวเลขฐาน KPI จาก monthly report ของบัญชีที่มาทางเมล (2026-10-20 · user: "ใช้ GitHub Actions ไปก่อน · เมลเป็น M365 เหมือน 830/862")
 # ครึ่งแรก (เมล → คิว) = สคริปต์ Outlook บนเครื่อง user ตัวเดียวกับ EDI (`tools/outlook-mail-ingest` กฎ [mail.acct])
 # ครึ่งหลัง (คิว → kpi_base_inputs) = งานนี้: ทุกวัน 09:17 ไทย เฉพาะวันที่ 10-21 (บัญชีส่งช่วงนั้น) + กดเองได้ทุกเมื่อ
+# 🛑 11/12: เดือนนี้นำเข้าสำเร็จแล้ว (มีแถว imported ในเดือนปฏิทินนี้) = รอบถัดไปหยุดทันที ไม่วนซ้ำถึงวันที่ 20 · ฉบับแก้ = กด Run workflow ติ๊ก force
 # 📄 docs/modules/obeya-kpi-board.md §ท่อนำเข้านอกเบราว์เซอร์ · secrets ที่ต้องตั้งใน repo:
 #   DR_SUPABASE_URL · DR_SUPABASE_SERVICE_KEY (project "Product DB" eyhclzkifitbhbljgoav — คิว+ไฟล์)
 #   MAIN_SUPABASE_URL · MAIN_SUPABASE_SERVICE_KEY (project "MAIN" ewhdfqwfwofivojtsizn — kpi_base_inputs)
@@ -13,6 +14,10 @@ on:
     inputs:
       dry_run:
         description: 'ทดสอบ: อ่านคิว+ไฟล์ แต่ไม่เขียน ไม่ปิดคิว'
+        type: boolean
+        default: false
+      force:
+        description: 'หยิบคิวแม้เดือนนี้นำเข้าไปแล้ว (บัญชีส่งฉบับแก้ · ค่าเดิมถูกทับ)'
         type: boolean
         default: false
 
@@ -47,6 +52,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.MAIN_SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.MAIN_SUPABASE_SERVICE_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          FORCE: ${{ inputs.force && '1' || '' }}
         run: |
           set -euo pipefail
           if [ -z "${DR_SUPABASE_URL:-}" ] || [ -z "${SUPABASE_URL:-}" ]; then

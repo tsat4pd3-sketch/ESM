@@ -3,7 +3,7 @@
    📄 docs/modules/pm-hub-check-setup.md §ใบ PM สายอนุมัติ 4 ขั้น — รอบ 2
    🔴 ด่านเซ็นคิดใหม่ตอนกด (ไม่ใช้ค่าตอน render) · ข้อมูลเดือนต้องตรงเดือนที่เลือก (`isStale`) ก่อนเขียน
    🔴 อ่านอะไรไม่ได้ต้องเขียนบนจอ — ห้ามโชว์ "ยังไม่มีใครลงนาม" ตอนอ่านทะเบียนลงนามไม่ได้ */
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { Fragment, useContext, useEffect, useMemo, useState } from 'react'
 import { UserContext } from '../App'
 import { supabase } from '../supabaseClient'
 import { toast } from './Toast'
@@ -26,6 +26,8 @@ import {
   loadPmMonthInspections, loadOrgForSign, loadPmMonthlySignoffs, signPmMonthly, revokePmMonthly,
 } from '../lib/pmMonthlySignoff'
 import { tr } from '../utils/i18n'
+import { Link } from 'react-router-dom'
+import { inspLink } from '../utils/inspLink'   // 🔗 เปิดใบ NG จากสรุปรายเดือน (11/12)
 import { dateLocale } from '../utils/i18n';
 
 const fmtWhen = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '')
@@ -42,6 +44,7 @@ export default function PmMonthlyReport() {
   const [org, setOrg] = useState(null)           // { ok, nodes, assignments }
   const [sign, setSign] = useState(null)         // { key, ok, rows, missing, error }
   const [tick, setTick] = useState(0)
+  const [ngOpen, setNgOpen] = useState(null)    // 🔗 กางรายการใบ NG: { team, section|null }
   const [busy, setBusy] = useState(false)
   const [revoking, setRevoking] = useState(null)
   const [reason, setReason] = useState('')
@@ -78,6 +81,31 @@ export default function PmMonthlyReport() {
   const active = useMemo(() => (sign?.ok ? activeSignoffs(sign.rows) : new Map()), [sign])
   const teamLabel = (k) => teams.find(t => t.key === k)?.label || k
   const teamNode = (k) => teams.find(t => t.key === k)?.org_node_id || null
+  /* 🔗 ใบ NG ของทีม (+ส่วนงาน) — กดแล้วเปิดใบที่หน้าตรวจอุปกรณ์ (utils/inspLink.js) ไม่ต้องไล่หาเครื่องเอง (11/12) */
+  const ngRows = (team, section) => (data?.rows || [])
+    .filter(r => r.team === team && r.status === 'fail' && (section == null || sectionOfLine(data.lineOfJig?.get(r.jig_id)) === section))
+    .sort((a, b) => String(b.inspected_at).localeCompare(String(a.inspected_at)))
+  const isNgOpen = (team, section) => ngOpen?.team === team && ngOpen?.section === section
+  const toggleNg = (team, section) => setNgOpen(isNgOpen(team, section) ? null : { team, section })
+  const NgList = ({ team, section }) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, margin: '6px 0 4px' }}>
+      {ngRows(team, section).map(r => (
+        <Link key={r.id} to={inspLink(team, r.jig_id, r.id) || '#'} title={tr('เปิดใบตรวจนี้ (ดูผลรายข้อ/สิ่งผิดปกติ)')}
+          style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '5px 10px', borderRadius: 'var(--r-md)', borderLeft: '3px solid var(--red)', background: 'var(--bg3)', color: 'var(--text)', textDecoration: 'none', fontSize: 12 }}>
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 700 }}>{data.nameOfJig?.get(r.jig_id) || tr('(ไม่ทราบชื่อเครื่อง)')}</span>
+          <span style={{ color: 'var(--red)', fontWeight: 700 }}>NG</span>
+          <span style={{ color: 'var(--muted)' }}>{r.inspected_at ? new Date(r.inspected_at).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+          <span style={{ color: 'var(--muted)' }}>›</span>
+        </Link>
+      ))}
+    </div>
+  )
+  const NgBtn = ({ team, section, n }) => n > 0
+    ? <button type="button" onClick={() => toggleNg(team, section)} title={tr('ดูใบที่ NG — กดใบเพื่อเปิดดูรายข้อ')}
+        style={{ background: 'transparent', border: 'none', padding: 0, font: 'inherit', fontWeight: 800, color: 'var(--red)', cursor: 'pointer', textDecoration: 'underline' }}>
+        {n} {isNgOpen(team, section) ? '▴' : '▾'}
+      </button>
+    : <>{n}</>
   const today = getWorkDate()
 
   /* ตัดสินด่าน — เรียกทั้งตอน render (โชว์ปุ่ม/เหตุผล) และ **ตอนกดอีกรอบ** */
@@ -216,23 +244,27 @@ export default function PmMonthlyReport() {
                   {tr("ใบตรวจ")} {t.total} · {tr("ผ่าน")} ② {t.confirmed}
                   {t.waiting > 0 && <b style={{ color: 'var(--amber)' }}> · {tr("รอ")} ② {t.waiting}</b>}
                   {t.rejected > 0 && <b style={{ color: 'var(--red)' }}> · {tr("ตีกลับ")} {t.rejected}</b>}
-                  {' '}· NG {t.ng} · {tr("เครื่อง")} {t.machines.size}
+                  {' '}· NG <NgBtn team={t.team} section={null} n={t.ng} /> · {tr("เครื่อง")} {t.machines.size}
                   {t.noSection > 0 && <span style={{ color: 'var(--amber)' }}> · {tr("หาส่วนงานไม่เจอ")} {t.noSection} {tr("ใบ")}</span>}
                 </div>
                 {!teamMonthReady(t) && <div style={{ fontSize: 12, color: 'var(--amber)', marginTop: 2 }}>{tr('ขั้น ③ รอใบทุกใบผ่านขั้น ② ก่อน')}</div>}
               </div>
               <div style={{ minWidth: 220 }}><div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(PM_SIGN_STEPS[3].label)}</div><SignCell teamKey={t.team} step={3} /></div>
             </div>
+            {isNgOpen(t.team, null) && <NgList team={t.team} section={null} />}
             <table style={{ width: '100%', marginTop: 10, fontSize: 12 }}>
               <thead><tr><th style={{ textAlign: 'left' }}>{tr('ส่วนงานที่ถูกตรวจ')}</th><th>{tr('ใบ')}</th><th>NG</th><th>{tr('เครื่อง')}</th><th style={{ textAlign: 'left' }}>{tr(PM_SIGN_STEPS[4].label)}</th></tr></thead>
               <tbody>
                 {[...t.sections.values()].map(s => (
-                  <tr key={s.section}>
+                  <Fragment key={s.section}>
+                  <tr>
                     <td>{s.section}</td><td style={{ textAlign: 'center' }}>{s.total}</td>
-                    <td style={{ textAlign: 'center', color: s.ng ? 'var(--red)' : undefined }}>{s.ng}</td>
+                    <td style={{ textAlign: 'center', color: s.ng ? 'var(--red)' : undefined }}><NgBtn team={t.team} section={s.section} n={s.ng} /></td>
                     <td style={{ textAlign: 'center' }}>{s.machines.size}</td>
                     <td><SignCell teamKey={t.team} step={4} section={s.section} /></td>
                   </tr>
+                  {isNgOpen(t.team, s.section) && <tr><td colSpan={5}><NgList team={t.team} section={s.section} /></td></tr>}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
