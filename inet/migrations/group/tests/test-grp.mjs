@@ -25,12 +25,13 @@ create schema auth;
 await db.exec(`
 create or replace function auth.uid() returns uuid language sql stable as $f$ select (nullif(current_setting('request.jwt.claims', true),'')::jsonb->>'sub')::uuid $f$;
 grant usage on schema auth to authenticated, anon; grant execute on function auth.uid() to authenticated, anon;
-create table public.org_nodes (id uuid primary key, kind text, name text, parent_id uuid, is_active boolean default true);
-create table public.profiles (id uuid primary key, org_node_id uuid, full_name text, role text);
+create table public.org_nodes (id uuid primary key, kind text, name text, parent_id uuid, is_active boolean default true, code text, sort_order int);
+create table public.profiles (id uuid primary key, org_node_id uuid, full_name text, role text, account_kind text default 'person', is_dept_admin boolean default false);
 create table public.employees (id serial primary key, org_node_id uuid, name text);
 create table public.org_assignments (id serial primary key, profile_id uuid, org_node_id uuid, kind text default 'head', starts_on date, ends_on date);
 create table public.four_m_logs (id serial primary key, note text);
-create table public.role_permissions (id serial primary key, role text, perm text);
+create table public.role_permissions (id serial primary key, role text, perm text, permission_key text, allowed boolean not null default false,
+  updated_at timestamptz default now(), updated_by uuid, constraint role_permissions_role_permission_key_key unique (role, permission_key));
 create table public.no_rls_table (id int);
 create table public.notifications (id serial primary key, user_id uuid, title text);
 create table public.production_lines (id serial primary key, name text constraint production_lines_name_key unique);
@@ -133,9 +134,25 @@ create function public.fn_audit() returns trigger language plpgsql security defi
   $f$ begin insert into public.audit_log (note) values ('audit ' || new.note); return new; end $f$;
 create trigger t_audit after insert on public.four_m_logs for each row execute function public.fn_audit();
 grant execute on function public.count_4m(), public.rename_4m(text, text), public.can_x(), public.get_auth_users() to authenticated, service_role;
+-- has_perm / wf_profile_has_perm เนื้อเดียวกับฐานจริง (Main 11/12 · ตัด ::user_role เพราะเทสใช้ text)
+create function public.has_perm(perm_key text) returns boolean language sql stable security definer set search_path to 'public' as $f$
+  select coalesce((select case when p.account_kind = 'shared' and perm_key like '%:delete' then false
+    else p.role = 'admin' or exists (select 1 from role_permissions rp where rp.role = p.role and rp.permission_key = perm_key and rp.allowed)
+      or (coalesce(p.is_dept_admin, false) and perm_key not like 'page:%'
+          and exists (select 1 from role_permissions rp where rp.role = 'dept_admin' and rp.permission_key = perm_key and rp.allowed))
+    end from profiles p where p.id = auth.uid()), false) $f$;
+create function public.wf_profile_has_perm(p_uid uuid, p_key text) returns boolean language sql stable security definer set search_path to 'public' as $f$
+  select coalesce((select case when p.account_kind = 'shared' and p_key like '%:delete' then false
+    else p.role = 'admin' or exists (select 1 from role_permissions rp where rp.role = p.role and rp.permission_key = p_key and rp.allowed)
+      or (coalesce(p.is_dept_admin, false) and p_key not like 'page:%'
+          and exists (select 1 from role_permissions rp where rp.role = 'dept_admin' and rp.permission_key = p_key and rp.allowed))
+    end from profiles p where p.id = p_uid), false) $f$;
+grant execute on function public.has_perm(text), public.wf_profile_has_perm(uuid, text) to authenticated;
 `);
 
-const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql', '20261210f_grp_no_telegram_main.sql', '20261210g_grp_plant_pkey_both.sql', '20261211a_grp_org_tree_scope_main.sql'];
+// E1: แอดมินเดิมของ P4 (ถูก backfill เป็น admin ไซต์ P4 ตอนรัน 12b)
+await db.exec(`update public.profiles set role = 'admin' where id = '${ids.A}'`);
+const FILES = ['20261208a_grp_core_both.sql', '20261208b_grp_claims_main.sql', '20261208c_grp_plant_scope_both.sql', '20261209a_grp_definer_both.sql', '20261210a_grp_system_jobs_both.sql', '20261210b_grp_notify_main.sql', '20261210c_grp_plant_unique_both.sql', '20261210d_grp_service_plant_both.sql', '20261210e_grp_storage_plant_both.sql', '20261210f_grp_no_telegram_main.sql', '20261210g_grp_plant_pkey_both.sql', '20261211a_grp_org_tree_scope_main.sql', '20261212a_grp_site_admin_both.sql', '20261212b_grp_site_admin_main.sql', '20261213a_grp_site_perms_main.sql'];
 for (const f of FILES) {
   try { const r = await db.exec(load(f, 'thai_summit_esm')); console.log(`▶ ${f}:`, JSON.stringify(r.at(-1)?.rows)); }
   catch (e) { ok(false, `${f} รันไม่ผ่าน: ${e.message}`); process.exit(1); }
@@ -416,6 +433,168 @@ await db.exec(`insert into public.org_nodes values
   for (let i = 0; i < 2; i++) await db.exec(load('20261211a_grp_org_tree_scope_main.sql', 'thai_summit_esm'));
   ok(!(await names('A')).includes('P9'), 'C รันซ้ำหลัง rollback ได้');
   await db.exec(`delete from public.org_assignments where profile_id='${ids.B}'`);
+}
+
+// ── ขั้น E1 (20261212a/b): super user + admin ไซต์ (บริษัท = โรงงาน ศักดิ์เท่ากัน) ──
+{
+  const TSAT = 'a0000000-0000-4000-8000-000000002100';
+  const AMF = 'a0000000-0000-4000-8000-000000002000';
+  const card = async (k) => (await q(`select grp.access_token_hook('{"user_id":"${ids[k]}","claims":{"sub":"${ids[k]}","role":"authenticated"}}'::jsonb) e`))[0].e.claims.grp;
+  const asG = async (k, fn) => {
+    const claims = { sub: ids[k], role: 'authenticated', grp: await card(k) };
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify(claims)}', false);`);
+    try { return await fn(); } finally { await db.exec(`reset role; select set_config('request.jwt.claims', '', false);`); }
+  };
+  const one = async (k, sql) => asG(k, async () => (await q(sql))[0]);
+  // ข้างบนรัน 08b ซ้ำ (เทสบัญชีใหม่) = hook กลับเป็น v1 — ลำดับจริงใน Job 8 รัน 12b หลัง 08b เสมอ
+  ok((await card('A')).v === 1, 'E1: รัน 08b ทับ = hook v1 (ไม่มีช่องผู้ดูแล = ไม่มีใครเป็นผู้ดูแล · fail-closed)');
+  await db.exec(load('20261212b_grp_site_admin_main.sql', 'thai_summit_esm'));
+  let cA = await card('A'), cB = await card('B');
+  ok(cA.v === 2 && cA.home === P4 && cA.see.join() === P4, 'E1: บัตร v2 ยังมี home/see/write ของเดิมครบ');
+  ok(cA.su === false && cA.adm.join() === P4, 'E1: role admin ของ P4 ถูกย้ายเป็น admin ไซต์ P4 (backfill)');
+  ok(cA.central === true && cB.central === false, 'E1: ทะเบียน super user ว่าง = กติกานำร่องเดิม (คนแก้ P4 ได้แก้ทะเบียนกลางได้)');
+  ok((await asG('A', () => q(`update public.role_permissions set perm='e1a' returning id`))).length === 1
+    && (await asG('B', () => q(`update public.role_permissions set perm='e1b' returning id`))).length === 0, 'E1: ช่วงยังไม่มี super user พฤติกรรมเดิมเป๊ะ');
+  ok((await q(`select grp.site_of('b0000000-0000-4000-8000-000000000042') s`))[0].s === P4, 'E1: ไซต์ของทีมใต้ P4 = P4');
+  ok((await q(`select grp.site_of('${TSAT}') s`))[0].s === TSAT && (await q(`select grp.site_of('${AMF}') s`))[0].s === null,
+    'E1: บริษัท = ไซต์ของตัวเอง · SPG ไม่ใช่ไซต์');
+  ok((await q(`select grp.site_of_profile('${ids.N}') s`))[0].s === P4, 'E1: บัญชีเดิมไม่ผูกโหนด = ไซต์ P4');
+
+  // admin ไซต์ P4 (A · ยังไม่ใช่ super)
+  const ovA = (await one('A', `select public.grp_admin_overview() o`)).o;
+  ok(ovA.sites.map((s) => s.name).join() === 'P4' && ovA.supers === null, 'E1: admin P4 เห็นแค่ไซต์ P4 · ไม่เห็นทะเบียน super user');
+  const pplA = (await one('A', `select public.grp_site_people('${P4}', null) p`)).p.map((r) => r.full_name);
+  ok(pplA.includes('A P4') && pplA.includes('N old no node') && !pplA.includes('B P5'), 'E1: รายชื่อที่มอบได้ = คนในไซต์ P4 เท่านั้น ' + JSON.stringify(pplA));
+  ok((await asG('A', () => err(`select public.grp_site_admin_add('${P4}', '${ids.N}')`))) === null, 'E1: admin P4 มอบ admin ให้คนใน P4 ได้ (D3)');
+  ok((await asG('A', () => err(`select public.grp_site_admin_add('${P4}', '${ids.B}')`)))?.includes('เฉพาะคนในไซต์'), 'E1: admin P4 มอบให้คน P5 ไม่ได้');
+  ok((await asG('A', () => err(`select public.grp_site_admin_add('${P5}', '${ids.A}')`)))?.includes('ไม่ได้เป็นผู้ดูแล'), 'E1: admin P4 ตั้งตัวเองเป็น admin P5 ไม่ได้');
+  ok((await asG('A', () => err(`select public.grp_site_admin_add('${TSAT}', '${ids.A}')`)))?.includes('ไม่ได้เป็นผู้ดูแล'), 'E1: admin P4 ยกตัวเองขึ้นเป็น admin บริษัท TSAT ไม่ได้');
+  ok((await asG('A', () => err(`select * from grp.site_admins`))) !== null, 'E1: client อ่านทะเบียนตรงไม่ได้ (ผ่าน RPC เท่านั้น)');
+  ok((await asG('A', () => err(`insert into grp.super_users (profile_id) values ('${ids.A}')`))) !== null, 'E1: client ตั้งตัวเองเป็น super user ตรงๆ ไม่ได้');
+  ok((await asG('A', () => err(`select grp.super_seed('a@x')`))) !== null, 'E1: ผู้ใช้เรียก super_seed ไม่ได้');
+  ok((await q(`select has_function_privilege('anon', 'public.grp_admin_overview()', 'execute') x`))[0].x === false, 'E1: anon เรียก RPC ผู้ดูแลไม่ได้');
+
+  // ลงชื่อ super user คนแรก = B (คน P5)
+  await db.exec(`select grp.super_seed('b@x', 'เทส')`);
+  cA = await card('A'); cB = await card('B');
+  ok(cB.su === true && cB.central === true && cB.home === P5 && cB.write.join() === P5, 'E1: super user = แก้ทะเบียนกลางได้ · แต่ข้อมูลงานยังแค่โรงงานบ้าน (P5)');
+  ok(cA.central === false && cA.adm.join() === P4, 'E1: มี super user แล้ว ⇒ admin P4 แก้ทะเบียนกลางไม่ได้ (ยังเป็น admin ไซต์ P4)');
+  ok((await asG('A', () => q(`update public.role_permissions set perm='e1c' returning id`))).length === 0
+    && (await asG('B', () => q(`update public.role_permissions set perm='e1d' returning id`))).length === 1, 'E1: ทะเบียนกลางแก้ได้เฉพาะ super user');
+  ok((await as('A', () => q(`update public.role_permissions set perm='e1e' returning id`))).length === 1, 'E1: บัตรเก่าก่อน E1 (ไม่มีช่อง central) = กติกาเดิมจนหมดอายุ');
+  ok((await asG('B', () => q(`select count(*) n from public.four_m_logs where plant_node_id = '${P4}'`)))[0].n == 0, 'E1: super user ไม่ได้เห็นข้อมูลงานโรงงานอื่นเพิ่ม');
+  const ovB = (await one('B', `select public.grp_admin_overview() o`)).o;
+  ok(['TSAT', 'P4', 'P5', 'CX', 'P9'].every((n) => ovB.sites.some((s) => s.name === n)) && ovB.supers.length === 1, 'E1: super user เห็นทุกไซต์ (บริษัท+โรงงาน) + ทะเบียน super user');
+  ok((await asG('B', () => err(`select public.grp_site_admin_add('${TSAT}', '${ids.D}')`))) === null, 'E1: super user มอบ admin บริษัท TSAT ให้คนนอกไซต์ได้');
+  ok((await asG('B', () => err(`select public.grp_site_admin_add('${AMF}', '${ids.D}')`)))?.includes('บริษัทหรือโรงงาน'), 'E1: มอบที่ SPG ไม่ได้ (ไม่ใช่ไซต์)');
+  const cD = await card('D');
+  ok(cD.adm.join() === TSAT, 'E1: D เป็น admin TSAT');
+  ok((await asG('D', () => q(`select grp.can_admin('${TSAT}') t, grp.can_admin('${P4}') p`))).map((r) => `${r.t},${r.p}`).join() === 'true,false',
+    'E1: admin บริษัท TSAT ≠ admin โรงงาน P4 (ศักดิ์เท่ากัน ไม่ไล่ลงลูก)');
+  ok((await asG('B', () => q(`select grp.can_admin('c0000000-0000-4000-8000-000000009140') x`)))[0].x === true, 'E1: super user ตั้งค่าได้ทุกไซต์');
+  const tsatRow = (await q(`select id from grp.site_admins where site_node_id = '${TSAT}'`))[0].id;
+  ok((await asG('A', () => err(`select public.grp_site_admin_remove('${tsatRow}')`)))?.includes('ไม่ได้เป็นผู้ดูแล'), 'E1: admin P4 ถอด admin ของ TSAT ไม่ได้');
+  ok((await asG('B', () => err(`select public.grp_super_remove('${ids.B}')`)))?.includes('คนสุดท้าย'), 'E1: ถอด super user คนสุดท้ายไม่ได้');
+  ok((await asG('A', () => err(`select public.grp_super_add('${ids.A}')`)))?.includes('เฉพาะ super'), 'E1: admin ไซต์เพิ่ม super user ไม่ได้');
+  await db.exec(`update grp.site_admins set ends_on = '2020-01-01', starts_on = '2019-01-01' where site_node_id = '${TSAT}'`);
+  ok((await card('D')).adm.length === 0, 'E1: มอบหมายหมดอายุ = ไม่อยู่ในบัตร');
+  ok((await q(`select count(*) n from grp.admin_log where action in ('site_admin_set', 'super_seed')`))[0].n >= 3, 'E1: ทุกการมอบลงประวัติ');
+
+  // 09a รันซ้ำต้องไม่ย้ายตัวห่อ RPC (INVOKER) ไป grp_definer
+  await db.exec(load('20261209a_grp_definer_both.sql', 'thai_summit_esm'));
+  ok(await owner('public.grp_admin_overview()') !== 'grp_definer', 'E1: รัน 09a ซ้ำ ไม่ย้ายตัวห่อ RPC');
+  ok((await one('B', `select public.grp_admin_overview() o`)).o.sites.length === ovB.sites.length, 'E1: RPC ยังเห็นทุกไซต์หลังรัน 09a ซ้ำ');
+  for (let i = 0; i < 2; i++) await db.exec(load('20261212a_grp_site_admin_both.sql', 'thai_summit_esm') + load('20261212b_grp_site_admin_main.sql', 'thai_summit_esm'));
+  ok((await q(`select count(*) n from grp.site_admins where site_node_id = '${P4}'`))[0].n == 2, 'E1: รันซ้ำไม่ backfill ซ้ำ (P4 = A + N)');
+
+  ok(await db.exec(load('20261212_grp_site_admin.rollback_both.sql', 'thai_summit_esm')).then(() => null, (e) => e.message).then((m) => m?.includes('E2')),
+    'E1 rollback ปฏิเสธถ้ายังติดตั้ง E2 อยู่ (ต้องย้อน 13 ก่อน)');
+  await db.exec(load('20261213_grp_site_perms.rollback_main.sql', 'thai_summit_esm'));
+  const rbE = await db.exec(load('20261212_grp_site_admin.rollback_both.sql', 'thai_summit_esm'));
+  ok(Number(Object.values(rbE.at(-1).rows[0])[0]) === 0, 'E1 rollback: ถอดฟังก์ชันหมด');
+  const cAr = await card('A');
+  ok(cAr.su === undefined && cAr.v === 1 && cAr.home === P4, 'E1 rollback: hook กลับเป็นบัตร v1 ของ 08b');
+  ok((await as('A', () => q(`update public.role_permissions set perm='e1f' returning id`))).length === 1, 'E1 rollback: ทะเบียนกลางกลับเป็นกติกาเดิม');
+  for (const f of ['20261212a_grp_site_admin_both.sql', '20261212b_grp_site_admin_main.sql', '20261213a_grp_site_perms_main.sql']) await db.exec(load(f, 'thai_summit_esm'));
+  ok((await card('B')).su === true, 'E1: รันซ้ำหลัง rollback = ทะเบียนเดิมกลับมาใช้ต่อ');
+  ok(await db.exec(load('20261212b_grp_site_admin_main.sql', 'thai_summit_2')).then(() => false, () => true), 'E1: 12b รันกับฐาน DR = ถูกปฏิเสธ');
+}
+
+// ── ขั้น E2 (20261213a): สิทธิ์ของ role ต่อไซต์ (แม่แบบกรุ๊ป → ไซต์ทับรายคีย์) ──
+// สถานะต่อจาก E1: B = super user (P5) · A (role admin) + N = admin ไซต์ P4
+{
+  const QA4 = 'b0000000-0000-4000-8000-000000000041';
+  const card = async (k) => (await q(`select grp.access_token_hook('{"user_id":"${ids[k]}","claims":{"sub":"${ids[k]}","role":"authenticated"}}'::jsonb) e`))[0].e.claims.grp;
+  const asG = async (k, fn) => {
+    const claims = { sub: ids[k], role: 'authenticated', grp: await card(k) };
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify(claims)}', false);`);
+    try { return await fn(); } finally { await db.exec(`reset role; select set_config('request.jwt.claims', '', false);`); }
+  };
+  const one = async (k, sql) => asG(k, async () => (await q(sql))[0]);
+  const hp = async (k, key) => (await one(k, `select public.has_perm('${key}') x`)).x;
+  const ins = (scope, key, allowed, role = 'leader') =>
+    `insert into public.role_permissions (role, permission_key, allowed, scope_node_id) values ('${role}', '${key}', ${allowed}, ${scope ? `'${scope}'` : 'null'})`;
+  await db.exec(`update public.profiles set role = 'leader' where id in ('${ids.N}', '${ids.B}');
+    insert into public.role_permissions (role, permission_key, allowed) values
+      ('leader', 'k:view', true), ('leader', 'k:edit', false), ('leader', 'notification:set_token', true), ('dept_admin', 'k:dept', false);`);
+
+  ok(await hp('N', 'k:view') === true && await hp('N', 'k:edit') === false && await hp('N', 'k:none') === false, 'E2: ยังไม่มีแถวไซต์ = ผลเท่าแม่แบบเป๊ะ');
+  ok((await asG('N', () => err(ins(P4, 'k:edit', true)))) === null, 'E2: admin ไซต์ P4 (role leader · ไม่ถือ permissions:manage) ทับคีย์ของ P4 ได้');
+  ok(await hp('N', 'k:edit') === true && await hp('B', 'k:edit') === false, 'E2: คน P4 ได้ค่าที่ทับ · คน P5 ยังได้แม่แบบ');
+  ok((await asG('N', () => err(ins(P5, 'k:edit', true)))) !== null, 'E2: admin P4 ทับสิทธิ์ของไซต์ P5 ไม่ได้');
+  ok((await asG('N', () => err(ins('a0000000-0000-4000-8000-000000002100', 'k:edit', true)))) !== null, 'E2: admin โรงงาน P4 ทับสิทธิ์ของบริษัท TSAT ไม่ได้');
+  ok((await asG('N', () => q(`update public.role_permissions set allowed = true where scope_node_id is null and permission_key = 'k:edit' returning id`))).length === 0
+    && (await asG('A', () => q(`update public.role_permissions set allowed = true where scope_node_id is null and permission_key = 'k:edit' returning id`))).length === 0,
+    'E2: admin ไซต์ (รวม role admin) แก้แม่แบบกรุ๊ปไม่ได้');
+  ok((await asG('N', () => q(`update public.role_permissions set scope_node_id = '${P5}' where scope_node_id = '${P4}' returning id`).then((r) => r.length, () => 0))) === 0,
+    'E2: ย้ายแถวไซต์ตัวเองไปไซต์อื่นไม่ได้ (เช็คทั้งต้นทาง+ปลายทาง)');
+  ok((await asG('B', () => q(`insert into public.role_permissions (role, permission_key, allowed) values ('leader', 'k:view', true)
+      on conflict (scope_key, role, permission_key) do update set allowed = excluded.allowed returning id`))).length === 1,
+    'E2: super user upsert แม่แบบด้วยคีย์ใหม่ (scope_key, role, permission_key) ได้');
+  ok((await asG('B', () => err(ins(P4, 'k:other', true)))) === null, 'E2: super user ตั้งสิทธิ์ให้ไซต์ไหนก็ได้');
+  ok((await asG('N', () => err(ins(P4, 'notification:set_token', false))))?.includes('ระดับกรุ๊ป'), 'E2: คีย์ระดับกรุ๊ป ไซต์ทับไม่ได้');
+  ok((await asG('N', () => err(ins(QA4, 'k:edit', true))))?.includes('บริษัทหรือโรงงาน'), 'E2: ผูกสิทธิ์ที่แผนกไม่ได้ (ต้องเป็นไซต์)');
+  await asG('N', () => q(ins(P4, 'k:view', false)));
+  ok(await hp('N', 'k:view') === false && await hp('B', 'k:view') === true, 'E2: ไซต์ปิดคีย์ที่แม่แบบเปิดได้ (แม่แบบ = ค่าตั้งต้น ไม่ใช่เพดาน)');
+
+  const pick = (m, key, role = 'leader') => m.rows.filter((r) => r.role === role && r.permission_key === key);
+  const myN = (await one('N', `select public.grp_my_permissions() m`)).m;
+  ok(myN.site === P4 && pick(myN, 'k:edit').length === 1 && pick(myN, 'k:edit')[0].allowed === true && pick(myN, 'k:view')[0].allowed === false,
+    'E2: ชุดสิทธิ์ของจอ = ตัดสินแล้ว (ไซต์ทับแม่แบบ · คีย์ละแถวเดียว)');
+  const myB = (await one('B', `select public.grp_my_permissions() m`)).m;
+  ok(myB.site === P5 && pick(myB, 'k:edit')[0].allowed === false && pick(myB, 'k:view')[0].allowed === true && pick(myB, 'k:other').length === 0,
+    'E2: คน P5 ได้ชุดแม่แบบ (ไม่เห็นค่าที่ P4 ทับ)');
+  ok((await q(`select has_function_privilege('anon', 'public.grp_my_permissions()', 'execute') x`))[0].x === false, 'E2: anon เรียกชุดสิทธิ์ไม่ได้');
+
+  ok((await asG('N', () => q(`delete from public.role_permissions where scope_node_id = '${P4}' and permission_key = 'k:view' returning id`))).length === 1
+    && await hp('N', 'k:view') === true, 'E2: ลบแถวไซต์ = คืนตามแม่แบบ');
+  ok((await asG('B', () => q(`delete from public.role_permissions where scope_node_id = '${P4}' and permission_key = 'k:edit' returning id`).then((r) => r.length))) === 1,
+    'E2: super user คืนค่าของไซต์ได้');
+  await asG('N', () => q(ins(P4, 'k:edit', true)));
+  const wf = (await q(`select public.wf_profile_has_perm('${ids.N}', 'k:edit') n, public.wf_profile_has_perm('${ids.B}', 'k:edit') b`))[0];
+  ok(wf.n === true && wf.b === false, 'E2: wf_profile_has_perm (ตัวเช็คสิทธิ์คนอื่นของ e-Workflow) ไล่ไซต์เหมือนกัน');
+  await db.exec(`update public.profiles set is_dept_admin = true where id = '${ids.N}'; ${ins(P4, 'k:dept', true, 'dept_admin')}`);
+  ok(await hp('N', 'k:dept') === true && await hp('N', 'page:/x') === false, 'E2: bucket แอดมินหน่วยงานไล่ไซต์ด้วย (ยังแจก page:* ไม่ได้)');
+  ok(await hp('A', 'k:anything') === true, 'E2: role admin ผ่านทุกคีย์เหมือนเดิม');
+  await db.exec(`update public.profiles set account_kind = 'shared' where id = '${ids.A}'`);
+  ok(await hp('A', 'k:delete') === false, 'E2: บัญชีกลางห้าม :delete (ก่อน admin) เหมือนเดิม');
+  await db.exec(`update public.profiles set account_kind = 'person' where id = '${ids.A}'`);
+
+  const nSite = async () => Number((await q(`select count(*) n from public.role_permissions where scope_node_id is not null`))[0].n);
+  const before = await nSite();
+  for (let i = 0; i < 2; i++) await db.exec(load('20261213a_grp_site_perms_main.sql', 'thai_summit_esm'));
+  ok(await nSite() === before && await hp('N', 'k:edit') === true, 'E2: รันซ้ำไม่แตะแถวที่ไซต์ทับไว้');
+  ok(await db.exec(load('20261213a_grp_site_perms_main.sql', 'thai_summit_2')).then(() => false, () => true), 'E2: รันกับฐาน DR = ถูกปฏิเสธ');
+
+  const rb2 = await db.exec(load('20261213_grp_site_perms.rollback_main.sql', 'thai_summit_esm'));
+  const r2 = Object.values(rb2.at(-1).rows[0]).map(Number);
+  ok(r2[0] === 0 && r2[1] === 0 && r2[2] === before, 'E2 rollback: ถอดฟังก์ชัน/คอลัมน์หมด · แถวไซต์ย้ายไป archive ครบ ' + JSON.stringify(r2));
+  ok(await hp('N', 'k:edit') === false && await hp('N', 'k:view') === true, 'E2 rollback: has_perm เนื้อเดิม = ผลตามแม่แบบ');
+  ok((await asG('B', () => q(`update public.role_permissions set allowed = true where permission_key = 'k:edit' returning id`))).length === 1, 'E2 rollback: ด่านทะเบียนกลางเดิมกลับมา (super แก้ได้)');
+  ok((await q(`select count(*) n from pg_constraint where conname = 'role_permissions_role_permission_key_key'`))[0].n == 1, 'E2 rollback: unique (role, permission_key) กลับมา');
+  for (let i = 0; i < 2; i++) await db.exec(load('20261213a_grp_site_perms_main.sql', 'thai_summit_esm'));
+  ok(await hp('N', 'k:edit') === true && await nSite() === 0, 'E2: รันใหม่หลังย้อนได้ (แถวไซต์อยู่ใน archive ไม่กลับมาเอง)');
+  await db.exec(load('20261213_grp_site_perms.rollback_main.sql', 'thai_summit_esm'));   // ให้ด่านย้อนขั้น B ข้างล่างเจอสภาพก่อน E2
 }
 
 const rbS = await db.exec(load('20261210_grp_storage_plant.rollback_both.sql', 'thai_summit_esm'));

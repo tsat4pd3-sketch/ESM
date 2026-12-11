@@ -57,6 +57,8 @@ import { pushSupported, getPushState, subscribePush, unsubscribePush, onPushResu
 import { loadPositions, positionLabel } from './utils/positions';   // ตำแหน่งเก็บเป็น key — แสดงต้องแปลงเป็นชื่อ
 import { roleLabel } from './utils/roleMeta';                       // ป้ายชื่อ role (โหมดจำลองมุมมอง 🎭)
 import { buildProfileMenu } from './utils/profileMenu';
+import { IS_GROUP } from './appPlatform';
+import { useGrpAdmin, isGrpAdmin } from './utils/grpAdmin';   // 🏛️ ผู้ดูแลกรุ๊ป (INET เท่านั้น · ระบบเดิม = ไม่ใช่ผู้ดูแลเสมอ)
 import useLang, { langToggleLabel, langToggleTitle } from './utils/useLang';   // 🌐 สลับ ไทย/English — ป้ายโครงหลักผ่าน tr() (utils/i18n.js)             // รายการเมนูโปรไฟล์ — จุดเดียว ใช้ร่วมกับหน้า Home
 import { uploadMyAvatar } from './utils/profileSelf';               // อัปโหลดรูปโปรไฟล์ (ใช้ร่วมกับหน้า Home)
 import { liveChannel } from './utils/liveChannel';
@@ -162,6 +164,9 @@ const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
 const NotificationConfig = lazy(() => import('./pages/NotificationConfig'));
+/* 🏛️ ศูนย์ผู้ดูแลกรุ๊ป (ขั้น E1 · 12/12) — มีเฉพาะ build INET (`IS_GROUP`) · ไม่อยู่ใน NAV_ITEMS (เข้าจากเมนูโปรไฟล์)
+   ระบบเดิม: ค่านี้เป็น null + route ไม่ถูกวาด ⇒ ไม่มี chunk/เมนู/สิทธิ์ใหม่ · ด่านจริงอยู่ RPC ฝั่งฐาน (ไม่ใช่ RoleRoute) */
+const GroupAdmin = IS_GROUP ? lazy(() => import('./pages/GroupAdmin')) : null;
 const Integrations = lazy(() => import('./pages/Integrations'));
 const MtnRepair = lazy(() => import('./pages/MtnRepair'));
 const Tpm = lazy(() => import('./pages/Tpm'));
@@ -592,6 +597,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   const { assignOverlay } = useContext(UserContext);
   const location = useLocation();
   const navTabsLive = useNavTabsLive();   // 🗂️ 27/11
+  const grpAdm = useGrpAdmin();           // 🏛️ ระบบเดิม = ค่าคงที่ "ไม่ใช่ผู้ดูแล" (ไม่แตะ auth)
   const isMobile = useIsMobile();
   const [sigModalOpen,  setSigModalOpen]  = useState(false);
   const [fbOpen, setFbOpen] = useState(false);   // 💬 กล่องรับ feedback หน้างาน
@@ -774,6 +780,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
      ที่นี่รับผิดชอบแค่ "หน้าตา" ของแถวเมนู · JSX ชุดนี้ใช้ทั้ง drawer มือถือ + แผง '__me' desktop */
   const profileItems = buildProfileMenu({
     realRole, canRemote: canAccessPage('/remote', userRole), remoteCode, theme, lang,
+    groupAdmin: IS_GROUP && isGrpAdmin(grpAdm),
     on: {
       toggleLang,
       avatar:       () => avatarRef.current?.click(),
@@ -2089,12 +2096,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   const isTV     = !useIsMobile(1919);   // จอ ≥1920 (TV) — reactive แทน innerWidth ครั้งเดียว
   useEffect(() => { purgeOldDrafts(); }, []);   // 📝 ร่างฟอร์มหมดอายุ (utils/formDraft.js)
   const [isOpen, setIsOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth > 768);
-  /* 📺 เมนูบนจอ /tv (13/10 · feedback user "เข้ามาแล้วกลับออกไปหน้าอื่นไม่ได้") — state แยกจาก `isOpen`
-     ⇒ เปิดจอ TV มาต้องปิดเสมอ (ไม่รับค่าค้างจากหน้าก่อน) · ปิดเองเมื่อเปลี่ยนหน้า */
-  const [tvNavOpen, setTvNavOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  useEffect(() => { setTvNavOpen(false); }, [location.pathname]);
   /* 📈 อนิเมชันกราฟเล่นครั้งเดียวต่อ "สิ่งที่ดู" (utils/motion.js chartAnim) — URL เปลี่ยน = เปิดหน้าต่างใหม่ · รีเฟรชข้อมูล = ไม่เล่นซ้ำ
      ทำระหว่าง render (ไม่ใช่ useEffect) เพื่อให้กราฟที่วาดในรอบเดียวกันเห็นหน้าต่างใหม่ทันที · idempotent ต่อ URL */
   const viewKeyRef = useRef(null);
@@ -2281,37 +2284,15 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   /* 📺 จอ TV (`/tv`) — แสดงเต็มจอ ไม่มี sidebar / rail / กระดิ่ง / RemoteReceiver / CommandPalette
      จอนี้ "แขวนไว้อย่างเดียว" ไม่มีคนกด → chrome ทุกชิ้นคือ DOM ที่เปลืองเปล่าบนเบราว์เซอร์สมาร์ททีวี
      และพื้นที่แนวตั้งที่ผังต้องการ (บทเรียน 2026-08-26) · ยังผ่าน canAccessPage ตามปกติ */
-  if (location.pathname === '/tv') {
+  /* 11/12 (คำสั่ง user "UX แปลกที่สุด มีมุมเปิดปิดเมนูขวาบน") — เปลือกเต็มจอเฉพาะกรอบจอ TV (`isTvShell`:
+     บัญชี display / `?tvshell=1`) · เปิดจากคอม/มือถือ = ผ่านเลย์เอาต์ปกติ (route `/tv` ใน <Routes> ข้างล่าง) */
+  if (location.pathname === '/tv' && tvShell) {
     if (!canAccessPage('/tv', role)) return <Navigate to="/" replace />;
     return (
       <UserContext.Provider value={userCtx}>
         <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>{tr("กำลังโหลด...")}</div>}>
-          {/* บัญชีจอแขวน (role display) = ไม่มีคนกด ⇒ ไม่มีปุ่มเมนู (คงหน้าโล่งตามเดิม) */}
-          <TvBoard onOpenMenu={tvShell ? null : () => setTvNavOpen(true)} />
+          <TvBoard shell />
         </Suspense>
-        {!tvShell && (
-          <Sidebar
-            isOpen={tvNavOpen}
-            onClose={() => setTvNavOpen(false)}
-            onLogout={handleLogout}
-            theme={theme}
-            onToggleTheme={onToggleTheme}
-            userRole={role}
-            userLineId={userLineId}
-            userPosition={userPosition}
-            userEmail={userEmail}
-            userFullName={userFullName}
-            userSignatureUrl={userSignatureUrl}
-            userAvatarUrl={userAvatarUrl}
-            remoteCode={remoteCode}
-            onToggleRemote={onToggleRemote}
-            onOpenPalette={() => setPaletteOpen(true)}
-            pinned={false}
-            realRole={realRole}
-            onOpenViewAs={realRole === 'admin' ? () => setViewAsOpen(true) : undefined}
-            onAvatarSaved={onAvatarSaved}
-          />
-        )}
         {rotator}
         {viewAsBanner}
         {viewAsModal}
@@ -2545,12 +2526,17 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/audit-log" element={
                 <RoleRoute path="/audit-log" userRole={role}><AuditLog /></RoleRoute>
               } />
+              <Route path="/tv" element={
+                <RoleRoute path="/tv" userRole={role}><TvBoard /></RoleRoute>
+              } />
               <Route path="/display-rotation" element={
                 <RoleRoute path="/display-rotation" userRole={role}><DisplayRotation /></RoleRoute>
               } />
               <Route path="/notification-config" element={
                 <RoleRoute path="/notification-config" userRole={role}><NotificationConfig /></RoleRoute>
               } />
+              {/* 🏛️ INET เท่านั้น — ใครเปิดได้ตัดสินที่ RPC ฝั่งฐาน (ไม่ใช่ผู้ดูแล = จอบอกเหตุผล) */}
+              {IS_GROUP && <Route path="/group-admin" element={<GroupAdmin />} />}
               <Route path="/integrations" element={
                 <RoleRoute path="/integrations" userRole={role}><Integrations /></RoleRoute>
               } />

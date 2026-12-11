@@ -24,6 +24,7 @@ import { xlsxDocName } from '../utils/csvDoc';
 import { computeSpareRank, safetyStockIssue, stockState, RANK_META, RANK_RULE, monthKeysBack,
   spareRankRules, rankRuleFor, rankRuleIsCustom, RANK_RULE_COLS } from '../utils/spareRank';
 import ImageCropModal from './ImageCropModal';
+import { cropStd } from '../utils/imageStd';   // 🖼️ รูปของ 640px 1:1 (มาตรฐานกลาง 08/12)
 import { parseSpareSheet, matchExisting, TEMPLATE_HEADERS } from '../utils/spareImport';
 import { pickUnusedColor } from '../utils/colorPick';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
@@ -880,7 +881,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
             </div>
           </div>
       </Modal>
-      {cropFile && <ImageCropModal file={cropFile} aspect={1} outputSize={480} title={tr('จัดรูปอะไหล่')} onCancel={() => setCropFile(null)} onConfirm={onCropped} />}
+      {cropFile && <ImageCropModal file={cropFile} {...cropStd('item')} title={tr('จัดรูปอะไหล่')} onCancel={() => setCropFile(null)} onConfirm={onCropped} />}
     </>
   );
 }

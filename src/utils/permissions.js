@@ -10,6 +10,12 @@
  */
 import { supabase } from '../supabaseClient';
 import { inEdition } from '../appEdition';
+import { IS_GROUP } from '../appPlatform';
+import { RP_CONFLICT_GROUP } from './sitePerms.js';
+
+/** คีย์ upsert ของ role_permissions — ระบบกรุ๊ป (INET) มีชั้นไซต์ (ขั้น E2) ⇒ unique คนละชุด
+ *  🔴 ทุกจุดที่ upsert role_permissions ต้องใช้ค่านี้ (ไม่งั้นบน INET = 42P10 ไม่เขียนเลยทั้งก้อน) */
+export const RP_CONFLICT = IS_GROUP ? RP_CONFLICT_GROUP : 'role,permission_key';
 
 let cache = null; // Map<`${role}:${permission_key}`, boolean>
 let loadingPromise = null;
@@ -37,6 +43,16 @@ export async function loadPermissions(forceRefresh = false) {
   if (cache && !forceRefresh) return cache;
   if (loadingPromise && !forceRefresh) return loadingPromise;
   loadingPromise = (async () => {
+    /* 🏛️ ระบบกรุ๊ป (INET · ขั้น E2): สิทธิ์มี 2 ชั้น (แม่แบบกรุ๊ป → ไซต์ทับรายคีย์) ⇒ ขอชุดที่ฐานตัดสินแล้วสำหรับไซต์ของบัตรนี้
+       (ตัวเดียวกับที่ has_perm ใช้ · จอไม่ต้องรู้เรื่องไซต์ · can()/hasPermission อ่าน Map เดิม)
+       อ่านไม่ได้ = คืน cache เดิม เหมือนทางเดิม (ห้ามเขียนทับด้วย Map ว่าง) */
+    if (IS_GROUP) {
+      const { data, error } = await supabase.rpc('grp_my_permissions');
+      const list = data?.rows;
+      if (error || !Array.isArray(list) || list.length === 0) return cache || new Map();
+      cache = new Map(list.map(r => [`${r.role}:${r.permission_key}`, r.allowed === true]));
+      return cache;
+    }
     // ⚠️ ต้องดึงแบบแบ่งหน้า (.range) — Supabase ตัดผลลัพธ์ที่ 1000 แถวโดย default
     // ตารางโต >1000 แถวแล้ว (1,135 แถว ณ 2026-08-03) → แถวที่ seed ทีหลัง (เช่น bucket dept_admin)
     // หายเงียบจาก cache = สิทธิ์ที่ตั้งใน DB ถูกต้องแต่ปุ่ม/เมนูไม่โผล่ (fail-closed) — บั๊กจริงที่เจอ
