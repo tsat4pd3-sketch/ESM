@@ -340,3 +340,11 @@ React จึง unmount กล่องเดิมทิ้งทุกคร�
 - **popup วันในแผน** (`PMSchedule.jsx` · `DayModal`) — แถว "ตรวจจริงวันนี้" กดได้ (`equipId` มาจาก `checklists.equipment_id`)
 - **สรุปรายเดือน PM** (`PmMonthlyReport.jsx` · `/pm?tab=monthly`) — เลข NG (หัวทีม + รายส่วนงาน) กดแล้วกางรายการใบ NG → กดใบเปิดดู
   · ชื่อเครื่องมาจาก `loadPmMonthInspections().nameOfJig` (`lib/pmMonthlySignoff.js`) · ใบ AM รายเดือน (`AmMonthlyReport.jsx`) ยังไม่ทำ (ไฟล์ถูกจองโดยงาน AM รอบ 4)
+
+## 2026-12-11 — แถบกรองมาตรฐาน + ตาราง `.rec-list` (`/pm?tab=forecast`)
+- ตัวกรองทั้ง 2 แท็บส่งผ่าน `PageHeader filters=` แล้ว (เดิมแท็บยอดผลิตสะสมไม่มีตัวกรอง ⇒ ใน hub เหลือแถบว่างที่มีแค่ปุ่มรีเฟรช ·
+  แท็บ PM ที่จะครบกำหนดมี 2 แถบซ้อน) — แท็บยอดผลิตสะสม: ขอบเขตไลน์ · เฉพาะไลน์ที่ตั้งเกณฑ์ (`?fcthr=`) · ค้นหา ไลน์/อุปกรณ์ · แสดง n จาก m
+- `PmUsageBoard` รับ `q/scopeNames/known/onlyThr` เป็น prop กรองผ่าน `filterPlanRows()` (กติกาเดียวกับแท็บแรก) แล้วคืนจำนวนทาง `onCount`
+- ตารางไลน์ = `table.rec-list` (หัว sticky · คอลัมน์ตัวเลขชิดขวา · แถวกางด้วย Enter/Space ได้) · ยอดรวมด้านบนนับทุกไลน์ ไม่ขึ้นกับตัวกรอง (เขียนบอกบนจอเมื่อกรองอยู่)
+- ⚠️ ค้างอยู่: forecast เดือนนี้ใน `PmForecast.jsx` ยัง `.eq('period_month','YYYY-MM')` กับคอลัมน์ date ⇒ error ทุกครั้ง (อัตรา/วันถอยไปใช้ยอดจริง 30 วันทุกแถว)
+  รอ user เคาะว่าใช้ source ไหน (เดือนเดียวกันมี edi_830 รายสัปดาห์ · edi_862 รายวัน · monitoring รายเดือน ซ้อนกัน — บวกทั้งหมด = นับซ้ำ)
