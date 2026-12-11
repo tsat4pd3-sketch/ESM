@@ -104,11 +104,10 @@ const DeptHub       = lazy(() => import('./pages/DeptHub'));
 // 📺 จอเฝ้าระวังแขวนห้อง — เปลือกเต็มจอของ <MtnAndonBoard> (ดูหัวไฟล์ TvBoard.jsx · ไม่ใช่บอร์ดใบใหม่)
 const TvBoard = lazy(() => import('./pages/TvBoard'));
 const FlowTower    = lazy(() => import('./pages/FlowTower'));
-const GroupOverview = lazy(() => import('./pages/GroupOverview'));
+const EsmOverview = lazy(() => import('./pages/EsmOverview'));   // 🧭 หน้าหลักนำเสนอ 4 ขั้น (11/12) — ฝัง LiveBenefits + GroupOverview เป็นแท็บ
 const AnnouncementMockup = lazy(() => import('./pages/AnnouncementMockup'));
 const OverseasTravelMockup = lazy(() => import('./pages/OverseasTravelMockup'));
 const AdoptionOutlook = lazy(() => import('./pages/AdoptionOutlook'));
-const LiveBenefits = lazy(() => import('./pages/LiveBenefits'));
 const ProgramUpdate = lazy(() => import('./pages/ProgramUpdate'));
 /* 🧭 ไม่ lazy โดยตั้งใจ — หน้านี้ต้องทำงานตอนบันเดิลเก่า/โหลด chunk ไม่ได้ (ดูหัวไฟล์) */
 import NotFound from './pages/NotFound';
@@ -330,12 +329,11 @@ export const NAV_ITEMS = [
   // ── จอผู้บริหาร/เดโม — แยกออกจาก "ภาพรวม" (nav audit 2026-08-27) ────────────────
   // 3 หน้านี้เปิดตอนประชุม/เดโม ไม่ใช่หน้าที่หัวหน้ากะเปิดทุกวัน · เดิมนั่งปนกับ Dashboard/ผังรวม
   { to: '/flow-tower', icon: '🔗', label: 'สายธารความต้องการ',   group: 'ผู้บริหาร & เดโม' },
-  // 🧪 mockup ตอบโจทย์ผู้บริหาร "ดูภาพรวมหลายโรงงาน" — โรงงานที่ 1 ข้อมูลจริง ที่เหลือจำลอง (seed: admin/manager)
-  { to: '/group-overview', icon: '🏢', label: 'ภาพรวมกลุ่มโรงงาน (Mockup)', group: 'ผู้บริหาร & เดโม' },
+  // 🧭 ESM Overview (11/12 · คำสั่ง user) — หน้าหลักนำเสนอ 4 ขั้น: ESM คืออะไร/workflow → ผลลัพธ์ (เดิม /live-benefits)
+  //    → ภาพอนาคตทั้งกลุ่ม (เดิม /group-overview · Mockup) → ทัวร์ผังโรงงาน · 2 เมนูเดิมยุบเข้ามา (route เดิม redirect)
+  { to: '/esm-overview', icon: '🧭', label: 'ESM Overview (นำเสนอภาพรวม)', group: 'ผู้บริหาร & เดโม' },
   // "ข้อมูลเชื่อมกันทั้งองค์กรแล้วตอบคำถามอะไรได้" — สอบกลับ/คุมคุณภาพ/predictive/prescriptive
   // ฝั่งวันนี้นับสดจากฐานจริง ฝั่งอนาคตติดป้ายคาดการณ์ (seed: admin/manager)
-  // 📈 ประโยชน์ที่ได้แล้ว นับสด — กระดาษที่ทดแทน (จากทะเบียน /doc-forms) + เวลาที่ลด (seed: admin/manager · 26/11)
-  { to: '/live-benefits', icon: '📈', label: 'ประโยชน์จาก ESM (Live)', group: 'ผู้บริหาร & เดโม' },
   { to: '/adoption-outlook', icon: '🔮', label: 'ภาพเมื่อข้อมูลเชื่อมกัน', group: 'ผู้บริหาร & เดโม' },
   // 🧪 mockup workflow ประกาศบริษัท Issue → EVP Approve → Publish ตามวันมีผล (ไม่เขียน DB · seed: admin/manager)
   { to: '/announcements', icon: '📢', label: 'ประกาศบริษัท (Mockup)', group: 'ผู้บริหาร & เดโม' },
@@ -2433,17 +2431,17 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/flow-tower" element={
                 <RoleRoute path="/flow-tower" userRole={role}><FlowTower /></RoleRoute>
               } />
-              <Route path="/live-benefits" element={
-                <RoleRoute path="/live-benefits" userRole={role}><LiveBenefits /></RoleRoute>
+              {/* 🧭 2 หน้าเดิมยุบเป็นแท็บของ /esm-overview (11/12) — ลิงก์เก่า/บุ๊กมาร์ก/Run of Show ไม่ตาย · แท็บเดิมของ LiveBenefits → ?lb= */}
+              <Route path="/live-benefits" element={<LegacyTabRedirect to="/esm-overview" tab="results" subParam="lb" />} />
+              <Route path="/group-overview" element={<LegacyTabRedirect to="/esm-overview" tab="future" />} />
+              <Route path="/esm-overview" element={
+                <RoleRoute path="/esm-overview" userRole={role}><EsmOverview /></RoleRoute>
               } />
               <Route path="/adoption-outlook" element={
                 <RoleRoute path="/adoption-outlook" userRole={role}><AdoptionOutlook /></RoleRoute>
               } />
               <Route path="/program-update" element={
                 <RoleRoute path="/program-update" userRole={role}><ProgramUpdate /></RoleRoute>
-              } />
-              <Route path="/group-overview" element={
-                <RoleRoute path="/group-overview" userRole={role}><GroupOverview /></RoleRoute>
               } />
               <Route path="/announcements" element={
                 <RoleRoute path="/announcements" userRole={role}><AnnouncementMockup /></RoleRoute>

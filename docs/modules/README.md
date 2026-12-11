@@ -12,6 +12,7 @@
 |---|---|
 | 🪜 แถบขั้นตอน StepFlow (ใบไหนใส่แล้ว/ไม่ใส่ + กฎ) | `step-flow.md` |
 | Adoption Outlook — 🔮 ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร (`/adoption-outlook` · 2026-08-13) | `docs/modules/adoption-outlook.md` |
+| ESM Overview — 🧭 หน้าหลักนำเสนอ 4 ขั้น: ① คืออะไร/Workflow แยกตาม Loop ② ผลลัพธ์ (Live Benefits) ③ ภาพอนาคต (Group Overview) ④ ทัวร์ผังโรงงาน + หมุดบอลลูน (`/esm-overview` · 2026-12-11) | `docs/modules/esm-overview.md` |
 | Live Benefits — 📈 ประโยชน์จาก ESM นับสด: กระดาษที่ทดแทน (จากทะเบียน `doc_forms` · รายกะ/รายเดือน/รายเรื่อง) + เวลาที่ลด (`/live-benefits` · 2026-11-26) | `docs/modules/live-benefits.md` |
 | ♻️ กิจกรรม 5S (`/activity-5s` · act02) — แผนตรวจช่วงวันที่ · Issue · ปัญหามาตรฐาน · อบรมพนักงานใหม่ · สิทธิ์ตามทีม | `docs/modules/activity-5s.md` |
 | 🏭 กิจกรรม Smart Factory (`/activity-smart` · act03) — Layout โรงงาน: หมุดจุดโปรเจค OEE/TPM/VISION → Dashboard ย่อย Monitor + Action | `docs/modules/activity-smf.md` |
