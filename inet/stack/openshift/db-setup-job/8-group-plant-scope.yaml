@@ -1,13 +1,13 @@
-# ══ ระบบกรุ๊ป ขั้น B + B+ + B++ — ด่านโรงงาน · ฟังก์ชัน DEFINER · งานระบบ/แจ้งเตือน · ห้ามซ้ำในโรงงาน · แถวจาก edge · ไฟล์ storage · ไม่ใช้ Telegram · ขั้น C ผังตามกิ่ง · ฐาน INET ทั้ง 2 ฐาน (10–11/12/2026) ══
+# ══ ระบบกรุ๊ป ขั้น B + B+ + B++ — ด่านโรงงาน · ฟังก์ชัน DEFINER · งานระบบ/แจ้งเตือน · ห้ามซ้ำในโรงงาน · แถวจาก edge · ไฟล์ storage · ไม่ใช้ Telegram · ขั้น C ผังตามกิ่ง · ขั้น E1 ผู้ดูแล · ฐาน INET ทั้ง 2 ฐาน (10–12/12/2026) ══
 # 🔴 ยังไม่รัน — user 09/12 "ทำหลังบ้านให้พร้อมก่อน ค่อยขอ INET และให้โรงอื่นทดลอง" · รันเมื่อเคาะวันนำร่องเท่านั้น
 # ลำดับ: ① build esm-web แบบ group ② Job 4 (ปิด DR anon) ③ Job นี้ ④ เปิด env hook ใน esm-auth + GRP_MODE ใน esm-functions
 #        (บรรทัด comment ใน esm-stack.yaml) ⑤ ทุกคน login ใหม่
 # วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin (ผู้ใช้ที่เป็นเจ้าของฟังก์ชัน/superuser) · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
-# ACTION: apply   (Main: a→b→c→09a→10a→10b→10c→10d→10e→10f→10g→11a · DR: a→c→09a→10a→10c→10d→10e→10g · รันซ้ำได้)
-#         rollback (10f ไม่มีไฟล์ย้อนโดยตั้งใจ = token Telegram ไม่คืน · ต่อฐาน: 11(Main) → 10e → 10g → 10d → 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
+# ACTION: apply   (Main: a→b→c→09a→10a→10b→10c→10d→10e→10f→10g→11a→12a→12b · DR: a→c→09a→10a→10c→10d→10e→10g→12a · รันซ้ำได้)
+#         rollback (10f ไม่มีไฟล์ย้อนโดยตั้งใจ = token Telegram ไม่คืน · 12 ทั้ง 2 ฐาน → ต่อฐาน: 11(Main) → 10e → 10g → 10d → 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
 #   🔴 rollback: ถอด env hook ออกจาก esm-auth + GRP_MODE/GRP_LEGACY_PLANT/GRP_PLANTS ออกจาก esm-functions + esm-dr-functions "ก่อน"
 # ผล: Jobs → esm-grp-plant-scope → Pods → Logs · ดูคอลัมน์ "ต้องไล่มือ" ท้าย 09a / 10a / 10c
-# 📄 docs/modules/group-platform.md §ขั้น B · §ขั้น B+ · §ขั้น B++ · §ขั้น C
+# 📄 docs/modules/group-platform.md §ขั้น B · §ขั้น B+ · §ขั้น B++ · §ขั้น C · §ขั้น E · ลงชื่อ super user: psql → select grp.super_seed('<อีเมล>') (Main)
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -22,7 +22,7 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "21f197fc2b60cc42e6b989c414fab5c8e6faf430" }
+            - { name: REF, value: "4a1c9f5d64345cf2701e38b92b91dae2d3c59592" }
           command:
             - sh
             - -c
@@ -38,7 +38,9 @@ spec:
                        20261210_grp_service_plant.rollback_both.sql 20261210_grp_plant_unique.rollback_both.sql \
                        20261210_grp_notify.rollback_main.sql 20261210_grp_system_jobs.rollback_both.sql \
                        20261209_grp_definer.rollback_both.sql 20261208_grp_plant_scope.rollback_both.sql \
-                       20261211a_grp_org_tree_scope_main.sql 20261211_grp_org_tree_scope.rollback_main.sql; do
+                       20261211a_grp_org_tree_scope_main.sql 20261211_grp_org_tree_scope.rollback_main.sql \
+                       20261212a_grp_site_admin_both.sql 20261212b_grp_site_admin_main.sql \
+                       20261212_grp_site_admin.rollback_both.sql; do
                 curl -fsSL "$base/$f" -o "/sql/$f"
               done
               cd /sql
@@ -64,6 +66,9 @@ spec:
               40c428ec9668f3f652ebee8640751d2f62309c93e5e740d3a4e452a090674a7a  20261208_grp_plant_scope.rollback_both.sql
               8cda88b7e54aa8b19309aa1c476ab7d79b083f563151c0b36726b775408d11ac  20261211a_grp_org_tree_scope_main.sql
               eea3296cd881db21f430d1f44eafbbfdb74955653c56afdf504cc64576fab1bb  20261211_grp_org_tree_scope.rollback_main.sql
+              b8c36661165c3bd493821113e000566516a67501571d676cfa1cdfcf8d626a68  20261212a_grp_site_admin_both.sql
+              12d552e25dceac023477cdb7e3eeb028e0b8f20f2e7641150a42683de2d4599c  20261212b_grp_site_admin_main.sql
+              c60570c079f07fc5867fe98cea8c30a5294f3e939d1fc79f16aa5023a4302a05  20261212_grp_site_admin.rollback_both.sql
               EOF
               sha256sum -c /tmp/sums
           volumeMounts:
@@ -105,8 +110,13 @@ spec:
                   run 20261210f_grp_no_telegram_main.sql  thai_summit_esm
                   run 20261210g_grp_plant_pkey_both.sql   thai_summit_2
                   run 20261210g_grp_plant_pkey_both.sql   thai_summit_esm
-                  run 20261211a_grp_org_tree_scope_main.sql thai_summit_esm ;;
+                  run 20261211a_grp_org_tree_scope_main.sql thai_summit_esm
+                  run 20261212a_grp_site_admin_both.sql   thai_summit_esm
+                  run 20261212b_grp_site_admin_main.sql   thai_summit_esm
+                  run 20261212a_grp_site_admin_both.sql   thai_summit_2 ;;
                 rollback)
+                  run 20261212_grp_site_admin.rollback_both.sql thai_summit_esm
+                  run 20261212_grp_site_admin.rollback_both.sql thai_summit_2
                   run 20261211_grp_org_tree_scope.rollback_main.sql thai_summit_esm
                   for d in thai_summit_esm thai_summit_2; do
                     run 20261210_grp_storage_plant.rollback_both.sql "$d"
