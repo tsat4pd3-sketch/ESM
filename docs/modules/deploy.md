@@ -245,6 +245,18 @@ Supabase projection ของรอบ 11 ต.ค.–11 พ.ย. = **$37.42** �
   `concurrency: cancel-in-progress` ยกเลิกไปจะเหลือแต่ cron มาเก็บ ถ้าเช็คแค่ push ป้ายด่วนจะหายไปด้วย
 - `workflow_dispatch` ไม่ผ่านด่านนี้เลย (อยู่นอก `if [ "$EVENT" != "workflow_dispatch" ]` เหมือนเดิม)
 - ⚠️ cron ของ GitHub ไม่การันตีเวลา (13/10 ข้าม 3 รอบติด) ⇒ ถ้า 18:07 ยังไม่ขึ้น ให้ user กด Run workflow
+- ⏰ **11/12 — ตัวปลุกหลักย้ายไป pg_cron ฝั่ง DR** (คำสั่ง user "แก้ cron deploy ที่ไม่รัน" → ทาง A)
+  · วัดจริง 21/11–10/12: cron `7 * * * *` รันแค่**วันละ 1–3 ครั้ง** เวลาสุ่ม ⇒ แทบไม่ตกช่วงพัก ⇒ งานที่พักไว้ค้างข้ามคืน (10/12)
+  · `public.deploy_tick()` (DR · migration `20261211_deploy_tick_cron_dr.sql`) ตื่นทุก 10 นาที · ยิง GitHub
+    `repository_dispatch` (`deploy-tick`) **ครั้งเดียวต่อช่วงพัก** เมื่อเพิ่งเข้าพัก (< 10 นาที) และเหลือ **≥ 20 นาที**
+    (เผื่อคิว GitHub + Render build ⇒ พักเบรค 10 นาทีไม่ปลุก) · ทะเบียน ณ 11/12 = 7 ครั้ง/วัน
+    02:30 · 08:00 · 11:50 · 17:30 · 20:00 · 22:00 · 22:30 · ช่วงพักอ่านจาก `break_policies` ห้าม hardcode
+  · workflow รับ event นี้ผ่านเส้นทางเดียวกับ `schedule` (ไม่มีของใหม่ = ข้าม · เช็คหน้าต่างซ้ำ · ไม่มี debounce)
+  · 🔑 token = GitHub fine-grained PAT (repo ESM · **Contents: Read and write**) เก็บใน **Vault ฝั่ง DR ชื่อ `github_deploy_token`**
+    — user ใส่/หมุนเองผ่าน SQL Editor · ไม่มี token = คืน `no_token` ไม่ยิงอะไร · ดูผลที่ `cron.job_run_details`
+    + `net._http_response` (202 = สำเร็จ · 401/403/404 = token หมดอายุ/สิทธิ์ไม่พอ)
+  · 🔴 DR เปิด anon ⇒ ฟังก์ชันนี้ **revoke execute จาก public/anon/authenticated** — ห้ามคืนสิทธิ์ (ไม่งั้นใครก็สั่งยิง GitHub ได้)
+  · cron ของ GitHub ยังอยู่เป็นตัวสำรองชั้นที่ 2 · ย้อนกลับ: `select cron.unschedule('deploy-tick'); drop function public.deploy_tick();`
 - 🔴 **ห้ามผ่อนหน้าต่างให้กว้างขึ้นเพื่อให้งานตัวเองขึ้นเร็ว** — ของด่วนมีป้าย `[deploy-now]` ไว้แล้ว
 - 🔴 **ห้ามใส่ `paths-ignore` กลับเข้า trigger** (ถอดออก 23/11) — เคสจริง: user สั่งดันขึ้นทันที
   ⇒ push คอมมิท**เปล่า**ที่มีป้าย `[deploy-now]` ในหัวเรื่อง แล้ว **ไม่มี run เกิดขึ้นเลย**
