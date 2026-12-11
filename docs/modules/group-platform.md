@@ -183,7 +183,7 @@
 - ยังไม่ทำ (ไม่จำเป็นต่อการแยกโรงงาน): ย้ายคีย์ text → id ในตารางธุรกรรม · `cost_centers` ยังอ่านทั้งเครือ (รหัส unique ทั้งเครืออยู่แล้ว ·
   ติ๊ก CC โรงงานอื่นให้คนในโรงงาน = หาโหนดไม่เจอ ⇒ ccScope fail-closed + RLS เขียนตีกลับ)
 
-### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ฐาน ✅ ไฟล์+เทส รอรัน)
+### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ✅ · E2 ✅ ไฟล์+เทส รอรัน)
 - **E1 ลงแล้ว (12/12):** `20261212a` (ทั้ง 2 ฐาน: `grp.is_super/admin_sites/can_admin` · `is_central` อ่านช่อง `central` ในบัตร) ·
   `20261212b` (Main: `grp.site_of` · ทะเบียน `grp.super_users`/`grp.site_admins`/`grp.admin_log` · hook บัตร v2 · backfill role admin P4 → admin ไซต์ P4 ·
   RPC `public.grp_*` = ตัวห่อ INVOKER ⇒ 09a รันซ้ำไม่ย้าย) · ย้อน `20261212_grp_site_admin.rollback_both.sql`
@@ -194,6 +194,14 @@
   โผล่เฉพาะบัตร grp มี `su` หรือ `adm` (`utils/grpAdminClaims.js` แกะบัตร · `utils/grpAdmin.js` hook) · route/lazy หลัง `IS_GROUP`
   · 🔴 **ด่านจริง = RPC ฝั่งฐาน** (จอแค่ซ่อนปุ่ม) · มอบ/ถอดมีผลเมื่อผู้นั้น login ใหม่ หรือ ≤ ~1 ชม. (อายุบัตร)
   · บันเดิล Render มีไฟล์ chunk นี้แต่ `IS_GROUP` = false ⇒ ไม่โหลด ไม่มีเมนู ไม่มี route · Job 8 ตรึง `97a219e8`
+- **E2 สิทธิ์ต่อไซต์ (13/12):** `20261213a` (Main) — `role_permissions.scope_node_id` (null = แม่แบบกรุ๊ป · แถวเดิมทั้งหมด) + `scope_key` (generated)
+  ⇒ unique ใหม่ `(scope_key, role, permission_key)` (ถอด unique เดิม) · ตัวตัดสินแหล่งเดียว **`grp.perm_for(uid, key)`** = ไซต์ของคนนั้นก่อน ไม่มีแถวไซต์ = แม่แบบ
+  (`has_perm` + `wf_profile_has_perm` เรียกตัวนี้ · เนื้อเดิมเก็บ `grp.fn_backup` kind `site_perm`) · role admin/บัญชีกลาง/bucket dept_admin กติกาเดิม
+  · แก้แถวแม่แบบ = super user (`is_central`) · แก้แถวไซต์ = `grp.can_admin(ไซต์)` **ไม่ต้องถือ permissions:manage** · คีย์ระดับกรุ๊ป `grp.perm_su_only` ไซต์ทับไม่ได้ (trigger)
+  · จอ: `loadPermissions()` ใน IS_GROUP อ่าน RPC `grp_my_permissions` (ชุดที่ตัดสินแล้ว) · `/permissions` มีช่อง "ตั้งให้: แม่แบบกรุ๊ป / ไซต์" (`filters=` หลัง IS_GROUP)
+    ช่องจาง = ตามแม่แบบ · ↺ = คืนตามแม่แบบ (ลบแถวไซต์) · รวมแถวด้วย `utils/sitePerms.js` · 🔴 **upsert role_permissions ต้องใช้ `RP_CONFLICT`** (`utils/permissions.js` · ด่าน `sitePerms.test.mjs`)
+  · ⚠️ `wf_review_publish` ไม่แตะ = เผยแพร่ใบงานตั้งคีย์ `wf:start:*` ทุกไซต์เหมือนกัน · รัน 08c ซ้ำ = ด่านทะเบียนกลางเดิมกลับมาที่ตารางนี้ (fail-closed) ⇒ รัน Job 8 ทั้งชุด
+  · ย้อน `20261213_grp_site_perms.rollback_main.sql` (แถวไซต์ → `archive.grp_role_permissions_site`) · 🔴 **ต้องย้อน 13 ก่อน 12** (ไฟล์ 12 ปฏิเสธเองถ้า E2 ยังอยู่)
 - 📄 **เอกสารออกแบบเต็ม → `docs/GROUP-ADMIN-DESIGN.md`** (ลำดับ E1 ผู้ดูแล → E2 สิทธิ์ · E3 โมดูล · E4 ค่าตั้ง · E5 ฟอร์ม/โลโก้)
 - user: *"เวอร์ชัน INET ต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
 - 🔴 user 11/12: *"บริษัทกับโรงงานไม่เหนือกัน มันเท่ากัน"* ⇒ **2 ชั้น: super user (ทั้งกรุ๊ป · แม่แบบ) → admin ไซต์** ·
