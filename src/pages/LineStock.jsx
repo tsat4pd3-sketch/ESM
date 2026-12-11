@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
+import { isUnreconciled, UNRECONCILED } from '../utils/stockTrust';
 import { MoreMark } from '../components/InfoMore';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -299,7 +300,9 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
   // สถานะ stock ตาม min/max จริง (kanban_standards) — ถ้าไม่มี min ตั้งไว้ fallback < 10
   const stockStatus = useCallback((qty, mat_no) => {
     const min = ksMap[mat_no]?.min;
-    if (qty <= 0) return { label: 'หมด/ติดลบ', color:'var(--red)', bg:'var(--red-dim)', low:true };
+    /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง ไม่ใช่ของหมด (utils/stockTrust.js) — เทา + บอกให้นับ ไม่นับเป็น "ต่ำ" */
+    if (isUnreconciled(qty)) return { label: `${UNRECONCILED.icon} ${tr(UNRECONCILED.label)}`, color: UNRECONCILED.color, bg: UNRECONCILED.bg, low:false, unreconciled:true, title: tr(UNRECONCILED.hint) };
+    if (qty <= 0) return { label: 'หมด', color:'var(--red)', bg:'var(--red-dim)', low:true };
     if (min != null && qty <= min) return { label:`🟡 ${tr("ต่ำกว่า")} min (${min})`, color:'var(--amber)', bg:'var(--amber-dim)', low:true };
     if (min == null && qty < 10)   return { label: 'เหลือน้อย', color:'var(--amber)', bg:'var(--amber-dim)', low:true };
     return { label: tr("ปกติ"), color:'var(--green)', bg:'var(--green-dim)', low:false };
