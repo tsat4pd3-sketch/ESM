@@ -3788,3 +3788,11 @@ node audit/dupfilter.mjs          # คู่ช่องที่ตัวเ�
 `src/components/PassFace.jsx` — หน้า SVG เส้นเดียว `currentColor` + คำ (`statusLabel()`) ⇒ ไม่สื่อด้วยสีอย่างเดียว · แทนตัวอักษร ☺ 😐 ☹ ที่ขนาดไม่เท่ากัน
 - `level` = ผลจาก `scoreDef().status` / `statusOf()` เท่านั้น (unknown = none = ขีดเทา) **ห้ามตัดสินในตัวนี้** · `compact` = หน้าเปล่า + tooltip (ช่องตารางแคบ)
 - ไฟล์ส่งออก (Excel ฟอนต์ Wingdings) ยังใช้ J/K/L เดิม — ตัวนี้สำหรับจอเท่านั้น
+
+## 6.54 🔢 ยอดสต็อกติดลบ = "ยอดยังไม่ตรง — นับสต็อก" (เทา) ห้ามวาดแดง/หมด/ขาด (2026-12-11 · คำสั่ง user ก่อน TCM 14/12)
+user: *"ไม่อยากให้มีสต็อกชิ้นงานโชว์แดงจากระบบ เพราะของจริงมันไม่แดง — ปัญหาจากโปรแกรมกับ user ที่ยังไม่ align กัน"*
+- ยอดคงเหลือติดลบเป็นไปไม่ได้ทางกายภาพ = **ปัญหาข้อมูล** (ระบบตัดตาม BOM มากกว่ายอดรับเข้า/ยอดยกมาที่ไม่เคยตั้ง)
+- ตัดสินผ่าน **`isUnreconciled()` + ป้าย `UNRECONCILED`** (`src/utils/stockTrust.js`) เท่านั้น — ห้ามเขียน `qty < 0 ? red` เองในหน้า
+- ใช้แล้วที่: `wipRunout.js` (reason `unreconciled` · ไม่พลอตเวลาของหมด) · `replenish.js` (`minAlerts`/`refillNeed` → กองตอบไม่ได้ + ธง) ·
+  `storageZones.js` (ไม่นับต่ำกว่า Min · โซนไม่แดง) · `partRefStock.js` `splitLevels` · `LineStock` · `RundownStock` · `DemandVsProduction` · `StoreWaitCards`
+- 🔴 **ห้ามบีบติดลบเป็น 0 แล้วตัดสินว่าหมด · ห้ามซ่อนแถว** (ต้องเห็นว่ามีกี่รายการที่ต้องนับ) · ยอด 0 พอดี / ต่ำกว่า Min ที่ไม่ติดลบ = สัญญาณเดิม

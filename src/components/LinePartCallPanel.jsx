@@ -835,7 +835,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
           )}
           {split.produceUnknown.length > 0 && (
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-              ⚪ {tr("ยังเช็คไม่ได้")} {split.produceUnknown.length} {tr("พาร์ท — ไม่มียอดในคลังเลย")}
+              ⚪ {tr("ยังเช็คไม่ได้")} {split.produceUnknown.length} {tr("พาร์ท — ไม่มียอดในคลัง หรือยอดในระบบติดลบ (ต้องนับสต็อก)")}
               ({split.produceUnknown.slice(0, 6).map(s => `${s.mat_no} @ ${s.loc}`).join(' · ')}{split.produceUnknown.length > 6 ? ' …' : ''})
               · {tr("ไปตรวจนับที่ Line Stock ก่อน ระบบถึงจะเตือนได้")}
             </div>

@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { isUnreconciled } from './stockTrust.js';   // 🔢 ยอดติดลบ = ยังไม่ตรง ไม่ใช่ต่ำกว่า Min (11/12)
 /**
  * 🏬 storageZones — สูตรกลางของ "โซนจัดเก็บในคลัง" (WMS เฟส 1 · 2026-08-25)
  *
@@ -51,13 +52,14 @@ export function zoneFill(zone, stockByMat = {}, pkgOf = () => null, stdOf = () =
       mat_no: m, qty,
       pkgs: pkg > 0 ? Math.ceil(qty / pkg) : null,  // ไม่รู้ขนาดกล่อง = null ห้ามเดา
       min, max,
-      short: min != null && min > 0 && qty < min,
+      unreconciled: isUnreconciled(qty),
+      short: min != null && min > 0 && qty < min && !isUnreconciled(qty),
       over: max != null && max > 0 && qty > max,
     };
   });
-  const totQty = mats.reduce((a, x) => a + x.qty, 0);
+  const totQty = mats.reduce((a, x) => a + Math.max(0, x.qty), 0);   // ยอดติดลบไม่หักกล่องของตัวอื่น
   const unknownPkg = mats.filter(x => x.qty > 0 && x.pkgs == null).length;
-  const totPkgs = mats.reduce((a, x) => a + (x.pkgs || 0), 0);
+  const totPkgs = mats.reduce((a, x) => a + Math.max(0, x.pkgs || 0), 0);
   const cap = Number(zone?.capacity_pkg) || 0;
   // fill% ต้องรู้ทั้ง capacity และขนาดกล่องของทุก MAT ที่มีของ — ไม่ครบ = null ("ไม่รู้" ≠ 0%)
   const fillPct = cap > 0 && unknownPkg === 0 ? Math.round((totPkgs / cap) * 100) : null;
@@ -65,6 +67,7 @@ export function zoneFill(zone, stockByMat = {}, pkgOf = () => null, stdOf = () =
     mats, totQty, totPkgs, unknownPkg, fillPct,
     shortCount: mats.filter(x => x.short).length,
     overMaxCount: mats.filter(x => x.over).length,
+    unreconciledCount: mats.filter(x => x.unreconciled).length,
   };
 }
 
@@ -86,6 +89,7 @@ export function zoneHealthText(f) {
   if (f.shortCount) return `🟥 ต่ำกว่า Min ${f.shortCount} รายการ`;
   if (f.fillPct != null && f.fillPct >= 100) return `⚠ ล้นความจุ ${f.fillPct}%`;
   const boxes = f.unknownPkg ? `${f.totPkgs}+? กล่อง` : `${f.totPkgs} กล่อง`;
+  if (f.unreconciledCount) return `${boxes} · 🔢 ${tr('ยอดยังไม่ตรง')} ${f.unreconciledCount} ${tr('รายการ — นับสต็อก')}`;
   if (f.fillPct != null) return `${boxes} · ${f.fillPct}%${f.fillPct >= 85 ? ' ใกล้เต็ม' : ''}`;
   if (f.overMaxCount) return `${boxes} · เกิน Max ${f.overMaxCount} รายการ`;
   return boxes;

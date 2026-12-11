@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { isUnreconciled, UNRECONCILED } from '../utils/stockTrust';
 import { supabaseDR } from '../supabaseClient';
 import { visibleInterval } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
@@ -125,16 +126,18 @@ export default function RundownStock() {
     const rows = Object.values(byPool).map(g => {
       const stockMat = g.tracked ? g.res.mat : null;
       const start = g.tracked ? (onHand[stockMat] ?? 0) : null;
+      /* 🔢 11/12 ยอดตั้งต้นติดลบ = ข้อมูลไม่ตรงของจริง (utils/stockTrust.js) ⇒ ไม่ตัดสินวันขาด · ทั้งแถวเป็นเทา + บอกให้นับ */
+      const unrec = g.tracked && isUnreconciled(start);
       let bal = start ?? 0;
       let firstShort = null;
       const cells = days.map((d, i) => {
         const dq = (g.demand[d] || 0) + (i === 0 ? g.overdue : 0);
         bal -= dq;
-        if (g.tracked && firstShort == null && bal < 0) firstShort = i;
+        if (g.tracked && !unrec && firstShort == null && bal < 0) firstShort = i;
         return { d, dq, bal };
       });
       const aliases = [...g.aliases].filter(a => a !== stockMat);
-      return { ...g, aliases, start, cells, firstShort, stockMat,
+      return { ...g, aliases, start, cells, firstShort, stockMat, unrec,
         mat_no: stockMat || g.mat_no,   // แถวรวมโชว์เลข SAP เป็นหลัก + เลขบน order เป็น alias
         issue: g.tracked ? null : matIssueText(g.mat_no, g.res) };
     });
@@ -187,7 +190,8 @@ export default function RundownStock() {
           {[
             { icon: '🔩', label: tr("พาร์ทที่มี order ค้างส่ง"), value: view.length },
             { icon: '🔴', label: `${tr("จะติดลบใน")} ${HORIZON} ${tr("วัน")}`, value: shortCount, warn: shortCount > 0 },
-            { icon: '✅', label: tr("stock พอตลอดช่วง"), value: view.filter(r => r.tracked && r.firstShort == null).length },
+            { icon: '✅', label: tr("stock พอตลอดช่วง"), value: view.filter(r => r.tracked && !r.unrec && r.firstShort == null).length },
+            ...(view.some(r => r.unrec) ? [{ icon: UNRECONCILED.icon, label: tr("ยอดในระบบยังไม่ตรง — นับสต็อก"), value: view.filter(r => r.unrec).length }] : []),
             ...(untracked ? [{ icon: '❔', label: tr("ยังเช็ค stock ไม่ได้ (เลขยังไม่จับคู่ MAT SAP)"), value: untracked, warn: true }] : []),
           ].map(c => (
             <div key={c.label} style={{ flex: '1 1 160px', background: 'var(--bg2-surf)', border: `1px solid ${c.warn ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
@@ -255,6 +259,7 @@ export default function RundownStock() {
                       <td title={r.issue || ''} style={{ padding: '7px 10px', textAlign: 'right', fontSize: 13, fontWeight: 900, color: r.tracked ? 'var(--text)' : 'var(--amber)',
                         background: periodTone({ seed: true }).bg, borderLeft: periodTone({ seed: true }).edge, borderRight: periodTone({ seed: true }).edge }}>
                         {r.tracked ? fmt(r.start) : '❔'}
+                        {r.unrec && <div title={tr(UNRECONCILED.hint)} style={{ fontSize: 11, fontWeight: 700, color: UNRECONCILED.color }}>{UNRECONCILED.icon} {tr(UNRECONCILED.short)}</div>}
                       </td>
                       {r.cells.map((c, i) => (
                         /* วันนี้ = พื้น/ขอบชุดเดียวกับบอร์ด · ของขาด = ตัวแดงหนา (เหมือนแถวคงเหลือของบอร์ด) */
@@ -264,7 +269,7 @@ export default function RundownStock() {
                           borderRight: i === 0 ? periodTone({ isToday: true }).edge : undefined }}>
                           <div style={{ fontSize: 11, color: c.dq > 0 ? 'var(--text2)' : 'var(--border2)', fontWeight: 600 }}>{c.dq > 0 ? `−${fmt(c.dq)}` : '·'}</div>
                           {/* แถวที่ยังจับคู่เลขไม่ได้ = ไม่รู้ยอดตั้งต้น → ห้ามโชว์ balance (จะอ่านเป็น "จะขาด" ทั้งที่ยังไม่รู้) */}
-                          <div style={{ fontSize: 12, fontWeight: !r.tracked ? 400 : c.bal < 0 ? 800 : 600, color: !r.tracked ? 'var(--border2)' : c.bal < 0 ? '#f87171' : 'var(--text)' }}>
+                          <div style={{ fontSize: 12, fontWeight: !r.tracked || r.unrec ? 400 : c.bal < 0 ? 800 : 600, color: !r.tracked ? 'var(--border2)' : r.unrec ? UNRECONCILED.color : c.bal < 0 ? '#f87171' : 'var(--text)' }}>
                             {r.tracked ? fmt(c.bal) : '·'}
                           </div>
                         </td>
