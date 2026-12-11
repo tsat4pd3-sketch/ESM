@@ -6,7 +6,7 @@
 
 ## ▶️ ทำต่อจากตรงนี้ (ส่งต่องาน 10/12/2026 · user ย้ายเครื่อง)
 - **สถานะ:** หลังบ้านขั้น A + B + B+ + B++ เขียนครบ · **ยังไม่รันบน INET สักไฟล์** (user 09/12 "ทำหลังบ้านให้พร้อมก่อน") · งานทั้งหมดอยู่ `main` แล้ว
-  · Job 8 (`inet/stack/openshift/db-setup-job/8-group-plant-scope.yaml`) ตรึง commit `1827f0ef` · sha256 19 ไฟล์ · แก้ไฟล์ SQL ใดๆ = ต้องอัปเดต REF + sha256 ใน Job 8 ด้วย
+  · Job 8 (`inet/stack/openshift/db-setup-job/8-group-plant-scope.yaml`) ตรึง commit `21f197fc` · sha256 21 ไฟล์ (11/12 · เพิ่มขั้น C) · แก้ไฟล์ SQL ใดๆ = ต้องอัปเดต REF + sha256 ใน Job 8 ด้วย
   · ฝั่ง Supabase เดิม: รันแล้วอย่างเดียวคือ `supabase/migrations/20261210d_lpa_mgmt_scan_revoke_main.sql` (MAIN · ตรวจผลแล้ว)
 - **คิวถัดไป (เรียงตามที่ตกลง):**
   1. ✅ 11/12 ซ่อนส่วนตั้งค่า Telegram ใน `/notification-config` เมื่อ `IS_GROUP` — `TG_ON = !IS_GROUP` ใน `NotificationConfig.jsx`:
