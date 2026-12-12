@@ -20,7 +20,8 @@ import { getWorkDate } from '../utils/workDate';
 import { scopedLines, lineScope, filterRowsByLineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { ASSET_CLASSES, assetClassOf, firstAssetWithData } from '../utils/qc7';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { canAccessPage } from '../utils/permissions';
 import { urlParam } from '../utils/urlInit';
 import { scopeLines as pickerLines } from '../components/LineSelect';   // ตาข่าย "กรองแล้วไม่เหลือ = ไม่กรอง" ของช่องเลือกไลน์
 import { Panel, NotEnough, Histogram, ControlChart, ScatterPlot, Fishbone, CheckSheet, Stratify, RunChart } from '../components/Qc7Charts';
@@ -119,6 +120,7 @@ const MAIN_TABS = [
 
 export default function MtnAnalysis() {
   const { role, lineId, sections, scopeIdx } = useContext(UserContext);
+  const navigate = useNavigate();
   const [tab, setTab] = useTabParam(MAIN_TABS.map(t => t.key), 'kpi');
   // ⚠️ ชนิดสินทรัพย์ใช้ `?asset=` — แท็บซ้อนแท็บห้ามใช้ `?tab=` ซ้ำ (UI-CONVENTIONS §6.8)
   const [asset, setAsset] = useTabParam(ASSET_CLASSES.map(a => a.key), 'machine', 'asset');
@@ -428,11 +430,19 @@ export default function MtnAnalysis() {
         actions={
           /* ตัวกรองแหล่งข้อมูล/ช่วงเวลา เป็นของแท็บ QC7 เท่านั้น (อยู่ใน TimeRangeBar ข้างล่าง) — แผง KPI มีตัวกรองของตัวเอง
              โชว์ทั้งคู่พร้อมกัน = คนกดแล้วไม่เห็นอะไรเปลี่ยน แล้วคิดว่าจอค้าง */
-          tab === 'qc7' ? null : (
-            <button type="button" className="pg-btn" onClick={load} disabled={loading} style={{ cursor: loading ? 'default' : 'pointer' }}>
-              {loading ? trI18n('กำลังโหลด…') : trI18n('รีเฟรช')}
-            </button>
-          )
+          <>
+            {/* 🧭 ทางลัดไปจอพยากรณ์เครื่องเสีย (12/12 · user เคาะ) — ไม่มีสูตรชุดที่ 2 ที่นี่ · บ้านจริง = /pm?tab=levels (piggyback page:/pm-forecast) */}
+            {canAccessPage('/pm-forecast', role) && (
+              <button type="button" className="pg-btn" onClick={() => navigate('/pm?tab=levels')}>
+                {trI18n('🧭 พยากรณ์เครื่องเสีย')}
+              </button>
+            )}
+            {tab === 'qc7' ? null : (
+              <button type="button" className="pg-btn" onClick={load} disabled={loading} style={{ cursor: loading ? 'default' : 'pointer' }}>
+                {loading ? trI18n('กำลังโหลด…') : trI18n('รีเฟรช')}
+              </button>
+            )}
+          </>
         }
       />
 

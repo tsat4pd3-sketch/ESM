@@ -2,7 +2,7 @@
    ย้ายออกจาก `pages/MaintenanceLevels.jsx` (10/12) เพื่อให้ `/tpm` แท็บแยกตามทีม ใช้ชุดเดียวกัน
    ⇒ "เครื่องไหนแย่ลง · MTBF · MTTR · PM เลยกำหนด" ตอบเลขเดียวกันทั้ง /pm?tab=levels และ /tpm
    🔴 ห้ามก๊อปคิวรี/การประกอบนี้ไปไว้ในหน้า — สูตรอยู่ `utils/maintenanceLevels.js` (pure) · ไฟล์นี้แค่โหลด+ส่ง
-   ⚠️ downtime 90 วัน > 8,000 แถว → fetchAllRows เท่านั้น · เลือกเฉพาะคอลัมน์ที่ใช้ (กฎ egress ข้อ 11) */
+   ⚠️ downtime 120 วัน (30+90) > 8,000 แถว → fetchAllRows เท่านั้น · เลือกเฉพาะคอลัมน์ที่ใช้ (กฎ egress ข้อ 11) */
 import { supabase, supabaseDR } from '../supabaseClient';
 import fetchAllRows from '../utils/fetchAllRows';
 import { loadPmTeams, isAmTeam } from '../utils/pmTeams';
@@ -30,7 +30,7 @@ export async function loadMaintenanceLevelsRaw({ todayStr }) {
       qq => qq.eq('is_active', true).order('sort_order').order('id')),
     /* เฉพาะแถวที่ระบุเครื่อง — จอนี้เป็น "รายอุปกรณ์" (downtime ไม่ระบุเครื่องดูได้ที่ KPI ช่าง) */
     fetchAllRows(supabaseDR, 'downtime_logs',
-      'id, session_id, machine_no, started_at, ended_at, duration_min, call_mtn_ack_at, fix_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)',
+      'id, session_id, machine_no, started_at, ended_at, duration_min, call_mtn_ack_at, fix_at, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss)',
       qq => qq.gte('started_at', sinceIso).not('machine_no', 'is', null).neq('machine_no', '').order('started_at').order('id')),
     fetchAllRows(supabaseDR, 'production_sessions', 'id, line_name, work_date, shift, shift_min, start_time, end_time',
       qq => qq.gte('work_date', baseFrom).lte('work_date', todayStr).order('work_date').order('id')),

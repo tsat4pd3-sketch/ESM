@@ -21830,6 +21830,18 @@ const EN = {
   'โหลดสถานะ BBS ไม่สำเร็จ': 'Could not load BBS status',
   'โหลดสถานะ BBS ล่าสุดไม่สำเร็จ': 'Could not load latest BBS status',
   'ผล BBS วันนี้โหลดไม่ครบ': "Today's BBS results loaded incompletely",
+  // 🧭 3 ระดับ PM — เกณฑ์ใหม่ + ตัดหยุดเพราะคุณภาพ (12/12)
+  'กำลังวิเคราะห์แผน PM + downtime': 'Analyzing PM plan + downtime of the last',
+  'ครั้ง/': 'times/',
+  'ช่วงนี้ตัดออก': 'excluded in this period:',
+  'อุปกรณ์ที่ไม่มีแผน PM และไม่เสียเลยใน': 'equipment with no PM plan and no failures in',
+  'วันไม่ขึ้นรายการ': 'days is not listed',
+  'วัน ไม่ขึ้นรายการ)': 'days is not listed)',
+  'ไม่มีอุปกรณ์ในตัวกรองนี้ (อุปกรณ์ที่ไม่มีแผน PM และไม่เคยเสียใน': 'No equipment in this filter (equipment with no PM plan and no failure in',
+  'ครั้ง/30 วัน และถี่ขึ้น': 'failures/30 days and a rate up',
+  'เท่าของช่วงก่อนจึงนับว่าแย่ลง (น้อยกว่านั้นอาจบังเอิญ': 'x the earlier period to count as worse (less may be coincidence',
+  'ไม่นับหยุดเพราะปัญหาคุณภาพ (ประเภทที่ทะเบียนตั้ง 6 Big Loss = ของเสีย เช่น คัดแยกชิ้นงาน) เป็นเครื่องเสีย': 'Stops for quality problems (types whose registry 6 Big Loss = defect, e.g. sorting parts) are not counted as machine failures',
+  '🧭 พยากรณ์เครื่องเสีย': '🧭 Failure prediction',
 };
 
 export default EN;
