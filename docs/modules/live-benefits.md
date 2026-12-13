@@ -73,7 +73,16 @@
   | `mkt_production_order` · `mkt_production_parts` | Main | `mkt_awards` ที่มี `production_order_issued_at` (ใบละ 1 ต่อ award) | `production_order_issued_at` |
   ทุกคีย์มีแถว 0 ของเดือนปัจจุบัน ⇒ จอขึ้น "นับสดแล้ว (0)" ไม่ใช่ "ยังนับสดไม่ได้"
 
+## รอบ 4 (12/12 · user นิยาม "1 ใบ")
+migration `20261212_live_benefits_ot_skill_main.sql` (MAIN · apply แล้ว · คีย์เดิมคำตอบเหมือนเดิมทุกแถว — md5 ก่อน/หลังตรงกัน)
+| doc_key | 1 ใบ = | val |
+|---|---|---|
+| `ot_booking` | ไลน์ × วัน (`ot_night_bookings` · ไลน์จาก `employees.line_id` · ไม่มีไลน์ = ถังเดียว) | คนที่จอง |
+| `ot_compensation_report` | เดือนละ 1 ใบ (เดือนที่มี `has_ot`/`has_extended_ot` ใน `daily_production_logs`) | คน-วันที่มี OT |
+| `individual_skill` | รอบประเมิน = คน × วันทำงานที่ตัดสิน `skill_level_up_requests` (approved/rejected) | ทักษะที่ตัดสิน |
+ทั้ง 3 คีย์มีแถว 0 ของเดือนปัจจุบัน ⇒ ขึ้น "นับสดแล้ว"
+
 ## ยังไม่ทำ (เฟสถัดไป)
-- **ยังนับสดไม่ได้ — รอ user นิยาม "1 ใบ" (ห้ามเดา):** `ot_booking` · `ot_compensation_report` · `morning_meeting` · `individual_skill`
+- **ยังนับสดไม่ได้ — รอ user นิยาม "1 ใบ" (ห้ามเดา):** `morning_meeting`
 - แยก MO 2 ฟอร์มรายฟอร์ม (ต้องย้ายกฎ `isMtnFormRow` ไปฝั่ง SQL หรือเก็บธงฟอร์มในแถว)
 - ความถูกต้องของ `paper_basis` ที่ seed ไว้ = ผู้พัฒนาจัดตามรูปฟอร์มพิมพ์ — ให้ document control ทบทวนที่ `/doc-forms`
