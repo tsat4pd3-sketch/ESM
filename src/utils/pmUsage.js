@@ -145,3 +145,28 @@ export function usageEta({ accum, threshold, rate, activeDays = 0, windowDays = 
   const calDaysLeft = Math.ceil(runDaysLeft / duty);
   return { etaDate: addDays(todayStr, calDaysLeft), daysLeft: calDaysLeft, ...prog };
 }
+
+/* ── forecast รายเดือนต่อ MAT สำหรับ "อัตรา/วัน" ของ PM Planner (13/12 · คำสั่ง user เลือกข้อ ก.) ──
+   `customer_forecasts` มีหลายแหล่งทับกันในเดือนเดียว (วัดฐานจริง ธ.ค. 69):
+     · edi_830    = รายสัปดาห์ (period_month = วันต้นสัปดาห์ ไม่ใช่วันที่ 1)
+     · edi_862    = รายวัน (ใบสั่งส่งจริง — ซ้อนกับ 830 ช่วงเดียวกัน)
+     · monitoring = ก้อนทั้งเดือน (period_month = วันที่ 1)
+   ⇒ บวกทุกแถว = นับซ้ำ · เดิมจอเทียบ `period_month = 'YYYY-MM'` (คอลัมน์ DATE) จึงได้แต่แถววันที่ 1
+   **กติกา: ต่อ MAT ใช้ edi_830 ถ้ามี · ไม่มีค่อยใช้ monitoring · edi_862 และแหล่งอื่นไม่นับ**
+   rows ต้องเป็นของเดือนเดียวกันแล้ว (ผู้เรียกกรองช่วงวันที่เอง) · คืน { byMat, srcByMat } */
+export function monthForecastByMat(rows = []) {
+  const s830 = {}, sMon = {};
+  for (const r of rows || []) {
+    const m = String(r?.mat_no || '').trim();
+    const q = Number(r?.qty);
+    if (!m || !Number.isFinite(q)) continue;
+    if (r.source === 'edi_830') s830[m] = (s830[m] || 0) + q;
+    else if (r.source === 'monitoring') sMon[m] = (sMon[m] || 0) + q;
+  }
+  const byMat = {}, srcByMat = {};
+  for (const m of new Set([...Object.keys(s830), ...Object.keys(sMon)])) {
+    if (m in s830) { byMat[m] = s830[m]; srcByMat[m] = 'edi_830'; }
+    else { byMat[m] = sMon[m]; srcByMat[m] = 'monitoring'; }
+  }
+  return { byMat, srcByMat };
+}

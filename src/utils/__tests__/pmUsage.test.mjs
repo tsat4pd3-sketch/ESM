@@ -121,3 +121,19 @@ test('ppsOf — ชั้น OP ชนะชั้นชุด · ไม่ร�
   assert.equal(piecesToShots(1000, ppsOf(null, null)), null, '🔴 ไม่รู้ pps = คิด shot ไม่ได้');
   assert.equal(piecesToShots(1000, ppsOf(null, { pieces_per_stroke: 2 })), 500, 'งานคู่ 1000 ชิ้น = 500 shot');
 });
+
+import { monthForecastByMat } from '../pmUsage.js';
+
+test('forecast รายเดือนต่อ MAT: 830 ก่อน · ไม่มีถอยไป monitoring · 862 ไม่นับ (ไม่นับซ้ำ)', () => {
+  const { byMat, srcByMat } = monthForecastByMat([
+    { mat_no: 'A', source: 'edi_830', qty: 100, period_month: '2026-12-07' },
+    { mat_no: 'A', source: 'edi_830', qty: 50, period_month: '2026-12-14' },
+    { mat_no: 'A', source: 'edi_862', qty: 999, period_month: '2026-12-08' },
+    { mat_no: 'A', source: 'monitoring', qty: 777, period_month: '2026-12-01' },
+    { mat_no: 'B', source: 'monitoring', qty: 300, period_month: '2026-12-01' },
+    { mat_no: 'C', source: 'edi_862', qty: 40, period_month: '2026-12-09' },
+    { mat_no: '', source: 'edi_830', qty: 5 },
+  ]);
+  assert.deepEqual(byMat, { A: 150, B: 300 });
+  assert.deepEqual(srcByMat, { A: 'edi_830', B: 'monitoring' });
+});

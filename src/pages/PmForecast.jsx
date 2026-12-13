@@ -10,7 +10,7 @@ import { inSectionScope, lineScope } from '../utils/sectionScope'
 import { getLineFamilyNames } from '../utils/lineHierarchy'
 import { computePlanForecast } from '../lib/pmPredictive'
 import { loadCompanyCalendar, countWorkingDaysInMonth } from '../utils/companyCalendar'
-import { sumUsage, dailyRate } from '../utils/pmUsage'
+import { sumUsage, dailyRate, monthForecastByMat } from '../utils/pmUsage'
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds'   // 🔴 เพดาน 1000 แถว + URL ยาว (กฎเหล็ก DB ข้อ 5)
 import PageHeader from '../components/PageHeader'
 import Page from '../components/Page'
@@ -116,14 +116,18 @@ export default function PmForecast() {
         ;(matsByLine[pr.line_name] ||= new Set()).add(pr.mat_no)
       }
       // forecast เดือนปัจจุบัน (อัตรา/วันจาก order ลูกค้า)
+      /* period_month เป็น DATE — EDI 830 ลงวันต้นสัปดาห์ ⇒ ต้องดึงทั้งช่วงเดือน (เดิม .eq('YYYY-MM') ได้แค่แถววันที่ 1)
+         แหล่งไหนใช้ = กติกา `monthForecastByMat()` (830 ก่อน · ถอยไป monitoring · 862 ไม่นับ · 13/12) */
       const curMonth = todayStr.slice(0, 7)
-      const fcRes = await fetchAllPages(() => supabaseDR.from('customer_forecasts').select('id, mat_no, qty, period_month').eq('period_month', curMonth))
+      const [cy, cm] = curMonth.split('-').map(Number)
+      const nextMonth = cm === 12 ? `${cy + 1}-01` : `${cy}-${String(cm + 1).padStart(2, '0')}`
+      const fcRes = await fetchAllPages(() => supabaseDR.from('customer_forecasts').select('id, mat_no, qty, period_month, source')
+        .gte('period_month', `${curMonth}-01`).lt('period_month', `${nextMonth}-01`).in('source', ['edi_830', 'monitoring']))
       if (!live()) return
       // forecast/ทะเบียนสินค้าอ่านไม่ได้ = อัตรา/วันถอยไปใช้ยอดจริง 30 วันทุกแถว — ต้องบอก ไม่งั้นคนเชื่อว่าเป็นอัตรา forecast
       setPartErr([['ทะเบียนสินค้า', prodRes], ['forecast เดือนนี้', fcRes]]
         .map(([lb, r]) => r.error ? `${lb}: ${r.error}` : r.truncated ? `${lb}: ${tr("อ่านได้ไม่ครบ")}` : null).filter(Boolean).join(' · '))
-      const fcByMat = {}
-      ;(fcRes.rows).forEach(f => { if (f.mat_no) fcByMat[f.mat_no] = (fcByMat[f.mat_no] || 0) + Number(f.qty || 0) })
+      const { byMat: fcByMat } = monthForecastByMat(fcRes.rows)
 
       const out = []
       let noLine = 0
