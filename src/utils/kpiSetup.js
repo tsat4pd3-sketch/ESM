@@ -817,14 +817,26 @@ export function guessStdUnit(name) {
  */
 export function matchStdItems(stdItems = [], rows = []) {
   const byId = new Map();
+  const byCat = new Map();
   const byTopic = new Map();
   for (const r of Array.isArray(rows) ? rows : []) {
     if (r?.std_item_id) byId.set(r.std_item_id, r);
+    if (r?.catalog_id && !byCat.has(r.catalog_id)) byCat.set(r.catalog_id, r);
     const t = rowTopic(r);
     if (t && !byTopic.has(t)) byTopic.set(t, r);
   }
+  /* ลำดับ: std_item_id → catalog_id ของทะเบียนมาตรฐาน → ชื่อตรงเป๊ะ
+     🔴 ชั้น catalog (14/12) ปิดเคสจริง: ใบ PD2 มี "%RM (Raw Material)" / "DL+OH (Direct Labor + Overhead)" /
+        "Customer Satisfaction" / "PPM" (สร้างจาก kpi_catalog · std_item_id ว่าง) แต่ทะเบียนมาตรฐานเขียน
+        "Raw Material Control" / "Direct Labour & Overhead Expenses" / "Customer Satisfaction (Q&D)" /
+        "Internal Quality Rate" ⇒ ชื่อไม่ตรง = ฟ้อง "ยังไม่ได้หยิบ" 4 ข้อทั้งที่หยิบแล้ว แล้วคนกด "หยิบ"
+        ซ้ำจนได้แถวซ้ำ (QA 18/11) · `kpi_standard_items.catalog_id` = สะพานที่ seed ไว้ใน migration 20261214
+        ทะเบียนที่ไม่มี catalog_id = ตกไปเทียบชื่อเหมือนเดิมเป๊ะ */
   return (Array.isArray(stdItems) ? stdItems : [])
-    .map(item => ({ item, row: byId.get(item?.id) || byTopic.get(normTopic(item?.topic)) || null }));
+    .map(item => ({
+      item,
+      row: byId.get(item?.id) || (item?.catalog_id ? byCat.get(item.catalog_id) : null) || byTopic.get(normTopic(item?.topic)) || null,
+    }));
 }
 
 /**

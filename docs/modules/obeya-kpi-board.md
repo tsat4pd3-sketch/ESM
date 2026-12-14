@@ -514,12 +514,9 @@ migration `20260921_kpi_standard_2026_main.sql` (**apply แล้ว**) · **31
   · `pick()` / `pickAllFixed()` เขียน `std_item_id` ทุกแถวที่หยิบ ⇒ `matchStdItems` ใช้เส้นทาง id
   (เทียบชื่ออย่างเดียวจะหลุดทันทีที่คนแก้ชื่อ KPI ในใบ) · nullable ตั้งใจ = แถวที่เพิ่มเองนอกทะเบียน
   · `on delete set null` ไม่ใช่ cascade — ทะเบียนเปลี่ยนตามปีเอกสารได้ แต่ KPI ที่ตั้งไว้ห้ามหายตาม
-- **แถวที่หยิบจาก 📘 ยังไม่ผูก `catalog_id`** (พบตอน merge 23/09 · ยังไม่แก้ ตั้งใจไม่แตะโค้ดคนอื่นเกินจำเป็น)
-  ⇒ แถวพวกนี้ไม่เข้าทะเบียนชื่อกลาง `kpi_catalog` · ผลที่ตามมา 2 อย่าง:
-  (1) แก้ชื่อในทะเบียนแล้วแถวพวกนี้ไม่เปลี่ยนตาม (หลุดกฎ "ชื่อ KPI ผูกทะเบียนกลาง ⇒ เทียบข้ามปีได้")
-  (2) `kpi_definitions_year_scope_catalog_uniq` เป็น partial index `where catalog_id is not null`
-      ⇒ **ไม่คุมแถวพวกนี้** — กันซ้ำได้จาก UI (`matchStdItems`) เท่านั้น ไม่มีด่านฝั่ง DB
-  · ทางแก้ที่ควรทำ: ตอน `pick()` หา/สร้างแถวใน `kpi_catalog` จาก `topic` ก่อน แล้วค่อยใส่ `catalog_id`
+- ~~แถวที่หยิบจาก 📘 ยังไม่ผูก `catalog_id`~~ → **ปิดแล้ว 14/12** (§🔗 ทะเบียนมาตรฐาน ↔ kpi_catalog ด้านล่าง):
+  `kpi_standard_items.catalog_id` seed แล้ว 23 หัวข้อ · `pick()`/`pickAllFixed()` คัดลอก `catalog_id` จากทะเบียนลงแถวใหม่
+  · แถวเก่าที่มี `std_item_id` backfill แล้ว (ข้ามเฉพาะที่ชน unique = ซ้ำซ้อนจริง ให้คนตัดสิน)
 - `kpi_definitions.std_unit` เขียนตอนหยิบเท่านั้น — แถวเก่าที่สร้างก่อน 23/09 ยังว่าง
   ⇒ โมดัลเดาหน่วยงานจากแถวในใบไม่ได้ ต้องเลือกเองครั้งแรก (เลือกแล้วแถวใหม่จำให้)
 
@@ -1582,6 +1579,30 @@ user: *"popup graph kpi ที่กดแว่นขยาย ดู insight �
 จะแยก Q/D ของ Internal วันหลัง = เพิ่มตัวแปรฐาน `level:'unit'` + สูตรที่ไม่ตั้ง `scope:'plant'` (รางเดิม ไม่ต้องมีกลไกใหม่)
 
 ---
+
+## 🔗 ทะเบียนมาตรฐาน ↔ `kpi_catalog` — จับคู่ด้วย `catalog_id` ก่อนชื่อ (2026-12-14 · user: "มี RM, DL/OH แล้ว แต่กลับบอกยังไม่หยิบ คืออะไร")
+
+**อาการ:** ใบ PD2 (CC 2140470000) มี `%RM (Raw Material)` · `DL+OH (Direct Labor + Overhead)` · `Customer Satisfaction` · `PPM`
+ครบ แต่โมดัล 📘 ฟ้อง "ยังไม่ได้ตั้ง KPI ข้อบังคับ 4 ข้อ — Raw Material Control · Direct Labour & Overhead Expenses ·
+Customer Satisfaction (Q&D) · Internal Quality Rate" และนับเป็น "นอกมาตรฐาน 6 ข้อ"
+
+**ต้นเหตุ (ไล่จากฐาน Main 14/12):** `matchStdItems()` จับคู่ได้ 2 ทาง = `std_item_id` → ชื่อตรงเป๊ะ
+· แถวของ PD/QA ส่วนใหญ่สร้างจาก `kpi_catalog` (ปุ่ม + เพิ่ม KPI) ⇒ `std_item_id` ว่าง · ชื่อในโรงงานกับชื่อในเอกสารกลุ่มคนละคำ
+· `kpi_standard_items.catalog_id` มีคอลัมน์ตั้งแต่ 21/09 แต่**ว่างทั้ง 318 แถว** ⇒ ไม่มีสะพานเลย
+· ผลข้างเคียงจริง: QA กด "หยิบ" Direct Labour & Overhead Expenses 18/11 ทั้งที่มี DL+OH (กรอก 11 เดือน) อยู่แล้ว ⇒ แถวซ้อน
+
+**ที่แก้ (ของกลาง · ห้ามแก้ในหน้า):**
+- `matchStdItems()` (`utils/kpiSetup.js`) ลำดับใหม่ **`std_item_id` → `catalog_id` ของทะเบียน → ชื่อ** · ทะเบียนที่ไม่มี catalog = เดิมเป๊ะ · เทส `kpiSetup.test.mjs`
+- migration `20261214_kpi_standard_items_catalog_link_main.sql` (MAIN · ลงแล้ว 14/12): seed `catalog_id` 23 หัวข้อ (ทุกปี/ทุกหน่วย · จับด้วยหัวข้อ ·
+  **ใส่เฉพาะคู่ที่ชัด** — `Keep inventory no more than` ↔ `Inventory Balance` ไม่ใส่เพราะไม่แน่ใจ) + backfill `kpi_definitions.catalog_id`
+  จาก `std_item_id` เฉพาะที่ไม่ชน unique · ย้อนได้ด้วย `set catalog_id = null`
+- `KpiStandardModal.jsx` / `KpiMonthly.jsx` โหลด `catalog_id` มาด้วย · `pick()`/`pickAllFixed()` เขียน `catalog_id` ลงแถวใหม่ ⇒ บอร์ดโรงงานจัดกลุ่มเจอ (§🧹 26/11)
+
+**ผลไล่ "ซ้ำซ้อน" ทั้ง 15 หน่วย ปี 2026 (จับด้วย catalog/std หลัง seed):**
+- ซ้ำจริง 2 จุด: **PD2** `PPM` (กรอกมือ 11 เดือน · น้ำหนัก 5) + `Internal defect (PPM)` (`auto:ppm` · น้ำหนัก 5) = ข้อ Internal Quality Rate 2 แถว ⇒ น้ำหนักใบ 55/50 · **ยังไม่ปิดให้ รอ user ตัดสินว่าเก็บตัวไหน**
+  · **QA** `Direct Labour & Overhead Expenses` (18/11 · ว่างเปล่า ไม่มีน้ำหนัก/ค่า · เกิดจากบั๊กนี้) ซ้อน `DL+OH` (11 เดือน) ⇒ **ปิดใช้งาน** (`is_active=false` · เปิดคืนได้) 14/12
+- ที่เหลือไม่ซ้ำ — ชื่อต่างกันแต่ KPI เดียวกันถูกยุบด้วย catalog แล้ว (เช่น `Annual Sales Per Head`/`Annual Sale Per Head` · `Overall Equipment Effectiveness (OEE)`/`OEE`)
+- แถว active ที่ยังไม่ผูก catalog เหลือ 1: PD2 `Internal defect (PPM)` (`auto:ppm` · ตั้งใจไม่มีทะเบียน)
 
 ## 👯 KPI ซ้ำในขอบเขตเดียวกัน — จอต้องฟ้อง (2026-11-16 · user: "มี customer sat 2 ตัว")
 

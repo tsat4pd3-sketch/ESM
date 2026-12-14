@@ -762,7 +762,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
     if (!unit) { setStdItems(null); return () => { alive = false; }; }
     (async () => {
       const r = await supabase.from('kpi_standard_items')
-        .select('id, seq, sort_order, perspective, topic, formula_text, requirement')
+        .select('id, seq, sort_order, perspective, topic, formula_text, requirement, catalog_id')
         .eq('year', year).eq('std_unit', unit).order('sort_order');
       if (!alive) return;
       setStdItems(r.error ? null : (r.data || []));    // โหลดไม่ได้ = ไม่ฟ้องว่าขาด (ห้ามเดา) ไม่ใช่แท็บล่ม
