@@ -19,7 +19,10 @@ import { urlPick } from '../../utils/urlInit';
 import { dateLocale, tr as trI18n } from '../../utils/i18n';
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { getWorkDate } from '../../utils/workDate';
-import { CsvBtn, PdfBtn, EmptyRow, Loader, SHIFT_SEG_ALL, StatusBadge, Thumb, downloadCSV, fetchAllRows, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
+import EmptyState from '../../components/EmptyState';
+import { emptyKindOf } from '../../utils/emptyState';
+import { blameEmpty } from '../../utils/emptyFilterBlame';
+import { CsvBtn, PdfBtn, SHIFT_SEG_ALL, StatusBadge, Thumb, downloadCSV, fetchAllRowsRes, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
 
 export function DailyTab() {
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
@@ -58,34 +61,23 @@ export function DailyTab() {
     loadCompanyCalendar().then(() => setCalLoaded(true));
   }, []);
 
-  useEffect(() => { load(); }, [date, shift]);
+  useEffect(() => { load(); }, [date]);   // กะ = ตัวกรองบนจอ (ไม่ต้องคิวรีใหม่) — อยู่ในลิสต์ตัวกรองด้านล่าง
 
   const dayTypeLabel = calLoaded ? DAY_TYPE_META[getDayType(date)].label : '';
 
-  const loadReq = useRef(0);   // stale guard — เปลี่ยนวัน/กะเร็วๆ ผลเก่าห้ามทับ (กฎเขียน DB ข้อ 4)
+  const loadReq = useRef(0);   // stale guard — เปลี่ยนวันเร็วๆ ผลเก่าห้ามทับ (กฎเขียน DB ข้อ 4)
+  const [loadErr, setLoadErr] = useState(null);   // 🕳️ อ่านไม่ได้ ≠ ไม่มีคนเช็คชื่อ (EmptyState · UI §6.55)
   const load = async () => {
     const rid = ++loadReq.current;
-    setLoading(true);
+    setLoading(true); setLoadErr(null);
     /* 09/12 — แบ่งหน้า (เดิมคิวรีเดียว = เพดาน 1,000 แถวตัดเงียบ) · order unique (updated_at + id) ให้หน้าไม่สลับ */
-    const data = await fetchAllRows(() => supabase
+    const { rows: data, error } = await fetchAllRowsRes(() => supabase
       .from('daily_production_logs')
       .select('*, employees(name, employee_id_code, image_url, department, team, section, line_id)')
       .eq('work_date', date).eq('is_present', true).order('updated_at').order('id'), 1000, 10000000);
     if (rid !== loadReq.current) return;
-
-    // filter by shift: use shift column if present, fallback to ทีม ณ วันนั้น (ตรึงบนแถว)
-    const filtered = (data || []).map(l => ({ ...l, _team: logTeamOf(l), _section: logSectionOf(l), _lineId: logLineIdOf(l) })).filter(l => {
-      if (shift === 'all') return true;
-      const s = l.shift;
-      const team = l._team;
-      if (s) return s === shift;
-      // fallback แถว legacy ที่ไม่มี shift: Team C = กะเช้าตลอด (ห้ามโผล่กะดึก) · A/B ไม่รู้รอบหมุนจริง
-      // จึงแสดงทั้งสองกะ (คนไม่มี team เช่นกัน) — ดีกว่าเดาผิดครึ่งสัปดาห์
-      if (shift === 'day')   return true;
-      if (shift === 'night') return team !== 'C';
-      return true;
-    });
-    setLogs(filtered);
+    if (error) { setLogs([]); setLoadErr(error); setLoading(false); return; }   // 🔴 ห้ามโชว์ครึ่งๆ เป็นยอดจริง
+    setLogs((data || []).map(l => ({ ...l, _team: logTeamOf(l), _section: logSectionOf(l), _lineId: logLineIdOf(l) })));
     setLoading(false);
   };
 
@@ -100,17 +92,38 @@ export function DailyTab() {
      ไม่มีค่าตรึงบนแถว ⇒ ยังอ่านทะเบียนวันนี้
      mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope — ย้ายมาคิดที่นี่
      (เดิมคิดตอนโหลด ⇒ ทะเบียนไลน์โหลดเสร็จทีหลังก็ไม่คิดใหม่) */
-  const filteredLogs = useMemo(() => logs.filter(l => {
-    if (!scope.empOk({ line_id: l._lineId, section: l._section })) return false;   // 🔭 ของกลาง (hook ด้านบน)
-    if (dailySection && l._section !== dailySection) return false;
-    if (dailyDept && l.employees?.department !== dailyDept) return false;
-    if (dailyLine) {
-      const lineObj = lines.find(ln => String(ln.id) === String(dailyLine));
-      if (lineObj && String(l._lineId) !== String(lineObj.id)) return false;
-    }
-    if (dailyTeam && l._team !== dailyTeam) return false;
-    return true;
-  }), [logs, scope, dailySection, dailyDept, dailyLine, dailyTeam, lines]);
+  /* 🕳️ 14/12 ลิสต์ตัวกรองชุดเดียว — ใช้ทั้งกรองจริงและอธิบายจอว่าง (`blameEmpty` · UI §6.55) ห้ามมีเกณฑ์ชุดที่ 2
+     ขอบเขตสิทธิ์ = `removable:false` (บอกได้ว่าตัดไปกี่คน แต่ไม่มีปุ่มปลด) */
+  const dailyFilters = useMemo(() => {
+    const lineObj = dailyLine ? lines.find(ln => String(ln.id) === String(dailyLine)) : null;
+    const shiftLabel = shift === 'day' ? 'เช้า' : shift === 'night' ? 'ดึก' : '';
+    return [
+      { key: 'scope', label: 'ขอบเขตสิทธิ์ของคุณ', removable: false, test: l => scope.empOk({ line_id: l._lineId, section: l._section }) },   // 🔭 ของกลาง
+      { key: 'section', label: 'ส่วนงาน', value: dailySection, on: !!dailySection, test: l => l._section === dailySection },
+      { key: 'dept', label: 'แผนก', value: dailyDept, on: !!dailyDept, test: l => l.employees?.department === dailyDept },
+      { key: 'line', label: 'ไลน์', value: lineObj?.name || '', on: !!lineObj, test: l => String(l._lineId) === String(lineObj?.id) },
+      { key: 'team', label: 'ทีม', value: dailyTeam, on: !!dailyTeam, test: l => l._team === dailyTeam },
+      // กะ: ใช้คอลัมน์ shift ถ้ามี · แถว legacy ไม่มี shift: Team C = กะเช้าตลอด (ห้ามโผล่กะดึก) · A/B ไม่รู้รอบหมุนจริง
+      // จึงแสดงทั้งสองกะ (คนไม่มี team เช่นกัน) — ดีกว่าเดาผิดครึ่งสัปดาห์
+      { key: 'shift', label: 'กะ', value: trI18n(shiftLabel), on: shift !== 'all', test: l => {
+        if (l.shift) return l.shift === shift;
+        return shift === 'night' ? l._team !== 'C' : true;
+      } },
+    ];
+  }, [scope, dailySection, dailyDept, dailyLine, dailyTeam, shift, lines]);
+
+  const filteredLogs = useMemo(() => {
+    const on = dailyFilters.filter(f => f.on !== false);
+    return logs.filter(l => on.every(f => f.test(l)));
+  }, [logs, dailyFilters]);
+
+  const emptyKind = emptyKindOf({ loading, error: loadErr, total: logs.length, shown: filteredLogs.length });
+  const emptyWhy = useMemo(() => (emptyKind === 'filtered' ? blameEmpty(logs, dailyFilters) : null), [emptyKind, logs, dailyFilters]);
+  const clearDailyFilter = (key) => {
+    if (key === 'section' || key === 'dept' || key === 'line') { setDailySection(''); setDailyDept(''); setDailyLine(''); pageScope.clear(); }
+    else if (key === 'team') setDailyTeam('');
+    else if (key === 'shift') setShift('all');
+  };
 
   const handlePrintDaily = () => {
     const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
@@ -172,7 +185,7 @@ table{border-collapse:collapse;width:100%}
         )}
         <Segmented value={shift} onChange={setShift} options={SHIFT_SEG_ALL} label={trI18n('กะ')} />
         <span className="spacer" />
-        <span className="filter-count">{trI18n('รวม')} {filteredLogs.length} {trI18n('คน')}</span>
+        <span className="filter-count">{trI18n('รวม')} {loadErr ? '—' : filteredLogs.length} {trI18n('คน')}</span>
         {canExport && (
           <PdfBtn onClick={handlePrintDaily} />
         )}
@@ -184,12 +197,16 @@ table{border-collapse:collapse;width:100%}
           filteredLogs.map(l => [date, trI18n(DAY_TYPE_META[getDayType(date)]?.label) || '', l.shift || (l._team === 'C' ? 'day' : ''), l.employees?.employee_id_code, l.employees?.name, l.employees?.department || '', l._team || '', l.has_helmet ? '✓' : '✗', l.has_boots ? '✓' : '✗', l.has_gloves ? '✓' : '✗', l.has_ot ? '✓' : ''])
         )} />
       </FilterBar>
-      {loading ? <Loader /> : (
+      {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
           <table style={{ minWidth: 500 }}>
             <thead><tr><th>{trI18n('โปรไฟล์')}</th><th>ID</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('แผนก')}</th><th>PPE</th><th>{trI18n('จุดงาน')}</th></tr></thead>
             <tbody>
-              {filteredLogs.length === 0 ? <EmptyRow cols={6} /> : filteredLogs.map(l => (
+              {emptyKind ? (
+                <EmptyState row cols={6} kind={emptyKind} unit="คน"
+                  noneText={`ยังไม่มีใครเช็คชื่อมาทำงานวันที่ ${date}`}
+                  error={loadErr} onRetry={load} blame={emptyWhy} onClearFilter={clearDailyFilter} />
+              ) : filteredLogs.map(l => (
                 <tr key={l.id}>
                   <td><Thumb src={l.employees?.image_url} /></td>
                   <td style={{ color: 'var(--blue)', fontWeight: 700 }}>{l.employees?.employee_id_code}</td>
