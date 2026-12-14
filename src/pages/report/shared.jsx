@@ -270,13 +270,7 @@ export function EmpScopeFilters({ lines, filterSection, setFilterSection, filter
 // (ลบ AttendancePrint/OTPrint ที่เป็น dead code ~230 บรรทัดออก 2026-07-14 — ไม่ถูกเรียกจากที่ใด
 //  ฟอร์มจริงใช้ handlePrint ของ AttendanceFormTab ที่สร้าง HTML เอง)
 
-export const Loader = () => (
-  <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--muted)', fontSize: 13 }}>{trI18n('กำลังโหลด...')}</div>
-);
-
-export const EmptyRow = ({ cols }) => (
-  <tr><td colSpan={cols} style={{ textAlign: 'center', padding: '20px 0', color: 'var(--muted)', fontSize: 12 }}>{trI18n('ไม่มีข้อมูล')}</td></tr>
-);
+/* 🕳️ 14/12 — `Loader`/`EmptyRow` ถอดแล้ว ⇒ ใช้ `<EmptyState>` (`components/EmptyState.jsx` · UI §6.55) แยก โหลด/อ่านไม่ได้/ตัวกรองตัด/ไม่มีจริง */
 
 // รูปพนักงาน — ไม่มีรูป (image_url null) หรือไฟล์โหลดไม่ได้ ให้แสดง placeholder 👤 ในเครื่อง
 // ห้าม fallback เป็น URL ภายนอก (เดิมใช้ via.placeholder.com ซึ่งบริการถูกปิด → รูปแตกทุกคนที่ไม่มีรูป)

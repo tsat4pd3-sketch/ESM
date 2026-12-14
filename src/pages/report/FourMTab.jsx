@@ -45,7 +45,10 @@ import { tr as trI18n, dateLocale } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { getWorkDate } from '../../utils/workDate';
-import { CsvBtn, EmptyRow, Loader, downloadCSV, fetchAllRows, fillUnitLines, formLogo, lineNameOf, scopeSeedOf, seedLineId, urlToDataUrl } from './shared';
+import EmptyState from '../../components/EmptyState';
+import { emptyKindOf } from '../../utils/emptyState';
+import { blameEmpty } from '../../utils/emptyFilterBlame';
+import { CsvBtn, downloadCSV, fetchAllRowsRes, fillUnitLines, formLogo, lineNameOf, scopeSeedOf, seedLineId, urlToDataUrl } from './shared';
 
 // บีบรูปก่อนอัปโหลด — ตัวจริงอยู่ src/utils/resizeImage.js (ห้ามก๊อปโค้ดบีบรูปซ้ำอีก)
 // ก๊อปเดิมที่นี่มี onerror แล้ว (ไม่ค้างเหมือนของ Management/operator) แต่ยังเป็นสำเนาที่ 3
@@ -120,6 +123,7 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
   const [lines,       setLines]       = useState([]);
   /* 🔴 เริ่ม `true` — เริ่ม false = เฟรมแรกวาด "ไม่มีข้อมูล"/"ไม่พบใบที่เลือก" ทั้งที่ยังไม่ได้ยิงคิวรี (28/10) */
   const [loading,     setLoading]     = useState(true);
+  const [loadErr, setLoadErr] = useState(null);   // 🕳️ อ่านไม่ได้ ≠ ช่วงนี้ไม่มีใบ (EmptyState · UI §6.55)
   /* 🔴 "ยังไม่รู้ขอบเขต" ≠ "ขอบเขตว่าง" — ทะเบียนไลน์โหลดทีหลัง (loadLinesRes) ⇒ รอบแรก `lines` ว่าง
      ⇒ allowedLineNames = [] ⇒ คิวรีกลายเป็น `.in('line_name', ['__none__'])` = 0 แถว
      ⇒ จอขึ้น "⚠️ ไม่พบใบที่เลือกในรายการนี้" แล้วอีกแป๊บใบก็โผล่มาเอง (เคสจริง 28/10 จาก deep-link)
@@ -224,9 +228,10 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
        (effect มี allowedLineNames ใน deps ⇒ พอทะเบียนไลน์มาถึงจะวิ่งรอบใหม่เอง) */
     if (allowedLineNames === undefined) { setLoading(true); return; }
     const rid = ++loadReq.current;
-    setLoading(true);
-    const data = await fetchAllRows(buildQ, 1000, 10000000);   // maxRows ใหญ่พอสำหรับ "ทั้งหมด"
+    setLoading(true); setLoadErr(null);
+    const { rows: data, error } = await fetchAllRowsRes(buildQ, 1000, 10000000);   // maxRows ใหญ่พอสำหรับ "ทั้งหมด"
     if (rid !== loadReq.current) return;
+    if (error) { setLogs([]); setLoadErr(error); setLoading(false); return; }   // 🔴 ห้ามโชว์ครึ่งๆ เป็นยอดจริง
     setLogs(data || []);
     const eng = await loadFourMEngine((data || []).filter(l => ['pending', 'pending_qa'].includes(l.status)).map(l => l.id));
     if (rid !== loadReq.current) return;
@@ -493,15 +498,31 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     }
   };
 
-  // Filter logs by section: cross-reference line_name to lines array to get section
+  /* 🕳️ 14/12 ตัวกรองฝั่งจอ = ลิสต์ชุดเดียว ใช้ทั้งกรองจริงและอธิบายจอว่าง (`blameEmpty` · UI §6.55)
+     (ไลน์/สถานะ/ขอบเขตสิทธิ์ กรองที่คิวรีแล้ว ⇒ นับ "ซ่อนกี่ใบ" ไม่ได้ — ไม่อยู่ในลิสต์นี้)
+     ส่วนงาน: cross-reference line_name กับทะเบียนไลน์เพื่อหา section */
+  const fourMScopeFilters = useMemo(() => {
+    const unitSet = new Set(fourMUnit.lines);
+    const secLines = new Set(lines.filter(l => l.section === fourMSection).map(l => l.name));
+    return [
+      { key: 'unit', label: 'แผนก', value: fourMUnit.name, on: !!fourMUnit.name, test: l => unitSet.has(l.line_name) },
+      { key: 'section', label: 'ส่วนงาน', value: fourMSection, on: !fourMUnit.name && !!fourMSection, test: l => secLines.has(l.line_name) },
+    ];
+  }, [fourMSection, fourMUnit, lines]);
+  const fourMCatFilter = useMemo(() => ({ key: 'cat', label: 'หมวด', value: cat, on: !!cat, test: l => l.category === cat }), [cat]);
   const scopeLogs = useMemo(() => {
-    if (fourMUnit.name) { const u = new Set(fourMUnit.lines); return logs.filter(l => u.has(l.line_name)); }
-    if (!fourMSection) return logs;
-    const sectionLineNames = new Set(lines.filter(l => l.section === fourMSection).map(l => l.name));
-    return logs.filter(l => sectionLineNames.has(l.line_name));
-  }, [logs, fourMSection, fourMUnit, lines]);
+    const on = fourMScopeFilters.filter(f => f.on);
+    return logs.filter(l => on.every(f => f.test(l)));
+  }, [logs, fourMScopeFilters]);
   /* ตาราง/CSV/ตัวนับรอดำเนินการ = หลังกรองหมวด · การ์ดรายหมวด = ก่อนกรองหมวด (ตัวกรองอื่นครบเหมือนกัน) */
-  const fourMFilteredLogs = useMemo(() => (cat ? scopeLogs.filter(l => l.category === cat) : scopeLogs), [scopeLogs, cat]);
+  const fourMFilteredLogs = useMemo(() => (fourMCatFilter.on ? scopeLogs.filter(fourMCatFilter.test) : scopeLogs), [scopeLogs, fourMCatFilter]);
+  const emptyKind = emptyKindOf({ loading, error: loadErr, total: logs.length, shown: fourMFilteredLogs.length });
+  const emptyWhy = useMemo(() => (emptyKind === 'filtered' ? blameEmpty(logs, [...fourMScopeFilters, fourMCatFilter]) : null),
+    [emptyKind, logs, fourMScopeFilters, fourMCatFilter]);
+  const clearFourMFilter = (key) => {
+    if (key === 'cat') { setCat(''); return; }
+    setFourMSection(''); setFourMUnit({ name: '', lines: [] }); setLine(''); pageScope.clear();
+  };
 
   const kpi = Object.fromEntries(Object.keys(CAT_META).map(k => [k, scopeLogs.filter(l => l.category === k).length]));
   const actionableCount = fourMFilteredLogs.filter(l => ['pending','pending_qa'].includes(l.status)).length;
@@ -692,7 +713,7 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
           }}>
             <div style={{ fontSize: 20 }}>{m.icon}</div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{trI18n(m.label)}</div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: m.color, fontFamily: 'var(--font-display)' }}>{kpi[k] || 0}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: m.color, fontFamily: 'var(--font-display)' }}>{loadErr ? '—' : (kpi[k] || 0)}</div>{/* 🕳️ อ่านไม่ได้ ห้ามโชว์ 0 */}
           </div>
         ))}
       </div>}
@@ -781,7 +802,7 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
         )
       )}
 
-      {loading ? <Loader /> : (
+      {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ minWidth: 720 }}>
             <thead>
@@ -793,7 +814,11 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
               </tr>
             </thead>
             <tbody>
-              {fourMFilteredLogs.length === 0 ? <EmptyRow cols={7} /> : fourMFilteredLogs.map(l => {
+              {emptyKind ? (
+                <EmptyState row cols={7} kind={emptyKind} unit="ใบ"
+                  noneText={(line || statusFilter) ? `ไม่พบใบ 4M ตามไลน์/สถานะที่เลือก ช่วง ${from} — ${to}` : `ไม่มีใบ 4M ช่วง ${from} — ${to}`}
+                  error={loadErr} onRetry={load} blame={emptyWhy} onClearFilter={clearFourMFilter} />
+              ) : fourMFilteredLogs.map(l => {
                 const m  = CAT_META[l.category] || {};
                 const sm = STATUS_META[l.status] || STATUS_META.pending;
                 const svName  = l.sv_approved_by ? (profileMap[l.sv_approved_by] || '...') : null;

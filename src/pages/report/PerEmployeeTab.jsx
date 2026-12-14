@@ -1,6 +1,6 @@
 /* 📋 แท็บ `PerEmployeeTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
-import { useContext, useState, useEffect, useMemo } from 'react';
+import { useContext, useState, useEffect, useMemo, useRef } from 'react';
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
 import { UserContext } from '../../App';
@@ -20,7 +20,9 @@ import SectionScopeSelect from '../../components/SectionScopeSelect';
 import { tr as trI18n, dateLocale } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { localDateStr as toLocalDateStr } from '../../utils/workDate';
-import { CsvBtn, PdfBtn, EmptyRow, Loader, StatusBadge, downloadCSV, urlTeam } from './shared';
+import EmptyState from '../../components/EmptyState';
+import { emptyKindOf } from '../../utils/emptyState';
+import { CsvBtn, PdfBtn, StatusBadge, downloadCSV, urlTeam } from './shared';
 
 export function PerEmployeeTab() {
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
@@ -31,6 +33,8 @@ export function PerEmployeeTab() {
   const [selected, setSelected] = useState('');
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadErr, setLoadErr] = useState(null);   // 🕳️ อ่านไม่ได้ ≠ เดือนนี้ไม่มีบันทึก (EmptyState · UI §6.55)
+  const loadReq = useRef(0);                       // stale guard — สลับคน/เดือนเร็วๆ ผลเก่าห้ามทับ (กฎ DB ข้อ 4)
   const [month, setMonth] = useState(toLocalDateStr(new Date()).slice(0, 7));
   const [stationMap, setStationMap] = useState({});
   const [empSection, setEmpSection] = useState(() => urlParam('sec') ?? '');
@@ -73,7 +77,8 @@ export function PerEmployeeTab() {
   useEffect(() => { if (selected) load(); }, [selected, month]);
 
   const load = async () => {
-    setLoading(true);
+    const rid = ++loadReq.current;
+    setLoading(true); setLoadErr(null);
     const from = month + '-01';
     // วันสุดท้ายจริงของเดือน — ห้ามใช้ 'เดือน-31' (ก.พ./เม.ย./มิ.ย./ก.ย./พ.ย. ไม่มีวันที่ 31
     // PostgreSQL cast date ไม่ผ่าน → query ตอบ 400 → หน้าโชว์ "ไม่มีข้อมูล" เงียบๆ ทั้งเดือน)
@@ -84,8 +89,9 @@ export function PerEmployeeTab() {
       .select('work_date, is_present, has_helmet, has_boots, has_gloves, assigned_line')
       .eq('employee_id', selected).gte('work_date', from).lte('work_date', to)
       .order('work_date', { ascending: false });
-    if (error) toast.error((trI18n('โหลดข้อมูลไม่สำเร็จ') + ': ') + error.message);
-    setLogs(data || []);
+    if (rid !== loadReq.current) return;
+    if (error) setLoadErr(error);
+    setLogs(error ? [] : (data || []));
     setLoading(false);
   };
 
@@ -164,7 +170,7 @@ table{border-collapse:collapse;width:100%}
           options={filteredEmployees.map(e => ({ id: String(e.id), label: `${e.employee_id_code} — ${e.name}`, keywords: e.employee_id_code }))}
           onChange={({ id }) => setSelected(filteredEmployees.find(e => String(e.id) === id)?.id ?? id)} />
         <span className="spacer" />
-        <span className="filter-count">{trI18n('มา')} {logs.filter(l => l.is_present).length} {trI18n('วัน')}</span>
+        <span className="filter-count">{trI18n('มา')} {loadErr ? '—' : logs.filter(l => l.is_present).length} {trI18n('วัน')}</span>
         {canExport && (
           <PdfBtn onClick={handlePrintPerEmp} disabled={logs.length === 0} title={trI18n('ไม่มีข้อมูล')} />
         )}
@@ -179,12 +185,17 @@ table{border-collapse:collapse;width:100%}
           );
         }} />
       </FilterBar>
-      {loading ? <Loader /> : (
+      {loading ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
           <table style={{ minWidth: 400 }}>
             <thead><tr><th>{trI18n('วันที่')}</th><th>PPE</th><th>{trI18n('จุดงาน')}</th></tr></thead>
             <tbody>
-              {logs.length === 0 ? <EmptyRow cols={3} /> : logs.map((l, i) => (
+              {logs.length === 0 ? (
+                <EmptyState row cols={3} unit="วัน"
+                  kind={selected ? emptyKindOf({ error: loadErr, total: 0, shown: 0 }) : 'none'}
+                  noneText={selected ? `ไม่มีบันทึกเช็คชื่อของคนนี้ในเดือน ${month}` : 'เลือกพนักงานก่อน'}
+                  error={loadErr} onRetry={load} />
+              ) : logs.map((l, i) => (
                 <tr key={i}>
                   <td style={{ fontWeight: 600 }}>{fmtDate(l.work_date)}</td>
                   <td>

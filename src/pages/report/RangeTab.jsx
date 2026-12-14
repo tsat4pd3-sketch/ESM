@@ -17,7 +17,10 @@ import useTimeRange from '../../utils/useTimeRange';
 import { dateLocale, tr as trI18n } from '../../utils/i18n';
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { getWorkDate } from '../../utils/workDate';
-import { CsvBtn, PdfBtn, EmptyRow, Loader, downloadCSV, fetchAllRows, fillUnitLines, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
+import EmptyState from '../../components/EmptyState';
+import { emptyKindOf } from '../../utils/emptyState';
+import { blameEmpty } from '../../utils/emptyFilterBlame';
+import { CsvBtn, PdfBtn, downloadCSV, fetchAllRowsRes, fillUnitLines, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
 
 export function RangeTab() {
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
@@ -34,6 +37,7 @@ export function RangeTab() {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(false);
   const loadReq = useRef(0);   // stale guard (กฎเขียน DB ข้อ 4)
+  const [loadErr, setLoadErr] = useState(null);   // 🕳️ อ่านไม่ได้ ≠ ช่วงนี้ไม่มีบันทึก (EmptyState · UI §6.55)
   const [lines, setLines] = useState([]);
   const scope = useScopeOf(lines);            // 🔭 ขอบเขตของบัญชี — ของกลางตัวเดียวทั้งไฟล์
   /* ?scope= — แผนก: ตั้งชื่อไว้ก่อน แล้ว <LineScopeSelect onUnitLines> เติมชุดไลน์ให้เมื่อผังโหลดเสร็จ (20/10) */
@@ -55,12 +59,13 @@ export function RangeTab() {
 
   const load = async () => {
     const rid = ++loadReq.current;
-    setLoading(true);
+    setLoading(true); setLoadErr(null);
     /* maxRows ใหญ่พอสำหรับ "ทั้งหมด" (ค่าตั้งต้น 50,000 แถว ≈ 4 เดือน × 400 คน = ตัดเงียบ) */
-    const data = await fetchAllRows(() => supabase.from('daily_production_logs')
+    const { rows: data, error } = await fetchAllRowsRes(() => supabase.from('daily_production_logs')
       .select(`work_date, is_present, employee_id, ${CHECKIN_UNIT_COLS}, employees(name, employee_id_code, section, team, line_id)`)
       .gte('work_date', from).lte('work_date', to).order('work_date').order('employee_id').order('id'), 1000, 10000000);
     if (rid !== loadReq.current) return;
+    if (error) { setLogs([]); setLoadErr(error); setLoading(false); return; }   // 🔴 ห้ามโชว์ครึ่งๆ เป็นยอดจริง
     /* 📸 สังกัด ณ วันนั้น ชนะทะเบียนวันนี้ (utils/checkinUnit.js) — คิดรายแถว ไม่ใช่รายคน */
     setLogs((data || []).map(l => ({
       emp: l.employee_id, name: l.employees?.name, code: l.employees?.employee_id_code, present: !!l.is_present,
@@ -74,23 +79,38 @@ export function RangeTab() {
   const rangeSections = useMemo(() => sortLike(rangeLinesInScope.map(l => l.section), orgSectionList), [rangeLinesInScope, orgSectionList]);
 
   const rangeUnitIds = useMemo(() => new Set(lines.filter(l => rangeUnit.lines.includes(l.name)).map(l => String(l.id))), [lines, rangeUnit]);
-  const filteredRows = useMemo(() => {
+  /* 🕳️ 14/12 ลิสต์ตัวกรองชุดเดียว (รายแถวบันทึก) — ใช้ทั้งกรองจริงและอธิบายจอว่าง (`blameEmpty` · UI §6.55)
+     mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope (สังกัด ณ วันนั้น) = `removable:false` */
+  const rangeFilters = useMemo(() => {
     const lineObj = rangeLine ? lines.find(ln => String(ln.id) === String(rangeLine)) : null;
+    return [
+      { key: 'scope', label: 'ขอบเขตสิทธิ์ของคุณ', removable: false, test: r => scope.empOk({ line_id: r.lineId, section: r.section }) },   // 🔭 ของกลาง
+      { key: 'section', label: 'ส่วนงาน', value: rangeSection, on: !!rangeSection, test: r => r.section === rangeSection },
+      { key: 'unit', label: 'แผนก', value: rangeUnit.name, on: !!rangeUnit.name, test: r => rangeUnitIds.has(String(r.lineId)) },
+      { key: 'line', label: 'ไลน์', value: lineObj?.name || '', on: !!lineObj, test: r => String(r.lineId) === String(lineObj?.id) },
+      { key: 'team', label: 'ทีม', value: rangeTeam, on: !!rangeTeam, test: r => r.team === rangeTeam },
+    ];
+  }, [scope, rangeSection, rangeUnit, rangeUnitIds, rangeLine, rangeTeam, lines]);
+
+  const filteredRows = useMemo(() => {
+    const on = rangeFilters.filter(f => f.on !== false);
     const map = {};
     logs.forEach(r => {
-      // mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope (สังกัด ณ วันนั้น)
-      if (!scope.empOk({ line_id: r.lineId, section: r.section })) return;   // 🔭 ของกลาง (hook ด้านบน)
-      if (rangeSection && r.section !== rangeSection) return;
-      if (rangeUnit.name && !rangeUnitIds.has(String(r.lineId))) return;
-      if (lineObj && String(r.lineId) !== String(lineObj.id)) return;
-      if (rangeTeam && r.team !== rangeTeam) return;
+      if (!on.every(f => f.test(r))) return;
       const m = map[r.emp] || (map[r.emp] = { name: r.name, code: r.code, section: r.section, team: r.team, lineId: r.lineId, total: 0, present: 0 });
       m.section = r.section; m.team = r.team; m.lineId = r.lineId;   // แสดงสังกัดล่าสุดในช่วง (แถวเรียงตามวันที่)
       m.total++;
       if (r.present) m.present++;
     });
     return Object.values(map).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  }, [logs, scope, rangeSection, rangeUnit, rangeUnitIds, rangeLine, rangeTeam, lines]);
+  }, [logs, rangeFilters]);
+
+  const emptyKind = emptyKindOf({ loading, error: loadErr, total: logs.length, shown: filteredRows.length });
+  const emptyWhy = useMemo(() => (emptyKind === 'filtered' ? blameEmpty(logs, rangeFilters) : null), [emptyKind, logs, rangeFilters]);
+  const clearRangeFilter = (key) => {
+    if (key === 'team') { setRangeTeam(''); return; }
+    setRangeSection(''); setRangeLine(''); setRangeUnit({ name: '', lines: [] }); pageScope.clear();
+  };
 
   const handlePrintRange = () => {
     const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
@@ -144,7 +164,7 @@ table{border-collapse:collapse;width:100%}
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
         </select>
         <span className="spacer" />
-        <span className="filter-count">{filteredRows.length} {trI18n('คน')}</span>
+        <span className="filter-count">{loadErr ? '—' : filteredRows.length} {trI18n('คน')}</span>
         {canExport && (
           <PdfBtn onClick={handlePrintRange} disabled={filteredRows.length === 0} title={trI18n('ไม่มีข้อมูล')} />
         )}
@@ -155,12 +175,16 @@ table{border-collapse:collapse;width:100%}
           filteredRows.map(r => [r.code, r.name, r.present, r.total, r.total ? Math.round(r.present / r.total * 100) + '%' : '0%'])
         )} />
       </TimeRangeBar>
-      {loading ? <Loader /> : (
+      {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
           <table style={{ minWidth: 420 }}>
             <thead><tr><th>ID</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('มาทำงาน')}</th><th>%</th></tr></thead>
             <tbody>
-              {filteredRows.length === 0 ? <EmptyRow cols={4} /> : filteredRows.map((r, i) => (
+              {emptyKind ? (
+                <EmptyState row cols={4} kind={emptyKind} unit="รายการ"
+                  noneText={`ไม่มีบันทึกเช็คชื่อช่วง ${from} — ${to}`}
+                  error={loadErr} onRetry={load} blame={emptyWhy} onClearFilter={clearRangeFilter} />
+              ) : filteredRows.map((r, i) => (
                 <tr key={i}>
                   <td style={{ color: 'var(--blue)', fontWeight: 700 }}>{r.code}</td>
                   <td style={{ fontWeight: 600 }}>{r.name}</td>

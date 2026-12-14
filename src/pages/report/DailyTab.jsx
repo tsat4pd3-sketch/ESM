@@ -185,7 +185,7 @@ table{border-collapse:collapse;width:100%}
         )}
         <Segmented value={shift} onChange={setShift} options={SHIFT_SEG_ALL} label={trI18n('กะ')} />
         <span className="spacer" />
-        <span className="filter-count">{trI18n('รวม')} {filteredLogs.length} {trI18n('คน')}</span>
+        <span className="filter-count">{trI18n('รวม')} {loadErr ? '—' : filteredLogs.length} {trI18n('คน')}</span>
         {canExport && (
           <PdfBtn onClick={handlePrintDaily} />
         )}

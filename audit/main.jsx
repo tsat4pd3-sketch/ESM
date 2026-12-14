@@ -31,7 +31,9 @@ const mods = { ...import.meta.glob('../src/pages/*.jsx'), ...subMods }
 const NAMES = Object.keys(mods).map(p => p.split('/').pop().replace('.jsx',''))
 /* หน้าที่เป็น "คอมโพเนนต์เดียว หลาย route" (prop ต่างกัน) — `ไฟล์@ค่า` = เปิดไฟล์นั้นด้วย view=ค่า (19/10)
    /people-board = Dashboard view="people" · ไม่ใส่ไว้ = สวีปทุกตัวไม่เคยเห็นจอคนเลย */
-const VARIANTS = { 'Dashboard@people': { view: 'people' } }
+const VARIANTS = { 'Dashboard@people': { view: 'people' },
+  /* 🎯 /skills-report = Report mode="skills" (แท็บ 5/6/8 · 14/12) — ไม่ใส่ = สวีปไม่เคยเห็นตารางทักษะ/ใบประเมินเลย */
+  'Report@skills': { mode: 'skills' } }
 NAMES.push(...Object.keys(VARIANTS))
 
 /* 🛡️ หน้าที่ "โค้ดจริงอยู่หลังแท็บ/ปุ่มในเนื้อหน้า" — crashsweep กดได้แค่ปุ่ม**หัวเพจ** ⇒ เข้าไม่ถึง
