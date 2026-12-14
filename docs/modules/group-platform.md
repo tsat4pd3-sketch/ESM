@@ -193,7 +193,7 @@
 - **E1 จอ `/group-admin` (12/12):** `src/pages/GroupAdmin.jsx` · ทางเข้า = **เมนูโปรไฟล์** (ไม่อยู่ `NAV_ITEMS` · ไม่ seed `page:`)
   โผล่เฉพาะบัตร grp มี `su` หรือ `adm` (`utils/grpAdminClaims.js` แกะบัตร · `utils/grpAdmin.js` hook) · route/lazy หลัง `IS_GROUP`
   · 🔴 **ด่านจริง = RPC ฝั่งฐาน** (จอแค่ซ่อนปุ่ม) · มอบ/ถอดมีผลเมื่อผู้นั้น login ใหม่ หรือ ≤ ~1 ชม. (อายุบัตร)
-  · บันเดิล Render มีไฟล์ chunk นี้แต่ `IS_GROUP` = false ⇒ ไม่โหลด ไม่มีเมนู ไม่มี route · Job 8 ตรึง `dd9b99b9` (รวม E2 + E3 + E4 + E5)
+  · บันเดิล Render มีไฟล์ chunk นี้แต่ `IS_GROUP` = false ⇒ ไม่โหลด ไม่มีเมนู ไม่มี route · Job 8 ตรึง `ceef047b` (รวม E2 + E3 + E4 + E5 + D4 + จอแม่แบบ 18a)
 - **E2 สิทธิ์ต่อไซต์ (13/12):** `20261213a` (Main) — `role_permissions.scope_node_id` (null = แม่แบบกรุ๊ป · แถวเดิมทั้งหมด) + `scope_key` (generated)
   ⇒ unique ใหม่ `(scope_key, role, permission_key)` (ถอด unique เดิม) · ตัวตัดสินแหล่งเดียว **`grp.perm_for(uid, key)`** = ไซต์ของคนนั้นก่อน ไม่มีแถวไซต์ = แม่แบบ
   (`has_perm` + `wf_profile_has_perm` เรียกตัวนี้ · เนื้อเดิมเก็บ `grp.fn_backup` kind `site_perm`) · role admin/บัญชีกลาง/bucket dept_admin กติกาเดิม
@@ -208,19 +208,32 @@
   · **เขียน = `saveSiteConfig()` (`src/utils/siteConfig.js`) เท่านั้น** → RPC `grp_cfg_save` (มีแถวไซต์ = แก้ · ไม่มี = สร้างจากค่ากรุ๊ป · copy-on-write) · ระบบเดิม = คิวรีเดิมที่ส่งเป็น `legacy` เป๊ะ
     🔴 update ตรงบน INET ตอนไซต์ยังไม่มีแถว = ไปโดนแถวค่ากรุ๊ป · upsert `onConflict:'id'` = 42P10 (ด่าน `siteConfig.test.mjs` จับทุกไฟล์ที่เขียนตารางในทะเบียน)
   · คืนตามค่ากรุ๊ป = `grp_cfg_reset` · ค่ากรุ๊ป = super user ผ่าน `grp_cfg_save_group` · สิทธิ์แก้แถวไซต์ = สิทธิ์เดิมของตาราง (`qa:manage` / `kpi:manage` / DR เปิดตามเดิม) · ไซต์อื่น = `can_admin`
-  · ป้าย "ค่านี้มาจากไหน" + ปุ่ม "ใช้ค่ากรุ๊ป" = `<SiteConfigNote>` (QA FME · OT Obeya · เกณฑ์ downtime ที่ /notification-config · ค่ากลางคัมบัง) · จอขนส่งบันทึกเป็นค่าไซต์ได้ แต่ยังไม่มีป้าย/ปุ่มคืน
+  · ป้าย "ค่านี้มาจากไหน" + ปุ่ม "ใช้ค่ากรุ๊ป" = `<SiteConfigNote>` (QA FME · OT Obeya · เกณฑ์ downtime ที่ /notification-config · ค่ากลางคัมบัง · จอขนส่งแท็บเส้นทาง 16/12)
   · 🔴 **edge งานสแกนอ่านตารางพวกนี้ด้วยบัตรรายโรงงาน (`GRP_RLS_VIEWS`)** — service key + กรอง `plant_node_id` = ได้ 2 แถว (ค่ากรุ๊ปถูกสำเนาจากโรงงานเดิม) ⇒ `maybeSingle` ล้ม (ด่าน `grpEdgeBlocks`)
   · บัตร: Main `compute_admin` เพิ่มช่อง `site` (เนื้อเดิมเก็บ `grp.fn_backup` kind `site_cfg`) · ฐาน DR ไม่มีผัง ⇒ อ่านจากบัตรอย่างเดียว
-  · ไม่เข้าข่าย (ตั้งใจ): `notification_settings` `skill_exp_config` (กลาง) · act0x/`company_calendar`/`energy_panel_settings`/`tpm_settings` (รายโรงงานแล้วตั้งแต่ 10c/10g) · ⏳ **ปฏิทินถอยใช้ของกรุ๊ป (D4) ยังไม่ทำ**
+  · ไม่เข้าข่าย (ตั้งใจ): `notification_settings` `skill_exp_config` (กลาง) · act0x/`company_calendar`/`energy_panel_settings`/`tpm_settings` (รายโรงงานแล้วตั้งแต่ 10c/10g)
+  · ✅ **D4 ปฏิทินถอยใช้ของกรุ๊ป (16/12 · `20261217a` Main):** แม่แบบ = `grp.settings` `calendar_template` (ตั้งเป็นโรงงานเดิมครั้งแรก) ·
+    policy `grp_plant_sel` ของ `company_calendar` เพิ่มเงื่อนไข "แถวแม่แบบ เมื่อโรงงานบ้านยังไม่มีปฏิทินเลย" (`grp.plant_has_calendar`) ⇒ คิวรีเดิมของ `companyCalendar.js` ใช้ต่อไม่ต้องแก้
+    · ไซต์ที่ยังไม่มีปฏิทิน **แก้ไม่ได้** (จะไปโดนแถวแม่แบบ) — จอ `/company-calendar` ขึ้นป้าย + ปุ่ม "เริ่มปฏิทินของไซต์" = `grp_calendar_adopt` (สำเนาแม่แบบเข้าโรงงานบ้าน · ต้อง `company_calendar:edit` · log `calendar_adopt`)
+    · ที่มา = `grp_calendar_source` · ย้อน `20261217_grp_calendar_fallback.rollback_main.sql` (คืน policy 08c · แถวที่ adopt แล้วคงไว้) · 🔴 รัน 08c ซ้ำ = ต้องรัน 17a ซ้ำ (Job 8 ทั้งชุด)
   · รัน 08c ซ้ำ = ด่านโรงงานเดิมกลับมา (fail-closed) ⇒ Job 8 ทั้งชุด · ย้อน `20261214_grp_site_config.rollback_both.sql` (ค่าโรงงานเดิมกลับเป็นแถวเดียว · ค่ากรุ๊ป/ไซต์อื่น → `archive.grp_site_config_rows`) · 🔴 **ต้องย้อน 14 ก่อน 12**
 - **E5 ทะเบียนเอกสาร + โลโก้ต่อไซต์ (15/12):** `20261215a` (Main) — 🔴 ก่อนหน้านี้ 08c ติดด่านโรงงานที่ `doc_forms` ⇒ **โรงงานอื่นมองไม่เห็นทะเบียนเลย** (ใบพิมพ์ใช้ค่าในโค้ด)
   ⇒ ถอดด่านนั้น + ใช้กลไก E4 (`grp.config_tables` แถว `custom` · id = `doc_key` · ลูปของ 14a ข้าม) · แถวเดิม 102 ใบ = **แม่แบบกรุ๊ป** (ไม่แยกให้ P4) · ไซต์ทับรายใบทั้งแถว
   · unique `doc_key` → `(scope_key, doc_key)` + ถอด FK `doc_form_scopes_doc_key_fkey` (ย้อนใส่คืน) · `doc_form_scopes`/`doc_form_revisions` ไม่แตะ (รายโรงงานจาก 08c)
   · เขียน = `saveSiteConfig(supabase, 'doc_forms', doc_key, …)` (`DocFormsRegistry` · `FourMTab`) · 14a เพิ่มช่อง `custom`/`copy_skip`/`copy_null` ในทะเบียน (แถวไซต์ไม่ก๊อป `id` · โลโก้เริ่มว่าง)
   · 🔴 **โลโก้ใบพิมพ์ตัดสินที่ `pickDocLogo()` ที่เดียว** (`src/utils/siteConfig.js` · เรียกจาก `docForms.js` merge): ใบที่ไซต์ทับ → `grp.site_profile.logo_url` → แม่แบบ → โลโก้ในโค้ด · ระบบเดิม = `logo_url` ของแถวเป๊ะ (ด่าน `siteConfig.test.mjs`)
+  · 🏢 **ชื่อบริษัทบนหัวใบ = `siteCompanyName('<ชื่อเดิม>', 'th'|'en'|'short')`** (`utils/docForms.js` · 16/12) — ระบบเดิมคืนชื่อเดิมเป๊ะ · กรุ๊ปใช้ `name_th/name_en/short_name` ของไซต์ (ว่าง = ชื่อเดิม) · ต้องโหลด `loadDocForms()`/`getDocForm()` ก่อนพิมพ์
+    ครอบแล้ว: ใบ MO/ประวัติเครื่อง · ใบลา/OT (Checkin PDF) · เบี้ยทักษะ · ใบเช็คชื่อ · Scrap พิมพ์+Excel · ใบเบิก · PM JIG Excel+PDF · PE PFMEA/CP (ตัวแปร `coName`) · KPI Excel · Monthly Review · ด่าน `siteCompanyName.test.mjs` (ข้อความชื่อบริษัทนอกคอมเมนต์ต้องอยู่บรรทัดเดียวกับ helper)
+    ⏳ ยังไม่แตะ: เลขเอกสาร/ค่าตั้งต้นที่มี `TSAT4` (Scrap `TSAT4-PDX` · ช่อง "ฝ่าย") = รหัสหน่วยงาน ไม่ใช่ชื่อบริษัท ต้องออกแบบเลขรันต่อไซต์แยก · แบรนด์ "Thai Summit Group" = ชื่อกรุ๊ป ตั้งใจคงไว้
+  · 📤 ปุ่มอัปโลโก้ในแผงข้อมูลไซต์ `/group-admin` (16/12): bucket สาธารณะ `employee-photos` path `site-logos/<site>/…` · บีบด้วย **`compressLogoImage()` = PNG ≤600px** (`utils/layoutImage.js`) — 🔴 **ห้าม WebP** เพราะ Excel (exceljs) / PDF (`addImage 'PNG'`) ฝังไม่ได้ · อัปแล้วแค่เติมช่อง ต้องกดบันทึก (ด่านสิทธิ์ยังอยู่ที่ `grp_site_profile_save`)
   · ข้อมูลไซต์ (`grp.site_profile` ชื่อ/ที่อยู่/เลขภาษี/โลโก้) แก้ที่ `/group-admin` → การ์ดไซต์ → 🏢 · RPC `grp_site_profile` (ใครก็อ่าน) / `grp_site_profile_save` (super / admin ไซต์นั้น · ผูกได้เฉพาะ company/plant)
   · ย้อน `20261215_grp_site_docs.rollback_main.sql` (ใบที่ P4 ทับชนะแม่แบบ · ที่เหลือ → `archive.grp_site_docs_rows` · ด่านโรงงานเดิมกลับ · คง `site_profile`) · 🔴 **ต้องย้อน 15 ก่อน 14** (14 ปฏิเสธเอง)
-  · ⏳ ยังไม่ทำ: ชื่อบริษัทที่ฝังในโค้ด (~130 บรรทัด/~58 ไฟล์) · จอแก้แม่แบบของ super user · ปุ่มอัปโหลดโลโก้
+  · ✅ ทำแล้ว 16–18/12: ชื่อบริษัทหัวใบ (`siteCompanyName`) · ปุ่มอัปโลโก้ · จอแม่แบบกรุ๊ป (ดูหัวข้อ 📐)
+- **📐 จอแม่แบบกรุ๊ป (18/12 · `20261218a` ทั้ง 2 ฐาน):** `/group-admin` การ์ด "แม่แบบกรุ๊ป" (super user เท่านั้น · `src/pages/groupAdmin/GroupTemplates.jsx`)
+  · ค่ากรุ๊ปของตารางใน `grp.config_tables` (ไม่รวม `custom` = doc_forms มีจอของตัวเอง) ทั้ง Main + DR — อ่าน `grp_cfg_template_list` (DEFINER: super ที่ไซต์ตัวเองทับไว้ก็ยังเห็นค่ากรุ๊ปจริง · บอกไซต์ที่ทับ) · บันทึก `grp_cfg_template_save` (= `rpc_cfg_save_group` เดิม + ก่อน/หลังลง `grp.template_log` ของฐานนั้น)
+  · ช่องที่แก้ได้/patch = `src/utils/groupTemplates.js` (ตัดช่อง `updated_*` · ชนิดจาก `pg_attribute` · ป้ายไทยในไฟล์นั้น) · 🔴 **จอห้าม `.from(ตาราง)` ตรง** — update ตรงไปโดนแถวไซต์ (ด่าน `groupTemplates.test.mjs`)
+  · ปฏิทินแม่แบบ (Main): `grp_calendar_template_info/_set` — ต้องเป็น `kind='plant'` ที่มีปฏิทินแล้ว · ลง `admin_log` `calendar_template`
+  · สิทธิ์ role แม่แบบ = `/permissions` (ตั้งให้: แม่แบบกรุ๊ป · E2) · ย้อน `20261218_grp_template_admin.rollback_both.sql` (ประวัติคงไว้) · 🔴 **ต้องย้อน 18 ก่อน 17 และก่อน 14** (2 ไฟล์นั้นปฏิเสธเอง)
 - **E3 โมดูลต่อไซต์ (16/12):** `20261216a` (Main) — ทะเบียน `grp.modules` ↔ **`src/utils/modules.js` ตัวต่อตัว** (ด่าน `modules.test.mjs`) · สวิตช์ `grp.module_switches` (ไม่มีแถว = เปิด)
   2 ชั้น `licensed` (super user) + `enabled` (admin ไซต์) · เปิดจริง = ครบทั้งคู่ · ข้อมูลไม่ลบ
   · 🔴 **ปิดแล้วไม่มีใครข้าม รวม role admin** — ฐาน `has_perm`/`wf_profile_has_perm` = `perm_for(…) and not module_blocked(…)` · จอ `canAccessPage`/`hasPermission`/`canSeeded`/`canDelete` เช็ค `moduleOn`/`permModuleOn` **ก่อน** admin bypass

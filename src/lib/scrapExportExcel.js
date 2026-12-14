@@ -6,7 +6,7 @@
  *   G CODE · H BOM · I Q'TY · J-N สาเหตุ M1-M5 · O ยืนยันจำนวน · P-S รหัสงานเสีย
  * หัว/ท้าย/สายอนุมัติ mirror ฟอร์มกระดาษ
  */
-import { getDocForm, fullCode } from '../utils/docForms';
+import { getDocForm, fullCode, siteCompanyName } from '../utils/docForms';
 import { SCRAP_CODE_LEGEND } from './scrapPrint';
 
 const M_COL = { m1: 'J', m2: 'K', m3: 'L', m4: 'M', m5: 'N' };
@@ -50,7 +50,7 @@ export async function exportScrapReportExcel({ report, items, defectTypes }) {
   ws.properties.defaultRowHeight = 15;
 
   // ── หัวบริษัท ──
-  merge(ws, 'A1:S1'); box(ws, 'A1', 'บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา1)', { bold: true, size: 11, align: 'center' });
+  merge(ws, 'A1:S1'); box(ws, 'A1', siteCompanyName('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา1)'), { bold: true, size: 11, align: 'center' });
   merge(ws, 'A2:S2'); box(ws, 'A2', 'THAI SUMMIT AUTOMOTIVE CO.,LTD. (Branch1)', { size: 9, align: 'center' });
   merge(ws, 'A3:S3'); box(ws, 'A3', '500/82 หมู่ 3 ตำบลตาสิทธิ์ อำเภอปลวกแดง จังหวัดระยอง 21140', { size: 8, align: 'center' });
 

@@ -7,7 +7,7 @@
  *
  * เซฟเป็น PDF = เลือก "Save as PDF" ใน dialog พิมพ์ของเบราว์เซอร์
  */
-import { getDocForm, fullCode } from '../utils/docForms';
+import { getDocForm, fullCode, siteCompanyName } from '../utils/docForms';
 /* 📎 ภาคผนวกรูปหลักฐาน = เอกสารแนบต่อท้าย ไม่แตะเนื้อฟอร์ม FM-PD2-002 (13/10 · คำสั่ง user) */
 import { photoAppendixHtml, PHOTO_APPENDIX_CSS, waitImgsScript } from './photoAppendix';
 import tsLogoUrl from '../assets/TS logo.png';
@@ -114,7 +114,7 @@ export async function printScrapReport({ report, items }) {
 </style></head><body>
   ${logo ? `<img class="logo" src="${logo}" />` : ''}
   <div class="hd">
-    <div class="co">บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา1)</div>
+    <div class="co">${esc(siteCompanyName('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา1)'))}</div>
     <div class="en">THAI SUMMIT AUTOMOTIVE CO.,LTD. (Branch1)</div>
     <div class="ad">500/82 หมู่ 3 ตำบลตาสิทธิ์ อำเภอปลวกแดง จังหวัดระยอง 21140</div>
   </div>

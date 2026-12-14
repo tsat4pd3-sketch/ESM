@@ -15,6 +15,16 @@ let siteProfile = null; // 🏢 ระบบกรุ๊ป (E5): ข้อม�
 /** ข้อมูลไซต์ที่โหลดไว้ (ชื่อไทย/อังกฤษ · ที่อยู่ · เลขภาษี · โลโก้) — ระบบเดิม/ยังไม่โหลด/ไม่มีไซต์ = null */
 export const siteProfileSync = () => siteProfile;
 
+/** 🏢 ชื่อบริษัทบนหัวเอกสาร (ระบบกรุ๊ป ④ · 16/12)
+ *  ระบบเดิม = คืน `legacy` เป๊ะ (ชื่อที่เคยฝังในใบ) · กรุ๊ป = ชื่อของไซต์ (`grp.site_profile`) ช่องว่าง = `legacy`
+ *  lang: 'th' (name_th) · 'en' (name_en) · 'short' (short_name)
+ *  ⚠️ ต้อง `await loadDocForms()` ก่อนพิมพ์ ไม่งั้นไซต์ยังไม่โหลด = ได้ `legacy` */
+export function siteCompanyName(legacy, lang = 'th') {
+  if (!IS_GROUP || !siteProfile) return legacy;
+  const v = lang === 'en' ? siteProfile.name_en : lang === 'short' ? siteProfile.short_name : siteProfile.name_th;
+  return (v && String(v).trim()) || legacy;
+}
+
 export async function loadDocForms(force = false) {
   if (cache && !force) return cache;
   if (IS_GROUP) {
