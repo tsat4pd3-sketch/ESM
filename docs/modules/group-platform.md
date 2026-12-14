@@ -208,10 +208,14 @@
   · **เขียน = `saveSiteConfig()` (`src/utils/siteConfig.js`) เท่านั้น** → RPC `grp_cfg_save` (มีแถวไซต์ = แก้ · ไม่มี = สร้างจากค่ากรุ๊ป · copy-on-write) · ระบบเดิม = คิวรีเดิมที่ส่งเป็น `legacy` เป๊ะ
     🔴 update ตรงบน INET ตอนไซต์ยังไม่มีแถว = ไปโดนแถวค่ากรุ๊ป · upsert `onConflict:'id'` = 42P10 (ด่าน `siteConfig.test.mjs` จับทุกไฟล์ที่เขียนตารางในทะเบียน)
   · คืนตามค่ากรุ๊ป = `grp_cfg_reset` · ค่ากรุ๊ป = super user ผ่าน `grp_cfg_save_group` · สิทธิ์แก้แถวไซต์ = สิทธิ์เดิมของตาราง (`qa:manage` / `kpi:manage` / DR เปิดตามเดิม) · ไซต์อื่น = `can_admin`
-  · ป้าย "ค่านี้มาจากไหน" + ปุ่ม "ใช้ค่ากรุ๊ป" = `<SiteConfigNote>` (QA FME · OT Obeya · เกณฑ์ downtime ที่ /notification-config · ค่ากลางคัมบัง) · จอขนส่งบันทึกเป็นค่าไซต์ได้ แต่ยังไม่มีป้าย/ปุ่มคืน
+  · ป้าย "ค่านี้มาจากไหน" + ปุ่ม "ใช้ค่ากรุ๊ป" = `<SiteConfigNote>` (QA FME · OT Obeya · เกณฑ์ downtime ที่ /notification-config · ค่ากลางคัมบัง · จอขนส่งแท็บเส้นทาง 16/12)
   · 🔴 **edge งานสแกนอ่านตารางพวกนี้ด้วยบัตรรายโรงงาน (`GRP_RLS_VIEWS`)** — service key + กรอง `plant_node_id` = ได้ 2 แถว (ค่ากรุ๊ปถูกสำเนาจากโรงงานเดิม) ⇒ `maybeSingle` ล้ม (ด่าน `grpEdgeBlocks`)
   · บัตร: Main `compute_admin` เพิ่มช่อง `site` (เนื้อเดิมเก็บ `grp.fn_backup` kind `site_cfg`) · ฐาน DR ไม่มีผัง ⇒ อ่านจากบัตรอย่างเดียว
-  · ไม่เข้าข่าย (ตั้งใจ): `notification_settings` `skill_exp_config` (กลาง) · act0x/`company_calendar`/`energy_panel_settings`/`tpm_settings` (รายโรงงานแล้วตั้งแต่ 10c/10g) · ⏳ **ปฏิทินถอยใช้ของกรุ๊ป (D4) ยังไม่ทำ**
+  · ไม่เข้าข่าย (ตั้งใจ): `notification_settings` `skill_exp_config` (กลาง) · act0x/`company_calendar`/`energy_panel_settings`/`tpm_settings` (รายโรงงานแล้วตั้งแต่ 10c/10g)
+  · ✅ **D4 ปฏิทินถอยใช้ของกรุ๊ป (16/12 · `20261217a` Main):** แม่แบบ = `grp.settings` `calendar_template` (ตั้งเป็นโรงงานเดิมครั้งแรก) ·
+    policy `grp_plant_sel` ของ `company_calendar` เพิ่มเงื่อนไข "แถวแม่แบบ เมื่อโรงงานบ้านยังไม่มีปฏิทินเลย" (`grp.plant_has_calendar`) ⇒ คิวรีเดิมของ `companyCalendar.js` ใช้ต่อไม่ต้องแก้
+    · ไซต์ที่ยังไม่มีปฏิทิน **แก้ไม่ได้** (จะไปโดนแถวแม่แบบ) — จอ `/company-calendar` ขึ้นป้าย + ปุ่ม "เริ่มปฏิทินของไซต์" = `grp_calendar_adopt` (สำเนาแม่แบบเข้าโรงงานบ้าน · ต้อง `company_calendar:edit` · log `calendar_adopt`)
+    · ที่มา = `grp_calendar_source` · ย้อน `20261217_grp_calendar_fallback.rollback_main.sql` (คืน policy 08c · แถวที่ adopt แล้วคงไว้) · 🔴 รัน 08c ซ้ำ = ต้องรัน 17a ซ้ำ (Job 8 ทั้งชุด)
   · รัน 08c ซ้ำ = ด่านโรงงานเดิมกลับมา (fail-closed) ⇒ Job 8 ทั้งชุด · ย้อน `20261214_grp_site_config.rollback_both.sql` (ค่าโรงงานเดิมกลับเป็นแถวเดียว · ค่ากรุ๊ป/ไซต์อื่น → `archive.grp_site_config_rows`) · 🔴 **ต้องย้อน 14 ก่อน 12**
 - **E5 ทะเบียนเอกสาร + โลโก้ต่อไซต์ (15/12):** `20261215a` (Main) — 🔴 ก่อนหน้านี้ 08c ติดด่านโรงงานที่ `doc_forms` ⇒ **โรงงานอื่นมองไม่เห็นทะเบียนเลย** (ใบพิมพ์ใช้ค่าในโค้ด)
   ⇒ ถอดด่านนั้น + ใช้กลไก E4 (`grp.config_tables` แถว `custom` · id = `doc_key` · ลูปของ 14a ข้าม) · แถวเดิม 102 ใบ = **แม่แบบกรุ๊ป** (ไม่แยกให้ P4) · ไซต์ทับรายใบทั้งแถว

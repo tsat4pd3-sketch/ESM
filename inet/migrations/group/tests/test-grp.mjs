@@ -178,6 +178,15 @@ do $d$ declare t text; begin
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
     execute format('grant all on public.%I to service_role', t);
   end loop; end $d$;
+-- D4: ปฏิทินบริษัท (pk work_date + policy has_perm เหมือนฐานจริง Main) · 08c ติดด่านโรงงาน · 10g เปลี่ยน pk เป็นรายโรงงาน
+create table public.company_calendar (work_date date not null constraint company_calendar_pkey primary key,
+  day_type text not null default 'working', note text, updated_at timestamptz not null default now());
+insert into public.company_calendar (work_date, day_type, note) values ('2026-12-05', 'ot2', 'วันพ่อ'), ('2026-12-31', 'ot2', 'สิ้นปี');
+alter table public.company_calendar enable row level security;
+create policy company_calendar_select on public.company_calendar for select to authenticated using (true);
+create policy company_calendar_write on public.company_calendar for all to authenticated
+  using ((select has_perm('company_calendar:edit'))) with check ((select has_perm('company_calendar:edit')));
+grant select, insert, update, delete on public.company_calendar to authenticated; grant all on public.company_calendar to service_role;
 `);
 
 // E1: แอดมินเดิมของ P4 (ถูก backfill เป็น admin ไซต์ P4 ตอนรัน 12b)
@@ -696,6 +705,38 @@ await db.exec(`insert into public.org_nodes values
     await db.exec(load('20261216a_grp_site_modules_main.sql', 'thai_summit_esm'));
     ok(await nSw() === 0 && await hp('B', 'npi:edit') === true, 'E3: รันใหม่หลังย้อนได้ (สวิตช์อยู่ใน archive ไม่กลับมาเอง)');
     await db.exec(load('20261216_grp_site_modules.rollback_main.sql', 'thai_summit_esm'));
+  }
+
+  // ── D4 (20261217a): ไซต์ที่ยังไม่มีปฏิทินของตัวเอง ใช้ปฏิทินกรุ๊ป · สถานะ: A/N = P4 (เจ้าของปฏิทินเดิม) · B = P5 (ยังไม่มีปฏิทิน) ──
+  {
+    const cal = async (k) => (await asG(k, () => q(`select work_date::text d, plant_node_id p from public.company_calendar order by work_date, plant_node_id`)));
+    const src = async (k) => (await one(k, `select public.grp_calendar_source() s`)).s;
+    ok((await cal('B')).length === 0, 'D4 ก่อน: โรงงานใหม่ (P5) ไม่เห็นวันหยุดเลย — ปัญหาที่ต้องแก้');
+    for (let i = 0; i < 2; i++) await db.exec(load('20261217a_grp_calendar_fallback_main.sql', 'thai_summit_esm'));
+    const b0 = await cal('B');
+    ok(b0.length === 2 && b0.every((r) => r.p === P4), 'D4: P5 ยังไม่มีปฏิทิน = เห็นปฏิทินกรุ๊ป (แม่แบบ P4) ' + JSON.stringify(b0));
+    const sB = await src('B'), sA = await src('A');
+    ok(sB.own === false && sB.template === P4 && sB.template_name === 'P4' && sA.own === true && sA.is_template === true, 'D4: ป้ายแหล่งปฏิทิน (ของไซต์/กรุ๊ป)');
+    ok((await cal('A')).length === 2, 'D4: P4 เห็นปฏิทินตัวเองเท่าเดิม');
+    ok((await asG('B', () => q(`update public.company_calendar set day_type = 'working' returning work_date`))).length === 0, 'D4: P5 แก้ปฏิทินกรุ๊ปไม่ได้ (อ่านอย่างเดียว)');
+    ok((await asG('B', () => err(`select public.grp_calendar_adopt()`)))?.includes('company_calendar:edit'), 'D4: ไม่มีสิทธิ์แก้ปฏิทิน = คัดลอกไม่ได้');
+    await db.exec(`insert into public.role_permissions (role, permission_key, allowed) values ('leader', 'company_calendar:edit', true)`);
+    const ad = (await one('B', `select public.grp_calendar_adopt() s`)).s;
+    const b1 = await cal('B');
+    ok(ad.copied === 2 && ad.own === true && b1.length === 2 && b1.every((r) => r.p === P5), 'D4: เริ่มปฏิทินไซต์ = คัดลอกแม่แบบทั้งชุด · แล้วเห็นแค่ของตัวเอง (ไม่ซ้ำ 2 ชุด)');
+    ok((await one('B', `select public.grp_calendar_adopt() s`)).s.copied === 0, 'D4: คัดลอกซ้ำ = ไม่ทำอะไร');
+    await asG('B', () => q(`update public.company_calendar set day_type = 'working' where work_date = '2026-12-31' returning work_date`));
+    ok((await q(`select day_type from public.company_calendar where plant_node_id = '${P4}' and work_date = '2026-12-31'`))[0].day_type === 'ot2',
+      'D4: P5 แก้ปฏิทินตัวเอง ไม่กระทบปฏิทินกรุ๊ป');
+    ok((await q(`select count(*) n from grp.admin_log where action = 'calendar_adopt'`))[0].n == 1, 'D4: การคัดลอกลงประวัติ');
+    ok(await db.exec(load('20261217a_grp_calendar_fallback_main.sql', 'thai_summit_2')).then(() => false, () => true), 'D4: รันกับฐาน DR = ถูกปฏิเสธ');
+    const rbC = Object.values((await db.exec(load('20261217_grp_calendar_fallback.rollback_main.sql', 'thai_summit_esm'))).at(-1).rows[0]).map(Number);
+    ok(rbC[0] === 0 && rbC[1] === 0 && (await cal('B')).length === 2, 'D4 rollback: ถอดด่านถอย/ฟังก์ชันหมด · ปฏิทินที่ไซต์คัดลอกแล้วยังอยู่');
+    await db.exec(`delete from public.company_calendar where plant_node_id = '${P5}'`);
+    ok((await cal('B')).length === 0, 'D4 rollback: กลับเป็นพฤติกรรม 08c (ไม่มีปฏิทิน = ไม่เห็น)');
+    await db.exec(load('20261217a_grp_calendar_fallback_main.sql', 'thai_summit_esm'));
+    ok((await cal('B')).length === 2, 'D4: รันใหม่หลังย้อนได้');
+    await db.exec(load('20261217_grp_calendar_fallback.rollback_main.sql', 'thai_summit_esm'));
   }
   await db.exec(load('20261213_grp_site_perms.rollback_main.sql', 'thai_summit_esm'));   // ให้ด่านย้อนขั้น B ข้างล่างเจอสภาพก่อน E2
 }
