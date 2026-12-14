@@ -33,7 +33,7 @@ import { useOrgTeams } from '../utils/useOrgSections';
 import { inSectionScope, scopeAnchorless, lineScope, defaultLineFilter } from '../utils/sectionScope';
 import { buildScheduleMaps, resolveAssignedShift, teamsVisibleToLeader } from '../utils/shiftAssign';
 import { roleLabel } from '../utils/roleMeta';
-import { getDocForm, fullCode } from '../utils/docForms';
+import { getDocForm, fullCode, siteCompanyName } from '../utils/docForms';
 import { checkWrite } from '../utils/dbWrite';
 import { checkinLogRow, upsertCheckin } from '../lib/checkinSave';
 import PageHeader from '../components/PageHeader';
@@ -1213,7 +1213,7 @@ export default function Checkin() {
       /* ── Form 1: ใบรายงานการปฏิบัติงานชดเชย/ทำ OT (ฟอร์ม 2) ───── */
       let y0 = 10;
       doc.setFontSize(11); doc.setFont('Sarabun', 'bold');
-      doc.text('บริษัท ไทยซัมมิทออโตพาร์ท จำกัด', 14, y0);
+      doc.text(siteCompanyName('บริษัท ไทยซัมมิทออโตพาร์ท จำกัด'), 14, y0);
       doc.setFontSize(13);
       doc.text(dfOt.title || 'ใบรายงานการปฏิบัติงานชดเชย / ทำ OT', 148, y0, { align: 'center' });
       y0 += 6;
@@ -1272,7 +1272,7 @@ export default function Checkin() {
       doc.addPage();
       let y1 = 10;
       doc.setFontSize(11); doc.setFont('Sarabun', 'bold');
-      doc.text('บริษัท ไทยซัมมิทออโตพาร์ท จำกัด', 14, y1);
+      doc.text(siteCompanyName('บริษัท ไทยซัมมิทออโตพาร์ท จำกัด'), 14, y1);
       doc.setFontSize(13);
       doc.text(dfAtt.title || 'บันทึกการมาทำงาน', 148, y1, { align: 'center' });
       y1 += 6;

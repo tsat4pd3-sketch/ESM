@@ -27,13 +27,24 @@ test('จำลอง: ทุกเครื่องมือ × ทุกช�
     { period: 'this_month' }, { period: 'last_month' }, { period: 'month', month: 10 }, { period: 'month', month: 10, year: 2569 }];
   const shifts = [{}, { shift: 'day' }, { shift: 'night' }, { shift: 'current' }, { shift: 'previous' }];
   let n = 0;
-  for (const name of LLM_TOOL_KEYS) for (const p of periods) for (const s of shifts) {
+  for (const name of LLM_TOOL_KEYS.filter(k => k !== 'trace')) for (const p of periods) for (const s of shifts) {   // trace = วันเดียว (เทสแยกข้างล่าง)
     const q = toolCallToQuestion(firstToolCall(ol(name, { subject: 'HDF1', ...p, ...s })), { today: T, shiftNow: 'day' });
     assert.ok(q, `${name} ${JSON.stringify({ ...p, ...s })}`);
     assert.equal(q.intent, name);
     n++;
   }
   assert.ok(n > 400);
+});
+
+test('🔎 สอบกลับ: AI ส่งพาร์ท + วัน (YYYY-MM-DD) + กะ → อ่านกลับได้เจตนาเดิม · ไม่มีวัน/รูปผิด = null', () => {
+  const q = toolCallToQuestion(firstToolCall(ol('trace', { subject: '060', date: '2026-11-07', shift: 'night' })), { today: T });
+  assert.equal(q.text, 'สอบกลับ 060 2026-11-07 กะดึก');
+  const p = parseQuestion(q.text, T);
+  assert.deepEqual([p.intent, p.subject, p.period.from, p.period.to, p.shift.key], ['trace', '060', '2026-11-07', '2026-11-07', 'night']);
+  assert.equal(toolCallToQuestion(firstToolCall(ol('trace', { subject: '060' })), { today: T }), null);
+  assert.equal(toolCallToQuestion(firstToolCall(ol('trace', { subject: '060', date: '7/11/26' })), { today: T }), null);
+  assert.equal(toolCallToQuestion(firstToolCall(ol('trace', { date: '2026-11-07' })), { today: T }), null);
+  assert.equal(toolCallToQuestion(firstToolCall(ol('trace', { subject: '060', date: '2026-11-07', shift: 'current' })), { today: T }), null);
 });
 
 test('จำลอง: ช่วง/กะ/ชื่อ ไปถึง parseQuestion ครบ', () => {
@@ -132,4 +143,14 @@ test('ยอดผลิตภาพรวม (09/12): AI ไม่ใส่ช�
   assert.equal(q.text, 'ยอดผลิต วันนี้');
   const p = parseQuestion(q.text, T);
   assert.deepEqual([p.intent, p.subject], ['production', '']);
+});
+
+test('📅 วันเดียว (14/12 · user ทัก "7/12/26" ตอบทั้งเดือน): ทุกเครื่องมือที่มีช่วงรับ date · date+period ขัดกัน = null', () => {
+  const tools = Object.fromEntries(llmTools().map(t => [t.function.name, t.function.parameters]));
+  for (const [k, p] of Object.entries(tools)) if (p.properties.period) assert.ok(p.properties.date, `${k} ต้องมีช่อง date`);
+  const q = toolCallToQuestion(firstToolCall(ol('production', { subject: 'HDF1', date: '2026-11-07', shift: 'night' })), { today: T });
+  const p = parseQuestion(q.text, T);
+  assert.deepEqual([p.intent, p.period.from, p.period.to, p.shift.key], ['production', '2026-11-07', '2026-11-07', 'night']);
+  assert.equal(toolCallToQuestion(firstToolCall(ol('production', { date: '2026-11-07', period: 'month', month: 11 })), { today: T }), null);
+  assert.equal(toolCallToQuestion(firstToolCall(ol('production', { date: '7/11/26' })), { today: T }), null);
 });

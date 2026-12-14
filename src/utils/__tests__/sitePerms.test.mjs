@@ -64,7 +64,8 @@ test('site-perms: ทุก upsert ของ role_permissions ใช้ RP_CONFL
 test('site-perms: ระบบเดิมไม่เปลี่ยน — โค้ดชั้นไซต์อยู่หลัง IS_GROUP', () => {
   const perm = readFileSync(new URL('../permissions.js', import.meta.url), 'utf8');
   assert.match(perm, /export const RP_CONFLICT = IS_GROUP \? RP_CONFLICT_GROUP : 'role,permission_key'/);
-  assert.match(perm, /if \(IS_GROUP\) \{\s*const \{ data, error \} = await supabase\.rpc\('grp_my_permissions'\)/);
+  // ระหว่างทางมีบรรทัดโหลดโมดูลที่ปิด (E3 · ยังอยู่ในบล็อก IS_GROUP) — ห้ามมี `}` ปิดบล็อกก่อนถึงตัวอ่านสิทธิ์
+  assert.match(perm, /if \(IS_GROUP\) \{[^}]*?const \{ data, error \} = await supabase\.rpc\('grp_my_permissions'\)/);
   const page = readFileSync(new URL('../../pages/PermissionsManagement.jsx', import.meta.url), 'utf8');
   assert.match(page, /\.select\(IS_GROUP \? 'role, permission_key, allowed, scope_node_id' : 'role, permission_key, allowed'\)/,
     'ระบบเดิมห้ามขอคอลัมน์ scope_node_id (ไม่มีบน Supabase)');

@@ -341,7 +341,9 @@ React จึง unmount กล่องเดิมทิ้งทุกคร�
   · ฐานจริง 11/12: `inspections.jig_id` = `checklists.equipment_id` ทุกใบ (3,456/3,456)
 - **popup วันในแผน** (`PMSchedule.jsx` · `DayModal`) — แถว "ตรวจจริงวันนี้" กดได้ (`equipId` มาจาก `checklists.equipment_id`)
 - **สรุปรายเดือน PM** (`PmMonthlyReport.jsx` · `/pm?tab=monthly`) — เลข NG (หัวทีม + รายส่วนงาน) กดแล้วกางรายการใบ NG → กดใบเปิดดู
-  · ชื่อเครื่องมาจาก `loadPmMonthInspections().nameOfJig` (`lib/pmMonthlySignoff.js`) · ใบ AM รายเดือน (`AmMonthlyReport.jsx`) ยังไม่ทำ (ไฟล์ถูกจองโดยงาน AM รอบ 4)
+  · ชื่อเครื่องมาจาก `loadPmMonthInspections().nameOfJig` (`lib/pmMonthlySignoff.js`) 
+- **สรุปรายเดือน AM** (`AmMonthlyReport.jsx` · 14/12) — ช่อง **NG** รายเครื่องรายวันกดได้ → เปิดใบนั้น · ช่องได้ `insp_id`/`insp_dept` จาก `buildAmMonthly()` (`lib/amMonthly.js` · ไม่เข้าการนับ) · ทีมของใบมาจาก `loadMonthlyAm()` (`lib/dailyAmBoard.js` select `checklist_id`)
+  · ⚠️ WIP `claude/amazing-volta-9bk0ft` (AM รอบ 4 · ย้ายลงนามไป e-Workflow) แก้ไฟล์เดียวกัน — rebase แล้วต้องคง `<Link>` ในช่อง NG ไว้
 
 ## 2026-12-11 — แถบกรองมาตรฐาน + ตาราง `.rec-list` (`/pm?tab=forecast`)
 - ตัวกรองทั้ง 2 แท็บส่งผ่าน `PageHeader filters=` แล้ว (เดิมแท็บยอดผลิตสะสมไม่มีตัวกรอง ⇒ ใน hub เหลือแถบว่างที่มีแค่ปุ่มรีเฟรช ·

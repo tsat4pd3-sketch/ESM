@@ -17,6 +17,10 @@ import { askConfirm } from '../utils/askConfirm';
 import { fmtDate } from '../utils/dateFormat';
 import { tr } from '../utils/i18n';
 import { AttachImage } from '../components/ImageLightbox';
+import { acceptImageFile } from '../utils/acceptImageFile';
+import { compressLogoImage } from '../utils/layoutImage';
+import { uploadOpts } from '../utils/storageUpload';
+import GroupTemplates from './groupAdmin/GroupTemplates';
 
 const KIND_LABEL = { company: 'บริษัท', plant: 'โรงงาน' };
 const siteLabel = (s) => (s ? `${s.name}${s.code ? ` (${s.code})` : ''}` : '');
@@ -91,10 +95,15 @@ const PROFILE_FIELDS = [
   { k: 'name_en', label: 'ชื่ออังกฤษ' },
   { k: 'short_name', label: 'ชื่อย่อ' },
   { k: 'tax_id', label: 'เลขประจำตัวผู้เสียภาษี' },
+  // 19/12: ขึ้นต้นเลขที่ใบ (เช่น TSAT4-PDX 0001/12-26) · ห้ามซ้ำข้ามไซต์ (ด่านฝั่ง DB) · ว่าง = ไซต์นี้ออกเลขที่ใบรายงานของเสียไม่ได้
+  { k: 'doc_code', label: 'รหัสเอกสาร (ขึ้นต้นเลขที่ใบ เช่น TSAT4 · A-Z/0-9 2–12 ตัว)', upper: true, max: 12 },
   { k: 'address', label: 'ที่อยู่', wide: true },
-  { k: 'logo_url', label: 'โลโก้ (URL รูป)', wide: true },
-  { k: 'logo_mono_url', label: 'โลโก้ขาวดำ (URL รูป · ไม่บังคับ)', wide: true },
+  { k: 'logo_url', label: 'โลโก้ (URL รูป)', wide: true, logo: true },
+  { k: 'logo_mono_url', label: 'โลโก้ขาวดำ (URL รูป · ไม่บังคับ)', wide: true, logo: true },
 ];
+/* อัปโลโก้ (16/12): bucket สาธารณะ employee-photos (ลิงก์สาธารณะ = ทุกไซต์/ใบพิมพ์เปิดได้ ไม่ติดด่านโรงงาน 10e)
+   บีบเป็น PNG ≤600px (compressLogoImage — ห้าม WebP: Excel/PDF ฝังไม่ได้) · อัปแล้วแค่เติมช่อง ต้องกดบันทึกเอง */
+const LOGO_BUCKET = 'employee-photos';
 
 function SiteProfilePanel({ site }) {
   const [row, setRow] = useState(null);
@@ -102,6 +111,7 @@ function SiteProfilePanel({ site }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [rev, setRev] = useState(0);
+  const [upKey, setUpKey] = useState('');
   useEffect(() => {
     let alive = true;
     supabase.rpc('grp_site_profile', { p_site: site.id }).then(({ data, error }) => {
@@ -125,12 +135,43 @@ function SiteProfilePanel({ site }) {
     toast.success(tr('บันทึกแล้ว — ใบพิมพ์ที่เปิดใหม่ใช้ค่านี้'));
     setRev(r => r + 1);
   };
+  const uploadLogo = async (k, e) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    const f = await acceptImageFile(picked, { allowGif: false });
+    if (!f) return;
+    setUpKey(k);
+    try {
+      const { blob, ext } = await compressLogoImage(f);
+      const path = `site-logos/${site.id}/${k}-${Date.now()}.${ext}`;
+      const up = await supabase.storage.from(LOGO_BUCKET).upload(path, blob, uploadOpts({ contentType: blob.type || 'image/png' }));
+      if (up.error) { toast.error(`${tr('อัปโหลดโลโก้ไม่สำเร็จ')}: ${up.error.message}`); return; }
+      const url = supabase.storage.from(LOGO_BUCKET).getPublicUrl(path).data.publicUrl;
+      setDraft(d => ({ ...d, [k]: url }));
+      toast.success(tr('อัปโหลดแล้ว — กด "บันทึก" เพื่อใช้โลโก้นี้'));
+    } catch (err) {
+      toast.error(`${tr('เตรียมรูปโลโก้ไม่ได้')}: ${err?.message || err}`);
+    } finally { setUpKey(''); }
+  };
   return (
     <div style={{ marginTop: 10, display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
       {PROFILE_FIELDS.map(f => (
         <label key={f.k} style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--muted)', gridColumn: f.wide ? '1 / -1' : undefined }}>{tr(f.label)}
-          <input value={draft[f.k] || ''} maxLength={f.k === 'address' ? 400 : 300} disabled={!row.can_edit}
-            onChange={e => setDraft(d => ({ ...d, [f.k]: e.target.value }))} />
+          <span style={{ display: 'flex', gap: 6 }}>
+            <input style={{ flex: 1, minWidth: 0 }} value={draft[f.k] || ''} maxLength={f.max || (f.k === 'address' ? 400 : 300)} disabled={!row.can_edit}
+              onChange={e => setDraft(d => ({ ...d, [f.k]: f.upper ? e.target.value.toUpperCase() : e.target.value }))} />
+            {f.logo && row.can_edit && (
+              <span className="pg-btn" role="button" aria-disabled={!!upKey} style={{ position: 'relative', whiteSpace: 'nowrap' }}>
+                {upKey === f.k ? tr('กำลังอัป…') : tr('📤 อัปรูป')}
+                <input type="file" accept="image/*" disabled={!!upKey}
+                  onChange={e => uploadLogo(f.k, e)}
+                  style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }} />
+              </span>
+            )}
+          </span>
+          {f.logo && draft[f.k] && draft[f.k] !== (row[f.k] || '') && (
+            <span style={{ marginTop: 2 }}><AttachImage url={draft[f.k]} title={tr('โลโก้ใหม่ (ยังไม่บันทึก)')} maxHeight={48} /></span>
+          )}
         </label>
       ))}
       {row.logo_url && (
@@ -148,9 +189,87 @@ function SiteProfilePanel({ site }) {
   );
 }
 
+/* 🧩 โมดูลของไซต์ (ขั้น E3 · 16/12) — สวิตช์ 2 ชั้น: "สิทธิ์ใช้" (super user) + "เปิดใช้" (admin ไซต์) · เปิดจริง = ครบทั้งคู่
+   ปิดแล้ว: เมนูหาย · เข้าทาง URL = จอ "โมดูลนี้ปิดอยู่" · has_perm ฝั่งฐานตอบ false (ทุก role) · ข้อมูลไม่ลบ
+   ด่านอยู่ RPC grp_module_set — จอนี้แค่วาด + ส่งคำขอ · ทะเบียนโมดูล = src/utils/modules.js (ตรงกับ grp.modules) */
+function SiteModulesPanel({ site }) {
+  const [mx, setMx] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  useEffect(() => {
+    let alive = true;
+    supabase.rpc('grp_module_matrix', { p_site: site.id }).then(({ data, error }) => {
+      if (!alive) return;
+      if (error) { setErr(error.message); setMx(null); return; }
+      // รูปคำตอบไม่ตรง (ฐานยังไม่ลง 16a / RPC เวอร์ชันอื่น) = บอกบนจอ ห้ามจอขาว
+      if (!Array.isArray(data?.modules)) { setErr(tr('คำตอบจากฐานไม่มีรายการโมดูล — ฐานยังไม่ได้ลง E3 (20261216a)?')); setMx(null); return; }
+      setErr(''); setMx(data);
+    });
+    return () => { alive = false; };
+  }, [site.id]);
+  if (err) return <NoticeBar tone="bad">{tr('อ่านโมดูลของไซต์ไม่ได้')}: {err}</NoticeBar>;
+  if (!mx) return <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>{tr('กำลังโหลด...')}</div>;
+  const flip = async (m, field, value) => {
+    if (!value) {
+      const confirmTitle = tr('ปิดโมดูล');
+      const confirmMsg = `${tr('ปิด')} "${tr(m.label)}" ${tr('ที่')} ${siteLabel(site)}\n${tr('ทุกคนในไซต์นี้ (รวม admin) จะเข้าหน้า/กดปุ่มของโมดูลนี้ไม่ได้ · ข้อมูลเดิมไม่ถูกลบ เปิดกลับได้')}`;
+      const ok = await askConfirm({ title: confirmTitle, message: confirmMsg, okLabel: confirmTitle, danger: true });
+      if (!ok) return;
+    }
+    setBusy(m.key);
+    const res = await supabase.rpc('grp_module_set', {
+      p_site: site.id, p_module: m.key,
+      p_licensed: field === 'licensed' ? value : null, p_enabled: field === 'enabled' ? value : null, p_note: null,
+    });
+    setBusy('');
+    if (!checkWrite(res, tr('ตั้งโมดูลของไซต์'))) return;
+    setMx(res.data);
+    toast.success(tr('บันทึกแล้ว — ฝั่งฐานมีผลทันที · หน้าจอของแต่ละคนเปลี่ยนเมื่อเปิดแอปใหม่'));
+  };
+  return (
+    <div style={{ marginTop: 10 }}>
+      <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+        <thead>
+          <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
+            <th style={{ padding: '4px' }}>{tr('โมดูล')}</th>
+            <th style={{ padding: '4px', whiteSpace: 'nowrap' }}>{tr('สิทธิ์ใช้ (super user)')}</th>
+            <th style={{ padding: '4px', whiteSpace: 'nowrap' }}>{tr('เปิดใช้ (admin ไซต์)')}</th>
+            <th style={{ padding: '4px' }}>{tr('สถานะ')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {mx.modules.map(m => {
+            const on = m.licensed && m.enabled;
+            return (
+              <tr key={m.key} style={{ borderTop: '1px solid var(--border)' }}>
+                <td style={{ padding: '6px 4px' }}>{tr(m.label)}</td>
+                <td style={{ padding: '6px 4px' }}>
+                  <input type="checkbox" checked={m.licensed} disabled={!mx.can_license || busy === m.key}
+                    aria-label={`${tr('สิทธิ์ใช้')} ${m.label}`} onChange={e => flip(m, 'licensed', e.target.checked)} />
+                </td>
+                <td style={{ padding: '6px 4px' }}>
+                  <input type="checkbox" checked={m.enabled} disabled={busy === m.key}
+                    aria-label={`${tr('เปิดใช้')} ${m.label}`} onChange={e => flip(m, 'enabled', e.target.checked)} />
+                </td>
+                <td style={{ padding: '6px 4px', color: on ? 'var(--green)' : 'var(--muted)', whiteSpace: 'nowrap' }}>
+                  {on ? tr('เปิด') : !m.licensed ? tr('ปิด · ไม่ได้รับสิทธิ์ใช้') : tr('ปิด · ไซต์ปิดเอง')}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+        {tr('จัดกลุ่มตาม business flow · หน้าที่ไม่อยู่ในรายการ (วางแผน · ผลิต · Daily Report · เช็คชื่อ · e-Workflow · ผู้ใช้/สิทธิ์ · ผังองค์กร ฯลฯ) = แกนระบบ เปิดเสมอ')}
+      </div>
+    </div>
+  );
+}
+
 function SiteCard({ site, onChanged }) {
   const [adding, setAdding] = useState(false);
   const [profile, setProfile] = useState(false);
+  const [mods, setMods] = useState(false);
   const remove = async (a) => {
     const ok = await askConfirm({ title: tr('ถอด admin ไซต์'), message: `${a.full_name} ${tr('จะไม่เป็น admin ของ')} ${siteLabel(site)} ${tr('อีก')}`, okLabel: tr('ถอด'), danger: true });
     if (!ok) return;
@@ -164,6 +283,7 @@ function SiteCard({ site, onChanged }) {
         <b style={{ fontSize: 15 }}>{siteLabel(site)}</b>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(KIND_LABEL[site.kind] || site.kind)}{site.parent ? ` · ${tr('ใต้')} ${site.parent}` : ''}</span>
         <span style={{ flex: 1 }} />
+        <button className="pg-btn sm" onClick={() => setMods(v => !v)}>{mods ? tr('ปิดรายการโมดูล') : `🧩 ${tr('โมดูล')}`}</button>
         <button className="pg-btn sm" onClick={() => setProfile(v => !v)}>{profile ? tr('ปิดข้อมูลไซต์') : `🏢 ${tr('ข้อมูลไซต์ / โลโก้')}`}</button>
         <button className="pg-btn sm" onClick={() => setAdding(v => !v)}>{adding ? tr('ปิด') : `＋ ${tr('มอบ admin')}`}</button>
       </div>
@@ -187,6 +307,7 @@ function SiteCard({ site, onChanged }) {
             </tbody>
           </table>
         )}
+      {mods && <SiteModulesPanel site={site} />}
       {profile && <SiteProfilePanel site={site} />}
       {adding && <AddAdminForm site={site} onDone={() => { setAdding(false); onChanged(); }} />}
     </div>
@@ -271,6 +392,7 @@ export default function GroupAdmin() {
           {me?.su && Array.isArray(data.supers) && (
             <SuperCard supers={data.supers} anySite={me.my_site || sites[0]?.id} onChanged={reload} />
           )}
+          {me?.su && <GroupTemplates sites={sites} />}
           {sites.map(s => <SiteCard key={s.id} site={s} onChanged={reload} />)}
           {isAdmin && sites.length === 0 && <NoticeBar tone="warn">{tr('ไม่พบไซต์ที่ใช้งานอยู่ในผัง')}</NoticeBar>}
         </div>
