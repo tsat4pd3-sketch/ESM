@@ -45,6 +45,11 @@ create table if not exists grp.config_tables (
   old_pk_name text,                 -- จดตอนแปลงครั้งแรก (ไว้ย้อน)
   primary key (db_name, table_name)
 );
+-- ตารางที่แปลงเองในไฟล์ขั้นถัดไป (custom · เช่น doc_forms ของ E5) = ลูปข้างล่างข้าม · copy_skip = ไม่คัดลอกตอนสร้างแถวไซต์ (ปล่อย default) ·
+-- copy_null = แถวไซต์เริ่มว่าง (ไม่ตามค่ากรุ๊ป · เช่น โลโก้ ⇒ ถอยไปโลโก้ไซต์) — เพิ่มที่นี่ให้รันซ้ำได้กับทะเบียนเดิม
+alter table grp.config_tables add column if not exists custom    boolean not null default false;
+alter table grp.config_tables add column if not exists copy_skip text[]  not null default '{}';
+alter table grp.config_tables add column if not exists copy_null text[]  not null default '{}';
 revoke all on grp.config_tables from public, anon, authenticated;
 insert into grp.config_tables (db_name, table_name, perm_key, why) values
   ('thai_summit_esm', 'qa_fme_config',        'qa:manage',  'QA เรียกตรวจ FME (เปิด/ปิด · เวลา)'),
@@ -115,6 +120,7 @@ begin
     select a.attname::text from pg_attribute a
     where a.attrelid = format('public.%I', p_table)::regclass and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
       and a.attname not in (id_col, 'scope_node_id', 'scope_key', 'plant_node_id')
+      and a.attname::text <> all (coalesce((select c.copy_skip from grp.config_tables c where c.db_name = current_database() and c.table_name = p_table), '{}'::text[]))
     order by a.attnum);
 end $$;
 
@@ -125,7 +131,13 @@ begin
   return new;
 end $$;
 
-grant execute on function grp.cfg_site_has(text, text, uuid), grp.cfg_meta(text) to authenticated, service_role;
+-- ช่องที่แถวไซต์เริ่มว่างตอนสร้างครั้งแรก (copy-on-write) · RPC ข้างล่างเป็น INVOKER อ่านทะเบียนตรงไม่ได้
+create or replace function grp.cfg_copy_null(p_table text) returns text[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select c.copy_null from grp.config_tables c where c.db_name = current_database() and c.table_name = p_table), '{}')
+$$;
+
+grant execute on function grp.cfg_site_has(text, text, uuid), grp.cfg_meta(text), grp.cfg_copy_null(text) to authenticated, service_role;
 
 -- ── 4. แปลงทีละตาราง ──
 do $$
@@ -133,7 +145,7 @@ declare
   r record; v_pk text; v_pkdef text; v_cols text[]; v_list text; v_perm text; n int := 0; v_skip text := '';
   w text; ws text;
 begin
-  for r in select * from grp.config_tables where db_name = current_database() order by table_name loop
+  for r in select * from grp.config_tables where db_name = current_database() and not custom order by table_name loop
     if to_regclass(format('public.%I', r.table_name)) is null then
       v_skip := v_skip || r.table_name || ' (ไม่มีตาราง) · '; continue;
     end if;
@@ -220,7 +232,9 @@ begin
     raise exception 'ไม่มีสิทธิ์แก้ค่าตั้ง % ของไซต์นี้', p_table using errcode = '42501';
   end if;
   v_list := array_to_string(array(select format('%I', c) from unnest(m.cols) c), ', ');
-  v_sel  := array_to_string(array(select case when p_patch ? c then format('r.%I', c) else format('g.%I', c) end from unnest(m.cols) c), ', ');
+  v_sel  := array_to_string(array(select case when p_patch ? c then format('r.%I', c)
+                                              when c = any (grp.cfg_copy_null(p_table)) then 'null'
+                                              else format('g.%I', c) end from unnest(m.cols) c), ', ');
   execute format('insert into public.%I as x (%I, %s, scope_node_id)
                   select g.%I, %s, $3 from public.%I g, jsonb_populate_record(null::public.%I, $1) r
                   where g.%I::text = $2 and g.scope_node_id is null returning to_jsonb(x)',

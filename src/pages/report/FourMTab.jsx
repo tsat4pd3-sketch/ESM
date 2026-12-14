@@ -9,6 +9,7 @@ import { confirmSign } from '../../utils/signConfirm';
 import { toast } from '../../components/Toast';
 import ToggleDot from '../../components/ToggleDot';
 import { getDocForm, getDocFormRevisions } from '../../utils/docForms';
+import { saveSiteConfig } from '../../utils/siteConfig';   // 🏢 ทะเบียนเอกสารต่อไซต์ (ระบบกรุ๊ป · E5)
 import resizeImg from '../../utils/resizeImage';
 import ImageLightbox from '../../components/ImageLightbox';   // 🔍 ฉากดูรูปขยายของกลาง (ห้ามวาดโมดัลดูรูปในหน้า)
 import { fmtDate, fmtDateTime } from '../../utils/dateFormat';
@@ -918,15 +919,17 @@ function DocumentControlPanel() {
 
   const saveDoc = async () => {
     setSaving(true);
-    const { error } = await supabase.from('doc_forms').upsert({
-      doc_key: DOC_KEY,
+    const patch = {
       form_code: docNo.trim() || null,
       rev: revision.trim() || null,
       effective_date: effectiveDate || null,
       legend: legend || null,
       issued_by: issuedBy || null,
       updated_at: new Date().toISOString(),
-    }, { onConflict: 'doc_key' });
+    };
+    // 🏢 ระบบกรุ๊ป (E5): ทับใบเป็นของไซต์ผ่าน RPC (upsert onConflict doc_key = 42P10 บน INET) · ระบบเดิม = upsert เดิมเป๊ะ
+    const { error } = await saveSiteConfig(supabase, 'doc_forms', DOC_KEY, patch,
+      () => supabase.from('doc_forms').upsert({ doc_key: DOC_KEY, ...patch }, { onConflict: 'doc_key' }));
     setSaving(false);
     if (error) { toast.error((trI18n('เกิดข้อผิดพลาด') + ': ') + error.message); return; }
     toast.success(trI18n("บันทึกข้อมูลเอกสารสำเร็จ"));

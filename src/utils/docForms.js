@@ -5,12 +5,25 @@
  * แก้ค่าจากหน้า /doc-forms (สิทธิ์ doc_forms:manage — document_control/manager/admin)
  */
 import { supabase } from '../supabaseClient';
+import { IS_GROUP } from '../appPlatform';
+import { pickDocLogo } from './siteConfig';
 
 let cache = null;       // Map<doc_key, row>
 let scopeCache = null;  // Map<`${doc_key}|${section}`, row> — override รายส่วนงาน
+let siteProfile = null; // 🏢 ระบบกรุ๊ป (E5): ข้อมูลไซต์ของบัตร (ชื่อ/โลโก้) · ระบบเดิม = null เสมอ
+
+/** ข้อมูลไซต์ที่โหลดไว้ (ชื่อไทย/อังกฤษ · ที่อยู่ · เลขภาษี · โลโก้) — ระบบเดิม/ยังไม่โหลด/ไม่มีไซต์ = null */
+export const siteProfileSync = () => siteProfile;
 
 export async function loadDocForms(force = false) {
   if (cache && !force) return cache;
+  if (IS_GROUP) {
+    // อ่านไม่ได้ = ไม่มีโลโก้ไซต์ (ถอยไปโลโก้ใบ/โค้ด) — หัวกระดาษไม่ใช่เหตุให้พิมพ์ไม่ได้
+    try {
+      const { data, error } = await supabase.rpc('grp_site_profile', { p_site: null });
+      siteProfile = error ? null : (data || null);
+    } catch { siteProfile = null; }
+  }
   try {
     const { data } = await supabase.from('doc_forms').select('*').eq('is_active', true);
     cache = new Map((data || []).map(r => [r.doc_key, r]));
@@ -38,7 +51,8 @@ const merge = (r, fb, sc) => ({
   // ชื่อผู้เซ็นประจำต่อช่อง (มีเฉพาะเมื่อตั้ง scope) — ช่องที่เว้นว่าง = เว้นให้เซ็นสดเหมือนเดิม
   sig_names: Array.isArray(sc?.sig_names) ? sc.sig_names : null,
   footer_note: pick(sc?.footer_note, r?.footer_note, fb.footer_note) ?? '',
-  logo_url: r?.logo_url ?? null,
+  logo_url: pickDocLogo(r, siteProfile?.logo_url),
+  _site: !!r?.scope_node_id,      // ระบบกรุ๊ป: ใบนี้ไซต์ทับไว้ (ระบบเดิม false เสมอ)
   legend: pick(sc?.legend, r?.legend, fb.legend) ?? '',
   issued_by: pick(sc?.issued_by, r?.issued_by) ?? null,
   paper_size: r?.paper_size ?? fb.paper_size ?? null,

@@ -8,6 +8,13 @@ begin
   if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
     raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
+  -- ขั้นถัดไป (E5 ทะเบียนเอกสารต่อไซต์) ใช้ทะเบียน/ฟังก์ชันของไฟล์นี้ ⇒ ต้องย้อนตัวนั้นก่อน
+  if to_regclass('grp.config_tables') is not null and exists (select 1 from information_schema.columns
+       where table_schema = 'grp' and table_name = 'config_tables' and column_name = 'custom') then
+    if exists (select 1 from grp.config_tables where db_name = current_database() and custom) then
+      raise exception 'ขั้น E5 ยังติดตั้งอยู่ — รัน 20261215_grp_site_docs.rollback_main.sql ก่อน';
+    end if;
+  end if;
 end $$;
 
 create schema if not exists archive;
@@ -85,6 +92,7 @@ drop function if exists public.grp_cfg_state(text, text);
 drop function if exists public.grp_cfg_save_group(text, text, jsonb);
 drop function if exists grp.rpc_cfg_save_group(text, text, jsonb);
 drop function if exists grp.cfg_meta(text);
+drop function if exists grp.cfg_copy_null(text);
 drop function if exists grp.cfg_site_has(text, text, uuid);
 drop function if exists grp.cfg_scope_key();
 drop function if exists grp.my_site();
@@ -95,6 +103,6 @@ select
      where table_schema = 'public' and column_name = 'scope_key'
        and table_name in ('qa_fme_config', 'obeya_cost_settings', 'dt_alert_config', 'kanban_calc_settings', 'transport_settings')) as "คอลัมน์ไซต์ที่เหลือ (ต้อง 0)",
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where (n.nspname = 'grp' and p.proname in ('my_site', 'cfg_meta', 'cfg_site_has', 'cfg_scope_key', 'rpc_cfg_save_group'))
+     where (n.nspname = 'grp' and p.proname in ('my_site', 'cfg_meta', 'cfg_copy_null', 'cfg_site_has', 'cfg_scope_key', 'rpc_cfg_save_group'))
         or (n.nspname = 'public' and p.proname like 'grp\_cfg\_%')) as "ฟังก์ชัน E4 ที่เหลือ (ต้อง 0)",
   (select count(*) from archive.grp_site_config_rows where db_name = current_database()) as "แถวที่เก็บใน archive";
