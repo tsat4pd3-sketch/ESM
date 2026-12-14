@@ -22,7 +22,7 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "e35391600129fb9049491b2944a52f1ced50e872" }
+            - { name: REF, value: "dd9b99b900011bb9f2f1724314b9beaba501ca6c" }
           command:
             - sh
             - -c
@@ -79,7 +79,7 @@ spec:
               60b48ab113a7b9c7084093e57b01fc94d5e21fe259636f7cb4523f4d039f8944  20261214_grp_site_config.rollback_both.sql
               d81bbd1deadc0bf7a80a4cbe69ed5b804c218b191324e88f7f4a6ce628a3c13f  20261215a_grp_site_docs_main.sql
               338d2191205519b97de80bea1d775c42e67d396445906391917a42778df2979e  20261215_grp_site_docs.rollback_main.sql
-              91e81d8ebcd471c709b666a655399ecec8bd69a22d3800003dfa935ea46f6c77  20261216a_grp_site_modules_main.sql
+              59772b4142f815557775c7107fc297e7752b3d935af98f6db05e98fa90489ee4  20261216a_grp_site_modules_main.sql
               e662934d587c8c6ff7179167e719b41bf21e1f89c2911ff6180c9ea697a639d3  20261216_grp_site_modules.rollback_main.sql
               EOF
               sha256sum -c /tmp/sums
