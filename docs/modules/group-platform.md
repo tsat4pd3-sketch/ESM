@@ -183,7 +183,7 @@
 - ยังไม่ทำ (ไม่จำเป็นต่อการแยกโรงงาน): ย้ายคีย์ text → id ในตารางธุรกรรม · `cost_centers` ยังอ่านทั้งเครือ (รหัส unique ทั้งเครืออยู่แล้ว ·
   ติ๊ก CC โรงงานอื่นให้คนในโรงงาน = หาโหนดไม่เจอ ⇒ ccScope fail-closed + RLS เขียนตีกลับ)
 
-### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ✅ · E2 ✅ ไฟล์+เทส รอรัน)
+### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ✅ · E2 ✅ · E4 ✅ ไฟล์+เทส รอรัน)
 - **E1 ลงแล้ว (12/12):** `20261212a` (ทั้ง 2 ฐาน: `grp.is_super/admin_sites/can_admin` · `is_central` อ่านช่อง `central` ในบัตร) ·
   `20261212b` (Main: `grp.site_of` · ทะเบียน `grp.super_users`/`grp.site_admins`/`grp.admin_log` · hook บัตร v2 · backfill role admin P4 → admin ไซต์ P4 ·
   RPC `public.grp_*` = ตัวห่อ INVOKER ⇒ 09a รันซ้ำไม่ย้าย) · ย้อน `20261212_grp_site_admin.rollback_both.sql`
@@ -202,6 +202,17 @@
     ช่องจาง = ตามแม่แบบ · ↺ = คืนตามแม่แบบ (ลบแถวไซต์) · รวมแถวด้วย `utils/sitePerms.js` · 🔴 **upsert role_permissions ต้องใช้ `RP_CONFLICT`** (`utils/permissions.js` · ด่าน `sitePerms.test.mjs`)
   · ⚠️ `wf_review_publish` ไม่แตะ = เผยแพร่ใบงานตั้งคีย์ `wf:start:*` ทุกไซต์เหมือนกัน · รัน 08c ซ้ำ = ด่านทะเบียนกลางเดิมกลับมาที่ตารางนี้ (fail-closed) ⇒ รัน Job 8 ทั้งชุด
   · ย้อน `20261213_grp_site_perms.rollback_main.sql` (แถวไซต์ → `archive.grp_role_permissions_site`) · 🔴 **ต้องย้อน 13 ก่อน 12** (ไฟล์ 12 ปฏิเสธเองถ้า E2 ยังอยู่)
+- **E4 ค่าตั้งต่อไซต์ (14/12):** `20261214a` (ทั้ง 2 ฐาน) — ทะเบียน `grp.config_tables` 5 ตาราง: Main `qa_fme_config` `obeya_cost_settings` · DR `dt_alert_config` `kanban_calc_settings` `transport_settings`
+  ⇒ เพิ่ม `scope_node_id` (null = **ค่ากรุ๊ป**) + `scope_key` (trigger) · pk `(id)` → `(scope_key, id)` · ย้ายครั้งเดียว: แถวเดิม = ค่าของโรงงานเดิม + สำเนาเป็นค่ากรุ๊ป (ธง `grp.settings` `cfg_split:<ตาราง>`)
+  · **อ่าน = คิวรีเดิม `.eq('id',…).maybeSingle()` ไม่ต้องแก้** — RLS `grp_cfg_sel` ให้เห็นแถวเดียว: ของไซต์ตัวเอง → ไม่มี = ค่ากรุ๊ป · ไซต์ = `grp.my_site()` (ช่อง `site` ในบัตร → Main ไล่ผังสด → โรงงานบ้าน)
+  · **เขียน = `saveSiteConfig()` (`src/utils/siteConfig.js`) เท่านั้น** → RPC `grp_cfg_save` (มีแถวไซต์ = แก้ · ไม่มี = สร้างจากค่ากรุ๊ป · copy-on-write) · ระบบเดิม = คิวรีเดิมที่ส่งเป็น `legacy` เป๊ะ
+    🔴 update ตรงบน INET ตอนไซต์ยังไม่มีแถว = ไปโดนแถวค่ากรุ๊ป · upsert `onConflict:'id'` = 42P10 (ด่าน `siteConfig.test.mjs` จับทุกไฟล์ที่เขียนตารางในทะเบียน)
+  · คืนตามค่ากรุ๊ป = `grp_cfg_reset` · ค่ากรุ๊ป = super user ผ่าน `grp_cfg_save_group` · สิทธิ์แก้แถวไซต์ = สิทธิ์เดิมของตาราง (`qa:manage` / `kpi:manage` / DR เปิดตามเดิม) · ไซต์อื่น = `can_admin`
+  · ป้าย "ค่านี้มาจากไหน" + ปุ่ม "ใช้ค่ากรุ๊ป" = `<SiteConfigNote>` (QA FME · OT Obeya · เกณฑ์ downtime ที่ /notification-config · ค่ากลางคัมบัง) · จอขนส่งบันทึกเป็นค่าไซต์ได้ แต่ยังไม่มีป้าย/ปุ่มคืน
+  · 🔴 **edge งานสแกนอ่านตารางพวกนี้ด้วยบัตรรายโรงงาน (`GRP_RLS_VIEWS`)** — service key + กรอง `plant_node_id` = ได้ 2 แถว (ค่ากรุ๊ปถูกสำเนาจากโรงงานเดิม) ⇒ `maybeSingle` ล้ม (ด่าน `grpEdgeBlocks`)
+  · บัตร: Main `compute_admin` เพิ่มช่อง `site` (เนื้อเดิมเก็บ `grp.fn_backup` kind `site_cfg`) · ฐาน DR ไม่มีผัง ⇒ อ่านจากบัตรอย่างเดียว
+  · ไม่เข้าข่าย (ตั้งใจ): `notification_settings` `skill_exp_config` (กลาง) · act0x/`company_calendar`/`energy_panel_settings`/`tpm_settings` (รายโรงงานแล้วตั้งแต่ 10c/10g) · ⏳ **ปฏิทินถอยใช้ของกรุ๊ป (D4) ยังไม่ทำ**
+  · รัน 08c ซ้ำ = ด่านโรงงานเดิมกลับมา (fail-closed) ⇒ Job 8 ทั้งชุด · ย้อน `20261214_grp_site_config.rollback_both.sql` (ค่าโรงงานเดิมกลับเป็นแถวเดียว · ค่ากรุ๊ป/ไซต์อื่น → `archive.grp_site_config_rows`) · 🔴 **ต้องย้อน 14 ก่อน 12**
 - 📄 **เอกสารออกแบบเต็ม → `docs/GROUP-ADMIN-DESIGN.md`** (ลำดับ E1 ผู้ดูแล → E2 สิทธิ์ · E3 โมดูล · E4 ค่าตั้ง · E5 ฟอร์ม/โลโก้)
 - user: *"เวอร์ชัน INET ต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
 - 🔴 user 11/12: *"บริษัทกับโรงงานไม่เหนือกัน มันเท่ากัน"* ⇒ **2 ชั้น: super user (ทั้งกรุ๊ป · แม่แบบ) → admin ไซต์** ·

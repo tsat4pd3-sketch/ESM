@@ -95,6 +95,8 @@ import {
 import { tr } from '../utils/i18n';
 import Skeleton from './Skeleton';
 import { getWorkDate } from '../utils/workDate';
+import SiteConfigNote from './SiteConfigNote';
+import { saveSiteConfig } from '../utils/siteConfig';
 const dayLabel = (k) => { const [, m, d] = String(k).split('-'); return `${+d}/${+m}`; };
 /* แผ่นบนมือถือสูงคงที่ — เท่ากับแท็บบอร์ด KPI (ObeyaKpiBoard) ให้ 2 แท็บหน้าตาเดียวกัน */
 const MOBILE_SHEET_H = 330;
@@ -1473,7 +1475,10 @@ function OtRateModal({ value, fullName, onClose, onSaved }) {
     const n = Number(v);
     if (!(n >= 0) || v === '') { toast.error(tr('กรอกค่าแรงเป็นตัวเลข ≥ 0')); return; }
     setBusy(true);
-    const ok = checkWriteRows(await supabase.from('obeya_cost_settings').update({ ot_wage_per_hour: n, updated_by_name: fullName || null }).eq('id', 'default').select('id'),
+    const patch = { ot_wage_per_hour: n, updated_by_name: fullName || null };
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js) · ระบบเดิม = update เดิมเป๊ะ
+    const ok = checkWriteRows(await saveSiteConfig(supabase, 'obeya_cost_settings', 'default', patch,
+      () => supabase.from('obeya_cost_settings').update(patch).eq('id', 'default').select('id')),
       tr('ค่าแรงมาตรฐาน OT'), { zeroMsg: tr("ไม่มีสิทธิ์ kpi:manage") });
     setBusy(false);
     if (ok) { toast.success(`${tr('ตั้งค่าแรง OT')} ${n.toLocaleString('en-US')} ${tr('บาท/ชม. แล้ว')}`); onSaved(n); }
@@ -1487,6 +1492,9 @@ function OtRateModal({ value, fullName, onClose, onSaved }) {
           {tr('ตัวเลขเดียวทั้งโรงงาน ใช้คิด "ค่า OT" บนแกน C: ชม. OT จากเช็คชื่อ × ค่าแรงนี้ × ตัวคูณตามปฏิทิน (วันทำงาน 1.5 · วันหยุด 1.5/2)')}
           <br /><b style={{ color: 'var(--amber)' }}>{tr('ประมาณการเพื่อให้หน้างานเห็นภาพ ไม่ใช่ต้นทุนบัญชี')}</b>
         </div>
+        <SiteConfigNote client={supabase} table="obeya_cost_settings" id="default" style={{ marginBottom: 10 }}
+          onReset={() => supabase.from('obeya_cost_settings').select('ot_wage_per_hour').eq('id', 'default').maybeSingle()
+            .then(({ data }) => { if (data) onSaved(Number(data.ot_wage_per_hour)); })} />
         <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('บาท / ชั่วโมง')}</label>
         <input type="number" min="0" step="any" value={v} onChange={e => setV(e.target.value)} autoFocus
           onKeyDown={e => { if (e.key === 'Enter') save(); }}

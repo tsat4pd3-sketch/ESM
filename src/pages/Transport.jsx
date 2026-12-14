@@ -13,6 +13,7 @@ import useTabParam from '../utils/useTabParam';
 import { visibleInterval } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
 import { checkWrite } from '../utils/dbWrite';
+import { saveSiteConfig } from '../utils/siteConfig';
 import { useOrgSections } from '../utils/useOrgSections';
 
 import { tr } from '../utils/i18n';
@@ -63,7 +64,10 @@ export default function Transport() {
   };
   const saveDwell = async (min) => {
     setDwellMin(min);
-    checkWrite(await supabaseDR.from('transport_settings').upsert({ id: 1, dwell_min: min, updated_by_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' }), tr("บันทึกเวลาจอด"));
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js · upsert onConflict id บน INET = 42P10) · ระบบเดิม = upsert เดิมเป๊ะ
+    const patch = { dwell_min: min, updated_by_name: fullName, updated_at: new Date().toISOString() };
+    checkWrite(await saveSiteConfig(supabaseDR, 'transport_settings', 1, patch,
+      () => supabaseDR.from('transport_settings').upsert({ id: 1, ...patch }, { onConflict: 'id' })), tr("บันทึกเวลาจอด"));
   };
 
   const load = useCallback(async () => {
