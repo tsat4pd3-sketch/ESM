@@ -4329,13 +4329,15 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
             orderNo: o.mo_no || o.id, actor: fullName || '—', as: trI18n("ผู้ตัดสินว่าไม่เกี่ยวกับคุณภาพ"),
             effect: trI18n("ใบข้ามขั้น QA ไปขั้นถัดไปทันที"),
           })) { setSaving(false); return; }
-        } else if ((_stage === 'close' || _stage === 'cost_mgr_close') && !editMode && (tpmGrade.loading || (tpmGate.required && !tpmGate.ok))) {
-          /* 🔁 TPM ข้อ 5 (27/11 · คำสั่ง user "บังคับเฉพาะเครื่องเกรด A") — ปิดใบเครื่องเกรด A ต้องมี Why-Why ครบ
+        } else if (_stage === 'service' && !editMode && (tpmGrade.loading || (tpmGate.required && !tpmGate.ok))) {
+          /* 🔁 TPM ข้อ 5 (27/11 · คำสั่ง user "บังคับเฉพาะเครื่องเกรด A") — เครื่องเกรด A ต้องมี Why-Why ครบ
+             🔴 14/12 ย้ายด่านจากขั้นปิดใบ → ขั้นลงผลซ่อม (คำสั่ง user "มันต้องถามช่างรึป่าว ไม่ใช่ถามผู้แจ้ง")
+             ผู้ปิดใบ (ผจก.ฝ่ายที่แจ้ง) ไม่ได้ซ่อม ตอบสาเหตุไม่ได้ ⇒ ขั้นปิดใบเห็นแบบอ่านอย่างเดียว ไม่บล็อก
              กฎอยู่ closeGate() ที่เดียว · ไม่รู้เกรด/อ่านทะเบียนไม่ได้ = ไม่บังคับ (ช่องบนฟอร์มบอกเหตุผล) */
           setSaving(false);
           return toast.error(tpmGrade.loading
             ? trI18n('กำลังอ่านเกรดเครื่องของใบนี้ — รอสักครู่แล้วกดอีกครั้ง')
-            : `${trI18n('เครื่องเกรด A — ต้องกรอก Why-Why ก่อนปิดใบ')}: ${tpmGate.missing.map(m => trI18n(m)).join(' · ')}`);
+            : `${trI18n('เครื่องเกรด A — ต้องกรอก Why-Why ก่อนบันทึกผลซ่อม')}: ${tpmGate.missing.map(m => trI18n(m)).join(' · ')}`);
         } else if (_stage === 'service' && !editMode && (fmGate.pending || (fmGate.required && !fmGate.ok))) {
           /* 🔧 ด่านอาการเสีย (10/12) — กฎ failureGate() · อ่านทะเบียนไม่ได้ = ไม่บังคับ (ช่องบนฟอร์มบอกเหตุผล) */
           setSaving(false);
@@ -4616,13 +4618,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         /* ขั้น 8 ของใบ MTN = **ผจก.ฝ่ายที่แจ้งอนุมัติ = ปิดใบ** (ช่อง "ผู้จัดการ" ท้ายใบ = cost_mgr_*)
            ลายเซ็นจุดสุดท้ายของ 7 จุดตาม WI — ปิดแล้วสถานะเป็น closed */
         const s = await resolveSign('cost_mgr_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็น ผจก.ฝ่ายที่แจ้ง")); }
-        Object.assign(upd, tpmFields(), { cost_mgr_name: f.cost_mgr_name || fullName || null, cost_mgr_sign: s, extra_comment: f.extra_comment || null });
+        Object.assign(upd, { cost_mgr_name: f.cost_mgr_name || fullName || null, cost_mgr_sign: s, extra_comment: f.extra_comment || null });
         if (!editMode) { upd.status = 'closed'; upd.current_step = step; upd.cost_mgr_at = new Date().toISOString(); }
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
           if (eUpdN) { setSaving(false); return toast.error((trI18n('บันทึกไม่สำเร็จ') + ': ') + eUpdN.message); } }
       } else if (stage === 'close') {
         const s = await resolveSign('approve_sign'); if (!s) { setSaving(false); return toast.error(trI18n("ลงลายเซ็นผู้อนุมัติ")); }
-        Object.assign(upd, tpmFields(), { approver_name: f.approver_name, approve_sign: s });
+        Object.assign(upd, { approver_name: f.approver_name, approve_sign: s });   // Why-Why = ของช่าง (ขั้นลงผลซ่อม) ขั้นปิดใบไม่เขียนทับ (14/12)
         if (!editMode) { upd.status = 'closed'; upd.current_step = step; upd.approve_at = new Date().toISOString(); }
         // ไม่เช็คผล = ขึ้น "บันทึกแล้ว" ทั้งที่ใบยังอยู่ขั้นเดิม + ยิง Telegram ด้วยแถวเก่า (audit 2026-09-02)
         { const { error: eUpdN } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id);
@@ -4980,13 +4982,13 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         {modalStage === 'cost_mgr_close' && <>
           <Field label={trI18n('ชื่อ ผจก. ของฝ่ายที่แจ้ง (ช่องเซ็นที่ 7 — ช่อง “ผู้จัดการ” ท้ายใบ)')}><PersonSelect value={f.cost_mgr_name} source="profiles" roles={DEPT_HEAD_ROLES} lines={orderFam} section={o.dept_section} onChange={res => set('cost_mgr_name', res.name)} inputStyle={{ background: 'var(--bg)' }} placeholder={trI18n('ค้นชื่อผู้จัดการ')} /></Field>
           <Field label={trI18n('ความคิดเห็นเพิ่มเติม (ท้ายใบ)')}><textarea value={f.extra_comment} onChange={e => set('extra_comment', e.target.value)} style={{ ...inp, minHeight: 50 }} /></Field>
-          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} fm={fm} />
+          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} fm={fm} readOnly />
           {!editMode && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('ลายเซ็นจุดสุดท้ายของใบ — อนุมัติแล้วสถานะจะเป็น')} <b style={{ color: 'var(--green)' }}>Close MO</b></div>}
         </>}
         {modalStage === 'close' && <>
           {/* ผู้อนุมัติปิดใบ = <PersonSelect> profiles role supervisor/manager ของฝ่ายที่แจ้งขึ้นก่อน · 2026-09-07 */}
           <Field label={trI18n('ชื่อผู้อนุมัติ (หัวหน้าแผนก/ส่วน/ผจก. ฝ่ายที่แจ้ง)')}><PersonSelect value={f.approver_name} source="profiles" roles={DEPT_HEAD_ROLES} lines={orderFam} section={o.dept_section} history={approverHist} onChange={res => set('approver_name', res.name)} inputStyle={{ background: 'var(--bg)' }} /></Field>
-          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} fm={fm} />
+          <WhyWhyFields form={f} set={set} gate={tpmGate} grade={tpmGrade} fm={fm} readOnly />
           {!editMode && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('อนุมัติแล้วสถานะจะเป็น')} <b style={{ color: 'var(--green)' }}>Close MO</b></div>}
         </>}
         {/* 💰 สรุปค่าใช้จ่ายในขั้นเซ็นอนุมัติ/ปิดใบ — อ่านอย่างเดียว  (22/10 · MTN แจ้ง)

@@ -14547,3 +14547,17 @@ test('🛡️ part-card-grid-via-tv — กริดการ์ด PartCard ต
   walk('src');
   if (bad.length) assert.fail(`กริดการ์ดเขียน partCardGrid() เอง — ใช้ <TvCardGrid> แทน (UI §6.31.1):\n  ${bad.join('\n  ')}`);
 });
+
+/* ═══ 🔁 whywhy-tech-only — Why-Why/อาการเสีย ถามช่าง ไม่ถามผู้ปิดใบ (2026-12-14 · คำสั่ง user) ═══
+   *"มันต้องถามช่างรึป่าว ไม่ใช่ถามผู้แจ้ง"* — เดิมช่องอยู่ขั้นปิดใบ (ผจก.ฝ่ายที่แจ้ง) + ด่านเกรด A ตอนปิดใบ
+   ⇒ คนที่ไม่ได้ซ่อมถูกบังคับตอบสาเหตุ · ช่องกรอกได้ที่ขั้นลงผลซ่อม 1 จุด ที่เหลือต้อง readOnly */
+test('🔁 whywhy-tech-only — ขั้นปิดใบ MO เห็น Why-Why แบบอ่านอย่างเดียว · ด่านเกรด A อยู่ขั้นลงผลซ่อม', () => {
+  const src = stripComments(readSrc('src/pages/MtnRepair.jsx'));
+  const uses = src.match(/<WhyWhyFields\b[^>]*\/>/g) || [];
+  const editable = uses.filter(u => !/\breadOnly\b/.test(u));
+  assert.equal(editable.length, 1, '\n\n❌ <WhyWhyFields> แบบกรอกได้ต้องมีจุดเดียว (ขั้นลงผลซ่อม) — ขั้นปิดใบต้องส่ง readOnly\n');
+  assert.doesNotMatch(src, /_stage === 'close' \|\| _stage === 'cost_mgr_close'\)[^\n]*tpmGate/,
+    '\n\n❌ ด่าน Why-Why เกรด A ห้ามกลับไปอยู่ขั้นปิดใบ — ผู้ปิดใบไม่ได้ซ่อม\n');
+  assert.match(src, /_stage === 'service' && !editMode && \(tpmGrade\.loading \|\| \(tpmGate\.required/,
+    '\n\n❌ ด่าน Why-Why เกรด A ต้องอยู่ขั้นลงผลซ่อม (service)\n');
+});
