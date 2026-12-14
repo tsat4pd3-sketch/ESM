@@ -495,3 +495,70 @@ test('🔁 ถามแค่ช่วงเวลา (11/12) — "ของเ�
   assert.equal(m.periodOnlyHints('oee เมื่อวาน', '2026-12-11'), null, 'มีเรื่องแล้ว = ไม่ถามกลับ');
   assert.equal(m.periodOnlyHints('สวัสดี', '2026-12-11'), null, 'ไม่มีช่วงเวลา = ไม่ใช่เคสนี้');
 });
+
+/* ══ 🔎 สอบกลับพาร์ท + วัน (14/12) ══ */
+import { dayFromText, fourMByCategory, fourMManMentions, machineStops, childLotSummary } from '../askBot.js';
+
+test('🔎 วันที่ระบุ: d/m/yy · d/m/yyyy (ค.ศ./พ.ศ.) · d/m · ISO · "วันที่ 7 ธ.ค. 69" · ห้ามเดาปีกำกวม', () => {
+  const T2 = '2026-12-14';
+  for (const q of ['7/12/26', '7/12/2026', '7/12/2569', '7/12/69', '2026-12-07', 'วันที่ 7 ธ.ค. 69', 'วันที่ 7 ธันวาคม 2569'])
+    assert.equal(dayFromText(q, T2)?.from, '2026-12-07', q);
+  assert.equal(dayFromText('7/12', T2).from, '2026-12-07');
+  assert.match(dayFromText('7/12', T2).label, /ไม่ได้ระบุปี/);
+  assert.ok(dayFromText('31/11/26', T2).error, 'วันไม่มีจริง');
+  assert.ok(dayFromText('20/12', T2).error, 'ยังมาไม่ถึง');
+  assert.ok(dayFromText('7/12/50', T2).error, 'ปี 2 หลักที่ตีความไม่ได้');
+  assert.ok(dayFromText('1/12/26 - 7/12/26', T2).error, 'ช่วง = ทีละวันเท่านั้น');
+  assert.equal(dayFromText('ยอดผลิต Line 60-61', T2), null, '"-" ไม่ใช่ตัวคั่นวัน');
+  assert.equal(dayFromText('ยอดผลิต HDF1 ต.ค.', T2), null, 'ชื่อเดือนไม่มี "วันที่" = ไม่ใช่วัน');
+  assert.equal(dayFromText('เดือน 10/2026', T2), null);
+});
+
+test('🔎 จับเจตนาสอบกลับ: คำของ user ตรงๆ · "มีปัญหา" ต้องมีวันที่ด้วย · ชื่อพาร์ทเหลือแค่เลข', () => {
+  const T2 = '2026-12-14';
+  for (const q of ['งาน 060 วันที่ 7/12/26 มีปัญหา', 'สอบกลับ 060 7/12/26', 'ลูกค้าแจ้งว่า 060 วันที่ 7/12 มีปัญหา', 'ลูกค้าเคลม 060 วันที่ 7 ธ.ค. 69']) {
+    const p = parseQuestion(q, T2);
+    assert.deepEqual([p.intent, p.subject, p.period?.from], ['trace', '060', '2026-12-07'], q);
+  }
+  assert.equal(parseQuestion('สอบกลับ 060 7/12/26 กะดึก', T2).shift.key, 'night');
+  assert.notEqual(parseQuestion('เครื่องไหนมีปัญหา', T2).intent, 'trace', 'มีปัญหาเฉยๆ ไม่ใช่สอบกลับ');
+  assert.equal(parseQuestion('ยอดผลิต 060 วันที่ 7/12/26', T2).period.from, '2026-12-07', 'วันที่ใช้กับคำถามอื่นได้ด้วย');
+});
+
+test('🔎 4M แยกหมวด · หมวดแปลกไม่ทิ้ง · พาดพิงชื่อ (ช่องว่างกี่ช่องก็ได้ · ชื่อสั้นไม่จับ)', () => {
+  const logs = [
+    { category: 'Man', status: 'pending_doc', description: 'อัครภู  โสมาบุตร ย้ายไปจุด WELDING' },
+    { category: 'method', status: 'approved', description: 'เปลี่ยน WI' },
+    { category: 'Machine', status: 'pending', description: 'เปลี่ยนหัวเชื่อม' },
+    { category: 'อื่น', status: 'x', description: '?' },
+  ];
+  const g = fourMByCategory(logs);
+  assert.deepEqual([g.Man.length, g.Method.length, g.Machine.length, g.Material.length, g.other.length], [1, 1, 1, 0, 1]);
+  assert.equal(g.Man[0].statusLabel, 'รอแนบเอกสาร');
+  assert.equal(fourMManMentions(logs, ['อัครภู โสมาบุตร', null]).length, 1);
+  assert.equal(fourMManMentions(logs, ['อัค']).length, 0);
+});
+
+test('🔎 เครื่องหยุดรายเครื่อง: นับเฉพาะนอกแผน · ไม่ระบุเครื่องไม่ทิ้ง · ล็อตลูกตัดใบยกเลิก', () => {
+  const u = (m, min, n) => ({ machine_no: m, duration_min: min, dr_downtime_types: { name_th: n, category: 'unplanned' } });
+  const r = machineStops([u('NF-56', 8, 'ราง'), u('NF-56', 20, 'Feeder'), u(null, 5, 'อื่น'),
+    { machine_no: null, duration_min: 30, dr_downtime_types: { name_th: 'Set up', category: 'planned' } }]);
+  assert.deepEqual([r.count, r.total, r.machines, r.planned, r.plannedMin], [3, 33, 2, 1, 30]);
+  assert.deepEqual([r.top[0].machine, r.top[0].min, r.top[0].why], ['NF-56', 28, ['ราง', 'Feeder']]);
+  assert.equal(r.top[1].machine, 'ไม่ระบุเครื่อง');
+  const c = childLotSummary([{ child_mat_no: 'A', lot_qty: 10 }, { child_mat_no: 'A', lot_qty: 5 }, { child_mat_no: 'B', lot_qty: 1, status: 'cancelled' }]);
+  assert.deepEqual([c.mats, c.cancelled], [[{ mat: 'A', lots: 2, qty: 15 }], 1]);
+});
+
+test('🔁 ชื่อไลน์ + วัน แต่ไม่บอกเรื่อง ("ไลน์ 060 เมื่อวันที่ 7/12/26") — ปุ่มถามกลับอ่านออกและเป็นวันเดียว', async () => {
+  const m = await import('../askBot.js');
+  const T2 = '2026-12-14';
+  assert.equal(m.periodOnlyHints('ไลน์ 060 เมื่อวันที่ 7/12/26', T2), null, 'ไม่ส่ง allowSubject = เดิม');
+  const h = m.periodOnlyHints('ไลน์ 060 เมื่อวันที่ 7/12/26', T2, { allowSubject: true });
+  assert.equal(h.length, m.PERIOD_ONLY_TOPICS.length);
+  for (const x of h) {
+    const p = m.parseQuestion(x, T2);
+    assert.ok(p.intent, x);
+    assert.deepEqual([p.subject, p.period?.from, p.period?.to], ['060', '2026-12-07', '2026-12-07'], x);
+  }
+});
