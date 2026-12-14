@@ -95,6 +95,8 @@ const PROFILE_FIELDS = [
   { k: 'name_en', label: 'ชื่ออังกฤษ' },
   { k: 'short_name', label: 'ชื่อย่อ' },
   { k: 'tax_id', label: 'เลขประจำตัวผู้เสียภาษี' },
+  // 19/12: ขึ้นต้นเลขที่ใบ (เช่น TSAT4-PDX 0001/12-26) · ห้ามซ้ำข้ามไซต์ (ด่านฝั่ง DB) · ว่าง = ไซต์นี้ออกเลขที่ใบรายงานของเสียไม่ได้
+  { k: 'doc_code', label: 'รหัสเอกสาร (ขึ้นต้นเลขที่ใบ เช่น TSAT4 · A-Z/0-9 2–12 ตัว)', upper: true, max: 12 },
   { k: 'address', label: 'ที่อยู่', wide: true },
   { k: 'logo_url', label: 'โลโก้ (URL รูป)', wide: true, logo: true },
   { k: 'logo_mono_url', label: 'โลโก้ขาวดำ (URL รูป · ไม่บังคับ)', wide: true, logo: true },
@@ -156,8 +158,8 @@ function SiteProfilePanel({ site }) {
       {PROFILE_FIELDS.map(f => (
         <label key={f.k} style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--muted)', gridColumn: f.wide ? '1 / -1' : undefined }}>{tr(f.label)}
           <span style={{ display: 'flex', gap: 6 }}>
-            <input style={{ flex: 1, minWidth: 0 }} value={draft[f.k] || ''} maxLength={f.k === 'address' ? 400 : 300} disabled={!row.can_edit}
-              onChange={e => setDraft(d => ({ ...d, [f.k]: e.target.value }))} />
+            <input style={{ flex: 1, minWidth: 0 }} value={draft[f.k] || ''} maxLength={f.max || (f.k === 'address' ? 400 : 300)} disabled={!row.can_edit}
+              onChange={e => setDraft(d => ({ ...d, [f.k]: f.upper ? e.target.value.toUpperCase() : e.target.value }))} />
             {f.logo && row.can_edit && (
               <span className="pg-btn" role="button" aria-disabled={!!upKey} style={{ position: 'relative', whiteSpace: 'nowrap' }}>
                 {upKey === f.k ? tr('กำลังอัป…') : tr('📤 อัปรูป')}
