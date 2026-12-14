@@ -36,6 +36,8 @@ import { loadDocForms } from '../utils/docForms'
 import { xlsxDocName } from '../utils/csvDoc'
 
 import { tr, dateLocale } from '../utils/i18n';
+import { Link } from 'react-router-dom'
+import { inspLink } from '../utils/inspLink'   // 🔗 ช่อง NG กดเปิดใบตรวจ (14/12)
 // กะเป็น "ส่วนหนึ่งของคีย์" (AM ตรวจต้นกะ) ⇒ ไม่มีตัวเลือก "ทุกกะ" (filterLabels.js: ห้ามใช้ SHIFT_OPTIONS กับจอแบบนี้)
 const AM_SHIFT_OPTIONS = [
   { value: 'day', label: 'กะเช้า' },
@@ -383,7 +385,11 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
                           const res = c.state === CHECK_DAY.done ? AM_RESULT_META[c.result] : null
                           return (
                             <td key={c.date} title={`${c.date} · ${res ? res.label : tr(m.label)}${c.techWait ? ` · 🔧 ${tr('รอช่าง')}${c.techWait.length ? `: ${c.techWait.join(', ')}` : ''}` : ''}`} style={{ ...cell, background: m.tint || undefined }}>
-                              {c.state === CHECK_DAY.done
+                              {/* 🔗 ช่อง NG กดเปิดใบตรวจนั้นเลย (14/12 · คำสั่ง user — เดิมต้องไปไล่หาเครื่อง→ประวัติเอง) */}
+                              {c.state === CHECK_DAY.done && c.result === 'fail' && inspLink(c.insp_dept, mc.jig_id, c.insp_id) && c.insp_id
+                                ? <Link to={inspLink(c.insp_dept, mc.jig_id, c.insp_id)} title={tr('เปิดใบตรวจนี้ (ดูข้อที่ผิดปกติ)')}
+                                    style={{ color: res?.color || 'var(--red)', fontWeight: 800, textDecoration: 'underline' }}>{res?.mark || 'NG'}</Link>
+                                : c.state === CHECK_DAY.done
                                 ? <b style={{ color: res?.color || 'var(--text)' }}>{res?.mark || 'OK'}</b>
                                 : <StateChip state={c.state} />}
                               {c.techWait && <span style={{ fontSize: 11 }}>🔧</span>}
