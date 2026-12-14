@@ -68,7 +68,10 @@ export default function FactoryTour({ onGoStep }) {
   const [draftRaw, setDraftRaw] = useState(null); // ฟอร์มแก้หมุดที่เลือก (ดู dkey ข้างล่าง)
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(null);        // { id, x, y } ระหว่างลาก
-  const [wide, setWide] = useState(false);       // ขยายผัง = ซ่อนแผงรายการจุด + ปุ่มแก้หมุด (14/12 · คำสั่ง user)
+  /* ขยายผัง = ซ่อนแผงรายการจุด + ปุ่มแก้หมุด (14/12 · คำสั่ง user · default = ซ่อนแผง)
+     มือถือไม่มีปุ่มสลับ ⇒ ต้องเห็นแผงเสมอ (wide มีผลเฉพาะจอคอม) */
+  const [wideRaw, setWide] = useState(true);
+  const wide = wideRaw && !isMobile;
   const reqRef = useRef(0);
 
   const load = useCallback(async () => {
