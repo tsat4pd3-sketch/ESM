@@ -1,0 +1,36 @@
+/* ══ 🗂️ RegistryTable — หน้าตาตาราง "ทะเบียนอุปกรณ์" ชุดเดียว (2026-12-14 · คำสั่ง user) ═══════
+   ที่มา: user *"machine list, die list, jig list ควรจะขึ้นตารางแบบ spare part และใช้ระบบกรองให้เหมือนกัน"*
+          *"ตอนนี้ tool bar 4 หน้านี้มั่วมาก"* — แท็บใน `/equipment` เดิมวาดคนละแบบ (การ์ดลอย/กลุ่มพับ/ตาราง)
+
+   ต้นแบบ = แท็บคลังอะไหล่ (`SparePartMaster`) — ยกสไตล์ออกมาไว้ที่นี่ที่เดียว ⇒ 4 แท็บหน้าตาเดียวกันเป๊ะ
+   ลำดับบนจอ: `<FilterBar>` (ตัวกรองซ้าย · `spacer` · จำนวน/ปุ่มคำสั่งขวา) → `<RegStatRow>` → `<RegTable>`
+
+   · `RegStat`  ชิปตัวเลขสรุป (ป้ายเล็ก + ตัวเลข) · `color` = ขอบ+ตัวเลข ใช้เฉพาะเมื่อมีความหมาย (หมด/ค้าง)
+   · `RegTable` กรอบตาราง หัวตารางติดจอ (`.table-sticky`) · `minWidth` กันคอลัมน์บีบจนอ่านไม่ออก
+   · `regTh` / `regTd` สไตล์ช่อง — ห้ามตั้งค่าใหม่ในหน้า (แก้ที่นี่ = เปลี่ยนทั้ง 4 แท็บ) */
+
+export const regTh = { textAlign: 'left', padding: '8px 8px', fontSize: 11.5, fontWeight: 800, color: 'var(--text2)', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
+export const regTd = { padding: '7px 8px', fontSize: 12.5, borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
+/** ปุ่มไอคอนท้ายแถว (📜 ✏️ …) — คู่กับ `<DeleteButton>` · `className="tbtn"` ให้ hover เหมือนแท็บคลังอะไหล่ */
+export const regIconBtn = { background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 8, padding: '5px 9px', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
+
+export function RegStat({ label, value, color }) {
+  return (
+    <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${color || 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '6px 11px', minWidth: 78 }}>
+      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
+      <div style={{ fontSize: 16, fontWeight: 800, color: color || 'var(--text)' }}>{value}</div>
+    </div>
+  );
+}
+
+export function RegStatRow({ children }) {
+  return <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>{children}</div>;
+}
+
+export function RegTable({ minWidth = 1080, children }) {
+  return (
+    <div className="table-sticky card" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>{children}</table>
+    </div>
+  );
+}
