@@ -214,8 +214,8 @@ const NULLISH = (i) => ({
    รายตาราง (ตอนนี้: กะโมฆะใน `production_sessions` · ดู PATCH ข้างล่าง) — **ห้ามลดจำนวนแถว** */
 const ROWS = [...Array.from({ length: 13 }, (_, i) => ROW(i + 1)), NULLISH(14), ROW(15)]
 
-const thenable = (rows = ROWS) => {
-  const res = { data: rows, error: null, count: rows.length }
+const thenable = (rows = ROWS, err = null) => {
+  const res = err ? { data: null, error: err, count: null } : { data: rows, error: null, count: rows.length }
   const h = {
     get(t, p) {
       /* ⏱️ LAT — หน่วงคำตอบเหมือนเน็ตจริง (2026-10-08 · ตั้งด้วย `window.__lat = 150`)
@@ -225,7 +225,7 @@ const thenable = (rows = ROWS) => {
       const lat = () => (typeof window !== 'undefined' && Number(window.__lat)) || 0;
       const settle = (v) => (lat() ? new Promise((r) => setTimeout(() => r(v), lat())) : Promise.resolve(v));
       if (p === 'then') return (res2) => settle(res).then(res2)
-      if (p === 'maybeSingle' || p === 'single') return () => settle({ data: rows[0], error: null })
+      if (p === 'maybeSingle' || p === 'single') return () => settle(err ? res : { data: rows[0], error: null })
       if (p === 'catch' || p === 'finally') return () => proxy
       return () => proxy
     },
@@ -1622,6 +1622,17 @@ if (typeof window !== 'undefined') {
 const q = (table) => {
   if (typeof table === 'string') {
     QLOG.push({ table, at: Math.round(typeof performance !== 'undefined' ? performance.now() : 0), from: callerOf() });
+  }
+  /* 💥 จำลอง "อ่านไม่สำเร็จ" รายตาราง (2026-12-14 · ไว้ถ่าย/ตรวจจอ <EmptyState kind="error">)
+     ตั้ง `window.__mockFail = ['ชื่อตาราง']` ก่อนหน้าโหลด (หรือ `?mockfail=ตาราง,ตาราง` ใน URL ของ harness)
+     ค่าเริ่มต้น = ไม่มี ⇒ crashsweep/mobilesweep เหมือนเดิมเป๊ะ */
+  if (typeof table === 'string' && typeof window !== 'undefined') {
+    const fromUrl = (() => { try { return (new URLSearchParams(window.location.search).get('mockfail') || '').split(',').filter(Boolean); } catch { return []; } })();
+    const fail = [...(Array.isArray(window.__mockFail) ? window.__mockFail : []), ...fromUrl];
+    if (fail.includes(table)) return thenable([], { message: `mock: อ่านตาราง ${table} ไม่สำเร็จ (จำลอง)`, code: 'MOCK' });
+    /* 🫙 `?mockempty=ตาราง` = ตารางนั้นว่างจริง (ไว้ถ่ายจอ kind="none") */
+    const empty = (() => { try { return (new URLSearchParams(window.location.search).get('mockempty') || '').split(',').filter(Boolean); } catch { return []; } })();
+    if (empty.includes(table)) return thenable([]);
   }
   return thenable(rowsFor(typeof table === 'string' ? table : undefined));
 };
