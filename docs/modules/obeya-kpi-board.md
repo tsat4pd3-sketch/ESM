@@ -1604,6 +1604,23 @@ Customer Satisfaction (Q&D) · Internal Quality Rate" และนับเป�
 - ที่เหลือไม่ซ้ำ — ชื่อต่างกันแต่ KPI เดียวกันถูกยุบด้วย catalog แล้ว (เช่น `Annual Sales Per Head`/`Annual Sale Per Head` · `Overall Equipment Effectiveness (OEE)`/`OEE`)
 - แถว active ที่ยังไม่ผูก catalog เหลือ 1: PD2 `Internal defect (PPM)` (`auto:ppm` · ตั้งใจไม่มีทะเบียน)
 
+## 🩺 ตรวจบั๊กทุกหัวข้อ KPI ปี 2026 จากฐานจริง (2026-12-14 · user: "ตรวจบัคทุกหัวข้อ")
+
+ไล่ `kpi_definitions` (155 active) · `kpi_catalog` · `kpi_standard_items` · `kpi_manual_entries` (1,216) · `kpi_month_plans` · `kpi_base_inputs` (453) · `kpi_csat_scores`
+สิ่งที่พบ + สถานะ (🟢 แก้แล้ว · 🟡 รอ user · ⚪ บันทึกไว้):
+- 🟢 **Tooling MTN ตัวเลขฐาน DL/OH 20 แถวเก็บเป็น `line_group:Tooling MTN` แต่ผังจริง+ใบ KPI เป็น `section`** ⇒ `formulaMonths()` หาไม่เจอ สูตร DL+OH ถอยไปใช้ค่ากรอกมือเงียบๆ → แก้ `scope_kind='section'`
+- 🟢 **ใบ Tooling MTN `std_unit='Tooling'` (ธุรกิจขายแม่พิมพ์) ทั้งที่ทุกแถวผูก std item ของ Maintenance** ⇒ โมดัล 📘 ฟ้องขาด 6/เกิน 8 ผิด → ตั้ง `Maintenance` ตามคำสั่ง user 19/11 · PD3 `std_unit` ว่าง 13 แถว → `Production` · แถวโรงงาน Customer Satisfaction (Q&D) ชี้ทะเบียน Die Maintenance → ชี้ GM Plant
+- 🟢 `days_in_month` พ.ย. ขาด ⇒ DSI พ.ย. คำนวณไม่ได้ทุกหน่วย → ใส่ 30 (ค่าปฏิทิน)
+- 🟡 **QA กรอกตัวเลขฐาน `dl`/`oh` เป็น % ไม่ใช่บาท** (dl 0.79–1.32 · oh 0.05–0.23 · 22 แถว · 11 เดือน) ⇒ สูตร DL+OH ของ QA = 0.000001 % ทุกเดือน **ขึ้นเขียวปลอม** · ต้องลบแล้วกรอกเป็นบาท (ห้ามเดา)
+- 🟡 **JIG MTN: แถวเก่า `cost_center:2140563100` ถูกปิด 11 แถว แต่ MTBF/MTTR/Machine Break Down/MO Closed มีค่า มิ.ย.–ต.ค. ค้างอยู่** · แถวใหม่ `department:JIG MTN` (13 แถว) ว่างทั้งหมด ⇒ ข้อมูลกำพร้า ต้องย้าย entries ไปแถวใหม่ (คนตัดสิน)
+- 🟡 PD2 Internal Quality Rate 2 แถว (`PPM` กรอกมือ + `Internal defect (PPM)` auto) ⇒ น้ำหนัก 55/50
+- 🟡 Commitment แน่นกว่า Target 7 แถว (JIG MTN MTTR c0.2/t0.3 · MTBF c200/t180 · QA Incoming c30/t40 · Tooling MTN MTBF c485/t460 · TS Academy c90/t80 · Mechanic/Electric DL&OH) — กรอกสลับช่อง?
+- 🟡 เป้า (`target_value`) ว่าง 19 แถว · น้ำหนักว่าง 95 แถว · น้ำหนักรวม = 50 มีแค่ Tooling MTN · ใบโรงงาน (GM Plant) ขาดข้อบังคับ 7 (Total Sales · EBIT · Engagement Survey · Safety · Cost Reduction · DSI · Engineering Day) · Die MTN ขาด 8 · Preventive/BIG PRESS/SMALL PRESS ยังไม่เลือกหน่วยมาตรฐาน
+- 🟡 `Annual Sales Per Head` ตั้ง `score_by_plan` แต่ไม่มีแผน 4 แถว (JIG MTN · PD3 · PD4 · Die MTN) ⇒ ทุกเดือนถอยไปเทียบเป้าปี (จอมีป้าย `plan_missing` แล้ว)
+- ⚪ ค่ากรอกมือค้างบนแถวสูตร (BIG PRESS/Electric/Mechanic/Preventive DL&OH · PD1 %RM ฯลฯ) — สูตรชนะอยู่แล้ว ไม่กระทบ · ตัวเลขฐาน `raw_material` ระดับ PD1/PD2 = สำเนาค่าโรงงาน 21 แถว (catalog `%RM` value_scope=plant จึงไม่ถูกอ่าน)
+- ⚪ ทะเบียนชื่อ active ที่ไม่มีใครใช้: `Training` · `Internal Customer Survey` · `PM on Plan (DIE HDF)` (คู่กับ `(DIE Hydroform)` ที่ใช้อยู่) · ตาราง `kpi_items` (43 แถว) ไม่มีโค้ดอ่านแล้ว · Marketing มี topic `Production Steel/Plastic` 2 แถว (seq 1.x ยอดขาย vs 5.x สัญญา — `matchStdItems` เทียบชื่อจะชนกัน · ยังไม่มีใบ Marketing จึงยังไม่กระทบ)
+- ✅ ไม่พบ: entries กำพร้า/ซ้ำ/นอกช่วง · ค่าเกิน min/max ของทะเบียน · ทิศทางขัดกับเครื่องหมายเป้า · หมวดขัดกับทะเบียน (ยกเว้น Inventory Balance internal/financial 2 แถว) · ตัวเลขฐานซ้ำคีย์/ติดลบ
+
 ## 👯 KPI ซ้ำในขอบเขตเดียวกัน — จอต้องฟ้อง (2026-11-16 · user: "มี customer sat 2 ตัว")
 
 **เคสจริงที่ไล่เจอ (Main · ปี 2026 · ระดับ ทั้งโรงงาน) — 2 แถว `is_active` ซ้อนกัน:**
