@@ -25,6 +25,28 @@ export function siteCompanyName(legacy, lang = 'th') {
   return (v && String(v).trim()) || legacy;
 }
 
+/** 🏢 รหัสหน่วยธุรกิจบนเลขที่เอกสาร (ระบบกรุ๊ป · 19/12) — เช่น 'TSAT4' ใน 'TSAT4-PDX 0001/12-26'
+ *  ระบบเดิม = คืน `legacy` เป๊ะ · กรุ๊ป = `grp.site_profile.doc_code` ของไซต์ · ยังไม่ตั้ง = `null`
+ *  🔴 **ห้ามถอยไป `legacy` บนกรุ๊ป** — โรงงานอื่นจะออกเลขขึ้นต้น TSAT4 ชนกับโรงงานเดิม
+ *  ใช้กับป้าย/ค่าตั้งต้นบนจอ · **ออกเลขที่ใบจริงต้องใช้ `siteDocCodeReady()`** (อ่านสดก่อนออกเลข) */
+export function siteDocCode(legacy) {
+  if (!IS_GROUP) return legacy;
+  const v = siteProfile?.doc_code;
+  return (v && String(v).trim()) || null;
+}
+
+/** อ่านรหัสเอกสารของไซต์ "สด" ก่อนออกเลขที่ใบ — ระบบเดิม = `legacy` ทันที (ไม่ยิงอะไร)
+ *  กรุ๊ป: อ่านไม่ได้ / ยังไม่ตั้ง = **throw** พร้อมบอกทางแก้ (ห้ามออกเลขด้วยรหัสเดา) */
+export async function siteDocCodeReady(legacy) {
+  if (!IS_GROUP) return legacy;
+  const { data, error } = await supabase.rpc('grp_site_profile', { p_site: null });
+  if (error) throw new Error(`อ่านข้อมูลไซต์ไม่ได้ จึงออกเลขที่ใบไม่ได้ (${error.message})`);
+  siteProfile = data || null;
+  const code = siteDocCode(legacy);
+  if (!code) throw new Error('ไซต์นี้ยังไม่ได้ตั้งรหัสเอกสาร — ให้ผู้ดูแลไซต์ตั้งที่ /group-admin → 🏢 ข้อมูลไซต์ ก่อนออกเลขที่ใบ');
+  return code;
+}
+
 export async function loadDocForms(force = false) {
   if (cache && !force) return cache;
   if (IS_GROUP) {

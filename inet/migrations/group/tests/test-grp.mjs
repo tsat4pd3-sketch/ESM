@@ -854,6 +854,40 @@ await db.exec(`insert into public.org_nodes values
   await db.exec(load('20261209a_grp_definer_both.sql', 'thai_summit_esm'));
   ok(await owner('public.grp_site_profile_save(uuid,jsonb)') !== 'grp_definer', 'E5: รัน 09a ซ้ำไม่ย้ายตัวห่อ (INVOKER)');
 
+  // ── 19a: รหัสเอกสารต่อไซต์ (แทน TSAT4 ที่ฝังในโค้ด) ──
+  ok((await asG('A', () => err(prof(P4, { doc_code: 'X1' }))))?.includes('ไม่รู้จัก'), '19a: ก่อนติดตั้ง ช่อง doc_code = ไม่รู้จัก');
+  await db.exec(load('20261219a_grp_site_doc_code_main.sql', 'thai_summit_esm'));
+  const dc = async (s) => (await q(`select doc_code d from grp.site_profile where node_id = '${s}'`))[0]?.d ?? null;
+  ok(await dc(P4) === 'TSAT4', '19a: โรงงานเดิมได้ TSAT4 (เลขที่ใบต่อเนื่อง)');
+  ok((await asG('A', () => q(prof(P4, { doc_code: ' tsat4b ' }))))[0].r.doc_code === 'TSAT4B', '19a: admin ไซต์ตั้งรหัสได้ · ตัดช่องว่าง + ตัวใหญ่');
+  ok((await asG('A', () => err(prof(P4, { doc_code: 'TS AT' }))))?.includes('2–12') && await dc(P4) === 'TSAT4B', '19a: รูปแบบผิด = ปฏิเสธ ค่าเดิมคงอยู่');
+  ok((await asG('A', () => err(prof(P4, { doc_code: 'X' }))))?.includes('2–12'), '19a: สั้นกว่า 2 ตัว = ปฏิเสธ');
+  ok((await asG('B', () => err(prof(P5, { doc_code: 'tsat4b' }))))?.includes('ถูกใช้แล้ว') && await dc(P5) === null, '19a: รหัสซ้ำไซต์อื่น = ปฏิเสธ (เลขที่ใบจะชน)');
+  ok((await asG('B', () => q(prof(P5, { doc_code: 'TSAT5' }))))[0].r.doc_code === 'TSAT5', '19a: super user ตั้งรหัสไซต์อื่นได้');
+  ok((await asG('A', () => err(prof(P5, { doc_code: 'P5X' }))))?.includes('ผู้ดูแล'), '19a: admin P4 ตั้งรหัสของ P5 ไม่ได้');
+  ok((await asG('A', () => q(prof(P4, { doc_code: 'TSAT4B' }))))[0].r.doc_code === 'TSAT4B', '19a: บันทึกรหัสเดิมของตัวเองซ้ำได้ (ไม่นับว่าชน)');
+  ok((await asG('A', () => err(prof(P4, { color: 'x' }))))?.includes('ไม่รู้จัก'), '19a: ช่องที่ไม่รู้จักยังปฏิเสธ');
+  ok(await err(`update grp.site_profile set doc_code = 'tsat' where node_id = '${P5}'`) !== null, '19a: ตัวเล็กเขียนตรงไม่ได้ (check constraint)');
+  ok(await err(`update grp.site_profile set doc_code = 'TSAT5' where node_id = '${P4}'`) !== null, '19a: ซ้ำเขียนตรงไม่ได้ (unique)');
+  ok((await asG('A', () => q(prof(P4, { doc_code: '' }))))[0].r.doc_code == null, '19a: "" = ล้างรหัส');
+  await asG('A', () => q(prof(P4, { doc_code: 'TSAT4B' })));
+  await db.exec(load('20261219a_grp_site_doc_code_main.sql', 'thai_summit_esm'));
+  ok(await dc(P4) === 'TSAT4B' && (await q(`select count(*) n from grp.fn_backup where kind = 'site_doc_code'`))[0].n == 1,
+    '19a: รันซ้ำไม่ทับรหัสที่ตั้งไว้ · สำรองเนื้อเดิมแถวเดียว');
+  ok((await q(`select count(*) n from grp.admin_log where action = 'site_profile_set' and detail ? 'doc_code'`))[0].n >= 4, '19a: บันทึกลง admin_log');
+  ok(await db.exec(load('20261219a_grp_site_doc_code_main.sql', 'thai_summit_2')).then(() => false, () => true), '19a: รันที่ฐาน DR = ถูกปฏิเสธ');
+  ok(await db.exec(load('20261215_grp_site_docs.rollback_main.sql', 'thai_summit_esm')).then(() => false, (e) => /19/.test(e.message)),
+    '19a: ย้อน 15 ไม่ได้ถ้ายังติดตั้ง 19a');
+  await db.exec(load('20261219_grp_site_doc_code.rollback_main.sql', 'thai_summit_esm'));
+  ok((await asG('A', () => err(prof(P4, { doc_code: 'ZZ' }))))?.includes('ไม่รู้จัก')
+    && (await q(`select count(*) n from archive.grp_site_doc_code where doc_code in ('TSAT4B', 'TSAT5')`))[0].n == 2
+    && (await q(`select count(*) n from pg_indexes where indexname = 'site_profile_doc_code_uq'`))[0].n == 0,
+    '19 rollback: RPC กลับเป็นของ 15a · รหัสสำเนาไป archive · ถอดด่านห้ามซ้ำ');
+  await db.exec(load('20261219_grp_site_doc_code.rollback_main.sql', 'thai_summit_esm'));
+  await db.exec(load('20261219a_grp_site_doc_code_main.sql', 'thai_summit_esm'));
+  ok(await dc(P4) === 'TSAT4B' && (await asG('A', () => q(prof(P4, { doc_code: 'TSAT4' }))))[0].r.doc_code === 'TSAT4', '19: ย้อนซ้ำ + รันใหม่ได้ · รหัสคงไว้');
+  await db.exec(load('20261219_grp_site_doc_code.rollback_main.sql', 'thai_summit_esm'));   // ให้ชุด 15 ข้างล่างย้อนได้
+
   // รันชุดเต็มซ้ำ (08c ติดด่านโรงงานกลับ → 15a ถอดอีกรอบ)
   for (let i = 0; i < 2; i++) await db.exec(['20261208c_grp_plant_scope_both.sql', '20261214a_grp_site_config_both.sql', '20261215a_grp_site_docs_main.sql'].map((f) => load(f, 'thai_summit_esm')).join('\n'));
   ok(await all() === 3 && (await docs('A'))[0].logo_url === 'p4.png' && (await docs('B')).length === 2

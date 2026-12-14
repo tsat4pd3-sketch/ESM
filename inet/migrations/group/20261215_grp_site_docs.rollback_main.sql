@@ -9,6 +9,10 @@ begin
   if current_database() <> 'thai_summit_esm' then
     raise exception 'ไฟล์นี้สำหรับฐาน Main ของ INET (thai_summit_esm) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
+  -- รหัสเอกสารต่อไซต์ (19a) แทนที่ RPC บันทึกข้อมูลไซต์ของไฟล์ 15a ⇒ ต้องย้อนตัวนั้นก่อน
+  if to_regclass('grp.fn_backup') is not null and exists (select 1 from grp.fn_backup where kind = 'site_doc_code') then
+    raise exception 'รหัสเอกสารต่อไซต์ (19a) ยังติดตั้งอยู่ — รัน 20261219_grp_site_doc_code.rollback_main.sql ก่อน';
+  end if;
 end $$;
 
 create schema if not exists archive;

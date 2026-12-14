@@ -7,7 +7,7 @@
  *
  * เซฟเป็น PDF = เลือก "Save as PDF" ใน dialog พิมพ์ของเบราว์เซอร์
  */
-import { getDocForm, fullCode, siteCompanyName } from '../utils/docForms';
+import { getDocForm, fullCode, siteCompanyName, siteDocCode } from '../utils/docForms';
 /* 📎 ภาคผนวกรูปหลักฐาน = เอกสารแนบต่อท้าย ไม่แตะเนื้อฟอร์ม FM-PD2-002 (13/10 · คำสั่ง user) */
 import { photoAppendixHtml, PHOTO_APPENDIX_CSS, waitImgsScript } from './photoAppendix';
 import tsLogoUrl from '../assets/TS logo.png';
@@ -126,7 +126,7 @@ export async function printScrapReport({ report, items }) {
       <td style="width:9%">เลขที่</td><td>${esc(report.doc_no || '')}</td>
     </tr>
     <tr><td>แผนก</td><td>${esc(report.dept || '')}</td><td>ส่วน</td><td>${esc(report.section || '')}</td></tr>
-    <tr><td>ฝ่าย</td><td>${esc(report.division || 'TSAT4')}</td><td>ไลน์</td><td>${esc(report.line_name || '')}</td></tr>
+    <tr><td>ฝ่าย</td><td>${esc(report.division || siteDocCode('TSAT4') || '')}</td><td>ไลน์</td><td>${esc(report.line_name || '')}</td></tr>
   </table>
 
   <table class="meta" style="margin-top:4px">
@@ -186,7 +186,7 @@ export async function printScrapReport({ report, items }) {
         ผู้อนุมัติ ${sigLine('', report.approver_pd_name)}<br/>(${esc(sig[3])})
       </td>
     </tr>
-    <tr><td colspan="3">สำเนา : ฝ่ายบัญชี BU TSAT4&nbsp;&nbsp;&nbsp; ผู้ส่งของ ${esc(report.sender_name || '..................')}&nbsp;&nbsp;&nbsp; ผู้รับของ (HRM) ${esc(report.receiver_name || '..................')}</td></tr>
+    <tr><td colspan="3">สำเนา : ฝ่ายบัญชี BU ${esc(siteDocCode('TSAT4') || '')}&nbsp;&nbsp;&nbsp; ผู้ส่งของ ${esc(report.sender_name || '..................')}&nbsp;&nbsp;&nbsp; ผู้รับของ (HRM) ${esc(report.receiver_name || '..................')}</td></tr>
   </table>
   <div class="code-no">${esc(fullCode(df))}</div>
   ${photoAppendixHtml(photos, {
