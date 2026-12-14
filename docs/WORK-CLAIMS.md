@@ -53,6 +53,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-14 · หลัก · 📮 AskBot สอบกลับ: แผงประวัติเคลมลูกค้าของพาร์ท (`qa_customer_claims` · จับด้วยแกนพาร์ท/MAT · สิทธิ์ `/qa` · ไม่นับใบยกเลิก · เคลมไม่อ้างล็อต ⇒ จอบอกว่ายืนยันล็อตไม่ได้) · `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/claimLabels.js`(ใหม่ · ป้ายย้ายจาก `QaClaims.jsx` ค่าเดิม) · ไม่มี migration · ไม่แตะ edge · 📄 `askbot.md` §ประวัติเคลม
 - 2026-12-14 · หลัก · 🔎 AskBot สอบกลับจากเลขใบผลิต (`prod_no` · "เช็ค order 98881680 งานหลุดไปลูกค้า") — prod_no วนใช้หลายวัน ⇒ ให้เลือกวัน · แก้ล็อตลูกไม่ตรึงวัน (ดึงล็อตวันอื่นมาโชว์) · `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` · edge `askbot-ai` v10 (+trace_order) · ไม่มี migration · 📄 `askbot.md` §เลขใบผลิต
 - 2026-12-14 · หลัก · ปลดจอง "Daily Checker มาตรฐาน รอบ 4: AM" (user สั่ง · งานค้างเป็น WIP 1 คอมมิทใน `claude/amazing-volta-9bk0ft` ตั้งแต่ 03/12 · migration ยังไม่ลง · ไม่ได้ merge) — ไฟล์ `DailyChecker.jsx` `DailyPM.jsx` `AmMonthlyReport.jsx` `wfBound.js` ว่างให้ session อื่นแตะได้แล้ว
 - 2026-12-14 · หลัก · 🔗 **สรุปรายเดือน AM: ช่อง NG รายเครื่องกดเปิดใบตรวจได้** (user สั่ง merge ช่วงงด 17:01) · `AmMonthlyReport.jsx` `lib/amMonthly.js` `lib/dailyAmBoard.js` · ⚠️ WIP AM รอบ 4 (`claude/amazing-volta-9bk0ft`) rebase แล้วต้องคง `<Link>` ในช่อง NG · ไม่มี migration

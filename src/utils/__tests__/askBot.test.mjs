@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseQuestion, periodFromText, defaultPeriod, matchSubject, oeeSummary, downtimeTop, productionTotals,
-  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary, prodNoFromText } from '../askBot.js';
+  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary, prodNoFromText, claimsForPart } from '../askBot.js';
 import { dtOpenKind } from '../downtimeRules.js';
 
 /* 💬 แชทถามข้อมูล ขั้นที่ 1 (19/11) — ล็อกตัวอ่านคำถาม + สูตรรวมผล
@@ -586,4 +586,21 @@ test('🔎 เลขใบผลิต: ต้องมีคำนำ order/อ
   /* "งานหลุดไปลูกค้า" + พาร์ท + วัน = สอบกลับพาร์ท (ชื่อพาร์ทไม่ติดคำว่าหลุด) */
   const p = parseQuestion('งาน 060 วันที่ 7/12/26 หลุดไปที่ลูกค้า', T);
   assert.deepEqual([p.intent, p.subject, p.period.from], ['trace', '060', '2026-12-07']);
+});
+
+test('📮 claimsForPart: จับด้วยแกนพาร์ทหรือ MAT ตรงตัว · ไม่จับด้วยชื่อ · part_no ว่าง/แกน mat: ไม่จับ', () => {
+  const rows = [
+    { claim_no: 'A', part_no: 'RB3B-8C306-BC' },
+    { claim_no: 'B', part_no: 'MB3B-8A297-CB' },
+    { claim_no: 'C', part_no: '20059851' },
+    { claim_no: 'D', part_no: '' },
+    { claim_no: 'E', part_no: 'rb3b-16e060-ba' },
+    { claim_no: 'F', part_no: 'REINF ASY 16E060' },
+  ];
+  const got = (k) => claimsForPart(rows, k).map(r => r.claim_no);
+  assert.deepEqual(got({ cores: ['16E060'], mats: [] }), ['E']);          // ตัวพิมพ์เล็กก็จับ · ชื่อที่มีเลขไม่จับ (แกนไม่ตรง)
+  assert.deepEqual(got({ cores: ['8A297'], mats: [] }), ['B']);           // BC/CB ต่างท้าย = สินค้าเดียวกัน (แกนเดียวกัน)
+  assert.deepEqual(got({ cores: ['mat:20059851'], mats: ['20059851'] }), ['C']);
+  assert.deepEqual(got({ cores: [], mats: [] }), []);
+  assert.deepEqual(claimsForPart(null, { cores: ['8C306'] }), []);
 });

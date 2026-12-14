@@ -29,15 +29,16 @@ import StepFlow from './StepFlow';
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import { CLAIM_STATUS_LABEL, CLAIM_CATEGORY_LABEL, CLAIM_SEVERITY_LABEL } from '../utils/claimLabels';
 const STATUS = {
-  open: { label: 'รับเรื่องแล้ว', color: '#ef4444' },
-  investigating: { label: 'กำลังสอบสวน', color: '#f59e0b' },
-  replied: { label: 'ตอบลูกค้าแล้ว', color: '#4d9fff' },
-  closed: { label: 'ปิดเคลม', color: '#22c55e' },
-  cancelled: { label: 'ยกเลิก (เปิดผิด)', color: '#6b7280' },
+  open: { label: CLAIM_STATUS_LABEL.open, color: '#ef4444' },
+  investigating: { label: CLAIM_STATUS_LABEL.investigating, color: '#f59e0b' },
+  replied: { label: CLAIM_STATUS_LABEL.replied, color: '#4d9fff' },
+  closed: { label: CLAIM_STATUS_LABEL.closed, color: '#22c55e' },
+  cancelled: { label: CLAIM_STATUS_LABEL.cancelled, color: '#6b7280' },
 };
-const CATEGORY = { quality: 'คุณภาพ', delivery: 'การส่งมอบ', packaging: 'บรรจุภัณฑ์', warranty: 'รับประกัน', other: 'อื่นๆ' };
-const SEVERITY = { minor: { label: 'เล็กน้อย', color: '#6b7280' }, major: { label: 'สำคัญ', color: '#f59e0b' }, critical: { label: 'วิกฤต', color: '#ef4444' } };
+const CATEGORY = CLAIM_CATEGORY_LABEL;
+const SEVERITY = { minor: { label: CLAIM_SEVERITY_LABEL.minor, color: '#6b7280' }, major: { label: CLAIM_SEVERITY_LABEL.major, color: '#f59e0b' }, critical: { label: CLAIM_SEVERITY_LABEL.critical, color: '#ef4444' } };
 
 const inputSt = { width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 };
 const thSt = { padding: '8px 10px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' };
