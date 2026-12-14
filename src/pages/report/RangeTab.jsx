@@ -1,6 +1,6 @@
 /* 📋 แท็บ `RangeTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
-import { useContext, useState, useEffect, useMemo } from 'react';
+import { useContext, useState, useEffect, useMemo, useRef } from 'react';
 import { CHECKIN_UNIT_COLS, logSectionOf, logTeamOf, logLineIdOf } from '../../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
@@ -17,7 +17,7 @@ import useTimeRange from '../../utils/useTimeRange';
 import { dateLocale, tr as trI18n } from '../../utils/i18n';
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { getWorkDate } from '../../utils/workDate';
-import { CsvBtn, EmptyRow, Loader, downloadCSV, fetchAllRows, fillUnitLines, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
+import { CsvBtn, PdfBtn, EmptyRow, Loader, downloadCSV, fetchAllRows, fillUnitLines, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
 
 export function RangeTab() {
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
@@ -27,10 +27,13 @@ export function RangeTab() {
   const today = getWorkDate();
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · เดิม default 7 วัน (นับหัวนับท้าย) ⇒ `defaultDays: 7`
      แผงนี้เป็นรายงานรายวัน ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
-  const tr = useTimeRange({ defaultDays: 7 });
+  const tr = useTimeRange();
   const { from, to } = tr;
-  const [rows, setRows] = useState([]);
+  /* 09/12 — เก็บ "แถวเช็คชื่อ" ไม่ใช่ยอดรายคน: เดิมรวมยอดรายคนแล้วเอาสังกัดจาก **แถวแรกสุด** ของช่วง
+     ⇒ คนที่ย้ายกลางช่วง ยอดทั้งช่วงไปตกหน่วยเดิม · ตอนนี้กรองหน่วยรายแถว (สังกัด ณ วันนั้น) แล้วค่อยรวมรายคน */
+  const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(false);
+  const loadReq = useRef(0);   // stale guard (กฎเขียน DB ข้อ 4)
   const [lines, setLines] = useState([]);
   const scope = useScopeOf(lines);            // 🔭 ขอบเขตของบัญชี — ของกลางตัวเดียวทั้งไฟล์
   /* ?scope= — แผนก: ตั้งชื่อไว้ก่อน แล้ว <LineScopeSelect onUnitLines> เติมชุดไลน์ให้เมื่อผังโหลดเสร็จ (20/10) */
@@ -51,21 +54,18 @@ export function RangeTab() {
   useEffect(() => { load(); }, [from, to]);
 
   const load = async () => {
+    const rid = ++loadReq.current;
     setLoading(true);
+    /* maxRows ใหญ่พอสำหรับ "ทั้งหมด" (ค่าตั้งต้น 50,000 แถว ≈ 4 เดือน × 400 คน = ตัดเงียบ) */
     const data = await fetchAllRows(() => supabase.from('daily_production_logs')
       .select(`work_date, is_present, employee_id, ${CHECKIN_UNIT_COLS}, employees(name, employee_id_code, section, team, line_id)`)
-      .gte('work_date', from).lte('work_date', to).order('work_date').order('employee_id').order('id'));
-    // mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope
-    const scoped = (data || []).filter(l => scope.empOk(l.employees));   // 🔭 ของกลาง (hook ด้านบน)
-    const map = {};
-    scoped.forEach(l => {
-      const key = l.employee_id;
-      /* 📸 สังกัด ณ วันนั้น ชนะทะเบียนวันนี้ (utils/checkinUnit.js) — ไม่งั้นย้ายคนแล้วยอดช่วงเก่าย้ายตาม */
-      if (!map[key]) map[key] = { name: l.employees?.name, code: l.employees?.employee_id_code, section: logSectionOf(l), team: logTeamOf(l), lineId: logLineIdOf(l), total: 0, present: 0 };
-      map[key].total++;
-      if (l.is_present) map[key].present++;
-    });
-    setRows(Object.values(map).sort((a, b) => (a.name || '').localeCompare(b.name || '')));
+      .gte('work_date', from).lte('work_date', to).order('work_date').order('employee_id').order('id'), 1000, 10000000);
+    if (rid !== loadReq.current) return;
+    /* 📸 สังกัด ณ วันนั้น ชนะทะเบียนวันนี้ (utils/checkinUnit.js) — คิดรายแถว ไม่ใช่รายคน */
+    setLogs((data || []).map(l => ({
+      emp: l.employee_id, name: l.employees?.name, code: l.employees?.employee_id_code, present: !!l.is_present,
+      section: logSectionOf(l), team: logTeamOf(l), lineId: logLineIdOf(l),
+    })));
     setLoading(false);
   };
 
@@ -74,16 +74,23 @@ export function RangeTab() {
   const rangeSections = useMemo(() => sortLike(rangeLinesInScope.map(l => l.section), orgSectionList), [rangeLinesInScope, orgSectionList]);
 
   const rangeUnitIds = useMemo(() => new Set(lines.filter(l => rangeUnit.lines.includes(l.name)).map(l => String(l.id))), [lines, rangeUnit]);
-  const filteredRows = useMemo(() => rows.filter(r => {
-    if (rangeSection && r.section !== rangeSection) return false;
-    if (rangeUnit.name && !rangeUnitIds.has(String(r.lineId))) return false;
-    if (rangeLine) {
-      const lineObj = lines.find(ln => String(ln.id) === String(rangeLine));
-      if (lineObj && String(r.lineId) !== String(lineObj.id)) return false;
-    }
-    if (rangeTeam && r.team !== rangeTeam) return false;
-    return true;
-  }), [rows, rangeSection, rangeUnit, rangeUnitIds, rangeLine, rangeTeam, lines]);
+  const filteredRows = useMemo(() => {
+    const lineObj = rangeLine ? lines.find(ln => String(ln.id) === String(rangeLine)) : null;
+    const map = {};
+    logs.forEach(r => {
+      // mandatory scope: leader → ไลน์ตัวเอง, role ที่ถูกจำกัด sections → เฉพาะส่วนงานใน scope (สังกัด ณ วันนั้น)
+      if (!scope.empOk({ line_id: r.lineId, section: r.section })) return;   // 🔭 ของกลาง (hook ด้านบน)
+      if (rangeSection && r.section !== rangeSection) return;
+      if (rangeUnit.name && !rangeUnitIds.has(String(r.lineId))) return;
+      if (lineObj && String(r.lineId) !== String(lineObj.id)) return;
+      if (rangeTeam && r.team !== rangeTeam) return;
+      const m = map[r.emp] || (map[r.emp] = { name: r.name, code: r.code, section: r.section, team: r.team, lineId: r.lineId, total: 0, present: 0 });
+      m.section = r.section; m.team = r.team; m.lineId = r.lineId;   // แสดงสังกัดล่าสุดในช่วง (แถวเรียงตามวันที่)
+      m.total++;
+      if (r.present) m.present++;
+    });
+    return Object.values(map).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }, [logs, scope, rangeSection, rangeUnit, rangeUnitIds, rangeLine, rangeTeam, lines]);
 
   const handlePrintRange = () => {
     const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
@@ -125,7 +132,7 @@ table{border-collapse:collapse;width:100%}
     <div>
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 16 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         {/* ขอบเขต = ช่องเดียว ส่วนงาน → กลุ่มไลน์ → ไลน์ (<LineScopeSelect> · 2026-10-02) — เลือกไลน์ = กรองตามไลน์อย่างเดียวเหมือนเดิม (ส่วนงานว่าง) */}
         {/* + แผนก (org department) อยู่ในต้นไม้เดียวกัน (02/10 · user: "ให้เลือกระดับแผนกได้") — เดิมเป็นช่องแยกถัดไป */}
@@ -139,9 +146,7 @@ table{border-collapse:collapse;width:100%}
         <span className="spacer" />
         <span className="filter-count">{filteredRows.length} {trI18n('คน')}</span>
         {canExport && (
-          <button onClick={handlePrintRange} disabled={filteredRows.length === 0} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 5, opacity: filteredRows.length === 0 ? 0.5 : 1 }}>
-            PDF
-          </button>
+          <PdfBtn onClick={handlePrintRange} disabled={filteredRows.length === 0} title={trI18n('ไม่มีข้อมูล')} />
         )}
         <CsvBtn onClick={() => downloadCSV(
           'csv_attendance_summary',

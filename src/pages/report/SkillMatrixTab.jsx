@@ -16,7 +16,7 @@ import { tr as trI18n, dateLocale } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { localDateStr as toLocalDateStr } from '../../utils/workDate';
-import { CsvBtn, EmpScopeFilters, EmptyRow, Loader, ScopeUnresolvedNote, downloadCSV, scopeSeedOf, seedLineId, urlTeam, useScopeOf, useWidth } from './shared';
+import { CsvBtn, PdfBtn, EmpScopeFilters, EmptyRow, Loader, ScopeUnresolvedNote, downloadCSV, scopeSeedOf, seedLineId, urlTeam, useScopeOf, useWidth } from './shared';
 
 export function SkillMatrixTab() {
   const { role, lineId: userLineId, sections: scopeSecs = [], scopeIdx } = useContext(UserContext);
@@ -128,7 +128,7 @@ export function SkillMatrixTab() {
         </span>
         <span className="filter-count">{trI18n('· คลิกที่พนักงานเพื่อดู Radar Chart')}</span>
         {canExport && (
-        <button onClick={() => {
+        <PdfBtn onClick={() => {
           const groups = groupSkillsByCategory(skillDefs);
           const ordered = groups.flatMap(g => g.skills);
           const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
@@ -168,9 +168,7 @@ ${catHeaderCells}
 </thead><tbody>${rowsHtml}</tbody></table>
 <script>window.onload = () => window.print();</script></body></html>`;
           const w = window.open('', '_blank'); w.document.write(withDocFoot(html, 'skill_matrix')); w.document.close();
-        }} disabled={employees.length === 0} style={{ padding: '7px 14px', borderRadius: 7, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 5, opacity: employees.length === 0 ? 0.5 : 1 }}>
-          PDF
-        </button>
+        }} disabled={employees.length === 0} title={trI18n('ไม่มีข้อมูล')} />
         )}
         <CsvBtn onClick={() => {
           const groups = groupSkillsByCategory(skillDefs);

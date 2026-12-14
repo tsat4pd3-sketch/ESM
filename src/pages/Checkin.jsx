@@ -769,14 +769,18 @@ export default function Checkin() {
       return;
     }
     const empById = new Map(employees.map(e => [e.id, e]));
+    /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): "ของเรา" = คนที่ **แสดงอยู่ตามตัวกรอง
+       ไลน์/ส่วนงาน/กะ บนจอตอนนี้** (`displayed`) — เดิมใช้รายชื่อทั้งขอบเขตบัญชี ⇒ เลือกไลน์ GOR
+       แต่แผงนับคนทั้งส่วนงาน · ช่วง 30 วันคงเดิม (หน้านี้ไม่มีตัวกรองช่วงวัน — ดูหัวฟังก์ชัน) */
+    const shownIds = new Set(displayed.filter(e => !e._helperRowId).map(e => e.id));
     const sum = summarizeBorrowOut(rows, {
       homeLineOf: (id) => empById.get(id)?.line_id ?? null,
       familyOf:   (id) => getLineFamilyIds(lines, Number(id)),
       nameOf:     (id) => empById.get(id)?.name,
       lineNameOf: (id) => lines.find(l => l.id === Number(id))?.name,
-      mine:       (id) => { const e = empById.get(id); return !!e && !e._helperRowId; },
+      mine:       (id) => shownIds.has(id),
     });
-    setBorrowSum({ ...sum, ...win, truncated, scanned: rows.length });
+    setBorrowSum({ ...sum, ...win, truncated, scanned: rows.length, shownN: shownIds.size });
     setBorrowSumLoading(false);
   };
 
@@ -1113,29 +1117,39 @@ export default function Checkin() {
       for (let d = dayFrom; d <= dayTo; d++) days.push(d);
 
       // 🔴 ไม่กรอง staff_kind — ใบ export ต้องตรงกับรายชื่อที่เช็คชื่อบนจอ (14/10)
-      let empQ = supabase.from('employees').select('id, employee_id_code, name, position, line_id, section, staff_kind').eq('is_active', true).order('employee_id_code');
-      // mandatory scope filter ก่อน แล้วค่อยกรองตามส่วนงานที่เลือกใน modal (pattern เดียวกับ fetchData)
-      // 🔴 ลำดับเดียวกับ fetchData — ห้าม else-if (leader ไม่มีไลน์ต้องถอยมาใช้ส่วนงาน · 19/10)
-      /* 🔭 ของกลางชุดเดียวกับ fetchData (กวาดรอบ 3) — ลำดับ 2 แกนเหมือนเดิม */
-      const scX = lineScope({ role, lineId, sections: scopeSecs, lines, scopeIdx });
-      const famIdsX = scX.unlimited ? null
-        : new Set((lines || []).filter(l => new Set(scX.names).has(l.name)).map(l => l.id));
-      if (famIdsX && famIdsX.size) {   // ทั้งครอบครัวไลน์ (ตัวเอง + แม่ + ลูก) — ห้ามกรอง line_id ตรงตัว
-        empQ = empQ.in('line_id', [...famIdsX]);
-      } else if (scopeSecs.length) {
-        const orX = empScopeOrFilter(viewScope, scopeLineIds(viewScope, lines || []));
-        if (orX) empQ = empQ.or(orX);
+      /* 🔴 09/12: รายชื่อพนักงานต้องแบ่งหน้าดึงครบ — เดิม `await empQ` ตรง ⇒ เพดาน 1,000 แถวของ PostgREST
+         ตัดคนท้ายลิสต์ทิ้งเงียบ (และ error ถูกกลืน) = คนหายจากใบที่พิมพ์ไปเซ็น */
+      const mkEmpQ = () => {
+        let empQ = supabase.from('employees').select('id, employee_id_code, name, position, line_id, section, staff_kind').eq('is_active', true).order('employee_id_code');
+        // mandatory scope filter ก่อน แล้วค่อยกรองตามส่วนงานที่เลือกใน modal (pattern เดียวกับ fetchData)
+        // 🔴 ลำดับเดียวกับ fetchData — ห้าม else-if (leader ไม่มีไลน์ต้องถอยมาใช้ส่วนงาน · 19/10)
+        /* 🔭 ของกลางชุดเดียวกับ fetchData (กวาดรอบ 3) — ลำดับ 2 แกนเหมือนเดิม */
+        const scX = lineScope({ role, lineId, sections: scopeSecs, lines, scopeIdx });
+        const famIdsX = scX.unlimited ? null
+          : new Set((lines || []).filter(l => new Set(scX.names).has(l.name)).map(l => l.id));
+        if (famIdsX && famIdsX.size) {   // ทั้งครอบครัวไลน์ (ตัวเอง + แม่ + ลูก) — ห้ามกรอง line_id ตรงตัว
+          empQ = empQ.in('line_id', [...famIdsX]);
+        } else if (scopeSecs.length) {
+          const orX = empScopeOrFilter(viewScope, scopeLineIds(viewScope, lines || []));
+          if (orX) empQ = empQ.or(orX);
+        }
+        if (role === 'leader') {
+          // ⚠️ ทีมที่ไม่หมุนกะ (C) = หัวหน้าที่ไม่ได้ยืนหน้างาน → เห็นคนทั้งไลน์ทุกทีม
+          //    (ขอบเขตไลน์ยังคุมอยู่ · ปลดเฉพาะแกนทีม — ดู seesAllTeams ใน shiftAssign.js)
+          // 🔴 ทีมตัวเอง + ทีมที่ไม่หมุนกะ (C) — พนักงานทีม C = กะเช้าตลอด ยืนหน้างานกับทีมที่เข้าเช้า
+          //    เดิม `.eq('team', team)` ทำให้คนทีม C หายจากใบเช็คชื่อของหัวหน้าทีม A/B ทั้งคู่
+          //    (2 คนไม่เคยถูกเช็คชื่อเลย — ดูเหตุผลเต็มที่ teamsVisibleToLeader ใน shiftAssign.js)
+          const teamsSeen = teamsVisibleToLeader(team);
+          if (teamsSeen) empQ = empQ.in('team', teamsSeen);
+        }
+        return empQ;
+      };
+      const empRes = await fetchAllPages(mkEmpQ, { maxPages: 1000 });
+      if (empRes.error || empRes.truncated) {
+        toast.error(`${tr("โหลดรายชื่อพนักงานไม่ครบ — ยังพิมพ์ไม่ได้")}${empRes.error ? `: ${empRes.error}` : ''}`);
+        setExporting(false); return;
       }
-      if (role === 'leader') {
-        // ⚠️ ทีมที่ไม่หมุนกะ (C) = หัวหน้าที่ไม่ได้ยืนหน้างาน → เห็นคนทั้งไลน์ทุกทีม
-        //    (ขอบเขตไลน์ยังคุมอยู่ · ปลดเฉพาะแกนทีม — ดู seesAllTeams ใน shiftAssign.js)
-        // 🔴 ทีมตัวเอง + ทีมที่ไม่หมุนกะ (C) — พนักงานทีม C = กะเช้าตลอด ยืนหน้างานกับทีมที่เข้าเช้า
-        //    เดิม `.eq('team', team)` ทำให้คนทีม C หายจากใบเช็คชื่อของหัวหน้าทีม A/B ทั้งคู่
-        //    (2 คนไม่เคยถูกเช็คชื่อเลย — ดูเหตุผลเต็มที่ teamsVisibleToLeader ใน shiftAssign.js)
-        const teamsSeen = teamsVisibleToLeader(team);
-        if (teamsSeen) empQ = empQ.in('team', teamsSeen);
-      }
-      const { data: empData } = await empQ;
+      const empData = empRes.rows;
       const lineIds = exportSection ? lines.filter(l => l.section === exportSection).map(l => l.id) : null;
       const scopedEmp = (empData || []).filter(e => !lineIds || lineIds.includes(e.line_id));
       if (!scopedEmp.length) { toast.error(tr("ไม่พบพนักงานในส่วนงานนี้")); setExporting(false); return; }
@@ -1877,7 +1891,8 @@ export default function Checkin() {
             </div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
               {borrowSum
-                ? <>{tr("นับจาก")}<b> {tr("วันงาน")} {borrowSum.from} → {borrowSum.to}</b> ({borrowSum.days} {tr('วัน')}) · 1 {tr("วัน = 1 วัน ไม่ว่าถูกยืมกี่กะ")} · <b>{tr('ยืมข้ามไลน์แม่-ไลน์ลูกของตัวเองไม่นับว่าออก')}</b></>
+                ? <>{tr("นับจาก")}<b> {tr("วันงาน")} {borrowSum.from} → {borrowSum.to}</b> ({borrowSum.days} {tr('วัน')}) · 1 {tr("วัน = 1 วัน ไม่ว่าถูกยืมกี่กะ")} · <b>{tr('ยืมข้ามไลน์แม่-ไลน์ลูกของตัวเองไม่นับว่าออก')}</b>
+                    <br />{tr('นับเฉพาะคนที่แสดงอยู่ตามตัวกรองไลน์/ส่วนงาน/กะตอนนี้')} ({borrowSum.shownN} {tr('คน')})</>
                 : <>{tr('ช่วง')} {BORROW_WINDOW_DAYS} {tr('วันทำงานล่าสุด')} — {tr('การยืมผูกกับวัน+กะ หมดกะหลุดเอง · แผงนี้ตอบว่า "ถูกยืมซ้ำกี่วัน" ซึ่งป้ายบนรายชื่อตอบไม่ได้')}</>}
             </div>
 
