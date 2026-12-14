@@ -21,7 +21,7 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "PIN_REF" }
+            - { name: REF, value: "2bf77171b823f9a80c4b4a4f0a050a2cae974aad" }
           command:
             - sh
             - -c
@@ -31,8 +31,8 @@ spec:
               curl -fsSL "$base/09_push_reset_main.sql" -o /sql/09.sql
               curl -fsSL "$base/vapid-keygen.mjs" -o /sql/vapid-keygen.mjs
               cat > /tmp/sums <<'EOF'
-              PIN_SQL  /sql/09.sql
-              PIN_GEN  /sql/vapid-keygen.mjs
+              03f43165e42b063d6b251612eace1d8782fef79505ade98a0929f3512cb32a6a  /sql/09.sql
+              da68f74a4a1745a9b619f78c8937df3178074821f12a9221ba0adfb1c865be12  /sql/vapid-keygen.mjs
               EOF
               sed -i 's/^ *//' /tmp/sums
               sha256sum -c /tmp/sums
