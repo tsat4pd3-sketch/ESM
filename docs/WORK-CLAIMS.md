@@ -25,7 +25,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 - หลัก · เริ่ม 2026-12-11 · 🏭 **ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" ที่ทะเบียนประเภท** (คำสั่ง user) — วันนี้แยกได้แค่รายเครื่อง (`machines.equipment_kind`) ⇒ ตั้งผิดทีเดียวหลุดเข้าสูตร MTTR/MTBF/MTTA/TPM ทันที · เพิ่ม `machine_types.counts_as_machine` (DR · default true = พฤติกรรมเดิมเป๊ะ) + ด่านตอนตั้งชนิดเป็น `machine` + จอเขียนว่าตัดออกกี่ตัว · แตะ: `supabase/migrations/20261211_*` `src/utils/machineAssets.js` `src/utils/useMachines.js` `src/pages/MachineDatabase.jsx` (เฉพาะ `MachineTypeManager` + `handleSave` — **ไม่แตะ markup ของ `<Modal>`**) · ⚠️ ทักไว้ใน §ต้องคุยกัน ถึง loop ที่จอง `<Modal>` กลาง
 
-- หลัก · เริ่ม 2026-12-14 · 🔎 **AskBot สอบกลับจากเลขใบผลิต (prod_no)** ("เช็ค order 98881680 งานหลุดไปลูกค้า" · prod_no ใช้ซ้ำหลายวัน ⇒ ไม่ระบุวัน = ให้เลือกวัน · คำสั่ง user) · แตะ: `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` `supabase/functions/askbot-ai/index.ts` เทส askBot* `docs/modules/askbot.md` · ไม่มี migration
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-14 · /factory-map **ต่อ Defects → External** (เคลมลูกค้าเดือนนี้รายไลน์ · แดง = มีเคลม · เขียว = ไม่มี · ใบยกเลิก/ไม่ระบุไลน์ไม่นับ) · แตะ: `src/pages/FactoryMap.jsx` `src/i18n/en.js` `docs/modules/factory-master-map.md` · อ่าน `qa_customer_claims` อย่างเดียว · ไม่มี migration · ⏸️ ไม่ merge โค้ดจนพ้นช่วงงด
 - หลัก · เริ่ม 2026-12-14 · 🔎 **AskBot สอบกลับพาร์ท+วัน** ("060 วันที่ 7/12/26 มีปัญหา" → ยอดผลิต/สถานการณ์/ของผิดปกติ/ใครผลิต · 4M · แยกกะ · คำสั่ง user) · แตะ: `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/__tests__/askBot.test.mjs` `docs/modules/askbot.md` · ไม่มี migration · รอขึ้นหลังงด 14/12
@@ -55,6 +54,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-14 · หลัก · 🔎 AskBot สอบกลับจากเลขใบผลิต (`prod_no` · "เช็ค order 98881680 งานหลุดไปลูกค้า") — prod_no วนใช้หลายวัน ⇒ ให้เลือกวัน · แก้ล็อตลูกไม่ตรึงวัน (ดึงล็อตวันอื่นมาโชว์) · `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` · edge `askbot-ai` v10 (+trace_order) · ไม่มี migration · 📄 `askbot.md` §เลขใบผลิต
 - 2026-12-14 · หลัก · 🔗 **สรุปรายเดือน AM: ช่อง NG รายเครื่องกดเปิดใบตรวจได้** (user สั่ง merge ช่วงงด 17:01) · `AmMonthlyReport.jsx` `lib/amMonthly.js` `lib/dailyAmBoard.js` · ⚠️ WIP AM รอบ 4 (`claude/amazing-volta-9bk0ft`) rebase แล้วต้องคง `<Link>` ในช่อง NG · ไม่มี migration
 - 2026-12-14 · หลัก · 🔎 AskBot สอบกลับพาร์ท+วัน ("060 วันที่ 7/12/26 มีปัญหา" → ผลิต/ของเสีย/เครื่อง/คน/วัตถุดิบ แยกกะ + 4M ทั้งวัน) + แก้ "ถามวันเดียวตอบทั้งเดือน" (AI ส่ง date · ไลน์+วันที่ไม่บอกเรื่อง = ปุ่มเลือก) · `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` · edge `askbot-ai` v9 (+trace) · ไม่มี migration · 📄 `askbot.md` §สอบกลับ
 - 2026-12-13 · หลัก · acct-import รอบจริงแรกผ่าน (ต.ค.+พ.ย.) แต่ `inventory_baht` หยิบแถววันที่ (serial 45658…) — ลบ 11 แถว MAIN + `isDateSerialRow()` ใน `kpiBaseImport.js` (`detectVarRows`) + เทส · ไม่มี migration
