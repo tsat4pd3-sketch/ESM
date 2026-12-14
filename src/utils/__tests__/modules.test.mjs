@@ -14,11 +14,11 @@ const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 
 test('modules: ทะเบียนจอตรงกับ grp.modules ใน 16a', () => {
   const mig = read('inet', 'migrations', 'group', '20261216a_grp_site_modules_main.sql');
-  const sec = mig.slice(mig.indexOf('insert into grp.modules'), mig.indexOf('on conflict (module_key)'));
+  const sec = mig.slice(mig.indexOf('insert into _grp_mod_seed values'), mig.indexOf('-- โมดูลที่ถอดจากทะเบียน'));
   const rows = [...sec.matchAll(/\('([a-z_]+)',\s*'([^']*)',\s*'\{([^}]*)\}',\s*'\{([^}]*)\}',\s*(\d+)\)/g)]
     .sort((a, b) => Number(a[5]) - Number(b[5]))
     .map((m) => ({ key: m[1], label: m[2], pages: m[3].split(',').filter(Boolean), perms: m[4].split(',').filter(Boolean) }));
-  assert.ok(rows.length >= 10, 'อ่านทะเบียนจาก migration ไม่ได้');
+  assert.ok(rows.length >= 5, 'อ่านทะเบียนจาก migration ไม่ได้');
   assert.deepEqual(MODULES.map((m) => ({ ...m })), rows, 'แก้ทะเบียนโมดูล ต้องแก้ทั้ง src/utils/modules.js และ grp.modules ใน 16a (ลำดับเดียวกัน)');
 });
 
@@ -31,16 +31,17 @@ test('modules: หน้ามีจริง · ไม่ซ้ำโมดู�
   }
   assert.equal(new Set(pages).size, pages.length, 'หน้าหนึ่งอยู่ได้โมดูลเดียว');
   assert.equal(new Set(perms).size, perms.length, 'คีย์สิทธิ์หนึ่งอยู่ได้โมดูลเดียว');
-  const CORE = ['/', '/dashboard', '/checkin', '/daily-report', '/operator', '/permissions', '/add-user', '/org-setup', '/group-admin', '/products', '/doc-forms', '/program-update'];
+  const CORE = ['/workflows', '/workflow-designer', '/wi-builder', '/production-plan', '/', '/dashboard', '/checkin', '/daily-report', '/operator', '/permissions', '/add-user', '/org-setup', '/group-admin', '/products', '/doc-forms', '/program-update'];
   for (const p of CORE) assert.equal(moduleKeyOfPath(p), null, `${p} เป็นแกนระบบ ห้ามอยู่ในโมดูลที่ปิดได้`);
-  for (const k of ['qa', 'daily_report', 'checkin', 'permissions', 'users', 'org', 'employees', 'products']) {
+  for (const k of ['qa', 'wf', 'wi', 'daily_report', 'checkin', 'permissions', 'users', 'org', 'employees', 'products']) {
     assert.ok(!perms.includes(k), `คีย์ ${k}:* ใช้ในจอแกนระบบ ห้ามผูกโมดูล`);
   }
 });
 
 test('modules: ปิด/เปิด + ระบบเดิมเปิดทุกอย่าง', () => {
+  assert.ok(MODULES.length <= 8, 'สวิตช์ต้องเป็นกลุ่มตาม business flow ไม่ใช่รายหน้า (user 16/12 · ตอนนี้ 7 กลุ่ม)');
   assert.ok(MODULES.every((m) => moduleOn(m.pages[0]) && permModuleOn(`${m.perms[0] || 'x'}:y`)), 'ยังไม่ตั้งชุดปิด = เปิดทุกอย่าง');
-  setModulesOff(['tpm']);
+  setModulesOff(['maintenance']);   // TPM อยู่กลุ่มซ่อมบำรุง & TPM
   assert.equal(moduleOn('/tpm?tab=x'), false);
   assert.equal(moduleOn('/tpm/'), false);
   assert.equal(permModuleOn('tpm:assess'), false);

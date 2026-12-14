@@ -217,7 +217,7 @@ function SiteModulesPanel({ site }) {
         </tbody>
       </table>
       <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-        {tr('หน้าที่ไม่อยู่ในรายการ (Dashboard · เช็คชื่อ · Daily Report · ผู้ใช้/สิทธิ์ · ผังองค์กร ฯลฯ) = แกนระบบ เปิดเสมอ')}
+        {tr('จัดกลุ่มตาม business flow · หน้าที่ไม่อยู่ในรายการ (วางแผน · ผลิต · Daily Report · เช็คชื่อ · e-Workflow · ผู้ใช้/สิทธิ์ · ผังองค์กร ฯลฯ) = แกนระบบ เปิดเสมอ')}
       </div>
     </div>
   );

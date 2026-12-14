@@ -35,31 +35,48 @@ create table if not exists grp.modules (
 );
 revoke all on grp.modules from public, anon, authenticated;
 
--- 🔴 ตรงกับ MODULES ใน src/utils/modules.js (ลำดับ = sort)
-insert into grp.modules (module_key, label, pages, perm_prefixes, sort) values
-  ('maintenance', 'ซ่อมบำรุง (MO · PM · วิเคราะห์ · ทะเบียนอุปกรณ์)',
-     '{/mtn-repair,/pm,/mtn-analysis,/mtn-layout,/equipment}', '{mtn_repair,pm,pm_coord,am,fixture_shim,fixture_point}', 1),
-  ('tpm', 'TPM', '{/tpm}', '{tpm}', 2),
-  ('energy', 'พลังงาน', '{/energy,/activity-energy}', '{energy}', 3),
-  ('quality', 'คุณภาพ (QA · CQI-15)', '{/qa,/qa-setup,/event-log}', '{event_log}', 4),
-  ('pe_docs', 'เอกสาร PE (PFC · PFMEA · Control Plan)', '{/pe-docs}', '{pe}', 5),
-  ('npi', 'พาร์ทใหม่ NPI / New Model', '{/npi,/nm-board}', '{npi}', 6),
-  ('rfq', 'ขอราคา RFQ (การตลาด)', '{/rfq}', '{rfq}', 7),
-  ('store', 'สโตร์ (วัตถุดิบ · ระหว่างผลิต · จัดซื้อ · การใช้)',
-     '{/store-dashboard,/store-raw,/store-semi,/store-purchase,/store-edp,/store-usage}', '{su}', 8),
-  ('logistic', 'โลจิสติกส์ (สต๊อกหน้าไลน์ · ขนส่ง · ความต้องการลูกค้า · แร็ค)',
-     '{/line-stock,/transport,/store-monitor,/planner-sales,/logistic-strategy,/customer-demand,/rack-center}',
-     '{line_stock,transport,rack_center,demand,shipping,delivery_point,wip_request,plating}', 9),
-  ('activities', 'กิจกรรม (100% · 5ส · SMART · KYT · Kaizen · QCC · Lean · CFO · CFP)',
-     '{/activity-100p,/activity-5s,/activity-smart,/activity-kyt,/activity-kaizen,/activity-qcc,/activity-lean,/activity-cfo,/activity-cfp,/vsm}',
-     '{act_100p,act_5s,act_smf,act_kyt,act_kaizen,act_qcc,act_cfo,vsm}', 10),
-  ('workflow', 'e-Workflow · WI Builder', '{/workflows,/workflow-designer,/wi-builder}', '{wf,wi}', 11),
-  ('skills', 'ทักษะ · OJT · Workforce Insight', '{/ojt-training,/skills-report,/workforce-insight}', '{ojt}', 12),
+-- 🔴 ตรงกับ MODULES ใน src/utils/modules.js (ลำดับ = sort) · จัดกลุ่มตาม business flow 7 กลุ่ม (user 16/12)
+--    flow หลัก: วางแผน·ผลิต (แกน) → จัดหา & สโตร์ → จัดส่ง & ลูกค้า · คุณภาพ & วิศวกรรม · ซ่อมบำรุง & TPM
+--    สนับสนุน: พัฒนาพาร์ทใหม่ · ปรับปรุง & คน · ผู้บริหาร & เดโม
+--    ห้ามผูก: wf/wi (ใบอนุมัติ 4M วิ่งบน e-Workflow) · qa:* (ใช้ในใบปัญหา/Daily Report)
+drop table if exists pg_temp._grp_mod_seed;
+create temp table _grp_mod_seed (module_key text primary key, label text, pages text[], perm_prefixes text[], sort int);
+insert into _grp_mod_seed values
+  ('supply', 'จัดหา & สโตร์ (วัตถุดิบ · ระหว่างผลิต · จัดซื้อ · สต๊อกหน้าไลน์ · แร็ค · ชุบนอก)',
+     '{/store-dashboard,/store-raw,/store-semi,/store-purchase,/store-edp,/store-usage,/line-stock,/store-monitor,/rack-center}',
+     '{su,line_stock,rack_center,delivery_point,wip_request,plating}', 1),
+  ('delivery', 'จัดส่ง & ลูกค้า (ขนส่ง · Planner & Sales · ความต้องการลูกค้า · กลยุทธ์โลจิสติกส์)',
+     '{/transport,/planner-sales,/logistic-strategy,/customer-demand}', '{transport,demand,shipping}', 2),
+  ('quality', 'คุณภาพ & วิศวกรรม (QA · CQI-15 · PFC/PFMEA/Control Plan)',
+     '{/qa,/qa-setup,/event-log,/pe-docs}', '{event_log,pe}', 3),
+  ('maintenance', 'ซ่อมบำรุง & TPM (MO · PM · วิเคราะห์ · ทะเบียนอุปกรณ์ · TPM)',
+     '{/mtn-repair,/pm,/mtn-analysis,/mtn-layout,/equipment,/tpm}', '{mtn_repair,pm,pm_coord,am,fixture_shim,fixture_point,tpm}', 4),
+  ('npi', 'พัฒนาพาร์ทใหม่ (NPI · New Model · RFQ)', '{/npi,/nm-board,/rfq}', '{npi,rfq}', 5),
+  ('improve', 'ปรับปรุง & คน (กิจกรรม 100P · 5ส · SMART · KYT · Kaizen · QCC · Lean · CFO · CFP · พลังงาน · OJT · ทักษะ)',
+     '{/activity-100p,/activity-5s,/activity-smart,/activity-kyt,/activity-kaizen,/activity-qcc,/activity-lean,/activity-cfo,/activity-cfp,/activity-energy,/energy,/vsm,/ojt-training,/skills-report,/workforce-insight}',
+     '{act_100p,act_5s,act_smf,act_kyt,act_kaizen,act_qcc,act_cfo,vsm,energy,ojt}', 6),
   ('executive', 'ผู้บริหาร & เดโม (Flow Tower · ESM Overview · Adoption · ดูงานต่างประเทศ)',
-     '{/flow-tower,/esm-overview,/adoption-outlook,/overseas-travel}', '{esm_overview}', 13)
+     '{/flow-tower,/esm-overview,/adoption-outlook,/overseas-travel}', '{esm_overview}', 7);
+
+-- โมดูลที่ถอดจากทะเบียน: ลบได้เมื่อไม่มีไซต์ไหนตั้งสวิตช์ไว้ · มีสวิตช์ = หยุด (ลบเงียบ = โมดูลที่ไซต์ปิดไว้เปิดเองโดยไม่มีใครรู้)
+do $$
+declare used text;
+begin
+  if to_regclass('grp.module_switches') is not null then
+    select string_agg(distinct s.module_key, ', ') into used from grp.module_switches s
+    where not exists (select 1 from _grp_mod_seed x where x.module_key = s.module_key);
+    if used is not null then
+      raise exception 'โมดูล % ถูกถอดจากทะเบียนแต่ยังมีสวิตช์ของไซต์ — ย้ายสวิตช์ไปโมดูลใหม่ก่อน', used;
+    end if;
+  end if;
+  delete from grp.modules m where not exists (select 1 from _grp_mod_seed x where x.module_key = m.module_key);
+end $$;
+
+insert into grp.modules (module_key, label, pages, perm_prefixes, sort)
+select module_key, label, pages, perm_prefixes, sort from _grp_mod_seed
 on conflict (module_key) do update
   set label = excluded.label, pages = excluded.pages, perm_prefixes = excluded.perm_prefixes, sort = excluded.sort;
-
+drop table _grp_mod_seed;
 -- หน้า/คีย์หนึ่งตัวต้องอยู่โมดูลเดียว (กันทะเบียนชนกันเงียบ)
 do $$
 declare d text;

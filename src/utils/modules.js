@@ -8,32 +8,34 @@
    · perms = "ส่วนหน้าของคีย์สิทธิ์" (ก่อน `:` ตัวแรก) แบบตรงตัว — `qa` จับ `qa:manage` ไม่จับ `qa_x:…`
    📄 docs/GROUP-ADMIN-DESIGN.md §3 · docs/modules/group-platform.md §ขั้น E */
 
+/* จัดกลุ่มตาม business flow (user 16/12 "รายชื่อเยอะไป ต้องกรุ๊ปให้ได้ตาม business flow" · เลือกแบบ 7 กลุ่ม)
+   flow หลัก: วางแผน·ผลิต (แกน เปิดเสมอ) → ① จัดหา & สโตร์ → ② จัดส่ง & ลูกค้า · ③ คุณภาพ & วิศวกรรม · ④ ซ่อมบำรุง & TPM
+   สนับสนุน: ⑤ พัฒนาพาร์ทใหม่ · ⑥ ปรับปรุง & คน · ⑦ ผู้บริหาร & เดโม
+   🔴 ห้ามผูกโมดูล: e-Workflow/WI (`wf`/`wi` — ใบอนุมัติ 4M วิ่งบน engine นี้) · `qa:*` (qa:bin_decide/dt_release ใช้ในใบปัญหา/Daily Report) */
 /** @type {ReadonlyArray<{key:string,label:string,pages:string[],perms:string[]}>} */
 export const MODULES = Object.freeze([
-  { key: 'maintenance', label: 'ซ่อมบำรุง (MO · PM · วิเคราะห์ · ทะเบียนอุปกรณ์)',
-    pages: ['/mtn-repair', '/pm', '/mtn-analysis', '/mtn-layout', '/equipment'],
-    perms: ['mtn_repair', 'pm', 'pm_coord', 'am', 'fixture_shim', 'fixture_point'] },
-  { key: 'tpm', label: 'TPM', pages: ['/tpm'], perms: ['tpm'] },
-  { key: 'energy', label: 'พลังงาน', pages: ['/energy', '/activity-energy'], perms: ['energy'] },
-  { key: 'quality', label: 'คุณภาพ (QA · CQI-15)', pages: ['/qa', '/qa-setup', '/event-log'], perms: ['event_log'] },
-  // ↑ คีย์ `qa:*` ไม่ผูกโมดูล — `qa:bin_decide`/`qa:dt_release` ใช้ในใบปัญหา/Daily Report (แกนระบบ) ปิดตามไม่ได้
-  { key: 'pe_docs', label: 'เอกสาร PE (PFC · PFMEA · Control Plan)', pages: ['/pe-docs'], perms: ['pe'] },
-  { key: 'npi', label: 'พาร์ทใหม่ NPI / New Model', pages: ['/npi', '/nm-board'], perms: ['npi'] },
-  { key: 'rfq', label: 'ขอราคา RFQ (การตลาด)', pages: ['/rfq'], perms: ['rfq'] },
-  { key: 'store', label: 'สโตร์ (วัตถุดิบ · ระหว่างผลิต · จัดซื้อ · การใช้)',
-    pages: ['/store-dashboard', '/store-raw', '/store-semi', '/store-purchase', '/store-edp', '/store-usage'], perms: ['su'] },
-  { key: 'logistic', label: 'โลจิสติกส์ (สต๊อกหน้าไลน์ · ขนส่ง · ความต้องการลูกค้า · แร็ค)',
-    pages: ['/line-stock', '/transport', '/store-monitor', '/planner-sales', '/logistic-strategy', '/customer-demand', '/rack-center'],
-    perms: ['line_stock', 'transport', 'rack_center', 'demand', 'shipping', 'delivery_point', 'wip_request', 'plating'] },
-  { key: 'activities', label: 'กิจกรรม (100% · 5ส · SMART · KYT · Kaizen · QCC · Lean · CFO · CFP)',
-    pages: ['/activity-100p', '/activity-5s', '/activity-smart', '/activity-kyt', '/activity-kaizen', '/activity-qcc', '/activity-lean', '/activity-cfo', '/activity-cfp', '/vsm'],
-    perms: ['act_100p', 'act_5s', 'act_smf', 'act_kyt', 'act_kaizen', 'act_qcc', 'act_cfo', 'vsm'] },
-  { key: 'workflow', label: 'e-Workflow · WI Builder', pages: ['/workflows', '/workflow-designer', '/wi-builder'], perms: ['wf', 'wi'] },
-  { key: 'skills', label: 'ทักษะ · OJT · Workforce Insight', pages: ['/ojt-training', '/skills-report', '/workforce-insight'], perms: ['ojt'] },
+  { key: 'supply', label: 'จัดหา & สโตร์ (วัตถุดิบ · ระหว่างผลิต · จัดซื้อ · สต๊อกหน้าไลน์ · แร็ค · ชุบนอก)',
+    pages: ['/store-dashboard', '/store-raw', '/store-semi', '/store-purchase', '/store-edp', '/store-usage', '/line-stock', '/store-monitor', '/rack-center'],
+    perms: ['su', 'line_stock', 'rack_center', 'delivery_point', 'wip_request', 'plating'] },
+  { key: 'delivery', label: 'จัดส่ง & ลูกค้า (ขนส่ง · Planner & Sales · ความต้องการลูกค้า · กลยุทธ์โลจิสติกส์)',
+    pages: ['/transport', '/planner-sales', '/logistic-strategy', '/customer-demand'],
+    perms: ['transport', 'demand', 'shipping'] },
+  { key: 'quality', label: 'คุณภาพ & วิศวกรรม (QA · CQI-15 · PFC/PFMEA/Control Plan)',
+    pages: ['/qa', '/qa-setup', '/event-log', '/pe-docs'],
+    perms: ['event_log', 'pe'] },
+  { key: 'maintenance', label: 'ซ่อมบำรุง & TPM (MO · PM · วิเคราะห์ · ทะเบียนอุปกรณ์ · TPM)',
+    pages: ['/mtn-repair', '/pm', '/mtn-analysis', '/mtn-layout', '/equipment', '/tpm'],
+    perms: ['mtn_repair', 'pm', 'pm_coord', 'am', 'fixture_shim', 'fixture_point', 'tpm'] },
+  { key: 'npi', label: 'พัฒนาพาร์ทใหม่ (NPI · New Model · RFQ)',
+    pages: ['/npi', '/nm-board', '/rfq'],
+    perms: ['npi', 'rfq'] },
+  { key: 'improve', label: 'ปรับปรุง & คน (กิจกรรม 100P · 5ส · SMART · KYT · Kaizen · QCC · Lean · CFO · CFP · พลังงาน · OJT · ทักษะ)',
+    pages: ['/activity-100p', '/activity-5s', '/activity-smart', '/activity-kyt', '/activity-kaizen', '/activity-qcc', '/activity-lean', '/activity-cfo', '/activity-cfp',
+      '/activity-energy', '/energy', '/vsm', '/ojt-training', '/skills-report', '/workforce-insight'],
+    perms: ['act_100p', 'act_5s', 'act_smf', 'act_kyt', 'act_kaizen', 'act_qcc', 'act_cfo', 'vsm', 'energy', 'ojt'] },
   { key: 'executive', label: 'ผู้บริหาร & เดโม (Flow Tower · ESM Overview · Adoption · ดูงานต่างประเทศ)',
     pages: ['/flow-tower', '/esm-overview', '/adoption-outlook', '/overseas-travel'], perms: ['esm_overview'] },
 ]);
-
 const PAGE_TO_MODULE = new Map(MODULES.flatMap((m) => m.pages.map((p) => [p, m.key])));
 const PERM_TO_MODULE = new Map(MODULES.flatMap((m) => m.perms.map((p) => [p, m.key])));
 
