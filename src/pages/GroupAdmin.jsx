@@ -148,9 +148,85 @@ function SiteProfilePanel({ site }) {
   );
 }
 
+/* 🧩 โมดูลของไซต์ (ขั้น E3 · 16/12) — สวิตช์ 2 ชั้น: "สิทธิ์ใช้" (super user) + "เปิดใช้" (admin ไซต์) · เปิดจริง = ครบทั้งคู่
+   ปิดแล้ว: เมนูหาย · เข้าทาง URL = จอ "โมดูลนี้ปิดอยู่" · has_perm ฝั่งฐานตอบ false (ทุก role) · ข้อมูลไม่ลบ
+   ด่านอยู่ RPC grp_module_set — จอนี้แค่วาด + ส่งคำขอ · ทะเบียนโมดูล = src/utils/modules.js (ตรงกับ grp.modules) */
+function SiteModulesPanel({ site }) {
+  const [mx, setMx] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  useEffect(() => {
+    let alive = true;
+    supabase.rpc('grp_module_matrix', { p_site: site.id }).then(({ data, error }) => {
+      if (!alive) return;
+      if (error) { setErr(error.message); setMx(null); return; }
+      setErr(''); setMx(data);
+    });
+    return () => { alive = false; };
+  }, [site.id]);
+  if (err) return <NoticeBar tone="bad">{tr('อ่านโมดูลของไซต์ไม่ได้')}: {err}</NoticeBar>;
+  if (!mx) return <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>{tr('กำลังโหลด...')}</div>;
+  const flip = async (m, field, value) => {
+    if (!value) {
+      const confirmTitle = tr('ปิดโมดูล');
+      const confirmMsg = `${tr('ปิด')} "${tr(m.label)}" ${tr('ที่')} ${siteLabel(site)}\n${tr('ทุกคนในไซต์นี้ (รวม admin) จะเข้าหน้า/กดปุ่มของโมดูลนี้ไม่ได้ · ข้อมูลเดิมไม่ถูกลบ เปิดกลับได้')}`;
+      const ok = await askConfirm({ title: confirmTitle, message: confirmMsg, okLabel: confirmTitle, danger: true });
+      if (!ok) return;
+    }
+    setBusy(m.key);
+    const res = await supabase.rpc('grp_module_set', {
+      p_site: site.id, p_module: m.key,
+      p_licensed: field === 'licensed' ? value : null, p_enabled: field === 'enabled' ? value : null, p_note: null,
+    });
+    setBusy('');
+    if (!checkWrite(res, tr('ตั้งโมดูลของไซต์'))) return;
+    setMx(res.data);
+    toast.success(tr('บันทึกแล้ว — ฝั่งฐานมีผลทันที · หน้าจอของแต่ละคนเปลี่ยนเมื่อเปิดแอปใหม่'));
+  };
+  return (
+    <div style={{ marginTop: 10 }}>
+      <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+        <thead>
+          <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
+            <th style={{ padding: '4px' }}>{tr('โมดูล')}</th>
+            <th style={{ padding: '4px', whiteSpace: 'nowrap' }}>{tr('สิทธิ์ใช้ (super user)')}</th>
+            <th style={{ padding: '4px', whiteSpace: 'nowrap' }}>{tr('เปิดใช้ (admin ไซต์)')}</th>
+            <th style={{ padding: '4px' }}>{tr('สถานะ')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {mx.modules.map(m => {
+            const on = m.licensed && m.enabled;
+            return (
+              <tr key={m.key} style={{ borderTop: '1px solid var(--border)' }}>
+                <td style={{ padding: '6px 4px' }}>{tr(m.label)}</td>
+                <td style={{ padding: '6px 4px' }}>
+                  <input type="checkbox" checked={m.licensed} disabled={!mx.can_license || busy === m.key}
+                    aria-label={`${tr('สิทธิ์ใช้')} ${m.label}`} onChange={e => flip(m, 'licensed', e.target.checked)} />
+                </td>
+                <td style={{ padding: '6px 4px' }}>
+                  <input type="checkbox" checked={m.enabled} disabled={busy === m.key}
+                    aria-label={`${tr('เปิดใช้')} ${m.label}`} onChange={e => flip(m, 'enabled', e.target.checked)} />
+                </td>
+                <td style={{ padding: '6px 4px', color: on ? 'var(--green)' : 'var(--muted)', whiteSpace: 'nowrap' }}>
+                  {on ? tr('เปิด') : !m.licensed ? tr('ปิด · ไม่ได้รับสิทธิ์ใช้') : tr('ปิด · ไซต์ปิดเอง')}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
+        {tr('หน้าที่ไม่อยู่ในรายการ (Dashboard · เช็คชื่อ · Daily Report · ผู้ใช้/สิทธิ์ · ผังองค์กร ฯลฯ) = แกนระบบ เปิดเสมอ')}
+      </div>
+    </div>
+  );
+}
+
 function SiteCard({ site, onChanged }) {
   const [adding, setAdding] = useState(false);
   const [profile, setProfile] = useState(false);
+  const [mods, setMods] = useState(false);
   const remove = async (a) => {
     const ok = await askConfirm({ title: tr('ถอด admin ไซต์'), message: `${a.full_name} ${tr('จะไม่เป็น admin ของ')} ${siteLabel(site)} ${tr('อีก')}`, okLabel: tr('ถอด'), danger: true });
     if (!ok) return;
@@ -164,6 +240,7 @@ function SiteCard({ site, onChanged }) {
         <b style={{ fontSize: 15 }}>{siteLabel(site)}</b>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(KIND_LABEL[site.kind] || site.kind)}{site.parent ? ` · ${tr('ใต้')} ${site.parent}` : ''}</span>
         <span style={{ flex: 1 }} />
+        <button className="pg-btn sm" onClick={() => setMods(v => !v)}>{mods ? tr('ปิดรายการโมดูล') : `🧩 ${tr('โมดูล')}`}</button>
         <button className="pg-btn sm" onClick={() => setProfile(v => !v)}>{profile ? tr('ปิดข้อมูลไซต์') : `🏢 ${tr('ข้อมูลไซต์ / โลโก้')}`}</button>
         <button className="pg-btn sm" onClick={() => setAdding(v => !v)}>{adding ? tr('ปิด') : `＋ ${tr('มอบ admin')}`}</button>
       </div>
@@ -187,6 +264,7 @@ function SiteCard({ site, onChanged }) {
             </tbody>
           </table>
         )}
+      {mods && <SiteModulesPanel site={site} />}
       {profile && <SiteProfilePanel site={site} />}
       {adding && <AddAdminForm site={site} onDone={() => { setAdding(false); onChanged(); }} />}
     </div>

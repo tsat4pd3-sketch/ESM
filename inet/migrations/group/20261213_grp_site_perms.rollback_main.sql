@@ -7,6 +7,9 @@ begin
   if current_database() <> 'thai_summit_esm' then
     raise exception 'ไฟล์นี้สำหรับฐาน Main ของ INET (thai_summit_esm) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
+  if to_regprocedure('grp.module_blocked(uuid,text)') is not null then
+    raise exception 'ขั้น E3 ยังติดตั้งอยู่ — รัน 20261216_grp_site_modules.rollback_main.sql ก่อน';
+  end if;
 end $$;
 
 -- ① ตัวตัดสินกลับเป็นของเดิมก่อน (ระหว่างนี้ถ้าล้ม = ยังใช้ตัวใหม่ได้ ไม่มีช่วงไร้ has_perm)

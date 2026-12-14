@@ -183,7 +183,7 @@
 - ยังไม่ทำ (ไม่จำเป็นต่อการแยกโรงงาน): ย้ายคีย์ text → id ในตารางธุรกรรม · `cost_centers` ยังอ่านทั้งเครือ (รหัส unique ทั้งเครืออยู่แล้ว ·
   ติ๊ก CC โรงงานอื่นให้คนในโรงงาน = หาโหนดไม่เจอ ⇒ ccScope fail-closed + RLS เขียนตีกลับ)
 
-### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ✅ · E2 ✅ · E4 ✅ · E5 ✅ ไฟล์+เทส รอรัน)
+### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ✅ · E2 ✅ · E3 ✅ · E4 ✅ · E5 ✅ ไฟล์+เทส รอรัน)
 - **E1 ลงแล้ว (12/12):** `20261212a` (ทั้ง 2 ฐาน: `grp.is_super/admin_sites/can_admin` · `is_central` อ่านช่อง `central` ในบัตร) ·
   `20261212b` (Main: `grp.site_of` · ทะเบียน `grp.super_users`/`grp.site_admins`/`grp.admin_log` · hook บัตร v2 · backfill role admin P4 → admin ไซต์ P4 ·
   RPC `public.grp_*` = ตัวห่อ INVOKER ⇒ 09a รันซ้ำไม่ย้าย) · ย้อน `20261212_grp_site_admin.rollback_both.sql`
@@ -221,6 +221,12 @@
   · ข้อมูลไซต์ (`grp.site_profile` ชื่อ/ที่อยู่/เลขภาษี/โลโก้) แก้ที่ `/group-admin` → การ์ดไซต์ → 🏢 · RPC `grp_site_profile` (ใครก็อ่าน) / `grp_site_profile_save` (super / admin ไซต์นั้น · ผูกได้เฉพาะ company/plant)
   · ย้อน `20261215_grp_site_docs.rollback_main.sql` (ใบที่ P4 ทับชนะแม่แบบ · ที่เหลือ → `archive.grp_site_docs_rows` · ด่านโรงงานเดิมกลับ · คง `site_profile`) · 🔴 **ต้องย้อน 15 ก่อน 14** (14 ปฏิเสธเอง)
   · ⏳ ยังไม่ทำ: ชื่อบริษัทที่ฝังในโค้ด (~130 บรรทัด/~58 ไฟล์) · จอแก้แม่แบบของ super user · ปุ่มอัปโหลดโลโก้
+- **E3 โมดูลต่อไซต์ (16/12):** `20261216a` (Main) — ทะเบียน `grp.modules` ↔ **`src/utils/modules.js` ตัวต่อตัว** (ด่าน `modules.test.mjs`) · สวิตช์ `grp.module_switches` (ไม่มีแถว = เปิด)
+  2 ชั้น `licensed` (super user) + `enabled` (admin ไซต์) · เปิดจริง = ครบทั้งคู่ · ข้อมูลไม่ลบ
+  · 🔴 **ปิดแล้วไม่มีใครข้าม รวม role admin** — ฐาน `has_perm`/`wf_profile_has_perm` = `perm_for(…) and not module_blocked(…)` · จอ `canAccessPage`/`hasPermission`/`canSeeded`/`canDelete` เช็ค `moduleOn`/`permModuleOn` **ก่อน** admin bypass
+  · คีย์ของโมดูล = ส่วนหน้าก่อน `:` ตรงตัว + `page:<หน้า>` · 🔴 **หน้า/คีย์ที่จอแกนใช้ห้ามเข้าทะเบียน** (`qa:*` ใช้ใน Daily Report ⇒ ไม่ผูก) · หน้าไม่อยู่ในทะเบียน = แกน เปิดเสมอ
+  · เข้าทาง URL = `ModuleOffNotice` (App.jsx `RoleRoute`) ไม่เด้งเงียบ · ตั้งที่ `/group-admin` → การ์ดไซต์ → 🧩 · RPC `grp_my_modules` / `grp_module_matrix` / `grp_module_set` (ลง `admin_log`)
+  · ย้อน `20261216_grp_site_modules.rollback_main.sql` (สวิตช์ → `archive.grp_module_switches`) · 🔴 **ต้องย้อน 16 ก่อน 13** (13 ปฏิเสธเอง) · ⏳ **รายชื่อโมดูล 13 ตัว = ข้อเสนอ รอ user เคาะ**
 - 📄 **เอกสารออกแบบเต็ม → `docs/GROUP-ADMIN-DESIGN.md`** (ลำดับ E1 ผู้ดูแล → E2 สิทธิ์ · E3 โมดูล · E4 ค่าตั้ง · E5 ฟอร์ม/โลโก้)
 - user: *"เวอร์ชัน INET ต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
 - 🔴 user 11/12: *"บริษัทกับโรงงานไม่เหนือกัน มันเท่ากัน"* ⇒ **2 ชั้น: super user (ทั้งกรุ๊ป · แม่แบบ) → admin ไซต์** ·

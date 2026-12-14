@@ -1,6 +1,6 @@
 # 🏛️ ขั้น E — ชั้นผู้ดูแล + ค่าตั้งต่อบริษัท/โรงงาน (ระบบกรุ๊ปบน INET) — เอกสารออกแบบ
 
-> สถานะ: **user เคาะครบ D1–D6 ตามข้อเสนอ (12/12) · E1 ฝั่งฐานลงไฟล์แล้ว (`20261212a/b` · เทส PGlite ✅ · รอรัน Job 8) + จอ `/group-admin` (เมนูโปรไฟล์) ✅ · **E2 สิทธิ์ต่อไซต์ ✅ (`20261213a` + `/permissions` เลือกไซต์ · รอรัน Job 8)** · **E4 ค่าตั้งต่อไซต์ ✅ (`20261214a` 5 ตาราง + `saveSiteConfig` · รอรัน Job 8 · §4.4)** · **E5 ทะเบียนเอกสาร+โลโก้ต่อไซต์ ✅ (`20261215a` · รอรัน Job 8 · §5.1)** · รอชื่อ super user (D2)** · ใช้เฉพาะ build `IS_GROUP` + ฐาน INET · ระบบเดิม (Render + Supabase) ไม่เปลี่ยน
+> สถานะ: **user เคาะครบ D1–D6 ตามข้อเสนอ (12/12) · E1 ฝั่งฐานลงไฟล์แล้ว (`20261212a/b` · เทส PGlite ✅ · รอรัน Job 8) + จอ `/group-admin` (เมนูโปรไฟล์) ✅ · **E2 สิทธิ์ต่อไซต์ ✅ (`20261213a` + `/permissions` เลือกไซต์ · รอรัน Job 8)** · **E4 ค่าตั้งต่อไซต์ ✅ (`20261214a` 5 ตาราง + `saveSiteConfig` · รอรัน Job 8 · §4.4)** · **E5 ทะเบียนเอกสาร+โลโก้ต่อไซต์ ✅ (`20261215a` · รอรัน Job 8 · §5.1)** · **E3 โมดูลต่อไซต์ ✅ (`20261216a` · รอรัน Job 8 · รายชื่อโมดูลรอเคาะ · §3.3)** · รอชื่อ super user (D2)** · ใช้เฉพาะ build `IS_GROUP` + ฐาน INET · ระบบเดิม (Render + Supabase) ไม่เปลี่ยน
 > ต่อจาก `docs/modules/group-platform.md` §ขั้น E · ผังกรุ๊ป/ขอบเขต → `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7
 >
 > user 11/12: *"โปรแกรมเวอร์ชัน INET จะต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
@@ -104,6 +104,21 @@
 - ตัดสิน: `canAccessPage()` บรรทัดแรก (ต่อจากด่าน edition · ไม่มีใครข้ามได้รวม admin) → `moduleOn(path)` จากชุดที่ resolve แล้วตอน login
 - DB: `has_perm()` คืน false ให้คีย์ใน `permPrefixes` ของโมดูลที่ปิด ⇒ ปุ่ม/RPC ปิดตามด้วย · **ข้อมูลเก่าไม่ลบ** เปิดกลับมาเห็นครบ
 - จอ: ลิงก์/เมนูของโมดูลที่ปิดหายจาก Sidebar · เข้าทาง URL ตรง = จอ "โมดูลนี้ปิดอยู่ที่ <ไซต์> · ติดต่อผู้ดูแล" (ไม่ใช่ 404 เงียบ)
+
+### 3.3 ลงจริง 16/12 (`20261216a` · ต่างจากร่างข้างบน)
+- **ไม่มีธง `core`** — หน้าที่ไม่อยู่ในทะเบียน = แกนระบบ เปิดเสมอ (ด่าน `modules.test.mjs` ห้ามหน้าแกน/คีย์แกนเข้าทะเบียน)
+- ทะเบียน 2 ที่ตรงกันตัวต่อตัว: `src/utils/modules.js` (`MODULES[{key,label,pages,perms}]`) ↔ `grp.modules` (ด่านเทียบใน build)
+  · `perms` = **ส่วนหน้าของคีย์ก่อน `:` ตัวแรกแบบตรงตัว** · `page:/x` ผูกตามหน้า (ตัด query/ทับท้าย)
+  · 🔴 **`qa:*` ไม่ผูกโมดูล** — `qa:bin_decide`/`qa:dt_release` ใช้ในใบปัญหา/Daily Report (แกน) ⇒ ปิดโมดูลคุณภาพ ปิดแค่หน้า `/qa*` + `event_log:*`
+- ฐาน: `public.has_perm` / `wf_profile_has_perm` = `grp.perm_for(…) and not grp.module_blocked(…)` (ทุก role รวม admin) ·
+  `module_blocked` ตอบ false ทันทีถ้าไม่มีสวิตช์ปิดที่ไหนเลย · ไซต์ = `grp.site_of_profile()` (ทะเบียนสด)
+- RPC: `grp_my_modules()` (จอทุกคน) · `grp_module_matrix(site)` / `grp_module_set(site, module, licensed, enabled, note)` (super/admin ไซต์นั้น · license = super เท่านั้น · ลงประวัติ `admin_log`)
+  · เปิดครบทั้ง 2 ชั้น + ไม่มีหมายเหตุ = ลบแถว (ทะเบียนเก็บแค่ข้อยกเว้น)
+- จอ: `permissions.js` ตั้งชุดปิดตอน `loadPermissions` (ทาง IS_GROUP) · `canAccessPage`/`hasPermission`/`canSeeded`/`canDelete` เช็คก่อน admin ·
+  `RoleRoute` (App.jsx) โชว์ `ModuleOffNotice` · `/group-admin` การ์ดไซต์ปุ่ม "🧩 โมดูล" (ปิดถามยืนยัน)
+  · เปลี่ยนสวิตช์: ฐานมีผลทันที · เมนูของแต่ละคนเปลี่ยนเมื่อเปิดแอปใหม่
+- ย้อน = `20261216_grp_site_modules.rollback_main.sql` (สวิตช์ → `archive.grp_module_switches`) · ต้องย้อนก่อน 13 (13 rollback มีด่านปฏิเสธ)
+- ⏳ **รายชื่อโมดูลชุดแรก = ข้อเสนอ รอ user เคาะ** (13 โมดูล: ซ่อมบำรุง · TPM · พลังงาน · คุณภาพ · เอกสาร PE · NPI · RFQ · สโตร์ · โลจิสติกส์ · กิจกรรม · e-Workflow · ทักษะ/OJT · ผู้บริหาร&เดโม)
 
 ---
 

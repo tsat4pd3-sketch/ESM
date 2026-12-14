@@ -630,6 +630,65 @@ await db.exec(`insert into public.org_nodes values
   ok((await q(`select count(*) n from pg_constraint where conname = 'role_permissions_role_permission_key_key'`))[0].n == 1, 'E2 rollback: unique (role, permission_key) กลับมา');
   for (let i = 0; i < 2; i++) await db.exec(load('20261213a_grp_site_perms_main.sql', 'thai_summit_esm'));
   ok(await hp('N', 'k:edit') === true && await nSite() === 0, 'E2: รันใหม่หลังย้อนได้ (แถวไซต์อยู่ใน archive ไม่กลับมาเอง)');
+
+  // ── ขั้น E3 (20261216a): เปิด/ปิดโมดูลต่อไซต์ · สถานะ: B = super (P5 · leader) · A = role admin P4 · N = admin ไซต์ P4 (leader) ──
+  {
+    const set = (site, mod, lic, en) => `select public.grp_module_set('${site}', '${mod}', ${lic === null ? 'null' : lic}, ${en === null ? 'null' : en}) r`;
+    const offOf = async (k) => (await one(k, `select public.grp_my_modules() m`)).m.off.join();
+    const nSw = async () => Number((await q(`select count(*) n from grp.module_switches`))[0].n);
+    await db.exec(`insert into public.role_permissions (role, permission_key, allowed) values
+      ('leader', 'tpm:assess', true), ('leader', 'npi:edit', true), ('leader', 'qa:bin_decide', true)`);
+    for (let i = 0; i < 2; i++) await db.exec(load('20261216a_grp_site_modules_main.sql', 'thai_summit_esm'));
+    ok((await q(`select count(*) n from grp.modules`))[0].n == 13, 'E3: ทะเบียนโมดูลลงครบ (รันซ้ำไม่ซ้ำ)');
+    ok(await hp('N', 'tpm:assess') === true && await hp('A', 'page:/tpm') === true && await offOf('N') === '', 'E3: ยังไม่มีสวิตช์ = ทุกอย่างเปิด (พฤติกรรมเดิม)');
+    const mk = (await q(`select grp.module_of_key('event_log:create') a, grp.module_of_key('qa:bin_decide') b, grp.module_of_key('page:/tpm') c,
+      grp.module_of_key('page:/tpm/?x=1') d, grp.module_of_key('tpm_x:y') e, grp.module_of_key('page:/daily-report') f`))[0];
+    ok(mk.a === 'quality' && mk.b === null && mk.c === 'tpm' && mk.d === 'tpm' && mk.e === null && mk.f === null,
+      'E3: คีย์ → โมดูล (ส่วนหน้าตรงตัว · page: ตัด query/ทับท้าย · qa:* และหน้าแกนไม่ผูก) ' + JSON.stringify(mk));
+
+    ok((await asG('N', () => err(set(P4, 'tpm', null, false)))) === null, 'E3: admin ไซต์ P4 ปิด TPM ของ P4 ได้');
+    ok(await hp('N', 'tpm:assess') === false && await hp('B', 'tpm:assess') === true, 'E3: ปิดแล้วคน P4 ไม่ได้คีย์ TPM · คน P5 ยังได้');
+    ok(await hp('A', 'tpm:assess') === false && await hp('A', 'page:/tpm') === false && await hp('A', 'k:anything') === true,
+      'E3: role admin ก็ข้ามไม่ได้ (เฉพาะคีย์ของโมดูลที่ปิด)');
+    ok((await q(`select public.wf_profile_has_perm('${ids.N}', 'tpm:assess') x`))[0].x === false, 'E3: wf_profile_has_perm ผ่านด่านโมดูลด้วย');
+    ok(await offOf('N') === 'tpm' && await offOf('B') === '', 'E3: grp_my_modules = โมดูลที่ปิดของไซต์บัตรนี้');
+    ok((await asG('N', () => err(set(P4, 'tpm', false, null))))?.includes('super user'), 'E3: admin ไซต์ตั้ง license ไม่ได้');
+    ok((await asG('N', () => err(set(P5, 'tpm', null, false))))?.includes('ไม่ได้เป็นผู้ดูแล'), 'E3: admin P4 ปิดโมดูลของ P5 ไม่ได้');
+    ok((await asG('N', () => err(set(P4, 'nope', null, false))))?.includes('ไม่รู้จักโมดูล'), 'E3: โมดูลที่ไม่มีในทะเบียน = ปฏิเสธ');
+    ok((await asG('N', () => err(`select public.grp_module_matrix('${P5}')`)))?.includes('ไม่ได้เป็นผู้ดูแล'), 'E3: admin P4 ดูตารางโมดูลของ P5 ไม่ได้');
+    ok((await asG('N', () => err(`select * from grp.module_switches`))) !== null
+      && (await asG('N', () => err(`insert into grp.module_switches (site_node_id, module_key, enabled) values ('${P4}', 'npi', false)`))) !== null,
+      'E3: client แตะทะเบียนสวิตช์ตรงไม่ได้ (ผ่าน RPC เท่านั้น)');
+    ok((await q(`select has_function_privilege('anon', 'public.grp_module_set(uuid,text,boolean,boolean,text)', 'execute') x`))[0].x === false, 'E3: anon ตั้งสวิตช์ไม่ได้');
+
+    ok((await asG('B', () => err(set(P5, 'npi', false, null)))) === null && await hp('B', 'npi:edit') === false && await hp('N', 'npi:edit') === true,
+      'E3: super user ถอน license NPI ของ P5 ได้');
+    await asG('B', () => q(set(P4, 'tpm', false, null)));
+    ok((await asG('N', () => err(set(P4, 'tpm', null, true)))) === null && await hp('N', 'tpm:assess') === false,
+      'E3: license ถูกถอน = admin ไซต์เปิด enabled แล้วก็ยังปิด (ต้องครบ 2 ชั้น)');
+    const mx = (await one('N', `select public.grp_module_matrix('${P4}') m`)).m;
+    const tpm = mx.modules.find((m) => m.key === 'tpm');
+    ok(mx.can_license === false && mx.modules.length === 13 && tpm.licensed === false && tpm.enabled === true, 'E3: ตารางโมดูลของ admin ไซต์ (ไม่ใช่ super = ตั้ง license ไม่ได้)');
+    await asG('B', () => q(set(P4, 'tpm', true, null)));
+    ok(await hp('N', 'tpm:assess') === true && (await q(`select count(*) n from grp.module_switches where site_node_id = '${P4}'`))[0].n == 0,
+      'E3: เปิดครบทั้ง 2 ชั้น = ลบแถวทิ้ง (ทะเบียนเก็บแค่ข้อยกเว้น)');
+    await asG('N', () => q(set(P4, 'quality', null, false)));
+    ok(await hp('N', 'qa:bin_decide') === true, 'E3: ปิดโมดูลคุณภาพ ไม่กระทบ qa:bin_decide (ใช้ในใบปัญหา/Daily Report)');
+    ok((await q(`select count(*) n from grp.admin_log where action = 'module_set'`))[0].n >= 6, 'E3: ทุกการตั้งสวิตช์ลงประวัติ');
+
+    const sw = await nSw();
+    for (let i = 0; i < 2; i++) await db.exec(load('20261216a_grp_site_modules_main.sql', 'thai_summit_esm'));
+    ok(await nSw() === sw && await hp('B', 'npi:edit') === false, 'E3: รันซ้ำไม่แตะสวิตช์ที่ตั้งไว้');
+    ok(await db.exec(load('20261216a_grp_site_modules_main.sql', 'thai_summit_2')).then(() => false, () => true), 'E3: รันกับฐาน DR = ถูกปฏิเสธ');
+    ok(await db.exec(load('20261213_grp_site_perms.rollback_main.sql', 'thai_summit_esm')).then(() => null, (e) => e.message).then((m) => m?.includes('E3')),
+      'E2 rollback ปฏิเสธถ้ายังติดตั้ง E3 อยู่ (ต้องย้อน 16 ก่อน)');
+    const rb3 = Object.values((await db.exec(load('20261216_grp_site_modules.rollback_main.sql', 'thai_summit_esm'))).at(-1).rows[0]).map(Number);
+    ok(rb3[0] === 0 && rb3[1] === sw, 'E3 rollback: ถอดฟังก์ชันหมด · สวิตช์ย้ายไป archive ครบ ' + JSON.stringify(rb3));
+    ok(await hp('B', 'npi:edit') === true && await hp('N', 'k:edit') === true, 'E3 rollback: has_perm กลับเป็นรูป E2 (ไซต์ทับแม่แบบยังทำงาน)');
+    await db.exec(load('20261216a_grp_site_modules_main.sql', 'thai_summit_esm'));
+    ok(await nSw() === 0 && await hp('B', 'npi:edit') === true, 'E3: รันใหม่หลังย้อนได้ (สวิตช์อยู่ใน archive ไม่กลับมาเอง)');
+    await db.exec(load('20261216_grp_site_modules.rollback_main.sql', 'thai_summit_esm'));
+  }
   await db.exec(load('20261213_grp_site_perms.rollback_main.sql', 'thai_summit_esm'));   // ให้ด่านย้อนขั้น B ข้างล่างเจอสภาพก่อน E2
 }
 
