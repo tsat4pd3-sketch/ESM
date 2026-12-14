@@ -9,8 +9,8 @@ import { toast } from '../components/Toast'
 import { inSectionScope, lineScope } from '../utils/sectionScope'
 import { getLineFamilyNames } from '../utils/lineHierarchy'
 import { computePlanForecast } from '../lib/pmPredictive'
-import { loadCompanyCalendar, countWorkingDaysInMonth } from '../utils/companyCalendar'
-import { sumUsage, dailyRate, monthForecastByMat } from '../utils/pmUsage'
+import { loadCompanyCalendar, countWorkingDaysInMonth, isCompanyWorkingDay } from '../utils/companyCalendar'
+import { sumUsage, dailyRate, monthForecastByMat, forecastDailyRate } from '../utils/pmUsage'
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds'   // 🔴 เพดาน 1000 แถว + URL ยาว (กฎเหล็ก DB ข้อ 5)
 import PageHeader from '../components/PageHeader'
 import Page from '../components/Page'
@@ -127,7 +127,8 @@ export default function PmForecast() {
       // forecast/ทะเบียนสินค้าอ่านไม่ได้ = อัตรา/วันถอยไปใช้ยอดจริง 30 วันทุกแถว — ต้องบอก ไม่งั้นคนเชื่อว่าเป็นอัตรา forecast
       setPartErr([['ทะเบียนสินค้า', prodRes], ['forecast เดือนนี้', fcRes]]
         .map(([lb, r]) => r.error ? `${lb}: ${r.error}` : r.truncated ? `${lb}: ${tr("อ่านได้ไม่ครบ")}` : null).filter(Boolean).join(' · '))
-      const { byMat: fcByMat } = monthForecastByMat(fcRes.rows)
+      const fcPick = monthForecastByMat(fcRes.rows)
+      const monthWorkDays = countWorkingDaysInMonth(curMonth, WORKING_DAYS_FALLBACK)
 
       const out = []
       let noLine = 0
@@ -145,8 +146,8 @@ export default function PmForecast() {
         const accumUsage = sumUsage(prodArr, { lines: fam, since: lastDone, until: todayStr }).qty
         // อัตรา/วัน: forecast ของ mat ที่ไลน์นี้ผลิต ÷ วันทำงาน · ไม่มี forecast → อัตราจริงจากวันที่เดินงาน
         const mats = [...new Set(fam.flatMap(n => [...(matsByLine[n] || [])]))]
-        const monthFc = mats.reduce((s, m) => s + (fcByMat[m] || 0), 0)
-        let dailyRateVal = monthFc > 0 ? monthFc / countWorkingDaysInMonth(todayStr.slice(0, 7), WORKING_DAYS_FALLBACK) : 0
+        // 830 = หารวันทำงานเฉพาะสัปดาห์ที่ลูกค้าส่งมา · monitoring = ทั้งเดือน (กติกา forecastDailyRate · 14/12)
+        let dailyRateVal = forecastDailyRate(mats, fcPick, { isWorkDay: isCompanyWorkingDay, monthWorkDays })
         let rateSource = 'forecast'
         if (dailyRateVal <= 0) {
           dailyRateVal = dailyRate(prodArr, { lines: fam, days: 30, todayStr }).rate

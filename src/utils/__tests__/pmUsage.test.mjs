@@ -137,3 +137,26 @@ test('forecast รายเดือนต่อ MAT: 830 ก่อน · ไม
   assert.deepEqual(byMat, { A: 150, B: 300 });
   assert.deepEqual(srcByMat, { A: 'edi_830', B: 'monitoring' });
 });
+
+import { forecastDailyRate } from '../pmUsage.js';
+
+test('อัตรา/วันจาก forecast: 830 หารวันทำงานเฉพาะสัปดาห์ที่มีแถว · monitoring หารทั้งเดือน · คิดราย MAT', () => {
+  const isWorkDay = (d) => { const dow = new Date(`${d}T00:00:00Z`).getUTCDay(); return dow >= 1 && dow <= 5; };
+  const fc = monthForecastByMat([
+    // 2026-12-07 / 12-14 = วันจันทร์ ⇒ 2 สัปดาห์ = 10 วันทำงาน
+    { mat_no: 'A', source: 'edi_830', qty: 100, period_month: '2026-12-07' },
+    { mat_no: 'A', source: 'edi_830', qty: 100, period_month: '2026-12-14' },
+    { mat_no: 'A', source: 'edi_830', qty: 0, period_month: '2026-12-14' },
+    { mat_no: 'B', source: 'monitoring', qty: 220, period_month: '2026-12-01' },
+  ]);
+  assert.deepEqual(fc.weeksByMat, { A: ['2026-12-07', '2026-12-14'] });
+  assert.equal(forecastDailyRate(['A'], fc, { isWorkDay, monthWorkDays: 22 }), 20);
+  assert.equal(forecastDailyRate(['B'], fc, { isWorkDay, monthWorkDays: 22 }), 10);
+  assert.equal(forecastDailyRate(['A', 'B', 'X'], fc, { isWorkDay, monthWorkDays: 22 }), 30);
+  // สัปดาห์ท้ายเดือนไม่ตัดที่ขอบเดือน (ยอดเป็นของทั้งสัปดาห์) · 2026-12-28 = จันทร์ ⇒ 5 วันทำงาน (28–31 + 1 ม.ค.)
+  const fc2 = monthForecastByMat([{ mat_no: 'C', source: 'edi_830', qty: 50, period_month: '2026-12-28' }]);
+  assert.equal(forecastDailyRate(['C'], fc2, { isWorkDay, monthWorkDays: 22 }), 10);
+  // ช่วงที่ครอบไม่มีวันทำงาน = ไม่นับ (ห้ามหาร 0) · ไม่มี forecast = 0
+  assert.equal(forecastDailyRate(['A'], fc, { isWorkDay: () => false, monthWorkDays: 22 }), 0);
+  assert.equal(forecastDailyRate([], fc, { isWorkDay, monthWorkDays: 22 }), 0);
+});
