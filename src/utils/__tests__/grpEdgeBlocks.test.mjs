@@ -84,6 +84,18 @@ test('grp-edge: view ที่งานสแกนอ่านต้องอ�
   }
 });
 
+/* E4 (14/12): ตารางค่าตั้งต่อไซต์มี "ค่ากรุ๊ป" อีกแถว (plant_node_id = โรงงานเดิม) ⇒ service key + กรอง plant_node_id ได้ 2 แถว (maybeSingle ล้ม)
+   หรือไม่ได้ค่ากรุ๊ปเลย (โรงงานใหม่) — ต้องอ่านด้วยบัตรรายโรงงานให้ RLS เลือก (GRP_RLS_VIEWS) */
+test('grp-edge: ตารางค่าตั้งต่อไซต์ (ทะเบียน 14a) ต้องอยู่ใน GRP_RLS_VIEWS ทุกตัว', () => {
+  const mig = readFileSync(join(root, 'inet', 'migrations', 'group', '20261214a_grp_site_config_both.sql'), 'utf8');
+  const sec = mig.slice(mig.indexOf('insert into grp.config_tables'), mig.indexOf('on conflict (db_name, table_name)'));
+  const cfg = [...sec.matchAll(/\('thai_summit_(?:esm|2)',\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
+  assert.ok(cfg.length >= 5, `อ่านทะเบียนตารางค่าตั้งได้ ${cfg.length} ตัว — ด่านนับผิด?`);
+  const block = cut(src(SCANS[0]), SCAN_HEAD);
+  const listed = new Set([...block.match(/GRP_RLS_VIEWS = new Set\(\[([^\]]*)\]\)/)[1].matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]));
+  for (const t of cfg) assert.ok(listed.has(t), `${t} อยู่ในทะเบียนค่าตั้งต่อไซต์ แต่ไม่อยู่ใน GRP_RLS_VIEWS — เติมทุกสำเนา`);
+});
+
 test('grp-edge: ห้ามฝัง URL ตัวส่งของ Supabase ตายตัว (ต้องอ่าน MAIN_URL ก่อน)', () => {
   for (const f of fns) {
     const bad = src(f).split('\n').filter((l) => /'https:\/\/[a-z]+\.supabase\.co\/functions\/v1\//.test(l) && !/Deno\.env\.get\('MAIN_URL'\)/.test(l));

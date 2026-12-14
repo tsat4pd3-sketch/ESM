@@ -510,6 +510,10 @@ const TABLE_ROWS = {
      ไม่เคยถูกรันใน harness · แถว NULLISH = พิกัดว่าง ⇒ ต้องไม่ทำให้กรอบครอปพัง (cropBox ข้ามจุดที่ไม่มีพิกัด) */
   machine_points: (r, i) => ({ ...r, machine_no: `SP-${i}`, line_name: LINE_NAME((i % 3) + 1),
     pos_top: isNullish(r) ? null : `${(40 + (i * 7) % 22).toFixed(2)}%`, pos_left: isNullish(r) ? null : `${(35 + (i * 11) % 30).toFixed(2)}%` }),
+  /* 🎈 หมุดจุดนำเสนอ /esm-overview?tab=tour (11/12) — ต้องมีพิกัด (เลข 0–100) ให้บอลลูนถูกวาดจริง · ป้ายสั้นแบบของจริง
+     แถว i%4===0 = ยังไม่ปัก (x/y null) ⇒ แถบ "ยังไม่ได้ปักบนผัง" ถูกรันด้วย · แถว NULLISH = ว่างตามกติกา */
+  esm_tour_pins: (r, i) => ({ ...r, label: String(i), is_alt: i === 5, pages: [{ to: '/daily-report', label: 'รายงานผลิต' }],
+    x: isNullish(r) || i % 4 === 0 ? null : 12 + (i * 13) % 76, y: isNullish(r) || i % 4 === 0 ? null : 15 + (i * 17) % 70 }),
   /* จุดงาน + จุดประจำ + รูปผัง — ให้สาย "รูปคนบนผัง LAYOUT" ถูกรัน (เดิมไม่มีพิกัด = ไม่มีจุดถูกวาด) */
   workstations: (r, i) => ({ ...r, station_name: `ST-${i} SPOT WELD`, line_id: 3, line_name: LINE_NAME(3),
     /* 🎯 (12/10) ทักษะที่จุดต้องการ — 2 ใน 3 จุดตั้งไว้ ⇒ แผง "ยืนจุดที่ทักษะยังไม่ถึง" + "ยังไม่ตั้งทักษะ" ถูกรันทั้งคู่ */

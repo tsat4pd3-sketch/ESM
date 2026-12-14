@@ -7,6 +7,7 @@ import { toast } from '../components/Toast'
 import { NODE_KINDS, nodeKind, buildAdj, edgeWeight, segIntersect, closestPointOnSeg } from '../utils/transportGraph'
 import useUndoHistory, { undoBtnStyle } from '../utils/useUndoHistory'
 import { checkWriteRows } from '../utils/dbWrite';
+import { saveSiteConfig } from '../utils/siteConfig';
 import LineSelect from './LineSelect'
 import useProductionLines from '../utils/useProductionLines'
 import { WAREHOUSE_LOCATIONS } from '../utils/storageZones'
@@ -288,8 +289,10 @@ export default function TransportMapEditor() {
 
   const addScalePt = (x, y) => setScalePts(prev => prev.length >= 2 ? [{ x, y }] : [...prev, { x, y }])
   const saveScale = async (metersPerUnit) => {
-    const { error } = await supabaseDR.from('transport_settings')
-      .upsert({ id: 1, meters_per_unit: metersPerUnit, updated_by_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' })
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js · upsert onConflict id บน INET = 42P10) · ระบบเดิม = upsert เดิมเป๊ะ
+    const patch = { meters_per_unit: metersPerUnit, updated_by_name: fullName, updated_at: new Date().toISOString() }
+    const { error } = await saveSiteConfig(supabaseDR, 'transport_settings', 1, patch,
+      () => supabaseDR.from('transport_settings').upsert({ id: 1, ...patch }, { onConflict: 'id' }))
     if (error) return toast.error(error.message)
     setMpu(metersPerUnit); setScaleMode(false); setScalePts([]); setScaleMeters(''); toast.success(tr("บันทึกมาตราส่วนแล้ว"))
   }

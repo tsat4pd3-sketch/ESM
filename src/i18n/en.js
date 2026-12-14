@@ -257,6 +257,12 @@ const EN = {
   'ภาพรวมกลุ่มโรงงาน (Mockup)': 'Group Overview (Mockup)',
   'ภาพเมื่อข้อมูลเชื่อมกัน': 'Connected-Data Outlook',
   'ประโยชน์จาก ESM (Live)': 'ESM Benefits (Live)',
+  'ESM Overview (นำเสนอภาพรวม)': 'ESM Overview (Presentation)',
+  'ESM Overview — ภาพรวมโปรแกรม': 'ESM Overview — Program Overview',
+  '① ESM คืออะไร · ทำงานยังไง': '① What is ESM · How it works',
+  '② ผลลัพธ์ (Live)': '② Results (Live)',
+  '③ ภาพอนาคต: ทั้งกลุ่ม (Mockup)': '③ Future: whole group (Mockup)',
+  '④ ทัวร์ผังโรงงาน': '④ Factory tour',
   'นับสดจากข้อมูลจริง — กระดาษที่ระบบทดแทน และขั้นตอน/เวลาที่ลดได้ (มุม Digital Transformation)': 'Counted live from real data — paper replaced and steps/time saved (Digital Transformation view)',
   'ไร้กระดาษ': 'Paperless',
   'ลดขั้นตอน · ลดเวลา': 'Fewer steps · Less time',
@@ -21887,6 +21893,18 @@ const EN = {
   'โหลดสถานะ BBS ไม่สำเร็จ': 'Could not load BBS status',
   'โหลดสถานะ BBS ล่าสุดไม่สำเร็จ': 'Could not load latest BBS status',
   'ผล BBS วันนี้โหลดไม่ครบ': "Today's BBS results loaded incompletely",
+  // 🧭 3 ระดับ PM — เกณฑ์ใหม่ + ตัดหยุดเพราะคุณภาพ (12/12)
+  'กำลังวิเคราะห์แผน PM + downtime': 'Analyzing PM plan + downtime of the last',
+  'ครั้ง/': 'times/',
+  'ช่วงนี้ตัดออก': 'excluded in this period:',
+  'อุปกรณ์ที่ไม่มีแผน PM และไม่เสียเลยใน': 'equipment with no PM plan and no failures in',
+  'วันไม่ขึ้นรายการ': 'days is not listed',
+  'วัน ไม่ขึ้นรายการ)': 'days is not listed)',
+  'ไม่มีอุปกรณ์ในตัวกรองนี้ (อุปกรณ์ที่ไม่มีแผน PM และไม่เคยเสียใน': 'No equipment in this filter (equipment with no PM plan and no failure in',
+  'ครั้ง/30 วัน และถี่ขึ้น': 'failures/30 days and a rate up',
+  'เท่าของช่วงก่อนจึงนับว่าแย่ลง (น้อยกว่านั้นอาจบังเอิญ': 'x the earlier period to count as worse (less may be coincidence',
+  'ไม่นับหยุดเพราะปัญหาคุณภาพ (ประเภทที่ทะเบียนตั้ง 6 Big Loss = ของเสีย เช่น คัดแยกชิ้นงาน) เป็นเครื่องเสีย': 'Stops for quality problems (types whose registry 6 Big Loss = defect, e.g. sorting parts) are not counted as machine failures',
+  '🧭 พยากรณ์เครื่องเสีย': '🧭 Failure prediction',
 };
 
 export default EN;

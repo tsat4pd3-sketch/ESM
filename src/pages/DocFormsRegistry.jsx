@@ -20,6 +20,9 @@ import { askConfirm } from '../utils/askConfirm';
 import { BOUND_SUBJECTS } from '../utils/wfBound';
 import { PAPER_BASIS, BASIS_ORDER } from '../utils/paperBenefits';
 import Icon from '../components/Icon';   // 📈 รอบการออกใบ (นับกระดาษที่ทดแทน · /live-benefits)   // ✍️ เอกสารที่สายเซ็นคุมโดย e-Workflow (25/11)
+import { IS_GROUP } from '../appPlatform';                 // 🏢 ระบบกรุ๊ป (E5): ใบต่อไซต์ (แม่แบบกรุ๊ป → ไซต์ทับทั้งแถว)
+import { saveSiteConfig } from '../utils/siteConfig';
+import SiteConfigNote from '../components/SiteConfigNote';
 
 /* ══════════════════════════════════════════════════════════════
    📄 ทะเบียนเอกสาร & ฟอร์ม (Document Master) — หน้า /doc-forms
@@ -104,7 +107,9 @@ export default function DocFormsRegistry() {
     } catch { setRevisions([]); }
   };
   const openEdit = (r) => {
-    setEditing({ ...r, _sigText: Array.isArray(r.sig_blocks) ? r.sig_blocks.join('\n') : '' });
+    setEditing({ ...r, _sigText: Array.isArray(r.sig_blocks) ? r.sig_blocks.join('\n') : '',
+      // 🏢 ใบที่ยังตามแม่แบบ: ช่องโลโก้เริ่มว่าง (บันทึกแล้วไม่ก๊อปโลโก้แม่แบบมาทับโลโก้ไซต์ · copy_null ฝั่ง DB)
+      ...(IS_GROUP && !r.scope_node_id ? { logo_url: '' } : {}) });
     setNewRev(emptyRev);
     setScopeEdit(null); setPreviewScope('');
     loadRevisions(r.doc_key);
@@ -203,7 +208,7 @@ export default function DocFormsRegistry() {
     setSaving(true);
     try {
       const sig = (editing._sigText || '').split('\n').map(s => s.trim()).filter(Boolean);
-      const { error } = await supabase.from('doc_forms').update({
+      const patch = {
         form_code: editing.form_code?.trim() || null,
         title: editing.title?.trim() || null,
         rev: editing.rev?.trim() || null,
@@ -220,7 +225,12 @@ export default function DocFormsRegistry() {
         issued_by: editing.issued_by || null,
         is_active: editing.is_active !== false,
         updated_at: new Date().toISOString(),
-      }).eq('id', editing.id);
+        // 🏢 โลโก้เฉพาะใบ — ช่องนี้มีเฉพาะระบบกรุ๊ป (ระบบเดิมไม่เคยเขียน logo_url จากจอนี้ ⇒ คงเดิม)
+        ...(IS_GROUP ? { logo_url: editing.logo_url?.trim() || null } : {}),
+      };
+      // 🏢 ระบบกรุ๊ป: บันทึก = ใบของไซต์ (สร้างจากแม่แบบครั้งแรก) ผ่าน RPC · ระบบเดิม = update เดิมเป๊ะ
+      const { error } = await saveSiteConfig(supabase, 'doc_forms', editing.doc_key, patch,
+        () => supabase.from('doc_forms').update(patch).eq('id', editing.id));
       if (error) throw error;
       toast.success(tr("บันทึกทะเบียนเอกสารแล้ว — ใบพิมพ์รอบถัดไปใช้ค่าใหม่ทันที"));
       setEditing(null);
@@ -258,7 +268,11 @@ export default function DocFormsRegistry() {
             <tbody>
               {rows.map(r => (
                 <tr key={r.id} style={{ opacity: r.is_active ? 1 : 0.45 }}>
-                  <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{r.form_code || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{tr('— ไม่มีเลข —')}</span>}</td>
+                  <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{r.form_code || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{tr('— ไม่มีเลข —')}</span>}
+                    {/* 🏢 ระบบกรุ๊ป: ใบนี้ไซต์ทับไว้ / ตามแม่แบบกรุ๊ป (ระบบเดิมไม่มีคอลัมน์ scope_node_id = ไม่วาด) */}
+                    {IS_GROUP && <div style={{ fontSize: 11, fontWeight: 400, color: r.scope_node_id ? 'var(--accent)' : 'var(--muted)' }}>
+                      {r.scope_node_id ? tr('ไซต์นี้ทับแล้ว') : tr('ตามแม่แบบกรุ๊ป')}</div>}
+                  </td>
                   <td style={{ fontSize: 13 }}>{r.title || '—'}
                     {r.notes && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.notes}</div>}
                     {(wfByDoc[r.doc_key] || []).map(w => (
@@ -307,6 +321,9 @@ export default function DocFormsRegistry() {
               <button onClick={() => setEditing(null)} style={{ background: 'none', border: 'none', fontSize: 20, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {/* 🏢 ระบบกรุ๊ป: ใบนี้มาจากแม่แบบหรือไซต์ทับไว้ + ปุ่มคืนตามแม่แบบ (ระบบเดิม = ไม่วาด) */}
+              <SiteConfigNote client={supabase} table="doc_forms" id={editing.doc_key} canEdit={canManage}
+                onReset={() => { setEditing(null); loadDocForms(true); load(); }} />
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
                 <div><div style={lb}>{tr('เลขฟอร์ม')}</div><input type="text" value={editing.form_code || ''} onChange={e => setF('form_code', e.target.value)} placeholder="FM-XXX-000" style={{ width: '100%' }} /></div>
                 <div><div style={lb}>Rev</div><input type="text" value={editing.rev || ''} onChange={e => setF('rev', e.target.value)} placeholder="Rev.01" style={{ width: '100%' }} /></div>
@@ -372,6 +389,13 @@ export default function DocFormsRegistry() {
                 </div>
               </div>
               <div><div style={lb}>{tr('หมายเหตุ (แสดงเฉพาะในทะเบียน)')}</div><input type="text" value={editing.notes || ''} onChange={e => setF('notes', e.target.value)} style={{ width: '100%' }} /></div>
+              {IS_GROUP && (
+                <div>
+                  <div style={lb}>{tr('โลโก้เฉพาะใบนี้ (URL รูป)')}</div>
+                  <input type="text" value={editing.logo_url || ''} onChange={e => setF('logo_url', e.target.value)} placeholder="https://…" style={{ width: '100%' }} />
+                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr('เว้นว่าง = ใช้โลโก้ของไซต์ (ตั้งที่หน้าผู้ดูแลกรุ๊ป) → ไม่มี = โลโก้ของแม่แบบ')}</div>
+                </div>
+              )}
 
               {/* ── ชุดช่องเซ็นเฉพาะส่วนงาน — ฐานกลาง 1 ชุด + override ต่อส่วนงาน ─────────────────
                    เลขฟอร์ม/Rev เป็นของบริษัท (ชุดเดียว) · ชื่อคนเซ็นเป็นของแผนก → แยกที่ชั้นนี้

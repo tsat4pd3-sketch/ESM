@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
@@ -15,7 +15,7 @@ import WorldFactoryMap from '../components/WorldFactoryMap';
 import ThailandZoneMap from '../components/ThailandZoneMap';
 import { LINE_TYPES } from '../utils/lineTypes';
 import { rnd, jit } from '../utils/seededRandom';
-import Page from '../components/Page';
+import Page, { HubContext } from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
@@ -163,6 +163,9 @@ const SHIFT_MIN_FALLBACK = 570;
 
 export default function GroupOverview() {
   const isMobile = useIsMobile();
+  /* 🧭 ฝังเป็นแท็บ ③ ของ /esm-overview (11/12) — ใน hub หัวเพจลูกไม่วาด title/sub ⇒ ชิป MOCKUP + breadcrumb TSG›กลุ่ม›บริษัท
+     + วันที่ใช้ จะหาย (breadcrumb = ทางย้อนชั้น · ชิป MOCKUP ห้ามถอด) ⇒ ใน hub ส่งก้อนเดียวกันเป็น children ของ PageHeader แทน */
+  const inHub = useContext(HubContext);
   const [date, setDate] = useState(reviewDefaultDate);
   const [usedDate, setUsedDate] = useState(null);      // วันที่ที่มีข้อมูลจริง (อาจถอยหลังจาก date)
   const [baseLines, setBaseLines] = useState([]);      // aggregate จริงต่อไลน์บนสุด (= ฐานของ TSAT4)
@@ -476,19 +479,12 @@ export default function GroupOverview() {
     }}>{label}</button>
   );
 
-  return (
-    <Page width="full" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-
-      {/* ── หัวหน้า + ตัวเลือกวัน — UI-STANDARD 2026-09-24: ใช้ PageHeader (เดิมวาด h2 + แถวปุ่มเอง) ── */}
-      <PageHeader
-        icon="🏢"
-        title={<>
-          {ORG.code} — {tr("ภาพรวมกลุ่มบริษัท")}
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', border: '1px dashed var(--amber)', borderRadius: 'var(--r-pill)', padding: '2px 10px' }}>
-            MOCKUP · {tr("ตัวอย่างหน้าจอ")}
-          </span>
-        </>}
-        sub={<>
+  const mockChip = (
+    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', border: '1px dashed var(--amber)', borderRadius: 'var(--r-pill)', padding: '2px 10px' }}>
+      MOCKUP · {tr("ตัวอย่างหน้าจอ")}
+    </span>
+  );
+  const headSub = <>
           {/* breadcrumb: TSG › กลุ่มธุรกิจ › บริษัท */}
           <span style={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
             {crumbBtn(`${ORG.code}`, () => setSel(s => ({ axis: s.axis, node: null, comp: null })), !bizNode)}
@@ -501,7 +497,18 @@ export default function GroupOverview() {
             {fmtThaiDate(usedDate || date)}
             {usedDate && usedDate !== date && <span style={{ color: 'var(--amber)' }}> {tr('(ไม่มีข้อมูลวันที่เลือก — ถอยไปวันงานล่าสุดที่มีข้อมูล)')}</span>}
           </span>
+  </>;
+  return (
+    <Page width="full" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+
+      {/* ── หัวหน้า + ตัวเลือกวัน — UI-STANDARD 2026-09-24: ใช้ PageHeader (เดิมวาด h2 + แถวปุ่มเอง) ── */}
+      <PageHeader
+        icon="🏢"
+        title={<>
+          {ORG.code} — {tr("ภาพรวมกลุ่มบริษัท")}
+          {mockChip}
         </>}
+        sub={headSub}
         filters={<>
           {/* สลับแกนมอง: ตามพื้นที่ (แผนที่) หรือ ตามกลุ่มธุรกิจ — เปลี่ยนแกนแล้วกลับไประดับ TSG */}
           <Segmented label={tr('แกนมอง')} value={sel.axis} onChange={k => setSel({ axis: k, node: null, comp: null })}
@@ -513,7 +520,9 @@ export default function GroupOverview() {
           <button className="tbtn ctl-btn" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= getWorkDate()} style={{ ...btn, opacity: date >= getWorkDate() ? 0.4 : 1 }}>▶</button>
         </>}
         actions={<button type="button" className="pg-btn" onClick={load}>{tr('รีเฟรช')}</button>}
-      />
+      >
+        {inHub && <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--text2)' }}><span>{mockChip}</span>{headSub}</div>}
+      </PageHeader>
 
       {/* ── จริง vs จำลอง — บรรทัดเดียวที่เห็นตลอด (กันเข้าใจผิดว่ามีหลายบริษัทในระบบแล้ว · ห้ามพับ)
            รายละเอียดวิธีอ่านพับไว้ใน InfoMore (UX audit 05/10: เดิมกล่องเส้นประ 4 บรรทัดดันเนื้อหาลง) ── */}

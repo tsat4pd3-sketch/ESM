@@ -16,6 +16,7 @@ import { checkWrite } from '../utils/dbWrite';
 import { askConfirm } from '../utils/askConfirm';
 import { fmtDate } from '../utils/dateFormat';
 import { tr } from '../utils/i18n';
+import { AttachImage } from '../components/ImageLightbox';
 
 const KIND_LABEL = { company: 'บริษัท', plant: 'โรงงาน' };
 const siteLabel = (s) => (s ? `${s.name}${s.code ? ` (${s.code})` : ''}` : '');
@@ -82,8 +83,74 @@ function AddAdminForm({ site, onDone }) {
   );
 }
 
+/* 🏢 ข้อมูลไซต์ (ขั้น E5 · 15/12) — หัวกระดาษ/โลโก้ของใบพิมพ์ทุกใบของไซต์นี้ (grp.site_profile)
+   บริษัทกับโรงงานกรอกแยก ไม่ตกทอด · ลำดับโลโก้บนใบ = ใบที่ไซต์ทับ → ไซต์ → แม่แบบ (src/utils/siteConfig.js pickDocLogo)
+   ด่านอยู่ RPC (super user / admin ไซต์นั้น) — จอนี้แค่ส่งช่องที่แก้ */
+const PROFILE_FIELDS = [
+  { k: 'name_th', label: 'ชื่อไทย (หัวเอกสาร)' },
+  { k: 'name_en', label: 'ชื่ออังกฤษ' },
+  { k: 'short_name', label: 'ชื่อย่อ' },
+  { k: 'tax_id', label: 'เลขประจำตัวผู้เสียภาษี' },
+  { k: 'address', label: 'ที่อยู่', wide: true },
+  { k: 'logo_url', label: 'โลโก้ (URL รูป)', wide: true },
+  { k: 'logo_mono_url', label: 'โลโก้ขาวดำ (URL รูป · ไม่บังคับ)', wide: true },
+];
+
+function SiteProfilePanel({ site }) {
+  const [row, setRow] = useState(null);
+  const [draft, setDraft] = useState({});
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [rev, setRev] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    supabase.rpc('grp_site_profile', { p_site: site.id }).then(({ data, error }) => {
+      if (!alive) return;
+      if (error) { setErr(error.message); setRow(null); return; }
+      setErr(''); setRow(data || {});
+      setDraft(Object.fromEntries(PROFILE_FIELDS.map(f => [f.k, data?.[f.k] || ''])));
+    });
+    return () => { alive = false; };
+  }, [site.id, rev]);
+  if (err) return <NoticeBar tone="bad">{tr('อ่านข้อมูลไซต์ไม่ได้')}: {err}</NoticeBar>;
+  if (!row) return <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>{tr('กำลังโหลด...')}</div>;
+  const changed = PROFILE_FIELDS.filter(f => (draft[f.k] || '') !== (row[f.k] || ''));
+  const save = async () => {
+    if (!changed.length) return;
+    setBusy(true);
+    const patch = Object.fromEntries(changed.map(f => [f.k, (draft[f.k] || '').trim()]));
+    const res = await supabase.rpc('grp_site_profile_save', { p_site: site.id, p_patch: patch });
+    setBusy(false);
+    if (!checkWrite(res, tr('บันทึกข้อมูลไซต์'))) return;
+    toast.success(tr('บันทึกแล้ว — ใบพิมพ์ที่เปิดใหม่ใช้ค่านี้'));
+    setRev(r => r + 1);
+  };
+  return (
+    <div style={{ marginTop: 10, display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
+      {PROFILE_FIELDS.map(f => (
+        <label key={f.k} style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--muted)', gridColumn: f.wide ? '1 / -1' : undefined }}>{tr(f.label)}
+          <input value={draft[f.k] || ''} maxLength={f.k === 'address' ? 400 : 300} disabled={!row.can_edit}
+            onChange={e => setDraft(d => ({ ...d, [f.k]: e.target.value }))} />
+        </label>
+      ))}
+      {row.logo_url && (
+        <div style={{ gridColumn: '1 / -1' }}>
+          <AttachImage url={row.logo_url} title={tr('โลโก้ของไซต์')} maxHeight={56} />
+        </div>
+      )}
+      <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, alignItems: 'center' }}>
+        <span style={{ flex: 1, fontSize: 12, color: 'var(--muted)' }}>
+          {tr('ใบพิมพ์ทุกใบของไซต์นี้ใช้โลโก้นี้ เว้นแต่ใบนั้นตั้งโลโก้เฉพาะใบที่หน้าทะเบียนเอกสาร')}
+        </span>
+        {row.can_edit && <button className="pg-btn primary" disabled={!changed.length || busy} onClick={save}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>}
+      </div>
+    </div>
+  );
+}
+
 function SiteCard({ site, onChanged }) {
   const [adding, setAdding] = useState(false);
+  const [profile, setProfile] = useState(false);
   const remove = async (a) => {
     const ok = await askConfirm({ title: tr('ถอด admin ไซต์'), message: `${a.full_name} ${tr('จะไม่เป็น admin ของ')} ${siteLabel(site)} ${tr('อีก')}`, okLabel: tr('ถอด'), danger: true });
     if (!ok) return;
@@ -97,6 +164,7 @@ function SiteCard({ site, onChanged }) {
         <b style={{ fontSize: 15 }}>{siteLabel(site)}</b>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(KIND_LABEL[site.kind] || site.kind)}{site.parent ? ` · ${tr('ใต้')} ${site.parent}` : ''}</span>
         <span style={{ flex: 1 }} />
+        <button className="pg-btn sm" onClick={() => setProfile(v => !v)}>{profile ? tr('ปิดข้อมูลไซต์') : `🏢 ${tr('ข้อมูลไซต์ / โลโก้')}`}</button>
         <button className="pg-btn sm" onClick={() => setAdding(v => !v)}>{adding ? tr('ปิด') : `＋ ${tr('มอบ admin')}`}</button>
       </div>
       {site.admins.length === 0
@@ -119,6 +187,7 @@ function SiteCard({ site, onChanged }) {
             </tbody>
           </table>
         )}
+      {profile && <SiteProfilePanel site={site} />}
       {adding && <AddAdminForm site={site} onDone={() => { setAdding(false); onChanged(); }} />}
     </div>
   );

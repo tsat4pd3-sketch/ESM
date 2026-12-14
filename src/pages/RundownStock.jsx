@@ -29,7 +29,8 @@ const workDateStr = () => { const d = new Date(); if (d.getHours() < 8) d.setDat
 
 const HORIZON = 14;
 
-export default function RundownStock() {
+/* actions = ปุ่มคำสั่งจากหน้าแม่ (Monitoring แท็บ FG) — ส่งเข้า PageHeader ตัวเดียวกับแถบกรอง ⇒ ใน hub เป็นแถบเดียว (11/12) */
+export default function RundownStock({ actions = null }) {
   const [stockRows, setStockRows] = useState([]);
   const [orders, setOrders] = useState([]);
   const [shipToMap, setShipToMap] = useState({});
@@ -161,28 +162,27 @@ export default function RundownStock() {
   return (
     <Page>
       <PageHeader title={tr('คาดการณ์ของจะขาด — Balance FG รายวัน')} icon="📉"
-        sub={<>{tr('stock พร้อมส่ง')}{fgDest ? ` (${tr("คลัง")} ${fgDest})` : ''} {tr('− order ค้างส่งสะสม')} {HORIZON} {tr('วันข้างหน้า · เดินอัตโนมัติจากการปิดออเดอร์/การส่งจริง')}</>} />
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {loadWarn && (
-          <NoticeBar tone="warn" style={{ marginBottom: 0 }}>
-            <b>{tr('ข้อมูลบางส่วนโหลดไม่ครบ')}</b> ({loadWarn}) — Balance {tr("ที่เห็นอาจสูงกว่าจริง ห้ามใช้ตัดสินใจจนกว่าจะรีเฟรชสำเร็จ")}
-          </NoticeBar>
-        )}
-        {view.length > 0 && (
-          <div className="filter-bar" style={{ fontSize: 12 }}>
+        sub={<>{tr('stock พร้อมส่ง')}{fgDest ? ` (${tr("คลัง")} ${fgDest})` : ''} {tr('− order ค้างส่งสะสม')} {HORIZON} {tr('วันข้างหน้า · เดินอัตโนมัติจากการปิดออเดอร์/การส่งจริง')}</>}
+        actions={actions}
+        filters={view.length > 0 ? (<>
             <div className="search-input grow">
               <span className="search-ico" aria-hidden="true"><Icon glyph="🔍" size="1em" /></span>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
                 placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / ลูกค้า')} aria-label={tr('ค้นหาพาร์ท')} style={{ paddingLeft: 30 }} />
               {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => setQ('')}>✕</button> : null}
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontSize: 12 }}>
               <input type="checkbox" checked={onlyShort} onChange={(e) => setOnlyShort(e.target.checked)} />
               {tr('เฉพาะพาร์ทที่ของจะขาด')}
               {shortCount ? <b style={{ color: 'var(--red)' }}>({shortCount})</b> : null}
             </label>
-          </div>
+          </>) : null} />
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {loadWarn && (
+          <NoticeBar tone="warn" style={{ marginBottom: 0 }}>
+            <b>{tr('ข้อมูลบางส่วนโหลดไม่ครบ')}</b> ({loadWarn}) — Balance {tr("ที่เห็นอาจสูงกว่าจริง ห้ามใช้ตัดสินใจจนกว่าจะรีเฟรชสำเร็จ")}
+          </NoticeBar>
         )}
 
         {/* การ์ดตัวนับ = เนื้อหา ⇒ อยู่ใต้แถบกรอง (UI-STANDARD §2.1) */}

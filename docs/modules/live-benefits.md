@@ -63,8 +63,26 @@
 ## รอบ 2 (26/11 · user "ใบ OJT เซ็นในจอได้ทั้งหมด · ใบ skill matrix อัพทุก 3 เดือน = ลดกระดาษ")
 - เพิ่ม `paper_basis='quarter'` + `multi_skill` = quarter ต่อไลน์ · OJT นับอยู่แล้ว (รายเรื่อง — ใบละครั้งที่อบรม)
 
+## รอบ 3 (11/12 · user "นับสดฟอร์มที่เหลือ" · ย้ายเป็นแท็บ ② ของ `/esm-overview`)
+- **หน้า `/live-benefits` = แท็บ ② "ผลลัพธ์" ของ `/esm-overview`** (route เดิม redirect → `?tab=results` · แท็บย่อยของหน้านี้ใช้ `?lb=` ห้าม `?tab=` — UI §6.8 ข้อ 2.4)
+- นับสดเพิ่ม 4 ฟอร์ม (migration `20261211_live_benefits_more_forms_{dr,main}.sql` · คีย์เดิมคำตอบเหมือนเดิมทุกแถว — เทียบ md5 ก่อน/หลังแล้ว):
+  | doc_key | project | 1 ใบ = | วันที่ |
+  |---|---|---|---|
+  | `material_request` (FM-STO-003) | DR | `material_requests` ที่ไม่ใช่ `cancelled`/`draft` | `request_date` |
+  | `pm_coordination` | DR | `pm_coordination_plans` ที่ไม่ใช่ `draft`/`cancelled` | วันทำงานไทยของ `created_at` |
+  | `mkt_production_order` · `mkt_production_parts` | Main | `mkt_awards` ที่มี `production_order_issued_at` (ใบละ 1 ต่อ award) | `production_order_issued_at` |
+  ทุกคีย์มีแถว 0 ของเดือนปัจจุบัน ⇒ จอขึ้น "นับสดแล้ว (0)" ไม่ใช่ "ยังนับสดไม่ได้"
+
+## รอบ 4 (12/12 · user นิยาม "1 ใบ")
+migration `20261212_live_benefits_ot_skill_main.sql` (MAIN · apply แล้ว · คีย์เดิมคำตอบเหมือนเดิมทุกแถว — md5 ก่อน/หลังตรงกัน)
+| doc_key | 1 ใบ = | val |
+|---|---|---|
+| `ot_booking` | ไลน์ × วัน (`ot_night_bookings` · ไลน์จาก `employees.line_id` · ไม่มีไลน์ = ถังเดียว) | คนที่จอง |
+| `ot_compensation_report` | เดือนละ 1 ใบ (เดือนที่มี `has_ot`/`has_extended_ot` ใน `daily_production_logs`) | คน-วันที่มี OT |
+| `individual_skill` | รอบประเมิน = คน × วันทำงานที่ตัดสิน `skill_level_up_requests` (approved/rejected) | ทักษะที่ตัดสิน |
+ทั้ง 3 คีย์มีแถว 0 ของเดือนปัจจุบัน ⇒ ขึ้น "นับสดแล้ว"
+
 ## ยังไม่ทำ (เฟสถัดไป)
-- นับสดฟอร์มรายเรื่องที่เหลือ: `material_request` · `pm_coordination` · `ot_booking` · `ot_compensation_report` · `morning_meeting` ·
-  `mkt_production_*` · `individual_skill` (จัดรอบแล้ว ขึ้นป้าย "ยังนับสดไม่ได้")
+- **ยังนับสดไม่ได้ — รอ user นิยาม "1 ใบ" (ห้ามเดา):** `morning_meeting`
 - แยก MO 2 ฟอร์มรายฟอร์ม (ต้องย้ายกฎ `isMtnFormRow` ไปฝั่ง SQL หรือเก็บธงฟอร์มในแถว)
 - ความถูกต้องของ `paper_basis` ที่ seed ไว้ = ผู้พัฒนาจัดตามรูปฟอร์มพิมพ์ — ให้ document control ทบทวนที่ `/doc-forms`

@@ -30,9 +30,11 @@ import { resolvePlanDue, ymdBangkok, STATUS_META } from '../lib/pmSchedule.js';
 import { addDaysStr } from './workDate.js';
 import { tr, unitDays, dateLocale } from './i18n.js';
 
-/** หน้าต่างเปรียบเทียบ: 30 วันล่าสุด vs 60 วันก่อนหน้า (รวม 90 = เท่ากับที่ downtime มีข้อมูลสม่ำเสมอ
- *  เริ่ม 19/06) · ช่วงก่อนยาวกว่า 2 เท่าเพื่อให้ฐานนิ่ง ไม่แกว่งตามเดือนเดียว — เทียบกันด้วย "ต่อชั่วโมงเดิน" */
-export const WINDOW = { recentDays: 30, baseDays: 60 };
+/** หน้าต่างเปรียบเทียบ: 30 วันล่าสุด vs **90 วันก่อนหน้า** (user เคาะ 12/12 · เดิม 60) ·
+ *  ช่วงก่อนยาวกว่า 3 เท่าเพื่อให้ฐานนิ่ง ไม่แกว่งตามเดือนเดียว — เทียบกันด้วย "ต่อชั่วโมงเดิน" */
+export const WINDOW = { recentDays: 30, baseDays: 90 };
+/** จำนวนวันทั้งหมดที่ดู (ช่วงล่าสุด + ช่วงก่อน) — จอเขียน "ไม่เสียเลย N วัน" จากตัวนี้ ห้ามพิมพ์เลขเอง */
+export const totalDays = (w = WINDOW) => w.recentDays + w.baseDays;
 
 /** เกณฑ์ตัดสิน — ที่มาแต่ละตัว:
  *  minStops 3   : ต่ำกว่า 3 ครั้ง "เสียบ่อยขึ้น 2 เท่า" = 1→2 ครั้ง ซึ่งเป็นเรื่องบังเอิญได้
@@ -40,9 +42,11 @@ export const WINDOW = { recentDays: 30, baseDays: 60 };
  *  repeatShare 0.5 : สาเหตุเดียวกิน ≥ครึ่งของการเสีย = ปัญหาเรื้อรัง ไม่ใช่สุ่ม
  *  waitShare 0.5   : เวลารอช่าง ≥ครึ่งของเวลาหยุด = คอขวดอยู่ที่การตอบสนอง ไม่ใช่ตัวเครื่อง
  *  soonDays 7      : เท่ากับ lead time ขั้นต่ำที่ planner ต้องใช้กันของ (pm-forecast lead 10 วัน)
- *  quietMinRunH 40 : "ไม่เสียเลย 90 วัน" ต้องเดินจริง ≥40 ชม. ไม่งั้นแปลว่าแค่ไม่ได้ใช้ */
+ *  quietMinRunH 40 : "ไม่เสียเลยทั้งช่วง" ต้องเดินจริง ≥40 ชม. ไม่งั้นแปลว่าแค่ไม่ได้ใช้
+ *  🔧 ป้าย "แย่ลง/เริ่มเสียใหม่" (user เคาะ 12/12): **≥2 เท่า และ ≥5 ครั้ง/30 วัน** (`worseRatio` · `trendMinStops`)
+ *     — เดิม 1.5 เท่า/3 ครั้ง ⇒ เตือนเยอะเกิน · `minStops` 3 ยังใช้กับกฎอื่น (ไม่มีรอบ PM · อาการซ้ำ · รอช่าง) ไม่ได้เปลี่ยน */
 export const THRESH = {
-  minStops: 3, worseRatio: 1.5, betterRatio: 0.5,
+  minStops: 3, trendMinStops: 5, worseRatio: 2, betterRatio: 0.5,
   repeatShare: 0.5, waitShare: 0.5, soonDays: 7, quietMinRunH: 40,
 };
 
@@ -86,6 +90,11 @@ export function splitWindows({ downtimes = [], sessions = [], todayStr, w = WIND
   return out;
 }
 
+/** 🧪 หยุดเพราะ "ปัญหาคุณภาพ" (คัดแยกชิ้นงาน · แก้ไขปัญหาคุณภาพ) ≠ เครื่องเสีย (user 12/12 · ทีมแจ้ง)
+ *  ตัดสินจากทะเบียน `dr_downtime_types.six_big_loss = 'defect'` เท่านั้น (ห้ามเดาจากชื่อ) ·
+ *  ไม่รู้ประเภท/ไม่ได้ embed = ไม่ตัด (นับเหมือนเดิม) · 🔴 ใช้เฉพาะจอพยากรณ์ — KPI ช่างยังนับเต็มตามเดิม */
+export const isQualityStop = (d) => d?.dr_downtime_types?.six_big_loss === 'defect';
+
 /** อัตราเสีย ต่อ 100 ชั่วโมงเดินเครื่อง · ไม่รู้ชั่วโมงเดิน/เดิน 0 = null (ห้ามเป็น 0) */
 export const ratePer100h = (stops, upMin) => (upMin > 0 ? (stops / (upMin / 60)) * 100 : null);
 
@@ -102,8 +111,8 @@ export function predictiveOf(rec, base, { nowMs, w = WINDOW, t = THRESH } = {}) 
   let trend;
   if (rateR == null) trend = 'nodata';
   else if (stopsR === 0 && stopsB === 0) trend = 'quiet';
-  else if (stopsB === 0 && stopsR >= t.minStops && rateB != null) trend = 'new';
-  else if (ratio != null && ratio >= t.worseRatio && stopsR >= t.minStops) trend = 'worse';
+  else if (stopsB === 0 && stopsR >= (t.trendMinStops ?? t.minStops) && rateB != null) trend = 'new';
+  else if (ratio != null && ratio >= t.worseRatio && stopsR >= (t.trendMinStops ?? t.minStops)) trend = 'worse';
   else if (ratio != null && ratio <= t.betterRatio && stopsB >= t.minStops) trend = 'better';
   else trend = 'stable';
 
@@ -285,7 +294,7 @@ export const RULES = [
       && pd.stopsB === 0 && (pd.upHoursR ?? 0) + (pd.upHoursB ?? 0) >= t.quietMinRunH,
     make: ({ pd, todayStr }) => ({
       priority: 3, action: 'พิจารณายืดรอบ PM',
-      why: `ไม่เสียเลย 90 วัน ทั้งที่เดินเครื่อง ${fmtN((pd.upHoursR ?? 0) + (pd.upHoursB ?? 0), 0)} ชม. — รอบปัจจุบันอาจถี่เกินจำเป็น (ให้ช่างตัดสินจากสภาพจริงก่อน)`,
+      why: `ไม่เสียเลย ${totalDays()} วัน ทั้งที่เดินเครื่อง ${fmtN((pd.upHoursR ?? 0) + (pd.upHoursB ?? 0), 0)} ชม. — รอบปัจจุบันอาจถี่เกินจำเป็น (ให้ช่างตัดสินจากสภาพจริงก่อน)`,
       byYmd: addYmd(todayStr, 30), link: '/pm?tab=setup', linkLabel: 'ตั้งค่า PM',
     }),
   },
@@ -313,7 +322,10 @@ export function buildMaintenanceLevels({
   todayStr, nowMs, w = WINDOW, t = THRESH,
 } = {}) {
   const spareShortByCl = spareShortageByChecklist(spare);
-  const win = splitWindows({ downtimes, sessions, todayStr, w });
+  /* 🧪 ตัดหยุดเพราะปัญหาคุณภาพออกก่อนแบ่งช่วง — นับไว้ให้จอเขียนบอก (ห้ามหายเงียบ) */
+  const qualityStops = downtimes.filter(isQualityStop);
+  const win = splitWindows({ downtimes: downtimes.filter(d => !isQualityStop(d)), sessions, todayStr, w });
+  const qualityExcluded = splitWindows({ downtimes: qualityStops, sessions: [], todayStr, w });
   const relArgs = { machines, lineFamilyOf, sessionLineOf, breakPolicies, lineRules, includeIdle: true };
   const R = machineReliability({ ...relArgs, downtimes: win.recent.downtimes, sessions: win.recent.sessions });
   const B = machineReliability({ ...relArgs, downtimes: win.base.downtimes, sessions: win.base.sessions });
@@ -354,7 +366,7 @@ export function buildMaintenanceLevels({
     }
   }
 
-  // ── ประกอบรายอุปกรณ์: ทุกตัวที่มีแผน PM หรือมีข้อมูลเสีย/เดิน ใน 90 วัน ──
+  // ── ประกอบรายอุปกรณ์: ทุกตัวที่มีแผน PM หรือมีข้อมูลเสีย/เดิน ในช่วงที่ดู ──
   const keys = new Set([...checksByKey.keys(), ...recByKey.keys(), ...baseByKey.keys()]);
   const items = [];
   const actions = [];
@@ -371,7 +383,7 @@ export function buildMaintenanceLevels({
     // 💰 มูลค่าเวลาหยุดที่คาด 30 วัน = นาที ÷ 60 × บาท/ชม. ของไลน์ (ประมาณการ — rate ทั้งไลน์ ไม่ใช่ต่อเครื่อง)
     const perHr = ratePerHourOfLine && meta.lineName ? ratePerHourOfLine(meta.lineName) : null;
     pd.riskBaht30 = pd.riskMin30 != null && perHr > 0 ? Math.round((pd.riskMin30 / 60) * perHr) : null;
-    // เครื่องที่ไม่มีแผน และไม่เคยเสียทั้ง 90 วัน = ไม่มีอะไรจะบอก ⇒ ไม่ขึ้นรายการ (แต่นับในสรุป)
+    // เครื่องที่ไม่มีแผน และไม่เคยเสียทั้งช่วง = ไม่มีอะไรจะบอก ⇒ ไม่ขึ้นรายการ (แต่นับในสรุป)
     if (!pv.hasPlan && pd.stopsR === 0 && pd.stopsB === 0) continue;
     // อะไหล่ไม่พอของ PM ทุกใบบนอุปกรณ์นี้ (เรียงตามวันใช้ · อะไหล่ตัวเดียวกันจากหลายใบ เก็บวันที่เร็วสุด)
     const spareShort = mergeSpareShort((checksByKey.get(key) || []).map(c => spareShortByCl.get(c.checklistId)));
@@ -400,6 +412,7 @@ export function buildMaintenanceLevels({
       unmatched: R.summary.unmatched,                                   // เลขที่กรอกแต่ไม่อยู่ในทะเบียน
       unknownShifts: R.summary.unknownShifts + B.summary.unknownShifts,  // กะที่หาชั่วโมงไม่ได้
       hasBreakPolicy: R.summary.hasBreakPolicy,
+      qualityExcluded: qualityExcluded.recent.downtimes.length + qualityExcluded.base.downtimes.length,   // 🧪 หยุดเพราะคุณภาพที่ไม่นับเป็นเครื่องเสีย
     },
   };
 }

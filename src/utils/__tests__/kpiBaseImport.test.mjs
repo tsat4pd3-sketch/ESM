@@ -60,6 +60,21 @@ test('extractValues: คูณตัวคูณหน่วยเฉพาะ�
 });
 
 /* ── 19/10 ไฟล์จริง "01 Report Monthly FS Jan-2026 TSAT P4.xlsb" (ภาพหน้าจอ) ───────────────────────────── */
+import { isDateSerialRow } from '../kpiBaseImport.js';
+test('isDateSerialRow + detectVarRows: แถวหัววันที่ (serial 45658, 45689, …) ที่ป้ายมีคำ Inventory ไม่ถูกหยิบเป็น inventory_baht (เคสจริง 13/12 เขียน 45,658 บาทลงฐาน)', () => {
+  const dateRow = ['Inventory Balance (Day) - 2026', 45658, 45689, 45717, 45748, 45778, 45809, 45839, 45870, 45901, 45931, 45962];
+  const mc = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11 };
+  assert.equal(isDateSerialRow(dateRow, mc), true);
+  assert.equal(isDateSerialRow(dateRow), true);                                             // ไม่รู้คอลัมน์เดือนก็จับได้
+  assert.equal(isDateSerialRow(['Inventory Balance All', 45658000, 45689000, 45717000], mc), false);   // มูลค่าจริงหลักสิบล้าน
+  assert.equal(isDateSerialRow(['x', 45658, 45659, 45660], mc), false);                     // ห่างทีละวัน ไม่ใช่ต้นเดือน
+  assert.equal(isDateSerialRow(['x', 45658, 45689], mc), false);                            // < 3 ช่อง ไม่ตัดสิน
+  const grid = [['7. Inventory By Dr'], dateRow, ['Inventory Balance All', 52000000, 51000000, 53000000, 50000000, 52500000, 51500000, 52000000, 50500000, 51000000, 53000000, 52000000]];
+  const vr = detectVarRows(grid, { sheetName: '7. Inventory By Dr', monthCols: mc });
+  assert.equal(vr.inventory_baht, 2);
+  const only = [['7. Inventory By Dr'], dateRow];
+  assert.equal(detectVarRows(only, { sheetName: '7. Inventory By Dr', monthCols: mc }).inventory_baht, undefined);   // ไม่มีแถวจริง = ไม่เดา
+});
 import { resolveSubHeaders, limitMonths, rollingMonths, bestSheet, magnitudeWarning, dedupeMonthCols, monthFromFileName, lastClosedMonth, sheetKind } from '../kpiBaseImport.js';
 
 /* ทรง B — ชีท "3.PL Summary": หัวเดือน merge คร่อม PLAN|Rolling|ACTUAL|DIFF · แถวย่อย Amount|% · ตัวเลขเป็นล้านบาทไม่เขียนหน่วย

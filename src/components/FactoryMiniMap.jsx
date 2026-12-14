@@ -49,7 +49,11 @@ const tint = (c, lvl) => {
 export default function FactoryMiniMap({ stateOf, onPick, bottomReserve = 28, badgeOf = null, dimMap = false, focusNames = null, onHover = null,
   /* 📐 ความสูงคงที่ (px) — สำหรับจอที่ผัง **ไม่ได้กินทั้งหน้า** เช่นการ์ดกลางหน้า `/oee-analytics`
      ไม่ส่ง = วัดเองจากที่เหลือของจอเหมือนเดิมเป๊ะ (จอ TV/Andon ไม่กระทบ · 27/11) */
-  height = null }) {
+  height = null,
+  /* 🎈 ชั้นวางของทับผัง (ไม่บังคับ · 11/12 หมุดจุดนำเสนอ /esm-overview) — `overlay` = ReactNode วาดในกรอบรูป
+     (พิกัด % ของรูปจริงเหมือนกรอบไลน์ · กรอบมี `data-minimap-box` ให้หาตำแหน่งตอนลาก) ·
+     `onMapClick(xPct, yPct)` = คลิกบนผัง (ใช้ปักหมุด) · ไม่ส่งทั้งคู่ = พฤติกรรมเดิมเป๊ะ */
+  overlay = null, onMapClick = null }) {
   const K = useTvShell() ? TV_LBL_K : 1;
   const [map, setMap] = useState(null);      // { image_url }
   const [regions, setRegions] = useState([]);
@@ -161,8 +165,14 @@ export default function FactoryMiniMap({ stateOf, onPick, bottomReserve = 28, ba
        ความสูงคุมด้วย maxWidth = availH × aspect (contain) — overlay inset:0 ยังตรงรูปเป๊ะ
        เพราะ wrapper กว้างเท่ารูปเสมอ (ถ้าไปคุมที่ img ตรงๆ รูปจะแคบกว่า wrapper แล้วกรอบเลื่อน) */
     <div ref={wrapRef} style={{ display: 'flex', justifyContent: 'center' }}>
-      <div ref={boxRef} style={{
+      <div ref={boxRef} data-minimap-box=""
+        onClick={onMapClick ? (e) => {
+          const rc = e.currentTarget.getBoundingClientRect();
+          if (rc.width > 0 && rc.height > 0) onMapClick(((e.clientX - rc.left) / rc.width) * 100, ((e.clientY - rc.top) / rc.height) * 100);
+        } : undefined}
+        style={{
         position: 'relative', width: '100%', borderRadius: 'var(--r-md)', overflow: 'hidden',
+        ...(onMapClick ? { cursor: 'crosshair' } : null),
         border: '1px solid var(--border)', background: '#0a0a0f',
         maxWidth: ar && availH ? availH * ar : undefined,
         /* กันภาพสูงพรวดก่อน onLoad (ยังไม่รู้ aspect) — ตั้งให้ **ใหญ่กว่าสูตรความกว้าง 10px**
@@ -264,6 +274,7 @@ export default function FactoryMiniMap({ stateOf, onPick, bottomReserve = 28, ba
           </div>
           );
         })}
+        {overlay}
       </div>
     </div>
   );

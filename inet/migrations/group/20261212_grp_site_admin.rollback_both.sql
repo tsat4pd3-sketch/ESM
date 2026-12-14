@@ -11,6 +11,10 @@ begin
   if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'role_permissions' and policyname = 'grp_rp_site_admin') then
     raise exception 'ขั้น E2 ยังติดตั้งอยู่ — รัน 20261213_grp_site_perms.rollback_main.sql ก่อน';
   end if;
+  -- ขั้น E4 (14a) ใช้ grp.can_admin ในด่านตารางค่าตั้ง
+  if exists (select 1 from pg_policies where schemaname = 'public' and policyname = 'grp_cfg_upd') then
+    raise exception 'ขั้น E4 ยังติดตั้งอยู่ — รัน 20261214_grp_site_config.rollback_both.sql ก่อน';
+  end if;
 end $$;
 
 create or replace function grp.is_central() returns boolean

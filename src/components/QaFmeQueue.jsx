@@ -27,6 +27,8 @@ import { cachedMaster } from '../utils/masterCache';
 import { assessFmeReadiness } from '../utils/qaFmeReadiness';
 import QaFmeBoard from './QaFmeBoard';
 import QaFmePartRules from './QaFmePartRules';
+import SiteConfigNote from './SiteConfigNote';
+import { saveSiteConfig } from '../utils/siteConfig';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { getWorkDate, getCurrentShift } from '../utils/workDate';
@@ -58,6 +60,7 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
   const [cfg, setCfg] = useState(null);
   const [missing, setMissing] = useState(false);   // ยังไม่ apply migration
   const [showCfg, setShowCfg] = useState(false);
+  const [cfgVer, setCfgVer] = useState(0);   // 🏢 ระบบกรุ๊ป: bump หลังบันทึก ⇒ ป้าย "ค่ามาจากไหน" อ่านใหม่
   const [busy, setBusy] = useState(false);
   const [showStale, setShowStale] = useState(false);
   /* preflight ก่อนเปิดสวิตช์ (2026-09-03): null = ยังไม่ได้ตรวจ · { canEnable, checks, at }
@@ -143,10 +146,13 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
       }
     }
     setBusy(true);
-    const { error } = await supabase.from('qa_fme_config').update(patch).eq('id', 1);
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js) · ระบบเดิม = update เดิมเป๊ะ
+    const { data: saved, error } = await saveSiteConfig(supabase, 'qa_fme_config', 1, patch,
+      () => supabase.from('qa_fme_config').update(patch).eq('id', 1));
     setBusy(false);
     if (error) { toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
-    setCfg(c => ({ ...c, ...patch }));
+    setCfg(c => ({ ...c, ...patch, ...(saved?.[0] || {}) }));
+    setCfgVer(v => v + 1);
     toast.success(tr("บันทึกแล้ว"));
   };
 
@@ -220,6 +226,7 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
 
       {showCfg && cfg && canManage && (
         <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 11, margin: '9px 0' }}>
+          <SiteConfigNote client={supabase} table="qa_fme_config" id={1} version={cfgVer} onReset={load} style={{ marginBottom: 9 }} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, marginBottom: 9,
             opacity: !cfg.is_enabled && readiness && !readiness.canEnable ? 0.6 : 1 }}>
             <input type="checkbox" checked={!!cfg.is_enabled}

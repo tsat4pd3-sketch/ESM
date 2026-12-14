@@ -157,6 +157,14 @@ export function canAccessPage(path, role) {
      piggyback สิทธิ์หน้าเดิมทั้งหมด — ไม่ต้อง seed page:/equipment
      แท็บใน EquipmentHub.jsx โผล่ตามสิทธิ์ย่อย ⇒ คนที่เข้าฐานข้อมูลเครื่องจักรไม่ได้
      ก็ยังไม่เห็นแท็บนั้นเหมือนเดิม (ไม่มีข้อมูลใหม่หลุดให้ใคร) */
+  /* 🧭 ESM Overview (11/12) = หน้าหลักนำเสนอที่ฝัง /live-benefits + /group-overview เป็นแท็บ
+     piggyback สิทธิ์ 2 หน้าเดิม — ไม่ต้อง seed page:/esm-overview · แท็บ ② ③ ใน EsmOverview.jsx กรองตามสิทธิ์หน้าเดิมซ้ำ
+     (ใครเคยเข้าหน้าใดหน้าหนึ่งได้ ก็ยังเข้าได้ · ไม่มีใครได้ข้อมูลเพิ่ม: แท็บ ① ④ เป็นเนื้อหานำเสนอ + ผังชุดเดียวกับ /factory-map) */
+  if (path === '/esm-overview') {
+    return hasPermission('page:/esm-overview', role)
+        || hasPermission('page:/live-benefits', role)
+        || hasPermission('page:/group-overview', role);
+  }
   if (path === '/equipment') {
     return hasPermission('page:/equipment', role)
         || hasPermission('page:/machine-database', role)

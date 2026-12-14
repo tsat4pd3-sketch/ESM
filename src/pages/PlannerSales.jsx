@@ -39,6 +39,8 @@ import { fmtAxis } from '../utils/chartAxis';
 import { loadDocForms } from '../utils/docForms';
 import { downloadCsvDoc } from '../utils/csvDoc';
 import NoticeBar from '../components/NoticeBar';
+import SiteConfigNote from '../components/SiteConfigNote';
+import { saveSiteConfig } from '../utils/siteConfig';
 import { tr, dateLocale } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { ImportButton, ImportInfo, WrongFileNote, importTool } from '../components/ImportKit';
@@ -1279,6 +1281,7 @@ const lotPcsOf = (calcType, pp) => (calcType === 'production'
 
 function KanbanCalcTab({ canApply, fullName, custLabel }) {
   const [settings, setSettings] = useState({ working_days: 20, efficiency_pct: 80, hours_per_day: 16 });
+  const [settingsVer, setSettingsVer] = useState(0);   // 🏢 ระบบกรุ๊ป: bump หลังบันทึก ⇒ ป้าย "ค่ามาจากไหน" อ่านใหม่
   const [calcType, setCalcType] = useState('withdrawal');   // 'withdrawal' (เบิกถอน FG) | 'production' (ผลิต press)
   const [params, setParams]     = useState({});   // mat_no → param row
   const [forecast, setForecast] = useState({});   // mat_no → order/month
@@ -1522,7 +1525,10 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
 
   const saveSettings = async () => {
     const full = { working_days: Math.max(1, Number(settings.working_days) || 20), efficiency_pct: Number(settings.efficiency_pct) || 80, hours_per_day: Math.max(1, Number(settings.hours_per_day) || 16), updated_by: fullName, updated_at: new Date().toISOString() };
-    let { error } = await supabaseDR.from('kanban_calc_settings').update(full).eq('id', 'default');
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js) · ระบบเดิม = update เดิมเป๊ะ
+    let { error } = await saveSiteConfig(supabaseDR, 'kanban_calc_settings', 'default', full,
+      () => supabaseDR.from('kanban_calc_settings').update(full).eq('id', 'default'));
+    if (!error) setSettingsVer(v => v + 1);
     if (error && /hours_per_day/.test(error.message || '')) {           // ยังไม่ได้ apply migration → บันทึกค่าเดิมได้
       const { hours_per_day, ...base } = full;
       ({ error } = await supabaseDR.from('kanban_calc_settings').update(base).eq('id', 'default'));
@@ -1697,6 +1703,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
         )}
         <button onClick={exportCSV} disabled={rows.length === 0} style={{ ...btn(false), opacity: rows.length ? 1 : 0.5 }}>CSV</button>
       </FilterBar>
+      <SiteConfigNote client={supabaseDR} table="kanban_calc_settings" id="default" version={settingsVer} onReset={load} canEdit={canApply} style={{ marginBottom: 10 }} />
 
       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
         {calcType === 'production'
