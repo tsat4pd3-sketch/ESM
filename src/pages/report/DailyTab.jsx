@@ -19,7 +19,7 @@ import { urlPick } from '../../utils/urlInit';
 import { dateLocale, tr as trI18n } from '../../utils/i18n';
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { getWorkDate } from '../../utils/workDate';
-import { CsvBtn, EmptyRow, Loader, SHIFT_SEG_ALL, StatusBadge, Thumb, downloadCSV, fetchAllRows, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
+import { CsvBtn, PdfBtn, EmptyRow, Loader, SHIFT_SEG_ALL, StatusBadge, Thumb, downloadCSV, fetchAllRows, lineNameOf, scopeSeedOf, seedLineId, urlTeam, useScopeOf } from './shared';
 
 export function DailyTab() {
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
@@ -174,9 +174,7 @@ table{border-collapse:collapse;width:100%}
         <span className="spacer" />
         <span className="filter-count">{trI18n('รวม')} {filteredLogs.length} {trI18n('คน')}</span>
         {canExport && (
-          <button onClick={handlePrintDaily} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 5 }}>
-            PDF
-          </button>
+          <PdfBtn onClick={handlePrintDaily} />
         )}
         <CsvBtn onClick={() => downloadCSV(
           'csv_daily_checkin',

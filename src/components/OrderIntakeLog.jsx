@@ -18,6 +18,7 @@ import CollapseCard from './CollapseCard';
 import { INTAKE_KINDS, mergeIntakeLog, intakeSummary, filterIntake } from '../utils/orderIntakeLog';
 import TimeRangeBar from './TimeRangeBar';
 import SearchInput from './SearchInput';
+import { usePageTools } from './Page';   // 🧰 11/12 🔄 → Tool Bar ขวาบน (ตามแท็บข้างๆ ของ /customer-demand · UI §6.8.1)
 import { ALL } from '../utils/filterLabels';
 import useTimeRange from '../utils/useTimeRange';
 import { fetchAllPages } from '../utils/fetchByIds';
@@ -118,6 +119,9 @@ export default function OrderIntakeLog({ shipToMap, custLabel }) {
     setLimit(PAGE);
   }, [from, to]);
   useEffect(() => { load(); }, [load]);
+  /* 🧰 11/12 (โน้ต smf01 09/12 "Tool Bar ขวาบนทั้งระบบ") — หัวเพจมี Tool Bar = 🔄 ขึ้นขวาบน แล้วไม่วาด 🔄 ในแถบเวลาซ้ำ
+     · ฝังที่ไม่มี Tool Bar (มือถือนอกหมวด) = ปุ่มเดิมในแถบ · ช่องค้นหาย้ายขึ้น 🔍 เองแล้ว (`SearchInput` ค่าตั้งต้น auto) */
+  const toolsHosted = usePageTools([{ key: 'refresh', label: 'รีเฟรช', onClick: () => load(), disabled: loading }]);
 
   const shown = useMemo(() => filterIntake(rows, { kind, shipTo, q }), [rows, kind, shipTo, q]);
   const sum = useMemo(() => intakeSummary(shown), [shown]);
@@ -151,7 +155,7 @@ export default function OrderIntakeLog({ shipToMap, custLabel }) {
       {/* ช่วงวัน + ลูกค้า + ค้นหา = แถบเดียว (UI-STANDARD 2026-09-24) · ปุ่มโหลดใหม่ = 🔄 ของแถบ */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} onReload={load} loading={loading}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} onReload={toolsHosted ? undefined : load} loading={loading}
       >
         <select value={shipTo} onChange={e => setShipTo(e.target.value)}>
           <option value="">{trI18n(ALL.customer)}</option>

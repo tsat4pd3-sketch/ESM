@@ -11,7 +11,7 @@ import { onlyShopfloorStaff } from '../utils/staffKind';   // 👥 นับค�
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';   // 🧰 11/12 CSV/Excel/🔄 → Tool Bar ขวาบน (UI §6.8.1)
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { SHIFT_OPTIONS } from '../utils/filterLabels';
@@ -236,6 +236,11 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
     : null;
   const totalLeave = daily.reduce((s, d) => s + d.leave, 0);
   const totalAbsentNoReason = daily.reduce((s, d) => s + d.absent, 0);
+  const exportCsv = () => downloadCSV('csv_manpower_daily', `manpower_${from}_${to}.csv`,
+    ['วันที่', trI18n("มาทำงาน"), trI18n("ลา"), 'ขาด(ไม่ระบุเหตุ)', 'OT', 'รวมเช็คชื่อ'],
+    daily.map(d => [d.date, d.present, d.leave, d.absent, d.ot, d.total]));
+  /* 🧰 11/12 หัวเพจมี Tool Bar = ปุ่ม CSV ขึ้นขวาบน แล้วไม่วาดในแถบกรองซ้ำ (ไม่มี Tool Bar = ปุ่มเดิม) */
+  const toolsHosted = usePageTools([{ key: 'export', label: 'Export CSV', onClick: exportCsv }]);
 
   return (
     <div>
@@ -246,13 +251,8 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
       >
         <SectionScopeSelect index={orgIndex} failed={orgFail} value={secFilter} onChange={s => setSecFilter(s)} only={sectionsList} />
         <Segmented value={shift} onChange={setShift} options={SHIFT_SEG} label={trI18n('กะ')} />
-        <span className="spacer" />
-        <button onClick={() => downloadCSV('csv_manpower_daily', `manpower_${from}_${to}.csv`,
-          ['วันที่', trI18n("มาทำงาน"), trI18n("ลา"), 'ขาด(ไม่ระบุเหตุ)', 'OT', 'รวมเช็คชื่อ'],
-          daily.map(d => [d.date, d.present, d.leave, d.absent, d.ot, d.total]))}
-          style={csvBtnSt}>
-          CSV
-        </button>
+        {!toolsHosted && <span className="spacer" />}
+        {!toolsHosted && <button onClick={exportCsv} style={csvBtnSt}>CSV</button>}
       </TimeRangeBar>
 
       {partial && (
@@ -399,6 +399,10 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
   }, [moves, empById]);
 
   const totalDistinctPeople = new Set(moves.map(m => m.employee_id)).size;
+  const exportCsv = () => downloadCSV('csv_station_moves', `station_moves_${from}_${to}.csv`,
+    ['วันที่', trI18n("กะ"), 'รหัส', 'ชื่อ', trI18n("ไลน์"), 'จุดเดิม', 'จุดใหม่', 'เวลา', 'ผู้มอบหมาย'],
+    moves.map(mv => [mv.work_date, mv.shift, empById[mv.employee_id]?.employee_id_code, empById[mv.employee_id]?.name, mv.line_name, mv.from, mv.to, mv.at, mv.by]));
+  const toolsHosted = usePageTools([{ key: 'export', label: 'Export CSV', onClick: exportCsv }]);   // 🧰 11/12 CSV → Tool Bar ขวาบน
 
   return (
     <div>
@@ -408,13 +412,8 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
         onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         <SectionScopeSelect index={orgIndex} failed={orgFail} value={secFilter} onChange={s => setSecFilter(s)} only={sectionsList} />
-        <span className="spacer" />
-        <button onClick={() => downloadCSV('csv_station_moves', `station_moves_${from}_${to}.csv`,
-          ['วันที่', trI18n("กะ"), 'รหัส', 'ชื่อ', trI18n("ไลน์"), 'จุดเดิม', 'จุดใหม่', 'เวลา', 'ผู้มอบหมาย'],
-          moves.map(mv => [mv.work_date, mv.shift, empById[mv.employee_id]?.employee_id_code, empById[mv.employee_id]?.name, mv.line_name, mv.from, mv.to, mv.at, mv.by]))}
-          style={csvBtnSt}>
-          CSV
-        </button>
+        {!toolsHosted && <span className="spacer" />}
+        {!toolsHosted && <button onClick={exportCsv} style={csvBtnSt}>CSV</button>}
       </TimeRangeBar>
 
       {partial && (
@@ -596,13 +595,14 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
     knownExits.forEach(x => { const s = x.emp.section || trI18n('ไม่ระบุส่วนงาน'); c[s] = (c[s] || 0) + 1; });
     return Object.entries(c).map(([section, n]) => ({ section, n })).sort((a, b) => b.n - a.n);
   })();
+  const toolsHosted = usePageTools([{ key: 'refresh', label: 'รีเฟรช', onClick: () => load(), disabled: loading }]);   // 🧰 11/12 🔄 → Tool Bar ขวาบน
 
   return (
     <div>
       {/* ⏱️ แถบเวลากลาง (UI §6.16) — ช่วงเดียวกับแท็บอื่นของหน้า · แท่งในกราฟตามบันได */}
       <TimeRangeBar
         scale={scale} from={from} to={to} today={tr.today} finest="day" allFrom={dataFrom}
-        onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} onReload={load} loading={loading}
+        onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} onReload={toolsHosted ? undefined : load} loading={loading}
         style={{ marginBottom: 16 }}
       >
         <SectionScopeSelect index={orgIndex} failed={orgFail} value={secFilter} onChange={s => setSecFilter(s)} only={sectionsList} />
@@ -841,6 +841,12 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
       exportRows().map((r, i) => [i + 1, r.code, r.name, r.position, r.section, r.department, r.working, r.holiday, r.total, r.reason]));
   };
 
+  /* 🧰 11/12 Excel ฟอร์ม HR = ปุ่ม export หลัก · CSV = ปุ่มต่อท้าย (คีย์อื่น + glyph · UI §6.8.1) */
+  const toolsHosted = usePageTools([
+    { key: 'export', label: 'Excel (ฟอร์ม HR)', onClick: () => doExcel() },   // ToolBar แปลป้ายเองที่จุดวาด
+    { key: 'export-csv', glyph: '📄', label: 'Export CSV', onClick: () => doCSV() },
+  ]);
+
   const dayChipColor = (kind) => kind.type === 'shutdown75' ? 'var(--purple, var(--blue))'
     : kind.holiday ? 'var(--red)' : 'var(--accent)';
 
@@ -866,9 +872,9 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
           <input type="checkbox" checked={useBookings} onChange={e => setUseBookings(e.target.checked)} />
           {trI18n('นับใบจอง OT วันหยุดที่ไม่มีเช็คชื่อด้วย')}
         </label>
-        <span className="spacer" />
-        <button onClick={doExcel} style={csvBtnSt}>{trI18n('Excel (ฟอร์ม HR)')}</button>
-        <button onClick={doCSV} style={csvBtnSt}>CSV</button>
+        {!toolsHosted && <span className="spacer" />}
+        {!toolsHosted && <button onClick={doExcel} style={csvBtnSt}>{trI18n('Excel (ฟอร์ม HR)')}</button>}
+        {!toolsHosted && <button onClick={doCSV} style={csvBtnSt}>CSV</button>}
       </FilterBar>
 
       {loading && <div style={{ color: 'var(--muted)', fontSize: 12.5, marginBottom: 10 }}>{trI18n('กำลังโหลด…')}</div>}

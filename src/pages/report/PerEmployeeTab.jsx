@@ -20,7 +20,7 @@ import SectionScopeSelect from '../../components/SectionScopeSelect';
 import { tr as trI18n, dateLocale } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { localDateStr as toLocalDateStr } from '../../utils/workDate';
-import { CsvBtn, EmptyRow, Loader, StatusBadge, downloadCSV, urlTeam } from './shared';
+import { CsvBtn, PdfBtn, EmptyRow, Loader, StatusBadge, downloadCSV, urlTeam } from './shared';
 
 export function PerEmployeeTab() {
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
@@ -166,9 +166,7 @@ table{border-collapse:collapse;width:100%}
         <span className="spacer" />
         <span className="filter-count">{trI18n('มา')} {logs.filter(l => l.is_present).length} {trI18n('วัน')}</span>
         {canExport && (
-          <button onClick={handlePrintPerEmp} disabled={logs.length === 0} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 5, opacity: logs.length === 0 ? 0.5 : 1 }}>
-            PDF
-          </button>
+          <PdfBtn onClick={handlePrintPerEmp} disabled={logs.length === 0} title={trI18n('ไม่มีข้อมูล')} />
         )}
         <CsvBtn onClick={() => {
           const emp = employees.find(e => e.id === selected);
