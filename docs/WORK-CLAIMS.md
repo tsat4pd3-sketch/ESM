@@ -52,6 +52,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-14 · หลัก · PM Planner forecast เดือนนี้: ดึงทั้งช่วงเดือน (เดิม `.eq('YYYY-MM')` กับคอลัมน์ DATE error ทุกครั้ง) · แหล่งต่อ MAT = EDI 830 ก่อน ถอยไป monitoring · 862 ไม่นับ (`monthForecastByMat`) · 830 หารวันทำงานเฉพาะสัปดาห์ที่มีแถว (`forecastDailyRate`) · ไฟล์: `src/pages/PmForecast.jsx` `src/utils/pmUsage.js` `src/utils/companyCalendar.js` (`isCompanyWorkingDay`) · ไม่มี migration
 - 2026-12-14 · หลัก · 📮 AskBot สอบกลับ: แผงประวัติเคลมลูกค้าของพาร์ท (`qa_customer_claims` · จับด้วยแกนพาร์ท/MAT · สิทธิ์ `/qa` · ไม่นับใบยกเลิก · เคลมไม่อ้างล็อต ⇒ จอบอกว่ายืนยันล็อตไม่ได้) · `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/claimLabels.js`(ใหม่ · ป้ายย้ายจาก `QaClaims.jsx` ค่าเดิม) · ไม่มี migration · ไม่แตะ edge · 📄 `askbot.md` §ประวัติเคลม
 - 2026-12-14 · หลัก · /factory-map **Defects → External** ต่อข้อมูลแล้ว: เคลมลูกค้าที่รับเดือนนี้รายไลน์ (แดง = มี · เขียว = ไม่มี · ใบยกเลิก/ไม่ระบุไลน์ไม่นับ · ทบทวน = เดือนของวันที่เลือก) · ไฟล์ `src/utils/claimLine.js`(+เทส) `src/pages/FactoryMap.jsx` `src/i18n/en.js` `docs/modules/factory-master-map.md` · อ่าน `qa_customer_claims` อย่างเดียว · ไม่มี migration
 - 2026-12-14 · หลัก · 🔎 AskBot สอบกลับจากเลขใบผลิต (`prod_no` · "เช็ค order 98881680 งานหลุดไปลูกค้า") — prod_no วนใช้หลายวัน ⇒ ให้เลือกวัน · แก้ล็อตลูกไม่ตรึงวัน (ดึงล็อตวันอื่นมาโชว์) · `src/utils/askBot.js` `src/lib/askBotQuery.js` `src/utils/askBotLlm.js` · edge `askbot-ai` v10 (+trace_order) · ไม่มี migration · 📄 `askbot.md` §เลขใบผลิต
