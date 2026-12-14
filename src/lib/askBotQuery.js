@@ -16,12 +16,12 @@ import { loadOpInfo } from '../utils/opItems';
 import { lineScope } from '../utils/sectionScope';
 import { getLineFamily, getAncestorNames } from '../utils/lineHierarchy';
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
-import { SESSION_STATUSES_LIVE } from '../utils/sessionStatus';
+import { SESSION_STATUSES_LIVE, SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import { loadBreakPolicies } from '../utils/oeeMasters';
 import { loadAffectsLanes, affectsLanesLoadFail } from '../utils/affectsLanes';
 import { QBIN_EMBED } from '../utils/oee';
 import { dtOpenKind } from '../utils/downtimeRules';
-import { OPEN_MO_STATUSES } from '../utils/mtnStepPerm';
+import { OPEN_MO_STATUSES, MO_STATUS_LABEL } from '../utils/mtnStepPerm';
 import { canAccessPage } from '../utils/permissions';
 import { monthLabel, SOURCE_META } from '../utils/energy';
 import { loadMinAlerts } from './minDemandOps';
@@ -34,6 +34,7 @@ import {
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
+  FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary,
   STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL,
 } from '../utils/askBot';
 
@@ -768,6 +769,155 @@ async function toolOverview({ pick, lineName, period, all, vis, products, nowMs,
   };
 }
 
+/* ══ 🔎 สอบกลับพาร์ท + วัน (14/12 · คำสั่ง user "ลูกค้าบอกว่างาน 060 วันที่ 7/12/26 มีปัญหา") ══
+   ตอบแยกกะ: ยอดผลิต · ของผิดปกติ · 4M (Man/Machine/Material/Method) — **ชุดย่อของ /order-trace**
+   (หน้านั้นลึกกว่า: รายใบ · timeline · skill fit · PPE) ⇒ ท้ายคำตอบชี้ไปหน้านั้นเสมอ
+   🔴 ขอบเขต: ใบผลิตของไลน์นอกขอบเขตผู้ถาม = ตัดทิ้ง + บอกจำนวน (กรองที่ตัวใบ — ไลน์มาจากกะของใบ)
+   🔴 ชื่อคน = ข้อมูลส่วนบุคคล ⇒ ต้องมีสิทธิ์ /checkin (เหมือนคำถามรายคน · รอบ 4) · ไม่มีสิทธิ์ = บอกแค่จำนวน
+   🔴 "ใครผลิต" = คนที่เช็คชื่อแล้วลงจุดงาน (`assigned_line`) ของไลน์นั้น — ไม่ใช่พนักงานสังกัดไลน์
+      (คนสาย Apron สังกัดไลน์แม่ แต่ลงจุดงานที่ Line 60/61 · วัด 14/12) ⇒ ไม่ได้ลงจุดงาน = ไม่ขึ้น (เขียนบอก)
+   🔴 อ่านก้อนไหนไม่ได้ = เขียนว่าอ่านไม่ได้ที่หัวข้อนั้น ห้ามตอบว่า "ไม่มี" */
+const SHIFT_ICON = { day: '☀️', night: '🌙' };
+const listNames = (arr, n) => arr.slice(0, n).join(', ') + (arr.length > n ? ` และอีก ${arr.length - n}` : '');
+async function toolTrace({ pick, period, all, vis, role }) {
+  if (period.from !== period.to) return { text: 'สอบกลับได้ทีละวัน — ระบุวันผลิต เช่น "สอบกลับ 060 วันที่ 7/12/26"' };
+  const d = period.from;
+  const od = await fetchAllPages(() => {
+    let q = supabaseDR.from('prod_orders')
+      .select('id, prod_no, mat_no, status, qty, qty_ok, qty_actual, session_id, production_sessions!inner(id, work_date, status, line_name, shift)')
+      .in('mat_no', pick.mats).eq('production_sessions.work_date', d)
+      .in('production_sessions.status', SESSION_STATUSES_REAL);
+    if (period.shift) q = q.eq('production_sessions.shift', period.shift);
+    return q;
+  });
+  if (od.error || od.truncated) return fail('ใบผลิต', od.error || 'ข้อมูลเยอะเกินเพดาน');
+  const okLine = (ln) => !vis.names || vis.names.has(ln);
+  const orders = od.rows.filter(o => okLine(o.production_sessions?.line_name) && (!period.shift || o.production_sessions?.shift === period.shift));
+  const hidden = od.rows.length - orders.length;
+  const source = `สอบกลับ พาร์ท ${pick.label}${pick.p_no ? ` (${pick.p_no})` : ''} · ${period.label}`;
+  const hiddenNote = hidden ? `ซ่อน ${hidden} ใบผลิตที่อยู่ไลน์นอกขอบเขตของคุณ` : null;
+  if (!orders.length) {
+    return { source, text: `ไม่พบใบผลิตของพาร์ทนี้ในวันที่ ${d}${period.shift ? ` (${SHIFT_LABEL[period.shift]})` : ''}`,
+      notes: [hiddenNote, 'ลองวันก่อน/หลัง — วันที่ปั๊มบนชิ้นงานอาจเป็นวันทำงานที่ต่างจากวันปฏิทิน (กะดึกหลังเที่ยงคืนนับเป็นวันก่อนหน้า)'].filter(Boolean),
+      link: '/order-trace' };
+  }
+
+  /* กะของใบชุดนี้ (1 กะ = 1 แถว production_sessions) */
+  const sessBy = new Map();
+  for (const o of orders) { const s = o.production_sessions; if (s?.id) sessBy.set(s.id, s); }
+  const sessions = [...sessBy.values()].sort((a, b) => (a.shift === b.shift ? String(a.line_name).localeCompare(String(b.line_name)) : a.shift === 'day' ? -1 : 1));
+  const sessIds = sessions.map(s => s.id);
+  const orderIds = new Set(orders.map(o => o.id));
+  const lineNames = [...new Set(sessions.map(s => s.line_name).filter(Boolean))];
+  const famNames = [...new Set(lineNames.flatMap(n => selfAndDescendants(all, n)))];
+  const famIds = all.filter(l => famNames.includes(l.name)).map(l => l.id);
+  const canNames = canAccessPage('/checkin', role);
+
+  const [dfR, dtR, lotR, fmR, wsId, wsName] = await Promise.all([
+    fetchByIds(sessIds, c => supabaseDR.from('defect_logs')
+      .select(`id, session_id, prod_order_id, qty_ng, qty_suspect, qty_repair, is_trial, excl_from_q, description, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
+    fetchByIds(sessIds, c => supabaseDR.from('downtime_logs').select(DT_COLS).in('session_id', c)),
+    fetchByIds(orders.map(o => o.prod_no).filter(Boolean), c => supabaseDR.from('child_lot_requests')
+      .select('source_prod_no, child_mat_no, lot_qty, status').in('source_prod_no', c)),
+    /* ทั้งวันทุกไลน์ — ใบของไลน์นี้ใช้ทั้งก้อน · ใบไลน์อื่นใช้เฉพาะ 4M Man ที่พาดพิงชื่อคนในกะ (ย้ายจุด/ข้ามไลน์ · แบบ /order-trace) */
+    supabase.from('four_m_logs').select('id, category, status, description, line_name').eq('work_date', d),
+    famIds.length ? supabase.from('workstations').select('id, station_name').in('line_id', famIds) : Promise.resolve({ data: [] }),
+    supabase.from('workstations').select('id, station_name').in('line_name', famNames),
+  ]);
+  /* MO ที่เปิดจากใบ downtime ของกะเหล่านี้ (ผูกตรง `source_downtime_id` · แบบเดียวกับ /order-trace) */
+  const dtRows = dtR.error || dtR.truncated ? [] : dtR.rows;
+  const moR = dtRows.length ? await fetchByIds(dtRows.map(x => x.id), c => supabaseDR.from('mtn_orders')
+    .select('source_downtime_id, mo_no, status, machine_no').in('source_downtime_id', c)) : { rows: [] };
+  /* คนที่ลงจุดงานของไลน์นี้ในวันนั้น */
+  const wsErr = wsId.error || wsName.error;
+  const stations = Object.fromEntries([...(wsId.data || []), ...(wsName.data || [])].map(w => [String(w.id), w.station_name]));
+  const wsKeys = Object.keys(stations);
+  const plR = wsKeys.length && !wsErr ? await fetchByIds(wsKeys, c => supabase.from('daily_production_logs')
+    .select('employee_id, assigned_line, shift, is_present').eq('work_date', d).in('assigned_line', c)) : { rows: [] };
+  const presentLogs = (plR.rows || []).filter(l => l.is_present);
+  const empR = canNames && presentLogs.length ? await fetchByIds([...new Set(presentLogs.map(l => l.employee_id))],
+    c => supabase.from('employees').select('id, name').in('id', c)) : { rows: [] };
+  const nameOf = Object.fromEntries((empR.rows || []).map(e => [e.id, e.name]));
+
+  const notes = [hiddenNote];
+  const blocks = sessions.map(s => {
+    const os = orders.filter(o => o.session_id === s.id);
+    const t = productionTotals(os);
+    const live = s.status !== 'closed';
+    const lines = [`${SHIFT_ICON[s.shift] || '•'} ${SHIFT_LABEL[s.shift] || s.shift || 'ไม่ระบุกะ'} · ${s.line_name}${live ? ' (กะยังไม่ปิด — ตัวเลขยังเปลี่ยนได้)' : ''}`];
+    /* ① ผลิตไปเท่าไหร่ */
+    lines.push(`📊 ผลิต ${fmtInt(t.total)} ชิ้น · ${os.length} ใบ` + (t.rows.length > 1 ? ` (${t.rows.map(r => `${r.mat_no} ${fmtInt(r.produced)}`).join(' · ')})` : ''));
+    /* ② ของผิดปกติ — ของเสียของใบพาร์ทนี้ + ใบที่ไม่ผูกใบผลิต (อาจเป็นของพาร์ทนี้ · บอกแยก) */
+    if (dfR.error || dfR.truncated) lines.push('⚠️ ของผิดปกติ: อ่านไม่ได้');
+    else {
+      const mine = dfR.rows.filter(x => x.session_id === s.id && orderIds.has(x.prod_order_id));
+      const loose = dfR.rows.filter(x => x.session_id === s.id && !x.prod_order_id);
+      const r = defectTop(mine, 3);
+      lines.push(r.total ? `⚠️ ของผิดปกติ ${fmtInt(r.total)} ชิ้น — ${r.top.map(e => `${e.name} ${fmtInt(e.qty)}`).join(' · ') || 'ระบุอาการไม่ได้'}`
+        + (r.pending ? ` · ของสงสัยรอ QA ${fmtInt(r.pending)} ชิ้น` : '') : '⚠️ ของผิดปกติ: ไม่มีของเสีย/ของสงสัยที่ลงในใบพาร์ทนี้');
+      const lq = defectTop(loose, 3).total;
+      if (lq) lines.push(`   ↳ ของเสียในกะที่ไม่ได้ผูกใบผลิต ${fmtInt(lq)} ชิ้น (อาจเป็นของพาร์ทนี้)`);
+    }
+    /* ③ Machine — เครื่องหยุดนอกแผน + MO */
+    if (dtR.error || dtR.truncated) lines.push('⚙️ Machine: อ่านใบเครื่องหยุดไม่ได้');
+    else {
+      const rows = dtRows.filter(x => x.session_id === s.id);
+      const m = machineStops(rows, 4);
+      lines.push(m.count ? `⚙️ Machine: หยุดนอกแผน ${m.count} ครั้ง ${fmtInt(m.total)} นาที — ${m.top.map(e => `${e.machine} ${fmtInt(e.min)} น.${e.why.length ? ` (${e.why.join(', ')})` : ''}`).join(' · ')}${m.machines > 4 ? ` · อีก ${m.machines - 4} เครื่อง` : ''}`
+        : '⚙️ Machine: ไม่มีเครื่องหยุดนอกแผน');
+      if (m.planned) lines.push(`   ↳ หยุดตามแผน ${m.planned} ครั้ง ${fmtInt(m.plannedMin)} นาที (setup/5ส/รอของ ฯลฯ)`);
+      const ids = new Set(rows.map(x => x.id));
+      const mos = (moR.rows || []).filter(x => ids.has(x.source_downtime_id));
+      if (moR.error || moR.truncated) lines.push('   ↳ ใบแจ้งซ่อม: อ่านไม่ได้');
+      else if (mos.length) lines.push(`   ↳ แจ้งซ่อม ${mos.length} ใบ: ${mos.map(x => `${x.mo_no} ${x.machine_no || ''} (${MO_STATUS_LABEL[x.status] || x.status})`.replace(/\s+\(/, ' (')).join(' · ')}`);
+    }
+    /* ④ Man — คนที่ลงจุดงานของไลน์นี้ในกะนี้ */
+    if (wsErr || plR.error || plR.truncated) lines.push('👷 Man: อ่านข้อมูลเช็คชื่อ/จุดงานไม่ได้');
+    else {
+      const ppl = presentLogs.filter(l => !l.shift || !s.shift || l.shift === s.shift);
+      if (!ppl.length) lines.push('👷 Man: ไม่พบคนที่เช็คชื่อแล้วลงจุดงานของไลน์นี้');
+      else if (!canNames) lines.push(`👷 Man: ${ppl.length} คน (ดูรายชื่อต้องมีสิทธิ์หน้าเช็คชื่อ)`);
+      else {
+        lines.push(`👷 Man: ${ppl.length} คน — ${listNames(ppl.map(l => `${nameOf[l.employee_id] || 'ไม่ทราบชื่อ'} (${stations[String(l.assigned_line)] || 'จุดไม่ทราบ'})`), 10)}`);
+        const hits = fourMManMentions(fmR.error ? [] : (fmR.data || []), ppl.map(l => nameOf[l.employee_id]));
+        if (hits.length) lines.push(`   ↳ 🔀 4M Man วันนั้นที่พาดพิงคนในกะ: ${hits.slice(0, 3).map(h => `${String(h.description || '').slice(0, 70)} [${h.line_name || '-'} · ${h.statusLabel}]`).join(' · ')}`);
+      }
+    }
+    /* ⑤ Material — ล็อตลูกที่ใบชุดนี้สั่ง */
+    if (lotR.error || lotR.truncated) lines.push('📦 Material: อ่านล็อตลูกไม่ได้');
+    else {
+      const pn = new Set(os.map(o => o.prod_no));
+      const c = childLotSummary(lotR.rows.filter(x => pn.has(x.source_prod_no)));
+      lines.push(c.mats.length ? `📦 Material: ล็อตลูกที่ใบเหล่านี้สั่ง — ${c.mats.slice(0, 4).map(m => `${m.mat} ${m.lots} ล็อต (${fmtInt(m.qty)})`).join(' · ')}`
+        : '📦 Material: ไม่มีล็อตลูกที่ผูกกับใบเหล่านี้');
+    }
+    return lines.join('\n');
+  });
+
+  /* ⑥ 4M change ของวันนั้น (ใบ 4M ไม่แยกกะ ⇒ แสดงทั้งวันครั้งเดียว) — Method มาจากที่นี่ที่เดียว */
+  let fm;
+  if (fmR.error) fm = '🔁 4M change วันนี้: อ่านไม่ได้';
+  else {
+    const fam = new Set(famNames);
+    const g = fourMByCategory((fmR.data || []).filter(x => fam.has(x.line_name)));
+    const rows = FOUR_M_CATS.map(c => (g[c.key].length
+      ? `${c.label}: ${g[c.key].length} ใบ — ${g[c.key].slice(0, 3).map(x => `${String(x.description || '').slice(0, 60)} [${x.statusLabel}]`).join(' · ')}`
+      : `${c.label}: ไม่มีใบเปลี่ยน`));
+    if (g.other.length) rows.push(`อื่นๆ: ${g.other.length} ใบ`);
+    fm = `🔁 4M change ทั้งวัน (${lineNames.join(', ')}):\n${rows.join('\n')}`;
+  }
+  notes.push('Method = ใบ 4M change เท่านั้น — ระบบยังไม่มีบันทึกการเปลี่ยนวิธีทำงานแบบอื่น',
+    '"ใครผลิต" = คนที่เช็คชื่อแล้วลงจุดงานของไลน์นี้ · ไม่ได้ลงจุดงาน = ไม่ขึ้น',
+    'ดูรายใบ/timeline/สกิล/PPE ละเอียดที่หน้าสอบกลับ (ลิงก์ด้านล่าง = ใบแรกของวัน)');
+  const first = [...orders].sort((a, b) => String(a.prod_no).localeCompare(String(b.prod_no)))[0];
+  return {
+    source: `${source} · ${sessions.length} กะ`,
+    text: `${blocks.join('\n\n')}\n\n${fm}`,
+    notes: notes.filter(Boolean),
+    link: first?.prod_no ? `/order-trace?prod=${encodeURIComponent(first.prod_no)}` : '/order-trace',
+  };
+}
+
 /**
  * ตอบคำถาม — คืน `{ text, source?, notes?, hints?, choices?, link? }`
  * @param {string} text  ข้อความที่พิมพ์
@@ -792,7 +942,9 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
   if (q.error) return { text: q.error };
   const meta = INTENTS.find(i => i.key === q.intent);
   /* คำถาม "สถานะตอนนี้" (เครื่องหยุด/MO/4M) ไม่มีช่วงเวลา — พิมพ์ช่วงมาก็ไม่ใช้ แต่ต้องบอก */
-  const timeless = !meta.defaultPeriod;
+  const timeless = !meta.defaultPeriod && q.intent !== 'trace';
+  /* 🔎 สอบกลับต้องมีวันผลิต — ไม่บอก = ถามกลับ (ห้ามเดาเป็นวันนี้) */
+  if (q.intent === 'trace' && !q.period) return { text: 'สอบกลับต้องระบุวันผลิตด้วย เช่น "สอบกลับ 060 วันที่ 7/12/26" (วัน/เดือน/ปี)' };
   const basePeriod = timeless ? null : (q.period || defaultPeriod(q.periodDefault, today));
   /* กะติดไปกับช่วง: ป้ายบอก "· กะเช้า" ทุกคำตอบ + closedAndOpen กรอง shift ให้ */
   const period = basePeriod && q.shift
@@ -822,13 +974,14 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
   let personSubject = null;
   /* ค้นปัญหา: คำที่เหลือคือ "คำค้น" ไม่ใช่ชื่อไลน์ — ข้ามขั้นค้นชื่อ */
   if (!pick && !section && q.subject && q.intent !== 'dt_search') {
-    const kinds = q.intent === 'production' ? ['line', 'part'] : ['line'];
+    const kinds = q.intent === 'production' ? ['line', 'part'] : q.intent === 'trace' ? ['part'] : ['line'];
     if (kinds.includes('part')) {
       try { products = await loadProductsMaster(); } catch (e) { return fail('ทะเบียนสินค้า', e); }
     }
     const m = matchSubject(q.subject, { lines: all, products, kinds });
     if (m.choices.length) return { text: `"${q.subject}" ตรงหลายรายการ — เลือกตัวที่หมายถึง:`, choices: m.choices, more: m.more, retext: text };
     if (!m.pick && q.intent === 'attendance') personSubject = q.subject;
+    else if (!m.pick && q.intent === 'trace') return NOT_UNDERSTOOD(`ไม่พบพาร์ท/MAT "${q.subject}" — สอบกลับต้องใช้เลขพาร์ทหรือ MAT`, 'not_found');
     else if (!m.pick) return NOT_UNDERSTOOD(`ไม่พบ${kinds.includes('part') ? 'ไลน์หรือพาร์ท' : PEOPLE ? 'ไลน์หรือส่วนงาน' : 'ไลน์'}ชื่อ "${q.subject}"`, 'not_found');
     else pick = m.pick;
   }
@@ -846,6 +999,7 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
   }
 
   if (meta.needSubject && !pick) {
+    if (q.intent === 'trace') return { text: 'ระบุเลขพาร์ทหรือ MAT ด้วย เช่น "สอบกลับ 060 วันที่ 7/12/26"' };
     return { text: `ระบุ${q.intent === 'production' ? 'ไลน์หรือพาร์ท' : 'ไลน์'}ด้วย เช่น "${q.intent === 'oee' ? 'oee HDF1 วันนี้' : 'ยอดผลิต HDF1 เดือนนี้'}"` };
   }
   if (pick?.kind === 'line' && vis.names && !vis.names.has(pick.name)
@@ -873,6 +1027,7 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
       case 'electricity':   ans = await toolElectricity({ lineName, period, all, vis, role: ctx.role }); break;
       case 'stock_min':     ans = await toolStockMin({ kind: q.stockKind, lineName, all, vis, role: ctx.role, raw: String(text).toLowerCase() }); break;
       case 'dt_search':     ans = await toolDtSearch({ keyword: q.keyword, period, all, vis }); break;
+      case 'trace':         ans = await toolTrace({ pick, period, all, vis, role: ctx.role }); break;
       case 'overview':      ans = await toolOverview({ pick, lineName, period, all, vis, products, nowMs, today }); break;
       default:              ans = await toolProduction({ pick, period, all, vis, products });
     }

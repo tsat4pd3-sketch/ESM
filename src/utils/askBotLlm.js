@@ -35,6 +35,8 @@ const TOOL_DEFS = {
   stock_min:     { say: 'ต่ำกว่าขั้นต่ำ',       desc: 'ของที่ถึง/ต่ำกว่าขั้นต่ำ (min) — kind: line=ของหน้าไลน์ spare=อะไหล่ช่าง kanban=คัมบัง · ผู้ใช้ไม่บอกชนิด = ไม่ต้องใส่ kind', subject: 'line', timeless: true, kind: true },
   dt_search:     { say: 'ปัญหา',               desc: 'ค้นประวัติปัญหา/เครื่องหยุดจากคำในรายละเอียดหรือเลขเครื่อง เช่น "ปัญหา nut feed"', subject: 'keyword', needSubject: true },
   overview:      { say: 'สถานการณ์',            desc: 'สรุปสถานการณ์รวม (ยอดผลิต · เครื่องหยุดตอนนี้ · OEE · MO/4M ค้าง) — ใส่ไลน์ได้', subject: 'line' },
+  /* 🔎 สอบกลับ (14/12) — ต้องมีพาร์ท + วันเดียว (`date` YYYY-MM-DD) · ไม่ใช้ period ชุดอื่น */
+  trace:         { say: 'สอบกลับ',             desc: 'สอบกลับพาร์ท (เลขพาร์ท/MAT) ที่ผลิตในวันที่ระบุ — ยอดผลิต · 4M (คน/เครื่อง/วัสดุ/วิธี) · ของผิดปกติ · ใครผลิต แยกกะ · ใช้เมื่อลูกค้าแจ้งปัญหา/เคลม', subject: 'part', needSubject: true, dateOnly: true },
   production:    { say: 'ยอดผลิต',             desc: 'ยอดผลิต (ชิ้น) ของไลน์หรือพาร์ท — ไม่ระบุชื่อ = ยอดรวมทุกไลน์ (ภาพรวม/ทั้งหมด/ทั้งโรงงาน)', subject: 'any' },
 };
 
@@ -50,11 +52,16 @@ export function llmTools() {
     const required = [];
     if (d.subject) {
       props.subject = { type: 'string', description: d.subject === 'any' ? 'ชื่อไลน์หรือพาร์ทตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ถามรวม/ทั้งหมด = ไม่ต้องใส่'
+        : d.subject === 'part' ? 'เลขพาร์ทหรือ MAT ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา)'
         : d.subject === 'keyword' ? 'คำค้นตามที่ผู้ใช้พิมพ์ (ห้ามแปล)' : 'ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต' };
       if (d.needSubject) required.push('subject');
     }
     if (d.kind) props.kind = { type: 'string', enum: Object.keys(KIND_TEXT), description: 'ชนิดทะเบียน · ไม่ได้บอก = ไม่ต้องใส่' };
-    if (!d.timeless) {
+    if (d.dateOnly) {
+      props.date = { type: 'string', description: 'วันผลิตที่ผู้ใช้ระบุ รูปแบบ YYYY-MM-DD (ปี ค.ศ.)' };
+      props.shift = { type: 'string', enum: ['day', 'night'], description: 'กะ: day=กะเช้า night=กะดึก · ไม่ได้บอก = ไม่ต้องใส่ (ตอบทั้ง 2 กะ)' };
+      required.push('date');
+    } else if (!d.timeless) {
       props.period = { type: 'string', enum: PERIODS, description: 'ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่' };
       props.month = { type: 'integer', minimum: 1, maximum: 12, description: 'เลขเดือน เมื่อ period = month' };
       props.year = { type: 'integer', description: 'ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่' };
@@ -112,7 +119,14 @@ export function toolCallToQuestion(call, { today, shiftNow = null } = {}) {
     parts.push(KIND_TEXT[a.kind]);
   }
 
-  if (!d.timeless) {
+  if (d.dateOnly) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date || ''))) return null;
+    parts.push(String(a.date));
+    if (a.shift != null) {
+      if (!['day', 'night'].includes(a.shift)) return null;
+      parts.push(SHIFT_TEXT[a.shift]);
+    }
+  } else if (!d.timeless) {
     if (a.period != null && !PERIODS.includes(a.period)) return null;
     if (a.period === 'month') {
       const m = Number(a.month), y = a.year == null ? null : Number(a.year);
