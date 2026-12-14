@@ -16,6 +16,8 @@ import { isPlant } from '../utils/orgScope';
 import { BASE_VARS_BY_LEVEL, baseScopeKeyOf, baseScopeColumns, buildBaseIndex, formulasUsingVar, PLANT_BASE_KEY } from '../utils/kpiFormula';
 import KpiBaseImportModal from './KpiBaseImportModal';
 import KpiCsatImportModal from './KpiCsatImportModal';   // 🤝 24/11 ไฟล์ V5 ของ QSM → kpi_csat_scores
+import KpiInventoryStoresPanel from './KpiInventoryStoresPanel';   // 📦 14/12 สต็อกรายคลัง → trigger รวมเป็น inventory_baht
+import { INV_ROLLUP_TAG } from '../utils/kpiInventoryStores';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { monthsShort } from '../utils/dateFormat';
@@ -81,8 +83,10 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
     })();
     return () => { alive = false; };
   }, [year, rows.length]);
-  /** ตัวแปรที่ล็อก → เหตุผล (tooltip) · `sk` = ขอบเขตของช่อง — 100P ล็อกเฉพาะช่องทั้งโรงงาน */
-  const lockOf = (sk, key) => {
+  /** ตัวแปรที่ล็อก → เหตุผล (tooltip) · `sk` = ขอบเขตของช่อง — 100P ล็อกเฉพาะช่องทั้งโรงงาน
+   *  📦 14/12 inventory_baht ล็อก "รายช่อง" เฉพาะแถวที่ trigger สต็อกรายคลังเขียน (created_by_name = INV_ROLLUP_TAG) — เดือน/หน่วยที่ยังไม่มีคลัง กรอกมือได้ตามเดิม */
+  const lockOf = (sk, key, month = null) => {
+    if (key === 'inventory_baht' && month != null && base.row(sk, key, month)?.created_by_name === INV_ROLLUP_TAG) return tr('รวมจากสต็อกรายคลัง (ตารางด้านล่าง) — แก้ที่คลัง');
     if (csatN > 0 && CSAT_KEYS.has(key)) return tr('รวมจากคะแนนรายลูกค้า (นำเข้าไฟล์ V5) — แก้ที่ไฟล์แล้วนำเข้าใหม่');
     if (p100N > 0 && key === 'cost_100p' && sk === PLANT_BASE_KEY) return tr('รวมจากหน้า 100P & CR (ยอดลด 100P + CR ภายใน + CR PUR · เฉพาะเดือนที่มียอดขาย) — แก้ที่หน้า 100P');
     return '';
@@ -93,7 +97,7 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
 
   const save = async (varKey, sk, month, raw) => {
     if (!canManage) { toast.error(blockText || tr("ไม่มีสิทธิ์กรอกตัวเลขฐานของขอบเขตนี้")); return; }
-    if (lockOf(sk, varKey)) { toast.error(`${lockOf(sk, varKey)}`); return; }
+    if (lockOf(sk, varKey, month)) { toast.error(`${lockOf(sk, varKey, month)}`); return; }
     const value = raw === '' ? null : Number(raw);
     if (raw !== '' && !Number.isFinite(value)) { toast.error(tr("กรอกเป็นตัวเลขเท่านั้น")); return; }
     const existing = base.row(sk, varKey, month);
@@ -131,6 +135,7 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
       const cols = lvl === 'plant' ? { scope_kind: 'plant', scope_value: '' } : baseScopeColumns(scope);
       for (const [m, value] of Object.entries(byMonth)) {
         const month = Number(m);
+        if (lockOf(sk, varKey, month)) { fail++; continue; }   // 📦 ช่องที่ trigger สต็อกรายคลังเป็นเจ้าของ
         const existing = base.row(sk, varKey, month);
         const prev = existing?.value == null ? null : Number(existing.value);
         if (prev === value) continue;
@@ -199,7 +204,7 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
                   const autoV = r ? null : (base.src && base.src(sk, v.key, i + 1) === 'auto' ? base.get(sk, v.key, i + 1) : null);
                   return (
                     <td key={i} style={{ ...td, opacity: busy === k ? 0.5 : 1 }}>
-                      <Cell value={val} auto={autoV} disabled={!editable || !!lockOf(sk, v.key)} onCommit={raw => save(v.key, sk, i + 1, raw)} />
+                      <Cell value={val} auto={autoV} disabled={!editable || !!lockOf(sk, v.key, i + 1)} onCommit={raw => save(v.key, sk, i + 1, raw)} />
                     </td>
                   );
                 })}
@@ -249,6 +254,8 @@ export default function KpiBaseInputsPanel({ year, scope, org, rows = [], base: 
           : <span>{tr('อ่านอย่างเดียวที่นี่ — กรอกที่ขอบเขต')} <b style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={onGoPlant}>{tr('ทั้งโรงงาน')}</b></span>)}
       {block(plant ? tr("ยอดรวมทั้งโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน)") : `${tr("ยอดเงินของ")} ${label} (${tr("กรอกยอดเงินอย่างเดียว ระบบหารให้")})`,
         BASE_VARS_BY_LEVEL.unit, mySk, canManage, canManage ? '' : (blockText || tr("ดูได้อย่างเดียว")))}
+      {/* 📦 14/12 สต็อกรายคลัง (ชีท 8.1) — ต้นทางของ inventory_baht รายหน่วย · trigger รวมให้ ⇒ onChanged โหลดตัวเลขฐานใหม่ */}
+      <KpiInventoryStoresPanel year={year} scope={scope} org={org} canManage={canManage} onChanged={onChanged} blockText={blockText} />
     </details>
   );
 }

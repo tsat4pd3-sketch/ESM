@@ -1301,6 +1301,7 @@ layout ใช้ของรหัส (ใหม่กว่า 14/10) แทน
 | `plant` | `sale_total` · `sale_product` · `sale_trading` (ใหม่) · `cogs` · `days_in_month` | **คนกลางคนเดียว** ที่ขอบเขต ทั้งโรงงาน — ทุกสูตรของทุกหน่วยอ่านตัวเดียวกัน |
 | `unit` | `dl` · `oh` · `raw_material` · `inventory_baht` · `manpower` · `cost_100p` | หน่วยกรอก "ยอดเงิน" ที่ขอบเขตตัวเอง · ที่ ทั้งโรงงาน = ยอดรวมโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน) |
 
+> 📦 **14/12 `inventory_baht` ของหน่วยที่มีคลังผูก + ทั้งโรงงาน = มาจากตารางสต็อกรายคลังอัตโนมัติ** (trigger `kpi_inv_store_rollup` · ล็อกรายช่องที่ `created_by_name='inv-store-rollup'` · §📦 สต็อกรายคลัง ท้ายไฟล์)
 > 💰 **08/12 `cost_100p` ที่ ทั้งโรงงาน = มาจากหน้า 100P & CR อัตโนมัติ** (trigger `act01_kpi_rollup` · แถว `created_by_name='act01-rollup'` · 100P + CR ภายใน + CR PUR เฉพาะเดือนที่มียอดขาย) ⇒ แผงตัวเลขฐาน**ล็อก 🔒** ช่องนี้เมื่อปีนั้นมีโปรเจค (`KpiBaseInputsPanel lockOf` · แบบเดียวกับ csat_*) · ยอดขาย `sale_product` ยังกรอกที่นี่ที่เดียว แล้วหน้า 100P อ่านไป · 📄 `activity-100p.md` §Single source
 
 **กติกา (`utils/kpiFormula.js` · pure · เทส `kpiFormula.test.mjs`):**
@@ -1703,6 +1704,31 @@ user: "ถ้ามันเป็นไปไม่ได้ มันไม่
   (user 20/11 "ยังไงก็กดแล้วเด้งไปหน้ากรอก KPI หน้าเดียวกัน" · ปุ่มหัวเพจตายตัวเต็ม 2 แล้ว §6.35 จึงไม่เข้า `actions=`)
 - ท้ายแผ่น = **ข้อมูลต้นทาง ↗** เฉพาะ KPI ที่ระบบคำนวณ (`r.to`) — ชื่อหน้าปลายทางอยู่ใน tooltip (`SRC_PAGE_NAMES` ใน `ObeyaKpiBoard.jsx` · 25/11 ย่อให้บรรทัดคาดปลายปีไม่ถูกตัด) · แผ่นกรอกมือไม่มีปุ่มท้ายแผ่น · ป้ายปุ่มไม่มี emoji (§6.35 ข้อ 5)
 - แผ่นอื่น (งานที่ต้องตามแก้ · SQDCM) ยังมี 🔍 เหมือนเดิม
+
+## 📦 สต็อกรายคลัง (Sloc SAP) → Inventory รายหน่วย — ชีท 8.1 Inventory by Store (2026-12-14 · user: "inventory จากไฟล์ monthly report ก็ดึงรายละเอียดให้ครบ" · "ลงแยกตามพื้นที่")
+
+**ปัญหา:** ชีท 8.1 = แถวละคลัง (Manager · Sloc SAP · Name Sloc · Commit/Target · Jan..Dec แต่ละเดือน 3 ช่องย่อย Amount·Day·Day(Up KPI)) และ**แต่ละคลังเป็นของคนละหน่วย**
+ตัวนำเข้าเดิม (`KpiBaseImportModal` = ชีทละหน่วย) จึงใช้ไม่ได้ · ที่ผ่านมาหน่วยกรอก `inventory_baht` รวมมือเอง (PD1/PD2 11 เดือน · BIG/SMALL PRESS 10 เดือน) ส่วน PD3/PD4/สโตร์ว่าง
+
+**โครง (MAIN · migration `20261214b_kpi_inventory_stores_main.sql` · ลงแล้ว 14/12):**
+| ตาราง | เก็บอะไร | คีย์ |
+|---|---|---|
+| `kpi_inventory_stores` | ทะเบียนคลัง: `sloc` · `name` · `manager_name` (text ตามชีท) · **`scope_kind`/`scope_value` = หน่วยในผังที่คลังเป็นของ** (null = ยังไม่ผูก) | `sloc` unique |
+| `kpi_inventory_store_values` | มูลค่าสต็อกสิ้นเดือน (บาท) ต่อคลัง · `source` manual/import | `(year, month, sloc)` คอลัมน์ล้วน ⇒ upsert ได้ |
+| `kpi_inventory_store_targets` | Commit/Target ต่อปีต่อคลัง (บาท + "วัน" ที่ชีทคิดไว้ — เก็บไว้อ้างอิง ไม่ใช่ตัวตัดสิน KPI) | `(year, sloc)` |
+- RLS อ่านทุกคน · เขียน `has_perm('kpi:manage')` (คีย์เดียวกับตัวเลขฐาน ไม่เพิ่มคีย์) · audit `fn_audit` · ชั้น ③ ขอบเขต = ฝั่งจอ
+- 🔁 **trigger `kpi_inv_store_rollup(year)`** (statement-level บน values + stores) → `kpi_base_inputs.inventory_baht` ของ **หน่วยที่ผูก + หน่วยแม่ไล่ขึ้นตามผัง (department→section) + ทั้งโรงงาน (Σ ทุกคลัง รวมที่ยังไม่ผูก)**
+  · แถวที่เขียน `created_by_name='inv-store-rollup'` · เขียนเฉพาะเดือนที่มีค่าคลัง — เดือนอื่นที่คนกรอกมือไว้**ไม่แตะ** · เดือนที่ค่าคลังหายหมด = ลบเฉพาะแถวของ rollup (ห้ามเขียน 0)
+  · scope เก็บ canonical เหมือน `fn_kpi_scope_canon` (`coalesce(org_nodes.code, name)`) · โหนดที่ผูกไม่มีในผัง = ไม่เข้าหน่วย (เข้าแค่โรงงาน) — จอต้องเขียนว่าค้างกี่คลัง
+  · 🔴 rollup ชนะค่าที่คนกรอกมือ**ในเดือนเดียวกัน** (single source แบบ 100P/CSAT) — ม.ค. 2026 ทั้งโรงงานถูกทับจาก 86,476,224 (PL Summary) → 86,570,954.35 (Σ คลัง · ต่าง 94,730) · PD1/PD2 ค่าเท่าเดิมเป๊ะ (ยืนยันว่าหน่วยเคยกรอกจากชีทนี้)
+- **จอ:** แท็บ ⚙️ › แผงตัวเลขฐาน › ตารางท้าย "📦 สต็อกรายคลัง" (`KpiInventoryStoresPanel.jsx`) — ทั้งโรงงาน = ทุกคลัง + ช่องเลือกหน่วยในผัง + Commit/Target + ปุ่ม 📥 (วางข้อความจาก Excel หรือ .xlsx) · หน่วย = เฉพาะคลังที่ผูกกับหน่วยนี้/หน่วยลูก (`scopeUnder`) กรอกยอดรายเดือนได้
+  · ช่อง `inventory_baht` ในแผงตัวเลขฐานที่ rollup เป็นเจ้าของ **ล็อก 🔒 รายช่อง** (`lockOf(sk,key,month)` ดู `created_by_name`) — เดือน/หน่วยที่ยังไม่มีคลังกรอกมือได้ตามเดิม (`KpiMonthly` ต้อง select `created_by_name` มาด้วย)
+  · ตัวแกะ = `utils/kpiInventoryStores.js` (`parseInventoryStoreRows` · pure · เทส) · ทะเบียนนำเข้า `kpi_inv_store` (`importRegistry.js`) · "-" / `#DIV/0!` / ว่าง = ไม่มีค่า ไม่เขียน 0 · เดือนของปีอื่นในหัวตาราง (ชีทมีปีก่อนทางซ้าย) = ข้ามเงียบ · ตรวจผลรวมกับแถว Summary ของชีท ไม่ตรง = เตือน
+  · ด่านสิทธิ์อยู่ในฟังก์ชันเขียนจริง (`saveAmount`/`saveTarget`/`saveLink`/`doImport`) · ผูกหน่วย/เป้า/นำเข้า = เฉพาะขอบเขต ทั้งโรงงาน + `kpi:manage`
+- **ลิงก์คลัง→หน่วยที่ seed ไว้ (เปลี่ยนได้ที่จอ · เหตุผลอยู่ในหัว migration):** P401/P405 → SMALL PRESS · P406/P407/P408 → BIG PRESS (ตรงยอด ม.ค. ที่หน่วยกรอก) · P402/P403/P404 → Assembly Line A-GM / C-Suzuki / B-FORD · **P413 ASSY TSRA → PD2 ระดับส่วนงาน (ชี้แผนกไม่ได้)** · P409 → HYDROFORM · P411 → LINE APRON ASSY · **P410 LSC#8-9 + P412 GOR-LWRBAR → PD4** (Commit DSI PD3 0.351 = P409+P411 · PD4 0.053 = P410+P412) · R401/R402/S401–S408 → STORE · **Maker/S410/W401–W404 (คุณปราโมช ไม่มีในทะเบียนพนักงาน) → Planning&Store ระดับส่วนงาน** · Q401 → QA
+- **ข้อมูลที่ลง 14/12 (SQL ไม่อยู่ใน migration):** Commit/Target 2026 ครบ 30 คลัง · ยอดจริง **ม.ค. 2026 เท่านั้น** (ตารางที่ user วางมาเดือนอื่นเป็น #DIV/0!) — ก.พ.–พ.ย. ยังเป็นค่ารวมที่หน่วยกรอกมือ ⇒ อัพโหลดชีท 8.1 ฉบับเต็มเมื่อมี
+- 🔴 **เลขวัน (DSI) ของระบบ ≠ ชีท**: ชีทหาร COGS/วัน ของมันเอง (ม.ค. 86.57M ÷ 19.51 = 4.44M/วัน) แต่ระบบใช้ `cogs` กลาง (PL Summary 129.24M ÷ 31 = 4.17M/วัน) ⇒ ม.ค. ระบบ ≈ 20.8 วัน vs ชีท 19.51 · Commit/Target ชีทใช้ 5.16M/วัน (แผนปี) — **ต้องถามบัญชีว่า DSI ทางการใช้ COGS ฐานไหน** (เหมือนที่จดไว้ §นำเข้าจาก Excel 19/10) · ห้ามดัดค่าให้ตรงเอง
+- ยังไม่ทำ: ตัวนำเข้า `.xlsb` ตรง (ตอนนี้ .xlsx หรือวางข้อความ) · เป้า Commit/Target รายคลังยังไม่โชว์บนบอร์ด (บอร์ดใช้เป้าของนิยาม DSI ตามเดิม)
 
 ## 🤝 Customer Satisfaction รายลูกค้า × Q/D — ตาราง `kpi_csat_scores` + นำเข้าไฟล์ V5 ของ QSM (2026-11-24 · คำสั่ง user)
 
