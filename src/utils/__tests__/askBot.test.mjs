@@ -549,3 +549,16 @@ test('🔎 เครื่องหยุดรายเครื่อง: น�
   const c = childLotSummary([{ child_mat_no: 'A', lot_qty: 10 }, { child_mat_no: 'A', lot_qty: 5 }, { child_mat_no: 'B', lot_qty: 1, status: 'cancelled' }]);
   assert.deepEqual([c.mats, c.cancelled], [[{ mat: 'A', lots: 2, qty: 15 }], 1]);
 });
+
+test('🔁 ชื่อไลน์ + วัน แต่ไม่บอกเรื่อง ("ไลน์ 060 เมื่อวันที่ 7/12/26") — ปุ่มถามกลับอ่านออกและเป็นวันเดียว', async () => {
+  const m = await import('../askBot.js');
+  const T2 = '2026-12-14';
+  assert.equal(m.periodOnlyHints('ไลน์ 060 เมื่อวันที่ 7/12/26', T2), null, 'ไม่ส่ง allowSubject = เดิม');
+  const h = m.periodOnlyHints('ไลน์ 060 เมื่อวันที่ 7/12/26', T2, { allowSubject: true });
+  assert.equal(h.length, m.PERIOD_ONLY_TOPICS.length);
+  for (const x of h) {
+    const p = m.parseQuestion(x, T2);
+    assert.ok(p.intent, x);
+    assert.deepEqual([p.subject, p.period?.from, p.period?.to], ['060', '2026-12-07', '2026-12-07'], x);
+  }
+});

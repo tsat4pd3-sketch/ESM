@@ -34,7 +34,7 @@ import {
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
-  FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary,
+  dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary,
   STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL,
 } from '../utils/askBot';
 
@@ -937,6 +937,14 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
     }
     const ph = periodOnlyHints(text, today, { shiftNow });
     if (ph) return { text: 'ต้องการดูเรื่องไหนของช่วงนี้? (แตะเพื่อเลือก)', hints: ph };
+    /* ชื่อไลน์ + ช่วง แต่ไม่บอกเรื่อง ("ไลน์ 060 เมื่อวันที่ 7/12/26") = ถามกลับ — ต้องเป็นชื่อไลน์จริงตัวเดียว */
+    if (q.subject && (q.period || q.shift || dayFromText(text, today))) {
+      let lines = [];
+      try { lines = await loadProductionLines(); } catch { lines = []; }
+      const m = matchSubject(q.subject, { lines, kinds: ['line'] });
+      const phs = m.pick ? periodOnlyHints(text, today, { shiftNow, allowSubject: true }) : null;
+      if (phs) return { text: `ต้องการดูเรื่องไหนของไลน์ ${m.pick.name} ช่วงนี้? (แตะเพื่อเลือก)`, hints: phs };
+    }
     return NOT_UNDERSTOOD();
   }
   if (q.error) return { text: q.error };

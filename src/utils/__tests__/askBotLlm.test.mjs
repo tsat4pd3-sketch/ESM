@@ -144,3 +144,13 @@ test('ยอดผลิตภาพรวม (09/12): AI ไม่ใส่ช�
   const p = parseQuestion(q.text, T);
   assert.deepEqual([p.intent, p.subject], ['production', '']);
 });
+
+test('📅 วันเดียว (14/12 · user ทัก "7/12/26" ตอบทั้งเดือน): ทุกเครื่องมือที่มีช่วงรับ date · date+period ขัดกัน = null', () => {
+  const tools = Object.fromEntries(llmTools().map(t => [t.function.name, t.function.parameters]));
+  for (const [k, p] of Object.entries(tools)) if (p.properties.period) assert.ok(p.properties.date, `${k} ต้องมีช่อง date`);
+  const q = toolCallToQuestion(firstToolCall(ol('production', { subject: 'HDF1', date: '2026-11-07', shift: 'night' })), { today: T });
+  const p = parseQuestion(q.text, T);
+  assert.deepEqual([p.intent, p.period.from, p.period.to, p.shift.key], ['production', '2026-11-07', '2026-11-07', 'night']);
+  assert.equal(toolCallToQuestion(firstToolCall(ol('production', { date: '2026-11-07', period: 'month', month: 11 })), { today: T }), null);
+  assert.equal(toolCallToQuestion(firstToolCall(ol('production', { date: '7/11/26' })), { today: T }), null);
+});
