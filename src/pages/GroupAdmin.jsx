@@ -20,6 +20,7 @@ import { AttachImage } from '../components/ImageLightbox';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import { compressLogoImage } from '../utils/layoutImage';
 import { uploadOpts } from '../utils/storageUpload';
+import GroupTemplates from './groupAdmin/GroupTemplates';
 
 const KIND_LABEL = { company: 'บริษัท', plant: 'โรงงาน' };
 const siteLabel = (s) => (s ? `${s.name}${s.code ? ` (${s.code})` : ''}` : '');
@@ -198,6 +199,8 @@ function SiteModulesPanel({ site }) {
     supabase.rpc('grp_module_matrix', { p_site: site.id }).then(({ data, error }) => {
       if (!alive) return;
       if (error) { setErr(error.message); setMx(null); return; }
+      // รูปคำตอบไม่ตรง (ฐานยังไม่ลง 16a / RPC เวอร์ชันอื่น) = บอกบนจอ ห้ามจอขาว
+      if (!Array.isArray(data?.modules)) { setErr(tr('คำตอบจากฐานไม่มีรายการโมดูล — ฐานยังไม่ได้ลง E3 (20261216a)?')); setMx(null); return; }
       setErr(''); setMx(data);
     });
     return () => { alive = false; };
@@ -387,6 +390,7 @@ export default function GroupAdmin() {
           {me?.su && Array.isArray(data.supers) && (
             <SuperCard supers={data.supers} anySite={me.my_site || sites[0]?.id} onChanged={reload} />
           )}
+          {me?.su && <GroupTemplates sites={sites} />}
           {sites.map(s => <SiteCard key={s.id} site={s} onChanged={reload} />)}
           {isAdmin && sites.length === 0 && <NoticeBar tone="warn">{tr('ไม่พบไซต์ที่ใช้งานอยู่ในผัง')}</NoticeBar>}
         </div>

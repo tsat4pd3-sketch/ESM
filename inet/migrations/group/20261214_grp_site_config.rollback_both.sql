@@ -8,6 +8,10 @@ begin
   if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
     raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
+  -- จอแม่แบบกรุ๊ป (18a) เรียก grp.cfg_meta / rpc_cfg_save_group ของไฟล์นี้ ⇒ ต้องย้อนตัวนั้นก่อน
+  if to_regprocedure('grp.rpc_cfg_template_list()') is not null then
+    raise exception 'จอแม่แบบกรุ๊ป (18a) ยังติดตั้งอยู่ — รัน 20261218_grp_template_admin.rollback_both.sql ก่อน';
+  end if;
   -- ขั้นถัดไป (E5 ทะเบียนเอกสารต่อไซต์) ใช้ทะเบียน/ฟังก์ชันของไฟล์นี้ ⇒ ต้องย้อนตัวนั้นก่อน
   if to_regclass('grp.config_tables') is not null and exists (select 1 from information_schema.columns
        where table_schema = 'grp' and table_name = 'config_tables' and column_name = 'custom') then

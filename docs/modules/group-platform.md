@@ -228,7 +228,12 @@
   · 📤 ปุ่มอัปโลโก้ในแผงข้อมูลไซต์ `/group-admin` (16/12): bucket สาธารณะ `employee-photos` path `site-logos/<site>/…` · บีบด้วย **`compressLogoImage()` = PNG ≤600px** (`utils/layoutImage.js`) — 🔴 **ห้าม WebP** เพราะ Excel (exceljs) / PDF (`addImage 'PNG'`) ฝังไม่ได้ · อัปแล้วแค่เติมช่อง ต้องกดบันทึก (ด่านสิทธิ์ยังอยู่ที่ `grp_site_profile_save`)
   · ข้อมูลไซต์ (`grp.site_profile` ชื่อ/ที่อยู่/เลขภาษี/โลโก้) แก้ที่ `/group-admin` → การ์ดไซต์ → 🏢 · RPC `grp_site_profile` (ใครก็อ่าน) / `grp_site_profile_save` (super / admin ไซต์นั้น · ผูกได้เฉพาะ company/plant)
   · ย้อน `20261215_grp_site_docs.rollback_main.sql` (ใบที่ P4 ทับชนะแม่แบบ · ที่เหลือ → `archive.grp_site_docs_rows` · ด่านโรงงานเดิมกลับ · คง `site_profile`) · 🔴 **ต้องย้อน 15 ก่อน 14** (14 ปฏิเสธเอง)
-  · ⏳ ยังไม่ทำ: ชื่อบริษัทที่ฝังในโค้ด (~130 บรรทัด/~58 ไฟล์) · จอแก้แม่แบบของ super user · ปุ่มอัปโหลดโลโก้
+  · ✅ ทำแล้ว 16–18/12: ชื่อบริษัทหัวใบ (`siteCompanyName`) · ปุ่มอัปโลโก้ · จอแม่แบบกรุ๊ป (ดูหัวข้อ 📐)
+- **📐 จอแม่แบบกรุ๊ป (18/12 · `20261218a` ทั้ง 2 ฐาน):** `/group-admin` การ์ด "แม่แบบกรุ๊ป" (super user เท่านั้น · `src/pages/groupAdmin/GroupTemplates.jsx`)
+  · ค่ากรุ๊ปของตารางใน `grp.config_tables` (ไม่รวม `custom` = doc_forms มีจอของตัวเอง) ทั้ง Main + DR — อ่าน `grp_cfg_template_list` (DEFINER: super ที่ไซต์ตัวเองทับไว้ก็ยังเห็นค่ากรุ๊ปจริง · บอกไซต์ที่ทับ) · บันทึก `grp_cfg_template_save` (= `rpc_cfg_save_group` เดิม + ก่อน/หลังลง `grp.template_log` ของฐานนั้น)
+  · ช่องที่แก้ได้/patch = `src/utils/groupTemplates.js` (ตัดช่อง `updated_*` · ชนิดจาก `pg_attribute` · ป้ายไทยในไฟล์นั้น) · 🔴 **จอห้าม `.from(ตาราง)` ตรง** — update ตรงไปโดนแถวไซต์ (ด่าน `groupTemplates.test.mjs`)
+  · ปฏิทินแม่แบบ (Main): `grp_calendar_template_info/_set` — ต้องเป็น `kind='plant'` ที่มีปฏิทินแล้ว · ลง `admin_log` `calendar_template`
+  · สิทธิ์ role แม่แบบ = `/permissions` (ตั้งให้: แม่แบบกรุ๊ป · E2) · ย้อน `20261218_grp_template_admin.rollback_both.sql` (ประวัติคงไว้) · 🔴 **ต้องย้อน 18 ก่อน 17 และก่อน 14** (2 ไฟล์นั้นปฏิเสธเอง)
 - **E3 โมดูลต่อไซต์ (16/12):** `20261216a` (Main) — ทะเบียน `grp.modules` ↔ **`src/utils/modules.js` ตัวต่อตัว** (ด่าน `modules.test.mjs`) · สวิตช์ `grp.module_switches` (ไม่มีแถว = เปิด)
   2 ชั้น `licensed` (super user) + `enabled` (admin ไซต์) · เปิดจริง = ครบทั้งคู่ · ข้อมูลไม่ลบ
   · 🔴 **ปิดแล้วไม่มีใครข้าม รวม role admin** — ฐาน `has_perm`/`wf_profile_has_perm` = `perm_for(…) and not module_blocked(…)` · จอ `canAccessPage`/`hasPermission`/`canSeeded`/`canDelete` เช็ค `moduleOn`/`permModuleOn` **ก่อน** admin bypass

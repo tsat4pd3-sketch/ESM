@@ -5,6 +5,9 @@ begin
   if current_database() <> 'thai_summit_esm' then
     raise exception 'ไฟล์นี้สำหรับฐาน Main ของ INET (thai_summit_esm) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
+  if to_regprocedure('grp.rpc_calendar_template_set(uuid)') is not null then
+    raise exception 'จอแม่แบบกรุ๊ป (18a) ยังติดตั้งอยู่ — รัน 20261218_grp_template_admin.rollback_both.sql ก่อน';
+  end if;
 end $$;
 
 drop policy if exists grp_plant_sel on public.company_calendar;
