@@ -53,7 +53,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
-- 2026-12-14 · หลัก · 🩺 ตรวจบั๊ก KPI ทุกหัวข้อจากฐาน MAIN — แก้ข้อมูล 4 จุด (Tooling MTN base scope line_group→section · std_unit Tooling MTN/PD3 · std item CSAT โรงงาน · days_in_month พ.ย.) · รอ user: QA dl/oh เป็น % · JIG MTN entries กำพร้าบนแถว CC ที่ปิด · PD2 PPM ×2 · 📄 `obeya-kpi-board.md` §🩺 · ไม่มี migration
+- 2026-12-14 · หลัก · 🩺 ตรวจบั๊ก KPI ทุกหัวข้อจากฐาน MAIN — แก้ข้อมูล (Tooling MTN base scope line_group→section · std_unit Tooling MTN/PD3 · std item CSAT โรงงาน · days_in_month พ.ย. · ลบ QA dl/oh ที่กรอกเป็น % 22 แถว · ปิด PD2 `Internal defect (PPM)` · สลับ commit/target 7 แถว — 3 อย่างหลังตามคำสั่ง user) · JIG MTN ไม่กำพร้า (ตรวจซ้ำแล้ว) · 📄 `obeya-kpi-board.md` §🩺 · ไม่มี migration
 - 2026-12-14 · หลัก · 📘 KPI Standard ฟ้อง "ยังไม่ได้หยิบ" ทั้งที่มีแถว (ชื่อโรงงาน ≠ ชื่อเอกสารกลุ่ม · `kpi_standard_items.catalog_id` ว่างทั้งตาราง) → `matchStdItems()` เพิ่มชั้น catalog · migration `20261214_kpi_standard_items_catalog_link_main.sql` (ลง MAIN แล้ว) · `pick()` เขียน catalog_id · ปิด QA DL/OH ซ้ำ (ว่าง) · PD2 PPM ×2 รอ user · ไฟล์ `kpiSetup.js` `KpiStandardModal.jsx` `KpiMonthly.jsx` · 📄 `obeya-kpi-board.md` · **โค้ดค้างใน branch รอหลังงด 14/12**
 - 2026-12-14 · หลัก · นำเข้า 100P&CR 11.Nov (เพิ่มเติม) ด้วย SQL บน MAIN — ตรงชีตทุกเดือน · ลบ 8 โปรเจคเก่าที่ไฟล์ใหม่เปลี่ยนชื่อ (กับดักบันทึกใน `activity-100p.md`) · ไม่มี migration
 - 2026-12-13 · หลัก · acct-import รอบจริงแรกผ่าน (ต.ค.+พ.ย.) แต่ `inventory_baht` หยิบแถววันที่ (serial 45658…) — ลบ 11 แถว MAIN + `isDateSerialRow()` ใน `kpiBaseImport.js` (`detectVarRows`) + เทส · ไม่มี migration
