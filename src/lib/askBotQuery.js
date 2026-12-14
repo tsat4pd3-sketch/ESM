@@ -23,6 +23,8 @@ import { QBIN_EMBED } from '../utils/oee';
 import { dtOpenKind } from '../utils/downtimeRules';
 import { OPEN_MO_STATUSES, MO_STATUS_LABEL } from '../utils/mtnStepPerm';
 import { canAccessPage } from '../utils/permissions';
+import { partCoreOf } from '../utils/partGroup';
+import { CLAIM_STATUS_LABEL, CLAIM_SEVERITY_LABEL } from '../utils/claimLabels';
 import { monthLabel, SOURCE_META } from '../utils/energy';
 import { loadMinAlerts } from './minDemandOps';
 import { releaseDueRows, openLotMats } from '../utils/kanbanReleaseDue';
@@ -34,7 +36,7 @@ import {
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
-  dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary,
+  dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary, claimsForPart,
   STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL,
 } from '../utils/askBot';
 
@@ -779,6 +781,44 @@ async function toolOverview({ pick, lineName, period, all, vis, products, nowMs,
    🔴 อ่านก้อนไหนไม่ได้ = เขียนว่าอ่านไม่ได้ที่หัวข้อนั้น ห้ามตอบว่า "ไม่มี" */
 const SHIFT_ICON = { day: '☀️', night: '🌙' };
 const listNames = (arr, n) => arr.slice(0, n).join(', ') + (arr.length > n ? ` และอีก ${arr.length - n}` : '');
+/* 📮 เคลมลูกค้าของพาร์ท (Main `qa_customer_claims`) — กรองหยาบฝั่ง server (แกน ilike / MAT ตรงตัว) แล้วจับซ้ำด้วย `claimsForPart()` */
+const CLAIM_MAX = 200;
+async function loadClaimsFor({ cores = [], mats = [] }) {
+  const cs = [...new Set(cores)].filter(c => /^[A-Z0-9]+$/.test(c || ''));          // partCoreOf คืน A-Z0-9 ล้วน · `mat:` ไม่เข้า
+  const ms = [...new Set(mats)].filter(m => /^[A-Za-z0-9-]+$/.test(m || ''));
+  const ors = [...cs.map(c => `part_no.ilike.%${c}%`), ...(ms.length ? [`part_no.in.(${ms.join(',')})`] : [])];
+  if (!ors.length) return { data: [] };
+  return supabase.from('qa_customer_claims')
+    .select('claim_no, claim_date, customer, customer_ref, part_no, line_name, category, severity, defect_desc, qty_claim, lot_ref, status')
+    .or(ors.join(',')).order('claim_date', { ascending: false }).limit(CLAIM_MAX);
+}
+function claimSection(r, { canClaims, vis, claimKey }) {
+  const H = '📮 เคลมลูกค้าของพาร์ทนี้ (ทุกช่วง)';
+  if (!canClaims) return { text: `${H}: ดูได้เฉพาะบัญชีที่มีสิทธิ์หน้า QA (/qa)` };
+  if (!r || r.error) return { text: `${H}: อ่านทะเบียนเคลมไม่ได้${r?.error?.message ? ` (${r.error.message})` : ''}` };
+  const hit = claimsForPart(r.data || [], claimKey);
+  const inScope = hit.filter(c => !vis?.names || !c.line_name || vis.names.has(c.line_name));
+  const hidden = hit.length - inScope.length;
+  const live = inScope.filter(c => c.status !== 'cancelled');
+  const cancelled = inScope.length - live.length;
+  const notes = [
+    hidden ? `ซ่อนเคลม ${hidden} ใบที่อยู่ไลน์นอกขอบเขตของคุณ` : null,
+    cancelled ? `ไม่นับเคลมที่ยกเลิก (เปิดผิด) ${cancelled} ใบ` : null,
+    (r.data || []).length >= CLAIM_MAX ? `ทะเบียนเคลมเกิน ${CLAIM_MAX} ใบ — แสดงเฉพาะล่าสุด` : null,
+    claimKey.noMaster ? 'อ่านทะเบียนสินค้าไม่ได้ — จับเคลมด้วยเลข MAT อย่างเดียว (เคลมที่ลงเป็นเลขพาร์ทอาจไม่ขึ้น)' : null,
+  ];
+  if (!live.length) return { text: `${H}: ไม่มีเคลมในทะเบียน`, notes };
+  const SHOW = 5;
+  const rows = live.slice(0, SHOW).map(c => `• ${c.claim_no} · ${c.claim_date} · ${c.customer}${c.customer_ref ? ` (${c.customer_ref})` : ''} · ${String(c.defect_desc || '').slice(0, 60)}`
+    + ` · ${fmtInt(c.qty_claim || 0)} ชิ้น · ${CLAIM_SEVERITY_LABEL[c.severity] || c.severity} · ${CLAIM_STATUS_LABEL[c.status] || c.status}`
+    + `${c.line_name ? ` · ${c.line_name}` : ''}${c.lot_ref ? ` · อ้างล็อต ${c.lot_ref}` : ''}`);
+  if (live.length > SHOW) rows.push(`… อีก ${live.length - SHOW} ใบ`);
+  notes.push(live.some(c => c.lot_ref)
+    ? 'เคลมที่ "อ้างล็อต" = ล็อตตามที่ลูกค้าแจ้ง · ใบที่ไม่อ้างล็อตเป็นประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากล็อตนี้'
+    : 'เคลมในทะเบียนไม่ได้อ้างล็อต/วันผลิต — เป็นประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากล็อตนี้ · ดูเต็มที่หน้า QA แท็บเคลมลูกค้า');
+  return { text: `${H}: ${live.length} ใบ\n${rows.join('\n')}`, notes };
+}
+
 async function toolTrace({ pick, period, all, vis, role }) {
   if (period.from !== period.to) return { text: 'สอบกลับได้ทีละวัน — ระบุวันผลิต เช่น "สอบกลับ 060 วันที่ 7/12/26"' };
   const d = period.from;
@@ -801,7 +841,7 @@ async function toolTrace({ pick, period, all, vis, role }) {
       notes: [hiddenNote, 'ลองวันก่อน/หลัง — วันที่ปั๊มบนชิ้นงานอาจเป็นวันทำงานที่ต่างจากวันปฏิทิน (กะดึกหลังเที่ยงคืนนับเป็นวันก่อนหน้า)'].filter(Boolean),
       link: '/order-trace' };
   }
-  return traceReport({ orders, d, source, hiddenNote, all, role });
+  return traceReport({ orders, d, source, hiddenNote, all, vis, role, claimKey: { cores: [pick.core], mats: pick.mats } });
 }
 
 /* ใบ select ร่วมของ 2 ทางสอบกลับ (พาร์ท+วัน · เลขใบผลิต) */
@@ -857,12 +897,16 @@ async function toolTraceOrder({ prodNo, period, shift, all, vis, role }) {
   }
   const [d, orders] = [...byDay.entries()][0];
   const mats = [...new Set(orders.map(o => o.mat_no).filter(Boolean))];
-  return traceReport({ orders, d, hiddenNote, all, role, prodNo,
+  /* แกนพาร์ทของ MAT ใบนี้ (จับเคลม) — ทะเบียนสินค้าอ่านไม่ได้ = จับด้วย MAT อย่างเดียว + บอกบนจอ */
+  let products = null;
+  try { products = await loadProductsMaster(); } catch { products = null; }
+  const cores = (products || []).filter(p => mats.includes(p.mat_no)).map(p => partCoreOf(p.p_no)).filter(Boolean);
+  return traceReport({ orders, d, hiddenNote, all, vis, role, prodNo, claimKey: { cores, mats, noMaster: !products },
     source: `สอบกลับใบผลิต ${prodNo}${mats.length ? ` (MAT ${mats.join(', ')})` : ''} · วันที่ ${d}${shift ? ` · ${shift.label}` : ''}` });
 }
 
 /** เนื้อรายงานสอบกลับ (แยกกะ · 4M) — `orders` = ใบที่สอบกลับ (วันเดียวกันทั้งชุด) · `prodNo` = มาจากเลขใบผลิต */
-async function traceReport({ orders, d, source, hiddenNote, all, role, prodNo = null }) {
+async function traceReport({ orders, d, source, hiddenNote, all, vis, role, prodNo = null, claimKey = null }) {
   /* กะของใบชุดนี้ (1 กะ = 1 แถว production_sessions) */
   const sessBy = new Map();
   for (const o of orders) { const s = o.production_sessions; if (s?.id) sessBy.set(s.id, s); }
@@ -874,7 +918,8 @@ async function traceReport({ orders, d, source, hiddenNote, all, role, prodNo = 
   const famIds = all.filter(l => famNames.includes(l.name)).map(l => l.id);
   const canNames = canAccessPage('/checkin', role);
 
-  const [dfR, dtR, lotR, fmR, wsId, wsName] = await Promise.all([
+  const canClaims = canAccessPage('/qa', role);
+  const [dfR, dtR, lotR, fmR, wsId, wsName, clR] = await Promise.all([
     fetchByIds(sessIds, c => supabaseDR.from('defect_logs')
       .select(`id, session_id, prod_order_id, qty_ng, qty_suspect, qty_repair, is_trial, excl_from_q, description, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
     fetchByIds(sessIds, c => supabaseDR.from('downtime_logs').select(DT_COLS).in('session_id', c)),
@@ -884,6 +929,7 @@ async function traceReport({ orders, d, source, hiddenNote, all, role, prodNo = 
     supabase.from('four_m_logs').select('id, category, status, description, line_name').eq('work_date', d),
     famIds.length ? supabase.from('workstations').select('id, station_name').in('line_id', famIds) : Promise.resolve({ data: [] }),
     supabase.from('workstations').select('id, station_name').in('line_name', famNames),
+    canClaims && claimKey ? loadClaimsFor(claimKey) : Promise.resolve(null),
   ]);
   /* MO ที่เปิดจากใบ downtime ของกะเหล่านี้ (ผูกตรง `source_downtime_id` · แบบเดียวกับ /order-trace) */
   const dtRows = dtR.error || dtR.truncated ? [] : dtR.rows;
@@ -967,6 +1013,7 @@ async function traceReport({ orders, d, source, hiddenNote, all, role, prodNo = 
     if (g.other.length) rows.push(`อื่นๆ: ${g.other.length} ใบ`);
     fm = `🔁 4M change ทั้งวัน (${lineNames.join(', ')}):\n${rows.join('\n')}`;
   }
+  const cl = claimKey ? claimSection(clR, { canClaims, vis, claimKey }) : null;
   notes.push('Method = ใบ 4M change เท่านั้น — ระบบยังไม่มีบันทึกการเปลี่ยนวิธีทำงานแบบอื่น',
     '"ใครผลิต" = คนที่เช็คชื่อแล้วลงจุดงานของไลน์นี้ · ไม่ได้ลงจุดงาน = ไม่ขึ้น',
     prodNo ? 'Machine/Man/4M = ทั้งกะของไลน์ที่ผลิตใบนี้ (ระบบไม่ได้ผูกรายใบ) · ยอดผลิต/ของเสีย/ล็อตลูก = ของใบนี้'
@@ -974,8 +1021,8 @@ async function traceReport({ orders, d, source, hiddenNote, all, role, prodNo = 
   const first = prodNo ? { prod_no: prodNo } : [...orders].sort((a, b) => String(a.prod_no).localeCompare(String(b.prod_no)))[0];
   return {
     source: `${source} · ${sessions.length} กะ`,
-    text: `${blocks.join('\n\n')}\n\n${fm}`,
-    notes: notes.filter(Boolean),
+    text: `${blocks.join('\n\n')}\n\n${fm}${cl ? `\n\n${cl.text}` : ''}`,
+    notes: [...notes, ...(cl?.notes || [])].filter(Boolean),
     link: first?.prod_no ? `/order-trace?prod=${encodeURIComponent(first.prod_no)}` : '/order-trace',
   };
 }

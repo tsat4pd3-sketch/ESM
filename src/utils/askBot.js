@@ -824,3 +824,17 @@ export function childLotSummary(rows = []) {
   }
   return { mats: [...by.values()].sort((a, b) => b.qty - a.qty), cancelled };
 }
+
+/* ── 📮 เคลมลูกค้าของพาร์ท (สอบกลับ · 14/12 · คำสั่ง user "ดึงประวัติเคลมลูกค้ามาโชว์ในสอบกลับด้วย") ──
+   `qa_customer_claims.part_no` เป็นข้อความจาก PartSelect (เลขพาร์ท p_no หรือ MAT) ไม่ผูก FK
+   ⇒ จับคู่ด้วย **แกนพาร์ท** `partCoreOf()` (ตัวเดียวกับที่ยุบสินค้าเดียวกันคนละลูกค้า) หรือ MAT ตรงตัว
+   🔴 ห้ามจับด้วยชื่อพาร์ท (ชื่อซ้ำ/สะกดต่าง) · part_no ว่าง = ไม่จับ */
+export function claimsForPart(rows, { cores = [], mats = [] } = {}) {
+  const C = new Set(cores.filter(c => c && !String(c).startsWith('mat:')));
+  const M = new Set(mats.filter(Boolean).map(m => String(m).trim().toUpperCase()));
+  return (rows || []).filter(c => {
+    const pn = String(c?.part_no || '').trim().toUpperCase();
+    if (!pn) return false;
+    return M.has(pn) || C.has(partCoreOf(pn));
+  });
+}
