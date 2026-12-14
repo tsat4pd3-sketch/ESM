@@ -90,7 +90,9 @@ export function sensorSeries(card = {}, { minuteRows = [], dailyRows = [], nowMs
   }
   const chart = [...byT.values()].sort((a, b) => a.t - b.t);
   const dayRows = chart.flatMap(r => points.filter(p => p in r).map(p => ({ point: p, t: r.t, v: r[p] })));
-  const lines = linesOf(points, dayRows, 36 * 3600_000);   // ขาดเกิน 1 วัน = ตัดเส้น
+  /* 14/12 คำสั่ง user "ลากต่อไปจากวันที่ 11 เลย" — มุมมองรายวันลากเส้นข้ามวันที่ไม่มีค่า (วันหยุด/ปิดคอม Node-RED)
+     ไม่ตัดเส้นแล้ว · มุมมองรายนาทียังตัดเส้นที่ SENSOR_GAP_MIN เหมือนเดิม · ค่าเฉลี่ย/ต่ำสุด/สูงสุดไม่เปลี่ยน (คิดเฉพาะวันที่มีค่า) */
+  const lines = linesOf(points, dayRows, Infinity);
   return { mode: 'daily', points, chart, lines, latest: [], stat: n > 0 ? { min: lo, max: hi, avg: sum / n } : null, n };
 }
 

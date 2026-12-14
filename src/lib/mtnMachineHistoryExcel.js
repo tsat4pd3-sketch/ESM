@@ -10,7 +10,7 @@
  * 🔴 Doc Control: เลขฟอร์ม/Rev/วันที่ออกใช้/ออกครั้งที่ อ่านจาก /doc-forms (doc_key `mtn_machine_history`)
  *    ค่าใน FALLBACK = ค่าบนใบกระดาษที่ user ส่งมา (ใช้เมื่อทะเบียนล่มเท่านั้น)
  */
-import { getDocForm } from '../utils/docForms';
+import { getDocForm, siteCompanyName } from '../utils/docForms';
 import { paginate, ROWS_PER_PAGE } from '../utils/machineHistoryForm';
 import tsLogo from '../assets/TS logo.png';
 import { absAssetUrl } from '../utils/assetUrl';
@@ -51,7 +51,7 @@ function drawHeader(ws, r0, { df, mc, page, pages, logoId }) {
   for (let i = 0; i < 5; i++) ws.getRow(R(i)).height = 17;
   merge(ws, `A${R(0)}`, `B${R(4)}`);
   if (logoId != null) ws.addImage(logoId, { tl: { col: 0.25, row: R(0) - 1 + 0.15 }, ext: { width: 92, height: 80 } });
-  merge(ws, `C${R(0)}`, `I${R(1)}`); put(ws, `C${R(0)}`, 'บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด ( สาขา 1 )', { bold: true, size: 13, align: 'center' });
+  merge(ws, `C${R(0)}`, `I${R(1)}`); put(ws, `C${R(0)}`, siteCompanyName('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด ( สาขา 1 )'), { bold: true, size: 13, align: 'center' });
   merge(ws, `C${R(2)}`, `I${R(2)}`); put(ws, `C${R(2)}`, 'THAI SUMMIT AUTOMOTIVE CO., LTD. ( Branch 1 )', { bold: true, size: 11, align: 'center' });
   merge(ws, `C${R(3)}`, `I${R(4)}`); put(ws, `C${R(3)}`, 'ใบบันทึกประวัติการซ่อมและการทำ PM MACHINE', { bold: true, size: 13, align: 'center' });
   const meta = [['หน้า', `${page}/${pages}`], ['เลขที่เอกสาร', df.form_code || ''], ['ออกครั้งที่', issueOf(df)], ['วันที่ออกใช้', df.effective_date || ''], ['แก้ไขครั้งที่', df.rev || '']];

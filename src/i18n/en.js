@@ -21842,6 +21842,10 @@ const EN = {
   'เท่าของช่วงก่อนจึงนับว่าแย่ลง (น้อยกว่านั้นอาจบังเอิญ': 'x the earlier period to count as worse (less may be coincidence',
   'ไม่นับหยุดเพราะปัญหาคุณภาพ (ประเภทที่ทะเบียนตั้ง 6 Big Loss = ของเสีย เช่น คัดแยกชิ้นงาน) เป็นเครื่องเสีย': 'Stops for quality problems (types whose registry 6 Big Loss = defect, e.g. sorting parts) are not counted as machine failures',
   '🧭 พยากรณ์เครื่องเสีย': '🧭 Failure prediction',
+  // 🧾 /factory-map แท็บ Defects → External (14/12)
+  'ไม่มีเคลมเดือนนี้': 'No claims this month',
+  'โหลดเคลมลูกค้าไม่สำเร็จ': 'Could not load customer claims',
+  'โหลดเคลมลูกค้าล่าสุดไม่สำเร็จ': 'Could not load latest customer claims',
 };
 
 export default EN;

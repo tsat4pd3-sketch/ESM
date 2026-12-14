@@ -1,0 +1,78 @@
+# ══ หมุนกุญแจ web push (VAPID) ของฐานสำเนา INET + ล้าง subscription ที่ติดมาจาก Supabase · ดึงไฟล์จาก GitHub (14/12/2026) ══
+# ทำไม: ฐานสำเนามีกุญแจลับ VAPID ตัวจริงของระบบเดิม + endpoint มือถือพนักงานจริง ⇒ ต้องทำก่อนเปิด push บน INET (คิวข้อ 3 ใน group-platform.md)
+# ทำ: initContainer ① ดึงไฟล์ + เช็ค sha256 ② node สร้างกุญแจคู่ใหม่ลง emptyDir (หน่วยความจำ · กุญแจลับไม่ขึ้น log · ไม่อยู่ใน git)
+#     ③ psql ฐาน Main ส่งกุญแจทาง PGOPTIONS (ไม่อยู่ใน argv ของ psql)
+# วางที่ Jobs → Create Job · ต้องมี Secret esm-db-admin · Main เท่านั้น (DR ไม่มี push)
+# รันซ้ำ = ข้าม (ไม่ทำ subscription ที่สมัครกับกุญแจใหม่หาย) · หมุนใหม่จริง = แก้ VAPID_FORCE เป็น "yes" แล้วรัน (ลบ Job เก่าก่อน)
+# ผล: Logs → ตาราง "subs" = 0 (ครั้งแรก) · "กุญแจตอนนี้" ต้องตรง "หมุนล่าสุด" · แล้ว Restart rollout esm-functions (send-push จำกุญแจ ≤10 นาที)
+# ไม่มีไฟล์ย้อนโดยตั้งใจ — กุญแจเดิมของระบบเดิมห้ามกลับมาอยู่บน INET
+# 📄 inet/stack/plainpg/09_push_reset_main.sql · vapid-keygen.mjs · เทส tests/test-push-reset.mjs · docs/modules/group-platform.md
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-db-push-reset
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - { name: REF, value: "2bf77171b823f9a80c4b4a4f0a050a2cae974aad" }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              base="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg"
+              curl -fsSL "$base/09_push_reset_main.sql" -o /sql/09.sql
+              curl -fsSL "$base/vapid-keygen.mjs" -o /sql/vapid-keygen.mjs
+              cat > /tmp/sums <<'EOF'
+              03f43165e42b063d6b251612eace1d8782fef79505ade98a0929f3512cb32a6a  /sql/09.sql
+              da68f74a4a1745a9b619f78c8937df3178074821f12a9221ba0adfb1c865be12  /sql/vapid-keygen.mjs
+              EOF
+              sed -i 's/^ *//' /tmp/sums
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - { name: sql, mountPath: /sql }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+        - name: keygen
+          image: docker.io/library/node:22-alpine
+          env:
+            - { name: HOME, value: /tmp }
+          command: [ "node", "/sql/vapid-keygen.mjs", "/keys" ]
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+            - { name: keys, mountPath: /keys }
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 128Mi } }
+      containers:
+        - name: run
+          image: docker.io/library/postgres:17
+          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          env:
+            - { name: HOME, value: /tmp }
+            - { name: VAPID_FORCE, value: "" }
+          command:
+            - bash
+            - -c
+            - |
+              set -euo pipefail
+              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
+              pub="$(cat /keys/pub)"; priv="$(cat /keys/priv)"
+              [[ "$pub" =~ ^B[A-Za-z0-9_-]{86}$ && "$priv" =~ ^[A-Za-z0-9_-]{43}$ ]] || { echo "❌ กุญแจจาก keygen รูปแบบผิด — หยุด"; exit 1; }
+              opts="-c esm.vapid_pub=$pub -c esm.vapid_priv=$priv"
+              [ "${VAPID_FORCE:-}" = "yes" ] && opts="$opts -c esm.vapid_force=yes"
+              export PGOPTIONS="$opts" PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-db-push-reset
+              echo "════ Main · thai_summit_esm ════"
+              psql -X -v ON_ERROR_STOP=1 -d thai_summit_esm -f /sql/09.sql
+              echo "🎉 เสร็จ — Restart rollout esm-functions ต่อ"
+          volumeMounts:
+            - { name: sql, mountPath: /sql, readOnly: true }
+            - { name: keys, mountPath: /keys, readOnly: true }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+      volumes:
+        - { name: sql, emptyDir: {} }
+        - { name: keys, emptyDir: { medium: Memory, sizeLimit: 1Mi } }

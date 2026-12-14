@@ -68,6 +68,10 @@ export default function FactoryTour({ onGoStep }) {
   const [draftRaw, setDraftRaw] = useState(null); // ฟอร์มแก้หมุดที่เลือก (ดู dkey ข้างล่าง)
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(null);        // { id, x, y } ระหว่างลาก
+  /* ขยายผัง = ซ่อนแผงรายการจุด + ปุ่มแก้หมุด (14/12 · คำสั่ง user · default = ซ่อนแผง)
+     มือถือไม่มีปุ่มสลับ ⇒ ต้องเห็นแผงเสมอ (wide มีผลเฉพาะจอคอม) */
+  const [wideRaw, setWide] = useState(true);
+  const wide = wideRaw && !isMobile;
   const reqRef = useRef(0);
 
   const load = useCallback(async () => {
@@ -192,12 +196,18 @@ export default function FactoryTour({ onGoStep }) {
           {tr('เส้นทางเยี่ยมชมหน้างาน')} · {pins.filter(p => !p.is_alt).length} {tr('จุด')} · {tr('ประมาณ')} {mainMin} {tr('นาที')} ·
           {' '}{tr('ทุกจุดชี้กลับประโยคเดียว:')} <b>{tr('"บันทึกครั้งเดียวที่หน้างาน แล้วข้อมูลไหลต่อกันเอง"')}</b>
         </div>
-        {canEdit && (
+        {!isMobile && (
+          <button type="button" className="pg-btn" aria-pressed={wide}
+            onClick={() => { setWide(v => !v); setEdit(false); setPlacing(null); }}>
+            {wide ? tr('แสดงแผงตั้งหมุด') : tr('ขยายผัง (ซ่อนแผงตั้งหมุด)')}
+          </button>
+        )}
+        {canEdit && !wide && (
           <button type="button" className="pg-btn" onClick={() => { setEdit(v => !v); setPlacing(null); }}>
             {edit ? tr('เสร็จ (โหมดนำเสนอ)') : tr('แก้หมุด / ปักหมุด')}
           </button>
         )}
-        {canEdit && edit && <button type="button" className="pg-btn primary" disabled={busy} onClick={addPin}>{tr('+ เพิ่มจุด')}</button>}
+        {canEdit && edit && !wide && <button type="button" className="pg-btn primary" disabled={busy} onClick={addPin}>{tr('+ เพิ่มจุด')}</button>}
       </div>
 
       {err && <NoticeBar tone="bad">{tr('โหลดจุดนำเสนอไม่สำเร็จ')} · {err}</NoticeBar>}
@@ -209,16 +219,17 @@ export default function FactoryTour({ onGoStep }) {
       )}
       {placing && <NoticeBar tone="info">{tr('คลิกบนผังตรงที่จะปักหมุด')} · <button type="button" style={btn('var(--muted)')} onClick={() => setPlacing(null)}>{tr('ยกเลิก')}</button></NoticeBar>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1fr) minmax(300px, 400px)', gap: 12, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile || wide ? '1fr' : 'minmax(0, 1fr) minmax(300px, 400px)', gap: 12, alignItems: 'start' }}>
         <div style={card}>
-          <FactoryMiniMap stateOf={null} height={isMobile ? 320 : 600} overlay={overlay}
+          <FactoryMiniMap stateOf={null} height={isMobile ? 320 : wide ? null : 600} bottomReserve={56} overlay={overlay}
             onMapClick={placing ? onMapClick : undefined} />
           <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>
-            {edit && canEdit ? tr('ลากบอลลูนเพื่อย้าย · กดบอลลูน = เลือกจุด') : tr('กดบอลลูน = ดูว่าจุดนั้นโชว์อะไร · บอลลูนประสีฟ้า = ทางเลือก')}
+            {wide ? tr('โหมดขยายผัง · กด "แสดงแผงตั้งหมุด" เพื่อดูรายละเอียดแต่ละจุด · บอลลูนประสีฟ้า = ทางเลือก')
+              : edit && canEdit ? tr('ลากบอลลูนเพื่อย้าย · กดบอลลูน = เลือกจุด') : tr('กดบอลลูน = ดูว่าจุดนั้นโชว์อะไร · บอลลูนประสีฟ้า = ทางเลือก')}
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {!wide && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {loading && <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>}
           {!loading && !err && !pins.length && (
             <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีจุดนำเสนอ')}{canEdit ? ` — ${tr('กด "แก้หมุด / ปักหมุด" แล้ว "+ เพิ่มจุด"')}` : ''}</div>
@@ -291,7 +302,7 @@ export default function FactoryTour({ onGoStep }) {
               </div>
             );
           })}
-        </div>
+        </div>}
       </div>
     </div>
   );

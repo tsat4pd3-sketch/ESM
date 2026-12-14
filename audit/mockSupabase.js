@@ -1758,6 +1758,37 @@ const RPC_RESULT = {
   wf_preview_step: (a) => (a?.p_step?.assignee?.rule === 'creator_head'
     ? { count: 0, names: [], reason: 'ผังองค์กรยังไม่ได้ตั้งหัวหน้าให้ส่วนงานนี้ — ใบจะค้างที่ขั้นนี้ทุกใบ (ข้อมูลจำลอง)' }
     : { count: 3, names: ['สมชาย (จำลอง)', 'สมหญิง (จำลอง)', 'สมศักดิ์ (จำลอง)'], note: 'ตัวอย่างเมื่อผู้เปิดใบอยู่ส่วนงาน PD1 · ใครกดก่อนก็ได้' }),
+  /* 🏛️ ระบบกรุ๊ป /group-admin (18/12) — super user เห็นการ์ด 📐 แม่แบบกรุ๊ป (ค่าตั้ง Main+DR · ปฏิทินแม่แบบ · ประวัติ)
+     ⚠️ ห้ามถอด: ไม่มีชุดนี้ = me ว่าง ⇒ crashsweep ไม่เคยวาดการ์ดผู้ดูแล/แม่แบบเลย */
+  grp_admin_overview: () => ({
+    me: { su: true, sites: ['site-p4'], my_site: 'site-p4' },
+    supers: [{ profile_id: 'u-su', full_name: 'super (จำลอง)', note: null }],
+    sites: [
+      { id: 'site-tsat', name: 'TSAT', code: 'TSAT', kind: 'company', parent: null, admins: [] },
+      { id: 'site-p4', name: 'Plant 4', code: 'P4', kind: 'plant', parent: 'TSAT', admins: [{ id: 'a1', full_name: 'admin P4 (จำลอง)', starts_on: null, ends_on: null, note: null }] },
+    ],
+  }),
+  grp_site_people: () => ([{ id: 'u-1', full_name: 'สมชาย (จำลอง)' }, { id: 'u-2', full_name: 'สมหญิง (จำลอง)' }]),
+  grp_site_profile: () => ({ can_edit: true, name_th: 'บริษัท ตัวอย่าง จำกัด', name_en: 'Sample Co.,Ltd', short_name: 'P4',
+    tax_id: '', address: '', logo_url: null, logo_mono_url: null }),
+  grp_module_matrix: () => ({ can_license: true, modules: [
+    { key: 'supply', label: 'จัดหา & สโตร์', licensed: true, enabled: true },
+    { key: 'maintenance', label: 'ซ่อมบำรุง & TPM', licensed: true, enabled: false },
+    { key: 'npi', label: 'พัฒนาพาร์ทใหม่', licensed: false, enabled: true },
+  ] }),
+  grp_cfg_template_list: () => ({ db: 'mock', tables: [
+    { table: 'qa_fme_config', why: 'QA', id_col: 'id', perm_key: 'qa:manage',
+      cols: [{ name: 'is_enabled', type: 'boolean' }, { name: 'first_due_min', type: 'integer' }, { name: 'mid_lot_ratio', type: 'numeric' },
+             { name: 'mid_mode', type: 'text' }, { name: 'updated_at', type: 'timestamp with time zone' }],
+      rows: [{ id: 1, scope_node_id: null, is_enabled: true, first_due_min: 20, mid_lot_ratio: 0.5, mid_mode: 'lot', updated_at: null }],
+      overrides: [{ id: '1', sites: ['site-p4'] }] },
+    { table: 'dt_alert_config', why: 'DT', id_col: 'id', perm_key: null, cols: [{ name: 'open_alert_min', type: 'integer' }],
+      rows: [{ id: 1, scope_node_id: null, open_alert_min: 30 }], overrides: [] },
+  ] }),
+  grp_cfg_template_log: () => ([{ id: 1, at: '2026-12-18T02:00:00Z', actor: 'u-su', table_name: 'qa_fme_config', row_id: '1',
+    before: { first_due_min: 20 }, after: { first_due_min: 25 } }]),
+  grp_calendar_template_info: () => ({ template: 'site-p4', plants: [
+    { id: 'site-p4', name: 'Plant 4', days: 42, last: '2026-12-31' }, { id: 'site-p5', name: 'Plant 5', days: 0, last: null }] }),
   fn_energy_open_alerts: ENERGY_OPEN_ALERTS,
   esm_benefits_rollup: BENEFITS_ROLL,
   pm_usage_daily: PM_USAGE_DAILY,

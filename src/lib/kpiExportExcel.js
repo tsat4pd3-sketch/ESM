@@ -18,7 +18,7 @@
  * rows: [{ category, name, formula, scope, commitment, target, monthVals[12] (null=ไม่มีข้อมูล),
  *          summary, summaryLabel, ynVals[12]|null, weight, actionPlan, actionOwner, sectionTag }]
  */
-import { getDocForm, fullCode } from '../utils/docForms';
+import { getDocForm, fullCode, siteCompanyName } from '../utils/docForms';
 
 /* ระดับคะแนนทางการ → สัญลักษณ์/สีบนใบ (1 = ○ Achieve · 0.5 = △ Improvement · 0 = ✗ Miss goal)
    ⚠️ **0.5 เป็นค่า truthy** — เทียบด้วย `=== 1` เสมอ ห้ามเขียน `lv ? 'Y' : 'N'` (เคยเป็นแบบนั้น
@@ -81,7 +81,7 @@ export async function exportKpiExcel({ year, sectionLabel, rows, formCode, note 
     ws.addRow([`KPI Appraisal Form${codeAppraisal ? ` (${codeAppraisal})` : ''} — ${titleTail}`]).font = { bold: true, size: 13 };
     ws.mergeCells('A1:H1');
     // header block ตามฟอร์มจริง — ช่องข้อมูลบุคคลปล่อยว่างให้กรอก (ระบบไม่มีข้อมูลผู้ถือ KPI ห้ามเดา)
-    ws.addRow(['PM CODE :', '', 'Company :', 'TSAT', 'Department :', sectionLabel || '', '', '']);
+    ws.addRow(['PM CODE :', '', 'Company :', siteCompanyName('TSAT', 'short'), 'Department :', sectionLabel || '', '', '']);
     ws.addRow(['Name :', '', 'Position :', '', 'Cost center :', '', '', '']);
     ws.addRow([]);
     const head = ws.addRow(['No', 'KPI Description', 'Commitment', 'Target', 'Result', 'Weight', 'Appraisal', 'Points']);

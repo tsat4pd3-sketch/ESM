@@ -12,6 +12,7 @@ import { supabase } from '../supabaseClient';
 import { inEdition } from '../appEdition';
 import { IS_GROUP } from '../appPlatform';
 import { RP_CONFLICT_GROUP } from './sitePerms.js';
+import { moduleOn, permModuleOn, setModulesOff } from './modules.js';
 
 /** คีย์ upsert ของ role_permissions — ระบบกรุ๊ป (INET) มีชั้นไซต์ (ขั้น E2) ⇒ unique คนละชุด
  *  🔴 ทุกจุดที่ upsert role_permissions ต้องใช้ค่านี้ (ไม่งั้นบน INET = 42P10 ไม่เขียนเลยทั้งก้อน) */
@@ -47,6 +48,9 @@ export async function loadPermissions(forceRefresh = false) {
        (ตัวเดียวกับที่ has_perm ใช้ · จอไม่ต้องรู้เรื่องไซต์ · can()/hasPermission อ่าน Map เดิม)
        อ่านไม่ได้ = คืน cache เดิม เหมือนทางเดิม (ห้ามเขียนทับด้วย Map ว่าง) */
     if (IS_GROUP) {
+      // 🧩 ขั้น E3: โมดูลที่ไซต์นี้ปิด (อ่านไม่ได้ = คงชุดเดิม · ฝั่งฐาน has_perm ยังกันอยู่)
+      const mods = await supabase.rpc('grp_my_modules');
+      if (!mods.error) setModulesOff(mods.data?.off);
       const { data, error } = await supabase.rpc('grp_my_permissions');
       const list = data?.rows;
       if (error || !Array.isArray(list) || list.length === 0) return cache || new Map();
@@ -88,6 +92,9 @@ export async function loadPermissions(forceRefresh = false) {
 
 /** ใช้แบบ sync หลังเรียก loadPermissions() แล้วครั้งหนึ่ง (เช่นตอน bootstrap ของ App) */
 export function hasPermission(permissionKey, role) {
+  /* 🧩 โมดูลที่ไซต์ปิด (ระบบกรุ๊ป · E3) — อยู่ก่อน admin bypass โดยตั้งใจ (ไม่มีใครข้าม · ตรงกับ has_perm ฝั่งฐาน)
+     ระบบเดิม (ไม่ใช่ IS_GROUP) ไม่มีใครตั้งชุดปิด ⇒ คืน true เสมอ = พฤติกรรมเดิม · 📄 src/utils/modules.js */
+  if (!permModuleOn(permissionKey)) return false;
   if (role === 'admin') return true;
   if (!cache) return false; // ยังไม่โหลด → ปิดกั้นไว้ก่อน (fail closed)
   if (cache.get(`${role}:${permissionKey}`) === true) return true;
@@ -107,6 +114,8 @@ export function canAccessPage(path, role) {
      รุ่นเต็ม (ทุก build ยกเว้น NM) `inEdition` คืนจริงเสมอ ⇒ พฤติกรรมเดิมเป๊ะ
      📄 `src/appEdition.js` */
   if (!inEdition(path)) return false;
+  // 🧩 ด่านที่ 0.5 — ไซต์นี้ปิดโมดูลของหน้านี้ไหม (ระบบกรุ๊ป · E3 · ไม่มีใครข้าม เหมือน edition)
+  if (!moduleOn(path)) return false;
   // ⚠️ ตัด query/hash ออกก่อนเสมอ — สิทธิ์ผูกกับ "หน้า" ไม่ใช่แท็บ
   //    ผู้เรียกที่ส่ง deep-link มา (`/qa?tab=ncr`, `/pm?tab=check`) เดิมจะได้ `page:/qa?tab=ncr`
   //    ซึ่งไม่มีวันตรงกับคีย์ใดเลย → คืน false เงียบๆ = ปุ่ม/ลิงก์หายไปทั้งที่ผู้ใช้มีสิทธิ์จริง
@@ -265,6 +274,7 @@ export function isActionSeeded(resource, action) {
  * ⚠️ ใช้กับ "ฟีเจอร์ที่คีย์อาจยังไม่มีในทะเบียน" เท่านั้น — คีย์ที่ seed มานานแล้วใช้ `can()` ตรงๆ
  */
 export function canSeeded(resource, action, role) {
+  if (!permModuleOn(`${resource}:${action}`)) return false;   // 🧩 E3 · ก่อน admin เหมือน hasPermission
   if (role === 'admin') return true;
   return isActionSeeded(resource, action) && can(resource, action, role);
 }
@@ -279,6 +289,7 @@ export function canDelete(resource, fallbackAction, role) {
   /* 🖥️🔴 บัญชีกลางห้ามลบ — ต้องอยู่**ก่อน**ด่าน admin (บัญชี `ADMIN` ก็เป็นบัญชีกลาง
      ⇒ ย้ายบรรทัดนี้ลงไปใต้ admin = บัญชีกลางที่ถือ role admin ลบได้เหมือนเดิม = ด่านเสียเปล่า) */
   if (_sharedAccount) return false;
+  if (!permModuleOn(`${resource}:delete`)) return false;   // 🧩 E3 · ก่อน admin เหมือน hasPermission
   if (role === 'admin') return true;
   return isActionSeeded(resource, 'delete')
     ? can(resource, 'delete', role)

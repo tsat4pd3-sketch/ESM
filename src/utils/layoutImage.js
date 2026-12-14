@@ -86,4 +86,19 @@ export const SHOT_MAX_MB = 0.5;
 export const compressScreenshotImage = (file) =>
   compressToWebp(file, { maxPx: SHOT_MAX_PX, maxMB: SHOT_MAX_MB, quality: 0.85 });
 
+/* ── โลโก้ไซต์บนหัวเอกสาร (ระบบกรุ๊ป E5 · 16/12) ───────────────────────────
+   ⚠️ ห้ามเป็น WebP — โลโก้ถูกฝังลง Excel (exceljs รับแค่ png/jpeg/gif) และ PDF (`addImage(…,'PNG')`)
+   ⇒ คง **PNG** (พื้นใสยังอยู่) · โลโก้บนใบพิมพ์สูงไม่เกิน ~2 ซม. ⇒ 600px เหลือเฟือ · เพดาน 0.2 MB */
+export const LOGO_MAX_PX = 600;
+export const LOGO_MAX_MB = 0.2;
+export async function compressLogoImage(file) {
+  if (file.type === 'image/gif') throw new Error('โลโก้ไม่รับ GIF — ใช้ PNG หรือ JPG');
+  const blob = await imageCompression(file, {
+    maxSizeMB: LOGO_MAX_MB,
+    maxWidthOrHeight: LOGO_MAX_PX,
+    fileType: 'image/png',
+  });
+  return { blob, ext: extOfType(blob.type || 'image/png') };
+}
+
 export default compressLayoutImage;

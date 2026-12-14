@@ -20,6 +20,8 @@ import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import NoticeBar from '../components/NoticeBar';
 import { IS_GROUP } from '../appPlatform';
+import SiteConfigNote from '../components/SiteConfigNote';
+import { saveSiteConfig } from '../utils/siteConfig';
 
 /* 🏭 ระบบกรุ๊ปบน INET ไม่ส่ง Telegram (user 10/12 "ตอนย้าย INET ไม่มีการแจ้ง Telegram")
    ฐาน INET ล้าง token + ปิดห้อง + ถอดสิทธิ์ `set_bot_token` แล้ว (inet/migrations/group/20261210f)
@@ -155,6 +157,7 @@ export default function NotificationConfig() {
   const [editingTpl, setEditingTpl] = useState(null) // event_key being edited
   const [tplDraft, setTplDraft] = useState('')
   const [openMin, setOpenMin] = useState('15')      // เกณฑ์ "เปิดค้างเกินกี่นาทีถึงแจ้ง" (dt_alert_config — DR project)
+  const [openMinVer, setOpenMinVer] = useState(0)   // 🏢 ระบบกรุ๊ป: bump หลังบันทึก ⇒ ป้าย "ค่ามาจากไหน" อ่านใหม่
   // ตัวเลือกผู้รับระดับ "ส่วนงาน / แผนก" — ยึดผังองค์กรเป็นหลัก (กฎ section picker ของโปรเจค)
   // แล้วเติมค่าที่พนักงานกรอกไว้แต่ยังไม่มีในผัง (⚠ นอกผัง) เพื่อไม่ให้เลือกไม่ได้ระหว่างจัดข้อมูล
   const [secOpts, setSecOpts] = useState([])
@@ -204,11 +207,13 @@ export default function NotificationConfig() {
     const n = Math.round(Number(openMin))
     if (!Number.isFinite(n) || n < 1) return toast.error(tr("ใส่จำนวนนาที (อย่างน้อย 1)"))
     setBusy('openmin')
-    const { error } = await supabaseDR.from('dt_alert_config')
-      .upsert({ id: 1, open_alert_min: n, updated_at: new Date().toISOString() })
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js · upsert ด้วย id บน INET = 42P10) · ระบบเดิม = upsert เดิมเป๊ะ
+    const { error } = await saveSiteConfig(supabaseDR, 'dt_alert_config', 1, { open_alert_min: n, updated_at: new Date().toISOString() },
+      () => supabaseDR.from('dt_alert_config').upsert({ id: 1, open_alert_min: n, updated_at: new Date().toISOString() }))
     setBusy(null)
     if (error) return toast.error(error.message)
     setOpenMin(String(n))
+    setOpenMinVer(v => v + 1)
     toast.success(`${tr("ตั้งเกณฑ์แจ้งเตือนเครื่องเปิดค้าง")} = ${n} ${tr("นาที")}`)
   }
 
@@ -393,6 +398,7 @@ export default function NotificationConfig() {
       {/* ── Downtime open-alert threshold ── */}
       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}>{tr('เครื่องเปิดค้าง — เกณฑ์แจ้งเตือน')}</div>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, marginBottom: 26, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <SiteConfigNote client={supabaseDR} table="dt_alert_config" id={1} version={openMinVer} onReset={load} style={{ flexBasis: '100%' }} />
         <div style={{ fontSize: 12.5, color: 'var(--text)' }}>
           {tr("แจ้งเตือนเมื่อ Downtime เปิดค้าง (ยังไม่ปิดรายการ) เกิน")}
         </div>

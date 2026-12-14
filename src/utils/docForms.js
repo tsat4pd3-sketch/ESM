@@ -5,12 +5,57 @@
  * แก้ค่าจากหน้า /doc-forms (สิทธิ์ doc_forms:manage — document_control/manager/admin)
  */
 import { supabase } from '../supabaseClient';
+import { IS_GROUP } from '../appPlatform';
+import { pickDocLogo } from './siteConfig';
 
 let cache = null;       // Map<doc_key, row>
 let scopeCache = null;  // Map<`${doc_key}|${section}`, row> — override รายส่วนงาน
+let siteProfile = null; // 🏢 ระบบกรุ๊ป (E5): ข้อมูลไซต์ของบัตร (ชื่อ/โลโก้) · ระบบเดิม = null เสมอ
+
+/** ข้อมูลไซต์ที่โหลดไว้ (ชื่อไทย/อังกฤษ · ที่อยู่ · เลขภาษี · โลโก้) — ระบบเดิม/ยังไม่โหลด/ไม่มีไซต์ = null */
+export const siteProfileSync = () => siteProfile;
+
+/** 🏢 ชื่อบริษัทบนหัวเอกสาร (ระบบกรุ๊ป ④ · 16/12)
+ *  ระบบเดิม = คืน `legacy` เป๊ะ (ชื่อที่เคยฝังในใบ) · กรุ๊ป = ชื่อของไซต์ (`grp.site_profile`) ช่องว่าง = `legacy`
+ *  lang: 'th' (name_th) · 'en' (name_en) · 'short' (short_name)
+ *  ⚠️ ต้อง `await loadDocForms()` ก่อนพิมพ์ ไม่งั้นไซต์ยังไม่โหลด = ได้ `legacy` */
+export function siteCompanyName(legacy, lang = 'th') {
+  if (!IS_GROUP || !siteProfile) return legacy;
+  const v = lang === 'en' ? siteProfile.name_en : lang === 'short' ? siteProfile.short_name : siteProfile.name_th;
+  return (v && String(v).trim()) || legacy;
+}
+
+/** 🏢 รหัสหน่วยธุรกิจบนเลขที่เอกสาร (ระบบกรุ๊ป · 19/12) — เช่น 'TSAT4' ใน 'TSAT4-PDX 0001/12-26'
+ *  ระบบเดิม = คืน `legacy` เป๊ะ · กรุ๊ป = `grp.site_profile.doc_code` ของไซต์ · ยังไม่ตั้ง = `null`
+ *  🔴 **ห้ามถอยไป `legacy` บนกรุ๊ป** — โรงงานอื่นจะออกเลขขึ้นต้น TSAT4 ชนกับโรงงานเดิม
+ *  ใช้กับป้าย/ค่าตั้งต้นบนจอ · **ออกเลขที่ใบจริงต้องใช้ `siteDocCodeReady()`** (อ่านสดก่อนออกเลข) */
+export function siteDocCode(legacy) {
+  if (!IS_GROUP) return legacy;
+  const v = siteProfile?.doc_code;
+  return (v && String(v).trim()) || null;
+}
+
+/** อ่านรหัสเอกสารของไซต์ "สด" ก่อนออกเลขที่ใบ — ระบบเดิม = `legacy` ทันที (ไม่ยิงอะไร)
+ *  กรุ๊ป: อ่านไม่ได้ / ยังไม่ตั้ง = **throw** พร้อมบอกทางแก้ (ห้ามออกเลขด้วยรหัสเดา) */
+export async function siteDocCodeReady(legacy) {
+  if (!IS_GROUP) return legacy;
+  const { data, error } = await supabase.rpc('grp_site_profile', { p_site: null });
+  if (error) throw new Error(`อ่านข้อมูลไซต์ไม่ได้ จึงออกเลขที่ใบไม่ได้ (${error.message})`);
+  siteProfile = data || null;
+  const code = siteDocCode(legacy);
+  if (!code) throw new Error('ไซต์นี้ยังไม่ได้ตั้งรหัสเอกสาร — ให้ผู้ดูแลไซต์ตั้งที่ /group-admin → 🏢 ข้อมูลไซต์ ก่อนออกเลขที่ใบ');
+  return code;
+}
 
 export async function loadDocForms(force = false) {
   if (cache && !force) return cache;
+  if (IS_GROUP) {
+    // อ่านไม่ได้ = ไม่มีโลโก้ไซต์ (ถอยไปโลโก้ใบ/โค้ด) — หัวกระดาษไม่ใช่เหตุให้พิมพ์ไม่ได้
+    try {
+      const { data, error } = await supabase.rpc('grp_site_profile', { p_site: null });
+      siteProfile = error ? null : (data || null);
+    } catch { siteProfile = null; }
+  }
   try {
     const { data } = await supabase.from('doc_forms').select('*').eq('is_active', true);
     cache = new Map((data || []).map(r => [r.doc_key, r]));
@@ -38,7 +83,8 @@ const merge = (r, fb, sc) => ({
   // ชื่อผู้เซ็นประจำต่อช่อง (มีเฉพาะเมื่อตั้ง scope) — ช่องที่เว้นว่าง = เว้นให้เซ็นสดเหมือนเดิม
   sig_names: Array.isArray(sc?.sig_names) ? sc.sig_names : null,
   footer_note: pick(sc?.footer_note, r?.footer_note, fb.footer_note) ?? '',
-  logo_url: r?.logo_url ?? null,
+  logo_url: pickDocLogo(r, siteProfile?.logo_url),
+  _site: !!r?.scope_node_id,      // ระบบกรุ๊ป: ใบนี้ไซต์ทับไว้ (ระบบเดิม false เสมอ)
   legend: pick(sc?.legend, r?.legend, fb.legend) ?? '',
   issued_by: pick(sc?.issued_by, r?.issued_by) ?? null,
   paper_size: r?.paper_size ?? fb.paper_size ?? null,

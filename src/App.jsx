@@ -58,6 +58,9 @@ import { loadPositions, positionLabel } from './utils/positions';   // ตำแ
 import { roleLabel } from './utils/roleMeta';                       // ป้ายชื่อ role (โหมดจำลองมุมมอง 🎭)
 import { buildProfileMenu } from './utils/profileMenu';
 import { IS_GROUP } from './appPlatform';
+import { moduleOn, moduleInfo, moduleKeyOfPath } from './utils/modules';
+import Page from './components/Page';
+import NoticeBar from './components/NoticeBar';
 import { useGrpAdmin, isGrpAdmin } from './utils/grpAdmin';   // 🏛️ ผู้ดูแลกรุ๊ป (INET เท่านั้น · ระบบเดิม = ไม่ใช่ผู้ดูแลเสมอ)
 import useLang, { langToggleLabel, langToggleTitle } from './utils/useLang';   // 🌐 สลับ ไทย/English — ป้ายโครงหลักผ่าน tr() (utils/i18n.js)             // รายการเมนูโปรไฟล์ — จุดเดียว ใช้ร่วมกับหน้า Home
 import { uploadMyAvatar } from './utils/profileSelf';               // อัปโหลดรูปโปรไฟล์ (ใช้ร่วมกับหน้า Home)
@@ -471,8 +474,24 @@ export function accessSummaryForRole(role) {
 const EMPTY_ARR = Object.freeze([]);
 
 function RoleRoute({ children, path, userRole }) {
-  if (!canAccessPage(path, userRole)) return <Navigate to="/" replace />;
+  if (!canAccessPage(path, userRole)) {
+    /* 🧩 ระบบกรุ๊ป (E3): หน้าของโมดูลที่ไซต์ปิด = บอกตรงๆ ว่าปิดอยู่ ไม่เด้งกลับหน้าแรกเงียบๆ
+       (คนเปิดจากบุ๊กมาร์ก/ลิงก์ในแชทจะงงว่าระบบพัง) · ระบบเดิมไม่มีโมดูลปิด ⇒ ทางเดิมเป๊ะ */
+    const mod = IS_GROUP && !moduleOn(path) ? moduleInfo(moduleKeyOfPath(path)) : null;
+    if (mod) return <ModuleOffNotice mod={mod} />;
+    return <Navigate to="/" replace />;
+  }
   return children;
+}
+
+function ModuleOffNotice({ mod }) {
+  return (
+    <Page width="narrow">
+      <NoticeBar tone="info" icon="🧩">
+        {tr('โมดูล')} <b>{tr(mod.label)}</b> {tr('ปิดอยู่ที่ไซต์ของคุณ · ข้อมูลเดิมยังอยู่ครบ — ติดต่อผู้ดูแลไซต์ถ้าต้องการเปิดใช้')}
+      </NoticeBar>
+    </Page>
+  );
 }
 
 /* ─── ทางผ่านของ route ที่ถูกยุบเป็นแท็บ ───────────────────────────────  2026-09-22

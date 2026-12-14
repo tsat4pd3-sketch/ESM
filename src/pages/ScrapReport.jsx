@@ -31,7 +31,7 @@ import { canDelete } from '../utils/permissions';
 import { usePerms } from '../utils/usePerms';
 import { exportScrapReportExcel } from '../lib/scrapExportExcel';
 import { printScrapReport } from '../lib/scrapPrint';
-import { docFormSync, loadDocForms, fullCode } from '../utils/docForms';
+import { docFormSync, loadDocForms, fullCode, siteDocCode, siteDocCodeReady } from '../utils/docForms';
 import { PULLABLE, statusMeta, effQty, KIND_LABEL } from '../utils/materialRequest';
 import { scrapReportFlow } from '../utils/stepFlow';
 import StepFlow from '../components/StepFlow';
@@ -368,17 +368,20 @@ export default function ScrapReport() {
     /* 🔴 คิวรีล้ม = ห้ามออกเลข (เดิมได้ data=null → เริ่ม 0001 ใหม่ = เลขซ้ำใบที่ออกไปแล้ว · QC 05/10)
        ผู้เรียกจับ throw แล้วไม่บันทึก — เขียนไม่ได้ดีกว่าเขียนเลขที่อาจซ้ำ (หลักเดียวกับ nextProblemDocNo) */
     if (error) throw new Error(`ออกเลขที่ใบไม่สำเร็จ: ${error.message}`);
+    // 🏢 รหัสหน่วยธุรกิจ: ระบบเดิม = 'TSAT4' เป๊ะ · กรุ๊ป = รหัสของไซต์ (ยังไม่ตั้ง = throw ไม่ออกเลข)
+    const code = await siteDocCodeReady('TSAT4');
+    const codeRe = new RegExp(`(?:^|[^A-Z0-9])${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-PDX\\s+(\\d+)`);
     let maxSeq = 0;
-    (data || []).forEach(r => { const m = /TSAT4-PDX\s+(\d+)/.exec(r.doc_no || ''); if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10)); });
+    (data || []).forEach(r => { const m = codeRe.exec(r.doc_no || ''); if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10)); });
     const running = maxSeq + 1;
-    return `TSAT4-PDX ${String(running).padStart(4, '0')}/${ym.slice(4)}-${ym.slice(2, 4)}`;
+    return `${code}-PDX ${String(running).padStart(4, '0')}/${ym.slice(4)}-${ym.slice(2, 4)}`;
   };
 
   /* ── เปิด editor: ใบใหม่ (พร้อม prefill จาก defect_logs) หรือแก้ใบเดิม ── */
   const openNew = () => {
     setEditor({
       report: {
-        id: null, report_date: getWorkDate(), line_name: '', dept: '', section: '', division: 'TSAT4',
+        id: null, report_date: getWorkDate(), line_name: '', dept: '', section: '', division: siteDocCode('TSAT4') || '',
         product_categories: [], storage_location: '', doc_no: '',
         inspector_name: '', requester_name: '', approver_qa_name: '', approver_pd_name: '', approver_gm_name: '',
         sender_name: '', receiver_name: '', status: 'draft',
@@ -570,7 +573,7 @@ export default function ScrapReport() {
     }
     const payload = {
       report_date: report.report_date, line_name: report.line_name, dept: report.dept || null,
-      section: report.section || null, division: report.division || 'TSAT4', other_note: report.other_note || null,
+      section: report.section || null, division: report.division || siteDocCode('TSAT4') || null, other_note: report.other_note || null,
       product_categories: report.product_categories || [], storage_location: report.storage_location || null, doc_no,
       inspector_name: report.inspector_name || null, requester_name: report.requester_name || null,
       approver_qa_name: report.approver_qa_name || null, approver_pd_name: report.approver_pd_name || null,

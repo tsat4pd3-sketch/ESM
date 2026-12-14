@@ -160,6 +160,13 @@ migration `20261008_doc_forms_csv_round2_main.sql` (MAIN · **apply แล้ว
 (ของ `Report.jsx` มี) ⇒ ค่าที่หน้างานพิมพ์ในช่อง 'รายละเอียด'/'เครื่องจักร' ขึ้นต้น `=` `+` `@`
 ถูก Excel **รันเป็นสูตรบนเครื่องคนรับไฟล์** · นี่คือเหตุผลที่ต้องมีทางเดียว ไม่ใช่สำเนา
 
+## 🏢 ระบบกรุ๊ปบน INET (`IS_GROUP`) — ทะเบียนต่อไซต์ (2026-12-15 · ขั้น E5)
+- แถวที่ `scope_node_id` = null = **แม่แบบกรุ๊ป** · ไซต์ (บริษัท/โรงงาน) ทับรายใบทั้งแถว · RLS ให้เห็นแถวเดียวต่อ `doc_key` ⇒ `loadDocForms`/`getDocForm`/`docFormSync` ไม่ต้องรู้เรื่องไซต์
+- 🔴 **เขียน `doc_forms` ต้องผ่าน `saveSiteConfig(supabase, 'doc_forms', doc_key, patch, legacy)`** (`src/utils/siteConfig.js` · ด่าน `siteConfig.test.mjs`) — ระบบเดิม = `legacy()` เป๊ะ
+- 🔴 **โลโก้ = `pickDocLogo()` ที่เดียว** (ใบที่ไซต์ทับ → `grp.site_profile.logo_url` → แม่แบบ) · ใบพิมพ์ยังเขียน `urlToDataUrl(df.logo_url || tsLogoUrl)` เหมือนเดิม ไม่ต้องแก้รายใบ
+- 🔴 **ชื่อบริษัทบนหัวใบ = `siteCompanyName('<ชื่อเดิม>')` ห้ามเขียนชื่อบริษัทลอยๆ** (16/12 · ด่าน `siteCompanyName.test.mjs`) — ระบบเดิมได้ชื่อเดิมเป๊ะ · ระบบกรุ๊ปได้ชื่อไซต์
+- ระบบเดิม (Render/Supabase) ไม่มีคอลัมน์ `scope_node_id` · ไม่เรียก `grp_site_profile` ⇒ ไม่มีอะไรเปลี่ยน · 📄 `docs/modules/group-platform.md` §ขั้น E (E5)
+
 ## 🖼️ โลโก้ในใบพิมพ์ ต้องอ่านจากทะเบียนก่อนเสมอ (2026-10-08)
 
 `urlToDataUrl(docFormSync('<doc_key>', {}).logo_url || tsLogoUrl)` — ทะเบียนชนะ แล้วถอยไปโลโก้ TS
