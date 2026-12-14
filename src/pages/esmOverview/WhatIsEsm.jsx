@@ -6,7 +6,7 @@ import { tr } from '../../utils/i18n';
 import { TSG, TSG_FONT, TSG_FOOT_FONT, SLIDE_W, SLIDE_H, pt, fitFs } from '../../lib/tsgDeckTheme';
 import { SwimlaneSvg, SWIM_VIEW } from './SwimlaneMap';
 import {
-  ESM_TAGLINE, PILLARS, WORKFLOWS, DEPARTMENTS, STORY_FLOWS, SWIM_LOOPS, SWIM_HANDOFFS,
+  ESM_TAGLINE, PILLARS, SWIM_LOOPS, EWF_DECK, DASH_DECK,
 } from './esmStory';
 import tsLogo from '../../assets/tsg/ts-logo-r01.png';
 import titleA from '../../assets/tsg/title-a.jpg';
@@ -18,14 +18,13 @@ import titleD from '../../assets/tsg/title-d.jpg';
    "ใช้เทมเพลท TSG version ที่อัพเดทล่าสุดมาทำเป็นรูปแบบนำเสนอ พาร์ท ESM คืออะไร") ═══════════════════════
    · 1 สไลด์ = SVG viewBox 1333×750 (13.333×7.5 นิ้ว · 1 หน่วย = 1/100 นิ้ว) ⇒ ย่อ/ขยายตามจอได้เป๊ะ เต็มจอได้
      ตำแหน่ง/ขนาด/สีตามสเปค R01 ชุดเดียวกับ PPTX (`src/lib/tsgDeckTheme.js` · `monthlyReviewPptx.js`)
-   · เนื้อหาทุกคำมาจาก `esmStory.js` ที่เดียว (ห้ามแต่งข้อความในไฟล์นี้) · ลำดับสไลด์ = `buildSlides()`
+   · เนื้อหาทุกคำมาจาก `esmStory.js` ที่เดียว (ห้ามแต่งข้อความในไฟล์นี้) · ลำดับสไลด์ = `SLIDES`
    · ลิงก์ไปจอจริงในสไลด์โผล่เฉพาะหน้าที่ผู้ดูเปิดได้ (`canAccessPage`) — ไม่มีสิทธิ์ = ป้ายเฉยๆ
    · คุมด้วยปุ่ม ◀ ▶ · ลูกศรคีย์บอร์ด · เลขสไลด์ · ปุ่มเต็มจอ
    📄 docs/modules/esm-overview.md */
 
 const NS = 'http://www.w3.org/1999/xhtml';
 const STRIP = [titleA, titleB, titleC, titleD];
-const WF_OF_LOOP = Object.fromEntries(SWIM_LOOPS.map(l => [l.key, l.wf]));
 
 /* ── ชิ้นส่วนสไลด์ ─────────────────────────────────────────────────────────────────────── */
 function Fo({ x, y, w, h, style, children }) {
@@ -139,17 +138,17 @@ function PillarsSlide() {
   );
 }
 
-function SwimSlide({ loop, setLoop, goLoop }) {
+function SwimSlide({ loop, setLoop }) {
   /* ผังเต็มความสูงพื้นที่เนื้อหา (ใต้หัวเรื่อง → เหนือ footer) · คอลัมน์ขวา = Loop ทั้ง 5 */
   const h = 570, w = h * SWIM_VIEW.W / SWIM_VIEW.H;
   return (
     <g>
       <Head title={tr("ทำงานยังไง — Workflow แยกตาม Loop")} />
       <rect x={28} y={112} width={w} height={h} fill="none" stroke={TSG.border} strokeWidth={1} />
-      <SwimlaneSvg deck loop={loop} onPickLoop={goLoop} x={28} y={112} width={w} height={h} />
+      <SwimlaneSvg deck loop={loop} onPickLoop={setLoop} x={28} y={112} width={w} height={h} />
       <Fo x={w + 48} y={112} w={1305 - (w + 48)} h={575}>
         <div style={{ fontSize: pt(11), color: TSG.ink, marginBottom: 8, lineHeight: 1.4 }}>
-          {tr('1 กล่อง = 1 งาน · เส้นทึบ = เส้นหลัก · เส้นประ = ทางแยก/แจ้งเตือน/ย้อนกลับ · กดกล่อง = ไปขั้นตอนของ Loop นั้น')}
+          {tr('1 กล่อง = 1 งาน · เส้นทึบ = เส้นหลัก · เส้นประ = ทางแยก/แจ้งเตือน/ย้อนกลับ · กดกล่องหรือรายการด้านขวา = ไฮไลต์ Loop นั้น')}
         </div>
         {[{ key: null, name: 'ภาพกว้าง', sub: 'ทุก Loop' }, ...SWIM_LOOPS].map(l => {
           const on = loop === l.key;
@@ -162,13 +161,6 @@ function SwimSlide({ loop, setLoop, goLoop }) {
                 <div style={{ fontSize: pt(15), fontWeight: 700, color: TSG.green }}>{tr(l.name)}</div>
                 <div style={{ fontSize: pt(11), color: TSG.ink }}>{tr(l.sub)}</div>
               </div>
-              {l.wf && (
-                <span onClick={(e) => { e.stopPropagation(); goLoop(l.key); }} role="button" tabIndex={0}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); goLoop(l.key); } }}
-                  style={{ fontSize: pt(11), fontWeight: 700, color: TSG.white, background: TSG.orange, padding: '2px 8px', whiteSpace: 'nowrap' }}>
-                  {tr('ขั้นตอน')} ›
-                </span>
-              )}
             </div>
           );
         })}
@@ -177,167 +169,102 @@ function SwimSlide({ loop, setLoop, goLoop }) {
   );
 }
 
-function HandoffSlide({ role }) {
-  const COLS = [{ w: 56, t: '#' }, { w: 352, t: 'จาก' }, { w: 352, t: 'ส่งต่อให้' }, { w: 453, t: 'เกิดอะไรขึ้น' }];
-  const rowH = 58;
-  let x = 60;
-  const xs = COLS.map(c => { const v = x; x += c.w; return v; });
+/* 4 ขั้นเรียงซ้าย→ขวา มีลูกศรส้มคั่น (ใช้ทั้งสไลด์ e-Workflow และ Dashboard) */
+function StepRow({ steps, y, h }) {
+  const n = steps.length, gap = 30, sw = (1213 - (n - 1) * gap) / n;
   return (
     <g>
-      <Head title={tr("จุดที่ Loop ส่งงานต่อกัน")} sub={`${SWIM_HANDOFFS.length} ${tr('จุด — บันทึกที่ต้นทาง แล้วปลายทางได้งานเอง')}`} />
-      <rect x={60} y={170} width={1213} height={46} fill={TSG.greenDark} />
-      {COLS.map((c, i) => (
-        <Fo key={c.t} x={xs[i] + 10} y={170} w={c.w - 20} h={46} style={{ display: 'flex', alignItems: 'center', fontSize: pt(15), fontWeight: 700, color: TSG.white }}>{tr(c.t)}</Fo>
-      ))}
-      {SWIM_HANDOFFS.map((hf, r) => {
-        const y = 216 + r * rowH;
+      {steps.map((st, i) => {
+        const x = 60 + i * (sw + gap);
         return (
-          <g key={r}>
-            <rect x={60} y={y} width={1213} height={rowH} fill={r % 2 ? TSG.tint : TSG.white} />
-            <line x1={60} y1={y + rowH} x2={1273} y2={y + rowH} stroke={TSG.border} strokeWidth={0.75} />
-            <Fo x={xs[0]} y={y} w={COLS[0].w} h={rowH} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: pt(15), fontWeight: 700, color: TSG.orange }}>{r + 1}</Fo>
-            {[hf.a, hf.b].map((side, k) => (
-              <Fo key={k} x={xs[k + 1] + 10} y={y} w={COLS[k + 1].w - 20} h={rowH} style={{ display: 'flex', alignItems: 'center', fontSize: pt(13), lineHeight: 1.3 }}>
-                {canAccessPage(side[1].split('?')[0], role)
-                  ? <Link to={side[1]} style={{ color: TSG.green, fontWeight: 700, textDecoration: 'none' }}>{tr(side[0])} ↗</Link>
-                  : <span style={{ color: TSG.green, fontWeight: 700 }}>{tr(side[0])}</span>}
-              </Fo>
-            ))}
-            <Fo x={xs[3] + 10} y={y} w={COLS[3].w - 20} h={rowH} style={{ display: 'flex', alignItems: 'center', fontSize: pt(13), lineHeight: 1.3 }}>{tr(hf.why)}</Fo>
-          </g>
-        );
-      })}
-    </g>
-  );
-}
-
-function WorkflowSlide({ wf }) {
-  const cw = (1213 - 3 * 20) / 4, ch = 236;
-  return (
-    <g>
-      <Head title={tr(wf.title)} sub={tr(wf.sub)} />
-      {wf.steps.map((s, i) => {
-        const x = 60 + (i % 4) * (cw + 20), y = 165 + Math.floor(i / 4) * (ch + 18);
-        const hand = s.xs.length > 0;
-        return (
-          <g key={s.h}>
-            <rect x={x} y={y} width={cw} height={ch} fill={TSG.white} stroke={TSG.greenDark} strokeWidth={1} />
-            <rect x={x} y={y} width={cw} height={6} fill={hand ? TSG.orange : TSG.green} />
-            <Fo x={x + 14} y={y + 14} w={cw - 28} h={ch - 22}>
+          <g key={st.h}>
+            <rect x={x} y={y} width={sw} height={h} fill={i % 2 ? TSG.tint : TSG.white} stroke={TSG.border} strokeWidth={1} />
+            <rect x={x} y={y} width={sw} height={6} fill={TSG.orange} />
+            <Fo x={x + 14} y={y + 16} w={sw - 28} h={h - 24}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                <span style={{ fontSize: pt(22), fontWeight: 700, color: TSG.orange }}>{String(i + 1).padStart(2, '0')}</span>
-                <span style={{ fontSize: pt(15), fontWeight: 700, color: TSG.green, lineHeight: 1.3 }}>{tr(s.h)}</span>
+                <span style={{ fontSize: pt(22), fontWeight: 700, color: TSG.orange, lineHeight: 1 }}>{i + 1}</span>
+                <span style={{ fontSize: pt(16), fontWeight: 700, color: TSG.green, lineHeight: 1.3 }}>{tr(st.h)}</span>
               </div>
-              <div style={{ fontSize: pt(11), fontStyle: 'italic', margin: '4px 0 8px' }}>{tr('จอ')}: {tr(s.page)}</div>
-              {s.bullets.map(b => <div key={b} style={{ fontSize: pt(12.5), lineHeight: 1.45, marginBottom: 6 }}>• {tr(b)}</div>)}
+              <div style={{ fontSize: pt(15), lineHeight: 1.5, marginTop: 10 }}>{tr(st.t)}</div>
             </Fo>
+            {i < n - 1 && <path d={`M${x + sw + 8},${y + h / 2 - 12} l14,12 l-14,12 z`} fill={TSG.orange} />}
           </g>
         );
       })}
-      <Fo x={60} y={668} w={1213} h={24} style={{ fontSize: pt(11), color: TSG.ink }}>
-        <span style={{ display: 'inline-block', width: 22, height: 6, background: TSG.orange, verticalAlign: 'middle', marginRight: 8 }} />
-        {tr('ขอบบนส้ม = ขั้นที่ส่งข้อมูลไปโมดูลอื่น')}
+    </g>
+  );
+}
+/* กล่อง "ระบบคุมให้" + ลิงก์ไปจอจริง */
+function GuardBox({ y, h, guards, pages, role }) {
+  return (
+    <g>
+      <rect x={60} y={y} width={1213} height={h} fill={TSG.white} stroke={TSG.greenDark} strokeWidth={1} />
+      <rect x={60} y={y} width={8} height={h} fill={TSG.green} />
+      <Fo x={84} y={y + 12} w={1175} h={h - 20}>
+        <div style={{ fontSize: pt(15), fontWeight: 700, color: TSG.green, marginBottom: 6 }}>{tr('ระบบคุมให้')}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 28, rowGap: 4 }}>
+          {guards.map(g => (
+            <div key={g} style={{ display: 'flex', gap: 8, fontSize: pt(13), lineHeight: 1.4 }}>
+              <span style={{ color: TSG.green, fontWeight: 700 }}>✓</span><span>{tr(g)}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: 6 }}>{pages.map(pg => <PageLink key={pg.to} to={pg.to} label={pg.label} role={role} size={pt(12)} />)}</div>
       </Fo>
     </g>
   );
 }
 
-function StorySlide({ role }) {
-  const n = 6, gap = 26, sw = (1213 - (n - 1) * gap) / n;
+function EwfSlide({ role }) {
   return (
     <g>
-      <Head title={tr("เหตุการณ์เดียวที่หน้างาน วิ่งผ่านทุกแผนกเอง")} />
-      {STORY_FLOWS.map((f, fi) => {
-        const y0 = 130 + fi * 245;
-        return (
-          <g key={f.key}>
-            <HeadlineBox x={60} y={y0} w={360} h={48} text={`${fi + 1}. ${tr(f.title)}`} />
-            {f.steps.map((s, i) => {
-              const [head, tail] = s.split(' — ');
-              const x = 60 + i * (sw + gap), y = y0 + 64;
-              return (
-                <g key={s}>
-                  <rect x={x} y={y} width={sw} height={168} fill={i % 2 ? TSG.tint : TSG.white} stroke={TSG.border} strokeWidth={1} />
-                  <Fo x={x + 12} y={y + 12} w={sw - 24} h={150}>
-                    <div style={{ fontSize: pt(22), fontWeight: 700, color: TSG.orange, lineHeight: 1 }}>{i + 1}</div>
-                    <div style={{ fontSize: pt(14), fontWeight: 700, color: TSG.green, lineHeight: 1.3, margin: '6px 0 4px' }}>{tr(head)}</div>
-                    {tail && <div style={{ fontSize: pt(12), lineHeight: 1.35 }}>{tr(tail)}</div>}
-                  </Fo>
-                  {i < n - 1 && <path d={`M${x + sw + 6},${y + 72} l14,12 l-14,12 z`} fill={TSG.orange} />}
-                </g>
-              );
-            })}
-          </g>
-        );
-      })}
-      <Fo x={60} y={628} w={1213} h={58} style={{ fontSize: pt(13), lineHeight: 1.4 }}>
-        {tr('เลขใบผลิตเดียว สอบกลับได้ทั้งเส้น: ไลน์ไหน กะไหน ใครทำ เครื่องหยุดกี่ครั้ง ของเสีย การซ่อม จนถึงบรรทัด PFMEA ที่เกี่ยวข้อง')}
-        {' '}<PageLink to="/order-trace" label="สอบกลับ Order (Trace)" role={role} size={pt(12)} />
-      </Fo>
+      <Head title={tr(EWF_DECK.title)} sub={tr(EWF_DECK.sub)} />
+      <StepRow steps={EWF_DECK.steps} y={180} h={230} />
+      <GuardBox y={440} h={200} guards={EWF_DECK.guards} pages={EWF_DECK.pages} role={role} />
     </g>
   );
 }
 
-function DeptSlide({ depts, part, parts, role }) {
-  const n = depts.length, gap = 16, cw = (1213 - (n - 1) * gap) / n;
+function DashSlide({ role }) {
+  const g = DASH_DECK.groups, gap = 20, cw = (1213 - (g.length - 1) * gap) / g.length;
+  const flow = DASH_DECK.steps.map(st => `${tr(st.h)} (${tr(st.t)})`).join('  →  ');
   return (
     <g>
-      <Head title={`${tr('แผนกไหนใช้อะไร')}${parts > 1 ? ` (${part}/${parts})` : ''}`} sub={`${DEPARTMENTS.length} ${tr('แผนกในระบบเดียว — แต่ละคนเห็นเฉพาะจอของตัวเอง')}`} />
-      {depts.map((d, i) => {
+      <Head title={tr(DASH_DECK.title)} sub={tr(DASH_DECK.sub)} />
+      <HeadlineBox x={60} y={162} w={1213} h={48} text={flow} />
+      {g.map((grp, i) => {
         const x = 60 + i * (cw + gap);
         return (
-          <g key={d.key}>
-            <rect x={x} y={160} width={cw} height={522} fill={TSG.white} stroke={TSG.greenDark} strokeWidth={1} />
-            <rect x={x} y={160} width={cw} height={6} fill={TSG.orange} />
-            <Fo x={x + 12} y={174} w={cw - 24} h={502}>
-              <div style={{ fontSize: pt(15), fontWeight: 700, color: TSG.green, lineHeight: 1.25 }}>{tr(d.name)}</div>
-              <div style={{ fontSize: pt(11), fontWeight: 700, color: TSG.orange, lineHeight: 1.35, margin: '4px 0 8px' }}>{tr(d.tag)}</div>
-              {d.can.map(c => <div key={c} style={{ fontSize: pt(11), lineHeight: 1.38, marginBottom: 4 }}>• {tr(c)}</div>)}
-              <div style={{ borderTop: `1px dashed ${TSG.border}`, margin: '8px 0 4px', paddingTop: 6, fontSize: pt(11), fontWeight: 700, color: TSG.greenDark }}>{tr('เชื่อมกับแผนก')}</div>
-              {d.links.map(l => <div key={l} style={{ fontSize: pt(11), lineHeight: 1.35, marginBottom: 3 }}>↔ {tr(l)}</div>)}
-              <div style={{ marginTop: 6 }}>{d.pages.map(p => <PageLink key={p.to + p.label} to={p.to} label={p.label} role={role} size={pt(10.5)} />)}</div>
+          <g key={grp.h}>
+            <rect x={x} y={226} width={cw} height={236} fill={TSG.white} stroke={TSG.greenDark} strokeWidth={1} />
+            <rect x={x} y={226} width={cw} height={6} fill={TSG.orange} />
+            <Fo x={x + 16} y={242} w={cw - 32} h={214}>
+              <div style={{ fontSize: pt(16), fontWeight: 700, color: TSG.green, marginBottom: 10 }}>{tr(grp.h)}</div>
+              {grp.items.map(t => <div key={t} style={{ fontSize: pt(13), lineHeight: 1.45, marginBottom: 6 }}>• {tr(t)}</div>)}
             </Fo>
           </g>
         );
       })}
+      <GuardBox y={482} h={192} guards={DASH_DECK.guards} pages={DASH_DECK.pages} role={role} />
     </g>
   );
 }
 
-function ClosingSlide() {
-  const t = 'Before We Build Parts, We Build People';
-  return <Fo x={90} y={304} w={1154} h={71} style={{ textAlign: 'center', fontSize: fitFs(t, 1110, pt(36), 24), fontWeight: 700, color: TSG.green, whiteSpace: 'nowrap', lineHeight: 1.3 }}>{t}</Fo>;
-}
-
-/* ลำดับสไลด์ — key ใช้กับวาระ (agenda) และการกระโดดจากผัง Loop */
-function buildSlides() {
-  const wfSlides = SWIM_LOOPS.map(l => ({ key: `wf:${l.wf}`, kind: 'content', wf: WORKFLOWS[l.wf], label: l.name })).filter(s => s.wf);
-  /* แผนกละคอลัมน์ ≤ 4 คอลัมน์ต่อสไลด์ (5 คอลัมน์ล้นกรอบ — ฟอนต์ห้ามต่ำกว่า 11pt) */
-  const nDept = Math.ceil(DEPARTMENTS.length / 4);
-  const deptSlides = Array.from({ length: nDept }, (_, k) => {
-    const a = Math.round(k * DEPARTMENTS.length / nDept), b = Math.round((k + 1) * DEPARTMENTS.length / nDept);
-    return { key: `dept${k + 1}`, kind: 'content', depts: DEPARTMENTS.slice(a, b), part: k + 1, parts: nDept };
-  });
-  return [
-    { key: 'cover', kind: 'cover' },
-    { key: 'agenda', kind: 'content' },
-    { key: 'what', kind: 'content' },
-    { key: 'swim', kind: 'content' },
-    { key: 'handoff', kind: 'content' },
-    ...wfSlides,
-    { key: 'story', kind: 'content' },
-    ...deptSlides,
-    { key: 'closing', kind: 'closing' },
-  ];
-}
-const SLIDES = buildSlides();
+/* ลำดับสไลด์ (14/12 · คำสั่ง user "เนื้อหาเยอะไป อยากให้จบ 4-5 หน้า ไม่รวมปก/วาระ · ตัดหน้าสุดท้าย")
+   เนื้อหา 4 หน้า = 4 เสา · Workflow แยกตาม Loop · e-Workflow · Dashboard Customize */
+const SLIDES = [
+  { key: 'cover', kind: 'cover' },
+  { key: 'agenda', kind: 'content' },
+  { key: 'what', kind: 'content', label: 'ESM คืออะไร' },
+  { key: 'swim', kind: 'content', label: 'Workflow แยกตาม Loop' },
+  { key: 'ewf', kind: 'content', label: 'e-Workflow' },
+  { key: 'dash', kind: 'content', label: 'Dashboard Customize' },
+];
 const AGENDA = [
   { label: 'ESM คืออะไร', sub: '4 เสาของระบบ', to: 'what' },
   { label: 'ทำงานยังไง — Workflow แยกตาม Loop', sub: '6 แผนก 5 Loop บนผังเดียว', to: 'swim' },
-  { label: 'จุดที่ Loop ส่งงานต่อกัน', to: 'handoff' },
-  { label: 'ขั้นตอนของแต่ละ Loop', sub: SWIM_LOOPS.map(l => l.name.replace('Loop ', '')).join(' · '), to: SLIDES.find(s => s.key.startsWith('wf:'))?.key },
-  { label: 'เหตุการณ์เดียวที่หน้างาน วิ่งผ่านทุกแผนกเอง', to: 'story' },
-  { label: 'แผนกไหนใช้อะไร', sub: `${DEPARTMENTS.length} แผนก`, to: 'dept1' },
+  { label: 'e-Workflow', sub: 'ใบงานออนไลน์ที่หน่วยงานสร้างเอง', to: 'ewf' },
+  { label: 'Dashboard Customize', sub: 'สร้างแดชบอร์ดเองแบบลากวาง', to: 'dash' },
 ];
 
 export default function WhatIsEsm() {
@@ -352,7 +279,6 @@ export default function WhatIsEsm() {
     const i = typeof keyOrIdx === 'number' ? keyOrIdx : SLIDES.findIndex(s => s.key === keyOrIdx);
     if (i >= 0) setIdx(Math.max(0, Math.min(last, i)));
   }, [last]);
-  const goLoop = useCallback((loopKey) => { setLoop(loopKey); go(`wf:${WF_OF_LOOP[loopKey]}`); }, [go]);
 
   /* คีย์บอร์ด: → / PageDown / Space = ถัดไป · ← / PageUp = ก่อนหน้า · Home / End (ข้ามเมื่อพิมพ์อยู่ในช่องกรอก) */
   useEffect(() => {
@@ -384,14 +310,10 @@ export default function WhatIsEsm() {
       case 'cover': return <CoverSlide />;
       case 'agenda': return <AgendaSlide items={AGENDA} go={go} />;
       case 'what': return <PillarsSlide />;
-      case 'swim': return <SwimSlide loop={loop} setLoop={setLoop} goLoop={goLoop} />;
-      case 'handoff': return <HandoffSlide role={role} />;
-      case 'story': return <StorySlide role={role} />;
-      case 'closing': return <ClosingSlide />;
-      default:
-        if (s.wf) return <WorkflowSlide wf={s.wf} />;
-        if (s.depts) return <DeptSlide depts={s.depts} part={s.part} parts={s.parts} role={role} />;
-        return null;
+      case 'swim': return <SwimSlide loop={loop} setLoop={setLoop} />;
+      case 'ewf': return <EwfSlide role={role} />;
+      case 'dash': return <DashSlide role={role} />;
+      default: return null;
     }
   })();
 
@@ -407,7 +329,6 @@ export default function WhatIsEsm() {
         <rect x={0} y={0} width={SLIDE_W} height={SLIDE_H} fill={TSG.white} />
         {body}
         {s.kind === 'content' && <Footer n={idx + 1} />}
-        {s.kind === 'closing' && <Footer n={null} />}
       </svg>
       <div data-theme={fs ? 'light' : undefined}
         style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center', padding: fs ? '6px 0 10px' : 0 }}>
