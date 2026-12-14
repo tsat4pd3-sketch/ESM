@@ -15,6 +15,7 @@ import { SHIFT_OPTIONS, ALL } from '../../utils/filterLabels';
 import { urlParam, urlPick } from '../../utils/urlInit';
 import NoticeBar from '../../components/NoticeBar';
 import { tr as trI18n } from '../../utils/i18n';
+import { usePageTools } from '../../components/Page';   // 🧰 11/12 CSV/PDF → Tool Bar ขวาบน
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 
 /* โลโก้สำหรับฝังในใบพิมพ์ — cache ต่อ "url" ไม่ใช่ตัวเดียวตายตัว (QC audit 08/10)
@@ -124,9 +125,15 @@ export function downloadCSV(docKey, filename, headers, rows) {
   downloadCsvDoc(docKey, filename, csvText(headers, rows));
 }
 
+/* 🧰 11/12 (โน้ต smf01 09/12 "Tool Bar ขวาบนทั้งระบบ" · UI §6.8.1) — ปุ่ม CSV/PDF ระดับแท็บขึ้น Tool Bar ขวาบนของหน้า
+   เมื่อหัวเพจมี Tool Bar (`usePageTools` คืน true) แล้ว**ไม่วาดในแถบกรองซ้ำ** · ไม่มี Tool Bar (มือถือนอกหมวด) = ปุ่มเดิมเป๊ะ
+   · แก้ที่ของกลางนี้ที่เดียว ทุกแท็บของ /report + /skills-report ได้ด้วยกัน (UI §0.1) · PDF = `export` · CSV = `export-csv` (ต่อท้าย)
+   · ไม่มีสิทธิ์ export = ไม่ลงทะเบียนปุ่ม (ส่งลิสต์ว่าง) — hook ต้องเรียกก่อน early return */
 export function CsvBtn({ onClick, style = {} }) {
   const { role } = useContext(UserContext);
-  if (!can('report', 'export', role)) return null;
+  const allowed = can('report', 'export', role);
+  const hosted = usePageTools(allowed ? [{ key: 'export-csv', glyph: '📄', label: 'Export CSV', onClick }] : []);
+  if (!allowed || hosted) return null;
   return (
     <button onClick={onClick} style={{
       padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
@@ -135,6 +142,22 @@ export function CsvBtn({ onClick, style = {} }) {
       ...style,
     }}>
       CSV
+    </button>
+  );
+}
+
+/** ปุ่ม PDF/พิมพ์ ระดับแท็บ (แถบกรอง) — กฎเดียวกับ `CsvBtn` · หน้าเช็ค `canExport` เองก่อนวาดเหมือนเดิม
+ *  ปุ่มที่ผูกกับใบบนจอ (หัวการ์ดใบฟอร์ม) ไม่ใช้ตัวนี้ — อยู่ที่เดิม (UI §6.8.1 "ปุ่มที่ผูกกับแถว/ฟอร์ม") */
+export function PdfBtn({ onClick, disabled = false, label = 'PDF', toolLabel = 'Export PDF', title, tone = 'blue', children }) {
+  const hosted = usePageTools([{ key: 'export', label: toolLabel, onClick, disabled, why: title }]);
+  if (hosted) return null;
+  return (
+    <button onClick={onClick} disabled={disabled} title={title} style={{
+      padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer',
+      background: `var(--${tone}-dim)`, color: `var(--${tone})`, border: `1px solid var(--${tone}-line)`,
+      display: 'flex', alignItems: 'center', gap: 5, opacity: disabled ? 0.5 : 1,
+    }}>
+      {children ?? label}
     </button>
   );
 }

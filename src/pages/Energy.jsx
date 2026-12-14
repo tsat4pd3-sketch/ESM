@@ -385,20 +385,24 @@ export default function Energy() {
   ), [points, countedQty, month, prevMonth]);
   const contribRows = contrib.rows.filter(r => r.delta !== 0).slice(0, 10);
 
-  /** สัดส่วนการใช้รายจุด 6 เดือนล่าสุด — เห็นโครงสร้างเปลี่ยน ไม่ใช่แค่ยอดรวมเปลี่ยน */
+  /** สัดส่วนการใช้รายจุด 6 เดือนล่าสุด — เห็นโครงสร้างเปลี่ยน ไม่ใช่แค่ยอดรวมเปลี่ยน
+      🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): จัดอันดับ "จุดใหญ่ 6 อันดับ" ด้วย
+         **6 เดือนเดียวกับที่กราฟ/ตารางโชว์** — เดิมจัดอันดับด้วย 12 เดือน (`months`) แต่วาด 6 เดือน
+         ⇒ จุดที่ใช้มากเมื่อ 7–12 เดือนก่อนแต่เลิกใช้แล้ว ยังแย่งที่ในกราฟ ขณะที่จุดใหญ่ของช่วงที่เห็นหลุด */
+  const months6 = useMemo(() => months.slice(-6), [months]);
   const compPts = useMemo(() => {
     const tot = {};
     for (const p of points) {
-      const s = months.reduce((a, mk) => a + Number(countedQty[mk]?.get(keyOf(p)) || 0), 0);
+      const s = months6.reduce((a, mk) => a + Number(countedQty[mk]?.get(keyOf(p)) || 0), 0);
       if (s > 0) tot[keyOf(p)] = { p, s };
     }
     return Object.values(tot).sort((a, b) => b.s - a.s).slice(0, 6).map(x => x.p);
-  }, [points, months, countedQty]);
-  const compData = useMemo(() => months.slice(-6).map(mk => {
+  }, [points, months6, countedQty]);
+  const compData = useMemo(() => months6.map(mk => {
     const d = { label: monthLabel(mk).replace(/ 25/, ' ') };
     compPts.forEach(p => { d[p.name] = countedQty[mk]?.get(keyOf(p)) ?? 0; });
     return d;
-  }), [months, countedQty, compPts]);
+  }), [months6, countedQty, compPts]);
 
   const Kpi = ({ label, value, sub, tone, warn }) => (
     <div style={{ ...card, flex: '1 1 190px', minWidth: 170, borderColor: warn ? 'var(--amber)' : 'var(--border)' }}>
@@ -800,12 +804,13 @@ export default function Energy() {
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
                 <thead><tr>
                   <th style={th}>{tr('จุด')}</th>
-                  {months.slice(-6).map(mk => <th key={mk} style={{ ...th, textAlign: 'right' }}>{monthLabel(mk).replace(/ 25/, ' ')}</th>)}
+                  {months6.map(mk => <th key={mk} style={{ ...th, textAlign: 'right' }}>{monthLabel(mk).replace(/ 25/, ' ')}</th>)}
                   <th style={{ ...th, textAlign: 'right' }}>{tr('เทียบเดือนก่อน')}</th>
                 </tr></thead>
                 <tbody>
                   {/* ตารางนี้โชว์เฉพาะจุดที่มีข้อมูล → ต้องคิด depth ใหม่ด้วย (แม่ที่ไม่มีข้อมูลไม่อยู่ในตาราง) */}
-                  {withDepth(points.filter(p => months.some(mk => (byMonth[mk] || {})[keyOf(p)]?.qty != null))).map(p => {
+                  {/* 09/12: จุดที่มีข้อมูล "ใน 6 เดือนที่ตารางโชว์" — เดิมเช็ค 12 เดือน ⇒ มีแถว "—" ทั้งแถว */}
+                  {withDepth(points.filter(p => months6.some(mk => (byMonth[mk] || {})[keyOf(p)]?.qty != null))).map(p => {
                     const d = deltaPct(byKey[keyOf(p)]?.qty, prevByKey[keyOf(p)]?.qty);
                     return (
                       <tr key={keyOf(p)}>
@@ -816,7 +821,7 @@ export default function Energy() {
                           {meteredSet.has(keyOf(p)) && <span title={tr('มีมิเตอร์')} style={{ marginLeft: 5, fontSize: 11, color: GOOD }}>🔌</span>}
                         </td>
                         {/* ค่าที่ถูกนับรวมไว้ที่ไลน์แม่แล้ว = ยังต้องเห็น (เป็นข้อมูลจริง) แต่ต้องรู้ว่าไม่ได้บวกเข้ายอดรวม */}
-                        {months.slice(-6).map(mk => {
+                        {months6.map(mk => {
                           const v = (byMonth[mk] || {})[keyOf(p)]?.qty;
                           const inParent = v != null && !countedQty[mk]?.has(keyOf(p));
                           return (

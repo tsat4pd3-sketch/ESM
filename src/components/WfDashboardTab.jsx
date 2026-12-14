@@ -45,7 +45,7 @@ import ParetoChart from './ParetoChart';
 import LineScopeSelect from './LineScopeSelect';
 import { useProductionLinesState } from '../utils/useProductionLines';
 import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
-import { oeeByLine, dtPareto, fmtMin, DT_CATS } from '../utils/wfDashProd';
+import { oeeByLine, dtPareto, fmtMin, DT_CATS, inCardLines } from '../utils/wfDashProd';
 import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, CALC_OPS, sourceOf, chartsFor, normalizeCustom,
   customAggregate, customParetoRows, fmtCustom, needsCustomDefects, needsCustomKpi, customSensorKinds, calcMeasuresOf, calcText,
   drillTable, isProdSrc } from '../utils/wfDashCustom';
@@ -414,8 +414,13 @@ function CardBody({ c, ctx }) {
     }
     case 'dt_pareto': {
       if (ctx.prodErr) return null;
-      const sessionLine = new Map(ctx.sessions.map(x => [x.id, x.line_name]));
-      const r = dtPareto(ctx.downtimes, sessionLine, c, ctx.prodAt || null);
+      /* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — ชุดกะเดียวกับการ์ด OEE: เฉพาะกะที่ปิดแล้ว (มีค่า OEE ที่บันทึก)
+         เดิมพาเรโตนับ downtime ของกะที่ยังเปิดด้วย ⇒ 2 การ์ดในช่วง/ไลน์เดียวกันครอบคนละชุดกะ · กะที่ยังไม่ปิดเขียนบอกจำนวน */
+      const closedSess = ctx.sessions.filter(x => x.oee != null);
+      const closedIds = new Set(closedSess.map(x => x.id));
+      const sessionLine = new Map(closedSess.map(x => [x.id, x.line_name]));
+      const notClosed = ctx.sessions.filter(x => x.oee == null && inCardLines(c, x.line_name)).length;
+      const r = dtPareto(ctx.downtimes.filter(d => closedIds.has(d.session_id)), sessionLine, c, ctx.prodAt || null);
       return (
         <div>
           <div style={big}>{fmtMin(r.totalMin)} <span style={muted}>{tr('จาก')} {r.count} {tr('ใบ')} · {tr(DT_CATS.find(x => x.key === (c.dtCat || 'all'))?.label || '')}</span></div>
@@ -424,6 +429,7 @@ function CardBody({ c, ctx }) {
             : <div style={{ ...muted, padding: '8px 0' }}>{tr('ไม่มี downtime ในช่วงนี้')}</div>}
           <div style={{ ...muted, marginTop: 4 }}>
             {tr('นาทีที่เครื่องหยุดเต็ม (ไม่หักเวลาพัก)')}
+            {notClosed > 0 ? ` · ${tr('กะที่ยังไม่ปิด')} ${notClosed} ${tr('กะ ยังไม่นับ')}` : ''}
             {r.open > 0 ? ` · ${tr('ใบที่ยังไม่ปิด')} ${r.open} ${tr('ใบ นับถึงตอนโหลด')}` : ''}
             {r.unknownCat > 0 ? ` · ${tr('ไม่ทราบหมวด')} ${r.unknownCat} ${tr('ใบ ไม่ถูกนับ')}` : ''}
             {r.stats.noMachine > 0 ? ` · ${tr('ชี้เป้าไม่ได้ (ไม่ระบุประเภทและเครื่อง)')} ${r.stats.noMachine} ${tr('ใบ')}` : ''}
@@ -1050,7 +1056,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   const { role, fullName } = useContext(UserContext);
   const isMobile = useIsMobile();
   const sections = useOrgSections();
-  const range = useTimeRange({ defaultDays: 30, finest: 'day' });
+  const range = useTimeRange({ finest: 'day' });
   const [sp] = useSearchParams();
   const merge = useMergeParams();
   const dashId = sp.get('dash') || '';
@@ -1124,7 +1130,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   return (
     <div>
       <TimeRangeBar scale={range.scale} from={range.from} to={range.to} today={range.today} finest="day"
-        onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onPreset={range.setPreset} onView={range.setView}
+        onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onView={range.setView}
         onReload={() => setReload(x => x + 1)} loading={data.loading || prod.loading || kpi.loading} style={{ marginBottom: 12 }}>
         {!editing && (
           <select value={cur?.id || ''} onChange={e => merge({ dash: e.target.value || null })} style={{ ...inp, width: 'auto', minWidth: 200 }} aria-label={tr('เลือกแดชบอร์ด')}>

@@ -16,13 +16,13 @@ import Icon from '../../components/Icon';
 export function EventList({ logs, loading, onSelect, role, eventDefs }) {
   const [filterCat, setFilterCat] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
-  const [filterDate, setFilterDate] = useState('');
 
+  /* ช่วงวันที่อยู่ที่ `<TimeRangeBar>` ของหน้าแม่ (11/12) — `logs` ที่ส่งมาถูกตัดช่วงฝั่ง DB แล้ว
+     ห้ามกลับไปมีช่องวันที่ชุดที่ 2 ในการ์ด (2 ตัวกรองวันที่ = คนงงว่าตัวไหนคุม) */
   const filtered = logs.filter(l => {
     const cat = l.cqi15_event_definitions?.category;
     if (filterCat !== 'all' && cat !== filterCat) return false;
     if (filterStatus !== 'all' && l.overall_status !== filterStatus) return false;
-    if (filterDate && l.work_date !== filterDate) return false;
     return true;
   });
 
@@ -52,10 +52,6 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
           <option value="approved">{tr('อนุมัติแล้ว')}</option>
           <option value="rejected">{tr('ปฏิเสธ')}</option>
         </select>
-        <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} />
-        {filterDate && (
-          <button onClick={() => setFilterDate('')} title={tr('ล้างวันที่')} style={{ padding: '0 10px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--bg3)', color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
-        )}
         <span className="spacer" />
         <span className="filter-count">{filtered.length} {tr('รายการ')}</span>
         {filtered.length > 0 && (
