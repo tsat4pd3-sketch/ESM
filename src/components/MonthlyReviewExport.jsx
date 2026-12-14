@@ -20,7 +20,7 @@ import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
 import { inSectionScope } from '../utils/sectionScope';
 import { toast } from './Toast';
-import { docFormSync, loadDocForms } from '../utils/docForms';
+import { docFormSync, loadDocForms, siteCompanyName } from '../utils/docForms';
 import tsLogoR01 from '../assets/tsg/ts-logo-r01.png';
 import titleA from '../assets/tsg/title-a.jpg';
 import titleB from '../assets/tsg/title-b.jpg';
@@ -194,7 +194,7 @@ export default function MonthlyReviewExport({ onClose }) {
         },
         presenter,
         position: presPosition,
-        orgLine: 'Thai Summit Automotive Plant4',
+        orgLine: siteCompanyName('Thai Summit Automotive Plant4', 'en'),
         docForm: df,
       });
       toast.success(`${tr("ดาวน์โหลดแล้ว")}: ${fname}`);

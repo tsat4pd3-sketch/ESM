@@ -10,6 +10,8 @@
       ไม่ใช่ตาราง สร้างใหม่จากข้อมูลในระบบไม่ได้ (ดู PE-FORM-SPEC.md §0)
    ⚠️ exceljs โหลดแบบ dynamic import (lazy chunk) — ห้าม import แบบ static (กฎเดียวกับ pptxgenjs/xlsx) */
 
+let coName = null;   // ชื่อบริษัทบนหัวฟอร์ม (ตั้งใน buildPeWorkbook ก่อนวาดทุกครั้ง)
+
 /* ⚠️ ทะเบียนเอกสาร (utils/docForms) โหลดแบบ dynamic ใน buildPeWorkbook ไม่ใช่ top-level
    — ไฟล์นี้จะได้ import มาทดสอบนอกเบราว์เซอร์ได้ (docForms ลากทั้ง supabaseClient มาด้วย) */
 
@@ -108,7 +110,7 @@ function buildFmeaSheet(wb, { set, proc, items, df, header }) {
   putRow(ws, 8, 23.25);
   putRow(ws, 9, 52.5);
 
-  put(ws, 'B1', 'บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด', { merge: 'B1:C1', font: fCoBig, align: mid });
+  put(ws, 'B1', coName || 'บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด', { merge: 'B1:C1', font: fCoBig, align: mid });
   put(ws, 'B2', 'THAI SUMMIT AUTOMOTIVE CO.,LTD.', { merge: 'B2:C2', font: fCoEn, align: mid });
   put(ws, 'D1', '                       POTENTIAL FAILURE MODE AND EFFECTS ANALYSIS', { merge: 'D1:S2', font: fTitle, align: { horizontal: 'left', vertical: 'middle' } });
   put(ws, 'A3', 'PROCESS FMEA', { merge: 'A3:R3', font: fSub, align: mid });
@@ -394,13 +396,14 @@ export async function buildPeWorkbook(docType, { set, processes = [], items = []
   /* เลขฟอร์ม/Rev/Effective อ่านจากทะเบียนเอกสาร (/doc-forms) — ห้าม hardcode ในโค้ด
      fallback = ค่าที่พิมพ์อยู่บนฟอร์มกระดาษจริง ใช้เมื่อทะเบียนยังไม่ถูก seed */
   const df = opts.df || await (async () => {
-    const { getDocForm, fullCode } = await import('../utils/docForms');
+    const { getDocForm, fullCode, siteCompanyName } = await import('../utils/docForms');
     const [f, c] = await Promise.all([
       getDocForm('pe_fmea', { form_code: 'FM-PE1-018', rev: 'Rev.01', effective_date: '24/07/2015' }),
       getDocForm('pe_cp', { form_code: 'FM-PE1-019', rev: 'Rev.01', effective_date: '24/07/2015' }),
     ]);
-    return { fmea: { ...f, code: fullCode(f) }, cp: { ...c, code: fullCode(c) } };
+    return { fmea: { ...f, code: fullCode(f) }, cp: { ...c, code: fullCode(c) }, coName: siteCompanyName(null) };
   })();
+  coName = df.coName || null;   // 🏢 ระบบกรุ๊ป: ชื่อไซต์บนหัวฟอร์ม · ระบบเดิม/เทส = null → ชื่อเดิม
 
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();

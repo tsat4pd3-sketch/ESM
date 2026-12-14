@@ -17,6 +17,9 @@ import { askConfirm } from '../utils/askConfirm';
 import { fmtDate } from '../utils/dateFormat';
 import { tr } from '../utils/i18n';
 import { AttachImage } from '../components/ImageLightbox';
+import { acceptImageFile } from '../utils/acceptImageFile';
+import { compressLogoImage } from '../utils/layoutImage';
+import { uploadOpts } from '../utils/storageUpload';
 
 const KIND_LABEL = { company: 'บริษัท', plant: 'โรงงาน' };
 const siteLabel = (s) => (s ? `${s.name}${s.code ? ` (${s.code})` : ''}` : '');
@@ -92,9 +95,12 @@ const PROFILE_FIELDS = [
   { k: 'short_name', label: 'ชื่อย่อ' },
   { k: 'tax_id', label: 'เลขประจำตัวผู้เสียภาษี' },
   { k: 'address', label: 'ที่อยู่', wide: true },
-  { k: 'logo_url', label: 'โลโก้ (URL รูป)', wide: true },
-  { k: 'logo_mono_url', label: 'โลโก้ขาวดำ (URL รูป · ไม่บังคับ)', wide: true },
+  { k: 'logo_url', label: 'โลโก้ (URL รูป)', wide: true, logo: true },
+  { k: 'logo_mono_url', label: 'โลโก้ขาวดำ (URL รูป · ไม่บังคับ)', wide: true, logo: true },
 ];
+/* อัปโลโก้ (16/12): bucket สาธารณะ employee-photos (ลิงก์สาธารณะ = ทุกไซต์/ใบพิมพ์เปิดได้ ไม่ติดด่านโรงงาน 10e)
+   บีบเป็น PNG ≤600px (compressLogoImage — ห้าม WebP: Excel/PDF ฝังไม่ได้) · อัปแล้วแค่เติมช่อง ต้องกดบันทึกเอง */
+const LOGO_BUCKET = 'employee-photos';
 
 function SiteProfilePanel({ site }) {
   const [row, setRow] = useState(null);
@@ -102,6 +108,7 @@ function SiteProfilePanel({ site }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [rev, setRev] = useState(0);
+  const [upKey, setUpKey] = useState('');
   useEffect(() => {
     let alive = true;
     supabase.rpc('grp_site_profile', { p_site: site.id }).then(({ data, error }) => {
@@ -125,12 +132,43 @@ function SiteProfilePanel({ site }) {
     toast.success(tr('บันทึกแล้ว — ใบพิมพ์ที่เปิดใหม่ใช้ค่านี้'));
     setRev(r => r + 1);
   };
+  const uploadLogo = async (k, e) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    const f = await acceptImageFile(picked, { allowGif: false });
+    if (!f) return;
+    setUpKey(k);
+    try {
+      const { blob, ext } = await compressLogoImage(f);
+      const path = `site-logos/${site.id}/${k}-${Date.now()}.${ext}`;
+      const up = await supabase.storage.from(LOGO_BUCKET).upload(path, blob, uploadOpts({ contentType: blob.type || 'image/png' }));
+      if (up.error) { toast.error(`${tr('อัปโหลดโลโก้ไม่สำเร็จ')}: ${up.error.message}`); return; }
+      const url = supabase.storage.from(LOGO_BUCKET).getPublicUrl(path).data.publicUrl;
+      setDraft(d => ({ ...d, [k]: url }));
+      toast.success(tr('อัปโหลดแล้ว — กด "บันทึก" เพื่อใช้โลโก้นี้'));
+    } catch (err) {
+      toast.error(`${tr('เตรียมรูปโลโก้ไม่ได้')}: ${err?.message || err}`);
+    } finally { setUpKey(''); }
+  };
   return (
     <div style={{ marginTop: 10, display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
       {PROFILE_FIELDS.map(f => (
         <label key={f.k} style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--muted)', gridColumn: f.wide ? '1 / -1' : undefined }}>{tr(f.label)}
-          <input value={draft[f.k] || ''} maxLength={f.k === 'address' ? 400 : 300} disabled={!row.can_edit}
-            onChange={e => setDraft(d => ({ ...d, [f.k]: e.target.value }))} />
+          <span style={{ display: 'flex', gap: 6 }}>
+            <input style={{ flex: 1, minWidth: 0 }} value={draft[f.k] || ''} maxLength={f.k === 'address' ? 400 : 300} disabled={!row.can_edit}
+              onChange={e => setDraft(d => ({ ...d, [f.k]: e.target.value }))} />
+            {f.logo && row.can_edit && (
+              <span className="pg-btn" role="button" aria-disabled={!!upKey} style={{ position: 'relative', whiteSpace: 'nowrap' }}>
+                {upKey === f.k ? tr('กำลังอัป…') : tr('📤 อัปรูป')}
+                <input type="file" accept="image/*" disabled={!!upKey}
+                  onChange={e => uploadLogo(f.k, e)}
+                  style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }} />
+              </span>
+            )}
+          </span>
+          {f.logo && draft[f.k] && draft[f.k] !== (row[f.k] || '') && (
+            <span style={{ marginTop: 2 }}><AttachImage url={draft[f.k]} title={tr('โลโก้ใหม่ (ยังไม่บันทึก)')} maxHeight={48} /></span>
+          )}
         </label>
       ))}
       {row.logo_url && (
