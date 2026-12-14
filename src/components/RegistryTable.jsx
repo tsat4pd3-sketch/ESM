@@ -14,9 +14,9 @@ export const regTd = { padding: '7px 8px', fontSize: 12.5, borderBottom: '1px so
 /** ปุ่มไอคอนท้ายแถว (📜 ✏️ …) — คู่กับ `<DeleteButton>` · `className="tbtn"` ให้ hover เหมือนแท็บคลังอะไหล่ */
 export const regIconBtn = { background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 8, padding: '5px 9px', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
 
-export function RegStat({ label, value, color }) {
+export function RegStat({ label, value, color, title }) {
   return (
-    <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${color || 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '6px 11px', minWidth: 78 }}>
+    <div title={title} style={{ background: 'var(--bg3-surf)', border: `1px solid ${color || 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '6px 11px', minWidth: 78 }}>
       <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
       <div style={{ fontSize: 16, fontWeight: 800, color: color || 'var(--text)' }}>{value}</div>
     </div>
