@@ -9945,7 +9945,8 @@ test('🧾 pr-receive-needs-invoice — กดรับของต้องก�
     '\n\n❌ ปุ่มรับของไม่ได้ส่ง p_invoice_no เข้า RPC — เลข Invoice จะไม่ถูกเก็บเลย\n');
   assert.match(mp, /if \(!invNo\) return toast\.error/,
     '\n\n❌ ไม่มีด่านบังคับเลข Invoice ตอนรับของ (คำสั่งหน้างาน 18/11)\n');
-  assert.match(mp, /disabled=\{busy \|\| \(mode === 'receive' && !inv\.trim\(\)\)\}/,
+  // 15/12 ปุ่มย้ายเป็น <BusyButton busy={busy} disabled={…}> (UI §6.58) — เงื่อนไข Invoice ยังต้องอยู่ใน disabled
+  assert.match(mp, /disabled=\{(?:busy \|\| )?\(?mode === 'receive' && !inv\.trim\(\)\)?\}/,
     '\n\n❌ ปุ่มยืนยันรับของยังกดได้ทั้งที่ยังไม่กรอกเลข Invoice\n');
   assert.ok(/export const PR_COLS = '[^']*\binvoice_no\b/.test(mp),
     '\n\n❌ invoice_no ไม่อยู่ใน PR_COLS — แถวจะอ่านเลขที่เคยกรอกไม่เห็น (undefined เงียบๆ)\n');
@@ -14595,6 +14596,13 @@ test('⏳ busy-button-sweep-1 — ไฟล์ที่กวาดแล้ว�
     'src/pages/tpm/TpmAmSteps.jsx': /\{saving \? tr\('กำลังบันทึก…'\)/,
     'src/pages/PEDocs.jsx': /\{saving \? tr\('กำลังบันทึก\.\.\.'\)/,
     'src/pages/Rfq.jsx': /<button style=\{btn\(\)\} disabled=\{saving\}/,
+    // รอบ 2 (15/12)
+    'src/pages/StoreUsage.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:create|submit|run|exportXlsx|\(\) => (?:save|issue)\()/,
+    'src/pages/storeUsage/setting.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:save|add|\(\) => (?:remove|removeImg)\()/,
+    'src/components/MtnPurchase.jsx': /\{busy \? tr\('กำลัง/,
+    'src/components/LinePartCallPanel.jsx': /<button disabled=\{busy[^}]*\} onClick=\{\(\) => (?:unhold|cancel|receive|onPlace|onHold)\(|\{saving \? tr\('กำลังบันทึก…'\)/,
+    'src/pages/productMaster/BomPanel.jsx': /\{saving \? '\.\.\.'|<button className="pg-btn" disabled=\{busy\} onClick=\{\(\) => (?:save|remove)\(/,
+    'src/pages/Workflows.jsx': /\{busy \? tr\('กำลังส่ง…'\)|disabled=\{busy\} onClick=\{(?:approve|withReason|resubmit)\}>[^<]*<\/button>|^\s+(?:else )?run\(\(\) => supabase/m,
   };
   const bad = [];
   for (const [rel, re] of Object.entries(FILES)) {
