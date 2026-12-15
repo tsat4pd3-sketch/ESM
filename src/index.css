@@ -1325,6 +1325,9 @@ body.esm-tv-shell .tv-hide { display: none !important; }
   border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
 /* bare = ปุ่มสไตล์ของหน้าเอง (ไม่ใช่ flex) ⇒ วงหมุนต้องเป็น inline-block + เว้นระยะเอง */
 .busy-btn:not(.pg-btn) .busy-spin { display: inline-block; vertical-align: -0.15em; margin-right: 6px; }
+/* ปุ่มไอคอน 30×30 (.icon-btn) = ที่ไม่พอวาง 2 อย่าง ⇒ ตอนทำงานโชว์แค่วงหมุน */
+.icon-btn.busy-btn[aria-busy="true"] .busy-spin { margin-right: 0; }
+.icon-btn.busy-btn[aria-busy="true"] > span:not(.busy-spin) { display: none; }
 @media (prefers-reduced-motion: reduce) { .busy-spin { animation-duration: 2s; } }
 .pg-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; display: inline-block; }
 .pg-menu { position: absolute; top: calc(100% + 6px); z-index: 60; min-width: 220px; padding: 6px;

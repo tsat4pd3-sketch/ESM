@@ -14619,3 +14619,37 @@ test('⏳ busy-button-sweep-1 — ไฟล์ที่กวาดแล้ว�
   }
   assert.deepEqual(bad, [], `\n❌ ${bad.join('\n   ')}\n   ใช้ <BusyButton onClick={fn} busy={saving}> (หน้าตาเดิมใส่ bare + style) — UI-CONVENTIONS §6.58\n`);
 });
+
+/* ═══ ⏳ busy-label-legacy-global — ห้ามเขียนป้าย "กำลังทำ" เองในปุ่ม (2026-12-15 · UI-CONVENTIONS §6.58 ข้อ 9) ═══
+   กวาดทั้งระบบแล้ว (~350 ปุ่ม) ⇒ ปุ่มใหม่ที่ยิง DB ใช้ <BusyButton> (วงหมุน + กันกดซ้ำด้วย ref)
+   ห้ามกลับไปเขียน `{saving ? '...' : 'บันทึก'}` · ไฟล์ใน ALLOW = ยังไม่ย้ายโดยมีเหตุผล (เขียนเหตุผลกำกับทุกตัว) */
+test('⏳ busy-label-legacy-global — ป้าย {saving ? "..." } แบบเก่าเหลือเฉพาะไฟล์ที่ลงทะเบียน', () => {
+  const RE = /\{(saving|busy|submitting|uploading|importing|deleting|sending|posting)\w* \? ('\.\.\.'|'…'|'⏳|tr\('(กำลัง|⏳)|'กำลัง|tr\("กำลัง)/;
+  const ALLOW = new Set([
+    // อ่านอย่างเดียว (ปุ่มโหลดใหม่/รีเฟรช) — ไม่ได้เขียน DB
+    'src/components/QaMoPending.jsx', 'src/components/QaDtRelease.jsx', 'src/components/PushCoveragePanel.jsx',
+    'src/components/OpenOrderDemandPanel.jsx', 'src/components/LineRegistryAlert.jsx',
+    // ปุ่มเปิดตัวเลือกไฟล์ (ป้ายบอกว่ากำลังอัปโหลด) — onClick ไม่ใช่งาน async
+    'src/pages/WiBuilder.jsx', 'src/components/SpinAnnotator.jsx', 'src/components/ImportKit.jsx',
+    // ปุ่มพิมพ์ที่มีตัวกันของตัวเอง
+    'src/components/ScanSheetPanel.jsx',
+    // handler sync ส่งต่อหน้าแม่ (ย้าย = ต้องเปลี่ยนสัญญากับหน้าแม่ · งานแยก)
+    'src/components/DeliverScanModal.jsx',
+    // session อื่นจองไฟล์อยู่ (15/12) — ย้ายเมื่อปิดจอง
+    'src/pages/MachineDatabase.jsx', 'src/pages/groupAdmin/GroupTemplates.jsx', 'src/pages/PlannerSales.jsx',
+    'src/pages/GroupAdmin.jsx', 'src/components/ObeyaSqdcmBoard.jsx', 'src/pages/Transport.jsx',
+    'src/pages/DocFormsRegistry.jsx', 'src/pages/CompanyCalendar.jsx', 'src/components/WfDashboardTab.jsx',
+    'src/components/QaFmeQueue.jsx', 'src/components/MonthlyReviewExport.jsx',
+  ]);
+  const bad = [];
+  const walk = (dir) => {
+    for (const f of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${f.name}`;
+      if (f.isDirectory()) { if (f.name !== '__tests__') walk(rel); continue; }
+      if (!/\.jsx$/.test(f.name) || ALLOW.has(rel)) continue;
+      if (RE.test(readFileSync(join(ROOT, rel), 'utf8'))) bad.push(rel);
+    }
+  };
+  walk('src/pages'); walk('src/components');
+  assert.deepEqual(bad, [], `\n❌ ป้าย "กำลังทำ" เขียนเองในปุ่ม: ${bad.join(', ')}\n   ใช้ <BusyButton onClick={asyncFn} busy={saving} busyLabel=…> (หน้าตาเดิม = bare + style) — UI-CONVENTIONS §6.58\n   ไม่ใช่งานเขียน DB จริง (ปุ่มโหลดใหม่ ฯลฯ) = เติมใน ALLOW พร้อมเหตุผล\n`);
+});

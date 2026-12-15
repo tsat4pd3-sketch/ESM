@@ -3919,4 +3919,10 @@ user: *"ไม่อยากให้มีสต็อกชิ้นงาน
 8. ✅ **กวาดรอบ 3 (15/12):** เคลมลูกค้า (QaClaims) 5 · ใบตรวจ QA (QaCheckSheet ผ่าน/ข้าม/บันทึก NG) 3 · อนุมัติใบตรวจ (QaSheetApproval) 2 ·
    ออกแบบ e-Workflow 7 (รวมสวิตช์เปิดใช้รายส่วนงาน — เดิมป้าย `'…'`) · WI Builder 5 · NPI Drawing/ECI 6
    · ⏸️ **QaPieceStepper ยังไม่ย้าย** — `submitPiece/submitDispo/submitAction` เรียก `onSavePiece` แบบไม่รอแล้วปิดแผงทันที ⇒ ย้ายปุ่ม = ต้องเปลี่ยนลำดับ (ปิดแผงหลังบันทึกสำเร็จ) เป็นงานแยก
-   · ⏳ หน้าที่เหลือ (~145 ไฟล์ที่มี `disabled={saving|busy}`) ทยอยย้ายตอนแตะไฟล์
+9. ✅ **กวาดจบทั้งระบบ (15/12 · คำสั่ง user "กวาดให้จบ"):** อีก 152 ไฟล์ ~310 ปุ่ม (5 ชุดขนาน) ⇒ รวม ~400 ปุ่ม ·
+   ด่าน `busy-label-legacy-global` สแกน `src/pages` + `src/components` ห้ามป้าย `{saving ? '...'}` แบบเก่า · ไฟล์ที่ยกเว้นต้องลงทะเบียนพร้อมเหตุผล
+   · **ยังไม่ย้ายโดยตั้งใจ:** ปุ่มโหลดใหม่ (อ่านอย่างเดียว) · ปุ่มเปิดตัวเลือกไฟล์ · ปุ่มพิมพ์ที่มีด่าน `printing` เอง ·
+   Undo/Redo ของ `useUndoHistory` (ของกลาง มี `hist.busy` เอง — ย้ายที่ของกลางทีเดียว) ·
+   handler sync ที่ส่งต่อหน้าแม่แล้วปิดแผงทันที (`QaPieceStepper` · `DeliverScanModal` · popup เลื่อนเฟส `CustomerDemand`) ·
+   ปุ่มที่เนื้อในเป็นเลย์เอาต์ flex/ช่องปฏิทิน (`ScanLanding` เช็คชื่อ · `activitySmf/lineCalendarSetting`) — BusyButton ห่อลูกด้วย `<span>` เดียว
+   · ⏸️ ไฟล์ที่ session อื่นจองอยู่ 15/12 (ระบบกรุ๊ป · AddUser · ธงเครื่องจักร · AskBot · KPI import · แดชบอร์ดลากวาง) = ย้ายเมื่อปิดจอง (ALLOW ในด่าน)
