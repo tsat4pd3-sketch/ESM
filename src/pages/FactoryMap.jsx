@@ -37,6 +37,7 @@ import { pillarHeight, pillarLegend, liftLabels, orbitScale } from '../utils/map
 import { loadPmTeams, isAmTeam } from '../utils/pmTeams';
 import { fetchByIds } from '../utils/fetchByIds';
 import { loadDailyAm, dailyAmLineStatus, amShiftInfo } from '../lib/dailyAmBoard';
+import { amFailLineState } from '../utils/amFailLine';
 import { DAILY_PM_WINDOW_MIN } from '../lib/pmDailyStatus';
 import { planDueBucket } from '../lib/pmSchedule';
 import { loadSafetyDeviceByLine } from '../lib/safetyDeviceLoad';   // 🛡️ แท็บ Safety device (10/12)
@@ -147,6 +148,8 @@ CAT.nokpi = { color: CAT.idle.color, label: 'ยังไม่ตัดสิ�
    ⚠️ ยังต้อง "เขียนบนจอ" ว่ากี่แผน (ข้อความ/ลิสต์เดิม) — เปลี่ยนแค่สี ห้ามซ่อน */
 CAT.unset = { color: CAT.idle.color, label: 'ไม่ตั้งรอบ/ไม่เคยตรวจ' };
 /* 🛡️ ไลน์ที่ยังไม่มีหัวข้อตรวจที่ติ๊ก Safety device (10/12) — เทา แต่ป้ายต้องบอกตรงๆ ไม่ใช่ "ไม่มีแผน/ปิดกะ" */
+/* 🔧 AM fails — ไลน์ที่ไม่มีจุดตรวจ AM รายวันเลย (15/12) · เทา + ป้ายบอกตรงๆ */
+CAT.noam = { color: CAT.idle.color, label: 'ไม่มีจุดตรวจ AM รายวัน' };
 CAT.nosd = { color: CAT.idle.color, label: 'ยังไม่ติ๊กหัวข้อ Safety device' };
 /* 🦺 BBS (10/12) — เทา 2 แบบที่ต้องบอกตรงๆ: ยังไม่มีใบเดือนนี้ / วันหยุด-ไลน์ไม่เดินกะนี้ (ไม่ใช่ "ไม่มีแผน/ปิดกะ") */
 CAT.nobbs = { color: CAT.idle.color, label: 'ยังไม่มีใบ BBS เดือนนี้' };
@@ -438,7 +441,26 @@ const METRICS = {
     cat: s => (s.claim ? s.claim.cat : 'idle'),
     short: s => (s.claim?.n ? `⚠ ${s.claim.n}` : ''),
   },
-  amfail: pendingMetric('AM fails', 'ผลตรวจ AM ที่ไม่ผ่าน'),
+  /* 🔧 M/C status → AM fails (15/12 · user เคาะ "NG กะนี้ + MO") — ผล AM ไม่ผ่านของกะนี้ + ใบซ่อมที่ผูก
+     แดง = มี NG ยังไม่เปิด MO · เหลือง = NG เปิด MO แล้วยังค้าง (หรืออ่านใบซ่อมไม่ได้) · เขียว = ไม่มี NG / MO ปิดแล้ว ·
+     เทา = ไลน์ไม่เดินกะนี้ / ไม่มีจุดตรวจ · ใบซ่อมค้างจากวันก่อนไม่นับ · ตัดสินที่ utils/amFailLine.js (ข้อมูลชุดเดียวกับแท็บ AM) */
+  amfail: {
+    label: 'AM fails', worstFirst: true, desc: true, facilityNA: true, review: 'now',
+    value: s => (s.amFail && s.amFail.cat !== 'noam' ? s.amFail.noMo * 1e6 + (s.amFail.moOpen + s.amFail.unknown) * 1e3 + s.amFail.ng : null),
+    text: s => {
+      const f = s.amFail;
+      if (!f || f.cat === 'noam') return '';
+      if (!f.ng) return f.cat === 'idle' ? '' : `✓ ${tr('ไม่มี NG กะนี้')} (${tr('ตรวจแล้ว')} ${f.checked}/${f.total})`;
+      const parts = [`⚠ NG ${f.ng}`];
+      if (f.noMo) parts.push(`${tr('ยังไม่เปิด MO')} ${f.noMo}`);
+      if (f.moOpen) parts.push(`${tr('MO ค้าง')} ${f.moOpen}`);
+      if (f.unknown) parts.push(`${tr('อ่านสถานะใบซ่อมไม่ได้')} ${f.unknown}`);
+      if (f.done) parts.push(`${tr('แก้แล้ว')} ${f.done}`);
+      return parts.join(' · ');
+    },
+    cat: s => (s.amFail ? s.amFail.cat : 'idle'),
+    short: s => (s.amFail?.ng ? `⚠ ${s.amFail.ng}` : ''),
+  },
   pmfail: pendingMetric('PM fails', 'ผลตรวจ PM ที่ไม่ผ่าน'),
   mne: pendingMetric('M&E', 'แหล่งจ่ายน้ำ/ลม/ไฟ (utility)', false),
   supply: {
@@ -603,6 +625,7 @@ const EMPTY_ST = { actual: 0, target: 0, onTimeTarget: 0, runN: 0, capN: 0, hasO
   pmNever: 0, pmNoCycle: 0, pmRunDay: 0, amNever: 0, amNoCycle: 0, amRunDay: 0,
   sdTotal: 0, sdNg: 0, sdWait: 0, sdOverdue: 0, sdNgText: '',   // 🛡️ Safety device (10/12)
   bbs: null, bbsShift: null,   // 🦺 BBS (10/12) — ผล bbsLineState ของกรอบ
+  amFail: null,                // 🔧 AM fails กะนี้ (15/12) — ผล amFailLineState ของกรอบ
   claim: null,                 // 🧾 เคลมลูกค้าเดือนนี้ (14/12) — ผล claimLineState ของกรอบ
   supList: [], supAtRisk: false, supTemp: false };
 // รวมชื่อ utility ที่จ่ายไลน์นี้ (dedup ตามเลขเครื่อง) เอาที่กำลังซ่อม (atRisk) ก่อน
@@ -2147,6 +2170,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       const bb = (bbsToday.byLine || {})[n];   // 🦺 BBS — เก็บรายใบไว้ก่อน รวมทีเดียวท้ายลูป (คนซ้ำแม่-ลูกนับครั้งเดียว)
       if (bb) (agg.bbsParts = agg.bbsParts || []).push(bb);
       const ad = amDaily[n];   // 🏭 AM รายวัน — บวกทั้งครอบครัว (target ลงทะเบียนต่อไลน์ · เวลาเริ่มผลิตรวมแม่-ลูกมาแล้วใน loader)
+      if (ad) (agg.amFailParts = agg.amFailParts || []).push(ad);   // 🔧 AM fails — รวมท้ายลูป (ใบตรวจเดียวกันไม่นับซ้ำ)
       if (ad) { agg.amDTotal += ad.total; agg.amDChecked += ad.checked; agg.amDNg += ad.ngN; agg.amDLate += ad.late; agg.amDWait += ad.wait; agg.amDIdle += ad.notStarted; agg.amDHasSession = agg.amDHasSession || !!ad.hasSession; }
       /* ⚡ พลังงาน — กรอกได้ทุกชั้นแล้ว (ไลน์แม่ + ไลน์ลูก) จึง **ต้องกรองด้วย energyCounted ก่อนบวก**
          ไม่งั้นกลุ่มที่ลงทั้งค่ารวมที่แม่และค่าแยกที่ลูก จะถูกบวกซ้ำเป็นสองเท่าบนผัง */
@@ -2168,6 +2192,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     delete agg.bbsParts;
     agg.claim = claimsM.loaded ? claimLineState(agg.claimParts || []) : null;   // 🧾 ยังไม่โหลด = เทา (ห้ามเขียว)
     delete agg.claimParts;
+    agg.amFail = amRaw ? amFailLineState(agg.amFailParts || []) : null;   // 🔧 ยังไม่โหลด AM = เทา (ห้ามเขียว)
+    delete agg.amFailParts;
     // โซน facility เอง: Supply Route = เครื่องในโซนนี้ down (open MO) มั้ย (มุมมองต่างจากไลน์ผลิตที่เป็น "ถูกจ่าย")
     if (isFac(name)) {
       const fs = facilitySupply[name];
@@ -3076,11 +3102,11 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
           </Link>
         )}
         {/* 🏭 AM รายวัน — บอกว่าตัดสินจากกะไหน · โหลดล้ม = เขียนบนจอ (ค่าที่เห็นเป็นของรอบก่อน ไม่ใช่ "ไม่มีจุดตรวจ") */}
-        {!editing && metric === 'am' && (amErr || amRaw) && (
+        {!editing && (metric === 'am' || metric === 'amfail') && (amErr || amRaw) && (
           <span title={amErr ? `${tr("โหลดสถานะ AM ล่าสุดไม่สำเร็จ")}: ${amErr}` : tr("ตัดสินจากทะเบียนจุดตรวจรายวัน (/daily-checker?tab=pm) + ผลตรวจตั้งแต่เริ่มกะนี้ + เวลาเปิดใบผลิตใบแรก")}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', borderRadius: 'var(--r-md)', padding: '3px 8px',
               color: amErr ? 'var(--red)' : 'var(--muted)', background: amErr ? 'var(--red-dim)' : 'transparent', border: `1px solid ${amErr ? 'var(--red-line)' : 'var(--border)'}` }}>
-            {amErr ? tr("⚠ โหลดสถานะ AM ล่าสุดไม่สำเร็จ — ค่าที่เห็นเป็นของรอบก่อน") : `${amRaw.shift.label} ${amRaw.shift.workDateStr} · ${tr("ตรวจครบภายใน")} ${DAILY_PM_WINDOW_MIN} ${tr("นาทีหลังเปิดใบผลิตใบแรก")}`}
+            {amErr ? tr("⚠ โหลดสถานะ AM ล่าสุดไม่สำเร็จ — ค่าที่เห็นเป็นของรอบก่อน") : (metric === 'amfail' ? `${amRaw.shift.label} ${amRaw.shift.workDateStr} · ${tr("ผล AM ไม่ผ่านกะนี้ + ใบซ่อม (MO)")}` : `${amRaw.shift.label} ${amRaw.shift.workDateStr} · ${tr("ตรวจครบภายใน")} ${DAILY_PM_WINDOW_MIN} ${tr("นาทีหลังเปิดใบผลิตใบแรก")}`)}
           </span>
         )}
         {/* legend อธิบายเลขบนป้าย — เลข 3 ตัวติดกันไม่มีคำอธิบายคนอ่านไม่ออก (คำสั่ง user 2026-08-06) */}
