@@ -10,6 +10,8 @@ import { tr } from '../utils/i18n';
 import { PREVENT_ACTIONS, WHY_MIN, WHY_MAX, whyList } from '../utils/tpm';
 import Icon from './Icon';
 import { FM_UNKNOWN, FM_NOTE_MIN, suggestFailureModes, failureLabel } from '../utils/failureModes';
+import AiDraftButton from './AiDraftButton';
+import { fillEmptyWhys } from '../utils/aiAssist';
 
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
@@ -95,7 +97,17 @@ export default function WhyWhyFields({ form, set, gate, grade, fm = null, readOn
       )}
       <FailureModeField form={form} set={set} fm={fm} />
       <div>
-        <span style={lbl}>{tr('ทำไม-ทำไม (ไล่จากอาการไปถึงต้นเหตุ อย่างน้อย')} {WHY_MIN} {tr('ชั้น)')}</span>
+        <span style={{ ...lbl, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {tr('ทำไม-ทำไม (ไล่จากอาการไปถึงต้นเหตุ อย่างน้อย')} {WHY_MIN} {tr('ชั้น)')}
+          {/* 🤖 AI ร่าง Why-Why จากสาเหตุ/วิธีแก้ (15/12) — เติมเฉพาะช่องว่าง ไม่ทับที่ช่างเขียน · ข้อเสนอเท่านั้น ยังไม่บันทึก */}
+          <AiDraftButton task="whywhy" label="AI ช่วยร่าง (เติมช่องที่ว่าง)" sends="สาเหตุ + วิธีแก้ + อาการเสียที่เลือก"
+            disabled={!String(form.root_cause || '').trim()} disabledWhy="กรอกสาเหตุก่อน"
+            getInput={() => ({ root_cause: form.root_cause || '', solution: form.solution || '', symptom: failureLabel(String(form.failure_mode || ''), fm?.modes || []) || '' })}
+            onResult={r => {
+              set('why_why', fillEmptyWhys(rows, r?.whys || [], WHY_MAX));
+              if (r?.prevent && !String(form.prevent_note || '').trim()) set('prevent_note', r.prevent);
+            }} />
+        </span>
         <div style={{ display: 'grid', gap: 6 }}>
           {rows.map((w, i) => (
             <input key={i} value={w} onChange={e => setWhy(i, e.target.value)} style={inp} placeholder={`${tr('ทำไม')} ${i + 1}`} />
