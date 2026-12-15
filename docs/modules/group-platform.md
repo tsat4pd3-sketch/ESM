@@ -14,7 +14,11 @@
      ข้อความที่อ้าง Telegram เปลี่ยนตาม · ระบบเดิมเหมือนเดิม (ด่านใน `appPlatformGate.test.mjs`)
   2. ✅ 11/12 ขั้น C — ไฟล์ `20261211a_grp_org_tree_scope_main.sql` + เทส PGlite ✅ · รอรันบน INET (อยู่ใน Job 8 แล้ว) · §ขั้น C ข้างล่าง
   2.5 **ขั้น E ร่างแล้ว 11/12 → `docs/GROUP-ADMIN-DESIGN.md` · รอ user เคาะ D1–D6 ก่อนลงโค้ด (เริ่มที่ E1)**
-  3. ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา
+  3. ✅ 14/12 (เตรียมแล้ว · ยังไม่รัน) ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา — **Job 9** `inet/stack/openshift/db-setup-job/9-push-reset.yaml`
+     (initContainer node สร้างกุญแจด้วย `inet/stack/plainpg/vapid-keygen.mjs` ลง emptyDir หน่วยความจำ → psql ส่งทาง `PGOPTIONS` → `09_push_reset_main.sql` ·
+     กุญแจลับไม่อยู่ใน git/log · log เก็บแค่ลายนิ้วมือ sha256 ใน `archive.grp_push_reset_log` · รันซ้ำ = ข้าม · หมุนใหม่ = `VAPID_FORCE=yes` · ไม่มีไฟล์ย้อนโดยตั้งใจ ·
+     หลังรัน restart `esm-functions` (send-push จำกุญแจ ≤10 นาที) · คนที่เปิดแจ้งเตือนไว้ เบราว์เซอร์สมัครใหม่เองตอนเปิดแอป (`utils/webpush.js`) ·
+     เทส `inet/stack/plainpg/tests/test-push-reset.mjs` (PGlite) · ⚠️ push ยังไม่เด้งจนกว่าจะชี้ URL ใน trigger (Job 6 ตัดไว้) ไปบริการบน INET = งานวันย้าย
   4. copy ไฟล์ storage → INET + ตั้ง backup
   5. นอกโค้ด (§5): โควต้า INET · พอร์ตตรง 5002 (storage/realtime) · build `esm-functions` ใหม่ + apply `esm-stack.yaml` → ขั้น D นำร่อง
 - **ข้อจำกัดที่ตั้งใจ:** ตารางตั้งค่าแถวเดียว (`id=1`) ไม่แยกโรงงาน — โรงงาน 2 ใช้ค่าของโรงงานเดิม (หมายเหตุหัวไฟล์ `20261210g`)
@@ -155,8 +159,8 @@
   `telegram-webhook` ตอบ 410 ทั้งตัว (บน INET ไม่มี `TELEGRAM_WEBHOOK_SECRET` = เดิมใครก็ยิง update ปลอมเข้ามาเขียนฐานได้) · ด่าน `grpEdgeBlocks.test.mjs`
   (ไฟล์ edge ใหม่ที่ยิง Telegram ไม่มีบล็อก = build ล่ม) ② `20261210f` (Main) ล้าง `notification_settings.bot_token` (ฐานสำเนามี token จริง ⇒ ส่งเข้ากลุ่มจริงได้
   ทั้งที่ไม่ใส่ secret) · ปิดห้อง `telegram_channels` · ถอดสิทธิ์ `set_bot_token(text)` · **ไม่มีไฟล์ย้อนโดยตั้งใจ** ③ `esm-secret.template.yaml` ไม่มีช่อง `TELEGRAM_*` แล้ว
-  · ยังไม่ทำ: ซ่อนส่วนตั้งค่า Telegram บนหน้า `/notification-config` เมื่อ `IS_GROUP` (ตอนนี้กดบันทึก token = ขึ้น error ตามจริง)
-  · ⚠️ `vapid_private_key` (กุญแจ web push จริง) ติดมากับฐานสำเนาด้วย — push ไม่ออกเพราะ Job 6 ตัด URL แล้ว · ก่อนเปิด push บน INET ต้องออกกุญแจใหม่ + ล้าง `push_subscriptions` ของเดิม
+  · ✅ 11/12 ซ่อนส่วนตั้งค่า Telegram บนหน้า `/notification-config` เมื่อ `IS_GROUP` (คิวข้อ 1)
+  · ⚠️ `vapid_private_key` (กุญแจ web push จริง) ติดมากับฐานสำเนาด้วย — push ไม่ออกเพราะ Job 6 ตัด URL แล้ว · ก่อนเปิด push บน INET ต้องออกกุญแจใหม่ + ล้าง `push_subscriptions` ของเดิม → **Job 9** (คิวข้อ 3)
 - **pk ที่เป็นคีย์ธุรกิจ (`20261210g` ทั้ง 2 ฐาน · ภาค 2 ของ 10c):** 10c แปลงแค่ unique index — ตารางที่ pk เป็นชื่อ/รหัส/วันที่ (37 ตัว · Main 11 · DR 26:
   `station_output_rollup` · `company_calendar` · `customers`/`suppliers` · `energy_*` · `kanban_calc_params` · ตัวนับเลข `mtn_mo_counter`/`mtn_mo_seq`/`mtn_pr_seq` ฯลฯ) ยังห้ามซ้ำทั้งเครือ
   ⇒ โรงงาน 2 ตั้งชื่อซ้ำ = ชนแถวโรงงานเดิม · ออกเลข MO/PR ไม่ได้ (แถวตัวนับเป็นของโรงงานเดิม) · ทำ: pk = (plant_node_id, <เดิม>) · ลงทะเบียน `grp.plant_unique` ร่วมกับ 10c

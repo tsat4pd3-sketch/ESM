@@ -1,5 +1,7 @@
 /* 🛠️ ช่อง Why-Why ของใบซ่อม MO (TPM ข้อ 5 "ปิดวงจรซ่อม" · 2026-11-27) · 📄 docs/modules/tpm.md
-   ใช้ที่ฟอร์มขั้นลงผลซ่อม + ขั้นปิดใบใน /mtn-repair (ช่องชุดเดียวกัน ผู้ปิดใบเติมได้ถ้าช่างยังไม่กรอก)
+   ใช้ที่ฟอร์มขั้นลงผลซ่อม (ช่างกรอก) · ขั้นปิดใบ = `readOnly` ดูอย่างเดียว
+   🔴 14/12 คำสั่ง user *"มันต้องถามช่างรึป่าว ไม่ใช่ถามผู้แจ้ง"* — ผู้ปิดใบ (ผจก.ฝ่ายที่แจ้ง) ไม่ได้ซ่อม ตอบสาเหตุไม่ได้
+     ⇒ ห้ามวาดช่องกรอกให้ผู้ปิดใบ · ด่านเกรด A อยู่ขั้นลงผลซ่อม
    · บังคับหรือไม่ = `closeGate()` (utils/tpm.js) — เฉพาะเครื่องเกรด A · ที่นี่แค่วาดช่อง + บอกเหตุผลจากด่าน
    · ค่า: form.failure_mode · form.why_why (array) · form.prevent_action · form.prevent_note
    · 🔧 อาการเสีย = เลือกจากทะเบียน `mtn_failure_modes` (10/12) · บังคับหรือไม่ = `failureGate()` (utils/failureModes.js)
@@ -7,7 +9,7 @@
 import { tr } from '../utils/i18n';
 import { PREVENT_ACTIONS, WHY_MIN, WHY_MAX, whyList } from '../utils/tpm';
 import Icon from './Icon';
-import { FM_UNKNOWN, FM_NOTE_MIN, suggestFailureModes } from '../utils/failureModes';
+import { FM_UNKNOWN, FM_NOTE_MIN, suggestFailureModes, failureLabel } from '../utils/failureModes';
 
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
@@ -54,7 +56,28 @@ function FailureModeField({ form, set, fm }) {
   );
 }
 
-export default function WhyWhyFields({ form, set, gate, grade, fm = null }) {
+/** ขั้นปิดใบ — แสดงสิ่งที่ช่างกรอกไว้ ไม่มีช่องกรอก (ผู้ปิดใบไม่ได้ซ่อม) */
+function WhyWhyReadOnly({ form, fm }) {
+  const whys = whyList(form.why_why).filter(Boolean);
+  const fmv = String(form.failure_mode || '').trim();
+  const pa = PREVENT_ACTIONS.find(p => p.key === form.prevent_action);
+  const empty = !fmv && !whys.length && !form.prevent_action;
+  return (
+    <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10, display: 'grid', gap: 6, fontSize: 12.5, color: 'var(--text2)' }}>
+      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>
+        <Icon glyph="🔁" size="1em" /> {tr('ป้องกันเกิดซ้ำ (Why-Why) — ช่างเป็นผู้กรอก')}
+      </div>
+      {empty ? <div style={{ color: 'var(--amber)' }}>{tr('ช่างยังไม่ได้กรอก')}</div> : <>
+        <div><b>{tr('อาการเสีย')}:</b> {fmv ? tr(failureLabel(fmv, fm?.modes || [])) : '—'}{form.failure_mode_note ? ` · ${form.failure_mode_note}` : ''}</div>
+        {whys.length > 0 && <div><b>{tr('ทำไม-ทำไม')}:</b> {whys.map((w, i) => `${i + 1}. ${w}`).join('  →  ')}</div>}
+        <div><b>{tr('ป้องกันเกิดซ้ำโดย')}:</b> {pa ? tr(pa.label) : '—'}{form.prevent_note ? ` · ${form.prevent_note}` : ''}</div>
+      </>}
+    </div>
+  );
+}
+
+export default function WhyWhyFields({ form, set, gate, grade, fm = null, readOnly = false }) {
+  if (readOnly) return <WhyWhyReadOnly form={form} fm={fm} />;
   const whys = whyList(form.why_why);
   const rows = Array.from({ length: Math.min(WHY_MAX, Math.max(WHY_MIN, whys.length + (whys[whys.length - 1] ? 1 : 0))) }, (_, i) => whys[i] || '');
   const setWhy = (i, v) => { const next = [...rows]; next[i] = v; set('why_why', next); };

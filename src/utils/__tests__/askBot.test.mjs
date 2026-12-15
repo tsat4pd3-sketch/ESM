@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseQuestion, periodFromText, defaultPeriod, matchSubject, oeeSummary, downtimeTop, productionTotals,
-  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary,
-} from '../askBot.js';
+  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary, prodNoFromText, claimsForPart } from '../askBot.js';
 import { dtOpenKind } from '../downtimeRules.js';
 
 /* 💬 แชทถามข้อมูล ขั้นที่ 1 (19/11) — ล็อกตัวอ่านคำถาม + สูตรรวมผล
@@ -561,4 +560,47 @@ test('🔁 ชื่อไลน์ + วัน แต่ไม่บอกเ�
     assert.ok(p.intent, x);
     assert.deepEqual([p.subject, p.period?.from, p.period?.to], ['060', '2026-12-07', '2026-12-07'], x);
   }
+});
+
+test('🔎 เลขใบผลิต: ต้องมีคำนำ order/ออเดอร์/ใบผลิต/prod · เลขต้องมีตัวเลข ≥ 6 · ตัวพิมพ์ใหญ่', () => {
+  const T = '2026-12-14';
+  const cases = [
+    ['เช็คเลข order 98881680 ให้ที มีงานหลุดไปที่ลูกค้า', '98881680', null],
+    ['ออเดอร์ 0100760640 วันที่ 7/12/26', '0100760640', '2026-12-07'],
+    ['ออร์เดอร์ 98881680', '98881680', null],
+    ['Order No. 98881680', '98881680', null],
+    ['ใบผลิต manual-261207-202612-en กะดึก', 'MANUAL-261207-202612-EN', null],
+    ['สอบกลับใบผลิต 98881680 วันที่ 2026-12-07', '98881680', '2026-12-07'],
+  ];
+  for (const [t, pn, d] of cases) {
+    const q = parseQuestion(t, T);
+    assert.equal(q.intent, 'trace_order', t);
+    assert.equal(q.prodNo, pn, t);
+    assert.equal(q.period?.from ?? null, d, t);
+  }
+  /* ไม่มีคำนำ / เลขสั้น / ไม่มีตัวเลข = ไม่ใช่เลขใบ (เลข MAT เปล่าๆ ต้องไปทางเดิม) */
+  for (const t of ['production 20059346', 'ยอดผลิต line 60', 'order ยอดผลิต 060', 'ต่ำกว่าขั้นต่ำ คัมบัง', 'สอบกลับ 060 วันที่ 7/12/26']) {
+    assert.notEqual(parseQuestion(t, T).intent, 'trace_order', t);
+  }
+  assert.equal(prodNoFromText('order abcdefg'), null);
+  /* "งานหลุดไปลูกค้า" + พาร์ท + วัน = สอบกลับพาร์ท (ชื่อพาร์ทไม่ติดคำว่าหลุด) */
+  const p = parseQuestion('งาน 060 วันที่ 7/12/26 หลุดไปที่ลูกค้า', T);
+  assert.deepEqual([p.intent, p.subject, p.period.from], ['trace', '060', '2026-12-07']);
+});
+
+test('📮 claimsForPart: จับด้วยแกนพาร์ทหรือ MAT ตรงตัว · ไม่จับด้วยชื่อ · part_no ว่าง/แกน mat: ไม่จับ', () => {
+  const rows = [
+    { claim_no: 'A', part_no: 'RB3B-8C306-BC' },
+    { claim_no: 'B', part_no: 'MB3B-8A297-CB' },
+    { claim_no: 'C', part_no: '20059851' },
+    { claim_no: 'D', part_no: '' },
+    { claim_no: 'E', part_no: 'rb3b-16e060-ba' },
+    { claim_no: 'F', part_no: 'REINF ASY 16E060' },
+  ];
+  const got = (k) => claimsForPart(rows, k).map(r => r.claim_no);
+  assert.deepEqual(got({ cores: ['16E060'], mats: [] }), ['E']);          // ตัวพิมพ์เล็กก็จับ · ชื่อที่มีเลขไม่จับ (แกนไม่ตรง)
+  assert.deepEqual(got({ cores: ['8A297'], mats: [] }), ['B']);           // BC/CB ต่างท้าย = สินค้าเดียวกัน (แกนเดียวกัน)
+  assert.deepEqual(got({ cores: ['mat:20059851'], mats: ['20059851'] }), ['C']);
+  assert.deepEqual(got({ cores: [], mats: [] }), []);
+  assert.deepEqual(claimsForPart(null, { cores: ['8C306'] }), []);
 });

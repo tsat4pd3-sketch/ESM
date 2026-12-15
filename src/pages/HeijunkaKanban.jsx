@@ -62,6 +62,7 @@ import { StoreBoardView } from './heijunkaKanban/StoreBoardView';
 import { DeliveryRoundsPanel, DeliveryTimelineBoard } from './heijunkaKanban/DeliveryBoards';
 import { PullBoard } from './heijunkaKanban/PullBoard';
 import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';
 
 /* 🧭 ทะเบียนมุมมองของบอร์ดสโตร์ (2026-09-25 · คำสั่ง user *"สับสนการใช้งาน แต่ละ tab มากๆ"*)
 
@@ -408,6 +409,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   const [pickModal, setPickModal] = useState(null);         // ใบจากไลน์ที่กำลังจะมาร์ก preparing (รอสแกนพาร์ท+จำนวน · ขั้น 5)
   const [purchaseRequests, setPurchaseRequests] = useState([]);   // ของซื้อ 300/500 — สรุป "รายพาร์ท" จากวิว ไม่ใช่รายใบ
   const [purchaseErr, setPurchaseErr]           = useState('');
+  /* 🕳️ 15/12 คิวที่โหลดไม่ได้ ค้างบนจอจนโหลดผ่าน (เดิมแค่ toast หายไป ⇒ รอบแรกล้ม = จอเขียนว่า "ไม่มีใบ" · UI §6.55) */
+  const [pullErr, setPullErr]                   = useState('');
+  const [pullFail, setPullFail]                 = useState({});   // คิวไหนล้ม → ช่องว่างของคิวนั้นเขียน "อ่านไม่ได้" (UnifiedStoreBoard)
   const [bulkBuy, setBulkBuy]                   = useState(null);   // {g, next, label} — เลื่อนสถานะรวมทั้งพาร์ท
   // default = คิวเติม WIP (งานจริงของสโตร์) — เดิม 'fg' คือแท็บรอบส่งซึ่งว่างเปล่าตลอดเมื่อไม่มีรอบ (audit 2026-09-07)
   /* ?store=wip (ลิงก์เก่า ก่อน 04/11) = ตกกลับตู้แรก — แท็บ "คิวเติม WIP" ถูกแยกเข้าตู้ตามเลขพาร์ทแล้ว */
@@ -525,6 +529,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     const failed = [['Store Child', eLots], ['ใบเบิกวัตถุดิบ', eRaws], ['ยอดสะสม child', eAcc], ['ขนาดล็อต', eKs],
       ['แร็ค', eRacks], ['ภาชนะ', ePkgs], ['ใบเบิก-ส่งเข้าไลน์', eWips]].filter(([, e]) => e);
     if (failed.length) toast.error(`${tr("โหลดคิวสโตร์ไม่ได้")}: ${failed.map(([n, e]) => `${n} (${e.message})`).join(' · ')} — ${tr("จอแสดงข้อมูลรอบก่อน")}`);
+    setPullFail({ lots: eLots || null, raws: eRaws || null, racks: eRacks || null, pkgs: ePkgs || null, wips: eWips || null });
+    setPullErr(failed.length ? failed.map(([n, e]) => `${tr(n)}: ${e.message}`).join(' · ') : '');
     if (!eLots) setLotRequests(lots || []);
     if (!eRaws) setRawRequests(raws || []);
     if (!eAcc) setAccumulator(acc || []);
@@ -1196,8 +1202,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       // 3) BOM ของ product ที่เกี่ยวข้อง + kanban standards ของพาร์ทย่อย
       const productIds = [...new Set(dem.map(d => d.product?.id).filter(Boolean))];
       if (productIds.length === 0) { setBomMap({}); setLoading(false); return; }
-      const { data: bomsRaw } = await supabaseDR.from('bom_items')
+      const { data: bomsRaw, error: bomErr } = await supabaseDR.from('bom_items')
         .select('*').in('product_id', productIds).eq('is_active', true);
+      // 11/12 — อ่าน BOM/สต็อกไม่ได้ ≠ ไม่มีลูก/สต็อก 0 (กฎเหล็ก DB ข้อ 12) · เดิมกลืน ⇒ NET = ยอดเต็ม เงียบๆ
+      if (bomErr) throw new Error(`BOM: ${bomErr.message}`);
       // 🌳 19/11: ใบผลิตของสินค้าใช้แค่ "ลูกตรง" (กติกาเดียวกับตอน confirm) — หลานให้ใบของลูกเรียกเอง
       //    ไม่กรอง = 100→200→500 ขอ 500 ตามใบของ 100 อีกรอบ (ซ้ำ + qty ต่อ 1 ลูก ไม่ใช่ต่อ 1 แม่)
       const boms = directSheetRows(bomsRaw || [], dem.map(d => d.product).filter(Boolean));
@@ -1210,10 +1218,12 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       //   คนละตัวกับ stock ในไลน์: stock ในไลน์ = หักออกจาก demand · stock ในสโตร์ = ของที่จะหยิบไปส่ง
       const lineNames = [...new Set([...(sess || []).map(s => s.line_name), 'STORE'])];
       if (childMats.length) {
-        const [{ data: stds }, { data: stockRows }] = await Promise.all([
+        const [{ data: stds, error: stdErr }, { data: stockRows, error: stockErr }] = await Promise.all([
           supabaseDR.from('kanban_standards').select('mat_no, qty_per_kanban').in('mat_no', childMats).eq('is_active', true),
           supabaseDR.from('line_stock_summary').select('line_name, mat_no, qty_on_hand').in('mat_no', childMats).in('line_name', lineNames),
         ]);
+        if (stdErr) throw new Error(`kanban_standards: ${stdErr.message}`);
+        if (stockErr) throw new Error(`${tr('สต็อก')}: ${stockErr.message}`);
         const ks = {};
         (stds || []).forEach(s => { ks[s.mat_no] = s.qty_per_kanban; });
         setKanbanStd(ks);
@@ -1707,6 +1717,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)',
             }}>
               {tr("กำลังดูวันที่")} {workDate} ({tr("ไม่ใช่วันงานปัจจุบัน")})
+              {/* 11/12 (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — สต็อกอ่านจาก line_stock_summary = ยอด "ตอนนี้"
+                  ไม่มียอด ณ สิ้นวันนั้น ⇒ คอลัมน์สต็อก/ต้องเบิก (NET)/จำนวนคัมบัง ของวันเก่า คิดด้วยสต็อกวันนี้ ต้องเขียนบอก */}
+              <span style={{ fontWeight: 600 }}>· {tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}</span>
               <button onClick={() => setWorkDate(liveWorkDate)} style={{
                 padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700,
                 fontFamily: 'var(--font-body)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text2)',
@@ -1835,6 +1848,11 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       </div>
       </>)}
 
+      {!loading && pullErr && (
+        <div style={{ marginBottom: 10 }}>
+          <EmptyState kind="error" error={`${tr('คิวที่โหลดไม่ได้ (จอแสดงข้อมูลรอบก่อน/ว่าง)')} — ${pullErr}`} onRetry={loadPull} />
+        </div>
+      )}
       {/* Demand board — ops ไม่มีกรอบการ์ดครอบ (ตู้งานมีหัวแท็บย่อย/แถบกรอง/ตารางของตัวเอง) */}
       <div style={isOps ? undefined : { ...card, padding: 0, overflow: 'hidden' }}>
         {loading ? (
@@ -1845,7 +1863,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             direction={direction} areaOf={(ln) => slocCodeOfLine(slocs, linesArr, ln)} homeOf={(mat) => homeSlocOf(homeSloc.map, mat)}
             rounds={rounds} deliveries={deliveries} view={view}
             onConfirm={confirmRound} confirming={confirming} onReceive={openReceive}
-            lotRequests={lotRequests} rawRequests={rawRequests} rackRequests={rackRequests} pkgRequests={pkgRequests} wipRequests={wipRequests} purchaseRequests={purchaseRequests} purchaseErr={purchaseErr} setBulkBuy={setBulkBuy}
+            lotRequests={lotRequests} rawRequests={rawRequests} rackRequests={rackRequests} pkgRequests={pkgRequests} wipRequests={wipRequests} purchaseRequests={purchaseRequests} purchaseErr={purchaseErr} pullFail={pullFail} setBulkBuy={setBulkBuy}
             busy={pullBusy} onAdvanceLot={advanceLot} onIssueRaw={issueRaw} onCancelRaw={cancelRaw} onAdvanceWip={advanceWip} onCancelWip={cancelWip} onAdvancePurchase={advancePurchase}
             lotMats={lotMats}
             inflowRules={inflowRules}
@@ -1855,10 +1873,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               <Segmented value={shiftFilter} onChange={setShiftFilter} label={tr('กะ')}
                 options={[{ value: 'all', label: ALL.shift }, { value: 'day', label: tr(SHIFT_LABEL.day) }, { value: 'night', label: tr(SHIFT_LABEL.night) }]} />
               {isBackDate && (
-                <button type="button" onClick={() => setWorkDate(liveWorkDate)} title={tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')}
+                <button type="button" onClick={() => setWorkDate(liveWorkDate)} title={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}`}
                   style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)',
                     borderRadius: 999, padding: '4px 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  ⚠ {tr("ดูวันที่")} {workDate} · ⟳ {tr("กลับวันนี้")}
+                  ⚠ {tr("ดูวันที่")} {workDate} · {tr("สต็อก = ปัจจุบัน")} · ⟳ {tr("กลับวันนี้")}
                 </button>
               )}
             </>) : null}

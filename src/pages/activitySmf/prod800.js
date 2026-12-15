@@ -17,18 +17,15 @@ import { dtCategoryOf, qRatio, SIX_BIG_LOSSES } from '../../utils/oee.js';
 import { isVague } from '../../utils/unclassified.js';
 import { setupMinutes } from '../../utils/pressSetup.js';
 import { dieSetMats } from '../../utils/dieSetMats.js';
-import { addDaysStr } from '../../utils/workDate.js';
 import { dtKind, dtMinutes, sixLossOf } from './stdOee.js';
 
 const MIN = 60000;
-export const MAX_DAYS = 31;
 
-/** จำกัดช่วงไม่เกิน MAX_DAYS (นับรวมวันปลาย · กลับด้านได้) — คืน { from, to, cut } · ต้องคิดทีละกะ ช่วงยาว = จอค้าง */
-export function clampRange(from, to) {
-  if (!from || !to) return { from, to, cut: false };
-  const [a, b] = from <= to ? [from, to] : [to, from];
-  const minFrom = addDaysStr(b, -(MAX_DAYS - 1));
-  return minFrom && a < minFrom ? { from: minFrom, to: b, cut: true } : { from: a, to: b, cut: false };
+/** เรียงช่วงวันที่ (กลับด้านได้) — 09/12 ถอดเพดาน 31 วันแล้ว: ตัวกรองบอกช่วงไหน ทุกก้อนต้องครอบช่วงนั้นเต็ม
+ *  (user 09/12 "ตั้งสโคป 120 กราฟบน 120 ข้อมูลล่างโชว์ 30 แบบนั้นห้าม" · ช้าได้ ห้ามตัด) */
+export function sortRange(from, to) {
+  if (!from || !to) return { from, to };
+  return from <= to ? { from, to } : { from: to, to: from };
 }
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 const pct = (v) => (v == null ? null : Math.round(v * 1000) / 10);
@@ -191,4 +188,37 @@ export function timeSummary(results = []) {
     loss += Number(R.loggedUnplannedDT) || 0; run += Number(R.runMin) || 0;
   }
   return { availMin: Math.round(avail), planLossMin: Math.round(planLoss), breakMin: Math.round(brk), lossMin: Math.round(loss), runMin: Math.round(run), shifts: results.length };
+}
+
+/** ตารางเวลาทำงานตอน "ค้นพาร์ท" (09/12) — ผลรวมแถว Production-Summary ที่ค้นเจอ (ช่วงเวลาที่พาร์ทนั้นเดิน)
+ *  ทั้งช่วง = เดิน + ในแผน + นอกแผน ของแถวเดียวกัน · พักตามนโยบายแยกรายพาร์ทไม่ได้ = null (ห้ามเดา)
+ *  🔴 ไลน์เดินหลายพาร์ทพร้อมกัน (overlap) = นาทีช่วงคาบถูกนับให้ทุกพาร์ท ⇒ ส่ง overlap ออกไปให้จอเขียนบอก */
+export function timeFromRows(rows = []) {
+  let avail = 0, planLoss = 0, loss = 0, run = 0;
+  const shifts = new Set();
+  for (const r of rows) {
+    avail += Number(r.totalMin) || 0; planLoss += Number(r.plannedLossMin) || 0;
+    loss += Number(r.unplannedLossMin) || 0; run += Number(r.runMin) || 0;
+    shifts.add(r.sessionId);
+  }
+  return { availMin: Math.round(avail), planLossMin: Math.round(planLoss), breakMin: null, lossMin: Math.round(loss), runMin: Math.round(run),
+    shifts: shifts.size, overlap: rows.some(r => r.overlap) };
+}
+
+/** ใบ downtime ที่อยู่ในช่วงเวลาของแถว Production-Summary (กะเดียวกัน · ช่วงคาบกัน) — 09/12
+ *  ตารางเวลาต่อพาร์ทคิดจาก downtime "ทุกใบที่คาบช่วงของพาร์ท" (computeSessionOee byProduct) ⇒ ตารางสาเหตุต้องใช้ชุดเดียวกัน
+ *  (เดิมกรองด้วย mat_no ของใบ — ใบไม่ระบุพาร์ทหาย ทั้งที่ถูกหักในตารางเวลา) */
+export function lossRowsInWindows(lossRows = [], rows = []) {
+  const wins = new Map();
+  for (const r of rows) {
+    if (r.start == null || r.end == null) continue;
+    if (!wins.has(r.sessionId)) wins.set(r.sessionId, []);
+    wins.get(r.sessionId).push([r.start, r.end]);
+  }
+  return lossRows.filter(d => {
+    const ws = wins.get(d.sessionId);
+    if (!ws || d.at == null) return false;
+    const end = d.at + Math.max(0, Number(d.min) || 0) * MIN;
+    return ws.some(([a, b]) => d.at < b && end > a);
+  });
 }

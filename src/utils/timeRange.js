@@ -82,41 +82,91 @@ export function stepBucket(bucket, dir, { finest = 'day', coarsest = 'year' } = 
     finest, coarsest);
 }
 
-/* ── 1.2) ช่วงที่มี "ชื่อ" — ปุ่มลัดที่ล็อกขนาดแท่งมาด้วย ─────────────────────────────
-   🔴 `multi` (หลายปี) **ต้องเปิดเฉพาะจอที่มี RPC rollup ฝั่งเซิร์ฟเวอร์แล้ว** —
-      กฎเหล็ก CLAUDE.md: *โหมดปีห้ามโหลดแถวดิบ* · downtime 3 ปี = แสนแถวลง browser
-      = egress ระเบิด (เคยทำ Supabase ล็อกทั้ง organization มาแล้ว ทั้งโรงงาน login ไม่ได้) */
+/* ── 1.2) ช่วงที่มี "ชื่อ" — วัน · สัปดาห์ · เดือน · ไตรมาส · ปี · ทั้งหมด (09/12 · คำสั่ง user) ──
+   *"ไม่ต้องมี 30 60 120 ก็ได้ ปกติเราดูกันก็ วัน สัปดาห์ เดือน ควอเตอ ปี ละก็ไม่เลือกก็ดูทั้งหมด"*
+   · ปุ่ม = "ดูช่วงปฏิทินไหน" + ◀ ▶ เลื่อนทีละ 1 ช่วง (`shiftPeriod`) · ช่วงปัจจุบันตัดปลายที่ "วันนี้"
+   · **ทั้งหมด** = ตั้งแต่ระบบเริ่มเก็บข้อมูล (`ALL_FROM` · หน้าไหนมีข้อมูลเก่ากว่าส่ง `allFrom` เอง)
+     🔴 ทุกหน้าเปิดให้ดูทั้งหมดได้ (user เลือก 09/12 "เปิดทุกหน้า ยอมช้า") ⇒ **หน้าที่ดึงแถวดิบต้องแบ่งหน้า
+     (`fetchAllPages`) ห้ามตัดแถว/ตัดช่วงเอง** — ตัวกรองบอกช่วงไหน ทุกก้อนในหน้าต้องเป็นช่วงนั้น
+   · ค่าตั้งต้นของทุกหน้า = **เดือนนี้** (`useTimeRange`) — แท็บในหน้าเดียวกันจึงเริ่มช่วงเดียวกันเสมอ */
 export const TIME_PERIODS = [
-  { key: 'day',   label: 'วันนี้',      bucket: 'hour'  },
-  { key: 'week',  label: 'สัปดาห์นี้',  bucket: 'day'   },
-  { key: 'month', label: 'เดือนนี้',    bucket: 'day'   },
-  { key: 'year',  label: 'ปีนี้',       bucket: 'month' },
-  { key: 'multi', label: 'หลายปี',      bucket: 'year', heavy: true },
+  { key: 'day',     label: 'วัน',      bucket: 'hour'  },
+  { key: 'week',    label: 'สัปดาห์',  bucket: 'day'   },
+  { key: 'month',   label: 'เดือน',    bucket: 'day'   },
+  { key: 'quarter', label: 'ไตรมาส',   bucket: 'week'  },
+  { key: 'year',    label: 'ปี',       bucket: 'month' },
+  { key: 'all',     label: 'ทั้งหมด',  bucket: null    },   // null = ตามความกว้าง (`autoBucket`)
 ];
 export const periodOf = (key) => TIME_PERIODS.find(p => p.key === key) || null;
 
-/**
- * ช่วงของปุ่ม — **ปลายทางตัดที่ "วันนี้" เสมอ ไม่ลากไปอนาคต**
- * (เดือนนี้วันที่ 23 = 23 แท่ง ไม่ใช่ 30 แท่งที่ว่าง 7 อัน — แท่งว่างอ่านเป็น "ผลิตได้ 0")
- */
-export function periodRange(key, today) {
-  if (!isDateStr(today)) return null;
-  const y = today.slice(0, 4);
-  if (key === 'day')   return { from: today, to: today };
-  if (key === 'week')  return { from: weekMonday(today), to: today };
-  if (key === 'month') return { from: `${today.slice(0, 7)}-01`, to: today };
-  if (key === 'year')  return { from: `${y}-01-01`, to: today };
-  if (key === 'multi') return { from: `${+y - 2}-01-01`, to: today };
+/** วันแรกที่ระบบมีข้อมูลการผลิต (DR `production_sessions` เริ่ม 2026-06-18) — ค่าตั้งต้นของ "ทั้งหมด" */
+export const ALL_FROM = '2026-06-01';
+
+/** ช่วงปฏิทินเต็มที่มีวัน `date` อยู่ — `{from,to}` (ไม่ตัดที่วันนี้) */
+export function periodBounds(key, date) {
+  if (!isDateStr(date)) return null;
+  const y = +date.slice(0, 4), m = +date.slice(5, 7);
+  const lastOfMonth = (yy, mm) => addDays(`${mm === 12 ? yy + 1 : yy}-${p2(mm === 12 ? 1 : mm + 1)}-01`, -1);
+  if (key === 'day') return { from: date, to: date };
+  if (key === 'week') { const mon = weekMonday(date); return { from: mon, to: addDays(mon, 6) }; }
+  if (key === 'month') return { from: `${y}-${p2(m)}-01`, to: lastOfMonth(y, m) };
+  if (key === 'quarter') {
+    const q0 = Math.floor((m - 1) / 3) * 3 + 1;
+    return { from: `${y}-${p2(q0)}-01`, to: lastOfMonth(y, q0 + 2) };
+  }
+  if (key === 'year') return { from: `${y}-01-01`, to: `${y}-12-31` };
   return null;
 }
 
-/** ช่วงนี้ตรงกับปุ่มช่วงตัวไหนพอดีไหม (ไว้ไฮไลต์) — ไม่ตรงเป๊ะ = null */
-export function matchPeriod(from, to, today) {
-  for (const p of TIME_PERIODS) {
-    const r = periodRange(p.key, today);
-    if (r && r.from === from && r.to === to) return p.key;
+/**
+ * ช่วงของปุ่ม (ช่วงปัจจุบัน) — **ปลายทางตัดที่ "วันนี้" เสมอ ไม่ลากไปอนาคต**
+ * (เดือนนี้วันที่ 23 = 23 แท่ง ไม่ใช่ 30 แท่งที่ว่าง 7 อัน — แท่งว่างอ่านเป็น "ผลิตได้ 0")
+ */
+export function periodRange(key, today, { allFrom = ALL_FROM } = {}) {
+  if (!isDateStr(today)) return null;
+  if (key === 'all') return { from: allFrom <= today ? allFrom : today, to: today };
+  const b = periodBounds(key, today);
+  return b ? { from: b.from, to: b.to > today ? today : b.to } : null;
+}
+
+/**
+ * ช่วงนี้คือช่วงปฏิทินชื่ออะไร — เต็มช่วง หรือช่วงที่มีวันนี้อยู่ (ตัดที่วันนี้) · ไม่ตรง = null
+ * ลำดับเล็ก→ใหญ่ ⇒ 1 วันตอบ 'day' เสมอ (ไม่ตอบ 'week' แม้วันนั้นเป็นจันทร์ที่เป็นวันนี้)
+ */
+export function matchPeriod(from, to, today, { allFrom = ALL_FROM } = {}) {
+  if (!isDateStr(from) || !isDateStr(to)) return null;
+  for (const k of ['day', 'week', 'month', 'quarter', 'year']) {
+    const b = periodBounds(k, from);
+    if (!b || b.from !== from) continue;
+    if (b.to === to) return k;
+    if (isDateStr(today) && to === today && b.to > today) return k;
   }
+  const a = periodRange('all', today, { allFrom });
+  if (a && a.from === from && a.to === to) return 'all';
   return null;
+}
+
+/** ◀ ▶ — ช่วงก่อน/ถัดไปของชนิดเดียวกัน · ถัดไปที่เลยวันนี้ = null (ห้ามดูอนาคต) · ช่วงที่มีวันนี้ตัดที่วันนี้ */
+export function shiftPeriod(key, from, dir, today) {
+  const cur = periodBounds(key, from);
+  if (!cur) return null;
+  const pivot = dir < 0 ? addDays(cur.from, -1) : addDays(cur.to, 1);
+  if (dir > 0 && isDateStr(today) && pivot > today) return null;
+  const b = periodBounds(key, pivot);
+  return { from: b.from, to: isDateStr(today) && b.to > today ? today : b.to };
+}
+
+/** ป้ายของช่วงที่กำลังดู — "ธ.ค. 69" · "Q4/69" · "2569" · "7–13/12" */
+export function periodLabel(key, from, to) {
+  if (!isDateStr(from)) return '';
+  const yy = (y) => String(yearDisplay(+y)).slice(2);
+  const mon = (d) => `${monthsShort()[+d.slice(5, 7) - 1] || ''} ${yy(d.slice(0, 4))}`;
+  if (key === 'day') return `${+from.slice(8, 10)} ${mon(from)}`;
+  if (key === 'week') return bucketLabel(weekMonday(from), 'week');
+  if (key === 'month') return mon(from);
+  if (key === 'quarter') return `Q${Math.floor((+from.slice(5, 7) - 1) / 3) + 1}/${yy(from.slice(0, 4))}`;
+  if (key === 'year') return String(yearDisplay(+from.slice(0, 4)));
+  return '';
 }
 
 /* ── 1.3) ออโต้เลือกขนาดแท่งจากความกว้างของช่วง ───────────────────────────────────
@@ -142,12 +192,13 @@ export function autoBucket(from, to) {
 export function nextBucket({ curBucket, prevFrom, prevTo, from, to, period = null,
   finest = 'day', coarsest = 'year' } = {}) {
   const cap = (b) => capBucket(b, finest, coarsest);
-  if (period) return cap(periodOf(period)?.bucket || autoBucket(from, to));
+  if (period) return cap(periodOf(period)?.bucket || autoBucket(from, to));   // 'all' = bucket null → ตามความกว้าง
   const wasAuto = !curBucket || curBucket === cap(autoBucket(prevFrom, prevTo));
   return wasAuto ? cap(autoBucket(from, to)) : cap(curBucket);
 }
 
-/** ปุ่มลัด "ย้อนหลัง N วัน" — ชุดมาตรฐานตามคำสั่ง user 23/09 */
+/** ปุ่มลัด "ย้อนหลัง N วัน" — 🗑️ ถอดออกจากแถบแล้ว 09/12 (user: ใช้ วัน/สัปดาห์/เดือน/ไตรมาส/ปี/ทั้งหมด)
+    ยังส่งออกไว้ให้ `?last=N` (จอวนหน้า) + ผู้เรียกเก่า */
 export const LOOKBACK_DAYS = [30, 60, 90, 120];
 
 /* ── 2) คณิตวันที่แบบสตริง (ไม่แตะ timezone) ─────────────────────────────────────── */
