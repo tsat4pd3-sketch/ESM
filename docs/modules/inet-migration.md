@@ -235,7 +235,9 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 - **cron 26 งาน + แจ้งเตือน** — VM ไม่มี `pg_cron`/`pg_net` · trigger ที่เรียก `net.http_post` (`fn_notify_push` · `four_m_wf_notify`/`four_m_wf_on_status`)
   มี `exception when others` ครอบ ⇒ **การบันทึกไม่พัง** แค่แจ้งเตือนไม่ออก (ตรวจจาก migration 04/12)
 - **ฟังก์ชันฝั่ง DR 3 ตัว** `demand-mail-file` `energy-meter-admin` `integration-admin` เขียนที่อยู่ Main ของ cloud ตายตัว
-  (`MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co'`) เพื่อตรวจ login ⇒ token ของ INET = 401 · แก้ = อ่านจาก env (แตะโค้ดที่ใช้จริง — ยังไม่ทำ)
+  (`MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co'`) เพื่อตรวจ login ⇒ token ของ INET = 401
+  → ✅ **แก้แล้ว 09/12 (`bdefdbcbd`)**: `Deno.env.get('MAIN_URL') || <url เดิม>` (Supabase ไม่ตั้ง = เดิมเป๊ะ · ไม่ต้อง deploy ขึ้น Supabase) · `esm-dr-functions` ตั้ง `MAIN_URL=http://esm-gateway:8080` ใน `esm-stack.yaml` ·
+    ด่าน `grpEdgeBlocks.test.mjs` (15/12 ขยายให้จับ URL Supabase ทุกแบบในโค้ด edge ไม่ใช่แค่ `/functions/v1`) · ⏳ **มีผลบน INET เมื่อ build `esm-functions` ใหม่จาก main** (ข้อ 5 ในคิว group-platform)
 - **ไฟล์ storage** — มี Job แล้ว (04/12) `inet/stack/openshift/storage-job/` · วัด 04/12: Main 1,051 ไฟล์ ~131 MB · DR 11,026 ไฟล์ ~611 MB (egress ~0.75 GB ครั้งเดียว) ·
   ต้นทางอ่านอย่างเดียว · ไม่ทับ · รันซ้ำข้ามที่มีแล้ว · ไม่ย้าย owner (policy storage ไม่มีตัวไหนอ้าง owner) · ทดสอบด้วยเซิร์ฟเวอร์จำลอง `selftest.mjs`
 - Telegram / Web Push — ไม่ได้ใส่ secret
