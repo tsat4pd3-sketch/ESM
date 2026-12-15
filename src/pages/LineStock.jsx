@@ -74,6 +74,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { directSheetRows } from '../utils/bomTree';   // 🌳 ลูกตรงแบบ SAP (19/11)
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import EmptyState from '../components/EmptyState';
 
 /* ─── LINE STOCK — Stock พาร์ทย่อยคงเหลือในแต่ละไลน์ผลิต ─────────────────
    Store จ่ายพาร์ทเข้าไลน์ → บันทึก transaction type='issue'
@@ -132,6 +133,8 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
 
   const [lines,   setLines]   = useState([]);
   const [stock,   setStock]   = useState([]);
+  /* 🕳️ 15/12 อ่านยอดสต็อกไม่ได้ ≠ "ยังไม่มีข้อมูล Stock" (UI §6.55) — เดิมแค่ toast แล้วจอบอกให้ไปกดจ่ายพาร์ทเข้าไลน์ */
+  const [stockErr, setStockErr] = useState(null);
   const [txns,    setTxns]    = useState([]);
   // ฝั่งงาน: '' ทั้งหมด · inbound (Store 2xx/3xx/5xx) · outbound (Warehouse FG 1xx) · unknown
   const [sideFilter, setSideFilter] = useState('');
@@ -232,6 +235,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
 
   // ── store review queue ──
   const [pending,     setPending]     = useState([]);   // manual movements รออนุมัติ
+  const [pendErr,     setPendErr]     = useState(null); // 🕳️ อ่านคิวรออนุมัติไม่ได้ ≠ "ไม่มีรายการรออนุมัติ"
   const [showPending, setShowPending] = useState(false);
   const [reviewing,   setReviewing]   = useState(null);  // txn id ที่กำลังอนุมัติ/ปฏิเสธ
   const [rejectTx,    setRejectTx]    = useState(null);  // txn ที่กำลังกรอกเหตุผลปฏิเสธ
@@ -270,6 +274,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
     if (bad.length) toast.error(`⚠ ${tr("โหลดไม่ครบ")}: ${bad.join(' · ')} — ${tr("ตัวเลข/ข้อเสนอบางส่วนอาจขาด ลองรีเฟรช")}`);
     setLines(ln || []);
     setStock(stkRes.rows || []);
+    setStockErr(stkRes.error || null);
     setProducts(prods || []);
     const bm = {};
     const pb = {};
@@ -340,9 +345,10 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
   }, [lineFilter, txnTr.from, txnTr.to, txnDays]);
 
   const loadPending = useCallback(async () => {
-    const { data } = await supabaseDR.from('line_stock_transactions')
+    const { data, error } = await supabaseDR.from('line_stock_transactions')
       .select('*').eq('status', 'pending').order('created_at', { ascending: false }).limit(200);
-    setPending(data || []);
+    setPendErr(error || null);
+    if (!error) setPending(data || []);   // ล้ม = คงรอบก่อน + แถบแดงในตาราง (ห้ามล้างเป็นว่าง)
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -631,7 +637,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             placeholder={tr('ค้นหา MAT / Part No. / ชื่อพาร์ท')} aria-label={tr('ค้นหาพาร์ทในสต็อก')} />
         )}
         <span className="spacer" />
-        {(pendingMine.length > 0 || canApprove) && (
+        {(pendingMine.length > 0 || canApprove || pendErr) && (
           <button onClick={() => setShowPending(v => !v)}
             style={{ ...btn(showPending ? 'var(--amber)' : 'var(--bg2)', showPending ? '#1a1206' : 'var(--text)'),
               position: 'relative',
@@ -681,7 +687,8 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                 </tr>
               </thead>
               <tbody>
-                {pendingMine.length === 0 && (
+                {pendErr ? <EmptyState row cols={8} kind="error" error={pendErr} onRetry={loadPending} />
+                  : pendingMine.length === 0 && (
                   <tr><td colSpan={8} style={{ padding:30, textAlign:'center', color:'var(--muted)', fontSize:13 }}>{tr('ไม่มีรายการรออนุมัติ')}</td></tr>
                 )}
                 {pendingMine.map(t => (
@@ -737,15 +744,16 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             sub: lineFilter ? `${tr("เฉพาะ")} ${lineFilter}`
                  : scopePickLines ? `${scopePick.label} · ${scopePickLines.length} ${tr("ไลน์")}`
                  : scopeNames ? `${scopeNames.length} ${tr("ไลน์ในขอบเขตของคุณ + คลัง")}` : tr("ทุกไลน์/คลัง") },
-          { label:tr("Stock หมด / ติดลบ"), value: totalLow, unit:tr("รายการ"), icon:'⚠️', warn: totalLow > 0,
+          { label:tr("Stock หมด / ติดลบ"), value: totalLow, unit:tr("รายการ"), icon:'⚠️', warn: !stockErr && totalLow > 0,
             sub: filteredStock.length > 0 ? `${Math.round(totalLow / filteredStock.length * 100)}% ${tr("ของ")} ${filteredStock.length} ${tr("รายการ")}` : tr("ยังไม่มีรายการ") },
         ].map(c => (
           <div key={c.label} style={{ ...card, padding:'12px 16px', borderColor: c.warn ? 'var(--red-line)' : 'var(--border)' }}>
             <div style={{ fontSize:11, color:'var(--muted)', fontWeight:700 }}>{c.icon} {tr(c.label)}</div>
             <div style={{ fontSize:26, fontWeight:900, fontFamily:'var(--font-display)', color: c.warn ? 'var(--red)' : 'var(--text)', marginTop:2 }}>
-              {c.value}<span style={{ fontSize:12, fontWeight:600, color:'var(--text2)', marginLeft:3 }}>{c.unit}</span>
+              {/* 🕳️ อ่านยอดสต็อกไม่ได้ = "—" ไม่ใช่ 0 (UI §6.55 ข้อ 4) */}
+              {stockErr ? '—' : c.value}<span style={{ fontSize:12, fontWeight:600, color:'var(--text2)', marginLeft:3 }}>{c.unit}</span>
             </div>
-            {c.sub && <div style={{ fontSize:11, color:'var(--muted)', marginTop:2 }}>{c.sub}</div>}
+            {c.sub && !stockErr && <div style={{ fontSize:11, color:'var(--muted)', marginTop:2 }}>{c.sub}</div>}
           </div>
         ))}
       </div>
@@ -808,7 +816,9 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           ให้ทั้งหน้า scroll ตามปกติ + ย่อ/กางกลุ่มแทน — ดู docs/UI-CONVENTIONS.md §6.8 */}
       {!showTxn && (
         <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
-          {shownGroups.length === 0 && groups.length > 0 ? (
+          {stockErr ? (
+            <div style={card}><EmptyState kind="error" error={stockErr} onRetry={load} /></div>
+          ) : shownGroups.length === 0 && groups.length > 0 ? (
             <div style={{ ...card, padding:'40px 20px', textAlign:'center', color:'var(--muted)', fontSize:14 }}>
               {tr("ไม่พบพาร์ทที่ตรงกับ")} “{stockQ.trim()}”{areaActive ? tr(" ในพื้นที่ที่เลือก") : ''} {tr('— มีทั้งหมด')} {allPartCount.toLocaleString()} {tr("รายการที่ถูกกรองออก")}
             </div>

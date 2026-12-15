@@ -18,7 +18,8 @@ import {
 } from '../data/nmBoard737D';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';
-import Icon from '../components/Icon';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 
 /* ══ 🧭 บอร์ด New Model (IEC) — บอร์ด OBEYA ของงานพาร์ทรุ่นใหม่ในเวอร์ชันออนไลน์ ═════════
    ลำดับการเจาะ = work flow ที่ IEC ส่งมาเอง (Obeya_E_Board-V2.pptx · 2026-09-24):
@@ -100,8 +101,10 @@ function Trail({ items }) {
   );
 }
 
+/* ว่างจริง — ข้อมูลบอร์ดถอดจากรูป (คงที่ในโค้ด) ไม่มีทางอ่านล้ม · ส่วนที่อ่านฐาน (useNpiLink) แยก 3 สถานะเองแล้ว
+   ⇒ ใช้ `none` ของกลาง (UI §6.55) ในกรอบการ์ดเดิม */
 function Empty({ text }) {
-  return <div style={{ ...CARD, color: 'var(--muted)', fontSize: 12.5, textAlign: 'center', padding: 22 }}>{text}</div>;
+  return <div style={CARD}><EmptyState kind="none" noneText={text} /></div>;
 }
 
 function Scroller({ children }) {

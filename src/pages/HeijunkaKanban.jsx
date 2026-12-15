@@ -62,6 +62,7 @@ import { StoreBoardView } from './heijunkaKanban/StoreBoardView';
 import { DeliveryRoundsPanel, DeliveryTimelineBoard } from './heijunkaKanban/DeliveryBoards';
 import { PullBoard } from './heijunkaKanban/PullBoard';
 import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';
 
 /* 🧭 ทะเบียนมุมมองของบอร์ดสโตร์ (2026-09-25 · คำสั่ง user *"สับสนการใช้งาน แต่ละ tab มากๆ"*)
 
@@ -408,6 +409,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   const [pickModal, setPickModal] = useState(null);         // ใบจากไลน์ที่กำลังจะมาร์ก preparing (รอสแกนพาร์ท+จำนวน · ขั้น 5)
   const [purchaseRequests, setPurchaseRequests] = useState([]);   // ของซื้อ 300/500 — สรุป "รายพาร์ท" จากวิว ไม่ใช่รายใบ
   const [purchaseErr, setPurchaseErr]           = useState('');
+  /* 🕳️ 15/12 คิวที่โหลดไม่ได้ ค้างบนจอจนโหลดผ่าน (เดิมแค่ toast หายไป ⇒ รอบแรกล้ม = จอเขียนว่า "ไม่มีใบ" · UI §6.55) */
+  const [pullErr, setPullErr]                   = useState('');
+  const [pullFail, setPullFail]                 = useState({});   // คิวไหนล้ม → ช่องว่างของคิวนั้นเขียน "อ่านไม่ได้" (UnifiedStoreBoard)
   const [bulkBuy, setBulkBuy]                   = useState(null);   // {g, next, label} — เลื่อนสถานะรวมทั้งพาร์ท
   // default = คิวเติม WIP (งานจริงของสโตร์) — เดิม 'fg' คือแท็บรอบส่งซึ่งว่างเปล่าตลอดเมื่อไม่มีรอบ (audit 2026-09-07)
   /* ?store=wip (ลิงก์เก่า ก่อน 04/11) = ตกกลับตู้แรก — แท็บ "คิวเติม WIP" ถูกแยกเข้าตู้ตามเลขพาร์ทแล้ว */
@@ -525,6 +529,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     const failed = [['Store Child', eLots], ['ใบเบิกวัตถุดิบ', eRaws], ['ยอดสะสม child', eAcc], ['ขนาดล็อต', eKs],
       ['แร็ค', eRacks], ['ภาชนะ', ePkgs], ['ใบเบิก-ส่งเข้าไลน์', eWips]].filter(([, e]) => e);
     if (failed.length) toast.error(`${tr("โหลดคิวสโตร์ไม่ได้")}: ${failed.map(([n, e]) => `${n} (${e.message})`).join(' · ')} — ${tr("จอแสดงข้อมูลรอบก่อน")}`);
+    setPullFail({ lots: eLots || null, raws: eRaws || null, racks: eRacks || null, pkgs: ePkgs || null, wips: eWips || null });
+    setPullErr(failed.length ? failed.map(([n, e]) => `${tr(n)}: ${e.message}`).join(' · ') : '');
     if (!eLots) setLotRequests(lots || []);
     if (!eRaws) setRawRequests(raws || []);
     if (!eAcc) setAccumulator(acc || []);
@@ -1842,6 +1848,11 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       </div>
       </>)}
 
+      {!loading && pullErr && (
+        <div style={{ marginBottom: 10 }}>
+          <EmptyState kind="error" error={`${tr('คิวที่โหลดไม่ได้ (จอแสดงข้อมูลรอบก่อน/ว่าง)')} — ${pullErr}`} onRetry={loadPull} />
+        </div>
+      )}
       {/* Demand board — ops ไม่มีกรอบการ์ดครอบ (ตู้งานมีหัวแท็บย่อย/แถบกรอง/ตารางของตัวเอง) */}
       <div style={isOps ? undefined : { ...card, padding: 0, overflow: 'hidden' }}>
         {loading ? (
@@ -1852,7 +1863,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             direction={direction} areaOf={(ln) => slocCodeOfLine(slocs, linesArr, ln)} homeOf={(mat) => homeSlocOf(homeSloc.map, mat)}
             rounds={rounds} deliveries={deliveries} view={view}
             onConfirm={confirmRound} confirming={confirming} onReceive={openReceive}
-            lotRequests={lotRequests} rawRequests={rawRequests} rackRequests={rackRequests} pkgRequests={pkgRequests} wipRequests={wipRequests} purchaseRequests={purchaseRequests} purchaseErr={purchaseErr} setBulkBuy={setBulkBuy}
+            lotRequests={lotRequests} rawRequests={rawRequests} rackRequests={rackRequests} pkgRequests={pkgRequests} wipRequests={wipRequests} purchaseRequests={purchaseRequests} purchaseErr={purchaseErr} pullFail={pullFail} setBulkBuy={setBulkBuy}
             busy={pullBusy} onAdvanceLot={advanceLot} onIssueRaw={issueRaw} onCancelRaw={cancelRaw} onAdvanceWip={advanceWip} onCancelWip={cancelWip} onAdvancePurchase={advancePurchase}
             lotMats={lotMats}
             inflowRules={inflowRules}
