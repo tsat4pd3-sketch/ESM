@@ -21952,6 +21952,10 @@ const EN = {
   'แก้แล้ว': 'Fixed',
   'ผล AM ไม่ผ่านกะนี้ + ใบซ่อม (MO)': 'AM fails this shift + repair orders (MO)',
   'ไม่มีจุดตรวจ AM รายวัน': 'No daily AM check points',
+  'ผล PM ล่าสุดผ่านทุกแผน': 'Latest PM passed on all plans',
+  'โหลดผลตรวจ PM ไม่สำเร็จ': 'Could not load PM results',
+  'โหลดผลตรวจ PM ล่าสุดไม่สำเร็จ': 'Could not load latest PM results',
+  'แผน ของอุปกรณ์ที่ยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง': 'plans on equipment with no line — not on the map',
 };
 
 export default EN;
