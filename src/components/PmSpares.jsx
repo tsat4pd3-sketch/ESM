@@ -24,6 +24,7 @@ import { loadSpareParts, loadPmSpareDemand } from '../lib/pmSpareData'
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const fmtN = (n) => (n == null ? '—' : Number(n).toLocaleString(dateLocale(), { maximumFractionDigits: 2 }))
 const fmtYmd = (ymd) => {
   if (!ymd) return '—'
@@ -183,7 +184,7 @@ export function PlanSparesModal({ row, canEdit, canIssue, byName, byUid, onClose
                 placeholder={tr('ค้นอะไหล่จากคลัง (ชื่อ / รหัส / ชั้นวาง)')} emptyText={tr('ไม่พบในคลังอะไหล่ — เพิ่มอะไหล่ใหม่ที่ ทะเบียนอุปกรณ์ → คลังอะไหล่')} />
             </div>
             <input type="number" min="0" step="any" value={pickQty} onChange={e => setPickQty(e.target.value)} style={{ ...inp, width: 80 }} aria-label={tr('จำนวนต่อรอบ')} />
-            <button onClick={addLine} disabled={busy || !pick.id} style={{ ...btn('#3dd65c', true), opacity: pick.id ? 1 : 0.5 }}>{tr('+ เพิ่ม')}</button>
+            <BusyButton bare onClick={addLine} disabled={busy || !pick.id} style={{ ...btn('#3dd65c', true), opacity: pick.id ? 1 : 0.5 }}>{tr('+ เพิ่ม')}</BusyButton>
           </div>
         )}
 
@@ -194,8 +195,8 @@ export function PlanSparesModal({ row, canEdit, canIssue, byName, byUid, onClose
                 : <span style={{ color: '#ef4444', fontWeight: 700 }}>{tr('⚠️ ขาด')} {ready.shortCount} {tr('รายการ — เบิกทั้งชุดไม่ได้จนกว่าจะรับของเข้า')}</span>}
           </span>
           {canIssue
-            ? <button onClick={issue} disabled={busy || !ready.allOk} title={ready.allOk ? tr('ตัดสต็อกทุกรายการในครั้งเดียว') : tr('มีอะไหล่ไม่พอ')}
-                style={{ ...btn('#4a90e0', true), opacity: ready.allOk ? 1 : 0.45, cursor: ready.allOk ? 'pointer' : 'not-allowed' }}>{tr('เบิกอะไหล่ตามแผน PM')}</button>
+            ? <BusyButton bare onClick={issue} disabled={busy || !ready.allOk} title={ready.allOk ? tr('ตัดสต็อกทุกรายการในครั้งเดียว') : tr('มีอะไหล่ไม่พอ')}
+                style={{ ...btn('#4a90e0', true), opacity: ready.allOk ? 1 : 0.45, cursor: ready.allOk ? 'pointer' : 'not-allowed' }}>{tr('เบิกอะไหล่ตามแผน PM')}</BusyButton>
             : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เบิกได้เฉพาะผู้มีสิทธิ์เบิกอะไหล่')}</span>}
         </div>
 

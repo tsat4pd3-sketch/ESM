@@ -31,6 +31,7 @@ import {
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const SOURCE = 'esmart';
 const inputSt = {
   padding: '8px 10px', borderRadius: 8, fontSize: 13, background: 'var(--bg2)',
@@ -498,17 +499,16 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
                 {tally.unresolved ? ` · ⚠ ${tr("จับคู่ไม่ได้")} ${tally.unresolved}` : ''}
               </span>
               <button onClick={() => { reset(); onClose?.(); }} style={{ ...inputSt, cursor: 'pointer', fontWeight: 700 }}>{tr('ยกเลิก')}</button>
-              <button onClick={apply} disabled={saving || !canImport || !shipTo || !shipTime || legs.some(l => !l.shipTime || !l.workDate) || blockedByDup || blockedByDate}
+              <BusyButton bare onClick={apply} busy={saving} busyLabel={tr("กำลังบันทึก…")} disabled={!canImport || !shipTo || !shipTime || legs.some(l => !l.shipTime || !l.workDate) || blockedByDup || blockedByDate}
                 style={{
                   padding: '9px 18px', borderRadius: 'var(--r-md)', border: 'none', fontSize: 13, fontWeight: 800,
                   cursor: saving || !willWrite ? 'not-allowed' : 'pointer', fontFamily: 'var(--font-body)',
                   background: willWrite && !blockedByDup ? 'var(--accent)' : 'var(--bg3)',
                   color: willWrite && !blockedByDup ? '#08130a' : 'var(--muted)',
                 }}>
-                {saving ? tr("กำลังบันทึก…")
-                  : blockedByDup ? <><Icon glyph="🚨" size="1em" /> {tr("ติ๊กรับทราบไฟล์ซ้ำก่อน")}</>
+                {blockedByDup ? <><Icon glyph="🚨" size="1em" /> {tr("ติ๊กรับทราบไฟล์ซ้ำก่อน")}</>
                   : `✅ ${tr("ยืนยันอัพเดท")} (${willWrite})`}
-              </button>
+              </BusyButton>
       </> : undefined}
     >
         <div style={{ marginBottom: 12 }}><ImportInfo k="esmart" /></div>

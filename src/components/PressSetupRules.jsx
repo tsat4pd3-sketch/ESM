@@ -18,6 +18,7 @@ import { resolveSetupRule, sequenceSetup, orderByDieHeight, setupDataReadiness }
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const COLS = 'id, scope_kind, scope_value, per_mm_sec, base_min, same_die_min, height_steps, note, is_active, updated_by_name, updated_at';
 const SCOPES = [
   { key: 'global', label: 'ทั้งโรงงาน (ค่าตั้งต้น)' },
@@ -226,7 +227,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
                     <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('แก้ล่าสุด:')} {r.updated_by_name}</span>
                   )}
                   {canEdit && <>
-                    {dirty && <button onClick={() => saveRow(r)} disabled={busy} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึก')}</button>}
+                    {dirty && <BusyButton bare onClick={() => saveRow(r)} disabled={busy} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึก')}</BusyButton>}
                     <button onClick={() => toggle(r)} style={btn('var(--bg2)', 'var(--text2)')}>{off ? tr('เปิดใช้') : tr('ปิดใช้')}</button>
                   </>}
                 </div>
@@ -308,7 +309,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
               <StepsEditor steps={adding.height_steps} onChange={v => setAdding(a => ({ ...a, height_steps: v }))} />
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button onClick={() => setAdding(null)} style={btn('var(--bg2)', 'var(--text2)')}>{tr('ยกเลิก')}</button>
-                <button onClick={addRule} disabled={busy} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึกกฎใหม่')}</button>
+                <BusyButton bare onClick={addRule} disabled={busy} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึกกฎใหม่')}</BusyButton>
               </div>
             </div>
           ) : (

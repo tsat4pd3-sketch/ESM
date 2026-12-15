@@ -23,6 +23,7 @@ import { tr } from '../utils/i18n';
 import { positionLabel, loadPositions } from '../utils/positions';   // บทบาท = ตำแหน่งจริงในทะเบียน (21/10)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const NODE_KIND_TH = { section: 'ส่วน', department: 'แผนก', line: 'กลุ่ม', team: 'ทีม' };
 
@@ -179,10 +180,10 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
                 : tr("วันสิ้นสุด (ไม่ใส่ก็ได้)")}
             </div>
           </div>
-          <button onClick={add} disabled={busy} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontWeight: 700,
+          <BusyButton bare onClick={add} disabled={busy} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontWeight: 700,
             fontSize: 12, cursor: busy ? 'default' : 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' }}>
             {tr('บันทึก')}
-          </button>
+          </BusyButton>
         </div>
       )}
 
@@ -229,10 +230,10 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
                         {/* ปุ่มสูง 30 เท่ากันทั้งคู่ — เดิม 11px "✓ ยืนยัน" เล็ก + 🗑 กลายเป็นขีดแดงบาง (user 06/10) */}
                         <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                           {needsConfirm(r) && (
-                            <button type="button" className="tbtn" onClick={() => confirmRow(r)} disabled={busy}
+                            <BusyButton bare type="button" className="tbtn" onClick={() => confirmRow(r)} disabled={busy}
                               title={tr('ยืนยันว่าข้อมูลจากผังองค์กรถูกต้อง')}
                               style={{ height: 30, padding: '0 10px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: busy ? 'default' : 'pointer',
-                                border: '1px solid rgba(34,197,94,0.5)', background: 'rgba(34,197,94,0.1)', color: '#22c55e' }}>{tr('✓ ยืนยัน')}</button>
+                                border: '1px solid rgba(34,197,94,0.5)', background: 'rgba(34,197,94,0.1)', color: '#22c55e' }}>{tr('✓ ยืนยัน')}</BusyButton>
                           )}
                           <DeleteButton onClick={() => remove(r)} disabled={busy} title={tr('ลบรายการนี้')} />
                         </div>

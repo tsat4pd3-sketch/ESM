@@ -23,6 +23,7 @@ import { fetchByIds } from '../utils/fetchByIds';
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const btn = (bg, fg = '#08130a') => ({ padding: '5px 11px', borderRadius: 7, border: 'none', background: bg, color: fg, fontSize: 11.5, fontWeight: 700, cursor: 'pointer' });
 const ghost = { padding: '5px 11px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' };
 const inputSt = { width: '100%', padding: '6px 9px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12 };
@@ -271,9 +272,9 @@ export default function PeChangeRequests({
         <span style={{ flex: 1 }} />
         {mode === 'source' && canPropose && (
           <>
-            <button style={ghost} disabled={busy} onClick={runSuggest} title={tr('ให้ระบบค้น PFMEA / Control Plan ที่เกี่ยวกับอาการและสาเหตุที่กรอกไว้')}>
-              {busy ? tr('⏳ กำลังค้น...') : <><Icon glyph="🔍" size="1em" /> {tr('หาเอกสารที่เกี่ยว')}</>}
-            </button>
+            <BusyButton bare style={ghost} disabled={busy} onClick={runSuggest} title={tr('ให้ระบบค้น PFMEA / Control Plan ที่เกี่ยวกับอาการและสาเหตุที่กรอกไว้')}>
+              {<><Icon glyph="🔍" size="1em" /> {tr('หาเอกสารที่เกี่ยว')}</>}
+            </BusyButton>
             <button style={ghost} onClick={() => setManual({ doc_type: 'fmea', leg: 'occurrence', proposal: '', set_id: setInfo?.set?.id || '' })}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มเอง')}</>}</button>
           </>
         )}
@@ -321,7 +322,7 @@ export default function PeChangeRequests({
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 9 }}>
                 <button style={ghost} onClick={() => setSugs(null)}>{tr('ยกเลิก')}</button>
-                <button style={btn('var(--accent)')} disabled={busy} onClick={saveSuggestions}>{tr('ส่งให้ทีม PE')}</button>
+                <BusyButton bare style={btn('var(--accent)')} disabled={busy} onClick={saveSuggestions}>{tr('ส่งให้ทีม PE')}</BusyButton>
               </div>
             </>
           )}
@@ -343,7 +344,7 @@ export default function PeChangeRequests({
           <textarea rows={3} style={inputSt} placeholder={tr('ต้องแก้อะไรในเอกสาร')} value={manual.proposal} onChange={(e) => setManual((m) => ({ ...m, proposal: e.target.value }))} />
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button style={ghost} onClick={() => setManual(null)}>{tr('ยกเลิก')}</button>
-            <button style={btn('var(--accent)')} disabled={busy || !setInfo?.set} onClick={saveManual}>{tr('เพิ่ม')}</button>
+            <BusyButton bare style={btn('var(--accent)')} disabled={busy || !setInfo?.set} onClick={saveManual}>{tr('เพิ่ม')}</BusyButton>
           </div>
         </div>
       )}
@@ -373,7 +374,7 @@ export default function PeChangeRequests({
             </label>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
               <button style={ghost} onClick={() => setApplyFor(null)}>{tr('ยกเลิก')}</button>
-              <button style={btn('#22c55e')} disabled={busy} onClick={doApply}>{tr('บันทึก revision')}</button>
+              <BusyButton bare style={btn('#22c55e')} disabled={busy} onClick={doApply}>{tr('บันทึก revision')}</BusyButton>
             </div>
           </div>
         </div>
