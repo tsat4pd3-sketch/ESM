@@ -23,6 +23,7 @@ import { loadEmployeeSigners, signatureOfPerson, resolveEmployeeSigner, inspecto
 import { confirmSign } from '../../utils/signConfirm';
 import { cpReadingsAvg, cpReadingsFilled, readingSlotsOf, isXyCp } from '../../utils/cpReadings';   // 📏 ①②③ / X,Y (15/12)
 import { S, SafetyDeviceChip, fmt, formatDate, getPublicUrl, inspNotifLink, measureStdText } from './shared';
+import BusyButton from '../../components/BusyButton';
 
 /* ─── NG Recheck Panel ────────────────────────────────────────────────────────
    🔐 แผงนี้เขียน `inspection_results` (action ที่แก้ไข + ค่าวัดใหม่ + final_status)
@@ -108,9 +109,9 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
           </div>
         </div>
       )}
-      <button onClick={submit} disabled={saving || !action.trim()} style={{ padding: '6px 0', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', cursor: 'pointer', opacity: saving || !action.trim() ? 0.5 : 1 }}>
-        {saving ? tr('กำลังบันทึก...') : tr('บันทึก Action')}
-      </button>
+      <BusyButton bare onClick={submit} busy={saving} busyLabel={tr('กำลังบันทึก...')} disabled={!action.trim()} style={{ padding: '6px 0', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', cursor: 'pointer', opacity: saving || !action.trim() ? 0.5 : 1 }}>
+        {tr('บันทึก Action')}
+      </BusyButton>
     </div>
   )
 }
@@ -368,7 +369,7 @@ export function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClos
           )}
           {canApprove && insp.approval_status === 'pending' && !rejecting && (
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={handleApprove} disabled={approving} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{approving ? tr('กำลังบันทึก...') : (isAm ? tr('อนุมัติ') : tr('ยืนยันผลตรวจ'))}</button>
+              <BusyButton bare onClick={handleApprove} busy={approving} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{(isAm ? tr('อนุมัติ') : tr('ยืนยันผลตรวจ'))}</BusyButton>
               <button onClick={() => setRejecting(true)} disabled={approving} style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: '1px solid #e05c4a', background: 'rgba(224,92,74,0.08)', color: 'var(--red)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('ตีกลับ')}</button>
             </div>
           )}
@@ -377,13 +378,13 @@ export function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClos
               <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={2} placeholder={tr('ระบุเหตุผลที่ตีกลับ...')} />
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => { setRejecting(false); setRejectReason('') }} style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--muted)', fontSize: 12, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-                <button onClick={handleReject} disabled={approving || !rejectReason.trim()} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid #e05c4a', background: 'rgba(224,92,74,0.08)', color: 'var(--red)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{approving ? tr('กำลังบันทึก...') : tr('ยืนยันตีกลับ')}</button>
+                <BusyButton bare onClick={handleReject} busy={approving} busyLabel={tr('กำลังบันทึก...')} disabled={!rejectReason.trim()} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid #e05c4a', background: 'rgba(224,92,74,0.08)', color: 'var(--red)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('ยืนยันตีกลับ')}</BusyButton>
               </div>
             </div>
           )}
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => handleExport('pdf')} disabled={!!exporting} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid rgba(224,92,74,0.4)', background: 'rgba(224,92,74,0.1)', color: 'var(--red)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{exporting === 'pdf' ? tr('กำลัง export...') : 'PDF'}</button>
-            <button onClick={() => handleExport('excel')} disabled={!!exporting} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{exporting === 'excel' ? tr('กำลัง export...') : 'Excel'}</button>
+            <BusyButton bare onClick={() => handleExport('pdf')} busy={exporting === 'pdf'} busyLabel={tr('กำลัง export...')} disabled={!!exporting} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid rgba(224,92,74,0.4)', background: 'rgba(224,92,74,0.1)', color: 'var(--red)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{'PDF'}</BusyButton>
+            <BusyButton bare onClick={() => handleExport('excel')} busy={exporting === 'excel'} busyLabel={tr('กำลัง export...')} disabled={!!exporting} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{'Excel'}</BusyButton>
           </div>
         </div>
       </motion.div>

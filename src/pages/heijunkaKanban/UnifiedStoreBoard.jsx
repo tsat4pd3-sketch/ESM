@@ -33,6 +33,7 @@ import { fmtDateTime } from '../../utils/dateFormat';
 import { rawStage, rawStoreOpen } from '../../utils/rawWithdrawStage';
 import Icon from '../../components/Icon';
 import EmptyState from '../../components/EmptyState';
+import BusyButton from '../../components/BusyButton';
 
 export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false, focus = null, direction = null, areaOf = () => null, homeOf = () => null, rounds, deliveries, view, onConfirm, confirming, onReceive, imgOf,
   /* pullFail = คิวที่โหลดล้มรอบล่าสุด (HeijunkaKanban) · ลิสต์ยังว่าง ⇒ เขียน "อ่านไม่ได้" ไม่ใช่ "ยังไม่มีใบ" (UI §6.55) · มีของรอบก่อน = โชว์ของเดิม + แถบแดงบนหน้า */
@@ -203,7 +204,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                 statusLabel={st.label} statusColor={st.color} statusBg={st.bg} statusBorder={st.border}
                 actionLabel={canOperate ? nextLabel : null} busy={busy === w.id} onAction={() => onAdvanceWip(w)}
                 footerExtra={canOperate && onCancelWip && orphanOrderReq(w) ? (
-                  <button onClick={() => onCancelWip(w)} disabled={busy === w.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้ (ใบผลิตปิดแล้ว)')}</button>
+                  <BusyButton bare onClick={() => onCancelWip(w)} disabled={busy === w.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้ (ใบผลิตปิดแล้ว)')}</BusyButton>
                 ) : null}
                 rows={[{ k: tr("ที่มา"), v: tr(src.label) },
                      { k: w.source === 'store_forecast' ? tr("เปิดใบ") : tr("ไลน์แจ้ง"),
@@ -380,10 +381,10 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                       onChange={e => setLotDiff(f => ({ ...f, reason: e.target.value }))}
                       style={{ padding: '8px 10px', fontSize: 13, borderRadius: 'var(--radius)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)' }} />
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" disabled={busy === lot.id} style={storeBtn('primary', { flex: 1 })}
+                      <BusyButton bare type="button" disabled={busy === lot.id} style={storeBtn('primary', { flex: 1 })}
                         onClick={async () => { await onAdvanceLot(lot, 'done', { qty: lotDiff.qty, reason: lotDiff.reason }); setLotDiff(null); }}>
-                        {busy === lot.id ? tr('กำลังบันทึก…') : `✅ ${tr('รับเข้า')} ${lotDiff.qty === '' ? '' : fmt(lotDiff.qty)}`}
-                      </button>
+                        {`✅ ${tr('รับเข้า')} ${lotDiff.qty === '' ? '' : fmt(lotDiff.qty)}`}
+                      </BusyButton>
                       <button type="button" style={storeBtn('secondary')} onClick={() => setLotDiff(null)}>{tr('ยกเลิก')}</button>
                     </div>
                   </div>
@@ -479,7 +480,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                 statusLabel={label} statusColor={st.color} statusBg={st.bg} statusBorder={st.border}
                 actionLabel={canOperate ? nextLabel : null} busy={busy === r.id} onAction={() => onIssueRaw(r)}
                 footerExtra={canOperate && onCancelRaw && stage === 'pending' ? (
-                  <button onClick={() => onCancelRaw(r)} disabled={busy === r.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้')}</button>
+                  <BusyButton bare onClick={() => onCancelRaw(r)} disabled={busy === r.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้')}</BusyButton>
                 ) : null}
                 rows={[{ k: tr("ที่มา"), v: tr("ใบล็อตผลิต Semi Part (แตก BOM)") },
                   { k: tr("ใช้กับ"), v: r.lot_request_id ? parentLot?.child_mat_no || null : null },

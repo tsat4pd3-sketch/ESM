@@ -17,6 +17,7 @@ import { Table5s } from '../activity5s/setting';
 import { stamp } from '../activity5s/sections';
 import { MEMBER_ROLE, STATUS, labelOf } from './labels.js';
 import { unitLabel } from './kyt.js';
+import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -46,7 +47,7 @@ function GroupModal({ value, onChange, onSave, onClose, busy, mode }) {
     <Modal title={mode === 'add' ? tr('เพิ่มทีม KYT') : tr('แก้ไขทีม KYT')} width={620} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare className="pg-btn" onClick={onSave} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก')}</BusyButton>
       </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
           <div style={{ gridColumn: '1 / -1' }}>

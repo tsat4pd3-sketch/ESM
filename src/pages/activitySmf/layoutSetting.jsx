@@ -20,6 +20,7 @@ import { pctFromClick, projectIcon } from './sites.js';
 import { LINE_IMG_RATIO, LINE_IMG_W, isPinProject } from './stdOee.js';
 import ImageCropModal from '../../components/ImageCropModal';
 import SiteMap from './siteMap';
+import BusyButton from '../../components/BusyButton';
 
 const BUCKET = 'act-public';
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 };
@@ -149,7 +150,7 @@ export default function LayoutSetting({ year, yearPick, tick, projects, canEdit,
             {sites.map(s => <option key={s.act_site} value={s.act_site}>{projectIcon(s.project_code)} {s.name}{s.x == null ? ` — ${tr('ยังไม่วาง')}` : ''}</option>)}
           </select>
           {placeSite && <span style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700 }}>{tr('คลิกบนผังตรงตำแหน่งของจุดนี้')}</span>}
-          {placeSite?.x != null && <button className="pg-btn" onClick={() => writeXY({ x: null, y: null }, 'เอาหมุดออกจากผัง')} disabled={busy}>{tr('เอาออกจากผัง')}</button>}
+          {placeSite?.x != null && <BusyButton onClick={() => writeXY({ x: null, y: null }, 'เอาหมุดออกจากผัง')} disabled={busy}>{tr('เอาออกจากผัง')}</BusyButton>}
           {placeSite && <button className="pg-btn" onClick={() => setPlaceId('')}>{tr('ยกเลิก')}</button>}
         </div>
         <div style={{ fontSize: 12, color: 'var(--muted)' }}>

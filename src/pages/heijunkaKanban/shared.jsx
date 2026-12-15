@@ -12,6 +12,7 @@ import { RowTable } from '../../components/StatusZones';
 import { tr } from '../../utils/i18n';
 import { rawStage } from '../../utils/rawWithdrawStage';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ─── HEIJUNKA KANBAN — Subcomponent Part Demand ──────────────────────────
    แตกความต้องการพาร์ทย่อยจากแผนผลิตรายวัน (production_sessions + prod_orders)
@@ -328,9 +329,9 @@ export function QueueCard({ code, name, qty, unit, qtyLabel = 'จำนวน',
              เดิมพื้น alpha .10 บนพื้นเข้ม = "ดูบาง หายาก" ตาม feedback หน้างาน 25/09 */
           <>
             {actionLabel && (
-              <button onClick={onAction} disabled={busy} style={storeBtn('primary', { width: '100%', opacity: busy ? 0.55 : 1 })}>
-                {busy ? tr('กำลังบันทึก…') : actionLabel}
-              </button>
+              <BusyButton bare onClick={onAction} disabled={busy} style={storeBtn('primary', { width: '100%', opacity: busy ? 0.55 : 1 })}>
+                {actionLabel}
+              </BusyButton>
             )}
             {footerExtra}
           </>

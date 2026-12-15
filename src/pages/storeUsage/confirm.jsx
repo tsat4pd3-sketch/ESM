@@ -19,6 +19,7 @@ import { toneVar } from '../../utils/statusTone';
 import { lineValue, DOC_STATUS_META } from '../../utils/storeUsage';
 import { tr } from '../../utils/i18n';
 import { card, inp, th, td as suTd, fmt, fmtTs, Chip, DocChip, Notice, ItemLabel } from './suUi';
+import BusyButton from '../../components/BusyButton';
 
 const td = { ...suTd, verticalAlign: 'top' };
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
@@ -247,8 +248,8 @@ export default function ConfirmTab({ month, q, fullName }) {
                         </table>
                         {b.status === 'approved' && (
                           <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
-                            <button className="pg-btn primary" disabled={busy || nBad > 0 || nNeedNote > 0} onClick={() => save(b)}>
-                              {nChanged ? `${tr('ยืนยันจำนวน')} (${tr('ปรับ/ตัด')} ${nChanged})` : tr('ยืนยันตามที่จองทั้งใบ')}</button>
+                            <BusyButton variant="primary" disabled={busy || nBad > 0 || nNeedNote > 0} onClick={() => save(b)}>
+                              {nChanged ? `${tr('ยืนยันจำนวน')} (${tr('ปรับ/ตัด')} ${nChanged})` : tr('ยืนยันตามที่จองทั้งใบ')}</BusyButton>
                             <button className="pg-btn" onClick={() => setOpen(null)}>{tr('ยกเลิก')}</button>
                             {nNeedNote > 0 && <span style={{ fontSize: 12, color: toneVar('bad') }}>{tr('ยังไม่ได้ใส่เหตุผล')} {nNeedNote} {tr('รายการ')}</span>}
                             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ลดหรือตัดได้เท่านั้น — ยอดที่ผู้บริหารเซ็นคือเพดาน · แผนกเห็นจำนวนที่ยืนยันและเหตุผลในใบจองของตัวเอง')}</span>
@@ -268,7 +269,7 @@ export default function ConfirmTab({ month, q, fullName }) {
           <span style={{ fontWeight: 800 }}>{tr('รวมยอดทุก CC → ยอดสั่งซื้อ')} <span style={{ fontWeight: 600, color: 'var(--muted)', fontSize: 12 }}>
             ({tr('ยอดสั่งซื้อ = เฉพาะที่สโตร์ยืนยันแล้ว')}{nWaitConfirm + nWaitSign > 0 ? ` · ${tr('ยังมีใบที่ไม่ได้นับ')} ${nWaitConfirm + nWaitSign} ${tr('ใบ')}` : ''})</span></span>
           <span style={{ flex: 1 }} />
-          {!hosted && <button type="button" className="pg-btn sm" disabled={busy || !canExport} onClick={exportXlsx}>{tr('ส่งออก Excel')}</button>}
+          {!hosted && <BusyButton type="button" size="sm" disabled={busy || !canExport} onClick={exportXlsx}>{tr('ส่งออก Excel')}</BusyButton>}
         </div>
         {docs === null ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
           : !sum.length ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{q ? tr('ไม่พบรายการที่ค้นหา') : tr('ยังไม่มียอดจองของเดือนนี้')}</div>

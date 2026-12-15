@@ -31,6 +31,7 @@ import { askConfirm } from '../../utils/askConfirm';
 import Modal from '../../components/Modal';
 import { CAT_META, CHIP_N, cancelBtnStyle, fmtMin, saveBtnStyle, workDate } from './shared';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ═══════════════════════════════════════════════════════════════
    HISTORY TAB
@@ -404,13 +405,13 @@ export function HistoryTab({ role }) {
                   )}
                   {/* 🚫 ทำโมฆะ — โชว์เฉพาะใบที่ยังไม่โมฆะ และยอดผลิตเป็น 0 (ด่านจริงอยู่ฝั่ง DB) */}
                   {canDeleteSession && !isVoidSession(s) && !(Number(s.actual_qty) > 0) && (
-                    <button
-                      onClick={e => { e.stopPropagation(); handleVoidSession(s); }}
-                      disabled={deleting === s.id}
+                    <BusyButton bare
+                      onClick={e => { e.stopPropagation(); return handleVoidSession(s); }}
+                      busy={deleting === s.id}
                       title={tr('กะที่เปิดผิดแล้วปิดทิ้ง — ทำเป็นโมฆะ (เก็บประวัติไว้ ไม่ถูกนับเป็นกะจริง) แทนการลบ')}
                       style={{ background: 'transparent', border: '1px solid var(--muted)', color: 'var(--muted)', borderRadius: 'var(--r-md)', padding: '3px 10px', fontSize: 11, cursor: 'pointer', fontWeight: 700, opacity: deleting === s.id ? 0.5 : 1 }}>
                       {tr('โมฆะ')}
-                    </button>
+                    </BusyButton>
                   )}
                   {/* 🔴 กะที่มีข้อมูลแล้วทำอะไรไม่ได้ — ต้องเขียนบอกว่าทำไม ไม่ใช่ปล่อยให้ที่ว่างเงียบๆ
                       (เดิมที่ตำแหน่งนี้คือปุ่ม "ลบ" ที่ลบ Order/Downtime/ของเสีย ตามไปทั้งหมด) */}
@@ -781,10 +782,10 @@ export function HistoryTab({ role }) {
             onClose={() => setHistSheet(null)}
             footer={<>
                 <button onClick={() => setHistSheet(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={doPrint} disabled={histSheet.busy}
+                <BusyButton bare onClick={doPrint} busy={!!histSheet.busy} busyLabel={tr('กำลังออกใบ…')}
                   style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 700, opacity: histSheet.busy ? 0.6 : 1 }}>
-                  {histSheet.busy ? tr('กำลังออกใบ…') : tr('ออกใบ + พิมพ์')}
-                </button>
+                  {tr('ออกใบ + พิมพ์')}
+                </BusyButton>
             </>}>
               <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('ปัญหา (หัวเรื่องบนหัวใบ)')}</label>
               <input value={histSheet.title} autoFocus
