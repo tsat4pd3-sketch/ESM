@@ -34,6 +34,7 @@ import { fetchAllPages } from '../../utils/fetchByIds';            // คิว�
 import { askConfirm } from '../../utils/askConfirm';
 import { PartsPickModal, TD, TH, btnPrimary, btnSecondary, inputSt } from './shared';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /** คีย์ MAT มาตรฐานของหน้านี้ — ตัดช่องว่าง + ตัวพิมพ์ใหญ่ (ใช้ร่วมหลายฟังก์ชัน) */
 const upMat = (m) => String(m ?? '').trim().toUpperCase();
@@ -116,7 +117,7 @@ function OpStepsPanel({ parent, products, bomIx, parentKids, canEdit, guard, ful
               {r.via === 'op_bom' && own.map(x => (
                 <div key={x.id || x.mat_no} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <span>└ {x.part_name ? `${x.part_name} · ` : ''}<span style={{ fontFamily: 'monospace' }}>MAT {x.mat_no}</span> × {fmtQ(x.qty_per_unit)}</span>
-                  {canEdit && x.id && <button className="pg-btn" disabled={busy} onClick={() => remove(op, x)} title={tr('เอาออกจากขั้นนี้ (ไม่แตะ BOM แม่)')}>✕</button>}
+                  {canEdit && x.id && <BusyButton disabled={busy} onClick={() => remove(op, x)} title={tr('เอาออกจากขั้นนี้ (ไม่แตะ BOM แม่)')}>✕</BusyButton>}
                 </div>
               ))}
               {r.via === 'auto_single' && (
@@ -146,7 +147,7 @@ function OpStepsPanel({ parent, products, bomIx, parentKids, canEdit, guard, ful
                   );
                 })}
                 <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                  <button className="pg-btn" disabled={busy} onClick={() => save(op)}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
+                  <BusyButton disabled={busy} onClick={() => save(op)}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</BusyButton>
                   <button className="pg-btn" disabled={busy} onClick={() => { setAdding(null); setPick({}); }}>{tr('ยกเลิก')}</button>
                 </div>
               </div>
@@ -1418,10 +1419,10 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => setShowPicker(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-                <button onClick={handlePickerSave} disabled={saving || !pickerSel.length}
+                <BusyButton bare onClick={handlePickerSave} busy={saving} disabled={!pickerSel.length}
                   style={{ ...btnPrimary, opacity: (saving || !pickerSel.length) ? 0.5 : 1 }}>
-                  {saving ? '...' : `${tr("เพิ่ม")} ${pickerSel.length || ''} ${tr("พาร์ท")}`}
-                </button>
+                  {`${tr("เพิ่ม")} ${pickerSel.length || ''} ${tr("พาร์ท")}`}
+                </BusyButton>
               </div>
             </div>
           </div>
@@ -1539,7 +1540,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
               <button onClick={() => setShowEdit(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={handleEditSave} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+              <BusyButton bare onClick={handleEditSave} busy={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
             </div>
           </div>
         </div>

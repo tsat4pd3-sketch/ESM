@@ -31,6 +31,7 @@ import { DESIGN_TABS } from './WorkflowDesigner';
 import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 const TABS = [
   { key: 'inbox', label: 'รอฉัน' },
@@ -245,7 +246,7 @@ function NewForm({ def, version, onDone }) {
       <WfFormFields form={version.form_schema} data={data} onChange={setData} />
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14, alignItems: 'center', flexWrap: 'wrap' }}>
         {err && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{err}</span>}
-        <button type="button" style={btn()} disabled={busy} onClick={submit}>{busy ? tr('กำลังส่ง…') : tr('ยื่นใบ')}</button>
+        <BusyButton bare style={btn()} busy={busy} busyLabel={tr('กำลังส่ง…')} onClick={submit}>{tr('ยื่นใบ')}</BusyButton>
       </div>
     </div>
   );
@@ -308,17 +309,17 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
   const approve = async () => {
     if (!await confirmSign({ what: isAck ? tr("รับทราบ") : tr("อนุมัติ"), orderNo: inst.doc_no, docLabel: def?.name || tr("ใบงาน"), actor: fullName, as: step?.label,
       effect: (inst.current_step + 1 >= (version?.flow_schema?.steps?.length || 0)) ? tr("ใบจบ (อนุมัติครบ)") : tr("ส่งต่อขั้นถัดไป") })) return;
-    run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: 'approve', p_comment: null, p_expected_rev: inst.step_rev }), isAck ? 'รับทราบ' : tr("อนุมัติ"));
+    return run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: 'approve', p_comment: null, p_expected_rev: inst.step_rev }), isAck ? 'รับทราบ' : tr("อนุมัติ"));
   };
   const withReason = () => {
     if (!reason.trim()) { toast.error(tr('ต้องใส่เหตุผล')); return; }
-    if (mode === 'cancel') run(() => supabase.rpc('wf_cancel', { p_instance: inst.id, p_reason: reason }), 'ยกเลิกใบ');
-    else run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: mode, p_comment: reason, p_expected_rev: inst.step_rev }), mode === 'reject' ? 'ตีกลับ' : 'ส่งกลับให้แก้');
+    if (mode === 'cancel') return run(() => supabase.rpc('wf_cancel', { p_instance: inst.id, p_reason: reason }), 'ยกเลิกใบ');
+    return run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: mode, p_comment: reason, p_expected_rev: inst.step_rev }), mode === 'reject' ? 'ตีกลับ' : 'ส่งกลับให้แก้');
   };
   const resubmit = () => {
     const e = checkData(version?.form_schema, editData);
     if (e) { toast.error(e); return; }
-    run(() => supabase.rpc('wf_resubmit', { p_instance: inst.id, p_data: editData, p_expected_rev: inst.step_rev }), 'ส่งใหม่');
+    return run(() => supabase.rpc('wf_resubmit', { p_instance: inst.id, p_data: editData, p_expected_rev: inst.step_rev }), 'ส่งใหม่');
   };
 
   return (
@@ -373,12 +374,12 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
         {!mode && myTask && <>
           {!isAck && <button type="button" style={ghost} disabled={busy} onClick={() => setMode('return')}>{tr('↩ ส่งกลับให้แก้')}</button>}
           {!isAck && <button type="button" style={btn('var(--red)', '#fff')} disabled={busy} onClick={() => setMode('reject')}>{tr('✕ ตีกลับ')}</button>}
-          <button type="button" style={btn()} disabled={busy} onClick={approve}>{isAck ? tr('✓ รับทราบ') : tr('✓ อนุมัติ')}</button>
+          <BusyButton bare style={btn()} disabled={busy} onClick={approve}>{isAck ? tr('✓ รับทราบ') : tr('✓ อนุมัติ')}</BusyButton>
         </>}
         {!mode && isCreator && inst.status === 'returned' && <button type="button" style={btn()} disabled={busy} onClick={() => { setEditData({ ...(inst.data || {}) }); setMode('edit'); }}>{tr('✎ แก้แล้วส่งใหม่')}</button>}
         {!mode && canCancel && <button type="button" style={ghost} disabled={busy} onClick={() => setMode('cancel')}>{tr('ยกเลิกใบ')}</button>}
-        {(mode === 'reject' || mode === 'return' || mode === 'cancel') && <button type="button" style={btn(mode === 'reject' ? 'var(--red)' : undefined, mode === 'reject' ? '#fff' : undefined)} disabled={busy} onClick={withReason}>{tr('ยืนยัน')}</button>}
-        {mode === 'edit' && <button type="button" style={btn()} disabled={busy} onClick={resubmit}>{tr('ส่งใหม่')}</button>}
+        {(mode === 'reject' || mode === 'return' || mode === 'cancel') && <BusyButton bare style={btn(mode === 'reject' ? 'var(--red)' : undefined, mode === 'reject' ? '#fff' : undefined)} disabled={busy} onClick={withReason}>{tr('ยืนยัน')}</BusyButton>}
+        {mode === 'edit' && <BusyButton bare style={btn()} disabled={busy} onClick={resubmit}>{tr('ส่งใหม่')}</BusyButton>}
       </div>
     </Modal>
   );

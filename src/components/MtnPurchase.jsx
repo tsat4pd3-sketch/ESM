@@ -47,6 +47,7 @@ import { can } from '../utils/permissions';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from './BusyButton';
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12.5, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' };
 const btnGhost = { background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
@@ -295,10 +296,10 @@ function PrRow({ pr, canEdit, fullName, onChanged, showSource, mo = null, own = 
               style={{ ...inp, flex: 1, minWidth: 150, fontFamily: 'monospace',
                 borderColor: inv.trim() ? undefined : 'var(--amber)' }} />
           )}
-          <button disabled={busy || (mode === 'receive' && !inv.trim())}
+          <BusyButton bare busy={busy} disabled={mode === 'receive' && !inv.trim()} busyLabel={tr('กำลังบันทึก…')}
             onClick={mode === 'prno' ? doPrNo : mode === 'order' ? doOrder : mode === 'receive' ? doReceive : doCancel} style={btnPri}>
-            {busy ? tr('กำลังบันทึก…') : mode === 'prno' ? tr('บันทึกเลข PR') : mode === 'order' ? tr('ยืนยันสั่งแล้ว') : mode === 'receive' ? (pr.part_id ? tr('รับ + เข้าสต็อก') : tr('ยืนยันรับ')) : tr('ยืนยันยกเลิก')}
-          </button>
+            {mode === 'prno' ? tr('บันทึกเลข PR') : mode === 'order' ? tr('ยืนยันสั่งแล้ว') : mode === 'receive' ? (pr.part_id ? tr('รับ + เข้าสต็อก') : tr('ยืนยันรับ')) : tr('ยืนยันยกเลิก')}
+          </BusyButton>
           <button onClick={() => setMode(null)} style={btnGhost}>{tr('ปิด')}</button>
         </div>
       )}
@@ -424,7 +425,7 @@ function NewPrForm({ parts = [], glCodes = [], defaults = {}, fullName, onDone, 
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
         <button onClick={onCancel} style={btnGhost}>{tr('ยกเลิก')}</button>
-        <button disabled={busy} onClick={save} style={btnPri}>{busy ? tr('กำลังบันทึก…') : tr('🛒 บันทึกใบขอซื้อ')}</button>
+        <BusyButton bare busy={busy} busyLabel={tr('กำลังบันทึก…')} onClick={save} style={btnPri}>{tr('🛒 บันทึกใบขอซื้อ')}</BusyButton>
       </div>
     </div>
   );
@@ -493,9 +494,9 @@ function PrGroupCard({ g, canEdit, mayAdd, fullName, parts, glCodes, orderId, te
         <div style={{ display: 'flex', gap: 6, marginBottom: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <input autoFocus value={inv} onChange={e => setInv(e.target.value)} placeholder={tr('เลข Invoice (บังคับ)')}
             style={{ ...inp, flex: 1, minWidth: 150, fontFamily: 'monospace', borderColor: inv.trim() ? undefined : 'var(--amber)' }} />
-          <button disabled={busy || !inv.trim()} onClick={doBulkReceive} style={btnPri}>
-            {busy ? tr('กำลังรับของ…') : `${tr('รับของ')} ${recvables.length} ${tr('รายการ')}`}
-          </button>
+          <BusyButton bare busy={busy} disabled={!inv.trim()} busyLabel={tr('กำลังรับของ…')} onClick={doBulkReceive} style={btnPri}>
+            {`${tr('รับของ')} ${recvables.length} ${tr('รายการ')}`}
+          </BusyButton>
           <button onClick={() => { setBulk(false); setInv(''); }} style={btnGhost}>{tr('ปิด')}</button>
           <div style={{ fontSize: 11, color: 'var(--muted)', width: '100%' }}>
             {tr('รับเต็มจำนวนที่ขอไว้ทุกรายการ — ถ้าของมาไม่ครบ ให้กดรับทีละรายการแทน')}
