@@ -25,7 +25,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 - หลัก · เริ่ม 2026-12-11 · 🏭 **ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" ที่ทะเบียนประเภท** (คำสั่ง user) — วันนี้แยกได้แค่รายเครื่อง (`machines.equipment_kind`) ⇒ ตั้งผิดทีเดียวหลุดเข้าสูตร MTTR/MTBF/MTTA/TPM ทันที · เพิ่ม `machine_types.counts_as_machine` (DR · default true = พฤติกรรมเดิมเป๊ะ) + ด่านตอนตั้งชนิดเป็น `machine` + จอเขียนว่าตัดออกกี่ตัว · แตะ: `supabase/migrations/20261211_*` `src/utils/machineAssets.js` `src/utils/useMachines.js` `src/pages/MachineDatabase.jsx` (เฉพาะ `MachineTypeManager` + `handleSave` — **ไม่แตะ markup ของ `<Modal>`**) · ⚠️ ทักไว้ใน §ต้องคุยกัน ถึง loop ที่จอง `<Modal>` กลาง
 
-- หลัก · เริ่ม 2026-12-15 · **กวาด EmptyState ชุด 5** (UI §6.55 · ผู้ช่วยทำขนาน) · แตะ: `src/pages/MtnAnalysis.jsx` `src/pages/DeptDashboard.jsx` `src/pages/activitySmf/prodTrendPanel*` `docs/UI-CONVENTIONS.md` (§6.55 ข้อ 7 เท่านั้น) · ไม่มี migration
 - หลัก · เริ่ม 2026-12-15 · **ปุ่มกำลังทำงาน (Loading/Busy button) ของกลาง** (ผลตรวจ 28 pattern ข้อ 2 · ทำ 1 หน้า → user เคาะ → กวาด) · แตะ: `src/components/BusyButton.jsx`(ใหม่) `src/index.css` (คลาสปุ่ม) หน้าต้นแบบ 1 หน้า `docs/UI-CONVENTIONS.md` · ไม่มี migration
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-11 · นำเข้า Monthly report: ชีท PL Summary (ยอดทั้งโรงงาน) ห้ามเขียน DL/OH/RM ทับหน่วยย่อย (PD3) · แตะ: `src/utils/kpiBaseImport.js` · `src/components/KpiBaseImportModal.jsx` · `src/utils/__tests__/kpiBaseImport.test.mjs` · `docs/modules/obeya-kpi-board.md`
@@ -54,6 +53,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-15 · หลัก · **กวาด EmptyState ชุด 5** (UI §6.55 · ผู้ช่วยทำขนาน): `/mtn-analysis` (อ่านไม่ได้ = แถบแดง ไม่วาดของช่วงเก่า) · Dashboard ส่วนงาน (ทะเบียนไลน์ล้ม เดิมค้าง "กำลังโหลด" ตลอดไป · ผลิต/ซ่อม/QA อ่านไม่ได้เดิมขึ้น "0 — ปิดครบ/ไม่มีใบค้าง" สีเขียว → "—" + แถบแดง · แถบแดงวาดเอง `var(--red)88` → ของกลาง) · Smart Factory Summary (`useProdTrend` คืน `errs`/`reload`) · ไฟล์ `MtnAnalysis.jsx` `DeptDashboard.jsx` `activitySmf/{prodTrendPanel.jsx,useProdTrend.js}` `docs/UI-CONVENTIONS.md` · ไม่มี migration
 - 2026-12-15 · หลัก · 🎯 **Focus ring ทั้งระบบ** (`:focus-visible` 2px `--focus-ring` !important ชนะ inline `outline:none` · ยกเว้นแถวตาราง/tabindex -1/`.no-focus-ring`) · ไฟล์ `src/index.css` `CommandPalette.jsx` `regressionGuards.test.mjs` (ด่าน `focus-ring-global`) `docs/UI-CONVENTIONS.md` §6.57 · ไม่มี migration
 - 2026-12-15 · หลัก · 🏷️ AskBot สอบกลับ: ใช้ `lot_ref` จับคู่เคลมด้วย (คำสั่ง user) — ช่องวันผลิต/เลขใบว่าง ⇒ แกะจาก lot_ref (`lotRefParse` · วันอ้างอิง = วันเคลม · เลขเปล่าไม่ตรงใบห้ามเดา) · `src/utils/askBot.js` `src/lib/askBotQuery.js` + เทส · ไม่มี migration/edge · 📄 `askbot.md` §ประวัติเคลม
 - 2026-12-15 · หลัก · **กวาด EmptyState ชุด 4** (UI §6.55): `/mtn-repair` (โหลดใบล้ม = แถบแดง+ตัวนับ "—" · กล่องตัวกรองตัดหมดเป็นของกลาง) · `/scrap-report` (ลิสต์ใบ/การ์ดมือถือ ชุดเดียว · อ่านไม่ได้ = แถบแดง · ตัวนับรายการ "?") · ไม่แตะหัวใบ/`nextDocNo`/ช่องฝ่าย (ของงานกรุ๊ป) · ไฟล์ `MtnRepair.jsx` `ScrapReport.jsx` `regressionGuards.test.mjs` (ด่าน MO ladder) `docs/UI-CONVENTIONS.md` · ไม่มี migration
