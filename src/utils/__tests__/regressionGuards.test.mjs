@@ -9872,7 +9872,7 @@ test('🔌 machine-usability-not-mo-status — "ใบยังเปิด" ≠
     '\n\n❌ แท็บ Supply Route ต้องมี 3 สี: down (แดง) · temp (เหลือง) · good (เขียว)\n');
   assert.match(map, /mo: srcMoOf\(/,
     '\n\n❌ รายการเครื่องบนจอไม่ได้แนบใบต้นตอ — กดแล้วเจาะต่อไม่ได้\n');
-  assert.match(map, /'machines:supply:v3'[\s\S]{0,400}usability/,
+  assert.match(map, /'machines:supply:v\d+'[\s\S]{0,400}usability/,   // v4 (15/12) + equipment_kind ให้ M&E — เวอร์ชันขยับได้ แต่ต้องดึง usability
     '\n\n❌ คิวรีทะเบียนเครื่องไม่ได้ดึง usability (หรือไม่ได้ bump คีย์ cache)\n');
 
   /* ปุ่มต้องไม่ไปยุ่งกับใบ MO — สถานะเครื่องคนละเรื่องกับลูปเอกสาร */

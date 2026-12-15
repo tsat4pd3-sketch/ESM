@@ -21956,6 +21956,8 @@ const EN = {
   'โหลดผลตรวจ PM ไม่สำเร็จ': 'Could not load PM results',
   'โหลดผลตรวจ PM ล่าสุดไม่สำเร็จ': 'Could not load latest PM results',
   'แผน ของอุปกรณ์ที่ยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง': 'plans on equipment with no line — not on the map',
+  'ไม่มีเครื่อง utility': 'No utility equipment',
+  'ชั่วคราว': 'Temporary',
 };
 
 export default EN;
