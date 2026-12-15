@@ -27,6 +27,7 @@ import Segmented from './Segmented';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const COLS = 'id, created_at, source, ref_id, line_name, mat_no, part_name, sent_qty, received_qty, short_qty, work_date, reported_by, note, status, proposed_outcome, proposed_by, proposed_side, proposed_at, confirmed_by, confirmed_side, resolved_at, resolved_by, resolve_note, sap_doc';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
 const dt = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -229,7 +230,7 @@ export default function StockDiscrepancyReport() {
                           {canConfirm && (
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               <button className="tbtn" disabled={busy === r.id} onClick={() => openForm(r, 'confirm')} style={btn(true)}>{tr('✔ ยืนยัน')}</button>
-                              <button className="tbtn" disabled={busy === r.id} onClick={() => rejectProposal(r)} style={btn(false)}>{tr('ไม่เห็นด้วย')}</button>
+                              <BusyButton bare className="tbtn" disabled={busy === r.id} onClick={() => rejectProposal(r)} style={btn(false)}>{tr('ไม่เห็นด้วย')}</BusyButton>
                             </div>
                           )}
                           {r.status === 'proposed' && !canConfirm && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('รออีกฝ่ายยืนยัน')}</span>}
@@ -278,9 +279,9 @@ export default function StockDiscrepancyReport() {
             </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
               <button className="tbtn" onClick={() => setForm(null)} style={btn(false)}>{tr('ยกเลิก')}</button>
-              <button className="tbtn" disabled={busy === form.d.id} onClick={form.mode === 'propose' ? propose : confirm} style={btn(true)}>
-                {busy === form.d.id ? '…' : form.mode === 'propose' ? tr('เสนอ (รออีกฝ่ายยืนยัน)') : tr('ยืนยัน · ย้ายยอดออกจากคลังพัก')}
-              </button>
+              <BusyButton bare className="tbtn" busy={busy === form.d.id} onClick={form.mode === 'propose' ? propose : confirm} style={btn(true)}>
+                {form.mode === 'propose' ? tr('เสนอ (รออีกฝ่ายยืนยัน)') : tr('ยืนยัน · ย้ายยอดออกจากคลังพัก')}
+              </BusyButton>
             </div>
           </div>
         </div>

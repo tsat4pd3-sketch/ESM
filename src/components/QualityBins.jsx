@@ -66,6 +66,7 @@ import { PointThumb } from './inspect/PointZoom';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as ymd } from '../utils/workDate';
+import BusyButton from './BusyButton';
 const BINS = [
   { key: 'yellow', label: '🟡 ถังเหลือง — ชิ้นงานต้องสงสัย', short: 'ถังเหลือง', color: '#f5b942' },
   { key: 'red',    label: '🔴 ถังแดง — ชิ้นงานเสีย',        short: 'ถังแดง',   color: '#e05252' },
@@ -839,14 +840,14 @@ export default function QualityBins({ mode = 'full' }) {
     const st = ncStep(r, { hasRedChild: redChildOf.has(r.id) });
     const busy = deciding === r.id;
     const Btn = (tone, label, onClick, title) => (
-      <button key={label} disabled={busy} title={trI18n(title)}
-        onClick={(e) => { e.stopPropagation(); onClick(); }}
+      <BusyButton bare key={label} disabled={busy} title={trI18n(title)}
+        onClick={(e) => { e.stopPropagation(); return onClick(); }}
         style={{ fontSize: size === 'sm' ? 11.5 : 12, fontWeight: 800, whiteSpace: 'nowrap', borderRadius: 'var(--r-md)',
           padding: size === 'sm' ? '4px 9px' : '6px 12px',
           cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.5 : 1,
           color: `var(--${tone})`, background: `var(--${tone}-dim)`, border: `1px solid var(--${tone}-line)` }}>
         {trI18n(label)}
-      </button>
+      </BusyButton>
     );
     if (st.key === 'qa_decide' && canDecide) return [
       Btn('green', '✅ งานดี', () => decide(r, 'good'), 'ตรวจแล้วใช้ได้ — ติดแท็กเขียวแล้วกลับเข้ากระบวนการ (WI §5.4)'),
@@ -1018,10 +1019,10 @@ export default function QualityBins({ mode = 'full' }) {
       z={2100}
       footer={<>
           <button onClick={() => setRejecting(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
-          <button disabled={!!deciding || !rejecting.reason.trim()} onClick={() => rejectRepair(rejecting.row, rejecting.reason)}
+          <BusyButton bare busy={!!deciding} disabled={!rejecting.reason.trim()} onClick={() => rejectRepair(rejecting.row, rejecting.reason)}
             style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--amber)', color: '#1a1205', cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: (!!deciding || !rejecting.reason.trim()) ? 0.5 : 1 }}>
             {trI18n('ตีกลับให้ฝ่ายผลิตซ่อมใหม่')}
-          </button>
+          </BusyButton>
       </>}
     >
         <label style={lbl}>{trI18n('เหตุผลที่ตีกลับ * (เช่น ยังมีครีบ / ขนาดไม่ได้)')}</label>
@@ -1046,7 +1047,7 @@ export default function QualityBins({ mode = 'full' }) {
       width={460}
       footer={<>
           <button onClick={() => setRepairing(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
-          <button disabled={!!deciding} onClick={saveRepair} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{trI18n('บันทึกผลซ่อม → ส่ง QA')}</button>
+          <BusyButton bare busy={!!deciding} onClick={saveRepair} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{trI18n('บันทึกผลซ่อม → ส่ง QA')}</BusyButton>
       </>}
     >
         {repairing.row.repair_reject_note && (
@@ -1193,9 +1194,9 @@ export default function QualityBins({ mode = 'full' }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
               <button onClick={() => setEditing(null)} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
-              <button onClick={save} disabled={saving} style={{ padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: saving ? 0.6 : 1 }}>
-                {saving ? trI18n('กำลังบันทึก…') : trI18n('บันทึก')}
-              </button>
+              <BusyButton bare onClick={save} busy={saving} busyLabel={trI18n('กำลังบันทึก…')} style={{ padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: saving ? 0.6 : 1 }}>
+                {trI18n('บันทึก')}
+              </BusyButton>
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ import LineSelect from './LineSelect';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ══ 🛡️ บันทึกเหตุการณ์ความปลอดภัย (OBEYA แกน S) · 2026-08-27 ═══════════════════
    ระบบเดิม "ไม่มีที่เก็บอุบัติเหตุเลย" — ตรวจ 2026-08-27: ไม่มีตาราง accident/incident/injury
    ตัวนี้คือทางเข้าเดียวของตาราง safety_events
@@ -227,19 +228,19 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
 
         <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
           {editing && (
-            <button onClick={remove} disabled={busy}
+            <BusyButton bare onClick={remove} disabled={busy}
               style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', border: '1px solid #ef4444', background: 'transparent', color: 'var(--red)', cursor: 'pointer', fontSize: 12.5 }}>
               {tr('ซ่อนออกจากบอร์ด')}
-            </button>
+            </BusyButton>
           )}
           <button onClick={close} disabled={busy}
             style={{ marginLeft: 'auto', padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>
             {tr('ยกเลิก')}
           </button>
-          <button onClick={save} disabled={busy}
+          <BusyButton bare onClick={save} disabled={busy} busyLabel={tr('กำลังบันทึก...')}
             style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: busy ? 'wait' : 'pointer', fontSize: 13 }}>
-            {busy ? tr('กำลังบันทึก...') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
-          </button>
+            <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>
+          </BusyButton>
         </div>
       </div>
     </div>

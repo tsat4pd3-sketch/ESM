@@ -7,6 +7,7 @@ import { mondayOf, addDays, detectRotation, projectWeeks } from '../utils/shiftR
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /**
  * เติมตารางกะล่วงหน้าจาก "รอบสลับที่หัวหน้าตั้งไว้จริง"
  *
@@ -192,14 +193,14 @@ export default function ShiftAutoFillModal({ weekStart, lines = [], deptRows = [
           <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>
             {tr('ปิด')}
           </button>
-          <button onClick={apply} disabled={saving || loading || !ready.length}
+          <BusyButton bare onClick={apply} busy={saving} busyLabel={tr("กำลังเติม...")} disabled={loading || !ready.length}
             style={{
               padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: '#4d9fff', color: '#fff',
               fontSize: 13, fontWeight: 700, cursor: (saving || !ready.length) ? 'not-allowed' : 'pointer',
               opacity: (saving || loading || !ready.length) ? 0.5 : 1,
             }}>
-            {saving ? tr("กำลังเติม...") : `✓ ${tr("เติม")} ${rowCount} ${tr("แถว")}`}
-          </button>
+            {`✓ ${tr("เติม")} ${rowCount} ${tr("แถว")}`}
+          </BusyButton>
       </>}
     >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>

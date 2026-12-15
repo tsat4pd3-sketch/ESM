@@ -46,6 +46,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { localDateStr } from '../utils/workDate'; // วันปฏิทินเดียวกับแท็บแผน PM (ymd(new Date())) — ไม่ใช่วันทำงานตัด 08:00
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 // ต่อท้ายลิสต์คั่นด้วย , โดยไม่ซ้ำ (used_with ยังเก็บเป็น text — คอลัมน์ id ยังไม่มี)
 const appendCsv = (cur, v) => {
@@ -537,9 +538,9 @@ function StockMoveModal({ part, type, fullName, onClose, onDone }) {
     <Modal title={<span style={{ color: m.color }}>{tr(m.title)}</span>} width={420} busy={saving} onClose={onClose}
       footer={<>
         <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-        <button onClick={save} disabled={!valid || notEnough || saving} style={{ ...btnPri, opacity: (!valid || notEnough || saving) ? 0.5 : 1, cursor: (!valid || notEnough || saving) ? 'not-allowed' : 'pointer' }}>
-          {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
-        </button>
+        <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!valid || notEnough} style={{ ...btnPri, opacity: (!valid || notEnough || saving) ? 0.5 : 1, cursor: (!valid || notEnough || saving) ? 'not-allowed' : 'pointer' }}>
+          {tr('บันทึก')}
+        </BusyButton>
       </>}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{part.name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>
@@ -725,7 +726,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
         width={760} busy={saving || !!cropFile} onClose={onClose}
         footer={<>
           <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</BusyButton>
         </>}>
 
           <div style={{ display: 'grid', gap: 12 }}>
@@ -1095,10 +1096,10 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
     <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('spare'))}</>} width={820} busy={busy} onClose={onClose}
       footer={<>
         <button onClick={onClose} disabled={busy} style={{ ...btnGhost, opacity: busy ? 0.5 : 1 }}>{tr('ปิด')}</button>
-        <button onClick={apply} disabled={busy || !parsed || !(stat.create + stat.update)}
+        <BusyButton bare onClick={apply} busy={busy} busyLabel={tr("กำลังทำงาน…")} disabled={!parsed || !(stat.create + stat.update)}
           style={{ ...btnPri, opacity: (busy || !parsed || !(stat.create + stat.update)) ? 0.5 : 1 }}>
-          {busy ? tr("กำลังทำงาน…") : `${tr("นำเข้า")} ${stat.create + stat.update} ${tr("รายการ")}`}
-        </button>
+          {`${tr("นำเข้า")} ${stat.create + stat.update} ${tr("รายการ")}`}
+        </BusyButton>
       </>}>
         <div style={{ marginBottom: 10 }}><ImportInfo k="spare" sample={{ label: tr("ดาวน์โหลดไฟล์ตัวอย่าง"), onClick: template }} /></div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>
@@ -1283,9 +1284,9 @@ function RankRuleModal({ teams = [], canEdit, onClose }) {
               </div>
               {canEdit && (
                 <div style={{ marginTop: 9, textAlign: 'right' }}>
-                  <button type="button" disabled={saving} onClick={() => save(t)}
+                  <BusyButton bare type="button" disabled={saving} onClick={() => save(t)}
                     style={{ padding: '5px 14px', borderRadius: 'var(--ctl-r)', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 800, fontFamily: 'inherit', background: 'var(--accent)', color: 'var(--accent-ink)', opacity: saving ? 0.6 : 1 }}>
-                    {saving ? '...' : tr('บันทึกทีมนี้')}</button>
+                    {tr('บันทึกทีมนี้')}</BusyButton>
                 </div>
               )}
             </div>

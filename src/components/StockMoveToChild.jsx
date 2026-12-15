@@ -26,6 +26,7 @@ import { toast } from './Toast';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const th = { padding: '7px 10px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' };
 const td = { padding: '6px 10px', fontSize: 12, color: 'var(--text)', borderTop: '1px solid var(--border)' };
 const inp = { padding: '5px 8px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12 };
@@ -210,11 +211,11 @@ export default function StockMoveToChild({ lines, stock, products, productBom, c
                           onChange={e => setPick(p => ({ ...p, [r.key]: { ...p[r.key], qty: e.target.value } }))} />
                       </td>
                       <td style={td}>
-                        <button disabled={!canIssue || busy === r.key} onClick={() => move(r)}
+                        <BusyButton bare busy={busy === r.key} disabled={!canIssue} onClick={() => move(r)}
                           style={{ padding: '5px 12px', borderRadius: 'var(--r-md)', border: 'none', fontSize: 12, fontWeight: 700,
                             background: canIssue ? '#f59e0b' : 'var(--muted)', color: '#fff', cursor: canIssue ? 'pointer' : 'not-allowed' }}>
-                          {busy === r.key ? '...' : <><Icon glyph="🔀" size="1em" /> {tr('ย้าย')}</>}
-                        </button>
+                          <><Icon glyph="🔀" size="1em" /> {tr('ย้าย')}</>
+                        </BusyButton>
                       </td>
                     </tr>
                   );

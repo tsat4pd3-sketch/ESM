@@ -22,6 +22,7 @@ import { ZONE_KINDS, zoneKindMeta, zoneFill, zoneHealth, zoneHealthText, WAREHOU
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const CAT_COLOR = { good: 'var(--accent)', ok: 'var(--accent2)', bad: '#e5484d', idle: 'var(--muted)' };
 
 export default function StorageZonePanel() {
@@ -351,7 +352,7 @@ function ZoneFormModal({ zone, initialName, parts, stockByMat, onClose, onSaved 
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={btnSec} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button onClick={save} style={btnPri} disabled={busy}>{busy ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
+          <BusyButton bare onClick={save} style={btnPri} busy={busy} busyLabel={tr('กำลังบันทึก…')}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton>
         </div>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { ImportInfo, WrongFileNote } from './ImportKit';
 import { importLabel, whichImport } from '../utils/importRegistry';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 /* ══ 📥 StoreStockUpload — อัพโหลดไฟล์ทะเบียนพาร์ทของสโตร์ (Stock_Store.xlsm) (2026-11-23 · คำสั่ง user)
    แบบเดียวกับนำเข้า 862/830: เลือกไฟล์ → **ดูก่อนเขียนเสมอ** (เพิ่ม/ถอด/MAX-MIN เดิม→ใหม่) → กดยืนยัน
@@ -216,10 +217,10 @@ export default function StoreStockUpload({ canEdit, fullName, onClose, onImporte
       width={900}
       footer={plan ? <>
           <button type="button" onClick={onClose} style={storeBtn('secondary')}>{tr('ยกเลิก')}</button>
-          <button type="button" onClick={confirm} disabled={busy || !canEdit || loadErr.length > 0 || !plan.sheets.length}
+          <BusyButton bare type="button" onClick={confirm} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={!canEdit || loadErr.length > 0 || !plan.sheets.length}
             style={storeBtn('primary', { opacity: busy || !canEdit || loadErr.length || !plan.sheets.length ? 0.5 : 1 })}>
-            {busy ? tr('กำลังบันทึก…') : `${tr('ยืนยันนำเข้า')} ${t.sheets} ${tr('บอร์ด')}`}
-          </button>
+            {`${tr('ยืนยันนำเข้า')} ${t.sheets} ${tr('บอร์ด')}`}
+          </BusyButton>
       </> : undefined}
     >
       {body}
