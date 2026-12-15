@@ -18,6 +18,7 @@ import { toneVar, toneDim, toneLine } from '../utils/statusTone';
 import { QA_APPROVAL, QA_REJECT_MIN, qaApprovalState, qaApproveVerdict, qaApproveText, qaApproveAssumedText, qaRejectReasonValid } from '../utils/qaApproval';
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const fmtAt = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '');
 export const sheetLabel = (s) => `${s.part_no || '—'} · ${s.work_date} ${s.shift === 'day' ? tr('กะเช้า') : tr('กะดึก')} ${tr("รอบ")} ${s.round_no}`;
@@ -110,8 +111,8 @@ export default function QaSheetApproval({ sheet, onChanged }) {
       {assumedTxt && <span style={{ fontSize: 12, color: 'var(--amber)' }}>{tr(assumedTxt)}</span>}
       {state === 'pending' && verdict.ok && (
         <span style={{ display: 'flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' }}>
-          {!rejecting && <button type="button" className="tbtn" disabled={busy} onClick={approve}
-            style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800, color: 'var(--green)', borderColor: 'var(--green-line)' }}>{tr('✓ อนุมัติ')}</button>}
+          {!rejecting && <BusyButton bare type="button" className="tbtn" disabled={busy} onClick={approve}
+            style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800, color: 'var(--green)', borderColor: 'var(--green-line)' }}>{tr('✓ อนุมัติ')}</BusyButton>}
           {!rejecting && <button type="button" className="tbtn" disabled={busy} onClick={() => setRejecting(true)}
             style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 700, color: 'var(--red)', borderColor: 'var(--red-line)' }}>{tr('↩ ตีกลับ')}</button>}
         </span>
@@ -121,8 +122,8 @@ export default function QaSheetApproval({ sheet, onChanged }) {
           <input id="qa-reject-reason" value={reason} onChange={e => setReason(e.target.value)} autoFocus
             placeholder={tr(`เหตุผลที่ตีกลับ (อย่างน้อย ${QA_REJECT_MIN} ตัวอักษร)`)}
             style={{ flex: 1, minWidth: 200, padding: '7px 10px', borderRadius: 8, fontSize: 13, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)' }} />
-          <button type="button" className="tbtn" disabled={busy || !qaRejectReasonValid(reason)} onClick={reject}
-            style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800, color: 'var(--red)', borderColor: 'var(--red-line)' }}>{tr('ยืนยันตีกลับ')}</button>
+          <BusyButton bare type="button" className="tbtn" disabled={busy || !qaRejectReasonValid(reason)} onClick={reject}
+            style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800, color: 'var(--red)', borderColor: 'var(--red-line)' }}>{tr('ยืนยันตีกลับ')}</BusyButton>
           <button type="button" className="tbtn" disabled={busy} onClick={() => { setRejecting(false); setReason(''); }}
             style={{ padding: '6px 12px', fontSize: 12.5 }}>{tr('ยกเลิก')}</button>
         </div>

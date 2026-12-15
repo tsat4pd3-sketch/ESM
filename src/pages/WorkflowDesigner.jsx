@@ -39,6 +39,7 @@ import useProductionLines from '../utils/useProductionLines';
 import useIsMobile from '../utils/useIsMobile';
 import { productionUnits } from '../utils/unitKind';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 export const DESIGN_TABS = [
   { key: 'list', label: 'ใบงานทั้งหมด' },
@@ -485,10 +486,10 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
         {canPublish && def?.current_version_id && (def.status === 'active'
-          ? <button type="button" style={ghost} disabled={busy} onClick={() => setDefStatus('retired')}>{tr('เลิกใช้ใบนี้')}</button>
-          : <button type="button" style={ghost} disabled={busy} onClick={() => setDefStatus('active')}>{tr('เปิดใช้อีกครั้ง')}</button>)}
-        {!readOnly && <button type="button" style={ghost} disabled={busy} onClick={save}>{tr('บันทึกร่าง')}</button>}
-        {!readOnly && <button type="button" style={btn()} disabled={busy || !!errs.length} onClick={requestPublish}>{tr('ส่งขอเผยแพร่')}</button>}
+          ? <BusyButton bare type="button" style={ghost} disabled={busy} onClick={() => setDefStatus('retired')}>{tr('เลิกใช้ใบนี้')}</BusyButton>
+          : <BusyButton bare type="button" style={ghost} disabled={busy} onClick={() => setDefStatus('active')}>{tr('เปิดใช้อีกครั้ง')}</BusyButton>)}
+        {!readOnly && <BusyButton bare type="button" style={ghost} disabled={busy} onClick={save}>{tr('บันทึกร่าง')}</BusyButton>}
+        {!readOnly && <BusyButton bare type="button" style={btn()} disabled={busy || !!errs.length} onClick={requestPublish}>{tr('ส่งขอเผยแพร่')}</BusyButton>}
       </div>
     </div>
   );
@@ -543,7 +544,7 @@ function RecordRolloutCard({ canPublish, sampleSec, onSample }) {
                 <span style={{ fontSize: 12, color: r ? 'var(--green)' : 'var(--muted)' }}>
                   {r ? `✅ ${tr('ใช้ e-Workflow')} · ${r.enabled_by_name || '—'}` : tr('ปุ่มเดิม (ยังไม่เปิด)')}
                 </span>
-                {canPublish && <button type="button" style={ghost} disabled={!!busy} onClick={() => toggle(sec, !r)}>{busy === sec ? '…' : r ? tr('ปิด') : tr('เปิดใช้')}</button>}
+                {canPublish && <BusyButton bare type="button" style={ghost} disabled={!!busy && busy !== sec} busy={busy === sec} onClick={() => toggle(sec, !r)}>{r ? tr('ปิด') : tr('เปิดใช้')}</BusyButton>}
                 <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center', color: 'var(--muted)' }}>
                   <input type="radio" name="wf-sample-sec" checked={sampleSec === sec} onChange={() => onSample(sec)} /> {tr('ใช้เป็นตัวอย่างพรีวิว')}
                 </label>
@@ -612,8 +613,8 @@ function ReviewCard({ v, def, onDone }) {
       <div style={{ marginTop: 10 }}><WfFormFields form={v.form_schema} data={{}} readOnly /></div>
       <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'end' }}>
         <div style={{ flex: '1 1 240px' }}><Field label={tr('หมายเหตุ / เหตุผลส่งกลับ')}><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></Field></div>
-        <button type="button" style={ghost} disabled={busy} onClick={() => act(false)}>{tr('↩ ส่งกลับ')}</button>
-        <button type="button" style={btn()} disabled={busy} onClick={() => act(true)}>{tr('✓ เผยแพร่')}</button>
+        <BusyButton bare type="button" style={ghost} disabled={busy} onClick={() => act(false)}>{tr('↩ ส่งกลับ')}</BusyButton>
+        <BusyButton bare type="button" style={btn()} disabled={busy} onClick={() => act(true)}>{tr('✓ เผยแพร่')}</BusyButton>
       </div>
     </div>
   );

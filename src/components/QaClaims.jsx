@@ -30,6 +30,7 @@ import StepFlow from './StepFlow';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 import { CLAIM_STATUS_LABEL, CLAIM_CATEGORY_LABEL, CLAIM_SEVERITY_LABEL } from '../utils/claimLabels';
+import BusyButton from './BusyButton';
 const STATUS = {
   open: { label: CLAIM_STATUS_LABEL.open, color: '#ef4444' },
   investigating: { label: CLAIM_STATUS_LABEL.investigating, color: '#f59e0b' },
@@ -390,7 +391,7 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
               ? <><Chip label={tr('มี 8D แล้ว')} color="#22c55e" /><button style={ghostBtn} onClick={() => openCapa(detail)}>{tr('เปิดใบ 8D →')}</button></>
               : <>
                 <span style={{ color: '#ef4444' }}>{tr('ยังไม่มี 8D — เคลมลูกค้าต้องมีการแก้ไขเป็นระบบเสมอ')}</span>
-                {canRecord && <button style={btnSt('#f59e0b')} disabled={busy} onClick={() => openCapa(detail)}>{tr('เปิด 8D จากเคลมนี้')}</button>}
+                {canRecord && <BusyButton bare style={btnSt('#f59e0b')} disabled={busy} onClick={() => openCapa(detail)}>{tr('เปิด 8D จากเคลมนี้')}</BusyButton>}
               </>}
             <span style={{ flex: 1 }} />
             <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ในใบ 8D จะมีปุ่มให้ระบบค้น PFMEA/Control Plan ที่ต้องแก้ต่อ')}</span>
@@ -401,21 +402,21 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
           <button style={ghostBtn} onClick={() => setDetail(null)}>{tr('ปิด')}</button>
           {/* ❌ เปิดผิด / ใบซ้ำ → ยกเลิกพร้อมเหตุผล (เลขที่ยังอยู่ · ไม่ลบเอกสาร) — ใบที่ผูก 8D แล้วยกเลิกไม่ได้ */}
           {!ro && detail.id && !detail.capa_id && (
-            <button style={ghostBtn} disabled={busy} onClick={() => cancel(detail)}>{tr('❌ ยกเลิกใบนี้ (เปิดผิด)')}</button>
+            <BusyButton bare style={ghostBtn} disabled={busy} onClick={() => cancel(detail)}>{tr('❌ ยกเลิกใบนี้ (เปิดผิด)')}</BusyButton>
           )}
-          {!ro && <button style={btnSt('#f59e0b')} disabled={busy} onClick={() => save()}>{tr('บันทึก')}</button>}
+          {!ro && <BusyButton bare style={btnSt('#f59e0b')} disabled={busy} onClick={() => save()}>{tr('บันทึก')}</BusyButton>}
           {!ro && detail.id && detail.status !== 'replied' && (
-            <button style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
+            <BusyButton bare style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
               if (!detail.reply_note?.trim()) { toast.error(tr("กรอกสรุปที่ตอบลูกค้าก่อน")); return; }
-              save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
-            }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</button>
+              return save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
+            }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</BusyButton>
           )}
           {canManage && detail.id && isOpenQaDoc(detail) && (
-            <button style={btnSt('#22c55e')} disabled={busy} onClick={() => {
+            <BusyButton bare style={btnSt('#22c55e')} disabled={busy} onClick={() => {
               /* ⚠️ ปิดเคลมโดยไม่มี 8D = ไม่มีหลักฐานว่าแก้อะไร — auditor จับข้อนี้แน่ */
               if (!detail.capa_id) { toast.error(tr("ปิดเคลมไม่ได้ — ต้องเปิด 8D และดำเนินการแก้ไขก่อน")); return; }
-              save({ status: 'closed' }, `${tr("ปิด")} ${detail.claim_no} ${tr("แล้ว")} ✓`);
-            }}>{tr('✅ ปิดเคลม')}</button>
+              return save({ status: 'closed' }, `${tr("ปิด")} ${detail.claim_no} ${tr("แล้ว")} ✓`);
+            }}>{tr('✅ ปิดเคลม')}</BusyButton>
           )}
         </div>
       </div>
