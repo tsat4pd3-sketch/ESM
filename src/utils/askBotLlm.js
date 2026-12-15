@@ -11,7 +11,7 @@
      — รวมถึงเคสคำถามมาตรฐานอ่านกลับแล้วได้เจตนาไม่ตรงกับเครื่องมือที่ AI เลือก (ด่านอ่านกลับ)
    · ไฟล์นี้ **pure** (ไม่ยิงเน็ต ไม่อ่านนาฬิกา) — ตัวส่งไปหา AI (คอมในบริษัท/Edge Function) ยังไม่ทำ
      รอ user เลือกที่รัน · 📄 docs/modules/askbot.md §ขั้น AI */
-import { INTENTS, parseQuestion } from './askBot.js';
+import { INTENTS, parseQuestion, prodNoFromText } from './askBot.js';
 
 /* ── 1) เครื่องมือที่บอก AI — 1 ตัวต่อ 1 เจตนาใน INTENTS ─────────────────────── */
 const PERIODS = ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'month'];
@@ -37,6 +37,8 @@ const TOOL_DEFS = {
   overview:      { say: 'สถานการณ์',            desc: 'สรุปสถานการณ์รวม (ยอดผลิต · เครื่องหยุดตอนนี้ · OEE · MO/4M ค้าง) — ใส่ไลน์ได้', subject: 'line' },
   /* 🔎 สอบกลับ (14/12) — ต้องมีพาร์ท + วันเดียว (`date` YYYY-MM-DD) · ไม่ใช้ period ชุดอื่น */
   trace:         { say: 'สอบกลับ',             desc: 'สอบกลับพาร์ท (เลขพาร์ท/MAT) ที่ผลิตในวันที่ระบุ — ยอดผลิต · 4M (คน/เครื่อง/วัสดุ/วิธี) · ของผิดปกติ · ใครผลิต แยกกะ · ใช้เมื่อลูกค้าแจ้งปัญหา/เคลม', subject: 'part', needSubject: true, dateOnly: true },
+  /* 🔎 สอบกลับจากเลขใบผลิต (14/12) — วันไม่บังคับ (ใบวนใช้หลายวัน ⇒ ตัวตอบให้เลือกวันเอง) · ชื่อต้องหน้าตาเป็นเลขใบ */
+  trace_order:   { say: 'สอบกลับใบผลิต',        desc: 'สอบกลับจากเลขใบผลิต/order (prod_no) — ยอดผลิต · ของผิดปกติ · 4M · ใครผลิต · ใช้เมื่อลูกค้าแจ้งงานหลุด/เคลมพร้อมเลข order · ผู้ใช้ไม่บอกวัน = ไม่ต้องใส่วัน', subject: 'prod_no', needSubject: true },
   production:    { say: 'ยอดผลิต',             desc: 'ยอดผลิต (ชิ้น) ของไลน์หรือพาร์ท — ไม่ระบุชื่อ = ยอดรวมทุกไลน์ (ภาพรวม/ทั้งหมด/ทั้งโรงงาน)', subject: 'any' },
 };
 
@@ -53,6 +55,7 @@ export function llmTools() {
     if (d.subject) {
       props.subject = { type: 'string', description: d.subject === 'any' ? 'ชื่อไลน์หรือพาร์ทตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ถามรวม/ทั้งหมด = ไม่ต้องใส่'
         : d.subject === 'part' ? 'เลขพาร์ทหรือ MAT ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา)'
+        : d.subject === 'prod_no' ? 'เลขใบผลิต/order ตามที่ผู้ใช้พิมพ์ทุกหลัก (ห้ามแปล/ห้ามตัด 0)'
         : d.subject === 'keyword' ? 'คำค้นตามที่ผู้ใช้พิมพ์ (ห้ามแปล)' : 'ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต' };
       if (d.needSubject) required.push('subject');
     }
@@ -116,6 +119,8 @@ export function toolCallToQuestion(call, { today, shiftNow = null } = {}) {
 
   const subject = d.subject ? cleanSubject(a.subject) : '';
   if (d.needSubject && !subject) return null;          // ไม่มีชื่อ = ให้ทางเดิมถามกลับเอง
+  /* เลขใบผลิตต้องอ่านกลับเป็นเลขใบได้ (มีตัวเลข · ยาว ≥ 6 · ไม่มีช่องว่าง) — ไม่งั้นประโยคไหลไปเจตนาอื่นเงียบๆ */
+  if (d.subject === 'prod_no' && prodNoFromText(`order ${subject}`) !== subject.toUpperCase()) return null;
   if (subject) parts.push(subject);
   if (d.kind && a.kind != null) {
     if (!KIND_TEXT[a.kind]) return null;

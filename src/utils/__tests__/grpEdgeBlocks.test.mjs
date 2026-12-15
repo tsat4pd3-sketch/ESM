@@ -103,6 +103,37 @@ test('grp-edge: ห้ามฝัง URL ตัวส่งของ Supabase �
   }
 });
 
+/* ⑤ ส่วนขยาย (15/12): URL โคนของ Supabase (/auth/v1 · /rest/v1 ของ Main ที่ฟังก์ชัน DR ใช้ตรวจ login/สิทธิ์) ก็ห้ามฝังตายตัว
+   เคส: demand-mail-file · energy-meter-admin · integration-admin เคยเขียน MAIN_URL ตายตัว ⇒ บน INET token ของ INET ตอบ 401
+   (แก้ 09/12 `bdefdbcbd`) · ด่านเดิมจับแค่ '/functions/v1/' จึงไม่เห็นถ้าฝังกลับมา
+   กติกา: ทุกบรรทัดโค้ด (ไม่นับคอมเมนต์) ที่มี 'https://<ref>.supabase.co' ต้องอยู่หลัง Deno.env.get( บรรทัดเดียวกัน */
+test('grp-edge: URL Supabase ใดๆ ในโค้ด edge ต้องมี env ครอบ (ไม่ใช่แค่ /functions/v1)', () => {
+  const bad = [];
+  for (const f of fns) {
+    src(f).split('\n').forEach((l, i) => {
+      const t = l.trim();
+      if (/^(\/\/|\*|\/\*)/.test(t)) return;
+      const code = t.replace(/\/\/.*$/, '');
+      if (!/https:\/\/[a-z0-9]+\.supabase\.co/.test(code)) return;
+      if (/Deno\.env\.get\('[A-Z_]+'\)\s*\|\|\s*\(?\s*'https:\/\/[a-z0-9]+\.supabase\.co/.test(code)) return;
+      bad.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `ใช้ Deno.env.get('MAIN_URL') || '<url เดิม>' (Supabase ไม่ตั้ง = ค่าเดิมเป๊ะ · INET ตั้งใน esm-stack.yaml):\n${bad.join('\n')}`);
+});
+
+test('grp-edge: ฟังก์ชัน DR ที่ตรวจ login กับ Main อ่าน MAIN_URL + esm-dr-functions ตั้ง MAIN_URL ไว้', () => {
+  for (const f of ['demand-mail-file', 'energy-meter-admin', 'integration-admin']) {
+    assert.match(src(f), /const MAIN_URL = Deno\.env\.get\('MAIN_URL'\) \|\| 'https:\/\/ewhdfqwfwofivojtsizn\.supabase\.co';/, `${f}: ค่าเดิมต้องเป๊ะ`);
+    assert.match(src(f), /\$\{MAIN_URL\}\/auth\/v1\/user/, `${f}: ตรวจ login ผ่าน MAIN_URL`);
+  }
+  const stack = readFileSync(join(root, 'inet', 'stack', 'openshift', 'esm-stack.yaml'), 'utf8').replace(/\r\n/g, '\n');
+  const at = stack.indexOf('name: esm-dr-functions');
+  const dr = stack.slice(at, stack.indexOf('\n---', at));
+  assert.ok(at > 0 && dr.includes('SUPABASE_URL, value: "http://esm-gateway:8081"'), 'หา Deployment esm-dr-functions ไม่เจอ');
+  assert.match(dr, /\n\s*- \{ name: MAIN_URL, value: "http:\/\/esm-gateway:8080" \}/, 'esm-dr-functions ต้องตั้ง MAIN_URL = ประตู Main (ไม่ตั้ง = ถอยไป Supabase จริง)');
+});
+
 async function loadScanBlock(env, fetchStub) {
   const { transform } = await import('rolldown/experimental');
   const ts = cut(src(SCANS[0]), SCAN_HEAD) + '\nexport { grpScan, grpAls };\n';

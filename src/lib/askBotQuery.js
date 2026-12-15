@@ -23,6 +23,8 @@ import { QBIN_EMBED } from '../utils/oee';
 import { dtOpenKind } from '../utils/downtimeRules';
 import { OPEN_MO_STATUSES, MO_STATUS_LABEL } from '../utils/mtnStepPerm';
 import { canAccessPage } from '../utils/permissions';
+import { partCoreOf } from '../utils/partGroup';
+import { CLAIM_STATUS_LABEL, CLAIM_SEVERITY_LABEL } from '../utils/claimLabels';
 import { monthLabel, SOURCE_META } from '../utils/energy';
 import { loadMinAlerts } from './minDemandOps';
 import { releaseDueRows, openLotMats } from '../utils/kanbanReleaseDue';
@@ -34,7 +36,7 @@ import {
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
-  dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary,
+  dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary, claimsForPart,
   STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL,
 } from '../utils/askBot';
 
@@ -779,6 +781,44 @@ async function toolOverview({ pick, lineName, period, all, vis, products, nowMs,
    🔴 อ่านก้อนไหนไม่ได้ = เขียนว่าอ่านไม่ได้ที่หัวข้อนั้น ห้ามตอบว่า "ไม่มี" */
 const SHIFT_ICON = { day: '☀️', night: '🌙' };
 const listNames = (arr, n) => arr.slice(0, n).join(', ') + (arr.length > n ? ` และอีก ${arr.length - n}` : '');
+/* 📮 เคลมลูกค้าของพาร์ท (Main `qa_customer_claims`) — กรองหยาบฝั่ง server (แกน ilike / MAT ตรงตัว) แล้วจับซ้ำด้วย `claimsForPart()` */
+const CLAIM_MAX = 200;
+async function loadClaimsFor({ cores = [], mats = [] }) {
+  const cs = [...new Set(cores)].filter(c => /^[A-Z0-9]+$/.test(c || ''));          // partCoreOf คืน A-Z0-9 ล้วน · `mat:` ไม่เข้า
+  const ms = [...new Set(mats)].filter(m => /^[A-Za-z0-9-]+$/.test(m || ''));
+  const ors = [...cs.map(c => `part_no.ilike.%${c}%`), ...(ms.length ? [`part_no.in.(${ms.join(',')})`] : [])];
+  if (!ors.length) return { data: [] };
+  return supabase.from('qa_customer_claims')
+    .select('claim_no, claim_date, customer, customer_ref, part_no, line_name, category, severity, defect_desc, qty_claim, lot_ref, status')
+    .or(ors.join(',')).order('claim_date', { ascending: false }).limit(CLAIM_MAX);
+}
+function claimSection(r, { canClaims, vis, claimKey }) {
+  const H = '📮 เคลมลูกค้าของพาร์ทนี้ (ทุกช่วง)';
+  if (!canClaims) return { text: `${H}: ดูได้เฉพาะบัญชีที่มีสิทธิ์หน้า QA (/qa)` };
+  if (!r || r.error) return { text: `${H}: อ่านทะเบียนเคลมไม่ได้${r?.error?.message ? ` (${r.error.message})` : ''}` };
+  const hit = claimsForPart(r.data || [], claimKey);
+  const inScope = hit.filter(c => !vis?.names || !c.line_name || vis.names.has(c.line_name));
+  const hidden = hit.length - inScope.length;
+  const live = inScope.filter(c => c.status !== 'cancelled');
+  const cancelled = inScope.length - live.length;
+  const notes = [
+    hidden ? `ซ่อนเคลม ${hidden} ใบที่อยู่ไลน์นอกขอบเขตของคุณ` : null,
+    cancelled ? `ไม่นับเคลมที่ยกเลิก (เปิดผิด) ${cancelled} ใบ` : null,
+    (r.data || []).length >= CLAIM_MAX ? `ทะเบียนเคลมเกิน ${CLAIM_MAX} ใบ — แสดงเฉพาะล่าสุด` : null,
+    claimKey.noMaster ? 'อ่านทะเบียนสินค้าไม่ได้ — จับเคลมด้วยเลข MAT อย่างเดียว (เคลมที่ลงเป็นเลขพาร์ทอาจไม่ขึ้น)' : null,
+  ];
+  if (!live.length) return { text: `${H}: ไม่มีเคลมในทะเบียน`, notes };
+  const SHOW = 5;
+  const rows = live.slice(0, SHOW).map(c => `• ${c.claim_no} · ${c.claim_date} · ${c.customer}${c.customer_ref ? ` (${c.customer_ref})` : ''} · ${String(c.defect_desc || '').slice(0, 60)}`
+    + ` · ${fmtInt(c.qty_claim || 0)} ชิ้น · ${CLAIM_SEVERITY_LABEL[c.severity] || c.severity} · ${CLAIM_STATUS_LABEL[c.status] || c.status}`
+    + `${c.line_name ? ` · ${c.line_name}` : ''}${c.lot_ref ? ` · อ้างล็อต ${c.lot_ref}` : ''}`);
+  if (live.length > SHOW) rows.push(`… อีก ${live.length - SHOW} ใบ`);
+  notes.push(live.some(c => c.lot_ref)
+    ? 'เคลมที่ "อ้างล็อต" = ล็อตตามที่ลูกค้าแจ้ง · ใบที่ไม่อ้างล็อตเป็นประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากล็อตนี้'
+    : 'เคลมในทะเบียนไม่ได้อ้างล็อต/วันผลิต — เป็นประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากล็อตนี้ · ดูเต็มที่หน้า QA แท็บเคลมลูกค้า');
+  return { text: `${H}: ${live.length} ใบ\n${rows.join('\n')}`, notes };
+}
+
 async function toolTrace({ pick, period, all, vis, role }) {
   if (period.from !== period.to) return { text: 'สอบกลับได้ทีละวัน — ระบุวันผลิต เช่น "สอบกลับ 060 วันที่ 7/12/26"' };
   const d = period.from;
@@ -801,7 +841,72 @@ async function toolTrace({ pick, period, all, vis, role }) {
       notes: [hiddenNote, 'ลองวันก่อน/หลัง — วันที่ปั๊มบนชิ้นงานอาจเป็นวันทำงานที่ต่างจากวันปฏิทิน (กะดึกหลังเที่ยงคืนนับเป็นวันก่อนหน้า)'].filter(Boolean),
       link: '/order-trace' };
   }
+  return traceReport({ orders, d, source, hiddenNote, all, vis, role, claimKey: { cores: [pick.core], mats: pick.mats } });
+}
 
+/* ใบ select ร่วมของ 2 ทางสอบกลับ (พาร์ท+วัน · เลขใบผลิต) */
+const TRACE_ORDER_COLS = 'id, prod_no, mat_no, status, qty, qty_ok, qty_actual, session_id, production_sessions!inner(id, work_date, status, line_name, shift)';
+
+/**
+ * 🔎 สอบกลับจากเลขใบผลิต (14/12 · คำสั่ง user) — `prod_no` ไม่ unique (ใบคัมบังวนใช้หลายวัน)
+ * ⇒ เจอหลายวัน = ให้เลือกวัน (ปุ่ม) ห้ามเดา · วันเดียว = รายงานแบบเดียวกับสอบกลับพาร์ท แต่เฉพาะใบนี้
+ */
+async function toolTraceOrder({ prodNo, period, shift, all, vis, role }) {
+  const od = await fetchAllPages(() => {
+    let q = supabaseDR.from('prod_orders').select(TRACE_ORDER_COLS)
+      .eq('prod_no', prodNo).in('production_sessions.status', SESSION_STATUSES_REAL);
+    if (period) q = q.gte('production_sessions.work_date', period.from).lte('production_sessions.work_date', period.to);
+    if (shift) q = q.eq('production_sessions.shift', shift.key);
+    return q;
+  });
+  if (od.error || od.truncated) return fail('ใบผลิต', od.error || 'ข้อมูลเยอะเกินเพดาน');
+  const okLine = (ln) => !vis.names || vis.names.has(ln);
+  const rows = od.rows.filter(o => okLine(o.production_sessions?.line_name) && (!shift || o.production_sessions?.shift === shift.key));
+  const hidden = od.rows.length - rows.length;
+  const hiddenNote = hidden ? `ซ่อน ${hidden} รายการที่อยู่ไลน์นอกขอบเขตของคุณ` : null;
+  const when = [period?.label, shift?.label].filter(Boolean).join(' · ');
+  const source = `สอบกลับใบผลิต ${prodNo}${when ? ` · ${when}` : ''}`;
+  if (!rows.length) {
+    return { source, text: `ไม่พบใบผลิต ${prodNo}${when ? ` ในช่วง ${when}` : ''}`,
+      notes: [hiddenNote, 'ต้องพิมพ์เลขให้ตรงทุกหลัก (รวม 0 ข้างหน้า) · ค้นแบบบางส่วน/สแกนได้ที่หน้าสอบกลับ'].filter(Boolean),
+      link: `/order-trace?q=${encodeURIComponent(prodNo)}` };
+  }
+  const byDay = new Map();
+  for (const o of rows) {
+    const d = o.production_sessions.work_date;
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(o);
+  }
+  if (byDay.size > 1) {
+    const days = [...byDay.keys()].sort().reverse();
+    const MAX = 8;
+    const shiftsOf = (os) => [...new Set(os.map(o => o.production_sessions.shift))];
+    const lines = days.map(d => {
+      const os = byDay.get(d);
+      return `• ${d} ${shiftsOf(os).map(x => SHIFT_LABEL[x] || x).join('+')} · ${[...new Set(os.map(o => o.production_sessions.line_name))].join(', ')} · MAT ${[...new Set(os.map(o => o.mat_no))].join(', ')} · ${fmtInt(productionTotals(os).total)} ชิ้น`;
+    });
+    return { source,
+      text: `ใบผลิต ${prodNo} ถูกใช้ผลิต ${days.length} วัน (ใบคัมบังวนใช้ซ้ำ) — งานที่มีปัญหาผลิตวันไหน? (แตะเพื่อเลือก)\n${lines.join('\n')}`,
+      hints: days.slice(0, MAX).map(d => {
+        const sh = shiftsOf(byDay.get(d));
+        return `สอบกลับใบผลิต ${prodNo} วันที่ ${d}${shift ? ` ${shift.label}` : sh.length === 1 ? ` ${SHIFT_LABEL[sh[0]] || ''}` : ''}`.trim();
+      }),
+      notes: [hiddenNote, days.length > MAX ? `ปุ่มแสดง ${MAX} วันล่าสุด — วันอื่นพิมพ์เอง เช่น "สอบกลับใบผลิต ${prodNo} วันที่ ${days[days.length - 1]}"` : null,
+        'ดูวันผลิตได้จากป้าย/วันที่ปั๊มบนชิ้นงาน (กะดึกหลังเที่ยงคืนนับเป็นวันทำงานก่อนหน้า)'].filter(Boolean),
+      link: `/order-trace?q=${encodeURIComponent(prodNo)}` };
+  }
+  const [d, orders] = [...byDay.entries()][0];
+  const mats = [...new Set(orders.map(o => o.mat_no).filter(Boolean))];
+  /* แกนพาร์ทของ MAT ใบนี้ (จับเคลม) — ทะเบียนสินค้าอ่านไม่ได้ = จับด้วย MAT อย่างเดียว + บอกบนจอ */
+  let products = null;
+  try { products = await loadProductsMaster(); } catch { products = null; }
+  const cores = (products || []).filter(p => mats.includes(p.mat_no)).map(p => partCoreOf(p.p_no)).filter(Boolean);
+  return traceReport({ orders, d, hiddenNote, all, vis, role, prodNo, claimKey: { cores, mats, noMaster: !products },
+    source: `สอบกลับใบผลิต ${prodNo}${mats.length ? ` (MAT ${mats.join(', ')})` : ''} · วันที่ ${d}${shift ? ` · ${shift.label}` : ''}` });
+}
+
+/** เนื้อรายงานสอบกลับ (แยกกะ · 4M) — `orders` = ใบที่สอบกลับ (วันเดียวกันทั้งชุด) · `prodNo` = มาจากเลขใบผลิต */
+async function traceReport({ orders, d, source, hiddenNote, all, vis, role, prodNo = null, claimKey = null }) {
   /* กะของใบชุดนี้ (1 กะ = 1 แถว production_sessions) */
   const sessBy = new Map();
   for (const o of orders) { const s = o.production_sessions; if (s?.id) sessBy.set(s.id, s); }
@@ -813,16 +918,18 @@ async function toolTrace({ pick, period, all, vis, role }) {
   const famIds = all.filter(l => famNames.includes(l.name)).map(l => l.id);
   const canNames = canAccessPage('/checkin', role);
 
-  const [dfR, dtR, lotR, fmR, wsId, wsName] = await Promise.all([
+  const canClaims = canAccessPage('/qa', role);
+  const [dfR, dtR, lotR, fmR, wsId, wsName, clR] = await Promise.all([
     fetchByIds(sessIds, c => supabaseDR.from('defect_logs')
       .select(`id, session_id, prod_order_id, qty_ng, qty_suspect, qty_repair, is_trial, excl_from_q, description, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', c)),
     fetchByIds(sessIds, c => supabaseDR.from('downtime_logs').select(DT_COLS).in('session_id', c)),
     fetchByIds(orders.map(o => o.prod_no).filter(Boolean), c => supabaseDR.from('child_lot_requests')
-      .select('source_prod_no, child_mat_no, lot_qty, status').in('source_prod_no', c)),
+      .select('source_prod_no, child_mat_no, lot_qty, status').eq('work_date', d).in('source_prod_no', c)),   // prod_no วนใช้หลายวัน ⇒ ต้องตรึงวัน
     /* ทั้งวันทุกไลน์ — ใบของไลน์นี้ใช้ทั้งก้อน · ใบไลน์อื่นใช้เฉพาะ 4M Man ที่พาดพิงชื่อคนในกะ (ย้ายจุด/ข้ามไลน์ · แบบ /order-trace) */
     supabase.from('four_m_logs').select('id, category, status, description, line_name').eq('work_date', d),
     famIds.length ? supabase.from('workstations').select('id, station_name').in('line_id', famIds) : Promise.resolve({ data: [] }),
     supabase.from('workstations').select('id, station_name').in('line_name', famNames),
+    canClaims && claimKey ? loadClaimsFor(claimKey) : Promise.resolve(null),
   ]);
   /* MO ที่เปิดจากใบ downtime ของกะเหล่านี้ (ผูกตรง `source_downtime_id` · แบบเดียวกับ /order-trace) */
   const dtRows = dtR.error || dtR.truncated ? [] : dtR.rows;
@@ -854,9 +961,9 @@ async function toolTrace({ pick, period, all, vis, role }) {
       const loose = dfR.rows.filter(x => x.session_id === s.id && !x.prod_order_id);
       const r = defectTop(mine, 3);
       lines.push(r.total ? `⚠️ ของผิดปกติ ${fmtInt(r.total)} ชิ้น — ${r.top.map(e => `${e.name} ${fmtInt(e.qty)}`).join(' · ') || 'ระบุอาการไม่ได้'}`
-        + (r.pending ? ` · ของสงสัยรอ QA ${fmtInt(r.pending)} ชิ้น` : '') : '⚠️ ของผิดปกติ: ไม่มีของเสีย/ของสงสัยที่ลงในใบพาร์ทนี้');
+        + (r.pending ? ` · ของสงสัยรอ QA ${fmtInt(r.pending)} ชิ้น` : '') : `⚠️ ของผิดปกติ: ไม่มีของเสีย/ของสงสัยที่ลงใน${prodNo ? 'ใบนี้' : 'ใบพาร์ทนี้'}`);
       const lq = defectTop(loose, 3).total;
-      if (lq) lines.push(`   ↳ ของเสียในกะที่ไม่ได้ผูกใบผลิต ${fmtInt(lq)} ชิ้น (อาจเป็นของพาร์ทนี้)`);
+      if (lq) lines.push(`   ↳ ของเสียในกะที่ไม่ได้ผูกใบผลิต ${fmtInt(lq)} ชิ้น (อาจเป็นของ${prodNo ? 'ใบนี้' : 'พาร์ทนี้'})`);
     }
     /* ③ Machine — เครื่องหยุดนอกแผน + MO */
     if (dtR.error || dtR.truncated) lines.push('⚙️ Machine: อ่านใบเครื่องหยุดไม่ได้');
@@ -906,14 +1013,16 @@ async function toolTrace({ pick, period, all, vis, role }) {
     if (g.other.length) rows.push(`อื่นๆ: ${g.other.length} ใบ`);
     fm = `🔁 4M change ทั้งวัน (${lineNames.join(', ')}):\n${rows.join('\n')}`;
   }
+  const cl = claimKey ? claimSection(clR, { canClaims, vis, claimKey }) : null;
   notes.push('Method = ใบ 4M change เท่านั้น — ระบบยังไม่มีบันทึกการเปลี่ยนวิธีทำงานแบบอื่น',
     '"ใครผลิต" = คนที่เช็คชื่อแล้วลงจุดงานของไลน์นี้ · ไม่ได้ลงจุดงาน = ไม่ขึ้น',
-    'ดูรายใบ/timeline/สกิล/PPE ละเอียดที่หน้าสอบกลับ (ลิงก์ด้านล่าง = ใบแรกของวัน)');
-  const first = [...orders].sort((a, b) => String(a.prod_no).localeCompare(String(b.prod_no)))[0];
+    prodNo ? 'Machine/Man/4M = ทั้งกะของไลน์ที่ผลิตใบนี้ (ระบบไม่ได้ผูกรายใบ) · ยอดผลิต/ของเสีย/ล็อตลูก = ของใบนี้'
+      : 'ดูรายใบ/timeline/สกิล/PPE ละเอียดที่หน้าสอบกลับ (ลิงก์ด้านล่าง = ใบแรกของวัน)');
+  const first = prodNo ? { prod_no: prodNo } : [...orders].sort((a, b) => String(a.prod_no).localeCompare(String(b.prod_no)))[0];
   return {
     source: `${source} · ${sessions.length} กะ`,
-    text: `${blocks.join('\n\n')}\n\n${fm}`,
-    notes: notes.filter(Boolean),
+    text: `${blocks.join('\n\n')}\n\n${fm}${cl ? `\n\n${cl.text}` : ''}`,
+    notes: [...notes, ...(cl?.notes || [])].filter(Boolean),
     link: first?.prod_no ? `/order-trace?prod=${encodeURIComponent(first.prod_no)}` : '/order-trace',
   };
 }
@@ -948,6 +1057,14 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
     return NOT_UNDERSTOOD();
   }
   if (q.error) return { text: q.error };
+  /* 🔎 เลขใบผลิต — ไม่ต้องค้นชื่อไลน์/พาร์ท · ช่วง/กะ (ถ้าบอก) ใช้กรองวัน · ไม่บอก = ทุกวันแล้วให้เลือก */
+  if (q.intent === 'trace_order') {
+    if (!q.prodNo) return NOT_UNDERSTOOD();
+    let all;
+    try { all = await loadProductionLines(); } catch (e) { return fail('ทะเบียนไลน์', e); }
+    if (!all?.length) return fail('ทะเบียนไลน์', 'ทะเบียนว่าง');
+    return toolTraceOrder({ prodNo: q.prodNo, period: q.period, shift: q.shift, all, vis: visibleSet(ctx, all), role: ctx.role });
+  }
   const meta = INTENTS.find(i => i.key === q.intent);
   /* คำถาม "สถานะตอนนี้" (เครื่องหยุด/MO/4M) ไม่มีช่วงเวลา — พิมพ์ช่วงมาก็ไม่ใช้ แต่ต้องบอก */
   const timeless = !meta.defaultPeriod && q.intent !== 'trace';
