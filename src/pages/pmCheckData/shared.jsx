@@ -10,6 +10,7 @@ import { getWorkDate } from '../../utils/workDate';
 import { AM_FREQ_META } from '../../utils/amCheckFreq';
 import { tint } from '../../utils/statusTone';
 import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';
+import { cpReadingsAvg, cpReadingsFilled, isXyCp } from '../../utils/cpReadings';   // 📏 ช่อง ①②③ / X,Y (15/12)
 import Icon from '../../components/Icon';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 
 /* 🔩 จุดชิมของ fixture บนใบตรวจ PM (2026-09-08 · คำสั่ง user "shim record กับการตรวจใช้กลไกเดียวกัน")
@@ -110,7 +111,7 @@ export function measureStdText(cp) {
 /** ตัวอักษรบนปุ่มบันทึกสีเหลือง (ยังไม่ครบ) — ใช้ร่วมใบเดี่ยว/ใบสถานี */
 export const SAVE_WARN_INK = '#1a1a1a'
 export function cpFilledOf(cp, r) {
-  if (cp.type === 'variable') return r?.v1 !== '' && r?.v2 !== '' && r?.v3 !== '' && r?.v1 != null
+  if (cp.type === 'variable') return cpReadingsFilled(cp, r)   // 📏 XY = 2 ช่อง (utils/cpReadings.js)
   if (cp.type === 'measure') return r?.mval !== '' && r?.mval != null
   return !!r?.attr
 }
@@ -121,8 +122,8 @@ export function overallOf(checkpoints, results) {
     const r = results[cp.id]
     if (!r) { hasEmpty = true; continue }
     if (cp.type === 'variable') {
-      if (r.v1 === '' || r.v2 === '' || r.v3 === '') { hasEmpty = true; continue }
-      if (getSpcStatus(computeAvg(r.v1, r.v2, r.v3), cp) === 'fail') hasFail = true
+      if (!cpReadingsFilled(cp, r)) { hasEmpty = true; continue }
+      if (getSpcStatus(cpReadingsAvg(cp, r), cp) === 'fail') hasFail = true
     } else if (cp.type === 'measure') {
       const st = measureStatus(r.mval, cp)
       if (st == null) { hasEmpty = true; continue }
@@ -143,8 +144,9 @@ export function buildResultRows(inspectionId, checkpoints, results, carryTextOf 
     if (cp.type === 'variable') {
       const v1 = r.v1 !== '' ? Number(r.v1) : null
       const v2 = r.v2 !== '' ? Number(r.v2) : null
-      const v3 = r.v3 !== '' ? Number(r.v3) : null
-      const avg = computeAvg(r.v1, r.v2, r.v3)
+      // 📏 ข้อ XY ไม่มีช่อง 3 — ห้ามเก็บค่าค้าง (จุดคำนวณเติม v3 ให้) ไม่งั้น SPC นับ 3 ค่า
+      const v3 = !isXyCp(cp) && r.v3 !== '' && r.v3 != null ? Number(r.v3) : null
+      const avg = cpReadingsAvg(cp, r)
       return { inspection_id: inspectionId, checkpoint_id: cp.id, value_1: v1, value_2: v2, value_3: v3, avg_value: avg, value_numeric: avg, status: getSpcStatus(avg, cp) ?? (avg != null ? 'pass' : null) }
     }
     if (cp.type === 'measure') {
@@ -163,7 +165,7 @@ export function ngTopicsOf(checkpoints, results) {
   return checkpoints.filter(cp => {
     const r = results[cp.id]
     if (!r) return false
-    return cp.type === 'variable' ? getSpcStatus(computeAvg(r.v1, r.v2, r.v3), cp) === 'fail'
+    return cp.type === 'variable' ? getSpcStatus(cpReadingsAvg(cp, r), cp) === 'fail'
       : cp.type === 'measure' ? measureStatus(r.mval, cp) === 'fail' : r.attr === 'ng'
   }).map(cp => cp.name)
 }

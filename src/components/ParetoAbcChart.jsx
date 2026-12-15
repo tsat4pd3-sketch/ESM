@@ -5,6 +5,7 @@ import ParetoChart from './ParetoChart';
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import EmptyState from './EmptyState';
 /* ── Pareto + ABC Analysis + Drill-down (ใช้ร่วมทุกกราฟพาเรโต) — 2026-08-04 คำสั่ง user ────────
    1) ABC: จัดกลุ่มตาม % สะสม (A ≤80% ตัวหลัก · B ≤95% · C หางยาว) — สีตามกลุ่ม ไม่ใช่สีรายประเภท
    2) **ความหนาแท่งไม่เท่ากันตามกลุ่ม** — A หนา+ชื่อเต็ม · B บาง+ชื่อย่อ · C บางมาก (ในโหมดย่อ
@@ -54,6 +55,9 @@ const groupBy = (records, keyOf) => {
 export default function ParetoAbcChart({
   title, records = [], dims = [], unit, height = 240,
   emptyText = tr("ไม่มีข้อมูล"), sectionStyle, titleStyle,
+  /* 🕳️ 15/12 — อ่านแถวต้นทางไม่ได้ = วาดแถบแดง ไม่ใช่ `emptyText` (UI §6.55 · อ่านไม่ได้ ≠ ไม่มี)
+     ไม่ส่ง = พฤติกรรมเดิมเป๊ะ */
+  error = null, onRetry = null,
   /* focus = สั่งเปิดหน้าต่างเจาะจากภายนอก (เช่นการ์ด "💰 มูลค่าดาวไทม์" กด Top-5 แล้วเจาะทันที)
      รูปแบบ { cat, measure?, dim?, n } — `n` เป็น nonce: กดชื่อเดิมซ้ำต้องเปิดใหม่ได้
      ⚠️ ตั้ง measure ให้ตรงกับสิ่งที่คนกดมา (กดจากการ์ดเงิน = ต้องได้แกนบาท ไม่งั้นเรียงคนละชุดกับที่เห็น) */
@@ -186,11 +190,13 @@ export default function ParetoAbcChart({
     </div>
   );
 
-  if (!rows.length) {
+  if (!rows.length || error) {
     return (
       <div style={sectionStyle}>
         <div style={titleStyle}>{title}</div>
-        <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>{emptyText}</div>
+        {error
+          ? <EmptyState kind="error" error={error} onRetry={onRetry} />
+          : <EmptyState kind="none" noneText={emptyText} />}
       </div>
     );
   }

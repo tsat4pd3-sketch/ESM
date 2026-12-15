@@ -66,6 +66,7 @@ import MatLabel from '../components/MatLabel';   // 📦 ป้าย MAT→ช�
    และที่ <MoreMark> (กดเปิดได้บนจอสัมผัส) ⇒ เขียนที่เดียว ไม่ให้ 2 ที่เพี้ยนกัน · 18/11 */
 const LIVE_MIX_NOTE = 'ค่าสด = คิดถึงเวลานี้ ตัวเลขจริงยืนยันตอนปิดกะ · OOE / TEEP / OEE จริง ด้านล่างนับเฉพาะกะที่ปิดแล้ว';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 const MonthlyReviewExport = lazy(() => import('../components/MonthlyReviewExport'));
 
 // ── Colour helpers ───────────────────────────────────────────────
@@ -448,6 +449,9 @@ export default function OEEAnalytics() {
   const [tdSessions,  setTdSessions]  = useState([]);
   const [tdDowntimes, setTdDowntimes] = useState([]);
   const [tdLoadWarn,  setTdLoadWarn]  = useState(null);
+  /* 🕳️ 15/12 (UI §6.55) — error รายต้นทางของแท็บวันนี้ · ช่องว่าง "ไม่มีข้อมูล…" ต้องรู้ว่าว่างจริงหรืออ่านไม่ได้
+     อ่านกะไม่ได้ = ตัวเลขรอบก่อนยังค้างอยู่ (แถบเตือนบอกแล้ว) แต่ถ้าไม่มีรอบก่อน ช่องว่างต้องเป็นแถบแดง */
+  const [tdErr, setTdErr] = useState({ sess: null, dt: null, def: null });
   const [tdDefects,   setTdDefects]   = useState([]);
   /* 9 วันก่อนวันที่เลือก (กะที่ปิด/ประทับแล้ว + ใบหยุด/ของเสียของกะเหล่านั้น) — ป้อน `calcOEE` ตัวเดียวกับตัวเลขของวันนี้
      ⇒ เส้นเทรนด์ 10 วันทุกจุดคิดแบบเดียวกัน (ค่าประทับ · ถ่วงด้วยเวลารับภาระที่หักหยุดตามแผนแล้ว) · 09/12 */
@@ -568,7 +572,7 @@ export default function OEEAnalytics() {
   const loadToday = useCallback(async () => {
     const live = beginToday();
     // scope แล้วแต่รายชื่อไลน์ยังไม่มา (หรือไม่มีไลน์ใน scope) — ห้าม query แบบไม่กรอง
-    if (isScoped && !(tdScopeLines || []).length) { setTdSessions([]); setTdDowntimes([]); setTdDefects([]); return; }
+    if (isScoped && !(tdScopeLines || []).length) { setTdErr({ sess: null, dt: null, def: null }); setTdSessions([]); setTdDowntimes([]); setTdDefects([]); return; }
     setTdLoading(true);
     try {
       let q = supabaseDR.from('production_sessions')
@@ -586,6 +590,7 @@ export default function OEEAnalytics() {
       if (sErr) {
         console.error('[OEEAnalytics] loadToday กะ:', sErr);
         setTdLoadWarn(`${trI18n("โหลดข้อมูลกะไม่สำเร็จ")}: ${sErr.message || sErr} — ${trI18n("ตัวเลขด้านล่างเป็นของรอบก่อนหน้า")}`);
+        setTdErr({ sess: sErr, dt: sErr, def: sErr });
         return;
       }
 
@@ -610,6 +615,7 @@ export default function OEEAnalytics() {
       setTdDowntimes(dtRes.rows);
       setTdDefects(defRes.rows);
       setTdLoadWarn([dtRes, defRes, ordRes].find(r => r.error)?.error || null);
+      setTdErr({ sess: null, dt: dtRes.error || null, def: defRes.error || null });
       const obs = {};
       ord.forEach(o => { (obs[o.session_id] || (obs[o.session_id] = [])).push(o); });
       setTdOrdersBySession(obs);
@@ -1245,6 +1251,9 @@ export default function OEEAnalytics() {
   const [lines,      setLines]      = useState([]);
   const [loading,    setLoading]    = useState(true);
   const [trLoadWarn, setTrLoadWarn] = useState(null);  // โหลดแถวลูกไม่ครบ = ตัวเลขต่ำกว่าจริง ต้องบอก
+  /* 🕳️ 15/12 (UI §6.55) — error รายต้นทางของแท็บแนวโน้ม · อ่านกะไม่ได้ = ทุกก้อนเป็นแถบแดง
+     (เดิม sessions=[] ⇒ ทุกก้อนเขียน "ไม่มีข้อมูล" ทั้งที่อ่านไม่ได้) */
+  const [trErr, setTrErr] = useState({ sess: null, dt: null, def: null });
 
   /* Filters — สเกล + กรอบเวลา ใช้ของกลาง `useTimeRange` (ผูก `?scale=&from=&to=` ใน URL)
      ⚠️ `defaultDays: 90` คงพฤติกรรมเดิมของหน้านี้ไว้ (เดิม `dateStrAdd(today,-90)`)
@@ -1287,6 +1296,7 @@ export default function OEEAnalytics() {
     try {
       const expandedLines = trScopeLines;   // กฎการขยายไลน์แม่→ลูก อยู่ที่ `trScopeLines` ที่เดียว
       if (isScoped && !expandedLines?.length) {
+        setTrErr({ sess: null, dt: null, def: null });
         setSessions([]); setDowntimes([]); setDefects([]); setLoading(false); return;
       }
 
@@ -1330,6 +1340,7 @@ export default function OEEAnalytics() {
       setSessions(sess || []);
       setDowntimes(dtRes.rows);
       setDefects(defRes.rows);
+      setTrErr({ sess: sessRes.error || null, dt: sessRes.error || dtRes.error || null, def: sessRes.error || defRes.error || null });
       // ต้นทุน/ชิ้น สำหรับแผง "มูลค่าของเสีย" — best-effort (ยังไม่กรอกต้นทุน = แผงบอกว่าขาดอะไร ไม่เดา)
       supabaseDR.from('parts_master').select('mat_no, material_cost, standard_cost').eq('is_active', true)
         .then(({ data: pm }) => setPartCost(Object.fromEntries((pm || []).map(r => [r.mat_no, r]))))
@@ -1961,7 +1972,7 @@ export default function OEEAnalytics() {
                 ); })()}
               </div>
               {!tdLiveSession ? (
-                <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 13 }}>{trI18n('ไม่มีข้อมูลกะในวันที่เลือก')}</div>
+                <EmptyState kind={tdErr.sess ? 'error' : 'none'} error={tdErr.sess} onRetry={loadToday} noneText={trI18n('ไม่มีข้อมูลกะในวันที่เลือก')} />
               ) : (
                 /* 📐 27/11 (user วงที่ว่างกลางการ์ดมาให้) — เดิมกล่องข้อความซ้ายยืดตามชื่อไลน์/ชื่อพาร์ทที่ยาว
                    ดันแท่ง A/P/Q ตกบรรทัดใหม่ แล้วเหลือที่ว่างครึ่งการ์ด
@@ -2219,8 +2230,8 @@ export default function OEEAnalytics() {
                     {trI18n("ชุดนี้มี")}<b>{trI18n('ไลน์เครื่องขนาน')}</b> {trI18n('— เครื่องหยุดพร้อมกันหลายเครื่องนับเป็น')}<b>{trI18n('ไลน์หยุดครั้งเดียว')}</b> ({trI18n("หารจำนวนเลน) ตรงกับฐานเวลาของ %A ในหัวข้อ 1 · รวมนาทีที่พนักงานลงจริงทุกเครื่อง")} = <b>{tdDtByCause.rawTotal.toLocaleString()}</b> {trI18n("นาที-เครื่อง")}
                   </NoticeBar>
                 )}
-                {tdDtByCause.rows.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>{trI18n('ไม่มีข้อมูล Downtime')}</div>
+                {tdDtByCause.rows.length === 0 || tdErr.dt ? (
+                  <EmptyState kind={tdErr.dt ? 'error' : 'none'} error={tdErr.dt} onRetry={loadToday} noneText={trI18n('ไม่มีข้อมูล Downtime')} />
                 ) : (() => {
                   const TOP_N = 8;
                   const shown = tdDtShowAll ? tdDtByCause.rows : tdDtByCause.rows.slice(0, TOP_N);
@@ -2263,8 +2274,8 @@ export default function OEEAnalytics() {
               {/* 2.3 Top 10 by part */}
               <div style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '14px 16px' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: 12 }}>{trI18n('2.3 Top 10 Downtime รายพาร์ท')} <span style={{ fontWeight: 500, fontSize: 11 }}>{trI18n('(เฉพาะนอกแผน)')}</span></div>
-                {tdDtByPart.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>{trI18n('ไม่มีข้อมูล')}</div>
+                {tdDtByPart.length === 0 || tdErr.dt ? (
+                  <EmptyState kind={tdErr.dt ? 'error' : 'none'} error={tdErr.dt} onRetry={loadToday} noneText={trI18n('ไม่มี Downtime นอกแผนในวันที่เลือก')} />
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {tdDtByPart.map((d, i) => (
@@ -2563,7 +2574,7 @@ export default function OEEAnalytics() {
             = {trI18n("ผลิตจริง")} <b>{(kpi.okQtyTotal + kpi.ngQtyTotal).toLocaleString()}</b> {trI18n("ชิ้น")}
           </>} />
         {/* ผลิตรวม = ข้อเท็จจริง ไม่มีเป้าให้เทียบ ⇒ ตัวเลขสีปกติ ห้ามทาเขียว (statusTone กฎ 2) */}
-        <KpiCard label={trI18n('ผลิตรวม')} value={kpi.total.toLocaleString()} unit={trI18n(" ชิ้น")}
+        <KpiCard label={trI18n('ผลิตรวม')} value={trErr.sess ? '—' : kpi.total.toLocaleString()} unit={trErr.sess ? '' : trI18n(" ชิ้น")}
           color="var(--text)" sub={`${kpi.sessions} ${trI18n("กะ · ยังไม่ตั้งเป้ารายช่วง")}`} />
       </div>
 
@@ -2645,7 +2656,7 @@ export default function OEEAnalytics() {
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, lineHeight: 1.6 }}>
               🟩 {trI18n("สร้างของดี · 🟪 เสียตอนเดินเครื่อง · 🟧 พัก+หยุดตามแผน (OEE มองไม่เห็นส่วนนี้ — OOE เห็น")})
             </div>
-          </>) : <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('ไม่มีข้อมูล')}</div>}
+          </>) : <EmptyState kind={trErr.sess ? 'error' : loading ? 'loading' : 'none'} error={trErr.sess} onRetry={loadData} rows={2} noneText={trI18n('ไม่มีกะปิดในช่วง/ขอบเขตที่เลือก')} />}
         </div>
       </div>
 
@@ -2653,7 +2664,7 @@ export default function OEEAnalytics() {
       <div style={s.section}>
         <div style={s.title}>{trI18n('แนวโน้ม OEE · A · P · Q')}</div>
         {grouped.length === 0
-          ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>{loading ? trI18n('กำลังโหลด...') : trI18n('ไม่มีข้อมูล')}</div>
+          ? <EmptyState kind={trErr.sess ? 'error' : loading ? 'loading' : 'none'} error={trErr.sess} onRetry={loadData} noneText={trI18n('ไม่มีกะปิดในช่วง/ขอบเขตที่เลือก')} />
           : (
             <ResponsiveContainer width="100%" height={280}>
               <LineChart data={grouped} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
@@ -2696,7 +2707,7 @@ export default function OEEAnalytics() {
         <div style={s.section}>
           <div style={s.title}>{trI18n('เปรียบเทียบ A · P · Q')}</div>
           {grouped.length === 0
-            ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>{loading ? trI18n('กำลังโหลด...') : trI18n('ไม่มีข้อมูล')}</div>
+            ? <EmptyState kind={trErr.sess ? 'error' : loading ? 'loading' : 'none'} error={trErr.sess} onRetry={loadData} noneText={trI18n('ไม่มีกะปิดในช่วง/ขอบเขตที่เลือก')} />
             : (
               <ResponsiveContainer width="100%" height={220}>
                 {/* maxBarSize — กลุ่มน้อย (3 เดือน) บนคอลัมน์กว้าง แท่งจะอ้วนจนดูเหมือนที่ว่างเป็นช่องๆ */}
@@ -2723,6 +2734,7 @@ export default function OEEAnalytics() {
           <ParetoAbcChart title={`Pareto — Downtime ${dtIncludePlanned ? trI18n('ทุกประเภท') : trI18n('นอกแผน')} ${trI18n("รายประเภท (นาที")})`}
             records={dtRecords} dims={DT_DIMS} unit={trI18n("นาที")} focus={dtFocus}
             emptyText={dtIncludePlanned ? trI18n('ไม่มีข้อมูล Downtime') : trI18n('ไม่มี Downtime นอกแผนในช่วงนี้')}
+            error={trErr.dt} onRetry={loadData}
             sectionStyle={s.section} titleStyle={s.title} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--muted)', marginTop: -8, marginBottom: 8, cursor: 'pointer' }}>
             <input type="checkbox" checked={dtIncludePlanned} onChange={e => setDtIncludePlanned(e.target.checked)} style={{ width: 'auto' }} />
@@ -2869,7 +2881,7 @@ export default function OEEAnalytics() {
       <div style={{ display: 'grid', gridTemplateColumns: gcol(apqNarrow), gap: 16, alignItems: 'start' }}>
         <div style={{ minWidth: 0 }}>
           <ParetoAbcChart title={trI18n('Pareto — ของเสียรายประเภท (ชิ้น)')} records={defRecords} dims={DEF_DIMS} unit={trI18n("ชิ้น")} focus={defFocus}
-            emptyText={trI18n('ไม่มีข้อมูลของเสีย')} sectionStyle={s.section} titleStyle={s.title} />
+            emptyText={trI18n('ไม่มีข้อมูลของเสีย')} error={trErr.def} onRetry={loadData} sectionStyle={s.section} titleStyle={s.title} />
         </div>
         {apqNarrow && <div style={{ minWidth: 0 }}>{apqChart}</div>}
       </div>
@@ -2912,7 +2924,7 @@ export default function OEEAnalytics() {
                 </tr>
               ))}
               {grouped.length === 0 && (
-                <tr><td colSpan={8} style={{ padding: 20, textAlign: 'center', color: 'var(--muted)' }}>{loading ? trI18n('กำลังโหลด...') : trI18n('ไม่มีข้อมูล')}</td></tr>
+                <EmptyState row cols={8} kind={trErr.sess ? 'error' : loading ? 'loading' : 'none'} error={trErr.sess} onRetry={loadData} noneText={trI18n('ไม่มีกะปิดในช่วง/ขอบเขตที่เลือก')} />
               )}
             </tbody>
           </table>
@@ -2955,12 +2967,10 @@ export default function OEEAnalytics() {
           </div>
 
           {pbByProduct.rows.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--muted)', padding: '20px 0', textAlign: 'center' }}>
-              {loading ? trI18n('กำลังโหลด...')
-                : sessions.length === 0 ? trI18n('ไม่มีกะในช่วง/ขอบเขตที่เลือก')
+            <EmptyState kind={trErr.sess ? 'error' : loading ? 'loading' : 'none'} error={trErr.sess} onRetry={loadData}
+              noneText={sessions.length === 0 ? trI18n('ไม่มีกะในช่วง/ขอบเขตที่เลือก')
                 : trProds.length === 0 ? trI18n('ยังไม่มีข้อมูลใบผลิตในช่วงที่เลือก')
-                : trI18n('ไม่มีพาร์ทที่คิด OEE ได้ในช่วงที่เลือก')}
-            </div>
+                : trI18n('ไม่มีพาร์ทที่คิด OEE ได้ในช่วงที่เลือก')} />
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>

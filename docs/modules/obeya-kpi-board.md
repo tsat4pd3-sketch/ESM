@@ -514,12 +514,9 @@ migration `20260921_kpi_standard_2026_main.sql` (**apply แล้ว**) · **31
   · `pick()` / `pickAllFixed()` เขียน `std_item_id` ทุกแถวที่หยิบ ⇒ `matchStdItems` ใช้เส้นทาง id
   (เทียบชื่ออย่างเดียวจะหลุดทันทีที่คนแก้ชื่อ KPI ในใบ) · nullable ตั้งใจ = แถวที่เพิ่มเองนอกทะเบียน
   · `on delete set null` ไม่ใช่ cascade — ทะเบียนเปลี่ยนตามปีเอกสารได้ แต่ KPI ที่ตั้งไว้ห้ามหายตาม
-- **แถวที่หยิบจาก 📘 ยังไม่ผูก `catalog_id`** (พบตอน merge 23/09 · ยังไม่แก้ ตั้งใจไม่แตะโค้ดคนอื่นเกินจำเป็น)
-  ⇒ แถวพวกนี้ไม่เข้าทะเบียนชื่อกลาง `kpi_catalog` · ผลที่ตามมา 2 อย่าง:
-  (1) แก้ชื่อในทะเบียนแล้วแถวพวกนี้ไม่เปลี่ยนตาม (หลุดกฎ "ชื่อ KPI ผูกทะเบียนกลาง ⇒ เทียบข้ามปีได้")
-  (2) `kpi_definitions_year_scope_catalog_uniq` เป็น partial index `where catalog_id is not null`
-      ⇒ **ไม่คุมแถวพวกนี้** — กันซ้ำได้จาก UI (`matchStdItems`) เท่านั้น ไม่มีด่านฝั่ง DB
-  · ทางแก้ที่ควรทำ: ตอน `pick()` หา/สร้างแถวใน `kpi_catalog` จาก `topic` ก่อน แล้วค่อยใส่ `catalog_id`
+- ~~แถวที่หยิบจาก 📘 ยังไม่ผูก `catalog_id`~~ → **ปิดแล้ว 14/12** (§🔗 ทะเบียนมาตรฐาน ↔ kpi_catalog ด้านล่าง):
+  `kpi_standard_items.catalog_id` seed แล้ว 23 หัวข้อ · `pick()`/`pickAllFixed()` คัดลอก `catalog_id` จากทะเบียนลงแถวใหม่
+  · แถวเก่าที่มี `std_item_id` backfill แล้ว (ข้ามเฉพาะที่ชน unique = ซ้ำซ้อนจริง ให้คนตัดสิน)
 - `kpi_definitions.std_unit` เขียนตอนหยิบเท่านั้น — แถวเก่าที่สร้างก่อน 23/09 ยังว่าง
   ⇒ โมดัลเดาหน่วยงานจากแถวในใบไม่ได้ ต้องเลือกเองครั้งแรก (เลือกแล้วแถวใหม่จำให้)
 
@@ -1304,6 +1301,7 @@ layout ใช้ของรหัส (ใหม่กว่า 14/10) แทน
 | `plant` | `sale_total` · `sale_product` · `sale_trading` (ใหม่) · `cogs` · `days_in_month` | **คนกลางคนเดียว** ที่ขอบเขต ทั้งโรงงาน — ทุกสูตรของทุกหน่วยอ่านตัวเดียวกัน |
 | `unit` | `dl` · `oh` · `raw_material` · `inventory_baht` · `manpower` · `cost_100p` | หน่วยกรอก "ยอดเงิน" ที่ขอบเขตตัวเอง · ที่ ทั้งโรงงาน = ยอดรวมโรงงาน (ตัวตั้งของ KPI ระดับโรงงาน) |
 
+> 📦 **14/12 `inventory_baht` ของหน่วยที่มีคลังผูก + ทั้งโรงงาน = มาจากตารางสต็อกรายคลังอัตโนมัติ** (trigger `kpi_inv_store_rollup` · ล็อกรายช่องที่ `created_by_name='inv-store-rollup'` · §📦 สต็อกรายคลัง ท้ายไฟล์)
 > 💰 **08/12 `cost_100p` ที่ ทั้งโรงงาน = มาจากหน้า 100P & CR อัตโนมัติ** (trigger `act01_kpi_rollup` · แถว `created_by_name='act01-rollup'` · 100P + CR ภายใน + CR PUR เฉพาะเดือนที่มียอดขาย) ⇒ แผงตัวเลขฐาน**ล็อก 🔒** ช่องนี้เมื่อปีนั้นมีโปรเจค (`KpiBaseInputsPanel lockOf` · แบบเดียวกับ csat_*) · ยอดขาย `sale_product` ยังกรอกที่นี่ที่เดียว แล้วหน้า 100P อ่านไป · 📄 `activity-100p.md` §Single source
 
 **กติกา (`utils/kpiFormula.js` · pure · เทส `kpiFormula.test.mjs`):**
@@ -1583,6 +1581,47 @@ user: *"popup graph kpi ที่กดแว่นขยาย ดู insight �
 
 ---
 
+## 🔗 ทะเบียนมาตรฐาน ↔ `kpi_catalog` — จับคู่ด้วย `catalog_id` ก่อนชื่อ (2026-12-14 · user: "มี RM, DL/OH แล้ว แต่กลับบอกยังไม่หยิบ คืออะไร")
+
+**อาการ:** ใบ PD2 (CC 2140470000) มี `%RM (Raw Material)` · `DL+OH (Direct Labor + Overhead)` · `Customer Satisfaction` · `PPM`
+ครบ แต่โมดัล 📘 ฟ้อง "ยังไม่ได้ตั้ง KPI ข้อบังคับ 4 ข้อ — Raw Material Control · Direct Labour & Overhead Expenses ·
+Customer Satisfaction (Q&D) · Internal Quality Rate" และนับเป็น "นอกมาตรฐาน 6 ข้อ"
+
+**ต้นเหตุ (ไล่จากฐาน Main 14/12):** `matchStdItems()` จับคู่ได้ 2 ทาง = `std_item_id` → ชื่อตรงเป๊ะ
+· แถวของ PD/QA ส่วนใหญ่สร้างจาก `kpi_catalog` (ปุ่ม + เพิ่ม KPI) ⇒ `std_item_id` ว่าง · ชื่อในโรงงานกับชื่อในเอกสารกลุ่มคนละคำ
+· `kpi_standard_items.catalog_id` มีคอลัมน์ตั้งแต่ 21/09 แต่**ว่างทั้ง 318 แถว** ⇒ ไม่มีสะพานเลย
+· ผลข้างเคียงจริง: QA กด "หยิบ" Direct Labour & Overhead Expenses 18/11 ทั้งที่มี DL+OH (กรอก 11 เดือน) อยู่แล้ว ⇒ แถวซ้อน
+
+**ที่แก้ (ของกลาง · ห้ามแก้ในหน้า):**
+- `matchStdItems()` (`utils/kpiSetup.js`) ลำดับใหม่ **`std_item_id` → `catalog_id` ของทะเบียน → ชื่อ** · ทะเบียนที่ไม่มี catalog = เดิมเป๊ะ · เทส `kpiSetup.test.mjs`
+- migration `20261214_kpi_standard_items_catalog_link_main.sql` (MAIN · ลงแล้ว 14/12): seed `catalog_id` 23 หัวข้อ (ทุกปี/ทุกหน่วย · จับด้วยหัวข้อ ·
+  **ใส่เฉพาะคู่ที่ชัด** — `Keep inventory no more than` ↔ `Inventory Balance` ไม่ใส่เพราะไม่แน่ใจ) + backfill `kpi_definitions.catalog_id`
+  จาก `std_item_id` เฉพาะที่ไม่ชน unique · ย้อนได้ด้วย `set catalog_id = null`
+- `KpiStandardModal.jsx` / `KpiMonthly.jsx` โหลด `catalog_id` มาด้วย · `pick()`/`pickAllFixed()` เขียน `catalog_id` ลงแถวใหม่ ⇒ บอร์ดโรงงานจัดกลุ่มเจอ (§🧹 26/11)
+
+**ผลไล่ "ซ้ำซ้อน" ทั้ง 15 หน่วย ปี 2026 (จับด้วย catalog/std หลัง seed):**
+- ซ้ำจริง 2 จุด: **PD2** `PPM` (กรอกมือ 11 เดือน · น้ำหนัก 5) + `Internal defect (PPM)` (`auto:ppm` · น้ำหนัก 5) = ข้อ Internal Quality Rate 2 แถว ⇒ น้ำหนักใบ 55/50 · **ยังไม่ปิดให้ รอ user ตัดสินว่าเก็บตัวไหน**
+  · **QA** `Direct Labour & Overhead Expenses` (18/11 · ว่างเปล่า ไม่มีน้ำหนัก/ค่า · เกิดจากบั๊กนี้) ซ้อน `DL+OH` (11 เดือน) ⇒ **ปิดใช้งาน** (`is_active=false` · เปิดคืนได้) 14/12
+- ที่เหลือไม่ซ้ำ — ชื่อต่างกันแต่ KPI เดียวกันถูกยุบด้วย catalog แล้ว (เช่น `Annual Sales Per Head`/`Annual Sale Per Head` · `Overall Equipment Effectiveness (OEE)`/`OEE`)
+- แถว active ที่ยังไม่ผูก catalog เหลือ 1: PD2 `Internal defect (PPM)` (`auto:ppm` · ตั้งใจไม่มีทะเบียน)
+
+## 🩺 ตรวจบั๊กทุกหัวข้อ KPI ปี 2026 จากฐานจริง (2026-12-14 · user: "ตรวจบัคทุกหัวข้อ")
+
+ไล่ `kpi_definitions` (155 active) · `kpi_catalog` · `kpi_standard_items` · `kpi_manual_entries` (1,216) · `kpi_month_plans` · `kpi_base_inputs` (453) · `kpi_csat_scores`
+สิ่งที่พบ + สถานะ (🟢 แก้แล้ว · 🟡 รอ user · ⚪ บันทึกไว้):
+- 🟢 **Tooling MTN ตัวเลขฐาน DL/OH 20 แถวเก็บเป็น `line_group:Tooling MTN` แต่ผังจริง+ใบ KPI เป็น `section`** ⇒ `formulaMonths()` หาไม่เจอ สูตร DL+OH ถอยไปใช้ค่ากรอกมือเงียบๆ → แก้ `scope_kind='section'`
+- 🟢 **ใบ Tooling MTN `std_unit='Tooling'` (ธุรกิจขายแม่พิมพ์) ทั้งที่ทุกแถวผูก std item ของ Maintenance** ⇒ โมดัล 📘 ฟ้องขาด 6/เกิน 8 ผิด → ตั้ง `Maintenance` ตามคำสั่ง user 19/11 · PD3 `std_unit` ว่าง 13 แถว → `Production` · แถวโรงงาน Customer Satisfaction (Q&D) ชี้ทะเบียน Die Maintenance → ชี้ GM Plant
+- 🟢 `days_in_month` พ.ย. ขาด ⇒ DSI พ.ย. คำนวณไม่ได้ทุกหน่วย → ใส่ 30 (ค่าปฏิทิน)
+- 🟢 **QA กรอกตัวเลขฐาน `dl`/`oh` เป็น % ไม่ใช่บาท** (dl 0.79–1.32 · oh 0.05–0.23 · 22 แถว · 11 เดือน) ⇒ สูตร DL+OH ของ QA = 0.000001 % ทุกเดือน **ขึ้นเขียวปลอม** → user สั่งลบ 14/12 (ลบ 22 แถว · QA ต้องกรอกใหม่เป็นบาท) · 🔴 กับดัก: ตัวเลขฐานหน่วย `dl`/`oh` ต่ำกว่าหลักหมื่น = กรอกผิดหน่วยแน่ (ควรมีด่านเตือนที่ `KpiBaseInputsPanel` — ยังไม่ทำ)
+- ⚪ JIG MTN: แถวเก่า `cost_center:2140563100` (ปิดแล้ว 11 แถว) ยังมีค่า MTBF/MTTR/Machine Break Down/MO Closed มิ.ย.–ต.ค. — **ตรวจซ้ำ 14/12: แถวใหม่ `department:JIG MTN` มีค่าเดือนเดียวกันครบและตรงกัน** (คัดลอกไว้ตอนย้ายขอบเขต 06/10) ⇒ ไม่กำพร้า ไม่ต้องย้าย · ค่าบนแถวปิดเป็นประวัติ (รายงานรอบแรกของ audit นี้สรุปผิดว่าแถวใหม่ว่าง)
+- 🟢 PD2 Internal Quality Rate 2 แถว (`PPM` กรอกมือ + `Internal defect (PPM)` auto) ⇒ น้ำหนัก 55/50 → user 14/12 "ปีนี้ให้กรอกมือชนะ" = ปิด `Internal defect (PPM)` (`is_active=false`) · น้ำหนัก PD2 = 50
+- 🟢 Commitment แน่นกว่า Target 7 แถว (JIG MTN MTTR c0.2/t0.3 · MTBF c200/t180 · QA Incoming c30/t40 · Tooling MTN MTBF c485/t460 · TS Academy c90/t80 · Mechanic/Electric DL&OH) — กรอกสลับช่อง → user สั่งสลับ 14/12 (สลับทั้ง `commit_value`/`target_value` และข้อความ `commitment`/`target`)
+- 🟡 เป้า (`target_value`) ว่าง 19 แถว · น้ำหนักว่าง 95 แถว · น้ำหนักรวม = 50 มีแค่ Tooling MTN · ใบโรงงาน (GM Plant) ขาดข้อบังคับ 7 (Total Sales · EBIT · Engagement Survey · Safety · Cost Reduction · DSI · Engineering Day) · Die MTN ขาด 8 · Preventive/BIG PRESS/SMALL PRESS ยังไม่เลือกหน่วยมาตรฐาน
+- 🟡 `Annual Sales Per Head` ตั้ง `score_by_plan` แต่ไม่มีแผน 4 แถว (JIG MTN · PD3 · PD4 · Die MTN) ⇒ ทุกเดือนถอยไปเทียบเป้าปี (จอมีป้าย `plan_missing` แล้ว)
+- ⚪ ค่ากรอกมือค้างบนแถวสูตร (BIG PRESS/Electric/Mechanic/Preventive DL&OH · PD1 %RM ฯลฯ) — สูตรชนะอยู่แล้ว ไม่กระทบ · ตัวเลขฐาน `raw_material` ระดับ PD1/PD2 = สำเนาค่าโรงงาน 21 แถว (catalog `%RM` value_scope=plant จึงไม่ถูกอ่าน)
+- ⚪ ทะเบียนชื่อ active ที่ไม่มีใครใช้: `Training` · `Internal Customer Survey` · `PM on Plan (DIE HDF)` (คู่กับ `(DIE Hydroform)` ที่ใช้อยู่) · ตาราง `kpi_items` (43 แถว) ไม่มีโค้ดอ่านแล้ว · Marketing มี topic `Production Steel/Plastic` 2 แถว (seq 1.x ยอดขาย vs 5.x สัญญา — `matchStdItems` เทียบชื่อจะชนกัน · ยังไม่มีใบ Marketing จึงยังไม่กระทบ)
+- ✅ ไม่พบ: entries กำพร้า/ซ้ำ/นอกช่วง · ค่าเกิน min/max ของทะเบียน · ทิศทางขัดกับเครื่องหมายเป้า · หมวดขัดกับทะเบียน (ยกเว้น Inventory Balance internal/financial 2 แถว) · ตัวเลขฐานซ้ำคีย์/ติดลบ
+
 ## 👯 KPI ซ้ำในขอบเขตเดียวกัน — จอต้องฟ้อง (2026-11-16 · user: "มี customer sat 2 ตัว")
 
 **เคสจริงที่ไล่เจอ (Main · ปี 2026 · ระดับ ทั้งโรงงาน) — 2 แถว `is_active` ซ้อนกัน:**
@@ -1665,6 +1704,31 @@ user: "ถ้ามันเป็นไปไม่ได้ มันไม่
   (user 20/11 "ยังไงก็กดแล้วเด้งไปหน้ากรอก KPI หน้าเดียวกัน" · ปุ่มหัวเพจตายตัวเต็ม 2 แล้ว §6.35 จึงไม่เข้า `actions=`)
 - ท้ายแผ่น = **ข้อมูลต้นทาง ↗** เฉพาะ KPI ที่ระบบคำนวณ (`r.to`) — ชื่อหน้าปลายทางอยู่ใน tooltip (`SRC_PAGE_NAMES` ใน `ObeyaKpiBoard.jsx` · 25/11 ย่อให้บรรทัดคาดปลายปีไม่ถูกตัด) · แผ่นกรอกมือไม่มีปุ่มท้ายแผ่น · ป้ายปุ่มไม่มี emoji (§6.35 ข้อ 5)
 - แผ่นอื่น (งานที่ต้องตามแก้ · SQDCM) ยังมี 🔍 เหมือนเดิม
+
+## 📦 สต็อกรายคลัง (Sloc SAP) → Inventory รายหน่วย — ชีท 8.1 Inventory by Store (2026-12-14 · user: "inventory จากไฟล์ monthly report ก็ดึงรายละเอียดให้ครบ" · "ลงแยกตามพื้นที่")
+
+**ปัญหา:** ชีท 8.1 = แถวละคลัง (Manager · Sloc SAP · Name Sloc · Commit/Target · Jan..Dec แต่ละเดือน 3 ช่องย่อย Amount·Day·Day(Up KPI)) และ**แต่ละคลังเป็นของคนละหน่วย**
+ตัวนำเข้าเดิม (`KpiBaseImportModal` = ชีทละหน่วย) จึงใช้ไม่ได้ · ที่ผ่านมาหน่วยกรอก `inventory_baht` รวมมือเอง (PD1/PD2 11 เดือน · BIG/SMALL PRESS 10 เดือน) ส่วน PD3/PD4/สโตร์ว่าง
+
+**โครง (MAIN · migration `20261214b_kpi_inventory_stores_main.sql` · ลงแล้ว 14/12):**
+| ตาราง | เก็บอะไร | คีย์ |
+|---|---|---|
+| `kpi_inventory_stores` | ทะเบียนคลัง: `sloc` · `name` · `manager_name` (text ตามชีท) · **`scope_kind`/`scope_value` = หน่วยในผังที่คลังเป็นของ** (null = ยังไม่ผูก) | `sloc` unique |
+| `kpi_inventory_store_values` | มูลค่าสต็อกสิ้นเดือน (บาท) ต่อคลัง · `source` manual/import | `(year, month, sloc)` คอลัมน์ล้วน ⇒ upsert ได้ |
+| `kpi_inventory_store_targets` | Commit/Target ต่อปีต่อคลัง (บาท + "วัน" ที่ชีทคิดไว้ — เก็บไว้อ้างอิง ไม่ใช่ตัวตัดสิน KPI) | `(year, sloc)` |
+- RLS อ่านทุกคน · เขียน `has_perm('kpi:manage')` (คีย์เดียวกับตัวเลขฐาน ไม่เพิ่มคีย์) · audit `fn_audit` · ชั้น ③ ขอบเขต = ฝั่งจอ
+- 🔁 **trigger `kpi_inv_store_rollup(year)`** (statement-level บน values + stores) → `kpi_base_inputs.inventory_baht` ของ **หน่วยที่ผูก + หน่วยแม่ไล่ขึ้นตามผัง (department→section) + ทั้งโรงงาน (Σ ทุกคลัง รวมที่ยังไม่ผูก)**
+  · แถวที่เขียน `created_by_name='inv-store-rollup'` · เขียนเฉพาะเดือนที่มีค่าคลัง — เดือนอื่นที่คนกรอกมือไว้**ไม่แตะ** · เดือนที่ค่าคลังหายหมด = ลบเฉพาะแถวของ rollup (ห้ามเขียน 0)
+  · scope เก็บ canonical เหมือน `fn_kpi_scope_canon` (`coalesce(org_nodes.code, name)`) · โหนดที่ผูกไม่มีในผัง = ไม่เข้าหน่วย (เข้าแค่โรงงาน) — จอต้องเขียนว่าค้างกี่คลัง
+  · 🔴 rollup ชนะค่าที่คนกรอกมือ**ในเดือนเดียวกัน** (single source แบบ 100P/CSAT) — ม.ค. 2026 ทั้งโรงงานถูกทับจาก 86,476,224 (PL Summary) → 86,570,954.35 (Σ คลัง · ต่าง 94,730) · PD1/PD2 ค่าเท่าเดิมเป๊ะ (ยืนยันว่าหน่วยเคยกรอกจากชีทนี้)
+- **จอ:** แท็บ ⚙️ › แผงตัวเลขฐาน › ตารางท้าย "📦 สต็อกรายคลัง" (`KpiInventoryStoresPanel.jsx`) — ทั้งโรงงาน = ทุกคลัง + ช่องเลือกหน่วยในผัง + Commit/Target + ปุ่ม 📥 (วางข้อความจาก Excel หรือ .xlsx) · หน่วย = เฉพาะคลังที่ผูกกับหน่วยนี้/หน่วยลูก (`scopeUnder`) กรอกยอดรายเดือนได้
+  · ช่อง `inventory_baht` ในแผงตัวเลขฐานที่ rollup เป็นเจ้าของ **ล็อก 🔒 รายช่อง** (`lockOf(sk,key,month)` ดู `created_by_name`) — เดือน/หน่วยที่ยังไม่มีคลังกรอกมือได้ตามเดิม (`KpiMonthly` ต้อง select `created_by_name` มาด้วย)
+  · ตัวแกะ = `utils/kpiInventoryStores.js` (`parseInventoryStoreRows` · pure · เทส) · ทะเบียนนำเข้า `kpi_inv_store` (`importRegistry.js`) · "-" / `#DIV/0!` / ว่าง = ไม่มีค่า ไม่เขียน 0 · เดือนของปีอื่นในหัวตาราง (ชีทมีปีก่อนทางซ้าย) = ข้ามเงียบ · ตรวจผลรวมกับแถว Summary ของชีท ไม่ตรง = เตือน
+  · ด่านสิทธิ์อยู่ในฟังก์ชันเขียนจริง (`saveAmount`/`saveTarget`/`saveLink`/`doImport`) · ผูกหน่วย/เป้า/นำเข้า = เฉพาะขอบเขต ทั้งโรงงาน + `kpi:manage`
+- **ลิงก์คลัง→หน่วยที่ seed ไว้ (เปลี่ยนได้ที่จอ · เหตุผลอยู่ในหัว migration):** P401/P405 → SMALL PRESS · P406/P407/P408 → BIG PRESS (ตรงยอด ม.ค. ที่หน่วยกรอก) · P402/P403/P404 → Assembly Line A-GM / C-Suzuki / B-FORD · **P413 ASSY TSRA → PD2 ระดับส่วนงาน (ชี้แผนกไม่ได้)** · P409 → HYDROFORM · P411 → LINE APRON ASSY · **P410 LSC#8-9 + P412 GOR-LWRBAR → PD4** (Commit DSI PD3 0.351 = P409+P411 · PD4 0.053 = P410+P412) · R401/R402/S401–S408 → STORE · **Maker/S410/W401–W404 (คุณปราโมช ไม่มีในทะเบียนพนักงาน) → Planning&Store ระดับส่วนงาน** · Q401 → QA
+- **ข้อมูลที่ลง 14/12 (SQL ไม่อยู่ใน migration):** Commit/Target 2026 ครบ 30 คลัง · ยอดจริง **ม.ค. 2026 เท่านั้น** (ตารางที่ user วางมาเดือนอื่นเป็น #DIV/0!) — ก.พ.–พ.ย. ยังเป็นค่ารวมที่หน่วยกรอกมือ ⇒ อัพโหลดชีท 8.1 ฉบับเต็มเมื่อมี
+- 🔴 **เลขวัน (DSI) ของระบบ ≠ ชีท**: ชีทหาร COGS/วัน ของมันเอง (ม.ค. 86.57M ÷ 19.51 = 4.44M/วัน) แต่ระบบใช้ `cogs` กลาง (PL Summary 129.24M ÷ 31 = 4.17M/วัน) ⇒ ม.ค. ระบบ ≈ 20.8 วัน vs ชีท 19.51 · Commit/Target ชีทใช้ 5.16M/วัน (แผนปี) — **ต้องถามบัญชีว่า DSI ทางการใช้ COGS ฐานไหน** (เหมือนที่จดไว้ §นำเข้าจาก Excel 19/10) · ห้ามดัดค่าให้ตรงเอง
+- ยังไม่ทำ: ตัวนำเข้า `.xlsb` ตรง (ตอนนี้ .xlsx หรือวางข้อความ) · เป้า Commit/Target รายคลังยังไม่โชว์บนบอร์ด (บอร์ดใช้เป้าของนิยาม DSI ตามเดิม)
 
 ## 🤝 Customer Satisfaction รายลูกค้า × Q/D — ตาราง `kpi_csat_scores` + นำเข้าไฟล์ V5 ของ QSM (2026-11-24 · คำสั่ง user)
 
@@ -1753,6 +1817,7 @@ user: *"ทุกกราฟที่มีการคำนวณ ควร�
 ## 🧹 ทะเบียน KPI ซ้ำที่หน่วยสร้างเอง → บอร์ดโรงงานขึ้นหลายแผ่น (2026-11-26 · user: "ส่วนงานไปตั้ง KPI แยกหรอ เลยรวมภาพโรงงานเป็นคนละตัว")
 - **เหตุ:** `rollupGroupKey` จับกลุ่มตาม `catalog_id` — JIG MTN สร้าง "MTTR"/"MTBF"/"Cost Reduction" ของตัวเอง · Electric/Mechanic/Preventive สร้าง "Direct Labour & Overhead Expenses" · Tooling MTN สร้าง "Cost Reduction 100P & CR (Tooling MTN)" ⇒ ทั้งโรงงานเห็น MTTR 2 แผ่น · MTBF 2 · Cost Reduction 3 · DL+OH 2
 - **แก้ (ข้อมูล):** `supabase/migrations/20261126_kpi_catalog_merge_dupes_main.sql` — ชี้แถวไปทะเบียนมาตรฐาน + ปิดทะเบียนซ้ำ + ป้ายหน่วย Hr/Hrs/ชม. → Hrs. (ป้ายล้วน) · **apply แล้ว 26/11 12:40 (user: "รันเลย")** — ผล: MTTR std 5 หน่วย · MTBF std 5 · DL+OH 13 · Cost Reduction (MTN) 5 · ทะเบียนซ้ำ 5 ตัว is_active=false · มี ROLLBACK ท้ายไฟล์
+- 🟢 **catalog 100P ซ้ำ 3 ตัว (14–15/12 · คำสั่ง user):** ลบ "Cost Reduction 100P & CR (Tooling MTN) (1)" · "Cost Reduction (Tooling MTN)" · "Cost Reduction 100P & CR (Tooling MTN)" (ทั้งหมด inactive · ไม่มี `kpi_definitions`/`kpi_standard_items` อ้าง · ตัวแรกมี 1 นิยามปิดใช้ → FK SET NULL นิยาม+9 entries คงอยู่) ⇒ เหลือ **"Overall Cost Improvement (100P)"** ตัวเดียว (`summary_mode=as_of` · 8 นิยาม) · ก่อนลบ catalog ต้องนับทั้ง 2 ตารางอ้างอิง (fail-closed)
 - 🔴 **ยังไม่แตะเพราะต้องให้เจ้าของเคาะ:** Tooling MTN MTBF ป้าย "Min" แต่ค่า ≤ 730 (ดูเป็นชั่วโมง) · PD3/PD4 Cost Reduction "พันบาท" vs QA "บาท" ในทะเบียนเดียวกัน — บอร์ดรวมเฉลี่ยข้ามหน่วยต่างหน่วยกัน = ผิดอยู่ก่อนแล้ว
 - **ช่องโหว่ของจอ (ยังไม่ปิด — ใส่ไว้ในแผน `docs/KPI-RAW-INPUT-DESIGN.md` เฟส 0):** ด่านซ้ำ (`findDupDefs`) เช็คเฉพาะในขอบเขตเดียวกัน ไม่เช็ค "ชื่อใกล้ทะเบียนเดิม" ตอนเพิ่ม KPI · แถวตั้งหน่วยต่างจากทะเบียนได้โดยไม่เตือน · บอร์ดรวมไม่แปลงหน่วยก่อนรวม (ควรเขียนบนจอว่ารวมไม่ได้)
 - **แปลงหน่วยตอนรวมขึ้นโรงงาน (user ถาม 26/11 "แปลงได้มั้ย ให้ตรงมาตรฐาน") — ทำได้ · ยังไม่ทำ (รอหลังพรีเซนต์):**

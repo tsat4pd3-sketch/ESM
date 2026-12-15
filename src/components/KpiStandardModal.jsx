@@ -40,7 +40,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
   const load = useCallback(async () => {
     if (!unit) { setItems(null); return; }
     const { data, error } = await supabase.from('kpi_standard_items')
-      .select('id, seq, sort_order, perspective, topic, formula_text, requirement, note')
+      .select('id, seq, sort_order, perspective, topic, formula_text, requirement, note, catalog_id')
       .eq('year', year).eq('std_unit', unit).order('sort_order');
     if (error) {
       setMissing((error.code || '') === '42P01');
@@ -71,6 +71,9 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
            เช็ค id ก่อนแล้วค่อยตกไปเทียบชื่อ · ถ้าไม่ส่ง id มันจะเหลือแต่การเทียบชื่อ
            ซึ่งพังทันทีที่คนแก้ชื่อ KPI ให้สั้นลง/ใส่วงเล็บเพิ่ม ⇒ จอฟ้อง "ยังไม่ได้หยิบ" ทั้งที่หยิบแล้ว */
         std_item_id: it.id,
+        /* 🔗 ผูก kpi_catalog ด้วย (14/12) — ไม่ผูก = บอร์ดรวมจัดกลุ่มด้วย catalog_id ไม่เจอ ⇒ ขึ้นเป็นแผ่นแยก
+           (ทะเบียนมาตรฐานที่ยังไม่มี catalog_id = null เหมือนเดิม) */
+        catalog_id: it.catalog_id || null,
         std_unit: unit, is_active: true,
       };
       /* 🗄️ ข้อนี้เคยถูก "ปิดใช้งาน" ไว้ในใบนี้ → เปิดคืนแถวเดิมแทน (insert ซ้ำจะชน unique 23505 แล้วค้างเป็นทางตัน · 07/10) */
@@ -100,6 +103,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
         year, ...scopeCols, category: it.perspective,
         name: it.topic, formula_text: it.formula_text || null,
         std_item_id: it.id,                       // ดูเหตุผลที่ `pick()` ด้านบน
+        catalog_id: it.catalog_id || null,
         std_unit: unit, is_active: true,
       }))), tr("หยิบข้อบังคับที่ขาด"));
       if (ok) { toast.success(`${tr("เพิ่ม")} ${todo.length} ${tr("ข้อแล้ว")}`); onChanged?.(); }

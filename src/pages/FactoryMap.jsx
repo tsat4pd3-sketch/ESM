@@ -75,6 +75,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { mapPool } from '../utils/mapPool';
 import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 /* ── ผังรวมโรงงาน (Factory Master Map) — polygon อิสระ + เลือก metric, 2026-07-16 ──────
    รูปผังใหญ่ทั้งโรงงาน 1 รูป + วาด polygon ล้อมแต่ละไลน์ (L/U ได้) ระบายสีตาม metric ที่เลือก
    metric: ยอดผลิต / OEE / Downtime / ของเสีย — เลือกดูได้ · มี side panel จัดอันดับไลน์ (ใช้พื้นที่ข้าง)
@@ -628,6 +629,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   const [allRegions, setRegions] = useState([]);   // ทุกกรอบบนผัง — จอดูกรองตามขอบเขตบัญชีเป็น `regions` ข้างล่าง
   const [layoutLines, setLayoutLines] = useState(() => new Set()); // ไลน์ที่มีผังพื้น (line_layouts) → คลิกเจาะดูผังพร้อมคนแบบ Dashboard
   const [lineStatus, setLineStatus] = useState({});   // production metrics (DR)
+  /* 🕳️ 15/12 (UI §6.55) — อ่านกะวันนี้ไม่ได้ *และไม่มีของรอบก่อน* = แผงสรุป/อันดับต้องเป็นแถบแดง
+     ไม่ใช่ "ยังไม่มีไลน์ไหนลงยอดวันนี้" (มีของรอบก่อน = แถบ `partial` บอกอยู่แล้ว ตัวเลขยังโชว์ได้) */
+  const [statusErr, setStatusErr] = useState('');
   const [partial, setPartial] = useState('');        // โหลดข้อมูลไม่ครบ — ห้ามให้ผังโกหกเงียบ (จอนี้ไม่มีใครเฝ้า)
   const [manpower, setManpower] = useState({});        // คน/เข้างาน (Main)
   const [pmStatus, setPmStatus] = useState({});        // PM เครื่องจักร (DR)
@@ -937,7 +941,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     /* 🔴 "อ่านไม่ได้" ≠ "ยังไม่เปิดกะ" — เดิมรับแค่ data แล้ว `setLineStatus({})`
        ⇒ query ล้ม = **ผังรวมทั้งโรงงานเป็นเทา "ยังไม่ได้เปิดกะ"** ทั้งที่ทุกไลน์เดินอยู่
        จอนี้ไม่มีใครเฝ้า (แขวนห้องประชุม/ผู้บริหาร) → คงค่าเดิมไว้ + ตั้งธงให้ขึ้นแถบบอก */
-    if (sErr) { console.error('[FactoryMap] โหลดกะไม่สำเร็จ:', sErr); setPartial('โหลดข้อมูลกะไม่สำเร็จ — ตัวเลขบนผังเป็นของรอบก่อนหน้า'); return; }
+    if (sErr) { console.error('[FactoryMap] โหลดกะไม่สำเร็จ:', sErr); setPartial('โหลดข้อมูลกะไม่สำเร็จ — ตัวเลขบนผังเป็นของรอบก่อนหน้า'); setStatusErr(sErr.message || String(sErr)); return; }
+    setStatusErr('');
     if (!sessions?.length) { setPartial(''); setLineStatus({}); return; }
     const sessIds = sessions.map(s => s.id);
     const [oRes, dRes, fRes, prods, breaks, kstds] = await Promise.all([
@@ -2436,10 +2441,11 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     const o = wavg(rows, r => r.oee, wLoad); t.oee = o != null ? Math.round(o) : null;
     return { totals: t, ranked, names };
   })();
+  const liveNoData = !!statusErr && !Object.keys(lineStatus || {}).length;   // อ่านไม่ได้ + ไม่มีของรอบก่อน
   const sumBox = isReview
     ? { totals: reviewTotals, ranked: reviewRanked, rowOf: (n) => reviewStatus[n], names: Object.keys(reviewStatus || {}), loading: reviewLoading, error: reviewError, date: reviewDate }
     : { totals: liveSummary.totals, ranked: liveSummary.ranked, rowOf: (n) => { const p = lineStatus[n]; return p ? { target: p.target, dtMin: p.dtMin, ng: p.ng, oeeN: (p.oeeRows || []).length } : null; },
-        names: liveSummary.names, loading: false, error: '', date: getWorkDate() };
+        names: liveSummary.names, loading: false, error: liveNoData ? statusErr : '', date: getWorkDate() };
 
   /* ── อัปโหลดรูปผัง (บีบเบา 2560/2.5MB/q0.9) ── */
   const handleUpload = async (e) => {
@@ -2980,7 +2986,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         {!editing && metric === 'energy' && (
           <span title={`${energyMonth ? monthLabel(energyMonth) : tr('ยังไม่มีข้อมูล')} · ${tr("กรอกมือรายเดือน · สีกรอบ = เทียบเดือนก่อน (ลดลง = เขียว")})${energyEf ? '' : tr(' · ยังไม่ตั้งค่าการปล่อย → ไม่มี tCO2e')}`}
             style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, whiteSpace: 'nowrap' }}>
-            <b style={{ color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55', borderRadius: 6, padding: '3px 8px' }}>
+            <b style={{ color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 6, padding: '3px 8px' }}>
               {energyMonth ? monthLabel(energyMonth) : tr("ยังไม่มีข้อมูล")} · <Icon glyph="✍️" size="1em" /> {tr("กรอกมือรายเดือน")}
             </b>
             <span style={{ color: 'var(--muted)' }}>
@@ -2993,24 +2999,24 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         )}
         {!editing && metric === 'energy' && !!energyNoRegion.length && (
           <span title={`${tr("ยังไม่ได้ตีกรอบ")}: ${energyNoRegion.join(', ')}`}
-            style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap' }}>
+            style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap' }}>
             ⚠ {tr("กรอกค่าไฟไว้แต่ยังไม่ได้ตีกรอบบนผัง")} {energyNoRegion.length} {tr("จุด — ตัวเลขไม่โผล่")}
           </span>
         )}
         {!editing && linesErr && !allLines.length && (
           <span style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap',
-            color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55' }}>
+            color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)' }}>
             ⚠ {tr("อ่านทะเบียนไลน์ไม่สำเร็จ — กรอบยังไม่มีสีสถานะ · กำลังลองใหม่ทุก 20 วิ")}
             <button type="button" className="tv-hide" onClick={() => { invalidateProductionLines(); loadMap(); }}
-              style={{ marginLeft: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', borderRadius: 'var(--r-md)', padding: '1px 8px', border: '1px solid var(--amber)55', background: 'transparent', color: 'var(--amber)' }}>{tr('ลองใหม่')}</button>
+              style={{ marginLeft: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', borderRadius: 'var(--r-md)', padding: '1px 8px', border: '1px solid var(--amber-line)', background: 'transparent', color: 'var(--amber)' }}>{tr('ลองใหม่')}</button>
           </span>
         )}
         {/* 🔭 ขอบเขตบัญชี — ผังเหลือเฉพาะส่วนงาน/ไลน์ของบัญชีนี้ ต้องบอกว่าซ่อนไปกี่ไลน์ (กฎ "กรองแล้วต้องเขียนบนจอ") */}
         {!editing && (scopeHidden > 0 || viewScope?.unsure) && (
           <span title={viewScope?.unsure ? tr("ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง) — แสดงทั้งโรงงาน") : `${tr("ขอบเขตของบัญชีนี้")}: ${scopeLabel}`}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap',
-              color: viewScope?.unsure ? 'var(--amber)' : 'var(--accent)', background: viewScope?.unsure ? 'var(--amber)1a' : 'var(--accent-dim)',
-              border: `1px solid ${viewScope?.unsure ? 'var(--amber)55' : 'var(--accent)55'}` }}>
+              color: viewScope?.unsure ? 'var(--amber)' : 'var(--accent)', background: viewScope?.unsure ? 'var(--amber-dim)' : 'var(--accent-dim)',
+              border: `1px solid ${viewScope?.unsure ? 'var(--amber-line)' : 'var(--border2)'}` }}>
             {viewScope?.unsure ? tr("⚠ ตัดขอบเขตไม่ได้ — แสดงทั้งโรงงาน") : `${tr("เฉพาะ")} ${scopeLabel} · ${tr("ซ่อน")} ${scopeHidden} ${tr("ไลน์นอกขอบเขต")}`}
           </span>
         )}
@@ -3021,8 +3027,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               ? `${tr("โซนที่มีสัญญาณ")}: ${facZones.warn.map(n => `${n} (${facHealthText(stOf(n))})`).join(' · ')}`
               : `${tr("ซ่อน")}: ${facZones.all.join(', ')}`}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap',
-              background: showFac ? 'var(--bg3)' : facZones.warn.length ? 'var(--amber)1a' : 'transparent',
-              border: `1px solid ${showFac ? 'var(--border2)' : facZones.warn.length ? 'var(--amber)55' : 'var(--border)'}`,
+              background: showFac ? 'var(--bg3)' : facZones.warn.length ? 'var(--amber-dim)' : 'transparent',
+              border: `1px solid ${showFac ? 'var(--border2)' : facZones.warn.length ? 'var(--amber-line)' : 'var(--border)'}`,
               color: facZones.warn.length ? 'var(--amber)' : 'var(--muted)' }}>
             {showFac ? <>{<><Icon glyph="👁" size="1em" /> {tr('กำลังแสดงโซนสนับสนุน')}</>}<span className="tv-hide"> {tr('— แตะเพื่อซ่อน')}</span></>
               : <>{`${tr("ซ่อนโซนสนับสนุน")} ${facZones.all.length} ${tr("โซน")}${facZones.warn.length ? ` · ⚠ ${facZones.warn.length} ${tr("มีสัญญาณ")}` : ''}`}<span className="tv-hide"> {tr('— แตะเพื่อดู')}</span></>}
@@ -3034,8 +3040,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             title={tr('ไปตั้ง \'ไลน์\' ให้อุปกรณ์ที่ PM Setup — ตั้งแล้วแผนจะขึ้นบนกรอบไลน์นั้นเอง')}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', borderRadius: 6, padding: '3px 8px',
               color: pmOrphan.overdue ? 'var(--red)' : 'var(--amber)',
-              background: pmOrphan.overdue ? 'var(--red)1a' : 'var(--amber)1a',
-              border: `1px solid ${pmOrphan.overdue ? 'var(--red)55' : 'var(--amber)55'}` }}>
+              background: pmOrphan.overdue ? 'var(--red-dim)' : 'var(--amber-dim)',
+              border: `1px solid ${pmOrphan.overdue ? 'var(--red-line)' : 'var(--amber-line)'}` }}>
             ⚠ {tr("แผน")} PM {pmOrphan.total} {tr('รายการยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง')}{pmOrphan.overdue ? ` · ${tr("เกินกำหนดแล้ว")} ${pmOrphan.overdue}` : ''}
           </Link>
         )}
@@ -3073,7 +3079,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         {!editing && metric === 'am' && (amErr || amRaw) && (
           <span title={amErr ? `${tr("โหลดสถานะ AM ล่าสุดไม่สำเร็จ")}: ${amErr}` : tr("ตัดสินจากทะเบียนจุดตรวจรายวัน (/daily-checker?tab=pm) + ผลตรวจตั้งแต่เริ่มกะนี้ + เวลาเปิดใบผลิตใบแรก")}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', borderRadius: 'var(--r-md)', padding: '3px 8px',
-              color: amErr ? 'var(--red)' : 'var(--muted)', background: amErr ? 'var(--red)1a' : 'transparent', border: `1px solid ${amErr ? 'var(--red)55' : 'var(--border)'}` }}>
+              color: amErr ? 'var(--red)' : 'var(--muted)', background: amErr ? 'var(--red-dim)' : 'transparent', border: `1px solid ${amErr ? 'var(--red-line)' : 'var(--border)'}` }}>
             {amErr ? tr("⚠ โหลดสถานะ AM ล่าสุดไม่สำเร็จ — ค่าที่เห็นเป็นของรอบก่อน") : `${amRaw.shift.label} ${amRaw.shift.workDateStr} · ${tr("ตรวจครบภายใน")} ${DAILY_PM_WINDOW_MIN} ${tr("นาทีหลังเปิดใบผลิตใบแรก")}`}
           </span>
         )}
@@ -3090,7 +3096,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         {!editing && !!labelLayout.hidden.length && (
           // จอแคบวางป้ายไม่ครบ — ต้องบอกว่าขาดไปกี่ไลน์ ห้ามให้หายเงียบ + ชี้ทางแก้ (ลดขนาดป้าย/ซ่อนแผงขวา)
           <span title={`${tr("ไม่มีที่วางป้าย")}: ${labelLayout.hidden.join(', ')}\n${tr("จอ TV ที่ตั้ง scaling สูงจะเข้าเคสนี้ทั้งที่จอใหญ่ — กด A− ลดขนาดป้าย หรือซ่อนแผงขวา")}`}
-            style={{ marginLeft: 'auto', alignSelf: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap' }}>
+            style={{ marginLeft: 'auto', alignSelf: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap' }}>
             {tr("ที่ไม่พอ · ซ่อนป้าย")} {labelLayout.hidden.length} {tr("ไลน์ — ลองกด A− / ซ่อนแผงขวา")}
           </span>
         )}
@@ -3553,6 +3559,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       { label: tr("ของเสียรวม"), val: `${fmtNum(t.ng)} ${tr("ชิ้น")}`, color: 'var(--text)' },
                       { label: tr("คนเข้างาน"), val: t.headTotal > 0 ? `${t.present}/${t.headTotal}` : '—', color: 'var(--text)' },
                     ];
+                    /* 🕳️ อ่านไม่ได้ = "—" ไม่ใช่ 0 (UI §6.55 ข้อ 4 · เดิมโชว์ 0/0 แล้วเขียนกำกับข้างล่าง) */
+                    if (sumBox.error) stats.forEach(x => { x.val = '—'; x.color = 'var(--muted)'; x.explain = null; });
                     return (
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 14 }}>
                         {stats.map(s => (
@@ -3573,13 +3581,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                   {sumBox.loading ? (
                     <div style={{ fontSize: 12, color: 'var(--muted)', padding: 16, textAlign: 'center' }}>{tr('กำลังโหลด...')}</div>
                   ) : sumBox.error ? (
-                    <div style={{ fontSize: 12, color: 'var(--red)', padding: 14, textAlign: 'center', border: '1px solid var(--red)55', borderRadius: 'var(--r-md)' }}>
-                      ⚠️ {tr("โหลดสรุปวันนี้ไม่สำเร็จ — ตัวเลขด้านบนจึงเป็น")} 0 <b>{tr("ไม่ใช่ \"ไม่มีการผลิต")}"</b>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, wordBreak: 'break-all' }}>{sumBox.error}</div>
-                      <button onClick={loadReview} style={{ ...miniTab(false), marginTop: 8, padding: '3px 10px', fontSize: 11.5 }}>{tr('ลองใหม่')}</button>
-                    </div>
+                    <EmptyState kind="error" error={sumBox.error} onRetry={isReview ? loadReview : loadStatus} />
                   ) : sumBox.ranked.every(x => !x.r.target && !x.r.dtMin && !x.r.ng && x.r.oee == null) ? (
-                    <div style={{ fontSize: 12, color: 'var(--muted)', padding: 20, textAlign: 'center' }}>{isReview ? tr('ไม่มีข้อมูลการผลิตของวันที่เลือก') : tr('ยังไม่มีไลน์ไหนลงยอดวันนี้')}</div>
+                    <EmptyState kind="none" noneText={isReview ? tr('ไม่มีข้อมูลการผลิตของวันที่เลือก') : tr('ยังไม่มีไลน์ไหนลงยอดวันนี้')} />
                   ) : sumBox.ranked.map(({ name, r }, i) => {
                     const noData = !r.target && !r.dtMin && !r.ng && r.oee == null;
                     if (noData) return null;
@@ -3743,7 +3747,10 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       </div>
                     )}
                     {ranked.length === 0 ? (
-                      <div style={{ fontSize: 12, color: 'var(--muted)', padding: 20, textAlign: 'center' }}>{tr('ยังไม่มีข้อมูลวันนี้')}</div>
+                      /* 🕳️ อ่านต้นทางของแท็บนี้ไม่ได้ = แถบแดง ไม่ใช่ "ยังไม่มีข้อมูลวันนี้" (UI §6.55) */
+                      (metric === 'fourm' ? fourMErr : liveNoData ? statusErr : '')
+                        ? <EmptyState kind="error" error={metric === 'fourm' ? fourMErr : statusErr} onRetry={metric === 'fourm' ? loadFourM : loadStatus} />
+                        : <EmptyState kind="none" noneText={tr('ยังไม่มีข้อมูลวันนี้')} />
                     ) : ranked.map(({ name, st, cat, val }, i) => {
                       const meta = CAT[cat]; const txt = regText(st); const hasRegion = regions.some(r => r.line_name === name);
                       const barW = val == null ? 0 : isPct ? Math.min(100, Math.abs(val)) : Math.round(Math.abs(val) / maxVal * 100);
@@ -4099,7 +4106,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                               <b style={{ fontSize: 12.5, color: 'var(--text)' }}>{sh(x.shift)}</b>
                               {kids.length > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{x.line}</span>}
-                              {x.status === 'open' && <span style={{ fontSize: 11, color: 'var(--blue)', border: '1px solid var(--blue)55', borderRadius: 'var(--r-pill)', padding: '1px 7px' }}>{tr('กำลังเปิด')}</span>}
+                              {x.status === 'open' && <span style={{ fontSize: 11, color: 'var(--blue)', border: '1px solid var(--blue-line)', borderRadius: 'var(--r-pill)', padding: '1px 7px' }}>{tr('กำลังเปิด')}</span>}
                               <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 800, color: pctCol(p) }}>{x.target > 0 ? `${fmtNum(x.produced)}/${fmtNum(x.target)} · ${p}%` : `${fmtNum(x.produced)} ${tr("ชิ้น")}`}</span>
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>

@@ -328,6 +328,29 @@ test('matchStdItems: std_item_id ชนะการจับคู่ด้ว�
   assert.equal(matchStdItems(std, [{ name: '' }, { name: null }])[0].row, null);
 });
 
+/* 14/12 · เคสจริง PD2: แถวสร้างจาก kpi_catalog (std_item_id ว่าง · ชื่อ "%RM (Raw Material)") แต่ทะเบียนเขียน
+   "Raw Material Control" ⇒ ต้องจับคู่ผ่าน catalog_id ที่ seed ไว้บนทะเบียนมาตรฐาน ไม่ใช่ฟ้อง "ยังไม่ได้หยิบ" */
+test('matchStdItems: catalog_id ของทะเบียนมาตรฐานจับคู่แถวที่ชื่อไม่ตรงได้ · ทะเบียนไม่มี catalog = เทียบชื่อเหมือนเดิม', () => {
+  const std = [
+    { id: 'i1', topic: 'Raw Material Control', catalog_id: 'c-rm', requirement: 'fixed' },
+    { id: 'i2', topic: 'Internal Quality Rate', catalog_id: 'c-ppm', requirement: 'fixed' },
+    { id: 'i3', topic: 'OEE', catalog_id: null, requirement: 'fixed' },
+  ];
+  const rows = [
+    { name: '%RM (Raw Material)', catalog_id: 'c-rm' },
+    { name: 'PPM', catalog_id: 'c-ppm' },
+    { name: 'OEE', catalog_id: 'c-oee' },
+  ];
+  const m = matchStdItems(std, rows);
+  assert.equal(m[0].row?.name, '%RM (Raw Material)');
+  assert.equal(m[1].row?.name, 'PPM');
+  assert.equal(m[2].row?.name, 'OEE', 'ทะเบียนไม่มี catalog_id ต้องยังเทียบชื่อได้');
+  assert.equal(checkStdSelection(rows, std).missingFixed.length, 0, 'หยิบครบแล้วต้องไม่ฟ้องว่าขาด');
+  /* std_item_id ยังชนะ catalog เสมอ */
+  const m2 = matchStdItems([{ id: 'i9', topic: 'X', catalog_id: 'c-rm' }], [{ std_item_id: 'i9', name: 'A' }, { catalog_id: 'c-rm', name: 'B' }]);
+  assert.equal(m2[0].row.name, 'A');
+});
+
 test('checkStdSelection: ข้อ fixed ที่หยิบเข้าใบแล้วด้วยชื่อ (name) ต้องไม่ถูกฟ้องว่าขาด', () => {
   const std = [
     { id: 'a', topic: 'Total Sales', requirement: 'fixed' },

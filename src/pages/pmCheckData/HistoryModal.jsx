@@ -21,7 +21,8 @@ import { checkWriteRows } from '../../utils/dbWrite';
 import { tr } from '../../utils/i18n';
 import { loadEmployeeSigners, signatureOfPerson, resolveEmployeeSigner, inspectorForExport } from '../../utils/employeeSignature';
 import { confirmSign } from '../../utils/signConfirm';
-import { S, SafetyDeviceChip, computeAvg, fmt, formatDate, getPublicUrl, inspNotifLink, measureStdText } from './shared';
+import { cpReadingsAvg, cpReadingsFilled, readingSlotsOf, isXyCp } from '../../utils/cpReadings';   // 📏 ①②③ / X,Y (15/12)
+import { S, SafetyDeviceChip, fmt, formatDate, getPublicUrl, inspNotifLink, measureStdText } from './shared';
 
 /* ─── NG Recheck Panel ────────────────────────────────────────────────────────
    🔐 แผงนี้เขียน `inspection_results` (action ที่แก้ไข + ค่าวัดใหม่ + final_status)
@@ -36,7 +37,8 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
   const [rv3, setRv3] = useState(result.recheck_value_3 ?? '')
   const [saving, setSaving] = useState(false)
   const done = result.recheck_at != null
-  const recheckAvg = computeAvg(String(rv1), String(rv2), String(rv3))
+  const rvRow = { v1: String(rv1), v2: String(rv2), v3: String(rv3) }
+  const recheckAvg = cpReadingsAvg(cp, rvRow)   // 📏 XY = เฉลี่ย 2 แกน
   const finalStatus = recheckAvg != null ? (getSpcStatus(recheckAvg, cp) ?? 'pass') : null
 
   const submit = async () => {
@@ -49,8 +51,8 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
     setSaving(true)
     try {
       const patch = { action_text: action.trim() || null, recheck_at: new Date().toISOString() }
-      if (cp.type === 'variable' && rv1 !== '' && rv2 !== '' && rv3 !== '') {
-        patch.recheck_value_1 = Number(rv1); patch.recheck_value_2 = Number(rv2); patch.recheck_value_3 = Number(rv3)
+      if (cp.type === 'variable' && cpReadingsFilled(cp, rvRow)) {
+        patch.recheck_value_1 = Number(rv1); patch.recheck_value_2 = Number(rv2); patch.recheck_value_3 = isXyCp(cp) ? null : Number(rv3)
         patch.recheck_avg = recheckAvg; patch.final_status = finalStatus
       }
       // นับแถวที่เขียนจริง (กฎเขียน DB ข้อ 2) — เขียน 0 แถวแล้วขึ้นสำเร็จ = action หายทั้งที่คนกรอกแล้ว
@@ -68,7 +70,7 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
         {result.action_text && <p style={{ fontSize: 12, color: 'var(--text)', margin: '2px 0' }}>{result.action_text}</p>}
         {cp.type === 'variable' && result.recheck_avg != null && (
           <p style={{ fontSize: 12, color: 'var(--text2)', fontFamily: 'monospace', margin: 0 }}>
-            Re-check: {fmt(result.recheck_value_1)} / {fmt(result.recheck_value_2)} / {fmt(result.recheck_value_3)} → Avg: <strong>{fmt(result.recheck_avg)}</strong>{' '}
+            Re-check: {isXyCp(cp) ? <>X {fmt(result.recheck_value_1)} / Y {fmt(result.recheck_value_2)}</> : <>{fmt(result.recheck_value_1)} / {fmt(result.recheck_value_2)} / {fmt(result.recheck_value_3)}</>} → Avg: <strong>{fmt(result.recheck_avg)}</strong>{' '}
             <span style={{ color: result.final_status === 'pass' ? 'var(--accent)' : '#e05c4a', fontWeight: 700 }}>{result.final_status?.toUpperCase()}</span>
           </p>
         )}
@@ -95,9 +97,9 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
       <textarea value={action} onChange={e => setAction(e.target.value)} rows={2} placeholder={tr('อธิบายการแก้ไข...')} />
       {cp.type === 'variable' && (
         <div>
-          <p style={{ fontSize: 11, color: 'var(--muted)', margin: '0 0 4px' }}>{tr('วัดใหม่ 3 ครั้ง')}</p>
+          <p style={{ fontSize: 11, color: 'var(--muted)', margin: '0 0 4px' }}>{isXyCp(cp) ? tr('วัดใหม่ X, Y') : tr('วัดใหม่ 3 ครั้ง')}</p>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            {[[rv1, setRv1, '①'], [rv2, setRv2, '②'], [rv3, setRv3, '③']].map(([v, set, label], i) => (
+            {[[rv1, setRv1], [rv2, setRv2], [rv3, setRv3]].slice(0, readingSlotsOf(cp).length).map(([v, set], i) => [v, set, readingSlotsOf(cp)[i].label]).map(([v, set, label], i) => (
               <div key={i}><div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>{label}</div>
                 <input type="number" value={v} onChange={e => set(e.target.value)} placeholder="—" style={S.input} /></div>
             ))}
@@ -319,7 +321,7 @@ export function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClos
                       <p style={{ fontSize: 13, color: 'var(--text)', fontWeight: 600, margin: 0 }}>{cp.name}{cp.axis && <span style={{ marginLeft: 4, fontSize: 11, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 'var(--r-xs)', padding: '0 3px' }}>{cp.axis}</span>}<SafetyDeviceChip cp={cp} /></p>
                       {cp.type === 'variable' ? (
                         <p style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'monospace', margin: '2px 0 0' }}>
-                          {fmt(r.value_1)} / {fmt(r.value_2)} / {fmt(r.value_3)}
+                          {isXyCp(cp) ? <>X {fmt(r.value_1)} / Y {fmt(r.value_2)}</> : <>{fmt(r.value_1)} / {fmt(r.value_2)} / {fmt(r.value_3)}</>}
                           {r.avg_value != null && <span style={{ color: 'var(--text2)' }}> → Avg: <strong>{fmt(r.avg_value)}</strong></span>}
                           {cp.unit && <span style={{ marginLeft: 4 }}>{cp.unit}</span>}
                         </p>
