@@ -24,6 +24,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 import { getWorkDate, addDaysStr as shiftDate } from '../utils/workDate';
 import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';
 
 /* ══ 🏢 ภาพรวมกลุ่มบริษัท TSG (Group Overview) — MOCKUP หลายโรงงาน · 2026-08-05 ══════════
    โจทย์ผู้บริหาร: "ระบบนี้ตอนนี้คุมโรงงานเราโรงเดียว ถ้าจะดูภาพรวมหลายบริษัทในกลุ่มทำได้มั้ย"
@@ -557,16 +558,12 @@ export default function GroupOverview() {
       )}
 
       {loading && <div style={{ ...card, textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>{tr('กำลังโหลดข้อมูล...')}</div>}
+      {/* 🕳️ 15/12 ของกลาง <EmptyState> (UI §6.55) — เดิมวาดเองด้วย `var(--red)88` (ต่อ alpha-hex กับ var = CSS ทิ้งทั้งบรรทัด กรอบแดงไม่ขึ้น) */}
       {!loading && loadErr && (
-        <div role="alert" style={{ ...card, borderColor: 'var(--red)88', background: 'var(--red)14', color: 'var(--red)', fontSize: 14, fontWeight: 700 }}>
-          🔴 {tr("โหลดข้อมูลไม่สำเร็จ — ตัวเลขบนจอนี้ยังเชื่อไม่ได้ (ไม่ใช่ \"ไม่มีผลิต")}")
-          <div style={{ fontSize: 12, fontWeight: 400, marginTop: 4, wordBreak: 'break-all' }}>{loadErr}</div>
-        </div>
+        <div style={card}><EmptyState kind="error" error={loadErr} onRetry={load} /></div>
       )}
       {!loading && !loadErr && !baseLines.length && (
-        <div style={{ ...card, textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
-          {tr("ไม่พบข้อมูลการผลิตย้อนหลัง 7 วันจากวันที่เลือก — ลองเลือกวันอื่น")}
-        </div>
+        <div style={card}><EmptyState kind="none" noneText="ไม่พบข้อมูลการผลิตย้อนหลัง 7 วันจากวันที่เลือก — ลองเลือกวันอื่น" /></div>
       )}
 
       {!loading && !!baseLines.length && (<>

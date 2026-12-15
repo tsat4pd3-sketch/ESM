@@ -35,6 +35,7 @@ import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';
 /* 🔴 ชั้นไหนมีพาเนล/ปุ่มเพิ่มบนจอ ต้องมีป้ายครบทุกชั้น — ขาดตัวไหน หัวโมดัลขึ้น "เพิ่ม undefined"
    (เกิดจริง 05/10 ตอนเพิ่มชั้นทีมแล้วลืมเติมที่นี่ · มีด่าน regressionGuards) */
 const KIND_LABEL = { section: 'Section / ส่วน', department: 'Department / แผนก', line: 'Group / กลุ่ม', team: 'Team / ทีม' };
@@ -57,6 +58,9 @@ export default function OrgSetup() {
   const [nodes, setNodes] = useState([]);
   const [lines, setLines] = useState([]);
   const [loading, setLoading] = useState(true);
+  /* 🕳️ 15/12 อ่านผัง/ทะเบียนไลน์/ผู้เซ็นไม่ได้ = อ่านไม่ได้ ไม่ใช่ "ยังไม่มี Section" (UI §6.55)
+     เดิมกลืน error ⇒ จอบอกผังว่าง แล้วคนกดเพิ่มโหนดซ้ำ/ตรวจ CC ซ้ำกับลิสต์ว่าง ⇒ fail-closed ทั้งหน้า */
+  const [loadErr, setLoadErr] = useState(null);
   const [selSection, setSelSection] = useState(null);
   const [selDept, setSelDept] = useState(null);
   const [selLine, setSelLine] = useState(null);   // กลุ่มที่เลือก → ไล่ลงชั้น "ทีม"
@@ -81,7 +85,7 @@ export default function OrgSetup() {
 
   const fetchAll = async () => {
     setLoading(true);
-    const [{ data: orgData }, lineDataRes, { data: signerRows }] = await Promise.all([
+    const [{ data: orgData, error: orgErr }, lineDataRes, { data: signerRows, error: signerErr }] = await Promise.all([
       supabase.from('org_nodes').select('*').order('sort_order'),
       loadLinesRes(),
       supabase.from('section_signers').select('*'),
@@ -94,6 +98,7 @@ export default function OrgSetup() {
     setPlSecSet(new Set((lineData || []).map(l => l.section).filter(Boolean)));
     const sm = {}; (signerRows || []).forEach(r => { sm[r.section] = r; });
     setSignersMap(sm);
+    setLoadErr(orgErr || lineDataRes?.error || signerErr || null);
     setLoading(false);
   };
 
@@ -401,6 +406,8 @@ export default function OrgSetup() {
 
       {loading ? (
         <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
+      ) : loadErr ? (
+        <EmptyState kind="error" error={loadErr} onRetry={fetchAll} />
       ) : tab === 'tree' ? (
         <OrgTreeView nodes={nodes} scopeCtx={scopeCtx} canEdit={isAdmin || canOwn} onChanged={fetchAll} />
       ) : tab === 'companies' ? (
@@ -792,8 +799,9 @@ function LaborBadge({ type }) {
   );
 }
 
+/* ลิสต์ว่างจริง/ยังไม่ได้เลือก — อ่านไม่ได้ถูกดักทั้งหน้าที่ `loadErr` แล้ว (ของกลาง <EmptyState> · UI §6.55) */
 function Empty({ text }) {
-  return <div style={{ padding: 16, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{text}</div>;
+  return <EmptyState kind="none" noneText={text} />;
 }
 
 const addBtnSt = { padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border2)', background: 'var(--bg3)', cursor: 'pointer', fontSize: 13 };
