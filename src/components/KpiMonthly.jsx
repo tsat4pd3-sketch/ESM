@@ -508,7 +508,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
     setClosedDefs(cl.error ? [] : (cl.data || []).filter(x => x.is_active === false && scopeCovers(org, scopeOfDef(x), scope)));
     /* 💰 ตัวเลขฐาน (ยอดขายกลาง + ยอดเงินของหน่วย) — โหลดทุกขอบเขตของปี (สูตรของหน่วยอ่านยอดขายจาก ทั้งโรงงาน) · ตารางยังไม่มี = ว่าง ไม่ใช่แท็บล่ม */
     /* cap-ok: kpi_base_inputs ต่อปี สูงสุด 63 แถว (วัด 20/10) */
-    const kb = await supabase.from('kpi_base_inputs').select('id, year, month, scope_kind, scope_value, var_key, value').eq('year', year).limit(5000);
+    const kb = await supabase.from('kpi_base_inputs').select('id, year, month, scope_kind, scope_value, var_key, value, created_by_name').eq('year', year).limit(5000);
     if (!alive()) return;
     if (kb.error && (kb.error.code || '') !== '42P01') toast.error((tr('โหลดตัวเลขฐาน KPI ไม่สำเร็จ') + ': ') + kb.error.message);
     setBaseRows(kb.error ? [] : (kb.data || []));
@@ -589,7 +589,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
   const skLabel = useCallback((sk) => { const i = String(sk).indexOf(':'); return i < 0 ? tr("ทั้งโรงงาน") : org.labelOf(sk.slice(0, i), sk.slice(i + 1)); }, [org]);
   const reloadBase = useCallback(async () => {
     /* cap-ok: kpi_base_inputs ต่อปี สูงสุด 63 แถว (วัด 20/10) */
-    const kb = await supabase.from('kpi_base_inputs').select('id, year, month, scope_kind, scope_value, var_key, value').eq('year', year).limit(5000);
+    const kb = await supabase.from('kpi_base_inputs').select('id, year, month, scope_kind, scope_value, var_key, value, created_by_name').eq('year', year).limit(5000);
     if (kb.error) { toast.error((tr('โหลดตัวเลขฐาน KPI ไม่สำเร็จ') + ': ') + kb.error.message); return; }
     setBaseRows(kb.data || []);
   }, [year]);
@@ -762,7 +762,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
     if (!unit) { setStdItems(null); return () => { alive = false; }; }
     (async () => {
       const r = await supabase.from('kpi_standard_items')
-        .select('id, seq, sort_order, perspective, topic, formula_text, requirement')
+        .select('id, seq, sort_order, perspective, topic, formula_text, requirement, catalog_id')
         .eq('year', year).eq('std_unit', unit).order('sort_order');
       if (!alive) return;
       setStdItems(r.error ? null : (r.data || []));    // โหลดไม่ได้ = ไม่ฟ้องว่าขาด (ห้ามเดา) ไม่ใช่แท็บล่ม
