@@ -108,7 +108,8 @@ export default function CommandPalette({ open, onClose, role }) {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderBottom: '1px solid var(--border)' }}>
           <span style={{ fontSize: 16, flexShrink: 0 }}><Icon glyph="🔎" size="1em" /></span>
-          <input
+          {/* `no-focus-ring` — แผงทั้งกล่องคือตัวบอกโฟกัสแล้ว (ช่องนี้โฟกัสตลอดที่แผงเปิด · UI §6.57) */}
+          <input className="no-focus-ring"
             ref={inputRef} value={q} onChange={e => setQ(e.target.value)} onKeyDown={onKey}
             placeholder={tr('ค้นหาเมนู… (พิมพ์ชื่อหน้า/หมวด เช่น ซ่อม, oee, สต๊อก)')}
             style={{

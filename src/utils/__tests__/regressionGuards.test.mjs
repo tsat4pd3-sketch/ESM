@@ -14562,3 +14562,24 @@ test('🔁 whywhy-tech-only — ขั้นปิดใบ MO เห็น Why-
   assert.match(src, /_stage === 'service' && !editMode && \(tpmGrade\.loading \|\| \(tpmGate\.required/,
     '\n\n❌ ด่าน Why-Why เกรด A ต้องอยู่ขั้นลงผลซ่อม (service)\n');
 });
+
+/* ═══ 🎯 focus-ring-global — กรอบโฟกัสกลางห้ามหาย (2026-12-15 · UI-CONVENTIONS §6.57) ═══
+   เดิม: ช่องกรอก `outline:none` ทั้งระบบ + ปุ่มเมนู `outline:'none'` inline ⇒ เดินด้วยคีย์บอร์ด/เครื่องสแกนแล้วไม่รู้ว่าอยู่ช่องไหน
+   กฎกลางต้องมี `!important` (ชนะ inline) และ `.no-focus-ring` ใช้ได้เฉพาะไฟล์ที่ลงทะเบียนไว้ (มีตัวบอกโฟกัสอื่นแล้ว) */
+test('🎯 focus-ring-global — :focus-visible กลางใน index.css + .no-focus-ring เฉพาะที่ลงทะเบียน', () => {
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
+  assert.match(css, /:focus-visible[^{]*\{\s*outline:\s*2px solid var\(--focus-ring\)\s*!important/,
+    'index.css ต้องมีกฎ :focus-visible กลาง (outline 2px var(--focus-ring) !important) — ถอด = กรอบโฟกัสหายทั้งระบบ');
+  const ALLOW = new Set(['src/components/CommandPalette.jsx']);
+  const bad = [];
+  const walk = (dir) => {
+    for (const f of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${f.name}`;
+      if (f.isDirectory()) { if (f.name !== '__tests__') walk(rel); continue; }
+      if (!/\.(jsx?|mjs)$/.test(f.name)) continue;
+      if (/no-focus-ring/.test(readFileSync(join(ROOT, rel), 'utf8')) && !ALLOW.has(rel)) bad.push(rel);
+    }
+  };
+  walk('src');
+  assert.deepEqual(bad, [], `\n❌ ใช้ .no-focus-ring โดยไม่ลงทะเบียน: ${bad.join(', ')}\n   ซ่อนกรอบโฟกัสได้เฉพาะตัวที่มีตัวบอกโฟกัสอื่นแล้ว — เติมชื่อไฟล์ใน ALLOW พร้อมเหตุผล\n`);
+});
