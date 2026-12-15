@@ -49,6 +49,8 @@ export const CUSTOM_DIMS = {
   kpi_item: { label: 'KPI' },
   kpi_unit: { label: 'หน่วยงาน' },
   kpi_status: { label: 'ผลเทียบเป้า' },
+  /* 🔽 15/12 เฟส A (user "เริ่มเฟส A") — ส่วนงานของไลน์ (ทะเบียนไลน์) · ชั้นบนสุดของการเจาะลง ส่วนงาน → ไลน์ → เครื่อง/กะ/MAT */
+  section: { label: 'ส่วนงาน' },
 };
 
 /** ตัวชี้วัด — `kind`: sum = รวมได้ · ratio = OEE ถ่วง · avg = เฉลี่ยรายการ · wavg = เฉลี่ยถ่วงจำนวนนาที · max/min · last = ค่าเดือนล่าสุด
@@ -79,11 +81,11 @@ export const CUSTOM_MEASURES = {
 /** แหล่งข้อมูล — ตารางที่เปิดให้เลือก (คัดไว้ · ห้ามเปิดทุกตาราง) · `prod` = ข้อมูลผลิต (ขอบเขตไลน์ + กะ) */
 export const CUSTOM_SOURCES = [
   { key: 'session', label: 'กะผลิต', hint: 'รายงานผลิตรายกะ (OEE · ยอดผลิต)', prod: true,
-    dims: ['none', 'line', 'time', 'shift'], measures: ['oee', 'oee_a', 'oee_p', 'oee_q', 'produced', 'shifts', 'calc'] },
+    dims: ['none', 'line', 'time', 'shift', 'section'], measures: ['oee', 'oee_a', 'oee_p', 'oee_q', 'produced', 'shifts', 'calc'] },
   { key: 'downtime', label: 'Downtime', hint: 'ใบเครื่องหยุดของกะในช่วง', prod: true,
-    dims: ['none', 'line', 'time', 'shift', 'machine', 'dt_type', 'dt_cat'], measures: ['dt_min', 'dt_count', 'calc'] },
+    dims: ['none', 'line', 'time', 'shift', 'machine', 'dt_type', 'dt_cat', 'section'], measures: ['dt_min', 'dt_count', 'calc'] },
   { key: 'defect', label: 'ของเสีย', hint: 'ใบลงของเสียของกะในช่วง', prod: true,
-    dims: ['none', 'line', 'time', 'shift', 'defect_type', 'mat'], measures: ['ng_qty', 'ng_count', 'calc'] },
+    dims: ['none', 'line', 'time', 'shift', 'defect_type', 'mat', 'section'], measures: ['ng_qty', 'ng_count', 'calc'] },
   { key: 'wf', label: 'ใบงาน', hint: 'ใบงาน e-Workflow ที่คุณมีสิทธิ์เห็น',
     dims: ['none', 'time', 'wf_def', 'wf_status'], measures: ['wf_count', 'wf_approved', 'wf_lead', 'calc'] },
   { key: 'sensor', label: 'เซนเซอร์', hint: 'ค่าเซนเซอร์เครื่องจักร สรุปรายวัน', needs: 'kind',
@@ -101,7 +103,20 @@ export const CUSTOM_CHARTS = [
   { key: 'line', label: 'เส้น' },
   { key: 'pareto', label: 'พาเรโต' },
   { key: 'table', label: 'ตาราง' },
+  /* 📊 15/12 เฟส A — วงกลม (ค่ารวมได้ ไม่ใช่แกนเวลา) · พื้นที่ (แกนเวลา) · กระจาย (ต้องมีตัวชี้วัดที่สอง) · เกจ (ไม่แบ่ง) */
+  { key: 'pie', label: 'วงกลม' },
+  { key: 'area', label: 'พื้นที่' },
+  { key: 'scatter', label: 'กระจาย' },
+  { key: 'gauge', label: 'เกจ' },
 ];
+/** เรียงแถว (แกนที่ไม่ใช่เวลา) · auto = ลำดับตามชนิด (ไลน์ = ทะเบียน · กะ = ตายตัว · อื่นๆ = มาก→น้อย) */
+export const CUSTOM_SORTS = [
+  { key: 'auto', label: 'ตามชนิด' }, { key: 'desc', label: 'มาก → น้อย' }, { key: 'asc', label: 'น้อย → มาก' }, { key: 'label', label: 'ตามชื่อ' },
+];
+/** ทิศของเป้า — สูงดี (OEE/ยอดผลิต) · ต่ำดี (downtime/ของเสีย) */
+export const CUSTOM_BETTER = [{ key: 'high', label: 'สูงกว่าเป้า = ดี' }, { key: 'low', label: 'ต่ำกว่าเป้า = ดี' }];
+/** แบ่งชุดย่อยได้ไม่เกินนี้ ที่เหลือยุบเป็น "อื่นๆ" (สีแยกกันออก + ตำนานอ่านได้) */
+export const SERIES_MAX = 6;
 export const CUSTOM_TOPN = [10, 20, 0];   // 0 = ทั้งหมด
 export const CUSTOM_SHIFTS = ['', 'day', 'night'];
 export const CALC_OPS = [
@@ -122,12 +137,29 @@ export const calcMeasuresOf = (srcKey) => (sourceOf(srcKey)?.measures || []).fil
 export function chartsFor(card = {}) {
   const dim = CUSTOM_DIMS[card.dim];
   const m = CUSTOM_MEASURES[card.measure];
-  if (!dim || !m || card.dim === 'none') return ['kpi'];
+  if (!dim || !m) return ['kpi'];
+  if (card.dim === 'none') return ['kpi', 'gauge'];
+  /* 🧩 15/12 มิติที่สอง = แท่งซ้อน/แท่งคู่ · เส้น/พื้นที่หลายเส้น (แกนเวลา) · ตารางไขว้ */
+  if (card.dim2) return dim.time ? ['bar', 'line', 'area', 'table'] : ['bar', 'table'];
   const out = ['kpi', 'bar'];
-  if (dim.time) out.push('line');
-  if (!dim.time && m.kind === 'sum') out.push('pareto');
+  if (dim.time) out.push('line', 'area');
+  if (!dim.time && m.kind === 'sum') out.push('pareto', 'pie');
+  if (card.measure2) out.push('scatter');
   out.push('table');
   return out;
+}
+
+/** มิติที่สองที่ใช้ได้กับการ์ดนี้ (ไม่ใช่แกนเวลา · ไม่ซ้ำแกนแรก · สูตรใช้ไม่ได้) */
+export function dim2Options(card = {}) {
+  const src = sourceOf(card.src);
+  if (!src || card.dim === 'none' || card.measure === 'calc' || card.measure2) return [];
+  return src.dims.filter(d => d !== 'none' && d !== card.dim && !CUSTOM_DIMS[d]?.time);
+}
+/** ตัวชี้วัดที่สองที่ใช้ได้ (ไม่ใช่สูตร · ไม่ซ้ำตัวแรก · ไม่ใช้คู่กับมิติที่สอง) */
+export function measure2Options(card = {}) {
+  const src = sourceOf(card.src);
+  if (!src || card.dim === 'none' || card.measure === 'calc' || card.dim2) return [];
+  return src.measures.filter(k => k !== 'calc' && k !== card.measure);
 }
 
 /** ทำให้การ์ดถูกต้องหลังเปลี่ยนแหล่งข้อมูล/แบ่งตาม/ตัวชี้วัด (ค่าที่ใช้ไม่ได้ ถอยไปตัวแรกที่ใช้ได้) */
@@ -141,6 +173,8 @@ export function normalizeCustom(card = {}) {
     const c = { ...CALC_DEFAULT, ...(card.calc || {}) };
     next.calc = { ...c, a: ms.includes(c.a) ? c.a : ms[0], b: c.b && ms.includes(c.b) ? c.b : (c.b ? '' : c.b), op: CALC_OPS.some(o => o.key === c.op) ? c.op : '/' };
   }
+  if (next.dim2 && !dim2Options(next).includes(next.dim2)) next.dim2 = '';
+  if (next.measure2 && !measure2Options(next).includes(next.measure2)) next.measure2 = '';
   const charts = chartsFor(next);
   return { ...next, chart: charts.includes(card.chart) ? card.chart : charts[Math.min(1, charts.length - 1)] };
 }
@@ -168,8 +202,34 @@ export function customError(card = {}) {
     if ((c.a === 'kpi_value' || c.b === 'kpi_value') && !card.kpi) return 'สูตรที่ใช้ค่าจริงของ KPI ต้องเลือก KPI ตัวเดียว';
     if ((c.a === 'kpi_value' || c.b === 'kpi_value') && !['none', 'kpi_month'].includes(card.dim)) return 'ค่าจริงของ KPI แบ่งได้เฉพาะ "เดือน" หรือไม่แบ่ง';
   }
+  if (card.dim2 && !dim2Options(card).includes(card.dim2)) return 'มิติที่สองใช้กับชุดนี้ไม่ได้ (ต้องไม่ใช่แกนเวลา · ไม่ซ้ำแกนแรก · ไม่ใช้กับสูตร/ตัวชี้วัดที่สอง)';
+  if (card.measure2 && !measure2Options(card).includes(card.measure2)) return 'ตัวชี้วัดที่สองใช้กับชุดนี้ไม่ได้';
+  if (card.measure2 === 'kpi_value' && !card.kpi) return 'ค่าจริงต้องเลือก KPI ตัวเดียว (KPI คนละหน่วยรวมกันไม่ได้)';
   if (!chartsFor(card).includes(card.chart)) return 'รูปแบบกราฟใช้กับชุดนี้ไม่ได้';
+  if (card.chart === 'scatter' && !card.measure2) return 'กราฟกระจายต้องเลือกตัวชี้วัดที่สอง';
+  if (card.chart === 'gauge' && gaugeMaxOf(card) == null) return 'เกจต้องตั้ง "ค่าสูงสุดของแกน" (ตัวชี้วัดที่ไม่ใช่ % ไม่รู้ว่าเต็มเท่าไร)';
+  for (const [k, lbl] of [['target', 'เป้า'], ['yMin', 'ค่าต่ำสุดของแกน'], ['yMax', 'ค่าสูงสุดของแกน']]) {
+    if (card[k] != null && card[k] !== '' && num(card[k]) == null) return `${lbl}ต้องเป็นตัวเลข`;
+  }
+  if (num(card.yMin) != null && num(card.yMax) != null && num(card.yMin) >= num(card.yMax)) return 'ค่าต่ำสุดของแกนต้องน้อยกว่าค่าสูงสุด';
   return null;
+}
+
+/** หน่วยของตัวชี้วัด (สูตร = หน่วยที่ตั้งเอง) — ใช้ตัดสินเพดานเกจ/แกน % */
+const unitOfMeasure = (card) => (card.measure === 'calc' ? (card.calc?.unit || '') : CUSTOM_MEASURES[card.measure]?.unit || '');
+/** เพดานเกจ: ตั้งเอง (yMax) ชนะ · % = 100 · อื่นๆ = ไม่รู้ (null → ต้องตั้ง) */
+export function gaugeMaxOf(card = {}) {
+  const y = num(card.yMax);
+  if (y != null && y > 0) return y;
+  return unitOfMeasure(card) === '%' ? 100 : null;
+}
+
+/** ตัดสินค่าเทียบเป้าของการ์ด — 'good' | 'bad' | null (ไม่ตั้งเป้า/ไม่มีค่า = ไม่ตัดสิน · ห้ามเดาสี)
+ *  เท่าเป้า = ถึงเป้า (good) ทั้งสองทิศ */
+export function targetLevel(card = {}, v) {
+  const t = num(card.target);
+  if (t == null || v == null || !Number.isFinite(Number(v))) return null;
+  return (card.better === 'low' ? Number(v) <= t : Number(v) >= t) ? 'good' : 'bad';
 }
 
 /** ข้อความสูตร (แสดงบนการ์ด) */
@@ -197,7 +257,7 @@ export function customWfDefKeys(cards = []) {
 /* ── ตัวช่วย ───────────────────────────────────────────────────────────────────────────────── */
 const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10);
 const r2 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
-const BLANK = { machine: 'ไม่ระบุเครื่อง', defect_type: 'ไม่ระบุประเภท', mat: 'ไม่ระบุ MAT', line: 'ไม่ระบุไลน์', shift: 'ไม่ระบุกะ', point: 'ไม่ระบุจุด', kpi_unit: 'ไม่ระบุหน่วยงาน' };
+const BLANK = { section: 'ไม่ระบุส่วนงาน', machine: 'ไม่ระบุเครื่อง', defect_type: 'ไม่ระบุประเภท', mat: 'ไม่ระบุ MAT', line: 'ไม่ระบุไลน์', shift: 'ไม่ระบุกะ', point: 'ไม่ระบุจุด', kpi_unit: 'ไม่ระบุหน่วยงาน' };
 const dayOfTs = (ts) => { const ms = Date.parse(ts); return Number.isFinite(ms) ? bkkDateStr(ms) : null; };
 const inDay = (d, from, to) => !!d && d >= from && d <= to;
 const natural = (a, b) => String(a).localeCompare(String(b), 'th', { numeric: true, sensitivity: 'base' });
@@ -264,28 +324,22 @@ function itemsOf(card, data, measure) {
   }
 }
 
-/* ── จัดกลุ่ม 1 ตัวชี้วัด (ไม่ใช่สูตร) ───────────────────────────────────────────────────────── */
-function aggregateOne(card, data, measure) {
-  const { lines = [], from, to, scale, nowMs = null, sensorUnit = '', statusLabel = null, defName = null } = data;
-  const m = CUSTOM_MEASURES[measure] || { unit: '', kind: 'sum' };
-  const kpiDef = card.src === 'kpi' && card.kpi ? (data.kpiDefs || []).find(d => d.id === card.kpi) : null;
-  const unit = m.sensorUnit ? sensorUnit : m.kpiUnit ? (kpiDef?.unit || '') : m.unit;
-  const notes = { notClosed: 0, openDt: 0, unknownCat: 0, noMachine: 0, vague: 0, vagueValue: 0, timeUnsupported: false, kpiNoValue: 0 };
-  const out = { rows: [], total: null, unit, kind: m.kind, hidden: 0, notes, measure };
-  const dim = card.dim || 'none';
-  const dimMeta = CUSTOM_DIMS[dim];
-  /* แกนเวลา: รายเดือน (KPI) ใช้ถังเดือนตายตัว · อื่นๆ ตามแท่งของแถบเวลา (รายชั่วโมงไม่รองรับ — แถวมีแค่วันที่) */
-  const tScale = dimMeta?.month ? 'month' : scale;
-  if (dimMeta?.time && (tScale === 'hour' || !bucketAxis(from, to, tScale)?.length)) { notes.timeUnsupported = true; return out; }
-
-  let { items, notes: srcNotes } = itemsOf(card, data, measure);
-  Object.assign(notes, srcNotes);
-
-  const dtIndex = card.src === 'downtime' && dim === 'dt_type' ? buildDtIndex(items.map(x => x.r)) : null;
-  const machLabel = new Map();   // machineKey → ป้ายที่เจอครั้งแรก (ยุบเฉพาะรูปแบบ — ห้ามเดาทับศัพท์)
-  const groupOf = (x) => {
+/* ── กลุ่มของรายการตามมิติ (ตัวเดียวทั้งจัดแท่ง · กรองข้ามการ์ด · เจาะลง) ─────────────────────── */
+/** ไลน์ → ส่วนงาน (ทะเบียนไลน์) */
+export const sectionIndex = (lines = []) => new Map((lines || []).filter(l => l?.name).map(l => [l.name, String(l.section || '').trim()]));
+/**
+ * @param dim  คีย์ใน CUSTOM_DIMS · @param x รายการจาก itemsOf ({ r, s?, d?, t?, mk?, status? })
+ * @param G    { scale, dtIndex, machLabel, defName, statusLabel, secOf }
+ * @returns {{ key, label, vague? } | null}  null = ไม่เข้ากลุ่มไหน (เช่น วันที่หาย)
+ */
+export function dimKeyOf(dim, x, G = {}) {
+  const { scale, dtIndex = null, machLabel = new Map(), defName = null, statusLabel = null, secOf = new Map() } = G;
     switch (dim) {
       case 'none': return { key: 'all', label: 'รวม' };
+      case 'section': {
+        const sec = x.s?.line_name ? secOf.get(x.s.line_name) : '';
+        return sec ? { key: sec, label: sec } : { key: '', label: BLANK.section, vague: true };
+      }
       case 'line': return x.s.line_name ? { key: x.s.line_name, label: x.s.line_name } : { key: '', label: BLANK.line, vague: true };
       case 'time': { const k = bucketKey(x.d, scale); return k ? { key: k, label: bucketLabel(k, scale) } : null; }
       case 'kpi_month': return x.mk ? { key: x.mk, label: bucketLabel(x.mk, 'month') } : null;
@@ -323,7 +377,34 @@ function aggregateOne(card, data, measure) {
       case 'kpi_status': return { key: x.status, label: KPI_STATUS[x.status]?.label || x.status };
       default: return null;
     }
-  };
+}
+
+/* ── จัดกลุ่ม 1 ตัวชี้วัด (ไม่ใช่สูตร) ───────────────────────────────────────────────────────── */
+function aggregateOne(card, data, measure) {
+  const { lines = [], from, to, scale, nowMs = null, sensorUnit = '', statusLabel = null, defName = null } = data;
+  const m = CUSTOM_MEASURES[measure] || { unit: '', kind: 'sum' };
+  const kpiDef = card.src === 'kpi' && card.kpi ? (data.kpiDefs || []).find(d => d.id === card.kpi) : null;
+  const unit = m.sensorUnit ? sensorUnit : m.kpiUnit ? (kpiDef?.unit || '') : m.unit;
+  const notes = { notClosed: 0, openDt: 0, unknownCat: 0, noMachine: 0, vague: 0, vagueValue: 0, timeUnsupported: false, kpiNoValue: 0 };
+  const out = { rows: [], total: null, unit, kind: m.kind, hidden: 0, notes, measure };
+  const dim = card.dim || 'none';
+  const dimMeta = CUSTOM_DIMS[dim];
+  /* แกนเวลา: รายเดือน (KPI) ใช้ถังเดือนตายตัว · อื่นๆ ตามแท่งของแถบเวลา (รายชั่วโมงไม่รองรับ — แถวมีแค่วันที่) */
+  const tScale = dimMeta?.month ? 'month' : scale;
+  if (dimMeta?.time && (tScale === 'hour' || !bucketAxis(from, to, tScale)?.length)) { notes.timeUnsupported = true; return out; }
+
+  let { items, notes: srcNotes } = itemsOf(card, data, measure);
+  Object.assign(notes, srcNotes);
+
+  /* 🔎 15/12 เฟส A — ตัวกรองจากการ์ดอื่น (กรองข้ามการ์ด) / ชั้นที่เจาะลงมา: เก็บเฉพาะรายการที่อยู่กลุ่มที่เลือก
+     กลุ่มคิดด้วย `dimKeyOf()` ตัวเดียวกับที่จัดแท่ง ⇒ กดแท่งไหน การ์ดอื่นเห็นชุดเดียวกับแท่งนั้นเป๊ะ
+     มิติที่แหล่งนี้ไม่มี = ไม่กรอง (จอติดป้าย "ไม่ขึ้นกับตัวเลือกนี้" — ดู `crossApplies()` ใน wfDashFilter) */
+  const srcDims = sourceOf(card.src)?.dims || [];
+  const keep = (data.keep || []).filter(k => k && srcDims.includes(k.dim));
+  const needIdx = card.src === 'downtime' && (dim === 'dt_type' || card.dim2 === 'dt_type' || keep.some(k => k.dim === 'dt_type'));
+  const G = { scale, dtIndex: needIdx ? buildDtIndex(items.map(x => x.r)) : null, machLabel: new Map(), defName, statusLabel, secOf: sectionIndex(lines) };
+  for (const k of keep) items = items.filter(x => dimKeyOf(k.dim, x, { ...G, scale: k.scale || scale })?.key === k.key);
+  const groupOf = (x) => dimKeyOf(dim, x, G);
 
   /* ค่าต่อรายการ (ตัวชี้วัดที่ไม่ใช่ OEE ถ่วง) · wavg = [ผลรวม, น้ำหนัก] */
   const valOf = (x) => {
@@ -371,7 +452,7 @@ function aggregateOne(card, data, measure) {
   }
   if (card.src === 'downtime') {
     notes.openDt = items.filter(x => !x.r.ended_at && x.r.duration_min == null).length;
-    if (dim === 'dt_type' || dim === 'machine') notes.noMachine = dtTrashStats(items.map(x => x.r), { index: dtIndex }).noMachine;
+    if (dim === 'dt_type' || dim === 'machine') notes.noMachine = dtTrashStats(items.map(x => x.r), { index: G.dtIndex }).noMachine;
   }
 
   /* จัดกลุ่ม */
@@ -390,21 +471,58 @@ function aggregateOne(card, data, measure) {
   notes.vagueValue = kind === 'sum' ? vague.reduce((s, x) => s + (x.value || 0), 0) : 0;
 
   /* เรียง: แกนเวลา = ตามเวลา (เติมแท่งว่าง: รวมได้ = 0 · อื่นๆ = null) · ไลน์ = ทะเบียน · กะ/สถานะ/ผล = ลำดับตายตัว · อื่นๆ = มาก→น้อย · ป้ายคลุมเครือไปท้ายเสมอ */
+  /* 🧩 15/12 เฟส A — มิติที่สอง (ชุดย่อย) · ค่าของแต่ละชุดย่อยคิดด้วย reduce ตัวเดียวกับแท่ง (OEE ถ่วงใหม่ ไม่ใช่เฉลี่ยของเฉลี่ย)
+     ชุดย่อยเกิน SERIES_MAX = ยุบท้ายเป็น "อื่นๆ (n กลุ่ม)" — ห้ามตัดทิ้งเงียบ (ยอดซ้อนต้องเท่ายอดแท่ง) */
+  const withSeries = (rs) => {
+    if (!card.dim2) return { ...out, rows: rs };
+    const sBy = new Map();
+    for (const x of items) {
+      const g = dimKeyOf(card.dim2, x, G);
+      if (!g) continue;
+      const c = sBy.get(g.key) || { key: g.key, label: g.label, vague: !!g.vague, xs: [] };
+      c.xs.push(x); sBy.set(g.key, c);
+    }
+    const all = [...sBy.values()].map(g => ({ key: g.key, label: g.label, vague: g.vague, value: reduce(g.xs) }));
+    let ser = [...orderKnown(card.dim2, all.filter(g => !g.vague), lines), ...all.filter(g => g.vague)];
+    let other = null;
+    if (ser.length > SERIES_MAX) { other = ser.slice(SERIES_MAX - 1); ser = ser.slice(0, SERIES_MAX - 1); }
+    const idx = new Map(ser.map((g, i) => [g.key, i]));
+    const series = ser.map(g => ({ key: g.key, label: g.label, vague: !!g.vague }));
+    if (other) series.push({ key: '__other', label: `อื่นๆ (${other.length} กลุ่ม)`, vague: true, other: true });
+    const rows2 = rs.map(r => {
+      const parts = series.map(() => []);
+      for (const x of r.items || []) {
+        const g = dimKeyOf(card.dim2, x, G);
+        if (!g) continue;
+        const i = idx.has(g.key) ? idx.get(g.key) : (other ? series.length - 1 : -1);
+        if (i >= 0) parts[i].push(x);
+      }
+      return { ...r, s: parts.map(xs => (xs.length ? reduce(xs) : (kind === 'sum' ? 0 : null))) };
+    });
+    return { ...out, rows: rows2, series };
+  };
+
   if (dimMeta?.time) {
     const have = new Map(rows.map(x => [x.key, x]));
     rows = bucketAxis(from, to, tScale).map(k => have.get(k) || { key: k, label: bucketLabel(k, tScale), value: kind === 'sum' ? 0 : null, n: 0, items: [] });
-    return { ...out, rows };
+    return withSeries(rows);
   }
-  const known = rows.filter(x => !x.vague);
+  rows = [...orderKnown(dim, rows.filter(x => !x.vague), lines), ...vague];
+  return withSeries(rows);
+}
+
+/** ลำดับ "ตามชนิด" ของกลุ่มที่ชี้เป้าได้ (ป้ายคลุมเครือแยกไปต่อท้ายโดยผู้เรียก)
+ *  ไลน์ = ทะเบียน · กะ/ผลเทียบเป้า = ลำดับตายตัว · จุด/ส่วนงาน = ตามชื่อ · อื่นๆ = มาก→น้อย */
+function orderKnown(dim, known, lines) {
+  const arr = [...known];
   if (dim === 'line') {
-    const order = sortLineNames(known.map(x => x.key), lines);
-    known.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-  } else if (dim === 'shift') known.sort((a, b) => CUSTOM_SHIFTS.indexOf(a.key) - CUSTOM_SHIFTS.indexOf(b.key));
-  else if (dim === 'kpi_status') known.sort((a, b) => (KPI_STATUS[a.key]?.ord ?? 9) - (KPI_STATUS[b.key]?.ord ?? 9));
-  else if (dim === 'point') known.sort((a, b) => natural(a.label, b.label));
-  else known.sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || natural(a.label, b.label));
-  rows = [...known, ...vague];
-  return { ...out, rows };
+    const order = sortLineNames(arr.map(x => x.key), lines);
+    arr.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  } else if (dim === 'shift') arr.sort((a, b) => CUSTOM_SHIFTS.indexOf(a.key) - CUSTOM_SHIFTS.indexOf(b.key));
+  else if (dim === 'kpi_status') arr.sort((a, b) => (KPI_STATUS[a.key]?.ord ?? 9) - (KPI_STATUS[b.key]?.ord ?? 9));
+  else if (dim === 'point' || dim === 'section') arr.sort((a, b) => natural(a.label, b.label));
+  else arr.sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || natural(a.label, b.label));
+  return arr;
 }
 
 /* ── สูตร: A op B (หรือค่าคงที่) — คิดหลังรวมกลุ่ม ───────────────────────────────────────────── */
@@ -458,11 +576,30 @@ function aggregateCalc(card, data) {
  *   rows ที่ value=null = ตอบไม่ได้ (เช่น ไลน์ที่ยังไม่มีกะปิด) ไม่ใช่ 0 · items = รายการข้างในกลุ่ม (ใช้ drill-down)
  */
 export function customAggregate(card = {}, data = {}) {
-  const res = card.measure === 'calc' ? aggregateCalc(card, data) : aggregateOne(card, data, card.measure);
+  let res = card.measure === 'calc' ? aggregateCalc(card, data) : aggregateOne(card, data, card.measure);
+  /* 🧩 15/12 เฟส A — ตัวชี้วัดที่สอง (กราฟคู่ซ้อนแกน X เดียวกัน / กราฟกระจาย) · กลุ่มชุดเดียวกับตัวแรก (key ตรงกัน) */
+  if (card.measure2 && card.measure !== 'calc' && !res.notes.timeUnsupported) {
+    const B = aggregateOne({ ...card, dim2: '' }, data, card.measure2);
+    const bOf = new Map(B.rows.map(x => [x.key, x.value]));
+    res = { ...res, rows: res.rows.map(x => ({ ...x, value2: bOf.has(x.key) ? bOf.get(x.key) : (B.kind === 'sum' ? 0 : null) })), total2: B.total, unit2: B.unit, kind2: B.kind };
+  }
   if (res.notes.timeUnsupported || CUSTOM_DIMS[card.dim]?.time) return res;
+  /* ↕️ 15/12 เฟส A — เรียงตามที่ผู้ใช้เลือก (ป้ายคลุมเครือยังอยู่ท้ายเสมอ · กฎ "อื่นๆ ห้ามขึ้นอันดับ 1") */
+  const sort = card.sort || 'auto';
+  if (sort !== 'auto') {
+    const known = res.rows.filter(x => !x.vague), vague = res.rows.filter(x => x.vague);
+    const v = (x) => (x.value == null ? null : x.value);
+    if (sort === 'label') known.sort((a, b) => natural(a.label, b.label));
+    else known.sort((a, b) => {
+      if (v(a) == null) return v(b) == null ? natural(a.label, b.label) : 1;   // ไม่มีค่า = ท้ายเสมอ (ห้ามนับเป็น 0)
+      if (v(b) == null) return -1;
+      return (sort === 'asc' ? v(a) - v(b) : v(b) - v(a)) || natural(a.label, b.label);
+    });
+    res = { ...res, rows: [...known, ...vague] };
+  }
   /* topN (แท่ง/ตาราง เท่านั้น — พาเรโตยุบหางเอง · ตัวเลขไม่ใช้แถว) */
   const top = Number(card.topN) || 0;
-  if (top > 0 && (card.chart === 'bar' || card.chart === 'table') && res.rows.length > top) {
+  if (top > 0 && ['bar', 'table', 'pie', 'scatter'].includes(card.chart) && res.rows.length > top) {
     return { ...res, hidden: res.rows.length - top, rows: res.rows.slice(0, top) };
   }
   return res;

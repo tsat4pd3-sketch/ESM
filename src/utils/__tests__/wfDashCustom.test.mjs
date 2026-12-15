@@ -23,11 +23,11 @@ test('newCard custom: การ์ดผลิต (ขอบเขตไลน�
   assert.equal(needsDowntime([{ ...c, src: 'downtime' }]), true);
 });
 
-test('chartsFor: ไม่แบ่ง = ตัวเลขเท่านั้น · เส้น = แกนเวลา · พาเรโต = ค่ารวมได้ที่ไม่ใช่แกนเวลา', () => {
-  assert.deepEqual(chartsFor({ dim: 'none', measure: 'oee' }), ['kpi']);
+test('chartsFor: ไม่แบ่ง = ตัวเลข/เกจ · เส้น/พื้นที่ = แกนเวลา · พาเรโต/วงกลม = ค่ารวมได้ที่ไม่ใช่แกนเวลา (เฟส A 15/12)', () => {
+  assert.deepEqual(chartsFor({ dim: 'none', measure: 'oee' }), ['kpi', 'gauge']);
   assert.deepEqual(chartsFor({ dim: 'line', measure: 'oee' }), ['kpi', 'bar', 'table']);
-  assert.deepEqual(chartsFor({ dim: 'time', measure: 'oee' }), ['kpi', 'bar', 'line', 'table']);
-  assert.deepEqual(chartsFor({ dim: 'machine', measure: 'dt_min' }), ['kpi', 'bar', 'pareto', 'table']);
+  assert.deepEqual(chartsFor({ dim: 'time', measure: 'oee' }), ['kpi', 'bar', 'line', 'area', 'table']);
+  assert.deepEqual(chartsFor({ dim: 'machine', measure: 'dt_min' }), ['kpi', 'bar', 'pareto', 'pie', 'table']);
 });
 
 test('normalizeCustom: เปลี่ยนแหล่งข้อมูลแล้วค่าที่ใช้ไม่ได้ถอยไปตัวที่ใช้ได้ · customError จับค่าที่ไม่รู้จัก', () => {
