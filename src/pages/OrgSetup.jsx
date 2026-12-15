@@ -36,6 +36,7 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import EmptyState from '../components/EmptyState';
+import BusyButton from '../components/BusyButton';
 /* 🔴 ชั้นไหนมีพาเนล/ปุ่มเพิ่มบนจอ ต้องมีป้ายครบทุกชั้น — ขาดตัวไหน หัวโมดัลขึ้น "เพิ่ม undefined"
    (เกิดจริง 05/10 ตอนเพิ่มชั้นทีมแล้วลืมเติมที่นี่ · มีด่าน regressionGuards) */
 const KIND_LABEL = { section: 'Section / ส่วน', department: 'Department / แผนก', line: 'Group / กลุ่ม', team: 'Team / ทีม' };
@@ -574,10 +575,10 @@ export default function OrgSetup() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
                   <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{<><Icon glyph="✍️" size="1em" /> {tr('ผู้เซ็น/อนุมัติใบค่าฝีมือ — ส่วน')}</>} {node.name}{key ? ` (${key})` : ''}</strong>
                   {sgEdit && (
-                    <button onClick={saveSigners} disabled={sgSaving || !key}
+                    <BusyButton bare onClick={saveSigners} busy={sgSaving} busyLabel={tr('กำลังบันทึก...')} disabled={!key}
                       style={{ padding: '7px 18px', background: sgSaving || !key ? 'var(--muted)' : 'var(--accent)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: sgSaving || !key ? 'default' : 'pointer' }}>
-                      {sgSaving ? tr('กำลังบันทึก...') : tr('บันทึก')}
-                    </button>
+                      {tr('บันทึก')}
+                    </BusyButton>
                   )}
                 </div>
                 {/* ซ่อนปุ่มได้ ห้ามซ่อนเหตุผล — §6.9 */}
@@ -615,9 +616,9 @@ export default function OrgSetup() {
         <Modal title={modal.editing ? `${tr("แก้ไข")} ${KIND_LABEL[modal.kind]}` : `${tr("เพิ่ม")} ${KIND_LABEL[modal.kind]}`}
           width={420} busy={saving} onClose={() => setModal(null)}
           footer={<>
-                <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
-                  {saving ? tr('กำลังบันทึก...') : tr('บันทึก')}
-                </button>
+                <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
+                  {tr('บันทึก')}
+                </BusyButton>
                 <button type="button" className="pg-btn sm" onClick={() => setModal(null)} style={{ flex: 1 }}>
                   {tr('ยกเลิก')}
                 </button>

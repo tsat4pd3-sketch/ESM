@@ -32,6 +32,7 @@ import { bkkDateStr } from '../utils/workDate';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 const COLS = 'id, code, name, note, kinds, key_hint, legacy_secret, is_paused, last_seen_at, last_ok_at, last_error, last_result, updated_at, updated_by';
 const INGEST_URL = `${DR_BASE_URL}/functions/v1/ingest-energy`;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)' };
@@ -280,7 +281,7 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ชนิดข้อมูลที่ต้นทางนี้ส่ง')}</div>
             <KindChecks kinds={kinds} value={edit.kinds} onChange={v => setEdit(e => ({ ...e, kinds: v }))} />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <button type="button" className="pg-btn primary" disabled={busy === 'update'} onClick={saveEdit}>{tr('บันทึก')}</button>
+              <BusyButton type="button" variant="primary" busy={busy === 'update'} onClick={saveEdit}>{tr('บันทึก')}</BusyButton>
               <button type="button" className="pg-btn" disabled={busy === 'update'} onClick={() => setEdit(null)}>{tr('ยกเลิก')}</button>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('รหัส')} <code>{src.code}</code> {tr('แก้ไม่ได้ — อยู่ในชื่อ topic ของมิเตอร์ เปลี่ยนแล้วข้อมูลจะหลุด')}</span>
             </div>
@@ -303,20 +304,20 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
         <button type="button" className="pg-btn primary" onClick={download} disabled={!flow.nodes.length}>{tr('⬇ ดาวน์โหลด flow')}</button>
         <button type="button" className="pg-btn" onClick={copyFlow} disabled={!flow.nodes.length}>{<><Icon glyph="📋" size="1em" /> {tr('คัดลอก flow')}</>}</button>
         {canManage && <>
-          <button type="button" className="pg-btn" disabled={!!busy}
+          <BusyButton type="button" disabled={!!busy}
             onClick={() => act('rotate', 'ออกรหัสใหม่', src.key_hint
               ? 'ออกรหัสใหม่แล้ว รหัสเดิมจะใช้ไม่ได้ทันที — Node-RED ที่ใช้รหัสเดิมจะส่งไม่เข้าจนกว่าจะเปลี่ยน ยืนยัน?'
               : 'ออกรหัสของต้นทางนี้ (secret กลางเดิมยังใช้ได้จนกว่าจะกด "เลิกใช้รหัสกลาง") ยืนยัน?')}>
-            <Icon glyph="🔑" size="1em" /> {src.key_hint ? tr("เปลี่ยนรหัสลับ") : tr("ออกรหัสของต้นทางนี้")}</button>
+            <Icon glyph="🔑" size="1em" /> {src.key_hint ? tr("เปลี่ยนรหัสลับ") : tr("ออกรหัสของต้นทางนี้")}</BusyButton>
           {src.legacy_secret && src.key_hint && (
-            <button type="button" className="pg-btn" disabled={!!busy}
+            <BusyButton type="button" disabled={!!busy}
               onClick={() => act('legacy_off', 'เลิกใช้รหัสกลาง', 'ยืนยันว่า Node-RED เปลี่ยนไปใช้ ESM_SOURCE_KEY แล้ว? หลังกด รหัสกลางเดิมจะส่งเข้าต้นทางนี้ไม่ได้')}>
-              {tr('เลิกใช้รหัสกลาง')}</button>
+              {tr('เลิกใช้รหัสกลาง')}</BusyButton>
           )}
-          <button type="button" className="pg-btn" disabled={!!busy} style={{ color: src.is_paused ? 'var(--green)' : 'var(--red)' }}
+          <BusyButton type="button" disabled={!!busy} style={{ color: src.is_paused ? 'var(--green)' : 'var(--red)' }}
             onClick={() => act(src.is_paused ? 'resume' : 'pause', src.is_paused ? 'เปิดรับต่อ' : 'พักการรับ',
               src.is_paused ? null : 'พักการรับ = ข้อมูลจากต้นทางนี้จะไม่ถูกบันทึกจนกว่าจะเปิดรับต่อ ยืนยัน?')}>
-            {src.is_paused ? tr('▶ เปิดรับต่อ') : tr('⏸ พักการรับ')}</button>
+            {src.is_paused ? tr('▶ เปิดรับต่อ') : tr('⏸ พักการรับ')}</BusyButton>
         </>}
         <span style={{ fontSize: 12, color: noAuth ? 'var(--red)' : 'var(--muted)' }}>
           {noAuth ? tr("⚠ ยังไม่ได้ออกรหัส — ต้นทางนี้ส่งข้อมูลเข้าไม่ได้จนกว่าจะออกรหัส")
@@ -418,7 +419,7 @@ function KindsTab({ sources, kinds, canManage, onChanged }) {
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', flex: 1, minWidth: 0 }}><Icon glyph={k.icon} size="1em" /> {tr(k.label)}{k.unit ? <span style={{ fontSize: 12, color: 'var(--muted)' }}> ({k.unit})</span> : null}</div>
                 {canManage && <button type="button" className="pg-btn" onClick={() => setModal({ mode: 'edit', kind: k })}><Icon glyph="✏️" size="1em" /> {tr('แก้')}</button>}
-                {canManage && k.custom && <button type="button" className="pg-btn" onClick={() => remove(k)}>{tr('ลบ')}</button>}
+                {canManage && k.custom && <BusyButton type="button" onClick={() => remove(k)}>{tr('ลบ')}</BusyButton>}
               </div>
               {/* 11/12 คำสั่ง user "ไม่เอา text เยอะ" — หน้าการ์ดเหลือ สถานะ + จำนวนต้นทาง + คำอธิบาย 1 บรรทัด
                   รายละเอียด (คีย์ · ปลายทาง · ชื่อต้นทางทุกตัว) ย้ายไปอยู่ใน title ชี้แล้วเห็น */}
@@ -532,8 +533,8 @@ function KindModal({ mode, kind, onClose, onSaved }) {
     <Modal title={isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')} width={520} busy={busy} onClose={onClose}
       footer={<>
           <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy || (!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
-            {busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton type="button" variant="primary" busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={(!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
+            {tr('บันทึก')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 10 }}>
         {builtin && <NoticeBar tone="info">{tr('ชนิดในตัว — ESM มีปลายทางรับเฉพาะ แก้ได้แค่ชื่อ ไอคอน และคำอธิบาย (ลบไม่ได้)')}</NoticeBar>}
@@ -608,8 +609,8 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
     <Modal title={tr('เพิ่มการเชื่อมต่อ')} width={560} busy={busy} onClose={onClose}
       footer={<>
           <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy || !codeOk || !name.trim() || !kinds.length} onClick={submit}>
-            {busy ? tr('กำลังสร้าง…') : tr('สร้าง + ออกรหัสลับ')}</button>
+          <BusyButton type="button" variant="primary" busy={busy} busyLabel={tr('กำลังสร้าง…')} disabled={!codeOk || !name.trim() || !kinds.length} onClick={submit}>
+            {tr('สร้าง + ออกรหัสลับ')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 10 }}>
         <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>{tr('รหัสต้นทาง (a-z 0-9 - _ · ใช้เป็นคำนำหน้า topic)')}

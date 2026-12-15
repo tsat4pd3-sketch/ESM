@@ -38,6 +38,7 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 // role ที่ควรขึ้นก่อนตอนเลือก "ผู้ที่ตกลงเลื่อนด้วย" (prefer ไม่ restrict — ตกลงทางโทรศัพท์กับใครก็พิมพ์ได้)
 const AGREE_ROLES = ['planner_store', 'supervisor', 'manager']
 
@@ -755,7 +756,7 @@ function CycleModal({ rows, byName, byUid, deptWrite, onClose, onSaved }) {
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving || !valid} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: valid ? 'var(--accent)' : 'var(--bg3)', color: valid ? 'var(--accent-ink)' : 'var(--muted)', cursor: valid ? 'pointer' : 'not-allowed', fontSize: 13, fontWeight: 700 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!valid} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: valid ? 'var(--accent)' : 'var(--bg3)', color: valid ? 'var(--accent-ink)' : 'var(--muted)', cursor: valid ? 'pointer' : 'not-allowed', fontSize: 13, fontWeight: 700 }}>{tr('บันทึก')}</BusyButton>
         </div>
       </div>
     </div>
@@ -830,7 +831,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: '#4a90e0', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{saving ? tr('บันทึก…') : tr('บันทึกการเลื่อน')}</button>
+          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('บันทึก…')} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: '#4a90e0', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{tr('บันทึกการเลื่อน')}</BusyButton>
         </div>
       </div>
     </div>

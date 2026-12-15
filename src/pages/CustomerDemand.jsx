@@ -36,6 +36,7 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 /* ─── DELIVERY — Shipping Time Chart + Ship-to Config (Logistic) ──────────
    ติดตามรอบส่งงานลูกค้ารายวัน (walkback 4 activity, FG stock, ranking ดิว)
@@ -757,10 +758,10 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                 </label>
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                <button onClick={saveAddOrder} disabled={addSaving}
+                <BusyButton bare onClick={saveAddOrder} busy={addSaving} busyLabel={tr('กำลังบันทึก...')}
                   style={{ flex: 1, padding: '10px 12px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', opacity: addSaving ? 0.6 : 1 }}>
-                  {addSaving ? tr('กำลังบันทึก...') : tr('เพิ่ม order')}
-                </button>
+                  {tr('เพิ่ม order')}
+                </BusyButton>
                 <button onClick={() => setShowAdd(false)} style={btn(false)}>{tr('ยกเลิก')}</button>
               </div>
             </div>
@@ -983,11 +984,11 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         {tr('ไปที่การ์ด')}
                       </button>
                       {canAdd && isOpenOrder(o) && (
-                        <button className="tbtn" onClick={() => cancelOrder(o)} disabled={busy === o.id}
+                        <BusyButton bare className="tbtn" onClick={() => cancelOrder(o)} disabled={busy === o.id}
                           title={tr('ยกเลิกใบนี้ (ลูกค้ายกเลิก / ใบผี) — ต้องระบุเหตุผล · ใบที่หักสต็อกไปแล้วยกเลิกไม่ได้')}
                           style={{ padding: '7px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: 'rgba(148,163,184,0.12)', color: 'var(--muted)', border: '1px solid rgba(148,163,184,0.35)', fontFamily: 'var(--font-body)' }}>
                           <Icon glyph="🚫" size="1em" />
-                        </button>
+                        </BusyButton>
                       )}
                       {canAdd && o.source === 'manual' && o.status === 'pending' && (
                         <button className="tbtn" onClick={() => deleteManualOrder(o)}
@@ -1083,11 +1084,11 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                           </div>
                         )}
                         {nx && (
-                          <button onClick={() => advance(o)} disabled={busy === o.id}
+                          <BusyButton bare onClick={() => advance(o)} disabled={busy === o.id}
                             title={nx.terminal ? tr('เฟสท้ายสุดที่ตั้งไว้ = จบงาน (ปิดรอบส่งเลย ไม่มีขั้นถัดไป)') : undefined}
                             style={storeBtn('primary', { width: '100%' })}>
-                            {busy === o.id ? '...' : tr(nx.label)}
-                          </button>
+                            {tr(nx.label)}
+                          </BusyButton>
                         )}
                       </div>
                     ) : null}
@@ -1258,16 +1259,16 @@ function WorkflowSection({ canEdit }) {
                 </td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                   {canEdit && draft[r.id] && (
-                    <button className="tbtn" onClick={() => save(r)} disabled={busy === r.id}
+                    <BusyButton bare className="tbtn" onClick={() => save(r)} disabled={busy === r.id}
                       style={{ padding: '5px 14px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 11, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', marginRight: 6 }}>
-                      {busy === r.id ? '...' : tr('บันทึก')}
-                    </button>
+                      {tr('บันทึก')}
+                    </BusyButton>
                   )}
                   {canEdit && (
-                    <button className="tbtn" onClick={() => remove(r)} disabled={busy === r.id}
+                    <BusyButton bare className="tbtn" onClick={() => remove(r)} disabled={busy === r.id}
                       style={{ padding: '5px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                       {tr('ลบ')}
-                    </button>
+                    </BusyButton>
                   )}
                 </td>
               </tr>
@@ -1383,16 +1384,16 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
                 <td style={cell}>{canEdit ? <input value={val(r, 'note')} onChange={e => setVal(r, 'note', e.target.value)} style={edSt} /> : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{r.note || ''}</span>}</td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                   {canEdit && draft[r.code] && (
-                    <button className="tbtn" onClick={() => save(r.code)} disabled={busy === r.code}
+                    <BusyButton bare className="tbtn" onClick={() => save(r.code)} disabled={busy === r.code}
                       style={{ padding: '5px 14px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 11, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', marginRight: 6 }}>
-                      {busy === r.code ? '...' : tr('บันทึก')}
-                    </button>
+                      {tr('บันทึก')}
+                    </BusyButton>
                   )}
                   {canEdit && (
-                    <button className="tbtn" onClick={() => removeCode(r)} disabled={busy === r.code}
+                    <BusyButton bare className="tbtn" onClick={() => removeCode(r)} disabled={busy === r.code}
                       style={{ padding: '5px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                       {tr('ลบ')}
-                    </button>
+                    </BusyButton>
                   )}
                 </td>
               </tr>

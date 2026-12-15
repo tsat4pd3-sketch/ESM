@@ -35,6 +35,7 @@ import { tr } from '../utils/i18n';
 import { pmCoordinationFlow } from '../utils/stepFlow';   // 🔴 เพดาน 1000 แถว + URL ยาว (กฎเหล็ก DB ข้อ 5)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 loadDocForms(); // ทะเบียนเอกสาร — แถบเลขฟอร์มท้ายใบพิมพ์ (ตั้งที่ /doc-forms · 2026-07-30)
 
 /* ── แผนประสานงาน PM ข้ามวัน (MTN แจ้ง Production) — 2026-07-23 ──────────────
@@ -609,7 +610,7 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
           <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={busy} style={btnPri}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={btnPri}>{tr('บันทึก')}</BusyButton>
         </div>
       </div>
     </div>

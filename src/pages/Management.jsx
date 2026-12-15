@@ -51,6 +51,7 @@ import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { notifyFourMTelegram } from '../utils/fourMEngine';   // 🔗 4M ส่วนงานที่ใช้ e-Workflow = ไม่ยิง Telegram
 import { getWorkDate, getCurrentShift } from '../utils/workDate';
+import BusyButton from '../components/BusyButton';
 
 // บีบรูปก่อนอัปโหลด — ตัวจริงอยู่ src/utils/resizeImage.js (ห้ามก๊อปโค้ดบีบรูปซ้ำอีก)
 // ⚠️ ก๊อปเดิมที่นี่ **ไม่มี img.onerror** → ไฟล์ที่เบราว์เซอร์ decode ไม่ได้ (.heic จากกล้องมือถือ /
@@ -3143,7 +3144,7 @@ export default function Management() {
               />
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button disabled={isSavingDoc} onClick={async () => {
+              <BusyButton bare busy={isSavingDoc} busyLabel={tr("กำลังบันทึก...")} onClick={async () => {
                 setIsSavingDoc(true);
                 try {
                   let publicUrl = null;
@@ -3182,8 +3183,8 @@ export default function Management() {
                   setIsSavingDoc(false);
                 }
               }} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, fontWeight: 700, fontSize: 14, opacity: isSavingDoc ? 0.6 : 1, cursor: isSavingDoc ? 'not-allowed' : 'pointer' }}>
-                {isSavingDoc ? tr("กำลังบันทึก...") : tr("ส่งอนุมัติ")}
-              </button>
+                {tr("ส่งอนุมัติ")}
+              </BusyButton>
               <button onClick={() => { if (!isSavingDoc) { setPendingDocModal(null); setDocImageFile(null); setDocImagePreview(null); } }}
                 style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
                 {tr("ยกเลิก")}
@@ -3198,9 +3199,9 @@ export default function Management() {
         <Modal title={tr('บันทึก 4M Change')} sub={<>{tr('ไลน์:')} {show4MModal.lineName}</>} width={420} busy={isSaving4M}
           onClose={() => { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '' }); setReqImageFile(null); setReqImagePreview(null); }}
           footer={<>
-                <button onClick={handleSave4MLog} disabled={isSaving4M} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: 15, opacity: isSaving4M ? 0.6 : 1, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
-                  {isSaving4M ? tr('กำลังบันทึก...') : tr('บันทึก 4M Log')}
-                </button>
+                <BusyButton bare onClick={handleSave4MLog} busy={isSaving4M} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: 15, opacity: isSaving4M ? 0.6 : 1, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
+                  {tr('บันทึก 4M Log')}
+                </BusyButton>
                 <button onClick={() => { if (!isSaving4M) { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '' }); setReqImageFile(null); setReqImagePreview(null); } }}
                   style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 8, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
                   {tr("ยกเลิก")}

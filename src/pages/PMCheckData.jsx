@@ -55,6 +55,7 @@ import { AttrRow, MeasureRow, VariableRow } from './pmCheckData/CheckRows';
 import { ShimRecordSection } from './pmCheckData/ShimRecordSection';
 import { HistoryModal } from './pmCheckData/HistoryModal';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 // ✍️ B2 (02/11) — สายอนุมัติ AM ตามลำดับชั้น · B3 — ป้าย MO / เหตุผลที่ไม่เปิดใบ
 // ชิปข้อที่ยังไม่ตรวจในแถบความคืบหน้า — เกินนี้พับไว้หลังปุ่ม "+N ▾" (แถบติดบน ห้ามกินจอมือถือ)
 const CHIP_CAP = 20
@@ -1503,16 +1504,16 @@ export default function PMCheckData({ mode = 'pm' }) {
                           เดิม (06/10) "เตือน + ถามยืนยัน แล้วบันทึกค้างเป็น pending" — user เลือกให้ทุกระบบตรวจ (QA/PM/AM) บล็อกเหมือนกัน
                           · ปุ่มยังกดได้เพื่อบอกเหตุ: ขึ้นเลขข้อที่ยังไม่ตรวจ (เลขเดียวกับชิป "ยังไม่ตรวจ") + พาไปข้อแรกที่ขาด
                           · ปุ่มยังเหลือง + บอกจำนวนที่ขาด (สีตรงกับความจริง · คอมเมนต์ทีม MTN 06/10) · ด่านซ้ำใน handleSave */}
-                      <button onClick={() => {
+                      <BusyButton bare onClick={() => {
                         if (!isFormReady) { blockIncomplete(); return }
-                        handleSave()
-                      }} disabled={saving || !canRecord}
+                        return handleSave()
+                      }} busy={saving} busyLabel={tr("กำลังบันทึก...")} disabled={!canRecord}
                         style={{ ...S.saveBtn,
                           background: isFormReady ? 'var(--accent)' : 'var(--accent2)',
                           color: isFormReady ? 'var(--accent-ink)' : SAVE_WARN_INK,
                           opacity: (saving || !canRecord) ? 0.6 : 1 }}>
-                        {saving ? tr("กำลังบันทึก...") : !canRecord ? `${tr("ไม่มีสิทธิ์บันทึกผลตรวจ")} ${isAmTeam(department) ? 'AM' : 'PM'}` : isFormReady ? tr("บันทึกผลการตรวจ") : `${tr("ยังบันทึกไม่ได้ — ยังไม่ตรวจ")} ${nMissing} ${tr("จุด")}`}
-                      </button>
+                        {!canRecord ? `${tr("ไม่มีสิทธิ์บันทึกผลตรวจ")} ${isAmTeam(department) ? 'AM' : 'PM'}` : isFormReady ? tr("บันทึกผลการตรวจ") : `${tr("ยังบันทึกไม่ได้ — ยังไม่ตรวจ")} ${nMissing} ${tr("จุด")}`}
+                      </BusyButton>
                     </>
                   )}
                   </>
@@ -1714,17 +1715,17 @@ export default function PMCheckData({ mode = 'pm' }) {
                   padding: '9px 14px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
                   border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--muted)',
                 }}>{tr('กลับ')}</button>
-                <button onClick={waiveMo} disabled={moSaving || !amWaiverReasonValid(moWaiveReason)} style={{
+                <BusyButton bare onClick={waiveMo} busy={moSaving} disabled={!amWaiverReasonValid(moWaiveReason)} style={{
                   padding: '9px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
                   border: '1px solid var(--amber)', background: 'var(--amber-dim)', color: 'var(--amber)',
                   opacity: moSaving || !amWaiverReasonValid(moWaiveReason) ? 0.5 : 1,
-                }}>{tr('บันทึกเหตุผล')}</button>
+                }}>{tr('บันทึกเหตุผล')}</BusyButton>
               </>)}
               {can('mtn_repair', 'report', userRole) && !moWaiving && (
-                <button onClick={createMoFromInspection} disabled={moSaving} style={{
+                <BusyButton bare onClick={createMoFromInspection} busy={moSaving} busyLabel={tr('กำลังเปิดใบ...')} style={{
                   padding: '9px 20px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 800, cursor: 'pointer',
                   border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', opacity: moSaving ? 0.6 : 1,
-                }}>{moSaving ? tr('กำลังเปิดใบ...') : tr('เปิดใบแจ้งซ่อม')}</button>
+                }}>{tr('เปิดใบแจ้งซ่อม')}</BusyButton>
               )}
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>

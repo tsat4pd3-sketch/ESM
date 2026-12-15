@@ -55,6 +55,7 @@ import { toast } from '../components/Toast';
 
 import { tr } from '../utils/i18n';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 const card = {
   background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
   padding: 16, boxShadow: 'var(--shadow-sm)',
@@ -519,11 +520,11 @@ export default function ScanLanding() {
                       })}
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" onClick={savePpe} disabled={ppe.saving}
+                      <BusyButton bare type="button" onClick={savePpe} busy={ppe.saving} busyLabel={tr('บันทึก…')}
                         style={{ flex: 2, minHeight: 46, borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)',
                           color: 'var(--accent-ink)', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
-                        {ppe.saving ? tr('บันทึก…') : tr('บันทึกผลตรวจ PPE')}
-                      </button>
+                        {tr('บันทึกผลตรวจ PPE')}
+                      </BusyButton>
                       {/* ข้าม = ไม่เขียนอะไรเลย ⇒ ค้างเป็น "ยังไม่ได้ตรวจ" ให้หัวหน้าไปติ๊กต่อ */}
                       <button type="button" onClick={() => setPpe(p => ({ ...p, done: 'skipped' }))} disabled={ppe.saving}
                         style={{ flex: 1, minHeight: 46, borderRadius: 'var(--r-md)', border: '1px solid var(--border)',

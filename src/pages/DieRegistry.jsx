@@ -43,6 +43,7 @@ import { RegStat, RegStatRow, RegTable, regTh, regTd, regIconBtn } from '../comp
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 /* ═══════════════════════════════════════════════════════════════
    ทะเบียนแม่พิมพ์ & DIE MAINTENANCE — /die-registry
 
@@ -188,10 +189,10 @@ function SetPairNote({ set, products, role, onDone, prodLines = [] }) {
     <div style={{ marginTop: 4, fontSize: 11, color }}>
       {r.state === 'mismatch' ? '⚠️ ' : <><Icon glyph="ℹ️" size="1em" /></>}{msg}
       {canPair ? (
-        <button type="button" className="pg-btn sm" onClick={setPair} disabled={busy}
+        <BusyButton type="button" size="sm" onClick={setPair} busy={busy} busyLabel={tr('กำลังตั้ง…')}
           style={{ marginLeft: 6 }}>
-          {busy ? tr('กำลังตั้ง…') : r.state === 'mismatch' ? tr('ตั้งคู่ใหม่เป็น ') + b : tr('ตั้งคู่ให้เลย')}
-        </button>
+          {r.state === 'mismatch' ? tr('ตั้งคู่ใหม่เป็น ') + b : tr('ตั้งคู่ให้เลย')}
+        </BusyButton>
       ) : (
         <span style={{ color: 'var(--muted)' }}> {tr('· บัญชีคุณไม่มีสิทธิ์แก้ทะเบียนสินค้า ตั้งคู่ที่ /products')}</span>
       )}
@@ -676,9 +677,9 @@ export default function DieRegistry() {
         <span className="spacer" />
         <span className="filter-count">{tr('แสดง')} {rows.length} {tr('ชุด')}</span>
         {/* 📥 Excel ให้ทีม DIE เอาไปไล่ข้อมูล (05/11 · คำสั่ง user) — ทั้งหมดในขอบเขต ไม่ตามตัวกรอง (worklist ต้องครบ) */}
-        <button type="button" className="pg-btn" onClick={exportExcel} disabled={exporting} title={tr('แม่พิมพ์ราย OP + ชุด ทั้งหมดในขอบเขตของคุณ — ช่องว่าง = ยังไม่ได้กรอก')}>
-          {exporting ? tr('กำลังสร้างไฟล์…') : tr('ส่งออก Excel')}
-        </button>
+        <BusyButton type="button" onClick={exportExcel} busy={exporting} busyLabel={tr('กำลังสร้างไฟล์…')} title={tr('แม่พิมพ์ราย OP + ชุด ทั้งหมดในขอบเขตของคุณ — ช่องว่าง = ยังไม่ได้กรอก')}>
+          {tr('ส่งออก Excel')}
+        </BusyButton>
         {canEdit && (
           <button type="button" className="pg-btn primary" onClick={() => setEditSet({ ...emptySet, line_name: filterLine || '' })}>
             {tr('+ เพิ่มชุด')}
@@ -884,7 +885,7 @@ export default function DieRegistry() {
                           </select>
                           <input style={{ ...inputStyle, width: 90 }} type="number" step="10" placeholder={tr('OP ในชุดนี้')}
                             value={addShare.opSeq} onChange={e => setAddShare(a => ({ ...a, opSeq: e.target.value }))} />
-                          <button style={{ ...saveBtnStyle, padding: '6px 12px' }} disabled={saving} onClick={() => saveShare(s)}>{tr('บันทึก')}</button>
+                          <BusyButton bare style={{ ...saveBtnStyle, padding: '6px 12px' }} disabled={saving} onClick={() => saveShare(s)}>{tr('บันทึก')}</BusyButton>
                           <button style={{ ...cancelBtnStyle, padding: '6px 12px' }} onClick={() => setAddShare(null)}>{tr('ยกเลิก')}</button>
                         </div>
                       ) : (
@@ -1054,7 +1055,7 @@ export default function DieRegistry() {
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
             <button style={cancelBtnStyle} onClick={() => setEditSet(null)}>{tr('ยกเลิก')}</button>
-            <button style={saveBtnStyle} disabled={saving} onClick={saveSet}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+            <BusyButton bare style={saveBtnStyle} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={saveSet}>{tr('บันทึก')}</BusyButton>
           </div>
         </Modal>
       )}
@@ -1164,7 +1165,7 @@ export default function DieRegistry() {
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
             <button style={cancelBtnStyle} onClick={() => setEditDie(null)}>{tr('ยกเลิก')}</button>
-            <button style={saveBtnStyle} disabled={saving} onClick={saveDie}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+            <BusyButton bare style={saveBtnStyle} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={saveDie}>{tr('บันทึก')}</BusyButton>
           </div>
         </Modal>
       )}

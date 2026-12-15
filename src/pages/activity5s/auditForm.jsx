@@ -27,6 +27,7 @@ import { auditPrefix, auditWindow, dueByNextPlan, issueState, nextAuditNo, planE
 import { ISSUE_COLS, IssueModal, StateChip, useIssueRights } from './issues5s';
 import { getWorkDate } from '../../utils/workDate';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
@@ -274,8 +275,8 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
             </div>
             <span style={{ display: 'flex', gap: 8 }}>
               <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-              <button className="pg-btn primary" onClick={save} disabled={busy || blockers.length > 0}
-                title={blockers.length ? blockers.join(' · ') : undefined}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกผลตรวจ')}</button>
+              <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={blockers.length > 0}
+                title={blockers.length ? blockers.join(' · ') : undefined}>{tr('บันทึกผลตรวจ')}</BusyButton>
             </span>
           </div>
         </div>

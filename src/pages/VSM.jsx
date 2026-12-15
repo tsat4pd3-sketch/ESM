@@ -47,6 +47,7 @@ import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบาย
 import { directSheetRows } from '../utils/bomTree';   // 🌳 ลูกตรงแบบ SAP (19/11)
 import { getWorkDate } from '../utils/workDate';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 const monthKeyNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const monthBounds = mk => {
@@ -530,13 +531,13 @@ export default function VSM({ embedTab = null } = {}) {
         </select>
         <span className="spacer" />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button onClick={() => generate(false)} disabled={!matNo || busy} style={btn('var(--accent)', { opacity: (!matNo || busy) ? 0.5 : 1 })}>
-            {busy ? tr('กำลังดึง…') : tr('สร้างร่างจากข้อมูลจริง')}
-          </button>
+          <BusyButton bare onClick={() => generate(false)} busyLabel={tr('กำลังดึง…')} disabled={!matNo || busy} style={btn('var(--accent)', { opacity: (!matNo || busy) ? 0.5 : 1 })}>
+            {tr('สร้างร่างจากข้อมูลจริง')}
+          </BusyButton>
           {model && rawRef && (
-            <button onClick={() => generate(true)} disabled={busy} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('ดึงข้อมูลใหม่')}</button>
+            <BusyButton bare onClick={() => generate(true)} disabled={busy} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('ดึงข้อมูลใหม่')}</BusyButton>
           )}
-          {model && canManage && <button onClick={save} disabled={busy} style={btn('var(--blue)', { color: '#fff' })}>{tr('บันทึก')}</button>}
+          {model && canManage && <BusyButton bare onClick={save} disabled={busy} style={btn('var(--blue)', { color: '#fff' })}>{tr('บันทึก')}</BusyButton>}
           {model && <button onClick={() => doPrint('a3')} style={btn('var(--amber)')}>A3 Report (Toyota)</button>}
           {model && <button onClick={() => doPrint('sheet')} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('ใบ VSM')}</button>}
           {model && <button onClick={() => setShowA3(v => !v)} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('เนื้อหา A3')}</button>}

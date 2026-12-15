@@ -28,6 +28,7 @@ import {
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from '../components/BusyButton';
 /* ══ 🔁 ตั้งค่าจอวนหน้า — /display-rotation ══════════════════════════════════════════
    2026-10-09 · คำสั่ง user: "แบบมีหน้า config ได้ ว่าจอ user นี้จะเปิดอะไรวนบ้าง"
    2026-10-14 · รอบ 2 (feedback หลังติดทีวี 13 จอ):
@@ -254,10 +255,10 @@ export default function DisplayRotation() {
 
   const actions = selId && canEdit ? (
     <>
-      {plans[selId] && <button type="button" onClick={removePlan} style={btnGhost}>{tr('ลบรอบ')}</button>}
-      <button type="button" onClick={save} disabled={saving || !dirty} style={btnPrimary}>
-        {saving ? tr('กำลังบันทึก…') : dirty ? tr('บันทึก') : tr('บันทึกแล้ว')}
-      </button>
+      {plans[selId] && <BusyButton bare type="button" onClick={removePlan} style={btnGhost}>{tr('ลบรอบ')}</BusyButton>}
+      <BusyButton bare type="button" onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!dirty} style={btnPrimary}>
+        {dirty ? tr('บันทึก') : tr('บันทึกแล้ว')}
+      </BusyButton>
     </>
   ) : null;
 

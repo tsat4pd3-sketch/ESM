@@ -28,6 +28,7 @@ import { DeleteButton } from '../components/IconButton';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 function getWeekDates(refDate) {
   const d = new Date(refDate);
   const day = d.getDay();
@@ -486,11 +487,11 @@ export default function ShiftOrganize() {
       {/* Header — PageHeader เว้นที่ให้ 🔔 (fixed top-right) เอง ไม่ทับปุ่ม 💾 บันทึก */}
       <PageHeader title={tr('ตารางกะการทำงาน')} icon="🗓"
         actions={(canEdit || canEditDept) && pendingCount > 0 ? (
-          <button type="button" className="pg-btn primary"
+          <BusyButton type="button" variant="primary"
             onClick={handleSave}
-            disabled={isSaving}>
-            {isSaving ? tr("กำลังบันทึก...") : `${tr("บันทึก")} (${pendingCount} ${tr("รายการ")})`}
-          </button>
+            busy={isSaving} busyLabel={tr("กำลังบันทึก...")}>
+            {`${tr("บันทึก")} (${pendingCount} ${tr("รายการ")})`}
+          </BusyButton>
         ) : null}
         tools={[{ key: 'refresh', label: tr('รีเฟรช'), disabled: pendingCount > 0, why: tr('มีรายการแก้ไขที่ยังไม่บันทึก — บันทึกก่อนรีเฟรช (รีเฟรชจะล้างรายการที่แก้ค้าง)'), onClick: () => { fetchLines(); fetchEmployees(); fetchMergeEvents(); fetchSchedules(); fetchOverrides(); } }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */ />
 

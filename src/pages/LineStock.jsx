@@ -75,6 +75,7 @@ import { directSheetRows } from '../utils/bomTree';   // 🌳 ลูกตรง
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import EmptyState from '../components/EmptyState';
+import BusyButton from '../components/BusyButton';
 
 /* ─── LINE STOCK — Stock พาร์ทย่อยคงเหลือในแต่ละไลน์ผลิต ─────────────────
    Store จ่ายพาร์ทเข้าไลน์ → บันทึก transaction type='issue'
@@ -1190,9 +1191,9 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
 
             <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:20 }}>
               <button onClick={() => setShowForm(false)} style={{ ...btn('var(--bg2)', 'var(--text)'), border:'1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...btn(TYPE_COLOR[form.type]), opacity:saving ? 0.6 : 1 }}>
-                {saving ? '...' : tr('บันทึก')}
-              </button>
+              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btn(TYPE_COLOR[form.type]), opacity:saving ? 0.6 : 1 }}>
+                {tr('บันทึก')}
+              </BusyButton>
             </div>
           </div>
         </div>
@@ -1583,9 +1584,9 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
 
             <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:20 }}>
               <button onClick={() => setShowModal(false)} style={{ ...btn('var(--bg2)', 'var(--text)'), border:'1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...btn('#0284c7'), opacity:saving ? 0.6 : 1 }}>
-                {saving ? '...' : tr('บันทึก')}
-              </button>
+              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btn('#0284c7'), opacity:saving ? 0.6 : 1 }}>
+                {tr('บันทึก')}
+              </BusyButton>
             </div>
           </div>
         </div>
@@ -1904,9 +1905,9 @@ function InflowRulesTab({ canEdit }) {
                 placeholder={tr('— เลือกปลายทาง —')} style={{ ...inputSt, width: 240 }}
                 extraGroups={[{ label: tr("คลัง"), options: [...new Set([...WAREHOUSE_LOCATIONS, ...dests.filter(d => !lines.some(l => l.name === d))])].sort().map(n => ({ value: n })) }]} />
             </div>
-            <button onClick={addRule} disabled={saving} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), opacity: saving ? 0.6 : 1 }}>
-              {saving ? '...' : tr('บันทึก')}
-            </button>
+            <BusyButton bare onClick={addRule} busy={saving} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), opacity: saving ? 0.6 : 1 }}>
+              {tr('บันทึก')}
+            </BusyButton>
           </div>
         </div>
       )}
