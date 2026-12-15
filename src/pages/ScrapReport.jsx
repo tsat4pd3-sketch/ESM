@@ -63,6 +63,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr, getWorkDate } from '../utils/workDate';
+import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 
 /* ── date helpers (ห้าม toISOString หา work date — ดู CLAUDE.md) ── */
 const fmtD = s => s ? new Date(s + 'T00:00:00').toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: '2-digit' }) : '—';
@@ -757,6 +758,24 @@ export default function ScrapReport() {
       && !await askConfirm(tr("ปิดใบนี้โดยไม่บันทึก? — ที่กรอก/แก้ไว้จะหายทั้งหมด"))) return;
     setEditor(null);
   };
+  /* 🕳️ จอว่างของรายการใบ (UI §6.55) — ใช้ทั้งการ์ดมือถือและตาราง ห้ามแตกเป็น 2 ชุด */
+  const listEmpty = () => {
+    if (listErr) return <EmptyState kind="error" error={listErr} onRetry={loadReports} />;
+    if (reports.length > 0) return <EmptyState kind="filtered" unit="ใบ" hidden={reports.length} />;
+    if (outside) return (
+      <span style={{ color: 'var(--text2)' }}>
+        {tr("ไม่มีใบในช่วงนี้ — แต่")}<b>{tr('มีใบอยู่นอกช่วง')}</b> {tr('ล่าสุด')} <b style={{ color: 'var(--accent)' }}>{outside.latest}</b>{' '}
+        <button onClick={() => listRange.setView({ from: outside.latest, to: getWorkDate() })}
+          style={{ marginLeft: 6, marginTop: isMobile ? 6 : 0, fontSize: isMobile ? 13 : 12, fontWeight: 800, padding: isMobile ? '8px 12px' : '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
+            background: 'var(--accent-dim)', color: 'var(--accent)', border: '1px solid var(--accent)', fontFamily: 'var(--font-body)' }}>
+          {tr('ขยายช่วงไปถึงวันนั้น')}
+        </button>
+      </span>
+    );
+    if (emptyWhy === 'scope0') return <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('บัญชีนี้ไม่มีไลน์ในขอบเขต — ยังตัดรายการไม่ได้ (ให้ admin ตั้งขอบเขตที่ /add-user)')}</span>;
+    if (emptyWhy === 'unknown') return <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('ไม่มีใบในช่วงนี้ — เช็คไม่ได้ว่านอกช่วงมีใบไหม (คิวรีล่ม) ลองใหม่อีกครั้ง')}</span>;
+    return <EmptyState kind="none" noneText={tr('ไม่มีใบในช่วงนี้ (ทั้งระบบยังไม่มีใบรายงานของเสียเลย)')} />;
+  };
   const STATUS_META = { draft: { label: 'ร่าง', color: 'var(--muted)' }, submitted: { label: 'ส่งอนุมัติ', color: 'var(--amber)' }, approved: { label: 'อนุมัติแล้ว', color: 'var(--green)' } };
   /* รายการที่ผ่านตัวกรอง C4 — ไลน์เทียบชื่อตรงตัว (ตัวเลือกมาจากทะเบียนไลน์เดียวกับที่เขียนลงใบ) */
   const ql = q.trim().toLowerCase();
@@ -795,6 +814,7 @@ export default function ScrapReport() {
       <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 10 }}>
         {hasListFilter
           ? <>{tr('แสดง')} {shown.length} {tr('จาก')} {reports.length} {tr('ใบ')} · {tr('ซ่อนตามตัวกรอง')} {reports.length - shown.length} {tr('ใบ')}</>
+          : listErr ? <>— {tr('ใบในช่วงที่เลือก (อ่านไม่ได้)')}</>
           : <>{reports.length} {tr('ใบในช่วงที่เลือก')}</>}
       </div>
 
@@ -810,6 +830,8 @@ export default function ScrapReport() {
         </div>
       )}
 
+      {/* 🕳️ 15/12 จอว่าง 5 เหตุ ชุดเดียวทั้งการ์ดมือถือ/ตาราง (UI §6.55) — อ่านไม่ได้ = แถบแดง+ลองใหม่ ·
+          ตัวกรองตัดหมด = กล่องเหลือง · มีใบนอกช่วง/บัญชีไม่มีไลน์/เช็คนอกช่วงไม่ได้ = ข้อความเฉพาะของหน้านี้ · ไม่มีจริง = จาง */}
       {/* 📱 มือถือ = การ์ดต่อใบ (MOBILE-UX-STANDARD ชนิด B) — ตาราง 7 คอลัมน์ minWidth 720 บนจอ 360 ซ่อนปุ่ม ✏️ ไว้คอลัมน์สุดท้าย
           ต้องปัดตารางไปขวาถึงจะเจอ (ไม่มีอะไรบอกว่าปัดได้) ⇒ เปิดใบแก้ไม่ได้ในทางปฏิบัติ · 15/10 */}
       {isMobile ? (
@@ -834,28 +856,7 @@ export default function ScrapReport() {
               </div>
             );
           })}
-          {reports.length > 0 && shown.length === 0 && (
-            <div style={{ ...cardSt, fontSize: 13, color: 'var(--muted)' }}>{tr('ไม่มีใบตรงตัวกรอง')} — {tr('ซ่อนไว้')} {reports.length} {tr('ใบ')} · {tr('กด 🧹 บนแถบกรองเพื่อดูทั้งหมด')}</div>
-          )}
-          {reports.length === 0 && (
-            <div style={{ ...cardSt, fontSize: 13 }}>
-              {listErr ? <span style={{ color: 'var(--red)', fontWeight: 700 }}>{tr('⚠️ โหลดรายการไม่สำเร็จ:')} {listErr} — {tr("ไม่ใช่ \"ไม่มีใบ\" ให้ลองใหม่อีกครั้ง")}</span>
-                : outside ? (
-                  <span style={{ color: 'var(--text2)' }}>
-                    {tr("ไม่มีใบในช่วงนี้ — แต่")}<b>{tr('มีใบอยู่นอกช่วง')}</b> {tr('ล่าสุด')} <b style={{ color: 'var(--accent)' }}>{outside.latest}</b>{' '}
-                    <button onClick={() => listRange.setView({ from: outside.latest, to: getWorkDate() })}
-                      style={{ marginTop: 6, fontSize: 13, fontWeight: 800, padding: '8px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                        background: 'rgba(61,214,92,0.12)', color: 'var(--accent)', border: '1px solid rgba(61,214,92,0.45)', fontFamily: 'var(--font-body)' }}>
-                      {tr('ขยายช่วงไปถึงวันนั้น')}
-                    </button>
-                  </span>
-                ) : emptyWhy === 'scope0'
-                    ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('บัญชีนี้ไม่มีไลน์ในขอบเขต — ยังตัดรายการไม่ได้ (ให้ admin ตั้งขอบเขตที่ /add-user)')}</span>
-                    : emptyWhy === 'unknown'
-                      ? <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('ไม่มีใบในช่วงนี้ — เช็คไม่ได้ว่านอกช่วงมีใบไหม (คิวรีล่ม) ลองใหม่อีกครั้ง')}</span>
-                      : <span style={{ color: 'var(--muted)' }}>{tr('ไม่มีใบในช่วงนี้ (ทั้งระบบยังไม่มีใบรายงานของเสียเลย)')}</span>}
-            </div>
-          )}
+          {(shown.length === 0) && <div style={{ ...cardSt, fontSize: 13 }}>{listEmpty()}</div>}
         </div>
       ) : (
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
@@ -882,33 +883,7 @@ export default function ScrapReport() {
                 </td>
               </tr>
             ))}
-            {reports.length > 0 && shown.length === 0 && (
-              <tr><td style={{ ...tdSt, color: 'var(--muted)' }} colSpan={7}>
-                {tr('ไม่มีใบตรงตัวกรอง')} — {tr('ซ่อนไว้')} {reports.length} {tr('ใบ')} · {tr('กด 🧹 บนแถบกรองเพื่อดูทั้งหมด')}
-              </td></tr>
-            )}
-            {reports.length === 0 && (
-              <tr><td style={tdSt} colSpan={7}>
-                {listErr ? (
-                  <span style={{ color: 'var(--red)', fontWeight: 700 }}>{tr('⚠️ โหลดรายการไม่สำเร็จ:')} {listErr} — {tr("ไม่ใช่ \"ไม่มีใบ\" ให้ลองใหม่อีกครั้ง")}</span>
-                ) : outside ? (
-                  <span style={{ color: 'var(--text2)' }}>
-                    {tr("ไม่มีใบในช่วงนี้ — แต่")}<b>{tr('มีใบอยู่นอกช่วง')}</b> {tr('ล่าสุด')} <b style={{ color: 'var(--accent)' }}>{outside.latest}</b>{' '}
-                    <button onClick={() => listRange.setView({ from: outside.latest, to: getWorkDate() })}
-                      style={{ marginLeft: 6, fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                        background: 'rgba(61,214,92,0.12)', color: 'var(--accent)', border: '1px solid rgba(61,214,92,0.45)', fontFamily: 'var(--font-body)' }}>
-                      {tr('ขยายช่วงไปถึงวันนั้น')}
-                    </button>
-                  </span>
-                ) : emptyWhy === 'scope0' ? (
-                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('บัญชีนี้ไม่มีไลน์ในขอบเขต — ยังตัดรายการไม่ได้ (ให้ admin ตั้งขอบเขตที่ /add-user)')}</span>
-                ) : emptyWhy === 'unknown' ? (
-                  <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('ไม่มีใบในช่วงนี้ — เช็คไม่ได้ว่านอกช่วงมีใบไหม (คิวรีล่ม) ลองใหม่อีกครั้ง')}</span>
-                ) : (
-                  <span style={{ color: 'var(--muted)' }}>{tr('ไม่มีใบในช่วงนี้ (ทั้งระบบยังไม่มีใบรายงานของเสียเลย)')}</span>
-                )}
-              </td></tr>
-            )}
+            {shown.length === 0 && <tr><td style={tdSt} colSpan={7}>{listEmpty()}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -1356,11 +1331,14 @@ function DefectPicker({ types, value, onClose, onSave }) {
 /* นับรายการ + รวมยอด (โหลดเบาๆ ต่อแถวรายการ) */
 function ItemCount({ reportId }) {
   const [n, setN] = useState(null);
-  useEffect(() => { supabaseDR.from('scrap_report_items').select('id', { count: 'exact', head: true }).eq('report_id', reportId).then(({ count }) => setN(count || 0)); }, [reportId]);
+  /* อ่านไม่ได้ = "?" ไม่ใช่ "0 รายการ" (UI §6.55) */
+  useEffect(() => { supabaseDR.from('scrap_report_items').select('id', { count: 'exact', head: true }).eq('report_id', reportId).then(({ count, error }) => setN(error ? 'err' : (count || 0))); }, [reportId]);
+  if (n === 'err') return <span style={{ color: 'var(--red)' }} title={tr('อ่านรายการไม่สำเร็จ')}>?</span>;
   return <span>{n == null ? '…' : `${n} ${tr("รายการ")}`}</span>;
 }
 function ScrapSum({ reportId }) {
   const [s, setS] = useState(null);
-  useEffect(() => { supabaseDR.from('scrap_report_items').select('qty').eq('report_id', reportId).then(({ data }) => setS((data || []).reduce((a, x) => a + (Number(x.qty) || 0), 0))); }, [reportId]);
+  useEffect(() => { supabaseDR.from('scrap_report_items').select('qty').eq('report_id', reportId).then(({ data, error }) => setS(error ? 'err' : (data || []).reduce((a, x) => a + (Number(x.qty) || 0), 0))); }, [reportId]);
+  if (s === 'err') return <span style={{ color: 'var(--red)' }} title={tr('อ่านรายการไม่สำเร็จ')}>?</span>;
   return <span style={{ fontWeight: 700, color: s ? 'var(--red)' : undefined }}>{s == null ? '…' : s.toLocaleString()}</span>;
 }

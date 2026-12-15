@@ -79,7 +79,7 @@ import useIsMobile from '../utils/useIsMobile';
 /* วันทำงาน/กะ ของ "เวลาที่แจ้ง" — ของกลาง ห้ามเขียนกฎ 08:00/20:00 เองในหน้า */
 import { shiftOfTime, workDateOfTime, getWorkDate, addDaysStr } from '../utils/workDate';
 import { ALL, SHIFT_OPTIONS, allOf } from '../utils/filterLabels';
-import { blameEmpty, ladderSteps } from '../utils/emptyFilterBlame';
+import { blameEmpty } from '../utils/emptyFilterBlame';
 /* ป้ายถังขยะของ taxonomy — ของกลาง ห้ามเขียนสตริง "อื่นๆ" เองในหน้า (ดู unclassified.js) */
 import { isVague, UNGROUPED_LABEL } from '../utils/unclassified';
 import { suggestItemTypeFromHistory, registryItemTypeOf, pickMoItemType } from '../utils/mtnItemSuggest';
@@ -92,6 +92,7 @@ import useTabParam, { useMergeParams } from '../utils/useTabParam';
 import InfoMore from '../components/InfoMore';
 import OverflowMenu from '../components/OverflowMenu';   // ⋯ ปุ่มตายตัว ≤2 ที่เหลือเข้าเมนู (UI §6.35)
 import NoticeBar from '../components/NoticeBar';         // แถบแจ้งแถบเดียวต่อเรื่อง (UI §6.35)
+import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 import Icon, { stripIcon } from '../components/Icon';          // ตัด emoji นำหน้าป้ายที่จุดวาด (UI §6.36)
 import { toneVar, toneDim, toneLine } from '../utils/statusTone';   // สี = ความหมาย ผ่าน token (UI §6.17)
 import SearchSelect from '../components/SearchSelect';
@@ -1040,6 +1041,8 @@ const HANDOFF_CAP = 2000;
     if (shown.length || !orders.length) return null;
     return blameEmpty(orders, [...baseFilters, ...queueFilters, dateFilter]);
   }, [shown.length, orders, baseFilters, queueFilters, dateFilter]);
+  /* 🕳️ ลิสต์ว่างไม่มีตัวกรองตัด — อ่านไม่ได้ (และไม่มีของรอบก่อน) = แถบแดง ไม่ใช่ "ไม่มีรายการ" (UI §6.55 · 15/12) */
+  const listEmptyKind = ordersErr && !orders.length ? 'error' : 'none';
   /* ปุ่ม "ปลดตัวกรองนี้" — คีย์ต้องตรงกับลิสต์ตัวกรองด้านบน (ตัวที่ removable:false ไม่มีปุ่ม) */
   const clearFilterBy = useCallback((key) => {
     if (key === 'status') setFStatus('all');
@@ -1258,7 +1261,7 @@ const HANDOFF_CAP = 2000;
           </FilterMore>
           <SearchInput value={fText} onChange={setFText} fields={trI18n("เลข MO / เครื่อง / ปัญหา / ชื่อผู้แจ้ง / ช่างที่รับงาน")} />
           <span className="spacer" />
-          <span className="filter-count">{shown.length} {trI18n('รายการ')}</span>
+          <span className="filter-count">{listEmptyKind === 'error' ? '—' : shown.length} {trI18n('รายการ')}</span>
           {prIgnoresDate && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{trI18n('· งาน PR แสดงทุกช่วงเวลา (ไม่ตัดตามวันที่)')}</span>}
           {fPr && openPrs.error && <span data-warn="1" style={{ fontSize: 11.5, color: 'var(--red)' }}>{trI18n('⚠ โหลดใบขอซื้อไม่สำเร็จ — ตัวกรองงาน PR อาจไม่ครบ')}</span>}
           {/* 🔴 คิวรีไม่ได้ดึงเลข PO มา = ตัดสินขั้น ③ ไม่ได้ ⇒ ใบหายจากทั้ง 3 ถังเงียบๆ (บั๊ก 18/11)
@@ -1334,44 +1337,8 @@ const HANDOFF_CAP = 2000;
         {/* 🕳️ กรองแล้วไม่เหลือใบเลย — ต้องบอกว่า "ตัวไหนตัดทิ้ง" + "ปลดแล้วได้คืนกี่ใบ"  (26/10 · คำถาม user)
             กฎความซื่อสัตย์ของจอ: "ไม่มีรายการ" เฉยๆ อ่านได้ว่า "ไม่มีงานค้าง" ทั้งที่มีงานค้างอยู่
             🔴 ปุ่มที่โผล่ = ตัวกรองที่ **ปลดตัวเดียวแล้วได้ของคืนจริง** (ตัวเลขคำนวณมา ไม่ใช่เดา) */}
-        {emptyWhy && (
-          <div style={{ fontSize: 12.5, color: 'var(--text2)', background: 'var(--amber-dim)',
-            border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '10px 13px', marginBottom: 10, lineHeight: 1.7 }}>
-            <div style={{ fontWeight: 800, color: 'var(--text)', fontSize: 13 }}>
-              {trI18n("ตัวกรองที่เลือกอยู่ตัดใบออกหมด — ไม่ได้แปลว่าไม่มีงาน")}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5, marginTop: 4 }}>
-              {ladderSteps(emptyWhy.ladder).map((r, i) => (
-                <span key={r.key || `all-${i}`} style={{ color: r.n === 0 ? 'var(--red)' : 'var(--text2)', fontWeight: r.n === 0 ? 800 : 400 }}>
-                  {i > 0 && <span style={{ color: 'var(--muted)', fontWeight: 400 }}>→ </span>}
-                  {trI18n(r.label)}{r.value ? ` "${r.value}"` : ''} <b>{r.n.toLocaleString()}</b> {trI18n("ใบ")}
-                </span>
-              ))}
-            </div>
-            {emptyWhy.culprits.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 7 }}>
-                <span style={{ color: 'var(--muted)' }}>{trI18n('ปลดตัวใดตัวหนึ่งแล้วได้ใบคืน:')}</span>
-                {emptyWhy.culprits.map(c => (c.removable ? (
-                  <button key={c.key} onClick={() => clearFilterBy(c.key)}
-                    title={`${trI18n("ปลดตัวกรอง")} "${c.label}" ${trI18n("แล้วจะเห็น")} ${c.n} ${trI18n("ใบ")}`}
-                    style={{ height: 'var(--ctl-h)', padding: '0 11px', borderRadius: 'var(--ctl-r)', fontSize: 'var(--ctl-fs)',
-                      fontWeight: 700, cursor: 'pointer', background: 'var(--bg2-surf)', color: 'var(--text)', border: '1px solid var(--border2)' }}>
-                    {trI18n(c.label)}{c.value ? `: ${c.value}` : ''} → {c.n.toLocaleString()} {trI18n('ใบ')}
-                  </button>
-                ) : (
-                  <span key={c.key} style={{ color: 'var(--muted)' }}>
-                    · {c.label} ({c.n.toLocaleString()} {trI18n("ใบ) — มาจากสิทธิ์ของคุณ ปลดเองไม่ได้")}
-                  </span>
-                )))}
-              </div>
-            )}
-            {emptyWhy.needsMulti && (
-              <div style={{ marginTop: 6, color: 'var(--muted)' }}>
-                {trI18n("ปลดตัวเดียวยังไม่พอ — กดปุ่ม")} <b>{trI18n('ล้างตัวกรอง')}</b> {trI18n("ในแถบด้านบนเพื่อเริ่มใหม่")}
-              </div>
-            )}
-          </div>
-        )}
+        {/* 15/12 — กล่องเหลืองวาดเองในหน้า → ของกลาง `<EmptyState kind="filtered">` (หน้าตา/ตรรกะเดิม · UI §6.55) */}
+        {emptyWhy && <div style={{ marginBottom: 10 }}><EmptyState kind="filtered" unit="ใบ" blame={emptyWhy} onClearFilter={clearFilterBy} /></div>}
         {/* 📋 รายการ = ตาราง 1 ใบ 1 บรรทัด (05/10 · คำสั่ง user "ข้อมูล 100+ MO แล้ว การ์ดดูยากมาก")
             สแกนตาลงทีละคอลัมน์ได้ · เดิมการ์ด 5 ใบ/แถว = เห็นแค่ ~15 ใบต่อจอ */}
         {/* 📱 มือถือ: การ์ดต่อใบในโฟลว์ปกติ — ตาราง 10 คอลัมน์ในกล่องเลื่อนสูง (100vh-170) = ปัดข้าง + เลื่อนซ้อนเลื่อน
@@ -1379,7 +1346,7 @@ const HANDOFF_CAP = 2000;
         {isMobile ? (
           <div className="mo-cards">
             {shown.map(o => <MoCard key={o.id} o={o} onOpen={() => openDetail(o)} prs={prsForLabel(o)} />)}
-            {!shown.length && <div style={{ color: 'var(--muted)', padding: 24, textAlign: 'center' }}>{trI18n('ไม่มีรายการ')}</div>}
+            {!shown.length && !emptyWhy && <EmptyState kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />}
           </div>
         ) : (
         <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 170px)' }}>
@@ -1391,7 +1358,7 @@ const HANDOFF_CAP = 2000;
             </tr></thead>
             <tbody>
               {shown.map(o => <MoRow key={o.id} o={o} onOpen={() => openDetail(o)} prs={prsForLabel(o)} />)}
-              {!shown.length && <tr><td colSpan={10} style={{ color: 'var(--muted)', padding: 24, textAlign: 'center' }}>{trI18n('ไม่มีรายการ')}</td></tr>}
+              {!shown.length && !emptyWhy && <EmptyState row cols={10} kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />}
             </tbody>
           </table>
         </div>
