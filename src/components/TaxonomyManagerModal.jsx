@@ -9,6 +9,7 @@ import { EQUIPMENT_KINDS } from '../utils/equipmentKinds'
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 // Generic CRUD modal for a small taxonomy table (code + label + color|icon).
 // Used for pm_checkpoint_categories and pm_checking_methods, but table-agnostic.
 //
@@ -199,7 +200,7 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => setEditing(null)} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-                <button onClick={save} disabled={saving} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{saving ? tr('บันทึก...') : tr('บันทึก')}</button>
+                <BusyButton bare onClick={save} busy={saving} busyLabel={tr('บันทึก...')} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
               </div>
             </div>
           )}

@@ -37,6 +37,7 @@ import { loadRoundSignoff } from '../lib/wfSignoff';
 import { printGridSheet } from '../lib/gridPrint';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const ck = (row, col) => `${row}|${col}`;
 const pad = (n) => String(n).padStart(2, '0');
@@ -415,10 +416,10 @@ export default function WfGridSheet({ defKey, lineObj, lines = [], month, filter
   /* ── หน้าตา ── */
   const glyphColor = (c) => (c ? colorOf(markOf(cfg, c.mark)?.color).css : undefined);
   const headActions = (<>
-        {canRecord && itemMode && itemAutoKeys.length > 0 && <button type="button" className="pg-btn primary" onClick={itemAutoFill} disabled={busy || !!lock}>
-          {busy ? tr('กำลังเติม…') : tr('เติมจากระบบ')}</button>}
-        {canRecord && af && <button type="button" className="pg-btn primary" onClick={autoFill} disabled={busy || !emps.length || !!lock}>
-          {busy ? tr('กำลังเติม…') : `${tr('เติมจาก')}${af.label.split(' (')[0]}`}</button>}
+        {canRecord && itemMode && itemAutoKeys.length > 0 && <BusyButton variant="primary" type="button" onClick={itemAutoFill} busyLabel={tr('กำลังเติม…')} disabled={busy || !!lock}>
+          {tr('เติมจากระบบ')}</BusyButton>}
+        {canRecord && af && <BusyButton variant="primary" type="button" onClick={autoFill} busyLabel={tr('กำลังเติม…')} disabled={busy || !emps.length || !!lock}>
+          {`${tr('เติมจาก')}${af.label.split(' (')[0]}`}</BusyButton>}
         <button type="button" className="pg-btn" onClick={doPrint} disabled={!sheet}>{tr('พิมพ์ / PDF')}</button>
       </>);
   /* embedded (แท็บใน /workflows) = หน้าแม่มีหัวเพจแล้ว ⇒ ชื่อใบ + ปุ่มเป็นแถวธรรมดา (ห้ามหัวเพจซ้อน) */

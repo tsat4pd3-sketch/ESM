@@ -36,6 +36,7 @@ import {
 } from '../utils/mktRfq';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 export const MKT_BUCKET = 'mkt-files';
 const nowIso = () => new Date().toISOString();
@@ -200,7 +201,7 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {canEdit && !isClosed(rfq.status) && latest?.status !== 'draft' && (
-            <button style={btn()} disabled={busy} onClick={request}>{latest ? `${tr("ขอประเมินใหม่ (รอบ")} ${nextAssessmentRound(assessments)})` : tr("ส่งให้ IEC ประเมิน")}</button>
+            <BusyButton bare style={btn()} disabled={busy} onClick={request}>{latest ? `${tr("ขอประเมินใหม่ (รอบ")} ${nextAssessmentRound(assessments)})` : tr("ส่งให้ IEC ประเมิน")}</BusyButton>
           )}
         </div>
       </div>
@@ -282,8 +283,8 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
 
           {missingNow.length > 0 && <div style={{ fontSize: 12, color: statusColor('warn'), marginTop: 8 }}>{tr("ส่งผลได้เมื่อครบ")}: {missingNow.join(' · ')}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-            <button style={ghost} disabled={busy} onClick={() => persist(false)}><Icon glyph="💾" size="1em" /> {tr("บันทึกร่าง")}</button>
-            <button style={btn()} disabled={busy || missingNow.length > 0} onClick={() => persist(true)}><Icon glyph="📤" size="1em" /> {tr("ส่งผลประเมินให้")} Marketing</button>
+            <BusyButton bare style={ghost} disabled={busy} onClick={() => persist(false)}><Icon glyph="💾" size="1em" /> {tr("บันทึกร่าง")}</BusyButton>
+            <BusyButton bare style={btn()} disabled={busy || missingNow.length > 0} onClick={() => persist(true)}><Icon glyph="📤" size="1em" /> {tr("ส่งผลประเมินให้")} Marketing</BusyButton>
           </div>
         </div>
       )}

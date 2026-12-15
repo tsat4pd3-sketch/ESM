@@ -16,6 +16,7 @@ import { toast } from './Toast';
 import Modal from './Modal';
 
 import { tr } from '../utils/i18n';
+import BusyButton from './BusyButton';
 const fmt = (v) => (v === null || v === undefined ? '–' : Number(v).toLocaleString());
 
 export default function StockAdjustRequestModal({ req, by, onClose }) {
@@ -62,12 +63,12 @@ export default function StockAdjustRequestModal({ req, by, onClose }) {
             style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>
             {tr('ยกเลิก')}
           </button>
-          <button type="button" onClick={submit} disabled={!canSend}
+          <BusyButton bare type="button" onClick={submit} busy={busy} busyLabel={tr('กำลังส่ง…')} disabled={!canSend}
             style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', fontWeight: 800, fontSize: 13,
               background: canSend ? 'var(--accent)' : 'var(--bg3)', color: canSend ? 'var(--accent-ink)' : 'var(--muted)',
               cursor: canSend ? 'pointer' : 'default' }}>
-            {busy ? tr('กำลังส่ง…') : tr('ส่งคำขอ (รออนุมัติ)')}
-          </button>
+            {tr('ส่งคำขอ (รออนุมัติ)')}
+          </BusyButton>
       </>}
     >
         <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.7, marginBottom: 12 }}>

@@ -34,6 +34,7 @@ import { notifyEvent } from '../utils/notifyEvent';
 
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const num = v => (v === '' || v == null ? 0 : (Number(v) || 0));
 
 const BINS = [
@@ -171,13 +172,13 @@ export default function QualityBinLinkModal({ defect, session, actorName, existi
             background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>
             {created ? tr('ปิด') : tr('ยกเลิก')}</button>
           {!created && (
-            <button onClick={save} disabled={saving || !picked.length} style={{
+            <BusyButton bare onClick={save} busy={saving} busyLabel={tr("กำลังบันทึก…")} disabled={!picked.length} style={{
               padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none',
               background: picked.length ? '#e05252' : 'var(--border2)', color: '#fff',
               fontSize: 13, fontWeight: 700, cursor: saving || !picked.length ? 'default' : 'pointer',
               opacity: saving ? 0.6 : 1 }}>
-              {saving ? tr("กำลังบันทึก…") : `${tr("ลงถัง")} (${picked.length})`}
-            </button>
+              {`${tr("ลงถัง")} (${picked.length})`}
+            </BusyButton>
           )}
       </>}
     >

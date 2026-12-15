@@ -11,6 +11,7 @@ import ReadOnlyNote from './ReadOnlyNote';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /**
  * 🔩 คิวสั่งผลิตจากสโตร์ — แผงบนหน้า Daily Report ของ "ไลน์ที่ต้องปั๊มพาร์ทลูก"
  *
@@ -337,11 +338,11 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
                     {g.pending.length > 0 && <span style={chip(LOT_META.pending.bg,   LOT_META.pending.color)}>{<><Icon glyph="🆕" size="1em" /> {tr('รอผลิต')}</>} {g.pending.length}</span>}
                     {g.producing     > 0 && <span style={chip(LOT_META.producing.bg, LOT_META.producing.color)}>{tr('กำลังผลิต')} {g.producing}</span>}
                     {canOperate && g.pending.length > 0 && (
-                      <button onClick={() => takeGroup(g)} disabled={busy === `g:${g.mat}`}
+                      <BusyButton bare onClick={() => takeGroup(g)} busy={busy === `g:${g.mat}`}
                         title={`${tr("เปลี่ยนสถานะ")} ${g.pending.length} ${tr("ล็อตเป็น \"กำลังผลิต\" — ไม่แตะสต็อก")}`}
                         style={{ background: 'rgba(14,165,233,0.15)', color: '#0ea5e9', border: '1px solid rgba(14,165,233,0.5)', borderRadius: 'var(--r-md)', padding: '5px 13px', fontSize: 11.5, fontWeight: 800, cursor: 'pointer' }}>
-                        {busy === `g:${g.mat}` ? '...' : `▶ ${tr("รับงาน")} ${g.pending.length > 1 ? `${tr("ทั้งหมด")} (${g.pending.length})` : ''}`}
-                      </button>
+                        {`▶ ${tr("รับงาน")} ${g.pending.length > 1 ? `${tr("ทั้งหมด")} (${g.pending.length})` : ''}`}
+                      </BusyButton>
                     )}
                   </div>
 
@@ -400,10 +401,10 @@ export default function StoreLotQueue({ lineName, lines = [], role }) {
                               {lot.source_prod_no ? `· FG ${lot.source_prod_no}` : tr("· ไม่ระบุ FG ต้นทาง")}
                             </span>
                             {canOperate && lot.status === 'pending' && (
-                              <button onClick={() => takeLot(lot)} disabled={busy === lot.id}
+                              <BusyButton bare onClick={() => takeLot(lot)} busy={busy === lot.id}
                                 style={{ background: 'transparent', color: '#0ea5e9', border: '1px solid rgba(14,165,233,0.5)', borderRadius: 'var(--r-md)', padding: '1px 8px', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}>
-                                {busy === lot.id ? '...' : '▶'}
-                              </button>
+                                {'▶'}
+                              </BusyButton>
                             )}
                           </div>
                         );

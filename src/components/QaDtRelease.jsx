@@ -26,6 +26,7 @@ import { toast } from './Toast';
 import SearchInput from './SearchInput';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const LIMIT = 1000;   // เพดานคิวรี (กฎเหล็กข้อ 5)
 const COLS = `id, session_id, machine_no, mat_no, description, started_at, ended_at, duration_min, carry_over, reported_by_name, ${DT_QA_COLS}, dr_downtime_types(name_th), production_sessions(line_name, shift, work_date)`;
@@ -242,11 +243,11 @@ export default function QaDtRelease() {
                 style={{ fontSize: 12, padding: '6px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', cursor: 'pointer' }}>
                 {tr('ยกเลิก')}
               </button>
-              <button onClick={save} disabled={saving || !note.trim()}
+              <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!note.trim()}
                 style={{ fontSize: 12, fontWeight: 800, padding: '6px 14px', borderRadius: 'var(--r-md)', border: 'none', color: '#fff',
                          background: note.trim() ? KIND[target.kind].color : 'var(--muted)', cursor: saving || !note.trim() ? 'not-allowed' : 'pointer' }}>
-                {saving ? tr('กำลังบันทึก…') : tr(KIND[target.kind].btn)}
-              </button>
+                {tr(KIND[target.kind].btn)}
+              </BusyButton>
             </div>
           </div>
         </div>
