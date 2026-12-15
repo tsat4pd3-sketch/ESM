@@ -21956,6 +21956,15 @@ const EN = {
   'โหลดผลตรวจ PM ไม่สำเร็จ': 'Could not load PM results',
   'โหลดผลตรวจ PM ล่าสุดไม่สำเร็จ': 'Could not load latest PM results',
   'แผน ของอุปกรณ์ที่ยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง': 'plans on equipment with no line — not on the map',
+  // ── 🤖 ผู้ช่วย AI ฟรี (15/12 · docs/modules/ai-assist.md) ──
+  'ผู้ช่วย AI (ต้นแบบ)': 'AI Assistant (prototype)',
+  'แปลคำที่ขาด (EN)': 'Translate missing (EN)',
+  'ป้ายทะเบียนที่อาจซ้ำ': 'Possible duplicate labels',
+  'AI ช่วยร่าง': 'AI draft',
+  'AI กำลังคิด…': 'AI is thinking…',
+  'ส่งอะไรออกไป': 'What is sent',
+  'ใช้ข้อความนี้': 'Use this text',
+  'ให้ AI ช่วยเดาหมวด': 'Let AI guess the category for',
 };
 
 export default EN;

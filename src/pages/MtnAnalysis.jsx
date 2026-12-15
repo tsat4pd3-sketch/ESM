@@ -28,7 +28,8 @@ import { Panel, NotEnough, Histogram, ControlChart, ScatterPlot, Fishbone, Check
 import NoticeBar from '../components/NoticeBar';
 import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 import { tr as trI18n } from '../utils/i18n';
-import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import TabBar from '../components/TabBar';
+import AiClassifyBar from '../components/AiClassifyBar';   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (โชว์อย่างเดียว · 15/12)   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
 /* ══ 🔍 วิเคราะห์ปัญหา (ซ่อมบำรุง) — QC 7 Tools แยกตามชนิดสินทรัพย์ ══════════  2026-09-22
 
@@ -397,13 +398,22 @@ export default function MtnAnalysis() {
     () => splitUnclassified(rows, { labelOf: r => r.group, textOf: r => r.causeText }),
     [rows],
   );
+  /* 🤖 ผล AI เดาหมวด (ใบ "อื่นๆ/ไม่ระบุ" ที่มีข้อความ) — อยู่ในจอนี้อย่างเดียว ไม่เขียนฐาน · ชุดข้อมูลเปลี่ยน = ล้าง */
+  const [aiCls, setAiCls] = useState(null);
+  useEffect(() => { setAiCls(null); }, [paretoSplit]);
+  const aiKeyOf = useCallback(r => `${r.from}:${r.id}`, []);
+  const aiCategories = useMemo(() => [...new Set(paretoSplit.ok.map(r => r.group).filter(Boolean))], [paretoSplit]);
   const paretoRecords = useMemo(() => [...paretoSplit.ok, ...paretoSplit.vagueWithText, ...paretoSplit.blank]
-    .map(r => ({
-      cat: r.group, value: 1, sub: r.symptom, machine: r.asset, line: r.line, team: r.team, note: r.causeText,
-      /* 🔎 ที่มาของหมวด — ใบที่ระบบเดาให้ ต้องตรวจสอบย้อนได้ว่าเดาจากคำไหน
-         (กฎความซื่อสัตย์ของจอ: เดาแล้วต้องบอกว่าเดา ห้ามกลืนเป็นข้อมูลที่คนกรอก) */
-      why: r.autoFrom ? `🔎 ${trI18n("ระบบเดาจากคำ")}: ${r.autoFrom.terms.join(' · ')}` : '👷 ช่างเลือกเอง',
-    })), [paretoSplit]);
+    .map(r => {
+      const ai = aiCls?.map.get(`${r.from}:${r.id}`);
+      return {
+        cat: ai ? ai.category : r.group, value: 1, sub: r.symptom, machine: r.asset, line: r.line, team: r.team, note: r.causeText,
+        /* 🔎 ที่มาของหมวด — ใบที่ระบบเดาให้ ต้องตรวจสอบย้อนได้ว่าเดาจากคำไหน
+           (กฎความซื่อสัตย์ของจอ: เดาแล้วต้องบอกว่าเดา ห้ามกลืนเป็นข้อมูลที่คนกรอก) */
+        why: ai ? `🤖 ${trI18n("AI เดา")}${ai.reason ? `: ${ai.reason}` : ''}`
+          : r.autoFrom ? `🔎 ${trI18n("ระบบเดาจากคำ")}: ${r.autoFrom.terms.join(' · ')}` : '👷 ช่างเลือกเอง',
+      };
+    }), [paretoSplit, aiCls]);
   const paretoNote = useMemo(() => unclassifiedNote(paretoSplit, { unit: 'ใบ' }), [paretoSplit]);
 
   /* มิติเจาะลึกของ ParetoAbcChart = **ชื่อคีย์ในแถวดิบ** (component อ่าน `r[dim.key]` เอง)
@@ -546,6 +556,8 @@ export default function MtnAnalysis() {
                   )}
                 </div>
               )}
+              <AiClassifyBar rows={paretoSplit.vagueWithText} keyOf={aiKeyOf} textOf={r => `${r.symptom || ''} ${r.causeText || ''}`}
+                categories={aiCategories} result={aiCls} onResult={setAiCls} />
               <ParetoAbcChart
                 title={`② ${trI18n("พาเรโต — ปัญหาไหนกินสัดส่วนมากที่สุด")} (${unit})`}
                 records={paretoRecords} dims={PARETO_DIMS} unit={unit}

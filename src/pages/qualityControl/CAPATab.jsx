@@ -23,6 +23,7 @@ import { tr as trI18n } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import { getWorkDate } from '../../utils/workDate';
 import { Chip, Field, Modal, STATUS_SEG, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
+import AiDraft8D from '../../components/AiDraft8D';
 
 /* ════════════════════════════════════════════════════════════════════════
    TAB 4 — CAPA / 8D
@@ -277,6 +278,8 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
                   onChange={e => setDetail(f => ({ ...f, [key]: e.target.value }))} disabled={!canRecord || detail.status === 'closed'} />
               </Field>
             ))}
+            {/* 🤖 AI ช่วยร่าง D3-D5 จาก D2 (ข้อเสนอ · คนกดใช้เอง · 15/12) — โชว์เฉพาะสิทธิ์ ai:assist */}
+            {canRecord && detail.status !== 'closed' && <AiDraft8D detail={detail} setDetail={setDetail} />}
             <Field label={trI18n('ผลตรวจติดตามประสิทธิผล (Effectiveness Verification)')}>
               <textarea rows={2} style={{ ...inputSt, resize: 'vertical' }} value={detail.effectiveness || ''}
                 onChange={e => setDetail(f => ({ ...f, effectiveness: e.target.value }))} disabled={!canManage || detail.status === 'closed'} />

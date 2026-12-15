@@ -145,6 +145,7 @@ const PermissionsManagement = lazy(() => import('./pages/PermissionsManagement')
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 // 🗄️ แผนที่ฐานข้อมูล — ตาราง/PK/FK + "หน้าไหนใช้ตารางไหน" (อ่านสดจาก pg_catalog · 2026-09-22)
 const SchemaMap = lazy(() => import('./pages/SchemaMap'));
+const AiAssist = lazy(() => import('./pages/AiAssist'));   // 🤖 ผู้ช่วย AI ฟรี (admin · 15/12) · 📄 docs/modules/ai-assist.md
 const StorageMaintenance = lazy(() => import('./pages/StorageMaintenance'));
 const QualityControl = lazy(() => import('./pages/QualityControl'));
 const QAInspectionSetup = lazy(() => import('./pages/QAInspectionSetup'));
@@ -377,6 +378,8 @@ export const NAV_ITEMS = [
   { to: '/audit-log',   icon: '📜', label: 'ประวัติการแก้ไขข้อมูล', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 🗄️ ให้คนที่เจอบัคเห็นเองว่า "ข้อมูลที่เพี้ยนอยู่ตารางไหน · ผูกกับอะไร" แล้วแจ้งได้ตรงจุด
   { to: '/schema',      icon: '🗄️', label: 'โครงสร้างฐานข้อมูล (ตาราง/คีย์)', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
+  // 🤖 ผู้ช่วย AI ฟรี (Gemini) — แปลคำที่ขาด EN · ชี้ป้ายทะเบียนที่อาจซ้ำ (15/12 · ไม่ seed = admin) · 📄 docs/modules/ai-assist.md
+  { to: '/ai-assist',   icon: '🤖', label: 'ผู้ช่วย AI (ต้นแบบ)', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   { to: '/storage-maintenance', icon: '🗜️', label: 'ดูแลพื้นที่จัดเก็บ / ค่าเน็ต', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
 ];
 
@@ -2536,6 +2539,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               } />
               <Route path="/schema" element={
                 <RoleRoute path="/schema" userRole={role}><SchemaMap /></RoleRoute>
+              } />
+              <Route path="/ai-assist" element={
+                <RoleRoute path="/ai-assist" userRole={role}><AiAssist /></RoleRoute>
               } />
               <Route path="/storage-maintenance" element={
                 <RoleRoute path="/storage-maintenance" userRole={role}><StorageMaintenance /></RoleRoute>
