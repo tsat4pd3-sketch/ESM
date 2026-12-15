@@ -19,12 +19,14 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 8. กฎ build / auto-merge / rollback เดิมใน `CLAUDE.md` §Branch & Deploy Workflow ใช้ทั้ง 2 loop
 
 ## กำลังทำอยู่
+- หลัก · เริ่ม 2026-12-15 · 📏 **ไกด์พินวัด X,Y → เฉลี่ย** (คำสั่ง user) — Variable เพิ่ม Axis `XY` (2 ช่อง X/Y · ตัดสินที่ค่าเฉลี่ย) · แตะ: `src/utils/cpReadings.js`(ใหม่) `src/pages/pmCheckData/{shared,CheckRows,JigSpinCheck,HistoryModal}.jsx` `src/pages/pmSetup/{CheckpointCard,EquipmentModal}.jsx` · DR migration `jig_checkpoints_axis_check`
 
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 
 - หลัก · เริ่ม 2026-12-11 · 🏭 **ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" ที่ทะเบียนประเภท** (คำสั่ง user) — วันนี้แยกได้แค่รายเครื่อง (`machines.equipment_kind`) ⇒ ตั้งผิดทีเดียวหลุดเข้าสูตร MTTR/MTBF/MTTA/TPM ทันที · เพิ่ม `machine_types.counts_as_machine` (DR · default true = พฤติกรรมเดิมเป๊ะ) + ด่านตอนตั้งชนิดเป็น `machine` + จอเขียนว่าตัดออกกี่ตัว · แตะ: `supabase/migrations/20261211_*` `src/utils/machineAssets.js` `src/utils/useMachines.js` `src/pages/MachineDatabase.jsx` (เฉพาะ `MachineTypeManager` + `handleSave` — **ไม่แตะ markup ของ `<Modal>`**) · ⚠️ ทักไว้ใน §ต้องคุยกัน ถึง loop ที่จอง `<Modal>` กลาง
 
+- หลัก · เริ่ม 2026-12-15 · 📮 **ใบเคลมลูกค้า: ช่องวันผลิต + เลขใบผลิตที่ลูกค้าอ้าง** (คำสั่ง user · สอบกลับชี้ได้ว่าเคลมตรงวัน/ใบไหน) · แตะ: migration Main `qa_customer_claims` (+2 คอลัมน์ nullable) `src/components/QaClaims.jsx` (ฟอร์ม) `src/utils/askBot.js` `src/lib/askBotQuery.js` เทส askBot `docs/modules/askbot.md` `docs/modules/closed-loop-8d-pfmea.md`
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก · เริ่ม 2026-12-11 · นำเข้า Monthly report: ชีท PL Summary (ยอดทั้งโรงงาน) ห้ามเขียน DL/OH/RM ทับหน่วยย่อย (PD3) · แตะ: `src/utils/kpiBaseImport.js` · `src/components/KpiBaseImportModal.jsx` · `src/utils/__tests__/kpiBaseImport.test.mjs` · `docs/modules/obeya-kpi-board.md`
 - หลัก · เริ่ม 2026-12-10 11:35 · **แตก `AddUser.jsx` เป็นโฟลเดอร์ย่อย** (ย้ายโค้ดล้วน พฤติกรรมไม่เปลี่ยน · ต่อจาก EventLog/AdoptionOutlook) · แตะ: `src/pages/AddUser.jsx` `src/pages/addUser/**`(ใหม่) `src/utils/__tests__/regressionGuards.test.mjs`(SPLIT_PAGES) `src/utils/__tests__/fixtures/colorBaseline.json` `docs/modules/file-structure.md` · 🙏 งานกวาด emoji ข้ามไฟล์นี้ไว้ก่อน
