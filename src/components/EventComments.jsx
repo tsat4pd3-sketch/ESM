@@ -5,6 +5,7 @@ import { toast } from './Toast';
 import { fmtDateTime } from '../utils/dateFormat';
 
 import { tr } from '../utils/i18n';
+import BusyButton from './BusyButton';
 /* ── EventComments — คอมเมนต์ + 🔔 mention ใต้เหตุการณ์ (นำร่อง 2026-07-16) ─────────
    ก้าวแรกของการสื่อสารในระบบแทน chat แยก: คุยกันใต้ใบงานจริง ประวัติติดใบ
    ใช้: <EventComments refKind="mtn_order" refId={o.id} contextLabel={`ใบซ่อม ${o.mo_no}`} />
@@ -179,10 +180,10 @@ export default function EventComments({ refKind, refId, contextLabel = 'รา�
               placeholder={tr('พิมพ์คอมเมนต์... (Ctrl+Enter เพื่อส่ง)')}
               onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) post(); }}
               style={{ flex: 1, fontSize: 13, resize: 'vertical', minHeight: 40, width: 'auto' }} />
-            <button className="tbtn" onClick={post} disabled={posting || !body.trim()}
+            <BusyButton bare className="tbtn" onClick={post} disabled={!body.trim()} busy={posting}
               style={{ padding: '9px 16px', borderRadius: 'var(--r-md)', border: 'none', cursor: posting || !body.trim() ? 'default' : 'pointer', background: body.trim() ? 'var(--accent)' : 'var(--border2)', color: body.trim() ? 'var(--accent-ink)' : 'var(--muted)', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>
-              {posting ? '...' : tr('ส่ง')}
-            </button>
+              {tr('ส่ง')}
+            </BusyButton>
           </div>
         </>
       )}

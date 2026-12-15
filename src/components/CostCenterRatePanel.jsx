@@ -17,6 +17,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as todayStr } from '../utils/workDate';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ 💰 Activity Rate ต่อ Cost Center — แผงใน /org-setup (2026-08-11) ═══
    rate ที่บัญชีคำนวณ ต่อ cost center (ก้อนตาม RATE_COMPONENTS) — ใช้แปลงผล Improvement เป็น cost saving
    ลิสต์ cost center = union จากผังองค์กร (org_nodes.cost_center) + ไลน์ผลิต (production_lines.cost_center)
@@ -288,9 +289,9 @@ export default function CostCenterRatePanel({ nodes, lines }) {
             width={560}
             footer={<>
                   <button onClick={() => setForm(null)} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-                  <button onClick={handleSave} disabled={saving} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
-                    {saving ? tr('กำลังบันทึก...') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
-                  </button>
+                  <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+                    <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>
+                  </BusyButton>
             </>}
           >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

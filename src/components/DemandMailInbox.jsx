@@ -7,6 +7,7 @@ import { mailsMissingFiles } from '../utils/mailInbox';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ─── 📬 ไฟล์จากเมลรอนำเข้า (2026-09-30) ─────────────────────────────────────
    แถวในคิว `demand_mail_inbox` (DR) เกิดจากสคริปต์ Outlook บนเครื่อง user
    (tools/outlook-mail-ingest) → Edge Function `ingest-demand-mail`
@@ -150,17 +151,17 @@ export default function DemandMailInbox({ refreshKey, onOpen, fullName }) {
             {newer && <span style={{ fontSize: 12, color: 'var(--accent2)', fontWeight: 700 }}
               title={tr('ไฟล์ 862/830 ฉบับใหม่แทนที่ฉบับเก่าทั้งช่วง — นำเข้าฉบับเก่าทีหลังจะดึงยอดถอยหลัง')}>⚠ {newer} {tr('— ควรกดข้าม')}</span>}
             {stale && <span style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>{tr('ค้าง')} {Math.floor(ageH)} {tr('ชม.')}</span>}
-            <button type="button" disabled={busy === r.id} onClick={async () => {
+            <BusyButton bare type="button" busy={busy === r.id} busyLabel={tr("กำลังเปิด…")} onClick={async () => {
               if (newer && !await askConfirm(`${r.file_name}: ${newer}\n${tr("นำเข้าฉบับเก่าจะแทนที่ข้อมูลที่ใหม่กว่า — ยืนยันเปิด")}?`)) return;
-              open(r);
+              return open(r);
             }}
               style={{ fontSize: 12, fontWeight: 700, padding: '6px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                 background: 'var(--accent)', color: 'var(--accent-ink)', border: '1px solid var(--accent)' }}>
-              {busy === r.id ? tr("กำลังเปิด…") : <><Icon glyph="📥" size="1em" /> {tr("เปิดเพื่อนำเข้า")}</>}
-            </button>
-            <button type="button" onClick={() => skip(r)}
+              {<><Icon glyph="📥" size="1em" /> {tr("เปิดเพื่อนำเข้า")}</>}
+            </BusyButton>
+            <BusyButton bare type="button" onClick={() => skip(r)}
               style={{ fontSize: 12, padding: '6px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                background: 'var(--bg2-surf)', color: 'var(--text2)', border: '1px solid var(--border)' }}>{tr('ข้าม')}</button>
+                background: 'var(--bg2-surf)', color: 'var(--text2)', border: '1px solid var(--border)' }}>{tr('ข้าม')}</BusyButton>
           </div>
         );
       })}

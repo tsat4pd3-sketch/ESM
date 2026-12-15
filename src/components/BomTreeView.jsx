@@ -3,6 +3,7 @@ import { explodeBom, checkBomFlow, uomLabel, itemNoLabel, slocLabel, sheetChildD
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ 🌳 BOM หลายชั้น — เทียบเคียงจอ SAP "Display Multilevel BOM" (CS12) ══════════
    user ส่งภาพจอ SAP มาให้ศึกษา 2026-09-02 แล้วสั่งยกระดับ feature BOM
 
@@ -117,12 +118,12 @@ export default function BomTreeView({ rootMat, rootName, bomOf, sheetFor, ownShe
             {tr("ระบบ")}<b>{tr('ไม่ลบให้เอง')}</b> — {tr("ลบแถวชั้น 1 ออก = เหลือเส้นทางเดียว (ต่อโซ่ ตรงของจริง) · คงไว้ = ยอมรับว่ายอดชั้น 1 นับรวมของที่อยู่ข้างในแล้ว")}
           </div>
           {delRows.length > 0 && (
-            <button onClick={() => doDelete(delRows)} disabled={busy}
+            <BusyButton bare onClick={() => doDelete(delRows)} disabled={busy}
               style={{ marginTop: 7, fontSize: 11.5, fontWeight: 800, padding: '6px 13px', borderRadius: 'var(--r-md)',
                 cursor: busy ? 'wait' : 'pointer', background: 'rgba(239,68,68,0.15)', color: TONE.crit,
                 border: `1px solid ${TONE.crit}`, fontFamily: 'var(--font-body)' }}>
               <Icon glyph="🧹" size="1em" /> {tr("ลบแถวชั้น 1 ที่นับซ้ำทั้งหมด")} ({delRows.length} {tr("รายการ")})
-            </button>
+            </BusyButton>
           )}
           {onDeleteDupes && delRows.length < dupCount && (
             <div style={{ marginTop: 5, fontSize: 11, color: TONE.warn }}>
@@ -236,12 +237,12 @@ export default function BomTreeView({ rootMat, rootName, bomOf, sheetFor, ownShe
                         display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         🔴 {tr("นับซ้ำ — ตัวนี้อยู่ชั้นลึกอยู่แล้ว")}
                         {onDeleteDupes && r.id && (
-                          <button onClick={() => doDelete([r])} disabled={busy} title={tr('ลบแถวชั้น 1 นี้ทิ้ง')}
+                          <BusyButton bare onClick={() => doDelete([r])} disabled={busy} title={tr('ลบแถวชั้น 1 นี้ทิ้ง')}
                             style={{ fontSize: 11, fontWeight: 800, padding: '1px 7px', borderRadius: 'var(--r-md)',
                               cursor: busy ? 'wait' : 'pointer', background: 'rgba(239,68,68,0.15)',
                               color: TONE.crit, border: `1px solid ${TONE.crit}`, fontFamily: 'var(--font-body)' }}>
                             <Icon glyph="🗑" size="1em" /> {tr("ลบแถวนี้")}
-                          </button>
+                          </BusyButton>
                         )}
                       </div>
                     )}

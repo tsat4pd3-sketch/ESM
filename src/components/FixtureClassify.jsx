@@ -12,6 +12,7 @@ import { ALL } from '../utils/filterLabels';
 import { tr } from '../utils/i18n';
 import LineSelect from './LineSelect'; // dropdown ไลน์ = <LineSelect> เท่านั้น (single-source audit 2026-09-07)
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from './BusyButton';
 
 /* ═══════════════════════════════════════════════════════════════
    ⚙️ จัดชนิดอุปกรณ์เป็นชุด — เฟส 0 ของโมดูล Fixture Shim
@@ -202,12 +203,12 @@ export default function FixtureClassify({ machines, mapKeys, canEdit,
                 {locked ? '' : ''}{tr(k.label)}</option>;
             })}
           </select>
-          <button onClick={save} disabled={!picked.size || saving}
+          <BusyButton bare onClick={save} disabled={!picked.size} busy={saving} busyLabel={tr("กำลังบันทึก…")}
                   style={{ background: picked.size ? '#16a34a' : 'var(--bg2)', color: picked.size ? '#fff' : 'var(--muted)',
                            border: 'none', borderRadius: 'var(--r-md)', padding: '8px 18px', fontSize: 13, fontWeight: 700,
                            cursor: picked.size && !saving ? 'pointer' : 'not-allowed' }}>
-            {saving ? tr("กำลังบันทึก…") : `${tr("บันทึก")} ${picked.size} ${tr("รายการ")}`}
-          </button>
+            {`${tr("บันทึก")} ${picked.size} ${tr("รายการ")}`}
+          </BusyButton>
         </div>
       )}
     </div>

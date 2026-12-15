@@ -33,6 +33,7 @@ import LineSelect from './LineSelect';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const inputSt = {
   width: '100%', padding: '8px 11px', borderRadius: 8, border: '1px solid var(--border)',
   background: 'var(--bg2)', color: 'var(--text)', fontSize: 13, fontFamily: 'var(--font-body)',
@@ -239,9 +240,9 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
                       <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                         <button onClick={() => setForm({ id: r.id, code: r.code || '', name: r.name || '', line_names: Array.isArray(r.line_names) ? r.line_names : [lineName], note: r.note || '', is_active: r.is_active !== false })}
                           style={btnSt('var(--bg3)', 'var(--text)', 'var(--border2)')}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้')}</>}</button>
-                        <button onClick={() => toggleActive(r)} style={btnSt('transparent', off ? '#22c55e' : '#f59e0b', off ? 'rgba(34,197,94,0.5)' : 'rgba(245,158,11,0.5)')}>
+                        <BusyButton bare onClick={() => toggleActive(r)} style={btnSt('transparent', off ? '#22c55e' : '#f59e0b', off ? 'rgba(34,197,94,0.5)' : 'rgba(245,158,11,0.5)')}>
                           {off ? tr('▶ เปิดใช้งาน') : tr('⏸ ปิดใช้งาน')}
-                        </button>
+                        </BusyButton>
                       </div>
                     )}
                   </div>
@@ -305,7 +306,7 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
               </label>
               <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
                 <button onClick={() => setForm(null)} disabled={saving} style={btnSt('transparent', 'var(--muted)', 'var(--border2)')}>{tr('ยกเลิก')}</button>
-                <button onClick={save} disabled={saving} style={btnSt('var(--accent)', 'var(--accent-ink)')}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
+                <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={btnSt('var(--accent)', 'var(--accent-ink)')}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</BusyButton>
               </div>
             </div>
           )}

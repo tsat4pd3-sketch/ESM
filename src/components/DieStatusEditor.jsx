@@ -4,6 +4,7 @@ import { DIE_STATUSES, dieStatusMeta, saveDieStatus, MIGRATION_HINT } from '../u
 
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ DieStatusEditor — ตัวเปลี่ยนสถานะแม่พิมพ์ (ใช้ร่วมแท็บ 🗺️ ผังจัดเก็บ + 📊 สถานะ) ═══
    สถานะ manual เท่านั้น — สถานะ "มีใบซ่อมค้าง" derive จาก MO เสมอ ไม่ให้คนตั้งเองที่นี่
    (die = แถว machines พร้อม .ext) · เขียนสำเร็จแล้วเรียก onSaved(patch) ให้หน้าแม่ update state */
@@ -74,11 +75,11 @@ export default function DieStatusEditor({ die, canEdit, fullName, ready, onSaved
         </div>
       )}
       {dirty && (
-        <button onClick={save} disabled={saving} style={{
+        <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={{
           background: '#16a34a', color: '#fff', border: 'none', borderRadius: 'var(--r-md)',
           padding: '7px 14px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', justifySelf: 'start',
           opacity: saving ? 0.6 : 1,
-        }}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึกสถานะ')}</>}</button>
+        }}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึกสถานะ')}</>}</BusyButton>
       )}
     </div>
   );

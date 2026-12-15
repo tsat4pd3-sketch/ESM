@@ -14,6 +14,7 @@ import { usePerms } from '../utils/usePerms';
 
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /*
   💬 กล่องรับ feedback จากผู้ใช้หน้างาน (2026-08-14 · คำขอ user)
   เดิม feedback วิ่งผ่าน LINE → ตกหล่น ค้นย้อนไม่ได้ ไม่รู้ว่าเรื่องไหนแก้แล้ว
@@ -369,11 +370,12 @@ export default function FeedbackModal({ onClose }) {
                 <br />{tr("ไม่ต้องพิมพ์ว่าอยู่หน้าไหน · รูปถูกบีบก่อนส่งให้เอง (ตัวหนังสือในรูปยังอ่านออก")})
               </div>
 
-              <button onClick={send} disabled={saving || !msg.trim()}
+              <BusyButton bare onClick={send} disabled={!msg.trim()} busy={saving}
+                busyLabel={shots.length ? `${tr("กำลังอัปรูป")} ${shots.length} ${tr("รูป...")}` : tr("กำลังส่ง...")}
                 style={{ marginTop: 14, width: '100%', padding: '10px 0', borderRadius: 'var(--r-md)', border: 'none', cursor: (saving || !msg.trim()) ? 'default' : 'pointer',
                   background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, fontSize: 14, opacity: (saving || !msg.trim()) ? 0.5 : 1 }}>
-                {saving ? (shots.length ? `${tr("กำลังอัปรูป")} ${shots.length} ${tr("รูป...")}` : tr("กำลังส่ง...")) : <><Icon glyph="📨" size="1em" /> {tr("ส่งให้ทีมงาน")}</>}
-              </button>
+                {<><Icon glyph="📨" size="1em" /> {tr("ส่งให้ทีมงาน")}</>}
+              </BusyButton>
             </>
           ) : (
             <>
@@ -433,23 +435,23 @@ export default function FeedbackModal({ onClose }) {
                             placeholder={tr('ตอบผู้แจ้ง (เขาจะเห็นในกล่องนี้ + เด้งกระดิ่งให้)')}
                             style={{ width: '100%', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--ctl-r)',
                               padding: '6px 8px', color: 'var(--text)', fontSize: 12, fontFamily: 'inherit', resize: 'vertical' }} />
-                          <button onClick={() => saveNote(r)} disabled={savingNote === r.id || !(noteDraft[r.id] ?? r.admin_note ?? '').trim()}
+                          <BusyButton bare onClick={() => saveNote(r)} disabled={!(noteDraft[r.id] ?? r.admin_note ?? '').trim()} busy={savingNote === r.id} busyLabel={tr('กำลังส่ง...')}
                             style={{ marginTop: 4, fontSize: 11, fontWeight: 700, padding: '4px 12px', borderRadius: 'var(--r-md)', border: 'none',
                               background: 'var(--accent)', color: 'var(--accent-ink)',
                               cursor: savingNote === r.id ? 'default' : 'pointer', opacity: savingNote === r.id ? 0.5 : 1 }}>
-                            {savingNote === r.id ? tr('กำลังส่ง...') : <><Icon glyph="📨" size="1em" /> {tr('ส่งคำตอบให้ผู้แจ้ง')}</>}
-                          </button>
+                            {<><Icon glyph="📨" size="1em" /> {tr('ส่งคำตอบให้ผู้แจ้ง')}</>}
+                          </BusyButton>
                         </div>
                       )}
                       {canManage && (
                         <div style={{ display: 'flex', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
                           {Object.entries(STATUS).map(([key, s]) => (
-                            <button key={key} onClick={() => setStatus(r, key)} disabled={r.status === key}
+                            <BusyButton bare key={key} onClick={() => setStatus(r, key)} disabled={r.status === key}
                               style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: r.status === key ? 'default' : 'pointer',
                                 border: `1px solid ${r.status === key ? s.color : 'var(--border)'}`,
                                 background: r.status === key ? `${s.color}22` : 'transparent', color: r.status === key ? s.color : 'var(--text2)' }}>
                               {tr(s.label)}
-                            </button>
+                            </BusyButton>
                           ))}
                         </div>
                       )}

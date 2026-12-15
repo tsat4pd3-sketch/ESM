@@ -55,6 +55,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { monthsShort, MONTHS_SHORT_TH } from '../utils/dateFormat';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ 📑 KPI รายเดือน (เฟส 1 · 2026-08-24 — เฟส 2 กรอกมือ + Excel 3 ชีท + drill-down · คำสั่ง user) ═══
    แทน "แพ็คกระดาษรายเดือน" ที่ปริ้นเซ็นกัน (Internal Defect Report ราย section + OEE รายเดือน)
    ซึ่งเป็นหลักฐานเบื้องหลังฟอร์ม KPI Monitoring FM-HRM-6-024
@@ -1791,7 +1792,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                       <span style={{ color: 'var(--text)' }}>{defName(d2)}</span>
                       <span style={{ fontSize: 11, color: 'var(--muted)' }}>{perspectiveLabel(d2.category)} · {isPlant(sc) ? tr("ทั้งโรงงาน") : org.labelOf(sc.kind, sc.value)}{d2.source && d2.source !== 'manual' ? ` · ${d2.source}` : ''}</span>
                       {canManage && (
-                        <button onClick={() => restoreDef(d2)} style={{ ...btnSt, padding: '2px 8px', fontSize: 11.5 }} title={tr('เปิดใช้งานแถวเดิมคืน — ค่าที่เคยกรอกไว้กลับมาด้วย')}>{tr('↩ เปิดคืน')}</button>
+                        <BusyButton bare onClick={() => restoreDef(d2)} style={{ ...btnSt, padding: '2px 8px', fontSize: 11.5 }} title={tr('เปิดใช้งานแถวเดิมคืน — ค่าที่เคยกรอกไว้กลับมาด้วย')}>{tr('↩ เปิดคืน')}</BusyButton>
                       )}
                     </div>
                   );
@@ -2005,7 +2006,7 @@ function AutoTargetModal({ row, def, year, scopeText, deep, onClose, onSave }) {
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
           <button onClick={close} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <button onClick={() => onSave(f)} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}>{tr('บันทึก')}</button>
+          <BusyButton bare onClick={() => onSave(f)} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}>{tr('บันทึก')}</BusyButton>
         </div>
       </div>
     </div>
@@ -2191,10 +2192,10 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
                     </td>
                     {canManage && (
                       <td style={{ ...td, whiteSpace: 'nowrap', textAlign: 'right' }}>
-                        <button disabled={busy === r.id} onClick={() => rename(r)} title={tr('เปลี่ยนชื่อ (มีผลทุกปี)')}
-                          style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>
-                        <button disabled={busy === r.id} onClick={() => toggle(r)} title={r.is_active ? tr('ปิดใช้งาน') : tr('เปิดใช้งานคืน')}
-                          style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}>{r.is_active ? <><Icon glyph="🗑" size="1em" /></> : <><Icon glyph="♻️" size="1em" /></>}</button>
+                        <BusyButton bare disabled={busy === r.id} onClick={() => rename(r)} title={tr('เปลี่ยนชื่อ (มีผลทุกปี)')}
+                          style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></BusyButton>
+                        <BusyButton bare disabled={busy === r.id} onClick={() => toggle(r)} title={r.is_active ? tr('ปิดใช้งาน') : tr('เปิดใช้งานคืน')}
+                          style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 13 }}>{r.is_active ? <><Icon glyph="🗑" size="1em" /></> : <><Icon glyph="♻️" size="1em" /></>}</BusyButton>
                       </td>
                     )}
                   </tr>
@@ -2425,7 +2426,7 @@ function DefModal({ init, year, scope, org, orgFailed = '', scopeSet, userSectio
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
           <button onClick={onClose} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <button onClick={() => onSave(f)} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}>{tr('บันทึก')}</button>
+          <BusyButton bare onClick={() => onSave(f)} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}>{tr('บันทึก')}</BusyButton>
         </div>
       </div>
     </div>

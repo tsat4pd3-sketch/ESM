@@ -21,6 +21,7 @@ import InfoMore from './InfoMore';
 import Icon from './Icon';
 import { tr, dateLocale } from '../utils/i18n';
 import { monthsShort } from '../utils/dateFormat';
+import BusyButton from './BusyButton';
 
 const fmt = (v) => (v == null ? '' : Number(v).toLocaleString(dateLocale(), { maximumFractionDigits: 2 }));
 const K = 'kpi_inv_store';
@@ -309,7 +310,7 @@ function InvStoreImportModal({ year, onSave, onClose }) {
     <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel(K))} — {tr('ปี')} {year + 543}</>} width={1100} busy={busy} dirty={!!text || !!parsed} onClose={onClose}
       footer={<>
         <button type="button" className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
-        <button type="button" className="pg-btn primary" onClick={save} disabled={busy || !parsed?.stores.length}>{busy ? '⏳' : ''} {tr('บันทึก')}</button>
+        <BusyButton type="button" variant="primary" onClick={save} disabled={!parsed?.stores.length} busy={busy}>{tr('บันทึก')}</BusyButton>
       </>}>
       <ImportInfo k={K} compact />
       <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--muted)' }}>{tr('ลิงก์คลัง→หน่วยที่มีอยู่แล้วจะไม่ถูกเปลี่ยน · คลังใหม่ต้องมาผูกหน่วยเองหลังนำเข้า')}</div>
