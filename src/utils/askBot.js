@@ -842,17 +842,37 @@ export function claimsForPart(rows, { cores = [], mats = [] } = {}) {
 /* 🎯 เคลมนี้ตรงกับวัน/ใบที่กำลังสอบกลับไหม (15/12 · ใบเคลมมีช่อง `prod_date` + `prod_no` แล้ว)
    🔴 prod_no ไม่ unique (ใบคัมบังวนใช้) ⇒ **เลขใบตรงแต่ไม่ระบุวัน ≠ ตรงใบนี้** — ต้องบอกว่ายืนยันไม่ได้
    คืน `{ rank, tag }` · rank น้อย = ตรงกว่า (ใช้เรียง) · tag = ป้ายบนจอ (`null` = ไม่ได้อ้างอะไร) */
+/** อ่านวัน/เลขใบผลิตจาก `lot_ref` (ข้อความอิสระ · 15/12 คำสั่ง user "ไห้ lot_ref ใช้จับคู่ในสอบกลับด้วย")
+ *  · เลขใบ = มีคำนำ (order/ใบผลิต/prod) ผ่าน `prodNoFromText` **หรือ** มีคำ (token) ที่ตรงกับใบที่สอบกลับเป๊ะ
+ *    🔴 เลขเปล่าๆ ที่ไม่ตรงใบที่สอบกลับ ห้ามเดาว่าเป็นเลขใบ (อาจเป็น invoice/ล็อตลูกค้า)
+ *  · วัน = `dayFromText` เทียบกับวันเคลม (วันผลิตต้องไม่หลังวันเคลม · ไม่ระบุปี = ปีของวันเคลม)
+ *    เจอหลายวัน/อ่านไม่ออก = ไม่ใช้ (ห้ามเลือกวันแรกเงียบๆ) */
+export function lotRefParse(lotRef, { claimDate, prodNos = [] } = {}) {
+  const t = String(lotRef || '').trim();
+  if (!t) return { date: null, prodNo: null };
+  const toks = new Set(t.toUpperCase().split(/[^A-Z0-9-]+/).filter(Boolean));
+  const tokHit = prodNos.filter(Boolean).map(x => String(x).toUpperCase()).find(x => toks.has(x)) || null;
+  const ref = /^\d{4}-\d{2}-\d{2}/.test(String(claimDate || '')) ? String(claimDate).slice(0, 10) : null;
+  const dd = ref ? dayFromText(t, ref) : null;
+  return { date: dd && !dd.error ? dd.from : null, prodNo: prodNoFromText(t) || tokHit };
+}
+
 export function claimLotMatch(c, { d, prodNos = [] } = {}) {
-  const pd = c?.prod_date ? String(c.prod_date).slice(0, 10) : null;
-  const pn = String(c?.prod_no || '').trim().toUpperCase() || null;
+  let pd = c?.prod_date ? String(c.prod_date).slice(0, 10) : null;
+  let pn = String(c?.prod_no || '').trim().toUpperCase() || null;
+  /* ช่องเฉพาะว่าง ⇒ เติมจาก lot_ref · ช่องเฉพาะมีค่า = ชนะเสมอ */
+  const lr = (!pd || !pn) ? lotRefParse(c?.lot_ref, { claimDate: c?.claim_date, prodNos }) : { date: null, prodNo: null };
+  const fromLot = (!pd && !!lr.date) || (!pn && !!lr.prodNo);
+  pd = pd || lr.date; pn = pn || lr.prodNo;
+  const src = fromLot ? ' (แกะจาก lot_ref)' : '';
   const hitNo = !!pn && new Set(prodNos.filter(Boolean).map(x => String(x).toUpperCase())).has(pn);
   if (pd && pd === d) {
-    if (hitNo) return { rank: 0, tag: '🎯 ตรงวันผลิต + ใบผลิตนี้' };
-    if (pn) return { rank: 1, tag: `🎯 ตรงวันผลิต (อ้างใบ ${pn} — ไม่ใช่ใบที่สอบกลับ)` };
-    return { rank: 1, tag: '🎯 ตรงวันผลิต' };
+    if (hitNo) return { rank: 0, tag: `🎯 ตรงวันผลิต + ใบผลิตนี้${src}` };
+    if (pn) return { rank: 1, tag: `🎯 ตรงวันผลิต (อ้างใบ ${pn} — ไม่ใช่ใบที่สอบกลับ)${src}` };
+    return { rank: 1, tag: `🎯 ตรงวันผลิต${src}` };
   }
-  if (!pd && hitNo) return { rank: 2, tag: '⚠️ เลขใบตรงแต่ไม่ระบุวัน (ใบวนใช้หลายวัน — ยืนยันไม่ได้)' };
-  if (pd) return { rank: 3, tag: `อ้างวันผลิต ${pd}${pn ? ` ใบ ${pn}` : ''} (คนละวัน)` };
-  if (pn) return { rank: 3, tag: `อ้างใบ ${pn} (ไม่ระบุวัน · ไม่ใช่ใบที่สอบกลับ)` };
+  if (!pd && hitNo) return { rank: 2, tag: `⚠️ เลขใบตรงแต่ไม่ระบุวัน (ใบวนใช้หลายวัน — ยืนยันไม่ได้)${src}` };
+  if (pd) return { rank: 3, tag: `อ้างวันผลิต ${pd}${pn ? ` ใบ ${pn}` : ''} (คนละวัน)${src}` };
+  if (pn) return { rank: 3, tag: `อ้างใบ ${pn} (ไม่ระบุวัน · ไม่ใช่ใบที่สอบกลับ)${src}` };
   return { rank: 4, tag: null };
 }

@@ -54,6 +54,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-15 · หลัก · 🏷️ AskBot สอบกลับ: ใช้ `lot_ref` จับคู่เคลมด้วย (คำสั่ง user) — ช่องวันผลิต/เลขใบว่าง ⇒ แกะจาก lot_ref (`lotRefParse` · วันอ้างอิง = วันเคลม · เลขเปล่าไม่ตรงใบห้ามเดา) · `src/utils/askBot.js` `src/lib/askBotQuery.js` + เทส · ไม่มี migration/edge · 📄 `askbot.md` §ประวัติเคลม
 - 2026-12-15 · หลัก · **กวาด EmptyState ชุด 4** (UI §6.55): `/mtn-repair` (โหลดใบล้ม = แถบแดง+ตัวนับ "—" · กล่องตัวกรองตัดหมดเป็นของกลาง) · `/scrap-report` (ลิสต์ใบ/การ์ดมือถือ ชุดเดียว · อ่านไม่ได้ = แถบแดง · ตัวนับรายการ "?") · ไม่แตะหัวใบ/`nextDocNo`/ช่องฝ่าย (ของงานกรุ๊ป) · ไฟล์ `MtnRepair.jsx` `ScrapReport.jsx` `regressionGuards.test.mjs` (ด่าน MO ladder) `docs/UI-CONVENTIONS.md` · ไม่มี migration
 - 2026-12-15 · หลัก · 📮 ใบเคลมลูกค้า: ช่องวันผลิต + เลขใบผลิตที่อ้าง (migration Main apply แล้ว) · สอบกลับ AskBot ชี้ 🎯 ใบที่วัน/ใบตรง (`claimLotMatch`) · เลขใบอย่างเดียว = ยืนยันไม่ได้
 - 2026-12-15 · หลัก · **กวาด EmptyState ชุด 3** (UI §6.55): `/oee-analytics` แท็บวันนี้+แนวโน้ม (คิวรีกะ/ใบหยุด/ของเสียล้ม = แถบแดง+ลองใหม่ · การ์ดเป็น "—") · `<ParetoAbcChart error onRetry>` ของกลาง · `/factory-map` แผงสรุป/อันดับ (อ่านกะไม่ได้+ไม่มีรอบก่อน = แถบแดง) + ชิปเตือนหัวผัง 22 จุด `var(--x)1a/55` → token · ไฟล์ `OEEAnalytics.jsx` `FactoryMap.jsx` `ParetoAbcChart.jsx` `docs/UI-CONVENTIONS.md` · ไม่มี migration
