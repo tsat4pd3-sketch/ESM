@@ -13,15 +13,17 @@ import useBusyAction from '../utils/useBusyAction';
    4. หน้าที่ต้องรู้สถานะไปใช้ที่อื่น (เช่น `<Modal busy>` กันปิดกลางคันบันทึก) ใช้ `useBusyAction(fn)` (`utils/useBusyAction.js`) แล้วส่ง
       `busy={…}` เข้าปุ่ม — ห้ามทำตัวกันกดซ้ำชุดที่ 2 เองในหน้า
    หน้าตา = `.pg-btn` (§6.35) · `variant` = 'primary' | 'danger' | undefined · `size="sm"` = แถวตาราง/การ์ด
+   `bare` = คงหน้าตาเดิมของหน้า (ส่ง `style`/`className` เอง · ไม่ใส่ `.pg-btn`) — ใช้ตอนกวาดหน้าที่ปุ่มยังเป็นสไตล์ของหน้าเอง
+   (ปุ่มสีใหญ่หน้างาน DailyReport ฯลฯ) ได้พฤติกรรมครบเหมือนกัน · ย้ายหน้าตาเป็น `.pg-btn` = งานแยก
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 
 export default function BusyButton({
-  onClick, busy: extBusy = false, busyLabel, variant, size, disabled = false,
+  onClick, busy: extBusy = false, busyLabel, variant, size, bare = false, disabled = false,
   className = '', children, type = 'button', ...rest
 }) {
   const [run, selfBusy] = useBusyAction(onClick);
   const on = selfBusy || extBusy;
-  const cls = ['pg-btn', variant, size === 'sm' ? 'sm' : '', 'busy-btn', className].filter(Boolean).join(' ');
+  const cls = (bare ? ['busy-btn', className] : ['pg-btn', variant, size === 'sm' ? 'sm' : '', 'busy-btn', className]).filter(Boolean).join(' ');
   return (
     <button type={type} className={cls} disabled={disabled || on} aria-busy={on || undefined}
       onClick={(e) => { run(e); }} {...rest}>

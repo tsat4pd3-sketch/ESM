@@ -38,6 +38,7 @@ import { getActor } from '../utils/actorStamp';
 import { teamOptions, teamForMachine, deptNameOf } from '../utils/mtnTeams';
 import { kindLabel, kindOf } from '../utils/equipmentKinds';
 import { ALL } from '../utils/filterLabels';
+import BusyButton from '../components/BusyButton';
 import { TpmOverview, TpmPillar, useTpmSignals } from './tpm/TpmPillars';
 import TpmAmSteps from './tpm/TpmAmSteps';
 import { useTpmTeamData, TpmTeamBoard, TpmCondBoard, TpmMlBoard } from './tpm/TpmTeams';
@@ -517,7 +518,7 @@ function CritSetup({ factors, settings, canEdit, onSaved }) {
           </div>
         </div>
       ))}
-      {canEdit && <div><button type="button" className="pg-btn primary" disabled={saving} onClick={save}>{saving ? tr('กำลังบันทึก…') : tr('บันทึกเกณฑ์')}</button></div>}
+      {canEdit && <div><BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')}>{tr('บันทึกเกณฑ์')}</BusyButton></div>}
     </div>
   );
 }
@@ -530,7 +531,7 @@ function NewTagModal({ form, setForm, types, machines, lines, saving, onClose, o
     <Modal title={<>🏷️ {tr('ติดแท็กความผิดปกติ')}</>} width={640} busy={saving} onClose={onClose}
       footer={<>
         <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ยกเลิก')}</button>
-        <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('ติดแท็ก')}</button>
+        <BusyButton variant="primary" onClick={onSave} busy={saving} busyLabel={tr('กำลังบันทึก…')}>{tr('ติดแท็ก')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 12 }}>
         <div>
@@ -563,7 +564,7 @@ function TagActionModal({ act, setAct, saving, canReportMo, typeLabel, onClose, 
     <Modal title={<>{title} — {tag.tag_no}</>} width={520} busy={saving} onClose={onClose}
       footer={<>
         <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ปิดหน้าต่าง')}</button>
-        <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving || (kind === 'mo' && !canReportMo)}>{saving ? tr('กำลังบันทึก…') : tr('ยืนยัน')}</button>
+        <BusyButton variant="primary" onClick={onSave} busy={saving} disabled={saving || (kind === 'mo' && !canReportMo)} busyLabel={tr('กำลังบันทึก…')}>{tr('ยืนยัน')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 12 }}>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>{tag.machine_no} · {tag.line_name || '—'} · {tr(typeLabel(tag.type_key))}<br />{tag.detail}</div>
@@ -594,7 +595,7 @@ function AssessModal({ assess, setAssess, factors, th, saving, onClose, onSave }
     <Modal title={<>{tr('ประเมินระดับความสำคัญ')} — {m.machine_no}</>} width={640} busy={saving} onClose={onClose}
       footer={<>
         <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ยกเลิก')}</button>
-        <button type="button" className="pg-btn primary" onClick={onSave} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+        <BusyButton variant="primary" onClick={onSave} busy={saving} busyLabel={tr('กำลังบันทึก…')}>{tr('บันทึก')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 12 }}>
         <div style={{ fontSize: 13, color: 'var(--text2)' }}>{m.machine_name || ''} · {m.line_name || '—'}</div>

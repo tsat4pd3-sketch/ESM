@@ -48,6 +48,7 @@ import { checkWriteRows } from '../utils/dbWrite';   // 🔴 ลบ/เปลี
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 /* ═══ PE Core Tools — Process Flow / PFMEA / Control Plan (2026-08-13) ═══
    โมดูลของทีม Process Engineering — โครงถอดจากเอกสารจริง TSAT (PFC/FMEA/CNP-P703-01):
@@ -737,7 +738,7 @@ export default function PEDocs() {
         <Modal title={setModal.id ? tr('แก้ข้อมูลชุดเอกสาร') : tr('ชุดเอกสารใหม่ (1 พาร์ท)')} onClose={() => setSetModal(null)} width={640} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setSetModal(null)}>{tr('ยกเลิก')}</button>
-              <button style={btnPrim} disabled={saving} onClick={async () => {
+              <BusyButton bare style={btnPrim} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={async () => {
                 if (!setModal.part_no?.trim()) { toast.error(tr("กรอก Part No. ก่อน")); return; }
                 // MAT SAP ควรมีจริงใน Product Master (join key) — ตรวจเมื่อทะเบียนโหลดแล้วเท่านั้น ไม่งั้นบันทึกไม่ได้ทั้งที่ทะเบียนแค่ยังไม่มา
                 // 2026-09-07 เปลี่ยนจากบล็อกแข็งเป็น confirm (คำสั่ง user: ทะเบียนไม่มี → ยังใช้ค่าที่เคยบันทึก/พาร์ทที่ยังไม่ขึ้น master ได้ ห้ามบล็อกเงียบ)
@@ -761,7 +762,7 @@ export default function PEDocs() {
                   if (!setModal.id) pickSet(row.id);
                   setSetModal(null); setSetImgFile(null);
                 }
-              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+              }}>{tr('บันทึก')}</BusyButton>
           </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>{tr('Part No. (ลูกค้า) *')}<input value={setModal.part_no} onChange={e => setSetModal({ ...setModal, part_no: e.target.value })} placeholder="MB3B-16E060-CH" style={{ marginTop: 4, fontFamily: 'monospace' }} /></label>
@@ -820,7 +821,7 @@ export default function PEDocs() {
         <Modal title={procModal.id ? `${tr("แก้")} OP ${procModal.op_no}` : tr("เพิ่ม Process (OP)")} onClose={() => setProcModal(null)} width={640} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setProcModal(null)}>{tr('ยกเลิก')}</button>
-              <button style={btnPrim} disabled={saving} onClick={async () => {
+              <BusyButton bare style={btnPrim} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={async () => {
                 if (!procModal.op_no?.trim() || !procModal.name?.trim()) { toast.error(tr("กรอกเลข OP และชื่อกระบวนการก่อน")); return; }
                 const patch = {
                   set_id: procModal.set_id, op_no: procModal.op_no.trim(), seq: Number(procModal.seq) || 0,
@@ -837,7 +838,7 @@ export default function PEDocs() {
                   loadDetail(setId);
                   setProcModal(null); setProcImgFile(null);
                 }
-              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+              }}>{tr('บันทึก')}</BusyButton>
           </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>{tr('เลข OP *')}<input value={procModal.op_no} onChange={e => setProcModal({ ...procModal, op_no: e.target.value })} placeholder={tr('130 หรือ 100.8')} style={{ marginTop: 4, fontFamily: 'monospace' }} /></label>
@@ -897,7 +898,7 @@ export default function PEDocs() {
         <Modal title={fmeaModal.id ? tr('แก้แถว FMEA') : tr('เพิ่ม Failure Mode')} onClose={() => setFmeaModal(null)} width={860} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setFmeaModal(null)}>{tr('ยกเลิก')}</button>
-              <button style={btnPrim} disabled={saving} onClick={async () => {
+              <BusyButton bare style={btnPrim} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={async () => {
                 if (!fmeaModal.process_id) { toast.error(tr("เลือก OP ก่อน")); return; }
                 if (!fmeaModal.failure_mode?.trim()) { toast.error(tr("กรอก Failure Mode ก่อน")); return; }
                 const num = (v) => (v !== '' && v != null ? Number(v) : null);
@@ -915,7 +916,7 @@ export default function PEDocs() {
                   new_severity: num(fmeaModal.new_severity), new_occurrence: num(fmeaModal.new_occurrence), new_detection: num(fmeaModal.new_detection),
                 };
                 if (await saveRow('pe_fmea_items', fmeaModal, patch, () => loadDetail(setId))) setFmeaModal(null);
-              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+              }}>{tr('บันทึก')}</BusyButton>
           </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>Process (OP) *
@@ -960,7 +961,7 @@ export default function PEDocs() {
         <Modal title={cpModal.id ? tr('แก้จุดควบคุม') : tr('เพิ่มจุดควบคุม (Control Plan)')} onClose={() => setCpModal(null)} width={760} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setCpModal(null)}>{tr('ยกเลิก')}</button>
-              <button style={btnPrim} disabled={saving} onClick={async () => {
+              <BusyButton bare style={btnPrim} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={async () => {
                 if (!cpModal.process_id) { toast.error(tr("เลือก OP ก่อน")); return; }
                 if (!cpModal.product_char?.trim() && !cpModal.process_char?.trim()) { toast.error(tr("กรอก characteristic อย่างน้อย 1 ช่อง")); return; }
                 const patch = {
@@ -974,7 +975,7 @@ export default function PEDocs() {
                   reaction_plan: cpModal.reaction_plan?.trim() || null,
                 };
                 if (await saveRow('pe_cp_items', cpModal, patch, () => loadDetail(setId))) setCpModal(null);
-              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+              }}>{tr('บันทึก')}</BusyButton>
           </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>Process (OP) *
@@ -1007,7 +1008,7 @@ export default function PEDocs() {
         <Modal title={revModal.id ? tr('แก้ Revision') : tr('ออก Revision ใหม่')} onClose={() => setRevModal(null)} width={640} busy={saving}
           footer={<>
               <button style={btnSm} onClick={() => setRevModal(null)}>{tr('ยกเลิก')}</button>
-              <button style={btnPrim} disabled={saving} onClick={async () => {
+              <BusyButton bare style={btnPrim} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={async () => {
                 if (!revModal.content?.trim()) { toast.error(tr("กรอกเนื้อหาการแก้ไขก่อน")); return; }
                 const patch = {
                   set_id: revModal.set_id, doc_type: revModal.doc_type,
@@ -1020,7 +1021,7 @@ export default function PEDocs() {
                 };
                 const saved = await saveRow('pe_doc_revisions', revModal, patch, () => loadDetail(setId));
                 if (saved) { setRevModal(null); if (saved.doc_type === 'fmea' && !revModal.id) autoPropose(saved.id); }
-              }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
+              }}>{tr('บันทึก')}</BusyButton>
           </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label style={lbl}>{tr('เอกสาร')}

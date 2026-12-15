@@ -25,6 +25,7 @@ import { tr } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import { Field, TimeInput24, cancelBtnStyle, inputStyle, saveBtnStyle } from './shared';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ═══════════════════════════════════════════════════════════════
    SETUP TAB
@@ -164,7 +165,7 @@ export function DefectTypeSetup({ role }) {
           onClose={() => setEditing(null)}
           footer={<>
             <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-            <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+            <BusyButton bare onClick={handleSave} busy={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
           </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Field label={tr('ชื่อประเภท *')}>
@@ -331,7 +332,7 @@ function BreakLineRules({ policy, lines, canEdit, onClose }) {
               <input type="number" min="0" max={BREAK_RULE_MAX} value={addMin} placeholder={tr('นาที')}
                 onChange={e => setAddMin(e.target.value)}
                 style={{ ...inputStyle, fontWeight: 800, fontSize: 16, textAlign: 'center' }} />
-              <button onClick={handleAdd} disabled={busy} style={{ ...saveBtnStyle, opacity: busy ? 0.6 : 1 }}>{busy ? '...' : tr('เพิ่ม')}</button>
+              <BusyButton bare onClick={handleAdd} busy={busy} style={{ ...saveBtnStyle, opacity: busy ? 0.6 : 1 }}>{tr('เพิ่ม')}</BusyButton>
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, lineHeight: 1.5 }}>
               {tr("ใส่")} <strong style={{ color: 'var(--text2)' }}>0</strong> = {tr("ไลน์นี้ไม่มีพักรายการนี้เลย · ไลน์ที่ตั้งไว้แล้ว ใส่ซ้ำได้ = แก้ค่าเดิม")}
@@ -500,7 +501,7 @@ function BreakPolicySetup({ role }) {
           onClose={() => setEditing(null)}
           footer={<>
             <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-            <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+            <BusyButton bare onClick={handleSave} busy={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
           </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Field label={tr('ชื่อภาษาไทย *')}><input autoFocus value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} placeholder={tr('เช่น พักกินข้าว')} style={inputStyle} /></Field>
@@ -779,7 +780,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
           onClose={() => setEditing(null)}
           footer={<>
             <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-            <button onClick={handleSave} disabled={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+            <BusyButton bare onClick={handleSave} busy={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
           </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Field label={tr('ชื่อไทย *')}><input value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} style={inputStyle} /></Field>
