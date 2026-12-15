@@ -429,7 +429,7 @@ const METRICS = {
   /* 🧾 Defects → External (14/12 · user เคาะ "นับเคลมเดือนนี้") — เคลมลูกค้าที่รับในเดือนของวันที่ดู
      แดง = มีเคลม · เขียว = ไม่มี · ใบยกเลิก/ไม่ระบุไลน์ไม่นับ · ตัดสินที่ utils/claimLine.js */
   ngext: {
-    label: 'ของเสีย External', worstFirst: true, desc: true, facilityNA: true,
+    label: 'ของเสีย External', worstFirst: true, desc: true, facilityNA: true, review: 'day',   // เคลมของเดือนในวันที่ดู
     value: s => (s.claim ? s.claim.n * 1e6 + s.claim.qty : null),
     text: s => (!s.claim ? '' : s.claim.n
       ? `⚠ ${s.claim.n} ${tr('เคลม')} · ${fmtNum(s.claim.qty)} ${tr('ชิ้น')}${s.claim.customers.length ? ` · ${s.claim.customers.join(', ')}` : ''}`
