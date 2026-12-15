@@ -12,6 +12,7 @@ import { DeleteButton } from './IconButton';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 
 export default function NpiTemplates({ templates, onChanged }) {
@@ -128,7 +129,7 @@ export default function NpiTemplates({ templates, onChanged }) {
 
       {tplModal && (
         <Modal title={tplModal.id ? tr('แก้ไขแม่แบบ') : tr('สร้างแม่แบบ (ลูกค้าใหม่)')} onClose={() => setTplModal(null)} width={560}
-          footer={<><button style={ghost} onClick={() => setTplModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveTpl}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setTplModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveTpl}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่อแม่แบบ *')} span={2}><input style={inp} value={tplModal.label} onChange={e => setTplModal({ ...tplModal, label: e.target.value })} placeholder="Isuzu NPD / Honda NMS" /></Field>
             {!tplModal.id && <Field label="code" hint={tr('เว้นว่าง = สร้างจากชื่อ')}><input style={inp} value={tplModal.code || ''} onChange={e => setTplModal({ ...tplModal, code: e.target.value })} /></Field>}
@@ -143,7 +144,7 @@ export default function NpiTemplates({ templates, onChanged }) {
       )}
       {phModal && (
         <Modal title={phModal.id ? tr('แก้ไขเฟส') : tr('เพิ่มเฟส')} onClose={() => setPhModal(null)} width={520}
-          footer={<><button style={ghost} onClick={() => setPhModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePhase}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setPhModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={savePhase}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่อเฟส *')} span={2}><input style={inp} value={phModal.label} onChange={e => setPhModal({ ...phModal, label: e.target.value })} /></Field>
             <Field label="code" hint={phModal.id ? tr('เปลี่ยนไม่ได้') : tr('ว่าง = จากชื่อ')}><input style={inp} value={phModal.code || ''} disabled={!!phModal.id} onChange={e => setPhModal({ ...phModal, code: e.target.value })} /></Field>
@@ -155,7 +156,7 @@ export default function NpiTemplates({ templates, onChanged }) {
       )}
       {dvModal && (
         <Modal title={dvModal.id ? tr('แก้ไขรายการ') : tr('เพิ่มรายการเอกสาร')} onClose={() => setDvModal(null)} width={600}
-          footer={<><button style={ghost} onClick={() => setDvModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveDeliv}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setDvModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveDeliv}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่อรายการ *')} span={2}><input style={inp} value={dvModal.label} onChange={e => setDvModal({ ...dvModal, label: e.target.value })} /></Field>
             <Field label="code" hint={dvModal.id ? tr('เปลี่ยนไม่ได้') : tr('ว่าง = จากชื่อ')}><input style={inp} value={dvModal.code || ''} disabled={!!dvModal.id} onChange={e => setDvModal({ ...dvModal, code: e.target.value })} /></Field>

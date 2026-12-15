@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { tr } from '../utils/i18n';
 import { renderThumb } from '../utils/strategyPdf';
+import BusyButton from './BusyButton';
 
 export default function PdfPagePicker({ pdf, pages, fileName, max = 5, busy = false, onCancel, onConfirm }) {
   const [thumbs, setThumbs] = useState({});
@@ -72,9 +73,9 @@ export default function PdfPagePicker({ pdf, pages, fileName, max = 5, busy = fa
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="pg-btn" onClick={onCancel} disabled={busy}>{tr('ยกเลิก')}</button>
             <button type="button" className="pg-btn" onClick={() => setSel([])} disabled={busy || !sel.length}>{tr('ล้างที่เลือก')}</button>
-            <button type="button" className="pg-btn" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }} disabled={busy || !sel.length} onClick={() => onConfirm(order)}>
-              {busy ? tr('กำลังสร้าง PDF…') : `${tr('อัปโหลด')} ${sel.length} ${tr('หน้า')}`}
-            </button>
+            <BusyButton bare type="button" className="pg-btn" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }} busy={busy} busyLabel={tr('กำลังสร้าง PDF…')} disabled={!sel.length} onClick={() => onConfirm(order)}>
+              {`${tr('อัปโหลด')} ${sel.length} ${tr('หน้า')}`}
+            </BusyButton>
           </div>
         </div>
       </div>

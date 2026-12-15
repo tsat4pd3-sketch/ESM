@@ -56,6 +56,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as todayStr } from '../utils/workDate';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, padding: 12, boxShadow: 'var(--shadow-sm)' };
 const th = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' };
 const td = { padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' };
@@ -112,11 +113,11 @@ function DieMatLinkNote({ lot, dies, role, mayWrite, onDone }) {
     <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr("ยังไม่ผูก MAT — ผูกได้ที่")} /equipment?tab=die</div>
   );
   return (
-    <button type="button" onClick={link} disabled={busy}
+    <BusyButton bare type="button" onClick={link} busy={busy} busyLabel={tr("กำลังผูก…")}
       style={{ marginTop: 2, fontSize: 11, padding: '1px 6px', borderRadius: 'var(--r-md)', cursor: busy ? 'default' : 'pointer',
         background: 'var(--card-surf)', border: '1px solid var(--border)', color: 'var(--accent)' }}>
-      {busy ? tr("กำลังผูก…") : `${tr("ผูก MAT นี้กับ")} ${set.set_code}`}
-    </button>
+      {`${tr("ผูก MAT นี้กับ")} ${set.set_code}`}
+    </BusyButton>
   );
 }
 
@@ -484,10 +485,10 @@ export default function ProdLotPlanner({
               title={tr('เรียงตามความสูงแม่พิมพ์ให้เสียเวลาเปลี่ยนรุ่นน้อยสุด — เป็นข้อเสนอ แก้ทับได้')}>
               {tr('เสนอลำดับ')}
             </button>
-            <button onClick={save} disabled={saving || !dirty}
+            <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!dirty}
               style={{ background: dirty ? 'var(--accent)' : undefined, color: dirty ? 'var(--accent-ink)' : undefined, fontWeight: 800 }}>
-              {saving ? tr('กำลังบันทึก…') : dirty ? <><Icon glyph="💾" size="1em" /> {tr('บันทึกแผน')}</> : tr('บันทึกแล้ว')}
-            </button>
+              {dirty ? <><Icon glyph="💾" size="1em" /> {tr('บันทึกแผน')}</> : tr('บันทึกแล้ว')}
+            </BusyButton>
           </>
         )}
       </FilterBar>

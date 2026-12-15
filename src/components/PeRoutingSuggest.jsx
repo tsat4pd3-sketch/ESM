@@ -17,6 +17,7 @@ import LineSelect from './LineSelect';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const inp = { fontSize: 12, padding: '4px 7px', borderRadius: 5, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)' };
 const KIND_TH = { process: 'ขั้นผลิต', inspection: 'จุดตรวจ' };
 
@@ -110,10 +111,10 @@ export default function PeRoutingSuggest({ set, procs, lines = [], onClose }) {
       width={860}
       footer={products != null && !done && matNo ? <>
           <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-          <button onClick={confirm} disabled={saving || !included}
+          <BusyButton bare onClick={confirm} busy={saving} busyLabel={tr("⏳ กำลังบันทึก…")} disabled={!included}
             style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 800, cursor: 'pointer', opacity: (saving || !included) ? 0.5 : 1 }}>
-            {saving ? tr("⏳ กำลังบันทึก…") : `✅ ${tr("ยืนยันบันทึก")} ${included} ${tr("ขั้น")}`}
-          </button>
+            {`✅ ${tr("ยืนยันบันทึก")} ${included} ${tr("ขั้น")}`}
+          </BusyButton>
       </> : undefined}
     >
       <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.6 }}>

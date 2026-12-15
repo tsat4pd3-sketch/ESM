@@ -14,6 +14,7 @@ import { DeleteButton } from './IconButton';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, users, canEdit, fullName, today, onChanged, partWriteOf }) {
   /* 🔐 ชั้นที่ 3 — งานที่ผูกพาร์ท ตัดสินจากไลน์ของพาร์ทนั้น (utils/npiScope.js)
      งานระดับโปรเจค (ไม่ผูกพาร์ท) = ตัดสินไม่ได้ ⇒ ไม่บล็อก · ย้ายงานข้ามพาร์ท = เช็ค 2 ฝั่ง */
@@ -120,7 +121,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
 
       {modal && (
         <Modal title={modal.id ? tr('แก้ไขงาน') : tr('มอบหมายงาน')} onClose={() => setModal(null)} width={620}
-          footer={<><button style={ghost} onClick={() => setModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={save}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button></>}>
+          footer={<><button style={ghost} onClick={() => setModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={save}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่องาน *')} span={2}><input style={inp} value={modal.title} onChange={e => setModal({ ...modal, title: e.target.value })} /></Field>
             <Field label={tr('รายละเอียด')} span={2}><textarea style={{ ...inp, minHeight: 56 }} value={modal.detail || ''} onChange={e => setModal({ ...modal, detail: e.target.value })} /></Field>

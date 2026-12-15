@@ -11,6 +11,7 @@ import { tr } from '../utils/i18n';
 import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 /* ── ProcessTypeSetup — ตัวจัดการ master กระบวนการผลิต (process_types, DR) ─────────────
    component เดียว ใช้ได้หลายจุด (Daily Report ⚙️ + หน้า /process-setup ในหมวดตั้งค่าฯ)
@@ -137,7 +138,7 @@ export default function ProcessTypeSetup({ role }) {
               </label>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
                 <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={handleSave} disabled={saving} style={saveBtnStyle}>{saving ? '⏳...' : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
+                <BusyButton bare onClick={handleSave} busy={saving} style={saveBtnStyle}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton>
               </div>
             </div>
           </div>

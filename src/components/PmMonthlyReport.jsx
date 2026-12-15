@@ -29,6 +29,7 @@ import { tr } from '../utils/i18n'
 import { Link } from 'react-router-dom'
 import { inspLink } from '../utils/inspLink'   // 🔗 เปิดใบ NG จากสรุปรายเดือน (11/12)
 import { dateLocale } from '../utils/i18n';
+import BusyButton from './BusyButton';
 
 const fmtWhen = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '')
 
@@ -203,7 +204,7 @@ export default function PmMonthlyReport() {
     if (!sign?.ok) return <span style={{ fontSize: 12, color: 'var(--amber)' }}>{sign?.missing ? tr('ระบบลงนามยังไม่เปิดใช้') : tr('อ่านทะเบียนลงนามไม่ได้')}</span>
     const v = verdictFor(teamKey, step, section)
     return v.ok
-      ? <button type="button" className="pg-btn primary" disabled={busy} onClick={() => doSign(teamKey, step, section)}>{tr(PM_SIGN_STEPS[step].short)}</button>
+      ? <BusyButton type="button" variant="primary" disabled={busy} onClick={() => doSign(teamKey, step, section)}>{tr(PM_SIGN_STEPS[step].short)}</BusyButton>
       : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{pmMonthlySignText(v, { teamLabel: teamLabel(teamKey), section })}</span>
   }
 
@@ -280,7 +281,7 @@ export default function PmMonthlyReport() {
               placeholder={`${tr("เหตุผล (อย่างน้อย")} ${PM_REVOKE_REASON_MIN} ${tr("ตัวอักษร")})`} />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
               <button type="button" className="pg-btn" onClick={() => setRevoking(null)}>{tr('ยกเลิก')}</button>
-              <button type="button" className="pg-btn primary" disabled={busy || reason.trim().length < PM_REVOKE_REASON_MIN} onClick={doRevoke}>{tr('เพิกถอน')}</button>
+              <BusyButton type="button" variant="primary" busy={busy} disabled={reason.trim().length < PM_REVOKE_REASON_MIN} onClick={doRevoke}>{tr('เพิกถอน')}</BusyButton>
             </div>
           </div>
         </div>
