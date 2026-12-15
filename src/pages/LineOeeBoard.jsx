@@ -32,6 +32,7 @@ import useTvShell, { tvSizer } from '../utils/useTvShell';
 
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';
 /* ═══ 📟 OEE บอร์ดหน้าไลน์ — /line-oee (2026-08-25 · คำสั่ง user "เพิ่มหน้า OEE หน้าไลน์แบบนี้") ═══
    จอ TV ประจำไลน์ผลิต 1 จอ = 1 ไลน์ (deep-link ?line=<ชื่อกลุ่มไลน์>) — โครงตามภาพอ้างอิง
    OEE SUMMARY WEEKLY ของ vendor: Overall vs Target/Variance · เทรนด์รายวัน · การ์ด A/P/Q
@@ -85,13 +86,16 @@ export default function LineOeeBoard() {
   const linesKey = useMemo(() => lines.map(l => l.name).join('|'), [lines]);
   const [data, setData] = useState(null);   // ก้อนข้อมูลดิบต่อรอบโหลด
   const [partial, setPartial] = useState(false); // query ลูกพลาดบางส่วน — ต้องบอก ห้ามเงียบ
+  /* 🕳️ 15/12 คิวรีกะล้ม = อ่านไม่ได้ ≠ "กำลังโหลด" — เดิม data=null ⇒ จอค้าง "กำลังโหลดข้อมูล..." ตลอดไป (UI §6.55) */
+  const [loadErr, setLoadErr] = useState(null);
 
   /* ── ไลน์ + scope (pattern มาตรฐาน: leader = family ตัวเอง · อื่นตาม sections) ── */
   useEffect(() => {
     (async () => {
       // 25/09: เดิม select เอง + ถอยชุดคอลัมน์เมื่อ flow_mode ยังไม่ apply — ย้ายมา cache กลางแล้ว
       // (ชุดคอลัมน์/การถอยเป็นหน้าที่ของ useProductionLines.js ที่เดียว)
-      const { data: d } = await loadLinesRes();
+      const { data: d, error } = await loadLinesRes();
+      if (error) setLoadErr(error);   // 🕳️ ทะเบียนไลน์อ่านไม่ได้ = dropdown ว่าง ⇒ ต้องบอก ไม่ใช่ค้าง "กำลังโหลด"
       setLines(d || []);
     })();
   }, []);
@@ -110,7 +114,10 @@ export default function LineOeeBoard() {
       try {
         const rows = await cachedMaster('production_sessions:line_names_ever:v2', async () =>
           mrows(await fetchAllRows(supabaseDR, 'production_sessions', 'line_name', q => q.order('id'))));
-        setEverLines(new Set((rows || []).map(r => r.line_name).filter(Boolean)));
+        /* 🕳️ 15/12 cachedMaster ล้มแล้วไม่มีของเก่า = คืน [] (ไม่โยน) ⇒ เดิมกรองไลน์ทิ้งหมด dropdown ว่าง
+           จอค้าง "กำลังโหลด" ตลอดไป · ว่าง = ไม่รู้ ⇒ ไม่กรอง (เหมือนกรณีโยน) */
+        const ever = (rows || []).map(r => r.line_name).filter(Boolean);
+        setEverLines(ever.length ? new Set(ever) : null);
       } catch (e) { console.error('[LineOeeBoard] โหลดประวัติไลน์ไม่สำเร็จ — ไม่กรองไลน์ที่ไม่เคยเปิดกะ', e); }
     })();
   }, []);
@@ -162,7 +169,7 @@ export default function LineOeeBoard() {
       .gte('work_date', from).lte('work_date', today).in('line_name', fam.length ? fam : [line])
       .order('id').limit(1000);
     if (!live()) return;
-    if (e1) { setData(null); setPartial(true); return; }
+    if (e1) { setData(null); setPartial(true); setLoadErr(e1); return; }
     const sessions = sess || [];
     const ids = sessions.map(s => s.id);
 
@@ -241,7 +248,9 @@ export default function LineOeeBoard() {
 
     if (!live()) return;
     setPartial(bad);
-    setData({ today, sessions, dts: dtR.rows, defs: defR.rows, ordBySess, dtBySess, ngBySess, liveBySess, target: tg || null, breaks: breaks || [], affects: affectsLn });
+    setLoadErr(null);
+    /* errs = ก้อนไหนอ่านไม่ได้ ⇒ กราฟ/ตารางของก้อนนั้นเขียน "อ่านไม่ได้" ห้ามเขียน "ไม่มี" (UI §6.55) */
+    setData({ errs: { dt: dtR.error || null, def: defR.error || null }, today, sessions, dts: dtR.rows, defs: defR.rows, ordBySess, dtBySess, ngBySess, liveBySess, target: tg || null, breaks: breaks || [], affects: affectsLn });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- linesKey แทน lines (ดูหมายเหตุด้านล่าง)
   }, [line, linesKey, begin]);
 
@@ -398,10 +407,11 @@ export default function LineOeeBoard() {
     </div>
   ); };
   /* tvNote = ข้อความสั้นแทน unit บนจอประชุม (เฉพาะเรื่องที่ต้องรู้ เช่น ใบไม่ระบุสาเหตุ) · null = ไม่แสดง */
-  const barChart = (title, items, color, unit, tvNote = null) => (
+  const barChart = (title, items, color, unit, tvNote = null, err = null) => (
     <div style={{ ...card, flex: 1, minWidth: tv ? 0 : 300 }}>
       <div style={capSt}>{title}</div>
-      {!items.length ? <div style={{ fontSize: T(12.5, 24), color: 'var(--muted)', padding: '26px 0', textAlign: 'center' }}>{tr('ไม่มีข้อมูลในช่วง')} {DAYS_KPI} {tr('วัน')}</div> : tv ? (
+      {err ? <EmptyState kind="error" error={err} onRetry={load} />
+        : !items.length ? <div style={{ fontSize: T(12.5, 24), color: 'var(--muted)', padding: '26px 0', textAlign: 'center' }}>{tr('ไม่มีข้อมูลในช่วง')} {DAYS_KPI} {tr('วัน')}</div> : tv ? (
         /* จอประชุม = แท่งนอน: ชื่อรายการอยู่ซ้ายเต็มคำ (แท่งตั้งเอียงป้าย = ตัดเหลือ "เครื่อง …" อ่านไม่ออก) */
         <div style={{ flex: 1, minHeight: 0 }}>
           <ResponsiveContainer width="100%" height="100%">
@@ -451,13 +461,18 @@ export default function LineOeeBoard() {
         <BoardClock />
       </div>
 
-      {partial && (
+      {partial && !loadErr && (
         <div style={{ ...card, borderColor: 'var(--amber)', color: 'var(--amber)', fontSize: T(12.5, 22), padding: '8px 14px', flex: tv ? '0 0 auto' : undefined }}>
           {tv ? tr("⚠ โหลดข้อมูลได้ไม่ครบ — ตัวเลขอาจต่ำกว่าจริง") : tr("⚠ โหลดข้อมูลได้ไม่ครบ — ตัวเลขบางส่วนอาจต่ำกว่าจริง (ลองรีเฟรช/เช็คเครือข่าย)")}
         </div>
       )}
 
-      {!C ? (
+      {!C && loadErr ? (
+        <div style={card}><EmptyState kind="error" error={loadErr} onRetry={load} /></div>
+      ) : !C && !line && lines.length ? (
+        /* ไม่มีไลน์ให้เลือกในขอบเขต = ไม่มีอะไรให้โหลด (เดิมค้าง "กำลังโหลด" ตลอดไป) */
+        <div style={card}><EmptyState kind="none" noneText="ไม่มีไลน์ที่เปิดกะได้ในขอบเขตของคุณ" /></div>
+      ) : !C ? (
         <div style={{ ...card, textAlign: 'center', color: 'var(--muted)', padding: 40, fontSize: tv ? 26 : undefined }}>{tr('กำลังโหลดข้อมูล...')}</div>
       ) : (
         <>
@@ -589,8 +604,8 @@ export default function LineOeeBoard() {
                           C.dtTrash.guessed ? `${tr("เดาจากคำ")} ${C.dtTrash.guessed} · ` : ''}${tr("แตกตามเครื่อง")}${
                           C.dtTrash.noMachine ? ` · ${C.dtTrash.noMachine} ${tr("ใบไม่กรอกเครื่อง = ชี้เป้าไม่ได้")}` : ''})` : ''}`,
                       // จอประชุม: เก็บแค่เรื่องที่ทำให้แท่งเชื่อไม่ได้ (ใบไม่ระบุสาเหตุ) — ห้ามหายเงียบ
-                      C.dtTrash?.vague ? `${tr("ไม่ระบุสาเหตุ")} ${C.dtTrash.vague} ${tr("ใบ")}` : null)}
-            {barChart(`Defect Top 6 (${tr("ชิ้น")} · ${DAYS_KPI} ${tr("วัน")})`, C.defTop6, 'var(--red)', tr("รวมทุกรายการ (= งานทดลอง ไม่ถูกนับใน %Q)"))}
+                      C.dtTrash?.vague ? `${tr("ไม่ระบุสาเหตุ")} ${C.dtTrash.vague} ${tr("ใบ")}` : null, data?.errs?.dt)}
+            {barChart(`Defect Top 6 (${tr("ชิ้น")} · ${DAYS_KPI} ${tr("วัน")})`, C.defTop6, 'var(--red)', tr("รวมทุกรายการ (= งานทดลอง ไม่ถูกนับใน %Q)"), null, data?.errs?.def)}
             <div style={{ ...card, flex: 1.2, minWidth: tv ? 0 : 340, ...(tv ? { overflow: 'hidden' } : {}) }}>
               <div style={capSt}>{tr('Alarm History (ล่าสุด)')}</div>
               {/* ห้ามซ่อน — แถวที่ลืมปิดทำให้ %A ของกะนั้นสูงกว่าจริง ต้องมีคนไปตามปิด */}
@@ -599,7 +614,8 @@ export default function LineOeeBoard() {
                   ⚠️ {tr("ไม่ได้ปิดรายการ")} {C.forgottenDt} {tr("ใบ (กะปิดไปแล้ว) — %A ของกะนั้นสูงกว่าจริง")}
                 </div>
               )}
-              {!C.history.length ? <div style={{ fontSize: T(12.5, 24), color: 'var(--muted)', padding: '26px 0', textAlign: 'center' }}>{tr('ไม่มีรายการหยุดในช่วงนี้')}</div> : (
+              {data?.errs?.dt ? <EmptyState kind="error" error={data.errs.dt} onRetry={load} />
+                : !C.history.length ? <div style={{ fontSize: T(12.5, 24), color: 'var(--muted)', padding: '26px 0', textAlign: 'center' }}>{tr('ไม่มีรายการหยุดในช่วงนี้')}</div> : (
                 <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 4, ...(tv ? { tableLayout: 'fixed' } : {}) }}>
                   {tv && <colgroup><col style={{ width: '22%' }} /><col /><col style={{ width: '16%' }} /><col style={{ width: '11%' }} /><col style={{ width: '20%' }} /></colgroup>}
                   <thead><tr>{[tr("เวลา"), tr("รายการ"), tr("เครื่อง"), tr("นาที"), tr("สถานะ")].map(h => (

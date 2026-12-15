@@ -9,16 +9,20 @@ import Page from '../components/Page';
 import SearchInput from '../components/SearchInput';
 import { ALL } from '../utils/filterLabels';
 import DailyBars from '../components/DailyBars';
-import DemandVsProduction from '../components/DemandVsProduction';
+import DemandVsProduction, { DEMAND_BACK_DAYS } from '../components/DemandVsProduction';
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
 import LineSelect from '../components/LineSelect';
 import useProductionLines from '../utils/useProductionLines';
 import TimeRangeBar from '../components/TimeRangeBar';
 import useTimeRange from '../utils/useTimeRange';
+import { bucketAxis } from '../utils/timeRange';
 
 import NoticeBar from '../components/NoticeBar';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
-import { getWorkDate as todayStr, addDaysStr as addDays } from '../utils/workDate';
+import { getWorkDate as todayStr, addDaysStr } from '../utils/workDate';
+/* 📦 แผง "ผลิตเทียบความต้องการ" ย้อนคำนวณสต็อกตั้งต้นจากยอดผลิต N วันล่าสุด (DemandVsProduction · today-30)
+   ⇒ ต้องมียอดผลิตช่วงนั้นครบเสมอ ไม่ว่าแถบเวลาจะเลือกช่วงไหน (11/12 · กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน")
+   · คิวรีเดียวดึง [min(from, วันนี้−N) … max(to, วันนี้)] แล้ว **ตาราง/กราฟ/สรุปของหน้า ตัดกลับเป็นช่วงของแถบ** (`inBar`) */
 // ประวัติผลิตราย Product — ดูย้อนหลังว่าสินค้าตัวหนึ่งผลิตที่ไลน์ไหน/กะไหน เท่าไหร่ เสียเท่าไหร่ (2026-07-24)
 // + ประวัติการแก้ master data ของสินค้านั้น (audit_log — ใครแก้ line_name/CT เมื่อไหร่)
 
@@ -55,7 +59,7 @@ export default function ProductHistory() {
   const toggleSet = (setter, key) => setter(prev => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · `defaultDays: 90` คงพฤติกรรมเดิมของหน้านี้
      หน้านี้แสดงรายเดือน/รายไลน์ ไม่ได้ให้เลือกขนาดถังเอง ⇒ `scales={null}` */
-  const tr = useTimeRange({ defaultDays: 90 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [orders, setOrders]     = useState([]);
   const [defects, setDefects]   = useState([]);
@@ -100,6 +104,10 @@ export default function ProductHistory() {
     const myReq = ++reqRef.current;
     const stale = () => myReq !== reqRef.current;
     setLoading(true);
+    const today = todayStr();
+    const back = addDaysStr(today, -DEMAND_BACK_DAYS) || from;
+    const qFrom = from && from < back ? from : back;
+    const qTo = to && to > today ? to : today;
     // ใบผลิตของ mat ที่เลือก (เดี่ยวหรือทั้งกลุ่ม) + join session (line/date/shift/oee)
     /* ⚠️ ต้องแบ่งหน้า — `.limit(2000)` ใช้ไม่ได้จริง PostgREST clamp ที่ 1000 เสมอ (audit 2026-09-02)
        วัดฐานจริง: ช่วง default 90 วัน มีใบผลิต **10,980 ใบ** ⇒ เดิมเห็นแค่ 9%
@@ -110,7 +118,7 @@ export default function ProductHistory() {
     const ordRes = await fetchAllPages(() => supabaseDR.from('prod_orders')
       .select('id, prod_no, mat_no, machine_no, qty, qty_target, qty_actual, qty_ok, status, opened_at, confirmed_at, carry_over_note, production_sessions!inner(line_name, work_date, shift, oee, status)')
       .in('mat_no', mats.map(m => m.mat_no))
-      .gte('production_sessions.work_date', from).lte('production_sessions.work_date', to),
+      .gte('production_sessions.work_date', qFrom).lte('production_sessions.work_date', qTo),
       { orderBy: ['opened_at', 'id'] });
     // fetchAllPages เรียงขึ้นเสมอ (ต้องคงที่คู่กับ .range) — ใบล่าสุดขึ้นก่อนเป็นเรื่องการแสดงผล เรียงกลับที่นี่
     if (stale()) return;
@@ -119,7 +127,8 @@ export default function ProductHistory() {
     /* ⚠️ defect_logs **ไม่มีคอลัมน์ mat_no** — ผูกกับสินค้าผ่าน prod_order_id เท่านั้น
        เดิม .eq('mat_no', …) → 42703 → def = [] เงียบๆ → "NG รวม" ขึ้น 0 เสมอ ทุกสินค้า
        (เจอจากภาพหน้าจอจริง: 1,000 ใบ แต่ NG รวม = 0) */
-    const oIds = (ord || []).map(o => o.id);
+    // ของเสียใช้เฉพาะแถวในช่วงของแถบ (ใบที่ดึงเพิ่มมาเพื่อแผงความต้องการไม่ต้องรู้ NG)
+    const oIds = (ord || []).filter(o => { const d = o.production_sessions?.work_date; return d >= from && d <= to; }).map(o => o.id);
     /* แบ่งก้อน id อย่างเดียวไม่พอ — ต้องแบ่งหน้าด้วย (120 ใบ × ของเสียใบละหลายแถว เกิน 1000 ได้)
        ⇒ ใช้ fetchByIds ที่ทำครบ 3 ชั้น (ก้อน id + หน้า + order คงที่) ในบรรทัดเดียว */
     const defRes = await fetchByIds(oIds, (c) => supabaseDR.from('defect_logs')
@@ -153,7 +162,9 @@ export default function ProductHistory() {
     return m;
   }, [defects]);
 
-  const rows = useMemo(() => {
+  /* allRows = ทุกใบที่ดึงมา (ช่วงแถบ ∪ N วันล่าสุด) — ใช้กับแผงความต้องการเท่านั้น
+     rows = เฉพาะช่วงของแถบ — การ์ด/กราฟ/ตาราง/สรุปของหน้าใช้ตัวนี้ (ห้ามสลับ) */
+  const allRows = useMemo(() => {
     let r = orders.map(o => ({
       ...o, line: o.production_sessions?.line_name, work_date: o.production_sessions?.work_date,
       shift: o.production_sessions?.shift, sessOee: o.production_sessions?.oee,
@@ -163,6 +174,7 @@ export default function ProductHistory() {
     if (scopeLineNames) r = r.filter(x => scopeLineNames.has((x.line || '').toLowerCase()));
     return r;
   }, [orders, ngByOrder, scopeLineNames]);
+  const rows = useMemo(() => allRows.filter(r => r.work_date >= from && r.work_date <= to), [allRows, from, to]);
 
   /* ผลิตแยกราย MAT — โหมดกลุ่มต้องเห็นว่าเลขไหนผลิตไปเท่าไหร่ (ไลน์เดียวกันแต่คนละปลายทาง) */
   const byMat = useMemo(() => {
@@ -208,27 +220,33 @@ export default function ProductHistory() {
     rows.forEach(r => { if (!r.work_date) return; (m[r.work_date] = m[r.work_date] || { d: r.work_date, produced: 0, ng: 0 }); m[r.work_date].produced += r.produced || 0; m[r.work_date].ng += r.ng || 0; });
     const keys = Object.keys(m).sort();
     if (!keys.length) return [];
-    // เดินวันแรกที่มีข้อมูล → min(สิ้นช่วงที่เลือก, วันนี้) — เห็นวันหยุด/วันไม่ผลิตคาตา
+    /* แกนเริ่ม "วันเริ่มของตัวกรอง" → min(สิ้นช่วง, วันนี้) — เห็นวันหยุด/วันไม่ผลิตคาตา
+       🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิมเริ่มที่วันแรกที่มีข้อมูล
+          ⇒ เลือกเดือนนี้แต่เพิ่งผลิตวันที่ 20 = แกนเริ่ม 20 เหมือนช่วง 1–19 ไม่อยู่ในตัวกรอง
+          แกนมาจาก `bucketAxis()` ของกลาง (เติมถังว่างครบ ไม่ตัดเอง) */
     const t = todayStr();
     let end = to < t ? to : t;
     if (end < keys[keys.length - 1]) end = keys[keys.length - 1];
-    const out = [];
-    for (let d = keys[0]; d <= end && out.length < 400; d = addDays(d, 1)) out.push(m[d] || { d, produced: 0, ng: 0, empty: true });
-    return out;
-  }, [rows, to]);
+    const start = from < keys[0] ? from : keys[0];
+    return bucketAxis(start, end, 'day').map(d => m[d] || { d, produced: 0, ng: 0, empty: true });
+  }, [rows, from, to]);
   const dailyMax = Math.max(1, ...daily.map(d => (d.produced || 0) + (d.ng || 0)));
   /* ผลิตต่อวัน **แยกราย MAT** — ป้อนให้แผงเทียบความต้องการลูกค้า
      ⚠️ ห้ามยุบรวมข้าม mat: product เดียวกันที่แยกเลข SAP ตามปลายทางลูกค้า แลกของกันไม่ได้จริง
         (ยอดใน SAP จะเพี้ยน — คำสั่ง user 2026-08-19) การตัดสินพอ/ขาดต้องคิดทีละเลข */
+  /* 11/12: ป้อน "N วันล่าสุดถึงวันนี้" เสมอ (ไม่ใช่ช่วงของแถบ) — แผงย้อนคิดสต็อกตั้งต้นจากช่วงนี้
+     เดิมใช้ `rows` (ช่วงแถบ) ⇒ เลือกเดือนก่อน = 30 วันล่าสุดเป็น "ผลิต 0" ⇒ สต็อกตั้งต้น/คำตัดสินผิดเงียบ */
   const prodByDay = useMemo(() => {
+    const today = todayStr();
+    const back = addDaysStr(today, -DEMAND_BACK_DAYS) || '';
     const m = {};
-    rows.forEach(r => {
-      if (!r.work_date || !r.mat_no) return;
+    allRows.forEach(r => {
+      if (!r.work_date || !r.mat_no || r.work_date < back || r.work_date > today) return;
       (m[r.mat_no] = m[r.mat_no] || {});
       m[r.mat_no][r.work_date] = (m[r.mat_no][r.work_date] || 0) + (r.produced || 0);
     });
     return m;
-  }, [rows]);
+  }, [allRows]);
 
   // ตัวเลือกสินค้าต้อง scope ด้วย (กฎ dropdown-scope 2026-07-23) — สินค้าไลน์นอก scope ไม่โชว์ให้เลือก
   // สินค้าที่ยังไม่ระบุไลน์คงโชว์ไว้ (fail-open เฉพาะ null — ไม่ใช่ข้ามส่วนงาน)
@@ -286,7 +304,7 @@ export default function ProductHistory() {
           เดิมช่องสูง 3 ขนาดในแถวเดียว + ช่องค้นหายืด 1074px) */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 12 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 12 }}
       >
         {/* <LineSelect> กลาง (ลำดับชั้น + scope + ตัดปลดระวาง) — เฉพาะไลน์ที่มีสินค้าจริง · ชื่อนอกทะเบียนแยก optgroup ห้ามซ่อน (2026-09-07) */}
         <LineSelect lines={lines.filter(l => lineGroups.inUse.has(l.name))} value={filterLine} onChange={setFilterLine}

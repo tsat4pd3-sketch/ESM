@@ -188,7 +188,8 @@ export function buildAmMonthly({ month, shift = 'day', targets = [], jigs = [], 
             ran,
           })
           if (done && r.status === 'fail') ngN++
-          return { date, state, result: done ? r.status : null, ...(techWait ? { techWait: tPend ? tPend.map(c => c.name) : [] } : null) }
+          // 🔗 insp_id/insp_dept = เปิดใบนั้นจากตาราง (14/12 · ไม่เข้าการนับใดๆ)
+          return { date, state, result: done ? r.status : null, ...(done ? { insp_id: r.id ?? null, insp_dept: r.department ?? null } : null), ...(techWait ? { techWait: tPend ? tPend.map(c => c.name) : [] } : null) }
         })
         const sum = summarizeCheckDays(cells.map(c => c.state))
         return { jig_id: jig.id, name: jig.name, machine_no: jig.machine_no || null, since, cells, sum, ngN }

@@ -11,7 +11,7 @@
      — รวมถึงเคสคำถามมาตรฐานอ่านกลับแล้วได้เจตนาไม่ตรงกับเครื่องมือที่ AI เลือก (ด่านอ่านกลับ)
    · ไฟล์นี้ **pure** (ไม่ยิงเน็ต ไม่อ่านนาฬิกา) — ตัวส่งไปหา AI (คอมในบริษัท/Edge Function) ยังไม่ทำ
      รอ user เลือกที่รัน · 📄 docs/modules/askbot.md §ขั้น AI */
-import { INTENTS, parseQuestion } from './askBot.js';
+import { INTENTS, parseQuestion, prodNoFromText } from './askBot.js';
 
 /* ── 1) เครื่องมือที่บอก AI — 1 ตัวต่อ 1 เจตนาใน INTENTS ─────────────────────── */
 const PERIODS = ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'month'];
@@ -35,6 +35,10 @@ const TOOL_DEFS = {
   stock_min:     { say: 'ต่ำกว่าขั้นต่ำ',       desc: 'ของที่ถึง/ต่ำกว่าขั้นต่ำ (min) — kind: line=ของหน้าไลน์ spare=อะไหล่ช่าง kanban=คัมบัง · ผู้ใช้ไม่บอกชนิด = ไม่ต้องใส่ kind', subject: 'line', timeless: true, kind: true },
   dt_search:     { say: 'ปัญหา',               desc: 'ค้นประวัติปัญหา/เครื่องหยุดจากคำในรายละเอียดหรือเลขเครื่อง เช่น "ปัญหา nut feed"', subject: 'keyword', needSubject: true },
   overview:      { say: 'สถานการณ์',            desc: 'สรุปสถานการณ์รวม (ยอดผลิต · เครื่องหยุดตอนนี้ · OEE · MO/4M ค้าง) — ใส่ไลน์ได้', subject: 'line' },
+  /* 🔎 สอบกลับ (14/12) — ต้องมีพาร์ท + วันเดียว (`date` YYYY-MM-DD) · ไม่ใช้ period ชุดอื่น */
+  trace:         { say: 'สอบกลับ',             desc: 'สอบกลับพาร์ท (เลขพาร์ท/MAT) ที่ผลิตในวันที่ระบุ — ยอดผลิต · 4M (คน/เครื่อง/วัสดุ/วิธี) · ของผิดปกติ · ใครผลิต แยกกะ · ใช้เมื่อลูกค้าแจ้งปัญหา/เคลม', subject: 'part', needSubject: true, dateOnly: true },
+  /* 🔎 สอบกลับจากเลขใบผลิต (14/12) — วันไม่บังคับ (ใบวนใช้หลายวัน ⇒ ตัวตอบให้เลือกวันเอง) · ชื่อต้องหน้าตาเป็นเลขใบ */
+  trace_order:   { say: 'สอบกลับใบผลิต',        desc: 'สอบกลับจากเลขใบผลิต/order (prod_no) — ยอดผลิต · ของผิดปกติ · 4M · ใครผลิต · ใช้เมื่อลูกค้าแจ้งงานหลุด/เคลมพร้อมเลข order · ผู้ใช้ไม่บอกวัน = ไม่ต้องใส่วัน', subject: 'prod_no', needSubject: true },
   production:    { say: 'ยอดผลิต',             desc: 'ยอดผลิต (ชิ้น) ของไลน์หรือพาร์ท — ไม่ระบุชื่อ = ยอดรวมทุกไลน์ (ภาพรวม/ทั้งหมด/ทั้งโรงงาน)', subject: 'any' },
 };
 
@@ -50,12 +54,20 @@ export function llmTools() {
     const required = [];
     if (d.subject) {
       props.subject = { type: 'string', description: d.subject === 'any' ? 'ชื่อไลน์หรือพาร์ทตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ถามรวม/ทั้งหมด = ไม่ต้องใส่'
+        : d.subject === 'part' ? 'เลขพาร์ทหรือ MAT ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา)'
+        : d.subject === 'prod_no' ? 'เลขใบผลิต/order ตามที่ผู้ใช้พิมพ์ทุกหลัก (ห้ามแปล/ห้ามตัด 0)'
         : d.subject === 'keyword' ? 'คำค้นตามที่ผู้ใช้พิมพ์ (ห้ามแปล)' : 'ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต' };
       if (d.needSubject) required.push('subject');
     }
     if (d.kind) props.kind = { type: 'string', enum: Object.keys(KIND_TEXT), description: 'ชนิดทะเบียน · ไม่ได้บอก = ไม่ต้องใส่' };
-    if (!d.timeless) {
-      props.period = { type: 'string', enum: PERIODS, description: 'ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่' };
+    if (d.dateOnly) {
+      props.date = { type: 'string', description: 'วันผลิตที่ผู้ใช้ระบุ รูปแบบ YYYY-MM-DD (ปี ค.ศ.)' };
+      props.shift = { type: 'string', enum: ['day', 'night'], description: 'กะ: day=กะเช้า night=กะดึก · ไม่ได้บอก = ไม่ต้องใส่ (ตอบทั้ง 2 กะ)' };
+      required.push('date');
+    } else if (!d.timeless) {
+      props.period = { type: 'string', enum: PERIODS, description: 'ช่วงเวลา · month = เดือนที่ระบุ (ใส่ month + year) · ไม่ได้บอก = ไม่ต้องใส่ · ผู้ใช้บอกวันที่เจาะจง = ใช้ date แทน' };
+      /* 14/12 user ทัก: ถาม "7/12/26" แล้ว AI แปลงเป็น month=12 ⇒ ตอบทั้งเดือน — ต้องมีช่องวันเดียว */
+      props.date = { type: 'string', description: 'วันเดียวที่ผู้ใช้ระบุ รูปแบบ YYYY-MM-DD (ปี ค.ศ.) — ห้ามแปลงวันที่เป็นเดือน · ใส่ date แล้วไม่ต้องใส่ period' };
       props.month = { type: 'integer', minimum: 1, maximum: 12, description: 'เลขเดือน เมื่อ period = month' };
       props.year = { type: 'integer', description: 'ปี ค.ศ. หรือ พ.ศ. เมื่อ period = month · ไม่ได้บอก = ไม่ต้องใส่' };
       props.shift = { type: 'string', enum: SHIFTS, description: 'กะ: day=กะเช้า night=กะดึก current=กะนี้ previous=กะที่แล้ว/เมื่อกี้ · ไม่ได้บอก = ไม่ต้องใส่' };
@@ -70,6 +82,7 @@ export function llmMessages(question, { today, shiftNow = null } = {}) {
     'คุณคือตัวเลือกเครื่องมือของแชทถามข้อมูลโรงงาน',
     'งานเดียวของคุณ: เลือกเครื่องมือ 1 ตัวที่ตรงคำถาม แล้วใส่ค่าตามที่ผู้ใช้พิมพ์',
     'ห้ามตอบตัวเลขเอง ห้ามเดาชื่อไลน์/พาร์ท ถ้าไม่ตรงเครื่องมือใดเลย ให้ตอบว่า "ไม่มีเครื่องมือ" โดยไม่เรียกเครื่องมือ',
+    'ผู้ใช้ระบุวันที่เจาะจง (เช่น 7/12/26) ให้ใส่ date = YYYY-MM-DD ห้ามแปลงเป็นทั้งเดือน · ไม่บอกเรื่องที่จะดู = ไม่ต้องเรียกเครื่องมือ',
     `วันทำงานวันนี้ = ${today}${shiftNow ? ` · กะตอนนี้ = ${shiftNow === 'day' ? 'กะเช้า' : 'กะดึก'}` : ''}`,
   ].join('\n');
   return [{ role: 'system', content: sys }, { role: 'user', content: String(question || '').slice(0, 300) }];
@@ -106,13 +119,30 @@ export function toolCallToQuestion(call, { today, shiftNow = null } = {}) {
 
   const subject = d.subject ? cleanSubject(a.subject) : '';
   if (d.needSubject && !subject) return null;          // ไม่มีชื่อ = ให้ทางเดิมถามกลับเอง
+  /* เลขใบผลิตต้องอ่านกลับเป็นเลขใบได้ (มีตัวเลข · ยาว ≥ 6 · ไม่มีช่องว่าง) — ไม่งั้นประโยคไหลไปเจตนาอื่นเงียบๆ */
+  if (d.subject === 'prod_no' && prodNoFromText(`order ${subject}`) !== subject.toUpperCase()) return null;
   if (subject) parts.push(subject);
   if (d.kind && a.kind != null) {
     if (!KIND_TEXT[a.kind]) return null;
     parts.push(KIND_TEXT[a.kind]);
   }
 
-  if (!d.timeless) {
+  if (d.dateOnly) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date || ''))) return null;
+    parts.push(String(a.date));
+    if (a.shift != null) {
+      if (!['day', 'night'].includes(a.shift)) return null;
+      parts.push(SHIFT_TEXT[a.shift]);
+    }
+  } else if (!d.timeless && a.date != null) {
+    /* วันเดียว — ใส่คู่กับ period = ขัดกัน ⇒ ถอยไปคำที่คนพิมพ์ (ตัวอ่านวันที่ทางเดิมอ่านเองได้) */
+    if (a.period != null || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.date))) return null;
+    parts.push(String(a.date));
+    if (a.shift != null) {
+      if (!SHIFTS.includes(a.shift)) return null;
+      parts.push(SHIFT_TEXT[a.shift]);
+    }
+  } else if (!d.timeless) {
     if (a.period != null && !PERIODS.includes(a.period)) return null;
     if (a.period === 'month') {
       const m = Number(a.month), y = a.year == null ? null : Number(a.year);

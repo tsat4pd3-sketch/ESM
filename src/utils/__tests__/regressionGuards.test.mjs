@@ -12224,6 +12224,7 @@ const UPLOAD_SITES = {
   'src/utils/fileAttach.js':   { n: 1, via: 'imageCompression 2560px/2.5MB (ไฟล์แนบ · PDF/Office ส่งดิบ)', tokens: ['imageCompression'] },
 
   /* ── สกรีนช็อต / ลายเซ็น — บีบด้วยสเปคของตัวเอง ─────────────────────────── */
+  'src/pages/GroupAdmin.jsx':          { n: 1, via: 'compressLogoImage PNG ≤600px/0.2MB (โลโก้ไซต์ระบบกรุ๊ป · ห้าม WebP เพราะฝัง Excel/PDF · 16/12)', tokens: ['compressLogoImage'] },
   'src/components/FeedbackModal.jsx':  { n: 1, via: 'compressScreenshotImage 1920px webp',                   tokens: ['compressScreenshotImage'] },
   'src/components/SignatureModal.jsx': { n: 1, via: 'canvas 800px + ตัดพื้นกระดาษให้ขาวก่อน toBlob PNG',      tokens: ['toBlob', 'pickPaperCutoff'] },
   'src/pages/OjtTraining.jsx':         { n: 1, via: 'ลายเซ็นวาดบนจอ (canvas toBlob PNG ~14 KB)',             tokens: ['toBlob'] },
@@ -13155,6 +13156,66 @@ test('🔴 oee-trend-single-truth — แท็บแนวโน้ม: กร�
   if (!kpi || !/aggPct\(rows\)/.test(kpi) || /wavg\(rows/.test(kpi)) bad.push('การ์ด KPI แท็บแนวโน้มต้องรวมด้วย aggPct(rows) ห้าม wavg');
   if (!/calc:\s*trCalc/.test(code)) bad.push('ตารางรายพาร์ทต้องใช้ผลคิดสดชุดเดียวกับกราฟ (calc: trCalc)');
   assert.deepEqual(bad, [], `\n\n❌ ${rel}\n   ${bad.join('\n   ')}\n   📄 docs/modules/oee.md §แท็บแนวโน้ม = ความจริงชุดเดียว\n`);
+});
+
+test('⚡ energy-event-daily-ok-rule — กฎ "ปกติแล้ว" ของจอกับยอดสรุปรายวันฝั่ง DB ต้องตรงกัน (11/12)', () => {
+  /* ตัวนับเหตุการณ์ใน /energy?tab=history = แถวดิบ (กฎใน JS) + ยอดสรุป energy_event_daily (กฎใน trigger SQL)
+     กฎ 2 ฝั่งเพี้ยนกัน = ตัวนับ "เตือน/ปกติแล้ว" ของวันเก่ากับวันใหม่นับคนละเกณฑ์เงียบๆ */
+  const js = stripComments(readSrc('src/components/EnergyHistory.jsx'));
+  const sql = readFileSync(join(ROOT, 'supabase/migrations/20261211c_energy_event_daily_dr.sql'), 'utf8');
+  const bad = [];
+  if (!/const isOkEvent = \(e\) => e\.kind === 'CLEAR' \|\| e\.level === 'ok';/.test(js)) bad.push("EnergyHistory.jsx: isOkEvent ต้องเป็น kind==='CLEAR' || level==='ok' (ตรงกับ trigger)");
+  if (/e\.kind === 'CLEAR' \|\| e\.level === 'ok'/.test(js.replace(/const isOkEvent[^\n]*/, ''))) bad.push('EnergyHistory.jsx: เขียนกฎ "ปกติแล้ว" ซ้ำนอก isOkEvent');
+  const n = (sql.match(/coalesce\(\w\.kind, ''\) = 'CLEAR' or coalesce\(\w\.level, ''\) = 'ok'/g) || []).length;
+  if (n < 4) bad.push(`migration 20261211c: กฎ ok ใน SQL ต้องเป็น kind='CLEAR' or level='ok' ครบ 4 จุด (เจอ ${n})`);
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.join('\n   ')}\n   📄 docs/modules/integration-hub.md §ยอดนับเหตุการณ์รายวัน\n`);
+});
+
+test('📅 factory-map-review-kind — ทุกแท็บของผังต้องประกาศว่าตอนดูย้อนวันแสดงอะไร (11/12)', () => {
+  /* โหมดทบทวน (ดูย้อนวัน) ของ /factory-map: บางแท็บเป็นยอดของวันที่เลือก บางแท็บเป็นสถานะปัจจุบัน
+     เดิมแถบแจ้งเขียนชื่อตายตัว "PM / AM / Supply Route" ⇒ เพิ่ม Safety device/BBS/จุดงาน แล้วแถบตกรุ่นเงียบ
+     และแท็บจุดงานเป็นเทาว่าง (ดูเหมือน "ไม่มีคน") ⇒ ทุก metric ต้องมี `review:` · แถบต้องสร้างจาก reviewMetricLabels() */
+  const code = stripComments(readSrc('src/pages/FactoryMap.jsx'));
+  const start = code.indexOf('const METRICS = {');
+  const end = code.indexOf('\n};', start);
+  assert.ok(start > 0 && end > start, 'หา const METRICS ใน FactoryMap.jsx ไม่เจอ — ปรับด่านนี้ตามโครงใหม่');
+  const body = code.slice(start, end);
+  const keys = [...body.matchAll(/^ {2}([a-z]+):\s*(\{|pendingMetric\()/gm)];
+  const bad = [];
+  keys.forEach((m, i) => {
+    if (m[2].startsWith('pendingMetric')) return;   // pendingMetric ตั้ง review: 'none' ให้เอง
+    const seg = body.slice(m.index, i + 1 < keys.length ? keys[i + 1].index : body.length);
+    if (!/\breview:\s*'(day|now|today|mixed|none)'/.test(seg)) bad.push(`METRICS.${m[1]} ไม่มี review: 'day'|'now'|'today'|'mixed'`);
+  });
+  if (keys.length < 10) bad.push(`อ่าน METRICS ได้แค่ ${keys.length} ตัว — โครงเปลี่ยน ด่านอาจตรวจไม่ครบ`);
+  if (!/pendingMetric = [^\n]*\n[^\n]*review:\s*'none'/.test(code)) bad.push("pendingMetric ต้องตั้ง review: 'none'");
+  if (/แท็บ PM \/ AM \/ Supply Route/.test(code)) bad.push('แถบโหมดทบทวนกลับไปเขียนชื่อแท็บตายตัว — ใช้ reviewMetricLabels()');
+  if (!/reviewMetricLabels\('now'\)/.test(code)) bad.push("แถบโหมดทบทวนต้องสร้างรายชื่อจาก reviewMetricLabels('now')");
+  assert.deepEqual(bad, [], `\n\n❌ src/pages/FactoryMap.jsx\n   ${bad.join('\n   ')}\n   📄 docs/modules/factory-master-map.md §โหมดทบทวน\n`);
+});
+
+test('🔴 same-filter-same-data — แถบเวลาชุดใหม่ + ห้ามตัดช่วงเองใต้ตัวกรอง (09/12 · คำสั่ง user)', () => {
+  /* user: "ตั้งสโคป 120 กราฟบน 120 ข้อมูลล่างโชว์ 30 แบบนั้นห้าม" + "วัน สัปดาห์ เดือน ควอเตอ ปี ไม่เลือกก็ดูทั้งหมด"
+     ⇒ ① แถบไม่มีช่อง "ย้อนหลัง 30/60/90/120" แล้ว ② ค่าตั้งต้นทุกหน้าเดียวกัน (เดือนนี้) — ห้ามตั้งรายหน้า
+       (แท็บที่ใช้ ?from=&to= ร่วมกันแต่ค่าตั้งต้นต่างกัน = สลับแท็บแล้วช่วงเปลี่ยนเอง)
+       ③ เพดานช่วงเฉพาะหน้า (62 วัน staffing · 31 วัน ActivitySmf) ถอดแล้ว ห้ามกลับมา */
+  const bad = [];
+  const bar = stripComments(readSrc('src/components/TimeRangeBar.jsx'));
+  if (/data-lookback|presetRange\(/.test(bar)) bad.push('TimeRangeBar: ห้ามคืนช่อง "ย้อนหลัง N วัน" (user ถอดแล้ว 09/12)');
+  if (!/shiftPeriod\(/.test(bar)) bad.push('TimeRangeBar: ต้องมี ◀ ▶ (shiftPeriod)');
+  /* 11/12 user เลือกแบบ ข "ไม่ต้องการปุ่มเยอะๆ" — ช่วงที่ดู = <select> ช่องเดียว ห้ามกลับไปวาดปุ่มรายช่วง */
+  if (!/data-period-select/.test(bar) || /periodList\.map\([^)]*\)\s*=>\s*\{?[\s\S]{0,200}<button/.test(bar))
+    bad.push('TimeRangeBar: ช่วงที่ดูต้องเป็นช่องเลือกช่องเดียว (data-period-select) ห้ามกลับไปเป็นปุ่มรายช่วง (user 11/12)');
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel.includes('__tests__')) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    if (/useTimeRange\(\s*\{[^}]*\bdefault(Days|Scale)\b/.test(code)) bad.push(`${rel}: useTimeRange ห้ามตั้งค่าตั้งต้นรายหน้า (defaultDays/defaultScale) — ทุกหน้าเริ่มเดือนนี้`);
+    if (/\b(STAFFING_MAX_DAYS|PART_MAX_DAYS)\b/.test(code)) bad.push(`${rel}: ห้ามตัดช่วงวันเองใต้ตัวกรอง`);
+  }
+  const p800 = stripComments(readSrc('src/pages/activitySmf/prod800.js'));
+  if (/export const MAX_DAYS\s*=\s*\d/.test(p800)) bad.push('activitySmf/prod800.js: ห้ามกลับไปตัดช่วงเหลือ MAX_DAYS วัน');
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n   📄 docs/modules/time-range-filter.md §09/12\n`);
 });
 
 /* ── 🗺️ order-trace-stations-by-name (24/11 · user "แก้ OrderTrace ด้วย") ──────
@@ -14485,4 +14546,18 @@ test('🛡️ part-card-grid-via-tv — กริดการ์ด PartCard ต
   };
   walk('src');
   if (bad.length) assert.fail(`กริดการ์ดเขียน partCardGrid() เอง — ใช้ <TvCardGrid> แทน (UI §6.31.1):\n  ${bad.join('\n  ')}`);
+});
+
+/* ═══ 🔁 whywhy-tech-only — Why-Why/อาการเสีย ถามช่าง ไม่ถามผู้ปิดใบ (2026-12-14 · คำสั่ง user) ═══
+   *"มันต้องถามช่างรึป่าว ไม่ใช่ถามผู้แจ้ง"* — เดิมช่องอยู่ขั้นปิดใบ (ผจก.ฝ่ายที่แจ้ง) + ด่านเกรด A ตอนปิดใบ
+   ⇒ คนที่ไม่ได้ซ่อมถูกบังคับตอบสาเหตุ · ช่องกรอกได้ที่ขั้นลงผลซ่อม 1 จุด ที่เหลือต้อง readOnly */
+test('🔁 whywhy-tech-only — ขั้นปิดใบ MO เห็น Why-Why แบบอ่านอย่างเดียว · ด่านเกรด A อยู่ขั้นลงผลซ่อม', () => {
+  const src = stripComments(readSrc('src/pages/MtnRepair.jsx'));
+  const uses = src.match(/<WhyWhyFields\b[^>]*\/>/g) || [];
+  const editable = uses.filter(u => !/\breadOnly\b/.test(u));
+  assert.equal(editable.length, 1, '\n\n❌ <WhyWhyFields> แบบกรอกได้ต้องมีจุดเดียว (ขั้นลงผลซ่อม) — ขั้นปิดใบต้องส่ง readOnly\n');
+  assert.doesNotMatch(src, /_stage === 'close' \|\| _stage === 'cost_mgr_close'\)[^\n]*tpmGate/,
+    '\n\n❌ ด่าน Why-Why เกรด A ห้ามกลับไปอยู่ขั้นปิดใบ — ผู้ปิดใบไม่ได้ซ่อม\n');
+  assert.match(src, /_stage === 'service' && !editMode && \(tpmGrade\.loading \|\| \(tpmGate\.required/,
+    '\n\n❌ ด่าน Why-Why เกรด A ต้องอยู่ขั้นลงผลซ่อม (service)\n');
 });

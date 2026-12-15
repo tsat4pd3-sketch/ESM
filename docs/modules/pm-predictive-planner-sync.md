@@ -341,12 +341,24 @@ React จึง unmount กล่องเดิมทิ้งทุกคร�
   · ฐานจริง 11/12: `inspections.jig_id` = `checklists.equipment_id` ทุกใบ (3,456/3,456)
 - **popup วันในแผน** (`PMSchedule.jsx` · `DayModal`) — แถว "ตรวจจริงวันนี้" กดได้ (`equipId` มาจาก `checklists.equipment_id`)
 - **สรุปรายเดือน PM** (`PmMonthlyReport.jsx` · `/pm?tab=monthly`) — เลข NG (หัวทีม + รายส่วนงาน) กดแล้วกางรายการใบ NG → กดใบเปิดดู
-  · ชื่อเครื่องมาจาก `loadPmMonthInspections().nameOfJig` (`lib/pmMonthlySignoff.js`) · ใบ AM รายเดือน (`AmMonthlyReport.jsx`) ยังไม่ทำ (ไฟล์ถูกจองโดยงาน AM รอบ 4)
+  · ชื่อเครื่องมาจาก `loadPmMonthInspections().nameOfJig` (`lib/pmMonthlySignoff.js`) 
+- **สรุปรายเดือน AM** (`AmMonthlyReport.jsx` · 14/12) — ช่อง **NG** รายเครื่องรายวันกดได้ → เปิดใบนั้น · ช่องได้ `insp_id`/`insp_dept` จาก `buildAmMonthly()` (`lib/amMonthly.js` · ไม่เข้าการนับ) · ทีมของใบมาจาก `loadMonthlyAm()` (`lib/dailyAmBoard.js` select `checklist_id`)
+  · ⚠️ WIP `claude/amazing-volta-9bk0ft` (AM รอบ 4 · ย้ายลงนามไป e-Workflow) แก้ไฟล์เดียวกัน — rebase แล้วต้องคง `<Link>` ในช่อง NG ไว้
 
 ## 2026-12-11 — แถบกรองมาตรฐาน + ตาราง `.rec-list` (`/pm?tab=forecast`)
 - ตัวกรองทั้ง 2 แท็บส่งผ่าน `PageHeader filters=` แล้ว (เดิมแท็บยอดผลิตสะสมไม่มีตัวกรอง ⇒ ใน hub เหลือแถบว่างที่มีแค่ปุ่มรีเฟรช ·
   แท็บ PM ที่จะครบกำหนดมี 2 แถบซ้อน) — แท็บยอดผลิตสะสม: ขอบเขตไลน์ · เฉพาะไลน์ที่ตั้งเกณฑ์ (`?fcthr=`) · ค้นหา ไลน์/อุปกรณ์ · แสดง n จาก m
 - `PmUsageBoard` รับ `q/scopeNames/known/onlyThr` เป็น prop กรองผ่าน `filterPlanRows()` (กติกาเดียวกับแท็บแรก) แล้วคืนจำนวนทาง `onCount`
 - ตารางไลน์ = `table.rec-list` (หัว sticky · คอลัมน์ตัวเลขชิดขวา · แถวกางด้วย Enter/Space ได้) · ยอดรวมด้านบนนับทุกไลน์ ไม่ขึ้นกับตัวกรอง (เขียนบอกบนจอเมื่อกรองอยู่)
-- ⚠️ ค้างอยู่: forecast เดือนนี้ใน `PmForecast.jsx` ยัง `.eq('period_month','YYYY-MM')` กับคอลัมน์ date ⇒ error ทุกครั้ง (อัตรา/วันถอยไปใช้ยอดจริง 30 วันทุกแถว)
+- ~~ค้างอยู่:~~ ✅ แก้ 13/12 (ดูหัวข้อถัดไป) — forecast เดือนนี้ใน `PmForecast.jsx` ยัง `.eq('period_month','YYYY-MM')` กับคอลัมน์ date ⇒ error ทุกครั้ง (อัตรา/วันถอยไปใช้ยอดจริง 30 วันทุกแถว)
   รอ user เคาะว่าใช้ source ไหน (เดือนเดียวกันมี edi_830 รายสัปดาห์ · edi_862 รายวัน · monitoring รายเดือน ซ้อนกัน — บวกทั้งหมด = นับซ้ำ)
+
+## 2026-12-13 — forecast เดือนนี้ของ PM Planner: ช่วงวันที่ + เลือกแหล่ง (คำสั่ง user ข้อ ก.)
+- ดึง `customer_forecasts` ทั้งช่วงเดือน (`gte เดือน-01` / `lt เดือนถัดไป-01`) + `source in (edi_830, monitoring)` แทน `.eq('YYYY-MM')` ที่ error ทุกครั้ง
+- 🔴 **แหล่งต่อ MAT = `monthForecastByMat()` (`src/utils/pmUsage.js` · มีเทส)**: `edi_830` ถ้ามี · ไม่มีถอยไป `monitoring` · `edi_862` ไม่นับ (ซ้อนกับ 830 = นับซ้ำ) · ห้ามบวกทุกแถวในหน้า
+- ฐานจริง ธ.ค. 69 (วัดตอนแก้): MAT ของ 830 (41) กับ monitoring (85) **ไม่ทับกันเลย** ⇒ กติกา "830 ก่อน" ยังไม่เคยแทนที่ monitoring · 830 ที่จับคู่ `dr_products` ได้ 27 MAT
+  · ~~830 หารด้วยวันทำงานทั้งเดือน~~ ✅ 14/12 (คำสั่ง user): **อัตรา/วัน = `forecastDailyRate()`** คิดราย MAT แล้วบวก —
+    830 ÷ วันทำงานใน "สัปดาห์ที่มีแถว" (ต้นสัปดาห์…+6 · สัปดาห์ที่ขาดไม่นับ · ไม่ตัดขอบเดือน) · monitoring ÷ วันทำงานทั้งเดือน ·
+    วันทำงานจากปฏิทินบริษัท (`isCompanyWorkingDay()` ใน `companyCalendar.js` กฎเดียวกับ `countWorkingDaysInMonth`)
+    · ฐานจริง ธ.ค. (27 MAT ของ 830 ที่จับคู่ได้ · 1–3 สัปดาห์ต่อ MAT): อัตรารวม ~4,600 → ~12,600 ชิ้น/วัน (คิดแบบ จ-ศ)
+

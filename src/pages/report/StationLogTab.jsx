@@ -1,7 +1,7 @@
 /* 📋 แท็บ `StationLogTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
 import { useContext, useState, useRef, useEffect, useMemo } from 'react';
-import { CHECKIN_UNIT_COLS } from '../../utils/checkinUnit';
+import { CHECKIN_UNIT_COLS, logTeamOf, logSectionOf } from '../../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
 import { UserContext } from '../../App';
@@ -21,7 +21,10 @@ import SectionScopeSelect from '../../components/SectionScopeSelect';
 import { dateLocale, tr as trI18n } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { getWorkDate } from '../../utils/workDate';
-import { CsvBtn, EmptyRow, Loader, StatusBadge, Thumb, downloadCSV, fetchAllRows, urlTeam, useScopeOf } from './shared';
+import EmptyState from '../../components/EmptyState';
+import { emptyKindOf } from '../../utils/emptyState';
+import { blameEmpty } from '../../utils/emptyFilterBlame';
+import { CsvBtn, PdfBtn, StatusBadge, Thumb, downloadCSV, fetchAllRowsRes, urlTeam, useScopeOf } from './shared';
 
 export function StationLogTab() {
   const teams = useOrgTeams(); // 2026-09-07 ทีม A/B/C จาก org_nodes (fallback A/B/C)
@@ -35,7 +38,7 @@ export function StationLogTab() {
   const [selectedStation, setSelectedStation] = useState('');
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · เดิม default 7 วัน (นับหัวนับท้าย) ⇒ `defaultDays: 7`
      แผงนี้เป็นรายงานรายวัน ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
-  const tr = useTimeRange({ defaultDays: 7 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -93,15 +96,21 @@ export function StationLogTab() {
 
   useEffect(() => { if (selectedStation) load(); }, [selectedStation, from, to]);
 
+  const [loadErr, setLoadErr] = useState(null);   // 🕳️ อ่านไม่ได้ ≠ จุดนี้ไม่มีบันทึก (EmptyState · UI §6.55)
+  const loadReq = useRef(0);   // stale guard — เปลี่ยนจุดงาน/ช่วงเร็วๆ ผลเก่าห้ามทับ (กฎเขียน DB ข้อ 4)
   const load = async () => {
-    setLoading(true);
-    const data = await fetchAllRows(() => supabase
+    const rid = ++loadReq.current;
+    setLoading(true); setLoadErr(null);
+    const { rows: data, error } = await fetchAllRowsRes(() => supabase
       .from('daily_production_logs')
       .select(`work_date, is_present, has_helmet, has_boots, has_gloves, shift, ${CHECKIN_UNIT_COLS}, employees(name, employee_id_code, image_url, team, section)`)
       .eq('assigned_line', selectedStation)
       .gte('work_date', from).lte('work_date', to)
-      .order('work_date', { ascending: false }).order('id'));   // .order('id') = ตัวตัดสินให้ลำดับ unique
-    setRows(data);
+      .order('work_date', { ascending: false }).order('id'), 1000, 10000000);   // .order('id') = ตัวตัดสินให้ลำดับ unique · maxRows ใหญ่พอสำหรับ "ทั้งหมด"
+    if (rid !== loadReq.current) return;
+    if (error) { setRows([]); setLoadErr(error); setLoading(false); return; }   // 🔴 ห้ามโชว์ครึ่งๆ เป็นยอดจริง
+    /* 📸 09/12 — ทีม/ส่วนงาน = สังกัด ณ วันนั้น (ตรึงบนแถว) ไม่ใช่ทะเบียนวันนี้ — ตรงกับแท็บสรุปช่วงเวลา */
+    setRows((data || []).map(r => ({ ...r, _team: logTeamOf(r), _section: logSectionOf(r) })));
     setLoading(false);
   };
 
@@ -114,19 +123,22 @@ export function StationLogTab() {
     return acc;
   }, {});
 
-  const filteredRows = useMemo(() => rows.filter(r => {
-    if (stationTeam && r.employees?.team !== stationTeam) return false;
-    if (stationShift) {
-      const s = r.shift;
-      const team = r.employees?.team;
-      if (s) { if (s !== stationShift) return false; }
-      else {
-        // แถว legacy ไม่มี shift: Team C = กะเช้าตลอด (ห้ามโผล่กะดึก) · A/B ไม่รู้รอบหมุนจริง แสดงทั้งสองกะ
-        if (stationShift === 'night' && team === 'C') return false;
-      }
-    }
-    return true;
-  }), [rows, stationTeam, stationShift]);
+  /* 🕳️ 14/12 ลิสต์ตัวกรองชุดเดียว — ใช้ทั้งกรองจริงและอธิบายจอว่าง (`blameEmpty` · UI §6.55) */
+  const stationFilters = useMemo(() => [
+    { key: 'team', label: 'ทีม', value: stationTeam, on: !!stationTeam, test: r => r._team === stationTeam },
+    // แถว legacy ไม่มี shift: Team C = กะเช้าตลอด (ห้ามโผล่กะดึก) · A/B ไม่รู้รอบหมุนจริง แสดงทั้งสองกะ
+    { key: 'shift', label: 'กะ', value: stationShift === 'day' ? trI18n('เช้า') : stationShift === 'night' ? trI18n('ดึก') : '', on: !!stationShift,
+      test: r => (r.shift ? r.shift === stationShift : !(stationShift === 'night' && r._team === 'C')) },
+  ], [stationTeam, stationShift]);
+
+  const filteredRows = useMemo(() => {
+    const on = stationFilters.filter(f => f.on !== false);
+    return rows.filter(r => on.every(f => f.test(r)));
+  }, [rows, stationFilters]);
+
+  const emptyKind = emptyKindOf({ loading, error: loadErr, total: rows.length, shown: filteredRows.length });
+  const emptyWhy = useMemo(() => (emptyKind === 'filtered' ? blameEmpty(rows, stationFilters) : null), [emptyKind, rows, stationFilters]);
+  const clearStationFilter = (key) => { if (key === 'team') setStationTeam(''); else if (key === 'shift') setStationShift(''); };
 
   const handlePrintStation = () => {
     const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
@@ -138,7 +150,7 @@ export function StationLogTab() {
       <td style="border:1px solid #ccc;padding:3px 6px;text-align:center;color:${dt.color}">${dt.label}</td>
       <td style="border:1px solid #ccc;padding:3px 6px">${r.employees?.employee_id_code || ''}</td>
       <td style="border:1px solid #ccc;padding:3px 6px">${r.employees?.name || ''}</td>
-      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${r.employees?.team || ''}</td>
+      <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${r._team || ''}</td>
       <td style="border:1px solid #ccc;padding:3px 6px">${r.shift || ''}</td>
       <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${r.is_present ? '✓' : '✗'}</td>
       <td style="border:1px solid #ccc;padding:3px 6px;text-align:center">${(r.has_helmet && r.has_boots && r.has_gloves) ? '✓' : '✗'}</td>
@@ -175,7 +187,7 @@ table{border-collapse:collapse;width:100%}
           (ช่องวันที่ของแท็บนี้หลุดหายไปตอนย้ายเข้า TimeRangeBar 23/09 — ใส่คืน) */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 16 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         <SectionScopeSelect lines={lines} value={stationSection} onChange={s => setStationSection(s)} only={stationSectionsList} />
         <select value={selectedStation} onChange={e => setSelectedStation(e.target.value)} style={{ minWidth: 200 }}>
@@ -191,17 +203,15 @@ table{border-collapse:collapse;width:100%}
         </select>
         <Segmented value={stationShift} onChange={setStationShift} options={SHIFT_OPTIONS} label={trI18n('กะ')} />
         <span className="spacer" />
-        <span className="filter-count">{filteredRows.length} {trI18n('รายการ')}</span>
+        <span className="filter-count">{loadErr ? '—' : filteredRows.length} {trI18n('รายการ')}</span>
         {canExport && (
-          <button onClick={handlePrintStation} disabled={filteredRows.length === 0} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 5, opacity: filteredRows.length === 0 ? 0.5 : 1 }}>
-            PDF
-          </button>
+          <PdfBtn onClick={handlePrintStation} disabled={filteredRows.length === 0} title={trI18n('ไม่มีข้อมูล')} />
         )}
         <CsvBtn onClick={() => downloadCSV(
           'csv_station_attendance',
           `station_${station?.station_name || selectedStation}_${from}_${to}.csv`,
           ['วันที่', 'ประเภทวัน', 'รหัส', 'ชื่อ', 'ทีม', trI18n("กะ"), 'สังกัด', trI18n("มาทำงาน"), 'PPE ครบ'],
-          filteredRows.map(r => [r.work_date, trI18n(DAY_TYPE_META[getDayType(r.work_date)].label), r.employees?.employee_id_code, r.employees?.name, r.employees?.team || '', r.shift || '', r.employees?.section || '', r.is_present ? '✓' : '✗', (r.has_helmet && r.has_boots && r.has_gloves) ? '✓' : '✗'])
+          filteredRows.map(r => [r.work_date, trI18n(DAY_TYPE_META[getDayType(r.work_date)].label), r.employees?.employee_id_code, r.employees?.name, r._team || '', r.shift || '', r._section || '', r.is_present ? '✓' : '✗', (r.has_helmet && r.has_boots && r.has_gloves) ? '✓' : '✗'])
         )} />
       </TimeRangeBar>
 
@@ -212,7 +222,7 @@ table{border-collapse:collapse;width:100%}
         </div>
       )}
 
-      {loading ? <Loader /> : (
+      {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
           <table style={{ minWidth: 520 }}>
             <thead>
@@ -227,14 +237,18 @@ table{border-collapse:collapse;width:100%}
               </tr>
             </thead>
             <tbody>
-              {filteredRows.length === 0 ? <EmptyRow cols={7} /> : filteredRows.map((r, i) => (
+              {emptyKind ? (
+                <EmptyState row cols={7} kind={emptyKind} unit="รายการ"
+                  noneText={selectedStation ? `ไม่มีบันทึกที่จุดงานนี้ช่วง ${from} — ${to}` : 'เลือกจุดงานก่อน'}
+                  error={loadErr} onRetry={load} blame={emptyWhy} onClearFilter={clearStationFilter} />
+              ) : filteredRows.map((r, i) => (
                 <tr key={i}>
                   <td style={{ fontWeight: 600, fontSize: 12 }}>{fmtDate(r.work_date)}</td>
                   <td><Thumb src={r.employees?.image_url} /></td>
                   <td style={{ color: 'var(--blue)', fontWeight: 700 }}>{r.employees?.employee_id_code}</td>
                   <td style={{ fontWeight: 600 }}>{r.employees?.name}</td>
                   <td style={{ fontSize: 12 }}>
-                    {r.employees?.team && <span style={{ background: 'var(--blue-dim)', color: 'var(--blue)', borderRadius: 'var(--r-xs)', padding: '1px 6px', fontSize: 11, fontWeight: 700 }}>Team {r.employees.team}</span>}
+                    {r._team && <span style={{ background: 'var(--blue-dim)', color: 'var(--blue)', borderRadius: 'var(--r-xs)', padding: '1px 6px', fontSize: 11, fontWeight: 700 }}>Team {r._team}</span>}
                   </td>
                   <td>
                     <StatusBadge ok={r.has_helmet} label={trI18n('หมวก')} />

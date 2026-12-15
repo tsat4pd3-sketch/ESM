@@ -600,3 +600,11 @@ OPEN=1 node audit/colorsweep.mjs DailyReport  # กางแผงที่ห�
 | วิธีแก้ | ครอบด้วย `{/* … */}` ที่หน้า — **ห้ามปิดด่านด้วยการเลิกพิมพ์** |
 
 📄 ที่มาเต็ม → `docs/modules/build-gates.md` §crashsweep
+
+## 💥 `?mockfail=` / `?mockempty=` — จำลอง "อ่านไม่สำเร็จ" / "ตารางว่าง" รายตาราง (2026-12-14)
+
+mock เดิมตอบสำเร็จ + มีแถวเสมอ ⇒ จอว่าง 2 กรณี (คิวรีล่ม · ไม่มีข้อมูลจริง) **ไม่เคยถูกเปิดใน harness เลย**
+· `?mockfail=daily_production_logs,employees` = ตารางนั้นคืน `{ data: null, error }` (หรือตั้ง `window.__mockFail = [...]`)
+· `?mockempty=daily_production_logs` = ตารางนั้นคืน `[]`
+· ไม่ใส่ = พฤติกรรมเดิมเป๊ะ (crashsweep/mobilesweep ไม่เปลี่ยน) · ใช้ถ่าย/ตรวจ `<EmptyState>` (UI-CONVENTIONS §6.55)
+· 🎯 `?p=Report@skills&tab=5|6|8` = `/skills-report` (Report `mode="skills"`) — เดิมไม่มีใน harness ⇒ สวีปไม่เคยเปิดตารางทักษะ/ใบประเมินเลย (เติมใน `VARIANTS` ของ `audit/main.jsx`)

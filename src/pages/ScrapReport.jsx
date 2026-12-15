@@ -31,7 +31,7 @@ import { canDelete } from '../utils/permissions';
 import { usePerms } from '../utils/usePerms';
 import { exportScrapReportExcel } from '../lib/scrapExportExcel';
 import { printScrapReport } from '../lib/scrapPrint';
-import { docFormSync, loadDocForms, fullCode } from '../utils/docForms';
+import { docFormSync, loadDocForms, fullCode, siteDocCode, siteDocCodeReady } from '../utils/docForms';
 import { PULLABLE, statusMeta, effQty, KIND_LABEL } from '../utils/materialRequest';
 import { scrapReportFlow } from '../utils/stepFlow';
 import StepFlow from '../components/StepFlow';
@@ -49,7 +49,8 @@ import Segmented from '../components/Segmented';
 import SearchInput from '../components/SearchInput';
 import { ALL } from '../utils/filterLabels';
 import { DeleteButton } from '../components/IconButton';
-import { checkWriteRows } from '../utils/dbWrite';   // RLS ปฏิเสธ UPDATE/DELETE = 0 แถวไม่มี error (กฎเขียน DB ข้อ 2)
+import { checkWriteRows } from '../utils/dbWrite';
+import { fetchAllPages } from '../utils/fetchByIds';   // 09/12 รายการใบแบ่งหน้า (เพดาน 1,000 แถว/คิวรี)   // RLS ปฏิเสธ UPDATE/DELETE = 0 แถวไม่มี error (กฎเขียน DB ข้อ 2)
 import useIsMobile from '../utils/useIsMobile';
 /* 🗑️ ถังเหลือง/แดง — **ชิ้นเดียวกับที่ /qa ใช้** embed ทั้งดุ้น ไม่แก้ของเดิม (pattern เดียวกับ /equipment)
    user 19/10: *"feature ถังเหลือง/แดง ควรจะอยู่กับผลิตนะ หลักๆ ผลิตจะเป็นคน input data มาจาก daily report
@@ -159,7 +160,7 @@ export default function ScrapReport() {
     [allLines, role, lineId, sections]);
   const [defectTypes, setDefectTypes] = useState([]);
   /* ผูกกับ URL `?from=&to=` เหมือนแท็บถัง (UI §6.16) · ไม่ได้แบ่งถังเวลา ⇒ `scales={null}` */
-  const listRange = useTimeRange({ defaultDays: 30 });
+  const listRange = useTimeRange();
   const { from: listFrom, to: listTo } = listRange;
   /* 🔎 C4 — กรองรายการใบที่โหลดมาแล้ว (ช่วงวันที่ยังกรองฝั่ง server ตามเดิม) · เป็น state ไม่ขึ้น URL
      ⇒ ส่ง `onClear` ให้ปุ่มล้างตัวกรองเฉพาะตอนมีตัวกรองค้าง (ปุ่มที่กดแล้วไม่เกิดอะไร = คนเลิกเชื่อปุ่ม) */
@@ -196,18 +197,28 @@ export default function ScrapReport() {
      `none` ไม่มีใบจริง · `scope0` บัญชีนี้ไม่มีไลน์ในขอบเขต (ไม่เคยยิงคิวรีเลย) ·
      `unknown` คิวรีถามว่า "นอกช่วงมีมั้ย" ล่ม ⇒ ตอบไม่ได้ว่าทั้งระบบมีใบหรือไม่ */
   const [emptyWhy, setEmptyWhy] = useState('none');
+  const listReq = useRef(0);   // stale guard — เปลี่ยนช่วงเร็วๆ ผลเก่าห้ามทับ (กฎเขียน DB ข้อ 4)
   const loadReports = useCallback(async () => {
+    const rid = ++listReq.current;
+    const stale = () => rid !== listReq.current;
     if (scopedLineNames && scopedLineNames.length === 0) {   // ถูก scope แต่ไม่มีไลน์ → ไม่เคยยิงคิวรี
       setReports([]); setOutside(null); setEmptyWhy('scope0'); return;
     }
     /* 🔴 จอรายการเลือกเฉพาะคอลัมน์ที่ใช้ · ใบเต็มดึงตอนเปิดทีละใบ (egress · กฎเขียน DB ข้อ 11)
        หัวใบมี ~20 คอลัมน์ รวมชื่อผู้อนุมัติ 5 ช่อง ที่ตารางไม่ได้โชว์เลย */
-    let q = supabaseDR.from('scrap_reports')
-      .select('id, doc_no, report_date, line_name, status, product_categories')
-      .gte('report_date', listFrom).lte('report_date', listTo);
-    if (scopedLineNames) q = q.in('line_name', scopedLineNames);   // ดัน scope เข้า query
+    /* 09/12 — แบ่งหน้า (เดิมคิวรีเดียว = เพดาน 1,000 แถวตัดเงียบ ⇒ ช่วงปี/ทั้งหมด นับขาด) · `id` ปิดท้ายลำดับ */
+    const build = () => {
+      let q = supabaseDR.from('scrap_reports')
+        .select('id, doc_no, report_date, line_name, status, product_categories')
+        .gte('report_date', listFrom).lte('report_date', listTo);
+      if (scopedLineNames) q = q.in('line_name', scopedLineNames);   // ดัน scope เข้า query
+      return q.order('report_date', { ascending: false }).order('created_at', { ascending: false });
+    };
     // ⚠️ supabase-js ไม่ throw — ไม่อ่าน error = คิวรีล่มแล้วจอขึ้นเหมือน "ไม่มีข้อมูล" (กฎเหล็กข้อ 1)
-    const { data, error } = await q.order('report_date', { ascending: false }).order('created_at', { ascending: false });
+    const pg = await fetchAllPages(build, { maxPages: 1000 });
+    if (stale()) return;
+    const data = pg.rows;
+    const error = pg.error ? { message: pg.error } : (pg.truncated ? { message: 'ใบเยอะเกินเพดานการดึง — แสดงไม่ครบ' } : null);
     if (error) { setListErr(error.message); setReports([]); setOutside(null); return; }
     setListErr(null);
     setReports(data || []);
@@ -217,6 +228,7 @@ export default function ScrapReport() {
     let oq = supabaseDR.from('scrap_reports').select('report_date').order('report_date', { ascending: false }).limit(1);
     if (scopedLineNames) oq = oq.in('line_name', scopedLineNames);
     const { data: any1, error: oe } = await oq;
+    if (stale()) return;
     setOutside(!oe && any1?.length ? { latest: any1[0].report_date } : null);
     /* คิวรี probe ล่ม = **ไม่รู้** ห้ามอ่านเป็น "ทั้งระบบยังไม่มีใบเลย" */
     setEmptyWhy(oe ? 'unknown' : 'none');
@@ -368,17 +380,20 @@ export default function ScrapReport() {
     /* 🔴 คิวรีล้ม = ห้ามออกเลข (เดิมได้ data=null → เริ่ม 0001 ใหม่ = เลขซ้ำใบที่ออกไปแล้ว · QC 05/10)
        ผู้เรียกจับ throw แล้วไม่บันทึก — เขียนไม่ได้ดีกว่าเขียนเลขที่อาจซ้ำ (หลักเดียวกับ nextProblemDocNo) */
     if (error) throw new Error(`ออกเลขที่ใบไม่สำเร็จ: ${error.message}`);
+    // 🏢 รหัสหน่วยธุรกิจ: ระบบเดิม = 'TSAT4' เป๊ะ · กรุ๊ป = รหัสของไซต์ (ยังไม่ตั้ง = throw ไม่ออกเลข)
+    const code = await siteDocCodeReady('TSAT4');
+    const codeRe = new RegExp(`(?:^|[^A-Z0-9])${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-PDX\\s+(\\d+)`);
     let maxSeq = 0;
-    (data || []).forEach(r => { const m = /TSAT4-PDX\s+(\d+)/.exec(r.doc_no || ''); if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10)); });
+    (data || []).forEach(r => { const m = codeRe.exec(r.doc_no || ''); if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10)); });
     const running = maxSeq + 1;
-    return `TSAT4-PDX ${String(running).padStart(4, '0')}/${ym.slice(4)}-${ym.slice(2, 4)}`;
+    return `${code}-PDX ${String(running).padStart(4, '0')}/${ym.slice(4)}-${ym.slice(2, 4)}`;
   };
 
   /* ── เปิด editor: ใบใหม่ (พร้อม prefill จาก defect_logs) หรือแก้ใบเดิม ── */
   const openNew = () => {
     setEditor({
       report: {
-        id: null, report_date: getWorkDate(), line_name: '', dept: '', section: '', division: 'TSAT4',
+        id: null, report_date: getWorkDate(), line_name: '', dept: '', section: '', division: siteDocCode('TSAT4') || '',
         product_categories: [], storage_location: '', doc_no: '',
         inspector_name: '', requester_name: '', approver_qa_name: '', approver_pd_name: '', approver_gm_name: '',
         sender_name: '', receiver_name: '', status: 'draft',
@@ -570,7 +585,7 @@ export default function ScrapReport() {
     }
     const payload = {
       report_date: report.report_date, line_name: report.line_name, dept: report.dept || null,
-      section: report.section || null, division: report.division || 'TSAT4', other_note: report.other_note || null,
+      section: report.section || null, division: report.division || siteDocCode('TSAT4') || null, other_note: report.other_note || null,
       product_categories: report.product_categories || [], storage_location: report.storage_location || null, doc_no,
       inspector_name: report.inspector_name || null, requester_name: report.requester_name || null,
       approver_qa_name: report.approver_qa_name || null, approver_pd_name: report.approver_pd_name || null,
@@ -766,7 +781,7 @@ export default function ScrapReport() {
       {/* UI-STANDARD 2026-09-24: แถบกรองมาตรฐาน (ไม่ใส่ขนาด inline ในช่อง) */}
       <TimeRangeBar
         scale={listRange.scale} from={listFrom} to={listTo} today={listRange.today} scales={null}
-        onFrom={listRange.setFrom} onTo={listRange.setTo} onPreset={listRange.setPreset} style={{ marginBottom: 8 }}
+        onFrom={listRange.setFrom} onTo={listRange.setTo} onView={listRange.setView} style={{ marginBottom: 8 }}
         onClear={hasListFilter ? clearListFilters : undefined}
       >
         <Segmented label={tr('สถานะ')} value={stFilter} onChange={setStFilter}

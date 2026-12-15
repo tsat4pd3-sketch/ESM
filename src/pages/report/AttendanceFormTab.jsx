@@ -4,7 +4,7 @@ import { useContext, useState, useEffect, useRef } from 'react';
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
 import { UserContext } from '../../App';
-import { docFormSync, withDocFoot } from '../../utils/docForms';
+import { docFormSync, withDocFoot, siteCompanyName } from '../../utils/docForms';
 import { can } from '../../utils/permissions';
 import { loadCompanyCalendar, getDayType, isOtHolidayType } from '../../utils/companyCalendar';
 import { otPeriodMeta } from '../../utils/otPeriods';
@@ -355,7 +355,7 @@ export function AttendanceFormTab() {
       ${logoDataUrl ? `<img src="${logoDataUrl}" style="width:42px;height:auto;display:block;margin:0 auto"/>` : ''}
     </td>
     <td style="vertical-align:middle;padding:2px 8px">
-      <div style="font-size:11px;font-weight:bold;text-align:center">${trI18n('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด')}</div>
+      <div style="font-size:11px;font-weight:bold;text-align:center">${siteCompanyName(trI18n('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด'))}</div>
       <div style="font-size:10px;font-weight:bold;text-align:center;margin-top:2px">${trI18n('ใบบันทึกการมาทำงาน - การหยุดงานของพนักงาน')}</div>
       <div style="font-size:10px;text-align:center;margin-top:2px">${deptLabel}</div>
     </td>

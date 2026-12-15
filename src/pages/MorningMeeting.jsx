@@ -43,6 +43,7 @@ import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
 import { getWorkDate, addDaysStr as dayAdd } from '../utils/workDate';
+import { CHECKIN_UNIT_COLS, logLineIdOf } from '../utils/checkinUnit';
 loadDocForms(); // ทะเบียนเอกสาร — แถบเลขฟอร์มท้ายใบพิมพ์ (ตั้งที่ /doc-forms · 2026-07-30)
 
 // Gesture Mode (MediaPipe) — lazy ทั้ง component และโค้ด MediaPipe ข้างใน: โหลดเฉพาะตอนผู้ใช้กด 📷
@@ -200,9 +201,10 @@ export default function MorningMeeting() {
         supabase.from('four_m_logs')
           .select('id, line_name, category, change_subtype, description, status, created_at')
           .eq('work_date', D).in('line_name', lineNames).order('created_at'),
-        // assigned_line เก็บ "id จุดงาน" ไม่ใช่ชื่อไลน์ — หาไลน์ของคนผ่าน employees.line_id แทน
+        // assigned_line เก็บ "id จุดงาน" ไม่ใช่ชื่อไลน์ — ไลน์ของคน = สังกัด ณ วันนั้นที่ตรึงบนแถว
+        // (`checkinUnit.js` · ค่าตรึงชนะ · ใบเก่าที่ยังไม่ตรึง = ถอยไป employees.line_id ที่ embed มา)
         supabase.from('daily_production_logs')
-          .select('employee_id, is_present, leave_type, shift, employees(line_id)')
+          .select(`employee_id, is_present, leave_type, shift, ${CHECKIN_UNIT_COLS}, employees(line_id)`)
           /* cap-ok: daily_production_logs ของวันเดียว สูงสุด 208 แถว (วัด 20/10) */
           .eq('work_date', D).limit(3000),
         supabase.from('meeting_action_items')
@@ -231,12 +233,14 @@ export default function MorningMeeting() {
       Object.entries(byLine).forEach(([ln, rows]) => { mCnt[ln] = machineLaneCount(rows); });
       setMachineCountByLine(mCnt);
       setFourM(fm || []);
-      // ผูกแถวเช็คชื่อเข้ากับ "ชื่อไลน์" ผ่าน employees.line_id แล้วกรองเฉพาะไลน์ใน scope
+      /* ผูกแถวเช็คชื่อเข้ากับ "ชื่อไลน์" แล้วกรองเฉพาะไลน์ใน scope
+         🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิมใช้ `employees.line_id` **วันนี้**
+            ⇒ เลือกวันประชุมย้อนหลัง คนที่ย้ายไลน์ไปแล้วถูกนับเข้าไลน์ใหม่ · อ่านผ่าน `logLineIdOf()` แทน */
       const nameByLineId = {};
       allLines.forEach(l => { nameByLineId[l.id] = l.name; });
       const lineNameSet = new Set(lineNames);
       setAttendance((att || [])
-        .map(a => ({ ...a, _line: nameByLineId[a.employees?.line_id] || null }))
+        .map(a => ({ ...a, _line: nameByLineId[logLineIdOf(a)] || null }))
         .filter(a => a._line && lineNameSet.has(a._line)));
       // action วันนี้ + ค้างจากวันก่อน — กรอง scope ที่ client (section/line เก็บ denormalized)
       const inScope = (a) =>
@@ -267,15 +271,28 @@ export default function MorningMeeting() {
         setDowntimes([]); setDefects([]); setOrders([]); setPairMat({});
       }
 
-      // readiness: เครื่องที่ยังซ่อมค้าง "ตอนนี้" — มองจากกะ 3 วันล่าสุด (รวม carry-over ข้ามกะ)
-      const recentSess = chk(await supabaseDR.from('production_sessions')
+      /* readiness: เครื่องที่ยังซ่อมค้าง "เช้าของการประชุม" — มองจากกะ 3 วันงานล่าสุด (รวม carry-over ข้ามกะ)
+         🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิมเป็น "ตอนนี้" เสมอแม้เลือกวันเก่า
+            ⇒ วันประชุมปกติ (ค่าตั้งต้น) = สดเหมือนเดิม · เลือกวันอื่น = ย้อนดูสถานะ ณ 08:00 ของวันถัดจาก
+              วันงานที่เลือก (= เวลาประชุมของวันนั้น): เริ่มก่อนเวลานั้น และตอนนั้นยังไม่จบ
+              (ยังเปิดอยู่ถึงวันนี้ หรือจบหลังเวลานั้น) */
+      const liveReady = D === defaultMeetingDate();
+      const readyAt = `${dayAdd(D, 1)}T08:00:00+07:00`;
+      const readyBase = liveReady ? getWorkDate() : D;
+      let recentQ = supabaseDR.from('production_sessions')
         .select('id, line_name, shift')
-        .gte('work_date', dayAdd(getWorkDate(), -2)).in('line_name', lineNames).limit(300), 'กะล่าสุด (เครื่องค้างซ่อม)');
+        .gte('work_date', dayAdd(readyBase, -2)).in('line_name', lineNames);
+      if (!liveReady) recentQ = recentQ.lte('work_date', D);
+      const recentSess = chk(await recentQ.limit(300), 'กะล่าสุด (เครื่องค้างซ่อม)');
       const rIds = (recentSess || []).map(s => s.id);
       if (rIds.length) {
-        const odt = chk(await supabaseDR.from('downtime_logs')
+        let odtQ = supabaseDR.from('downtime_logs')
           .select('id, session_id, downtime_type_id, started_at, ended_at, duration_min, machine_no, description, reported_by_name, created_at, mat_no, carry_over, call_mtn, fix_action, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, color)')
-          .in('session_id', rIds).is('ended_at', null).is('duration_min', null).limit(100), 'เครื่องค้างซ่อม');
+          .in('session_id', rIds);
+        odtQ = liveReady
+          ? odtQ.is('ended_at', null).is('duration_min', null)
+          : odtQ.lt('started_at', readyAt).or(`and(ended_at.is.null,duration_min.is.null),ended_at.gte.${readyAt}`);
+        const odt = chk(await odtQ.limit(100), 'เครื่องค้างซ่อม');
         if (!live()) return;
         const lineBySess = {};
         (recentSess || []).forEach(s => { lineBySess[s.id] = s.line_name; });
@@ -925,6 +942,11 @@ export default function MorningMeeting() {
   const ReadinessPanel = ({ bounded } = {}) => (
     <div style={card}>
       <h2 style={h2St}>{tr('ความพร้อมเช้านี้')}</h2>
+      {meetingDate !== defaultMeetingDate() && (
+        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: -4, marginBottom: 8 }}>
+          {tr('เครื่องค้างซ่อม ณ 08:00 ของวันถัดจากวันงานที่เลือก (ไม่ใช่ตอนนี้)')}
+        </div>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, ...(bounded ? { maxHeight: 'calc(100vh - 340px)', overflowY: 'auto' } : null) }}>
         {/* เครื่องยังซ่อมค้าง — Andon แดง (กระพริบเฉพาะที่ยังค้างจริง ตามกฎ) */}
         {openDts.length > 0 ? openDts.map(d => (

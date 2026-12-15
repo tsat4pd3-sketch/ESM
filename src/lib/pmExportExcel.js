@@ -1,6 +1,7 @@
 import { supabaseDR } from '../supabaseClient'
 import { fitContain, imageSizeFromBytes } from '../utils/imageFit.js'
 import { tr } from '../utils/i18n.js';
+import { siteCompanyName } from '../utils/docForms';
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -147,7 +148,7 @@ export async function exportInspectionExcel({
   // ── HEADER BLOCK (rows 1–5) ───────────────────────────────
   ws.getRow(1).height = 14
   merge(ws, 'A1', 'L1')
-  setVal(ws, 'A1', 'บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา 1)  Thai Summit Automotive Co.,Ltd (Branch 1)', { bold: true, size: 9, center: true })
+  setVal(ws, 'A1', `${siteCompanyName('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา 1)')}  ${siteCompanyName('Thai Summit Automotive Co.,Ltd (Branch 1)', 'en')}`, { bold: true, size: 9, center: true })
 
   merge(ws, 'M1', 'M1'); setVal(ws, 'M1', 'ISSUED',   { bold: true, center: true, size: 8, border: true })
   merge(ws, 'N1', 'O1'); setVal(ws, 'N1', 'CHECKED',  { bold: true, center: true, size: 8, border: true })

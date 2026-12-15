@@ -6,7 +6,7 @@
  *   G CODE · H BOM · I Q'TY · J-N สาเหตุ M1-M5 · O ยืนยันจำนวน · P-S รหัสงานเสีย
  * หัว/ท้าย/สายอนุมัติ mirror ฟอร์มกระดาษ
  */
-import { getDocForm, fullCode } from '../utils/docForms';
+import { getDocForm, fullCode, siteCompanyName, siteDocCode } from '../utils/docForms';
 import { SCRAP_CODE_LEGEND } from './scrapPrint';
 
 const M_COL = { m1: 'J', m2: 'K', m3: 'L', m4: 'M', m5: 'N' };
@@ -50,7 +50,7 @@ export async function exportScrapReportExcel({ report, items, defectTypes }) {
   ws.properties.defaultRowHeight = 15;
 
   // ── หัวบริษัท ──
-  merge(ws, 'A1:S1'); box(ws, 'A1', 'บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา1)', { bold: true, size: 11, align: 'center' });
+  merge(ws, 'A1:S1'); box(ws, 'A1', siteCompanyName('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา1)'), { bold: true, size: 11, align: 'center' });
   merge(ws, 'A2:S2'); box(ws, 'A2', 'THAI SUMMIT AUTOMOTIVE CO.,LTD. (Branch1)', { size: 9, align: 'center' });
   merge(ws, 'A3:S3'); box(ws, 'A3', '500/82 หมู่ 3 ตำบลตาสิทธิ์ อำเภอปลวกแดง จังหวัดระยอง 21140', { size: 8, align: 'center' });
 
@@ -60,7 +60,7 @@ export async function exportScrapReportExcel({ report, items, defectTypes }) {
   box(ws, 'L5', 'เลขที่'); merge(ws, 'M5:S5'); box(ws, 'M5', report.doc_no || '', { size: 9 });
   box(ws, 'H6', 'แผนก'); box(ws, 'I6', report.dept || '', { size: 9 });
   box(ws, 'L6', 'ส่วน'); merge(ws, 'M6:S6'); box(ws, 'M6', report.section || '', { size: 9 });
-  box(ws, 'H7', 'ฝ่าย'); box(ws, 'I7', report.division || 'TSAT4', { size: 9 });
+  box(ws, 'H7', 'ฝ่าย'); box(ws, 'I7', report.division || siteDocCode('TSAT4') || '', { size: 9 });
   box(ws, 'L7', 'ไลน์'); merge(ws, 'M7:S7'); box(ws, 'M7', report.line_name || '', { size: 9 });
 
   merge(ws, 'A9:E9'); box(ws, 'A9', 'เรียน ผู้จัดการส่วนอาคารและสถานที่ฝ่าย HRM', { size: 9 });
@@ -144,7 +144,7 @@ export async function exportScrapReportExcel({ report, items, defectTypes }) {
   merge(ws, `N${f}:S${f}`); box(ws, `N${f}`, `ผู้อนุมัติ  ${report.approver_gm_name || '.......................................'} (${sig[4]})`, { size: 8 });
   f++;
   CODES.forEach((t) => { merge(ws, `A${f}:G${f}`); box(ws, `A${f}`, t, { size: 8 }); f++; });
-  merge(ws, `A${f}:S${f}`); box(ws, `A${f}`, `สำเนา : ฝ่ายบัญชี BU TSAT4    ผู้ส่งของ ${report.sender_name || '..................'}    ผู้รับของ (HRM) ${report.receiver_name || '..................'}`, { size: 8 });
+  merge(ws, `A${f}:S${f}`); box(ws, `A${f}`, `สำเนา : ฝ่ายบัญชี BU ${siteDocCode('TSAT4') || ''}    ผู้ส่งของ ${report.sender_name || '..................'}    ผู้รับของ (HRM) ${report.receiver_name || '..................'}`, { size: 8 });
   f++;
   // เลขฟอร์มมุมล่างขวา (อ่านจากทะเบียนเอกสาร)
   merge(ws, `P${f}:S${f}`); box(ws, `P${f}`, fullCode(df), { size: 8, align: 'right' });

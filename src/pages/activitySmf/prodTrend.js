@@ -19,18 +19,14 @@ export const PERIODS = [
   { value: 'month', label: 'Monthly' },
   { value: 'type', label: 'Summary Type' },
 ];
-export const DAY_MAX = 62;
-
-/** วันทุกวันในช่วง (รวมปลาย) · เกิน DAY_MAX = ตัดเหลือช่วงท้าย + cut */
+/** วันทุกวันในช่วง (รวมปลาย · กลับด้านได้) — 09/12 ถอดเพดาน 62 วันแล้ว: ตัวกรองบอกช่วงไหน กราฟ/ตารางครอบช่วงนั้นเต็ม
+ *  (user 09/12 "ตั้งสโคป 120 กราฟบน 120 ข้อมูลล่างโชว์ 30 แบบนั้นห้าม") */
 export function dayKeys(from, to) {
-  if (!from || !to) return { keys: [], from, to, cut: false };
-  let [a, b] = from <= to ? [from, to] : [to, from];
-  const minFrom = addDaysStr(b, -(DAY_MAX - 1));
-  const cut = !!minFrom && a < minFrom;
-  if (cut) a = minFrom;
+  if (!from || !to) return { keys: [], from, to };
+  const [a, b] = from <= to ? [from, to] : [to, from];
   const keys = [];
-  for (let d = a; d && d <= b && keys.length <= DAY_MAX; d = addDaysStr(d, 1)) keys.push(d);
-  return { keys, from: a, to: b, cut };
+  for (let d = a; d && d <= b; d = addDaysStr(d, 1)) keys.push(d);
+  return { keys, from: a, to: b };
 }
 
 export const monthKeys = (year) => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);

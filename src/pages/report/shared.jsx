@@ -15,6 +15,7 @@ import { SHIFT_OPTIONS, ALL } from '../../utils/filterLabels';
 import { urlParam, urlPick } from '../../utils/urlInit';
 import NoticeBar from '../../components/NoticeBar';
 import { tr as trI18n } from '../../utils/i18n';
+import { usePageTools } from '../../components/Page';   // 🧰 11/12 CSV/PDF → Tool Bar ขวาบน
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 
 /* โลโก้สำหรับฝังในใบพิมพ์ — cache ต่อ "url" ไม่ใช่ตัวเดียวตายตัว (QC audit 08/10)
@@ -103,14 +104,22 @@ export async function urlToDataUrl(url) {
    (เดิมใช้ .limit(10000) ซึ่งโดน server cap ตัดเหลือ 1000 เงียบๆ — รายงานช่วงยาว/ส่วนงานใหญ่ขาดข้อมูล)
    buildQuery ต้องคืน query "ตัวใหม่" ทุกครั้ง (builder ใช้ซ้ำไม่ได้) และใส่ order คงที่ให้หน้าไม่สลับ ── */
 export async function fetchAllRows(buildQuery, pageSize = 1000, maxRows = 50000) {
+  const { rows, error } = await fetchAllRowsRes(buildQuery, pageSize, maxRows);
+  if (error) toast.error((trI18n('โหลดข้อมูลไม่สำเร็จ') + ': ') + error.message);
+  return rows;
+}
+
+/* 🕳️ 14/12 — แบบคืน error ให้จอ (`<EmptyState kind="error">` · UI §6.55) · `fetchAllRows` ข้างบนกลืน error เป็น toast
+   ⇒ จอแยก "อ่านไม่ได้" กับ "ไม่มี" ไม่ออก · error = หยุดอ่านต่อ (fetchAllRows เดิมพฤติกรรมไม่เปลี่ยน) */
+export async function fetchAllRowsRes(buildQuery, pageSize = 1000, maxRows = 50000) {
   const out = [];
   for (let i = 0; i < maxRows; i += pageSize) {
     const { data, error } = await buildQuery().range(i, i + pageSize - 1);
-    if (error) { toast.error((trI18n('โหลดข้อมูลไม่สำเร็จ') + ': ') + error.message); break; }
+    if (error) return { rows: out, error };   // คืนเท่าที่อ่านได้ (เหมือน fetchAllRows เดิม) — จอที่ใช้ตัวนี้ต้องเช็ค error ก่อนเชื่อ rows
     out.push(...(data || []));
     if (!data || data.length < pageSize) break;
   }
-  return out;
+  return { rows: out, error: null };
 }
 
 /* ── CSV export → ทะเบียนเอกสาร ─────────────────────────────────────────────
@@ -124,9 +133,15 @@ export function downloadCSV(docKey, filename, headers, rows) {
   downloadCsvDoc(docKey, filename, csvText(headers, rows));
 }
 
+/* 🧰 11/12 (โน้ต smf01 09/12 "Tool Bar ขวาบนทั้งระบบ" · UI §6.8.1) — ปุ่ม CSV/PDF ระดับแท็บขึ้น Tool Bar ขวาบนของหน้า
+   เมื่อหัวเพจมี Tool Bar (`usePageTools` คืน true) แล้ว**ไม่วาดในแถบกรองซ้ำ** · ไม่มี Tool Bar (มือถือนอกหมวด) = ปุ่มเดิมเป๊ะ
+   · แก้ที่ของกลางนี้ที่เดียว ทุกแท็บของ /report + /skills-report ได้ด้วยกัน (UI §0.1) · PDF = `export` · CSV = `export-csv` (ต่อท้าย)
+   · ไม่มีสิทธิ์ export = ไม่ลงทะเบียนปุ่ม (ส่งลิสต์ว่าง) — hook ต้องเรียกก่อน early return */
 export function CsvBtn({ onClick, style = {} }) {
   const { role } = useContext(UserContext);
-  if (!can('report', 'export', role)) return null;
+  const allowed = can('report', 'export', role);
+  const hosted = usePageTools(allowed ? [{ key: 'export-csv', glyph: '📄', label: 'Export CSV', onClick }] : []);
+  if (!allowed || hosted) return null;
   return (
     <button onClick={onClick} style={{
       padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
@@ -135,6 +150,22 @@ export function CsvBtn({ onClick, style = {} }) {
       ...style,
     }}>
       CSV
+    </button>
+  );
+}
+
+/** ปุ่ม PDF/พิมพ์ ระดับแท็บ (แถบกรอง) — กฎเดียวกับ `CsvBtn` · หน้าเช็ค `canExport` เองก่อนวาดเหมือนเดิม
+ *  ปุ่มที่ผูกกับใบบนจอ (หัวการ์ดใบฟอร์ม) ไม่ใช้ตัวนี้ — อยู่ที่เดิม (UI §6.8.1 "ปุ่มที่ผูกกับแถว/ฟอร์ม") */
+export function PdfBtn({ onClick, disabled = false, label = 'PDF', toolLabel = 'Export PDF', title, tone = 'blue', children }) {
+  const hosted = usePageTools([{ key: 'export', label: toolLabel, onClick, disabled, why: title }]);
+  if (hosted) return null;
+  return (
+    <button onClick={onClick} disabled={disabled} title={title} style={{
+      padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer',
+      background: `var(--${tone}-dim)`, color: `var(--${tone})`, border: `1px solid var(--${tone}-line)`,
+      display: 'flex', alignItems: 'center', gap: 5, opacity: disabled ? 0.5 : 1,
+    }}>
+      {children ?? label}
     </button>
   );
 }
@@ -239,13 +270,7 @@ export function EmpScopeFilters({ lines, filterSection, setFilterSection, filter
 // (ลบ AttendancePrint/OTPrint ที่เป็น dead code ~230 บรรทัดออก 2026-07-14 — ไม่ถูกเรียกจากที่ใด
 //  ฟอร์มจริงใช้ handlePrint ของ AttendanceFormTab ที่สร้าง HTML เอง)
 
-export const Loader = () => (
-  <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--muted)', fontSize: 13 }}>{trI18n('กำลังโหลด...')}</div>
-);
-
-export const EmptyRow = ({ cols }) => (
-  <tr><td colSpan={cols} style={{ textAlign: 'center', padding: '20px 0', color: 'var(--muted)', fontSize: 12 }}>{trI18n('ไม่มีข้อมูล')}</td></tr>
-);
+/* 🕳️ 14/12 — `Loader`/`EmptyRow` ถอดแล้ว ⇒ ใช้ `<EmptyState>` (`components/EmptyState.jsx` · UI §6.55) แยก โหลด/อ่านไม่ได้/ตัวกรองตัด/ไม่มีจริง */
 
 // รูปพนักงาน — ไม่มีรูป (image_url null) หรือไฟล์โหลดไม่ได้ ให้แสดง placeholder 👤 ในเครื่อง
 // ห้าม fallback เป็น URL ภายนอก (เดิมใช้ via.placeholder.com ซึ่งบริการถูกปิด → รูปแตกทุกคนที่ไม่มีรูป)
