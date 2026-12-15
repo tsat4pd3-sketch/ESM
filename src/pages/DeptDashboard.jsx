@@ -30,6 +30,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { useWorkDate } from '../utils/useWorkDate';   // 📅 จอเปิดค้างข้ามวัน (12/11)
 import { addDaysStr as dayAdd } from '../utils/workDate';
 import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 /* 🚨 จอเฝ้าระวัง (MtnAndonBoard) ย้ายไปหน้า `/tv` แล้ว (nav audit 2026-08-28)
    หน้านี้ = "คิวงานที่กดไปทำ" · `/tv` = "จอแขวน" — mount บอร์ดเดียวกัน 2 ที่คือทางเข้าซ้ำ */
 
@@ -92,7 +93,9 @@ function Section({ title, sub, children, tone }) {
   );
 }
 
-function Kpi({ label, value, unit, sub, color, delta }) {
+/* 🕳️ `bad` = คิวรีที่ป้อนการ์ดนี้อ่านไม่ได้ (UI §6.55 ข้อ 4) ⇒ "—" + "อ่านข้อมูลไม่สำเร็จ" ไม่ใช่ 0/สีเขียว */
+function Kpi({ label, value, unit, sub, color, delta, bad }) {
+  if (bad) { value = '—'; unit = null; delta = null; color = 'var(--muted)'; sub = tr('อ่านข้อมูลไม่สำเร็จ — ยังไม่รู้ค่าจริง'); }
   return (
     <div className="kpi-lift" style={{
       background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
@@ -114,7 +117,9 @@ function Kpi({ label, value, unit, sub, color, delta }) {
 }
 
 /* คิวงานค้าง — ว่างต้องขึ้น "ไม่มีงานค้าง" เสมอ ห้ามซ่อนแผง (ผู้ใช้ต้องรู้ว่าเช็คแล้ว) */
-function ActionList({ items, empty = '✅ ไม่มีงานค้าง', onPick, max = 8 }) {
+/* 🕳️ `err` = แหล่งของคิวนี้บางตัวอ่านไม่ได้ ⇒ ว่างแล้วห้ามขึ้นเขียว "ไม่มีงานค้าง" (UI §6.55) */
+function ActionList({ items, empty = '✅ ไม่มีงานค้าง', onPick, max = 8, err = null, onRetry = null }) {
+  if (!items.length && err) return <EmptyState kind="error" error={err} onRetry={onRetry} />;
   if (!items.length) return <div style={{ fontSize: 13, color: 'var(--green)' }}>{empty}</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -136,6 +141,14 @@ function ActionList({ items, empty = '✅ ไม่มีงานค้าง',
     </div>
   );
 }
+
+/* 🕳️ แถบ "อ่านไม่ครบบางส่วน" ของทุกส่วนงาน = แถบแดงของกลาง (UI §6.55)
+   เดิมวาดเองด้วย `var(--red)88` / `var(--red)14` = CSS ทิ้งทั้ง declaration (กรอบ/พื้นไม่ขึ้น) */
+function PartialErr({ show, text, onRetry }) {
+  if (!show) return null;
+  return <EmptyState kind="error" error={text} onRetry={onRetry} />;
+}
+const firstErr = (...es) => es.find(Boolean) || null;
 
 function Links({ items, navigate }) {
   return (
@@ -209,15 +222,19 @@ async function loadProduction(ctx) {
     loadErr: !!(ordRes.error || dtRes.error || defRes.error || dt7Res.error
       || eS2 || eS7 || eStale || fourM.error || logsRes.error || empRes.error || breaks == null || tg.error
       || ctProds == null || ctKan == null),
+    /* 🕳️ แยกรายแหล่ง — การ์ด/ตาราง/คิวที่มาจากคิวรีที่ล้ม ต้องเป็น "—"/แถบแดง ไม่ใช่ 0/"ไม่มี" (UI §6.55 ข้อ 4) */
+    errs: { sess: eS2 || null, orders: ordRes.error || null, dt: dtRes.error || null, def: defRes.error || null,
+      dt7: eS7 || dt7Res.error || null, stale: eStale || null, fourM: fourM.error || null, att: logsRes.error || empRes.error || null },
     stale: (staleRaw || []).filter(s => inScope(s.line_name)),
     fourM: (fourM.data || []).filter(f => !f.line_name || inScope(f.line_name)), logs: logsRes.data || [], emps: empRes.data || [] };
 }
 
-function ProductionView({ d, ctx }) {
+function ProductionView({ d, ctx, onRetry }) {
   /* พจนานุกรมเดาประเภทดาวน์ไทม์จากคำ — สร้างจากชื่อประเภทในชุดข้อมูลนี้เอง (ไม่ยิงคิวรีเพิ่ม)
      🔴 hook ต้องอยู่บนสุดก่อน early return ทุกกรณี (กฎ react-hooks/rules-of-hooks ในด่าน build) */
   const dtIdx = useMemo(() => buildDtIndex(d.dt7), [d.dt7]);
   const { workDate, prevDate, lines, navigate, isMobile, inScope } = ctx;
+  const E = d.errs || {};   // 🕳️ อ่านไม่ได้รายแหล่ง (UI §6.55)
   /* d.pairs = map { mat: คู่ } จาก cache กลาง · **null = ยังไม่รู้ ⇒ ไม่ยุบงานคู่** ห้ามแทนด้วย {} */
   const pairOf = useMemo(() => (x) => d.pairs?.[x] || null, [d.pairs]);
 
@@ -358,32 +375,28 @@ function ProductionView({ d, ctx }) {
 
   return (<>
     {/* "0" กับ "โหลดไม่ได้" ต้องแยกออกจากกัน (กติกาเดียวกับ QaView) */}
-    {d.loadErr && (
-      <div style={{ ...cardSt, borderColor: 'var(--red)88', background: 'var(--red)14', color: 'var(--red)', fontSize: 12, fontWeight: 700, padding: '10px 13px' }}>
-        🔴 {tr("โหลดใบงาน/Downtime/ของเสียไม่สำเร็จบางส่วน — ตัวเลขด้านล่าง")}<b>{tr('ไม่ครบ')}</b> ({tr("ดูรายละเอียดใน")} console)
-      </div>
-    )}
-    <Section title={tr('ต้องทำตอนนี้')} sub={`${tr("คำขอปิดกะ")} ${pendingClose.length} · ${tr("กะค้างวันก่อน")} ${staleRows.length} · ${tr("เครื่องหยุดค้าง")} ${openDT.length}${forgottenDT.length ? ` · ${tr("ลืมปิดรายการ")} ${forgottenDT.length}` : ''} · AM ${tr("ยังไม่ตรวจ")} ${d.am ? amLate + amWait : '?'} ${tr("เครื่อง")}${amNg ? ` (${tr("ผิดปกติ")} ${amNg})` : ''} · 4M ${tr("รออนุมัติ")} ${d.fourM.length}`} tone={actions.length ? 'alert' : null}>
-      <ActionList items={actions} onPick={(it) => navigate(it.to)} />
+    <PartialErr show={d.loadErr} onRetry={onRetry} text={tr('โหลดใบงาน/Downtime/ของเสียไม่สำเร็จบางส่วน — การ์ดที่ขึ้น "—" คือส่วนที่อ่านไม่ได้ (ดูรายละเอียดใน console)')} />
+    <Section title={tr('ต้องทำตอนนี้')} sub={`${tr("คำขอปิดกะ")} ${E.sess ? '—' : pendingClose.length} · ${tr("กะค้างวันก่อน")} ${E.stale ? '—' : staleRows.length} · ${tr("เครื่องหยุดค้าง")} ${E.sess || E.dt ? '—' : openDT.length}${forgottenDT.length ? ` · ${tr("ลืมปิดรายการ")} ${forgottenDT.length}` : ''} · AM ${tr("ยังไม่ตรวจ")} ${d.am ? amLate + amWait : '?'} ${tr("เครื่อง")}${amNg ? ` (${tr("ผิดปกติ")} ${amNg})` : ''} · 4M ${tr("รออนุมัติ")} ${E.fourM ? '—' : d.fourM.length}`} tone={actions.length ? 'alert' : null}>
+      <ActionList items={actions} onPick={(it) => navigate(it.to)} err={firstErr(E.sess, E.dt, E.stale, E.fourM)} onRetry={onRetry} />
     </Section>
 
     <div style={KPI_GRID(isMobile)}>
-      <Kpi label={tr('ผลิตวันนี้ / เป้า')} value={fmtNum(act)} color={pctCol(pct)} sub={`${tr("เป้า")} ${fmtNum(tgt)} · ${pct == null ? '—' : pct + '%'}`} />
+      <Kpi label={tr('ผลิตวันนี้ / เป้า')} bad={!!(E.sess || E.orders)} value={fmtNum(act)} color={pctCol(pct)} sub={`${tr("เป้า")} ${fmtNum(tgt)} · ${pct == null ? '—' : pct + '%'}`} />
       {/* 🔍 AM กะนี้ — ไม่มีทะเบียน ≠ ตรวจครบ · โหลดไม่ได้ = — (กฎความซื่อสัตย์ของจอ) */}
       <Kpi label={`AM ${tr("ตรวจเครื่องแล้ว")} (${tr(d.am?.shift?.label) || tr('กะนี้')})`}
         value={d.amErr ? '—' : amTotal ? `${amChecked}/${amTotal}` : '0'} unit={d.amErr || !amTotal ? '' : tr("เครื่อง")}
         color={d.amErr ? undefined : amNg || amLate ? 'var(--red)' : amWait ? 'var(--amber)' : amTotal && amChecked === amTotal ? 'var(--green)' : undefined}
         sub={d.amErr ? tr("โหลดสถานะ AM ไม่ได้") : !amTotal ? tr("ไลน์ในขอบเขตยังไม่ลงทะเบียนเครื่อง AM") : `${tr("เลยเวลา")} ${amLate} · ${tr("รอตรวจ")} ${amWait} · ${tr("ยังไม่เริ่มผลิต")} ${amNotStarted}${amNg ? ` · ${tr("ผิดปกติ")} ${amNg}` : ''}`} />
-      <Kpi label={liveN ? tr('OEE วันนี้ (รวมค่าสด)') : tr('OEE วันนี้')} value={oeeToday == null ? '—' : +oeeToday.toFixed(1)} unit={oeeToday == null ? '' : '%'} color={oeeCol(oeeToday, today.rows.map(r => r.line))}
+      <Kpi label={liveN ? tr('OEE วันนี้ (รวมค่าสด)') : tr('OEE วันนี้')} bad={!!E.sess} value={oeeToday == null ? '—' : +oeeToday.toFixed(1)} unit={oeeToday == null ? '' : '%'} color={oeeCol(oeeToday, today.rows.map(r => r.line))}
         delta={oeeToday != null && oeePrev != null ? +(oeeToday - oeePrev).toFixed(1) : null}
         sub={`${liveN ? `${tr("รวมค่าสด")} ${liveN} ${tr("กะที่ยังเดิน (ยืนยันตอนปิดกะ")}) · ` : ''}${oeePrev == null ? tr('ไม่มีข้อมูลเมื่อวานให้เทียบ') : `${tr("เมื่อวาน")} ${oeePrev}%`}`} />
-      <Kpi label={tr('Downtime นอกแผน')} value={fmtNum(sum(today, l => l.dt))} unit={tr("นาที")} color={sum(today, l => l.dt) > 0 ? 'var(--amber)' : undefined}
+      <Kpi label={tr('Downtime นอกแผน')} bad={!!(E.sess || E.dt)} value={fmtNum(sum(today, l => l.dt))} unit={tr("นาที")} color={sum(today, l => l.dt) > 0 ? 'var(--amber)' : undefined}
         sub={`${tr("เมื่อวาน")} ${fmtNum(sum(prev, l => l.dt))} ${tr("นาที")}`} />
-      <Kpi label={tr('ของเสียวันนี้')} value={fmtNum(sum(today, l => l.ng))} unit={tr("ชิ้น")} color={sum(today, l => l.ng) > 0 ? 'var(--red)' : undefined}
+      <Kpi label={tr('ของเสียวันนี้')} bad={!!(E.sess || E.def)} value={fmtNum(sum(today, l => l.ng))} unit={tr("ชิ้น")} color={sum(today, l => l.ng) > 0 ? 'var(--red)' : undefined}
         sub={`${tr("เมื่อวาน")} ${fmtNum(sum(prev, l => l.ng))} ${tr("ชิ้น")}`} />
-      <Kpi label={tr('คนเข้างาน')} value={`${fmtNum(manpower.came)}/${fmtNum(manpower.head)}`}
+      <Kpi label={tr('คนเข้างาน')} bad={!!E.att} value={`${fmtNum(manpower.came)}/${fmtNum(manpower.head)}`}
         sub={manpower.head ? `${Math.round(manpower.came / manpower.head * 100)}% ${tr("ของกำลังคน")}` : '—'} />
-      <Kpi label={tr('กะที่ยังไม่ปิด')} value={openSess} unit={tr("กะ")} color={openSess ? 'var(--amber)' : 'var(--green)'}
+      <Kpi label={tr('กะที่ยังไม่ปิด')} bad={!!E.sess} value={openSess} unit={tr("กะ")} color={openSess ? 'var(--amber)' : 'var(--green)'}
         sub={openSess ? tr('ตัวเลขด้านบนยังไม่ครบทั้งวัน') : tr('ปิดครบแล้ว')} />
     </div>
 
@@ -402,7 +415,9 @@ function ProductionView({ d, ctx }) {
                 <td style={{ ...TDR, color: l.ng > 0 ? 'var(--red)' : 'var(--muted)' }}>{fmtNum(l.ng)}</td>
               </tr>
             ))}
-            {!lineRows.length && <tr><td style={TD} colSpan={7}>{tr('ยังไม่มีกะที่เปิดในวันนี้')}</td></tr>}
+            {!lineRows.length && (E.sess
+              ? <EmptyState row cols={7} kind="error" error={E.sess} onRetry={onRetry} />
+              : <tr><td style={TD} colSpan={7}>{tr('ยังไม่มีกะที่เปิดในวันนี้')}</td></tr>)}
           </tbody>
         </table>
       </div>
@@ -410,7 +425,7 @@ function ProductionView({ d, ctx }) {
 
     <ParetoAbcChart title={tr('Downtime นอกแผน 7 วัน (ABC)')} records={dtRecords} unit={tr("นาที")}
       dims={[{ key: 'machine', label: tr("เครื่องจักร") }, { key: 'line', label: tr("ไลน์") }, { key: 'shift', label: tr("กะ") }, { key: 'date', label: tr("วัน") }, { key: 'note', label: tr("หมายเหตุ"), cluster: true }]}
-      sectionStyle={cardSt} emptyText={tr('ไม่มี downtime นอกแผนใน 7 วัน')} />
+      sectionStyle={cardSt} emptyText={tr('ไม่มี downtime นอกแผนใน 7 วัน')} error={E.dt7} onRetry={onRetry} />
 
     <Section title={tr('ทางลัด')}>
       <Links navigate={navigate} items={[['/daily-report', 'Daily Report'], ['/factory-map', tr("ผังรวมโรงงาน")], ['/oee-analytics', 'OEE'], ['/morning-meeting', tr("ประชุมเช้า")], ['/management', tr("จัดการไลน์")]]} />
@@ -442,7 +457,7 @@ async function loadMaintenance(ctx) {
   const sIds = (sess30 || []).filter(s => inScope(s.line_name)).map(s => s.id);
   /* ⚠️ 30 วัน ≈ 270 กะ — `.in()` ตรงๆ URL ยาวเกินจน proxy ตัด แล้วคืนค่าว่าง "เงียบ"
      (จอช่างจะขึ้น DT 0 นาที / เครื่องหยุดซ้ำ 0 เครื่อง ทั้งที่มีของจริง) → ผ่าน fetchByIds เสมอ */
-  const [dt30Res, { data: cls }] = await Promise.all([
+  const [dt30Res, { data: cls, error: eCls }] = await Promise.all([
     fetchByIds(sIds, c => supabaseDR.from('downtime_logs').select('session_id, machine_no, duration_min, started_at, ended_at, call_mtn, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').in('session_id', c)),
     supabaseDR.from('checklists').select('id, equipment_id, department').eq('module', 'mtn'),
   ]);
@@ -455,14 +470,17 @@ async function loadMaintenance(ctx) {
      plans พลาด → "PM เกินกำหนด 0 · ใกล้ครบ 0" เขียว ซึ่งขัดกฎของโปรเจคตรงตัว
      ("ไม่มีแผนถึงกำหนด ≠ ไม่มีแผนเลย ห้ามขึ้นเขียวว่าปกติดี") · mo พลาด → "ใบซ่อมค้าง 0" */
   return { mo: (mo || []), plans: plans || [], dt30: dt30Res.rows, sess30: sess30 || [], cls: cls || [], jigs: jigs || [],
-    loadErr: !!(dt30Res.error || eJig || eMo || ePlans || eSess30) };
+    loadErr: !!(dt30Res.error || eJig || eMo || ePlans || eSess30 || eCls),
+    /* 🕳️ รายแหล่ง (UI §6.55) — cls/jigs ล้ม = แยกแผน AM/PM ช่างไม่ได้ + ชื่ออุปกรณ์หาย ⇒ ตัวนับ PM เชื่อไม่ได้ */
+    errs: { mo: eMo || null, plans: ePlans || eCls || eJig || null, dt30: eSess30 || dt30Res.error || null } };
 }
 
-function MaintenanceView({ d, ctx }) {
+function MaintenanceView({ d, ctx, onRetry }) {
   /* พจนานุกรมเดาประเภทดาวน์ไทม์จากคำ — สร้างจากชื่อประเภทในชุดข้อมูลนี้เอง (ไม่ยิงคิวรีเพิ่ม)
      🔴 hook ต้องอยู่บนสุดก่อน early return ทุกกรณี (กฎ react-hooks/rules-of-hooks ในด่าน build) */
   const dtIdx = useMemo(() => buildDtIndex(d.dt30), [d.dt30]);
   const { workDate, navigate, isMobile, inScope } = ctx;
+  const E = d.errs || {};   // 🕳️ อ่านไม่ได้รายแหล่ง (UI §6.55)
   const openMo = d.mo.filter(isMoOpen);   // รวม transferred = จบแล้ว (source: utils/mtnStepPerm)
   const scopedMo = openMo.filter(o => !o.line_name || inScope(o.line_name));
   const stale = scopedMo.filter(o => (daysSince(o.report_at) ?? 0) >= 3);
@@ -530,19 +548,21 @@ function MaintenanceView({ d, ctx }) {
   ];
 
   return (<>
-    <Section title={tr('ต้องทำตอนนี้')} sub={`${tr("เรียกช่างค้าง")} ${callMtn.length} · ${tr("ใบซ่อมค้างเกิน 3 วัน")} ${stale.length} · PM ${tr("เกินกำหนด")} ${overdue.length}`} tone={actions.length ? 'alert' : null}>
-      <ActionList items={actions} onPick={(it) => navigate(it.to)} />
+    {/* 🕳️ 15/12 เดิมแท็บช่างคิด loadErr แล้วไม่เคยวาด ⇒ ใบซ่อม/แผน PM อ่านไม่ได้ = จอขึ้นเขียว "0 · ไม่มีใบค้าง" (UI §6.55) */}
+    <PartialErr show={d.loadErr} onRetry={onRetry} text={tr('โหลดใบซ่อม/แผน PM/Downtime ไม่สำเร็จบางส่วน — การ์ดที่ขึ้น "—" คือส่วนที่อ่านไม่ได้')} />
+    <Section title={tr('ต้องทำตอนนี้')} sub={`${tr("เรียกช่างค้าง")} ${E.dt30 ? '—' : callMtn.length} · ${tr("ใบซ่อมค้างเกิน 3 วัน")} ${E.mo ? '—' : stale.length} · PM ${tr("เกินกำหนด")} ${E.plans ? '—' : overdue.length}`} tone={actions.length ? 'alert' : null}>
+      <ActionList items={actions} onPick={(it) => navigate(it.to)} err={firstErr(E.dt30, E.mo, E.plans)} onRetry={onRetry} />
     </Section>
 
     <div style={KPI_GRID(isMobile)}>
-      <Kpi label={tr('ใบซ่อมเปิดอยู่')} value={scopedMo.length} unit={tr("ใบ")} color={scopedMo.length ? 'var(--amber)' : 'var(--green)'}
+      <Kpi label={tr('ใบซ่อมเปิดอยู่')} bad={!!E.mo} value={scopedMo.length} unit={tr("ใบ")} color={scopedMo.length ? 'var(--amber)' : 'var(--green)'}
         sub={Object.entries(byStep).map(([k, v]) => `${k} ${v}`).join(' · ') || tr("ไม่มีใบค้าง")} />
-      <Kpi label={tr('⏳ ค้างเกิน 3 วัน')} value={stale.length} unit={tr("ใบ")} color={stale.length ? 'var(--red)' : 'var(--green)'} sub={tr('นับจากวันที่แจ้ง')} />
-      <Kpi label={tr('PM เกินกำหนด')} value={overdue.length} unit={tr("แผน")} color={overdue.length ? 'var(--red)' : (pmNever.length || pmNoCycle.length) ? 'var(--amber)' : 'var(--green)'}
+      <Kpi label={tr('⏳ ค้างเกิน 3 วัน')} bad={!!E.mo} value={stale.length} unit={tr("ใบ")} color={stale.length ? 'var(--red)' : 'var(--green)'} sub={tr('นับจากวันที่แจ้ง')} />
+      <Kpi label={tr('PM เกินกำหนด')} bad={!!E.plans} value={overdue.length} unit={tr("แผน")} color={overdue.length ? 'var(--red)' : (pmNever.length || pmNoCycle.length) ? 'var(--amber)' : 'var(--green)'}
         sub={`${tr("ใกล้ครบใน 14 วัน")} ${dueSoon.length}${pmNever.length ? ` · ${tr("ไม่เคยตรวจ")} ${pmNever.length}` : ''}${pmNoCycle.length ? ` · ${tr("ไม่ตั้งรอบ")} ${pmNoCycle.length}` : ''}`} />
-      <Kpi label={tr('DT เครื่องเสีย 30 วัน')} value={fmtNum(unplannedMin)} unit={tr("นาที")} sub={tr('downtime นอกแผนทุกสาเหตุ')} />
-      <Kpi label={tr('⚠️ เครื่องหยุดซ้ำ ไม่มีใบซ่อม')} value={gap.length} unit={tr("เครื่อง")} color={gap.length ? 'var(--red)' : 'var(--green)'} sub={tr('หยุด ≥2 ครั้งใน 30 วัน')} />
-      <Kpi label={tr('แผน PM ช่างที่ใช้งาน')} value={pmRows.length} unit={tr("แผน")} sub={`${tr("มีวันครบกำหนด")} ${pmWithDue.length}${amPlans.length ? ` · AM ${tr("ผลิตตรวจเอง")} ${amPlans.length} ${tr("แผน (ดูจอ")} AM)` : ''}${pmNoLine ? ` · ${tr("ไม่ระบุไลน์")} ${pmNoLine} ${tr("แผน (แสดงรวมทุกขอบเขต")})` : ''}`} />
+      <Kpi label={tr('DT เครื่องเสีย 30 วัน')} bad={!!E.dt30} value={fmtNum(unplannedMin)} unit={tr("นาที")} sub={tr('downtime นอกแผนทุกสาเหตุ')} />
+      <Kpi label={tr('⚠️ เครื่องหยุดซ้ำ ไม่มีใบซ่อม')} bad={!!(E.dt30 || E.mo)} value={gap.length} unit={tr("เครื่อง")} color={gap.length ? 'var(--red)' : 'var(--green)'} sub={tr('หยุด ≥2 ครั้งใน 30 วัน')} />
+      <Kpi label={tr('แผน PM ช่างที่ใช้งาน')} bad={!!E.plans} value={pmRows.length} unit={tr("แผน")} sub={`${tr("มีวันครบกำหนด")} ${pmWithDue.length}${amPlans.length ? ` · AM ${tr("ผลิตตรวจเอง")} ${amPlans.length} ${tr("แผน (ดูจอ")} AM)` : ''}${pmNoLine ? ` · ${tr("ไม่ระบุไลน์")} ${pmNoLine} ${tr("แผน (แสดงรวมทุกขอบเขต")})` : ''}`} />
     </div>
 
     <Section title={tr('⚠️ เครื่องที่หยุดซ้ำ แต่ยังไม่มีใบแจ้งซ่อม')} tone="warn"
@@ -561,7 +581,9 @@ function MaintenanceView({ d, ctx }) {
                 <td style={TD}><button type="button" className="pg-btn sm" onClick={() => navigate('/mtn-repair')}>{tr('เปิดใบซ่อม →')}</button></td>
               </tr>
             ))}
-            {!gap.length && <tr><td style={TD} colSpan={6}>{tr('✅ ไม่มี — เครื่องที่หยุดซ้ำมีใบซ่อมครบแล้ว')}</td></tr>}
+            {!gap.length && (E.dt30 || E.mo
+              ? <EmptyState row cols={6} kind="error" error={E.dt30 || E.mo} onRetry={onRetry} />
+              : <tr><td style={TD} colSpan={6}>{tr('✅ ไม่มี — เครื่องที่หยุดซ้ำมีใบซ่อมครบแล้ว')}</td></tr>)}
           </tbody>
         </table>
       </div>
@@ -582,7 +604,9 @@ function MaintenanceView({ d, ctx }) {
                 </td>
               </tr>
             ))}
-            {!overdue.length && !dueSoon.length && <tr><td style={TD} colSpan={4}>{tr('ไม่มีแผนที่ครบกำหนดใน 14 วัน')}</td></tr>}
+            {!overdue.length && !dueSoon.length && (E.plans
+              ? <EmptyState row cols={4} kind="error" error={E.plans} onRetry={onRetry} />
+              : <tr><td style={TD} colSpan={4}>{tr('ไม่มีแผนที่ครบกำหนดใน 14 วัน')}</td></tr>)}
           </tbody>
         </table>
       </div>
@@ -619,11 +643,15 @@ async function loadStore(ctx) {
     deliv: deliv.data || [], pr: pr.data || [], ord: ordToday.data || [],
     // โหลดไม่ครบ = จอขึ้นเขียว "ไม่มีงานค้าง" ทั้งที่ของขาดจริง — ห้ามเงียบ (loader อื่นในไฟล์นี้มี loadErr แล้ว)
     loadErr: !!(stk.error || stk.truncated || std.error || rounds.error || deliv.error || pr.error || ordToday.error),
+    /* 🕳️ รายแหล่ง (UI §6.55) — สต็อกโหลดไม่ครบ (ชนเพดาน) ก็นับเป็นอ่านไม่ได้ (ยอดคงเหลือขาด = เตือน Min ผิด) */
+    errs: { stk: stk.error || (stk.truncated ? 'สต็อกเยอะเกินกว่าจะโหลดครบ' : null) || std.error || null,
+      rounds: rounds.error || deliv.error || null, pr: pr.error || null, ord: ordToday.error || null },
   };
 }
 
-function StoreView({ d, ctx }) {
+function StoreView({ d, ctx, onRetry }) {
   const { workDate, navigate, isMobile } = ctx;
+  const E = d.errs || {};   // 🕳️ อ่านไม่ได้รายแหล่ง (UI §6.55)
   const stdBy = useMemo(() => { const m = {}; d.std.forEach(s => { m[s.mat_no] = s; }); return m; }, [d.std]);
 
   // รวม on-hand ต่อ mat แล้วเทียบ Min/Max (กติกาเดียวกับหน้าเฝ้าระวังสต๊อก)
@@ -666,23 +694,19 @@ function StoreView({ d, ctx }) {
 
   return (<>
     {/* "0" กับ "โหลดไม่ได้" ต้องแยกออกจากกัน — จอสโตร์ขึ้นเขียวทั้งที่ของขาดคือกรณีที่แย่ที่สุด */}
-    {d.loadErr && (
-      <div style={{ ...cardSt, borderColor: 'var(--red)88', background: 'var(--red)14', color: 'var(--red)', fontSize: 12, fontWeight: 700, padding: '10px 13px' }}>
-        🔴 {tr("โหลดข้อมูลสต็อก/รอบส่ง/ใบสั่งซื้อไม่สำเร็จบางส่วน — ตัวเลขด้านล่าง")}<b>{tr('ไม่ครบ')}</b> {tr("อย่าเพิ่งสรุปว่า \"ไม่มีงานค้าง")}"
-      </div>
-    )}
-    <Section title={tr('ต้องทำตอนนี้')} sub={`${tr("รอบส่งเลยเวลา")} ${lateRounds.length} · ${tr("รับไม่ครบ")} ${partial.length} · ${tr("สั่งซื้อค้าง")} ${prLate.length} ${tr("พาร์ท · ต่ำกว่า")} Min ${under.length}`} tone={actions.length ? 'alert' : null}>
-      <ActionList items={actions} onPick={(it) => navigate(it.to)} />
+    <PartialErr show={d.loadErr} onRetry={onRetry} text={tr('โหลดข้อมูลสต็อก/รอบส่ง/ใบสั่งซื้อไม่สำเร็จบางส่วน — การ์ดที่ขึ้น "—" คือส่วนที่อ่านไม่ได้ อย่าเพิ่งเชื่อว่า "ไม่มีงานค้าง"')} />
+    <Section title={tr('ต้องทำตอนนี้')} sub={`${tr("รอบส่งเลยเวลา")} ${E.rounds ? '—' : lateRounds.length} · ${tr("รับไม่ครบ")} ${E.rounds ? '—' : partial.length} · ${tr("สั่งซื้อค้าง")} ${E.pr ? '—' : prLate.length} ${tr("พาร์ท · ต่ำกว่า")} Min ${E.stk ? '—' : under.length}`} tone={actions.length ? 'alert' : null}>
+      <ActionList items={actions} onPick={(it) => navigate(it.to)} err={firstErr(E.stk, E.rounds, E.pr)} onRetry={onRetry} />
     </Section>
 
     <div style={KPI_GRID(isMobile)}>
-      <Kpi label={tr('🟥 ต่ำกว่า Min')} value={under.length} unit={tr("พาร์ท")} color={under.length ? 'var(--red)' : 'var(--green)'} sub={tr('เทียบ kanban_standards')} />
-      <Kpi label={tr('🟧 เกิน Max')} value={over.length} unit={tr("พาร์ท")} color={over.length ? 'var(--amber)' : 'var(--green)'} sub={tr('สต๊อกค้างเกินจำเป็น')} />
-      <Kpi label={tr('รอบส่งวันนี้')} value={`${d.rounds.length - lateRounds.length}/${d.rounds.length}`} color={lateRounds.length ? 'var(--amber)' : 'var(--green)'} sub={`${tr("เลยเวลายังไม่ยืนยัน")} ${lateRounds.length}`} />
-      <Kpi label={tr('ออเดอร์ลูกค้าวันนี้')} value={`${shipped}/${ordTotal}`} color={ordTotal && shipped < ordTotal ? 'var(--amber)' : 'var(--green)'} sub={tr('ส่งแล้ว / ทั้งหมด')} />
+      <Kpi label={tr('🟥 ต่ำกว่า Min')} bad={!!E.stk} value={under.length} unit={tr("พาร์ท")} color={under.length ? 'var(--red)' : 'var(--green)'} sub={tr('เทียบ kanban_standards')} />
+      <Kpi label={tr('🟧 เกิน Max')} bad={!!E.stk} value={over.length} unit={tr("พาร์ท")} color={over.length ? 'var(--amber)' : 'var(--green)'} sub={tr('สต๊อกค้างเกินจำเป็น')} />
+      <Kpi label={tr('รอบส่งวันนี้')} bad={!!E.rounds} value={`${d.rounds.length - lateRounds.length}/${d.rounds.length}`} color={lateRounds.length ? 'var(--amber)' : 'var(--green)'} sub={`${tr("เลยเวลายังไม่ยืนยัน")} ${lateRounds.length}`} />
+      <Kpi label={tr('ออเดอร์ลูกค้าวันนี้')} bad={!!E.ord} value={`${shipped}/${ordTotal}`} color={ordTotal && shipped < ordTotal ? 'var(--amber)' : 'var(--green)'} sub={tr('ส่งแล้ว / ทั้งหมด')} />
       {/* นับ "พาร์ทที่ต้องสั่ง" ไม่ใช่จำนวนใบ — จำนวนใบไม่ใช่ปริมาณงานจริง (กฎบอร์ดสโตร์) */}
-      <Kpi label={tr('พาร์ทที่ต้องสั่งซื้อ')} value={d.pr.length} unit={tr("พาร์ท")} color={prLate.length ? 'var(--red)' : undefined} sub={`${tr("เลยกำหนด")} ${prLate.length} · ${tr("รวม")} ${prSlips.toLocaleString()} ${tr("ใบ")}`} />
-      <Kpi label={tr('พาร์ทที่มีสต๊อก')} value={matRows.length} unit={tr("รายการ")} sub={`${tr("ตั้ง Min/Max แล้ว")} ${matRows.filter(r => r.min > 0 || r.max > 0).length}`} />
+      <Kpi label={tr('พาร์ทที่ต้องสั่งซื้อ')} bad={!!E.pr} value={d.pr.length} unit={tr("พาร์ท")} color={prLate.length ? 'var(--red)' : undefined} sub={`${tr("เลยกำหนด")} ${prLate.length} · ${tr("รวม")} ${prSlips.toLocaleString()} ${tr("ใบ")}`} />
+      <Kpi label={tr('พาร์ทที่มีสต๊อก')} bad={!!E.stk} value={matRows.length} unit={tr("รายการ")} sub={`${tr("ตั้ง Min/Max แล้ว")} ${matRows.filter(r => r.min > 0 || r.max > 0).length}`} />
     </div>
 
     <Section title={tr('พาร์ทที่ต้องเติมก่อน')} sub={tr('เรียงจากขาดมากสุดเทียบ Min')}>
@@ -698,7 +722,9 @@ function StoreView({ d, ctx }) {
                 <td style={{ ...TDR, color: 'var(--red)', fontWeight: 700 }}>-{fmtNum(r.short)}</td>
               </tr>
             ))}
-            {!under.length && <tr><td style={TD} colSpan={5}>{tr('✅ ไม่มีพาร์ทต่ำกว่า Min')}</td></tr>}
+            {!under.length && (E.stk
+              ? <EmptyState row cols={5} kind="error" error={E.stk} onRetry={onRetry} />
+              : <tr><td style={TD} colSpan={5}>{tr('✅ ไม่มีพาร์ทต่ำกว่า Min')}</td></tr>)}
           </tbody>
         </table>
       </div>
@@ -714,7 +740,7 @@ function StoreView({ d, ctx }) {
 async function loadQa(ctx) {
   const { workDate, inScope } = ctx;
   const d7 = dayAdd(workDate, -6), d30 = dayAdd(workDate, -29);
-  const [{ data: sess }, fourM, lpa] = await Promise.all([
+  const [{ data: sess, error: eSess }, fourM, lpa] = await Promise.all([
     supabaseDR.from('production_sessions').select('id, line_name, work_date, shift, status, actual_qty').gte('work_date', d7).lte('work_date', workDate),
     supabase.from('four_m_logs').select('id, work_date, line_name, category, description, status').eq('status', 'pending_qa').order('work_date').limit(100),
     supabase.from('lpa_audits').select('id, audit_date, line_name, shift, layer, station, lpa_audit_answers(answer, note, question_text)').gte('audit_date', d30).limit(200),
@@ -739,30 +765,40 @@ async function loadQa(ctx) {
   /* ลูปปิด 8D → PE: CAPA ที่ปิดแล้ว เอกสาร PFMEA/Control Plan ตามแก้หรือยัง (IATF §10.2.3/10.2.4)
      ⚠️ best-effort — ยังไม่ apply migration 20260817 = คอลัมน์/ตารางไม่มี ต้องไม่ทำทั้งหน้าพัง */
   let capa = [], crOpen = 0, claims = [];
+  /* 🕳️ 15/12 (UI §6.55) — เดิม `{ count: n }` / `{ data: cl }` ทิ้ง error ⇒ อ่านไม่ได้ = "เคลมค้าง 0 · 8D 0" เขียว
+     (`catch {}` จับได้แค่ throw ซึ่ง supabase-js ไม่ทำ) · ตารางยังไม่มีจริง (ยังไม่เปิดใช้ลูปนี้) = ไม่ใช่ error */
+  const notEnabled = (e) => !e || e.code === '42P01' || e.code === 'PGRST205';
+  let eCapa = null, eCr = null, eClaims = null;
   try {
     /* ⚠️ คอลัมน์ของเฟส 4 (eff_*) อาจยังไม่ apply → ลองเต็มก่อน เจอ 42703 ค่อยถอยไปชุดเดิม
        ห้ามให้ column เดียวที่ขาด ทำ KPI ลูปปิดหายทั้งแผง */
     const capaFull = 'id, capa_no, title, status, due_date, pe_review_status, closed_at, d6_effective_from, eff_window_days, eff_verdict';
-    const [cpRes, { count: n }, { data: cl }] = await Promise.all([
+    const [cpRes, { count: n, error: eN }, { data: cl, error: eCl }] = await Promise.all([
       supabase.from('qa_capa').select(capaFull).order('created_at', { ascending: false }).limit(200),
       supabase.from('pe_change_requests').select('id', { count: 'exact', head: true }).in('status', ['proposed', 'accepted']),
       supabase.from('qa_customer_claims').select('id, claim_no, claim_date, customer, part_no, defect_desc, status, due_reply_date, replied_at, capa_id').order('claim_date', { ascending: false }).limit(200),
     ]);
     capa = cpRes.data || [];
     if (cpRes.error?.code === '42703') {
-      const { data: cp2 } = await supabase.from('qa_capa')
+      const { data: cp2, error: eCp2 } = await supabase.from('qa_capa')
         .select('id, capa_no, title, status, due_date, pe_review_status, closed_at').order('created_at', { ascending: false }).limit(200);
       capa = cp2 || [];
-    }
+      if (!notEnabled(eCp2)) eCapa = eCp2;
+    } else if (!notEnabled(cpRes.error)) eCapa = cpRes.error;
     crOpen = n || 0; claims = cl || [];
-  } catch { /* ไม่มีตาราง = ถือว่ายังไม่เปิดใช้ ลูปนี้ */ }
+    if (!notEnabled(eN)) eCr = eN;
+    if (!notEnabled(eCl)) eClaims = eCl;
+  } catch (e) { eCapa = eCapa || e; }   // throw จริง (เครือข่าย) ≠ "ยังไม่เปิดใช้" 
   return { sess: scoped, defs: defs || [], orders: orders || [], capa, crOpen, claims,
-    loadErr: !!(defRes.error || ordRes.error),
+    loadErr: !!(defRes.error || ordRes.error || eSess || fourM.error || lpa.error || eCapa || eCr || eClaims),
+    errs: { sess: eSess || null, def: defRes.error || null, ord: ordRes.error || null, fourM: fourM.error || null,
+      lpa: lpa.error || null, capa: eCapa, cr: eCr, claims: eClaims },
     fourM: (fourM.data || []).filter(f => !f.line_name || inScope(f.line_name)), lpa: (lpa.data || []).filter(a => inScope(a.line_name)) };
 }
 
-function QaView({ d, ctx }) {
+function QaView({ d, ctx, onRetry }) {
   const { workDate, navigate, isMobile } = ctx;
+  const E = d.errs || {};   // 🕳️ อ่านไม่ได้รายแหล่ง (UI §6.55)
   const sMap = useMemo(() => { const m = {}; d.sess.forEach(s => { m[s.id] = s; }); return m; }, [d.sess]);
 
   /* 🔴 PPM ผ่าน `ppmFromDefects` (oee.js §7.3) ที่เดียว — ห้ามบวก qty_ng เองในหน้า
@@ -846,37 +882,33 @@ function QaView({ d, ctx }) {
 
   return (<>
     {/* "0 ของเสีย" กับ "โหลดไม่ได้" ต้องแยกออกจากกัน — ไม่งั้นจอที่พังอยู่ดูเหมือนจอที่ทุกอย่างปกติ */}
-    {d.loadErr && (
-      <div style={{ ...cardSt, borderColor: 'var(--red)88', background: 'var(--red)14', color: 'var(--red)', fontSize: 12, fontWeight: 700, padding: '10px 13px' }}>
-        🔴 {tr("โหลดข้อมูลของเสีย/ใบผลิตไม่สำเร็จ — ตัวเลขของเสีย · PPM · พาเรโต ด้านล่าง")}<b>{tr('ไม่ครบ')}</b> ({tr("ดูรายละเอียดใน")} console)
-      </div>
-    )}
-    <Section title={tr('ต้องทำตอนนี้')} sub={`4M ${tr("รออนุมัติ")} QA ${d.fourM.length} · ${tr("ไลน์ที่ยังไม่บันทึกของเสียวันนี้")} ${noLog.length} · LPA ${tr("พบปัญหา 30 วัน")} ${lpaIssues.length}`} tone={actions.length ? 'alert' : null}>
-      <ActionList items={actions} onPick={(it) => navigate(it.to)} />
+    <PartialErr show={d.loadErr} onRetry={onRetry} text={tr('โหลดข้อมูลคุณภาพไม่สำเร็จบางส่วน (กะ/ของเสีย/ใบผลิต/4M/LPA/8D/เคลม) — การ์ดที่ขึ้น "—" คือส่วนที่อ่านไม่ได้')} />
+    <Section title={tr('ต้องทำตอนนี้')} sub={`4M ${tr("รออนุมัติ")} QA ${E.fourM ? '—' : d.fourM.length} · ${tr("ไลน์ที่ยังไม่บันทึกของเสียวันนี้")} ${E.sess || E.def ? '—' : noLog.length} · LPA ${tr("พบปัญหา 30 วัน")} ${lpaIssues.length}`} tone={actions.length ? 'alert' : null}>
+      <ActionList items={actions} onPick={(it) => navigate(it.to)} err={firstErr(E.fourM, E.sess, E.def, E.claims, E.capa, E.cr, E.lpa)} onRetry={onRetry} />
     </Section>
 
     <div style={KPI_GRID(isMobile)}>
       {/* 🧪 งานทดลอง/ของสงสัยที่กันออกจาก PPM **ต้องเห็นบนจอ** ห้ามหายเงียบ (oee.js §7 · §7.1) */}
-      <Kpi label={tr('ของเสีย 7 วัน')} value={fmtNum(ng7)} unit={tr("ชิ้น")} color={ng7 ? 'var(--red)' : 'var(--green)'}
+      <Kpi label={tr('ของเสีย 7 วัน')} bad={!!(E.sess || E.def || E.ord)} value={fmtNum(ng7)} unit={tr("ชิ้น")} color={ng7 ? 'var(--red)' : 'var(--green)'}
         sub={`${tr("ผลิตดี")} ${fmtNum(ok7)} ${tr("ชิ้น")}${trial7 ? ` · ${tr("งานทดลองอีก")} ${fmtNum(trial7)} (${tr("ไม่นับ")})` : ''}${pend7 ? ` · ⏳ ${tr("รอ")} QA ${fmtNum(pend7)}` : ''}`} />
-      <Kpi label={tr('PPM (7 วัน)')} value={fmtPpm(ppm)} color={ppm == null ? undefined : ppm > 5000 ? 'var(--red)' : ppm > 1000 ? 'var(--amber)' : 'var(--green)'}
+      <Kpi label={tr('PPM (7 วัน)')} bad={!!(E.sess || E.def || E.ord)} value={fmtPpm(ppm)} color={ppm == null ? undefined : ppm > 5000 ? 'var(--red)' : ppm > 1000 ? 'var(--amber)' : 'var(--green)'}
         sub={ppm == null && ng7 > 0 ? tr('คิดไม่ได้ — มีของเสียแต่ยังไม่มียอดผลิต 7 วันนี้')
           : `${tr('เสีย ÷ ยอดที่ผลิตทั้งหมด (ดี+เสีย) × 1,000,000')}${unsure7 ? ` · ⚠️ ${tr("แยกงานทดลองไม่ได้")} ${fmtNum(unsure7)} ${tr("ชิ้น")}` : ''}${pend7 ? tr(' · ค่าชั่วคราว (รอ QA ตัดสิน)') : ''}`} />
-      <Kpi label={tr('ไลน์ที่บันทึกของเสียวันนี้')} value={`${ranLines.length - noLog.length}/${ranLines.length}`}
+      <Kpi label={tr('ไลน์ที่บันทึกของเสียวันนี้')} bad={!!(E.sess || E.def)} value={`${ranLines.length - noLog.length}/${ranLines.length}`}
         color={noLog.length ? 'var(--amber)' : 'var(--green)'} sub={tr('ไลน์ที่เดินกะวันนี้')} />
-      <Kpi label={tr('4M รออนุมัติ QA')} value={d.fourM.length} unit={tr("ใบ")} color={d.fourM.length ? 'var(--amber)' : 'var(--green)'} sub={tr('ค้างที่ QA')} />
-      <Kpi label={tr('LPA พบปัญหา')} value={lpaIssues.length} unit={tr("ข้อ")} color={lpaIssues.length ? 'var(--amber)' : 'var(--green)'} sub={tr('ตอบ N/T ใน 30 วัน')} />
-      <Kpi label={tr('การตรวจ LPA')} value={d.lpa.length} unit={tr("ครั้ง")} sub={tr('30 วันล่าสุด')} />
-      <Kpi label={tr('เคลมลูกค้าที่ยังไม่ปิด')} value={claimOpen.length} unit={tr("ใบ")}
+      <Kpi label={tr('4M รออนุมัติ QA')} bad={!!E.fourM} value={d.fourM.length} unit={tr("ใบ")} color={d.fourM.length ? 'var(--amber)' : 'var(--green)'} sub={tr('ค้างที่ QA')} />
+      <Kpi label={tr('LPA พบปัญหา')} bad={!!E.lpa} value={lpaIssues.length} unit={tr("ข้อ")} color={lpaIssues.length ? 'var(--amber)' : 'var(--green)'} sub={tr('ตอบ N/T ใน 30 วัน')} />
+      <Kpi label={tr('การตรวจ LPA')} bad={!!E.lpa} value={d.lpa.length} unit={tr("ครั้ง")} sub={tr('30 วันล่าสุด')} />
+      <Kpi label={tr('เคลมลูกค้าที่ยังไม่ปิด')} bad={!!E.claims} value={claimOpen.length} unit={tr("ใบ")}
         color={claimLate.length ? 'var(--red)' : claimOpen.length ? 'var(--amber)' : 'var(--green)'}
         sub={claimLate.length ? `${tr("เลยกำหนดตอบ")} ${claimLate.length} ${tr("ใบ")}` : (claimNo8D.length ? `${tr("ยังไม่เปิด")} 8D ${claimNo8D.length} ${tr("ใบ")}` : tr("ไม่มีค้าง"))} />
-      <Kpi label={tr('8D ปิดแล้ว เอกสารตามครบ')} value={peRate == null ? '—' : `${peRate}%`}
+      <Kpi label={tr('8D ปิดแล้ว เอกสารตามครบ')} bad={!!E.capa} value={peRate == null ? '—' : `${peRate}%`}
         color={peRate == null ? undefined : peRate >= 90 ? 'var(--green)' : peRate >= 50 ? 'var(--amber)' : 'var(--red)'}
         sub={capaClosed.length ? `${peDone}/${capaClosed.length} ${tr("ใบ")} · IATF §10.2.4` : tr("ยังไม่มี 8D ที่ปิด")} />
-      <Kpi label={tr('8D ค้างดำเนินการ')} value={capaOpen.length} unit={tr("ใบ")} color={capaOpen.length ? 'var(--amber)' : 'var(--green)'}
+      <Kpi label={tr('8D ค้างดำเนินการ')} bad={!!E.capa} value={capaOpen.length} unit={tr("ใบ")} color={capaOpen.length ? 'var(--amber)' : 'var(--green)'}
         sub={d.crOpen ? `${tr("คำขอแก้เอกสารค้าง")} ${d.crOpen}` : tr("ไม่มีคำขอแก้เอกสารค้าง")} />
       {/* วัดจาก defect_logs จริง ไม่ใช่ข้อความที่คนพิมพ์ — ใบที่ยังวัดไม่ได้ ไม่ถูกนับเป็นทั้งได้ผล/ไม่ได้ผล */}
-      <Kpi label={tr('8D ที่ของเสียลดจริง')} value={effRate == null ? '—' : `${effRate}%`}
+      <Kpi label={tr('8D ที่ของเสียลดจริง')} bad={!!E.capa} value={effRate == null ? '—' : `${effRate}%`}
         color={effRate == null ? undefined : effRate >= 80 ? 'var(--green)' : effRate >= 50 ? 'var(--amber)' : 'var(--red)'}
         sub={capaMeasured.length
           ? `${tr("วัดได้")} ${capaMeasured.length} ${tr("ใบ")}${capaBadEff.length ? ` · ${tr("ยังไม่ลด")} ${capaBadEff.length}` : ''}`
@@ -885,7 +917,7 @@ function QaView({ d, ctx }) {
 
     <ParetoAbcChart title={tr('ของเสีย 7 วัน แยกตามประเภท (ABC)')} records={defRecords} unit={tr("ชิ้น")}
       dims={[{ key: 'line', label: tr("ไลน์") }, { key: 'product', label: tr("ชิ้นงาน") }, { key: 'shift', label: tr("กะ") }, { key: 'date', label: tr("วัน") }, { key: 'note', label: tr("หมายเหตุ"), cluster: true }]}
-      sectionStyle={cardSt} emptyText={tr('ไม่มีบันทึกของเสียใน 7 วัน — ตรวจสอบว่าลงบันทึกครบหรือยัง')} />
+      sectionStyle={cardSt} emptyText={tr('ไม่มีบันทึกของเสียใน 7 วัน — ตรวจสอบว่าลงบันทึกครบหรือยัง')} error={firstErr(E.sess, E.def)} onRetry={onRetry} />
 
     <Section title={tr('ทางลัด')}>
       <Links navigate={navigate} items={[['/qa', 'Quality Control'],
@@ -964,10 +996,17 @@ export default function DeptDashboard({ embedded = false, tabs, tab: hubTab, onT
     navigate(`/tv?${n}`, { replace: true });
   }, [rawView, dept, sp, navigate]);
 
-  useEffect(() => {
-    loadLinesRes()
-      .then(({ data }) => setLines(data || []));
+  /* 🕳️ 15/12 (UI §6.55) — เดิม `.then(({ data }) => …)` ทิ้ง error ⇒ ทะเบียนไลน์อ่านไม่ได้ = lines [] ⇒ `load` ไม่เคยวิ่ง
+     (`if (!lines.length) return`) ⇒ จอค้าง "กำลังโหลดข้อมูล..." ตลอดไป · ตอนนี้ = แถบแดง + ลองใหม่ */
+  const [linesErr, setLinesErr] = useState(null);
+  const loadLines = useCallback(() => {
+    setLinesErr(null);
+    loadLinesRes().then(({ data, error }) => {
+      setLines(data || []);
+      if (error || !(data || []).length) { setLinesErr(error || tr('ทะเบียนไลน์ว่าง')); setLoading(false); }
+    });
   }, []);
+  useEffect(() => { loadLines(); }, [loadLines]);
 
   // helper กลางคืน array (null = ไม่จำกัด) → แปลงเป็น Set ตรงนี้เพื่อให้ inScope เช็คเร็ว
   const scopeSet = useMemo(() => {
@@ -1022,10 +1061,11 @@ export default function DeptDashboard({ embedded = false, tabs, tab: hubTab, onT
           </>) : undefined}
         />
 
+      {view === 'now' && linesErr && !lines.length && <EmptyState kind="error" error={linesErr} onRetry={loadLines} />}
       {view === 'now' && loading && <div style={{ ...cardSt, textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>{tr('กำลังโหลดข้อมูล...')}</div>}
-      {view === 'now' && err && <div style={{ ...cardSt, borderColor: 'var(--red)', color: 'var(--red)', fontSize: 13 }}>{tr('โหลดข้อมูลไม่สำเร็จ:')} {err}</div>}
+      {view === 'now' && err && <EmptyState kind="error" error={err} onRetry={load} />}
       {/* render เฉพาะเมื่อข้อมูลที่ถืออยู่เป็นของส่วนงานที่กำลังดู */}
-      {view === 'now' && !loading && !err && data?.dept === dept && <cfg.View d={data.d} ctx={ctx} />}
+      {view === 'now' && !loading && !err && data?.dept === dept && <cfg.View d={data.d} ctx={ctx} onRetry={load} />}
       {view === 'now' && !loading && !err && data && data.dept !== dept &&
         <div style={{ ...cardSt, textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>{tr('กำลังเปลี่ยนส่วนงาน...')}</div>}
     </Page>
