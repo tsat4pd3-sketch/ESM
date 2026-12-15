@@ -1,0 +1,32 @@
+import useBusyAction from '../utils/useBusyAction';
+
+/* ══ ⏳ BusyButton / useBusyAction — ปุ่มที่ "กำลังทำงาน" (2026-12-15 · UI-CONVENTIONS §6.58) ══════════
+   ปัญหาเดิม: ~85 หน้าเขียน `disabled={saving}` เองคนละแบบ · บางหน้ากันกดซ้ำด้วย ref แต่จอไม่บอกอะไรเลย
+   (กดแล้วเงียบ ⇒ คนกดซ้ำ) · บางหน้ากันด้วย state อย่างเดียว ⇒ แตะเบิ้ลเร็วกว่ารอบ render = ยิงซ้ำ 2 ครั้ง
+   (เคยได้หัวใบ+เลขใบซ้ำ 2 ใบ · audit handheld 20/10)
+
+   กติกา:
+   1. กันกดซ้ำด้วย **ref (ทันที ไม่รอ render)** + โชว์ด้วย state — ครั้งที่ 2 ระหว่างที่ครั้งแรกยังไม่จบ = ไม่ทำอะไร
+   2. ระหว่างทำงาน: ปุ่ม disabled + `aria-busy` + วงหมุนหน้าป้าย · ป้ายเดิมคงอยู่ (ความกว้างไม่กระโดด)
+      ส่ง `busyLabel` ได้ถ้าอยากเปลี่ยนคำ ("กำลังบันทึก…")
+   3. `onClick` คืน Promise ได้ — จบ (สำเร็จ/ล้ม) แล้วปลดเอง · error ไม่ถูกกลืน (โยนต่อให้หน้าจัดการ/console)
+   4. หน้าที่ต้องรู้สถานะไปใช้ที่อื่น (เช่น `<Modal busy>` กันปิดกลางคันบันทึก) ใช้ `useBusyAction(fn)` (`utils/useBusyAction.js`) แล้วส่ง
+      `busy={…}` เข้าปุ่ม — ห้ามทำตัวกันกดซ้ำชุดที่ 2 เองในหน้า
+   หน้าตา = `.pg-btn` (§6.35) · `variant` = 'primary' | 'danger' | undefined · `size="sm"` = แถวตาราง/การ์ด
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+
+export default function BusyButton({
+  onClick, busy: extBusy = false, busyLabel, variant, size, disabled = false,
+  className = '', children, type = 'button', ...rest
+}) {
+  const [run, selfBusy] = useBusyAction(onClick);
+  const on = selfBusy || extBusy;
+  const cls = ['pg-btn', variant, size === 'sm' ? 'sm' : '', 'busy-btn', className].filter(Boolean).join(' ');
+  return (
+    <button type={type} className={cls} disabled={disabled || on} aria-busy={on || undefined}
+      onClick={(e) => { run(e); }} {...rest}>
+      {on && <span className="busy-spin" aria-hidden="true" />}
+      <span>{on && busyLabel ? busyLabel : children}</span>
+    </button>
+  );
+}
