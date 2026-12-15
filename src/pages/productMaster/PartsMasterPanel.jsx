@@ -27,6 +27,7 @@ import { tint } from '../../utils/statusTone';   // สีสถานะชุ�
 import { askConfirm } from '../../utils/askConfirm';
 import { btnPrimary, btnSecondary, inputSt } from './shared';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ═══════════════════════════════════════════════════════════════
    MATERIAL MASTER PANEL — ฐานข้อมูลกลางของพาร์ทย่อย
@@ -492,7 +493,7 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
               <button onClick={() => setShowModal(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{saving ? (imageUploading ? tr('กำลังอัปโหลดรูป...') : '...') : tr('บันทึก')}</button>
+              <BusyButton bare onClick={handleSave} busy={saving} busyLabel={imageUploading ? tr('กำลังอัปโหลดรูป...') : undefined} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
             </div>
           </div>
         </div>

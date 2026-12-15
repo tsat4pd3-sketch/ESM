@@ -7,6 +7,7 @@ import { downloadCsvDoc, csvText } from '../../utils/csvDoc';
 import { tr } from '../../utils/i18n';
 import { btnPrimary } from './shared';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ─── CSV download helper ─────────────────────────────────────── */
 /* CSV = เอกสาร ⇒ ชื่อไฟล์ผ่านทะเบียน /doc-forms (06/10 · src/utils/csvDoc.js)
@@ -93,11 +94,11 @@ export function ExportPanel() {
               <div style={{ fontSize: 11, color: missing ? 'var(--amber)' : 'var(--muted)', fontFamily: 'monospace', flex: 1 }}>
                 {e.key}{missing ? tr(" · ⚠️ อ่านไม่ได้") : n === undefined ? tr(" · กำลังนับ…") : ` · ${n.toLocaleString()} ${tr("แถว")}`}
               </div>
-              <button onClick={() => run(e)} disabled={!!busy || missing || !n}
+              <BusyButton bare onClick={() => run(e)} busy={busy === e.key} busyLabel={tr('กำลังดึง…')} disabled={!!busy || missing || !n}
                 style={{ ...btnPrimary, width: '100%', textAlign: 'center', fontSize: 12,
                   opacity: (busy || missing || !n) ? 0.5 : 1, cursor: (busy || missing || !n) ? 'not-allowed' : 'pointer' }}>
-                {busy === e.key ? tr('กำลังดึง…') : tr('ดาวน์โหลด CSV')}
-              </button>
+                {tr('ดาวน์โหลด CSV')}
+              </BusyButton>
             </div>
           );
         })}

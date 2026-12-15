@@ -21,6 +21,7 @@ import { BUCKET } from './labels.js';
 import { CATEGORIES, KINDS, checkKaizen, isPermanentCode, unitLabel } from './kaizen.js';
 import { notifyKaizenSubmitted } from './kaizenNotify.js';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -128,9 +129,9 @@ export default function KaizenModal({ mode, init, employees, canWriteSec, onClos
       sub={tr('แบบฟอร์ม Kaizen · พนักงานประจำ 1 เรื่อง/คน/ปี · ส่ง → หัวหน้างานตรวจ → ผจก.ต้นสังกัดประเมิน · ช่อง * ต้องกรอก')}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
-            {busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่งให้หัวหน้างานตรวจ' : init.status === 'returned' ? 'บันทึก + ส่งใหม่' : 'บันทึก')}
-          </button>
+          <BusyButton bare className="pg-btn" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
+            {tr(mode === 'add' ? 'ส่งให้หัวหน้างานตรวจ' : init.status === 'returned' ? 'บันทึก + ส่งใหม่' : 'บันทึก')}
+          </BusyButton>
       </>}>
         {init.status === 'returned' && init.review_note && (
           <div style={{ fontSize: 13, padding: '8px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--blue)', color: 'var(--text)', marginBottom: 10 }}>

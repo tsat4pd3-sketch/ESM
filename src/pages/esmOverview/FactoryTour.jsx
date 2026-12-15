@@ -10,6 +10,7 @@ import FactoryMiniMap from '../../components/FactoryMiniMap';
 import NoticeBar from '../../components/NoticeBar';
 import { tr } from '../../utils/i18n';
 import useIsMobile from '../../utils/useIsMobile';
+import BusyButton from '../../components/BusyButton';
 
 /* ══ ขั้น ④ ทัวร์ผังโรงงาน — หมุดบอลลูนจุดนำเสนอ (2026-12-11 · คำสั่ง user) ══════════════════════════════
    *"เรื่องจุดนำเสนอ เดี๋ยวเราปักหมุดเอง ทำระบบปักหมุดแบบบอลลูน · ใช้คล้ายๆ หน้าผังโรงงานก็ได้"*
@@ -207,7 +208,7 @@ export default function FactoryTour({ onGoStep }) {
             {edit ? tr('เสร็จ (โหมดนำเสนอ)') : tr('แก้หมุด / ปักหมุด')}
           </button>
         )}
-        {canEdit && edit && !wide && <button type="button" className="pg-btn primary" disabled={busy} onClick={addPin}>{tr('+ เพิ่มจุด')}</button>}
+        {canEdit && edit && !wide && <BusyButton type="button" variant="primary" disabled={busy} onClick={addPin}>{tr('+ เพิ่มจุด')}</BusyButton>}
       </div>
 
       {err && <NoticeBar tone="bad">{tr('โหลดจุดนำเสนอไม่สำเร็จ')} · {err}</NoticeBar>}
@@ -289,13 +290,13 @@ export default function FactoryTour({ onGoStep }) {
                       </label>
                     </div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button type="button" className="pg-btn primary" disabled={busy} onClick={saveDraft}>{tr('บันทึก')}</button>
+                      <BusyButton type="button" variant="primary" disabled={busy} onClick={saveDraft}>{tr('บันทึก')}</BusyButton>
                       <button type="button" style={btn()} disabled={busy} onClick={() => setPlacing(p.id)}>{p.x == null ? tr('ปักบนผัง') : tr('ปักใหม่')}</button>
-                      {p.x != null && <button type="button" style={btn('var(--muted)')} disabled={busy}
-                        onClick={async () => { if (await save(p.id, { x: null, y: null }, tr('ถอนหมุดออกจากผัง'))) toast.success(tr('ถอนหมุดแล้ว')); }}>{tr('ถอนจากผัง')}</button>}
-                      <button type="button" style={btn('var(--muted)')} disabled={busy || i === 0} onClick={() => move(p, -1)} aria-label={tr('เลื่อนขึ้น')}>▲</button>
-                      <button type="button" style={btn('var(--muted)')} disabled={busy || i === pins.length - 1} onClick={() => move(p, 1)} aria-label={tr('เลื่อนลง')}>▼</button>
-                      <button type="button" style={btn('var(--red)')} disabled={busy} onClick={removePin}>{tr('ลบ')}</button>
+                      {p.x != null && <BusyButton bare type="button" style={btn('var(--muted)')} disabled={busy}
+                        onClick={async () => { if (await save(p.id, { x: null, y: null }, tr('ถอนหมุดออกจากผัง'))) toast.success(tr('ถอนหมุดแล้ว')); }}>{tr('ถอนจากผัง')}</BusyButton>}
+                      <BusyButton bare type="button" style={btn('var(--muted)')} disabled={busy || i === 0} onClick={() => move(p, -1)} aria-label={tr('เลื่อนขึ้น')}>▲</BusyButton>
+                      <BusyButton bare type="button" style={btn('var(--muted)')} disabled={busy || i === pins.length - 1} onClick={() => move(p, 1)} aria-label={tr('เลื่อนลง')}>▼</BusyButton>
+                      <BusyButton bare type="button" style={btn('var(--red)')} disabled={busy} onClick={removePin}>{tr('ลบ')}</BusyButton>
                     </div>
                   </div>
                 )}

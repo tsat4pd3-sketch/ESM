@@ -28,6 +28,7 @@ import { AmNotDueBar, S, SAVE_WARN_INK, buildResultRows, cpFilledOf, formatDate,
 import { AttrRow, MeasureRow, VariableRow } from './CheckRows';
 import { JigSpinCheck } from './JigSpinCheck';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ═══ 🧩 ใบตรวจ AM แบบสถานี — อุปกรณ์ที่ติดตั้งคู่กันตรวจในใบเดียว กดบันทึกครั้งเดียว (2026-11-23 · คำสั่ง user) ═══
    user: "robot + gripper (+ stationary + nut feeder) PM แยกทีม แต่ AM ที่ผลิตดูทั้งชุด — ไม่อยากเปิดทีละใบ"
@@ -357,11 +358,11 @@ export function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRe
       ) : (<>
         <InspectorCodeField value={inspectorCode} onChange={setInspectorCode} required style={{ marginTop: 8 }} />
         <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder={tr('หมายเหตุ (ถ้ามี)...')} style={{ marginTop: 8 }} />
-        <button onClick={save} disabled={saving || !canRecord}
+        <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก...')} disabled={!canRecord}
           style={{ ...S.saveBtn, background: missingList.length ? 'var(--accent2)' : 'var(--accent)', color: missingList.length ? SAVE_WARN_INK : 'var(--accent-ink)', opacity: (saving || !canRecord) ? 0.6 : 1 }}>
-          {saving ? tr('กำลังบันทึก...') : !canRecord ? tr('ไม่มีสิทธิ์บันทึกผลตรวจ AM')
+          {!canRecord ? tr('ไม่มีสิทธิ์บันทึกผลตรวจ AM')
             : missingList.length ? `${tr('ยังบันทึกไม่ได้ — ยังไม่ตรวจ')} ${missingList.length} ${tr('จุด')}` : `${isTechPart ? tr('บันทึกงานช่าง') : tr('บันทึกทั้งสถานี')} (${pending.length} ${tr('เครื่อง')})`}
-        </button>
+        </BusyButton>
       </>)}
     </div>
   )

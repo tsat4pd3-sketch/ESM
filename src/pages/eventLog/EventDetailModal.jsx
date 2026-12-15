@@ -11,6 +11,7 @@ import { tint } from '../../utils/statusTone';
 import { tr } from '../../utils/i18n';
 import { CAT_META, ROLE_META, STATUS_META, calcDuration, fmtTime } from './shared';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ─── Event Detail Modal ─────────────────────────────────────── */
 export function EventDetailModal({ log, matrix, checkItems, eventDefs, role: roleProp, onClose, onRefresh }) {
@@ -207,10 +208,10 @@ export function EventDetailModal({ log, matrix, checkItems, eventDefs, role: rol
             {mayDelete && confirmDelete && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>{tr('ยืนยันลบ?')}</span>
-                <button onClick={handleDelete} disabled={deleting}
+                <BusyButton bare onClick={handleDelete} busy={deleting}
                   style={{ background: 'var(--red)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', padding: '5px 12px', fontSize: 12, fontWeight: 700, cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? 0.6 : 1 }}>
-                  {deleting ? '...' : tr('ยืนยัน')}
-                </button>
+                  {tr('ยืนยัน')}
+                </BusyButton>
                 <button onClick={() => setConfirmDelete(false)}
                   style={{ background: 'var(--bg2-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '5px 10px', fontSize: 12, cursor: 'pointer' }}>
                   {tr('ยกเลิก')}
@@ -286,7 +287,7 @@ export function EventDetailModal({ log, matrix, checkItems, eventDefs, role: rol
                   )}
                   {canApprove && (
                     <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-                      <button
+                      <BusyButton bare
                         disabled={approvingRole === appr.role_key || !checklistDone}
                         onClick={() => handleApprove(appr.role_key, 'approved')}
                         title={!checklistDone ? tr('ต้องทำ Checklist ให้ครบก่อนอนุมัติ') : ''}
@@ -297,7 +298,7 @@ export function EventDetailModal({ log, matrix, checkItems, eventDefs, role: rol
                           cursor: checklistDone ? 'pointer' : 'not-allowed',
                           opacity: checklistDone ? 1 : 0.5 }}>
                         {tr('อนุมัติ')}
-                      </button>
+                      </BusyButton>
                       <button
                         disabled={approvingRole === appr.role_key}
                         onClick={() => setShowReject(appr.role_key)}
@@ -312,10 +313,10 @@ export function EventDetailModal({ log, matrix, checkItems, eventDefs, role: rol
                         onChange={e => setRejectNote(e.target.value)}
                         style={{ fontSize: 12, marginBottom: 6 }} />
                       <div style={{ display: 'flex', gap: 6 }}>
-                        <button onClick={() => handleApprove(appr.role_key, 'rejected')}
+                        <BusyButton bare onClick={() => handleApprove(appr.role_key, 'rejected')}
                           style={{ flex: 1, padding: '5px 0', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--red-dim)', color: 'var(--red)', fontWeight: 700, fontSize: 11, cursor: 'pointer' }}>
                           {tr('ยืนยันปฏิเสธ')}
-                        </button>
+                        </BusyButton>
                         <button onClick={() => setShowReject(null)}
                           style={{ flex: 1, padding: '5px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--muted)', fontSize: 11, cursor: 'pointer' }}>
                           {tr('ยกเลิก')}

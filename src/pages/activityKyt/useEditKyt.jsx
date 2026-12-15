@@ -27,6 +27,7 @@ import { BUCKET } from './labels.js';
 import { assertKytVideo, checkKyt, defaultAttendees, unitLabel, videoExt } from './kyt.js';
 import { useSignedUrls } from './useKyt.js';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -120,7 +121,7 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
     <Modal title={<><Icon glyph="🛡️" size="1em" /> {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</>} sub={tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')} width={680} busy={busy || !!crop} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'ส่ง KYT' : 'บันทึก')}</button>
+          <BusyButton bare className="pg-btn" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr(mode === 'add' ? 'ส่ง KYT' : 'บันทึก')}</BusyButton>
       </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
           <div>

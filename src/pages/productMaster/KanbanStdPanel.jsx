@@ -6,6 +6,7 @@ import { toast } from '../../components/Toast';
 import MatLabel from '../../components/MatLabel';
 import { tr, dateLocale } from '../../utils/i18n';
 import { btnPrimary, btnSecondary, inputSt } from './shared';
+import BusyButton from '../../components/BusyButton';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    PANEL: KANBAN STD
@@ -217,9 +218,9 @@ export function KanbanStdPanel({ canEdit, fullName }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
               <button onClick={() => setShowModal(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, background: '#7c3aed', opacity: saving ? 0.6 : 1 }}>
-                {saving ? '...' : tr('บันทึก')}
-              </button>
+              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btnPrimary, background: '#7c3aed', opacity: saving ? 0.6 : 1 }}>
+                {tr('บันทึก')}
+              </BusyButton>
             </div>
           </div>
         </div>

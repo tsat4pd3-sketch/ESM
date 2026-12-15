@@ -20,6 +20,7 @@ import { stamp } from '../activity5s/sections';
 import { BILL_COLS, checkBill, parseImport } from './elecBill.js';
 import { inp, lab } from './editUtil.js';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 export const BUCKET = 'act-cfo';
 /* path รูปบิล: bill/<ปี>/<มิเตอร์>-<YYYY-MM>-<เวลา>.<นามสกุลจากชนิดที่ได้จริง> (ไม่ทับไฟล์เดิม — แทนรูป = ลบไฟล์เก่าหลังเขียนแถวสำเร็จ) */
@@ -100,9 +101,9 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
     <Modal title={tr(edit ? 'แก้ไขบิลค่าไฟ' : 'เพิ่มบิลค่าไฟ')} width={760} busy={busy === 'save'} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy === 'save'}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn primary" onClick={save} disabled={!!busy || !meter || !!chk.error} title={chk.error ? tr(chk.error) : undefined}>
-            {busy === 'save' ? tr('กำลังบันทึก…') : tr('บันทึก')}
-          </button>
+          <BusyButton variant="primary" onClick={save} busy={busy === 'save'} busyLabel={tr('กำลังบันทึก…')} disabled={!!busy || !meter || !!chk.error} title={chk.error ? tr(chk.error) : undefined}>
+            {tr('บันทึก')}
+          </BusyButton>
       </>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
@@ -192,7 +193,7 @@ export function ImportModal({ meters, year, onClose, onDone }) {
     <Modal title={tr('นำเข้าบิลค่าไฟจาก Excel')} width={560} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
-          <button className="pg-btn primary" onClick={run} disabled={busy || !res?.rows.length}>{busy ? tr('กำลังนำเข้า…') : tr('นำเข้า')}</button>
+          <BusyButton variant="primary" onClick={run} busy={busy} busyLabel={tr('กำลังนำเข้า…')} disabled={!res?.rows.length}>{tr('นำเข้า')}</BusyButton>
       </>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <ImportInfo k="cfo_elec_bill" sample={{ label: 'ดาวน์โหลดแม่แบบ', onClick: template }} />
