@@ -50,6 +50,17 @@
 - ลบจุดตรวจ QA ได้ — ผลตรวจเก่าอ่านจาก snapshot ในแถวผล (`qa_inspection_results.item_id` = on delete set null)
 - QA ไม่มี Undo/Redo แล้ว (ถอด `useUndoHistory` ออกจากหน้า) — โมดัลคือ "ร่าง" กดยกเลิก = ทิ้งที่แก้ เหมือน PM
 
+## 📏 ข้อ Variable วัด 2 แกน X,Y → ตัดสินที่ค่าเฉลี่ย (2026-12-15 · คำสั่ง user — ไกด์กลม)
+
+- ตั้งที่การ์ดจุดตรวจ PM/AM: Variable → **Axis = "X,Y เฉลี่ย"** (`jig_checkpoints.axis = 'XY'` · DR migration `20261215_dr_jig_checkpoint_axis_xy.sql` ขยาย CHECK · apply แล้ว)
+- ตอนตรวจกรอก 2 ช่อง **X (`value_1`) · Y (`value_2`)** · `value_3 = null` เสมอ · `avg_value = (X+Y)/2` → เทียบ LSL/USL ที่ค่าเฉลี่ย
+  (ตั้งใจตามที่ user เลือก: แกนเดียวหลุดแต่ค่าเฉลี่ยในเกณฑ์ = ผ่าน) · Axis `X`/`Y` เดี่ยว = ป้ายแกนแบบเดิม ยัง 3 ช่อง ①②③
+- 🔴 **"ข้อนี้กี่ช่อง/เฉลี่ยเท่าไร/ครบไหม" ถาม `src/utils/cpReadings.js` เท่านั้น** (`readingSlotsOf` · `cpReadingsAvg` · `cpReadingsFilled`) —
+  ใช้แล้วที่ `pmCheckData/shared.jsx` (ครบ/ผลรวมใบ/แถวผล/ข้อ NG) · `CheckRows` · `JigSpinCheck` · `HistoryModal` (วัดซ้ำ + โชว์ X/Y)
+  · ห้ามเช็ค `r.v3` ตรงๆ อีก (ข้อ XY ไม่มีช่อง 3 = จะค้าง "ยังไม่ครบ" ตลอด)
+- SPC (`equipSpc.readingsOf`) อ่าน value_1..3 ที่ไม่ว่าง ⇒ ข้อ XY = กลุ่มย่อยขนาด 2 อัตโนมัติ ไม่ต้องแก้
+- ไม่สร้าง type ใหม่ · Excel/PDF ยังโชว์ Check.1–3 (ช่อง 3 ว่าง · คอลัมน์ Axis = `XY`)
+
 ## Schema
 
 - `qa_inspection_items.image_path` (text · storage path ใน bucket `qa-drawings` `parts/<part_id>/cp-*.jpg`)

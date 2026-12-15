@@ -7,7 +7,8 @@ import PointZoom from '../../components/inspect/PointZoom';
 import useImgBox from '../../utils/useImgBox';
 import CalloutPin from '../../components/CalloutPin';
 import { tr } from '../../utils/i18n';
-import { SHIM_PIN_COLOR, computeAvg, getPublicUrl, measureStatus } from './shared';
+import { SHIM_PIN_COLOR, getPublicUrl, measureStatus } from './shared';
+import { cpReadingsAvg, cpReadingsFilled } from '../../utils/cpReadings';   // 📏 X,Y (15/12)
 import Icon from '../../components/Icon';
 
 // สีหมุด = สถานะการตรวจ (dynamic) — เขียวผ่าน / แดง NG / เหลืองเฝ้าระวัง / ยังไม่ตรวจ = สีหมวด
@@ -20,8 +21,8 @@ const PIN_TODO_COLOR = '#9aa8b4'
 function cpCheckStatus(cp, r) {
   if (!r) return null
   if (cp.type === 'variable') {
-    if (r.v1 === '' || r.v2 === '' || r.v3 === '' || r.v1 == null || r.v2 == null || r.v3 == null) return null
-    const s = getSpcStatus(computeAvg(r.v1, r.v2, r.v3), cp)
+    if (!cpReadingsFilled(cp, r)) return null   // 📏 XY = 2 ช่อง (utils/cpReadings.js)
+    const s = getSpcStatus(cpReadingsAvg(cp, r), cp)
     return s === 'fail' ? 'ng' : s === 'warning' ? 'warning' : 'ok'
   }
   if (cp.type === 'measure') {

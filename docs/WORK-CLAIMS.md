@@ -19,7 +19,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 8. กฎ build / auto-merge / rollback เดิมใน `CLAUDE.md` §Branch & Deploy Workflow ใช้ทั้ง 2 loop
 
 ## กำลังทำอยู่
-- หลัก · เริ่ม 2026-12-15 · 📏 **ไกด์พินวัด X,Y → เฉลี่ย** (คำสั่ง user) — Variable เพิ่ม Axis `XY` (2 ช่อง X/Y · ตัดสินที่ค่าเฉลี่ย) · แตะ: `src/utils/cpReadings.js`(ใหม่) `src/pages/pmCheckData/{shared,CheckRows,JigSpinCheck,HistoryModal}.jsx` `src/pages/pmSetup/{CheckpointCard,EquipmentModal}.jsx` · DR migration `jig_checkpoints_axis_check`
 
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
@@ -53,6 +52,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-15 · หลัก · 📏 **ไกด์พินวัด X,Y → ตัดสินที่ค่าเฉลี่ย** (คำสั่ง user) — Variable เพิ่ม Axis `XY` (ช่อง X/Y · `value_3`=null · avg=(X+Y)/2) · ของกลาง `src/utils/cpReadings.js`(+เทส) · ใบตรวจ/หมุด/ประวัติ/วัดซ้ำ/PM Setup · DR migration `20261215_dr_jig_checkpoint_axis_xy.sql` (ขยาย CHECK · apply แล้ว) · 📄 inspection-point-setup.md
 - 2026-12-15 · หลัก · /equipment แถบกรอง+ตารางแบบคลังอะไหล่ทั้ง 4 แท็บ (คำสั่ง user) — ของกลางใหม่ `src/components/RegistryTable.jsx` (ยกจาก SparePartMaster · คลังอะไหล่ภาพเดิมเป๊ะ) · เครื่องจักร: ปุ่มลงแถบกรอง + ตาราง (เลิกกลุ่มพับตามไลน์) · แม่พิมพ์: ตาราง กดแถวกาง OP · JIG: ตารางรายชื่อ กดเข้าจุดชิม (เลิก dropdown) · ไฟล์หลัก `src/pages/MachineDatabase.jsx` `DieRegistry.jsx` `FixtureRegistry.jsx` `src/components/SparePartMaster.jsx` · UI-CONVENTIONS §6.56 · ไม่มี migration
 - 2026-12-15 · หลัก · 🕳️ **`<EmptyState>` ชุด 2** (6 หน้า) — อ่านไม่ได้ ≠ ไม่มี: `/line-oee-board` (เดิมค้าง "กำลังโหลด" ตลอดไปเมื่อคิวรีกะ/ไลน์ล้ม) · `/org-setup` (fail-closed ทั้งหน้า) · `/group-overview` · `/heijunka-kanban` + `UnifiedStoreBoard` (`pullFail`) · `/line-stock` (การ์ด "—") · `/new-model-board` · ไม่มี migration · 📄 UI §6.55 ข้อ 7 · ⏳ เหลือ ~95 ไฟล์
 - 2026-12-14 · หลัก · PM Planner forecast เดือนนี้: ดึงทั้งช่วงเดือน (เดิม `.eq('YYYY-MM')` กับคอลัมน์ DATE error ทุกครั้ง) · แหล่งต่อ MAT = EDI 830 ก่อน ถอยไป monitoring · 862 ไม่นับ (`monthForecastByMat`) · 830 หารวันทำงานเฉพาะสัปดาห์ที่มีแถว (`forecastDailyRate`) · ไฟล์: `src/pages/PmForecast.jsx` `src/utils/pmUsage.js` `src/utils/companyCalendar.js` (`isCompanyWorkingDay`) · ไม่มี migration
