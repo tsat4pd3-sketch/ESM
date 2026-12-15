@@ -14583,3 +14583,24 @@ test('🎯 focus-ring-global — :focus-visible กลางใน index.css + .
   walk('src');
   assert.deepEqual(bad, [], `\n❌ ใช้ .no-focus-ring โดยไม่ลงทะเบียน: ${bad.join(', ')}\n   ซ่อนกรอบโฟกัสได้เฉพาะตัวที่มีตัวบอกโฟกัสอื่นแล้ว — เติมชื่อไฟล์ใน ALLOW พร้อมเหตุผล\n`);
 });
+
+/* ═══ ⏳ busy-button-sweep-1 — หน้าที่ย้ายเป็น <BusyButton> แล้วห้ามถอยกลับ (2026-12-15 · UI-CONVENTIONS §6.58) ═══
+   เดิม: `disabled={saving}` + ป้าย `{saving ? '...' : 'บันทึก'}` เขียนเองทุกหน้า · state อย่างเดียว ⇒ แตะเบิ้ลเร็วกว่ารอบ render = ยิงซ้ำ
+   รอบ 1 ย้ายปุ่มบันทึกของ 6 ไฟล์นี้แล้ว ⇒ ห้ามมีป้ายแบบเก่ากลับมา (ปุ่มใหม่ในไฟล์เหล่านี้ใช้ BusyButton) */
+test('⏳ busy-button-sweep-1 — ไฟล์ที่กวาดแล้วห้ามมีป้าย saving ? ... แบบเก่า', () => {
+  const FILES = {  // DailyReport: รวมปุ่มปิดกะ (savingClose) + เปิด Order
+    'src/pages/DailyReport.jsx': /\{saving(?:Close|Reject|Times|Manual|ProdOpen|ProdClose|Defect|DT) \?/,
+    'src/pages/dailyReport/SetupTab.jsx': /\{(?:saving|busy) \? '\.\.\.'/,
+    'src/pages/Tpm.jsx': /\{saving \? tr\('กำลังบันทึก…'\)/,
+    'src/pages/tpm/TpmAmSteps.jsx': /\{saving \? tr\('กำลังบันทึก…'\)/,
+    'src/pages/PEDocs.jsx': /\{saving \? tr\('กำลังบันทึก\.\.\.'\)/,
+    'src/pages/Rfq.jsx': /<button style=\{btn\(\)\} disabled=\{saving\}/,
+  };
+  const bad = [];
+  for (const [rel, re] of Object.entries(FILES)) {
+    const src = readFileSync(join(ROOT, rel), 'utf8');
+    if (!/import BusyButton from/.test(src)) bad.push(`${rel} (ไม่ได้ import BusyButton)`);
+    if (re.test(src)) bad.push(`${rel} (ป้าย/ปุ่มแบบเก่ากลับมา)`);
+  }
+  assert.deepEqual(bad, [], `\n❌ ${bad.join('\n   ')}\n   ใช้ <BusyButton onClick={fn} busy={saving}> (หน้าตาเดิมใส่ bare + style) — UI-CONVENTIONS §6.58\n`);
+});

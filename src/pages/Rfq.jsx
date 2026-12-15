@@ -36,6 +36,7 @@ import { DeleteButton } from '../components/IconButton';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 /* ═══════════════════════════════════════════════════════════════════════════
    💼 RFQ / เสนอราคา — Marketing (Q-neX เฟส 1) — /rfq · 2026-10-30
    แบบเต็ม: docs/MARKETING-QNEX-DESIGN.md · กฎโมดูล: docs/modules/mkt-rfq.md
@@ -357,7 +358,7 @@ export default function Rfq() {
 
       {rfqModal && (
         <Modal title={rfqModal.id ? `${rfqModal.rfq_no}` : tr("+ RFQ ใหม่")} onClose={() => setRfqModal(null)} width={760}
-          footer={<><button style={ghost} onClick={() => setRfqModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveRfq}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setRfqModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveRfq}>{tr('บันทึก')}</BusyButton></>}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
             <Field label={tr('เลข RFQ')} hint={tr('ระบบออกให้ แก้ได้')}><input style={inp} value={rfqModal.rfq_no} onChange={e => setRfqModal({ ...rfqModal, rfq_no: e.target.value })} /></Field>
             <Field label={tr('ลูกค้า (OEM)')} span={2}><CustomerSelect value={rfqModal.customer} onChange={({ customer }) => setRfqModal({ ...rfqModal, customer })} history={custHist} /></Field>
@@ -392,7 +393,7 @@ export default function Rfq() {
 
       {partModal && rfq && (
         <Modal title={partModal.id ? `${partModal.part_no}` : tr("+ พาร์ท / ชิ้นย่อย")} onClose={() => setPartModal(null)} width={720}
-          footer={<><button style={ghost} onClick={() => setPartModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePart}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setPartModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={savePart}>{tr('บันทึก')}</BusyButton></>}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
             <Field label={tr('Part No. (ของลูกค้า)')} hint={tr('พาร์ทใหม่ ยังไม่มีในทะเบียน')}><input style={inp} value={partModal.part_no} onChange={e => setPartModal({ ...partModal, part_no: e.target.value })} placeholder="MB3C-2B614-AA" /></Field>
             <Field label="Part Name" span={2}><input style={inp} value={partModal.part_name || ''} onChange={e => setPartModal({ ...partModal, part_name: e.target.value })} /></Field>
@@ -413,7 +414,7 @@ export default function Rfq() {
 
       {npiModal && rfq && (
         <Modal title={tr('ส่ง CRD → โปรเจค NPI (IEC)')} onClose={() => setNpiModal(null)} width={760}
-          footer={<><button style={ghost} onClick={() => setNpiModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveNpi}>{npiModal.mode === 'create' ? tr('สร้างโปรเจค + ผูก') : tr('ผูกโปรเจค')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setNpiModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveNpi}>{npiModal.mode === 'create' ? tr('สร้างโปรเจค + ผูก') : tr('ผูกโปรเจค')}</BusyButton></>}>
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
             <button style={npiModal.mode === 'create' ? btn() : ghost} onClick={() => setNpiModal({ ...npiModal, mode: 'create' })}>{tr('สร้างโปรเจคใหม่จาก RFQ นี้')}</button>
             <button style={npiModal.mode === 'link' ? btn() : ghost} onClick={() => setNpiModal({ ...npiModal, mode: 'link' })}>{tr('ผูกโปรเจคที่มีอยู่แล้ว')}</button>
@@ -456,7 +457,7 @@ export default function Rfq() {
 
       {awardModal && rfq && (
         <Modal title={`${tr("ผลของ")} ${rfq.rfq_no}`} onClose={() => setAwardModal(null)} width={700}
-          footer={<><button style={ghost} onClick={() => setAwardModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveAward}>{tr('บันทึกผล')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setAwardModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveAward}>{tr('บันทึกผล')}</BusyButton></>}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ผล')}>
               <select style={inp} value={awardModal.outcome} onChange={e => setAwardModal({ ...awardModal, outcome: e.target.value })}>
