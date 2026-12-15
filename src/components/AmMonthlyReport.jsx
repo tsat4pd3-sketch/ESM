@@ -38,6 +38,7 @@ import { xlsxDocName } from '../utils/csvDoc'
 import { tr, dateLocale } from '../utils/i18n';
 import { Link } from 'react-router-dom'
 import { inspLink } from '../utils/inspLink'   // 🔗 ช่อง NG กดเปิดใบตรวจ (14/12)
+import BusyButton from './BusyButton';
 // กะเป็น "ส่วนหนึ่งของคีย์" (AM ตรวจต้นกะ) ⇒ ไม่มีตัวเลือก "ทุกกะ" (filterLabels.js: ห้ามใช้ SHIFT_OPTIONS กับจอแบบนี้)
 const AM_SHIFT_OPTIONS = [
   { value: 'day', label: 'กะเช้า' },
@@ -252,10 +253,10 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
         <Segmented label={tr('แสดง')} value={view} onChange={setView} options={VIEW_OPTIONS} />
         <span className="spacer" />
         {rep && <span className="filter-count">{shown.length} {tr('ไลน์ ·')} {shown.reduce((a, r) => a + r.machines.length, 0)} {tr('เครื่อง')}</span>}
-        <button type="button" onClick={exportXlsx} disabled={!rep || exporting || !shown.length}
+        <BusyButton bare type="button" onClick={exportXlsx} disabled={!rep || !shown.length} busy={exporting} busyLabel={tr('⏳ กำลังส่งออก…')}
           style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '5px 12px', fontSize: 12, fontWeight: 700 }}>
-          {exporting ? tr('⏳ กำลังส่งออก…') : '📥 Excel'}
-        </button>
+          {'📥 Excel'}
+        </BusyButton>
       </FilterBar>
 
       {err && (
@@ -534,10 +535,10 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
                 <button type="button" disabled={busy} onClick={() => setSigning(null)}
                   style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12 }}>{tr('ยกเลิก')}</button>
-                <button type="button" disabled={busy || !row} onClick={doSign}
+                <BusyButton bare type="button" disabled={!row} busy={busy} busyLabel={tr('⏳ กำลังบันทึก…')} onClick={doSign}
                   style={{ background: 'var(--accent)', border: 'none', color: 'var(--accent-ink)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12, fontWeight: 700 }}>
-                  {busy ? tr('⏳ กำลังบันทึก…') : tr('✍️ ยืนยันลงนาม')}
-                </button>
+                  {tr('✍️ ยืนยันลงนาม')}
+                </BusyButton>
               </div>
             </div>
           </div>
@@ -558,10 +559,10 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
               <button type="button" disabled={busy} onClick={() => setRevoking(null)}
                 style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12 }}>{tr('ยกเลิก')}</button>
-              <button type="button" disabled={busy || reason.trim().length < AM_REVOKE_REASON_MIN} onClick={doRevoke}
+              <BusyButton bare type="button" disabled={reason.trim().length < AM_REVOKE_REASON_MIN} busy={busy} busyLabel={tr('⏳ กำลังบันทึก…')} onClick={doRevoke}
                 style={{ background: 'var(--red)', border: 'none', color: '#fff', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12, fontWeight: 700 }}>
-                {busy ? tr('⏳ กำลังบันทึก…') : tr('ยืนยันเพิกถอน')}
-              </button>
+                {tr('ยืนยันเพิกถอน')}
+              </BusyButton>
             </div>
           </div>
         </div>

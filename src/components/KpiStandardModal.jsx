@@ -25,6 +25,7 @@ import {
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { MoreMark } from './InfoMore';
+import BusyButton from './BusyButton';
 /* 23/09: รับ `scope`/`scopeCols` จาก OrgScopePicker (แทน section+group) — แถวที่หยิบเขียน scope_kind/scope_value ตรง */
 export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '', defs = [], canManage, onClose, onChanged, closedDefs = [], onRestore, initialUnit = '', onLinkUnit = null }) {
   /* หน่วยงานมาตรฐานที่ใบนี้อิงอยู่ — จำไว้ที่ `kpi_definitions.std_unit` ของแถวในใบ
@@ -150,10 +151,10 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
           </select>
           {/* 25/11: เปลี่ยนหน่วยที่นี่ = แค่ "ดู" — ใบที่มีแถวแล้วต้องกดบันทึกการผูกจึงจะหายเตือน (เดิมไม่มีทางผูกเลย = user: "ผูกหมดแล้วทำไมยังแจ้งเตือน") */}
           {unit && unit !== savedUnit && defs.length > 0 && canManage && onLinkUnit && (
-            <button type="button" className="pg-btn sm" onClick={() => onLinkUnit(unit)}
+            <BusyButton type="button" size="sm" onClick={() => onLinkUnit(unit)}
               title={tr('เขียนหน่วยงานนี้ลงทุกแถวของใบ — แถบสถานะและข้อบังคับจะอ่านจากหน่วยนี้')}>
               {tr('ใช้หน่วยนี้กับใบนี้')} ({defs.length} {tr('แถว')})
-            </button>
+            </BusyButton>
           )}
           {savedUnit && unit !== savedUnit && (
             <span style={{ fontSize: 11, color: '#f59e0b' }}>{tr('ใบนี้อิง')} <b>{savedUnit}</b> {tr('อยู่ — กำลังดูหน่วยอื่น')}</span>
@@ -202,9 +203,9 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
                 </span>
               )}
               {canManage && nPickedFixed < nFixed && (
-                <button onClick={pickAllFixed} disabled={!!busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>
+                <BusyButton bare onClick={pickAllFixed} disabled={!!busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>
                   {tr('＋ หยิบข้อบังคับที่ขาด (')}{nFixed - nPickedFixed})
-                </button>
+                </BusyButton>
               )}
             </div>
 
@@ -238,7 +239,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
                           </td>
                           <td style={{ ...td, width: 76, whiteSpace: 'nowrap' }}>
                             {canManage && !row && !isStdParent(item) && (
-                              <button onClick={() => pick(item)} disabled={!!busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>{tr('＋ หยิบ')}</button>
+                              <BusyButton bare onClick={() => pick(item)} disabled={!!busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>{tr('＋ หยิบ')}</BusyButton>
                             )}
                           </td>
                         </tr>

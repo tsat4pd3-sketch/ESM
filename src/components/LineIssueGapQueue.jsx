@@ -17,6 +17,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { storeBtn } from '../utils/storeUi';
 import InfoMore from './InfoMore';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 /* ═══ 🧾 คิว "ของที่ไลน์ใช้แต่สโตร์ยังไม่ลงจ่าย" (2026-11-20 · คำสั่ง user ทาง 1)
 
@@ -135,9 +136,9 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
           <LineSelect lines={lineRows} value={line} onChange={setLine} placeholder={ALL.line} />
           <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} toToolBar={hosted} />
           {canIssue && shown.length > 0 && (
-            <button type="button" style={btn('go')} disabled={!!busy} onClick={confirmAll}>
+            <BusyButton bare type="button" style={btn('go')} disabled={!!busy} onClick={confirmAll}>
               ✅ {tr('ยืนยันจ่ายทั้งหมดที่เห็น')} ({shown.length})
-            </button>
+            </BusyButton>
           )}
           {embedded && <><span className="spacer" /><InfoMore label={tr('หน้านี้ทำอะไร')}>
             {tr('ไลน์ถูกตัดตอนปิดใบผลิตจนติดลบ ขณะที่ STORE ในระบบยังมีของ = สโตร์ยื่นของให้แล้วแต่ไม่ได้ลงจ่าย · จ่ายไปแล้วจริงกด ✅ · ไม่ได้จ่ายกด แล้วใส่เหตุผล (ยอดไปคลังพักให้ 2 ฝ่ายเคลียร์)')}
@@ -177,13 +178,13 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
                     </td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>
                       {canIssue && rejectFor !== k && <>
-                        <button type="button" style={btn('go')} disabled={!!busy} onClick={() => confirmOne(r)}>{busy === k ? '…' : `✅ ${tr('จ่ายไปแล้ว')}`}</button>{' '}
+                        <BusyButton bare type="button" style={btn('go')} disabled={!!busy} onClick={() => confirmOne(r)}>{`✅ ${tr('จ่ายไปแล้ว')}`}</BusyButton>{' '}
                         <button type="button" style={btn('sub')} disabled={!!busy} onClick={() => { setRejectFor(k); setReason(''); }}><Icon glyph="🚫" size="1em" /> {tr('ไม่ได้จ่าย')}</button>
                       </>}
                       {canIssue && rejectFor === k && (
                         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                           <input value={reason} onChange={e => setReason(e.target.value)} placeholder={tr('เหตุผล (บังคับ)')} style={{ fontSize: 12, minWidth: 160 }} autoFocus />
-                          <button type="button" style={btn('danger')} disabled={!!busy} onClick={() => reject(r)}>{tr('บันทึก')}</button>
+                          <BusyButton bare type="button" style={btn('danger')} disabled={!!busy} onClick={() => reject(r)}>{tr('บันทึก')}</BusyButton>
                           <button type="button" style={btn('sub')} onClick={() => setRejectFor(null)}>{tr('ยกเลิก')}</button>
                         </div>
                       )}

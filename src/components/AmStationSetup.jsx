@@ -16,6 +16,7 @@ import { tr } from '../utils/i18n'
 import { storeBtn } from '../utils/storeUi'
 import { fetchByIds } from '../utils/fetchByIds'
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const inputSt = { width: '100%', padding: '7px 10px', borderRadius: 8, fontSize: 13, background: 'var(--bg3)', border: '1px solid var(--border2)', color: 'var(--text)' }
 
@@ -193,7 +194,7 @@ export default function AmStationSetup({ jigs = [], targets = [], lines = [], ca
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button type="button" onClick={save} disabled={busy} style={storeBtn('primary', { opacity: busy ? 0.6 : 1 })}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกสถานี')}</button>
+            <BusyButton bare type="button" onClick={save} disabled={busy} style={storeBtn('primary', { opacity: busy ? 0.6 : 1 })}>{tr('บันทึกสถานี')}</BusyButton>
             <button type="button" onClick={() => setEdit(null)} disabled={busy} style={storeBtn('secondary')}>{tr('ยกเลิก')}</button>
           </div>
         </div>
@@ -208,7 +209,7 @@ export default function AmStationSetup({ jigs = [], targets = [], lines = [], ca
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <b style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}><Icon glyph="🧩" size="1em" /> {s.name}</b>
               {canManage && <button type="button" onClick={() => startEdit(s)} disabled={busy} style={storeBtn('secondary', { padding: '8px 14px' })}>{tr('แก้')}</button>}
-              {canManage && <button type="button" onClick={() => remove(s)} disabled={busy} style={storeBtn('secondary', { padding: '8px 14px', color: 'var(--red)', borderColor: 'var(--red)' })}>{tr('ลบ')}</button>}
+              {canManage && <BusyButton bare type="button" onClick={() => remove(s)} disabled={busy} style={storeBtn('secondary', { padding: '8px 14px', color: 'var(--red)', borderColor: 'var(--red)' })}>{tr('ลบ')}</BusyButton>}
             </div>
             <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.7 }}>
               {ix.membersOf(s.id).map(id => {

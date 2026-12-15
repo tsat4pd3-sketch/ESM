@@ -15,6 +15,7 @@ import { dieSetMats, matSlotFor } from '../utils/dieSetMats';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from './BusyButton';
 export default function DieMatLinkButton({ set, mat, role, onDone }) {
   const [busy, setBusy] = useState(false);
   const m = String(mat ?? '').trim();
@@ -46,10 +47,10 @@ export default function DieMatLinkButton({ set, mat, role, onDone }) {
     } finally { setBusy(false); }
   }
   return (
-    <button type="button" onClick={link} disabled={busy}
+    <BusyButton bare type="button" onClick={link} busy={busy} busyLabel={tr("กำลังผูก…")}
       style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: busy ? 'default' : 'pointer',
         background: 'var(--card-surf)', border: '1px solid var(--border)', color: 'var(--accent)' }}>
-      {busy ? tr("กำลังผูก…") : `${tr("ยืนยัน: ชุด")} ${set.set_code} ${tr("ทำ")} MAT ${m}`}
-    </button>
+      {`${tr("ยืนยัน: ชุด")} ${set.set_code} ${tr("ทำ")} MAT ${m}`}
+    </BusyButton>
   );
 }

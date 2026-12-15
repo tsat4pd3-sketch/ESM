@@ -27,6 +27,7 @@ import Icon from './Icon';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from './BusyButton';
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 };
 const th = { textAlign: 'left', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700, padding: '7px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
@@ -239,10 +240,10 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                 placeholder="$.data.activePower" style={{ ...inp, fontFamily: 'monospace' }} /></label>
             <label style={{ fontSize: 11.5, color: 'var(--muted)', flex: '1 1 160px' }}>{tr('หมายเหตุ')}<br />
               <input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} style={inp} /></label>
-            <button onClick={save} disabled={busy}
+            <BusyButton bare onClick={save} busy={busy}
               style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-              {busy ? <Icon name="LoaderCircle" size={14} /> : editId ? <><Icon name="Save" size={14} /> {tr('บันทึก')}</> : tr('+ เพิ่ม')}
-            </button>
+              {editId ? <><Icon name="Save" size={14} /> {tr('บันทึก')}</> : tr('+ เพิ่ม')}
+            </BusyButton>
             {editId && <button onClick={() => { setEditId(null); setForm(EMPTY); }}
               style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>}
           </div>
@@ -273,7 +274,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                   <td style={{ ...td, textAlign: 'right' }}>
                     {canEdit && <span style={{ display: 'inline-flex', gap: 6 }}>
                       <button onClick={() => adoptTopic(u)} style={smallBtn}>{tr('+ ผูก')}</button>
-                      <button onClick={() => setIgnored(u, true)} style={{ ...smallBtn, color: 'var(--muted)' }}><Icon name="EyeOff" size={12} /> {tr('ไม่ใช้')}</button>
+                      <BusyButton bare onClick={() => setIgnored(u, true)} style={{ ...smallBtn, color: 'var(--muted)' }}><Icon name="EyeOff" size={12} /> {tr('ไม่ใช้')}</BusyButton>
                     </span>}
                   </td>
                 </tr>
@@ -300,7 +301,7 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                     <td style={{ ...td, color: 'var(--muted)' }}>{u.ignored_by || '—'}</td>
                     <td style={{ ...td, color: 'var(--muted)' }}>{liveAgeMin(u.last_seen) != null ? `${liveAgeMin(u.last_seen)} ${tr("นาทีก่อน")}` : '—'}</td>
                     <td style={{ ...td, textAlign: 'right' }}>
-                      {canEdit && <button onClick={() => setIgnored(u, false)} style={smallBtn}><Icon name="Undo2" size={12} /> {tr('เอากลับ')}</button>}
+                      {canEdit && <BusyButton bare onClick={() => setIgnored(u, false)} style={smallBtn}><Icon name="Undo2" size={12} /> {tr('เอากลับ')}</BusyButton>}
                     </td>
                   </tr>
                 ))}
@@ -354,10 +355,10 @@ export default function EnergyMqttTopics({ points, canEdit }) {
                     </td>
                     {canEdit && (
                       <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <button onClick={() => toggleActive(r)} title={r.is_active ? tr('ปิดใช้ชั่วคราว (ไม่ลบ)') : tr('เปิดใช้')}
+                        <BusyButton bare onClick={() => toggleActive(r)} title={r.is_active ? tr('ปิดใช้ชั่วคราว (ไม่ลบ)') : tr('เปิดใช้')}
                           style={{ padding: '3px 8px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, marginRight: 4, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: r.is_active ? GOOD : 'var(--muted)', cursor: 'pointer' }}>
                           {r.is_active ? tr('ใช้อยู่') : tr('ปิด')}
-                        </button>
+                        </BusyButton>
                         <IconButton onClick={() => editRow(r)} title={tr('แก้ไข')} style={{ marginRight: 4 }}><Icon name="Pencil" size={14} /></IconButton>
                         <DeleteButton onClick={() => del(r)} title={tr('ลบ')} />
                       </td>
