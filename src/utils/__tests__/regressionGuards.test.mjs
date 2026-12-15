@@ -7910,7 +7910,8 @@ test('🕳️ จอรายการ MO: ว่างแล้วต้อง�
 
   assert.match(src, /blameEmpty\(/,
     'จอรายการ MO ต้องเรียก blameEmpty() ตอนลิสต์ว่าง — "ไม่มีรายการ" เฉยๆ อ่านได้ว่า "ไม่มีงานค้าง"');
-  assert.match(src, /ladderSteps\(/,
+  /* 15/12 — บันไดวาดผ่านของกลาง `<EmptyState kind="filtered" blame=…>` ได้ (มันเรียก ladderSteps เอง · UI §6.55) */
+  assert.ok(/ladderSteps\(/.test(src) || /<EmptyState\s+kind="filtered"[^>]*blame=\{emptyWhy\}/.test(src),
     'ต้องวาดบันได "ตกเหลือ 0 ตรงไหน" ด้วย — บอกแค่ชื่อตัวกรองไม่พอ คนต้องเห็นว่าตกตรงขั้นไหน');
   assert.match(src, /clearFilterBy/,
     'ต้องมีปุ่มปลดตัวกรองที่ชี้ — บอกว่าใครตัดทิ้งแต่ปลดไม่ได้ = ยังแก้ปัญหาให้คนหน้างานไม่ได้');
