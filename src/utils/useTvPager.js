@@ -3,6 +3,7 @@
    · เลื่อนด้วย `scrollTop` ของกล่อง (overflow:hidden) **ห้ามใช้ transform** — modal `position:fixed`
      ที่อยู่ในกล่องจะยึดกล่องแทนจอ (กับดัก CSS)
    · วัดด้วย offsetTop (ไม่โดน transform ของ framer-motion) · วัดใหม่ทุกครั้งก่อนหมุน + ตอนจอเปลี่ยนขนาด
+   · โหมดแบ่งหน้าเติม padding-bottom 1 จอ ให้หน้าสุดท้ายเลื่อนถึงหัวหน้า (ไม่งั้นชิ้นท้ายกองล่าง ที่ว่างดำข้างบน)
    · เนื้อหาพอดีจอ / ปิดใช้ (มือถือ · ผู้ใช้กด "เลื่อนเอง") = คืนกล่องเป็นปกติทุกอย่าง */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tvPages } from './tvPager';
@@ -24,6 +25,7 @@ export default function useTvPager(boxRef, { enabled = true, intervalSec = 20, d
     const box = boxRef.current;
     if (!box) return null;
     if (!enabled) return { pages: [], viewH: 0 };
+    box.style.paddingBottom = '';   // ล้างที่ว่างเติมท้ายของรอบก่อน ไม่งั้น scrollHeight พองแล้วไม่ยอมเลิกแบ่งหน้า
     const viewH = Math.floor(window.innerHeight - box.getBoundingClientRect().top - 12);
     if (viewH < MIN_VIEW_H) return { pages: [], viewH: 0 };
     const els = [...box.querySelectorAll('[data-tv-item]')];
@@ -47,6 +49,9 @@ export default function useTvPager(boxRef, { enabled = true, intervalSec = 20, d
     box.style.position = 'relative';
     box.style.height = active ? `${m.viewH}px` : '';
     box.style.overflow = active ? 'hidden' : '';
+    // เติมที่ว่างท้ายกล่อง 1 จอ ⇒ หน้าสุดท้ายเลื่อนถึงหัวชิ้นแรกของหน้าได้จริง
+    // (ไม่เติม = เบราว์เซอร์หยุด scrollTop ที่ท้ายเนื้อหา · ชิ้นหน้าก่อนถูกซ่อน ⇒ ที่ว่างดำครึ่งจอ ชิ้นไปกองล่าง · 15/12)
+    box.style.paddingBottom = active ? `${m.viewH}px` : '';
     const shown = active ? new Set(m.pages[page]?.els || []) : null;
     box.querySelectorAll('[data-tv-item]').forEach(el => { el.style.visibility = !shown || shown.has(el) ? '' : 'hidden'; });
     box.scrollTop = active ? (m.pages[page]?.start || 0) : 0;
