@@ -63,7 +63,7 @@ const monthsAgo = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); r
 const EMPTY = () => ({
   id: null, claim_no: '', claim_date: localDate(), customer: '', customer_ref: '',
   part_no: '', part_name: '', line_name: '', category: 'quality', severity: 'major',
-  defect_desc: '', qty_claim: 0, qty_returned: 0, lot_ref: '',
+  defect_desc: '', qty_claim: 0, qty_returned: 0, lot_ref: '', prod_date: '', prod_no: '',
   due_reply_date: dayAdd(localDate(), 3), reply_note: '', cost_impact: '', status: 'open', remark: '',
 });
 
@@ -119,6 +119,8 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
       category: f.category, severity: f.severity, defect_desc: f.defect_desc.trim(),
       qty_claim: Number(f.qty_claim) || 0, qty_returned: Number(f.qty_returned) || 0,
       lot_ref: f.lot_ref?.trim() || null, due_reply_date: f.due_reply_date || null,
+      /* 15/12: วัน+เลขใบผลิตที่อ้าง — AskBot สอบกลับเทียบกับวัน/ใบที่ผลิต (prod_no วนใช้หลายวัน ⇒ คู่กับวันถึงชี้ใบได้) */
+      prod_date: f.prod_date || null, prod_no: f.prod_no?.trim().toUpperCase() || null,
       reply_note: f.reply_note?.trim() || null, cost_impact: f.cost_impact === '' ? null : Number(f.cost_impact),
       status: f.status, remark: f.remark?.trim() || null,
       ...(f.status === 'replied' && !f.replied_at ? { replied_at: new Date().toISOString() } : {}),
@@ -363,6 +365,8 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
           <Field label={tr('จำนวนที่เคลม (ชิ้น)')}><input type="number" style={inputSt} value={detail.qty_claim} onChange={set('qty_claim')} disabled={ro} /></Field>
           <Field label={tr('จำนวนที่ส่งคืน')}><input type="number" style={inputSt} value={detail.qty_returned} onChange={set('qty_returned')} disabled={ro} /></Field>
           <Field label={tr('Lot / Invoice ที่อ้าง')}><input style={inputSt} value={detail.lot_ref || ''} onChange={set('lot_ref')} disabled={ro} /></Field>
+          <Field label={tr('วันผลิตที่อ้าง')}><input type="date" style={inputSt} value={detail.prod_date || ''} max={localDate()} onChange={set('prod_date')} disabled={ro} /></Field>
+          <Field label={tr('เลขใบผลิต (prod no.) ที่อ้าง')}><input style={inputSt} value={detail.prod_no || ''} onChange={set('prod_no')} placeholder={tr('เลขบนคัมบัง เช่น 98881680')} disabled={ro} /></Field>
           <Field label={tr('ค่าใช้จ่ายที่เกิด (บาท)')}><input type="number" style={inputSt} value={detail.cost_impact} onChange={set('cost_impact')} placeholder={tr('คัดแยก/ขนส่ง/ชดเชย')} disabled={ro} /></Field>
         </div>
 
