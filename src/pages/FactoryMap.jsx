@@ -78,6 +78,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { mapPool } from '../utils/mapPool';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 /* ── ผังรวมโรงงาน (Factory Master Map) — polygon อิสระ + เลือก metric, 2026-07-16 ──────
    รูปผังใหญ่ทั้งโรงงาน 1 รูป + วาด polygon ล้อมแต่ละไลน์ (L/U ได้) ระบายสีตาม metric ที่เลือก
@@ -3220,7 +3221,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
           {imageUrl && !drawing && <button onClick={() => { setDrawing(true); setDraft([]); }} style={btn(false)}>{tr('วาดกรอบใหม่ (ไลน์ / โซนคลัง / facility)')}</button>}
           {!drawing && <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title={tr('ย้อนกลับ (Ctrl+Z)')}>Undo</button>}
           {!drawing && <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title={tr('ทำซ้ำ (Ctrl+Y)')}>Redo</button>}
-          {!drawing && regions.length > 0 && <button onClick={straightenAll} disabled={hist.busy} style={btn(false)} title={`${tr("ขอบที่เอียงไม่เกิน")} ${AXIS_TOL_DEG}° ${tr("ดีดเข้าแนวตั้ง/นอน · ขอบเฉียงจริงไม่แตะ · Undo ได้")}`}>{<><Icon glyph="📐" size="1em" /> {tr('จัดให้ตรง')}</>}</button>}
+          {!drawing && regions.length > 0 && <BusyButton bare onClick={straightenAll} disabled={hist.busy} style={btn(false)} title={`${tr("ขอบที่เอียงไม่เกิน")} ${AXIS_TOL_DEG}° ${tr("ดีดเข้าแนวตั้ง/นอน · ขอบเฉียงจริงไม่แตะ · Undo ได้")}`}>{<><Icon glyph="📐" size="1em" /> {tr('จัดให้ตรง')}</>}</BusyButton>}
           {!drawing && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr("ลากมุม = คงมุมฉาก (กด")} <b>Alt</b> {tr("ค้าง = อิสระ) · ลากวงกลมกลางขอบ = ดันทั้งด้าน")}</span>}
           {drawing && (
             <>

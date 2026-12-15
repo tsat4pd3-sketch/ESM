@@ -44,6 +44,7 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
 import { getWorkDate, addDaysStr as dayAdd } from '../utils/workDate';
 import { CHECKIN_UNIT_COLS, logLineIdOf } from '../utils/checkinUnit';
+import BusyButton from '../components/BusyButton';
 loadDocForms(); // ทะเบียนเอกสาร — แถบเลขฟอร์มท้ายใบพิมพ์ (ตั้งที่ /doc-forms · 2026-07-30)
 
 // Gesture Mode (MediaPipe) — lazy ทั้ง component และโค้ด MediaPipe ข้างใน: โหลดเฉพาะตอนผู้ใช้กด 📷
@@ -1094,9 +1095,9 @@ export default function MorningMeeting() {
           <OverflowMenu items={[{ key: 'print', icon: '📄', label: tr("พิมพ์"), onClick: handlePrint, title: tr("พิมพ์สรุปเป็นเอกสาร") }]} />
           <button type="button" className="pg-btn" onClick={() => { setSlide(0); setTvMode(true); }} title={tr('โหมดจอ TV — ไล่วาระทีละหน้า (◀ ▶ เปลี่ยน, Esc ออก)')}>{tr('โหมดประชุม')}</button>
           {canRecord && (
-            <button type="button" className="pg-btn primary" onClick={sendTelegram} disabled={sendingTg} style={{ opacity: sendingTg ? 0.6 : 1 }} title={tr('ส่งสรุปประชุมเข้า Telegram')}>
-              {sendingTg ? tr('กำลังส่ง…') : tr('ส่งสรุป Telegram')}
-            </button>
+            <BusyButton type="button" variant="primary" onClick={sendTelegram} busy={sendingTg} busyLabel={tr('กำลังส่ง…')} style={{ opacity: sendingTg ? 0.6 : 1 }} title={tr('ส่งสรุปประชุมเข้า Telegram')}>
+              {tr('ส่งสรุป Telegram')}
+            </BusyButton>
           )}
         </>} />
       <FilterBar>
@@ -1207,9 +1208,9 @@ export default function MorningMeeting() {
               </label>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
                 <button onClick={() => setActModal(null)} style={btnSt(false)}>{tr('ยกเลิก')}</button>
-                <button onClick={saveAction} disabled={savingAct} style={{ ...btnSt(true), opacity: savingAct ? 0.6 : 1 }}>
-                  {savingAct ? tr('กำลังบันทึก…') : tr('บันทึก')}
-                </button>
+                <BusyButton bare onClick={saveAction} busy={savingAct} busyLabel={tr('กำลังบันทึก…')} style={{ ...btnSt(true), opacity: savingAct ? 0.6 : 1 }}>
+                  {tr('บันทึก')}
+                </BusyButton>
               </div>
             </div>
           </div>

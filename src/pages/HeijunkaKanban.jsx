@@ -63,6 +63,7 @@ import { DeliveryRoundsPanel, DeliveryTimelineBoard } from './heijunkaKanban/Del
 import { PullBoard } from './heijunkaKanban/PullBoard';
 import Icon from '../components/Icon';
 import EmptyState from '../components/EmptyState';
+import BusyButton from '../components/BusyButton';
 
 /* 🧭 ทะเบียนมุมมองของบอร์ดสโตร์ (2026-09-25 · คำสั่ง user *"สับสนการใช้งาน แต่ละ tab มากๆ"*)
 
@@ -2083,10 +2084,10 @@ function ReceiveModal({ round, parts, mode, fmt, saving, onCancel, onSubmit }) {
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
           <button onClick={onCancel} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
-          <button onClick={() => onSubmit(actual)} disabled={saving}
+          <BusyButton bare onClick={() => onSubmit(actual)} busy={saving}
             style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: mode === 'full' ? '#22c55e' : '#f59e0b', color: '#08130a', cursor: 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: saving ? 0.6 : 1 }}>
-            {saving ? '...' : mode === 'full' ? tr('ยืนยันรับครบ') : tr('บันทึกรับไม่ครบ')}
-          </button>
+            {mode === 'full' ? tr('ยืนยันรับครบ') : tr('บันทึกรับไม่ครบ')}
+          </BusyButton>
         </div>
       </div>
     </div>

@@ -17,6 +17,7 @@ import { confirmSign } from '../utils/signConfirm';
 import { wfPeriodRange, roundKey, roundState, PERIOD_LABEL, signoffRows } from '../utils/wfBound';
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const ACTIVE = ['in_progress', 'returned', 'approved'];
 const fmtD = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '');
@@ -162,10 +163,10 @@ export default function WfRoundPanel({ subject, defKey = null, line, date, shift
             <span style={{ flex: 1 }} />
             {st === 'waiting' && myTask && !askingReason && (
               <>
-                <button disabled={busy} onClick={() => approve(r, myTask, step)}
+                <BusyButton bare disabled={busy} onClick={() => approve(r, myTask, step)}
                   style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontWeight: 700, cursor: 'pointer' }}>
                   {step?.sig_label ? `${tr('เซ็น')} · ${step.sig_label}` : step?.kind === 'ack' ? tr('รับทราบ') : tr('อนุมัติ')}
-                </button>
+                </BusyButton>
                 {step?.kind !== 'ack' && <button disabled={busy} onClick={() => { setReasonFor({ id: r.def.id, mode: 'reject' }); setReason(''); }}
                   style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--red)', background: 'transparent', color: 'var(--red)', cursor: 'pointer' }}>{tr('ตีกลับ')}</button>}
               </>
@@ -179,10 +180,10 @@ export default function WfRoundPanel({ subject, defKey = null, line, date, shift
               <div style={{ display: 'flex', gap: 6, width: '100%' }}>
                 <input autoFocus value={reason} onChange={e => setReason(e.target.value)}
                   placeholder={reasonFor.mode === 'revoke' ? tr('เหตุผลที่เพิกถอน (เช่น ต้องแก้ผลทดสอบเครื่อง X)') : tr('เหตุผลที่ตีกลับ')} style={{ flex: 1 }} />
-                <button disabled={busy} onClick={() => submitReason(r, myTask)}
+                <BusyButton bare disabled={busy} onClick={() => submitReason(r, myTask)}
                   style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--red)', background: 'transparent', color: 'var(--red)', fontWeight: 700, cursor: 'pointer' }}>
                   {reasonFor.mode === 'revoke' ? tr('ยืนยันเพิกถอน') : tr('ยืนยันตีกลับ')}
-                </button>
+                </BusyButton>
                 <button onClick={() => setReasonFor(null)} style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
               </div>
             )}

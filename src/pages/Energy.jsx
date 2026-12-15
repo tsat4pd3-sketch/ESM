@@ -52,6 +52,7 @@ import EnergyMeterSetup from '../components/EnergyMeterSetup';
 import { shortTick, fmtAxis, alignedYWidth, CELL_BAR_FILL } from '../utils/chartAxis';
 import { useLatestRequest } from '../utils/useLatestRequest';
 import { tr } from '../utils/i18n';
+import BusyButton from '../components/BusyButton';
 /* ⚠️ ยอดชิ้นย่อ "k" เฉพาะเลขใหญ่จริง — หลักพันย่อแล้วได้ "2k 1k 1k" ปัดชนกัน = อ่านค่าไม่ได้ (23/09) */
 const fmtPieces = v => (v >= 10000 ? Math.round(v / 1000) + 'k' : Math.round(v || 0).toLocaleString());
 
@@ -903,10 +904,10 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month }) {
             <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={{ ...inp, width: 150 }} /></label>
           <label style={{ fontSize: 11.5, color: 'var(--muted)', flex: '1 1 240px' }}>{tr('ที่มา (บังคับ)')}<br />
             <input value={ref} onChange={e => setRef(e.target.value)} placeholder={tr('เช่น TGO Emission Factor ฉบับ … 25xx')} style={inp} /></label>
-          <button onClick={add} disabled={busy}
+          <BusyButton bare onClick={add} busy={busy}
             style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-            {busy ? '⏳' : tr('+ เพิ่มค่า')}
-          </button>
+            {tr('+ เพิ่มค่า')}
+          </BusyButton>
         </div>
       )}
 

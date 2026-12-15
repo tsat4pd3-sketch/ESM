@@ -60,6 +60,7 @@ import { MORE_MARK } from '../components/InfoMore';   // เครื่อง�
 import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 import NoticeBar from '../components/NoticeBar';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
+import BusyButton from '../components/BusyButton';
 import MatLabel from '../components/MatLabel';   // 📦 ป้าย MAT→ชื่อ/Part No. ของกลาง (ตาราง OEE รายพาร์ท)
 
 /* ข้อความขยายของแถบ "ค่าสด" — ใช้ทั้งที่ title= ของบรรทัด (hover ทั้งบรรทัดบนจอคอม)
@@ -3198,10 +3199,10 @@ function OeeTargetModal({ groups, targets, fullName, onClose, onSaved }) {
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', padding: '12px 18px', borderTop: '1px solid var(--border)' }}>
           <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
-          <button onClick={handleSave} disabled={saving}
+          <BusyButton bare onClick={handleSave} busy={saving} busyLabel={trI18n('กำลังบันทึก...')}
             style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.7 : 1 }}>
-            {saving ? trI18n('กำลังบันทึก...') : trI18n('บันทึก Target')}
-          </button>
+            {trI18n('บันทึก Target')}
+          </BusyButton>
         </div>
       </div>
     </div>

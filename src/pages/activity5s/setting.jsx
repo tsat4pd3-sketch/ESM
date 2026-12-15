@@ -9,6 +9,7 @@ import useProductionLines from '../../utils/useProductionLines';
 import useFitHeight from '../../utils/useFitHeight';
 import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
+import BusyButton from '../../components/BusyButton';
 
 /* ── ตาราง (คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข) ─────────────────────────────────────────── */
 const th = { textAlign: 'left', padding: '8px 10px', fontSize: 12, color: 'var(--muted)', fontWeight: 700, borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--bg3)' };
@@ -62,7 +63,7 @@ export function FormModal({ cfg, mode, value, onChange, onSave, onClose, busy, a
     <Modal title={mode === 'add' ? tr('เพิ่ม') : tr('แก้ไข')} width={560} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare className="pg-btn" onClick={onSave} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก')}</BusyButton>
       </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12 }}>
           {shown.map(f => (
