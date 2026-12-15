@@ -27,6 +27,8 @@ import FilterBar from '../components/FilterBar';
 import SearchInput from '../components/SearchInput';
 import { ALL, allOf } from '../utils/filterLabels';
 import { DeleteButton } from '../components/IconButton';
+import RowFold from '../components/RowFold';
+import { RegStat, RegStatRow, RegTable, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่
 import MachineRepairHistory from '../components/MachineRepairHistory';
 import { showsShutHeight } from '../utils/pressMachine';
 import { useNavigate } from 'react-router-dom';
@@ -113,16 +115,6 @@ export default function MachineDatabase() {
   const [filterLine, setFilterLine] = useState('');
   const [filterType, setFilterType] = useState('');
   const [showInactive, setShowInactive] = useState(false);
-  // §139 ย่อ/ขยายกลุ่มไลน์ — จำ override ของ user ใน localStorage (default = กาง)
-  const [collapsedGroups, setCollapsedGroups] = useState(() => {
-    try { return new Set(JSON.parse(localStorage.getItem('md_group_collapse') || '[]')); } catch { return new Set(); }
-  });
-  const toggleGroup = (name) => setCollapsedGroups(prev => {
-    const next = new Set(prev); next.has(name) ? next.delete(name) : next.add(name);
-    try { localStorage.setItem('md_group_collapse', JSON.stringify([...next])); } catch { /* ignore */ }
-    return next;
-  });
-
   const [editing, setEditing]       = useState(null); // machine form object, or null
   const [histNo, setHistNo]         = useState(null); // 📜 ประวัติการซ่อมของเครื่อง (19/10)
   const navigate = useNavigate();
@@ -240,11 +232,14 @@ export default function MachineDatabase() {
       .filter(m => !search.trim() || [m.machine_no, m.machine_name].some(v => (v || '').toLowerCase().includes(search.trim().toLowerCase())));
   }, [machines, scopeActive, scopedLineNames, filterCat, showInactive, filterLine, filterType, search, parentChildrenMap]);
 
-  const grouped = useMemo(() => {
-    const map = {};
-    filtered.forEach(m => { (map[m.line_name] ||= []).push(m); });
-    return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [filtered]);
+  /* ตารางเรียง ไลน์ → ลำดับเดิมในไลน์ (คิวรีเรียง line_name, sort_order มาแล้ว · sort เสถียร)
+     เดิมจัดกลุ่มพับตามไลน์ ⇒ ตอนนี้ไลน์เป็นคอลัมน์ (14/12 · ตารางแบบแท็บคลังอะไหล่) */
+  const sortedRows = useMemo(() => [...filtered].sort((a, b) => (a.line_name || '').localeCompare(b.line_name || '')), [filtered]);
+  const stats = useMemo(() => ({
+    lines: new Set(filtered.map(m => m.line_name).filter(Boolean)).size,
+    noType: filtered.filter(m => !m.machine_type_id && m.equipment_category === 'production').length,
+    inactive: filtered.filter(m => !m.is_active).length,
+  }), [filtered]);
 
   /* ── machine CRUD ── */
   /* 🏷️ ยี่ห้อ (20/10) — คอลัมน์มาจาก migration `20261020_machine_brand_mo_item_type_dr.sql`
@@ -387,20 +382,12 @@ export default function MachineDatabase() {
         permKey="machines:edit, machines:create" />
       {/* 🧩 เป็นแท็บของ `/equipment` — PageHeader ใน <Hub> ไม่วาดชื่อหน้าซ้ำ เหลือคำอธิบาย + ปุ่ม (UI-STANDARD 2026-09-24)
           (เดิมวาด <h1> เองด้วย ⇒ แท็บเครื่องจักรมีหัวเรื่อง 2 ชั้นและไม่มี breadcrumb · ภาพ user 22/09) */}
+      {/* 🧩 แท็บของ `/equipment` — ใน <Hub> PageHeader ไม่วาดอะไรเมื่อไม่มี actions (ปุ่มย้ายลงแถบกรองแล้ว · 14/12) */}
       <PageHeader title={tr('ฐานข้อมูลเครื่องจักร')} icon="🏭"
-        sub={`${tr("รายการเครื่องจักรทุกไลน์")} · ${machines.filter(m => m.is_active).length} ${tr("เครื่องที่ใช้งานอยู่")}`}
-        actions={(canEdit || canCreate) ? (
-          <>
-            {/* ปุ่มตายตัว ≤2 (UI §6.35): [จัดการประเภท] [+ เพิ่มเครื่องจักร] · แยกยี่ห้อจากชื่อ → ⋯ (มี badge จำนวนที่ค้าง) */}
-            <OverflowMenu items={[{ key: 'brand', icon: '🏷️', label: tr("แยกยี่ห้อจากชื่อ"), badge: brandTodo.length, onClick: () => setShowBrandReview(true),
-              hidden: !(canEdit && hasBrandCol && brandTodo.length > 0) }]} />
-            {canEdit && <button type="button" className="pg-btn" onClick={() => setShowTypeManager(true)}
-              title={typeGate.ok ? undefined : typeGate.text}>{typeGate.ok ? tr('จัดการประเภทเครื่องจักร') : <><Icon glyph="🔒" size="1em" /> {tr('ประเภทเครื่องจักร (ดูอย่างเดียว)')}</>}</button>}
-            {canCreate && <button type="button" className="pg-btn primary" onClick={() => openEdit()}>{tr('+ เพิ่มเครื่องจักร')}</button>}
-          </>
-        ) : null} />
+        sub={`${tr("รายการเครื่องจักรทุกไลน์")} · ${machines.filter(m => m.is_active).length} ${tr("เครื่องที่ใช้งานอยู่")}`} />
 
-      {/* Filters — ขอบเขต (ชนิด/หมวด/ไลน์) → ตัวกรองอื่น → ค้นหา → จำนวน */}
+      {/* 🗂️ แถบเดียวแบบแท็บคลังอะไหล่ (14/12 · คำสั่ง user "tool bar 4 หน้านี้มั่วมาก")
+          ขอบเขต (ชนิด/หมวด/ไลน์) → ตัวกรองอื่น → ค้นหา → spacer → จำนวน → ปุ่มคำสั่ง (ตายตัว ≤2 + ⋯ · UI §6.35) */}
       <FilterBar>
         {/* ชนิดอุปกรณ์ — แยกเครื่องจักรออกจากแม่พิมพ์/จิ๊ก (แกนคนละแกนกับ "หมวด" ผลิต/facility) */}
         <select value={filterKind} onChange={e => { setFilterKind(e.target.value); setFilterLine(''); }}
@@ -435,16 +422,6 @@ export default function MachineDatabase() {
         </label>
         <SearchInput value={search} onChange={setSearch} fields={tr("หมายเลข/ชื่อเครื่อง")} />
         <span className="spacer" />
-        {grouped.length > 1 && (
-          <button type="button" className="pg-btn sm" onClick={() => {
-            const allCollapsed = grouped.every(([n]) => collapsedGroups.has(n));
-            const next = allCollapsed ? new Set() : new Set(grouped.map(([n]) => n));
-            setCollapsedGroups(next);
-            try { localStorage.setItem('md_group_collapse', JSON.stringify([...next])); } catch { /* ignore */ }
-          }}>
-            {grouped.every(([n]) => collapsedGroups.has(n)) ? tr("กางทั้งหมด") : tr("ย่อทั้งหมด")}
-          </button>
-        )}
         <div className="filter-count" style={{ textAlign: 'right' }}>
           {filtered.length} {tr("รายการ")}
           {/* ห้ามซ่อนเงียบ — บอกเสมอว่าชนิดอื่นถูกกรองออกไปกี่ตัว พร้อมทางไปดู */}
@@ -461,63 +438,76 @@ export default function MachineDatabase() {
             );
           })()}
         </div>
+        {(canEdit || canCreate) && <>
+          {/* ปุ่มตายตัว ≤2 (UI §6.35): [จัดการประเภท] [+ เพิ่มเครื่องจักร] · แยกยี่ห้อจากชื่อ → ⋯ (มี badge จำนวนที่ค้าง) */}
+          <OverflowMenu items={[{ key: 'brand', icon: '🏷️', label: tr("แยกยี่ห้อจากชื่อ"), badge: brandTodo.length, onClick: () => setShowBrandReview(true),
+            hidden: !(canEdit && hasBrandCol && brandTodo.length > 0) }]} />
+          {canEdit && <button type="button" className="pg-btn" onClick={() => setShowTypeManager(true)}
+            title={typeGate.ok ? undefined : typeGate.text}>{typeGate.ok ? tr('จัดการประเภทเครื่องจักร') : <><Icon glyph="🔒" size="1em" /> {tr('ประเภทเครื่องจักร (ดูอย่างเดียว)')}</>}</button>}
+          {canCreate && <button type="button" className="pg-btn primary" onClick={() => openEdit()}>{tr('+ เพิ่มเครื่องจักร')}</button>}
+        </>}
       </FilterBar>
 
-      {/* UI-STANDARD 2026-09-24 (UI-CONVENTIONS §6.8): เลิกกล่องเลื่อนแนวตั้งซ้อน (maxHeight calc(100vh-230px))
-          — รายการย่อ/กางตามกลุ่มไลน์ได้อยู่แล้ว เลื่อนซ้อน 2 ชั้นทำให้ล้อเมาส์ติดกล่องใน */}
-      <div style={{ overflowX: 'auto' }}>
-      {grouped.length === 0 && (
-        <div style={{ textAlign: 'center', padding: 60, color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่พบเครื่องจักร')}</div>
-      )}
+      {/* ── สรุป ── นับจากแถวที่กรองแล้ว (ตัวเลขตรงกับตารางข้างล่างเสมอ) */}
+      <RegStatRow>
+        <RegStat label={tr('รายการ')} value={filtered.length} />
+        <RegStat label={tr('ไลน์')} value={stats.lines} />
+        <RegStat label={tr('ยังไม่ระบุประเภท')} value={stats.noType} color={stats.noType ? 'var(--amber)' : undefined} />
+        {showInactive && <RegStat label={tr('ปิดใช้งาน')} value={stats.inactive} color={stats.inactive ? 'var(--red)' : undefined} />}
+      </RegStatRow>
 
-      {grouped.map(([lineName, items]) => {
-        const isCollapsed = collapsedGroups.has(lineName);
-        return (
-        <div key={lineName} style={{ marginBottom: 18, border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
-          <button type="button" onClick={() => toggleGroup(lineName)}
-            style={{ width: '100%', textAlign: 'left', padding: '10px 16px', background: 'var(--bg2)', borderBottom: isCollapsed ? 'none' : '1px solid var(--border)', borderTop: 'none', borderLeft: 'none', borderRight: 'none', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', color: 'var(--text)' }}>
-            <span style={{ fontSize: 11, color: 'var(--muted)', width: 12 }}>{isCollapsed ? '▶' : '▼'}</span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{lineName}</span>
-            <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto' }}>{items.length} {tr('เครื่อง')}</span>
-          </button>
-          {!isCollapsed && (
-          <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {items.map(item => (
-              <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', opacity: item.is_active ? 1 : 0.5 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, fontFamily: 'monospace', color: 'var(--text)' }}>{item.machine_no}</span>
-                    {item.machine_name && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{item.machine_name}</span>}
-                    {item.brand && <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)', color: 'var(--text2)', fontWeight: 700 }} title={tr('ยี่ห้อ')}>{item.brand}</span>}
-                    {item.io_no && <span style={{ fontSize: 11, color: 'var(--text2)', fontFamily: 'monospace' }}>I/O {item.io_no}</span>}
-                    {item.machine_types && (
-                      <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-pill)', background: `${tint(item.machine_types.color, 'dim')}`, color: item.machine_types.color, fontWeight: 700 }}>
-                        <Icon glyph={item.machine_types.icon || ''} size="1em" /> {tr(item.machine_types.label)}
-                      </span>
-                    )}
-                    {item.automation_level && <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)', color: 'var(--text2)', fontWeight: 700 }}>{automationDisplay(item.automation_level)}</span>}
-                    {item.operation_mode && <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)', color: 'var(--text2)', fontWeight: 700 }}>{operationDisplay(item.operation_mode)}{item.operation_mode === 'gang' && item.gang_count ? ` ×${item.gang_count}` : ''}</span>}
-                    {item.equipment_category && item.equipment_category !== 'production' && <span style={{ fontSize: 11, color: 'var(--amber)' }}>Facility / Utility</span>}
-                    {!item.machine_type_id && item.equipment_category === 'production' && <span style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('ยังไม่ระบุประเภท')}</span>}
-                    {(supplyByMachine[item.id]?.length > 0) && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-pill)', background: 'var(--blue-dim)', color: 'var(--blue)', fontWeight: 700 }} title={`${tr("จ่ายให้")}: ${supplyByMachine[item.id].join(', ')}`}>{tr('จ่าย')} {supplyByMachine[item.id].length} {tr('ไลน์')}</span>}
-                    {!item.is_active && <span style={{ fontSize: 11, color: 'var(--red)' }}>{tr('(ปิดใช้)')}</span>}
-                  </div>
-                </div>
-                {(canEdit || mayDelete) && (
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                    <button type="button" className="pg-btn sm" onClick={() => setHistNo(item.machine_no)} title={tr('ใบแจ้งซ่อมทุกใบของเครื่องนี้')}>{tr('ประวัติซ่อม')}</button>
-                    {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEdit(item)}>{tr('แก้ไข')}</button>}
-                    {mayDelete && <button className="tbtn" onClick={() => handleDelete(item)} style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 15 }}>✕</button>}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+      {/* ── ตาราง ── เดิมเป็นการ์ดลอยพับตามกลุ่มไลน์ ⇒ เปลี่ยนเป็นตาราง + คอลัมน์ไลน์ (เรียง ไลน์ → ลำดับเครื่อง) */}
+      <RegTable minWidth={1080}>
+        <thead><tr>
+          <th style={regTh}>{tr('หมายเลข')}</th>
+          <th style={regTh}>{tr('ชื่อเครื่อง')}</th>
+          <th style={regTh}>{tr('ไลน์ / ระบบ')}</th>
+          <th style={regTh}>{tr('ประเภท')}</th>
+          <th style={regTh}>{tr('ยี่ห้อ')}</th>
+          <th style={regTh}>I/O</th>
+          <th style={regTh}>{tr('ระดับอัตโนมัติ')}</th>
+          <th style={regTh}>{tr('รูปแบบการเดินงาน')}</th>
+          <th style={regTh}>{tr('หมวด')}</th>
+          <th style={{ ...regTh, width: 130 }}></th>
+        </tr></thead>
+        <tbody>
+          <RowFold rows={sortedRows} max={50} unit={tr('เครื่อง')} colSpan={10}>{item => (
+            <tr key={item.id} style={{ opacity: item.is_active ? 1 : 0.5 }}>
+              <td style={{ ...regTd, fontWeight: 800, fontFamily: 'monospace', fontSize: 13.5, whiteSpace: 'nowrap' }}>
+                {item.machine_no || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}
+                {!item.is_active && <div style={{ fontSize: 11, color: 'var(--red)', fontFamily: 'var(--font-body)', fontWeight: 700 }}>{tr('(ปิดใช้)')}</div>}
+              </td>
+              <td style={regTd}>{item.machine_name || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+              <td style={{ ...regTd, fontSize: 11.5 }}>
+                {item.line_name || <span style={{ color: 'var(--muted)' }}>—</span>}
+                {(supplyByMachine[item.id]?.length > 0) && <div><span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--r-pill)', background: 'var(--blue-dim)', color: 'var(--blue)', fontWeight: 700 }} title={`${tr("จ่ายให้")}: ${supplyByMachine[item.id].join(', ')}`}>{tr('จ่าย')} {supplyByMachine[item.id].length} {tr('ไลน์')}</span></div>}
+              </td>
+              <td style={regTd}>
+                {item.machine_types
+                  ? <span style={{ fontSize: 11.5, padding: '1px 7px', borderRadius: 'var(--r-xs)', background: tint(item.machine_types.color, 'dim'), color: item.machine_types.color, fontWeight: 700, whiteSpace: 'nowrap' }}><Icon glyph={item.machine_types.icon || ''} size="1em" /> {tr(item.machine_types.label)}</span>
+                  : item.equipment_category === 'production'
+                    ? <span style={{ fontSize: 11.5, color: 'var(--amber)' }}>{tr('ยังไม่ระบุประเภท')}</span>
+                    : <span style={{ color: 'var(--muted)', fontSize: 11.5 }}>—</span>}
+              </td>
+              <td style={{ ...regTd, fontSize: 11.5 }}>{item.brand || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+              <td style={{ ...regTd, fontSize: 11.5, fontFamily: 'monospace' }}>{item.io_no || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+              <td style={{ ...regTd, fontSize: 11.5 }}>{item.automation_level ? automationDisplay(item.automation_level) : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+              <td style={{ ...regTd, fontSize: 11.5 }}>{item.operation_mode ? `${operationDisplay(item.operation_mode)}${item.operation_mode === 'gang' && item.gang_count ? ` ×${item.gang_count}` : ''}` : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+              <td style={{ ...regTd, fontSize: 11.5 }}>{item.equipment_category && item.equipment_category !== 'production' ? <span style={{ color: 'var(--amber)' }}>Facility / Utility</span> : tr('ผลิต')}</td>
+              <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
+                {(canEdit || mayDelete) && <>
+                  <button className="tbtn" onClick={() => setHistNo(item.machine_no)} title={tr('ประวัติซ่อม — ใบแจ้งซ่อมทุกใบของเครื่องนี้')} style={{ ...regIconBtn }}><Icon glyph="📜" size="1em" /></button>
+                  {canEdit && <button className="tbtn" onClick={() => openEdit(item)} title={tr('แก้ไข')} style={{ ...regIconBtn, marginLeft: 4 }}><Icon glyph="✏️" size="1em" /></button>}
+                  {mayDelete && <DeleteButton style={{ marginLeft: 4 }} onClick={() => handleDelete(item)} title={tr('ลบ')} />}
+                </>}
+              </td>
+            </tr>
+          )}</RowFold>
+          {!sortedRows.length && !loading && (
+            <tr><td colSpan={10} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ไม่พบเครื่องจักร')}</td></tr>
           )}
-        </div>
-        );
-      })}
-      </div>
+        </tbody>
+      </RegTable>
 
       {/* Add/Edit machine modal */}
       {editing && (

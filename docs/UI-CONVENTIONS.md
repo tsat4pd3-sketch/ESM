@@ -3861,3 +3861,14 @@ user: *"ไม่อยากให้มีสต็อกชิ้นงาน
    `UnifiedStoreBoard` ผ่าน prop `pullFail` — มีของรอบก่อน = โชว์ของเดิม) · `/line-stock` (ยอดสต็อก/คิวรออนุมัติอ่านไม่ได้ + การ์ดสรุปเป็น "—") ·
    `/new-model-board` (`Empty` ประจำหน้า → `none` ของกลาง) · `Empty` ประจำหน้าใน OrgSetup/NewModelBoard = ตัวห่อ `<EmptyState kind="none">`
    ⏳ ยังเหลือ: หน้าอื่นทั้งระบบ (`Empty` ของ `activitySmf/prodTrendPanel` · "ไม่มีข้อมูล" ~95 ไฟล์ — OEEAnalytics/FactoryMap/MtnRepair ฯลฯ) — ทยอยทีละชุด แล้วค่อยใส่ด่าน
+
+## 6.56 🗂️ ตารางทะเบียนอุปกรณ์ = `RegistryTable` ชุดเดียว (2026-12-14 · คำสั่ง user)
+
+ที่มา: *"machine list, die list, jig list ควรจะขึ้นตารางแบบ spare part และใช้ระบบกรองให้เหมือนกัน"* · *"tool bar 4 หน้านี้มั่วมาก"*
+ต้นแบบ = แท็บคลังอะไหล่ · ของกลาง `src/components/RegistryTable.jsx` (`RegStat` · `RegStatRow` · `RegTable` · `regTh` · `regTd` · `regIconBtn`)
+
+1. ลำดับบนจอ: **`<FilterBar>` แถบเดียว** (ตัวกรองซ้าย → ค้นหา → `spacer` → จำนวน → ปุ่มคำสั่ง `.pg-btn` ขวา) → **ชิปสรุป `RegStatRow`** → **`RegTable`** (หัวตารางติดจอ)
+   · ปุ่มคำสั่งอยู่ในแถบกรอง **ไม่ใช่ `PageHeader actions=`** (ใน `<Hub>` = การ์ดปุ่มลอยแยกอีกชั้น)
+2. ไลน์ = **คอลัมน์** ไม่ใช่กลุ่มการ์ดพับ · เรียงตามไลน์ · ยาว = `<RowFold max={50}>`
+3. ปุ่มท้ายแถว = ไอคอน (`regIconBtn` + `<DeleteButton>`) · ชุดที่มีของข้างใน (ชุดแม่พิมพ์) = กดแถวกาง `<tr><td colSpan>` · รายการที่ต้องเลือกก่อนทำงาน (JIG → จุดชิม) = **ตาราง กดแถวเข้า + ปุ่ม "‹ รายการ" ในแถบกรอง** ห้ามกลับไปเป็น dropdown
+4. ใช้แล้ว: `/equipment` แท็บเครื่องจักร · แม่พิมพ์ (ทะเบียน) · JIG (ทะเบียนจุด/บันทึกชิม) · คลังอะไหล่ · แก้หน้าตา = แก้ที่ `RegistryTable.jsx` ที่เดียว

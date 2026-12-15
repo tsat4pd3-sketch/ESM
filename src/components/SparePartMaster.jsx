@@ -34,6 +34,7 @@ import Modal from './Modal';   // 🪟 กรอบป็อปอัพกล�
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
 import RowFold from './RowFold';
+import { RegStat, RegStatRow, RegTable, regTh, regTd } from './RegistryTable';   // 🗂️ หน้าตาตารางทะเบียนชุดเดียวทั้ง /equipment
 import { ALL } from '../utils/filterLabels';
 import MachineSelect from './MachineSelect';
 import SupplierSelect from './SupplierSelect'; // ผู้ขาย = ทะเบียน DR suppliers (ชิ้นส่วน/อะไหล่ขึ้นก่อน) — 2026-09-08
@@ -58,8 +59,9 @@ const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--tex
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
 const btnGhost = { background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
-const th = { textAlign: 'left', padding: '8px 8px', fontSize: 11.5, fontWeight: 800, color: 'var(--text2)', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
-const td = { padding: '7px 8px', fontSize: 12.5, borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
+// สไตล์ช่องตารางมาจากของกลาง — แท็บอื่นใน /equipment ใช้ชุดเดียวกัน (RegistryTable.jsx · 14/12)
+const th = regTh;
+const td = regTd;
 const Field = ({ label, required, hint, children }) => (
   <div><label style={lbl}>{label}{required && <span style={{ color: 'var(--red)' }}> *</span>}</label>{children}
     {hint && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{hint}</div>}</div>
@@ -293,12 +295,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
     w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
   };
 
-  const chip = (label, val, color) => (
-    <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${color || 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '6px 11px', minWidth: 78 }}>
-      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
-      <div style={{ fontSize: 16, fontWeight: 800, color: color || 'var(--text)' }}>{val}</div>
-    </div>
-  );
+  const chip = (label, val, color) => <RegStat label={label} value={val} color={color} />;
 
   return (
     <div>
@@ -349,7 +346,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       <SpareDemandBanner todayStr={localDateStr()} reloadKey={`${parts.length}:${parts.reduce((t, p) => t + (Number(p.stock_qty) || 0), 0)}`} />
 
       {/* ── สรุป ── */}
-      <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>
+      <RegStatRow>
         {chip(tr("รายการ"), summary.total)}
         {chip('Rank A', summary.A, RANK_META.A.color)}
         {chip('Rank B', summary.B, RANK_META.B.color)}
@@ -358,7 +355,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
         {chip(tr("หมด"), summary.out, summary.out ? '#ef4444' : undefined)}
         {chip(tr("ต่ำกว่าขั้นต่ำ"), summary.low, summary.low ? '#f59e0b' : undefined)}
         {chip(tr("มูลค่าคงคลัง"), `${tr("฿")}${fmtNum(summary.value)}`)}
-      </div>
+      </RegStatRow>
 
       {/* กรองหน่วยงานแล้วซ่อนอะไรไปบ้าง — ห้ามหายเงียบ (กฎเดียวกับตัวกรองทีมใน ⚙️ ข้อมูลตั้งต้น) */}
       {!!hiddenBySection && (
@@ -378,8 +375,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       {loading && <div style={{ color: 'var(--muted)', fontSize: 13, padding: 10 }}>{tr('กำลังโหลด…')}</div>}
 
       {/* ── ตาราง ── */}
-      <div className="table-sticky card" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1080 }}>
+      <RegTable minWidth={1080}>
           <thead><tr>
             <th style={{ ...th, width: 44 }}></th>
             <th style={th}>{tr('อะไหล่')}</th>
@@ -468,8 +464,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
               </td></tr>
             )}
           </tbody>
-        </table>
-      </div>
+      </RegTable>
 
       {/* 📘 ป้ายอธิบาย Rank — ต้องโชว์เกณฑ์ "ของทีมที่กรองอยู่" ไม่ใช่ค่าตั้งต้นตายตัว (08/12)
            ไม่ได้กรองทีม = บอกว่าแต่ละทีมใช้เกณฑ์ต่างกันได้ + ชี้ที่ตั้งค่า (ห้ามโชว์เลขเดียวแล้วเงียบ) */}
