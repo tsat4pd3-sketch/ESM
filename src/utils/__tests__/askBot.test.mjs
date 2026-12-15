@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseQuestion, periodFromText, defaultPeriod, matchSubject, oeeSummary, downtimeTop, productionTotals,
-  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary, prodNoFromText, claimsForPart } from '../askBot.js';
+  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary, prodNoFromText, claimsForPart, claimLotMatch } from '../askBot.js';
 import { dtOpenKind } from '../downtimeRules.js';
 
 /* 💬 แชทถามข้อมูล ขั้นที่ 1 (19/11) — ล็อกตัวอ่านคำถาม + สูตรรวมผล
@@ -603,4 +603,21 @@ test('📮 claimsForPart: จับด้วยแกนพาร์ทหรื
   assert.deepEqual(got({ cores: ['mat:20059851'], mats: ['20059851'] }), ['C']);
   assert.deepEqual(got({ cores: [], mats: [] }), []);
   assert.deepEqual(claimsForPart(null, { cores: ['8C306'] }), []);
+});
+
+test('🎯 claimLotMatch: วัน+ใบตรง > วันตรง > เลขใบตรงแต่ไม่มีวัน (ยืนยันไม่ได้) > คนละวัน > ไม่อ้าง', () => {
+  const ctx = { d: '2026-12-01', prodNos: ['0124061840'] };
+  const m = (c) => claimLotMatch(c, ctx);
+  assert.equal(m({ prod_date: '2026-12-01', prod_no: '0124061840' }).rank, 0);
+  assert.equal(m({ prod_date: '2026-12-01' }).rank, 1);
+  const other = m({ prod_date: '2026-12-01', prod_no: '9999999' });
+  assert.equal(other.rank, 1);
+  assert.match(other.tag, /ไม่ใช่ใบที่สอบกลับ/);
+  const noDay = m({ prod_no: '0124061840' });                 // prod_no วนใช้ ⇒ ห้ามบอกว่า "ตรงใบนี้"
+  assert.equal(noDay.rank, 2);
+  assert.match(noDay.tag, /ยืนยันไม่ได้/);
+  assert.equal(m({ prod_date: '2026-11-20', prod_no: '0124061840' }).rank, 3);
+  assert.equal(m({ prod_no: 'X1' }).rank, 3);
+  assert.deepEqual(m({}), { rank: 4, tag: null });
+  assert.equal(m({ prod_date: '2026-12-01T00:00:00', prod_no: ' 0124061840 ' }).rank, 0);
 });

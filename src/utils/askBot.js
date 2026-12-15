@@ -838,3 +838,21 @@ export function claimsForPart(rows, { cores = [], mats = [] } = {}) {
     return M.has(pn) || C.has(partCoreOf(pn));
   });
 }
+
+/* 🎯 เคลมนี้ตรงกับวัน/ใบที่กำลังสอบกลับไหม (15/12 · ใบเคลมมีช่อง `prod_date` + `prod_no` แล้ว)
+   🔴 prod_no ไม่ unique (ใบคัมบังวนใช้) ⇒ **เลขใบตรงแต่ไม่ระบุวัน ≠ ตรงใบนี้** — ต้องบอกว่ายืนยันไม่ได้
+   คืน `{ rank, tag }` · rank น้อย = ตรงกว่า (ใช้เรียง) · tag = ป้ายบนจอ (`null` = ไม่ได้อ้างอะไร) */
+export function claimLotMatch(c, { d, prodNos = [] } = {}) {
+  const pd = c?.prod_date ? String(c.prod_date).slice(0, 10) : null;
+  const pn = String(c?.prod_no || '').trim().toUpperCase() || null;
+  const hitNo = !!pn && new Set(prodNos.filter(Boolean).map(x => String(x).toUpperCase())).has(pn);
+  if (pd && pd === d) {
+    if (hitNo) return { rank: 0, tag: '🎯 ตรงวันผลิต + ใบผลิตนี้' };
+    if (pn) return { rank: 1, tag: `🎯 ตรงวันผลิต (อ้างใบ ${pn} — ไม่ใช่ใบที่สอบกลับ)` };
+    return { rank: 1, tag: '🎯 ตรงวันผลิต' };
+  }
+  if (!pd && hitNo) return { rank: 2, tag: '⚠️ เลขใบตรงแต่ไม่ระบุวัน (ใบวนใช้หลายวัน — ยืนยันไม่ได้)' };
+  if (pd) return { rank: 3, tag: `อ้างวันผลิต ${pd}${pn ? ` ใบ ${pn}` : ''} (คนละวัน)` };
+  if (pn) return { rank: 3, tag: `อ้างใบ ${pn} (ไม่ระบุวัน · ไม่ใช่ใบที่สอบกลับ)` };
+  return { rank: 4, tag: null };
+}

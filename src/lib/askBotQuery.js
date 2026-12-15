@@ -36,7 +36,7 @@ import {
   rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers,
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
-  dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary, claimsForPart,
+  dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary, claimsForPart, claimLotMatch,
   STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL,
 } from '../utils/askBot';
 
@@ -789,17 +789,19 @@ async function loadClaimsFor({ cores = [], mats = [] }) {
   const ors = [...cs.map(c => `part_no.ilike.%${c}%`), ...(ms.length ? [`part_no.in.(${ms.join(',')})`] : [])];
   if (!ors.length) return { data: [] };
   return supabase.from('qa_customer_claims')
-    .select('claim_no, claim_date, customer, customer_ref, part_no, line_name, category, severity, defect_desc, qty_claim, lot_ref, status')
+    .select('claim_no, claim_date, customer, customer_ref, part_no, line_name, category, severity, defect_desc, qty_claim, lot_ref, prod_date, prod_no, status')
     .or(ors.join(',')).order('claim_date', { ascending: false }).limit(CLAIM_MAX);
 }
-function claimSection(r, { canClaims, vis, claimKey }) {
+function claimSection(r, { canClaims, vis, claimKey, d, prodNos = [] }) {
   const H = '📮 เคลมลูกค้าของพาร์ทนี้ (ทุกช่วง)';
   if (!canClaims) return { text: `${H}: ดูได้เฉพาะบัญชีที่มีสิทธิ์หน้า QA (/qa)` };
   if (!r || r.error) return { text: `${H}: อ่านทะเบียนเคลมไม่ได้${r?.error?.message ? ` (${r.error.message})` : ''}` };
   const hit = claimsForPart(r.data || [], claimKey);
   const inScope = hit.filter(c => !vis?.names || !c.line_name || vis.names.has(c.line_name));
   const hidden = hit.length - inScope.length;
-  const live = inScope.filter(c => c.status !== 'cancelled');
+  /* 🎯 ตรงวัน/ใบก่อน แล้วค่อยใหม่→เก่า (r.data เรียงวันเคลมใหม่ก่อนแล้ว · sort คงลำดับเดิมเมื่อ rank เท่ากัน) */
+  const live = inScope.filter(c => c.status !== 'cancelled')
+    .map(c => ({ c, m: claimLotMatch(c, { d, prodNos }) })).sort((a, b) => a.m.rank - b.m.rank);
   const cancelled = inScope.length - live.length;
   const notes = [
     hidden ? `ซ่อนเคลม ${hidden} ใบที่อยู่ไลน์นอกขอบเขตของคุณ` : null,
@@ -809,13 +811,15 @@ function claimSection(r, { canClaims, vis, claimKey }) {
   ];
   if (!live.length) return { text: `${H}: ไม่มีเคลมในทะเบียน`, notes };
   const SHOW = 5;
-  const rows = live.slice(0, SHOW).map(c => `• ${c.claim_no} · ${c.claim_date} · ${c.customer}${c.customer_ref ? ` (${c.customer_ref})` : ''} · ${String(c.defect_desc || '').slice(0, 60)}`
+  const rows = live.slice(0, SHOW).map(({ c, m }) => `• ${m.tag && m.rank <= 2 ? `${m.tag} · ` : ''}${c.claim_no} · ${c.claim_date} · ${c.customer}${c.customer_ref ? ` (${c.customer_ref})` : ''} · ${String(c.defect_desc || '').slice(0, 60)}`
     + ` · ${fmtInt(c.qty_claim || 0)} ชิ้น · ${CLAIM_SEVERITY_LABEL[c.severity] || c.severity} · ${CLAIM_STATUS_LABEL[c.status] || c.status}`
-    + `${c.line_name ? ` · ${c.line_name}` : ''}${c.lot_ref ? ` · อ้างล็อต ${c.lot_ref}` : ''}`);
+    + `${c.line_name ? ` · ${c.line_name}` : ''}${c.lot_ref ? ` · อ้างล็อต ${c.lot_ref}` : ''}${m.tag && m.rank > 2 ? ` · ${m.tag}` : ''}`);
   if (live.length > SHOW) rows.push(`… อีก ${live.length - SHOW} ใบ`);
-  notes.push(live.some(c => c.lot_ref)
-    ? 'เคลมที่ "อ้างล็อต" = ล็อตตามที่ลูกค้าแจ้ง · ใบที่ไม่อ้างล็อตเป็นประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากล็อตนี้'
-    : 'เคลมในทะเบียนไม่ได้อ้างล็อต/วันผลิต — เป็นประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากล็อตนี้ · ดูเต็มที่หน้า QA แท็บเคลมลูกค้า');
+  const hits = live.filter(x => x.m.rank <= 1).length;
+  const anyRef = live.some(({ c }) => c.prod_date || c.prod_no || c.lot_ref);
+  notes.push(hits ? `🎯 ${hits} ใบอ้างวันผลิตตรงกับที่สอบกลับ (ตามช่องวันผลิต/เลขใบผลิตในใบเคลม)` : null,
+    anyRef ? 'เคลมที่ไม่มีป้าย 🎯 = ประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากวัน/ใบนี้'
+      : 'เคลมในทะเบียนไม่ได้อ้างวันผลิต/เลขใบผลิต — เป็นประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากวัน/ใบนี้ · QA กรอกได้ที่ใบเคลม (หน้า QA แท็บเคลมลูกค้า)');
   return { text: `${H}: ${live.length} ใบ\n${rows.join('\n')}`, notes };
 }
 
@@ -1013,7 +1017,7 @@ async function traceReport({ orders, d, source, hiddenNote, all, vis, role, prod
     if (g.other.length) rows.push(`อื่นๆ: ${g.other.length} ใบ`);
     fm = `🔁 4M change ทั้งวัน (${lineNames.join(', ')}):\n${rows.join('\n')}`;
   }
-  const cl = claimKey ? claimSection(clR, { canClaims, vis, claimKey }) : null;
+  const cl = claimKey ? claimSection(clR, { canClaims, vis, claimKey, d, prodNos: orders.map(o => o.prod_no) }) : null;
   notes.push('Method = ใบ 4M change เท่านั้น — ระบบยังไม่มีบันทึกการเปลี่ยนวิธีทำงานแบบอื่น',
     '"ใครผลิต" = คนที่เช็คชื่อแล้วลงจุดงานของไลน์นี้ · ไม่ได้ลงจุดงาน = ไม่ขึ้น',
     prodNo ? 'Machine/Man/4M = ทั้งกะของไลน์ที่ผลิตใบนี้ (ระบบไม่ได้ผูกรายใบ) · ยอดผลิต/ของเสีย/ล็อตลูก = ของใบนี้'
