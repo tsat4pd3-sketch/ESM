@@ -817,7 +817,7 @@ function claimSection(r, { canClaims, vis, claimKey, d, prodNos = [] }) {
   if (live.length > SHOW) rows.push(`… อีก ${live.length - SHOW} ใบ`);
   const hits = live.filter(x => x.m.rank <= 1).length;
   const anyRef = live.some(({ c }) => c.prod_date || c.prod_no || c.lot_ref);
-  notes.push(hits ? `🎯 ${hits} ใบอ้างวันผลิตตรงกับที่สอบกลับ (ตามช่องวันผลิต/เลขใบผลิตในใบเคลม)` : null,
+  notes.push(hits ? `🎯 ${hits} ใบอ้างวันผลิตตรงกับที่สอบกลับ (ตามช่องวันผลิต/เลขใบผลิต หรือที่แกะได้จาก Lot ในใบเคลม)` : null,
     anyRef ? 'เคลมที่ไม่มีป้าย 🎯 = ประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากวัน/ใบนี้'
       : 'เคลมในทะเบียนไม่ได้อ้างวันผลิต/เลขใบผลิต — เป็นประวัติของพาร์ท ยืนยันไม่ได้ว่ามาจากวัน/ใบนี้ · QA กรอกได้ที่ใบเคลม (หน้า QA แท็บเคลมลูกค้า)');
   return { text: `${H}: ${live.length} ใบ\n${rows.join('\n')}`, notes };
