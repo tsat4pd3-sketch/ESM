@@ -3860,7 +3860,12 @@ user: *"ไม่อยากให้มีสต็อกชิ้นงาน
    `/group-overview` (แถบแดงวาดเองที่ใช้ `var(--red)88` → ของกลาง) · `/heijunka-kanban` (คิวล้ม = แถบแดงค้าง + ช่องว่างของคิวนั้นใน
    `UnifiedStoreBoard` ผ่าน prop `pullFail` — มีของรอบก่อน = โชว์ของเดิม) · `/line-stock` (ยอดสต็อก/คิวรออนุมัติอ่านไม่ได้ + การ์ดสรุปเป็น "—") ·
    `/new-model-board` (`Empty` ประจำหน้า → `none` ของกลาง) · `Empty` ประจำหน้าใน OrgSetup/NewModelBoard = ตัวห่อ `<EmptyState kind="none">`
-   ⏳ ยังเหลือ: หน้าอื่นทั้งระบบ (`Empty` ของ `activitySmf/prodTrendPanel` · "ไม่มีข้อมูล" ~95 ไฟล์ — OEEAnalytics/FactoryMap/MtnRepair ฯลฯ) — ทยอยทีละชุด แล้วค่อยใส่ด่าน
+   ✅ ชุด 3 (15/12): `/oee-analytics` (แท็บวันนี้ `tdErr` · แท็บแนวโน้ม `trErr` — คิวรีกะล้ม เดิมทุกก้อนเขียน "ไม่มีข้อมูล" + การ์ดผลิตรวม 0 ชิ้น
+   ⇒ แถบแดงทุกก้อน + "—" · ใบหยุด/ของเสียล้ม = แถบแดงเฉพาะพาเรโตนั้น) · **`<ParetoAbcChart error onRetry>`** (ของกลาง · ไม่ส่ง = เดิมเป๊ะ) ·
+   `/factory-map` (`statusErr` — อ่านกะวันนี้ไม่ได้ *และไม่มีของรอบก่อน* = แผงสรุป/อันดับเป็นแถบแดง + การ์ดสรุป "—" ·
+   แท็บ 4M ล้ม = แถบแดงในอันดับ · ชิปเตือนหัวผัง 22 จุดเขียน `var(--x)1a/55` = CSS ทิ้งทั้ง declaration ⇒ `--x-dim`/`--x-line`)
+   ⏳ ยังเหลือ: หน้าอื่นทั้งระบบ (`Empty` ของ `activitySmf/prodTrendPanel` · "ไม่มีข้อมูล" ~90 ไฟล์ — MtnRepair/ScrapReport/Improvements ฯลฯ) — ทยอยทีละชุด แล้วค่อยใส่ด่าน
+   · ⚠️ `var(--x)NN` แบบ**ตัวอักษรตรง** (ไม่ผ่าน `${}`) ด่าน `no-var-alpha-hex` ยังจับไม่ได้ — เหลือ ~50 จุดใน ~20 ไฟล์ (Dashboard/DeptDashboard/Management ฯลฯ)
 
 ## 6.56 🗂️ ตารางทะเบียนอุปกรณ์ = `RegistryTable` ชุดเดียว (2026-12-14 · คำสั่ง user)
 
