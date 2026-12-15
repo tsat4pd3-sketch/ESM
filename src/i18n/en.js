@@ -21945,6 +21945,13 @@ const EN = {
   'ไม่มีเคลมเดือนนี้': 'No claims this month',
   'โหลดเคลมลูกค้าไม่สำเร็จ': 'Could not load customer claims',
   'โหลดเคลมลูกค้าล่าสุดไม่สำเร็จ': 'Could not load latest customer claims',
+  'ไม่มี NG กะนี้': 'No NG this shift',
+  'ยังไม่เปิด MO': 'No MO yet',
+  'MO ค้าง': 'MO open',
+  'อ่านสถานะใบซ่อมไม่ได้': 'MO status unreadable',
+  'แก้แล้ว': 'Fixed',
+  'ผล AM ไม่ผ่านกะนี้ + ใบซ่อม (MO)': 'AM fails this shift + repair orders (MO)',
+  'ไม่มีจุดตรวจ AM รายวัน': 'No daily AM check points',
 };
 
 export default EN;
