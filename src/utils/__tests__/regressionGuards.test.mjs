@@ -14603,6 +14603,13 @@ test('⏳ busy-button-sweep-1 — ไฟล์ที่กวาดแล้ว�
     'src/components/LinePartCallPanel.jsx': /<button disabled=\{busy[^}]*\} onClick=\{\(\) => (?:unhold|cancel|receive|onPlace|onHold)\(|\{saving \? tr\('กำลังบันทึก…'\)/,
     'src/pages/productMaster/BomPanel.jsx': /\{saving \? '\.\.\.'|<button className="pg-btn" disabled=\{busy\} onClick=\{\(\) => (?:save|remove)\(/,
     'src/pages/Workflows.jsx': /\{busy \? tr\('กำลังส่ง…'\)|disabled=\{busy\} onClick=\{(?:approve|withReason|resubmit)\}>[^<]*<\/button>|^\s+(?:else )?run\(\(\) => supabase/m,
+    // รอบ 3 (15/12)
+    'src/components/QaClaims.jsx': /<button style=\{btnSt\([^)]*\)\} disabled=\{busy\}|^\s+save\(\{ status: '(?:replied|closed)' \}/m,
+    'src/components/QaCheckSheet.jsx': /<button className="tbtn" disabled=\{busy\}(?: title=[^>]*)?\s+onClick=\{\(\) => onSave\(|^\s+onSave\('ok'/m,
+    'src/components/QaSheetApproval.jsx': /<button type="button" className="tbtn" disabled=\{busy[^}]*\} onClick=\{(?:approve|reject)\}/,
+    'src/pages/WorkflowDesigner.jsx': /<button type="button" style=\{[^}]*\} disabled=\{busy[^}]*\} onClick=\{(?:save|requestPublish|\(\) => (?:setDefStatus|act)\()|busy === sec \? '…'/,
+    'src/pages/WiBuilder.jsx': /<button type="button" style=\{[^}]*\} disabled=\{busy[^}]*\} onClick=\{(?:createNew|submit|newRev|removeDraft|\(\) => save\()/,
+    'src/components/NpiDrawingsEci.jsx': /\{saving \? tr\('กำลังบันทึก…'\)|<button style=\{[^}]*\} disabled=\{saving\} onClick=\{(?:saveDrawing|\(\) => (?:saveEci|releaseDrawing)\()/,
   };
   const bad = [];
   for (const [rel, re] of Object.entries(FILES)) {
