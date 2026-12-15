@@ -64,6 +64,8 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr, getWorkDate } from '../utils/workDate';
 import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
+import BusyButton from '../components/BusyButton';
+import useBusyAction from '../utils/useBusyAction';   // ⏳ ปุ่มกำลังทำงาน (UI §6.58)
 
 /* ── date helpers (ห้าม toISOString หา work date — ดู CLAUDE.md) ── */
 const fmtD = s => s ? new Date(s + 'T00:00:00').toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: '2-digit' }) : '—';
@@ -568,6 +570,8 @@ export default function ScrapReport() {
     saveBusyRef.current = true;
     try { await saveReportInner(); } finally { saveBusyRef.current = false; }
   };
+  /* ⏳ สถานะ "กำลังบันทึก" ชุดเดียว — ปุ่มโชว์วงหมุน + `<Modal busy>` กันปิดกลางคัน (UI §6.58) */
+  const [saveRun, saveBusy] = useBusyAction(saveReport);
   const saveReportInner = async () => {
     const { report, items } = editor;
     if (items.some(it => Number(it.qty) < 0 || Number(it.confirm_qty) < 0)) { toast.error(tr("จำนวนของเสียติดลบไม่ได้ — แก้ช่อง Q'TY / ยืนยัน ที่มีเครื่องหมายลบ")); return; }
@@ -965,7 +969,7 @@ export default function ScrapReport() {
       )}
 
       {editor && (
-        <Modal title={editor.report.id ? `✏️ ${tr("แก้ใบ")} ${editor.report.doc_no || ''}` : tr("➕ เปิดใบรายงานของเสียใหม่")} onClose={closeEditor} width={1180}>
+        <Modal title={editor.report.id ? `✏️ ${tr("แก้ใบ")} ${editor.report.doc_no || ''}` : tr("➕ เปิดใบรายงานของเสียใหม่")} onClose={closeEditor} busy={saveBusy} width={1180}>
           {/* 🪜 ถึงขั้นไหน — กฎ scrapReportFlow() (utils/stepFlow.js) · UI §6.30 */}
           {editor.report.id && (() => { const f = scrapReportFlow(editor.report); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
           {/* หัวใบ */}
@@ -1182,8 +1186,9 @@ export default function ScrapReport() {
           </div>
 
           <div className={isMobile ? 'sr-foot m-stickfoot' : 'sr-foot'} style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-            <button style={ghostBtn} onClick={closeEditor}>{tr('ยกเลิก')}</button>
-            {canRecord && <button style={btnSt()} onClick={saveReport}>{tr('บันทึกใบ')}</button>}
+            <button style={ghostBtn} onClick={closeEditor} disabled={saveBusy}>{tr('ยกเลิก')}</button>
+            {/* ⏳ ต้นแบบ `<BusyButton>` (UI §6.58 · 15/12) — เดิมกันกดซ้ำด้วย ref แต่จอเงียบระหว่างบันทึก (อัปรูป+เขียนหลายตาราง ~2-5 วิ) */}
+            {canRecord && <BusyButton variant="primary" busy={saveBusy} busyLabel={tr('กำลังบันทึก…')} onClick={saveRun}>{tr('บันทึกใบ')}</BusyButton>}
           </div>
         </Modal>
       )}

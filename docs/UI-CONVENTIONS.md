@@ -3891,3 +3891,13 @@ user: *"ไม่อยากให้มีสต็อกชิ้นงาน
    คลาส **`.no-focus-ring`** = ตัวที่กรอบแม่บอกโฟกัสแทนแล้ว (ช่องค้นหา CommandPalette) — **ใส่ได้เมื่อมีตัวบอกโฟกัสอื่นเท่านั้น**
 4. สี: token `--focus-ring` (ธีมมืด = `--accent` · ธีมสว่าง = เขียว TSG `#068734` เพราะ `--accent` ธีมสว่างเข้มจนเป็นเส้นดำ)
 · ด่าน `focus-ring-global` (`regressionGuards.test.mjs`)
+
+## 6.58 ⏳ ปุ่มที่ "กำลังทำงาน" = `<BusyButton>` (2026-12-15 · ผลตรวจ 28 pattern ข้อ 2 · ต้นแบบ `/scrap-report` ปุ่มบันทึกใบ)
+**ทำไม:** ~85 หน้าเขียน `disabled={saving}` เองคนละแบบ · บางหน้ากันด้วย ref แต่จอเงียบ (กดแล้วไม่มีอะไรเกิด ⇒ คนกดซ้ำ) ·
+บางหน้ากันด้วย state อย่างเดียว ⇒ แตะเบิ้ลเร็วกว่ารอบ render = ยิงซ้ำ (เคยได้ใบ+เลขซ้ำ 2 ใบ)
+1. ปุ่มที่ยิง DB / ใช้เวลา > ครึ่งวิ ใช้ `<BusyButton onClick={asyncFn} variant="primary|danger" size="sm" busyLabel="กำลังบันทึก…">`
+   (`src/components/BusyButton.jsx`) — กันกดซ้ำด้วย ref ทันที + วงหมุนหน้าป้าย + `aria-busy` · หน้าตา = `.pg-btn` (§6.35)
+2. ต้องใช้สถานะที่อื่นด้วย (`<Modal busy>` กันปิดกลางคัน · ปุ่มยกเลิก disabled) ⇒ `const [run, busy] = useBusyAction(fn)`
+   (`src/utils/useBusyAction.js`) แล้วส่ง `onClick={run} busy={busy}` — **ห้ามทำตัวกันกดซ้ำชุดที่ 2 เองในหน้า**
+3. วงหมุน = `.busy-spin` (สีตามป้าย · `prefers-reduced-motion` ช้าลง) · ห้ามวาด spinner เองในหน้า
+4. ⏳ ยังไม่กวาด — หน้าเดิมทยอยย้ายตอนแตะไฟล์ (เป้าแรก: DailyReport · Tpm · PEDocs · Rfq ที่มี `disabled={saving` เยอะสุด)
