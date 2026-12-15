@@ -26,6 +26,7 @@ import { urlParam } from '../utils/urlInit';
 import { scopeLines as pickerLines } from '../components/LineSelect';   // ตาข่าย "กรองแล้วไม่เหลือ = ไม่กรอง" ของช่องเลือกไลน์
 import { Panel, NotEnough, Histogram, ControlChart, ScatterPlot, Fishbone, CheckSheet, Stratify, RunChart } from '../components/Qc7Charts';
 import NoticeBar from '../components/NoticeBar';
+import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 import { tr as trI18n } from '../utils/i18n';
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
@@ -418,7 +419,7 @@ export default function MtnAnalysis() {
 
   const assetTabs = ASSET_CLASSES.map(a => ({
     key: a.key,
-    label: `${a.icon} ${trI18n(a.label)}${loading ? '' : ` (${(byClass[a.key] || []).length})`}`,
+    label: `${a.icon} ${trI18n(a.label)}${loading || err ? '' : ` (${(byClass[a.key] || []).length})`}`,
   }));
 
   return (
@@ -469,14 +470,13 @@ export default function MtnAnalysis() {
         </TimeRangeBar>
       )}
 
-      {err && (
-        <NoticeBar tone="bad" style={{ marginBottom: 12 }}>
-          {trI18n("โหลดข้อมูลไม่สำเร็จ")} — {err} · {trI18n("กด ↻ รีเฟรช อีกครั้ง (ยังไม่ได้แสดงตัวเลขใดๆ เพื่อไม่ให้อ่านผิด")})
-        </NoticeBar>
-      )}
-
       {loading ? (
         <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{trI18n('⏳ กำลังโหลดข้อมูล')} {days} {trI18n('วันย้อนหลัง…')}</div>
+      ) : err ? (
+        /* 🕳️ 15/12 (UI §6.55) — เดิมแถบแดงบอก "ยังไม่ได้แสดงตัวเลขใดๆ" แต่ข้างล่างยังวาดแท็บต่อ:
+           การ์ดสรุป "ยังไม่มีข้อมูลพอ" + แผง "ยังไม่มีเหตุการณ์ในกลุ่ม…" + แท็บ KPI จาก orders ว่าง/ของช่วงก่อน
+           = จอบอก "ไม่มีงาน" ทั้งที่อ่านไม่ได้ ⇒ อ่านไม่ได้ = แถบแดง+ลองใหม่ อย่างเดียว (ของรอบก่อนเป็นของช่วงเก่า ห้ามโชว์) */
+        <EmptyState kind="error" error={err} onRetry={load} />
       ) : tab === 'kpi' ? (
         /* 📊 KPI ช่าง — ย้ายมาจาก `/mtn-repair?tab=kpi` (ลิงก์เก่า redirect มาที่นี่)
            ใช้ `orders` ชุดเดียวกับแท็บ QC7 ⇒ ไม่ยิงคิวรีเพิ่ม */
