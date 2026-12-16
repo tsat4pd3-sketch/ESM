@@ -50,6 +50,7 @@ import {
   CRIT_SCORES, GRADE_META, critThresholds, critGrade, critReasonText,
   FTAG_COLORS, FTAG_STATE_META, FTAG_OPEN_STATES, ftagState, ftagActions, ftagAgeDays, noteOk, FTAG_NOTE_MIN,
 } from '../utils/tpm';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 
 /* แท็บ: ภาพรวม/เจาะลึก = ความพร้อมของระบบ 8 เสา (09/12) · mc/die/jig/cond/ml = แยกตามทีม (10/12 · pages/tpm/TpmTeams.jsx)
    · ftag/crit/setup = เฟส 1 (27/11) · am = ขั้น AM รายเครื่อง (09/12) */
@@ -277,7 +278,7 @@ export default function Tpm() {
                   .eq('id', tag.id).in('status', ['open', 'mo']).select('id');
                 if (!checkWriteRows(link, tr('ผูกแท็กกับใบซ่อม'),
                   { zeroMsg: `${tr('เปิดใบซ่อมแล้ว แต่ผูกกลับแท็กไม่ได้ (แท็กถูกเปลี่ยนสถานะไปแล้ว)')} — ${tr('ใบซ่อมยังอยู่ ตรวจที่หน้าแจ้งซ่อม')}` })) { load(); return; }
-                fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-mtn-notification', {
+                fetch(edgeFnUrl('send-mtn-notification'), {
                   method: 'POST', headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ event: 'mtn_reported', mo: { ...ins.data, mtn_dept: deptNameOf(ins.data.mtn_dept) } }),
                 }).catch(() => {});
