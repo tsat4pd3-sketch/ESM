@@ -21966,6 +21966,8 @@ const EN = {
   'ใช้ข้อความนี้': 'Use this text',
   'ให้ AI ช่วยเดาหมวด': 'Let AI guess the category for',
   'AI ไม่ได้ตอบผลกลับมา — ลองใหม่': 'AI returned no result — try again',
+  'ไม่มีเครื่อง utility': 'No utility equipment',
+  'ชั่วคราว': 'Temporary',
 };
 
 export default EN;
