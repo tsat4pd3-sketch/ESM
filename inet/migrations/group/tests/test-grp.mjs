@@ -565,6 +565,91 @@ await db.exec(`insert into public.org_nodes values
   ok(await db.exec(load('20261212b_grp_site_admin_main.sql', 'thai_summit_2')).then(() => false, () => true), 'E1: 12b รันกับฐาน DR = ถูกปฏิเสธ');
 }
 
+// ── ขั้น E6 (20261220a): super user ดูภาพรวมจากชั้นบน (ดูอย่างเดียว) + ด่านสร้างบัญชีให้ไซต์ ──
+// สถานะต่อจาก E1: B = super user (P5) · A + N = admin ไซต์ P4 · D ผูก AMF
+{
+  const TSG = 'a0000000-0000-4000-8000-000000000001';
+  const TSAT = 'a0000000-0000-4000-8000-000000002100';
+  const P9 = 'c0000000-0000-4000-8000-000000009140';
+  const QA4 = 'b0000000-0000-4000-8000-000000000041';
+  const TEAM4 = 'b0000000-0000-4000-8000-000000000042';
+  const card = async (k) => (await q(`select grp.access_token_hook('{"user_id":"${ids[k]}","claims":{"sub":"${ids[k]}","role":"authenticated"}}'::jsonb) e`))[0].e.claims.grp;
+  const asG = async (k, fn) => {
+    const claims = { sub: ids[k], role: 'authenticated', grp: await card(k) };
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify(claims)}', false);`);
+    try { return await fn(); } finally { await db.exec(`reset role; select set_config('request.jwt.claims', '', false);`); }
+  };
+  const one = async (k, sql) => asG(k, async () => (await q(sql))[0]);
+  const before = { A: await card('A'), B: await card('B'), D: await card('D'), N: await card('N') };
+  for (let i = 0; i < 2; i++) await db.exec(load('20261220a_grp_overview_main.sql', 'thai_summit_esm'));
+  ok((await q(`select to_regclass('grp.overview_nodes') t`))[0].t !== null, 'E6: ติดตั้ง (รัน 2 รอบ) ไม่พัง');
+  for (const k of ['A', 'B', 'D', 'N']) {
+    const c = await card(k);
+    ok(c.see.join() === before[k].see.join() && c.write.join() === before[k].write.join() && c.home === before[k].home,
+      `E6: ยังไม่ผูกภาพรวม = บัตร ${k} เหมือนเดิมเป๊ะ`);
+  }
+  ok((await asG('B', () => q(`select count(*) n from public.four_m_logs where plant_node_id = '${P4}'`)))[0].n == 0, 'E6: ก่อนผูก super ยังไม่เห็นข้อมูลงาน P4 (เทสต์ E1 คงเดิม)');
+
+  // ผูก B (super) ดูภาพรวมที่ TSG
+  ok((await asG('B', () => err(`select public.grp_overview_set('${ids.B}', '${TSG}', true, 'ดูภาพรวมทั้งเครือ')`))) === null, 'E6: super ผูกตัวเองดูภาพรวมที่ TSG ได้');
+  const cB = await card('B');
+  ok([P4, P5, P9].every((x) => cB.see.includes(x)) && cB.write.join() === P5 && cB.home === P5,
+    'E6: บัตร B เห็นทุกโรงงานใต้ TSG (P4/P5/P9) · แก้ได้แค่ P5 บ้านเดิม · home เดิม ' + JSON.stringify(cB));
+  ok((await asG('B', () => q(`select count(*) n from public.four_m_logs where plant_node_id = '${P4}'`)))[0].n > 0, 'E6: B อ่านข้อมูลงาน P4 ได้หลังผูก');
+  ok((await asG('B', () => q(`update public.four_m_logs set note = 'e6' where plant_node_id = '${P4}' returning id`))).length === 0, 'E6: B แก้ข้อมูลงาน P4 ไม่ได้ (ดูอย่างเดียว)');
+  ok((await asG('B', () => err(`insert into public.four_m_logs (note, plant_node_id) values ('e6', '${P4}')`))) !== null, 'E6: B เพิ่มแถวลง P4 ไม่ได้');
+  ok((await asG('B', () => err(`insert into public.org_nodes (id, kind, name, parent_id) values ('e6000000-0000-4000-8000-000000000001', 'company', 'X', '${TSG}')`))) !== null,
+    'E6: ผูกภาพรวมไม่ทำให้สร้างโหนดชั้นบนจาก client ได้');
+  const lst = (await one('B', `select public.grp_overview_list() o`)).o;
+  ok(lst.bindings.length === 1 && lst.bindings[0].node_id === TSG && lst.nodes.map((n) => n.kind).join().startsWith('company_group'),
+    'E6: รายการผูก + โหนดชั้นบนให้เลือก (เรียงกลุ่ม → SPG → บริษัท → โรงงาน)');
+  ok(!lst.nodes.some((n) => n.id === QA4), 'E6: ตัวเลือกไม่มีส่วนงาน');
+
+  // ด่าน
+  ok((await asG('A', () => err(`select public.grp_overview_set('${ids.A}', '${TSG}', true)`)))?.includes('เฉพาะ super'), 'E6: admin ไซต์ผูกภาพรวมไม่ได้');
+  ok((await asG('A', () => err(`select public.grp_overview_list()`)))?.includes('เฉพาะ super'), 'E6: admin ไซต์อ่านรายการผูกไม่ได้');
+  ok((await asG('B', () => err(`select public.grp_overview_set('${ids.D}', '${TSG}', true)`)))?.includes('เฉพาะบัญชีที่เป็น super'), 'E6: ผูกให้คนที่ไม่ใช่ super ไม่ได้');
+  ok((await asG('B', () => err(`select public.grp_overview_set('${ids.B}', '${QA4}', true)`)))?.includes('ชั้นบน'), 'E6: ผูกที่ส่วนงานไม่ได้');
+  ok((await asG('B', () => err(`insert into grp.overview_nodes (profile_id, node_id) values ('${ids.B}', '${TSAT}')`))) !== null, 'E6: client เขียนทะเบียนตรงไม่ได้');
+  ok((await q(`select has_function_privilege('anon', 'public.grp_overview_set(uuid,uuid,boolean,text)', 'execute') x`))[0].x === false, 'E6: anon เรียก RPC ไม่ได้');
+  ok((await q(`select count(*) n from grp.admin_log where action = 'overview_on'`))[0].n == 1, 'E6: การผูกลงประวัติ');
+
+  // ถอด super = ภาพรวมหาย (ทะเบียนยังอยู่)
+  await db.exec(`delete from grp.super_users where profile_id = '${ids.B}'`);
+  const cB2 = await card('B');
+  ok(cB2.see.join() === P5 && cB2.su === false, 'E6: ไม่เป็น super แล้ว = ภาพรวมไม่มีผล ' + JSON.stringify(cB2.see));
+  await db.exec(`insert into grp.super_users (profile_id, note) values ('${ids.B}', 'เทส')`);
+  ok((await card('B')).see.length >= 3, 'E6: กลับเป็น super = ภาพรวมกลับมา');
+
+  // ด่านสร้างบัญชี (create-user ใช้ service_role)
+  const ut = async (k, node) => { try { return (await q(`select public.grp_user_target('${ids[k]}', '${node}') t`))[0].t; } catch (e) { return e.message; } };
+  ok((await ut('A', TEAM4))?.plant === P4 && (await ut('A', TEAM4))?.site === P4, 'E6: admin P4 สร้างบัญชีที่ทีมใต้ P4 ได้ (plant = P4)');
+  ok(String(await ut('A', P5)).includes('ไม่ได้เป็นผู้ดูแล'), 'E6: admin P4 สร้างบัญชีให้ P5 ไม่ได้');
+  ok((await ut('B', P9))?.plant === P9, 'E6: super สร้างบัญชีให้โรงงาน P9 ได้');
+  ok(String(await ut('B', TSAT)).includes('ต้องอยู่ในโรงงาน'), 'E6: โหนดเหนือโรงงาน (บริษัท) = ยังไม่รับ');
+  ok(String(await ut('D', P4)).includes('ไม่ได้เป็นผู้ดูแล'), 'E6: คนทั่วไป (ไม่ใช่ admin) = ไม่ผ่าน');
+  ok(String(await ut('B', 'e6000000-0000-4000-8000-0000000000ff')).includes('ไม่พบโหนด'), 'E6: โหนดไม่มีในผัง = ไม่ผ่าน');
+  ok((await q(`select has_function_privilege('authenticated', 'public.grp_user_target(uuid,uuid)', 'execute') a,
+                      has_function_privilege('service_role', 'public.grp_user_target(uuid,uuid)', 'execute') s`))
+       .map((r) => `${r.a},${r.s}`).join() === 'false,true', 'E6: ด่านสร้างบัญชีเรียกได้เฉพาะ service_role');
+
+  ok(await db.exec(load('20261220a_grp_overview_main.sql', 'thai_summit_2')).then(() => false, () => true), 'E6: รันกับฐาน DR = ถูกปฏิเสธ');
+  ok(await db.exec(load('20261220a_grp_overview_main.sql', 'postgres')).then(() => false, () => true), 'E6: รันนอกฐาน INET = ถูกปฏิเสธ');
+
+  // ย้อน
+  await db.exec(load('20261220_grp_overview.rollback_main.sql', 'thai_summit_esm'));
+  const cB3 = await card('B');
+  ok(cB3.see.join() === P5 && cB3.write.join() === P5, 'E6 rollback: compute กลับเป็นของ 08b (ภาพรวมไม่มีผลแม้ทะเบียนยังอยู่)');
+  ok((await q(`select to_regprocedure('public.grp_user_target(uuid,uuid)') a, to_regprocedure('grp.rpc_overview_set(uuid,uuid,boolean,text)') b`))
+       .every((r) => r.a === null && r.b === null), 'E6 rollback: ถอด RPC + ด่านสร้างบัญชี');
+  await db.exec(load('20261220a_grp_overview_main.sql', 'thai_summit_esm'));
+  ok((await card('B')).see.includes(P9), 'E6: รันซ้ำหลังย้อน = ทะเบียนเดิมใช้ต่อ');
+  // คืนสภาพให้ขั้นถัดไป: ถอดผูก + ย้อน
+  await asG('B', () => q(`select public.grp_overview_set('${ids.B}', '${TSG}', false)`));
+  await db.exec(load('20261220_grp_overview.rollback_main.sql', 'thai_summit_esm'));
+  ok(JSON.stringify((await card('B')).see) === JSON.stringify(before.B.see), 'E6: คืนสภาพบัตร B ก่อนขั้นถัดไป');
+}
+
 // ── ขั้น E2 (20261213a): สิทธิ์ของ role ต่อไซต์ (แม่แบบกรุ๊ป → ไซต์ทับรายคีย์) ──
 // สถานะต่อจาก E1: B = super user (P5) · A (role admin) + N = admin ไซต์ P4
 {
