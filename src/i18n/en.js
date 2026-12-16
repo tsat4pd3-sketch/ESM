@@ -21965,6 +21965,7 @@ const EN = {
   'ส่งอะไรออกไป': 'What is sent',
   'ใช้ข้อความนี้': 'Use this text',
   'ให้ AI ช่วยเดาหมวด': 'Let AI guess the category for',
+  'AI ไม่ได้ตอบผลกลับมา — ลองใหม่': 'AI returned no result — try again',
 };
 
 export default EN;

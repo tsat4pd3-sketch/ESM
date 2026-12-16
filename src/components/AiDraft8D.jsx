@@ -36,7 +36,7 @@ export default function AiDraft8D({ detail, setDetail, disabled = false }) {
             {tr(AI_BADGE)} — {tr('ตรวจ/แก้ก่อนใช้ · ช่องที่เป็น [ระบุ] ต้องเติมเอง')}
             <button type="button" className="pg-btn" style={{ marginLeft: 'auto', padding: '2px 10px', fontSize: 12 }} onClick={() => setProp(null)}>{tr('ปิด')}</button>
           </div>
-          {PARTS.map(([k, field, lab]) => prop[k] ? (
+          {PARTS.map(([k, field, lab]) => (typeof prop[k] === 'string' && prop[k]) ? (
             <div key={k} style={{ display: 'grid', gap: 4 }}>
               <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
                 {lab}

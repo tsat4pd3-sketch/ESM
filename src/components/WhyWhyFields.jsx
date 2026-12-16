@@ -11,7 +11,7 @@ import { PREVENT_ACTIONS, WHY_MIN, WHY_MAX, whyList } from '../utils/tpm';
 import Icon from './Icon';
 import { FM_UNKNOWN, FM_NOTE_MIN, suggestFailureModes, failureLabel } from '../utils/failureModes';
 import AiDraftButton from './AiDraftButton';
-import { fillEmptyWhys } from '../utils/aiAssist';
+import { fillEmptyWhys, asList } from '../utils/aiAssist';
 
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
@@ -104,8 +104,8 @@ export default function WhyWhyFields({ form, set, gate, grade, fm = null, readOn
             disabled={!String(form.root_cause || '').trim()} disabledWhy="กรอกสาเหตุก่อน"
             getInput={() => ({ root_cause: form.root_cause || '', solution: form.solution || '', symptom: failureLabel(String(form.failure_mode || ''), fm?.modes || []) || '' })}
             onResult={r => {
-              set('why_why', fillEmptyWhys(rows, r?.whys || [], WHY_MAX));
-              if (r?.prevent && !String(form.prevent_note || '').trim()) set('prevent_note', r.prevent);
+              set('why_why', fillEmptyWhys(rows, asList(r?.whys).filter(w => typeof w === 'string'), WHY_MAX));
+              if (typeof r?.prevent === 'string' && r.prevent && !String(form.prevent_note || '').trim()) set('prevent_note', r.prevent);
             }} />
         </span>
         <div style={{ display: 'grid', gap: 6 }}>

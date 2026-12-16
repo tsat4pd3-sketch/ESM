@@ -7,7 +7,7 @@ import { supabaseDR } from '../supabaseClient';
 import fetchAllRows from '../utils/fetchAllRows';
 import { tr, trMissing } from '../utils/i18n';
 import { toast } from '../components/Toast';
-import { AI_LIMITS, AI_PRIVACY_NOTE, AI_BADGE, translateQueue, enLines, duplicateInput } from '../utils/aiAssist';
+import { AI_LIMITS, AI_PRIVACY_NOTE, AI_BADGE, translateQueue, enLines, duplicateInput, asList } from '../utils/aiAssist';
 import { aiAssist } from '../lib/aiAssist';
 import { useCanAi } from '../components/AiDraftButton';
 import BusyButton from '../components/BusyButton';
@@ -52,7 +52,7 @@ function TranslatePanel() {
     setErr('');
     const r = await aiAssist('translate', { texts: todo });
     if (!r.ok) { setErr(r.error); return; }
-    setRes(prev => [...prev, ...(r.result || [])]);
+    setRes(prev => [...prev, ...asList(r.result).filter(x => x?.th && x?.en)]);
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(enLines(res)); toast(tr('คัดลอกแล้ว — วางใน src/i18n/en.js หลังตรวจ'), 'success'); }
@@ -119,7 +119,7 @@ function DuplicatesPanel() {
     setErr('');
     const r = await aiAssist('duplicates', { labels });
     if (!r.ok) { setErr(r.error); return; }
-    setGroups(r.result || []);
+    setGroups(asList(r.result).filter(g => Array.isArray(g?.labels) && g.labels.length >= 2));
   };
 
   return (

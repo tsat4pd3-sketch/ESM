@@ -19,6 +19,9 @@ export const AI_PRIVACY_NOTE = 'ส่งเฉพาะข้อความใ
 /** ป้ายผล AI บนจอ (ให้เห็นว่าเป็นข้อเสนอ ไม่ใช่ข้อมูลจริง) */
 export const AI_BADGE = '🤖 AI เสนอ'
 
+/** ผลจาก AI ที่ต้องเป็นลิสต์ — ผิดรูป (object/null) = ลิสต์ว่าง ห้ามทำจอพัง (เจอ 16/12: object → "is not iterable" ทั้งหน้า) */
+export const asList = x => (Array.isArray(x) ? x : [])
+
 /* ── ① เดาหมวด ─────────────────────────────────────────────────────────── */
 
 /** แบ่งแถวเป็นชุดละ ≤ classifyItems · ข้ามแถวที่ไม่มีข้อความ (ไม่มีอะไรให้ AI อ่าน) */
@@ -42,7 +45,7 @@ export const CLASSIFY_MIN_CONF = 0.6
 export function mergeClassify(results, { minConf = CLASSIFY_MIN_CONF } = {}) {
   const map = new Map()
   let unsure = 0
-  for (const r of results || []) {
+  for (const r of asList(results)) {
     if (r?.category && (r.confidence ?? 0) >= minConf) map.set(String(r.id), r)
     else unsure++
   }
@@ -64,7 +67,7 @@ const esc = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/
 
 /** ผลแปล → บรรทัดโค้ดสำหรับวางใน src/i18n/en.js (คนตรวจก่อนวาง · ห้ามเขียนไฟล์เอง) */
 export function enLines(results) {
-  return (results || []).filter(r => r?.th && r?.en).map(r => `  '${esc(r.th)}': '${esc(r.en)}',`).join('\n')
+  return asList(results).filter(r => r?.th && r?.en).map(r => `  '${esc(r.th)}': '${esc(r.en)}',`).join('\n')
 }
 
 /* ── ⑤ ป้ายที่อาจซ้ำ ───────────────────────────────────────────────────── */

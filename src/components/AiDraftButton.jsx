@@ -28,6 +28,7 @@ export default function AiDraftButton({ task, getInput, onResult, label = 'AI �
     setErr('');
     const r = await aiAssist(task, getInput());
     if (!r.ok) { setErr(r.error); return; }
+    if (r.result == null || typeof r.result !== 'object') { setErr(tr('AI ไม่ได้ตอบผลกลับมา — ลองใหม่')); return; }   // ห้ามเงียบ
     onResult(r.result);
   };
 

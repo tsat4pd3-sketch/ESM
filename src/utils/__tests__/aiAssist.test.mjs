@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  AI_TASKS, classifyBatches, mergeClassify, translateQueue, enLines, duplicateInput, fillEmptyWhys, aiErrorText,
+  AI_TASKS, asList, classifyBatches, mergeClassify, translateQueue, enLines, duplicateInput, fillEmptyWhys, aiErrorText,
 } from '../aiAssist.js'
 
 const EDGE = readFileSync(new URL('../../../supabase/functions/ai-assist/index.ts', import.meta.url), 'utf8')
@@ -54,6 +54,13 @@ test('duplicateInput: ตัดซ้ำ/ว่าง', () => {
 test('fillEmptyWhys: ห้ามทับช่องที่คนเขียนแล้ว', () => {
   assert.deepEqual(fillEmptyWhys(['คนเขียน', '', ''], ['a1', 'a2', 'a3']), ['คนเขียน', 'a2', 'a3'])
   assert.deepEqual(fillEmptyWhys([], ['a1', 'a2']), ['a1', 'a2'])
+})
+
+test('ผลผิดรูปจาก AI ต้องไม่ทำให้พัง (16/12)', () => {
+  assert.deepEqual(asList({ results: [] }), [])
+  assert.deepEqual(asList(null), [])
+  assert.equal(mergeClassify({ results: [] }).map.size, 0)
+  assert.equal(enLines({ x: 1 }), '')
 })
 
 test('aiErrorText: แปลข้อความที่พบบ่อย', () => {
