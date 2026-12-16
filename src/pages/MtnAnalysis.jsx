@@ -409,8 +409,10 @@ export default function MtnAnalysis() {
   /* ✅ คนติ๊กรับหมวดที่ AI เดา → บันทึกลง `mtn_orders.problem_group` (16/12 · user "แนะนำและทำอะไรต่อได้")
      · เฉพาะใบ MO (รายการ downtime ไม่มีช่องหมวด = โชว์อย่างเดียว) · ทีมที่แก้ไม่ได้ = ข้าม + บอกจำนวน
      · เขียนผ่าน `runClassifyApply` = จดประวัติก่อน ย้อนได้ที่ /ai-assist · แก้เฉพาะใบที่ค่ายังเป็นค่าเดิม */
+  /* ข้อความในรายการติ๊กรับ = ช่องดิบของใบ ตัดซ้ำ (ใบจริงมักกรอกสาเหตุ/หมายเหตุซ้ำกัน · ไม่เอาป้าย "ไม่ระบุอาการ" ที่จอเติมเอง) */
   const aiApplyOf = useCallback(r => (r.from === 'mo'
-    ? { title: r.label, text: `${r.symptom || ''} ${r.causeText || ''}`.trim() } : null), []);
+    ? { title: r.label, text: [...new Set([r.raw?.problem_characteristic, r.raw?.report_note, r.raw?.root_cause, r.raw?.cause_other]
+      .map(x => String(x || '').trim()).filter(Boolean))].join(' · ') } : null), []);
   /* ตัวตนคนกดอ่านผ่าน ref — deps ของ callback ที่เขียน DB ห้ามมี array (กฎเขียน DB ข้อ 9) */
   const aiWho = useRef({});
   aiWho.current = { userTeams: teamsForUser(userMtnTeams, sections), role, allUnits, fullName };
