@@ -123,10 +123,10 @@ export function planMerge(regKey, keep, merged, data, canTeam = () => true) {
   return out
 }
 
-/** ข้อความยืนยันก่อนรวม (บอกครบ: รวมอะไร · กี่แถว · กระทบอะไร) */
-export function mergeConfirmText(regLabel, keep, merged, plan) {
+/** ข้อความยืนยันก่อนรวม (บอกครบ: รวมอะไร · กี่แถว · กระทบอะไร) · `teamName` = คีย์ทีม → ชื่อทีม (`deptNameOf`) */
+export function mergeConfirmText(regLabel, keep, merged, plan, { teamName = t => t } = {}) {
   const teams = Object.entries(plan.counts.teams || {}).sort((a, b) => b[1] - a[1])
-    .map(([t, n]) => `   · ${t || 'ไม่ระบุทีม'} ${n} ใบ`).join('\n')
+    .map(([t, n]) => `   · ${t ? (teamName(t) || t) : 'ไม่ระบุทีม'} ${n} ใบ`).join('\n')
   return [
     `รวมป้ายใน "${regLabel}"`,
     `เก็บ: "${keep}"`,

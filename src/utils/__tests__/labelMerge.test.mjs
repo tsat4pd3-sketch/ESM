@@ -56,6 +56,8 @@ test('ข้อความยืนยันบอกครบ: เก็บอ
   const p = planMerge('mtn_char', 'A', ['B'], { regRows: [char('k', 'A'), char('d', 'B')], orders: [{ id: 'o', mtn_dept: 'maintenance', problem_characteristic: 'B' }] })
   const t = mergeConfirmText('ลักษณะปัญหา', 'A', ['B'], p)
   for (const s of ['"A"', '"B"', '1 ใบ', 'maintenance', 'ย้อนกลับได้']) assert.ok(t.includes(s), s)
+  const t2 = mergeConfirmText('ลักษณะปัญหา', 'A', ['B'], p, { teamName: k => (k === 'maintenance' ? 'ทีม MTN' : k) })
+  assert.ok(t2.includes('ทีม MTN 1 ใบ') && !t2.includes('maintenance'), 'ต้องโชว์ชื่อทีม ไม่ใช่คีย์')
 })
 
 test('บันทึกหมวดจาก AI: จัดก้อนตาม (ค่าเดิม→หมวด) · ค่าเดิม null แยกจาก "" · ทีมที่แก้ไม่ได้ข้าม', () => {
