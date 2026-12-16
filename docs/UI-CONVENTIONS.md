@@ -3943,3 +3943,9 @@ user: *"ไม่อยากให้มีสต็อกชิ้นงาน
 2. ผล AI ที่โชว์บนจอต้องติดป้าย `AI_BADGE` / `🤖 AI เดา` ให้แยกจากข้อมูลที่คนกรอก · กรอบเส้นประ `var(--accent)`
 3. ผลห้ามเข้าฐานเอง — คนกด "ใช้ข้อความนี้" (ช่องมีข้อความ = `askConfirm` ก่อนทับ) หรือเติมเฉพาะช่องว่าง แล้วยังต้องกดบันทึกของฟอร์ม
 📄 `docs/modules/ai-assist.md`
+
+## 6.60 👁 ช่องรหัสผ่าน = `<PasswordInput>` (2026-12-16 · ผลตรวจ 28 pattern · ต้นแบบ `/login`)
+1. ทุกช่องรหัสผ่านใช้ `<PasswordInput>` (`src/components/PasswordInput.jsx`) — ห้าม `<input type="password">` ดิบ ห้ามวาดปุ่มตาเองในหน้า (ด่าน `password-input-shared`)
+2. ปุ่มตาเป็น `type="button"` (กดแล้วไม่ submit ฟอร์ม) · มี `aria-label` แสดง/ซ่อน + `aria-pressed` · ช่อง disabled = ปุ่ม disabled ตาม
+3. ช่องที่ต้องเปิดพร้อมกัน (รหัสใหม่ + ยืนยัน) ส่ง `shown`/`onShownChange` ตัวเดียวกัน · ไม่ส่ง = แต่ละช่องคุมเอง
+4. ตาของ Edge (`::-ms-reveal`) ถูกซ่อนในช่องของเรา — ของ Edge โผล่แค่ตอนพิมพ์ + ไม่มีใน Chrome/จอ TV · พื้นที่กด 32px (มือถือ 40px) · prop อื่นส่งเข้า `<input>` ตรง (`autoComplete` ต้องใส่: `current-password` / `new-password`)

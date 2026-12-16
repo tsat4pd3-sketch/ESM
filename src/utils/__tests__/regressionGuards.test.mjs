@@ -14684,3 +14684,24 @@ test('⏳ busy-render-children — BusyButton รองรับ children ฟั
   const lc = readFileSync(join(ROOT, 'src/pages/activitySmf/lineCalendarSetting.jsx'), 'utf8');
   assert.match(lc, /<BusyButton bare key=\{d\} onClick=\{\(\) => toggle\(d\)\}/, '\n❌ ช่องวันปฏิทินไลน์ต้องเป็น BusyButton\n');
 });
+
+/* ═══ 👁 password-input-shared — ช่องรหัสผ่านทุกช่องใช้ <PasswordInput> (2026-12-16 · UI-CONVENTIONS §6.60) ═══
+   เดิม Login ไม่มีปุ่มแสดงรหัส (พึ่งตาของ Edge ที่หายตอนคลิกออก · Chrome/TV ไม่มี) · ChangePasswordModal วาดปุ่มเอง */
+test('👁 password-input-shared — ห้าม <input type="password"> ดิบนอก PasswordInput', () => {
+  const ALLOW = new Map([
+    ['src/pages/AddUser.jsx', 'session อื่นจองไฟล์อยู่ (12/16) — ปลดจองแล้วเปลี่ยนเป็น PasswordInput'],
+    ['src/pages/NotificationConfig.jsx', 'ช่อง token บอท ไม่ใช่รหัสผู้ใช้ + session อื่นจองไฟล์อยู่ (12/16)'],
+  ]);
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (rel === 'src/components/PasswordInput.jsx' || rel.includes('__tests__') || ALLOW.has(rel)) continue;
+    if (/type=["'{]\s*['"]?password/.test(readFileSync(f, 'utf8'))) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ ช่องรหัสผ่านดิบ — ใช้ <PasswordInput> (src/components/PasswordInput.jsx · UI §6.60):\n  ${bad.join('\n  ')}\n`);
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
+  assert.match(css, /\.pw-wrap > input::-ms-reveal/, '\n❌ ต้องซ่อนตาของ Edge ในช่องของเรา (ไม่งั้นมี 2 ตา)\n');
+  const pi = readFileSync(join(ROOT, 'src/components/PasswordInput.jsx'), 'utf8');
+  assert.match(pi, /type="button"/, '\n❌ ปุ่มตาต้อง type="button" (ไม่งั้นกดแล้ว submit ฟอร์ม login)\n');
+  assert.match(pi, /aria-pressed=\{shown\}/, '\n❌ ปุ่มตาต้องบอกสถานะ aria-pressed\n');
+});
