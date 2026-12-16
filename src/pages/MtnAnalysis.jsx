@@ -7,7 +7,7 @@ import { allOf } from '../utils/filterLabels';
 import ParetoAbcChart from '../components/ParetoAbcChart';
 import { splitUnclassified, unclassifiedNote } from '../utils/unclassified';
 import { buildCategoryIndex, fillCategories } from '../utils/autoCategory';
-import { deptNameOf, visibleToTeam } from '../utils/mtnTeams';
+import { deptNameOf, visibleToTeam, teamsForUser, canWriteTeam } from '../utils/mtnTeams';
 import MtnKpiPanel from '../components/MtnKpiPanel';
 import useTabParam from '../utils/useTabParam';
 import useProductionLines from '../utils/useProductionLines';
@@ -29,7 +29,10 @@ import NoticeBar from '../components/NoticeBar';
 import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 import { tr as trI18n } from '../utils/i18n';
 import TabBar from '../components/TabBar';
-import AiClassifyBar from '../components/AiClassifyBar';   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (โชว์อย่างเดียว · 15/12)   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import AiClassifyBar from '../components/AiClassifyBar';   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (15/12 · คนติ๊กรับแล้วบันทึกลงใบ MO ได้ 16/12)
+import { planClassifyApply } from '../utils/labelMerge';
+import { runClassifyApply } from '../lib/labelMerge';
+import { askConfirm } from '../utils/askConfirm';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
 /* ══ 🔍 วิเคราะห์ปัญหา (ซ่อมบำรุง) — QC 7 Tools แยกตามชนิดสินทรัพย์ ══════════  2026-09-22
 
@@ -121,7 +124,7 @@ const MAIN_TABS = [
 ];
 
 export default function MtnAnalysis() {
-  const { role, lineId, sections, scopeIdx } = useContext(UserContext);
+  const { role, lineId, sections, scopeIdx, mtnTeams: userMtnTeams, allUnits, fullName } = useContext(UserContext);
   const navigate = useNavigate();
   const [tab, setTab] = useTabParam(MAIN_TABS.map(t => t.key), 'kpi');
   // ⚠️ ชนิดสินทรัพย์ใช้ `?asset=` — แท็บซ้อนแท็บห้ามใช้ `?tab=` ซ้ำ (UI-CONVENTIONS §6.8)
@@ -398,11 +401,35 @@ export default function MtnAnalysis() {
     () => splitUnclassified(rows, { labelOf: r => r.group, textOf: r => r.causeText }),
     [rows],
   );
-  /* 🤖 ผล AI เดาหมวด (ใบ "อื่นๆ/ไม่ระบุ" ที่มีข้อความ) — อยู่ในจอนี้อย่างเดียว ไม่เขียนฐาน · ชุดข้อมูลเปลี่ยน = ล้าง */
+  /* 🤖 ผล AI เดาหมวด (ใบ "อื่นๆ/ไม่ระบุ" ที่มีข้อความ) — อยู่ในจอนี้จนกว่าคนติ๊กรับแล้วบันทึก (aiApply ด้านล่าง) · ชุดข้อมูลเปลี่ยน = ล้าง */
   const [aiCls, setAiCls] = useState(null);
   useEffect(() => { setAiCls(null); }, [paretoSplit]);
   const aiKeyOf = useCallback(r => `${r.from}:${r.id}`, []);
   const aiCategories = useMemo(() => [...new Set(paretoSplit.ok.map(r => r.group).filter(Boolean))], [paretoSplit]);
+  /* ✅ คนติ๊กรับหมวดที่ AI เดา → บันทึกลง `mtn_orders.problem_group` (16/12 · user "แนะนำและทำอะไรต่อได้")
+     · เฉพาะใบ MO (รายการ downtime ไม่มีช่องหมวด = โชว์อย่างเดียว) · ทีมที่แก้ไม่ได้ = ข้าม + บอกจำนวน
+     · เขียนผ่าน `runClassifyApply` = จดประวัติก่อน ย้อนได้ที่ /ai-assist · แก้เฉพาะใบที่ค่ายังเป็นค่าเดิม */
+  const aiApplyOf = useCallback(r => (r.from === 'mo'
+    ? { title: r.label, text: `${r.symptom || ''} ${r.causeText || ''}`.trim() } : null), []);
+  /* ตัวตนคนกดอ่านผ่าน ref — deps ของ callback ที่เขียน DB ห้ามมี array (กฎเขียน DB ข้อ 9) */
+  const aiWho = useRef({});
+  aiWho.current = { userTeams: teamsForUser(userMtnTeams, sections), role, allUnits, fullName };
+  const aiApply = useCallback(async (items) => {
+    const { userTeams, role, allUnits, fullName } = aiWho.current;
+    const plan = planClassifyApply(items.map(x => ({ id: x.row.id, from: x.row.raw?.problem_group ?? null, to: x.category, team: x.row.raw?.mtn_dept })),
+      t => canWriteTeam(userTeams, t, { role, allUnits }).ok);
+    if (!plan.count) { toast.error(trI18n('ไม่มีใบที่คุณบันทึกได้ — ใบที่เลือกเป็นของทีมช่างอื่นทั้งหมด')); return; }
+    const byCat = plan.orderChanges.reduce((m, c) => { m[c.to] = (m[c.to] || 0) + c.ids.length; return m; }, {});
+    const okGo = await askConfirm(`${trI18n('บันทึกหมวดปัญหาลงใบแจ้งซ่อม')} ${plan.count} ${trI18n('ใบ')} ${trI18n('ในนาม')} ${fullName || '—'}\n`
+      + Object.entries(byCat).map(([c, n]) => `   · ${c} ${n} ${trI18n('ใบ')}`).join('\n')
+      + (plan.locked.length ? `\n\n⚠️ ${trI18n('ข้าม')} ${plan.locked.length} ${trI18n('ใบของทีมช่างอื่นที่คุณแก้ไม่ได้')}` : '')
+      + `\n\n${trI18n('ใบเหล่านี้จะไม่อยู่ในกอง "อื่นๆ/ไม่ระบุ" อีก · ย้อนได้ที่ /ai-assist › ป้ายทะเบียนที่อาจซ้ำ › ประวัติ')}`);
+    if (!okGo) return;
+    const out = await runClassifyApply(plan, { name: fullName || null });
+    if (out.ok) toast.success(`${trI18n('บันทึกหมวดลงใบแล้ว')} ${out.done} ${trI18n('ใบ')}`);
+    else toast.error(`${trI18n('บันทึกหมวดไม่ครบ')} (${out.done || 0}/${plan.count}): ${out.error || ''}`);
+    load();
+  }, [load]);
   const paretoRecords = useMemo(() => [...paretoSplit.ok, ...paretoSplit.vagueWithText, ...paretoSplit.blank]
     .map(r => {
       const ai = aiCls?.map.get(`${r.from}:${r.id}`);
@@ -557,7 +584,7 @@ export default function MtnAnalysis() {
                 </div>
               )}
               <AiClassifyBar rows={paretoSplit.vagueWithText} keyOf={aiKeyOf} textOf={r => `${r.symptom || ''} ${r.causeText || ''}`}
-                categories={aiCategories} result={aiCls} onResult={setAiCls} />
+                categories={aiCategories} result={aiCls} onResult={setAiCls} applyOf={aiApplyOf} onApply={aiApply} />
               <ParetoAbcChart
                 title={`② ${trI18n("พาเรโต — ปัญหาไหนกินสัดส่วนมากที่สุด")} (${unit})`}
                 records={paretoRecords} dims={PARETO_DIMS} unit={unit}
