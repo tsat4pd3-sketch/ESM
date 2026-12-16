@@ -558,6 +558,7 @@ export default function QaCheckSheet({ canRecord }) {
     }
     setBusy(false);
     loadSheet(); loadRecent();
+    return true;   // ⏳ ผู้เรียก (QaPieceStepper) ปิดแผง/ล้างฟอร์มเมื่อสำเร็จเท่านั้น — ทางล้มทุกทางคืน undefined (UI §6.58)
   }, [canRecord, seq, ensureSheet, items, resById, fullName, pieces, actions, workDate, shiftLabel, part, sheetStage, linkFme, loadSheet, loadRecent, minPieces]);
 
   const saveAction = useCallback(async (a) => {
@@ -599,6 +600,7 @@ export default function QaCheckSheet({ canRecord }) {
     setBusy(false);
     toast.success(`${tr("บันทึก action แล้ว — QA ตรวจต่อรอบที่")} ${roundNo + 1}`);
     loadSheet();
+    return true;   // ⏳ ล้มทุกทางคืน undefined ⇒ ฟอร์ม action ไม่ถูกล้าง (เดิมล้างทิ้งแม้บันทึกไม่สำเร็จ)
   }, [canAction, seq, sheet, pieces, workDate, shiftLabel, part, fullName, loadSheet]);
 
   /* NG → เปิด NCR ผูกกลับมาที่แถวผล (ไม่ต้องพิมพ์ซ้ำ) */

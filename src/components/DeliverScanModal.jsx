@@ -20,6 +20,7 @@ import { sapPendingFields } from '../utils/sapPending';
 import { pointsForRequest, pointLabel, checkDeliveryPoint, buildDeliverPayload, validateDeliverPayload, overrideReasonOk, OVERRIDE_REASONS } from '../utils/replenishGate';
 
 import { tr } from '../utils/i18n';
+import BusyButton from './BusyButton';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
 const btn = (bg, color, border = 'transparent', disabled = false) => ({
   padding: '9px 16px', borderRadius: 8, border: `1px solid ${border}`, background: bg, color,
@@ -65,15 +66,15 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
     const payload = buildDeliverPayload({ gate: 'scanned', point: result.point });
     const bad = validateDeliverPayload(payload);
     if (bad) { setResult({ ...result, status: 'unknown', block: true, message: bad }); return; }
-    onConfirm?.({ ...payload, ...sap.fields }, null);
+    return onConfirm?.({ ...payload, ...sap.fields }, null);   // ⏳ คืน Promise ให้ BusyButton (UI §6.58)
   };
-  const confirmNoPoint = () => { if (!sap.error) onConfirm?.({ ...buildDeliverPayload({ gate: 'no_point' }), ...sap.fields }, null); };
+  const confirmNoPoint = () => { if (!sap.error) return onConfirm?.({ ...buildDeliverPayload({ gate: 'no_point' }), ...sap.fields }, null); };
   const confirmOverride = () => {
     if (!canOverride || !overrideReasonOk(reasonKey, reasonNote) || sap.error) return;
     const payload = buildDeliverPayload({ gate: 'override', point: result?.point || null, reasonKey, reasonNote, overrideBy: fullName });
     const bad = validateDeliverPayload(payload);
     if (bad) return;
-    onConfirm?.({ ...payload, ...sap.fields }, { outcome: 'override', status_code: result?.status || null, scanned_raw: result?.actual || null,
+    return onConfirm?.({ ...payload, ...sap.fields }, { outcome: 'override', status_code: result?.status || null, scanned_raw: result?.actual || null,
       expected: serving.map(pointLabel).join(' / '), actual: result?.actual || null, reason: payload.delivered_override_reason });
   };
 
@@ -129,7 +130,7 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
                 <button onClick={onClose} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('ยกเลิก')}</button>
-                <button onClick={confirmNoPoint} disabled={busy} style={{ ...btn('#f59e0b', '#1a1200', 'transparent', busy), flex: isMobile ? '1 1 auto' : undefined }}>{busy ? '…' : tr('🚚 ส่งแล้ว (ตรวจจุดไม่ได้)')}</button>
+                <BusyButton bare onClick={confirmNoPoint} busy={busy} style={{ ...btn('#f59e0b', '#1a1200', 'transparent', busy), flex: isMobile ? '1 1 auto' : undefined }}>{tr('🚚 ส่งแล้ว (ตรวจจุดไม่ได้)')}</BusyButton>
               </div>
             </div>
           ) : (
@@ -160,9 +161,9 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
                   {!isMobile && <div style={{ flex: 1 }} />}
                   <button onClick={onClose} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('ยกเลิก')}</button>
                   {/* ปุ่มยืนยัน disabled จนกว่าจะสแกนผ่าน — ไม่ใช่เตือนทีหลัง */}
-                  <button onClick={confirmScanned} disabled={!ok || busy} style={{ ...btn(ok ? '#22c55e' : 'var(--bg3)', ok ? '#04140a' : 'var(--muted)', 'transparent', !ok || busy), flex: isMobile ? '1 1 auto' : undefined }}>
-                    {busy ? '…' : tr('🚚 ยืนยันส่งแล้ว')}
-                  </button>
+                  <BusyButton bare onClick={confirmScanned} disabled={!ok || busy} style={{ ...btn(ok ? '#22c55e' : 'var(--bg3)', ok ? '#04140a' : 'var(--muted)', 'transparent', !ok || busy), flex: isMobile ? '1 1 auto' : undefined }}>
+                    {tr('🚚 ยืนยันส่งแล้ว')}
+                  </BusyButton>
                 </div>
               )}
 
@@ -189,10 +190,10 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
                         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>{tr('ผู้ปลด:')} {fullName || '—'}</div>
                         <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-end' }}>
                           <button onClick={() => setOverriding(false)} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('กลับไปสแกน')}</button>
-                          <button onClick={confirmOverride} disabled={busy || !overrideReasonOk(reasonKey, reasonNote)}
+                          <BusyButton bare onClick={confirmOverride} disabled={busy || !overrideReasonOk(reasonKey, reasonNote)}
                             style={btn('#ef4444', '#fff', 'transparent', busy || !overrideReasonOk(reasonKey, reasonNote))}>
-                            {busy ? '…' : tr('🔓 ปลดบล็อก + ส่งแล้ว')}
-                          </button>
+                            {tr('🔓 ปลดบล็อก + ส่งแล้ว')}
+                          </BusyButton>
                         </div>
                       </div>
                     )

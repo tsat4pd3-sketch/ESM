@@ -14633,8 +14633,6 @@ test('⏳ busy-label-legacy-global — ป้าย {saving ? "..." } แบบ�
     'src/pages/WiBuilder.jsx', 'src/components/SpinAnnotator.jsx', 'src/components/ImportKit.jsx',
     // ปุ่มพิมพ์ที่มีตัวกันของตัวเอง
     'src/components/ScanSheetPanel.jsx',
-    // handler sync ส่งต่อหน้าแม่ (ย้าย = ต้องเปลี่ยนสัญญากับหน้าแม่ · งานแยก)
-    'src/components/DeliverScanModal.jsx',
     // session อื่นจองไฟล์อยู่ (15/12) — ย้ายเมื่อปิดจอง
     'src/pages/MachineDatabase.jsx', 'src/pages/groupAdmin/GroupTemplates.jsx', 'src/pages/PlannerSales.jsx',
     'src/pages/GroupAdmin.jsx', 'src/components/ObeyaSqdcmBoard.jsx', 'src/pages/Transport.jsx',
@@ -14652,4 +14650,20 @@ test('⏳ busy-label-legacy-global — ป้าย {saving ? "..." } แบบ�
   };
   walk('src/pages'); walk('src/components');
   assert.deepEqual(bad, [], `\n❌ ป้าย "กำลังทำ" เขียนเองในปุ่ม: ${bad.join(', ')}\n   ใช้ <BusyButton onClick={asyncFn} busy={saving} busyLabel=…> (หน้าตาเดิม = bare + style) — UI-CONVENTIONS §6.58\n   ไม่ใช่งานเขียน DB จริง (ปุ่มโหลดใหม่ ฯลฯ) = เติมใน ALLOW พร้อมเหตุผล\n`);
+});
+
+/* ═══ ⏳ busy-close-after-success — แผงปิด/ฟอร์มล้าง เมื่อบันทึกสำเร็จเท่านั้น (2026-12-16 · UI-CONVENTIONS §6.58 ข้อ 10) ═══
+   เดิม QaPieceStepper เรียก onSavePiece/onSaveAction แบบไม่รอ แล้วปิดแผง disposition / ล้างฟอร์ม action ทันที
+   ⇒ บันทึกล้ม = remark/ข้อความที่พิมพ์หายไปด้วย · DeliverScanModal ไม่คืน Promise ⇒ ปุ่มปลดล็อกทันที */
+test('⏳ busy-close-after-success — QaPieceStepper/DeliverScanModal รอผลบันทึกก่อนปิด', () => {
+  const st = readFileSync(join(ROOT, 'src/components/QaPieceStepper.jsx'), 'utf8');
+  assert.match(st, /if \(await onSavePiece\([^\n]*\)\) setDispo\(null\)/, '\n❌ แผง disposition ต้องปิดหลัง onSavePiece สำเร็จเท่านั้น\n');
+  assert.match(st, /if \(await onSaveAction\(/, '\n❌ ฟอร์ม action ต้องล้างหลัง onSaveAction สำเร็จเท่านั้น\n');
+  assert.match(st, /return onSavePiece\(payload\)/, '\n❌ submitPiece ต้องคืน Promise ของ onSavePiece\n');
+  const qs = readFileSync(join(ROOT, 'src/components/QaCheckSheet.jsx'), 'utf8');
+  assert.equal((qs.match(/loadSheet\(\);(?: loadRecent\(\);)?\n\s+return true;/g) || []).length, 2,
+    '\n❌ savePiece/saveAction ต้องคืน true ตอนสำเร็จ (ผู้เรียกใช้ตัดสินว่าจะปิดแผงไหม)\n');
+  const dm = readFileSync(join(ROOT, 'src/components/DeliverScanModal.jsx'), 'utf8');
+  assert.equal((dm.match(/return onConfirm\?\.\(/g) || []).length, 3, '\n❌ ทั้ง 3 ทางยืนยันส่งของต้อง return onConfirm(...)\n');
+  assert.doesNotMatch(dm, /\{busy \? '…'/, '\n❌ ป้าย … แบบเก่ากลับมา — ใช้ BusyButton\n');
 });

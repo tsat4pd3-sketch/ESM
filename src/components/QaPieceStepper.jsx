@@ -25,6 +25,7 @@ import { calcOf, calcFormula, qaCalcDraft } from '../utils/inspectCalc';
 import { tr, dateLocale } from '../utils/i18n';
 import { pointType, TYPE_ORDER } from '../utils/qaDataSheet';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const JUDGE = {
   ok: { label: 'ผ่าน', color: '#22c55e' },
   ng: { label: 'ไม่ผ่าน', color: '#ef4444' },
@@ -155,22 +156,24 @@ export default function QaPieceStepper({
       })),
     };
     if (result === 'fail') { setDispo({ disposition: 'rework', remark: '', payload }); return; }
-    onSavePiece(payload);
+    return onSavePiece(payload);
   };
 
-  const submitDispo = () => {
+  const submitDispo = async () => {
     if (!dispo.disposition) { toast.error(tr("เลือก disposition ของชิ้นที่ตก")); return; }
     if (!dispo.remark.trim()) { toast.error(tr("ต้อง remark ว่าจะทำอะไรกับชิ้นนี้ (ชิ้นที่ตกไม่ใช่ defect อัตโนมัติ แต่ต้องมีเหตุผลกำกับ)")); return; }
-    onSavePiece({ ...dispo.payload, disposition: dispo.disposition, remark: dispo.remark.trim() });
-    setDispo(null);
+    /* ⏳ ปิดแผง disposition เมื่อบันทึกสำเร็จเท่านั้น (เดิมปิดทันที ⇒ บันทึกล้ม = remark ที่พิมพ์หายไปด้วย) */
+    if (await onSavePiece({ ...dispo.payload, disposition: dispo.disposition, remark: dispo.remark.trim() })) setDispo(null);
   };
 
-  const submitAction = () => {
+  const submitAction = async () => {
     if (!canAction) { toast.error(tr("ไม่มีสิทธิ์บันทึก action (ต้องเปิดคีย์ qa:record_action ที่ /permissions)")); return; }
     if (!act.text.trim()) { toast.error(tr("บอกว่าแก้ไขอะไร — ใบตรวจต้องสืบย้อนได้ว่า alarm นี้ปิดด้วยอะไร")); return; }
     if (!act.by.trim()) { toast.error(tr("ระบุชื่อคนทำ action")); return; }
-    onSaveAction({ text: act.text.trim(), by: act.by.trim(), fourM: act.fourM ? { category: act.category } : null });
-    setAct(a => ({ ...a, text: '', fourM: false }));
+    /* ⏳ ล้างฟอร์มเมื่อบันทึกสำเร็จเท่านั้น (เดิมล้างทันที ⇒ บันทึกล้ม = ข้อความ action หาย) */
+    if (await onSaveAction({ text: act.text.trim(), by: act.by.trim(), fourM: act.fourM ? { category: act.category } : null })) {
+      setAct(a => ({ ...a, text: '', fourM: false }));
+    }
   };
 
   const state = seq?.state || 'inspecting';
@@ -238,7 +241,7 @@ export default function QaPieceStepper({
                 )}
               </label>
               <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button disabled={busy} onClick={submitAction} style={btn('#f59e0b', '#fff')}>{tr('บันทึก action แล้วให้ QA ตรวจต่อ')}</button>
+                <BusyButton bare busy={busy} onClick={submitAction} style={btn('#f59e0b', '#fff')}>{tr('บันทึก action แล้วให้ QA ตรวจต่อ')}</BusyButton>
                 <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
                   {tr("ใบ 4M เปิดเมื่อ action เป็นการเปลี่ยน คน/เครื่อง/วัตถุดิบ/วิธี — เข้าคิวอนุมัติหัวหน้า → QA ตามปกติ · rework ชิ้นเดียวไม่ต้องเปิด")}
                 </span>
@@ -333,10 +336,10 @@ export default function QaPieceStepper({
             </span>
             {/* 🔴 ตรวจไม่ครบ = บันทึกไม่ได้ แต่ปุ่มต้องกดได้เพื่อบอกเหตุ (19/11 · คำสั่ง user "กดบันทึกต้องแจ้งว่าบันทึกไม่ได้
                 ขาดข้อไหน และเด้งไปหาข้อนั้น") — เดิม disabled เงียบ ⇒ กดแล้วไม่มีอะไรเกิด · ด่านจริงอยู่ submitPiece */}
-            <button disabled={busy} onClick={submitPiece}
+            <BusyButton bare busy={busy} onClick={submitPiece}
               style={btn(result === 'fail' ? '#ef4444' : result ? 'var(--accent)' : 'var(--accent2)', result === 'fail' ? '#fff' : 'var(--accent-ink)', { fontWeight: 800 })}>
               {!result ? `${tr("ยังบันทึกไม่ได้ — ยังไม่ตรวจ")} ${missing.length} ${tr("จุด")}` : result === 'fail' ? `✕ ${tr("บันทึกชิ้นที่")} ${seq?.nextPiece} (${tr("ตก")}) →` : `✓ ${tr("บันทึกชิ้นที่")} ${seq?.nextPiece}`}
-            </button>
+            </BusyButton>
           </div>
         </>
       )}
@@ -370,7 +373,7 @@ export default function QaPieceStepper({
             )}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
               <button onClick={() => setDispo(null)} style={btn('var(--bg3)', 'var(--text2)')}>{tr('ยกเลิก')}</button>
-              <button disabled={busy} onClick={submitDispo} style={btn('#ef4444', '#fff', { fontWeight: 800 })}>{tr('บันทึกชิ้นที่')} {seq?.nextPiece} {tr('(ตก)')}</button>
+              <BusyButton bare busy={busy} onClick={submitDispo} style={btn('#ef4444', '#fff', { fontWeight: 800 })}>{tr('บันทึกชิ้นที่')} {seq?.nextPiece} {tr('(ตก)')}</BusyButton>
             </div>
           </div>
         </div>
