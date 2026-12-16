@@ -21,6 +21,8 @@ const muted = { fontSize: 11.5, color: 'var(--muted)' };
 const SERIES_COLORS = ['var(--accent2)', 'var(--blue)', 'var(--green)', 'var(--amber)', 'var(--blue-line)', 'var(--red)', 'var(--muted)'];
 const serColor = (s, i) => (s?.other || s?.vague ? 'var(--muted)' : SERIES_COLORS[i % (SERIES_COLORS.length - 1)]);
 const LEVEL = { good: 'var(--green)', bad: 'var(--red)' };
+/** ชื่อตัวชี้วัดที่มีหน่วยในวงเล็บอยู่แล้ว ("ยอดผลิต (ชิ้น)") ไม่ต่อหน่วยซ้ำ */
+const withUnit = (t, u) => (!u || String(t).includes(`(${u})`) ? t : `${t} (${u})`);
 const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** แถวที่ถูกกดบนกราฟ — recharts 3 ส่ง activeIndex/activeLabel (ไม่มี activePayload แบบ v2) */
@@ -81,7 +83,10 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
   /* สีแท่งเดี่ยว: ตั้งเป้า = เขียว/แดงตามเป้า · ไม่ตั้ง = สีหลัก · มีแท่งที่เลือก = ตัวอื่นจาง */
   const fillOf = (row) => (target != null ? (LEVEL[targetLevel(c, row.value)] || 'var(--muted)') : 'var(--accent)');
   const opOf = (row, base) => (selKey == null ? base : row.key === selKey ? 0.9 : 0.15);
-  const labelProps = { position: 'top', formatter: (v) => (v == null ? '' : fmt(v)), style: { fontSize: 11, fill: 'var(--text2)' } };
+  /* ป้ายค่าเหนือแท่ง — recharts ตัดบรรทัดตามความกว้างแท่ง ("2,408 ชิ้น" แตกเป็น 2 บรรทัด บรรทัดบนหลุดขอบ) ⇒ ช่องว่างไม่ตัดบรรทัด */
+  const nb = (t) => String(t).replace(/ /g, '\u00a0');
+  const labelProps = { position: 'top', formatter: (v) => (v == null ? '' : nb(fmt(v))), style: { fontSize: 11, fill: 'var(--text2)' } };
+  const MARGIN = c.labels ? { ...CHART_MARGIN, top: 20 } : CHART_MARGIN;   // ที่ว่างให้ป้ายของแท่งสูงสุด
 
   if (c.chart === 'gauge') {
     const max = gaugeMaxOf(c);
@@ -131,7 +136,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
           <ScatterChart margin={CHART_MARGIN}>
             <CartesianGrid stroke="var(--border)" />
             <XAxis type="number" dataKey="value" name={title} tick={axisTick()} tickFormatter={fmtAxis} domain={['auto', 'auto']}
-              label={{ value: title, position: 'insideBottom', offset: -2, fill: 'var(--muted)', fontSize: 11 }} height={36} />
+              label={{ value: title, position: 'insideBottom', offset: 6, fill: 'var(--muted)', fontSize: 11 }} height={46} />
             <YAxis type="number" dataKey="value2" name={title2} width="auto" tick={axisTick()} tickFormatter={fmtAxis} domain={['auto', 'auto']} />
             <Tooltip {...tooltipProps()} cursor={{ strokeDasharray: '3 3' }}
               content={({ payload }) => {
@@ -197,7 +202,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
     const stacked = kind === 'bar' ? (r.kind === 'sum' && c.stack !== 'group') : kind === 'area' && r.kind === 'sum';
     return (
       <ResponsiveContainer width="100%" height={h + 20}>
-        <ChartOf data={rows} margin={CHART_MARGIN} {...click}>
+        <ChartOf data={rows} margin={MARGIN} {...click}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
           {xAxis(false)}
           <YAxis width="auto" tick={axisTick()} tickLine={false} axisLine={false} tickFormatter={fmtAxis} domain={dom(yLo, yHi, pct)} allowDataOverflow={yLo != null || yHi != null} />
@@ -226,7 +231,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
   const yW = two ? alignedYWidth(rows.flatMap(x => [x.value, x.value2]).filter(v => v != null).map(v => fmtAxis(Math.ceil(Math.abs(v)) * Math.sign(v)))) : 'auto';
   const one = (dataKey, f, isPct, hideX, lo, hi, withTarget, color) => (
     <ResponsiveContainer width="100%" height={two ? (hideX ? 150 : h - 40) : h}>
-      <ChartOf data={rows} margin={CHART_MARGIN} {...click}>
+      <ChartOf data={rows} margin={MARGIN} {...click}>
         <CartesianGrid stroke="var(--border)" vertical={false} />
         {xAxis(hideX)}
         <YAxis width={yW} tick={axisTick()} tickLine={false} axisLine={false} tickFormatter={fmtAxis} domain={dom(lo, hi, isPct)} allowDataOverflow={lo != null || hi != null} />
@@ -234,11 +239,11 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
         {withTarget ? refT(f) : null}
         {kind === 'line' ? (
           <Line {...chartAnim()} dataKey={dataKey} stroke={color} strokeWidth={2} dot={{ r: 3 }} connectNulls={false}>
-            {c.labels ? <LabelList dataKey={dataKey} {...labelProps} formatter={(v) => (v == null ? '' : f(v))} /> : null}
+            {c.labels ? <LabelList dataKey={dataKey} {...labelProps} formatter={(v) => (v == null ? '' : nb(f(v)))} /> : null}
           </Line>
         ) : kind === 'area' ? (
           <Area {...chartAnim()} dataKey={dataKey} stroke={color} fill={color} fillOpacity={0.2} connectNulls={false}>
-            {c.labels ? <LabelList dataKey={dataKey} {...labelProps} formatter={(v) => (v == null ? '' : f(v))} /> : null}
+            {c.labels ? <LabelList dataKey={dataKey} {...labelProps} formatter={(v) => (v == null ? '' : nb(f(v)))} /> : null}
           </Area>
         ) : (
           <Bar {...chartAnim()} dataKey={dataKey} fill={CELL_BAR_FILL} radius={[3, 3, 0, 0]} maxBarSize={40}>
@@ -246,7 +251,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
               const col = withTarget ? fillOf(x) : color;
               return <Cell key={x.key || '_'} fill={col} fillOpacity={opOf(x, 0.4)} stroke={col} />;
             })}
-            {c.labels ? <LabelList dataKey={dataKey} {...labelProps} formatter={(v) => (v == null ? '' : f(v))} /> : null}
+            {c.labels ? <LabelList dataKey={dataKey} {...labelProps} formatter={(v) => (v == null ? '' : nb(f(v)))} /> : null}
           </Bar>
         )}
       </ChartOf>
@@ -255,9 +260,9 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
   if (!two) return one('value', fmt, pct, false, yLo, yHi, true, 'var(--accent)');
   return (
     <div>
-      <div style={{ ...muted, fontWeight: 700 }}>{title}{unit ? ` (${unit})` : ''}</div>
+      <div style={{ ...muted, fontWeight: 700 }}>{withUnit(title, unit)}</div>
       {one('value', fmt, pct, true, yLo, yHi, true, 'var(--accent)')}
-      <div style={{ ...muted, fontWeight: 700, marginTop: 4 }}>{title2}{r.unit2 ? ` (${tr(r.unit2)})` : ''}</div>
+      <div style={{ ...muted, fontWeight: 700, marginTop: 4 }}>{withUnit(title2, r.unit2 ? tr(r.unit2) : '')}</div>
       {one('value2', fmt2, r.unit2 === '%', false, null, null, false, 'var(--blue)')}
     </div>
   );

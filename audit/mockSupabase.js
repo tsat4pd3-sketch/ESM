@@ -1559,6 +1559,10 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
         sensor_daily: [0, 1, 2, 3].flatMap(d => ['HDF01-MD1-TXTA221', 'HDF01-MD3-TXTA221'].map((p, j) => ({ source_id: 'src-1', kind_key: 'temp', point: p, day: iso(d).slice(0, 10), n: 1440, v_sum: 1440 * (37 + d + j), v_min: 33 + d, v_max: 44 + d }))),
         integration_kinds: [{ key: 'temp', label: 'อุณหภูมิ', icon: '🌡️', unit: '°C', help: '', is_builtin: false, sort_order: 20 },
           { key: 'vibration', label: 'Vibration', icon: '📳', unit: null, help: '', is_builtin: false, sort_order: 21 }],
+        /* 📊 15/12 เฟส A: ไลน์ของกะตัวอย่างต้องอยู่ในทะเบียนไลน์ (มีส่วนงาน) — ไม่งั้นตัวกรองหน้า/มิติส่วนงาน/เจาะลง ส่วนงาน→ไลน์ ไม่เคยถูกรัน
+           (PD3-03 อยู่ PD2 = ได้ 2 ส่วนงานให้กรอง/เจาะ) */
+        production_lines: ['PD3-01', 'PD3-02', 'PD3-03'].map((name, i) => ({ id: 901 + i, name, parent_line_name: null, section: i < 2 ? 'PD3' : 'PD2', is_active: true, cost_center: null,
+          flow_mode: null, parallel_stations: null, line_type: null, unit_kind: 'production', std_day_shift: null, std_night_shift: null })),
         production_sessions: Array.from({ length: 18 }, (_, i) => ({ id: `ps-${i}`, work_date: iso(i % 9).slice(0, 10), line_name: ['PD3-01', 'PD3-02', 'PD3-03'][i % 3], shift: i % 2 ? 'night' : 'day',
           status: i === 17 ? 'open' : 'closed', shift_min: 480, oee: i === 17 ? null : 55 + (i % 5) * 6, oee_a: i === 17 ? null : 82 + (i % 4), oee_p: i === 17 ? null : 80 + (i % 6), oee_q: i === 17 ? null : 95 + (i % 3),
           actual_qty: 400 + i * 10, qty_ng: i % 4 })),
