@@ -14672,3 +14672,15 @@ test('⏳ busy-close-after-success — QaPieceStepper/DeliverScanModal รอผ
   assert.doesNotMatch(cd, /advance\(o\); setPopup\(null\)/, '\n❌ ปิด popup ทันทีหลังเรียก advance (ไม่รอผล) กลับมา\n');
   assert.match(cd, /return !reverted;\n  \};/, '\n❌ advance ต้องคืนผลว่าปิด popup ได้ไหม\n');
 });
+
+/* ═══ ⏳ busy-render-children — ปุ่มเลย์เอาต์ใช้ BusyButton แบบ children ฟังก์ชัน (2026-12-16 · UI-CONVENTIONS §6.58 ข้อ 11) ═══
+   เดิม 2 จุดนี้ถูกข้ามตอนกวาด เพราะ BusyButton ห่อเนื้อในด้วย <span> เดียว (เลย์เอาต์เพี้ยน) ⇒ ตอนนี้ BusyButton รองรับ (busy) => … */
+test('⏳ busy-render-children — BusyButton รองรับ children ฟังก์ชัน + ScanLanding/ปฏิทินไลน์ใช้แล้ว', () => {
+  const bb = readFileSync(join(ROOT, 'src/components/BusyButton.jsx'), 'utf8');
+  assert.match(bb, /typeof children === 'function' \? children\(on\)/, '\n❌ BusyButton ต้องรองรับ children เป็นฟังก์ชัน (busy) => …\n');
+  const sl = readFileSync(join(ROOT, 'src/pages/ScanLanding.jsx'), 'utf8');
+  assert.match(sl, /<BusyButton bare onClick=\{doCheckin\}/, '\n❌ ปุ่มเช็คชื่อ ScanLanding ต้องเป็น BusyButton (กันแตะเบิ้ล = เช็คชื่อซ้ำ)\n');
+  assert.doesNotMatch(sl, /linear-gradient\(var\(--\w+\)[0-9a-f]{2}/, '\n❌ alpha-hex ต่อท้าย var() = CSS ทิ้งทั้งบรรทัด — ใช้ var(--green-dim)\n');
+  const lc = readFileSync(join(ROOT, 'src/pages/activitySmf/lineCalendarSetting.jsx'), 'utf8');
+  assert.match(lc, /<BusyButton bare key=\{d\} onClick=\{\(\) => toggle\(d\)\}/, '\n❌ ช่องวันปฏิทินไลน์ต้องเป็น BusyButton\n');
+});

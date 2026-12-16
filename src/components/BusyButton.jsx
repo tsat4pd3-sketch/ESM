@@ -15,6 +15,8 @@ import useBusyAction from '../utils/useBusyAction';
    หน้าตา = `.pg-btn` (§6.35) · `variant` = 'primary' | 'danger' | undefined · `size="sm"` = แถวตาราง/การ์ด
    `bare` = คงหน้าตาเดิมของหน้า (ส่ง `style`/`className` เอง · ไม่ใส่ `.pg-btn`) — ใช้ตอนกวาดหน้าที่ปุ่มยังเป็นสไตล์ของหน้าเอง
    (ปุ่มสีใหญ่หน้างาน DailyReport ฯลฯ) ได้พฤติกรรมครบเหมือนกัน · ย้ายหน้าตาเป็น `.pg-btn` = งานแยก
+   children เป็นฟังก์ชัน `(busy) => …` = ปุ่มที่เนื้อในเป็นเลย์เอาต์ของตัวเอง (ไอคอน+ข้อความ 2 บรรทัด · ช่องปฏิทิน)
+   ⇒ ไม่ห่อ `<span>` และไม่วางวงหมุนให้ — หน้าวาง `<span className="busy-spin" />` เองตรงที่เหมาะ (16/12 · UI §6.58 ข้อ 11)
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 
 export default function BusyButton({
@@ -27,8 +29,10 @@ export default function BusyButton({
   return (
     <button type={type} className={cls} disabled={disabled || on} aria-busy={on || undefined}
       onClick={(e) => { run(e); }} {...rest}>
-      {on && <span className="busy-spin" aria-hidden="true" />}
-      <span>{on && busyLabel ? busyLabel : children}</span>
+      {typeof children === 'function' ? children(on) : (<>
+        {on && <span className="busy-spin" aria-hidden="true" />}
+        <span>{on && busyLabel ? busyLabel : children}</span>
+      </>)}
     </button>
   );
 }

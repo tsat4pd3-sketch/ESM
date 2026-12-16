@@ -449,22 +449,25 @@ export default function ScanLanding() {
                   ปุ่มโผล่ตามสิทธิ์จริง (กฎข้อ 2) · นอกขอบเขต = โชว์ปุ่มแต่กดแล้วบอกเหตุผล
                   **ไม่ซ่อน** — ซ่อนเฉยๆ คนยืนถือบัตรอยู่จะไม่รู้ว่าทำไมไม่มีปุ่ม */}
               {canCheckin && ckResult?.kind !== 'saved' && ckResult?.kind !== 'already' && (
-                <button type="button" onClick={doCheckin} disabled={ckResult === 'busy'}
+                <BusyButton bare onClick={doCheckin} busy={ckResult === 'busy'}
                   style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, padding: '10px 14px', width: '100%',
                     borderRadius: 10, border: '1px solid var(--green)', background: 'var(--bg2)',
-                    backgroundImage: 'linear-gradient(var(--green)14, var(--green)14)', color: 'var(--text)',
+                    backgroundImage: 'linear-gradient(var(--green-dim), var(--green-dim))', color: 'var(--text)',
                     textAlign: 'left', cursor: ckResult === 'busy' ? 'wait' : 'pointer', opacity: ckResult === 'busy' ? 0.6 : 1,
                     fontFamily: 'var(--font-body)' }}>
-                  <span style={{ fontSize: 22 }}><Icon glyph="🪪" size="1em" /></span>
+                  {(on) => (<>
+                  {/* ⏳ วงหมุนแทนที่ไอคอนบัตร (UI §6.58 ข้อ 11) — เลย์เอาต์ไอคอน+ข้อความ 2 บรรทัดคงเดิม */}
+                  <span style={{ fontSize: 22, color: 'var(--green)' }}>{on ? <span className="busy-spin" aria-hidden="true" style={{ display: 'inline-block' }} /> : <Icon glyph="🪪" size="1em" />}</span>
                   <span style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--green)' }}>
-                      {ckResult === 'busy' ? tr("กำลังบันทึก…") : tr("เช็คชื่อ “มางาน” เลย")}
+                      {on ? tr("กำลังบันทึก…") : tr("เช็คชื่อ “มางาน” เลย")}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                       {tr('บันทึกทันทีในนาม')} {fullName || tr("ผู้ใช้นี้")} · {getWorkDate()} · {getCurrentShift() === 'night' ? tr("กะดึก") : tr("กะเช้า")}
                     </div>
                   </span>
-                </button>
+                  </>)}
+                </BusyButton>
               )}
               {/* ผลลัพธ์ — ✓ ขึ้นเฉพาะตอนเขียนติดจริง (ล้ม = แดง ห้ามขึ้น ✓ ให้เข้าใจผิดว่าเช็คแล้ว) */}
               {ckResult && ckResult !== 'busy' && (() => {
@@ -490,7 +493,7 @@ export default function ScanLanding() {
               {/* 🦺 ขั้นถาม PPE — ขึ้นเฉพาะรายการที่หน่วยนี้บังคับ · เริ่มที่ยังไม่ติ๊ก · ข้ามได้ */}
               {ppe && !ppe.done && (
                 <div style={{ borderRadius: 10, border: '1px solid var(--amber)', background: 'var(--bg2)',
-                  backgroundImage: 'linear-gradient(var(--amber)14, var(--amber)14)', padding: '12px 14px' }}>
+                  backgroundImage: 'linear-gradient(var(--amber-dim), var(--amber-dim))', padding: '12px 14px' }}>
                   {ppe.unknown ? (
                     /* 🔴 อ่านทะเบียนไม่ได้ ≠ "ไม่ต้องใส่อะไร" — เขียนบนจอ ห้ามข้ามเงียบ */
                     <div style={{ fontSize: 13, color: 'var(--red)', lineHeight: 1.6 }}>
