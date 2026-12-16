@@ -39,17 +39,28 @@ Deno.serve(async (req) => {
       return json({ error: 'เฉพาะ admin เท่านั้นที่สร้างผู้ใช้ได้' }, 403)
     }
 
-    /* 🏭 ระบบกรุ๊ปบน INET (env `GRP_MODE=1` · Supabase ไม่ตั้ง = grpPlant เป็น null = พฤติกรรมเดิม)
-       service role ไม่มีบัตรโรงงาน ⇒ โปรไฟล์ใหม่จะลงโรงงานเดิมเสมอ ⇒ ใส่โรงงานของแอดมินที่สร้างให้ตรงๆ
-       (ผูกโหนดผังภายหลัง = trigger ฝั่ง DB ปรับตามโหนดเอง) · 📄 docs/modules/group-platform.md §ขั้น B++ */
-    let grpPlant: string | null = null
-    if (Deno.env.get('GRP_MODE') === '1') {
-      const { data: me } = await admin.from('profiles').select('plant_node_id').eq('id', caller.id).maybeSingle()
-      grpPlant = (me?.plant_node_id as string | null) ?? null
-      if (!grpPlant) return json({ error: 'บัญชีผู้สร้างไม่ได้อยู่โรงงานใด — สร้างผู้ใช้ไม่ได้' }, 403)
-    }
+    const { email, password, role, full_name, position, section, sections, team, line_id, notify_email, org_node_id } = await req.json()
 
-    const { email, password, role, full_name, position, section, sections, team, line_id, notify_email } = await req.json()
+    /* 🏭 ระบบกรุ๊ปบน INET (env `GRP_MODE=1` · Supabase ไม่ตั้ง = grpPlant เป็น null = พฤติกรรมเดิม · org_node_id ไม่ถูกอ่านเลย)
+       service role ไม่มีบัตรโรงงาน ⇒ โปรไฟล์ใหม่จะลงโรงงานเดิมเสมอ ⇒ ใส่โรงงานของแอดมินที่สร้างให้ตรงๆ
+       (ผูกโหนดผังภายหลัง = trigger ฝั่ง DB ปรับตามโหนดเอง) · 📄 docs/modules/group-platform.md §ขั้น B++
+       ขั้น E6: ส่ง org_node_id มา = สร้างให้ไซต์นั้น · ด่าน grp_user_target (DB) ตัดสินว่าเป็น super user หรือ
+       admin ของไซต์นั้นจริง · ได้โรงงานของโหนดกลับมา · ไม่ส่ง = โรงงานของผู้สร้างแบบเดิม */
+    let grpPlant: string | null = null
+    let grpNode: string | null = null
+    if (Deno.env.get('GRP_MODE') === '1') {
+      if (org_node_id) {
+        const { data: target, error: targetErr } = await admin.rpc('grp_user_target', { p_caller: caller.id, p_node: org_node_id })
+        const plant = (target as { plant?: string } | null)?.plant ?? null
+        if (targetErr || !plant) return json({ error: targetErr?.message || 'สร้างบัญชีให้ไซต์นี้ไม่ได้' }, 403)
+        grpPlant = plant
+        grpNode = String(org_node_id)
+      } else {
+        const { data: me } = await admin.from('profiles').select('plant_node_id').eq('id', caller.id).maybeSingle()
+        grpPlant = (me?.plant_node_id as string | null) ?? null
+        if (!grpPlant) return json({ error: 'บัญชีผู้สร้างไม่ได้อยู่โรงงานใด — สร้างผู้ใช้ไม่ได้' }, 403)
+      }
+    }
 
     if (!email || !password) return json({ error: 'ต้องระบุ Email และรหัสผ่าน' }, 400)
 
@@ -92,6 +103,7 @@ Deno.serve(async (req) => {
         line_id:      line_id ? Number(line_id) : null,
         notify_email: notify_email || null,
         ...(grpPlant ? { plant_node_id: grpPlant } : {}),
+        ...(grpNode ? { org_node_id: grpNode } : {}),
       })
       if (profileError) {
         // insert พลาด — ลบบัญชี auth ทิ้ง ไม่ทิ้งบัญชีค้างครึ่งทาง

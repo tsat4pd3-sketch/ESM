@@ -279,5 +279,11 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   · **ล้าง:** public + archive ที่เหลือทั้งหมด (master data รวม) · auth ทั้งหมด (ยกเว้น `schema_migrations`) · `storage.objects` (bucket เก็บไว้)
   · ซ้อม 16/12 บน Postgres 16 ในเครื่องด้วย fixture ของ `inet/test/` + ตารางเก็บจำลอง: ด่านหยุดถูก · ฐานชื่อเดิมไม่ถูกแตะ · ล้างแล้วรันซ้ำได้
   · แยก TRUNCATE/DELETE แบบวนจนนิ่ง: ตารางที่ถูกชี้จากตารางนอกชุด TRUNCATE (ตารางเก็บ · ตาราง DELETE · schema อื่น) = DELETE (เช่น `wf_defs`→`profiles`→`employees`/`org_nodes`) · ตารางนอกรายการที่ชี้มาตารางที่ถูกล้าง = แค่แจ้ง NOTICE ไม่แตะ · ซ้อมซ้ำ 16/12 ด้วยโครง Main จำลอง (profiles ชี้ employees/org_nodes/auth.users) ผ่าน (รีวิว Codex บน PR 49)
+- **โหมดกรุ๊ป (16/12 · user: INET = ระบบเดียวใช้ร่วมทั้งเครือ · ล้างข้อมูล TSAT4 ก่อนให้ทุกบริษัทลอง):** สคริปต์รู้เองเมื่อฐานมี schema `grp`
+  ① `org_nodes` เก็บเฉพาะชั้นบน `company_group`/`spg`/`company`/`plant` (ส่วน/แผนก/ไลน์ลบ) ② `grp` เก็บตั้งค่า (`settings` `modules` `module_switches` `site_profile` `fn_backup` · `archive.grp_*`) ③ `grp` ล้างคน/ประวัติ (`super_users` `site_admins` `admin_log` `profile_home` `overview_nodes` `storage_object_plant` `template_log`)
+  · ตรวจท้าย: แถวที่เก็บไว้ห้ามชี้โหนดที่ถูกลบ (เจอ = rollback ทั้งก้อน) · โหมดเดี่ยว: ขั้น null FK ตอนนี้ null เฉพาะ FK ที่ชี้ตารางที่ถูกล้าง (ซ้อมเทียบสคริปต์เก่า = ผลเท่ากันทุกตาราง)
+  · ซ้อม 16/12 บน PG16: org_nodes 44 → 4 · profiles/auth/ประวัติ = 0 · ตั้งค่า grp + 8 ตารางเก็บครบ · รันซ้ำผ่าน · ไม่ใส่ confirm / ชื่อ `thai_summit_esm` = หยุด
+  · ⚠️ **ต้องตัดสินในเฟส B:** ไฟล์ group ด่านชื่อฐาน `thai_summit_esm` แต่สคริปต์นี้ปฏิเสธชื่อนั้น ⇒ เลือกระหว่าง ล้างบนฐานชื่อใหม่แล้วแก้ด่าน group หรือ เปิดทางให้ล้าง `thai_summit_esm` ด้วยคำยืนยันแยก
+  · ⏳ ล้างแล้วไม่มี super/admin เลย ⇒ ต้องมี Job สร้างบัญชี super คนแรก (`grp.super_seed`) ในเฟส B · Job 8 ยังไม่อัปเดต (เพิ่ม `20261220a` หลัง merge)
 - **ลำดับบน INET (ยังไม่ได้ทำ):** ① INET copy 2 ฐานเป็นชื่อใหม่ ② รัน `10_blank_plant.sql` ทั้ง 2 ฐาน ③ แก้ `DB_NAME_MAIN`/`DB_NAME_DR` ใน ConfigMap `esm-stack-config` + PVC storage ก้อนใหม่ → `STEP=storage` ④ build `esm-web` ใหม่ + สร้างบัญชี admin คนแรกของโรงงานนั้น
 - ⚠️ ยังไม่ได้ดูของจริง: ตารางที่เก็บอาจมีข้อความของโรงงานเดิม (เช่นเลขฟอร์ม FM ใน `doc_forms`) · ยังไม่มี Job YAML สำหรับรันสคริปต์ (ต้องตรึง commit + sha256 หลัง merge)

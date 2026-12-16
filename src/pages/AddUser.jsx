@@ -47,6 +47,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import { IS_GROUP } from '../appPlatform';   // 🏭 เลือกไซต์ตอนสร้างบัญชี (เฉพาะระบบกรุ๊ปบน INET · ขั้น E6)
 /* ทีมช่างซ่อม (profiles.mtn_teams) — เดิมมีหน้าที่เดียวคือ "แยกคิวใบแจ้งซ่อม MO ให้ถูกทีม"
    🔴 ตั้งแต่ 2026-10-04 ช่องนี้ยังเป็นตัวบอก **"อยู่ฝั่งช่าง หรือ ฝั่งผู้แจ้ง"** ของด่านล็อกช่องเซ็น
       ขั้น 6/7/8 ด้วย (`actorSideOf()` ใน `utils/mtnStepPerm.js`)
@@ -148,6 +149,10 @@ export default function AddUser() {
   const [newPos,        setNewPos]        = useState(null);  // { key, label_th, level } = กำลังเพิ่มตำแหน่งใหม่เข้าทะเบียน positions (2026-09-07)
   const [newPosSaving,  setNewPosSaving]  = useState(false);
   const [loading,       setLoading]       = useState(false);
+  /* 🏭 ระบบกรุ๊ป (ขั้น E6): super user / admin ไซต์ สร้างบัญชีให้โรงงานอื่นที่ตัวเองดูแล
+     ค่าว่าง = โรงงานของผู้สร้าง (พฤติกรรมเดิม) · ด่านจริงอยู่ create-user + grp_user_target (DB) · ระบบเดิม (ไม่ใช่ IS_GROUP) ไม่โหลด/ไม่ส่ง */
+  const [grpSites,      setGrpSites]      = useState(null);   // { mine, list: [{id,name,code}] }
+  const [grpSite,       setGrpSite]       = useState('');
   const [message,       setMessage]       = useState(null);
   const [error,         setError]         = useState(null);
   const [resetPw,       setResetPw]       = useState(''); // ช่องตั้งรหัสใหม่ใน modal แก้ไข
@@ -638,6 +643,7 @@ export default function AddUser() {
 
   const openCreate = () => {
     setForm(emptyForm);
+    setGrpSite('');
     setNewPos(null);
     setEditingId(null);
     setModalMode('create');
@@ -677,6 +683,17 @@ export default function AddUser() {
     setShowModal(true);
   };
 
+  useEffect(() => {
+    if (!IS_GROUP || !showModal || modalMode !== 'create') return;
+    let live = true;
+    supabase.rpc('grp_admin_overview').then(({ data, error: e }) => {
+      if (!live) return;
+      setGrpSites(e ? { mine: null, list: [] }
+        : { mine: data?.me?.my_site ?? null, list: (data?.sites || []).filter((x) => x.kind === 'plant' && x.id !== data?.me?.my_site) });
+    });
+    return () => { live = false; };
+  }, [showModal, modalMode]);
+
   const handleCreate = async () => {
     if (!form.email || !form.password) return setError('กรุณากรอก Email และรหัสผ่าน');
     const idErr = validateIdentity();
@@ -686,6 +703,8 @@ export default function AddUser() {
     setLoading(true);
     setMessage(null);
     setError(null);
+    // สร้างให้ไซต์อื่น: ส่วนงาน/ไลน์/ทีมในฟอร์มเป็นของโรงงานผู้สร้าง ⇒ ไม่ส่ง · ไม่บันทึกค่าต่อท้าย (ให้ admin ไซต์นั้นตั้งต่อ)
+    const otherSite = IS_GROUP && !!grpSite;
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch(
@@ -708,6 +727,7 @@ export default function AddUser() {
             team:         form.team || null,
             line_id:      form.lineId ? Number(form.lineId) : null,
             notify_email: form.notifyEmail || null,
+            ...(otherSite ? { section: null, sections: [], team: null, line_id: null, org_node_id: grpSite } : {}),
           }),
         }
       );
@@ -715,7 +735,7 @@ export default function AddUser() {
       if (!res.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด');
       // create-user v14 เขียนโปรไฟล์ครบทุก field ในจังหวะเดียวแล้ว (ไม่มีจังหวะสองให้พลาด)
       // mtn_teams เขียนตามหลัง best-effort (edge ยังไม่รู้จัก field นี้)
-      const subErrs = [
+      const subErrs = otherSite ? [] : [
         await saveMtnTeams(data.user?.id),
         await saveDeptAdmin(data.user?.id),
         await saveEmpLink(data.user?.id),
@@ -1579,6 +1599,20 @@ export default function AddUser() {
                     <label style={labelSt}>{tr('รหัสผ่าน (อย่างน้อย 6 ตัว)')}</label>
                     <input type="password" placeholder="••••••" value={form.password} onChange={e => setF('password', e.target.value)} />
                   </div>
+                  {IS_GROUP && grpSites?.list?.length > 0 && (
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={labelSt}>{tr('โรงงานของบัญชีนี้')}</label>
+                      <select value={grpSite} onChange={e => setGrpSite(e.target.value)}>
+                        <option value="">{tr('โรงงานของฉัน (ค่าเดิม)')}</option>
+                        {grpSites.list.map(x => <option key={x.id} value={x.id}>{x.name}{x.code ? ` (${x.code})` : ''}</option>)}
+                      </select>
+                      {grpSite && (
+                        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+                          {tr('สร้างให้โรงงานอื่น: ใส่อีเมล รหัสผ่าน ชื่อ และชุดสิทธิ์ (เช่น admin คนแรกของโรงงาน) · ส่วนงาน/ไลน์/ทีมด้านล่างเป็นของโรงงานคุณ ระบบจะไม่บันทึก — ให้ admin ของโรงงานนั้นตั้งต่อ')}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
