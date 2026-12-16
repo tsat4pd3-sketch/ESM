@@ -117,7 +117,7 @@ INET เสนอ 2 ทาง (19/11) เพราะลูกค้าต้อ
                └──────────────────────────────────────────────────────────┘
 ```
 🔴 **ฐานข้อมูลห้ามเปิดพอร์ตออกอินเทอร์เน็ต** — เบราว์เซอร์คุยกับ API เท่านั้น API คุยกับฐานข้างในรั้ว
-· หน้าเว็บที่ตั้งไว้ 18/11 (โซน container รวม) ต้องตั้งใหม่ในรั้ว — ใช้ `deploy/inet-esm.yaml` เดิม
+· ~~หน้าเว็บที่ตั้งไว้ 18/11 ต้องตั้งใหม่ในรั้ว — ใช้ `deploy/inet-esm.yaml` เดิม~~ → ⛔ 16/12 เลิกใช้ `deploy/inet-esm.yaml` แล้ว (ต่อ Supabase จริง · §13) · หน้าเว็บชุดทดลอง = `esm-web` ใน `esm-stack.yaml`
 · VM = ติดตั้ง PostgreSQL + extension เองได้ (ยืนยันกับ INET อีกครั้ง — §7 ข้อ 1)
 
 ## 7. คำถามที่ต้องให้ INET ตอบ (ก่อนขั้น 5)
@@ -267,3 +267,4 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 | build ค้าง **New** · Events `exceeded quota` | BuildConfig ไม่ตั้ง resources = ได้ค่าเริ่ม 500m/1Gi เกินโควต้า project | ตั้ง `spec.resources.requests` ต่ำใน BuildConfig (`esm-stack.yaml`) · แก้ใน console = แก้บรรทัด `resources: {}` เดิม ห้ามเพิ่มซ้ำ |
 | esm-rest ต่อ 5002 แล้วพัง | PostgREST ต้องผ่าน PgBouncer (5000) · 5002 = ต่อ primary ตรง ใช้กับ auth/storage/realtime เท่านั้น | `DB_PORT` vs `DB_PORT_DIRECT` ใน ConfigMap `esm-stack-config` |
 | (ไม่มีอาการบนจอ — **รั่วเงียบ**) ทดสอบบน INET แล้ว push/แจ้งเตือนเด้งถึงคนใช้ระบบจริง | ฟังก์ชัน 7 ตัวในฐาน Main (`fn_notify_push` · `four_m_wf_notify` · `fn_*_scan` ฯลฯ) ฝัง URL `https://<project>.supabase.co/functions/v1/…` แล้วยิงด้วย pg_net | Job `esm-db-cut-cloud` (`inet/stack/plainpg/06_cut_cloud_http.sql`) เปลี่ยน host เป็น `127.0.0.1:9` — **รันทุกครั้งที่ copy ฐานใหม่** · 🔴 ตอนย้ายจริงต้องชี้ URL ไปบริการบน INET แทน (ไม่งั้นแจ้งเตือนเงียบทั้งระบบ) · รันแล้ว 09/12 = Main 7 ตัว / DR 0 |
+| **(ไม่มีอาการผิด — สับสนว่าเปิดตัวไหน)** หน้าเว็บบน INET เห็นข้อมูลเมื่อวาน ทั้งที่ฐานสำเนาหยุด 03/12 · และเวอร์ชันไม่อัปเดตตาม Render | ลิงก์ `esm-<project>.apps…` = Deployment `esm` ของขั้น 1 (18/11 · `deploy/inet-esm.yaml`) **ต่อ Supabase ตัวจริง** + build จาก branch เก่า ไม่ใช่ชุดทดลอง | 16/12 ปิด Deployment `esm` (0 pod) · หัวไฟล์ yaml เขียนว่าเลิกใช้ · ชุดทดลอง = `esm-gateway-<project>.apps…` (หน้าเว็บ `esm-web` จาก main) · 🔴 **บน INET ไม่มี build อัตโนมัติ** (trigger แค่ ConfigChange) ⇒ อยากได้เวอร์ชันล่าสุดต้องกด Start build `esm-web`/`esm-functions` เอง |

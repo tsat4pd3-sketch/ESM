@@ -196,7 +196,7 @@ push เข้า main วันละถึง 31 ครั้ง (หลาย
   · ขั้นต่อไป: user ตั้ง service บน INET (port 8080 · health `/healthz` · ผูก tag sha) → ทดสอบคู่ขนานกับ Render → ค่อยสลับ domain นอกกะ
   · **INET = Container Platform บน OpenShift** · ทดลองใช้ได้ถึงปี 2027 (user 04/12) · uid สุ่ม + pod security `baseline` ⇒ image ต้องไม่ใช้ root (nginx-unprivileged ผ่าน)
   · 🔴 **ชื่อ `esm-web`/`esm-gateway`/`esm-auth`/… สงวนให้ระบบ INET ทั้งชุด** (`inet/stack/openshift/esm-stack.yaml` · branch `claude/quirky-allen-yt4gsi` · 📄 `docs/modules/inet-migration.md`) — **ห้ามสร้าง Deployment ชื่อนี้จาก image GHCR** (Import YAML ชน)
-  · Deployment **`esm`** (18/11 · `deploy/inet-esm.yaml` บน branch นั้น) = **หน้าเว็บ INET ที่ต่อ Supabase เดิม ใช้งานอยู่ ห้ามลบ** · build ใน OpenShift (BuildConfig → ImageStream `esm:latest` + trigger) ด้วย `npm run build` เต็มชุด · ห้ามแก้ image ตรงๆ (trigger ทับกลับ)
+  · Deployment **`esm`** (18/11 · `deploy/inet-esm.yaml` บน branch นั้น) = **หน้าเว็บ INET ที่ต่อ Supabase เดิม** · ⛔ **16/12 เลิกใช้ ปิดแล้ว (0 pod) ห้ามเปิดคืน** — ลิงก์ `esm-<project>.apps…` = ข้อมูลสดของระบบจริง + โค้ดค้าง 18/11 · user เปิดแล้วนึกว่าเป็นฐานสำเนา · ชุดทดลองจริง = `esm-web` ผ่าน `esm-gateway-<project>.apps…` · build ใน OpenShift (BuildConfig → ImageStream `esm:latest` + trigger) ด้วย `npm run build` เต็มชุด · ห้ามแก้ image ตรงๆ (trigger ทับกลับ)
   · ทาง GHCR (workflow ข้างบน) = **ทางสำรอง** build/ทดสอบนอก INET · ทางหลักบน INET = BuildConfig ของ OpenShift · `Dockerfile` บน main รับ buildArgs ชุดเดียวกับ `esm-stack.yaml` (DR ชี้ที่เดียวกับ Main ได้) ⇒ ตอน merge branch INET ให้ใช้ `Dockerfile` + `deploy/nginx/default.conf` ของ main ทิ้ง `nginx.conf` ที่ราก
 
 **ขั้น 2 — self-host Supabase (ความเสี่ยงสูง ห้ามเริ่มจนครบเงื่อนไข)**
