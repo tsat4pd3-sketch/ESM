@@ -107,6 +107,7 @@ import { SetupTab } from './dailyReport/SetupTab';
 import { CAT_META, CHIP_N, Field, TimeInput24, cancelBtnStyle, fmtMin, inputStyle, nowTime, saveBtnStyle, workDate } from './dailyReport/shared';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 /* 📷 รูปหลักฐานของเสีย — ของกลางเดียวกับถังเหลือง/แดง (ด่าน quality-photo-via-helper · 2026-10-12) */
 /* 📝 ทะเบียนใบรายงานปัญหาการผลิต FM-PD1-019 — ออกใบ = บันทึกก่อนแล้วค่อยพิมพ์ · พิมพ์ซ้ำ = ใบเดิมจาก snapshot
    (2026-09-25 · user: "ใบบันทึกปัญหา ก็ไม่ได้เก็บข้อมูลหรอ เห็นหัวหน้าต้องปริ้นออกมาเก็บเป็นกระดาษทุกวัน") */
@@ -128,7 +129,7 @@ loadProcessTypes(); // master กระบวนการ (data-driven) — drop
 loadDocForms();
 
 function notifyProdClose(payload) {
-  fetch(`https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification`, {
+  fetch(edgeFnUrl('send-notification'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
     body: JSON.stringify({ event: 'prod_close', session: payload }),
@@ -138,7 +139,7 @@ function notifyProdClose(payload) {
 // แจ้งเตือน Telegram ทันทีที่พนักงานบันทึก Downtime — fire-and-forget ไม่บล็อกการบันทึก
 // event: 'downtime' (เครื่องหยุดใหม่) | 'downtime_recovered' (ปิดรายการที่เปิดค้าง = เครื่องกลับมารันได้)
 function notifyDowntime(payload, event = 'downtime') {
-  fetch(`https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification`, {
+  fetch(edgeFnUrl('send-notification'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
     body: JSON.stringify({ event, downtime: payload }),

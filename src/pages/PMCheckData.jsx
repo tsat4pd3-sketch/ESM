@@ -56,6 +56,7 @@ import { ShimRecordSection } from './pmCheckData/ShimRecordSection';
 import { HistoryModal } from './pmCheckData/HistoryModal';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 // ✍️ B2 (02/11) — สายอนุมัติ AM ตามลำดับชั้น · B3 — ป้าย MO / เหตุผลที่ไม่เปิดใบ
 // ชิปข้อที่ยังไม่ตรวจในแถบความคืบหน้า — เกินนี้พับไว้หลังปุ่ม "+N ▾" (แถบติดบน ห้ามกินจอมือถือ)
 const CHIP_CAP = 20
@@ -597,7 +598,7 @@ export default function PMCheckData({ mode = 'pm' }) {
         toast.error(error.code === '23505' ? tr("ผลตรวจใบนี้มีใบแจ้งซ่อมอยู่แล้ว") : error.message)
         return
       }
-      fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-mtn-notification', {
+      fetch(edgeFnUrl('send-mtn-notification'), {
         // ส่ง "ชื่อทีม" ในข้อความแจ้งเตือน (DB เก็บรหัส) — เหตุผลเดียวกับ notifyMtn ใน MtnRepair.jsx
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event: 'mtn_reported', mo: { ...data, mtn_dept: deptNameOf(data.mtn_dept) } }),
