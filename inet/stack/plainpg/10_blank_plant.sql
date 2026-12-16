@@ -25,8 +25,11 @@ declare
     'public.doc_forms', 'public.doc_form_revisions'];
   db text := current_database();
   r record;
-  trunc text[] := '{}';
-  del text[] := '{}';
+  clear_oid oid[] := '{}';
+  trunc_oid oid[];
+  moved oid[];
+  trunc text[];
+  del text[];
   n bigint;
   t text;
 begin
@@ -57,12 +60,9 @@ begin
     raise notice 'เก็บ % · ล้างคอลัมน์ % ที่ชี้ % (% แถว)', r.tbl, r.col, r.ref, n;
   end loop;
 
-  -- 2) รายชื่อตารางที่จะล้าง · ตารางที่ตารางเก็บอ้างถึง = DELETE (TRUNCATE ไม่ได้เพราะติด FK) · ที่เหลือ TRUNCATE
+  -- 2) รายชื่อตารางที่จะล้าง
   for r in
-    select n.nspname || '.' || c.relname as full, format('%I.%I', n.nspname, c.relname) as q,
-           exists (select 1 from pg_constraint f
-                    where f.contype = 'f' and f.confrelid = c.oid
-                      and (select n2.nspname || '.' || c2.relname from pg_class c2 join pg_namespace n2 on n2.oid = c2.relnamespace where c2.oid = f.conrelid) = any (keep)) as ref_by_keep
+    select c.oid
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where c.relkind in ('r', 'p')
        and not c.relispartition
@@ -71,12 +71,40 @@ begin
             or (n.nspname = 'storage' and c.relname = 'objects'))
        and n.nspname || '.' || c.relname <> all (keep)
   loop
-    if r.ref_by_keep then del := del || r.q; else trunc := trunc || r.q; end if;
+    clear_oid := clear_oid || r.oid;
+  end loop;
+
+  -- 3) แยก TRUNCATE / DELETE · TRUNCATE ได้เฉพาะตารางที่ทุกตารางที่ชี้มา (FK) อยู่ในชุด TRUNCATE เดียวกัน
+  --    ตารางที่ถูกชี้จากตารางนอกชุด (ตารางที่เก็บ · ตารางที่ต้อง DELETE · schema อื่น) = DELETE · วนจนนิ่ง
+  --    (เช่น wf_defs → profiles ทำให้ profiles = DELETE แล้ว profiles → employees/org_nodes ก็ต้อง DELETE ตาม)
+  trunc_oid := clear_oid;
+  loop
+    select coalesce(array_agg(distinct f.confrelid), '{}') into moved
+      from pg_constraint f
+     where f.contype = 'f' and f.conparentid = 0
+       and f.confrelid = any (trunc_oid)
+       and f.conrelid <> all (trunc_oid);
+    exit when cardinality(moved) = 0;
+    trunc_oid := array(select unnest(trunc_oid) except select unnest(moved));
+  end loop;
+  trunc := array(select format('%s', o::regclass) from unnest(trunc_oid) o order by 1);
+  del := array(select format('%s', o::regclass) from unnest(clear_oid) o where o <> all (trunc_oid) order by 1);
+
+  -- ตารางนอกชุดล้างและนอกชุดเก็บ ที่ชี้มาตารางที่ถูกล้าง = แจ้งไว้ (ไม่แก้ตารางที่ไม่ได้อยู่ในรายการ)
+  for r in
+    select distinct f.conrelid::regclass::text as tbl, f.confrelid::regclass::text as ref
+      from pg_constraint f
+     where f.contype = 'f' and f.conparentid = 0
+       and f.confrelid = any (clear_oid)
+       and f.conrelid <> all (clear_oid)
+       and (select n.nspname || '.' || cl.relname from pg_class cl join pg_namespace n on n.oid = cl.relnamespace where cl.oid = f.conrelid) <> all (keep)
+  loop
+    raise notice '⚠️ % (นอกรายการ ไม่แตะ) ชี้ไป % ที่ถูกล้าง', r.tbl, r.ref;
   end loop;
 
   -- trigger (audit ฯลฯ) + FK ไม่ทำงานระหว่างล้าง — ไม่ให้ audit_log งอกจากการลบ
   set local session_replication_role = replica;
-  if array_length(trunc, 1) > 0 then
+  if cardinality(trunc) > 0 then
     execute 'truncate table ' || array_to_string(trunc, ', ') || ' restart identity';
   end if;
   foreach t in array del loop
@@ -85,8 +113,7 @@ begin
   set local session_replication_role = origin;
 
   raise notice 'ล้าง % ตาราง (truncate % · delete %) · เก็บ % ตาราง',
-    coalesce(array_length(trunc, 1), 0) + coalesce(array_length(del, 1), 0),
-    coalesce(array_length(trunc, 1), 0), coalesce(array_length(del, 1), 0), array_length(keep, 1);
+    cardinality(trunc) + cardinality(del), cardinality(trunc), cardinality(del), cardinality(keep);
 end $$;
 
 -- ตรวจ: ตารางที่ล้างต้องว่างทุกตัว (นับจริง ไม่ใช่สถิติ)
