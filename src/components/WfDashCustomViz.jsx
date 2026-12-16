@@ -18,13 +18,13 @@ import { tr } from '../utils/i18n';
 
 const muted = { fontSize: 11.5, color: 'var(--muted)' };
 /** สีชุดย่อย (ลำดับคงที่ตามลำดับชุด) · "อื่นๆ" = เทาเสมอ */
-export const SERIES_COLORS = ['var(--accent2)', 'var(--blue)', 'var(--green)', 'var(--amber)', 'var(--blue-line)', 'var(--red)', 'var(--muted)'];
+const SERIES_COLORS = ['var(--accent2)', 'var(--blue)', 'var(--green)', 'var(--amber)', 'var(--blue-line)', 'var(--red)', 'var(--muted)'];
 const serColor = (s, i) => (s?.other || s?.vague ? 'var(--muted)' : SERIES_COLORS[i % (SERIES_COLORS.length - 1)]);
 const LEVEL = { good: 'var(--green)', bad: 'var(--red)' };
 const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** แถวที่ถูกกดบนกราฟ — recharts 3 ส่ง activeIndex/activeLabel (ไม่มี activePayload แบบ v2) */
-export const chartRowOf = (s, rows) => {
+const chartRowOf = (s, rows) => {
   const i = Number(s?.activeIndex);
   if (Number.isInteger(i) && rows[i]) return rows[i];
   return s?.activeLabel != null ? rows.find(x => x.label === s.activeLabel) || null : null;

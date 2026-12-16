@@ -10,7 +10,7 @@
    · 🌡️ 07/12 การ์ด Machine Parameter อ่าน DR `sensor_readings` (รายนาที 7 วัน) / `sensor_daily` · สูตร `utils/wfDashSensor.js`
      โหลดเต็มครั้งแรก แล้วดึง "เฉพาะแถวใหม่" ทุก RATE.METER (กัน egress — ห้ามโหลดทั้งหน้าต่างซ้ำทุกนาที)
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -501,8 +501,7 @@ function CustomBody({ c, ctx }) {
     if (selKey != null && !selStillThere(ctx.sel, r.rows)) ctx.setSel?.(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ดูแค่ชุด key ของแท่ง
   }, [selKey, rowKeys]);
-  /* ชั้นที่เจาะใช้ต่อไม่ได้แล้ว (ผังเปลี่ยน) = ตัดให้ตรงกับที่เห็น */
-  useEffect(() => { if (view.path.length < path.length) setPath(view.path); }, [view.path.length, path.length]);   // eslint-disable-line react-hooks/exhaustive-deps
+  /* ชั้นที่เจาะใช้ต่อไม่ได้แล้ว (ผังเปลี่ยน) = drillView ตัดให้เอง · ทุกที่ set จาก view.path จึงไม่ต้อง sync state */
 
   const dim = CUSTOM_DIMS[e.dim];
   if (r.notes.timeUnsupported) return <div style={{ ...muted, padding: '8px 0' }}>{tr('แท่งละชั่วโมงไม่รองรับ — เลือกแท่งละวันขึ้นไป')}</div>;
@@ -1244,8 +1243,10 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   const page = editing ? { ...prod, active: false } : applyPageFilter(prod, { lines: pageLines, shift: pageShift });
   const pageText = page.active ? `${tr('ตัวกรองหน้า')}: ${scope.lineName || scope.unit || scope.section || tr('ทั้งโรงงาน')}${pageShift ? ` · ${tr(PAGE_SHIFTS.find(x => x.key === pageShift)?.label || '')}` : ''}` : '';
   /* ② กรองข้ามการ์ด — แท่งที่เลือก (ของผู้ดูคนนี้ ไม่ขึ้น URL) · เปลี่ยนแดชบอร์ด/เข้าตัวจัดหน้า = ล้าง */
-  const [sel, setSel] = useState(null);
-  useEffect(() => { setSel(null); }, [cur?.id, editing]);
+  const selFor = `${cur?.id || ''}|${editing ? 1 : 0}`;
+  const [selState, setSelState] = useState(null);
+  const sel = selState && selState.for === selFor ? selState.v : null;   // ผูกกับแดชบอร์ด/โหมด — เปลี่ยน = หลุดเอง (ไม่ setState ใน effect)
+  const setSel = useCallback((v) => setSelState(v ? { for: selFor, v } : null), [selFor]);
   /* ⑨ รีเฟรชอัตโนมัติ */
   const autoMin = sp.get('auto') || '';
   const autoMs = AUTO_REFRESH.find(a => a.min === autoMin)?.ms || 0;
