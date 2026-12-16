@@ -437,7 +437,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const t = o.ship_time?.slice(0, 5);
     const inFrame = o.due_date === day ? (!t || t >= '08:00')
       : o.due_date === nextDayOf(day) ? (!!t && t < '08:00') : false;
-    if (!inFrame) { toast.error(tr("ใบนี้ไม่ใช่ของวันงานที่กำลังดู — กำลังโหลดใหม่")); await load(); return; }
+    if (!inFrame) { toast.error(tr("ใบนี้ไม่ใช่ของวันงานที่กำลังดู — กำลังโหลดใหม่")); await load(); return true; }
     const to = step.to;
     setBusy(o.id);
     const payload = { status: to };
@@ -447,7 +447,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const { data: updated, error } = await supabaseDR.from('customer_shipping_orders')
       .update(payload).eq('id', o.id).eq('status', o.status).select('id');
     if (error) { toast.error(error.message); setBusy(null); return; }
-    if (!updated || updated.length === 0) { setBusy(null); await load(); return; } // มีคนเลื่อนไปก่อนแล้ว
+    if (!updated || updated.length === 0) { setBusy(null); await load(); return true; } // มีคนเลื่อนไปก่อนแล้ว
     /* หักสต็อก FG จากคลังอัตโนมัติเท่าที่มีบันทึกไว้ (คลัง FG ก่อน แล้วคลังอื่น)
        ⏱️ หักตอนไหน = เฟสที่ติ๊ก "หักสต็อก" ไว้ (ไม่ติ๊ก = ตอนจบงาน เหมือนเดิม)
           SAP ตัดออกจาก warehouse ตั้งแต่ย้ายของไปพื้นที่ shipping area (ก่อนขึ้นรถ)
@@ -586,6 +586,9 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     else toast.success(`${step.label} — ${o.mat_no}`);
     await load();
     setBusy(null);
+    /* ⏳ ค่าคืน = "ปิด popup ได้ไหม" (UI §6.58 ข้อ 10): เลื่อนได้/ใบเปลี่ยนไปแล้วจนต้องโหลดใหม่ = true ·
+       DB error / ตัดสต็อกล้มแล้วคืนสถานะ (การกดนี้ไม่เกิดขึ้น) = ไม่ปิด ให้เห็นใบเดิมแล้วกดซ้ำได้ */
+    return !reverted;
   };
 
   const shippedCount = orders.filter(o => o.status === 'shipped').length;
@@ -972,11 +975,11 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         const nx = nextStep(o);
                         if (!nx) return null;
                         return (
-                          <button onClick={() => { advance(o); setPopup(null); }} disabled={busy === o.id}
+                          <BusyButton bare onClick={async () => { if (await advance(o)) setPopup(null); }} busy={busy === o.id}
                             title={nx.terminal ? tr('เฟสท้ายสุดที่ตั้งไว้ = จบงาน (ปิดรอบส่งเลย ไม่มีขั้นถัดไป)') : undefined}
                             style={{ flex: 1, padding: '7px 8px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: `${tint(nx.color, 'dim')}`, color: nx.color, border: `1px solid ${tint(nx.color, 'line')}`, fontFamily: 'var(--font-body)' }}>
-                            {busy === o.id ? '...' : tr(nx.label)}
-                          </button>
+                            {tr(nx.label)}
+                          </BusyButton>
                         );
                       })()}
                       <button onClick={() => goToCard(o)}

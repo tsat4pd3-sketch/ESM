@@ -14666,4 +14666,9 @@ test('⏳ busy-close-after-success — QaPieceStepper/DeliverScanModal รอผ
   const dm = readFileSync(join(ROOT, 'src/components/DeliverScanModal.jsx'), 'utf8');
   assert.equal((dm.match(/return onConfirm\?\.\(/g) || []).length, 3, '\n❌ ทั้ง 3 ทางยืนยันส่งของต้อง return onConfirm(...)\n');
   assert.doesNotMatch(dm, /\{busy \? '…'/, '\n❌ ป้าย … แบบเก่ากลับมา — ใช้ BusyButton\n');
+  // 16/12 popup เลื่อนเฟส CustomerDemand: ปิด popup เมื่อ advance คืน true (DB ล้ม/ตัดสต็อกล้มแล้วคืนสถานะ = ไม่ปิด)
+  const cd = readFileSync(join(ROOT, 'src/pages/CustomerDemand.jsx'), 'utf8');
+  assert.match(cd, /if \(await advance\(o\)\) setPopup\(null\)/, '\n❌ popup เลื่อนเฟสต้องปิดหลัง advance สำเร็จเท่านั้น\n');
+  assert.doesNotMatch(cd, /advance\(o\); setPopup\(null\)/, '\n❌ ปิด popup ทันทีหลังเรียก advance (ไม่รอผล) กลับมา\n');
+  assert.match(cd, /return !reverted;\n  \};/, '\n❌ advance ต้องคืนผลว่าปิด popup ได้ไหม\n');
 });

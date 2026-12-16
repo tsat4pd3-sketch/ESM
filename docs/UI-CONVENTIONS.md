@@ -3925,13 +3925,13 @@ user: *"ไม่อยากให้มีสต็อกชิ้นงาน
    ด่าน `busy-label-legacy-global` สแกน `src/pages` + `src/components` ห้ามป้าย `{saving ? '...'}` แบบเก่า · ไฟล์ที่ยกเว้นต้องลงทะเบียนพร้อมเหตุผล
    · **ยังไม่ย้ายโดยตั้งใจ:** ปุ่มโหลดใหม่ (อ่านอย่างเดียว) · ปุ่มเปิดตัวเลือกไฟล์ · ปุ่มพิมพ์ที่มีด่าน `printing` เอง ·
    Undo/Redo ของ `useUndoHistory` (ของกลาง มี `hist.busy` เอง — ย้ายที่ของกลางทีเดียว) ·
-   handler sync ที่ส่งต่อหน้าแม่แล้วปิดแผงทันที (popup เลื่อนเฟส `CustomerDemand`) ·
    ปุ่มที่เนื้อในเป็นเลย์เอาต์ flex/ช่องปฏิทิน (`ScanLanding` เช็คชื่อ · `activitySmf/lineCalendarSetting`) — BusyButton ห่อลูกด้วย `<span>` เดียว
    · ⏸️ ไฟล์ที่ session อื่นจองอยู่ 15/12 (ระบบกรุ๊ป · AddUser · ธงเครื่องจักร · AskBot · KPI import · แดชบอร์ดลากวาง) = ย้ายเมื่อปิดจอง (ALLOW ในด่าน)
 
 10. 🔴 **แผงที่ปิด/ฟอร์มที่ล้างหลังกดบันทึก ต้องรอผลก่อน** (16/12) — ตัวบันทึกคืน `true` เมื่อสำเร็จ (ทางล้มคืน `undefined`) ·
    ผู้เรียก `if (await onSave(…)) setPanel(null)` · **ห้ามปิด/ล้างทันทีหลังเรียก** (บันทึกล้ม = ที่พิมพ์หายหมด) ·
    ต้นแบบ `QaPieceStepper` (disposition · action) ↔ `QaCheckSheet.savePiece/saveAction` · `DeliverScanModal` คืน Promise ของ `onConfirm` ·
+   popup เลื่อนเฟส `CustomerDemand` (`advance()` คืน "ปิดได้ไหม" — ตัดสต็อกล้มแล้วคืนสถานะ = ไม่ปิด) ·
    ด่าน `busy-close-after-success`
 
 ## 6.59 🤖 ปุ่ม/ผล "AI ช่วย…" = `AiDraftButton` + ป้าย `AI_BADGE` (2026-12-15 · ผู้ช่วย AI ฟรี)
