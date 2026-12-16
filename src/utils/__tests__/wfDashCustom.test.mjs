@@ -223,3 +223,21 @@ test('drill-down: รายการของกลุ่ม = รายกา�
   const mt = drillTable({ src: 'sensor' }, many);
   assert.equal(mt.total, 350); assert.equal(mt.shown, 300);
 });
+
+test('16/12 เฟส A: เจาะลงตามเวลา = ยอดรวมนับเฉพาะกะในช่วงที่เจาะ (ไม่นับกะที่โหลดมานอกช่วง)', () => {
+  const two = [S('j1', 'L-01', '2026-01-10', 'day', 70), S('d1', 'L-01', '2026-12-10', 'day', 70)];
+  const c = normalizeCustom({ src: 'session', dim: 'time', measure: 'produced', chart: 'bar' });
+  const year = customAggregate(c, { sessions: two, lines: [], from: '2026-01-01', to: '2026-12-31', scale: 'month' });
+  assert.equal(year.total, 206);
+  const dec = customAggregate(c, { sessions: two, lines: [], from: '2026-12-01', to: '2026-12-31', scale: 'day' });
+  assert.equal(dec.total, 103);
+  assert.equal(dec.rows.reduce((a, x) => a + (x.value || 0), 0), 103);
+});
+
+test('16/12 เฟส A: ตัวชี้วัดที่สอง — กลุ่มที่มีแค่ในตัวที่สองไม่หาย (ตัวแรก = null)', () => {
+  const ss = [S('a', 'L-01', '2026-12-01', 'day', 70), S('b', 'L-02', '2026-12-01', 'day', null)];
+  const c = normalizeCustom({ src: 'session', dim: 'line', measure: 'oee', measure2: 'shifts', chart: 'table', topN: 0 });
+  const r = customAggregate(c, { sessions: ss, lines: [], from: '2026-12-01', to: '2026-12-03', scale: 'day' });
+  assert.deepEqual(r.rows.map(x => [x.key, x.value, x.value2]), [['L-01', 70, 1], ['L-02', null, 1]]);
+  assert.equal(r.total2, 2);
+});

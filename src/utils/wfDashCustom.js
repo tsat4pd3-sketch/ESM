@@ -281,7 +281,9 @@ function itemsOf(card, data, measure) {
   const { sessions = [], downtimes = [], defects = [], wfRows = [], sensorDaily = [], kpiDefs = [], kpiEntries = [], kpiPlans = {},
     defIdOf = () => null, from, to } = data;
   const notes = {};
-  const sessOk = (s) => s && inCardLines(card, s.line_name) && (!card.shift || s.shift === card.shift);
+  /* 16/12 เฟส A — ช่วงที่การ์ดเห็นอาจแคบกว่าช่วงที่โหลด (เจาะลงตามเวลา ปี→เดือน→วัน) ⇒ กรองวันผลิตด้วย ไม่งั้นยอดรวมนับนอกช่วง */
+  const inRange = (d) => !from || !to || inDay(d, from, to);
+  const sessOk = (s) => s && inCardLines(card, s.line_name) && (!card.shift || s.shift === card.shift) && inRange(s.work_date);
   const sessById = new Map(sessions.map(s => [s.id, s]));
   switch (card.src) {
     case 'session': return { items: sessions.filter(sessOk).map(s => ({ s, r: s, d: s.work_date })), notes };
@@ -581,7 +583,12 @@ export function customAggregate(card = {}, data = {}) {
   if (card.measure2 && card.measure !== 'calc' && !res.notes.timeUnsupported) {
     const B = aggregateOne({ ...card, dim2: '' }, data, card.measure2);
     const bOf = new Map(B.rows.map(x => [x.key, x.value]));
-    res = { ...res, rows: res.rows.map(x => ({ ...x, value2: bOf.has(x.key) ? bOf.get(x.key) : (B.kind === 'sum' ? 0 : null) })), total2: B.total, unit2: B.unit, kind2: B.kind };
+    const rows = res.rows.map(x => ({ ...x, value2: bOf.has(x.key) ? bOf.get(x.key) : (B.kind === 'sum' ? 0 : null) }));
+    /* 16/12 — กลุ่มที่มีแค่ในตัวที่สอง (เช่น ไลน์ที่ยังไม่มีกะปิด = OEE ไม่มีค่า แต่นับกะได้) ต้องไม่หาย · ตัวแรกไม่มี = null (sum = 0) · ป้ายคลุมเครืออยู่ท้ายเหมือนเดิม */
+    const have = new Set(rows.map(x => x.key));
+    const onlyB = B.rows.filter(x => !have.has(x.key)).map(x => ({ ...x, value: res.kind === 'sum' ? 0 : null, value2: x.value }));
+    const merged = onlyB.length ? [...rows.filter(x => !x.vague), ...onlyB.filter(x => !x.vague), ...rows.filter(x => x.vague), ...onlyB.filter(x => x.vague)] : rows;
+    res = { ...res, rows: merged, total2: B.total, unit2: B.unit, kind2: B.kind };
   }
   if (res.notes.timeUnsupported || CUSTOM_DIMS[card.dim]?.time) return res;
   /* ↕️ 15/12 เฟส A — เรียงตามที่ผู้ใช้เลือก (ป้ายคลุมเครือยังอยู่ท้ายเสมอ · กฎ "อื่นๆ ห้ามขึ้นอันดับ 1") */

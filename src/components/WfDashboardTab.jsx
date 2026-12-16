@@ -1250,7 +1250,8 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   /* ⑨ รีเฟรชอัตโนมัติ */
   const autoMin = sp.get('auto') || '';
   const autoMs = AUTO_REFRESH.find(a => a.min === autoMin)?.ms || 0;
-  usePolling(() => setReload(x => x + 1), autoMs, { enabled: !!autoMs && !editing && !!cur, immediate: false });
+  const autoTick = useCallback(() => setReload(x => x + 1), []);   // ต้องคงตัว — usePolling ตั้งเวลาใหม่เมื่อ fn เปลี่ยน (การ์ดเซนเซอร์ render ทุกนาที)
+  usePolling(autoTick, autoMs, { enabled: !!autoMs && !editing && !!cur, immediate: false });
   const gridRef = useRef(null);
   const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0,   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
     sessions: page.sessions, downtimes: page.downtimes, defects: page.defects, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [],
