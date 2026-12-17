@@ -10,12 +10,17 @@ export const toast = {
   /* 📶 มือถือ: error ที่เป็นเน็ตหลุดต่อท้ายคำอธิบายภาษาไทย (utils/netError.js) · จอคอมข้อความเดิม (กฎจอคอมห้ามเปลี่ยน) */
   error:   (msg) => _dispatch?.({ type: 'error',   msg: onMobile() ? explainNetError(msg) : msg }),
   info:    (msg) => _dispatch?.({ type: 'info',     msg }),
+  /* ↩️ เลิกทำ (UI §6.61): เรียก "หลังเขียนสำเร็จแล้ว" เท่านั้น — onUndo = เขียนย้อน (ต้องเช็คผลเองผ่าน checkWriteRows)
+     ใช้แทน askConfirm ได้เฉพาะงานที่ย้อนได้ด้วยการเขียน 1 ครั้ง (ลบแบบ is_active=false · เปลี่ยนสถานะ) — ลบจริง/แก้ทะเบียน master ยังต้องถามก่อน */
+  undo:    (msg, onUndo) => _dispatch?.({ type: 'undo', msg, onUndo }),
 };
 
-const ICONS   = { success: '✅', error: '❌', info: '' };
+const ICONS   = { success: '✅', error: '❌', info: '', undo: '🗑' };
 const COLORS  = { success: '#22c55e', error: '#ef4444', info: '#4d9fff' };
+COLORS.undo = COLORS.info;   // ↩️ เลิกทำ = โทนเดียวกับ info (ไม่เพิ่มสีดิบ)
 // error/info อยู่นานขึ้นเพราะมักมีข้อความยาวต้องอ่าน · success สั้นได้ · คลิกปิดเองได้ทุกอัน
-const DURATION = { success: 3500, info: 6000, error: 9000 };
+// undo 8 วิ = เวลาพอให้รู้ตัวว่ากดพลาด · เมาส์ชี้/โฟกัสปุ่มอยู่ = หยุดนับ (ไม่หายใต้มือ)
+const DURATION = { success: 3500, info: 6000, error: 9000, undo: 8000 };
 
 /* ⚠️ กันข้อความเดิมซ้อนกันจนบังทั้งหน้าจอ (เคสจริงบนมือถือ 2026-08-21:
    บันทึกใบซ่อมล้มเพราะรูป ช่างกดซ้ำ → toast "อ่านไฟล์รูปไม่ได้" 13 อัน (อันละ 9 วิ)
@@ -41,13 +46,14 @@ export function ToastContainer() {
     timers.current.set(id, setTimeout(() => remove(id), DURATION[type] ?? 4000));
   }, [remove]);
 
-  const dispatch = useCallback(({ type, msg }) => {
+  const dispatch = useCallback(({ type, msg, onUndo }) => {
     setToasts(prev => {
-      const same = prev.find(t => t.type === type && t.msg === msg);
+      // undo ห้ามยุบรวม — ลบ 2 รายการข้อความเดียวกัน ยุบแล้วปุ่มเลิกทำอันแรกหาย
+      const same = type !== 'undo' && prev.find(t => t.type === type && t.msg === msg);
       if (same) { arm(same.id, type); return prev.map(t => t.id === same.id ? { ...t, n: (t.n || 1) + 1 } : t); }
       const id = ++counter.current;
       arm(id, type);
-      const next = [...prev, { id, type, msg, n: 1 }];
+      const next = [...prev, { id, type, msg, n: 1, onUndo }];
       // เกินเพดาน = ดันอันเก่าสุดออก (พร้อมเคลียร์ timer ของมัน)
       while (next.length > MAX_TOASTS) {
         const drop = next.shift();
@@ -68,7 +74,11 @@ export function ToastContainer() {
   return (
     <div style={{ position: 'fixed', bottom: 'calc(24px + var(--mnav-h, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
       {toasts.map(t => (
-        <div key={t.id} onClick={() => remove(t.id)} title={tr('คลิกเพื่อปิด')} style={{
+        <div key={t.id} onClick={() => remove(t.id)} title={tr('คลิกเพื่อปิด')}
+          role={t.type === 'error' ? 'alert' : 'status'}
+          onMouseEnter={t.onUndo ? () => { const o = timers.current.get(t.id); if (o) clearTimeout(o); } : undefined}
+          onMouseLeave={t.onUndo ? () => arm(t.id, t.type) : undefined}
+          style={{
           display: 'flex', alignItems: 'center', gap: 10,
           padding: '10px 18px', borderRadius: 'var(--r-md)',
           background: 'rgba(18,18,28,0.96)', border: `1px solid ${COLORS[t.type]}55`,
@@ -81,6 +91,13 @@ export function ToastContainer() {
         }}>
           <span style={{ flexShrink: 0 }}>{ICONS[t.type]}</span>
           <span>{t.msg}</span>
+          {t.onUndo && (
+            <button type="button" className="toast-undo" style={{ color: COLORS.undo, borderColor: COLORS.undo }}
+              onFocus={() => { const o = timers.current.get(t.id); if (o) clearTimeout(o); }}
+              onClick={(e) => { e.stopPropagation(); const fn = t.onUndo; remove(t.id); fn(); }}>
+              ↩ {tr('เลิกทำ')}
+            </button>
+          )}
           {t.n > 1 && (
             <span style={{ flexShrink: 0, background: COLORS[t.type], color: '#0b0b12', borderRadius: 'var(--r-pill)', padding: '1px 8px', fontSize: 11, fontWeight: 800 }}>×{t.n}</span>
           )}

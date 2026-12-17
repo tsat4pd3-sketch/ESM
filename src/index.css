@@ -1329,6 +1329,22 @@ body.esm-tv-shell .tv-hide { display: none !important; }
 .icon-btn.busy-btn[aria-busy="true"] .busy-spin { margin-right: 0; }
 .icon-btn.busy-btn[aria-busy="true"] > span:not(.busy-spin) { display: none; }
 @media (prefers-reduced-motion: reduce) { .busy-spin { animation-duration: 2s; } }
+/* 👁 ช่องรหัสผ่าน + ปุ่มแสดง/ซ่อน (<PasswordInput> · UI §6.60) */
+.pw-wrap { position: relative; }
+/* Edge วาดตาของตัวเองในช่อง password อยู่แล้ว (โผล่ตอนพิมพ์) — ซ่อนในช่องของเรา ไม่งั้นมี 2 ตา */
+.pw-wrap > input::-ms-reveal, .pw-wrap > input::-ms-clear { display: none; }
+.pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: none; border-radius: var(--r-sm, 6px); background: none; color: var(--muted); cursor: pointer; font-size: 16px; }
+.pw-toggle[aria-pressed="true"] { color: var(--accent); }
+.pw-toggle:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .pw-toggle:not(:disabled):hover { color: var(--text); background: var(--bg3); } }
+@media (pointer: coarse) { .pw-toggle { width: 40px; height: 40px; right: 2px; } }
+/* ↩️ ปุ่ม "เลิกทำ" ใน toast (toast.undo · UI §6.61) — toast พื้นเข้มตายตัวทุกธีม ⇒ สีปุ่มมาจาก COLORS ใน Toast.jsx */
+.toast-undo { flex-shrink: 0; background: transparent; border: 1px solid; border-radius: 999px;
+  padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .toast-undo:hover { background: rgba(77,159,255,.16); } }
+@media (pointer: coarse) { .toast-undo { padding: 9px 14px; } }
 .pg-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; display: inline-block; }
 .pg-menu { position: absolute; top: calc(100% + 6px); z-index: 60; min-width: 220px; padding: 6px;
   background: var(--card); border: 1px solid var(--border2); border-radius: var(--r-lg); box-shadow: var(--shadow-md); }
