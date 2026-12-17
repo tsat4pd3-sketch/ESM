@@ -19,8 +19,9 @@ import { actorFields } from './actorStamp';
 import { fmtDateTime, yearDisplay } from './dateFormat';
 import { STRATEGY_BUCKET as BUCKET, STRATEGY_MAX_PAGES, assertStrategyPdf, buildPdfFromPages, closePdf, inspectPdf, needsPagePick, defaultStrategyYear, downloadStrategy, pageImagePaths, uploadStrategyPages, useStrategies } from './strategyPdf';
 
-const th = { padding: '6px 10px', fontSize: 12, textAlign: 'left', borderBottom: '1px solid var(--border)' };
-const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)' };
+/* ขนาด/ระยะ/หัว sticky ของเซลล์มาจาก `table.rec-list` (UI-CONVENTIONS §6.25 · 17/12) — ที่นี่เหลือแค่เส้นคั่นกับการจัดชิด */
+const th = { textAlign: 'left', borderBottom: '1px solid var(--border)' };
+const td = { borderTop: '1px solid var(--border)' };
 const sel = { width: 'auto', padding: '6px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 
 export default /** Setting → กลยุทธ์ · คืน { tools, body, reload } — หน้าเอา tools ไปวางที่ Tool Bar */
@@ -126,9 +127,10 @@ function useStrategySetting(code, title, canEdit) {
       {busy && <div style={{ fontSize: 13, color: 'var(--blue)' }}>{tr('กำลังตรวจและอัปโหลด PDF…')}</div>}
       {picker && <PdfPagePicker pdf={picker.pdf} pages={picker.pages} fileName={picker.file.name} max={STRATEGY_MAX_PAGES} busy={busy} onCancel={closePicker} onConfirm={confirmPick} />}
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้กลยุทธ์')}</div>}
-      {/* ประวัติรายปี (คลิกแถว = เลือกปี · ดับเบิลคลิก = ดาวน์โหลด) */}
+      {/* ประวัติรายปี (คลิกแถว/Enter = เลือกปี · ดับเบิลคลิก = ดาวน์โหลด) · ตาราง `.rec-list` ใช้ร่วมทุกหน้ากิจกรรม
+          ไม่มีช่องค้นหาโดยตั้งใจ: 1 แถวต่อปี (เลือกปีได้ 9 ปี) — ค้นหาในลิสต์ขนาดนี้ไม่ช่วยอะไร */}
       <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden', flexShrink: 0 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
             <th style={{ ...th, width: 90 }}>{tr('ปี')}</th><th style={th}>{tr('ไฟล์')}</th><th style={{ ...th, width: 70, textAlign: 'right' }}>{tr('หน้า')}</th>
             <th style={{ ...th, width: 150 }}>{tr('อัปเดตล่าสุด')}</th><th style={{ ...th, width: 200 }}>{tr('โดย')}</th>
@@ -139,7 +141,8 @@ function useStrategySetting(code, title, canEdit) {
               : s.rows.map(r => {
                 const on = r.year === year;
                 return (
-                  <tr key={r.year} onClick={() => setPick(r.year)} onDoubleClick={download} aria-selected={on}
+                  <tr key={r.year} onClick={() => setPick(r.year)} onDoubleClick={download} aria-selected={on} tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPick(r.year); } }}
                     style={{ cursor: 'pointer', background: on ? 'var(--accent-dim)' : undefined, boxShadow: on ? 'inset 3px 0 0 var(--accent)' : undefined }}>
                     <td style={{ ...td, fontWeight: 700 }}>{yearDisplay(r.year)}</td>
                     <td style={td}>{r.file_name || tr("กลยุทธ์.pdf")}</td>
