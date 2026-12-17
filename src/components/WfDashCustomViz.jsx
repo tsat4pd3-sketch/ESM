@@ -18,7 +18,8 @@ import { tr } from '../utils/i18n';
 
 const muted = { fontSize: 11.5, color: 'var(--muted)' };
 /** สีชุดย่อย (ลำดับคงที่ตามลำดับชุด) · "อื่นๆ" = เทาเสมอ */
-const SERIES_COLORS = ['var(--accent2)', 'var(--blue)', 'var(--green)', 'var(--amber)', 'var(--blue-line)', 'var(--red)', 'var(--muted)'];
+/* 🎨 17/12 เฟส B ข้อ 14 — ธีมของแดชบอร์ดตั้ง `--dash-s1..6` บนผืนการ์ด (wfDashLayout.themeVars) · ไม่ตั้ง = ชุดสีเดิม */
+const SERIES_COLORS = ['var(--dash-s1, var(--accent2))', 'var(--dash-s2, var(--blue))', 'var(--dash-s3, var(--green))', 'var(--dash-s4, var(--amber))', 'var(--dash-s5, var(--blue-line))', 'var(--dash-s6, var(--red))', 'var(--muted)'];
 const serColor = (s, i) => (s?.other || s?.vague ? 'var(--muted)' : SERIES_COLORS[i % (SERIES_COLORS.length - 1)]);
 const LEVEL = { good: 'var(--green)', bad: 'var(--red)' };
 /** ชื่อตัวชี้วัดที่มีหน่วยในวงเล็บอยู่แล้ว ("ยอดผลิต (ชิ้น)") ไม่ต่อหน่วยซ้ำ */
@@ -60,8 +61,9 @@ export function SensorGauge({ value, max, color, unit, marks = [], fmt = fmtSens
  * @param fmt / fmt2   ตัวจัดรูปค่าตัวชี้วัดแรก / ที่สอง · title / title2 ชื่อตัวชี้วัด
  * @param calcCols { aLabel, bLabel, fa, fb } คอลัมน์ส่วนประกอบของสูตร (ตาราง) · title2 มีค่า = มีตัวชี้วัดที่สอง
  * @param selKey key ของแท่งที่เลือกอยู่ (null = ไม่มี) · onPick(row) | undefined (ตัวจัดหน้า = กดไม่ได้)
+ * @param chartH ความสูงกราฟเมื่อการ์ดตั้งความสูงเอง (เฟส B ข้อ 12) · null = ความสูงเดิมของแต่ละรูปกราฟ
  */
-export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, dimLabel, isCalc, calcCols = null, selKey = null, onPick }) {
+export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, dimLabel, isCalc, calcCols = null, selKey = null, onPick, chartH = null }) {
   const dim = CUSTOM_DIMS[c.dim];
   const time = !!dim?.time;
   const pct = !isCalc && r.unit === '%';
@@ -93,7 +95,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
     const lv = targetLevel(c, r.total);
     return (
       <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <SensorGauge value={r.total} max={max} color={lv ? LEVEL[lv] : 'var(--accent)'} unit={unit} fmt={fmt} size={150}
+        <SensorGauge value={r.total} max={max} color={lv ? LEVEL[lv] : 'var(--accent)'} unit={unit} fmt={fmt} size={chartH ? Math.max(100, Math.min(chartH, 320)) : 150}
           marks={target != null ? [{ key: 't', v: target, color: 'var(--text2)' }] : []} />
       </div>
     );
@@ -101,7 +103,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
 
   if (c.chart === 'pareto') {
     const pr = customParetoRows({ rows });
-    return pr.length ? <ParetoChart rows={pr} unit={unit} height={280} maxBars={10} showTailToggle={false} onPick={pick ? (row) => pick(rows.find(x => x.key === row.key)) : undefined} />
+    return pr.length ? <ParetoChart rows={pr} unit={unit} height={chartH || 280} maxBars={10} showTailToggle={false} onPick={pick ? (row) => pick(rows.find(x => x.key === row.key)) : undefined} />
       : <div style={{ ...muted, padding: '8px 0' }}>{tr('ไม่มีรายการที่ชี้เป้าได้ในช่วงนี้')}</div>;
   }
 
@@ -112,7 +114,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
     const slices = [...known, ...(rest > 0.0001 ? [{ key: '__rest', label: tr('อื่นๆ'), value: rest, rest: true }] : [])];
     const tot = r.total || 0;
     return (
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer width="100%" height={chartH || 240}>
         <PieChart>
           <Pie {...chartAnim()} data={slices} dataKey="value" nameKey="label" innerRadius={c.hole === 'full' ? 0 : '55%'} outerRadius="80%"
             label={({ percent }) => `${Math.round((percent || 0) * 100)}%`} labelLine={false}
@@ -132,7 +134,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
     const pts = rows.filter(x => x.value != null && x.value2 != null);
     return (
       <>
-        <ResponsiveContainer width="100%" height={240}>
+        <ResponsiveContainer width="100%" height={chartH || 240}>
           <ScatterChart margin={CHART_MARGIN}>
             <CartesianGrid stroke="var(--border)" />
             <XAxis type="number" dataKey="value" name={title} tick={axisTick()} tickFormatter={fmtAxis} domain={['auto', 'auto']}
@@ -196,12 +198,12 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
   /* bar / line / area */
   const kind = c.chart;
   const ChartOf = { bar: BarChart, line: LineChart, area: AreaChart }[kind] || BarChart;
-  const h = many ? 260 : 220;
+  const h = chartH || (many ? 260 : 220);
   if (series) {
     /* มิติที่สอง: แท่งซ้อน (ค่ารวมได้ — default) / แท่งคู่ · เส้น/พื้นที่หลายเส้น · ค่าของชุดย่อย = row.s[i] */
     const stacked = kind === 'bar' ? (r.kind === 'sum' && c.stack !== 'group') : kind === 'area' && r.kind === 'sum';
     return (
-      <ResponsiveContainer width="100%" height={h + 20}>
+      <ResponsiveContainer width="100%" height={chartH || h + 20}>
         <ChartOf data={rows} margin={MARGIN} {...click}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
           {xAxis(false)}
@@ -230,7 +232,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
   /* ตัวชี้วัดที่สอง = กราฟใบที่สองใต้ใบแรก แกน X เดียวกัน · ความกว้างแกน Y ล็อกเท่ากัน (ไม่งั้นแท่งเดือนเดียวกันไม่ตรงคอลัมน์) */
   const yW = two ? alignedYWidth(rows.flatMap(x => [x.value, x.value2]).filter(v => v != null).map(v => fmtAxis(Math.ceil(Math.abs(v)) * Math.sign(v)))) : 'auto';
   const one = (dataKey, f, isPct, hideX, lo, hi, withTarget, color) => (
-    <ResponsiveContainer width="100%" height={two ? (hideX ? 150 : h - 40) : h}>
+    <ResponsiveContainer width="100%" height={two ? (chartH ? (hideX ? Math.round(chartH * 0.45) : chartH - Math.round(chartH * 0.45)) : (hideX ? 150 : h - 40)) : h}>
       <ChartOf data={rows} margin={MARGIN} {...click}>
         <CartesianGrid stroke="var(--border)" vertical={false} />
         {xAxis(hideX)}

@@ -1543,7 +1543,20 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
               { id: 'a7', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, title: 'OEE ตามวัน แยกกะ (พื้นที่)', src: 'session', dim: 'time', dim2: 'shift', measure: 'oee', chart: 'area' },
               { id: 'a8', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, title: 'ยอดผลิต ไลน์ × กะ (ตารางไขว้)', src: 'session', dim: 'line', dim2: 'shift', measure: 'produced', chart: 'table' },
               { id: 'a9', type: 'oee_line', def: '', field: '', w: 2, title: '', sec: '', line: '', lines: [] },
-              { id: 'a10', type: 'trend', def: '', field: '', w: 1, title: 'ใบงาน (ไม่ขึ้นกับตัวกรองหน้า)' }] }],
+              { id: 'a10', type: 'trend', def: '', field: '', w: 1, title: 'ใบงาน (ไม่ขึ้นกับตัวกรองหน้า)' }] },
+          /* 🧱 17/12 เฟส B — `?dash=wdb-7` 2 หน้า · ค่าตั้งต้น + ชุดตัวกรอง · ธีมฟ้า · การ์ดข้อความ/รูป · กว้าง/สูงอิสระ · จัดมือถือ · แชร์รายคน (u-a) */
+          { id: 'wdb-7', name: 'เฟส B Power BI (ตัวอย่าง)', description: 'หลายหน้า · ค่าตั้งต้น · ธีม · ข้อความ/รูป', share_roles: [], share_sections: [], share_users: ['u-a'], created_by: 'x', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            settings: { pages: [{ id: 'pg-main', name: 'ภาพรวม' }, { id: 'pg-line', name: 'รายไลน์' }],
+              defaults: { scale: 'day', last: '14' },
+              bookmarks: [{ id: 'bm-1', name: 'PD3 กะเช้า', params: { section: 'PD3', shift: 'day' } }, { id: 'bm-2', name: 'ย้อนหลัง 7 วัน', params: { last: '7' } }],
+              theme: 'blue', mobile: { order: ['b3', 'b1', 'b2'], hidden: ['b4'] } },
+            cards: [{ id: 'b1', type: 'image', def: '', field: '', w: 1, cw: 3, h: 160, page: 'pg-main', title: '', src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAoCAIAAACO8WhuAAAAaElEQVR42u3ZoQ0AIAxFQSZhTkZkFwwGzwBNSCqBS5786lQDZcylQwUBIECAAAECBAhQqLYeS40v2gMCBAgQIEB/AT0Jkd0DAgQIECBAgL4EcigCAgQIECBAgLwH+RcTIECAAAEC9F4b19wWKvGccmYAAAAASUVORK5CYII=', fit: 'contain', caption: 'โลโก้ตัวอย่าง' },
+              { id: 'b2', type: 'text', def: '', field: '', w: 2, cw: 9, page: 'pg-main', title: 'รายงานประจำวัน Stamping', text: 'ตัวเลขนับตามช่วงที่เลือกด้านบน\nกดแท่งเพื่อกรองการ์ดอื่น', size: 'l', align: 'left' },
+              { id: 'b3', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 1, cw: 4, h: 360, page: 'pg-main', title: 'OEE รวม', src: 'session', dim: 'none', measure: 'oee', chart: 'gauge', target: 85, better: 'high' },
+              { id: 'b4', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, cw: 8, h: 360, page: 'pg-main', title: 'ยอดผลิตตามวัน ซ้อนตามไลน์', src: 'session', dim: 'time', dim2: 'line', measure: 'produced', chart: 'bar', stack: 'stack' },
+              { id: 'b5', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 3, cw: 12, page: 'pg-line', title: 'OEE ตามไลน์', src: 'session', dim: 'line', measure: 'oee', chart: 'bar', target: 80, better: 'high', labels: true },
+              { id: 'b6', type: 'oee_line', def: '', field: '', w: 2, cw: 6, page: 'pg-line', title: '', sec: '', line: '', lines: [] },
+              { id: 'b7', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, cw: 6, page: 'pg-line', title: 'นาทีหยุดตามส่วนงาน', src: 'downtime', dim: 'section', measure: 'dt_min', chart: 'pie' }] }],
         sensor_readings: (() => {
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
           for (let m = 0; m < 240; m++) {
