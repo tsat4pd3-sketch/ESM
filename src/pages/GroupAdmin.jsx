@@ -316,33 +316,68 @@ function SiteCard({ site, onChanged }) {
 
 const KIND_TH = { company_group: 'กลุ่ม', spg: 'SPG', company: 'บริษัท', plant: 'โรงงาน' };
 
-function SuperCard({ supers, anySite, onChanged }) {
-  const [who, setWho] = useState(null);
-  /* 👁 ภาพรวม (ขั้น E6 · 20261220a): super ผูกโหนดชั้นบน = เห็นข้อมูลงานทุกโรงงานใต้โหนดนั้น "ดูอย่างเดียว" (แก้ไม่ได้)
-     ไม่ผูก = เห็นแค่โรงงานบ้านแบบเดิม · ฐานยังไม่ลง 20261220a = ซ่อนส่วนนี้ */
+/* 👁 ผู้บริหารดูภาพรวม (ขั้น E6 · 20261220a): super ผูก director/EVP/SVP ไว้ที่โหนดชั้นบน
+   = เห็นข้อมูลงานทุกโรงงานใต้โหนดนั้น "ดูอย่างเดียว" (แก้ไม่ได้) · ฐานยังไม่ลง 20261220a = ซ่อนการ์ดนี้
+   user 17/12: "ที่เหนือ gm หมายถึง director evp,svp" · super เองแก้ได้ทุกโรงงานอยู่แล้ว ไม่ต้องผูก */
+function ExecOverviewCard({ sites, defaultSite }) {
   const [ov, setOv] = useState(null);
-  const [ovRev, setOvRev] = useState(0);
+  const [rev, setRev] = useState(0);
+  const [site, setSite] = useState(defaultSite || '');
+  const [who, setWho] = useState(null);
+  const [node, setNode] = useState('');
   useEffect(() => {
     let alive = true;
     supabase.rpc('grp_overview_list').then(({ data, error }) => { if (alive) setOv(error ? { err: error.message } : data); });
     return () => { alive = false; };
-  }, [ovRev, supers]);
-  const nodeName = (id) => { const n = (ov?.nodes || []).find(x => x.id === id); return n ? `${KIND_TH[n.kind] || n.kind} ${n.name}${n.code ? ` (${n.code})` : ''}` : id; };
-  const setOverview = async (s, nodeId, on) => {
-    if (!nodeId) return;
+  }, [rev]);
+  if (!ov || ov.err) return null;
+  const nodeName = (id) => { const n = (ov.nodes || []).find(x => x.id === id); return n ? `${KIND_TH[n.kind] || n.kind} ${n.name}${n.code ? ` (${n.code})` : ''}` : id; };
+  const setOverview = async (profileId, name, nodeId, on) => {
+    if (!profileId || !nodeId) return;
     const ok = await askConfirm({
       title: on ? tr('ผูกดูภาพรวม') : tr('ถอดภาพรวม'),
-      message: on ? `${s.full_name} ${tr('จะเห็นข้อมูลงานทุกโรงงานใต้')} ${nodeName(nodeId)} ${tr('แบบดูอย่างเดียว (แก้ไม่ได้)')}` : `${s.full_name} · ${nodeName(nodeId)}`,
+      message: on ? `${name} ${tr('จะเห็นข้อมูลงานทุกโรงงานใต้')} ${nodeName(nodeId)} ${tr('แบบดูอย่างเดียว (แก้ไม่ได้)')}` : `${name} · ${nodeName(nodeId)}`,
       okLabel: on ? tr('ผูก') : tr('ถอด'), danger: !on,
     });
     if (!ok) return;
-    if (!checkWrite(await supabase.rpc('grp_overview_set', { p_profile: s.profile_id, p_node: nodeId, p_on: on, p_note: null }), tr('ภาพรวม'))) return;
+    if (!checkWrite(await supabase.rpc('grp_overview_set', { p_profile: profileId, p_node: nodeId, p_on: on, p_note: null }), tr('ภาพรวม'))) return;
     toast.success(on ? tr('ผูกแล้ว · มีผลเมื่อ login ใหม่ หรือภายใน ~1 ชม.') : tr('ถอดแล้ว'));
-    setOvRev(r => r + 1);
+    if (on) { setWho(null); setNode(''); }
+    setRev(r => r + 1);
   };
+  const bindings = ov.bindings || [];
+  return (
+    <div className="card" style={{ padding: 14 }}>
+      <b style={{ fontSize: 15 }}>{tr('ผู้บริหารดูภาพรวม (director / EVP / SVP)')}</b>
+      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{tr('ผูกคนไว้ที่กลุ่ม SPG บริษัท หรือโรงงาน = เห็นข้อมูลงานทุกโรงงานใต้นั้นแบบดูอย่างเดียว · แก้ข้อมูลไม่ได้ · ยังแก้ได้เฉพาะงานตามสิทธิ์เดิมของตัวเอง')}</div>
+      {bindings.length === 0
+        ? <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 8 }}>{tr('ยังไม่มีผู้บริหารที่ผูกไว้')}</div>
+        : bindings.map(b => (
+          <div key={`${b.profile_id}-${b.node_id}`} style={{ display: 'flex', gap: 8, alignItems: 'center', borderTop: '1px solid var(--border)', padding: '6px 0', marginTop: 6, fontSize: 13 }}>
+            <span style={{ flex: 1 }}>{b.full_name || b.profile_id} <span style={{ color: 'var(--muted)' }}>· {nodeName(b.node_id)}</span></span>
+            <button className="pg-btn sm danger" onClick={() => setOverview(b.profile_id, b.full_name || '', b.node_id, false)}>{tr('ถอด')}</button>
+          </div>
+        ))}
+      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0,1fr)', marginTop: 10 }}>
+        <select value={site} onChange={e => { setSite(e.target.value); setWho(null); }}>
+          {sites.map(x => <option key={x.id} value={x.id}>{tr('คนในไซต์')} {siteLabel(x)}</option>)}
+        </select>
+        <PersonPick siteId={site} open value={who?.id || ''} onChange={setWho} />
+        <select value={node} onChange={e => setNode(e.target.value)}>
+          <option value="">{tr('เลือกโหนดที่จะดูภาพรวม…')}</option>
+          {(ov.nodes || []).map(n => <option key={n.id} value={n.id}>{nodeName(n.id)}</option>)}
+        </select>
+        <button className="pg-btn primary" disabled={!who || !node} onClick={() => setOverview(who.id, who.name, node, true)}>{tr('ผูกดูภาพรวม')}</button>
+      </div>
+    </div>
+  );
+}
+
+function SuperCard({ supers, anySite, onChanged }) {
+  const [who, setWho] = useState(null);
   const add = async () => {
     if (!who) return;
-    const ok = await askConfirm({ title: tr('เพิ่ม super user'), message: `${who.name} ${tr('จะแก้ทะเบียนกลางและมอบ admin ได้ทุกไซต์ของกรุ๊ป')}`, okLabel: tr('เพิ่ม') });
+    const ok = await askConfirm({ title: tr('เพิ่ม super user'), message: `${who.name} ${tr('จะเห็นและแก้ข้อมูลงานได้ทุกโรงงาน แก้ทะเบียนกลาง และมอบ admin ได้ทุกไซต์ของกรุ๊ป')}`, okLabel: tr('เพิ่ม') });
     if (!ok) return;
     if (!checkWrite(await supabase.rpc('grp_super_add', { p_profile: who.id, p_note: null }), tr('เพิ่ม super user'))) return;
     toast.success(tr('เพิ่มแล้ว'));
@@ -359,27 +394,10 @@ function SuperCard({ supers, anySite, onChanged }) {
   return (
     <div className="card" style={{ padding: 14 }}>
       <b style={{ fontSize: 15 }}>{tr('super user ทั้งกรุ๊ป')}</b>
-      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{tr('แก้แม่แบบกรุ๊ป + ทะเบียนกลาง · มอบ admin ได้ทุกไซต์ · ข้อมูลงานเห็นแค่โรงงานบ้าน เว้นแต่ผูกดูภาพรวม (ดูอย่างเดียว) · ถอดคนสุดท้ายไม่ได้')}</div>
+      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{tr('ทำได้ทุกอย่าง: เห็นและแก้ข้อมูลงานได้ทุกโรงงาน · แก้แม่แบบกรุ๊ป + ทะเบียนกลาง · มอบ admin ได้ทุกไซต์ · ถอดคนสุดท้ายไม่ได้')}</div>
       {supers.map(s => (
         <div key={s.profile_id} style={{ display: 'flex', gap: 8, alignItems: 'center', borderTop: '1px solid var(--border)', padding: '6px 0', marginTop: 6, fontSize: 13 }}>
-          <span style={{ flex: 1 }}>{s.full_name}{s.note ? <span style={{ color: 'var(--muted)' }}> · {s.note}</span> : null}
-            {ov && !ov.err && (
-              <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 4, fontSize: 12 }}>
-                <span style={{ color: 'var(--muted)' }}>{tr('ดูภาพรวม')}:</span>
-                {(ov.bindings || []).filter(b => b.profile_id === s.profile_id).map(b => (
-                  <span key={b.node_id} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '2px 4px 2px 8px' }}>
-                    {nodeName(b.node_id)}
-                    <button className="pg-btn sm" title={tr('ถอด')} onClick={() => setOverview(s, b.node_id, false)}>×</button>
-                  </span>
-                ))}
-                <select value="" onChange={e => setOverview(s, e.target.value, true)} style={{ width: 'auto', fontSize: 12 }}>
-                  <option value="">{tr('+ ผูกที่โหนด…')}</option>
-                  {(ov.nodes || []).filter(n => !(ov.bindings || []).some(b => b.profile_id === s.profile_id && b.node_id === n.id))
-                    .map(n => <option key={n.id} value={n.id}>{nodeName(n.id)}</option>)}
-                </select>
-              </span>
-            )}
-          </span>
+          <span style={{ flex: 1 }}>{s.full_name}{s.note ? <span style={{ color: 'var(--muted)' }}> · {s.note}</span> : null}</span>
           <button className="pg-btn sm danger" onClick={() => remove(s)}>{tr('ถอด')}</button>
         </div>
       ))}
@@ -433,6 +451,7 @@ export default function GroupAdmin() {
           {me?.su && Array.isArray(data.supers) && (
             <SuperCard supers={data.supers} anySite={me.my_site || sites[0]?.id} onChanged={reload} />
           )}
+          {me?.su && <ExecOverviewCard sites={sites} defaultSite={me.my_site || sites[0]?.id} />}
           {me?.su && <GroupTemplates sites={sites} />}
           {sites.map(s => <SiteCard key={s.id} site={s} onChanged={reload} />)}
           {isAdmin && sites.length === 0 && <NoticeBar tone="warn">{tr('ไม่พบไซต์ที่ใช้งานอยู่ในผัง')}</NoticeBar>}

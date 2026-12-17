@@ -88,6 +88,8 @@ Deno.serve(async (req) => {
     // ── 4) สร้างบัญชี + โปรไฟล์ครบทุก field ──
     const { data: newUser, error: createError } = await admin.auth.admin.createUser({
       email, password, email_confirm: true,
+      // 🏭 INET (GRP_MODE): บัญชีที่ admin สร้าง = ต้องเปลี่ยนรหัสผ่านตอนเข้าครั้งแรก (user 17/12) · Supabase ไม่ตั้ง = เหมือนเดิม
+      ...(Deno.env.get('GRP_MODE') === '1' ? { user_metadata: { must_change_password: true } } : {}),
     })
     if (createError) return json({ error: createError.message }, 400)
 

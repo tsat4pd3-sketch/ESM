@@ -1,4 +1,4 @@
--- ══ ย้อนขั้น E6 (ภาพรวม super + ด่านสร้างบัญชี) · ฐาน Main INET (thai_summit_esm) · 2026-12-20 ══
+-- ══ ย้อนขั้น E6 (super ทุกโรงงาน + ภาพรวมผู้บริหาร + ด่านสร้างบัญชี) · ฐาน Main INET (thai_summit_esm) · 2026-12-20 ══
 -- คืน: grp.compute ของ 20261208b เป๊ะ · ถอด RPC/ตัวห่อ/ด่านสร้างบัญชี
 -- คงไว้: ทะเบียน grp.overview_nodes (ไม่มีใครอ่านหลังย้อน · รัน 20261220a ซ้ำแล้วใช้ต่อได้)
 -- บัตรที่ออกไปแล้วยังมี see ของภาพรวมจนหมดอายุ (~1 ชม.) · edge function create-user ที่ส่ง org_node_id จะได้ error จนกว่าจะย้อนโค้ดด้วย
@@ -54,6 +54,8 @@ grant execute on function grp.compute(uuid) to service_role;
 drop function if exists public.grp_overview_list();
 drop function if exists public.grp_overview_set(uuid, uuid, boolean, text);
 drop function if exists public.grp_user_target(uuid, uuid);
+drop function if exists public.grp_live_is_super(uuid);
+drop function if exists grp.svc_is_super(uuid);
 drop function if exists grp.rpc_overview_list();
 drop function if exists grp.rpc_overview_set(uuid, uuid, boolean, text);
 drop function if exists grp.user_target(uuid, uuid);

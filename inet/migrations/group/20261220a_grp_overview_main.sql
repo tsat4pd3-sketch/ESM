@@ -1,14 +1,16 @@
--- ══ ระบบกรุ๊ป — super user ดูภาพรวมทุกบริษัทจากชั้นบน (ดูอย่างเดียว) + สร้างบัญชีให้ไซต์อื่น · ฐาน Main INET (thai_summit_esm) · 2026-12-20 ══
+-- ══ ระบบกรุ๊ป — super user แก้ได้ทุกโรงงาน + ผู้บริหารดูภาพรวมจากชั้นบน (ดูอย่างเดียว) + สร้างบัญชีให้ไซต์อื่น · ฐาน Main INET (thai_summit_esm) · 2026-12-20 ══
 -- 🔴 ห้ามรันกับ Supabase · รันหลัง 20261212b (ทะเบียนผู้ดูแล) · รันซ้ำได้
 -- 📄 docs/modules/group-platform.md §ขั้น E6 · docs/GROUP-ADMIN-DESIGN.md
 --
 -- ที่มา (user 16/12 17:39–17:41): "เราจะเป็นซูเปอร์แอดมินที่จะสามารถบริหารจัดการได้ทั้งทุกบริษัทในเครือไทยสมิธในผังองค์กร" +
---   iNet = ระบบกลางใช้ร่วมกันทุกบริษัท · กติกาเดิมที่ยังถือ (user 08/12): "ระดับสูงกว่า GM ขึ้นไป คงดูอย่างเดียวไม่แก้อะไร" ·
---   super user ≠ แก้ข้อมูลงานทุกโรงงาน (เทสต์ E1)
+--   iNet = ระบบกลางใช้ร่วมกันทุกบริษัท · user 17/12 14:53: "super adminทำได้หมดดิ ไม่ใช่ ที่เหนือ gm หมายถึง director evp,svp"
+--   ⇒ กติกา 08/12 "ระดับสูงกว่า GM ขึ้นไป คงดูอย่างเดียวไม่แก้อะไร" = ผู้บริหาร (director/EVP/SVP) ไม่ใช่ super user
 -- กติกา:
---   1) grp.overview_nodes = ทะเบียน "ผูกดูภาพรวม" ของ super user ที่โหนดชั้นบน (company_group/spg/company/plant)
+--   0) super user (grp.super_users) = บัตร see + write ทุกโรงงานที่ใช้งานในผัง · home เดิม (แถวใหม่ลงโรงงานบ้านตามเดิม)
+--      · ถอด super = กลับเป็นโรงงานบ้านที่บัตรใบถัดไป · ไฟล์ E1 (12a/12b) ไม่แตะ — ไฟล์นี้ทับ grp.compute
+--   1) grp.overview_nodes = ทะเบียน "ผูกดูภาพรวม" ของผู้บริหาร (บัญชีใดก็ได้ · super เป็นคนผูก) ที่โหนดชั้นบน (company_group/spg/company/plant)
 --      · บัตรได้ "see" = ทุกโรงงานใต้โหนดนั้น · **ไม่เพิ่ม write เด็ดขาด** (ดูอย่างเดียว ตามกติกา 08/12)
---      · มีผลเฉพาะตอนเป็น super user อยู่ (ถอด super = ภาพรวมหายที่บัตรใบถัดไป) · ไม่ผูก = เหมือนเดิมทุกอย่าง (เทสต์ E1 ยังผ่าน)
+--      · ไม่ผูก = เหมือนเดิมทุกอย่าง
 --      · ไม่ใช้ org_assignments (ตัวนั้นแปลว่า "หัวหน้า" ในงานอนุมัติ/workflow/PM signoff — ผูกที่ชั้นบนแล้วกระทบ)
 --   2) grp.user_target = ด่านของ edge function create-user (service_role เท่านั้น) ตอนสร้างบัญชีให้ไซต์ที่ระบุ
 --      · ผ่าน = super user หรือ admin ของไซต์ของโหนดนั้น · โหนดต้องอยู่ในโรงงาน (มี plant) และยังใช้งาน
@@ -50,7 +52,7 @@ drop trigger if exists overview_check on grp.overview_nodes;
 create trigger overview_check before insert or update on grp.overview_nodes
   for each row execute function grp.overview_check();
 
--- ── 2. บัตรผ่าน: ของ 08b เป๊ะ + ภาพรวม super (เพิ่ม see อย่างเดียว) ──
+-- ── 2. บัตรผ่าน: ของ 08b เป๊ะ + super = ทุกโรงงาน (see+write) + ผูกดูภาพรวม (เพิ่ม see อย่างเดียว) ──
 create or replace function grp.compute(p_profile uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -82,12 +84,16 @@ begin
     if grp.plant_of(n) is not null then v_write := v_write || grp.plant_of(n); end if;
   end loop;
 
-  -- ภาพรวมของ super user: see เท่านั้น · write ไม่แตะ (ดูอย่างเดียว)
+  -- super user: ทุกโรงงานที่ใช้งานในผัง ทั้ง see และ write (user 17/12 "super adminทำได้หมด")
   if grp.live_is_super(p_profile) then
-    foreach n in array coalesce(array(select o.node_id from grp.overview_nodes o where o.profile_id = p_profile), '{}'::uuid[]) loop
-      v_see := v_see || grp.plants_under(n);
-    end loop;
+    v_see := v_see || array(select o.id from public.org_nodes o where o.kind = 'plant' and o.is_active);
+    v_write := v_write || array(select o.id from public.org_nodes o where o.kind = 'plant' and o.is_active);
   end if;
+
+  -- ผูกดูภาพรวม (ผู้บริหาร): see เท่านั้น · write ไม่แตะ (ดูอย่างเดียว)
+  foreach n in array coalesce(array(select o.node_id from grp.overview_nodes o where o.profile_id = p_profile), '{}'::uuid[]) loop
+    v_see := v_see || grp.plants_under(n);
+  end loop;
 
   return jsonb_build_object(
     'v', 1,
@@ -135,9 +141,9 @@ begin
       from public.org_nodes n
       where n.kind in ('company_group', 'spg', 'company', 'plant') and n.is_active), '[]'::jsonb),
     'bindings', coalesce((
-      select jsonb_agg(jsonb_build_object('profile_id', o.profile_id, 'node_id', o.node_id, 'note', o.note,
+      select jsonb_agg(jsonb_build_object('profile_id', o.profile_id, 'full_name', p.full_name, 'node_id', o.node_id, 'note', o.note,
                                           'created_at', o.created_at) order by o.created_at)
-      from grp.overview_nodes o), '[]'::jsonb));
+      from grp.overview_nodes o left join public.profiles p on p.id = o.profile_id), '[]'::jsonb));
 end $$;
 
 create or replace function grp.rpc_overview_set(p_profile uuid, p_node uuid, p_on boolean, p_note text default null) returns boolean
@@ -145,7 +151,6 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid();
 begin
   if not grp.live_is_super(me) then raise exception 'เฉพาะ super user'; end if;
-  if not grp.live_is_super(p_profile) then raise exception 'ผูกดูภาพรวมได้เฉพาะบัญชีที่เป็น super user'; end if;
   if p_on then
     insert into grp.overview_nodes (profile_id, node_id, note, created_by)
     values (p_profile, p_node, p_note, me)
@@ -174,6 +179,16 @@ grant execute on function public.grp_overview_list(), public.grp_overview_set(uu
 revoke all on function public.grp_user_target(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.grp_user_target(uuid, uuid) to service_role;
 
-select 'grp ภาพรวม super + ด่านสร้างบัญชี พร้อม' as "ผล",
+-- ── 5. edge function delete-user / reset-user-password: super user จัดการบัญชีได้ทุกโรงงาน (service_role เท่านั้น) ──
+create or replace function grp.svc_is_super(p_profile uuid) returns boolean
+language sql stable security definer set search_path = '' as $$ select coalesce(grp.live_is_super(p_profile), false) $$;
+revoke all on function grp.svc_is_super(uuid) from public, anon, authenticated;
+grant execute on function grp.svc_is_super(uuid) to service_role;
+create or replace function public.grp_live_is_super(p_profile uuid) returns boolean
+language sql stable security invoker set search_path = '' as $$ select grp.svc_is_super(p_profile) $$;
+revoke all on function public.grp_live_is_super(uuid) from public, anon, authenticated;
+grant execute on function public.grp_live_is_super(uuid) to service_role;
+
+select 'grp super ทุกโรงงาน + ภาพรวมผู้บริหาร + ด่านสร้างบัญชี พร้อม' as "ผล",
   (select count(*) from grp.overview_nodes) as "ผูกดูภาพรวม",
   (select count(*) from grp.super_users) as "super user";
