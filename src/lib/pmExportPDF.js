@@ -7,6 +7,7 @@ import { supabaseDR } from '../supabaseClient'
 import { loadDeptFrames } from '../utils/jigFrames'
 import { fitContain, pinsOnFrame } from '../utils/imageFit.js'
 import { tr } from '../utils/i18n.js';
+import { siteCompanyName } from '../utils/docForms';
 
 // ── Constants ─────────────────────────────────────────────────
 const W = 297   // A4 landscape width mm
@@ -198,8 +199,8 @@ export async function exportInspectionPDF({
   const COL_W = SIG_W / 3
 
   drawRect(doc, M, HDR_Y, SIG_X - M, HDR_H)
-  txt(doc, 'บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา 1)', M + 2, HDR_Y + 4, { size: 6, bold: true })
-  txt(doc, 'Thai Summit Automotive Co.,Ltd (Branch 1)', M + 2, HDR_Y + 8, { size: 6 })
+  txt(doc, siteCompanyName('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา 1)'), M + 2, HDR_Y + 4, { size: 6, bold: true })
+  txt(doc, siteCompanyName('Thai Summit Automotive Co.,Ltd (Branch 1)', 'en'), M + 2, HDR_Y + 8, { size: 6 })
   txt(doc, 'Preventive Maintenance JIG', (SIG_X - M) / 2 + M, HDR_Y + 14, {
     size: 13, bold: true, align: 'center',
   })

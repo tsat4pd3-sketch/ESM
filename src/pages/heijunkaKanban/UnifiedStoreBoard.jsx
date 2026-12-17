@@ -32,9 +32,12 @@ import { CardsOrRows, LOT_STATUS, LOT_ZONES, PURCHASE_FILTERS, PURCHASE_STATUS, 
 import { fmtDateTime } from '../../utils/dateFormat';
 import { rawStage, rawStoreOpen } from '../../utils/rawWithdrawStage';
 import Icon from '../../components/Icon';
+import EmptyState from '../../components/EmptyState';
+import BusyButton from '../../components/BusyButton';
 
 export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false, focus = null, direction = null, areaOf = () => null, homeOf = () => null, rounds, deliveries, view, onConfirm, confirming, onReceive, imgOf,
-  lotRequests, rawRequests, rackRequests, pkgRequests, wipRequests, purchaseRequests, purchaseErr, busy, onAdvanceLot, onIssueRaw, onCancelRaw = null, onAdvanceWip, onCancelWip, onAdvancePurchase, setBulkBuy, fmt, workDate, nowMs, canOperate, lotMats = null, inflowRules = null, accumulator = null, lotSizeMap = null,
+  /* pullFail = คิวที่โหลดล้มรอบล่าสุด (HeijunkaKanban) · ลิสต์ยังว่าง ⇒ เขียน "อ่านไม่ได้" ไม่ใช่ "ยังไม่มีใบ" (UI §6.55) · มีของรอบก่อน = โชว์ของเดิม + แถบแดงบนหน้า */
+  lotRequests, rawRequests, rackRequests, pkgRequests, wipRequests, purchaseRequests, purchaseErr, pullFail = {}, busy, onAdvanceLot, onIssueRaw, onCancelRaw = null, onAdvanceWip, onCancelWip, onAdvancePurchase, setBulkBuy, fmt, workDate, nowMs, canOperate, lotMats = null, inflowRules = null, accumulator = null, lotSizeMap = null,
   leadFilters = null, kpiSlot = null, purpose = null }) {
 
   const { roundAlloc } = view;
@@ -201,7 +204,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                 statusLabel={st.label} statusColor={st.color} statusBg={st.bg} statusBorder={st.border}
                 actionLabel={canOperate ? nextLabel : null} busy={busy === w.id} onAction={() => onAdvanceWip(w)}
                 footerExtra={canOperate && onCancelWip && orphanOrderReq(w) ? (
-                  <button onClick={() => onCancelWip(w)} disabled={busy === w.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้ (ใบผลิตปิดแล้ว)')}</button>
+                  <BusyButton bare onClick={() => onCancelWip(w)} disabled={busy === w.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้ (ใบผลิตปิดแล้ว)')}</BusyButton>
                 ) : null}
                 rows={[{ k: tr("ที่มา"), v: tr(src.label) },
                      { k: w.source === 'store_forecast' ? tr("เปิดใบ") : tr("ไลน์แจ้ง"),
@@ -287,7 +290,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
         {/* ขาออก (/line-stock?tab=out) = เฉพาะใบเบิก-ส่งเข้าไลน์ · ใบล็อตย้ายไปขาเข้า (แท็บ 'lots') */}
         {direction !== 'out' && (<>
         {wipAllBy.child > 0 && <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '6px 0 8px' }}>{tr('ใบล็อตผลิต Semi Part')}</div>}
-        {lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
+        {pullFail.lots && !lotRequests.length ? <EmptyState kind="error" error={pullFail.lots} /> :
+        lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
         vLots.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบสั่งผลิตที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
         <StatusZones layout={zl} rows={vLots} zones={LOT_ZONES(showDone)} renderCard={lot => {
             const st = LOT_STATUS[lot.status] || tr(LOT_STATUS.pending);
@@ -329,7 +333,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
       {store === 'lots' && (<>
         {hiddenNote}
         {lotsPendingN > 0 && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>{tr('ไม่แสดงใบ "รอปล่อยเข้าไลน์"')} {lotsPendingN} {tr('ใบ (ลูปปล่อยงานเดินเอง)')}</div>}
-        {lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
+        {pullFail.lots && !lotRequests.length ? <EmptyState kind="error" error={pullFail.lots} /> :
+        lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
         vLotsIn.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบสั่งผลิตที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
         <StatusZones layout={zl} rows={vLotsIn} zones={LOT_ZONES(showDone).filter(z => !z.statuses.includes('pending'))} renderCard={lot => {
             const st = LOT_STATUS[lot.status] || tr(LOT_STATUS.pending);
@@ -376,10 +381,10 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                       onChange={e => setLotDiff(f => ({ ...f, reason: e.target.value }))}
                       style={{ padding: '8px 10px', fontSize: 13, borderRadius: 'var(--radius)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)' }} />
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" disabled={busy === lot.id} style={storeBtn('primary', { flex: 1 })}
+                      <BusyButton bare type="button" disabled={busy === lot.id} style={storeBtn('primary', { flex: 1 })}
                         onClick={async () => { await onAdvanceLot(lot, 'done', { qty: lotDiff.qty, reason: lotDiff.reason }); setLotDiff(null); }}>
-                        {busy === lot.id ? tr('กำลังบันทึก…') : `✅ ${tr('รับเข้า')} ${lotDiff.qty === '' ? '' : fmt(lotDiff.qty)}`}
-                      </button>
+                        {`✅ ${tr('รับเข้า')} ${lotDiff.qty === '' ? '' : fmt(lotDiff.qty)}`}
+                      </BusyButton>
                       <button type="button" style={storeBtn('secondary')} onClick={() => setLotDiff(null)}>{tr('ยกเลิก')}</button>
                     </div>
                   </div>
@@ -451,7 +456,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
         {hiddenNote}
         {wipSection('raw')}
         {wipAllBy.raw > 0 && <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '6px 0 8px' }}>{tr('ใบเบิกวัตถุดิบของใบล็อต')}</div>}
-        {rawRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบเบิกวัตถุดิบ')}</div> :
+        {pullFail.raws && !rawRequests.length ? <EmptyState kind="error" error={pullFail.raws} /> :
+        rawRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบเบิกวัตถุดิบ')}</div> :
         vRaws.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบเบิกที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
         <StatusZones layout={zl} rows={vRaws} zones={RAW_ZONES(showDone)} statusOf={rawStage} renderCard={r => {
             /* 🧱 08/12 (คำสั่ง user "ฟังก์ชั่นการทำงานจะต้องเหมือนด้านบน") — 3 ขั้น + สแกน + ยกเลิก + แถวรายละเอียดชุดเดียวกับใบเบิก-ส่งเข้าไลน์
@@ -474,7 +480,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                 statusLabel={label} statusColor={st.color} statusBg={st.bg} statusBorder={st.border}
                 actionLabel={canOperate ? nextLabel : null} busy={busy === r.id} onAction={() => onIssueRaw(r)}
                 footerExtra={canOperate && onCancelRaw && stage === 'pending' ? (
-                  <button onClick={() => onCancelRaw(r)} disabled={busy === r.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้')}</button>
+                  <BusyButton bare onClick={() => onCancelRaw(r)} disabled={busy === r.id} style={storeBtn('secondary', { width: '100%', marginTop: 6 })}>{tr('ยกเลิกใบเบิกนี้')}</BusyButton>
                 ) : null}
                 rows={[{ k: tr("ที่มา"), v: tr("ใบล็อตผลิต Semi Part (แตก BOM)") },
                   { k: tr("ใช้กับ"), v: r.lot_request_id ? parentLot?.child_mat_no || null : null },
@@ -503,7 +509,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
             </Link>
           </div>
           <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', marginBottom: 8 }}>{tr('ภาชนะ (แร็ค/ถาด)')}</div>
-          {vRacks.length === 0 ? <div style={{ padding: '10px 0 20px', color: 'var(--muted)', fontSize: 13 }}>{rackRequests.length === 0 ? tr('ยังไม่มีการเรียกภาชนะ') : tr('ไม่มีการเรียกภาชนะที่ค้างอยู่')}</div> : (
+          {pullFail.racks && !rackRequests.length ? <EmptyState kind="error" error={pullFail.racks} /> : vRacks.length === 0 ? <div style={{ padding: '10px 0 20px', color: 'var(--muted)', fontSize: 13 }}>{rackRequests.length === 0 ? tr('ยังไม่มีการเรียกภาชนะ') : tr('ไม่มีการเรียกภาชนะที่ค้างอยู่')}</div> : (
             <CardsOrRows table={zl === 'table'} style={{ marginBottom: 20 }}>
               {vRacks.map(r => {
                 const st = RACK_STATUS[r.status] || RACK_STATUS.requested;
@@ -518,7 +524,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
             </CardsOrRows>
           )}
           <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', marginBottom: 8 }}>{tr('Packaging (จากการผลิต)')}</div>
-          {vPkgs.length === 0 ? <div style={{ padding: '10px 0', color: 'var(--muted)', fontSize: 13 }}>{pkgRequests.length === 0 ? tr('ยังไม่มีใบเบิก packaging') : tr('ไม่มีใบเบิก packaging ที่ค้างอยู่')}</div> : (
+          {pullFail.pkgs && !pkgRequests.length ? <EmptyState kind="error" error={pullFail.pkgs} /> : vPkgs.length === 0 ? <div style={{ padding: '10px 0', color: 'var(--muted)', fontSize: 13 }}>{pkgRequests.length === 0 ? tr('ยังไม่มีใบเบิก packaging') : tr('ไม่มีใบเบิก packaging ที่ค้างอยู่')}</div> : (
             <CardsOrRows table={zl === 'table'}>
               {vPkgs.map(p => {
                 const issued = p.status === 'issued';

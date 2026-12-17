@@ -55,6 +55,7 @@ import { addDaysStr, getWorkDate, getCurrentShift } from '../utils/workDate';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const STAGE = QA_STAGES;
 const RANK = { M: { label: 'M', color: '#f59e0b' }, SC: { label: 'SC', color: '#ef4444' } };
@@ -557,6 +558,7 @@ export default function QaCheckSheet({ canRecord }) {
     }
     setBusy(false);
     loadSheet(); loadRecent();
+    return true;   // ⏳ ผู้เรียก (QaPieceStepper) ปิดแผง/ล้างฟอร์มเมื่อสำเร็จเท่านั้น — ทางล้มทุกทางคืน undefined (UI §6.58)
   }, [canRecord, seq, ensureSheet, items, resById, fullName, pieces, actions, workDate, shiftLabel, part, sheetStage, linkFme, loadSheet, loadRecent, minPieces]);
 
   const saveAction = useCallback(async (a) => {
@@ -598,6 +600,7 @@ export default function QaCheckSheet({ canRecord }) {
     setBusy(false);
     toast.success(`${tr("บันทึก action แล้ว — QA ตรวจต่อรอบที่")} ${roundNo + 1}`);
     loadSheet();
+    return true;   // ⏳ ล้มทุกทางคืน undefined ⇒ ฟอร์ม action ไม่ถูกล้าง (เดิมล้างทิ้งแม้บันทึกไม่สำเร็จ)
   }, [canAction, seq, sheet, pieces, workDate, shiftLabel, part, fullName, loadSheet]);
 
   /* NG → เปิด NCR ผูกกลับมาที่แถวผล (ไม่ต้องพิมพ์ซ้ำ) */
@@ -1180,7 +1183,7 @@ function ItemRow({ item, res, draft, selected, readOnly, canRecord, busy, isMobi
         {/* ปุ่มตัดสิน */}
         {!readOnly && (
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }} onClick={e => e.stopPropagation()}>
-            <button className="tbtn" disabled={busy}
+            <BusyButton bare className="tbtn" disabled={busy}
               onClick={() => {
                 // ค่าที่วัดหลุดสเปคแล้วกด "ผ่าน" = บันทึกของเสียเป็นของดี → พาไปทาง NG แทน
                 if (auto === 'ng') {
@@ -1188,19 +1191,19 @@ function ItemRow({ item, res, draft, selected, readOnly, canRecord, busy, isMobi
                   onDraft({ judgement: 'ng', values });
                   return;
                 }
-                onSave('ok', { values: values.filter(v => v !== '') });
+                return onSave('ok', { values: values.filter(v => v !== '') });
               }}
               style={{ ...ghostBtn, padding: isMobile ? '10px 14px' : '7px 12px', background: judged === 'ok' ? JUDGE.ok.color : 'var(--bg3)', color: judged === 'ok' ? '#fff' : JUDGE.ok.color, borderColor: JUDGE.ok.color, fontWeight: 800 }}>
               ✓ {tr("ผ่าน")}
-            </button>
+            </BusyButton>
             <button className="tbtn" disabled={busy}
               onClick={() => onDraft({ judgement: 'ng', values })}
               style={{ ...ghostBtn, padding: isMobile ? '10px 14px' : '7px 12px', background: judged === 'ng' ? JUDGE.ng.color : 'var(--bg3)', color: judged === 'ng' ? '#fff' : JUDGE.ng.color, borderColor: JUDGE.ng.color, fontWeight: 800 }}>
               {tr('✕ ไม่ผ่าน')}
             </button>
-            <button className="tbtn" disabled={busy} title={tr('ไม่ได้ตรวจจุดนี้ในรอบนี้')}
+            <BusyButton bare className="tbtn" disabled={busy} title={tr('ไม่ได้ตรวจจุดนี้ในรอบนี้')}
               onClick={() => onSave('na')}
-              style={{ ...ghostBtn, padding: isMobile ? '10px 12px' : '7px 10px' }}>{tr('ข้าม')}</button>
+              style={{ ...ghostBtn, padding: isMobile ? '10px 12px' : '7px 10px' }}>{tr('ข้าม')}</BusyButton>
           </div>
         )}
       </div>
@@ -1214,11 +1217,11 @@ function ItemRow({ item, res, draft, selected, readOnly, canRecord, busy, isMobi
               value={draft?.note ?? res?.note ?? ''} onChange={e => onDraft({ note: e.target.value, judgement: 'ng' })} />
             <input type="number" min={1} style={inputSt} placeholder={tr('จำนวน NG')}
               value={draft?.qty_ng ?? res?.qty_ng ?? 1} onChange={e => onDraft({ qty_ng: e.target.value, judgement: 'ng' })} />
-            <button disabled={busy}
+            <BusyButton bare disabled={busy}
               onClick={() => onSave('ng', { values: values.filter(v => v !== ''), note: draft?.note ?? res?.note ?? '', qty_ng: draft?.qty_ng ?? res?.qty_ng ?? 1 })}
               style={{ ...ghostBtn, background: JUDGE.ng.color, color: '#fff', borderColor: JUDGE.ng.color, fontWeight: 800 }}>
               {tr('บันทึก NG')}
-            </button>
+            </BusyButton>
           </div>
         </div>
       )}

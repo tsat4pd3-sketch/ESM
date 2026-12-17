@@ -18,6 +18,7 @@ import {
 import { tr, dateLocale } from '../utils/i18n';
 import { moStatusLabel } from '../utils/mtnStepPerm';
 import Icon from './Icon';   // ป้ายสถานะใบ MO (แยกรอ QA / รอรับมอบ)
+import BusyButton from './BusyButton';
 
 const inp = { padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const warnBox = { background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.45)', borderRadius: 10, padding: '10px 14px', fontSize: 12.5, color: 'var(--text)' };
@@ -216,8 +217,8 @@ export default function DieStatusBoard({
                           {e.status_note ? `${e.status_note}` : ''}
                         </span>
                         {canEdit && ready && (
-                          <button onClick={() => editNote(d)} title={tr('แก้หมายเหตุสถานะ')}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--muted)', padding: 0 }}>✎</button>
+                          <BusyButton bare onClick={() => editNote(d)} title={tr('แก้หมายเหตุสถานะ')}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--muted)', padding: 0 }}>✎</BusyButton>
                         )}
                       </div>
                     </td>

@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from './Toast';
 import { KPI_BASE_VARS, baseVarOf } from '../utils/kpiSetup';
-import { detectMonthColumns, detectVarRows, extractValues, rowLabels, IMPORT_MULTIPLIERS, limitMonths, rollingMonths, bestSheet, magnitudeWarning, monthFromFileName, sheetKind, lastClosedMonth } from '../utils/kpiBaseImport';
+import { detectMonthColumns, detectVarRows, extractValues, rowLabels, IMPORT_MULTIPLIERS, limitMonths, rollingMonths, bestSheet, magnitudeWarning, monthFromFileName, sheetKind, lastClosedMonth, sheetScope } from '../utils/kpiBaseImport';
 import { getWorkDate } from '../utils/workDate';
 import { PLANT_BASE_KEY } from '../utils/kpiFormula';
 
@@ -102,7 +102,12 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
     setOn(Object.fromEntries(Object.keys(next).map(k => [k, true])));
   }, [grid, sheet, labels, fileMonth]);
 
-  const writable = (v) => (v.level === 'plant' ? canPlant : canUnit);
+  /* 🏭 11/12 (user: "ทำไมดึงไม่ตรง") — ชีท P&L รวม (2.PL Summary) เป็นยอดทั้งโรงงาน แต่ตัวแปรระดับหน่วย (DL/OH/RM) เคยถูกชี้ไป
+     "หน่วยที่ดูอยู่" เสมอ ⇒ ดูขอบเขต PD3 แล้วนำเข้า = DL/OH ของทั้งโรงงานเขียนทับค่าของ PD3 · ตอนนี้ชีทระดับโรงงาน + ดูหน่วยย่อย = ปิดช่องพวกนี้ + เขียนบอก */
+  const scopeHint = useMemo(() => (grid ? sheetScope(grid, sheet, { unitNames: [unitLabel] }) : { level: 'unknown', reason: '' }), [grid, sheet, unitLabel]);
+  const plantSheetOnUnit = unitSk !== PLANT_BASE_KEY && scopeHint.level === 'plant';
+  const unitBlocked = (v) => v.level === 'unit' && plantSheetOnUnit;
+  const writable = (v) => (v.level === 'plant' ? canPlant : (canUnit && !unitBlocked(v)));
   const targetOf = (v) => (v.level === 'plant' ? tr("ทั้งโรงงาน") : unitLabel);
   const skOf = (v) => (v.level === 'plant' ? PLANT_BASE_KEY : unitSk);
   const chosen = KPI_BASE_VARS.filter(v => on[v.key] && values[v.key] && writable(v));
@@ -168,6 +173,9 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
         )}
         {wb && magWarn && <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--amber)' }}>{magWarn}</div>}
         {wb && zeroWarn && <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>{zeroWarn} <button type="button" onClick={() => setMaxMonth(closedM)} style={{ ...inp, cursor: 'pointer', marginLeft: 6 }}>{tr('ตั้งเป็น')} {monthsShort()[closedM - 1]}</button></div>}
+        {wb && grid && plantSheetOnUnit && (
+          <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⛔ {tr('ชีทนี้เป็นยอดรวมทั้งโรงงาน')} ({tr(scopeHint.reason)}) — {tr('ยอดเงินของหน่วย (ค่าแรงทางตรง/โสหุ้ย/วัตถุดิบ ฯลฯ) จะไม่ถูกนำเข้าเป็นค่าของ')} {unitLabel} · {tr('ต้องใช้ชีทที่เป็นของหน่วยนั้น หรือเปิดตัวนำเข้าตอนดู ทั้งโรงงาน')}</div>
+        )}
         {wb && grid && sheetKind(grid, sheet) === 'inventory' && (
           <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}><Icon glyph="ℹ️" size="1em" /> {tr("ชีทสต็อก — จับให้เฉพาะ \"มูลค่าสินค้าคงคลัง\" (แถว Inventory Balance All) · COGS/RM/ยอดขายในชีทนี้เป็นคนละฐานกับ PL Summary จึงไม่จับอัตโนมัติ (เลือกเองได้ถ้าบัญชียืนยัน")})</div>
         )}
@@ -198,7 +206,7 @@ export default function KpiBaseImportModal({ year, unitLabel, unitSk, base, canP
                       </td>
                       <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', minWidth: 190 }}>
                         <b>{tr(v.label)}</b> <span style={{ color: 'var(--muted)' }}>({tr(v.unit)})</span>
-                        <div style={{ fontSize: 11, color: ok ? 'var(--muted)' : '#f59e0b' }}>→ {targetOf(v)}{!ok ? (v.level === 'plant' ? tr(" · นำเข้าได้เฉพาะตอนดู ทั้งโรงงาน") : tr(" · ไม่มีสิทธิ์เขียนขอบเขตนี้")) : ''}</div>
+                        <div style={{ fontSize: 11, color: ok ? 'var(--muted)' : '#f59e0b' }}>→ {targetOf(v)}{!ok ? (unitBlocked(v) ? ` · ${tr('ชีทนี้เป็นยอดรวมทั้งโรงงาน — ไม่ใช่ยอดของ')} ${unitLabel} ${tr('(ใช้ชีทรายหน่วย หรือกรอกมือ)')}` : v.level === 'plant' ? tr(" · นำเข้าได้เฉพาะตอนดู ทั้งโรงงาน") : tr(" · ไม่มีสิทธิ์เขียนขอบเขตนี้")) : ''}</div>
                       </td>
                       <td style={{ ...td, textAlign: 'left' }}>
                         <select style={{ ...inp, maxWidth: 260 }} value={row ?? ''} onChange={e => setVarRows(p => ({ ...p, [v.key]: e.target.value === '' ? null : Number(e.target.value) }))}>

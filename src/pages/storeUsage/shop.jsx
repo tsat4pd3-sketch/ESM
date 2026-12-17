@@ -29,6 +29,7 @@ import { tr } from '../../utils/i18n';
 import { suImageUrl } from './setting';
 import { card, inp, th as suTh, td, num, fmt, mono, muted, linkBtn, linkStyle, Chip, StockChip } from './suUi';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const COLS = 'id, cost_center, item_id, max_qty, min_qty, on_hand, dept_label, su_items(mat_no, name, uom, unit_price, order_rule, image_path)';
 /* ป้ายสถานะ/สไตล์/ตัวจัดรูป = ./suUi.jsx (08/12 · ห้ามประกาศซ้ำ) · หัวตารางสินค้าทึบ (เลื่อนแล้วไม่โปร่ง) */
@@ -172,7 +173,7 @@ export default function ShopTab({ cc, q, canReq, reqBlock, canMove, moveBlock, h
       </div>
       {noPrice > 0 && <span style={{ fontSize: 11, color: toneVar('warn') }}>{noPrice} {tr('รายการยังไม่มีราคา (ไม่นับในยอด)')}</span>}
       <input style={{ ...inp, width: '100%' }} value={reason} onChange={e => setReason(e.target.value)} placeholder={tr('เหตุผลการเบิก เช่น ของหมด / งานด่วน (บังคับ)')} disabled={!canReq} />
-      <button type="button" className="pg-btn primary" disabled={busy || !canReq || !picked.length} onClick={confirm}>{tr('ยืนยันเบิก')}</button>
+      <BusyButton type="button" variant="primary" disabled={busy || !canReq || !picked.length} onClick={confirm}>{tr('ยืนยันเบิก')}</BusyButton>
       {!canReq && reqBlock && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{reqBlock}</span>}
       <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ยืนยันแล้ว = ใบขอเบิก → หัวหน้าอนุมัติ → สโตร์จ่าย')} · <Link to="?tab=edit&sec=request" style={linkStyle}>{tr('ดูใบขอเบิก')}</Link></span>
     </div>
@@ -208,8 +209,8 @@ export default function ShopTab({ cc, q, canReq, reqBlock, canMove, moveBlock, h
               {canMove ? (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   <input style={{ ...inp, width: 100 }} type="number" min="0" value={mvQty} onChange={e => setMvQty(e.target.value)} placeholder={tr('จำนวน')} />
-                  <button className="pg-btn" disabled={busy} onClick={() => move('use')}>{tr('บันทึกใช้')}</button>
-                  <button className="pg-btn" disabled={busy} onClick={() => move('count_cc')}>{tr('ตั้งยอดนับจริง')}</button>
+                  <BusyButton disabled={busy} onClick={() => move('use')}>{tr('บันทึกใช้')}</BusyButton>
+                  <BusyButton disabled={busy} onClick={() => move('count_cc')}>{tr('ตั้งยอดนับจริง')}</BusyButton>
                 </div>
               ) : <div style={{ fontSize: 12, color: 'var(--muted)' }}>{moveBlock}</div>}
             </div>

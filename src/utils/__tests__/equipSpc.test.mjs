@@ -44,3 +44,15 @@ test('ค่าชิม → แถว I-MR เรียงเวลา · ค�
   const r = shimRows([{ shim_after_mm: 0.5, event_at: '2026-11-02T01:00:00Z' }, { shim_after_mm: null, event_at: 'x' }, { shim_after_mm: '0.4', event_at: '2026-11-01T01:00:00Z' }]);
   assert.deepEqual(r.map(x => x.readings[0]), [0.4, 0.5]);
 });
+
+test('🔔 spcOocOn — เฉพาะวันที่ถาม · ชั่วคราวไม่เตือน · เหตุครบ', async () => {
+  const { spcOocOn, spcOocReasons } = await import('../equipSpc.js');
+  const vals = Array.from({ length: SPC_MIN_POINTS }, (_, i) => 0.30 + ((i % 3) - 1) * 0.005);
+  vals[19] = 0.6;
+  const res = equipSpc(cp, mk(vals));
+  assert.equal(spcOocOn(res, '2026-11-20').length, 1);
+  assert.equal(spcOocOn(res, '2026-11-01').length, 0);   // จุดแรกยังไม่มีเหตุหลุด (เกาะข้างเดียวต้องครบ 7 จุดก่อน)
+  assert.deepEqual(spcOocReasons(spcOocOn(res, '2026-11-20')[0]).includes('เกินเส้นควบคุม'), true);
+  assert.deepEqual(spcOocOn(equipSpc(cp, mk([0.3, 0.9])), '2026-11-02'), []);   // ชั่วคราว
+  assert.deepEqual(spcOocOn(null, '2026-11-20'), []);
+});

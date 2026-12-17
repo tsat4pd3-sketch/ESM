@@ -35,6 +35,7 @@ import { DeleteButton } from './IconButton';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const inputSt = {
   width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)',
   background: 'var(--bg2)', color: 'var(--text)', fontSize: 13, fontFamily: 'var(--font-body)',
@@ -242,10 +243,10 @@ export default function StorageLocPanel() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {canManage && !missing && !noLineMap && untagged > 0 && (
-            <button onClick={backfill} disabled={busy} title={untaggedTip}
+            <BusyButton bare onClick={backfill} busy={busy} title={untaggedTip}
               style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: '1px solid rgba(245,158,11,0.5)', cursor: busy ? 'wait' : 'pointer', background: 'rgba(245,158,11,0.1)', color: '#f59e0b', fontSize: 12.5, fontWeight: 800, fontFamily: 'var(--font-body)' }}>
-              {busy ? '…' : `${tr("แปะรหัสคลังย้อนหลัง")} (${untagged.toLocaleString()} ${tr("แถว")})`}
-            </button>
+              {`${tr("แปะรหัสคลังย้อนหลัง")} (${untagged.toLocaleString()} ${tr("แถว")})`}
+            </BusyButton>
           )}
           {canManage && !missing && (
             <button onClick={() => setEdit({ code: '', name: '', kind: '', note: '', sort_order: (rows.length + 1) * 10, is_active: true, line_names: [] })}
@@ -458,10 +459,10 @@ function LocForm({ init, isNew, onSave, onClose, rows, lines, noLineMap, role, l
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
           <button onClick={onClose} style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
-          <button onClick={submit} disabled={busy || badFormat}
+          <BusyButton bare onClick={submit} busy={busy} disabled={badFormat}
             style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: busy || badFormat ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: busy || badFormat ? 0.5 : 1 }}>
-            {busy ? '...' : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
-          </button>
+            <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>
+          </BusyButton>
         </div>
       </div>
     </div>

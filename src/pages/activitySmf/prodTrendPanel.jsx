@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Segmented from '../../components/Segmented';
+import EmptyState from '../../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 import ParetoChart from '../../components/ParetoChart';
 import { tr } from '../../utils/i18n';
 import { fmtDate, monthsShort } from '../../utils/dateFormat';
@@ -21,7 +22,7 @@ import useProd800 from './useProd800';
 import { lineBuckets } from './oeeLine.js';
 import { LOSS_TABS } from './prod800.js';
 import useLineDays from './useLineDays';
-import { DAY_MAX, dayKeys, keyFn, lossStack, METRICS, monthKeys, oeeByPart, PERIODS } from './prodTrend.js';
+import { dayKeys, keyFn, lossStack, METRICS, monthKeys, oeeByPart, PERIODS } from './prodTrend.js';
 import { pctTone } from './stdOee.js';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14 };
@@ -53,10 +54,10 @@ function useTrendParams() {
 }
 
 function Notes({ d }) {
-  if (!d) return <div style={{ ...panel, color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>;
+  if (!d) return <div style={panel}><EmptyState kind="loading" /></div>;
   return (
     <>
-      {d.error && <div style={{ ...panel, color: 'var(--red)', fontSize: 13 }}>⚠️ {tr(d.error)}</div>}
+      {d.error && <div style={panel}><EmptyState kind="error" error={tr(d.error)} onRetry={d.reload} /></div>}
       {d.notes?.length > 0 && <div style={{ ...panel, color: 'var(--amber)', fontSize: 12 }}>⚠️ {d.notes.map(tr).join(' · ')}</div>}
     </>
   );
@@ -78,7 +79,11 @@ function Table({ cols, rows, foot }) {
   );
 }
 
-const Empty = ({ text }) => <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>{tr(text)}</div>;
+/* ไม่มีจริง = ของกลาง (UI §6.55) — ตัวห่อเดิมคงชื่อไว้ให้จุดเรียกไม่ต้องเปลี่ยน */
+const Empty = ({ text }) => <EmptyState kind="none" noneText={text} />;
+/* 🕳️ หัวข้อไหนพึ่งคิวรีชิ้นไหน — ชิ้นนั้นอ่านไม่ได้ = แถบแดง ไม่ใช่กราฟ 0 (15/12)
+   oee = ค่าที่ตรึงบนกะ (โหลดกะไม่ได้ = d.error อยู่แล้ว) · sph = จังหวะจากใบผลิต ÷ เวลาเดิน (หัก downtime) */
+const METRIC_SRC = { dt: ['dt'], ng: ['df'], sph: ['od', 'dt'], die: ['dt'], oee: [] };
 
 /** พาเรโตจากรายการ { name, value } — ตัด "อื่นๆ/ไม่ระบุ" ออกแล้วเขียน % ที่ชี้เป้าไม่ได้ */
 function Pareto({ items, unit }) {
@@ -99,7 +104,7 @@ const pctCell = (k) => (r) => <span style={{ fontWeight: 700, color: toneVar(pct
 export default function ProdTrendPanel({ site }) {
   const p = useTrendParams();
   const per = p.per;
-  const rg = per === 'month' ? { from: `${p.y}-01-01`, to: `${p.y}-12-31`, keys: monthKeys(p.y), cut: false } : dayKeys(p.from, p.to);
+  const rg = per === 'month' ? { from: `${p.y}-01-01`, to: `${p.y}-12-31`, keys: monthKeys(p.y) } : dayKeys(p.from, p.to);
   const d = useProdTrend(site.line_name, rg.from, rg.to);
   /* 07/12 ปฏิทินไลน์: วันหยุดของไลน์ (ทับปฏิทินบริษัท) — ติดป้าย "หยุด" ที่ถังรายวัน */
   const ld = useLineDays(site.line_name, per === 'month' ? null : rg.from, per === 'month' ? null : rg.to);
@@ -115,6 +120,7 @@ export default function ProdTrendPanel({ site }) {
     });
   }, [d, per, rg.keys]);
 
+  const metricErr = (METRIC_SRC[p.m] || []).map(k => d?.errs?.[k]).find(Boolean) || null;
   if (!site.line_name) return <div style={{ ...panel, color: 'var(--amber)', fontSize: 13 }}>{tr('จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค')}</div>;
   const years = Array.from({ length: 4 }, (_, i) => Number(String(p.today).slice(0, 4)) - i);
   const perLabel = per === 'type' ? 'shift' : per;
@@ -138,14 +144,16 @@ export default function ProdTrendPanel({ site }) {
             <button className="pg-btn" onClick={() => { p.set('from', `${String(p.today).slice(0, 8)}01`); p.set('to', p.today); }}>{tr('เดือนนี้')}</button>
           </>
         )}
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{site.line_name}{per !== 'month' && ` · ${tr('สูงสุด')} ${DAY_MAX} ${tr('วัน')}`}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{site.line_name}</span>
       </div>
-      {rg.cut && <div style={{ ...panel, color: 'var(--amber)', fontSize: 12 }}>⚠️ {tr('ช่วงยาวเกิน')} {DAY_MAX} {tr('วัน — แสดง')} {fmtDate(rg.from)} – {fmtDate(rg.to)}</div>}
       {per === 'day' && ld.err && <div style={{ ...panel, color: 'var(--amber)', fontSize: 12 }}>⚠️ {tr('อ่านปฏิทินวันหยุดไม่ได้ — ยังไม่ติดป้ายวันหยุด')}: {tr(ld.err)}</div>}
       {per === 'day' && ld.off.size > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>🗓️ {tr('วันหยุดของไลน์ในช่วงนี้')} {ld.off.size} {tr('วัน (ปฏิทินบริษัท + ปฏิทินไลน์ · ตั้งที่ Setting › ปฏิทินไลน์)')}</div>}
       <Notes d={d} />
-      {res && !res.total && <div style={{ ...panel }}><Empty text="ไม่มีกะที่ปิดแล้วของไลน์นี้ในช่วงที่เลือก" /></div>}
-      {res?.total && (
+      {res && metricErr && (
+        <div style={panel}><EmptyState kind="error" error={metricErr} onRetry={d.reload} /></div>
+      )}
+      {res && !metricErr && !res.total && <div style={{ ...panel }}><Empty text="ไม่มีกะที่ปิดแล้วของไลน์นี้ในช่วงที่เลือก" /></div>}
+      {res?.total && !metricErr && (
         <div style={panel}>
           {p.m === 'dt' && <DowntimeView res={res} per={per} rows={chartRows} />}
           {p.m === 'ng' && <NgView res={res} per={per} rows={chartRows} />}
@@ -333,17 +341,17 @@ function OeeView({ res, rows }) {
   );
 }
 
-/* ── OEE รายพาร์ท (Summary Type · 1.16) — ใช้แถว Production-Summary (สูงสุด 31 วัน) ── */
+/* ── OEE รายพาร์ท (Summary Type · 1.16) — ใช้แถว Production-Summary (ช่วงเต็มตามตัวกรอง · 09/12 ถอดเพดาน 31 วัน) ── */
 function OeeByPartView({ site, from, to }) {
   const d = useProd800({ lineName: site.line_name, from, to });
   const parts = useMemo(() => oeeByPart(d?.rows || []), [d]);
-  if (!d) return <Empty text="กำลังโหลด…" />;
+  if (!d) return <EmptyState kind="loading" />;
   return (
     <>
       <div style={head}>{tr('OEE รายพาร์ท')} · {fmtDate(d.range?.from || from)} – {fmtDate(d.range?.to || to)}</div>
-      {d.error && <div style={{ color: 'var(--red)', fontSize: 13 }}>⚠️ {tr(d.error)}</div>}
       {d.notes?.length > 0 && <div style={{ color: 'var(--amber)', fontSize: 12 }}>⚠️ {d.notes.map(tr).join(' · ')}</div>}
-      {!parts.length ? <Empty text="ไม่มีกะที่ปิดแล้วของไลน์นี้ในช่วงที่เลือก" /> : (
+      {/* 🕳️ เดิมแถบแดง + "ไม่มีกะที่ปิดแล้ว…" ขึ้นคู่กัน = จอบอกว่าไม่มีทั้งที่อ่านไม่ได้ (UI §6.55) */}
+      {d.error ? <EmptyState kind="error" error={tr(d.error)} /> : !parts.length ? <Empty text="ไม่มีกะที่ปิดแล้วของไลน์นี้ในช่วงที่เลือก" /> : (
         <Table rows={parts.map(g => ({ ...g, _key: g.key }))}
           cols={[{ k: 'key', label: 'SAP No.', left: true, render: r => r.mats.join(' / ') }, { k: 'name', label: 'Part Name', left: true, render: r => r.name || '–' }, { k: 'pNo', label: 'Part No', left: true, render: r => r.pNo || '–' },
             { k: 'n', label: 'กะ×พาร์ท' }, { k: 'pcs', label: 'ผลิต' }, { k: 'ng', label: 'NG' },
@@ -351,7 +359,7 @@ function OeeByPartView({ site, from, to }) {
             { k: 'oee', label: '%OEE', render: (r) => <>{r.overlap && <span title={tr('เดินพร้อมพาร์ทอื่น')} style={{ color: 'var(--amber)' }}>⧉ </span>}{pctCell('oee')(r)}</> }]} />
       )}
       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
-        {tr('สูตรกลางเดียวกับ Production-Summary · ตัวตั้งรวม ÷ ตัวหารรวมต่อพาร์ท · เรียง OEE น้อย→มาก · ช่วงสูงสุด 31 วัน')}
+        {tr('สูตรกลางเดียวกับ Production-Summary · ตัวตั้งรวม ÷ ตัวหารรวมต่อพาร์ท · เรียง OEE น้อย→มาก')}
       </div>
     </>
   );

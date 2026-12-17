@@ -9,6 +9,8 @@ import { roleLabel } from '../utils/roleMeta';
 import { positionLabel } from '../utils/positions';   // position เก็บเป็น key — แสดงต้องแปลงชื่อเสมอ
 import { canAccessPage } from '../utils/permissions';
 import { buildProfileMenu } from '../utils/profileMenu';
+import { IS_GROUP } from '../appPlatform';
+import { useGrpAdmin, isGrpAdmin } from '../utils/grpAdmin';
 import useLang, { langToggleLabel, langToggleTitle } from '../utils/useLang';   // 🌐 ปุ่มสลับ ไทย/English + ป้ายการ์ด/telemetry แปลที่จุดวาด
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
@@ -243,10 +245,12 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
     toast.success(tr("เปลี่ยนรูปโปรไฟล์แล้ว"));
   };
 
+  const grpAdm = useGrpAdmin();   // 🏛️ ผู้ดูแลกรุ๊ป — INET เท่านั้น (ระบบเดิม = ไม่ใช่ผู้ดูแลเสมอ) · ชุดเดียวกับ Sidebar
   const profileItems = buildProfileMenu({
     realRole: realRole ?? userRole,
     canRemote: canAccessPage('/remote', userRole),
     remoteCode, theme, lang,
+    groupAdmin: IS_GROUP && isGrpAdmin(grpAdm),
     on: {
       toggleLang,
       avatar:       () => fileRef.current?.click(),

@@ -16,6 +16,7 @@ import { useProductionLinesState } from '../../utils/useProductionLines';
 import { getWorkDate } from '../../utils/workDate';
 import { weekdaysShort } from '../../utils/dateFormat';
 import { stamp } from '../activity5s/sections';
+import BusyButton from '../../components/BusyButton';
 
 const pad = (n) => String(n).padStart(2, '0');
 const sel = { width: 'auto', padding: '5px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
@@ -99,15 +100,19 @@ export default function LineCalendarSetting({ canEdit, defaultLine = '' }) {
               const differs = st.source === 'line' || st.source === 'parent';
               const tone = differs ? (off ? 'amber' : 'green') : null;
               return (
-                <button key={d} type="button" onClick={() => toggle(d)} disabled={!canEdit || busy || !loaded || !!cal.err}
+                <BusyButton bare key={d} onClick={() => toggle(d)} disabled={!canEdit || busy || !loaded || !!cal.err}
                   title={`${d} · ${tr('บริษัท')}: ${st.company == null ? tr('ไม่รู้') : st.company ? tr('ทำงาน') : tr(DAY_TYPE_META[ct]?.label || 'วันหยุด')}${st.source === 'parent' ? ` · ${tr('ตามไลน์แม่')}` : ''}`}
                   style={{ minHeight: 58, padding: 4, textAlign: 'left', borderRadius: 'var(--r-sm, 6px)', cursor: canEdit ? 'pointer' : 'default',
                     border: `1px solid ${tone ? `var(--${tone}-line)` : 'var(--border)'}`, background: tone ? `var(--${tone}-dim)` : off ? 'var(--bg3)' : 'var(--card)', color: 'var(--text)' }}>
+                  {/* ⏳ busy ตัวเดียวคุมทั้งตาราง ⇒ ส่งเป็น disabled · วงหมุนขึ้นเฉพาะช่องที่กด แทนบรรทัดสถานะ (UI §6.58 ข้อ 6, 11) */}
+                  {(on) => (<>
                   <div style={{ fontSize: 13, fontWeight: 800, color: off ? 'var(--muted)' : 'var(--text)' }}>{Number(d.slice(8))}</div>
                   <div style={{ fontSize: 11, color: tone ? `var(--${tone})` : 'var(--muted)', fontWeight: differs ? 700 : 400 }}>
-                    {st.working == null ? '–' : off ? tr('หยุด') : tr('ทำงาน')}{st.source === 'parent' ? ` · ${tr('แม่')}` : st.source === 'line' ? ` · ${tr('ไลน์')}` : ''}
+                    {on ? <span className="busy-spin" aria-hidden="true" />
+                      : <>{st.working == null ? '–' : off ? tr('หยุด') : tr('ทำงาน')}{st.source === 'parent' ? ` · ${tr('แม่')}` : st.source === 'line' ? ` · ${tr('ไลน์')}` : ''}</>}
                   </div>
-                </button>
+                  </>)}
+                </BusyButton>
               );
             })}
           </div>

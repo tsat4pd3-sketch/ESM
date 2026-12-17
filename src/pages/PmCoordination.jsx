@@ -21,7 +21,6 @@ import { getWorkDate, localDateStr as todayStr } from '../utils/workDate';
 import SearchSelect from '../components/SearchSelect';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
-import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
 import { DeleteButton } from '../components/IconButton';
@@ -36,6 +35,7 @@ import { tr } from '../utils/i18n';
 import { pmCoordinationFlow } from '../utils/stepFlow';   // 🔴 เพดาน 1000 แถว + URL ยาว (กฎเหล็ก DB ข้อ 5)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 loadDocForms(); // ทะเบียนเอกสาร — แถบเลขฟอร์มท้ายใบพิมพ์ (ตั้งที่ /doc-forms · 2026-07-30)
 
 /* ── แผนประสานงาน PM ข้ามวัน (MTN แจ้ง Production) — 2026-07-23 ──────────────
@@ -212,10 +212,10 @@ export default function PmCoordination() {
         permKey="pm_coord:manage" hint={tr('ฝ่ายผลิตดูแผนที่ถูกนัดและพิมพ์ใบได้ตามปกติ (ตั้งใจให้เห็นทุก role)')} />
       <PageHeader title={tr('แผนประสานงาน PM / งานเครื่องจักร')} icon="🗓️"
         sub={tr('งาน PM/แก้เครื่องหลายวัน · แจ้ง Production ล่วงหน้า')}
-        actions={canManage && <button type="button" className="pg-btn" onClick={() => setEditing({ _new: true, title: '', tasks: [] })} style={btnPri}>{tr('สร้างแผนใหม่')}</button>} />
-
-      {/* UI-STANDARD 2026-09-24 — ตัวเลือกสถานะ 4 ตัว = Segmented · "ทุกสถานะ" ซ้ายสุด (state 'all' เดิม) */}
-      <FilterBar>
+        actions={canManage && <button type="button" className="pg-btn" onClick={() => setEditing({ _new: true, title: '', tasks: [] })} style={btnPri}>{tr('สร้างแผนใหม่')}</button>}
+        /* UI-STANDARD 2026-09-24 — ตัวเลือกสถานะ 4 ตัว = Segmented · "ทุกสถานะ" ซ้ายสุด (state 'all' เดิม)
+           11/12 · ส่งผ่าน filters= (เดิม <FilterBar> แยก) ⇒ ใน /pm ปุ่ม "สร้างแผนใหม่" อยู่ท้ายแถบเดียวกัน ไม่มีแถบปุ่มเปล่า */
+        filters={<>
         <Segmented value={fStatus} onChange={setFStatus} label={tr('สถานะแผน')} options={[
           { value: 'all', label: ALL.status }, { value: 'active', label: tr("กำลังดำเนินการ") },
           { value: 'notified', label: tr("แจ้งแล้ว") }, { value: 'done', label: tr("เสร็จ") },
@@ -226,7 +226,7 @@ export default function PmCoordination() {
         <span className="spacer" />
         <span className="filter-count">{shown.length} {tr('แผน')}{noLineHidden ? ` · ${tr("ซ่อนแผนไม่ระบุไลน์")} ${noLineHidden}` : ''}</span>
         <button type="button" onClick={load} style={{ ...btnGhost, padding: '5px 11px', fontSize: 12 }}>{tr('รีเฟรช')}</button>
-      </FilterBar>
+        </>} />
 
       {loadErr && (
         <div role="alert" style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--red)', color: 'var(--red)', fontSize: 12.5, fontWeight: 700 }}>
@@ -610,7 +610,7 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
           <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={busy} style={btnPri}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={btnPri}>{tr('บันทึก')}</BusyButton>
         </div>
       </div>
     </div>

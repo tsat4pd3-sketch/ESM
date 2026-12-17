@@ -14,6 +14,7 @@ import { useOrgTeams } from '../utils/useOrgSections';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══════════════════════════════════════════════════════════════════════════════════════
    ⚙️ ตั้งค่า Manpower Control Board ของส่วนงาน (2026-10-06 · คำสั่ง user "ทำส่วนที่ยังไม่ได้ทำต่อ")
    2 เรื่อง — ตาราง Main (migration 20261006b) · สิทธิ์ `manpower_board:edit` (RLS has_perm คีย์เดียวกัน)
@@ -272,7 +273,7 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
                                 onChange={e => setDraft(x => ({ ...x, [key]: e.target.value }))}
                                 onKeyDown={e => { if (e.key === 'Enter') saveSlot(d.id, t); }}
                                 style={{ width: 72, textAlign: 'center' }} />
-                              {dirty && <button type="button" className="icon-btn tbtn" disabled={busy} onClick={() => saveSlot(d.id, t)} title={tr('บันทึก')}><Icon glyph="💾" size="1em" /></button>}
+                              {dirty && <BusyButton bare type="button" className="icon-btn tbtn" disabled={busy} onClick={() => saveSlot(d.id, t)} title={tr('บันทึก')}><Icon glyph="💾" size="1em" /></BusyButton>}
                             </div>
                           </td>
                         );
@@ -302,9 +303,9 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
                       <strong>{l.name}</strong>
                       <span style={{ fontSize: 12, color: 'var(--muted)' }}>{sts.length} {tr('จุด · ต้องการรวม')} {sum} {tr('คน/กะ')}</span>
-                      <button type="button" className="tbtn" disabled={busy} onClick={() => fillLine(l)}
+                      <BusyButton bare type="button" className="tbtn" disabled={busy} onClick={() => fillLine(l)}
                         style={{ marginLeft: 'auto', height: 30, padding: '0 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 12, cursor: 'pointer' }}>
-                        {tr('ตั้งจุดที่ยังว่าง = 1 คน/กะ')}</button>
+                        {tr('ตั้งจุดที่ยังว่าง = 1 คน/กะ')}</BusyButton>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))', gap: 6 }}>
                       {sts.map(st => {

@@ -29,15 +29,17 @@ import StepFlow from './StepFlow';
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import { CLAIM_STATUS_LABEL, CLAIM_CATEGORY_LABEL, CLAIM_SEVERITY_LABEL } from '../utils/claimLabels';
+import BusyButton from './BusyButton';
 const STATUS = {
-  open: { label: 'รับเรื่องแล้ว', color: '#ef4444' },
-  investigating: { label: 'กำลังสอบสวน', color: '#f59e0b' },
-  replied: { label: 'ตอบลูกค้าแล้ว', color: '#4d9fff' },
-  closed: { label: 'ปิดเคลม', color: '#22c55e' },
-  cancelled: { label: 'ยกเลิก (เปิดผิด)', color: '#6b7280' },
+  open: { label: CLAIM_STATUS_LABEL.open, color: '#ef4444' },
+  investigating: { label: CLAIM_STATUS_LABEL.investigating, color: '#f59e0b' },
+  replied: { label: CLAIM_STATUS_LABEL.replied, color: '#4d9fff' },
+  closed: { label: CLAIM_STATUS_LABEL.closed, color: '#22c55e' },
+  cancelled: { label: CLAIM_STATUS_LABEL.cancelled, color: '#6b7280' },
 };
-const CATEGORY = { quality: 'คุณภาพ', delivery: 'การส่งมอบ', packaging: 'บรรจุภัณฑ์', warranty: 'รับประกัน', other: 'อื่นๆ' };
-const SEVERITY = { minor: { label: 'เล็กน้อย', color: '#6b7280' }, major: { label: 'สำคัญ', color: '#f59e0b' }, critical: { label: 'วิกฤต', color: '#ef4444' } };
+const CATEGORY = CLAIM_CATEGORY_LABEL;
+const SEVERITY = { minor: { label: CLAIM_SEVERITY_LABEL.minor, color: '#6b7280' }, major: { label: CLAIM_SEVERITY_LABEL.major, color: '#f59e0b' }, critical: { label: CLAIM_SEVERITY_LABEL.critical, color: '#ef4444' } };
 
 const inputSt = { width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 };
 const thSt = { padding: '8px 10px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' };
@@ -62,7 +64,7 @@ const monthsAgo = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); r
 const EMPTY = () => ({
   id: null, claim_no: '', claim_date: localDate(), customer: '', customer_ref: '',
   part_no: '', part_name: '', line_name: '', category: 'quality', severity: 'major',
-  defect_desc: '', qty_claim: 0, qty_returned: 0, lot_ref: '',
+  defect_desc: '', qty_claim: 0, qty_returned: 0, lot_ref: '', prod_date: '', prod_no: '',
   due_reply_date: dayAdd(localDate(), 3), reply_note: '', cost_impact: '', status: 'open', remark: '',
 });
 
@@ -118,6 +120,8 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
       category: f.category, severity: f.severity, defect_desc: f.defect_desc.trim(),
       qty_claim: Number(f.qty_claim) || 0, qty_returned: Number(f.qty_returned) || 0,
       lot_ref: f.lot_ref?.trim() || null, due_reply_date: f.due_reply_date || null,
+      /* 15/12: วัน+เลขใบผลิตที่อ้าง — AskBot สอบกลับเทียบกับวัน/ใบที่ผลิต (prod_no วนใช้หลายวัน ⇒ คู่กับวันถึงชี้ใบได้) */
+      prod_date: f.prod_date || null, prod_no: f.prod_no?.trim().toUpperCase() || null,
       reply_note: f.reply_note?.trim() || null, cost_impact: f.cost_impact === '' ? null : Number(f.cost_impact),
       status: f.status, remark: f.remark?.trim() || null,
       ...(f.status === 'replied' && !f.replied_at ? { replied_at: new Date().toISOString() } : {}),
@@ -362,6 +366,8 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
           <Field label={tr('จำนวนที่เคลม (ชิ้น)')}><input type="number" style={inputSt} value={detail.qty_claim} onChange={set('qty_claim')} disabled={ro} /></Field>
           <Field label={tr('จำนวนที่ส่งคืน')}><input type="number" style={inputSt} value={detail.qty_returned} onChange={set('qty_returned')} disabled={ro} /></Field>
           <Field label={tr('Lot / Invoice ที่อ้าง')}><input style={inputSt} value={detail.lot_ref || ''} onChange={set('lot_ref')} disabled={ro} /></Field>
+          <Field label={tr('วันผลิตที่อ้าง')}><input type="date" style={inputSt} value={detail.prod_date || ''} max={localDate()} onChange={set('prod_date')} disabled={ro} /></Field>
+          <Field label={tr('เลขใบผลิต (prod no.) ที่อ้าง')}><input style={inputSt} value={detail.prod_no || ''} onChange={set('prod_no')} placeholder={tr('เลขบนคัมบัง เช่น 98881680')} disabled={ro} /></Field>
           <Field label={tr('ค่าใช้จ่ายที่เกิด (บาท)')}><input type="number" style={inputSt} value={detail.cost_impact} onChange={set('cost_impact')} placeholder={tr('คัดแยก/ขนส่ง/ชดเชย')} disabled={ro} /></Field>
         </div>
 
@@ -385,7 +391,7 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
               ? <><Chip label={tr('มี 8D แล้ว')} color="#22c55e" /><button style={ghostBtn} onClick={() => openCapa(detail)}>{tr('เปิดใบ 8D →')}</button></>
               : <>
                 <span style={{ color: '#ef4444' }}>{tr('ยังไม่มี 8D — เคลมลูกค้าต้องมีการแก้ไขเป็นระบบเสมอ')}</span>
-                {canRecord && <button style={btnSt('#f59e0b')} disabled={busy} onClick={() => openCapa(detail)}>{tr('เปิด 8D จากเคลมนี้')}</button>}
+                {canRecord && <BusyButton bare style={btnSt('#f59e0b')} disabled={busy} onClick={() => openCapa(detail)}>{tr('เปิด 8D จากเคลมนี้')}</BusyButton>}
               </>}
             <span style={{ flex: 1 }} />
             <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ในใบ 8D จะมีปุ่มให้ระบบค้น PFMEA/Control Plan ที่ต้องแก้ต่อ')}</span>
@@ -396,21 +402,21 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
           <button style={ghostBtn} onClick={() => setDetail(null)}>{tr('ปิด')}</button>
           {/* ❌ เปิดผิด / ใบซ้ำ → ยกเลิกพร้อมเหตุผล (เลขที่ยังอยู่ · ไม่ลบเอกสาร) — ใบที่ผูก 8D แล้วยกเลิกไม่ได้ */}
           {!ro && detail.id && !detail.capa_id && (
-            <button style={ghostBtn} disabled={busy} onClick={() => cancel(detail)}>{tr('❌ ยกเลิกใบนี้ (เปิดผิด)')}</button>
+            <BusyButton bare style={ghostBtn} disabled={busy} onClick={() => cancel(detail)}>{tr('❌ ยกเลิกใบนี้ (เปิดผิด)')}</BusyButton>
           )}
-          {!ro && <button style={btnSt('#f59e0b')} disabled={busy} onClick={() => save()}>{tr('บันทึก')}</button>}
+          {!ro && <BusyButton bare style={btnSt('#f59e0b')} disabled={busy} onClick={() => save()}>{tr('บันทึก')}</BusyButton>}
           {!ro && detail.id && detail.status !== 'replied' && (
-            <button style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
+            <BusyButton bare style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
               if (!detail.reply_note?.trim()) { toast.error(tr("กรอกสรุปที่ตอบลูกค้าก่อน")); return; }
-              save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
-            }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</button>
+              return save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
+            }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</BusyButton>
           )}
           {canManage && detail.id && isOpenQaDoc(detail) && (
-            <button style={btnSt('#22c55e')} disabled={busy} onClick={() => {
+            <BusyButton bare style={btnSt('#22c55e')} disabled={busy} onClick={() => {
               /* ⚠️ ปิดเคลมโดยไม่มี 8D = ไม่มีหลักฐานว่าแก้อะไร — auditor จับข้อนี้แน่ */
               if (!detail.capa_id) { toast.error(tr("ปิดเคลมไม่ได้ — ต้องเปิด 8D และดำเนินการแก้ไขก่อน")); return; }
-              save({ status: 'closed' }, `${tr("ปิด")} ${detail.claim_no} ${tr("แล้ว")} ✓`);
-            }}>{tr('✅ ปิดเคลม')}</button>
+              return save({ status: 'closed' }, `${tr("ปิด")} ${detail.claim_no} ${tr("แล้ว")} ✓`);
+            }}>{tr('✅ ปิดเคลม')}</BusyButton>
           )}
         </div>
       </div>

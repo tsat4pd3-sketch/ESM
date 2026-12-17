@@ -1,3 +1,4 @@
+import { isUnreconciled } from './stockTrust.js';
 /* ═══ ⏳ WIP Runout Forecast — "ไลน์จะขาดของชิ้นไหน เมื่อไหร่" ═══════════════════
    ที่มา (user 2026-08-27): "เมื่อผลิตสแกน order เหมือนหักลบแล้ว ไม่มี WIP เพียงพอ
    หรือ forecast จาก cycle time ได้ว่าจะหมดเมื่อไหร่ จาก WIP ที่เหลือ
@@ -66,6 +67,8 @@ export const RUNOUT_REASON = {
   // 📥 โหมดมอง WIP=0 — "ไลน์ต้องใช้ตอนนี้ แต่ยังไม่รู้ว่ามีอยู่ที่ไลน์เท่าไหร่"
   // ⚠️ คนละความหมายกับ out (ยืนยันแล้วว่าหมด) ห้ามยุบรวม — ดูกฎหัวไฟล์
   assumed: { key: 'assumed', icon: '📥', label: 'ต้องส่งก่อนเวลานี้', tone: 'warn' },
+  // 🔢 11/12 ยอดในบัญชีไลน์ติดลบ = ข้อมูลไม่ตรงของจริง (utils/stockTrust.js) — ห้ามตีเป็น out/soon
+  unreconciled: { key: 'unreconciled', icon: '🔢', label: 'ยอดยังไม่ตรง — นับสต็อก', tone: 'muted' },
 };
 
 /**
@@ -122,6 +125,8 @@ export function forecastRunout({ orders = [], bomOf, wipOf, ctOf, nowMs = Date.n
   // (ธงนี้คือสิ่งที่ทำให้จอแยก "ยังไม่รู้" ออกจาก "ยืนยันแล้วว่าหมด" ได้ — ห้ามถอด)
   const wipNowOf = (mat) => {
     const led = wipOfCached(mat);
+    // 🔢 ยอดติดลบ = ยังไม่รู้ยอดจริง (ไม่ใช่ "หมด") ⇒ ไม่พลอตเวลา + ติดธง (stockTrust.js)
+    if (led !== null && isUnreconciled(led)) { touch(mat).unreconciled = true; return null; }
     if (led === null) {
       if (!assumeZeroWip) return null;
       touch(mat).assumed = true;
@@ -165,7 +170,7 @@ export function forecastRunout({ orders = [], bomOf, wipOf, ctOf, nowMs = Date.n
     .map(([mat, v]) => {
       const wipNow = wipNowOf(mat);
       let reason;
-      if (wipNow === null) reason = 'unknown';
+      if (wipNow === null) reason = v.unreconciled ? 'unreconciled' : 'unknown';
       // ⚠️ พาร์ทที่ถูกสมมติ WIP=0 ต้องเป็น `assumed` ห้ามตกไปเป็น out/soon
       //    (out = ยืนยันแล้วว่าหมด · assumed = ยังไม่รู้ว่ามีเท่าไหร่ — คนละคำตอบ)
       else if (runoutMs[mat] != null) reason = v.assumed ? 'assumed' : (runoutMs[mat] <= nowMs ? 'out' : 'soon');
@@ -178,6 +183,7 @@ export function forecastRunout({ orders = [], bomOf, wipOf, ctOf, nowMs = Date.n
         wipLedger: v.wipLedger,     // null = ไม่มีแถวสต็อกที่ไลน์ (คงความจริงไว้เสมอ)
         consumedDone: v.consumedDone,
         wipNow,
+        unreconciled: !!v.unreconciled,   // ยอดบัญชีติดลบ — ต้องนับ
         assumed: !!v.assumed,       // true = ตัวเลขนี้ยังไม่หัก WIP ที่ไลน์ (gross)
         runoutMs: runoutMs[mat] ?? null,
         reason,
@@ -189,7 +195,7 @@ export function forecastRunout({ orders = [], bomOf, wipOf, ctOf, nowMs = Date.n
       return b.need - a.need;
     });
 
-  const counts = { out: 0, soon: 0, enough: 0, unknown: 0, no_ct: 0, idle: 0, assumed: 0 };
+  const counts = { out: 0, soon: 0, enough: 0, unknown: 0, no_ct: 0, idle: 0, assumed: 0, unreconciled: 0 };
   parts.forEach(p => { counts[p.reason] = (counts[p.reason] || 0) + 1; });
 
   const timed = parts.filter(p => p.runoutMs != null);

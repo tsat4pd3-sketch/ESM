@@ -22,6 +22,7 @@ import { Table5s } from './setting';
 import { getWorkDate } from '../../utils/workDate';
 import { DUE_STATE, bkkDay, judgeDue } from './kpiCut.js';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const BUCKET = 'act-public';
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -128,9 +129,9 @@ function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDo
       footer={<>
           <span style={{ fontSize: 12, color: 'var(--red)', marginRight: 'auto' }}>{block && (isNew || file || note.trim()) ? `⚠ ${block}` : ''}</span>
             <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(isNew || canHandle ? 'ยกเลิก' : 'ปิด')}</button>
-            {isNew && <button className="pg-btn primary" onClick={open} disabled={busy || !!newBlock} title={newBlock || undefined}>{busy ? tr('กำลังบันทึก…') : tr('แจ้งทีมมาตรฐาน')}</button>}
-            {canHandle && item.status === 'OPEN' && <button className="pg-btn" onClick={progress} disabled={busy}><Icon glyph="🛠" size="1em" /> {tr('รับเรื่อง (กำลังแก้)')}</button>}
-            {canHandle && <button className="pg-btn primary" onClick={close} disabled={busy || !!closeBlock} title={closeBlock || undefined}>✓ {tr('แก้แล้ว ปิดเรื่อง')}</button>}
+            {isNew && <BusyButton variant="primary" onClick={open} busyLabel={tr('กำลังบันทึก…')} disabled={busy || !!newBlock} title={newBlock || undefined}>{tr('แจ้งทีมมาตรฐาน')}</BusyButton>}
+            {canHandle && item.status === 'OPEN' && <BusyButton onClick={progress} disabled={busy}><Icon glyph="🛠" size="1em" /> {tr('รับเรื่อง (กำลังแก้)')}</BusyButton>}
+            {canHandle && <BusyButton variant="primary" onClick={close} disabled={busy || !!closeBlock} title={closeBlock || undefined}>✓ {tr('แก้แล้ว ปิดเรื่อง')}</BusyButton>}
       </>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {isNew ? (

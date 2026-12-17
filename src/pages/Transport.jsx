@@ -13,6 +13,8 @@ import useTabParam from '../utils/useTabParam';
 import { visibleInterval } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
 import { checkWrite } from '../utils/dbWrite';
+import { saveSiteConfig } from '../utils/siteConfig';
+import SiteConfigNote from '../components/SiteConfigNote';
 import { useOrgSections } from '../utils/useOrgSections';
 
 import { tr } from '../utils/i18n';
@@ -47,6 +49,7 @@ export default function Transport() {
   const [busy, setBusy] = useState(null);
   const [mpu, setMpu] = useState(null);            // meters per unit (มาตราส่วนผัง)
   const [dwellMin, setDwellMin] = useState(0);     // เวลาแวะต่อจุดจอด (นาที)
+  const [cfgVer, setCfgVer] = useState(0);         // bump หลังบันทึกค่าตั้ง ⇒ ป้าย "ค่าของไซต์/ค่ากรุ๊ป" อ่านใหม่
   const workDate = getWorkDate();
 
   // แก้ความเร็วยานพาหนะ (km/h)
@@ -63,7 +66,10 @@ export default function Transport() {
   };
   const saveDwell = async (min) => {
     setDwellMin(min);
-    checkWrite(await supabaseDR.from('transport_settings').upsert({ id: 1, dwell_min: min, updated_by_name: fullName, updated_at: new Date().toISOString() }, { onConflict: 'id' }), tr("บันทึกเวลาจอด"));
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js · upsert onConflict id บน INET = 42P10) · ระบบเดิม = upsert เดิมเป๊ะ
+    const patch = { dwell_min: min, updated_by_name: fullName, updated_at: new Date().toISOString() };
+    if (checkWrite(await saveSiteConfig(supabaseDR, 'transport_settings', 1, patch,
+      () => supabaseDR.from('transport_settings').upsert({ id: 1, ...patch }, { onConflict: 'id' })), tr("บันทึกเวลาจอด"))) setCfgVer(v => v + 1);
   };
 
   const load = useCallback(async () => {
@@ -251,6 +257,10 @@ export default function Transport() {
         )
       )}
 
+      {/* 🏢 ระบบกรุ๊ป (E4): เวลาแวะต่อจุด/มาตราส่วนผัง = ค่าของไซต์หรือค่ากรุ๊ป · ระบบเดิมไม่วาดอะไร */}
+      {tab === 'route' && (
+        <SiteConfigNote client={supabaseDR} table="transport_settings" id={1} version={cfgVer} onReset={load} canEdit={canManage} style={{ marginBottom: 10 }} />
+      )}
       {tab === 'route' && (
         <RouteTab byLine={byLine} stopsByRound={stopsByRound} stopNodes={stopNodes} nById={nById}
           nodes={nodes} edges={edges} imageUrl={imageUrl} canManage={canManage} busy={busy} saveStops={saveStops}

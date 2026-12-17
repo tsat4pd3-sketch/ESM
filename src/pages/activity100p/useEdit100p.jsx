@@ -20,6 +20,7 @@ import { MONTH_HEAD, numOrNull, parseWorkbook, planImport, savingRows } from './
 import { baht } from './sections.js';
 import { exportCsv, exportXlsx } from './io.js';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '8px 10px', textAlign: 'left', whiteSpace: 'nowrap', zIndex: 1 };
@@ -61,7 +62,7 @@ function SavingModal({ project, savings, onClose, onDone }) {
       sub={<>{project.kind === 'CR' ? tr('CR ภายใน') : 'TSAT-P4'} · {project.item_no ? `${project.item_no} · ` : ''}{project.name}{project.material ? ` · ${project.material}` : ''}</>}
       footer={<>
         <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-        <button className="pg-btn primary" onClick={save} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+        <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')}>{tr('บันทึก')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
         {monthsShort().map((m, i) => (
@@ -105,7 +106,7 @@ function MonthModal({ year, month, row, onClose, onDone }) {
     <Modal title={`${monthsShort()[month - 1]} ${yearDisplay(year)}`} width={480} busy={busy} onClose={onClose}
       footer={<>
         <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-        <button className="pg-btn primary" onClick={save} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+        <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')}>{tr('บันทึก')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 12 }}>
         {/* 🔗 08/12 ยอดขาย = KPI ตัวเลขฐาน (sale_product · ทั้งโรงงาน) แหล่งเดียว — ที่นี่อ่านอย่างเดียว */}
@@ -209,7 +210,7 @@ function ImportModal({ year, data, onClose, onDone, onSample }) {
     <Modal title={`${tr('นำเข้าไฟล์สรุป 100P & CR')} · ${yearDisplay(year)}`} width={620} dirty={!!res} busy={busy} onClose={onClose}
       footer={<>
         <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
-        <button className="pg-btn primary" onClick={run} disabled={busy || !res}>{busy ? tr('กำลังนำเข้า…') : tr('นำเข้า')}</button>
+        <BusyButton variant="primary" onClick={run} busy={busy} busyLabel={tr('กำลังนำเข้า…')} disabled={!res}>{tr('นำเข้า')}</BusyButton>
       </>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <ImportInfo k="p100_cr" sample={{ label: 'ดาวน์โหลดไฟล์ปีนี้ (ใช้เป็นแม่แบบ)', onClick: onSample }} />

@@ -40,6 +40,7 @@ import { isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from '../utils/imageFileKin
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 /* ลำดับแท็บมาตรฐานทั้งระบบ: คน → เครื่องจักร (ตามลำดับ 4M: Man, Machine) ให้ตรงกับปุ่ม filter
    MAN/MACHINE ที่หน้า Management — UI-CONVENTIONS §1
@@ -1469,10 +1470,10 @@ export default function LineSetup({ embedded = false } = {}) {
                 {tr("ใช้")} <b>{tr('เช็คชื่อ · จัดกะ · ผังองค์กร')}</b> {tr('ได้ตามปกติ ·')} <b>{tr('ไม่โผล่')}</b>{tr("ในแผนผลิต / OEE / Daily Report / ใบตรวจรายวัน (AM · LPA · Poka-Yoke) และไม่ถูกนับเป็นไลน์ในตัวหาร")}
               </div>
             )}
-            <button type="button" className="pg-btn sm primary" onClick={handleAddLine} disabled={isAddingLine || !newLineName.trim()}
+            <BusyButton type="button" variant="primary" size="sm" onClick={handleAddLine} busy={isAddingLine} disabled={!newLineName.trim()}
              >
-              {isAddingLine ? '...' : tr('+ เพิ่มไลน์')}
-            </button>
+              {tr('+ เพิ่มไลน์')}
+            </BusyButton>
           </div>
           )}
         </CollapseCard>
@@ -1770,14 +1771,14 @@ export default function LineSetup({ embedded = false } = {}) {
             right={canEdit && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                 {mpDirty && <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--amber)' }}>{tr('● ยังไม่บันทึก')}</span>}
-                <button onClick={handleSaveStdManpower} disabled={mpSaving || !mpDirty}
+                <BusyButton bare onClick={handleSaveStdManpower} busy={mpSaving} busyLabel={tr("กำลังบันทึก...")} disabled={!mpDirty}
                   title={mpDirty ? tr('บันทึกการตั้งค่าไลน์นี้') : tr('ยังไม่มีอะไรเปลี่ยน')}
                   style={{ padding: '6px 14px', background: mpSaving || !mpDirty ? 'var(--bg3)' : 'var(--accent)',
                     color: mpSaving || !mpDirty ? 'var(--muted)' : '#fff',
                     border: `1px solid ${mpSaving || !mpDirty ? 'var(--border2)' : 'var(--accent)'}`,
                     borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 12, cursor: mpDirty && !mpSaving ? 'pointer' : 'default' }}>
-                  {mpSaving ? tr("กำลังบันทึก...") : tr("บันทึก")}
-                </button>
+                  {tr("บันทึก")}
+                </BusyButton>
               </div>
             )}>
           <div>

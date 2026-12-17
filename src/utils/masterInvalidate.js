@@ -48,6 +48,7 @@ export const KEYS_BY_TABLE = {
     'machines:idline:v2',        // FactoryMap loadPM (05/10 แบ่งหน้า + โยนเมื่อล้ม)
     'machines:idline',           // FactoryMap loadManpower/loadPM
     'machines:kind',             // MtnAndonBoard
+    'machines:supply:v4',        // FactoryMap loadSupply (15/12 + equipment_kind — แท็บ M&E)
     'machines:supply:v3',        // FactoryMap loadSupply (19/11 + usability* — สถานะเครื่องที่ช่างประกาศ)
     'machines:supply:v2',        // FactoryMap loadSupply (05/10 แบ่งหน้า + โยนเมื่อล้ม)
     'machines:supply',           // FactoryMap loadSupply

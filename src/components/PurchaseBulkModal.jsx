@@ -5,6 +5,7 @@ import { allocatePurchaseCount, buildReceiptRows, RECEIPT_LINE } from '../utils/
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ 🛒 สั่งซื้อ/รับเข้า "รวมยอดทั้งพาร์ท" — คิวจัดซื้อ ═══════════════════════════
    ที่มา: `fn_explode_child_demand` ออกใบ **1 ใบต่อ 1 ล็อต** (เพดาน 50 ใบ/การปิดออเดอร์)
    ⇒ คิวจริง 2,211 ใบ = แค่ ~25 พาร์ท · ตัวอย่าง 30045438 = **384 ใบ** ของพาร์ทเดียว
@@ -366,12 +367,12 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
             <button onClick={onClose} disabled={busy}
               style={{ fontSize: 12.5, fontWeight: 700, padding: '8px 14px', borderRadius: 'var(--r-md)', cursor: busy ? 'not-allowed' : 'pointer',
                 background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
-            <button onClick={run} disabled={busy || !n || (countMode && !!countErr)}
+            <BusyButton bare onClick={run} busy={busy} busyLabel={tr("กำลังบันทึก…")} disabled={!n || (countMode && !!countErr)}
               style={{ fontSize: 12.5, fontWeight: 800, padding: '8px 16px', borderRadius: 'var(--r-md)',
                 cursor: busy || !n || (countMode && countErr) ? 'not-allowed' : 'pointer', opacity: busy || !n || (countMode && countErr) ? 0.6 : 1,
                 background: 'var(--accent)', color: 'var(--accent-ink)', border: '1px solid var(--accent)', fontFamily: 'var(--font-body)' }}>
-              {busy ? tr("กำลังบันทึก…") : countMode ? `${tr('รับเข้าตามที่นับ')} ${alloc ? fmt(cnt) : '—'} ${tr('ชิ้น')}` : `${nextLabel} ${fmt(n)} ${tr("ใบ")}`}
-            </button>
+              {countMode ? `${tr('รับเข้าตามที่นับ')} ${alloc ? fmt(cnt) : '—'} ${tr('ชิ้น')}` : `${nextLabel} ${fmt(n)} ${tr("ใบ")}`}
+            </BusyButton>
           </div>
         </>))}
       </div>

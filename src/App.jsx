@@ -57,6 +57,11 @@ import { pushSupported, getPushState, subscribePush, unsubscribePush, onPushResu
 import { loadPositions, positionLabel } from './utils/positions';   // ตำแหน่งเก็บเป็น key — แสดงต้องแปลงเป็นชื่อ
 import { roleLabel } from './utils/roleMeta';                       // ป้ายชื่อ role (โหมดจำลองมุมมอง 🎭)
 import { buildProfileMenu } from './utils/profileMenu';
+import { IS_GROUP } from './appPlatform';
+import { moduleOn, moduleInfo, moduleKeyOfPath } from './utils/modules';
+import Page from './components/Page';
+import NoticeBar from './components/NoticeBar';
+import { useGrpAdmin, isGrpAdmin } from './utils/grpAdmin';   // 🏛️ ผู้ดูแลกรุ๊ป (INET เท่านั้น · ระบบเดิม = ไม่ใช่ผู้ดูแลเสมอ)
 import useLang, { langToggleLabel, langToggleTitle } from './utils/useLang';   // 🌐 สลับ ไทย/English — ป้ายโครงหลักผ่าน tr() (utils/i18n.js)             // รายการเมนูโปรไฟล์ — จุดเดียว ใช้ร่วมกับหน้า Home
 import { uploadMyAvatar } from './utils/profileSelf';               // อัปโหลดรูปโปรไฟล์ (ใช้ร่วมกับหน้า Home)
 import { liveChannel } from './utils/liveChannel';
@@ -104,11 +109,10 @@ const DeptHub       = lazy(() => import('./pages/DeptHub'));
 // 📺 จอเฝ้าระวังแขวนห้อง — เปลือกเต็มจอของ <MtnAndonBoard> (ดูหัวไฟล์ TvBoard.jsx · ไม่ใช่บอร์ดใบใหม่)
 const TvBoard = lazy(() => import('./pages/TvBoard'));
 const FlowTower    = lazy(() => import('./pages/FlowTower'));
-const GroupOverview = lazy(() => import('./pages/GroupOverview'));
+const EsmOverview = lazy(() => import('./pages/EsmOverview'));   // 🧭 หน้าหลักนำเสนอ 4 ขั้น (11/12) — ฝัง LiveBenefits + GroupOverview เป็นแท็บ
 const AnnouncementMockup = lazy(() => import('./pages/AnnouncementMockup'));
 const OverseasTravelMockup = lazy(() => import('./pages/OverseasTravelMockup'));
 const AdoptionOutlook = lazy(() => import('./pages/AdoptionOutlook'));
-const LiveBenefits = lazy(() => import('./pages/LiveBenefits'));
 const ProgramUpdate = lazy(() => import('./pages/ProgramUpdate'));
 /* 🧭 ไม่ lazy โดยตั้งใจ — หน้านี้ต้องทำงานตอนบันเดิลเก่า/โหลด chunk ไม่ได้ (ดูหัวไฟล์) */
 import NotFound from './pages/NotFound';
@@ -141,6 +145,7 @@ const PermissionsManagement = lazy(() => import('./pages/PermissionsManagement')
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 // 🗄️ แผนที่ฐานข้อมูล — ตาราง/PK/FK + "หน้าไหนใช้ตารางไหน" (อ่านสดจาก pg_catalog · 2026-09-22)
 const SchemaMap = lazy(() => import('./pages/SchemaMap'));
+const AiAssist = lazy(() => import('./pages/AiAssist'));   // 🤖 ผู้ช่วย AI ฟรี (admin · 15/12) · 📄 docs/modules/ai-assist.md
 const StorageMaintenance = lazy(() => import('./pages/StorageMaintenance'));
 const QualityControl = lazy(() => import('./pages/QualityControl'));
 const QAInspectionSetup = lazy(() => import('./pages/QAInspectionSetup'));
@@ -162,6 +167,9 @@ const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
 const ScrapReport = lazy(() => import('./pages/ScrapReport'));
 const NotificationConfig = lazy(() => import('./pages/NotificationConfig'));
+/* 🏛️ ศูนย์ผู้ดูแลกรุ๊ป (ขั้น E1 · 12/12) — มีเฉพาะ build INET (`IS_GROUP`) · ไม่อยู่ใน NAV_ITEMS (เข้าจากเมนูโปรไฟล์)
+   ระบบเดิม: ค่านี้เป็น null + route ไม่ถูกวาด ⇒ ไม่มี chunk/เมนู/สิทธิ์ใหม่ · ด่านจริงอยู่ RPC ฝั่งฐาน (ไม่ใช่ RoleRoute) */
+const GroupAdmin = IS_GROUP ? lazy(() => import('./pages/GroupAdmin')) : null;
 const Integrations = lazy(() => import('./pages/Integrations'));
 const MtnRepair = lazy(() => import('./pages/MtnRepair'));
 const Tpm = lazy(() => import('./pages/Tpm'));
@@ -330,12 +338,11 @@ export const NAV_ITEMS = [
   // ── จอผู้บริหาร/เดโม — แยกออกจาก "ภาพรวม" (nav audit 2026-08-27) ────────────────
   // 3 หน้านี้เปิดตอนประชุม/เดโม ไม่ใช่หน้าที่หัวหน้ากะเปิดทุกวัน · เดิมนั่งปนกับ Dashboard/ผังรวม
   { to: '/flow-tower', icon: '🔗', label: 'สายธารความต้องการ',   group: 'ผู้บริหาร & เดโม' },
-  // 🧪 mockup ตอบโจทย์ผู้บริหาร "ดูภาพรวมหลายโรงงาน" — โรงงานที่ 1 ข้อมูลจริง ที่เหลือจำลอง (seed: admin/manager)
-  { to: '/group-overview', icon: '🏢', label: 'ภาพรวมกลุ่มโรงงาน (Mockup)', group: 'ผู้บริหาร & เดโม' },
+  // 🧭 ESM Overview (11/12 · คำสั่ง user) — หน้าหลักนำเสนอ 4 ขั้น: ESM คืออะไร/workflow → ผลลัพธ์ (เดิม /live-benefits)
+  //    → ภาพอนาคตทั้งกลุ่ม (เดิม /group-overview · Mockup) → ทัวร์ผังโรงงาน · 2 เมนูเดิมยุบเข้ามา (route เดิม redirect)
+  { to: '/esm-overview', icon: '🧭', label: 'ESM Overview (นำเสนอภาพรวม)', group: 'ผู้บริหาร & เดโม' },
   // "ข้อมูลเชื่อมกันทั้งองค์กรแล้วตอบคำถามอะไรได้" — สอบกลับ/คุมคุณภาพ/predictive/prescriptive
   // ฝั่งวันนี้นับสดจากฐานจริง ฝั่งอนาคตติดป้ายคาดการณ์ (seed: admin/manager)
-  // 📈 ประโยชน์ที่ได้แล้ว นับสด — กระดาษที่ทดแทน (จากทะเบียน /doc-forms) + เวลาที่ลด (seed: admin/manager · 26/11)
-  { to: '/live-benefits', icon: '📈', label: 'ประโยชน์จาก ESM (Live)', group: 'ผู้บริหาร & เดโม' },
   { to: '/adoption-outlook', icon: '🔮', label: 'ภาพเมื่อข้อมูลเชื่อมกัน', group: 'ผู้บริหาร & เดโม' },
   // 🧪 mockup workflow ประกาศบริษัท Issue → EVP Approve → Publish ตามวันมีผล (ไม่เขียน DB · seed: admin/manager)
   { to: '/announcements', icon: '📢', label: 'ประกาศบริษัท (Mockup)', group: 'ผู้บริหาร & เดโม' },
@@ -371,6 +378,8 @@ export const NAV_ITEMS = [
   { to: '/audit-log',   icon: '📜', label: 'ประวัติการแก้ไขข้อมูล', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   // 🗄️ ให้คนที่เจอบัคเห็นเองว่า "ข้อมูลที่เพี้ยนอยู่ตารางไหน · ผูกกับอะไร" แล้วแจ้งได้ตรงจุด
   { to: '/schema',      icon: '🗄️', label: 'โครงสร้างฐานข้อมูล (ตาราง/คีย์)', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
+  // 🤖 ผู้ช่วย AI ฟรี (Gemini) — แปลคำที่ขาด EN · ชี้ป้ายทะเบียนที่อาจซ้ำ (15/12 · ไม่ seed = admin) · 📄 docs/modules/ai-assist.md
+  { to: '/ai-assist',   icon: '🤖', label: 'ผู้ช่วย AI (ต้นแบบ)', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
   { to: '/storage-maintenance', icon: '🗜️', label: 'ดูแลพื้นที่จัดเก็บ / ค่าเน็ต', group: 'ตั้งค่าโปรแกรม,ฐานข้อมูล', sub: 'ตั้งค่าระบบ' },
 ];
 
@@ -468,8 +477,24 @@ export function accessSummaryForRole(role) {
 const EMPTY_ARR = Object.freeze([]);
 
 function RoleRoute({ children, path, userRole }) {
-  if (!canAccessPage(path, userRole)) return <Navigate to="/" replace />;
+  if (!canAccessPage(path, userRole)) {
+    /* 🧩 ระบบกรุ๊ป (E3): หน้าของโมดูลที่ไซต์ปิด = บอกตรงๆ ว่าปิดอยู่ ไม่เด้งกลับหน้าแรกเงียบๆ
+       (คนเปิดจากบุ๊กมาร์ก/ลิงก์ในแชทจะงงว่าระบบพัง) · ระบบเดิมไม่มีโมดูลปิด ⇒ ทางเดิมเป๊ะ */
+    const mod = IS_GROUP && !moduleOn(path) ? moduleInfo(moduleKeyOfPath(path)) : null;
+    if (mod) return <ModuleOffNotice mod={mod} />;
+    return <Navigate to="/" replace />;
+  }
   return children;
+}
+
+function ModuleOffNotice({ mod }) {
+  return (
+    <Page width="narrow">
+      <NoticeBar tone="info" icon="🧩">
+        {tr('โมดูล')} <b>{tr(mod.label)}</b> {tr('ปิดอยู่ที่ไซต์ของคุณ · ข้อมูลเดิมยังอยู่ครบ — ติดต่อผู้ดูแลไซต์ถ้าต้องการเปิดใช้')}
+      </NoticeBar>
+    </Page>
+  );
 }
 
 /* ─── ทางผ่านของ route ที่ถูกยุบเป็นแท็บ ───────────────────────────────  2026-09-22
@@ -592,6 +617,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   const { assignOverlay } = useContext(UserContext);
   const location = useLocation();
   const navTabsLive = useNavTabsLive();   // 🗂️ 27/11
+  const grpAdm = useGrpAdmin();           // 🏛️ ระบบเดิม = ค่าคงที่ "ไม่ใช่ผู้ดูแล" (ไม่แตะ auth)
   const isMobile = useIsMobile();
   const [sigModalOpen,  setSigModalOpen]  = useState(false);
   const [fbOpen, setFbOpen] = useState(false);   // 💬 กล่องรับ feedback หน้างาน
@@ -774,6 +800,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
      ที่นี่รับผิดชอบแค่ "หน้าตา" ของแถวเมนู · JSX ชุดนี้ใช้ทั้ง drawer มือถือ + แผง '__me' desktop */
   const profileItems = buildProfileMenu({
     realRole, canRemote: canAccessPage('/remote', userRole), remoteCode, theme, lang,
+    groupAdmin: IS_GROUP && isGrpAdmin(grpAdm),
     on: {
       toggleLang,
       avatar:       () => avatarRef.current?.click(),
@@ -2089,12 +2116,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   const isTV     = !useIsMobile(1919);   // จอ ≥1920 (TV) — reactive แทน innerWidth ครั้งเดียว
   useEffect(() => { purgeOldDrafts(); }, []);   // 📝 ร่างฟอร์มหมดอายุ (utils/formDraft.js)
   const [isOpen, setIsOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth > 768);
-  /* 📺 เมนูบนจอ /tv (13/10 · feedback user "เข้ามาแล้วกลับออกไปหน้าอื่นไม่ได้") — state แยกจาก `isOpen`
-     ⇒ เปิดจอ TV มาต้องปิดเสมอ (ไม่รับค่าค้างจากหน้าก่อน) · ปิดเองเมื่อเปลี่ยนหน้า */
-  const [tvNavOpen, setTvNavOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  useEffect(() => { setTvNavOpen(false); }, [location.pathname]);
   /* 📈 อนิเมชันกราฟเล่นครั้งเดียวต่อ "สิ่งที่ดู" (utils/motion.js chartAnim) — URL เปลี่ยน = เปิดหน้าต่างใหม่ · รีเฟรชข้อมูล = ไม่เล่นซ้ำ
      ทำระหว่าง render (ไม่ใช่ useEffect) เพื่อให้กราฟที่วาดในรอบเดียวกันเห็นหน้าต่างใหม่ทันที · idempotent ต่อ URL */
   const viewKeyRef = useRef(null);
@@ -2281,37 +2304,15 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   /* 📺 จอ TV (`/tv`) — แสดงเต็มจอ ไม่มี sidebar / rail / กระดิ่ง / RemoteReceiver / CommandPalette
      จอนี้ "แขวนไว้อย่างเดียว" ไม่มีคนกด → chrome ทุกชิ้นคือ DOM ที่เปลืองเปล่าบนเบราว์เซอร์สมาร์ททีวี
      และพื้นที่แนวตั้งที่ผังต้องการ (บทเรียน 2026-08-26) · ยังผ่าน canAccessPage ตามปกติ */
-  if (location.pathname === '/tv') {
+  /* 11/12 (คำสั่ง user "UX แปลกที่สุด มีมุมเปิดปิดเมนูขวาบน") — เปลือกเต็มจอเฉพาะกรอบจอ TV (`isTvShell`:
+     บัญชี display / `?tvshell=1`) · เปิดจากคอม/มือถือ = ผ่านเลย์เอาต์ปกติ (route `/tv` ใน <Routes> ข้างล่าง) */
+  if (location.pathname === '/tv' && tvShell) {
     if (!canAccessPage('/tv', role)) return <Navigate to="/" replace />;
     return (
       <UserContext.Provider value={userCtx}>
         <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', color: 'var(--muted)', fontSize: 14, background: 'var(--bg)' }}>{tr("กำลังโหลด...")}</div>}>
-          {/* บัญชีจอแขวน (role display) = ไม่มีคนกด ⇒ ไม่มีปุ่มเมนู (คงหน้าโล่งตามเดิม) */}
-          <TvBoard onOpenMenu={tvShell ? null : () => setTvNavOpen(true)} />
+          <TvBoard shell />
         </Suspense>
-        {!tvShell && (
-          <Sidebar
-            isOpen={tvNavOpen}
-            onClose={() => setTvNavOpen(false)}
-            onLogout={handleLogout}
-            theme={theme}
-            onToggleTheme={onToggleTheme}
-            userRole={role}
-            userLineId={userLineId}
-            userPosition={userPosition}
-            userEmail={userEmail}
-            userFullName={userFullName}
-            userSignatureUrl={userSignatureUrl}
-            userAvatarUrl={userAvatarUrl}
-            remoteCode={remoteCode}
-            onToggleRemote={onToggleRemote}
-            onOpenPalette={() => setPaletteOpen(true)}
-            pinned={false}
-            realRole={realRole}
-            onOpenViewAs={realRole === 'admin' ? () => setViewAsOpen(true) : undefined}
-            onAvatarSaved={onAvatarSaved}
-          />
-        )}
         {rotator}
         {viewAsBanner}
         {viewAsModal}
@@ -2459,17 +2460,17 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/flow-tower" element={
                 <RoleRoute path="/flow-tower" userRole={role}><FlowTower /></RoleRoute>
               } />
-              <Route path="/live-benefits" element={
-                <RoleRoute path="/live-benefits" userRole={role}><LiveBenefits /></RoleRoute>
+              {/* 🧭 2 หน้าเดิมยุบเป็นแท็บของ /esm-overview (11/12) — ลิงก์เก่า/บุ๊กมาร์ก/Run of Show ไม่ตาย · แท็บเดิมของ LiveBenefits → ?lb= */}
+              <Route path="/live-benefits" element={<LegacyTabRedirect to="/esm-overview" tab="results" subParam="lb" />} />
+              <Route path="/group-overview" element={<LegacyTabRedirect to="/esm-overview" tab="future" />} />
+              <Route path="/esm-overview" element={
+                <RoleRoute path="/esm-overview" userRole={role}><EsmOverview /></RoleRoute>
               } />
               <Route path="/adoption-outlook" element={
                 <RoleRoute path="/adoption-outlook" userRole={role}><AdoptionOutlook /></RoleRoute>
               } />
               <Route path="/program-update" element={
                 <RoleRoute path="/program-update" userRole={role}><ProgramUpdate /></RoleRoute>
-              } />
-              <Route path="/group-overview" element={
-                <RoleRoute path="/group-overview" userRole={role}><GroupOverview /></RoleRoute>
               } />
               <Route path="/announcements" element={
                 <RoleRoute path="/announcements" userRole={role}><AnnouncementMockup /></RoleRoute>
@@ -2539,11 +2540,17 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/schema" element={
                 <RoleRoute path="/schema" userRole={role}><SchemaMap /></RoleRoute>
               } />
+              <Route path="/ai-assist" element={
+                <RoleRoute path="/ai-assist" userRole={role}><AiAssist /></RoleRoute>
+              } />
               <Route path="/storage-maintenance" element={
                 <RoleRoute path="/storage-maintenance" userRole={role}><StorageMaintenance /></RoleRoute>
               } />
               <Route path="/audit-log" element={
                 <RoleRoute path="/audit-log" userRole={role}><AuditLog /></RoleRoute>
+              } />
+              <Route path="/tv" element={
+                <RoleRoute path="/tv" userRole={role}><TvBoard /></RoleRoute>
               } />
               <Route path="/display-rotation" element={
                 <RoleRoute path="/display-rotation" userRole={role}><DisplayRotation /></RoleRoute>
@@ -2551,6 +2558,8 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/notification-config" element={
                 <RoleRoute path="/notification-config" userRole={role}><NotificationConfig /></RoleRoute>
               } />
+              {/* 🏛️ INET เท่านั้น — ใครเปิดได้ตัดสินที่ RPC ฝั่งฐาน (ไม่ใช่ผู้ดูแล = จอบอกเหตุผล) */}
+              {IS_GROUP && <Route path="/group-admin" element={<GroupAdmin />} />}
               <Route path="/integrations" element={
                 <RoleRoute path="/integrations" userRole={role}><Integrations /></RoleRoute>
               } />

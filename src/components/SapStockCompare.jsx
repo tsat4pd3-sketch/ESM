@@ -20,6 +20,7 @@ import { ImportButton, ImportInfo, WrongFileNote, importTool } from './ImportKit
 import { importLabel, whichImport, rowsFromText } from '../utils/importRegistry';
 import { decodeSapExport } from '../utils/sapBomImport';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 /* ═══ 📊 เทียบยอดคงคลัง SAP (MB52) กับระบบ — รายสัปดาห์ (2026-11-20 · คำสั่ง user)
    user: *"หน้างานจริงกับ SAP ไม่ตรงกัน … แต่ละส่วนงานจดสมุดลง Excel เอาไว้เทียบกับ SAP ปลายสัปดาห์/สิ้นเดือน
@@ -250,7 +251,7 @@ export default function SapStockCompare() {
                   </div>
                   {parsed.warnings.map(w => <div key={w} style={{ fontSize: 12, color: 'var(--amber)' }}>⚠ {w}</div>)}
                   <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
-                    <button type="button" style={storeBtn('primary')} disabled={busy} onClick={async () => { if (await save()) setShowUp(false); }}>{busy ? '…' : `${tr('บันทึกและเทียบ')}`}</button>
+                    <BusyButton bare type="button" style={storeBtn('primary')} busy={busy} onClick={async () => { if (await save()) setShowUp(false); }}>{`${tr('บันทึกและเทียบ')}`}</BusyButton>
                     <button type="button" style={storeBtn('secondary')} disabled={busy} onClick={() => setParsed(null)}>{tr('ยกเลิก')}</button>
                   </div>
                 </> : <>

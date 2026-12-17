@@ -37,9 +37,16 @@ import { pillarHeight, pillarLegend, liftLabels, orbitScale } from '../utils/map
 import { loadPmTeams, isAmTeam } from '../utils/pmTeams';
 import { fetchByIds } from '../utils/fetchByIds';
 import { loadDailyAm, dailyAmLineStatus, amShiftInfo } from '../lib/dailyAmBoard';
+import { amFailLineState } from '../utils/amFailLine';
+import { pmFailLineState } from '../utils/pmFailLine';
+import { isMneMachine, mneZoneState } from '../utils/mneZone';
+import { loadPmFails } from '../lib/pmFailLoad';
 import { DAILY_PM_WINDOW_MIN } from '../lib/pmDailyStatus';
 import { planDueBucket } from '../lib/pmSchedule';
 import { loadSafetyDeviceByLine } from '../lib/safetyDeviceLoad';   // 🛡️ แท็บ Safety device (10/12)
+import { loadBbsToday } from '../lib/bbsLineLoad';                   // 🦺 แท็บ Safety → BBS (10/12)
+import { bbsLineState, mergeBbsPeople } from '../utils/bbsLine';
+import { claimsByLine, claimLineState, claimMonthRange } from '../utils/claimLine';   // 🧾 Defects → External (14/12)
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { monthKeyOf, shiftMonth, monthLabel, monthRange, fmtKwh, fmtBaht, deltaPct, efFor, co2eKg, fmtTco2e, energyRollup, buildLiveBoard, liveForNames, dayForNames, meterLinesFrom, bucketByMeter, sparkForNames } from '../utils/energy';
 import { fetchReadingsSince } from '../lib/energyReadings';
@@ -72,6 +79,8 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { mapPool } from '../utils/mapPool';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
+import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 /* ── ผังรวมโรงงาน (Factory Master Map) — polygon อิสระ + เลือก metric, 2026-07-16 ──────
    รูปผังใหญ่ทั้งโรงงาน 1 รูป + วาด polygon ล้อมแต่ละไลน์ (L/U ได้) ระบายสีตาม metric ที่เลือก
    metric: ยอดผลิต / OEE / Downtime / ของเสีย — เลือกดูได้ · มี side panel จัดอันดับไลน์ (ใช้พื้นที่ข้าง)
@@ -143,7 +152,16 @@ CAT.nokpi = { color: CAT.idle.color, label: 'ยังไม่ตัดสิ�
    ⚠️ ยังต้อง "เขียนบนจอ" ว่ากี่แผน (ข้อความ/ลิสต์เดิม) — เปลี่ยนแค่สี ห้ามซ่อน */
 CAT.unset = { color: CAT.idle.color, label: 'ไม่ตั้งรอบ/ไม่เคยตรวจ' };
 /* 🛡️ ไลน์ที่ยังไม่มีหัวข้อตรวจที่ติ๊ก Safety device (10/12) — เทา แต่ป้ายต้องบอกตรงๆ ไม่ใช่ "ไม่มีแผน/ปิดกะ" */
+/* 🔧 AM fails — ไลน์ที่ไม่มีจุดตรวจ AM รายวันเลย (15/12) · เทา + ป้ายบอกตรงๆ */
+/* 🔧 PM fails — ไลน์ที่ไม่มีแผน PM (15/12) */
+/* ⚡ M&E — โซนที่ไม่มีเครื่อง utility (15/12) */
+CAT.nomne = { color: CAT.idle.color, label: 'ไม่มีเครื่อง utility' };
+CAT.nopm = { color: CAT.idle.color, label: 'ไม่มีแผน PM' };
+CAT.noam = { color: CAT.idle.color, label: 'ไม่มีจุดตรวจ AM รายวัน' };
 CAT.nosd = { color: CAT.idle.color, label: 'ยังไม่ติ๊กหัวข้อ Safety device' };
+/* 🦺 BBS (10/12) — เทา 2 แบบที่ต้องบอกตรงๆ: ยังไม่มีใบเดือนนี้ / วันหยุด-ไลน์ไม่เดินกะนี้ (ไม่ใช่ "ไม่มีแผน/ปิดกะ") */
+CAT.nobbs = { color: CAT.idle.color, label: 'ยังไม่มีใบ BBS เดือนนี้' };
+CAT.bbsoff = { color: CAT.idle.color, label: 'ไม่ได้เดินกะนี้ — ไม่ต้องตรวจ BBS' };
 
 // นิยาม metric แต่ละตัว — value(ค่าเรียงอันดับ) · text(บนกรอบ) · cat(หมวดสี) · worstFirst(เรียง side panel)
 /** % เปลี่ยนแปลงพลังงานเทียบเดือนก่อน — ต้องมีฐานจริงถึงจะเทียบ (0 = ไม่มีข้อมูล ไม่ใช่ "ไม่เปลี่ยน") */
@@ -220,8 +238,15 @@ const amDailyShort = (s) => {
 // อันดับ "แย่ก่อน" ของแผงจัดอันดับ — น้ำหนักเรียงตามความเร่งด่วนเดียวกับสี
 const amDailyRank = (s) => s.amDNg * 1e6 + s.amDLate * 1e4 + s.amOverdue * 1e3 + s.amDWait * 100 + s.amDueSoon * 10 + (!s.amDTotal && s.amTotal ? 1 : 0);
 
+/* 📅 `review` (11/12 · กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — ตอนดูย้อนวัน (โหมดทบทวน) แท็บนี้แสดงอะไร
+   'day'   = ยอดของวันที่เลือก (reviewOf / ยิงด้วย reviewDate)
+   'now'   = สถานะปัจจุบัน ไม่มีประวัติรายวัน — แถบแจ้งบนผังต้องบอก ห้ามทำเหมือนเป็นของวันนั้น
+   'today' = ดูได้เฉพาะวันนี้ — ตอนย้อนวันต้องขึ้นข้อความ ห้ามเป็นเทาว่างเงียบ
+   'mixed' = พลังงาน (มิเตอร์ = วันนั้น · ที่เหลือ = รายเดือน) · 'none' = ยังไม่ต่อข้อมูล
+   ⇒ แถบแจ้งโหมดทบทวนสร้างรายชื่อจากค่านี้ (เดิมเขียนตายตัว "PM / AM / Supply Route" แล้วตกรุ่นตอนเพิ่มแท็บ)
+   · metric ใหม่ต้องประกาศ `review` (มีด่าน `factory-map-review-kind`) */
 const pendingMetric = (label, what, facilityNA = true) => ({
-  label, pending: true, worstFirst: true, facilityNA,
+  label, pending: true, worstFirst: true, facilityNA, review: 'none',
   value: () => null, text: () => tr('ยังไม่ต่อข้อมูล'), short: () => '', cat: () => 'idle',
   kpiNote: () => `${tr('ยังไม่ต่อข้อมูล')}: ${tr(what)}`,
 });
@@ -232,7 +257,7 @@ const METRICS = {
      สี = เทียบเดือนก่อน (ลดลง=เขียว) · ไม่มีฐานเทียบ = เทา ไม่ใช่เขียว
      ⚠️ facilityNA ต้องไม่ตั้ง — โซนคอมเพรสเซอร์/คูลลิ่งคือตัวกินไฟหลัก metric นี้มีความหมายเต็มที่ */
   energy: {
-    label: 'พลังงาน', worstFirst: true, desc: true,
+    label: 'พลังงาน', worstFirst: true, desc: true, review: 'mixed',
     value: s => s.kwh ?? null,
     /* ⚡ กรอบที่มีมิเตอร์สด (s.live · liveForNames) — ป้ายเล็ก/แผงข้างต้องโชว์ค่าสดด้วย ไม่ใช่แค่การ์ดใหญ่
        (09/11 · จอมือถือที่ไม่มีที่วางการ์ด ย่อเป็นป้ายเล็กแล้วเห็นแต่ยอดเดือน) · สีกรอบยังตัดสินจากยอดเดือนเหมือนเดิม */
@@ -250,7 +275,7 @@ const METRICS = {
   productivity: {
     // เทียบ "เป้า ณ เวลาปัจจุบัน (on-time)" ไม่ใช่เป้าเต็มกะ — % จึงบอกว่า "ทันจังหวะมั้ย" แบบ real-time
     // ฟอร์แมต: ทำได้ / เป้า ณ เวลานี้ / เป้าเต็มกะ · สี = ทำได้เทียบเป้า ณ เวลานี้
-    label: 'ยอดผลิต', worstFirst: true, facilityNA: true,
+    label: 'ยอดผลิต', worstFirst: true, facilityNA: true, review: 'day',
     // เป้า 0 = ไม่มี order → ไม่มี pace ให้จัดอันดับ (คืน null → ลงไปท้ายรายการ ไม่ปนกับไลน์ตกจังหวะ)
     value: s => s.target > 0 ? (s.onTimeTarget >= 1 ? Math.round(s.actual / s.onTimeTarget * 100) : 100) : null,
     // แยกให้เห็นชัด: มี order → ทำได้/เป้า ณ เวลานี้/เต็มกะ · เปิดกะแต่ยังไม่มี order · ยังไม่เปิดกะ
@@ -265,7 +290,7 @@ const METRICS = {
     short: s => s.target > 0 ? (s.onTimeTarget >= 1 ? `${Math.round(s.actual / s.onTimeTarget * 100)}%` : `${s.actual}`) : '',
   },
   oee: {
-    label: 'OEE', worstFirst: true, facilityNA: true,
+    label: 'OEE', worstFirst: true, facilityNA: true, review: 'day',
     value: s => s.oee,
     text: s => s.oee != null
       ? `OEE ${Math.round(s.oee)}%${s.oeeLive ? tr(' (สด)') : ''}${s.oeeCtPartial ? tr(' ⚠CT ไม่ครบ') : ''}${s.oeePOver ? ` ⚠%P ${tr("ตัน")} (${Math.round(s.oeePRaw)}%)` : ''}`
@@ -282,7 +307,7 @@ const METRICS = {
     kpiNote: s => (s.oee != null ? kpiNoteOf(s.oeeKpi) : null),
   },
   breakdown: {
-    label: 'Downtime', worstFirst: true, desc: true, facilityNA: true,
+    label: 'Downtime', worstFirst: true, desc: true, facilityNA: true, review: 'day',
     facShow: true,   // 08/12: แท็บ ปกติ/ผิดปกติ ถูกถอด ⇒ โซนสนับสนุน (ใบซ่อม MO แม่พิมพ์ · สต็อกคลัง) ขึ้นที่ M/C status แทน
     // sidebar อันดับ = สะสมทั้งวันงาน (นอกแผน + รวมเวลาที่กำลังหยุด)
     value: s => s.dtMin,
@@ -298,7 +323,7 @@ const METRICS = {
     short: s => s.dtActive ? `🔴 ${fmtDtElapsed(s.dtOpenMin)}` : s.dtMinHour > 0 ? `${s.dtMinHour}${tr("น.")}` : '',
   },
   ng: {
-    label: 'ของเสีย', worstFirst: true, desc: true, facilityNA: true,
+    label: 'ของเสีย', worstFirst: true, desc: true, facilityNA: true, review: 'day',
     value: s => s.ng,
     /* 04/12: ตัดสินด้วย KPI PPM (คำสั่ง user) แต่ป้ายต้องเห็นทั้ง "ชิ้น" และ "PPM"
        PPM = ppmOf(ของเสีย, ยอดสแกนดีเป็นชิ้น) — ตัวหารไม่ยุบคู่ (oee.js §7.3) · ยังไม่มียอด = "—" ห้าม 0 */
@@ -311,7 +336,7 @@ const METRICS = {
     // 👷 รวม "คน/เข้างาน" + "จุดงานเข้าประจำ" เป็นแท็บเดียว (2026-08-04 คำสั่ง user) —
     // ป้าย: คนมา/ทั้งหมด · จุดที่มีคนเข้าประจำ/จุดทั้งหมด · ⚠PPE — สี = ด้านที่แย่กว่า
     // 08/12 (คำสั่ง user): แท็บนี้ = อัตรามาทำงาน · "จุดงานเข้าประจำ" ย้ายไปแท็บย่อยของ 4M (METRICS.station)
-    label: 'อัตรามาทำงาน', worstFirst: false, facilityNA: true,
+    label: 'อัตรามาทำงาน', worstFirst: false, facilityNA: true, review: 'day',
     value: s => s.headTotal > 0 ? Math.round(s.present / s.headTotal * 100) : null,
     text: s => {
       const parts = [];
@@ -334,7 +359,7 @@ const METRICS = {
         — pm_plans บอกแค่ "ครบกำหนดเมื่อไหร่" ไม่ได้บอกว่าช่างลงมือวันไหน · ตัวนี้ชนะทุกสถานะ
         (สิ่งที่เกิดอยู่ตอนนี้สำคัญกว่าสิ่งที่ค้าง) และเป็นสีฟ้า **ไม่ใช่ alarm ห้ามกระพริบ** */
   pm: {
-    label: 'PM ช่าง (Preventive)', worstFirst: true, desc: true,
+    label: 'PM ช่าง (Preventive)', worstFirst: true, desc: true, review: 'now',
     /* 07/12 (คำสั่ง user): แดง = มีรอบแต่เลยกำหนด · เหลือง = ใกล้ถึงรอบ · เขียว = ตรวจแล้วอยู่ในรอบ ·
        ไม่ตั้งรอบ/ไม่เคยตรวจล้วน = เทา (`unset`) — อันดับเรียงก็ตามนี้ (ใกล้ครบ ด่วนกว่า ไม่มีรอบ) */
     value: s => s.pmBusy ? 2000 + s.pmBusy : (s.pmTotal ? s.pmOverdue * 1000 + s.pmDueSoon * 50 + s.pmNever * 2 + s.pmNoCycle : null),
@@ -356,33 +381,53 @@ const METRICS = {
      · แผน AM ที่ยังเป็นรอบปฏิทิน (`amOverdue`/`amDueSoon`) = สัญญาณเสริม ยังโชว์
      · มีแผน AM แต่ไม่มีจุดตรวจรายวัน = ช่องว่างทะเบียน **ต้องเขียนบนจอ** ไม่ใช่เขียว "ปกติ" */
   am: {
-    label: 'AM (ผลิตตรวจเอง)', worstFirst: true, desc: true,
+    label: 'AM (ผลิตตรวจเอง)', worstFirst: true, desc: true, review: 'now',
     value: s => (s.amDTotal || s.amTotal) ? amDailyRank(s) : null,
     text: amDailyText, cat: amDailyCat, short: amDailyShort,
   },
   fourm: {
-    label: '4M', worstFirst: true, desc: true, facilityNA: true,
+    label: '4M', worstFirst: true, desc: true, facilityNA: true, review: 'day',
     value: s => { if (s.fourM == null) return null; const t = fourMSum(s.fourM); return t.open * 1000 + t.n; },
     text: fourMText, cat: fourMCat,
     short: s => { if (s.fourM == null) return ''; const t = fourMSum(s.fourM); return t.open ? `⚠ ${t.open}/${t.n}` : t.n ? `${t.n}` : ''; },
   },
   /* 📍 จุดงานเข้าประจำ — แยกจากแท็บคน (08/12 · คำสั่ง user "จุดงาน ไว้ 4M") · ยังไม่มี KPI ⇒ เทา */
   station: {
-    label: 'จุดงาน', worstFirst: false, facilityNA: true,
+    label: 'จุดงาน', worstFirst: false, facilityNA: true, review: 'today',
     value: s => (s.stationTotal > 0 ? Math.round(s.stationFilled / s.stationTotal * 100) : null),
-    text: s => (s.stationTotal > 0 ? `${s.stationFilled}/${s.stationTotal} ${tr("จุด")}` : ''),
+    /* ทบทวน: ยังไม่ได้ดึงประวัติจุดงานของวันนั้น (reviewOf ตั้ง stationTotal 0) ⇒ ต้องบอก ห้ามเทาว่างเหมือน "ไม่มีคน" (11/12) */
+    text: s => (s.reviewMode ? tr('ดูได้เฉพาะวันนี้') : s.stationTotal > 0 ? `${s.stationFilled}/${s.stationTotal} ${tr("จุด")}` : ''),
     cat: s => (s.stationTotal > 0 ? 'nokpi' : 'idle'),
-    kpiNote: s => (s.stationTotal > 0 ? NO_KPI_NOTE() : null),
+    kpiNote: s => (s.reviewMode ? null : s.stationTotal > 0 ? NO_KPI_NOTE() : null),
     short: s => (s.stationTotal > 0 ? `${s.stationFilled}/${s.stationTotal}` : ''),
   },
   /* ⏳ แท็บย่อยที่ยังไม่ต่อข้อมูล (08/12 · user เลือก "จัดโครงก่อน ของใหม่เทา") — ทุกกรอบเทา + บอกว่ายังไม่ต่อ
      ห้ามเดาสี · ต่อข้อมูลทีละตัวพร้อมเกณฑ์ที่ user เคาะ (📄 docs/modules/factory-master-map.md §08/12) */
-  bbs: pendingMetric('BBS', 'ใบ BBS รายเดือนต่อไลน์ (/daily-checker แท็บ BBS)'),
+  /* 🦺 BBS (10/12 · user เคาะ) — วันนี้ · เฉพาะคนกะปัจจุบัน · ✗ (ไม่ได้ตรวจ/ไม่มา) ไม่นับตัวหาร
+     สีตัดสินที่ utils/bbsLine.js (โหลด lib/bbsLineLoad.js) · แดง = มีคนไม่เหมาะสม · เหลือง = ยังมีคนยังไม่ตรวจ ·
+     เขียว = ตรวจครบ · เทา = ไม่มีใบเดือนนี้ / วันหยุด-ไลน์ไม่เดินกะนี้ / โหมดทบทวน (ข้อมูลเป็นของวันนี้เท่านั้น) */
+  bbs: {
+    label: 'BBS', worstFirst: true, desc: true, facilityNA: true, review: 'today',
+    value: s => (s.reviewMode || !s.bbs || !s.bbs.total ? null : s.bbs.unsafe * 1000 + s.bbs.wait * 10 + 1),
+    text: s => {
+      const b = s.bbs;
+      if (s.reviewMode) return tr('ดูได้เฉพาะวันนี้');
+      if (!b || b.cat === 'nobbs' || b.cat === 'bbsoff') return '';
+      const sh = s.bbsShift === 'night' ? tr('กะดึก') : tr('กะเช้า');
+      const parts = [b.total ? `✓ ${b.checked + b.unsafe}/${b.total} ${tr('คน')} (${sh})` : `${tr('ไม่มีคนกะนี้')} (${sh})`];
+      if (b.unsafe) parts.push(`⚠ ${tr('ไม่เหมาะสม')} ${b.unsafe}`);
+      if (b.absent) parts.push(`✗ ${b.absent}`);
+      if (b.noShift) parts.push(`${tr('ไม่รู้กะ')} ${b.noShift}`);
+      return parts.join(' · ');
+    },
+    cat: s => (s.reviewMode ? 'idle' : (s.bbs?.cat || 'nobbs')),
+    short: s => (s.reviewMode || !s.bbs?.total || s.bbs.cat === 'bbsoff' ? '' : s.bbs.unsafe ? `⚠ ${s.bbs.unsafe}` : `${s.bbs.checked + s.bbs.unsafe}/${s.bbs.total}`),
+  },
   /* 🛡️ Safety device (10/12 · user เลือก "ผลตรวจล่าสุดต่อข้อ") — หัวข้อตรวจ AM/PM ที่ติ๊ก `is_safety_device`
      สีตัดสินที่ utils/safetyDeviceLine.js (โหลด lib/safetyDeviceLoad.js) · แดง = ข้อใดผลล่าสุด NG ·
      เหลือง = ยังไม่เคยตรวจ/ไม่ได้ตอบ/ใบเลยรอบ · เขียว = ล่าสุด OK ทุกข้อ · เทา = ไลน์ยังไม่ติ๊กข้อไหนเลย */
   safetydev: {
-    label: 'Safety device', worstFirst: true, desc: true, facilityNA: true,
+    label: 'Safety device', worstFirst: true, desc: true, facilityNA: true, review: 'now',   // ผลตรวจล่าสุดต่อข้อ = ปัจจุบัน
     value: s => (s.sdTotal ? s.sdNg * 1000 + (s.sdWait + s.sdOverdue) * 10 + 1 : null),
     text: s => {
       if (!s.sdTotal) return '';
@@ -393,13 +438,77 @@ const METRICS = {
     cat: s => (!s.sdTotal ? 'nosd' : s.sdNg ? 'bad' : (s.sdWait || s.sdOverdue) ? 'ok' : 'good'),
     short: s => (!s.sdTotal ? '' : s.sdNg ? `⚠ ${s.sdNg}` : (s.sdWait || s.sdOverdue) ? `? ${s.sdWait + s.sdOverdue}` : ''),
   },
-  ngext: pendingMetric('ของเสีย External', 'เคลมลูกค้า (QA Claims)'),
-  amfail: pendingMetric('AM fails', 'ผลตรวจ AM ที่ไม่ผ่าน'),
-  pmfail: pendingMetric('PM fails', 'ผลตรวจ PM ที่ไม่ผ่าน'),
-  mne: pendingMetric('M&E', 'แหล่งจ่ายน้ำ/ลม/ไฟ (utility)', false),
+  /* 🧾 Defects → External (14/12 · user เคาะ "นับเคลมเดือนนี้") — เคลมลูกค้าที่รับในเดือนของวันที่ดู
+     แดง = มีเคลม · เขียว = ไม่มี · ใบยกเลิก/ไม่ระบุไลน์ไม่นับ · ตัดสินที่ utils/claimLine.js */
+  ngext: {
+    label: 'ของเสีย External', worstFirst: true, desc: true, facilityNA: true, review: 'day',   // เคลมของเดือนในวันที่ดู
+    value: s => (s.claim ? s.claim.n * 1e6 + s.claim.qty : null),
+    text: s => (!s.claim ? '' : s.claim.n
+      ? `⚠ ${s.claim.n} ${tr('เคลม')} · ${fmtNum(s.claim.qty)} ${tr('ชิ้น')}${s.claim.customers.length ? ` · ${s.claim.customers.join(', ')}` : ''}`
+      : tr('ไม่มีเคลมเดือนนี้')),
+    cat: s => (s.claim ? s.claim.cat : 'idle'),
+    short: s => (s.claim?.n ? `⚠ ${s.claim.n}` : ''),
+  },
+  /* 🔧 M/C status → AM fails (15/12 · user เคาะ "NG กะนี้ + MO") — ผล AM ไม่ผ่านของกะนี้ + ใบซ่อมที่ผูก
+     แดง = มี NG ยังไม่เปิด MO · เหลือง = NG เปิด MO แล้วยังค้าง (หรืออ่านใบซ่อมไม่ได้) · เขียว = ไม่มี NG / MO ปิดแล้ว ·
+     เทา = ไลน์ไม่เดินกะนี้ / ไม่มีจุดตรวจ · ใบซ่อมค้างจากวันก่อนไม่นับ · ตัดสินที่ utils/amFailLine.js (ข้อมูลชุดเดียวกับแท็บ AM) */
+  amfail: {
+    label: 'AM fails', worstFirst: true, desc: true, facilityNA: true, review: 'now',
+    value: s => (s.amFail && s.amFail.cat !== 'noam' ? s.amFail.noMo * 1e6 + (s.amFail.moOpen + s.amFail.unknown) * 1e3 + s.amFail.ng : null),
+    text: s => {
+      const f = s.amFail;
+      if (!f || f.cat === 'noam') return '';
+      if (!f.ng) return f.cat === 'idle' ? '' : `✓ ${tr('ไม่มี NG กะนี้')} (${tr('ตรวจแล้ว')} ${f.checked}/${f.total})`;
+      const parts = [`⚠ NG ${f.ng}`];
+      if (f.noMo) parts.push(`${tr('ยังไม่เปิด MO')} ${f.noMo}`);
+      if (f.moOpen) parts.push(`${tr('MO ค้าง')} ${f.moOpen}`);
+      if (f.unknown) parts.push(`${tr('อ่านสถานะใบซ่อมไม่ได้')} ${f.unknown}`);
+      if (f.done) parts.push(`${tr('แก้แล้ว')} ${f.done}`);
+      return parts.join(' · ');
+    },
+    cat: s => (s.amFail ? s.amFail.cat : 'idle'),
+    short: s => (s.amFail?.ng ? `⚠ ${s.amFail.ng}` : ''),
+  },
+  /* 🔧 M/C status → PM fails (15/12 · user เคาะ "ผลล่าสุดต่อแผน · สีเหมือน AM fails") — PM ไม่ได้ตรวจทุกกะ
+     ⇒ ผลตรวจ PM ล่าสุดของแต่ละแผนตัดสิน (fail ค้างจนมี pass ใหม่กว่า) · แดง = fail ยังไม่เปิด MO ·
+     เหลือง = MO ค้าง/อ่านใบซ่อมไม่ได้ · เขียว = ผ่านทุกแผน / MO ปิดแล้ว · เทา = ไม่มีแผน PM · utils/pmFailLine.js */
+  pmfail: {
+    label: 'PM fails', worstFirst: true, desc: true, facilityNA: true, review: 'now',
+    value: s => (s.pmFail && s.pmFail.cat !== 'nopm' ? s.pmFail.noMo * 1e6 + (s.pmFail.moOpen + s.pmFail.unknown) * 1e3 + s.pmFail.ng : null),
+    text: s => {
+      const f = s.pmFail;
+      if (!f || f.cat === 'nopm') return '';
+      if (!f.ng) return `✓ ${tr('ผล PM ล่าสุดผ่านทุกแผน')} (${f.plans} ${tr('แผน')})`;
+      const parts = [`⚠ ${tr('ไม่ผ่าน')} ${f.ng}/${f.plans} ${tr('แผน')}`];
+      if (f.noMo) parts.push(`${tr('ยังไม่เปิด MO')} ${f.noMo}`);
+      if (f.moOpen) parts.push(`${tr('MO ค้าง')} ${f.moOpen}`);
+      if (f.unknown) parts.push(`${tr('อ่านสถานะใบซ่อมไม่ได้')} ${f.unknown}`);
+      if (f.done) parts.push(`${tr('แก้แล้ว')} ${f.done}`);
+      return parts.join(' · ');
+    },
+    cat: s => (s.pmFail ? s.pmFail.cat : 'idle'),
+    short: s => (s.pmFail?.ng ? `⚠ ${s.pmFail.ng}` : ''),
+  },
+  /* ⚡ Others → M&E (15/12 · user เคาะ "สถานะเครื่อง utility เอง") — ระบายโซนที่เครื่อง utility ตั้งอยู่ ตามสภาพของเครื่องเอง
+     (Supply Route = ผลกระทบต่อไลน์ที่ถูกจ่าย · คนละมุม) · แดง = ใช้ไม่ได้ · เหลือง = ใช้ได้ชั่วคราว · เขียว = ปกติ ·
+     เทา = ไม่มีเครื่อง utility · สภาพเครื่อง = `machineUsability()` · นิยาม utility = `isMneMachine()` (utils/mneZone.js) */
+  mne: {
+    label: 'M&E', worstFirst: true, desc: true, review: 'now',
+    value: s => (s.mne?.total ? s.mne.down * 1000 + s.mne.temp * 10 + 1 : null),
+    text: s => {
+      const z = s.mne;
+      if (!z?.total) return '';
+      const nm = (st) => z.items.filter(m => m.state === st).map(m => m.no).slice(0, 3).join(', ');
+      if (z.down) return `⚠ ${tr('ใช้ไม่ได้')} ${z.down}/${z.total} · ${nm('down')}${z.temp ? ` · ${tr('ชั่วคราว')} ${z.temp}` : ''}`;
+      if (z.temp) return `🟡 ${tr('ใช้ได้ชั่วคราว')} ${z.temp}/${z.total} · ${nm('temp')}`;
+      return `✓ ${tr('ปกติ')} ${z.total} ${tr('เครื่อง')}`;
+    },
+    cat: s => (s.mne ? s.mne.cat : 'idle'),
+    short: s => (!s.mne?.total ? '' : s.mne.down ? `⚠ ${s.mne.down}` : s.mne.temp ? `🟡 ${s.mne.temp}` : ''),
+  },
   supply: {
     // 🔗 Supply route — ไลน์ผลิต: utility จ่ายไลน์นี้ กำลังซ่อม = กระทบ · โซน facility: เครื่องในโซน down = กระทบไลน์ที่จ่าย
-    label: 'Supply Route', worstFirst: true, desc: true,
+    label: 'Supply Route', worstFirst: true, desc: true, review: 'now',
     /* 🚦 3 สถานะ ตรงกับปุ่มที่ช่างกด (`MACHINE_USABILITY`) — ห้ามยุบเหลือ "เสี่ยง/ไม่เสี่ยง"
        แดง = ใช้ไม่ได้ · 🟡 เหลือง = ใช้ได้ชั่วคราว (แก้เบื้องต้น รอของ) · เขียว = ปกติ */
     value: s => s.supList.length ? (s.supAtRisk ? 2000 + s.supList.length : s.supTemp ? 1000 + s.supList.length : s.supList.length) : null,
@@ -427,6 +536,9 @@ const MAP_GROUPS = [
   { key: 'plan', label: 'Plan AM/PM', subs: [['pm', 'PM'], ['am', 'AM']] },
   { key: 'others', label: 'Others', subs: [['mne', 'M&E'], ['supply', 'Supply Route'], ['energy', 'พลังงาน']] },
 ];
+/** ชื่อแท็บย่อยตามลำดับบนจอ ที่ตอนดูย้อนวันเป็นแบบ `kind` (ดู `review` ใน METRICS) */
+const reviewMetricLabels = (kind) => MAP_GROUPS.flatMap(g => g.subs)
+  .filter(([k]) => METRICS[k]?.review === kind).map(([k]) => tr(METRICS[k].label));
 const groupOfMetric = (k) => MAP_GROUPS.find(g => g.subs.some(([sk]) => sk === k)) || MAP_GROUPS[2];
 const DEFAULT_METRIC = 'breakdown';   // 08/12 user: เปิดมาที่ M/C status
 
@@ -555,6 +667,11 @@ const EMPTY_ST = { actual: 0, target: 0, onTimeTarget: 0, runN: 0, capN: 0, hasO
   amDTotal: 0, amDChecked: 0, amDNg: 0, amDLate: 0, amDWait: 0, amDIdle: 0, amDHasSession: false,
   pmNever: 0, pmNoCycle: 0, pmRunDay: 0, amNever: 0, amNoCycle: 0, amRunDay: 0,
   sdTotal: 0, sdNg: 0, sdWait: 0, sdOverdue: 0, sdNgText: '',   // 🛡️ Safety device (10/12)
+  bbs: null, bbsShift: null,   // 🦺 BBS (10/12) — ผล bbsLineState ของกรอบ
+  mne: null,                   // ⚡ M&E เครื่อง utility ในโซน (15/12)
+  pmFail: null,                // 🔧 PM fails ผลล่าสุดต่อแผน (15/12)
+  amFail: null,                // 🔧 AM fails กะนี้ (15/12) — ผล amFailLineState ของกรอบ
+  claim: null,                 // 🧾 เคลมลูกค้าเดือนนี้ (14/12) — ผล claimLineState ของกรอบ
   supList: [], supAtRisk: false, supTemp: false };
 // รวมชื่อ utility ที่จ่ายไลน์นี้ (dedup ตามเลขเครื่อง) เอาที่กำลังซ่อม (atRisk) ก่อน
 // รวมชื่อ utility ที่จ่ายไลน์นี้ — dedup ตามเลขเครื่องก่อน แล้วยุบชื่อที่ซ้ำเป็น "ชื่อ ×N" (กันโชว์ชื่อเดียวซ้ำหลายรอบ)
@@ -580,14 +697,23 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
   const [allRegions, setRegions] = useState([]);   // ทุกกรอบบนผัง — จอดูกรองตามขอบเขตบัญชีเป็น `regions` ข้างล่าง
   const [layoutLines, setLayoutLines] = useState(() => new Set()); // ไลน์ที่มีผังพื้น (line_layouts) → คลิกเจาะดูผังพร้อมคนแบบ Dashboard
   const [lineStatus, setLineStatus] = useState({});   // production metrics (DR)
+  /* 🕳️ 15/12 (UI §6.55) — อ่านกะวันนี้ไม่ได้ *และไม่มีของรอบก่อน* = แผงสรุป/อันดับต้องเป็นแถบแดง
+     ไม่ใช่ "ยังไม่มีไลน์ไหนลงยอดวันนี้" (มีของรอบก่อน = แถบ `partial` บอกอยู่แล้ว ตัวเลขยังโชว์ได้) */
+  const [statusErr, setStatusErr] = useState('');
   const [partial, setPartial] = useState('');        // โหลดข้อมูลไม่ครบ — ห้ามให้ผังโกหกเงียบ (จอนี้ไม่มีใครเฝ้า)
   const [manpower, setManpower] = useState({});        // คน/เข้างาน (Main)
   const [pmStatus, setPmStatus] = useState({});        // PM เครื่องจักร (DR)
   /* 🛡️ Safety device รายไลน์ (10/12) — `err` = โหลดรอบล่าสุดไม่ได้ (คงค่าเดิม + เขียนบนจอ ห้ามล้างเป็นว่าง) */
+  const [pmFails, setPmFails] = useState({ byLine: {}, orphanFails: 0, moOk: true, err: '', loaded: false });   // 🔧 PM fails (15/12)
   const [safetyDev, setSafetyDev] = useState({ byLine: {}, orphan: { total: 0, ng: 0 }, err: '', loaded: false });
+  /* 🦺 BBS วันนี้ (10/12) — `err` = โหลดรอบล่าสุดไม่ได้ (คงค่าเดิม + เขียนบนจอ ห้ามล้างเป็น "ไม่มีใบ") */
+  const [bbsToday, setBbsToday] = useState({ byLine: {}, shift: null, isOff: false, runSet: null, err: '', loaded: false, truncated: false });
+  /* 🧾 เคลมลูกค้าเดือนนี้ (14/12) — `err` = โหลดรอบล่าสุดไม่ได้ (คงค่าเดิม + เขียนบนจอ ห้ามล้างเป็น "ไม่มีเคลม") */
+  const [claimsM, setClaimsM] = useState({ byLine: {}, month: '', err: '', loaded: false });
   const [pmOrphan, setPmOrphan] = useState({ total: 0, overdue: 0 });  // แผน PM ที่อุปกรณ์ยังไม่ผูกไลน์ — วางบนผังไม่ได้ แต่ห้ามหายเงียบ
   const [supplyStatus, setSupplyStatus] = useState({}); // supply route: line_name → { suppliers:[{no,name,atRisk}], atRisk } (DR)
   const [facilityZones, setFacilityZones] = useState([]); // ชื่อโซน MTN/facility (pm_facility_areas + facility machine line_names) — ตัวเลือกตีกรอบ
+  const [mneStatus, setMneStatus] = useState(null);   // ⚡ M&E (15/12) — โซน → เครื่อง utility ที่ตั้งอยู่ [{no,name,state,why,mo}] · null = ยังไม่โหลด
   const [facilitySupply, setFacilitySupply] = useState({}); // zone → { machines:[{no,name,atRisk}], atRisk, feeds:[line] } (มุมมองโซน facility เอง)
   const [dieZones, setDieZones] = useState({});        // 🔨 โซนคลังแม่พิมพ์: normName → { id, name, total, mo, moPending } (DR die_storage_areas)
   const [storeZones, setStoreZones] = useState({});    // 🏬 โซนคลังสินค้า (WMS): normName → { ...zone, fill, cat, text, nameMap } (DR storage_zones)
@@ -885,7 +1011,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     /* 🔴 "อ่านไม่ได้" ≠ "ยังไม่เปิดกะ" — เดิมรับแค่ data แล้ว `setLineStatus({})`
        ⇒ query ล้ม = **ผังรวมทั้งโรงงานเป็นเทา "ยังไม่ได้เปิดกะ"** ทั้งที่ทุกไลน์เดินอยู่
        จอนี้ไม่มีใครเฝ้า (แขวนห้องประชุม/ผู้บริหาร) → คงค่าเดิมไว้ + ตั้งธงให้ขึ้นแถบบอก */
-    if (sErr) { console.error('[FactoryMap] โหลดกะไม่สำเร็จ:', sErr); setPartial('โหลดข้อมูลกะไม่สำเร็จ — ตัวเลขบนผังเป็นของรอบก่อนหน้า'); return; }
+    if (sErr) { console.error('[FactoryMap] โหลดกะไม่สำเร็จ:', sErr); setPartial('โหลดข้อมูลกะไม่สำเร็จ — ตัวเลขบนผังเป็นของรอบก่อนหน้า'); setStatusErr(sErr.message || String(sErr)); return; }
+    setStatusErr('');
     if (!sessions?.length) { setPartial(''); setLineStatus({}); return; }
     const sessIds = sessions.map(s => s.id);
     const [oRes, dRes, fRes, prods, breaks, kstds] = await Promise.all([
@@ -1407,6 +1534,19 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         (`/dept-dashboard` และ edge `pm-plan-reminder` ทำถูกอยู่แล้ว — จอผังตกสำรวจจุดเดียว)
      ⚠️ ไลน์เอาจาก `jigs.line_name` ก่อน (เป็นของอุปกรณ์ตัวนั้นเอง) ไม่มีค่อยถอยไปไลน์ของเครื่องที่ผูก
      ⚠️ query ล้มเหลว = **คงค่าเดิมไว้ ห้ามล้างเป็น {}** (ล้างแล้วจอบอก "ไม่มีแผน PM" ซึ่งเป็นคำตอบผิด) */
+  /* 🔧 PM fails (15/12 · user เคาะ "ผลล่าสุดต่อแผน · สีเหมือน AM fails") — ใช้ทะเบียน checklist→ไลน์ ที่ loadPM ประกอบไว้
+     (ไม่ประกอบซ้ำ) · โหลดเฉพาะตอนเปิดแท็บ · ล้ม = คงค่าเดิม + ชิปแดง (ห้ามล้างเป็น "ไม่มี fail") */
+  const pmClMapRef = useRef(null);
+  const metricRef = useRef(metric);
+  metricRef.current = metric;
+  const loadPmFailTab = useCallback(async () => {
+    const m = pmClMapRef.current;
+    if (!m) return;   // loadPM ยังไม่เสร็จ — loadPM จะเรียกต่อเองเมื่อเสร็จ
+    const r = await loadPmFails(m);
+    if (!r.ok) { console.warn('loadPmFails', r.error?.message || r.error); setPmFails(p => ({ ...p, err: String(r.error?.message || r.error) })); return; }
+    setPmFails({ byLine: r.byLine, orphanFails: r.orphanFails, moOk: r.moOk, err: '', loaded: true });
+  }, []);
+  usePolling(loadPmFailTab, RATE.SLOW, { enabled: metric === 'pmfail' });
   const loadPM = useCallback(async () => {
     await loadPmTeams().catch(() => {});   // ให้ isAmTeam อ่าน mtn_teams.kind ได้จริง (โหลดพลาด = fallback เดาจาก key)
     const { data: cls, error: clErr } = await supabaseDR.from('checklists').select('id, equipment_id, department').eq('module', 'mtn');
@@ -1434,6 +1574,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       c => supabaseDR.from('pm_plans').select('checklist_id, next_due_date, last_done_at, interval_days, cycle_basis, deferred_to, deferred_at').eq('is_active', true).in('checklist_id', c));
     if (plRes.error) { console.warn('loadPM plans', plRes.error); return; }
     const plans = plRes.rows;
+    const pmPlanCl = new Set(plans.map(p => p.checklist_id));
+    pmClMapRef.current = { pmChecklists: (cls || []).filter(c => !amOfChecklist[c.id] && pmPlanCl.has(c.id)), lineOfChecklist };
+    if (metricRef.current === 'pmfail') loadPmFailTab();
     const today = getWorkDate();
     const out = {};
     /* ⚠️ อุปกรณ์ที่ยังไม่ได้ผูกไลน์ = วางบนผังไม่ได้ **แต่ห้ามทิ้งเงียบ** — โดยเฉพาะตัวที่เกินกำหนด
@@ -1495,7 +1638,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       }
     } catch (e) { console.warn('loadPM coordination', e?.message || e); }
     setPmStatus(out);
-  }, []);
+  }, [loadPmFailTab]);
   usePolling(loadPM, RATE.SLOW);
   /* 🛡️ Safety device — โหลดเฉพาะตอนดูแท็บนี้ · ล้ม = คงค่าเดิม + ป้าย err (ห้ามล้าง = ทุกไลน์เทา = คำตอบผิด) */
   const loadSafetyDev = useCallback(async () => {
@@ -1504,6 +1647,26 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     setSafetyDev({ ...r.summary, err: '', loaded: true, truncated: r.truncated });
   }, []);
   usePolling(loadSafetyDev, RATE.SLOW, { enabled: metric === 'safetydev' });
+  /* 🦺 BBS — โหลดเฉพาะตอนดูแท็บนี้ · ล้ม = คงค่าเดิม + ป้าย err */
+  const loadBbs = useCallback(async () => {
+    const r = await loadBbsToday();
+    if (r.error) { setBbsToday(p => ({ ...p, err: r.error })); return; }
+    setBbsToday({ byLine: r.byLine, shift: r.shift, isOff: r.isOff, runSet: r.runSet, err: '', loaded: true, truncated: r.truncated });
+  }, []);
+  usePolling(loadBbs, RATE.SLOW, { enabled: metric === 'bbs' && !isReview });
+  /* 🧾 เคลมลูกค้า — เดือนของวันที่ดู (ทบทวน = เดือนของวันที่เลือก) · โหลดเฉพาะตอนเปิดแท็บ · ล้ม = คงค่าเดิม + ป้าย err */
+  const claimDate = isReview ? reviewDate : null;
+  const loadClaims = useCallback(async () => {
+    const day = claimDate || getWorkDate();
+    const r = claimMonthRange(day);
+    if (!r) return;
+    const { data, error } = await supabase.from('qa_customer_claims')
+      .select('id, claim_no, claim_date, customer, line_name, qty_claim, status')
+      .gte('claim_date', r.from).lt('claim_date', r.to).order('claim_date');
+    if (error) { setClaimsM(p => ({ ...p, err: error.message })); return; }
+    setClaimsM({ byLine: claimsByLine(data || [], day), month: day.slice(0, 7), err: '', loaded: true });
+  }, [claimDate]);
+  usePolling(loadClaims, RATE.SLOW, { enabled: metric === 'ngext' });
 
   /* ── 🏭 AM รายวัน (DR: pm_daily_line_targets + inspections กะนี้ + prod_orders.opened_at) ──
      🔴 08/10 user: "AM ควรทำทุกวัน แต่สเตตัสไม่อัพเดท" — เดิมอ่านจาก pm_plans.next_due_date ซึ่งแผน AM รายวัน
@@ -1536,8 +1699,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         .catch((e) => { console.warn('loadSupply links', e); return null; }),
       /* 🔌 19/11 — ต้องดึง `usability*` ด้วย (สถานะที่ช่างประกาศ ชนะการเดาจากใบซ่อม)
          🔴 bump คีย์ cache เป็น v3 ไม่งั้นเครื่องที่เปิดจอค้างอ่าน v2 เดิมที่ไม่มีคอลัมน์นี้ */
-      cachedMaster('machines:supply:v3', async () =>
-        mrows(await fetchAllRows(supabaseDR, 'machines', 'id, machine_no, machine_name, line_name, equipment_category, usability, usability_note, usability_by, usability_at', q => q.order('id'))))
+      cachedMaster('machines:supply:v4', async () =>   // v4 (15/12): + equipment_kind ให้ M&E
+        mrows(await fetchAllRows(supabaseDR, 'machines', 'id, machine_no, machine_name, line_name, equipment_category, equipment_kind, usability, usability_note, usability_by, usability_at', q => q.order('id'))))
         .catch((e) => { console.warn('loadSupply machines', e); return null; }),
       /* 🔴 ต้องมี `repair_done_at` — "ใบยังเปิด" ≠ "เครื่องเสีย" (ใบที่ซ่อมเสร็จแล้วรอเอกสาร
          เคยทาไลน์ปลายทางเป็นเสี่ยงอยู่ 7 วัน · ตัดสินที่ `machineUsability()`) */
@@ -1590,6 +1753,14 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     });
     Object.values(fac).forEach(o => { o.feeds = [...o.feeds]; });
     setFacilitySupply(fac);
+    /* (ค) ⚡ M&E (15/12 · user เคาะ) — สภาพเครื่อง utility เอง ต่อโซนที่ตั้ง · นิยาม utility ที่ `isMneMachine()` (utils/mneZone.js) */
+    const mne = {};
+    mcRows.forEach(m => {
+      if (!isMneMachine(m) || !m.line_name) return;
+      const u = usabilityOf(m);
+      (mne[m.line_name] ||= []).push({ no: m.machine_no, name: m.machine_name, state: u.state, why: u.text, mo: srcMoOf(m) });
+    });
+    setMneStatus(mne);
   }, []);
 
   /* ── 🔨 โซนคลังแม่พิมพ์ — link ผังรวม ↔ ผังจัดเก็บแม่พิมพ์ (/equipment?tab=die&die=layout · 2026-09-22) ──
@@ -2065,7 +2236,16 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       const sd = sdOfLine(n);   // 🛡️ Safety device — บวกทั้งครอบครัว (แม่-ลูก) · ไลน์ = jigs.line_name (ไม่ใช่ตารางกะ)
       if (sd) { agg.sdTotal += sd.total; agg.sdNg += sd.ng; agg.sdWait += sd.never + sd.blank; agg.sdOverdue += sd.overdue;
                if (sd.ng && agg.sdNgText.split(', ').filter(Boolean).length < 3) agg.sdNgText = [agg.sdNgText, ...sd.items.filter(i => i.verdict === 'ng').map(i => i.name)].filter(Boolean).slice(0, 3).join(', '); }
+      const cl = (claimsM.byLine || {})[n];   // 🧾 เคลม — เก็บรายไลน์ไว้ รวมท้ายลูป (ไม่นับใบซ้ำ)
+      if (cl) (agg.claimParts = agg.claimParts || []).push(cl);
+      const bb = (bbsToday.byLine || {})[n];   // 🦺 BBS — เก็บรายใบไว้ก่อน รวมทีเดียวท้ายลูป (คนซ้ำแม่-ลูกนับครั้งเดียว)
+      if (bb) (agg.bbsParts = agg.bbsParts || []).push(bb);
       const ad = amDaily[n];   // 🏭 AM รายวัน — บวกทั้งครอบครัว (target ลงทะเบียนต่อไลน์ · เวลาเริ่มผลิตรวมแม่-ลูกมาแล้วใน loader)
+      const mz = mneStatus?.[n];   // ⚡ M&E — รวมท้ายลูป (เครื่องเดียวกันไม่นับซ้ำ)
+      if (mz) (agg.mneParts = agg.mneParts || []).push(mz);
+      const pf = (pmFails.byLine || {})[n];   // 🔧 PM fails — รวมท้ายลูป (ใบตรวจเดียวกันไม่นับซ้ำ)
+      if (pf) (agg.pmFailParts = agg.pmFailParts || []).push(pf);
+      if (ad) (agg.amFailParts = agg.amFailParts || []).push(ad);   // 🔧 AM fails — รวมท้ายลูป (ใบตรวจเดียวกันไม่นับซ้ำ)
       if (ad) { agg.amDTotal += ad.total; agg.amDChecked += ad.checked; agg.amDNg += ad.ngN; agg.amDLate += ad.late; agg.amDWait += ad.wait; agg.amDIdle += ad.notStarted; agg.amDHasSession = agg.amDHasSession || !!ad.hasSession; }
       /* ⚡ พลังงาน — กรอกได้ทุกชั้นแล้ว (ไลน์แม่ + ไลน์ลูก) จึง **ต้องกรองด้วย energyCounted ก่อนบวก**
          ไม่งั้นกลุ่มที่ลงทั้งค่ารวมที่แม่และค่าแยกที่ลูก จะถูกบวกซ้ำเป็นสองเท่าบนผัง */
@@ -2078,6 +2258,21 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         if (en.cost != null && (en.qty == null || useCur)) agg.kwhCost = (agg.kwhCost || 0) + en.cost;
       }
     });
+    /* 🦺 BBS — รวมใบทั้งครอบครัวโดยไม่นับคนซ้ำ · "กะนี้ไลน์เดินไหม" = ไลน์ใดในกรอบเปิดกะนี้ (อ่านไม่ได้ = null ไม่รู้) */
+    if (agg.bbsParts) {
+      const ran = bbsToday.runSet ? familyNames(name).some(n => bbsToday.runSet.has(n)) : null;
+      agg.bbs = bbsLineState(mergeBbsPeople(agg.bbsParts), { isOff: bbsToday.isOff, ran });
+    } else if (bbsToday.loaded) agg.bbs = bbsLineState(null);
+    agg.bbsShift = bbsToday.shift;
+    delete agg.bbsParts;
+    agg.claim = claimsM.loaded ? claimLineState(agg.claimParts || []) : null;   // 🧾 ยังไม่โหลด = เทา (ห้ามเขียว)
+    delete agg.claimParts;
+    agg.amFail = amRaw ? amFailLineState(agg.amFailParts || []) : null;   // 🔧 ยังไม่โหลด AM = เทา (ห้ามเขียว)
+    delete agg.amFailParts;
+    agg.pmFail = pmFails.loaded ? pmFailLineState(agg.pmFailParts || []) : null;   // 🔧 ยังไม่โหลด = เทา (ห้ามเขียว)
+    delete agg.pmFailParts;
+    agg.mne = mneStatus ? mneZoneState(agg.mneParts || []) : null;   // ⚡ ยังไม่โหลด = เทา (ห้ามเขียว)
+    delete agg.mneParts;
     // โซน facility เอง: Supply Route = เครื่องในโซนนี้ down (open MO) มั้ย (มุมมองต่างจากไลน์ผลิตที่เป็น "ถูกจ่าย")
     if (isFac(name)) {
       const fs = facilitySupply[name];
@@ -2169,7 +2364,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     const warn = all.filter(n => { const h = facHealth(stOf(n)); return h !== 'good' && h !== 'idle'; });
     return { all, warn };
     // facHealth อ่านสถานะปัจจุบันผ่าน stOf — ใส่ state ที่พึ่งพาเป็น deps แทน (pattern เดียวกับ ranked)
-  }, [regions, metric, editing, pmStatus, amDaily, safetyDev, supplyStatus, facilitySupply, dieZones, storeZones, lineStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [regions, metric, editing, pmStatus, amDaily, pmFails, safetyDev, bbsToday, claimsM, supplyStatus, facilitySupply, mneStatus, dieZones, storeZones, lineStatus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ⚙️ ซีรีส์ OEE รายวันต่อกรอบ (รวมครอบครัวไลน์) — คำนวณครั้งเดียวจาก oeeHistRaw ไม่คิดใน stOf (stOf ถูกเรียกถี่มาก)
      series = wavg รายวันถ่วง wLoad (สูตรบังคับ) เรียงเก่า→ใหม่ · prev = วันล่าสุดที่มีข้อมูล (ฐานเทียบ Δ ของวันนี้) */
@@ -2216,7 +2411,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       return tr(M.desc) ? bv - av : av - bv;
     });
     return arr;
-  }, [lineStatus, manpower, pmStatus, amDaily, safetyDev, supplyStatus, facilitySupply, dieZones, storeZones, regions, metric, editing, showFac, topNames, parentOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lineStatus, manpower, pmStatus, amDaily, pmFails, safetyDev, bbsToday, claimsM, supplyStatus, facilitySupply, mneStatus, dieZones, storeZones, regions, metric, editing, showFac, topNames, parentOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── 🏛️ บอร์ดสถานะ OBEYA (สด) — แผงขวาโหมด `obeya` ────────────────────────────────
      2026-09-22 · คำขอ user: แผงขวาเดิม ("จัดอันดับตาม metric") พูดเรื่องเดียวกับป้ายบนผัง
@@ -2306,7 +2501,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
 
     const axes = [oee, s, q, d, c, m];
     return { axes, overall: boardOverall(axes), lineCount: names.length, openCount: openLines.length };
-  }, [lineStatus, manpower, pmStatus, amDaily, safetyDev, supplyStatus, facilitySupply, dieZones, storeZones, regions, topNames, parentOf, lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lineStatus, manpower, pmStatus, amDaily, pmFails, safetyDev, bbsToday, claimsM, supplyStatus, facilitySupply, mneStatus, dieZones, storeZones, regions, topNames, parentOf, lines]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── สรุปทบทวนรายวัน: rollup ทั้งครอบครัว (แม่+ลูก) เหมือน stOf แต่อ่านจาก reviewStatus ──
   //    OEE ถ่วงน้ำหนักด้วยเวลารับภาระ (oeeWSum/oeeWLoad) — ห้าม mean-of-percentages · fallback = เฉลี่ยธรรมดา
@@ -2351,10 +2546,11 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     const o = wavg(rows, r => r.oee, wLoad); t.oee = o != null ? Math.round(o) : null;
     return { totals: t, ranked, names };
   })();
+  const liveNoData = !!statusErr && !Object.keys(lineStatus || {}).length;   // อ่านไม่ได้ + ไม่มีของรอบก่อน
   const sumBox = isReview
     ? { totals: reviewTotals, ranked: reviewRanked, rowOf: (n) => reviewStatus[n], names: Object.keys(reviewStatus || {}), loading: reviewLoading, error: reviewError, date: reviewDate }
     : { totals: liveSummary.totals, ranked: liveSummary.ranked, rowOf: (n) => { const p = lineStatus[n]; return p ? { target: p.target, dtMin: p.dtMin, ng: p.ng, oeeN: (p.oeeRows || []).length } : null; },
-        names: liveSummary.names, loading: false, error: '', date: getWorkDate() };
+        names: liveSummary.names, loading: false, error: liveNoData ? statusErr : '', date: getWorkDate() };
 
   /* ── อัปโหลดรูปผัง (บีบเบา 2560/2.5MB/q0.9) ── */
   const handleUpload = async (e) => {
@@ -2576,7 +2772,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
       });
     return out;
     // stOf/regCat/lblText/facHidden อ่านสถานะปัจจุบัน — ใส่ state ที่มันพึ่งพาเป็น deps แทน (ตัวฟังก์ชันสร้างใหม่ทุก render)
-  }, [regions, autoHulls, childrenOf, wrapW, aspect, metric, editing, showFac, lineStatus, manpower, pmStatus, amDaily, safetyDev, supplyStatus, facilitySupply, dieZones, storeZones, lblScale, energyLive, energyDay, isReview]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [regions, autoHulls, childrenOf, wrapW, aspect, metric, editing, showFac, lineStatus, manpower, pmStatus, amDaily, pmFails, safetyDev, bbsToday, claimsM, supplyStatus, facilitySupply, mneStatus, dieZones, storeZones, lblScale, energyLive, energyDay, isReview]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── หาจุดที่จะวาง: แม่เหล็กจุดแรก > Shift ตั้งฉาก > ปกติ ── */
   const resolveDrawPoint = (p, shift) => {
@@ -2790,11 +2986,29 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     <Page width="full">
       <PageHeader title={tr('ผังรวมโรงงาน')} icon="🗺️"
         sub={<>{tr('ทุกไลน์บนผังเดียว — เลือกดูได้หลายมุมมอง ·')} <b>{tr('วางเม้าส์ดูสรุป · คลิกเปิดผังไลน์พร้อมพนักงาน')}</b> {tr('· อัปเดตสดอัตโนมัติ ·')} <b>{tr('สวิตช์ Live / ทบทวนรายวัน คุมทั้งผัง แผงขวา และรายละเอียดที่คลิก')}</b> · hover/{tr("คลิก = เฉพาะเรื่องของแท็บที่เลือก")}</>}
-        actions={<>
+        actions={!editing && <>
           {/* 🏭 ผังเดียวกันในกิจกรรม Smart Factory — หมุดจุดโปรเจค OEE · TPM · VISION → Dashboard ย่อย (05/12 · loop smf01) */}
-          {!editing && <button type="button" className="pg-btn tv-hide" onClick={() => navigate('/activity-smart?tab=dashboard&sec=layout')}><Icon glyph="🏭" size="1em" /> {tr('โปรเจค Smart Factory')}</button>}
+          <button type="button" className="pg-btn tv-hide" onClick={() => navigate('/activity-smart?tab=dashboard&sec=layout')}><Icon glyph="🏭" size="1em" /> {tr('โปรเจค Smart Factory')}</button>
+          {/* ปุ่ม "แก้ผัง" อยู่หัวเพจเฉพาะตอนดู · ตอนแก้ ปุ่ม "เสร็จ" ย้ายไปหัวแถบเครื่องมือแก้ผัง (11/12 — เดิมได้แถบที่มีแต่ปุ่มเดียว) */}
           {canEdit && <button type="button" className="pg-btn" onClick={() => { setEditing(v => !v); cancelDraw(); }} style={{ ...btn(editing), position: 'relative' }}>{editing ? tr('เสร็จ') : tr('แก้ผัง')}<ToggleDot on={editing} /></button>}
-        </>} />
+        </>}
+        /* ⚡/📅 สวิตช์เดียวคุมทั้งหน้า — ผัง + แผงขวา + กล่องรายละเอียดที่คลิก ใช้ช่วงเวลาเดียวกันเสมอ (2026-10-16)
+           11/12 · อยู่ในแถบกรองของหัวเพจ (เดิมแถวแยกใต้หัว ⇒ ใน /layout-setup · /mtn-layout ได้แถบปุ่มเปล่าซ้อน) · จอ TV ซ่อนแถบกรองอยู่แล้ว */
+        filters={!editing && (<>
+          <Segmented label={tr('ช่วงเวลาของทั้งหน้า')} value={viewMode} onChange={setViewMode} options={[
+            { value: 'live', label: tr("Live (วันนี้สด)"), title: tr("ผัง แผงขวา และรายละเอียดที่คลิก = ข้อมูลสดของวันนี้") },
+            { value: 'review', label: tr("ทบทวนรายวัน"), title: tr("ผัง แผงขวา และรายละเอียดที่คลิก = ยอดทั้งวันของวันที่เลือก") },
+          ]} />
+          {isReview && (<>
+            <button onClick={() => setReviewDate(d => shiftDate(d, -1))} style={navBtn}>◀</button>
+            <input type="date" value={reviewDate} max={getWorkDate()} onChange={e => e.target.value && setReviewDate(e.target.value)}
+              style={{ width: 150, padding: '6px 8px', borderRadius: 'var(--ctl-r)', fontSize: 13, textAlign: 'center' }} />
+            <button onClick={() => setReviewDate(d => (d < getWorkDate() ? shiftDate(d, 1) : d))} disabled={reviewDate >= getWorkDate()} style={{ ...navBtn, opacity: reviewDate >= getWorkDate() ? 0.4 : 1 }}>▶</button>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{fmtThaiDate(reviewDate)}</span>
+            {reviewLoading && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
+            {reviewError && <span style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 700 }}>⚠ {tr("โหลดยอดของวันนี้ไม่สำเร็จ — ผังเป็น 0 ไม่ใช่ \"ไม่มีการผลิต")}"</span>}
+          </>)}
+        </>)} />
       {partial && (
         <NoticeBar tone="bad" style={{ marginBottom: 10 }}>
           {partial}
@@ -2810,28 +3024,12 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         </NoticeBar>
       )}
 
-      {/* ⚡/📅 สวิตช์เดียวคุมทั้งหน้า — ผัง + แผงขวา + กล่องรายละเอียดที่คลิก ใช้ช่วงเวลาเดียวกันเสมอ (2026-10-16) */}
-      {!editing && (
-        <div className="tv-hide" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-          <Segmented label={tr('ช่วงเวลาของทั้งหน้า')} value={viewMode} onChange={setViewMode} options={[
-            { value: 'live', label: tr("Live (วันนี้สด)"), title: tr("ผัง แผงขวา และรายละเอียดที่คลิก = ข้อมูลสดของวันนี้") },
-            { value: 'review', label: tr("ทบทวนรายวัน"), title: tr("ผัง แผงขวา และรายละเอียดที่คลิก = ยอดทั้งวันของวันที่เลือก") },
-          ]} />
-          {isReview && (<>
-            <button onClick={() => setReviewDate(d => shiftDate(d, -1))} style={navBtn}>◀</button>
-            <input type="date" value={reviewDate} max={getWorkDate()} onChange={e => e.target.value && setReviewDate(e.target.value)}
-              style={{ width: 150, padding: '6px 8px', borderRadius: 'var(--ctl-r)', fontSize: 13, textAlign: 'center' }} />
-            <button onClick={() => setReviewDate(d => (d < getWorkDate() ? shiftDate(d, 1) : d))} disabled={reviewDate >= getWorkDate()} style={{ ...navBtn, opacity: reviewDate >= getWorkDate() ? 0.4 : 1 }}>▶</button>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{fmtThaiDate(reviewDate)}</span>
-            {reviewLoading && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
-            {reviewError && <span style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 700 }}>⚠ {tr("โหลดยอดของวันนี้ไม่สำเร็จ — ผังเป็น 0 ไม่ใช่ \"ไม่มีการผลิต")}"</span>}
-          </>)}
-        </div>
-      )}
       {!editing && isReview && (
         <div className="tv-hide" style={{ marginBottom: 10, padding: '7px 12px', borderRadius: 'var(--r-md)', fontSize: 12, background: 'var(--accent-dim)', border: '1px solid var(--accent)', color: 'var(--text2)' }}>
-          <Icon glyph="📅" size="1em" /> <b style={{ color: 'var(--text)' }}>{tr('โหมดทบทวน')} {fmtThaiDate(reviewDate)}</b> — {tr("ยอดผลิต / OEE / Downtime / ของเสีย / คน บนผังเป็นยอดทั้งวันของวันนั้น")} ·
-          <b> {tr('แท็บ PM / AM / Supply Route ยังเป็นสถานะปัจจุบัน')}</b> ({tr("ไม่มีประวัติย้อนหลังรายวัน")}) ·
+          {/* รายชื่อแท็บสร้างจาก METRICS[].review (11/12) — ห้ามกลับไปเขียนชื่อแท็บตายตัว (เพิ่มแท็บแล้วแถบนี้ตกรุ่นเงียบ) */}
+          <Icon glyph="📅" size="1em" /> <b style={{ color: 'var(--text)' }}>{tr('โหมดทบทวน')} {fmtThaiDate(reviewDate)}</b> — {reviewMetricLabels('day').join(' / ')} {tr("บนผังเป็นยอดทั้งวันของวันนั้น")} ·
+          <b> {tr('แท็บ')} {reviewMetricLabels('now').join(' / ')} {tr('ยังเป็นสถานะปัจจุบัน')}</b> ({tr("ไม่มีประวัติย้อนหลังรายวัน")}) ·
+          <b> {reviewMetricLabels('today').join(' / ')}</b> {tr('ดูได้เฉพาะวันนี้')} ·
           <b> {tr('พลังงาน:')}</b> {tr("กรอบที่มีมิเตอร์ = kWh ของวันนั้น (ตัด 00:00–24:00) · ที่เหลือ = รายเดือนกรอกมือ")}
           {reviewOpenN > 0 && <> · <b style={{ color: 'var(--amber)' }}>{tr('⚠ มี')} {reviewOpenN} {tr('กะที่ยังไม่ปิด — OEE ในโหมดนี้นับเฉพาะกะที่ปิดแล้ว (ค่าสดดูที่โหมดสด)')}</b></>}
         </div>
@@ -2893,7 +3091,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         {!editing && metric === 'energy' && (
           <span title={`${energyMonth ? monthLabel(energyMonth) : tr('ยังไม่มีข้อมูล')} · ${tr("กรอกมือรายเดือน · สีกรอบ = เทียบเดือนก่อน (ลดลง = เขียว")})${energyEf ? '' : tr(' · ยังไม่ตั้งค่าการปล่อย → ไม่มี tCO2e')}`}
             style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, whiteSpace: 'nowrap' }}>
-            <b style={{ color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55', borderRadius: 6, padding: '3px 8px' }}>
+            <b style={{ color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 6, padding: '3px 8px' }}>
               {energyMonth ? monthLabel(energyMonth) : tr("ยังไม่มีข้อมูล")} · <Icon glyph="✍️" size="1em" /> {tr("กรอกมือรายเดือน")}
             </b>
             <span style={{ color: 'var(--muted)' }}>
@@ -2906,24 +3104,24 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         )}
         {!editing && metric === 'energy' && !!energyNoRegion.length && (
           <span title={`${tr("ยังไม่ได้ตีกรอบ")}: ${energyNoRegion.join(', ')}`}
-            style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap' }}>
+            style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap' }}>
             ⚠ {tr("กรอกค่าไฟไว้แต่ยังไม่ได้ตีกรอบบนผัง")} {energyNoRegion.length} {tr("จุด — ตัวเลขไม่โผล่")}
           </span>
         )}
         {!editing && linesErr && !allLines.length && (
           <span style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap',
-            color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55' }}>
+            color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)' }}>
             ⚠ {tr("อ่านทะเบียนไลน์ไม่สำเร็จ — กรอบยังไม่มีสีสถานะ · กำลังลองใหม่ทุก 20 วิ")}
             <button type="button" className="tv-hide" onClick={() => { invalidateProductionLines(); loadMap(); }}
-              style={{ marginLeft: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', borderRadius: 'var(--r-md)', padding: '1px 8px', border: '1px solid var(--amber)55', background: 'transparent', color: 'var(--amber)' }}>{tr('ลองใหม่')}</button>
+              style={{ marginLeft: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', borderRadius: 'var(--r-md)', padding: '1px 8px', border: '1px solid var(--amber-line)', background: 'transparent', color: 'var(--amber)' }}>{tr('ลองใหม่')}</button>
           </span>
         )}
         {/* 🔭 ขอบเขตบัญชี — ผังเหลือเฉพาะส่วนงาน/ไลน์ของบัญชีนี้ ต้องบอกว่าซ่อนไปกี่ไลน์ (กฎ "กรองแล้วต้องเขียนบนจอ") */}
         {!editing && (scopeHidden > 0 || viewScope?.unsure) && (
           <span title={viewScope?.unsure ? tr("ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง) — แสดงทั้งโรงงาน") : `${tr("ขอบเขตของบัญชีนี้")}: ${scopeLabel}`}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap',
-              color: viewScope?.unsure ? 'var(--amber)' : 'var(--accent)', background: viewScope?.unsure ? 'var(--amber)1a' : 'var(--accent-dim)',
-              border: `1px solid ${viewScope?.unsure ? 'var(--amber)55' : 'var(--accent)55'}` }}>
+              color: viewScope?.unsure ? 'var(--amber)' : 'var(--accent)', background: viewScope?.unsure ? 'var(--amber-dim)' : 'var(--accent-dim)',
+              border: `1px solid ${viewScope?.unsure ? 'var(--amber-line)' : 'var(--border2)'}` }}>
             {viewScope?.unsure ? tr("⚠ ตัดขอบเขตไม่ได้ — แสดงทั้งโรงงาน") : `${tr("เฉพาะ")} ${scopeLabel} · ${tr("ซ่อน")} ${scopeHidden} ${tr("ไลน์นอกขอบเขต")}`}
           </span>
         )}
@@ -2934,8 +3132,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               ? `${tr("โซนที่มีสัญญาณ")}: ${facZones.warn.map(n => `${n} (${facHealthText(stOf(n))})`).join(' · ')}`
               : `${tr("ซ่อน")}: ${facZones.all.join(', ')}`}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap',
-              background: showFac ? 'var(--bg3)' : facZones.warn.length ? 'var(--amber)1a' : 'transparent',
-              border: `1px solid ${showFac ? 'var(--border2)' : facZones.warn.length ? 'var(--amber)55' : 'var(--border)'}`,
+              background: showFac ? 'var(--bg3)' : facZones.warn.length ? 'var(--amber-dim)' : 'transparent',
+              border: `1px solid ${showFac ? 'var(--border2)' : facZones.warn.length ? 'var(--amber-line)' : 'var(--border)'}`,
               color: facZones.warn.length ? 'var(--amber)' : 'var(--muted)' }}>
             {showFac ? <>{<><Icon glyph="👁" size="1em" /> {tr('กำลังแสดงโซนสนับสนุน')}</>}<span className="tv-hide"> {tr('— แตะเพื่อซ่อน')}</span></>
               : <>{`${tr("ซ่อนโซนสนับสนุน")} ${facZones.all.length} ${tr("โซน")}${facZones.warn.length ? ` · ⚠ ${facZones.warn.length} ${tr("มีสัญญาณ")}` : ''}`}<span className="tv-hide"> {tr('— แตะเพื่อดู')}</span></>}
@@ -2947,8 +3145,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             title={tr('ไปตั้ง \'ไลน์\' ให้อุปกรณ์ที่ PM Setup — ตั้งแล้วแผนจะขึ้นบนกรอบไลน์นั้นเอง')}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', borderRadius: 6, padding: '3px 8px',
               color: pmOrphan.overdue ? 'var(--red)' : 'var(--amber)',
-              background: pmOrphan.overdue ? 'var(--red)1a' : 'var(--amber)1a',
-              border: `1px solid ${pmOrphan.overdue ? 'var(--red)55' : 'var(--amber)55'}` }}>
+              background: pmOrphan.overdue ? 'var(--red-dim)' : 'var(--amber-dim)',
+              border: `1px solid ${pmOrphan.overdue ? 'var(--red-line)' : 'var(--amber-line)'}` }}>
             ⚠ {tr("แผน")} PM {pmOrphan.total} {tr('รายการยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง')}{pmOrphan.overdue ? ` · ${tr("เกินกำหนดแล้ว")} ${pmOrphan.overdue}` : ''}
           </Link>
         )}
@@ -2965,12 +3163,38 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               : `⚠ Safety device ${safetyDev.orphan.total} ${tr('ข้อยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง')}${safetyDev.orphan.ng ? ` · NG ${safetyDev.orphan.ng}` : ''}`}
           </Link>
         )}
+        {/* 🔧 PM fails — โหลดไม่ได้ / fail ของอุปกรณ์ที่ยังไม่ผูกไลน์ ต้องเขียนบนจอ (ห้ามทิ้งเงียบ) */}
+        {!editing && metric === 'pmfail' && (pmFails.err || pmFails.orphanFails > 0) && (
+          <Link to="/pm?tab=setup" title={pmFails.err ? `${tr('โหลดผลตรวจ PM ไม่สำเร็จ')}: ${pmFails.err}` : tr('ไปตั้ง \'ไลน์\' ให้อุปกรณ์ที่ PM Setup — ตั้งแล้วจะขึ้นบนกรอบไลน์นั้นเอง')}
+            style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', borderRadius: 6, padding: '3px 8px',
+              color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)' }}>
+            {pmFails.err ? `⚠ ${tr('โหลดผลตรวจ PM ล่าสุดไม่สำเร็จ')}${pmFails.loaded ? ` — ${tr('สีที่เห็นเป็นของรอบก่อน')}` : ''}`
+              : `⚠ PM ${tr('ไม่ผ่าน')} ${pmFails.orphanFails} ${tr('แผน ของอุปกรณ์ที่ยังไม่ผูกไลน์ — ไม่ขึ้นบนผัง')}`}
+          </Link>
+        )}
+        {/* 🧾 เคลมลูกค้า — โหลดไม่ได้ต้องเขียนบนจอ (ห้ามปล่อยทุกไลน์เขียว "ไม่มีเคลม") */}
+        {!editing && metric === 'ngext' && claimsM.err && (
+          <Link to="/qa?tab=claims" title={`${tr('โหลดเคลมลูกค้าไม่สำเร็จ')}: ${claimsM.err}`}
+            style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', borderRadius: 6, padding: '3px 8px',
+              color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)' }}>
+            ⚠ {tr('โหลดเคลมลูกค้าล่าสุดไม่สำเร็จ')}{claimsM.loaded ? ` — ${tr('สีที่เห็นเป็นของรอบก่อน')}` : ''}
+          </Link>
+        )}
+        {/* 🦺 BBS — โหลดไม่ได้/โหลดไม่ครบ ต้องเขียนบนจอ (ห้ามปล่อยทุกไลน์เทา "ไม่มีใบ") */}
+        {!editing && !isReview && metric === 'bbs' && (bbsToday.err || bbsToday.truncated) && (
+          <Link to="/daily-checker?tab=bbs" title={bbsToday.err ? `${tr('โหลดสถานะ BBS ไม่สำเร็จ')}: ${bbsToday.err}` : ''}
+            style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', borderRadius: 6, padding: '3px 8px',
+              color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)' }}>
+            {bbsToday.err ? `⚠ ${tr('โหลดสถานะ BBS ล่าสุดไม่สำเร็จ')}${bbsToday.loaded ? ` — ${tr('สีที่เห็นเป็นของรอบก่อน')}` : ''}`
+              : `⚠ ${tr('ผล BBS วันนี้โหลดไม่ครบ')}`}
+          </Link>
+        )}
         {/* 🏭 AM รายวัน — บอกว่าตัดสินจากกะไหน · โหลดล้ม = เขียนบนจอ (ค่าที่เห็นเป็นของรอบก่อน ไม่ใช่ "ไม่มีจุดตรวจ") */}
-        {!editing && metric === 'am' && (amErr || amRaw) && (
+        {!editing && (metric === 'am' || metric === 'amfail') && (amErr || amRaw) && (
           <span title={amErr ? `${tr("โหลดสถานะ AM ล่าสุดไม่สำเร็จ")}: ${amErr}` : tr("ตัดสินจากทะเบียนจุดตรวจรายวัน (/daily-checker?tab=pm) + ผลตรวจตั้งแต่เริ่มกะนี้ + เวลาเปิดใบผลิตใบแรก")}
             style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', borderRadius: 'var(--r-md)', padding: '3px 8px',
-              color: amErr ? 'var(--red)' : 'var(--muted)', background: amErr ? 'var(--red)1a' : 'transparent', border: `1px solid ${amErr ? 'var(--red)55' : 'var(--border)'}` }}>
-            {amErr ? tr("⚠ โหลดสถานะ AM ล่าสุดไม่สำเร็จ — ค่าที่เห็นเป็นของรอบก่อน") : `${amRaw.shift.label} ${amRaw.shift.workDateStr} · ${tr("ตรวจครบภายใน")} ${DAILY_PM_WINDOW_MIN} ${tr("นาทีหลังเปิดใบผลิตใบแรก")}`}
+              color: amErr ? 'var(--red)' : 'var(--muted)', background: amErr ? 'var(--red-dim)' : 'transparent', border: `1px solid ${amErr ? 'var(--red-line)' : 'var(--border)'}` }}>
+            {amErr ? tr("⚠ โหลดสถานะ AM ล่าสุดไม่สำเร็จ — ค่าที่เห็นเป็นของรอบก่อน") : (metric === 'amfail' ? `${amRaw.shift.label} ${amRaw.shift.workDateStr} · ${tr("ผล AM ไม่ผ่านกะนี้ + ใบซ่อม (MO)")}` : `${amRaw.shift.label} ${amRaw.shift.workDateStr} · ${tr("ตรวจครบภายใน")} ${DAILY_PM_WINDOW_MIN} ${tr("นาทีหลังเปิดใบผลิตใบแรก")}`)}
           </span>
         )}
         {/* legend อธิบายเลขบนป้าย — เลข 3 ตัวติดกันไม่มีคำอธิบายคนอ่านไม่ออก (คำสั่ง user 2026-08-06) */}
@@ -2986,7 +3210,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         {!editing && !!labelLayout.hidden.length && (
           // จอแคบวางป้ายไม่ครบ — ต้องบอกว่าขาดไปกี่ไลน์ ห้ามให้หายเงียบ + ชี้ทางแก้ (ลดขนาดป้าย/ซ่อนแผงขวา)
           <span title={`${tr("ไม่มีที่วางป้าย")}: ${labelLayout.hidden.join(', ')}\n${tr("จอ TV ที่ตั้ง scaling สูงจะเข้าเคสนี้ทั้งที่จอใหญ่ — กด A− ลดขนาดป้าย หรือซ่อนแผงขวา")}`}
-            style={{ marginLeft: 'auto', alignSelf: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber)1a', border: '1px solid var(--amber)55', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap' }}>
+            style={{ marginLeft: 'auto', alignSelf: 'center', fontSize: 11.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '3px 8px', whiteSpace: 'nowrap' }}>
             {tr("ที่ไม่พอ · ซ่อนป้าย")} {labelLayout.hidden.length} {tr("ไลน์ — ลองกด A− / ซ่อนแผงขวา")}
           </span>
         )}
@@ -3022,6 +3246,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
 
       {editing && (
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 14px', marginBottom: 12 }}>
+          {canEdit && <button type="button" className="pg-btn" onClick={() => { setEditing(v => !v); cancelDraw(); }} style={{ ...btn(editing), position: 'relative' }}>{editing ? tr('เสร็จ') : tr('แก้ผัง')}<ToggleDot on={editing} /></button>}
           <label style={{ ...btn(false), display: 'inline-flex', alignItems: 'center', gap: 6, cursor: uploading ? 'default' : 'pointer' }}>
             {uploading ? tr("⏳ กำลังอัปโหลด...") : (imageUrl ? <><Icon glyph="🖼️" size="1em" /> {tr("เปลี่ยนรูปผัง")}</> : <><Icon glyph="🖼️" size="1em" /> {tr("อัปโหลดรูปผังโรงงาน")}</>)}
             <input type="file" accept="image/*" onChange={handleUpload} disabled={uploading} style={{ display: 'none' }} />
@@ -3029,7 +3254,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
           {imageUrl && !drawing && <button onClick={() => { setDrawing(true); setDraft([]); }} style={btn(false)}>{tr('วาดกรอบใหม่ (ไลน์ / โซนคลัง / facility)')}</button>}
           {!drawing && <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title={tr('ย้อนกลับ (Ctrl+Z)')}>Undo</button>}
           {!drawing && <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title={tr('ทำซ้ำ (Ctrl+Y)')}>Redo</button>}
-          {!drawing && regions.length > 0 && <button onClick={straightenAll} disabled={hist.busy} style={btn(false)} title={`${tr("ขอบที่เอียงไม่เกิน")} ${AXIS_TOL_DEG}° ${tr("ดีดเข้าแนวตั้ง/นอน · ขอบเฉียงจริงไม่แตะ · Undo ได้")}`}>{<><Icon glyph="📐" size="1em" /> {tr('จัดให้ตรง')}</>}</button>}
+          {!drawing && regions.length > 0 && <BusyButton bare onClick={straightenAll} disabled={hist.busy} style={btn(false)} title={`${tr("ขอบที่เอียงไม่เกิน")} ${AXIS_TOL_DEG}° ${tr("ดีดเข้าแนวตั้ง/นอน · ขอบเฉียงจริงไม่แตะ · Undo ได้")}`}>{<><Icon glyph="📐" size="1em" /> {tr('จัดให้ตรง')}</>}</BusyButton>}
           {!drawing && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr("ลากมุม = คงมุมฉาก (กด")} <b>Alt</b> {tr("ค้าง = อิสระ) · ลากวงกลมกลางขอบ = ดันทั้งด้าน")}</span>}
           {drawing && (
             <>
@@ -3448,6 +3673,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       { label: tr("ของเสียรวม"), val: `${fmtNum(t.ng)} ${tr("ชิ้น")}`, color: 'var(--text)' },
                       { label: tr("คนเข้างาน"), val: t.headTotal > 0 ? `${t.present}/${t.headTotal}` : '—', color: 'var(--text)' },
                     ];
+                    /* 🕳️ อ่านไม่ได้ = "—" ไม่ใช่ 0 (UI §6.55 ข้อ 4 · เดิมโชว์ 0/0 แล้วเขียนกำกับข้างล่าง) */
+                    if (sumBox.error) stats.forEach(x => { x.val = '—'; x.color = 'var(--muted)'; x.explain = null; });
                     return (
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 14 }}>
                         {stats.map(s => (
@@ -3468,13 +3695,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                   {sumBox.loading ? (
                     <div style={{ fontSize: 12, color: 'var(--muted)', padding: 16, textAlign: 'center' }}>{tr('กำลังโหลด...')}</div>
                   ) : sumBox.error ? (
-                    <div style={{ fontSize: 12, color: 'var(--red)', padding: 14, textAlign: 'center', border: '1px solid var(--red)55', borderRadius: 'var(--r-md)' }}>
-                      ⚠️ {tr("โหลดสรุปวันนี้ไม่สำเร็จ — ตัวเลขด้านบนจึงเป็น")} 0 <b>{tr("ไม่ใช่ \"ไม่มีการผลิต")}"</b>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, wordBreak: 'break-all' }}>{sumBox.error}</div>
-                      <button onClick={loadReview} style={{ ...miniTab(false), marginTop: 8, padding: '3px 10px', fontSize: 11.5 }}>{tr('ลองใหม่')}</button>
-                    </div>
+                    <EmptyState kind="error" error={sumBox.error} onRetry={isReview ? loadReview : loadStatus} />
                   ) : sumBox.ranked.every(x => !x.r.target && !x.r.dtMin && !x.r.ng && x.r.oee == null) ? (
-                    <div style={{ fontSize: 12, color: 'var(--muted)', padding: 20, textAlign: 'center' }}>{isReview ? tr('ไม่มีข้อมูลการผลิตของวันที่เลือก') : tr('ยังไม่มีไลน์ไหนลงยอดวันนี้')}</div>
+                    <EmptyState kind="none" noneText={isReview ? tr('ไม่มีข้อมูลการผลิตของวันที่เลือก') : tr('ยังไม่มีไลน์ไหนลงยอดวันนี้')} />
                   ) : sumBox.ranked.map(({ name, r }, i) => {
                     const noData = !r.target && !r.dtMin && !r.ng && r.oee == null;
                     if (noData) return null;
@@ -3638,7 +3861,10 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                       </div>
                     )}
                     {ranked.length === 0 ? (
-                      <div style={{ fontSize: 12, color: 'var(--muted)', padding: 20, textAlign: 'center' }}>{tr('ยังไม่มีข้อมูลวันนี้')}</div>
+                      /* 🕳️ อ่านต้นทางของแท็บนี้ไม่ได้ = แถบแดง ไม่ใช่ "ยังไม่มีข้อมูลวันนี้" (UI §6.55) */
+                      (metric === 'fourm' ? fourMErr : liveNoData ? statusErr : '')
+                        ? <EmptyState kind="error" error={metric === 'fourm' ? fourMErr : statusErr} onRetry={metric === 'fourm' ? loadFourM : loadStatus} />
+                        : <EmptyState kind="none" noneText={tr('ยังไม่มีข้อมูลวันนี้')} />
                     ) : ranked.map(({ name, st, cat, val }, i) => {
                       const meta = CAT[cat]; const txt = regText(st); const hasRegion = regions.some(r => r.line_name === name);
                       const barW = val == null ? 0 : isPct ? Math.min(100, Math.abs(val)) : Math.round(Math.abs(val) / maxVal * 100);
@@ -3994,7 +4220,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                               <b style={{ fontSize: 12.5, color: 'var(--text)' }}>{sh(x.shift)}</b>
                               {kids.length > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{x.line}</span>}
-                              {x.status === 'open' && <span style={{ fontSize: 11, color: 'var(--blue)', border: '1px solid var(--blue)55', borderRadius: 'var(--r-pill)', padding: '1px 7px' }}>{tr('กำลังเปิด')}</span>}
+                              {x.status === 'open' && <span style={{ fontSize: 11, color: 'var(--blue)', border: '1px solid var(--blue-line)', borderRadius: 'var(--r-pill)', padding: '1px 7px' }}>{tr('กำลังเปิด')}</span>}
                               <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 800, color: pctCol(p) }}>{x.target > 0 ? `${fmtNum(x.produced)}/${fmtNum(x.target)} · ${p}%` : `${fmtNum(x.produced)} ${tr("ชิ้น")}`}</span>
                             </div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>

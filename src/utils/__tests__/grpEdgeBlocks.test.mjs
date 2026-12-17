@@ -28,7 +28,7 @@ const cut = (s, head) => {
   return b < 0 ? null : s.slice(a, b + end.length);
 };
 const SCANS = ['daily-4m-summary', 'downtime-open-scan', 'downtime-qa-hold-scan', 'kanban-round-scan', 'mtn-daily-summary', 'mtn-pr-weekly',
-  'pm-daily-scan', 'pm-plan-reminder', 'qa-fme-scan', 'shipping-phase-scan', 'store-daily-scan', 'sync-station-output'];
+  'pm-daily-scan', 'pm-plan-reminder', 'qa-fme-scan', 'shipping-phase-scan', 'store-daily-scan', 'sync-station-output', 'spc-equip-scan'];
 // ตัวรับข้อมูลเข้า: บล็อกเดียวกัน แต่ไม่วนทุกโรงงาน — รันใต้ "โรงงานของต้นทาง" (grpAls.run) · เทสข้างล่าง
 const INGESTS = ['ingest-energy', 'ingest-demand-mail'];
 const SCAN_BLOCK_FILES = [...SCANS, ...INGESTS];
@@ -84,11 +84,54 @@ test('grp-edge: view ที่งานสแกนอ่านต้องอ�
   }
 });
 
+/* E4 (14/12): ตารางค่าตั้งต่อไซต์มี "ค่ากรุ๊ป" อีกแถว (plant_node_id = โรงงานเดิม) ⇒ service key + กรอง plant_node_id ได้ 2 แถว (maybeSingle ล้ม)
+   หรือไม่ได้ค่ากรุ๊ปเลย (โรงงานใหม่) — ต้องอ่านด้วยบัตรรายโรงงานให้ RLS เลือก (GRP_RLS_VIEWS) */
+test('grp-edge: ตารางค่าตั้งต่อไซต์ (ทะเบียน 14a) ต้องอยู่ใน GRP_RLS_VIEWS ทุกตัว', () => {
+  const mig = readFileSync(join(root, 'inet', 'migrations', 'group', '20261214a_grp_site_config_both.sql'), 'utf8');
+  const sec = mig.slice(mig.indexOf('insert into grp.config_tables'), mig.indexOf('on conflict (db_name, table_name)'));
+  const cfg = [...sec.matchAll(/\('thai_summit_(?:esm|2)',\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
+  assert.ok(cfg.length >= 5, `อ่านทะเบียนตารางค่าตั้งได้ ${cfg.length} ตัว — ด่านนับผิด?`);
+  const block = cut(src(SCANS[0]), SCAN_HEAD);
+  const listed = new Set([...block.match(/GRP_RLS_VIEWS = new Set\(\[([^\]]*)\]\)/)[1].matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]));
+  for (const t of cfg) assert.ok(listed.has(t), `${t} อยู่ในทะเบียนค่าตั้งต่อไซต์ แต่ไม่อยู่ใน GRP_RLS_VIEWS — เติมทุกสำเนา`);
+});
+
 test('grp-edge: ห้ามฝัง URL ตัวส่งของ Supabase ตายตัว (ต้องอ่าน MAIN_URL ก่อน)', () => {
   for (const f of fns) {
     const bad = src(f).split('\n').filter((l) => /'https:\/\/[a-z]+\.supabase\.co\/functions\/v1\//.test(l) && !/Deno\.env\.get\('MAIN_URL'\)/.test(l));
     assert.deepEqual(bad, [], `${f}: ใช้ (Deno.env.get('MAIN_URL') || '<url เดิม>') + '/functions/v1/…'`);
   }
+});
+
+/* ⑤ ส่วนขยาย (15/12): URL โคนของ Supabase (/auth/v1 · /rest/v1 ของ Main ที่ฟังก์ชัน DR ใช้ตรวจ login/สิทธิ์) ก็ห้ามฝังตายตัว
+   เคส: demand-mail-file · energy-meter-admin · integration-admin เคยเขียน MAIN_URL ตายตัว ⇒ บน INET token ของ INET ตอบ 401
+   (แก้ 09/12 `bdefdbcbd`) · ด่านเดิมจับแค่ '/functions/v1/' จึงไม่เห็นถ้าฝังกลับมา
+   กติกา: ทุกบรรทัดโค้ด (ไม่นับคอมเมนต์) ที่มี 'https://<ref>.supabase.co' ต้องอยู่หลัง Deno.env.get( บรรทัดเดียวกัน */
+test('grp-edge: URL Supabase ใดๆ ในโค้ด edge ต้องมี env ครอบ (ไม่ใช่แค่ /functions/v1)', () => {
+  const bad = [];
+  for (const f of fns) {
+    src(f).split('\n').forEach((l, i) => {
+      const t = l.trim();
+      if (/^(\/\/|\*|\/\*)/.test(t)) return;
+      const code = t.replace(/\/\/.*$/, '');
+      if (!/https:\/\/[a-z0-9]+\.supabase\.co/.test(code)) return;
+      if (/Deno\.env\.get\('[A-Z_]+'\)\s*\|\|\s*\(?\s*'https:\/\/[a-z0-9]+\.supabase\.co/.test(code)) return;
+      bad.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `ใช้ Deno.env.get('MAIN_URL') || '<url เดิม>' (Supabase ไม่ตั้ง = ค่าเดิมเป๊ะ · INET ตั้งใน esm-stack.yaml):\n${bad.join('\n')}`);
+});
+
+test('grp-edge: ฟังก์ชัน DR ที่ตรวจ login กับ Main อ่าน MAIN_URL + esm-dr-functions ตั้ง MAIN_URL ไว้', () => {
+  for (const f of ['demand-mail-file', 'energy-meter-admin', 'integration-admin']) {
+    assert.match(src(f), /const MAIN_URL = Deno\.env\.get\('MAIN_URL'\) \|\| 'https:\/\/ewhdfqwfwofivojtsizn\.supabase\.co';/, `${f}: ค่าเดิมต้องเป๊ะ`);
+    assert.match(src(f), /\$\{MAIN_URL\}\/auth\/v1\/user/, `${f}: ตรวจ login ผ่าน MAIN_URL`);
+  }
+  const stack = readFileSync(join(root, 'inet', 'stack', 'openshift', 'esm-stack.yaml'), 'utf8').replace(/\r\n/g, '\n');
+  const at = stack.indexOf('name: esm-dr-functions');
+  const dr = stack.slice(at, stack.indexOf('\n---', at));
+  assert.ok(at > 0 && dr.includes('SUPABASE_URL, value: "http://esm-gateway:8081"'), 'หา Deployment esm-dr-functions ไม่เจอ');
+  assert.match(dr, /\n\s*- \{ name: MAIN_URL, value: "http:\/\/esm-gateway:8080" \}/, 'esm-dr-functions ต้องตั้ง MAIN_URL = ประตู Main (ไม่ตั้ง = ถอยไป Supabase จริง)');
 });
 
 async function loadScanBlock(env, fetchStub) {

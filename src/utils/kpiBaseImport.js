@@ -217,10 +217,24 @@ const LABEL_EXCLUDE = {
 };
 const hasNumber = (row) => Array.isArray(row) && row.some(c => typeof c === 'number' && Number.isFinite(c));
 
+/** 📅 แถว "วันที่" ปลอมตัวเป็นตัวเลข (13/12 · เคสจริง) — ชีท 7.Inventory มีแถวหัวที่เซลล์เป็นวันที่ต้นเดือน (pyxlsb/xlsb อ่านเป็น serial 45658, 45689, …)
+ *  ป้ายแถวนั้นมีคำ "Inventory" ⇒ ถูกหยิบเป็น inventory_baht แล้วเขียน 45,658 "บาท" ลงฐาน (ลบออกแล้ว 11 แถว)
+ *  กติกา: ช่องเดือน ≥ 3 ช่องเป็นตัวเลขในช่วง serial ของปี 1982–2078 (30000–65000) และห่างกันทีละ 28–31 = แถววันที่ ไม่ใช่ค่า
+ *  · ไม่รู้คอลัมน์เดือน = ดูตัวเลขทุกช่องในแถวเรียงจากซ้าย · ห้ามเดาแปลงเป็นค่าอื่น — แค่ไม่นับเป็นแถวตัวแปร */
+export function isDateSerialRow(row, monthCols = null) {
+  if (!Array.isArray(row)) return false;
+  const cols = monthCols ? Object.keys(monthCols).map(Number).sort((a, b) => a - b) : row.map((_, i) => i);
+  const nums = cols.map(c => row[c]).filter(v => typeof v === 'number' && Number.isFinite(v));
+  if (nums.length < 3) return false;
+  if (!nums.every(v => v >= 30000 && v <= 65000 && Number.isInteger(v))) return false;
+  for (let i = 1; i < nums.length; i++) { const d = nums[i] - nums[i - 1]; if (d < 28 || d > 31) return false; }
+  return true;
+}
+
 /** เดาแถวของแต่ละตัวแปรจากป้าย — ตัวแปรที่เจาะจงกว่าจองแถวก่อน (sale_product/sale_trading ก่อน sale_total · ไม่งั้น "Sales from product" โดน /ยอดขาย/ กิน)
  *  · แถวหัวเรื่องที่ไม่มีตัวเลขเลย ("Inventory Balance (Day) - 2026") ไม่นับ · `sheetName` ใช้ตัดสินชนิดชีท (ดู sheetKind) */
 export function detectVarRows(grid, { skipRows = new Set(), sheetName = '', monthCols = null } = {}) {
-  const labels = rowLabels(grid).filter(x => !skipRows.has(x.row) && hasNumber(grid[x.row]));
+  const labels = rowLabels(grid).filter(x => !skipRows.has(x.row) && hasNumber(grid[x.row]) && !isDateSerialRow(grid[x.row], monthCols));   // แถววันที่ไม่ใช่ค่า (isDateSerialRow)
   /* รู้คอลัมน์เดือนแล้ว → แถวที่มีตัวเลขในคอลัมน์เดือนมากกว่าชนะ (5.Manpower มีตารางย่อย "Total Sale (FG+TG+Tooling)" ที่เดือนเป็นแถว — ป้ายสั้นกว่าแต่ช่องเดือนว่าง) */
   const mcols = monthCols ? Object.keys(monthCols).map(Number) : [];
   const filled = (row) => mcols.filter(c => typeof grid[row]?.[c] === 'number').length;
@@ -322,6 +336,23 @@ export function extractPlanSeries(grid, { labelRe, monthRow = null } = {}) {
   });
   if (!how) return null;
   return { row: ri, months, how };
+}
+
+/* 🏭 ระดับของชีท — "ชีทนี้เป็นยอดของใคร" (2026-12-11 · user: "ทำไมดึงไม่ตรง")
+   เคสจริง: เปิดตัวนำเข้าตอนดูขอบเขต PD3 แล้วเลือกชีท "2.PL Summary." (P&L ทั้งโรงงาน) ⇒ แถว DL/OH/RM ของ**ทั้งโรงงาน**
+   (DL 3.88M · OH 13.95M) ถูกเสนอให้เขียนทับค่าของ PD3 (DL 1.80M · OH 1.41M) เพราะตัวแปรระดับหน่วยถูกชี้ไปที่ "หน่วยที่ดูอยู่" เสมอ
+   กติกา: ชีทที่มีแถวยอดขาย/COGS (P&L รวม) = ระดับโรงงาน · ชื่อชีทที่มีชื่อหน่วย (เช่น "PL PD3") = ระดับหน่วยนั้น · นอกนั้นไม่รู้ (ปล่อยให้คนเลือก)
+   ⇒ ตัวแปรระดับหน่วย (dl/oh/raw_material/…) จากชีทระดับโรงงานต้องไม่ไหลเข้าหน่วยย่อย — โมดัลปิดช่อง + เขียนบอก */
+export function sheetScope(grid, name = '', { unitNames = [] } = {}) {
+  const nm = norm(name);
+  const units = (unitNames || []).map(u => norm(u)).filter(u => u && u !== 'plant');
+  const hit = units.find(u => nm.includes(u));
+  if (hit) return { level: 'unit', reason: `ชื่อชีทระบุหน่วย "${hit}"` };
+  if (!Array.isArray(grid) || !grid.length) return { level: 'unknown', reason: '' };
+  const rows = detectVarRows(grid, { sheetName: name });
+  const plantRows = ['sale_total', 'sale_product', 'cogs'].filter(k => rows[k] != null);
+  if (plantRows.length) return { level: 'plant', reason: 'ชีทนี้มีแถวยอดขาย/COGS = งบรวมทั้งโรงงาน' };
+  return { level: 'unknown', reason: '' };
 }
 
 export const IMPORT_MULTIPLIERS = [

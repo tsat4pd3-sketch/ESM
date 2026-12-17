@@ -25,13 +25,14 @@ import { RATE } from '../utils/refreshRates';
 import { can } from '../utils/permissions';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { energyPointOptions, energyZonesFrom } from '../utils/energy';
-import { mergeKinds, kindOf, kindLabel, sourceStatus, healthBars, SOURCE_STALE_MIN, SENSOR_KEEP_DAYS } from '../utils/integrationKinds';
+import { mergeKinds, kindOf, kindLabel, sourceStatus, healthBars, SOURCE_STALE_MIN } from '../utils/integrationKinds';
 import { buildNodeRedFlow, envVarName } from '../utils/nodeRedFlow';
 import { bkkDateStr } from '../utils/workDate';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 const COLS = 'id, code, name, note, kinds, key_hint, legacy_secret, is_paused, last_seen_at, last_ok_at, last_error, last_result, updated_at, updated_by';
 const INGEST_URL = `${DR_BASE_URL}/functions/v1/ingest-energy`;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)' };
@@ -280,7 +281,7 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ชนิดข้อมูลที่ต้นทางนี้ส่ง')}</div>
             <KindChecks kinds={kinds} value={edit.kinds} onChange={v => setEdit(e => ({ ...e, kinds: v }))} />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <button type="button" className="pg-btn primary" disabled={busy === 'update'} onClick={saveEdit}>{tr('บันทึก')}</button>
+              <BusyButton type="button" variant="primary" busy={busy === 'update'} onClick={saveEdit}>{tr('บันทึก')}</BusyButton>
               <button type="button" className="pg-btn" disabled={busy === 'update'} onClick={() => setEdit(null)}>{tr('ยกเลิก')}</button>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('รหัส')} <code>{src.code}</code> {tr('แก้ไม่ได้ — อยู่ในชื่อ topic ของมิเตอร์ เปลี่ยนแล้วข้อมูลจะหลุด')}</span>
             </div>
@@ -303,20 +304,20 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
         <button type="button" className="pg-btn primary" onClick={download} disabled={!flow.nodes.length}>{tr('⬇ ดาวน์โหลด flow')}</button>
         <button type="button" className="pg-btn" onClick={copyFlow} disabled={!flow.nodes.length}>{<><Icon glyph="📋" size="1em" /> {tr('คัดลอก flow')}</>}</button>
         {canManage && <>
-          <button type="button" className="pg-btn" disabled={!!busy}
+          <BusyButton type="button" disabled={!!busy}
             onClick={() => act('rotate', 'ออกรหัสใหม่', src.key_hint
               ? 'ออกรหัสใหม่แล้ว รหัสเดิมจะใช้ไม่ได้ทันที — Node-RED ที่ใช้รหัสเดิมจะส่งไม่เข้าจนกว่าจะเปลี่ยน ยืนยัน?'
               : 'ออกรหัสของต้นทางนี้ (secret กลางเดิมยังใช้ได้จนกว่าจะกด "เลิกใช้รหัสกลาง") ยืนยัน?')}>
-            <Icon glyph="🔑" size="1em" /> {src.key_hint ? tr("เปลี่ยนรหัสลับ") : tr("ออกรหัสของต้นทางนี้")}</button>
+            <Icon glyph="🔑" size="1em" /> {src.key_hint ? tr("เปลี่ยนรหัสลับ") : tr("ออกรหัสของต้นทางนี้")}</BusyButton>
           {src.legacy_secret && src.key_hint && (
-            <button type="button" className="pg-btn" disabled={!!busy}
+            <BusyButton type="button" disabled={!!busy}
               onClick={() => act('legacy_off', 'เลิกใช้รหัสกลาง', 'ยืนยันว่า Node-RED เปลี่ยนไปใช้ ESM_SOURCE_KEY แล้ว? หลังกด รหัสกลางเดิมจะส่งเข้าต้นทางนี้ไม่ได้')}>
-              {tr('เลิกใช้รหัสกลาง')}</button>
+              {tr('เลิกใช้รหัสกลาง')}</BusyButton>
           )}
-          <button type="button" className="pg-btn" disabled={!!busy} style={{ color: src.is_paused ? 'var(--green)' : 'var(--red)' }}
+          <BusyButton type="button" disabled={!!busy} style={{ color: src.is_paused ? 'var(--green)' : 'var(--red)' }}
             onClick={() => act(src.is_paused ? 'resume' : 'pause', src.is_paused ? 'เปิดรับต่อ' : 'พักการรับ',
               src.is_paused ? null : 'พักการรับ = ข้อมูลจากต้นทางนี้จะไม่ถูกบันทึกจนกว่าจะเปิดรับต่อ ยืนยัน?')}>
-            {src.is_paused ? tr('▶ เปิดรับต่อ') : tr('⏸ พักการรับ')}</button>
+            {src.is_paused ? tr('▶ เปิดรับต่อ') : tr('⏸ พักการรับ')}</BusyButton>
         </>}
         <span style={{ fontSize: 12, color: noAuth ? 'var(--red)' : 'var(--muted)' }}>
           {noAuth ? tr("⚠ ยังไม่ได้ออกรหัส — ต้นทางนี้ส่งข้อมูลเข้าไม่ได้จนกว่าจะออกรหัส")
@@ -406,12 +407,10 @@ function KindsTab({ sources, kinds, canManage, onChanged }) {
   const custom = kinds.filter(k => k.custom);
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-        <div style={{ fontSize: 12.5, color: 'var(--text2)', flex: '1 1 320px' }}>
-          {tr('ชนิดในตัว = ESM มีปลายทางเฉพาะ (แก้ได้แค่ชื่อ/ไอคอน/คำอธิบาย) · ชนิดที่เพิ่มเอง = ค่าเซนเซอร์ทั่วไป (อุณหภูมิ · การสั่นสะเทือน ฯลฯ) เก็บรายนาที')} {SENSOR_KEEP_DAYS} {tr('วัน + สรุปรายวัน')}
-        </div>
-        {canManage && <button type="button" className="pg-btn primary" onClick={() => setModal({ mode: 'create' })}>{tr('+ เพิ่มชนิดข้อมูล')}</button>}
-      </div>
+      {/* 11/12 คำสั่ง user ตัดบรรทัดอธิบายด้านบนออก */}
+      {canManage && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button type="button" className="pg-btn primary" onClick={() => setModal({ mode: 'create' })}>{tr('+ เพิ่มชนิดข้อมูล')}</button>
+      </div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10, alignContent: 'start' }}>
         {kinds.map(k => {
           const users = sources.filter(s => (s.kinds || []).includes(k.key));
@@ -420,15 +419,16 @@ function KindsTab({ sources, kinds, canManage, onChanged }) {
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', flex: 1, minWidth: 0 }}><Icon glyph={k.icon} size="1em" /> {tr(k.label)}{k.unit ? <span style={{ fontSize: 12, color: 'var(--muted)' }}> ({k.unit})</span> : null}</div>
                 {canManage && <button type="button" className="pg-btn" onClick={() => setModal({ mode: 'edit', kind: k })}><Icon glyph="✏️" size="1em" /> {tr('แก้')}</button>}
-                {canManage && k.custom && <button type="button" className="pg-btn" onClick={() => remove(k)}>{tr('ลบ')}</button>}
+                {canManage && k.custom && <BusyButton type="button" onClick={() => remove(k)}>{tr('ลบ')}</BusyButton>}
               </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: k.status === 'live' ? 'var(--green)' : 'var(--amber)' }}>
+              {/* 11/12 คำสั่ง user "ไม่เอา text เยอะ" — หน้าการ์ดเหลือ สถานะ + จำนวนต้นทาง + คำอธิบาย 1 บรรทัด
+                  รายละเอียด (คีย์ · ปลายทาง · ชื่อต้นทางทุกตัว) ย้ายไปอยู่ใน title ชี้แล้วเห็น */}
+              <div title={`${k.builtin ? tr('ชนิดในตัว') : tr('เพิ่มเอง')} · ${k.key}\n${tr('ปลายทาง:')} ${k.dest}`}
+                style={{ fontSize: 12, fontWeight: 700, color: k.status === 'live' ? 'var(--green)' : 'var(--amber)' }}>
                 {k.status === 'live' ? tr("● ESM รับได้แล้ว") : tr("○ ออกแบบไว้ — ยังไม่มีปลายทางรับ")}
-                <span style={{ fontWeight: 400, color: 'var(--muted)' }}> · {k.builtin ? tr('ชนิดในตัว') : tr('เพิ่มเอง')} · <code>{k.key}</code></span>
+                <span title={users.map(s => s.name).join('\n') || undefined} style={{ fontWeight: 400, color: 'var(--muted)' }}> · {tr('ต้นทางที่ส่ง:')} {users.length ? `${users.length} ${tr('ระบบ')}` : '—'}</span>
               </div>
-              {k.help && <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>{tr(k.help)}</div>}
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ปลายทาง:')} {k.dest}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ต้นทางที่ส่ง:')} {users.length ? users.map(s => s.name).join(', ') : '—'}</div>
+              {k.help && <div title={tr(k.help)} style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(k.help)}</div>}
             </div>
           );
         })}
@@ -533,8 +533,8 @@ function KindModal({ mode, kind, onClose, onSaved }) {
     <Modal title={isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')} width={520} busy={busy} onClose={onClose}
       footer={<>
           <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy || (!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
-            {busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton type="button" variant="primary" busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={(!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
+            {tr('บันทึก')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 10 }}>
         {builtin && <NoticeBar tone="info">{tr('ชนิดในตัว — ESM มีปลายทางรับเฉพาะ แก้ได้แค่ชื่อ ไอคอน และคำอธิบาย (ลบไม่ได้)')}</NoticeBar>}
@@ -609,8 +609,8 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
     <Modal title={tr('เพิ่มการเชื่อมต่อ')} width={560} busy={busy} onClose={onClose}
       footer={<>
           <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy || !codeOk || !name.trim() || !kinds.length} onClick={submit}>
-            {busy ? tr('กำลังสร้าง…') : tr('สร้าง + ออกรหัสลับ')}</button>
+          <BusyButton type="button" variant="primary" busy={busy} busyLabel={tr('กำลังสร้าง…')} disabled={!codeOk || !name.trim() || !kinds.length} onClick={submit}>
+            {tr('สร้าง + ออกรหัสลับ')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 10 }}>
         <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>{tr('รหัสต้นทาง (a-z 0-9 - _ · ใช้เป็นคำนำหน้า topic)')}

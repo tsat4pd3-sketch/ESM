@@ -48,6 +48,9 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr } from '../utils/i18n';
 import TabBar from '../components/TabBar';
 import Icon from '../components/Icon';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import Page from '../components/Page';
+import PageHeader from '../components/PageHeader';
+import useTabParam from '../utils/useTabParam';
 
 
 const DEPTS = [
@@ -62,13 +65,17 @@ const DEPTS = [
   { key: 'storeq', icon: '🏬', label: 'สโตร์ ส่ง/รับของ', sub: 'ไลน์เรียกของ · รอรับเข้าคลัง · สลับเองทุก 20 วิ' },
 ];
 
-export default function TvBoard({ onOpenMenu = null }) {
+/* 🖥️ 11/12 (คำสั่ง user "UX แปลกที่สุด มีมุมเปิดปิดเมนูขวาบน") — 2 โหมด:
+   · `shell` = บัญชีจอแขวน / กรอบจอ TV (`isTvShell()` ใน App.jsx) → เต็มจอโล่งเหมือนเดิม (ตัวเลือกพับหลัง "ตั้งค่าจอ")
+   · ไม่ใช่ shell = เปิดจากคอม/มือถือ → หน้าปกติในเลย์เอาต์แอป: เมนูซ้าย + `PageHeader` + แท็บแผนก (`?dept=`)
+     + แถบกรอง (ส่วนงาน · ขั้น MO · เสียง) — ไม่มีปุ่ม "เมนู"/"ตั้งค่าจอ" มุมขวาบนอีก */
+export default function TvBoard({ shell = false }) {
   const { role, lineId, sections, scopeIdx } = useContext(UserContext);
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const [sp, setSp] = useSearchParams();
 
-  const dept = DEPTS.find(x => x.key === sp.get('dept'))?.key || 'maintenance';
+  const [dept, setDept] = useTabParam(DEPTS.map(x => x.key), 'maintenance', 'dept');
   const setParam = (k, v) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v); else n.delete(k);
@@ -192,59 +199,29 @@ export default function TvBoard({ onOpenMenu = null }) {
   const scopeHiddenLines = lines.length - acctLines.length;
   const cur = DEPTS.find(x => x.key === dept);
 
-  return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', padding: 'clamp(8px, 1vw, 14px)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* ── แถบบนสุด: บางที่สุดเท่าที่ยังบอกได้ว่า "จอนี้ของแผนกไหน" ──
-          ทุกพิกเซลแนวตั้งที่แถบนี้กิน = พื้นที่ที่ผังเสียไป (บทเรียน 2026-08-26 "ยังสเกลแย่อยู่เลย")
-          → ตัวเลือกทั้งหมดพับหลังปุ่ม ⚙️ · เปิดมาเจอเนื้อหาเลย
-          ph-chrome = กรอบจอ TV ซ่อน (แถบบนของกรอบบอกชื่อ/มุมมอง/วันงานแทน · index.css) */}
-      <div className="ph-chrome" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 16, fontWeight: 900, fontFamily: 'var(--font-display)', color: 'var(--text)' }}>
-          <Icon glyph={cur.icon} size="1em" /> Andon Board · {tr(cur.label)}
-        </span>
-        <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-          {tr(cur.sub)} {tr('· วันงาน')} {workDate}
-          {secFilter ? ` · ${tr("เฉพาะ")} ${secFilter}` : ''}
-          {scopeSet ? ` · ${scopeSet.size} ${tr("ไลน์")}` : tr(" · ทุกไลน์")}
-          {/* กรองตามขอบเขตบัญชีแล้วต้องบอกว่าซ่อนกี่ไลน์ · ตัดขอบเขตไม่ได้ต้องบอกว่ากำลังโชว์ทั้งโรงงาน */}
-          {scopeHiddenLines > 0 && ` · ${tr("ไม่แสดงไลน์นอกขอบเขตบัญชี")} ${scopeHiddenLines} ${tr("ไลน์")}`}
-        </span>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {/* ☰ เมนู (13/10 · feedback user) — เดิมเข้ามาแล้วไปหน้าอื่นไม่ได้ · ไม่ส่ง onOpenMenu (บัญชีจอแขวน) = ไม่วาด */}
-          {onOpenMenu && <button onClick={onOpenMenu} style={btn(false)} title={tr('เปิดเมนู — ไปหน้าอื่น (จอยังโล่งเหมือนเดิมจนกว่าจะกด)')}>{tr('เมนู')}</button>}
-          <button onClick={toggleFs} style={btn(fs)} title={tr('เต็มจอ — เก็บแถบเบราว์เซอร์คืนพื้นที่ให้ผัง')}>⛶</button>
-          <button onClick={() => setBarOpen(o => !o)} style={btn(barOpen)}>{tr('ตั้งค่าจอ')}</button>
-        </div>
-      </div>
+  /* ตัวเลือกของจอ — ชุดเดียวใช้ทั้ง 2 โหมด (shell = ในแถบ "ตั้งค่าจอ" · หน้าปกติ = แถบกรองของหัวเพจ) */
+  const controls = (<>
+    <SectionScopeSelect lines={lines} value={secFilter} onChange={s => setParam('sec', s)} only={secOpts} width={220}
+      title={tr('ทุกส่วนงานที่บัญชีนี้มีสิทธิ์เห็น')} />
+    {/* ขั้นของใบ MO: ปุ่มชุดนี้เฉพาะจอแขวน · หน้าปกติใช้ชิปขั้นในตัว <MoTvBoard> (ผูก `?mo=` ตัวเดียวกัน) ห้ามซ้ำ 2 ที่ */}
+    {dept === 'mo' && shell && <>
+      <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />
+      {[{ key: '', icon: '🧾', label: tr("ทุกขั้น") }, ...MO_TV_GROUPS].map(x => (
+        <button key={x.key || 'all'} onClick={() => setParam('mo', x.key)} style={btn((sp.get('mo') || '') === x.key)}><Icon glyph={x.icon} size="1em" /> {tr(x.label)}</button>
+      ))}
+    </>}
+    {shell && <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />}
+    {/* 🔊 ขอบเขตเสียง — ตัว <DowntimeSiren> ในบอร์ดอ่าน `?sound=` ตัวเดียวกัน */}
+    {/* จอสโตร์เงียบเป็นค่าเริ่มต้น (เสียงเรียกช่างไม่ใช่งานสโตร์ · 12/10) — เปิดได้ด้วย `?sound=all` */}
+    {/* มุมมองสโตร์ส่ง/รับ: ไม่มีเสียงเครื่องหยุด (ไม่ mount <DowntimeSiren>) · เสียงเดียวคือ "ไลน์เรียกของ" ⇒ ปุ่มนี้ไม่มีผล ไม่โชว์ */}
+    {dept === 'storeq'
+      ? <span style={{ fontSize: 12, color: 'var(--text2)' }}>{<><Icon glyph="🔔" size="1em" /> {tr('ดังเมื่อไลน์เรียกของ (ยังไม่มีใครรับทราบ)')}</>}</span>
+      : <button onClick={() => setParam('sound', sp.get('sound') === 'all' ? '' : 'all')} style={btn(sp.get('sound') === 'all')}>
+      {sp.get('sound') === 'all' ? tr('ดังทุกเครื่องหยุด') : dept === 'store' ? tr('ไม่มีเสียง') : tr('ดังเฉพาะเรียกช่าง')}
+    </button>}
+  </>);
 
-      {barOpen && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '9px 12px' }}>
-          <TabBar size="sm" value={dept} onChange={k => setParam('dept', k)} tabs={DEPTS.map(x => ({ key: x.key, label: tr(x.label) }))} />
-          <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />
-          {/* ส่วนงาน — ค่าที่ไม่มีในลิสต์ (ส่วนงานถูกเปลี่ยนชื่อ) ต้องยังเลือกเห็นได้ ห้ามหายเงียบ */}
-          <SectionScopeSelect lines={lines} value={secFilter} onChange={s => setParam('sec', s)} only={secOpts} width={220}
-            title={tr('ทุกส่วนงานที่บัญชีนี้มีสิทธิ์เห็น')} />
-          {dept === 'mo' && <>
-            <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />
-            {[{ key: '', icon: '🧾', label: tr("ทุกขั้น") }, ...MO_TV_GROUPS].map(x => (
-              <button key={x.key || 'all'} onClick={() => setParam('mo', x.key)} style={btn((sp.get('mo') || '') === x.key)}><Icon glyph={x.icon} size="1em" /> {tr(x.label)}</button>
-            ))}
-          </>}
-          <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />
-          {/* 🔊 ขอบเขตเสียง — ตัว <DowntimeSiren> ในบอร์ดอ่าน `?sound=` ตัวเดียวกัน */}
-          {/* จอสโตร์เงียบเป็นค่าเริ่มต้น (เสียงเรียกช่างไม่ใช่งานสโตร์ · 12/10) — เปิดได้ด้วย `?sound=all` */}
-          {/* มุมมองสโตร์ส่ง/รับ: ไม่มีเสียงเครื่องหยุด (ไม่ mount <DowntimeSiren>) · เสียงเดียวคือ "ไลน์เรียกของ" ⇒ ปุ่มนี้ไม่มีผล ไม่โชว์ */}
-          {dept === 'storeq'
-            ? <span style={{ fontSize: 12, color: 'var(--text2)' }}>{<><Icon glyph="🔔" size="1em" /> {tr('ดังเมื่อไลน์เรียกของ (ยังไม่มีใครรับทราบ)')}</>}</span>
-            : <button onClick={() => setParam('sound', sp.get('sound') === 'all' ? '' : 'all')} style={btn(sp.get('sound') === 'all')}>
-            {sp.get('sound') === 'all' ? tr('ดังทุกเครื่องหยุด') : dept === 'store' ? tr('ไม่มีเสียง') : tr('ดังเฉพาะเรียกช่าง')}
-          </button>}
-          <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-            {tr("ตั้งเสร็จแล้ว")} <b>{tr('บุ๊กมาร์กหน้านี้ไว้ที่ทีวี')}</b> — {tr("ค่าอยู่ใน URL จอจะจำเอง ไม่ต้องมากดทุกเช้า")}
-          </span>
-        </div>
-      )}
-
+  const body = (<>
       {/* 🔭 ตัดขอบเขตบัญชีไม่ได้ = ต้องเขียนบนจอ (นอก ph-chrome — กรอบจอ TV ซ่อนแถบบน) */}
       {acctScope.unsure && lines.length > 0 && (
         <div role="status" style={{ background: 'var(--card-surf)', border: '1px solid var(--amber)', color: 'var(--amber)', borderRadius: 'var(--r-md)', padding: '8px 12px', fontSize: 13, fontWeight: 700 }}>
@@ -276,6 +253,69 @@ export default function TvBoard({ onOpenMenu = null }) {
         : dept === 'mo'
         ? (linesState === 'ok' && <MoTvBoard inScope={inScope} isMobile={isMobile} />)
         : (d && <MtnAndonBoard d={d} ctx={ctx} cards={dept} />)}
+  </>);
+
+  /* 🖥️ หน้าปกติ (เปิดจากคอม/มือถือ) — ลำดับมาตรฐาน: ชื่อหน้า → แท็บแผนก → แถบกรอง → เนื้อหา (UI-STANDARD §2.1) */
+  if (!shell) {
+    return (
+      <Page style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <PageHeader
+          title="Andon Board" icon="📺"
+          sub={`${tr(cur.sub)} ${tr('· วันงาน')} ${workDate}`}
+          tabs={DEPTS.map(x => ({ key: x.key, label: tr(x.label) }))}
+          tab={dept} onTab={k => setDept(k)}
+          filters={<>
+            {controls}
+            <span className="spacer" />
+            <span className="filter-count">
+              {secFilter ? `${tr("เฉพาะ")} ${secFilter} · ` : ''}
+              {scopeSet ? `${scopeSet.size} ${tr("ไลน์")}` : tr("ทุกไลน์")}
+              {scopeHiddenLines > 0 && ` · ${tr("ไม่แสดงไลน์นอกขอบเขตบัญชี")} ${scopeHiddenLines} ${tr("ไลน์")}`}
+            </span>
+          </>}
+          actions={<button type="button" className="pg-btn" onClick={toggleFs} title={tr('เต็มจอ — เก็บแถบเบราว์เซอร์คืนพื้นที่ให้ผัง')}>⛶ {tr('เต็มจอ')}</button>}
+        />
+        {body}
+      </Page>
+    );
+  }
+
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', padding: 'clamp(8px, 1vw, 14px)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {/* ── แถบบนสุด: บางที่สุดเท่าที่ยังบอกได้ว่า "จอนี้ของแผนกไหน" ──
+          ทุกพิกเซลแนวตั้งที่แถบนี้กิน = พื้นที่ที่ผังเสียไป (บทเรียน 2026-08-26 "ยังสเกลแย่อยู่เลย")
+          → ตัวเลือกทั้งหมดพับหลังปุ่ม ⚙️ · เปิดมาเจอเนื้อหาเลย
+          ph-chrome = กรอบจอ TV ซ่อน (แถบบนของกรอบบอกชื่อ/มุมมอง/วันงานแทน · index.css) */}
+      <div className="ph-chrome" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 16, fontWeight: 900, fontFamily: 'var(--font-display)', color: 'var(--text)' }}>
+          <Icon glyph={cur.icon} size="1em" /> Andon Board · {tr(cur.label)}
+        </span>
+        <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+          {tr(cur.sub)} {tr('· วันงาน')} {workDate}
+          {secFilter ? ` · ${tr("เฉพาะ")} ${secFilter}` : ''}
+          {scopeSet ? ` · ${scopeSet.size} ${tr("ไลน์")}` : tr(" · ทุกไลน์")}
+          {/* กรองตามขอบเขตบัญชีแล้วต้องบอกว่าซ่อนกี่ไลน์ · ตัดขอบเขตไม่ได้ต้องบอกว่ากำลังโชว์ทั้งโรงงาน */}
+          {scopeHiddenLines > 0 && ` · ${tr("ไม่แสดงไลน์นอกขอบเขตบัญชี")} ${scopeHiddenLines} ${tr("ไลน์")}`}
+        </span>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button onClick={toggleFs} style={btn(fs)} title={tr('เต็มจอ — เก็บแถบเบราว์เซอร์คืนพื้นที่ให้ผัง')}>⛶</button>
+          <button onClick={() => setBarOpen(o => !o)} style={btn(barOpen)}>{tr('ตั้งค่าจอ')}</button>
+        </div>
+      </div>
+
+      {barOpen && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '9px 12px' }}>
+          <TabBar size="sm" value={dept} onChange={k => setDept(k, { replace: true })} tabs={DEPTS.map(x => ({ key: x.key, label: tr(x.label) }))} />
+          <span style={{ width: 1, height: 20, background: 'var(--border2)' }} />
+          {/* ส่วนงาน — ค่าที่ไม่มีในลิสต์ (ส่วนงานถูกเปลี่ยนชื่อ) ต้องยังเลือกเห็นได้ ห้ามหายเงียบ */}
+          {controls}
+          <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+            {tr("ตั้งเสร็จแล้ว")} <b>{tr('บุ๊กมาร์กหน้านี้ไว้ที่ทีวี')}</b> — {tr("ค่าอยู่ใน URL จอจะจำเอง ไม่ต้องมากดทุกเช้า")}
+          </span>
+        </div>
+      )}
+
+      {body}
     </div>
   );
 }

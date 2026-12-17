@@ -3,7 +3,7 @@
    · ช่วงสูงสุด = 1 ปี (Monthly) · เลือกเฉพาะคอลัมน์ที่ใช้ (egress) · ใช้ร่วมสูตร `lineBuckets()` (oeeLine.js)
    · กะที่ยังเปิด = ไม่อยู่ในสรุป (ยังไม่มีค่า OEE ตรึง) + เขียนบอกจำนวน · พลาดชิ้นไหน = เขียนบอก ห้ามโชว์ 0 เงียบ
    · guard `alive` กันผลเก่าทับ · deps เป็น primitive ล้วน */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabaseDR } from '../../supabaseClient';
 import { SESSION_STATUSES_REAL } from '../../utils/sessionStatus';
 import { fetchAllPages, fetchByIds } from '../../utils/fetchByIds';
@@ -13,6 +13,9 @@ const SESS_COLS = 'id, work_date, shift, shift_min, status, oee, oee_a, oee_p, o
 
 export default function useProdTrend(lineName, from, to) {
   const [st, setSt] = useState({ key: null });
+  /* 🕳️ 15/12 (UI §6.55) — `reload` ให้แถบแดง "อ่านไม่สำเร็จ" มีปุ่มลองใหม่ · nonce เป็น primitive ใน deps */
+  const [nonce, setNonce] = useState(0);
+  const reload = useCallback(() => { setSt({ key: null }); setNonce(n => n + 1); }, []);
   const key = `${lineName}|${from}|${to}`;
   useEffect(() => {
     let alive = true;
@@ -20,7 +23,7 @@ export default function useProdTrend(lineName, from, to) {
     if (!lineName) { setSt({ key: k, error: 'จุดนี้ยังไม่ผูกไลน์ — ตั้งที่ Setting › จุดโปรเจค' }); return () => { alive = false; }; }
     (async () => {
       const sess = await fetchAllPages(() => supabaseDR.from('production_sessions').select(SESS_COLS)
-        .eq('line_name', lineName).in('status', SESSION_STATUSES_REAL).gte('work_date', from).lte('work_date', to), { orderBy: 'id' });
+        .eq('line_name', lineName).in('status', SESSION_STATUSES_REAL).gte('work_date', from).lte('work_date', to), { orderBy: 'id', maxPages: 1000 });
       if (!alive) return;
       if (sess.error) { setSt({ key: k, error: `โหลดกะผลิตไม่ได้: ${sess.error}` }); return; }
       const notes = [];
@@ -44,9 +47,11 @@ export default function useProdTrend(lineName, from, to) {
       if (!pairMap) notes.push('โหลดทะเบียนพาร์ทคู่ไม่ได้ — SPH ยังไม่ยุบงานคู่ RH/LH (อาจสูงกว่าจริง)');
       if (master == null) notes.push('โหลดชื่อพาร์ทไม่ได้');
       const names = new Map((master || []).map(p => [p.mat_no, p]));
-      setSt({ key: k, notes, openN, sessions, downtimes: dt.rows || [], orders: od.rows || [], defects: df.rows || [], pairMap, names });
+      /* 🕳️ errs = ชิ้นที่ "อ่านไม่ได้" (ไม่ใช่แค่ไม่ครบ) — จอหัวข้อที่พึ่งชิ้นนั้นต้องเป็นแถบแดง ไม่ใช่กราฟ 0 (UI §6.55) */
+      const errs = { dt: dt.error || null, od: od.error || null, df: df.error || null };
+      setSt({ key: k, notes, openN, sessions, downtimes: dt.rows || [], orders: od.rows || [], defects: df.rows || [], pairMap, names, errs });
     })().catch(e => { if (alive) setSt({ key: k, error: String(e?.message || e) }); });
     return () => { alive = false; };
-  }, [lineName, from, to]);
-  return st.key === key ? st : null;
+  }, [lineName, from, to, nonce]);
+  return useMemo(() => (st.key === key ? { ...st, reload } : null), [st, key, reload]);
 }

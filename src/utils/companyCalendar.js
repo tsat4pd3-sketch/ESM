@@ -53,6 +53,11 @@ export async function loadCompanyCalendar(forceRefresh = false) {
   return cache;
 }
 
+/** วันนี้เป็นวันทำงานไหม (กฎเดียวกับ countWorkingDaysInMonth · ปฏิทินยังไม่โหลด = จ-ศ) — เรียก loadCompanyCalendar() ก่อน */
+export function isCompanyWorkingDay(workDate) {
+  return !!isWorkingDayFrom(cache || new Map(), workDate);
+}
+
 /** ใช้แบบ sync หลังเรียก loadCompanyCalendar() แล้วครั้งหนึ่ง */
 export function getDayType(workDate) {
   return cache?.get(workDate) || 'working';

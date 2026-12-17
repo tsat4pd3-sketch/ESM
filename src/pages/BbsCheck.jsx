@@ -54,6 +54,7 @@ import { pickSignerPatch } from '../utils/selfSign';
 import { createBurstTracker, normScanCode } from '../utils/scanWedge';   // 🔫 แยก "สแกนบัตร" ออกจาก "พิมพ์รหัส" (A6 · 24/11)
 import { askConfirm } from '../utils/askConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
+import BusyButton from '../components/BusyButton';
 import Icon from '../components/Icon';   // 🔔 25/11: พบพฤติกรรมไม่ปลอดภัย = แจ้ง (เดิมเงียบ)
 /* ⚠️ ห้าม import SHIFT_OPTIONS มาใช้ที่นี่ (เคยพลาดมาแล้ว — ดูหัวข้อ SHEET_SHIFT_OPTIONS ด้านล่าง) */
 
@@ -640,9 +641,9 @@ export default function BbsCheck() {
           {/* ปุ่มตายตัว ≤2 (UI §6.35): [เติมจากผลตรวจ PPE] [พิมพ์/PDF] · ข้อตกลง → ⋯ */}
           <OverflowMenu items={[{ key: 'agree', icon: '📋', label: tr("ข้อตกลง"), badge: agreements.length, onClick: () => setShowAgree(true) }]} />
           {canRecord && (
-            <button type="button" className="pg-btn primary" onClick={autoFill} disabled={busy || !emps.length}>
-              {busy ? tr('กำลังเติม…') : tr('เติมจากผลตรวจ PPE')}
-            </button>
+            <BusyButton type="button" variant="primary" onClick={autoFill} busy={busy} busyLabel={tr('กำลังเติม…')} disabled={!emps.length}>
+              {tr('เติมจากผลตรวจ PPE')}
+            </BusyButton>
           )}
           <button type="button" className="pg-btn" onClick={doPrint} disabled={!sheet}>{tr('พิมพ์ / PDF')}</button>
         </>} />
@@ -1053,9 +1054,9 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
           {canManage && <button onClick={add} style={btn()}>{tr('＋ เพิ่มข้อ')}</button>}
           <button onClick={onClose} style={btn()}>{tr('ปิด')}</button>
           {canManage && (
-            <button onClick={save} disabled={saving} style={btn('var(--accent)')}>
-              {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
-            </button>
+            <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={btn('var(--accent)')}>
+              {tr('บันทึก')}
+            </BusyButton>
           )}
         </div>
       </div>

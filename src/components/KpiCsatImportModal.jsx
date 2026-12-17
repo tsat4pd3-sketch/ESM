@@ -11,6 +11,7 @@ import { tr } from '../utils/i18n';
 import { monthsShort } from '../utils/dateFormat';
 import { toneVar } from '../utils/statusTone';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const scoreTone = (s) => (s == null ? null : s >= 1 ? 'good' : s > 0 ? 'warn' : 'bad');
 const pct = (v) => (v == null ? '—' : `${Number(v).toFixed(2).replace(/\.?0+$/, '')} %`);
@@ -136,9 +137,9 @@ export default function KpiCsatImportModal({ year, onSave, onClose }) {
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
           <button type="button" className="pg-btn sm" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn sm primary" disabled={!chosen.length || busy} onClick={doImport}>
-            {busy ? '⏳' : <><Icon glyph="📥" size="1em" /></>} {tr('บันทึก')} {chosen.length} {tr('แถว')} ({customers.length} {tr('ลูกค้า')} · {months.length} {tr('เดือน')})
-          </button>
+          <BusyButton type="button" variant="primary" size="sm" disabled={!chosen.length} busy={busy} onClick={doImport}>
+            <><Icon glyph="📥" size="1em" /></> {tr('บันทึก')} {chosen.length} {tr('แถว')} ({customers.length} {tr('ลูกค้า')} · {months.length} {tr('เดือน')})
+          </BusyButton>
         </div>
       </div>
     </div>

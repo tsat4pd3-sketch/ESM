@@ -23,6 +23,7 @@ import DraftRestoreBar from './DraftRestoreBar';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ─── 📋 ตรวจนับ / เฟิร์มยอด — แท็บใน /line-stock (2026-09-23) ─────────────────
    เกิดจาก feedback หน้างาน (แพลนนิ่ง): "Stock บางตัวไม่ตรง" + "ให้ PD คีย์ผลิต
    แล้วเฟิร์มยอดให้เลยได้มั้ย"
@@ -562,10 +563,10 @@ export default function StockCountSheet({ role, scope }) {
                 </label>
               )}
               {canCount ? (
-                <button style={{ ...btn('var(--accent)'), opacity: saving || !summary.changed ? 0.5 : 1 }}
-                  disabled={saving || !summary.changed} onClick={save}>
-                  {saving ? tr("กำลังบันทึก…") : `${tr("บันทึกผลตรวจนับ")} (${summary.changed})`}
-                </button>
+                <BusyButton bare style={{ ...btn('var(--accent)'), opacity: saving || !summary.changed ? 0.5 : 1 }}
+                  busy={saving} busyLabel={tr("กำลังบันทึก…")} disabled={!summary.changed} onClick={save}>
+                  {`${tr("บันทึกผลตรวจนับ")} (${summary.changed})`}
+                </BusyButton>
               ) : (
                 <span style={{ fontSize:12, color:'var(--muted)' }}>{tr('ดูอย่างเดียว — ต้องมีสิทธิ์ line_stock:issue จึงบันทึกได้')}</span>
               )}
@@ -587,9 +588,9 @@ export default function StockCountSheet({ role, scope }) {
           )}
           <div style={{ marginLeft:'auto', display:'flex', flexWrap:'wrap', gap:8 }}>
             {canCount && !!shipGap.open.length && (
-              <button style={{ ...btn('#ef4444'), opacity: cutting ? 0.6 : 1 }} disabled={cutting} onClick={postMissingCuts}>
-                {cutting ? tr("กำลังหัก…") : `${tr("หักย้อนหลัง")} ${shipGap.open.length} ${tr("ใบ")} (${n0(openQty)} ${tr("ชิ้น")})`}
-              </button>
+              <BusyButton bare style={{ ...btn('#ef4444'), opacity: cutting ? 0.6 : 1 }} busy={cutting} busyLabel={tr("กำลังหัก…")} onClick={postMissingCuts}>
+                {`${tr("หักย้อนหลัง")} ${shipGap.open.length} ${tr("ใบ")} (${n0(openQty)} ${tr("ชิ้น")})`}
+              </BusyButton>
             )}
             {!!(shipGap.open.length || shipGap.unresolved.length) && (
               <button style={btn('var(--bg3)', 'var(--text)')} onClick={() => setShowGap(v => !v)}>

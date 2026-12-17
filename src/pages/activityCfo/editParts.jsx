@@ -12,6 +12,7 @@ import { stamp } from '../activity5s/sections';
 import { CALCS, labelOf } from './labels.js';
 import { CALC_FIELDS, calcQty, tco2eOf } from './dash.js';
 import { f4, inp, lab, monthKey, monthsLong } from './editUtil.js';
+import BusyButton from '../../components/BusyButton';
 
 export function FillBox({ children }) {
   const [ref, h] = useFitHeight(0, 240);
@@ -63,7 +64,7 @@ export function EntryForm({ row, ctx, year, month, onClose, onSaved }) {
       </>}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn primary" onClick={save} disabled={busy || !!error || locked}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={!!error || locked}>{tr('บันทึก')}</BusyButton>
       </>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <label><span style={lab}>{tr('เดือน')}</span>

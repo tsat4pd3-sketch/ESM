@@ -189,7 +189,7 @@ export function buildOrgScope({ nodes = [], lines = [], divisions = [], costCent
        ส่วนการจับคู่ทุกที่ใช้ `o.value` (เช่น `mtn_teams.dept_name` ใน KpiMonthly/ObeyaKpiBoard)
        ⇒ เปลี่ยนป้ายไม่กระทบขอบเขต/นิยาม KPI ที่บันทึกไว้ */
     push('department', nodeCode(dep), dep.name || nodeCode(dep), depth, parentKey, all,
-      { cost_center: dep.cost_center || null, noInherit: dep.inherit_scope === false,
+      { cost_center: dep.cost_center || null, noInherit: dep.inherit_scope === false, node_id: dep.id || null,   // node_id (11/12): ให้จอจับคู่ทะเบียนที่ผูก org_node_id (mtn_teams) ได้โดยไม่พึ่งชื่อ
         ...(shared.length ? { refShared: shared } : {}) });
     if (secCode) sectionOfKey.set(dKey, secCode);
     /* 🪞 แผนกที่มีกลุ่มไลน์เดียวและชื่อเดียวกัน (PD3 › "LINE APRON ASSY" › "LINE APRON ASSY" › Line 60…) —
@@ -219,7 +219,7 @@ export function buildOrgScope({ nodes = [], lines = [], divisions = [], costCent
   const placeSection = (sec, parentKey, depth) => {
     const code = nodeCode(sec);
     const secLines = liveLines.filter(l => norm(l.section) === norm(code)).map(l => l.name);
-    const sKey = push('section', code, code, depth, parentKey, secLines, { cost_center: sec.cost_center || null });
+    const sKey = push('section', code, code, depth, parentKey, secLines, { cost_center: sec.cost_center || null, node_id: sec.id || null });
     sectionOfKey.set(sKey, code);
     secKeys.set(norm(code), sKey);
     (kids.get(String(sec.id)) || []).filter(n => n.kind === 'department')

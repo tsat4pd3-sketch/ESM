@@ -56,6 +56,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as todayStr } from '../utils/workDate';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, padding: 12, boxShadow: 'var(--shadow-sm)' };
 const th = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' };
 const td = { padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' };
@@ -112,11 +113,28 @@ function DieMatLinkNote({ lot, dies, role, mayWrite, onDone }) {
     <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr("ยังไม่ผูก MAT — ผูกได้ที่")} /equipment?tab=die</div>
   );
   return (
-    <button type="button" onClick={link} disabled={busy}
+    <BusyButton bare type="button" onClick={link} busy={busy} busyLabel={tr("กำลังผูก…")}
       style={{ marginTop: 2, fontSize: 11, padding: '1px 6px', borderRadius: 'var(--r-md)', cursor: busy ? 'default' : 'pointer',
         background: 'var(--card-surf)', border: '1px solid var(--border)', color: 'var(--accent)' }}>
-      {busy ? tr("กำลังผูก…") : `${tr("ผูก MAT นี้กับ")} ${set.set_code}`}
-    </button>
+      {`${tr("ผูก MAT นี้กับ")} ${set.set_code}`}
+    </BusyButton>
+  );
+}
+
+/* ชิปรายการย่อ — โชว์ก่อนกี่ตัว (ที่เหลือกดดูได้ · ห้ามตัดเงียบ) */
+const OFF_PLAN_SHOW = 15;
+const UNPLANNED_SHOW = 24;
+/** "แสดง X จาก Y · ดูทั้งหมด" — ไม่เกินเพดาน = ไม่วาดอะไร */
+function ShowMoreLine({ shown, total, cap, onToggle }) {
+  if (total <= cap) return null;
+  return (
+    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>
+      {tr('แสดง')} {(shown ? total : cap).toLocaleString()} {tr('จาก')} {total.toLocaleString()} {tr('รายการ')}{' '}
+      <button type="button" onClick={onToggle}
+        style={{ fontSize: 11.5, padding: '2px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer' }}>
+        {shown ? tr('ย่อ') : tr('ดูทั้งหมด')}
+      </button>
+    </div>
   );
 }
 
@@ -149,6 +167,10 @@ export default function ProdLotPlanner({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving]   = useState(false);
   const [trialOpen, setTrialOpen] = useState(false);
+  /* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): 2 รายการชิปด้านล่างย่อไว้ก่อนได้
+     แต่ต้องเขียน "แสดง X จาก Y" + กดดูทั้งหมดได้ — เดิม `.slice(0,15)/(0,24)` ตัดเงียบ */
+  const [showAllOff, setShowAllOff] = useState(false);
+  const [showAllUnplanned, setShowAllUnplanned] = useState(false);
   const [dirty, setDirty]     = useState(false);
 
   /* 🔴 ค่าที่เลือกไว้ต้องไม่ค้างอยู่นอกลิสต์ที่เลือกได้ (13/11 · user: เลือก PD1 แล้วจอโชว์ไลน์ PD2)
@@ -463,10 +485,10 @@ export default function ProdLotPlanner({
               title={tr('เรียงตามความสูงแม่พิมพ์ให้เสียเวลาเปลี่ยนรุ่นน้อยสุด — เป็นข้อเสนอ แก้ทับได้')}>
               {tr('เสนอลำดับ')}
             </button>
-            <button onClick={save} disabled={saving || !dirty}
+            <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!dirty}
               style={{ background: dirty ? 'var(--accent)' : undefined, color: dirty ? 'var(--accent-ink)' : undefined, fontWeight: 800 }}>
-              {saving ? tr('กำลังบันทึก…') : dirty ? <><Icon glyph="💾" size="1em" /> {tr('บันทึกแผน')}</> : tr('บันทึกแล้ว')}
-            </button>
+              {dirty ? <><Icon glyph="💾" size="1em" /> {tr('บันทึกแผน')}</> : tr('บันทึกแล้ว')}
+            </BusyButton>
           </>
         )}
       </FilterBar>
@@ -762,7 +784,7 @@ export default function ProdLotPlanner({
             ⚠️ {tr("ของจริงที่อยู่นอกกรอบแผน")}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12 }}>
-            {[...rec.over.map(o => ({ ...o, kind: 'over' })), ...rec.offPlan.map(o => ({ ...o, kind: 'off' }))].slice(0, 15).map(o => (
+            {[...rec.over.map(o => ({ ...o, kind: 'over' })), ...rec.offPlan.map(o => ({ ...o, kind: 'off' }))].slice(0, showAllOff ? undefined : OFF_PLAN_SHOW).map(o => (
               <span key={`${o.kind}-${o.mat_no}`} style={{ color: 'var(--text2)' }}>
                 {o.kind === 'over' ? <><Icon glyph="➕" size="1em" /></> : <><Icon glyph="🆕" size="1em" /></>} <MatLabel mat={o.mat_no} size={11.5} />{' '}
                 <span style={{ color: 'var(--muted)' }}>
@@ -771,6 +793,7 @@ export default function ProdLotPlanner({
               </span>
             ))}
           </div>
+          <ShowMoreLine shown={showAllOff} total={rec.over.length + rec.offPlan.length} cap={OFF_PLAN_SHOW} onToggle={() => setShowAllOff(v => !v)} />
           {/* ป้าย ➕/🆕 ต้องแปลได้บนจอ (ไม่งั้นอ่านชิปข้างบนไม่ออก) · ประโยคตีความ → tooltip · user 18/11 */}
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}
             title={tr('ไม่ใช่ความผิดของหน้างาน แต่วางแผนต้องรู้')}>
@@ -798,7 +821,7 @@ export default function ProdLotPlanner({
           <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('— วางแผนครบทุกพาร์ทที่มีความต้องการแล้ว —')}</div>
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {unplanned.slice(0, 24).map(u => (
+            {unplanned.slice(0, showAllUnplanned ? undefined : UNPLANNED_SHOW).map(u => (
               <div key={u.mat} style={{ border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '5px 9px', display: 'flex', alignItems: 'baseline', gap: 7 }}>
                 <MatLabel mat={u.mat} size={12} />
                 <b style={{ fontSize: 12 }}>{u.qty.toLocaleString()}</b>
@@ -808,6 +831,7 @@ export default function ProdLotPlanner({
             ))}
           </div>
         )}
+        <ShowMoreLine shown={showAllUnplanned} total={unplanned.length} cap={UNPLANNED_SHOW} onToggle={() => setShowAllUnplanned(v => !v)} />
 
         {/* 📋 พาร์ทอื่นที่ไลน์นี้ผลิต — ย่อไว้ ไม่แย่งที่กับ "ความต้องการจริง" ด้านบน
             🔴 ไลน์ที่ออเดอร์ยังไม่เข้า ลิสต์บนจะว่าง ⇒ ตรงนี้คือทางเดียวที่จะเปิดแผนได้ */}

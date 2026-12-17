@@ -18,6 +18,7 @@ import { kindOf } from '../../utils/equipmentKinds';
 import { fmtDate, fmtDateTime } from '../../utils/dateFormat';
 import { AM_STEP_MAX, amStepOf, amStepGate } from '../../utils/tpmPillars';
 import { tr } from '../../utils/i18n';
+import BusyButton from '../../components/BusyButton';
 
 const NOTE_MIN = 5;
 const LIMIT = 300;
@@ -222,7 +223,7 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
             )}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button type="button" className="pg-btn" onClick={() => setForm(null)} disabled={saving}>{tr('ปิดหน้าต่าง')}</button>
-              {canAudit && <button type="button" className="pg-btn primary" onClick={save} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('บันทึกผลตรวจ')}</button>}
+              {canAudit && <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')}>{tr('บันทึกผลตรวจ')}</BusyButton>}
             </div>
           </div>
         </div>

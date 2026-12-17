@@ -24,6 +24,7 @@ import { xlsxDocName } from '../utils/csvDoc';
 import { computeSpareRank, safetyStockIssue, stockState, RANK_META, RANK_RULE, monthKeysBack,
   spareRankRules, rankRuleFor, rankRuleIsCustom, RANK_RULE_COLS } from '../utils/spareRank';
 import ImageCropModal from './ImageCropModal';
+import { cropStd } from '../utils/imageStd';   // 🖼️ รูปของ 640px 1:1 (มาตรฐานกลาง 08/12)
 import { parseSpareSheet, matchExisting, TEMPLATE_HEADERS } from '../utils/spareImport';
 import { pickUnusedColor } from '../utils/colorPick';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
@@ -33,6 +34,7 @@ import Modal from './Modal';   // 🪟 กรอบป็อปอัพกล�
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
 import RowFold from './RowFold';
+import { RegStat, RegStatRow, RegTable, regTh, regTd } from './RegistryTable';   // 🗂️ หน้าตาตารางทะเบียนชุดเดียวทั้ง /equipment
 import { ALL } from '../utils/filterLabels';
 import MachineSelect from './MachineSelect';
 import SupplierSelect from './SupplierSelect'; // ผู้ขาย = ทะเบียน DR suppliers (ชิ้นส่วน/อะไหล่ขึ้นก่อน) — 2026-09-08
@@ -44,6 +46,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { localDateStr } from '../utils/workDate'; // วันปฏิทินเดียวกับแท็บแผน PM (ymd(new Date())) — ไม่ใช่วันทำงานตัด 08:00
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 // ต่อท้ายลิสต์คั่นด้วย , โดยไม่ซ้ำ (used_with ยังเก็บเป็น text — คอลัมน์ id ยังไม่มี)
 const appendCsv = (cur, v) => {
@@ -57,8 +60,9 @@ const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--tex
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
 const btnGhost = { background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
-const th = { textAlign: 'left', padding: '8px 8px', fontSize: 11.5, fontWeight: 800, color: 'var(--text2)', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
-const td = { padding: '7px 8px', fontSize: 12.5, borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
+// สไตล์ช่องตารางมาจากของกลาง — แท็บอื่นใน /equipment ใช้ชุดเดียวกัน (RegistryTable.jsx · 14/12)
+const th = regTh;
+const td = regTd;
 const Field = ({ label, required, hint, children }) => (
   <div><label style={lbl}>{label}{required && <span style={{ color: 'var(--red)' }}> *</span>}</label>{children}
     {hint && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{hint}</div>}</div>
@@ -292,12 +296,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
     w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
   };
 
-  const chip = (label, val, color) => (
-    <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${color || 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '6px 11px', minWidth: 78 }}>
-      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
-      <div style={{ fontSize: 16, fontWeight: 800, color: color || 'var(--text)' }}>{val}</div>
-    </div>
-  );
+  const chip = (label, val, color) => <RegStat label={label} value={val} color={color} />;
 
   return (
     <div>
@@ -348,7 +347,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       <SpareDemandBanner todayStr={localDateStr()} reloadKey={`${parts.length}:${parts.reduce((t, p) => t + (Number(p.stock_qty) || 0), 0)}`} />
 
       {/* ── สรุป ── */}
-      <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>
+      <RegStatRow>
         {chip(tr("รายการ"), summary.total)}
         {chip('Rank A', summary.A, RANK_META.A.color)}
         {chip('Rank B', summary.B, RANK_META.B.color)}
@@ -357,7 +356,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
         {chip(tr("หมด"), summary.out, summary.out ? '#ef4444' : undefined)}
         {chip(tr("ต่ำกว่าขั้นต่ำ"), summary.low, summary.low ? '#f59e0b' : undefined)}
         {chip(tr("มูลค่าคงคลัง"), `${tr("฿")}${fmtNum(summary.value)}`)}
-      </div>
+      </RegStatRow>
 
       {/* กรองหน่วยงานแล้วซ่อนอะไรไปบ้าง — ห้ามหายเงียบ (กฎเดียวกับตัวกรองทีมใน ⚙️ ข้อมูลตั้งต้น) */}
       {!!hiddenBySection && (
@@ -377,8 +376,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       {loading && <div style={{ color: 'var(--muted)', fontSize: 13, padding: 10 }}>{tr('กำลังโหลด…')}</div>}
 
       {/* ── ตาราง ── */}
-      <div className="table-sticky card" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1080 }}>
+      <RegTable minWidth={1080}>
           <thead><tr>
             <th style={{ ...th, width: 44 }}></th>
             <th style={th}>{tr('อะไหล่')}</th>
@@ -467,8 +465,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
               </td></tr>
             )}
           </tbody>
-        </table>
-      </div>
+      </RegTable>
 
       {/* 📘 ป้ายอธิบาย Rank — ต้องโชว์เกณฑ์ "ของทีมที่กรองอยู่" ไม่ใช่ค่าตั้งต้นตายตัว (08/12)
            ไม่ได้กรองทีม = บอกว่าแต่ละทีมใช้เกณฑ์ต่างกันได้ + ชี้ที่ตั้งค่า (ห้ามโชว์เลขเดียวแล้วเงียบ) */}
@@ -541,9 +538,9 @@ function StockMoveModal({ part, type, fullName, onClose, onDone }) {
     <Modal title={<span style={{ color: m.color }}>{tr(m.title)}</span>} width={420} busy={saving} onClose={onClose}
       footer={<>
         <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-        <button onClick={save} disabled={!valid || notEnough || saving} style={{ ...btnPri, opacity: (!valid || notEnough || saving) ? 0.5 : 1, cursor: (!valid || notEnough || saving) ? 'not-allowed' : 'pointer' }}>
-          {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
-        </button>
+        <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!valid || notEnough} style={{ ...btnPri, opacity: (!valid || notEnough || saving) ? 0.5 : 1, cursor: (!valid || notEnough || saving) ? 'not-allowed' : 'pointer' }}>
+          {tr('บันทึก')}
+        </BusyButton>
       </>}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{part.name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>
@@ -729,7 +726,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
         width={760} busy={saving || !!cropFile} onClose={onClose}
         footer={<>
           <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</BusyButton>
         </>}>
 
           <div style={{ display: 'grid', gap: 12 }}>
@@ -880,7 +877,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
             </div>
           </div>
       </Modal>
-      {cropFile && <ImageCropModal file={cropFile} aspect={1} outputSize={480} title={tr('จัดรูปอะไหล่')} onCancel={() => setCropFile(null)} onConfirm={onCropped} />}
+      {cropFile && <ImageCropModal file={cropFile} {...cropStd('item')} title={tr('จัดรูปอะไหล่')} onCancel={() => setCropFile(null)} onConfirm={onCropped} />}
     </>
   );
 }
@@ -1099,10 +1096,10 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
     <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('spare'))}</>} width={820} busy={busy} onClose={onClose}
       footer={<>
         <button onClick={onClose} disabled={busy} style={{ ...btnGhost, opacity: busy ? 0.5 : 1 }}>{tr('ปิด')}</button>
-        <button onClick={apply} disabled={busy || !parsed || !(stat.create + stat.update)}
+        <BusyButton bare onClick={apply} busy={busy} busyLabel={tr("กำลังทำงาน…")} disabled={!parsed || !(stat.create + stat.update)}
           style={{ ...btnPri, opacity: (busy || !parsed || !(stat.create + stat.update)) ? 0.5 : 1 }}>
-          {busy ? tr("กำลังทำงาน…") : `${tr("นำเข้า")} ${stat.create + stat.update} ${tr("รายการ")}`}
-        </button>
+          {`${tr("นำเข้า")} ${stat.create + stat.update} ${tr("รายการ")}`}
+        </BusyButton>
       </>}>
         <div style={{ marginBottom: 10 }}><ImportInfo k="spare" sample={{ label: tr("ดาวน์โหลดไฟล์ตัวอย่าง"), onClick: template }} /></div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>
@@ -1287,9 +1284,9 @@ function RankRuleModal({ teams = [], canEdit, onClose }) {
               </div>
               {canEdit && (
                 <div style={{ marginTop: 9, textAlign: 'right' }}>
-                  <button type="button" disabled={saving} onClick={() => save(t)}
+                  <BusyButton bare type="button" disabled={saving} onClick={() => save(t)}
                     style={{ padding: '5px 14px', borderRadius: 'var(--ctl-r)', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 800, fontFamily: 'inherit', background: 'var(--accent)', color: 'var(--accent-ink)', opacity: saving ? 0.6 : 1 }}>
-                    {saving ? '...' : tr('บันทึกทีมนี้')}</button>
+                    {tr('บันทึกทีมนี้')}</BusyButton>
                 </div>
               )}
             </div>

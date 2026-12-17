@@ -52,6 +52,7 @@ import { askConfirm } from '../utils/askConfirm';
 import { STORE_NEG_NOTE } from '../utils/stockReceipt';   // 19/11 ข้อความ "STORE ติดลบ" ชุดเดียวกับฝั่งสโตร์
 import { fmtDateTime } from '../utils/dateFormat';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 /* 🙈 05/11 (คำสั่ง user "งงกับตั้งจุดเรียกเติม … เอาออกก่อน user งง") — ซ่อนทางเบิกแบบ MIN/MAX หน้าไลน์ทั้งชุด
    (ปุ่ม ⚙️ · โมดัล · ส่วน "ถึงจุดเรียกเติม" · "ยังไม่ตั้งจุดเรียกเติม" · "ยอดคลังต่ำกว่าขั้นต่ำ ต้องผลิตเติม")
@@ -835,7 +836,7 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
           )}
           {split.produceUnknown.length > 0 && (
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-              ⚪ {tr("ยังเช็คไม่ได้")} {split.produceUnknown.length} {tr("พาร์ท — ไม่มียอดในคลังเลย")}
+              ⚪ {tr("ยังเช็คไม่ได้")} {split.produceUnknown.length} {tr("พาร์ท — ไม่มียอดในคลัง หรือยอดในระบบติดลบ (ต้องนับสต็อก)")}
               ({split.produceUnknown.slice(0, 6).map(s => `${s.mat_no} @ ${s.loc}`).join(' · ')}{split.produceUnknown.length > 6 ? ' …' : ''})
               · {tr("ไปตรวจนับที่ Line Stock ก่อน ระบบถึงจะเตือนได้")}
             </div>
@@ -883,8 +884,8 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
               {r.hold_reason && <span style={{ fontSize: 11.5, color: 'var(--text2)', fontStyle: 'italic' }}>“{r.hold_reason}”</span>}
               {canDecide && (
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                  <button disabled={busy === r.id} onClick={() => unhold(r)} style={btn('#f59e0b', '#1a1205')}>{tr('↩ เบิกเลย')}</button>
-                  <button disabled={busy === r.id} onClick={() => cancel(r)} style={btn('transparent', 'var(--muted)', 'var(--border2)')}>{tr('✕ ไม่ใช้แล้ว')}</button>
+                  <BusyButton bare disabled={busy === r.id} onClick={() => unhold(r)} style={btn('#f59e0b', '#1a1205')}>{tr('↩ เบิกเลย')}</BusyButton>
+                  <BusyButton bare disabled={busy === r.id} onClick={() => cancel(r)} style={btn('transparent', 'var(--muted)', 'var(--border2)')}>{tr('✕ ไม่ใช้แล้ว')}</BusyButton>
                 </span>
               )}
             </div>
@@ -932,8 +933,8 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
                 ) : null; })()}
                 {r.status === 'delivered' && canReceive && (
                   <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                    <button disabled={busy === r.id} onClick={() => receive(r, true)} style={btn('#22c55e', '#04140a')}>{tr('✔ รับครบ')}</button>
-                    <button disabled={busy === r.id} onClick={() => receive(r, false)} style={btn('transparent', '#f59e0b', 'rgba(245,158,11,0.5)')}>{tr('⚠ ได้ไม่ครบ')}</button>
+                    <BusyButton bare disabled={busy === r.id} onClick={() => receive(r, true)} style={btn('#22c55e', '#04140a')}>{tr('✔ รับครบ')}</BusyButton>
+                    <BusyButton bare disabled={busy === r.id} onClick={() => receive(r, false)} style={btn('transparent', '#f59e0b', 'rgba(245,158,11,0.5)')}>{tr('⚠ ได้ไม่ครบ')}</BusyButton>
                   </span>
                 )}
               </div>
@@ -988,8 +989,8 @@ function SuggestRow({ s, canDecide, busy, onPlace, onHold, btn }) {
           <input type="number" value={qty} onChange={e => setQty(e.target.value)} placeholder={tr('จำนวน')}
             title={s.suggestQty ? `${tr("ระบบเสนอ")} ${s.suggestQty} (${tr("เติมให้ถึง")} max)` : tr("ยังไม่ได้ตั้ง max/จำนวนเบิก — กรอกเอง")}
             style={{ width: 84, padding: '4px 8px', borderRadius: 'var(--ctl-r)', fontSize: 12 }} />
-          <button disabled={busy} onClick={() => onPlace(s, qty)} style={btn('#22c55e', '#04140a')}>{tr('เบิก')}</button>
-          <button disabled={busy} onClick={() => onHold(s)} style={btn('transparent', '#f59e0b', 'rgba(245,158,11,0.5)')}>{tr('⏸ พักไว้')}</button>
+          <BusyButton bare disabled={busy} onClick={() => onPlace(s, qty)} style={btn('#22c55e', '#04140a')}>{tr('เบิก')}</BusyButton>
+          <BusyButton bare disabled={busy} onClick={() => onHold(s)} style={btn('transparent', '#f59e0b', 'rgba(245,158,11,0.5)')}>{tr('⏸ พักไว้')}</BusyButton>
         </span>
       )}
     </div>
@@ -1126,9 +1127,9 @@ function LevelSetupModal({ lineName, lines = [], upMats = [], levels, onHand, re
         </div>
         <div style={{ padding: '12px 18px', borderTop: '1px solid var(--border2)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={{ fontSize: 12.5, padding: '7px 16px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{ fontSize: 12.5, fontWeight: 800, padding: '7px 18px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: 'var(--accent)', border: 'none', color: 'var(--accent-ink)' }}>
-            {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
-          </button>
+          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={{ fontSize: 12.5, fontWeight: 800, padding: '7px 18px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: 'var(--accent)', border: 'none', color: 'var(--accent-ink)' }}>
+            {tr('บันทึก')}
+          </BusyButton>
         </div>
       </div>
     </div>

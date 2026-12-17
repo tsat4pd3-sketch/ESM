@@ -39,6 +39,7 @@ import { DeleteButton } from '../components/IconButton';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 /* ═══════════════════════════════════════════════════════════════════════════
    🚀 NPI — พาร์ทใหม่: APQP / PPAP / Drawing Rev / ECI / Tooling Plan — /npi
    2026-09-07 · แบบเต็ม + กฎ: docs/modules/npi-apqp.md
@@ -423,7 +424,7 @@ export default function NPI() {
           footer={<>
             {projModal.id && <button style={{ ...ghost, color: 'var(--red)', marginRight: 'auto' }} onClick={() => { setProjModal(null); delProject(projModal); }}>{tr('ลบโปรเจค')}</button>}
             <button style={ghost} onClick={() => setProjModal(null)}>{tr('ยกเลิก')}</button>
-            <button style={btn()} disabled={saving} onClick={saveProject}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+            <BusyButton bare style={btn()} busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={saveProject}>{tr('บันทึก')}</BusyButton>
           </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('รหัสโปรเจค')} hint={tr('เว้นว่าง = ระบบตั้งให้')}><input style={inp} value={projModal.project_code} onChange={e => setProjModal({ ...projModal, project_code: e.target.value })} placeholder="NPI-2026-001" /></Field>
@@ -464,7 +465,7 @@ export default function NPI() {
         <Modal title={partModal.id ? `${tr("แก้ไขพาร์ท")} ${partModal.part_no}` : tr("เพิ่มพาร์ทในโปรเจค")} onClose={() => setPartModal(null)} width={720}
           footer={<>
             <button style={ghost} onClick={() => setPartModal(null)}>{tr('ยกเลิก')}</button>
-            <button style={btn()} disabled={saving} onClick={savePart}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+            <BusyButton bare style={btn()} busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={savePart}>{tr('บันทึก')}</BusyButton>
           </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชุด PFC/FMEA/CP ที่มีอยู่')} hint={tr('เลือกแล้วเติมข้อมูลพาร์ทให้ · ไม่มี = สร้างจากคลัง PFMEA ได้เลย')} span={2}>

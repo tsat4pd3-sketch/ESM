@@ -13,6 +13,7 @@ import NoticeBar from './NoticeBar';
 import { can } from '../utils/permissions';
 import { askConfirm } from '../utils/askConfirm';
 import { tr } from '../utils/i18n';
+import BusyButton from './BusyButton';
 
 const COLS = 'scope_kind, scope_name, display_name, panel, parent_name, subtitle, limit_kw, limit_a, gauge_max_kw, idle_kw, sort_order, is_active, updated_at, updated_by';
 const FIELDS = ['display_name', 'panel', 'parent_name', 'subtitle', 'limit_kw', 'limit_a', 'gauge_max_kw', 'idle_kw', 'sort_order', 'is_active'];
@@ -176,10 +177,10 @@ export default function EnergyMeterSetup() {
                     <td style={{ ...td, textAlign: 'center' }}><input type="checkbox" checked={d.is_active !== false} disabled={dis} onChange={e => setD(k, 'is_active', e.target.checked)} aria-label={tr('แสดงบนบอร์ด')} /></td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>
                       {canEdit && <>
-                        <button type="button" className="pg-btn primary" disabled={!dirty || busy === k} onClick={() => save(r)}>{busy === k ? '…' : tr('บันทึก')}</button>{' '}
+                        <BusyButton type="button" variant="primary" disabled={!dirty || busy === k} onClick={() => save(r)}>{tr('บันทึก')}</BusyButton>{' '}
                         {dirty && <button type="button" className="pg-btn" disabled={busy === k} onClick={() => setDrafts(x => ({ ...x, [k]: toDraft(r) }))}>{tr('ยกเลิก')}</button>}{' '}
-                        <button type="button" className="pg-btn" disabled={busy === k || kids.length > 0} onClick={() => remove(r)}
-                          title={kids.length ? `${tr('มีตู้ลูก')} ${kids.length} ${tr('ตู้ — ย้ายแม่ของตู้ลูกก่อน')}` : tr('เอาออกจากบอร์ด')}>{tr('ลบ')}</button>
+                        <BusyButton type="button" disabled={busy === k || kids.length > 0} onClick={() => remove(r)}
+                          title={kids.length ? `${tr('มีตู้ลูก')} ${kids.length} ${tr('ตู้ — ย้ายแม่ของตู้ลูกก่อน')}` : tr('เอาออกจากบอร์ด')}>{tr('ลบ')}</BusyButton>
                       </>}
                     </td>
                   </tr>
@@ -219,7 +220,7 @@ export default function EnergyMeterSetup() {
                     onChange={e => setB('e', e.target.value)} aria-label={`${tr('จบ Baseline')} ${p}`} />
                   {/* ช่อง time แสดงผลตามเครื่อง (อาจเป็น AM/PM) ⇒ ทวนค่า 24 ชม. ให้เห็นเสมอ (กฎเวลาที่คนกรอก) */}
                   <span style={{ fontSize: 12, color: 'var(--text2)' }}>{b.s || b.e ? `= ${b.s || '--:--'}–${b.e || '--:--'} ${tr('น.')}` : tr('ไม่ตั้ง')}</span>
-                  {canEdit && <button type="button" className="pg-btn primary" disabled={!dirty || busy === `t|${p}`} onClick={() => saveTarget(p)}>{busy === `t|${p}` ? '…' : tr('บันทึก')}</button>}
+                  {canEdit && <BusyButton type="button" variant="primary" disabled={!dirty} busy={busy === `t|${p}`} onClick={() => saveTarget(p)}>{tr('บันทึก')}</BusyButton>}
                   {panelCfg?.[p]?.updated_by && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('แก้ล่าสุดโดย')} {panelCfg[p].updated_by}</span>}
                 </div>
               );
@@ -255,7 +256,7 @@ export default function EnergyMeterSetup() {
                 {parentOpts(null).map(x => <option key={keyOf(x)} value={x.scope_name}>{labelOf(x)}</option>)}
               </select>
             </label>
-            <button type="button" className="pg-btn primary" disabled={busy === 'add' || !add.scope} onClick={create}>{busy === 'add' ? '…' : tr('เพิ่มตู้')}</button>
+            <BusyButton type="button" variant="primary" disabled={!add.scope} busy={busy === 'add'} onClick={create}>{tr('เพิ่มตู้')}</BusyButton>
           </div>
         </div>
       )}

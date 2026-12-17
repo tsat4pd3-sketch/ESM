@@ -58,6 +58,7 @@ import { PartsMasterPanel } from './productMaster/PartsMasterPanel';
 import { KanbanStdPanel } from './productMaster/KanbanStdPanel';
 import { ExportPanel } from './productMaster/ExportPanel';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 // ทะเบียนลูกค้า/Supplier (DR customers · suppliers — 2026-09-08 single-source audit): แผง CRUD กลาง + picker กลาง
 loadProcessTypes(); // master กระบวนการ data-driven
 
@@ -1478,9 +1479,9 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
               <button onClick={() => { setEditing(null); setEcSource(null); }} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1, background: ecSource ? '#7c3aed' : undefined }}>
-                {saving ? (imageUploading ? tr('กำลังอัปโหลดรูป...') : '...') : ecSource ? tr('บันทึก EC') : tr('บันทึก')}
-              </button>
+              <BusyButton bare onClick={handleSave} busy={saving} busyLabel={imageUploading ? tr('กำลังอัปโหลดรูป...') : undefined} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1, background: ecSource ? '#7c3aed' : undefined }}>
+                {ecSource ? tr('บันทึก EC') : tr('บันทึก')}
+              </BusyButton>
             </div>
           </div>
         </div>
@@ -1521,9 +1522,9 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
               <button onClick={() => setKanbanEditing(null)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={handleKanbanSave} disabled={kanbanSaving || !kanbanForm.mat_no} style={{ ...btnPrimary, opacity: (kanbanSaving || !kanbanForm.mat_no) ? 0.5 : 1 }}>
-                {kanbanSaving ? '...' : tr('บันทึก')}
-              </button>
+              <BusyButton bare onClick={handleKanbanSave} busy={kanbanSaving} disabled={!kanbanForm.mat_no} style={{ ...btnPrimary, opacity: (kanbanSaving || !kanbanForm.mat_no) ? 0.5 : 1 }}>
+                {tr('บันทึก')}
+              </BusyButton>
             </div>
           </div>
         </div>

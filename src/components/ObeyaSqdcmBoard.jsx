@@ -82,7 +82,7 @@ import Segmented from './Segmented';
 import QualityPhotoField from './QualityPhotoField';
 import ImageLightbox from './ImageLightbox';   // 🔍 ฉากดูรูปของกลาง (ห้ามเปิดแท็บใหม่ ห้ามเขียนโมดัลเอง)
 import { uploadActionPhoto, removeActionImg } from '../utils/actionImage';
-import { LOOKBACK_DAYS, presetRange, addDays, rangeDays, normalizeRange } from '../utils/timeRange';
+import { addDays, rangeDays, normalizeRange } from '../utils/timeRange';
 import {
   OBEYA_AXES, PERIODS, periodRange, prevRange, statusColor, statusOf, statusWhy, gapToTarget,
   axisOee, axisSafety, axisQuality, axisDelivery, axisCost, axisMan, actionHealth, scopeActions, fillDays, round1,
@@ -95,6 +95,8 @@ import {
 import { tr } from '../utils/i18n';
 import Skeleton from './Skeleton';
 import { getWorkDate } from '../utils/workDate';
+import SiteConfigNote from './SiteConfigNote';
+import { saveSiteConfig } from '../utils/siteConfig';
 const dayLabel = (k) => { const [, m, d] = String(k).split('-'); return `${+d}/${+m}`; };
 /* แผ่นบนมือถือสูงคงที่ — เท่ากับแท็บบอร์ด KPI (ObeyaKpiBoard) ให้ 2 แท็บหน้าตาเดียวกัน */
 const MOBILE_SHEET_H = 330;
@@ -368,12 +370,15 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
 
   // ── Action items (Main project — คนละ client จึงแยก board) ──────────────────────
   const [actions, setActions] = useState([]);
+  /* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — ใบที่ปิดแล้วต้องมีขอบบน `to` ด้วย
+     (เดิมดูเดือนก่อนก็ลากใบประชุมหลังเดือนนั้นเข้ามา) + ดึงครบทุกหน้า (เดิม `.limit(300)` ตัดเงียบ)
+     ใบ open/doing = งานค้าง "ณ ตอนนี้" ทุกวันที่ (ก้อนสด ตั้งใจ — ตามงานค้างไม่ให้หลุดเพราะช่วงวัน) */
   const loadActions = useCallback(async () => {
-    const { data, error } = await supabase.from('meeting_action_items').select('*')
-      .or(`status.in.(open,doing),meeting_date.gte.${from}`)
-      .order('due_date', { nullsFirst: false }).limit(300);
-    if (!error) setActions(data || []);
-  }, [from]);
+    const { rows, error } = await fetchAllPages(() => supabase.from('meeting_action_items').select('*')
+      .or(`status.in.(open,doing),and(meeting_date.gte.${from},meeting_date.lte.${to})`)
+      .order('due_date', { nullsFirst: false }), { maxPages: 1000 });
+    if (!error) setActions(rows || []);
+  }, [from, to]);
   useLiveBoard(loadActions, {
     tables: ['meeting_action_items'], topic: 'obeya-actions', tier: LIVE.PAGE,
     rate: RATE.BACKUP, client: supabase,
@@ -387,16 +392,20 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
   useEffect(() => {
     let alive = true;
     (async () => {
+      /* 09/12 — ปิด/ยกเลิก: `updated_at` อยู่ใน "วันทำงาน" from..to (ตัดที่ 08:00 เวลาไทย · มีขอบบนแล้ว)
+         กำลังทำ (monitoring) = ก้อนสด ณ ตอนนี้ (ตั้งใจ) · ดึงครบทุกหน้า (เดิม `.limit(500/1000)` ตัดเงียบ) */
+      const t0 = `${from}T08:00:00+07:00`, t1 = `${addDays(to, 1)}T08:00:00+07:00`;
       const [im, kz] = await Promise.all([
-        supabaseDR.from('improvements').select('id, title, line_name, status, start_date, do_started_at, created_at, updated_at, problem_label')
-          .in('status', ['monitoring', 'done', 'cancelled']).or(`status.eq.monitoring,updated_at.gte.${from}T00:00:00+07:00`)
-          .order('updated_at', { ascending: false }).limit(500),
-        supabase.from('act05_kaizen').select('id, reg_no, title, status, section, department, kaizen_date, employee_name, kind')
-          .gte('kaizen_date', from).lte('kaizen_date', to).order('kaizen_date', { ascending: false }).limit(1000),
+        fetchAllPages(() => supabaseDR.from('improvements').select('id, title, line_name, status, start_date, do_started_at, created_at, updated_at, problem_label')
+          .in('status', ['monitoring', 'done', 'cancelled']).or(`status.eq.monitoring,and(updated_at.gte.${t0},updated_at.lt.${t1})`)
+          .order('updated_at', { ascending: false }), { maxPages: 1000 }),
+        fetchAllPages(() => supabase.from('act05_kaizen').select('id, reg_no, title, status, section, department, kaizen_date, employee_name, kind')
+          .gte('kaizen_date', from).lte('kaizen_date', to).order('kaizen_date', { ascending: false }), { maxPages: 1000 }),
       ]);
       if (!alive) return;
-      setImpBad(!!im.error); setImps(im.error ? [] : (im.data || []));
-      setKzBad(!!kz.error); setKaizens(kz.error ? [] : (kz.data || []));
+      const imBad = !!(im.error || im.truncated), kzFail = !!(kz.error || kz.truncated);
+      setImpBad(imBad); setImps(imBad ? [] : im.rows);
+      setKzBad(kzFail); setKaizens(kzFail ? [] : kz.rows);
     })();
     return () => { alive = false; };
   }, [from, to]);
@@ -477,9 +486,12 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
   // ── KPI รายแกน (คำนวณใน obeyaKpi.js ทั้งหมด) ────────────────────────────────────
   const kOeeM = useMemo(() => axisOee({ sessions: fSess, target }), [fSess, target]);
   const kOeePrev = useMemo(() => axisOee({ sessions: fPrev, target }), [fPrev, target]);
-  const kSM = useMemo(() => axisSafety({ logs: fAttend }), [fAttend]);
+  /* 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน") — แกน S/M ใช้ชุดเดียวกับแกน C (`fAttendC`)
+     เดิม S/M คงแถว "ไม่รู้ไลน์" ไว้ทุกขอบเขต แต่ C ตัดออก ⇒ ขอบเขตเดียวกัน 2 แผ่นนับคนคนละชุด
+     ⇒ ขอบเขตย่อยตัดแถวไม่รู้ไลน์ออกทุกแผ่น + เขียนบนแผ่นว่าตัดกี่คน-วัน · ทั้งโรงงาน = ครบเหมือนเดิม */
+  const kSM = useMemo(() => axisSafety({ logs: fAttendC }), [fAttendC]);
   const kQM = useMemo(() => axisQuality({ sessions: fSess, defects: fDefs, target }), [fSess, fDefs, target]);
-  const kMM = useMemo(() => axisMan({ logs: fAttend }), [fAttend]);
+  const kMM = useMemo(() => axisMan({ logs: fAttendC }), [fAttendC]);
 
   const kDM = useMemo(() => {
     let plan = 0, made = 0;
@@ -559,9 +571,9 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
 
   // ── โหมดปี: KPI จากผลรวมรายเดือน (obeyaYear.js) — โครงผลลัพธ์เดียวกับโหมดเดือน ─────────
   const kOeeY = useMemo(() => axisOeeYear({ rows: ySess, year, target }), [ySess, year, target]);
-  const kSY = useMemo(() => axisSafetyYear({ rows: yAttend, year }), [yAttend, year]);
+  const kSY = useMemo(() => axisSafetyYear({ rows: yAttendC, year }), [yAttendC, year]);
   const kQY = useMemo(() => axisQualityYear({ rows: ySess, defects: yDefs, year, target }), [ySess, yDefs, year, target]);
-  const kMY = useMemo(() => axisManYear({ rows: yAttend, year }), [yAttend, year]);
+  const kMY = useMemo(() => axisManYear({ rows: yAttendC, year }), [yAttendC, year]);
   const kDY = useMemo(() => axisDeliveryYear({ rows: yOrders, year }), [yOrders, year]);
   const kCY = useMemo(() => {
     const comps = RATE_COMPONENTS.map(c => c.key);
@@ -623,10 +635,14 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
   /* ═══ 🔎 ตารางเจาะใน popup (08/12) — แถวชุดเดียวกับที่คิดตัวเลขใหญ่ · สูตรของกลางเดิม (defectQty · orderPlanQty · otCostOf · moCostOf · rateFor) ═══ */
   const sessLine = useMemo(() => Object.fromEntries(fSess.map(s => [s.id, s.line_name])), [fSess]);
   const sessDate = useMemo(() => Object.fromEntries(fSess.map(s => [s.id, s.work_date])), [fSess]);
-  const bdS = useMemo(() => (isYear ? bdSafetyYear({ attend: yAttend, lineOf: lineOfYearRow }) : bdSafety({ logs: fAttend, lineOf: lineOfLog })),
-    [isYear, yAttend, lineOfYearRow, fAttend, lineOfLog]);
-  const bdM = useMemo(() => (isYear ? bdManYear({ attend: yAttend, lineOf: lineOfYearRow }) : bdMan({ logs: fAttend, lineOf: lineOfLog })),
-    [isYear, yAttend, lineOfYearRow, fAttend, lineOfLog]);
+  const bdS = useMemo(() => (isYear ? bdSafetyYear({ attend: yAttendC, lineOf: lineOfYearRow }) : bdSafety({ logs: fAttendC, lineOf: lineOfLog })),
+    [isYear, yAttendC, lineOfYearRow, fAttendC, lineOfLog]);
+  const bdM = useMemo(() => (isYear ? bdManYear({ attend: yAttendC, lineOf: lineOfYearRow }) : bdMan({ logs: fAttendC, lineOf: lineOfLog })),
+    [isYear, yAttendC, lineOfYearRow, fAttendC, lineOfLog]);
+  /* แถวเช็คชื่อที่ตัดออกจาก S/M (ไม่รู้ไลน์ · ขอบเขตย่อยเท่านั้น) — เขียนบนแผ่น ห้ามตัดเงียบ */
+  const smUnscoped = isYear ? yAttend.length - yAttendC.length : fAttend.length - fAttendC.length;
+  const smUnscopedTxt = smUnscoped > 0
+    ? `${tr('แถวเช็คชื่อที่ไม่ระบุจุดงาน/ไลน์')} ${smUnscoped} ${isYear ? tr('แถวสรุป') : tr('คน-วัน')} ${tr('ไม่ได้นับ (นับเฉพาะเมื่อดู ทั้งโรงงาน)')}` : '';
   const bdQ = useMemo(() => (isYear ? bdQualityYear({ defects: yDefs }) : bdQuality({
     defects: fDefs.filter(d => !isTrialDefect(d)), qtyOf: defectQty,    // %Q ใช้ defectQty (ของสงสัยรอ QA ไม่นับ) — ชุดเดียวกับแผ่น Q
     typeOf: d => d.dr_defect_types?.name_th, partOf: d => d.prod_orders?.mat_no, lineOf: d => sessLine[d.session_id], dateOfRow: d => sessDate[d.session_id],
@@ -716,17 +732,27 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
 
   /* 💡 สรุป Kaizen/Improvement ของขอบเขต — Kaizen กรองด้วย "ส่วนงาน" (ใบไม่ผูกไลน์) · Improvement กรองด้วยไลน์ · ไม่มีเป้า ⇒ ไฟเทา (กฎความซื่อสัตย์) */
   const impScoped = useMemo(() => imps.filter(r => (r.line_name ? lineOk(r.line_name) : isPlant(scope))), [imps, lineOk, scope]);
+  /* 09/12 — Kaizen ใช้ขอบเขตชั้นที่ละเอียดที่สุดที่ใบมีจริง: ส่วนงาน → **แผนก** (`department` = orgKey)
+     เดิมกรองแค่ส่วนงาน ⇒ เลือกแผนก/CC/ไลน์ ก็ยังนับทั้งส่วนงาน · ใบไม่มีไลน์ ⇒ ระดับไลน์ยังนับทั้งแผนก (เขียนบนจอ) */
+  const kzDeps = useMemo(() => {
+    if (isPlant(scope)) return null;
+    const deps = org.chainOf(scope.kind, scope.value).filter(a => a.kind === 'department').map(a => String(a.value || '').trim().toLowerCase());
+    return deps.length ? new Set(deps) : null;
+  }, [scope, org]);
   const kzScoped = useMemo(() => {
     const sel = scopeSecs ? new Set([...scopeSecs].map(x => String(x || '').trim().toLowerCase())) : null;
-    return kaizens.filter(r => inSectionScope(sections, r.section) && (!sel || sel.has(String(r.section || '').trim().toLowerCase())));
-  }, [kaizens, sections, scopeSecs]);
+    return kaizens.filter(r => inSectionScope(sections, r.section) && (!sel || sel.has(String(r.section || '').trim().toLowerCase()))
+      && (!kzDeps || kzDeps.has(String(r.department || '').trim().toLowerCase())));
+  }, [kaizens, sections, scopeSecs, kzDeps]);
   const kzSum = useMemo(() => {
     const kz = { total: kzScoped.length, approved: 0, pending: 0, rejected: 0 };
     kzScoped.forEach((r) => { if (r.status === 'approved') kz.approved++; else if (r.status === 'rejected') kz.rejected++; else kz.pending++; });
     const im = { total: impScoped.length, doing: 0, done: 0, cancelled: 0 };
     impScoped.forEach((r) => { if (r.status === 'done') im.done++; else if (r.status === 'cancelled') im.cancelled++; else im.doing++; });
     const scopedToSection = !isPlant(scope) && scopeSecs && scopeSecs.length && scope.kind !== 'section' && scope.kind !== 'department';
-    const note = scopedToSection ? 'Kaizen นับทั้งส่วนงาน (ใบไม่ระบุไลน์)' : (!isPlant(scope) && !(scopeSecs && scopeSecs.length) ? 'ขอบเขตนี้ไม่ผูกส่วนงาน — นับ Kaizen ไม่ได้' : '');
+    const note = scopedToSection
+      ? (kzDeps ? 'Kaizen นับทั้งแผนก (ใบไม่ระบุไลน์)' : 'Kaizen นับทั้งส่วนงาน (ใบไม่ระบุไลน์/แผนก)')
+      : (!isPlant(scope) && !(scopeSecs && scopeSecs.length) ? 'ขอบเขตนี้ไม่ผูกส่วนงาน — นับ Kaizen ไม่ได้' : '');
     const items = [
       ...kzScoped.map(r => ({ id: `k${r.id}`, kind: 'Kaizen', title: r.title || r.reg_no || '(ไม่มีหัวข้อ)', where: r.section || '—', who: r.employee_name || '', date: r.kaizen_date || '',
         st: r.status, stLabel: ({ submitted: 'รอหัวหน้างานตรวจ', checked: 'รอ ผจก.ประเมิน', returned: 'ส่งกลับแก้ไข', approved: 'อนุมัติแล้ว', rejected: 'ไม่เข้าหลักเกณฑ์' })[r.status] || r.status || '—',
@@ -736,7 +762,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
         tone: r.status === 'done' ? 'good' : r.status === 'cancelled' ? 'none' : 'info', go: '/improvements' })),
     ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     return { kz, im, total: kz.total + im.total, note, items };
-  }, [kzScoped, impScoped, scope, scopeSecs]);
+  }, [kzScoped, impScoped, scope, scopeSecs, kzDeps]);
   const kzStat = useMemo(() => {
     if (impBad || kzBad) return { status: 'none', label: 'โหลดไม่ได้', why: `${impBad ? 'โหลดโปรเจคปรับปรุง (DR) ไม่ได้' : ''}${impBad && kzBad ? ' · ' : ''}${kzBad ? 'โหลดใบ Kaizen (Main) ไม่ได้' : ''}` };
     if (!kzSum.total) return { status: 'none', label: 'ยังไม่มี', why: 'ยังไม่มีใบ Kaizen/โปรเจคปรับปรุงของขอบเขตนี้ในช่วงที่ดู' };
@@ -1039,15 +1065,14 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           และมันคนละความหมายกับ "สเกล" ของหน้าอื่น (ดูคอมเมนต์ที่ state `custom`) */}
       {!board && (
         <TimeRangeBar
-          scale={null} scales={null} presets={LOOKBACK_DAYS}
+          scale={null} scales={null} periods={[]}
           from={from} to={to} today={today}
           onFrom={v => setCustomSide('from', v)}
           onTo={v => setCustomSide('to', v)}
-          onPreset={d => setCustom(presetRange(d, today))}
           style={{ margin: '8px 0 10px', flexShrink: 0 }}
           note={custom
             ? tr("📌 กำลังใช้กรอบเวลาที่กำหนดเอง — กดปุ่ม สัปดาห์นี้/เดือนนี้/ปีนี้ ในแถบด้านบนเพื่อกลับไปช่วงมาตรฐาน")
-            : tr("แก้วันที่หรือกดปุ่มย้อนหลัง เพื่อดูช่วงอื่นนอกเหนือจาก สัปดาห์นี้ / เดือนนี้ / ปีนี้")}
+            : tr("แก้วันที่ เพื่อดูช่วงอื่นนอกเหนือจาก สัปดาห์นี้ / เดือนนี้ / ปีนี้")}
         />
       )}
 
@@ -1094,7 +1119,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           <Sheet k={k} cw={cw} idx={0} icon={axisSheet('S').icon} title={tr('S ความปลอดภัย')}
             sub={`${ytdTag}${tr("ใส่ PPE ครบตอนเช็คชื่อ")} (leading)`} big={kS.value ?? '—'} unit={kS.value != null ? '%' : ''}
             stat={statusWhy(kS.value, kS.target, 'up', '%')}
-            foot={<WarnNote k={k} text={kS.note} tone="bad" />}
+            foot={<WarnNote k={k} text={smUnscopedTxt ? [kS.note, smUnscopedTxt].filter(Boolean).join(' · ') : kS.note} tone="bad" />}
             link={tr("ไปหน้าเช็คชื่อ/PPE")} onLink={() => drill('/daily-checker')}>
             {drillBody(isYear ? (yearBars(kS, { name: tr("PPE ครบ") }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kS.series.length ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -1212,7 +1237,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
             sub={`${ytdTag}${tr("มา")} ${kM.present ?? 0} · ${tr("ขาด")} ${kM.absent ?? 0}${kM.ot ? ` · OT ${kM.ot}` : ''}`}
             big={kM.value ?? '—'} unit={kM.value != null ? '%' : ''}
             delta={gapToTarget(kM.value, kM.target, 'up')} stat={statusWhy(kM.value, kM.target, 'up', '%')}
-            foot={kM.note ? <WarnNote k={k} text={kM.note} />
+            foot={(kM.note || smUnscopedTxt) ? <WarnNote k={k} text={[kM.note, smUnscopedTxt].filter(Boolean).join(' · ')} />
               : tr("อัตรามาทำงานจากการเช็คชื่อรายวัน (ยังไม่มีข้อมูลขวัญกำลังใจ)")}
             link={tr("ดูกำลังคนย้อนหลัง")} onLink={() => drill('/workforce-insight')}>
             {drillBody(isYear ? (yearBars(kM, { name: tr("มาทำงาน") }) || <EmptyChart k={k} text={tr("ยังไม่มีบันทึกเช็คชื่อในปีนี้")} />) : kM.series.length ? (
@@ -1473,7 +1498,10 @@ function OtRateModal({ value, fullName, onClose, onSaved }) {
     const n = Number(v);
     if (!(n >= 0) || v === '') { toast.error(tr('กรอกค่าแรงเป็นตัวเลข ≥ 0')); return; }
     setBusy(true);
-    const ok = checkWriteRows(await supabase.from('obeya_cost_settings').update({ ot_wage_per_hour: n, updated_by_name: fullName || null }).eq('id', 'default').select('id'),
+    const patch = { ot_wage_per_hour: n, updated_by_name: fullName || null };
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js) · ระบบเดิม = update เดิมเป๊ะ
+    const ok = checkWriteRows(await saveSiteConfig(supabase, 'obeya_cost_settings', 'default', patch,
+      () => supabase.from('obeya_cost_settings').update(patch).eq('id', 'default').select('id')),
       tr('ค่าแรงมาตรฐาน OT'), { zeroMsg: tr("ไม่มีสิทธิ์ kpi:manage") });
     setBusy(false);
     if (ok) { toast.success(`${tr('ตั้งค่าแรง OT')} ${n.toLocaleString('en-US')} ${tr('บาท/ชม. แล้ว')}`); onSaved(n); }
@@ -1487,6 +1515,9 @@ function OtRateModal({ value, fullName, onClose, onSaved }) {
           {tr('ตัวเลขเดียวทั้งโรงงาน ใช้คิด "ค่า OT" บนแกน C: ชม. OT จากเช็คชื่อ × ค่าแรงนี้ × ตัวคูณตามปฏิทิน (วันทำงาน 1.5 · วันหยุด 1.5/2)')}
           <br /><b style={{ color: 'var(--amber)' }}>{tr('ประมาณการเพื่อให้หน้างานเห็นภาพ ไม่ใช่ต้นทุนบัญชี')}</b>
         </div>
+        <SiteConfigNote client={supabase} table="obeya_cost_settings" id="default" style={{ marginBottom: 10 }}
+          onReset={() => supabase.from('obeya_cost_settings').select('ot_wage_per_hour').eq('id', 'default').maybeSingle()
+            .then(({ data }) => { if (data) onSaved(Number(data.ot_wage_per_hour)); })} />
         <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('บาท / ชั่วโมง')}</label>
         <input type="number" min="0" step="any" value={v} onChange={e => setV(e.target.value)} autoFocus
           onKeyDown={e => { if (e.key === 'Enter') save(); }}

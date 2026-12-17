@@ -20,6 +20,7 @@ import Segmented from './Segmented';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from './BusyButton';
 const COLS = 'id, line_name, mat_no, part_name, request_qty, picked_qty, delivered_at, delivered_by, status, sap_pending_qty, sap_pending_note, sap_pending_at, sap_pending_by_name, sap_cleared_at, sap_cleared_by_name';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
 const dt = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -134,10 +135,10 @@ export default function SapPendingReport() {
                         {r.sap_cleared_at
                           ? <span style={{ fontSize: 12, color: 'var(--green)' }}>✔ {dt(r.sap_cleared_at)}{r.sap_cleared_by_name ? ` · ${r.sap_cleared_by_name}` : ''}</span>
                           : canClear && (
-                            <button disabled={busy === r.id} onClick={() => clear(r)}
+                            <BusyButton bare busy={busy === r.id} onClick={() => clear(r)}
                               style={{ padding: '6px 10px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                              {busy === r.id ? '…' : tr('✔ ตัดใน SAP แล้ว')}
-                            </button>
+                              {tr('✔ ตัดใน SAP แล้ว')}
+                            </BusyButton>
                           )}
                       </td>
                     </tr>

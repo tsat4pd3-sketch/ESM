@@ -30,6 +30,7 @@ import { dieSetMats } from '../utils/dieSetMats'; // 🔨 ชุดแม่พ�
 import { askConfirm } from '../utils/askConfirm';
 import { mapPool } from '../utils/mapPool';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' };
@@ -528,9 +529,9 @@ export default function DieLayout({
                             {placed ? tr('วางตำแหน่งใหม่') : tr('วางบนผังนี้')}
                           </button>
                           {placed && (
-                            <button onClick={() => removeFromMap(selDie)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12, color: 'var(--red)' }}>
+                            <BusyButton bare onClick={() => removeFromMap(selDie)} style={{ ...btnGhost, padding: '5px 10px', fontSize: 12, color: 'var(--red)' }}>
                               {tr('✕ เอาออกจากผัง')}
-                            </button>
+                            </BusyButton>
                           )}
                         </div>
                       )}
@@ -657,9 +658,9 @@ function AreaFormModal({ mode, area, onClose, onSaved }) {
           <div><label style={lbl}>{tr('หมายเหตุ')}</label><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></div>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          {mode === 'edit' && <button onClick={del} style={{ ...btnGhost, color: 'var(--red)', marginRight: 'auto' }}>{tr('ลบผัง')}</button>}
+          {mode === 'edit' && <BusyButton bare onClick={del} style={{ ...btnGhost, color: 'var(--red)', marginRight: 'auto' }}>{tr('ลบผัง')}</BusyButton>}
           <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</button>
+          <BusyButton bare onClick={save} busy={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</BusyButton>
         </div>
       </div>
     </div>

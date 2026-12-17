@@ -21,6 +21,7 @@ import useColumnHistory from '../utils/useColumnHistory';
 import { matchRepairWi } from '../utils/repairWi';
 
 import { tr, dateLocale } from '../utils/i18n';
+import BusyButton from './BusyButton';
 const TABLE = { downtime: 'downtime_logs', defect: 'defect_logs' };
 const TYPE_COL = { downtime: 'downtime_type_id', defect: 'defect_type_id' };
 
@@ -137,10 +138,10 @@ export default function ProblemFixModal({ kind, row, title, actorName, onClose, 
           <button onClick={onClose} style={{
             padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
             background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{
+          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={{
             padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: '#f59e0b',
             color: '#fff', fontSize: 13, fontWeight: 700, cursor: saving ? 'default' : 'pointer',
-            opacity: saving ? 0.6 : 1 }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+            opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
       </>}
     >
         {/* ── วิธีแก้ไข ── */}

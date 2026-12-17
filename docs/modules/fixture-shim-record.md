@@ -7,6 +7,10 @@
 > ของช่างเหมือนกันแต่คนละหมวด) · route `/fixture` ยัง redirect เข้ามา
 > · **⚠️ แท็บของหน้านี้เปลี่ยน query param จาก `?tab=` → `?fx=`** (`points|shim|status|classify`)
 >   ลิงก์ภายในเขียน `/equipment?tab=jig&fx=shim` (จุดที่แก้แล้ว: `PMCheckData`)
+>
+> ### 🗂️ เลือก JIG ด้วยตาราง ไม่ใช่ dropdown (2026-12-14 · คำสั่ง user)
+> แท็บทะเบียนจุด/บันทึกชิม: ยังไม่เลือก = **ตารางรายชื่อ JIG** (เลข·ชื่อ·ไลน์·จำนวนจุดชิม·มีรูป · เรียง ลงจุดแล้ว→มีรูป→เลข) กดแถวเข้า ·
+> เลือกแล้ว = แถบกรองเหลือ "‹ รายการ JIG" + ชื่อตัวที่เปิด · หน้าตาตาราง = `RegistryTable` (UI-CONVENTIONS §6.56)
 
 
 หน้า `/equipment?tab=jig` (เดิม `/fixture` — redirect ให้ · `FixtureRegistry.jsx`) — ลูกค้าขอ **ระบบบันทึกชิม (shim record)** เพื่อคุม fixture sustainability

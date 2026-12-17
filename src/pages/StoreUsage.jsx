@@ -45,6 +45,7 @@ import ShopTab, { ShopCcPicker } from './storeUsage/shop';
 import ConfirmTab from './storeUsage/confirm';
 import { card, inp, th, td as suTd, fmt, fmtTs, linkStyle, Chip, DocChip, Notice, ItemLabel } from './storeUsage/suUi';
 import FilterBar from '../components/FilterBar';
+import BusyButton from '../components/BusyButton';
 
 /* 🎨 หน้าตาตาม UI-CONVENTIONS §6.35 / UI-STANDARD (04/12 · user "ux/ui ไม่เหมือนหน้าอื่น"):
    การ์ดตัวเลข = <KpiTile> · แถบแจ้ง = <NoticeBar> · ปุ่ม = .pg-btn (ไม่มี emoji) · ชิปสถานะ = พื้น -dim แบบ /line-stock ·
@@ -475,7 +476,7 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
         : bk === null ? (
           <div style={{ ...card, display: 'grid', gap: 8 }}>
             <div style={{ fontSize: 13 }}>{tr('ยังไม่มีใบจองของ CC')} {cc} {tr('เดือน')} {month}</div>
-            {canWrite && <div><button className="pg-btn primary" disabled={busy || stock === null} onClick={create}>{tr('สร้างใบจอง (เติมรายการของ CC ให้อัตโนมัติ)')}</button></div>}
+            {canWrite && <div><BusyButton variant="primary" disabled={busy || stock === null} onClick={create}>{tr('สร้างใบจอง (เติมรายการของ CC ให้อัตโนมัติ)')}</BusyButton></div>}
           </div>
         ) : (
           <>
@@ -495,8 +496,8 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
                 )}
                 <span style={{ flex: 1 }} />
                 {editable && <button className="pg-btn" disabled={busy} onClick={() => setPaste(p => (p == null ? '' : null))} aria-expanded={paste != null}>{tr('วางจาก Excel')}</button>}
-                {editable && <button className="pg-btn" disabled={busy || !Object.keys(edits).length} onClick={() => save()}>{tr('บันทึกร่าง')}</button>}
-                {editable && <button className="pg-btn primary" disabled={busy} onClick={submit}>{tr('ส่งเข้าสายเซ็น')}</button>}
+                {editable && <BusyButton disabled={busy || !Object.keys(edits).length} onClick={() => save()}>{tr('บันทึกร่าง')}</BusyButton>}
+                {editable && <BusyButton variant="primary" disabled={busy} onClick={submit}>{tr('ส่งเข้าสายเซ็น')}</BusyButton>}
               </div>
               {bs.state !== 'no_budget' && (
                 <div style={{ height: 8, borderRadius: 'var(--r-pill)', background: 'var(--bg3)', overflow: 'hidden' }}>
@@ -695,7 +696,7 @@ function StoreTab({ month }) {
                       <button className="pg-btn" onClick={() => setNo(b)}>{tr('บันทึก')}</button>
                     </span>) : '—'}</td>
                   <td style={td}>{b.status === 'approved' && (b.confirmed_at
-                    ? <button className="pg-btn sm" disabled={busy} onClick={() => issue('booking', b)}>{tr('จ่ายของตามใบ')}</button>
+                    ? <BusyButton size="sm" disabled={busy} onClick={() => issue('booking', b)}>{tr('จ่ายของตามใบ')}</BusyButton>
                     : <span style={{ fontSize: 12, color: toneVar('warn') }}>{tr('รอสโตร์ยืนยันจำนวนก่อน (Receiving › ยืนยันยอด)')}</span>)}
                     {b.status === 'issued' && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{fmtTs(b.issued_at)}</span>}</td>
                 </tr>))}</tbody>
@@ -712,7 +713,7 @@ function StoreTab({ month }) {
                 <td style={td}>{r.cost_center}</td><td style={td}>{r.created_by_name || '—'}</td>
                 <td style={td}>{(r.su_request_lines || []).map((l, i) => <div key={i}>{l.su_items?.name} · <span style={{ fontFamily: 'var(--font-mono, monospace)', color: 'var(--muted)' }}>MAT {l.su_items?.mat_no}</span> × {fmt(l.qty)} {l.su_items?.uom}</div>)}</td>
                 <td style={td}>{r.reason}</td>
-                <td style={td}><button className="pg-btn sm" disabled={busy} onClick={() => issue('request', r)}>{tr('จ่ายของ')}</button></td>
+                <td style={td}><BusyButton size="sm" disabled={busy} onClick={() => issue('request', r)}>{tr('จ่ายของ')}</BusyButton></td>
               </tr>))}</tbody>
           </table>
         </div>
@@ -825,7 +826,7 @@ function ImportExport({ fullName, onDone }) {
         <b>{tr('ไฟล์ Stock Usage (Excel)')}</b>
         <input ref={fileRef} type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={onFile} />
         {!hosted && <ImportButton k="store_usage" busy={busy} onClick={() => fileRef.current?.click()} />}
-        {!hosted && <button className="pg-btn" disabled={busy} onClick={exportXlsx}>{tr('ส่งออก Excel')}</button>}
+        {!hosted && <BusyButton disabled={busy} onClick={exportXlsx}>{tr('ส่งออก Excel')}</BusyButton>}
         {prog && <span style={{ fontSize: 12 }}>{tr('กำลังนำเข้า')} {prog.done}/{prog.total}…</span>}
       </div>
       {!pv && <ImportInfo k="store_usage" />}
@@ -852,7 +853,7 @@ function ImportExport({ fullName, onDone }) {
               {tr('ตั้งยอดคงเหลือ (แผนก + Store Hub) ตามไฟล์ — ใช้ตอนเริ่มระบบ/เทียบกับไฟล์ · หลังเริ่มใช้ระบบจริงให้เอาติ๊กออก')}
             </label>)}
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="pg-btn primary" disabled={busy} onClick={run}>{tr('ยืนยันนำเข้า')}</button>
+            <BusyButton variant="primary" disabled={busy} onClick={run}>{tr('ยืนยันนำเข้า')}</BusyButton>
             <button className="pg-btn" disabled={busy} onClick={() => setPv(null)}>{tr('ยกเลิก')}</button>
           </div>
         </div>

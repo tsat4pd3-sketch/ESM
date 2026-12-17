@@ -25,6 +25,7 @@ import { BREAK_POLICY_COLS } from '../utils/oeeMasters';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from './BusyButton';
 const DAYS_BACK = 60;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 14px' };
 const th = { textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, padding: '6px 8px', whiteSpace: 'nowrap' };
@@ -233,11 +234,11 @@ export default function CtReview({ lines = [] }) {
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>
                       {canApprove && (
                         <>
-                          <button className="tbtn" disabled={busy === q.id} onClick={() => approve(q)}
+                          <BusyButton bare className="tbtn" disabled={busy === q.id} onClick={() => approve(q)}
                             style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', marginRight: 6 }}>
                             {tr('✓ อนุมัติ')}
-                          </button>
-                          <button className="tbtn" disabled={busy === q.id} onClick={() => reject(q)}>{tr('✕ ปฏิเสธ')}</button>
+                          </BusyButton>
+                          <BusyButton bare className="tbtn" disabled={busy === q.id} onClick={() => reject(q)}>{tr('✕ ปฏิเสธ')}</BusyButton>
                         </>
                       )}
                     </td>
@@ -301,7 +302,7 @@ export default function CtReview({ lines = [] }) {
                       {inQueue.has(r.matNo)
                         ? <span style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('อยู่ในคิวแล้ว')}</span>
                         : r.canPropose
-                          ? <button className="tbtn" disabled={busy === r.matNo} onClick={() => propose(r)}>{tr('เสนอปรับ')}</button>
+                          ? <BusyButton bare className="tbtn" disabled={busy === r.matNo} onClick={() => propose(r)}>{tr('เสนอปรับ')}</BusyButton>
                           : <span style={{ fontSize: 11, color: 'var(--muted)' }}>—</span>}
                     </td>
                   </tr>

@@ -17,9 +17,9 @@ test('workYmdOf: กะดึกหลังเที่ยงคืน (ก่�
   assert.equal(workYmdOf(null), null);
 });
 
-test('splitWindows: 30 วันล่าสุด / 60 วันก่อนหน้า · นอกช่วงทิ้ง', () => {
+test('splitWindows: 30 วันล่าสุด / 60 วันก่อนหน้า · นอกช่วงทิ้ง (ตรึง w เอง — ค่าตั้งต้นปัจจุบัน 90 วัน ดูเทสถัดไป)', () => {
   const w = splitWindows({
-    todayStr: TODAY,
+    todayStr: TODAY, w: { recentDays: 30, baseDays: 60 },
     downtimes: [
       { started_at: '2026-09-23T09:00:00+07:00' },   // recent
       { started_at: '2026-08-25T09:00:00+07:00' },   // recent (วันแรกของช่วง)
@@ -47,7 +47,10 @@ test('ratePer100h: ไม่รู้ชั่วโมงเดิน = null �
 test('predictiveOf: แยก แย่ลง / เริ่มเสียใหม่ / ดีขึ้น / ไม่เสียเลย / ไม่รู้ชั่วโมงเดิน', () => {
   const rec = (stops, upMin, extra = {}) => ({ stops, upMin, opMin: upMin, mtbfMin: stops ? upMin / stops : null, mttrMin: 30, ...extra });
   assert.equal(predictiveOf(rec(6, 6000), rec(4, 12000), { nowMs: NOW }).trend, 'worse');   // 6 vs 2 ต่อ 100 ชม. = 3 เท่า
-  assert.equal(predictiveOf(rec(3, 6000), rec(0, 12000), { nowMs: NOW }).trend, 'new');
+  assert.equal(predictiveOf(rec(5, 6000), rec(0, 12000), { nowMs: NOW }).trend, 'new');
+  // 🔧 เกณฑ์ใหม่ (user 12/12): ≥5 ครั้ง และ ≥2 เท่า — 3-4 ครั้ง / 1.5 เท่า ไม่ติดป้ายแย่ลงแล้ว
+  assert.equal(predictiveOf(rec(4, 6000), rec(0, 12000), { nowMs: NOW }).trend, 'stable');
+  assert.equal(predictiveOf(rec(6, 6000), rec(8, 12000), { nowMs: NOW }).trend, 'stable');   // 6 vs 4 ต่อ 100 ชม. = 1.5 เท่า
   assert.equal(predictiveOf(rec(1, 6000), rec(8, 12000), { nowMs: NOW }).trend, 'better');
   assert.equal(predictiveOf(rec(0, 6000), rec(0, 12000), { nowMs: NOW }).trend, 'quiet');
   assert.equal(predictiveOf(null, rec(3, 12000), { nowMs: NOW }).trend, 'nodata');
@@ -147,7 +150,10 @@ test('buildMaintenanceLevels: ผูก checklist → เครื่องใ�
   const downtimes = [
     dt('SP78', '2026-09-05T10:00:00+07:00'), dt('SP-78', '2026-09-12T10:00:00+07:00'),
     dt('SP-78', '2026-09-18T10:00:00+07:00'), dt('SP-78', '2026-09-21T10:00:00+07:00'),
+    dt('SP-78', '2026-09-22T10:00:00+07:00'),
     dt('SP-78', '2026-07-10T10:00:00+07:00'),
+    // 🧪 หยุดเพราะปัญหาคุณภาพ (ทะเบียนตั้ง six_big_loss=defect) — ไม่ใช่เครื่องเสีย ⇒ ไม่นับ แต่ต้องนับบอกจอ
+    { ...dt('SP-78', '2026-09-20T10:00:00+07:00'), dr_downtime_types: { category: 'unplanned', name_th: 'หยุดไลน์คัดแยกชิ้นงาน', six_big_loss: 'defect' } },
   ];
   const out = buildMaintenanceLevels({
     checklists: [{ id: 'c1', equipment_id: 'j1', frequency: 'periodic', name: 'PM SP-78' }],
@@ -157,9 +163,10 @@ test('buildMaintenanceLevels: ผูก checklist → เครื่องใ�
   });
   const sp78 = out.items.find(i => i.machineNo === 'SP-78');
   assert.ok(sp78, 'SP-78 ต้องขึ้นรายการ');
-  assert.equal(sp78.pd.stopsR, 4);                 // "SP78" กับ "SP-78" = เครื่องเดียวกัน
+  assert.equal(sp78.pd.stopsR, 5);                 // "SP78" กับ "SP-78" = เครื่องเดียวกัน · ใบคุณภาพไม่นับ
+  assert.equal(out.coverage.qualityExcluded, 1);
   assert.equal(sp78.pd.stopsB, 1);
-  assert.equal(sp78.pd.trend, 'worse');            // 4/300h vs 1/600h = 8 เท่า
+  assert.equal(sp78.pd.trend, 'worse');            // 5 ครั้ง · ถี่ขึ้นหลายเท่า
   assert.equal(sp78.pv.hasCycle, false);
   assert.ok(sp78.actions.some(a => a.rule === 'need_cycle'));
   // SP-79 ไม่มีแผน + ไม่เคยเสีย = ไม่ขึ้นรายการ (ไม่มีอะไรจะบอก)
@@ -267,4 +274,17 @@ test('riskBaht30: นาที ÷ 60 × บาท/ชม.ของไลน์ �
   const noRate = buildMaintenanceLevels(base);
   assert.equal(noRate.items.find(i => i.machineNo === 'SP-78').pd.riskBaht30, null);
   assert.equal(summarizeItems(noRate.items).predictive.riskNoRate, 1);
+});
+
+test('🔧 เกณฑ์พยากรณ์ (user 12/12): ฐาน 90 วัน · ≥2 เท่า · ≥5 ครั้ง · ตัดหยุดเพราะคุณภาพจากทะเบียนเท่านั้น', async () => {
+  const m = await import('../maintenanceLevels.js');
+  assert.deepEqual(m.WINDOW, { recentDays: 30, baseDays: 90 });
+  assert.equal(m.totalDays(), 120);
+  assert.equal(m.THRESH.worseRatio, 2);
+  assert.equal(m.THRESH.trendMinStops, 5);
+  assert.equal(m.THRESH.minStops, 3, 'กฎอื่น (ไม่มีรอบ PM/อาการซ้ำ/รอช่าง) ไม่ได้ขอให้เปลี่ยน');
+  assert.equal(m.isQualityStop({ dr_downtime_types: { six_big_loss: 'defect' } }), true);
+  assert.equal(m.isQualityStop({ dr_downtime_types: { six_big_loss: 'breakdown', name_th: 'แก้ไขปัญหาคุณภาพ' } }), false, 'ห้ามเดาจากชื่อ');
+  assert.equal(m.isQualityStop({ dr_downtime_types: null }), false, 'ไม่รู้ประเภท = นับเหมือนเดิม');
+  assert.equal(m.isQualityStop({}), false);
 });

@@ -9,19 +9,18 @@ import { toast } from '../components/Toast'
 import { inSectionScope, lineScope } from '../utils/sectionScope'
 import { getLineFamilyNames } from '../utils/lineHierarchy'
 import { computePlanForecast } from '../lib/pmPredictive'
-import { loadCompanyCalendar, countWorkingDaysInMonth } from '../utils/companyCalendar'
-import { sumUsage, dailyRate } from '../utils/pmUsage'
+import { loadCompanyCalendar, countWorkingDaysInMonth, isCompanyWorkingDay } from '../utils/companyCalendar'
+import { sumUsage, dailyRate, monthForecastByMat, forecastDailyRate } from '../utils/pmUsage'
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds'   // 🔴 เพดาน 1000 แถว + URL ยาว (กฎเหล็ก DB ข้อ 5)
 import PageHeader from '../components/PageHeader'
 import Page from '../components/Page'
-import FilterBar from '../components/FilterBar'
 import LineScopeSelect from '../components/LineScopeSelect'
 import SearchInput from '../components/SearchInput'
 import { lineKnownSet } from '../utils/pmEquipList'
 import { filterPlanRows } from '../utils/pmPlanFilter'
 import useTabParam from '../utils/useTabParam'
 import PmUsageBoard from '../components/PmUsageBoard'
-import { urlParam, urlPick } from '../utils/urlInit'
+import { urlParam, urlPick, urlBool } from '../utils/urlInit'
 import InfoMore from '../components/InfoMore';
 import Icon from '../components/Icon';   // ⓘ คำอธิบายพับ (UI §6.10)
 
@@ -117,14 +116,19 @@ export default function PmForecast() {
         ;(matsByLine[pr.line_name] ||= new Set()).add(pr.mat_no)
       }
       // forecast เดือนปัจจุบัน (อัตรา/วันจาก order ลูกค้า)
+      /* period_month เป็น DATE — EDI 830 ลงวันต้นสัปดาห์ ⇒ ต้องดึงทั้งช่วงเดือน (เดิม .eq('YYYY-MM') ได้แค่แถววันที่ 1)
+         แหล่งไหนใช้ = กติกา `monthForecastByMat()` (830 ก่อน · ถอยไป monitoring · 862 ไม่นับ · 13/12) */
       const curMonth = todayStr.slice(0, 7)
-      const fcRes = await fetchAllPages(() => supabaseDR.from('customer_forecasts').select('id, mat_no, qty, period_month').eq('period_month', curMonth))
+      const [cy, cm] = curMonth.split('-').map(Number)
+      const nextMonth = cm === 12 ? `${cy + 1}-01` : `${cy}-${String(cm + 1).padStart(2, '0')}`
+      const fcRes = await fetchAllPages(() => supabaseDR.from('customer_forecasts').select('id, mat_no, qty, period_month, source')
+        .gte('period_month', `${curMonth}-01`).lt('period_month', `${nextMonth}-01`).in('source', ['edi_830', 'monitoring']))
       if (!live()) return
       // forecast/ทะเบียนสินค้าอ่านไม่ได้ = อัตรา/วันถอยไปใช้ยอดจริง 30 วันทุกแถว — ต้องบอก ไม่งั้นคนเชื่อว่าเป็นอัตรา forecast
       setPartErr([['ทะเบียนสินค้า', prodRes], ['forecast เดือนนี้', fcRes]]
         .map(([lb, r]) => r.error ? `${lb}: ${r.error}` : r.truncated ? `${lb}: ${tr("อ่านได้ไม่ครบ")}` : null).filter(Boolean).join(' · '))
-      const fcByMat = {}
-      ;(fcRes.rows).forEach(f => { if (f.mat_no) fcByMat[f.mat_no] = (fcByMat[f.mat_no] || 0) + Number(f.qty || 0) })
+      const fcPick = monthForecastByMat(fcRes.rows)
+      const monthWorkDays = countWorkingDaysInMonth(curMonth, WORKING_DAYS_FALLBACK)
 
       const out = []
       let noLine = 0
@@ -142,8 +146,8 @@ export default function PmForecast() {
         const accumUsage = sumUsage(prodArr, { lines: fam, since: lastDone, until: todayStr }).qty
         // อัตรา/วัน: forecast ของ mat ที่ไลน์นี้ผลิต ÷ วันทำงาน · ไม่มี forecast → อัตราจริงจากวันที่เดินงาน
         const mats = [...new Set(fam.flatMap(n => [...(matsByLine[n] || [])]))]
-        const monthFc = mats.reduce((s, m) => s + (fcByMat[m] || 0), 0)
-        let dailyRateVal = monthFc > 0 ? monthFc / countWorkingDaysInMonth(todayStr.slice(0, 7), WORKING_DAYS_FALLBACK) : 0
+        // 830 = หารวันทำงานเฉพาะสัปดาห์ที่ลูกค้าส่งมา · monitoring = ทั้งเดือน (กติกา forecastDailyRate · 14/12)
+        let dailyRateVal = forecastDailyRate(mats, fcPick, { isWorkDay: isCompanyWorkingDay, monthWorkDays })
         let rateSource = 'forecast'
         if (dailyRateVal <= 0) {
           dailyRateVal = dailyRate(prodArr, { lines: fam, days: 30, todayStr }).rate
@@ -180,6 +184,9 @@ export default function PmForecast() {
   const [fScope, setFScope] = useState(() => ({ section: urlParam('fcsec') || '', line: urlParam('fcline') || '', names: null }))
   const seedScopePending = useRef(!!(urlParam('fcsec') || urlParam('fcline')))
   const [fQ, setFQ] = useState('')
+  // แท็บยอดผลิตสะสม: เฉพาะไลน์ที่มีเกณฑ์ PM ตามยอดผลิต (?fcthr= จอวนหน้า) · จำนวนแถวที่แสดงรายงานกลับจาก PmUsageBoard
+  const [onlyThr, setOnlyThr] = useState(() => urlBool('fcthr', false))
+  const [usageCount, setUsageCount] = useState(null)
   const scopeLines = useMemo(() => {   // ชื่อไลน์ซ้ำในทะเบียน = key ซ้ำในตัวเลือก ⇒ ยุบด้วยชื่อ
     const seen = new Set()
     return (lineObjs || []).filter(l => l?.name && !seen.has(l.name) && seen.add(l.name))
@@ -218,6 +225,33 @@ export default function PmForecast() {
           : tr("ยอดผลิตสะสมของอุปกรณ์แต่ละตัว — ฐานของ PM แบบนับยอดผลิต (condition-based) แทนรอบเวลา")}
         tabs={[{ key: 'due', label: tr("PM ที่จะครบกำหนด") }, { key: 'usage', label: tr("ยอดผลิตสะสมรายอุปกรณ์") }]}
         tab={tab} onTab={setTab}
+        filters={tab === 'usage' ? (<>
+        <LineScopeSelect lines={scopeLines} section={fScope.section} line={fScope.line}
+          onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
+        <label className="filter-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <input type="checkbox" checked={onlyThr} onChange={e => setOnlyThr(e.target.checked)} />{tr('เฉพาะไลน์ที่ตั้งเกณฑ์ PM ตามยอดผลิต')}
+        </label>
+        <SearchInput value={fQ} onChange={setFQ} fields={tr("ไลน์ / อุปกรณ์")} />
+        {usageCount && <span className="filter-count">{tr('แสดง')} {usageCount.shown} {tr('จาก')} {usageCount.total} {tr('ไลน์')}</span>}
+        {usageCount?.droppedNoLine > 0 && <span className="filter-count" style={{ color: 'var(--amber)' }} title={tr('ชื่อไลน์ของยอดผลิตไม่ตรงทะเบียนไลน์ผลิต — กรองตามไลน์ไม่ได้')}>{tr('⚠ อีก')} {usageCount.droppedNoLine} {tr('ไลน์ไม่ตรงทะเบียน')}</span>}
+        {(fQ.trim() || fScope.names?.length || onlyThr) && <button type="button" onClick={() => { setFQ(''); setFScope({ section: '', line: '', names: null }); setOnlyThr(false) }} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '4px 10px', fontSize: 12, cursor: 'pointer' }}>{tr('ล้างตัวกรอง')}</button>}
+        </>) : (<>
+        <LineScopeSelect lines={scopeLines} section={fScope.section} line={fScope.line}
+          onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
+        <select value={onlyWindow} onChange={e => setOnlyWindow(e.target.value)} aria-label={tr('สถานะ')}>
+          <option value="">{tr('ทุกสถานะ (')}{rows.length})</option>
+          <option value="overdue">{tr('เลยกำหนด (')}{overdueCount})</option>
+          <option value="window">{tr('เข้า window แล้ว (')}{windowCount})</option>
+          <option value="later">{tr('ยังไม่ถึง window (')}{rows.filter(STATUS_KEEP.later).length})</option>
+        </select>
+        <SearchInput value={fQ} onChange={setFQ} fields={tr("ไลน์ / อุปกรณ์")} />
+        <span className="filter-count">{tr('แสดง')} {shown.length} {tr('จาก')} {rows.length}</span>
+        {droppedNoLine > 0 && <span className="filter-count" style={{ color: 'var(--amber)' }} title={tr('ชื่อไลน์ของแผนไม่ตรงทะเบียนไลน์ผลิต — กรองตามไลน์ไม่ได้')}>{tr('⚠ อีก')} {droppedNoLine} {tr('แผนไลน์ไม่ตรงทะเบียน')}</span>}
+        {filtered && <button type="button" onClick={clearFilters} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '4px 10px', fontSize: 12, cursor: 'pointer' }}>{tr('ล้างตัวกรอง')}</button>}
+        <span className="spacer" />
+        {noLineN > 0 && <span className="filter-count" title={tr('แผนที่ทั้งตัวแผน (usage_source_line) และเครื่อง (line_name) ไม่มีไลน์ — คิดยอดผลิต/วัน PM ไม่ได้ ไปตั้งไลน์ให้เครื่องที่ทะเบียนอุปกรณ์')} style={{ color: 'var(--amber)', fontWeight: 700 }}>⚠ {noLineN} {tr('แผนไม่มีไลน์ — ไม่แสดง')}</span>}
+        {totalBuffer > 0 && <span className="filter-count" style={{ color: 'var(--accent2)', fontWeight: 700 }}>{tr('Σ buffer ที่ต้องเตรียม ≈')} {totalBuffer.toLocaleString()} {tr('ชิ้น')}</span>}
+        </>)}
         actions={<button type="button" className="pg-btn" onClick={load} style={{ cursor: 'pointer' }}>{tr('รีเฟรช')}</button>}
       />
 
@@ -237,25 +271,9 @@ export default function PmForecast() {
         </div>
       )}
       {tab === 'usage' ? (
-        <PmUsageBoard daily={daily} lines={lineObjs} plans={rows} todayStr={todayStr} loading={loading} />
+        <PmUsageBoard daily={daily} lines={lineObjs} plans={rows} todayStr={todayStr} loading={loading}
+          q={fQ} scopeNames={fScope.names} known={known} onlyThr={onlyThr} onCount={setUsageCount} />
       ) : (<>
-      <FilterBar>
-        <LineScopeSelect lines={scopeLines} section={fScope.section} line={fScope.line}
-          onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
-        <select value={onlyWindow} onChange={e => setOnlyWindow(e.target.value)} aria-label={tr('สถานะ')}>
-          <option value="">{tr('ทุกสถานะ (')}{rows.length})</option>
-          <option value="overdue">{tr('เลยกำหนด (')}{overdueCount})</option>
-          <option value="window">{tr('เข้า window แล้ว (')}{windowCount})</option>
-          <option value="later">{tr('ยังไม่ถึง window (')}{rows.filter(STATUS_KEEP.later).length})</option>
-        </select>
-        <SearchInput value={fQ} onChange={setFQ} fields={tr("ไลน์ / อุปกรณ์")} />
-        <span className="filter-count">{tr('แสดง')} {shown.length} {tr('จาก')} {rows.length}</span>
-        {droppedNoLine > 0 && <span className="filter-count" style={{ color: 'var(--amber)' }} title={tr('ชื่อไลน์ของแผนไม่ตรงทะเบียนไลน์ผลิต — กรองตามไลน์ไม่ได้')}>{tr('⚠ อีก')} {droppedNoLine} {tr('แผนไลน์ไม่ตรงทะเบียน')}</span>}
-        {filtered && <button type="button" onClick={clearFilters} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '4px 10px', fontSize: 12, cursor: 'pointer' }}>{tr('ล้างตัวกรอง')}</button>}
-        <span className="spacer" />
-        {noLineN > 0 && <span className="filter-count" title={tr('แผนที่ทั้งตัวแผน (usage_source_line) และเครื่อง (line_name) ไม่มีไลน์ — คิดยอดผลิต/วัน PM ไม่ได้ ไปตั้งไลน์ให้เครื่องที่ทะเบียนอุปกรณ์')} style={{ color: 'var(--amber)', fontWeight: 700 }}>⚠ {noLineN} {tr('แผนไม่มีไลน์ — ไม่แสดง')}</span>}
-        {totalBuffer > 0 && <span className="filter-count" style={{ color: 'var(--accent2)', fontWeight: 700 }}>{tr('Σ buffer ที่ต้องเตรียม ≈')} {totalBuffer.toLocaleString()} {tr('ชิ้น')}</span>}
-      </FilterBar>
 
       {loading ? <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('กำลังคำนวณ...')}</div>
         : (!shown.length && rows.length) ? <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('ไม่มีแผนที่ตรงกับตัวกรอง')}{droppedNoLine ? ` · ${tr("อีก")} ${droppedNoLine} ${tr("แผนไลน์ไม่ตรงทะเบียน กรองตามไลน์ไม่ได้")}` : ''}</div>

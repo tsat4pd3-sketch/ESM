@@ -18,6 +18,7 @@ import { jphTable, jphSummary } from '../utils/jph';
 import { tr } from '../utils/i18n';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ─── 📊 Capacity — แท็บใน /production-plan (2026-09-24) ────────────────────────
    user ส่งสไลด์ `Capacity_TSATP.4_update_June_26.pptx` มาพร้อมภาพหน้านี้ แล้วบอกว่า
    *"capacity โรงงานเราดูกันแบบนี้ แต่ในโปรแกรมเราเป็นแบบนี้ คนจะดูไม่เข้าใจ"*
@@ -293,10 +294,10 @@ export default function CapacityBoard({ role, scope, lines, months, calMap, dema
             </table>
           </div>
           {canEdit && !patErr && (
-            <button style={{ ...btn('var(--accent)'), marginTop:10, opacity: saving || !Object.keys(draft).length ? 0.5 : 1 }}
-              disabled={saving || !Object.keys(draft).length} onClick={saveReg}>
-              {saving ? tr("กำลังบันทึก…") : `${tr("บันทึก")} (${Object.keys(draft).length})`}
-            </button>
+            <BusyButton bare style={{ ...btn('var(--accent)'), marginTop:10, opacity: saving || !Object.keys(draft).length ? 0.5 : 1 }}
+              disabled={!Object.keys(draft).length} busy={saving} busyLabel={tr("กำลังบันทึก…")} onClick={saveReg}>
+              {`${tr("บันทึก")} (${Object.keys(draft).length})`}
+            </BusyButton>
           )}
         </div>
       )}

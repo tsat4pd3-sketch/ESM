@@ -24,6 +24,7 @@ import SearchInput from './SearchInput';
 import { tr } from '../utils/i18n';
 import { printOrgChart } from '../lib/orgChartPrint';
 import Icon from './Icon';   // 🖨️ ใบผังองค์กร FM-HRM-I-001
+import BusyButton from './BusyButton';
 
 /** ชั้นในผัง ↔ "เลเวล" ที่โรงงานใช้ (= หลักที่ 5 ของรหัส CC · ดู utils/roleMeta.js ORG_LEVELS)
  *  🔴 ป้ายอ่านอย่างเดียว — ระบบไม่เคยตัดสินชั้นจากตัวเลข */
@@ -262,13 +263,13 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
                     style={{ fontSize: 11, padding: '2px 8px' }}>{tr('ผังย่อย')}</button>
                 )}
                 {n.parent_id && (
-                  <button type="button" className="tbtn" onClick={() => toggleInherit(n)} disabled={busy}
+                  <BusyButton bare type="button" className="tbtn" onClick={() => toggleInherit(n)} disabled={busy}
                     title={n.inherit_scope === false
                       ? tr("ให้ขอบเขตของหน่วยแม่ครอบหน่วยนี้ตามปกติ")
                       : tr("หน่วยนี้มาฝากไว้ใต้หน่วยแม่ — ไม่ให้หน่วยแม่มีสิทธิ์แก้ข้อมูล")}
                     style={{ fontSize: 11, padding: '2px 8px' }}>
                     {n.inherit_scope === false ? <><Icon glyph="🔓" size="1em" /> {tr('ให้ตกทอด')}</> : <><Icon glyph="🔒" size="1em" /> {tr('ไม่ตกทอด')}</>}
-                  </button>
+                  </BusyButton>
                 )}
                 <button type="button" className="tbtn" onClick={() => setMoving(n.id)} disabled={busy}
                   style={{ fontSize: 11, padding: '2px 8px' }}>{tr('↕ ย้าย')}</button>

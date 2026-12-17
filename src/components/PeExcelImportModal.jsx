@@ -20,6 +20,7 @@ import { ImportInfo, WrongFileNote } from './ImportKit';
 import { importLabel, whichImport } from '../utils/importRegistry';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const nz = (v) => { const s = String(v ?? '').trim(); return s || null; };
 const CHUNK = 400;
 const chunks = (a, n = CHUNK) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
@@ -201,11 +202,11 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
       width={920}
       footer={step === 'pick' ? <>
           <button style={btn} onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button style={btnPrim} disabled={busy} onClick={analyse}>{busy ? tr('กำลังอ่านไฟล์...') : <><Icon glyph="🔍" size="1em" /> {tr('อ่านไฟล์ & ดูสรุป')}</>}</button>
+          <BusyButton bare style={btnPrim} busy={busy} busyLabel={tr('กำลังอ่านไฟล์...')} onClick={analyse}><><Icon glyph="🔍" size="1em" /> {tr('อ่านไฟล์ & ดูสรุป')}</></BusyButton>
       </> : step === 'preview' && plan ? <>
           <button style={btn} onClick={() => setStep('pick')}>{tr('← เลือกไฟล์ใหม่')}</button>
           <button style={btn} onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button style={btnPrim} disabled={busy || nothing} onClick={apply}>{busy ? tr('กำลังนำเข้า...') : tr('✅ ยืนยันนำเข้า')}</button>
+          <BusyButton bare style={btnPrim} busy={busy} busyLabel={tr('กำลังนำเข้า...')} disabled={nothing} onClick={apply}>{tr('✅ ยืนยันนำเข้า')}</BusyButton>
       </> : undefined}
     >
       {step === 'pick' && (<>

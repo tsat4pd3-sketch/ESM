@@ -25,6 +25,7 @@ import { mergeById } from '../utils/mergeRows';
 import { tr } from '../utils/i18n';
 import { fmtDateTime } from '../utils/dateFormat';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ 📥 คิวรอรับเข้าคลัง — ของที่ปิดใบผลิตแล้ว รอคนนับของจริงแล้วกดรับ (2026-10-02 · คำสั่ง user)
 
    ใครทำอะไร:  ไลน์ผลิตสแกนปิดใบ (ผู้ส่ง) → ใบเข้าคิวนี้อัตโนมัติ → คลังปลายทางนับของจริง (ผู้รับ)
@@ -275,19 +276,19 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
                           onChange={e => setForm(f => ({ ...f, reason: e.target.value }))}
                           style={{ padding: '8px 10px', fontSize: 13, borderRadius: 'var(--radius)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)' }} />
                         <div style={{ display: 'flex', gap: 8 }}>
-                          <button type="button" disabled={busy === g.key} style={storeBtn('primary', { flex: 1 })}
+                          <BusyButton bare type="button" busy={busy === g.key} busyLabel={tr("กำลังบันทึก…")} style={storeBtn('primary', { flex: 1 })}
                             onClick={async () => { if (await receiveGroup(g, form.qty, form.reason.trim())) setDiffFor(null); }}>
-                            {busy === g.key ? tr("กำลังบันทึก…") : `✅ ${tr("รับเข้า")} ${form.qty === '' ? '' : fmt(form.qty)}`}
-                          </button>
+                            {`✅ ${tr("รับเข้า")} ${form.qty === '' ? '' : fmt(form.qty)}`}
+                          </BusyButton>
                           <button type="button" style={storeBtn('secondary')} onClick={() => setDiffFor(null)}>{tr("ยกเลิก")}</button>
                         </div>
                       </>
                     ) : (
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <button type="button" disabled={busy === g.key} style={storeBtn('primary', { flex: 1 })}
+                        <BusyButton bare type="button" busy={busy === g.key} busyLabel={tr("กำลังบันทึก…")} style={storeBtn('primary', { flex: 1 })}
                           onClick={() => receiveGroup(g, g.expected, '')}>
-                          {busy === g.key ? tr("กำลังบันทึก…") : `✅ ${tr("นับแล้วตรง · รับ")} ${fmt(g.expected)} (${g.count} ${tr("ใบ")})`}
-                        </button>
+                          {`✅ ${tr("นับแล้วตรง · รับ")} ${fmt(g.expected)} (${g.count} ${tr("ใบ")})`}
+                        </BusyButton>
                         <button type="button" style={storeBtn('secondary')}
                           onClick={() => { setDiffFor(g.key); setForm({ qty: String(g.expected), reason: '' }); }}>
                           <Icon glyph="✏️" size="1em" /> {tr("ยอดไม่ตรง")}
@@ -356,19 +357,19 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
                       onChange={e => setForm(f => ({ ...f, reason: e.target.value }))}
                       style={{ padding: '8px 10px', fontSize: 13, borderRadius: 'var(--ctl-r)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)' }} />
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" disabled={busy === r.id} style={storeBtn('primary', { flex: 1 })}
+                      <BusyButton bare type="button" busy={busy === r.id} busyLabel={tr("กำลังบันทึก…")} style={storeBtn('primary', { flex: 1 })}
                         onClick={async () => { if (await receive(r, form.qty, form.reason.trim())) setDiffFor(null); }}>
-                        {busy === r.id ? tr("กำลังบันทึก…") : `✅ ${tr("รับเข้า")} ${form.qty === '' ? '' : fmt(form.qty)}`}
-                      </button>
+                        {`✅ ${tr("รับเข้า")} ${form.qty === '' ? '' : fmt(form.qty)}`}
+                      </BusyButton>
                       <button type="button" style={storeBtn('secondary')} onClick={() => setDiffFor(null)}>{tr('ยกเลิก')}</button>
                     </div>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" disabled={busy === r.id} style={storeBtn('primary', { flex: 1 })}
+                    <BusyButton bare type="button" busy={busy === r.id} busyLabel={tr("กำลังบันทึก…")} style={storeBtn('primary', { flex: 1 })}
                       onClick={() => receive(r, r.qty_expected, '')}>
-                      {busy === r.id ? tr("กำลังบันทึก…") : `✅ ${tr("นับแล้วตรง · รับ")} ${fmt(r.qty_expected)}`}
-                    </button>
+                      {`✅ ${tr("นับแล้วตรง · รับ")} ${fmt(r.qty_expected)}`}
+                    </BusyButton>
                     <button type="button" style={storeBtn('secondary')}
                       onClick={() => { setDiffFor(r.id); setForm({ qty: String(r.qty_expected), reason: '' }); }}>
                       <Icon glyph="✏️" size="1em" /> {tr("ยอดไม่ตรง")}

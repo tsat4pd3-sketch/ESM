@@ -16,6 +16,7 @@ import { tr } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import { TD, TH, btnPrimary, btnSecondary, inputSt } from './shared';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    PANEL: PACKAGING — master กล่อง/พาเลท + link ต่อ product (เบิกจาก Rack Center)
@@ -205,7 +206,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
               <button onClick={() => setShowLink(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={saveLink} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+              <BusyButton bare onClick={saveLink} busy={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
             </div>
           </div>
         </div>
@@ -233,7 +234,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                   {/* 2026-09-08: ทะเบียน suppliers — ผู้ขายบรรจุภัณฑ์อยู่ชนิด "อื่นๆ"/ชิ้นส่วน · พิมพ์เองได้ */}
                   <SupplierSelect value={masterForm.supplier || ''} kinds={['other', 'parts']}
                     onChange={r => setMasterForm(f => ({ ...f, supplier: r.supplier }))} inputStyle={inputSt} /></div>
-                <button onClick={saveMaster} disabled={saving} style={{ ...btnPrimary, padding: '8px 14px' }}>{editMaster ? <><Icon glyph="💾" size="1em" /></> : '+'}</button>
+                <BusyButton bare onClick={saveMaster} busy={saving} style={{ ...btnPrimary, padding: '8px 14px' }}>{editMaster ? <><Icon glyph="💾" size="1em" /></> : '+'}</BusyButton>
               </div>
             )}
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>

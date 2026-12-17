@@ -27,7 +27,8 @@ import { shipDueDate } from '../utils/pullSignal';
 import { orderShipToRows } from '../utils/shipToOrder'; // ลำดับแถวลูกค้าล็อกตามทะเบียน (24/10)
 import { buildEsmartManaged, isEsmartPlanRow } from '../utils/shipPlan'; // แผน 862 รอ e-SMART ≠ order เลยเวลา (27/10)
 import { fetchAllPages } from '../utils/fetchByIds';
-import PartCard, { partCardGrid } from '../components/PartCard';   // 🃏 การ์ดมาตรฐานเดียวกับสโตร์ (UI §6.23)
+import PartCard from '../components/PartCard';
+import TvCardGrid from '../components/TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (11/12)   // 🃏 การ์ดมาตรฐานเดียวกับสโตร์ (UI §6.23)
 import usePartImages from '../utils/usePartImages';
 import { tr, dateLocale } from '../utils/i18n';
 import { storeBtn } from '../utils/storeUi'; // วันงาน + รอบ → due_date ตามปฏิทิน (16/10)
@@ -35,6 +36,7 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 /* ─── DELIVERY — Shipping Time Chart + Ship-to Config (Logistic) ──────────
    ติดตามรอบส่งงานลูกค้ารายวัน (walkback 4 activity, FG stock, ranking ดิว)
@@ -90,7 +92,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
   const [highlightId, setHighlightId] = useState(null);
   const [collapsedCust, setCollapsedCust] = useState({});  // ย่อแถวลูกค้า (ข้อมูลเยอะ) — ยังเห็นจุดสถานะแบบย่อ
   const [breakPolicies, setBreakPolicies] = useState([]);  // เงาเวลาพักบนชาร์ต (มาตรฐานเดียวกับบอร์ด Heijunka)
-  const [pastDue, setPastDue] = useState([]);              // ใบค้างส่งจากวันงานก่อนหน้า (ย้อน 14 วัน)
+  const [pastDue, setPastDue] = useState([]);              // ใบค้างส่งจากวันงานก่อนหน้า (ทุกวันก่อนหน้า · 09/12)
   /* 📋 (ship-to, MAT) ที่ e-SMART เคยยืนยัน — ใบ 862 pending ของพาร์ทพวกนี้ = "แผน" ไม่ใช่ order (27/10 · utils/shipPlan.js)
      โหลดไม่ได้ = ชุดว่าง = ทุกใบเป็น order แบบเดิม (ไม่ซ่อนอะไร) + เขียนบอกบนหัวชาร์ต */
   const [esmartManaged, setEsmartManaged] = useState(() => new Set());
@@ -234,18 +236,17 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const stale = () => dayRef.current !== reqDay;
     // วันงาน D = (D, เวลา ≥ 08:00 หรือไม่ระบุเวลา) + (D+1, เวลา < 08:00 = กะดึกข้ามคืน)
     const nd = nextDayOf(day);
-    const back = new Date(`${day}T12:00:00`);
-    back.setDate(back.getDate() - 14);
-    const [{ data: d1 }, { data: d2 }, { data: wfs }, { data: past }, { data: inflowRules }] = await Promise.all([
+    const [{ data: d1 }, { data: d2 }, { data: wfs }, { rows: past }, { data: inflowRules }] = await Promise.all([
       supabaseDR.from('customer_shipping_orders').select('*').eq('due_date', day),
       supabaseDR.from('customer_shipping_orders').select('*').eq('due_date', nd).not('ship_time', 'is', null).lt('ship_time', '08:00'),
       supabaseDR.from('shipping_workflow_steps').select('*').eq('is_active', true).order('step_no'),
-      // ใบค้างส่งจากวันงานก่อนหน้า (ย้อน 14 วัน) — เตือนบนหัวหน้า ไม่ให้ของเก่าหายเงียบตอนข้ามวัน
+      // ใบค้างส่งจากวันงานก่อนหน้า — เตือนบนหัวหน้า ไม่ให้ของเก่าหายเงียบตอนข้ามวัน
       // ⚠️ ใบกะดึกของวันงาน D-1 มี due_date = D + ship_time < 08:00 (กรอบวันงาน 08:00→08:00)
       //    เดิม .lt('due_date', day) อย่างเดียว → ใบกะดึกของวันงานที่เพิ่งจบหลุดจากตัวนับเงียบๆ
-      openOnly(supabaseDR.from('customer_shipping_orders').select('id, due_date, ship_time, customer, mat_no, source, status, pull_batch_id')
-        .gte('due_date', dateStr(back)))
-        .or(`due_date.lt.${day},and(due_date.eq.${day},ship_time.lt.08:00)`),
+      // 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เดิมย้อนแค่ 14 วัน ⇒ ใบที่ค้างนานกว่านั้น
+      //    หายจากตัวนับ "ค้างส่งจากวันก่อน" เงียบๆ ทั้งที่ยังไม่ได้ส่ง · นับครบทุกวันก่อนหน้า + แบ่งหน้าดึง
+      fetchAllPages(() => openOnly(supabaseDR.from('customer_shipping_orders').select('id, due_date, ship_time, customer, mat_no, source, status, pull_batch_id'))
+        .or(`due_date.lt.${day},and(due_date.eq.${day},ship_time.lt.08:00)`), { maxPages: 1000 }),
       // คลังปลายทางของ FG จากกฎรับเข้าอัตโนมัติ — "ของพร้อมส่ง" ต้องเป็นของในคลัง FG เท่านั้น
       // (ของใน STORE/มินิสโตร์ยังไม่ผ่านแพ็ค/รับเข้าคลัง ส่งลูกค้าไม่ได้ — กฎเดียวกับ RundownStock)
       supabaseDR.from('stock_inflow_rules').select('match_type, match_value, dest_line_name, mode, is_active').eq('is_active', true),
@@ -436,7 +437,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const t = o.ship_time?.slice(0, 5);
     const inFrame = o.due_date === day ? (!t || t >= '08:00')
       : o.due_date === nextDayOf(day) ? (!!t && t < '08:00') : false;
-    if (!inFrame) { toast.error(tr("ใบนี้ไม่ใช่ของวันงานที่กำลังดู — กำลังโหลดใหม่")); await load(); return; }
+    if (!inFrame) { toast.error(tr("ใบนี้ไม่ใช่ของวันงานที่กำลังดู — กำลังโหลดใหม่")); await load(); return true; }
     const to = step.to;
     setBusy(o.id);
     const payload = { status: to };
@@ -446,7 +447,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const { data: updated, error } = await supabaseDR.from('customer_shipping_orders')
       .update(payload).eq('id', o.id).eq('status', o.status).select('id');
     if (error) { toast.error(error.message); setBusy(null); return; }
-    if (!updated || updated.length === 0) { setBusy(null); await load(); return; } // มีคนเลื่อนไปก่อนแล้ว
+    if (!updated || updated.length === 0) { setBusy(null); await load(); return true; } // มีคนเลื่อนไปก่อนแล้ว
     /* หักสต็อก FG จากคลังอัตโนมัติเท่าที่มีบันทึกไว้ (คลัง FG ก่อน แล้วคลังอื่น)
        ⏱️ หักตอนไหน = เฟสที่ติ๊ก "หักสต็อก" ไว้ (ไม่ติ๊ก = ตอนจบงาน เหมือนเดิม)
           SAP ตัดออกจาก warehouse ตั้งแต่ย้ายของไปพื้นที่ shipping area (ก่อนขึ้นรถ)
@@ -585,6 +586,9 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     else toast.success(`${step.label} — ${o.mat_no}`);
     await load();
     setBusy(null);
+    /* ⏳ ค่าคืน = "ปิด popup ได้ไหม" (UI §6.58 ข้อ 10): เลื่อนได้/ใบเปลี่ยนไปแล้วจนต้องโหลดใหม่ = true ·
+       DB error / ตัดสต็อกล้มแล้วคืนสถานะ (การกดนี้ไม่เกิดขึ้น) = ไม่ปิด ให้เห็นใบเดิมแล้วกดซ้ำได้ */
+    return !reverted;
   };
 
   const shippedCount = orders.filter(o => o.status === 'shipped').length;
@@ -757,10 +761,10 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                 </label>
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                <button onClick={saveAddOrder} disabled={addSaving}
+                <BusyButton bare onClick={saveAddOrder} busy={addSaving} busyLabel={tr('กำลังบันทึก...')}
                   style={{ flex: 1, padding: '10px 12px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', opacity: addSaving ? 0.6 : 1 }}>
-                  {addSaving ? tr('กำลังบันทึก...') : tr('เพิ่ม order')}
-                </button>
+                  {tr('เพิ่ม order')}
+                </BusyButton>
                 <button onClick={() => setShowAdd(false)} style={btn(false)}>{tr('ยกเลิก')}</button>
               </div>
             </div>
@@ -971,11 +975,11 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         const nx = nextStep(o);
                         if (!nx) return null;
                         return (
-                          <button onClick={() => { advance(o); setPopup(null); }} disabled={busy === o.id}
+                          <BusyButton bare onClick={async () => { if (await advance(o)) setPopup(null); }} busy={busy === o.id}
                             title={nx.terminal ? tr('เฟสท้ายสุดที่ตั้งไว้ = จบงาน (ปิดรอบส่งเลย ไม่มีขั้นถัดไป)') : undefined}
                             style={{ flex: 1, padding: '7px 8px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: `${tint(nx.color, 'dim')}`, color: nx.color, border: `1px solid ${tint(nx.color, 'line')}`, fontFamily: 'var(--font-body)' }}>
-                            {busy === o.id ? '...' : tr(nx.label)}
-                          </button>
+                            {tr(nx.label)}
+                          </BusyButton>
                         );
                       })()}
                       <button onClick={() => goToCard(o)}
@@ -983,11 +987,11 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         {tr('ไปที่การ์ด')}
                       </button>
                       {canAdd && isOpenOrder(o) && (
-                        <button className="tbtn" onClick={() => cancelOrder(o)} disabled={busy === o.id}
+                        <BusyButton bare className="tbtn" onClick={() => cancelOrder(o)} disabled={busy === o.id}
                           title={tr('ยกเลิกใบนี้ (ลูกค้ายกเลิก / ใบผี) — ต้องระบุเหตุผล · ใบที่หักสต็อกไปแล้วยกเลิกไม่ได้')}
                           style={{ padding: '7px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: 'rgba(148,163,184,0.12)', color: 'var(--muted)', border: '1px solid rgba(148,163,184,0.35)', fontFamily: 'var(--font-body)' }}>
                           <Icon glyph="🚫" size="1em" />
-                        </button>
+                        </BusyButton>
                       )}
                       {canAdd && o.source === 'manual' && o.status === 'pending' && (
                         <button className="tbtn" onClick={() => deleteManualOrder(o)}
@@ -1023,7 +1027,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
           </FilterBar>
           {/* 🃏 การ์ดรอบส่ง = `<PartCard>` มาตรฐานเดียวกับสโตร์ (28/10 · user: "การ์ดของหน้าจัดส่งยังไม่เห็นมีรูปแบบการ์ดของสโตร์")
               รูปชิ้นงาน + Part No. → ชื่องาน → MAT (UI §6.21-6.23) · สีสถานะอยู่ที่แถบซ้าย + ป้ายเท่านั้น */}
-          <div style={partCardGrid()}>
+          <TvCardGrid dataKey={`${cardFilter}|${sortMode}|${orders.length}`}>
             {cardsSorted.filter(o =>
               cardFilter === 'all' ? true
               : cardFilter === 'shipped' ? o.status === 'shipped'
@@ -1083,11 +1087,11 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                           </div>
                         )}
                         {nx && (
-                          <button onClick={() => advance(o)} disabled={busy === o.id}
+                          <BusyButton bare onClick={() => advance(o)} disabled={busy === o.id}
                             title={nx.terminal ? tr('เฟสท้ายสุดที่ตั้งไว้ = จบงาน (ปิดรอบส่งเลย ไม่มีขั้นถัดไป)') : undefined}
                             style={storeBtn('primary', { width: '100%' })}>
-                            {busy === o.id ? '...' : tr(nx.label)}
-                          </button>
+                            {tr(nx.label)}
+                          </BusyButton>
                         )}
                       </div>
                     ) : null}
@@ -1095,7 +1099,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                 </div>
               );
             })}
-          </div>
+          </TvCardGrid>
         </>
       )}
     </div>
@@ -1258,16 +1262,16 @@ function WorkflowSection({ canEdit }) {
                 </td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                   {canEdit && draft[r.id] && (
-                    <button className="tbtn" onClick={() => save(r)} disabled={busy === r.id}
+                    <BusyButton bare className="tbtn" onClick={() => save(r)} disabled={busy === r.id}
                       style={{ padding: '5px 14px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 11, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', marginRight: 6 }}>
-                      {busy === r.id ? '...' : tr('บันทึก')}
-                    </button>
+                      {tr('บันทึก')}
+                    </BusyButton>
                   )}
                   {canEdit && (
-                    <button className="tbtn" onClick={() => remove(r)} disabled={busy === r.id}
+                    <BusyButton bare className="tbtn" onClick={() => remove(r)} disabled={busy === r.id}
                       style={{ padding: '5px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                       {tr('ลบ')}
-                    </button>
+                    </BusyButton>
                   )}
                 </td>
               </tr>
@@ -1383,16 +1387,16 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
                 <td style={cell}>{canEdit ? <input value={val(r, 'note')} onChange={e => setVal(r, 'note', e.target.value)} style={edSt} /> : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{r.note || ''}</span>}</td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                   {canEdit && draft[r.code] && (
-                    <button className="tbtn" onClick={() => save(r.code)} disabled={busy === r.code}
+                    <BusyButton bare className="tbtn" onClick={() => save(r.code)} disabled={busy === r.code}
                       style={{ padding: '5px 14px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 11, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', marginRight: 6 }}>
-                      {busy === r.code ? '...' : tr('บันทึก')}
-                    </button>
+                      {tr('บันทึก')}
+                    </BusyButton>
                   )}
                   {canEdit && (
-                    <button className="tbtn" onClick={() => removeCode(r)} disabled={busy === r.code}
+                    <BusyButton bare className="tbtn" onClick={() => removeCode(r)} disabled={busy === r.code}
                       style={{ padding: '5px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                       {tr('ลบ')}
-                    </button>
+                    </BusyButton>
                   )}
                 </td>
               </tr>

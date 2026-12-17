@@ -18,6 +18,7 @@ import { actorFields } from '../../utils/actorStamp';
 import { Table5s } from './setting';
 import { stamp } from './sections';
 import { DUE_STATE, bkkDay, judgeDue } from './kpiCut.js';
+import BusyButton from '../../components/BusyButton';
 
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
@@ -57,7 +58,7 @@ function MarkModal({ people, onClose, onDone }) {
     <Modal title={<>{tr('บันทึกอบรม 5ส แล้ว')} · {people.length} {tr('คน')}</>} width={520} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn primary" onClick={save} disabled={busy || !day}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={!day}>{tr('บันทึก')}</BusyButton>
       </>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: 12, color: 'var(--text2)' }}>{people.map(p => `${p.employee_id_code} ${p.name || ''}`.trim()).join(' · ')}</div>
@@ -166,7 +167,7 @@ export default function useTraining5s({ active, rights, canEdit, tick, q, onLoad
         {canEdit && data && (
           <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <input type="date" style={sel} value={sinceEdit || data.since} onChange={e => setSinceEdit(e.target.value)} aria-label={tr('วันเริ่มนับพนักงานใหม่')} />
-            {sinceEdit && sinceEdit !== data.since && <button className="pg-btn" onClick={saveSince}>{tr('ตั้งวันเริ่มนับ')}</button>}
+            {sinceEdit && sinceEdit !== data.since && <BusyButton onClick={saveSince}>{tr('ตั้งวันเริ่มนับ')}</BusyButton>}
           </span>
         )}
         {marked.length > 0 && <span style={{ fontSize: 12, color: 'var(--accent)' }}>{tr('เลือกแล้ว')} {marked.length} {tr('คน')}</span>}

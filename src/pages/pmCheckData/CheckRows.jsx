@@ -6,8 +6,9 @@ import { PointThumb } from '../../components/inspect/PointZoom';
 import { tr } from '../../utils/i18n';
 import useIsMobile from '../../utils/useIsMobile';
 import { askConfirm } from '../../utils/askConfirm';
-import { S, SafetyDeviceChip, computeAvg, fmt, getPublicUrl, measureStatus, measureStdText } from './shared';
+import { S, SafetyDeviceChip, fmt, getPublicUrl, measureStatus, measureStdText } from './shared';
 import Icon from '../../components/Icon';
+import { cpReadingsAvg, readingSlotsOf, isXyCp } from '../../utils/cpReadings';   // 📏 ①②③ หรือ X,Y (15/12)
 
 function CpImage({ cp }) {
   return <PointThumb url={cp.image_path ? getPublicUrl(cp.image_path) : null} label={null} color={categoryColor(cp.category)}
@@ -16,7 +17,7 @@ function CpImage({ cp }) {
 
 // ─── Variable Row ───────────────────────────────────────────────────────────
 export function VariableRow({ cp, idx, r, onChange, methodIndex, calcText, onSpc = null }) {
-  const avg = computeAvg(r.v1, r.v2, r.v3)
+  const avg = cpReadingsAvg(cp, r)
   const status = getSpcStatus(avg, cp)
   const c = status ? STATUS_COLOR[status] : null
   const method = methodIndex?.[cp.checking_method]
@@ -38,9 +39,9 @@ export function VariableRow({ cp, idx, r, onChange, methodIndex, calcText, onSpc
         <div style={{ fontSize: 11.5, color: 'var(--blue)', fontWeight: 700 }}>{tr("ค่า")} = {calcText} {tr('· ระบบคิดให้จากค่าที่วัด ไม่ต้องกรอก')}</div>
       )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        {['v1', 'v2', 'v3'].map((k, i) => (
+        {readingSlotsOf(cp).map(({ k, label }) => (
           <div key={k}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 2 }}>{['①', '②', '③'][i]}</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 2 }}>{label}</div>
             {/* จุดคำนวณ = อ่านอย่างเดียว (ค่ามาจากจุด A − B) */}
             <input type="number" value={r[k]} readOnly={!!calcText} tabIndex={calcText ? -1 : undefined}
               onChange={e => { if (!calcText) onChange({ ...r, [k]: e.target.value }) }} placeholder={calcText ? '…' : '—'}
@@ -48,7 +49,7 @@ export function VariableRow({ cp, idx, r, onChange, methodIndex, calcText, onSpc
           </div>
         ))}
         <div>
-          <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 2 }}>Avg</div>
+          <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 2 }}>{isXyCp(cp) ? tr('เฉลี่ย X,Y') : 'Avg'}</div>
           <div style={{ ...S.input, padding: '6px 0', borderRadius: 'var(--r-md)', border: `1px solid ${c?.border ?? 'var(--border)'}`, color: c?.text ?? 'var(--muted)', fontWeight: 700 }}>{avg != null ? fmt(avg) : '—'}</div>
         </div>
         {cp.unit && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{cp.unit}</span>}

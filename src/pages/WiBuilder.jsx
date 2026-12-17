@@ -24,6 +24,7 @@ import { WI_STATUS, wiEditable, normalizeSteps, blankStep, newKey, totalMinutes,
 import { printWi } from '../lib/wiPrint';
 import tsLogo from '../assets/TS logo.png';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 /* ══ 📘 WI การใช้โปรแกรม (`/wi-builder` · 2026-12-01 · คำสั่ง user) ═══════════════════════════════════════
    ต้นแบบ = ใบ WORK INSTRUCTION "ขั้นตอนการบันทึก Check PM เครื่องจักรผ่าน Application ESM" (Hydroform)
@@ -417,12 +418,12 @@ export default function WiBuilder() {
   const needDoc = tab !== 'list';
   const actions = (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-      {tab === 'list' && canEditPerm && <button type="button" style={btnPrimary} disabled={busy || !me} onClick={createNew}>{tr('+ สร้าง WI ใหม่')}</button>}
-      {needDoc && doc && !ro && <button type="button" style={dirty ? btnPrimary : btn} disabled={busy || !dirty} onClick={() => save()}>{dirty ? <><Icon glyph="💾" size="1em" /> {tr("บันทึก")}</> : tr("บันทึกแล้ว")}</button>}
-      {needDoc && doc && !ro && <button type="button" style={btnPrimary} disabled={busy} onClick={submit}>{<><Icon glyph="✍️" size="1em" /> {tr('ส่งเซ็น')}</>}</button>}
-      {needDoc && doc && doc.status === 'approved' && canEditPerm && <button type="button" style={btn} disabled={busy} onClick={newRev}>{tr('ออก Rev ใหม่')}</button>}
+      {tab === 'list' && canEditPerm && <BusyButton bare type="button" style={btnPrimary} disabled={busy || !me} onClick={createNew}>{tr('+ สร้าง WI ใหม่')}</BusyButton>}
+      {needDoc && doc && !ro && <BusyButton bare type="button" style={dirty ? btnPrimary : btn} disabled={busy || !dirty} onClick={() => save()}>{dirty ? <><Icon glyph="💾" size="1em" /> {tr("บันทึก")}</> : tr("บันทึกแล้ว")}</BusyButton>}
+      {needDoc && doc && !ro && <BusyButton bare type="button" style={btnPrimary} disabled={busy} onClick={submit}>{<><Icon glyph="✍️" size="1em" /> {tr('ส่งเซ็น')}</>}</BusyButton>}
+      {needDoc && doc && doc.status === 'approved' && canEditPerm && <BusyButton bare type="button" style={btn} disabled={busy} onClick={newRev}>{tr('ออก Rev ใหม่')}</BusyButton>}
       {needDoc && doc && <button type="button" style={btn} disabled={busy} onClick={doPrint}>{<><Icon glyph="🖨️" size="1em" /> {tr('พิมพ์')}</>}</button>}
-      {needDoc && doc && !ro && doc.status === 'draft' && !doc.wf_instance_id && <button type="button" style={{ ...btn, color: 'var(--red)' }} disabled={busy} onClick={removeDraft}>{tr('ลบร่าง')}</button>}
+      {needDoc && doc && !ro && doc.status === 'draft' && !doc.wf_instance_id && <BusyButton bare type="button" style={{ ...btn, color: 'var(--red)' }} disabled={busy} onClick={removeDraft}>{tr('ลบร่าง')}</BusyButton>}
     </div>
   );
 

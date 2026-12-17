@@ -5,12 +5,12 @@
    ใครใช้: หัวหน้าช่าง / MTN / planner — เปิดเช้าเพื่อดูว่า "วันนี้ควรทำ PM ตัวไหนก่อน เพราะอะไร"
 
    ① Preventive  = แผน PM บอกว่าถึงเวลาหรือยัง (pm_plans + checklists + ผลตรวจ — กติกาเดียวกับแท็บแผน PM)
-   ② Predictive  = downtime จริงบอกว่าเครื่องกำลังแย่ลงไหม (30 วันล่าสุด เทียบ 60 วันก่อน ต่อชั่วโมงเดิน)
+   ② Predictive  = downtime จริงบอกว่าเครื่องกำลังแย่ลงไหม (30 วันล่าสุด เทียบ 90 วันก่อน ต่อชั่วโมงเดิน · ไม่นับหยุดเพราะคุณภาพ)
    ③ Prescriptive = ควรทำอะไร ภายในเมื่อไหร่ เพราะอะไร (กฎที่อ่านออก — RULES ใน utils/maintenanceLevels.js)
 
    ⚠️ อ่านอย่างเดียว — ไม่เขียน DB · ไม่เลื่อนแผนให้เอง (การตัดสินใจเป็นของช่าง) · ปุ่มทุกปุ่ม = พาไปหน้าที่ลงมือ
    ⚠️ สูตรทั้งหมดอยู่ใน `src/utils/maintenanceLevels.js` (+ `mtnMetrics.js` สำหรับ MTBF/MTTR) — ห้ามคิดเลขในไฟล์นี้
-   ⚠️ หน้าต่างเวลาคงที่ 30+60 วัน (เป็นนิยามของการเทียบแนวโน้ม) ⇒ ไม่มี TimeRangeBar โดยตั้งใจ (UI §6.16)
+   ⚠️ หน้าต่างเวลาคงที่ 30+90 วัน (เป็นนิยามของการเทียบแนวโน้ม) ⇒ ไม่มี TimeRangeBar โดยตั้งใจ (UI §6.16)
    ⚠️ downtime 90 วัน > 8,000 แถว → fetchAllRows เท่านั้น (กับดัก 1000 แถว) · เลือกเฉพาะคอลัมน์ที่ใช้ (กฎ egress ข้อ 11)
    ⚠️ แท็บย่อยใช้ `?view=` ไม่ใช่ `?tab=` (หน้าแม่ /pm ใช้ ?tab= อยู่ — UI §6.8 ข้อ 2.4)
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -38,7 +38,7 @@ import { STATUS_META } from '../lib/pmSchedule';
 import { loadMaintenanceLevelsRaw, buildLevelsFromRaw } from '../lib/maintenanceLevelsData';
 import {
   summarizeItems, actionsOf,
-  PRIORITY, TREND_META, THRESH, WINDOW,
+  PRIORITY, TREND_META, THRESH, WINDOW, totalDays,
 } from '../utils/maintenanceLevels';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
@@ -193,7 +193,7 @@ export default function MaintenanceLevels() {
 
   useEffect(() => { setLimit(PAGE); }, [view, line, kind, prio, q]);
 
-  if (loading) return <Page><div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{trI18n('กำลังวิเคราะห์แผน PM + downtime 90 วัน…')}</div></Page>;
+  if (loading) return <Page><div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{`${trI18n('กำลังวิเคราะห์แผน PM + downtime')} ${totalDays()} ${trI18n('วัน')}…`}</div></Page>;
   const cov = built?.coverage;
 
   return (
@@ -260,7 +260,7 @@ export default function MaintenanceLevels() {
       {/* ── ตาราง ── */}
       {!shownRows.length ? (
         <div style={{ ...card, textAlign: 'center', color: 'var(--muted)', fontSize: 13, padding: 30 }}>
-          {view === 'todo' ? trI18n("ไม่มีคำแนะนำในตัวกรองนี้ ✅") : trI18n("ไม่มีอุปกรณ์ในตัวกรองนี้ (อุปกรณ์ที่ไม่มีแผน PM และไม่เคยเสียใน 90 วัน ไม่ขึ้นรายการ)")}
+          {view === 'todo' ? trI18n("ไม่มีคำแนะนำในตัวกรองนี้ ✅") : `${trI18n("ไม่มีอุปกรณ์ในตัวกรองนี้ (อุปกรณ์ที่ไม่มีแผน PM และไม่เคยเสียใน")} ${totalDays()} ${trI18n("วัน ไม่ขึ้นรายการ)")}`}
         </div>
       ) : view === 'todo' ? (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
@@ -306,7 +306,7 @@ export default function MaintenanceLevels() {
                     </td>
                     <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>
                       <b>{it.pd.stopsR}</b> {trI18n("ครั้ง")}
-                      <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{trI18n('หยุด')} {fmtDur(it.pd.dtMinR)} {trI18n('· ช่วงก่อน')} {it.pd.stopsB} {trI18n('ครั้ง/60 วัน')}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{trI18n('หยุด')} {fmtDur(it.pd.dtMinR)} {trI18n('· ช่วงก่อน')} {it.pd.stopsB} {trI18n('ครั้ง/')}{WINDOW.baseDays} {trI18n('วัน')}</div>
                     </td>
                     <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>
                       {n1(it.pd.rateR)}
@@ -345,7 +345,8 @@ export default function MaintenanceLevels() {
       <div style={{ ...card, fontSize: 12, color: 'var(--muted)', lineHeight: 1.7 }}>
         <b style={{ color: 'var(--text2)' }}>{trI18n('วิธีคิด')}</b> ·
         ① {trI18n("สถานะแผน PM ใช้กติกาเดียวกับแท็บ \"แผน PM\" · ② นับ \"เครื่องเสีย\" จาก downtime ที่ระบุเครื่อง (ไม่นับหยุดตามแผน) หารด้วยชั่วโมงเดินเครื่องของไลน์ (หักพักตามนโยบายแล้ว) · MTBF/MTTR สูตรเดียวกับแท็บ KPI ช่าง · MTTR นับจากไลน์หยุดถึงเดินต่อ (รวมเวลารอช่าง) · \"คาดเสียครั้งถัดไป\" = เสียล่าสุด + MTBF เฉลี่ย")} — <b>{trI18n('เป็นค่าเฉลี่ย ไม่ใช่คำทำนายแม่นยำ')}</b> ·
-        {trI18n("มูลค่า ≈ นาทีที่คาด ÷ 60 × อัตรา บาท/ชม. ของ cost center ไลน์ (DL+DP+IDP+OH · สูตรเดียวกับแกน C ของ SQDCM · rate ทั้งไลน์ ไม่ใช่ต่อเครื่อง) · ③ อะไหล่: เทียบยอดใช้สะสมของ PM ทุกใบทั้งโรงงาน (ตัวเดียวกับแถบ 🔩 ในแท็บแผน PM) กับสต็อก · แนวโน้มต้องเสีย")} ≥{THRESH.minStops} {trI18n("ครั้งจึงนับ (น้อยกว่านั้นอาจบังเอิญ")})
+        {trI18n("มูลค่า ≈ นาทีที่คาด ÷ 60 × อัตรา บาท/ชม. ของ cost center ไลน์ (DL+DP+IDP+OH · สูตรเดียวกับแกน C ของ SQDCM · rate ทั้งไลน์ ไม่ใช่ต่อเครื่อง) · ③ อะไหล่: เทียบยอดใช้สะสมของ PM ทุกใบทั้งโรงงาน (ตัวเดียวกับแถบ 🔩 ในแท็บแผน PM) กับสต็อก · แนวโน้มต้องเสีย")} ≥{THRESH.trendMinStops} {trI18n("ครั้ง/30 วัน และถี่ขึ้น")} ≥{THRESH.worseRatio} {trI18n("เท่าของช่วงก่อนจึงนับว่าแย่ลง (น้อยกว่านั้นอาจบังเอิญ")}) ·
+        {trI18n("ไม่นับหยุดเพราะปัญหาคุณภาพ (ประเภทที่ทะเบียนตั้ง 6 Big Loss = ของเสีย เช่น คัดแยกชิ้นงาน) เป็นเครื่องเสีย")}{cov?.qualityExcluded ? ` — ${trI18n("ช่วงนี้ตัดออก")} ${cov.qualityExcluded} ${trI18n("ครั้ง")}` : ''}
         <br />
         <b style={{ color: 'var(--text2)' }}>{trI18n('ข้อจำกัดตอนนี้')}</b> ·
         {trI18n("แม่พิมพ์/จิ๊ก ใช้ชั่วโมงเดินของไลน์แทนเวลาที่ถูกใช้จริง (อัตราเสียต่ำกว่าจริง) · ยังไม่มีผลวัดค่า SPC จากใบตรวจ ⇒ ยังทำ predictive จากสภาพเครื่อง (condition-based) ไม่ได้")} ·
@@ -354,7 +355,7 @@ export default function MaintenanceLevels() {
         {cov && !cov.hasBreakPolicy ? trI18n(" ⚠️ ไม่พบนโยบายเวลาพัก — ชั่วโมงเดินสูงกว่าจริง ·") : ''}
         {cov?.checklistNoEquip ? ` ${trI18n("ใบตรวจ PM ที่หาอุปกรณ์ไม่เจอ")} ${cov.checklistNoEquip} ${trI18n("ใบ")} ·` : ''}
         {cov?.amChecklists ? ` ${trI18n("ใบตรวจ AM (ผลิตตรวจเอง")}) ${cov.amChecklists} ${trI18n("ใบ ไม่นับในชั้น Preventive — ดูที่จอ")} AM ·` : ''}
-        {' '}{trI18n("อุปกรณ์ที่ไม่มีแผน PM และไม่เสียเลยใน 90 วันไม่ขึ้นรายการ")}
+        {' '}{trI18n("อุปกรณ์ที่ไม่มีแผน PM และไม่เสียเลยใน")} {totalDays()} {trI18n("วันไม่ขึ้นรายการ")}
       </div>
     </Page>
   );

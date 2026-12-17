@@ -17,6 +17,7 @@ import {
 } from '../utils/bomPhantom';
 
 import { tr } from '../utils/i18n';
+import BusyButton from './BusyButton';
 /* ═══ 🫧 ของลม (phantom) — ทะเบียนให้ PE คุม "คอนเฟิมแม่ ตัดลูก ไม่ตัดหลาน" ═══════════
    แท็บ 🫧 ใน /products (?tab=phantom) · 4/11 · คำสั่ง user (หลัก SAP)
 
@@ -284,18 +285,18 @@ export default function BomPhantomPanel({ onOpenSheet }) {
                       ) : (
                         <span style={{ display: 'inline-flex', gap: 6 }}>
                           {r.verdict === 'seeded' && (
-                            <button onClick={() => confirmSeeded(r.mat_no)} disabled={busy === r.mat_no}
+                            <BusyButton bare onClick={() => confirmSeeded(r.mat_no)} disabled={busy === r.mat_no}
                               style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)',
                                        border: `1px solid ${OK}`, color: OK, background: 'var(--card-surf)', cursor: 'pointer' }}>
                               ✓ {tr("ยืนยัน")}
-                            </button>
+                            </BusyButton>
                           )}
-                          <button onClick={() => setPhantom(r.mat_no, !isPhantom)} disabled={busy === r.mat_no}
+                          <BusyButton bare onClick={() => setPhantom(r.mat_no, !isPhantom)} disabled={busy === r.mat_no}
                             style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)',
                                      border: '1px solid var(--border)', color: 'var(--text)',
                                      background: 'var(--card-surf)', cursor: 'pointer' }}>
                             {isPhantom ? tr('ไม่ใช่ของลม') : tr('ติ๊กเป็นของลม')}
-                          </button>
+                          </BusyButton>
                         </span>
                       )}
                     </td>

@@ -15,7 +15,8 @@ import usePartImages from '../utils/usePartImages';
 import useSuppliers from '../utils/useSuppliers';
 import ProductSelect from './ProductSelect';
 import SupplierSelect from './SupplierSelect';
-import PartCard, { partCardGrid } from './PartCard';
+import PartCard from './PartCard';
+import TvCardGrid from './TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (UI §6.31.1)
 import StatusZones, { RowTable } from './StatusZones';
 import {
   platingProducts, platingRoutes, beforeCandidatesOf, autoBeforeOf, outstandingByVendor, toWhTargets,
@@ -25,6 +26,7 @@ import {
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ 🧪 งานชุบภายนอก — แท็บในตู้ Kanban รวม (/heijunka) · 2026-10-13 คำสั่ง user
 
    ลำดับงานจริง (user 13/10 · ตัวอย่าง GOR 297):
@@ -357,10 +359,10 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
             <button type="button" onClick={() => setSendLines(ls => [...ls, blankLine()])} style={storeBtn('secondary')}>{tr('+ เพิ่มรายการ')}</button>
-            <button type="button" disabled={!!sendBlock || String(busy || '').startsWith('send|')} onClick={doSend}
+            <BusyButton bare type="button" busy={String(busy || '').startsWith('send|')} busyLabel={tr("กำลังบันทึก…")} disabled={!!sendBlock} onClick={doSend}
               style={storeBtn('primary', { opacity: sendBlock ? 0.5 : 1 })}>
-              {String(busy || '').startsWith('send|') ? tr("กำลังบันทึก…") : `${tr("ส่ง")} ${filled.length} ${tr("รายการ")} · ${fmt(filled.reduce((a, l) => a + Number(l.qty || 0), 0))} ${tr("ชิ้น")}`}
-            </button>
+              {`${tr("ส่ง")} ${filled.length} ${tr("รายการ")} · ${fmt(filled.reduce((a, l) => a + Number(l.qty || 0), 0))} ${tr("ชิ้น")}`}
+            </BusyButton>
             {sendBlock && filled.length > 0 && <span style={muted}>{sendBlock}</span>}
           </div>
         </div>
@@ -414,19 +416,19 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
                     {tr("ปิดใบนี้ — ส่วนที่ขาดไม่กลับแล้ว (ไม่ติ๊ก = ส่วนที่เหลือยังค้างร้าน ทยอยรับได้")})
                   </label>
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" disabled={busy === `recv|${o.id}`} style={storeBtn('primary', { flex: 1 })}
+                    <BusyButton bare type="button" busy={busy === `recv|${o.id}`} busyLabel={tr("กำลังบันทึก…")} style={storeBtn('primary', { flex: 1 })}
                       onClick={async () => { if (await receive(o, form.qty, form.reason.trim(), form.close)) setDiffFor(null); }}>
-                      {busy === `recv|${o.id}` ? tr("กำลังบันทึก…") : `✅ ${tr("รับเข้า")} ${form.qty === '' ? '' : fmt(form.qty)}`}
-                    </button>
+                      {`✅ ${tr("รับเข้า")} ${form.qty === '' ? '' : fmt(form.qty)}`}
+                    </BusyButton>
                     <button type="button" style={storeBtn('secondary')} onClick={() => setDiffFor(null)}>{tr('ยกเลิก')}</button>
                   </div>
                 </div>
               ) : (
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" disabled={busy === `recv|${o.id}` || !toLoc} style={storeBtn('primary', { flex: 1, opacity: toLoc ? 1 : 0.5 })}
+                  <BusyButton bare type="button" busy={busy === `recv|${o.id}`} busyLabel={tr("กำลังบันทึก…")} disabled={!toLoc} style={storeBtn('primary', { flex: 1, opacity: toLoc ? 1 : 0.5 })}
                     onClick={() => receive(o, open, '', false)}>
-                    {busy === `recv|${o.id}` ? tr("กำลังบันทึก…") : `✅ ${tr("นับแล้วครบ · รับ")} ${fmt(open)}`}
-                  </button>
+                    {`✅ ${tr("นับแล้วครบ · รับ")} ${fmt(open)}`}
+                  </BusyButton>
                   <button type="button" style={storeBtn('secondary')}
                     onClick={() => { setDiffFor(o.id); setForm({ qty: String(open), reason: '', close: false }); }}>{<><Icon glyph="✏️" size="1em" /> {tr('ไม่ครบ')}</>}</button>
                 </div>
@@ -465,14 +467,14 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
                       )}
                       <input type="number" min="0" inputMode="numeric" placeholder={tr('จำนวน')} value={whQty[a.after] || ''}
                         onChange={e => setWhQty(m => ({ ...m, [a.after]: e.target.value }))} style={{ ...inp, width: 100 }} aria-label={tr('จำนวนส่งเข้า W/H')} />
-                      <button type="button" disabled={busy === `wh|${a.after}` || !a.loc} onClick={() => doToWh(a)} style={storeBtn('primary', { flex: 1 })}>{tr('ส่งเข้า W/H')}</button>
+                      <BusyButton bare type="button" busy={busy === `wh|${a.after}`} disabled={!a.loc} onClick={() => doToWh(a)} style={storeBtn('primary', { flex: 1 })}>{tr('ส่งเข้า W/H')}</BusyButton>
                     </div>
                   ) : null} />
               );
             });
             return table
               ? <div style={{ marginTop: 8 }}><RowTable>{items}</RowTable></div>
-              : <div style={{ ...partCardGrid(), marginTop: 8 }}>{items}</div>;
+              : <TvCardGrid style={{ marginTop: 8 }} dataKey={`plating|${items.length}`}>{items}</TvCardGrid>;
           })()}
         </div>
       )}
@@ -506,8 +508,8 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
                             <ProductSelect value={linkPick[r.after] || ''} onChange={({ mat_no }) => setLinkPick(m => ({ ...m, [r.after]: mat_no || '' }))} products={products} placeholder={tr('ค้นเลขก่อนชุบ…')} />
                           </div>
                         )}
-                        <button type="button" disabled={!linkPick[r.after] || busy === `link|${r.after}`} onClick={() => doLink(r)}
-                          style={storeBtn('secondary', { minHeight: 34, padding: '4px 10px', fontSize: 12 })}>{tr('ผูก BOM')}</button>
+                        <BusyButton bare type="button" busy={busy === `link|${r.after}`} disabled={!linkPick[r.after]} onClick={() => doLink(r)}
+                          style={storeBtn('secondary', { minHeight: 34, padding: '4px 10px', fontSize: 12 })}>{tr('ผูก BOM')}</BusyButton>
                       </>
                     )}
                   </>
@@ -523,7 +525,7 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
                     {woFor === g.vendor ? (
                       <>
                         <input placeholder={tr('เหตุผล เช่น ตัดยอดสิ้นปี 2026 ตามที่ตกลงกับร้าน')} value={woReason} onChange={e => setWoReason(e.target.value)} style={{ ...inp, flex: '1 1 260px' }} aria-label={tr('เหตุผลการตัดยอด')} />
-                        <button type="button" disabled={busy === `wo|${g.vendor}`} onClick={() => doWriteoff(g)} style={storeBtn('primary')}>{tr('ยืนยันตัดยอด')}</button>
+                        <BusyButton bare type="button" busy={busy === `wo|${g.vendor}`} onClick={() => doWriteoff(g)} style={storeBtn('primary')}>{tr('ยืนยันตัดยอด')}</BusyButton>
                         <button type="button" onClick={() => setWoFor(null)} style={storeBtn('secondary')}>{tr('ยกเลิก')}</button>
                       </>
                     ) : (

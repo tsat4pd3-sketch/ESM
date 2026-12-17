@@ -29,6 +29,7 @@ import { importLabel, whichImport } from '../utils/importRegistry';
 import { tr } from '../utils/i18n';
 import { getWorkDate } from '../utils/workDate';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* วันที่งาน (ตัด 08:00 — งานกะดึกข้ามวันนับเป็นวันก่อนหน้า)
    ⚠️ ห้ามใช้ toISOString() — คืน UTC ทำให้วันที่เพี้ยนสำหรับไทย (กฎ Date/Time ใน CLAUDE.md)
    (ยังไม่มี util กลางของ getWorkDate — ทุกหน้าประกาศเองเหมือนกันหมด) */
@@ -513,11 +514,11 @@ function PreviewPanel({ p, canBoard, onCancel, onConfirm, busy, card, warnBox })
       )}
 
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-        <button onClick={onConfirm} disabled={busy}
+        <BusyButton bare onClick={onConfirm} busy={busy} busyLabel={tr('กำลังเขียน…')}
                 style={{ padding: '8px 16px', fontSize: 13, fontWeight: 700, borderRadius: 'var(--r-md)',
                          background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', cursor: busy ? 'wait' : 'pointer' }}>
-          {busy ? tr('กำลังเขียน…') : tr('✔ ยืนยันนำเข้า (ลงให้ครบทุกส่วนในครั้งเดียว)')}
-        </button>
+          {tr('✔ ยืนยันนำเข้า (ลงให้ครบทุกส่วนในครั้งเดียว)')}
+        </BusyButton>
         <button onClick={onCancel} disabled={busy}
                 style={{ padding: '8px 16px', fontSize: 13, borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)',
                          color: 'var(--text)', border: '1px solid var(--border)', cursor: 'pointer' }}>

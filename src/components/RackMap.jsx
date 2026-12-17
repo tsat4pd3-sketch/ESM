@@ -25,6 +25,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { mapPool } from '../utils/mapPool';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
@@ -580,7 +581,7 @@ function GridModal({ rackId, existing, onClose, onDone, onBeforeSave }) {
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{saving ? tr("กำลังสร้าง…") : `${tr("สร้าง")} ${preview.length - dup} ${tr("ช่อง")}`}</button>
+          <BusyButton bare onClick={save} busy={saving} busyLabel={tr("กำลังสร้าง…")} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{`${tr("สร้าง")} ${preview.length - dup} ${tr("ช่อง")}`}</BusyButton>
         </div>
       </div>
     </div>
@@ -644,7 +645,7 @@ function RackFormModal({ mode, rack, teams, myTeams, secOpts = [], defSection = 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
           {mode === 'edit' && <button onClick={del} style={{ ...btnGhost, color: 'var(--red)', marginRight: 'auto' }}>{tr('ลบผัง')}</button>}
           <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</button>
+          <BusyButton bare onClick={save} busy={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</BusyButton>
         </div>
       </div>
     </div>

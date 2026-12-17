@@ -8,6 +8,7 @@ import { luma, pickPaperCutoff, clipPaperToWhite, inkRatioOk } from '../utils/si
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /**
  * ✍️ วาด/อัปโหลดลายเซ็น — ค่าเริ่มต้น = ลายเซ็นของ "บัญชีที่ login อยู่" (profiles.signature_url)
  * 🆕 03/11 (ประชุม 02/11 C1): ใช้กับ **ลายเซ็นพนักงาน** ได้ด้วย โดยส่ง
@@ -320,13 +321,13 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-            <button onClick={handleSave} disabled={saving} style={{
+            <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{
               flex: 2, padding: '10px 0', background: 'var(--accent)', color: 'var(--accent-ink)',
               border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer',
               opacity: saving ? 0.7 : 1, fontSize: 13,
             }}>
-              {saving ? tr('กำลังบันทึก...') : <><Icon glyph="💾" size="1em" /> {tr('บันทึกลายเซ็น')}</>}
-            </button>
+              <><Icon glyph="💾" size="1em" /> {tr('บันทึกลายเซ็น')}</>
+            </BusyButton>
             <button onClick={onClose} style={{
               flex: 1, padding: '10px 0', background: 'var(--bg3-surf)',
               border: '1px solid var(--border2)', borderRadius: 'var(--r-md)',

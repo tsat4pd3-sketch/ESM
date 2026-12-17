@@ -11,6 +11,7 @@ import { tint } from '../../utils/statusTone';
 import { tr } from '../../utils/i18n';
 import { CAT_META, ROLE_META } from './shared';
 import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ─── TimeInput24 — native time picker (spinner arrows + clock UI) ─── */
 function TimeInput24({ value = '', onChange, style = {} }) {
@@ -156,12 +157,13 @@ export function CreateEventForm({ form, setForm, groupedEvents, lines, matrix, c
           <input type="text" value={form.remark} onChange={e => f('remark', e.target.value)} placeholder={tr('หมายเหตุเพิ่มเติม (ถ้ามี)')} />
         </div>
 
-        <button
+        <BusyButton bare
           onClick={onSubmit}
-          disabled={submitting || !form.line_name || !form.event_no}
+          busy={submitting} busyLabel={tr('กำลังบันทึก...')}
+          disabled={!form.line_name || !form.event_no}
           style={{ padding: '12px 0', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, fontSize: 15, cursor: 'pointer', marginTop: 4 }}>
-          {submitting ? tr('กำลังบันทึก...') : tr('บันทึก Event & ส่ง Notification')}
-        </button>
+          {tr('บันทึก Event & ส่ง Notification')}
+        </BusyButton>
       </div>
 
       {/* Right: Checklist preview */}

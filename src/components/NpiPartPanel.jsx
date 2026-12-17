@@ -24,6 +24,7 @@ import { npiBlock } from '../utils/npiScope';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 export default function NpiPartPanel({ part, project, template, phases, delivs, drawings, tooling, peSets, qaParts, canEdit, canApprove, fullName, today, onChanged, partWriteOf }) {
   /* 🔐 ชั้นที่ 3 — ทุกแถวในแผงนี้เป็นของ `part` ตัวเดียว ⇒ ถามกฎครั้งเดียว (src/utils/npiScope.js)
      ไม่ได้รับ `partWriteOf` / พาร์ทไม่ระบุไลน์ = ตัดสินไม่ได้ ⇒ ไม่บล็อก (คงพฤติกรรมเดิม) */
@@ -181,7 +182,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button style={ghost} onClick={() => printPpapChecklist({ project, part, delivs, phases, today }) || toast.error(tr("เบราว์เซอร์บล็อกหน้าต่างพิมพ์"))}>PPAP checklist</button>
           {mayEdit && <button style={ghost} onClick={() => setPpapModal({ ppap_status: part.ppap_status, ppap_level: part.ppap_level, psw_no: part.psw_no || '', psw_submitted_at: part.psw_submitted_at || '', psw_approved_at: part.psw_approved_at || '', status: part.status })}>{tr('สถานะ PPAP/PSW')}</button>}
-          {mayEdit && <button style={ghost} disabled={saving} onClick={syncTemplate} title={tr('เติมเฟส/รายการที่แม่แบบมีแต่พาร์ทนี้ยังไม่มี (ไม่แตะของเดิม)')}>{tr('sync แม่แบบ')}</button>}
+          {mayEdit && <BusyButton bare style={ghost} busy={saving} onClick={syncTemplate} title={tr('เติมเฟส/รายการที่แม่แบบมีแต่พาร์ทนี้ยังไม่มี (ไม่แตะของเดิม)')}>{tr('sync แม่แบบ')}</BusyButton>}
           {mayEdit && <button style={btn()} onClick={() => setDvModal({ label: '', phase_code: roll.current?.phase_code || phases[0]?.phase_code || '', doc_kind: 'other', required: true, ppap_element: false, seq: 900 })}>{tr('+ รายการ')}</button>}
           {canEdit && scopeMsg && (
             <span style={{ fontSize: 11.5, color: 'var(--muted)', alignSelf: 'center', maxWidth: 420, lineHeight: 1.45 }}>{scopeMsg}</span>
@@ -316,7 +317,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
 
       {phaseModal && (
         <Modal title={`${tr("เฟส")} ${phaseModal.label}`} onClose={() => setPhaseModal(null)} width={560}
-          footer={<><button style={ghost} onClick={() => setPhaseModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePhase}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setPhaseModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={savePhase}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('แผนเริ่ม')}><input type="date" style={inp} value={phaseModal.plan_start} onChange={e => setPhaseModal({ ...phaseModal, plan_start: e.target.value })} /></Field>
             <Field label={tr('แผนจบ')} hint={tr('เลยวันนี้แล้วยังไม่ปิด = แดง')}><input type="date" style={inp} value={phaseModal.plan_end} onChange={e => setPhaseModal({ ...phaseModal, plan_end: e.target.value })} /></Field>
@@ -332,7 +333,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
 
       {dvModal && (
         <Modal title={dvModal.id ? tr('แก้ไขรายการเอกสาร') : tr('เพิ่มรายการเอกสาร (เฉพาะพาร์ทนี้)')} onClose={() => setDvModal(null)} width={640}
-          footer={<><button style={ghost} onClick={() => setDvModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveDeliv}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setDvModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveDeliv}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่อรายการ *')} span={2}><input style={inp} value={dvModal.label} onChange={e => setDvModal({ ...dvModal, label: e.target.value })} /></Field>
             <Field label={tr('เฟส')}><select style={inp} value={dvModal.phase_code} onChange={e => setDvModal({ ...dvModal, phase_code: e.target.value })}>{[...phases].sort((a, b) => a.seq - b.seq).map(p => <option key={p.phase_code} value={p.phase_code}>{tr(p.label)}</option>)}</select></Field>
@@ -362,7 +363,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
 
       {ppapModal && (
         <Modal title={`${tr("สถานะ")} PPAP / PSW — ${part.part_no}`} onClose={() => setPpapModal(null)} width={560}
-          footer={<><button style={ghost} onClick={() => setPpapModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePpap}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setPpapModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={savePpap}>{tr('บันทึก')}</BusyButton></>}>
           {/* 🪜 ถึงขั้นไหน — กฎ ppapFlow() (utils/npi.js) · UI §6.30 · วาดตามสถานะที่เลือกอยู่ */}
           {(() => { const f = ppapFlow(ppapModal.ppap_status); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>

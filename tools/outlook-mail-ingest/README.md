@@ -34,12 +34,15 @@
 ```ini
 [mail.acct]
 enabled = 1
-subject_regex = Report\s*Monthly\s*FS
+subject_regex = Report\s*Monthly\s*FS|Monthly\s*Report
 sender_contains = @thaisummit
 attachment_regex = Report.*Monthly.*FS.*\.(xlsb|xlsx|xlsm)$
 lookback_days = 45
 ```
 
+· ⚠️ **11/12 หัวเรื่องจริง = "TSAT P4 Monthly Report: Nov 2026"** (ไม่มี "FS" · คำนั้นอยู่ในชื่อไฟล์แนบ "4) 11 Report Monthly FS Nov-2026 TSAT P4.xlsb")
+  — สคริปต์ก่อน 11/12 ตกทุกฉบับ "หัวเรื่องไม่เข้า" ⇒ **เครื่องที่ติดตั้งก่อน 11/12 ต้องเอา `esm_mail_ingest.py` ตัวใหม่ทับแล้ว `restart.bat`**
+  (หรือเพิ่ม `[mail.acct]` + `subject_regex = Report\s*Monthly\s*FS|Monthly\s*Report` ใน `config.ini` ก็ได้ ไม่ต้องเปลี่ยนไฟล์) · เช็คด้วย `run-diag.bat` ต้องเห็น `✅ [acct]`
 · ไฟล์ชุดนี้ส่งขึ้นคิวเดียวกัน (`demand_mail_inbox`) แต่ติดป้าย `kind = acct` ⇒ **ไม่โผล่ในแผง 📬 ของ /planner-sales** ·
   ตัวที่หยิบไปใช้ = GitHub Actions `acct-import` (ทุกวัน 09:17 ช่วงวันที่ 10-21) เขียนตัวเลขฐาน KPI ทั้งโรงงานใน `/obeya?tab=kpi` ให้เอง
 · เมลฉบับเดียวเข้าได้กฎเดียว (กฎแรกที่ผ่านชนะ) · state.json ของกฎนี้ใช้คีย์ `acct:<message id>` — ของ EDI เดิมไม่เปลี่ยน

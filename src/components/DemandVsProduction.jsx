@@ -15,6 +15,7 @@
       ห้ามแสดงความต้องการ = 0 (จะอ่านเป็น "ลูกค้าไม่สั่ง" แล้วสั่งชะลอผลิตผิด) */
 
 import { useState, useEffect, useMemo } from 'react';
+import { isUnreconciled, UNRECONCILED } from '../utils/stockTrust';
 import { supabaseDR } from '../supabaseClient';
 import { fetchAllPages } from '../utils/fetchByIds';
 import DailyBars from './DailyBars';
@@ -26,6 +27,8 @@ import { tr } from '../utils/i18n';
 import Icon from './Icon';
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const dLabel = (s) => { const [, m, d] = s.split('-'); return `${+d}/${+m}`; };
+/** ย้อนกี่วันเพื่อคิดสต็อกตั้งต้น — หน้าแม่ต้องป้อน `prodByDay` ครบช่วงนี้เสมอ (ProductHistory import ไปใช้) */
+export const DEMAND_BACK_DAYS = 30;
 const normK = (v) => String(v ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
 function Stat({ label, value, unit, color, sub }) {
@@ -96,15 +99,17 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
       const dDays = Object.keys(D.byDay).sort();
       let sim = null;
       if (dDays.length) {
-        const start = dDays[0] < addDay(today, -30) ? addDay(today, -30) : dDays[0];
-        let opening = stock ?? 0;
+        const back = addDay(today, -DEMAND_BACK_DAYS);
+        const start = dDays[0] < back ? back : dDays[0];
+        /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง (utils/stockTrust.js) ⇒ ไม่ใช้เป็นยอดตั้งต้น · ทั้งชุดวาดเทา ไม่ตัดสินวันขาด */
+        let opening = isUnreconciled(stock) ? 0 : (stock ?? 0);
         for (let d = start; d <= today; d = addDay(d, 1)) {
           opening -= (Number(pbd[d]) || 0) - demandOf(D.byDay[d]);
         }
         sim = simulate({ from: start, to: addDay(today, horizon), prodByDay: pbd, demByDay: D.byDay, openingStock: opening, today });
       }
       const rate = prodRate(pbd);
-      return { p, D, stock, pbd, sim, rate, adv: advise(sim, rate), keys };
+      return { p, D, stock, unrec: isUnreconciled(stock), pbd, sim, rate, adv: advise(sim, rate), keys };
     });
   }, [raw, mats, prodByDay, today, horizon]);
 
@@ -149,7 +154,7 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
   }));
   const stockRows = (focus.sim?.days || []).map((x) => ({
     key: x.d, label: dLabel(x.d),
-    segs: [{ v: Math.max(0, x.stock), color: x.stock < 0 ? '#ef4444' : x.future ? '#4d9fff' : 'var(--accent)', name: 'สต็อกคงเหลือ' }],
+    segs: [{ v: Math.max(0, x.stock), color: focus.unrec ? UNRECONCILED.color : x.stock < 0 ? '#ef4444' : x.future ? '#4d9fff' : 'var(--accent)', name: 'สต็อกคงเหลือ' }],
   }));
 
   return (
@@ -195,7 +200,7 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
                     <td style={{ padding: '7px 8px', textAlign: 'right' }}>{x.stock == null ? <span style={{ color: 'var(--muted)' }}>—</span> : fmt(x.stock)}</td>
                     <td style={{ padding: '7px 8px', textAlign: 'right', color: '#f59e0b', fontWeight: 700 }}>{x.sim ? fmt(x.sim.cumDem) : '—'}</td>
                     <td style={{ padding: '7px 8px', textAlign: 'right', color: 'var(--accent)' }}>{x.sim ? fmt(x.sim.cumProd) : fmt(Object.values(x.pbd).reduce((a, b) => a + b, 0))}</td>
-                    <td style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 800, color: x.sim ? (x.sim.endStock < 0 ? '#ef4444' : 'var(--accent)') : 'var(--muted)' }}>{x.sim ? fmt(x.sim.endStock) : '—'}</td>
+                    <td style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 800, color: x.unrec ? UNRECONCILED.color : x.sim ? (x.sim.endStock < 0 ? '#ef4444' : 'var(--accent)') : 'var(--muted)' }}>{x.sim ? fmt(x.sim.endStock) : '—'}{x.unrec && <div title={tr(UNRECONCILED.hint)} style={{ fontSize: 11, fontWeight: 600 }}>{UNRECONCILED.icon} {tr(UNRECONCILED.short)}</div>}</td>
                     <td style={{ padding: '7px 8px', color: x.adv.color, fontWeight: 700 }}>
                       {x.sim ? <><Icon glyph={x.adv.icon} size="1em" /> {tr(x.adv.label)}</> : <span style={{ color: 'var(--muted)' }}>{tr('❔ ไม่มีออเดอร์ผูกกับเลขนี้')}</span>}
                     </td>
@@ -235,14 +240,14 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
 
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         <Stat label={group ? `${tr("สต็อก")} ${focus.p.mat_no}` : tr("สต็อกตอนนี้")} value={focus.stock == null ? '—' : fmt(focus.stock)} unit={tr("ชิ้น")}
-          sub={focus.stock == null ? tr('ไม่มีข้อมูลสต็อกของเลขนี้') : tr('จากคลัง FG')} color={focus.stock == null ? 'var(--muted)' : undefined} />
+          sub={focus.stock == null ? tr('ไม่มีข้อมูลสต็อกของเลขนี้') : focus.unrec ? `${UNRECONCILED.icon} ${tr(UNRECONCILED.label)}` : tr('จากคลัง FG')} color={focus.stock == null || focus.unrec ? 'var(--muted)' : undefined} />
         <Stat label={tr('ต้องส่ง (ในช่วงที่ดู)')} value={fmt(focus.sim?.cumDem)} unit={tr("ชิ้น")}
           sub={focus.D.hasOrder ? `${tr("ออเดอร์จริง")}${focus.D.hasForecast ? ' + forecast' : ''}` : tr("forecast เท่านั้น (ยังไม่มีออเดอร์)")} color="#f59e0b" />
         <Stat label={tr('ผลิตได้ (ในช่วงที่ดู)')} value={fmt(focus.sim?.cumProd)} unit={tr("ชิ้น")} color="var(--accent)"
           sub={focus.rate ? `${tr("เฉลี่ย")} ${fmt(focus.rate)} ${tr("ชิ้น/วันผลิต")}` : tr("ยังไม่มีการผลิตในช่วงนี้")} />
         <Stat label={tr('ปลายช่วงเหลือ')} value={fmt(focus.sim?.endStock)} unit={tr("ชิ้น")}
-          color={focus.sim?.endStock < 0 ? '#ef4444' : focus.sim?.endStock > 0 ? 'var(--accent)' : undefined}
-          sub={(focus.sim?.days || []).some((x) => x.stock < 0) ? tr('⚠️ มีวันที่ของไม่พอ') : tr('ไม่มีวันที่ของขาด')} />
+          color={focus.unrec ? 'var(--muted)' : focus.sim?.endStock < 0 ? '#ef4444' : focus.sim?.endStock > 0 ? 'var(--accent)' : undefined}
+          sub={focus.unrec ? tr('ยอดตั้งต้นยังไม่ตรง — นับสต็อกก่อนจึงตัดสินวันขาดได้') : (focus.sim?.days || []).some((x) => x.stock < 0) ? tr('⚠️ มีวันที่ของไม่พอ') : tr('ไม่มีวันที่ของขาด')} />
         <div style={{ flex: '0 0 auto' }}>
           <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 4 }}>{tr('มองไปข้างหน้า')}</div>
           <select value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}
@@ -250,6 +255,12 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
             {[14, 30, 60, 90].map((d) => <option key={d} value={d}>{d} {tr('วัน')}</option>)}
           </select>
         </div>
+      </div>
+      {/* 11/12 (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — แผงนี้ยึด "วันนี้" (สต็อกปัจจุบัน + ความต้องการข้างหน้า)
+          ไม่ตามแถบเวลาของหน้า ⇒ ต้องเขียนบอกช่วงของตัวเอง ไม่งั้น "ในช่วงที่ดู" ถูกอ่านเป็นช่วงของแถบ */}
+      <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: -4 }}>
+        <Icon glyph="ℹ️" size="1em" /> {tr('"ช่วงที่ดู" ของแผงนี้ =')} {dLabel(addDay(today, -DEMAND_BACK_DAYS))} → {dLabel(addDay(today, horizon))}
+        {' '}({DEMAND_BACK_DAYS} {tr('วันล่าสุด + มองไปข้างหน้า')} {horizon} {tr('วัน')}) · {tr('ไม่ขึ้นกับแถบเวลาด้านบน — สต็อกเป็นยอดปัจจุบัน')}
       </div>
 
       <div>

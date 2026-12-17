@@ -13,7 +13,7 @@
      ไม่มีปุ่มให้กด · ชิปกองบนจอคอมกดสลับได้ แต่บน TV เป็นป้ายเฉยๆ
    ══════════════════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { RATE } from '../utils/refreshRates';
@@ -36,6 +36,11 @@ const CAP = 1000;
 export default function MoTvBoard({ inScope, isMobile = false }) {
   const [sp, setSp] = useSearchParams();
   const tv = useTvShell();
+  const navigate = useNavigate();
+  /* 📋 11/12 (คำสั่ง user "ใบแจ้งซ่อมไม่เอาเป็นการ์ด เป็นตารางลิสแบบเดิม") — เปิดจากคอม = ตาราง 1 ใบ 1 บรรทัด
+     (`table.rec-list` แบบลิสต์ `/mtn-repair` · UI §6.25) กดแถว = เปิดใบที่ `/mtn-repair?mo=<id>`
+     · จอแขวน (tv) = การ์ดตัวใหญ่ + หมุนหน้าเหมือนเดิม · มือถือ = การ์ด (MOBILE-UX-STANDARD เหมือน /mtn-repair) */
+  const asTable = !tv && !isMobile;
   const fz = tvSizer(tv);
   const group = sp.get('mo') || '';
   const teamRaw = sp.get('team') || '';
@@ -72,7 +77,7 @@ export default function MoTvBoard({ inScope, isMobile = false }) {
 
   const boxRef = useRef(null);
   const pager = useTvPager(boxRef, {
-    enabled: !isMobile,
+    enabled: !isMobile && !asTable,
     dataKey: `${group}|${team}|${board.rows.length}|${rows ? 1 : 0}`,
   });
 
@@ -144,9 +149,29 @@ export default function MoTvBoard({ inScope, isMobile = false }) {
           </div>
         )}
         {!rows && !err && <div style={{ textAlign: 'center', padding: 28, color: 'var(--muted)', fontSize: fz(14, 26) }}>{tr('กำลังโหลด...')}</div>}
+        {asTable ? (board.rows.length > 0 && (
+          <div className="table-sticky" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 170px)' }}>
+            <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+              <thead><tr>
+                <th style={{ textAlign: 'left' }}>{tr('เลข MO')}</th>
+                <th style={{ textAlign: 'right' }}>{tr('ค้างมา')}</th>
+                <th style={{ textAlign: 'left' }}>{tr('ขั้น')}</th>
+                <th style={{ textAlign: 'left' }}>{tr('ทีมช่าง')}</th>
+                <th style={{ textAlign: 'left' }}>{tr('ไลน์')}</th>
+                <th style={{ textAlign: 'left' }}>{tr('เครื่อง')}</th>
+                <th style={{ textAlign: 'left' }}>{tr('ปัญหา')}</th>
+                <th style={{ textAlign: 'left' }}>{tr('ช่าง / ผู้แจ้ง')}</th>
+              </tr></thead>
+              <tbody>
+                {board.rows.map(r => <MoRow key={r.o.id} r={r} onOpen={() => navigate(`/mtn-repair?mo=${encodeURIComponent(r.o.id)}`)} />)}
+              </tbody>
+            </table>
+          </div>
+        )) : (
         <div style={{ display: 'grid', gridTemplateColumns: cols, gap: tv ? 14 : 10, alignContent: 'start' }}>
           {board.rows.map(r => <MoCard key={r.o.id} r={r} tv={tv} fz={fz} showStage={!g} />)}
         </div>
+        )}
       </div>
 
       <TvPagerBar pager={pager} />
@@ -159,6 +184,27 @@ function Warn({ tv, fz, children }) {
     <div role="alert" style={{ background: 'var(--card-surf)', border: '1px solid var(--red)', color: 'var(--red)', borderRadius: 'var(--r-md)', padding: tv ? '10px 16px' : 10, fontSize: fz(13, 24), fontWeight: 700 }}>
       {children}
     </div>
+  );
+}
+
+/* แถวตาราง (จอคอม) — ข้อมูลชุดเดียวกับ MoCard · สีอายุใบ = tone เดียวกัน · ใบรอนานสุด (bad) = แถบแดงซ้าย `rec-row-alert` */
+function MoRow({ r, onOpen }) {
+  const o = r.o;
+  const ink = r.tone === 'none' ? 'var(--text)' : statusColor(r.tone);
+  const techs = joinTechs(assignedTechsOf(o));
+  const reporter = o.reported_by_name || o.reporter_prod || '';
+  return (
+    <tr className={r.tone === 'bad' ? 'rec-row-alert' : undefined} tabIndex={0} onClick={onOpen}
+      onKeyDown={e => { if (e.key === 'Enter') onOpen(); }} title={tr('เปิดใบนี้ที่หน้าใบแจ้งซ่อม')}>
+      <td style={{ fontFamily: 'monospace', fontWeight: 800, whiteSpace: 'nowrap' }}>{o.mo_no || tr('(ยังไม่ออกเลข)')}</td>
+      <td style={{ textAlign: 'right', fontWeight: 800, color: ink, whiteSpace: 'nowrap' }}>{r.exact || r.ageMin == null ? '' : '≈'}{fmtWait(r.ageMin)}</td>
+      <td style={{ whiteSpace: 'nowrap' }}><Icon glyph={r.waitIcon} size="1em" /> {r.waitTitle}{r.group === 'other' ? ` · ${moStatusLabel(o)}` : ''}</td>
+      <td style={{ whiteSpace: 'nowrap' }}>{deptNameOf(o.mtn_dept) || '–'}</td>
+      <td className="rec-note">{o.line_name || '–'}</td>
+      <td style={{ whiteSpace: 'nowrap' }}>{o.machine_no || '–'}</td>
+      <td className="rec-note">{o.problem_characteristic || o.problem_group || o.item_type || '–'}</td>
+      <td className="rec-note">{techs || (reporter ? `${tr('ผู้แจ้ง:')} ${reporter}` : '–')}</td>
+    </tr>
   );
 }
 

@@ -27,11 +27,13 @@ import { liveChannel } from '../utils/liveChannel';
 import { openPlusHistory } from '../utils/fetchByIds';
 import { LIVE } from '../utils/refreshRates';
 import { coalesce } from '../utils/liveRefresh';
-import PartCard, { partCardGrid } from '../components/PartCard';
+import PartCard from '../components/PartCard';
+import TvCardGrid from '../components/TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (UI §6.31.1)
 import { storeBtn } from '../utils/storeUi';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from '../components/BusyButton';
 
 /* ─── RACK CENTER — เรียกภาชนะ/แร็คเปล่าคืนกลับมาใช้ ──────────────────────
    ไลน์ผลิตส่งกล่อง/ถาด/แร็คเปล่ากลับ rack center → ขอภาชนะชุดใหม่กลับมาใช้
@@ -379,7 +381,7 @@ export default function RackCenter() {
             <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--amber)', marginBottom: 10, fontFamily: 'var(--font-display)' }}>
               {tr("ใบเบิก Packaging จากการผลิต")} <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>({pending.length} {tr("รายการ")})</span>
             </div>
-            <div style={partCardGrid()}>
+            <TvCardGrid dataKey={`pkg|${pending.length}`}>
               {pending.map(p => (
                 /* 📦 packaging = ภาชนะ ไม่ใช่ชิ้นงาน ⇒ showImg=false (ไม่มีรูปในทะเบียนพาร์ท)
                    แต่โครงการ์ด/ปุ่ม/ระยะ ใช้ของกลางตัวเดียวกับคิวสโตร์ (UI §6.23) */
@@ -394,13 +396,13 @@ export default function RackCenter() {
                   ]}
                   footer={canOperate
                     ? (
-                      <button onClick={() => issuePkg(p)} disabled={pkgBusy === p.id}
+                      <BusyButton bare onClick={() => issuePkg(p)} busy={pkgBusy === p.id} busyLabel={tr('กำลังบันทึก…')}
                         style={storeBtn('primary', { width: '100%', opacity: pkgBusy === p.id ? 0.55 : 1 })}>
-                        {pkgBusy === p.id ? tr('กำลังบันทึก…') : tr('จ่าย Packaging')}
-                      </button>
+                        {tr('จ่าย Packaging')}
+                      </BusyButton>
                     ) : null} />
               ))}
-            </div>
+            </TvCardGrid>
           </div>
         );
       })()}
@@ -603,9 +605,9 @@ export default function RackCenter() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
               <button onClick={() => setShowForm(false)} style={{ ...btn('var(--bg2)', 'var(--text)'), border: '1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-              <button onClick={handleRequest} disabled={saving} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), opacity: saving ? 0.6 : 1 }}>
-                {saving ? '...' : tr('เรียกภาชนะ')}
-              </button>
+              <BusyButton bare onClick={handleRequest} busy={saving} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), opacity: saving ? 0.6 : 1 }}>
+                {tr('เรียกภาชนะ')}
+              </BusyButton>
             </div>
           </div>
         </div>

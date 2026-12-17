@@ -50,6 +50,7 @@ import { findByBadge, normBadgeCode } from '../utils/badgeCheckin';
 import { resolveEmployeeSigner } from '../utils/employeeSignature';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 /* ══════════════════════════════════════════════════════════════
    📋 Layer Process Audit (LPA) — paperless แทนฟอร์มกระดาษ 2 ใบ:
    1) Layer Process Audit Plan   — แผนตรวจรายเดือน ต่อไลน์+กะ (สถานีรายวัน + ชั้นผู้ตรวจ ○●⊗)
@@ -1176,7 +1177,7 @@ ${issuesHtml}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button onClick={fillStationsFromWorkstations} style={btnTeal} title={tr('ดึงรายชื่อจุดงานทั้งหมดในไลน์นี้ (รวมไลน์ย่อย) มาเป็นสถานีตรวจตั้งต้น — LPA ตรวจกระบวนการที่จุดงาน ไม่ใช่ทุกเครื่องจักร')}>{tr('ดึงจุดงานในไลน์')}</button>
                 <button onClick={autoFillQuarter} style={btnAmber} title={tr('เติมตั้งแต่วันนี้เป็นต้นไป (วันที่ผ่านแล้วคงเดิม) — กระจายจุดงานให้ครบในวันที่เหลือของแต่ละเดือน (Leader ทุกวัน · SV ต้นสัปดาห์ · MGR รายเดือน · GM รายไตรมาส)')}>{tr('เติมแผนทั้งไตรมาส')}</button>
-                <button onClick={saveQuarter} disabled={savingPlan || !!qPlanErr} title={qPlanErr ? tr('อ่านแผนเดิมไม่สำเร็จ — โหลดใหม่ก่อนบันทึก') : undefined} style={btnAccent}>{savingPlan ? '...' : tr('บันทึกแผนไตรมาส')}</button>
+                <BusyButton bare onClick={saveQuarter} busy={savingPlan} disabled={!!qPlanErr} title={qPlanErr ? tr('อ่านแผนเดิมไม่สำเร็จ — โหลดใหม่ก่อนบันทึก') : undefined} style={btnAccent}>{tr('บันทึกแผนไตรมาส')}</BusyButton>
                 <button onClick={printPlan} disabled={printing} style={btnBlue} title={`${tr("พิมพ์ใบแผนของเดือน")} ${monthLabel(selMonth)} (${tr("บันทึกก่อนพิมพ์")})`}>{tr('พิมพ์ (')}{monthLabel(selMonth)})</button>
               </div>
             )}
@@ -1406,16 +1407,16 @@ ${issuesHtml}
 
           {canRecord && !isMobile && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-              <button onClick={saveAudit} disabled={savingAudit || !auditGate.ok} style={{ ...btnAccent, padding: '10px 26px', ...(auditGate.ok ? null : { opacity: 0.5, cursor: 'not-allowed' }) }}>
-                {savingAudit ? tr('กำลังบันทึก...') : tr('บันทึกผลตรวจ')}
-              </button>
+              <BusyButton bare onClick={saveAudit} busy={savingAudit} busyLabel={tr('กำลังบันทึก...')} disabled={!auditGate.ok} style={{ ...btnAccent, padding: '10px 26px', ...(auditGate.ok ? null : { opacity: 0.5, cursor: 'not-allowed' }) }}>
+                {tr('บันทึกผลตรวจ')}
+              </BusyButton>
             </div>
           )}
           {/* 📱 มือถือ: ปุ่มบันทึกเกาะล่างจอ + บอกว่าตอบไปกี่ข้อ (ข้อเยอะ ปุ่มท้ายฟอร์มอยู่ไกลหลายจอ) */}
           {canRecord && isMobile && (
             <div className="m-savebar">
               <span className="m-savebar-sum">{tr('ตอบแล้ว')} {auditQuestions.filter(q => draft?.answers[q.id]?.answer).length}/{auditQuestions.length} {tr('ข้อ')}</span>
-              <button type="button" onClick={saveAudit} disabled={savingAudit || !auditGate.ok}>{savingAudit ? tr('กำลังบันทึก...') : tr('บันทึกผลตรวจ')}</button>
+              <BusyButton bare type="button" onClick={saveAudit} busy={savingAudit} busyLabel={tr('กำลังบันทึก...')} disabled={!auditGate.ok}>{tr('บันทึกผลตรวจ')}</BusyButton>
             </div>
           )}
           {!canRecord && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('คุณมีสิทธิ์ดูอย่างเดียว (บันทึกผลได้เฉพาะ role ที่มีสิทธิ์ lpa:record)')}</div>}

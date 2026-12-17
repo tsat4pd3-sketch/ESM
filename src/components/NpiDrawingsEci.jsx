@@ -19,6 +19,7 @@ import { DeleteButton } from './IconButton';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 const DWG_KIND = { '2d': '2D', '3d': '3D', spec: 'Spec', other: 'อื่นๆ' };
 const DWG_STATUS = { draft: { label: 'ร่าง', color: 'var(--muted)' }, released: { label: 'ปล่อยแล้ว', color: 'var(--green)' }, obsolete: { label: 'ยกเลิก', color: 'var(--muted)' } };
 
@@ -187,7 +188,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                     </td>
                     <td style={tdSt}>{dw.released_by ? `${dw.released_by} · ${fmtDate(dw.released_at)}` : '—'}</td>
                     <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                      {canApprove && dw.status !== 'released' && <button style={{ ...btn('#22c55e'), padding: '3px 8px', fontSize: 11 }} disabled={saving} onClick={() => releaseDrawing(dw)}>{tr('✅ ปล่อย')}</button>}{' '}
+                      {canApprove && dw.status !== 'released' && <BusyButton bare style={{ ...btn('#22c55e'), padding: '3px 8px', fontSize: 11 }} disabled={saving} onClick={() => releaseDrawing(dw)}>{tr('✅ ปล่อย')}</BusyButton>}{' '}
                       {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setDwModal({ ...dw, rev_date: dw.rev_date || '', eci_no: dw.eci_no || '', description: dw.description || '', external_url: dw.external_url || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => delDrawing(dw)} title={tr('ลบ')} /></>}
                     </td>
                   </tr>
@@ -240,7 +241,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
 
       {dwModal && (
         <Modal title={dwModal.id ? `${tr("แก้ไขแบบ")} Rev ${dwModal.rev}` : tr("เพิ่ม revision แบบ")} onClose={() => setDwModal(null)} width={600}
-          footer={<><button style={ghost} onClick={() => setDwModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveDrawing}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button></>}>
+          footer={<><button style={ghost} onClick={() => setDwModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={saveDrawing}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชนิด')}><select style={inp} value={dwModal.kind} onChange={e => setDwModal({ ...dwModal, kind: e.target.value })}>{Object.entries(DWG_KIND).map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}</select></Field>
             <Field label="Rev *"><input style={inp} value={dwModal.rev} onChange={e => setDwModal({ ...dwModal, rev: e.target.value })} placeholder="A / Rev.03 / -CH" /></Field>
@@ -278,12 +279,12 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
             <button style={ghost} onClick={() => setEciModal(null)}>{tr('ยกเลิก')}</button>
             {canApprove && eciModal.id && eciModal.status !== 'implemented' && eciModal.status !== 'rejected' && (
               <>
-                <button style={{ ...ghost, color: 'var(--red)' }} disabled={saving} onClick={() => { if (!eciModal.reject_reason?.trim()) return toast.error(tr("กรอกเหตุผลที่ปฏิเสธก่อน")); saveEci('rejected'); }}>{tr('ปฏิเสธ')}</button>
-                {eciModal.status !== 'approved' && <button style={btn('#a855f7', '#fff')} disabled={saving} onClick={() => saveEci('approved')}>{tr('อนุมัติ')}</button>}
-                <button style={btn('#22c55e')} disabled={saving} onClick={() => saveEci('implemented')} title={tr('ต้องผูกของจริงครบทุกขาที่ติ๊กว่ากระทบ')}>{tr('✅ ปิดงาน (implemented)')}</button>
+                <BusyButton bare style={{ ...ghost, color: 'var(--red)' }} disabled={saving} onClick={() => { if (!eciModal.reject_reason?.trim()) return toast.error(tr("กรอกเหตุผลที่ปฏิเสธก่อน")); return saveEci('rejected'); }}>{tr('ปฏิเสธ')}</BusyButton>
+                {eciModal.status !== 'approved' && <BusyButton bare style={btn('#a855f7', '#fff')} disabled={saving} onClick={() => saveEci('approved')}>{tr('อนุมัติ')}</BusyButton>}
+                <BusyButton bare style={btn('#22c55e')} disabled={saving} onClick={() => saveEci('implemented')} title={tr('ต้องผูกของจริงครบทุกขาที่ติ๊กว่ากระทบ')}>{tr('✅ ปิดงาน (implemented)')}</BusyButton>
               </>
             )}
-            <button style={btn()} disabled={saving} onClick={() => saveEci()}>{saving ? tr('กำลังบันทึก…') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
+            <BusyButton bare style={btn()} disabled={saving} onClick={() => saveEci()}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</BusyButton>
           </>}>
           {/* 🪜 ถึงขั้นไหน — กฎ eciFlow() (utils/npi.js) · UI §6.30 · วาดตามสถานะที่เลือกอยู่ (เห็นผลก่อนบันทึก) */}
           {eciModal.id && (() => { const f = eciFlow(eciModal); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}

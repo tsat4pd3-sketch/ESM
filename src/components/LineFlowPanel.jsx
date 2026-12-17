@@ -9,6 +9,7 @@ import { DeleteButton } from './IconButton';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ 🔗 สายการไหลระหว่างไลน์ — แผงใน /linesetup (2026-08-19) ═══
    ตอบ "ไลน์นี้ป้อนงานให้ใคร / รับของมาจากใคร" ซึ่งระบบเดิมไม่เคยเก็บไว้ที่ไหนเลย
    (machine_flow_links = ในไลน์เดียวกัน · part_routings = รายพาร์ท ยังลงไม่ครบ)
@@ -196,10 +197,10 @@ export default function LineFlowPanel({ lineName, lines = [], canEdit = false })
                   )}
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                     <button onClick={() => setForm(null)} style={btnSt}>{tr('ยกเลิก')}</button>
-                    <button onClick={save} disabled={saving}
+                    <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก...')}
                       style={{ ...btnSt, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', fontWeight: 800, opacity: saving ? 0.6 : 1 }}>
-                      {saving ? tr('กำลังบันทึก...') : <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
-                    </button>
+                      {<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
+                    </BusyButton>
                   </div>
                 </div>
               )}

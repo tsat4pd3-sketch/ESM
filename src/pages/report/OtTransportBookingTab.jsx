@@ -19,7 +19,7 @@ import SectionScopeSelect from '../../components/SectionScopeSelect';
 import { tr as trI18n, dateLocale } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import { getWorkDate } from '../../utils/workDate';
-import { CsvBtn, SHIFT_SEG_ALL, downloadCSV } from './shared';
+import { CsvBtn, PdfBtn, SHIFT_SEG_ALL, downloadCSV } from './shared';
 
 export function OtTransportBookingTab({ autoOpenMaster }) {
   const { role, lineId: userLineId, sections: scopeSecs = [], scopeIdx } = useContext(UserContext);
@@ -187,10 +187,7 @@ table{border-collapse:collapse;width:100%}
           )}
           <CsvBtn onClick={handleExportCsv} />
           {canExport && (
-            <button onClick={handlePrint} style={{
-              padding: '7px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
-              background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)',
-            }}>{trI18n('พิมพ์')}</button>
+            <PdfBtn onClick={handlePrint} label={trI18n('พิมพ์')} toolLabel={trI18n('พิมพ์')} />
           )}
         </div>
       </FilterBar>

@@ -9,6 +9,7 @@ import { toast } from './Toast';
 import { tr } from '../utils/i18n';
 import { fmtDateTime } from '../utils/dateFormat';
 import { RATE } from '../utils/refreshRates';
+import BusyButton from './BusyButton';
 
 const fmtQty = (v) => (v == null ? '—' : Number(v).toLocaleString());
 
@@ -82,8 +83,8 @@ export default function LineRawReceivePanel({ lineName, canReceive = false, full
           </div>
           {canReceive && (
             <div style={{ display: 'flex', gap: 6 }}>
-              <button disabled={busy === r.id} onClick={() => receive(r, true)} style={btn('var(--green-dim)', 'var(--green)', 'var(--green-line)')}>{tr('✔ รับครบ')}</button>
-              <button disabled={busy === r.id} onClick={() => receive(r, false)} style={btn('transparent', 'var(--amber)', 'var(--amber-line)')}>{tr('⚠ ได้ไม่ครบ')}</button>
+              <BusyButton bare disabled={busy === r.id} onClick={() => receive(r, true)} style={btn('var(--green-dim)', 'var(--green)', 'var(--green-line)')}>{tr('✔ รับครบ')}</BusyButton>
+              <BusyButton bare disabled={busy === r.id} onClick={() => receive(r, false)} style={btn('transparent', 'var(--amber)', 'var(--amber-line)')}>{tr('⚠ ได้ไม่ครบ')}</BusyButton>
             </div>
           )}
         </div>

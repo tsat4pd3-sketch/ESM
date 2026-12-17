@@ -106,6 +106,7 @@ import { ExportTab } from './dailyReport/ExportTab';
 import { SetupTab } from './dailyReport/SetupTab';
 import { CAT_META, CHIP_N, Field, TimeInput24, cancelBtnStyle, fmtMin, inputStyle, nowTime, saveBtnStyle, workDate } from './dailyReport/shared';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 /* 📷 รูปหลักฐานของเสีย — ของกลางเดียวกับถังเหลือง/แดง (ด่าน quality-photo-via-helper · 2026-10-12) */
 /* 📝 ทะเบียนใบรายงานปัญหาการผลิต FM-PD1-019 — ออกใบ = บันทึกก่อนแล้วค่อยพิมพ์ · พิมพ์ซ้ำ = ใบเดิมจาก snapshot
    (2026-09-25 · user: "ใบบันทึกปัญหา ก็ไม่ได้เก็บข้อมูลหรอ เห็นหัวหน้าต้องปริ้นออกมาเก็บเป็นกระดาษทุกวัน") */
@@ -5405,10 +5406,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
             onClose={() => { setShowRejectModal(false); setRejectReason(''); }} busy={savingReject}
             footer={<>
                 <button onClick={() => { setShowRejectModal(false); setRejectReason(''); }} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={handleRejectClose} disabled={savingReject || !rejectReason.trim()}
+                <BusyButton bare onClick={handleRejectClose} busy={savingReject} disabled={!rejectReason.trim()}
                   style={{ ...saveBtnStyle, background: 'var(--red)', fontWeight: 700, opacity: (savingReject || !rejectReason.trim()) ? 0.5 : 1 }}>
-                  {savingReject ? tr('กำลังส่ง...') : tr('ยืนยันปฏิเสธ + ส่งกลับแก้ไข')}
-                </button>
+                  {tr('ยืนยันปฏิเสธ + ส่งกลับแก้ไข')}
+                </BusyButton>
             </>}>
               <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('ระบุสิ่งที่ต้องกลับไปแก้ไข (remark) *')}</label>
               <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} autoFocus rows={4}
@@ -5909,11 +5910,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   {/* 🔁 ปุ่มปิดกะรอเฉพาะ "ใบที่ทำไปบางส่วน" — ใบที่ยังไม่แตะระบบยกให้เอง (closeShiftOrders.js)
                       เดิมรอทุกใบ ⇒ เปิดคัมบังไว้ 20 ใบแล้วทำไม่ทัน = ต้องกด 20 ครั้งก่อนปิดกะได้
                       (นี่คือเหตุผลที่หน้างานเลือก "ทยอยเปิด" จนบอร์ดดูเหมือนไม่มีออเดอร์) */}
-                  <button onClick={() => handleCloseSession()} disabled={savingClose || splitCloseOrders(prodOrders.filter(o => o.status === 'open'), carryQtyActual).needDecision.some(o => !carryOverDecisions[o.id])}
+                  <BusyButton bare onClick={() => handleCloseSession()} busy={savingClose} disabled={splitCloseOrders(prodOrders.filter(o => o.status === 'open'), carryQtyActual).needDecision.some(o => !carryOverDecisions[o.id])}
                     style={{ ...saveBtnStyle, background: 'var(--red)',
                       opacity: (savingClose || prodOrders.filter(o => o.status === 'open').some(o => !carryOverDecisions[o.id])) ? 0.5 : 1 }}>
-                    {savingClose ? '...' : closeIsRequest ? tr('ส่งขอปิดกะ') : tr('ยืนยันปิดกะ')}
-                  </button>
+                    {closeIsRequest ? tr('ส่งขอปิดกะ') : tr('ยืนยันปิดกะ')}
+                  </BusyButton>
               </>}>
                 {/* 🔴 ของสงสัยที่ QA ยังไม่พิจารณา ไม่ถูกนับเข้า %Q (กฎ §7.1 ของ oee.js)
                     ⇒ คนที่กำลังจะปิดกะ **ต้องเห็นว่า %Q ที่กำลัง stamp นี้ยังไม่ใช่ตัวสรุป** ห้ามเงียบ */}
@@ -6531,10 +6532,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
               onClose={() => { setShowEditTimes(false); setMatTimeOverride({}); }} busy={savingTimes}
               footer={<>
                   <button onClick={() => { setShowEditTimes(false); setMatTimeOverride({}); }} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                  <button onClick={handleSaveTimes} disabled={savingTimes}
+                  <BusyButton bare onClick={handleSaveTimes} busy={savingTimes}
                     style={{ ...saveBtnStyle, background: 'var(--blue)', opacity: savingTimes ? 0.6 : 1 }}>
-                    {savingTimes ? '...' : tr('บันทึก + คำนวณ OEE ใหม่')}
-                  </button>
+                    {tr('บันทึก + คำนวณ OEE ใหม่')}
+                  </BusyButton>
               </>}>
                 <div style={{ fontSize: 11, color: 'var(--amber)', marginBottom: 16 }}>
                   ⚠ {tr("เวลาที่แก้ไม่เกี่ยวกับเวลาสแกนกัมบัง — ใช้เฉพาะคำนวณ %A, %P, OEE เท่านั้น")}
@@ -6703,10 +6704,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
             sub={<>{tr("สำหรับไลน์ที่ SAP ไม่ gen order ให้สแกน — leader ตั้งเป้า แล้วพนักงาน")}<b>{tr('อัพเดทยอดสะสมทุกช่วงเบรค')}</b> {tr("ปิดใบด้วยยอดจริงตอนจบ")}</>}
             onClose={() => setShowManualOpen(false)} busy={savingManual}
             footer={<>
-                  <button disabled={savingManual} onClick={handleManualOpen}
+                  <BusyButton bare busy={savingManual} busyLabel={tr('กำลังบันทึก...')} onClick={handleManualOpen}
                     style={{ flex: 2, padding: 12, background: 'var(--blue)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 800, fontSize: 14, cursor: 'pointer', opacity: savingManual ? 0.6 : 1 }}>
-                    {savingManual ? tr('กำลังบันทึก...') : tr('เปิดเป้า')}
-                  </button>
+                    {tr('เปิดเป้า')}
+                  </BusyButton>
                   <button onClick={() => setShowManualOpen(false)}
                     style={{ flex: 1, padding: 12, background: 'var(--bg2-surf)', color: 'var(--text2)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
                     {tr('ยกเลิก')}
@@ -6788,12 +6789,12 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
             onClose={() => { setShowScanOpen(false); }} busy={savingProdOpen}
             footer={<>
                 <button onClick={() => { setShowScanOpen(false); }} style={cancelBtnStyle}>{tr('ปิด')}</button>
-                <button onClick={handleScanOpen}
-                  disabled={savingProdOpen || !openProdForm.prod_no || !openProdForm.mat_no || !openProdForm.qty || (openProdForm.is_backfill && !openProdForm.backfill_time) || !!prodOrders.find(o => o.prod_no === openProdForm.prod_no)}
+                <BusyButton bare onClick={handleScanOpen} busy={savingProdOpen}
+                  disabled={!openProdForm.prod_no || !openProdForm.mat_no || !openProdForm.qty || (openProdForm.is_backfill && !openProdForm.backfill_time) || !!prodOrders.find(o => o.prod_no === openProdForm.prod_no)}
                   style={{ ...saveBtnStyle, background: 'var(--amber)', color: '#000', fontSize: 14,
                     opacity: (savingProdOpen || !openProdForm.prod_no || !openProdForm.mat_no || !openProdForm.qty || (openProdForm.is_backfill && !openProdForm.backfill_time)) ? 0.5 : 1 }}>
-                  {savingProdOpen ? '...' : tr('เปิด Order')}
-                </button>
+                  {tr('เปิด Order')}
+                </BusyButton>
             </>}>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -6851,7 +6852,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                       {(pno || nm) && <div style={{ fontSize: 13, color: 'var(--text)', marginTop: 2 }}>{pno && <b style={{ fontFamily: 'monospace' }}>{pno}</b>}{pno && nm ? ' · ' : ''}{nm}</div>}
                       <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>{tr('เช็คกับ Tag Card ในมือก่อนกดยืนยัน — ระบบตรวจไม่ได้ว่า PROD.NO นี้เป็นของพาร์ทไหน')}</div>
                       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                        <button type="button" disabled={savingProdOpen}
+                        <BusyButton bare busy={savingProdOpen} busyLabel={tr('กำลังเปิด…')}
                           onClick={async () => {
                             if (Date.now() - carryAskAtRef.current < 400) return;
                             await handleScanOpen();
@@ -6860,8 +6861,8 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                             setTimeout(() => openProdInputRef.current?.focus(), 100);
                           }}
                           style={{ flex: 1, minHeight: 48, borderRadius: 'var(--r-md)', border: 'none', background: 'var(--amber)', color: '#000', fontWeight: 900, fontSize: 15, cursor: 'pointer' }}>
-                          {savingProdOpen ? tr('กำลังเปิด…') : tr('ใช่ เปิดใบ')}
-                        </button>
+                          {tr('ใช่ เปิดใบ')}
+                        </BusyButton>
                         <button type="button"
                           onClick={() => { setCarriedMat(null); setOpenProdStd(null); setOpenProdForm(f => ({ ...f, mat_no: '', qty: '' })); setTimeout(() => document.getElementById('open-mat-select')?.focus(), 30); }}
                           style={{ flex: 1, minHeight: 48, borderRadius: 'var(--r-md)', border: '1.5px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>
@@ -7034,10 +7035,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
             onClose={() => { setShowScanClose(false); setCrossFind(null); }} busy={savingProdClose}
             footer={<>
                 <button onClick={() => { setShowScanClose(false); setCrossFind(null); }} style={cancelBtnStyle}>{tr('ปิด')}</button>
-                <button onClick={handleScanClose} disabled={savingProdClose || !closeMatch}
+                <BusyButton bare onClick={handleScanClose} busy={savingProdClose} disabled={!closeMatch}
                   style={{ ...saveBtnStyle, background: 'var(--green)', fontSize: 14, opacity: (!closeMatch || savingProdClose) ? 0.5 : 1 }}>
-                  {savingProdClose ? '...' : tr('Confirm ปิด Order')}
-                </button>
+                  {tr('Confirm ปิด Order')}
+                </BusyButton>
             </>}>
 
               <Field label={tr('PROD.NO (สแกน barcode ตัวล่าง Sender/ID บน Tag Card)')}>
@@ -7171,15 +7172,20 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
 
         {/* ── DEFECT LOG MODAL ─────────────────────────────────── */}
         {showDefect && selSession && (
-          <div className="overlay" style={{ zIndex: 2000 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3)', border: '2px solid var(--red-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,480px)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--red)' }}>🔴 {defectForm.id ? tr("แก้ไขงานเสีย") : tr("บันทึกงานเสีย")}</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'right' }}>
-                  <div style={{ color: 'var(--blue)', fontWeight: 700 }}>{selSession.line_name}</div>
-                  <div>{selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</div>
-                </div>
-              </div>
+          /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 · ตัวสแกนซ้อนบนนี้กด Esc ปิดแค่ตัวสแกน (ScanModal 10/12) */
+          /* dirty: เดิมเป็น overlay เปล่า Esc ไม่ทำอะไร · ย้ายมา <Modal> แล้ว ✕/Esc ต้องถามก่อนทิ้งของที่กรอก (UI §5) */
+          <Modal width={480} tone="red" busy={savingDefect} onClose={() => setShowDefect(false)}
+            dirty={!!(defectForm.defect_type_id || defectForm.description || defectForm.defect_img
+              || Number(defectForm.qty_ng) || Number(defectForm.qty_suspect) || Number(defectForm.qty_repair))}
+            title={<>🔴 {defectForm.id ? tr("แก้ไขงานเสีย") : tr("บันทึกงานเสีย")}</>}
+            sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
+            footer={<>
+                <button onClick={() => setShowDefect(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                <BusyButton bare onClick={handleAddDefectLog} busy={savingDefect} disabled={!defectForm.defect_type_id}
+                  style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (!defectForm.defect_type_id || savingDefect) ? 0.5 : 1 }}>
+                  {defectForm.id ? tr('บันทึกการแก้ไข') : tr('บันทึกงานเสีย')}
+                </BusyButton>
+            </>}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
                 {tr("บันทึกได้ตลอดเวลา แยกตามประเภทของเสีย")}
               </div>
@@ -7371,16 +7377,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   );
                 })()}
               </div>
-
-              <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-                <button onClick={() => setShowDefect(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={handleAddDefectLog} disabled={savingDefect || !defectForm.defect_type_id}
-                  style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (!defectForm.defect_type_id || savingDefect) ? 0.5 : 1 }}>
-                  {savingDefect ? '...' : (defectForm.id ? tr('บันทึกการแก้ไข') : tr('บันทึกงานเสีย'))}
-                </button>
-              </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
         {/* Add downtime modal */}
@@ -7485,16 +7482,26 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           const fmtDateLabel = (dt) => { if (!dt) return ''; return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}`; };
           const workDate = new Date(`${fmtDate(selSession.work_date)}T12:00:00`);
           const isNextDay = (dt) => dt && dt.toDateString() !== workDate.toDateString();
+          /* ปุ่มบันทึกถูกปิดเมื่อไหร่ — คิดครั้งเดียวให้ footer (เดิมคิดใน IIFE ท้ายฟอร์ม) */
+          const dtNeedQaNote = qaTypeChangeNeedsReason({
+            orig: dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null,
+            newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
+          }) && !dtQaChangeNote.trim();
+          const dtInvalid = dtNeedQaNote || !dtForm.downtime_type_id || !hasResult || (!dtMachineOptional && !dtForm.machine_no) || (!dtMachineOptional && dtMatOptions.length > 0 && !dtForm.mat_no);
           return (
-            <div className="overlay" style={{ zIndex: 2000 }}>
-              <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,500px)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>⏱ {dtForm.id ? tr("แก้ไข Downtime") : tr("บันทึก Downtime")}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'right' }}>
-                    <div style={{ color: 'var(--blue)', fontWeight: 700 }}>{selSession.line_name}</div>
-                    <div>{selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</div>
-                  </div>
-                </div>
+            /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 · ตัวสแกนเครื่องซ้อนบนนี้กด Esc ปิดแค่ตัวสแกน (ScanModal 10/12) */
+            <Modal width={500} busy={savingDT} onClose={() => setShowDT(false)}
+              dirty={!!(dtForm.downtime_type_id || dtForm.description || dtForm.duration_min || dtForm.start_time
+                || dtForm.end_time || dtForm.machine_no || dtForm.mat_no)}
+              title={<>⏱ {dtForm.id ? tr("แก้ไข Downtime") : tr("บันทึก Downtime")}</>}
+              sub={<>{selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)}</>}
+              footer={<>
+                  <button onClick={() => setShowDT(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                  <BusyButton bare onClick={handleAddDT} busy={savingDT} disabled={dtInvalid}
+                    style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (dtInvalid || savingDT) ? 0.5 : 1 }}>
+                    {dtForm.id ? tr('บันทึกการแก้ไข') : tr('บันทึก Downtime')}
+                  </BusyButton>
+              </>}>
 
                 {/* Mode selector */}
                 <div style={{ display: 'flex', gap: 4, background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: 4, marginBottom: 16 }}>
@@ -7751,23 +7758,6 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     </Field>
                   )}
                 </div>
-
-                <div className={isMobile ? 'm-modalfoot' : undefined} style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-                  <button onClick={() => setShowDT(false)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                  {(() => {
-                    const dtNeedQaNote = qaTypeChangeNeedsReason({
-                      orig: dtForm.id ? dtLogs.find(x => x.id === dtForm.id) || null : null,
-                      newType: dtTypes.find(t => t.id === dtForm.downtime_type_id) || null,
-                    }) && !dtQaChangeNote.trim();
-                    const dtInvalid = dtNeedQaNote || !dtForm.downtime_type_id || !hasResult || (!dtMachineOptional && !dtForm.machine_no) || (!dtMachineOptional && dtMatOptions.length > 0 && !dtForm.mat_no);
-                    return (
-                      <button onClick={handleAddDT} disabled={savingDT || dtInvalid}
-                        style={{ ...saveBtnStyle, background: 'var(--red)', opacity: (dtInvalid || savingDT) ? 0.5 : 1 }}>
-                        {savingDT ? '...' : (dtForm.id ? tr('บันทึกการแก้ไข') : tr('บันทึก Downtime'))}
-                      </button>
-                    );
-                  })()}
-                </div>
                 {dtScanOpen && (
                   <ScanModal
                     title={tr('สแกนเครื่องจักร')}
@@ -7792,8 +7782,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     onClose={() => setDtScanOpen(false)}
                   />
                 )}
-              </div>
-            </div>
+            </Modal>
           );
         })()}
       </div>

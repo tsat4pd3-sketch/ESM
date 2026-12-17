@@ -59,6 +59,12 @@ test('sensorSeries รายวัน: เฉลี่ย = v_sum ÷ n รวม
   assert.equal(s.chart[1].MD1, 50); assert.equal(s.chart[1].MD3, null);
 });
 
+test('sensorSeries รายวัน: วันที่ไม่มีค่า (วันหยุด) ลากเส้นต่อ ไม่ตัด · จุดเดี่ยวหลังวันหยุดต่อจากเส้นเดิม', () => {
+  const daily = ['2026-12-10', '2026-12-11', '2026-12-14'].map((day, i) => ({ kind_key: 'temp', point: 'MD1', day, n: 10, v_sum: 500 + i * 10, v_min: 40, v_max: 60 }));
+  const s = sensorSeries({ type: 'sensor_trend', kind: 'temp', win: 'range' }, { dailyRows: daily, nowMs: NOW });
+  assert.deepEqual(s.lines[0].data.map(d => d.v), [50, 51, 52]);   // ไม่มี null แทรก = เส้นต่อจาก 11 → 14
+});
+
 test('pointsOfKind เรียงธรรมชาติ · fmtSensor', () => {
   const rows = [{ kind_key: 'temp', point: 'MD10' }, { kind_key: 'temp', point: 'MD2' }, { kind_key: 'vibration', point: 'MD1' }];
   assert.deepEqual(pointsOfKind(rows, 'temp'), ['MD2', 'MD10']);

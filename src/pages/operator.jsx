@@ -56,6 +56,7 @@ import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-he
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 // การ์ดสรุปทักษะรายบุคคล — component เดียวกับหน้า Skill Matrix (/skills-report)
 // lazy: recharts โหลดเฉพาะตอนเปิดการ์ด ไม่ถ่วงตอนเปิดหน้าฐานข้อมูลพนักงาน
@@ -1679,10 +1680,10 @@ export default function Operator() {
                   </div>
                 </div>
               </div>
-              <button onClick={handleAddSkill} disabled={isAddingSkill || !newSkill.label.trim()}
+              <BusyButton bare onClick={handleAddSkill} busy={isAddingSkill} busyLabel={tr('กำลังบันทึก...')} disabled={!newSkill.label.trim()}
                 style={{ padding: '9px 24px', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: (!newSkill.label.trim() || isAddingSkill) ? 0.5 : 1 }}>
-                {isAddingSkill ? tr('กำลังบันทึก...') : tr('เพิ่มสกิล')}
-              </button>
+                {tr('เพิ่มสกิล')}
+              </BusyButton>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
                 Key {tr("สร้างอัตโนมัติแบบ UUID — ชื่อไทยหรืออักขระพิเศษใช้ได้ทั้งหมด ไม่มีการชนกัน")}
               </div>
@@ -1761,10 +1762,10 @@ export default function Operator() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 10 }}>
-                    <button onClick={handleUpdateSkill}
+                    <BusyButton bare onClick={handleUpdateSkill}
                       style={{ flex: 2, padding: 11, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: 'pointer' }}>
                       {tr('บันทึก')}
-                    </button>
+                    </BusyButton>
                     <button onClick={() => setEditingSkill(null)}
                       style={{ flex: 1, padding: 11, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
                       {tr('ยกเลิก')}
@@ -1785,35 +1786,35 @@ export default function Operator() {
               {tr("คำขออัพระดับทักษะที่รอการอนุมัติ")} ({levelUpRequests.length} {tr("รายการ")})
             </div>
             {can('skills', 'run_weekly_update', role) && (
-              <button onClick={handleRunWeeklyUpdate} disabled={runningWeekly}
+              <BusyButton bare onClick={handleRunWeeklyUpdate} busy={runningWeekly} busyLabel={tr('กำลังรัน...')}
                 style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                   background: 'rgba(77,159,255,0.12)', color: 'var(--blue)', border: '1px solid rgba(77,159,255,0.3)',
                   opacity: runningWeekly ? 0.6 : 1 }}>
-                {runningWeekly ? tr('กำลังรัน...') : 'Run Weekly Update'}
-              </button>
+                {'Run Weekly Update'}
+              </BusyButton>
             )}
             {can('skills', 'run_weekly_update', role) && (
               <>
-                <button onClick={runExpRebuild} disabled={!!expBusy} title={tr('คำนวณหลักฐานสะสมใหม่ทั้งก้อนจากข้อมูลจริง')}
+                <BusyButton bare onClick={runExpRebuild} busy={expBusy === 'rebuild'} busyLabel={tr('กำลังคำนวณ...')} disabled={!!expBusy} title={tr('คำนวณหลักฐานสะสมใหม่ทั้งก้อนจากข้อมูลจริง')}
                   style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                     background: 'rgba(132,204,18,0.12)', color: '#84cc16', border: '1px solid rgba(132,204,18,0.3)',
                     opacity: expBusy ? 0.6 : 1 }}>
-                  {expBusy === 'rebuild' ? tr('กำลังคำนวณ...') : tr('คำนวณหลักฐานใหม่')}
-                </button>
-                <button onClick={() => runReeval(true)} disabled={!!expBusy} title={tr('ประเมินคำขอค้างทั้งคิวตามเกณฑ์ใหม่ (ดูผลก่อน แล้วค่อยยืนยัน)')}
+                  {tr('คำนวณหลักฐานใหม่')}
+                </BusyButton>
+                <BusyButton bare onClick={() => runReeval(true)} busy={expBusy === 'reeval'} busyLabel={tr('กำลังประเมิน...')} disabled={!!expBusy} title={tr('ประเมินคำขอค้างทั้งคิวตามเกณฑ์ใหม่ (ดูผลก่อน แล้วค่อยยืนยัน)')}
                   style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                     background: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: '1px solid rgba(245,158,11,0.3)',
                     opacity: expBusy ? 0.6 : 1 }}>
-                  {expBusy === 'reeval' ? tr('กำลังประเมิน...') : tr('ประเมินคิวใหม่')}
-                </button>
-                <button onClick={toggleExpLive} disabled={!!expBusy}
+                  {tr('ประเมินคิวใหม่')}
+                </BusyButton>
+                <BusyButton bare onClick={toggleExpLive} disabled={!!expBusy}
                   title={expCfg?.is_enabled ? tr('กำลังใช้สูตร EXP v2 กับคะแนนจริง') : tr('สูตร EXP v2 คำนวณคู่ขนานอยู่ ยังไม่แตะคะแนนจริง')}
                   style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                     background: expCfg?.is_enabled ? 'rgba(34,197,94,0.12)' : 'var(--bg2)',
                     color: expCfg?.is_enabled ? '#22c55e' : 'var(--muted)',
                     border: `1px solid ${expCfg?.is_enabled ? 'rgba(34,197,94,0.35)' : 'var(--border2)'}` }}>
                   {expCfg?.is_enabled ? tr("EXP v2: ใช้จริง") : tr("EXP v2: โหมดทดลอง")}
-                </button>
+                </BusyButton>
               </>
             )}
           </div>
@@ -1930,12 +1931,12 @@ export default function Operator() {
 
                     {canApprove && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
-                        <button onClick={() => handleApproveLevel(req)} disabled={isReviewing}
+                        <BusyButton bare onClick={() => handleApproveLevel(req)} disabled={isReviewing}
                           style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                             background: 'rgba(34,197,94,0.12)', color: 'var(--green)', border: '1px solid rgba(34,197,94,0.3)',
                             opacity: isReviewing ? 0.6 : 1 }}>
                           {tr('อนุมัติ')}
-                        </button>
+                        </BusyButton>
                         <button onClick={() => { setRejectLuModal(req); setRejectLuReason(''); }} disabled={isReviewing}
                           style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                             background: 'rgba(239,68,68,0.1)', color: 'var(--red)', border: '1px solid rgba(239,68,68,0.3)' }}>
@@ -1969,10 +1970,10 @@ export default function Operator() {
                   placeholder={tr('ระบุเหตุผล...')} rows={3}
                   style={{ width: '100%', borderRadius: 'var(--ctl-r)', padding: '8px 10px', fontSize: 13, resize: 'vertical', boxSizing: 'border-box' }} />
                 <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-                  <button onClick={handleRejectLevel}
+                  <BusyButton bare onClick={handleRejectLevel}
                     style={{ flex: 2, padding: 10, background: '#ef4444', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: 'pointer' }}>
                     {tr('ยืนยัน')}
-                  </button>
+                  </BusyButton>
                   <button onClick={() => { setRejectLuModal(null); setRejectLuReason(''); }}
                     style={{ flex: 1, padding: 10, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
                     {tr('ยกเลิก')}
@@ -2635,9 +2636,9 @@ function SkillSubItemsModal({ skill, onClose }) {
                   <input placeholder={tr('อ้างอิง WI (ไม่บังคับ) เช่น WI-PD4-001')} value={newWi}
                     onChange={e => setNewWi(e.target.value)} onKeyDown={e => e.key === 'Enter' && addItem()}
                     style={{ flex: 1 }} />
-                  <button onClick={addItem} disabled={saving} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', flexShrink: 0, opacity: saving ? 0.6 : 1 }}>
-                    {saving ? '...' : tr('เพิ่ม')}
-                  </button>
+                  <BusyButton bare onClick={addItem} busy={saving} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', flexShrink: 0, opacity: saving ? 0.6 : 1 }}>
+                    {tr('เพิ่ม')}
+                  </BusyButton>
                 </div>
               </div>
             )}

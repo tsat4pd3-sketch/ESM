@@ -25,6 +25,7 @@ import {
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { MoreMark } from './InfoMore';
+import BusyButton from './BusyButton';
 /* 23/09: รับ `scope`/`scopeCols` จาก OrgScopePicker (แทน section+group) — แถวที่หยิบเขียน scope_kind/scope_value ตรง */
 export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '', defs = [], canManage, onClose, onChanged, closedDefs = [], onRestore, initialUnit = '', onLinkUnit = null }) {
   /* หน่วยงานมาตรฐานที่ใบนี้อิงอยู่ — จำไว้ที่ `kpi_definitions.std_unit` ของแถวในใบ
@@ -40,7 +41,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
   const load = useCallback(async () => {
     if (!unit) { setItems(null); return; }
     const { data, error } = await supabase.from('kpi_standard_items')
-      .select('id, seq, sort_order, perspective, topic, formula_text, requirement, note')
+      .select('id, seq, sort_order, perspective, topic, formula_text, requirement, note, catalog_id')
       .eq('year', year).eq('std_unit', unit).order('sort_order');
     if (error) {
       setMissing((error.code || '') === '42P01');
@@ -71,6 +72,9 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
            เช็ค id ก่อนแล้วค่อยตกไปเทียบชื่อ · ถ้าไม่ส่ง id มันจะเหลือแต่การเทียบชื่อ
            ซึ่งพังทันทีที่คนแก้ชื่อ KPI ให้สั้นลง/ใส่วงเล็บเพิ่ม ⇒ จอฟ้อง "ยังไม่ได้หยิบ" ทั้งที่หยิบแล้ว */
         std_item_id: it.id,
+        /* 🔗 ผูก kpi_catalog ด้วย (14/12) — ไม่ผูก = บอร์ดรวมจัดกลุ่มด้วย catalog_id ไม่เจอ ⇒ ขึ้นเป็นแผ่นแยก
+           (ทะเบียนมาตรฐานที่ยังไม่มี catalog_id = null เหมือนเดิม) */
+        catalog_id: it.catalog_id || null,
         std_unit: unit, is_active: true,
       };
       /* 🗄️ ข้อนี้เคยถูก "ปิดใช้งาน" ไว้ในใบนี้ → เปิดคืนแถวเดิมแทน (insert ซ้ำจะชน unique 23505 แล้วค้างเป็นทางตัน · 07/10) */
@@ -100,6 +104,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
         year, ...scopeCols, category: it.perspective,
         name: it.topic, formula_text: it.formula_text || null,
         std_item_id: it.id,                       // ดูเหตุผลที่ `pick()` ด้านบน
+        catalog_id: it.catalog_id || null,
         std_unit: unit, is_active: true,
       }))), tr("หยิบข้อบังคับที่ขาด"));
       if (ok) { toast.success(`${tr("เพิ่ม")} ${todo.length} ${tr("ข้อแล้ว")}`); onChanged?.(); }
@@ -146,10 +151,10 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
           </select>
           {/* 25/11: เปลี่ยนหน่วยที่นี่ = แค่ "ดู" — ใบที่มีแถวแล้วต้องกดบันทึกการผูกจึงจะหายเตือน (เดิมไม่มีทางผูกเลย = user: "ผูกหมดแล้วทำไมยังแจ้งเตือน") */}
           {unit && unit !== savedUnit && defs.length > 0 && canManage && onLinkUnit && (
-            <button type="button" className="pg-btn sm" onClick={() => onLinkUnit(unit)}
+            <BusyButton type="button" size="sm" onClick={() => onLinkUnit(unit)}
               title={tr('เขียนหน่วยงานนี้ลงทุกแถวของใบ — แถบสถานะและข้อบังคับจะอ่านจากหน่วยนี้')}>
               {tr('ใช้หน่วยนี้กับใบนี้')} ({defs.length} {tr('แถว')})
-            </button>
+            </BusyButton>
           )}
           {savedUnit && unit !== savedUnit && (
             <span style={{ fontSize: 11, color: '#f59e0b' }}>{tr('ใบนี้อิง')} <b>{savedUnit}</b> {tr('อยู่ — กำลังดูหน่วยอื่น')}</span>
@@ -198,9 +203,9 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
                 </span>
               )}
               {canManage && nPickedFixed < nFixed && (
-                <button onClick={pickAllFixed} disabled={!!busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>
+                <BusyButton bare onClick={pickAllFixed} disabled={!!busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>
                   {tr('＋ หยิบข้อบังคับที่ขาด (')}{nFixed - nPickedFixed})
-                </button>
+                </BusyButton>
               )}
             </div>
 
@@ -234,7 +239,7 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
                           </td>
                           <td style={{ ...td, width: 76, whiteSpace: 'nowrap' }}>
                             {canManage && !row && !isStdParent(item) && (
-                              <button onClick={() => pick(item)} disabled={!!busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>{tr('＋ หยิบ')}</button>
+                              <BusyButton bare onClick={() => pick(item)} disabled={!!busy} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>{tr('＋ หยิบ')}</BusyButton>
                             )}
                           </td>
                         </tr>

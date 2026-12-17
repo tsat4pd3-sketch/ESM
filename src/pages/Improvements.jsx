@@ -46,6 +46,7 @@ import { askConfirm } from '../utils/askConfirm';
 import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 import { localDateStr as todayStr, addDaysStr as addDays } from '../utils/workDate';
 import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 /* ── เฟส PDCA ของขั้นงาน (คำสั่ง user 2026-08-19: แผนงานต้องเห็นชัดว่าขั้นไหนคือ P-D-C-A) ──
    เก็บเป็นคอลัมน์ `improvement_milestones.phase` (migration 20260819_improvement_milestone_phase_dr)
@@ -1465,9 +1466,9 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
         <Modal title={modal.id ? tr('แก้ไขโปรเจคปรับปรุง') : tr('เพิ่มโปรเจคปรับปรุง')} onClose={() => setModal(null)} width={1150} busy={saving}
           footer={<>
             <button type="button" className="pg-btn sm" onClick={() => setModal(null)}>{tr('ยกเลิก')}</button>
-            <button type="button" className="pg-btn sm primary" disabled={saving} onClick={handleSave} style={{ opacity: saving ? 0.6 : 1 }}>
-              {saving ? tr('กำลังบันทึก...') : tr('บันทึก')}
-            </button>
+            <BusyButton type="button" variant="primary" size="sm" busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={handleSave} style={{ opacity: saving ? 0.6 : 1 }}>
+              {tr('บันทึก')}
+            </BusyButton>
           </>}>
           {/* data-align-ok: ฟอร์มกรอก — ช่องกว้างตาม "ชนิดข้อมูล" โดยตั้งใจ (วันที่ 150 · จำนวน 110 · หน่วย 130)
               ไม่ใช่ลิสต์ทะเบียนที่ต้องอ่านลงมาเป็นคอลัมน์ ⇒ บอก audit/alignsweep.mjs ให้ข้าม (UI §6.28) */}
@@ -1770,10 +1771,10 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
               <button type="button" className="pg-btn sm" onClick={() => setA3Modal(null)}>{tr('ปิด')}</button>
               <button type="button" className="pg-btn sm" onClick={printA3}>{tr('พิมพ์อย่างเดียว')}</button>
               {canManage && (
-                <button type="button" className="pg-btn sm primary" onClick={async () => { await saveA3(); await printA3(); }} disabled={a3Modal.saving}
+                <BusyButton type="button" variant="primary" size="sm" onClick={async () => { await saveA3(); await printA3(); }} busy={a3Modal.saving} busyLabel={tr('กำลังบันทึก…')}
                   style={{ opacity: a3Modal.saving ? 0.6 : 1 }}>
-                  {a3Modal.saving ? tr('กำลังบันทึก…') : tr('บันทึก & พิมพ์ A3')}
-                </button>
+                  {tr('บันทึก & พิมพ์ A3')}
+                </BusyButton>
               )}
             </>}>
             <ReadOnlyNote show={!canManage} role={role} what={tr("แก้เนื้อหาใบ A3")} permKey="improvements:manage" compact

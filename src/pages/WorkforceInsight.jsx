@@ -11,7 +11,7 @@ import { onlyShopfloorStaff } from '../utils/staffKind';   // 👥 นับค�
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';   // 🧰 11/12 CSV/Excel/🔄 → Tool Bar ขวาบน (UI §6.8.1)
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { SHIFT_OPTIONS } from '../utils/filterLabels';
@@ -21,6 +21,7 @@ import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { stdCapacityOf } from '../utils/stdManpower';
 import { fetchAllPages } from '../utils/fetchByIds';
+import { CHECKIN_UNIT_COLS, logSectionOf, logTeamOf, logLineIdOf } from '../utils/checkinUnit';
 import { positionLabel, loadPositions } from '../utils/positions';
 import {
   summarizeOtMonth, otCoverage, daysOfMonth, prevMonthKey, projectTotal, monthDayStats,
@@ -37,7 +38,8 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import useOrgScope from '../utils/useOrgScope';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
-import { localDateStr as toLocalDateStr, getWorkDate } from '../utils/workDate';
+import { getWorkDate, bkkDateStr } from '../utils/workDate';
+import { ALL_FROM, bucketKey, bucketAxis, bucketLabel, rangeDays } from '../utils/timeRange';
 /* ═══════════════════════════════════════════════════════════════════════════════════════
    📈 กำลังคน & Turnover — /workforce-insight (2026-09-02 · คำขอ user)
 
@@ -67,12 +69,6 @@ import { localDateStr as toLocalDateStr, getWorkDate } from '../utils/workDate';
    - โหลดครั้งเดียวตอนกด "โหลด" หรือเปลี่ยนตัวกรอง ไม่ poll (กฎ egress — นี่คือรายงานย้อนหลัง ไม่ใช่จอสด)
    ═══════════════════════════════════════════════════════════════════════════════════════ */
 
-function monthsAgoStr(n) {
-  const d = new Date();
-  d.setMonth(d.getMonth() - n);
-  d.setDate(1);
-  return toLocalDateStr(d);
-}
 const monthKey = (dateStr) => (dateStr || '').slice(0, 7); // YYYY-MM
 const monthLabel = (ym) => {
   const [y, m] = (ym || '').split('-');
@@ -145,7 +141,7 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · แท็บในหน้านี้ใช้ `?from=&to=` ร่วมกัน
      ⇒ สลับแท็บแล้วช่วงเวลาไม่หาย ซึ่งเป็นสิ่งที่คนคาดหวังอยู่แล้ว
      หน้านี้ไล่ข้อมูลรายวันตรงๆ ไม่ได้แบ่งถัง ⇒ `scales={null}` (ปุ่มตายแย่กว่าไม่มีปุ่ม) */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [shift, setShift] = useState('all');
   const [rows, setRows] = useState([]);
@@ -159,7 +155,7 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
     setLoading(true);
     const { rows: data, error, truncated } = await fetchAllPages(
       () => supabase.from('daily_production_logs')
-        .select('work_date, employee_id, is_present, leave_type, has_ot, shift')
+        .select(`work_date, employee_id, is_present, leave_type, has_ot, shift, ${CHECKIN_UNIT_COLS}`)
         .gte('work_date', from).lte('work_date', to),
       { orderBy: ['work_date', 'id'] },
     );
@@ -186,12 +182,30 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
   /* 🔴 กฎความซื่อสัตย์ของจอ — จอนี้นับ "กำลังคนของไลน์" ⇒ ช่าง/สายสนับสนุนถูกตัดออก
      (ไม่อยู่ใน `empById` เพราะคิวรีแม่ครอบ onlyShopfloorStaff) · **ต้องเขียนบนจอว่าตัดไปเท่าไหร่**
      ไม่งั้นคนอ่านเทียบกับใบเช็คชื่อ (ซึ่งเห็นครบทุกกลุ่มตั้งแต่ 14/10) แล้วตัวเลขไม่ตรง หาสาเหตุไม่ได้ */
+  /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): ตัวนับนี้ต้องทำตามขอบเขต/ส่วนงาน/กะ
+     เหมือนกราฟข้างๆ — เดิมนับทุกแถวทั้งโรงงาน (เลือก PD1 กะดึก ก็ยังบอกตัดช่างทั้งโรงงาน)
+     คนกลุ่มนี้ไม่อยู่ใน `empById` ⇒ สังกัดอ่านจากค่าที่ตรึงบนแถว (`checkinUnit.js`) เท่านั้น
+     ใบเก่าที่ยังไม่ตรึง = ตอบไม่ได้ว่าอยู่หน่วยไหน ⇒ นับแยกเป็น `unknown` แล้วเขียนบนจอ ห้ามเดา */
   const offLine = useMemo(() => {
-    const ids = new Set();
+    const ids = new Set(), unk = new Set();
     let n = 0;
-    rows.forEach(r => { if (!empById[r.employee_id]) { ids.add(r.employee_id); n++; } });
-    return { people: ids.size, logs: n };
-  }, [rows, empById]);
+    rows.forEach(r => {
+      if (empById[r.employee_id]) return;
+      if (shift !== 'all') {
+        if (r.shift) { if (r.shift !== shift) return; }
+        else if (shift === 'night' && logTeamOf(r) === 'C') return; // Team C กะเช้าตลอด
+      }
+      const unit = { section: logSectionOf(r), line_id: logLineIdOf(r) };
+      if (unit.section == null && unit.line_id == null) {
+        if (secFilter || !inScope(unit)) { unk.add(r.employee_id); return; }
+      } else {
+        if (!inScope(unit)) return;
+        if (secFilter && unit.section !== secFilter) return;
+      }
+      ids.add(r.employee_id); n++;
+    });
+    return { people: ids.size, logs: n, unknown: unk.size };
+  }, [rows, empById, inScope, secFilter, shift]);
 
   const daily = useMemo(() => {
     const m = {};
@@ -222,23 +236,23 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
     : null;
   const totalLeave = daily.reduce((s, d) => s + d.leave, 0);
   const totalAbsentNoReason = daily.reduce((s, d) => s + d.absent, 0);
+  const exportCsv = () => downloadCSV('csv_manpower_daily', `manpower_${from}_${to}.csv`,
+    ['วันที่', trI18n("มาทำงาน"), trI18n("ลา"), 'ขาด(ไม่ระบุเหตุ)', 'OT', 'รวมเช็คชื่อ'],
+    daily.map(d => [d.date, d.present, d.leave, d.absent, d.ot, d.total]));
+  /* 🧰 11/12 หัวเพจมี Tool Bar = ปุ่ม CSV ขึ้นขวาบน แล้วไม่วาดในแถบกรองซ้ำ (ไม่มี Tool Bar = ปุ่มเดิม) */
+  const toolsHosted = usePageTools([{ key: 'export', label: 'Export CSV', onClick: exportCsv }]);
 
   return (
     <div>
       {/* ⏱️ แถบกรองเวลามาตรฐาน (UI §6.16) — วางเป็นแถวของตัวเองเหนือตัวกรองเฉพาะหน้า */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 16 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         <SectionScopeSelect index={orgIndex} failed={orgFail} value={secFilter} onChange={s => setSecFilter(s)} only={sectionsList} />
         <Segmented value={shift} onChange={setShift} options={SHIFT_SEG} label={trI18n('กะ')} />
-        <span className="spacer" />
-        <button onClick={() => downloadCSV('csv_manpower_daily', `manpower_${from}_${to}.csv`,
-          ['วันที่', trI18n("มาทำงาน"), trI18n("ลา"), 'ขาด(ไม่ระบุเหตุ)', 'OT', 'รวมเช็คชื่อ'],
-          daily.map(d => [d.date, d.present, d.leave, d.absent, d.ot, d.total]))}
-          style={csvBtnSt}>
-          CSV
-        </button>
+        {!toolsHosted && <span className="spacer" />}
+        {!toolsHosted && <button onClick={exportCsv} style={csvBtnSt}>CSV</button>}
       </TimeRangeBar>
 
       {partial && (
@@ -282,6 +296,9 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
                 {trI18n("ไม่นับช่าง/สายสนับสนุน")} {offLine.people} {trI18n('คน (')}{offLine.logs} {trI18n("แถวเช็คชื่อ")})
               </span> {trI18n('— จอนี้นับกำลังคนของไลน์เท่านั้น (ใบเช็คชื่อเห็นครบทุกกลุ่ม)')}</>
             )}
+            {offLine.unknown > 0 && (
+              <> · {trI18n("ช่าง/สายสนับสนุนอีก")} {offLine.unknown} {trI18n("คน ไม่รู้สังกัด ณ วันนั้น (ใบเก่าก่อนตรึงสังกัด) — ไม่ได้นับรวมข้างต้น")}</>
+            )}
           </div>
         </div>
       )}
@@ -313,7 +330,7 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
   /* ⏱️ ช่วงข้อมูล = แถบกลาง (UI §6.16) · แท็บในหน้านี้ใช้ `?from=&to=` ร่วมกัน
      ⇒ สลับแท็บแล้วช่วงเวลาไม่หาย ซึ่งเป็นสิ่งที่คนคาดหวังอยู่แล้ว
      หน้านี้ไล่ข้อมูลรายวันตรงๆ ไม่ได้แบ่งถัง ⇒ `scales={null}` (ปุ่มตายแย่กว่าไม่มีปุ่ม) */
-  const tr = useTimeRange({ defaultDays: 30 });
+  const tr = useTimeRange();
   const { from, to } = tr;
   const [raw, setRaw] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -382,22 +399,21 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
   }, [moves, empById]);
 
   const totalDistinctPeople = new Set(moves.map(m => m.employee_id)).size;
+  const exportCsv = () => downloadCSV('csv_station_moves', `station_moves_${from}_${to}.csv`,
+    ['วันที่', trI18n("กะ"), 'รหัส', 'ชื่อ', trI18n("ไลน์"), 'จุดเดิม', 'จุดใหม่', 'เวลา', 'ผู้มอบหมาย'],
+    moves.map(mv => [mv.work_date, mv.shift, empById[mv.employee_id]?.employee_id_code, empById[mv.employee_id]?.name, mv.line_name, mv.from, mv.to, mv.at, mv.by]));
+  const toolsHosted = usePageTools([{ key: 'export', label: 'Export CSV', onClick: exportCsv }]);   // 🧰 11/12 CSV → Tool Bar ขวาบน
 
   return (
     <div>
       {/* ⏱️ แถบกรองเวลามาตรฐาน (UI §6.16) — วางเป็นแถวของตัวเองเหนือตัวกรองเฉพาะหน้า */}
       <TimeRangeBar
         scale={tr.scale} from={from} to={to} today={tr.today} scales={null}
-        onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset} style={{ marginBottom: 16 }}
+        onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         <SectionScopeSelect index={orgIndex} failed={orgFail} value={secFilter} onChange={s => setSecFilter(s)} only={sectionsList} />
-        <span className="spacer" />
-        <button onClick={() => downloadCSV('csv_station_moves', `station_moves_${from}_${to}.csv`,
-          ['วันที่', trI18n("กะ"), 'รหัส', 'ชื่อ', trI18n("ไลน์"), 'จุดเดิม', 'จุดใหม่', 'เวลา', 'ผู้มอบหมาย'],
-          moves.map(mv => [mv.work_date, mv.shift, empById[mv.employee_id]?.employee_id_code, empById[mv.employee_id]?.name, mv.line_name, mv.from, mv.to, mv.at, mv.by]))}
-          style={csvBtnSt}>
-          CSV
-        </button>
+        {!toolsHosted && <span className="spacer" />}
+        {!toolsHosted && <button onClick={exportCsv} style={csvBtnSt}>CSV</button>}
       </TimeRangeBar>
 
       {partial && (
@@ -477,11 +493,26 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
 const isValidStartDate = (s, today) => !!s && s <= today;
 
 function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope, orgIndex, orgFail }) {
-  const [monthsBack, setMonthsBack] = useState(6);
   const [exits, setExits] = useState(null); // null = ยังไม่โหลด
   const [loading, setLoading] = useState(false);
   const [partial, setPartial] = useState(false);
   const today = getWorkDate();
+
+  /* ⏱️ 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): เลิก dropdown 3/6/12 เดือนของแท็บนี้
+     — เดิมกราฟ/ตัวนับลาออกตามช่วง แต่อายุงานเฉลี่ย · ออกภายใน 90 วัน · พาเรโตส่วนงาน · ตารางคนออก
+       คิดจากข้อมูลตลอดกาล (เลือก 3 เดือน แต่ตารางยาวทุกคนที่เคยออก)
+     ⇒ ใช้แถบเวลากลาง `?from=&to=` ชุดเดียวกับแท็บอื่น แล้ว **ทุกก้อนที่มีวันที่** คิดในช่วงนี้
+     · "ทั้งหมด" เริ่มที่วันแรกที่มีข้อมูลจริง (เข้างาน/ออกงานที่เก่าสุดในขอบเขต) ไม่ใช่ ALL_FROM ของ
+       ระบบผลิต (ทะเบียนพนักงานเก่ากว่าระบบมาก) — แกนจึงไม่บานด้วยถังว่างก่อนมีข้อมูล */
+  const dataFrom = useMemo(() => {
+    let min = null;
+    const take = (d) => { if (d && d <= today && (!min || d < min)) min = d; };
+    employees.forEach(e => { if (inScope(e) && isValidStartDate(e.start_date, today)) take(e.start_date); });
+    Object.values(exits || {}).forEach(t => take(bkkDateStr(t)));
+    return min || ALL_FROM;
+  }, [employees, inScope, exits, today]);
+  const tr = useTimeRange({ finest: 'day', allFrom: dataFrom });
+  const { from, to, scale } = tr;
 
   const load = async () => {
     setLoading(true);
@@ -509,7 +540,6 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
   useEffect(() => { load(); }, []);
 
   const scopedActive = useMemo(() => employees.filter(e => inScope(e) && (!secFilter || e.section === secFilter)), [employees, inScope, secFilter]);
-  const scopedInactive = useMemo(() => scopedActive.filter(e => e.is_active === false), [scopedActive]);
   const scopedAllInactive = useMemo(() => employees.filter(e => e.is_active === false && (!secFilter || e.section === secFilter) && inScope(e)), [employees, inScope, secFilter]);
 
   const anomalousStart = useMemo(() => employees.filter(e => e.start_date && e.start_date > today), [employees, today]);
@@ -522,36 +552,33 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
       .sort((a, b) => (b.exitAt || '').localeCompare(a.exitAt || ''));
   }, [scopedAllInactive, exits]);
 
-  const knownExits = exitList.filter(x => x.exitAt);
+  /* รู้วันที่ออก **และวันออกอยู่ในช่วงที่เลือก** — ทุกก้อนข้างล่าง (ตัวนับ/อายุงาน/พาเรโต/ตาราง) ใช้ชุดนี้ชุดเดียว */
+  const knownExits = useMemo(() => exitList.filter(x => {
+    const d = x.exitAt ? bkkDateStr(x.exitAt) : null;
+    return !!d && d >= from && d <= to;
+  }), [exitList, from, to]);
+  const knownAllTime = exitList.filter(x => x.exitAt).length;
+  /* ไม่ทราบวันที่ออก = จัดเข้าช่วงไหนไม่ได้ (ไม่ใช่ "นอกช่วง") ⇒ แสดงแยกเป็นรายการของตัวเองเสมอ */
   const unknownExits = exitList.filter(x => !x.exitAt);
 
-  const monthWindowStart = monthsAgoStr(monthsBack - 1);
-  const monthKeys = useMemo(() => {
-    const out = [];
-    for (let i = monthsBack - 1; i >= 0; i--) {
-      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
-      out.push(toLocalDateStr(d).slice(0, 7));
-    }
-    return out;
-  }, [monthsBack]);
-
   const monthly = useMemo(() => {
-    const hiresByMonth = {}, exitsByMonth = {};
+    const hires = {}, outs = {};
     scopedActive.forEach(e => {
-      if (isValidStartDate(e.start_date, today) && e.start_date >= monthWindowStart) {
-        const k = monthKey(e.start_date);
-        hiresByMonth[k] = (hiresByMonth[k] || 0) + 1;
+      if (isValidStartDate(e.start_date, today) && e.start_date >= from && e.start_date <= to) {
+        const k = bucketKey(e.start_date, scale);
+        if (k) hires[k] = (hires[k] || 0) + 1;
       }
     });
     knownExits.forEach(x => {
-      const k = monthKey(x.exitAt);
-      if (k >= monthKeys[0]) exitsByMonth[k] = (exitsByMonth[k] || 0) + 1;
+      const k = bucketKey(bkkDateStr(x.exitAt), scale);   // วันออกตามปฏิทินไทย (ไม่ใช่ UTC)
+      if (k) outs[k] = (outs[k] || 0) + 1;
     });
-    return monthKeys.map(k => ({ month: k, label: monthLabel(k), hires: hiresByMonth[k] || 0, exits: exitsByMonth[k] || 0 }));
-  }, [scopedActive, knownExits, monthKeys, monthWindowStart, today]);
+    return bucketAxis(from, to, scale).map(k => ({ month: k, label: bucketLabel(k, scale), hires: hires[k] || 0, exits: outs[k] || 0 }));
+  }, [scopedActive, knownExits, from, to, scale, today]);
 
-  const exitsInWindow = knownExits.filter(x => monthKey(x.exitAt) >= monthKeys[0]).length;
-  const avgMonthlyExits = monthsBack ? exitsInWindow / monthsBack : 0;
+  const exitsInWindow = knownExits.length;
+  const monthsInWin = rangeDays(from, to) / (365 / 12);
+  const avgMonthlyExits = monthsInWin > 0 ? exitsInWindow / monthsInWin : 0;
   const currentHeadcount = scopedActive.filter(e => e.is_active).length;
   const turnoverRate = currentHeadcount > 0 ? (avgMonthlyExits / currentHeadcount * 100) : null;
 
@@ -562,24 +589,25 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
   const avgTenureDays = tenureSamples.length ? Math.round(tenureSamples.reduce((s, x) => s + x.days, 0) / tenureSamples.length) : null;
   const earlyLeavers = tenureSamples.filter(x => x.days <= 90).length;
 
-  // Pareto ส่วนงานที่ออกมากสุด (เฉพาะกลุ่มที่รู้วันที่ออกจริง — N เล็ก แต่ไม่เดา)
-  const bySection = useMemo(() => {
+  // Pareto ส่วนงานที่ออกมากสุด (เฉพาะกลุ่มที่รู้วันที่ออกจริงในช่วงที่เลือก — N เล็ก แต่ไม่เดา)
+  const bySection = (() => {
     const c = {};
     knownExits.forEach(x => { const s = x.emp.section || trI18n('ไม่ระบุส่วนงาน'); c[s] = (c[s] || 0) + 1; });
     return Object.entries(c).map(([section, n]) => ({ section, n })).sort((a, b) => b.n - a.n);
-  }, [knownExits]);
+  })();
+  const toolsHosted = usePageTools([{ key: 'refresh', label: 'รีเฟรช', onClick: () => load(), disabled: loading }]);   // 🧰 11/12 🔄 → Tool Bar ขวาบน
 
   return (
     <div>
-      <FilterBar style={{ marginBottom: 16 }}>
+      {/* ⏱️ แถบเวลากลาง (UI §6.16) — ช่วงเดียวกับแท็บอื่นของหน้า · แท่งในกราฟตามบันได */}
+      <TimeRangeBar
+        scale={scale} from={from} to={to} today={tr.today} finest="day" allFrom={dataFrom}
+        onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} onReload={toolsHosted ? undefined : load} loading={loading}
+        style={{ marginBottom: 16 }}
+      >
         <SectionScopeSelect index={orgIndex} failed={orgFail} value={secFilter} onChange={s => setSecFilter(s)} only={sectionsList} />
-        <select value={monthsBack} onChange={e => setMonthsBack(Number(e.target.value))}>
-          <option value={3}>{trI18n('3 เดือนล่าสุด')}</option>
-          <option value={6}>{trI18n('6 เดือนล่าสุด')}</option>
-          <option value={12}>{trI18n('12 เดือนล่าสุด')}</option>
-        </select>
         {(loading) && <span className="filter-count">{trI18n('กำลังโหลดประวัติการออกงาน…')}</span>}
-      </FilterBar>
+      </TimeRangeBar>
 
       {partial && (
         <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 'var(--r-md)', background: 'rgba(224,92,74,0.1)', border: '1px solid rgba(224,92,74,0.3)', fontSize: 12, color: 'var(--red)' }}>
@@ -589,12 +617,12 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
 
       <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 'var(--r-md)', background: 'rgba(245,154,63,0.08)', border: '1px solid rgba(245,154,63,0.3)', fontSize: 12, color: 'var(--text2)', lineHeight: 1.7 }}>
         ⚠️ <b>{trI18n("ระบบเริ่มบันทึกวันที่ \"ออกงาน\" อัตโนมัติตั้งแต่")} 2026-08-07</b> {trI18n('— พนักงานที่ inactive ก่อนหน้านั้นจะ')}<b>{trI18n('ไม่มีวันที่ออกให้ดู')}</b> ({trI18n("ไม่ใช่ว่าไม่เคยออก")})
-        {' · '}{trI18n('ในขอบเขตที่เลือกตอนนี้: รู้วันที่ออก')} <b style={{ color: 'var(--text)' }}>{knownExits.length}</b> {trI18n('คน · ไม่ทราบวันที่ออก')} <b style={{ color: 'var(--text)' }}>{unknownExits.length}</b> {trI18n("คน")}
+        {' · '}{trI18n('ในขอบเขตที่เลือกตอนนี้: รู้วันที่ออก')} <b style={{ color: 'var(--text)' }}>{knownAllTime}</b> {trI18n('คน (อยู่ในช่วงที่เลือก')} <b style={{ color: 'var(--text)' }}>{knownExits.length}</b>{trI18n(') · ไม่ทราบวันที่ออก')} <b style={{ color: 'var(--text)' }}>{unknownExits.length}</b> {trI18n("คน")}
         {anomalousInScope.length > 0 && <><br />{trI18n('⚠️ พบพนักงาน')} <b style={{ color: 'var(--red)' }}>{anomalousInScope.length}</b> {trI18n('คนที่วันที่เริ่มงานผิดปกติ (เช่น กรอกปี พ.ศ. ลงช่องปี ค.ศ.) — ไม่รวมในกราฟ/อายุงานด้านล่าง ไปแก้ที่หน้า')} <a href="/operator" style={{ color: 'var(--blue)' }}>{trI18n('ฐานข้อมูลพนักงาน')}</a></>}
       </div>
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        <Kpi label={trI18n('ลาออก (ที่รู้วันที่)')} value={exitsInWindow} sub={`${trI18n("ใน")} ${monthsBack} ${trI18n("เดือนล่าสุด")}`} color="var(--red)" />
+        <Kpi label={trI18n('ลาออก (ที่รู้วันที่)')} value={exitsInWindow} sub={trI18n('ในช่วงที่เลือก')} color="var(--red)" />
         <Kpi label={trI18n('อัตราออกเฉลี่ย/เดือน')} value={turnoverRate != null ? `${turnoverRate.toFixed(2)}%` : '—'} sub={`${trI18n("เทียบกำลังคนปัจจุบัน")} ${currentHeadcount} ${trI18n("คน (ประมาณ")})`} />
         <Kpi label={trI18n('อายุงานเฉลี่ยก่อนออก')} value={avgTenureDays != null ? `${avgTenureDays.toLocaleString()} ${trI18n("วัน")}` : '—'} sub={`${trI18n("จาก")} ${tenureSamples.length} ${trI18n("คนที่มีข้อมูลครบ")}`} />
         <Kpi label={trI18n('ออกภายใน 90 วันแรก')} value={tenureSamples.length ? `${earlyLeavers}/${tenureSamples.length}` : '—'} color={earlyLeavers > 0 ? 'var(--amber)' : null} sub="early attrition" />
@@ -636,7 +664,7 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
       )}
 
       <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16 }}>
-        <div style={{ padding: '10px 14px', fontWeight: 700, fontSize: 13, borderBottom: '1px solid var(--border)' }}>{trI18n('รายชื่อที่ inactive — รู้วันที่ออก')}</div>
+        <div style={{ padding: '10px 14px', fontWeight: 700, fontSize: 13, borderBottom: '1px solid var(--border)' }}>{trI18n('รายชื่อที่ inactive — รู้วันที่ออก (ออกในช่วงที่เลือก)')} · {knownExits.length} {trI18n("คน")}</div>
         <table style={{ minWidth: 640 }}>
           <thead><tr><th>{trI18n('รหัส')}</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('ส่วนงาน')}</th><th>{trI18n('แผนก')}</th><th>{trI18n('ตำแหน่ง')}</th><th>{trI18n('เริ่มงาน')}</th><th>{trI18n('ออกงาน')}</th><th>{trI18n('อายุงาน')}</th></tr></thead>
           <tbody>
@@ -651,7 +679,7 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
                     <td style={{ color: 'var(--muted)', fontSize: 12 }}>{x.emp.department || '—'}</td>
                     <td style={{ fontSize: 12 }}>{positionLabel(x.emp.position)}</td>
                     <td style={{ fontSize: 12 }}>{isValidStartDate(x.emp.start_date, today) ? x.emp.start_date : (x.emp.start_date ? trI18n('⚠ ผิดปกติ') : '—')}</td>
-                    <td style={{ fontSize: 12, color: 'var(--red)' }}>{x.exitAt.slice(0, 10)}</td>
+                    <td style={{ fontSize: 12, color: 'var(--red)' }}>{bkkDateStr(x.exitAt)}</td>
                     <td style={{ fontSize: 12 }}>{tenure != null ? `${tenure.toLocaleString()} ${trI18n("วัน")}` : '—'}</td>
                   </tr>
                 );
@@ -813,6 +841,12 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
       exportRows().map((r, i) => [i + 1, r.code, r.name, r.position, r.section, r.department, r.working, r.holiday, r.total, r.reason]));
   };
 
+  /* 🧰 11/12 Excel ฟอร์ม HR = ปุ่ม export หลัก · CSV = ปุ่มต่อท้าย (คีย์อื่น + glyph · UI §6.8.1) */
+  const toolsHosted = usePageTools([
+    { key: 'export', label: 'Excel (ฟอร์ม HR)', onClick: () => doExcel() },   // ToolBar แปลป้ายเองที่จุดวาด
+    { key: 'export-csv', glyph: '📄', label: 'Export CSV', onClick: () => doCSV() },
+  ]);
+
   const dayChipColor = (kind) => kind.type === 'shutdown75' ? 'var(--purple, var(--blue))'
     : kind.holiday ? 'var(--red)' : 'var(--accent)';
 
@@ -838,9 +872,9 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
           <input type="checkbox" checked={useBookings} onChange={e => setUseBookings(e.target.checked)} />
           {trI18n('นับใบจอง OT วันหยุดที่ไม่มีเช็คชื่อด้วย')}
         </label>
-        <span className="spacer" />
-        <button onClick={doExcel} style={csvBtnSt}>{trI18n('Excel (ฟอร์ม HR)')}</button>
-        <button onClick={doCSV} style={csvBtnSt}>CSV</button>
+        {!toolsHosted && <span className="spacer" />}
+        {!toolsHosted && <button onClick={doExcel} style={csvBtnSt}>{trI18n('Excel (ฟอร์ม HR)')}</button>}
+        {!toolsHosted && <button onClick={doCSV} style={csvBtnSt}>CSV</button>}
       </FilterBar>
 
       {loading && <div style={{ color: 'var(--muted)', fontSize: 12.5, marginBottom: 10 }}>{trI18n('กำลังโหลด…')}</div>}
