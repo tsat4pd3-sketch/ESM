@@ -49,6 +49,8 @@ import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { fetchByIds } from '../utils/fetchByIds';
 import SkillEvidencePanel from '../components/SkillEvidencePanel';
 import { DeleteButton } from '../components/IconButton';
+import ReorderButtons from '../components/ReorderButtons';
+import useBusyAction from '../utils/useBusyAction';
 import { isMissingColumnError } from '../utils/employeeSignature';
 import { useOrgTeams } from '../utils/useOrgSections';
 import { tr } from '../utils/i18n';
@@ -2582,8 +2584,9 @@ function SkillSubItemsModal({ skill, onClose }) {
     const err = r1.error || r2.error;
     if (err) toast.error((tr('เรียงลำดับไม่สำเร็จ') + ': ') + err.message);
     else if (!r1.data?.length || !r2.data?.length) toast.error(tr("เรียงลำดับไม่ติด — ไม่มีสิทธิ์แก้หัวข้อสกิล (skills:edit)"));
-    load();
+    await load();
   };
+  const [runMove, moving] = useBusyAction(move);
 
   return (
     <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2200, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
@@ -2616,11 +2619,11 @@ function SkillSubItemsModal({ skill, onClose }) {
                     {r.wi_ref && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('อ้างอิง:')} {r.wi_ref}</div>}
                   </div>
                   {canEdit && (
-                    <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
-                      <button onClick={() => move(i, -1)} disabled={i === 0} className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: i === 0 ? 'default' : 'pointer', fontSize: 13, opacity: i === 0 ? 0.3 : 1, padding: '2px 4px' }}>▲</button>
-                      <button onClick={() => move(i, 1)} disabled={i === rows.length - 1} className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: i === rows.length - 1 ? 'default' : 'pointer', fontSize: 13, opacity: i === rows.length - 1 ? 0.3 : 1, padding: '2px 4px' }}>▼</button>
+                    /* ↕️ ของกลาง (UI §6.62) — สลับ seq ลง DB ⇒ ล็อกทั้งลิสต์ (moving) */
+                    <span className="row-actions" style={{ flexShrink: 0 }}>
+                      <ReorderButtons index={i} total={rows.length} label={tr(r.label)} onMove={(d) => runMove(i, d)} disabled={moving} />
                       <DeleteButton onClick={() => delItem(r.id)} title={tr('ลบรายการนี้')} />
-                    </div>
+                    </span>
                   )}
                 </div>
               ))}

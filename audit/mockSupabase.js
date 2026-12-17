@@ -272,6 +272,10 @@ const AM_TARGET = {
 const AM_INSP = { 2: 'fail', 5: 'pending', 8: 'pending', 12: 'pending', 13: 'pending', 14: 'pending' }
 
 const TABLE_ROWS = {
+  /* ↕️ 17/12 สกิล + หัวข้อการพิจารณา — เดิม category ของ ROW ไม่ตรงหมวดจริง ⇒ แท็บ "กำหนดสกิล" ว่างทั้งแท็บ
+     (ปุ่ม 📝 → SkillSubItemsModal ที่มี <ReorderButtons> ไม่เคยถูกเปิดใน harness) · หัวข้อทั้งหมดผูก SK4 ⇒ เปิดแล้วมีหลายแถว · ห้ามถอด */
+  skill_definitions: (r, i) => ({ ...r, name: `SK${i}`, category: ['hard_skill', 'machine_skill', 'product_skill', 'soft_skill'][i % 4], color: ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7'][i % 4], sort_order: i, scope_division: null, scope_section: null }),
+  skill_sub_items: (r, i) => ({ ...r, skill_name: 'SK4', seq: i, label: `หัวข้อการพิจารณาที่ ${i}`, wi_ref: i % 3 ? null : `WI-PD-0${i}` }),
   /* 🎯 Lean Tools (10/12 · ห้ามถอด) — `data` jsonb ของงานศึกษา ต้องมีแถวจับเวลาจริง ไม่งั้นทุกส่วน (Line Balance/
      Yamazumi/เจาะ Process/Standard Work/สรุป) เดินแต่สาขา "ยังไม่มีข้อมูล" · ใช้ชุดจริงจาก LEANTOOLS.xlsm (fixture เทส)
      · แถว NULLISH ให้ `data` = null (= งานเก่า/ว่าง ต้องไม่พัง) */
@@ -1218,6 +1222,16 @@ const TABLE_FIXED = {
   ],
   /* 🧩 ลำดับแผ่นที่คนจัด (09/10) — PD1 เอา OEE ขึ้นก่อน %RM · คีย์ 'gone' = แผ่นที่ไม่มีแล้ว ต้องถูกข้ามไม่พัง (ห้ามถอด) */
   /* 💸 ค่าแรงมาตรฐาน OT (26/11) + ปฏิทิน + ใบจอง OT วันหยุด — แกน C ก้อนที่ 3 · ห้ามถอด (ไม่มี = สาขา "ยังไม่ตั้งค่าแรง" เดินตลอด) */
+  /* ↕️ 17/12 เส้นทางผลิต 4 ขั้นของพาร์ท 10101001 — ให้ปุ่มเลื่อนลำดับ (<ReorderButtons> · UI §6.62) มีแถวกลางที่กดได้จริง
+     (ROWS เดิมได้พาร์ทละ 1 ขั้น ⇒ ↑↓ ปิดทั้งคู่ ตรวจไม่ได้) · ห้ามถอด */
+  /* ↕️ 17/12 ใบ WI ร่าง 3 ขั้น — ให้ปุ่มเลื่อนขั้นตอน (<ReorderButtons> ใน StepEditor) ถูกวาด
+     (ใบเดิมใน ROWS สถานะ open = อ่านอย่างเดียว ⇒ ไม่มีปุ่มให้ตรวจ) · ห้ามถอด */
+  wi_documents: [{ id: 'wi-ro-1', title: 'WI ทดสอบเลื่อนลำดับ', doc_no: null, rev: 0, section: 'PD1', status: 'draft', created_by: 'x',
+    created_at: '2026-12-10T03:00:00Z', updated_at: '2026-12-10T03:00:00Z', approvals: [], reject_reason: null,
+    steps: ['เปิดหน้ารายงาน', 'เลือกไลน์และกะ', 'กดบันทึก'].map((head, i) => ({ key: `st-${i + 1}`, head, minutes: 0.5, image: null, marks: [] })) }],
+  part_routings: ['ตัด (Blanking)', 'ขึ้นรูป (Forming)', 'เจาะ (Piercing)', 'ตรวจ (Inspection)'].map((step_name, i) => ({
+    id: `rt-${i + 1}`, mat_no: '10101001', seq: i + 1, step_name, line_name: ['PD3-01', 'PD3-02', 'PD3-02', 'QA'][i], vendor_name: null,
+    ct_sec: [12, 18, 15, null][i], setup_sec: null, lot_size: null, operators: [1, 2, 1, 1][i], wip_label: null, wip_qty: null, is_active: true })),
   obeya_cost_settings: [{ id: 'default', ot_wage_per_hour: 50, updated_by_name: 'ทดสอบ ระบบ' }],
   /* 27/11: อัตราค่าแรง/ชม. ต่อ cost center — ให้แผ่น C ของ Obeya มี "ค่าเสียโอกาส" (เครื่องหยุด × rate) ให้เห็นในรูป (CC ของไลน์ mock = 21406xxxxx) */
   cost_center_rates: Array.from({ length: 12 }, (_, i) => ({ id: `ccr-${i}`, cost_center: `21406${String(i).padStart(5, '0')}`, effective_from: '2026-01-01', dl_rate: 120, dp_rate: 80, idp_rate: 40, oh_rate: 60 })),
@@ -1418,6 +1432,11 @@ const TABLE_FIXED = {
      ② พาร์ท **ไม่มีใบของตัวเองเลย** แต่มีลูก        → 30047020 (ลูก 50027099 อยู่ในใบ id-1)
    ทั้ง 2 ตัวไม่แตะทรง "ซ้ำ 2 ใบ" ของ 10101002 (ไม่มีใบของตัวเอง/ใบว่าง = ไม่เข้าเงื่อนไขคู่) */
 const TABLE_EXTRA = {
+  /* ↕️ 17/12 จอ TV 1 บัญชี (role display) + แผนวนหน้า 3 หน้า — ให้ /display-rotation มีรายการให้เลือก
+     (เดิมไม่มีบัญชี role display ⇒ หน้าว่าง · ปุ่มเลื่อนลำดับ/เอาออกของแถวหน้าไม่เคยถูกวาด) · ห้ามถอด */
+  profiles: [{ id: 'disp-ro-1', full_name: 'จอ TV ทดสอบ', role: 'display', section: 'PD1', sections: ['PD1'] }],
+  display_rotations: [{ user_id: 'disp-ro-1', enabled: true, default_sec: 20, pause_sec: 120, reload_min: 0, note: '', updated_at: null, updated_by_name: null,
+    items: [{ path: '/daily-report', sec: 20 }, { path: '/oee', sec: 20 }, { path: '/andon', sec: 20 }] }],
   /* 🔒 09/12 — คีย์สิทธิ์ `machines:kind_machine` (เพิ่ม/แก้ชนิด "เครื่องจักร" + ทะเบียนประเภท)
      🔴 **ต้องมีในม็อก ไม่งั้นสวีปไม่เคยแตะสถานะ "ถูกล็อก" เลย** — ด่านฝั่งจออ่าน
         `isActionSeeded('machines','kind_machine')` · ไม่มีแถว = ถอยไปสิทธิ์เดิม (deploy-safe)
@@ -1531,7 +1550,19 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
               { id: 'v6', type: 'custom', def: '', field: '', w: 2, title: 'ยอดผลิตต่อกะ รายไลน์', sec: '', line: '', lines: [], src: 'session', dim: 'line', measure: 'calc', chart: 'table', shift: '', topN: 10,
                 calc: { a: 'produced', op: '/', b: 'shifts', k: '', label: 'ยอดผลิตต่อกะ', unit: 'ชิ้น/กะ' } },
               { id: 'v7', type: 'custom', def: '', field: '', w: 1, title: 'นาทีต่อครั้งที่หยุด', sec: '', line: '', lines: [], src: 'downtime', dim: 'machine', measure: 'calc', chart: 'bar', shift: '', topN: 10,
-                calc: { a: 'dt_min', op: '/', b: 'dt_count', k: '', label: 'นาทีต่อครั้ง (MTTR อย่างง่าย)', unit: 'นาที' } }] }],
+                calc: { a: 'dt_min', op: '/', b: 'dt_count', k: '', label: 'นาทีต่อครั้ง (MTTR อย่างง่าย)', unit: 'นาที' } }] },
+          /* 📊 15/12 เฟส A แบบ Power BI — `?dash=wdb-6` ตัวกรองหน้า · กรองข้ามการ์ด · มิติที่สอง · เจาะลง · กราฟใหม่ · เป้า · เรียง/แกน/ป้าย */
+          { id: 'wdb-6', name: 'เฟส A Power BI (ตัวอย่าง)', description: 'ตัวกรองหน้า · กรองข้ามการ์ด · เจาะลง · กราฟใหม่', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            cards: [{ id: 'a1', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 1, title: 'OEE รวม (เกจ + เป้า)', src: 'session', dim: 'none', measure: 'oee', chart: 'gauge', target: 85, better: 'high' },
+              { id: 'a2', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, title: 'ยอดผลิตตามวัน ซ้อนตามไลน์', src: 'session', dim: 'time', dim2: 'line', measure: 'produced', chart: 'bar', stack: 'stack' },
+              { id: 'a3', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 1, title: 'นาทีหยุดตามส่วนงาน (โดนัท · เจาะลงได้)', src: 'downtime', dim: 'section', measure: 'dt_min', chart: 'pie' },
+              { id: 'a4', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, title: 'ยอดผลิต + OEE ตามไลน์ (2 ตัวชี้วัด)', src: 'session', dim: 'line', measure: 'produced', measure2: 'oee', chart: 'bar', sort: 'desc', labels: true },
+              { id: 'a5', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 1, title: 'OEE ตามไลน์ เทียบเป้า', src: 'session', dim: 'line', measure: 'oee', chart: 'bar', target: 80, better: 'high', yMin: 50, yMax: 100, labels: true },
+              { id: 'a6', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 1, title: 'ยอดผลิตกับ OEE (กระจาย)', src: 'session', dim: 'line', measure: 'produced', measure2: 'oee', chart: 'scatter' },
+              { id: 'a7', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, title: 'OEE ตามวัน แยกกะ (พื้นที่)', src: 'session', dim: 'time', dim2: 'shift', measure: 'oee', chart: 'area' },
+              { id: 'a8', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, title: 'ยอดผลิต ไลน์ × กะ (ตารางไขว้)', src: 'session', dim: 'line', dim2: 'shift', measure: 'produced', chart: 'table' },
+              { id: 'a9', type: 'oee_line', def: '', field: '', w: 2, title: '', sec: '', line: '', lines: [] },
+              { id: 'a10', type: 'trend', def: '', field: '', w: 1, title: 'ใบงาน (ไม่ขึ้นกับตัวกรองหน้า)' }] }],
         sensor_readings: (() => {
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
           for (let m = 0; m < 240; m++) {
@@ -1547,6 +1578,10 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
         sensor_daily: [0, 1, 2, 3].flatMap(d => ['HDF01-MD1-TXTA221', 'HDF01-MD3-TXTA221'].map((p, j) => ({ source_id: 'src-1', kind_key: 'temp', point: p, day: iso(d).slice(0, 10), n: 1440, v_sum: 1440 * (37 + d + j), v_min: 33 + d, v_max: 44 + d }))),
         integration_kinds: [{ key: 'temp', label: 'อุณหภูมิ', icon: '🌡️', unit: '°C', help: '', is_builtin: false, sort_order: 20 },
           { key: 'vibration', label: 'Vibration', icon: '📳', unit: null, help: '', is_builtin: false, sort_order: 21 }],
+        /* 📊 15/12 เฟส A: ไลน์ของกะตัวอย่างต้องอยู่ในทะเบียนไลน์ (มีส่วนงาน) — ไม่งั้นตัวกรองหน้า/มิติส่วนงาน/เจาะลง ส่วนงาน→ไลน์ ไม่เคยถูกรัน
+           (PD3-03 อยู่ PD2 = ได้ 2 ส่วนงานให้กรอง/เจาะ) */
+        production_lines: ['PD3-01', 'PD3-02', 'PD3-03'].map((name, i) => ({ id: 901 + i, name, parent_line_name: null, section: i < 2 ? 'PD3' : 'PD2', is_active: true, cost_center: null,
+          flow_mode: null, parallel_stations: null, line_type: null, unit_kind: 'production', std_day_shift: null, std_night_shift: null })),
         production_sessions: Array.from({ length: 18 }, (_, i) => ({ id: `ps-${i}`, work_date: iso(i % 9).slice(0, 10), line_name: ['PD3-01', 'PD3-02', 'PD3-03'][i % 3], shift: i % 2 ? 'night' : 'day',
           status: i === 17 ? 'open' : 'closed', shift_min: 480, oee: i === 17 ? null : 55 + (i % 5) * 6, oee_a: i === 17 ? null : 82 + (i % 4), oee_p: i === 17 ? null : 80 + (i % 6), oee_q: i === 17 ? null : 95 + (i % 3),
           actual_qty: 400 + i * 10, qty_ng: i % 4 })),
