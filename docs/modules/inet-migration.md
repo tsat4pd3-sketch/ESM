@@ -233,6 +233,10 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 
 ### 12.2 สิ่งที่ยังไม่ทำงานในชุดทดลอง (รู้แล้ว · ไม่บล็อกการลองใช้)
 - **cron 26 งาน + แจ้งเตือน** — VM ไม่มี `pg_cron`/`pg_net` · trigger ที่เรียก `net.http_post` (`fn_notify_push` · `four_m_wf_notify`/`four_m_wf_on_status`)
+  → ⏳ **17/12 เตรียมแล้ว (ยังไม่รัน): Job 10 `inet/stack/openshift/db-setup-job/10-cron.yaml`** · `plainpg/10_cron_inet.sql` ลอกตารางเวลาจาก cloud (อ่าน cron.job 17/12: Main 15 · DR 15) ตั้ง 29 งาน — **ไม่เอา `deploy-tick`** (ยิง GitHub ให้ deploy Render) ·
+    DR SQL 3 ตัว = `cron.schedule_in_database` · DR HTTP 10 ตัวยิงจากฐาน Main (DR ไม่มี pg_net) · ไม่แนบ JWT (ฟังก์ชันสแกนไม่ตรวจ) ·
+    🔴 ด่าน: token Telegram จริงยังอยู่ = ปฏิเสธ (Job รัน `20261210f` ให้ก่อน) · cron.timezone ต้อง UTC · pg_cron ต้องอยู่ฐาน thai_summit_esm ·
+    🔴 pg_net ยิงจาก **VM** ไม่ใช่จากใน OpenShift ⇒ ใช้ลิงก์ route สาธารณะ · ท้ายสคริปต์ยิง `/gw-health` ทั้ง 2 ประตูให้รู้ว่าถึงไหม · เทส `tests/test-cron.mjs` 21/21
   มี `exception when others` ครอบ ⇒ **การบันทึกไม่พัง** แค่แจ้งเตือนไม่ออก (ตรวจจาก migration 04/12)
 - **ฟังก์ชันฝั่ง DR 3 ตัว** `demand-mail-file` `energy-meter-admin` `integration-admin` เขียนที่อยู่ Main ของ cloud ตายตัว
   (`MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co'`) เพื่อตรวจ login ⇒ token ของ INET = 401
