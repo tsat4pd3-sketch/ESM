@@ -44,6 +44,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import Field, { useFieldCheck } from '../components/Field';   // ✍️ ตรวจค่าตอนออกจากช่อง (UI §6.63)
 /* ═══════════════════════════════════════════════════════════════
    ทะเบียนแม่พิมพ์ & DIE MAINTENANCE — /die-registry
 
@@ -86,16 +87,33 @@ const warnBox = {
   borderRadius: 10, padding: '10px 14px', fontSize: 12.5, color: 'var(--text)',
 };
 
-function Field({ label, hint, children }) {
-  return (
-    <div>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>
-        {label}{hint && <span style={{ fontWeight: 400, opacity: 0.75 }}> · {hint}</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
+/* ✍️ กฎช่องกรอกของ 2 ฟอร์ม (UI §6.63 · ต้นแบบ) — ว่าง = "ยังไม่รู้" ผ่านเสมอ (ห้ามบังคับเลข)
+   เดิม: ช่องตัวเลขรับ 0 / ติดลบ แล้วบันทึกเงียบ (ชิ้น/shot = 0 ⇒ สูตรคู่/shot หารด้วยศูนย์) */
+const SET_RULES = {
+  part_name: { required: true },
+  op_total: { int: true, min: 1 },
+  pieces_per_stroke: { int: true, min: 1 },
+};
+const DIE_RULES = {
+  op_seq: { int: true, min: 0 },
+  tonnage_ton: { min: 0 },
+  die_height_mm: { min: 0 },
+  pieces_in_per_stroke: { int: true, min: 1 },
+  feed_pitch_mm: { min: 0 },
+  coil_width_mm: { min: 0 },
+  pieces_per_stroke: { int: true, min: 1 },
+  weight_kg: { min: 0 },
+  length_mm: { min: 0 },
+  width_mm: { min: 0 },
+  regrind_count: { int: true, min: 0 },
+  regrind_limit: { int: true, min: 0 },
+};
+/** เจียรไปแล้วเกินที่เจียรได้ = เตือน (ไม่บล็อก — ของจริงอาจเกินแล้วจริง ต้องให้บันทึกได้) */
+const dieCross = (v) => {
+  const c = Number(v.regrind_count), l = Number(v.regrind_limit);
+  if (String(v.regrind_limit ?? '').trim() === '' || !Number.isFinite(c) || !Number.isFinite(l) || c <= l) return {};
+  return { regrind_count: { level: 'warn', msg: `${tr('เกินที่เจียรได้สูงสุด')} (${l} ${tr('ครั้ง')}) — ${tr('ควรส่งตรวจ/เปลี่ยนแม่พิมพ์')}` } };
+};
 
 /** ช่องที่ยังว่าง = งานที่ต้องไล่เก็บ ไม่ใช่ error — แสดงเป็นขีดสีส้มให้สะดุดตาแต่ไม่ตกใจ */
 const Blank = () => <span style={{ color: 'var(--amber)', fontWeight: 700 }} title={tr('ยังไม่ได้กรอก')}>—</span>;
@@ -260,6 +278,8 @@ export default function DieRegistry() {
 
   const [editSet, setEditSet] = useState(null);   // ฟอร์มชุด
   const [editDie, setEditDie] = useState(null);   // ฟอร์มแม่พิมพ์รายตัว
+  const setCheck = useFieldCheck(editSet, SET_RULES);
+  const dieCheck = useFieldCheck(editDie, DIE_RULES, dieCross);
   const [saving, setSaving]   = useState(false);
   // ช่องไลน์ในฟอร์มชุด: เลือกจากรายชื่อที่ใช้อยู่ · "✏️ ระบุใหม่" = พิมพ์เอง (audit #28 · 2026-09-07) — ปิด modal แล้วรีเซ็ต
 
@@ -528,7 +548,7 @@ export default function DieRegistry() {
   /* ── บันทึกชุด ─────────────────────────────────────────────── */
   const saveSet = async () => {
     const f = editSet;
-    if (!f.part_name?.trim()) return toast.error(tr("กรอกชื่อพาร์ท/ชื่อชุดก่อน"));
+    if (!setCheck.attempt()) return;   // ✍️ ช่องที่ผิดขึ้นแดงใต้ช่อง + โฟกัสให้ (เดิม toast "กรอกชื่อก่อน" ไม่ชี้ช่อง)
     setSaving(true);
     const payload = {
       set_code: f.set_code?.trim() || null,
@@ -558,6 +578,7 @@ export default function DieRegistry() {
   /* ── บันทึกแม่พิมพ์รายตัว (ส่วนขยาย equipment_die — 1:1 กับ machines) ── */
   const saveDie = async () => {
     const f = editDie;
+    if (!dieCheck.attempt()) return;   // ✍️ เดิมบันทึก 0/ติดลบ เงียบ
     setSaving(true);
     const payload = {
       machine_id: f.machine_id,
@@ -970,7 +991,7 @@ export default function DieRegistry() {
         <Modal title={editSet.id ? tr('แก้ไขชุดแม่พิมพ์') : tr('เพิ่มชุดแม่พิมพ์')} onClose={() => setEditSet(null)}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {/* ชื่อ/เลขพาร์ท เติมอัตโนมัติจาก MAT ที่เลือก — แก้เองได้เฉพาะเมื่อ MAT ยังไม่ผูก Product Master (audit #29 · 2026-09-07) */}
-            <Field label={tr('ชื่อพาร์ท / ชื่อชุด *')} hint={editSet.mat_no && products.some(p => p.mat_no === editSet.mat_no) ? tr('จาก Product Master') : undefined}>
+            <Field fc={setCheck} name="part_name" label={tr('ชื่อพาร์ท / ชื่อชุด')} hint={editSet.mat_no && products.some(p => p.mat_no === editSet.mat_no) ? tr('จาก Product Master') : undefined}>
               <input style={{ ...inputStyle, ...(editSet.mat_no && products.some(p => p.mat_no === editSet.mat_no) ? { background: 'var(--bg2)', color: 'var(--text2)' } : null) }}
                 value={editSet.part_name || ''} readOnly={!!editSet.mat_no && products.some(p => p.mat_no === editSet.mat_no)}
                 onChange={e => setEditSet(f => ({ ...f, part_name: e.target.value }))} />
@@ -1021,7 +1042,7 @@ export default function DieRegistry() {
                 {canEdit && <> {tr('· ไม่มีแบบที่ต้องการ? เพิ่มได้ที่แผง รูปแบบชุดแม่พิมพ์ ท้ายแท็บนี้')}</>}
               </div>
             </Field>
-            <Field label={tr('จำนวน OP ทั้งชุด')}>
+            <Field fc={setCheck} name="op_total" label={tr('จำนวน OP ทั้งชุด')}>
               <input style={inputStyle} type="number" min="1" value={editSet.op_total ?? ''}
                 onChange={e => setEditSet(f => ({ ...f, op_total: e.target.value }))} />
             </Field>
@@ -1034,7 +1055,7 @@ export default function DieRegistry() {
               </select>
             </Field>
             {/* 05/11: ชิ้น/shot เป็นของ OP แล้ว (OP ตัดแยก LH/RH ออก 2 แต่ OP ก่อนหน้าออก 1) — ช่องนี้เหลือเป็นค่าสำรอง */}
-            <Field label={tr('ชิ้น / shot (ค่าสำรองของชุด)')} hint={tr('กรอกที่แม่พิมพ์ราย OP ดีกว่า · ใช้กับ OP ที่ยังว่าง')}>
+            <Field fc={setCheck} name="pieces_per_stroke" label={tr('ชิ้น / shot (ค่าสำรองของชุด)')} hint={tr('กรอกที่แม่พิมพ์ราย OP ดีกว่า · ใช้กับ OP ที่ยังว่าง')}>
               <input style={inputStyle} type="number" min="1" value={editSet.pieces_per_stroke ?? ''}
                 onChange={e => setEditSet(f => ({ ...f, pieces_per_stroke: e.target.value }))} />
               {/* 🔴 ลง MAT ไว้ 2 ตัว = ปั๊มทีเดียวได้อย่างน้อย 2 ชิ้น — แต่ "เสนอ" เท่านั้น คนกดยืนยันเอง
@@ -1078,7 +1099,7 @@ export default function DieRegistry() {
                 ))}
               </select>
             </Field>
-            <Field label={tr('OP (เลขลำดับ)')} hint={tr('เช่น 10 20 30')}>
+            <Field fc={dieCheck} name="op_seq" label={tr('OP (เลขลำดับ)')} hint={tr('เช่น 10 20 30')}>
               <input style={inputStyle} type="number" step="10" value={editDie.op_seq ?? ''}
                 onChange={e => setEditDie(f => ({ ...f, op_seq: e.target.value }))} />
             </Field>
@@ -1093,14 +1114,14 @@ export default function DieRegistry() {
               <input style={inputStyle} value={editDie.op_name || ''}
                 onChange={e => setEditDie(f => ({ ...f, op_name: e.target.value }))} />
             </Field>
-            <Field label={tr('ขนาดตัน (Ton)')}>
+            <Field fc={dieCheck} name="tonnage_ton" label={tr('ขนาดตัน (Ton)')}>
               <input style={inputStyle} type="number" step="1" value={editDie.tonnage_ton ?? ''}
                 onChange={e => setEditDie(f => ({ ...f, tonnage_ton: e.target.value }))} />
             </Field>
             {/* ⏱️ ความสูงแม่พิมพ์ — ตัวแปรหลักของเวลาเปลี่ยนรุ่น (user 2026-09-24)
                 ต่างกันมาก = ปรับ shut height นาน ⇒ ลำดับผลิตที่ดีคือเรียงความสูงให้ไล่กัน
                 ว่าง = "ยังไม่รู้" ระบบจะไม่เดาแทน (pressSetup.js คืน state unknown_height) */}
-            <Field label={tr('ความสูงตอนปิดแม่พิมพ์ (มม.)')} hint={tr('ใช้คำนวณเวลาเปลี่ยนรุ่น — ว่าง = ยังไม่รู้ ระบบจะไม่เดาให้')}>
+            <Field fc={dieCheck} name="die_height_mm" label={tr('ความสูงตอนปิดแม่พิมพ์ (มม.)')} hint={tr('ใช้คำนวณเวลาเปลี่ยนรุ่น — ว่าง = ยังไม่รู้ ระบบจะไม่เดาให้')}>
               <input style={inputStyle} type="number" step="0.1" min="0" value={editDie.die_height_mm ?? ''}
                 onChange={e => setEditDie(f => ({ ...f, die_height_mm: e.target.value }))} />
             </Field>
@@ -1114,30 +1135,30 @@ export default function DieRegistry() {
               </select>
             </Field>
             {editDie.feed_type !== 'coil' && (
-              <Field label={tr('ชิ้นเข้า / shot')} hint={tr('gang die ป้อนทีละ 2 แผ่น = 2')}>
+              <Field fc={dieCheck} name="pieces_in_per_stroke" label={tr('ชิ้นเข้า / shot')} hint={tr('gang die ป้อนทีละ 2 แผ่น = 2')}>
                 <input style={inputStyle} type="number" min="1" value={editDie.pieces_in_per_stroke ?? ''}
                   onChange={e => setEditDie(f => ({ ...f, pieces_in_per_stroke: e.target.value }))} />
               </Field>
             )}
             {editDie.feed_type === 'coil' && <>
-              <Field label={tr('ระยะพิทช์ (มม.)')}>
+              <Field fc={dieCheck} name="feed_pitch_mm" label={tr('ระยะพิทช์ (มม.)')}>
                 <input style={inputStyle} type="number" min="0" step="0.1" value={editDie.feed_pitch_mm ?? ''}
                   onChange={e => setEditDie(f => ({ ...f, feed_pitch_mm: e.target.value }))} />
               </Field>
-              <Field label={tr('กว้างคอยล์ (มม.)')}>
+              <Field fc={dieCheck} name="coil_width_mm" label={tr('กว้างคอยล์ (มม.)')}>
                 <input style={inputStyle} type="number" min="0" step="0.1" value={editDie.coil_width_mm ?? ''}
                   onChange={e => setEditDie(f => ({ ...f, coil_width_mm: e.target.value }))} />
               </Field>
             </>}
-            <Field label={tr('ชิ้นออก / shot')} hint={tr('ตัดแยก LH/RH = 2 · ว่าง = ใช้ค่าสำรองของชุด')}>
+            <Field fc={dieCheck} name="pieces_per_stroke" label={tr('ชิ้นออก / shot')} hint={tr('ตัดแยก LH/RH = 2 · ว่าง = ใช้ค่าสำรองของชุด')}>
               <input style={inputStyle} type="number" min="1" value={editDie.pieces_per_stroke ?? ''}
                 onChange={e => setEditDie(f => ({ ...f, pieces_per_stroke: e.target.value }))} />
             </Field>
-            <Field label={tr('น้ำหนัก (กก.)')}>
+            <Field fc={dieCheck} name="weight_kg" label={tr('น้ำหนัก (กก.)')}>
               <input style={inputStyle} type="number" min="0" step="1" value={editDie.weight_kg ?? ''}
                 onChange={e => setEditDie(f => ({ ...f, weight_kg: e.target.value }))} />
             </Field>
-            <Field label={tr('ขนาด ยาว × กว้าง (มม.)')} hint={tr('สูง = ความสูงตอนปิด')}>
+            <Field fc={dieCheck} name={['length_mm', 'width_mm']} label={tr('ขนาด ยาว × กว้าง (มม.)')} hint={tr('สูง = ความสูงตอนปิด')}>
               <div style={{ display: 'flex', gap: 6 }}>
                 <input style={inputStyle} type="number" min="0" placeholder={tr('ยาว')} value={editDie.length_mm ?? ''}
                   onChange={e => setEditDie(f => ({ ...f, length_mm: e.target.value }))} />
@@ -1145,11 +1166,11 @@ export default function DieRegistry() {
                   onChange={e => setEditDie(f => ({ ...f, width_mm: e.target.value }))} />
               </div>
             </Field>
-            <Field label={tr('เจียรไปแล้ว (ครั้ง)')}>
+            <Field fc={dieCheck} name="regrind_count" label={tr('เจียรไปแล้ว (ครั้ง)')}>
               <input style={inputStyle} type="number" min="0" value={editDie.regrind_count ?? 0}
                 onChange={e => setEditDie(f => ({ ...f, regrind_count: e.target.value }))} />
             </Field>
-            <Field label={tr('เจียรได้สูงสุด (ครั้ง)')}>
+            <Field fc={dieCheck} name="regrind_limit" label={tr('เจียรได้สูงสุด (ครั้ง)')}>
               <input style={inputStyle} type="number" min="0" value={editDie.regrind_limit ?? ''}
                 onChange={e => setEditDie(f => ({ ...f, regrind_limit: e.target.value }))} />
             </Field>

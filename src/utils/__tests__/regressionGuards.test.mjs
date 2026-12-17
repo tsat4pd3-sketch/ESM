@@ -14765,3 +14765,31 @@ test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิ�
   const pb = readFileSync(join(ROOT, 'src/pages/heijunkaKanban/PullBoard.jsx'), 'utf8');
   assert.match(pb, /<ReorderButtons[^]*?disabled=\{!!busy\}/, '\n❌ คิวล็อต: reorderLot เขียน seq ทั้งคิว ⇒ ต้องล็อกทั้งบอร์ด disabled={!!busy}\n');
 });
+
+/* ═══ ✍️ field-shared — ป้ายช่องกรอก + ข้อความผิดใต้ช่อง ใช้ <Field> กลาง (2026-12-17 · UI-CONVENTIONS §6.63) ═══
+   ALLOW = ไฟล์ที่ยังประกาศ Field ของตัวเอง (รอกวาด — ลดได้ ห้ามเพิ่ม) */
+test('✍️ field-shared — ห้ามประกาศ function Field เองในไฟล์ใหม่ + ต้นแบบ DieRegistry ตรวจก่อนบันทึก', () => {
+  const ALLOW = new Set([
+    'src/components/FixtureShimPanel.jsx', 'src/components/NpiUi.jsx', 'src/components/PullSignalUpload.jsx',
+    'src/components/TransportMapEditor.jsx', 'src/pages/activityQcc/QccForms.jsx', 'src/pages/dailyReport/shared.jsx',
+    'src/pages/DisplayRotation.jsx', 'src/pages/FixtureRegistry.jsx', 'src/pages/MachineDatabase.jsx',
+    'src/pages/ProductMaster.jsx', 'src/pages/QAInspectionSetup.jsx', 'src/pages/qualityControl/shared.jsx',
+    'src/pages/ScrapReport.jsx',
+  ]);
+  const RE = /^(?:export )?function (?:Field|FormField|FieldLbl|LabeledField)\(/m;
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel.includes('__tests__') || rel === 'src/components/Field.jsx' || ALLOW.has(rel)) continue;
+    if (RE.test(readFileSync(file, 'utf8'))) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ ประกาศ Field เอง — ใช้ <Field label hint fc name> (src/components/Field.jsx · UI §6.63):\n  ${bad.join('\n  ')}\n`);
+  const fd = readFileSync(join(ROOT, 'src/components/Field.jsx'), 'utf8');
+  assert.match(fd, /aria-invalid/, '\n❌ Field ต้องตั้ง aria-invalid ให้ช่องที่ผิด\n');
+  assert.match(fd, /addEventListener\('mousedown'/, '\n❌ Field ต้องรอปล่อยกด (mousedown/mouseup) ก่อนโชว์ข้อความตอนออกจากช่อง — ไม่งั้นปุ่มบันทึกเลื่อนหนีนิ้ว กดครั้งแรกหาย (UI §6.63 ข้อ 7)\n');
+  assert.match(fd, /role=\{invalid \? 'alert'/, '\n❌ ข้อความผิดต้องเป็น role=alert (โปรแกรมอ่านหน้าจออ่านให้)\n');
+  const dr = readFileSync(join(ROOT, 'src/pages/DieRegistry.jsx'), 'utf8');
+  assert.match(dr, /if \(!setCheck\.attempt\(\)\) return;/, '\n❌ DieRegistry: บันทึกชุดต้องผ่าน setCheck.attempt()\n');
+  assert.match(dr, /if \(!dieCheck\.attempt\(\)\) return;/, '\n❌ DieRegistry: บันทึกแม่พิมพ์ต้องผ่าน dieCheck.attempt()\n');
+  assert.doesNotMatch(dr, /กรอกชื่อพาร์ท\/ชื่อชุดก่อน/, '\n❌ DieRegistry: ห้ามกลับไปใช้ toast "กรอกชื่อก่อน" (ไม่ชี้ช่อง)\n');
+});
