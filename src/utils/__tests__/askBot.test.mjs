@@ -629,7 +629,7 @@ test('🎯 lot_ref: แกะวัน+เลขใบได้ · เลขเ�
   const a = claimLotMatch(C('LOT 0124061840 1/12'), ctx);
   assert.equal(a.rank, 0); assert.match(a.tag, /แกะจาก lot_ref/);
   // มีคำนำ prod → ได้เลขใบแม้ไม่ใช่ใบที่สอบกลับ
-  assert.deepEqual(lotRefParse('prod 98881680 วันที่ 1/12/2026', { claimDate: '2026-12-10', prodNos: [] }), { date: '2026-12-01', prodNo: '98881680' });
+  assert.deepEqual(lotRefParse('prod 98881680 วันที่ 1/12/2026', { claimDate: '2026-12-10', prodNos: [] }), { date: '2026-12-01', prodNo: '98881680', yearGuessed: false });
   // เลขเปล่า (invoice?) ไม่ตรงใบ → ไม่เดาเป็นเลขใบ
   assert.equal(lotRefParse('INV 55512345', { claimDate: '2026-12-10', prodNos: ['0124061840'] }).prodNo, null);
   // เลขใบตรงแต่ไม่มีวัน → ⚠️ ยืนยันไม่ได้
@@ -638,8 +638,17 @@ test('🎯 lot_ref: แกะวัน+เลขใบได้ · เลขเ�
   assert.equal(lotRefParse('1/12 - 3/12', { claimDate: '2026-12-10' }).date, null);
   // วันหลังวันเคลม → ไม่ใช้
   assert.equal(lotRefParse('20/12/2026', { claimDate: '2026-12-10' }).date, null);
-  // ไม่มีปี แล้วตกหลังวันเคลม (เคลม ม.ค. อ้าง 28/12) → ไม่เดาปีก่อน = ไม่ใช้ (กฎเดียวกับ dayFromText)
-  assert.equal(lotRefParse('28/12', { claimDate: '2027-01-05' }).date, null);
+  // ไม่มีปี แล้วตกหลังวันเคลม (เคลม ม.ค. อ้าง 28/12) → เดาปีก่อน (17/12 คำสั่ง user) + ป้ายบอก
+  assert.deepEqual(lotRefParse('28/12', { claimDate: '2027-01-05' }), { date: '2026-12-28', prodNo: null, yearGuessed: true });
+  const g = claimLotMatch({ claim_date: '2027-01-05', lot_ref: '0124061840 28/12' }, { d: '2026-12-28', prodNos: ['0124061840'] });
+  assert.equal(g.rank, 0); assert.match(g.tag, /เดาเป็นปีก่อนวันเคลม/);
+  // เขียนปีมาเอง แล้วตกหลังวันเคลม → ไม่ดัดปี = ไม่ใช้
+  assert.equal(lotRefParse('28/12/2027', { claimDate: '2027-01-05' }).date, null);
+  assert.equal(lotRefParse('28/12/27', { claimDate: '2027-01-05' }).date, null);
+  // ไม่มีปี + อยู่ก่อนวันเคลมอยู่แล้ว → ปีเดียวกับวันเคลม ไม่ติดป้ายเดา
+  assert.deepEqual(lotRefParse('3/1', { claimDate: '2027-01-05' }), { date: '2027-01-03', prodNo: null, yearGuessed: false });
+  // 29/2 ไม่มีในปีก่อน → ไม่ใช้
+  assert.equal(lotRefParse('29/2', { claimDate: '2028-01-10' }).date, null);       // 2028-02-29 หลังวันเคลม · 2027 ไม่มี 29/2
   // ช่องเฉพาะชนะ lot_ref
   const b = claimLotMatch(C('0124061840 1/12', { prod_date: '2026-11-20' }), ctx);
   assert.equal(b.rank, 3); assert.match(b.tag, /2026-11-20/);
