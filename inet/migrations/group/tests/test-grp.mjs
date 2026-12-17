@@ -700,6 +700,64 @@ await db.exec(`insert into public.org_nodes values
   await db.exec(`update public.org_nodes set code = null where id in ('${TSG}', '${AMF}', '${TSAT}', '${P4}')`);
 }
 
+// ── ขั้น E8 (20261222a): ลง Cost Center ใต้ 18 โรงงาน (ทะเบียน cost_centers) จากไฟล์บัญชีในรีโป ──
+{
+  const TSG = 'a0000000-0000-4000-8000-000000000001';
+  const AMF = 'a0000000-0000-4000-8000-000000002000';
+  const TSAT = 'a0000000-0000-4000-8000-000000002100';
+  const E8 = '20261222a_grp_cost_centers_seed_main.sql';
+  const E8RB = '20261222_grp_cost_centers_seed.rollback_main.sql';
+  const block = (s) => s.match(/\$cc\$\n([\s\S]*?)\n\$cc\$/)[1];
+  ok(block(readFileSync(join(dir, E8), 'utf8')) === block(readFileSync(join(dir, '../../../supabase/migrations/20261103_cost_centers_sap_2027_main.sql'), 'utf8')),
+     'E8: รายการรหัสตรงกับไฟล์บัญชี 20261103 ทุกบรรทัด');
+  await db.exec(`update public.org_nodes set code = 'TSG' where id = '${TSG}'; update public.org_nodes set code = '2000' where id = '${AMF}';
+    update public.org_nodes set code = '2100' where id = '${TSAT}'; update public.org_nodes set code = '2140' where id = '${P4}';
+    create table if not exists public.cost_centers (code text primary key, name text not null default '', section text, note text,
+      sort_order integer not null default 100, is_active boolean not null default true, company text, plant_code text, level smallint);
+    create table public.e8_lines (id serial primary key, cost_center text);
+    create table public.e8_kpi (id serial primary key, scope_kind text, scope_value text);
+    create table public.e8_resp (id serial primary key, resp_cost_centers text[]);
+    insert into public.cost_centers (code, name, company, plant_code) values ('2140661101', 'ชื่อที่แอดมินแก้', 'TSAT', '2140');`);
+  // ไฟล์ล้มกลางทรานแซกชัน → psql จริงตัดการเชื่อมต่อ · PGlite ใช้ session เดิม ⇒ ต้อง rollback เอง
+  const fail = (sql) => db.exec(sql).then(() => null, async (e) => { await db.exec('rollback'); return e.message; });
+  const cc = async (w = 'true') => Number((await q(`select count(*) n from public.cost_centers where ${w}`))[0].n);
+  ok(String(await fail(load(E8, 'thai_summit_esm'))).includes('ยังไม่มีโหนดโรงงาน') && await cc() === 1,
+     'E8: ยังไม่ลงผังชั้นบน (E7) = ปฏิเสธทั้งก้อน ไม่ลงอะไร');
+  await db.exec(load('20261221a_grp_org_upper_seed_main.sql', 'thai_summit_esm'));
+  for (let i = 0; i < 2; i++) await db.exec(load(E8, 'thai_summit_esm'));
+  ok(await cc() === 707, 'E8: ทะเบียนมี 707 รหัส (รัน 2 รอบ)');
+  ok(Number((await q(`select count(distinct c.plant_code) n from public.cost_centers c join public.org_nodes p on p.kind = 'plant' and p.code = c.plant_code`))[0].n) === 18,
+     'E8: ทุกรหัสผูกโหนดโรงงานในผัง ครบ 18 โรงงาน');
+  ok((await q(`select name from public.cost_centers where code = '2140661101'`))[0].name === 'ชื่อที่แอดมินแก้'
+     && Number((await q(`select count(*) n from grp.cost_center_seed`))[0].n) === 706, 'E8: รหัสที่มีอยู่แล้วไม่ทับ และไม่นับเป็นของไฟล์นี้');
+  ok(await cc(`code like '2910%' and plant_code = '2900'`) === 59, 'E8: TSAP รหัส 2910… อยู่ใต้โรงงาน 2900 (ไม่แกะจากรหัส)');
+  ok(await cc(`company <> 'TSAT' and level is not null`) === 0 && await cc(`company = 'TSAT' and substr(code, 5, 1) in ('4', '5', '6') and level is distinct from substr(code, 5, 1)::smallint`) === 1,
+     'E8: level เติมเฉพาะ TSAT ตามหลักที่ 5 (เว้นแถวเดิมที่มีอยู่แล้ว)');
+  ok(await cc(`company = 'TCT' and name = ''`) === 78 && await cc(`not is_active`) === 21, 'E8: TCT ชื่อว่าง 78 · ปิด Dummy + ไลน์เก่า P4 รวม 21');
+  ok(JSON.stringify((await q(`select grp.access_token_hook('{"user_id":"${ids.A}","claims":{"sub":"${ids.A}","role":"authenticated"}}'::jsonb) e`))[0].e.claims.grp.see) === JSON.stringify([P4]),
+     'E8: บัตรคนเดิมไม่เปลี่ยน');
+  ok((await fail(load(E8, 'thai_summit_2'))) !== null, 'E8: รันกับฐาน DR = ถูกปฏิเสธ');
+  ok(String(await fail(load('20261221_grp_org_upper_seed.rollback_main.sql', 'thai_summit_esm'))).includes('20261222'),
+     'E7 rollback: ยังมี Cost Center ของ E8 = ปฏิเสธ ให้ย้อน E8 ก่อน');
+  for (const [sql, label] of [[`insert into public.e8_lines (cost_center) values ('1210662001')`, 'ไลน์'],
+                              [`insert into public.e8_kpi (scope_kind, scope_value) values ('cost_center', '1210662002')`, 'ขอบเขต KPI'],
+                              [`insert into public.e8_resp (resp_cost_centers) values ('{1210662003}')`, 'ผู้รับผิดชอบ CC']]) {
+    await db.exec(sql);
+    ok(String(await fail(load(E8RB, 'thai_summit_esm'))).includes('ยังมีแถวใช้รหัส') && await cc() === 707,
+       `E8 rollback: มี${label}ใช้รหัสชุดนี้ = ปฏิเสธ ไม่ลบอะไร`);
+    await db.exec(`delete from public.e8_lines; delete from public.e8_kpi; delete from public.e8_resp;`);
+  }
+  await db.exec(load(E8RB, 'thai_summit_esm'));
+  ok(await cc() === 1 && (await q(`select to_regclass('grp.cost_center_seed') t`))[0].t === null, 'E8 rollback: ลบเฉพาะ 706 รหัสของไฟล์นี้ รหัสเดิมยังอยู่');
+  await db.exec(load(E8RB, 'thai_summit_esm'));
+  ok(true, 'E8 rollback: รันซ้ำได้');
+  await db.exec(load(E8, 'thai_summit_esm'));
+  ok(await cc() === 707, 'E8: ลงซ้ำหลังย้อนได้');
+  await db.exec(load(E8RB, 'thai_summit_esm'));
+  await db.exec(load('20261221_grp_org_upper_seed.rollback_main.sql', 'thai_summit_esm'));
+  await db.exec(`drop table public.e8_lines, public.e8_kpi, public.e8_resp; delete from public.cost_centers;
+    update public.org_nodes set code = null where id in ('${TSG}', '${AMF}', '${TSAT}', '${P4}')`);
+}
 // ── ขั้น E2 (20261213a): สิทธิ์ของ role ต่อไซต์ (แม่แบบกรุ๊ป → ไซต์ทับรายคีย์) ──
 // สถานะต่อจาก E1: B = super user (P5) · A (role admin) + N = admin ไซต์ P4
 {

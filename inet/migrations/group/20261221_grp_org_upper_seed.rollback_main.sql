@@ -7,6 +7,10 @@ begin
   if current_database() <> 'thai_summit_esm' then
     raise exception 'ไฟล์นี้สำหรับฐาน Main ของ INET (thai_summit_esm) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
+  -- Cost Center ของ E8 ผูกโรงงานด้วย plant_code (ไม่มี FK) ⇒ ต้องย้อน E8 ก่อน ไม่งั้นรหัสค้างโดยไม่มีโรงงาน
+  if to_regclass('grp.cost_center_seed') is not null then
+    raise exception 'ย้อนไม่ได้ — ยังมี Cost Center ของ 20261222a อยู่ ให้รัน 20261222_grp_cost_centers_seed.rollback_main.sql ก่อน';
+  end if;
   create temp table rb_ids on commit drop as
     select id from public.org_nodes
      where id::text ~ '^a0000000-0000-4000-8[123]00-[0-9]{12}$';
