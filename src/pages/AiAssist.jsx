@@ -9,7 +9,7 @@ import { tr, trMissing, enOverlaySize } from '../utils/i18n';
 import { toast } from '../components/Toast';
 import { askConfirm } from '../utils/askConfirm';
 import { UserContext } from '../App';
-import { teamsForUser, canWriteTeam } from '../utils/mtnTeams';
+import { teamsForUser, canWriteTeam, deptNameOf } from '../utils/mtnTeams';
 import { AI_LIMITS, AI_PRIVACY_NOTE, AI_BADGE, translateQueue, enLines, duplicateInput, asList } from '../utils/aiAssist';
 import { MERGE_REGS, planMerge, mergeConfirmText, suggestKeep } from '../utils/labelMerge';
 import { loadMergeData, runMerge, loadMergeLog, undoMerge } from '../lib/labelMerge';
@@ -159,7 +159,7 @@ function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged }) {
     if (data.error) { toast(`${tr('อ่านข้อมูลก่อนรวมไม่ได้ — ยังไม่ได้แก้อะไร')}: ${data.error}`, 'error'); return; }
     const plan = planMerge(regKey, keep, merged, data, canTeam);
     if (plan.blocks.length) { setBlocks(plan.blocks); return; }
-    if (!await askConfirm(mergeConfirmText(tr(REG_LABEL[regKey]), keep, merged, plan))) return;
+    if (!await askConfirm(mergeConfirmText(tr(REG_LABEL[regKey]), keep, merged, plan, { teamName: deptNameOf }))) return;
     const out = await runMerge(regKey, keep, merged, plan, actor);
     const msg = `${tr('ทะเบียน')} ${out.done?.reg || 0} · ${tr('ใบซ่อม')} ${out.done?.orders || 0}${out.done?.maps ? ` · ${tr('สัญญาณเครื่อง')} ${out.done.maps}` : ''}`;
     if (out.ok) { toast(`${tr('รวมป้ายแล้ว')} — ${msg}`, 'success'); setDoneMsg(`✓ ${tr('รวมเป็น')} "${keep}" ${tr('แล้ว')} (${msg})`); }

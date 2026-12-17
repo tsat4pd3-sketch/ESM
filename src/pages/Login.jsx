@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { tr } from '../utils/i18n';
+import PasswordInput from '../components/PasswordInput';
 import tsLogo from '../assets/TS logo transparent.png';   // พื้นโปร่งใส — ใบพิมพ์ยังใช้ TS logo.png (พื้นขาว) เหมือนเดิม
 
 const ThaiSummitLogo = ({ size = 48 }) => (
@@ -135,7 +136,7 @@ export default function Login() {
               letterSpacing: '2px', textTransform: 'uppercase',
               fontFamily: 'var(--font-display)',
             }}>Password</label>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)}
+            <PasswordInput value={password} onChange={e => setPassword(e.target.value)}
               placeholder="••••••••" required autoComplete="current-password" />
           </div>
 
