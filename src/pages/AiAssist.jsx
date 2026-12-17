@@ -14,6 +14,8 @@ import { AI_LIMITS, AI_PRIVACY_NOTE, AI_BADGE, translateQueue, enLines, duplicat
 import { MERGE_REGS, planMerge, mergeConfirmText, suggestKeep } from '../utils/labelMerge';
 import { loadMergeData, runMerge, loadMergeLog, undoMerge } from '../lib/labelMerge';
 import { saveEnOverrides, listEnOverrides } from '../lib/i18nOverrides';
+import { aliasMap, planAliases, dropResolvedGroups } from '../utils/labelAlias';
+import { loadAliases, saveAliases, removeAlias } from '../lib/labelAlias';
 import { aiAssist } from '../lib/aiAssist';
 import { useCanAi } from '../components/AiDraftButton';
 import BusyButton from '../components/BusyButton';
@@ -42,6 +44,9 @@ const REGISTRIES = [
   { key: 'dt_type', label: 'ประเภท Downtime', cols: 'name_th, is_active', pick: r => r.name_th },
 ];
 const REG_LABEL = { ...Object.fromEntries(REGISTRIES.map(r => [r.key, r.label])), mo_classify: 'จัดหมวดใบซ่อมตามที่ AI เดา (/mtn-analysis)' };
+/* ทะเบียนที่ "รวม" = นับรวมเฉพาะในกราฟ (ตาราง label_alias) ไม่เปลี่ยนชื่อจริง — 17/12 user เลือก "รวมเฉพาะในกราฟ"
+   ใบซ่อม/ช่องเลือกคงชื่อเดิม · ทะเบียนอื่นยังรวมแบบเปลี่ยนชื่อ (label_merge_log) เหมือนเดิม */
+const ALIAS_REGS = new Set(['mtn_char']);
 
 const box = { border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, background: 'var(--card-surf)', display: 'grid', gap: 10 };
 const ta = { width: '100%', minHeight: 90, padding: 8, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box', fontFamily: 'inherit' };
@@ -146,7 +151,7 @@ function TranslatePanel() {
 }
 
 /* ── กลุ่มป้ายที่ AI ชี้ 1 กลุ่ม — เลือกป้ายที่เก็บ + ติ๊กป้ายที่จะรวม แล้วกดรวม ── */
-function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged }) {
+function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged, alias = null }) {
   const labels = group.labels;
   const [keep, setKeep] = useState(() => suggestKeep(labels, usage));
   const [pick, setPick] = useState(() => new Set(labels));
@@ -154,8 +159,22 @@ function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged }) {
   const [doneMsg, setDoneMsg] = useState('');
   const merged = labels.filter(l => l !== keep && pick.has(l));
 
+  const runAlias = async () => {
+    const plan = planAliases(keep, merged, alias.map);
+    if (!plan.add.length) { setBlocks(plan.skip.map(x => `${x.label}: ${tr(x.why)}`)); return; }
+    if (!await askConfirm(`${tr('นับรวมในกราฟ/สรุป')}: ${plan.add.join(', ')} → "${plan.main}"\n\n`
+      + tr('ใบแจ้งซ่อมและช่องเลือกตอนแจ้งซ่อมยังใช้ชื่อเดิม ไม่มีอะไรถูกเปลี่ยนชื่อ · ยกเลิกได้จากรายการนับรวมท้ายแท็บ'))) return;
+    const out = await saveAliases(regKey, plan, actor);
+    if (out.ok) {
+      toast(`${tr('นับรวมในกราฟแล้ว')} ${out.added} ${tr('ป้าย')}`, 'success');
+      setDoneMsg(`✓ ${tr('นับรวมกับ')} "${plan.main}" ${tr('ในกราฟแล้ว')} (${out.added} ${tr('ป้าย')})`);
+    } else toast(`${tr('บันทึกการนับรวมไม่ครบ')}: ${out.error || ''}`, 'error');
+    onMerged();
+  };
+
   const run = async () => {
     setBlocks([]);
+    if (alias) return runAlias();
     const data = await loadMergeData(regKey, [keep, ...merged]);
     if (data.error) { toast(`${tr('อ่านข้อมูลก่อนรวมไม่ได้ — ยังไม่ได้แก้อะไร')}: ${data.error}`, 'error'); return; }
     const plan = planMerge(regKey, keep, merged, data, canTeam);
@@ -196,8 +215,10 @@ function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged }) {
       {doneMsg
         ? <div style={{ fontSize: 12, color: 'var(--green)' }}>{doneMsg}</div>
         : <div>
-          <BusyButton size="sm" onClick={run} disabled={!keep || !merged.length} busyLabel={tr('กำลังรวม…')}>
-            {`${tr('รวม')} ${merged.length} ${tr('ป้ายเข้า')} "${keep}"`}
+          <BusyButton size="sm" onClick={run} disabled={!keep || !merged.length || !!alias?.error} busyLabel={tr('กำลังรวม…')}>
+            {alias
+              ? `${tr('นับรวม')} ${merged.length} ${tr('ป้ายกับ')} "${keep}" ${tr('ในกราฟ')}`
+              : `${tr('รวม')} ${merged.length} ${tr('ป้ายเข้า')} "${keep}"`}
           </BusyButton>
         </div>}
       {blocks.length > 0 && (
@@ -206,6 +227,40 @@ function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged }) {
           <div style={{ color: 'var(--muted)' }}>{tr('ยังไม่ได้แก้อะไร')}</div>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ── ป้ายที่นับรวมเฉพาะในกราฟ (label_alias) — ยกเลิกได้ทีละคู่ ── */
+function AliasList({ alias, actor, onChanged }) {
+  if (alias.error) {
+    return (
+      <div style={{ fontSize: 12, color: 'var(--amber)' }}>
+        ⚠ {tr('ยังอ่านตารางนับรวมในกราฟไม่ได้ (ต้องลง migration label_alias ก่อน) — ปุ่มนับรวมใช้ไม่ได้ กราฟนับเหมือนเดิม')}: {alias.error}
+      </div>
+    );
+  }
+  if (!alias.rows.length) return null;
+  const drop = async (r) => {
+    if (!await askConfirm(`${tr('ยกเลิกการนับรวม')} "${r.alias}" → "${r.main}"\n\n${tr('กราฟ/สรุปจะกลับไปนับแยกเหมือนเดิม ใบแจ้งซ่อมไม่ถูกแตะ')}`)) return;
+    const out = await removeAlias(r.id, actor);
+    if (out.ok) toast(tr('ยกเลิกการนับรวมแล้ว'), 'success');
+    else toast(`${tr('ยกเลิกไม่สำเร็จ')}: ${out.error}`, 'error');
+    onChanged();
+  };
+  return (
+    <div style={{ display: 'grid', gap: 4 }}>
+      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text2)' }}>
+        {tr('ป้ายที่นับรวมในกราฟ')} ({alias.rows.length}) — {tr('ใบแจ้งซ่อมยังแสดงชื่อเดิมที่คนแจ้งเลือก')}
+      </div>
+      {alias.rows.map(r => (
+        <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, padding: '4px 0', borderTop: '1px solid var(--border)' }}>
+          <span style={{ color: 'var(--muted)' }}>{fmtDateTime(r.created_at)}</span>
+          <span>{r.alias}</span> → <b>{r.main}</b>
+          <span style={{ color: 'var(--muted)' }}>{r.by_name || ''}</span>
+          <span style={{ marginLeft: 'auto' }}><BusyButton size="sm" onClick={() => drop(r)} busyLabel={tr('กำลังยกเลิก…')}>{tr('ยกเลิก')}</BusyButton></span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -258,6 +313,8 @@ function DuplicatesPanel() {
   const [broad, setBroad] = useState([]);       // ป้ายกว้างที่ AI จับคู่กับป้ายชัด → พิจารณาแยกเป็นหัวข้อย่อย (ไม่ให้รวม)
   const [err, setErr] = useState('');
   const [ver, setVer] = useState(0);
+  const aliasMode = ALIAS_REGS.has(reg.key);
+  const [alias, setAlias] = useState({ rows: [], error: null, map: new Map() });   // นับรวมในกราฟ (เฉพาะ ALIAS_REGS)
 
   const userTeams = useMemo(() => teamsForUser(mtnTeams, sections), [mtnTeams, sections]);
   const canTeam = useCallback(t => canWriteTeam(userTeams, t, { role, allUnits }).ok, [userTeams, role, allUnits]);
@@ -278,11 +335,19 @@ function DuplicatesPanel() {
     return () => { alive = false; };
   }, [reg, ver]);
   useEffect(() => { setGroups(null); setBroad([]); }, [reg]);
+  useEffect(() => {
+    if (!aliasMode) return undefined;
+    let alive = true;
+    loadAliases(reg.key).then(r => { if (alive) setAlias({ ...r, map: aliasMap(r.rows) }); });
+    return () => { alive = false; };
+  }, [reg, ver, aliasMode]);
+  // กลุ่มที่นับรวมกันในกราฟหมดแล้ว = ไม่ต้องให้ AI ชี้ซ้ำ
+  const skipResolved = r => (aliasMode && r.ok ? { ...r, result: dropResolvedGroups(asList(r.result), alias.map) } : r);
 
   const run = async () => {
     if (!labels?.length) return;
     setErr('');
-    const r = await aiAssist('duplicates', { labels });
+    const r = skipResolved(await aiAssist('duplicates', { labels }));
     if (!r.ok) { setErr(r.error); return; }
     const found = asList(r.result).filter(g => Array.isArray(g?.labels) && g.labels.length >= 2);
     if (!reg.splitBroad) { setGroups(found); setBroad([]); return; }
@@ -305,7 +370,8 @@ function DuplicatesPanel() {
         </BusyButton>
         <InfoMore label={tr('ส่งอะไรออกไป')}>{tr(AI_PRIVACY_NOTE)}<br />{tr('ที่ส่ง')}: {tr('ชื่อป้ายในทะเบียนที่เลือกเท่านั้น')}</InfoMore>
         <InfoMore label={tr('รวมป้ายแล้วเกิดอะไรขึ้น')}>
-          {tr('ลักษณะ/กลุ่มปัญหา: เปลี่ยนชื่อในทะเบียน + ใบแจ้งซ่อมเก่าที่ใช้ชื่อเดิมเปลี่ยนตาม (พาเรโตรวมเป็นแท่งเดียว) · แถวที่ซ้ำเป๊ะกับป้ายที่เก็บถูกปิดใช้')}
+          {tr('ลักษณะปัญหา: นับรวมเฉพาะในกราฟ/สรุป (พาเรโตรวมเป็นแท่งเดียว) · ใบแจ้งซ่อม ทะเบียน และช่องเลือกตอนแจ้งซ่อมยังใช้ชื่อเดิม · ยกเลิกได้จากรายการท้ายแท็บ')}
+          <br />{tr('กลุ่มปัญหา: เปลี่ยนชื่อในทะเบียน + ใบแจ้งซ่อมเก่าที่ใช้ชื่อเดิมเปลี่ยนตาม (พาเรโตรวมเป็นแท่งเดียว) · แถวที่ซ้ำเป๊ะกับป้ายที่เก็บถูกปิดใช้')}
           <br />{tr('ประเภท Downtime: แถวที่รวมถูกเปลี่ยนชื่อ + ปิดใช้ (ไม่แตะรายการ downtime เดิม — ประวัติยังใช้ค่าตั้งของแถวเดิม) · สัญญาณเครื่องที่ผูกไว้ย้ายไปป้ายที่เก็บ')}
           <br />{tr('ทุกครั้งจดไว้ในประวัติท้ายแท็บนี้ — กดย้อนได้')}
         </InfoMore>
@@ -320,7 +386,7 @@ function DuplicatesPanel() {
           </div>
           {groups.map(g => (
             <MergeGroup key={`${regKey}:${g.labels.join('|')}`} regKey={regKey} group={g} usage={usage}
-              canTeam={canTeam} actor={actor} onMerged={reload} />
+              canTeam={canTeam} actor={actor} onMerged={reload} alias={aliasMode ? alias : null} />
           ))}
         </>)}
       {groups && broad.length > 0 && (
@@ -339,6 +405,7 @@ function DuplicatesPanel() {
         </div>
       )}
       <MergeHistory version={ver} actor={actor} onUndone={reload} />
+      {aliasMode && <AliasList alias={alias} actor={actor} onChanged={reload} />}
     </div>
   );
 }

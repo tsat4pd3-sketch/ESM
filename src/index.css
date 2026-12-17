@@ -1340,6 +1340,16 @@ body.esm-tv-shell .tv-hide { display: none !important; }
 .pw-toggle:disabled { opacity: 0.45; cursor: default; }
 @media (hover: hover) and (pointer: fine) { .pw-toggle:not(:disabled):hover { color: var(--text); background: var(--bg3); } }
 @media (pointer: coarse) { .pw-toggle { width: 40px; height: 40px; right: 2px; } }
+/* ↩️ ปุ่ม "เลิกทำ" ใน toast (toast.undo · UI §6.61) — toast พื้นเข้มตายตัวทุกธีม ⇒ สีปุ่มมาจาก COLORS ใน Toast.jsx */
+.toast-undo { flex-shrink: 0; background: transparent; border: 1px solid; border-radius: 999px;
+  padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .toast-undo:hover { background: rgba(77,159,255,.16); } }
+@media (pointer: coarse) { .toast-undo { padding: 9px 14px; } }
+/* ↕️ ปุ่มเลื่อนลำดับ ↑↓ (<ReorderButtons> · UI §6.62) — กล่องมาจาก .icon-btn (30×30 เท่าปุ่มลบ) · ตรงนี้แค่จัดคู่ */
+.reorder-btns { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.reorder-btn:disabled { opacity: .3; }
+/* แถบปุ่มท้ายแถว (↑↓ ✏️ 🗑) — เรียงกลางแนวตั้ง ช่องว่างเท่ากัน ไม่ชนกัน */
+.row-actions { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
 .pg-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; display: inline-block; }
 .pg-menu { position: absolute; top: calc(100% + 6px); z-index: 60; min-width: 220px; padding: 6px;
   background: var(--card); border: 1px solid var(--border2); border-radius: var(--r-lg); box-shadow: var(--shadow-md); }

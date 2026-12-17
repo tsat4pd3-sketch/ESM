@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DASH_CARDS, newCard, cardError, defKeysNeeded, needsData, needsTasks, rowsForCard,
-  statusCounts, openByStep, openByPerson, oldestOpen, leadTime, fmtHours, trendBuckets, byField, fieldValues,
+  statusCounts, openByStep, openByPerson, oldestOpen, leadTime, fmtHours, trendBuckets, byField, fieldValues, pickDash,
 } from '../wfDash.js';
 
 /* เวลาไทย 2026-12-01 10:00 = 03:00Z */
@@ -128,4 +128,13 @@ test('byField: เรียงตามแบบฟอร์ม · ไม่ก�
   assert.equal(byField(rows, null, RANGE), null);
   const yn = byField([R({ id: 1, data: { ok: 'yes' } })], { key: 'ok', type: 'yesno' }, RANGE);
   assert.deepEqual(yn.items.map(x => [x.label, x.n]), [['ใช่', 1], ['ไม่ใช่', 0]]);
+});
+
+test('pickDash: ไม่มี ?dash = หน้ารายการ (null) · แท็บเซนเซอร์เปิดอันแรก · ?dash ไม่พบ = null', () => {
+  const rows = [{ id: 'a' }, { id: 'b' }];
+  assert.equal(pickDash(rows, ''), null);
+  assert.equal(pickDash(rows, '', { autoFirst: true }).id, 'a');
+  assert.equal(pickDash(rows, 'b').id, 'b');
+  assert.equal(pickDash(rows, 'x', { autoFirst: true }), null);
+  assert.equal(pickDash([], '', { autoFirst: true }), null);
 });

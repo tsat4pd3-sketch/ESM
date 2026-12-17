@@ -10,7 +10,7 @@
    · 🌡️ 07/12 การ์ด Machine Parameter อ่าน DR `sensor_readings` (รายนาที 7 วัน) / `sensor_daily` · สูตร `utils/wfDashSensor.js`
      โหลดเต็มครั้งแรก แล้วดึง "เฉพาะแถวใหม่" ทุก RATE.METER (กัน egress — ห้ามโหลดทั้งหน้าต่างซ้ำทุกนาที)
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -38,7 +38,7 @@ import { scaleOf } from '../utils/timeRange';
 import {
   DASH_CARDS, cardMeta, CARD_WIDTHS, OPEN_STATUSES, newCard, dashFieldsOf, cardError, defKeysNeeded, needsData, needsTasks,
   rowsForCard, statusCounts, openByStep, openByPerson, oldestOpen, leadTime, fmtHours, trendBuckets, byField,
-  needsProd, needsDowntime, isProdCard, isSensorCard,
+  needsProd, needsDowntime, isProdCard, isSensorCard, pickDash,
 } from '../utils/wfDash';
 import { tr, dateLocale } from '../utils/i18n';
 import ParetoChart from './ParetoChart';
@@ -47,7 +47,7 @@ import { useProductionLinesState } from '../utils/useProductionLines';
 import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import { oeeByLine, dtPareto, fmtMin, DT_CATS, inCardLines } from '../utils/wfDashProd';
 import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, CALC_OPS, sourceOf, chartsFor, normalizeCustom,
-  customAggregate, customParetoRows, fmtCustom, needsCustomDefects, needsCustomKpi, customSensorKinds, calcMeasuresOf, calcText,
+  customAggregate, fmtCustom, CUSTOM_SORTS, CUSTOM_BETTER, SERIES_MAX, dim2Options, measure2Options, targetLevel, needsCustomDefects, needsCustomKpi, customSensorKinds, calcMeasuresOf, calcText,
   drillTable, isProdSrc } from '../utils/wfDashCustom';
 import Modal from './Modal';
 import { ALL } from '../utils/filterLabels';
@@ -55,12 +55,21 @@ import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, SENSOR_CHARTS, sensorPlan, sensorSe
 import { mergeKinds, kindOf, SENSOR_KEEP_DAYS } from '../utils/integrationKinds';
 import { usePolling } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
+import CustomViz, { SensorGauge } from './WfDashCustomViz';
+import { PAGE_SHIFTS, isPageShift, applyPageFilter, cardFollowsPage, crossApplies, keepOfSel, applySelToProd, drillNext, drillView, selOf,
+  selStillThere, extraOfPath } from '../utils/wfDashFilter';
+import usePageScope from '../utils/usePageScope';
+import useOrgScope from '../utils/useOrgScope';
+import { exportCardExcel, exportPng, printDashboard } from '../lib/wfDashExport';
 
 const DT = 'application/x-wf-dash-card';   // ชนิดข้อมูลที่ลาก — กันของจากที่อื่นตกลงผืนงาน
 const DASH_COLS = 'id, name, description, cards, share_roles, share_sections, created_by, created_by_name, updated_at';
 const INST_COLS = 'id, def_id, version_id, doc_no, title, status, current_step, created_at, updated_at, closed_at';
 const EMPTY_DRAFT = { id: null, name: '', description: '', cards: [], share_roles: [], share_sections: [] };
 const bkkStart = (d) => `${d}T00:00:00+07:00`;
+/* 🔁 15/12 เฟส A — รีเฟรชอัตโนมัติ (จอ TV) · `?auto=<นาที>` แชร์ลิงก์จอได้ · ค่าเวลาจากทะเบียนกลาง RATE (ห้ามตั้งถี่กว่านี้ — egress)
+   usePolling หยุดเองตอนแท็บถูกซ่อน */
+const AUTO_REFRESH = [RATE.BOARD, RATE.ANALYTIC, RATE.BACKUP, RATE.SLOW].map(ms => ({ min: String(Math.round(ms / 60000)), ms }));
 
 /* ── ข้อมูลของการ์ด (ใบงาน + ใบ + งานค้าง) ─────────────────────────────────────────────────── */
 function useDashData(cards, from, to, reload) {
@@ -283,6 +292,7 @@ const pct = (v) => (v == null ? '—' : `${v}%`);
 const row = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12.5, padding: '5px 0', borderTop: '1px solid var(--border)' };
 const big = { fontSize: 26, fontWeight: 800, color: 'var(--text)', lineHeight: 1.1 };
 const muted = { fontSize: 11.5, color: 'var(--muted)' };
+const chip = { fontSize: 12, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', whiteSpace: 'nowrap' };
 
 function ListRows({ items, empty, unit = 'ใบ' }) {
   if (!items.length) return <div style={{ ...muted, padding: '8px 0' }}>{tr(empty)}</div>;
@@ -471,110 +481,153 @@ function customData(c, ctx) {
   };
 }
 const mLabel = (k) => tr(CUSTOM_MEASURES[k]?.label || k);
-/** แถวที่ถูกกดบนกราฟ — recharts 3 ส่ง activeIndex/activeLabel (ไม่มี activePayload แบบ v2) */
-const chartRowOf = (s, rows) => {
-  const i = Number(s?.activeIndex);
-  if (Number.isInteger(i) && rows[i]) return rows[i];
-  return s?.activeLabel != null ? rows.find(x => x.label === s.activeLabel) || null : null;
-};
+const fmtOfMeasure = (meas, u) => (v) => (meas === 'dt_min' ? (v == null ? '—' : fmtMin(v)) : meas === 'wf_lead' ? fmtHours(v) : fmtCustom(v, u === '%' ? '%' : u));
+const pathText = (path) => path.map(lv => `${tr(CUSTOM_DIMS[lv.dim]?.label || lv.dim)}: ${lv.label}`).join(' › ');
+/* 🔽 15/12 เฟส A — กดแท่ง/จุด/ชิ้น/แถว = "เลือก" (กรองการ์ดอื่นทั้งหน้า · กดซ้ำ = ยกเลิก) แล้วแถบใต้กราฟให้เลือกต่อ:
+   เจาะลงชั้นถัดไป (ส่วนงาน → ไลน์ → เครื่อง · ปี → เดือน → วัน) หรือ ดูรายการข้างใน (ของเดิม)
+   ชั้นที่เจาะอยู่ = ของผู้ดูคนนี้เท่านั้น (ไม่บันทึกลงผัง) · ในตัวจัดหน้ากดแล้ว = เลือกการ์ด (ไม่เลือกแท่ง) */
 function CustomBody({ c, ctx }) {
-  const [pick, setPick] = useState(null);   // { key, label }
-  const data = customData(c, ctx);
-  const r = customAggregate(c, data);
-  const dim = CUSTOM_DIMS[c.dim];
-  if (r.notes.timeUnsupported) return <div style={{ ...muted, padding: '8px 0' }}>{tr('แท่งละชั่วโมงไม่รองรับ — เลือกแท่งละวันขึ้นไป')}</div>;
-  const isCalc = c.measure === 'calc';
-  const unit = isCalc ? (c.calc?.unit || '') : tr(r.unit || '');
-  const fmtOf = (meas, u) => (v) => (meas === 'dt_min' ? (v == null ? '—' : fmtMin(v)) : meas === 'wf_lead' ? fmtHours(v) : fmtCustom(v, u === '%' ? '%' : u));
-  const fmt = fmtOf(c.measure, unit);
-  const title = isCalc ? (c.calc?.label || calcText(c, mLabel)) : mLabel(c.measure);
+  const [pick, setPick] = useState(null);   // ดูรายการ { key, label }
+  const [path, setPath] = useState([]);     // ชั้นที่เจาะลง [{ dim, key, label, scale? }]
   const drillOk = !ctx.noDrill;
-  const open = (row) => { if (drillOk && row && row.key != null && (row.n > 0 || row.items?.length)) setPick({ key: row.key, label: row.label }); };
-  const tl = (x) => ((x.vague || ['shift', 'dt_cat', 'wf_status', 'kpi_status'].includes(c.dim)) ? tr(x.label) : x.label);   // ป้ายคงที่แปลได้ · ข้อมูลจริง (ชื่อไลน์/เครื่อง) ไม่แปล
+  const view = drillView(c, drillOk ? path : [], { from: ctx.from, to: ctx.to, scale: ctx.scale });
+  const e = view.card;   // การ์ดของชั้นที่เห็นอยู่ (มิติ/รูปกราฟอาจต่างจากผัง)
+  const data = { ...customData(e, { ...ctx, from: view.from, to: view.to, scale: view.scale }), keep: [...(ctx.keep || []), ...view.keep] };
+  const r = customAggregate(e, data);
+  const selKey = ctx.sel && ctx.sel.cardId === c.id ? ctx.sel.key : null;
+  const rowKeys = r.rows.map(x => x.key).join('\u0001');
+  /* แท่งที่เลือกหายไป (ช่วง/ตัวกรองหน้าเปลี่ยน) = ปลดตัวเลือก — ไม่งั้นการ์ดอื่นกรองด้วยกลุ่มที่มองไม่เห็นแล้ว */
+  useEffect(() => {
+    if (selKey != null && !selStillThere(ctx.sel, r.rows)) ctx.setSel?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ดูแค่ชุด key ของแท่ง
+  }, [selKey, rowKeys]);
+  /* ชั้นที่เจาะใช้ต่อไม่ได้แล้ว (ผังเปลี่ยน) = drillView ตัดให้เอง · ทุกที่ set จาก view.path จึงไม่ต้อง sync state */
+
+  const dim = CUSTOM_DIMS[e.dim];
+  if (r.notes.timeUnsupported) return <div style={{ ...muted, padding: '8px 0' }}>{tr('แท่งละชั่วโมงไม่รองรับ — เลือกแท่งละวันขึ้นไป')}</div>;
+  const isCalc = e.measure === 'calc';
+  const unit = isCalc ? (e.calc?.unit || '') : tr(r.unit || '');
+  const fmt = fmtOfMeasure(e.measure, unit);
+  const fmt2 = e.measure2 ? fmtOfMeasure(e.measure2, r.unit2) : null;
+  const title = isCalc ? (e.calc?.label || calcText(e, mLabel)) : mLabel(e.measure);
+  const title2 = e.measure2 && e.chart !== 'pareto' && e.chart !== 'pie' && !r.series ? mLabel(e.measure2) : '';
+  const tl = (x) => ((x.vague || ['shift', 'dt_cat', 'wf_status', 'kpi_status'].includes(e.dim)) ? tr(x.label) : x.label);   // ป้ายคงที่แปลได้ · ข้อมูลจริง (ชื่อไลน์/เครื่อง) ไม่แปล
   const rowsView = r.rows.map(x => ({ ...x, label: tl(x) }));
   const kpiDef = c.src === 'kpi' && c.kpi ? (ctx.kpiDefs || []).find(d => d.id === c.kpi) : null;
+  const target = e.target === '' || e.target == null ? null : Number(e.target);
+  const yMin = e.yMin === '' || e.yMin == null ? null : Number(e.yMin);
+  const next = drillOk ? drillNext(e, e.dim, view.scale) : null;
+  const onPick = drillOk && e.chart !== 'kpi' && e.chart !== 'gauge' ? (row) => {
+    if (!row || row.key == null || !(row.n > 0 || row.items?.length)) return;
+    if (selKey === row.key) { ctx.setSel?.(null); return; }
+    const s = selOf(e, row, view.scale, extraOfPath(view.path));
+    ctx.setSel?.({ ...s, label: view.path.length ? `${pathText(view.path)} › ${row.label}` : row.label, cardTitle: c.title || title });
+  } : undefined;
+  const drillDown = () => {
+    const row = r.rows.find(x => x.key === selKey);
+    if (!row || !next) return;
+    setPath([...view.path, { dim: e.dim, key: row.key, label: tl(row), scale: e.dim === 'time' ? view.scale : undefined }]);
+    ctx.setSel?.(null);
+  };
+  const up = (n) => { setPath(view.path.slice(0, n)); if (selKey != null) ctx.setSel?.(null); };
   const notes = [
-    isCalc ? `${tr('สูตร')}: ${calcText(c, mLabel)} (${tr('คิดหลังรวมกลุ่ม')})` : null,
-    dim?.time && !dim.month ? `${tr('แท่งละ')} 1 ${tr(scaleOf(ctx.scale)?.short || ctx.scale)}` : null,
+    isCalc ? `${tr('สูตร')}: ${calcText(e, mLabel)} (${tr('คิดหลังรวมกลุ่ม')})` : null,
+    dim?.time && !dim.month ? `${tr('แท่งละ')} 1 ${tr(scaleOf(view.scale)?.short || view.scale)}` : null,
     dim?.month ? tr('แท่งละ 1 เดือน (KPI เก็บรายเดือน)') : null,
+    view.from !== ctx.from || view.to !== ctx.to ? `${tr('ช่วงที่เจาะ')} ${view.from} – ${view.to}` : null,
     r.kind === 'ratio' ? tr('ค่าที่บันทึกตอนปิดกะ ถ่วงน้ำหนักตามเวลา/จำนวนผลิต') : null,
-    c.measure === 'dt_min' ? tr('นาทีที่เครื่องหยุดเต็ม (ไม่หักเวลาพัก)') : null,
-    c.measure === 'ng_qty' ? tr('นับของเสีย + ของสงสัย (ยังไม่หักผล QA) — %Q ดูจากแหล่ง "กะผลิต"') : null,
+    e.measure === 'dt_min' || e.measure2 === 'dt_min' ? tr('นาทีที่เครื่องหยุดเต็ม (ไม่หักเวลาพัก)') : null,
+    e.measure === 'ng_qty' || e.measure2 === 'ng_qty' ? tr('นับของเสีย + ของสงสัย (ยังไม่หักผล QA) — %Q ดูจากแหล่ง "กะผลิต"') : null,
     c.src === 'wf' ? tr('นับเฉพาะใบที่คุณมีสิทธิ์เห็น') : null,
-    c.src === 'wf' && ['wf_approved', 'wf_lead'].includes(c.measure) ? tr('นับตามวันที่อนุมัติครบ') : null,
+    c.src === 'wf' && ['wf_approved', 'wf_lead'].includes(e.measure) ? tr('นับตามวันที่อนุมัติครบ') : null,
     c.src === 'sensor' ? tr('ค่ารายวัน (รวมทุกนาทีของวัน ÷ จำนวนนาที)') : null,
     c.src === 'kpi' ? tr('เฉพาะค่าที่กรอกไว้ในใบ KPI — ค่าที่คิดจากสูตร/ระบบ/รวมจากหน่วยลูก ดูที่ Obeya') : null,
-    c.measure === 'kpi_value' && kpiDef ? `${kpiDef.name}${kpiDef.scope_value ? ` · ${kpiDef.scope_value}` : ''} · ${tr('ตัวเลขใหญ่ = เดือนล่าสุดที่มีค่า')}` : null,
+    e.measure === 'kpi_value' && kpiDef ? `${kpiDef.name}${kpiDef.scope_value ? ` · ${kpiDef.scope_value}` : ''} · ${tr('ตัวเลขใหญ่ = เดือนล่าสุดที่มีค่า')}` : null,
     r.notes.kpiNoValue > 0 ? `${tr('KPI ที่ไม่มีค่ากรอกในช่วงนี้')} ${r.notes.kpiNoValue} ${tr('ตัว ไม่อยู่ในการ์ด')}` : null,
     r.notes.notClosed > 0 ? `${tr('กะที่ยังไม่ปิด')} ${r.notes.notClosed} ${tr('กะ ยังไม่นับ')}` : null,
     r.notes.openDt > 0 ? `${tr('ใบที่ยังไม่ปิด')} ${r.notes.openDt} ${tr('ใบ นับถึงตอนโหลด')}` : null,
-    r.notes.vague > 0 ? `${tr('ชี้เป้าไม่ได้ (อื่นๆ/ไม่ระบุ)')} ${r.notes.vague} ${tr('รายการ')}${r.kind === 'sum' ? ` · ${fmt(r.notes.vagueValue)}` : ''}${c.chart === 'pareto' ? ` · ${tr('ไม่อยู่ในพาเรโต')}` : ` · ${tr('อยู่ท้ายลิสต์')}`}` : null,
-    r.hidden > 0 ? `${tr('แสดง')} ${r.rows.length} ${tr('อันดับแรก · ซ่อนอีก')} ${r.hidden} ${tr('รายการ')}` : null,
-    drillOk && c.chart !== 'kpi' && r.rows.length ? tr('กดแท่ง/แถวเพื่อดูรายการข้างใน') : null,
+    r.notes.vague > 0 ? `${tr('ชี้เป้าไม่ได้ (อื่นๆ/ไม่ระบุ)')} ${r.notes.vague} ${tr('รายการ')}${r.kind === 'sum' ? ` · ${fmt(r.notes.vagueValue)}` : ''}${e.chart === 'pareto' ? ` · ${tr('ไม่อยู่ในพาเรโต')}` : e.chart === 'pie' ? ` · ${tr('อยู่ในชิ้น "อื่นๆ"')}` : ` · ${tr('อยู่ท้ายลิสต์')}`}` : null,
+    r.hidden > 0 ? `${tr('แสดง')} ${r.rows.length} ${tr('อันดับแรก · ซ่อนอีก')} ${r.hidden} ${tr('รายการ')}${e.chart === 'pie' ? ` (${tr('รวมอยู่ในชิ้น "อื่นๆ"')})` : ''}` : null,
+    e.chart === 'pie' && rowsView.filter(x => !x.vague && x.value > 0).length > 5 ? tr('วงกลมแสดง 5 ชิ้นแรก ที่เหลือรวมเป็น "อื่นๆ"') : null,
+    r.series?.some(s => s.other) ? `${tr('ชุดย่อยเกิน')} ${SERIES_MAX} ${tr('ชุด — ชุดท้ายๆ รวมเป็น "อื่นๆ"')}` : null,
+    target != null ? `${tr('เส้นประ = เป้า')} ${fmt(target)} (${tr(CUSTOM_BETTER.find(b => b.key === (e.better || 'high'))?.label || '')})` : null,
+    yMin != null && yMin > 0 && ['bar', 'area'].includes(e.chart) ? `${tr('แกนเริ่ม')} ${fmt(yMin)} ${tr('ไม่ใช่ 0 — ความสูงแท่งเทียบสัดส่วนกันไม่ได้')}` : null,
+    ctx.keep?.length ? `${tr('กรองตามการ์ดอื่น')}: ${ctx.sel?.label || ''}` : null,
+    onPick && r.rows.length ? tr('กดแท่ง/แถว = เลือก (กรองการ์ดอื่น) · กดซ้ำ = ยกเลิก') : null,
   ].filter(Boolean);
+  const lv = targetLevel(e, r.total);
   const totalTag = isCalc ? tr('สูตรของยอดรวม') : r.kind === 'sum' ? tr('รวม') : r.kind === 'last' ? tr('เดือนล่าสุด') : tr('รวมทั้งการ์ด');
-  const head = (
-    <div style={big}>{fmt(r.total)} <span style={muted}>{title} · {totalTag}</span></div>
+  const head = e.chart === 'gauge' ? null : (
+    <div style={big}>
+      <span style={{ color: lv ? (lv === 'good' ? 'var(--green)' : 'var(--red)') : undefined }}>{fmt(r.total)}</span>{' '}
+      <span style={muted}>{title} · {totalTag}{target != null ? ` · ${tr('เป้า')} ${fmt(target)}` : ''}{title2 && r.total2 != null ? ` · ${title2} ${fmt2(r.total2)}` : ''}</span>
+    </div>
   );
+  const crumbs = view.path.length > 0 && (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', fontSize: 12, margin: '2px 0 4px' }} data-noexport>
+      <button type="button" className="tbtn" style={chip} onClick={() => up(view.path.length - 1)}>⬆ {tr('ขึ้นชั้น')}</button>
+      <button type="button" className="tbtn" style={chip} onClick={() => up(0)}>{tr('ทั้งหมด')}</button>
+      {view.path.map((lvl, i) => (
+        <span key={i} style={muted}>›{' '}
+          {i < view.path.length - 1
+            ? <button type="button" className="tbtn" style={chip} onClick={() => up(i + 1)}>{lvl.label}</button>
+            : <b style={{ color: 'var(--text)' }}>{tr(CUSTOM_DIMS[lvl.dim]?.label || lvl.dim)}: {lvl.label}</b>}
+        </span>
+      ))}
+    </div>
+  );
+  const crumbText = view.path.length ? `${tr('เจาะลง')}: ${pathText(view.path)}` : '';
   let body = null;
   if (r.total == null && !r.rows.some(x => x.n > 0)) body = <div style={{ ...muted, padding: '8px 0' }}>{tr('ไม่มีข้อมูลในช่วงนี้')}</div>;
-  else if (c.chart === 'bar' || c.chart === 'line') {
-    const many = rowsView.length > 6 && !dim?.time;
-    const Chart = c.chart === 'line' ? LineChart : BarChart;
-    body = (
-      <ResponsiveContainer width="100%" height={many ? 260 : 220}>
-        <Chart data={rowsView} margin={CHART_MARGIN} onClick={(s) => open(chartRowOf(s, rowsView))} style={drillOk ? { cursor: 'pointer' } : undefined}>
-          <CartesianGrid stroke="var(--border)" vertical={false} />
-          <XAxis dataKey="label" tick={axisTick()} interval={dim?.time ? 'preserveStartEnd' : 0} minTickGap={dim?.time ? 8 : 0} tickLine={false}
-            axisLine={{ stroke: 'var(--border2)' }} angle={many ? -35 : 0} textAnchor={many ? 'end' : 'middle'} height={many ? 70 : 30} />
-          <YAxis width="auto" tick={axisTick()} tickLine={false} axisLine={false} tickFormatter={fmtAxis} domain={!isCalc && r.unit === '%' ? [0, 100] : undefined} />
-          <Tooltip {...tooltipProps()} formatter={(v) => [fmt(v), title]} />
-          {c.chart === 'line'
-            ? <Line {...chartAnim()} dataKey="value" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} />
-            : <Bar {...chartAnim()} dataKey="value" fill="var(--accent)" fillOpacity={0.35} stroke="var(--accent)" radius={[3, 3, 0, 0]} maxBarSize={40} />}
-        </Chart>
-      </ResponsiveContainer>
-    );
-  } else if (c.chart === 'pareto') {
-    const pr = customParetoRows({ rows: rowsView });
-    body = pr.length ? <ParetoChart rows={pr} unit={unit} height={280} maxBars={10} showTailToggle={false} onPick={drillOk ? (row) => open(rowsView.find(x => x.key === row.key)) : undefined} />
-      : <div style={{ ...muted, padding: '8px 0' }}>{tr('ไม่มีรายการที่ชี้เป้าได้ในช่วงนี้')}</div>;
-  } else if (c.chart === 'table') {
-    const th = { textAlign: 'right', padding: '4px 6px', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 };
-    const td = { textAlign: 'right', padding: '4px 6px', fontSize: 12.5, borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' };
-    const fa = isCalc ? fmtOf(c.calc?.a, CUSTOM_MEASURES[c.calc?.a]?.unit) : null;
-    const fb = isCalc && c.calc?.b ? fmtOf(c.calc.b, CUSTOM_MEASURES[c.calc.b]?.unit) : null;
-    body = (
-      <div style={{ overflowX: 'auto', marginTop: 8 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr>
-            <th style={{ ...th, textAlign: 'left' }}>{tr(dim?.label || '')}</th>
-            {isCalc && <th style={th}>{mLabel(c.calc?.a)}</th>}
-            {isCalc && <th style={th}>{c.calc?.b ? mLabel(c.calc.b) : tr('ค่าคงที่')}</th>}
-            <th style={th}>{title}</th><th style={th}>{tr(c.src === 'session' ? 'กะ' : 'รายการ')}</th>
-          </tr></thead>
-          <tbody>{rowsView.map(x => (
-            <tr key={x.key || '_'} onClick={() => open(x)} style={drillOk && x.n > 0 ? { cursor: 'pointer' } : undefined}>
-              <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere', color: x.vague ? 'var(--muted)' : undefined }}>{x.label}</td>
-              {isCalc && <td style={td}>{fa(x.a)}</td>}
-              {isCalc && <td style={td}>{fb ? fb(x.b) : fmtCustom(x.b, '')}</td>}
-              <td style={{ ...td, fontWeight: 800 }}>{fmt(x.value)}</td><td style={td}>{x.n}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
-    );
+  else if (e.chart !== 'kpi') {
+    const calcCols = isCalc && !r.series ? {
+      aLabel: mLabel(e.calc?.a), bLabel: e.calc?.b ? mLabel(e.calc.b) : tr('ค่าคงที่'),
+      fa: fmtOfMeasure(e.calc?.a, CUSTOM_MEASURES[e.calc?.a]?.unit), fb: e.calc?.b ? fmtOfMeasure(e.calc.b, CUSTOM_MEASURES[e.calc.b]?.unit) : (v) => fmtCustom(v, ''),
+    } : null;
+    body = <CustomViz c={e} r={r} rows={rowsView} fmt={fmt} fmt2={fmt2} title={title} title2={title2} unit={unit} dimLabel={dim?.label || ''}
+      isCalc={isCalc} calcCols={calcCols} selKey={selKey} onPick={onPick} />;
   }
+  /* แถบคำสั่งของแท่งที่เลือก (ใต้กราฟ) — เจาะลง · ดูรายการ · ยกเลิกเลือก */
+  const selRow = selKey != null ? r.rows.find(x => x.key === selKey) : null;
+  const actions = selRow && (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 6 }} data-noexport>
+      <span style={{ ...muted, color: 'var(--text)', fontWeight: 700 }}>{tl(selRow)}</span>
+      {next && <button type="button" className="tbtn" style={chip} onClick={drillDown}>🔽 {tr('เจาะลง')} → {tr(next.dim === 'time' ? `แท่งละ${scaleOf(next.scale)?.short || next.scale}` : CUSTOM_DIMS[next.dim]?.label || next.dim)}</button>}
+      <button type="button" className="tbtn" style={chip} onClick={() => setPick({ key: selRow.key, label: tl(selRow) })}>🔎 {tr('ดูรายการ')}</button>
+      <button type="button" className="tbtn" style={chip} onClick={() => ctx.setSel?.(null)}>✕ {tr('ยกเลิกเลือก')}</button>
+    </div>
+  );
+  const exportXlsx = async () => {
+    const cols = [tr(dim?.label || 'ทั้งการ์ด')];
+    if (r.series) cols.push(...r.series.map(s => tr(s.label)), `${tr('รวม')} ${title}${unit ? ` (${unit})` : ''}`);
+    else {
+      if (isCalc) cols.push(mLabel(e.calc?.a), e.calc?.b ? mLabel(e.calc.b) : tr('ค่าคงที่'));
+      cols.push(`${title}${unit ? ` (${unit})` : ''}`);
+      if (title2) cols.push(`${title2}${r.unit2 ? ` (${tr(r.unit2)})` : ''}`);
+    }
+    cols.push(tr(c.src === 'session' ? 'กะ' : 'รายการ'));
+    const rows = rowsView.map(x => [x.label, ...(r.series ? [...r.series.map((_, i) => x.s?.[i] ?? null), x.value]
+      : [...(isCalc ? [x.a ?? null, x.b ?? null] : []), x.value, ...(title2 ? [x.value2 ?? null] : [])]), x.n]);
+    const total = [totalTag, ...(r.series ? [...r.series.map(() => null), r.total]
+      : [...(isCalc ? [null, null] : []), r.total, ...(title2 ? [r.total2 ?? null] : [])]), null];
+    try {
+      await exportCardExcel({
+        title: c.title || title,
+        meta: [customScopeLabel(c, ctx), `${tr('ช่วง')} ${view.from} – ${view.to}`, ctx.page?.text, ctx.keep?.length ? `${tr('กรองตามการ์ดอื่น')}: ${ctx.sel?.label}` : null, crumbText, ...notes.filter(n => !n.startsWith(tr('กดแท่ง')))].filter(Boolean),
+        cols, rows, total,
+      });
+    } catch (err) { toast.error(`${tr('ส่งออก Excel ไม่สำเร็จ')}: ${err?.message || err}`); }
+  };
   /* ดูรายการ — กลุ่มที่เลือก (คำนวณจากชุดเดียวกับแท่ง · สูตร = รายการของตัวชี้วัดตัวแรก) */
   let drill = null;
   if (pick) {
     const src = isCalc ? r.partA : r;
     const g = (src?.rows || []).find(x => x.key === pick.key) || r.rows.find(x => x.key === pick.key);
-    const t = drillTable(c, g?.items || [], { nowMs: ctx.prodAt || null, defName: data.defName, statusLabel: (st) => tr(WF_STATUS[st]?.label || st) });
+    const t = drillTable(e, g?.items || [], { nowMs: ctx.prodAt || null, defName: data.defName, statusLabel: (st) => tr(WF_STATUS[st]?.label || st) });
     const val = r.rows.find(x => x.key === pick.key)?.value;
     drill = (
       <Modal title={`${pick.label}`} sub={`${title} = ${fmt(val)} · ${tr(sourceOf(c.src)?.label || '')} · ${t.total} ${tr('รายการ')}`} width={860} closeOnBackdrop onClose={() => setPick(null)}>
-        {isCalc && <div style={{ ...muted, marginBottom: 6 }}>{tr('รายการของตัวชี้วัดตัวแรกในสูตร')} ({mLabel(c.calc?.a)})</div>}
+        {isCalc && <div style={{ ...muted, marginBottom: 6 }}>{tr('รายการของตัวชี้วัดตัวแรกในสูตร')} ({mLabel(e.calc?.a)})</div>}
         {!t.rows.length ? <div style={muted}>{tr('ไม่มีรายการ')}</div> : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -591,9 +644,16 @@ function CustomBody({ c, ctx }) {
   }
   return (
     <div>
+      {crumbs}
       {head}
       {body}
+      {actions}
       {notes.length > 0 && <div style={{ ...muted, marginTop: 6 }}>{notes.join(' · ')}</div>}
+      {ctx.canExport && (r.rows.length > 0 || r.total != null) && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }} data-noexport>
+          <button type="button" className="tbtn" style={chip} onClick={exportXlsx} title={tr('ตัวเลขชุดที่การ์ดนี้แสดงอยู่ (รวมตัวกรอง/ชั้นที่เจาะ)')}>⬇ Excel</button>
+        </div>
+      )}
       {drill}
     </div>
   );
@@ -606,26 +666,6 @@ const dayLbl = (ms) => new Date(ms).toLocaleDateString(dateLocale(), { timeZone:
 /* ระดับเทียบเกณฑ์ — นิ่งทุกสี (ไฟสถานะบนบอร์ด ไม่ใช่ downtime เปิดค้าง · UI §2.1) · ไม่ตั้งเกณฑ์ = ไม่ตัดสิน */
 const LEVEL_COLOR = { ok: 'var(--green)', warn: 'var(--amber)', alarm: 'var(--red)' };
 const LEVEL_TEXT = { ok: 'ในเกณฑ์', warn: 'เตือน', alarm: 'เกินเกณฑ์' };
-/** เกจ 270° (แบบเดียวกับ EnergyLiveBoard) · ไม่รู้สเกล/ไม่มีค่า = วงเทาว่าง ไม่วาดเข็มที่ 0 · ขีดเกณฑ์บนวง */
-function SensorGauge({ value, max, color, unit, marks = [] }) {
-  const R = 46, C = 60, sweep = 270, start = 135;
-  const pt = (deg, r = R) => [C + r * Math.cos((deg * Math.PI) / 180), C + r * Math.sin((deg * Math.PI) / 180)];
-  const arc = (a0, a1) => { const [x0, y0] = pt(a0), [x1, y1] = pt(a1); return `M ${x0} ${y0} A ${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
-  const ratio = value != null && max ? Math.max(0, Math.min(1, value / max)) : null;
-  return (
-    <svg viewBox="0 0 120 120" style={{ width: 120, height: 120 }} role="img" aria-label={`${fmtSensor(value)} ${unit}`}>
-      <path d={arc(start, start + sweep)} stroke="var(--border)" strokeWidth="10" fill="none" strokeLinecap="round" />
-      {ratio != null && ratio > 0 && <path d={arc(start, start + sweep * ratio)} stroke={color} strokeWidth="10" fill="none" strokeLinecap="round" />}
-      {max ? marks.filter(m => m.v != null && m.v > 0 && m.v < max).map(m => {
-        const deg = start + sweep * (m.v / max); const [x0, y0] = pt(deg, R - 8), [x1, y1] = pt(deg, R + 8);
-        return <line key={m.key} x1={x0} y1={y0} x2={x1} y2={y1} stroke={m.color} strokeWidth="2.5" />;
-      }) : null}
-      <text x="60" y="62" textAnchor="middle" fill={color} fontSize="22" fontWeight="800">{fmtSensor(value)}</text>
-      <text x="60" y="80" textAnchor="middle" fill="var(--muted)" fontSize="12">{unit}</text>
-      <text x="60" y="112" textAnchor="middle" fill="var(--muted)" fontSize="11">{tr('สเกล 0–')}{max != null ? fmtSensor(max) : '?'}</text>
-    </svg>
-  );
-}
 function SensorBody({ c, ctx }) {
   const k = kindOf(c.kind, ctx.sensorKinds || []);
   const unit = k?.unit || '';
@@ -712,7 +752,18 @@ function customScopeLabel(c, ctx) {
   return src;
 }
 
-function DashCard({ c, ctx, err, selected, onClick, dragProps }) {
+/* 🔎 15/12 เฟส A — ตัวกรองทั้งหน้า + กรองข้ามการ์ดของการ์ดใบนี้ (ctx ที่การ์ดเห็นจริง) + ป้ายบอกว่าการ์ดไหน "ไม่ขึ้นกับ" ตัวกรอง
+   (ห้ามให้คนอ่านเข้าใจว่าการ์ดใบงาน/เซนเซอร์ถูกกรองตามไลน์ — ไม่มีมิตินั้น) */
+function cardCtx(c, ctx) {
+  const cross = ctx.sel ? crossApplies(c, ctx.sel) : false;
+  if (cross !== true) return { cctx: ctx, cross };
+  if (c.type === 'custom') return { cctx: { ...ctx, keep: keepOfSel(ctx.sel) }, cross };
+  if (isProdCard(c)) return { cctx: { ...ctx, ...applySelToProd(ctx, ctx.sel, ctx.lines) }, cross };
+  return { cctx: ctx, cross: false };
+}
+function DashCard({ c, ctx: ctx0, err, selected, onClick, dragProps }) {
+  const ref = useRef(null);
+  const { cctx: ctx, cross } = cardCtx(c, ctx0);
   const m = cardMeta(c.type);
   const prod = isProdCard(c);
   const sensor = isSensorCard(c);
@@ -721,20 +772,40 @@ function DashCard({ c, ctx, err, selected, onClick, dragProps }) {
     : sensor ? `${sKind ? tr(sKind.label) : (c.kind || '—')} · ${c.points?.length ? c.points.join(', ') : tr('ทุกจุด')}`
     : prod ? lineScopeLabel(c) : c.def ? (ctx.defs.find(d => d.key === c.def)?.name || c.def) : tr('ทุกใบงานที่เห็น');
   const cusErr = c.type === 'custom' ? customLoadErr(c, ctx) : null;
+  const tags = [
+    ctx.page?.active && !cardFollowsPage(c) ? { t: tr('ไม่ขึ้นกับตัวกรองหน้า'), tip: tr('การ์ดนี้ไม่มีไลน์/กะ — ตัวกรองส่วนงาน/ไลน์/กะของหน้าไม่มีผล') } : null,
+    ctx.sel && cross === false ? { t: tr('ไม่ขึ้นกับตัวเลือก'), tip: `${tr('การ์ดนี้ไม่มีมิติ')} "${tr(CUSTOM_DIMS[ctx.sel.dim]?.label || ctx.sel.dim)}" — ${tr('ไม่ถูกกรองตามที่เลือก')}` } : null,
+    ctx.sel && cross === true ? { t: `${tr('กรองตาม')}: ${ctx.sel.label}`, tip: tr('กรองตามแท่งที่เลือกในการ์ดอื่น'), on: true } : null,
+  ].filter(Boolean);
+  const title = c.title || tr(m?.label || '?');
+  const savePng = async (ev) => {
+    ev.stopPropagation();
+    try { await exportPng(ref.current, title, getComputedStyle(ref.current).backgroundColor || getComputedStyle(document.body).backgroundColor); }
+    catch (e) { toast.error(`${tr('บันทึกรูปไม่สำเร็จ')}: ${e?.message || e}`); }
+  };
   const badge = sensor ? (isMinuteWin(c) ? `${tr('ล่าสุด')} ${tr(SENSOR_WINDOWS.find(w => w.key === (c.win || DEFAULT_SENSOR_WIN))?.label || '')}` : tr('ตามช่วงที่เลือก'))
     : m?.range ? tr('ตามช่วงที่เลือก') : tr('ณ ตอนนี้');
   return (
-    <div {...dragProps} onClick={onClick}
+    <div {...dragProps} onClick={onClick} ref={ref}
       style={{ ...card, gridColumn: `span ${c.w || 1}`, minWidth: 0, cursor: onClick ? 'pointer' : 'default',
         border: `1px solid ${err ? 'var(--red)' : selected ? 'var(--accent)' : 'var(--border)'}`, boxShadow: selected ? '0 0 0 1px var(--accent)' : undefined }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 800, fontSize: 14 }}>{m?.icon} {c.title || tr(m?.label || '?')}</div>
+          <div style={{ fontWeight: 800, fontSize: 14 }}>{m?.icon} {title}</div>
           <div style={muted}>{defName}</div>
+          {tags.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
+              {tags.map(x => <span key={x.t} title={x.tip} style={{ fontSize: 11, fontWeight: 700, padding: '1px 7px', borderRadius: 999, overflowWrap: 'anywhere',
+                color: x.on ? 'var(--accent)' : 'var(--muted)', border: `1px ${x.on ? 'solid' : 'dashed'} ${x.on ? 'var(--accent)' : 'var(--border2)'}` }}>{x.t}</span>)}
+            </div>
+          )}
         </div>
-        <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', color: 'var(--muted)', border: '1px solid var(--border2)' }}>
-          {badge}
-        </span>
+        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap', color: 'var(--muted)', border: '1px solid var(--border2)' }}>
+            {badge}
+          </span>
+          {ctx.canExport && <button type="button" className="tbtn" style={chip} onClick={savePng} title={tr('บันทึกการ์ดนี้เป็นรูป PNG')} aria-label={tr('บันทึกเป็นรูป')} data-noexport>🖼</button>}
+        </div>
       </div>
       {err ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr(err)}</div>
         : sensor && ctx.sensorErr ? <div style={{ fontSize: 12.5, color: 'var(--red)', fontWeight: 700 }}>⚠️ {tr('โหลดค่าเซนเซอร์ไม่ได้ — ตัวเลขยังเชื่อไม่ได้')}: {String(ctx.sensorErr)}</div>
@@ -941,10 +1012,77 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                     )}
                     <div style={label}>{tr('④ รูปแบบกราฟ')}</div>
                     <Segmented value={cur.chart} onChange={(v) => setC({ chart: v })} options={CUSTOM_CHARTS.filter(x => charts.includes(x.key)).map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('รูปแบบกราฟ')} />
-                    {(cur.chart === 'bar' || cur.chart === 'table') && !CUSTOM_DIMS[cur.dim]?.time && (
+                    {['bar', 'table', 'pie', 'scatter'].includes(cur.chart) && !CUSTOM_DIMS[cur.dim]?.time && (
                       <>
                         <div style={label}>{tr('แสดงกี่อันดับ')}</div>
                         <Segmented value={String(cur.topN ?? 10)} onChange={(v) => setC({ topN: Number(v) })} options={CUSTOM_TOPN.map(n => ({ value: String(n), label: n ? `${n}` : tr('ทั้งหมด') }))} label={tr('แสดงกี่อันดับ')} />
+                      </>
+                    )}
+                    {/* 🧩 15/12 เฟส A — มิติที่สอง / ตัวชี้วัดที่สอง / เรียง / เป้า / แกน / ป้ายค่า (ไม่เลือก = การ์ดเดิมเป๊ะ) */}
+                    {(dim2Options(cur).length > 0 || cur.dim2) && (
+                      <>
+                        <div style={label}>{tr('⑤ แบ่งย่อยตาม (มิติที่สอง)')}</div>
+                        <select value={cur.dim2 || ''} onChange={e => setC({ dim2: e.target.value })} style={inp} aria-label={tr('มิติที่สอง')}>
+                          <option value="">{tr('— ไม่แบ่งย่อย —')}</option>
+                          {dim2Options({ ...cur, dim2: '' }).map(k => <option key={k} value={k}>{tr(CUSTOM_DIMS[k].label)}</option>)}
+                        </select>
+                        {cur.dim2 && cur.chart === 'bar' && CUSTOM_MEASURES[cur.measure]?.kind === 'sum' && (
+                          <div style={{ marginTop: 6 }}>
+                            <Segmented value={cur.stack === 'group' ? 'group' : 'stack'} onChange={(v) => setC({ stack: v })} label={tr('แท่งย่อย')}
+                              options={[{ value: 'stack', label: tr('ซ้อนกัน') }, { value: 'group', label: tr('วางคู่กัน') }]} />
+                          </div>
+                        )}
+                        {cur.dim2 && CUSTOM_MEASURES[cur.measure]?.kind !== 'sum' && cur.chart === 'bar' && <div style={{ ...muted, marginTop: 3 }}>{tr('ตัวชี้วัดแบบสัดส่วน (เช่น OEE) วางคู่กันเสมอ — ซ้อนกันแล้วบวกกันไม่ได้')}</div>}
+                      </>
+                    )}
+                    {(measure2Options(cur).length > 0 || cur.measure2) && (
+                      <>
+                        <div style={label}>{tr('⑥ ตัวชี้วัดที่สอง (กราฟใบที่สองแกนเวลา/กลุ่มเดียวกัน)')}</div>
+                        <select value={cur.measure2 || ''} onChange={e => setC({ measure2: e.target.value })} style={inp} aria-label={tr('ตัวชี้วัดที่สอง')}>
+                          <option value="">{tr('— ไม่มี —')}</option>
+                          {measure2Options({ ...cur, measure2: '' }).map(k => <option key={k} value={k}>{tr(CUSTOM_MEASURES[k].label)}</option>)}
+                        </select>
+                        {cur.measure2 && <div style={{ ...muted, marginTop: 3 }}>{tr('วาดเป็นกราฟเล็ก 2 ใบซ้อนแกนเดียวกัน (ไม่ใช้แกนตั้ง 2 ข้าง) · เลือก "กระจาย" = ดูความสัมพันธ์ของ 2 ตัวชี้วัด')}</div>}
+                      </>
+                    )}
+                    {['bar', 'table', 'pie', 'scatter'].includes(cur.chart) && !CUSTOM_DIMS[cur.dim]?.time && (
+                      <>
+                        <div style={label}>{tr('เรียงลำดับ')}</div>
+                        <Segmented value={cur.sort || 'auto'} onChange={(v) => setC({ sort: v })} label={tr('เรียงลำดับ')}
+                          options={CUSTOM_SORTS.map(x => ({ value: x.key, label: tr(x.label) }))} />
+                      </>
+                    )}
+                    {['kpi', 'bar', 'line', 'area', 'table', 'gauge'].includes(cur.chart) && (
+                      <>
+                        <div style={label}>{tr('เป้า (เว้นว่าง = ไม่มี)')}</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr)', gap: 6, alignContent: 'start' }}>
+                          <input type="number" inputMode="decimal" value={cur.target ?? ''} onChange={e => upCard({ target: e.target.value })} style={inp} aria-label={tr('เป้า')} placeholder={tr('เช่น 85')} />
+                          <select value={cur.better || 'high'} onChange={e => upCard({ better: e.target.value })} style={inp} aria-label={tr('ทิศของเป้า')}>
+                            {CUSTOM_BETTER.map(b => <option key={b.key} value={b.key}>{tr(b.label)}</option>)}
+                          </select>
+                        </div>
+                        {cur.target !== '' && cur.target != null && <div style={{ ...muted, marginTop: 3 }}>{tr('แท่ง/ตัวเลขเป็นสีเขียวเมื่อถึงเป้า แดงเมื่อไม่ถึง')} · {tr('ตัวอย่าง: ค่า')} {cur.target} = {tr(targetLevel(cur, Number(cur.target)) === 'good' ? 'ถึงเป้า' : 'ไม่ถึงเป้า')}</div>}
+                      </>
+                    )}
+                    {['bar', 'line', 'area', 'gauge'].includes(cur.chart) && (
+                      <>
+                        <div style={label}>{cur.chart === 'gauge' ? tr('ค่าสูงสุดของเกจ') : tr('ช่วงแกนตั้ง (เว้นว่าง = อัตโนมัติ)')}</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: cur.chart === 'gauge' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6, alignContent: 'start' }}>
+                          {cur.chart !== 'gauge' && <input type="number" inputMode="decimal" value={cur.yMin ?? ''} onChange={e => upCard({ yMin: e.target.value })} style={inp} aria-label={tr('ค่าต่ำสุดของแกน')} placeholder={tr('ต่ำสุด')} />}
+                          <input type="number" inputMode="decimal" value={cur.yMax ?? ''} onChange={e => upCard({ yMax: e.target.value })} style={inp} aria-label={tr('ค่าสูงสุดของแกน')} placeholder={tr('สูงสุด')} />
+                        </div>
+                      </>
+                    )}
+                    {['bar', 'line', 'area'].includes(cur.chart) && !cur.dim2 && (
+                      <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, marginTop: 8 }}>
+                        <input type="checkbox" checked={!!cur.labels} onChange={e => upCard({ labels: e.target.checked })} />{tr('แสดงตัวเลขบนกราฟ')}
+                      </label>
+                    )}
+                    {cur.chart === 'pie' && (
+                      <>
+                        <div style={label}>{tr('รูปวงกลม')}</div>
+                        <Segmented value={cur.hole === 'full' ? 'full' : 'donut'} onChange={(v) => upCard({ hole: v })} label={tr('รูปวงกลม')}
+                          options={[{ value: 'donut', label: tr('โดนัท') }, { value: 'full', label: tr('เต็มวง') }]} />
                       </>
                     )}
                     <div style={{ ...muted, marginTop: 6 }}>{tr('ตัวชี้วัดใช้สูตรกลางของระบบ (ค่าตรงกับหน้า OEE/Downtime/ใบงาน/KPI) — เลือกได้ แต่แก้สูตรกลางไม่ได้ · ช่องสูตรคำนวณต่อจากตัวชี้วัดเหล่านี้')}</div>
@@ -1043,6 +1181,21 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
   );
 }
 
+/* 📋 17/12 ใบในหน้ารายการแดชบอร์ด — ชื่อ · คำอธิบาย · จำนวนการ์ด · ผู้สร้าง · แชร์ให้ใคร · กดทั้งใบ = เปิด */
+function DashListItem({ d, onOpen }) {
+  const n = Array.isArray(d.cards) ? d.cards.length : 0;
+  const share = [d.share_roles?.length ? `${tr('role')}: ${d.share_roles.map(roleLabel).join(', ')}` : '', d.share_sections?.length ? `${tr('ส่วนงาน')}: ${d.share_sections.join(', ')}` : ''].filter(Boolean).join(' · ');
+  return (
+    <button type="button" onClick={onOpen} className="tbtn" style={{ ...card, display: 'flex', flexDirection: 'column', gap: 4, textAlign: 'left', cursor: 'pointer', minWidth: 0, font: 'inherit', color: 'inherit' }}
+      title={`${tr('เปิดแดชบอร์ด')} ${d.name}`}>
+      <span style={{ fontWeight: 800, fontSize: 14, overflowWrap: 'anywhere' }}>📊 {d.name}</span>
+      {d.description && <span style={{ ...muted, overflowWrap: 'anywhere' }}>{d.description}</span>}
+      <span style={muted}>{n} {tr('การ์ด')} · {tr('สร้างโดย')} {d.created_by_name || '—'}</span>
+      {share && <span style={{ ...muted, overflowWrap: 'anywhere' }}>{tr('แชร์')} {share}</span>}
+    </button>
+  );
+}
+
 /* ── แท็บหลัก ───────────────────────────────────────────────────────────────────────────── */
 /* `mode` (08/12 · e-Workflow แยกกลับ 2 เมนู — user เลือกข้อ 2):
      'view'   = /workflows แท็บแดชบอร์ด — ดูอย่างเดียว · คนมีสิทธิ์ออกแบบเห็นปุ่มพาไป /workflow-designer?tab=dash
@@ -1077,7 +1230,8 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   }, [listReload]);
 
   const rows = useMemo(() => (onlySensor ? list.rows.filter(d => Array.isArray(d.cards) && d.cards.some(isSensorCard)) : list.rows), [list.rows, onlySensor]);
-  const cur = rows.find(d => d.id === dashId) || (dashId ? null : rows[0]) || null;
+  const cur = pickDash(rows, dashId, { autoFirst: onlySensor });   // 📋 17/12 ไม่มี ?dash = หน้ารายการ (แท็บเซนเซอร์เปิดอันแรกเหมือนเดิม)
+  const listMode = !onlySensor && !dashId && !draft;
   const allCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
   const viewCards = useMemo(() => (onlySensor ? allCards.filter(isSensorCard) : allCards), [allCards, onlySensor]);
   const hiddenCards = allCards.length - viewCards.length;
@@ -1086,8 +1240,38 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   const sensor = useSensorData(viewCards, range.from, range.to, reload);
   const kpi = useKpiData(viewCards, range.from, range.to, reload);
   const { rows: lineRows } = useProductionLinesState();
+  const editing = !!draft;
+  /* 🔎 15/12 เฟส A ① ตัวกรองทั้งหน้า — ส่วนงาน/ไลน์ (ช่องขอบเขตกลาง · UI §6.48) + กะ · อยู่ใน URL ⇒ แชร์ลิงก์ได้
+     ชุดไลน์ถามดัชนีผังตัวเดียวกับ <LineScopeSelect> (ห้ามคิดเองจากชื่อ) · ตัวจัดหน้าไม่ใช้ตัวกรองนี้ (จัดผังจากข้อมูลเต็ม) */
+  const scope = usePageScope();
+  const { index: orgIdx, failed: orgFailed } = useOrgScope(lineRows || []);
+  const pageShift = isPageShift(sp.get('shift')) ? sp.get('shift') : '';
+  const pageLines = useMemo(() => {
+    if (!scope.any) return null;
+    if (scope.lineName) {
+      const k = orgIdx?.has?.('line_group', scope.lineName) ? 'line_group' : 'line';
+      const n = orgIdx ? orgIdx.lineNamesOf(k, scope.lineName) : [];
+      return n.length ? n : [scope.lineName];
+    }
+    if (!orgIdx) return [];
+    return scope.unit ? orgIdx.lineNamesOf('department', scope.unit) : orgIdx.lineNamesOf('section', scope.section);
+  }, [scope.any, scope.lineName, scope.unit, scope.section, orgIdx]);
+  const page = editing ? { ...prod, active: false } : applyPageFilter(prod, { lines: pageLines, shift: pageShift });
+  const pageText = page.active ? `${tr('ตัวกรองหน้า')}: ${scope.lineName || scope.unit || scope.section || tr('ทั้งโรงงาน')}${pageShift ? ` · ${tr(PAGE_SHIFTS.find(x => x.key === pageShift)?.label || '')}` : ''}` : '';
+  /* ② กรองข้ามการ์ด — แท่งที่เลือก (ของผู้ดูคนนี้ ไม่ขึ้น URL) · เปลี่ยนแดชบอร์ด/เข้าตัวจัดหน้า = ล้าง */
+  const selFor = `${cur?.id || ''}|${editing ? 1 : 0}`;
+  const [selState, setSelState] = useState(null);
+  const sel = selState && selState.for === selFor ? selState.v : null;   // ผูกกับแดชบอร์ด/โหมด — เปลี่ยน = หลุดเอง (ไม่ setState ใน effect)
+  const setSel = useCallback((v) => setSelState(v ? { for: selFor, v } : null), [selFor]);
+  /* ⑨ รีเฟรชอัตโนมัติ */
+  const autoMin = sp.get('auto') || '';
+  const autoMs = AUTO_REFRESH.find(a => a.min === autoMin)?.ms || 0;
+  const autoTick = useCallback(() => setReload(x => x + 1), []);   // ต้องคงตัว — usePolling ตั้งเวลาใหม่เมื่อ fn เปลี่ยน (การ์ดเซนเซอร์ render ทุกนาที)
+  usePolling(autoTick, autoMs, { enabled: !!autoMs && !editing && !!cur, immediate: false });
+  const gridRef = useRef(null);
   const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0,   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
-    sessions: prod.sessions, downtimes: prod.downtimes, defects: prod.defects, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [],
+    sessions: page.sessions, downtimes: page.downtimes, defects: page.defects, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [],
+    page: { active: page.active, text: pageText }, sel: editing ? null : sel, setSel, canExport: !editing,
     sensorKinds: sensor.kinds, sensorCatalog: sensor.catalog, sensorMinute: sensor.minuteRows, sensorDaily: sensor.dailyRows,
     sensorAt: sensor.at, sensorErr: sensor.err, sensorLoading: sensor.loading,
     kpiDefs: kpi.defs, kpiEntries: kpi.entries, kpiPlans: kpi.plans, kpiErr: kpi.err };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
@@ -1126,25 +1310,60 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
     setListReload(x => x + 1);
   };
 
-  const editing = !!draft;
+  const pageFilterOn = !editing && !onlySensor && viewCards.some(cardFollowsPage);
+  const doPrint = async () => {
+    try {
+      await printDashboard({ title: cur?.name || tr('แดชบอร์ด'), el: gridRef.current,
+        meta: [`${tr('ช่วง')} ${range.from} – ${range.to}`, pageText, sel ? `${tr('กรองข้ามการ์ด')}: ${sel.label}` : '', `${tr('พิมพ์เมื่อ')} ${new Date().toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok' })}`].filter(Boolean) });
+    } catch (e) { toast.error(`${tr('เปิดหน้าพิมพ์ไม่สำเร็จ')}: ${e?.message || e}`); }
+  };
+  const doPagePng = async () => {
+    try { await exportPng(gridRef.current, cur?.name || 'dashboard', getComputedStyle(document.body).backgroundColor); }
+    catch (e) { toast.error(`${tr('บันทึกรูปไม่สำเร็จ')}: ${e?.message || e}`); }
+  };
   return (
     <div>
-      <TimeRangeBar scale={range.scale} from={range.from} to={range.to} today={range.today} finest="day"
+      {!listMode && <TimeRangeBar scale={range.scale} from={range.from} to={range.to} today={range.today} finest="day"
         onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onView={range.setView}
-        onReload={() => setReload(x => x + 1)} loading={data.loading || prod.loading || kpi.loading} style={{ marginBottom: 12 }}>
+        onReload={() => setReload(x => x + 1)} loading={data.loading || prod.loading || kpi.loading} style={{ marginBottom: 12 }}
+        clearKeep={['dash', 'auto']} onClear={sel ? () => setSel(null) : undefined}>
         {!editing && (
           <select value={cur?.id || ''} onChange={e => merge({ dash: e.target.value || null })} style={{ ...inp, width: 'auto', minWidth: 200 }} aria-label={tr('เลือกแดชบอร์ด')}>
             {!rows.length && <option value="">{tr('— ยังไม่มีแดชบอร์ด —')}</option>}
             {rows.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         )}
-      </TimeRangeBar>
+        {pageFilterOn && (
+          <LineScopeSelect lines={lineRows || []} section={scope.section} line={scope.lineName} unit={scope.unit} index={orgIdx} onChange={scope.set} />
+        )}
+        {pageFilterOn && (
+          <Segmented value={pageShift} onChange={(v) => merge({ shift: v || null }, { replace: true })} label={tr('กะ')}
+            options={PAGE_SHIFTS.map(x => ({ value: x.key, label: x.key ? tr(x.label) : ALL.shift }))} />
+        )}
+        {!editing && cur && (
+          <select value={autoMs ? autoMin : ''} onChange={e => merge({ auto: e.target.value || null }, { replace: true })} style={{ ...inp, width: 'auto' }}
+            aria-label={tr('รีเฟรชอัตโนมัติ')} title={tr('รีเฟรชอัตโนมัติ (สำหรับจอ TV) — หยุดเองตอนไม่มีใครดูแท็บนี้')}>
+            <option value="">{tr('🔁 ไม่รีเฟรชเอง')}</option>
+            {AUTO_REFRESH.map(a => <option key={a.min} value={a.min}>🔁 {tr('ทุก')} {a.min} {tr('นาที')}</option>)}
+          </select>
+        )}
+      </TimeRangeBar>}
+      {pageFilterOn && scope.any && !scope.lineName && !orgIdx && (
+        <div style={{ ...card, color: orgFailed ? 'var(--red)' : 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>
+          ⚠️ {orgFailed ? `${tr('อ่านผังองค์กรไม่ได้ — กรองตามส่วนงาน/แผนกไม่ได้')}: ${orgFailed}` : tr('กำลังโหลดผังองค์กร — การ์ดข้อมูลผลิตยังว่างจนกว่าจะโหลดเสร็จ')}
+        </div>
+      )}
+      {pageFilterOn && orgIdx && Array.isArray(pageLines) && !pageLines.length && (
+        <div style={{ ...card, color: 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('ขอบเขตที่เลือกไม่มีไลน์ผลิต — การ์ดข้อมูลผลิตจึงว่าง (ไม่ใช่ทั้งโรงงาน)')}</div>
+      )}
 
       {list.err && <div style={{ ...card, color: 'var(--red)', fontWeight: 700, marginBottom: 12 }}>⚠️ {tr('โหลดรายการแดชบอร์ดไม่ได้')}: {list.err}</div>}
 
       {!editing && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+          {!listMode && !onlySensor && <button type="button" style={ghost} onClick={() => merge({ dash: null })} title={tr('กลับไปหน้ารายการแดชบอร์ดทั้งหมด')}>{tr('← รายการแดชบอร์ด')}</button>}
           <div style={{ minWidth: 0, flex: 1 }}>
+            {listMode && !list.loading && !list.err && rows.length > 0 && <div style={{ fontWeight: 800, fontSize: 15 }}>{tr('แดชบอร์ดทั้งหมด')} ({rows.length})</div>}
             {cur && <div style={{ fontWeight: 800, fontSize: 15 }}>{cur.name}</div>}
             {cur?.description && <div style={muted}>{cur.description}</div>}
             {cur && <div style={muted}>{tr('สร้างโดย')} {cur.created_by_name || '—'}{cur.share_roles?.length ? ` · ${tr('แชร์ role')}: ${cur.share_roles.map(roleLabel).join(', ')}` : ''}{cur.share_sections?.length ? ` · ${tr('แชร์ส่วนงาน')}: ${cur.share_sections.join(', ')}` : ''}</div>}
@@ -1153,6 +1372,8 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
             <Link to={`/workflow-designer?tab=dash${cur ? `&dash=${encodeURIComponent(cur.id)}` : ''}`} style={{ ...ghost, textDecoration: 'none' }}>{tr('✎ จัดหน้า/สร้างที่ ออกแบบ e-Workflow ↗')}</Link>
           )}
           {designMode && canDesign && <button type="button" style={ghost} onClick={() => setDraft({ ...EMPTY_DRAFT })}>{tr('➕ สร้างแดชบอร์ด')}</button>}
+          {cur && viewCards.length > 0 && <button type="button" style={ghost} onClick={doPrint} title={tr('เปิดหน้าพิมพ์ทั้งหน้า — เลือก "บันทึกเป็น PDF" ได้')}>{tr('🖨 PDF')}</button>}
+          {cur && viewCards.length > 0 && <button type="button" style={ghost} onClick={doPagePng} title={tr('บันทึกทั้งหน้าเป็นรูป PNG')}>{tr('🖼 รูปทั้งหน้า')}</button>}
           {canEditCur && <button type="button" style={btn()} onClick={() => setDraft({ id: cur.id, name: cur.name, description: cur.description || '', cards: Array.isArray(cur.cards) ? cur.cards : [], share_roles: cur.share_roles || [], share_sections: cur.share_sections || [] })}>{tr('✎ จัดหน้า')}</button>}
         </div>
       )}
@@ -1176,7 +1397,12 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
           onSave={save} onCancel={() => setDraft(null)} onDelete={del} />
       )}
 
-      {!editing && !list.loading && !list.err && !cur && (
+      {listMode && !list.loading && !list.err && rows.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+          {rows.map(d => <DashListItem key={d.id} d={d} onOpen={() => merge({ dash: d.id })} />)}
+        </div>
+      )}
+      {!editing && !list.loading && !list.err && !cur && !(listMode && rows.length > 0) && (
         <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
           <div style={{ fontWeight: 800 }}>{dashId ? tr('ไม่พบแดชบอร์ดนี้ หรือไม่ได้แชร์ให้คุณ') : onlySensor ? tr('ยังไม่มีแดชบอร์ดค่าเซนเซอร์ (การ์ด Machine Parameter) ที่แชร์ให้คุณ') : tr('ยังไม่มีแดชบอร์ดที่คุณเห็น')}</div>
           <div style={muted}>{onlySensor ? tr('สร้างที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด แล้วใส่การ์ด Machine Parameter + แชร์ให้ role/ส่วนงาน — จะขึ้นที่แท็บนี้เอง') : !designMode ? tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด แล้วแชร์ให้ role หรือส่วนงานของคุณ') : canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
@@ -1186,7 +1412,14 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
         <>
           {!viewCards.length && <div style={{ ...card, ...muted, textAlign: 'center' }}>{tr('แดชบอร์ดนี้ยังไม่มีการ์ด')}</div>}
           {hiddenCards > 0 && <div style={{ ...muted, marginBottom: 8 }}>{tr('ซ่อนการ์ดที่ไม่ใช่ค่าเซนเซอร์')} {hiddenCards} {tr('ใบ — ดูครบที่ ใบงานออนไลน์ → แดชบอร์ด')}</div>}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 12, alignContent: 'start', opacity: data.loading || prod.loading ? 0.6 : 1 }}>
+          {sel && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8, fontSize: 12.5 }}>
+              <span style={{ fontWeight: 700, color: 'var(--accent)' }}>🔎 {tr('กรองข้ามการ์ด')}: {sel.label}</span>
+              <span style={muted}>({tr('จากการ์ด')} {sel.cardTitle || '—'} · {tr('การ์ดที่ไม่มีมิตินี้ไม่ถูกกรอง')})</span>
+              <button type="button" className="tbtn" style={chip} onClick={() => setSel(null)}>✕ {tr('ยกเลิกเลือก')}</button>
+            </div>
+          )}
+          <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: 12, alignContent: 'start', opacity: data.loading || prod.loading ? 0.6 : 1 }}>
             {viewCards.map(c => <DashCard key={c.id} c={isMobile ? { ...c, w: 1 } : c} ctx={ctx} err={data.loading ? null : cardError(c, data.defs, versionOf)} />)}
           </div>
         </>

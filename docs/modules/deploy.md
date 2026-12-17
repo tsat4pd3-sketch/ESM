@@ -254,7 +254,7 @@ Supabase projection ของรอบ 11 ต.ค.–11 พ.ย. = **$37.42** �
   · workflow รับ event นี้ผ่านเส้นทางเดียวกับ `schedule` (ไม่มีของใหม่ = ข้าม · เช็คหน้าต่างซ้ำ · ไม่มี debounce)
   · 🔑 token = GitHub fine-grained PAT (repo ESM · **Contents: Read and write**) เก็บใน **Vault ฝั่ง DR ชื่อ `github_deploy_token`**
     — user ใส่/หมุนเองผ่าน SQL Editor · ไม่มี token = คืน `no_token` ไม่ยิงอะไร · ดูผลที่ `cron.job_run_details`
-    + `net._http_response` (202 = สำเร็จ · 401/403/404 = token หมดอายุ/สิทธิ์ไม่พอ)
+    + `net._http_response` (204 = สำเร็จ · ทดสอบจริง 17/12 · 401/403/404 = token หมดอายุ/สิทธิ์ไม่พอ)
   · 🔴 DR เปิด anon ⇒ ฟังก์ชันนี้ **revoke execute จาก public/anon/authenticated** — ห้ามคืนสิทธิ์ (ไม่งั้นใครก็สั่งยิง GitHub ได้)
   · cron ของ GitHub ยังอยู่เป็นตัวสำรองชั้นที่ 2 · ย้อนกลับ: `select cron.unschedule('deploy-tick'); drop function public.deploy_tick();`
 - 🔴 **ห้ามผ่อนหน้าต่างให้กว้างขึ้นเพื่อให้งานตัวเองขึ้นเร็ว** — ของด่วนมีป้าย `[deploy-now]` ไว้แล้ว

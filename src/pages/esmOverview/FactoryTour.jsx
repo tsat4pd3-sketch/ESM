@@ -11,6 +11,8 @@ import NoticeBar from '../../components/NoticeBar';
 import { tr } from '../../utils/i18n';
 import useIsMobile from '../../utils/useIsMobile';
 import BusyButton from '../../components/BusyButton';
+import ReorderButtons from '../../components/ReorderButtons';
+import useBusyAction from '../../utils/useBusyAction';
 
 /* ══ ขั้น ④ ทัวร์ผังโรงงาน — หมุดบอลลูนจุดนำเสนอ (2026-12-11 · คำสั่ง user) ══════════════════════════════
    *"เรื่องจุดนำเสนอ เดี๋ยวเราปักหมุดเอง ทำระบบปักหมุดแบบบอลลูน · ใช้คล้ายๆ หน้าผังโรงงานก็ได้"*
@@ -171,6 +173,7 @@ export default function FactoryTour({ onGoStep }) {
     if (!await save(pin.id, { sort_order: b }, tr('เลื่อนลำดับ'))) return;
     await save(other.id, { sort_order: a }, tr('เลื่อนลำดับ'));
   };
+  const [runMove, moving] = useBusyAction(move);
 
   const removePin = async () => {
     if (!cur) return;
@@ -248,6 +251,11 @@ export default function FactoryTour({ onGoStep }) {
                     border: `1.5px solid ${p.is_alt ? 'var(--blue)' : 'var(--red)'}`, color: 'var(--text)' }}>{p.label || '•'}</span>
                   <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', flex: 1 }}>{p.title}</span>
                   {p.minutes != null && <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{p.minutes} {tr('นาที')}</span>}
+                  {/* ↕️ ของกลาง (UI §6.62) — อยู่แถวหัวของจุด (ไม่ปนแถวปุ่มคำสั่งตัวหนังสือที่สูงไม่เท่ากัน)
+                      สลับ sort_order ลง DB ⇒ ล็อกทั้งลิสต์ (moving) · คลิกไม่ทะลุไปพับการ์ด (stopPropagation ในตัวปุ่ม) */}
+                  {on && edit && canEdit && (
+                    <ReorderButtons index={i} total={pins.length} label={p.title} onMove={(d) => runMove(p, d)} disabled={busy || moving} />
+                  )}
                 </div>
                 {p.x == null && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{tr('ยังไม่ได้ปักบนผัง')}</div>}
                 {on && !(edit && canEdit) && (
@@ -289,13 +297,11 @@ export default function FactoryTour({ onGoStep }) {
                         {tr('ทางเลือก (ไม่นับเวลารวม)')}
                       </label>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       <BusyButton type="button" variant="primary" disabled={busy} onClick={saveDraft}>{tr('บันทึก')}</BusyButton>
                       <button type="button" style={btn()} disabled={busy} onClick={() => setPlacing(p.id)}>{p.x == null ? tr('ปักบนผัง') : tr('ปักใหม่')}</button>
                       {p.x != null && <BusyButton bare type="button" style={btn('var(--muted)')} disabled={busy}
                         onClick={async () => { if (await save(p.id, { x: null, y: null }, tr('ถอนหมุดออกจากผัง'))) toast.success(tr('ถอนหมุดแล้ว')); }}>{tr('ถอนจากผัง')}</BusyButton>}
-                      <BusyButton bare type="button" style={btn('var(--muted)')} disabled={busy || i === 0} onClick={() => move(p, -1)} aria-label={tr('เลื่อนขึ้น')}>▲</BusyButton>
-                      <BusyButton bare type="button" style={btn('var(--muted)')} disabled={busy || i === pins.length - 1} onClick={() => move(p, 1)} aria-label={tr('เลื่อนลง')}>▼</BusyButton>
                       <BusyButton bare type="button" style={btn('var(--red)')} disabled={busy} onClick={removePin}>{tr('ลบ')}</BusyButton>
                     </div>
                   </div>

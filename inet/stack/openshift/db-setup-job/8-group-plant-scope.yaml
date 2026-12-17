@@ -1,5 +1,6 @@
 # ══ ระบบกรุ๊ป ขั้น B + B+ + B++ — ด่านโรงงาน · ฟังก์ชัน DEFINER · งานระบบ/แจ้งเตือน · ห้ามซ้ำในโรงงาน · แถวจาก edge · ไฟล์ storage · ไม่ใช้ Telegram · ขั้น C ผังตามกิ่ง · ขั้น E1 ผู้ดูแล · E2 สิทธิ์ต่อไซต์ · E3 โมดูลต่อไซต์ · E4 ค่าตั้งต่อไซต์ · E5 ทะเบียนเอกสาร/โลโก้ต่อไซต์ · D4 ปฏิทินถอยใช้ของกรุ๊ป · จอแม่แบบกรุ๊ป · รหัสเอกสารต่อไซต์ · ฐาน INET ทั้ง 2 ฐาน (10–19/12/2026) ══
-# 🔴 ยังไม่รัน — user 09/12 "ทำหลังบ้านให้พร้อมก่อน ค่อยขอ INET และให้โรงอื่นทดลอง" · รันเมื่อเคาะวันนำร่องเท่านั้น
+# ✅ 17/12 user เคาะเริ่มนำร่อง ("ทำเลย ต้องเริ่มแล้ว") · เดิม 09/12 "ทำหลังบ้านให้พร้อมก่อน"
+# SUPER_EMAIL (กรอกตอน Create) = ลงชื่อ super user คนแรกต่อท้าย apply · grp.super_seed หาไม่เจอ = Job ล้ม (ไฟล์ทั้งหมด apply แล้ว รันซ้ำได้)
 # ลำดับ: ① build esm-web แบบ group ② Job 4 (ปิด DR anon) ③ Job นี้ ④ เปิด env hook ใน esm-auth + GRP_MODE ใน esm-functions
 #        (บรรทัด comment ใน esm-stack.yaml) ⑤ ทุกคน login ใหม่
 # วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin (ผู้ใช้ที่เป็นเจ้าของฟังก์ชัน/superuser) · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
@@ -102,6 +103,10 @@ spec:
           env:
             - { name: ACTION, value: "apply" }          # apply / rollback
             - { name: HOME, value: /tmp }
+            # 17/12: อีเมล login ของ super user คนแรก — กรอกในหน้า INET ตอน Create (ห้าม commit อีเมลลง git) · ว่าง = ข้าม
+            - { name: SUPER_EMAIL, value: "" }
+            # 17/12: 5000 = PgBouncer โหมด transaction (ค่าตั้งระดับ session ข้ามคำสั่งไม่ได้) · 5002 = เครื่องหลักตรง (Job 9 ผ่านทางนี้)
+            - { name: PGPORT, value: "5002" }
           command:
             - bash
             - -c
@@ -143,7 +148,12 @@ spec:
                   run 20261217a_grp_calendar_fallback_main.sql thai_summit_esm
                   run 20261218a_grp_template_admin_both.sql thai_summit_esm
                   run 20261218a_grp_template_admin_both.sql thai_summit_2
-                  run 20261219a_grp_site_doc_code_main.sql thai_summit_esm ;;
+                  run 20261219a_grp_site_doc_code_main.sql thai_summit_esm
+                  if [ -n "${SUPER_EMAIL:-}" ]; then
+                    echo "──── super user คนแรก"
+                    echo "select grp.super_seed(:'email', 'Job 8 วันเปิดนำร่อง') as profile_id; select count(*) as super_users_total from grp.super_users;" \
+                      | psql -X -v ON_ERROR_STOP=1 -v email="$SUPER_EMAIL" -d thai_summit_esm
+                  fi ;;
                 rollback)
                   run 20261219_grp_site_doc_code.rollback_main.sql thai_summit_esm
                   run 20261218_grp_template_admin.rollback_both.sql thai_summit_esm

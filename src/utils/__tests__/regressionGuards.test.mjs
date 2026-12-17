@@ -64,6 +64,7 @@ const SPLIT_PAGES = {
   'src/pages/QualityControl.jsx': 'src/pages/qualityControl',
   'src/pages/EventLog.jsx': 'src/pages/eventLog',
   'src/pages/AdoptionOutlook.jsx': 'src/pages/adoptionOutlook',
+  'src/pages/AddUser.jsx': 'src/pages/addUser',
 };
 const splitFiles = (page) => [page, ...readdirSync(join(ROOT, SPLIT_PAGES[page]))
   .filter(f => /\.jsx?$/.test(f)).sort().map(f => `${SPLIT_PAGES[page]}/${f}`)];
@@ -6247,7 +6248,7 @@ test('🛡️ unlinked-account-queue — คิวบัญชีไม่ผู
     bad.push('identityMatch.js (ชั้น "ชื่อต้นตรง" ต้อง confident=false เสมอ)');
   if (!/e\.is_active !== false/.test(im)) bad.push('identityMatch.js (เสนอคนที่ลาออกแล้วได้)');
 
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   if (!/unlinkedTriage\(users, emps\)/.test(au)) bad.push('AddUser.jsx (ไม่ได้แยก 3 กองผ่าน unlinkedTriage)');
   if (!/tri\.queue\.map\(/.test(au)) bad.push('AddUser.jsx (คิวไม่ได้ลิสต์รายชื่อ — กลับไปเป็นข้อความเปล่า)');
   if (!/linkEmployee\(u, e\)/.test(au)) bad.push('AddUser.jsx (ไม่มีปุ่มผูกกับพนักงานในคิว)');
@@ -6348,7 +6349,7 @@ test('🛡️ cc-scope-layer — ชั้นสิทธิ์แกน Cost Ce
   const app = stripComments(readFileSync(join(ROOT, 'src/App.jsx'), 'utf8'));
   if (!/respCostCenters:/.test(app)) bad.push('src/App.jsx (UserContext ไม่ได้ส่ง respCostCenters)');
   if (!/resp_cost_centers/.test(app)) bad.push('src/App.jsx (ไม่ได้ select resp_cost_centers ตอนโหลดโปรไฟล์)');
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   if (!/resp_cost_centers:\s*form\.respCcs/.test(au)) bad.push('src/pages/AddUser.jsx (ไม่ได้บันทึก resp_cost_centers)');
   if (!/unknownRespCcs/.test(au)) bad.push('src/pages/AddUser.jsx (ไม่ได้รายงานรหัสที่ผังไม่รู้จัก — ค่าที่ตั้งไว้แล้วใช้ไม่ได้แบบเงียบ)');
 
@@ -7265,7 +7266,7 @@ test('stdsweep anchors — PageHeader/ReadOnlyNote ต้องคงป้า�
    (เขายืนเหนือชั้นแผนก — user: "ดุลยทรรศน์ เป็นผู้จัดการ เลือกแค่ส่วนพอ") · ตัดสินที่ `needsDepartment()` */
 test('🛡️ home-unit-vs-view-scope — บ้านจริงมาจากทะเบียนพนักงาน · ผู้จัดการไม่ต้องมีแผนก', () => {
   const bad = [];
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   if (/section:\s*form\.sections\[0\]/.test(au))
     bad.push('src/pages/AddUser.jsx — ยังบันทึก profiles.section จาก form.sections[0] (ช่อง "เห็นข้อมูลของใคร")');
   const saves = (au.match(/section:\s*homeSectionForSave\(\)/g) || []).length;
@@ -9195,7 +9196,7 @@ test('🪪 link-suggest-must-check-taken — คนที่ถูกผูก�
   assert.equal(free.confident, true, 'คนที่ยังไม่ถูกจอง ต้องยังเสนอ "ผูกได้เลย" เหมือนเดิม');
 
   /* ฝั่งจอ: เช็คก่อนเขียน + แปล error ดิบเป็นภาษาคน */
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   assert.match(au, /const holder = users\.find\(x => x\.employee_id === emp\.id && x\.id !== u\.id\)/,
     '🔴 ต้องเช็คก่อนเขียนว่าพนักงานคนนี้ถูกบัญชีอื่นถืออยู่ไหม');
   assert.match(au, /res\?\.error\?\.code === '23505'/,
@@ -9232,7 +9233,7 @@ test('🕵️ account-activity-never-vs-unknown — ห้ามบีบ "อ�
   assert.doesNotMatch(act, /Date\.now\(\)/,
     '🔴 ห้ามอ่านนาฬิกาในไฟล์กฎ — ต้องรับ now เข้ามา (ด่าน "นาฬิกา +400 วัน")');
 
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   assert.doesNotMatch(au, /last_sign_in_at:[^,\n]*\|\|\s*null/,
     '🔴 `last_sign_in_at: … || null` = undefined กลายเป็น "ไม่เคยเข้าใช้" ⇒ ชวนลบบัญชีที่ยังใช้อยู่');
   // 05/11 เกิดจริง: migration ที่เติมคอลัมน์ยังไม่ apply ⇒ RPC คืนแถวที่ "ไม่มีคีย์" ⇒ `?? null` ตีเป็น "ไม่เคยเข้า" ทั้งจอ
@@ -9389,7 +9390,7 @@ test('🔩 mtn-parts-before-stock — ตัดสต็อกอะไหล่
    2 ช่องที่ตอบคำถามเดียวกัน ("แก้ของใครได้") = ตั้งแล้วขัดกันเอง ⇒ `profiles.sections` ต้อง derive จาก CC
    ที่ติ๊ก (utils/scopePicker.js) — ห้ามมีช่องติ๊กส่วนงานแยกใน /add-user อีก */
 test('🧩 scope-picker-single-field — /add-user ห้ามมีช่องติ๊กส่วนงานแยกจากต้นไม้ CC', () => {
-  const au = stripComments(readFileSync(join(ROOT, 'src/pages/AddUser.jsx'), 'utf8'));
+  const au = stripComments(readSrc('src/pages/AddUser.jsx'));
   assert.doesNotMatch(au, /setF\('sections',\s*checked\s*\?/,
     '🔴 ช่องติ๊ก sections กลับมาแล้ว — ต้อง derive จาก CC ผ่าน scopePicker.js เท่านั้น');
   assert.match(au, /deriveSections\(ccIdxNodes/, 'sections ที่บันทึกต้องมาจาก effectiveSections() ของ scopePicker');
@@ -14689,7 +14690,7 @@ test('⏳ busy-render-children — BusyButton รองรับ children ฟั
    เดิม Login ไม่มีปุ่มแสดงรหัส (พึ่งตาของ Edge ที่หายตอนคลิกออก · Chrome/TV ไม่มี) · ChangePasswordModal วาดปุ่มเอง */
 test('👁 password-input-shared — ห้าม <input type="password"> ดิบนอก PasswordInput', () => {
   const ALLOW = new Map([
-    ['src/pages/AddUser.jsx', 'session อื่นจองไฟล์อยู่ (12/16) — ปลดจองแล้วเปลี่ยนเป็น PasswordInput'],
+    ['src/pages/addUser/UserModal.jsx', 'session อื่นจองไฟล์อยู่ (12/16) — ปลดจองแล้วเปลี่ยนเป็น PasswordInput · ฟอร์มย้ายจาก AddUser.jsx (แตกไฟล์ 17/12)'],
     ['src/pages/NotificationConfig.jsx', 'ช่อง token บอท ไม่ใช่รหัสผู้ใช้ + session อื่นจองไฟล์อยู่ (12/16)'],
   ]);
   const bad = [];
@@ -14704,4 +14705,63 @@ test('👁 password-input-shared — ห้าม <input type="password"> ดิ
   const pi = readFileSync(join(ROOT, 'src/components/PasswordInput.jsx'), 'utf8');
   assert.match(pi, /type="button"/, '\n❌ ปุ่มตาต้อง type="button" (ไม่งั้นกดแล้ว submit ฟอร์ม login)\n');
   assert.match(pi, /aria-pressed=\{shown\}/, '\n❌ ปุ่มตาต้องบอกสถานะ aria-pressed\n');
+});
+
+/* ═══ ↩️ toast-undo-shared — ลบแล้วเลิกทำได้ ผ่าน toast.undo (2026-12-17 · UI-CONVENTIONS §6.61) ═══ */
+test('↩️ toast-undo-shared — toast.undo ของกลาง + ทุกจุดที่เรียกต้องเช็คผลการเขียนย้อน', () => {
+  const ts = readFileSync(join(ROOT, 'src/components/Toast.jsx'), 'utf8');
+  assert.match(ts, /undo:\s+\(msg, onUndo\) =>/, '\n❌ toast.undo(msg, onUndo) หายจาก Toast.jsx\n');
+  assert.match(ts, /type !== 'undo' && prev\.find/, '\n❌ toast undo ห้ามยุบรวมกับข้อความซ้ำ (ปุ่มเลิกทำอันแรกจะหาย)\n');
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (rel.includes('__tests__') || rel === 'src/components/Toast.jsx') continue;
+    const src = readFileSync(f, 'utf8');
+    let at = src.indexOf('toast.undo(');
+    while (at >= 0) {
+      if (!/checkWriteRows\(/.test(src.slice(at, at + 700))) bad.push(`${rel}:${src.slice(0, at).split('\n').length}`);
+      at = src.indexOf('toast.undo(', at + 1);
+    }
+  }
+  assert.deepEqual(bad, [], `\n❌ onUndo ต้องเช็คผลการเขียนย้อนด้วย checkWriteRows (UI §6.61 ข้อ 3):\n  ${bad.join('\n  ')}\n`);
+  const km = readFileSync(join(ROOT, 'src/components/KpiMonthNoteModal.jsx'), 'utf8');
+  assert.match(km, /toast\.undo\(/, '\n❌ ต้นแบบหมายเหตุ KPI ต้องใช้ toast.undo\n');
+  assert.doesNotMatch(km, /askConfirm\(`\$\{tr\("ลบหมายเหตุนี้"\)\}/, '\n❌ กล่องถามก่อนลบหมายเหตุกลับมา — ใช้เลิกทำแทน\n');
+});
+
+/* ═══ ↕️ reorder-buttons-shared — ปุ่มเลื่อนลำดับ ↑↓ ใช้ <ReorderButtons> (2026-12-17 · UI-CONVENTIONS §6.62) ═══
+   ALLOW = ไฟล์ที่ยังวาดเอง (รอกวาด — ลดได้ ห้ามเพิ่ม) + ไฟล์ที่ลูกศรไม่ใช่การเลื่อนลำดับ */
+test('↕️ reorder-buttons-shared — ห้ามวาดปุ่ม ▲▼/↑↓ เองในไฟล์ใหม่ + ต้นแบบ RoutingPanel ใช้ของกลาง', () => {
+  const ALLOW = new Map([
+    ['src/components/ObeyaKpiBoard.jsx', 'ไม่ใช่เลื่อนลำดับ — ปุ่ม ↑ กลับขึ้นขอบเขตแม่'],
+    ['src/pages/FactoryMap.jsx', 'ไม่ใช่เลื่อนลำดับ — ก้ม/เงยมุมกล้อง 3D'],
+    ['src/pages/Transport.jsx', 'รอกวาด — ไฟล์ถูกจองโดยงานระบบกรุ๊ป (17/12) · ตัวสุดท้าย'],
+  ]);
+  const RE = />\s*(?:\{['"])?[▲▼↑↓](?:['"]\})?\s*<\/(?:button|BusyButton)>/;
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (rel.includes('__tests__') || ALLOW.has(rel)) continue;
+    if (RE.test(readFileSync(f, 'utf8'))) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ ปุ่มเลื่อนลำดับวาดเอง — ใช้ <ReorderButtons index total onMove label> (src/components/ReorderButtons.jsx · UI §6.62):\n  ${bad.join('\n  ')}\n`);
+  const rb = readFileSync(join(ROOT, 'src/components/ReorderButtons.jsx'), 'utf8');
+  assert.match(rb, /useBusyAction\(/, '\n❌ ReorderButtons ต้องกันกดซ้ำด้วย useBusyAction (สลับลำดับ 2 รอบพร้อมกัน = เลขลำดับชน)\n');
+  assert.match(rb, /type="button"/, '\n❌ ปุ่มเลื่อนต้อง type="button"\n');
+  assert.match(rb, /aria-label=/, '\n❌ ปุ่มเลื่อนต้องมี aria-label บอกว่าเลื่อนอะไรขึ้น/ลง\n');
+  const rp = readFileSync(join(ROOT, 'src/components/RoutingPanel.jsx'), 'utf8');
+  assert.match(rp, /<ReorderButtons index=\{i\}/, '\n❌ เส้นทางผลิตต้องใช้ ReorderButtons\n');
+  assert.match(rp, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ เส้นทางผลิตต้องล็อกทั้งตาราง (useBusyAction(move) + disabled={moving})\n');
+});
+
+/* ═══ ↕️ reorder-lock-db-lists — ลิสต์ที่สลับลำดับลง DB ต้องล็อกทั้งลิสต์ (2026-12-17 · UI-CONVENTIONS §6.62 ข้อ 3 · กวาด 7 ไฟล์) ═══ */
+test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิล/คิวล็อต heijunka ล็อกทั้งลิสต์ระหว่างสลับ', () => {
+  const ft = readFileSync(join(ROOT, 'src/pages/esmOverview/FactoryTour.jsx'), 'utf8');
+  assert.match(ft, /const \[runMove, moving\] = useBusyAction\(move\)/, '\n❌ FactoryTour: move ต้องห่อ useBusyAction\n');
+  assert.match(ft, /onMove=\{\(d\) => runMove\(p, d\)\} disabled=\{busy \|\| moving\}/, '\n❌ FactoryTour: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
+  const op = readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8');
+  assert.match(op, /const \[runMove, moving\] = useBusyAction\(move\)/, '\n❌ หัวข้อสกิล: move ต้องห่อ useBusyAction\n');
+  assert.match(op, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ หัวข้อสกิล: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
+  const pb = readFileSync(join(ROOT, 'src/pages/heijunkaKanban/PullBoard.jsx'), 'utf8');
+  assert.match(pb, /<ReorderButtons[^]*?disabled=\{!!busy\}/, '\n❌ คิวล็อต: reorderLot เขียน seq ทั้งคิว ⇒ ต้องล็อกทั้งบอร์ด disabled={!!busy}\n');
 });

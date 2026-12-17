@@ -38,6 +38,12 @@ export const isSensorCard = (c) => !!cardMeta(c?.type)?.sensor;
 /** การ์ดที่ไม่ได้นับใบงาน e-Workflow */
 export const isDataCard = (c) => isProdCard(c) || isSensorCard(c) || c?.type === 'custom';
 export const cardMeta = (type) => DASH_CARDS.find(c => c.type === type) || null;
+/* 📋 17/12 หน้าแรกของแดชบอร์ด = รายการ — ไม่มี ?dash ⇒ ไม่เปิดอันแรกให้เอง (ผู้ใช้เลือกจากรายการ)
+   autoFirst = แท็บค่าเซนเซอร์ (PM) ยังเปิดอันแรกเหมือนเดิม · ?dash ที่ไม่พบ/ไม่ได้แชร์ = null (ขึ้นข้อความไม่พบ) */
+export function pickDash(rows = [], dashId = '', { autoFirst = false } = {}) {
+  if (dashId) return rows.find(d => d.id === dashId) || null;
+  return autoFirst ? rows[0] || null : null;
+}
 export const DASH_FIELD_TYPES = ['select', 'yesno'];
 export const CARD_WIDTHS = [1, 2, 3];
 
