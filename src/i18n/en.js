@@ -21972,7 +21972,6 @@ const EN = {
   'กำลังดูเคสเดิมของเครื่องนี้…': 'Checking past cases for this machine…',
   'โหลดประวัติเครื่องไม่ได้ — ยังบอกเคสเดิมไม่ได้': 'Could not load machine history — past cases unavailable',
   'เสียซ้ำ: อาการนี้เคยซ่อมที่เครื่องนี้แล้วภายใน': 'Repeat failure: this symptom was already repaired on this machine within',
-  'วัน': 'days',
   'วันเดียวกัน': 'same day',
   'ซ่อมแล้วกลับมาอีก — ควรหาสาเหตุจริงมากกว่าแก้แบบเดิม · ระบบเตือนเท่านั้น ไม่บล็อก': 'It came back after a repair — look for the real cause rather than the same fix · warning only, not blocked',
   'เคสเดิมของเครื่องนี้ (ทุกอาการ)': 'Past cases on this machine (all symptoms)',
