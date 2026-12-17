@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { fetchByIds } from '../utils/fetchByIds';
 import { summarizeMachineHistory } from '../utils/machineRepairHistory';
+import { useCanonLabel } from '../lib/labelAlias';   // "ปัญหาที่เจอบ่อย" นับรวมตามชื่อหลัก (17/12)
 import { moStatusMeta } from '../utils/mtnStepPerm';
 import { fmtDateTime } from '../utils/dateFormat';
 import { machineKey } from '../utils/machineNo';
@@ -101,9 +102,10 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
   const hidden = state.orders.length - shown.length;
 
   // ⚠️ `now` จับครั้งเดียวตอนข้อมูลมาถึง (ใบที่ยังอยู่กับ supplier นับเวลาถึงตอนนั้น)
+  const canonChar = useCanonLabel('mtn_char');
   const sum = useMemo(() => summarizeMachineHistory(shown, {
-    prsBy: state.prsBy, laborBy: state.laborBy, partsBy: state.partsBy, now: Date.now(),
-  }), [shown, state.prsBy, state.laborBy, state.partsBy]);
+    prsBy: state.prsBy, laborBy: state.laborBy, partsBy: state.partsBy, now: Date.now(), canon: canonChar,
+  }), [shown, state.prsBy, state.laborBy, state.partsBy, canonChar]);
 
   const box = { background: 'var(--card)', border: '1px solid var(--border2)', borderRadius: 10, width: 'min(980px, 100%)', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', maxHeight: '92vh' };
   const th = { textAlign: 'left', padding: '6px 8px', fontSize: 11.5, color: 'var(--muted)', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--card)' };
