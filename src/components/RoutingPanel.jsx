@@ -24,6 +24,8 @@ import useColumnHistory from '../utils/useColumnHistory'; // 📜 เลขเ�
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import ReorderButtons from './ReorderButtons';
+import useBusyAction from '../utils/useBusyAction';
 
 const BLANK = {
   step_name: '', line_name: '', machine_no: '', process_type: '',
@@ -143,6 +145,8 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
     checkWriteRows(await supabaseDR.from('part_routings').update({ seq: b.seq }).eq('id', a.id).select('id'), tr("บันทึกเส้นทาง"));
     loadSteps(sel.mat_no);
   };
+
+  const [runMove, moving] = useBusyAction(move);
 
   const remove = async (r) => {
     if (!await askConfirm(`${tr("ลบขั้น")} "${r.step_name}" ?`)) return;
@@ -265,10 +269,9 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
                       </td>
                       <td style={{ padding: '5px 8px', borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
                         {canEdit && <>
-                          <button onClick={() => move(i, -1)} disabled={i === 0} title={tr('เลื่อนขึ้น')}
-                            style={{ background: 'none', border: 'none', cursor: i === 0 ? 'default' : 'pointer', opacity: i === 0 ? 0.3 : 1, fontSize: 13 }}>▲</button>
-                          <button onClick={() => move(i, 1)} disabled={i === steps.length - 1} title={tr('เลื่อนลง')}
-                            style={{ background: 'none', border: 'none', cursor: i === steps.length - 1 ? 'default' : 'pointer', opacity: i === steps.length - 1 ? 0.3 : 1, fontSize: 13 }}>▼</button>
+                          {/* ↕️ ของกลาง (UI §6.62) — ล็อกทั้งตาราง (disabled={moving}) กันสลับ 2 แถวพร้อมกันจนเลข seq ชน */}
+                          <ReorderButtons index={i} total={steps.length} label={r.step_name}
+                            onMove={(d) => runMove(i, d)} disabled={moving} />
                           <button onClick={() => openEdit(r)} title={tr('แก้ไข')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>
                           <DeleteButton onClick={() => remove(r)} title={tr('ลบ')} />
                         </>}

@@ -1218,6 +1218,11 @@ const TABLE_FIXED = {
   ],
   /* 🧩 ลำดับแผ่นที่คนจัด (09/10) — PD1 เอา OEE ขึ้นก่อน %RM · คีย์ 'gone' = แผ่นที่ไม่มีแล้ว ต้องถูกข้ามไม่พัง (ห้ามถอด) */
   /* 💸 ค่าแรงมาตรฐาน OT (26/11) + ปฏิทิน + ใบจอง OT วันหยุด — แกน C ก้อนที่ 3 · ห้ามถอด (ไม่มี = สาขา "ยังไม่ตั้งค่าแรง" เดินตลอด) */
+  /* ↕️ 17/12 เส้นทางผลิต 4 ขั้นของพาร์ท 10101001 — ให้ปุ่มเลื่อนลำดับ (<ReorderButtons> · UI §6.62) มีแถวกลางที่กดได้จริง
+     (ROWS เดิมได้พาร์ทละ 1 ขั้น ⇒ ↑↓ ปิดทั้งคู่ ตรวจไม่ได้) · ห้ามถอด */
+  part_routings: ['ตัด (Blanking)', 'ขึ้นรูป (Forming)', 'เจาะ (Piercing)', 'ตรวจ (Inspection)'].map((step_name, i) => ({
+    id: `rt-${i + 1}`, mat_no: '10101001', seq: i + 1, step_name, line_name: ['PD3-01', 'PD3-02', 'PD3-02', 'QA'][i], vendor_name: null,
+    ct_sec: [12, 18, 15, null][i], setup_sec: null, lot_size: null, operators: [1, 2, 1, 1][i], wip_label: null, wip_qty: null, is_active: true })),
   obeya_cost_settings: [{ id: 'default', ot_wage_per_hour: 50, updated_by_name: 'ทดสอบ ระบบ' }],
   /* 27/11: อัตราค่าแรง/ชม. ต่อ cost center — ให้แผ่น C ของ Obeya มี "ค่าเสียโอกาส" (เครื่องหยุด × rate) ให้เห็นในรูป (CC ของไลน์ mock = 21406xxxxx) */
   cost_center_rates: Array.from({ length: 12 }, (_, i) => ({ id: `ccr-${i}`, cost_center: `21406${String(i).padStart(5, '0')}`, effective_from: '2026-01-01', dl_rate: 120, dp_rate: 80, idp_rate: 40, oh_rate: 60 })),
