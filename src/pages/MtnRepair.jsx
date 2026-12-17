@@ -119,6 +119,7 @@ import { MtnPrPanel, MtnGlMaster } from '../components/MtnPurchase';
 import FailureModeMaster from '../components/FailureModeMaster';
 import MtnOutsourcePanel from '../components/MtnOutsource';
 import MachineRepairHistory from '../components/MachineRepairHistory';
+import MoPastFixes from '../components/MoPastFixes';   // 🔧 เคสเดิมเครื่องนี้ + เตือนเสียซ้ำ 7 วัน (17/12)
 import { prPlacement, assignedTechsOf, joinTechs, prQueueStateOf, PR_QUEUE_META, PR_QUEUE_COLS , prCostSummary } from '../utils/mtnPurchase';
 import { ioNoOf, buildIoIndex } from '../utils/moIoNo';   // 💳 "ใบนี้ลง I/O ไหน" ตอบที่เดียว (18/11)
 import { purgeMoQuotes } from '../lib/moQuotes';          // 🧾 ปิดใบสมบูรณ์ = ลบไฟล์ใบเสนอราคา (18/11)
@@ -2159,6 +2160,8 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
             </div>
           )}
         </div>
+        {/* 🔧 เครื่องนี้ อาการนี้ เคยแก้ยังไง + เสียซ้ำภายใน 7 วัน (17/12) · ตรรกะ `utils/moPastFixes.js` · เตือนเท่านั้น */}
+        <MoPastFixes machineNo={f.machine_no} characteristic={f.problem_characteristic} refAt={openedAt} lineNames={lineFam} />
         {/* 📝 ช่องนี้คือสิ่งเดียวที่ช่างใช้เตรียมตัวก่อนออกหน้างาน — โครงคำถามอยู่ใน placeholder
             + เตือนเมื่อสั้นเกิน (ส่งได้) · บล็อกเฉพาะ "อื่นๆ แล้วไม่เขียนอะไรเลย" */}
         <Field label={trI18n('ระบุรายละเอียดปัญหา (พิมพ์เอง)')} required={noteCheck.level === 'required'}>
@@ -3684,6 +3687,8 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
             <Row k={trI18n("ส่วนงาน")} v={o.work_area} /><Row k="Cost Center" v={o.cost_center} />
             <Row k={trI18n("อุปกรณ์")} v={`${o.item_type || '—'} ${o.machine_no || ''}`} />
             <Row k={trI18n("ลักษณะปัญหา")} v={o.problem_characteristic} /><Row k={trI18n("รายละเอียด")} v={o.problem_detail} /><Row k={trI18n("ระบุเพิ่มเติม")} v={o.report_note} />
+            {/* 🔧 เคสเดิม + เสียซ้ำ (17/12) — ใบนี้เทียบกับใบก่อนหน้าของเครื่องเดียวกัน */}
+            <MoPastFixes machineNo={o.machine_no} characteristic={o.problem_characteristic} refAt={o.report_at} excludeId={o.id} />
             <Row k={trI18n("ต้องการเสร็จ")} v={o.want_at && beEcho(String(o.want_at).slice(0, 10))} />
             <Row k={trI18n("ผู้แจ้ง (ผลิต/QA)")} v={[o.reporter_prod, o.reporter_qa].filter(Boolean).join(' / ')} />
             {canEditStep(1) && <div style={{ marginTop: 4 }}><button onClick={() => onStep(1, true)} className="tbtn" style={{ ...btnGhost, padding: '3px 9px', fontSize: 11 }}>{trI18n('แก้ไขข้อมูลแจ้งซ่อม')}</button></div>}

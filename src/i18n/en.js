@@ -21968,6 +21968,23 @@ const EN = {
   'AI ไม่ได้ตอบผลกลับมา — ลองใหม่': 'AI returned no result — try again',
   'ไม่มีเครื่อง utility': 'No utility equipment',
   'ชั่วคราว': 'Temporary',
+  /* ── 17/12 ใบ MO: เคสเดิม + เสียซ้ำ (MoPastFixes) ── */
+  'กำลังดูเคสเดิมของเครื่องนี้…': 'Checking past cases for this machine…',
+  'โหลดประวัติเครื่องไม่ได้ — ยังบอกเคสเดิมไม่ได้': 'Could not load machine history — past cases unavailable',
+  'เสียซ้ำ: อาการนี้เคยซ่อมที่เครื่องนี้แล้วภายใน': 'Repeat failure: this symptom was already repaired on this machine within',
+  'วัน': 'days',
+  'วันเดียวกัน': 'same day',
+  'ซ่อมแล้วกลับมาอีก — ควรหาสาเหตุจริงมากกว่าแก้แบบเดิม · ระบบเตือนเท่านั้น ไม่บล็อก': 'It came back after a repair — look for the real cause rather than the same fix · warning only, not blocked',
+  'เคสเดิมของเครื่องนี้ (ทุกอาการ)': 'Past cases on this machine (all symptoms)',
+  'เครื่องนี้ อาการนี้ เคยซ่อม': 'This machine, this symptom, repaired',
+  'อาการที่เลือกกว้าง ระบบจึงนับทุกใบของเครื่องนี้ — อาจเป็นคนละเรื่อง · เลือกหัวข้อย่อยที่ตรงกว่าจะแม่นขึ้น': 'The chosen symptom is broad, so all orders on this machine are counted — they may be unrelated · pick a more specific sub-topic for better matches',
+  'แก้บ่อยสุด': 'Most common fix',
+  'ไม่ได้ลงสาเหตุ': 'No cause recorded',
+  'ใบ (ไม่นับ)': 'orders (not counted)',
+  'นับจากใบซ่อมจริงในระบบ ไม่ได้ส่งข้อมูลออกนอกระบบ': 'Counted from real repair orders in the system; no data is sent outside',
+  'ยังไม่มีเคสเดิมที่ลงสาเหตุไว้ของเครื่องนี้': 'No past cases with a recorded cause on this machine yet',
+  'ยังไม่มีเคสเดิมของเครื่องนี้ อาการนี้': 'No past cases for this machine and symptom yet',
+  'วิธีแก้': 'Fix',
 };
 
 export default EN;
