@@ -10,7 +10,7 @@ import { toast } from '../components/Toast';
 import { askConfirm } from '../utils/askConfirm';
 import { UserContext } from '../App';
 import { teamsForUser, canWriteTeam, deptNameOf } from '../utils/mtnTeams';
-import { AI_LIMITS, AI_PRIVACY_NOTE, AI_BADGE, translateQueue, enLines, duplicateInput, asList } from '../utils/aiAssist';
+import { AI_LIMITS, AI_PRIVACY_NOTE, AI_BADGE, translateQueue, enLines, duplicateInput, asList, splitBroadGroups } from '../utils/aiAssist';
 import { MERGE_REGS, planMerge, mergeConfirmText, suggestKeep } from '../utils/labelMerge';
 import { loadMergeData, runMerge, loadMergeLog, undoMerge } from '../lib/labelMerge';
 import { saveEnOverrides, listEnOverrides } from '../lib/i18nOverrides';
@@ -34,9 +34,10 @@ const TABS = [
   { key: 'duplicates', label: 'ป้ายทะเบียนที่อาจซ้ำ' },
 ];
 
-/* ทะเบียนที่ให้ AI ตรวจ (DR) — เพิ่มทะเบียน = เพิ่ม 1 แถวที่นี่ + 1 แถวใน MERGE_REGS (utils/labelMerge.js) */
+/* ทะเบียนที่ให้ AI ตรวจ (DR) — เพิ่มทะเบียน = เพิ่ม 1 แถวที่นี่ + 1 แถวใน MERGE_REGS (utils/labelMerge.js)
+   splitBroad: ไม่ให้ AI จับคู่ป้ายกว้าง ("...มีปัญหา") กับป้ายชัด — ป้ายกว้างแยกไปอีกรายการ (17/12 คำสั่ง user · เฉพาะลักษณะปัญหา) */
 const REGISTRIES = [
-  { key: 'mtn_char', label: 'ลักษณะปัญหา (ใบแจ้งซ่อม)', cols: 'characteristic, is_active', pick: r => r.characteristic },
+  { key: 'mtn_char', label: 'ลักษณะปัญหา (ใบแจ้งซ่อม)', cols: 'characteristic, is_active', pick: r => r.characteristic, splitBroad: true },
   { key: 'mtn_group', label: 'กลุ่มปัญหา (ใบแจ้งซ่อม)', cols: 'group_name, is_active', pick: r => r.group_name },
   { key: 'dt_type', label: 'ประเภท Downtime', cols: 'name_th, is_active', pick: r => r.name_th },
 ];
@@ -254,6 +255,7 @@ function DuplicatesPanel() {
   const [usage, setUsage] = useState({});       // ป้าย → จำนวนแถวในทะเบียน (ใช้เสนอป้ายที่เก็บ)
   const [loadErr, setLoadErr] = useState('');
   const [groups, setGroups] = useState(null);
+  const [broad, setBroad] = useState([]);       // ป้ายกว้างที่ AI จับคู่กับป้ายชัด → พิจารณาแยกเป็นหัวข้อย่อย (ไม่ให้รวม)
   const [err, setErr] = useState('');
   const [ver, setVer] = useState(0);
 
@@ -275,14 +277,17 @@ function DuplicatesPanel() {
     });
     return () => { alive = false; };
   }, [reg, ver]);
-  useEffect(() => { setGroups(null); }, [reg]);
+  useEffect(() => { setGroups(null); setBroad([]); }, [reg]);
 
   const run = async () => {
     if (!labels?.length) return;
     setErr('');
     const r = await aiAssist('duplicates', { labels });
     if (!r.ok) { setErr(r.error); return; }
-    setGroups(asList(r.result).filter(g => Array.isArray(g?.labels) && g.labels.length >= 2));
+    const found = asList(r.result).filter(g => Array.isArray(g?.labels) && g.labels.length >= 2);
+    if (!reg.splitBroad) { setGroups(found); setBroad([]); return; }
+    const split = splitBroadGroups(found);
+    setGroups(split.groups); setBroad(split.broad);
   };
   const reload = () => setVer(v => v + 1);
 
@@ -318,6 +323,21 @@ function DuplicatesPanel() {
               canTeam={canTeam} actor={actor} onMerged={reload} />
           ))}
         </>)}
+      {groups && broad.length > 0 && (
+        <div style={{ border: '1px dashed var(--amber-line)', borderRadius: 'var(--r-md)', padding: 10, background: 'var(--amber-dim)', display: 'grid', gap: 6 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--amber)' }}>
+            {tr('ป้ายกว้าง')} {broad.length} {tr('ป้าย')} — {tr('บอกแค่ว่ามีปัญหา ไม่บอกว่าปัญหาอะไร · ไม่รวมกับป้ายที่ระบุชัด ควรพิจารณาแยกเป็นหัวข้อย่อย')}
+          </div>
+          {broad.map(b => (
+            <div key={b.label} style={{ fontSize: 13, display: 'grid', gap: 2 }}>
+              <div style={{ fontWeight: 700 }}>
+                {b.label}{usage[b.label] ? <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}> · {usage[b.label]} {tr('แถว')}</span> : null}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('AI เห็นว่าใกล้กับ')}: {b.near.join(' · ')}</div>
+            </div>
+          ))}
+        </div>
+      )}
       <MergeHistory version={ver} actor={actor} onUndone={reload} />
     </div>
   );

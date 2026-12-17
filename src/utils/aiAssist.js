@@ -80,6 +80,30 @@ export function duplicateInput(labels) {
     .sort((a, b) => a.localeCompare(b, 'th')).slice(0, AI_LIMITS.duplicateLabels)
 }
 
+/** คำกว้างที่บอกแค่ว่า "มีปัญหา" ไม่บอกว่าปัญหาอะไร (17/12 คำสั่ง user: ไม่ให้ AI จับคู่ป้ายกว้างกับป้ายชัด)
+ *  มีปัญหา (รวมที่พิมพ์ผิด มัปัญหา/มีปํญหา) · อื่นๆ · ไม่ระบุ · "ผิดปกติ" ที่ตามหลังช่องว่าง/ต้นข้อความ/คำว่าทำงาน
+ *  ("ความร้อนสูงผิดปกติ" "สั่นผิดปกติ" บอกอาการแล้ว = ไม่นับว่ากว้าง) */
+const BROAD_RE = /ม[ีั]ป[ัํ]ญหา|อื่น\s*ๆ|ไม่ระบุ|(^|\s|ทำงาน)ผิดปกติ/
+export const isBroadLabel = label => BROAD_RE.test(String(label ?? ''))
+
+/** กลุ่มที่ AI เสนอ → แยกป้ายกว้างออกจากกลุ่มที่ปนป้ายชัด
+ *  กลุ่มที่ปนกัน: ตัดป้ายกว้างออก (เหลือป้ายชัดไม่ถึง 2 = ทิ้งกลุ่ม) · ป้ายกว้างไปอยู่ broad พร้อมป้ายชัดที่ AI จับคู่ไว้ (near)
+ *  กลุ่มที่เป็นป้ายกว้างล้วน หรือป้ายชัดล้วน = คงไว้ตามเดิม */
+export function splitBroadGroups(groups) {
+  const kept = []
+  const near = new Map()
+  for (const g of asList(groups)) {
+    const labels = asList(g?.labels)
+    const broad = labels.filter(isBroadLabel)
+    const sharp = labels.filter(l => !isBroadLabel(l))
+    if (!broad.length || !sharp.length) { kept.push(g); continue }
+    for (const b of broad) near.set(b, [...new Set([...(near.get(b) || []), ...sharp])])
+    if (sharp.length >= 2) kept.push({ ...g, labels: sharp })
+  }
+  const broad = [...near].map(([label, n]) => ({ label, near: n })).sort((a, b) => a.label.localeCompare(b.label, 'th'))
+  return { groups: kept, broad }
+}
+
 /* ── ③ Why-Why ─────────────────────────────────────────────────────────── */
 
 /** เติมข้อเสนอ Why-Why ลงเฉพาะช่องว่าง (ช่องที่คนเขียนแล้วห้ามทับ) · คืน array ใหม่ */
