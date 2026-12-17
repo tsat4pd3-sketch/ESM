@@ -21968,6 +21968,10 @@ const EN = {
   'AI ไม่ได้ตอบผลกลับมา — ลองใหม่': 'AI returned no result — try again',
   'ไม่มีเครื่อง utility': 'No utility equipment',
   'ชั่วคราว': 'Temporary',
+  /* ── 17/12 ผู้ช่วย AI: ป้ายกว้างไม่รวมกับป้ายชัด (DuplicatesPanel) ── */
+  'ป้ายกว้าง': 'Broad labels',
+  'บอกแค่ว่ามีปัญหา ไม่บอกว่าปัญหาอะไร · ไม่รวมกับป้ายที่ระบุชัด ควรพิจารณาแยกเป็นหัวข้อย่อย': 'only say there is a problem, not what it is · not merged with specific labels; consider splitting into sub-topics',
+  'AI เห็นว่าใกล้กับ': 'AI sees it as close to',
 };
 
 export default EN;
