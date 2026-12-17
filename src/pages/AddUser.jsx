@@ -33,6 +33,7 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import { IS_GROUP } from '../appPlatform';   // 🏭 เลือกไซต์ตอนสร้างบัญชี (เฉพาะระบบกรุ๊ปบน INET · ขั้น E6)
 import { isMtnTeamRole, RoleOptGroups, emptyForm, DEPT_ADMIN_ELIGIBLE, posOpts, nzThai } from './addUser/shared';
 import { renderIssueSummary } from './addUser/IssueSummary';
 import { renderIdentityQueue } from './addUser/IdentityQueue';
@@ -60,6 +61,10 @@ export default function AddUser() {
   const [newPos,        setNewPos]        = useState(null);  // { key, label_th, level } = กำลังเพิ่มตำแหน่งใหม่เข้าทะเบียน positions (2026-09-07)
   const [newPosSaving,  setNewPosSaving]  = useState(false);
   const [loading,       setLoading]       = useState(false);
+  /* 🏭 ระบบกรุ๊ป (ขั้น E6): super user / admin ไซต์ สร้างบัญชีให้โรงงานอื่นที่ตัวเองดูแล
+     ค่าว่าง = โรงงานของผู้สร้าง (พฤติกรรมเดิม) · ด่านจริงอยู่ create-user + grp_user_target (DB) · ระบบเดิม (ไม่ใช่ IS_GROUP) ไม่โหลด/ไม่ส่ง */
+  const [grpSites,      setGrpSites]      = useState(null);   // { mine, list: [{id,name,code}] }
+  const [grpSite,       setGrpSite]       = useState('');
   const [message,       setMessage]       = useState(null);
   const [error,         setError]         = useState(null);
   const [resetPw,       setResetPw]       = useState(''); // ช่องตั้งรหัสใหม่ใน modal แก้ไข
@@ -550,6 +555,7 @@ export default function AddUser() {
 
   const openCreate = () => {
     setForm(emptyForm);
+    setGrpSite('');
     setNewPos(null);
     setEditingId(null);
     setModalMode('create');
@@ -589,6 +595,17 @@ export default function AddUser() {
     setShowModal(true);
   };
 
+  useEffect(() => {
+    if (!IS_GROUP || !showModal || modalMode !== 'create') return;
+    let live = true;
+    supabase.rpc('grp_admin_overview').then(({ data, error: e }) => {
+      if (!live) return;
+      setGrpSites(e ? { mine: null, list: [] }
+        : { mine: data?.me?.my_site ?? null, list: (data?.sites || []).filter((x) => x.kind === 'plant' && x.id !== data?.me?.my_site) });
+    });
+    return () => { live = false; };
+  }, [showModal, modalMode]);
+
   const handleCreate = async () => {
     if (!form.email || !form.password) return setError('กรุณากรอก Email และรหัสผ่าน');
     const idErr = validateIdentity();
@@ -598,6 +615,8 @@ export default function AddUser() {
     setLoading(true);
     setMessage(null);
     setError(null);
+    // สร้างให้ไซต์อื่น: ส่วนงาน/ไลน์/ทีมในฟอร์มเป็นของโรงงานผู้สร้าง ⇒ ไม่ส่ง · ไม่บันทึกค่าต่อท้าย (ให้ admin ไซต์นั้นตั้งต่อ)
+    const otherSite = IS_GROUP && !!grpSite;
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch(
@@ -620,6 +639,7 @@ export default function AddUser() {
             team:         form.team || null,
             line_id:      form.lineId ? Number(form.lineId) : null,
             notify_email: form.notifyEmail || null,
+            ...(otherSite ? { section: null, sections: [], team: null, line_id: null, org_node_id: grpSite } : {}),
           }),
         }
       );
@@ -627,7 +647,7 @@ export default function AddUser() {
       if (!res.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด');
       // create-user v14 เขียนโปรไฟล์ครบทุก field ในจังหวะเดียวแล้ว (ไม่มีจังหวะสองให้พลาด)
       // mtn_teams เขียนตามหลัง best-effort (edge ยังไม่รู้จัก field นี้)
-      const subErrs = [
+      const subErrs = otherSite ? [] : [
         await saveMtnTeams(data.user?.id),
         await saveDeptAdmin(data.user?.id),
         await saveEmpLink(data.user?.id),
@@ -902,7 +922,7 @@ export default function AddUser() {
       {renderRoleReference()}
 
       {/* Create / Edit Modal */}
-      {showModal && renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading })}
+      {showModal && renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite })}
     </Page>
   );
 }
