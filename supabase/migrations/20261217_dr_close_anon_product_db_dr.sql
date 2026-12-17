@@ -1,0 +1,75 @@
+-- ══ ปิด anon บนฐาน DR ของ Supabase (Product DB · eyhclzkifitbhbljgoav) · แผนชั่วคราว 2026-12-17 ══════════
+-- 🔴 ห้ามรันจนกว่าจะครบ 3 ข้อ (ลำดับเต็มใน docs/ROLLBACK_DR_CLOSE_ANON.md):
+--   1. DR เชื่อ JWT ของ Main แล้ว (Third-party auth) และลองบนโปรเจกต์ทดลองผ่านแล้ว
+--   2. เว็บบน Render build ใหม่ด้วย VITE_DR_USER_TOKEN=1 แล้ว และล็อกอินใช้งานหน้า DR ได้
+--   3. ตั้ง secret DR_SERVICE_ROLE_KEY ครบ (edge function ฝั่ง Main + GitHub) แล้ว
+-- ไฟล์นี้ดัดแปลงจาก inet/migrations/group/20261207_dr_close_anon_dr.sql (ตัวของ INET) ให้ใช้กับ Supabase ได้
+-- ไม่แก้ policy สักตัว · ไม่แตะ service_role / postgres (cron) / supabase_admin (realtime)
+-- ผลหลังรัน: anon key ล้วน = ไม่มีสิทธิ์ในตาราง/วิว/ฟังก์ชันของ public · คนที่ล็อกอิน (authenticated) ใช้ได้เหมือนเดิม
+--
+-- ⛔ ด่านกันรันพลาด: ต้องสั่ง `set local esm.dr_close_anon_confirm = 'product-db';` ในคำสั่งเดียวกัน (begin ... commit)
+-- รันซ้ำได้ไม่พัง · ย้อนกลับ = 20261217_dr_close_anon_product_db_dr.rollback.sql
+do $$
+begin
+  if coalesce(current_setting('esm.dr_close_anon_confirm', true), '') <> 'product-db' then
+    raise exception 'ยังไม่ได้ยืนยัน — ต้อง set local esm.dr_close_anon_confirm = ''product-db'' ก่อน (อ่าน docs/ROLLBACK_DR_CLOSE_ANON.md)';
+  end if;
+  if to_regclass('public.dr_products') is null or to_regclass('public.profiles') is not null then
+    raise exception 'ฐานนี้ไม่ใช่ DR (Product DB) — ไม่มี dr_products หรือมี profiles ซึ่งเป็นของ Main';
+  end if;
+end $$;
+
+-- ── 1. สำรองสิทธิ์ของ anon ก่อนถอน (ครั้งแรกเท่านั้น — รันซ้ำไม่ทับของเดิม) ──
+create schema if not exists archive;
+create table if not exists archive.dr_anon_grants_backup (
+  obj_kind text not null,            -- table / sequence / function
+  obj_name text not null,            -- ชื่อเต็มแบบ regclass / regprocedure
+  privilege text not null,
+  taken_at timestamptz not null default now(),
+  primary key (obj_kind, obj_name, privilege)
+);
+revoke all on archive.dr_anon_grants_backup from anon, authenticated;
+
+insert into archive.dr_anon_grants_backup (obj_kind, obj_name, privilege)
+select 'table', format('%I.%I', table_schema, table_name), privilege_type
+from information_schema.role_table_grants
+where grantee = 'anon' and table_schema = 'public'
+on conflict do nothing;
+
+insert into archive.dr_anon_grants_backup (obj_kind, obj_name, privilege)
+select 'sequence', c.oid::regclass::text, 'USAGE'
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+-- CASE กันตัววางแผนเรียก has_sequence_privilege กับแถวที่ไม่ใช่ sequence (เจอจริงตอนจำลอง: "pg_toast_… is not a sequence")
+where n.nspname = 'public' and case when c.relkind = 'S' then has_sequence_privilege('anon', c.oid, 'USAGE') else false end
+on conflict do nothing;
+
+insert into archive.dr_anon_grants_backup (obj_kind, obj_name, privilege)
+select 'function', p.oid::regprocedure::text, 'EXECUTE'
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.prokind in ('f','p') and has_function_privilege('anon', p.oid, 'EXECUTE')
+on conflict do nothing;
+
+-- ── 2. ฟังก์ชัน: ให้ authenticated/service_role ตรงๆ ก่อน แล้วค่อยถอน PUBLIC + anon ──
+grant execute on all functions in schema public to authenticated, service_role;
+revoke execute on all functions in schema public from public;
+revoke execute on all functions in schema public from anon;
+
+-- ── 3. ตาราง / วิว / sequence ──
+revoke all on all tables in schema public from anon;
+revoke all on all sequences in schema public from anon;
+
+-- ── 4. ของที่จะสร้างในอนาคต ไม่ให้ anon อีก ──
+alter default privileges in schema public revoke all on tables from anon;
+alter default privileges in schema public revoke all on sequences from anon;
+alter default privileges in schema public revoke execute on functions from anon;
+alter default privileges in schema public revoke execute on functions from public;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;
+
+-- ── 5. ผล ──
+select
+  (select count(*) from archive.dr_anon_grants_backup) as "สิทธิ์ anon ที่สำรองไว้",
+  (select count(*) from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public') as "anon เหลือสิทธิ์ตาราง (ต้อง 0)",
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind in ('f','p') and has_function_privilege('anon', p.oid, 'EXECUTE')) as "anon เรียกฟังก์ชันได้ (ต้อง 0)",
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind in ('f','p') and not has_function_privilege('authenticated', p.oid, 'EXECUTE')) as "authenticated เรียกไม่ได้ (ต้อง 0)";

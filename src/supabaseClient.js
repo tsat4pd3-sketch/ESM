@@ -41,8 +41,13 @@ const supabaseDrKey  = import.meta.env.VITE_SUPABASE_DR_KEY  || 'eyJhbGciOiJIUzI
    ⇒ ส่ง JWT ของคนที่ login ฝั่ง Main ไปทุกคำขอ (บน INET ทั้ง 2 ฐานใช้ JWT_SECRET เดียวกัน = DR ตรวจได้ว่าใคร)
    ยังไม่ login = ส่ง anon key ตามเดิม (ฐานจะไม่ให้อะไรเลย ซึ่งถูกแล้ว)
    ระบบเดิม (Render + Supabase): `IS_GROUP` เป็นเท็จ ⇒ ตัวเลือกเหมือนเดิมเป๊ะ — DR ยังเป็น anon เสมอ (กฎเหล็กใน CLAUDE.md)
-   ⚠️ โหมดนี้ห้ามเรียก `supabaseDR.auth.*` (supabase-js ปิดให้เมื่อใช้ accessToken) — วันนี้ไม่มีใครเรียก */
-const drGroupAuth = IS_GROUP
+   ⚠️ โหมดนี้ห้ามเรียก `supabaseDR.auth.*` (supabase-js ปิดให้เมื่อใช้ accessToken) — วันนี้ไม่มีใครเรียก
+   🔐 แผนชั่วคราว "ปิด anon บน DR ของ Supabase" (2026-12-17): ตั้ง `VITE_DR_USER_TOKEN=1` ตอน build บน Render
+   = ส่ง JWT ของคนที่ login ฝั่ง Main ไป DR เหมือนกรุ๊ป · ไม่ตั้ง = ตัวเลือกเดิมเป๊ะ (DR anon เสมอ)
+   ⚠️ ห้ามตั้งค่านี้จนกว่า DR จะเชื่อ JWT ของ Main แล้ว (Third-party auth) — ไม่งั้น DR ตอบ 401 ทุกคำขอหลัง login
+   📄 docs/ROLLBACK_DR_CLOSE_ANON.md */
+const DR_USER_TOKEN = IS_GROUP || import.meta.env.VITE_DR_USER_TOKEN === '1'
+const drGroupAuth = DR_USER_TOKEN
   ? { accessToken: async () => {
       const { data } = await supabase.auth.getSession()
       return data?.session?.access_token || supabaseDrKey
