@@ -32,7 +32,8 @@ import TabBar from '../components/TabBar';
 import AiClassifyBar from '../components/AiClassifyBar';   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (15/12 · คนติ๊กรับแล้วบันทึกลงใบ MO ได้ 16/12)
 import { planClassifyApply } from '../utils/labelMerge';
 import { runClassifyApply } from '../lib/labelMerge';
-import { askConfirm } from '../utils/askConfirm';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import { askConfirm } from '../utils/askConfirm';
+import { useCanonLabel } from '../lib/labelAlias';   // ป้ายลักษณะปัญหาที่ "นับรวมในกราฟ" (หน้า AI ช่วยจัด · 17/12)   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
 /* ══ 🔍 วิเคราะห์ปัญหา (ซ่อมบำรุง) — QC 7 Tools แยกตามชนิดสินทรัพย์ ══════════  2026-09-22
 
@@ -140,6 +141,7 @@ export default function MtnAnalysis() {
   const [src] = useState('mo');   // คงไว้เพื่อ unit/ป้ายข้อความ — ไม่มี UI สลับแล้ว
   const [team, setTeam] = useState(() => urlParam('team') || 'all');   // แผนกช่าง (แทน dropdown แหล่งข้อมูลเดิม) · ?team= (จอวนหน้า)
   const [orders, setOrders] = useState([]);
+  const canonChar = useCanonLabel('mtn_char');   // ชื่อเดิม → ชื่อหลัก (ยังโหลดไม่เสร็จ/ไม่มีตาราง = ชื่อเดิม)
   const [dts, setDts] = useState([]);
   const [kindByMc, setKindByMc] = useState({});
   const [taxo, setTaxo] = useState([]);      // ทะเบียนอาการ + ทะเบียนดาวน์ไทม์ → พจนานุกรมเดาหมวด
@@ -223,7 +225,8 @@ export default function MtnAnalysis() {
           asset: (o.machine_no || '').trim() || (o.item_type || '').trim() || '(ไม่ระบุอุปกรณ์)',
           label: o.mo_no || '(ยังไม่ออกเลข)',
           group: (o.problem_group || '').trim() || 'ไม่ระบุกลุ่ม',
-          symptom: (o.problem_characteristic || '').trim() || 'ไม่ระบุอาการ',
+          // นับรวมตามชื่อหลัก (พาเรโต/สรุป) — ใบจริง (raw) ยังเก็บชื่อที่คนแจ้งเลือก ใช้ตอนเจาะดู
+          symptom: canonChar((o.problem_characteristic || '').trim()) || 'ไม่ระบุอาการ',
           cause_category: o.cause_category,
           causeText: [o.root_cause, o.cause_other, o.problem_characteristic, o.report_note].filter(Boolean).join(' '),
           line: (o.line_name || '').trim() || '(ไม่ระบุไลน์)',
@@ -249,7 +252,7 @@ export default function MtnAnalysis() {
       });
       return [...moEv, ...dtEv];
     }
-  }, [orders, dts, kindByMc]);
+  }, [orders, dts, kindByMc, canonChar]);
 
   /* ── 🔎 เดาหมวดจากคำที่พนักงานพิมพ์ ก่อนปล่อยให้ตกถัง "อื่นๆ" (user 23/09) ────────
      *"อื่นๆ ยังมาอันดับ 1 — ต้องหาคำอื่นเพื่อจับหมวดให้ได้ก่อน อื่นๆ ต้องเป็นของที่ลงไม่ได้จริงๆ"*

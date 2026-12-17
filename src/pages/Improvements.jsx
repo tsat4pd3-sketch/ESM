@@ -47,6 +47,7 @@ import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่�
 import { localDateStr as todayStr, addDaysStr as addDays } from '../utils/workDate';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { useCanonLabel } from '../lib/labelAlias';   // ป้ายลักษณะปัญหาที่ "นับรวมในกราฟ" (หน้า AI ช่วยจัด · 17/12)
 
 /* ── เฟส PDCA ของขั้นงาน (คำสั่ง user 2026-08-19: แผนงานต้องเห็นชัดว่าขั้นไหนคือ P-D-C-A) ──
    เก็บเป็นคอลัมน์ `improvement_milestones.phase` (migration 20260819_improvement_milestone_phase_dr)
@@ -141,6 +142,8 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
   const [machines, setMachines] = useState([]);
   const [products, setProducts] = useState([]);
   const [mtnProblemTypes, setMtnProblemTypes] = useState([]);   // ลักษณะปัญหาฝั่ง MTN (source='mtn')
+  const canonChar = useCanonLabel('mtn_char');   // ชื่อเดิม → ชื่อหลัก · ยังโหลดไม่เสร็จ/ไม่มีตาราง = ชื่อเดิม
+  const sameChar = useCallback((a, b) => canonChar((a || '').trim()) === canonChar((b || '').trim()), [canonChar]);
   const [mtnOrders, setMtnOrders] = useState([]);               // ใบซ่อม MO — วัดผล + พาเรโต้ + cross-ref
   const [loading, setLoading] = useState(true);
   const [results, setResults] = useState({});          // improvement id -> metric result
@@ -399,9 +402,9 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
   const moCountSince = useCallback((imp) => {
     return mtnOrders.filter(m => m.line_name === imp.line_name
       && (!imp.machine_no || sameMc(m.machine_no, imp.machine_no))
-      && (imp.problem_source !== 'mtn' || !imp.problem_label || m.problem_characteristic === imp.problem_label)
+      && (imp.problem_source !== 'mtn' || !imp.problem_label || sameChar(m.problem_characteristic, imp.problem_label))
       && (m.work_date || String(m.report_at).slice(0, 10)) >= imp.start_date).length;
-  }, [mtnOrders]);
+  }, [mtnOrders, sameChar]);
 
   /* ── ผลลัพธ์ก่อน/หลัง จากข้อมูลจริง ──
      ก่อน = [start-baseline_days, start) · หลัง = [start, วันนี้] (เพดาน baseline_days วัน)
@@ -444,7 +447,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
     if (imp.problem_source === 'mtn') {
       const inWin = mtnOrders.filter(m => m.line_name === imp.line_name
         && (!imp.machine_no || sameMc(m.machine_no, imp.machine_no))
-        && (!imp.problem_label || m.problem_characteristic === imp.problem_label));
+        && (!imp.problem_label || sameChar(m.problem_characteristic, imp.problem_label)));   // ชื่อที่นับรวมในกราฟ = อาการเดียวกัน
       const dOf = (m) => m.work_date || String(m.report_at).slice(0, 10);
       const bMO = inWin.filter(m => { const d = dOf(m); return d >= from && d < imp.start_date; });
       const aMO = inWin.filter(m => { const d = dOf(m); return d >= imp.start_date && d <= to; });
@@ -536,7 +539,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
       matBefore: perMat.before, matAfter: perMat.after,
       partial: partialOf(dfRes, 'ของเสีย'),
     };
-  }, [mtnOrders]);
+  }, [mtnOrders, sameChar]);
 
   /* ── 💰 cost saving (2026-08-11): แปลงผลก่อน/หลัง เป็นบาท ──
      downtime: Δนาที/วัน × rate(DL+OH+DP ก้อนที่เลือก)/60
@@ -675,8 +678,9 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
       const dOf = (m) => m.work_date || String(m.report_at).slice(0, 10);
       const agg = new Map();
       mtnOrders.filter(m => m.line_name === line_name && dOf(m) >= from).forEach(m => {
-        const key = `${m.problem_characteristic || ''}::${normCode(m.machine_no)}`; // เครื่องเดียวกันที่พิมพ์ไม่เป๊ะ = แถวเดียวกัน
-        const cur = agg.get(key) || { label: m.problem_characteristic || 'ทุกอาการ', machine_no: m.machine_no || '', value: 0, count: 0, planned: false, mins: 0, descCount: new Map() };
+        const ch = canonChar((m.problem_characteristic || '').trim());   // ชื่อที่นับรวมในกราฟ = แถวเดียวกัน
+        const key = `${ch}::${normCode(m.machine_no)}`; // เครื่องเดียวกันที่พิมพ์ไม่เป๊ะ = แถวเดียวกัน
+        const cur = agg.get(key) || { label: ch || 'ทุกอาการ', machine_no: m.machine_no || '', value: 0, count: 0, planned: false, mins: 0, descCount: new Map() };
         cur.value += 1; cur.count += 1;
         if (m.report_at && m.repair_done_at) cur.mins += Math.max(0, (new Date(m.repair_done_at) - new Date(m.report_at)) / 60000);
         agg.set(key, cur);
@@ -738,7 +742,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
       .sort((a, b) => (a.planned ? 1 : 0) - (b.planned ? 1 : 0) || b.value - a.value)
       .slice(0, 10);
     setPareto({ loading: false, rows, byKey });
-  }, [mtnOrders]);
+  }, [mtnOrders, canonChar]);
 
   useEffect(() => {
     if (modal) loadPareto(modal.line_name, modal.problem_source, Number(modal.baseline_days) || 30);
@@ -943,7 +947,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
           → ไลน์ลูก (HDF1) ที่สินค้าผูกไว้กับไลน์แม่ = เลือกพาร์ทไม่ได้เลย
      กติกา: **เสนอลำดับ ไม่ตัดตัวเลือกทิ้ง** — ปัญหาย้ายไปเกิดที่เครื่องใหม่ที่ยังไม่มีประวัติได้ */
   const paretoHits = pareto.byKey?.[
-    modal?.problem_source === 'mtn' ? (modal?.problem_label || '') : (modal?.problem_type_id || '')
+    modal?.problem_source === 'mtn' ? canonChar((modal?.problem_label || '').trim()) : (modal?.problem_type_id || '')   // พาเรโต MO ใช้ชื่อหลัก
   ] || [];
   const hitUnit = modal?.problem_source === 'defect' ? tr("ชิ้น") : modal?.problem_source === 'mtn' ? tr("ใบ") : tr("นาที");
   const hitMc = new Map();    // normCode → แถวพาเรโต้ (เครื่องที่เคยเกิดปัญหานี้)
