@@ -28,6 +28,7 @@ Kaizen (`Improvements.jsx`) **ยังไม่ใส่** — ไฟล์ต�
 - เพิ่มงานใหม่ = เติม `TASKS` + `SPECS` ใน edge **และ** `AI_TASKS` ใน `src/utils/aiAssist.js` (เทส `aiAssist.test.mjs` เทียบ)
 
 ## 🔗 รวมป้าย (16/12 · user เคาะ "ใบเก่าเปลี่ยนตาม")
+- 🚪 **ทางเข้า (17/12 · user สั่ง):** `/ai-assist?tab=duplicates` + ทางลัด "รวมป้ายซ้ำ (AI)" ในเมนู ⋯ ที่หัว `/mtn-analysis` (ปุ่มตายตัวเต็ม 2 แล้ว · UI §6.35) (โชว์เมื่อ `useCanAi()` + `canAccessPage('/ai-assist')`) — ทางลัดพาไปหน้าเดิม **ห้ามสร้างตัวรวมชุดที่ 2 ในหน้าวิเคราะห์**
 กติกา/แผน `src/utils/labelMerge.js` (`planMerge` · pure · เทส) · อ่าน/เขียน `src/lib/labelMerge.js` (`loadMergeData` → `runMerge` · `undoMerge`)
 - **ลักษณะ/กลุ่มปัญหา MO** (`mtn_problem_types` จับคู่ด้วยข้อความ): ① จดประวัติ ② แก้ใบซ่อม `problem_characteristic`/`problem_group` ตาม id ที่นับไว้ + ยังเป็นค่าเดิม
   ③ เปลี่ยนชื่อแถวทะเบียน (แถวที่ซ้ำเป๊ะกับป้ายที่เก็บ — ลักษณะ+รายละเอียด+ทีมเดียวกัน — ปิดใช้ด้วย) · ใบซ่อมก่อนทะเบียน = ล้มกลางทางใบยังชี้ชื่อที่มีอยู่จริง

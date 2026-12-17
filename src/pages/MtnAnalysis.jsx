@@ -29,7 +29,9 @@ import NoticeBar from '../components/NoticeBar';
 import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 import { tr as trI18n } from '../utils/i18n';
 import TabBar from '../components/TabBar';
-import AiClassifyBar from '../components/AiClassifyBar';   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (15/12 · คนติ๊กรับแล้วบันทึกลงใบ MO ได้ 16/12)
+import AiClassifyBar from '../components/AiClassifyBar';
+import { useCanAi } from '../components/AiDraftButton';
+import OverflowMenu from '../components/OverflowMenu';   // ทางลัดรวมป้ายซ้ำ (17/12) — โชว์เฉพาะคนที่ใช้ AI ได้   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (15/12 · คนติ๊กรับแล้วบันทึกลงใบ MO ได้ 16/12)
 import { planClassifyApply } from '../utils/labelMerge';
 import { runClassifyApply } from '../lib/labelMerge';
 import { askConfirm } from '../utils/askConfirm';
@@ -127,6 +129,7 @@ const MAIN_TABS = [
 export default function MtnAnalysis() {
   const { role, lineId, sections, scopeIdx, mtnTeams: userMtnTeams, allUnits, fullName } = useContext(UserContext);
   const navigate = useNavigate();
+  const canAi = useCanAi();
   const [tab, setTab] = useTabParam(MAIN_TABS.map(t => t.key), 'kpi');
   // ⚠️ ชนิดสินทรัพย์ใช้ `?asset=` — แท็บซ้อนแท็บห้ามใช้ `?tab=` ซ้ำ (UI-CONVENTIONS §6.8)
   const [asset, setAsset] = useTabParam(ASSET_CLASSES.map(a => a.key), 'machine', 'asset');
@@ -487,6 +490,12 @@ export default function MtnAnalysis() {
                 {loading ? trI18n('กำลังโหลด…') : trI18n('รีเฟรช')}
               </button>
             )}
+            {/* ทางลัดรวมป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เรื่องเดียวกัน (17/12 · user สั่ง) — ตัวรวม/ด่านสิทธิ์รายทีม/ประวัติย้อน อยู่ที่ /ai-assist ที่เดียว */}
+            <OverflowMenu items={[
+              { key: 'ai-merge', label: 'รวมป้ายซ้ำ (AI)', onClick: () => navigate('/ai-assist?tab=duplicates'),
+                title: 'ให้ AI ชี้ป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เป็นเรื่องเดียวกัน แล้วรวมให้พาเรโตไม่แตกแท่ง',
+                hidden: !(canAi && canAccessPage('/ai-assist', role)) },
+            ]} />
           </>
         }
       />
