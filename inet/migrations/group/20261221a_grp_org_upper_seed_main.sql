@@ -1,20 +1,25 @@
--- ══ ระบบกรุ๊ป — ลงผังชั้นบนของทุกบริษัทในเครือ (SPG → บริษัท → โรงงาน) · ฐาน Main INET (thai_summit_esm) · 2026-12-21 ══
+-- ══ ระบบกรุ๊ป — ลงผังชั้นบนของทุกบริษัทในเครือ (SPG → บริษัท/โรงงาน ชั้นเดียว) · ฐาน Main INET (thai_summit_esm) · 2026-12-21 · แก้ 17/12 ══
 -- 🔴 ห้ามรันกับ Supabase · รันหลัง 20261212b · รันซ้ำได้ (แถวที่มีอยู่แล้วไม่แตะ)
 -- 📄 docs/modules/group-platform.md §ขั้น E7 · docs/modules/org-hierarchy.md §ชั้นบนของผัง
 --
 -- ที่มา (user 17/12): "ในrepoจะมี comcodeแล้วนะ" + "รหัสพนักงานกับชื่อพนักงาน ไว้ให้เค้าไปใส่เองหลังเราสร้างuser admin plant"
 --   ⇒ ไฟล์นี้ลง **โหนดผังเท่านั้น** ไม่ลงพนักงาน/บัญชี/ส่วนงาน
+-- แก้ 17/12 (user): "ชั้นบริษัทกับชั้นโรงงานเอาไห้อยู่ชั้นเดียวเลย อย่าง TSAT ไม่มี มีเป็น TSAT1 3 4 แยก3บริษัท" + เลือก "รวมใน PR 51"
+--   ⇒ บริษัทที่มีโรงงาน = ไม่มีโหนดบริษัทคั่น · ทุกโรงงานเป็นโหนด plant อยู่ใต้ SPG ตรง (โรงงาน = บริษัทในชั้นเดียวกัน)
+--   ⇒ บริษัทที่ไฟล์บัญชียังไม่มีโรงงาน (15 แห่ง) = ลงเป็นโหนด company ใต้ SPG ไว้ก่อน (สร้างบัญชีให้ยังไม่ได้จนกว่าจะมีโรงงาน)
 -- แหล่งข้อมูลในรีโป (ไม่พิมพ์เอง):
 --   · SPG + บริษัท 26 แห่ง = seed ของ supabase/migrations/20261125_companies_registry_main.sql (template Com Code 25/11)
 --   · โรงงาน 18 แห่ง = คู่ company|plant_code|plant_name ใน supabase/migrations/20261103_cost_centers_sap_2027_main.sql (Activity Rate 2027)
 -- กติกา:
---   · ชื่อ SPG = spg_name ในทะเบียน · ชื่อบริษัท = ชื่อย่อ (ทะเบียนยังไม่มีชื่อเต็ม · เหมือนโหนด TSAT เดิม) · ชื่อโรงงาน = plant_name ในไฟล์บัญชี
+--   · ชื่อ SPG = spg_name ในทะเบียน · ชื่อบริษัทที่ยังไม่มีโรงงาน = ชื่อย่อ · ชื่อโรงงาน = plant_name ในไฟล์บัญชี (TSAT-P1 / TSAT-P3 · TSAT-P4 เดิมไม่เปลี่ยนชื่อ)
 --   · code: SPG = spg_no · บริษัท = sap_code (บริษัท SAP B1 ไม่มี sap_code ⇒ ใช้ sap_b1_code) · โรงงาน = plant_code ตามไฟล์ (ห้ามแกะจากรหัส CC)
---   · 4 โหนดเดิมสาย P4 (TSG · AMF 2000 · TSAT 2100 · TSAT-P4 2140) ไม่แตะ · แถวที่มี kind+code ซ้ำอยู่แล้ว = ข้าม
+--   · โหนดเดิม: TSG · AMF 2000 · TSAT-P4 2140 ไม่ลบ ไม่เปลี่ยน id · TSAT-P4 ย้ายพ่อจากบริษัท TSAT ขึ้นไปใต้ AMF
+--     โหนดบริษัท TSAT 2100 เดิม = ปิด (is_active=false · ไม่ลบ) · ถ้ายังมีลูกอื่นหรือแถวไหนชี้อยู่ = หยุดทั้งก้อน (ไม่เดา)
+--     ทุกการย้าย/ปิดจดใน grp.org_flatten_log ให้ไฟล์ย้อนคืนตัวต่อตัว
+--   · แถวที่มี kind+code ซ้ำอยู่แล้ว = ข้าม
 --   · id ตายตัว a0000000-0000-4000-8<k>00-<code 12 หลัก> · k: 1 = SPG · 2 = บริษัท · 3 = โรงงาน (กันชนกัน เช่น TSAP บริษัท 2900 = โรงงาน 2900)
---   · บริษัทที่ไฟล์บัญชีไม่มีโรงงาน (14 แห่ง) = ลงแค่โหนดบริษัท · ยังสร้างบัญชีให้ไม่ได้จนกว่าจะเพิ่มโรงงาน (grp.user_target ต้องมีโรงงาน)
 --   · SPG 9000 Other ไม่มีบริษัทในทะเบียน ⇒ ไม่ลง
--- ย้อน = 20261221_grp_org_upper_seed.rollback_main.sql (ลบเฉพาะ id ชุดนี้ · ปฏิเสธถ้ามีแถวไหนชี้อยู่)
+-- ย้อน = 20261221_grp_org_upper_seed.rollback_main.sql (คืนการย้าย/ปิด แล้วลบเฉพาะ id ชุดนี้ · ปฏิเสธถ้ามีแถวไหนชี้อยู่)
 do $$
 begin
   if current_database() <> 'thai_summit_esm' then
@@ -93,6 +98,19 @@ create or replace function pg_temp.seed_id(k int, code text) returns uuid langua
 
 -- โหนดที่มีอยู่แล้ว (kind + code) ใช้ของเดิมเป็นพ่อ ไม่สร้างซ้ำ
 create temp table seed_node (kind text, code text, id uuid) on commit drop;
+-- บริษัทที่มีโรงงานในไฟล์บัญชี (11 แห่ง) = ไม่มีโหนดบริษัท · ที่เหลือ 15 แห่ง = โหนดบริษัทอย่างเดียว
+create temp table seed_co_plants on commit drop as select distinct company as code from seed_plant;
+
+-- ทะเบียนการย้าย/ปิดโหนดเดิม (ให้ไฟล์ย้อนคืนตัวต่อตัว · client อ่าน/เขียนไม่ได้)
+create table if not exists grp.org_flatten_log (
+  node_id    uuid primary key,
+  action     text not null check (action in ('reparent', 'deactivate')),
+  old_parent uuid,
+  old_active boolean,
+  logged_at  timestamptz not null default now()
+);
+comment on table grp.org_flatten_log is 'โหนดเดิมที่ 20261221a ย้ายพ่อ/ปิด (รวมชั้นบริษัทกับโรงงาน) — ไฟล์ย้อนคืนตามนี้';
+revoke all on table grp.org_flatten_log from public, anon, authenticated;
 
 -- ── SPG ──
 insert into public.org_nodes (id, kind, name, code, parent_id, sort_order, is_active)
@@ -103,46 +121,92 @@ on conflict (id) do nothing;
 insert into seed_node select 'spg', s.spg_no,
   (select n.id from public.org_nodes n where n.kind = 'spg' and n.code = s.spg_no order by n.id limit 1) from seed_spg s;
 
--- ── บริษัท ──
+-- ── บริษัทที่ยังไม่มีโรงงาน (15) ──
 insert into public.org_nodes (id, kind, name, code, parent_id, sort_order, is_active)
 select pg_temp.seed_id(2, c.node_code), 'company', c.code, c.node_code, sp.id, c.sort_order, true
   from seed_company c join seed_node sp on sp.kind = 'spg' and sp.code = c.spg_no
- where not exists (select 1 from public.org_nodes n where n.kind = 'company' and n.code = c.node_code)
+ where c.code not in (select code from seed_co_plants)
+   and not exists (select 1 from public.org_nodes n where n.kind = 'company' and n.code = c.node_code)
 on conflict (id) do nothing;
-insert into seed_node select 'company', c.code,
-  (select n.id from public.org_nodes n where n.kind = 'company' and n.code = c.node_code order by n.id limit 1) from seed_company c;
 
--- ── โรงงาน ──
+-- ── โรงงานเดิมที่อยู่ใต้โหนดบริษัท (เช่น TSAT-P4 ใต้ TSAT) → ย้ายขึ้นไปใต้ SPG ของบริษัทนั้น ──
+insert into grp.org_flatten_log (node_id, action, old_parent)
+select pl.id, 'reparent', pl.parent_id
+  from seed_plant p
+  join seed_company c on c.code = p.company
+  join public.org_nodes pl on pl.kind = 'plant' and pl.code = p.plant_code
+  join public.org_nodes co on co.id = pl.parent_id and co.kind = 'company'
+on conflict (node_id) do nothing;
+update public.org_nodes pl
+   set parent_id = sp.id
+  from seed_plant p
+  join seed_company c on c.code = p.company
+  join seed_node sp on sp.kind = 'spg' and sp.code = c.spg_no
+ where pl.kind = 'plant' and pl.code = p.plant_code
+   and pl.parent_id is distinct from sp.id
+   and exists (select 1 from public.org_nodes co where co.id = pl.parent_id and co.kind = 'company');
+
+-- ── โหนดบริษัทเดิมของบริษัทที่มีโรงงาน (เช่น TSAT 2100) → ปิด · ยังมีลูก/แถวชี้อยู่ = หยุดทั้งก้อน ──
+do $$
+declare r record; c record; v_n bigint; v_hits text;
+begin
+  for c in
+    select n.id, n.name, n.code from public.org_nodes n
+      join seed_company sc on sc.node_code = n.code and sc.code in (select code from seed_co_plants)
+     where n.kind = 'company' and n.is_active
+  loop
+    v_hits := '';
+    select count(*) into v_n from public.org_nodes t where t.parent_id = c.id;
+    if v_n > 0 then v_hits := v_hits || format(' ลูกในผัง=%s', v_n); end if;
+    for r in
+      select cn.conrelid::regclass as tbl, a.attname as col
+        from pg_constraint cn
+        join pg_attribute a on a.attrelid = cn.conrelid and a.attnum = cn.conkey[1]
+       where cn.contype = 'f' and cn.confrelid = 'public.org_nodes'::regclass and array_length(cn.conkey, 1) = 1
+         and not (cn.conrelid = 'public.org_nodes'::regclass and a.attname = 'parent_id')
+    loop
+      execute format('select count(*) from %s t where t.%I = $1', r.tbl, r.col) into v_n using c.id;
+      if v_n > 0 then v_hits := v_hits || format(' %s.%s=%s', r.tbl, r.col, v_n); end if;
+    end loop;
+    if v_hits <> '' then
+      raise exception 'ปิดโหนดบริษัท % (%) ไม่ได้ — ยังมีแถวชี้อยู่:% · ต้องย้ายไปที่โรงงานก่อน', c.name, c.code, v_hits;
+    end if;
+    insert into grp.org_flatten_log (node_id, action, old_active) values (c.id, 'deactivate', true) on conflict (node_id) do nothing;
+    update public.org_nodes set is_active = false where id = c.id;
+  end loop;
+end $$;
+
+-- ── โรงงานใหม่ ใต้ SPG ตรง ──
 insert into public.org_nodes (id, kind, name, code, parent_id, sort_order, is_active)
-select pg_temp.seed_id(3, p.plant_code), 'plant', p.plant_name, p.plant_code, co.id, p.plant_code::int, true
-  from seed_plant p join seed_node co on co.kind = 'company' and co.code = p.company
+select pg_temp.seed_id(3, p.plant_code), 'plant', p.plant_name, p.plant_code, sp.id, p.plant_code::int, true
+  from seed_plant p
+  join seed_company c on c.code = p.company
+  join seed_node sp on sp.kind = 'spg' and sp.code = c.spg_no
  where not exists (select 1 from public.org_nodes n where n.kind = 'plant' and n.code = p.plant_code)
 on conflict (id) do nothing;
 
 -- ── ตรวจผล (ไม่ครบ = rollback ทั้งก้อน) ──
 do $$
-declare v_spg int; v_co int; v_pl int; v_bad int;
+declare v_spg int; v_co int; v_co_left int; v_pl int; v_bad int;
 begin
   select count(distinct code) into v_spg from public.org_nodes where kind = 'spg' and is_active and code in (select spg_no from seed_spg);
-  select count(distinct code) into v_co  from public.org_nodes where kind = 'company' and is_active and code in (select node_code from seed_company);
-  select count(distinct code) into v_pl  from public.org_nodes where kind = 'plant' and is_active and code in (select plant_code from seed_plant);
-  if v_spg <> 8 or v_co <> 26 or v_pl <> 18 then
-    raise exception 'ผังชั้นบนไม่ครบ: SPG % / 8 · บริษัท % / 26 · โรงงาน % / 18', v_spg, v_co, v_pl;
+  select count(distinct n.code) into v_co from public.org_nodes n join seed_company c on c.node_code = n.code
+   where n.kind = 'company' and n.is_active and c.code not in (select code from seed_co_plants);
+  select count(*) into v_co_left from public.org_nodes n join seed_company c on c.node_code = n.code
+   where n.kind = 'company' and n.is_active and c.code in (select code from seed_co_plants);
+  select count(distinct code) into v_pl from public.org_nodes where kind = 'plant' and is_active and code in (select plant_code from seed_plant);
+  if v_spg <> 8 or v_co <> 15 or v_pl <> 18 or v_co_left <> 0 then
+    raise exception 'ผังชั้นบนไม่ครบ: SPG % / 8 · บริษัทที่ยังไม่มีโรงงาน % / 15 · โรงงาน % / 18 · โหนดบริษัทที่มีโรงงานค้าง % (ต้อง 0)', v_spg, v_co, v_pl, v_co_left;
   end if;
-  -- ทุกโรงงานในชุดต้องไต่ขึ้นถึง TSG ผ่านบริษัท → SPG ที่ถูกตัว
+  -- ทุกโรงงานในชุดต้องอยู่ใต้ SPG ของบริษัทมันตรง และ SPG ต่อ TSG
   select count(*) into v_bad
     from seed_plant p
+    join seed_company c on c.code = p.company
     join public.org_nodes pl on pl.kind = 'plant' and pl.code = p.plant_code
-    join public.org_nodes co on co.id = pl.parent_id and co.kind = 'company'
-    join seed_company c on c.node_code = co.code
-    join public.org_nodes sp on sp.id = co.parent_id and sp.kind = 'spg' and sp.code = c.spg_no
-   where sp.parent_id is distinct from 'a0000000-0000-4000-8000-000000000001' or c.code <> p.company;
-  if v_bad > 0 then raise exception 'มีโรงงาน % แห่งต่อผังผิดสาย', v_bad; end if;
-  if (select count(*) from seed_plant p join public.org_nodes pl on pl.kind = 'plant' and pl.code = p.plant_code
-        join public.org_nodes co on co.id = pl.parent_id join seed_company c on c.node_code = co.code and c.code = p.company) <> 18 then
-    raise exception 'มีโรงงานที่ไม่ได้อยู่ใต้บริษัทของมัน';
-  end if;
-  raise notice 'ผังชั้นบน: SPG 8 · บริษัท 26 · โรงงาน 18 ✅';
+    left join public.org_nodes sp on sp.id = pl.parent_id and sp.kind = 'spg' and sp.code = c.spg_no
+   where sp.id is null or sp.parent_id is distinct from 'a0000000-0000-4000-8000-000000000001';
+  if v_bad > 0 then raise exception 'มีโรงงาน % แห่งต่อผังผิดสาย (ต้องอยู่ใต้ SPG ของบริษัทตรง)', v_bad; end if;
+  raise notice 'ผังชั้นบน: SPG 8 · บริษัทที่ยังไม่มีโรงงาน 15 · โรงงาน 18 (ชั้นเดียวกับบริษัท) ✅';
 end $$;
 
 commit;

@@ -1,5 +1,5 @@
--- ══ ย้อน 20261221a — ลบโหนดชั้นบนที่ไฟล์นั้นสร้าง (id ชุด a0000000-0000-4000-8{1,2,3}00-…) · ฐาน Main INET ══
--- 🔴 ห้ามรันกับ Supabase · 4 โหนดเดิมสาย P4 (id …-8000-…) ไม่แตะ
+-- ══ ย้อน 20261221a — คืนโหนดเดิมที่ถูกย้าย/ปิด แล้วลบโหนดชั้นบนที่ไฟล์นั้นสร้าง (id ชุด a0000000-0000-4000-8{1,2,3}00-…) · ฐาน Main INET ══
+-- 🔴 ห้ามรันกับ Supabase · 4 โหนดเดิมสาย P4 (id …-8000-…) ไม่ลบ · TSAT-P4 กลับไปอยู่ใต้บริษัท TSAT · TSAT เปิดกลับ (ตาม grp.org_flatten_log)
 -- ปฏิเสธทั้งก้อนถ้ามีแถวไหนชี้โหนดชุดนี้อยู่ (ลูกในผัง · บัญชี · ผู้ดูแลไซต์ · ภาพรวม · ค่าตั้ง ฯลฯ) — ต้องย้ายหรือลบแถวพวกนั้นก่อน
 do $$
 declare r record; v_n bigint; v_hits text := '';
@@ -10,6 +10,13 @@ begin
   -- Cost Center ของ E8 ผูกโรงงานด้วย plant_code (ไม่มี FK) ⇒ ต้องย้อน E8 ก่อน ไม่งั้นรหัสค้างโดยไม่มีโรงงาน
   if to_regclass('grp.cost_center_seed') is not null then
     raise exception 'ย้อนไม่ได้ — ยังมี Cost Center ของ 20261222a อยู่ ให้รัน 20261222_grp_cost_centers_seed.rollback_main.sql ก่อน';
+  end if;
+  -- คืนการย้าย/ปิดของ 20261221a ก่อน (ทั้งบล็อกนี้ล้ม = ย้อนกลับหมด ไม่ค้างครึ่งทาง)
+  if to_regclass('grp.org_flatten_log') is not null then
+    update public.org_nodes n set is_active = l.old_active
+      from grp.org_flatten_log l where l.action = 'deactivate' and n.id = l.node_id;
+    update public.org_nodes n set parent_id = l.old_parent
+      from grp.org_flatten_log l where l.action = 'reparent' and n.id = l.node_id;
   end if;
   create temp table rb_ids on commit drop as
     select id from public.org_nodes
@@ -39,5 +46,6 @@ begin
   delete from public.org_nodes where id in (select id from rb_ids) and kind = 'plant';
   delete from public.org_nodes where id in (select id from rb_ids) and kind = 'company';
   delete from public.org_nodes where id in (select id from rb_ids) and kind = 'spg';
+  drop table if exists grp.org_flatten_log;
   raise notice 'ย้อนผังชั้นบนแล้ว';
 end $$;

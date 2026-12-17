@@ -756,14 +756,15 @@ select split_part(l,'|',1) as code, split_part(l,'|',2) as company, split_part(l
        split_part(l,'|',4) as plant_name, split_part(l,'|',5) as short_text
 from raw where l <> '';
 
--- ต้องมีโหนดโรงงานครบ 18 แห่ง (E7) และอยู่ใต้บริษัทชื่อเดียวกับในไฟล์ — ไม่งั้นหยุดทั้งก้อน
+-- ต้องมีโหนดโรงงานครบ 18 แห่ง (E7) — ไม่งั้นหยุดทั้งก้อน
+-- (แก้ 17/12: บริษัทกับโรงงานอยู่ชั้นเดียวกัน ⇒ โรงงานไม่มีโหนดบริษัทเป็นพ่อแล้ว · บริษัทของรหัสอยู่ที่ cost_centers.company · สายผังตรวจใน 20261221a)
 do $$
 declare v_miss text;
 begin
   select string_agg(s.company || ' ' || s.plant_code, ', ' order by s.plant_code) into v_miss
     from (select distinct company, plant_code from seed_cc) s
-   where not exists (select 1 from public.org_nodes p join public.org_nodes c on c.id = p.parent_id
-                      where p.kind = 'plant' and p.code = s.plant_code and c.kind = 'company' and c.name = s.company);
+   where not exists (select 1 from public.org_nodes p
+                      where p.kind = 'plant' and p.code = s.plant_code and p.is_active);
   if v_miss is not null then
     raise exception 'ยังไม่มีโหนดโรงงานในผัง: % — รัน 20261221a (ผังชั้นบน) ก่อน', v_miss;
   end if;
