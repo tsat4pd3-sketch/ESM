@@ -14690,7 +14690,7 @@ test('⏳ busy-render-children — BusyButton รองรับ children ฟั
    เดิม Login ไม่มีปุ่มแสดงรหัส (พึ่งตาของ Edge ที่หายตอนคลิกออก · Chrome/TV ไม่มี) · ChangePasswordModal วาดปุ่มเอง */
 test('👁 password-input-shared — ห้าม <input type="password"> ดิบนอก PasswordInput', () => {
   const ALLOW = new Map([
-    ['src/pages/AddUser.jsx', 'session อื่นจองไฟล์อยู่ (12/16) — ปลดจองแล้วเปลี่ยนเป็น PasswordInput'],
+    ['src/pages/addUser/UserModal.jsx', 'session อื่นจองไฟล์อยู่ (12/16) — ปลดจองแล้วเปลี่ยนเป็น PasswordInput · ฟอร์มย้ายจาก AddUser.jsx (แตกไฟล์ 17/12)'],
     ['src/pages/NotificationConfig.jsx', 'ช่อง token บอท ไม่ใช่รหัสผู้ใช้ + session อื่นจองไฟล์อยู่ (12/16)'],
   ]);
   const bad = [];
