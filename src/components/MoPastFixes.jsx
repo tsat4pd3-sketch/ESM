@@ -2,7 +2,9 @@
    ใช้ 2 ที่ใน `/mtn-repair`: ฟอร์มแจ้งซ่อม (หลังเลือกเครื่อง+อาการ) · ใบที่เปิดดู (กล่องขั้น 1)
    · ตรรกะทั้งหมดอยู่ `utils/moPastFixes.js` (pure · เทส) ห้ามคิดในไฟล์นี้
    · ดึงใบผ่าน RPC `mtn_orders_by_machine` (DR · มีอยู่แล้ว 19/10) เลือกเฉพาะคอลัมน์ที่ใช้ (egress)
-     จำผลต่อเครื่องไว้ในหน่วยความจำระหว่างเปิดหน้า ⇒ เปลี่ยนอาการไปมา ไม่ยิงซ้ำ
+     โหลดใหม่ทุกครั้งที่แผงเปิด/เปลี่ยนเครื่อง (ไม่แคชข้ามการเปิด — ใบที่เพิ่งซ่อมเสร็จต้องเห็นทันที · review 17/12)
+     เปลี่ยนอาการไปมาในแผงเดิม = ไม่ยิงซ้ำ
+   · ขอ CAP+1 แถวเพื่อรู้ว่าถูกตัด (RPC คืนใบล่าสุดตาม report_at) ⇒ ถูกตัด = ขึ้นป้ายว่านับไม่ครบ ห้ามบอก "ไม่มีเคสเดิม"
    · 🔴 โหลดไม่ได้ = เขียนบนจอ (ห้ามโชว์ "ไม่มีเคสเดิม" ทั้งที่อ่านไม่ได้) · ไม่เขียนฐาน · ไม่ส่งข้อมูลออกนอกระบบ */
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseDR } from '../supabaseClient';
@@ -14,20 +16,16 @@ import Icon from './Icon';
 
 const COLS = 'id, mo_no, machine_no, line_name, problem_characteristic, status, is_sample, report_at, repair_done_at, root_cause, solution';
 const CAP = 300;
-const cache = new Map();   // machineKey → Promise<{ rows, err }>
-
 function loadHistory(machineNo) {
   const k = machineKey(machineNo);
-  if (!cache.has(k)) {
-    const p = supabaseDR.rpc('mtn_orders_by_machine', { p_machine_no: machineNo, p_limit: CAP }).select(COLS)
-      .then(({ data, error }) => {
-        if (error) { cache.delete(k); return { rows: [], err: error.message || String(error) }; }
-        // ด่านชั้นสองเหมือน MachineRepairHistory — RPC คืนเกิน/เปลี่ยน = ใบเครื่องอื่นห้ามปน
-        return { rows: (data || []).filter(o => machineKey(o.machine_no) === k), err: null };
-      }, (e) => { cache.delete(k); return { rows: [], err: e?.message || String(e) }; });
-    cache.set(k, p);
-  }
-  return cache.get(k);
+  return supabaseDR.rpc('mtn_orders_by_machine', { p_machine_no: machineNo, p_limit: CAP + 1 }).select(COLS)
+    .then(({ data, error }) => {
+      if (error) return { rows: [], cut: false, err: error.message || String(error) };
+      // ด่านชั้นสองเหมือน MachineRepairHistory — RPC คืนเกิน/เปลี่ยน = ใบเครื่องอื่นห้ามปน
+      const all = (data || []).filter(o => machineKey(o.machine_no) === k);
+      const cut = all.length > CAP;
+      return { rows: cut ? all.slice(0, CAP) : all, cut, err: null };
+    }, (e) => ({ rows: [], cut: false, err: e?.message || String(e) }));
 }
 
 const box = (c) => ({
@@ -38,12 +36,12 @@ const box = (c) => ({
 /** machineNo · characteristic · refAt (ms/ISO = เวลาที่ใบนี้แจ้ง · ฟอร์มใหม่ = ตอนเปิดฟอร์ม) · excludeId · lineNames */
 export default function MoPastFixes({ machineNo, characteristic, refAt, excludeId = null, lineNames = null }) {
   const key = machineKey(machineNo);
-  const [st, setSt] = useState({ key: '', rows: [], err: null, loading: false });
+  const [st, setSt] = useState({ key: '', rows: [], cut: false, err: null, loading: false });
   useEffect(() => {
     if (!key) return undefined;
     let alive = true;
-    setSt(s => (s.key === key ? s : { key, rows: [], err: null, loading: true }));
-    loadHistory(machineNo).then(r => { if (alive) setSt({ key, rows: r.rows, err: r.err, loading: false }); });
+    setSt({ key, rows: [], cut: false, err: null, loading: true });
+    loadHistory(machineNo).then(r => { if (alive) setSt({ key, rows: r.rows, cut: r.cut, err: r.err, loading: false }); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -58,6 +56,10 @@ export default function MoPastFixes({ machineNo, characteristic, refAt, excludeI
   if (!key || !String(characteristic || '').trim()) return null;
   if (st.key !== key || st.loading) return <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>{tr("กำลังดูเคสเดิมของเครื่องนี้…")}</div>;
   if (st.err) return <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 6 }}>{tr("โหลดประวัติเครื่องไม่ได้ — ยังบอกเคสเดิมไม่ได้")}: {st.err}</div>;
+
+  const cutNote = st.cut
+    ? <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{tr("เครื่องนี้มีใบมากกว่า")} {CAP} {tr("ใบ — นับเฉพาะ")} {CAP} {tr("ใบล่าสุด ใบเก่ากว่านั้นไม่ได้นับ")}</div>
+    : null;
 
   return (
     <div>
@@ -94,10 +96,15 @@ export default function MoPastFixes({ machineNo, characteristic, refAt, excludeI
             </div>
           ))}
           {fixes.noCause > 0 && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr("ไม่ได้ลงสาเหตุ")} {fixes.noCause} {tr("ใบ (ไม่นับ)")}</div>}
+          {cutNote}
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr("นับจากใบซ่อมจริงในระบบ ไม่ได้ส่งข้อมูลออกนอกระบบ")}</div>
         </div>
       ) : (
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>{fixes?.broad ? tr("ยังไม่มีเคสเดิมที่ลงสาเหตุไว้ของเครื่องนี้") : tr("ยังไม่มีเคสเดิมของเครื่องนี้ อาการนี้")}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>
+          {st.cut
+            ? tr("ไม่เจอเคสเดิมใน 300 ใบล่าสุดของเครื่องนี้ — ใบเก่ากว่านั้นไม่ได้นับ")
+            : (fixes?.broad ? tr("ยังไม่มีเคสเดิมที่ลงสาเหตุไว้ของเครื่องนี้") : tr("ยังไม่มีเคสเดิมของเครื่องนี้ อาการนี้"))}
+        </div>
       )}
     </div>
   );

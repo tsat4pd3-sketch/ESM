@@ -4,8 +4,10 @@ import { pastFixes, repeatsOf, REPEAT_DAYS, normText, isRealRepair } from '../mo
 
 const NOW = Date.parse('2026-12-17T08:00:00+07:00');
 const ago = (d) => new Date(NOW - d * 86400000).toISOString();
-const mo = (id, x) => ({ id, mo_no: `MO-${id}`, machine_no: 'LS-07', line_name: 'LWR BAR', status: 'closed',
-  problem_characteristic: 'เลเซอร์มีปัญหา', report_at: ago(10), repair_done_at: ago(10), root_cause: 'Observe ตัดขาด', solution: 'Reset', ...x });
+// repair_done_at ตั้งต้น = report_at ของใบนั้น (ซ่อมเสร็จวันเดียวกัน) เว้นแต่ใส่เอง
+const mo = (id, x = {}) => ({ id, mo_no: `MO-${id}`, machine_no: 'LS-07', line_name: 'LWR BAR', status: 'closed',
+  problem_characteristic: 'เลเซอร์มีปัญหา', report_at: ago(10), root_cause: 'Observe ตัดขาด', solution: 'Reset', ...x,
+  repair_done_at: 'repair_done_at' in x ? x.repair_done_at : (x.report_at ?? ago(10)) });
 
 const H = [
   mo(1, { report_at: ago(30) }),
@@ -59,6 +61,22 @@ test('เสียซ้ำ: อาการกว้าง/ว่าง/ไม�
   assert.deepEqual(repeatsOf(H, { machineNo: 'LS-07', characteristic: 'เลเซอร์มีปัญหา', refAt: null }), []);
   const r = repeatsOf(H, { machineNo: 'LS-07', characteristic: 'เลเซอร์มีปัญหา', refAt: ago(4), excludeId: 9 });
   assert.deepEqual(r.map(o => o.id), [8]);         // ใบ 3 (3 วันก่อน) อยู่หลังใบอ้างอิง (4 วันก่อน) = ไม่นับ · ใบ 8 ก่อน 1 วัน
+});
+
+test('เสียซ้ำ: นับจากเวลาซ่อมเสร็จ · ซ่อมนานยังจับได้ · เสร็จหลังเวลาอ้างอิงไม่นับ · ใบเก่าไม่มีเวลาเสร็จใช้เวลาแจ้ง', () => {
+  const L = [
+    mo(20, { report_at: ago(10), repair_done_at: ago(1) }),                       // แจ้ง 10 วันก่อน ซ่อมเสร็จเมื่อวาน = เสียซ้ำ
+    mo(21, { report_at: ago(6), repair_done_at: ago(2) }),
+    mo(22, { report_at: ago(2), repair_done_at: null, solution: 'Reset' }),       // ใบเก่า ไม่มีเวลาเสร็จ ⇒ ใช้ report_at
+    mo(23, { report_at: ago(12), repair_done_at: ago(9) }),                       // ซ่อมเสร็จเกิน 7 วัน
+  ];
+  const r = repeatsOf(L, { machineNo: 'LS-07', characteristic: 'เลเซอร์มีปัญหา', refAt: NOW });
+  assert.deepEqual(r.map(o => o.id), [20, 21, 22]);
+  assert.equal(r[0]._daysBefore, 1);
+  // ดูใบที่แจ้งเมื่อ 4 วันก่อน: ใบ 20/21 แจ้งก่อนแต่ซ่อมเสร็จทีหลัง = ยังไม่ใช่ "ซ่อมแล้วกลับมา" · ใบ 23 เสร็จก่อน 5 วัน = นับ
+  const old = repeatsOf(L, { machineNo: 'LS-07', characteristic: 'เลเซอร์มีปัญหา', refAt: ago(4) });
+  assert.deepEqual(old.map(o => o.id), [23]);
+  assert.equal(old[0]._daysBefore, 5);
 });
 
 test('ตัวช่วย', () => {

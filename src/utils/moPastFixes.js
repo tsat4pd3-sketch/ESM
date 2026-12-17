@@ -96,8 +96,10 @@ export function pastFixes(history, { machineNo, characteristic, excludeId = null
 }
 
 /**
- * ② เสียซ้ำ — ใบก่อนหน้าที่ "ซ่อมเสร็จแล้ว" บนเครื่องเดิม อาการเดิม ภายใน `days` วันก่อน `refAt`
+ * ② เสียซ้ำ — ใบก่อนหน้าที่ "ซ่อมเสร็จแล้ว" บนเครื่องเดิม อาการเดิม โดย **ซ่อมเสร็จ** ภายใน `days` วันก่อน `refAt`
  *    (ใบที่ยังเปิดค้าง = กล่อง "ใบซ้ำ" ของ mtnDuplicate.js เตือนอยู่แล้ว ไม่นับซ้ำที่นี่)
+ *    · วัดจาก `repair_done_at` (ซ่อมนานหลายวันก็ยังจับได้) · ใบเก่าที่ไม่มีเวลาซ่อมเสร็จ (มีแค่ solution) ⇒ ใช้ `report_at` แทน
+ *    · ต้องแจ้งก่อนและซ่อมเสร็จก่อน `refAt` — ดูใบเก่า ใบที่มาซ่อมเสร็จทีหลังไม่นับ (review 17/12)
  * @param {object} q { machineNo, characteristic, refAt (ISO|ms · ตอนแจ้งใบนี้ หรือ now ตอนกำลังแจ้ง), excludeId, lineNames, days }
  * @returns {Array} ใบก่อนหน้า ใหม่สุดก่อน + `_daysBefore` (วันห่าง ปัดลง) · อาการกว้าง/ไม่รู้เวลา = []
  */
@@ -108,8 +110,8 @@ export function repeatsOf(history, { machineNo, characteristic, refAt, excludeId
   const sym = normText(characteristic);
   return sameMachine(history, { machineNo, excludeId, lineNames })
     .filter(o => normText(o.problem_characteristic) === sym && isFixed(o))
-    .map(o => ({ o, t: timeOf(o.report_at) }))
-    .filter(x => x.t != null && x.t < ref && ref - x.t <= days * DAY)
+    .map(o => ({ o, rep: timeOf(o.report_at), t: timeOf(o.repair_done_at) ?? timeOf(o.report_at) }))
+    .filter(x => x.t != null && x.rep != null && x.rep < ref && x.t < ref && ref - x.t <= days * DAY)
     .sort((a, b) => b.t - a.t)
     .map(x => ({ ...x.o, _daysBefore: Math.floor((ref - x.t) / DAY) }));
 }

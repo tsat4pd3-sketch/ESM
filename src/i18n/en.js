@@ -21984,6 +21984,10 @@ const EN = {
   'ยังไม่มีเคสเดิมที่ลงสาเหตุไว้ของเครื่องนี้': 'No past cases with a recorded cause on this machine yet',
   'ยังไม่มีเคสเดิมของเครื่องนี้ อาการนี้': 'No past cases for this machine and symptom yet',
   'วิธีแก้': 'Fix',
+  'เครื่องนี้มีใบมากกว่า': 'This machine has more than',
+  'ใบ — นับเฉพาะ': 'orders — only the latest',
+  'ใบล่าสุด ใบเก่ากว่านั้นไม่ได้นับ': 'are counted; older ones are not',
+  'ไม่เจอเคสเดิมใน 300 ใบล่าสุดของเครื่องนี้ — ใบเก่ากว่านั้นไม่ได้นับ': 'No past cases in the latest 300 orders of this machine — older ones are not counted',
 };
 
 export default EN;
