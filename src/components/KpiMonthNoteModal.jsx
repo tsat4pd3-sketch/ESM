@@ -16,7 +16,6 @@ import { toast } from './Toast';
 import { DeleteButton } from './IconButton';
 
 import { tr, dateLocale } from '../utils/i18n';
-import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 export const NOTE_KINDS = [
@@ -63,11 +62,17 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
     onChanged?.();
   };
   const remove = async (n) => {
-    if (!await askConfirm(`${tr("ลบหมายเหตุนี้")}?\n"${n.text.slice(0, 80)}"`)) return;
+    /* ↩️ ไม่ถามก่อนแล้ว (UI §6.61) — ลบเป็น soft ย้อนได้ ⇒ ลบเลย + ปุ่ม "เลิกทำ" ใน toast 8 วิ */
     const res = await supabase.from('kpi_month_notes').update({ is_active: false }).eq('id', n.id).select('id');
     if (!checkWrite(res, tr("ลบหมายเหตุ"))) return;
     if (!res.data?.length) { toast.error(tr("ลบไม่สำเร็จ — ไม่มีสิทธิ์ (ต้องมี kpi:manage)")); return; }
     onChanged?.();
+    toast.undo(`${tr('ลบหมายเหตุแล้ว')} — "${n.text.slice(0, 40)}${n.text.length > 40 ? '…' : ''}"`, async () => {
+      const back = await supabase.from('kpi_month_notes').update({ is_active: true }).eq('id', n.id).select('id');
+      if (!checkWriteRows(back, tr('เลิกลบหมายเหตุ'))) return;
+      toast.success(tr('คืนหมายเหตุแล้ว'));
+      onChanged?.();
+    });
   };
 
   const box = { background: 'var(--card)', border: '1px solid var(--border2)', borderRadius: 10, width: 'min(560px, 100%)', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', maxHeight: '90vh' };

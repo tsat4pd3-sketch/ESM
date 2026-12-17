@@ -14706,3 +14706,25 @@ test('👁 password-input-shared — ห้าม <input type="password"> ดิ
   assert.match(pi, /type="button"/, '\n❌ ปุ่มตาต้อง type="button" (ไม่งั้นกดแล้ว submit ฟอร์ม login)\n');
   assert.match(pi, /aria-pressed=\{shown\}/, '\n❌ ปุ่มตาต้องบอกสถานะ aria-pressed\n');
 });
+
+/* ═══ ↩️ toast-undo-shared — ลบแล้วเลิกทำได้ ผ่าน toast.undo (2026-12-17 · UI-CONVENTIONS §6.61) ═══ */
+test('↩️ toast-undo-shared — toast.undo ของกลาง + ทุกจุดที่เรียกต้องเช็คผลการเขียนย้อน', () => {
+  const ts = readFileSync(join(ROOT, 'src/components/Toast.jsx'), 'utf8');
+  assert.match(ts, /undo:\s+\(msg, onUndo\) =>/, '\n❌ toast.undo(msg, onUndo) หายจาก Toast.jsx\n');
+  assert.match(ts, /type !== 'undo' && prev\.find/, '\n❌ toast undo ห้ามยุบรวมกับข้อความซ้ำ (ปุ่มเลิกทำอันแรกจะหาย)\n');
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (rel.includes('__tests__') || rel === 'src/components/Toast.jsx') continue;
+    const src = readFileSync(f, 'utf8');
+    let at = src.indexOf('toast.undo(');
+    while (at >= 0) {
+      if (!/checkWriteRows\(/.test(src.slice(at, at + 700))) bad.push(`${rel}:${src.slice(0, at).split('\n').length}`);
+      at = src.indexOf('toast.undo(', at + 1);
+    }
+  }
+  assert.deepEqual(bad, [], `\n❌ onUndo ต้องเช็คผลการเขียนย้อนด้วย checkWriteRows (UI §6.61 ข้อ 3):\n  ${bad.join('\n  ')}\n`);
+  const km = readFileSync(join(ROOT, 'src/components/KpiMonthNoteModal.jsx'), 'utf8');
+  assert.match(km, /toast\.undo\(/, '\n❌ ต้นแบบหมายเหตุ KPI ต้องใช้ toast.undo\n');
+  assert.doesNotMatch(km, /askConfirm\(`\$\{tr\("ลบหมายเหตุนี้"\)\}/, '\n❌ กล่องถามก่อนลบหมายเหตุกลับมา — ใช้เลิกทำแทน\n');
+});
