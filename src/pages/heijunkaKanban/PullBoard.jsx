@@ -7,6 +7,7 @@ import { storeBtn } from '../../utils/storeUi';
 import { tr } from '../../utils/i18n';
 import { AccumulatorGroups, LOT_STATUS, ReleaseDueSection } from './shared';
 import BusyButton from '../../components/BusyButton';
+import ReorderButtons from '../../components/ReorderButtons';
 
 export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, releaseDue, busy, onAdvanceLot, onIssueRaw, onReorder, fmt, canOperate }) {
   const accGroups = useMemo(() => groupAccumulator(accumulator, lotSizeMap), [accumulator, lotSizeMap]);
@@ -88,12 +89,10 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
                           <span style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)' }}>{fmt(lot.lot_qty)} <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ชิ้น/ล็อต')}</span></span>
                           {canReorder && (
-                            <div style={{ display: 'flex', gap: 4 }}>
-                              <BusyButton bare className="tbtn" onClick={() => onReorder(queue, lot, 'up')} disabled={busy === lot.id || qIdx === 0}
-                                style={{ minWidth: 36, minHeight: 36, padding: '4px 8px', borderRadius: 'var(--radius)', cursor: qIdx === 0 ? 'default' : 'pointer', fontSize: 13, fontWeight: 800, background: 'var(--bg2-surf)', color: qIdx === 0 ? 'var(--border2)' : 'var(--text)', border: '1px solid var(--border2)' }}>▲</BusyButton>
-                              <BusyButton bare className="tbtn" onClick={() => onReorder(queue, lot, 'down')} disabled={busy === lot.id || qIdx === queue.length - 1}
-                                style={{ minWidth: 36, minHeight: 36, padding: '4px 8px', borderRadius: 'var(--radius)', cursor: qIdx === queue.length - 1 ? 'default' : 'pointer', fontSize: 13, fontWeight: 800, background: 'var(--bg2-surf)', color: qIdx === queue.length - 1 ? 'var(--border2)' : 'var(--text)', border: '1px solid var(--border2)' }}>▼</BusyButton>
-                            </div>
+                            /* ↕️ ของกลาง (UI §6.62) — reorderLot เขียน seq_no ใหม่ทั้งคิวของไลน์ ⇒ ล็อกทั้งบอร์ดระหว่างมีงานค้าง (!!busy)
+                               เดิมล็อกแค่ busy === lot.id ⇒ สลับ 2 ล็อตพร้อมกัน = seq ชนกัน */
+                            <ReorderButtons index={qIdx} total={queue.length} label={lot.child_mat_no}
+                              onMove={(d) => onReorder(queue, lot, d < 0 ? 'up' : 'down')} disabled={!!busy} />
                           )}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>

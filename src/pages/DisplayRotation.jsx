@@ -29,6 +29,8 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import BusyButton from '../components/BusyButton';
+import ReorderButtons from '../components/ReorderButtons';
+import { IconButton } from '../components/IconButton';
 /* ══ 🔁 ตั้งค่าจอวนหน้า — /display-rotation ══════════════════════════════════════════
    2026-10-09 · คำสั่ง user: "แบบมีหน้า config ได้ ว่าจอ user นี้จะเปิดอะไรวนบ้าง"
    2026-10-14 · รอบ 2 (feedback หลังติดทีวี 13 จอ):
@@ -559,11 +561,11 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
         </span>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{fmtSec(shownSec)}</span>
         {canEdit && (
-          <>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={i === 0} style={btnXs} title={tr('เลื่อนขึ้น')}>▲</button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={i === n - 1} style={btnXs} title={tr('เลื่อนลง')}>▼</button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={btnXs} title={tr('เอาออก')}>✕</button>
-          </>
+          /* ↕️ ของกลาง (UI §6.62) — ลิสต์ร่าง (กดบันทึกทีหลัง) ⇒ ไม่ต้องล็อก · ปุ่มกัน click ทะลุไปกางแถวเอง */
+          <span className="row-actions">
+            <ReorderButtons index={i} total={n} label={meta ? tr(meta.label) : it.path} onMove={onMove} />
+            <IconButton onClick={(e) => { e.stopPropagation(); onRemove(); }} title={tr('เอาออก')}>✕</IconButton>
+          </span>
         )}
       </div>
     );
@@ -693,11 +695,10 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
             placeholder={`${Math.max(secOf({}, defaultSec), minSecForPath(it.path))} ${tr("วิ")}`} title={tr('วินาทีของหน้านี้ (ว่าง = ค่าตั้งต้น)')}
             onChange={e => onChange({ sec: e.target.value === '' ? null : e.target.value })} style={{ width: 96 }} />
           {canEdit && (
-            <>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={i === 0} style={btnSm} title={tr('เลื่อนขึ้น')}>▲</button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={i === n - 1} style={btnSm} title={tr('เลื่อนลง')}>▼</button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={btnSm} title={tr('เอาออก')}>✕</button>
-            </>
+            <span className="row-actions">
+              <ReorderButtons index={i} total={n} label={pageOptions.find(p => p.id === base)?.label || it.path} onMove={onMove} />
+              <IconButton onClick={(e) => { e.stopPropagation(); onRemove(); }} title={tr('เอาออก')}>✕</IconButton>
+            </span>
           )}
         </div>
         {minSecForPath(it.path) > secOf(it, defaultSec) && (
@@ -787,7 +788,3 @@ const btnPrimary = { padding: '8px 16px', borderRadius: 10, fontSize: 13, fontWe
   background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' };
 const btnGhost = { padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 700,
   background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--border2)' };
-const btnXs = { minWidth: 28, height: 28, borderRadius: 7, fontSize: 11, fontWeight: 800,
-  background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border2)' };
-const btnSm = { minWidth: 34, height: 34, borderRadius: 8, fontSize: 12, fontWeight: 800,
-  background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border2)' };

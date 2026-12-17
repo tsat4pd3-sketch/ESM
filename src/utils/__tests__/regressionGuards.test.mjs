@@ -14735,14 +14735,7 @@ test('↕️ reorder-buttons-shared — ห้ามวาดปุ่ม ▲▼
   const ALLOW = new Map([
     ['src/components/ObeyaKpiBoard.jsx', 'ไม่ใช่เลื่อนลำดับ — ปุ่ม ↑ กลับขึ้นขอบเขตแม่'],
     ['src/pages/FactoryMap.jsx', 'ไม่ใช่เลื่อนลำดับ — ก้ม/เงยมุมกล้อง 3D'],
-    ['src/components/PeSetFromMasterModal.jsx', 'รอกวาด'],
-    ['src/components/ProdLotPlanner.jsx', 'รอกวาด'],
-    ['src/pages/DisplayRotation.jsx', 'รอกวาด'],
-    ['src/pages/esmOverview/FactoryTour.jsx', 'รอกวาด'],
-    ['src/pages/heijunkaKanban/PullBoard.jsx', 'รอกวาด'],
-    ['src/pages/operator.jsx', 'รอกวาด'],
-    ['src/pages/Transport.jsx', 'รอกวาด'],
-    ['src/pages/WiBuilder.jsx', 'รอกวาด'],
+    ['src/pages/Transport.jsx', 'รอกวาด — ไฟล์ถูกจองโดยงานระบบกรุ๊ป (17/12) · ตัวสุดท้าย'],
   ]);
   const RE = />\s*(?:\{['"])?[▲▼↑↓](?:['"]\})?\s*<\/(?:button|BusyButton)>/;
   const bad = [];
@@ -14759,4 +14752,16 @@ test('↕️ reorder-buttons-shared — ห้ามวาดปุ่ม ▲▼
   const rp = readFileSync(join(ROOT, 'src/components/RoutingPanel.jsx'), 'utf8');
   assert.match(rp, /<ReorderButtons index=\{i\}/, '\n❌ เส้นทางผลิตต้องใช้ ReorderButtons\n');
   assert.match(rp, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ เส้นทางผลิตต้องล็อกทั้งตาราง (useBusyAction(move) + disabled={moving})\n');
+});
+
+/* ═══ ↕️ reorder-lock-db-lists — ลิสต์ที่สลับลำดับลง DB ต้องล็อกทั้งลิสต์ (2026-12-17 · UI-CONVENTIONS §6.62 ข้อ 3 · กวาด 7 ไฟล์) ═══ */
+test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิล/คิวล็อต heijunka ล็อกทั้งลิสต์ระหว่างสลับ', () => {
+  const ft = readFileSync(join(ROOT, 'src/pages/esmOverview/FactoryTour.jsx'), 'utf8');
+  assert.match(ft, /const \[runMove, moving\] = useBusyAction\(move\)/, '\n❌ FactoryTour: move ต้องห่อ useBusyAction\n');
+  assert.match(ft, /onMove=\{\(d\) => runMove\(p, d\)\} disabled=\{busy \|\| moving\}/, '\n❌ FactoryTour: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
+  const op = readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8');
+  assert.match(op, /const \[runMove, moving\] = useBusyAction\(move\)/, '\n❌ หัวข้อสกิล: move ต้องห่อ useBusyAction\n');
+  assert.match(op, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ หัวข้อสกิล: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
+  const pb = readFileSync(join(ROOT, 'src/pages/heijunkaKanban/PullBoard.jsx'), 'utf8');
+  assert.match(pb, /<ReorderButtons[^]*?disabled=\{!!busy\}/, '\n❌ คิวล็อต: reorderLot เขียน seq ทั้งคิว ⇒ ต้องล็อกทั้งบอร์ด disabled={!!busy}\n');
 });
