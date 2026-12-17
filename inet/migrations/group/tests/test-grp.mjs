@@ -650,6 +650,56 @@ await db.exec(`insert into public.org_nodes values
   ok(JSON.stringify((await card('B')).see) === JSON.stringify(before.B.see), 'E6: คืนสภาพบัตร B ก่อนขั้นถัดไป');
 }
 
+// ── ขั้น E7 (20261221a): ลงผังชั้นบนทุกบริษัทในเครือ (SPG → บริษัท → โรงงาน) จากทะเบียน Com Code + ไฟล์บัญชีในรีโป ──
+{
+  const TSG = 'a0000000-0000-4000-8000-000000000001';
+  const AMF = 'a0000000-0000-4000-8000-000000002000';
+  const TSAT = 'a0000000-0000-4000-8000-000000002100';
+  const sid = (k, code) => `a0000000-0000-4000-8${k}00-${code.padStart(12, '0')}`;
+  // ฐานจริงมี code ของ 4 โหนดเดิม (20261120) — fixture ไม่มี ⇒ เติมให้เหมือนจริง
+  await db.exec(`update public.org_nodes set code = 'TSG' where id = '${TSG}'; update public.org_nodes set code = '2000' where id = '${AMF}';
+    update public.org_nodes set code = '2100' where id = '${TSAT}'; update public.org_nodes set code = '2140' where id = '${P4}';`);
+  const before = (await q(`select count(*) n from public.org_nodes`))[0].n;
+  const card = async (k) => (await q(`select grp.access_token_hook('{"user_id":"${ids[k]}","claims":{"sub":"${ids[k]}","role":"authenticated"}}'::jsonb) e`))[0].e.claims.grp;
+  for (let i = 0; i < 2; i++) await db.exec(load('20261221a_grp_org_upper_seed_main.sql', 'thai_summit_esm'));
+  const cnt = async (kind) => (await q(`select count(*) n from public.org_nodes where kind = '${kind}' and code is not null`))[0].n;
+  ok(await cnt('spg') == 8 && await cnt('company') == 26 && await cnt('plant') == 18, `E7: ลงครบ SPG 8 · บริษัท 26 · โรงงาน 18 (รัน 2 รอบ)`);
+  ok((await q(`select count(*) n from public.org_nodes`))[0].n - before == 7 + 25 + 17, 'E7: เพิ่มเฉพาะโหนดใหม่ (ไม่ซ้ำ AMF/TSAT/TSAT-P4 เดิม)');
+  ok((await q(`select count(*) n from (select kind, code from public.org_nodes where code is not null group by 1, 2 having count(*) > 1) x`))[0].n == 0, 'E7: ไม่มี kind+code ซ้ำ');
+  ok((await q(`select parent_id p from public.org_nodes where id = '${sid(3, '2110')}'`))[0].p === TSAT, 'E7: TSAT-P1 อยู่ใต้โหนด TSAT เดิม');
+  ok((await q(`select parent_id p from public.org_nodes where id = '${sid(2, '1200')}'`))[0].p === AMF, 'E7: TSLA อยู่ใต้ AMF เดิม');
+  ok((await q(`select n.name, p.code pc from public.org_nodes n join public.org_nodes p on p.id = n.parent_id where n.id = '${sid(3, '2900')}'`))
+       .map((r) => `${r.name}<${r.pc}`).join() === 'TSAP<2900', 'E7: TSAP บริษัท 2900 กับโรงงาน 2900 แยก id ไม่ชนกัน');
+  ok((await q(`select p.code from public.org_nodes c join public.org_nodes p on p.id = c.parent_id where c.kind = 'company' and c.name = 'ITSA'`))
+       .map((r) => r.code).join() === '2000' && (await q(`select code from public.org_nodes where kind = 'company' and name = 'ITSA'`))[0].code === '600',
+     'E7: บริษัท SAP B1 (ITSA) ใช้รหัส B1 600 อยู่ใต้ AMF');
+  ok((await q(`select grp.site_of('${sid(3, '1210')}') s`))[0].s === sid(3, '1210'), 'E7: โรงงานใหม่เป็นไซต์ของตัวเอง');
+  ok((await q(`select '${sid(3, '3140')}' = any(grp.plants_under('${TSG}')) x`))[0].x === true, 'E7: TSG ไล่ลงถึงโรงงานใหม่ (TSPT-P4)');
+  ok(JSON.stringify((await card('A')).see) === JSON.stringify([P4]), 'E7: บัตรคนเดิมไม่เปลี่ยน');
+  // ใช้ร่วมกับ E6
+  await db.exec(load('20261220a_grp_overview_main.sql', 'thai_summit_esm'));
+  const ut = async (k, node) => { try { return (await q(`select public.grp_user_target('${ids[k]}', '${node}') t`))[0].t; } catch (e) { return e.message; } };
+  ok((await ut('B', sid(3, '1210')))?.plant === sid(3, '1210'), 'E7+E6: super สร้างบัญชีให้โรงงาน TSLA ได้');
+  ok(String(await ut('B', sid(2, '1100'))).includes('ต้องอยู่ในโรงงาน'), 'E7+E6: บริษัทที่ยังไม่มีโรงงาน (TSA) = สร้างบัญชียังไม่ได้');
+  ok(String(await ut('A', sid(3, '1210'))).includes('ไม่ได้เป็นผู้ดูแล'), 'E7+E6: admin P4 สร้างบัญชีให้ TSLA ไม่ได้');
+  await db.exec(load('20261220_grp_overview.rollback_main.sql', 'thai_summit_esm'));
+  ok(await db.exec(load('20261221a_grp_org_upper_seed_main.sql', 'thai_summit_2')).then(() => false, () => true), 'E7: รันกับฐาน DR = ถูกปฏิเสธ');
+  ok(await db.exec(load('20261221a_grp_org_upper_seed_main.sql', 'postgres')).then(() => false, () => true), 'E7: รันนอกฐาน INET = ถูกปฏิเสธ');
+  // ย้อน: มีลูกชี้อยู่ = ปฏิเสธ · ไม่มี = ลบเฉพาะชุดนี้
+  await db.exec(`insert into public.org_nodes (id, kind, name, parent_id, is_active) values ('e7000000-0000-4000-8000-000000000001', 'section', 'ส่วน TSLA', '${sid(3, '1210')}', true)`);
+  ok(await db.exec(load('20261221_grp_org_upper_seed.rollback_main.sql', 'thai_summit_esm')).then(() => false, (e) => e.message.includes('ยังมีแถวชี้')),
+     'E7 rollback: มีส่วนงานใต้โรงงานใหม่ = ปฏิเสธทั้งก้อน');
+  ok(await cnt('plant') == 18, 'E7 rollback: ปฏิเสธแล้วไม่ลบอะไร');
+  await db.exec(`delete from public.org_nodes where id = 'e7000000-0000-4000-8000-000000000001'`);
+  await db.exec(load('20261221_grp_org_upper_seed.rollback_main.sql', 'thai_summit_esm'));
+  ok((await q(`select count(*) n from public.org_nodes`))[0].n == before, 'E7 rollback: ผังกลับเท่าเดิม');
+  ok((await q(`select count(*) n from public.org_nodes where id in ('${TSG}', '${AMF}', '${TSAT}', '${P4}')`))[0].n == 4, 'E7 rollback: 4 โหนดเดิมสาย P4 ไม่ถูกแตะ');
+  await db.exec(load('20261221a_grp_org_upper_seed_main.sql', 'thai_summit_esm'));
+  ok(await cnt('plant') == 18, 'E7: รันซ้ำหลังย้อนได้');
+  await db.exec(load('20261221_grp_org_upper_seed.rollback_main.sql', 'thai_summit_esm'));
+  await db.exec(`update public.org_nodes set code = null where id in ('${TSG}', '${AMF}', '${TSAT}', '${P4}')`);
+}
+
 // ── ขั้น E2 (20261213a): สิทธิ์ของ role ต่อไซต์ (แม่แบบกรุ๊ป → ไซต์ทับรายคีย์) ──
 // สถานะต่อจาก E1: B = super user (P5) · A (role admin) + N = admin ไซต์ P4
 {
