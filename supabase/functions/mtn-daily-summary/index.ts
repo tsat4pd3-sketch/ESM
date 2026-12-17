@@ -155,7 +155,8 @@ const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPAB
 const TELEGRAM_BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN');
 const TELEGRAM_CHAT_ID   = Deno.env.get('TELEGRAM_CHAT_ID');
 const DR_URL = (Deno.env.get('DR_URL') || '').replace(/\/$/, '');
-const DR_KEY = Deno.env.get('DR_ANON_KEY') || '';
+// 🔐 2026-12-17 แผนปิด anon บน DR: ตั้ง secret DR_SERVICE_ROLE_KEY แล้วใช้ตัวนั้นก่อน · ไม่ตั้ง = ใช้ DR_ANON_KEY ตามเดิม
+const DR_KEY = Deno.env.get('DR_SERVICE_ROLE_KEY') || Deno.env.get('DR_ANON_KEY') || '';
 let BOT_TOKEN: string | undefined = TELEGRAM_BOT_TOKEN;
 
 async function getBotToken(): Promise<string | undefined> {
