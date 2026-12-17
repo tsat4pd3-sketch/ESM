@@ -655,13 +655,16 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
     return { frac, perMonth: cap.totalPerMonth * frac, capPerMonth: cap.totalPerMonth };
   }, [targetFrac, costSavingOf]);
 
+  // ผลของโปรเจค MO คิดด้วยชื่อหลักชุดไหน — ตาราง label_alias โหลดเสร็จทีหลัง = ต้องคิดใหม่ (ไม่งั้นการ์ดค้างผลแบบชื่อตรงเป๊ะ)
+  const resultCanon = useRef(new Map());
   useEffect(() => {
     let cancelled = false;
     (async () => {
       for (const imp of visibleItems) {
-        if (results[imp.id]) continue;
+        if (results[imp.id] && (imp.problem_source !== 'mtn' || resultCanon.current.get(imp.id) === canonChar)) continue;
         const r = await computeResult(imp).catch(e => ({ noData: true, error: `${tr("คำนวณผลไม่สำเร็จ")}: ${e?.message || e}` }));
         if (cancelled) return;
+        resultCanon.current.set(imp.id, canonChar);
         setResults(prev => ({ ...prev, [imp.id]: r }));
       }
     })();

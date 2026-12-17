@@ -35,7 +35,16 @@ export async function saveAliases(registry, plan, actor = {}) {
       .eq('registry', registry).eq('alias', alias).is('removed_at', null).select('id')
     if (old.error) { errs.push(`${alias}: ${old.error.message}`); continue }
     const ins = await supabaseDR.from('label_alias').insert({ registry, alias, main: plan.main, by_name: actor.name || null }).select('id')
-    if (ins.error || !ins.data?.length) { errs.push(`${alias}: ${ins.error?.message || '0 แถว'}`); continue }
+    if (ins.error || !ins.data?.length) {
+      // เพิ่มคู่ใหม่ไม่สำเร็จ = คืนคู่เดิมที่เพิ่งยกเลิก (ไม่ให้ชื่อนี้หลุดจากการนับรวมเงียบๆ)
+      const oldIds = (old.data || []).map(r => r.id)
+      const back = oldIds.length
+        ? await supabaseDR.from('label_alias').update({ removed_at: null, removed_by_name: null }).in('id', oldIds).select('id')
+        : { data: [] }
+      const lost = oldIds.length && (back.error || (back.data || []).length !== oldIds.length)
+      errs.push(`${alias}: ${ins.error?.message || '0 แถว'}${lost ? ' · คืนคู่เดิมไม่สำเร็จ ชื่อนี้ไม่ถูกนับรวมแล้ว' : ''}`)
+      continue
+    }
     added += 1
   }
   return { ok: !errs.length && added === plan.add.length, added, error: errs.join(' · ') || null }
