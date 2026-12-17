@@ -38,7 +38,7 @@ import { scaleOf } from '../utils/timeRange';
 import {
   DASH_CARDS, cardMeta, CARD_WIDTHS, OPEN_STATUSES, newCard, dashFieldsOf, cardError, defKeysNeeded, needsData, needsTasks,
   rowsForCard, statusCounts, openByStep, openByPerson, oldestOpen, leadTime, fmtHours, trendBuckets, byField,
-  needsProd, needsDowntime, isProdCard, isSensorCard,
+  needsProd, needsDowntime, isProdCard, isSensorCard, pickDash,
 } from '../utils/wfDash';
 import { tr, dateLocale } from '../utils/i18n';
 import ParetoChart from './ParetoChart';
@@ -1181,6 +1181,21 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
   );
 }
 
+/* 📋 17/12 ใบในหน้ารายการแดชบอร์ด — ชื่อ · คำอธิบาย · จำนวนการ์ด · ผู้สร้าง · แชร์ให้ใคร · กดทั้งใบ = เปิด */
+function DashListItem({ d, onOpen }) {
+  const n = Array.isArray(d.cards) ? d.cards.length : 0;
+  const share = [d.share_roles?.length ? `${tr('role')}: ${d.share_roles.map(roleLabel).join(', ')}` : '', d.share_sections?.length ? `${tr('ส่วนงาน')}: ${d.share_sections.join(', ')}` : ''].filter(Boolean).join(' · ');
+  return (
+    <button type="button" onClick={onOpen} className="tbtn" style={{ ...card, display: 'flex', flexDirection: 'column', gap: 4, textAlign: 'left', cursor: 'pointer', minWidth: 0, font: 'inherit', color: 'inherit' }}
+      title={`${tr('เปิดแดชบอร์ด')} ${d.name}`}>
+      <span style={{ fontWeight: 800, fontSize: 14, overflowWrap: 'anywhere' }}>📊 {d.name}</span>
+      {d.description && <span style={{ ...muted, overflowWrap: 'anywhere' }}>{d.description}</span>}
+      <span style={muted}>{n} {tr('การ์ด')} · {tr('สร้างโดย')} {d.created_by_name || '—'}</span>
+      {share && <span style={{ ...muted, overflowWrap: 'anywhere' }}>{tr('แชร์')} {share}</span>}
+    </button>
+  );
+}
+
 /* ── แท็บหลัก ───────────────────────────────────────────────────────────────────────────── */
 /* `mode` (08/12 · e-Workflow แยกกลับ 2 เมนู — user เลือกข้อ 2):
      'view'   = /workflows แท็บแดชบอร์ด — ดูอย่างเดียว · คนมีสิทธิ์ออกแบบเห็นปุ่มพาไป /workflow-designer?tab=dash
@@ -1215,7 +1230,8 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   }, [listReload]);
 
   const rows = useMemo(() => (onlySensor ? list.rows.filter(d => Array.isArray(d.cards) && d.cards.some(isSensorCard)) : list.rows), [list.rows, onlySensor]);
-  const cur = rows.find(d => d.id === dashId) || (dashId ? null : rows[0]) || null;
+  const cur = pickDash(rows, dashId, { autoFirst: onlySensor });   // 📋 17/12 ไม่มี ?dash = หน้ารายการ (แท็บเซนเซอร์เปิดอันแรกเหมือนเดิม)
+  const listMode = !onlySensor && !dashId && !draft;
   const allCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
   const viewCards = useMemo(() => (onlySensor ? allCards.filter(isSensorCard) : allCards), [allCards, onlySensor]);
   const hiddenCards = allCards.length - viewCards.length;
@@ -1307,7 +1323,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   };
   return (
     <div>
-      <TimeRangeBar scale={range.scale} from={range.from} to={range.to} today={range.today} finest="day"
+      {!listMode && <TimeRangeBar scale={range.scale} from={range.from} to={range.to} today={range.today} finest="day"
         onScale={range.setScale} onFrom={range.setFrom} onTo={range.setTo} onView={range.setView}
         onReload={() => setReload(x => x + 1)} loading={data.loading || prod.loading || kpi.loading} style={{ marginBottom: 12 }}
         clearKeep={['dash', 'auto']} onClear={sel ? () => setSel(null) : undefined}>
@@ -1331,7 +1347,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
             {AUTO_REFRESH.map(a => <option key={a.min} value={a.min}>🔁 {tr('ทุก')} {a.min} {tr('นาที')}</option>)}
           </select>
         )}
-      </TimeRangeBar>
+      </TimeRangeBar>}
       {pageFilterOn && scope.any && !scope.lineName && !orgIdx && (
         <div style={{ ...card, color: orgFailed ? 'var(--red)' : 'var(--amber)', fontWeight: 700, marginBottom: 12 }}>
           ⚠️ {orgFailed ? `${tr('อ่านผังองค์กรไม่ได้ — กรองตามส่วนงาน/แผนกไม่ได้')}: ${orgFailed}` : tr('กำลังโหลดผังองค์กร — การ์ดข้อมูลผลิตยังว่างจนกว่าจะโหลดเสร็จ')}
@@ -1345,7 +1361,9 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
 
       {!editing && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+          {!listMode && !onlySensor && <button type="button" style={ghost} onClick={() => merge({ dash: null })} title={tr('กลับไปหน้ารายการแดชบอร์ดทั้งหมด')}>{tr('← รายการแดชบอร์ด')}</button>}
           <div style={{ minWidth: 0, flex: 1 }}>
+            {listMode && !list.loading && !list.err && rows.length > 0 && <div style={{ fontWeight: 800, fontSize: 15 }}>{tr('แดชบอร์ดทั้งหมด')} ({rows.length})</div>}
             {cur && <div style={{ fontWeight: 800, fontSize: 15 }}>{cur.name}</div>}
             {cur?.description && <div style={muted}>{cur.description}</div>}
             {cur && <div style={muted}>{tr('สร้างโดย')} {cur.created_by_name || '—'}{cur.share_roles?.length ? ` · ${tr('แชร์ role')}: ${cur.share_roles.map(roleLabel).join(', ')}` : ''}{cur.share_sections?.length ? ` · ${tr('แชร์ส่วนงาน')}: ${cur.share_sections.join(', ')}` : ''}</div>}
@@ -1379,7 +1397,12 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
           onSave={save} onCancel={() => setDraft(null)} onDelete={del} />
       )}
 
-      {!editing && !list.loading && !list.err && !cur && (
+      {listMode && !list.loading && !list.err && rows.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+          {rows.map(d => <DashListItem key={d.id} d={d} onOpen={() => merge({ dash: d.id })} />)}
+        </div>
+      )}
+      {!editing && !list.loading && !list.err && !cur && !(listMode && rows.length > 0) && (
         <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
           <div style={{ fontWeight: 800 }}>{dashId ? tr('ไม่พบแดชบอร์ดนี้ หรือไม่ได้แชร์ให้คุณ') : onlySensor ? tr('ยังไม่มีแดชบอร์ดค่าเซนเซอร์ (การ์ด Machine Parameter) ที่แชร์ให้คุณ') : tr('ยังไม่มีแดชบอร์ดที่คุณเห็น')}</div>
           <div style={muted}>{onlySensor ? tr('สร้างที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด แล้วใส่การ์ด Machine Parameter + แชร์ให้ role/ส่วนงาน — จะขึ้นที่แท็บนี้เอง') : !designMode ? tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างที่ ออกแบบ e-Workflow → ออกแบบแดชบอร์ด แล้วแชร์ให้ role หรือส่วนงานของคุณ') : canDesign ? tr('กด "➕ สร้างแดชบอร์ด" เพื่อเริ่มจัดหน้า (ใช้บนคอมพิวเตอร์)') : tr('ให้ผู้ที่มีสิทธิ์ออกแบบสร้างแล้วแชร์ให้ role หรือส่วนงานของคุณ')}</div>
