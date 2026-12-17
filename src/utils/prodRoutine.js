@@ -127,7 +127,7 @@ export function routineMapOf(rows = []) {
     if (r.am) parts.push(`AM ${r.am.n}${r.am.late ? '!' : ''}`);
     if (r.poka) parts.push(`PY ${r.poka.n}`);
     if (r.lpa) parts.push('LPA');
-    if (parts.length) out[r.line] = { color: ROUTINE_MAP_COLOR, label: `📋 ${parts.join(' · ')}` };
+    if (parts.length) out[r.line] = { color: ROUTINE_MAP_COLOR, label: `${parts.join(' · ')}` };
   }
   return out;
 }

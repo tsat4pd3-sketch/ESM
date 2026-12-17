@@ -11,6 +11,7 @@ import { checkWrite } from '../../utils/dbWrite';
 import { WF_BENEFITS, WF_BUDGET, WF_DIFFICULTY, WF_FREQUENCY, WF_STATUS, wfTechOptions } from './labels.js';
 import { stamp } from './sections.js';
 import { Chip, fmtNum, inp, lab, num, sel, statusOf, td, th } from './editStyles.js';
+import BusyButton from '../../components/BusyButton';
 
 /* ── ผลงานรายเดือน ───────────────────────────────────────────────────────────────── */
 export function MonthEditor({ data, canEdit, reload, yearPick }) {
@@ -54,7 +55,7 @@ export function MonthEditor({ data, canEdit, reload, yearPick }) {
         </select>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>KPI: {proj.target_name || '-'}{proj.unit ? ` (${proj.unit})` : ''}</span>
         <span style={{ flex: 1 }} />
-        {canEdit && <button className="pg-btn" onClick={save} disabled={busy || !dirty} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>}
+        {canEdit && <BusyButton bare className="pg-btn" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={!dirty} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก')}</BusyButton>}
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล Smart Factory')}</div>}
       <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
@@ -179,7 +180,7 @@ export function IdeaForm({ value, onChange, projects, busy, onSave, onClose, mod
     <Modal title={tr(mode === 'add' ? 'เพิ่มข้อเสนอ Work Flow Automation' : 'แก้ไขข้อเสนอ')} width={760} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare className="pg-btn" onClick={onSave} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก')}</BusyButton>
       </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10 }}>
           {head(tr("01 ผู้เสนอ / ทีม"))}

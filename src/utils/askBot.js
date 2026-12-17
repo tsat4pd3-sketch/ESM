@@ -44,6 +44,48 @@ function monthRange(y, m, today) {
   return { from, to: end < today ? end : today };
 }
 
+/* ── วันที่ระบุ (14/12 · คำสั่ง user "ลูกค้าบอกว่างาน 060 วันที่ 7/12/26 มีปัญหา") ──────────
+   รับ 3 รูป: `7/12/26` · `7/12/2026` · `7/12/2569` · `7/12` (ไม่บอกปี = ปีนี้) · `2026-12-07` ·
+   `วันที่ 7 ธ.ค. [69]` (ชื่อเดือนต้องมี "วันที่" นำ — ไม่งั้น "HDF1 ต.ค." จะกลายเป็นวันที่ 1)
+   🔴 ตัวคั่นรับแค่ "/" — "-" เป็นชื่อไลน์ได้ ("Line 60-61") · วัน/เดือน = แบบไทย (วันก่อน)
+   🔴 ปี 2 หลักกำกวม (26 = ค.ศ. 2026 · 69 = พ.ศ. 2569) ⇒ เอาตัวที่อยู่ในช่วง 10 ปีย้อนหลังถึงปีหน้า
+      ได้ตัวเดียวถึงรับ · ได้ 0 หรือ 2 ตัว = error ให้พิมพ์ปี 4 หลัก (ห้ามเดา)
+   🔴 วันที่ไม่มีจริง (31/11) / ยังมาไม่ถึง = error · ไม่บอกปีแล้วยังมาไม่ถึง = บอกให้ระบุปี */
+function yearOfText(yTxt, y0) {
+  if (!yTxt) return { y: y0, guessed: true };
+  let y = +yTxt;
+  if (yTxt.length === 4) return { y: y > 2400 ? y - 543 : y };
+  const cands = [2000 + y, 1957 + y].filter(c => c >= y0 - 10 && c <= y0 + 1);
+  if (cands.length !== 1) return { error: `ปี "${yTxt}" ตีความได้ไม่ชัด — พิมพ์ปี 4 หลัก เช่น 7/12/${y0}` };
+  return { y: cands[0] };
+}
+export function dayFromText(text, today) {
+  const t = String(text || '').toLowerCase();
+  const y0 = +today.slice(0, 4);
+  let d = null, m = null, yTxt = null;
+  const iso = t.match(/(?:^|\D)(\d{4})-(\d{2})-(\d{2})(?!\d)/);
+  const num = t.match(/(?:^|[^\d/])(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{4}|\d{2}))?(?![\d/])/);
+  /* 2 วันขึ้นไป ("1/12 - 7/12") = ช่วง ⇒ ตอบไม่ได้ ห้ามเลือกวันแรกเงียบๆ */
+  const nDates = (t.match(/(?:^|[^\d/])\d{1,2}\s*\/\s*\d{1,2}(?:\s*\/\s*(?:\d{4}|\d{2}))?(?![\d/])/g) || []).length
+    + (t.match(/(?:^|\D)\d{4}-\d{2}-\d{2}(?!\d)/g) || []).length;
+  if (nDates > 1) return { error: 'ระบุวันที่ได้ทีละวัน — ถามเป็นช่วงให้ใช้ "สัปดาห์นี้" / "เดือน 12" แทน' };
+  if (iso) { yTxt = iso[1]; m = +iso[2]; d = +iso[3]; }
+  else if (num) { d = +num[1]; m = +num[2]; yTxt = num[3] || null; }
+  else {
+    for (let i = 0; i < 12 && m == null; i++) for (const w of TH_MONTHS[i]) {
+      const r = t.match(new RegExp(`วันที่\\s*(\\d{1,2})\\s*${w.replace(/\./g, '\\.')}\\s*(\\d{4}|\\d{2})?(?!\\d)`));
+      if (r) { d = +r[1]; m = i + 1; yTxt = r[2] || null; break; }
+    }
+  }
+  if (d == null) return null;
+  const yr = yearOfText(yTxt, y0);
+  if (yr.error) return { error: yr.error };
+  if (m < 1 || m > 12 || d < 1 || d > lastDayOf(yr.y, m)) return { error: `ไม่มีวันที่ ${d}/${m}/${yr.y}` };
+  const ds = `${yr.y}-${pad2(m)}-${pad2(d)}`;
+  if (ds > today) return { error: yr.guessed ? `${d}/${m}/${yr.y} ยังมาไม่ถึง — ถ้าหมายถึงปีอื่น พิมพ์ปีต่อท้าย เช่น ${d}/${m}/${yr.y - 1}` : `${ds} ยังมาไม่ถึง` };
+  return { from: ds, to: ds, label: `วันที่ ${ds}${yr.guessed ? ' (ไม่ได้ระบุปี = ปีนี้)' : ''}`, explicit: true, day: true };
+}
+
 /**
  * อ่านช่วงเวลาจากข้อความ — คืน `{ from, to, label, explicit }` หรือ `{ error }`
  * ไม่พบคำบอกช่วง = `null` (ผู้เรียกใช้ค่าตั้งต้นของคำถามนั้น แล้ว**ต้องเขียนบอก**ว่าใช้ค่าไหน)
@@ -64,6 +106,10 @@ export function periodFromText(text, today) {
     const y = m0 === 1 ? y0 - 1 : y0, m = m0 === 1 ? 12 : m0 - 1;
     return { ...monthRange(y, m, today), label: `เดือนที่แล้ว (${MONTH_LABEL[m - 1]} ${y})`, explicit: true };
   }
+
+  /* 🔎 วันเดียวระบุ (14/12 · สอบกลับ "060 วันที่ 7/12/26") — ดู `dayFromText` */
+  const day = dayFromText(t, today);
+  if (day) return day;
 
   /* เดือนระบุ — "เดือน 10" · "เดือน 10/2026" · "ต.ค." · "ตุลาคม 2569" */
   let m = null, yTxt = null;
@@ -88,10 +134,24 @@ export function periodFromText(text, today) {
 
 /* ── 2) จับเจตนา ─────────────────────────────────────────────────────────── */
 /* ลำดับสำคัญ: OEE → downtime → ยอดผลิต ("oee ผลิต" = ถาม OEE ไม่ใช่ยอด) */
+/* 🔎 เลขใบผลิต (`prod_orders.prod_no`) — ต้องมีคำนำ (order/ออเดอร์/ใบผลิต/prod) · เลขต้องมีตัวเลข ยาว ≥ 6
+   🔴 prod_no ไม่ unique — ใบคัมบังวนใช้หลายวัน ⇒ ตัวตอบต้องให้เลือกวัน ห้ามเดา (askBotQuery `toolTraceOrder`) */
+const PROD_NO_RE = /(?:order|ออ(?:ร์)?เดอร์|ใบผลิต|prod(?:_?no)?)(?:\s*(?:no\.?|number|เลขที่|เลข|นี้|#|:))*\s*((?=[a-z-]*\d)[a-z0-9][a-z0-9-]{5,39})/i;
+/** เลขใบผลิตในข้อความ (ตัวพิมพ์ใหญ่ — แบบที่เก็บใน DB) · ไม่เจอ = `null` */
+export function prodNoFromText(text) {
+  const m = PROD_NO_RE.exec(String(text || ''));
+  return m ? m[1].toUpperCase() : null;
+}
+
 export const INTENTS = [
   /* "ต่ำสุด" มาก่อน "oee" เฉยๆ · "ตอนนี้" มาก่อน "downtime สูงสุด" — ลำดับคือความหมาย ห้ามสลับ */
   /* 📦 ของต่ำกว่าขั้นต่ำ (10/12 · คำถามจริงใน askbot_unanswered) — 3 ทะเบียนคนละเรื่อง ⇒ ไม่ระบุชนิด = ถามกลับ (user เคาะ "ให้ระบุว่าถามถึงอะไร")
      มาก่อนทุกตัว: "stock งาน รายการไหนน่าเป็นห่วงที่สุด" ห้ามไปตกที่อื่น */
+  /* 🔎 สอบกลับพาร์ท+วัน (14/12 · คำสั่ง user) — มาก่อนทุกตัว: "…รายละเอียดงานที่ผลิต…" ห้ามไปตกที่ยอดผลิต
+     "มีปัญหา" เฉยๆ กว้างเกิน ⇒ นับเป็นสอบกลับเฉพาะตอนมีวันที่แบบ d/m อยู่ในคำถามด้วย */
+  /* 🔎 สอบกลับจากเลขใบผลิต (14/12) — ต้องมีคำว่า order/ใบผลิต/prod ตามด้วยเลขที่มีตัวเลข (เลข MAT 8 หลักเปล่าๆ ไม่เข้า) */
+  { key: 'trace_order', re: PROD_NO_RE, defaultPeriod: null, needSubject: null },
+  { key: 'trace', re: /สอบกลับ|ย้อนรอย|trace|เคลม|claim|complain|ร้องเรียน|ลูกค้า\s*(แจ้ง|บอก)|งานหลุด|หลุด\s*(ไป)?\s*(ที่|ถึง)?\s*ลูกค้า|(?=.*\d{1,2}\s*\/\s*\d{1,2}).*มีปัญหา/, defaultPeriod: null, needSubject: 'part' },
   { key: 'stock_min', re: /ขั้นต่ำ|ต่ำกว่า\s*min|ถึง\s*min|ใกล้หมด|ของจะหมด|น่าเป็นห่วง|safety\s*stock|below\s*min/, defaultPeriod: null, needSubject: null },
   { key: 'oee_lowest', re: /(oee|โออีอี|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง).*(ต่ำ|แย่|น้อย)(สุด|ที่สุด)|(ต่ำ|แย่|น้อย)(สุด|ที่สุด).*(oee|โออีอี|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง)|lowest|worst/, defaultPeriod: 'today', needSubject: null },
   { key: 'oee', re: /oee|โออีอี|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง/, defaultPeriod: 'today', needSubject: 'line' },
@@ -104,6 +164,9 @@ export const INTENTS = [
   { key: 'scrap_report', re: /ใบ\s*(สแครป|scrap)|scrap\s*report|ใบ\s*รายงาน\s*ของเสีย/, defaultPeriod: 'month', needSubject: null },
   /* "งานเสีย" = คำที่หน้างานพิมพ์จริง (user ทัก 19/11: "วันนี้มีงานเสียอะไรบ้าง" ตอบไม่ได้) */
   { key: 'defect_top', re: /ของเสีย|งานเสีย|ชิ้นงานเสีย|เสียอะไร|ของไม่ผ่าน|งานไม่ผ่าน|สแครป|defect|reject|scrap|(^|[^a-z])ng([^a-z]|$)/, defaultPeriod: 'week', needSubject: null },
+  /* 🗓️ ขาดงานบ่อย (11/12 · คำถามจริง "ขอชื่อพนักงานที่ขาดงานบ่อย") — มาก่อน attendance ("ขาดงาน")
+     user เคาะ: นับทุกแบบที่ไม่มาทำงาน · เกณฑ์ = เกินค่าเฉลี่ยของคนที่ไม่มา · 10 อันดับ · ไม่บอกช่วง = ถามกลับ */
+  { key: 'absent_top', re: /(ขาด(งาน)?|ลา(งาน)?|ไม่มา(ทำงาน)?)\s*บ่อย|(ขาด(งาน)?|ลา(งาน)?)\s*(มาก|เยอะ)\s*(ที่)?สุด|absent/, defaultPeriod: 'month', needSubject: null },
   { key: 'attendance', re: /มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|คนมา|ใครลา|กำลังคน|คนครบ|attendance/, defaultPeriod: 'today', needSubject: null },
   /* "ยอด" เดี่ยวๆ = ยอดผลิต แต่ "ยอดขาย" ไม่ใช่ (ยังไม่มีเครื่องมือ ⇒ ต้องตอบว่าไม่เข้าใจ) */
   /* ⚡ ค่าไฟ (09/12 · คำสั่ง user) — ข้อมูลรายเดือนจาก /energy (DR energy_monthly) · ต้องมาก่อน production ("ยอดใช้ไฟ") */
@@ -120,8 +183,8 @@ export const INTENTS = [
    🔴 ภาษาไทยไม่มีเว้นวรรค ("ขอยอดผลิตงาน apron…") ⇒ ฝั่งไทยต้องตัดแบบ "ข้อความย่อย"
       แต่ฝั่งอังกฤษ/ตัวเลขตัดแบบ **ทั้งคำเท่านั้น** — ชื่อไลน์/พาร์ทส่วนใหญ่เป็นอักษรละติน
       ตัดแบบข้อความย่อยฝั่งนั้น = "TOPPER" เหลือ "PER" แล้วค้นผิดตัว */
-const THAI_FILLER = /สถานการณ์|เป็นยังไงบ้าง|เป็นไงบ้าง|ยังไง|สรุป|รายละเอียด|ต่ำกว่าขั้นต่ำ|ใกล้ขั้นต่ำ|ถึงขั้นต่ำ|ขั้นต่ำ|ใกล้หมด|ของจะหมด|น่าเป็นห่วงที่สุด|น่าเป็นห่วง|รายการที่|รายการ|ต่ำกว่า|หน้าไลน์|ข้างไลน์|อะไหล่|คัมบัง|สต็อก|สต๊อก|ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ|ค่าไฟ|ใช้ไฟ|หน่วยไฟ|ไฟฟ้า|พลังงาน|ทั้งโรงงาน|ทั้งหมด|โรงงาน|รวม|ใบรายงานของเสีย|ใบสแครป|สแครป|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุที่|สาเหตุ|ดาวน์|งานซ่อม|ช่างยังไม่มา|รอช่าง|ของไม่ผ่าน|งานไม่ผ่าน|เปลี่ยน|คนมา|ใครลา|กำลังคน|คนครบ|ทำได้|นาน|พัง|บ่อยที่สุด|บ่อยสุด|บ่อย|ชิ้นงานเสีย|งานเสีย|เสีย|มีเครื่อง|เครื่อง|หยุด|มี|ใคร|ต่ำที่สุด|ต่ำสุด|แย่ที่สุด|แย่สุด|น้อยที่สุด|น้อยสุด|ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|ไหนบ้าง|แจ้งซ่อม|ใบซ่อม|โฟร์เอ็ม|ของเสีย|มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|กี่คน|กี่ใบ|ค้าง|รออนุมัติ|อนุมัติ|ไหม|มั้ย|ไหน|อยู่|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|ยอดผลิต|ผลิต|กี่ชิ้น|สูงสุด|มากที่สุด|มากสุด|อันดับ|อะไร|บ้าง|เท่าไหร่|เท่าไร|ไปแล้ว|แล้ว|ได้|ไป|ของ|ขอ|ยอด|ดู|หน่อย|ครับ|ค่ะ|คะ|นะ|ไลน์|งาน|ชิ้น|กี่|ที|สุด/g;
-const LATIN_FILLER = /\b(overview|stock|kanban|spares?|safety|below|min|line\s*side|d[o0]w?e?n\s*t[iy]me?|kwh|electric|energy|scrap\s*report|scrap|changing\s*point|reject|lowest|worst|now|mo|4\s*m|ng|defects?|attendance|oee|down\s*time|downtime|top|line|output|production|today|yesterday|this|last|week|month)\b|[?？!]/g;
+const THAI_FILLER = /งานหลุด|หลุดไปที่|หลุดไปถึง|หลุดไป|หลุด|สอบกลับ|ย้อนรอย|ร้องเรียน|เคลม|ลูกค้าแจ้งว่า|ลูกค้าบอกว่า|ลูกค้าแจ้ง|ลูกค้าบอก|ลูกค้า|แจ้งว่า|บอกว่า|มีปัญหา|เมื่อวันที่|วันที่|ขอชื่อพนักงาน|ชื่อพนักงาน|พนักงาน|ขอชื่อ|รายชื่อ|ไม่มาทำงาน|ลางาน|สถานการณ์|เป็นยังไงบ้าง|เป็นไงบ้าง|ยังไง|สรุป|รายละเอียด|ต่ำกว่าขั้นต่ำ|ใกล้ขั้นต่ำ|ถึงขั้นต่ำ|ขั้นต่ำ|ใกล้หมด|ของจะหมด|น่าเป็นห่วงที่สุด|น่าเป็นห่วง|รายการที่|รายการ|ต่ำกว่า|หน้าไลน์|ข้างไลน์|อะไหล่|คัมบัง|สต็อก|สต๊อก|ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ|ค่าไฟ|ใช้ไฟ|หน่วยไฟ|ไฟฟ้า|พลังงาน|ทั้งโรงงาน|ทั้งหมด|โรงงาน|รวม|ใบรายงานของเสีย|ใบสแครป|สแครป|ประสิทธิภาพ|เปอร์เซ็นต์เครื่อง|เครื่องเสีย|เครื่องพัง|หยุดนาน|สาเหตุที่|สาเหตุ|ดาวน์|งานซ่อม|ช่างยังไม่มา|รอช่าง|ของไม่ผ่าน|งานไม่ผ่าน|เปลี่ยน|คนมา|ใครลา|กำลังคน|คนครบ|ทำได้|นาน|พัง|บ่อยที่สุด|บ่อยสุด|บ่อย|ชิ้นงานเสีย|งานเสีย|เสีย|มีเครื่อง|เครื่อง|หยุด|มี|ใคร|ต่ำที่สุด|ต่ำสุด|แย่ที่สุด|แย่สุด|น้อยที่สุด|น้อยสุด|ตอนนี้|ขณะนี้|อยู่ไหม|อยู่มั้ย|อยู่บ้าง|ไหนบ้าง|แจ้งซ่อม|ใบซ่อม|โฟร์เอ็ม|ของเสีย|มาทำงาน|เช็คชื่อ|ขาดงาน|คนขาด|มากี่คน|กี่คน|กี่ใบ|ค้าง|รออนุมัติ|อนุมัติ|ไหม|มั้ย|ไหน|อยู่|ดาว(น์)?\s*ไทม์|เครื่องหยุด|หยุดเครื่อง|ยอดผลิต|ผลิต|กี่ชิ้น|สูงสุด|มากที่สุด|มากสุด|อันดับ|อะไร|บ้าง|เท่าไหร่|เท่าไร|ไปแล้ว|แล้ว|ได้|ไป|ของ|ขอ|ยอด|ดู|หน่อย|ครับ|ค่ะ|คะ|นะ|ไลน์|ไลฯื?|งาน|ชิ้น|กี่|ที|สุด/g;
+const LATIN_FILLER = /\b(trace|claim|complain|absent|overview|stock|kanban|spares?|safety|below|min|line\s*side|d[o0]w?e?n\s*t[iy]me?|kwh|electric|energy|scrap\s*report|scrap|changing\s*point|reject|lowest|worst|now|mo|4\s*m|ng|defects?|attendance|oee|down\s*time|downtime|top|line|output|production|today|yesterday|this|last|week|month)\b|[?？!]/g;
 const THAI_RUN = /([฀-๿]+)/;
 /* 🔴 ห้ามตัดคำกลางพยางค์ — "ที" ใน "ชุดที่" ตามด้วยไม้เอก ⇒ ไม่ใช่คำว่า "ที" (เคสจริงตอนลองถาม 19/11)
    ⇒ ตัดได้เฉพาะเมื่อตัวถัดไป **ไม่ใช่** สระบน/ล่าง/วรรณยุกต์ (อักขระประกอบของพยางค์เดียวกัน) */
@@ -131,8 +194,13 @@ const stripThaiFiller = (run) => run.replace(THAI_FILLER, (m, ...a) => {
   return THAI_MARK_AHEAD.test(str.slice(off + m.length)) ? m : ' ';
 });
 
+/* "วันที่ 7 ธ.ค. 69" ทั้งก้อน (ปี 2 หลักต้องหายไปด้วย ไม่งั้นค้างเป็นชื่อพาร์ท "69") */
+const DAY_MONTH_WORD = new RegExp(`วันที่\\s*\\d{1,2}\\s*(${TH_MONTHS.flat().map(w => w.replace(/\./g, '\\.')).join('|')})\\s*(\\d{4}|\\d{2})?(?!\\d)`, 'g');
 function stripPeriodWords(t) {
-  let s = t.replace(/เดือน\s*\d{1,2}(\s*[/-]\s*\d{4})?/g, ' ')
+  let s = t.replace(/(^|[^\d/])\d{1,2}\s*\/\s*\d{1,2}(\s*\/\s*(\d{4}|\d{2}))?(?![\d/])/g, '$1 ')
+    .replace(/(^|\D)\d{4}-\d{2}-\d{2}(?!\d)/g, '$1 ')
+    .replace(DAY_MONTH_WORD, ' ')
+    .replace(/เดือน\s*\d{1,2}(\s*[/-]\s*\d{4})?/g, ' ')
     .replace(/วันนี้|เมื่อวาน|(สัปดาห์|อาทิตย์)(นี้|ที่แล้ว|ก่อน)|เดือน(นี้|ที่แล้ว|ก่อน)/g, ' ')
     .replace(SHIFT_WORDS, ' ');
   for (const names of TH_MONTHS) for (const w of names) s = s.split(w).join(' ');
@@ -140,7 +208,7 @@ function stripPeriodWords(t) {
 }
 
 /* คำไทยสั้นที่ตัดแบบข้อความย่อยไม่ได้ ("ใบ"/"คน" อยู่ในคำอื่นเยอะ) ⇒ ตัดเฉพาะตอนยืนเดี่ยวเป็นคำ */
-const SOLO_THAI = new Set(['ใบ', 'คน', 'ลา', 'ช่าง', 'ซ่อม', 'ครบ', 'ไม่ผ่าน']);
+const SOLO_THAI = new Set(['ที่', 'ใบ', 'คน', 'ลา', 'ช่าง', 'ซ่อม', 'ครบ', 'ไม่ผ่าน']);
 
 function subjectOf(t) {
   return stripPeriodWords(t).split(THAI_RUN)
@@ -194,6 +262,7 @@ export function parseQuestion(text, today, { shiftNow = null } = {}) {
     shift: sh ? { key: sh.shift, label: sh.label } : null,
     stockKind: it.key === 'stock_min' ? stockKindOf(t) : null,
     keyword: it.key === 'dt_search' ? keywordOf(t) : null,
+    prodNo: it.key === 'trace_order' ? prodNoFromText(raw) : null,
     /* ถามว่า "สแครป" แต่ได้ของเสียจากรายงานผลิต — จอต้องบอกว่าไม่ใช่ตัวเลขตามใบ scrap report (user เลือก 20/11) */
     viaScrap: it.key === 'defect_top' && /สแครป|scrap/.test(t) };
 }
@@ -258,6 +327,20 @@ export function followUpText(prev, text, today, { shiftNow = null } = {}) {
   if (!periodFromText(t, today) && !shiftFromText(t, shiftNow, today)) return null;
   const base = stripPeriodWords(String(prev).toLowerCase()).replace(/\s+/g, ' ').trim();
   return base ? `${base} ${t.replace(/^(ของ|แล้ว)|ล่ะ$|ละ$/g, '').trim()}` : null;
+}
+
+/* 🔁 ถามแค่ช่วงเวลาเดี่ยวๆ ("ของเมื่อวาน") ไม่มีคำถามก่อนหน้าให้ต่อ ⇒ ถามกลับว่าเรื่องไหน (user เคาะ 11/12 · ห้ามเดาเรื่อง)
+   คืนรายการปุ่มให้แตะ หรือ null = ไม่ใช่คำถามแบบนี้ */
+export const PERIOD_ONLY_TOPICS = ['ยอดผลิต', 'oee', 'downtime สูงสุด', 'ของเสียสูงสุด', 'มาทำงานกี่คน'];
+/* 14/12 (user ทัก "ไลน์ 060 เมื่อวันที่ 7/12/26" ตอบทั้งเดือน): ชื่อ + ช่วง แต่ไม่บอกเรื่อง = ถามกลับเหมือนกัน
+   `allowSubject` = ผู้เรียกตรวจแล้วว่าคำที่เหลือเป็นชื่อไลน์จริง (ไฟล์นี้ไม่มีทะเบียน) */
+export function periodOnlyHints(text, today, { shiftNow = null, allowSubject = false } = {}) {
+  const t = String(text || '').toLowerCase().trim();
+  const q = parseQuestion(t, today, { shiftNow });
+  if (q.intent || (!allowSubject && q.subject.replace(/แล้ว|ล่ะ|ละ/g, '').trim())) return null;
+  if (!periodFromText(t, today) && !shiftFromText(t, shiftNow, today)) return null;
+  const when = t.replace(/^(ของ|แล้ว)|ล่ะ$|ละ$/g, '').trim();
+  return when ? PERIOD_ONLY_TOPICS.map(k => `${k} ${when}`) : null;
 }
 
 /** ค่าตั้งต้นของช่วง (เมื่อคำถามไม่ได้บอก) — จอต้องเขียนว่า "ไม่ได้ระบุช่วง ใช้…" */
@@ -620,6 +703,176 @@ export function electricitySummary(rows = []) {
 
 export const ASK_HINTS = [
   'oee HDF1 วันนี้', 'oee ต่ำสุด วันนี้', 'downtime สูงสุด สัปดาห์นี้', 'เครื่องหยุดตอนนี้',
-  'MO ค้าง', 'ของเสียสูงสุด สัปดาห์นี้', 'ใบสแครป เดือนนี้', '4M ค้าง', 'มาทำงานกี่คน HDF1', 'ยอดผลิต HDF1 เดือนนี้', 'ค่าไฟ เดือนที่แล้ว',
+  'MO ค้าง', 'ของเสียสูงสุด สัปดาห์นี้', 'ใบสแครป เดือนนี้', '4M ค้าง', 'มาทำงานกี่คน HDF1', 'มาทำงานกี่คน PD2', 'ขาดงานบ่อย เดือนนี้', 'ยอดผลิต HDF1 เดือนนี้', 'ค่าไฟ เดือนที่แล้ว',
   'สถานการณ์วันนี้', 'ต่ำกว่าขั้นต่ำ หน้าไลน์', 'ปัญหา nut feed',
 ];
+
+
+/* ══ รอบ 4 (11/12 · คำถามจริง) — คนมา/ขาด: ส่วนงาน · ชื่อคน · ขาดงานบ่อย ══════════════════ */
+
+/** คำที่ถามตรงกับ "ส่วนงาน" (เช่น PD2) — ตรงเป๊ะ (ไม่สนตัวพิมพ์/ช่องว่าง) เท่านั้น ห้ามเดาจากคำบางส่วน
+ *  คืน `{ section, names }` (ชื่อไลน์ทั้งหมดในส่วนงาน) หรือ `null` */
+export function sectionOfSubject(all = [], subject = '') {
+  const k = normKey(subject);
+  if (!k) return null;
+  const hit = all.filter(l => l?.section && normKey(l.section) === k);
+  if (!hit.length) return null;
+  return { section: hit[0].section, names: hit.map(l => l.name).filter(Boolean) };
+}
+
+/** ค้นพนักงานจากชื่อ/รหัส — ทุกคำต้องอยู่ในชื่อ หรือรหัสตรงเป๊ะ (ไม่เดาชื่อใกล้เคียง) */
+export function matchEmployees(emps = [], subject = '') {
+  const tokens = String(subject || '').toLowerCase().split(/\s+/).map(normKey).filter(Boolean);
+  if (!tokens.length) return [];
+  const whole = tokens.join('');
+  return emps.filter(e => normKey(e?.employee_id_code) === whole
+    || tokens.every(t => normKey(e?.name).includes(t)));
+}
+
+/** ประเภทการไม่มาของแถวเช็คชื่อ (`is_present=false`) — ไม่มีประเภทลา = "ขาด/ไม่ระบุ" */
+export const absentKindOf = (log) => String(log?.leave_type || '').trim() || 'ขาด/ไม่ระบุ';
+/** ไม่มาแค่บางช่วง (ครึ่งวัน/รายชั่วโมง) — นับเป็น 1 วันที่ไม่มา แต่ต้องบอก */
+export const isPartialAbsent = (log) => ['half', 'hours'].includes(String(log?.leave_duration || ''));
+
+/**
+ * 🗓️ ขาดงานบ่อย — user เคาะ 11/12: **นับทุกแบบที่ไม่มาทำงาน** (ลาทุกประเภท + ขาด) ·
+ *   เกณฑ์ = **เกินค่าเฉลี่ยของคนที่ไม่มาในช่วงนั้น** · แสดง 10 อันดับ
+ * @param rows แถวเช็คชื่อที่ `is_present=false` (employee_id, work_date, leave_type, leave_duration)
+ * 🔴 "ยังไม่ได้เช็คชื่อ" ไม่อยู่ในนี้ — แยกไม่ออกว่าหยุดตามกะ/วันหยุด หรือขาด (ห้ามเดา)
+ */
+export function absentRanking(rows = [], { top = 10 } = {}) {
+  const by = new Map();
+  for (const r of rows) {
+    if (r?.employee_id == null || !r.work_date) continue;
+    const e = by.get(r.employee_id) || { employee_id: r.employee_id, dates: new Set(), partial: 0, kinds: new Map() };
+    if (e.dates.has(r.work_date)) continue;
+    e.dates.add(r.work_date);
+    if (isPartialAbsent(r)) e.partial++;
+    const k = absentKindOf(r);
+    e.kinds.set(k, (e.kinds.get(k) || 0) + 1);
+    by.set(r.employee_id, e);
+  }
+  const people = [...by.values()].map(e => ({ employee_id: e.employee_id, days: e.dates.size, partial: e.partial,
+    kinds: [...e.kinds.entries()].sort((a, b) => b[1] - a[1]) }));
+  const total = people.reduce((n, p) => n + p.days, 0);
+  const mean = people.length ? total / people.length : null;
+  const above = people.filter(p => p.days > mean).sort((a, b) => b.days - a.days);
+  return { people: people.length, total, mean, above: above.length, top: above.slice(0, top) };
+}
+
+
+/* ══ 🔎 สอบกลับพาร์ท + วัน (14/12 · คำสั่ง user) ═════════════════════════════════════════════
+   "ลูกค้าบอกว่างาน 060 วันที่ 7/12/26 มีปัญหา" → วันนั้นผลิตไปเท่าไหร่ · สถานการณ์ · ของผิดปกติ ·
+   ใครผลิต — ครอบ 4M (Man/Machine/Material/Method) · แยกกะ
+   ไฟล์นี้เก็บแค่ตัวรวมผล (pure) · ยิงฐานอยู่ `toolTrace()` ใน lib/askBotQuery.js
+   🔴 ไม่มีสูตรชุดที่ 2: ยอด = `productionTotals` · ของเสีย = `defectTop` · เครื่องหยุดนอกแผน = `dtPlannedSplit` */
+
+/** หมวด 4M ตามค่าใน `four_m_logs.category` (ทะเบียนจริงมีแค่ 4 ค่านี้ · วัด 14/12) */
+export const FOUR_M_CATS = [
+  { key: 'Man', label: '👷 Man (คน)' },
+  { key: 'Machine', label: '⚙️ Machine (เครื่องจักร)' },
+  { key: 'Material', label: '📦 Material (วัสดุ)' },
+  { key: 'Method', label: '📐 Method (วิธีการ)' },
+];
+export const FOUR_M_STATUS_SHORT = { pending_doc: 'รอแนบเอกสาร', pending: 'รอหัวหน้า', pending_qa: 'รอ QA', approved: 'อนุมัติแล้ว', rejected: 'ตีกลับ' };
+
+/** ใบ 4M ของวันนั้น แยกหมวด — หมวดที่ไม่รู้จักไม่ทิ้ง (ไปกอง `other`) */
+export function fourMByCategory(rows = []) {
+  const out = Object.fromEntries(FOUR_M_CATS.map(c => [c.key, []]));
+  out.other = [];
+  for (const r of rows) {
+    const k = FOUR_M_CATS.find(c => c.key.toLowerCase() === String(r?.category || '').trim().toLowerCase())?.key;
+    (k ? out[k] : out.other).push({ ...r, statusLabel: FOUR_M_STATUS_SHORT[r?.status] || r?.status || 'ไม่รู้สถานะ' });
+  }
+  return out;
+}
+
+/** ใบ 4M หมวด Man ที่ข้อความพาดพิงชื่อคน (ชื่อ-นามสกุลเต็ม · ช่องว่างกี่ช่องก็ได้) — ชื่อสั้น < 4 ตัวไม่จับ (กันชนมั่ว) */
+export function fourMManMentions(logs = [], names = []) {
+  const norm = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+  const ns = [...new Set(names.map(norm).filter(n => n.length >= 4))];
+  return fourMByCategory(logs).Man.filter(l => { const t = norm(l.description); return ns.some(n => t.includes(n)); });
+}
+
+/** เครื่องหยุด "นอกแผน" แยกรายเครื่อง (นาทีนอกแผนตาม `dtPlannedSplit` · ชื่ออาการจาก `dtTypeName`)
+ *  ไม่ระบุเครื่อง = กอง "ไม่ระบุเครื่อง" ห้ามทิ้ง · `planned` = จำนวนใบที่เป็นหยุดตามแผนล้วน (บอกเป็นจำนวน) */
+export function machineStops(rows = [], n = 5) {
+  const by = new Map();
+  let total = 0, planned = 0, plannedMin = 0;
+  for (const d of rows) {
+    const sp = dtPlannedSplit(d, Number(d?.duration_min) || 0);
+    if (!(sp.unplanned > 0)) { planned += 1; plannedMin += sp.planned || 0; continue; }
+    const k = String(d?.machine_no || '').trim() || 'ไม่ระบุเครื่อง';
+    const e = by.get(k) || { machine: k, min: 0, count: 0, why: new Set() };
+    e.min += sp.unplanned; e.count += 1; total += sp.unplanned;
+    const why = dtTypeName(d) || String(d?.description || '').trim();
+    if (why) e.why.add(why);
+    by.set(k, e);
+  }
+  const list = [...by.values()].map(e => ({ ...e, why: [...e.why].slice(0, 2) })).sort((a, b) => b.min - a.min);
+  return { total, count: list.reduce((a, e) => a + e.count, 0), top: list.slice(0, n), machines: list.length, planned, plannedMin };
+}
+
+/** ล็อตลูกที่ใบผลิตชุดนี้สั่ง (`child_lot_requests.source_prod_no`) — รวมราย MAT ลูก · ใบที่ยกเลิกไม่นับ (บอกจำนวน) */
+export function childLotSummary(rows = []) {
+  const by = new Map(); let cancelled = 0;
+  for (const r of rows) {
+    if (r?.status === 'cancelled') { cancelled += 1; continue; }
+    const k = r?.child_mat_no || 'ไม่ระบุ MAT';
+    const e = by.get(k) || { mat: k, lots: 0, qty: 0 };
+    e.lots += 1; e.qty += Number(r?.lot_qty) || 0; by.set(k, e);
+  }
+  return { mats: [...by.values()].sort((a, b) => b.qty - a.qty), cancelled };
+}
+
+/* ── 📮 เคลมลูกค้าของพาร์ท (สอบกลับ · 14/12 · คำสั่ง user "ดึงประวัติเคลมลูกค้ามาโชว์ในสอบกลับด้วย") ──
+   `qa_customer_claims.part_no` เป็นข้อความจาก PartSelect (เลขพาร์ท p_no หรือ MAT) ไม่ผูก FK
+   ⇒ จับคู่ด้วย **แกนพาร์ท** `partCoreOf()` (ตัวเดียวกับที่ยุบสินค้าเดียวกันคนละลูกค้า) หรือ MAT ตรงตัว
+   🔴 ห้ามจับด้วยชื่อพาร์ท (ชื่อซ้ำ/สะกดต่าง) · part_no ว่าง = ไม่จับ */
+export function claimsForPart(rows, { cores = [], mats = [] } = {}) {
+  const C = new Set(cores.filter(c => c && !String(c).startsWith('mat:')));
+  const M = new Set(mats.filter(Boolean).map(m => String(m).trim().toUpperCase()));
+  return (rows || []).filter(c => {
+    const pn = String(c?.part_no || '').trim().toUpperCase();
+    if (!pn) return false;
+    return M.has(pn) || C.has(partCoreOf(pn));
+  });
+}
+
+/* 🎯 เคลมนี้ตรงกับวัน/ใบที่กำลังสอบกลับไหม (15/12 · ใบเคลมมีช่อง `prod_date` + `prod_no` แล้ว)
+   🔴 prod_no ไม่ unique (ใบคัมบังวนใช้) ⇒ **เลขใบตรงแต่ไม่ระบุวัน ≠ ตรงใบนี้** — ต้องบอกว่ายืนยันไม่ได้
+   คืน `{ rank, tag }` · rank น้อย = ตรงกว่า (ใช้เรียง) · tag = ป้ายบนจอ (`null` = ไม่ได้อ้างอะไร) */
+/** อ่านวัน/เลขใบผลิตจาก `lot_ref` (ข้อความอิสระ · 15/12 คำสั่ง user "ไห้ lot_ref ใช้จับคู่ในสอบกลับด้วย")
+ *  · เลขใบ = มีคำนำ (order/ใบผลิต/prod) ผ่าน `prodNoFromText` **หรือ** มีคำ (token) ที่ตรงกับใบที่สอบกลับเป๊ะ
+ *    🔴 เลขเปล่าๆ ที่ไม่ตรงใบที่สอบกลับ ห้ามเดาว่าเป็นเลขใบ (อาจเป็น invoice/ล็อตลูกค้า)
+ *  · วัน = `dayFromText` เทียบกับวันเคลม (วันผลิตต้องไม่หลังวันเคลม · ไม่ระบุปี = ปีของวันเคลม)
+ *    เจอหลายวัน/อ่านไม่ออก = ไม่ใช้ (ห้ามเลือกวันแรกเงียบๆ) */
+export function lotRefParse(lotRef, { claimDate, prodNos = [] } = {}) {
+  const t = String(lotRef || '').trim();
+  if (!t) return { date: null, prodNo: null };
+  const toks = new Set(t.toUpperCase().split(/[^A-Z0-9-]+/).filter(Boolean));
+  const tokHit = prodNos.filter(Boolean).map(x => String(x).toUpperCase()).find(x => toks.has(x)) || null;
+  const ref = /^\d{4}-\d{2}-\d{2}/.test(String(claimDate || '')) ? String(claimDate).slice(0, 10) : null;
+  const dd = ref ? dayFromText(t, ref) : null;
+  return { date: dd && !dd.error ? dd.from : null, prodNo: prodNoFromText(t) || tokHit };
+}
+
+export function claimLotMatch(c, { d, prodNos = [] } = {}) {
+  let pd = c?.prod_date ? String(c.prod_date).slice(0, 10) : null;
+  let pn = String(c?.prod_no || '').trim().toUpperCase() || null;
+  /* ช่องเฉพาะว่าง ⇒ เติมจาก lot_ref · ช่องเฉพาะมีค่า = ชนะเสมอ */
+  const lr = (!pd || !pn) ? lotRefParse(c?.lot_ref, { claimDate: c?.claim_date, prodNos }) : { date: null, prodNo: null };
+  const fromLot = (!pd && !!lr.date) || (!pn && !!lr.prodNo);
+  pd = pd || lr.date; pn = pn || lr.prodNo;
+  const src = fromLot ? ' (แกะจาก lot_ref)' : '';
+  const hitNo = !!pn && new Set(prodNos.filter(Boolean).map(x => String(x).toUpperCase())).has(pn);
+  if (pd && pd === d) {
+    if (hitNo) return { rank: 0, tag: `🎯 ตรงวันผลิต + ใบผลิตนี้${src}` };
+    if (pn) return { rank: 1, tag: `🎯 ตรงวันผลิต (อ้างใบ ${pn} — ไม่ใช่ใบที่สอบกลับ)${src}` };
+    return { rank: 1, tag: `🎯 ตรงวันผลิต${src}` };
+  }
+  if (!pd && hitNo) return { rank: 2, tag: `⚠️ เลขใบตรงแต่ไม่ระบุวัน (ใบวนใช้หลายวัน — ยืนยันไม่ได้)${src}` };
+  if (pd) return { rank: 3, tag: `อ้างวันผลิต ${pd}${pn ? ` ใบ ${pn}` : ''} (คนละวัน)${src}` };
+  if (pn) return { rank: 3, tag: `อ้างใบ ${pn} (ไม่ระบุวัน · ไม่ใช่ใบที่สอบกลับ)${src}` };
+  return { rank: 4, tag: null };
+}

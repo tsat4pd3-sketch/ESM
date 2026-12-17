@@ -16,6 +16,7 @@
   --border2:  #343b4b;
 
   --accent:      #2fbf63;
+  --focus-ring:  var(--accent);   /* 🎯 กรอบโฟกัส (§6.57) — ธีมสว่างตั้งของตัวเอง */
   --accent-dim:  rgba(47, 191, 99, 0.12);
   /* แสงเรืองของสี accent — ใช้กับตัวชี้แท็บใน PageHeader (ห้าม color-mix() เพดาน Chromium 94) */
   --accent-glow: rgba(47, 191, 99, 0.35);
@@ -132,6 +133,7 @@
   --border2:  #cfd4dc;
 
   --accent:      #0d3d14;
+  --focus-ring:  #068734;   /* เขียว TSG — #0d3d14 บนพื้นขาวดูเป็นเส้นดำ แยกจากขอบตารางไม่ออก */
   --accent-dim:  rgba(13, 61, 20, 0.07);
   --accent-glow: rgba(13, 61, 20, 0.30);
   --accent-ink:  #ffffff;
@@ -368,6 +370,19 @@ input[type="checkbox"], input[type="radio"] {
    max-width:100% คุมไว้โดยไม่ไปยุ่งกับ width ที่แต่ละหน้าตั้งเอง */
 input, select, textarea { max-width: 100%; }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+/* ═══ 🎯 Focus ring ทั้งระบบ (2026-12-15 · UI-CONVENTIONS §6.57) ═══════════════════════════════
+   เดิม: ช่องกรอกทุกช่อง `outline:none` (บน) เหลือแค่ขอบ 1px เปลี่ยนสี = ธีมมืดแทบมองไม่เห็น
+   และปุ่มเมนูหลายตัวเขียน `outline:'none'` inline ⇒ คนใช้ handheld/คีย์บอร์ด (Tab · เครื่องสแกน) ไม่รู้ว่าอยู่ช่องไหน
+   · `:focus-visible` = โผล่เฉพาะตอนเดินด้วยคีย์บอร์ด (คลิกเมาส์ที่ปุ่มไม่ขึ้น · ช่องพิมพ์ขึ้นเสมอ = มาตรฐานเบราว์เซอร์)
+   · 🔴 ต้องมี `!important` — ชนะ `outline:'none'` ที่เขียน inline ในหน้า (ห้ามถอด · มีด่าน `focus-ring-global`)
+   · ยกเว้น: แถวตาราง `.rec-list/.mo-list` (ใช้พื้น accent-dim แทนด้านล่าง) · `[tabindex="-1"]` (กล่องที่โค้ดสั่งโฟกัสเอง เช่น modal — ไม่ใช่จุดที่คนเดินถึง) · `.no-focus-ring` = ตัวที่กรอบแม่บอกโฟกัสแทนแล้ว
+     (เช่นช่องค้นหาใน CommandPalette) — **ใส่คลาสนี้ต้องมีตัวบอกโฟกัสอื่นเสมอ**
+   · Chromium 94 (TV) รองรับ `:focus-visible` (86+) · ห้ามใช้ `:has()`/`color-mix()` ที่นี่ */
+:focus-visible:not(tr):not(.no-focus-ring):not([tabindex="-1"]) {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 2px;
+}
+:is(input, select, textarea):focus-visible:not(.no-focus-ring) { outline-offset: 1px; }
 input::placeholder, textarea::placeholder { color: var(--muted); }
 select { cursor: pointer; }
 
@@ -1303,6 +1318,17 @@ body.esm-tv-shell .tv-hide { display: none !important; }
 .pg-btn.sm.pg-btn-icon { width: 28px; }
 .pg-btn.primary.sm { font-weight: 600; }
 .pg-btn-icon { padding: 0; justify-content: center; }
+/* ⏳ ปุ่มกำลังทำงาน `<BusyButton>` (15/12 · UI §6.58) — วงหมุนสีตามป้าย (currentColor) · ป้ายเดิมคงอยู่ ความกว้างไม่กระโดด
+   ระหว่างทำงานจางน้อยกว่าปุ่ม disabled ปกติ (คนต้องอ่านออกว่า "กำลังทำ" ไม่ใช่ "กดไม่ได้") */
+.busy-btn[aria-busy="true"] { opacity: 0.8; cursor: progress; }
+.busy-spin { width: 1em; height: 1em; flex-shrink: 0; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+/* bare = ปุ่มสไตล์ของหน้าเอง (ไม่ใช่ flex) ⇒ วงหมุนต้องเป็น inline-block + เว้นระยะเอง */
+.busy-btn:not(.pg-btn) .busy-spin { display: inline-block; vertical-align: -0.15em; margin-right: 6px; }
+/* ปุ่มไอคอน 30×30 (.icon-btn) = ที่ไม่พอวาง 2 อย่าง ⇒ ตอนทำงานโชว์แค่วงหมุน */
+.icon-btn.busy-btn[aria-busy="true"] .busy-spin { margin-right: 0; }
+.icon-btn.busy-btn[aria-busy="true"] > span:not(.busy-spin) { display: none; }
+@media (prefers-reduced-motion: reduce) { .busy-spin { animation-duration: 2s; } }
 .pg-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; display: inline-block; }
 .pg-menu { position: absolute; top: calc(100% + 6px); z-index: 60; min-width: 220px; padding: 6px;
   background: var(--card); border: 1px solid var(--border2); border-radius: var(--r-lg); box-shadow: var(--shadow-md); }

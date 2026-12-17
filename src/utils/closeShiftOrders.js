@@ -66,6 +66,6 @@ export function autoCarryPatch(order, { shiftLabel = '', dateLabel = '', stopped
 /** ข้อความบนจอปิดกะ — ต้องบอกให้ชัดว่าระบบกำลังจะทำอะไรให้ (ห้ามยกเงียบ) */
 export function autoCarryText(n, pcs) {
   if (!n) return null;
-  return `🔁 อีก ${n} ใบยังไม่ได้ผลิตเลย (${Number(pcs || 0).toLocaleString()} ชิ้น) — ระบบจะ`
+  return `อีก ${n} ใบยังไม่ได้ผลิตเลย (${Number(pcs || 0).toLocaleString()} ชิ้น) — ระบบจะ`
     + `ยกยอดต่อให้อัตโนมัติ ไม่ต้องกดทีละใบ`;
 }

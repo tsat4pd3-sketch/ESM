@@ -129,23 +129,23 @@ export function formulaNoteText(info, month, { labelOf = null, def = null } = {}
   const miss = info.missing?.[m];
   if (miss?.length) {
     const txt = miss.map(x => (x.scope ? `${tr(x.label)} (${scopeText(x.scope, labelOf)})` : tr(x.label))).join(' · ');
-    return info.usedManual?.includes(m) ? `✍️ ${tr('ใช้ค่ากรอกมือ — สูตรยังขาด')} ${txt}` : `${tr('ขาดตัวเลขฐาน:')} ${txt}`;
+    return info.usedManual?.includes(m) ? `${tr('ใช้ค่ากรอกมือ — สูตรยังขาด')} ${txt}` : `${tr('ขาดตัวเลขฐาน:')} ${txt}`;
   }
   if (info.usedManual?.includes(m) && info.months?.[m] != null) {
-    return `✍️ ใช้ค่ากรอกมือ — สูตรคำนวณได้ ${def ? fmtKpi(info.months[m], def) : fmtBaht(info.months[m])} แต่ใช้กำลังคนประมาณจากทะเบียนพนักงาน จึงไม่ทับค่าที่กรอกไว้`;
+    return `ใช้ค่ากรอกมือ — สูตรคำนวณได้ ${def ? fmtKpi(info.months[m], def) : fmtBaht(info.months[m])} แต่ใช้กำลังคนประมาณจากทะเบียนพนักงาน จึงไม่ทับค่าที่กรอกไว้`;
   }
   const parts = (info.formula?.vars || Object.keys(info.inputs?.[m] || {})).map(v => `${tr(baseVarOf(v)?.label?.split(' (')[0] || v)} ${fmtBaht(info.inputs?.[m]?.[v])} (${scopeText(info.varScopes?.[v], labelOf)}${info.inputSrc?.[m]?.[v] === 'auto' ? ' · ≈ทะเบียนพนักงาน' : ''})`);
   const val = info.months?.[m];
-  return `🧮 ${info.label} = ${info.expr} → ${parts.join(' · ')}${val != null && def ? ` = ${fmtKpi(val, def)}` : ''}`;
+  return `${info.label} = ${info.expr} → ${parts.join(' · ')}${val != null && def ? ` = ${fmtKpi(val, def)}` : ''}`;
 }
 
 /** สรุปสั้นสำหรับชิปหัวแถว — "🧮 สูตร DL&OH % · คำนวณได้ 9 เดือน · ขาดตัวเลขฐาน 3 เดือน" */
 export function formulaSummaryText(info) {
   if (!info) return '';
   const missN = Object.keys(info.missing || {}).filter(m => !info.usedManual?.includes(Number(m))).length;
-  const bits = [`🧮 ${info.label} = ${info.expr}`];
+  const bits = [`${info.label} = ${info.expr}`];
   if (info.computed?.length) bits.push(`คำนวณได้ ${info.computed.length} เดือน`);
-  if (info.usedManual?.length) bits.push(`✍️ ใช้ค่ากรอกมือ ${info.usedManual.length} เดือน`);
+  if (info.usedManual?.length) bits.push(`ใช้ค่ากรอกมือ ${info.usedManual.length} เดือน`);
   if (missN) bits.push(`${tr('ขาดตัวเลขฐาน')} ${missN} ${tr('เดือน')}`);
   return bits.join(' · ');
 }
@@ -191,13 +191,13 @@ export function amountCompanion({ def, scope, base, month }) {
 export function amountText(a, { monthLabel = (m) => `เดือน ${m}` } = {}) {
   if (!a) return '';
   const name = String(a.label || '').split(' (')[0];
-  if (!a.have.length) return `💰 ${name}: ยังไม่กรอกยอดเงิน`;
+  if (!a.have.length) return `${name}: ยังไม่กรอกยอดเงิน`;
   const lastHave = a.have[a.have.length - 1];
   const cur = a.value != null
     ? `${monthLabel(a.month)} ${fmtMoney(a.value)}`
     : `${monthLabel(lastHave)} ${fmtMoney(a.months[lastHave])} (${monthLabel(a.month)} ยังไม่กรอก)`;
   const miss = a.missing.length ? ` · ขาด ${a.missing.map(monthLabel).join(' ')}` : '';
-  return `💰 ${cur} · สะสม ${fmtMoney(a.ytd)} (${a.have.length} เดือน${miss})`;
+  return `${cur} · สะสม ${fmtMoney(a.ytd)} (${a.have.length} เดือน${miss})`;
 }
 
 /* ── 🔬 แตกสูตรรวมเป็นสูตรลูก (16/11 · user: "dl+oh พอเจาะเข้าไปควรแตกเป็น 2 กราฟ dl กับ oh") ──

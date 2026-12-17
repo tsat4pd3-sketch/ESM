@@ -1,7 +1,16 @@
+# ⛔⛔ เลิกใช้แล้ว (16/12/2026) — ห้ามวางไฟล์นี้ซ้ำ · ห้ามเปิด Deployment `esm` คืน ⛔⛔
+# ไฟล์นี้คือ "หน้าเว็บบน INET ที่ต่อ Supabase ตัวจริง" (ขั้น 1 · 18/11) — ไม่ใช่ชุดทดลองบน INET
+#  · ลิงก์ `esm-<project>.apps…` ของมัน = ข้อมูลสดของระบบจริง · กดบันทึก = ลงฐานจริงทันที
+#  · build จาก branch เก่าที่ไม่มีใครอัปเดต ⇒ โค้ดค้าง 18/11 (ไม่มีด่านที่เพิ่มหลังจากนั้น)
+#  · 15/12 user เปิดแล้วนึกว่าเป็นฐานสำเนา (เห็นข้อมูล 14/12) → ปิดแล้ว: Deployment `esm` = 0 pod
+# ✅ ชุดทดลองบน INET จริง = `inet/stack/openshift/esm-stack.yaml` (BuildConfig `esm-web` จาก main)
+#    เข้าทาง `esm-gateway-<project>.apps…` (ฐานสำเนา thai_summit_esm / thai_summit_2)
+# 📄 docs/modules/inet-migration.md §13 · docs/modules/deploy.md §อิมเมจ ESM สำหรับ INET
+#
+# ── ข้างล่างคือของเดิม (เก็บไว้เป็นประวัติ) ──
 # INET Container Platform (OpenShift) — เว็บ ESM · ใช้จริง 18/11/2026
 # วางทั้งไฟล์ที่ ⊕ → Import YAML (ห้ามวางในหน้า Create BuildConfig — รับได้ทีละ 1 ตัว)
 # แก้ 2 ค่า buildArgs ก่อนวาง (ค่าเดียวกับ Render · anon key ของโปรเจค MAIN — ห้ามใส่ service_role)
-# 📄 docs/modules/deploy.md §อิมเมจ ESM สำหรับ INET
 apiVersion: image.openshift.io/v1
 kind: ImageStream
 metadata:

@@ -12,7 +12,7 @@ export const toast = {
   info:    (msg) => _dispatch?.({ type: 'info',     msg }),
 };
 
-const ICONS   = { success: '✅', error: '❌', info: 'ℹ️' };
+const ICONS   = { success: '✅', error: '❌', info: '' };
 const COLORS  = { success: '#22c55e', error: '#ef4444', info: '#4d9fff' };
 // error/info อยู่นานขึ้นเพราะมักมีข้อความยาวต้องอ่าน · success สั้นได้ · คลิกปิดเองได้ทุกอัน
 const DURATION = { success: 3500, info: 6000, error: 9000 };

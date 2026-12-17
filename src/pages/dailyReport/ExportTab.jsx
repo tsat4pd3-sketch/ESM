@@ -15,6 +15,7 @@ import { ALL } from '../../utils/filterLabels';
 import LineSelect from '../../components/LineSelect';
 import useProductionLines, { loadLinesRes } from '../../utils/useProductionLines';
 import { tr } from '../../utils/i18n';
+import Icon from '../../components/Icon';
 
 // โหลดโลโก้บริษัทเป็น base64 ครั้งเดียวต่อ URL สำหรับฝัง PDF
 // รับ url เพื่อรองรับโลโก้ที่อัปโหลดทับในทะเบียนเอกสาร (doc_forms.logo_url) — ไม่ส่ง = โลโก้ TS ทางการ
@@ -511,7 +512,7 @@ export function ExportTab() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))', gap: 14, marginBottom: 24 }}>
         {REPORT_TYPES.map(r => (
           <div key={r.key} style={{ background: 'var(--card-surf)', border: `1px solid ${preview?.type === r.key ? 'var(--accent)' : 'var(--border)'}`, borderRadius: 'var(--r-lg)', padding: '16px 18px' }}>
-            <div style={{ fontSize: 22, marginBottom: 6 }}>{r.icon}</div>
+            <div style={{ fontSize: 22, marginBottom: 6 }}><Icon glyph={r.icon} size="1em" /></div>
             <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr(r.label)}</div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 }}>{tr(r.desc)}</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -538,7 +539,7 @@ export function ExportTab() {
 
         {/* ใบรายงานการผลิตประจำกะ — ฟอร์มจริง 1 หน้า/กะ พร้อมช่องเซ็นชื่อ */}
         <div style={{ background: 'var(--card-surf)', border: '1px solid var(--accent)', borderRadius: 'var(--r-lg)', padding: '16px 18px' }}>
-          <div style={{ fontSize: 22, marginBottom: 6 }}>📄</div>
+          <div style={{ fontSize: 22, marginBottom: 6 }}><Icon glyph="📄" size="1em" /></div>
           <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('ใบรายงานการผลิตประจำกะ (Form)')}</div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 }}>
             1 {tr("หน้า/กะ — หัวกระดาษ, ยอดผลิต+OEE, Kanban, Downtime, NG, ช่องเซ็นชื่อ")}

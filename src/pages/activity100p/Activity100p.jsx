@@ -34,6 +34,8 @@ import use100p from './use100p.js';
 import { exportXlsx } from './io.js';
 import useEdit100p from './useEdit100p';
 import Dashboard100p from './Dashboard100p';
+import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const THIS_YEAR = new Date().getFullYear();
 const TITLE = '100P & CR';
@@ -191,9 +193,9 @@ export default function Activity100p() {
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {cfg.yearly && yearPick}
               {cfg.yearly && !cfg.readonly && canEdit && (
-                <button className="pg-btn" onClick={copyPrev} disabled={busy || !data} title={tr('คัดลอกโปรเจคที่ใช้งานของปีก่อนมาปีนี้ (ไม่รวมยอดลด · ที่มีแล้วข้าม)')}>
-                  📋 {tr('คัดลอกจากปีที่แล้ว')}
-                </button>
+                <BusyButton onClick={copyPrev} disabled={busy || !data} title={tr('คัดลอกโปรเจคที่ใช้งานของปีก่อนมาปีนี้ (ไม่รวมยอดลด · ที่มีแล้วข้าม)')}>
+                  <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
+                </BusyButton>
               )}
               <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{!data ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
               {cfg.kind && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{cfg.kind === '100P' ? tr('TSAT-P4 = โปรเจคที่ขึ้นทะเบียนในปีนี้ ลดต้นทุนต่อเดือน') : tr('CR ภายใน = ทำแล้วลดครั้งเดียว')} · {tr('ยอดลดรายเดือนกรอกที่ Edit Data')}</span>}

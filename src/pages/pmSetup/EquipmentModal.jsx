@@ -41,6 +41,7 @@ import { loadDeptFrames, ownsFrame } from '../../utils/jigFrames';
 import { ownerTeamOf, canEditIdentity, IDENTITY_FIELDS, identityPatch, IDENTITY_LABEL } from '../../utils/sharedEquipment';
 import { S, getPublicUrl } from './shared';
 import { CheckpointCard } from './CheckpointCard';
+import Icon from '../../components/Icon';
 
 const DEPT_COLORS = {
   maintenance:     '#fb923c',
@@ -913,7 +914,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                   border: `1px solid ${isCur ? (t?.color || deptColor) : 'var(--border2)'}`,
                   color: isCur ? (t?.color || deptColor) : 'var(--text2)',
                 }}>
-                  {t?.icon ? `${t.icon} ` : ''}{tr(t?.label) ?? d.department}
+                  {t?.icon ? `` : ''}{tr(t?.label) ?? d.department}
                   <b style={{ fontWeight: 800 }}>{d.checkpointCount} {tr('จุด')}</b>
                   {d.inspectionCount > 0 && <span style={{ color: 'var(--muted)', fontWeight: 600 }}>{tr('· ตรวจแล้ว')} {d.inspectionCount} {tr('ครั้ง')}</span>}
                   {isCur && <span style={{ color: 'var(--muted)', fontWeight: 600 }}>{tr('· กำลังแก้')}</span>}
@@ -943,7 +944,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                 {cur && cur.checkpointCount > 0 && (
                   <div style={{ marginTop: 9, paddingTop: 9, borderTop: '1px dashed var(--border2)', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {[
-                      ['equip', `📋 ${tr("คัดลอก")} ${cur.checkpointCount} ${tr("จุดตรวจนี้ ไปเครื่องอื่น")}…`, tr("เครื่องชนิดเดียวกัน จุด PM เหมือนกัน — ไม่ต้องพิมพ์ใหม่ทุกเครื่อง")],
+                      ['equip', `${tr("คัดลอก")} ${cur.checkpointCount} ${tr("จุดตรวจนี้ ไปเครื่องอื่น")}…`, tr("เครื่องชนิดเดียวกัน จุด PM เหมือนกัน — ไม่ต้องพิมพ์ใหม่ทุกเครื่อง")],
                       ['dept', tr("↔ ลงผิดแผนก? ย้าย/คัดลอกไปแผนกอื่น…"), tr("เปลี่ยนเจ้าของรายการตรวจ หรือทำสำเนาให้อีกแผนก")],
                     ].map(([k, label, tip]) => (
                       <button key={k} type="button" title={tip} aria-expanded={toolOpen === k}
@@ -967,7 +968,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                           <select value={moveTo} onChange={e => { setMoveTo(e.target.value); setError('') }} style={{ width: 'auto', minWidth: 150, fontSize: 12 }}>
                             <option value="">{tr('— เลือกแผนกปลายทาง —')}</option>
                             {okRows.map(t => (
-                              <option key={t.key} value={t.key}>{t.icon ? `${t.icon} ` : ''}{tr(t.label)}</option>
+                              <option key={t.key} value={t.key}>{t.icon ? `` : ''}{tr(t.label)}</option>
                             ))}
                           </select>
                           {/* กรองออกแล้วต้องบอก — ไม่งั้นดูเหมือนระบบมีแค่ไม่กี่ทีม */}
@@ -1140,7 +1141,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                   ✅ <strong style={{ color: 'var(--text)' }}>{name}</strong>{lineName && <span style={{ color: 'var(--muted)' }}> · {lineName}</span>}
                   {existingNote?.length > 0 && (
                     <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--border2)', fontSize: 11.5, lineHeight: 1.6, color: 'var(--muted)' }}>
-                      ℹ️ {tr("เครื่องนี้ขึ้นทะเบียน PM ไว้แล้วโดย")}{' '}
+                      <Icon glyph="ℹ️" size="1em" /> {tr("เครื่องนี้ขึ้นทะเบียน PM ไว้แล้วโดย")}{' '}
                       {existingNote.map(r => `${pmTeamsSync().find(t => t.key === r.department)?.label ?? r.department} (${r.checkpointCount} ${tr("จุด")})`).join(' · ')}
                       <br />{tr('บันทึกครั้งนี้จะ')}<b style={{ color: 'var(--text2)' }}>{tr('เพิ่มรายการตรวจของ')} {deptLabel}</b> {tr("ให้เครื่องเดิม — ไม่สร้างอุปกรณ์ซ้ำ")}
                       {' · '}{tr('อยากได้จุดตรวจชุดเดิม ให้เปิดแก้ไขเครื่องนี้ในแท็บแผนกนั้นแล้วกด')} <b style={{ color: 'var(--text2)' }}>{tr('⧉ คัดลอก')}</b>
@@ -1179,7 +1180,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                     border: `1.5px solid ${equipCategory === k ? v.color + '60' : 'var(--border2)'}`,
                     background: equipCategory === k ? v.color + '18' : 'var(--bg3)',
                     color: equipCategory === k ? v.color : 'var(--muted)',
-                  }}>{v.icon} {tr(v.label)}</button>
+                  }}><Icon glyph={v.icon} size="1em" /> {tr(v.label)}</button>
                 ))}
               </div>
             </div>
@@ -1187,7 +1188,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
 
           {isEdit && idLock && (
             <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 'var(--r-md)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--text2)' }}>
-              🔒 {idLock.error
+              <Icon glyph="🔒" size="1em" /> {idLock.error
                 ? `${tr('อ่านไม่ได้ว่าทีมไหนเป็นเจ้าของเครื่องนี้ — ล็อกข้อมูลตัวเครื่องไว้ก่อน')} (${idLock.error})`
                 : `${tr('ข้อมูลตัวเครื่อง (ชื่อ · No. · Part · ไลน์) เป็นของทีม')} ${pmTeamsSync().find(t => t.key === idLock.owner)?.label ?? idLock.owner} — ${tr('ทีมนี้แก้ได้เฉพาะจุดตรวจ/รูป/รอบ PM ของตัวเอง')}`}
             </div>
@@ -1212,7 +1213,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
               <select value={process} onChange={e => setProcess(e.target.value)} style={{ width: '100%' }}>
                 <option value="">{tr('— ไม่ระบุ —')}</option>
                 {process && !procTypes.some(p => p.key === process) && <option value={process}>⚠ {process} {tr('(ไม่มีในทะเบียนกระบวนการ)')}</option>}
-                {procTypes.map(p => <option key={p.key} value={p.key}>{p.icon ? `${p.icon} ` : ''}{tr(p.label)}</option>)}
+                {procTypes.map(p => <option key={p.key} value={p.key}>{p.icon ? `` : ''}{tr(p.label)}</option>)}
               </select>
             </div>
             <div><label style={S.label}>Model</label><input value={model} onChange={e => setModel(e.target.value)} placeholder="Model A" /></div>
@@ -1291,7 +1292,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
             </div>
             {(planType === 'time' || planType === 'hybrid') && (
               <div style={{ marginTop: 8, fontSize: 11, color: 'var(--muted)' }}>
-                🗓️ <b>{tr('ตามเวลา')}</b> = {tr("ใช้ “รอบ PM” ด้านบน (ตอนนี้")}: <b style={{ color: 'var(--accent)' }}>{cycleLabel(null, Number(cycleDays) || null)}</b>) → {tr("ครบกำหนด = วันตรวจล่าสุด + รอบนั้น")}
+                <Icon glyph="🗓️" size="1em" /> <b>{tr('ตามเวลา')}</b> = {tr("ใช้ “รอบ PM” ด้านบน (ตอนนี้")}: <b style={{ color: 'var(--accent)' }}>{cycleLabel(null, Number(cycleDays) || null)}</b>) → {tr("ครบกำหนด = วันตรวจล่าสุด + รอบนั้น")}
               </div>
             )}
             {(planType === 'usage' || planType === 'hybrid') && (
@@ -1330,7 +1331,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
           </datalist>
           <PinWorkspace twoCol={twoColSetup} stickyRef={jumpStickyRef}
             boardTitle={tr("รูปอุปกรณ์ (หลายมุม) + จุดตรวจ")}
-            boardBadge={frames.length > 0 && pinnedCount > 0 ? `📍 ${pinnedCount}/${checkpoints.length} ${tr("จุดวางแล้ว")}` : null}
+            boardBadge={frames.length > 0 && pinnedCount > 0 ? `${pinnedCount}/${checkpoints.length} ${tr("จุดวางแล้ว")}` : null}
             board={layoutType === 'image_pin' && (
                 <SpinAnnotator
                   frames={frames} frameIdx={frameIdx} setFrameIdx={setFrameIdx}
@@ -1379,7 +1380,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                             borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)' }}>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5, color: 'var(--text2)' }}>
                   <b style={{ color: comp.done ? 'var(--accent)' : 'var(--text)' }}>
-                    {comp.done ? tr("✅ ใบนี้ครบตามแพทเทินแล้ว") : tr("📋 ความครบของใบนี้")}
+                    {comp.done ? tr("✅ ใบนี้ครบตามแพทเทินแล้ว") : <><Icon glyph="📋" size="1em" /> {tr("ความครบของใบนี้")}</>}
                   </b>
                   <span>{tr('มุม')} <b>{comp.frames}</b></span>
                   <span>{tr('จุดตรวจ')} <b>{comp.cps}</b></span>
@@ -1391,7 +1392,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                 )}
                 {!comp.done && (
                   <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.7 }}>
-                    {tr("แพทเทินที่แนะนำ: ① เพิ่มรูป")}<b>{tr('มุมที่ 1')}</b> → ② <b>{tr('+ เพิ่มจุดตรวจ')}</b> {tr("แล้วกด 🔘 วางตำแหน่ง แตะบนรูป → ③ แนบ")} 📷 <b>{tr('รูปขยาย')}</b>{tr('ของจุดนั้น → ④ ครบมุมนี้แล้วค่อยไป')}<b>{tr('มุมที่ 2')}</b>
+                    {tr("แพทเทินที่แนะนำ: ① เพิ่มรูป")}<b>{tr('มุมที่ 1')}</b> → ② <b>{tr('+ เพิ่มจุดตรวจ')}</b> {tr("แล้วกด วางตำแหน่ง แตะบนรูป → ③ แนบ")} <Icon glyph="📷" size="1em" /> <b>{tr('รูปขยาย')}</b>{tr('ของจุดนั้น → ④ ครบมุมนี้แล้วค่อยไป')}<b>{tr('มุมที่ 2')}</b>
                     {sheetExample && (
                       <> {tr('· ตัวอย่างใบที่ทำครบ:')} <b>{sheetExample.equipment_name}</b>{' '}
                         ({sheetExample.frames} {tr('มุม ·')} {sheetExample.cps} {tr("จุด · ปักครบ · รูปขยายครบ")}
@@ -1448,7 +1449,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                     {frameFilter != null && !anyNamed && un.length === 0 && (
                       <div style={{ textAlign: 'center', padding: '18px 12px', fontSize: 12, color: 'var(--muted)',
                                     border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>
-                        {tr("มุมนี้ยังไม่มีจุดตรวจ — กด")} <b>{tr('+ เพิ่มจุดตรวจ')}</b> {tr("แล้วกด 🔘 วางตำแหน่ง เพื่อปักหมุดบนรูปมุมนี้")}
+                        {tr("มุมนี้ยังไม่มีจุดตรวจ — กด")} <b>{tr('+ เพิ่มจุดตรวจ')}</b> {tr("แล้วกด วางตำแหน่ง เพื่อปักหมุดบนรูปมุมนี้")}
                         <div style={{ marginTop: 8 }}>
                           <button type="button" onClick={() => setFrameFilter(null)}
                             style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11.5, fontWeight: 700,

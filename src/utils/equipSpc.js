@@ -1,6 +1,6 @@
 /* ═══ 📈 SPC อุปกรณ์ — ค่าตัวเลขจากใบตรวจ AM/PM + ค่าชิม (2026-11-26 · คำสั่ง user) ═════════════════════════
    user เลือก 26/11: แท็บใน PM hub + ปุ่ม 📈 ที่ข้อ · ทุกข้อตัวเลขขึ้นอัตโนมัติ ปิดรายข้อได้ (`jig_checkpoints.spc_enabled`) ·
-                     เส้นควบคุมคิดจากข้อมูล ครบ 20 จุดค่อยตัดสิน · หลุดการควบคุม = แสดงบนจอ (ยังไม่แจ้งเตือน)
+                     เส้นควบคุมคิดจากข้อมูล ครบ 20 จุดค่อยตัดสิน · หลุดการควบคุม = แสดงบนจอ + สรุปแจ้งเตือนวันละครั้ง (11/12 · ข้างล่าง)
    สูตร X̄-R / I-MR / Cp-Cpk = `computeSPC()` (src/utils/spcCalc.js) ตัวเดียวกับ SPC ของ QA — ไฟล์นี้แค่แปลงแถวผลตรวจเป็น subgroup
    🔴 pure — ตัวโหลดอยู่ `src/lib/equipSpcLoad.js`
    📄 docs/modules/equipment-spc.md */
@@ -56,3 +56,18 @@ export function shimRows(events = []) {
     .sort((a, b) => String(at(a)).localeCompare(String(at(b))))
     .map(e => ({ readings: [Number(e.shim_after_mm)], work_date: String(at(e)).slice(0, 10), at: at(e) }))
 }
+
+/* ── 🔔 แจ้งเตือน SPC หลุดการควบคุม (2026-12-11 · คำสั่ง user "ทำแจ้งเตือน SPC หลุดการควบคุมด้วย") ──────────
+   user เลือก: สรุปวันละครั้ง · หลุด = เกินเส้น UCL/LCL (X หรือ R/MR) หรือเกาะข้างเดียว ≥7 จุด · ยังไม่ครบ 20 จุด = ไม่เตือน
+               ผู้รับ = QA + supervisor ของส่วนงานไลน์ (notification_rules `equip_spc_ooc` · ในแอป)
+   🔴 ตัวสแกนจริงอยู่ edge `spc-equip-scan` (cron 08:35 ไทย · สรุปวันทำงานเมื่อวาน) — สำเนาฟังก์ชันชุดนี้ + computeSPC อยู่
+      `supabase/functions/spc-equip-scan/spcRun.js` (ด่าน `equipSpcScanParity`) แก้ต้นฉบับแล้วต้องสร้างสำเนาใหม่ */
+
+/** จุดที่หลุดการควบคุม "ของวันทำงานหนึ่ง" — ชั่วคราว (< 20 จุด) / คำนวณไม่ได้ = [] (ไม่ตัดสิน = ไม่เตือน) */
+export function spcOocOn(result, workDate) {
+  if (!result || result.allExcluded || result.provisional || !workDate) return []
+  return (result.points || []).filter(p => p.date === workDate && (p.oocX || p.oocR || p.run))
+}
+
+/** เหตุที่หลุด (ข้อความเดียวกับจอ EquipSpcChart) */
+export const spcOocReasons = (p) => [p?.oocX && 'เกินเส้นควบคุม', p?.oocR && 'ช่วงแกว่งเกินเส้น', p?.run && 'เกาะข้างเดียว ≥7 จุด'].filter(Boolean)

@@ -17,6 +17,7 @@ import { Table5s } from '../activity5s/setting';
 import { stamp } from '../activity5s/sections';
 import { MEMBER_ROLE, STATUS, labelOf } from './labels.js';
 import { unitLabel } from './kyt.js';
+import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -46,7 +47,7 @@ function GroupModal({ value, onChange, onSave, onClose, busy, mode }) {
     <Modal title={mode === 'add' ? tr('เพิ่มทีม KYT') : tr('แก้ไขทีม KYT')} width={620} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={onSave} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
+          <BusyButton bare className="pg-btn" onClick={onSave} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก')}</BusyButton>
       </>}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
           <div style={{ gridColumn: '1 / -1' }}>
@@ -189,12 +190,12 @@ export default function useGroupSetting({ year, yearPick, canEdit, data, q, relo
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         {yearPick}
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${shown.length} ${tr('ทีม')}`}</span>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แต่ละแผนกแต่งตั้งทีม · ทีมละ 1 ครั้ง/เดือน · ปีใหม่กด 📥 คัดลอกทีมจากปีที่แล้ว')}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แต่ละแผนกแต่งตั้งทีม · ทีมละ 1 ครั้ง/เดือน · ปีใหม่กด คัดลอกทีมจากปีที่แล้ว')}</span>
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ตั้งทีม KYT (สิทธิ์ "act_kyt:manage")')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={CFG} rows={shown} ctx={ctx} selected={pick} onSelect={setPick} onOpen={(g) => canEdit && openEdit(g)}
-        empty={!data ? tr('กำลังโหลด…') : tr(canEdit ? 'ยังไม่มีทีม KYT ของปีนี้ — กด ➕ เพิ่มทีม หรือคัดลอกจากปีที่แล้ว' : 'ยังไม่มีทีม KYT ของปีนี้')} />
+        empty={!data ? tr('กำลังโหลด…') : tr(canEdit ? 'ยังไม่มีทีม KYT ของปีนี้ — กด เพิ่มทีม หรือคัดลอกจากปีที่แล้ว' : 'ยังไม่มีทีม KYT ของปีนี้')} />
       {form && (
         <GroupModal mode={form.mode} value={form.value} busy={busy}
           onChange={(next) => setForm(f => ({ ...f, value: next }))} onSave={save} onClose={() => setForm(null)} />

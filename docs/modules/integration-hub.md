@@ -225,6 +225,14 @@ user เลือก: ① รับข้อมูลได้ทันที �
   (เติมจากช่วงกลางของ topic · คนแก้ได้) · ค่าล่าสุดของแถวเซนเซอร์อ่าน `sensor_readings` 60 นาทีล่าสุด · อ่านทะเบียนชนิดไม่ได้ = เขียนบอก
 - ย้อน: revert โค้ด → `delete from energy_meter_topics where field='sensor'` → คำสั่งย้อนในหัวไฟล์ migration
 
+## 📦 ยอดนับเหตุการณ์รายวัน `energy_event_daily` (11/12 · คำสั่ง user "ทำสรุปรายวันเก็บไว้")
+- ปัญหา: `ingest-energy` ลบ `energy_events` เก่ากว่า 30 วันทุกรอบ ⇒ `/energy?tab=history` เลือกช่วงยาว = ตัวนับเหตุการณ์ครอบสั้นกว่ากราฟ kWh
+- ตาราง DR `energy_event_daily` (scope_kind, scope_name, day = วันทำงานตัด 08:00 ไทย · n_all/n_warn/n_ok) · **เก็บถาวร** · อ่านอย่างเดียว (anon select)
+- เติมด้วย trigger ระดับ statement `trg_energy_event_daily_roll` (transition table) บน `energy_events` ⇒ **ไม่ต้องแก้ edge** · แถวซ้ำที่ upsert ข้ามไม่ถูกนับ · การลบของ edge ไม่แตะตารางนี้
+- migration `20261211c_energy_event_daily_dr.sql` เติมย้อนจากที่เหลือ (do nothing · รันซ้ำได้) ใน transaction ที่ล็อก INSERT ไว้
+- 🔴 กฎ "ปกติแล้ว" = `kind='CLEAR' or level='ok'` ต้องตรงกับ `isOkEvent` ใน `EnergyHistory.jsx` (ด่าน `energy-event-daily-ok-rule`)
+- จอ: ตัวนับ = แถวดิบของวัน ≥ วันนี้−29 + ยอดสรุปของวันก่อนหน้า · วันแรกของตารางสรุป = ไม่ครบวัน ไม่นับ · ก่อนนั้น/อ่านไม่ได้ = แถบเตือน "ไม่มีข้อมูล" (ไม่ใช่ 0) · รายการข้อความยังดูได้ 30 วัน
+
 ## 🙈 ปุ่มไม่ใช้ topic (08/12 · คำสั่ง user "ทำปุ่ม ไม่ใช้ ในหน้า topic ด้วย")
 topic ที่ต้นทางยังส่งแต่ไม่ต้องการ (battery · probe ที่ไม่รู้ความหมาย) ลบจาก `energy_topic_unmapped` แล้วกลับมาในนาทีถัดไป ⇒ ติดธงแทนการลบ
 - DR migration `20261208_energy_topic_unmapped_ignore`: + `ignored_at` / `ignored_reason` / `ignored_by` (nullable · ว่าง = ยังใช้ = เดิม)

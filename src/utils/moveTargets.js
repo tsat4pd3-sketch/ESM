@@ -89,22 +89,22 @@ export function moveTargets(mat, ctx = {}) {
   if (needsForming) {
     /* ของยังไม่ผ่านขั้นขึ้นรูป → ไลน์ขึ้นรูปมาก่อนเสมอ แม้ BOM จะไม่ได้ชี้มา
        (BOM แบนจึงชี้ไปไลน์ปลายน้ำ ซึ่งเป็นขั้นถัดไป ไม่ใช่ที่รับวัตถุดิบ) */
-    push('forming', '⭐ ไลน์ขึ้นรูปในแผนกนี้', 'วัตถุดิบ/งาน blank ต้องขึ้นรูปก่อน', forming);
-    if (made && kidSet.has(made)) push('made', '⭐ ไลน์ที่ผลิตพาร์ทนี้', 'จาก Product Master', [made]);
+    push('forming', 'ไลน์ขึ้นรูปในแผนกนี้', 'วัตถุดิบ/งาน blank ต้องขึ้นรูปก่อน', forming);
+    if (made && kidSet.has(made)) push('made', 'ไลน์ที่ผลิตพาร์ทนี้', 'จาก Product Master', [made]);
     /* แผนกนี้ไม่มีไลน์ขึ้นรูปเลย = ของอยู่ผิดแผนก ปลายทางที่ถูกอยู่คนละแผนก
        ⚠️ ต้องเสนอข้ามแผนก ไม่งั้นไม่มีตัวเลือกไหนถูกเลย (เคสจริง coil ค้างที่ LINE APRON ASSY) */
     if (!forming.length) {
       const outside = allLeaf.map(norm).filter(n => !kidSet.has(n) && n !== norm(at) && isFormingLine(type(n)));
       const madeOut = made && !kidSet.has(made) ? [made] : [];
-      push('made_out', '⭐ ไลน์ที่ผลิตพาร์ทนี้ (คนละแผนก)', 'จาก Product Master', madeOut);
-      push('forming_out', '🏭 ไลน์ขึ้นรูปแผนกอื่น', 'แผนกนี้ไม่มีไลน์ขึ้นรูป', outside);
+      push('made_out', 'ไลน์ที่ผลิตพาร์ทนี้ (คนละแผนก)', 'จาก Product Master', madeOut);
+      push('forming_out', 'ไลน์ขึ้นรูปแผนกอื่น', 'แผนกนี้ไม่มีไลน์ขึ้นรูป', outside);
     }
-    push('bom', '📋 ตาม BOM (ขั้นถัดไป)', 'BOM ชี้มา แต่เป็นขั้นหลังขึ้นรูป', bom);
+    push('bom', 'ตาม BOM (ขั้นถัดไป)', 'BOM ชี้มา แต่เป็นขั้นหลังขึ้นรูป', bom);
   } else {
-    push('bom', '⭐ ตาม BOM', 'ไลน์ที่ใช้พาร์ทนี้จริง', bom);
+    push('bom', 'ตาม BOM', 'ไลน์ที่ใช้พาร์ทนี้จริง', bom);
     if (made && kidSet.has(made)) push('made', 'ไลน์ที่ผลิตพาร์ทนี้', 'จาก Product Master', [made]);
   }
-  push('rest', '📦 ไลน์ลูกอื่นในแผนกนี้', null, kids);
+  push('rest', 'ไลน์ลูกอื่นในแผนกนี้', null, kids);
 
   /* 🔴 ตะกร้าสุดท้าย — ไลน์ที่เหลือทั้งโรงงาน (2026-09-09)
      ที่มา (feedback หน้างาน): *"มันขึ้นไลน์ไม่ครบนะ LINE C (200 Ton), (110&300 Ton) ก็ไม่ขึ้น"*
@@ -113,7 +113,7 @@ export function moveTargets(mat, ctx = {}) {
         ซึ่งขัดกฎของไฟล์นี้เอง ("เสนอลำดับ ไม่ตัดตัวเลือกทิ้ง") — master ไม่ครบไม่ควรทำให้เป็นทางตัน
      ⇒ ปิดท้ายด้วยไลน์ที่เหลือทุกตัวเสมอ · อยู่ล่างสุด (ลำดับความน่าจะใช่ต่ำสุด) และ
         ตอนกดย้ายมีด่านยืนยัน "ข้ามแผนก" + ด่าน "ไม่ใช่ไลน์ขึ้นรูป" คุมอยู่แล้ว */
-  push('any', '🏢 ไลน์อื่นทั้งโรงงาน', 'ปลายทางสำรอง — ตั้ง line_type ให้ครบแล้วจะถูกจัดขึ้นกลุ่มบน',
+  push('any', 'ไลน์อื่นทั้งโรงงาน', 'ปลายทางสำรอง — ตั้ง line_type ให้ครบแล้วจะถูกจัดขึ้นกลุ่มบน',
     allLeaf.map(norm).filter(n => n && n !== norm(at)));
 
   const top   = groups[0]?.lines || [];

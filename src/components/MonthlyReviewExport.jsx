@@ -20,7 +20,7 @@ import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
 import { inSectionScope } from '../utils/sectionScope';
 import { toast } from './Toast';
-import { docFormSync, loadDocForms } from '../utils/docForms';
+import { docFormSync, loadDocForms, siteCompanyName } from '../utils/docForms';
 import tsLogoR01 from '../assets/tsg/ts-logo-r01.png';
 import titleA from '../assets/tsg/title-a.jpg';
 import titleB from '../assets/tsg/title-b.jpg';
@@ -29,6 +29,7 @@ import titleD from '../assets/tsg/title-d.jpg';
 import dividerImg from '../assets/tsg/divider.jpg';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 async function urlToDataUrl(url) {
   if (!url) return null;
   try {
@@ -193,7 +194,7 @@ export default function MonthlyReviewExport({ onClose }) {
         },
         presenter,
         position: presPosition,
-        orgLine: 'Thai Summit Automotive Plant4',
+        orgLine: siteCompanyName('Thai Summit Automotive Plant4', 'en'),
         docForm: df,
       });
       toast.success(`${tr("ดาวน์โหลดแล้ว")}: ${fname}`);
@@ -322,7 +323,7 @@ export default function MonthlyReviewExport({ onClose }) {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button onClick={onClose} disabled={busy} style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontWeight: 700 }}>{tr('ยกเลิก')}</button>
             <button onClick={handleGenerate} disabled={busy} style={{ padding: '9px 22px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.7 : 1 }}>
-              {busy ? tr('⏳ กำลังสร้าง…') : tr('📽️ สร้างไฟล์ .pptx')}
+              {busy ? tr('⏳ กำลังสร้าง…') : <><Icon glyph="📽️" size="1em" /> {tr('สร้างไฟล์ .pptx')}</>}
             </button>
           </div>
         </div>

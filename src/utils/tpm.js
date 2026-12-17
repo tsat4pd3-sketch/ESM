@@ -204,5 +204,5 @@ export function closeGate({ gradeRes = null, mo = null, critLoadFailed = false }
       why: gradeRes.grade ? `เครื่องเกรด ${gradeRes.grade} — ไม่บังคับ` : 'เครื่องยังไม่มีเกรด — ไม่บังคับ' };
   }
   const missing = whyWhyMissing(mo);
-  return { required: true, ok: missing.length === 0, missing, why: 'เครื่องเกรด A — ต้องมี Why-Why ก่อนปิดใบ' };
+  return { required: true, ok: missing.length === 0, missing, why: 'เครื่องเกรด A — ช่างต้องกรอก Why-Why ตอนลงผลซ่อม' };
 }

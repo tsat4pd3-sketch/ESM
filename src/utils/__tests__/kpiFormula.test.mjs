@@ -58,9 +58,9 @@ test('applyFormulaEntries: สูตรชนะค่ากรอกมือ �
   assert.deepEqual(e2.m1, { 1: 0 }); assert.equal(info.m1, undefined);
   assert.deepEqual(entries['d-PD1'], { 1: 9.99, 2: 0.95 }, 'ไม่แก้ object เดิม');
   assert.match(formulaNoteText(info['d-PD1'], 1, { def: dlohDef('section', 'PD1') }), /ค่าแรงทางตรง 1,200,000 \(section:PD1\)/);
-  assert.match(formulaNoteText(info['d-PD1'], 2), /✍️ ใช้ค่ากรอกมือ — สูตรยังขาด ค่าโสหุ้ย/);
+  assert.match(formulaNoteText(info['d-PD1'], 2), /ใช้ค่ากรอกมือ — สูตรยังขาด ค่าโสหุ้ย/);
   assert.match(formulaNoteText(info['d-PD1'], 3), /ขาดตัวเลขฐาน: ยอดขายจากสินค้า \(Sales from product\) \(ทั้งโรงงาน\)/);
-  assert.match(formulaSummaryText(info['d-PD1']), /คำนวณได้ 1 เดือน · ✍️ ใช้ค่ากรอกมือ 1 เดือน · ขาดตัวเลขฐาน 10 เดือน/);
+  assert.match(formulaSummaryText(info['d-PD1']), /คำนวณได้ 1 เดือน · ใช้ค่ากรอกมือ 1 เดือน · ขาดตัวเลขฐาน 10 เดือน/);
 });
 
 test('formulaOfDef: provider ไม่ใช่ formula / สูตรไม่รู้จัก / config เป็น string JSON', () => {
@@ -106,7 +106,7 @@ test('ตัวแปรประมาณจากทะเบียน (auto) 
   assert.equal(formulaMonthMode(info.sph1, 2), 'computed');
   assert.equal(formulaMonthMode(info.sph1, 3), 'manual', 'ไม่มีอะไรเลย = กรอกมือได้');
   assert.equal(formulaMonthMode(null, 1), 'manual');
-  assert.match(formulaNoteText(info.sph1, 1, { def }), /✍️ ใช้ค่ากรอกมือ — สูตรคำนวณได้ .* แต่ใช้กำลังคนประมาณจากทะเบียน/);
+  assert.match(formulaNoteText(info.sph1, 1, { def }), /ใช้ค่ากรอกมือ — สูตรคำนวณได้ .* แต่ใช้กำลังคนประมาณจากทะเบียน/);
   assert.match(formulaNoteText(info.sph1, 2, { def }), /≈ทะเบียนพนักงาน/);
   // ตัวเลขฐานกรอกมือครบ (กำลังคน ทั้งโรงงาน จากใบบัญชี) ⇒ สูตรชนะตามกฎเดิม
   const base2 = buildBaseIndex([...r, row('plant', '', 'manpower', 1, 382)], { auto });

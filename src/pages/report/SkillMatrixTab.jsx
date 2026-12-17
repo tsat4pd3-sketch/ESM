@@ -16,7 +16,9 @@ import { tr as trI18n, dateLocale } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { localDateStr as toLocalDateStr } from '../../utils/workDate';
-import { CsvBtn, EmpScopeFilters, EmptyRow, Loader, ScopeUnresolvedNote, downloadCSV, scopeSeedOf, seedLineId, urlTeam, useScopeOf, useWidth } from './shared';
+import EmptyState from '../../components/EmptyState';
+import { emptyKindOf } from '../../utils/emptyState';
+import { CsvBtn, PdfBtn, EmpScopeFilters, ScopeUnresolvedNote, downloadCSV, scopeSeedOf, seedLineId, urlTeam, useScopeOf, useWidth } from './shared';
 
 export function SkillMatrixTab() {
   const { role, lineId: userLineId, sections: scopeSecs = [], scopeIdx } = useContext(UserContext);
@@ -25,6 +27,7 @@ export function SkillMatrixTab() {
   const [skillDefs,      setSkillDefs]      = useState([]);
   const [employees,      setEmployees]      = useState([]);
   const [loading,        setLoading]        = useState(false);
+  const [loadErr,        setLoadErr]        = useState(null);   // 🕳️ อ่านไม่ได้ ≠ ไม่มีพนักงาน (EmptyState · UI §6.55)
   /* 🔗 แท็บนี้ส่ง state ให้ <EmpScopeFilters> เขียนลง URL — ตัวเองแค่ "อ่านค่าเริ่มต้น" จากที่เดียวกัน */
   const pageScope = usePageScope();
   const [scopeSeed] = useState(() => scopeSeedOf(pageScope));
@@ -65,7 +68,7 @@ export function SkillMatrixTab() {
 
   const load = async () => {
     const myReq = ++reqIdRef.current;
-    setLoading(true);
+    setLoading(true); setLoadErr(null);
     const baseSelect = 'id, name, employee_id_code, image_url, group_name, line_id, section, department, team, employee_skills(skill_name, score)';
     let q = onlyShopfloorStaff(supabase.from('employees').select(baseSelect).eq('is_active', true));
     // leader/supervisor เห็นเฉพาะไลน์/ส่วนงานตัวเองเสมอ ไม่ว่า filter ที่เลือกไว้จะเป็นอะไร —
@@ -79,7 +82,7 @@ export function SkillMatrixTab() {
     if (filterDept) q = q.eq('department', filterDept);
     q = q.order('name');
     /* 🔴 จำกัดขอบเขตแต่ตัดไม่ได้ (ไม่มีไลน์ ไม่มีส่วนงาน) = fail-closed ห้ามคิวรีทั้งโรงงาน (จอเขียนบอก) */
-    const [{ data: defs }, { data: emps }] = await Promise.all([
+    const [{ data: defs, error: defsErr }, { data: emps, error: empsErr }] = await Promise.all([
       supabase.from('skill_definitions').select('*').order('sort_order'),
       scope.blocked ? Promise.resolve({ data: [] }) : q,
     ]);
@@ -99,8 +102,10 @@ export function SkillMatrixTab() {
         || ((!filterTeam || e.team === filterTeam) && (!filterDept || e.department === filterDept)));
     }
     if (myReq !== reqIdRef.current) return;   // มีคำขอใหม่กว่าแล้ว — ทิ้งคำตอบนี้
-    setSkillDefs(defs || []);
-    setEmployees(list);
+    const err = defsErr || empsErr || null;   // 🔴 ห้ามกลืน — เดิมจอขึ้น "ไม่มีข้อมูล" ทั้งที่อ่านไม่ได้
+    setLoadErr(err);
+    setSkillDefs(err ? [] : (defs || []));
+    setEmployees(err ? [] : list);
     setLoading(false);
   };
 
@@ -120,7 +125,7 @@ export function SkillMatrixTab() {
       <FilterBar style={{ marginBottom: 16 }}>
         <EmpScopeFilters lines={lines} filterSection={filterSection} setFilterSection={setFilterSection} filterLine={filterLine} setFilterLine={setFilterLine} filterTeam={filterTeam} setFilterTeam={setFilterTeam} filterDept={filterDept} setFilterDept={setFilterDept} />
         <span className="spacer" />
-        <span className="filter-count">{employees.length} {trI18n('คน ·')} {skillDefs.length} {trI18n('สกิล')}</span>
+        <span className="filter-count">{loadErr ? '—' : employees.length} {trI18n('คน ·')} {loadErr ? '—' : skillDefs.length} {trI18n('สกิล')}</span>
         {/* 🔴 กฎความซื่อสัตย์ของจอ — จอนี้กรองช่าง/สายสนับสนุนออก (กำลังคนของไลน์เท่านั้น)
             ต้องเขียนไว้ ไม่งั้นคนเทียบกับใบเช็คชื่อ (เห็นครบทุกกลุ่มตั้งแต่ 14/10) แล้วงงว่าทำไมหัวไม่ตรง */}
         <span className="filter-count" title={trI18n('สกิล/กำลังคน นับเฉพาะพนักงานหน้างาน — ช่างและสายสนับสนุนไม่เข้าสูตร (กฎ staffKind.js)')}>
@@ -128,7 +133,7 @@ export function SkillMatrixTab() {
         </span>
         <span className="filter-count">{trI18n('· คลิกที่พนักงานเพื่อดู Radar Chart')}</span>
         {canExport && (
-        <button onClick={() => {
+        <PdfBtn onClick={() => {
           const groups = groupSkillsByCategory(skillDefs);
           const ordered = groups.flatMap(g => g.skills);
           const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
@@ -168,9 +173,7 @@ ${catHeaderCells}
 </thead><tbody>${rowsHtml}</tbody></table>
 <script>window.onload = () => window.print();</script></body></html>`;
           const w = window.open('', '_blank'); w.document.write(withDocFoot(html, 'skill_matrix')); w.document.close();
-        }} disabled={employees.length === 0} style={{ padding: '7px 14px', borderRadius: 7, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', display: 'flex', alignItems: 'center', gap: 5, opacity: employees.length === 0 ? 0.5 : 1 }}>
-          PDF
-        </button>
+        }} disabled={employees.length === 0} title={trI18n('ไม่มีข้อมูล')} />
         )}
         <CsvBtn onClick={() => {
           const groups = groupSkillsByCategory(skillDefs);
@@ -201,7 +204,7 @@ ${catHeaderCells}
         <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', color: 'var(--muted)', border: '1px solid var(--border)' }}>{trI18n('— ยังไม่ประเมิน')}</span>
       </div>
 
-      {loading ? <Loader /> : (() => {
+      {loading ? <EmptyState kind="loading" rows={6} /> : (() => {
         const groups = groupSkillsByCategory(skillDefs);
         const orderedDefs = groups.flatMap(g => g.skills);
 
@@ -298,7 +301,12 @@ ${catHeaderCells}
                 </tr>
               </thead>
               <tbody>
-                {employees.length === 0 ? <EmptyRow cols={2 + visibleDefs.length} /> : employees.map(emp => {
+                {employees.length === 0 ? (
+                  /* กรองฝั่ง server ⇒ นับ "ซ่อนกี่คน" ไม่ได้ถ้าไม่คิวรีเพิ่ม — บอกว่าตัวกรองอาจตัดหมด ไม่ใช่ "ไม่มีพนักงาน" */
+                  <EmptyState row cols={2 + visibleDefs.length} unit="คน"
+                    kind={emptyKindOf({ error: loadErr, total: 0, shown: 0 })} error={loadErr} onRetry={load}
+                    noneText={(filterLine || filterSection || filterTeam || filterDept) ? 'ไม่พบพนักงานตามตัวกรองที่เลือก — ลองปลดตัวกรองในแถบด้านบน' : 'ไม่มีพนักงานในขอบเขตนี้'} />
+                ) : employees.map(emp => {
                   const skillMap = {};
                   (emp.employee_skills || []).forEach(s => { skillMap[s.skill_name] = s.score; });
                   const assignedScores = visibleDefs.map(s => skillMap[s.name]).filter(s => s !== undefined && s > 0);

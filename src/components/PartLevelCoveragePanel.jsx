@@ -19,6 +19,7 @@ import { useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่�
 import { normSearch } from '../utils/thaiText';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, boxShadow: 'var(--shadow-sm)' };
 const fmt = (n) => Number(n || 0).toLocaleString();
 
@@ -81,9 +82,9 @@ export default function PartLevelCoveragePanel() {
           {tr("จุดเรียกเติมชิ้นส่วน — ไลน์ไหนยังไม่ตั้ง")}
         </div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.65 }}>
-          {tr("พาร์ทที่")} <b>{tr('ไลน์ใช้')}</b> {tr('(ต้องเบิกจากสโตร์) และยังไม่มีใครตั้ง')} <b>min</b> {tr("ไว้ = ระบบจะ")}<b>{tr('ไม่เสนอให้เบิก')}</b>{tr("เลย ⇒ ไลน์ต้องไปโทร/เดินบอกสโตร์เอง · ตั้งค่าจริงที่")} <b>{tr('ตั้งค่าผัง → 🏭 ผลิต (ผังไลน์) → เลือกไลน์ → 📦 จุดเรียกเติมชิ้นส่วน')}</b>
+          {tr("พาร์ทที่")} <b>{tr('ไลน์ใช้')}</b> {tr('(ต้องเบิกจากสโตร์) และยังไม่มีใครตั้ง')} <b>min</b> {tr("ไว้ = ระบบจะ")}<b>{tr('ไม่เสนอให้เบิก')}</b>{tr("เลย ⇒ ไลน์ต้องไปโทร/เดินบอกสโตร์เอง · ตั้งค่าจริงที่")} <b>{tr('ตั้งค่าผัง → ผลิต (ผังไลน์) → เลือกไลน์ → จุดเรียกเติมชิ้นส่วน')}</b>
           <br />
-          ⚠️ {tr("นับจาก “พาร์ทที่เคยเดินผ่านไลน์นี้” (มีแถวในสรุปยอด — รวมแถวที่ยอดเหลือ 0) · พาร์ทที่")} <b>{tr('ไลน์ผลิตเอง')}</b> {tr('ไม่นับที่นี่ (เป็น “ผลิตเติม” · ค่า min/max อยู่ที่')} <b>/products → 🎴 Kanban Std</b>)
+          ⚠️ {tr("นับจาก “พาร์ทที่เคยเดินผ่านไลน์นี้” (มีแถวในสรุปยอด — รวมแถวที่ยอดเหลือ 0) · พาร์ทที่")} <b>{tr('ไลน์ผลิตเอง')}</b> {tr('ไม่นับที่นี่ (เป็น “ผลิตเติม” · ค่า min/max อยู่ที่')} <b>/products → <Icon glyph="🎴" size="1em" /> Kanban Std</b>)
           · {tr("จอนี้ชี้อย่างเดียว ไม่ตั้งค่าแทนใคร")}
         </div>
       </div>
@@ -141,7 +142,7 @@ export default function PartLevelCoveragePanel() {
                      style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--bg2)', borderBottom: folded ? 'none' : '1px solid var(--border)', cursor: 'pointer', userSelect: 'none' }}>
                   <div style={{ fontWeight: 800, fontSize: 14.5, display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ fontSize: 11, color: 'var(--muted)', width: 10 }}>{folded ? '▶' : '▼'}</span>
-                    📍 {g.line_name}
+                    <Icon glyph="📍" size="1em" /> {g.line_name}
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     {done

@@ -9,6 +9,7 @@ import { buildScanSheetHtml } from '../lib/scanSheetPrint';
 import { withDocFoot, docFormSync, fullCode } from '../utils/docForms';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 /* 🗒️ แท็บ "ใบสแกนประจำไลน์ (A4)" ใน /qr-labels — เฟส 2 (2026-10-28 · คำสั่ง user: A4 แผ่นแยกตามไลน์)
    เลือกไลน์ → ระบบติ๊กประเภท Downtime/งานเสียที่เป็นของไลน์นั้นไว้ให้ (กติกาเดียวกับ dropdown ใน Daily Report)
    → ติ๊กเพิ่ม/เอาออก → พิมพ์ · กติกา `utils/scanSheet.js` · ตัวพิมพ์ `lib/scanSheetPrint.js` · ทะเบียนเอกสาร `scan_sheet` */
@@ -109,7 +110,7 @@ export default function ScanSheetPanel({ lines, canPrint }) {
   return (
     <div>
       <div style={{ fontSize: 12.5, color: 'var(--text2)', background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '9px 12px', marginBottom: 12, lineHeight: 1.7 }}>
-        🗒️ <b>{tr('ใบสแกนประจำไลน์ (A4)')}</b> {tr('— ติดข้างไลน์ แล้วหน้างาน')} <b>{tr('ยิงเหตุผลจากแผ่น')}</b> {tr("แทนการไล่หาในลิสต์ยาว (Daily Report → บันทึก Downtime / งานเสีย → แตะ 📷 ข้างช่องประเภท หรือกดปุ่มสแกนข้างเครื่อง) · ระบบติ๊กประเภทที่เป็นของไลน์นี้ไว้ให้ (ตามกระบวนการของเครื่องในไลน์) · แก้ทะเบียนประเภทเมื่อไหร่ ให้พิมพ์แผ่นใหม่ (ประเภทที่ถูกปิดใช้ ยิงแล้วระบบไม่รับ")})
+        <Icon glyph="🗒️" size="1em" /> <b>{tr('ใบสแกนประจำไลน์ (A4)')}</b> {tr('— ติดข้างไลน์ แล้วหน้างาน')} <b>{tr('ยิงเหตุผลจากแผ่น')}</b> {tr("แทนการไล่หาในลิสต์ยาว (Daily Report → บันทึก Downtime / งานเสีย → แตะ ข้างช่องประเภท หรือกดปุ่มสแกนข้างเครื่อง) · ระบบติ๊กประเภทที่เป็นของไลน์นี้ไว้ให้ (ตามกระบวนการของเครื่องในไลน์) · แก้ทะเบียนประเภทเมื่อไหร่ ให้พิมพ์แผ่นใหม่ (ประเภทที่ถูกปิดใช้ ยิงแล้วระบบไม่รับ")})
       </div>
       {loadErr && <div style={{ fontSize: 12.5, color: 'var(--red)', marginBottom: 10 }}>⚠️ {loadErr} {tr('— ยังพิมพ์ไม่ได้')}</div>}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
@@ -119,7 +120,7 @@ export default function ScanSheetPanel({ lines, canPrint }) {
         {canPrint && (
           <button type="button" onClick={print} disabled={!line || busy || !!loadErr}
             style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', fontSize: 13.5, fontWeight: 800, cursor: line && !busy ? 'pointer' : 'not-allowed', background: line && !loadErr ? 'var(--accent)' : 'var(--bg3)', color: line && !loadErr ? 'var(--accent-ink)' : 'var(--muted)' }}>
-            {busy ? tr("กำลังสร้าง…") : `🖨️ ${tr("พิมพ์ใบสแกน")} (${pickDt.size + pickNg.size} ${tr("ช่อง")})`}
+            {busy ? tr("กำลังสร้าง…") : `${tr("พิมพ์ใบสแกน")} (${pickDt.size + pickNg.size} ${tr("ช่อง")})`}
           </button>
         )}
       </div>

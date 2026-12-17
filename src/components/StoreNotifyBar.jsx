@@ -20,8 +20,8 @@ export default function StoreNotifyBar({ bar, busy = false, onOpen, onDismiss, o
   const matTxt = mats.length ? ` · ${tr("จากใบผลิตที่เพิ่งเปิด")} ${mats.slice(0, 4).join(', ')}${mats.length > 4 ? ` +${mats.length - 4}` : ''}` : '';
   let text;
   if (err) text = `⚠️ ${tr("คิดรายการแจ้งสโตร์ไม่สำเร็จ")} — ${err}`;
-  else if (loading && !res) text = '📦 กำลังคิดของที่ต้องแจ้งสโตร์…';
-  else if (send) text = `📦 ${tr("รอแจ้งสโตร์")} ${send} ${tr("รายการ")}${warn ? ` · ⚠️ ${tr("มีคำเตือน")} ${warn} ${tr("รายการ")}` : ''}${matTxt}`;
+  else if (loading && !res) text = 'กำลังคิดของที่ต้องแจ้งสโตร์…';
+  else if (send) text = `${tr("รอแจ้งสโตร์")} ${send} ${tr("รายการ")}${warn ? ` · ⚠️ ${tr("มีคำเตือน")} ${warn} ${tr("รายการ")}` : ''}${matTxt}`;
   else text = `⚠️ ${tr("มีคำเตือน")} ${warn} ${tr("รายการ (เช่น ใบผลิตไม่มี BOM) — ยังไม่ได้ขอของให้")}${matTxt}`;
   const btn = (label, onClick, primary) => (
     <button type="button" onClick={onClick} disabled={busy}

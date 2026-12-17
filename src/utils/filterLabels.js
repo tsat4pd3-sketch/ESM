@@ -64,6 +64,6 @@ export const noneLabel = () => tr(NONE);
  */
 export const SHIFT_OPTIONS = Object.freeze([
   { value: '', label: ALL.shift },
-  { value: 'day', label: '☀️ กะเช้า' },
-  { value: 'night', label: '🌙 กะดึก' },
+  { value: 'day', label: 'กะเช้า' },
+  { value: 'night', label: 'กะดึก' },
 ]);

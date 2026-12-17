@@ -22,6 +22,8 @@ import { notifyEvent } from '../utils/notifyEvent';
 import { fetchByIds } from '../utils/fetchByIds';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 const btn = (bg, fg = '#08130a') => ({ padding: '5px 11px', borderRadius: 7, border: 'none', background: bg, color: fg, fontSize: 11.5, fontWeight: 700, cursor: 'pointer' });
 const ghost = { padding: '5px 11px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' };
 const inputSt = { width: '100%', padding: '6px 9px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12 };
@@ -193,7 +195,7 @@ export default function PeChangeRequests({
   const saveManual = async () => {
     const sid = setInfo?.set?.id;
     if (!manual?.proposal?.trim()) { toast.error(tr("กรอกสิ่งที่ต้องแก้")); return; }
-    if (!sid) { toast.error(tr("กด \"🔍 หาเอกสารที่เกี่ยว\" ก่อน เพื่อจับคู่ชุดเอกสาร")); return; }
+    if (!sid) { toast.error(tr("กด \"หาเอกสารที่เกี่ยว\" ก่อน เพื่อจับคู่ชุดเอกสาร")); return; }
     setBusy(true);
     const { error } = await supabase.from('pe_change_requests').insert({
       ref_kind: source.kind, ref_id: source.id, ref_label: source.label || null,
@@ -270,10 +272,10 @@ export default function PeChangeRequests({
         <span style={{ flex: 1 }} />
         {mode === 'source' && canPropose && (
           <>
-            <button style={ghost} disabled={busy} onClick={runSuggest} title={tr('ให้ระบบค้น PFMEA / Control Plan ที่เกี่ยวกับอาการและสาเหตุที่กรอกไว้')}>
-              {busy ? tr('⏳ กำลังค้น...') : tr('🔍 หาเอกสารที่เกี่ยว')}
-            </button>
-            <button style={ghost} onClick={() => setManual({ doc_type: 'fmea', leg: 'occurrence', proposal: '', set_id: setInfo?.set?.id || '' })}>{tr('➕ เพิ่มเอง')}</button>
+            <BusyButton bare style={ghost} disabled={busy} onClick={runSuggest} title={tr('ให้ระบบค้น PFMEA / Control Plan ที่เกี่ยวกับอาการและสาเหตุที่กรอกไว้')}>
+              {<><Icon glyph="🔍" size="1em" /> {tr('หาเอกสารที่เกี่ยว')}</>}
+            </BusyButton>
+            <button style={ghost} onClick={() => setManual({ doc_type: 'fmea', leg: 'occurrence', proposal: '', set_id: setInfo?.set?.id || '' })}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มเอง')}</>}</button>
           </>
         )}
       </div>
@@ -320,7 +322,7 @@ export default function PeChangeRequests({
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 9 }}>
                 <button style={ghost} onClick={() => setSugs(null)}>{tr('ยกเลิก')}</button>
-                <button style={btn('var(--accent)')} disabled={busy} onClick={saveSuggestions}>{tr('ส่งให้ทีม PE')}</button>
+                <BusyButton bare style={btn('var(--accent)')} disabled={busy} onClick={saveSuggestions}>{tr('ส่งให้ทีม PE')}</BusyButton>
               </div>
             </>
           )}
@@ -337,12 +339,12 @@ export default function PeChangeRequests({
             <select style={{ ...inputSt, width: 'auto' }} value={manual.leg} onChange={(e) => setManual((m) => ({ ...m, leg: e.target.value }))}>
               {Object.entries(LEG_META).map(([k, v]) => <option key={k} value={k}>{tr(v.short)} — {tr(v.label)}</option>)}
             </select>
-            {!setInfo?.set && <span style={{ fontSize: 11, color: '#f59e0b', alignSelf: 'center' }}>{tr("กด \"🔍 หาเอกสารที่เกี่ยว\" ก่อน เพื่อจับคู่ชุดเอกสาร")}</span>}
+            {!setInfo?.set && <span style={{ fontSize: 11, color: '#f59e0b', alignSelf: 'center' }}>{tr("กด \"หาเอกสารที่เกี่ยว\" ก่อน เพื่อจับคู่ชุดเอกสาร")}</span>}
           </div>
           <textarea rows={3} style={inputSt} placeholder={tr('ต้องแก้อะไรในเอกสาร')} value={manual.proposal} onChange={(e) => setManual((m) => ({ ...m, proposal: e.target.value }))} />
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button style={ghost} onClick={() => setManual(null)}>{tr('ยกเลิก')}</button>
-            <button style={btn('var(--accent)')} disabled={busy || !setInfo?.set} onClick={saveManual}>{tr('เพิ่ม')}</button>
+            <BusyButton bare style={btn('var(--accent)')} disabled={busy || !setInfo?.set} onClick={saveManual}>{tr('เพิ่ม')}</BusyButton>
           </div>
         </div>
       )}
@@ -372,7 +374,7 @@ export default function PeChangeRequests({
             </label>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
               <button style={ghost} onClick={() => setApplyFor(null)}>{tr('ยกเลิก')}</button>
-              <button style={btn('#22c55e')} disabled={busy} onClick={doApply}>{tr('บันทึก revision')}</button>
+              <BusyButton bare style={btn('#22c55e')} disabled={busy} onClick={doApply}>{tr('บันทึก revision')}</BusyButton>
             </div>
           </div>
         </div>

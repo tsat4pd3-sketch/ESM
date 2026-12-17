@@ -38,7 +38,7 @@ function teamCfg(activity, units) {
     fields: [
       { key: 'employee_code', label: 'พนักงาน', type: 'person', required: true, wide: true },
       { key: 'unit', label: 'ทีม', type: 'select', allowEmpty: true, required: true,
-        options: (f) => [{ value: '', label: 'คณะกรรมการ' }, ...[...new Set([...units, ...(f.unit ? [f.unit] : [])])].map(u => ({ value: u, label: u })), { value: '__new', label: '➕ ทีมใหม่…' }] },
+        options: (f) => [{ value: '', label: 'คณะกรรมการ' }, ...[...new Set([...units, ...(f.unit ? [f.unit] : [])])].map(u => ({ value: u, label: u })), { value: '__new', label: 'ทีมใหม่…' }] },
       { key: 'new_unit', label: 'ชื่อทีมใหม่', placeholder: 'เช่น ทีมตรวจประเมิน', showIf: (f) => f.unit === '__new', required: true },
       { key: 'role', label: 'บทบาท', type: 'select', required: true, options: (f) => (f.unit ? SUB : COMMITTEE) },
       { key: 'department', label: 'หน่วยงาน', placeholder: 'เช่น PD1' },
@@ -150,7 +150,7 @@ export default function useTeamSetting({ activity, year, yearPick, canEdit, tick
         : <>
           {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ทีม')}</div>}
           <Table5s cfg={cfg} rows={shown} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => canEdit && openEdit(r)}
-            empty={loading ? tr('กำลังโหลด…') : tr(canEdit ? 'ยังไม่มีทีมของปีนี้ — กด ➕ เพิ่ม หรือ คัดลอกทีมจากปีที่แล้ว' : 'ยังไม่มีทีมของปีนี้')} />
+            empty={loading ? tr('กำลังโหลด…') : tr(canEdit ? 'ยังไม่มีทีมของปีนี้ — กด เพิ่ม หรือ คัดลอกทีมจากปีที่แล้ว' : 'ยังไม่มีทีมของปีนี้')} />
         </>}
       {form && view !== 'chart' && (
         <FormModal cfg={cfg} mode={form.mode} value={form.value} busy={busy}

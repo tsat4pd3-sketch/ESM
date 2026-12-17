@@ -126,8 +126,8 @@ export function seqLabel(seq) {
     case 'two_passes': return `ผ่านติดกัน ${need} ชิ้น = ยอมรับ ✅`;
     case 'fail_need_next': return `ชิ้นที่ ${n - 1} ตก — ต้องตรวจชิ้นที่ ${n} (ตกอีก = ต้องแก้ไข)`;
     case 'pass_need_one_more': return `ชิ้นที่ ${n - 1} ผ่าน — ต้องผ่านอีก 1 ชิ้นติดกันถึงยอมรับ (ชิ้นที่ ${n})`;
-    case 'alarm_two_fails': return `🚨 ตกสะสม ${SEQ_RULE.FAILS_TO_ALARM} ชิ้นในรอบนี้ — ต้องแก้ไข (action) ก่อนตรวจต่อ`;
-    case 'alarm_after_action': return `🚨 แก้ไขแล้วยังตกอีก (alarm ครั้งที่ ${seq.alarmCount}) — ต้องแก้ไขใหม่ก่อนตรวจต่อ`;
+    case 'alarm_two_fails': return `ตกสะสม ${SEQ_RULE.FAILS_TO_ALARM} ชิ้นในรอบนี้ — ต้องแก้ไข (action) ก่อนตรวจต่อ`;
+    case 'alarm_after_action': return `แก้ไขแล้วยังตกอีก (alarm ครั้งที่ ${seq.alarmCount}) — ต้องแก้ไขใหม่ก่อนตรวจต่อ`;
     case 'after_action_start': return `แก้ไขแล้ว (รอบที่ ${seq.round}) — ต้องผ่านติดกัน ${need} ชิ้น เริ่มที่ชิ้นที่ ${n}`;
     case 'after_action_pass_need_one_more': return `ชิ้นที่ ${n - 1} ผ่าน — ต้องผ่านอีก 1 ชิ้น (ชิ้นที่ ${n}) ถึงยอมรับ`;
     case 'inconsistent_round': return '⚠️ ข้อมูลรอบไม่สอดคล้อง (มีชิ้นของรอบถัดไปก่อนบันทึก action) — แจ้ง admin';

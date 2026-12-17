@@ -470,7 +470,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
       ) : (
         <PinWorkspace twoCol={wide} stickyRef={stickyRef}
           boardTitle={tr("Drawing / รูปชิ้นงาน (หลายแผ่น) + จุดตรวจ")}
-          boardBadge={pinnedCount > 0 ? `📍 ${pinnedCount}/${points.length} ${tr("จุดวางแล้ว")}` : null}
+          boardBadge={pinnedCount > 0 ? `${pinnedCount}/${points.length} ${tr("จุดวางแล้ว")}` : null}
           board={(
             <SpinAnnotator subject="part" spinnable={false} acceptPdf
               frames={frames} frameIdx={frameIdx} setFrameIdx={setFrameIdx}
@@ -506,7 +506,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
           ))}
           {points.length === 0 && (
             <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: 13, border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>
-              {tr("ยังไม่มีจุดตรวจ — กด “+ เพิ่มจุดตรวจ” แล้วกด 🔘 วางตำแหน่ง → แตะบนรูป")}
+              {tr("ยังไม่มีจุดตรวจ — กด “+ เพิ่มจุดตรวจ” แล้วกด วางตำแหน่ง → แตะบนรูป")}
             </div>
           )}
         </PinWorkspace>

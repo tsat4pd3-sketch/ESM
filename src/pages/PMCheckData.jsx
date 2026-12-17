@@ -54,6 +54,8 @@ import { JigSpinCheck } from './pmCheckData/JigSpinCheck';
 import { AttrRow, MeasureRow, VariableRow } from './pmCheckData/CheckRows';
 import { ShimRecordSection } from './pmCheckData/ShimRecordSection';
 import { HistoryModal } from './pmCheckData/HistoryModal';
+import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 // ✍️ B2 (02/11) — สายอนุมัติ AM ตามลำดับชั้น · B3 — ป้าย MO / เหตุผลที่ไม่เปิดใบ
 // ชิปข้อที่ยังไม่ตรวจในแถบความคืบหน้า — เกินนี้พับไว้หลังปุ่ม "+N ▾" (แถบติดบน ห้ามกินจอมือถือ)
 const CHIP_CAP = 20
@@ -339,6 +341,27 @@ export default function PMCheckData({ mode = 'pm' }) {
     setSelectedJig(jigs.find(j => j.id === equipParam) ?? null)
   }, [equipParam, jigs])
 
+  /* 🔗 ลิงก์ลึก `?insp=<id>` (11/12 · utils/inspLink.js) — มาจาก popup วันในแผน PM / สรุปรายเดือน
+     เปิดประวัติใบนั้นทันทีหลังเลือกเครื่องแล้ว (ไม่ต้องไล่หาเครื่อง→แท็บประวัติเอง)
+     · ใบต้องเป็นของเครื่องที่เลือก (`jig_id`) — ไม่ตรง/หาไม่เจอ = บอกบนจอ ห้ามเปิดใบผิดเครื่องเงียบๆ
+     · ใช้ HistoryModal ตัวเดิม ⇒ ปุ่มอนุมัติ/แก้ไขคิดสิทธิ์ที่หน้านี้เหมือนกดจากแท็บประวัติ
+     · เปิดแล้วล้าง `insp` ออกจาก URL กันปิดแล้วเด้งเปิดซ้ำ */
+  const inspParam = searchParams.get('insp')
+  const selJigId = selectedJig?.id ?? null
+  useEffect(() => {
+    if (!inspParam || !selJigId || selJigId !== equipParam) return
+    let alive = true
+    supabaseDR.from('inspections').select('*').eq('id', inspParam).maybeSingle().then(({ data, error }) => {
+      if (!alive) return
+      setParams({ insp: null })
+      if (error) { toast.error(`${tr('เปิดใบตรวจไม่สำเร็จ')}: ${error.message}`); return }
+      if (!data || data.jig_id !== selJigId) { toast.error(tr('ไม่พบใบตรวจนี้ในเครื่องที่เลือก — ดูในแท็บประวัติแทน')); setTab('history'); return }
+      setTab('history')
+      setViewInspection(data)
+    })
+    return () => { alive = false }
+  }, [inspParam, selJigId, equipParam]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // คง line filter (?line=) ไว้ตอนเลือกเครื่อง — มาจากปุ่ม "ไปหน้าตรวจ" ของ Daily PM รายไลน์
   const lineFilter = searchParams.get('line')
   /* ⚠️ ทุกตัวต้อง merge param เดิม — เขียน setSearchParams({...}) ตรงๆ จะล้าง ?tab= ของ PmHub
@@ -357,7 +380,7 @@ export default function PMCheckData({ mode = 'pm' }) {
   const selectJigRaw = (jig) => setParams({ equip: jig.id })
   // มือถือ: เปลี่ยนเครื่องกลางฟอร์ม = บอกว่าเก็บร่างไว้แล้ว (เดิมล้างทุกช่องเงียบๆ) · ไม่ถาม/ไม่บล็อก — กลับมาเครื่องเดิมกู้คืนได้
   const selectJig = (jig) => {
-    if (pmDirty && jig?.id !== selectedJig?.id) toast.info(`📝 ${tr("เก็บร่างผลตรวจ")} ${selectedJig?.name || ''} ${tr("ไว้ในเครื่องแล้ว — กลับมาเลือกเครื่องนี้เพื่อกู้คืน")}`)
+    if (pmDirty && jig?.id !== selectedJig?.id) toast.info(`${tr("เก็บร่างผลตรวจ")} ${selectedJig?.name || ''} ${tr("ไว้ในเครื่องแล้ว — กลับมาเลือกเครื่องนี้เพื่อกู้คืน")}`)
     selectJigRaw(jig)
   }
   const clearJig = () => setParams({ equip: null })            // กลับไปลิสต์ (จอแคบ)
@@ -581,7 +604,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       }).catch(() => {})
       setMoByInsp(prev => ({ ...prev, [insp.id]: data }))
       setMoPrompt(null)
-      toast.success(`📝 ${tr("เปิดใบแจ้งซ่อมแล้ว → แจ้งถึงทีม")} ${deptNameOf(moTeam) || 'MTN'} — ${tr("ติดตามต่อที่หน้าแจ้งซ่อม")} MTN`)
+      toast.success(`${tr("เปิดใบแจ้งซ่อมแล้ว → แจ้งถึงทีม")} ${deptNameOf(moTeam) || 'MTN'} — ${tr("ติดตามต่อที่หน้าแจ้งซ่อม")} MTN`)
     } finally {
       setMoSaving(false)
     }
@@ -934,7 +957,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       {showSidebar && (
       <div style={{ ...S.sidebar, ...(isNarrow ? { width: '100%', borderRight: 'none', position: 'static', height: 'auto' } : null) }}>
         {modeTeams.length > 1 && <div style={{ ...S.deptBar, paddingTop: 12 }}>
-          {modeTeams.map(d => <button key={d.key} onClick={() => setDept(d.key)} style={S.deptBtn(department === d.key, d.color || DEPT_COLORS[d.key] || '#3dd65c')}>{d.icon ? `${d.icon} ` : ''}{tr(d.label)}</button>)}
+          {modeTeams.map(d => <button key={d.key} onClick={() => setDept(d.key)} style={S.deptBtn(department === d.key, d.color || DEPT_COLORS[d.key] || '#3dd65c')}>{d.icon ? `` : ''}{tr(d.label)}</button>)}
         </div>}
         {/* AM (ผลิตตรวจเอง) กับ PM (ช่าง) เป็นคนละงาน — บอกให้ชัดว่าแท็บที่เลือกอยู่คืออะไร */}
         <div style={{ padding: modeTeams.length > 1 ? '0 16px 10px' : '12px 16px 10px', fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
@@ -950,7 +973,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               ⚠️ ป้ายเครื่องจักรเข้ารหัสด้วย machines.id — resolveJig เด้งไป "แถวเงา" ใน jigs ให้เอง */}
           <button onClick={() => setScanOpen(true)} title={tr('สแกน QR ที่ติดเครื่อง')}
             style={{ minWidth: 44, minHeight: 44, padding: 0, fontSize: 18, borderRadius: 'var(--r-md)',
-              background: 'var(--bg3-surf)', border: '1px solid var(--border2)', cursor: 'pointer' }}>📷</button>
+              background: 'var(--bg3-surf)', border: '1px solid var(--border2)', cursor: 'pointer' }}><Icon glyph="📷" size="1em" /></button>
         </div>
         {!amTab && (
           <div style={{ padding: '0 16px 8px' }}>
@@ -975,7 +998,7 @@ export default function PMCheckData({ mode = 'pm' }) {
         {techMode && techSel.size > 0 && (
           <div style={{ padding: '0 16px 8px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('เลือกแล้ว')} {techSel.size} {tr('เครื่อง')}</span>
-            {isNarrow && <button type="button" className="tbtn" onClick={() => setTechGo(true)} style={{ padding: '4px 12px', fontSize: 12.5, fontWeight: 800 }}>🔧 {tr('ตรวจเครื่องที่เลือก')}</button>}
+            {isNarrow && <button type="button" className="tbtn" onClick={() => setTechGo(true)} style={{ padding: '4px 12px', fontSize: 12.5, fontWeight: 800 }}><Icon glyph="🔧" size="1em" /> {tr('ตรวจเครื่องที่เลือก')}</button>}
             <button type="button" className="tbtn" onClick={() => setTechSel(new Set())} style={{ padding: '4px 10px', fontSize: 12 }}>{tr('ล้าง')}</button>
           </div>
         )}
@@ -1034,7 +1057,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               {scopeNote}{techNote}
               <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20, lineHeight: 1.6 }}>
                 {tr('ยังไม่มีเครื่องที่มีข้อ "ช่างตรวจ"')}{lineParam ? ` (${tr('ไลน์')} ${lineParam})` : ''}<br />
-                <span style={{ fontSize: 11 }}>{tr('ตั้งที่ PM Setup แท็บฝ่ายผลิต → ปุ่มผู้ตรวจ 🔧 ช่าง ของแต่ละข้อ')}</span>
+                <span style={{ fontSize: 11 }}>{tr('ตั้งที่ PM Setup แท็บฝ่ายผลิต → ปุ่มผู้ตรวจ ช่าง ของแต่ละข้อ')}</span>
               </p>
             </>)
             if (!lineNames.length) return (<>
@@ -1073,7 +1096,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                               <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', margin: 0, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{jig.name}</p>
                               <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 800, padding: '1px 7px', borderRadius: 'var(--r-pill)',
                                 background: pend.length ? 'var(--amber-dim)' : 'var(--green-dim)', color: pend.length ? 'var(--amber)' : 'var(--green)' }}>
-                                {pend.length ? `🔧 ${tr('ค้าง')} ${pend.length} ${tr('ข้อ')}` : tr('✓ ครบรอบ')}
+                                {pend.length ? `${tr('ค้าง')} ${pend.length} ${tr('ข้อ')}` : tr('✓ ครบรอบ')}
                               </span>
                             </div>
                             {jig.machine_no && <p style={{ fontSize: 11, color: 'var(--muted)', margin: '2px 0 0' }}>{jig.machine_no}</p>}
@@ -1097,7 +1120,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                         {jig.machine_no && <p style={{ fontSize: 11, color: 'var(--muted)', margin: '2px 0 0' }}>{jig.machine_no}</p>}
                         {/* 🧩 อยู่สถานี AM — กดตัวไหนก็ได้ = ใบรวมทั้งชุด (23/11) */}
                         {stationIx.byJig.get(jig.id) && (
-                          <p style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, margin: '2px 0 0' }}>🧩 {tr('สถานี')} {stationIx.byJig.get(jig.id).name}</p>
+                          <p style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, margin: '2px 0 0' }}><Icon glyph="🧩" size="1em" /> {tr('สถานี')} {stationIx.byJig.get(jig.id).name}</p>
                         )}
                         {/* ลงทะเบียนไว้แต่ยังไม่มีจุดตรวจ AM — เปิดเข้าไปจะเจอฟอร์มเปล่า บอกไว้ตั้งแต่ในลิสต์ */}
                         {!hasAmChecklist(jig.id) && (
@@ -1203,7 +1226,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               {amMode && selectedJig && singleJigId === selectedJig.id && stationIx.byJig.get(selectedJig.id) && (
                 <div style={{ marginBottom: 10, fontSize: 12.5, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span style={{ color: 'var(--muted)' }}>{tr('เครื่องนี้อยู่สถานี')} "{stationIx.byJig.get(selectedJig.id).name}"</span>
-                  <button type="button" className="tbtn" onClick={() => { setSingleJigId(null); setTab('record') }} style={{ padding: '3px 10px', fontSize: 12 }}>🧩 {tr('กลับไปใบสถานี')}</button>
+                  <button type="button" className="tbtn" onClick={() => { setSingleJigId(null); setTab('record') }} style={{ padding: '3px 10px', fontSize: 12 }}><Icon glyph="🧩" size="1em" /> {tr('กลับไปใบสถานี')}</button>
                 </div>
               )}
               {amMode && amSt.err && <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--amber)' }}>{tr('อ่านรายการสถานี AM ไม่ได้ — ตรวจทีละเครื่องตามปกติ')} ({amSt.err})</div>}
@@ -1263,7 +1286,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                 // 🔧 ข้อช่างตรวจ (01/12) — ไม่ต้องกรอกในใบพนักงาน บอกให้รู้ว่ามีกี่ข้อ ใครตรวจ ที่ไหน
                 const techBanner = cpLoad.status === 'ok' && techCpsOfSheet.length > 0 ? (
                   <div style={{ margin: '0 0 10px', padding: '7px 10px', borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px dashed var(--border2)', fontSize: 12, color: 'var(--text2)', lineHeight: 1.5 }}>
-                    🔧 <b>{tr('ข้อช่างตรวจ')} {techCpsOfSheet.length} {tr('ข้อ')}</b> — {techCpsOfSheet.slice(0, 4).map(c => c.name).join(' · ')}{techCpsOfSheet.length > 4 ? ' …' : ''}
+                    <Icon glyph="🔧" size="1em" /> <b>{tr('ข้อช่างตรวจ')} {techCpsOfSheet.length} {tr('ข้อ')}</b> — {techCpsOfSheet.slice(0, 4).map(c => c.name).join(' · ')}{techCpsOfSheet.length > 4 ? ' …' : ''}
                     <span style={{ color: 'var(--muted)' }}> · {tr('ไม่ต้องกรอกในใบนี้ — ช่างบันทึกที่แท็บ "งานช่าง AM" · เครื่องนับว่าตรวจครบเมื่อช่างตรวจด้วย')}</span>
                   </div>
                 ) : null
@@ -1301,7 +1324,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                                 <button key={d.department} onClick={() => setDept(d.department)}
                                   style={{ padding: '6px 12px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                     border: `1.5px solid ${t?.color || 'var(--border2)'}`, background: 'var(--card)', color: t?.color || 'var(--text)' }}>
-                                  {t?.icon || ''} {tr(t?.label) || d.department} · {d.checkpointCount} {tr("จุด")}
+                                  <Icon glyph={t?.icon || ''} size="1em" /> {tr(t?.label) || d.department} · {d.checkpointCount} {tr("จุด")}
                                 </button>)
                             })}
                           </div>
@@ -1314,7 +1337,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                       {shimPoints.length > 0 && (
                         <div style={{ fontSize: 12, marginTop: 10, color: SHIM_PIN_COLOR }}>
                           {tr("เครื่องนี้มีจุดชิม")} {shimPoints.length} {tr('จุดในทะเบียน — ยังบันทึกค่าชิมได้ที่')}{' '}
-                          <Link to="/equipment?tab=jig&fx=shim" style={{ color: SHIM_PIN_COLOR, fontWeight: 700 }}>{tr('ทะเบียนจิ๊ก → 🔧 บันทึกชิม')}</Link>
+                          <Link to="/equipment?tab=jig&fx=shim" style={{ color: SHIM_PIN_COLOR, fontWeight: 700 }}>{tr('ทะเบียนจิ๊ก → บันทึกชิม')}</Link>
                           {' '}({tr("ตั้งจุดตรวจ PM แล้ว จะกรอกค่าชิมพร้อมใบตรวจได้ที่นี่")})
                         </div>
                       )}
@@ -1353,7 +1376,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                           )}
                           {(
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginLeft: 'auto' }}>
-                              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{todo.length ? tr('ยังไม่ตรวจ:') : tr('ครบแล้ว 🎉')}</span>
+                              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{todo.length ? tr('ยังไม่ตรวจ:') : tr('ครบแล้ว')}</span>
                               {(chipsAll ? todo : todo.slice(0, CHIP_CAP)).map(c => (
                                 <button key={c.id} onClick={() => { setActiveShimId(null); setActiveCpId(c.id) }}
                                   title={c.name}
@@ -1481,16 +1504,16 @@ export default function PMCheckData({ mode = 'pm' }) {
                           เดิม (06/10) "เตือน + ถามยืนยัน แล้วบันทึกค้างเป็น pending" — user เลือกให้ทุกระบบตรวจ (QA/PM/AM) บล็อกเหมือนกัน
                           · ปุ่มยังกดได้เพื่อบอกเหตุ: ขึ้นเลขข้อที่ยังไม่ตรวจ (เลขเดียวกับชิป "ยังไม่ตรวจ") + พาไปข้อแรกที่ขาด
                           · ปุ่มยังเหลือง + บอกจำนวนที่ขาด (สีตรงกับความจริง · คอมเมนต์ทีม MTN 06/10) · ด่านซ้ำใน handleSave */}
-                      <button onClick={() => {
+                      <BusyButton bare onClick={() => {
                         if (!isFormReady) { blockIncomplete(); return }
-                        handleSave()
-                      }} disabled={saving || !canRecord}
+                        return handleSave()
+                      }} busy={saving} busyLabel={tr("กำลังบันทึก...")} disabled={!canRecord}
                         style={{ ...S.saveBtn,
                           background: isFormReady ? 'var(--accent)' : 'var(--accent2)',
                           color: isFormReady ? 'var(--accent-ink)' : SAVE_WARN_INK,
                           opacity: (saving || !canRecord) ? 0.6 : 1 }}>
-                        {saving ? tr("กำลังบันทึก...") : !canRecord ? `${tr("ไม่มีสิทธิ์บันทึกผลตรวจ")} ${isAmTeam(department) ? 'AM' : 'PM'}` : isFormReady ? tr("บันทึกผลการตรวจ") : `${tr("ยังบันทึกไม่ได้ — ยังไม่ตรวจ")} ${nMissing} ${tr("จุด")}`}
-                      </button>
+                        {!canRecord ? `${tr("ไม่มีสิทธิ์บันทึกผลตรวจ")} ${isAmTeam(department) ? 'AM' : 'PM'}` : isFormReady ? tr("บันทึกผลการตรวจ") : `${tr("ยังบันทึกไม่ได้ — ยังไม่ตรวจ")} ${nMissing} ${tr("จุด")}`}
+                      </BusyButton>
                     </>
                   )}
                   </>
@@ -1548,7 +1571,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                   )}
                   {!!otherN && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--text2)' }}>
-                      <span>{tr('🔀 เครื่องนี้มีใบของทีมอื่นอีก')} <b>{otherN}</b> {tr('ใบ (')}{(histMeta.otherTeams || []).map(inspTeamLabel).join(' · ')})</span>
+                      <span>{<><Icon glyph="🔀" size="1em" /> {tr('เครื่องนี้มีใบของทีมอื่นอีก')}</>} <b>{otherN}</b> {tr('ใบ (')}{(histMeta.otherTeams || []).map(inspTeamLabel).join(' · ')})</span>
                       <button type="button" onClick={toggleOtherHist} style={{
                         padding: '3px 10px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700,
                         border: '1px dashed var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)',
@@ -1692,25 +1715,25 @@ export default function PMCheckData({ mode = 'pm' }) {
                   padding: '9px 14px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
                   border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--muted)',
                 }}>{tr('กลับ')}</button>
-                <button onClick={waiveMo} disabled={moSaving || !amWaiverReasonValid(moWaiveReason)} style={{
+                <BusyButton bare onClick={waiveMo} busy={moSaving} disabled={!amWaiverReasonValid(moWaiveReason)} style={{
                   padding: '9px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
                   border: '1px solid var(--amber)', background: 'var(--amber-dim)', color: 'var(--amber)',
                   opacity: moSaving || !amWaiverReasonValid(moWaiveReason) ? 0.5 : 1,
-                }}>{tr('บันทึกเหตุผล')}</button>
+                }}>{tr('บันทึกเหตุผล')}</BusyButton>
               </>)}
               {can('mtn_repair', 'report', userRole) && !moWaiving && (
-                <button onClick={createMoFromInspection} disabled={moSaving} style={{
+                <BusyButton bare onClick={createMoFromInspection} busy={moSaving} busyLabel={tr('กำลังเปิดใบ...')} style={{
                   padding: '9px 20px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 800, cursor: 'pointer',
                   border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', opacity: moSaving ? 0.6 : 1,
-                }}>{moSaving ? tr('กำลังเปิดใบ...') : tr('เปิดใบแจ้งซ่อม')}</button>
+                }}>{tr('เปิดใบแจ้งซ่อม')}</BusyButton>
               )}
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>
               {isAmPrompt
                 ? (can('mtn_repair', 'report', userRole)
                   ? tr("ผลตรวจ AM ที่ผิดปกติต้องเปิดใบแจ้งซ่อม หรือระบุเหตุผลที่ไม่เปิด — บอร์ด AM จะติดตามใบซ่อมจนกว่าจะปิด")
-                  : tr("บัญชีนี้เปิดใบแจ้งซ่อมไม่ได้ — ระบุเหตุผล (เช่น แจ้งหัวหน้าแล้ว) หรือให้หัวหน้าเปิดจากแท็บ 🕐 ประวัติ"))
-                : tr("กด “ไว้ก่อน” ได้ — เปิดทีหลังจากแท็บ 🕐 ประวัติ ของเครื่องนี้")}
+                  : tr("บัญชีนี้เปิดใบแจ้งซ่อมไม่ได้ — ระบุเหตุผล (เช่น แจ้งหัวหน้าแล้ว) หรือให้หัวหน้าเปิดจากแท็บ ประวัติ"))
+                : tr("กด “ไว้ก่อน” ได้ — เปิดทีหลังจากแท็บ ประวัติ ของเครื่องนี้")}
             </div>
             {/* ปิดหน้าต่างได้ (ไม่ขังคนไว้ในโมดัล) แต่รายการ "ยังไม่จบ" — ค้างเป็น ⚠ บนบอร์ด AM + แท็บประวัติจนกว่าจะเปิดใบ/ให้เหตุผล */}
             {isAmPrompt && (
@@ -1730,7 +1753,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       <ScanModal title={tr('สแกนป้ายเครื่อง')} hint={tr('ส่องป้าย QR ที่ติดเครื่อง หรือยิงด้วยเครื่องสแกน')}
         onScan={(parsed) => {
           const j = resolveJig(parsed, jigs)
-          if (!j) return 'ไม่พบอุปกรณ์นี้ในทะเบียน PM — ลงทะเบียนที่แท็บ ⚙️ ตั้งค่าจุดตรวจก่อน'
+          if (!j) return 'ไม่พบอุปกรณ์นี้ในทะเบียน PM — ลงทะเบียนที่แท็บ ตั้งค่าจุดตรวจก่อน'
           if (!deptJigsAll.some(x => x.id === j.id)) return `${j.jig_no || j.name || tr('อุปกรณ์นี้')} ${tr("อยู่คนละแผนกกับแท็บที่เปิดอยู่ — สลับแผนกด้านบนก่อน")}`
           selectJig(j)
           setScanOpen(false)

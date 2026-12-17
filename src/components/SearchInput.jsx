@@ -1,6 +1,7 @@
 import { tr } from '../utils/i18n';
 import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PageToolsContext } from './Page';
+import Icon from './Icon';
 /* ══ 🔍 SearchInput — ช่องค้นหาในรายการ (2026-09-24 · UI-STANDARD.md §4) ═══════════════
    เดิมมี ~60 แบบ: 🔍/🔎/ไม่มีไอคอน · "ค้นหา/ค้น/หา/พิมพ์" · "…"/"..."/"— … —" (audit 23/09)
    มาตรฐาน: ไอคอน 🔍 อยู่ในกรอบ (ไม่ใช่ในข้อความ) · placeholder = "ค้นหา <ช่องที่ค้นได้>"
@@ -41,7 +42,7 @@ export default function SearchInput({ value, onChange, fields, placeholder, grow
   }
   return (
     <div className={`search-input${grow ? ' grow' : ''}`} style={style}>
-      <span className="search-ico" aria-hidden="true">🔍</span>
+      <span className="search-ico" aria-hidden="true"><Icon glyph="🔍" size="1em" /></span>
       <input ref={elRef} type="search" value={value ?? ''} placeholder={ph} aria-label={ariaLabel || ph}
         autoFocus={autoFocus} onKeyDown={onKeyDown}
         onChange={e => onChange && onChange(e.target.value)} style={{ ...ICON_PAD, ...inputStyle }} />

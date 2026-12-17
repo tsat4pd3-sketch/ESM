@@ -157,7 +157,7 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
         {/* 08/12 user ตัดแถบเลือก CC (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วย = กดแถวในตาราง Cost Center ด้านล่าง · ✕ = กลับทั้งโรงงาน */}
         <b style={{ fontSize: 14 }}>{cc ? `CC ${cc}${ccName ? ` · ${ccName}` : ''}` : tr('ทั้งโรงงาน')}</b>
         {cc ? <button type="button" className="pg-btn sm" onClick={() => setCc('')}>✕ {tr('ดูทั้งโรงงาน')}</button>
-          : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เลือกหน่วย = กดแถวในตาราง Cost Center ด้านล่าง · 🔍 ค้นหาบนหัวเพจ')}</span>}
+          : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เลือกหน่วย = กดแถวในตาราง Cost Center ด้านล่าง · ค้นหาบนหัวเพจ')}</span>}
         <span className="spacer" />
         <span className="filter-label">{tr('ช่วง')}</span>
         <select value={year} onChange={e => setYear(e.target.value)} aria-label={tr('ปี')}>{years.map(y => <option key={y} value={y}>{yearDisplay(y)}</option>)}</select>
@@ -259,7 +259,7 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
             </div>
           )}
         <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-          {tr('สถานะรายเดือน = คงเหลือปลายเดือน เทียบ MAX/MIN ปัจจุบัน (ระบบยังไม่เก็บ MAX/MIN ย้อนหลัง)')} · {mm.rows.length > mmShown.length ? `${tr('แสดง')} ${mmShown.length} ${tr('จาก')} ${mm.rows.length} ${tr('รายการ — ใช้ 🔍 ค้นหา')}` : ''}
+          {tr('สถานะรายเดือน = คงเหลือปลายเดือน เทียบ MAX/MIN ปัจจุบัน (ระบบยังไม่เก็บ MAX/MIN ย้อนหลัง)')} · {mm.rows.length > mmShown.length ? `${tr('แสดง')} ${mmShown.length} ${tr('จาก')} ${mm.rows.length} ${tr('รายการ — ใช้ ค้นหา')}` : ''}
         </span>
       </Sec>
 

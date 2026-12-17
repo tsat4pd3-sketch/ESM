@@ -20,13 +20,13 @@
 
 /** ป้ายหมวดของทะเบียนแจ้งเตือน — ของกลาง (จอตั้งค่าแอดมิน + จอของผู้ใช้ อ่านชุดเดียวกัน) */
 export const NOTIFY_CATEGORY_LABEL = {
-  manpower: '🧑‍🏭 Manpower', production: '🏭 Production', quality: '🔍 Quality',
-  maintenance: '🔧 Maintenance', pull: '🎴 Pull System', stock: '📦 Stock',
-  logistic: '🚚 Logistic',
-  safety: '🛡️ Safety',
-  kpi: '📊 KPI / Obeya',
-  marketing: '💼 Marketing / RFQ',   // เฟส 2a (13/11) — rfq_assess_requested · rfq_assessed
-  workflow: '🧩 e-Workflow',
+  manpower: 'Manpower', production: 'Production', quality: 'Quality',
+  maintenance: 'Maintenance', pull: 'Pull System', stock: 'Stock',
+  logistic: 'Logistic',
+  safety: 'Safety',
+  kpi: 'KPI / Obeya',
+  marketing: 'Marketing / RFQ',   // เฟส 2a (13/11) — rfq_assess_requested · rfq_assessed
+  workflow: 'e-Workflow',
 };
 export const notifyCategoryLabel = (c) => NOTIFY_CATEGORY_LABEL[c] ?? (c || 'อื่นๆ');
 

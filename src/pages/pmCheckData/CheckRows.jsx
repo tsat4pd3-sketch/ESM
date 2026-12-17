@@ -6,7 +6,9 @@ import { PointThumb } from '../../components/inspect/PointZoom';
 import { tr } from '../../utils/i18n';
 import useIsMobile from '../../utils/useIsMobile';
 import { askConfirm } from '../../utils/askConfirm';
-import { S, SafetyDeviceChip, computeAvg, fmt, getPublicUrl, measureStatus, measureStdText } from './shared';
+import { S, SafetyDeviceChip, fmt, getPublicUrl, measureStatus, measureStdText } from './shared';
+import Icon from '../../components/Icon';
+import { cpReadingsAvg, readingSlotsOf, isXyCp } from '../../utils/cpReadings';   // 📏 ①②③ หรือ X,Y (15/12)
 
 function CpImage({ cp }) {
   return <PointThumb url={cp.image_path ? getPublicUrl(cp.image_path) : null} label={null} color={categoryColor(cp.category)}
@@ -15,7 +17,7 @@ function CpImage({ cp }) {
 
 // ─── Variable Row ───────────────────────────────────────────────────────────
 export function VariableRow({ cp, idx, r, onChange, methodIndex, calcText, onSpc = null }) {
-  const avg = computeAvg(r.v1, r.v2, r.v3)
+  const avg = cpReadingsAvg(cp, r)
   const status = getSpcStatus(avg, cp)
   const c = status ? STATUS_COLOR[status] : null
   const method = methodIndex?.[cp.checking_method]
@@ -27,19 +29,19 @@ export function VariableRow({ cp, idx, r, onChange, methodIndex, calcText, onSpc
             อ้างเลขนี้ทั้งหมด ⇒ จับคู่ไม่ได้ว่าแถวไหนคือข้อไหน (user: "เห็นปนกันไปหมด")
             หมุดบนรูปเป็นคนละเรื่อง — ไม่ปักก็ยังเป็นข้อที่ N ของใบอยู่ดี */}
         <span style={{ width: 18, height: 18, borderRadius: '50%', background: categoryColor(cp.category), color: '#fff', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{idx + 1}</span>
-        {method && <span title={tr(method.label)} style={{ fontSize: 13, flexShrink: 0 }}>{method.icon}</span>}
+        {method && <span title={tr(method.label)} style={{ fontSize: 13, flexShrink: 0 }}><Icon glyph={method.icon} size="1em" /></span>}
         <p style={{ flex: 1, fontSize: 13, fontWeight: 700, color: 'var(--text)', margin: 0 }}>{cp.name}{cp.axis && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--accent)', border: '1px solid var(--accent)', borderRadius: 'var(--r-xs)', padding: '0 4px' }}>{cp.axis}</span>}<SafetyDeviceChip cp={cp} /></p>
         <CpImage cp={cp} />
-        {onSpc && cp.spc_enabled !== false && <button type="button" onClick={onSpc} title={tr('ดูกราฟ SPC ของข้อนี้')} aria-label={tr('ดูกราฟ SPC ของข้อนี้')} style={{ fontSize: 13, padding: '1px 6px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', cursor: 'pointer', flexShrink: 0 }}>📈</button>}
+        {onSpc && cp.spc_enabled !== false && <button type="button" onClick={onSpc} title={tr('ดูกราฟ SPC ของข้อนี้')} aria-label={tr('ดูกราฟ SPC ของข้อนี้')} style={{ fontSize: 13, padding: '1px 6px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', cursor: 'pointer', flexShrink: 0 }}><Icon glyph="📈" size="1em" /></button>}
         {c && <span style={{ fontSize: 11, fontWeight: 700, color: c.text }}>{status === 'pass' ? '●' : status === 'warning' ? '⚠' : '✕'}</span>}
       </div>
       {calcText && (
         <div style={{ fontSize: 11.5, color: 'var(--blue)', fontWeight: 700 }}>{tr("ค่า")} = {calcText} {tr('· ระบบคิดให้จากค่าที่วัด ไม่ต้องกรอก')}</div>
       )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        {['v1', 'v2', 'v3'].map((k, i) => (
+        {readingSlotsOf(cp).map(({ k, label }) => (
           <div key={k}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 2 }}>{['①', '②', '③'][i]}</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 2 }}>{label}</div>
             {/* จุดคำนวณ = อ่านอย่างเดียว (ค่ามาจากจุด A − B) */}
             <input type="number" value={r[k]} readOnly={!!calcText} tabIndex={calcText ? -1 : undefined}
               onChange={e => { if (!calcText) onChange({ ...r, [k]: e.target.value }) }} placeholder={calcText ? '…' : '—'}
@@ -47,7 +49,7 @@ export function VariableRow({ cp, idx, r, onChange, methodIndex, calcText, onSpc
           </div>
         ))}
         <div>
-          <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 2 }}>Avg</div>
+          <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 2 }}>{isXyCp(cp) ? tr('เฉลี่ย X,Y') : 'Avg'}</div>
           <div style={{ ...S.input, padding: '6px 0', borderRadius: 'var(--r-md)', border: `1px solid ${c?.border ?? 'var(--border)'}`, color: c?.text ?? 'var(--muted)', fontWeight: 700 }}>{avg != null ? fmt(avg) : '—'}</div>
         </div>
         {cp.unit && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{cp.unit}</span>}
@@ -80,7 +82,7 @@ export function AttrRow({ cp, idx, value, note, onChangeAttr, onChangeNote, meth
             อ้างเลขนี้ทั้งหมด ⇒ จับคู่ไม่ได้ว่าแถวไหนคือข้อไหน (user: "เห็นปนกันไปหมด")
             หมุดบนรูปเป็นคนละเรื่อง — ไม่ปักก็ยังเป็นข้อที่ N ของใบอยู่ดี */}
         <span style={{ width: 18, height: 18, borderRadius: '50%', background: categoryColor(cp.category), color: '#fff', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{idx + 1}</span>
-        {method && <span title={tr(method.label)} style={{ fontSize: 13, flexShrink: 0 }}>{method.icon}</span>}
+        {method && <span title={tr(method.label)} style={{ fontSize: 13, flexShrink: 0 }}><Icon glyph={method.icon} size="1em" /></span>}
         <p style={{ flex: 1, fontSize: 13, fontWeight: 700, color: 'var(--text)', margin: 0 }}>{cp.name}<SafetyDeviceChip cp={cp} /></p>
         <CpImage cp={cp} />
         <div style={{ display: 'flex', gap: 4 }}>
@@ -110,7 +112,7 @@ export function AttrRow({ cp, idx, value, note, onChangeAttr, onChangeNote, meth
         <div style={{ margin: '4px 0 0 24px' }}>
           {carry && !accepted && !reason.trim() && (
             <div style={{ fontSize: 11.5, color: 'var(--amber)', marginBottom: 3, lineHeight: 1.6 }}>
-              ↩️ {tr(carry.why)}
+              <Icon glyph="↩️" size="1em" /> {tr(carry.why)}
               <button type="button" onClick={onAccept}
                 style={{ marginLeft: 6, padding: '2px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
                          borderRadius: 'var(--r-xs)', border: '1px solid var(--amber)', background: 'var(--amber-dim)', color: 'var(--amber)' }}>
@@ -144,10 +146,10 @@ export function MeasureRow({ cp, idx, r, onChange, methodIndex, onSpc = null }) 
             อ้างเลขนี้ทั้งหมด ⇒ จับคู่ไม่ได้ว่าแถวไหนคือข้อไหน (user: "เห็นปนกันไปหมด")
             หมุดบนรูปเป็นคนละเรื่อง — ไม่ปักก็ยังเป็นข้อที่ N ของใบอยู่ดี */}
         <span style={{ width: 18, height: 18, borderRadius: '50%', background: categoryColor(cp.category), color: '#fff', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{idx + 1}</span>
-        {method && <span title={tr(method.label)} style={{ fontSize: 13, flexShrink: 0 }}>{method.icon}</span>}
+        {method && <span title={tr(method.label)} style={{ fontSize: 13, flexShrink: 0 }}><Icon glyph={method.icon} size="1em" /></span>}
         <p style={{ flex: 1, fontSize: 13, fontWeight: 700, color: 'var(--text)', margin: 0 }}>{cp.name}<SafetyDeviceChip cp={cp} /></p>
         <CpImage cp={cp} />
-        {onSpc && cp.spc_enabled !== false && <button type="button" onClick={onSpc} title={tr('ดูกราฟ SPC ของข้อนี้')} aria-label={tr('ดูกราฟ SPC ของข้อนี้')} style={{ fontSize: 13, padding: '1px 6px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', cursor: 'pointer', flexShrink: 0 }}>📈</button>}
+        {onSpc && cp.spc_enabled !== false && <button type="button" onClick={onSpc} title={tr('ดูกราฟ SPC ของข้อนี้')} aria-label={tr('ดูกราฟ SPC ของข้อนี้')} style={{ fontSize: 13, padding: '1px 6px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', cursor: 'pointer', flexShrink: 0 }}><Icon glyph="📈" size="1em" /></button>}
         {c && <span style={{ fontSize: 11, fontWeight: 700, color: c.text }}>{status === 'pass' ? '● OK' : '✕ NG'}</span>}
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

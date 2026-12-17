@@ -29,8 +29,8 @@ const num = (v) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0);
 /** 🏬 16/11 (mockup Stock Management) — ลำดับหมวดพื้นที่: สโตร์ → วัตถุดิบ → พื้นที่ผลิต → คลัง FG → อื่นๆ
  *  ใช้เมื่อเรียก `groupStockBySloc(..., { kindFirst: true })` · ป้ายหัวหมวดผ่าน `slocKindLabel()` */
 export const SLOC_KIND_ORDER = ['store_part', 'raw', 'production', 'warehouse'];
-export const SLOC_KIND_LABEL = { store_part: '🏬 สโตร์', raw: '🧱 วัตถุดิบ', production: '🏭 พื้นที่ผลิต', warehouse: '🚚 คลัง FG' };
-export const slocKindLabel = (kind, code) => (code ? (SLOC_KIND_LABEL[kind] || '📦 พื้นที่อื่น') : '⚠️ ยังไม่ผูกพื้นที่');
+export const SLOC_KIND_LABEL = { store_part: 'สโตร์', raw: 'วัตถุดิบ', production: 'พื้นที่ผลิต', warehouse: 'คลัง FG' };
+export const slocKindLabel = (kind, code) => (code ? (SLOC_KIND_LABEL[kind] || 'พื้นที่อื่น') : '⚠️ ยังไม่ผูกพื้นที่');
 const kindRank = (k) => { const i = SLOC_KIND_ORDER.indexOf(k); return i < 0 ? SLOC_KIND_ORDER.length : i; };
 
 export function groupStockBySloc(rows, { slocs = [], lines = [], homeOf = null, kindFirst = false } = {}) {
@@ -82,6 +82,6 @@ export function groupStockBySloc(rows, { slocs = [], lines = [], homeOf = null, 
 
 /** ป้ายหัวกลุ่มของโหมดพื้นที่ — `code` ว่าง = ยังไม่ผูก (ต้องเขียนบนจอ ห้ามปล่อยว่าง) */
 export function slocGroupTitle(g) {
-  if (!g?.code) return tr("🏬 ยังไม่ผูกพื้นที่ SAP / ยังไม่ตั้งที่จัดเก็บหลัก");
-  return `🏬 ${g.code}${g.name ? ` · ${g.name}` : ''}`;
+  if (!g?.code) return tr("ยังไม่ผูกพื้นที่ SAP / ยังไม่ตั้งที่จัดเก็บหลัก");
+  return `${g.code}${g.name ? ` · ${g.name}` : ''}`;
 }

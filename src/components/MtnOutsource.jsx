@@ -29,6 +29,7 @@ import { fmtDateTime } from '../utils/dateFormat';
 import { isOutsourcePending as isPending, outsourceState } from '../utils/mtnOutsource';
 
 import { tr } from '../utils/i18n';
+import BusyButton from './BusyButton';
 const inp = { width: '100%', padding: '6px 8px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12, boxSizing: 'border-box' };
 const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 12, fontWeight: 700, cursor: 'pointer' };
 const btnGhost = { background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 7, padding: '5px 11px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' };
@@ -186,7 +187,7 @@ function BackForm({ row, busy, onCancel, onConfirm }) {
       </div>
       {short && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{tr('⚠ น้อยกว่าที่ส่งไป (')}{row.qty}) — {tr("ส่วนที่ขาดจะไม่ถูกบันทึกเป็นค้างอีก ถ้ายังรอของให้รับทีหลังแทน")}</div>}
       <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-        <button disabled={busy} onClick={() => onConfirm(row, q, note)} style={{ ...btnPri, opacity: busy ? 0.5 : 1 }}>{busy ? tr('กำลังบันทึก…') : tr('ยืนยันรับเข้าสต็อก')}</button>
+        <BusyButton bare busy={busy} busyLabel={tr('กำลังบันทึก…')} onClick={() => onConfirm(row, q, note)} style={{ ...btnPri, opacity: busy ? 0.5 : 1 }}>{tr('ยืนยันรับเข้าสต็อก')}</BusyButton>
         <button disabled={busy} onClick={onCancel} style={btnGhost}>{tr('ยกเลิก')}</button>
       </div>
     </div>
@@ -250,7 +251,7 @@ function AddForm({ parts, fullName, orderId, onCancel, onDone }) {
         <input value={f.note} onChange={e => set('note', e.target.value)} placeholder={tr('เช่น อาการที่เสีย')} style={inp} />
       </label>
       <div style={{ display: 'flex', gap: 6, marginTop: 7 }}>
-        <button disabled={busy} onClick={save} style={{ ...btnPri, opacity: busy ? 0.5 : 1 }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกส่งซ่อม')}</button>
+        <BusyButton bare busy={busy} busyLabel={tr('กำลังบันทึก…')} onClick={save} style={{ ...btnPri, opacity: busy ? 0.5 : 1 }}>{tr('บันทึกส่งซ่อม')}</BusyButton>
         <button disabled={busy} onClick={onCancel} style={btnGhost}>{tr('ยกเลิก')}</button>
       </div>
     </div>

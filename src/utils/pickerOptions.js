@@ -86,12 +86,12 @@ export function personOptions({
   return kept.map(o => ({
     ...o,
     _pref: o._pref > 0,
-    group: o._pref === 2 ? '👷 ทีมช่างของใบนี้' : (hasPref && o._pref ? '🎯 ที่เกี่ยวข้อง' : (o.kind === 'profile' ? '👤 ผู้ใช้ระบบ' : '🪪 พนักงาน')),
-    badge: o.signature_url ? '✍️' : null,
+    group: o._pref === 2 ? 'ทีมช่างของใบนี้' : (hasPref && o._pref ? 'ที่เกี่ยวข้อง' : (o.kind === 'profile' ? 'ผู้ใช้ระบบ' : 'พนักงาน')),
+    badge: o.signature_url ? '' : null,
   }));
 }
 
-const KIND_ICON = { machine: '⚙️', die: '🧱', jig: '🔧', facility: '🏭' };
+const KIND_ICON = { machine: '', die: '', jig: '', facility: '' };
 
 /** ข้อความที่ต้องส่งให้ <SearchSelect> ของ picker กลาง — **คืน `undefined` = ปล่อยให้ SearchSelect ถือคำค้นเอง**
  *  ⚠️ กฎเหล็ก: picker ที่พาเรนต์เก็บแค่ **FK id** (valueKey='id') **ห้ามส่ง text เป็น ''** —
@@ -132,8 +132,8 @@ export function machineOptions(machines, { lines, kinds, strict = false, include
     || a.label.localeCompare(b.label, undefined, { numeric: true }));
   return tagged.map(o => ({
     ...o,
-    group: pref.size ? (o._pref ? '🎯 ไลน์ที่เลือก' : '🏭 ไลน์อื่น')
-      : (groupByLine ? `📍 ${o.line_name || 'ไม่ระบุไลน์'}` : undefined),
+    group: pref.size ? (o._pref ? 'ไลน์ที่เลือก' : 'ไลน์อื่น')
+      : (groupByLine ? `${o.line_name || 'ไม่ระบุไลน์'}` : undefined),
   }));
 }
 
@@ -166,7 +166,7 @@ export function productOptions(products, { lines, strict = false, includeOps = f
     };
   });
   tagged.sort((a, b) => (b._pref - a._pref) || a.label.localeCompare(b.label, undefined, { numeric: true }));
-  const main = tagged.map(o => ({ ...o, group: pref.size ? (o._pref ? '🎯 ไลน์ที่เลือก' : '🏭 ไลน์อื่น') : '📦 Product Master' }));
+  const main = tagged.map(o => ({ ...o, group: pref.size ? (o._pref ? 'ไลน์ที่เลือก' : 'ไลน์อื่น') : 'Product Master' }));
   const seen = new Set(main.map(o => o.key));
   const extra = [];
   for (const o of extraOptions || []) {
@@ -179,7 +179,7 @@ export function productOptions(products, { lines, strict = false, includeOps = f
       code: (o.p_no || o.name) ? `MAT ${String(o.mat_no).trim()}` : null,
       sub: o.sub || '', keywords: `${o.name || ''} ${o.p_no || ''} ${o.keywords || ''}`,
       mat_no: String(o.mat_no).trim(), name: o.name || null, p_no: o.p_no || null, customer: o.customer || null, line_name: o.line_name || null,
-      group: o.group || '🧩 พาร์ทลูก (BOM / parts_master)', extra: true,
+      group: o.group || 'พาร์ทลูก (BOM / parts_master)', extra: true,
     });
   }
   return [...main, ...extra];
@@ -190,7 +190,7 @@ export function productOptions(products, { lines, strict = false, includeOps = f
  *  - `history` = distinct ค่าจากคอลัมน์ปลายทาง (useColumnHistory) → กลุ่ม 📜 เฉพาะตัวที่ไม่มีในทะเบียน
  *  - `current` = ค่าที่เก็บอยู่ → ถ้าไม่ตรงทะเบียน/ประวัติ ให้เป็น option ด้วย (SearchSelect จะได้ไม่ล้าง)
  *  ทุกตัวติดป้าย ⚠ ให้เห็นว่านอกทะเบียน · `make(value)` สร้าง field เฉพาะของ picker นั้น */
-export const HISTORY_GROUP = '📜 เคยบันทึกไว้ (ไม่มีในทะเบียน)';
+export const HISTORY_GROUP = 'เคยบันทึกไว้ (ไม่มีในทะเบียน)';
 export function appendHistoryOptions(options, { history = [], current = '', keyOf = (v) => up(v), make = () => ({}) } = {}) {
   const seen = new Set(options.map(o => o.key ?? keyOf(o.label)));
   const extra = [];
@@ -243,7 +243,7 @@ export function bomChildOptions(rows = [], { current = '' } = {}) {
          เลือกได้ แต่ต้องเห็นว่า BOM ยังต้องเคลียร์ (ซ่อนแถว = คนหาไม่เจอ) */
       badge: r?.flatDupe ? '⚠ ซ้ำ 2 ชั้น' : (lv > 1 ? `ชั้น ${lv}` : null),
       badgeColor: r?.flatDupe ? 'var(--amber)' : undefined,
-      group: lv > 1 ? '🔧 ชั้นลึก (ลูกของลูก)' : '🧩 พาร์ทลูกชั้น 1',
+      group: lv > 1 ? 'ชั้นลึก (ลูกของลูก)' : 'พาร์ทลูกชั้น 1',
       mat_no: mat, part_name: name || null, part_no: pno || null,
       level: lv, qtyPerRoot: Number.isFinite(per) ? per : null, flatDupe: !!r?.flatDupe,
     });
@@ -257,7 +257,7 @@ export function bomChildOptions(rows = [], { current = '' } = {}) {
       title: `MAT ${v}`,
       sub: 'ค่าเดิมในใบนี้ — ไม่อยู่ใน BOM ที่โหลดได้ตอนนี้',
       badge: '⚠ นอกลิสต์', badgeColor: 'var(--accent2)',
-      group: '📜 ค่าเดิมในใบนี้',
+      group: 'ค่าเดิมในใบนี้',
       mat_no: v, part_name: null, part_no: null,
       level: null, qtyPerRoot: null, flatDupe: false, offList: true,
     });

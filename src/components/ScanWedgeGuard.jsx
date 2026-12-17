@@ -61,7 +61,7 @@ export default function ScanWedgeGuard() {
       const claimed = !window.dispatchEvent(ev);
       if (!claimed) {
         buzz([80, 60, 80]);
-        toast.info(`${tr("สแกนได้")} "${r.raw}" ${tr("แต่จอนี้ไม่มีช่องรอรับ — แตะช่องที่จะกรอกก่อนแล้วยิงใหม่ หรือกด 📷 สแกน ที่แถบล่าง")}`);
+        toast.info(`${tr("สแกนได้")} "${r.raw}" ${tr("แต่จอนี้ไม่มีช่องรอรับ — แตะช่องที่จะกรอกก่อนแล้วยิงใหม่ หรือกด สแกน ที่แถบล่าง")}`);
       }
     };
 

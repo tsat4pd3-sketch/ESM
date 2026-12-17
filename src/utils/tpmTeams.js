@@ -14,6 +14,7 @@ import { assetClassOfKind, guessAssetClass } from './qc7.js';
 import { workYmdOf } from './maintenanceLevels.js';
 import { machineUsability } from './machineUsability.js';
 import { addDaysStr } from './workDate.js';
+import { isFailureCoded, FM_UNKNOWN } from './failureModes.js';
 
 /** แท็บทีม — `cls` = ชนิดสินทรัพย์ (ASSET_CLASSES ของ qc7.js) */
 export const TEAM_TABS = [
@@ -75,7 +76,7 @@ export function moStats(mos = [], machines = [], todayStr, days = MO_WINDOW_DAYS
     c[win] += 1;
     if (win === 'now') {
       if (!machine) c.unmatchedNow += 1;
-      if (!String(o.failure_mode ?? '').trim()) c.noFailureNow += 1;
+      if (!isFailureCoded(o.failure_mode)) c.noFailureNow += 1;   // ระบุไม่ได้ = ยังไม่มีอาการให้วิเคราะห์
     }
     if (machine) {
       const k = normEquipKey(machine.machine_no);
@@ -273,7 +274,7 @@ export function mlByTeam(mos = [], machines = [], sensorIds = null) {
     const { machine } = resolveEquip(o.machine_no, idx);
     const c = cell(machine ? assetClassOfKind(machine.equipment_kind) : 'unlinked');
     c.mo += 1;
-    if (String(o.failure_mode ?? '').trim()) c.failure += 1;
+    if (isFailureCoded(o.failure_mode)) c.failure += 1;
     if (String(o.root_cause ?? '').trim()) c.cause += 1;
     if (machine) c.perMachine.set(machine.id, (c.perMachine.get(machine.id) || 0) + 1);
   }
@@ -294,9 +295,10 @@ export function mlByTeam(mos = [], machines = [], sensorIds = null) {
  */
 export function mlStats({ allMos = null, machines = null, sensorIds = null, downtimes = null, preventive = null, todayStr }) {
   const idx = machines ? buildEquipIndex(machines) : null;
-  let moLinked = null, moFailure = null, moCause = null, firstYmd = null, enoughMachines = null;
+  let moLinked = null, moFailure = null, moUnknown = null, moCause = null, firstYmd = null, enoughMachines = null;
   if (allMos) {
-    moFailure = allMos.filter(o => String(o.failure_mode ?? '').trim()).length;
+    moFailure = allMos.filter(o => isFailureCoded(o.failure_mode)).length;
+    moUnknown = allMos.filter(o => String(o.failure_mode ?? '').trim() === FM_UNKNOWN).length;   // ระบุไม่ได้ — จอต้องโชว์ ห้ามจมเงียบ
     moCause = allMos.filter(o => String(o.root_cause ?? '').trim()).length;
     firstYmd = allMos.map(o => workYmdOf(o.report_at)).filter(Boolean).sort()[0] || null;
     if (idx) {
@@ -312,7 +314,7 @@ export function mlStats({ allMos = null, machines = null, sensorIds = null, down
     }
   }
   return {
-    moTotal: allMos ? allMos.length : null, moLinked, moFailure, moCause, firstYmd, todayStr, enoughMachines,
+    moTotal: allMos ? allMos.length : null, moLinked, moFailure, moUnknown, moCause, firstYmd, todayStr, enoughMachines,
     equipTotal: machines ? machines.length : null,
     sensorEquip: machines && sensorIds ? machines.filter(m => sensorIds.has(m.id)).length : null,
     dtTotal: downtimes && idx ? downtimes.length : null,

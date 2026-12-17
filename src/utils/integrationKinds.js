@@ -30,7 +30,7 @@ export const INTEGRATION_KINDS = [
   { key: 'piece_count', label: 'นับชิ้น', icon: '🔢', status: 'live', module: 'oee',
     body: 'pieces', dest: 'machine_counters', home: null,
     help: 'ชิ้นต่อนาทีจากเครื่อง (+NG ที่กดหน้าเครื่อง) — เทียบกับยอดที่คนลง · ยังไม่เข้าสูตร OEE · เก็บ 90 วัน' },
-  { key: 'machine_live', label: 'สถานะสดของเครื่อง', icon: '🟢', status: 'live', module: 'oee',
+  { key: 'machine_live', label: 'สถานะสดของเครื่อง', icon: '📡', status: 'live', module: 'oee',
     body: 'live', dest: 'machine_live_state', home: '/line-oee',
     help: 'ตอนนี้เครื่องอยู่สถานะไหน มาตั้งแต่เมื่อไหร่ (ข้อความตามต้นทาง) · 1 แถว/เครื่อง ทับทุกนาที' },
 ];
@@ -66,7 +66,7 @@ export const kindOf = (key, kinds = INTEGRATION_KINDS) => kinds.find(k => k.key 
 /** ชนิดที่ไม่รู้จัก ไม่ทิ้งเงียบ — คืนป้าย "ไม่รู้จัก" ให้จอเขียน */
 export function kindLabel(key, kinds = INTEGRATION_KINDS) {
   const k = kindOf(key, kinds);
-  return k ? `${k.icon} ${tr(k.label)}` : `❓ ${key} ${tr('(ไม่รู้จัก)')}`;
+  return k ? `${tr(k.label)}` : `❓ ${key} ${tr('(ไม่รู้จัก)')}`;
 }
 
 /** สถานะต้นทางจากเวลารับล่าสุด — 'paused' | 'never' | 'online' | 'stale'

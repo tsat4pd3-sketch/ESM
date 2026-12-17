@@ -9,6 +9,8 @@ import {
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══════════════════════════════════════════════════════════════
    🔧 บันทึกการใส่/ถอดชิม — หัวใจของโมดูล
 
@@ -282,13 +284,13 @@ export default function FixtureShimPanel({
               </div>
 
               <div>
-                <button onClick={save} disabled={saving || preview.after == null}
+                <BusyButton bare onClick={save} disabled={preview.after == null} busy={saving} busyLabel={tr('กำลังบันทึก…')}
                         style={{ background: preview.after != null ? '#16a34a' : 'var(--bg2)',
                                  color: preview.after != null ? '#fff' : 'var(--muted)', border: 'none',
                                  borderRadius: 'var(--r-md)', padding: '9px 22px', fontSize: 13, fontWeight: 700,
                                  cursor: saving || preview.after == null ? 'not-allowed' : 'pointer' }}>
-                  {saving ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}
-                </button>
+                  {<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
+                </BusyButton>
               </div>
             </div>
           ) : null}
@@ -353,9 +355,9 @@ export default function FixtureShimPanel({
                           {ev.approved_by ? (
                             <span style={{ color: 'var(--green)' }}>✓ {ev.approved_by}</span>
                           ) : canApprove ? (
-                            <button onClick={() => approve(ev)}
+                            <BusyButton bare onClick={() => approve(ev)}
                                     style={{ padding: '3px 10px', borderRadius: 'var(--r-md)', fontSize: 11.5, cursor: 'pointer',
-                                             background: '#16a34a', color: '#fff', border: 'none' }}>{tr('อนุมัติ')}</button>
+                                             background: '#16a34a', color: '#fff', border: 'none' }}>{tr('อนุมัติ')}</BusyButton>
                           ) : (
                             <span style={{ color: 'var(--amber)' }}>{tr('รออนุมัติ')}</span>
                           )}

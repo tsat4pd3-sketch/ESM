@@ -15,6 +15,7 @@ import SearchInput from '../../components/SearchInput';
 import { tr as trI18n } from '../../utils/i18n';
 import { localDateStr } from '../../utils/workDate';
 import { Chip, Field, KpiCard, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
+import Icon from '../../components/Icon';
 
 /* ════════════════════════════════════════════════════════════════════════
    TAB 5 — ทะเบียนเครื่องมือวัด + กำหนดสอบเทียบ
@@ -139,7 +140,7 @@ export function InstrumentTab({ lineObjs, canManage }) {
                       range_spec: i.range_spec || '', resolution: i.resolution || '', location: i.location || '',
                       line_name: i.line_name || '', last_calibrated: i.last_calibrated || '', cal_by: i.cal_by || '',
                       cert_no: i.cert_no || '', remark: i.remark || '',
-                    })}>✏️</button>
+                    })}><Icon glyph="✏️" size="1em" /></button>
                   </td>}
                 </tr>
               );
@@ -150,7 +151,7 @@ export function InstrumentTab({ lineObjs, canManage }) {
       </div>
 
       {modal && (
-        <Modal title={modal.id ? `✏️ ${modal.code}` : trI18n("➕ เพิ่มเครื่องมือวัด")} onClose={() => setModal(null)} width={620}>
+        <Modal title={modal.id ? `${modal.code}` : trI18n("เพิ่มเครื่องมือวัด")} onClose={() => setModal(null)} width={620}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
             <Field label={trI18n('รหัส *')}><input style={inputSt} value={modal.code} onChange={e => setModal(f => ({ ...f, code: e.target.value }))} /></Field>
             <Field label={trI18n('ชื่อเครื่องมือ *')}><input style={inputSt} value={modal.name} onChange={e => setModal(f => ({ ...f, name: e.target.value }))} /></Field>

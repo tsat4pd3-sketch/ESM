@@ -26,6 +26,8 @@ import { FALLBACK_EDI_DICT } from '../utils/ediDetect';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ช่องที่ระบบอ่านได้ — 3 ตัวแรกขาดไม่ได้ (ไม่มี = ประกอบความต้องการไม่ได้เลย) */
 const FIELDS = [
   { key: 'part', label: 'เลขพาร์ท', required: true },
@@ -150,7 +152,7 @@ export default function CustomerFileFormats({ canManage, onChanged }) {
               {canManage && !editing && (
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
                   <button onClick={() => startEdit(r)} style={btn('var(--bg2)', 'var(--text)')}>{tr('✎ แก้')}</button>
-                  <button onClick={() => toggleActive(r)} style={btn('var(--bg2)', 'var(--text)')}>{r.is_active ? tr('⏸ ปิดใช้') : tr('▶ เปิดใช้')}</button>
+                  <BusyButton bare onClick={() => toggleActive(r)} style={btn('var(--bg2)', 'var(--text)')}>{r.is_active ? tr('⏸ ปิดใช้') : tr('▶ เปิดใช้')}</BusyButton>
                 </span>
               )}
             </div>
@@ -200,7 +202,7 @@ export default function CustomerFileFormats({ canManage, onChanged }) {
           </div>
 
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <button disabled={busy} onClick={save} style={btn('var(--accent)')}>{busy ? tr('กำลังบันทึก…') : tr('💾 บันทึก')}</button>
+            <BusyButton bare busy={busy} busyLabel={tr('กำลังบันทึก…')} onClick={save} style={btn('var(--accent)')}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</BusyButton>
             <button disabled={busy} onClick={() => { setDraft(null); setAdding(false); }} style={btn('var(--bg2)', 'var(--text)')}>{tr('ยกเลิก')}</button>
           </div>
         </div>

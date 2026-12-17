@@ -31,6 +31,7 @@ import { askConfirm } from '../../utils/askConfirm';
 import { computeSPC, mean } from '../../utils/spcCalc';   // สูตร SPC กลาง (26/11)
 import { getWorkDate, getCurrentShift } from '../../utils/workDate';
 import { Field, KpiCard, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
+import Icon from '../../components/Icon';
 
 /* ── SPC — สูตรย้ายไป src/utils/spcCalc.js (26/11 · ใช้ร่วมกับ SPC อุปกรณ์ AM/PM · ห้ามก๊อปสูตรกลับมา) ── */
 
@@ -43,8 +44,8 @@ const fmtNum = (v, d = 3) => v == null || !Number.isFinite(v) ? '—' : Number(v
    ════════════════════════════════════════════════════════════════════════ */
 /* แหล่งค่าวัดของแท็บ SPC (13/11) — ไทยเก็บที่นี่ แปลตอนวาด (i18n §รอบ 3c) */
 const SPC_SRC_SEG = [
-  { value: 'sheet', label: '📋 จากใบตรวจ (อัตโนมัติ)' },
-  { value: 'manual', label: '✍️ จุดควบคุมที่ตั้งเอง' },
+  { value: 'sheet', label: 'จากใบตรวจ (อัตโนมัติ)' },
+  { value: 'manual', label: 'จุดควบคุมที่ตั้งเอง' },
 ];
 const EMPTY_CHAR = { part_no: '', part_name: '', line_name: '', characteristic: '', unit: 'mm', nominal: '', usl: '', lsl: '', subgroup_size: 5, gauge: '', control_method: '' };
 
@@ -385,12 +386,12 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
           <>
             <button style={ghostBtn} onClick={exportSpcValues}
               title={trI18n('ค่าวัดทุกค่า 1 แถว = 1 ค่า (วันงาน/กะ/รอบ/ชิ้น + LSL-USL) — เอาไปทำกราฟควบคุมใน Excel ได้ตรงๆ')}>
-              {trI18n('📥 CSV ค่าวัด')}
+              {trI18n('CSV ค่าวัด')}
             </button>
             {isSheet && (
               <button style={ghostBtn} onClick={exportSpcSummary}
                 title={trI18n('สรุปทุกจุดวัดของชิ้นงานนี้ (n / Mean / σ / Cp / Cpk / Pp / Ppk / ค่าหลุด spec) — ช่องว่าง = คิดไม่ได้ ไม่ใช่ 0')}>
-                {trI18n('📥 CSV สรุป Cpk')}
+                {trI18n('CSV สรุป Cpk')}
               </button>
             )}
           </>
@@ -417,7 +418,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
       {isSheet && (
         <div style={{ ...cardSt, padding: 0 }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', padding: '12px 14px 8px' }}>
-            <span style={{ fontWeight: 800, fontSize: 13.5 }}>📋 {trI18n('จุดวัดค่าของชิ้นงาน')} {partOpts2.find(o => o.id === partId)?.label || ''}</span>
+            <span style={{ fontWeight: 800, fontSize: 13.5 }}><Icon glyph="📋" size="1em" /> {trI18n('จุดวัดค่าของชิ้นงาน')} {partOpts2.find(o => o.id === partId)?.label || ''}</span>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>
               {trI18n('แสดง')} {shownPoints.length}/{pointStats.length} {trI18n('จุด')} · {trI18n('คิดจากค่าล่าสุด')} {limitN} {trI18n('ค่าต่อจุด')} · {trI18n('เรียงจุดที่แย่สุดขึ้นก่อน · กดแถวเพื่อดูกราฟ')}
             </span>
@@ -463,7 +464,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
       {matchedItem && (
         <div style={{ ...cardSt, borderColor: 'var(--blue-line)', background: 'var(--blue-dim)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12.5, flex: 1, minWidth: 220 }}>
-            📋 {trI18n('จุดนี้มีค่าวัดในใบตรวจอยู่แล้ว')} ({matchedItem.qa_parts.part_no} · {itemLabel(matchedItem)}) — {trI18n('ดูกราฟจากค่าจริงที่ QA กรอกได้เลย ไม่ต้องกรอกซ้ำ')}
+            <Icon glyph="📋" size="1em" /> {trI18n('จุดนี้มีค่าวัดในใบตรวจอยู่แล้ว')} ({matchedItem.qa_parts.part_no} · {itemLabel(matchedItem)}) — {trI18n('ดูกราฟจากค่าจริงที่ QA กรอกได้เลย ไม่ต้องกรอกซ้ำ')}
           </span>
           <button style={btnSt()} onClick={() => { setItemId(matchedItem.id); setSrc('sheet'); }}>{trI18n('ดูกราฟจากใบตรวจ')}</button>
         </div>
@@ -485,7 +486,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
         <>
           {isSheet && (
             <div style={{ fontWeight: 800, fontSize: 14, marginBottom: -4 }}>
-              📈 {sel.part_no} · {sel.balloon_no ? `#${sel.balloon_no} ` : ''}{sel.characteristic}{sel.unit ? ` (${sel.unit})` : ''}
+              <Icon glyph="📈" size="1em" /> {sel.part_no} · {sel.balloon_no ? `#${sel.balloon_no} ` : ''}{sel.characteristic}{sel.unit ? ` (${sel.unit})` : ''}
               <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)', marginLeft: 8 }}>{trI18n('กราฟ I-MR · 1 ค่า = 1 จุด · ค่าจากใบตรวจโดยตรง')}</span>
             </div>
           )}
@@ -514,7 +515,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: 14 }}>
             {/* X-bar chart */}
             <div style={cardSt}>
-              <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 8 }}>{sel.subgroup_size === 1 ? '📉 Individuals (I) Chart' : '📉 X̄ Chart'}</div>
+              <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 8 }}>{sel.subgroup_size === 1 ? <><Icon glyph="📉" size="1em" /> {'Individuals (I) Chart'}</> : <><Icon glyph="📉" size="1em" /> {'X̄ Chart'}</>}</div>
               {spc ? (
                 <ResponsiveContainer width="100%" height={230}>
                   <LineChart data={spc.points} margin={{ top: 6, right: 42, left: 4, bottom: 0 }}>
@@ -536,7 +537,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
 
             {/* R chart */}
             <div style={cardSt}>
-              <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 8 }}>{sel.subgroup_size === 1 ? '📉 Moving Range (MR) Chart' : '📉 R Chart'}</div>
+              <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 8 }}>{sel.subgroup_size === 1 ? <><Icon glyph="📉" size="1em" /> {'Moving Range (MR) Chart'}</> : <><Icon glyph="📉" size="1em" /> {'R Chart'}</>}</div>
               {spc ? (
                 <ResponsiveContainer width="100%" height={230}>
                   <LineChart data={spc.points} margin={{ top: 6, right: 42, left: 4, bottom: 0 }}>
@@ -580,7 +581,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
             <div style={cardSt}>
               {isSheet ? (
                 <>
-                  <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 4 }}>📋 {trI18n('ค่าจากใบตรวจ')} ({sheetRows.length} {trI18n('ค่าล่าสุด')})</div>
+                  <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 4 }}><Icon glyph="📋" size="1em" /> {trI18n('ค่าจากใบตรวจ')} ({sheetRows.length} {trI18n('ค่าล่าสุด')})</div>
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{trI18n('อ่านอย่างเดียว — แก้/เพิ่มค่าที่แท็บใบตรวจ (Check Sheet)')}</div>
                   <div style={{ maxHeight: 290, overflowY: 'auto', overflowX: 'auto' }}>
                     <table style={{ width: '100%', minWidth: 420, borderCollapse: 'collapse' }}>
@@ -595,7 +596,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                           return (
                             <tr key={r.id}>
                               <td style={tdSt}>{fmtD(r.work_date)}</td>
-                              <td style={tdSt}>{r.shift === 'night' ? '🌙' : '☀️'}</td>
+                              <td style={tdSt}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
                               <td style={tdSt}>{r.round_no ?? '—'}/{r.piece_no}</td>
                               <td style={{ ...tdSt, fontFamily: 'monospace', fontWeight: 700, color: out ? 'var(--red)' : undefined }}>{v}</td>
                               <td style={tdSt}>{r.operator_name || '—'}</td>
@@ -608,7 +609,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                   </div>
                 </>
               ) : (<>
-              <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 8 }}>✍️ {trI18n("บันทึกผลวัด (subgroup ใหม่")} · n={sel.subgroup_size})</div>
+              <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 8 }}><Icon glyph="✍️" size="1em" /> {trI18n("บันทึกผลวัด (subgroup ใหม่")} · n={sel.subgroup_size})</div>
               {canRecord ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
                   {readings.map((v, i) => (
@@ -632,7 +633,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                       return (
                         <tr key={r.id}>
                           <td style={tdSt}>{fmtD(r.work_date)}</td>
-                          <td style={tdSt}>{r.shift === 'night' ? '🌙' : '☀️'}</td>
+                          <td style={tdSt}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
                           <td style={{ ...tdSt, fontFamily: 'monospace', fontSize: 11.5 }}>{vals.join(', ')}</td>
                           <td style={{ ...tdSt, fontWeight: 700 }}>{fmtNum(mean(vals))}</td>
                           <td style={tdSt}>{r.operator_name || '—'}</td>
@@ -653,7 +654,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
       )}
 
       {charModal && (
-        <Modal title={charModal.id ? trI18n('✏️ แก้ไขจุดควบคุม') : trI18n('➕ เพิ่มจุดควบคุม SPC')} onClose={() => setCharModal(null)}>
+        <Modal title={charModal.id ? trI18n('แก้ไขจุดควบคุม') : trI18n('เพิ่มจุดควบคุม SPC')} onClose={() => setCharModal(null)}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {/* part_no = คีย์จัดกลุ่มลิสต์ SPC — อ่านจากทะเบียนพาร์ท (<PartSelect>) แทนพิมพ์เอง (2026-09-07) */}
             <Field label="Part No. *">

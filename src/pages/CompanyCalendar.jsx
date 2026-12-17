@@ -12,6 +12,10 @@ import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 import { weekdaysShort } from '../utils/dateFormat';
+import Icon from '../components/Icon';
+import NoticeBar from '../components/NoticeBar';
+import { IS_GROUP } from '../appPlatform';
+import { checkWrite } from '../utils/dbWrite';
 const MONTH_NAMES = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const DAY_TYPES = ['working', 'ot15', 'ot2', 'shutdown75'];
 
@@ -19,7 +23,31 @@ const toDateStr = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(
 
 export default function CompanyCalendar() {
   const { role } = useContext(UserContext);
-  const canEdit = can('company_calendar', 'edit', role);
+  /* 🏢 ระบบกรุ๊ป (D4): ไซต์ที่ยังไม่มีปฏิทินของตัวเอง = เห็นปฏิทินกรุ๊ป (อ่านอย่างเดียว · ด่าน RLS ฝั่งฐาน)
+     ⇒ ห้ามแก้รายวันตรงๆ (แก้วันแรก = ไซต์มีปฏิทินแถวเดียว วันหยุดกรุ๊ปหายหมด) — ต้องกด "เริ่มปฏิทินของไซต์" ก่อน (คัดลอกทั้งชุด)
+     อ่านแหล่งไม่ได้ = ล็อกแก้ (fail-closed) · ระบบเดิม (ไม่ใช่ IS_GROUP) = พฤติกรรมเดิม · 📄 inet/migrations/group/20261217a */
+  const [calSrc, setCalSrc] = useState(null);   // { own, template_name, is_template } | { err }
+  const [adopting, setAdopting] = useState(false);
+  const loadSrc = async () => {
+    if (!IS_GROUP) return;
+    const { data, error } = await supabase.rpc('grp_calendar_source');
+    setCalSrc(error || !data ? { err: error?.message || tr('ไม่มีข้อมูล') } : data);
+  };
+  useEffect(() => { loadSrc(); }, []);
+  const siteCalLocked = IS_GROUP && calSrc?.own !== true;
+  const canEdit = can('company_calendar', 'edit', role) && !siteCalLocked;
+  const canAdopt = IS_GROUP && can('company_calendar', 'edit', role) && calSrc && !calSrc.err && calSrc.own === false;
+  const adopt = async () => {
+    const msg = `${tr('คัดลอกปฏิทินกรุ๊ป')} (${calSrc.template_name || '—'}) ${tr('มาเป็นปฏิทินของไซต์นี้ทั้งชุด')}\n${tr('หลังจากนี้ไซต์นี้แก้วันหยุดของตัวเองได้ · ปฏิทินกรุ๊ปที่แก้ทีหลังจะไม่ตามมาอัตโนมัติ')}`;
+    if (!await askConfirm(msg)) return;
+    setAdopting(true);
+    const res = await supabase.rpc('grp_calendar_adopt');
+    setAdopting(false);
+    if (!checkWrite(res, tr('เริ่มปฏิทินของไซต์'))) return;
+    toast.success(`${tr('คัดลอกแล้ว')} ${res.data?.copied ?? 0} ${tr('วัน')}`);
+    await loadSrc();
+    await fetchYear();
+  };
 
   const [year, setYear] = useState(new Date().getFullYear());
   const [calendar, setCalendar] = useState({}); // work_date -> day_type (saved)
@@ -132,6 +160,18 @@ export default function CompanyCalendar() {
           <button className="ctl-btn" onClick={() => setYear(y => y + 1)} style={navBtnSt}>›</button>
         </>} />
 
+      {IS_GROUP && calSrc && (
+        calSrc.err
+          ? <NoticeBar tone="bad" style={{ marginBottom: 12 }}>{tr('อ่านแหล่งปฏิทินไม่ได้ — ล็อกการแก้ไว้ก่อน')}: {calSrc.err}</NoticeBar>
+          : calSrc.own === false
+            ? <NoticeBar tone="info" icon="🏢" style={{ marginBottom: 12 }}
+                action={canAdopt && !adopting ? { label: 'เริ่มปฏิทินของไซต์', onClick: adopt, title: tr('คัดลอกปฏิทินกรุ๊ปมาเป็นของไซต์ แล้วแก้ได้') } : null}>
+                {tr('ไซต์นี้ยังไม่มีปฏิทินของตัวเอง — ใช้ปฏิทินกรุ๊ป')} ({calSrc.template_name || '—'}) {tr('ทุกจอ (วันทำงาน · OT · แผน) อ่านชุดนี้')}
+              </NoticeBar>
+            : calSrc.is_template
+              ? <NoticeBar tone="info" icon="🏢" style={{ marginBottom: 12 }}>{tr('ปฏิทินนี้เป็นปฏิทินกรุ๊ป — ไซต์ที่ยังไม่มีปฏิทินของตัวเองเห็นชุดนี้')}</NoticeBar>
+              : null
+      )}
       {/* Legend / summary */}
       <div style={{ display: 'flex', gap: 14, marginBottom: 18, flexWrap: 'wrap', alignItems: 'center' }}>
         {DAY_TYPES.map(t => (
@@ -182,7 +222,7 @@ export default function CompanyCalendar() {
 
       {canEdit && (
         <InfoMore size={11} style={{ marginBottom: 14 }} id="cal_help"
-          lead={<>{tr('💡 คลิกตัวเลขวันที่เพื่อสลับสถานะ —')} <b>{tr("ยังไม่บันทึกจนกว่าจะกด \"บันทึก")}"</b></>}>
+          lead={<>{<><Icon glyph="💡" size="1em" /> {tr('คลิกตัวเลขวันที่เพื่อสลับสถานะ —')}</>} <b>{tr("ยังไม่บันทึกจนกว่าจะกด \"บันทึก")}"</b></>}>
           {tr("ลำดับที่สลับ: วันทำงาน → OT×1.5 → OT×2 → หยุดจ่าย 75% → วันทำงาน")}
           <br /><b>{tr('หยุดจ่าย 75% (ม.75)')}</b> = {tr("หยุดชั่วคราวเหตุลูกค้าลด order — หยุดได้ค่าจ้าง 75% · มาทำงาน = ค่าแรงปกติ (ไม่ใช่ OT วันหยุด")})
         </InfoMore>

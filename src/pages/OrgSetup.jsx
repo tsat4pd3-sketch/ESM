@@ -34,6 +34,9 @@ import Modal from '../components/Modal';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';
+import BusyButton from '../components/BusyButton';
 /* 🔴 ชั้นไหนมีพาเนล/ปุ่มเพิ่มบนจอ ต้องมีป้ายครบทุกชั้น — ขาดตัวไหน หัวโมดัลขึ้น "เพิ่ม undefined"
    (เกิดจริง 05/10 ตอนเพิ่มชั้นทีมแล้วลืมเติมที่นี่ · มีด่าน regressionGuards) */
 const KIND_LABEL = { section: 'Section / ส่วน', department: 'Department / แผนก', line: 'Group / กลุ่ม', team: 'Team / ทีม' };
@@ -56,6 +59,9 @@ export default function OrgSetup() {
   const [nodes, setNodes] = useState([]);
   const [lines, setLines] = useState([]);
   const [loading, setLoading] = useState(true);
+  /* 🕳️ 15/12 อ่านผัง/ทะเบียนไลน์/ผู้เซ็นไม่ได้ = อ่านไม่ได้ ไม่ใช่ "ยังไม่มี Section" (UI §6.55)
+     เดิมกลืน error ⇒ จอบอกผังว่าง แล้วคนกดเพิ่มโหนดซ้ำ/ตรวจ CC ซ้ำกับลิสต์ว่าง ⇒ fail-closed ทั้งหน้า */
+  const [loadErr, setLoadErr] = useState(null);
   const [selSection, setSelSection] = useState(null);
   const [selDept, setSelDept] = useState(null);
   const [selLine, setSelLine] = useState(null);   // กลุ่มที่เลือก → ไล่ลงชั้น "ทีม"
@@ -80,7 +86,7 @@ export default function OrgSetup() {
 
   const fetchAll = async () => {
     setLoading(true);
-    const [{ data: orgData }, lineDataRes, { data: signerRows }] = await Promise.all([
+    const [{ data: orgData, error: orgErr }, lineDataRes, { data: signerRows, error: signerErr }] = await Promise.all([
       supabase.from('org_nodes').select('*').order('sort_order'),
       loadLinesRes(),
       supabase.from('section_signers').select('*'),
@@ -93,6 +99,7 @@ export default function OrgSetup() {
     setPlSecSet(new Set((lineData || []).map(l => l.section).filter(Boolean)));
     const sm = {}; (signerRows || []).forEach(r => { sm[r.section] = r; });
     setSignersMap(sm);
+    setLoadErr(orgErr || lineDataRes?.error || signerErr || null);
     setLoading(false);
   };
 
@@ -400,6 +407,8 @@ export default function OrgSetup() {
 
       {loading ? (
         <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
+      ) : loadErr ? (
+        <EmptyState kind="error" error={loadErr} onRetry={fetchAll} />
       ) : tab === 'tree' ? (
         <OrgTreeView nodes={nodes} scopeCtx={scopeCtx} canEdit={isAdmin || canOwn} onChanged={fetchAll} />
       ) : tab === 'companies' ? (
@@ -409,7 +418,7 @@ export default function OrgSetup() {
         <>
           <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
                         background: 'var(--bg3-surf)', fontSize: 12, color: 'var(--text2)', lineHeight: 1.7 }}>
-            🏢 <b>{tr('ทะเบียนบริษัทในกลุ่ม TSG ตาม template Com Code')}</b> — SPG → {tr('บริษัท')} (SAP 4 {tr('หลัก')} / SAP B1 3 {tr('หลัก')})
+            <Icon glyph="🏢" size="1em" /> <b>{tr('ทะเบียนบริษัทในกลุ่ม TSG ตาม template Com Code')}</b> — SPG → {tr('บริษัท')} (SAP 4 {tr('หลัก')} / SAP B1 3 {tr('หลัก')})
             <div style={{ color: 'var(--muted)' }}>
               {tr('รหัสพนักงาน 7 หลัก =')} <b>Com Code 3 {tr('หลัก')}</b> + running 4 {tr('หลัก')} ({tr('เช่น')} <code>1100161</code> = TSA <code>110</code> + 0161)
               · {tr('ชื่อย่อ (code) ต้องตรงกับช่อง company ในทะเบียน Cost Center · รหัส SAP ต้องตรงกับ code ของโหนดบริษัทในผัง')}
@@ -438,7 +447,7 @@ export default function OrgSetup() {
         <>
           <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
                         background: 'var(--bg3-surf)', fontSize: 12, color: 'var(--text2)', lineHeight: 1.7 }}>
-            👥 <b>{tr('ทีม A/B/C ใช้สำหรับจัดกะการทำงาน — ไม่ใช่ชั้นในผังองค์กร')}</b> {tr("จึงไม่ปรากฏในมุมมองผังและใบ")} export
+            <Icon glyph="👥" size="1em" /> <b>{tr('ทีม A/B/C ใช้สำหรับจัดกะการทำงาน — ไม่ใช่ชั้นในผังองค์กร')}</b> {tr("จึงไม่ปรากฏในมุมมองผังและใบ")} export
             <div style={{ color: 'var(--muted)' }}>
               {tr("ค่าที่บันทึกคือช่อง")} <b>Code</b> {tr('(เช่น')} <code>A</code>) {tr("ซึ่งตรงกับ")} <code>employees.team</code> ·
               {tr("ตารางกะใช้ที่")} <b>{tr('ตารางกะการทำงาน')}</b> ({'/shift-organize'})
@@ -470,7 +479,7 @@ export default function OrgSetup() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('TEAM / ทีม (')}{currentTeams.length})</strong>
                 {canAddTeamHere(selLine) && (
-                  <button className="tbtn" onClick={() => selLine && openCreate('team', selLine)} disabled={!selLine} style={addBtnSt}>➕</button>
+                  <button className="tbtn" onClick={() => selLine && openCreate('team', selLine)} disabled={!selLine} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
                 )}
               </div>
               {!selLine ? <Empty text={tr("เลือกกลุ่มก่อน")} /> : currentTeams.map(t => (
@@ -489,7 +498,7 @@ export default function OrgSetup() {
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('SECTION / ส่วน (')}{sections.length})</strong>
-              {isAdmin && <button className="tbtn" onClick={() => openCreate('section', soloPlantId)} style={addBtnSt}>➕</button>}
+              {isAdmin && <button className="tbtn" onClick={() => openCreate('section', soloPlantId)} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>}
             </div>
             <div style={{ maxHeight: 'calc(100vh - 280px)', overflowY: 'auto' }}>
             {sections.map(s => (
@@ -517,7 +526,7 @@ export default function OrgSetup() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('DEPARTMENT / แผนก (')}{currentDepts.length})</strong>
               {(selSection === ORPHAN ? isAdmin : canAddDeptHere(selSection)) && (
-                <button className="tbtn" onClick={() => selSection && openCreate('department', selSection === ORPHAN ? null : selSection)} disabled={!selSection} style={addBtnSt}>➕</button>
+                <button className="tbtn" onClick={() => selSection && openCreate('department', selSection === ORPHAN ? null : selSection)} disabled={!selSection} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
               )}
             </div>
             {!selSection ? <Empty text={tr("เลือก Section ก่อน")} /> : currentDepts.map(d => (
@@ -538,7 +547,7 @@ export default function OrgSetup() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('GROUP / กลุ่ม (')}{currentLines.length})</strong>
               {canAddLineHere(selDept) && (
-                <button className="tbtn" onClick={() => selDept && openCreate('line', selDept)} disabled={!selDept} style={addBtnSt}>➕</button>
+                <button className="tbtn" onClick={() => selDept && openCreate('line', selDept)} disabled={!selDept} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
               )}
             </div>
             {!selDept ? <Empty text={tr("เลือกแผนกก่อน")} /> : currentLines.map(l => (
@@ -564,12 +573,12 @@ export default function OrgSetup() {
             return (
               <div className="card" style={{ flexBasis: '100%', width: '100%', padding: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
-                  <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('✍️ ผู้เซ็น/อนุมัติใบค่าฝีมือ — ส่วน')} {node.name}{key ? ` (${key})` : ''}</strong>
+                  <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{<><Icon glyph="✍️" size="1em" /> {tr('ผู้เซ็น/อนุมัติใบค่าฝีมือ — ส่วน')}</>} {node.name}{key ? ` (${key})` : ''}</strong>
                   {sgEdit && (
-                    <button onClick={saveSigners} disabled={sgSaving || !key}
+                    <BusyButton bare onClick={saveSigners} busy={sgSaving} busyLabel={tr('กำลังบันทึก...')} disabled={!key}
                       style={{ padding: '7px 18px', background: sgSaving || !key ? 'var(--muted)' : 'var(--accent)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: sgSaving || !key ? 'default' : 'pointer' }}>
-                      {sgSaving ? tr('กำลังบันทึก...') : tr('บันทึก')}
-                    </button>
+                      {tr('บันทึก')}
+                    </BusyButton>
                   )}
                 </div>
                 {/* ซ่อนปุ่มได้ ห้ามซ่อนเหตุผล — §6.9 */}
@@ -604,12 +613,12 @@ export default function OrgSetup() {
       )}
 
       {modal && (
-        <Modal title={modal.editing ? `✏️ ${tr("แก้ไข")} ${KIND_LABEL[modal.kind]}` : `➕ ${tr("เพิ่ม")} ${KIND_LABEL[modal.kind]}`}
+        <Modal title={modal.editing ? `${tr("แก้ไข")} ${KIND_LABEL[modal.kind]}` : `${tr("เพิ่ม")} ${KIND_LABEL[modal.kind]}`}
           width={420} busy={saving} onClose={() => setModal(null)}
           footer={<>
-                <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
-                  {saving ? tr('กำลังบันทึก...') : tr('บันทึก')}
-                </button>
+                <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
+                  {tr('บันทึก')}
+                </BusyButton>
                 <button type="button" className="pg-btn sm" onClick={() => setModal(null)} style={{ flex: 1 }}>
                   {tr('ยกเลิก')}
                 </button>
@@ -688,7 +697,7 @@ export default function OrgSetup() {
                   <select value={formDivision} disabled={!canDivisions}
                     onChange={e => setFormDivision(e.target.value)}>
                     <option value="">{tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —')}</option>
-                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{d.icon} {tr(d.label)}</option>)}
+                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{tr(d.label)}</option>)}
                   </select>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                     {tr("ใช้แยก “สกิลของฝ่ายไหน” — ติดที่ตัวบนสุดพอ ตัวลูกตกทอดเอง")}
@@ -734,7 +743,7 @@ function RowActions({ node, onEdit, onToggle, onDelete }) {
   // ปุ่มกล่อง 30×30 ชุดเดียวกัน (IconButton) — เดิมเป็นอีโมจิเปล่า 13px ถังขยะเล็กจนดูไม่ออก (user 06/10)
   return (
     <div style={{ display: 'flex', gap: 4, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
-      <IconButton onClick={() => onEdit(node)} title={`${tr("แก้ไข")} ${node.name}`}>✏️</IconButton>
+      <IconButton onClick={() => onEdit(node)} title={`${tr("แก้ไข")} ${node.name}`}><Icon glyph="✏️" size="1em" /></IconButton>
       <IconButton onClick={() => onToggle(node)} title={node.is_active ? tr('ปิดใช้งาน') : tr('เปิดใช้งาน')}>{node.is_active ? '🟢' : '⚪'}</IconButton>
       <DeleteButton onClick={() => onDelete(node)} title={`${tr("ลบ")} ${node.name}`} />
     </div>
@@ -776,7 +785,7 @@ function DivBadge({ node, nodes }) {
         border: `1px solid ${(m?.color || 'var(--border)')}${own ? '' : '55'}`,
         color: m?.color || 'var(--muted)', opacity: own ? 1 : 0.6,
       }}>
-      {m?.icon} {tr(m?.label) || eff}{own ? '' : tr(" (ตกทอด)")}
+      <Icon glyph={m?.icon} size="1em" /> {tr(m?.label) || eff}{own ? '' : tr(" (ตกทอด)")}
     </span>
   );
 }
@@ -786,13 +795,14 @@ function LaborBadge({ type }) {
   const m = laborMeta(type);
   return (
     <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 'var(--r-xs)', background: `${tint(m.color, 'dim')}`, color: m.color, border: `1px solid ${tint(m.color, 'line')}`, fontWeight: 600, whiteSpace: 'nowrap' }}>
-      {m.icon}{tr(m.short)}
+      <Icon glyph={m.icon} size="1em" />{tr(m.short)}
     </span>
   );
 }
 
+/* ลิสต์ว่างจริง/ยังไม่ได้เลือก — อ่านไม่ได้ถูกดักทั้งหน้าที่ `loadErr` แล้ว (ของกลาง <EmptyState> · UI §6.55) */
 function Empty({ text }) {
-  return <div style={{ padding: 16, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{text}</div>;
+  return <EmptyState kind="none" noneText={text} />;
 }
 
 const addBtnSt = { padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border2)', background: 'var(--bg3)', cursor: 'pointer', fontSize: 13 };

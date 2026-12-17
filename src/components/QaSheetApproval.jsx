@@ -17,6 +17,8 @@ import { createNotification } from '../lib/pmNotify';
 import { toneVar, toneDim, toneLine } from '../utils/statusTone';
 import { QA_APPROVAL, QA_REJECT_MIN, qaApprovalState, qaApproveVerdict, qaApproveText, qaApproveAssumedText, qaRejectReasonValid } from '../utils/qaApproval';
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const fmtAt = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '');
 export const sheetLabel = (s) => `${s.part_no || '—'} · ${s.work_date} ${s.shift === 'day' ? tr('กะเช้า') : tr('กะดึก')} ${tr("รอบ")} ${s.round_no}`;
@@ -97,7 +99,7 @@ export default function QaSheetApproval({ sheet, onChanged }) {
   return (
     <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: toneDim(meta.tone), border: `1px solid ${toneLine(meta.tone)}`,
       display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-      <b style={{ color: toneVar(meta.tone), fontSize: 13 }}>✍️ {tr(meta.label)}</b>
+      <b style={{ color: toneVar(meta.tone), fontSize: 13 }}><Icon glyph="✍️" size="1em" /> {tr(meta.label)}</b>
       {state !== 'pending' && (
         <span style={{ fontSize: 12.5, color: 'var(--text2)' }}>
           {sheet.approved_by_name || '—'} · {fmtAt(sheet.approved_at)}
@@ -109,8 +111,8 @@ export default function QaSheetApproval({ sheet, onChanged }) {
       {assumedTxt && <span style={{ fontSize: 12, color: 'var(--amber)' }}>{tr(assumedTxt)}</span>}
       {state === 'pending' && verdict.ok && (
         <span style={{ display: 'flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' }}>
-          {!rejecting && <button type="button" className="tbtn" disabled={busy} onClick={approve}
-            style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800, color: 'var(--green)', borderColor: 'var(--green-line)' }}>{tr('✓ อนุมัติ')}</button>}
+          {!rejecting && <BusyButton bare type="button" className="tbtn" disabled={busy} onClick={approve}
+            style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800, color: 'var(--green)', borderColor: 'var(--green-line)' }}>{tr('✓ อนุมัติ')}</BusyButton>}
           {!rejecting && <button type="button" className="tbtn" disabled={busy} onClick={() => setRejecting(true)}
             style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 700, color: 'var(--red)', borderColor: 'var(--red-line)' }}>{tr('↩ ตีกลับ')}</button>}
         </span>
@@ -120,8 +122,8 @@ export default function QaSheetApproval({ sheet, onChanged }) {
           <input id="qa-reject-reason" value={reason} onChange={e => setReason(e.target.value)} autoFocus
             placeholder={tr(`เหตุผลที่ตีกลับ (อย่างน้อย ${QA_REJECT_MIN} ตัวอักษร)`)}
             style={{ flex: 1, minWidth: 200, padding: '7px 10px', borderRadius: 8, fontSize: 13, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)' }} />
-          <button type="button" className="tbtn" disabled={busy || !qaRejectReasonValid(reason)} onClick={reject}
-            style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800, color: 'var(--red)', borderColor: 'var(--red-line)' }}>{tr('ยืนยันตีกลับ')}</button>
+          <BusyButton bare type="button" className="tbtn" disabled={busy || !qaRejectReasonValid(reason)} onClick={reject}
+            style={{ padding: '6px 14px', fontSize: 12.5, fontWeight: 800, color: 'var(--red)', borderColor: 'var(--red-line)' }}>{tr('ยืนยันตีกลับ')}</BusyButton>
           <button type="button" className="tbtn" disabled={busy} onClick={() => { setRejecting(false); setReason(''); }}
             style={{ padding: '6px 12px', fontSize: 12.5 }}>{tr('ยกเลิก')}</button>
         </div>
@@ -160,7 +162,7 @@ export function QaApprovalPendingBar({ scopedLineNames, onOpen, reloadKey }) {
     <div style={{ margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: toneDim('warn'), border: `1px solid ${toneLine('warn')}` }}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
         style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: toneVar('warn'), fontWeight: 800, fontSize: 13 }}>
-        ✍️ {tr('ใบตรวจรอหัวหน้า QA อนุมัติ')} {rows.length}{rows.length >= PENDING_CAP ? '+' : ''} {tr('ใบ')} {open ? '▴' : '▾'}
+        <Icon glyph="✍️" size="1em" /> {tr('ใบตรวจรอหัวหน้า QA อนุมัติ')} {rows.length}{rows.length >= PENDING_CAP ? '+' : ''} {tr('ใบ')} {open ? '▴' : '▾'}
       </button>
       {rows.length >= PENDING_CAP && <span style={{ fontSize: 12, color: 'var(--text2)', marginLeft: 8 }}>{tr(`แสดง ${PENDING_CAP} ใบล่าสุด`)}</span>}
       {open && (

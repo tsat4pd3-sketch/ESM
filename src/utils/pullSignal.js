@@ -502,7 +502,7 @@ export function parsePullFile(matrix, profile, rounds = null, { now = new Date()
         + `ระบบเลือกแบบ ${tsFmt === 'DMY' ? 'วัน/เดือน/ปี' : 'เดือน/วัน/ปี'} เพราะใกล้เวลาปัจจุบันที่สุด — **ตรวจวันงาน/รอบส่งก่อนกดยืนยัน**`);
     }
   } else if (det.order && p.ts_format && det.order !== p.ts_format) {
-    warnings.push(`ℹ️ ไฟล์นี้เรียงวันที่แบบ ${det.order === 'DMY' ? 'วัน/เดือน/ปี' : 'เดือน/วัน/ปี'} (ต่างจากที่ตั้งไว้ในโปรไฟล์ ${p.ts_format}) — ระบบใช้ตามไฟล์ ไม่ใช่ตามค่าที่ตั้ง`);
+    warnings.push(`ไฟล์นี้เรียงวันที่แบบ ${det.order === 'DMY' ? 'วัน/เดือน/ปี' : 'เดือน/วัน/ปี'} (ต่างจากที่ตั้งไว้ในโปรไฟล์ ${p.ts_format}) — ระบบใช้ตามไฟล์ ไม่ใช่ตามค่าที่ตั้ง`);
   }
 
   let windowStart = parseTs(meta.window_start, tsFmt);
@@ -525,7 +525,7 @@ export function parsePullFile(matrix, profile, rounds = null, { now = new Date()
       tsFmt = alt;
       windowStart = parseTs(meta.window_start, alt);
       windowEnd = altEnd;
-      warnings.push(`ℹ️ วันที่ในไฟล์อ่านแบบเดิมแล้วตกอยู่หลังเวลาที่ออกไฟล์ (${dateStr(ref)} ${timeStr(ref)}) — ระบบสลับเป็น ${alt === 'DMY' ? 'วัน/เดือน/ปี' : 'เดือน/วัน/ปี'} ให้ (ช่วงที่ดึงเป็นอนาคตไม่ได้)`);
+      warnings.push(`วันที่ในไฟล์อ่านแบบเดิมแล้วตกอยู่หลังเวลาที่ออกไฟล์ (${dateStr(ref)} ${timeStr(ref)}) — ระบบสลับเป็น ${alt === 'DMY' ? 'วัน/เดือน/ปี' : 'เดือน/วัน/ปี'} ให้ (ช่วงที่ดึงเป็นอนาคตไม่ได้)`);
     }
   }
 
@@ -605,7 +605,7 @@ export function parsePullFile(matrix, profile, rounds = null, { now = new Date()
   if (rounds && windowEnd) {
     patternOptions = pullRoundOptions(rounds, { shipTo: shipTos[0], dock, windowStart, windowEnd });
     if (patternOptions.length) slot = shipSlotOf(windowEnd, p.lead_min, patternOptions[0].round);
-    else warnings.push(`ไม่มีรอบรับของ ${shipTos[0] || '?'}${dock ? ` dock ${dock}` : ''} ช่วง ${windowStart ? timeStr(windowStart) : '?'}-${windowEnd ? timeStr(windowEnd) : '?'} ในทะเบียน — ใช้สูตร "ปลายช่วง +${p.lead_min ?? 60} นาที" เดาให้ ⚠️ ตรวจรอบก่อนยืนยัน แล้วไปเพิ่มแถวที่ ⚙️ Ship-to Config`);
+    else warnings.push(`ไม่มีรอบรับของ ${shipTos[0] || '?'}${dock ? ` dock ${dock}` : ''} ช่วง ${windowStart ? timeStr(windowStart) : '?'}-${windowEnd ? timeStr(windowEnd) : '?'} ในทะเบียน — ใช้สูตร "ปลายช่วง +${p.lead_min ?? 60} นาที" เดาให้ ⚠️ ตรวจรอบก่อนยืนยัน แล้วไปเพิ่มแถวที่ Ship-to Config`);
     if (patternOptions.length > 1) {
       warnings.push(`ช่วงนี้มีรอบรับ ${patternOptions.length} แบบ (${patternOptions.map(o => o.label).join(' / ')}) — ระบบเลือก "${patternOptions[0].label}" ให้ ⚠️ ถ้าวันนั้นเป็นวัน OT ต้องเปลี่ยนเอง`);
     }
@@ -624,7 +624,7 @@ export function parsePullFile(matrix, profile, rounds = null, { now = new Date()
   for (const [d, opts] of [[dock, patternOptions], ...Object.entries(dockSlots).map(([k, v]) => [k, v.patternOptions])]) {
     const r = opts?.[0]?.round;
     const gap = r ? roundGapMin(r) : null;
-    if (gap != null && gap > 8 * 60) warnings.push(`🔴 ตารางรอบรับ${d ? ` dock ${d}` : ''} ช่วง ${hhmm(r.period_start)}-${hhmm(r.period_end)} ตั้งให้รถมารับ ${hhmm(r.pickup_time)} = หลังปลายช่วง ${Math.round(gap / 60)} ชม. — น่าจะพิมพ์ผิด ตรวจที่ ⚙️ Ship-to Config ก่อนยืนยัน`);
+    if (gap != null && gap > 8 * 60) warnings.push(`🔴 ตารางรอบรับ${d ? ` dock ${d}` : ''} ช่วง ${hhmm(r.period_start)}-${hhmm(r.period_end)} ตั้งให้รถมารับ ${hhmm(r.pickup_time)} = หลังปลายช่วง ${Math.round(gap / 60)} ชม. — น่าจะพิมพ์ผิด ตรวจที่ Ship-to Config ก่อนยืนยัน`);
   }
 
   return { ok: rows.length > 0, error: rows.length ? undefined : 'ไม่พบแถวข้อมูลในไฟล์',

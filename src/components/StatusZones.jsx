@@ -1,5 +1,6 @@
 import { groupByZone, textOn } from '../utils/statusZones';
-import { partCardGrid, CardLayoutContext, PART_ROW_COLS, PART_ROW_MIN_W } from './PartCard';
+import { CardLayoutContext, PART_ROW_COLS, PART_ROW_MIN_W } from './PartCard';
+import TvCardGrid from './TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ (ตัวหมุนหน้าเป็นของกริดแรกบนจอ · UI §6.31.1)
 
 import { tr } from '../utils/i18n';
 /* ═══ 🗂️ StatusZones — คิวการ์ดแบ่งโซนตามสถานะ (2026-10-02 · UI §6.23.1)
@@ -71,7 +72,7 @@ export default function StatusZones({ rows, zones, statusOf, renderCard, emptyTe
           <div style={{ padding: 12 }}>
             {z.rows.length === 0
               ? <div style={{ fontSize: 12.5, color: 'var(--muted)', padding: '4px 2px' }}>{emptyText}</div>
-              : <div style={partCardGrid()}>{z.rows.map(renderCard)}</div>}
+              : <TvCardGrid dataKey={`${z.key}|${z.rows.length}`}>{z.rows.map(renderCard)}</TvCardGrid>}
           </div>
         </section>
       ))}

@@ -17,6 +17,7 @@ import { BUCKET } from './labels.js';
 import KaizenSheet from './KaizenSheet';
 import { EVAL_METHODS, INELIGIBLE, MAN_HOUR_RATE, SCORE_CRITERIA, checkCheck, checkReview, gradeOf, scoreTotal } from './kaizen.js';
 import { notifyKaizenChecked, notifyKaizenResult } from './kaizenNotify.js';
+import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -24,12 +25,12 @@ const numOrNull = (v) => (v === '' || v == null ? null : Number(v));
 const CHECK_DECISIONS = [
   { value: 'checked', label: '✅ เข้าหลักเกณฑ์ — ส่ง ผจก.ประเมิน', color: 'var(--green)' },
   { value: 'rejected', label: '❌ ไม่เข้าหลักเกณฑ์', color: 'var(--red)' },
-  { value: 'returned', label: '↩️ ส่งกลับให้แก้ไข', color: 'var(--blue)' },
+  { value: 'returned', label: 'ส่งกลับให้แก้ไข', color: 'var(--blue)' },
 ];
 const DECISIONS = [
   { value: 'approved', label: '✅ เข้าหลักเกณฑ์ — อนุมัติ', color: 'var(--green)' },
   { value: 'rejected', label: '❌ ไม่เข้าหลักเกณฑ์', color: 'var(--red)' },
-  { value: 'returned', label: '↩️ ส่งกลับให้แก้ไข', color: 'var(--blue)' },
+  { value: 'returned', label: 'ส่งกลับให้แก้ไข', color: 'var(--blue)' },
 ];
 
 /** stage 'check' = หัวหน้างานตรวจ (ด้านหลัง ส่วนบน) · 'eval' = ผจก.ต้นสังกัดประเมิน
@@ -100,10 +101,10 @@ export default function ReviewModal({ k, stage = 'eval', onClose, onSaved }) {
   };
 
   return (
-    <Modal title={isCheck ? `🔎 ${tr('ตรวจ Kaizen (หัวหน้างาน)')}` : `✅ ${tr('ประเมิน Kaizen (ผจก.ต้นสังกัด)')}`} width={900} busy={busy} onClose={onClose}
+    <Modal title={isCheck ? `${tr('ตรวจ Kaizen (หัวหน้างาน)')}` : `✅ ${tr('ประเมิน Kaizen (ผจก.ต้นสังกัด)')}`} width={900} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
-          <button className="pg-btn" onClick={save} disabled={busy || !rv.decision} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr(isCheck ? 'บันทึกผลตรวจ' : 'บันทึกผลประเมิน')}</button>
+          <BusyButton bare className="pg-btn" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={!rv.decision} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr(isCheck ? 'บันทึกผลตรวจ' : 'บันทึกผลประเมิน')}</BusyButton>
       </>}>
         <KaizenSheet k={k} urls={urls} />
         <div style={{ borderTop: '1px solid var(--border)', marginTop: 14, paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>

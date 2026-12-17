@@ -27,9 +27,12 @@ import { cachedMaster } from '../utils/masterCache';
 import { assessFmeReadiness } from '../utils/qaFmeReadiness';
 import QaFmeBoard from './QaFmeBoard';
 import QaFmePartRules from './QaFmePartRules';
+import SiteConfigNote from './SiteConfigNote';
+import { saveSiteConfig } from '../utils/siteConfig';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { getWorkDate, getCurrentShift } from '../utils/workDate';
+import Icon from './Icon';
 const STAGE_META = {
   first:  { label: 'ชิ้นแรก',      icon: '1️⃣', color: 'var(--amber)' },
   middle: { label: 'ระหว่างผลิต',  icon: '2️⃣', color: 'var(--blue)' },
@@ -57,6 +60,7 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
   const [cfg, setCfg] = useState(null);
   const [missing, setMissing] = useState(false);   // ยังไม่ apply migration
   const [showCfg, setShowCfg] = useState(false);
+  const [cfgVer, setCfgVer] = useState(0);   // 🏢 ระบบกรุ๊ป: bump หลังบันทึก ⇒ ป้าย "ค่ามาจากไหน" อ่านใหม่
   const [busy, setBusy] = useState(false);
   const [showStale, setShowStale] = useState(false);
   /* preflight ก่อนเปิดสวิตช์ (2026-09-03): null = ยังไม่ได้ตรวจ · { canEnable, checks, at }
@@ -142,10 +146,13 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
       }
     }
     setBusy(true);
-    const { error } = await supabase.from('qa_fme_config').update(patch).eq('id', 1);
+    // 🏢 ระบบกรุ๊ป: ค่าของไซต์ตัวเอง (siteConfig.js) · ระบบเดิม = update เดิมเป๊ะ
+    const { data: saved, error } = await saveSiteConfig(supabase, 'qa_fme_config', 1, patch,
+      () => supabase.from('qa_fme_config').update(patch).eq('id', 1));
     setBusy(false);
     if (error) { toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
-    setCfg(c => ({ ...c, ...patch }));
+    setCfg(c => ({ ...c, ...patch, ...(saved?.[0] || {}) }));
+    setCfgVer(v => v + 1);
     toast.success(tr("บันทึกแล้ว"));
   };
 
@@ -208,10 +215,10 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
       {disabled && (
         <Box tone="warn">
           {tr("ระบบเรียกตรวจ")} <b>{tr('ปิดอยู่')}</b> — {tr("ยังไม่มีการแจ้งเข้าห้อง Telegram และไม่มีการสร้างคิว")}
-          {canManage ? tr(" · กด ⚙️ ตั้งค่าการเรียกตรวจ เพื่อเปิด") : tr(" · ให้หัวหน้า QA เปิดที่ ⚙️ ตั้งค่าการเรียกตรวจ")}
+          {canManage ? tr(" · กด ตั้งค่าการเรียกตรวจ เพื่อเปิด") : tr(" · ให้หัวหน้า QA เปิดที่ ตั้งค่าการเรียกตรวจ")}
           {readiness && !readiness.canEnable && (
             <span style={{ color: 'var(--red)' }}>
-              {' '}· <b>{tr('ยังเปิดไม่ได้')}</b> {tr('— ติด')} {readiness.checks.filter(c => c.hard && c.ok !== true).length} {tr("ข้อ (ดูรายการในแผง")} ⚙️)
+              {' '}· <b>{tr('ยังเปิดไม่ได้')}</b> {tr('— ติด')} {readiness.checks.filter(c => c.hard && c.ok !== true).length} {tr("ข้อ (ดูรายการในแผง")} <Icon glyph="⚙️" size="1em" />)
             </span>
           )}
         </Box>
@@ -219,6 +226,7 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
 
       {showCfg && cfg && canManage && (
         <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 11, margin: '9px 0' }}>
+          <SiteConfigNote client={supabase} table="qa_fme_config" id={1} version={cfgVer} onReset={load} style={{ marginBottom: 9 }} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, marginBottom: 9,
             opacity: !cfg.is_enabled && readiness && !readiness.canEnable ? 0.6 : 1 }}>
             <input type="checkbox" checked={!!cfg.is_enabled}
@@ -281,7 +289,7 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
             )}
             {String(cfg.mid_mode ?? 'lot') === 'lot' && (
               <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 7, lineHeight: 1.7 }}>
-                {tr("คาบตรวจคิดจาก")} <b>{tr('lot size ของพาร์ทเอง')}</b> ({tr("ตั้งที่ Product Master → 🎴 Kanban Std) × ตัวคูณข้างบน — ลอทใหญ่ผลิตทั้งวันจะถูกเรียกหลายครั้ง · ลอทสั้นที่ผลิตไม่ถึง 1 ล็อตจะไม่ถูกเรียกเลย")}
+                {tr("คาบตรวจคิดจาก")} <b>{tr('lot size ของพาร์ทเอง')}</b> ({tr("ตั้งที่ Product Master → Kanban Std) × ตัวคูณข้างบน — ลอทใหญ่ผลิตทั้งวันจะถูกเรียกหลายครั้ง · ลอทสั้นที่ผลิตไม่ถึง 1 ล็อตจะไม่ถูกเรียกเลย")}
                 <br /><b style={{ color: 'var(--amber)' }}>{tr('พาร์ทที่ยังไม่ตั้ง lot size จะไม่มีการตรวจ Middle')}</b> ({tr("ระบบไม่เดาให้) — First / End ยังทำงานตามปกติ")}
                 <br />{tr('พาร์ทที่ตั้ง lot size ไว้')} <b>{tr("เล็กกว่า \"คาบต่ำสุดที่ยอมรับ")}"</b> ({tr("เช่น ตั้งไว้ 1 ชิ้น) ถือว่ายังตั้งไม่ถูก — ระบบจะไม่ตั้ง Middle ให้ แล้วรายงานไว้ให้ไปแก้ที่")} Kanban Std
               </div>
@@ -319,7 +327,7 @@ export default function QaFmeQueue({ scopedLineNames, onOpen }) {
                 border: `1px solid ${isLate ? 'rgba(239,68,68,0.45)' : 'var(--border2)'}`,
                 borderLeft: `3px solid ${sm.color}`, borderRadius: 'var(--r-md)', padding: '7px 10px',
               }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: sm.color, whiteSpace: 'nowrap' }}>{sm.icon} {tr(sm.label)}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: sm.color, whiteSpace: 'nowrap' }}><Icon glyph={sm.icon} size="1em" /> {tr(sm.label)}</span>
                 {/* basis 220: จอแคบข้อความกินทั้งแถว ปุ่ม/เวลาตกบรรทัดใหม่ (เดิม flex:1 ถูกบีบจนคำละบรรทัด การ์ดสูง 500px+ วัดจริง 390px · 2026-09-07) */}
                 <span className="fme-txt" style={{ fontSize: 13, minWidth: 0, flex: '1 1 220px' }}>
                   <b>{o.line_name}</b> · {o.shift === 'night' ? tr("กะดึก") : tr("กะเช้า")} ·{' '}
@@ -377,14 +385,14 @@ function ReadinessList({ readiness, enabled, onRecheck }) {
           <span style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 700 }}>{tr('ระบบเปิดอยู่ทั้งที่ยังไม่พร้อม — QA อาจได้คิวที่เปิดใบไม่ได้')}</span>
         )}
         <span style={{ flex: 1 }} />
-        <button onClick={recheck} disabled={busy} style={btn('var(--bg3)', 'var(--text2)')}>{busy ? '…' : tr('🔄 ตรวจใหม่')}</button>
+        <button onClick={recheck} disabled={busy} style={btn('var(--bg3)', 'var(--text2)')}>{busy ? '…' : <><Icon glyph="🔄" size="1em" /> {tr('ตรวจใหม่')}</>}</button>
       </div>
       {readiness ? readiness.checks.map(c => {
         const icon = c.ok === true ? '✅' : c.ok === null ? '❔' : c.hard ? '❌' : '⚠️';
         const color = c.ok === true ? '#22c55e' : c.ok === null || c.hard ? '#ef4444' : '#f59e0b';
         return (
           <div key={c.key} style={{ display: 'flex', gap: 7, alignItems: 'baseline', fontSize: 12, lineHeight: 1.55, flexWrap: 'wrap' }}>
-            <span style={{ color, fontWeight: 700, whiteSpace: 'nowrap' }}>{icon} {tr(c.label)}</span>
+            <span style={{ color, fontWeight: 700, whiteSpace: 'nowrap' }}><Icon glyph={icon} size="1em" /> {tr(c.label)}</span>
             <span style={{ color: c.ok === true ? 'var(--muted)' : color }}>{c.detail}</span>
             {c.ok !== true && <span style={{ color: 'var(--muted)' }}>{tr('→ แก้ที่')} <b>{c.fixAt}</b></span>}
           </div>

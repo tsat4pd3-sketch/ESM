@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 const SRC = [
   { tbl: 'act05_kaizen', label: 'Kaizen', cols: 'id, reg_no, title, ref_code', name: (r) => r.title || '' },
@@ -51,7 +52,7 @@ export default function ActivityRefField({ value, onChange, ro = false, selfReg 
         {(v || mine) && !ready && <span style={{ color: 'var(--muted)' }}>{tr('กำลังค้นเลขอ้างอิง…')}</span>}
         {ready && got.err && <span style={{ color: 'var(--red)' }}>{tr('ค้นเลขอ้างอิงไม่ได้')}: {got.err}</span>}
         {ready && !got.err && v && !got.to.length && <span style={{ color: 'var(--amber)' }}>{tr('ยังไม่พบเลขนี้ใน Kaizen / QCC — บันทึกได้ (อาจออกเลขทีหลัง)')}</span>}
-        {ready && got.to.slice(0, MAX_CHIPS).map(r => <span key={r.key} style={chip}>🔗 {r.label} {r.reg || ''}{r.name ? ` · ${r.name}` : ''}</span>)}
+        {ready && got.to.slice(0, MAX_CHIPS).map(r => <span key={r.key} style={chip}><Icon glyph="🔗" size="1em" /> {r.label} {r.reg || ''}{r.name ? ` · ${r.name}` : ''}</span>)}
         {ready && got.to.length > MAX_CHIPS && <span style={{ color: 'var(--muted)' }}>+{got.to.length - MAX_CHIPS} {tr('รายการ')}</span>}
         {ready && got.from.slice(0, MAX_CHIPS).map(r => <span key={`f${r.key}`} style={chip}>↩ {tr('อ้างถึงใบนี้')}: {r.label} {r.reg || tr('(ยังไม่มีเลข)')}{r.name ? ` · ${r.name}` : ''}</span>)}
         {ready && got.from.length > MAX_CHIPS && <span style={{ color: 'var(--muted)' }}>+{got.from.length - MAX_CHIPS} {tr('รายการ')}</span>}

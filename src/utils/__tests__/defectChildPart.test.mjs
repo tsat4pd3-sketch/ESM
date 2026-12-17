@@ -90,8 +90,8 @@ test('option: ชั้น 1 / ชั้นลึก แยกกลุ่ม ·
   const opts = bomChildOptions(bomChildCandidates('10100817', ixOf()).rows);
   assert.equal(opts.length, 3);
   assert.equal(opts[0].label, '20067039');
-  assert.equal(opts[0].group, '🧩 พาร์ทลูกชั้น 1');
-  assert.equal(opts[2].group, '🔧 ชั้นลึก (ลูกของลูก)');
+  assert.equal(opts[0].group, 'พาร์ทลูกชั้น 1');
+  assert.equal(opts[2].group, 'ชั้นลึก (ลูกของลูก)');
   assert.match(opts[2].sub, /ชั้น 2 · ใต้ 20067039/);
   assert.match(opts[1].sub, /ใช้ 2 PC\/FG/);          // pcs → PC (uomLabel) · ห้ามยุบ KG
   assert.match(opts[2].sub, /ใช้ 0\.5 KG\/FG/);

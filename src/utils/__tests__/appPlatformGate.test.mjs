@@ -62,6 +62,17 @@ test('platform: DR ส่ง JWT ผู้ใช้ (accessToken) เฉพา�
     'accessToken ใน supabaseClient.js ต้องมีที่ drGroupAuth ที่เดียว');
 });
 
+test('platform: /notification-config บนกรุ๊ปไม่วาด/ไม่เรียกส่วน Telegram (11/12 · ฐาน INET ถอด set_bot_token แล้ว — 20261210f)', () => {
+  const s = read('src/pages/NotificationConfig.jsx');
+  assert.match(s, /const TG_ON = !IS_GROUP/, 'ตัวสลับส่วน Telegram ต้องมาจาก IS_GROUP');
+  // ตัวโหลด: ห้อง + สถานะ token ยิงเฉพาะ TG_ON
+  assert.match(s, /TG_ON \? supabase\.from\('telegram_channels'\)/);
+  assert.match(s, /TG_ON \? supabase\.rpc\('bot_token_status'\)/);
+  // ช่อง token + ส่วนห้อง ต้องอยู่ในกิ่ง TG_ON (ไม่งั้นบนกรุ๊ปเห็นปุ่มที่กดแล้ว error)
+  assert.match(s, /\{TG_ON && \(<>\s*<div[^>]*>Bot Token<\/div>/);
+  assert.match(s, /\{TG_ON && \(<>\s*<div[^>]*>\{tr\('ห้องแจ้งเตือน'\)\}/);
+});
+
 test('platform: SQL ของกรุ๊ปทุกไฟล์ต้องมีด่านชื่อฐาน INET — รันผิดฐาน (เช่น Supabase) ต้องหยุดเอง', () => {
   const dir = join(root, 'inet', 'migrations', 'group');
   if (!existsSync(dir)) return;

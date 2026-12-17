@@ -8,6 +8,8 @@ import CalcFormulaField from '../../components/inspect/CalcFormulaField';
 import { tr } from '../../utils/i18n';
 import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';   // 🛡️ 08/12
 import { S } from './shared';
+import Icon from '../../components/Icon';
+import { AXIS_XY, isXyCp } from '../../utils/cpReadings';   // 📏 15/12
 
 // ─── CheckpointCard ───────────────────────────────────────────────────────────
 export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onCpImage, isPinning, onPinToggle, onUnpin, hasImage, categories, allCategories, methods, calcOptions, calcIssues, isAm = false }) {
@@ -20,7 +22,7 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
     <PointCardShell label={label} pinned={cp.x_pos != null} isPinning={isPinning} canPin={hasImage}
       onPinToggle={onPinToggle} onUnpin={onUnpin} onDelete={onDelete}
       closeup={{ preview: cp._imgPreview, onPick: onCpImage, onClear: () => onChange({ _imgFile: null, _imgPreview: null, image_path: null }) }}
-      extra={isVar && (
+      extra={isVar && !isXyCp(cp) && (
         <button type="button" onClick={onDuplicate} title={tr('ทำสำเนาจุดนี้เป็นอีกแกน (X↔Y) — copy ชื่อ/tool ให้ กรอกแค่ spec')}
           style={{ padding: '3px 8px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--muted)' }}>
           {tr('⧉ อีกแกน')}
@@ -47,14 +49,14 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
           <label style={S.label}>{tr('วิธีการตรวจสอบ')}</label>
           <select value={cp.checking_method ?? ''} onChange={e => onChange({ checking_method: e.target.value || null })}>
             <option value="">{tr('— ไม่ระบุ —')}</option>
-            {(methods ?? []).map(m => <option key={m.code} value={m.code}>{m.icon} {tr(m.label)}</option>)}
+            {(methods ?? []).map(m => <option key={m.code} value={m.code}>{tr(m.label)}</option>)}
           </select>
         </div>
       </div>
       {/* 🛡️ Safety device (08/12 · utils/safetyDevice.js) — ทุกชนิดหัวข้อ ทั้งใบ AM/PM · ป้ายอย่างเดียว ไม่เปลี่ยนวิธีตรวจ */}
       <label title={tr(SAFETY_DEVICE_HINT)} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', marginBottom: 10, cursor: 'pointer' }}>
         <input type="checkbox" checked={isSafetyDevice(cp)} onChange={e => onChange({ is_safety_device: e.target.checked })} />
-        🛡 {SAFETY_DEVICE_LABEL} <span style={{ color: 'var(--muted)' }}>{tr('(หัวข้อนี้ตรวจอุปกรณ์ความปลอดภัย)')}</span>
+        <Icon glyph="🛡" size="1em" /> {SAFETY_DEVICE_LABEL} <span style={{ color: 'var(--muted)' }}>{tr('(หัวข้อนี้ตรวจอุปกรณ์ความปลอดภัย)')}</span>
       </label>
       {/* 📈 SPC อุปกรณ์ (26/11 · utils/equipSpc.js) — ข้อตัวเลขขึ้นกราฟอัตโนมัติ · ปิดได้สำหรับตัวนับ/ข้อที่ไม่ใช่ค่ากระบวนการ */}
       {(cp.type === 'variable' || cp.type === 'measure') && (
@@ -79,7 +81,7 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
             {AM_CHECKERS.map(k => (
               <button key={k} type="button" onClick={() => onChange({ am_checker: k })} style={S.freqBtn(amCheckerOf(cp) === k)}
                 title={k === 'tech' ? tr('ช่างของฝ่ายผลิตตรวจ — ไม่อยู่ในใบพนักงาน · บันทึกที่แท็บ "งานช่าง AM" (บัตรต้องเป็นช่าง)') : tr('พนักงานตรวจในใบ AM ปกติ')}>
-                {AM_CHECKER_META[k].icon} {tr(AM_CHECKER_META[k].label)}
+                <Icon glyph={AM_CHECKER_META[k].icon} size="1em" /> {tr(AM_CHECKER_META[k].label)}
               </button>
             ))}
           </div>
@@ -89,7 +91,7 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
       <div style={{ display: 'flex', gap: 6, marginBottom: (isVar || cp.type === 'measure') ? 10 : 0, flexWrap: 'wrap' }}>
         {['variable', 'measure', 'attribute', 'note'].map(t => {
           const colors = { variable: 'var(--blue)', measure: 'var(--green)', attribute: '#9b8de8', note: '#f59a3f' }
-          const lbl = { variable: '📏 Variable', measure: '📊 ค่าวัด', attribute: '✅ OK/NG', note: 'Note' }
+          const lbl = { variable: 'Variable', measure: 'ค่าวัด', attribute: '✅ OK/NG', note: 'Note' }
           return (
             <button key={t} onClick={() => onChange(t === 'variable' ? { type: t } : { type: t, calc: null })} style={S.typeBtn(cp.type === t, colors[t])}>{lbl[t]}</button>
           )
@@ -128,15 +130,18 @@ export function CheckpointCard({ cp, label, onChange, onDelete, onDuplicate, onC
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <span style={{ fontSize: 11, color: 'var(--muted)', marginRight: 4, textTransform: 'uppercase' }}>Axis</span>
-            {[null, 'X', 'Y'].map(a => (
-              <button key={String(a)} onClick={() => onChange({ axis: a })} style={{
+            {/* 📏 XY (15/12 · utils/cpReadings.js) = ข้อเดียววัด 2 แกน X,Y → ตัดสินที่ค่าเฉลี่ย (ไกด์กลม) · X/Y เดี่ยว = ป้ายแกนแบบเดิม */}
+            {[null, 'X', 'Y', AXIS_XY].map(a => (
+              <button key={String(a)} onClick={() => onChange({ axis: a })}
+                title={a === AXIS_XY ? tr('วัด 2 แกน X และ Y ในข้อเดียว แล้วตัดสินผ่าน/ไม่ผ่านที่ค่าเฉลี่ย') : undefined} style={{
                 padding: '3px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer',
                 border: `1.5px solid ${cp.axis === a ? 'var(--accent)' : 'var(--border)'}`,
                 background: cp.axis === a ? 'var(--accent-dim)' : 'var(--bg3)',
                 color: cp.axis === a ? 'var(--accent)' : 'var(--muted)',
-              }}>{a === null ? '—' : a}</button>
+              }}>{a === null ? '—' : a === AXIS_XY ? tr('X,Y เฉลี่ย') : a}</button>
             ))}
           </div>
+          {isXyCp(cp) && <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>{tr('ตอนตรวจกรอก 2 ช่อง X และ Y → ระบบเฉลี่ยแล้วเทียบ LSL/USL ให้')}</p>}
           <div className="mgrid" style={S.inputRow}>
             <div><label style={S.label}>Nominal</label><input type="number" value={cp.nominal} onChange={e => onChange({ nominal: e.target.value })} placeholder="0" /></div>
             <div><label style={S.label}>Unit</label><input value={cp.unit} onChange={e => onChange({ unit: e.target.value })} placeholder="mm" /></div>

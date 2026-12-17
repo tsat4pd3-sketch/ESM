@@ -17,6 +17,7 @@ import { tr } from '../../utils/i18n';
 import useLeanStudy from './useLeanStudy';
 import { TaktSection, StudySection, ProcSection, BalanceSection, YamazumiSection, DetailSection, StdWorkSection, SummarySection } from './LeanSections';
 import Activity from '../Activity';
+import Icon from '../../components/Icon';
 
 const VSM = lazy(() => import('../VSM'));
 const BODY = { takt: TaktSection, study: StudySection, proc: ProcSection, balance: BalanceSection, yamazumi: YamazumiSection, detail: DetailSection, stdwork: StdWorkSection, summary: SummarySection };
@@ -48,7 +49,7 @@ function LeanVsm({ tabs }) {
         {s.studyId && !s.list.some(r => r.id === s.studyId) && <option value={s.studyId}>{s.title || s.studyId}</option>}
       </select>
       {s.dirty && <span style={{ fontSize: 12, color: 'var(--amber)', fontWeight: 700 }}>● {tr('ยังไม่บันทึก')}</span>}
-      {!s.canEdit && <span style={{ fontSize: 12, color: 'var(--muted)' }}>🔒 {tr('ดูอย่างเดียว — สร้าง/แก้ต้องมีสิทธิ์ vsm:manage')}</span>}
+      {!s.canEdit && <span style={{ fontSize: 12, color: 'var(--muted)' }}><Icon glyph="🔒" size="1em" /> {tr('ดูอย่างเดียว — สร้าง/แก้ต้องมีสิทธิ์ vsm:manage')}</span>}
     </div>
   );
 
@@ -67,7 +68,7 @@ function LeanVsm({ tabs }) {
       ) : !s.studyId ? (
         <Msg>{s.list.length
           ? tr('เลือกงานศึกษาจากช่อง "งานศึกษา" ด้านบน')
-          : s.canEdit ? tr('ยังไม่มีงานศึกษา — กด ➕ งานศึกษาใหม่ (ขวาบน) แล้วเริ่มที่ Demand & Takt → จับเวลา')
+          : s.canEdit ? tr('ยังไม่มีงานศึกษา — กด งานศึกษาใหม่ (ขวาบน) แล้วเริ่มที่ Demand & Takt → จับเวลา')
             : tr('ยังไม่มีงานศึกษา (ผู้มีสิทธิ์ vsm:manage เป็นคนสร้าง)')}</Msg>
       ) : s.loadErr ? (
         <Msg tone="var(--red)">{s.loadErr}</Msg>

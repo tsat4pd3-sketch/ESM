@@ -41,8 +41,8 @@ test('ไลน์ลูกตกทอดจากไลน์แม่ แล�
   // 🏠 05/11 — กอง STORE จัดกลุ่มตาม "ที่จัดเก็บหลัก" ของพาร์ท (ไม่ใช่การผูกไลน์ STORE)
   assert.deepEqual(g.map(x => x.code), ['S401', 'P411', null], 'เรียงตาม sort_order · ไม่ผูก = ท้ายสุด');
   assert.equal(g[2].parts[0].mat_no, '20011111');
-  assert.equal(slocGroupTitle(g[2]), '🏬 ยังไม่ผูกพื้นที่ SAP / ยังไม่ตั้งที่จัดเก็บหลัก');
-  assert.equal(slocGroupTitle(g[1]), '🏬 P411 · Apron Assy');
+  assert.equal(slocGroupTitle(g[2]), 'ยังไม่ผูกพื้นที่ SAP / ยังไม่ตั้งที่จัดเก็บหลัก');
+  assert.equal(slocGroupTitle(g[1]), 'P411 · Apron Assy');
 });
 
 test('ทะเบียนว่าง (โหลดไม่ได้) = ทุกแถวไปกลุ่ม "ยังไม่ผูก" ห้ามหายจากจอ', () => {
@@ -66,13 +66,13 @@ test('ยอดติดลบ/ค่าพัง ต้องไม่กลา
   assert.equal(g[0].parts[0].lineQtys.length, 3);
 });
 
-test('🏠 กอง STORE: พาร์ทที่ยังไม่ตั้งที่จัดเก็บหลัก = กลุ่ม "ยังไม่ตั้ง" แม้ S401 ยังผูกชื่อ STORE ค้างอยู่ (ห้ามเดา)', () => {
+test('กอง STORE: พาร์ทที่ยังไม่ตั้งที่จัดเก็บหลัก = กลุ่ม "ยังไม่ตั้ง" แม้ S401 ยังผูกชื่อ STORE ค้างอยู่ (ห้ามเดา)', () => {
   const g = groupStockBySloc([{ line_name: 'STORE', mat_no: '50027079', qty_on_hand: 5 }], { slocs: SLOCS, lines: LINES, homeOf: new Map() });
   assert.deepEqual(g.map(x => x.code), [null]);
 });
 
 import { slocKindLabel } from '../slocStockView.js';
-test('🏬 kindFirst (16/11): สโตร์ → วัตถุดิบ → พื้นที่ผลิต → คลัง FG · ไม่ผูก = ท้ายสุด · ไม่ส่ง = เรียงเดิม', () => {
+test('kindFirst (16/11): สโตร์ → วัตถุดิบ → พื้นที่ผลิต → คลัง FG · ไม่ผูก = ท้ายสุด · ไม่ส่ง = เรียงเดิม', () => {
   const slocs = [
     { code: 'P401', name: 'ผลิต 1', kind: 'production', sort_order: 20, line_names: ['L1'] },
     { code: 'W401', name: 'WH', kind: 'warehouse', sort_order: 40, line_names: [] },
@@ -91,6 +91,6 @@ test('🏬 kindFirst (16/11): สโตร์ → วัตถุดิบ → �
   assert.deepEqual(g.map(x => x.code), ['S403', 'R402', 'P401', 'W401', null]);
   const g0 = groupStockBySloc(rows, { slocs, lines: [{ name: 'L1' }], homeOf });
   assert.deepEqual(g0.map(x => x.code), ['P401', 'W401', 'R402', 'S403', null]);
-  assert.equal(slocKindLabel('store_part', 'S403'), '🏬 สโตร์');
+  assert.equal(slocKindLabel('store_part', 'S403'), 'สโตร์');
   assert.equal(slocKindLabel('production', null), '⚠️ ยังไม่ผูกพื้นที่');
 });

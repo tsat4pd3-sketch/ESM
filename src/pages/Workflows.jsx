@@ -30,13 +30,15 @@ import WfDashboardTab from '../components/WfDashboardTab';
 import { DESIGN_TABS } from './WorkflowDesigner';
 import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 const TABS = [
-  { key: 'inbox', label: '📥 รอฉัน' },
-  { key: 'mine', label: '📄 ใบของฉัน' },
-  { key: 'new', label: '➕ เปิดใบใหม่' },
-  { key: 'grid', label: '📋 ใบตรวจแบบตาราง' },   // 01/12 ใบตารางที่ออกแบบเอง (เดิมมีจอเฉพาะ BBS)
-  { key: 'dash', label: '📊 แดชบอร์ด' },          // 04/12 ชิ้น ③ dashboard ลากวาง → components/WfDashboardTab.jsx
+  { key: 'inbox', label: 'รอฉัน' },
+  { key: 'mine', label: 'ใบของฉัน' },
+  { key: 'new', label: 'เปิดใบใหม่' },
+  { key: 'grid', label: 'ใบตรวจแบบตาราง' },   // 01/12 ใบตารางที่ออกแบบเอง (เดิมมีจอเฉพาะ BBS)
+  { key: 'dash', label: 'แดชบอร์ด' },          // 04/12 ชิ้น ③ dashboard ลากวาง → components/WfDashboardTab.jsx
 ];
 const fmt = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
 const ACTION_LABEL = { submit: 'ยื่นใบ', approve: 'อนุมัติ', reject: 'ตีกลับ', return: 'ส่งกลับให้แก้', resubmit: 'ส่งใหม่', cancel: 'ยกเลิก' };
@@ -165,7 +167,7 @@ export default function Workflows() {
             {tr('ยังไม่มีใบงานที่คุณเปิดได้')} — {tr('ใบงานต้องเผยแพร่แล้ว และ role ของคุณต้องถูกเลือกให้เปิดใบได้')}
           </div>}
           {autoOpened.length > 0 && <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
-            ℹ️ {tr('ใบที่ระบบเปิดให้เอง ไม่ต้องเปิดที่นี่')} ({autoOpened.map(d => d.name).join(' · ')}) — {tr('งานที่ต้องเซ็นจะขึ้นที่แท็บ "รอฉัน" · ใบตรวจแบบตารางกรอกที่แท็บ "ใบตรวจแบบตาราง"')}
+            <Icon glyph="ℹ️" size="1em" /> {tr('ใบที่ระบบเปิดให้เอง ไม่ต้องเปิดที่นี่')} ({autoOpened.map(d => d.name).join(' · ')}) — {tr('งานที่ต้องเซ็นจะขึ้นที่แท็บ "รอฉัน" · ใบตรวจแบบตารางกรอกที่แท็บ "ใบตรวจแบบตาราง"')}
           </div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10, alignContent: 'start' }}>
             {startable.map(d => (
@@ -244,7 +246,7 @@ function NewForm({ def, version, onDone }) {
       <WfFormFields form={version.form_schema} data={data} onChange={setData} />
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14, alignItems: 'center', flexWrap: 'wrap' }}>
         {err && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{err}</span>}
-        <button type="button" style={btn()} disabled={busy} onClick={submit}>{busy ? tr('กำลังส่ง…') : tr('ยื่นใบ')}</button>
+        <BusyButton bare style={btn()} busy={busy} busyLabel={tr('กำลังส่ง…')} onClick={submit}>{tr('ยื่นใบ')}</BusyButton>
       </div>
     </div>
   );
@@ -307,17 +309,17 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
   const approve = async () => {
     if (!await confirmSign({ what: isAck ? tr("รับทราบ") : tr("อนุมัติ"), orderNo: inst.doc_no, docLabel: def?.name || tr("ใบงาน"), actor: fullName, as: step?.label,
       effect: (inst.current_step + 1 >= (version?.flow_schema?.steps?.length || 0)) ? tr("ใบจบ (อนุมัติครบ)") : tr("ส่งต่อขั้นถัดไป") })) return;
-    run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: 'approve', p_comment: null, p_expected_rev: inst.step_rev }), isAck ? 'รับทราบ' : tr("อนุมัติ"));
+    return run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: 'approve', p_comment: null, p_expected_rev: inst.step_rev }), isAck ? 'รับทราบ' : tr("อนุมัติ"));
   };
   const withReason = () => {
     if (!reason.trim()) { toast.error(tr('ต้องใส่เหตุผล')); return; }
-    if (mode === 'cancel') run(() => supabase.rpc('wf_cancel', { p_instance: inst.id, p_reason: reason }), 'ยกเลิกใบ');
-    else run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: mode, p_comment: reason, p_expected_rev: inst.step_rev }), mode === 'reject' ? 'ตีกลับ' : 'ส่งกลับให้แก้');
+    if (mode === 'cancel') return run(() => supabase.rpc('wf_cancel', { p_instance: inst.id, p_reason: reason }), 'ยกเลิกใบ');
+    return run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: mode, p_comment: reason, p_expected_rev: inst.step_rev }), mode === 'reject' ? 'ตีกลับ' : 'ส่งกลับให้แก้');
   };
   const resubmit = () => {
     const e = checkData(version?.form_schema, editData);
     if (e) { toast.error(e); return; }
-    run(() => supabase.rpc('wf_resubmit', { p_instance: inst.id, p_data: editData, p_expected_rev: inst.step_rev }), 'ส่งใหม่');
+    return run(() => supabase.rpc('wf_resubmit', { p_instance: inst.id, p_data: editData, p_expected_rev: inst.step_rev }), 'ส่งใหม่');
   };
 
   return (
@@ -330,13 +332,13 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
       {/* 📘 ใบ WI การใช้โปรแกรม (01/12) — ตัวเอกสารอยู่ที่ /wi-builder · ผู้ตรวจสอบ/ผู้อนุมัติต้องเห็นเนื้อหาก่อนกด */}
       {inst.subject_kind === 'wi_doc' && inst.subject_key && (
         <div style={{ marginBottom: 10 }}>
-          <Link to={`/wi-builder?id=${encodeURIComponent(inst.subject_key)}&tab=preview`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📘 {tr('เปิดดู WI ฉบับนี้ก่อนเซ็น')} ↗</Link>
+          <Link to={`/wi-builder?id=${encodeURIComponent(inst.subject_key)}&tab=preview`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}><Icon glyph="📘" size="1em" /> {tr('เปิดดู WI ฉบับนี้ก่อนเซ็น')} ↗</Link>
         </div>
       )}
       {/* 📦 ใบจอง/ใบขอเบิก Store Usage (04/12) — ตัวใบอยู่ที่ /store-usage */}
       {(inst.subject_kind === 'su_booking' || inst.subject_kind === 'su_request') && (
         <div style={{ marginBottom: 10 }}>
-          <Link to={`/store-usage?tab=${inst.subject_kind === 'su_booking' ? 'booking' : 'request'}`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}>📦 {tr('เปิดดูใบ Store Usage ก่อนเซ็น')} ↗</Link>
+          <Link to={`/store-usage?tab=${inst.subject_kind === 'su_booking' ? 'booking' : 'request'}`} style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}><Icon glyph="📦" size="1em" /> {tr('เปิดดูใบ Store Usage ก่อนเซ็น')} ↗</Link>
           {inst.data?.cost_center && <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 8 }}>CC {inst.data.cost_center}{inst.data.month ? ` · ${inst.data.month}` : ''}</span>}
         </div>
       )}
@@ -372,12 +374,12 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
         {!mode && myTask && <>
           {!isAck && <button type="button" style={ghost} disabled={busy} onClick={() => setMode('return')}>{tr('↩ ส่งกลับให้แก้')}</button>}
           {!isAck && <button type="button" style={btn('var(--red)', '#fff')} disabled={busy} onClick={() => setMode('reject')}>{tr('✕ ตีกลับ')}</button>}
-          <button type="button" style={btn()} disabled={busy} onClick={approve}>{isAck ? tr('✓ รับทราบ') : tr('✓ อนุมัติ')}</button>
+          <BusyButton bare style={btn()} disabled={busy} onClick={approve}>{isAck ? tr('✓ รับทราบ') : tr('✓ อนุมัติ')}</BusyButton>
         </>}
         {!mode && isCreator && inst.status === 'returned' && <button type="button" style={btn()} disabled={busy} onClick={() => { setEditData({ ...(inst.data || {}) }); setMode('edit'); }}>{tr('✎ แก้แล้วส่งใหม่')}</button>}
         {!mode && canCancel && <button type="button" style={ghost} disabled={busy} onClick={() => setMode('cancel')}>{tr('ยกเลิกใบ')}</button>}
-        {(mode === 'reject' || mode === 'return' || mode === 'cancel') && <button type="button" style={btn(mode === 'reject' ? 'var(--red)' : undefined, mode === 'reject' ? '#fff' : undefined)} disabled={busy} onClick={withReason}>{tr('ยืนยัน')}</button>}
-        {mode === 'edit' && <button type="button" style={btn()} disabled={busy} onClick={resubmit}>{tr('ส่งใหม่')}</button>}
+        {(mode === 'reject' || mode === 'return' || mode === 'cancel') && <BusyButton bare style={btn(mode === 'reject' ? 'var(--red)' : undefined, mode === 'reject' ? '#fff' : undefined)} disabled={busy} onClick={withReason}>{tr('ยืนยัน')}</BusyButton>}
+        {mode === 'edit' && <BusyButton bare style={btn()} disabled={busy} onClick={resubmit}>{tr('ส่งใหม่')}</BusyButton>}
       </div>
     </Modal>
   );

@@ -35,7 +35,7 @@
 /** ชั่วโมงเริ่มของแต่ละกะ · ความยาวกะ = 12 ชม. (ครอบ OT — กรอบเดียวกับที่ ProdLotPlanner ใช้เดิม) */
 export const SHIFT_START_H = { day: 8, night: 20 };
 export const SEG_HOURS = 12;
-export const SHIFT_LABEL = { day: '☀️ กะเช้า', night: '🌙 กะดึก' };
+export const SHIFT_LABEL = { day: 'กะเช้า', night: 'กะดึก' };
 
 /** 'YYYY-MM-DD' + n วัน — คิดที่ตัวเลขวันที่ ไม่พึ่ง timezone เครื่อง */
 export function addDays(dateStr, n = 1) {

@@ -7,8 +7,8 @@ import { notifyEvent } from '../../utils/notifyEvent';
 import { unitLabel } from './kaizen.js';
 
 const LINK = '/activity-kaizen?tab=edit&sec=kaizen';
-const head = (k) => `💡 ${k.title}`;
-const who = (k) => `👤 ${k.employee_name} (${k.employee_code}) · ${unitLabel(k)}`;
+const head = (k) => `${k.title}`;
+const who = (k) => `${k.employee_name} (${k.employee_code}) · ${unitLabel(k)}`;
 
 /** ใบใหม่/ส่งใหม่ → หัวหน้างานตรวจ */
 export function notifyKaizenSubmitted(k, actor, resubmit = false) {
@@ -31,7 +31,7 @@ export function notifyKaizenChecked(k, actor) {
 /** ผลพิจารณา → คนกรอกใบ */
 export function notifyKaizenResult(k, status, extra, actor) {
   const txt = status === 'approved' ? `✅ อนุมัติ · เกรด ${extra?.grade} · รางวัล ${extra?.reward} บาท${extra?.reg ? ` · เลขทะเบียน ${extra.reg}` : ''}`
-    : status === 'rejected' ? '❌ ไม่เข้าหลักเกณฑ์' : '↩️ ส่งกลับให้แก้ไข';
+    : status === 'rejected' ? '❌ ไม่เข้าหลักเกณฑ์' : 'ส่งกลับให้แก้ไข';
   notifyEvent({
     event: 'kaizen_result', type: status === 'approved' ? 'success' : status === 'rejected' ? 'error' : 'info',
     ref_table: 'act05_kaizen', ref_id: k.id, section: k.section, actor, link: LINK,

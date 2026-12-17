@@ -1,15 +1,16 @@
 import { useState, useRef, useEffect } from 'react';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ── EmojiPicker — ช่องเลือกไอคอน emoji จากชุดธีมโรงงาน (ใช้ซ้ำทุกที่ที่มีช่อง icon) ─────
    props: value, onChange(emoji), style (ของ input), placeholder
    - ยังพิมพ์เองได้ + ปุ่มเปิด grid เลือกจากชุด curated (เครื่องจักร/กระบวนการ/สถานะ/สี)
    - theme-aware (CSS var ล้วน) · ปิดเมื่อคลิกนอกกรอบ
 */
 const EMOJI_GROUPS = [
-  { label: 'เครื่องจักร / กระบวนการ', items: ['⚙️', '🔧', '🛠️', '🏭', '🔩', '🪛', '🔨', '⚡', '🔥', '💧', '💨', '🌀', '🖥️', '🤖', '🦾', '🔬', '🧪', '🧰', '⛓️', '🪝'] },
-  { label: 'งาน / สถานะ', items: ['✅', '🛡️', '📋', '📊', '📦', '🚚', '🏷️', '🔗', '📌', '🎯', '🚨', '⏱️', '🕒', '🔔', '💡', '📍', '🧯', '♻️', '🔒', '🧲'] },
-  { label: 'จุด / สี', items: ['🟢', '🟡', '🔴', '🔵', '🟣', '🟠', '⚫', '⚪', '🟤', '⭐', '❤️', '🔆'] },
+  { label: 'เครื่องจักร / กระบวนการ', items: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''] },
+  { label: 'งาน / สถานะ', items: ['✅', '', '', '', '', '', '', '', '', '', '', '⏱️', '', '', '', '', '', '', '', ''] },
+  { label: 'จุด / สี', items: ['🟢', '🟡', '🔴', '🔵', '🟣', '🟠', '⚫', '⚪', '🟤', '', '', ''] },
 ];
 
 export default function EmojiPicker({ value, onChange, style, placeholder }) {
@@ -26,11 +27,11 @@ export default function EmojiPicker({ value, onChange, style, placeholder }) {
   return (
     <div ref={ref} style={{ position: 'relative' }}>
       <div style={{ display: 'flex', gap: 6 }}>
-        <input value={value || ''} onChange={e => onChange(e.target.value)} placeholder={placeholder || tr('เช่น ⚙️')} maxLength={6}
+        <input value={value || ''} onChange={e => onChange(e.target.value)} placeholder={placeholder || tr('เช่น')} maxLength={6}
           style={{ ...style, flex: 1, minWidth: 0 }} />
         <button type="button" onClick={() => setOpen(o => !o)} title={tr('เลือกไอคอน')}
           style={{ flexShrink: 0, width: 42, borderRadius: 'var(--r-md)', border: `1px solid ${open ? 'var(--accent)' : 'var(--border2)'}`, background: open ? 'var(--accent-dim)' : 'var(--bg3)', color: 'var(--text)', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>
-          {value || '😀'}
+          {value || <><Icon glyph="😀" size="1em" /></>}
         </button>
       </div>
       {open && (

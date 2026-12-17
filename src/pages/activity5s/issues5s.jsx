@@ -20,6 +20,8 @@ import { getWorkDate } from '../../utils/workDate';
 import { actorFields } from '../../utils/actorStamp';
 import { Table5s } from './setting';
 import { ISSUE_STATE, issueState } from './dash.js';
+import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const BUCKET = 'act-public';
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -116,15 +118,15 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
             <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(canAct || canVerify ? 'ยกเลิก' : 'ปิด')}</button>
             {canVerify && (
               <>
-                <button type="button" className="pg-btn" onClick={() => verify(false)} disabled={busy || !note.trim()} title={note.trim() ? undefined : tr('พิมพ์เหตุผลในหมายเหตุก่อน')}>↩ {tr('ตีกลับ')}</button>
-                <button type="button" className="pg-btn primary" onClick={() => verify(true)} disabled={busy || changed}
-                  title={changed ? tr('มีการแก้ผลที่ยังไม่ได้ส่ง') : undefined}>✓ {tr('ยืนยัน ปิด Issue')}</button>
+                <BusyButton type="button" onClick={() => verify(false)} disabled={busy || !note.trim()} title={note.trim() ? undefined : tr('พิมพ์เหตุผลในหมายเหตุก่อน')}>↩ {tr('ตีกลับ')}</BusyButton>
+                <BusyButton type="button" variant="primary" onClick={() => verify(true)} disabled={busy || changed}
+                  title={changed ? tr('มีการแก้ผลที่ยังไม่ได้ส่ง') : undefined}>✓ {tr('ยืนยัน ปิด Issue')}</BusyButton>
               </>
             )}
             {canAct && (!canVerify || changed) && (
-              <button className="pg-btn primary" onClick={submit} disabled={busy || !!actBlock || !changed} title={actBlock || (!changed ? tr('ยังไม่มีอะไรเปลี่ยน') : undefined)}>
-                {busy ? tr('กำลังบันทึก…') : tr(issue.status === 'WAIT_VERIFY' ? 'ส่งผลแก้ไขใหม่' : 'ส่งผลแก้ไข')}
-              </button>
+              <BusyButton variant="primary" onClick={submit} busyLabel={tr('กำลังบันทึก…')} disabled={busy || !!actBlock || !changed} title={actBlock || (!changed ? tr('ยังไม่มีอะไรเปลี่ยน') : undefined)}>
+                {tr(issue.status === 'WAIT_VERIFY' ? 'ส่งผลแก้ไขใหม่' : 'ส่งผลแก้ไข')}
+              </BusyButton>
             )}
       </>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -157,7 +159,7 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
                   : ph(tr(canAct ? 'ยังไม่มีรูปหลังแก้ไข (16:9)' : 'ยังไม่ได้ส่งผลแก้ไข'), canAct ? 'red' : 'muted')}
                 {canAct && (
                   <button type="button" className="pg-btn" style={{ marginTop: 6, width: '100%' }} onClick={() => fileRef.current?.click()} disabled={busy}>
-                    📷 {tr(photo ? 'เปลี่ยนรูป' : 'แนบรูปหลังแก้ไข')}
+                    <Icon glyph="📷" size="1em" /> {tr(photo ? 'เปลี่ยนรูป' : 'แนบรูปหลังแก้ไข')}
                   </button>
                 )}
               </div>

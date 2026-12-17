@@ -44,12 +44,40 @@ let EN = null;
 let enPromise = null;
 let enFailed = false;
 
+/* ── 🌐 คำแปลเสริมจากฐาน (`i18n_overrides` · Main · 16/12 · user "แปลคำ → ลงไฟล์ให้เลย") ──────────
+   คำที่ AI แปล + คนตรวจแล้วกดบันทึกที่ /ai-assist → ใช้ได้ทันทีโดยไม่ต้อง deploy
+   🔴 เติมเฉพาะคำที่ en.js ไม่มี (en.js ชนะเสมอ) · ไม่บล็อกการเปิดแอป: ใช้ชุดที่จำไว้ในเครื่องก่อน
+      แล้วดึงชุดใหม่เบื้องหลัง (ได้ผลรอบเปิดถัดไป / หรือทันทีถ้าเป็นคนกดบันทึกเอง)
+   · โหลดไม่ได้ = เหมือนไม่มีชั้นนี้ (คำนั้นกลับเป็นไทย + เข้า trMissing ตามเดิม · ไม่พัง) */
+const missing = new Set();   // คำที่ขาด (ใช้โดย tr() และชั้นคำแปลเสริม)
+const OVL_KEY = 'esm-i18n-ovl';
+let OVL = {};
+try {
+  if (cur === 'en' && typeof localStorage !== 'undefined') OVL = JSON.parse(localStorage.getItem(OVL_KEY) || '{}') || {};
+} catch { OVL = {}; }
+/** เติมคำแปลเสริม (แทนทั้งชุดเมื่อ `replace`) + จำไว้ในเครื่อง — `src/lib/i18nOverrides.js` เป็นคนเรียก */
+export function addEnEntries(map, { replace = false } = {}) {
+  const clean = {};
+  for (const [k, v] of Object.entries(map || {})) if (typeof k === 'string' && k && typeof v === 'string' && v.trim()) clean[k] = v;
+  OVL = replace ? clean : { ...OVL, ...clean };
+  for (const k of Object.keys(clean)) missing.delete(k);
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(OVL_KEY, JSON.stringify(OVL)); } catch { /* เต็ม/ปิด = ใช้แค่รอบนี้ */ }
+  return Object.keys(clean).length;
+}
+/** จำนวนคำแปลเสริมที่ใช้อยู่ (ให้จอบอก) */
+export const enOverlaySize = () => Object.keys(OVL).length;
+
 /** โหลดพจนานุกรมอังกฤษ (ครั้งเดียว · เรียกซ้ำได้) — resolve `true` = พร้อม · `false` = โหลดไม่สำเร็จ (ไม่ throw) */
 export function loadEn() {
   if (EN) return Promise.resolve(true);
   if (!enPromise) {
     enPromise = import('../i18n/en.js')
-      .then((m) => { EN = m.default; enFailed = false; return true; })
+      .then((m) => {
+        EN = m.default; enFailed = false;
+        // คำแปลเสริมจากฐาน — เบื้องหลัง ไม่รอ (เบราว์เซอร์เท่านั้น · เทส node ไม่แตะเน็ต)
+        if (typeof window !== 'undefined') import('../lib/i18nOverrides.js').then(x => x.refreshEnOverrides()).catch(() => {});
+        return true;
+      })
       .catch((err) => {
         enFailed = true; enPromise = null;   // รอบหน้าลองใหม่ได้
         if (typeof console !== 'undefined') console.warn('[i18n] โหลดพจนานุกรมอังกฤษไม่สำเร็จ', err);
@@ -84,7 +112,6 @@ export const nextLang = (lang = cur) => (lang === 'th' ? 'en' : 'th');
 const LEAD_RE = /^(?:[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{25A0}-\u{25FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{1F1E6}-\u{1F1FF}]|\s)+/u;
 const TRAIL_RE = /(?:\s|[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}])+$/u;
 
-const missing = new Set();
 
 /**
  * แปลข้อความโครงหลักเป็นภาษาปัจจุบัน
@@ -105,6 +132,8 @@ export function tr(str, lang = cur) {
   if (!core) return str;
   const hit = EN[core];
   if (hit) return `${lead}${hit}${trail}`;
+  const ov = OVL[str] || OVL[core];
+  if (ov) return OVL[str] ? ov : `${lead}${ov}${trail}`;
   // ข้อความที่ไม่มีอักษรไทยเลย (OEE · Daily Report · MO-2610-001) = ไม่ต้องแปล ไม่นับว่าขาด
   if (!/[฀-๿]/.test(core)) return str;
   missing.add(core);

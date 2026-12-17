@@ -31,7 +31,7 @@ export default function InspectorCodeField({ value, onChange, disabled = false, 
         style={{ maxWidth: 260, padding: '6px 8px', fontSize: 13 }} />
       {signer && signer.state !== 'no_code' && (
         <div style={{ fontSize: 11.5, lineHeight: 1.4, color: signer.state === 'ok' ? 'var(--muted)' : 'var(--amber)' }}>
-          {signer.name ? `👤 ${signer.name}` : ''}
+          {signer.name ? `${signer.name}` : ''}
           {signer.note ? `${signer.name ? ' · ' : ''}${signer.note}` : ''}
         </div>
       )}

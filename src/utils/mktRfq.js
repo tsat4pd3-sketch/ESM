@@ -72,8 +72,8 @@ export const FILE_KINDS = {
   volume:         { label: 'Volume sheet',            icon: '📈' },
   customer_other: { label: 'เอกสารลูกค้าอื่นๆ',        icon: '📎' },
   assessment:     { label: 'เอกสารประเมินของ IEC',    icon: '📝', iec: true },
-  cost:           { label: '🔒 Cost breakdown',       icon: '💰', mktOnly: true },
-  quotation:      { label: '🔒 ใบเสนอราคา',           icon: '🧾', mktOnly: true },
+  cost:           { label: 'Cost breakdown',       icon: '💰', mktOnly: true },
+  quotation:      { label: 'ใบเสนอราคา',           icon: '🧾', mktOnly: true },
   other:          { label: 'อื่นๆ',                    icon: '📄' },
 };
 export const fileKindMeta = (k) => FILE_KINDS[k] || { label: k || 'ไม่ระบุชนิด', icon: '📄' };

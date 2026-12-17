@@ -1,12 +1,13 @@
 /* 🩺 แถบสรุปงานค้างของหน้า /add-user — ย้ายจาก AddUser.jsx (2026-12-10 · เรียกเป็นฟังก์ชันตรงตำแหน่งเดิม โครง React ไม่เปลี่ยน) */
 import { tr } from '../../utils/i18n';
 import { issueSummaryText, SEV_FIX } from '../../utils/userIssues';
+import Icon from '../../components/Icon';
 
 export function renderIssueSummary({ setTableIssue, tableIssue, setOnlyFixUsers, onlyFixUsers, setShowInfoIssues, showInfoIssues, openWl, setOpenWl, issueIdx }) {
         const { groups } = issueIdx;
         const row = (g) => (
           <div key={g.key} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', fontSize: 12, padding: '3px 0' }}>
-            <b style={{ minWidth: 84, color: g.sev === SEV_FIX ? 'var(--red)' : 'var(--text2)' }}>{g.icon} {g.count} {tr('บัญชี')}</b>
+            <b style={{ minWidth: 84, color: g.sev === SEV_FIX ? 'var(--red)' : 'var(--text2)' }}><Icon glyph={g.icon} size="1em" /> {g.count} {tr('บัญชี')}</b>
             <span style={{ flex: '1 1 280px', minWidth: 0, color: 'var(--text2)' }}>
               {tr(g.what)} <span style={{ color: 'var(--muted)' }}>→ {tr(g.fix)}</span>
             </span>
@@ -63,7 +64,7 @@ export function renderIssueSummary({ setTableIssue, tableIssue, setOnlyFixUsers,
                   }}
                   style={{ width: 'auto', fontSize: 11.5, fontWeight: 700, padding: '2px 0', cursor: 'pointer',
                     background: 'none', border: 'none', color: 'var(--muted)' }}>
-                  {tr('ℹ️ ข้อมูลประกอบ — ไม่มีผลกับสิทธิ์ ไม่ต้องรีบแก้ (')}{issueIdx.infoTotal} {tr('เรื่อง)')} {showInfoIssues ? tr("พับ") : tr("กาง")}
+                  {<><Icon glyph="ℹ️" size="1em" /> {tr('ข้อมูลประกอบ — ไม่มีผลกับสิทธิ์ ไม่ต้องรีบแก้ (')}</>}{issueIdx.infoTotal} {tr('เรื่อง)')} {showInfoIssues ? tr("พับ") : tr("กาง")}
                 </button>
                 {showInfoIssues && groups.info.map(row)}
               </div>

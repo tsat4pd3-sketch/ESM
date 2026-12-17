@@ -16,10 +16,11 @@ import { FIELD_TYPES, FIELD_TYPE_MAP, moveItem, movedIndex, insertField } from '
 import { emptyGrid } from '../utils/checkGrid';
 import useIsMobile from '../utils/useIsMobile';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 const ICON = {
-  text: 'Aa', textarea: '¶', number: '#', date: '📅', yesno: '☑', select: '▾', person: '👤', machine: '⚙',
-  mat: '🔩', line: '🏭', cost_center: '💼', machine_multi: '⚙⁺', heading: 'H', checkgrid: '▦',
+  text: 'Aa', textarea: '¶', number: '#', date: '', yesno: '☑', select: '▾', person: '', machine: '',
+  mat: '', line: '', cost_center: '', machine_multi: '⁺', heading: 'H', checkgrid: '▦',
 };
 const DT = 'application/x-wf-field';   // ชนิดข้อมูลที่ลาก — กันของจากที่อื่น (ข้อความ/ไฟล์) ตกลงในฟอร์ม
 
@@ -80,7 +81,7 @@ export default function WfFormBuilder({ fields, onChange, readOnly, gridAllowed,
 
   const paletteBox = (
     <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}>🧰 {tr('ชนิดช่อง')}</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}><Icon glyph="🧰" size="1em" /> {tr('ชนิดช่อง')}</div>
       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{isMobile ? tr('แตะเพื่อเพิ่มท้ายฟอร์ม') : tr('ลากไปวางในฟอร์ม หรือคลิกเพื่อเพิ่มท้ายฟอร์ม')}</div>
       <div style={{ display: isMobile ? 'flex' : 'grid', flexWrap: 'wrap', gap: 6, alignContent: 'start' }}>
         {palette.map(t => (
@@ -99,7 +100,7 @@ export default function WfFormBuilder({ fields, onChange, readOnly, gridAllowed,
   const meta = cur ? FIELD_TYPE_MAP[cur.type] : null;
   const inspector = (
     <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}>⚙️ {tr('ตั้งค่าช่องที่เลือก')}</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}><Icon glyph="⚙️" size="1em" /> {tr('ตั้งค่าช่องที่เลือก')}</div>
       {!cur ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('คลิกช่องในฟอร์มเพื่อตั้งค่า')}</div> : (<>
         <div style={{ fontSize: 12 }}><b>{sel + 1}.</b> {tr(meta?.label || cur.type)}</div>
         <Field label={tr('ชื่อช่อง')}>
@@ -131,10 +132,10 @@ export default function WfFormBuilder({ fields, onChange, readOnly, gridAllowed,
       onDrop={(e) => { if (!fields.length) { e.preventDefault(); drop(0); } }}
       style={{ border: '1px dashed var(--border)', borderRadius: 10, padding: 10, minHeight: 160, background: 'var(--bg2)', alignContent: 'start', display: 'grid' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', flex: 1 }}>📄 {tr('ฟอร์มที่ผู้เปิดใบจะเห็น')}</span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', flex: 1 }}><Icon glyph="📄" size="1em" /> {tr('ฟอร์มที่ผู้เปิดใบจะเห็น')}</span>
         {!!fields.length && <Segmented value={mode} onChange={setMode} options={[
-          ...(readOnly ? [] : [{ value: 'design', label: `✏️ ${tr('ออกแบบ')}` }]),
-          { value: 'try', label: `👁 ${tr('ลองกรอก (ไม่บันทึก)')}` }]} />}
+          ...(readOnly ? [] : [{ value: 'design', label: `${tr('ออกแบบ')}` }]),
+          { value: 'try', label: `${tr('ลองกรอก (ไม่บันทึก)')}` }]} />}
       </div>
       {!fields.length && (
         <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>

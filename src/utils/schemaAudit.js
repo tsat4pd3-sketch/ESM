@@ -51,7 +51,7 @@ export function auditProject({ tables = [], fks = [], used = new Set(), side = '
     checks: [
       {
         id: 'backup', level: backup.length ? 'bad' : 'ok',
-        title: '🧹 ตารางสำรอง/ชั่วคราวที่ค้างใน public',
+        title: 'ตารางสำรอง/ชั่วคราวที่ค้างใน public',
         why: 'migration ที่แตะข้อมูลจริงมัก copy ตารางไว้กันพลาด — ถ้าทิ้งไว้ใน public มันปนกับตารางจริง '
            + 'ทุกที่ที่มองเห็น schema และ (ถ้า RLS ไม่ตามมา) เปิดให้ anon key อ่านสำเนาข้อมูลจริงได้',
         fix: 'ย้ายเข้า schema `archive` (ไม่ลบ ย้อนได้) — ดู migration 20260922_archive_backup_tables_*.sql',
@@ -59,7 +59,7 @@ export function auditProject({ tables = [], fks = [], used = new Set(), side = '
       },
       {
         id: 'no_rls', level: noRls.length ? (side === 'dr' ? 'bad' : 'warn') : 'ok',
-        title: '🛡️ ตารางที่ปิด RLS',
+        title: 'ตารางที่ปิด RLS',
         why: side === 'dr'
           ? 'ฝั่งนี้ client วิ่งด้วย role anon เสมอ (anon key ฝังอยู่ในบันเดิลเว็บ) — RLS ปิด = ใครก็อ่าน/เขียนได้ทั้งตารางโดยไม่ต้อง login'
           : 'ตารางที่ปิด RLS ไม่มีด่านฝั่งฐานข้อมูลเลย พึ่งความถูกต้องของโค้ดหน้าอย่างเดียว',
@@ -68,28 +68,28 @@ export function auditProject({ tables = [], fks = [], used = new Set(), side = '
       },
       {
         id: 'no_pk', level: noPk.length ? 'warn' : 'ok',
-        title: '🔑 ตารางที่ไม่มีคีย์หลัก (PK)',
+        title: 'ตารางที่ไม่มีคีย์หลัก (PK)',
         why: 'ไม่มี PK = ชี้ "แถวไหน" ไม่ได้ ⇒ แก้/ลบรายแถวไม่ได้ · realtime DELETE ส่ง old มาไม่ครบ · แถวซ้ำได้เงียบๆ',
         fix: 'เพิ่ม primary key (หรือ unique ที่ระบุแถวได้) — ตารางบันทึกเหตุการณ์ใช้ id uuid default gen_random_uuid()',
         rows: noPk.map(r => ({ t: r.t, note: `${r.cols} คอลัมน์` })),
       },
       {
         id: 'orphan', level: orphan.length ? 'info' : 'ok',
-        title: '🕳️ ไม่มีหน้าไหนเรียกใช้ และไม่มีตารางอื่นชี้มา',
+        title: 'ไม่มีหน้าไหนเรียกใช้ และไม่มีตารางอื่นชี้มา',
         why: 'อาจเป็นของเลิกใช้แล้วที่ลืมเก็บ หรือฟีเจอร์ที่ทำไว้แล้วยังไม่ได้ต่อจอ',
         fix: '⚠️ ห้ามลบทันที — เช็คก่อนว่า trigger/function ฝั่ง DB หรือ Edge Function ใช้อยู่ไหม (ตัวสแกนนี้เห็นแค่โค้ดฝั่งหน้าเว็บ)',
         rows: orphan.map(r => ({ t: r.t, note: `${isView(r) ? 'วิว · ' : ''}${r.rows > 0 ? `~${r.rows} แถว` : 'ว่าง'}` })),
       },
       {
         id: 'empty_used', level: 'info',
-        title: '🈳 โค้ดเรียกใช้อยู่ แต่ยังไม่มีข้อมูลสักแถว',
+        title: 'โค้ดเรียกใช้อยู่ แต่ยังไม่มีข้อมูลสักแถว',
         why: 'ฟีเจอร์พร้อมแล้วแต่หน้างานยังไม่ได้ใช้ (หรือกรอกไม่สำเร็จเพราะสิทธิ์/บั๊ก) — ไม่ใช่ปัญหาโครงสร้าง แต่ควรรู้',
         fix: 'ถ้าตั้งใจว่าต้องมีข้อมูลแล้ว ให้ไล่ดูว่าปุ่มบันทึกในหน้านั้นเขียนติดจริงไหม (RLS ปฏิเสธ UPDATE = เงียบ)',
         rows: emptyUsed.map(r => ({ t: r.t, note: 'ว่าง' })),
       },
       {
         id: 'big', level: 'info',
-        title: '📦 ตารางที่กินพื้นที่มากสุด',
+        title: 'ตารางที่กินพื้นที่มากสุด',
         why: 'ตัวที่โตเร็วคือตัวที่ทำให้ค่า egress/พื้นที่พุ่ง และเป็นตัวแรกที่ควรมีนโยบายลบย้อนหลัง (retention)',
         fix: 'ตารางบันทึกเหตุการณ์ที่โตเรื่อยๆ ควรมี cron ลบของเก่า (แบบ audit_log ที่เก็บ 6 เดือน)',
         rows: big.map(r => ({ t: r.t, note: `${fmtBytes(r.bytes)} · ~${r.rows} แถว` })),
@@ -101,7 +101,7 @@ export function auditProject({ tables = [], fks = [], used = new Set(), side = '
 /** ข้อความสรุปสำหรับกดคัดลอกไปแจ้ง/ทำงานต่อ */
 export function auditText(result, projectLabel) {
   if (!result) return '';
-  const out = [`🩺 ตรวจสุขภาพโครงสร้าง — ${projectLabel || ''} (${result.total} ตาราง/วิว)`];
+  const out = [`ตรวจสุขภาพโครงสร้าง — ${projectLabel || ''} (${result.total} ตาราง/วิว)`];
   for (const c of result.checks) {
     out.push(`\n${c.title}: ${c.rows.length ? `${c.rows.length} รายการ` : '— ไม่พบ'}`);
     for (const r of c.rows.slice(0, 40)) out.push(`  · ${r.t} (${r.note})`);

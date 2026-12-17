@@ -49,6 +49,7 @@ import { registryFailText } from '../utils/useMasterRows.js';
 import { tr } from '../utils/i18n';
 import { pickSignerPatch, isSelfName } from '../utils/selfSign';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -385,12 +386,12 @@ export default function MaterialRequests() {
         </select>
         <span className="spacer" />
         {canRecord && <button onClick={() => setTplOpen(true)} style={btnSt()}
-          title={tr('ออกใบใหม่จาก template งานประจำ')}>📋 {tr('จาก template')}{tpls.rows.length ? ` (${tpls.rows.length})` : ''}</button>}
+          title={tr('ออกใบใหม่จาก template งานประจำ')}><Icon glyph="📋" size="1em" /> {tr('จาก template')}{tpls.rows.length ? ` (${tpls.rows.length})` : ''}</button>}
         {canRecord && <button onClick={() => openNew()} style={btnSt('var(--accent)')}>{tr('＋ ออกใบเบิกใหม่')}</button>}
       </FilterBar>
 
       <InfoMore style={{ marginBottom: 10 }} id="mr_help"
-        lead={<>{tr('📦 ใบนี้ใช้เบิกชิ้นงานจากฝ่ายผลิตไปทดสอบ — ของที่ทดสอบแล้วดึงเข้า')}<b>{tr('ใบรายงานของเสีย')}</b>{tr('ได้')}</>}>
+        lead={<>{<><Icon glyph="📦" size="1em" /> {tr('ใบนี้ใช้เบิกชิ้นงานจากฝ่ายผลิตไปทดสอบ — ของที่ทดสอบแล้วดึงเข้า')}</>}<b>{tr('ใบรายงานของเสีย')}</b>{tr('ได้')}</>}>
         {tr("ที่หน้า")} <b>{tr('ใบรายงานของเสีย')}</b> {tr("กดปุ่ม “⤵ ดึงจากใบเบิก QA” แล้วเลือกใบ — รายการจะถูกเติมให้พร้อมผูกกลับมาที่ใบเบิกใบนี้ (สืบย้อนได้ว่าชิ้นไหนเบิกด้วยใบไหน")})
         <br />{tr('⚠️ ดึงได้เฉพาะใบที่')} <b>{tr('อนุมัติแล้ว')}</b> {tr("ขึ้นไป — ใบที่ยังไม่อนุมัติแปลว่ายังไม่ได้ของ จะรายงานว่าทำลายไปแล้วไม่ได้")}
         <br />{tr('จำนวนที่ดึงไปใช้')} <b>{tr('“จำนวนที่จ่ายจริง”')}</b> {tr("ก่อนเสมอ ไม่มีค่อยใช้จำนวนที่ขอเบิก")}
@@ -426,11 +427,11 @@ export default function MaterialRequests() {
                       {isPullable(r) && <span title={tr('ดึงเข้าใบรายงานของเสียได้')} style={{ marginLeft: 4 }}>⤵</span>}
                     </td>
                     <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                      <button onClick={() => openEdit(r)} style={miniBtn}>{canRecord ? '✏️' : '👁'}</button>
-                      <button onClick={() => doPrint(r)} style={miniBtn} title={tr('พิมพ์ / PDF')}>🖨️</button>
-                      {canRecord && r.status === 'draft' && <button onClick={() => setStatus(r, 'submitted')} style={miniBtn} title={tr('ส่งขออนุมัติ')}>📤</button>}
+                      <button onClick={() => openEdit(r)} style={miniBtn}>{canRecord ? <><Icon glyph="✏️" size="1em" /></> : <><Icon glyph="👁" size="1em" /></>}</button>
+                      <button onClick={() => doPrint(r)} style={miniBtn} title={tr('พิมพ์ / PDF')}><Icon glyph="🖨️" size="1em" /></button>
+                      {canRecord && r.status === 'draft' && <button onClick={() => setStatus(r, 'submitted')} style={miniBtn} title={tr('ส่งขออนุมัติ')}><Icon glyph="📤" size="1em" /></button>}
                       {canManage && r.status === 'submitted' && <button onClick={() => setStatus(r, 'approved')} style={miniBtn} title={tr('อนุมัติ')}>✅</button>}
-                      {canRecord && r.status === 'approved' && <button onClick={() => setStatus(r, 'issued')} style={miniBtn} title={tr('สโตร์จ่ายของแล้ว')}>📦</button>}
+                      {canRecord && r.status === 'approved' && <button onClick={() => setStatus(r, 'issued')} style={miniBtn} title={tr('สโตร์จ่ายของแล้ว')}><Icon glyph="📦" size="1em" /></button>}
                       {canManage && <DeleteButton onClick={() => remove(r)} title={tr('ลบ')} />}
                     </td>
                   </tr>
@@ -460,7 +461,7 @@ export default function MaterialRequests() {
       )}
 
       {tplSave && (
-        <Modal title={tr('💾 บันทึกใบนี้เป็น template งานประจำ')} width={460} onClose={() => setTplSave(null)}>
+        <Modal title={tr('บันทึกใบนี้เป็น template งานประจำ')} width={460} onClose={() => setTplSave(null)}>
           <label style={lblSt}>{tr('ชื่อ template')}</label>
           <input autoFocus value={tplSave.name} onChange={e => setTplSave({ name: e.target.value })}
             onKeyDown={e => { if (e.key === 'Enter') saveTemplate(); }}
@@ -471,17 +472,17 @@ export default function MaterialRequests() {
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button onClick={() => setTplSave(null)} style={btnSt()}>{tr('ยกเลิก')}</button>
-            <button onClick={saveTemplate} style={btnSt('var(--accent)')}>{tr('💾 บันทึก')}</button>
+            <button onClick={saveTemplate} style={btnSt('var(--accent)')}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</button>
           </div>
         </Modal>
       )}
 
       {tplOpen && (
-        <Modal title={tr('📋 ออกใบใหม่จาก template งานประจำ')} width={640} dismissable onClose={() => setTplOpen(false)}>
+        <Modal title={tr('ออกใบใหม่จาก template งานประจำ')} width={640} dismissable onClose={() => setTplOpen(false)}>
           {tpls.failed && <div style={{ fontSize: 12, color: 'var(--amber)', marginBottom: 8 }}>⚠️ {tpls.failed}</div>}
           {!tpls.failed && !tpls.rows.length && (
             <div style={{ padding: 18, textAlign: 'center', color: 'var(--muted)', fontSize: 12.5 }}>
-              {tr('ยังไม่มี template — เปิดใบเบิกตามปกติ แล้วกด “💾 บันทึกเป็น template” ในฟอร์ม')}
+              {tr('ยังไม่มี template — เปิดใบเบิกตามปกติ แล้วกด “บันทึกเป็น template” ในฟอร์ม')}
             </div>
           )}
           <div style={{ maxHeight: 420, overflowY: 'auto' }}>
@@ -512,7 +513,7 @@ export default function MaterialRequests() {
             placeholder={tr('ค้นด้วยรหัส MAT หรือชื่อพาร์ท')} style={{ ...inpSt, width: '100%', marginBottom: 8 }} />
           {!parts.length && (
             <div style={{ fontSize: 12, color: 'var(--amber)', marginBottom: 8 }}>
-              ⚠️ {tr("ยังไม่มีข้อมูลใน Material Master — กรอกรหัส/ชื่อเองได้ในตาราง แล้วไปลงทะเบียนที่")} Product Master → 🗂 Material Master
+              ⚠️ {tr("ยังไม่มีข้อมูลใน Material Master — กรอกรหัส/ชื่อเองได้ในตาราง แล้วไปลงทะเบียนที่")} Product Master → <Icon glyph="🗂" size="1em" /> Material Master
             </div>
           )}
           <div style={{ maxHeight: 380, overflowY: 'auto' }}>
@@ -620,10 +621,10 @@ function Editor({ editor, setReq, setItem, addItem, delItem, canRecord, role, si
         <b style={{ fontSize: 13 }}>{tr('รายการสินค้าคงคลัง')}</b>
         <span style={{ flex: 1 }} />
         {canRecord && <>
-          <button onClick={onPickBom} style={btnSt()} title={tr('เลือกพาร์ทแม่ในพื้นที่นี้ แล้วระบบแตก BOM ให้ติ๊กลูกที่จะเบิก')}>🌳 {tr('เลือกแม่ → แตก BOM')}</button>
+          <button onClick={onPickBom} style={btnSt()} title={tr('เลือกพาร์ทแม่ในพื้นที่นี้ แล้วระบบแตก BOM ให้ติ๊กลูกที่จะเบิก')}><Icon glyph="🌳" size="1em" /> {tr('เลือกแม่ → แตก BOM')}</button>
           <button onClick={() => onPick(null)} style={btnSt()}>{tr('เลือกจาก Material Master')}</button>
           <button onClick={addItem} style={btnSt()}>{tr('＋ เพิ่มแถว')}</button>
-          <button onClick={onSaveTemplate} style={btnSt()} title={tr('เก็บหัวใบ+รายการไว้ใช้ซ้ำกับงานประจำ')}>{tr('💾 บันทึกเป็น template')}</button>
+          <button onClick={onSaveTemplate} style={btnSt()} title={tr('เก็บหัวใบ+รายการไว้ใช้ซ้ำกับงานประจำ')}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึกเป็น template')}</>}</button>
         </>}
       </div>
       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
@@ -640,7 +641,7 @@ function Editor({ editor, setReq, setItem, addItem, delItem, canRecord, role, si
                   <div style={{ display: 'flex', gap: 3 }}>
                     <input value={it.mat_no || ''} readOnly={ro} style={{ ...inpSt, width: 100 }}
                       onChange={e => { const v = e.target.value; const u = uomOf(v); setItem(it._key, { mat_no: v, ...(u ? { unit: u } : {}) }); }} />
-                    {canRecord && <button onClick={() => onPick(it._key)} style={miniBtn} title={tr('เลือกจากทะเบียน')}>🗂</button>}
+                    {canRecord && <button onClick={() => onPick(it._key)} style={miniBtn} title={tr('เลือกจากทะเบียน')}><Icon glyph="🗂" size="1em" /></button>}
                   </div>
                 </td>
                 <td style={tdSt}><input value={it.description || ''} readOnly={ro} onChange={e => setItem(it._key, { description: e.target.value })} style={{ ...inpSt, width: 230 }} /></td>
@@ -679,7 +680,7 @@ function Editor({ editor, setReq, setItem, addItem, delItem, canRecord, role, si
               <img src={req[`${tr(s.k)}_sig_url`]} alt="" style={{ height: 26, marginTop: 4, background: '#fff', borderRadius: 4, padding: 2 }} />}
             {!req[`${tr(s.k)}_sig_url`] && req[`${tr(s.k)}_name`] && (isSelfName(req[`${tr(s.k)}_name`], fullName)
               ? (mySig && !ro
-                  ? <button onClick={() => setReq({ [`${tr(s.k)}_sig_url`]: mySig })} style={{ ...btnSt(), marginTop: 4, fontSize: 11, padding: '3px 9px' }}>✍️ {tr("เซ็นช่องนี้")}</button>
+                  ? <button onClick={() => setReq({ [`${tr(s.k)}_sig_url`]: mySig })} style={{ ...btnSt(), marginTop: 4, fontSize: 11, padding: '3px 9px' }}><Icon glyph="✍️" size="1em" /> {tr("เซ็นช่องนี้")}</button>
                   : <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{mySig ? '' : tr("โปรไฟล์ของคุณยังไม่มีลายเซ็น")}</div>)
               : <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>{tr("รอ")} {req[`${tr(s.k)}_name`]} login {tr("มาเซ็นเอง")}</div>)}
           </div>
@@ -755,7 +756,7 @@ function BomPickModal({ sloc, lines, onClose, onApply }) {
 
   if (root) return <BomKidsStep root={root} onBack={() => setRoot(null)} onClose={onClose} onApply={onApply} />;
   return (
-    <Modal title={`🌳 ${tr('เลือกพาร์ทแม่ที่จะแตก BOM')}`} width={720} dismissable onClose={onClose}>
+    <Modal title={`${tr('เลือกพาร์ทแม่ที่จะแตก BOM')}`} width={720} dismissable onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8, fontSize: 12.5 }}>
         {sloc
           ? <span>{tr('พื้นที่')} <b>{String(sloc).toUpperCase()}</b>{allArea ? <span style={{ color: 'var(--muted)' }}> ({tr('ปิดกรองอยู่')})</span> : ''}</span>
@@ -808,7 +809,7 @@ function BomKidsStep({ root, onBack, onClose, onApply }) {
   const set = (key, patch) => setRows(rs => rs.map(r => (r.key === key ? { ...r, ...patch } : r)));
   const nUse = rows.filter(r => r.use).length;
   return (
-    <Modal title={`🌳 ${tr('แตก BOM')} — ${root?.name || root?.mat_no}`} width={760} onClose={onClose}>
+    <Modal title={`${tr('แตก BOM')} — ${root?.name || root?.mat_no}`} width={760} onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8, fontSize: 12.5 }}>
         <button onClick={onBack} style={miniBtn}>← {tr('เลือกแม่ใหม่')}</button>
         <span>{tr('จำนวนแม่')} <span style={{ fontFamily: 'monospace', color: 'var(--text2)' }}>MAT {root?.mat_no}</span></span>

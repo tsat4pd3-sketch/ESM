@@ -23,6 +23,7 @@ import { toneVar } from '../../utils/statusTone';
 import { getWorkDate } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
 import { card, inp, th, td, num, fmt, muted, mono, Notice as Note } from './suUi';
+import BusyButton from '../../components/BusyButton';
 
 export const SU_BUCKET = 'su-public';
 export const suImageUrl = (path) => (path ? supabase.storage.from(SU_BUCKET).getPublicUrl(path).data.publicUrl : null);
@@ -162,12 +163,12 @@ export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {
         <div style={{ ...card, padding: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <b style={{ fontSize: 13 }}>{tr('เลือกแล้ว')} {picked.size} {tr('รายการ')}</b>
           <button className="pg-btn primary" disabled={busy || !picked.size} onClick={() => startUpload([...picked])}>{tr('อัปรูปให้ที่เลือก (1:1)')}</button>
-          <button className="pg-btn" disabled={busy || !pickedRows.some(r => r.image_path)} onClick={() => removeImg([...picked])}>{tr('ลบรูปที่เลือก')}</button>
+          <BusyButton disabled={busy || !pickedRows.some(r => r.image_path)} onClick={() => removeImg([...picked])}>{tr('ลบรูปที่เลือก')}</BusyButton>
           <button className="pg-btn" disabled={busy || !hit.length} onClick={() => setPicked(s => new Set([...s, ...hit.map(r => r.id)]))}>
             {n ? `${tr('เลือกทั้งหมดที่ค้นเจอ')} (${hit.length})` : tr('เลือกทั้งหมด')}
           </button>
           {picked.size > 0 && <button className="pg-btn" disabled={busy} onClick={() => setPicked(new Set())}>{tr('ล้างที่เลือก')}</button>}
-          <span style={muted}>{tr('เช่น ค้นคำว่า "ถุงมือ" ด้วยปุ่ม 🔍 → เลือกทั้งหมดที่ค้นเจอ → อัปรูปครั้งเดียว · รูปผูกกับรายการวัสดุ ทุก CC ที่ใช้รายการนั้นเห็นรูปเดียวกัน')}</span>
+          <span style={muted}>{tr('เช่น ค้นคำว่า "ถุงมือ" ด้วยปุ่ม → เลือกทั้งหมดที่ค้นเจอ → อัปรูปครั้งเดียว · รูปผูกกับรายการวัสดุ ทุก CC ที่ใช้รายการนั้นเห็นรูปเดียวกัน')}</span>
         </div>
       )}
       {cur && (
@@ -178,14 +179,14 @@ export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {
             <div style={muted}><span style={{ ...mono }}>MAT {cur.mat_no}</span> · {cur.uom} · {tr('ราคา')} {fmt(cur.unit_price)}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {isStore && <button className="pg-btn primary" disabled={busy} onClick={() => startUpload([cur.id])}>{cur.image_path ? tr('เปลี่ยนรูป') : tr('เพิ่มรูป')}</button>}
-              {isStore && cur.image_path && <button className="pg-btn" disabled={busy} onClick={() => removeImg([cur.id])}>{tr('ลบรูป')}</button>}
+              {isStore && cur.image_path && <BusyButton disabled={busy} onClick={() => removeImg([cur.id])}>{tr('ลบรูป')}</BusyButton>}
               <button className="pg-btn" onClick={() => setSel(null)}>{tr('ปิด')}</button>
             </div>
           </div>
         </div>
       )}
       <div style={muted}>
-        {loading ? tr('กำลังโหลด…') : `${hit.length} ${tr('รายการวัสดุ (ไม่ซ้ำ · 1 แถว = 1 MAT)')}${ccCount != null ? ` · ${tr('ใช้อยู่ใน')} ${ccCount} Cost Center${noCc ? ` · ${tr('ยังไม่ผูก CC')} ${noCc}` : ''}` : ''} · ${tr('มีรูปแล้ว')} ${withImg}${hit.length > MAX_SHOWN ? ` · ${tr('แสดง')} ${MAX_SHOWN} ${tr('แรก — ใช้ปุ่มค้นหา 🔍 เพื่อหาที่เหลือ')}` : ''}`}
+        {loading ? tr('กำลังโหลด…') : `${hit.length} ${tr('รายการวัสดุ (ไม่ซ้ำ · 1 แถว = 1 MAT)')}${ccCount != null ? ` · ${tr('ใช้อยู่ใน')} ${ccCount} Cost Center${noCc ? ` · ${tr('ยังไม่ผูก CC')} ${noCc}` : ''}` : ''} · ${tr('มีรูปแล้ว')} ${withImg}${hit.length > MAX_SHOWN ? ` · ${tr('แสดง')} ${MAX_SHOWN} ${tr('แรก — ใช้ปุ่มค้นหา เพื่อหาที่เหลือ')}` : ''}`}
         {isStore ? ` · ${tr('ติ๊กช่องหน้าแถวเพื่อเลือกหลายรายการ · กดแถวเพื่อดู/เปลี่ยนรูปทีละรายการ')}` : ''}
       </div>
       <div style={{ overflowX: 'auto' }}>
@@ -295,10 +296,10 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
       {!loading && !anyEdit && rows.length > 0 && <Note>{tr('ดูอย่างเดียว — แก้ MAX/MIN ได้: สโตร์ · เจ้าหน้าที่ดูแลของ CC (ตั้งค่า › สมาชิก) · CC ที่ยังไม่แต่งตั้งเจ้าหน้าที่ดูแล = ผู้มีสิทธิ์ su:book ที่ CC อยู่ในขอบเขต')}</Note>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={muted}>
-          {loading ? tr('กำลังโหลด…') : `${all.length} ${tr('แถว (CC × รายการ)')}${all.length > MM_SHOWN ? ` · ${tr('แสดง')} ${MM_SHOWN} ${tr('แรก — ค้นด้วย 🔍 (ชื่อ / MAT / CC) หรือเลือก CC')}` : ''}`}
+          {loading ? tr('กำลังโหลด…') : `${all.length} ${tr('แถว (CC × รายการ)')}${all.length > MM_SHOWN ? ` · ${tr('แสดง')} ${MM_SHOWN} ${tr('แรก — ค้นด้วย (ชื่อ / MAT / CC) หรือเลือก CC')}` : ''}`}
           {dirty.length ? ` · ${tr('แก้ค้าง')} ${dirty.length}` : ''}
         </span>
-        {anyEdit && <button className="pg-btn primary" disabled={busy || !dirty.length} onClick={save}>{tr('บันทึก MAX/MIN')}</button>}
+        {anyEdit && <BusyButton variant="primary" disabled={busy || !dirty.length} onClick={save}>{tr('บันทึก MAX/MIN')}</BusyButton>}
         {dirty.length > 0 && <button className="pg-btn" disabled={busy} onClick={() => setEdit({})}>{tr('ยกเลิกที่แก้')}</button>}
       </div>
       <div style={{ overflowX: 'auto' }}>
@@ -466,8 +467,8 @@ export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
               <span key={c} style={chip}>{c}<button type="button" style={chipX} onClick={() => setForm(f => ({ ...f, ccs: f.ccs.filter(x => x !== c) }))} aria-label={`${tr('เอาออก')} ${c}`}>✕</button></span>))}
             {!form.ccs.length && <span style={muted}>{tr('ยังไม่ได้เลือก CC')}</span>}
             <span style={{ flex: 1 }} />
-            <button className="pg-btn primary" disabled={busy || !form.ccs.length || !form.person?.uid} onClick={add}>
-              {form.ccs.length > 1 ? `${tr('เพิ่ม')} ${form.ccs.length} CC` : tr('เพิ่ม')}</button>
+            <BusyButton variant="primary" disabled={busy || !form.ccs.length || !form.person?.uid} onClick={add}>
+              {form.ccs.length > 1 ? `${tr('เพิ่ม')} ${form.ccs.length} CC` : tr('เพิ่ม')}</BusyButton>
           </div>
           <span style={muted}>{tr(ROLE_META[form.mk].hint)}</span>
         </div>
@@ -491,7 +492,7 @@ export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
                 <td style={td}>{r.profiles?.full_name || <span style={muted}>{tr('ไม่พบชื่อในทะเบียน')}</span>}</td>
                 <td style={td}>{flagBoxes(r)}</td>
                 <td style={td}>{r.profiles?.section || '—'}</td>
-                <td style={{ ...td, textAlign: 'right' }}>{canSet(r.cost_center, r.role) && <button className="pg-btn" disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</button>}</td>
+                <td style={{ ...td, textAlign: 'right' }}>{canSet(r.cost_center, r.role) && <BusyButton disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</BusyButton>}</td>
               </tr>))}</tbody>
           </table>
         </div>
@@ -509,7 +510,7 @@ export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
                     <b style={{ minWidth: 70 }}>{r.cost_center}</b>
                     <span style={{ fontWeight: 700, color: isCcAdminRow(r) ? 'var(--accent)' : 'var(--text2)', minWidth: 110 }}>{tr(ROLE_META[r.role]?.label || r.role)}</span>
                     {flagBoxes(r)}
-                    {canSet(r.cost_center, r.role) && <button className="pg-btn sm" disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</button>}
+                    {canSet(r.cost_center, r.role) && <BusyButton size="sm" disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</BusyButton>}
                   </div>))}</div></td>
               </tr>))}</tbody>
           </table>
@@ -557,7 +558,7 @@ export function BudgetSetting({ cc, canBudget, block, tick, onLoaded }) {
           <input type="month" value={form.month} onChange={e => setForm(f => ({ ...f, month: e.target.value }))} aria-label={tr('เดือน')} />
           <span style={muted}>{tr('งบ (บาท)')}</span>
           <input style={{ ...inp, width: 140 }} type="number" min="0" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
-          <button className="pg-btn primary" disabled={busy} onClick={save}>{tr('บันทึกงบ')}</button>
+          <BusyButton variant="primary" disabled={busy} onClick={save}>{tr('บันทึกงบ')}</BusyButton>
           <span style={muted}>{tr('เดือนที่มีงบแล้ว = ทับค่าเดิม')}</span>
         </div>
       ) : <Note>{block}</Note>}

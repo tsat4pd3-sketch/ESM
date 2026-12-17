@@ -27,6 +27,8 @@ import {
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 const DAYS = 7;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)', minWidth: 0 };
 const th = { textAlign: 'left', padding: '6px 8px', fontSize: 12, color: 'var(--muted)', fontWeight: 700, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
@@ -114,7 +116,7 @@ export default function MachineFactsPanel({ src, canManage, callAdmin }) {
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       <NoticeBar tone="info">
-        🏭 {tr("ข้อมูลจากเครื่อง")} · <b>{tr('เฟสเดินคู่')}</b> — {tr("ยังไม่เข้าสูตร OEE และไม่สร้างใบ downtime · ใช้เทียบกับที่คนลงใน Daily Report เท่านั้น · ย้อนหลัง")} {DAYS} {tr('วัน (ตั้งแต่')} {data.fromDate ? fmtDate(data.fromDate) : '—'}) · {tr("ข้อมูลเก็บ 90 วัน")}
+        <Icon glyph="🏭" size="1em" /> {tr("ข้อมูลจากเครื่อง")} · <b>{tr('เฟสเดินคู่')}</b> — {tr("ยังไม่เข้าสูตร OEE และไม่สร้างใบ downtime · ใช้เทียบกับที่คนลงใน Daily Report เท่านั้น · ย้อนหลัง")} {DAYS} {tr('วัน (ตั้งแต่')} {data.fromDate ? fmtDate(data.fromDate) : '—'}) · {tr("ข้อมูลเก็บ 90 วัน")}
       </NoticeBar>
       {data.errs.length > 0 && <NoticeBar tone="bad">{tr('อ่านไม่สำเร็จ:')} {data.errs.join(' · ')} {tr('— ตัวเลขด้านล่างไม่ครบ')}</NoticeBar>}
       {machinesFailed && <NoticeBar tone="warn">{tr('โหลดทะเบียนเครื่องไม่สำเร็จ — ยังผูกเครื่อง/รู้ไลน์ไม่ได้')}</NoticeBar>}
@@ -149,14 +151,14 @@ export default function MachineFactsPanel({ src, canManage, callAdmin }) {
                             )}
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               {t.suggest && (
-                                <button type="button" className="pg-btn" disabled={!!busy}
+                                <BusyButton type="button" disabled={!!busy}
                                   onClick={() => save(`tag:${t.tag}`, 'map_tag', { tag: t.tag, machine_id: t.suggest.id }, `${tr("ผูก")} ${t.tag}`)}>
-                                  {tr('✓ ใช้ข้อเสนอ:')} {t.suggest.machine_no}{t.suggest.line_name ? ` · ${t.suggest.line_name}` : ''}</button>
+                                  {tr('✓ ใช้ข้อเสนอ:')} {t.suggest.machine_no}{t.suggest.line_name ? ` · ${t.suggest.line_name}` : ''}</BusyButton>
                               )}
                               {cur && (
-                                <button type="button" className="pg-btn" disabled={!!busy}
+                                <BusyButton type="button" disabled={!!busy}
                                   onClick={async () => await askConfirm(`${tr("เลิกผูก")} ${t.tag}? ${tr("ข้อมูลของรหัสนี้จะหายจากตารางเทียบจนกว่าจะผูกใหม่")}`) &&
-                                    save(`tag:${t.tag}`, 'map_tag', { tag: t.tag, machine_id: null }, `${tr("เลิกผูก")} ${t.tag}`)}>{tr('เลิกผูก')}</button>
+                                    save(`tag:${t.tag}`, 'map_tag', { tag: t.tag, machine_id: null }, `${tr("เลิกผูก")} ${t.tag}`)}>{tr('เลิกผูก')}</BusyButton>
                               )}
                             </div>
                           </div>
@@ -212,11 +214,11 @@ export default function MachineFactsPanel({ src, canManage, callAdmin }) {
                         {r.map?.is_break ? (
                           /* 🍱 เวลาพัก — ESM ใช้นโยบายพัก (โควตานาที) · กดพักเกินนโยบาย = เสีย A (16/11 · ทาง A) */
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                            <b style={{ color: 'var(--blue)' }}>🍱 {tr("เวลาพัก — ESM คิดจากนโยบายพักเอง")}</b>
+                            <b style={{ color: 'var(--blue)' }}><Icon glyph="🍱" size="1em" /> {tr("เวลาพัก — ESM คิดจากนโยบายพักเอง")}</b>
                             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr("กดพักเกินโควตานโยบาย = เสีย A (พักเกินเวลา")})</span>
                             {canManage && (
-                              <button type="button" className="pg-btn" disabled={!!busy}
-                                onClick={() => save(k, 'map_reason', { ...base, clear: true }, `${tr("ล้างป้ายเวลาพัก")} ${r.code}`)}>{tr("ล้าง")}</button>
+                              <BusyButton type="button" disabled={!!busy}
+                                onClick={() => save(k, 'map_reason', { ...base, clear: true }, `${tr("ล้างป้ายเวลาพัก")} ${r.code}`)}>{tr("ล้าง")}</BusyButton>
                             )}
                           </div>
                         ) : canManage ? (
@@ -229,21 +231,21 @@ export default function MachineFactsPanel({ src, canManage, callAdmin }) {
                             )}
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                               {sug && (
-                                <button type="button" className="pg-btn" disabled={!!busy}
-                                  onClick={() => save(k, 'map_reason', { ...base, downtime_type_id: sug.id }, `${tr("จับคู่เหตุผล")} ${r.code}`)}>{tr('✓ ใช้ข้อเสนอ:')} {sug.name_th}</button>
+                                <BusyButton type="button" disabled={!!busy}
+                                  onClick={() => save(k, 'map_reason', { ...base, downtime_type_id: sug.id }, `${tr("จับคู่เหตุผล")} ${r.code}`)}>{tr('✓ ใช้ข้อเสนอ:')} {sug.name_th}</BusyButton>
                               )}
                               {r.kind === 'onplan' && (
-                                <button type="button" className="pg-btn" disabled={!!busy}
+                                <BusyButton type="button" disabled={!!busy}
                                   title={tr("ใช้กับเหตุผลที่เป็นการกดพักหน้าเครื่อง — ESM คิดเวลาพักจากนโยบายเอง ส่วนที่เกินนโยบายนับเป็นเสีย")}
-                                  onClick={() => save(k, 'map_reason', { ...base, downtime_type_id: null, is_break: true }, `${tr("ติดป้ายเวลาพัก")} ${r.code}`)}>🍱 {tr("เวลาพัก (ESM คิดเอง")})</button>
+                                  onClick={() => save(k, 'map_reason', { ...base, downtime_type_id: null, is_break: true }, `${tr("ติดป้ายเวลาพัก")} ${r.code}`)}><Icon glyph="🍱" size="1em" /> {tr("เวลาพัก (ESM คิดเอง")})</BusyButton>
                               )}
                               {!(r.map && !cur) && (
-                                <button type="button" className="pg-btn" disabled={!!busy}
-                                  onClick={() => save(k, 'map_reason', { ...base, downtime_type_id: null }, `${tr("บันทึก \"ไม่มีใน")} ESM" ${r.code}`)}>{tr('ไม่มีใน ESM')}</button>
+                                <BusyButton type="button" disabled={!!busy}
+                                  onClick={() => save(k, 'map_reason', { ...base, downtime_type_id: null }, `${tr("บันทึก \"ไม่มีใน")} ESM" ${r.code}`)}>{tr('ไม่มีใน ESM')}</BusyButton>
                               )}
                               {r.map && (
-                                <button type="button" className="pg-btn" disabled={!!busy}
-                                  onClick={() => save(k, 'map_reason', { ...base, clear: true }, `${tr("ล้างการจับคู่")} ${r.code}`)}>{tr('ล้าง')}</button>
+                                <BusyButton type="button" disabled={!!busy}
+                                  onClick={() => save(k, 'map_reason', { ...base, clear: true }, `${tr("ล้างการจับคู่")} ${r.code}`)}>{tr('ล้าง')}</BusyButton>
                               )}
                               {r.map && !cur && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ตรวจแล้ว: ไม่มีตัวตรงใน ESM')}</span>}
                             </div>

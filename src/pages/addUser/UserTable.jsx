@@ -5,6 +5,7 @@ import { positionLabel } from '../../utils/positions';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { roleLabel } from '../../utils/roleMeta';
 import { activityOf, activityTone, ACT_UNKNOWN } from '../../utils/accountActivity';
+import Icon from '../../components/Icon';
 import { ROLES } from './shared';
 
 export function renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue }) {
@@ -17,7 +18,7 @@ export function renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue }) 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8, padding: '8px 12px',
             borderRadius: 'var(--r-md)', border: '1px solid var(--red-line)', background: 'var(--red-dim)', fontSize: 12.5 }}>
             <b>{tr('ตารางกรองเฉพาะ:')}</b>
-            <span>{def ? `${def.icon} ${def.what}` : tr("🔴 ทุกบัญชีที่ต้องแก้")}</span>
+            <span>{def ? `${def.what}` : tr("🔴 ทุกบัญชีที่ต้องแก้")}</span>
             <span style={{ color: left ? 'var(--red)' : 'var(--green)', fontWeight: 700 }}>
               {left ? `${tr("เหลือ")} ${left} ${tr("บัญชี")}` : tr("✓ เคลียร์ครบแล้ว")}
             </span>
@@ -74,12 +75,12 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                         <div style={{ marginTop: 3, display: 'flex', flexDirection: 'column', gap: 1, maxWidth: 320 }}>
                           {fx.map(i => (
                             <div key={i.key} title={i.line} style={{ fontSize: 11, color: 'var(--red)', lineHeight: 1.4 }}>
-                              {i.icon} <b>{tr(i.chip)}</b> <span style={{ color: 'var(--text2)' }}>— {tr(i.fix)}</span>
+                              <Icon glyph={i.icon} size="1em" /> <b>{tr(i.chip)}</b> <span style={{ color: 'var(--text2)' }}>— {tr(i.fix)}</span>
                             </div>
                           ))}
                           {inf.length > 0 && (
                             <div title={inf.map(i => i.line).join('\n')} style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.4 }}>
-                              ℹ️ {inf.map(i => i.chip + (i.detail ? ` (${i.detail})` : '')).join(' · ')}
+                              <Icon glyph="ℹ️" size="1em" /> {inf.map(i => i.chip + (i.detail ? ` (${i.detail})` : '')).join(' · ')}
                             </div>
                           )}
                         </div>
@@ -106,7 +107,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                     {u.all_units === true && (
                       <div title={tr("ใบผ่านข้ามหน่วย (profiles.all_units) — แก้ข้อมูลได้ทั้งโรงงาน ไม่ว่าส่วนงาน/CC จะตั้งอะไรไว้")}
                         style={{ fontSize: 11, fontWeight: 700, color: 'var(--amber)', marginTop: 2 }}>
-                        🌐 {tr("ใบผ่านข้ามหน่วย")}
+                        <Icon glyph="🌐" size="1em" /> {tr("ใบผ่านข้ามหน่วย")}
                       </div>
                     )}
                     {(() => {

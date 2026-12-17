@@ -18,6 +18,7 @@ import { SCOPES, SCOPE_COLOR } from './labels.js';
 import { groupLabel, tco2eOf } from './dash.js';
 import { EntryForm, FillBox } from './editParts';
 import { f4, monthKey, monthsLong, num, sel, td, th } from './editUtil.js';
+import BusyButton from '../../components/BusyButton';
 
 function useCfoEdit(year, month, tick, active) {
   const [got, setGot] = useState({ key: null });
@@ -145,8 +146,8 @@ export default function useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q,
           {data ? `${tr('บันทึกแล้ว')} ${done}/${rows.length} · ${tr('ยืนยันแล้ว')} ${confirmed}` : tr('กำลังโหลด…')}
         </span>
         {canEdit && data && <>
-          <button className="pg-btn" disabled={busy || done === confirmed} onClick={() => setMonthStatus('CONFIRMED')} title={tr('ยืนยันข้อมูลทั้งเดือน (ทุก Scope) — แก้/ลบไม่ได้จนกว่าจะเปิด')}>✔ {tr('ยืนยันเดือนนี้')}</button>
-          <button className="pg-btn" disabled={busy || !confirmed} onClick={() => setMonthStatus('DRAFT')}>↺ {tr('เปิดให้แก้')}</button>
+          <BusyButton disabled={busy || done === confirmed} onClick={() => setMonthStatus('CONFIRMED')} title={tr('ยืนยันข้อมูลทั้งเดือน (ทุก Scope) — แก้/ลบไม่ได้จนกว่าจะเปิด')}>✔ {tr('ยืนยันเดือนนี้')}</BusyButton>
+          <BusyButton disabled={busy || !confirmed} onClick={() => setMonthStatus('DRAFT')}>↺ {tr('เปิดให้แก้')}</BusyButton>
         </>}
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์บันทึกข้อมูล CFO (สิทธิ์ "act_cfo:manage")')}</div>}

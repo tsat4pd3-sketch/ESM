@@ -32,6 +32,7 @@ import NoticeBar from '../components/NoticeBar';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 import { isMtnTeamRole, RoleOptGroups, emptyForm, DEPT_ADMIN_ELIGIBLE, posOpts, nzThai } from './addUser/shared';
 import { renderIssueSummary } from './addUser/IssueSummary';
 import { renderIdentityQueue } from './addUser/IdentityQueue';
@@ -862,7 +863,7 @@ export default function AddUser() {
       {actText && (
         <div style={{ fontSize: 12, padding: '7px 10px', marginBottom: 10, borderRadius: 'var(--r-md)',
           border: '1px solid var(--border)', background: 'var(--card-surf)', boxShadow: 'var(--shadow-sm)' }}>
-          🕵️ <b>{tr('บัญชีที่ยังไม่มีการเข้าใช้')}</b> — {actText}
+          <Icon glyph="🕵️" size="1em" /> <b>{tr('บัญชีที่ยังไม่มีการเข้าใช้')}</b> — {actText}
           <span style={{ color: 'var(--muted)' }}>
             {' '}{tr('· เรียงดูได้ที่คอลัมน์')} <b>{tr('เข้าใช้ล่าสุด')}</b>
           </span>

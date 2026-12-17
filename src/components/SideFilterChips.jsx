@@ -15,6 +15,7 @@
 import { SIDES, UNKNOWN_SIDE } from '../utils/logisticSide';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /**
  * value    — '' (ทั้งหมด) | 'inbound' | 'outbound' | 'unknown'
  * counts   — { inbound, outbound, unknown } จำนวนรายการต่อฝั่ง (จาก splitBySide)
@@ -53,7 +54,7 @@ export default function SideFilterChips({ value, onChange, counts = {}, total, u
               border: `1px solid ${on ? c.color : 'var(--border)'}`,
               opacity: dim ? 0.55 : 1,
             }}>
-            {c.icon} {tr(c.short)} <span style={{ fontWeight: 900 }}>{c.count}</span>
+            <Icon glyph={c.icon} size="1em" /> {tr(c.short)} <span style={{ fontWeight: 900 }}>{c.count}</span>
           </button>
         );
       })}

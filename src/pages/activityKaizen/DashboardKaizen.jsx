@@ -14,6 +14,7 @@ import { useSignedUrls } from '../activityKyt/useKyt.js';
 import { BUCKET } from './labels.js';
 import KaizenSheet from './KaizenSheet';
 import { INELIGIBLE, MAN_HOUR_RATE, SCORE_CRITERIA, gradeRanges, isPermanentCode, participation, unitLabel } from './kaizen.js';
+import Icon from '../../components/Icon';
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '7px 8px', textAlign: 'center', whiteSpace: 'nowrap' };
@@ -45,7 +46,7 @@ function ProjectSummary({ year }) {
       .then(({ data, error }) => { if (alive) setSt(error ? { rows: null, err: error.message } : { rows: (data || []).filter(r => bkkDateStr(Date.parse(r.created_at)).startsWith(String(year))), err: null }); });
     return () => { alive = false; };
   }, [year]);
-  const head = <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>🚀 {tr('โปรเจคปรับปรุง')} {yearDisplay(year)}</div>;
+  const head = <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="🚀" size="1em" /> {tr('โปรเจคปรับปรุง')} {yearDisplay(year)}</div>;
   if (st.err) return <div style={{ ...card, color: 'var(--red)', fontSize: 13 }}>{head}{tr('อ่านโปรเจคปรับปรุงไม่ได้')} — {st.err}</div>;
   if (!st.rows) return <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{head}{tr('กำลังโหลด…')}</div>;
   const r = st.rows;

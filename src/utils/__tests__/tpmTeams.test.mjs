@@ -143,3 +143,11 @@ test('mlStats — ชุดที่ไม่ได้ส่ง = null · นั
   assert.equal(n.dtTotal, null);
   assert.equal(n.planTotal, null);
 });
+
+test('อาการ "ระบุไม่ได้" ไม่นับเป็นมีอาการเสีย · mlStats นับแยกให้จอโชว์', () => {
+  const r = moStats([{ machine_no: 'SW-10', report_at: at('2026-12-09'), failure_mode: 'unknown' }], machines, '2026-12-09');
+  assert.equal(r.byClass.machine.noFailureNow, 1);
+  const s = TT.mlStats({ allMos: [{ machine_no: 'SW-10', failure_mode: 'unknown' }, { machine_no: 'SW-10', failure_mode: 'wear' }], todayStr: '2026-12-10' });
+  assert.equal(s.moFailure, 1);
+  assert.equal(s.moUnknown, 1);
+});

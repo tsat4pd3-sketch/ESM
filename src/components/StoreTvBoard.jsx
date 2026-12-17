@@ -11,6 +11,7 @@ import {
 import MatLabel from './MatLabel';
 import StoreCallSiren from './StoreCallSiren';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 /* ══ 📺 จอทีวีสโตร์ — ส่งของเข้าไลน์ ↔ รับของเข้าคลัง สลับเอง (`/tv?dept=storeq` · 2026-11-24 · คำสั่ง user)
    ⚠️ **ไม่ใช่หน้าใหม่** — มุมมองที่ 5 ของ Andon Board (`/tv` = จอแขวน · ไม่เด้ง login · อ่านอย่างเดียว) แบบเดียวกับ `<MoTvBoard>`
@@ -95,7 +96,7 @@ export default function StoreTvBoard({ inScope }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: tv ? 16 : 10 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ fontSize: fz(20, 44), fontWeight: 900, color: 'var(--text)' }}>
-          {isSend ? tr('🏬 สโตร์ · ส่งของเข้าไลน์') : `${tr('📥 สโตร์ · รับของเข้าคลัง')}${dest ? ` · ${dest}` : ''}`}
+          {isSend ? <><Icon glyph="🏬" size="1em" /> {tr('สโตร์ · ส่งของเข้าไลน์')}</> : `${tr('สโตร์ · รับของเข้าคลัง')}${dest ? ` · ${dest}` : ''}`}
         </div>
         <div style={{ fontSize: fz(13, 24), color: 'var(--text2)' }}>
           {isSend ? tr('ใบที่ไลน์เรียกของ — รอนานสุดขึ้นก่อน') : tr('ไลน์ปิดใบผลิตแล้ว — ค้างนานสุดขึ้นก่อน')}

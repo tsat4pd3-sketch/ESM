@@ -16,6 +16,8 @@ import BomSheetGroups from './BomSheetGroups';
 import { statusColor } from '../utils/statusTone';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ═══ 🔁 คู่ที่ "ของชิ้นเดียวถูกนิยามไว้ 2 ใบ" — จอให้ PE ไล่เคลียร์ ════════════════════
    แท็บ 🔁 ใน /products (?tab=bomdup) · user 08/10: *"ทำจอสรุป 94 คู่ให้ PE ไล่เคลียร์เลย"*
 
@@ -202,7 +204,7 @@ export default function BomDupPanel({ onOpenSheet }) {
       <FilterBar style={{ marginBottom: 12 }}>
         <Segmented label={tr('สถานะ')} value={vFilter} onChange={setVFilter} options={[
           { value: 'open', label: `${tr("ยังไม่ตรวจ")} (${prog.open})` },
-          { value: 'hot', label: `🔥 ${tr("ของร้อน")} (${prog.openHot})` },
+          { value: 'hot', label: `${tr("ของร้อน")} (${prog.openHot})` },
           { value: 'cleared', label: `${tr("ตรวจแล้ว")} (${prog.cleared})` },
           { value: 'all', label: `${tr("ทั้งหมด")} (${prog.total})` },
         ]} />
@@ -216,7 +218,7 @@ export default function BomDupPanel({ onOpenSheet }) {
         alignContent: 'start', marginBottom: 12 }}>
         {[
           { k: 'เหลือต้องตรวจ', v: prog.open, c: prog.open ? WARN : OK, sub: `${tr("จากทั้งหมด")} ${prog.total} ${tr("คู่")}` },
-          { k: '🔥 ของร้อนที่ยังไม่แตะ', v: prog.openHot, c: prog.openHot ? BAD : OK, sub: tr("ขาดของ / ขัดกัน / มีเกิน") },
+          { k: 'ของร้อนที่ยังไม่แตะ', v: prog.openHot, c: prog.openHot ? BAD : OK, sub: tr("ขาดของ / ขัดกัน / มีเกิน") },
           { k: 'MAT ที่หายจากการระเบิด', v: counts.missingMats, c: counts.missingMats ? BAD : OK, sub: tr("ความต้องการเป็น 0 ทั้งที่ใช้จริง") },
           { k: '⚠️ มีใบที่ 3 ด้วย', v: counts.thirdSheet, c: counts.thirdSheet ? BAD : OK, sub: tr("เทียบ 2 ใบแล้วตัดสินไม่ได้") },
           { k: 'ตรวจแล้ว', v: prog.cleared, c: OK, sub: prog.stale ? `⚠️ ${prog.stale} ${tr("คู่ต้องตรวจซ้ำ (BOM เปลี่ยน")})` : tr("ข้อมูลยังเหมือนตอนตรวจ") },
@@ -354,9 +356,9 @@ export default function BomDupPanel({ onOpenSheet }) {
                               border: '1px solid var(--border2)', background: 'var(--bg)', color: 'var(--text)' }} />
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                             {DUP_DECISIONS.map(d => (
-                              <button key={d.value} type="button" disabled={busy} title={tr(d.hint)}
+                              <BusyButton bare key={d.value} type="button" disabled={busy} title={tr(d.hint)}
                                 onClick={() => saveReview(p, d.value, noteText)}
-                                style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>{tr(d.label)}</button>
+                                style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>{tr(d.label)}</BusyButton>
                             ))}
                             <button type="button" onClick={() => { setNoteFor(''); setNoteText(''); }}
                               style={{ ...btn, fontSize: 11 }}>{tr('ยกเลิก')}</button>
@@ -367,12 +369,12 @@ export default function BomDupPanel({ onOpenSheet }) {
                           <button type="button" disabled={busy}
                             onClick={() => { setNoteFor(p.dupKey); setNoteText(p.review?.note || ''); }}
                             style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>
-                            {p.cleared ? tr('✏️ แก้ผลตรวจ') : tr('✓ ตรวจแล้ว…')}
+                            {p.cleared ? <><Icon glyph="✏️" size="1em" /> {tr('แก้ผลตรวจ')}</> : tr('✓ ตรวจแล้ว…')}
                           </button>
                           {p.review && (
-                            <button type="button" disabled={busy} onClick={() => clearReview(p)}
+                            <BusyButton bare type="button" disabled={busy} onClick={() => clearReview(p)}
                               title={tr('ลบผลตรวจ — คู่นี้กลับเข้าคิว')}
-                              style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>{tr('↩ ยกเลิก')}</button>
+                              style={{ ...btn, fontSize: 11, cursor: busy ? 'wait' : 'pointer' }}>{tr('↩ ยกเลิก')}</BusyButton>
                           )}
                         </div>
                       )}

@@ -3,12 +3,15 @@
 import { supabaseDR } from '../../supabaseClient';
 import { STATUS_COLOR, getSpcStatus } from '../../lib/spc';
 import { isAmTeam } from '../../utils/pmTeams';
+import { inspLink } from '../../utils/inspLink';
 import NoticeBar from '../../components/NoticeBar';
 import { dateLocale, tr } from '../../utils/i18n';
 import { getWorkDate } from '../../utils/workDate';
 import { AM_FREQ_META } from '../../utils/amCheckFreq';
 import { tint } from '../../utils/statusTone';
-import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { isSafetyDevice, SAFETY_DEVICE_LABEL, SAFETY_DEVICE_HINT } from '../../utils/safetyDevice';
+import { cpReadingsAvg, cpReadingsFilled, isXyCp } from '../../utils/cpReadings';   // 📏 ช่อง ①②③ / X,Y (15/12)
+import Icon from '../../components/Icon';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 
 /* 🔩 จุดชิมของ fixture บนใบตรวจ PM (2026-09-08 · คำสั่ง user "shim record กับการตรวจใช้กลไกเดียวกัน")
    ข้อมูลแยกตาราง (fixture_points/fixture_shim_events) แต่ "รูป + หมุด" ชุดเดียวกับจุดตรวจ PM:
@@ -108,7 +111,7 @@ export function measureStdText(cp) {
 /** ตัวอักษรบนปุ่มบันทึกสีเหลือง (ยังไม่ครบ) — ใช้ร่วมใบเดี่ยว/ใบสถานี */
 export const SAVE_WARN_INK = '#1a1a1a'
 export function cpFilledOf(cp, r) {
-  if (cp.type === 'variable') return r?.v1 !== '' && r?.v2 !== '' && r?.v3 !== '' && r?.v1 != null
+  if (cp.type === 'variable') return cpReadingsFilled(cp, r)   // 📏 XY = 2 ช่อง (utils/cpReadings.js)
   if (cp.type === 'measure') return r?.mval !== '' && r?.mval != null
   return !!r?.attr
 }
@@ -119,8 +122,8 @@ export function overallOf(checkpoints, results) {
     const r = results[cp.id]
     if (!r) { hasEmpty = true; continue }
     if (cp.type === 'variable') {
-      if (r.v1 === '' || r.v2 === '' || r.v3 === '') { hasEmpty = true; continue }
-      if (getSpcStatus(computeAvg(r.v1, r.v2, r.v3), cp) === 'fail') hasFail = true
+      if (!cpReadingsFilled(cp, r)) { hasEmpty = true; continue }
+      if (getSpcStatus(cpReadingsAvg(cp, r), cp) === 'fail') hasFail = true
     } else if (cp.type === 'measure') {
       const st = measureStatus(r.mval, cp)
       if (st == null) { hasEmpty = true; continue }
@@ -141,8 +144,9 @@ export function buildResultRows(inspectionId, checkpoints, results, carryTextOf 
     if (cp.type === 'variable') {
       const v1 = r.v1 !== '' ? Number(r.v1) : null
       const v2 = r.v2 !== '' ? Number(r.v2) : null
-      const v3 = r.v3 !== '' ? Number(r.v3) : null
-      const avg = computeAvg(r.v1, r.v2, r.v3)
+      // 📏 ข้อ XY ไม่มีช่อง 3 — ห้ามเก็บค่าค้าง (จุดคำนวณเติม v3 ให้) ไม่งั้น SPC นับ 3 ค่า
+      const v3 = !isXyCp(cp) && r.v3 !== '' && r.v3 != null ? Number(r.v3) : null
+      const avg = cpReadingsAvg(cp, r)
       return { inspection_id: inspectionId, checkpoint_id: cp.id, value_1: v1, value_2: v2, value_3: v3, avg_value: avg, value_numeric: avg, status: getSpcStatus(avg, cp) ?? (avg != null ? 'pass' : null) }
     }
     if (cp.type === 'measure') {
@@ -161,7 +165,7 @@ export function ngTopicsOf(checkpoints, results) {
   return checkpoints.filter(cp => {
     const r = results[cp.id]
     if (!r) return false
-    return cp.type === 'variable' ? getSpcStatus(computeAvg(r.v1, r.v2, r.v3), cp) === 'fail'
+    return cp.type === 'variable' ? getSpcStatus(cpReadingsAvg(cp, r), cp) === 'fail'
       : cp.type === 'measure' ? measureStatus(r.mval, cp) === 'fail' : r.attr === 'ng'
   }).map(cp => cp.name)
 }
@@ -194,10 +198,7 @@ export async function stampPlansAfterCheck(checklistId) {
    ใบ AM → หน้าบันทึกผลตรวจ AM ใน Daily Checker · ใบ PM → หน้าตรวจของช่าง · เปิดเครื่องนั้นให้เลย (?equip=)
    แยกด้วย isAmTeam() (mtn_teams.kind) เท่านั้น · ไม่รู้ทีม = ไม่ส่ง link (ถอยไป map ref_table เดิม) */
 export function inspNotifLink(dept, jigId) {
-  if (!dept) return undefined
-  const q = new URLSearchParams({ dept: String(dept) })
-  if (jigId) q.set('equip', String(jigId))
-  return isAmTeam(dept) ? `/daily-checker?tab=amcheck&${q.toString()}` : `/pm?tab=check&${q.toString()}`
+  return inspLink(dept, jigId)   // 🔗 ของกลาง utils/inspLink.js (11/12) — รูปแบบลิงก์เดิมเป๊ะ
 }
 
 /* 🗓️ แถบ "ข้อที่ยังไม่ถึงรอบ" ของใบ AM (26/11 · utils/amCheckFreq.js) — ใช้ทั้งใบเดี่ยวและใบรวมสถานี
@@ -208,7 +209,7 @@ export function AmNotDueBar({ notDue = [], err = '', shown = false, onToggle }) 
   const fmt = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—')
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '7px 12px', marginBottom: 8, borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', fontSize: 12.5, color: 'var(--text2)' }}>
-      <span>🗓️ <b>{tr('ยังไม่ถึงรอบ')} {notDue.length} {tr('ข้อ')}</b> — {notDue.slice(0, 4).map(x => `${x.cp.name} (${tr(AM_FREQ_META[x.freq]?.label || x.freq)} · ${tr('ตรวจแล้ว')} ${fmt(x.lastDate)})`).join(' · ')}{notDue.length > 4 ? ' …' : ''}</span>
+      <span><Icon glyph="🗓️" size="1em" /> <b>{tr('ยังไม่ถึงรอบ')} {notDue.length} {tr('ข้อ')}</b> — {notDue.slice(0, 4).map(x => `${x.cp.name} (${tr(AM_FREQ_META[x.freq]?.label || x.freq)} · ${tr('ตรวจแล้ว')} ${fmt(x.lastDate)})`).join(' · ')}{notDue.length > 4 ? ' …' : ''}</span>
       <span style={{ flex: 1 }} />
       <button type="button" onClick={onToggle} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--card)', color: 'var(--text)', cursor: 'pointer' }}>
         {shown ? tr('ซ่อนข้อที่ยังไม่ถึงรอบ') : tr('แสดงเพื่อตรวจเพิ่ม')}
@@ -222,7 +223,7 @@ export function AmNotDueBar({ notDue = [], err = '', shown = false, onToggle }) 
 /* 🛡️ ป้าย Safety device ต่อหัวข้อตรวจ (08/12 · utils/safetyDevice.js) — ป้ายอย่างเดียว ไม่เปลี่ยนวิธีตรวจ */
 export function SafetyDeviceChip({ cp }) {
   if (!isSafetyDevice(cp)) return null
-  return <span title={tr(SAFETY_DEVICE_HINT)} style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-xs)', padding: '0 5px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>🛡 {SAFETY_DEVICE_LABEL}</span>
+  return <span title={tr(SAFETY_DEVICE_HINT)} style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--red)', background: 'var(--red-dim)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-xs)', padding: '0 5px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}><Icon glyph="🛡" size="1em" /> {SAFETY_DEVICE_LABEL}</span>
 }
 
 export const pmHasInput = (results, notes) => !!(notes && String(notes).trim())

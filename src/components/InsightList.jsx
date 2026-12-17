@@ -18,6 +18,7 @@
 import { useState, useRef, useLayoutEffect } from 'react';
 import { toneVar } from '../utils/statusTone';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 /** จำนวนข้อที่โชว์ตอนย่อ — 3 ข้อ (เพดานที่ user สั่งไว้ 16/11 "ไม่เกิน 3-4 บรรทัดพอ") */
 export const INSIGHT_SHOWN = 3;
@@ -27,7 +28,7 @@ export default function InsightList({ k = 1, items = [], max = INSIGHT_SHOWN, li
   const boxRef = useRef(null);
   const [clipped, setClipped] = useState(false);
   const fs = (n) => Math.max(11, Math.round(n * k));
-  const sig = items.map((x) => `${x.icon}${x.text}`).join('¦');   // 🔴 dep ต้องเป็น primitive (array ใน deps = วัดใหม่ทุกเฟรม)
+  const sig = items.map((x) => `${x.text}`).join('¦');   // 🔴 dep ต้องเป็น primitive (array ใน deps = วัดใหม่ทุกเฟรม)
 
   /* ข้อที่โชว์ถูกตัดท้ายจริงไหม — วัดของที่วาดแล้ว ไม่เดาจากความยาวตัวอักษร (ความกว้างกล่องต่างกันทุกจอ) */
   useLayoutEffect(() => {
@@ -52,9 +53,9 @@ export default function InsightList({ k = 1, items = [], max = INSIGHT_SHOWN, li
       )}
       <div ref={boxRef} style={{ display: 'grid', gap: Math.max(2, Math.round(3 * k)), alignContent: 'start', minWidth: 0 }}>
         {shown.map((l, i) => (
-          <div key={`${l.icon}${i}`} title={l.text}
+          <div key={`${i}`} title={l.text}
             style={{ display: 'flex', gap: 6, fontSize: fs(11.5), lineHeight: 1.4, minWidth: 0 }}>
-            <span style={{ flexShrink: 0 }}>{l.icon}</span>
+            <span style={{ flexShrink: 0 }}><Icon glyph={l.icon} size="1em" /></span>
             <span data-ins-txt="1" style={{
               /* 🔴 โทน 'none' = "ไม่ได้ตัดสินว่าดี/แย่" ⇒ สีตัวหนังสือรอง **ไม่ใช่ `--muted`**
                  (ข้อความยาวสีจางอ่านไม่ออกบนจอ TV · สี good/warn/bad ยังมาจาก token ของสถานะเหมือนเดิม) */

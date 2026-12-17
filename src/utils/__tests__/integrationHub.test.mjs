@@ -123,7 +123,7 @@ test('mergeKinds: DB แก้ชื่อชนิดในตัวได้ �
   assert.equal(kindOf('machine_live', ks).label, 'สถานะสดของเครื่อง');   // DB ไม่มีแถว = ยังอยู่ตามโค้ด
   assert.equal(mergeKinds(null).length, INTEGRATION_KINDS.length);
   assert.ok(mergeKinds(null).every(k => k.builtin));
-  assert.equal(kindLabel('temp', ks), '📈 อุณหภูมิ');
+  assert.equal(kindLabel('temp', ks), 'อุณหภูมิ');
   assert.match(kindLabel('nope', ks), /ไม่รู้จัก/);
 });
 

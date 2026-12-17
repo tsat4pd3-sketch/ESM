@@ -53,7 +53,9 @@ import { tr } from '../utils/i18n';
 import { pickSignerPatch } from '../utils/selfSign';
 import { createBurstTracker, normScanCode } from '../utils/scanWedge';   // 🔫 แยก "สแกนบัตร" ออกจาก "พิมพ์รหัส" (A6 · 24/11)
 import { askConfirm } from '../utils/askConfirm';
-import { notifyEvent } from '../utils/notifyEvent';   // 🔔 25/11: พบพฤติกรรมไม่ปลอดภัย = แจ้ง (เดิมเงียบ)
+import { notifyEvent } from '../utils/notifyEvent';
+import BusyButton from '../components/BusyButton';
+import Icon from '../components/Icon';   // 🔔 25/11: พบพฤติกรรมไม่ปลอดภัย = แจ้ง (เดิมเงียบ)
 /* ⚠️ ห้าม import SHIFT_OPTIONS มาใช้ที่นี่ (เคยพลาดมาแล้ว — ดูหัวข้อ SHEET_SHIFT_OPTIONS ด้านล่าง) */
 
 const thisMonth = () => {
@@ -399,7 +401,7 @@ export default function BbsCheck() {
   const autoFill = async () => {
     if (!canRecord || !lineObj) return;
     if (!autoAgreements.length) {
-      return toast.error(tr("ยังไม่มีข้อตกลงข้อไหนผูกกับผลตรวจ PPE — ตั้งที่ปุ่ม 📋 ข้อตกลง"));
+      return toast.error(tr("ยังไม่มีข้อตกลงข้อไหนผูกกับผลตรวจ PPE — ตั้งที่ปุ่ม ข้อตกลง"));
     }
     setBusy(true);
     try {
@@ -627,7 +629,7 @@ export default function BbsCheck() {
       <ReadOnlyNote show={!canRecord} role={role} what={tr("บันทึกผลสังเกต BBS")} permKey="bbs:record" />
 
       {canRecord && lineObj && !lineWrite.ok && (
-        <NoticeBar tone="warn" style={{ marginBottom: 12 }}>🔒 {writeBlockText(lineWrite, { what: `${tr("ใบ BBS ของไลน์")} ${lineObj.name}`, unit: lineObj.section || '' })}</NoticeBar>
+        <NoticeBar tone="warn" style={{ marginBottom: 12 }}><Icon glyph="🔒" size="1em" /> {writeBlockText(lineWrite, { what: `${tr("ใบ BBS ของไลน์")} ${lineObj.name}`, unit: lineObj.section || '' })}</NoticeBar>
       )}
       {loadWarn && (
         <NoticeBar tone="bad" style={{ marginBottom: 12 }}>{loadWarn} {tr('— ตัวเลขบนหน้านี้อาจไม่ครบ')}</NoticeBar>
@@ -639,9 +641,9 @@ export default function BbsCheck() {
           {/* ปุ่มตายตัว ≤2 (UI §6.35): [เติมจากผลตรวจ PPE] [พิมพ์/PDF] · ข้อตกลง → ⋯ */}
           <OverflowMenu items={[{ key: 'agree', icon: '📋', label: tr("ข้อตกลง"), badge: agreements.length, onClick: () => setShowAgree(true) }]} />
           {canRecord && (
-            <button type="button" className="pg-btn primary" onClick={autoFill} disabled={busy || !emps.length}>
-              {busy ? tr('กำลังเติม…') : tr('เติมจากผลตรวจ PPE')}
-            </button>
+            <BusyButton type="button" variant="primary" onClick={autoFill} busy={busy} busyLabel={tr('กำลังเติม…')} disabled={!emps.length}>
+              {tr('เติมจากผลตรวจ PPE')}
+            </BusyButton>
           )}
           <button type="button" className="pg-btn" onClick={doPrint} disabled={!sheet}>{tr('พิมพ์ / PDF')}</button>
         </>} />
@@ -683,7 +685,7 @@ export default function BbsCheck() {
             {codeSigner && codeSigner.state !== 'no_code' && (
               <div style={{ fontSize: 11, marginTop: 3, maxWidth: 220, lineHeight: 1.4,
                 color: codeSigner.state === 'ok' ? 'var(--muted)' : 'var(--amber)' }}>
-                {codeSigner.name ? `👤 ${codeSigner.name}` : ''}
+                {codeSigner.name ? `${codeSigner.name}` : ''}
                 {codeSigner.note ? `${codeSigner.name ? ' · ' : ''}${codeSigner.note}` : ''}
               </div>
             )}
@@ -884,7 +886,7 @@ export default function BbsCheck() {
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 12, alignItems: 'center' }}>
         {MARKS.map(m => (
           <span key={m.key} style={{ color: 'var(--text2)' }}>
-            <b style={{ color: m.color, fontSize: 14 }}>{m.key === 'ng' ? '1-13' : m.glyph}</b> {tr(m.label)}
+            <b style={{ color: m.color, fontSize: 14 }}><Icon glyph={m.key === 'ng' ? '1-13' : m.glyph} size="1em" /></b> {tr(m.label)}
           </span>
         ))}
         <span style={{ flex: 1 }} />
@@ -1052,9 +1054,9 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
           {canManage && <button onClick={add} style={btn()}>{tr('＋ เพิ่มข้อ')}</button>}
           <button onClick={onClose} style={btn()}>{tr('ปิด')}</button>
           {canManage && (
-            <button onClick={save} disabled={saving} style={btn('var(--accent)')}>
-              {saving ? tr('กำลังบันทึก…') : tr('บันทึก')}
-            </button>
+            <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={btn('var(--accent)')}>
+              {tr('บันทึก')}
+            </BusyButton>
           )}
         </div>
       </div>

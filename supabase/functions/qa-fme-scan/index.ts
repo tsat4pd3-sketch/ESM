@@ -12,11 +12,27 @@
 // ปิดทั้งระบบได้ที่ qa_fme_config.is_enabled (default false — ต้องกดเปิดเองที่ /qa)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+/* 🏭 ระบบกรุ๊ปบน INET ไม่ใช้ Telegram (user 10/12) — env `GRP_MODE=1` เท่านั้น (Supabase ไม่ตั้ง ⇒ ส่ง Telegram เหมือนเดิมเป๊ะ)
+   ตัดทุก request ไป api.telegram.org ก่อนออกเน็ต — ฐานสำเนามี bot_token จริงติดมา (ล้างใน 20261210f ด้วย) · ตอบ 403 แบบที่ Telegram ตอบ
+   ⇒ โค้ดเดิมถือว่า "ส่งไม่สำเร็จ" ตามทางปกติ แจ้งเตือนในแอปเดินต่อ · 📄 docs/modules/group-platform.md §ขั้น B++ */
+if (Deno.env.get('GRP_MODE') === '1') {
+  const grpTgBase = globalThis.fetch;
+  globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (u.startsWith('https://api.telegram.org/')) {
+      return Promise.resolve(new Response(JSON.stringify({ ok: false, error_code: 403, description: 'Telegram ปิดบนระบบกรุ๊ป (INET)' }),
+        { status: 403, headers: { 'content-type': 'application/json' } }));
+    }
+    return grpTgBase(input, init);
+  }) as typeof fetch;
+}
+
 /* 🏭 ระบบกรุ๊ปบน INET — env `GRP_MODE=1` เท่านั้น (Supabase ไม่ตั้ง ⇒ grpScan คืน handler เดิม · fetch ตัวเดิมเป๊ะ)
    งานสแกนวนทีละโรงงาน (`GRP_PLANTS` คั่นจุลภาค · ไม่ตั้ง = `GRP_LEGACY_PLANT` · body ระบุ plant_node_id = โรงงานเดียว) — รอบของโรงงาน P:
    ① อ่าน/แก้ /rest/v1/<ตาราง> ที่มีคอลัมน์ plant_node_id = เติม plant_node_id=eq.P (โครงตารางจาก OpenAPI ของฐานนั้น · อ่านไม่ได้ = ล้มทั้งรอบ)
    ② view ที่ไม่มีคอลัมน์โรงงาน (`GRP_RLS_VIEWS`) = อ่านด้วยบัตรชั่วคราวของโรงงาน P (เซ็นด้วย JWT_SECRET · อ่านอย่างเดียว · 5 นาที)
       ⇒ ด่านโรงงานของตารางใต้ view (security_invoker · 20261208c) กรองให้เอง · ไม่มี JWT_SECRET = ล้มรอบ (ไม่ปล่อยอ่านทั้งก้อน)
+      + ตารางค่าตั้งต่อไซต์ (20261214a · E4) = บัตรเดียวกัน ⇒ RLS เลือกค่าของโรงงานนั้น ไม่มี = ค่ากรุ๊ป (กรองด้วย plant_node_id = ได้ 2 แถว)
    ③ upsert ที่ชี้ unique ที่แปลงเป็นรายโรงงานแล้ว (`GRP_PLANT_CONFLICT` = ชุดเดียวกับ src/utils/grpPlantUnique.js · มีด่าน) = เติม plant_node_id ใน on_conflict
    ④ ทุกคำขอแนบ header x-esm-plant (แถวใหม่ลงโรงงาน P · 20261210d · แจ้งเตือนตัดผู้รับคนละโรงงาน · 20261210b)
    ⑤ เรียก /functions/v1/* = ใส่ plant_node_id ใน body (ตัวส่งปลายทางอ่านต่อ)
@@ -24,8 +40,16 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const GRP_MODE = Deno.env.get('GRP_MODE') === '1';
 const GRP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GRP_LEGACY = Deno.env.get('GRP_LEGACY_PLANT') || '';
-const GRP_RLS_VIEWS = new Set(['v_kanban_round_due', 'v_store_abnormal']);
-const GRP_PLANT_CONFLICT: Record<string, string> = { qa_fme_obligations: 'line_name,work_date,shift,mat_no,stage,seq' };
+const GRP_RLS_VIEWS = new Set(['v_kanban_round_due', 'v_store_abnormal',
+  'qa_fme_config', 'obeya_cost_settings', 'dt_alert_config', 'kanban_calc_settings', 'transport_settings']);   // ตารางค่าตั้งต่อไซต์ (E4)
+const GRP_PLANT_CONFLICT: Record<string, string> = {
+  qa_fme_obligations: 'line_name,work_date,shift,mat_no,stage,seq',
+  station_output_rollup: 'work_date,line_name,shift',
+  energy_live: 'scope_kind,scope_name,field',
+  energy_readings: 'scope_kind,scope_name,bucket_at',
+  energy_daily: 'scope_kind,scope_name,day',
+  energy_topic_unmapped: 'topic',
+};
 const grpAls = GRP_MODE ? new (await import('node:async_hooks')).AsyncLocalStorage<string>() : null;
 const grpBaseFetch = globalThis.fetch;
 const grpB64 = (b: Uint8Array | string) => btoa(typeof b === 'string' ? unescape(encodeURIComponent(b)) : String.fromCharCode(...b))

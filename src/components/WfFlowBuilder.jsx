@@ -14,6 +14,7 @@ import { flowNodes, placeStep, assigneeLabel, whenValues, WHEN_FIELD_TYPES, WHEN
 import useIsMobile from '../utils/useIsMobile';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 
 const DT = 'application/x-wf-step';
 const PALETTE = [
@@ -133,7 +134,7 @@ export default function WfFlowBuilder({ steps, fields, onChange, readOnly, fixed
             <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {st.label || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{tr('ยังไม่ตั้งชื่อขั้น')}</span>}</span>
           </div>
-          <div style={{ fontSize: 12, color: who ? 'var(--text2)' : 'var(--amber)', marginTop: 3 }}>👤 {who ? tr(who) : tr('ยังไม่ได้เลือกผู้อนุมัติ')}</div>
+          <div style={{ fontSize: 12, color: who ? 'var(--text2)' : 'var(--amber)', marginTop: 3 }}><Icon glyph="👤" size="1em" /> {who ? tr(who) : tr('ยังไม่ได้เลือกผู้อนุมัติ')}</div>
           {condLone && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3 }}>↷ {tr('ทำเมื่อ')} {fieldLabel(st.when.field)} {tr(WHEN_OPS.find(o => o.op === st.when.op)?.label || '')} {valueLabel(st.when.field, st.when.value)}</div>}
           {st.skip_if && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>↷ {tr('ข้ามขั้นนี้เมื่อใบไม่ต้องผ่าน QA')}</div>}
           {errs.length > 0 && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 3 }}>⚠ {errs[0]}{errs.length > 1 ? ` (+${errs.length - 1})` : ''}</div>}
@@ -152,7 +153,7 @@ export default function WfFlowBuilder({ steps, fields, onChange, readOnly, fixed
     return (
       <div key={`b${n.start}`} style={{ border: '1px dashed var(--amber)', borderRadius: 12, padding: 10, background: 'var(--bg2)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-          <span style={{ fontWeight: 800, fontSize: 13 }}>🔀 {tr('แยกทางตาม')}</span>
+          <span style={{ fontWeight: 800, fontSize: 13 }}><Icon glyph="🔀" size="1em" /> {tr('แยกทางตาม')}</span>
           {editable
             ? <select value={n.field} onChange={e => setBranchField(n, e.target.value)} style={{ ...inp, width: 'auto', minWidth: 140 }}>
                 {[...new Set([n.field, ...branchFields.map(x => x.key)])].map(k => <option key={k} value={k}>{fieldLabel(k)}</option>)}
@@ -192,7 +193,7 @@ export default function WfFlowBuilder({ steps, fields, onChange, readOnly, fixed
 
   const canvas = (
     <div style={{ border: '1px dashed var(--border)', borderRadius: 10, padding: 12, background: 'var(--bg2)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignContent: 'start', minWidth: 0 }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', marginBottom: 8 }}>🗺️ {tr('ผังขั้นของใบ (เดินจากบนลงล่าง)')}</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', marginBottom: 8 }}><Icon glyph="🗺️" size="1em" /> {tr('ผังขั้นของใบ (เดินจากบนลงล่าง)')}</div>
       {pill(`▶ ${tr('ผู้เปิดใบยื่นใบ')}`)}
       {arrow('a0')}
       {slot({ main: 0 })}
@@ -210,7 +211,7 @@ export default function WfFlowBuilder({ steps, fields, onChange, readOnly, fixed
 
   const paletteBox = !editable ? null : (
     <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}>🧰 {tr('ชิ้นส่วนผัง')}</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}><Icon glyph="🧰" size="1em" /> {tr('ชิ้นส่วนผัง')}</div>
       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{isMobile ? tr('แตะเพื่อเพิ่มท้ายผัง') : tr('ลากไปวางในผัง หรือคลิกเพื่อเพิ่มท้ายผัง')}</div>
       <div style={{ display: isMobile ? 'flex' : 'grid', flexWrap: 'wrap', gap: 6 }}>
         {PALETTE.filter(p => p.id !== 'branch' || allowBranch).map(p => {
@@ -220,7 +221,7 @@ export default function WfFlowBuilder({ steps, fields, onChange, readOnly, fixed
               onDragStart={(e) => startDrag(e, { kind: p.id })} onDragEnd={endDrag} onClick={() => addAt({ main: nodes.length }, p.id)}
               title={off ? tr('ต้องมีช่อง "ตัวเลือก" หรือ "ใช่/ไม่ใช่" ในฟอร์มก่อน') : tr(p.hint)}
               style={{ ...ghost, display: 'grid', gap: 2, textAlign: 'left', cursor: off ? 'not-allowed' : 'grab', opacity: off ? 0.55 : 1 }}>
-              <span style={{ fontSize: 12, fontWeight: 800 }}>{p.icon} {tr(p.label)}</span>
+              <span style={{ fontSize: 12, fontWeight: 800 }}><Icon glyph={p.icon} size="1em" /> {tr(p.label)}</span>
               <span style={{ fontSize: 11, color: 'var(--muted)' }}>{off ? tr('ต้องมีช่องตัวเลือก/ใช่-ไม่ใช่ในฟอร์มก่อน') : tr(p.hint)}</span>
             </button>
           );
@@ -236,7 +237,7 @@ export default function WfFlowBuilder({ steps, fields, onChange, readOnly, fixed
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', minWidth: 0 }}>
         {hasWhen(st) && (
           <div style={{ fontSize: 12, padding: '6px 8px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--amber)' }}>
-            🔀 {tr('ทำขั้นนี้เมื่อ')} <b>{fieldLabel(st.when.field)}</b> {tr(WHEN_OPS.find(o => o.op === st.when.op)?.label || '')}
+            <Icon glyph="🔀" size="1em" /> {tr('ทำขั้นนี้เมื่อ')} <b>{fieldLabel(st.when.field)}</b> {tr(WHEN_OPS.find(o => o.op === st.when.op)?.label || '')}
             {editable ? (
               <select value={st.when.value} onChange={e => apply(placeStep(steps, sel, { branch: nodes.findIndex(n => n.kind === 'branch' && sel >= n.start && sel <= n.end), value: e.target.value }))}
                 style={{ ...inp, width: 'auto', minWidth: 110, marginLeft: 6, display: st.when.op === 'eq' ? 'inline-block' : 'none' }}>
@@ -261,7 +262,7 @@ export default function WfFlowBuilder({ steps, fields, onChange, readOnly, fixed
     <div style={{ display: 'grid', gridTemplateColumns: `${editable ? '190px ' : ''}minmax(0, 1fr) 340px`, gap: 14, alignItems: 'start' }}>
       {paletteBox}{canvas}
       <div style={{ position: 'sticky', top: 12, display: 'grid', gap: 8, alignContent: 'start' }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}>⚙️ {tr('ตั้งค่าขั้นที่เลือก')}</div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)' }}><Icon glyph="⚙️" size="1em" /> {tr('ตั้งค่าขั้นที่เลือก')}</div>
         {inspectorBody()}
       </div>
     </div>

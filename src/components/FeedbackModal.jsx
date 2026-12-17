@@ -13,6 +13,8 @@ import { takeFeedbackPrefill } from '../utils/feedbackPrefill';
 import { usePerms } from '../utils/usePerms';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 /*
   💬 กล่องรับ feedback จากผู้ใช้หน้างาน (2026-08-14 · คำขอ user)
   เดิม feedback วิ่งผ่าน LINE → ตกหล่น ค้นย้อนไม่ได้ ไม่รู้ว่าเรื่องไหนแก้แล้ว
@@ -49,7 +51,7 @@ const KINDS = [
   { key: 'question', icon: '❓', label: 'คำถาม',         color: '#3b82f6' },
 ];
 const STATUS = {
-  new:     { label: '🆕 ใหม่',      color: '#ef4444' },
+  new:     { label: 'ใหม่',      color: '#ef4444' },
   seen:    { label: 'รับทราบ',   color: '#f59e0b' },
   doing:   { label: 'กำลังแก้',  color: '#3b82f6' },
   done:    { label: '✅ แก้แล้ว',   color: '#22c55e' },
@@ -230,7 +232,7 @@ export default function FeedbackModal({ onClose }) {
         ...(urls.length ? [`🖼 ${tr("แนบ")} ${urls.length} ${tr("รูป")}`, ...urls] : []),
       ],
     });
-    toast.success(tr("ส่งแล้ว ขอบคุณครับ 🙏 ทีมงานจะตามให้"));
+    toast.success(tr("ส่งแล้ว ขอบคุณครับ ทีมงานจะตามให้"));
     shots.forEach(sh => URL.revokeObjectURL(sh.preview));
     setMsg(''); setShots([]); load();
   };
@@ -263,7 +265,7 @@ export default function FeedbackModal({ onClose }) {
         + ` · ${r.user_name || '—'}${r.user_role ? ` (${r.user_role})` : ''} · ${tr("หน้า")} ${r.page_path || '—'}\n   ${r.message.replace(/\n/g, '\n   ')}`
         /* ⚠️ Claude เปิด URL รูปเองไม่ได้ (เซสชันเว็บโดน network policy บล็อก) — บอกไว้ให้คน
            ที่เอาข้อความไปวาง รู้ว่าต้องแนบรูปเข้าแชทเองด้วย ไม่งั้นบริบทหายไปเงียบๆ */
-        + (r.images?.length ? `\n   📎 ${tr("มีรูปแนบ")} ${r.images.length} ${tr("รูป (เปิดกล่องขาเข้าแล้วลากรูปมาวางในแชทด้วย")}):\n   ${r.images.join('\n   ')}` : '');
+        + (r.images?.length ? `\n   ${tr("มีรูปแนบ")} ${r.images.length} ${tr("รูป (เปิดกล่องขาเข้าแล้วลากรูปมาวางในแชทด้วย")}):\n   ${r.images.join('\n   ')}` : '');
     }).join('\n');
     const text = head + body;
     try {
@@ -299,8 +301,8 @@ export default function FeedbackModal({ onClose }) {
         </div>
 
         <div style={{ padding: '10px 18px 0', display: 'flex', gap: 6 }}>
-          {tabBtn('send', tr("✍️ ส่งเรื่อง"))}
-          {tabBtn('list', canManage ? `📥 ${tr("กล่องขาเข้า")}${openCount ? ` (${openCount})` : ''}` : tr("📄 เรื่องที่ฉันส่ง"))}
+          {tabBtn('send', tr("ส่งเรื่อง"))}
+          {tabBtn('list', canManage ? `${tr("กล่องขาเข้า")}${openCount ? ` (${openCount})` : ''}` : tr("เรื่องที่ฉันส่ง"))}
         </div>
 
         <div style={{ padding: 18, overflowY: 'auto', flex: 1 }}>
@@ -318,7 +320,7 @@ export default function FeedbackModal({ onClose }) {
                     fontSize: 12, fontWeight: 700, padding: '6px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                     border: `1px solid ${kind === k.key ? k.color : 'var(--border)'}`,
                     background: kind === k.key ? `${k.color}22` : 'var(--bg3)', color: kind === k.key ? k.color : 'var(--text2)',
-                  }}>{k.icon} {tr(k.label)}</button>
+                  }}><Icon glyph={k.icon} size="1em" /> {tr(k.label)}</button>
                 ))}
               </div>
 
@@ -368,11 +370,12 @@ export default function FeedbackModal({ onClose }) {
                 <br />{tr("ไม่ต้องพิมพ์ว่าอยู่หน้าไหน · รูปถูกบีบก่อนส่งให้เอง (ตัวหนังสือในรูปยังอ่านออก")})
               </div>
 
-              <button onClick={send} disabled={saving || !msg.trim()}
+              <BusyButton bare onClick={send} disabled={!msg.trim()} busy={saving}
+                busyLabel={shots.length ? `${tr("กำลังอัปรูป")} ${shots.length} ${tr("รูป...")}` : tr("กำลังส่ง...")}
                 style={{ marginTop: 14, width: '100%', padding: '10px 0', borderRadius: 'var(--r-md)', border: 'none', cursor: (saving || !msg.trim()) ? 'default' : 'pointer',
                   background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, fontSize: 14, opacity: (saving || !msg.trim()) ? 0.5 : 1 }}>
-                {saving ? (shots.length ? `${tr("กำลังอัปรูป")} ${shots.length} ${tr("รูป...")}` : tr("กำลังส่ง...")) : tr("📨 ส่งให้ทีมงาน")}
-              </button>
+                {<><Icon glyph="📨" size="1em" /> {tr("ส่งให้ทีมงาน")}</>}
+              </BusyButton>
             </>
           ) : (
             <>
@@ -390,7 +393,7 @@ export default function FeedbackModal({ onClose }) {
 
               {loading ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
                 : !shown.length ? <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', padding: 20 }}>
-                    {rows.length ? tr("ไม่มีเรื่องที่ยังไม่ปิด 👍") : tr("ยังไม่มีเรื่องที่ส่งเข้ามา")}
+                    {rows.length ? tr("ไม่มีเรื่องที่ยังไม่ปิด") : tr("ยังไม่มีเรื่องที่ส่งเข้ามา")}
                   </div>
                 : shown.map(r => {
                   const k = KINDS.find(x => x.key === r.kind) || KINDS[0];
@@ -398,7 +401,7 @@ export default function FeedbackModal({ onClose }) {
                   return (
                     <div key={r.id} style={{ ...box, marginBottom: 8 }}>
                       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 11 }}>
-                        <span style={{ color: k.color, fontWeight: 700 }}>{k.icon} {tr(k.label)}</span>
+                        <span style={{ color: k.color, fontWeight: 700 }}><Icon glyph={k.icon} size="1em" /> {tr(k.label)}</span>
                         <span style={{ color: st.color, fontWeight: 700 }}>{tr(st.label)}</span>
                         <span style={{ color: 'var(--muted)', marginLeft: 'auto' }}>{fmt(r.created_at)}</span>
                       </div>
@@ -432,23 +435,23 @@ export default function FeedbackModal({ onClose }) {
                             placeholder={tr('ตอบผู้แจ้ง (เขาจะเห็นในกล่องนี้ + เด้งกระดิ่งให้)')}
                             style={{ width: '100%', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--ctl-r)',
                               padding: '6px 8px', color: 'var(--text)', fontSize: 12, fontFamily: 'inherit', resize: 'vertical' }} />
-                          <button onClick={() => saveNote(r)} disabled={savingNote === r.id || !(noteDraft[r.id] ?? r.admin_note ?? '').trim()}
+                          <BusyButton bare onClick={() => saveNote(r)} disabled={!(noteDraft[r.id] ?? r.admin_note ?? '').trim()} busy={savingNote === r.id} busyLabel={tr('กำลังส่ง...')}
                             style={{ marginTop: 4, fontSize: 11, fontWeight: 700, padding: '4px 12px', borderRadius: 'var(--r-md)', border: 'none',
                               background: 'var(--accent)', color: 'var(--accent-ink)',
                               cursor: savingNote === r.id ? 'default' : 'pointer', opacity: savingNote === r.id ? 0.5 : 1 }}>
-                            {savingNote === r.id ? tr('กำลังส่ง...') : tr('📨 ส่งคำตอบให้ผู้แจ้ง')}
-                          </button>
+                            {<><Icon glyph="📨" size="1em" /> {tr('ส่งคำตอบให้ผู้แจ้ง')}</>}
+                          </BusyButton>
                         </div>
                       )}
                       {canManage && (
                         <div style={{ display: 'flex', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
                           {Object.entries(STATUS).map(([key, s]) => (
-                            <button key={key} onClick={() => setStatus(r, key)} disabled={r.status === key}
+                            <BusyButton bare key={key} onClick={() => setStatus(r, key)} disabled={r.status === key}
                               style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: r.status === key ? 'default' : 'pointer',
                                 border: `1px solid ${r.status === key ? s.color : 'var(--border)'}`,
                                 background: r.status === key ? `${s.color}22` : 'transparent', color: r.status === key ? s.color : 'var(--text2)' }}>
                               {tr(s.label)}
-                            </button>
+                            </BusyButton>
                           ))}
                         </div>
                       )}

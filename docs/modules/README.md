@@ -12,6 +12,7 @@
 |---|---|
 | 🪜 แถบขั้นตอน StepFlow (ใบไหนใส่แล้ว/ไม่ใส่ + กฎ) | `step-flow.md` |
 | Adoption Outlook — 🔮 ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร (`/adoption-outlook` · 2026-08-13) | `docs/modules/adoption-outlook.md` |
+| ESM Overview — 🧭 หน้าหลักนำเสนอ 4 ขั้น: ① คืออะไร/Workflow แยกตาม Loop ② ผลลัพธ์ (Live Benefits) ③ ภาพอนาคต (Group Overview) ④ ทัวร์ผังโรงงาน + หมุดบอลลูน (`/esm-overview` · 2026-12-11) | `docs/modules/esm-overview.md` |
 | Live Benefits — 📈 ประโยชน์จาก ESM นับสด: กระดาษที่ทดแทน (จากทะเบียน `doc_forms` · รายกะ/รายเดือน/รายเรื่อง) + เวลาที่ลด (`/live-benefits` · 2026-11-26) | `docs/modules/live-benefits.md` |
 | ♻️ กิจกรรม 5S (`/activity-5s` · act02) — แผนตรวจช่วงวันที่ · Issue · ปัญหามาตรฐาน · อบรมพนักงานใหม่ · สิทธิ์ตามทีม | `docs/modules/activity-5s.md` |
 | 🏭 กิจกรรม Smart Factory (`/activity-smart` · act03) — Layout โรงงาน: หมุดจุดโปรเจค OEE/TPM/VISION → Dashboard ย่อย Monitor + Action | `docs/modules/activity-smf.md` |
@@ -20,6 +21,7 @@
 | 🛡️ กิจกรรม KYT (`/activity-kyt` · act04 · 2026-12-06) — ทีม KYT รายแผนก · ส่ง KYT เดือนละครั้ง (รูป + R1-R3 + วิดีโอ ≤10 MB) · Dashboard ส่งแล้ว/ยังไม่ส่ง · ผลงาน | `docs/modules/activity-kyt.md` |
 | 💡 กิจกรรม Kaizen (`/activity-kaizen` · act05 · 2026-12-06) — ฟอร์ม FM-QSM-039 (รูปก่อน/หลัง 16:9) · พนักงานประจำ 1 เรื่อง/คน/ปี · ผจก.ต้นสังกัดประเมิน (เกรด ก1/ก2/ข + รางวัล · เลขทะเบียนอัตโนมัติ) · Dashboard % ร่วมรายแผนก | `docs/modules/activity-kaizen.md` |
 | 👥 กิจกรรม QCC (`/activity-qcc` · act06 · 2026-12-06) — โครงการกลุ่ม 1 กลุ่ม 1 เรื่อง · ฟอร์ม FM-QMR-022…031 (แผน PDCA 11 ขั้น · หัวข้อปัญหา · สำรวจ+พาเรโต · ก้างปลา · 5W1H · ก่อน/หลัง · มาตรฐาน · ค่าใช้จ่าย/คืนทุน · สรุปผล) · ร่าง → ส่ง → คณะกรรมการ QCC พิจารณา | `docs/modules/activity-qcc.md` |
+| 🤖 ผู้ช่วย AI ฟรี (Gemini) — เดาหมวดใบชี้เป้าไม่ได้ · ร่าง 8D/Why-Why · แปลคำ EN · ชี้ป้ายซ้ำ (ข้อเสนอเท่านั้น · 2026-12-15) | `docs/modules/ai-assist.md` |
 | 💬 AskBot — แชทถามข้อมูลในระบบ (ปุ่มลอยขวาล่าง · ขั้นที่ 1 ยังไม่มี AI · 2026-11-19) | `docs/modules/askbot.md` |
 | 🔗 Audit AM↔PM ทั้งโปรเจค — 2 ระบบ AM ไม่ sync · null due = "ปกติ" · ลำดับแก้ 3 รอบ (2026-10-08 · ยังไม่แก้) | `docs/modules/am-pm-linkage-audit.md` |
 | 📘 WI การใช้โปรแกรม — ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ช่องเซ็นผ่าน e-Workflow `wi_doc` (`/wi-builder` · 2026-12-01) | `docs/modules/wi-builder.md` |

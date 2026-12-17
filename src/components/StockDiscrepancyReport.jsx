@@ -26,6 +26,8 @@ import Segmented from './Segmented';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 const COLS = 'id, created_at, source, ref_id, line_name, mat_no, part_name, sent_qty, received_qty, short_qty, work_date, reported_by, note, status, proposed_outcome, proposed_by, proposed_side, proposed_at, confirmed_by, confirmed_side, resolved_at, resolved_by, resolve_note, sap_doc';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
 const dt = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -81,7 +83,7 @@ export default function StockDiscrepancyReport() {
       sap_doc: sapDoc.trim() || null, resolve_note: note.trim() || null,
     }).eq('id', d.id).eq('status', 'open').select('id'), tr("เสนอผลเคลียร์"), { zeroMsg: tr("เคสนี้ถูกเปลี่ยนสถานะไปแล้ว — รีเฟรช") });
     setBusy(null);
-    if (ok) { toast.success(`🤝 ${tr("เสนอ")} "${outcomeLabel(outcome, d)}" ${tr("แล้ว — รออีกฝ่ายยืนยัน")}`); setForm(null); }
+    if (ok) { toast.success(`${tr("เสนอ")} "${outcomeLabel(outcome, d)}" ${tr("แล้ว — รออีกฝ่ายยืนยัน")}`); setForm(null); }
     load();
   };
 
@@ -228,7 +230,7 @@ export default function StockDiscrepancyReport() {
                           {canConfirm && (
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               <button className="tbtn" disabled={busy === r.id} onClick={() => openForm(r, 'confirm')} style={btn(true)}>{tr('✔ ยืนยัน')}</button>
-                              <button className="tbtn" disabled={busy === r.id} onClick={() => rejectProposal(r)} style={btn(false)}>{tr('ไม่เห็นด้วย')}</button>
+                              <BusyButton bare className="tbtn" disabled={busy === r.id} onClick={() => rejectProposal(r)} style={btn(false)}>{tr('ไม่เห็นด้วย')}</BusyButton>
                             </div>
                           )}
                           {r.status === 'proposed' && !canConfirm && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('รออีกฝ่ายยืนยัน')}</span>}
@@ -247,7 +249,7 @@ export default function StockDiscrepancyReport() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(480px, 96vw)', boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
-              {form.mode === 'propose' ? tr("🤝 เสนอผลเคลียร์") : tr("✔ ยืนยันผลเคลียร์")}
+              {form.mode === 'propose' ? <><Icon glyph="🤝" size="1em" /> {tr("เสนอผลเคลียร์")}</> : tr("✔ ยืนยันผลเคลียร์")}
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>
               <MatLabel mat={form.d.mat_no} name={form.d.part_name} /> · {form.d.line_name} {tr('· ขาด')} <b>{fmt(form.d.short_qty)}</b>
@@ -277,9 +279,9 @@ export default function StockDiscrepancyReport() {
             </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
               <button className="tbtn" onClick={() => setForm(null)} style={btn(false)}>{tr('ยกเลิก')}</button>
-              <button className="tbtn" disabled={busy === form.d.id} onClick={form.mode === 'propose' ? propose : confirm} style={btn(true)}>
-                {busy === form.d.id ? '…' : form.mode === 'propose' ? tr('เสนอ (รออีกฝ่ายยืนยัน)') : tr('ยืนยัน · ย้ายยอดออกจากคลังพัก')}
-              </button>
+              <BusyButton bare className="tbtn" busy={busy === form.d.id} onClick={form.mode === 'propose' ? propose : confirm} style={btn(true)}>
+                {form.mode === 'propose' ? tr('เสนอ (รออีกฝ่ายยืนยัน)') : tr('ยืนยัน · ย้ายยอดออกจากคลังพัก')}
+              </BusyButton>
             </div>
           </div>
         </div>

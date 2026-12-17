@@ -1,6 +1,21 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+/* 🏭 ระบบกรุ๊ปบน INET ไม่ใช้ Telegram (user 10/12) — env `GRP_MODE=1` เท่านั้น (Supabase ไม่ตั้ง ⇒ ส่ง Telegram เหมือนเดิมเป๊ะ)
+   ตัดทุก request ไป api.telegram.org ก่อนออกเน็ต — ฐานสำเนามี bot_token จริงติดมา (ล้างใน 20261210f ด้วย) · ตอบ 403 แบบที่ Telegram ตอบ
+   ⇒ โค้ดเดิมถือว่า "ส่งไม่สำเร็จ" ตามทางปกติ แจ้งเตือนในแอปเดินต่อ · 📄 docs/modules/group-platform.md §ขั้น B++ */
+if (Deno.env.get('GRP_MODE') === '1') {
+  const grpTgBase = globalThis.fetch;
+  globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (u.startsWith('https://api.telegram.org/')) {
+      return Promise.resolve(new Response(JSON.stringify({ ok: false, error_code: 403, description: 'Telegram ปิดบนระบบกรุ๊ป (INET)' }),
+        { status: 403, headers: { 'content-type': 'application/json' } }));
+    }
+    return grpTgBase(input, init);
+  }) as typeof fetch;
+}
+
 /* 🏭 ระบบกรุ๊ปบน INET — env `GRP_MODE=1` ตั้งเฉพาะ esm-functions บน INET · Supabase ไม่ตั้ง ⇒ grpServe/grpClient คืนของเดิมเป๊ะ
    ทุกคำขอเข้าฐานของรอบนี้แนบ header `x-esm-plant` = โรงงานของเรื่อง ⇒ trigger ของ notifications ตัดผู้รับที่อยู่คนละโรงงานทิ้ง
    (inet/migrations/group/20261210b) · โรงงานของเรื่อง = โรงงานของคนกด (ตรวจ token กับ auth จริง) → `body.plant_node_id`

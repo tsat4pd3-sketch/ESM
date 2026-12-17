@@ -30,6 +30,8 @@ import { toneVar, toneDim } from '../../utils/statusTone';
 import { askConfirm } from '../../utils/askConfirm';
 import Modal from '../../components/Modal';
 import { CAT_META, CHIP_N, cancelBtnStyle, fmtMin, saveBtnStyle, workDate } from './shared';
+import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ═══════════════════════════════════════════════════════════════
    HISTORY TAB
@@ -385,7 +387,7 @@ export function HistoryTab({ role }) {
                         docMatchesNow(doc, { downtimes: dts, defects: defs }) === true);
                       if (same && !await askConfirm(
                         `${tr("กะนี้ออกใบ")} ${same.doc_no} ${tr("ไปแล้ว และเนื้อใบยังเหมือนเดิมทุกอย่าง")}\n\n`
-                        + tr("ถ้าแค่อยากได้กระดาษอีกแผ่น ให้กดปุ่ม 🧾 เลขที่ใบ (พิมพ์ซ้ำใบเดิม) แทน\n")
+                        + tr("ถ้าแค่อยากได้กระดาษอีกแผ่น ให้กดปุ่ม เลขที่ใบ (พิมพ์ซ้ำใบเดิม) แทน\n")
                         + tr('กด ตกลง = ออกใบใหม่อีกเลขหนึ่ง'))) return;
                       setHistSheet({ session: s, title: R.headline || '', dts, defs });
                     }}
@@ -403,13 +405,13 @@ export function HistoryTab({ role }) {
                   )}
                   {/* 🚫 ทำโมฆะ — โชว์เฉพาะใบที่ยังไม่โมฆะ และยอดผลิตเป็น 0 (ด่านจริงอยู่ฝั่ง DB) */}
                   {canDeleteSession && !isVoidSession(s) && !(Number(s.actual_qty) > 0) && (
-                    <button
-                      onClick={e => { e.stopPropagation(); handleVoidSession(s); }}
-                      disabled={deleting === s.id}
+                    <BusyButton bare
+                      onClick={e => { e.stopPropagation(); return handleVoidSession(s); }}
+                      busy={deleting === s.id}
                       title={tr('กะที่เปิดผิดแล้วปิดทิ้ง — ทำเป็นโมฆะ (เก็บประวัติไว้ ไม่ถูกนับเป็นกะจริง) แทนการลบ')}
                       style={{ background: 'transparent', border: '1px solid var(--muted)', color: 'var(--muted)', borderRadius: 'var(--r-md)', padding: '3px 10px', fontSize: 11, cursor: 'pointer', fontWeight: 700, opacity: deleting === s.id ? 0.5 : 1 }}>
                       {tr('โมฆะ')}
-                    </button>
+                    </BusyButton>
                   )}
                   {/* 🔴 กะที่มีข้อมูลแล้วทำอะไรไม่ได้ — ต้องเขียนบอกว่าทำไม ไม่ใช่ปล่อยให้ที่ว่างเงียบๆ
                       (เดิมที่ตำแหน่งนี้คือปุ่ม "ลบ" ที่ลบ Order/Downtime/ของเสีย ตามไปทั้งหมด) */}
@@ -525,7 +527,7 @@ export function HistoryTab({ role }) {
                             {!!doc.reprint_count && ` · ${tr("พิมพ์ซ้ำ")} ${doc.reprint_count} ${tr("ครั้ง")}`}
                             {match === false && (
                               <div style={{ color: 'var(--amber)', fontWeight: 700 }}>
-                                ⚠ {tr("ข้อมูลของกะนี้ถูกแก้หลังออกใบ — ปุ่ม 🧾 จะพิมพ์")} <u>{tr('ใบเดิมที่ยื่นไป')}</u> {tr("ไม่ใช่ข้อมูลล่าสุด (อยากได้ใบตามข้อมูลใหม่ ให้กด 📝 ออกใบรายงานปัญหา = ได้เลขที่ใบใหม่")})
+                                ⚠ {tr("ข้อมูลของกะนี้ถูกแก้หลังออกใบ — ปุ่ม จะพิมพ์")} <u>{tr('ใบเดิมที่ยื่นไป')}</u> {tr("ไม่ใช่ข้อมูลล่าสุด (อยากได้ใบตามข้อมูลใหม่ ให้กด ออกใบรายงานปัญหา = ได้เลขที่ใบใหม่")})
                               </div>
                             )}
                           </div>
@@ -771,7 +773,7 @@ export function HistoryTab({ role }) {
           if (!r.ok) { setHistSheet(v => v && { ...v, busy: false }); toast.error(r.reason); return; }
           setHistSheet(null);
           setProbDocs(m => ({ ...m, [hs.id]: [r.doc, ...(m[hs.id] || [])] }));
-          if (!r.printed) toast.error(`${tr("บันทึกใบ")} ${r.doc.doc_no} ${tr("แล้ว แต่เบราว์เซอร์บล็อก popup — กดปุ่ม")} 🧾 ${r.doc.doc_no} ${tr("เพื่อพิมพ์ซ้ำ")}`);
+          if (!r.printed) toast.error(`${tr("บันทึกใบ")} ${r.doc.doc_no} ${tr("แล้ว แต่เบราว์เซอร์บล็อก popup — กดปุ่ม")} ${r.doc.doc_no} ${tr("เพื่อพิมพ์ซ้ำ")}`);
           else toast.success(`${tr("ออกใบ")} ${r.doc.doc_no} ${tr("แล้ว")}`);
         };
         return (
@@ -780,10 +782,10 @@ export function HistoryTab({ role }) {
             onClose={() => setHistSheet(null)}
             footer={<>
                 <button onClick={() => setHistSheet(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <button onClick={doPrint} disabled={histSheet.busy}
+                <BusyButton bare onClick={doPrint} busy={!!histSheet.busy} busyLabel={tr('กำลังออกใบ…')}
                   style={{ ...saveBtnStyle, background: 'var(--amber)', fontWeight: 700, opacity: histSheet.busy ? 0.6 : 1 }}>
-                  {histSheet.busy ? tr('กำลังออกใบ…') : tr('ออกใบ + พิมพ์')}
-                </button>
+                  {tr('ออกใบ + พิมพ์')}
+                </BusyButton>
             </>}>
               <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('ปัญหา (หัวเรื่องบนหัวใบ)')}</label>
               <input value={histSheet.title} autoFocus
@@ -793,7 +795,7 @@ export function HistoryTab({ role }) {
                 style={{ width: '100%', marginTop: 6, padding: '10px 12px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 13, fontFamily: 'inherit', boxSizing: 'border-box' }} />
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, marginBottom: 14, lineHeight: 1.6 }}>
                 {tr("ออกใหม่ได้ทุกเมื่อ — ดึงจาก downtime/ของเสียที่บันทึกไว้ของกะนี้")} <b>{tr('ไม่ต้องเซฟไฟล์เก็บเอง')}</b>
-                <br />{tr('📌 ระบบ')} <b>{tr('ออกเลขที่ใบและเก็บเนื้อใบไว้')}</b> (FM-PD1-019 {tr("เก็บ 1 ปี) — ครั้งต่อไปกดปุ่ม 🧾 เลขที่ใบ เพื่อพิมพ์ใบเดิมซ้ำ")}
+                <br />{<><Icon glyph="📌" size="1em" /> {tr('ระบบ')}</>} <b>{tr('ออกเลขที่ใบและเก็บเนื้อใบไว้')}</b> (FM-PD1-019 {tr("เก็บ 1 ปี) — ครั้งต่อไปกดปุ่ม เลขที่ใบ เพื่อพิมพ์ใบเดิมซ้ำ")}
               </div>
           </Modal>
         );

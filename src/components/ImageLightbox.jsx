@@ -26,6 +26,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 /** รูปเดียว / หลายรูป → ลิสต์เดียวกันเสมอ (ผู้เรียกส่งแบบไหนก็ได้) */
 const toItems = (items, url) => {
@@ -157,7 +158,7 @@ export function AttachImage({
       border: '1px dashed var(--border2)', background: 'var(--bg3)', fontSize: 11.5, color: 'var(--text2)',
       maxWidth: '100%', ...style,
     }}>
-      <span aria-hidden>🚫</span>
+      <span aria-hidden><Icon glyph="🚫" size="1em" /></span>
       <span>{tr('เปิดรูปไม่ได้ — ไฟล์เสียหรือถูกลบ ต้องแนบใหม่')}{title ? ` · ${title}` : ''}</span>
     </div>
   );

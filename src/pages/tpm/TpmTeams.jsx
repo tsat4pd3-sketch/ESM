@@ -321,7 +321,7 @@ export function TpmMlBoard({ data }) {
         </div>
         {stats.moTotal != null && (
           <div style={{ ...muted, marginTop: 10 }}>
-            {tr('ใบซ่อมทั้งหมด')} {fmtN(stats.moTotal)} {tr('ใบ')} · {tr('ผูกทะเบียน')} {fmtN(stats.moLinked)} · {tr('มีอาการเสีย')} {fmtN(stats.moFailure)} · {tr('มีสาเหตุ')} {fmtN(stats.moCause)}
+            {tr('ใบซ่อมทั้งหมด')} {fmtN(stats.moTotal)} {tr('ใบ')} · {tr('ผูกทะเบียน')} {fmtN(stats.moLinked)} · {tr('มีอาการเสีย')} {fmtN(stats.moFailure)}{stats.moUnknown ? <> ({tr('ระบุไม่ได้')} {fmtN(stats.moUnknown)} · {fmtPct(stats.moUnknown / ((stats.moFailure || 0) + stats.moUnknown))} {tr('ของที่กรอก')})</> : null} · {tr('มีสาเหตุ')} {fmtN(stats.moCause)}
             {stats.firstYmd ? ` · ${tr('ใบแรก')} ${fmtYmd(stats.firstYmd)}` : ''}
             {stats.dtTotal != null ? ` · downtime 90 ${tr('วัน')} ${fmtN(stats.dtTotal)} ${tr('ครั้ง')}` : ''}
           </div>

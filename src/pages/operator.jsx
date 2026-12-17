@@ -55,6 +55,8 @@ import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 
 // การ์ดสรุปทักษะรายบุคคล — component เดียวกับหน้า Skill Matrix (/skills-report)
 // lazy: recharts โหลดเฉพาะตอนเปิดการ์ด ไม่ถ่วงตอนเปิดหน้าฐานข้อมูลพนักงาน
@@ -1082,13 +1084,13 @@ export default function Operator() {
           index ต้องคงเดิม (0 พนักงาน · 1 กำหนดสกิล · 2 Level Up) เพราะเนื้อหาอ้าง tab === n · QC audit 2026-08-03 */}
       <PageHeader title={tr('ฐานข้อมูลพนักงาน')} icon="👥"
         tabs={[
-          [0, tr("👥 พนักงาน"), true],
-          [1, tr("⚙️ กำหนดสกิล"), can('skills', 'edit', role)],
+          [0, tr("พนักงาน"), true],
+          [1, tr("กำหนดสกิล"), can('skills', 'edit', role)],
           [2, '⬆️ Level Up', can('skills', 'approve_levelup', role) || can('skills', 'approve_levelup_100', role)],
           /* ➕ โผล่ตามสิทธิ์หน้าเดิม `page:/register` **และ** ต้องกดบันทึกได้จริง (`employees:register`)
              — เดิม role `qa` เห็นเมนู "เพิ่มพนักงาน" แต่กดบันทึกไม่ได้ (ฟอร์มบล็อก) = เมนูหลอก
              คนที่ไม่มีสิทธิ์ย่อยไม่เห็นแท็บ ⇒ ไม่มีข้อมูลใหม่หลุดให้ใคร (เหมือน EquipmentHub) */
-          [3, tr("➕ เพิ่มพนักงาน"), hasPermission('page:/register', role) && can('employees', 'register', role)],
+          [3, tr("เพิ่มพนักงาน"), hasPermission('page:/register', role) && can('employees', 'register', role)],
         ].filter(([, , show]) => show).map(([i, t]) => ({
           key: TAB_KEYS[i], label: t,
           badge: i === 2 && levelUpRequests.length > 0 ? levelUpRequests.length : undefined,
@@ -1176,7 +1178,7 @@ export default function Operator() {
                     color: active ? tr(g.text) : 'var(--muted)',
                     transition: 'all 0.15s',
                   }}>
-                  {icon} {tr(g.label)}
+                  <Icon glyph={icon} size="1em" /> {tr(g.label)}
                 </button>
               );
             })}
@@ -1199,7 +1201,7 @@ export default function Operator() {
                     border: `1px solid ${active ? t.color : 'var(--border2)'}`,
                     background: active ? `${tint(t.color, 'dim')}` : 'var(--bg3)',
                     color: active ? t.color : 'var(--muted)', transition: 'all 0.15s' }}>
-                  {t.icon} {tr(t.label)}
+                  <Icon glyph={t.icon} size="1em" /> {tr(t.label)}
                 </button>
               );
             })}
@@ -1217,7 +1219,7 @@ export default function Operator() {
                     border: `1px solid ${active ? m.color : 'var(--border2)'}`,
                     background: active ? `${tint(m.color, 'dim')}` : 'var(--bg3)',
                     color: active ? m.color : 'var(--muted)', transition: 'all 0.15s' }}>
-                  {m.icon} {tr(m.short)}
+                  <Icon glyph={m.icon} size="1em" /> {tr(m.short)}
                 </button>
               );
             })}
@@ -1367,7 +1369,7 @@ export default function Operator() {
                   <th style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{tr('วันเริ่มงาน')}</th>
                   {activeSkillDefs.map(sd => (
                     <th key={sd.name} style={{ fontSize: 11, color: sd.color, whiteSpace: 'nowrap' }}>
-                      <div>{SKILL_CAT_META_FULL[sd.category || 'hard_skill']?.icon || '🔧'} {tr(sd.label)}</div>
+                      <div>{SKILL_CAT_META_FULL[sd.category || 'hard_skill']?.icon || <><Icon glyph="🔧" size="1em" /></>} {tr(sd.label)}</div>
                       {(sd.scope_division || sd.scope_section) && <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{skillScopeLabel(sd)}</div>}
                     </th>
                   ))}
@@ -1406,13 +1408,13 @@ export default function Operator() {
                           />
                         ) : (
                           <div
-                            title={tr('ยังไม่มีรูป — กด ✏️ แก้ไขเพื่ออัปโหลดรูป')}
+                            title={tr('ยังไม่มีรูป — กด แก้ไขเพื่ออัปโหลดรูป')}
                             style={{
                               width: 42, height: 42, borderRadius: 'var(--r-md)',
                               background: 'var(--bg3)', display: 'flex',
                               alignItems: 'center', justifyContent: 'center', fontSize: 20,
                             }}>
-                            👤
+                            <Icon glyph="👤" size="1em" />
                           </div>
                         )}
                       </div>
@@ -1445,7 +1447,7 @@ export default function Operator() {
                     <td style={{ fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap' }}>
                       {emp.section || '—'}
                       {emp.section && (() => { const m = laborMeta(empLabor(emp)); return (
-                        <span title={tr(m.label)} style={{ marginLeft: 5, fontSize: 11, padding: '0 4px', borderRadius: 'var(--r-xs)', background: `${tint(m.color, 'dim')}`, color: m.color, border: `1px solid ${tint(m.color, 'line')}`, fontWeight: 700 }}>{m.icon}</span>
+                        <span title={tr(m.label)} style={{ marginLeft: 5, fontSize: 11, padding: '0 4px', borderRadius: 'var(--r-xs)', background: `${tint(m.color, 'dim')}`, color: m.color, border: `1px solid ${tint(m.color, 'line')}`, fontWeight: 700 }}><Icon glyph={m.icon} size="1em" /></span>
                       ); })()}
                     </td>
                     {/* ค่าที่ไม่มีในผังองค์กรทำเป็นสีเหลืองนิ่ง + tooltip บอกเหตุผล (ไม่กระพริบ — ไม่ใช่ alarm) */}
@@ -1498,7 +1500,7 @@ export default function Operator() {
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
                           {can('employees', 'edit', role) && !canEditEmp(emp) && (
                             <span title={`${tr("แก้ไขได้เฉพาะพนักงานในส่วนงาน")} ${homeSection || tr('ของตัวเอง')}`}
-                              style={{ fontSize: 13, color: 'var(--muted)', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>🔒</span>
+                              style={{ fontSize: 13, color: 'var(--muted)', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon glyph="🔒" size="1em" /></span>
                           )}
                           {canEditEmp(emp) && (
                           <button className="tbtn" title={tr('แก้ไขข้อมูล')} onClick={() => openEdit(emp)} style={{
@@ -1509,7 +1511,7 @@ export default function Operator() {
                           }}
                             onMouseEnter={e => { e.currentTarget.style.background = 'rgba(245,158,11,0.28)'; e.currentTarget.style.transform = 'scale(1.15)'; }}
                             onMouseLeave={e => { e.currentTarget.style.background = 'rgba(245,158,11,0.12)'; e.currentTarget.style.transform = 'scale(1)'; }}>
-                            ✏️
+                            <Icon glyph="✏️" size="1em" />
                           </button>
                           )}
                           {can('employees', 'deactivate', role) && canEditEmp(emp) && (
@@ -1521,7 +1523,7 @@ export default function Operator() {
                           }}
                             onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.25)'; e.currentTarget.style.transform = 'scale(1.15)'; }}
                             onMouseLeave={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.1)'; e.currentTarget.style.transform = 'scale(1)'; }}>
-                            🚫
+                            <Icon glyph="🚫" size="1em" />
                           </button>
                           )}
                         </div>
@@ -1561,7 +1563,7 @@ export default function Operator() {
             {grouped.map(g => g.skills.length === 0 ? null : (
               <div key={g.key} style={{ marginBottom: 20 }}>
                 <div style={{ marginBottom: 8, display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: g.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{g.icon} {tr(g.label)}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: g.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}><Icon glyph={g.icon} size="1em" /> {tr(g.label)}</span>
                   {g.desc && <span style={{ fontSize: 11, color: g.color, opacity: 0.7 }}>{tr(g.desc)}</span>}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
@@ -1605,11 +1607,11 @@ export default function Operator() {
                       <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
                         {can('skills', 'edit', role) && (
                           <button onClick={() => setSubItemsSkill(sd)} title={tr('หัวข้อการพิจารณา (ใบประเมินรายบุคคล)')}
-                            className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}>📝</button>
+                            className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}><Icon glyph="📝" size="1em" /></button>
                         )}
                         {can('skills', 'edit', role) && sdOk && (
                           <button onClick={() => setEditingSkill({ ...sd, scope_division: sd.scope_division || '', scope_section: sd.scope_section || '' })}
-                            className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}>✏️</button>
+                            className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}><Icon glyph="✏️" size="1em" /></button>
                         )}
                         {can('skills', 'delete', role) && sdOk && (
                           <DeleteButton onClick={() => handleDeleteSkill(sd)} title={tr('ลบทักษะนี้')} />
@@ -1624,7 +1626,7 @@ export default function Operator() {
 
             {/* Add skill form */}
             <div className="card" style={{ padding: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 12 }}>{tr('➕ เพิ่มสกิลใหม่')}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 12 }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มสกิลใหม่')}</>}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10, marginBottom: 10 }}>
                 <div>
                   <label style={labelSt}>{tr('ชื่อสกิล (ภาษาไทยหรืออังกฤษ)')}</label>
@@ -1636,7 +1638,7 @@ export default function Operator() {
                   <label style={labelSt}>{tr('ประเภทสกิล')}</label>
                   <select value={newSkill.category} onChange={e => setNewSkill({ ...newSkill, category: e.target.value })}>
                     {Object.entries(CAT_META).map(([k, m]) => (
-                      <option key={k} value={k}>{m.icon} {tr(m.label)}</option>
+                      <option key={k} value={k}>{tr(m.label)}</option>
                     ))}
                   </select>
                 </div>
@@ -1646,7 +1648,7 @@ export default function Operator() {
                   <select value={newSkill.scope_division}
                     onChange={e => setNewSkill({ ...newSkill, scope_division: e.target.value, scope_section: '' })}>
                     <option value="">{tr('— ทุกฝ่าย (สกิลกลาง) —')}</option>
-                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{d.icon} {tr(d.label)}</option>)}
+                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{tr(d.label)}</option>)}
                   </select>
                 </div>
                 <div>
@@ -1678,10 +1680,10 @@ export default function Operator() {
                   </div>
                 </div>
               </div>
-              <button onClick={handleAddSkill} disabled={isAddingSkill || !newSkill.label.trim()}
+              <BusyButton bare onClick={handleAddSkill} busy={isAddingSkill} busyLabel={tr('กำลังบันทึก...')} disabled={!newSkill.label.trim()}
                 style={{ padding: '9px 24px', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: (!newSkill.label.trim() || isAddingSkill) ? 0.5 : 1 }}>
-                {isAddingSkill ? tr('กำลังบันทึก...') : tr('เพิ่มสกิล')}
-              </button>
+                {tr('เพิ่มสกิล')}
+              </BusyButton>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
                 Key {tr("สร้างอัตโนมัติแบบ UUID — ชื่อไทยหรืออักขระพิเศษใช้ได้ทั้งหมด ไม่มีการชนกัน")}
               </div>
@@ -1707,7 +1709,7 @@ export default function Operator() {
             {editingSkill && (
               <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <div style={{ background: 'var(--card)', borderRadius: 'var(--r-lg)', padding: '24px', width: 'min(480px,94vw)', boxShadow: 'var(--shadow-lg)' }}>
-                  <h3 style={{ margin: '0 0 16px', fontFamily: 'var(--font-display)' }}>{tr('✏️ แก้ไขสกิล')}</h3>
+                  <h3 style={{ margin: '0 0 16px', fontFamily: 'var(--font-display)' }}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขสกิล')}</>}</h3>
                   <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
                     <div style={{ gridColumn: '1/-1' }}>
                       <label style={labelSt}>{tr('ชื่อสกิล')}</label>
@@ -1719,7 +1721,7 @@ export default function Operator() {
                       <select value={editingSkill.category || 'hard_skill'}
                         onChange={e => setEditingSkill({ ...editingSkill, category: e.target.value })}>
                         {Object.entries(SKILL_CAT_META_FULL).map(([k, m]) => (
-                          <option key={k} value={k}>{m.icon} {tr(m.label)}</option>
+                          <option key={k} value={k}>{tr(m.label)}</option>
                         ))}
                       </select>
                     </div>
@@ -1728,7 +1730,7 @@ export default function Operator() {
                       <select value={editingSkill.scope_division || ''}
                         onChange={e => setEditingSkill({ ...editingSkill, scope_division: e.target.value, scope_section: '' })}>
                         <option value="">{tr('— ทุกฝ่าย (สกิลกลาง) —')}</option>
-                        {divisionsSync().map(d => <option key={d.code} value={d.code}>{d.icon} {tr(d.label)}</option>)}
+                        {divisionsSync().map(d => <option key={d.code} value={d.code}>{tr(d.label)}</option>)}
                       </select>
                     </div>
                     <div>
@@ -1760,10 +1762,10 @@ export default function Operator() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 10 }}>
-                    <button onClick={handleUpdateSkill}
+                    <BusyButton bare onClick={handleUpdateSkill}
                       style={{ flex: 2, padding: 11, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: 'pointer' }}>
                       {tr('บันทึก')}
-                    </button>
+                    </BusyButton>
                     <button onClick={() => setEditingSkill(null)}
                       style={{ flex: 1, padding: 11, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
                       {tr('ยกเลิก')}
@@ -1784,35 +1786,35 @@ export default function Operator() {
               {tr("คำขออัพระดับทักษะที่รอการอนุมัติ")} ({levelUpRequests.length} {tr("รายการ")})
             </div>
             {can('skills', 'run_weekly_update', role) && (
-              <button onClick={handleRunWeeklyUpdate} disabled={runningWeekly}
+              <BusyButton bare onClick={handleRunWeeklyUpdate} busy={runningWeekly} busyLabel={tr('กำลังรัน...')}
                 style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                   background: 'rgba(77,159,255,0.12)', color: 'var(--blue)', border: '1px solid rgba(77,159,255,0.3)',
                   opacity: runningWeekly ? 0.6 : 1 }}>
-                {runningWeekly ? tr('กำลังรัน...') : 'Run Weekly Update'}
-              </button>
+                {'Run Weekly Update'}
+              </BusyButton>
             )}
             {can('skills', 'run_weekly_update', role) && (
               <>
-                <button onClick={runExpRebuild} disabled={!!expBusy} title={tr('คำนวณหลักฐานสะสมใหม่ทั้งก้อนจากข้อมูลจริง')}
+                <BusyButton bare onClick={runExpRebuild} busy={expBusy === 'rebuild'} busyLabel={tr('กำลังคำนวณ...')} disabled={!!expBusy} title={tr('คำนวณหลักฐานสะสมใหม่ทั้งก้อนจากข้อมูลจริง')}
                   style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                     background: 'rgba(132,204,18,0.12)', color: '#84cc16', border: '1px solid rgba(132,204,18,0.3)',
                     opacity: expBusy ? 0.6 : 1 }}>
-                  {expBusy === 'rebuild' ? tr('กำลังคำนวณ...') : tr('คำนวณหลักฐานใหม่')}
-                </button>
-                <button onClick={() => runReeval(true)} disabled={!!expBusy} title={tr('ประเมินคำขอค้างทั้งคิวตามเกณฑ์ใหม่ (ดูผลก่อน แล้วค่อยยืนยัน)')}
+                  {tr('คำนวณหลักฐานใหม่')}
+                </BusyButton>
+                <BusyButton bare onClick={() => runReeval(true)} busy={expBusy === 'reeval'} busyLabel={tr('กำลังประเมิน...')} disabled={!!expBusy} title={tr('ประเมินคำขอค้างทั้งคิวตามเกณฑ์ใหม่ (ดูผลก่อน แล้วค่อยยืนยัน)')}
                   style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                     background: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: '1px solid rgba(245,158,11,0.3)',
                     opacity: expBusy ? 0.6 : 1 }}>
-                  {expBusy === 'reeval' ? tr('กำลังประเมิน...') : tr('ประเมินคิวใหม่')}
-                </button>
-                <button onClick={toggleExpLive} disabled={!!expBusy}
+                  {tr('ประเมินคิวใหม่')}
+                </BusyButton>
+                <BusyButton bare onClick={toggleExpLive} disabled={!!expBusy}
                   title={expCfg?.is_enabled ? tr('กำลังใช้สูตร EXP v2 กับคะแนนจริง') : tr('สูตร EXP v2 คำนวณคู่ขนานอยู่ ยังไม่แตะคะแนนจริง')}
                   style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                     background: expCfg?.is_enabled ? 'rgba(34,197,94,0.12)' : 'var(--bg2)',
                     color: expCfg?.is_enabled ? '#22c55e' : 'var(--muted)',
                     border: `1px solid ${expCfg?.is_enabled ? 'rgba(34,197,94,0.35)' : 'var(--border2)'}` }}>
                   {expCfg?.is_enabled ? tr("EXP v2: ใช้จริง") : tr("EXP v2: โหมดทดลอง")}
-                </button>
+                </BusyButton>
               </>
             )}
           </div>
@@ -1821,7 +1823,7 @@ export default function Operator() {
           {expCfg && !expCfg.is_enabled && (
             <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 'var(--r-md)', fontSize: 12,
                           background: 'var(--bg2-surf)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>
-              ℹ️ <strong>{tr('โหมดทดลอง (shadow)')}</strong> — {tr("สูตร EXP v2 คำนวณหลักฐานให้ดูเทียบได้ แต่")} <strong>{tr('คะแนนจริงยังมาจากสูตรเดิม')}</strong> (+1/{tr("วัน · +2/สัปดาห์) · กดปุ่ม ⚪ ด้านบนเพื่อเริ่มใช้จริง")}
+              <Icon glyph="ℹ️" size="1em" /> <strong>{tr('โหมดทดลอง (shadow)')}</strong> — {tr("สูตร EXP v2 คำนวณหลักฐานให้ดูเทียบได้ แต่")} <strong>{tr('คะแนนจริงยังมาจากสูตรเดิม')}</strong> (+1/{tr("วัน · +2/สัปดาห์) · กดปุ่ม ⚪ ด้านบนเพื่อเริ่มใช้จริง")}
             </div>
           )}
 
@@ -1921,7 +1923,7 @@ export default function Operator() {
                               }} />
                             {luDocPreview
                               ? <img src={luDocPreview} style={{ maxHeight: 80, maxWidth: '100%', borderRadius: 4 }} />
-                              : <span style={{ color: 'var(--muted)', fontSize: 12 }}>{luDocFile ? luDocFile.name : tr('📎 แตะเลือกไฟล์')}</span>}
+                              : <span style={{ color: 'var(--muted)', fontSize: 12 }}>{luDocFile ? luDocFile.name : <><Icon glyph="📎" size="1em" /> {tr('แตะเลือกไฟล์')}</>}</span>}
                           </div>
                         </div>
                       )}
@@ -1929,12 +1931,12 @@ export default function Operator() {
 
                     {canApprove && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
-                        <button onClick={() => handleApproveLevel(req)} disabled={isReviewing}
+                        <BusyButton bare onClick={() => handleApproveLevel(req)} disabled={isReviewing}
                           style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                             background: 'rgba(34,197,94,0.12)', color: 'var(--green)', border: '1px solid rgba(34,197,94,0.3)',
                             opacity: isReviewing ? 0.6 : 1 }}>
                           {tr('อนุมัติ')}
-                        </button>
+                        </BusyButton>
                         <button onClick={() => { setRejectLuModal(req); setRejectLuReason(''); }} disabled={isReviewing}
                           style={{ padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
                             background: 'rgba(239,68,68,0.1)', color: 'var(--red)', border: '1px solid rgba(239,68,68,0.3)' }}>
@@ -1946,7 +1948,7 @@ export default function Operator() {
                       // มีสิทธิ์อนุมัติแต่เขียนไม่ได้ = คนละเรื่องกับ "ไม่ใช่คิวของคุณ" ต้องบอกให้ต่างกัน
                       <span style={{ fontSize: 11, color: writeBlock ? '#f59e0b' : 'var(--muted)', maxWidth: 200, lineHeight: 1.45, flexShrink: 0 }}>
                         {writeBlock
-                          ? <>{tr('🔒 อนุมัติไม่ได้ —')} {writeBlock}</>
+                          ? <>{<><Icon glyph="🔒" size="1em" /> {tr('อนุมัติไม่ได้ —')}</>} {writeBlock}</>
                           : (req.to_level === 100 ? tr("รอชุดสิทธิ์ทั้งฝ่ายอนุมัติ") : tr("รอชุดสิทธิ์ระดับส่วนอนุมัติ"))}
                       </span>
                     )}
@@ -1968,10 +1970,10 @@ export default function Operator() {
                   placeholder={tr('ระบุเหตุผล...')} rows={3}
                   style={{ width: '100%', borderRadius: 'var(--ctl-r)', padding: '8px 10px', fontSize: 13, resize: 'vertical', boxSizing: 'border-box' }} />
                 <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-                  <button onClick={handleRejectLevel}
+                  <BusyButton bare onClick={handleRejectLevel}
                     style={{ flex: 2, padding: 10, background: '#ef4444', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: 'pointer' }}>
                     {tr('ยืนยัน')}
-                  </button>
+                  </BusyButton>
                   <button onClick={() => { setRejectLuModal(null); setRejectLuReason(''); }}
                     style={{ flex: 1, padding: 10, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
                     {tr('ยกเลิก')}
@@ -2125,7 +2127,7 @@ export default function Operator() {
                 return (
                   <div style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--muted)', lineHeight: 1.6,
                     background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '6px 9px' }}>
-                    💰 <b>{tr('สังกัดทางบัญชี')}</b> {tr('— หน่วยงาน')}{' '}
+                    <Icon glyph="💰" size="1em" /> <b>{tr('สังกัดทางบัญชี')}</b> {tr('— หน่วยงาน')}{' '}
                     <b style={{ color: 'var(--text)' }}>{home?.code || home?.name || tr('(ยังไม่ผูกหน่วยในผัง)')}</b>
                     {' · '}Cost Center{' '}
                     {cc.code
@@ -2174,7 +2176,7 @@ export default function Operator() {
                   onChange={e => setEditingEmp({ ...editingEmp, mtn_team: e.target.value || null })}>
                   <option value="">{tr('— ไม่ใช่ช่าง —')}</option>
                   {(mtnTeamRows.length ? mtnTeamRows : DEFAULT_TEAMS).map(t => (
-                    <option key={t.key} value={t.key}>{t.icon ? `${t.icon} ` : ''}{t.dept_name || tr(t.label) || t.key}</option>
+                    <option key={t.key} value={t.key}>{t.icon ? `` : ''}{t.dept_name || tr(t.label) || t.key}</option>
                   ))}
                 </select>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, lineHeight: 1.6 }}>
@@ -2349,7 +2351,7 @@ export default function Operator() {
                   {grouped.map(g => (
                     <div key={g.key} style={{ marginBottom: 14 }}>
                       <div style={{ marginBottom: 6, display: 'flex', alignItems: 'baseline', gap: 7 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: g.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{g.icon} {tr(g.label)}</span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: g.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}><Icon glyph={g.icon} size="1em" /> {tr(g.label)}</span>
                         {g.desc && <span style={{ fontSize: 11, color: g.color, opacity: 0.7 }}>{tr(g.desc)}</span>}
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(148px, 1fr))', gap: 8 }}>
@@ -2450,7 +2452,7 @@ export default function Operator() {
                   🔴 บันทึกทันทีแยกจากปุ่ม 💾 ข้างล่าง (อัปไฟล์แล้วต้องผูกแถวทันที ไม่งั้นไฟล์ลอย)
                   🔴 คอลัมน์ยังไม่ apply = ไม่มีคีย์ signature_url ในแถว (select('*')) ⇒ เขียนบอกบนจอ ห้ามเงียบ */}
               <div>
-                <label style={labelSt}>{tr('✍️ ลายเซ็น (ใช้พิมพ์บนใบตรวจ)')}</label>
+                <label style={labelSt}>{<><Icon glyph="✍️" size="1em" /> {tr('ลายเซ็น (ใช้พิมพ์บนใบตรวจ)')}</>}</label>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   {editingEmp.signature_url
                     ? <img src={editingEmp.signature_url} alt={tr("ลายเซ็น")} style={{ height: 40, maxWidth: 180, objectFit: 'contain', background: '#fff', borderRadius: 4, padding: 2, border: '1px solid var(--border)' }} />
@@ -2491,7 +2493,7 @@ export default function Operator() {
             {/* โมดัลลายเซ็นต้องอยู่ "นอก" <form> — ปุ่มในโมดัลไม่มี type ⇒ อยู่ในฟอร์ม = กดแล้ว submit ฟอร์มพนักงาน */}
             {empSigOpen && (
               <Suspense fallback={null}>
-                <SignatureModal open title={`✍️ ${tr("ลายเซ็นของ")} ${editingEmp.name || editingEmp.employee_id_code || tr('พนักงาน')}`}
+                <SignatureModal open title={`${tr("ลายเซ็นของ")} ${editingEmp.name || editingEmp.employee_id_code || tr('พนักงาน')}`}
                   currentSignatureUrl={editingEmp.signature_url || null}
                   folder={`emp/${editingEmp.id}`}
                   persist={async (url) => {
@@ -2626,7 +2628,7 @@ function SkillSubItemsModal({ skill, onClose }) {
 
             {canEdit && (
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 8 }}>{tr('➕ เพิ่มหัวข้อ')}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 8 }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มหัวข้อ')}</>}</div>
                 <input placeholder={tr('หัวข้อการพิจารณา เช่น วางแผนการผลิต (plan production)')} value={newLabel}
                   onChange={e => setNewLabel(e.target.value)} onKeyDown={e => e.key === 'Enter' && addItem()}
                   style={{ marginBottom: 8 }} />
@@ -2634,9 +2636,9 @@ function SkillSubItemsModal({ skill, onClose }) {
                   <input placeholder={tr('อ้างอิง WI (ไม่บังคับ) เช่น WI-PD4-001')} value={newWi}
                     onChange={e => setNewWi(e.target.value)} onKeyDown={e => e.key === 'Enter' && addItem()}
                     style={{ flex: 1 }} />
-                  <button onClick={addItem} disabled={saving} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', flexShrink: 0, opacity: saving ? 0.6 : 1 }}>
-                    {saving ? '...' : tr('เพิ่ม')}
-                  </button>
+                  <BusyButton bare onClick={addItem} busy={saving} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', flexShrink: 0, opacity: saving ? 0.6 : 1 }}>
+                    {tr('เพิ่ม')}
+                  </BusyButton>
                 </div>
               </div>
             )}

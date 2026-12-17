@@ -54,6 +54,8 @@ import { getWorkDate, getCurrentShift } from '../utils/workDate';
 import { toast } from '../components/Toast';
 
 import { tr } from '../utils/i18n';
+import Icon from '../components/Icon';
+import BusyButton from '../components/BusyButton';
 const card = {
   background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
   padding: 16, boxShadow: 'var(--shadow-sm)',
@@ -72,7 +74,7 @@ function ActionLink({ to, icon, label, sub, tone = 'var(--accent)' }) {
       borderRadius: 10, border: `1px solid ${tone}`, background: 'var(--bg2)',
       backgroundImage: `linear-gradient(${dim}, ${dim})`, textDecoration: 'none', color: 'var(--text)',
     }}>
-      <span style={{ fontSize: 22 }}>{icon}</span>
+      <span style={{ fontSize: 22 }}><Icon glyph={icon} size="1em" /></span>
       <span style={{ minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: tone }}>{label}</div>
         {sub && <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{sub}</div>}
@@ -369,7 +371,7 @@ export default function ScanLanding() {
 
       {!raw && (
         <div style={{ ...card, textAlign: 'center' }}>
-          <div style={{ fontSize: 40, marginBottom: 6 }}>📷</div>
+          <div style={{ fontSize: 40, marginBottom: 6 }}><Icon glyph="📷" size="1em" /></div>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>{tr('ยังไม่มีรหัสจากป้าย')}</div>
           <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 12px' }}>
             {tr("ส่อง QR ที่ติดเครื่องด้วยกล้องมือถือ หรือกดสแกนจากในแอป")}
@@ -392,7 +394,7 @@ export default function ScanLanding() {
               {pointHit.is_active === false && <b style={{ color: 'var(--red, var(--red))' }}> {tr('· ปิดใช้งานแล้ว')}</b>}
             </div>
             <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '10px 0 0', lineHeight: 1.7 }}>
-              {tr("ป้ายนี้ใช้ยืนยันตอน")} <b>{tr('สโตร์ส่งของถึงไลน์')}</b> — {tr("สแกนจากปุ่ม 📍 ในใบเติม WIP (หน้า Heijunka) ไม่ใช่ป้ายเครื่องจักร")}
+              {tr("ป้ายนี้ใช้ยืนยันตอน")} <b>{tr('สโตร์ส่งของถึงไลน์')}</b> — {tr("สแกนจากปุ่ม ในใบเติม WIP (หน้า Heijunka) ไม่ใช่ป้ายเครื่องจักร")}
             </p>
           </div>
           {canAccessPage('/heijunka', role) && (
@@ -447,22 +449,25 @@ export default function ScanLanding() {
                   ปุ่มโผล่ตามสิทธิ์จริง (กฎข้อ 2) · นอกขอบเขต = โชว์ปุ่มแต่กดแล้วบอกเหตุผล
                   **ไม่ซ่อน** — ซ่อนเฉยๆ คนยืนถือบัตรอยู่จะไม่รู้ว่าทำไมไม่มีปุ่ม */}
               {canCheckin && ckResult?.kind !== 'saved' && ckResult?.kind !== 'already' && (
-                <button type="button" onClick={doCheckin} disabled={ckResult === 'busy'}
+                <BusyButton bare onClick={doCheckin} busy={ckResult === 'busy'}
                   style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, padding: '10px 14px', width: '100%',
                     borderRadius: 10, border: '1px solid var(--green)', background: 'var(--bg2)',
-                    backgroundImage: 'linear-gradient(var(--green)14, var(--green)14)', color: 'var(--text)',
+                    backgroundImage: 'linear-gradient(var(--green-dim), var(--green-dim))', color: 'var(--text)',
                     textAlign: 'left', cursor: ckResult === 'busy' ? 'wait' : 'pointer', opacity: ckResult === 'busy' ? 0.6 : 1,
                     fontFamily: 'var(--font-body)' }}>
-                  <span style={{ fontSize: 22 }}>🪪</span>
+                  {(on) => (<>
+                  {/* ⏳ วงหมุนแทนที่ไอคอนบัตร (UI §6.58 ข้อ 11) — เลย์เอาต์ไอคอน+ข้อความ 2 บรรทัดคงเดิม */}
+                  <span style={{ fontSize: 22, color: 'var(--green)' }}>{on ? <span className="busy-spin" aria-hidden="true" style={{ display: 'inline-block' }} /> : <Icon glyph="🪪" size="1em" />}</span>
                   <span style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--green)' }}>
-                      {ckResult === 'busy' ? tr("กำลังบันทึก…") : tr("เช็คชื่อ “มางาน” เลย")}
+                      {on ? tr("กำลังบันทึก…") : tr("เช็คชื่อ “มางาน” เลย")}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                       {tr('บันทึกทันทีในนาม')} {fullName || tr("ผู้ใช้นี้")} · {getWorkDate()} · {getCurrentShift() === 'night' ? tr("กะดึก") : tr("กะเช้า")}
                     </div>
                   </span>
-                </button>
+                  </>)}
+                </BusyButton>
               )}
               {/* ผลลัพธ์ — ✓ ขึ้นเฉพาะตอนเขียนติดจริง (ล้ม = แดง ห้ามขึ้น ✓ ให้เข้าใจผิดว่าเช็คแล้ว) */}
               {ckResult && ckResult !== 'busy' && (() => {
@@ -488,7 +493,7 @@ export default function ScanLanding() {
               {/* 🦺 ขั้นถาม PPE — ขึ้นเฉพาะรายการที่หน่วยนี้บังคับ · เริ่มที่ยังไม่ติ๊ก · ข้ามได้ */}
               {ppe && !ppe.done && (
                 <div style={{ borderRadius: 10, border: '1px solid var(--amber)', background: 'var(--bg2)',
-                  backgroundImage: 'linear-gradient(var(--amber)14, var(--amber)14)', padding: '12px 14px' }}>
+                  backgroundImage: 'linear-gradient(var(--amber-dim), var(--amber-dim))', padding: '12px 14px' }}>
                   {ppe.unknown ? (
                     /* 🔴 อ่านทะเบียนไม่ได้ ≠ "ไม่ต้องใส่อะไร" — เขียนบนจอ ห้ามข้ามเงียบ */
                     <div style={{ fontSize: 13, color: 'var(--red)', lineHeight: 1.6 }}>
@@ -497,7 +502,7 @@ export default function ScanLanding() {
                     </div>
                   ) : (<>
                     <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--amber)' }}>
-                      🦺 {tr("ไลน์นี้บังคับ")} {ppe.required.length} {tr("ชิ้น — ติ๊กเฉพาะที่ใส่จริง")}
+                      <Icon glyph="🦺" size="1em" /> {tr("ไลน์นี้บังคับ")} {ppe.required.length} {tr("ชิ้น — ติ๊กเฉพาะที่ใส่จริง")}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '10px 0' }}>
                       {ppe.required.map(it => {
@@ -518,11 +523,11 @@ export default function ScanLanding() {
                       })}
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" onClick={savePpe} disabled={ppe.saving}
+                      <BusyButton bare type="button" onClick={savePpe} busy={ppe.saving} busyLabel={tr('บันทึก…')}
                         style={{ flex: 2, minHeight: 46, borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)',
                           color: 'var(--accent-ink)', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
-                        {ppe.saving ? tr('บันทึก…') : tr('บันทึกผลตรวจ PPE')}
-                      </button>
+                        {tr('บันทึกผลตรวจ PPE')}
+                      </BusyButton>
                       {/* ข้าม = ไม่เขียนอะไรเลย ⇒ ค้างเป็น "ยังไม่ได้ตรวจ" ให้หัวหน้าไปติ๊กต่อ */}
                       <button type="button" onClick={() => setPpe(p => ({ ...p, done: 'skipped' }))} disabled={ppe.saving}
                         style={{ flex: 1, minHeight: 46, borderRadius: 'var(--r-md)', border: '1px solid var(--border)',
@@ -535,9 +540,9 @@ export default function ScanLanding() {
               )}
               {ppe?.done && (
                 <div style={{ fontSize: 13, color: ppe.done === 'ok' ? 'var(--green)' : 'var(--muted)', lineHeight: 1.6 }}>
-                  {ppe.done === 'ok' ? tr("🦺 PPE ครบตามที่ไลน์นี้บังคับ")
-                    : ppe.done === 'missing' ? `🦺 ${tr("บันทึกแล้ว — ขาด")} ${ppe.missN} ${tr("ชิ้น (หัวหน้าเห็นที่หน้าเช็คชื่อ")})`
-                    : tr("🦺 ยังไม่ได้ตรวจ PPE — ค้างไว้ให้หัวหน้าติ๊กที่หน้าเช็คชื่อ")}
+                  {ppe.done === 'ok' ? <><Icon glyph="🦺" size="1em" /> {tr("PPE ครบตามที่ไลน์นี้บังคับ")}</>
+                    : ppe.done === 'missing' ? `${tr("บันทึกแล้ว — ขาด")} ${ppe.missN} ${tr("ชิ้น (หัวหน้าเห็นที่หน้าเช็คชื่อ")})`
+                    : <><Icon glyph="🦺" size="1em" /> {tr("ยังไม่ได้ตรวจ PPE — ค้างไว้ให้หัวหน้าติ๊กที่หน้าเช็คชื่อ")}</>}
                 </div>
               )}
               {canAccessPage('/checkin', role) && (
@@ -556,7 +561,7 @@ export default function ScanLanding() {
                 {storageHit.is_active === false && <b style={{ color: 'var(--red, var(--red))' }}> {tr('· ปิดใช้งานแล้ว')}</b>}
               </div>
               <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '10px 0 0', lineHeight: 1.7 }}>
-                {tr("ป้ายนี้ใช้")} <b>{tr('ยิงในช่องรหัสคลัง')}</b> ({tr("ช่องที่มีปุ่ม 📷) แทนการเลือกจากรายการ")}
+                {tr("ป้ายนี้ใช้")} <b>{tr('ยิงในช่องรหัสคลัง')}</b> ({tr("ช่องที่มีปุ่ม) แทนการเลือกจากรายการ")}
               </p>
             </div>
           )}
@@ -573,7 +578,7 @@ export default function ScanLanding() {
                   {t.is_active === false && <b style={{ color: 'var(--red, var(--red))' }}> {tr('· ปิดใช้งานแล้ว — ยิงลงใบไม่ได้ พิมพ์แผ่นใหม่')}</b>}
                 </div>
                 <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '10px 0 0', lineHeight: 1.7 }}>
-                  {tr("ป้ายนี้มาจาก")} <b>{tr('ใบสแกนประจำไลน์')}</b> {tr('— ใช้ยิงตอนบันทึก')} {isDt ? 'Downtime' : tr("งานเสีย")} {tr("ใน Daily Report (ปุ่ม 📷 ข้างช่องประเภท หรือกดปุ่มสแกนข้างเครื่องตอนฟอร์มเปิดอยู่")})
+                  {tr("ป้ายนี้มาจาก")} <b>{tr('ใบสแกนประจำไลน์')}</b> {tr('— ใช้ยิงตอนบันทึก')} {isDt ? 'Downtime' : tr("งานเสีย")} {tr("ใน Daily Report (ปุ่ม ข้างช่องประเภท หรือกดปุ่มสแกนข้างเครื่องตอนฟอร์มเปิดอยู่")})
                 </p>
               </div>
               {canAccessPage('/daily-report', role) && <ActionLink to="/daily-report" icon="📋" label={tr('ไป Daily Report')} sub={`${tr("เปิดฟอร์มบันทึก")}${isDt ? ' Downtime' : tr('งานเสีย')} ${tr("แล้วยิงป้ายนี้")}`} />}
@@ -602,7 +607,7 @@ export default function ScanLanding() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={card}>
               <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 2 }}>
-                {order ? tr("📄 ใบผลิต") : tr("📦 สินค้า / พาร์ท")}
+                {order ? <><Icon glyph="📄" size="1em" /> {tr("ใบผลิต")}</> : <><Icon glyph="📦" size="1em" /> {tr("สินค้า / พาร์ท")}</>}
               </div>
               <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.2, wordBreak: 'break-all' }}>{order ? order.prod_no : mat}</div>
               <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>
@@ -635,7 +640,7 @@ export default function ScanLanding() {
           <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>{tr('⚠️ ไม่พบสิ่งที่ตรงกับป้ายนี้')}</div>
           <div style={{ fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.8 }}>
             {tr("รหัสที่อ่านได้")}: <code style={{ background: 'var(--bg3)', padding: '1px 6px', borderRadius: 4 }}>{scan?.raw || raw}</code><br />
-            {tr("ชนิดป้าย")}: {scan?.typed ? `${QR_KINDS[scan.kind]?.icon ?? ''} ${tr(QR_KINDS[scan.kind]?.label) ?? scan.kind}` : tr("เลขเปล่า (ไม่ใช่ป้ายของระบบ)")}
+            {tr("ชนิดป้าย")}: {scan?.typed ? `${tr(QR_KINDS[scan.kind]?.label) ?? scan.kind}` : tr("เลขเปล่า (ไม่ใช่ป้ายของระบบ)")}
             {/* 🗒️ ป้ายเฟส 2 ที่หาแถวไม่เจอ (ถูกลบ/ปิด) — บอกว่าป้ายใช้ที่ไหน ไม่ปล่อยให้คิดว่าป้ายเสีย (28/10) */}
             {['line', 'downtime_type', 'defect_type', 'storage'].includes(scan?.kind) && (
               <><br />{tr('ป้ายชนิดนี้ถูกต้อง แต่')}<b>{tr('ไม่พบแถวในทะเบียน')}</b> {tr('(อาจถูกลบ/เปลี่ยนรหัส) — พิมพ์ป้ายใหม่จากหน้า QR Labels')}</>
@@ -654,7 +659,7 @@ export default function ScanLanding() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={card}>
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 2 }}>
-              {isDie ? tr("🔨 แม่พิมพ์") : hit.machine ? tr("⚙️ เครื่องจักร") : tr("🧩 อุปกรณ์")}
+              {isDie ? <><Icon glyph="🔨" size="1em" /> {tr("แม่พิมพ์")}</> : hit.machine ? <><Icon glyph="⚙️" size="1em" /> {tr("เครื่องจักร")}</> : <><Icon glyph="🧩" size="1em" /> {tr("อุปกรณ์")}</>}
             </div>
             <div style={{ fontSize: 26, fontWeight: 900, lineHeight: 1.2 }}>{title}</div>
             {subtitle && <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 2 }}>{subtitle}</div>}
@@ -690,7 +695,7 @@ export default function ScanLanding() {
                 display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, padding: '10px 14px', textAlign: 'left',
                 borderRadius: 'var(--r-md)', border: '1px solid var(--amber)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer',
               }}>
-                <span style={{ fontSize: 22 }}>📜</span>
+                <span style={{ fontSize: 22 }}><Icon glyph="📜" size="1em" /></span>
                 <span><div style={{ fontSize: 15, fontWeight: 800, color: 'var(--amber)' }}>{tr('ประวัติซ่อมเครื่องนี้')}</div>
                   <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ใบ MO ทั้งหมด · เวลาซ่อม · ค่าใช้จ่าย')}</div></span>
               </button>

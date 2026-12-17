@@ -14,6 +14,8 @@ import { ALL } from '../utils/filterLabels';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 const PATTERNS = [
   { key: 'normal',   label: 'ปกติ' },
   { key: 'ot_day',   label: 'OT กลางวัน' },
@@ -142,7 +144,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
         )}
         {canEdit && !missing && (
           <button onClick={() => setAdding({ ...BLANK, ship_to: filterShipTo || shipTos[0] || '' })}
-            style={{ ...btn('var(--accent)'), marginLeft: 'auto' }}>{tr('➕ เพิ่มรอบ')}</button>
+            style={{ ...btn('var(--accent)'), marginLeft: 'auto' }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มรอบ')}</>}</button>
         )}
       </div>
 
@@ -175,14 +177,14 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
                 {PATTERNS.map(p => <option key={p.key} value={p.key}>{tr(p.label)}</option>)}
               </select></label>
             {[['period_start', tr("ช่วงดึง ต้น")], ['period_end', tr("ช่วงดึง ปลาย")], ['prepare_from', tr("เตรียม ต้น")],
-              ['prepare_to', tr("เตรียม ปลาย")], ['pickup_time', tr("⭐ รถมารับ")], ['delivery_time', tr("ถึงลูกค้า")]].map(([k, l]) => (
+              ['prepare_to', tr("เตรียม ปลาย")], ['pickup_time', tr("รถมารับ")], ['delivery_time', tr("ถึงลูกค้า")]].map(([k, l]) => (
               <label key={k} style={{ fontSize: 11, color: 'var(--muted)' }}>{l}<br />
                 <input type="time" value={adding[k]} onChange={e => setAdding(a => ({ ...a, [k]: e.target.value }))} style={inp} /></label>
             ))}
             <label style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('รับ +วัน')}<br />
               <input type="number" value={adding.pickup_day_offset}
                 onChange={e => setAdding(a => ({ ...a, pickup_day_offset: e.target.value }))} style={{ ...inp, width: 60 }} /></label>
-            <button onClick={addRow} disabled={busy === 'new'} style={btn('var(--accent)')}>{tr('บันทึก')}</button>
+            <BusyButton bare onClick={addRow} busy={busy === 'new'} style={btn('var(--accent)')}>{tr('บันทึก')}</BusyButton>
             <button onClick={() => setAdding(null)} style={{ ...btn('var(--bg3)'), color: 'var(--text)' }}>{tr('ยกเลิก')}</button>
           </div>
         </div>
@@ -199,7 +201,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
             <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720 }}>
               <thead><tr>
                 <th style={th}>{tr('ช่วงดึง')}</th><th style={th}>{tr('เตรียมของ')}</th>
-                <th style={th}>{tr('⭐ รถมารับ')}</th><th style={th}>{tr('ถึงลูกค้า')}</th>
+                <th style={th}>{<><Icon glyph="⭐" size="1em" /> {tr('รถมารับ')}</>}</th><th style={th}>{tr('ถึงลูกค้า')}</th>
                 <th style={th}>{tr('หมายเหตุ')}</th>{canEdit && <th style={th} />}
               </tr></thead>
               <tbody>
@@ -233,11 +235,11 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
                     <td style={{ ...td, color: 'var(--muted)', fontSize: 11, maxWidth: 260 }}>{r.note || ''}</td>
                     {canEdit && (
                       <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                        <button onClick={() => save(r)} disabled={!dirty(r.id) || busy === r.id}
-                          style={{ ...btn(dirty(r.id) ? 'var(--accent)' : 'var(--bg3)'), color: dirty(r.id) ? 'var(--accent-ink)' : 'var(--muted)' }}>{tr('บันทึก')}</button>
+                        <BusyButton bare onClick={() => save(r)} disabled={!dirty(r.id) || busy === r.id}
+                          style={{ ...btn(dirty(r.id) ? 'var(--accent)' : 'var(--bg3)'), color: dirty(r.id) ? 'var(--accent-ink)' : 'var(--muted)' }}>{tr('บันทึก')}</BusyButton>
                         {' '}
-                        <button onClick={() => removeRow(r)} disabled={busy === r.id}
-                          style={{ ...btn('rgba(239,68,68,0.9)'), color: '#fff' }}>{tr('ลบ')}</button>
+                        <BusyButton bare onClick={() => removeRow(r)} disabled={busy === r.id}
+                          style={{ ...btn('rgba(239,68,68,0.9)'), color: '#fff' }}>{tr('ลบ')}</BusyButton>
                       </td>
                     )}
                   </tr>
@@ -249,7 +251,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
       ))}
 
       {!missing && !loadErr && !groups.length && (
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีรอบรับในทะเบียน — กด ➕ เพิ่มรอบ')}</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีรอบรับในทะเบียน — กด เพิ่มรอบ')}</div>
       )}
     </div>
   );

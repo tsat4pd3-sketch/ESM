@@ -40,6 +40,7 @@ import useSiren, { SIREN_PATTERN_CALL } from '../utils/useSiren';
 
 import { tr } from '../utils/i18n';
 import { fmtDateTime } from '../utils/dateFormat';
+import Icon from './Icon';
 /* egress: จอแขวนเปิดค้างทั้งวัน ⇒ เลือกเฉพาะคอลัมน์ที่ใช้ (กฎเหล็ก DB ข้อ 11) */
 const COLS = 'id, line_name, mat_no, part_name, request_qty, requested_at, requested_by, source, store_ack_at';
 const COLS_NO_ACK = 'id, line_name, mat_no, part_name, requested_at, requested_by, request_qty, source';
@@ -178,7 +179,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
         background: 'var(--card-surf)', border: '1px solid var(--border)', borderLeft: '4px solid var(--amber)', borderRadius: 'var(--r-md)',
         padding: size ? '10px 16px' : '8px 12px', fontSize: size || 12.5 }}>
         <span className="andon-bar-msg" style={{ flex: 1, minWidth: 0, color: 'var(--text)' }}>
-          🔔 <b>{tr('ไลน์เรียกของ')} {alerts.length} {tr('ใบ')}</b> {tr('ยังไม่มีใครรับทราบ')}
+          <Icon glyph="🔔" size="1em" /> <b>{tr('ไลน์เรียกของ')} {alerts.length} {tr('ใบ')}</b> {tr('ยังไม่มีใครรับทราบ')}
           {here && <> · {tr('เก่าสุด')} <b>{a.line_name || tr('ไม่ระบุไลน์')}</b> · <MatLabel mat={a.mat_no} name={a.part_name} size={12} />
             {' · '}{tr('ขอ')} {Number(a.request_qty || 0).toLocaleString()} · {tr('รอ')} {wait != null ? `${wait.toLocaleString()} ${tr("นาที")}` : '—'}</>}
         </span>
@@ -194,7 +195,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
             title={canAck ? tr("หยุดเสียงเท่านั้น — ใบยังรอหยิบอยู่ในคิวสโตร์เหมือนเดิม") : tr("บัญชีนี้ไม่มีสิทธิ์บันทึกรับทราบ (heijunka:operate) — ปิดได้เฉพาะเสียงบนจอนี้")}
             style={{ background: 'var(--bg2-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
               padding: '5px 12px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>
-            {canAck ? tr('รับทราบ · หยุดเสียง') : tr('🔇 ปิดเสียงเฉพาะจอนี้')}
+            {canAck ? tr('รับทราบ · หยุดเสียง') : <><Icon glyph="🔇" size="1em" /> {tr('ปิดเสียงเฉพาะจอนี้')}</>}
           </button>
         </>) : (
           /* แท็บอื่น = พาไปเฉยๆ ไม่ถือว่ารับทราบ (คนกดยังไม่ได้เห็นใบ) */
@@ -216,7 +217,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
              ไม่มีคลาสนี้ = ข้อความถูกปุ่มบีบจนเหลือกว้าง 0 บนจอ 390px (มีด่าน) */
           <div key={a.id} className="dt-alarm-blink andon-bar" style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 12,
             background: 'rgba(8,20,14,0.96)', border: '2px solid #22c55e', borderRadius: 'var(--r-lg)', padding: '10px 14px', boxShadow: 'var(--shadow-float)' }}>
-            <span style={{ fontSize: 22 }}>📦</span>
+            <span style={{ fontSize: 22 }}><Icon glyph="📦" size="1em" /></span>
             <div className="andon-bar-msg" style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>
                 {tr("ไลน์เรียกของ")} — {a.line_name || tr("ไม่ระบุไลน์")}
@@ -236,7 +237,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
                 {tr("แตะเพื่อเปิดเสียง")}
               </span>
             )}
-            <button onClick={() => goPrep(a)} title={tr('ไปหน้าเตรียมงาน — Stock Management › 📤 ส่งของเข้าไลน์ › ตู้ตามเลขพาร์ท (กรองเฉพาะพาร์ทนี้)')}
+            <button onClick={() => goPrep(a)} title={tr('ไปหน้าเตรียมงาน — Stock Management › ส่งของเข้าไลน์ › ตู้ตามเลขพาร์ท (กรองเฉพาะพาร์ทนี้)')}
               style={{ flexShrink: 0, background: 'var(--blue)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)',
                 padding: '7px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}>
               {tr('ไปเตรียมงาน')}
@@ -247,7 +248,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
               style={{ flexShrink: 0, background: canAck ? '#22c55e' : 'var(--bg3)', color: canAck ? '#04140a' : 'var(--text2)',
                 border: canAck ? 'none' : '1px solid var(--border2)', borderRadius: 'var(--r-md)',
                 padding: '7px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}>
-              {canAck ? tr('รับทราบ · หยุดเสียง') : tr('🔇 ปิดเสียงเฉพาะจอนี้')}
+              {canAck ? tr('รับทราบ · หยุดเสียง') : <><Icon glyph="🔇" size="1em" /> {tr('ปิดเสียงเฉพาะจอนี้')}</>}
             </button>
           </div>
         );
@@ -255,7 +256,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
       {alerts.length > maxBars && (
         <div style={{ pointerEvents: 'auto', background: 'rgba(8,20,14,0.96)', border: '1px solid rgba(34,197,94,0.5)',
           borderRadius: 'var(--r-md)', padding: '7px 12px', fontSize: 11.5, fontWeight: 800, color: '#86efac', textAlign: 'center' }}>
-          + {tr("อีก")} {alerts.length - maxBars} {tr("ใบที่ไลน์เรียกแล้วยังไม่มีใครรับทราบ — ทำรายการที่ Stock Management → 📤 ส่งของเข้าไลน์ (ตู้ตามเลขพาร์ท")})
+          + {tr("อีก")} {alerts.length - maxBars} {tr("ใบที่ไลน์เรียกแล้วยังไม่มีใครรับทราบ — ทำรายการที่ Stock Management → ส่งของเข้าไลน์ (ตู้ตามเลขพาร์ท")})
         </div>
       )}
     </div>

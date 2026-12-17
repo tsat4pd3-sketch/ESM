@@ -6,6 +6,7 @@ import { toast } from '../../components/Toast';
 import MatLabel from '../../components/MatLabel';
 import { tr, dateLocale } from '../../utils/i18n';
 import { btnPrimary, btnSecondary, inputSt } from './shared';
+import BusyButton from '../../components/BusyButton';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    PANEL: KANBAN STD
@@ -89,7 +90,7 @@ export function KanbanStdPanel({ canEdit, fullName }) {
             {tr('Kanban Std — มาตรฐาน Qty/Kanban รายพาร์ท')}
           </h3>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-            UOM {tr("และข้อมูลพาร์ทดึงจาก 🗂 Material Master โดยตรง (ไม่เก็บซ้ำ) · Qty/Kanban ตั้งต้นจาก Qty/Pkg (1 ใบ")} Kanban = 1 packaging)
+            UOM {tr("และข้อมูลพาร์ทดึงจาก Material Master โดยตรง (ไม่เก็บซ้ำ) · Qty/Kanban ตั้งต้นจาก Qty/Pkg (1 ใบ")} Kanban = 1 packaging)
           </p>
         </div>
         <input
@@ -207,7 +208,7 @@ export function KanbanStdPanel({ canEdit, fullName }) {
                 {!String(form.lot_size || '').trim() && (
                   <div style={{ fontSize: 11, lineHeight: 1.6, marginTop: 5, color: 'var(--amber)', background: 'var(--amber)14', border: '1px solid var(--amber)44', borderRadius: 'var(--r-md)', padding: '6px 8px' }}>
                     ⚠️ <b>{tr("เว้นว่าง = ความต้องการค้างถาวร")}</b> {tr('— ระบบจะสะสม demand ของพาร์ทนี้ไปเรื่อยๆ แต่')}<b>{tr('ไม่มีวันออกใบสั่ง')}</b>
-                    <div style={{ opacity: 0.85, marginTop: 2 }}>{tr('ถ้าเป็นพาร์ทที่ผลิตตามสั่ง ให้ใส่')} <b>1</b> {tr('· จุดที่ค้างอยู่ตอนนี้ดูได้ที่หน้า 🔗 สายธารความต้องการ')}</div>
+                    <div style={{ opacity: 0.85, marginTop: 2 }}>{tr('ถ้าเป็นพาร์ทที่ผลิตตามสั่ง ให้ใส่')} <b>1</b> {tr('· จุดที่ค้างอยู่ตอนนี้ดูได้ที่หน้า สายธารความต้องการ')}</div>
                   </div>
                 )}
               </div>
@@ -217,9 +218,9 @@ export function KanbanStdPanel({ canEdit, fullName }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
               <button onClick={() => setShowModal(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, background: '#7c3aed', opacity: saving ? 0.6 : 1 }}>
-                {saving ? '...' : tr('บันทึก')}
-              </button>
+              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btnPrimary, background: '#7c3aed', opacity: saving ? 0.6 : 1 }}>
+                {tr('บันทึก')}
+              </BusyButton>
             </div>
           </div>
         </div>

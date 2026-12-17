@@ -194,7 +194,7 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
   ];
 
   const teamEmpty = planTab !== 'all' && raw.length > 0 && !viewRaw.length;
-  const emptyText = teamEmpty ? tr('ทีมนี้ยังไม่มีข้อหลักที่ผูกทีม — ตั้งช่อง "ทีม" ของข้อหลักที่ Setting → แผนงาน') : ro ? tr('ยังไม่มีแผนงานของปีนี้ — สร้างที่ Setting → แผนงาน') : canEdit ? tr('ยังไม่มีแผนงานของปีนี้ — กด ➕ เพิ่ม หรือ คัดลอกแผนจากปีที่แล้ว') : tr('ยังไม่มีแผนงานของปีนี้');
+  const emptyText = teamEmpty ? tr('ทีมนี้ยังไม่มีข้อหลักที่ผูกทีม — ตั้งช่อง "ทีม" ของข้อหลักที่ Setting → แผนงาน') : ro ? tr('ยังไม่มีแผนงานของปีนี้ — สร้างที่ Setting → แผนงาน') : canEdit ? tr('ยังไม่มีแผนงานของปีนี้ — กด เพิ่ม หรือ คัดลอกแผนจากปีที่แล้ว') : tr('ยังไม่มีแผนงานของปีนี้');
   const body = (
     <>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

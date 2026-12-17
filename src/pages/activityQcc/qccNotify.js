@@ -7,7 +7,7 @@ import { notifyEvent } from '../../utils/notifyEvent';
 import { unitLabel } from './qcc.js';
 
 const LINK = '/activity-qcc?tab=edit&sec=qcc';
-const lines = (p) => [`👥 ${p.group_name} — ${p.topic}`, `หัวหน้ากลุ่ม ${p.leader_name} (${p.leader_code}) · ${unitLabel(p)}`];
+const lines = (p) => [`${p.group_name} — ${p.topic}`, `หัวหน้ากลุ่ม ${p.leader_name} (${p.leader_code}) · ${unitLabel(p)}`];
 
 export async function notifyQccSubmitted(p, actor, resubmit = false) {
   try {

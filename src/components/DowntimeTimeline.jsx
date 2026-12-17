@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { CLOSE_AHEAD_WARN_MIN, dtCoverMin, fmtOffset } from '../utils/shiftWindow';
 
 import { tr, dateLocale } from '../utils/i18n';
-import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
+import { dtCategoryOf } from '../utils/oee';
+import Icon from './Icon';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 /**
  * ⏱ ไทม์ไลน์เครื่องหยุดรายไลน์ — "หยุดตอนไหนของวัน" ไม่ใช่แค่ "หยุดรวมกี่นาที"
  *
@@ -197,13 +198,13 @@ export default function DowntimeTimeline({ sessions = [], downtimes = [], workDa
                   ))}
                   {/* ช่วงที่กะเปิด = เดินเครื่อง (พื้นเทา = ไม่ได้เปิดกะ) */}
                   {r.runs.map((x, i) => (
-                    <div key={`r${i}`} title={`${x.shift === 'night' ? tr('🌙 กะดึก') : tr('☀️ กะเช้า')} ${hhmm(x.st)}–${hhmm(x.en)}`}
+                    <div key={`r${i}`} title={`${x.shift === 'night' ? tr('กะดึก') : tr('กะเช้า')} ${hhmm(x.st)}–${hhmm(x.en)}`}
                       style={{ position: 'absolute', left: `${pct(x.st)}%`, width: `${Math.max(0.3, pct(x.en) - pct(x.st))}%`, top: 0, bottom: 0, background: RUN_COLOR }} />
                   ))}
                   {/* ช่วงหยุด — วาดทับช่วงเดินเครื่อง */}
                   {r.stops.map((x, i) => (
                     <div key={`s${i}`} onClick={() => setSel({ ...x, line: r.line })}
-                      title={`${x.planned ? '🗓️ ' : '🔴 '}${x.name}${x.machine ? ` · ${x.machine}` : ''}\n${hhmm(x.st)}–${x.open ? tr('ยังหยุดอยู่') : hhmm(x.en)} · ${x.mins} ${tr("นาที")}${x.note ? `\n💬 ${x.note}` : ''}`}
+                      title={`${x.planned ? '' : '🔴 '}${x.name}${x.machine ? ` · ${x.machine}` : ''}\n${hhmm(x.st)}–${x.open ? tr('ยังหยุดอยู่') : hhmm(x.en)} · ${x.mins} ${tr("นาที")}${x.note ? `\n${x.note}` : ''}`}
                       style={{
                         position: 'absolute', left: `${pct(x.st)}%`, width: `${Math.max(0.4, pct(x.en) - pct(x.st))}%`,
                         top: x.planned ? 9 : 0, bottom: 0, background: x.color,
@@ -229,7 +230,7 @@ export default function DowntimeTimeline({ sessions = [], downtimes = [], workDa
 
       {sel && (
         <div style={{ marginTop: 8, padding: '8px 11px', background: 'var(--bg2-surf)', border: `1px solid ${sel.color}`, borderRadius: 'var(--r-md)', fontSize: 11.5, lineHeight: 1.65 }}>
-          <b style={{ color: sel.planned ? PLANNED_COLOR : sel.color }}>{sel.planned ? tr("🗓️ หยุดตามแผน") : tr("🔴 หยุดนอกแผน")} · {sel.name}</b>
+          <b style={{ color: sel.planned ? PLANNED_COLOR : sel.color }}>{sel.planned ? <><Icon glyph="🗓️" size="1em" /> {tr("หยุดตามแผน")}</> : tr("🔴 หยุดนอกแผน")} · {sel.name}</b>
           {' '}<span style={{ color: 'var(--muted)' }}>{sel.line}</span>
           {sel.machine && <> {tr('· เครื่อง')} <b>{sel.machine}</b></>}
           <div style={{ color: 'var(--text2)' }}>

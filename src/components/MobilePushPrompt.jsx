@@ -19,6 +19,7 @@ import { pushPromptCopy, snoozeUntil, isSnoozed } from '../utils/pushPrompt';
 import { toast } from './Toast';
 
 import { tr } from '../utils/i18n';
+import BusyButton from './BusyButton';
 export default function MobilePushPrompt({ userId }) {
   const isMobile = useIsMobile();
   const [state, setState] = useState(null);
@@ -39,7 +40,7 @@ export default function MobilePushPrompt({ userId }) {
     setBusy(true);
     try {
       const ok = await subscribePush(userId);
-      if (ok) toast.success(tr("เปิดแจ้งเตือนเข้ามือถือแล้ว 📲 — กดกระดิ่งแล้วกด \"ทดสอบส่ง\" เพื่อเช็คว่าเด้งถึงเครื่องนี้"));
+      if (ok) toast.success(tr("เปิดแจ้งเตือนเข้ามือถือแล้ว — กดกระดิ่งแล้วกด \"ทดสอบส่ง\" เพื่อเช็คว่าเด้งถึงเครื่องนี้"));
       else if (Notification.permission === 'denied') toast.error(tr("เบราว์เซอร์บล็อกการแจ้งเตือน — เปิดสิทธิ์ในตั้งค่าเบราว์เซอร์"));
       else toast.info(tr("ยังไม่ได้อนุญาต — กด \"อนุญาต\" ในกล่องที่เบราว์เซอร์ถาม"));
     } catch (e) { toast.error(e?.message || tr("เปิดไม่สำเร็จ")); }
@@ -63,11 +64,11 @@ export default function MobilePushPrompt({ userId }) {
       <span style={{ flex: '1 1 180px', minWidth: 0 }}>{c.text}</span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
         {c.cta && (
-          <button onClick={enable} disabled={busy}
+          <BusyButton bare onClick={enable} busy={busy} busyLabel={tr('กำลังเปิด…')}
             style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--accent-ink)', background: 'var(--accent)',
                      border: 'none', borderRadius: 'var(--r-md)', padding: '5px 12px', cursor: busy ? 'default' : 'pointer' }}>
-            {busy ? tr('กำลังเปิด…') : c.cta}
-          </button>
+            {c.cta}
+          </BusyButton>
         )}
         <button onClick={snooze}
           style={{ fontSize: 11, color: 'var(--muted)', background: 'none', border: 'none',

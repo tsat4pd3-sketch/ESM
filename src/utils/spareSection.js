@@ -64,7 +64,7 @@ export const filterBySection = (rows, selected, key = 'section') =>
   (rows || []).filter(r => inSectionScope(r?.[key], selected))
 
 /** ป้ายที่ใช้แสดง — ไม่มีค่า = "ของกลาง" (ต้องเขียนให้ชัด ห้ามปล่อยช่องว่างให้เดาเอง) */
-export const COMMON_SECTION_LABEL = '🌐 ใช้ร่วมทุกหน่วยงาน'
+export const COMMON_SECTION_LABEL = 'ใช้ร่วมทุกหน่วยงาน'
 export function sectionLabel(v, sections = spareSectionsSync()) {
   const k = sectionKeyOf(v)
   if (!k) return COMMON_SECTION_LABEL

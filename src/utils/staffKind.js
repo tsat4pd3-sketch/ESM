@@ -57,9 +57,9 @@ export const SUPPORT_VALUES = [STAFF_SUPPORT, LEGACY_SUPPORT];
 export const NON_LINE_VALUES = [STAFF_TECHNICIAN, ...SUPPORT_VALUES];
 
 export const STAFF_KINDS = [
-  { key: STAFF_SHOPFLOOR,  label: '🧑‍🏭 หน้างาน',      desc: 'เช็คชื่อ · มีสกิล · นับเป็นกำลังคนของไลน์ผลิต' },
-  { key: STAFF_TECHNICIAN, label: '🔧 ช่าง',           desc: 'เช็คชื่อ — แต่ไม่นับเป็นกำลังคนของไลน์ผลิต (ช่างประจำไลน์ดูที่ line_technicians)' },
-  { key: STAFF_SUPPORT,    label: '🗂️ สายสนับสนุน',    desc: 'QA · วิศวกรรม · ธุรการ · สโตร์ — เช็คชื่อได้ แต่ไม่นับกำลังคน' },
+  { key: STAFF_SHOPFLOOR,  label: 'หน้างาน',      desc: 'เช็คชื่อ · มีสกิล · นับเป็นกำลังคนของไลน์ผลิต' },
+  { key: STAFF_TECHNICIAN, label: 'ช่าง',           desc: 'เช็คชื่อ — แต่ไม่นับเป็นกำลังคนของไลน์ผลิต (ช่างประจำไลน์ดูที่ line_technicians)' },
+  { key: STAFF_SUPPORT,    label: 'สายสนับสนุน',    desc: 'QA · วิศวกรรม · ธุรการ · สโตร์ — เช็คชื่อได้ แต่ไม่นับกำลังคน' },
 ];
 
 /** กลุ่มของคนหนึ่งคน (normalize ค่าเก่า/ค่าว่างแล้ว) — ใช้ "จัดกลุ่ม" บนจอเช็คชื่อ/จัดกะ */

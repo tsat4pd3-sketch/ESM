@@ -48,7 +48,9 @@ DEFAULTS = {
     'mail.acct': {
         'kind': 'acct',
         'enabled': '1',
-        'subject_regex': r'Report\s*Monthly\s*FS',
+        # 11/12: หัวเรื่องจริงที่บัญชีส่ง = "TSAT P4 Monthly Report: Nov 2026" (ไม่มีคำว่า FS · ชื่อไฟล์แนบต่างหากที่เป็น "Report Monthly FS …")
+        #   ⇒ หัวเรื่องรับทั้ง 2 แบบ · ด่านจริงอยู่ที่ชื่อไฟล์แนบ (attachment_regex) — ก่อนแก้เมลตกทุกฉบับ "หัวเรื่องไม่เข้า" คิวว่าง 2 เดือน
+        'subject_regex': r'Report\s*Monthly\s*FS|Monthly\s*Report',
         'sender_contains': '',
         'attachment_regex': r'Report.*Monthly.*FS.*\.(xlsb|xlsx|xlsm)$',
         'lookback_days': '45',

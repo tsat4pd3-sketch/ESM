@@ -17,7 +17,8 @@ import { openFeedback } from '../utils/feedbackPrefill';
 import { UserContext } from '../App';
 import USAGE from 'virtual:schema-usage';
 import { tr, dateLocale } from '../utils/i18n';
-import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import TabBar from '../components/TabBar';
+import Icon from '../components/Icon';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
 /* ══ 🗄️ โครงสร้างฐานข้อมูล (Data Map) — /schema ═══════════════════════════════════════
    2026-09-22 · คำขอ user: "ทีมงานเจอบัค อยากเห็นว่า table ชื่ออะไร PK/FK กันแบบไหน
@@ -259,8 +260,8 @@ export default function SchemaMap() {
 
       <div style={{ ...card(), marginBottom: 12, fontSize: 12.5, lineHeight: 1.65 }}>
         <InfoMore id="schema_intro" lead={<>
-          🐛 <b>{tr('เจอบัคแล้วอยากแจ้งให้ตรงจุด')}</b> — {tr("หาตารางที่เกี่ยว กดดูรายละเอียด แล้วกดปุ่ม")}
-          <b> {tr('“🐛 แจ้งบัคเรื่องตารางนี้”')}</b> {tr("ระบบจะใส่ชื่อตาราง · ฐานข้อมูล · PK · FK · หน้าที่ใช้ ไปให้เอง")}
+          <Icon glyph="🐛" size="1em" /> <b>{tr('เจอบัคแล้วอยากแจ้งให้ตรงจุด')}</b> — {tr("หาตารางที่เกี่ยว กดดูรายละเอียด แล้วกดปุ่ม")}
+          <b> {tr('“แจ้งบัคเรื่องตารางนี้”')}</b> {tr("ระบบจะใส่ชื่อตาราง · ฐานข้อมูล · PK · FK · หน้าที่ใช้ ไปให้เอง")}
         </>}>
           <div style={{ marginTop: 6, color: 'var(--text2)' }}>
             • <b>{tr('ระบบนี้มีฐานข้อมูล 2 ตัวแยกกัน')}</b> — {tr(PROJ.main.label)} {tr('(จอ Supabase เขียนว่า “')}{PROJ.main.screen}”)
@@ -292,7 +293,7 @@ export default function SchemaMap() {
               {loading && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}
               {!loading && !rows.length && (
                 <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                  {tr("ไม่พบตารางที่ตรงกับ")} “{q}” — {tr("ลองคำสั้นลง หรือดูแท็บ 🧭 หน้าไหนใช้ตารางไหน")}
+                  {tr("ไม่พบตารางที่ตรงกับ")} “{q}” — {tr("ลองคำสั้นลง หรือดูแท็บ หน้าไหนใช้ตารางไหน")}
                 </div>
               )}
 
@@ -318,7 +319,7 @@ export default function SchemaMap() {
                               background: on ? 'var(--bg3)' : 'transparent', color: 'var(--text)',
                               border: 'none', borderLeft: `3px solid ${on ? PROJ[r.proj].color : 'transparent'}`,
                             }}>
-                              <span style={{ flexShrink: 0 }}>{r.proj === 'main' ? '🗄️' : '🏭'}</span>
+                              <span style={{ flexShrink: 0 }}>{r.proj === 'main' ? <><Icon glyph="🗄️" size="1em" /></> : <><Icon glyph="🏭" size="1em" /></>}</span>
                               <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: on ? 700 : 500 }}>
                                 {r.t}{(r.k === 'v' || r.k === 'm') && <span style={{ color: 'var(--muted)' }}> {tr('(วิว)')}</span>}
                               </span>
@@ -403,7 +404,7 @@ function TableDetail({ sel, detail, err, isMobile, pages, url, userName, size, o
           <div style={{ minWidth: 0 }}>
             {isMobile && <button onClick={onBack} style={{ ...btn(), marginBottom: 6 }}>{tr('กลับไปลิสต์ตาราง')}</button>}
             <div style={{ fontSize: isMobile ? 17 : 20, fontWeight: 800, wordBreak: 'break-all' }}>
-              {sel.proj === 'main' ? '🗄️' : '🏭'} {sel.table}
+              {sel.proj === 'main' ? <><Icon glyph="🗄️" size="1em" /></> : <><Icon glyph="🏭" size="1em" /></>} {sel.table}
             </div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
               {tr(P.label)} {tr('· จอ Supabase เขียนว่า “')}{P.screen}” · {P.id}
@@ -423,7 +424,7 @@ function TableDetail({ sel, detail, err, isMobile, pages, url, userName, size, o
 
         {err && (
           <div style={{ fontSize: 12.5, color: '#fca5a5' }}>
-            ⚠️ {err} — {tr("ถ้าเพิ่งเพิ่มตารางใหม่ ลองกด “🔄 อ่านใหม่” ด้านบน")}
+            ⚠️ {err} — {tr("ถ้าเพิ่งเพิ่มตารางใหม่ ลองกด “อ่านใหม่” ด้านบน")}
           </div>
         )}
         {!detail && !err && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('กำลังโหลดรายละเอียด…')}</div>}
@@ -607,7 +608,7 @@ function PagesTab({ q, setQ, isMobile, catalog, ghosts, onPick }) {
               alignItems: 'center', gap: 8, background: 'transparent', border: 'none', color: 'var(--text)',
               padding: '9px 12px', cursor: 'pointer',
             }}>
-              <span style={{ flexShrink: 0, fontSize: 15 }}>{p.icon || '📄'}</span>
+              <span style={{ flexShrink: 0, fontSize: 15 }}>{p.icon || <><Icon glyph="📄" size="1em" /></>}</span>
               <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 13.5, fontWeight: 700 }}>
                 {tr(p.label) || p.comp}
               </span>
@@ -625,7 +626,7 @@ function PagesTab({ q, setQ, isMobile, catalog, ghosts, onPick }) {
                         <button key={`${guess}-${t}`} onClick={() => k && onPick(k, t)} disabled={!k}
                           title={k ? `${tr(PROJ[k].label)} · ${tr("กดเพื่อดูโครงสร้าง")}` : tr("ไม่พบตารางนี้ในฐานข้อมูล")}
                           style={{ ...chip(false), opacity: k ? 1 : 0.55, cursor: k ? 'pointer' : 'default' }}>
-                          {k === 'main' ? '🗄️' : k === 'dr' ? '🏭' : '❔'} {t}
+                          {k === 'main' ? <><Icon glyph="🗄️" size="1em" /></> : k === 'dr' ? <><Icon glyph="🏭" size="1em" /></> : '❔'} {t}
                         </button>
                       );
                     })}
@@ -675,7 +676,7 @@ function AuditTab({ audits, isMobile, loading, onPick, onCopy }) {
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ ...card(), fontSize: 12.5, lineHeight: 1.7 }}>
         <InfoMore id="schema_audit_intro" lead={<>
-          🩺 <b>{tr('ตรวจโครงสร้างจากฐานจริงทุกครั้งที่เปิดจอนี้')}</b> — {tr("ไม่ใช่รายงานที่ทำครั้งเดียวแล้วล้าสมัย · ตัวเลขบนแท็บนับเฉพาะข้อที่เป็นปัญหาจริง")} (🔴/🟡)
+          <Icon glyph="🩺" size="1em" /> <b>{tr('ตรวจโครงสร้างจากฐานจริงทุกครั้งที่เปิดจอนี้')}</b> — {tr("ไม่ใช่รายงานที่ทำครั้งเดียวแล้วล้าสมัย · ตัวเลขบนแท็บนับเฉพาะข้อที่เป็นปัญหาจริง")} (🔴/🟡)
         </>}>
           <div style={{ marginTop: 6, color: 'var(--text2)' }}>
             <b>{tr('ทำความสะอาดรอบแรกไปแล้ว 22/09/2026:')}</b> {tr("ตารางสำรองที่ migration เก่าสร้างค้างไว้ใน")} public
@@ -714,7 +715,7 @@ function AuditTab({ audits, isMobile, loading, onPick, onCopy }) {
                     alignItems: 'center', gap: 8, background: 'var(--bg2)', border: 'none', color: 'var(--text)',
                     padding: '8px 10px', cursor: 'pointer',
                   }}>
-                    <span style={{ flexShrink: 0 }}>{c.rows.length ? lv.icon : '✅'}</span>
+                    <span style={{ flexShrink: 0 }}><Icon glyph={c.rows.length ? lv.icon : '✅'} size="1em" /></span>
                     <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13, fontWeight: 700 }}>{c.title}</span>
                     <span style={{ flexShrink: 0, fontSize: 12, color: c.rows.length ? lv.color : 'var(--muted)', fontWeight: 700 }}>
                       {c.rows.length ? `${c.rows.length} ${tr("รายการ")}` : tr("ไม่พบ")}
@@ -749,7 +750,7 @@ function AuditTab({ audits, isMobile, loading, onPick, onCopy }) {
 /* ── ชิ้นส่วน style เล็กๆ (เฉพาะหน้านี้ — ไม่ใช่ pattern ที่หน้าอื่นต้องใช้ตาม) ──────── */
 const pageLabel = (path) => {
   const p = (USAGE.pages || []).find(x => x.path === path);
-  return p?.label ? `${p.icon || ''} ${p.label}`.trim() : path;
+  return p?.label ? `${p.label}`.trim() : path;
 };
 const card = () => ({ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 12 });
 const sub = () => ({ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px' });

@@ -23,6 +23,7 @@ import { useTrialReasonsState, trialReasonLabels, DEFAULT_TRIAL_REASONS } from '
 import { registryFailText } from '../utils/useMasterRows.js';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* เหตุผลที่ขอเครื่อง — ชุดตั้งต้นจากสายงาน APQP/NPI ที่โรงงานใช้จริง (ดู npi_tooling_step_templates)
    🔴 มี "อื่นๆ" ให้พิมพ์เองเสมอ — ทีมที่ไม่มีเหตุผลในลิสต์ต้องไม่ถูกบังคับให้เลือกผิด */
 /* เหตุผลมาจากทะเบียน DR `trial_reasons` (/production-plan แท็บ ⚙️ ตั้งค่า · 05/11 — เดิม hardcode 6 ตัวที่นี่) */
@@ -96,7 +97,7 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
         </div>
         {/* 🔴 ความซื่อสัตย์: บอกตรงๆ ว่าทำไมไม่ให้เลือกจากทะเบียนสินค้า */}
         <div style={{ fontSize: 11, color: 'var(--text2)', background: 'var(--bg2)', borderRadius: 'var(--r-md)', padding: '6px 9px' }}>
-          ℹ️ {tr("งานใหม่ยังไม่มีเลข MAT (SAP ยังไม่ออก) — ระบบ")}<b>{tr('ไม่สร้างพาร์ทลงทะเบียนสินค้าให้')}</b>
+          <Icon glyph="ℹ️" size="1em" /> {tr("งานใหม่ยังไม่มีเลข MAT (SAP ยังไม่ออก) — ระบบ")}<b>{tr('ไม่สร้างพาร์ทลงทะเบียนสินค้าให้')}</b>
           {tr("เพราะพาร์ทอาจยังไม่เกิดจริง · เก็บ Part No. ไว้บนใบนี้ก่อน พอเลข MAT ออกค่อยผูกเข้าระบบทีหลัง")}
         </div>
 

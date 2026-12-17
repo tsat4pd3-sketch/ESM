@@ -182,7 +182,7 @@ export function breakBandTitle(band, lineName = null) {
   if (!band) return 'พัก';
   let t = `${breakBandName(band)} ${bandHhmm(band.s)}–${bandHhmm(band.e)}`;
   if (band.lineRuleMin !== null && band.lineRuleMin !== undefined) {
-    t += ` · 🏭 ${lineName || 'ไลน์นี้'} ตั้งเอง ${band.lineRuleMin} นาที`
+    t += ` · ${lineName || 'ไลน์นี้'} ตั้งเอง ${band.lineRuleMin} นาที`
        + ` (ค่ากลาง ${band.centralMin} นาที)`;
   }
   return t;

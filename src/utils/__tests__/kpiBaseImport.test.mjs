@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractPlanSeries, PLAN_ROWS, monthOfHeader, detectMonthColumns, detectVarRows, parseNum, extractValues, rowLabels } from '../kpiBaseImport.js';
+import { sheetScope, extractPlanSeries, PLAN_ROWS, monthOfHeader, detectMonthColumns, detectVarRows, parseNum, extractValues, rowLabels } from '../kpiBaseImport.js';
 
 const grid = [
   ['TSAT Monthly Report FY2026', null, null],
@@ -60,6 +60,21 @@ test('extractValues: คูณตัวคูณหน่วยเฉพาะ�
 });
 
 /* ── 19/10 ไฟล์จริง "01 Report Monthly FS Jan-2026 TSAT P4.xlsb" (ภาพหน้าจอ) ───────────────────────────── */
+import { isDateSerialRow } from '../kpiBaseImport.js';
+test('isDateSerialRow + detectVarRows: แถวหัววันที่ (serial 45658, 45689, …) ที่ป้ายมีคำ Inventory ไม่ถูกหยิบเป็น inventory_baht (เคสจริง 13/12 เขียน 45,658 บาทลงฐาน)', () => {
+  const dateRow = ['Inventory Balance (Day) - 2026', 45658, 45689, 45717, 45748, 45778, 45809, 45839, 45870, 45901, 45931, 45962];
+  const mc = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11 };
+  assert.equal(isDateSerialRow(dateRow, mc), true);
+  assert.equal(isDateSerialRow(dateRow), true);                                             // ไม่รู้คอลัมน์เดือนก็จับได้
+  assert.equal(isDateSerialRow(['Inventory Balance All', 45658000, 45689000, 45717000], mc), false);   // มูลค่าจริงหลักสิบล้าน
+  assert.equal(isDateSerialRow(['x', 45658, 45659, 45660], mc), false);                     // ห่างทีละวัน ไม่ใช่ต้นเดือน
+  assert.equal(isDateSerialRow(['x', 45658, 45689], mc), false);                            // < 3 ช่อง ไม่ตัดสิน
+  const grid = [['7. Inventory By Dr'], dateRow, ['Inventory Balance All', 52000000, 51000000, 53000000, 50000000, 52500000, 51500000, 52000000, 50500000, 51000000, 53000000, 52000000]];
+  const vr = detectVarRows(grid, { sheetName: '7. Inventory By Dr', monthCols: mc });
+  assert.equal(vr.inventory_baht, 2);
+  const only = [['7. Inventory By Dr'], dateRow];
+  assert.equal(detectVarRows(only, { sheetName: '7. Inventory By Dr', monthCols: mc }).inventory_baht, undefined);   // ไม่มีแถวจริง = ไม่เดา
+});
 import { resolveSubHeaders, limitMonths, rollingMonths, bestSheet, magnitudeWarning, dedupeMonthCols, monthFromFileName, lastClosedMonth, sheetKind } from '../kpiBaseImport.js';
 
 /* ทรง B — ชีท "3.PL Summary": หัวเดือน merge คร่อม PLAN|Rolling|ACTUAL|DIFF · แถวย่อย Amount|% · ตัวเลขเป็นล้านบาทไม่เขียนหน่วย
@@ -252,3 +267,20 @@ test('📅 extractPlanSeries: หยิบคอลัมน์ Plan ของ�
   const noPlan = [['x'], hdr, ['', '', 'Rolling', 'Actual', '', 'Rolling', 'Actual', '', 'Rolling', 'Actual', ''], ['Sale All / Head (All)', '', 1, 2, '', 3, 4, '', 5, 6, '']];
   assert.equal(extractPlanSeries(noPlan, { labelRe: PLAN_ROWS.sale_per_head }), null, 'ไม่มี Plan = null ห้ามเดา Rolling');
 });
+
+test('⭐ 11/12 sheetScope: ชีท P&L รวม (มียอดขาย/COGS) = ระดับโรงงาน · ชื่อชีทมีชื่อหน่วย = ระดับหน่วย · ไม่รู้ = unknown', () => {
+  const pl = [
+    ['No.', 'Particulars', 'Jan', 'Feb', 'Mar'],
+    [1, 'Sales from Product', 100, 110, 120],
+    [2, 'Total Sales', 130, 140, 150],
+    [3, 'Direct Labour', 10, 11, 12],
+    [4, 'Overhead Expenses', 20, 21, 22],
+  ];
+  assert.equal(sheetScope(pl, '2.PL Summary.', { unitNames: ['PD3'] }).level, 'plant');
+  assert.equal(sheetScope(pl, 'PL PD3', { unitNames: ['PD3'] }).level, 'unit');          // ชื่อชีทระบุหน่วยชนะ
+  const bySection = [['Particulars', 'Jan', 'Feb'], ['Direct Labour', 5, 6], ['Overhead Expenses', 7, 8]];
+  assert.equal(sheetScope(bySection, '6.BY Section', { unitNames: ['PD3'] }).level, 'unknown');
+  assert.equal(sheetScope([], '', {}).level, 'unknown');
+  assert.equal(sheetScope(pl, 'x', { unitNames: ['plant'] }).level, 'plant');            // 'plant' ไม่ใช่ชื่อหน่วย
+});
+

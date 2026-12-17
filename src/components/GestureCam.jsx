@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 /* ═══ GestureCam — ควบคุม UI ด้วยท่ามือผ่านกล้อง (MediaPipe Tasks Vision) ═══
    ใช้ในโหมดประชุมแถวเช้า: ปัดมือเปลี่ยนวาระ / กำมือค้างออกจากโหมด
@@ -131,14 +132,14 @@ export default function GestureCam({ onGesture, onError }) {
               if (held >= POINT_HOLD_MS && now - pointHold.fired >= SCROLL_REPEAT_MS) {
                 pointHold.fired = now;
                 trail.length = 0;
-                setLastAction(pointDir === 'up' ? '☝️ เลื่อนขึ้น' : '👇 เลื่อนดูด้านล่าง');
+                setLastAction(pointDir === 'up' ? 'เลื่อนขึ้น' : 'เลื่อนดูด้านล่าง');
                 setTimeout(() => setLastAction(null), 500);
                 onGesture?.(pointDir === 'up' ? 'scroll_up' : 'scroll_down');
               }
               return;
             }
             if (held >= POINT_HOLD_MS) {
-              fire(pointDir === 'right' ? 'next' : 'prev', pointDir === 'right' ? '👉 วาระถัดไป' : '👈 วาระก่อนหน้า');
+              fire(pointDir === 'right' ? 'next' : 'prev', pointDir === 'right' ? 'วาระถัดไป' : 'วาระก่อนหน้า');
               return;
             }
           } else {
@@ -153,8 +154,8 @@ export default function GestureCam({ onGesture, onError }) {
             if (trail.length >= 3) {
               const dx = trail[trail.length - 1].x - trail[0].x;
               // พิกัด landmark อยู่บนเฟรมกล้อง (ไม่ mirror): ผู้ใช้ปัดมือไปทางซ้ายของตัวเอง = x เพิ่ม
-              if (dx >= SWIPE_DX) { fire('next', '👉 วาระถัดไป'); return; }
-              if (dx <= -SWIPE_DX) { fire('prev', '👈 วาระก่อนหน้า'); return; }
+              if (dx >= SWIPE_DX) { fire('next', 'วาระถัดไป'); return; }
+              if (dx <= -SWIPE_DX) { fire('prev', 'วาระก่อนหน้า'); return; }
             }
           } else if (name === 'Closed_Fist' || now - lastHandAt > TRAIL_GAP_MS) {
             trail.length = 0;
@@ -164,8 +165,8 @@ export default function GestureCam({ onGesture, onError }) {
           if (name === 'Thumb_Up' || name === 'Closed_Fist') {
             if (!holdStart || holdStart.name !== name) holdStart = { name, t: now };
             const held = now - holdStart.t;
-            if (name === 'Thumb_Up' && held >= HOLD_THUMB_MS) fire('next', '👍 วาระถัดไป');
-            else if (name === 'Closed_Fist' && held >= HOLD_FIST_MS) fire('exit', '✊ ออกจากโหมดประชุม');
+            if (name === 'Thumb_Up' && held >= HOLD_THUMB_MS) fire('next', 'วาระถัดไป');
+            else if (name === 'Closed_Fist' && held >= HOLD_FIST_MS) fire('exit', 'ออกจากโหมดประชุม');
           } else {
             holdStart = null;
           }
@@ -205,7 +206,7 @@ export default function GestureCam({ onGesture, onError }) {
       )}
       <div style={{ padding: '5px 8px', fontSize: 11, color: 'var(--text2)', background: 'var(--bg2)', lineHeight: 1.5 }}>
         {status === 'loading' && tr("⏳ กำลังโหลดโมเดล…")}
-        {status === 'running' && <>☝️ {tr("ชี้ ◀▶ = เปลี่ยนวาระ · ชี้ ▲▼ = เลื่อน · ✊ ค้าง = ออก")}</>}
+        {status === 'running' && <><Icon glyph="☝️" size="1em" /> {tr("ชี้ ◀▶ = เปลี่ยนวาระ · ชี้ ▲▼ = เลื่อน · ค้าง = ออก")}</>}
         {status === 'error' && tr("⚠️ เปิดกล้องไม่สำเร็จ — เช็คสิทธิ์กล้องของเบราว์เซอร์")}
       </div>
     </div>

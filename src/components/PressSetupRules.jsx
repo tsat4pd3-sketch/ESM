@@ -17,6 +17,8 @@ import { resolveSetupRule, sequenceSetup, orderByDieHeight, setupDataReadiness }
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 const COLS = 'id, scope_kind, scope_value, per_mm_sec, base_min, same_die_min, height_steps, note, is_active, updated_by_name, updated_at';
 const SCOPES = [
   { key: 'global', label: 'ทั้งโรงงาน (ค่าตั้งต้น)' },
@@ -196,7 +198,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
         {/* 2 คำถามคนละเรื่อง: จัดลำดับได้ (ไม่ต้องรู้เวลาฐาน) vs ตอบเวลารวมได้ (ต้องรู้) */}
         {!ready.canTotal && (
           <div style={{ color: 'var(--muted)' }}>
-            ℹ️ {tr("ยังไม่มีกฎไหนกรอก")} <b>{tr('เวลาฐาน')}</b> ⇒ {tr("จอจะบอก \"เวลารวมทั้งรอบ\" ไม่ได้ (แต่เทียบลำดับได้")})
+            <Icon glyph="ℹ️" size="1em" /> {tr("ยังไม่มีกฎไหนกรอก")} <b>{tr('เวลาฐาน')}</b> ⇒ {tr("จอจะบอก \"เวลารวมทั้งรอบ\" ไม่ได้ (แต่เทียบลำดับได้")})
           </div>
         )}
       </div>
@@ -225,7 +227,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
                     <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('แก้ล่าสุด:')} {r.updated_by_name}</span>
                   )}
                   {canEdit && <>
-                    {dirty && <button onClick={() => saveRow(r)} disabled={busy} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึก')}</button>}
+                    {dirty && <BusyButton bare onClick={() => saveRow(r)} disabled={busy} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึก')}</BusyButton>}
                     <button onClick={() => toggle(r)} style={btn('var(--bg2)', 'var(--text2)')}>{off ? tr('เปิดใช้') : tr('ปิดใช้')}</button>
                   </>}
                 </div>
@@ -307,7 +309,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
               <StepsEditor steps={adding.height_steps} onChange={v => setAdding(a => ({ ...a, height_steps: v }))} />
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button onClick={() => setAdding(null)} style={btn('var(--bg2)', 'var(--text2)')}>{tr('ยกเลิก')}</button>
-                <button onClick={addRule} disabled={busy} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึกกฎใหม่')}</button>
+                <BusyButton bare onClick={addRule} disabled={busy} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('บันทึกกฎใหม่')}</BusyButton>
               </div>
             </div>
           ) : (
@@ -345,7 +347,7 @@ export default function PressSetupRules({ dies = [], lineNames = [], canEdit = f
                 )}
                 {preview.sortedSeq.baseUnknown && (
                   <div style={{ color: 'var(--muted)' }}>
-                    ℹ️ {tr("ยังไม่รู้")} <b>{tr('เวลาฐาน')}</b> ({tr("ยกแม่พิมพ์ลง-ขึ้น-จูน) จึงบอก \"เวลารวมทั้งรอบ\" ไม่ได้ — แต่เทียบลำดับได้ เพราะทุกลำดับเปลี่ยนแม่พิมพ์")} {preview.sortedSeq.changeCount} {tr("ครั้งเท่ากัน เวลาฐานจึงหักกลบ")}
+                    <Icon glyph="ℹ️" size="1em" /> {tr("ยังไม่รู้")} <b>{tr('เวลาฐาน')}</b> ({tr("ยกแม่พิมพ์ลง-ขึ้น-จูน) จึงบอก \"เวลารวมทั้งรอบ\" ไม่ได้ — แต่เทียบลำดับได้ เพราะทุกลำดับเปลี่ยนแม่พิมพ์")} {preview.sortedSeq.changeCount} {tr("ครั้งเท่ากัน เวลาฐานจึงหักกลบ")}
                   </div>
                 )}
                 {tot != null && <div style={{ color: 'var(--text2)' }}>{tr("เวลารวมทั้งรอบ (รวมเวลาฐาน")}) = <b>{fmtMin(tot)}</b> {tr('นาที')}</div>}

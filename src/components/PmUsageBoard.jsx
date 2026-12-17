@@ -2,13 +2,14 @@ import { Fragment, useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
-import { urlBool } from '../utils/urlInit';
+import { filterPlanRows } from '../utils/pmPlanFilter';   // กติกากรองเดียวกับแท็บ PM ที่จะครบกำหนด (ไลน์ไม่ตรงทะเบียน = นับว่าหลุด ห้ามหายเงียบ)
 import { sumUsage, dailyRate, usageEta, usageProgress, USAGE_LEVELS } from '../utils/pmUsage';
 import { dieUsage, setMatsOf } from '../utils/dieUsage';            // 🔨 แม่พิมพ์นับจากพาร์ทของชุด ไม่ใช่ยอดไลน์ (08/11)
 import { membersBySet } from '../utils/dieRegistryExport';
 
 import { tr } from '../utils/i18n';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
+import Icon from './Icon';
 /* ══ 📊 ยอดผลิตสะสมรายอุปกรณ์ — แท็บใน /pm-forecast ══════════════════  2026-09-15
    คำสั่ง user: *"ดูหน้าไหนได้บ้างว่าเครื่องไหนผ่านการผลิตไปแล้วกี่ชิ้นงาน"*
    (ก่อนหน้านี้ **ไม่มีหน้าไหนดูได้เลย** — ยอดผลิตทุกจอเป็นราย "ไลน์" หรือราย "สินค้า")
@@ -40,14 +41,15 @@ const KIND_META = {
   other:   { icon: '📦', label: 'อุปกรณ์อื่น' },
 };
 
-export default function PmUsageBoard({ daily = [], lines = [], plans = [], todayStr, loading }) {
+/* ตัวกรอง (ขอบเขตไลน์ · ค้นหา · เฉพาะไลน์ที่ตั้งเกณฑ์) อยู่ในแถบกรองของหัวเพจ (`PmForecast` → `PageHeader filters=`)
+   ⇒ รับค่ามาเป็น prop แล้วรายงานจำนวนกลับทาง `onCount` (11/12 · UI-STANDARD §2.1) */
+export default function PmUsageBoard({ daily = [], lines = [], plans = [], todayStr, loading, q = '', scopeNames = null, known = null, onlyThr = false, onCount }) {
   const [equip, setEquip] = useState([]);
   const [dieById, setDieById] = useState({});   // machine_id → [{ set, members }] ชุดที่แม่พิมพ์นี้อยู่
   const [matRows, setMatRows] = useState([]);    // ยอดรายวันราย MAT (RPC pm_usage_daily_by_mat)
   const [dieErr, setDieErr] = useState('');      // โหลดส่วนแม่พิมพ์ไม่ครบ — ต้องเขียนบนจอ ห้ามโชว์ว่า "ไม่ผูก MAT"
   const [eqLoading, setEqLoading] = useState(true);
   const [open, setOpen] = useState({});      // ไลน์ที่กางอยู่
-  const [onlyWithThreshold, setOnlyWithThreshold] = useState(() => urlBool('fcthr', false));   // ?fcthr= (จอวนหน้า)
 
   /* อุปกรณ์ทั้งหมดที่ผูกกับไลน์ — เครื่องจักร/แม่พิมพ์/จิ๊ก อยู่ตาราง machines เดียวกัน (equipment_kind)
      ⚠️ `.select()` เปล่าบนตารางที่โตได้ = ชนเพดาน 1000 แถวเงียบๆ → จำกัดคอลัมน์ + กรองปิดระวางออก */
@@ -126,20 +128,25 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
     }).sort((a, b) => b.d30.qty - a.d30.qty);
   }, [daily, lines, equip, todayStr]);
 
-  const shown = useMemo(() => (
-    !onlyWithThreshold ? rows
-      : rows.filter(r => r.eq.some(e => planByEq[String(e.machine_name || '').trim().toLowerCase()]?.plan?.usage_threshold))
-  ), [rows, onlyWithThreshold, planByEq]);
+  const { rows: shown, droppedNoLine } = useMemo(() => filterPlanRows(rows, {
+    q, scopeNames, known,
+    keep: onlyThr ? (r => r.eq.some(e => planByEq[String(e.machine_name || '').trim().toLowerCase()]?.plan?.usage_threshold)) : null,
+    getLine: r => r.name,
+    getText: r => [r.name, ...r.eq.flatMap(e => [e.machine_no, e.machine_name])],
+  }), [rows, q, scopeNames, known, onlyThr, planByEq]);
+  const busy = loading || eqLoading;
+  useEffect(() => {
+    if (onCount) onCount(busy ? null : { shown: shown.length, total: rows.length, droppedNoLine });
+  }, [busy, shown.length, rows.length, droppedNoLine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grand = useMemo(() => ({
     d30: rows.reduce((s, r) => s + r.d30.qty, 0),
     all: rows.reduce((s, r) => s + r.all.qty, 0),
   }), [rows]);
 
-  const th = { padding: '9px 10px', fontWeight: 700, whiteSpace: 'nowrap' };
-  const td = { padding: '8px 10px', whiteSpace: 'nowrap' };
+  const td = { whiteSpace: 'nowrap' };   // ขนาด/ระยะของเซลล์มาจาก `.rec-list` (UI-CONVENTIONS §6.25)
 
-  if (loading || eqLoading) return <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('กำลังรวมยอดผลิต…')}</div>;
+  if (busy) return <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('กำลังรวมยอดผลิต…')}</div>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -154,42 +161,43 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
         </div></div>
       </div>
 
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5 }}>
-        <span style={{ color: 'var(--text2)' }}>{tr('30 วันล่าสุด')} <b style={{ color: 'var(--accent)', fontSize: 14 }}>{N(grand.d30)}</b> {tr('ชิ้น · ทั้งช่วง (120 วัน)')} <b>{N(grand.all)}</b> {tr('ชิ้น ·')} {rows.length} {tr('ไลน์')}</span>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text2)', cursor: 'pointer' }}>
-          <input type="checkbox" checked={onlyWithThreshold} onChange={e => setOnlyWithThreshold(e.target.checked)} />{tr('เฉพาะไลน์ที่มีอุปกรณ์ตั้งเกณฑ์ PM ตามยอดผลิตแล้ว')}
-        </label>
+      <div style={{ fontSize: 12.5, color: 'var(--text2)' }}>
+        {tr('30 วันล่าสุด')} <b style={{ color: 'var(--accent)', fontSize: 14 }}>{N(grand.d30)}</b> {tr('ชิ้น · ทั้งช่วง (120 วัน)')} <b>{N(grand.all)}</b> {tr('ชิ้น ·')} {rows.length} {tr('ไลน์')}
+        {shown.length !== rows.length && <span style={{ color: 'var(--muted)' }}> · {tr('ยอดรวมนี้นับทุกไลน์ ไม่ขึ้นกับตัวกรอง')}</span>}
       </div>
 
-      {!shown.length ? <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('ยังไม่มียอดผลิตในช่วง 120 วันล่าสุด')}</div> : (
+      {!rows.length ? <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('ยังไม่มียอดผลิตในช่วง 120 วันล่าสุด')}</div>
+        : !shown.length ? <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('ไม่มีไลน์ที่ตรงกับตัวกรอง')}{droppedNoLine ? ` · ${tr("อีก")} ${droppedNoLine} ${tr("ไลน์ไม่ตรงทะเบียน กรองตามไลน์ไม่ได้")}` : ''}</div> : (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 780 }}>
+          <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780 }}>
             <thead>
-              <tr style={{ background: 'var(--bg3)', color: 'var(--muted)', textAlign: 'left' }}>
-                {[tr("ไลน์"), tr("อุปกรณ์"), tr("30 วัน (ชิ้น)"), tr("90 วัน"), tr("ทั้งช่วง"), tr("อัตรา/วันเดินงาน"), tr("วันเดินงาน 30 วัน"), tr("ผลิตล่าสุด")].map(h => <th key={h} style={th}>{tr(h)}</th>)}
+              <tr style={{ color: 'var(--muted)' }}>
+                {[[tr("ไลน์"), 'left'], [tr("อุปกรณ์"), 'left'], [tr("30 วัน (ชิ้น)"), 'right'], [tr("90 วัน"), 'right'], [tr("ทั้งช่วง"), 'right'], [tr("อัตรา/วันเดินงาน"), 'right'], [tr("วันเดินงาน 30 วัน"), 'right'], [tr("ผลิตล่าสุด"), 'left']].map(([h, al]) => <th key={h} style={{ textAlign: al }}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {shown.map(r => (
                 <Fragment key={r.name}>
-                  <tr onClick={() => setOpen(o => ({ ...o, [r.name]: !o[r.name] }))} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}>
+                  <tr tabIndex={0} aria-expanded={!!open[r.name]} onClick={() => setOpen(o => ({ ...o, [r.name]: !o[r.name] }))}
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => ({ ...o, [r.name]: !o[r.name] })); } }}
+                    style={{ borderTop: '1px solid var(--border)' }}>
                     <td style={{ ...td, fontWeight: 800, color: 'var(--text)' }}>
                       {open[r.name] ? '▾' : '▸'} {r.name}
                       {r.famLines.length > 1 && <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 500 }}> {tr('(รวมไลน์ลูก')} {r.famLines.length - 1})</span>}
                       {r.unknownLine && <span style={{ fontSize: 11, color: 'var(--accent2)', fontWeight: 500 }}> {tr('· ไม่อยู่ในทะเบียนไลน์')}</span>}
                     </td>
                     <td style={{ ...td, color: r.eqCount ? 'var(--text2)' : 'var(--muted)' }}>{r.eqCount ? `${r.eqCount} ${tr("ตัว")}` : tr("— ไม่มีในทะเบียน")}</td>
-                    <td style={{ ...td, fontWeight: 800, fontFamily: 'monospace', color: 'var(--accent)' }}>{N(r.d30.qty)}</td>
-                    <td style={{ ...td, fontFamily: 'monospace' }}>{N(r.d90.qty)}</td>
-                    <td style={{ ...td, fontFamily: 'monospace' }}>{N(r.all.qty)}</td>
-                    <td style={{ ...td, fontFamily: 'monospace', color: 'var(--text2)' }}>{r.rate.rate ? N(Math.round(r.rate.rate)) : '—'}</td>
-                    <td style={{ ...td, color: 'var(--muted)' }}>{r.rate.activeDays} {tr('วัน')}</td>
+                    <td style={{ ...td, textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: 'var(--accent)' }}>{N(r.d30.qty)}</td>
+                    <td style={{ ...td, textAlign: 'right', fontFamily: 'monospace' }}>{N(r.d90.qty)}</td>
+                    <td style={{ ...td, textAlign: 'right', fontFamily: 'monospace' }}>{N(r.all.qty)}</td>
+                    <td style={{ ...td, textAlign: 'right', fontFamily: 'monospace', color: 'var(--text2)' }}>{r.rate.rate ? N(Math.round(r.rate.rate)) : '—'}</td>
+                    <td style={{ ...td, textAlign: 'right', color: 'var(--muted)' }}>{r.rate.activeDays} {tr('วัน')}</td>
                     <td style={{ ...td, color: 'var(--muted)' }}>{fmtThai(r.all.lastDate)}</td>
                   </tr>
                   {open[r.name] && (
-                    <tr style={{ background: 'var(--bg2)' }}>
+                    <tr style={{ background: 'var(--bg2)', cursor: 'default' }}>
                       <td colSpan={8} style={{ padding: '6px 10px 10px 26px' }}>
-                        {!r.eq.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไลน์นี้ยังไม่มีอุปกรณ์ลงทะเบียนในระบบ (ตั้งได้ที่ ⚙️ ทะเบียนเครื่องจักร)')}</div> : (
+                        {!r.eq.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไลน์นี้ยังไม่มีอุปกรณ์ลงทะเบียนในระบบ (ตั้งได้ที่ ทะเบียนเครื่องจักร)')}</div> : (
                           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                             <thead>
                               <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
@@ -217,7 +225,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                                 return (
                                   <tr key={e.id} style={{ borderTop: '1px solid var(--border)' }}>
                                     <td style={{ padding: '5px 8px', color: 'var(--text)' }}>{e.machine_no} <span style={{ color: 'var(--muted)' }}>{e.machine_name}</span></td>
-                                    <td style={{ padding: '5px 8px', color: 'var(--text2)' }}>{kind.icon} {tr(kind.label)}</td>
+                                    <td style={{ padding: '5px 8px', color: 'var(--text2)' }}><Icon glyph={kind.icon} size="1em" /> {tr(kind.label)}</td>
                                     <td style={{ padding: '5px 8px', fontFamily: 'monospace' }}>
                                       {accum == null ? (
                                         <span style={{ color: 'var(--accent2)', fontFamily: 'inherit', fontSize: 12 }}>
@@ -244,7 +252,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                                       )}
                                     </td>
                                     <td style={{ padding: '5px 8px', color: eta.etaDate ? (eta.daysLeft <= 0 ? '#ef4444' : 'var(--text2)') : 'var(--muted)' }}>
-                                      {isDie && accum == null ? '—' : !prog.hasThreshold ? tr("ตั้งเกณฑ์ที่ ⚙️ ตั้งค่า PM") : eta.etaDate ? `${fmtThai(eta.etaDate)} (${tr("อีก")} ${eta.daysLeft} ${tr("วัน")})` : tr("ไลน์ยังไม่เดินงาน")}
+                                      {isDie && accum == null ? '—' : !prog.hasThreshold ? tr("ตั้งเกณฑ์ที่ ตั้งค่า PM") : eta.etaDate ? `${fmtThai(eta.etaDate)} (${tr("อีก")} ${eta.daysLeft} ${tr("วัน")})` : tr("ไลน์ยังไม่เดินงาน")}
                                     </td>
                                   </tr>
                                 );
@@ -263,7 +271,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
       )}
 
       <p style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6 }}>
-        * {tr("ยอด = ผลรวม")} <code>prod_orders.qty</code> {tr("ของใบที่ปิดแล้ว (รวมของเสีย — เครื่อง/แม่พิมพ์สึกตามจำนวนชิ้นที่ทำจริง) · ไลน์แม่-ไลน์ลูกนับรวมกัน · อัตรา/วัน หารด้วย")} <b>{tr('วันที่เดินงานจริง')}</b> {tr("ไม่ใช่วันปฏิทิน (เครื่องที่เดินสัปดาห์ละ 2 วันจะได้อัตราไม่เพี้ยน) · “ยอดตั้งแต่ PM ล่าสุด” ไม่นับยอดของวันที่ทำ PM · 🔨 แม่พิมพ์ = ยอดของ MAT ที่ชุดแม่พิมพ์ผูกไว้ (รวมชุดที่ยืมแม่พิมพ์ไปใช้) · shot คิดย้อนตามสายจากชิ้นเข้า/ออกราย")} OP
+        * {tr("ยอด = ผลรวม")} <code>prod_orders.qty</code> {tr("ของใบที่ปิดแล้ว (รวมของเสีย — เครื่อง/แม่พิมพ์สึกตามจำนวนชิ้นที่ทำจริง) · ไลน์แม่-ไลน์ลูกนับรวมกัน · อัตรา/วัน หารด้วย")} <b>{tr('วันที่เดินงานจริง')}</b> {tr("ไม่ใช่วันปฏิทิน (เครื่องที่เดินสัปดาห์ละ 2 วันจะได้อัตราไม่เพี้ยน) · “ยอดตั้งแต่ PM ล่าสุด” ไม่นับยอดของวันที่ทำ PM · แม่พิมพ์ = ยอดของ MAT ที่ชุดแม่พิมพ์ผูกไว้ (รวมชุดที่ยืมแม่พิมพ์ไปใช้) · shot คิดย้อนตามสายจากชิ้นเข้า/ออกราย")} OP
       </p>
     </div>
   );

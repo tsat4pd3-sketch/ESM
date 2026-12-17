@@ -34,7 +34,7 @@ export const isVoidSession = (s) => s?.status === SESSION_VOID;
 
 /** ป้ายสั้นสำหรับโชว์บนจอ — `null` เมื่อไม่ใช่ใบโมฆะ */
 export const voidBadge = (s) => (isVoidSession(s)
-  ? { text: '🚫 โมฆะ', title: s?.void_reason ? `เหตุผล: ${s.void_reason}` : 'ใบนี้ถูกทำเป็นโมฆะ' }
+  ? { text: 'โมฆะ', title: s?.void_reason ? `เหตุผล: ${s.void_reason}` : 'ใบนี้ถูกทำเป็นโมฆะ' }
   : null);
 
 /**

@@ -14,6 +14,8 @@ import { DeleteButton } from './IconButton';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 const KIND_LABEL = { process: 'Process', incoming_insp: 'Incoming Insp.', storage: 'Storage', transport: 'Transport', inspection: 'Inspection', rework: 'Rework', warehouse: 'Warehouse', delivery: 'Delivery' };
 const rpnColor = (v) => (v == null ? 'var(--muted)' : v >= 100 ? '#ef4444' : v >= 70 ? '#f59e0b' : '#22c55e');
 
@@ -120,7 +122,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
   return (
     <div>
       {unconfirmed > 0 && <WarnBar color="#f59e0b">{tr('ระบบจับกลุ่ม OP ชื่อเดียวกันข้ามพาร์ทให้')} {unconfirmed} {tr('กระบวนการ ยังรอ PE ยืนยันว่าเป็นกระบวนการเดียวกันจริง — กระบวนการที่ยังไม่ยืนยันดึงไปใช้ได้แต่จะติดป้ายเตือน')}</WarnBar>}
-      {pending.length > 0 && <WarnBar color="#a855f7">{tr('📬 มีข้อเสนออัพเดท master ค้าง')} {pending.length} {tr('รายการ')}{canApprove ? '' : tr(" (ต้องมี pe:approve จึงตัดสินได้)")}</WarnBar>}
+      {pending.length > 0 && <WarnBar color="#a855f7">{<><Icon glyph="📬" size="1em" /> {tr('มีข้อเสนออัพเดท master ค้าง')}</>} {pending.length} {tr('รายการ')}{canApprove ? '' : tr(" (ต้องมี pe:approve จึงตัดสินได้)")}</WarnBar>}
       <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1fr) minmax(0, 2fr)', gap: 12, alignItems: 'start' }}>
         {/* ── รายการกระบวนการมาตรฐาน ── */}
         <div style={card}>
@@ -166,8 +168,8 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
                     {cur.description && <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{cur.description}</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {canApprove && !cur.confirmed_at && <button style={btn('#22c55e')} disabled={saving} onClick={() => confirmMaster(cur)}>{tr('✅ ยืนยันกระบวนการนี้')}</button>}
-                    {canApprove && <button style={ghost} onClick={() => setMpModal({ ...cur, tags: (cur.family_tags || []).join(', '), process_type: cur.process_type || '', description: cur.description || '' })}>✏️</button>}
+                    {canApprove && !cur.confirmed_at && <BusyButton bare style={btn('#22c55e')} disabled={saving} onClick={() => confirmMaster(cur)}>{tr('✅ ยืนยันกระบวนการนี้')}</BusyButton>}
+                    {canApprove && <button style={ghost} onClick={() => setMpModal({ ...cur, tags: (cur.family_tags || []).join(', '), process_type: cur.process_type || '', description: cur.description || '' })}><Icon glyph="✏️" size="1em" /></button>}
                   </div>
                 </div>
                 {/* พาร์ทที่ใช้ */}
@@ -200,7 +202,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
                       </div>
                       {canApprove && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                          <button style={btn('#22c55e')} disabled={saving} onClick={() => accept(p)}>{tr('✅ รับเข้า master')}</button>
+                          <BusyButton bare style={btn('#22c55e')} disabled={saving} onClick={() => accept(p)}>{tr('✅ รับเข้า master')}</BusyButton>
                           <button style={ghost} onClick={() => setRejectModal({ id: p.id, reason: '' })}>{tr('ไม่รับ')}</button>
                         </div>
                       )}
@@ -227,7 +229,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
                         <td style={{ ...tdSt, textAlign: 'right', fontWeight: 800, color: rpnColor(rpnOf(it)) }}>{rpnOf(it) ?? '—'}</td>
                         <td style={tdSt}>v{it.version}</td>
                         <td style={{ ...tdSt, fontSize: 11 }}>{it.origin_set_id ? (setById[it.origin_set_id]?.part_no || '—') : '—'}</td>
-                        <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{canApprove && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setItemModal({ ...it, severity: it.severity ?? '', occurrence: it.occurrence ?? '', detection: it.detection ?? '' })}>✏️</button> <DeleteButton onClick={async () => await delItem(it)} title={tr('ลบ')} /></>}</td>
+                        <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{canApprove && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setItemModal({ ...it, severity: it.severity ?? '', occurrence: it.occurrence ?? '', detection: it.detection ?? '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delItem(it)} title={tr('ลบ')} /></>}</td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -240,7 +242,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
 
       {mpModal && (
         <Modal title={mpModal.id ? tr('แก้กระบวนการมาตรฐาน') : tr('เพิ่มกระบวนการมาตรฐาน')} onClose={() => setMpModal(null)} width={560}
-          footer={<><button style={ghost} onClick={() => setMpModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveMp}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setMpModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveMp}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่อกระบวนการ *')} span={2}><input style={inp} value={mpModal.name} onChange={e => setMpModal({ ...mpModal, name: e.target.value })} placeholder="PROJECTION WELD NUT" /></Field>
             <Field label={tr('ชนิด')}><select style={inp} value={mpModal.kind} onChange={e => setMpModal({ ...mpModal, kind: e.target.value })} disabled={!!mpModal.id}>{Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}</select></Field>
@@ -253,7 +255,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
       )}
       {itemModal && (
         <Modal title={itemModal.id ? `${tr("แก้")} master: ${itemModal.failure_mode}` : tr("เพิ่ม failure mode มาตรฐาน")} onClose={() => setItemModal(null)} width={760}
-          footer={<><button style={ghost} onClick={() => setItemModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveItem}>{tr('บันทึก')}{itemModal.id ? ` (→ v${(itemModal.version || 1) + 1})` : ''}</button></>}>
+          footer={<><button style={ghost} onClick={() => setItemModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveItem}>{tr('บันทึก')}{itemModal.id ? ` (→ v${(itemModal.version || 1) + 1})` : ''}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ลำดับ')}><input type="number" style={inp} value={itemModal.seq} onChange={e => setItemModal({ ...itemModal, seq: e.target.value })} /></Field>
             <Field label="Failure mode *" span={2}><input style={inp} value={itemModal.failure_mode} onChange={e => setItemModal({ ...itemModal, failure_mode: e.target.value })} /></Field>
@@ -273,7 +275,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
       )}
       {rejectModal && (
         <Modal title={tr('ไม่รับข้อเสนอ')} onClose={() => setRejectModal(null)} width={480}
-          footer={<><button style={ghost} onClick={() => setRejectModal(null)}>{tr('ยกเลิก')}</button><button style={btn('#ef4444', '#fff')} disabled={saving} onClick={reject}>{tr('ปฏิเสธ')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setRejectModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn('#ef4444', '#fff')} busy={saving} onClick={reject}>{tr('ปฏิเสธ')}</BusyButton></>}>
           <Field label={tr('เหตุผล * (auditor ถามว่าทำไมไม่รับ)')}><textarea style={{ ...inp, minHeight: 60 }} value={rejectModal.reason} onChange={e => setRejectModal({ ...rejectModal, reason: e.target.value })} /></Field>
         </Modal>
       )}

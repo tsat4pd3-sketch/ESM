@@ -15,6 +15,7 @@
 import { useState } from 'react';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* กรอบแผนที่ (lon/lat) + สเกล → viewBox 1000 × H
    ซูมไว้ที่ "แนวโรงงานจริง" (สมุทรปราการ → ระยอง) ไม่กินพื้นที่ว่างทางเหนือ */
 const B = { lon0: 99.90, lon1: 102.15, lat0: 12.42, lat1: 14.15 };
@@ -108,7 +109,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
                 background: on ? 'var(--accent)' : 'var(--bg3)', color: on ? 'var(--accent-ink)' : 'var(--text)',
                 border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`,
               }}>
-                {g.icon} {tr(g.short)}
+                <Icon glyph={g.icon} size="1em" /> {tr(g.short)}
                 {g.key && <span style={{ marginLeft: 5, opacity: 0.75 }}>
                   {zones.reduce((a, z) => a + z.companies.filter(c => c.groupMeta?.key === g.key).length, 0)}
                 </span>}
@@ -154,7 +155,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
                 fill={z.color} fillOpacity="0.12" stroke={z.color} strokeWidth="2.5" strokeDasharray="12 8" />
               <text x={x + 4} y={y - 10} fill={z.color} fontSize="20" fontWeight="800">{z.icon} {z.name}</text>
               <text x={x + 4 + (z.name.length * 11) + 40} y={y - 10} fill="#9fb0c0" fontSize="14" fontWeight="600">
-                {z.companies.length} {tr('บริษัท · OEE')} {z.oee == null ? '—' : z.oee + '%'} · {mixOf(z).map(m => `${m.g.icon}${m.n}`).join(' ')}
+                {z.companies.length} {tr('บริษัท · OEE')} {z.oee == null ? '—' : z.oee + '%'} · {mixOf(z).map(m => `${m.n}`).join(' ')}
               </text>
             </g>
           ))}
@@ -175,7 +176,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
                 {c.real && <circle cx={x} cy={y} r={r + 7} fill="none" stroke="#22c55e" strokeWidth="2" opacity="0.55" />}
                 <circle cx={x} cy={y} r={r} fill={col} stroke="#fff" strokeWidth={c.real ? 3.5 : 2.5} />
                 {/* ไอคอน = กลุ่มธุรกิจ (ทุกโซนมีหลายกลุ่มคละกัน ต้องดูออกจากหมุดเลย) */}
-                <text x={x} y={y + 5} textAnchor="middle" fontSize={c.real ? 15 : 12}>{c.groupMeta?.icon || '🏭'}</text>
+                <text x={x} y={y + 5} textAnchor="middle" fontSize={c.real ? 15 : 12}>{c.groupMeta?.icon || ''}</text>
                 {/* ★ = บริษัทเรา (ข้อมูลจริง) */}
                 {c.real && <>
                   <circle cx={x + r - 1} cy={y - r + 1} r="8" fill="#22c55e" stroke="#fff" strokeWidth="1.5" />
@@ -219,7 +220,7 @@ export default function ThailandZoneMap({ zones, groups = [], onPickZone, onPick
       {/* legend — สีหมุด = สถานะ · ไอคอนในหมุด = กลุ่มธุรกิจ (2 มิติในหมุดเดียว) */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>
         <span><b>{tr('สี:')}</b> <b style={{ color: 'var(--green)' }}>●</b> {tr('ตามเป้า')} <b style={{ color: 'var(--amber)' }}>●</b> {tr('เฝ้าระวัง')} <b style={{ color: 'var(--red)' }}>●</b> {tr('ต้องแก้')}</span>
-        <span><b>{tr('ไอคอน:')}</b> {groups.map(g => `${g.icon} ${g.short}`).join(' · ')}</span>
+        <span><b>{tr('ไอคอน:')}</b> {groups.map(g => `${g.short}`).join(' · ')}</span>
         <span>★ = {tr("บริษัทเรา (ข้อมูลจริง")})</span>
         <span>{tr("คลิกหมุด = ดูรายไลน์ · คลิกกรอบโซน = ดูบริษัทในโซน")}</span>
       </div>

@@ -23,6 +23,7 @@ import { tr as trI18n } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import { getWorkDate } from '../../utils/workDate';
 import { Chip, Field, Modal, STATUS_SEG, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
+import AiDraft8D from '../../components/AiDraft8D';
 
 /* ════════════════════════════════════════════════════════════════════════
    TAB 4 — CAPA / 8D
@@ -244,7 +245,7 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
       </div>
 
       {detail && (
-        <Modal title={detail.id ? `🛠 ${detail.capa_no}` : trI18n("🛠 เปิด CAPA / 8D ใหม่")} onClose={() => setDetail(null)} width={1400}>
+        <Modal title={detail.id ? `${detail.capa_no}` : trI18n("เปิด CAPA / 8D ใหม่")} onClose={() => setDetail(null)} width={1400}>
           {/* 🪜 ถึงขั้นไหน — กฎ capaFlow() (utils/qaDocStatus.js) · UI §6.30 · ใบใหม่ยังไม่มีสถานะ = ไม่วาด */}
           {detail.id && (() => { const f = capaFlow(detail); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12, marginBottom: 12 }}>
@@ -277,6 +278,8 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
                   onChange={e => setDetail(f => ({ ...f, [key]: e.target.value }))} disabled={!canRecord || detail.status === 'closed'} />
               </Field>
             ))}
+            {/* 🤖 AI ช่วยร่าง D3-D5 จาก D2 (ข้อเสนอ · คนกดใช้เอง · 15/12) — โชว์เฉพาะสิทธิ์ ai:assist */}
+            {canRecord && detail.status !== 'closed' && <AiDraft8D detail={detail} setDetail={setDetail} />}
             <Field label={trI18n('ผลตรวจติดตามประสิทธิผล (Effectiveness Verification)')}>
               <textarea rows={2} style={{ ...inputSt, resize: 'vertical' }} value={detail.effectiveness || ''}
                 onChange={e => setDetail(f => ({ ...f, effectiveness: e.target.value }))} disabled={!canManage || detail.status === 'closed'} />
@@ -347,7 +350,7 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
                   if (!detail.d5_corrective?.trim()) { toast.error(trI18n("กรอก D5 มาตรการแก้ไขถาวรก่อนส่งตรวจ")); return; }
                   /* ไม่ตั้งวันที่มาตรการมีผล = ระบบวัดผลไม่ได้ และจะไม่มีวันเตือนว่าถึงเวลาสรุป
                      → เตือนแบบไม่บล็อก (ยังไม่ apply migration ก็ต้องส่งตรวจได้ตามปกติ) */
-                  if (!detail.d6_effective_from) toast.info(trI18n("แนะนำ: กรอก \"วันที่มาตรการมีผลจริง\" ในแผง 📉 ประสิทธิผล ไม่งั้นระบบวัดผลให้ไม่ได้"));
+                  if (!detail.d6_effective_from) toast.info(trI18n("แนะนำ: กรอก \"วันที่มาตรการมีผลจริง\" ในแผง ประสิทธิผล ไม่งั้นระบบวัดผลให้ไม่ได้"));
                   save({ status: 'verify' }, 'ส่งตรวจประสิทธิผลแล้ว ✓');
                 }}>{trI18n('ส่งตรวจประสิทธิผล')}</button>
               )}
@@ -375,7 +378,7 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
                     )) return;
                   } else if (j && (j.verdict === 'too_early' || j.verdict === 'no_pivot' || j.verdict === 'no_data' || j.verdict === 'no_baseline')) {
                     if (!await askConfirm(
-                      `ℹ️ ${trI18n("ระบบยังวัดประสิทธิผลจากข้อมูลจริงไม่ได้")}\n(${j.reason})\n\n`
+                      `${trI18n("ระบบยังวัดประสิทธิผลจากข้อมูลจริงไม่ได้")}\n(${j.reason})\n\n`
                       + `${trI18n("ปิดใบโดยอ้างอิงแค่ข้อความที่กรอกไว้ ใช่ไหม")}?`
                     )) return;
                   }

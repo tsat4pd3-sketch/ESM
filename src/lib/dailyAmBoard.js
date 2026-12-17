@@ -266,10 +266,12 @@ export async function loadMonthlyAm({ month, lines = null } = {}) {
   let inspections = []
   if (amClIds.length) {
     const r = await fetchByIds(amClIds, c => supabaseDR.from('inspections')
-      .select('id, jig_id, status, inspected_at, am_part').in('checklist_id', c)
+      .select('id, jig_id, status, inspected_at, am_part, checklist_id').in('checklist_id', c)
       .gte('inspected_at', rg.from).lt('inspected_at', rg.to))
     if (r.error) return { ok: false, error: { message: r.error } }
-    inspections = r.rows ?? []
+    // 🔗 department = ทีมของใบ ⇒ ลิงก์เปิดใบจากตารางรายเดือน (utils/inspLink.js · 14/12)
+    const deptByCl = new Map(amChecklists.map(c => [c.id, c.department]))
+    inspections = (r.rows ?? []).map(i => ({ ...i, department: deptByCl.get(i.checklist_id) ?? null }))
   }
 
   // วันที่เปิดกะจริงของไลน์ที่มีทะเบียน + ครอบครัว (แม่/ลูก) — ไล่ครอบครัวต่อใน buildAmMonthly

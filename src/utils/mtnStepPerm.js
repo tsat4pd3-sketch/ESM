@@ -323,10 +323,10 @@ export const stageOf = (step, { mtnForm = false } = {}) =>
 export const stepLabel = (step, { withWho = true, mtnForm = false, toolTeam = false } = {}) => {
   /* ขั้น 1 ไม่อยู่ใน MTN_STEPS โดยตั้งใจ (เป็น "การเปิดใบ" ไม่ใช่ขั้นที่รอใครเซ็น)
      แต่ป้ายต้องอ่านรู้เรื่อง — ไม่งั้นหัวโมดัลแก้ไขขึ้นว่า "ขั้น 1" เฉยๆ (25/10) */
-  if (Number(step) === 1) return `📣 แจ้งซ่อม (ขั้น 1${withWho ? ' · ผู้แจ้ง' : ''})`;
+  if (Number(step) === 1) return `แจ้งซ่อม (ขั้น 1${withWho ? ' · ผู้แจ้ง' : ''})`;
   const m = stepMeta(step, { mtnForm, toolTeam });
   if (!m) return `ขั้น ${step}`;
-  return `${m.icon} ${m.title} (ขั้น ${step}${withWho ? ` · ${m.whoShort}` : ''})`;
+  return `${m.title} (ขั้น ${step}${withWho ? ` · ${m.whoShort}` : ''})`;
 };
 
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -800,16 +800,16 @@ export const MO_DONE_STATUSES = ['closed', 'rejected', 'transferred', 'cancelled
 export const isMoOpen = (order) => !MO_DONE_STATUSES.includes(String(order?.status || '').trim());
 
 export const MO_STATUS_LABEL = {
-  pending:   '📣 รอรับงาน',
-  assigned:  '🔧 รับงานแล้ว/รอซ่อม',
-  repairing: '🔧 กำลังซ่อม',
-  repaired:  '🔎 รอตรวจหลังซ่อม',
+  pending:   'รอรับงาน',
+  assigned:  'รับงานแล้ว/รอซ่อม',
+  repairing: 'กำลังซ่อม',
+  repaired:  'รอตรวจหลังซ่อม',
   // ไม่มีตัวใบให้ดู = แยกไม่ได้ว่ารอ QA หรือรอรับมอบ → บอกทั้ง 2 ทาง ห้ามเดาทางใดทางหนึ่ง
-  checked:   '🧪 รอตรวจคุณภาพ / รอรับมอบ',
-  qa:        '🤝 รอรับมอบ',
-  handover:  '✍️ รออนุมัติปิด',
+  checked:   'รอตรวจคุณภาพ / รอรับมอบ',
+  qa:        'รอรับมอบ',
+  handover:  'รออนุมัติปิด',
   closed:    '✅ ปิด MO',
-  returned:  '↩️ ตีกลับ (ผิดแผนก)',
+  returned:  'ตีกลับ (ผิดแผนก)',
   rejected:  '⛔ Reject MO',
   // ทีมนี้เข้าไปดูแล้วแก้ไม่ได้ → ปิดใบของตัวเอง แล้วเปิดใบใหม่ให้ทีมที่รับผิดชอบ (2026-09-14)
   // **ไม่ใช่ closed** (closed = ซ่อมเสร็จจริง นับเป็นผลงาน) และไม่ใช่ rejected (ใบไม่ถูกต้อง)
@@ -817,10 +817,10 @@ export const MO_STATUS_LABEL = {
   /* ของอยู่กับผู้รับจ้างภายนอก (2026-09-21) — **ใบยังเปิดอยู่ ไม่ใช่สถานะจบ**
      ต้องเป็นสถานะของตัวเอง ไม่ใช่ปล่อยค้าง `repairing` เพราะผู้แจ้งต้องเห็นว่า
      "ไม่ได้ดองอยู่ที่ช่าง แต่รอของจากข้างนอก" (คำสั่ง user 21/09) */
-  waiting_vendor: '📤 ส่งซ่อมภายนอก (รอ supplier)',
+  waiting_vendor: 'ส่งซ่อมภายนอก (รอ supplier)',
   /* ยกเลิกใบที่ออกเลขไปแล้ว (2026-10-14) — **ไม่ใช่ `rejected`** (ใบไม่ถูกต้อง/ผิดแผนก)
      และไม่ใช่ `transferred` (ส่งต่อทีมอื่น) · นี่คือ "ใบนี้ไม่ต้องทำแล้ว แต่เลขถูกใช้ไปแล้ว" */
-  cancelled: '🚫 ยกเลิกใบ (เลขถูกใช้ไปแล้ว)',
+  cancelled: 'ยกเลิกใบ (เลขถูกใช้ไปแล้ว)',
 };
 
 /* สี + ลำดับขั้นของแต่ละสถานะ (การ์ด/ชิป/dropdown ฟิลเตอร์) — ย้ายมาจาก MtnRepair.jsx 2026-09-16
@@ -1002,15 +1002,15 @@ export function canCancelOwnMo(order = {}, { fullName = '' } = {}) {
 }
 
 /** ใบ MTN งานปรับปรุง/สร้างที่ยังไม่ได้อนุมัติ — ไม่ใช่ "รอรับงาน" (ช่างกดรับไม่ได้จนกว่าจะเซ็น) */
-export const MO_LABEL_WAIT_APPROVAL = '🔒 รอผู้จัดการอนุมัติ (ก่อนเริ่มงาน)';
-export const MO_LABEL_WAIT_QA = '🧪 รอตรวจคุณภาพ (ขั้น 5)';
+export const MO_LABEL_WAIT_APPROVAL = 'รอผู้จัดการอนุมัติ (ก่อนเริ่มงาน)';
+export const MO_LABEL_WAIT_QA = 'รอตรวจคุณภาพ (ขั้น 5)';
 /* 3 ขั้นปิดใบของฟอร์ม MTN — ทั้งหมดค้างอยู่ที่ status `handover` แยกด้วยเวลาเซ็นจริง
    (ลำดับตามคำสั่ง user 22/09: หัวหน้าแผนกช่างตรวจ → ผจก.ช่างอนุมัติ → ผจก.ฝ่ายที่แจ้งปิดใบ) */
-export const MO_LABEL_WAIT_MTN_HEAD    = '👔 รอหัวหน้าแผนกช่างตรวจงาน (ขั้น 6)';
+export const MO_LABEL_WAIT_MTN_HEAD    = 'รอหัวหน้าแผนกช่างตรวจงาน (ขั้น 6)';
 export const MO_LABEL_WAIT_MTN_APPROVE = '✅ รอ ผจก.ช่าง อนุมัติ (ขั้น 7)';
-export const MO_LABEL_WAIT_COST_MGR    = '🏁 รอ ผจก.ฝ่ายที่แจ้ง อนุมัติปิดใบ (ขั้น 8)';
+export const MO_LABEL_WAIT_COST_MGR    = 'รอ ผจก.ฝ่ายที่แจ้ง อนุมัติปิดใบ (ขั้น 8)';
 /* ⚠️ ไม่ใส่เลขขั้นในป้ายนี้ — ขั้นรับมอบคือ 6 ของฟอร์ม JIG/DIE แต่เป็น 5 ของฟอร์ม MTN (ไม่มี QA) */
-export const MO_LABEL_WAIT_HANDOVER = '🤝 รอฝ่ายที่แจ้งรับมอบ';
+export const MO_LABEL_WAIT_HANDOVER = 'รอฝ่ายที่แจ้งรับมอบ';
 
 /**
  * ป้ายสถานะของใบนี้ (ใช้ที่การ์ด/หัว drawer/บอร์ด/ใบพิมพ์)
@@ -1188,7 +1188,7 @@ export function showsAccountHint(code) {
 /** บรรทัดบอกบัญชีที่กำลังใช้ — ไม่รู้ชื่อคืน `null` */
 export function accountHintLine(actorName) {
   const nm = String(actorName || '').trim();
-  return nm ? `🪪 บัญชีที่กำลังใช้อยู่ตอนนี้: “${nm}” — ถ้านี่ไม่ใช่บัญชีของคุณ ให้ออกจากระบบแล้วเข้าใหม่ด้วยบัญชีตัวเอง` : null;
+  return nm ? `บัญชีที่กำลังใช้อยู่ตอนนี้: “${nm}” — ถ้านี่ไม่ใช่บัญชีของคุณ ให้ออกจากระบบแล้วเข้าใหม่ด้วยบัญชีตัวเอง` : null;
 }
 
 /**
@@ -1210,7 +1210,7 @@ export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScop
     lines.push(meta.side === 'reporter'
       ? 'ช่องนี้เป็นของ **ฝ่ายที่แจ้ง** (เจ้าของค่าใช้จ่าย) — ฝั่งช่างเซ็นแทนไม่ได้ ตามใบ MO ฉบับกระดาษที่แยกช่องเซ็นไว้'
       : 'ช่องนี้เป็นของ **ฝั่งซ่อมบำรุง** — ฝ่ายที่แจ้งเซ็นแทนไม่ได้ ตามใบ MO ฉบับกระดาษที่แยกช่องเซ็นไว้');
-    lines.push('ถ้าคุณอยู่ฝั่งนั้นจริง แปลว่าบัญชีนี้ยังตั้งข้อมูลไม่ตรง — ให้ admin แก้ “🔧 ทีมช่างซ่อม” หรือ “ส่วนงาน” ที่ /add-user');
+    lines.push('ถ้าคุณอยู่ฝั่งนั้นจริง แปลว่าบัญชีนี้ยังตั้งข้อมูลไม่ตรง — ให้ admin แก้ “ทีมช่างซ่อม” หรือ “ส่วนงาน” ที่ /add-user');
     return lines;
   }
   if (rankTooLow) {
@@ -1228,7 +1228,7 @@ export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScop
     return [
       'ใบนี้เป็น “งานปรับปรุง/สร้าง” — ตามฟอร์ม FM-MTN-006 ต้องอนุมัติก่อนช่างเริ่มงาน',
       `รอลายเซ็น: ${need.join(' · ') || '—'}`,
-      'ให้ผู้จัดการเปิดใบนี้แล้วกดปุ่ม “✍️ อนุมัติใบ MO” ด้านบน (งานซ่อม/บริการไม่ต้องรอขั้นนี้ — เริ่มงานได้เลย)',
+      'ให้ผู้จัดการเปิดใบนี้แล้วกดปุ่ม “อนุมัติใบ MO” ด้านบน (งานซ่อม/บริการไม่ต้องรอขั้นนี้ — เริ่มงานได้เลย)',
     ];
   }
   if (outOfScope) {
@@ -1251,7 +1251,7 @@ export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScop
       lines.push('ถ้าทีมนั้นทำไม่ได้/ไม่ใช่งานของเขา ให้ใช้ทางที่ถูก: ตีกลับใบ (ผู้แจ้งแก้แผนกแล้วส่งใหม่)'
         + ' หรือให้ทีมเจ้าของกด “➡️ ส่งต่องาน” เปิดใบใหม่ให้ทีมคุณ (ประวัติผูกกันไว้)');
     }
-    lines.push('ถ้าบัญชีนี้ถูกตั้งทีมผิด ให้ admin แก้ “🔧 ทีมช่างซ่อม” ที่ /add-user');
+    lines.push('ถ้าบัญชีนี้ถูกตั้งทีมผิด ให้ admin แก้ “ทีมช่างซ่อม” ที่ /add-user');
     return lines;
   }
   if (meta.byReporter) {
@@ -1262,7 +1262,7 @@ export function stepDenyHint(step, { teamName = '', reporterName = '', outOfScop
   } else if (meta.ownTeam) {
     lines.push(`ถ้าเป็นช่างของทีม ${teamName || 'นี้'} ต้องครบ 2 อย่าง:`);
     lines.push('① เปิดสิทธิ์ mtn_repair:service_own_team ให้ role นี้ที่ /permissions');
-    lines.push(`② ตั้ง “🔧 ทีมช่างซ่อม” ของบัญชีนี้เป็น ${teamName || '—'} ที่ /add-user`);
+    lines.push(`② ตั้ง “ทีมช่างซ่อม” ของบัญชีนี้เป็น ${teamName || '—'} ที่ /add-user`);
   } else {
     lines.push(`ต้องมีสิทธิ์ mtn_repair:${meta.key} — ให้ admin เปิดให้ role นี้ที่ /permissions`);
   }

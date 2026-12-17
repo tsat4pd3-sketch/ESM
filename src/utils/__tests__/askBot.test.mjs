@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseQuestion, periodFromText, defaultPeriod, matchSubject, oeeSummary, downtimeTop, productionTotals,
-  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary,
-} from '../askBot.js';
+  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary, prodNoFromText, claimsForPart, claimLotMatch, lotRefParse } from '../askBot.js';
 import { dtOpenKind } from '../downtimeRules.js';
 
 /* 💬 แชทถามข้อมูล ขั้นที่ 1 (19/11) — ล็อกตัวอ่านคำถาม + สูตรรวมผล
@@ -435,4 +434,215 @@ test('🟡 ใกล้ขั้นต่ำ (user กำหนด 10/12) = เ�
   assert.equal(isNearMin(5, 0), false, 'ไม่ได้ตั้ง min = ไม่ตัดสิน');
   assert.equal(wantsNearMin('รายการที่ใกล้ขั้นต่ำ'), true);
   assert.equal(wantsNearMin('รายการที่ต่ำกว่าขั้นต่ำ'), false);
+});
+
+
+test('👥 รอบ 4 (11/12) — ส่วนงาน · ชื่อคน · ขาดงานบ่อย', async () => {
+  const m = await import('../askBot.js');
+  const T = '2026-12-11';
+  const p = (q) => m.parseQuestion(q, T, { shiftNow: 'day' });
+  /* คำถามจริงจาก askbot_unanswered */
+  assert.equal(p('สุวิทชัยมาทำงานมั้ย').intent, 'attendance');
+  assert.equal(p('สุวิทชัยมาทำงานมั้ย').subject, 'สุวิทชัย');
+  assert.equal(p('Pd2มาทำงานกี่คน').subject, 'pd2');
+  assert.equal(p('ขอชื่อพนักงานที่ขาดงานบ่อย').intent, 'absent_top');
+  assert.equal(p('ขอชื่อพนักงานที่ขาดงานบ่อย').subject, '');
+  assert.equal(p('ขอชื่อพนักงานที่ขาดงานบ่อย').period, null);          // ไม่บอกช่วง ⇒ ผู้เรียกถามกลับ
+  assert.equal(p('ใครลาบ่อย เดือนนี้').intent, 'absent_top');
+  assert.equal(p('ใครขาดงานมากที่สุด').intent, 'absent_top');
+  assert.equal(p('ใครลาวันนี้').intent, 'attendance');                  // ไม่มี "บ่อย" = ยังเป็นนับคน
+  /* ส่วนงาน: ตรงเป๊ะเท่านั้น */
+  const lines = [{ name: 'L1', section: 'PD2' }, { name: 'L2', section: 'PD2' }, { name: 'L3', section: 'PD3' }];
+  assert.deepEqual(m.sectionOfSubject(lines, 'pd2'), { section: 'PD2', names: ['L1', 'L2'] });
+  assert.equal(m.sectionOfSubject(lines, 'pd'), null);
+  /* ชื่อคน: ทุกคำต้องอยู่ในชื่อ หรือรหัสตรง */
+  const emps = [{ id: 1, name: 'สุวิทชัย ใจดี', employee_id_code: 'T001' }, { id: 2, name: 'สมชาย สุวิทชัย', employee_id_code: 'T002' }];
+  assert.deepEqual(m.matchEmployees(emps, 'สุวิทชัย').map(e => e.id), [1, 2]);
+  assert.deepEqual(m.matchEmployees(emps, 'สุวิทชัย ใจดี').map(e => e.id), [1]);
+  assert.deepEqual(m.matchEmployees(emps, 't002').map(e => e.id), [2]);
+  /* ขาดงานบ่อย: นับวันไม่ซ้ำ · เกินค่าเฉลี่ยของคนที่ไม่มา · ลาบางช่วงนับ 1 วันแต่บอก */
+  const rows = [
+    { employee_id: 1, work_date: 'd1' }, { employee_id: 1, work_date: 'd1' }, { employee_id: 1, work_date: 'd2', leave_type: 'ลาป่วย' },
+    { employee_id: 1, work_date: 'd3', leave_type: 'ลากิจ', leave_duration: 'half' }, { employee_id: 1, work_date: 'd4' }, { employee_id: 1, work_date: 'd5' },
+    { employee_id: 2, work_date: 'd1', leave_type: 'ลาพักร้อน' }, { employee_id: 3, work_date: 'd2' },
+  ];
+  const r = m.absentRanking(rows, { top: 10 });
+  assert.equal(r.people, 3);
+  assert.equal(r.total, 7);                       // 5 + 1 + 1
+  assert.ok(Math.abs(r.mean - 7 / 3) < 1e-9);
+  assert.equal(r.above, 1);
+  assert.equal(r.top[0].employee_id, 1);
+  assert.equal(r.top[0].days, 5);
+  assert.equal(r.top[0].partial, 1);
+  assert.deepEqual(r.top[0].kinds[0], ['ขาด/ไม่ระบุ', 3]);
+  assert.equal(m.absentRanking([]).mean, null);
+});
+
+test('⌨️ คิวคำถามค้าง (11/12) — "ไลน์" พิมพ์ผิดแป้น Shift (ไลฯื) ต้องไม่กลายเป็นชื่อไลน์', () => {
+  const r = parseQuestion('วันนี้สถานการณ์ไลฯืผลิตเป็นยังไงบ้าง', '2026-12-11');
+  assert.equal(r.intent, 'overview');
+  assert.equal(r.subject, '', 'ไลฯื = ไลน์ (ฯ/ื อยู่แป้นเดียวกับ น/์ คนละ Shift) ⇒ ไม่ใช่ชื่อไลน์');
+  assert.equal(parseQuestion('วันนี้สถานการณ์ไลน์ผลิตเป็นยังไงบ้าง', '2026-12-11').subject, '');
+});
+
+test('🔁 ถามแค่ช่วงเวลา (11/12) — "ของเมื่อวาน" ไม่มีคำถามก่อนหน้า ⇒ ถามกลับว่าเรื่องไหน ห้ามเดา', async () => {
+  const m = await import('../askBot.js');
+  const h = m.periodOnlyHints('ของเมื่อวาน', '2026-12-11');
+  assert.ok(Array.isArray(h) && h.length === m.PERIOD_ONLY_TOPICS.length);
+  assert.ok(h.includes('ยอดผลิต เมื่อวาน'));
+  for (const x of h) assert.ok(m.parseQuestion(x, '2026-12-11').intent, `ปุ่ม "${x}" ต้องอ่านออก`);
+  assert.equal(m.periodOnlyHints('oee เมื่อวาน', '2026-12-11'), null, 'มีเรื่องแล้ว = ไม่ถามกลับ');
+  assert.equal(m.periodOnlyHints('สวัสดี', '2026-12-11'), null, 'ไม่มีช่วงเวลา = ไม่ใช่เคสนี้');
+});
+
+/* ══ 🔎 สอบกลับพาร์ท + วัน (14/12) ══ */
+import { dayFromText, fourMByCategory, fourMManMentions, machineStops, childLotSummary } from '../askBot.js';
+
+test('🔎 วันที่ระบุ: d/m/yy · d/m/yyyy (ค.ศ./พ.ศ.) · d/m · ISO · "วันที่ 7 ธ.ค. 69" · ห้ามเดาปีกำกวม', () => {
+  const T2 = '2026-12-14';
+  for (const q of ['7/12/26', '7/12/2026', '7/12/2569', '7/12/69', '2026-12-07', 'วันที่ 7 ธ.ค. 69', 'วันที่ 7 ธันวาคม 2569'])
+    assert.equal(dayFromText(q, T2)?.from, '2026-12-07', q);
+  assert.equal(dayFromText('7/12', T2).from, '2026-12-07');
+  assert.match(dayFromText('7/12', T2).label, /ไม่ได้ระบุปี/);
+  assert.ok(dayFromText('31/11/26', T2).error, 'วันไม่มีจริง');
+  assert.ok(dayFromText('20/12', T2).error, 'ยังมาไม่ถึง');
+  assert.ok(dayFromText('7/12/50', T2).error, 'ปี 2 หลักที่ตีความไม่ได้');
+  assert.ok(dayFromText('1/12/26 - 7/12/26', T2).error, 'ช่วง = ทีละวันเท่านั้น');
+  assert.equal(dayFromText('ยอดผลิต Line 60-61', T2), null, '"-" ไม่ใช่ตัวคั่นวัน');
+  assert.equal(dayFromText('ยอดผลิต HDF1 ต.ค.', T2), null, 'ชื่อเดือนไม่มี "วันที่" = ไม่ใช่วัน');
+  assert.equal(dayFromText('เดือน 10/2026', T2), null);
+});
+
+test('🔎 จับเจตนาสอบกลับ: คำของ user ตรงๆ · "มีปัญหา" ต้องมีวันที่ด้วย · ชื่อพาร์ทเหลือแค่เลข', () => {
+  const T2 = '2026-12-14';
+  for (const q of ['งาน 060 วันที่ 7/12/26 มีปัญหา', 'สอบกลับ 060 7/12/26', 'ลูกค้าแจ้งว่า 060 วันที่ 7/12 มีปัญหา', 'ลูกค้าเคลม 060 วันที่ 7 ธ.ค. 69']) {
+    const p = parseQuestion(q, T2);
+    assert.deepEqual([p.intent, p.subject, p.period?.from], ['trace', '060', '2026-12-07'], q);
+  }
+  assert.equal(parseQuestion('สอบกลับ 060 7/12/26 กะดึก', T2).shift.key, 'night');
+  assert.notEqual(parseQuestion('เครื่องไหนมีปัญหา', T2).intent, 'trace', 'มีปัญหาเฉยๆ ไม่ใช่สอบกลับ');
+  assert.equal(parseQuestion('ยอดผลิต 060 วันที่ 7/12/26', T2).period.from, '2026-12-07', 'วันที่ใช้กับคำถามอื่นได้ด้วย');
+});
+
+test('🔎 4M แยกหมวด · หมวดแปลกไม่ทิ้ง · พาดพิงชื่อ (ช่องว่างกี่ช่องก็ได้ · ชื่อสั้นไม่จับ)', () => {
+  const logs = [
+    { category: 'Man', status: 'pending_doc', description: 'อัครภู  โสมาบุตร ย้ายไปจุด WELDING' },
+    { category: 'method', status: 'approved', description: 'เปลี่ยน WI' },
+    { category: 'Machine', status: 'pending', description: 'เปลี่ยนหัวเชื่อม' },
+    { category: 'อื่น', status: 'x', description: '?' },
+  ];
+  const g = fourMByCategory(logs);
+  assert.deepEqual([g.Man.length, g.Method.length, g.Machine.length, g.Material.length, g.other.length], [1, 1, 1, 0, 1]);
+  assert.equal(g.Man[0].statusLabel, 'รอแนบเอกสาร');
+  assert.equal(fourMManMentions(logs, ['อัครภู โสมาบุตร', null]).length, 1);
+  assert.equal(fourMManMentions(logs, ['อัค']).length, 0);
+});
+
+test('🔎 เครื่องหยุดรายเครื่อง: นับเฉพาะนอกแผน · ไม่ระบุเครื่องไม่ทิ้ง · ล็อตลูกตัดใบยกเลิก', () => {
+  const u = (m, min, n) => ({ machine_no: m, duration_min: min, dr_downtime_types: { name_th: n, category: 'unplanned' } });
+  const r = machineStops([u('NF-56', 8, 'ราง'), u('NF-56', 20, 'Feeder'), u(null, 5, 'อื่น'),
+    { machine_no: null, duration_min: 30, dr_downtime_types: { name_th: 'Set up', category: 'planned' } }]);
+  assert.deepEqual([r.count, r.total, r.machines, r.planned, r.plannedMin], [3, 33, 2, 1, 30]);
+  assert.deepEqual([r.top[0].machine, r.top[0].min, r.top[0].why], ['NF-56', 28, ['ราง', 'Feeder']]);
+  assert.equal(r.top[1].machine, 'ไม่ระบุเครื่อง');
+  const c = childLotSummary([{ child_mat_no: 'A', lot_qty: 10 }, { child_mat_no: 'A', lot_qty: 5 }, { child_mat_no: 'B', lot_qty: 1, status: 'cancelled' }]);
+  assert.deepEqual([c.mats, c.cancelled], [[{ mat: 'A', lots: 2, qty: 15 }], 1]);
+});
+
+test('🔁 ชื่อไลน์ + วัน แต่ไม่บอกเรื่อง ("ไลน์ 060 เมื่อวันที่ 7/12/26") — ปุ่มถามกลับอ่านออกและเป็นวันเดียว', async () => {
+  const m = await import('../askBot.js');
+  const T2 = '2026-12-14';
+  assert.equal(m.periodOnlyHints('ไลน์ 060 เมื่อวันที่ 7/12/26', T2), null, 'ไม่ส่ง allowSubject = เดิม');
+  const h = m.periodOnlyHints('ไลน์ 060 เมื่อวันที่ 7/12/26', T2, { allowSubject: true });
+  assert.equal(h.length, m.PERIOD_ONLY_TOPICS.length);
+  for (const x of h) {
+    const p = m.parseQuestion(x, T2);
+    assert.ok(p.intent, x);
+    assert.deepEqual([p.subject, p.period?.from, p.period?.to], ['060', '2026-12-07', '2026-12-07'], x);
+  }
+});
+
+test('🔎 เลขใบผลิต: ต้องมีคำนำ order/ออเดอร์/ใบผลิต/prod · เลขต้องมีตัวเลข ≥ 6 · ตัวพิมพ์ใหญ่', () => {
+  const T = '2026-12-14';
+  const cases = [
+    ['เช็คเลข order 98881680 ให้ที มีงานหลุดไปที่ลูกค้า', '98881680', null],
+    ['ออเดอร์ 0100760640 วันที่ 7/12/26', '0100760640', '2026-12-07'],
+    ['ออร์เดอร์ 98881680', '98881680', null],
+    ['Order No. 98881680', '98881680', null],
+    ['ใบผลิต manual-261207-202612-en กะดึก', 'MANUAL-261207-202612-EN', null],
+    ['สอบกลับใบผลิต 98881680 วันที่ 2026-12-07', '98881680', '2026-12-07'],
+  ];
+  for (const [t, pn, d] of cases) {
+    const q = parseQuestion(t, T);
+    assert.equal(q.intent, 'trace_order', t);
+    assert.equal(q.prodNo, pn, t);
+    assert.equal(q.period?.from ?? null, d, t);
+  }
+  /* ไม่มีคำนำ / เลขสั้น / ไม่มีตัวเลข = ไม่ใช่เลขใบ (เลข MAT เปล่าๆ ต้องไปทางเดิม) */
+  for (const t of ['production 20059346', 'ยอดผลิต line 60', 'order ยอดผลิต 060', 'ต่ำกว่าขั้นต่ำ คัมบัง', 'สอบกลับ 060 วันที่ 7/12/26']) {
+    assert.notEqual(parseQuestion(t, T).intent, 'trace_order', t);
+  }
+  assert.equal(prodNoFromText('order abcdefg'), null);
+  /* "งานหลุดไปลูกค้า" + พาร์ท + วัน = สอบกลับพาร์ท (ชื่อพาร์ทไม่ติดคำว่าหลุด) */
+  const p = parseQuestion('งาน 060 วันที่ 7/12/26 หลุดไปที่ลูกค้า', T);
+  assert.deepEqual([p.intent, p.subject, p.period.from], ['trace', '060', '2026-12-07']);
+});
+
+test('📮 claimsForPart: จับด้วยแกนพาร์ทหรือ MAT ตรงตัว · ไม่จับด้วยชื่อ · part_no ว่าง/แกน mat: ไม่จับ', () => {
+  const rows = [
+    { claim_no: 'A', part_no: 'RB3B-8C306-BC' },
+    { claim_no: 'B', part_no: 'MB3B-8A297-CB' },
+    { claim_no: 'C', part_no: '20059851' },
+    { claim_no: 'D', part_no: '' },
+    { claim_no: 'E', part_no: 'rb3b-16e060-ba' },
+    { claim_no: 'F', part_no: 'REINF ASY 16E060' },
+  ];
+  const got = (k) => claimsForPart(rows, k).map(r => r.claim_no);
+  assert.deepEqual(got({ cores: ['16E060'], mats: [] }), ['E']);          // ตัวพิมพ์เล็กก็จับ · ชื่อที่มีเลขไม่จับ (แกนไม่ตรง)
+  assert.deepEqual(got({ cores: ['8A297'], mats: [] }), ['B']);           // BC/CB ต่างท้าย = สินค้าเดียวกัน (แกนเดียวกัน)
+  assert.deepEqual(got({ cores: ['mat:20059851'], mats: ['20059851'] }), ['C']);
+  assert.deepEqual(got({ cores: [], mats: [] }), []);
+  assert.deepEqual(claimsForPart(null, { cores: ['8C306'] }), []);
+});
+
+test('🎯 claimLotMatch: วัน+ใบตรง > วันตรง > เลขใบตรงแต่ไม่มีวัน (ยืนยันไม่ได้) > คนละวัน > ไม่อ้าง', () => {
+  const ctx = { d: '2026-12-01', prodNos: ['0124061840'] };
+  const m = (c) => claimLotMatch(c, ctx);
+  assert.equal(m({ prod_date: '2026-12-01', prod_no: '0124061840' }).rank, 0);
+  assert.equal(m({ prod_date: '2026-12-01' }).rank, 1);
+  const other = m({ prod_date: '2026-12-01', prod_no: '9999999' });
+  assert.equal(other.rank, 1);
+  assert.match(other.tag, /ไม่ใช่ใบที่สอบกลับ/);
+  const noDay = m({ prod_no: '0124061840' });                 // prod_no วนใช้ ⇒ ห้ามบอกว่า "ตรงใบนี้"
+  assert.equal(noDay.rank, 2);
+  assert.match(noDay.tag, /ยืนยันไม่ได้/);
+  assert.equal(m({ prod_date: '2026-11-20', prod_no: '0124061840' }).rank, 3);
+  assert.equal(m({ prod_no: 'X1' }).rank, 3);
+  assert.deepEqual(m({}), { rank: 4, tag: null });
+  assert.equal(m({ prod_date: '2026-12-01T00:00:00', prod_no: ' 0124061840 ' }).rank, 0);
+});
+
+test('🎯 lot_ref: แกะวัน+เลขใบได้ · เลขเปล่าที่ไม่ใช่ใบที่สอบกลับห้ามเดา · หลายวัน = ไม่ใช้ · ช่องเฉพาะชนะ', () => {
+  const ctx = { d: '2026-12-01', prodNos: ['0124061840'] };
+  const C = (lot, extra = {}) => ({ claim_date: '2026-12-10', lot_ref: lot, ...extra });
+  // token ตรงใบที่สอบกลับ + วันไม่มีปี (= ปีของวันเคลม)
+  const a = claimLotMatch(C('LOT 0124061840 1/12'), ctx);
+  assert.equal(a.rank, 0); assert.match(a.tag, /แกะจาก lot_ref/);
+  // มีคำนำ prod → ได้เลขใบแม้ไม่ใช่ใบที่สอบกลับ
+  assert.deepEqual(lotRefParse('prod 98881680 วันที่ 1/12/2026', { claimDate: '2026-12-10', prodNos: [] }), { date: '2026-12-01', prodNo: '98881680' });
+  // เลขเปล่า (invoice?) ไม่ตรงใบ → ไม่เดาเป็นเลขใบ
+  assert.equal(lotRefParse('INV 55512345', { claimDate: '2026-12-10', prodNos: ['0124061840'] }).prodNo, null);
+  // เลขใบตรงแต่ไม่มีวัน → ⚠️ ยืนยันไม่ได้
+  assert.equal(claimLotMatch(C('0124061840'), ctx).rank, 2);
+  // 2 วัน → ไม่ใช้วัน
+  assert.equal(lotRefParse('1/12 - 3/12', { claimDate: '2026-12-10' }).date, null);
+  // วันหลังวันเคลม → ไม่ใช้
+  assert.equal(lotRefParse('20/12/2026', { claimDate: '2026-12-10' }).date, null);
+  // ไม่มีปี แล้วตกหลังวันเคลม (เคลม ม.ค. อ้าง 28/12) → ไม่เดาปีก่อน = ไม่ใช้ (กฎเดียวกับ dayFromText)
+  assert.equal(lotRefParse('28/12', { claimDate: '2027-01-05' }).date, null);
+  // ช่องเฉพาะชนะ lot_ref
+  const b = claimLotMatch(C('0124061840 1/12', { prod_date: '2026-11-20' }), ctx);
+  assert.equal(b.rank, 3); assert.match(b.tag, /2026-11-20/);
+  // ไม่มีอะไรเลย
+  assert.deepEqual(claimLotMatch(C('ล็อตเช้า'), ctx), { rank: 4, tag: null });
 });

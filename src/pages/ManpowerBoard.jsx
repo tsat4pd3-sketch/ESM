@@ -28,6 +28,7 @@ import { LayoutTab } from './manpowerBoard/LayoutTab';
 import { StaffingTab } from './manpowerBoard/StaffingTab';
 import { HistoryTab } from './manpowerBoard/HistoryTab';
 import { FourMTab } from './manpowerBoard/FourMTab';
+import Icon from '../components/Icon';
 /* 👥 🔴 **บอร์ดนี้ไม่กรอง `staff_kind` เลย — เป็น "ผังองค์กร" ไม่ใช่ "จอนับกำลังคน"**
    (คำสั่ง user 20/10: *"ต้องขึ้นคนให้ครบ ให้ตรงผังก่อน"*)
    บอร์ดวาดแถวของตัวเองครบทุกชั้น: ผู้จัดการ/หัวหน้าส่วน · วิศวกร·เจ้าหน้าที่ · หัวหน้าแผนก ·
@@ -270,7 +271,7 @@ export default function ManpowerBoard() {
           background: viewScope.unsure || deptIgnored ? 'var(--amber)1a' : 'var(--accent-dim)' }}>
           {viewScope.unsure ? trI18n("⚠ ตัดขอบเขตบัญชีไม่ได้ — แสดงตามที่ตั้งไว้")
             : deptIgnored ? trI18n("⚠ แผนกในลิงก์อยู่นอกขอบเขตของบัญชี — แสดงแผนกที่เห็นได้แทน")
-            : `🔭 ${trI18n("เฉพาะแผนกในขอบเขต · ซ่อน")} ${scopeHiddenDepts} ${trI18n("แผนก")}`}
+            : `${trI18n("เฉพาะแผนกในขอบเขต · ซ่อน")} ${scopeHiddenDepts} ${trI18n("แผนก")}`}
         </span>
       )}
       <span className="spacer" />
@@ -348,7 +349,7 @@ function LineFilterNotice({ lineName, lineSelf, depts, tab, onParent, onClear })
   return (
     <div className="card" style={{ padding: '8px 12px', marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 13,
       borderLeft: `4px solid ${empty ? 'var(--amber)' : 'var(--accent)'}` }}>
-      <span>🧩 {trI18n('กรองถึงไลน์')} <b>{lineName}</b></span>
+      <span><Icon glyph="🧩" size="1em" /> {trI18n('กรองถึงไลน์')} <b>{lineName}</b></span>
       {!depts.length && <span style={{ color: 'var(--amber)' }}>{trI18n('— ไลน์นี้ไม่อยู่ในแผนกของส่วนงานที่เลือก')}</span>}
       {empty && depts.length > 0 && (
         <span style={{ color: 'var(--amber)' }}>

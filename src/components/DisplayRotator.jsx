@@ -13,6 +13,7 @@ import { getCurrentShift, getWorkDate } from '../utils/workDate';
 
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
 /* ══ 📺 DisplayRotator — จอวนหน้าเอง ตามแผนของบัญชีที่ login ══════════════════════════
    2026-10-09 · คำสั่ง user: "ตั้งว่าจอ user นี้จะเปิดอะไรวนบ้าง" · ตั้งค่าที่ /display-rotation
    ฝังที่ ProtectedLayout ทุก branch (/tv · หน้า Home · หน้าปกติ) — บัญชีที่ไม่มีแถว = ไม่ทำอะไรเลย (1 คิวรีตอนเข้า)
@@ -404,7 +405,7 @@ function TvShellBar({ pathname, search, now, loadErr, active, idx, n, sec, elaps
     : NAV_ITEMS.find(x => x.to === pathname) || { icon: '🖥️', label: pathname };
   const chips = barChips(`${pathname}${search || ''}`);
   const d = new Date(now);
-  const shift = getCurrentShift(d) === 'day' ? tr("☀️ กะเช้า") : tr("🌙 กะดึก");
+  const shift = getCurrentShift(d) === 'day' ? tr("กะเช้า") : tr("กะดึก");
   const hhmm = d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Bangkok' });
   const wd = getWorkDate(d);
   const status = !active ? null
@@ -415,7 +416,7 @@ function TvShellBar({ pathname, search, now, loadErr, active, idx, n, sec, elaps
   return (
     <div role="banner" style={barStyle}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1, overflow: 'hidden' }}>
-        <span style={{ fontSize: 20, lineHeight: 1 }}>{nav.icon}</span>
+        <span style={{ fontSize: 20, lineHeight: 1 }}><Icon glyph={nav.icon} size="1em" /></span>
         <span style={{ fontSize: 21, fontWeight: 900, fontFamily: 'var(--font-display)', whiteSpace: 'nowrap' }}>{tr(nav.label)}</span>
         {chips.map(c => (
           <span key={c} style={barChip}>{c}</span>
@@ -449,11 +450,11 @@ function TvShellBar({ pathname, search, now, loadErr, active, idx, n, sec, elaps
             (feedback ประชุม 02/11) — วางไว้ที่แถบนี้ที่เดียว · ออกจากระบบต้องยืนยันก่อน กันแตะโดนตอนเดินผ่าน */}
         {onToggleTheme && (
           <button type="button" onClick={onToggleTheme} title={theme === 'dark' ? tr('สลับเป็นธีมสว่าง') : tr('สลับเป็นธีมมืด')}
-            aria-label={tr('สลับธีม')} style={barBtn}>{theme === 'dark' ? '☀️' : '🌙'}</button>
+            aria-label={tr('สลับธีม')} style={barBtn}>{theme === 'dark' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>}</button>
         )}
         {onLogout && (
           <button type="button" title={tr('ออกจากระบบ (บัญชีจอนี้)')} aria-label={tr('ออกจากระบบ')} style={barBtn}
-            onClick={async () => { if (await askConfirm(tr("ออกจากระบบบัญชีจอนี้?\nจอจะกลับไปหน้าเข้าสู่ระบบ"))) onLogout(); }}>🚪</button>
+            onClick={async () => { if (await askConfirm(tr("ออกจากระบบบัญชีจอนี้?\nจอจะกลับไปหน้าเข้าสู่ระบบ"))) onLogout(); }}><Icon glyph="🚪" size="1em" /></button>
         )}
       </div>
       {active && n > 1 && (

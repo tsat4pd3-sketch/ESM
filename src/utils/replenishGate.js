@@ -31,11 +31,11 @@ import { getWorkDate, workDateOfTime } from './workDate.js';
    🔴 **ค่าที่ไม่รู้จักต้องตกเข้าฝั่งไลน์ ห้ามคืน null** — ใบเก่า/ใบจากของที่ยังไม่ apply migration
       ต้องยังอ่านออก (ป้ายผิดพอทนได้ · ใบหายจากจอทนไม่ได้) */
 export const REQ_SOURCES = {
-  line:           { label: '📦 ไลน์ขอเบิก (ถึง min)', short: 'ถึง min',  side: 'line',  who: 'คนเรียก' },
-  line_adhoc:     { label: '📦 ไลน์ขอเบิกเอง',        short: 'ขอเอง',    side: 'line',  who: 'คนขอ' },
-  store_forecast: { label: '🏬 สโตร์ส่งตามแผนผลิต',    short: 'ตามแผน',   side: 'store', who: 'ผู้เปิดใบ' },
+  line:           { label: 'ไลน์ขอเบิก (ถึง min)', short: 'ถึง min',  side: 'line',  who: 'คนเรียก' },
+  line_adhoc:     { label: 'ไลน์ขอเบิกเอง',        short: 'ขอเอง',    side: 'line',  who: 'คนขอ' },
+  store_forecast: { label: 'สโตร์ส่งตามแผนผลิต',    short: 'ตามแผน',   side: 'store', who: 'ผู้เปิดใบ' },
   // 05/11 — ระบบออกเองจากใบผลิตที่ไลน์เปิด (แตก BOM ลูกตรง เทียบ WIP หน้าไลน์ ครบ packing std) · lib/lineDemandSync.js
-  line_order:     { label: '🧾 ไลน์เปิดใบผลิต (แตก BOM)', short: 'เปิดใบผลิต', side: 'line', who: 'ผู้เปิดใบผลิต' },
+  line_order:     { label: 'ไลน์เปิดใบผลิต (แตก BOM)', short: 'เปิดใบผลิต', side: 'line', who: 'ผู้เปิดใบผลิต' },
 };
 /** meta ของที่มาใบ — ไม่รู้จัก/ว่าง = ถือเป็นใบจากไลน์ (ห้ามคืน null) */
 export const reqSourceMeta = (s) => REQ_SOURCES[String(s ?? '').trim()] || REQ_SOURCES.line;
@@ -109,7 +109,7 @@ export function checkDeliveryPoint({ request, point, points, scannedRaw }) {
   if (serving.length === 0) {
     return {
       status: 'no_point', gate: 'no_point', point: null, expected: '', actual: norm(scannedRaw), block: false,
-      message: `ตรวจจุดส่งไม่ได้ — ไลน์ ${ln || '(ไม่ระบุ)'} ยังไม่ตั้งจุดส่งงาน (ตั้งที่ ⚙️ ตั้งค่าผังไลน์ → 🎯 จุดส่งงาน)`,
+      message: `ตรวจจุดส่งไม่ได้ — ไลน์ ${ln || '(ไม่ระบุ)'} ยังไม่ตั้งจุดส่งงาน (ตั้งที่ ตั้งค่าผังไลน์ → จุดส่งงาน)`,
     };
   }
 

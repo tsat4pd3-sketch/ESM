@@ -45,6 +45,7 @@ import SearchInput from '../components/SearchInput';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 
 /* 📐 แท็บของหน้านี้ — `?tab=` (UI-CONVENTIONS §6.8: ห้ามวาดแถบแท็บเอง ใช้ PageHeader+useTabParam) */
 const MAIN_TABS = [
@@ -466,7 +467,7 @@ export default function QAInspectionSetup() {
               </div>
               {drawings.length === 0 ? (
                 <div style={{ padding: 46, textAlign: 'center', color: 'var(--muted)', fontSize: 13, border: '2px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>
-                  {tr("ยังไม่มี")} drawing — {canEdit ? tr("กด \"🎯 ตั้งค่าจุดตรวจ & Drawing\" เพื่อเพิ่มแผ่น (รูปภาพหรือ PDF ≤20MB) แล้วปักหมุด") : tr("รอ QA อัพโหลด")}
+                  {tr("ยังไม่มี")} drawing — {canEdit ? tr("กด \"ตั้งค่าจุดตรวจ & Drawing\" เพื่อเพิ่มแผ่น (รูปภาพหรือ PDF ≤20MB) แล้วปักหมุด") : tr("รอ QA อัพโหลด")}
                 </div>
               ) : (() => {
                 const frames = drawings.map(d => ({ _key: d.id, _preview: d.drawing_url, title: d.title, isPdf: /\.pdf($|\?)/i.test(d.drawing_url || '') }));
@@ -517,7 +518,7 @@ export default function QAInspectionSetup() {
                         <td style={{ ...tdSt, fontWeight: 900, whiteSpace: 'nowrap' }}>
                           <span style={{ color: it.rank ? QA_RANK[it.rank]?.color : 'var(--blue)' }}>{it.rank ? '◆' : '●'} {it.balloon_no}</span>
                           {it.pos_x == null && <span title={tr('ยังไม่วางบน drawing')} style={{ marginLeft: 4, fontSize: 11, color: 'var(--muted)' }}>∅</span>}
-                          {it.image_path && <span title={tr('มีรูปโคลสอัพของจุดนี้')} style={{ marginLeft: 4, fontSize: 11 }}>🔍</span>}
+                          {it.image_path && <span title={tr('มีรูปโคลสอัพของจุดนี้')} style={{ marginLeft: 4, fontSize: 11 }}><Icon glyph="🔍" size="1em" /></span>}
                           {it.pos_x != null && drawings.length > 1 && (
                             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 500, marginTop: 1 }}>
                               {drawings.find(d => d.id === it.drawing_id)?.title || drawings[0]?.title || '—'}
@@ -536,7 +537,7 @@ export default function QAInspectionSetup() {
                         <td style={tdSt}>{[tr(FREQ_TH[it.frequency] || it.frequency), it.sample_size != null ? `n=${it.sample_size}` : null].filter(Boolean).join(' · ') || '—'}</td>
                         {canManage && (
                           <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                            {canEdit && <button className="tbtn" title={tr('แก้ไขจุดนี้ (เปิดตั้งค่าจุดตรวจที่การ์ดของจุดนี้)')} onClick={() => setEditor({ focusItemId: it.id })} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>✏️</button>}
+                            {canEdit && <button className="tbtn" title={tr('แก้ไขจุดนี้ (เปิดตั้งค่าจุดตรวจที่การ์ดของจุดนี้)')} onClick={() => setEditor({ focusItemId: it.id })} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>}
                             {it.item_type === 'variable' && (
                               <button className="tbtn" title={tr('สร้างจุดควบคุม SPC จากจุดตรวจนี้')} onClick={() => sendToSPC(it)}
                                 style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--accent)', fontWeight: 800 }}>SPC</button>
@@ -547,7 +548,7 @@ export default function QAInspectionSetup() {
                     ))}
                     {items.length === 0 && (
                       <tr><td style={tdSt} colSpan={9}>
-                        <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่มีจุดตรวจ')}{canEdit ? tr(" — กด \"🎯 แก้ไข / เพิ่มจุดตรวจ\"") : ''}</span>
+                        <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่มีจุดตรวจ')}{canEdit ? tr(" — กด \"แก้ไข / เพิ่มจุดตรวจ\"") : ''}</span>
                       </td></tr>
                     )}
                   </tbody>
@@ -561,7 +562,7 @@ export default function QAInspectionSetup() {
 
       {/* ── Part modal ── */}
       {partModal && (
-        <Modal title={partModal.id ? `✏️ ${tr("แก้ไข")} ${partModal.part_no}` : tr("➕ เพิ่ม Part")} onClose={() => { setPartModal(null); setBomSearch(''); }}>
+        <Modal title={partModal.id ? `${tr("แก้ไข")} ${partModal.part_no}` : tr("เพิ่ม Part")} onClose={() => { setPartModal(null); setBomSearch(''); }}>
           {/* เลือกจากฐานข้อมูล BOM / Product Master → เติมฟอร์มให้ (แก้ทับได้) */}
           <div style={{ marginBottom: 14, padding: 12, borderRadius: 'var(--r-md)', background: 'var(--bg3-surf)', border: '1px dashed var(--border2)' }}>
             <Field label={tr('เลือกจากฐานข้อมูล BOM / Product Master')}>

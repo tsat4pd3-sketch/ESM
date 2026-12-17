@@ -6,6 +6,7 @@
 import { acceptImageFile } from '../../utils/acceptImageFile'
 
 import { tr } from '../../utils/i18n';
+import Icon from '../Icon';
 const smallBtn = {
   padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
   border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--muted)',
@@ -36,7 +37,7 @@ export default function PointCardShell({
               border: `1px solid ${isPinning || pinned ? 'var(--accent)' : 'var(--border2)'}`,
               background: isPinning ? 'var(--accent)' : pinned ? 'var(--accent-dim)' : 'var(--bg3)',
               color: isPinning ? 'var(--accent-ink)' : pinned ? 'var(--accent)' : 'var(--muted)',
-            }}>{isPinning ? tr('📍 แตะที่รูป…') : pinned ? tr('📍 วางแล้ว (ย้าย)') : tr('🔘 วางตำแหน่ง')}</button>
+            }}>{isPinning ? <><Icon glyph="📍" size="1em" /> {tr('แตะที่รูป…')}</> : pinned ? <><Icon glyph="📍" size="1em" /> {tr('วางแล้ว (ย้าย)')}</> : <><Icon glyph="🔘" size="1em" /> {tr('วางตำแหน่ง')}</>}</button>
           )}
           {/* ถอดหมุด — แตะหมุดบนรูป = ไปที่การ์ด (ไม่ใช่ลบ) */}
           {canPin && pinned && onUnpin && (
@@ -56,7 +57,7 @@ export default function PointCardShell({
           {closeup.preview ? (
             <>
               <img src={closeup.preview} alt="" style={{ height: 44, borderRadius: 6, border: '1px solid var(--border2)', background: 'var(--bg2-surf)' }} />
-              <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>{tr('🔍 รูปเจาะจุดนี้')}</span>
+              <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="🔍" size="1em" /> {tr('รูปเจาะจุดนี้')}</>}</span>
               <label style={{ fontSize: 11, color: 'var(--accent)', cursor: 'pointer' }}>
                 <input type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} />{tr('เปลี่ยนรูป')}
               </label>
@@ -66,7 +67,7 @@ export default function PointCardShell({
           ) : (
             <label style={{ fontSize: 11, color: 'var(--muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <input type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} />
-              {tr('📷 แนบรูปจุดนี้ (โคลสอัพ) — คนตรวจแตะหมุด 🔍 แล้วซูมดู')}
+              {<><Icon glyph="📷" size="1em" /> {tr('แนบรูปจุดนี้ (โคลสอัพ) — คนตรวจแตะหมุด แล้วซูมดู')}</>}
             </label>
           )}
         </div>

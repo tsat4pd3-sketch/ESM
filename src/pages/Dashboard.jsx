@@ -54,6 +54,7 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { getWorkDate as getWorkDateStr } from '../utils/workDate';
+import Icon from '../components/Icon';
 
 /* เกณฑ์ "อัตราการมาทำงาน" ของจอนี้ — การ์ดบนสุดกับการ์ดรายไลน์ต้องใช้ชุดเดียวกัน (2026-10-19)
    เดิมการ์ดไลน์ตัดที่ 80% และเอา 4M มาปนสีมาทำงาน ⇒ ไลน์มา 91% ขึ้น "⚠ Risk" · มา 82% ขึ้น "✓ Normal" */
@@ -136,7 +137,7 @@ function ThumbMap({ imageUrl, alt, markers }) {
                     border: '2px solid var(--red)', boxShadow: '0 0 8px var(--red)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: 13, background: 'rgba(0,0,0,0.6)',
-                  }}>⚙️</div>
+                  }}><Icon glyph="⚙️" size="1em" /></div>
                   <div style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', marginTop: 1, background: 'var(--red-line)', borderRadius: 'var(--r-xs)', padding: '0px 5px', fontSize: 11, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', maxWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(m.label)}</div>
                 </div>
               ) : (
@@ -158,7 +159,7 @@ function ThumbMap({ imageUrl, alt, markers }) {
                     <div style={{ position: 'absolute', bottom: -4, right: -6, fontSize: 11, fontWeight: 800, lineHeight: 1, background: 'rgba(0,0,0,0.85)', color: '#fff', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 'var(--r-md)', padding: '1px 4px' }}>+{m.more}</div>
                   )}
                   {m.personAlarm && (
-                    <div style={{ position: 'absolute', top: -5, right: -5, fontSize: 11, lineHeight: 1 }}>{m.personAlarm.icon}</div>
+                    <div style={{ position: 'absolute', top: -5, right: -5, fontSize: 11, lineHeight: 1 }}><Icon glyph={m.personAlarm.icon} size="1em" /></div>
                   )}
                 </div>
               )}
@@ -1027,7 +1028,7 @@ export default function Dashboard({ view = 'timeline' }) {
                 color: selectedShift === 'day' ? 'var(--amber)' : 'var(--blue)',
                 border: `1px solid ${selectedShift === 'day' ? 'var(--amber-line)' : 'var(--blue-line)'}`,
               }}>
-                {selectedShift === 'day' ? tr("☀️ กะเช้า") : tr("🌙 กะดึก")}
+                {selectedShift === 'day' ? <><Icon glyph="☀️" size="1em" /> {tr("กะเช้า")}</> : <><Icon glyph="🌙" size="1em" /> {tr("กะดึก")}</>}
                 {isToday && selectedShift === (shiftInfo.isDay ? 'day' : 'night') && tr("· กะปัจจุบัน")}
               </span>
             )}
@@ -1054,7 +1055,7 @@ export default function Dashboard({ view = 'timeline' }) {
             background: 'var(--card-surf)', border: '1px solid var(--border2)',
             padding: '8px 14px', borderRadius: 'var(--r-md)',
           }}>
-            <span style={{ fontSize: 15, color: 'var(--muted)' }}>📅</span>
+            <span style={{ fontSize: 15, color: 'var(--muted)' }}><Icon glyph="📅" size="1em" /></span>
             {/* width:'auto' กัน trap index.css input{width:100%} ใน flex row (ดู "กับดัก CSS" ใน CLAUDE.md) */}
             <input type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)}
               style={{ border: 'none', background: 'transparent', color: 'var(--accent)', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 16, outline: 'none', padding: 0, width: 'auto' }} />
@@ -1193,7 +1194,7 @@ export default function Dashboard({ view = 'timeline' }) {
                 fontSize: T(isWide ? 15 : 14, 22), fontWeight: 700, color: 'var(--muted)',
                 textTransform: 'uppercase', letterSpacing: '0.06em',
               }}>
-                <span aria-hidden="true" style={{ fontSize: T(isWide ? 17 : 15, 24), flexShrink: 0 }}>{kpi.icon}</span>
+                <span aria-hidden="true" style={{ fontSize: T(isWide ? 17 : 15, 24), flexShrink: 0 }}><Icon glyph={kpi.icon} size="1em" /></span>
                 <span style={{ minWidth: 0 }}>{tr(kpi.label)}</span>
               </div>
               <div style={{
@@ -1229,7 +1230,7 @@ export default function Dashboard({ view = 'timeline' }) {
         <motion.div {...stagger(6)} className="dt-alarm-banner"
           style={{ border: '1px solid var(--red-line)', borderRadius: 12, padding: isMobile ? '12px 14px' : '14px 18px', marginBottom: 24 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <span className="dt-alarm-icon" style={{ fontSize: T(20, 30) }}>🚨</span>
+            <span className="dt-alarm-icon" style={{ fontSize: T(20, 30) }}><Icon glyph="🚨" size="1em" /></span>
             <span style={{ fontSize: T(16, 26), fontWeight: 800, color: 'var(--red)', fontFamily: 'var(--font-display)' }}>
               {tr("เครื่องจักร")} Downtime {dtAlarmList.length} {tr("รายการ")}
             </span>
@@ -1324,7 +1325,7 @@ export default function Dashboard({ view = 'timeline' }) {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                            {line._hasChildren && <span style={{ fontSize: 17 }}>📂</span>}
+                            {line._hasChildren && <span style={{ fontSize: 17 }}><Icon glyph="📂" size="1em" /></span>}
                             <div style={{ fontSize: T(isWide ? 19 : 17, 26), fontWeight: 700, color: 'var(--text)', lineHeight: 1.25 }}>{line.name}</div>
                           </div>
                           {line.section && (
@@ -1344,7 +1345,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                 color: cardFMPending ? 'var(--red)' : 'var(--amber)',
                                 border: `1px solid ${cardFMPending ? 'var(--red-line)' : 'var(--amber-line)'}`,
                               }}>
-                              {cardFMPending ? '🚨' : '🟡'} {line.lineAlerts}
+                              {cardFMPending ? <><Icon glyph="🚨" size="1em" /></> : '🟡'} {line.lineAlerts}
                             </div>
                           )}
                           {cardDT.length > 0 && (
@@ -1430,7 +1431,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                         color: csFMPending ? 'var(--red)' : 'var(--amber)',
                                         border: `1px solid ${csFMPending ? 'var(--red-line)' : 'var(--amber-line)'}`,
                                       }}>
-                                      {csFMPending ? '🚨' : '🟡'} {cs.lineAlerts}
+                                      {csFMPending ? <><Icon glyph="🚨" size="1em" /></> : '🟡'} {cs.lineAlerts}
                                     </div>
                                   )}
                                   {csDT.length > 0 && (
@@ -1568,7 +1569,7 @@ export default function Dashboard({ view = 'timeline' }) {
                 { t: 'bad', icon: '⛔', label: tr("Downtime (แถบบนแถว)") },
               ].map(item => (
                 <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', background: toneDim(item.t), border: `1.5px solid ${toneVar(item.t)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: T(11, 16), fontWeight: 800, color: toneVar(item.t), flexShrink: 0 }}>{item.icon}</span>
+                  <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', background: toneDim(item.t), border: `1.5px solid ${toneVar(item.t)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: T(11, 16), fontWeight: 800, color: toneVar(item.t), flexShrink: 0 }}><Icon glyph={item.icon} size="1em" /></span>
                   <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr(item.label)}</span>
                 </div>
               ))}
@@ -1723,7 +1724,7 @@ export default function Dashboard({ view = 'timeline' }) {
                               background: anyOpen ? 'var(--green-dim)' : 'var(--bg3)',
                               color: anyOpen ? 'var(--green)' : 'var(--muted)' }}>
                               {multi && <span style={{ fontWeight: 800 }}>{ln} · </span>}
-                              {list.map(s => `${s.shift === 'day' ? '☀️' : '🌙'}${s.status === 'open' ? '●' : '✓'}`).join(' ')}
+                              {list.map(s => `${s.shift === 'day' ? '' : ''}${s.status === 'open' ? '●' : '✓'}`).join(' ')}
                               {anyOpen ? ' Live' : tr(" ปิดแล้ว")}
                             </span>
                           );
@@ -1866,7 +1867,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                       + ไปทับใบงานที่คร่อมช่วงพัก) — แถบลายเฉียงยังบอกว่าเป็นช่วงพัก ชี้เมาส์เห็นชื่อ */}
                                   {tlW > 0 && widthPct * tlW / 100 >= 52 && (
                                     <span style={{ fontSize: T(11, 17), fontWeight: 700, color: 'var(--muted)', whiteSpace: 'nowrap', marginBottom: 1 }}>
-                                      {brkName}{band.lineRuleMin !== null ? ' 🏭' : ''}
+                                      {brkName}{band.lineRuleMin !== null ? <><Icon glyph="🏭" size="1em" /></> : ''}
                                     </span>
                                   )}
                                 </div>
@@ -1902,7 +1903,7 @@ export default function Dashboard({ view = 'timeline' }) {
                           if (leftPct >= 100) return null;
                           const statusTone  = o.isDone ? 'good' : isDelayed ? 'bad' : o.isCarry ? 'warn' : 'info';   // เสร็จช้า = เขียว + ป้าย (พาเลต 5 สี)
                           const statusColor = toneVar(statusTone);
-                          const icon = o.isDone ? (isLateDone ? '✓!' : '✓') : isDelayed ? '!' : o.isCarry ? '↷' : o.is_manual ? '✍️' : '▶';
+                          const icon = o.isDone ? (isLateDone ? '✓!' : '✓') : isDelayed ? '!' : o.isCarry ? '↷' : o.is_manual ? '' : '▶';
                           const doneQty  = o.isDone ? (o.qty_ok ?? o.qty ?? 0) : (o.qty_actual ?? 0);
                           // fill ต่อเนื่องตามแกนเวลาทั้งใบ — ใบที่คร่อม 2 กะถูกตัดเป็น 2 ท่อน ถ้าคิด % แยกต่อท่อน
                           // จะเห็น "กะดึกเข้มทั้งที่กะเช้ายังไม่เต็ม" (เคยพัง user ทัก 2026-07-13): ท่อนเช้าต้องเต็มก่อน แล้วค่อยไหลเข้าท่อนดึก
@@ -1952,7 +1953,7 @@ export default function Dashboard({ view = 'timeline' }) {
                               <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 3px', overflow: 'hidden' }}>
                                 {/* fill เข้มของใบ manual ทำสีเดิมจม — เกินครึ่งสลับตัวหนังสือเป็นขาว */}
                                 <div style={{ fontSize: T(11, 16), fontWeight: 800, color: o.is_manual && !o.isDone && pctBlock >= 45 ? '#fff' : statusColor, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {icon} {o.prod_no || (oi + 1)}
+                                  <Icon glyph={icon} size="1em" /> {o.prod_no || (oi + 1)}
                                 </div>
                                 <div style={{ fontSize: T(11, 16), color: o.is_manual && !o.isDone && pctBlock >= 45 ? 'rgba(255,255,255,0.85)' : 'var(--muted)', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                   {/* ใบ manual ที่ยังเปิด: โชว์ยอดสะสม/เป้า (พนักงานอัพเดททุกเบรค) — ใบสแกน/ปิดแล้ว: จำนวนตามเดิม */}
@@ -2043,7 +2044,7 @@ export default function Dashboard({ view = 'timeline' }) {
                           });
                           const grossQty = Object.values(demandByMat).reduce((a, q) => a + q, 0);
                           if (ediQty <= 0 && stockUsed > 0) {
-                            chips.push({ color: 'var(--green)', text: `🌙📡 EDI ${tr("ส่งพรุ่งนี้")} ${grossQty.toLocaleString()} ${tr("ชิ้น — stock พร้อมส่งครอบทั้งหมด ไม่ต้องผลิตเพิ่มคืนนี้")}` });
+                            chips.push({ color: 'var(--green)', text: `EDI ${tr("ส่งพรุ่งนี้")} ${grossQty.toLocaleString()} ${tr("ชิ้น — stock พร้อมส่งครอบทั้งหมด ไม่ต้องผลิตเพิ่มคืนนี้")}` });
                           }
                           if (ediQty > 0) {
                             const NIGHT_OT_IN2 = gridStartMs + 12 * 3600000, NIGHT_REG_IN2 = gridStartMs + 14.5 * 3600000;
@@ -2054,18 +2055,18 @@ export default function Dashboard({ view = 'timeline' }) {
                             const finishFrom2 = (startMs, workMs) =>
                               stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(lineName));
                             if (w <= 0) {
-                              chips.push({ color: 'var(--muted)', text: `🌙📡 EDI: ${tr("งานส่งพรุ่งนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น แต่ไม่มี cycle time — คาดการณ์ไม่ได้")}${stockNote}` });
+                              chips.push({ color: 'var(--muted)', text: `EDI: ${tr("งานส่งพรุ่งนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น แต่ไม่มี cycle time — คาดการณ์ไม่ได้")}${stockNote}` });
                             } else {
                               const nf = finishFrom2(Math.max(NIGHT_REG_IN2, nowMs), w);
                               const tail = noCtQty > 0 ? ` (+${noCtQty.toLocaleString()} ${tr("ชิ้นไม่มี")} CT)` : '';
                               if (nf <= gridEndMs) {
-                                chips.push({ color: 'var(--green)', text: `🌙📡 EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เข้าปกติ 22:30 ทัน คาดเสร็จ")} ~${fmtMs(nf)}${tail}` });
+                                chips.push({ color: 'var(--green)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เข้าปกติ 22:30 ทัน คาดเสร็จ")} ~${fmtMs(nf)}${tail}` });
                               } else {
                                 const of2 = finishFrom2(Math.max(NIGHT_OT_IN2, nowMs), w);
                                 if (of2 <= gridEndMs) {
-                                  chips.push({ color: 'var(--amber)', text: `🌙📡 EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ⏰ ${tr("ควรเรียกเข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)} · ${tr("ถ้าเข้า 22:30 จบ")} ~${fmtMs(nf)})${tail}` });
+                                  chips.push({ color: 'var(--amber)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("ควรเรียกเข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)} · ${tr("ถ้าเข้า 22:30 จบ")} ~${fmtMs(nf)})${tail}` });
                                 } else {
-                                  chips.push({ color: 'var(--red)', text: `🌙📡 EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เกินกำลังแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)}) ${tr("วางแผนล่วงหน้า")}${tail}` });
+                                  chips.push({ color: 'var(--red)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เกินกำลังแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)}) ${tr("วางแผนล่วงหน้า")}${tail}` });
                                 }
                               }
                             }
@@ -2073,7 +2074,7 @@ export default function Dashboard({ view = 'timeline' }) {
                           return;
                         }
                         if (!remainCards) return;
-                        const sLabel = shift === 'day' ? '☀️' : '🌙';
+                        const sLabel = shift === 'day' ? '' : '';
                         if (isHistorical) {
                           chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("งานไม่จบในกะ")} ${remainCards} ${tr("ใบ")} (~${remainQty.toLocaleString()} ${tr("ชิ้น")})` });
                           return;
@@ -2089,7 +2090,7 @@ export default function Dashboard({ view = 'timeline' }) {
                           if (projEndMs <= DAY_REG_END) {
                             chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบในเวลาปกติ (ก่อน 17:30) ไม่ต้องเปิด")} OT` });
                           } else if (projEndMs <= DAY_OT_END) {
-                            chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ⏰ ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
+                            chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
                           } else {
                             chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกินกรอบ OT (20:00) ควรวางแผนยกยอด/เพิ่มกำลังผลิต")}` });
                           }
@@ -2104,9 +2105,9 @@ export default function Dashboard({ view = 'timeline' }) {
                           } else {
                             const otFinish = finishFrom(Math.max(NIGHT_OT_IN, nowMs), workMs);
                             if (otFinish <= FRAME_END) {
-                              chips.push({ color: 'var(--amber)', text: `${sLabel} ⏰ ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
+                              chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
                             } else {
-                              chips.push({ color: 'var(--red)', text: `${sLabel} 🚨 ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
+                              chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
                             }
                           }
                           return;
@@ -2153,7 +2154,7 @@ export default function Dashboard({ view = 'timeline' }) {
                             const t = new Date(nowMs);
                             return (
                               <div className="now-chip" style={{ left: `calc(${LEFT_W}px + (100% - ${LEFT_W}px) * ${(nowMs - curHalf.startMs) / (12 * 3600000)})` }}>
-                                {curHalf.key === 'am' ? '☀️' : '🌙'} {String(t.getHours()).padStart(2, '0')}:{String(t.getMinutes()).padStart(2, '0')}
+                                {curHalf.key === 'am' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>} {String(t.getHours()).padStart(2, '0')}:{String(t.getMinutes()).padStart(2, '0')}
                               </div>
                             );
                           })()}
@@ -2190,7 +2191,7 @@ export default function Dashboard({ view = 'timeline' }) {
                               color: 'var(--muted)', background: 'var(--bg2)', borderBottom: '1px solid var(--border)',
                             }}>
                             <span style={{ fontWeight: 800, color: 'var(--text2)' }}>{showManualRows ? '▼' : '▶'}</span>
-                            <span>{tr('✍️ ใบเปิดเอง (ไม่มีบัตรคัมบังให้สแกน) ·')} {manualRows.length} {tr('พาร์ท')}</span>
+                            <span>{<><Icon glyph="✍️" size="1em" /> {tr('ใบเปิดเอง (ไม่มีบัตรคัมบังให้สแกน) ·')}</>} {manualRows.length} {tr('พาร์ท')}</span>
                             <span style={{ marginLeft: 'auto', fontWeight: 700, color: 'var(--accent)' }}>
                               {showManualRows ? tr("ยุบเก็บ (ทั้งบอร์ด)") : tr("กางดู (ทั้งบอร์ด)")}
                             </span>
@@ -2254,7 +2255,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                 {HALVES.map(half => (
                                   <div key={half.key} style={{ height: T(36, 48), display: 'flex', position: 'relative', borderTop: half.key === 'pm' ? '1px dashed var(--border)' : 'none' }}>
                                     {renderTimeline(row.cards, half, `${half.key}-${ri}`, row.line || lineName)}
-                                    <span style={{ position: 'absolute', left: 3, bottom: 1, fontSize: T(11, 17), opacity: 0.55, zIndex: 2, pointerEvents: 'none' }}>{half.key === 'am' ? '☀️' : '🌙'}</span>
+                                    <span style={{ position: 'absolute', left: 3, bottom: 1, fontSize: T(11, 17), opacity: 0.55, zIndex: 2, pointerEvents: 'none' }}>{half.key === 'am' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>}</span>
                                   </div>
                                 ))}
                               </div>
@@ -2304,7 +2305,7 @@ export default function Dashboard({ view = 'timeline' }) {
                         <div key={s.id} style={{ minWidth: 180 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
                             <div style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
-                              <span style={{ fontSize: T(12, 18), color: 'var(--muted)' }}>{s.shift === 'day' ? tr('☀️ กะเช้า') : tr('🌙 กะดึก')}</span>
+                              <span style={{ fontSize: T(12, 18), color: 'var(--muted)' }}>{s.shift === 'day' ? <><Icon glyph="☀️" size="1em" /> {tr('กะเช้า')}</> : <><Icon glyph="🌙" size="1em" /> {tr('กะดึก')}</>}</span>
                               <span style={{ fontSize: T(20, 30), fontWeight: 900, color: barColor, lineHeight: 1 }}>{s.actual}</span>
                               <span style={{ fontSize: T(13, 19), color: 'var(--muted)' }}>/ {s.demand} {tr('ชิ้น')}</span>
                               <span style={{ fontSize: T(12, 18), color: 'var(--muted)' }}>{doneCount}/{s.orders.length} {tr('ใบ')}</span>
@@ -2478,7 +2479,7 @@ export default function Dashboard({ view = 'timeline' }) {
                         border: `1px solid ${meta.bg}`,
                         display: 'flex', gap: 10, alignItems: 'flex-start',
                       }}>
-                        <div style={{ fontSize: T(18, 26), flexShrink: 0, marginTop: 1 }}>{meta.icon}</div>
+                        <div style={{ fontSize: T(18, 26), flexShrink: 0, marginTop: 1 }}><Icon glyph={meta.icon} size="1em" /></div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
                             <span style={{ fontSize: T(13, 20), fontWeight: 700, color: meta.color }}>{log.category}</span>
@@ -2511,7 +2512,7 @@ export default function Dashboard({ view = 'timeline' }) {
       {andonLine && (() => {
         const dts = andonLine.names.flatMap(n => dtAlarmByLine[n] || []);
         const fms = fourMLogs.filter(f => andonLine.names.includes(f.line_name));
-        const CAT_ICON = { Man: '👤', Machine: '⚙️', Material: '📦', Method: '📋' };
+        const CAT_ICON = { Man: '', Machine: '', Material: '', Method: '' };
         const fmtTime = (ts) => ts ? new Date(ts).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : '—';
         // ── ระดับไฟ Andon: แดง = เครื่องหยุดค้างอยู่ · เหลือง = มีรายการรอดำเนินการ · เขียว = อนุมัติครบ/ปกติ ──
         const hasOngoingDT = dts.some(d => !d.ended_at && d.duration_min == null);
@@ -2533,7 +2534,7 @@ export default function Dashboard({ view = 'timeline' }) {
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span className={level === 'red' ? 'dt-alarm-icon' : undefined} style={{ fontSize: 26 }}>{LV.icon}</span>
+                  <span className={level === 'red' ? 'dt-alarm-icon' : undefined} style={{ fontSize: 26 }}><Icon glyph={LV.icon} size="1em" /></span>
                   <div>
                     <div style={{ fontSize: 19, fontWeight: 900, color: LV.color, fontFamily: 'var(--font-display)', letterSpacing: '0.04em' }}>{tr(LV.label)}</div>
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{andonLine.title}</div>
@@ -2620,7 +2621,7 @@ export default function Dashboard({ view = 'timeline' }) {
                       {tr("คุณภาพ (Quality) · ของเสียวันนี้")} {q.ng.toLocaleString()} {tr("ชิ้น")}
                     </div>
                     {types.length === 0 ? (
-                      <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 6 }}>{tr('ไม่มีของเสียวันนี้ 👍')}</div>
+                      <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 6 }}>{tr('ไม่มีของเสียวันนี้')}</div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         {types.map(t => (
@@ -2653,7 +2654,7 @@ export default function Dashboard({ view = 'timeline' }) {
                       background: 'var(--bg3-surf)', border: '1px solid var(--border2)',
                       borderLeft: `3px solid ${f.status === 'approved' ? 'var(--green)' : f.status === 'rejected' ? 'var(--red)' : 'var(--amber)'}`,
                     }}>
-                      <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{CAT_ICON[f.category] || '🔧'} {f.category}</span>
+                      <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{CAT_ICON[f.category] || <><Icon glyph="🔧" size="1em" /></>} {f.category}</span>
                       <span style={{ fontSize: 13, color: 'var(--text2)' }}>{f.line_name}</span>
                       <span style={{ fontSize: 12, color: 'var(--muted)' }}>{fmtTime(f.created_at)}</span>
                       <span style={{
@@ -2661,7 +2662,7 @@ export default function Dashboard({ view = 'timeline' }) {
                         background: f.status === 'approved' ? 'var(--green-dim)' : f.status === 'rejected' ? 'var(--red-dim)' : 'var(--amber-dim)',
                         color: f.status === 'approved' ? 'var(--green)' : f.status === 'rejected' ? 'var(--red)' : 'var(--amber)',
                       }}>
-                        {f.status === 'approved' ? tr("✓ อนุมัติแล้ว") : f.status === 'rejected' ? tr("✕ ปฏิเสธ") : f.status === 'pending_qa' ? tr("🔍 รอ QA") : f.status === 'pending_doc' ? tr("📎 รอแนบเอกสาร") : tr("⏳ รออนุมัติ")}
+                        {f.status === 'approved' ? tr("✓ อนุมัติแล้ว") : f.status === 'rejected' ? tr("✕ ปฏิเสธ") : f.status === 'pending_qa' ? <><Icon glyph="🔍" size="1em" /> {tr("รอ QA")}</> : f.status === 'pending_doc' ? <><Icon glyph="📎" size="1em" /> {tr("รอแนบเอกสาร")}</> : tr("⏳ รออนุมัติ")}
                       </span>
                       {f.description && <span style={{ fontSize: 13, color: 'var(--text)', width: '100%' }}>{f.description}</span>}
                     </div>
@@ -2848,7 +2849,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                 background: pAlarm.kind === 'red' ? 'var(--red-line)' : 'var(--amber-line)',
                                 padding: '1px 6px', borderRadius: 'var(--r-xs)', marginTop: 2,
                               }}>
-                                {pAlarm.icon} {pAlarm.kind === 'red' ? tr("PPE ไม่ครบ") : tr("รอ 4M")}
+                                <Icon glyph={pAlarm.icon} size="1em" /> {pAlarm.kind === 'red' ? tr("PPE ไม่ครบ") : tr("รอ 4M")}
                               </div>
                             )}
                             </div>
@@ -2884,7 +2885,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                 backgroundColor: 'var(--red-line)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 fontSize: Math.max(13, Math.round(MKS * 0.44)), lineHeight: 1,
-                              }}>🚨</div>
+                              }}><Icon glyph="🚨" size="1em" /></div>
                               <div style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, marginTop: 2 }}>
                               <div style={{
                                 background: 'rgba(0,0,0,0.8)', borderRadius: 'var(--r-xs)', padding: '1px 6px',

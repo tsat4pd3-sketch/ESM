@@ -10,6 +10,7 @@ import { statusOf, toneVar, toneDim, toneLine } from '../utils/statusTone';
 import { liveOeeByLine, sortLiveOee, LIVE_OEE_REASON } from '../lib/liveLineOee';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* ═══ 🟢 OEE สดรายไลน์ — แถบในจอ Andon ฝ่ายผลิต (`/tv?dept=production` · 2026-11-11 · คำสั่ง user) ═══
    ตอบ "ตอนนี้ไลน์ไหนเดินได้แค่ไหน" — เฉพาะกะที่ **ยังเปิด** ของวันงานนี้ (กะปิดแล้วดูที่ /line-oee · /oee-analytics)
    · สูตร = `computeLiveOee` ตัวเดียวกับผังรวม/Line OEE/OEE Analytics (ผ่าน `lib/liveLineOee.js`) — ห้ามคิดเอง
@@ -103,7 +104,7 @@ export default function LiveOeeStrip({ workDate, scopeNames = null, onOpenLine }
                 style={{ cursor: onOpenLine ? 'pointer' : 'default', minWidth: 130, flex: '0 1 auto', background: 'var(--bg2-surf)',
                   border: `1px solid ${r.oee == null ? 'var(--border)' : toneLine(st)}`, borderRadius: 9, padding: '7px 11px' }}>
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>
-                  {r.line}{r.shift === 'night' ? ' 🌙' : ''}
+                  {r.line}{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : ''}
                 </div>
                 {r.oee != null ? (
                   <>

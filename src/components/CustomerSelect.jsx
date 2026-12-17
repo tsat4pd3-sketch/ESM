@@ -34,7 +34,7 @@ export default function CustomerSelect({
         badge: c.is_active === false ? '⏸' : (c.n ? `${c.n} ${tr("สินค้า")}` : (c.history ? '⚠ นอกทะเบียน' : null)),
         badgeColor: c.history ? 'var(--accent2)' : undefined,
         sub: c.note || ((c.aliases || []).length ? `${tr("สะกดอื่น")}: ${c.aliases.join(', ')}` : ''),
-        keywords: `${k} ${(c.aliases || []).join(' ')}`, group: c.history ? '📜 เคยบันทึกไว้ (ไม่มีในทะเบียน)' : undefined,
+        keywords: `${k} ${(c.aliases || []).join(' ')}`, group: c.history ? 'เคยบันทึกไว้ (ไม่มีในทะเบียน)' : undefined,
       });
     }
     return out;

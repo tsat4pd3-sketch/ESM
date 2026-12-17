@@ -1,10 +1,12 @@
-import { useState, useEffect, useMemo, useContext, Fragment } from 'react';
+import { useState, useEffect, useMemo, useContext, useRef, Fragment } from 'react';
 import { MoreMark } from '../components/InfoMore';
 import { LOGISTIC_GROUPS } from '../utils/logisticSide';
 import { supabase } from '../supabaseClient';
-import { loadPermissions, canSeeded } from '../utils/permissions';
+import { loadPermissions, canSeeded, RP_CONFLICT } from '../utils/permissions';
 import { UserContext } from '../App';
-import { checkWrite } from '../utils/dbWrite';
+import { checkWrite, checkWriteRows } from '../utils/dbWrite';
+import { IS_GROUP } from '../appPlatform';
+import { resolveSiteRows } from '../utils/sitePerms';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { toast } from '../components/Toast';
 import { PERMISSION_COLUMN_ROLES } from '../utils/roleMeta';
@@ -21,6 +23,7 @@ import { NAV_GROUP_ORDER } from '../App';
 import { tr } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from '../components/Icon';
 
 // ชื่อ/สีชุดสิทธิ์อ่านจาก src/utils/roleMeta.js ที่เดียว (ห้ามนิยามซ้ำในหน้า)
 // PERMISSION_COLUMN_ROLES = base roles + คอลัมน์ 🛡️ แอดมินหน่วยงาน (bucket ของ flag is_dept_admin)
@@ -42,9 +45,9 @@ const PAGE_GROUPS = [
     group: 'ภาพรวม',
     pages: [
       { key: 'page:/',            label: 'หน้าหลัก' },
-      { key: 'page:/dept-dashboard', label: 'งานค้างของส่วนงาน (แท็บ 📌 ใน OBEYA)' },
+      { key: 'page:/dept-dashboard', label: 'งานค้างของส่วนงาน (แท็บ ใน OBEYA)' },
       { key: 'page:/factory-map', label: 'ผังรวมโรงงาน' },
-      { key: 'page:/remote',      label: 'รีโมทจอ (ไม่อยู่ในเมนูหมวด — เข้าจากแผงโปรไฟล์ 👤)' },
+      { key: 'page:/remote',      label: 'รีโมทจอ (ไม่อยู่ในเมนูหมวด — เข้าจากแผงโปรไฟล์)' },
       { key: 'page:/program-update', label: 'อัพเดทโปรแกรม (อ่านอย่างเดียว — รายการสิ่งที่เพิ่ม/แก้)' },
     ],
   },
@@ -92,7 +95,7 @@ const PAGE_GROUPS = [
   {
     group: 'พนักงาน & ทักษะ',
     pages: [
-      { key: 'page:/register',      label: 'เพิ่มพนักงาน (แท็บ ➕ ใน ฐานข้อมูลพนักงาน — ต้องมี employees:register ด้วยจึงเห็นแท็บ)' },
+      { key: 'page:/register',      label: 'เพิ่มพนักงาน (แท็บ ใน ฐานข้อมูลพนักงาน — ต้องมี employees:register ด้วยจึงเห็นแท็บ)' },
       { key: 'page:/operator',      label: 'ฐานข้อมูลพนักงาน' },
       { key: 'page:/ojt-training',  label: 'อบรมสอนงาน OJT' },
       { key: 'page:/skills-report', label: 'Skill Matrix & ค่าฝีมือ' },
@@ -193,6 +196,7 @@ const PAGE_GROUPS = [
       { key: 'page:/qr-labels',         label: 'พิมพ์ป้าย QR อุปกรณ์' },
       { key: 'page:/audit-log',        label: 'ประวัติการแก้ไขข้อมูล (Audit Log)' },
       { key: 'page:/schema',           label: 'โครงสร้างฐานข้อมูล — ตาราง/คีย์/ความสัมพันธ์ (อ่านอย่างเดียว ไม่เห็นข้อมูลในตาราง)' },
+      { key: 'page:/ai-assist',        label: 'ผู้ช่วย AI (ต้นแบบ) — แปลคำที่ขาด EN · ชี้ป้ายทะเบียนที่อาจซ้ำ (ปุ่ม AI ต้องมี ai:assist ด้วย)' },
       { key: 'page:/storage-maintenance', label: 'ดูแลพื้นที่จัดเก็บ / ค่าเน็ต — บีบรูปที่อัปไว้แล้ว' },
     ],
   },
@@ -200,6 +204,8 @@ const PAGE_GROUPS = [
     group: 'ผู้บริหาร & เดโม',
     pages: [
       { key: 'page:/flow-tower', label: 'สายธารความต้องการ (Flow Tower)' },
+      /* 🧭 /esm-overview piggyback สิทธิ์ 2 หน้าด้านล่าง (permissions.js) — ติ๊กแถวนี้ = เปิดเฉพาะแท็บ ① ESM คืออะไร + ④ ทัวร์ (แท็บ ② ③ ยังตามสิทธิ์หน้าเดิม) */
+      { key: 'page:/esm-overview', label: 'ESM Overview — หน้าหลักนำเสนอ (แท็บ ② ③ ตามสิทธิ์ 2 แถวล่าง)' },
       { key: 'page:/group-overview', label: 'ภาพรวมกลุ่มโรงงาน (Mockup)' },
       { key: 'page:/live-benefits', label: 'ประโยชน์จาก ESM (Live) — กระดาษที่ทดแทน + เวลาที่ลด' },
       { key: 'page:/adoption-outlook', label: 'ภาพเมื่อข้อมูลเชื่อมกัน' },
@@ -229,17 +235,48 @@ export default function PermissionsManagement() {
   const [hideUnused, setHideUnused] = useState(true); // ซ่อนคอลัมน์ role ที่ไม่มีบัญชีจริง
   const [accounts, setAccounts] = useState(null);   // { [role]: จำนวนบัญชี } · null = ยังไม่รู้ (ห้ามโชว์ 0)
   const [loadErr, setLoadErr] = useState(null);   // โหลดสิทธิ์ไม่ครบ = ห้ามโชว์ตาราง (ติ๊กทับค่าจริงได้)
+  /* 🏛️ ระบบกรุ๊ป (INET · ขั้น E2) — "ตั้งให้: แม่แบบกรุ๊ป / ไซต์ X" · ระบบเดิม (`IS_GROUP` = false) ไม่มีชั้นนี้ site = null ตลอด
+     sites = ไซต์ที่คนเปิดจอดูแล (super = ทุกไซต์) จาก RPC ผู้ดูแลของขั้น E1 · ตัวตัดสินจริง = RLS ของ role_permissions */
+  const [site, setSite] = useState(null);
+  const [sites, setSites] = useState([]);
+  const [siteReady, setSiteReady] = useState(!IS_GROUP);
+  const [siteErr, setSiteErr] = useState(null);
+  const [overridden, setOverridden] = useState(() => new Set());   // `${role}:${key}` ที่ไซต์ทับไว้
+  const [base, setBase] = useState(() => new Map());               // ค่าแม่แบบ (ไว้คืนค่า)
+  const reqRef = useRef(0);   // กันผลโหลดเก่า (สลับไซต์เร็ว) ทับผลใหม่
+
+  useEffect(() => {
+    if (!IS_GROUP) return undefined;
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase.rpc('grp_admin_overview');
+      if (!alive) return;
+      if (error) { setSiteErr(error.message); setSiteReady(true); return; }
+      const list = Array.isArray(data?.sites) ? data.sites : [];
+      setSites(list);
+      // super user ตั้งแม่แบบเป็นหลัก · admin ไซต์ = ไซต์แรกของตัวเอง (แม่แบบแก้ไม่ได้อยู่แล้ว)
+      if (!data?.me?.su && list.length) setSite(list[0].id);
+      setSiteReady(true);
+    })();
+    return () => { alive = false; };
+  }, []);
 
   const load = async () => {
+    const my = ++reqRef.current;
     setLoading(true);
     // ⚠️ role_permissions โต >1000 แถวแล้ว — Supabase ตัดที่ 1000/query ต้องดึงแบบแบ่งหน้า
     // (เดิมดึงรอบเดียว แถวที่ seed ทีหลัง เช่น bucket dept_admin แสดงเป็น "ไม่ติ๊ก" ทั้งที่ DB เป็น true)
     const fetchAllPerms = async () => {
       const PAGE = 1000; const out = [];
       for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase.from('role_permissions')
-          // ⚠️ .range() ต้องมี .order() ครบคีย์ unique เสมอ ไม่งั้นแถวหลุดระหว่างหน้า (ดู utils/permissions.js)
-          .select('role, permission_key, allowed').order('role').order('permission_key').range(from, from + PAGE - 1);
+        // ⚠️ .range() ต้องมี .order() ครบคีย์ unique เสมอ ไม่งั้นแถวหลุดระหว่างหน้า (ดู utils/permissions.js)
+        //    ระบบกรุ๊ป: unique = (ไซต์, role, คีย์) ⇒ เรียงไซต์ด้วย · ขอเฉพาะแม่แบบ + ไซต์ที่เลือก
+        let qy = supabase.from('role_permissions')
+          .select(IS_GROUP ? 'role, permission_key, allowed, scope_node_id' : 'role, permission_key, allowed');
+        if (IS_GROUP) qy = site ? qy.or(`scope_node_id.is.null,scope_node_id.eq.${site}`) : qy.is('scope_node_id', null);
+        qy = qy.order('role').order('permission_key');
+        if (IS_GROUP) qy = qy.order('scope_node_id', { nullsFirst: true });
+        const { data, error } = await qy.range(from, from + PAGE - 1);
         /* 🔴 หน้าไหนล้ม = ทั้งตารางเชื่อไม่ได้ (QC 05/10) — เดิม break เงียบ ⇒ แถวที่เหลือขึ้น "ไม่ติ๊ก"
            แล้วคนกดติ๊กใหม่ = เขียนทับค่าจริงใน DB · โยนออกไปให้ load() แสดง error แทนตารางครึ่งเดียว */
         if (error) throw error;
@@ -258,12 +295,19 @@ export default function PermissionsManagement() {
       if (c.error) throw c.error;
       perms = p; cat = c.data;
     } catch (e) {
+      if (my !== reqRef.current) return;
       setLoadErr(e?.message || String(e));
       setLoading(false);
       return;
     }
+    if (my !== reqRef.current) return;   // ผู้ใช้สลับไซต์ระหว่างโหลด — ผลนี้เก่าแล้ว
     setLoadErr(null);
-    setRows(perms || []);
+    if (IS_GROUP) {
+      const r = resolveSiteRows(perms || [], site);
+      setRows(r.rows); setOverridden(r.overridden); setBase(r.base);
+    } else {
+      setRows(perms || []);
+    }
     setCatalog(cat || []);
     setLoading(false);
     /* จำนวนบัญชีจริงต่อ role — บอกว่าคอลัมน์ไหน "มีคนใช้อยู่จริง"
@@ -275,7 +319,12 @@ export default function PermissionsManagement() {
       setAccounts(n);
     }
   };
-  useEffect(() => { load(); }, []);
+  // ระบบเดิม: siteReady = true ตั้งแต่แรก + site = null ตลอด ⇒ โหลดครั้งเดียวตอนเปิดจอเหมือนเดิม
+  useEffect(() => { if (siteReady) load(); }, [site, siteReady]);
+  /* ใครแก้ช่องได้ — ระบบเดิม = canManage เป๊ะ · ระบบกรุ๊ปโหมดไซต์ = ดูแลไซต์นั้น (DB ตัดสินซ้ำด้วย grp.can_admin)
+     โหมดแม่แบบในระบบกรุ๊ป ยังเป็น canManage (DB เพิ่มด่าน super user · ไม่ผ่าน = 0 แถว → toast) */
+  const siteMode = IS_GROUP && !!site;
+  const canEdit = siteMode ? sites.some(x => x.id === site) : canManage;
 
   const map = useMemo(() => {
     const m = {};
@@ -305,7 +354,8 @@ export default function PermissionsManagement() {
     /* 🔴 ด่านของ "คนที่เปิดจอนี้" (QC audit 2026-10-06) — เดิมหน้านี้ไม่เช็คสิทธิ์ผู้ดูเลย
        (`role` ในพารามิเตอร์คือ role ของ**คอลัมน์** ไม่ใช่ของผู้ใช้) ⇒ ใครที่ถือ `page:/permissions`
        ได้ matrix ที่ติ๊กได้ทุกช่อง · `canSeeded` = deploy-safe (ยังไม่ apply migration ⇒ admin เท่านั้น) */
-    if (!canManage) { toast.error(tr("ไม่มีสิทธิ์แก้ตารางสิทธิ์ (ต้องมี permissions:manage)")); return; }
+    if (!canEdit) { toast.error(tr("ไม่มีสิทธิ์แก้ตารางสิทธิ์ (ต้องมี permissions:manage)")); return; }
+    const writeSite = siteMode ? site : null;   // ตรึงไซต์ ณ ตอนกด (กันสลับไซต์ระหว่างรอ)
     // ยืนยันเฉพาะตอน "ปิดสิทธิ์" (current=true→false) — มีผลทุกเครื่องทันที กันแตะ matrix พลาด
     // (เปิดสิทธิ์ = additive ไม่ต้องถาม ให้แก้ matrix ลื่น)
     if (current && !await askConfirm(`${tr("ปิดสิทธิ์")} "${permissionKey}" ${tr("ของ")} role "${role}" ?\n\n${tr("มีผลทุกเครื่องทันที — ผู้ใช้ role นี้จะเข้า/ทำสิ่งนี้ไม่ได้")}`)) return;
@@ -328,7 +378,8 @@ export default function PermissionsManagement() {
        แต่ฐานไม่เปลี่ยน และไม่มี toast แดง = **จอโกหกเรื่อง "ใครมีสิทธิ์อะไร"**
        ซึ่งเป็นข้อมูลที่ทุกจอในระบบพึ่ง ⇒ 0 แถว ต้องคืนช่องติ๊กกลับ + บอกเหตุผล */
     const res = await supabase.from('role_permissions')
-      .upsert({ role, permission_key: permissionKey, allowed: nextVal }, { onConflict: 'role,permission_key' })
+      .upsert({ role, permission_key: permissionKey, allowed: nextVal, ...(writeSite ? { scope_node_id: writeSite } : {}) },
+        { onConflict: RP_CONFLICT })
       .select('role');
     setSaving(prev => { const n = { ...prev }; delete n[cellId]; return n; });
     const revert = () => setRows(prev => existed
@@ -340,8 +391,41 @@ export default function PermissionsManagement() {
       revert();
       return;
     }
+    if (writeSite) setOverridden(prev => new Set(prev).add(cellId));
     await loadPermissions(true); // รีเฟรช cache ของเซสชันนี้ (เซสชันอื่น sync ผ่าน realtime ใน App.jsx)
   };
+
+  /* 🏛️ ระบบกรุ๊ป: ลบแถวที่ไซต์ทับ = กลับไปใช้ค่าแม่แบบ · นับแถว (RLS ปฏิเสธ DELETE = 0 แถวเงียบ) */
+  const resetToTemplate = async (permissionKey, role) => {
+    if (!siteMode || !canEdit) return;
+    const writeSite = site;
+    const cellId = `${role}:${permissionKey}`;
+    setSaving(prev => ({ ...prev, [cellId]: true }));
+    const res = await supabase.from('role_permissions').delete()
+      .eq('scope_node_id', writeSite).eq('role', role).eq('permission_key', permissionKey).select('id');
+    setSaving(prev => { const n = { ...prev }; delete n[cellId]; return n; });
+    if (!checkWriteRows(res, tr('คืนตามแม่แบบ'))) return;
+    const tv = base.get(cellId);
+    setRows(prev => tv === undefined
+      ? prev.filter(r => !(r.role === role && r.permission_key === permissionKey))
+      : prev.map(r => (r.role === role && r.permission_key === permissionKey) ? { ...r, allowed: tv } : r));
+    setOverridden(prev => { const n = new Set(prev); n.delete(cellId); return n; });
+    await loadPermissions(true);
+  };
+  const siteLabelOf = (id) => sites.find(x => x.id === id)?.name || tr('ไซต์');
+  /* ป้าย/ปุ่มของช่องในโหมดไซต์ — ทับไว้ = ปุ่ม ↺ คืนตามแม่แบบ · ตามแม่แบบ = จาง (ระบบเดิมไม่วาดอะไรเพิ่ม) */
+  const siteMark = (permissionKey, role) => {
+    if (!siteMode || role === 'admin') return null;
+    if (!overridden.has(`${role}:${permissionKey}`)) return null;
+    return (
+      <button type="button" className="tbtn" disabled={!canEdit || !!saving[`${role}:${permissionKey}`]}
+        onClick={() => resetToTemplate(permissionKey, role)}
+        title={tr('ไซต์นี้ทับไว้ — คลิกเพื่อคืนตามแม่แบบกรุ๊ป')} aria-label={tr('คืนตามแม่แบบ')}
+        style={{ border: 'none', background: 'transparent', color: 'var(--blue)', fontSize: 12, fontWeight: 800, cursor: 'pointer', padding: '0 2px' }}>↺</button>
+    );
+  };
+  const inheritDim = (permissionKey, role) =>
+    siteMode && role !== 'admin' && !overridden.has(`${role}:${permissionKey}`);
 
   const Cell = ({ permissionKey, role }) => {
     const checked = role === 'admin' ? true : (map[permissionKey]?.[role] ?? false);
@@ -349,16 +433,17 @@ export default function PermissionsManagement() {
     return (
       <td style={{ textAlign: 'center', padding: '8px 4px' }}>
         {/* label.tbtn = ขยาย hit area ≥40px บนจอทัช (matrix ช่องแน่น 11 คอลัมน์) — desktop ไม่เปลี่ยน */}
-        <label className="tbtn" title={!canManage ? tr('ดูอย่างเดียว — ต้องมีสิทธิ์ permissions:manage') : undefined}
-          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: (role === 'admin' || !canManage) ? 'not-allowed' : 'pointer', opacity: canManage ? 1 : 0.55 }}>
+        <label className="tbtn" title={!canEdit ? tr('ดูอย่างเดียว — ต้องมีสิทธิ์ permissions:manage') : inheritDim(permissionKey, role) ? tr('ตามแม่แบบกรุ๊ป — ติ๊กเพื่อทับเฉพาะไซต์นี้') : undefined}
+          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: (role === 'admin' || !canEdit) ? 'not-allowed' : 'pointer', opacity: !canEdit ? 0.55 : inheritDim(permissionKey, role) ? 0.45 : 1 }}>
           <input
             type="checkbox"
             checked={checked}
-            disabled={role === 'admin' || isSaving || !canManage}
+            disabled={role === 'admin' || isSaving || !canEdit}
             onChange={() => toggle(permissionKey, role, checked)}
             style={{ width: 16, height: 16, accentColor: 'var(--accent)', cursor: role === 'admin' ? 'not-allowed' : 'pointer', opacity: isSaving ? 0.4 : 1 }}
           />
         </label>
+        {siteMark(permissionKey, role)}
       </td>
     );
   };
@@ -383,7 +468,7 @@ export default function PermissionsManagement() {
             <th style={{ textAlign: 'left', padding: '8px 10px', color: 'var(--muted)', position: 'sticky', left: 0, background: 'var(--bg)' }}>{tr(firstColLabel)}</th>
             {cols.map(r => (
               <th key={r.value} style={{ textAlign: 'center', padding: '8px 4px', minWidth: 90 }} title={r.value}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: r.color }}>{r.icon} {tr(r.label)}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, color: r.color }}><Icon glyph={r.icon} size="1em" /> {tr(r.label)}</span>
                 <div style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>{r.en}</div>
               </th>
             ))}
@@ -484,16 +569,33 @@ export default function PermissionsManagement() {
           { key: 'actions', label: tr("สิทธิ์การทำงาน (สร้าง/แก้/ลบ/อนุมัติ)") },
         ]}
         tab={tab} onTab={setTab}
+        filters={IS_GROUP ? (
+          <>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)' }}>
+              {tr('ตั้งให้')}
+              <select value={site || ''} onChange={e => setSite(e.target.value || null)} aria-label={tr('ตั้งสิทธิ์ให้')}>
+                <option value="">{tr('แม่แบบกรุ๊ป (ทุกไซต์ที่ไม่ได้ทับ)')}</option>
+                {sites.map(x => <option key={x.id} value={x.id}>{x.name}{x.kind === 'company' ? ` (${tr('บริษัท')})` : ` (${tr('โรงงาน')})`}</option>)}
+              </select>
+            </label>
+            {siteMode && (
+              <span style={{ fontSize: 12, color: 'var(--text2)' }}>
+                {siteLabelOf(site)} {tr('ทับแม่แบบไว้')} <b>{overridden.size.toLocaleString()}</b> {tr('ช่อง')} · {tr('ช่องจาง = ตามแม่แบบ · ↺ = คืนตามแม่แบบ')}
+              </span>
+            )}
+            {siteErr && <span style={{ fontSize: 12, color: 'var(--red)' }}>{tr('อ่านรายชื่อไซต์ที่ดูแลไม่ได้')}: {siteErr}</span>}
+          </>
+        ) : undefined}
       />
 
       {/* 🔒 ซ่อนปุ่มได้ แต่ห้ามซ่อนเหตุผล — ไม่งั้นช่องติ๊กที่กดไม่ได้จะดูเหมือนจอพัง */}
-      <ReadOnlyNote show={!canManage} role={myRole} what={tr("แก้ตารางสิทธิ์")} permKey="permissions:manage"
+      <ReadOnlyNote show={!canEdit} role={myRole} what={tr("แก้ตารางสิทธิ์")} permKey="permissions:manage"
         hint={tr('ดูได้ทั้งตาราง แต่ติ๊กไม่ได้ — ฐานข้อมูลใช้คีย์เดียวกันนี้เป็นด่าน (เดิมติ๊กได้บนจอแต่ไม่บันทึกจริง)')} />
 
       <div data-page-note="1" style={{ ...s.section, fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
         ⚠️ <strong>{tr('Admin เข้าถึงได้ทุกอย่างเสมอ')}</strong> ({tr("ล็อกไว้ กันกรณีตั้งค่าผิดจนตัวเองเข้าไม่ได้) — การเปลี่ยนแปลงมีผลกับทุกเครื่องที่เปิดระบบอยู่ทันที (sync อัตโนมัติ")})
         <div style={{ marginTop: 6 }}>
-          🛡️ <strong style={{ color: 'var(--amber)' }}>{tr('แอดมินหน่วยงาน')}</strong> = {tr("คอลัมน์พิเศษ (ไม่ใช่ role ที่เลือกให้ user) — เป็น \"สิทธิ์เพิ่ม\" ของคนที่ติ๊ก")}
+          <Icon glyph="🛡️" size="1em" /> <strong style={{ color: 'var(--amber)' }}>{tr('แอดมินหน่วยงาน')}</strong> = {tr("คอลัมน์พิเศษ (ไม่ใช่ role ที่เลือกให้ user) — เป็น \"สิทธิ์เพิ่ม\" ของคนที่ติ๊ก")}
           <strong> "{tr("เป็นแอดมินหน่วยงาน")}"</strong> {tr('ในหน้าจัดการผู้ใช้ · คนนั้นได้')} <strong>{tr('role เดิม + action ที่ติ๊กในคอลัมน์นี้')}</strong>
           {tr("เฉพาะในหน้าที่ role เดิมเข้าถึงได้ (จำกัด scope หน่วยงานตัวเองตามปกติ ไม่ใช่ admin ระบบ) · แนะนำตั้งเฉพาะแท็บ \"สิทธิ์การทำงาน")}"
         </div>
@@ -506,21 +608,21 @@ export default function PermissionsManagement() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 1, background: 'var(--border)' }}>
             {[
               { ic: '🔐', t: 'ชุดสิทธิ์ (role)', c: 'var(--accent)',
-                d: <>{tr('ตัวเดียวที่')}<b>{tr('ให้/ไม่ให้')}</b>{tr('ปุ่มกับหน้า — คือตารางข้างล่างนี้ · ตั้งที่แท็บ 📄 / 🛠️')}</> },
+                d: <>{tr('ตัวเดียวที่')}<b>{tr('ให้/ไม่ให้')}</b>{tr('ปุ่มกับหน้า — คือตารางข้างล่างนี้ · ตั้งที่แท็บ /')}</> },
               { ic: '🌳', t: 'ขอบเขต (ระดับการมองเห็น)', c: 'var(--blue)',
-                d: <>{tr('หุบว่า')}<b>{tr('เห็นข้อมูลของใคร')}</b> {tr('— ไม่เพิ่ม/ลดปุ่ม ·')} {SCOPE_DEPTHS.map(d => tr(SCOPE_DEPTH_META[d].short)).join(' → ')} {tr('· ตั้งรายคนที่ 🔑 จัดการผู้ใช้')}</> },
+                d: <>{tr('หุบว่า')}<b>{tr('เห็นข้อมูลของใคร')}</b> {tr('— ไม่เพิ่ม/ลดปุ่ม ·')} {SCOPE_DEPTHS.map(d => tr(SCOPE_DEPTH_META[d].short)).join(' → ')} {tr('· ตั้งรายคนที่ จัดการผู้ใช้')}</> },
               { ic: '🪪', t: 'ตำแหน่ง / ระดับ', c: 'var(--amber)',
                 d: <><b>{tr('ไม่ให้สิทธิ์')}</b> {tr('ใช้เป็นคำแนะนำ+ค่าตั้งต้นเท่านั้น —')} <b>{tr('ยกเว้นช่องเซ็นในใบ MO')}</b> {tr('(ขั้นผู้ตรวจสอบ/รับรอง/ผจก.) ที่ล็อกด้วยระดับจริง')}</> },
             ].map(x => (
               <div key={x.t} style={{ background: 'var(--card)', padding: '12px 14px' }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: x.c, marginBottom: 4 }}>{x.ic} {x.t}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: x.c, marginBottom: 4 }}><Icon glyph={x.ic} size="1em" /> {x.t}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text2)', lineHeight: 1.6 }}>{x.d}</div>
               </div>
             ))}
           </div>
           </InfoMore>
           <InfoMore label={tr('ระดับที่ล็อกช่องเซ็น MO')} size={11.5} style={{ padding: '9px 14px', borderTop: '1px solid var(--border)' }}>
-            🪪 <b>{tr('ระดับที่ล็อกช่องเซ็น MO:')}</b>{' '}
+            <Icon glyph="🪪" size="1em" /> <b>{tr('ระดับที่ล็อกช่องเซ็น MO:')}</b>{' '}
             {POSITION_LEVELS.filter(l => l.rank >= 40).map(l => `${tr(l.label)} (${l.rank})`).join(' · ')}
             {' '}— {tr("ช่องส่งมอบต้อง ≥40 · ผู้ตรวจสอบ/หัวหน้าช่าง ≥50 · อนุมัติ/ปิดค่าใช้จ่าย")} ≥60
           </InfoMore>
@@ -551,7 +653,7 @@ export default function PermissionsManagement() {
           <b>{tr('วิธีอ่านช่อง:')}</b> <b style={{ color: 'var(--accent)' }}>✓</b> = {tr("ทำได้")} ·
           <span style={{ color: 'var(--muted)' }}> · </span> = {tr("ปิดไว้")} ·
           <b style={{ color: 'var(--amber)' }}> – </b> = <b>{tr('ยังไม่เคยตั้งค่าในทะเบียน')}</b> ({tr("ไม่ใช่ \"ปิดไว้ตั้งใจ\" — ระบบถือว่าไม่ได้สิทธิ์ แต่ถ้าเป็นฟังก์ชันที่ควรได้ ต้องติ๊กให้ชัด")})
-          {canManage && <> · <b>{tr('คลิกที่ช่องเพื่อสลับค่าได้เลย')}</b> {tr('(ปิดสิทธิ์จะถามยืนยันก่อน · มีผลทุกเครื่องทันที)')}</>}
+          {canEdit && <> · <b>{tr('คลิกที่ช่องเพื่อสลับค่าได้เลย')}</b> {tr('(ปิดสิทธิ์จะถามยืนยันก่อน · มีผลทุกเครื่องทันที)')}</>}
           {matrixStat.unseeded > 0 && (
             <div style={{ marginTop: 4, color: 'var(--amber)' }}>
               ⚠️ {tr("ช่องที่ยังไม่เคยตั้งค่า")} <b>{matrixStat.unseeded.toLocaleString()}</b> {tr("ช่อง จากที่แสดงอยู่")}
@@ -559,7 +661,7 @@ export default function PermissionsManagement() {
           )}
           <div style={{ marginTop: 4 }}>
             {/* ข้อเท็จจริง "admin ติ๊กเต็มเสมอ" ต้องเห็น (กันงงว่าทำไมติ๊กออกไม่ได้) · เหตุผล → ⓘ · 19/11 */}
-            🛡️ <b>{tr('ผู้ดูแลระบบ (admin) ติ๊กเต็มเสมอ')}</b>{' '}
+            <Icon glyph="🛡️" size="1em" /> <b>{tr('ผู้ดูแลระบบ (admin) ติ๊กเต็มเสมอ')}</b>{' '}
             <MoreMark text={tr('ล็อกไว้ในโค้ด ไม่ได้มาจากทะเบียน (กันตั้งค่าผิดจนไม่มีใครเข้าได้)')} />
           </div>
         </div>
@@ -578,7 +680,7 @@ export default function PermissionsManagement() {
                     const n = accounts ? (accounts[r.value] || 0) : null;
                     return (
                       <th key={r.value} style={{ textAlign: 'center', padding: '8px 4px', minWidth: 82 }} title={`${r.value}${r.desc ? ' — ' + tr(r.desc) : ''}`}>
-                        <div style={{ fontSize: 11, fontWeight: 800, color: r.color }}>{r.icon} {tr(r.label)}</div>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: r.color }}><Icon glyph={r.icon} size="1em" /> {tr(r.label)}</div>
                         <div style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>
                           {r.bucket ? tr("ธงเสริม") : n == null ? '—' : n > 0 ? `${n} ${tr("คน")}` : tr("ยังไม่มีใครถือ")}
                         </div>
@@ -598,7 +700,7 @@ export default function PermissionsManagement() {
                     {g.items.map(it => (
                       <tr key={it.key} style={{ borderTop: '1px solid var(--border)' }}>
                         <td style={{ padding: '6px 10px', color: 'var(--text)', fontWeight: 600, position: 'sticky', left: 0, background: 'var(--bg)', maxWidth: 420 }}>
-                          <span style={{ opacity: 0.65, marginRight: 5 }}>{it.type === 'page' ? '📄' : '🛠️'}</span>
+                          <span style={{ opacity: 0.65, marginRight: 5 }}>{it.type === 'page' ? <><Icon glyph="📄" size="1em" /></> : <><Icon glyph="🛠️" size="1em" /></>}</span>
                           {tr(it.label)}
                         </td>
                         {matrixCols.map(r => {
@@ -611,9 +713,9 @@ export default function PermissionsManagement() {
                           const state = dead ? tr('เปิดหน้าให้ธงเสริมไม่ได้ (ระบบบล็อกในโค้ด)')
                             : raw === true ? tr("ทำได้") : raw === false ? tr("ปิดไว้") : tr("ยังไม่เคยตั้งค่าในทะเบียน");
                           /* admin ล็อกในโค้ด · ช่องตาย · ไม่มี permissions:manage = ดูอย่างเดียว (เหตุผลขึ้นใน ReadOnlyNote บนจอแล้ว) */
-                          const editable = canManage && !dead && r.value !== 'admin';
+                          const editable = canEdit && !dead && r.value !== 'admin';
                           const isSaving = !!saving[`${r.value}:${it.key}`];
-                          const glyph = { color: col, fontWeight: 800, fontSize: 14 };
+                          const glyph = { color: col, fontWeight: 800, fontSize: 14, ...(inheritDim(it.key, r.value) && !dead ? { opacity: 0.45 } : {}) };
                           return (
                             <td key={r.value} style={{ textAlign: 'center', padding: 0 }}>
                               {editable ? (
@@ -622,12 +724,13 @@ export default function PermissionsManagement() {
                                   aria-label={`${it.label} · ${r.label}: ${state}`}
                                   title={`${state} — ${raw === true ? tr('คลิกเพื่อปิดสิทธิ์') : tr('คลิกเพื่อเปิดสิทธิ์')}`}
                                   style={{ ...glyph, width: '100%', minHeight: 32, padding: '5px 4px', background: 'transparent',
-                                    border: 'none', borderRadius: 'var(--r-sm)', cursor: isSaving ? 'wait' : 'pointer', opacity: isSaving ? 0.4 : 1 }}>
+                                    border: 'none', borderRadius: 'var(--r-sm)', cursor: isSaving ? 'wait' : 'pointer', opacity: isSaving ? 0.4 : (glyph.opacity ?? 1) }}>
                                   {isSaving ? '…' : txt}
                                 </button>
                               ) : (
                                 <span title={state} style={{ ...glyph, display: 'block', padding: '5px 4px' }}>{txt}</span>
                               )}
+                              {!dead && siteMark(it.key, r.value)}
                             </td>
                           );
                         })}
@@ -644,7 +747,7 @@ export default function PermissionsManagement() {
       {tab === 'pages' && (
         <>
           <div style={{ ...s.section, fontSize: 12, lineHeight: 1.6, borderColor: 'var(--amber-line)', background: 'var(--amber-dim)' }}>
-            🛡️ <strong style={{ color: 'var(--amber)' }}>{tr("แอดมินหน่วยงาน \"เปิดหน้า\" ให้ไม่ได้")}</strong> — {tr("คอลัมน์นั้นจึงไม่มีในแท็บนี้ (ระบบบล็อกไว้ในโค้ด ติ๊กไปก็ไม่มีผล")})
+            <Icon glyph="🛡️" size="1em" /> <strong style={{ color: 'var(--amber)' }}>{tr("แอดมินหน่วยงาน \"เปิดหน้า\" ให้ไม่ได้")}</strong> — {tr("คอลัมน์นั้นจึงไม่มีในแท็บนี้ (ระบบบล็อกไว้ในโค้ด ติ๊กไปก็ไม่มีผล")})
             <div style={{ marginTop: 4 }}>
               {tr("ต้องการให้ใครเข้าหน้าไหนได้ ให้ติ๊กที่")} <strong>{tr('role เดิมของเขา')}</strong> {tr("ในตารางนี้ · แล้วค่อยไปเพิ่มอำนาจ แก้/อนุมัติ ให้เขาที่แท็บ")} <strong>"{tr("สิทธิ์การทำงาน")}"</strong> {tr("คอลัมน์แอดมินหน่วยงาน")}
             </div>

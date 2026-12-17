@@ -258,7 +258,7 @@ const QUEUE_ICON = {
 function QIcon({ glyph, size = 15 }) {
   const nm = QUEUE_ICON[String(glyph || '').trim()];
   if (nm) return <span style={{ color: 'var(--text2)', display: 'inline-flex', flexShrink: 0 }}><Icon name={nm} size={size} /></span>;
-  return <span style={{ fontSize: 14, flexShrink: 0 }}>{glyph}</span>;
+  return <span style={{ fontSize: 14, flexShrink: 0 }}><Icon glyph={glyph} size="1em" /></span>;
 }
 /** หัวข้อชั้นคิว "🙋 รอคุณโดยตรง" → ไอคอนเส้น + ข้อความ (จอคอม) */
 function TierTitle({ text, suffix = '' }) {

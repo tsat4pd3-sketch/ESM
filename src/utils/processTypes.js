@@ -33,9 +33,9 @@ export function activeProcessTypes() { return processTypesSync().filter(p => p.i
 /** ป้ายแสดงผล เช่น "🔥 Welding / Assembly" — รู้จัก common/ค่าว่างด้วย */
 export function procDisplay(key) {
   if (!key) return tr('❔ ยังไม่กำหนดกระบวนการ');
-  if (key === 'common') return '🔗 ทุกกระบวนการ';
+  if (key === 'common') return 'ทุกกระบวนการ';
   const p = processTypesSync().find(x => x.key === key);
-  return p ? `${p.icon || ''} ${p.label}`.trim() : key;
+  return p ? `${p.label}`.trim() : key;
 }
 
 export function procColor(key, fallback = '#6b7280') {

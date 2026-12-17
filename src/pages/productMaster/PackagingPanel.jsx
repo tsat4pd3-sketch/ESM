@@ -15,6 +15,8 @@ import { DeleteButton } from '../../components/IconButton';
 import { tr } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import { TD, TH, btnPrimary, btnSecondary, inputSt } from './shared';
+import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    PANEL: PACKAGING — master กล่อง/พาเลท + link ต่อ product (เบิกจาก Rack Center)
@@ -164,7 +166,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                           <TD style={{ fontWeight: 800, color: 'var(--accent)' }}>{it.pcs_per_pkg}</TD>
                           <TD style={{ color: 'var(--muted)', fontSize: 12 }}>{it.note || '—'}</TD>
                           {(canEdit || mayDelete) && <TD><div style={{ display: 'flex', gap: 6 }}>
-                            {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEditLink(it)}>✏️</button>}
+                            {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEditLink(it)}><Icon glyph="✏️" size="1em" /></button>}
                             {mayDelete && <DeleteButton onClick={() => delLink(it)} title={tr('ลบ')} />}
                           </div></TD>}
                         </tr>
@@ -181,7 +183,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
       {showLink && (
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(420px,100%)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 16, fontFamily: 'var(--font-display)' }}>{editLink ? tr("✏️ แก้ไข") : tr("➕ ผูก")} Packaging</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 16, fontFamily: 'var(--font-display)' }}>{editLink ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("ผูก")}</>} Packaging</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('ภาชนะ *')}</label>
@@ -190,7 +192,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                   <option value="">{tr('— เลือกภาชนะ (Container Types) —')}</option>
                   {masters.map(m => <option key={m.id} value={m.code}>{m.code} · {m.name}{m.category ? ` (${m.category})` : ''}</option>)}
                 </select>
-                {masters.length === 0 && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{tr("ยังไม่มีภาชนะ — กด \"🗃 จัดการภาชนะ\" เพิ่มก่อน")}</div>}
+                {masters.length === 0 && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{tr("ยังไม่มีภาชนะ — กด \"จัดการภาชนะ\" เพิ่มก่อน")}</div>}
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('จำนวนชิ้น FG ต่อ 1 บรรจุภัณฑ์ *')}</label>
@@ -204,7 +206,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
               <button onClick={() => setShowLink(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={saveLink} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{saving ? '...' : tr('บันทึก')}</button>
+              <BusyButton bare onClick={saveLink} busy={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
             </div>
           </div>
         </div>
@@ -232,7 +234,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                   {/* 2026-09-08: ทะเบียน suppliers — ผู้ขายบรรจุภัณฑ์อยู่ชนิด "อื่นๆ"/ชิ้นส่วน · พิมพ์เองได้ */}
                   <SupplierSelect value={masterForm.supplier || ''} kinds={['other', 'parts']}
                     onChange={r => setMasterForm(f => ({ ...f, supplier: r.supplier }))} inputStyle={inputSt} /></div>
-                <button onClick={saveMaster} disabled={saving} style={{ ...btnPrimary, padding: '8px 14px' }}>{editMaster ? '💾' : '+'}</button>
+                <BusyButton bare onClick={saveMaster} busy={saving} style={{ ...btnPrimary, padding: '8px 14px' }}>{editMaster ? <><Icon glyph="💾" size="1em" /></> : '+'}</BusyButton>
               </div>
             )}
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -245,7 +247,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                     <TD>{m.name}</TD><TD style={{ color: 'var(--muted)' }}>{m.category || '—'}</TD>
                     <TD style={{ color: 'var(--muted)' }}>{m.supplier || '—'}</TD>
                     {canEdit && <TD><div style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" className="pg-btn sm" onClick={() => { setEditMaster(m); setMasterForm({ code: m.code, name: m.name, category: m.category || '', supplier: m.supplier || '' }); }}>✏️</button>
+                      <button type="button" className="pg-btn sm" onClick={() => { setEditMaster(m); setMasterForm({ code: m.code, name: m.name, category: m.category || '', supplier: m.supplier || '' }); }}><Icon glyph="✏️" size="1em" /></button>
                       <DeleteButton onClick={() => delMaster(m)} title={tr('ลบ')} />
                     </div></TD>}
                   </tr>

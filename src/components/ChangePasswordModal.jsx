@@ -4,6 +4,7 @@ import { toast } from './Toast';
 import Modal from './Modal';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 export default function ChangePasswordModal({ open, onClose, userEmail }) {
   const [current,  setCurrent]  = useState('');
   const [next,     setNext]     = useState('');
@@ -61,7 +62,7 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
 
   return (
     <Modal
-      title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span style={{ fontSize: 20 }}>🔐</span>{tr("เปลี่ยนรหัสผ่าน")}</span>}
+      title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span style={{ fontSize: 20 }}><Icon glyph="🔐" size="1em" /></span>{tr("เปลี่ยนรหัสผ่าน")}</span>}
       sub={userEmail}
       onClose={handleClose}
       busy={loading}
@@ -92,7 +93,7 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
                   background: 'none', border: 'none', cursor: 'pointer',
                   fontSize: 14, color: 'var(--muted)', padding: 0,
                 }}
-              >{showCur ? '🙈' : '👁'}</button>
+              >{showCur ? <><Icon glyph="🙈" size="1em" /></> : <><Icon glyph="👁" size="1em" /></>}</button>
             </div>
           </div>
 
@@ -124,7 +125,7 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
                   background: 'none', border: 'none', cursor: 'pointer',
                   fontSize: 14, color: 'var(--muted)', padding: 0,
                 }}
-              >{showNew ? '🙈' : '👁'}</button>
+              >{showNew ? <><Icon glyph="🙈" size="1em" /></> : <><Icon glyph="👁" size="1em" /></>}</button>
             </div>
             {weak && (
               <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>{tr('⚠ ต้องมีอย่างน้อย 6 ตัวอักษร')}</div>
@@ -192,7 +193,7 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
                 transition: 'background 0.2s',
               }}
             >
-              {loading ? tr('⏳ กำลังบันทึก...') : tr('🔐 เปลี่ยนรหัสผ่าน')}
+              {loading ? tr('⏳ กำลังบันทึก...') : <><Icon glyph="🔐" size="1em" /> {tr('เปลี่ยนรหัสผ่าน')}</>}
             </button>
           </div>
         </form>

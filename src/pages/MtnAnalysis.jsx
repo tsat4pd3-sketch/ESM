@@ -7,7 +7,7 @@ import { allOf } from '../utils/filterLabels';
 import ParetoAbcChart from '../components/ParetoAbcChart';
 import { splitUnclassified, unclassifiedNote } from '../utils/unclassified';
 import { buildCategoryIndex, fillCategories } from '../utils/autoCategory';
-import { deptNameOf, visibleToTeam } from '../utils/mtnTeams';
+import { deptNameOf, visibleToTeam, teamsForUser, canWriteTeam } from '../utils/mtnTeams';
 import MtnKpiPanel from '../components/MtnKpiPanel';
 import useTabParam from '../utils/useTabParam';
 import useProductionLines from '../utils/useProductionLines';
@@ -20,13 +20,19 @@ import { getWorkDate } from '../utils/workDate';
 import { scopedLines, lineScope, filterRowsByLineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { ASSET_CLASSES, assetClassOf, firstAssetWithData } from '../utils/qc7';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { canAccessPage } from '../utils/permissions';
 import { urlParam } from '../utils/urlInit';
 import { scopeLines as pickerLines } from '../components/LineSelect';   // ตาข่าย "กรองแล้วไม่เหลือ = ไม่กรอง" ของช่องเลือกไลน์
 import { Panel, NotEnough, Histogram, ControlChart, ScatterPlot, Fishbone, CheckSheet, Stratify, RunChart } from '../components/Qc7Charts';
 import NoticeBar from '../components/NoticeBar';
+import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 import { tr as trI18n } from '../utils/i18n';
-import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import TabBar from '../components/TabBar';
+import AiClassifyBar from '../components/AiClassifyBar';   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (15/12 · คนติ๊กรับแล้วบันทึกลงใบ MO ได้ 16/12)
+import { planClassifyApply } from '../utils/labelMerge';
+import { runClassifyApply } from '../lib/labelMerge';
+import { askConfirm } from '../utils/askConfirm';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
 /* ══ 🔍 วิเคราะห์ปัญหา (ซ่อมบำรุง) — QC 7 Tools แยกตามชนิดสินทรัพย์ ══════════  2026-09-22
 
@@ -118,7 +124,8 @@ const MAIN_TABS = [
 ];
 
 export default function MtnAnalysis() {
-  const { role, lineId, sections, scopeIdx } = useContext(UserContext);
+  const { role, lineId, sections, scopeIdx, mtnTeams: userMtnTeams, allUnits, fullName } = useContext(UserContext);
+  const navigate = useNavigate();
   const [tab, setTab] = useTabParam(MAIN_TABS.map(t => t.key), 'kpi');
   // ⚠️ ชนิดสินทรัพย์ใช้ `?asset=` — แท็บซ้อนแท็บห้ามใช้ `?tab=` ซ้ำ (UI-CONVENTIONS §6.8)
   const [asset, setAsset] = useTabParam(ASSET_CLASSES.map(a => a.key), 'machine', 'asset');
@@ -128,7 +135,7 @@ export default function MtnAnalysis() {
   const assetAutoDone = useRef(false);
   /* ⏱️ แถบเวลามาตรฐาน — เดิมเป็น dropdown "ย้อนหลัง N วัน" อย่างเดียว เลือกช่วงเองไม่ได้
      ⇒ ดูเดือนที่แล้วย้อนหลังไม่ได้เลย ต้องเลือกช่วงกว้างแล้วกวาดตาหาเอง (UI §6.16) */
-  const tr = useTimeRange({ defaultScale: 'week', defaultDays: 90 });
+  const tr = useTimeRange();
   const days = rangeDays(tr.from, tr.to) || 90;
   const [src] = useState('mo');   // คงไว้เพื่อ unit/ป้ายข้อความ — ไม่มี UI สลับแล้ว
   const [team, setTeam] = useState(() => urlParam('team') || 'all');   // แผนกช่าง (แทน dropdown แหล่งข้อมูลเดิม) · ?team= (จอวนหน้า)
@@ -149,9 +156,11 @@ export default function MtnAnalysis() {
     const stale = () => rid !== loadReq.current;
     setLoading(true); setErr(null);
     /* ⚠️ ต้องมีขอบบนด้วย — ของเดิมมีแต่ `gte(since)` ⇒ เลือกช่วงในอดีตไม่ได้เลย (ลากถึงวันนี้เสมอ)
-       ขอบบน = สิ้นวันของ `to` (บวก 1 วันแล้วใช้ `lt`) เพื่อกินทั้งวันสุดท้ายรวมกะดึก */
-    const since = new Date(`${tr.from}T00:00:00`).toISOString();
-    const until = new Date(`${addDays(tr.to, 1)}T00:00:00`).toISOString();
+       🔴 ขอบ = **วันทำงาน** (08:00 ไทย → 08:00 ไทยของวันถัดจาก `to`) ให้ตรงกับการแบ่งถังด้วย `getWorkDate`
+       (09/12 · เดิมตัดเที่ยงคืนปฏิทิน ⇒ เหตุ 00:00–07:59 ของวันแรก (= กะดึกวันก่อนช่วง) หลุดเข้ามาใน KPI
+        แต่ไม่มีถังบนกราฟ · ส่วนกะดึกของวันสุดท้ายหลังเที่ยงคืนหายไปทั้งคู่) · +07:00 ไม่พึ่ง timezone เครื่อง */
+    const since = new Date(`${tr.from}T08:00:00+07:00`).toISOString();
+    const until = new Date(`${addDays(tr.to, 1)}T08:00:00+07:00`).toISOString();
     try {
       /* ทะเบียนเครื่อง = ตัวตัดสินชนิดสินทรัพย์ · เลขเครื่องซ้ำได้ในทะเบียน → ตัวแรกชนะ
          (ไม่ใช่การตัดสินใจเชิงธุรกิจ แค่ต้องคงที่ ไม่ให้แท็บเปลี่ยนไปมาระหว่างโหลด) */
@@ -392,13 +401,48 @@ export default function MtnAnalysis() {
     () => splitUnclassified(rows, { labelOf: r => r.group, textOf: r => r.causeText }),
     [rows],
   );
+  /* 🤖 ผล AI เดาหมวด (ใบ "อื่นๆ/ไม่ระบุ" ที่มีข้อความ) — อยู่ในจอนี้จนกว่าคนติ๊กรับแล้วบันทึก (aiApply ด้านล่าง) · ชุดข้อมูลเปลี่ยน = ล้าง */
+  const [aiCls, setAiCls] = useState(null);
+  useEffect(() => { setAiCls(null); }, [paretoSplit]);
+  const aiKeyOf = useCallback(r => `${r.from}:${r.id}`, []);
+  const aiCategories = useMemo(() => [...new Set(paretoSplit.ok.map(r => r.group).filter(Boolean))], [paretoSplit]);
+  /* ✅ คนติ๊กรับหมวดที่ AI เดา → บันทึกลง `mtn_orders.problem_group` (16/12 · user "แนะนำและทำอะไรต่อได้")
+     · เฉพาะใบ MO (รายการ downtime ไม่มีช่องหมวด = โชว์อย่างเดียว) · ทีมที่แก้ไม่ได้ = ข้าม + บอกจำนวน
+     · เขียนผ่าน `runClassifyApply` = จดประวัติก่อน ย้อนได้ที่ /ai-assist · แก้เฉพาะใบที่ค่ายังเป็นค่าเดิม */
+  /* ข้อความในรายการติ๊กรับ = ช่องดิบของใบ ตัดซ้ำ (ใบจริงมักกรอกสาเหตุ/หมายเหตุซ้ำกัน · ไม่เอาป้าย "ไม่ระบุอาการ" ที่จอเติมเอง) */
+  const aiApplyOf = useCallback(r => (r.from === 'mo'
+    ? { title: r.label, text: [...new Set([r.raw?.problem_characteristic, r.raw?.report_note, r.raw?.root_cause, r.raw?.cause_other]
+      .map(x => String(x || '').trim()).filter(Boolean))].join(' · ') } : null), []);
+  /* ตัวตนคนกดอ่านผ่าน ref — deps ของ callback ที่เขียน DB ห้ามมี array (กฎเขียน DB ข้อ 9) */
+  const aiWho = useRef({});
+  aiWho.current = { userTeams: teamsForUser(userMtnTeams, sections), role, allUnits, fullName };
+  const aiApply = useCallback(async (items) => {
+    const { userTeams, role, allUnits, fullName } = aiWho.current;
+    const plan = planClassifyApply(items.map(x => ({ id: x.row.id, from: x.row.raw?.problem_group ?? null, to: x.category, team: x.row.raw?.mtn_dept })),
+      t => canWriteTeam(userTeams, t, { role, allUnits }).ok);
+    if (!plan.count) { toast.error(trI18n('ไม่มีใบที่คุณบันทึกได้ — ใบที่เลือกเป็นของทีมช่างอื่นทั้งหมด')); return; }
+    const byCat = plan.orderChanges.reduce((m, c) => { m[c.to] = (m[c.to] || 0) + c.ids.length; return m; }, {});
+    const okGo = await askConfirm(`${trI18n('บันทึกหมวดปัญหาลงใบแจ้งซ่อม')} ${plan.count} ${trI18n('ใบ')} ${trI18n('ในนาม')} ${fullName || '—'}\n`
+      + Object.entries(byCat).map(([c, n]) => `   · ${c} ${n} ${trI18n('ใบ')}`).join('\n')
+      + (plan.locked.length ? `\n\n⚠️ ${trI18n('ข้าม')} ${plan.locked.length} ${trI18n('ใบของทีมช่างอื่นที่คุณแก้ไม่ได้')}` : '')
+      + `\n\n${trI18n('ใบเหล่านี้จะไม่อยู่ในกอง "อื่นๆ/ไม่ระบุ" อีก · ย้อนได้ที่ /ai-assist › ป้ายทะเบียนที่อาจซ้ำ › ประวัติ')}`);
+    if (!okGo) return;
+    const out = await runClassifyApply(plan, { name: fullName || null });
+    if (out.ok) toast.success(`${trI18n('บันทึกหมวดลงใบแล้ว')} ${out.done} ${trI18n('ใบ')}`);
+    else toast.error(`${trI18n('บันทึกหมวดไม่ครบ')} (${out.done || 0}/${plan.count}): ${out.error || ''}`);
+    load();
+  }, [load]);
   const paretoRecords = useMemo(() => [...paretoSplit.ok, ...paretoSplit.vagueWithText, ...paretoSplit.blank]
-    .map(r => ({
-      cat: r.group, value: 1, sub: r.symptom, machine: r.asset, line: r.line, team: r.team, note: r.causeText,
-      /* 🔎 ที่มาของหมวด — ใบที่ระบบเดาให้ ต้องตรวจสอบย้อนได้ว่าเดาจากคำไหน
-         (กฎความซื่อสัตย์ของจอ: เดาแล้วต้องบอกว่าเดา ห้ามกลืนเป็นข้อมูลที่คนกรอก) */
-      why: r.autoFrom ? `🔎 ${trI18n("ระบบเดาจากคำ")}: ${r.autoFrom.terms.join(' · ')}` : '👷 ช่างเลือกเอง',
-    })), [paretoSplit]);
+    .map(r => {
+      const ai = aiCls?.map.get(`${r.from}:${r.id}`);
+      return {
+        cat: ai ? ai.category : r.group, value: 1, sub: r.symptom, machine: r.asset, line: r.line, team: r.team, note: r.causeText,
+        /* 🔎 ที่มาของหมวด — ใบที่ระบบเดาให้ ต้องตรวจสอบย้อนได้ว่าเดาจากคำไหน
+           (กฎความซื่อสัตย์ของจอ: เดาแล้วต้องบอกว่าเดา ห้ามกลืนเป็นข้อมูลที่คนกรอก) */
+        why: ai ? `🤖 ${trI18n("AI เดา")}${ai.reason ? `: ${ai.reason}` : ''}`
+          : r.autoFrom ? `🔎 ${trI18n("ระบบเดาจากคำ")}: ${r.autoFrom.terms.join(' · ')}` : '👷 ช่างเลือกเอง',
+      };
+    }), [paretoSplit, aiCls]);
   const paretoNote = useMemo(() => unclassifiedNote(paretoSplit, { unit: 'ใบ' }), [paretoSplit]);
 
   /* มิติเจาะลึกของ ParetoAbcChart = **ชื่อคีย์ในแถวดิบ** (component อ่าน `r[dim.key]` เอง)
@@ -414,7 +458,7 @@ export default function MtnAnalysis() {
 
   const assetTabs = ASSET_CLASSES.map(a => ({
     key: a.key,
-    label: `${a.icon} ${trI18n(a.label)}${loading ? '' : ` (${(byClass[a.key] || []).length})`}`,
+    label: `${a.icon} ${trI18n(a.label)}${loading || err ? '' : ` (${(byClass[a.key] || []).length})`}`,
   }));
 
   return (
@@ -428,11 +472,19 @@ export default function MtnAnalysis() {
         actions={
           /* ตัวกรองแหล่งข้อมูล/ช่วงเวลา เป็นของแท็บ QC7 เท่านั้น (อยู่ใน TimeRangeBar ข้างล่าง) — แผง KPI มีตัวกรองของตัวเอง
              โชว์ทั้งคู่พร้อมกัน = คนกดแล้วไม่เห็นอะไรเปลี่ยน แล้วคิดว่าจอค้าง */
-          tab === 'qc7' ? null : (
-            <button type="button" className="pg-btn" onClick={load} disabled={loading} style={{ cursor: loading ? 'default' : 'pointer' }}>
-              {loading ? trI18n('กำลังโหลด…') : trI18n('รีเฟรช')}
-            </button>
-          )
+          <>
+            {/* 🧭 ทางลัดไปจอพยากรณ์เครื่องเสีย (12/12 · user เคาะ) — ไม่มีสูตรชุดที่ 2 ที่นี่ · บ้านจริง = /pm?tab=levels (piggyback page:/pm-forecast) */}
+            {canAccessPage('/pm-forecast', role) && (
+              <button type="button" className="pg-btn" onClick={() => navigate('/pm?tab=levels')}>
+                {trI18n('🧭 พยากรณ์เครื่องเสีย')}
+              </button>
+            )}
+            {tab === 'qc7' ? null : (
+              <button type="button" className="pg-btn" onClick={load} disabled={loading} style={{ cursor: loading ? 'default' : 'pointer' }}>
+                {loading ? trI18n('กำลังโหลด…') : trI18n('รีเฟรช')}
+              </button>
+            )}
+          </>
         }
       />
 
@@ -442,7 +494,7 @@ export default function MtnAnalysis() {
       {tab === 'qc7' && (
         <TimeRangeBar
           scale={tr.scale} from={tr.from} to={tr.to} today={tr.today} finest="hour"
-          onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo} onPreset={tr.setPreset}
+          onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo}
           onView={tr.setView} onReload={load} loading={loading} style={{ marginBottom: 12 }}
         >
           {/* dropdown = **แผนกช่าง** (เดิมเป็นเลือกแหล่งข้อมูล MO/Downtime — user เปลี่ยน 23/09)
@@ -457,14 +509,13 @@ export default function MtnAnalysis() {
         </TimeRangeBar>
       )}
 
-      {err && (
-        <NoticeBar tone="bad" style={{ marginBottom: 12 }}>
-          {trI18n("โหลดข้อมูลไม่สำเร็จ")} — {err} · {trI18n("กด ↻ รีเฟรช อีกครั้ง (ยังไม่ได้แสดงตัวเลขใดๆ เพื่อไม่ให้อ่านผิด")})
-        </NoticeBar>
-      )}
-
       {loading ? (
         <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{trI18n('⏳ กำลังโหลดข้อมูล')} {days} {trI18n('วันย้อนหลัง…')}</div>
+      ) : err ? (
+        /* 🕳️ 15/12 (UI §6.55) — เดิมแถบแดงบอก "ยังไม่ได้แสดงตัวเลขใดๆ" แต่ข้างล่างยังวาดแท็บต่อ:
+           การ์ดสรุป "ยังไม่มีข้อมูลพอ" + แผง "ยังไม่มีเหตุการณ์ในกลุ่ม…" + แท็บ KPI จาก orders ว่าง/ของช่วงก่อน
+           = จอบอก "ไม่มีงาน" ทั้งที่อ่านไม่ได้ ⇒ อ่านไม่ได้ = แถบแดง+ลองใหม่ อย่างเดียว (ของรอบก่อนเป็นของช่วงเก่า ห้ามโชว์) */
+        <EmptyState kind="error" error={err} onRetry={load} />
       ) : tab === 'kpi' ? (
         /* 📊 KPI ช่าง — ย้ายมาจาก `/mtn-repair?tab=kpi` (ลิงก์เก่า redirect มาที่นี่)
            ใช้ `orders` ชุดเดียวกับแท็บ QC7 ⇒ ไม่ยิงคิวรีเพิ่ม */
@@ -534,6 +585,8 @@ export default function MtnAnalysis() {
                   )}
                 </div>
               )}
+              <AiClassifyBar rows={paretoSplit.vagueWithText} keyOf={aiKeyOf} textOf={r => `${r.symptom || ''} ${r.causeText || ''}`}
+                categories={aiCategories} result={aiCls} onResult={setAiCls} applyOf={aiApplyOf} onApply={aiApply} />
               <ParetoAbcChart
                 title={`② ${trI18n("พาเรโต — ปัญหาไหนกินสัดส่วนมากที่สุด")} (${unit})`}
                 records={paretoRecords} dims={PARETO_DIMS} unit={unit}

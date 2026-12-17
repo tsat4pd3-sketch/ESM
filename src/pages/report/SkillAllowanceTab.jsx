@@ -7,7 +7,7 @@ import { headScopeLineIds, lineHeadsOf } from '../../utils/lineHeads';   // 👨
 import { buildScheduleMaps } from '../../utils/shiftAssign';
 import { UserContext } from '../../App';
 import { toast } from '../../components/Toast';
-import { withDocFoot } from '../../utils/docForms';
+import { withDocFoot, siteCompanyName } from '../../utils/docForms';
 import { can } from '../../utils/permissions';
 import { getLineFamilyNames } from '../../utils/lineHierarchy';
 import LineSelect from '../../components/LineSelect';
@@ -307,7 +307,7 @@ export function SkillAllowanceTab() {
           <td style="border:1px solid #333;width:230px;padding:${padV(6)};vertical-align:middle">
             <div style="display:flex;align-items:center;gap:8px">
               <div style="width:${Math.round(44*scale)}px;flex-shrink:0">${logoDataUrl ? `<img src="${logoDataUrl}" style="width:${Math.round(40*scale)}px;height:auto"/>` : ''}</div>
-              <div style="font-size:${fz(12)};font-weight:bold">${trI18n('บริษัทไทยซัมมิทโอโตโมทีฟ จำกัด')}</div>
+              <div style="font-size:${fz(12)};font-weight:bold">${siteCompanyName(trI18n('บริษัทไทยซัมมิทโอโตโมทีฟ จำกัด'))}</div>
             </div>
           </td>
           <td style="border:none;text-align:center">

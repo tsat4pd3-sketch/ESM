@@ -7,7 +7,8 @@ import { getRoundStatus, roundDeliveryMin, addMinutes } from '../utils/deliveryR
 import { forecastRunout, byUrgency, RUNOUT_REASON } from '../utils/wipRunout';
 import { tr } from '../utils/i18n';
 import { storeBtn } from '../utils/storeUi';   // 🖐 เป้ากด 44px ของโมดูลสโตร์ (2026-09-25)
-import { slocCodeOfLine } from '../utils/storageLoc';   // 🏬 มุม SAP ของไลน์ปลายทาง (2026-09-08)
+import { slocCodeOfLine } from '../utils/storageLoc';
+import Icon from './Icon';   // 🏬 มุม SAP ของไลน์ปลายทาง (2026-09-08)
 
 /* ═══ 🕐 Store Time Chart — สโตร์เตรียมของส่งเข้าไลน์ (2xx/3xx/5xx) ═══════════
    ที่มา (user 2026-08-26): "รอบการส่งของจาก Warehouse ไปลูกค้า ดูเข้าใจง่าย ชัดเจนที่สุด
@@ -481,7 +482,7 @@ export default function StoreTimeChart({
                     </span>
                     <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>
                       {`${list.length} ${tr("รอบ")} · ✅ ${okN}`}
-                      {gd ? ` · 🎴 ${gd.totalKanban}` : ''}
+                      {gd ? ` · ${gd.totalKanban}` : ''}
                     </span>
                   </div>
                   <div style={{ flex: 1, position: 'relative', height: rowH }}>
@@ -555,13 +556,13 @@ export default function StoreTimeChart({
             <div style={{ position: 'fixed', left, top, width: W, zIndex: 1401, background: 'var(--bg3-surf)', border: `1px solid ${st.border}`, borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-float)', padding: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <span style={{ fontSize: 14, fontWeight: 900, color: 'var(--text)' }}>
-                  {r.shift === 'night' ? '🌙' : '☀️'} {tr('รอบ')} {r.round_no} · {hhmm(r.delivery_time)}
+                  {r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>} {tr('รอบ')} {r.round_no} · {hhmm(r.delivery_time)}
                 </span>
                 <span style={chip('rgba(0,0,0,0.15)', st.color)}>{tr(st.label)}</span>
               </div>
               <div style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 700, marginBottom: 6 }}>{r.line_name}</div>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
-                {alloc.parts.length} {tr('พาร์ท · 🎴')} <b style={{ color: '#f59e0b' }}>{alloc.totalKanban}</b> {tr("การ์ด")}
+                {alloc.parts.length} {tr('พาร์ท ·')} <b style={{ color: '#f59e0b' }}>{alloc.totalKanban}</b> {tr("การ์ด")}
               </div>
               <StockNote cov={cov} fmt={fmt} />
               <button onClick={() => goToCard(r)}
@@ -589,7 +590,7 @@ export default function StoreTimeChart({
           }}>{tr(f.label)}</button>
         ))}
         <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 6 }}>{tr('เรียง:')}</span>
-        {[{ k: 'urgent', label: tr("⚡ ใกล้ดิวก่อน") }, { k: 'time', label: tr("ตามเวลาส่ง") }].map(s => (
+        {[{ k: 'urgent', label: tr("ใกล้ดิวก่อน") }, { k: 'time', label: tr("ตามเวลาส่ง") }].map(s => (
           <button key={s.k} onClick={() => setSortMode(s.k)} style={{
             padding: '6px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
             background: sortMode === s.k ? 'var(--accent)' : 'var(--bg2)',
@@ -631,7 +632,7 @@ export default function StoreTimeChart({
                   {tr("ยอดที่เห็นเป็น")} <b>{tr('ยอดเต็ม ยังไม่หักของที่อาจมีอยู่ที่ไลน์แล้ว')}</b> ·
                   {tr("เวลาที่พลอต")} = <b>{tr('เวลาที่ไลน์เริ่มต้องใช้ของชิ้นนั้น')}</b> ({tr("กำหนดส่ง) ไม่ใช่เวลาที่ของหมดจริง · ลำดับส่งของยังถูกต้องตามคิวใบผลิต")}
                   <div style={{ marginTop: 2 }}>
-                    {tr("ส่งของแล้วบันทึกที่")} <b>{tr('Line Stock → + จ่ายพาร์ทเข้าไลน์')}</b> — {tr("แถวยอดจะขึ้นเอง แล้วรอบหน้าระบบหักให้ พาร์ทนั้นจะเลิกขึ้น")} 📥
+                    {tr("ส่งของแล้วบันทึกที่")} <b>{tr('Line Stock → + จ่ายพาร์ทเข้าไลน์')}</b> — {tr("แถวยอดจะขึ้นเอง แล้วรอบหน้าระบบหักให้ พาร์ทนั้นจะเลิกขึ้น")} <Icon glyph="📥" size="1em" />
                   </div>
                 </div>
               </div>
@@ -682,7 +683,7 @@ export default function StoreTimeChart({
                         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.line}</div>
                         <div style={{ fontSize: 11, fontWeight: 700, color: tone }}>
                           {first == null ? tr("— ยังคำนวณเวลาไม่ได้")
-                            : `${q.firstAssumed ? '📥 ' : ''}${clockOf(first)} · ${inMs(first, q.firstAssumed)}`}
+                            : `${q.firstAssumed ? '' : ''}${clockOf(first)} · ${inMs(first, q.firstAssumed)}`}
                         </div>
                       </div>
                       <div style={{ flex: 1, position: 'relative', height: 34 }}>
@@ -744,7 +745,7 @@ export default function StoreTimeChart({
             </div>
             <div style={{ padding: '5px 10px', borderTop: '1px solid var(--border2)', fontSize: 11, color: 'var(--muted)' }}>
               ⚠️ WIP {tr("ที่ใช้คำนวณ = ยอดในระบบ")} <b>{tr('หักด้วยของที่ผลิตไปแล้ววันนี้')}</b> ({tr("คำนวณจากใบผลิต ไม่ได้อ่านจากยอดตัดสต็อก เพราะ backflush ยังไม่ทำงาน")}) · {assumeWip0
-                ? <>{tr('พาร์ทที่ยังไม่เคยตั้งยอดที่ไลน์ ถูกมองเป็น')} <b>0</b> {tr('(วงแหวน 📥) — เป็น')}<b>{tr('กำหนดส่ง')}</b> {tr('ไม่ใช่ “ของหมดแล้ว”')}</>
+                ? <>{tr('พาร์ทที่ยังไม่เคยตั้งยอดที่ไลน์ ถูกมองเป็น')} <b>0</b> {tr('(วงแหวน) — เป็น')}<b>{tr('กำหนดส่ง')}</b> {tr('ไม่ใช่ “ของหมดแล้ว”')}</>
                 : <>{tr("พาร์ทที่ยังไม่เคยตั้งยอดที่ไลน์")} = <b>{tr('คำนวณไม่ได้')}</b> {tr('ไม่ใช่ “ของหมด”')}</>}
             </div>
           </div>
@@ -761,7 +762,7 @@ export default function StoreTimeChart({
                 {selItems.length ? `☑ ${tr("เลือกแล้ว")} ${selItems.length} ${tr("รายการ")} · ${selItems.reduce((s, it) => s + it.qty, 0).toLocaleString()} ${tr("ชิ้น")}` : tr("① ติ๊กพาร์ทในรายการด้านล่าง → ② กดสร้างใบส่ง")}
               </span>
               <span style={{ fontSize: 12, color: 'var(--muted)', flex: '1 1 200px' }}>
-                {tr("ใบจะเข้า 🔄 คิวเติม WIP (คิวเดียวกับที่ไลน์เรียก) → กด \"เริ่มเตรียม\" สแกนพาร์ท+จำนวน (ตัดสต็อกให้เลย) → ถึงไลน์สแกนจุดส่ง → ผลิตยืนยันรับ")}
+                {tr("ใบจะเข้า คิวเติม WIP (คิวเดียวกับที่ไลน์เรียก) → กด \"เริ่มเตรียม\" สแกนพาร์ท+จำนวน (ตัดสต็อกให้เลย) → ถึงไลน์สแกนจุดส่ง → ผลิตยืนยันรับ")}
               </span>
               {selItems.length > 0 && (
                 <button onClick={() => setSel({})} disabled={creating}
@@ -773,7 +774,7 @@ export default function StoreTimeChart({
                 style={{ minHeight: 44, padding: '10px 20px', borderRadius: 'var(--radius)', border: 'none',
                   background: selItems.length ? 'var(--accent)' : 'var(--bg3)', color: selItems.length ? 'var(--accent-ink)' : 'var(--muted)',
                   fontSize: 14, fontWeight: 800, cursor: selItems.length ? 'pointer' : 'not-allowed', fontFamily: 'var(--font-body)' }}>
-                {creating ? tr("กำลังสร้าง…") : `🚚 ${tr("สร้างใบส่ง")} (${selItems.length})`}
+                {creating ? tr("กำลังสร้าง…") : `${tr("สร้างใบส่ง")} (${selItems.length})`}
               </button>
             </div>
           )}
@@ -797,7 +798,7 @@ export default function StoreTimeChart({
                   <div style={{ marginTop: 4, fontSize: 12, fontWeight: 800, color: urgTone(q.firstRunoutMs, q.firstAssumed) }}>
                     {q.firstRunoutMs != null
                       ? (q.firstAssumed
-                        ? `📥 ${tr("ต้องส่งก่อน")} ${clockOf(q.firstRunoutMs)} · ${inMs(q.firstRunoutMs, true)}`
+                        ? `${tr("ต้องส่งก่อน")} ${clockOf(q.firstRunoutMs)} · ${inMs(q.firstRunoutMs, true)}`
                         : `⏳ ${tr("ไลน์จะขาดของ")} ${clockOf(q.firstRunoutMs)} · ${inMs(q.firstRunoutMs)}`)
                       : q.counts.unknown > 0 ? tr("❔ คำนวณเวลาไม่ได้ — ยังไม่มียอด WIP ที่ไลน์")
                       : q.counts.no_ct > 0   ? tr("⚠️ คำนวณเวลาไม่ได้ — ยังไม่ตั้ง cycle time")
@@ -840,9 +841,9 @@ export default function StoreTimeChart({
                     <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 260, overflowY: 'auto' }}>
                       {q.parts.map(p => {
                         const m = p.store === 'ok'    ? { c: 'var(--accent)', t: '✅' }
-                          : p.store === 'split'       ? { c: '#f59e0b', t: '🔀' }
+                          : p.store === 'split'       ? { c: '#f59e0b', t: '' }
                           : p.store === 'partial'     ? { c: '#f59e0b', t: '⚠️' }
-                          : p.store === 'none'        ? { c: '#ef4444', t: '🚨' }
+                          : p.store === 'none'        ? { c: '#ef4444', t: '' }
                           :                             { c: 'var(--muted)', t: '❔' };
                         const rr = RUNOUT_REASON[p.reason] || RUNOUT_REASON.unknown;
                         const k = selKey(q.line, p.mat_no);
@@ -867,7 +868,7 @@ export default function StoreTimeChart({
                               ? `WIP ${tr("ที่ไลน์: ยังไม่ได้ตั้งยอด — ระบบมองเป็น 0 · เวลานี้คือเวลาที่ไลน์เริ่มต้องใช้")} (${rr.label})`
                               : `WIP ${tr("ที่ไลน์")}: ${p.wipNow == null ? tr('ไม่มียอด') : fmt(p.wipNow)} · ${rr.label}`}
                               style={{ color: urgTone(p.runoutMs, p.assumed), whiteSpace: 'nowrap', fontSize: 11, fontWeight: 700 }}>
-                              {p.runoutMs != null ? `${p.assumed ? '📥' : '⏳'} ${clockOf(p.runoutMs)}` : rr.icon}
+                              {p.runoutMs != null ? `${p.assumed ? '' : '⏳'} ${clockOf(p.runoutMs)}` : rr.icon}
                             </span>
                             <span style={{ fontWeight: 800, color: m.c, whiteSpace: 'nowrap' }}>
                               {fmt(p.netTotal)}{p.cards > 0 ? ` · ${p.cards}${tr("ใบ")}` : ''}
@@ -886,7 +887,7 @@ export default function StoreTimeChart({
                                     {picked.lines.map(ln => { const c = slocOf(ln); return <option key={ln} value={ln}>➜ {c ? `${c} · ` : ''}{ln}</option>; })}
                                   </select>
                                 : <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }}
-                                    title={picked.sloc ? `${tr("พื้นที่")} SAP ${picked.sloc} · ${tr("ของวางที่")} ${picked.line}` : tr("ไลน์นี้ยังไม่ผูกรหัสคลัง SAP (ผูกที่ 📦 Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง)")}>
+                                    title={picked.sloc ? `${tr("พื้นที่")} SAP ${picked.sloc} · ${tr("ของวางที่")} ${picked.line}` : tr("ไลน์นี้ยังไม่ผูกรหัสคลัง SAP (ผูกที่ Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง)")}>
                                     ➜ {picked.sloc ? `${picked.sloc} · ` : ''}{picked.line}
                                   </span>
                             )}
@@ -960,7 +961,7 @@ export default function StoreTimeChart({
                           color: p.missed ? '#ef4444' : p.done ? '#22c55e' : 'var(--muted)',
                           border: `1px solid ${p.missed ? 'rgba(239,68,68,0.35)' : p.done ? 'rgba(34,197,94,0.25)' : 'var(--border)'}`,
                         }}>
-                          {p.missed ? '🔴' : p.done ? '✓' : p.icon} {tr(p.label)} {fmtMin(p.at)}
+                          <Icon glyph={p.missed ? '🔴' : p.done ? '✓' : p.icon} size="1em" /> {tr(p.label)} {fmtMin(p.at)}
                         </span>
                       ))}
                     </div>

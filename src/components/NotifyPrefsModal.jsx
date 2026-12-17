@@ -10,7 +10,8 @@ import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { myNotifyRows, groupNotifyRows, mutedSetOf, muteSummary } from '../utils/notifyPrefs';
 import { tr } from '../utils/i18n';
 import InfoMore from './InfoMore';   // 📝 คำอธิบายยาวพับไว้หลัง ⓘ (UI §6.10 · คำสั่ง user 04/11)
-import { toneVar, toneDim, toneLine } from '../utils/statusTone';   // 🎨 token พาเลต — ห้ามสีดิบในหน้า (UI §6.17)
+import { toneVar, toneDim, toneLine } from '../utils/statusTone';
+import Icon from './Icon';   // 🎨 token พาเลต — ห้ามสีดิบในหน้า (UI §6.17)
 
 const RULE_COLS = 'event_key, label, category, is_enabled, inapp_roles, can_mute, sort_order';
 
@@ -84,7 +85,7 @@ export default function NotifyPrefsModal({ role, onClose }) {
             <InfoMore id="notifyprefs_help" lead={tr("ปิดเรื่องที่ไม่อยากให้เด้ง — มีผลกับของคุณคนเดียว")}>
               {tr("สวิตช์นี้คุม")} <b>{tr('กระดิ่ง เสียง และการเด้งเข้ามือถือ')}</b> {tr("ของบัญชีคุณเท่านั้น คนอื่นในหน่วยงานยังได้รับตามปกติ · ปิดแล้วเรื่องนั้นจะไม่สร้างแจ้งเตือนใหม่ให้คุณ แต่ของเก่าที่เคยเด้งแล้วยังอยู่ในกระดิ่งเหมือนเดิม")}
               <div style={{ marginTop: 4 }}>
-                🔒 <b>{tr('งานที่รอคุณลงมือ ปิดไม่ได้')}</b> — {tr("ใบที่ส่งถึงตัวคุณโดยตรง และคิวงานของหน่วยงานคุณ จะเด้งเสมอ ไม่ว่าตั้งอะไรไว้ (เรื่องพวกนั้นจะขึ้นป้าย 🔒 ในลิสต์ข้างล่าง")})
+                <Icon glyph="🔒" size="1em" /> <b>{tr('งานที่รอคุณลงมือ ปิดไม่ได้')}</b> — {tr("ใบที่ส่งถึงตัวคุณโดยตรง และคิวงานของหน่วยงานคุณ จะเด้งเสมอ ไม่ว่าตั้งอะไรไว้ (เรื่องพวกนั้นจะขึ้นป้าย ในลิสต์ข้างล่าง")})
               </div>
             </InfoMore>
           </div>

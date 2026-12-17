@@ -194,7 +194,7 @@ export function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = 
       </div>
 
       {createModal && (
-        <Modal title={createModal.id ? `✏️ ${trI18n("แก้ข้อมูล")} ${createModal.ncr_no}` : trI18n("🚨 เปิด NCR ใหม่")} onClose={() => setCreateModal(null)} width={960}>
+        <Modal title={createModal.id ? `${trI18n("แก้ข้อมูล")} ${createModal.ncr_no}` : trI18n("เปิด NCR ใหม่")} onClose={() => setCreateModal(null)} width={960}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <Field label={trI18n('วันที่พบ')}><input type="date" style={inputSt} value={createModal.report_date} onChange={e => setCreateModal(f => ({ ...f, report_date: e.target.value }))} /></Field>
             <Field label={trI18n('ไลน์ผลิต')}>

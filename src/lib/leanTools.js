@@ -332,6 +332,26 @@ export function standardWork(data, procName) {
   return { proc: p, tt: a.tt, items, cycle: p.ct, totals, volumeMonth: a.dc.perMonth, workHrDay: a.dc.atSec ? a.dc.atSec / 3600 : null };
 }
 
+/** แบ่งหน้าใบงานมาตรฐาน (ชีท standardwork) — 1 หน้า ≤ `per` ขั้น · กลุ่มขนาน (3a/3b) ห้ามถูกตัดข้ามหน้า
+ *  เว้นแต่กลุ่มเดียวยาวเกินหน้า (ตามกติกา Excel) · คืน [[item…], …] · ไม่มีแถว = [] */
+export function swPages(items, per = 10) {
+  const groups = [];
+  for (const it of items || []) {
+    const g = String(it.no).replace(/[a-z]+$/, '');
+    if (groups.length && groups[groups.length - 1].g === g) groups[groups.length - 1].rows.push(it);
+    else groups.push({ g, rows: [it] });
+  }
+  const pages = [];
+  let cur = [];
+  for (const { rows } of groups) {
+    if (cur.length && cur.length + rows.length > per) { pages.push(cur); cur = []; }
+    if (rows.length > per) { for (let i = 0; i < rows.length; i += per) pages.push(rows.slice(i, i + per)); continue; }
+    cur.push(...rows);
+  }
+  if (cur.length) pages.push(cur);
+  return pages;
+}
+
 /* ── สรุป: ปัญหาที่พบ (Excel Summary · เกณฑ์เดียวกับไฟล์) ─────────────────────────── */
 export const LEAN_THRESHOLDS = { lineBalance: [85, 70], vaPct: [30, 15], oee: [85, 60], near: 0.9 };
 const f1 = (v) => (v == null ? '-' : (Math.round(v * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));

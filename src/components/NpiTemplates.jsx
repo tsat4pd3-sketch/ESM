@@ -11,6 +11,8 @@ import { DeleteButton } from './IconButton';
 
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 
 export default function NpiTemplates({ templates, onChanged }) {
@@ -72,11 +74,11 @@ export default function NpiTemplates({ templates, onChanged }) {
           <select value={tpl?.id || ''} onChange={e => setTplId(e.target.value)} style={{ ...inp, width: 'auto', minWidth: 240 }}>
             {templates.map(t => <option key={t.id} value={t.id}>{tr(t.label)}{t.customer ? ` (${t.customer})` : ''}{t.is_active ? '' : tr(" · ปิดใช้")}</option>)}
           </select>
-          {tpl && <button style={ghost} onClick={() => setTplModal({ ...tpl })}>{tr('✏️ แม่แบบ')}</button>}
+          {tpl && <button style={ghost} onClick={() => setTplModal({ ...tpl })}>{<><Icon glyph="✏️" size="1em" /> {tr('แม่แบบ')}</>}</button>}
         </div>
         <button style={btn()} onClick={() => setTplModal({ code: '', label: '', customer: '', description: '', is_active: true, sort: (templates.length + 1) * 10 })}>{tr('+ แม่แบบ')}</button>
       </div>
-      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>{tr('แก้แม่แบบไม่ย้อนแก้พาร์ทที่สร้างไปแล้ว — พาร์ทกด 🔄 sync แม่แบบ เพื่อเติมรายการที่ขาด · code ใช้จับคู่ตอน sync (สร้างแล้วไม่ควรเปลี่ยน)')}</div>
+      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>{tr('แก้แม่แบบไม่ย้อนแก้พาร์ทที่สร้างไปแล้ว — พาร์ทกด sync แม่แบบ เพื่อเติมรายการที่ขาด · code ใช้จับคู่ตอน sync (สร้างแล้วไม่ควรเปลี่ยน)')}</div>
 
       {tpl && (
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12, alignItems: 'start' }}>
@@ -92,7 +94,7 @@ export default function NpiTemplates({ templates, onChanged }) {
                   <td style={tdSt}>{p.seq}</td>
                   <td style={tdSt}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 'var(--r-xs)', background: p.color || 'var(--border)', marginRight: 6 }} /><b>{tr(p.label)}</b>{p.description && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{p.description}</div>}</td>
                   <td style={{ ...tdSt, fontFamily: 'monospace', fontSize: 11 }}>{p.code}</td>
-                  <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setPhModal({ ...p, color: p.color || '', description: p.description || '' })}>✏️</button> <DeleteButton onClick={async () => await delPhase(p)} title={tr('ลบ')} /></td>
+                  <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setPhModal({ ...p, color: p.color || '', description: p.description || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delPhase(p)} title={tr('ลบ')} /></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -111,11 +113,11 @@ export default function NpiTemplates({ templates, onChanged }) {
                     <td style={tdSt}>{phases.find(p => p.code === d.phase_code)?.label || <span style={{ color: 'var(--amber)' }}>{d.phase_code} {tr('(ไม่มีเฟส)')}</span>}</td>
                     <td style={tdSt}>{d.seq}</td>
                     <td style={tdSt}><b style={{ color: 'var(--text)' }}>{tr(d.label)}</b><div style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--muted)' }}>{d.code}</div></td>
-                    <td style={tdSt}>{DOC_KIND[d.doc_kind]?.icon} {tr(DOC_KIND[d.doc_kind]?.label)}</td>
+                    <td style={tdSt}><Icon glyph={DOC_KIND[d.doc_kind]?.icon} size="1em" /> {tr(DOC_KIND[d.doc_kind]?.label)}</td>
                     <td style={tdSt}>{OWNER_ROLE[d.owner_role] || d.owner_role || '—'}</td>
                     <td style={tdSt}>{d.required ? '✓' : '—'}</td>
                     <td style={tdSt}>{d.ppap_element && <Pill label="PPAP" color="#a855f7" small />}</td>
-                    <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setDvModal({ ...d, owner_role: d.owner_role || '' })}>✏️</button> <DeleteButton onClick={async () => await delDeliv(d)} title={tr('ลบ')} /></td>
+                    <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setDvModal({ ...d, owner_role: d.owner_role || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delDeliv(d)} title={tr('ลบ')} /></td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -127,7 +129,7 @@ export default function NpiTemplates({ templates, onChanged }) {
 
       {tplModal && (
         <Modal title={tplModal.id ? tr('แก้ไขแม่แบบ') : tr('สร้างแม่แบบ (ลูกค้าใหม่)')} onClose={() => setTplModal(null)} width={560}
-          footer={<><button style={ghost} onClick={() => setTplModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveTpl}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setTplModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveTpl}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่อแม่แบบ *')} span={2}><input style={inp} value={tplModal.label} onChange={e => setTplModal({ ...tplModal, label: e.target.value })} placeholder="Isuzu NPD / Honda NMS" /></Field>
             {!tplModal.id && <Field label="code" hint={tr('เว้นว่าง = สร้างจากชื่อ')}><input style={inp} value={tplModal.code || ''} onChange={e => setTplModal({ ...tplModal, code: e.target.value })} /></Field>}
@@ -142,7 +144,7 @@ export default function NpiTemplates({ templates, onChanged }) {
       )}
       {phModal && (
         <Modal title={phModal.id ? tr('แก้ไขเฟส') : tr('เพิ่มเฟส')} onClose={() => setPhModal(null)} width={520}
-          footer={<><button style={ghost} onClick={() => setPhModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={savePhase}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setPhModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={savePhase}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่อเฟส *')} span={2}><input style={inp} value={phModal.label} onChange={e => setPhModal({ ...phModal, label: e.target.value })} /></Field>
             <Field label="code" hint={phModal.id ? tr('เปลี่ยนไม่ได้') : tr('ว่าง = จากชื่อ')}><input style={inp} value={phModal.code || ''} disabled={!!phModal.id} onChange={e => setPhModal({ ...phModal, code: e.target.value })} /></Field>
@@ -154,13 +156,13 @@ export default function NpiTemplates({ templates, onChanged }) {
       )}
       {dvModal && (
         <Modal title={dvModal.id ? tr('แก้ไขรายการ') : tr('เพิ่มรายการเอกสาร')} onClose={() => setDvModal(null)} width={600}
-          footer={<><button style={ghost} onClick={() => setDvModal(null)}>{tr('ยกเลิก')}</button><button style={btn()} disabled={saving} onClick={saveDeliv}>{tr('บันทึก')}</button></>}>
+          footer={<><button style={ghost} onClick={() => setDvModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveDeliv}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชื่อรายการ *')} span={2}><input style={inp} value={dvModal.label} onChange={e => setDvModal({ ...dvModal, label: e.target.value })} /></Field>
             <Field label="code" hint={dvModal.id ? tr('เปลี่ยนไม่ได้') : tr('ว่าง = จากชื่อ')}><input style={inp} value={dvModal.code || ''} disabled={!!dvModal.id} onChange={e => setDvModal({ ...dvModal, code: e.target.value })} /></Field>
             <Field label={tr('เฟส *')}><select style={inp} value={dvModal.phase_code} onChange={e => setDvModal({ ...dvModal, phase_code: e.target.value })}>{phases.map(p => <option key={p.code} value={p.code}>{tr(p.label)}</option>)}</select></Field>
             <Field label={tr('ลำดับในเฟส')}><input type="number" style={inp} value={dvModal.seq} onChange={e => setDvModal({ ...dvModal, seq: e.target.value })} /></Field>
-            <Field label={tr('ชนิดเอกสาร')}><select style={inp} value={dvModal.doc_kind} onChange={e => setDvModal({ ...dvModal, doc_kind: e.target.value })}>{Object.entries(DOC_KIND).map(([k, m]) => <option key={k} value={k}>{m.icon} {tr(m.label)}</option>)}</select></Field>
+            <Field label={tr('ชนิดเอกสาร')}><select style={inp} value={dvModal.doc_kind} onChange={e => setDvModal({ ...dvModal, doc_kind: e.target.value })}>{Object.entries(DOC_KIND).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</select></Field>
             <Field label={tr('ทีมเจ้าของ (default)')}><select style={inp} value={dvModal.owner_role} onChange={e => setDvModal({ ...dvModal, owner_role: e.target.value })}><option value="">—</option>{Object.entries(OWNER_ROLE).map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}</select></Field>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 18, fontSize: 12.5 }}>
               <label><input type="checkbox" checked={dvModal.required !== false} onChange={e => setDvModal({ ...dvModal, required: e.target.checked })} /> {tr('บังคับ')}</label>

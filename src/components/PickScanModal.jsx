@@ -19,11 +19,13 @@
  */
 import InfoBoxes, { MODAL_W } from './InfoBoxes';
 import { useState, useCallback } from 'react';
+import useIsMobile from '../utils/useIsMobile';
 import ScanModal from './ScanModal';
 import { qtyUnit, isCoilUom } from '../utils/coilUom';
 import { checkPickPart, checkPickQty, buildPickPayload, validatePickPayload, overrideReasonOk, OVERRIDE_REASONS } from '../utils/replenishGate';
 
 import { tr } from '../utils/i18n';
+import BusyButton from './BusyButton';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
 const btn = (bg, color, border = 'transparent', disabled = false) => ({
   padding: '9px 16px', borderRadius: 8, border: `1px solid ${border}`, background: bg, color,
@@ -32,6 +34,7 @@ const btn = (bg, color, border = 'transparent', disabled = false) => ({
 });
 
 export default function PickScanModal({ request, canOverride = false, fullName, busy = false, onConfirm, onLogEvent, onClose }) {
+  const isMobile = useIsMobile();
   const [scanOpen, setScanOpen] = useState(false);
   const [part, setPart]         = useState(null);      // ผล checkPickPart ล่าสุด
   const [qty, setQty]           = useState(String(request?.request_qty ?? ''));
@@ -61,13 +64,13 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
     if (!canConfirm) return;
     const payload = buildPickPayload({ gate: 'scanned', qty, scanRaw: part.actual });
     if (validatePickPayload(payload)) return;
-    onConfirm?.(payload, null, qtyCheck);
+    return onConfirm?.(payload, null, qtyCheck);
   };
   const confirmOverride = () => {
     if (!canOverride || !overrideReasonOk(reasonKey, reasonNote) || !qtyOk || busy) return;
     const payload = buildPickPayload({ gate: 'override', qty, scanRaw: part?.actual || null, reasonKey, reasonNote, overrideBy: fullName });
     if (validatePickPayload(payload)) return;
-    onConfirm?.(payload, { outcome: 'override', status_code: part?.status || 'no_scan', scanned_raw: part?.actual || null,
+    return onConfirm?.(payload, { outcome: 'override', status_code: part?.status || 'no_scan', scanned_raw: part?.actual || null,
       expected: request?.mat_no || null, actual: part?.actual || null, reason: payload.picked_override_reason }, qtyCheck);
   };
 
@@ -76,9 +79,9 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
   return (
     <>
       {/* ไม่ปิดจาก backdrop — มีช่องกรอกจำนวน/เหตุผล (UI-CONVENTIONS §5) */}
-      <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, paddingBottom: 'calc(16px + var(--mnav-h, 0px))' }}>
         <div onClick={e => e.stopPropagation()} className="modal-scroll"
-          style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: MODAL_W, maxHeight: '92vh', overflowY: 'auto' }}>
+          style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: MODAL_W, maxHeight: 'calc(92vh - var(--mnav-h, 0px))', overflowY: 'auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ margin: 0, fontSize: 16, color: 'var(--text)' }}>{tr('เริ่มเตรียม — สแกนยืนยันของที่หยิบ')}</h3>
             <button onClick={onClose} className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>✕</button>
@@ -86,7 +89,7 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
 
           {/* 📐 08/12 — กล่องข้อมูลมาตรฐาน (InfoBoxes): ชื่อพาร์ทเต็มแถว · จำนวน/ปลายทาง 2 คอลัมน์เท่ากัน */}
           <InfoBoxes style={{ marginTop: 12 }} items={[
-            { label: 'ใบต้องการพาร์ท', value: request?.part_name || `MAT ${request?.mat_no || '—'}`, sub: request?.part_name ? `MAT ${request?.mat_no || '—'}` : null, wide: true },
+            { label: 'พาร์ท', value: request?.part_name || `MAT ${request?.mat_no || '—'}`, sub: request?.part_name ? `MAT ${request?.mat_no || '—'}` : null, wide: true },
             { label: isCoilUom(request?.uom) ? 'ต้องใช้ (kg · จ่ายเป็นม้วน)' : 'จำนวนที่ขอ', value: fmt(request?.request_qty), big: true },
             { label: 'ปลายทาง', value: `➜ ${request?.line_name || '—'}`, tone: 'blue' },
           ]} />
@@ -138,14 +141,15 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
           {!overriding && (
             <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
               <button onClick={onClose} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('ยกเลิก')}</button>
-              <button onClick={confirmScanned} disabled={!canConfirm} style={btn(canConfirm ? '#22c55e' : 'var(--bg3)', canConfirm ? '#04140a' : 'var(--muted)', 'transparent', !canConfirm)}>
-                {busy ? '…' : tr('🔧 ยืนยัน · เริ่มเตรียม')}
-              </button>
+              {/* 📱 09/12 มือถือ: ปุ่มหลักยืดเต็มที่เหลือ ปุ่มยกเลิกแคบ (user เคาะ) */}
+              <BusyButton bare onClick={confirmScanned} busy={busy} disabled={!canConfirm} style={{ ...btn(canConfirm ? '#22c55e' : 'var(--bg3)', canConfirm ? '#04140a' : 'var(--muted)', 'transparent', !canConfirm), flex: isMobile ? '1 1 auto' : undefined }}>
+                {tr('🔧 ยืนยัน · เริ่มเตรียม')}
+              </BusyButton>
             </div>
           )}
 
           {!partOk && (
-            <div style={{ marginTop: 12, borderTop: '1px dashed var(--border2)', paddingTop: 10 }}>
+            <div style={{ marginTop: 12, fontSize: 11.5, color: 'var(--muted)', background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
               {canOverride ? (
                 !overriding ? (
                   <button onClick={() => setOverriding(true)} disabled={busy}
@@ -164,10 +168,10 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
                     <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>{tr('ผู้ปลด:')} {fullName || '—'}</div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-end' }}>
                       <button onClick={() => setOverriding(false)} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('กลับไปสแกน')}</button>
-                      <button onClick={confirmOverride} disabled={busy || !qtyOk || !overrideReasonOk(reasonKey, reasonNote)}
+                      <BusyButton bare onClick={confirmOverride} busy={busy} disabled={!qtyOk || !overrideReasonOk(reasonKey, reasonNote)}
                         style={btn('#ef4444', '#fff', 'transparent', busy || !qtyOk || !overrideReasonOk(reasonKey, reasonNote))}>
-                        {busy ? '…' : tr('🔓 ปลดบล็อก + เริ่มเตรียม')}
-                      </button>
+                        {tr('🔓 ปลดบล็อก + เริ่มเตรียม')}
+                      </BusyButton>
                     </div>
                   </div>
                 )

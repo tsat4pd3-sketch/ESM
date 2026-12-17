@@ -3,6 +3,7 @@ import { tr } from '../../utils/i18n';
 import { ROLE_OPTIONS, ORG_LEVELS } from '../../utils/roleMeta';
 import { accessSummaryForRole } from '../../App';
 import CollapseCard from '../../components/CollapseCard';   // 📚 ตารางอ้างอิงชุดสิทธิ์ — พับเป็นค่าเริ่มต้น (21/10 · คำสั่ง user)
+import Icon from '../../components/Icon';
 import { ROLE_GROUPS } from './shared';
 
 export function renderRoleReference() {
@@ -11,7 +12,7 @@ export function renderRoleReference() {
         title={tr('ชุดสิทธิ์มีอะไรบ้าง / เข้าหน้าไหนได้')} count={ROLE_OPTIONS.length}
         style={{ background: 'var(--bg3)', border: '1px solid var(--border2)' }}>
         <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
-          {tr("หมวดที่เข้าได้อ่านสดจากตารางสิทธิ์ปัจจุบัน — ปรับรายหน้าได้ที่เมนู 🔐 จัดการสิทธิ์")}
+          {tr("หมวดที่เข้าได้อ่านสดจากตารางสิทธิ์ปัจจุบัน — ปรับรายหน้าได้ที่เมนู จัดการสิทธิ์")}
         </div>
         {/* 🏷️ ผูกชุดสิทธิ์แกน "ขอบเขต" เข้ากับระดับในรหัส Cost Center (21/10 · คำสั่ง user)
             🔴 เป็นวิธี "อ่านรหัส" ให้คนเข้าใจตรงกัน — ระบบยังตัดสินลำดับชั้นจากผังองค์กรจริงเสมอ */}
@@ -22,7 +23,7 @@ export function renderRoleReference() {
           {' '}<b style={{ color: 'var(--text2)' }}>{tr("หลักที่ 5 = ระดับในผัง")}</b> (3 {tr("ฝ่าย · 4 ส่วนงาน · 5 แผนก · 6 กลุ่ม/ไลน์")}) ·
           {' '}{tr("หลักที่ 6 = หน่วยไหนในระดับนั้น (46 / 47 …) · ที่เหลือ = แตกย่อยลงไป")}
           <div style={{ marginTop: 3 }}>
-            🏢 <b style={{ color: 'var(--text2)' }}>{tr("ยังไม่มีชุดสิทธิ์ของชั้น \"แผนก\" (เลเวล 5) แยกต่างหาก")}</b> —
+            <Icon glyph="🏢" size="1em" /> <b style={{ color: 'var(--text2)' }}>{tr("ยังไม่มีชุดสิทธิ์ของชั้น \"แผนก\" (เลเวล 5) แยกต่างหาก")}</b> —
             {tr("ใช้")} <b>{tr('สิทธิ์ระดับส่วน')}</b> {tr('แล้วติ๊ก')} <b>{tr('Cost Center ของแผนกนั้น')}</b> ({tr("ช่อง ④ ในหน้าแก้บัญชี) ⇒ แก้ได้เฉพาะแผนกนั้น + ทุกไลน์/ทีมใต้ลงไป")}
           </div>
           <div style={{ marginTop: 3 }}>
@@ -61,7 +62,7 @@ export function renderRoleReference() {
                       </div>
                       {/* 13/11: role ไม่มีใบผ่านข้ามหน่วยอีกแล้ว — "แก้ของหน่วยไหนได้" ตั้งรายคนที่ช่อง ④/🌐 ของแต่ละบัญชี */}
                       <div style={{ fontSize: 11, marginTop: 1, color: 'var(--muted)' }}>
-                        🔒 role = {tr("ชุดปุ่ม · แก้ได้เฉพาะหน่วยที่บัญชีนั้นดูแล (ตั้งรายคนที่ช่องขอบเขต / ใบผ่าน")} 🌐)
+                        <Icon glyph="🔒" size="1em" /> role = {tr("ชุดปุ่ม · แก้ได้เฉพาะหน่วยที่บัญชีนั้นดูแล (ตั้งรายคนที่ช่องขอบเขต / ใบผ่าน")} <Icon glyph="🌐" size="1em" />)
                       </div>
                     </div>
                   </div>

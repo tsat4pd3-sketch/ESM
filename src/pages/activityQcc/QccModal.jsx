@@ -23,6 +23,8 @@ import QccFormBody from './QccForms';
 import { FORMS, PHOTO_SLOTS, STATUS, checkHeader, checkReview, checkSubmit, costTotal, fromMonthInput, isPermanentCode, monthsBetween,
   normalizeForms, progressPct, toMonthInput, unitLabel } from './qcc.js';
 import { notifyQccResult, notifyQccSubmitted } from './qccNotify.js';
+import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -157,14 +159,14 @@ export default function QccModal({ mode, init, year, onClose, onSaved, canWriteS
     /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดทั้งโครงการทิ้ง */
     <Modal width={1180} busy={busy || !!crop} onClose={onClose}
       title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        👥 {mode === 'add' ? tr('โครงการกลุ่ม QCC ใหม่') : `${p.group_name}${p.reg_no ? ` · ${p.reg_no}` : ''}`}
+        <Icon glyph="👥" size="1em" /> {mode === 'add' ? tr('โครงการกลุ่ม QCC ใหม่') : `${p.group_name}${p.reg_no ? ` · ${p.reg_no}` : ''}`}
         {mode !== 'add' && <StatusChip status={init.status} />}
       </span>}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr(ro && mode !== 'review' ? 'ปิด' : 'ยกเลิก')}</button>
-          {!ro && <button className="pg-btn" onClick={() => save(false)} disabled={busy}>{busy ? tr('กำลังบันทึก…') : tr(mode === 'add' ? 'บันทึกร่าง' : 'บันทึก')}</button>}
-          {!ro && <button className="pg-btn" onClick={() => save(true)} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก + ส่งพิจารณา')}</button>}
-          {mode === 'review' && <button className="pg-btn" onClick={review} disabled={busy || !rv.status} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{busy ? tr('กำลังบันทึก…') : tr('บันทึกผลพิจารณา')}</button>}
+          {!ro && <BusyButton onClick={() => save(false)} disabled={busy}>{tr(mode === 'add' ? 'บันทึกร่าง' : 'บันทึก')}</BusyButton>}
+          {!ro && <BusyButton bare className="pg-btn" onClick={() => save(true)} disabled={busy} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก + ส่งพิจารณา')}</BusyButton>}
+          {mode === 'review' && <BusyButton bare className="pg-btn" onClick={review} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={!rv.status} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึกผลพิจารณา')}</BusyButton>}
       </>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {init.status === 'rejected' && init.review_note && (

@@ -214,8 +214,8 @@ const NULLISH = (i) => ({
    รายตาราง (ตอนนี้: กะโมฆะใน `production_sessions` · ดู PATCH ข้างล่าง) — **ห้ามลดจำนวนแถว** */
 const ROWS = [...Array.from({ length: 13 }, (_, i) => ROW(i + 1)), NULLISH(14), ROW(15)]
 
-const thenable = (rows = ROWS) => {
-  const res = { data: rows, error: null, count: rows.length }
+const thenable = (rows = ROWS, err = null) => {
+  const res = err ? { data: null, error: err, count: null } : { data: rows, error: null, count: rows.length }
   const h = {
     get(t, p) {
       /* ⏱️ LAT — หน่วงคำตอบเหมือนเน็ตจริง (2026-10-08 · ตั้งด้วย `window.__lat = 150`)
@@ -225,7 +225,7 @@ const thenable = (rows = ROWS) => {
       const lat = () => (typeof window !== 'undefined' && Number(window.__lat)) || 0;
       const settle = (v) => (lat() ? new Promise((r) => setTimeout(() => r(v), lat())) : Promise.resolve(v));
       if (p === 'then') return (res2) => settle(res).then(res2)
-      if (p === 'maybeSingle' || p === 'single') return () => settle({ data: rows[0], error: null })
+      if (p === 'maybeSingle' || p === 'single') return () => settle(err ? res : { data: rows[0], error: null })
       if (p === 'catch' || p === 'finally') return () => proxy
       return () => proxy
     },
@@ -510,6 +510,10 @@ const TABLE_ROWS = {
      ไม่เคยถูกรันใน harness · แถว NULLISH = พิกัดว่าง ⇒ ต้องไม่ทำให้กรอบครอปพัง (cropBox ข้ามจุดที่ไม่มีพิกัด) */
   machine_points: (r, i) => ({ ...r, machine_no: `SP-${i}`, line_name: LINE_NAME((i % 3) + 1),
     pos_top: isNullish(r) ? null : `${(40 + (i * 7) % 22).toFixed(2)}%`, pos_left: isNullish(r) ? null : `${(35 + (i * 11) % 30).toFixed(2)}%` }),
+  /* 🎈 หมุดจุดนำเสนอ /esm-overview?tab=tour (11/12) — ต้องมีพิกัด (เลข 0–100) ให้บอลลูนถูกวาดจริง · ป้ายสั้นแบบของจริง
+     แถว i%4===0 = ยังไม่ปัก (x/y null) ⇒ แถบ "ยังไม่ได้ปักบนผัง" ถูกรันด้วย · แถว NULLISH = ว่างตามกติกา */
+  esm_tour_pins: (r, i) => ({ ...r, label: String(i), is_alt: i === 5, pages: [{ to: '/daily-report', label: 'รายงานผลิต' }],
+    x: isNullish(r) || i % 4 === 0 ? null : 12 + (i * 13) % 76, y: isNullish(r) || i % 4 === 0 ? null : 15 + (i * 17) % 70 }),
   /* จุดงาน + จุดประจำ + รูปผัง — ให้สาย "รูปคนบนผัง LAYOUT" ถูกรัน (เดิมไม่มีพิกัด = ไม่มีจุดถูกวาด) */
   workstations: (r, i) => ({ ...r, station_name: `ST-${i} SPOT WELD`, line_id: 3, line_name: LINE_NAME(3),
     /* 🎯 (12/10) ทักษะที่จุดต้องการ — 2 ใน 3 จุดตั้งไว้ ⇒ แผง "ยืนจุดที่ทักษะยังไม่ถึง" + "ยังไม่ตั้งทักษะ" ถูกรันทั้งคู่ */
@@ -1509,7 +1513,25 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
             cards: [{ id: 's1', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ HDF01', kind: 'temp', points: [], win: '8h', chart: 'line', warnHi: '44', limHi: '48' },
               { id: 's2', type: 'sensor_trend', def: '', field: '', w: 2, title: '', kind: 'vibration', points: ['HDF01-MD1-TXTA221'], win: '1h' },
               { id: 's4', type: 'sensor_trend', def: '', field: '', w: 3, title: 'อุณหภูมิ (เกจ)', kind: 'temp', points: [], win: '1h', chart: 'gauge', warnHi: '42', limHi: '46' },
-              { id: 's3', type: 'sensor_trend', def: '', field: '', w: 1, title: 'อุณหภูมิรายวัน', kind: 'temp', points: [], win: 'range' }] }],
+              { id: 's3', type: 'sensor_trend', def: '', field: '', w: 1, title: 'อุณหภูมิรายวัน', kind: 'temp', points: [], win: 'range' }] },
+          /* 🧩 10/12 การ์ดสร้างเอง (เฟส 1) — `?dash=wdb-4` ครบ 3 แหล่ง × 5 รูปแบบ */
+          { id: 'wdb-4', name: 'สร้างเอง (ตัวอย่าง)', description: 'การ์ดเลือกข้อมูล/กราฟเอง', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            cards: [{ id: 'u1', type: 'custom', def: '', field: '', w: 1, title: 'OEE รวม', sec: '', line: '', lines: [], src: 'session', dim: 'none', measure: 'oee', chart: 'kpi', shift: '', topN: 10 },
+              { id: 'u2', type: 'custom', def: '', field: '', w: 2, title: 'OEE ตามวัน', sec: '', line: '', lines: [], src: 'session', dim: 'time', measure: 'oee', chart: 'line', shift: '', topN: 10 },
+              { id: 'u3', type: 'custom', def: '', field: '', w: 2, title: 'นาทีหยุดตามเครื่อง', sec: '', line: '', lines: [], src: 'downtime', dim: 'machine', measure: 'dt_min', chart: 'pareto', shift: '', topN: 10 },
+              { id: 'u4', type: 'custom', def: '', field: '', w: 1, title: 'ยอดผลิตรายไลน์ (กะเช้า)', sec: '', line: '', lines: [], src: 'session', dim: 'line', measure: 'produced', chart: 'bar', shift: 'day', topN: 10 },
+              { id: 'u5', type: 'custom', def: '', field: '', w: 3, title: 'ของเสียตามประเภท', sec: '', line: '', lines: [], src: 'defect', dim: 'defect_type', measure: 'ng_qty', chart: 'table', shift: '', topN: 10 }] },
+          /* 🧩 10/12 การ์ดสร้างเอง (เฟส 2) — `?dash=wdb-5` แหล่ง ใบงาน/เซนเซอร์/KPI + สูตร (ดู KPI เต็มปี: &scale=month&from=2026-01-01) */
+          { id: 'wdb-5', name: 'สร้างเอง เฟส 2 (ตัวอย่าง)', description: 'ใบงาน · เซนเซอร์ · KPI · สูตร', share_roles: [], share_sections: [], created_by: 'audit-user', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            cards: [{ id: 'v1', type: 'custom', def: '', field: '', w: 1, title: 'ใบงานตามสถานะ', sec: '', line: '', lines: [], src: 'wf', dim: 'wf_status', measure: 'wf_count', chart: 'bar', shift: '', topN: 10 },
+              { id: 'v2', type: 'custom', def: '', field: '', w: 1, title: 'เวลาเดินใบตามใบงาน', sec: '', line: '', lines: [], src: 'wf', dim: 'wf_def', measure: 'wf_lead', chart: 'table', shift: '', topN: 10 },
+              { id: 'v3', type: 'custom', def: '', field: '', w: 1, title: 'อุณหภูมิเฉลี่ยรายจุด', sec: '', line: '', lines: [], src: 'sensor', kind: 'temp', points: [], dim: 'point', measure: 's_avg', chart: 'bar', shift: '', topN: 10 },
+              { id: 'v4', type: 'custom', def: '', field: '', w: 1, title: 'KPI ตามผลเทียบเป้า', sec: '', line: '', lines: [], src: 'kpi', kpi: '', dim: 'kpi_status', measure: 'kpi_n', chart: 'bar', shift: '', topN: 10 },
+              { id: 'v5', type: 'custom', def: '', field: '', w: 2, title: 'Rework Rate PD1 รายเดือน', sec: '', line: '', lines: [], src: 'kpi', kpi: 'kd-12', dim: 'kpi_month', measure: 'kpi_value', chart: 'line', shift: '', topN: 10 },
+              { id: 'v6', type: 'custom', def: '', field: '', w: 2, title: 'ยอดผลิตต่อกะ รายไลน์', sec: '', line: '', lines: [], src: 'session', dim: 'line', measure: 'calc', chart: 'table', shift: '', topN: 10,
+                calc: { a: 'produced', op: '/', b: 'shifts', k: '', label: 'ยอดผลิตต่อกะ', unit: 'ชิ้น/กะ' } },
+              { id: 'v7', type: 'custom', def: '', field: '', w: 1, title: 'นาทีต่อครั้งที่หยุด', sec: '', line: '', lines: [], src: 'downtime', dim: 'machine', measure: 'calc', chart: 'bar', shift: '', topN: 10,
+                calc: { a: 'dt_min', op: '/', b: 'dt_count', k: '', label: 'นาทีต่อครั้ง (MTTR อย่างง่าย)', unit: 'นาที' } }] }],
         sensor_readings: (() => {
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
           for (let m = 0; m < 240; m++) {
@@ -1532,6 +1554,8 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
           machine_no: `M-0${(i % 4) + 1}`, description: '', dt_category: null, dt_planned_cap_min: null,
           dr_downtime_types: [{ name_th: 'เครื่องเสีย', category: 'unplanned' }, { name_th: 'รอชิ้นงาน', category: 'unplanned' }, { name_th: 'เปลี่ยนแม่พิมพ์', category: 'planned' },
             { name_th: 'JIG มีปัญหา', category: 'unplanned' }, { name_th: 'อื่นๆ (นอกแผน)', category: 'unplanned' }][i % 5] })),
+        defect_logs: Array.from({ length: 14 }, (_, i) => ({ id: `df-${i}`, session_id: `ps-${i % 18}`, qty_ng: 1 + (i % 4), qty_suspect: i % 3 ? 0 : 2, qty_repair: 0, description: '',
+          dr_defect_types: [{ name_th: 'รอยบุบ' }, { name_th: 'ขนาดไม่ได้' }, { name_th: 'รอยขีดข่วน' }, { name_th: 'อื่นๆ' }, null][i % 5], prod_orders: { mat_no: `MAT-0${(i % 3) + 1}` } })),
         wf_defs: [{ id: 'wfd-4m', key: 'four_m_demo', name: 'ใบ 4M (ตัวอย่าง)', current_version_id: 'wfv-4m' }, { id: 'wfd-pm', key: 'pm_req', name: 'ขอ PM', current_version_id: 'wfv-pm' }],
         wf_versions: [{ id: 'wfv-4m', def_id: 'wfd-4m', flow_schema: { steps }, form_schema: { fields: [{ key: 'change_type', type: 'select', label: 'ประเภทการเปลี่ยน', options: ['เปลี่ยนคน', 'เปลี่ยนเครื่อง', 'เปลี่ยนวิธี', 'เปลี่ยนวัสดุ'] }] } },
           { id: 'wfv-pm', def_id: 'wfd-pm', flow_schema: { steps: [{ key: 'mt', label: 'หัวหน้าช่าง', kind: 'approve' }] }, form_schema: { fields: [] } }],
@@ -1598,6 +1622,17 @@ if (typeof window !== 'undefined') {
 const q = (table) => {
   if (typeof table === 'string') {
     QLOG.push({ table, at: Math.round(typeof performance !== 'undefined' ? performance.now() : 0), from: callerOf() });
+  }
+  /* 💥 จำลอง "อ่านไม่สำเร็จ" รายตาราง (2026-12-14 · ไว้ถ่าย/ตรวจจอ <EmptyState kind="error">)
+     ตั้ง `window.__mockFail = ['ชื่อตาราง']` ก่อนหน้าโหลด (หรือ `?mockfail=ตาราง,ตาราง` ใน URL ของ harness)
+     ค่าเริ่มต้น = ไม่มี ⇒ crashsweep/mobilesweep เหมือนเดิมเป๊ะ */
+  if (typeof table === 'string' && typeof window !== 'undefined') {
+    const fromUrl = (() => { try { return (new URLSearchParams(window.location.search).get('mockfail') || '').split(',').filter(Boolean); } catch { return []; } })();
+    const fail = [...(Array.isArray(window.__mockFail) ? window.__mockFail : []), ...fromUrl];
+    if (fail.includes(table)) return thenable([], { message: `mock: อ่านตาราง ${table} ไม่สำเร็จ (จำลอง)`, code: 'MOCK' });
+    /* 🫙 `?mockempty=ตาราง` = ตารางนั้นว่างจริง (ไว้ถ่ายจอ kind="none") */
+    const empty = (() => { try { return (new URLSearchParams(window.location.search).get('mockempty') || '').split(',').filter(Boolean); } catch { return []; } })();
+    if (empty.includes(table)) return thenable([]);
   }
   return thenable(rowsFor(typeof table === 'string' ? table : undefined));
 };
@@ -1734,6 +1769,37 @@ const RPC_RESULT = {
   wf_preview_step: (a) => (a?.p_step?.assignee?.rule === 'creator_head'
     ? { count: 0, names: [], reason: 'ผังองค์กรยังไม่ได้ตั้งหัวหน้าให้ส่วนงานนี้ — ใบจะค้างที่ขั้นนี้ทุกใบ (ข้อมูลจำลอง)' }
     : { count: 3, names: ['สมชาย (จำลอง)', 'สมหญิง (จำลอง)', 'สมศักดิ์ (จำลอง)'], note: 'ตัวอย่างเมื่อผู้เปิดใบอยู่ส่วนงาน PD1 · ใครกดก่อนก็ได้' }),
+  /* 🏛️ ระบบกรุ๊ป /group-admin (18/12) — super user เห็นการ์ด 📐 แม่แบบกรุ๊ป (ค่าตั้ง Main+DR · ปฏิทินแม่แบบ · ประวัติ)
+     ⚠️ ห้ามถอด: ไม่มีชุดนี้ = me ว่าง ⇒ crashsweep ไม่เคยวาดการ์ดผู้ดูแล/แม่แบบเลย */
+  grp_admin_overview: () => ({
+    me: { su: true, sites: ['site-p4'], my_site: 'site-p4' },
+    supers: [{ profile_id: 'u-su', full_name: 'super (จำลอง)', note: null }],
+    sites: [
+      { id: 'site-tsat', name: 'TSAT', code: 'TSAT', kind: 'company', parent: null, admins: [] },
+      { id: 'site-p4', name: 'Plant 4', code: 'P4', kind: 'plant', parent: 'TSAT', admins: [{ id: 'a1', full_name: 'admin P4 (จำลอง)', starts_on: null, ends_on: null, note: null }] },
+    ],
+  }),
+  grp_site_people: () => ([{ id: 'u-1', full_name: 'สมชาย (จำลอง)' }, { id: 'u-2', full_name: 'สมหญิง (จำลอง)' }]),
+  grp_site_profile: () => ({ can_edit: true, name_th: 'บริษัท ตัวอย่าง จำกัด', name_en: 'Sample Co.,Ltd', short_name: 'P4',
+    tax_id: '', address: '', logo_url: null, logo_mono_url: null }),
+  grp_module_matrix: () => ({ can_license: true, modules: [
+    { key: 'supply', label: 'จัดหา & สโตร์', licensed: true, enabled: true },
+    { key: 'maintenance', label: 'ซ่อมบำรุง & TPM', licensed: true, enabled: false },
+    { key: 'npi', label: 'พัฒนาพาร์ทใหม่', licensed: false, enabled: true },
+  ] }),
+  grp_cfg_template_list: () => ({ db: 'mock', tables: [
+    { table: 'qa_fme_config', why: 'QA', id_col: 'id', perm_key: 'qa:manage',
+      cols: [{ name: 'is_enabled', type: 'boolean' }, { name: 'first_due_min', type: 'integer' }, { name: 'mid_lot_ratio', type: 'numeric' },
+             { name: 'mid_mode', type: 'text' }, { name: 'updated_at', type: 'timestamp with time zone' }],
+      rows: [{ id: 1, scope_node_id: null, is_enabled: true, first_due_min: 20, mid_lot_ratio: 0.5, mid_mode: 'lot', updated_at: null }],
+      overrides: [{ id: '1', sites: ['site-p4'] }] },
+    { table: 'dt_alert_config', why: 'DT', id_col: 'id', perm_key: null, cols: [{ name: 'open_alert_min', type: 'integer' }],
+      rows: [{ id: 1, scope_node_id: null, open_alert_min: 30 }], overrides: [] },
+  ] }),
+  grp_cfg_template_log: () => ([{ id: 1, at: '2026-12-18T02:00:00Z', actor: 'u-su', table_name: 'qa_fme_config', row_id: '1',
+    before: { first_due_min: 20 }, after: { first_due_min: 25 } }]),
+  grp_calendar_template_info: () => ({ template: 'site-p4', plants: [
+    { id: 'site-p4', name: 'Plant 4', days: 42, last: '2026-12-31' }, { id: 'site-p5', name: 'Plant 5', days: 0, last: null }] }),
   fn_energy_open_alerts: ENERGY_OPEN_ALERTS,
   esm_benefits_rollup: BENEFITS_ROLL,
   pm_usage_daily: PM_USAGE_DAILY,

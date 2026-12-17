@@ -6,6 +6,7 @@ import { groupAccumulator } from '../../utils/pullAccumulator';
 import { storeBtn } from '../../utils/storeUi';
 import { tr } from '../../utils/i18n';
 import { AccumulatorGroups, LOT_STATUS, ReleaseDueSection } from './shared';
+import BusyButton from '../../components/BusyButton';
 
 export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, releaseDue, busy, onAdvanceLot, onIssueRaw, onReorder, fmt, canOperate }) {
   const accGroups = useMemo(() => groupAccumulator(accumulator, lotSizeMap), [accumulator, lotSizeMap]);
@@ -46,7 +47,7 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
       {/* ① ตัวสะสม demand — จัดกลุ่มตาม "ต้องทำอะไรต่อ" ไม่ใช่กองรวมเรียงตามจำนวน
           (30/09 · user: "หน้านี้พังมาก" — เดิม 98 การ์ดปูเต็มจอ ดันแผง ② ตกใต้จอ
            และของที่ครบล็อตจริง 3 ใบกระจายอยู่กลางกำแพง หาไม่เจอ) */}
-      <Section title={tr('① 📈 ตัวสะสม Demand (รอครบล็อต)')}>
+      <Section title={tr('① ตัวสะสม Demand (รอครบล็อต)')}>
         {accumulator.length === 0 ? (
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มี demand สะสม')}</div>
         ) : (
@@ -55,7 +56,7 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
       </Section>
 
       {/* ② ใบสั่งผลิตล็อต + ใบเบิกวัตถุดิบ — จัดกลุ่มตามไลน์ + เรียงคิวผลิต */}
-      <Section title={tr('② 🏭 ใบสั่งผลิตล็อต + คิวผลิต (Production Child part)')}>
+      <Section title={tr('② ใบสั่งผลิตล็อต + คิวผลิต (Production Child part)')}>
         {lotRequests.length === 0 ? (
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีใบสั่งผลิต — demand สะสมยังไม่ครบล็อต')}</div>
         ) : Object.keys(lotsByLine).sort().map(lineName => {
@@ -88,10 +89,10 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
                           <span style={{ fontSize: 20, fontWeight: 900, color: 'var(--text)' }}>{fmt(lot.lot_qty)} <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ชิ้น/ล็อต')}</span></span>
                           {canReorder && (
                             <div style={{ display: 'flex', gap: 4 }}>
-                              <button className="tbtn" onClick={() => onReorder(queue, lot, 'up')} disabled={busy === lot.id || qIdx === 0}
-                                style={{ minWidth: 36, minHeight: 36, padding: '4px 8px', borderRadius: 'var(--radius)', cursor: qIdx === 0 ? 'default' : 'pointer', fontSize: 13, fontWeight: 800, background: 'var(--bg2-surf)', color: qIdx === 0 ? 'var(--border2)' : 'var(--text)', border: '1px solid var(--border2)' }}>▲</button>
-                              <button className="tbtn" onClick={() => onReorder(queue, lot, 'down')} disabled={busy === lot.id || qIdx === queue.length - 1}
-                                style={{ minWidth: 36, minHeight: 36, padding: '4px 8px', borderRadius: 'var(--radius)', cursor: qIdx === queue.length - 1 ? 'default' : 'pointer', fontSize: 13, fontWeight: 800, background: 'var(--bg2-surf)', color: qIdx === queue.length - 1 ? 'var(--border2)' : 'var(--text)', border: '1px solid var(--border2)' }}>▼</button>
+                              <BusyButton bare className="tbtn" onClick={() => onReorder(queue, lot, 'up')} disabled={busy === lot.id || qIdx === 0}
+                                style={{ minWidth: 36, minHeight: 36, padding: '4px 8px', borderRadius: 'var(--radius)', cursor: qIdx === 0 ? 'default' : 'pointer', fontSize: 13, fontWeight: 800, background: 'var(--bg2-surf)', color: qIdx === 0 ? 'var(--border2)' : 'var(--text)', border: '1px solid var(--border2)' }}>▲</BusyButton>
+                              <BusyButton bare className="tbtn" onClick={() => onReorder(queue, lot, 'down')} disabled={busy === lot.id || qIdx === queue.length - 1}
+                                style={{ minWidth: 36, minHeight: 36, padding: '4px 8px', borderRadius: 'var(--radius)', cursor: qIdx === queue.length - 1 ? 'default' : 'pointer', fontSize: 13, fontWeight: 800, background: 'var(--bg2-surf)', color: qIdx === queue.length - 1 ? 'var(--border2)' : 'var(--text)', border: '1px solid var(--border2)' }}>▼</BusyButton>
                             </div>
                           )}
                         </div>
@@ -99,10 +100,10 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
                           {lot.work_date || ''}{lot.source_prod_no ? ` · ${tr("จาก")} FG ${lot.source_prod_no}` : ''}
                         </div>
                         {canOperate && st.next && (
-                          <button onClick={() => onAdvanceLot(lot, st.next)} disabled={busy === lot.id}
+                          <BusyButton bare onClick={() => onAdvanceLot(lot, st.next)} disabled={busy === lot.id}
                             style={storeBtn('primary', { marginTop: 8, width: '100%' })}>
-                            {busy === lot.id ? tr('กำลังบันทึก…') : st.nextLabel}
-                          </button>
+                            {st.nextLabel}
+                          </BusyButton>
                         )}
                       </div>
                       {raws.length > 0 && (
@@ -119,10 +120,10 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
                                 {issued
                                   ? <span style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700 }}>{tr('✔ จ่ายแล้ว')}</span>
                                   : canOperate
-                                    ? <button onClick={() => onIssueRaw(r)} disabled={busy === r.id}
+                                    ? <BusyButton bare onClick={() => onIssueRaw(r)} busy={busy === r.id} busyLabel={tr('กำลังบันทึก…')}
                                         style={storeBtn('primary', { padding: '8px 18px', fontSize: 13 })}>
-                                        {busy === r.id ? tr('กำลังบันทึก…') : tr('จ่าย')}
-                                      </button>
+                                        {tr('จ่าย')}
+                                      </BusyButton>
                                     : null}
                               </div>
                             );

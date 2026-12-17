@@ -10,18 +10,19 @@ import { ALL } from '../../utils/filterLabels';
 import { tr } from '../../utils/i18n';
 import { exportExcel, exportPDF } from './exportEventLog';
 import { CAT_META, ROLE_META, STATUS_META, calcDuration, getApprovedAt } from './shared';
+import Icon from '../../components/Icon';
 
 /* ─── Event List ─────────────────────────────────────────────── */
 export function EventList({ logs, loading, onSelect, role, eventDefs }) {
   const [filterCat, setFilterCat] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
-  const [filterDate, setFilterDate] = useState('');
 
+  /* ช่วงวันที่อยู่ที่ `<TimeRangeBar>` ของหน้าแม่ (11/12) — `logs` ที่ส่งมาถูกตัดช่วงฝั่ง DB แล้ว
+     ห้ามกลับไปมีช่องวันที่ชุดที่ 2 ในการ์ด (2 ตัวกรองวันที่ = คนงงว่าตัวไหนคุม) */
   const filtered = logs.filter(l => {
     const cat = l.cqi15_event_definitions?.category;
     if (filterCat !== 'all' && cat !== filterCat) return false;
     if (filterStatus !== 'all' && l.overall_status !== filterStatus) return false;
-    if (filterDate && l.work_date !== filterDate) return false;
     return true;
   });
 
@@ -51,10 +52,6 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
           <option value="approved">{tr('อนุมัติแล้ว')}</option>
           <option value="rejected">{tr('ปฏิเสธ')}</option>
         </select>
-        <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} />
-        {filterDate && (
-          <button onClick={() => setFilterDate('')} title={tr('ล้างวันที่')} style={{ padding: '0 10px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--bg3)', color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
-        )}
         <span className="spacer" />
         <span className="filter-count">{filtered.length} {tr('รายการ')}</span>
         {filtered.length > 0 && (
@@ -154,7 +151,7 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
                       {cm && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: cm.bg, color: cm.color, whiteSpace: 'nowrap' }}>
-                            {cm.icon} Cat {cat}
+                            <Icon glyph={cm.icon} size="1em" /> Cat {cat}
                           </span>
                           <span style={{ fontSize: 11, color: 'var(--text2)' }}>#{def?.event_no}</span>
                         </div>
@@ -183,7 +180,7 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
                               background: a.status === 'approved' ? rm.bg : a.status === 'rejected' ? 'var(--red-dim)' : 'var(--bg3)',
                               color: a.status === 'approved' ? rm.color : a.status === 'rejected' ? 'var(--red)' : 'var(--muted)',
                               border: `1px solid ${a.status === 'approved' ? rm.color + '40' : 'transparent'}` }}>
-                              {icon} {a.role_key}
+                              <Icon glyph={icon} size="1em" /> {a.role_key}
                             </span>
                           );
                         })}

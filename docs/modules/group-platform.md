@@ -4,6 +4,27 @@
 > ต่อจาก `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7 (ออกแบบไว้ 20/11 · ตอนนี้ **สั่งลงมือแล้ว เฉพาะบน INET**)
 > ระบบชุดที่ 2 บน INET → `docs/modules/inet-migration.md` · คู่มือขึ้นระบบ → `inet/stack/README.md`
 
+## ▶️ ทำต่อจากตรงนี้ (ส่งต่องาน 10/12/2026 · user ย้ายเครื่อง)
+- **สถานะ:** หลังบ้านขั้น A + B + B+ + B++ เขียนครบ · **ยังไม่รันบน INET สักไฟล์** (user 09/12 "ทำหลังบ้านให้พร้อมก่อน") · งานทั้งหมดอยู่ `main` แล้ว
+  · Job 8 (`inet/stack/openshift/db-setup-job/8-group-plant-scope.yaml`) ตรึง commit `21f197fc` · sha256 21 ไฟล์ (11/12 · เพิ่มขั้น C) · แก้ไฟล์ SQL ใดๆ = ต้องอัปเดต REF + sha256 ใน Job 8 ด้วย
+  · ฝั่ง Supabase เดิม: รันแล้วอย่างเดียวคือ `supabase/migrations/20261210d_lpa_mgmt_scan_revoke_main.sql` (MAIN · ตรวจผลแล้ว)
+- **คิวถัดไป (เรียงตามที่ตกลง):**
+  1. ✅ 11/12 ซ่อนส่วนตั้งค่า Telegram ใน `/notification-config` เมื่อ `IS_GROUP` — `TG_ON = !IS_GROUP` ใน `NotificationConfig.jsx`:
+     ไม่วาดช่อง Bot Token · ส่วนห้อง · ชิปห้องรายเรื่อง · ไม่ยิง `telegram_channels`/`bot_token_status` · แถบ info บอก "แจ้งในแอปเท่านั้น" ·
+     ข้อความที่อ้าง Telegram เปลี่ยนตาม · ระบบเดิมเหมือนเดิม (ด่านใน `appPlatformGate.test.mjs`)
+  2. ✅ 11/12 ขั้น C — ไฟล์ `20261211a_grp_org_tree_scope_main.sql` + เทส PGlite ✅ · รอรันบน INET (อยู่ใน Job 8 แล้ว) · §ขั้น C ข้างล่าง
+  2.5 **ขั้น E ร่างแล้ว 11/12 → `docs/GROUP-ADMIN-DESIGN.md` · รอ user เคาะ D1–D6 ก่อนลงโค้ด (เริ่มที่ E1)**
+  3. ✅ 14/12 (เตรียมแล้ว · ยังไม่รัน) ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา — **Job 9** `inet/stack/openshift/db-setup-job/9-push-reset.yaml`
+     (initContainer node สร้างกุญแจด้วย `inet/stack/plainpg/vapid-keygen.mjs` ลง emptyDir หน่วยความจำ → psql ส่งทาง `PGOPTIONS` → `09_push_reset_main.sql` ·
+     กุญแจลับไม่อยู่ใน git/log · log เก็บแค่ลายนิ้วมือ sha256 ใน `archive.grp_push_reset_log` · รันซ้ำ = ข้าม · หมุนใหม่ = `VAPID_FORCE=yes` · ไม่มีไฟล์ย้อนโดยตั้งใจ ·
+     หลังรัน restart `esm-functions` (send-push จำกุญแจ ≤10 นาที) · คนที่เปิดแจ้งเตือนไว้ เบราว์เซอร์สมัครใหม่เองตอนเปิดแอป (`utils/webpush.js`) ·
+     เทส `inet/stack/plainpg/tests/test-push-reset.mjs` (PGlite) · ⚠️ push ยังไม่เด้งจนกว่าจะชี้ URL ใน trigger (Job 6 ตัดไว้) ไปบริการบน INET = งานวันย้าย
+  4. copy ไฟล์ storage → INET + ตั้ง backup
+  5. นอกโค้ด (§5): โควต้า INET · พอร์ตตรง 5002 (storage/realtime) · build `esm-functions` ใหม่ + apply `esm-stack.yaml` → ขั้น D นำร่อง
+- **ข้อจำกัดที่ตั้งใจ:** ตารางตั้งค่าแถวเดียว (`id=1`) ไม่แยกโรงงาน — โรงงาน 2 ใช้ค่าของโรงงานเดิม (หมายเหตุหัวไฟล์ `20261210g`)
+- **วิธีทดสอบ:** `node scripts/run-tests.mjs` (ทั้งโปรเจค) · ฐานจำลอง PGlite: copy `inet/migrations/group/tests/test-grp.mjs` ไปโฟลเดอร์ที่มี `@electric-sql/pglite` แล้ว `node test-grp.mjs <repo>/inet/migrations/group` (ล่าสุดผ่าน 144) · ด่าน edge `src/utils/__tests__/grpEdgeBlocks.test.mjs` (17 · บล็อก `GRP_MODE` ทุกฟังก์ชันต้องเหมือนกัน · ไม่ตั้ง env = ไม่มีผล)
+- **กฎที่ยังมีผล:** migration กรุ๊ปห้ามลง Supabase · ห้ามปิด RLS/ต่อฐานด้วย superuser · Supabase เดิมอ่านอย่างเดียวผ่าน MCP (ส่ง SQL เต็ม + ระบุ MAIN/Product DB) · ห้ามกด Restore ในหน้า Backups ของ Supabase · ข้อมูลบน INET = สำเนา ห้ามใช้จริงก่อนวันย้าย · งดอัปเดตระบบ (deploy freeze) 12/12 17:30 → เย็น 14/12 · ค้างจาก user: reset รหัสฐานข้อมูลบน Supabase ทั้ง 2 โปรเจค (หลัง 17:30) + ถาม INET ว่าใครเข้าเครื่อง 192.168.200.1 ได้บ้าง
+
 ## 1. เป้าหมาย + ทำไม
 
 - **เป้า:** เว็บบน INET เป็นระบบเดียวของทั้งกรุ๊ป — แต่ละโรงงานเห็น/แก้เฉพาะของตัวเอง ·
@@ -82,8 +103,8 @@
 | materialized view | 0 | 0 | ✅ ไม่มี |
 | วิว | 4 | 8 | ✅ ขั้น B เปลี่ยนเป็น security_invoker แล้ว |
 | unique index ที่ไม่ใช่ pk | 133 | 82 | 🟡 **10c + เว็บ (เทส ✅ · รอรัน)** — แปลง 59 + 48 ตัวเป็น (plant_node_id, …) · upsert ของเว็บ INET เติม plant_node_id ใน on_conflict ที่ `guardedFetch` · ฟังก์ชัน DB ที่ `on conflict` ชี้ = แก้ให้ (Main `su_import` · DR `fn_child_lot_register_inflow`) · เลข running = ตัวนับร่วม ไม่ชนแค่เลขกระโดด |
-| storage bucket | 20 (public 14) | 6 (public 5) | ⬜ bucket public = ใครมีลิงก์ก็เปิดได้ (ไม่ใช่ RLS) · path ต้องขึ้นต้นด้วยรหัสโรงงาน + policy เขียนตามโรงงาน |
-| edge function ที่เขียนด้วย service_role | 23 / 30 | — | 🟡 10/12 (env `GRP_MODE=1` เท่านั้น · รอรัน) — user admin 3 ตัว (`create-user` ลง profile โรงงานคนสร้าง · `delete-user`/`reset-user-password` เฉพาะบัญชีโรงงานตัวเอง) · `integration-admin`/`energy-meter-admin` = เฉพาะคนโรงงานเดิม (`GRP_LEGACY_PLANT`) · ตัวส่งแจ้งเตือน 5 ตัวแนบ header `x-esm-plant` · งานสแกน 11 ตัววนรายโรงงาน (`grpScan` · `GRP_PLANTS`) · แถวที่ edge INSERT ลงโรงงานตาม header (10d) · **ยังเหลือ:** ฟังก์ชันอื่นที่ไม่ใช่สแกน/ตัวส่ง (telegram-webhook · sync-station-output · ingest-*) ยังเขียนลงโรงงานเดิม |
+| storage bucket | 20 (public 14) | 6 (public 5) | 🟡 10/12 `20261210e` (เทส ✅ · รอรัน) — ทะเบียนโรงงานของไฟล์ + ด่าน RESTRICTIVE บน storage.objects: ลิสต์/อ่านผ่าน API = โรงงานที่เห็น · ทับ/ลบ = โรงงานที่แก้ได้ · ไม่ต้องแก้ path/จอ · ⚠️ ลิงก์ public ตรงยังเปิดได้ทุกคนที่มีลิงก์ (เหมือนเดิม) |
+| edge function ที่เขียนด้วย service_role | 23 / 30 | — | 🟡 10/12 (env `GRP_MODE=1` เท่านั้น · รอรัน) — user admin 3 ตัว (`create-user` ลง profile โรงงานคนสร้าง · `delete-user`/`reset-user-password` เฉพาะบัญชีโรงงานตัวเอง) · `integration-admin`/`energy-meter-admin` = เฉพาะคนโรงงานเดิม (`GRP_LEGACY_PLANT`) · ตัวส่งแจ้งเตือน 5 ตัวแนบ header `x-esm-plant` · งานสแกน 11 ตัววนรายโรงงาน (`grpScan` · `GRP_PLANTS`) · แถวที่ edge INSERT ลงโรงงานตาม header (10d) · `sync-station-output` = งานสแกนตัวที่ 12 · `spc-equip-scan` = ตัวที่ 13 (11/12 · สรุป SPC อุปกรณ์รายวัน) · ตัวรับเข้า `ingest-energy`/`ingest-demand-mail` รันใต้ "โรงงานของต้นทาง/token" (secret กลาง `INGEST_SECRET` = โรงงานเดิม) · `demand-mail-file` หาแถวด้วยบัตรผู้ใช้ · `telegram-webhook` ปิด (410) · ไม่ต้องแก้: `askbot-ai`/`cfo-bill-ocr` (บัตรผู้ใช้) · `send-push` (รายผู้ใช้) · `cleanup-orphan-photos` (ต้องมองทุกโรงงาน ไม่งั้นลบรูปที่โรงงานอื่นใช้) |
 | cron | 15 | 13 | 🟡 งานในฐาน: ตัววน `grp.run_per_plant('public.fn_x(…)')` พร้อม (10a · เทส ✅) · ตอนเปิด cron บน INET ให้เรียกผ่านตัวนี้ทุกงานที่อ่านข้อมูลโรงงาน · งานสแกนที่เป็น edge function = วนเองใน `grpScan` (cron ยิงครั้งเดียวพอ) |
 | แจ้งเตือนข้ามโรงงาน | `notify_recipients` | — | 🟡 10a+10b + ตัวส่ง 5 ตัว (เทส ✅ · รอรัน) — trigger ตัดผู้รับคนละโรงงานกับ header `x-esm-plant` (service_role เท่านั้น) — ฐานติด `plant_node_id` ใน body ของ net.http_post ทุกตัว (Main 7 ตัว) · edge ส่ง `p_plant` เมื่อ env `GRP_MODE=1` · ตัวกรองอยู่ overload `notify_recipients(…, p_plant)` · แถว notifications ลงโรงงานของผู้รับ (trigger) |
 | ฟังก์ชัน DR ชี้ Main ตายตัว (401 บน INET) | — | 4 ตัว | ✅ 09/12 อ่าน `MAIN_URL`/`MAIN_ANON_KEY` จาก env (INET ตั้งใน `esm-dr-functions` · Supabase ไม่ตั้ง = ค่าเดิม) |
@@ -92,7 +113,7 @@
 - **ไล่มือ 7 ตัว (Main):** `get_auth_users` → เห็นเฉพาะบัญชีที่ profile อยู่โรงงานที่ตัวเองเห็น (บัญชีค้างไม่มี profile = ของโรงงานเดิม) ·
   `fn_profile_reassign_refs` → ห้ามโอนประวัติไปบัญชีคนละโรงงาน · `fn_profile_ref_blockers` = เรียกได้เฉพาะ service_role (นับแถวของบัญชีเดียว) ไม่แก้ ·
   ตัวสแกน 4 ตัว (`fn_home_position_scan` `fn_lpa_mgmt_scan` `fn_lpa_missed_scan` `fn_shift_schedule_scan`) ติดแค่ `net.` ⇒ ให้ grp_definer ใช้ net แล้วย้ายเจ้าของ (DR ไม่มี pg_net = ข้าม) ·
-  `fn_lpa_mgmt_scan` บน INET ถอดสิทธิ์ anon/authenticated (⚠️ บน Supabase เดิม anon เรียกได้ = ยิงแจ้งเตือนรัวได้ · **ไม่แตะของเดิม รอ user สั่ง**)
+  `fn_lpa_mgmt_scan` บน INET ถอดสิทธิ์ anon/authenticated (บน Supabase เดิมปิดแล้วด้วย `supabase/migrations/20261210d_lpa_mgmt_scan_revoke_main.sql` · user สั่ง 10/12)
 - **แก้เนื้อฟังก์ชัน = เก็บ `pg_get_functiondef` เดิมใน `grp.fn_backup` ก่อนเสมอ** (คีย์ fn+kind) · ย้อน = `20261210_grp_system_jobs.rollback_both.sql` สั่ง definition เดิมกลับ
 - **งานระบบวนรายโรงงาน:** `grp.run_per_plant(call)` ตั้งบัตรชั่วคราวของแต่ละโรงงาน (`grp.as_plant` · role authenticated ⇒ `is_system()` = false) แล้วเรียกฟังก์ชัน ·
   โรงงานที่วน = `grp.active_plants()` (Main = โหนด plant ในผัง · DR = โรงงานที่มีเครื่องจักร ∪ โรงงานเดิม) · ผู้ใช้เรียกไม่ได้ · ฟังก์ชันที่ไม่ใช่ของ grp_definer = เตือน (ข้าม RLS)
@@ -129,12 +150,108 @@
 - **🔴 URL ตัวส่งของ Supabase ฝังตายตัวใน 7 งานสแกน (แก้ 10/12 · มีผลทุกที่):** เดิม `'https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/…'` + anon key จริง ⇒ ถ้างานสแกนรันบน INET
   = **ข้อมูลฐานสำเนาเด้งแจ้งเตือนถึงคนใช้ระบบจริง** · ตอนนี้อ่าน `MAIN_URL`/`MAIN_ANON_KEY` ก่อน (Supabase ไม่ตั้ง = ค่าเดิมเป๊ะ · INET ตั้งทั้ง 2 deployment) · ด่านห้ามฝังใหม่
 - **คีย์อ่าน DR ฝั่ง server (`DR_ANON_KEY`) บน INET = SERVICE_ROLE_KEY** — Job 4 ปิด anon ของ DR ⇒ ใช้ anon = mtn-daily-summary/qa-fme-scan/telegram-webhook/sync-station-output อ่าน DR ไม่ได้ (คีย์อยู่ใน pod เท่านั้น)
-- ลำดับ rollback: `20261210_grp_service_plant.rollback_both` → `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
+- **ไฟล์ storage แยกโรงงาน (`20261210e` ทั้ง 2 ฐาน):** ทะเบียน `grp.storage_object_plant` (id ไฟล์ → โรงงาน) · trigger **ก่อน** INSERT ลงโรงงาน = `grp.default_plant()` ของคนอัปโหลด
+  (ต้องก่อน + `grp.object_plant()` ต้อง volatile — storage-api ใช้ `insert … returning` ซึ่งเช็ค policy อ่านในคำสั่งเดียวกัน · เคยพังใน PGlite) · ลบไฟล์ = trigger หลัง DELETE ลบทะเบียน ·
+  ไฟล์เดิมก่อนรัน = โรงงานเดิม · ด่าน RESTRICTIVE 3 ตัว (อ่าน/แก้/ลบ) ซ้อนบน policy เดิม · อัปโหลดใหม่ไม่จำกัด (ลงโรงงานตัวเองเสมอ) ·
+  ⚠️ bucket public เปิดด้วยลิงก์ตรง ไม่ผ่าน RLS = เหมือนเดิม (กันได้แค่ลิสต์/ทับ/ลบ) · ยังไม่มี storage.objects (container ยังไม่ขึ้น) = ข้าม + รันซ้ำทีหลังได้
+- **🚫 INET ไม่ใช้ Telegram (user 10/12 · Supabase เดิมยังส่งเหมือนเดิม) — ปิด 3 ชั้น:**
+  ① edge 9 ไฟล์ที่ยิง `api.telegram.org` มีบล็อกตัด (`GRP_MODE=1` เท่านั้น · ตอบ 403 แบบ Telegram ⇒ โค้ดเดิมถือว่าส่งไม่สำเร็จ แจ้งเตือนในแอปเดินต่อ) ·
+  `telegram-webhook` ตอบ 410 ทั้งตัว (บน INET ไม่มี `TELEGRAM_WEBHOOK_SECRET` = เดิมใครก็ยิง update ปลอมเข้ามาเขียนฐานได้) · ด่าน `grpEdgeBlocks.test.mjs`
+  (ไฟล์ edge ใหม่ที่ยิง Telegram ไม่มีบล็อก = build ล่ม) ② `20261210f` (Main) ล้าง `notification_settings.bot_token` (ฐานสำเนามี token จริง ⇒ ส่งเข้ากลุ่มจริงได้
+  ทั้งที่ไม่ใส่ secret) · ปิดห้อง `telegram_channels` · ถอดสิทธิ์ `set_bot_token(text)` · **ไม่มีไฟล์ย้อนโดยตั้งใจ** ③ `esm-secret.template.yaml` ไม่มีช่อง `TELEGRAM_*` แล้ว
+  · ✅ 11/12 ซ่อนส่วนตั้งค่า Telegram บนหน้า `/notification-config` เมื่อ `IS_GROUP` (คิวข้อ 1)
+  · ⚠️ `vapid_private_key` (กุญแจ web push จริง) ติดมากับฐานสำเนาด้วย — push ไม่ออกเพราะ Job 6 ตัด URL แล้ว · ก่อนเปิด push บน INET ต้องออกกุญแจใหม่ + ล้าง `push_subscriptions` ของเดิม → **Job 9** (คิวข้อ 3)
+- **pk ที่เป็นคีย์ธุรกิจ (`20261210g` ทั้ง 2 ฐาน · ภาค 2 ของ 10c):** 10c แปลงแค่ unique index — ตารางที่ pk เป็นชื่อ/รหัส/วันที่ (37 ตัว · Main 11 · DR 26:
+  `station_output_rollup` · `company_calendar` · `customers`/`suppliers` · `energy_*` · `kanban_calc_params` · ตัวนับเลข `mtn_mo_counter`/`mtn_mo_seq`/`mtn_pr_seq` ฯลฯ) ยังห้ามซ้ำทั้งเครือ
+  ⇒ โรงงาน 2 ตั้งชื่อซ้ำ = ชนแถวโรงงานเดิม · ออกเลข MO/PR ไม่ได้ (แถวตัวนับเป็นของโรงงานเดิม) · ทำ: pk = (plant_node_id, <เดิม>) · ลงทะเบียน `grp.plant_unique` ร่วมกับ 10c
+  (เว็บเติม on_conflict ผ่าน `PLANT_UNIQUE` · edge ผ่าน `GRP_PLANT_CONFLICT` · ฟังก์ชันใน DB แก้ `on conflict` ให้ เก็บของเดิม kind `conflict_pk`)
+  · **ไม่แปลง (ตั้งใจ):** ตารางตั้งค่าแถวเดียว `id=1` (`notification_settings` · `qa_fme_config` · `kanban_calc_settings` · `transport_settings` · `dt_alert_config` ฯลฯ — แยกโรงงาน = 2 แถว
+    โค้ดที่ `.eq('id',1).maybeSingle()` พัง) ⇒ **โรงงาน 2 ใช้ค่าตั้งของโรงงานเดิม แก้ไม่ได้ (ด่าน RLS) = ข้อจำกัดนำร่อง** · ตัวตนระดับโลก · `su_budgets` (CC ไม่ซ้ำทั้งเครือ)
+  · 🔴 ย้อน: `20261210_grp_plant_pkey.rollback_both` **ก่อน** `20261210_grp_plant_unique.rollback_both` (ตัวหลังข้าม pk ที่ค้างได้แล้ว แต่ไม่คืนให้)
+- ลำดับ rollback: `20261210_grp_storage_plant.rollback_both` → `20261210_grp_plant_pkey.rollback_both` → `20261210_grp_service_plant.rollback_both` → `20261210_grp_plant_unique.rollback_both` → `20261210_grp_notify.rollback_main` (ถอด env GRP_MODE ก่อน) → `20261210_grp_system_jobs.rollback_both` → `20261209_grp_definer.rollback` → `20261208_grp_plant_scope.rollback`
 
-### ขั้น C — คีย์ขอบเขตจาก "ชื่อ" → id ในผัง / รหัส CC (ส่วนที่เหลือ)
-- ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA ⇒ ชนเงียบ
-- ทาง: เพิ่มคอลัมน์ id คู่กับ text เดิม (ฐาน INET) · ตัวอ่านขอบเขตกลาง (`sectionScope`/`writeScope`/`ccScope`/`orgScope`) อ่าน id ก่อน ถอย text
-- แกน CC (`resp_cost_centers` · `ccScope.js`) เป็นรหัสที่ unique ทั้งเครืออยู่แล้ว ⇒ เป็นแกนหลัก · ด่าน `scopeRegistryGate` ต้องผ่าน
+### ขั้น C — คีย์ขอบเขตแบบ "ชื่อ" ไม่ชนข้ามโรงงาน ✅ ไฟล์+เทส 11/12 · รอรันบน INET
+- ปัญหา: `profiles.section`/`sections[]`/`employees.section`/`production_lines.section` เก็บ `'QA'`,`'PD1'` — ทุกโรงงานมี QA
+- **วิเคราะห์ใหม่ 11/12 (เปลี่ยนทางจากแผนเดิม "เพิ่มคอลัมน์ id คู่ text"):** ตารางที่เก็บชื่อพวกนี้แยกโรงงานด้วย RLS แล้วตั้งแต่ขั้น B ⇒
+  ชื่อจากแถวไม่ปนข้ามโรงงาน · **ตัวที่ชนจริงคือ `org_nodes` ซึ่งอ่านร่วมทั้งกลุ่ม** — จอหาโหนดจากชื่อ (~100+ จุดใน sectionScope/writeScope/ccScope/orgScope
+  · `from('org_nodes')` ตรง 24 ไฟล์) ⇒ โหลดผังทั้งเครือ = 'QA' ของ P4/P5 ชนกันเงียบ
+- **ทาง:** `20261211a` ด่านอ่าน AS RESTRICTIVE บน `org_nodes` = เห็นเฉพาะ **กิ่งใต้โรงงานใน `grp.see()` + สายหัวเหนือโรงงานนั้น** (`grp.visible_nodes()`)
+  · `org_assignments` = เห็นของโหนดในกิ่ง + ของตัวเองเสมอ · งานระบบ (`grp.is_system()`) / service_role = ทั้งผัง · ไม่มีบัตร = ไม่เห็นผัง
+  ⇒ ในโรงงานเดียวชื่อหน่วยไม่ชน (เหมือนระบบเดิม) · **โค้ดจอไม่ต้องแก้สักบรรทัด** · ตัวตัดสินอยู่ฝั่ง DB
+- **คนดูหลายโรงงาน** (ผูกเหนือโรงงาน = ดูอย่างเดียว): ได้กิ่งทุกโรงงานใต้ตัวเอง ⇒ `sections:['QA']` = QA ทุกโรงงานใต้กิ่ง (ตั้งใจ · ORG-SCALE §7.2)
+  · ป้าย "ทั้งโรงงาน" (`PLANT` ใน orgScope) ของคนกลุ่มนี้ = ทุกโรงงานที่เห็น · ไม่แก้ในขั้นนี้
+- **พิสูจน์กับผังจริง** (Supabase MAIN อ่านอย่างเดียว 11/12): 116 โหนด = ใต้ TSAT-P4 หรือสายหัวของ P4 ทั้งหมด (หลุดกิ่ง 0) ⇒ คน P4 เห็นผังเท่าเดิม ·
+  ท้ายไฟล์มีคอลัมน์ "โหนดหลุดกิ่ง (ควร 0)" ให้เช็คตอนรันจริง
+- ไฟล์ต้องรันด้วยผู้ใช้ที่ข้าม RLS ได้ (superuser/bypassrls/เจ้าของ org_nodes · ตรวจเองก่อนทำ) — `grp.visible_nodes()` เป็น DEFINER ที่อ่าน org_nodes เอง
+- ย้อน = `20261211_grp_org_tree_scope.rollback_main.sql` (ถอดด่านอ่าน 2 ตัว · ไฟล์ย้อนขั้น B ก็ถอดให้ด้วยเพราะชื่อขึ้นต้น `grp_`)
+- ยังไม่ทำ (ไม่จำเป็นต่อการแยกโรงงาน): ย้ายคีย์ text → id ในตารางธุรกรรม · `cost_centers` ยังอ่านทั้งเครือ (รหัส unique ทั้งเครืออยู่แล้ว ·
+  ติ๊ก CC โรงงานอื่นให้คนในโรงงาน = หาโหนดไม่เจอ ⇒ ccScope fail-closed + RLS เขียนตีกลับ)
+
+### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ✅ · E2 ✅ · E3 ✅ · E4 ✅ · E5 ✅ ไฟล์+เทส รอรัน)
+- **E1 ลงแล้ว (12/12):** `20261212a` (ทั้ง 2 ฐาน: `grp.is_super/admin_sites/can_admin` · `is_central` อ่านช่อง `central` ในบัตร) ·
+  `20261212b` (Main: `grp.site_of` · ทะเบียน `grp.super_users`/`grp.site_admins`/`grp.admin_log` · hook บัตร v2 · backfill role admin P4 → admin ไซต์ P4 ·
+  RPC `public.grp_*` = ตัวห่อ INVOKER ⇒ 09a รันซ้ำไม่ย้าย) · ย้อน `20261212_grp_site_admin.rollback_both.sql`
+  · 🔴 **`can_admin(ไซต์)` = ตรงตัว ไม่ไล่ลงลูก** (TSAT ≠ P4) · super user ไม่ได้เห็นข้อมูลงานเพิ่ม · ถอด super คนสุดท้ายไม่ได้
+  · ⏳ ทะเบียน super user ว่าง = แก้ทะเบียนกลางตามกติกานำร่องเดิม · ลงชื่อ: `select grp.super_seed('<อีเมล>')` (Main · คนรันฐาน)
+  · 🔴 รัน 08b ซ้ำเดี่ยวๆ = hook กลับเป็น v1 (ไม่มีใครเป็นผู้ดูแล · fail-closed) ⇒ รันผ่าน Job 8 ทั้งชุดเสมอ
+- **E1 จอ `/group-admin` (12/12):** `src/pages/GroupAdmin.jsx` · ทางเข้า = **เมนูโปรไฟล์** (ไม่อยู่ `NAV_ITEMS` · ไม่ seed `page:`)
+  โผล่เฉพาะบัตร grp มี `su` หรือ `adm` (`utils/grpAdminClaims.js` แกะบัตร · `utils/grpAdmin.js` hook) · route/lazy หลัง `IS_GROUP`
+  · 🔴 **ด่านจริง = RPC ฝั่งฐาน** (จอแค่ซ่อนปุ่ม) · มอบ/ถอดมีผลเมื่อผู้นั้น login ใหม่ หรือ ≤ ~1 ชม. (อายุบัตร)
+  · บันเดิล Render มีไฟล์ chunk นี้แต่ `IS_GROUP` = false ⇒ ไม่โหลด ไม่มีเมนู ไม่มี route · Job 8 ตรึง `8e6bf411` (รวม E2 + E3 + E4 + E5 + D4 + จอแม่แบบ 18a + รหัสเอกสาร 19a)
+- **E2 สิทธิ์ต่อไซต์ (13/12):** `20261213a` (Main) — `role_permissions.scope_node_id` (null = แม่แบบกรุ๊ป · แถวเดิมทั้งหมด) + `scope_key` (generated)
+  ⇒ unique ใหม่ `(scope_key, role, permission_key)` (ถอด unique เดิม) · ตัวตัดสินแหล่งเดียว **`grp.perm_for(uid, key)`** = ไซต์ของคนนั้นก่อน ไม่มีแถวไซต์ = แม่แบบ
+  (`has_perm` + `wf_profile_has_perm` เรียกตัวนี้ · เนื้อเดิมเก็บ `grp.fn_backup` kind `site_perm`) · role admin/บัญชีกลาง/bucket dept_admin กติกาเดิม
+  · แก้แถวแม่แบบ = super user (`is_central`) · แก้แถวไซต์ = `grp.can_admin(ไซต์)` **ไม่ต้องถือ permissions:manage** · คีย์ระดับกรุ๊ป `grp.perm_su_only` ไซต์ทับไม่ได้ (trigger)
+  · จอ: `loadPermissions()` ใน IS_GROUP อ่าน RPC `grp_my_permissions` (ชุดที่ตัดสินแล้ว) · `/permissions` มีช่อง "ตั้งให้: แม่แบบกรุ๊ป / ไซต์" (`filters=` หลัง IS_GROUP)
+    ช่องจาง = ตามแม่แบบ · ↺ = คืนตามแม่แบบ (ลบแถวไซต์) · รวมแถวด้วย `utils/sitePerms.js` · 🔴 **upsert role_permissions ต้องใช้ `RP_CONFLICT`** (`utils/permissions.js` · ด่าน `sitePerms.test.mjs`)
+  · ⚠️ `wf_review_publish` ไม่แตะ = เผยแพร่ใบงานตั้งคีย์ `wf:start:*` ทุกไซต์เหมือนกัน · รัน 08c ซ้ำ = ด่านทะเบียนกลางเดิมกลับมาที่ตารางนี้ (fail-closed) ⇒ รัน Job 8 ทั้งชุด
+  · ย้อน `20261213_grp_site_perms.rollback_main.sql` (แถวไซต์ → `archive.grp_role_permissions_site`) · 🔴 **ต้องย้อน 13 ก่อน 12** (ไฟล์ 12 ปฏิเสธเองถ้า E2 ยังอยู่)
+- **E4 ค่าตั้งต่อไซต์ (14/12):** `20261214a` (ทั้ง 2 ฐาน) — ทะเบียน `grp.config_tables` 5 ตาราง: Main `qa_fme_config` `obeya_cost_settings` · DR `dt_alert_config` `kanban_calc_settings` `transport_settings`
+  ⇒ เพิ่ม `scope_node_id` (null = **ค่ากรุ๊ป**) + `scope_key` (trigger) · pk `(id)` → `(scope_key, id)` · ย้ายครั้งเดียว: แถวเดิม = ค่าของโรงงานเดิม + สำเนาเป็นค่ากรุ๊ป (ธง `grp.settings` `cfg_split:<ตาราง>`)
+  · **อ่าน = คิวรีเดิม `.eq('id',…).maybeSingle()` ไม่ต้องแก้** — RLS `grp_cfg_sel` ให้เห็นแถวเดียว: ของไซต์ตัวเอง → ไม่มี = ค่ากรุ๊ป · ไซต์ = `grp.my_site()` (ช่อง `site` ในบัตร → Main ไล่ผังสด → โรงงานบ้าน)
+  · **เขียน = `saveSiteConfig()` (`src/utils/siteConfig.js`) เท่านั้น** → RPC `grp_cfg_save` (มีแถวไซต์ = แก้ · ไม่มี = สร้างจากค่ากรุ๊ป · copy-on-write) · ระบบเดิม = คิวรีเดิมที่ส่งเป็น `legacy` เป๊ะ
+    🔴 update ตรงบน INET ตอนไซต์ยังไม่มีแถว = ไปโดนแถวค่ากรุ๊ป · upsert `onConflict:'id'` = 42P10 (ด่าน `siteConfig.test.mjs` จับทุกไฟล์ที่เขียนตารางในทะเบียน)
+  · คืนตามค่ากรุ๊ป = `grp_cfg_reset` · ค่ากรุ๊ป = super user ผ่าน `grp_cfg_save_group` · สิทธิ์แก้แถวไซต์ = สิทธิ์เดิมของตาราง (`qa:manage` / `kpi:manage` / DR เปิดตามเดิม) · ไซต์อื่น = `can_admin`
+  · ป้าย "ค่านี้มาจากไหน" + ปุ่ม "ใช้ค่ากรุ๊ป" = `<SiteConfigNote>` (QA FME · OT Obeya · เกณฑ์ downtime ที่ /notification-config · ค่ากลางคัมบัง · จอขนส่งแท็บเส้นทาง 16/12)
+  · 🔴 **edge งานสแกนอ่านตารางพวกนี้ด้วยบัตรรายโรงงาน (`GRP_RLS_VIEWS`)** — service key + กรอง `plant_node_id` = ได้ 2 แถว (ค่ากรุ๊ปถูกสำเนาจากโรงงานเดิม) ⇒ `maybeSingle` ล้ม (ด่าน `grpEdgeBlocks`)
+  · บัตร: Main `compute_admin` เพิ่มช่อง `site` (เนื้อเดิมเก็บ `grp.fn_backup` kind `site_cfg`) · ฐาน DR ไม่มีผัง ⇒ อ่านจากบัตรอย่างเดียว
+  · ไม่เข้าข่าย (ตั้งใจ): `notification_settings` `skill_exp_config` (กลาง) · act0x/`company_calendar`/`energy_panel_settings`/`tpm_settings` (รายโรงงานแล้วตั้งแต่ 10c/10g)
+  · ✅ **D4 ปฏิทินถอยใช้ของกรุ๊ป (16/12 · `20261217a` Main):** แม่แบบ = `grp.settings` `calendar_template` (ตั้งเป็นโรงงานเดิมครั้งแรก) ·
+    policy `grp_plant_sel` ของ `company_calendar` เพิ่มเงื่อนไข "แถวแม่แบบ เมื่อโรงงานบ้านยังไม่มีปฏิทินเลย" (`grp.plant_has_calendar`) ⇒ คิวรีเดิมของ `companyCalendar.js` ใช้ต่อไม่ต้องแก้
+    · ไซต์ที่ยังไม่มีปฏิทิน **แก้ไม่ได้** (จะไปโดนแถวแม่แบบ) — จอ `/company-calendar` ขึ้นป้าย + ปุ่ม "เริ่มปฏิทินของไซต์" = `grp_calendar_adopt` (สำเนาแม่แบบเข้าโรงงานบ้าน · ต้อง `company_calendar:edit` · log `calendar_adopt`)
+    · ที่มา = `grp_calendar_source` · ย้อน `20261217_grp_calendar_fallback.rollback_main.sql` (คืน policy 08c · แถวที่ adopt แล้วคงไว้) · 🔴 รัน 08c ซ้ำ = ต้องรัน 17a ซ้ำ (Job 8 ทั้งชุด)
+  · รัน 08c ซ้ำ = ด่านโรงงานเดิมกลับมา (fail-closed) ⇒ Job 8 ทั้งชุด · ย้อน `20261214_grp_site_config.rollback_both.sql` (ค่าโรงงานเดิมกลับเป็นแถวเดียว · ค่ากรุ๊ป/ไซต์อื่น → `archive.grp_site_config_rows`) · 🔴 **ต้องย้อน 14 ก่อน 12**
+- **E5 ทะเบียนเอกสาร + โลโก้ต่อไซต์ (15/12):** `20261215a` (Main) — 🔴 ก่อนหน้านี้ 08c ติดด่านโรงงานที่ `doc_forms` ⇒ **โรงงานอื่นมองไม่เห็นทะเบียนเลย** (ใบพิมพ์ใช้ค่าในโค้ด)
+  ⇒ ถอดด่านนั้น + ใช้กลไก E4 (`grp.config_tables` แถว `custom` · id = `doc_key` · ลูปของ 14a ข้าม) · แถวเดิม 102 ใบ = **แม่แบบกรุ๊ป** (ไม่แยกให้ P4) · ไซต์ทับรายใบทั้งแถว
+  · unique `doc_key` → `(scope_key, doc_key)` + ถอด FK `doc_form_scopes_doc_key_fkey` (ย้อนใส่คืน) · `doc_form_scopes`/`doc_form_revisions` ไม่แตะ (รายโรงงานจาก 08c)
+  · เขียน = `saveSiteConfig(supabase, 'doc_forms', doc_key, …)` (`DocFormsRegistry` · `FourMTab`) · 14a เพิ่มช่อง `custom`/`copy_skip`/`copy_null` ในทะเบียน (แถวไซต์ไม่ก๊อป `id` · โลโก้เริ่มว่าง)
+  · 🔴 **โลโก้ใบพิมพ์ตัดสินที่ `pickDocLogo()` ที่เดียว** (`src/utils/siteConfig.js` · เรียกจาก `docForms.js` merge): ใบที่ไซต์ทับ → `grp.site_profile.logo_url` → แม่แบบ → โลโก้ในโค้ด · ระบบเดิม = `logo_url` ของแถวเป๊ะ (ด่าน `siteConfig.test.mjs`)
+  · 🏢 **ชื่อบริษัทบนหัวใบ = `siteCompanyName('<ชื่อเดิม>', 'th'|'en'|'short')`** (`utils/docForms.js` · 16/12) — ระบบเดิมคืนชื่อเดิมเป๊ะ · กรุ๊ปใช้ `name_th/name_en/short_name` ของไซต์ (ว่าง = ชื่อเดิม) · ต้องโหลด `loadDocForms()`/`getDocForm()` ก่อนพิมพ์
+    ครอบแล้ว: ใบ MO/ประวัติเครื่อง · ใบลา/OT (Checkin PDF) · เบี้ยทักษะ · ใบเช็คชื่อ · Scrap พิมพ์+Excel · ใบเบิก · PM JIG Excel+PDF · PE PFMEA/CP (ตัวแปร `coName`) · KPI Excel · Monthly Review · ด่าน `siteCompanyName.test.mjs` (ข้อความชื่อบริษัทนอกคอมเมนต์ต้องอยู่บรรทัดเดียวกับ helper)
+    🔢 **รหัสเอกสารต่อไซต์ (19/12 · `20261219a` Main เท่านั้น):** `grp.site_profile.doc_code` (A-Z/0-9 2–12 ตัว · **unique ข้ามไซต์** · โรงงานเดิม seed `TSAT4`) ตั้งที่แผง 🏢 ช่อง "รหัสเอกสาร" · จออ่านผ่าน **`siteDocCode(legacy)`** (ป้าย/ค่าตั้งต้น — ระบบเดิมคืน legacy เป๊ะ · กรุ๊ปยังไม่ตั้ง = `null`) / **`await siteDocCodeReady(legacy)`** (ออกเลข — อ่าน RPC สด · อ่านไม่ได้/ยังไม่ตั้ง = throw) ใน `utils/docForms.js` · ใช้ที่ Scrap: เลขที่ใบ `<รหัส>-PDX nnnn/MM-YY` (running นับเฉพาะรหัสนั้น) · ช่อง "ฝ่าย" · ท้ายใบ "BU <รหัส>" (พิมพ์+Excel) · 🔴 **กรุ๊ปห้ามถอยไป TSAT4** (2 โรงงานได้เลขซ้ำ) · เปลี่ยนรหัส = ใบเก่าคงเลขเดิม ใบใหม่เริ่ม 0001 · ด่าน `siteDocCode.test.mjs` · ย้อน `20261219_…rollback_main.sql` (**ก่อน 15** — 15 ปฏิเสธเอง · รหัสสำเนาไป `archive.grp_site_doc_code` · คอลัมน์คงไว้) · เลขรันตัวอื่น (PR/RFQ/NPI/ปัญหาการผลิต) ไม่มีรหัสหน่วยในเลข = นับแยกโรงงานด้วยด่าน RLS อยู่แล้ว
+     · แบรนด์ "Thai Summit Group" = ชื่อกรุ๊ป ตั้งใจคงไว้
+  · 📤 ปุ่มอัปโลโก้ในแผงข้อมูลไซต์ `/group-admin` (16/12): bucket สาธารณะ `employee-photos` path `site-logos/<site>/…` · บีบด้วย **`compressLogoImage()` = PNG ≤600px** (`utils/layoutImage.js`) — 🔴 **ห้าม WebP** เพราะ Excel (exceljs) / PDF (`addImage 'PNG'`) ฝังไม่ได้ · อัปแล้วแค่เติมช่อง ต้องกดบันทึก (ด่านสิทธิ์ยังอยู่ที่ `grp_site_profile_save`)
+  · ข้อมูลไซต์ (`grp.site_profile` ชื่อ/ที่อยู่/เลขภาษี/โลโก้) แก้ที่ `/group-admin` → การ์ดไซต์ → 🏢 · RPC `grp_site_profile` (ใครก็อ่าน) / `grp_site_profile_save` (super / admin ไซต์นั้น · ผูกได้เฉพาะ company/plant)
+  · ย้อน `20261215_grp_site_docs.rollback_main.sql` (ใบที่ P4 ทับชนะแม่แบบ · ที่เหลือ → `archive.grp_site_docs_rows` · ด่านโรงงานเดิมกลับ · คง `site_profile`) · 🔴 **ต้องย้อน 15 ก่อน 14** (14 ปฏิเสธเอง)
+  · ✅ ทำแล้ว 16–19/12: ชื่อบริษัทหัวใบ (`siteCompanyName`) · ปุ่มอัปโลโก้ · จอแม่แบบกรุ๊ป (ดูหัวข้อ 📐) · รหัสเอกสารต่อไซต์ (🔢 ข้างบน)
+- **📐 จอแม่แบบกรุ๊ป (18/12 · `20261218a` ทั้ง 2 ฐาน):** `/group-admin` การ์ด "แม่แบบกรุ๊ป" (super user เท่านั้น · `src/pages/groupAdmin/GroupTemplates.jsx`)
+  · ค่ากรุ๊ปของตารางใน `grp.config_tables` (ไม่รวม `custom` = doc_forms มีจอของตัวเอง) ทั้ง Main + DR — อ่าน `grp_cfg_template_list` (DEFINER: super ที่ไซต์ตัวเองทับไว้ก็ยังเห็นค่ากรุ๊ปจริง · บอกไซต์ที่ทับ) · บันทึก `grp_cfg_template_save` (= `rpc_cfg_save_group` เดิม + ก่อน/หลังลง `grp.template_log` ของฐานนั้น)
+  · ช่องที่แก้ได้/patch = `src/utils/groupTemplates.js` (ตัดช่อง `updated_*` · ชนิดจาก `pg_attribute` · ป้ายไทยในไฟล์นั้น) · 🔴 **จอห้าม `.from(ตาราง)` ตรง** — update ตรงไปโดนแถวไซต์ (ด่าน `groupTemplates.test.mjs`)
+  · ปฏิทินแม่แบบ (Main): `grp_calendar_template_info/_set` — ต้องเป็น `kind='plant'` ที่มีปฏิทินแล้ว · ลง `admin_log` `calendar_template`
+  · สิทธิ์ role แม่แบบ = `/permissions` (ตั้งให้: แม่แบบกรุ๊ป · E2) · ย้อน `20261218_grp_template_admin.rollback_both.sql` (ประวัติคงไว้) · 🔴 **ต้องย้อน 18 ก่อน 17 และก่อน 14** (2 ไฟล์นั้นปฏิเสธเอง)
+- **E3 โมดูลต่อไซต์ (16/12):** `20261216a` (Main) — ทะเบียน `grp.modules` ↔ **`src/utils/modules.js` ตัวต่อตัว** (ด่าน `modules.test.mjs`) · สวิตช์ `grp.module_switches` (ไม่มีแถว = เปิด)
+  2 ชั้น `licensed` (super user) + `enabled` (admin ไซต์) · เปิดจริง = ครบทั้งคู่ · ข้อมูลไม่ลบ
+  · 🔴 **ปิดแล้วไม่มีใครข้าม รวม role admin** — ฐาน `has_perm`/`wf_profile_has_perm` = `perm_for(…) and not module_blocked(…)` · จอ `canAccessPage`/`hasPermission`/`canSeeded`/`canDelete` เช็ค `moduleOn`/`permModuleOn` **ก่อน** admin bypass
+  · คีย์ของโมดูล = ส่วนหน้าก่อน `:` ตรงตัว + `page:<หน้า>` · 🔴 **หน้า/คีย์ที่จอแกนใช้ห้ามเข้าทะเบียน** (`qa:*` ใช้ใน Daily Report ⇒ ไม่ผูก) · หน้าไม่อยู่ในทะเบียน = แกน เปิดเสมอ
+  · เข้าทาง URL = `ModuleOffNotice` (App.jsx `RoleRoute`) ไม่เด้งเงียบ · ตั้งที่ `/group-admin` → การ์ดไซต์ → 🧩 · RPC `grp_my_modules` / `grp_module_matrix` / `grp_module_set` (ลง `admin_log`)
+  · ย้อน `20261216_grp_site_modules.rollback_main.sql` (สวิตช์ → `archive.grp_module_switches`) · 🔴 **ต้องย้อน 16 ก่อน 13** (13 ปฏิเสธเอง) · ✅ **7 กลุ่มตาม business flow (user เคาะ 16/12):** จัดหา & สโตร์ · จัดส่ง & ลูกค้า · คุณภาพ & วิศวกรรม · ซ่อมบำรุง & TPM · พัฒนาพาร์ทใหม่ · ปรับปรุง & คน · ผู้บริหาร & เดโม · 🔴 **e-Workflow/WI = แกน** (4M) · ถอดโมดูลที่ไซต์ยังตั้งสวิตช์ = 16a หยุด
+- 📄 **เอกสารออกแบบเต็ม → `docs/GROUP-ADMIN-DESIGN.md`** (ลำดับ E1 ผู้ดูแล → E2 สิทธิ์ · E3 โมดูล · E4 ค่าตั้ง · E5 ฟอร์ม/โลโก้)
+- user: *"เวอร์ชัน INET ต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
+- 🔴 user 11/12: *"บริษัทกับโรงงานไม่เหนือกัน มันเท่ากัน"* ⇒ **2 ชั้น: super user (ทั้งกรุ๊ป · แม่แบบ) → admin ไซต์** ·
+  ไซต์ = โหนด `company` หรือ `plant` ศักดิ์เท่ากัน · **ค่าตั้งไม่ไล่จากบริษัทลงโรงงาน** · ผูกด้วยโหนดในผัง ไม่ใช่ role
+- ตั้งค่าต่อไซต์ได้ทั้ง 4 เรื่อง: **สิทธิ์ของแต่ละ role** (`role_permissions` ต่อไซต์) · **เปิด/ปิดโมดูล** (ไม่ต้อง build แยก) ·
+  **ค่าตั้งระบบ** (ตารางแถวเดียว `id=1` → ต่อไซต์) · **ฟอร์มเอกสาร + โลโก้** (`/doc-forms`)
+- ⚠️ ขัดกับของที่ลงแล้ว: `grp.is_central()` วันนี้ = "แก้ P4 ได้" (นำร่อง) ⇒ ต้องแยกเป็น super user จริงในขั้นนี้
 
 ### ขั้น D — นำร่องโรงงานที่ 2
 - สร้างโหนด plant ใหม่ใต้บริษัท/SPG ในผัง INET · ไลน์ · พนักงาน · บัญชี

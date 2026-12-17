@@ -7,7 +7,7 @@
  *
  * ⚠️ ใบนี้เป็น "เอกสาร" → ห้ามพับข้อความใดๆ ด้วย InfoMore (UI-CONVENTIONS §6.10 ข้อยกเว้น)
  */
-import { getDocForm, fullCode, withDocFoot, sigAt } from '../utils/docForms';
+import { getDocForm, fullCode, withDocFoot, sigAt, siteCompanyName } from '../utils/docForms';
 import tsLogoUrl from '../assets/TS logo.png';
 import { WITHDRAW_MOVES, RETURN_MOVES } from '../utils/materialRequest';
 
@@ -139,7 +139,7 @@ export async function printMaterialRequest({ req, items = [], section = null }) 
   <div class="hd">
     <div class="lg">${logo ? `<img src="${logo}" alt="">` : ''}</div>
     <div class="ti">
-      <div class="c1">บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา1)</div>
+      <div class="c1">${esc(siteCompanyName('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด (สาขา1)'))}</div>
       <div class="c2">${esc(df.title || 'แบบฟอร์มการขอเบิก/คืนสินค้าคงคลัง')}</div>
     </div>
     <div class="dn">

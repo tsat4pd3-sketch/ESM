@@ -7,6 +7,8 @@ import { normKey } from '../utils/ediMerge';
 import { isFgMat } from '../utils/matPrefix';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 /* ─── 🔗 แก้คำเตือนจับคู่พาร์ท EDI บนจอ preview (2026-10-01 · คำสั่ง user) ──────────────
    user: *"แจ้ง error มาก็ไม่รู้จะไปแก้ยังไง · แจ้งให้เช็คว่าจับคู่ถูกมั้ย แล้วตัดสินใจอะไรได้"*
 
@@ -77,11 +79,11 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
 
   /** ปุ่ม "ตัวขาย" ที่ระบบเสนอ (จาก BOM/ชื่อ) — ใส่ไว้หน้าสุดเพราะเป็นคำตอบที่ถูกบ่อยสุดของงานต่างประเทศ */
   const soldButtons = (part, shipTo, note) => (edi.sold?.[part] || []).map(c => (
-    <button key={`s-${c.mat_no}`} type="button" disabled={!!busy} style={soldBtn}
+    <BusyButton bare key={`s-${c.mat_no}`} type="button" disabled={!!busy} style={soldBtn}
       title={`${c.name || ''}${c.customer ? ` · ${tr("ลูกค้า")} ${c.customer}` : ''}\n${tr("ที่มา")}: ${c.why}`}
       onClick={() => save(shipTo, part, c.mat_no, note || `${tr("ตัวขาย")} (${c.why})`)}>
-      🏷️ {c.mat_no}{c.customer ? ` · ${c.customer}` : ''}
-    </button>
+      <Icon glyph="🏷️" size="1em" /> {c.mat_no}{c.customer ? ` · ${c.customer}` : ''}
+    </BusyButton>
   ));
   const matLabel = (c) => (
     <>{c.mat_no}{c.customer ? ` · ${c.customer}` : ''}</>
@@ -124,7 +126,7 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
           <div style={head('#ef4444')}>🔴 {ambRows.length} {tr('คู่ (พาร์ท × ship-to) มีหลาย MAT — เลือกว่าปลายทางนี้ใช้ MAT ไหน')}</div>
           <div style={hint}>
             {tr("ถ้าไม่เลือก ระบบจะใส่ MAT ตัวแรกให้ทุกปลายทาง")} ⇒ <b>{tr('MAT ที่เหลือดูเหมือนไม่มีใครสั่ง')}</b> ·
-            {tr("กดปุ่ม MAT ที่ถูกต้อง ระบบจำไว้ใช้ครั้งต่อไปเลย · ปุ่มเขียว")} 🏷️ = <b>{tr('ตัวขาย (1xx)')}</b> {tr("ที่ระบบหาจาก BOM · โชว์เฉพาะ 1xx — ความต้องการ 2xx มาจาก BOM ของ 1xx ไม่ต้องผูกที่นี่")}
+            {tr("กดปุ่ม MAT ที่ถูกต้อง ระบบจำไว้ใช้ครั้งต่อไปเลย · ปุ่มเขียว")} <Icon glyph="🏷️" size="1em" /> = <b>{tr('ตัวขาย (1xx)')}</b> {tr("ที่ระบบหาจาก BOM · โชว์เฉพาะ 1xx — ความต้องการ 2xx มาจาก BOM ของ 1xx ไม่ต้องผูกที่นี่")}
           </div>
           {list('amb', ambRows).map(a => (
             <div key={`${a.part}|${a.st}`} style={row}>
@@ -136,17 +138,17 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
                   {soldButtons(a.part, a.st)}
                   {/* 2xx ไม่โชว์เลย (user 01/10) — เลือกเป็นของส่งไม่ได้ โชว์ไว้มีแต่ทำให้สับสน */}
                   {(a.cands || a.mats.map(m => ({ mat_no: m }))).filter(c => isFgMat(c.mat_no)).map(c => (
-                    <button key={c.mat_no} type="button" disabled={!!busy} style={btn(false)}
+                    <BusyButton bare key={c.mat_no} type="button" disabled={!!busy} style={btn(false)}
                       title={[c.name, c.customer && `${tr("ลูกค้า")} ${c.customer}`].filter(Boolean).join(' · ')}
                       onClick={() => save(a.st, a.part, c.mat_no, 'เลือกจาก MAT ที่ใช้ P/N เดียวกัน')}>
                       {matLabel(c)}
-                    </button>
+                    </BusyButton>
                   ))}
                   <div style={{ minWidth: 200 }}>
                     <ProductSelect value={pick[`${a.part}|${a.st}`] || ''} onChange={o => setPick(p => ({ ...p, [`${a.part}|${a.st}`]: o?.mat_no || '' }))} />
                   </div>
-                  <button type="button" disabled={!!busy || !pick[`${a.part}|${a.st}`]} style={btn(false)}
-                    onClick={() => save(a.st, a.part, pick[`${a.part}|${a.st}`], 'เลือกตัวขายเอง')}>{tr('ใช้ตัวนี้')}</button>
+                  <BusyButton bare type="button" disabled={!!busy || !pick[`${a.part}|${a.st}`]} style={btn(false)}
+                    onClick={() => save(a.st, a.part, pick[`${a.part}|${a.st}`], 'เลือกตัวขายเอง')}>{tr('ใช้ตัวนี้')}</BusyButton>
                 </>
               ) : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{a.mats.filter(isFgMat).join(' | ') || '—'}</span>}
             </div>
@@ -180,10 +182,10 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
                       <option value="">{tr('ใช้กับทุก ship-to')}</option>
                       {sts.map(st => <option key={st} value={st}>{tr('เฉพาะ')} {lbl(st)}</option>)}
                     </select>
-                    <button type="button" disabled={!!busy || !pick[part]} style={btn(true)}
+                    <BusyButton bare type="button" disabled={!!busy || !pick[part]} style={btn(true)}
                       onClick={() => save(scope[part] ?? '', part, pick[part], 'เลือกเองบนจอนำเข้า EDI')}>
-                      {busy === `${scope[part] ?? ''}|${part}` ? '…' : tr("จำคู่นี้")}
-                    </button>
+                      {tr("จำคู่นี้")}
+                    </BusyButton>
                   </>
                 )}
               </div>
@@ -209,14 +211,14 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
                 <>
                   {soldButtons(b.part, '')}
                   {isFgMat(b.mat) && (
-                    <button type="button" disabled={!!busy} style={btn(true)}
-                      onClick={() => save('', b.part, b.mat, 'ยืนยันคู่ที่เดาจาก base part')}>{tr('✓ ถูก')}</button>
+                    <BusyButton bare type="button" disabled={!!busy} style={btn(true)}
+                      onClick={() => save('', b.part, b.mat, 'ยืนยันคู่ที่เดาจาก base part')}>{tr('✓ ถูก')}</BusyButton>
                   )}
                   <div style={{ minWidth: 220 }}>
                     <ProductSelect value={pick[b.part] || ''} onChange={o => setPick(p => ({ ...p, [b.part]: o?.mat_no || '' }))} />
                   </div>
-                  <button type="button" disabled={!!busy || !pick[b.part]} style={btn(false)}
-                    onClick={() => save('', b.part, pick[b.part], 'เปลี่ยนจากคู่ที่เดาจาก base part')}>{tr('เปลี่ยนเป็นตัวนี้')}</button>
+                  <BusyButton bare type="button" disabled={!!busy || !pick[b.part]} style={btn(false)}
+                    onClick={() => save('', b.part, pick[b.part], 'เปลี่ยนจากคู่ที่เดาจาก base part')}>{tr('เปลี่ยนเป็นตัวนี้')}</BusyButton>
                 </>
               )}
             </div>
@@ -246,8 +248,8 @@ export default function EdiMatchFixer({ edi, canEdit, custLabel, onSaved }) {
                   <div style={{ minWidth: 220 }}>
                     <ProductSelect value={pick[n.part] || ''} onChange={o => setPick(p => ({ ...p, [n.part]: o?.mat_no || '' }))} />
                   </div>
-                  <button type="button" disabled={!!busy || !pick[n.part]} style={btn(false)}
-                    onClick={() => save('', n.part, pick[n.part], 'เลือกตัวขายเอง')}>{tr('ใช้ตัวนี้')}</button>
+                  <BusyButton bare type="button" disabled={!!busy || !pick[n.part]} style={btn(false)}
+                    onClick={() => save('', n.part, pick[n.part], 'เลือกตัวขายเอง')}>{tr('ใช้ตัวนี้')}</BusyButton>
                 </>
               )}
             </div>

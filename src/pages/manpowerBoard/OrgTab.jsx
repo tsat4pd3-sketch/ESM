@@ -4,6 +4,7 @@ import { positionLabel } from '../../utils/positions';
 import { shiftMeta } from '../../utils/manpowerBoard';
 import { tr as trI18n } from '../../utils/i18n';
 import { AttendDot, Counter, EmptySlot, HelperTag, Photo, RoleTag, slotText, topSkills } from './shared';
+import Icon from '../../components/Icon';
 
 /** 🏃 ป้ายคนวิ่งข้ามแผนก — "ไปช่วยประจำ" ไม่ใช่ "ยืมวันนี้" และไม่ใช่ "ย้ายสังกัด"
  *  วาดจาง + ชี้บ้านจริง ท่าเดียวกับแถวทางลัดของเมนู (`alsoIn` = ทางลัด ไม่ใช่บ้านที่สอง · UI §4.5)
@@ -30,7 +31,7 @@ function ActingNote({ a }) {
   return (
     <div style={{ fontSize: 11, color: 'var(--amber)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
       title={`${trI18n("รักษาการ — สังกัดจริงและ cost center ยังอยู่ที่")} ${where || trI18n('หน่วยเดิม')}${a?.note ? ` · ${a.note}` : ''}`}>
-      🎖️ {trI18n("รักษาการ")}{where ? ` · ${trI18n("สังกัด")} ${where}` : ''}
+      <Icon glyph="🎖️" size="1em" /> {trI18n("รักษาการ")}{where ? ` · ${trI18n("สังกัด")} ${where}` : ''}
     </div>
   );
 }

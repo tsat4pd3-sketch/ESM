@@ -5,6 +5,7 @@ import { recompressLayouts } from '../utils/recompressLayouts';
 import { tr } from '../utils/i18n';
 import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
+import BusyButton from './BusyButton';
 
 /* ══ 🗜️ ImageSqueezePanel — แผงบีบรูปที่อัปไว้แล้วทั้งระบบ ═══════════════════════════
    ย้ายมาจาก `/linesetup` (2026-09-22 · คำสั่ง user: "ฟังก์ชันปุ่มบีบอัดรูปน่าจะอยู่ที่ setting")
@@ -105,9 +106,10 @@ export default function ImageSqueezePanel({ canRun = false, onDone }) {
               {tr("รูปที่อัปใหม่หลังจากนี้ถูกบีบตั้งแต่ตอนอัปอยู่แล้ว — แผงนี้มีไว้ตามเก็บ “รูปเก่า” · กดซ้ำได้เรื่อยๆ ใบที่ทำแล้วถูกข้ามก่อนโหลด (ไม่เสียค่าเน็ตซ้ำ")})
             </InfoMore>
           </div>
-          <button
+          <BusyButton bare
             onClick={handleRun}
-            disabled={!canRun || !!busy || scanning || scan?.total === 0}
+            disabled={!canRun || scanning || scan?.total === 0}
+            busy={!!busy}
             title={!canRun ? tr('ต้องมีสิทธิ์จัดการข้อมูลหลัก') : ''}
             style={{
               padding: '10px 16px', borderRadius: 'var(--r-md)', border: 'none', flexShrink: 0,
@@ -117,8 +119,8 @@ export default function ImageSqueezePanel({ canRun = false, onDone }) {
               cursor: (!canRun || busy || scanning || scan?.total === 0) ? 'default' : 'pointer',
               maxWidth: '100%', whiteSpace: 'normal', textAlign: 'center',
             }}>
-            {busy || (scanning ? tr("กำลังสำรวจ…") : scan?.total === 0 ? tr("✅ ไม่มีรูปค้างแล้ว") : `🗜️ ${tr("เริ่มบีบ")} ${scan?.total ?? ''} ${tr("ใบ")}`)}
-          </button>
+            {busy || (scanning ? tr("กำลังสำรวจ…") : scan?.total === 0 ? tr("✅ ไม่มีรูปค้างแล้ว") : `${tr("เริ่มบีบ")} ${scan?.total ?? ''} ${tr("ใบ")}`)}
+          </BusyButton>
         </div>
         {!canRun && (
           <div style={{ marginTop: 10, fontSize: 12, color: 'var(--accent2)' }}>

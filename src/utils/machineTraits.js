@@ -45,10 +45,10 @@ export const activeOperationModes   = () => operationModesSync().filter(x => x.i
 export function automationDisplay(key) {
   if (!key) return null;
   const x = automationLevelsSync().find(a => a.key === key);
-  return x ? `${x.icon || ''} ${x.label}`.trim() : key;
+  return x ? `${x.label}`.trim() : key;
 }
 export function operationDisplay(key) {
   if (!key) return null;
   const x = operationModesSync().find(o => o.key === key);
-  return x ? `${x.icon || ''} ${x.label}`.trim() : key;
+  return x ? `${x.label}`.trim() : key;
 }

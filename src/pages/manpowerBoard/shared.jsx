@@ -48,7 +48,7 @@ export function HelperTag({ p }) {
   const b = p.borrowed, l = p.lentTo;
   if (!b && !l) return null;
   const sh = (x) => (x?.shift ? ` · ${SHIFT_TH[x.shift] || x.shift}` : '');
-  const text = b ? `🤝 ${trI18n("ยืมจาก")} ${b.from || trI18n('ไลน์อื่น')}` : `↗ ${trI18n("ไปช่วย")} ${l.to || trI18n('ไลน์อื่น')}`;
+  const text = b ? `${trI18n("ยืมจาก")} ${b.from || trI18n('ไลน์อื่น')}` : `↗ ${trI18n("ไปช่วย")} ${l.to || trI18n('ไลน์อื่น')}`;
   const title = b ? `${trI18n("มาช่วย")} ${b.to}${sh(b)} ${trI18n("เฉพาะวันนี้ — ต้นสังกัดยังเป็น")} ${b.from || trI18n('ที่เดิม')}`
     : `${trI18n("วันนี้ไปช่วย")} ${l.to}${sh(l)} — ${trI18n("ยังสังกัดแผนกนี้")}`;
   return <span title={title} style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{text}</span>;

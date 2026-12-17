@@ -4002,7 +4002,7 @@ test('🛡️ realtime-table-registered — ตารางที่ subscribe �
     const code = stripComments(readFileSync(file, 'utf8'));
     code.split('\n').forEach((ln, i) => {
       const found = [];
-      for (const m of ln.matchAll(/\btables:\s*\[([^\]]*)\]/g))
+      for (const m of ln.matchAll(/\b(?:tables|mainTables):\s*\[([^\]]*)\]/g))   // mainTables = ตารางฝั่ง Main ของ useLiveBoard (10/12)
         for (const q of m[1].matchAll(/['"]([a-z0-9_]+)['"]/g)) found.push(q[1]);
       for (const m of ln.matchAll(/\btable:\s*['"]([a-z0-9_]+)['"]/g)) found.push(m[1]);
       for (const t of found) {
@@ -7911,7 +7911,8 @@ test('🕳️ จอรายการ MO: ว่างแล้วต้อง�
 
   assert.match(src, /blameEmpty\(/,
     'จอรายการ MO ต้องเรียก blameEmpty() ตอนลิสต์ว่าง — "ไม่มีรายการ" เฉยๆ อ่านได้ว่า "ไม่มีงานค้าง"');
-  assert.match(src, /ladderSteps\(/,
+  /* 15/12 — บันไดวาดผ่านของกลาง `<EmptyState kind="filtered" blame=…>` ได้ (มันเรียก ladderSteps เอง · UI §6.55) */
+  assert.ok(/ladderSteps\(/.test(src) || /<EmptyState\s+kind="filtered"[^>]*blame=\{emptyWhy\}/.test(src),
     'ต้องวาดบันได "ตกเหลือ 0 ตรงไหน" ด้วย — บอกแค่ชื่อตัวกรองไม่พอ คนต้องเห็นว่าตกตรงขั้นไหน');
   assert.match(src, /clearFilterBy/,
     'ต้องมีปุ่มปลดตัวกรองที่ชี้ — บอกว่าใครตัดทิ้งแต่ปลดไม่ได้ = ยังแก้ปัญหาให้คนหน้างานไม่ได้');
@@ -9872,7 +9873,7 @@ test('🔌 machine-usability-not-mo-status — "ใบยังเปิด" ≠
     '\n\n❌ แท็บ Supply Route ต้องมี 3 สี: down (แดง) · temp (เหลือง) · good (เขียว)\n');
   assert.match(map, /mo: srcMoOf\(/,
     '\n\n❌ รายการเครื่องบนจอไม่ได้แนบใบต้นตอ — กดแล้วเจาะต่อไม่ได้\n');
-  assert.match(map, /'machines:supply:v3'[\s\S]{0,400}usability/,
+  assert.match(map, /'machines:supply:v\d+'[\s\S]{0,400}usability/,   // v4 (15/12) + equipment_kind ให้ M&E — เวอร์ชันขยับได้ แต่ต้องดึง usability
     '\n\n❌ คิวรีทะเบียนเครื่องไม่ได้ดึง usability (หรือไม่ได้ bump คีย์ cache)\n');
 
   /* ปุ่มต้องไม่ไปยุ่งกับใบ MO — สถานะเครื่องคนละเรื่องกับลูปเอกสาร */
@@ -9945,7 +9946,8 @@ test('🧾 pr-receive-needs-invoice — กดรับของต้องก�
     '\n\n❌ ปุ่มรับของไม่ได้ส่ง p_invoice_no เข้า RPC — เลข Invoice จะไม่ถูกเก็บเลย\n');
   assert.match(mp, /if \(!invNo\) return toast\.error/,
     '\n\n❌ ไม่มีด่านบังคับเลข Invoice ตอนรับของ (คำสั่งหน้างาน 18/11)\n');
-  assert.match(mp, /disabled=\{busy \|\| \(mode === 'receive' && !inv\.trim\(\)\)\}/,
+  // 15/12 ปุ่มย้ายเป็น <BusyButton busy={busy} disabled={…}> (UI §6.58) — เงื่อนไข Invoice ยังต้องอยู่ใน disabled
+  assert.match(mp, /disabled=\{(?:busy \|\| )?\(?mode === 'receive' && !inv\.trim\(\)\)?\}/,
     '\n\n❌ ปุ่มยืนยันรับของยังกดได้ทั้งที่ยังไม่กรอกเลข Invoice\n');
   assert.ok(/export const PR_COLS = '[^']*\binvoice_no\b/.test(mp),
     '\n\n❌ invoice_no ไม่อยู่ใน PR_COLS — แถวจะอ่านเลขที่เคยกรอกไม่เห็น (undefined เงียบๆ)\n');
@@ -11375,6 +11377,7 @@ test('🚪 nav-route-reachable — route ที่ render หน้าจริ�
     '/scan':      'ส่องป้าย QR หน้างาน (handheld) — ไม่ใช่เมนูจอคอม',
     '/heijunka':  'แท็บ บอร์ดคัมบัง ใน /store-dashboard (09/12) — route เดิมคงไว้ให้จอ TV/ลิงก์ในแอป',
     '/remote':    'เมนูโปรไฟล์ (src/utils/profileMenu.js)',
+    '/group-admin': 'เมนูโปรไฟล์ (src/utils/profileMenu.js · เฉพาะ INET IS_GROUP + ผู้ดูแลกรุ๊ป/ไซต์) — route ไม่มีบน Render',
     '/linesetup': 'ลิงก์จาก /layout-setup ตอนไม่มีสิทธิ์แก้ (ดูอย่างเดียว)',
     '/login':     'หน้า login',
   };
@@ -12206,7 +12209,7 @@ const UPLOAD_SITES = {
   'src/pages/Register.jsx':     { n: 1, via: 'ImageCropModal 480px webp (รูปพนักงานใหม่)', tokens: ['ImageCropModal'] },
   'src/pages/ProductMaster.jsx':        { n: 1, via: 'ImageCropModal 480px (รูปสินค้า)', tokens: ['ImageCropModal'] },
   'src/pages/productMaster/PartsMasterPanel.jsx': { n: 1, via: 'ImageCropModal 480px (รูปพาร์ท · แยกจาก ProductMaster 04/12)', tokens: ['ImageCropModal'] },
-  'src/components/SparePartMaster.jsx': { n: 1, via: 'ImageCropModal 480px (รูปอะไหล่)',       tokens: ['ImageCropModal'] },
+  'src/components/SparePartMaster.jsx': { n: 1, via: "ImageCropModal cropStd('item') 640px (รูปอะไหล่)", tokens: ['ImageCropModal'] },
   'src/pages/activity5s/std5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (แจ้งปัญหามาตรฐาน 5ส · รูปปัญหา/รูปหลังแก้ · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/activity5s/issues5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปหลังแก้ Issue 5ส · เจ้าของพื้นที่ · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/storeUsage/setting.jsx': { n: 1, via: 'ImageCropModal 1:1 640px webp (รูปวัสดุ Store Usage › Setting · bucket su-public · 06/12)', tokens: ['ImageCropModal'] },
@@ -12224,6 +12227,7 @@ const UPLOAD_SITES = {
   'src/utils/fileAttach.js':   { n: 1, via: 'imageCompression 2560px/2.5MB (ไฟล์แนบ · PDF/Office ส่งดิบ)', tokens: ['imageCompression'] },
 
   /* ── สกรีนช็อต / ลายเซ็น — บีบด้วยสเปคของตัวเอง ─────────────────────────── */
+  'src/pages/GroupAdmin.jsx':          { n: 1, via: 'compressLogoImage PNG ≤600px/0.2MB (โลโก้ไซต์ระบบกรุ๊ป · ห้าม WebP เพราะฝัง Excel/PDF · 16/12)', tokens: ['compressLogoImage'] },
   'src/components/FeedbackModal.jsx':  { n: 1, via: 'compressScreenshotImage 1920px webp',                   tokens: ['compressScreenshotImage'] },
   'src/components/SignatureModal.jsx': { n: 1, via: 'canvas 800px + ตัดพื้นกระดาษให้ขาวก่อน toBlob PNG',      tokens: ['toBlob', 'pickPaperCutoff'] },
   'src/pages/OjtTraining.jsx':         { n: 1, via: 'ลายเซ็นวาดบนจอ (canvas toBlob PNG ~14 KB)',             tokens: ['toBlob'] },
@@ -12288,7 +12292,7 @@ test('🛡️ upload-needs-compress — ทุกจุด storage.upload() ต�
 /* 🖼️ image-std-single-source — มาตรฐานขนาดรูปกลาง (08/12 · user เคาะ "รูปคน/ของ 640px 1:1 · กิจกรรม 16:9 · หลักฐาน 16:9")
    รูปคน/รูปของ (กรอบ 1:1) ต้องอ่านขนาดจาก `cropStd()` (src/utils/imageStd.js) — เดิมฝังเลขเองในหน้า ⇒ 480 บ้าง 640 บ้าง */
 const IMAGE_STD_ALLOW = {
-  'src/components/SparePartMaster.jsx': "loop หลักจองไฟล์อยู่ (MTN 3 เรื่อง 08/12) — ย้ายเข้า cropStd('item') เมื่อปลดจอง",
+  /* ว่าง — SparePartMaster ย้ายเข้า cropStd('item') แล้ว 11/12 */
 };
 test('🛡️ image-std-single-source — <ImageCropModal> กรอบ 1:1 ต้องใช้ cropStd()', () => {
   const bad = [];
@@ -13155,6 +13159,66 @@ test('🔴 oee-trend-single-truth — แท็บแนวโน้ม: กร�
   if (!kpi || !/aggPct\(rows\)/.test(kpi) || /wavg\(rows/.test(kpi)) bad.push('การ์ด KPI แท็บแนวโน้มต้องรวมด้วย aggPct(rows) ห้าม wavg');
   if (!/calc:\s*trCalc/.test(code)) bad.push('ตารางรายพาร์ทต้องใช้ผลคิดสดชุดเดียวกับกราฟ (calc: trCalc)');
   assert.deepEqual(bad, [], `\n\n❌ ${rel}\n   ${bad.join('\n   ')}\n   📄 docs/modules/oee.md §แท็บแนวโน้ม = ความจริงชุดเดียว\n`);
+});
+
+test('⚡ energy-event-daily-ok-rule — กฎ "ปกติแล้ว" ของจอกับยอดสรุปรายวันฝั่ง DB ต้องตรงกัน (11/12)', () => {
+  /* ตัวนับเหตุการณ์ใน /energy?tab=history = แถวดิบ (กฎใน JS) + ยอดสรุป energy_event_daily (กฎใน trigger SQL)
+     กฎ 2 ฝั่งเพี้ยนกัน = ตัวนับ "เตือน/ปกติแล้ว" ของวันเก่ากับวันใหม่นับคนละเกณฑ์เงียบๆ */
+  const js = stripComments(readSrc('src/components/EnergyHistory.jsx'));
+  const sql = readFileSync(join(ROOT, 'supabase/migrations/20261211c_energy_event_daily_dr.sql'), 'utf8');
+  const bad = [];
+  if (!/const isOkEvent = \(e\) => e\.kind === 'CLEAR' \|\| e\.level === 'ok';/.test(js)) bad.push("EnergyHistory.jsx: isOkEvent ต้องเป็น kind==='CLEAR' || level==='ok' (ตรงกับ trigger)");
+  if (/e\.kind === 'CLEAR' \|\| e\.level === 'ok'/.test(js.replace(/const isOkEvent[^\n]*/, ''))) bad.push('EnergyHistory.jsx: เขียนกฎ "ปกติแล้ว" ซ้ำนอก isOkEvent');
+  const n = (sql.match(/coalesce\(\w\.kind, ''\) = 'CLEAR' or coalesce\(\w\.level, ''\) = 'ok'/g) || []).length;
+  if (n < 4) bad.push(`migration 20261211c: กฎ ok ใน SQL ต้องเป็น kind='CLEAR' or level='ok' ครบ 4 จุด (เจอ ${n})`);
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.join('\n   ')}\n   📄 docs/modules/integration-hub.md §ยอดนับเหตุการณ์รายวัน\n`);
+});
+
+test('📅 factory-map-review-kind — ทุกแท็บของผังต้องประกาศว่าตอนดูย้อนวันแสดงอะไร (11/12)', () => {
+  /* โหมดทบทวน (ดูย้อนวัน) ของ /factory-map: บางแท็บเป็นยอดของวันที่เลือก บางแท็บเป็นสถานะปัจจุบัน
+     เดิมแถบแจ้งเขียนชื่อตายตัว "PM / AM / Supply Route" ⇒ เพิ่ม Safety device/BBS/จุดงาน แล้วแถบตกรุ่นเงียบ
+     และแท็บจุดงานเป็นเทาว่าง (ดูเหมือน "ไม่มีคน") ⇒ ทุก metric ต้องมี `review:` · แถบต้องสร้างจาก reviewMetricLabels() */
+  const code = stripComments(readSrc('src/pages/FactoryMap.jsx'));
+  const start = code.indexOf('const METRICS = {');
+  const end = code.indexOf('\n};', start);
+  assert.ok(start > 0 && end > start, 'หา const METRICS ใน FactoryMap.jsx ไม่เจอ — ปรับด่านนี้ตามโครงใหม่');
+  const body = code.slice(start, end);
+  const keys = [...body.matchAll(/^ {2}([a-z]+):\s*(\{|pendingMetric\()/gm)];
+  const bad = [];
+  keys.forEach((m, i) => {
+    if (m[2].startsWith('pendingMetric')) return;   // pendingMetric ตั้ง review: 'none' ให้เอง
+    const seg = body.slice(m.index, i + 1 < keys.length ? keys[i + 1].index : body.length);
+    if (!/\breview:\s*'(day|now|today|mixed|none)'/.test(seg)) bad.push(`METRICS.${m[1]} ไม่มี review: 'day'|'now'|'today'|'mixed'`);
+  });
+  if (keys.length < 10) bad.push(`อ่าน METRICS ได้แค่ ${keys.length} ตัว — โครงเปลี่ยน ด่านอาจตรวจไม่ครบ`);
+  if (!/pendingMetric = [^\n]*\n[^\n]*review:\s*'none'/.test(code)) bad.push("pendingMetric ต้องตั้ง review: 'none'");
+  if (/แท็บ PM \/ AM \/ Supply Route/.test(code)) bad.push('แถบโหมดทบทวนกลับไปเขียนชื่อแท็บตายตัว — ใช้ reviewMetricLabels()');
+  if (!/reviewMetricLabels\('now'\)/.test(code)) bad.push("แถบโหมดทบทวนต้องสร้างรายชื่อจาก reviewMetricLabels('now')");
+  assert.deepEqual(bad, [], `\n\n❌ src/pages/FactoryMap.jsx\n   ${bad.join('\n   ')}\n   📄 docs/modules/factory-master-map.md §โหมดทบทวน\n`);
+});
+
+test('🔴 same-filter-same-data — แถบเวลาชุดใหม่ + ห้ามตัดช่วงเองใต้ตัวกรอง (09/12 · คำสั่ง user)', () => {
+  /* user: "ตั้งสโคป 120 กราฟบน 120 ข้อมูลล่างโชว์ 30 แบบนั้นห้าม" + "วัน สัปดาห์ เดือน ควอเตอ ปี ไม่เลือกก็ดูทั้งหมด"
+     ⇒ ① แถบไม่มีช่อง "ย้อนหลัง 30/60/90/120" แล้ว ② ค่าตั้งต้นทุกหน้าเดียวกัน (เดือนนี้) — ห้ามตั้งรายหน้า
+       (แท็บที่ใช้ ?from=&to= ร่วมกันแต่ค่าตั้งต้นต่างกัน = สลับแท็บแล้วช่วงเปลี่ยนเอง)
+       ③ เพดานช่วงเฉพาะหน้า (62 วัน staffing · 31 วัน ActivitySmf) ถอดแล้ว ห้ามกลับมา */
+  const bad = [];
+  const bar = stripComments(readSrc('src/components/TimeRangeBar.jsx'));
+  if (/data-lookback|presetRange\(/.test(bar)) bad.push('TimeRangeBar: ห้ามคืนช่อง "ย้อนหลัง N วัน" (user ถอดแล้ว 09/12)');
+  if (!/shiftPeriod\(/.test(bar)) bad.push('TimeRangeBar: ต้องมี ◀ ▶ (shiftPeriod)');
+  /* 11/12 user เลือกแบบ ข "ไม่ต้องการปุ่มเยอะๆ" — ช่วงที่ดู = <select> ช่องเดียว ห้ามกลับไปวาดปุ่มรายช่วง */
+  if (!/data-period-select/.test(bar) || /periodList\.map\([^)]*\)\s*=>\s*\{?[\s\S]{0,200}<button/.test(bar))
+    bad.push('TimeRangeBar: ช่วงที่ดูต้องเป็นช่องเลือกช่องเดียว (data-period-select) ห้ามกลับไปเป็นปุ่มรายช่วง (user 11/12)');
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel.includes('__tests__')) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    if (/useTimeRange\(\s*\{[^}]*\bdefault(Days|Scale)\b/.test(code)) bad.push(`${rel}: useTimeRange ห้ามตั้งค่าตั้งต้นรายหน้า (defaultDays/defaultScale) — ทุกหน้าเริ่มเดือนนี้`);
+    if (/\b(STAFFING_MAX_DAYS|PART_MAX_DAYS)\b/.test(code)) bad.push(`${rel}: ห้ามตัดช่วงวันเองใต้ตัวกรอง`);
+  }
+  const p800 = stripComments(readSrc('src/pages/activitySmf/prod800.js'));
+  if (/export const MAX_DAYS\s*=\s*\d/.test(p800)) bad.push('activitySmf/prod800.js: ห้ามกลับไปตัดช่วงเหลือ MAX_DAYS วัน');
+  assert.deepEqual(bad, [], `\n\n❌ ${bad.length} จุด\n   ${bad.join('\n   ')}\n   📄 docs/modules/time-range-filter.md §09/12\n`);
 });
 
 /* ── 🗺️ order-trace-stations-by-name (24/11 · user "แก้ OrderTrace ด้วย") ──────
@@ -14465,4 +14529,159 @@ test('🛡️ filter-bar-hide-tv-only — กฎซ่อนแถบกรอ�
   }
   assert.deepEqual(bad, [], '\n\n❌ src/index.css ซ่อนแถบกรอง/ช่องค้นหาแบบไม่มีเงื่อนไข: ' + bad.join(' · ') + '\n'
     + '   แก้: ผูก selector กับบริบท เช่น `body.esm-tv-shell .filter-bar` — แทรกกฎใหม่อย่าผ่ากลาง selector เดิม\n');
+});
+
+test('🛡️ part-card-grid-via-tv — กริดการ์ด PartCard ต้องผ่าน <TvCardGrid> (จอ TV ขยาย + หมุนหน้า)', () => {
+  /* 11/12 คำสั่ง user "ใส่ทุกหน้าเลย" — กริดที่เขียน `partCardGrid()` เองในหน้า = จอ TV ได้การ์ดเล็ก 5 คอลัมน์
+     ไม่หมุนหน้า ⇒ ใช้ของกลาง `src/components/TvCardGrid.jsx` (UI §6.31.1) · เจ้าของ partCardGrid มีแค่ 2 ไฟล์นี้ */
+  /* StoreWaitCards = คอลัมน์ข้างใน Andon board (`MtnAndonBoard`) ที่อยู่ใน `TvFitBox` (ย่อ/ขยายเองให้พอดีจอ)
+     ⇒ การ์ด ×1.8 + ตัวหมุนหน้าซ้อนในกล่องที่ transform อยู่ = เลย์เอาต์ Andon พัง · ยกเว้นโดยตั้งใจ */
+  const allow = new Set(['src/components/PartCard.jsx', 'src/components/TvCardGrid.jsx', 'src/components/StoreWaitCards.jsx']);
+  const bad = [];
+  const walk = (d) => {
+    for (const n of readdirSync(join(ROOT, d))) {
+      const rel = `${d}/${n}`;
+      if (statSync(join(ROOT, rel)).isDirectory()) { if (n !== '__tests__') walk(rel); continue; }
+      if (!/\.(jsx|js)$/.test(n) || allow.has(rel)) continue;
+      const src = stripComments(readFileSync(join(ROOT, rel), 'utf8'));
+      if (/partCardGrid\(/.test(src)) bad.push(rel);
+    }
+  };
+  walk('src');
+  if (bad.length) assert.fail(`กริดการ์ดเขียน partCardGrid() เอง — ใช้ <TvCardGrid> แทน (UI §6.31.1):\n  ${bad.join('\n  ')}`);
+});
+
+/* ═══ 🔁 whywhy-tech-only — Why-Why/อาการเสีย ถามช่าง ไม่ถามผู้ปิดใบ (2026-12-14 · คำสั่ง user) ═══
+   *"มันต้องถามช่างรึป่าว ไม่ใช่ถามผู้แจ้ง"* — เดิมช่องอยู่ขั้นปิดใบ (ผจก.ฝ่ายที่แจ้ง) + ด่านเกรด A ตอนปิดใบ
+   ⇒ คนที่ไม่ได้ซ่อมถูกบังคับตอบสาเหตุ · ช่องกรอกได้ที่ขั้นลงผลซ่อม 1 จุด ที่เหลือต้อง readOnly */
+test('🔁 whywhy-tech-only — ขั้นปิดใบ MO เห็น Why-Why แบบอ่านอย่างเดียว · ด่านเกรด A อยู่ขั้นลงผลซ่อม', () => {
+  const src = stripComments(readSrc('src/pages/MtnRepair.jsx'));
+  const uses = src.match(/<WhyWhyFields\b[^>]*\/>/g) || [];
+  const editable = uses.filter(u => !/\breadOnly\b/.test(u));
+  assert.equal(editable.length, 1, '\n\n❌ <WhyWhyFields> แบบกรอกได้ต้องมีจุดเดียว (ขั้นลงผลซ่อม) — ขั้นปิดใบต้องส่ง readOnly\n');
+  assert.doesNotMatch(src, /_stage === 'close' \|\| _stage === 'cost_mgr_close'\)[^\n]*tpmGate/,
+    '\n\n❌ ด่าน Why-Why เกรด A ห้ามกลับไปอยู่ขั้นปิดใบ — ผู้ปิดใบไม่ได้ซ่อม\n');
+  assert.match(src, /_stage === 'service' && !editMode && \(tpmGrade\.loading \|\| \(tpmGate\.required/,
+    '\n\n❌ ด่าน Why-Why เกรด A ต้องอยู่ขั้นลงผลซ่อม (service)\n');
+});
+
+/* ═══ 🎯 focus-ring-global — กรอบโฟกัสกลางห้ามหาย (2026-12-15 · UI-CONVENTIONS §6.57) ═══
+   เดิม: ช่องกรอก `outline:none` ทั้งระบบ + ปุ่มเมนู `outline:'none'` inline ⇒ เดินด้วยคีย์บอร์ด/เครื่องสแกนแล้วไม่รู้ว่าอยู่ช่องไหน
+   กฎกลางต้องมี `!important` (ชนะ inline) และ `.no-focus-ring` ใช้ได้เฉพาะไฟล์ที่ลงทะเบียนไว้ (มีตัวบอกโฟกัสอื่นแล้ว) */
+test('🎯 focus-ring-global — :focus-visible กลางใน index.css + .no-focus-ring เฉพาะที่ลงทะเบียน', () => {
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
+  assert.match(css, /:focus-visible[^{]*\{\s*outline:\s*2px solid var\(--focus-ring\)\s*!important/,
+    'index.css ต้องมีกฎ :focus-visible กลาง (outline 2px var(--focus-ring) !important) — ถอด = กรอบโฟกัสหายทั้งระบบ');
+  const ALLOW = new Set(['src/components/CommandPalette.jsx']);
+  const bad = [];
+  const walk = (dir) => {
+    for (const f of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${f.name}`;
+      if (f.isDirectory()) { if (f.name !== '__tests__') walk(rel); continue; }
+      if (!/\.(jsx?|mjs)$/.test(f.name)) continue;
+      if (/no-focus-ring/.test(readFileSync(join(ROOT, rel), 'utf8')) && !ALLOW.has(rel)) bad.push(rel);
+    }
+  };
+  walk('src');
+  assert.deepEqual(bad, [], `\n❌ ใช้ .no-focus-ring โดยไม่ลงทะเบียน: ${bad.join(', ')}\n   ซ่อนกรอบโฟกัสได้เฉพาะตัวที่มีตัวบอกโฟกัสอื่นแล้ว — เติมชื่อไฟล์ใน ALLOW พร้อมเหตุผล\n`);
+});
+
+/* ═══ ⏳ busy-button-sweep-1 — หน้าที่ย้ายเป็น <BusyButton> แล้วห้ามถอยกลับ (2026-12-15 · UI-CONVENTIONS §6.58) ═══
+   เดิม: `disabled={saving}` + ป้าย `{saving ? '...' : 'บันทึก'}` เขียนเองทุกหน้า · state อย่างเดียว ⇒ แตะเบิ้ลเร็วกว่ารอบ render = ยิงซ้ำ
+   รอบ 1 ย้ายปุ่มบันทึกของ 6 ไฟล์นี้แล้ว ⇒ ห้ามมีป้ายแบบเก่ากลับมา (ปุ่มใหม่ในไฟล์เหล่านี้ใช้ BusyButton) */
+test('⏳ busy-button-sweep-1 — ไฟล์ที่กวาดแล้วห้ามมีป้าย saving ? ... แบบเก่า', () => {
+  const FILES = {  // DailyReport: รวมปุ่มปิดกะ (savingClose) + เปิด Order
+    'src/pages/DailyReport.jsx': /\{saving(?:Close|Reject|Times|Manual|ProdOpen|ProdClose|Defect|DT) \?/,
+    'src/pages/dailyReport/SetupTab.jsx': /\{(?:saving|busy) \? '\.\.\.'/,
+    'src/pages/Tpm.jsx': /\{saving \? tr\('กำลังบันทึก…'\)/,
+    'src/pages/tpm/TpmAmSteps.jsx': /\{saving \? tr\('กำลังบันทึก…'\)/,
+    'src/pages/PEDocs.jsx': /\{saving \? tr\('กำลังบันทึก\.\.\.'\)/,
+    'src/pages/Rfq.jsx': /<button style=\{btn\(\)\} disabled=\{saving\}/,
+    // รอบ 2 (15/12)
+    'src/pages/StoreUsage.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:create|submit|run|exportXlsx|\(\) => (?:save|issue)\()/,
+    'src/pages/storeUsage/setting.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:save|add|\(\) => (?:remove|removeImg)\()/,
+    'src/components/MtnPurchase.jsx': /\{busy \? tr\('กำลัง/,
+    'src/components/LinePartCallPanel.jsx': /<button disabled=\{busy[^}]*\} onClick=\{\(\) => (?:unhold|cancel|receive|onPlace|onHold)\(|\{saving \? tr\('กำลังบันทึก…'\)/,
+    'src/pages/productMaster/BomPanel.jsx': /\{saving \? '\.\.\.'|<button className="pg-btn" disabled=\{busy\} onClick=\{\(\) => (?:save|remove)\(/,
+    'src/pages/Workflows.jsx': /\{busy \? tr\('กำลังส่ง…'\)|disabled=\{busy\} onClick=\{(?:approve|withReason|resubmit)\}>[^<]*<\/button>|^\s+(?:else )?run\(\(\) => supabase/m,
+    // รอบ 3 (15/12)
+    'src/components/QaClaims.jsx': /<button style=\{btnSt\([^)]*\)\} disabled=\{busy\}|^\s+save\(\{ status: '(?:replied|closed)' \}/m,
+    'src/components/QaCheckSheet.jsx': /<button className="tbtn" disabled=\{busy\}(?: title=[^>]*)?\s+onClick=\{\(\) => onSave\(|^\s+onSave\('ok'/m,
+    'src/components/QaSheetApproval.jsx': /<button type="button" className="tbtn" disabled=\{busy[^}]*\} onClick=\{(?:approve|reject)\}/,
+    'src/pages/WorkflowDesigner.jsx': /<button type="button" style=\{[^}]*\} disabled=\{busy[^}]*\} onClick=\{(?:save|requestPublish|\(\) => (?:setDefStatus|act)\()|busy === sec \? '…'/,
+    'src/pages/WiBuilder.jsx': /<button type="button" style=\{[^}]*\} disabled=\{busy[^}]*\} onClick=\{(?:createNew|submit|newRev|removeDraft|\(\) => save\()/,
+    'src/components/NpiDrawingsEci.jsx': /\{saving \? tr\('กำลังบันทึก…'\)|<button style=\{[^}]*\} disabled=\{saving\} onClick=\{(?:saveDrawing|\(\) => (?:saveEci|releaseDrawing)\()/,
+  };
+  const bad = [];
+  for (const [rel, re] of Object.entries(FILES)) {
+    const src = readFileSync(join(ROOT, rel), 'utf8');
+    if (!/import BusyButton from/.test(src)) bad.push(`${rel} (ไม่ได้ import BusyButton)`);
+    if (re.test(src)) bad.push(`${rel} (ป้าย/ปุ่มแบบเก่ากลับมา)`);
+  }
+  assert.deepEqual(bad, [], `\n❌ ${bad.join('\n   ')}\n   ใช้ <BusyButton onClick={fn} busy={saving}> (หน้าตาเดิมใส่ bare + style) — UI-CONVENTIONS §6.58\n`);
+});
+
+/* ═══ ⏳ busy-label-legacy-global — ห้ามเขียนป้าย "กำลังทำ" เองในปุ่ม (2026-12-15 · UI-CONVENTIONS §6.58 ข้อ 9) ═══
+   กวาดทั้งระบบแล้ว (~350 ปุ่ม) ⇒ ปุ่มใหม่ที่ยิง DB ใช้ <BusyButton> (วงหมุน + กันกดซ้ำด้วย ref)
+   ห้ามกลับไปเขียน `{saving ? '...' : 'บันทึก'}` · ไฟล์ใน ALLOW = ยังไม่ย้ายโดยมีเหตุผล (เขียนเหตุผลกำกับทุกตัว) */
+test('⏳ busy-label-legacy-global — ป้าย {saving ? "..." } แบบเก่าเหลือเฉพาะไฟล์ที่ลงทะเบียน', () => {
+  const RE = /\{(saving|busy|submitting|uploading|importing|deleting|sending|posting)\w* \? ('\.\.\.'|'…'|'⏳|tr\('(กำลัง|⏳)|'กำลัง|tr\("กำลัง)/;
+  const ALLOW = new Set([
+    // อ่านอย่างเดียว (ปุ่มโหลดใหม่/รีเฟรช) — ไม่ได้เขียน DB
+    'src/components/QaMoPending.jsx', 'src/components/QaDtRelease.jsx', 'src/components/PushCoveragePanel.jsx',
+    'src/components/OpenOrderDemandPanel.jsx', 'src/components/LineRegistryAlert.jsx',
+    // ปุ่มเปิดตัวเลือกไฟล์ (ป้ายบอกว่ากำลังอัปโหลด) — onClick ไม่ใช่งาน async
+    'src/pages/WiBuilder.jsx', 'src/components/SpinAnnotator.jsx', 'src/components/ImportKit.jsx',
+    // ปุ่มพิมพ์ที่มีตัวกันของตัวเอง
+    'src/components/ScanSheetPanel.jsx',
+    // session อื่นจองไฟล์อยู่ (15/12) — ย้ายเมื่อปิดจอง
+    'src/pages/MachineDatabase.jsx', 'src/pages/groupAdmin/GroupTemplates.jsx', 'src/pages/PlannerSales.jsx',
+    'src/pages/GroupAdmin.jsx', 'src/components/ObeyaSqdcmBoard.jsx', 'src/pages/Transport.jsx',
+    'src/pages/DocFormsRegistry.jsx', 'src/pages/CompanyCalendar.jsx', 'src/components/WfDashboardTab.jsx',
+    'src/components/QaFmeQueue.jsx', 'src/components/MonthlyReviewExport.jsx',
+  ]);
+  const bad = [];
+  const walk = (dir) => {
+    for (const f of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${f.name}`;
+      if (f.isDirectory()) { if (f.name !== '__tests__') walk(rel); continue; }
+      if (!/\.jsx$/.test(f.name) || ALLOW.has(rel)) continue;
+      if (RE.test(readFileSync(join(ROOT, rel), 'utf8'))) bad.push(rel);
+    }
+  };
+  walk('src/pages'); walk('src/components');
+  assert.deepEqual(bad, [], `\n❌ ป้าย "กำลังทำ" เขียนเองในปุ่ม: ${bad.join(', ')}\n   ใช้ <BusyButton onClick={asyncFn} busy={saving} busyLabel=…> (หน้าตาเดิม = bare + style) — UI-CONVENTIONS §6.58\n   ไม่ใช่งานเขียน DB จริง (ปุ่มโหลดใหม่ ฯลฯ) = เติมใน ALLOW พร้อมเหตุผล\n`);
+});
+
+/* ═══ ⏳ busy-close-after-success — แผงปิด/ฟอร์มล้าง เมื่อบันทึกสำเร็จเท่านั้น (2026-12-16 · UI-CONVENTIONS §6.58 ข้อ 10) ═══
+   เดิม QaPieceStepper เรียก onSavePiece/onSaveAction แบบไม่รอ แล้วปิดแผง disposition / ล้างฟอร์ม action ทันที
+   ⇒ บันทึกล้ม = remark/ข้อความที่พิมพ์หายไปด้วย · DeliverScanModal ไม่คืน Promise ⇒ ปุ่มปลดล็อกทันที */
+test('⏳ busy-close-after-success — QaPieceStepper/DeliverScanModal รอผลบันทึกก่อนปิด', () => {
+  const st = readFileSync(join(ROOT, 'src/components/QaPieceStepper.jsx'), 'utf8');
+  assert.match(st, /if \(await onSavePiece\([^\n]*\)\) setDispo\(null\)/, '\n❌ แผง disposition ต้องปิดหลัง onSavePiece สำเร็จเท่านั้น\n');
+  assert.match(st, /if \(await onSaveAction\(/, '\n❌ ฟอร์ม action ต้องล้างหลัง onSaveAction สำเร็จเท่านั้น\n');
+  assert.match(st, /return onSavePiece\(payload\)/, '\n❌ submitPiece ต้องคืน Promise ของ onSavePiece\n');
+  const qs = readFileSync(join(ROOT, 'src/components/QaCheckSheet.jsx'), 'utf8');
+  assert.equal((qs.match(/loadSheet\(\);(?: loadRecent\(\);)?\n\s+return true;/g) || []).length, 2,
+    '\n❌ savePiece/saveAction ต้องคืน true ตอนสำเร็จ (ผู้เรียกใช้ตัดสินว่าจะปิดแผงไหม)\n');
+  const dm = readFileSync(join(ROOT, 'src/components/DeliverScanModal.jsx'), 'utf8');
+  assert.equal((dm.match(/return onConfirm\?\.\(/g) || []).length, 3, '\n❌ ทั้ง 3 ทางยืนยันส่งของต้อง return onConfirm(...)\n');
+  assert.doesNotMatch(dm, /\{busy \? '…'/, '\n❌ ป้าย … แบบเก่ากลับมา — ใช้ BusyButton\n');
+  // 16/12 popup เลื่อนเฟส CustomerDemand: ปิด popup เมื่อ advance คืน true (DB ล้ม/ตัดสต็อกล้มแล้วคืนสถานะ = ไม่ปิด)
+  const cd = readFileSync(join(ROOT, 'src/pages/CustomerDemand.jsx'), 'utf8');
+  assert.match(cd, /if \(await advance\(o\)\) setPopup\(null\)/, '\n❌ popup เลื่อนเฟสต้องปิดหลัง advance สำเร็จเท่านั้น\n');
+  assert.doesNotMatch(cd, /advance\(o\); setPopup\(null\)/, '\n❌ ปิด popup ทันทีหลังเรียก advance (ไม่รอผล) กลับมา\n');
+  assert.match(cd, /return !reverted;\n  \};/, '\n❌ advance ต้องคืนผลว่าปิด popup ได้ไหม\n');
+});
+
+/* ═══ ⏳ busy-render-children — ปุ่มเลย์เอาต์ใช้ BusyButton แบบ children ฟังก์ชัน (2026-12-16 · UI-CONVENTIONS §6.58 ข้อ 11) ═══
+   เดิม 2 จุดนี้ถูกข้ามตอนกวาด เพราะ BusyButton ห่อเนื้อในด้วย <span> เดียว (เลย์เอาต์เพี้ยน) ⇒ ตอนนี้ BusyButton รองรับ (busy) => … */
+test('⏳ busy-render-children — BusyButton รองรับ children ฟังก์ชัน + ScanLanding/ปฏิทินไลน์ใช้แล้ว', () => {
+  const bb = readFileSync(join(ROOT, 'src/components/BusyButton.jsx'), 'utf8');
+  assert.match(bb, /typeof children === 'function' \? children\(on\)/, '\n❌ BusyButton ต้องรองรับ children เป็นฟังก์ชัน (busy) => …\n');
+  const sl = readFileSync(join(ROOT, 'src/pages/ScanLanding.jsx'), 'utf8');
+  assert.match(sl, /<BusyButton bare onClick=\{doCheckin\}/, '\n❌ ปุ่มเช็คชื่อ ScanLanding ต้องเป็น BusyButton (กันแตะเบิ้ล = เช็คชื่อซ้ำ)\n');
+  assert.doesNotMatch(sl, /linear-gradient\(var\(--\w+\)[0-9a-f]{2}/, '\n❌ alpha-hex ต่อท้าย var() = CSS ทิ้งทั้งบรรทัด — ใช้ var(--green-dim)\n');
+  const lc = readFileSync(join(ROOT, 'src/pages/activitySmf/lineCalendarSetting.jsx'), 'utf8');
+  assert.match(lc, /<BusyButton bare key=\{d\} onClick=\{\(\) => toggle\(d\)\}/, '\n❌ ช่องวันปฏิทินไลน์ต้องเป็น BusyButton\n');
 });

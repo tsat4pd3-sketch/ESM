@@ -31,6 +31,7 @@ import { buildIndividualSkillHtml } from '../lib/individualSkillPrint';
 import tsLogoUrl from '../assets/TS logo.png';
 
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 /* แปลงรูป/ลายเซ็นเป็น dataURL ก่อนฝังในหน้าพิมพ์ (หน้าต่างใหม่โหลด URL เดิมไม่ทัน) */
 async function urlToDataUrl(url) {
   if (!url) return null;
@@ -251,7 +252,7 @@ export default function SkillRadarPanel({ emp, skillDefs, subItemsByskill = {}, 
             border: `1px solid ${glowColor}55`, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             opacity: printing ? 0.6 : 1,
           }}>
-            {printing ? tr("กำลังเตรียม...") : tr("🖨️ พิมพ์ใบประเมินทักษะรายบุคคล (F-PRS-P1-119)")}
+            {printing ? tr("กำลังเตรียม...") : <><Icon glyph="🖨️" size="1em" /> {tr("พิมพ์ใบประเมินทักษะรายบุคคล (F-PRS-P1-119)")}</>}
           </button>
         </div>
         </div>{/* /left column */}
@@ -264,7 +265,7 @@ export default function SkillRadarPanel({ emp, skillDefs, subItemsByskill = {}, 
             return (
               <div key={g.key}>
                 <div style={{ marginBottom: 6, borderBottom: `1px solid ${g.color}33`, paddingBottom: 3 }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: g.color, letterSpacing: '0.07em', textTransform: 'uppercase' }}>{g.icon} {tr(g.label)}</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: g.color, letterSpacing: '0.07em', textTransform: 'uppercase' }}><Icon glyph={g.icon} size="1em" /> {tr(g.label)}</span>
                   {g.desc && <span style={{ fontSize: 11, color: g.color, opacity: 0.7, marginLeft: 6 }}>{tr(g.desc)}</span>}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>

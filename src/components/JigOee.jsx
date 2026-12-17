@@ -18,6 +18,7 @@ import { WHY_TEXT, pct1, segmentMinutesIn, timeTicks, hourlySummary, hourlyState
 import { machineKey } from '../utils/machineNo';
 import { loadStopLinks } from '../lib/jigOeeData';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 export const KIND_META = {
   /* พาเลต ≤ 5 สี (UI §6.17) — แยกเฉดด้วย -line แทนสีใหม่ */
@@ -464,7 +465,7 @@ export function StopDrillPanel({ row, events = [], orders = [], tagNo, fromMs, t
   return (
     <div style={{ ...card, display: 'grid', gap: 8, borderColor: 'var(--accent)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>🔎 {title}</div>
+        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="🔎" size="1em" /> {title}</div>
         <button type="button" className="pg-btn" style={{ marginLeft: 'auto' }} onClick={onClose}>{tr('✕ ปิด')}</button>
       </div>
       {row.state === 'break_over' ? (

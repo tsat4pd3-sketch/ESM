@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { isNegativeStock, UNRECONCILED } from './stockTrust.js';   // 🔢 ยอดติดลบ = ยังไม่ตรง ไม่ใช่ขาด (11/12)
 /* ═══ 📥 เติมเต็ม (Replenishment) — "ของลดต่ำกว่า Max เท่าไหร่ ⇒ ต้องเติมเท่าไหร่" ═══════
  *
  * ที่มา (2026-10-20/21 · user): *"ที่จริงระบบกัมบัง มันคือเติมเต็มใช่มั้ย มันควรจะตีกรอบได้ว่า
@@ -74,6 +75,8 @@ export function refillNeed({ onHand = null, max = null, perKanban = null, lastMo
   const oh = num(onHand);
   /* 🔴 "ไม่มีบัญชี" ≠ "ของหมด" — ตัวนี้คือกับดักหลักของทั้งเรื่อง ห้ามบีบเป็น 0 */
   if (oh == null) return miss('ไม่มีบัญชีคงเหลือของจุดนี้ — ยังนับไม่ได้ว่าขาดเท่าไหร่');
+  /* 🔢 ยอดติดลบ = บัญชีไม่ตรงของจริง ⇒ ตอบไม่ได้ว่าต้องเติมเท่าไหร่ (ห้ามคิด Max − ติดลบ = เติมเกิน) */
+  if (isNegativeStock(oh)) return { ...miss(UNRECONCILED.hint), unreconciled: true };
   if (!lastMoveAt) return miss('ยอดคงเหลือไม่เคยถูกบันทึกเลย — เลข 0 ไม่ได้แปลว่าของหมด');
 
   const age = daysSince(lastMoveAt, now);
@@ -172,7 +175,7 @@ export function minAlerts(levels = [], onHandOf = () => null, ownerLineOf = () =
     if (!where || where === String(line ?? '').trim()) return { tail: '', flag: {} };
     const when = el?.lastAt ? ` ${tr('ล่าสุด')} ${String(el.lastAt).slice(0, 10)}` : '';
     return {
-      tail: ` · 🔎 ${tr('ของตัวนี้ขยับจริงที่')} "${where}"${when} ⇒ ${tr('ทะเบียนน่าจะตั้ง min ผิดที่')}`,
+      tail: ` · ${tr('ของตัวนี้ขยับจริงที่')} "${where}"${when} ⇒ ${tr('ทะเบียนน่าจะตั้ง min ผิดที่')}`,
       flag: { wrongPlace: true, elsewhere: { line_name: where, lastAt: el?.lastAt ?? null, moves: num(el?.moves) } },
     };
   };
@@ -190,6 +193,8 @@ export function minAlerts(levels = [], onHandOf = () => null, ownerLineOf = () =
     if (min == null || min <= 0) return { ...base, state: 'unknown', why: 'ยังไม่ตั้ง min ของคู่ไลน์+พาร์ทนี้' };
     /* 🔴 ไม่มีบัญชี = ยังไม่เคยนับ ไม่ใช่ของหมด — นับเป็น "ติด min" ไม่ได้ */
     if (onHand == null) return { ...base, state: 'unknown', why: 'ไม่มีบัญชีคงเหลือของคู่นี้ — ยังไม่เคยนับ' };
+    /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง ไม่ใช่ "ติด min" (utils/stockTrust.js) — เข้ากองตอบไม่ได้ + ธงให้จอเขียนว่าต้องนับ */
+    if (isNegativeStock(onHand)) return { ...base, state: 'unknown', unreconciled: true, why: UNRECONCILED.hint };
     if (onHand > min) return { ...base, state: 'ok', why: null };
     /* 🔴🔴 ด่านความสดของบัญชี — **เลข 0 บนบัญชีที่ไม่มีใครขยับ ไม่ได้แปลว่าของหมด**
        วัดจริง 16/11: 41 คู่ที่ตั้ง min ไว้ → ติด min 32 คู่ และ **ทั้ง 32 คู่คงเหลือ 0 เป๊ะ**
@@ -236,6 +241,8 @@ export function minAlertSummary(rows = []) {
     fgRows: (rows || []).filter(r => r?.fgNotAllowed).length,
     /* ตอบไม่ได้เพราะ "ทะเบียนตั้งผิดที่" — แยกออกจากกองตอบไม่ได้ทั่วไป เพราะอันนี้**แก้ได้** */
     wrongPlace: (rows || []).filter(r => r?.wrongPlace).length,
+    /* 🔢 ยอดติดลบ — ต้องนับสต็อก (แยกจากตอบไม่ได้ทั่วไป เพราะแก้ได้ด้วยการนับ) */
+    unreconciled: (rows || []).filter(r => r?.unreconciled).length,
     lines: [...new Set(at.map(r => r.ownerLine).filter(Boolean))].length,
   };
 }

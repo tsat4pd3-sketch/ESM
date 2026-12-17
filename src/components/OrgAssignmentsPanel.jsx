@@ -22,6 +22,8 @@ import {
 import { tr } from '../utils/i18n';
 import { positionLabel, loadPositions } from '../utils/positions';   // บทบาท = ตำแหน่งจริงในทะเบียน (21/10)
 import { askConfirm } from '../utils/askConfirm';
+import Icon from './Icon';
+import BusyButton from './BusyButton';
 
 const NODE_KIND_TH = { section: 'ส่วน', department: 'แผนก', line: 'กลุ่ม', team: 'ทีม' };
 
@@ -119,7 +121,7 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
             borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
             background: open ? 'var(--bg3)' : 'var(--accent)', color: open ? 'var(--text2)' : '#fff',
             border: `1px solid ${open ? 'var(--border2)' : 'var(--accent)'}` }}>
-            {open ? tr("ยกเลิก") : tr("➕ เพิ่ม")}
+            {open ? tr("ยกเลิก") : <><Icon glyph="➕" size="1em" /> {tr("เพิ่ม")}</>}
           </button>
         )}
       </div>
@@ -141,7 +143,7 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
           borderRadius: 'var(--r-md)', padding: '8px 11px', alignItems: 'center' }}>
           <b style={{ color: '#f59e0b' }}>{tr('ต้องทบทวน')}</b>
           {sum.openEnded.length > 0 && chip('rgba(245,158,11,0.2)', '#f59e0b',
-            `🔄 ${tr("รักษาการไม่มีวันสิ้นสุด")} ${sum.openEnded.length}`)}
+            `${tr("รักษาการไม่มีวันสิ้นสุด")} ${sum.openEnded.length}`)}
           {sum.expired.length > 0 && chip('rgba(239,68,68,0.2)', '#ef4444',
             `⌛ ${tr("หมดอายุแล้ว")} ${sum.expired.length}`)}
           {sum.expiring.length > 0 && chip('rgba(59,130,246,0.2)', '#3b82f6',
@@ -167,7 +169,7 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
             options={nodes.map(n => ({ id: n.id, label: n.name,
               group: NODE_KIND_TH[n.kind] || n.kind }))} />
           <select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value }))}>
-            {Object.entries(ASSIGNMENT_KINDS).map(([k, m]) => <option key={k} value={k}>{m.icon} {tr(m.label)}</option>)}
+            {Object.entries(ASSIGNMENT_KINDS).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}
           </select>
           <div>
             <input type="date" value={form.ends_on} style={{ width: '100%' }}
@@ -178,16 +180,16 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
                 : tr("วันสิ้นสุด (ไม่ใส่ก็ได้)")}
             </div>
           </div>
-          <button onClick={add} disabled={busy} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontWeight: 700,
+          <BusyButton bare onClick={add} disabled={busy} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', fontWeight: 700,
             fontSize: 12, cursor: busy ? 'default' : 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' }}>
             {tr('บันทึก')}
-          </button>
+          </BusyButton>
         </div>
       )}
 
       {rows.length === 0 ? (
         <div style={{ fontSize: 12, color: 'var(--muted)', padding: '10px 2px' }}>
-          {tr("ยังไม่มีข้อมูล — กด “➕ เพิ่ม” เพื่อระบุว่าใครคุมหน่วยไหน")}
+          {tr("ยังไม่มีข้อมูล — กด “เพิ่ม” เพื่อระบุว่าใครคุมหน่วยไหน")}
         </div>
       ) : (
         <div style={{ overflowX: 'auto' }}>
@@ -212,7 +214,7 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
                       {r.note && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.note}</div>}</td>
                     {/* 🔴 บทบาท = **ตำแหน่งจริงของคนนั้น** ไม่ใช่คำที่ระบบประดิษฐ์ (21/10 · คำสั่ง user) */}
                     <td style={{ textAlign: 'center' }}>
-                      {ASSIGNMENT_KINDS[r.kind]?.icon} {assignmentRoleText(r.kind, positionLabel(profById.get(r.profile_id)?.position))}</td>
+                      <Icon glyph={ASSIGNMENT_KINDS[r.kind]?.icon} size="1em" /> {assignmentRoleText(r.kind, positionLabel(profById.get(r.profile_id)?.position))}</td>
                     <td style={{ textAlign: 'center' }}>
                       {chip(`${m.color}22`, m.color, m.label)}
                       {needsConfirm(r) && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr('จากผังองค์กร')}</div>}
@@ -228,10 +230,10 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
                         {/* ปุ่มสูง 30 เท่ากันทั้งคู่ — เดิม 11px "✓ ยืนยัน" เล็ก + 🗑 กลายเป็นขีดแดงบาง (user 06/10) */}
                         <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                           {needsConfirm(r) && (
-                            <button type="button" className="tbtn" onClick={() => confirmRow(r)} disabled={busy}
+                            <BusyButton bare type="button" className="tbtn" onClick={() => confirmRow(r)} disabled={busy}
                               title={tr('ยืนยันว่าข้อมูลจากผังองค์กรถูกต้อง')}
                               style={{ height: 30, padding: '0 10px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: busy ? 'default' : 'pointer',
-                                border: '1px solid rgba(34,197,94,0.5)', background: 'rgba(34,197,94,0.1)', color: '#22c55e' }}>{tr('✓ ยืนยัน')}</button>
+                                border: '1px solid rgba(34,197,94,0.5)', background: 'rgba(34,197,94,0.1)', color: '#22c55e' }}>{tr('✓ ยืนยัน')}</BusyButton>
                           )}
                           <DeleteButton onClick={() => remove(r)} disabled={busy} title={tr('ลบรายการนี้')} />
                         </div>

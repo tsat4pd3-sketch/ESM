@@ -6,6 +6,7 @@ import { rnd } from '../../utils/seededRandom';
 import { tr } from '../../utils/i18n';
 import { DEFAULT_CUT_PCT, DEFAULT_RATE, WINDOW_DAYS, fmtNum } from './data';
 import { Badge, cardSt } from './shared';
+import Icon from '../../components/Icon';
 
 /* ── แท็บ 2: เงินที่ประหยัดได้ ──────────────────────────────────────────────────────────── */
 export function RoiTab({ c, loss, rates, demoOn, day, navigate, isMobile }) {
@@ -136,7 +137,7 @@ export function RoiTab({ c, loss, rates, demoOn, day, navigate, isMobile }) {
               display: 'flex', gap: 9, alignItems: 'flex-start', textAlign: 'left', cursor: 'pointer', width: '100%',
               background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '8px 11px', color: 'var(--text)',
             }}>
-              <span style={{ fontSize: 15 }}>{x.icon}</span>
+              <span style={{ fontSize: 15 }}><Icon glyph={x.icon} size="1em" /></span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ fontSize: 13, fontWeight: 700 }}>{x.t}</span>
                 <span style={{ display: 'block', fontSize: 11.5, color: 'var(--muted)' }}>{tr(x.d)}</span>

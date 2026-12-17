@@ -18,6 +18,7 @@ import { machineKey } from '../utils/machineNo';
 import { markerFor, dtByMachine, dtWithoutMachine, stationMarker, STATION_META, LENS_LABEL, DT_COLOR, NO_DATA_COLOR } from '../utils/lineLens';
 
 import { tr, dateLocale } from '../utils/i18n';
+import Icon from './Icon';
 const LEGEND = {
   pm: [['overdue', STATUS_META.overdue], ['due_soon', STATUS_META.due_soon], ['ok', STATUS_META.ok], ['never', STATUS_META.never], ['no_plan', { label: 'ไม่มีแผน PM', color: NO_DATA_COLOR }]],
   am: [['overdue', STATUS_META.overdue], ['due_soon', STATUS_META.due_soon], ['ok', STATUS_META.ok], ['no_plan', { label: 'ไม่มีแผน AM', color: NO_DATA_COLOR }]],
@@ -132,7 +133,7 @@ export default function LineLensMap({ lineName, family, parentName, lens, dtRows
           height={height || 'clamp(320px, 58vh, 720px)'} defaultPills={false} autoCrop={crop} vivid />
         {markers.length > 0 && (
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 11.5, color: 'var(--muted)' }}>
-            <button onClick={() => setCrop(v => !v)} style={chip(crop)}>{crop ? tr('✂️ ครอปเฉพาะโซนที่มีหมุด') : tr('🗺️ ทั้งผัง')}</button>
+            <button onClick={() => setCrop(v => !v)} style={chip(crop)}>{crop ? <><Icon glyph="✂️" size="1em" /> {tr('ครอปเฉพาะโซนที่มีหมุด')}</> : <><Icon glyph="🗺️" size="1em" /> {tr('ทั้งผัง')}</>}</button>
             <span>{isPeople ? tr('คลิกจุดงานเพื่อดูคน + ทักษะ') : tr('คลิกหมุดเพื่อดูชื่อ + รายละเอียดเครื่อง')}</span>
           </div>
         )}
@@ -185,7 +186,7 @@ export function MachineDetailCard({ m, lens, onClose }) {
 /** 👷 จุดงานที่คลิก — คนประจำจุด (วันนี้ถูกวาง / จุดประจำ) + ทักษะที่จุดต้องการ ผ่าน-ไม่ผ่าน */
 function StationDetailCard({ m, onClose }) {
   const st = m._station;
-  const shTxt = (v) => v === 'day' ? '☀️' : v === 'night' ? '🌙' : '';
+  const shTxt = (v) => v === 'day' ? '' : v === 'night' ? '' : '';
   const attTxt = (p) => p.is_present === true ? 'มา' : p.is_present === false ? tr("ขาด") : 'ยังไม่เช็คชื่อ';
   return (
     <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${m.color}66`, borderLeft: `4px solid ${m.color}`, borderRadius: 'var(--r-md)', padding: '8px 10px', fontSize: 12, display: 'grid', gap: 6 }}>
@@ -203,7 +204,7 @@ function StationDetailCard({ m, onClose }) {
           <div key={`${p.source}-${p.id}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', opacity: p.is_present === false ? 0.6 : 1 }}>
             {p.image_url
               ? <img src={p.image_url} alt="" loading="lazy" style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: `2px solid ${lv}` }} />
-              : <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--bg2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>👤</span>}
+              : <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--bg2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon glyph="👤" size="1em" /></span>}
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontWeight: 700, color: 'var(--text)' }}>{p.name} <span style={{ fontWeight: 500, color: 'var(--muted)' }}>{shTxt(p.shift)} {attTxt(p)} · {p.source === 'today' ? tr("วางจุดวันนี้") : tr("จุดประจำ")}</span>{p.ppeBad && <span style={{ color: '#ef4444' }}> · ⚠PPE</span>}</div>
               {p.fit ? (

@@ -6,6 +6,8 @@ import { toast } from '../../components/Toast';
 import { downloadCsvDoc, csvText } from '../../utils/csvDoc';
 import { tr } from '../../utils/i18n';
 import { btnPrimary } from './shared';
+import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ─── CSV download helper ─────────────────────────────────────── */
 /* CSV = เอกสาร ⇒ ชื่อไฟล์ผ่านทะเบียน /doc-forms (06/10 · src/utils/csvDoc.js)
@@ -88,15 +90,15 @@ export function ExportPanel() {
           return (
             <div key={e.key} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 14,
               display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)' }}>{e.icon} {tr(e.label)}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)' }}><Icon glyph={e.icon} size="1em" /> {tr(e.label)}</div>
               <div style={{ fontSize: 11, color: missing ? 'var(--amber)' : 'var(--muted)', fontFamily: 'monospace', flex: 1 }}>
                 {e.key}{missing ? tr(" · ⚠️ อ่านไม่ได้") : n === undefined ? tr(" · กำลังนับ…") : ` · ${n.toLocaleString()} ${tr("แถว")}`}
               </div>
-              <button onClick={() => run(e)} disabled={!!busy || missing || !n}
+              <BusyButton bare onClick={() => run(e)} busy={busy === e.key} busyLabel={tr('กำลังดึง…')} disabled={!!busy || missing || !n}
                 style={{ ...btnPrimary, width: '100%', textAlign: 'center', fontSize: 12,
                   opacity: (busy || missing || !n) ? 0.5 : 1, cursor: (busy || missing || !n) ? 'not-allowed' : 'pointer' }}>
-                {busy === e.key ? tr('กำลังดึง…') : tr('ดาวน์โหลด CSV')}
-              </button>
+                {tr('ดาวน์โหลด CSV')}
+              </BusyButton>
             </div>
           );
         })}

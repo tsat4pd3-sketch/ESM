@@ -14,6 +14,7 @@ import { labelAnchor } from '../../utils/regionGeom';
 import useIsMobile from '../../utils/useIsMobile';
 import { tr as trI18n } from '../../utils/i18n';
 import { STAFF_TEXT, STAFF_TONE, useShiftOfEmp } from './shared';
+import Icon from '../../components/Icon';
 
 const STAFF_RANK = { bad: 0, warn: 1, none: 2, good: 3 };
 
@@ -177,8 +178,8 @@ export function FactoryStaffView({ lines, depts, attendance, maps, stationPlans,
               {(names.length > 1 || names[0] !== name) && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('กรอบ:')} {names.join(', ')}</span>}
             </button>
           ))}
-          {otherSec > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>🔎 {trI18n('นอกส่วนงาน/แผนกที่เลือก — จางไว้')} {otherSec} {trI18n('กรอบ (เปลี่ยนส่วนงานที่ช่องด้านบน)')}</div>}
-          {hidden > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>🔭 {trI18n('นอกขอบเขตบัญชี — ไม่แสดงสถานะ')} {hidden} {trI18n('กรอบ')}</div>}
+          {otherSec > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}><Icon glyph="🔎" size="1em" /> {trI18n('นอกส่วนงาน/แผนกที่เลือก — จางไว้')} {otherSec} {trI18n('กรอบ (เปลี่ยนส่วนงานที่ช่องด้านบน)')}</div>}
+          {hidden > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}><Icon glyph="🔭" size="1em" /> {trI18n('นอกขอบเขตบัญชี — ไม่แสดงสถานะ')} {hidden} {trI18n('กรอบ')}</div>}
         </div>
       </div>
     </div>

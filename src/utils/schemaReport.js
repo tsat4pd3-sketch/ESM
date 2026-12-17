@@ -43,7 +43,7 @@ export function tableSummaryText({ table, projectLabel, projectId, detail, pages
 /** ข้อความตั้งต้นของกล่อง 💬 แจ้งปัญหา — เว้นช่อง "อาการ" ให้คนกรอกต่อ */
 export function bugReportText(opts = {}) {
   const { pagePath, pageLabel } = opts;
-  const head = ['🐛 แจ้งปัญหา (สร้างจากหน้า 🗄️ โครงสร้างฐานข้อมูล)'];
+  const head = ['แจ้งปัญหา (สร้างจากหน้า โครงสร้างฐานข้อมูล)'];
   if (pagePath) head.push(`หน้าที่เจอปัญหา: ${pageLabel ? `${pageLabel} ` : ''}${pagePath}`);
   const body = tableSummaryText(opts);
   return `${head.join('\n')}\n${body}\n\nอาการที่เจอ (พิมพ์ต่อตรงนี้):\n- \nทำอะไรอยู่ตอนเจอ:\n- \n`;

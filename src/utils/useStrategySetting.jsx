@@ -135,7 +135,7 @@ function useStrategySetting(code, title, canEdit) {
           </tr></thead>
           <tbody>
             {s.loading ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</td></tr>
-              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด ➕ เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้าเลือกหน้าได้)')}</td></tr>
+              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้าเลือกหน้าได้)')}</td></tr>
               : s.rows.map(r => {
                 const on = r.year === year;
                 return (

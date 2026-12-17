@@ -14,6 +14,7 @@ import { checkWrite } from '../utils/dbWrite';
 import SearchInput from './SearchInput';
 import MatLabel from './MatLabel';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 
 const MODES = [
   { k: '', label: 'ค่ากลาง' },
@@ -77,7 +78,7 @@ export default function QaFmePartRules({ canEdit, fullName, centralMode }) {
   return (
     <div style={{ marginTop: 10, paddingTop: 9, borderTop: '1px dashed var(--border)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-        <b style={{ fontSize: 12.5 }}>{tr('🎛️ กฎรายพาร์ท — ความถี่ Middle + จำนวนชิ้นต่อรอบ')}</b>
+        <b style={{ fontSize: 12.5 }}>{<><Icon glyph="🎛️" size="1em" /> {tr('กฎรายพาร์ท — ความถี่ Middle + จำนวนชิ้นต่อรอบ')}</>}</b>
         <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ตั้งแล้ว')} {nSet} {tr('พาร์ท · ที่เหลือใช้ค่ากลาง')} ({centralMode || '—'})</span>
         <span style={{ flex: 1 }} />
         <SearchInput value={q} onChange={setQ} placeholder={tr('ค้น Part No. / ชื่อ / MAT / ไลน์')} />

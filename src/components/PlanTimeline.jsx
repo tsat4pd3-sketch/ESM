@@ -26,6 +26,7 @@ import { useMatIndex } from './MatLabel';
 import { matText } from '../utils/matLabel';
 import { MoreMark } from './InfoMore';
 import { tr } from '../utils/i18n';
+import Icon from './Icon';
 const fmtHm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 /* ข้ามวัน = บอกเวลาเปล่าๆ ไม่พอ ("22:34" ของวันไหน?) */
 const fmtDayHm = (ms) => { const d = new Date(ms); return `${d.getDate()}/${d.getMonth() + 1} ${fmtHm(ms)}`; };
@@ -239,17 +240,17 @@ export default function PlanTimeline({
                           /* 🧲 ปลดตรึง = ดับเบิลคลิกกล่องที่ตรึงอยู่ */
                           onDoubleClick={() => { if (b.pinnedMin != null) unpin(b.lot.id); }}
                           title={`#${b.seq} ${lotKeyText(b.lot)} · ${qtyText(b.lot.qty_plan)} ${tr("ชิ้น")}\n`
-                            + (isTrial ? `🧪 ${tr("จองเครื่องทดลองงานใหม่")}${b.lot.trial_reason ? ` (${b.lot.trial_reason})` : ''}\n`
+                            + (isTrial ? `${tr("จองเครื่องทดลองงานใหม่")}${b.lot.trial_reason ? ` (${b.lot.trial_reason})` : ''}\n`
                               + `⏱️ ${tr("เวลานี้คือ \"ที่ขอ\" ไม่ใช่ที่ระบบคำนวณ — พาร์ทใหม่ยังไม่มี")} cycle time\n` : '')
                             + (isUnknown ? tr('ยังไม่มี cycle time — คำนวณความยาวไม่ได้')
                               : `${spansDays ? fmtDayHm(b.startMs) : fmtHm(b.startMs)}–${spansDays ? fmtDayHm(b.endMs) : fmtHm(b.endMs)} (${fmtMin(b.runMin)})`)
-                            + (run.cutLeft || run.cutRight ? tr("\n🔗 งานใบนี้คร่อมกะ — ทำต่อเนื่องข้ามเส้นแบ่งกะ") : '')
-                            + (b.pairedWithPrev ? tr("\n👯 คู่ RH/LH กับใบก่อนหน้า — ปั๊มจังหวะเดียวกัน ไม่กินเวลาเพิ่ม") : '')
+                            + (run.cutLeft || run.cutRight ? tr("\nงานใบนี้คร่อมกะ — ทำต่อเนื่องข้ามเส้นแบ่งกะ") : '')
+                            + (b.pairedWithPrev ? tr("\nคู่ RH/LH กับใบก่อนหน้า — ปั๊มจังหวะเดียวกัน ไม่กินเวลาเพิ่ม") : '')
                             + (b.afterUnknown && !isUnknown ? tr("\n⚠️ มีใบที่คำนวณไม่ได้อยู่ก่อนหน้า — เวลาของใบนี้เชื่อไม่ได้") : '')
-                            + (b.pinnedMin != null ? `\n🧲 ${tr('ตรึงเวลาเริ่มไว้เอง')} (${tr('นาทีที่')} ${b.pinnedMin} ${tr('ของกะนี้')})`
+                            + (b.pinnedMin != null ? `\n${tr('ตรึงเวลาเริ่มไว้เอง')} (${tr('นาทีที่')} ${b.pinnedMin} ${tr('ของกะนี้')})`
                                 + (editable ? ` · ${tr('ดับเบิลคลิกเพื่อปลดตรึง')}` : '') : '')
                             + (b.pinOverlap ? `\n⚠️ ${tr('เวลาที่ตรึงทับใบก่อนหน้า — แผนชนกัน ต้องสลับลำดับหรือย้ายเวลา')}` : '')
-                            + (editable ? `\n\n🧲 ${tr('ลากทับกล่องอื่น = สลับลำดับ · ลากไปปล่อยบนพื้นราง = ตรึงเวลาเริ่ม (ข้ามกะ/ข้ามวันได้)')}` : '')}
+                            + (editable ? `\n\n${tr('ลากทับกล่องอื่น = สลับลำดับ · ลากไปปล่อยบนพื้นราง = ตรึงเวลาเริ่ม (ข้ามกะ/ข้ามวันได้)')}` : '')}
                           style={{
                             position: 'absolute', left: `${run.leftPct}%`, width: `${Math.max(w, 1.2)}%`,
                             top: 4, height: ROW_H, cursor: editable ? 'grab' : 'default',
@@ -275,7 +276,7 @@ export default function PlanTimeline({
                           {w >= 4 && (
                             <>
                               <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', lineHeight: 1.2, pointerEvents: 'none' }}>
-                                {run.cutLeft && '↩ '}{b.pinnedMin != null && '🧲 '}{isTrial && '🧪 '}{b.pairedWithPrev && '👯 '}#{b.seq} {lotKeyText(b.lot)}
+                                {run.cutLeft && '↩ '}{b.pinnedMin != null && <><Icon glyph="🧲" size="1em" /></>}{isTrial && <><Icon glyph="🧪" size="1em" /></>}{b.pairedWithPrev && <><Icon glyph="👯" size="1em" /></>}#{b.seq} {lotKeyText(b.lot)}
                               </div>
                               <div style={{ fontSize: 11, color: 'var(--text2)', whiteSpace: 'nowrap', pointerEvents: 'none' }}>
                                 {isUnknown ? tr("⚠ ไม่มี CT")
@@ -305,7 +306,7 @@ export default function PlanTimeline({
                     title={`${tr('ใบจริง')} ${matText(matIdx, ab.mat_no)}\n`
                       + `${tr('เปิด')} ${fmtHm(ab.startMs)}`
                       + (ab.openEnded ? ` · ${tr('ยังไม่ปิด')}` : ` → ${fmtHm(ab.endMs)}`)
-                      + `\n${ab.inPlan ? tr('✓ ตรงกับแผน') : tr('🆕 ไม่มีในแผน')}`}
+                      + `\n${ab.inPlan ? tr('✓ ตรงกับแผน') : tr('ไม่มีในแผน')}`}
                     style={{ position: 'absolute', left: `${ab.leftPct}%`,
                       width: `max(6px, ${ab.widthPct}%)`, top: ROW_H + 6, height: 13,
                       borderRadius: 3, boxSizing: 'border-box', cursor: 'default',
@@ -314,7 +315,7 @@ export default function PlanTimeline({
                       borderRightStyle: ab.openEnded ? 'dashed' : 'solid',
                       display: 'flex', alignItems: 'center', gap: 3, padding: '0 3px',
                       fontSize: 11, color: 'var(--text2)', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                    {ab.inPlan ? '✓' : '🆕'}
+                    {ab.inPlan ? '✓' : <><Icon glyph="🆕" size="1em" /></>}
                   </div>
                 ))}
 
@@ -335,9 +336,9 @@ export default function PlanTimeline({
           🔴 ใบที่ไม่รู้เวลาเปิด **ห้ามหายเงียบ** — ต้องบอกว่ากี่ใบ ไม่งั้นคนนับใบบนจอแล้วไม่ตรงกับของจริง */}
       {(actualTotals.shown > 0 || actualTotals.undated > 0) && (
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6, lineHeight: 1.7 }}>
-          📡 {tr('แถบล่าง = ใบที่หน้างานเปิดจริง')} ({tr('ดูอย่างเดียว ลากไม่ได้')}) ·
+          <Icon glyph="📡" size="1em" /> {tr('แถบล่าง = ใบที่หน้างานเปิดจริง')} ({tr('ดูอย่างเดียว ลากไม่ได้')}) ·
           {' '}<span style={{ color: 'var(--accent)' }}>✓ {tr('ตรงกับแผน')}</span> ·
-          {' '}<span style={{ color: 'var(--amber)' }}>🆕 {tr('ไม่มีในแผน')} {actualTotals.offPlan}</span> ·
+          {' '}<span style={{ color: 'var(--amber)' }}><Icon glyph="🆕" size="1em" /> {tr('ไม่มีในแผน')} {actualTotals.offPlan}</span> ·
           {' '}{tr('ขอบขวาเส้นประ = ยังไม่ปิดใบ')}
           {actualTotals.undated > 0 && (
             <div style={{ color: 'var(--amber)' }}>
@@ -400,7 +401,7 @@ export default function PlanTimeline({
           {pinAt ? (
             <>
               <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap' }}>
-                🧲 {tr('ตรึงเริ่ม')} {multi ? fmtDayHm(pinAt.ms) : fmtHm(pinAt.ms)}
+                <Icon glyph="🧲" size="1em" /> {tr('ตรึงเริ่ม')} {multi ? fmtDayHm(pinAt.ms) : fmtHm(pinAt.ms)}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text2)', marginTop: 1 }}>
                 {pinAt.seg?.shift ? `${tr(SHIFT_LABEL[pinAt.seg.shift])} ${dm(pinAt.seg.workDate)} · ` : ''}
@@ -450,7 +451,7 @@ export default function PlanTimeline({
         {/* 🧲 กี่ล็อตถูกตรึงเวลาเอง — ต้องเห็นจากบรรทัดความจริง ไม่ใช่เดาจากไอคอนในกล่อง */}
         {lay.pinnedCount > 0 && (
           <span style={{ color: 'var(--text2)' }}>
-            🧲 {lay.pinnedCount} {tr('ล็อตตรึงเวลาเริ่มไว้เอง (ระบบไม่คิดให้)')}
+            <Icon glyph="🧲" size="1em" /> {lay.pinnedCount} {tr('ล็อตตรึงเวลาเริ่มไว้เอง (ระบบไม่คิดให้)')}
             <MoreMark text={tr('ล็อตที่ตรึงไว้จะเริ่มตรงเวลานั้นเสมอ ไม่ไหลตามคิว · ดับเบิลคลิกกล่องเพื่อปลดตรึง')} />
           </span>
         )}

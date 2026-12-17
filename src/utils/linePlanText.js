@@ -14,7 +14,7 @@ export function planActionText(r) {
     case 'insert': return `✅ แจ้งสโตร์ ${f(r.qty)} ${u}${r.packs ? ` (${r.packs} กล่อง × ${f(r.pkg)})` : r.coil ? ' (จ่ายเป็นม้วน — สโตร์กรอกน้ำหนักจริง)' : ''}${r.carry > 0 ? ` · ทด ${f(r.carry)} ${u} รอบหน้า` : ''}`;
     case 'raise': return `✅ เพิ่มยอดใบที่รอหยิบอยู่ ${f(r.pending)} → ${f(r.qty)} ${u}`;
     case 'wait': return `⏳ ยังไม่แจ้ง — สะสมอีก ${f(Math.max(0, Math.round((r.pkg - r.short) * 1e3) / 1e3))} ${u} ให้ครบ 1 กล่อง (${f(r.pkg)} ${u})`;
-    case 'no_pkg': return '📦 ยังไม่แจ้ง — พาร์ทนี้ยังไม่ตั้งขนาดกล่อง (packing std)';
+    case 'no_pkg': return 'ยังไม่แจ้ง — พาร์ทนี้ยังไม่ตั้งขนาดกล่อง (packing std)';
     default: return r.pending ? `☑️ มีใบรอหยิบอยู่แล้ว ${f(r.pending)} ${u} — พอแล้ว` : '☑️ ของหน้าไลน์พอ — ไม่ต้องเบิก';
   }
 }
@@ -23,7 +23,7 @@ export function planActionText(r) {
 export function planRowText(r, where = 'หน้าไลน์') {
   const u = qtyUnit(r.uom);
   const name = r.part_name ? `${r.part_name} · ` : '';
-  return `• ${name}MAT ${r.mat_no}${r.coil ? ' 🧲 coil' : ''}\n   ต้องใช้ ${f(r.need)} ${u} · ${where}มี ${f(r.base)} ${u} · ขาด ${f(r.short)} ${u}\n   ${planActionText(r)}`;
+  return `• ${name}MAT ${r.mat_no}${r.coil ? ' coil' : ''}\n   ต้องใช้ ${f(r.need)} ${u} · ${where}มี ${f(r.base)} ${u} · ขาด ${f(r.short)} ${u}\n   ${planActionText(r)}`;
 }
 
 /**
@@ -38,7 +38,7 @@ export function planConfirmText(rows = [], { title = '', focus = [], max = 12, a
   const send = rows.filter(r => r.action === 'insert' || r.action === 'raise').length;
   const where = area?.code ? `พื้นที่ ${area.code} ` : 'หน้าไลน์';
   const shown = sorted.slice(0, max).map(r => planRowText(r, where));
-  const more = sorted.length > max ? `\n… อีก ${sorted.length - max} พาร์ท (ดูครบที่แผง 📦 เรียกชิ้นส่วนจากสโตร์)` : '';
+  const more = sorted.length > max ? `\n… อีก ${sorted.length - max} พาร์ท (ดูครบที่แผง เรียกชิ้นส่วนจากสโตร์)` : '';
   const tail = send ? `\n\nแจ้งสโตร์ ${send} รายการ?` : '\n\nตอนนี้ยังไม่มีรายการที่ต้องแจ้งสโตร์';
   const scope = area?.code
     ? `(รวมทั้งพื้นที่ ${area.code}: ${(area.lines || []).join(' · ')} — ใบผลิตที่เปิดอยู่ทั้งพื้นที่ หักของในพื้นที่แล้ว)`
@@ -47,7 +47,7 @@ export function planConfirmText(rows = [], { title = '', focus = [], max = 12, a
     ? `\n\n⚠️ ใบผลิต ${noBom.length} ตัวไม่มีลูกใน BOM — แตกไม่ได้ จึงไม่ได้ขอของให้: ${noBom.slice(0, 5).map(x => `${x.mat_no} × ${f(x.qty)}`).join(' · ')} (แจ้ง PE ตั้ง BOM ที่ /products)`
     : '';
   const ou = (opUnset || []).length
-    ? `\n\n⚠️ ใบขั้น OP ${opUnset.length} ตัวยังไม่ได้ผูกว่ากินอะไร (แม่มีลูกหลายตัว ระบบไม่เดา) จึงไม่ได้ขอของให้: ${opUnset.slice(0, 5).map(x => `${x.mat_no}${x.parent ? ` (แม่ ${x.parent} ลูก ${x.parentKids} ตัว)` : ''} × ${f(x.qty)}`).join(' · ')} — ตั้งที่ /products แท็บ BOM ใบของแม่ → แผง 🔩 ขั้น OP`
+    ? `\n\n⚠️ ใบขั้น OP ${opUnset.length} ตัวยังไม่ได้ผูกว่ากินอะไร (แม่มีลูกหลายตัว ระบบไม่เดา) จึงไม่ได้ขอของให้: ${opUnset.slice(0, 5).map(x => `${x.mat_no}${x.parent ? ` (แม่ ${x.parent} ลูก ${x.parentKids} ตัว)` : ''} × ${f(x.qty)}`).join(' · ')} — ตั้งที่ /products แท็บ BOM ใบของแม่ → แผง ขั้น OP`
     : '';
   // 🚫 ไม่มี FG เข้าไลน์ (13/11 · utils/storeOps.js) — ลูกใน BOM ที่เป็น 1xx ถูกข้าม ต้องบอก ห้ามหายเงียบ
   const fg = (fgSkipped || []).length

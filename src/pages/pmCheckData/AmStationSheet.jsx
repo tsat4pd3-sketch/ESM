@@ -27,6 +27,8 @@ import InspectorCodeField from '../../components/InspectorCodeField';   // ✍�
 import { AmNotDueBar, S, SAVE_WARN_INK, buildResultRows, cpFilledOf, formatDate, getPublicUrl, inspNotifLink, ngTopicsOf, overallOf, pmHasInput, stampPlansAfterCheck } from './shared';
 import { AttrRow, MeasureRow, VariableRow } from './CheckRows';
 import { JigSpinCheck } from './JigSpinCheck';
+import Icon from '../../components/Icon';
+import BusyButton from '../../components/BusyButton';
 
 /* ═══ 🧩 ใบตรวจ AM แบบสถานี — อุปกรณ์ที่ติดตั้งคู่กันตรวจในใบเดียว กดบันทึกครั้งเดียว (2026-11-23 · คำสั่ง user) ═══
    user: "robot + gripper (+ stationary + nut feeder) PM แยกทีม แต่ AM ที่ผลิตดูทั้งชุด — ไม่อยากเปิดทีละใบ"
@@ -262,12 +264,12 @@ export function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRe
       {spcCp && <EquipSpcModal cp={spcCp.cp} jigName={spcCp.jigName} onClose={() => setSpcCp(null)} />}
       <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'var(--accent-dim)', border: '1px solid var(--border2)' }}>
         {isTechPart ? (<>
-          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>🔧 {tr('งานช่าง AM')} · {secList.length} {tr('เครื่อง')}</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="🔧" size="1em" /> {tr('งานช่าง AM')} · {secList.length} {tr('เครื่อง')}</div>
           <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
             {tr('เฉพาะข้อช่างตรวจของเครื่องที่เลือก · สแกนบัตรช่างครั้งเดียว กดบันทึกครั้งเดียว — ระบบแยกเก็บผลรายเครื่อง (ใบช่าง)')}
           </div>
         </>) : (<>
-          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>🧩 {tr('สถานี')} {station.name}</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}><Icon glyph="🧩" size="1em" /> {tr('สถานี')} {station.name}</div>
           <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
             {station.line_name} · {secList.length} {tr('เครื่อง ตรวจในใบเดียว กดบันทึกครั้งเดียว — ระบบแยกเก็บผลรายเครื่อง')}
           </div>
@@ -300,7 +302,7 @@ export function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRe
               {owner && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· {tr('PM โดย')} {deptNameOf(owner) || owner}</span>}
               {isTechPart && m.jig.line_name && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· {m.jig.line_name}</span>}
               {shift && <span style={{ fontSize: 11, fontWeight: 700, color: shift === 'fail' ? 'var(--red)' : shift === 'pass' ? 'var(--green)' : 'var(--amber)' }}>· {isTechPart ? tr('พนักงานกะนี้') : tr('กะนี้')} {shift === 'fail' ? 'NG' : shift === 'pass' ? tr('ตรวจแล้ว') : tr('ไม่ครบ')}</span>}
-              {!isTechPart && m.otherN > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· 🔧 {tr('ข้อช่าง')} {m.otherN} {tr('ข้อ (ช่างบันทึกที่แท็บงานช่าง)')}</span>}
+              {!isTechPart && m.otherN > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>· <Icon glyph="🔧" size="1em" /> {tr('ข้อช่าง')} {m.otherN} {tr('ข้อ (ช่างบันทึกที่แท็บงานช่าง)')}</span>}
               <span style={{ flex: 1 }} />
               {saved && <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--green)' }}>✓ {tr('บันทึกแล้ว')}</span>}
               {onOpenSingle && <button type="button" onClick={() => onOpenSingle(m.jig.id)} style={{ fontSize: 11.5, padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer' }}>{tr('ประวัติเครื่องนี้')}</button>}
@@ -356,11 +358,11 @@ export function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRe
       ) : (<>
         <InspectorCodeField value={inspectorCode} onChange={setInspectorCode} required style={{ marginTop: 8 }} />
         <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder={tr('หมายเหตุ (ถ้ามี)...')} style={{ marginTop: 8 }} />
-        <button onClick={save} disabled={saving || !canRecord}
+        <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก...')} disabled={!canRecord}
           style={{ ...S.saveBtn, background: missingList.length ? 'var(--accent2)' : 'var(--accent)', color: missingList.length ? SAVE_WARN_INK : 'var(--accent-ink)', opacity: (saving || !canRecord) ? 0.6 : 1 }}>
-          {saving ? tr('กำลังบันทึก...') : !canRecord ? tr('ไม่มีสิทธิ์บันทึกผลตรวจ AM')
+          {!canRecord ? tr('ไม่มีสิทธิ์บันทึกผลตรวจ AM')
             : missingList.length ? `${tr('ยังบันทึกไม่ได้ — ยังไม่ตรวจ')} ${missingList.length} ${tr('จุด')}` : `${isTechPart ? tr('บันทึกงานช่าง') : tr('บันทึกทั้งสถานี')} (${pending.length} ${tr('เครื่อง')})`}
-        </button>
+        </BusyButton>
       </>)}
     </div>
   )

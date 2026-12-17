@@ -49,9 +49,9 @@ export function binTagAge(row, today) {
 export const QA_DECISIONS = [
   { value: 'good',      label: '✅ งานดี',  color: '#22c55e',
     hint: 'ตรวจแล้วใช้ได้ → ติดแท็กเขียว FM-QA-098 → กลับเข้ากระบวนการ' },
-  { value: 'repair',    label: '🔧 ซ่อม',   color: '#0ea5e9',
+  { value: 'repair',    label: 'ซ่อม',   color: '#0ea5e9',
     hint: 'ซ่อมตาม SOP/WI (I DO I CHECK) → QA ตรวจ/เซ็นแท็กเขียว → กลับเข้ากระบวนการ' },
-  { value: 'use_as_is', label: '📄 ขอใช้',  color: '#a855f7',
+  { value: 'use_as_is', label: 'ขอใช้',  color: '#a855f7',
     hint: 'ใช้ชิ้นส่วนเป็นกรณีพิเศษ — ต้องมีใบ FM-QA-042 อนุมัติ' },
   { value: 'scrap',     label: '🔴 ทำลาย',  color: '#e05252',
     hint: 'ติดแท็กแดง → ลงถังแดง → ใบรายงานของเสีย FM-PD2-002 → อนุมัติตาม DOA' },
@@ -171,11 +171,11 @@ export function yellowRowFromDefect(defect, session, { actorName = '', partNo = 
           ทั้งสายจับคู่ด้วยคีย์นี้) — จะเปลี่ยนเป็นพาร์ทลูกต้องเป็นงานแยกที่ user เคาะก่อน */
     cause: [typeName, defect?.description,
       defect?.child_mat_no
-        ? `🧩 เสียที่พาร์ทลูก ${[String(defect.child_mat_no).trim(), String(defect.child_part_name || '').trim()].filter(Boolean).join(' · ')} (ไม่เสียทั้งชุด)`
+        ? `เสียที่พาร์ทลูก ${[String(defect.child_mat_no).trim(), String(defect.child_part_name || '').trim()].filter(Boolean).join(' · ')} (ไม่เสียทั้งชุด)`
         : '',
       /* 🔧 ชิ้นที่ส่งซ่อม — QA เปิดถังต้องรู้ว่าก้อนนี้รอ "ผลซ่อม" ไม่ใช่รอตัดสินว่าเสียไหม */
       (Number(defect?.qty_repair) || 0) > 0 ? `ส่งซ่อม ${Number(defect.qty_repair)} ชิ้น — รอผลซ่อม` : '',
-      defect?.is_trial ? '🧪 งานทดลอง' : '']
+      defect?.is_trial ? 'งานทดลอง' : '']
       .map(x => String(x || '').trim()).filter(Boolean).join(' — '),
     reported_by: defect?.reported_by_name || actorName || null,
     defect_log_id: defect.id,

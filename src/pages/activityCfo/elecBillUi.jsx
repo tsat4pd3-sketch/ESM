@@ -20,6 +20,7 @@ import { BILL_COLS, billToCells, sumByActivity } from './elecBill.js';
 import { BUCKET, BillForm, ImportModal } from './elecBillParts';
 import { FillBox } from './editParts';
 import { monthKey, monthsLong, num, sel, td, th } from './editUtil.js';
+import BusyButton from '../../components/BusyButton';
 
 const BILL_SEL = 'id, meter_id, month, period_start, period_end, kwh, kwh_on_peak, kwh_off_peak, kw_demand, ft_rate, amount, invoice_no, photo, source, ocr, remark, posted_at, updated_at, updated_by_name';
 const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -167,10 +168,10 @@ export default function useElecBill({ sec, tab, year, yearPick, canEdit, tick, q
             <span style={{ color: 'var(--text2)' }}>· {tr('บันทึกรายเดือน')}: <b style={{ color: same ? 'var(--green)' : e ? 'var(--amber)' : 'var(--muted)' }}>{e ? `${fN(e.qty)} kWh` : tr('ยังไม่มี')}</b>
               {locked && <span style={{ color: 'var(--green)' }}> · {tr('ยืนยันแล้ว')}</span>}</span>
             {canEdit && (
-              <button className="pg-btn" style={{ marginLeft: 'auto' }} disabled={busy || locked || (same && s.posted)} onClick={() => post(aid)}
+              <BusyButton style={{ marginLeft: 'auto' }} disabled={busy || locked || (same && s.posted)} onClick={() => post(aid)}
                 title={locked ? tr('เดือนนี้ยืนยันแล้ว — เปิดให้แก้ที่บันทึกรายเดือนก่อน') : same && s.posted ? tr('ค่าตรงกับบิลแล้ว') : undefined}>
                 ⤵ {tr('ลง kWh → บันทึกรายเดือน')}
-              </button>
+              </BusyButton>
             )}
           </div>
         );
@@ -213,7 +214,7 @@ export default function useElecBill({ sec, tab, year, yearPick, canEdit, tick, q
         </table>
       )}</FillBox>
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-        {tr('คลิกแถว = เลือก · ดับเบิลคลิก = เพิ่ม/แก้บิล · 📎 แนบรูปบิล ในฟอร์ม = เก็บรูปบิลทั้งใบไว้อ้างอิง · Export/Import = บิลทั้งปี คอลัมน์เดียวกัน')}
+        {tr('คลิกแถว = เลือก · ดับเบิลคลิก = เพิ่ม/แก้บิล · แนบรูปบิล ในฟอร์ม = เก็บรูปบิลทั้งใบไว้อ้างอิง · Export/Import = บิลทั้งปี คอลัมน์เดียวกัน')}
       </div>
       {form && data && (
         <BillForm key={form.id || `new-${form.meter_id}`} init={form.id ? form : form.meter_id ? { meter_id: form.meter_id, month: mk } : null}

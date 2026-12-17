@@ -15,6 +15,7 @@ import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 
 import { tr } from '../utils/i18n';
+import Icon from '../components/Icon';
 export default function NotFound() {
   const { pathname, search } = useLocation();
   const btn = {
@@ -37,14 +38,14 @@ export default function NotFound() {
         <div>{tr('2. ลิงก์เก่า/บุ๊กมาร์กของหน้าที่ถูกย้ายหรือยุบเป็นแท็บของหน้าอื่น')}</div>
         <div>{tr('3. พิมพ์ที่อยู่ผิด')}</div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>
-          {tr("โหลดใหม่แล้วยังไม่พบ = หน้านั้นไม่มีในระบบ (ถ้าควรมี แจ้งผ่านปุ่ม 💬 แจ้งปัญหา ท้ายเมนู")})
+          {tr("โหลดใหม่แล้วยังไม่พบ = หน้านั้นไม่มีในระบบ (ถ้าควรมี แจ้งผ่านปุ่ม แจ้งปัญหา ท้ายเมนู")})
         </div>
       </div>
 
       <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
         <button type="button" style={{ ...btn, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' }}
           onClick={() => window.location.reload()}>{tr('โหลดใหม่')}</button>
-        <Link to="/" style={btn}>{tr('🏠 กลับหน้าหลัก')}</Link>
+        <Link to="/" style={btn}>{<><Icon glyph="🏠" size="1em" /> {tr('กลับหน้าหลัก')}</>}</Link>
       </div>
     </Page>
   );

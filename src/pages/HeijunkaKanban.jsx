@@ -7,6 +7,7 @@ import { canWriteUnit, writeBlockText } from '../utils/writeScope';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { supabaseDR, supabase } from '../supabaseClient';
+import { useLiveBoard } from '../utils/useLiveBoard';   // 📡 10/12 บอร์ดสโตร์ต้องสด — เดิมไม่มี realtime/poll เลย เลขค้างจนกว่าจะเปิดหน้าใหม่
 import { loadLinesRes } from '../utils/useProductionLines';
 import { loadStorageLocations } from '../utils/useStorageLocations';
 import { loadDeliveryPoints } from '../utils/useDeliveryPoints';
@@ -45,7 +46,8 @@ import MatLabel from '../components/MatLabel';
 import { openPlusHistory, fetchByIds } from '../utils/fetchByIds';
 import { halfDayBreakBands, breakBandName } from '../utils/oee';
 import { SPENT_STATUSES } from '../utils/shiftCapacity';
-import PartCard, { partCardGrid } from '../components/PartCard';
+import PartCard from '../components/PartCard';
+import TvCardGrid from '../components/TvCardGrid';   // 📺 จอ TV: การ์ดใหญ่ + หมุนหน้าเอง (UI §6.31.1)
 import PartThumb from '../components/PartThumb';
 import { partImageOf, loadPartImages } from '../utils/partImages';
 import { loadDocForms } from '../utils/docForms';
@@ -59,6 +61,9 @@ import { UnifiedStoreBoard } from './heijunkaKanban/UnifiedStoreBoard';
 import { StoreBoardView } from './heijunkaKanban/StoreBoardView';
 import { DeliveryRoundsPanel, DeliveryTimelineBoard } from './heijunkaKanban/DeliveryBoards';
 import { PullBoard } from './heijunkaKanban/PullBoard';
+import Icon from '../components/Icon';
+import EmptyState from '../components/EmptyState';
+import BusyButton from '../components/BusyButton';
 
 /* 🧭 ทะเบียนมุมมองของบอร์ดสโตร์ (2026-09-25 · คำสั่ง user *"สับสนการใช้งาน แต่ละ tab มากๆ"*)
 
@@ -72,7 +77,7 @@ import { PullBoard } from './heijunkaKanban/PullBoard';
 /* 24/11 — มุมมองย้ายไปทะเบียนกลาง (แผงเมนูวาดเป็นข้อย่อย) · `src/utils/navSubTabs.js` */
 const VIEW_META = HEIJUNKA_VIEW_META;
 
-const SHIFT_LABEL = { day: '☀️ กะเช้า', night: '🌙 กะดึก' };
+const SHIFT_LABEL = { day: 'กะเช้า', night: 'กะดึก' };
 
 /* ประเภทพาร์ทจากเลขตัวแรกของ MAT — นิยามกลางที่ src/utils/matPrefix.js
    ⚠️ เดิมเทียบ 3 ตัวแรก ('200'/'300'/'500') ซึ่งพังเมื่อเลขรันทะลุช่วง
@@ -94,17 +99,17 @@ function OnDemandStrip({ wipRequests = [], nowMs, onGo }) {
     .sort((a, b) => b.min - a.min)[0];
   const tile = (icon, label, val, sub, color) => (
     <div style={{ flex: '1 1 150px', background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
-      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{icon} {label}</div>
+      <div style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph={icon} size="1em" /> {label}</div>
       <div style={{ fontSize: 20, fontWeight: 900, color: color || 'var(--text)', lineHeight: 1.1 }}>{val}</div>
       {sub && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>}
     </div>
   );
   return (
     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12, alignItems: 'stretch' }}>
-      {tile('🚚', tr("โหมดส่งตามคำขอ"), tr("เบิกตอนไหนส่งตอนนั้น"), tr("ไม่มีไลน์ไหนใช้รอบ · คิวเรียงตามเวลาแจ้ง"))}
-      {tile('🔔', tr("รอหยิบ"), n('pending'), oldest ? `${tr("รอนานสุด")} ${oldest.min} ${tr("นาที")} · ${oldest.w.mat_no} → ${oldest.w.line_name}` : tr("ไม่มีใบรอ"), oldest && oldest.min > 60 ? 'var(--red)' : undefined)}
-      {tile('🔧', tr("กำลังเตรียม"), n('preparing'), tr("สแกนพาร์ทแล้ว · ตัดสต็อกแล้ว"))}
-      {tile('📍', tr("ส่งแล้ว รอไลน์รับ"), n('delivered'), tr("ไลน์กดรับใน Daily Report → ใบจบ"))}
+      {tile('', tr("โหมดส่งตามคำขอ"), tr("เบิกตอนไหนส่งตอนนั้น"), tr("ไม่มีไลน์ไหนใช้รอบ · คิวเรียงตามเวลาแจ้ง"))}
+      {tile('', tr("รอหยิบ"), n('pending'), oldest ? `${tr("รอนานสุด")} ${oldest.min} ${tr("นาที")} · ${oldest.w.mat_no} → ${oldest.w.line_name}` : tr("ไม่มีใบรอ"), oldest && oldest.min > 60 ? 'var(--red)' : undefined)}
+      {tile('', tr("กำลังเตรียม"), n('preparing'), tr("สแกนพาร์ทแล้ว · ตัดสต็อกแล้ว"))}
+      {tile('', tr("ส่งแล้ว รอไลน์รับ"), n('delivered'), tr("ไลน์กดรับใน Daily Report → ใบจบ"))}
       <button onClick={onGo} style={{ alignSelf: 'center', padding: '9px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)' }}>
         {tr('เปิดตู้งานสโตร์')}
       </button>
@@ -194,7 +199,7 @@ function PlannerStrip({ rounds, deliveries, roundAlloc, workDate, breakPolicies,
 
   const tile = (icon, label, value, sub, color) => (
     <div key={label} style={{ flex: '1 1 150px', minWidth: 150, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '10px 14px' }}>
-      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{icon} {label}</div>
+      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}><Icon glyph={icon} size="1em" /> {label}</div>
       <div style={{ fontSize: 20, fontWeight: 900, fontFamily: 'var(--font-display)', color: color || 'var(--text)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
       {sub && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
     </div>
@@ -207,14 +212,14 @@ function PlannerStrip({ rounds, deliveries, roundAlloc, workDate, breakPolicies,
           nextCut ? `${tr("อีก")} ${nextCutMins} ${tr("นาที")}` : isToday ? '—' : '—',
           nextCut ? `${nextCut.r.line_name} ${tr("รอบ")} ${nextCut.r.round_no} · ${tr("ตัดยอด")} ${nextCut.r.cutoff_time?.slice(0, 5)}` : (isToday ? tr("ไม่มีรอบที่รอตัดยอด") : tr("นอกกรอบวันงานที่เลือก")),
           nextCut && nextCutMins <= 15 ? 'var(--amber)' : 'var(--text)')}
-        {tile('⏭', tr("รอบส่งถัดไป"),
-          next ? (nextMins > 0 ? `${tr("อีก")} ${nextMins} ${tr("นาที")}` : tr("🚚 กำลังส่ง")) : isToday ? tr("ครบทุกรอบแล้ว") : '—',
+        {tile('', tr("รอบส่งถัดไป"),
+          next ? (nextMins > 0 ? `${tr("อีก")} ${nextMins} ${tr("นาที")}` : tr("กำลังส่ง")) : isToday ? tr("ครบทุกรอบแล้ว") : '—',
           next ? `${next.r.line_name} ${tr("รอบ")} ${next.r.round_no} · ${tr("ส่ง")} ${next.r.delivery_time?.slice(0, 5)}` : (isToday ? '' : tr("นอกกรอบวันงานที่เลือก")),
           next && nextMins <= 15 ? 'var(--amber)' : 'var(--text)')}
         {tile('🔴', tr("รอบค้างส่ง"), overdue.length,
           overdue.length ? overdue.slice(0, 2).map(r => `${r.line_name} ${tr("รอบ")} ${r.round_no}`).join(' · ') + (overdue.length > 2 ? ` +${overdue.length - 2}` : '') : tr("ไม่มี"),
           overdue.length ? 'var(--red)' : 'var(--green)')}
-        {tile('🎴', tr("การ์ดรอเตรียมส่ง"), cardsLeft, `${pending.length} ${tr("รอบที่ยังไม่ยืนยันส่ง")}`, cardsLeft > 0 ? 'var(--amber)' : 'var(--green)')}
+        {tile('', tr("การ์ดรอเตรียมส่ง"), cardsLeft, `${pending.length} ${tr("รอบที่ยังไม่ยืนยันส่ง")}`, cardsLeft > 0 ? 'var(--amber)' : 'var(--green)')}
         {tile('✅', tr("ยืนยันส่งแล้ว"), `${confirmedCount}/${rounds.length}`, isToday ? tr("รอบของวันนี้ทั้งหมด") : `${tr("รอบของ")} ${workDate} ${tr("ทั้งหมด")}`, confirmedCount === rounds.length ? 'var(--green)' : 'var(--text)')}
       </div>
       {warnings.length > 0 && (
@@ -235,7 +240,7 @@ function PlannerStrip({ rounds, deliveries, roundAlloc, workDate, breakPolicies,
 function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf }) {
   if (!rowList.length) return null;
   return (
-    <div style={{ ...partCardGrid(), padding: 16 }}>
+    <TvCardGrid style={{ padding: 16 }} dataKey={`kb|${rowList.length}`}>
       {rowList.map(r => {
         const per = kanbanStd[r.mat_no];
         const covered = r.netTotal === 0;
@@ -259,7 +264,7 @@ function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf }) {
             dim={covered} />
         );
       })}
-    </div>
+    </TvCardGrid>
   );
 }
 
@@ -282,7 +287,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   /* ด่านชั้นเขียนจริง (ไม่พึ่งการซ่อนปุ่ม) — ทุกฟังก์ชันที่ขยับสถานะ/ยอดในหน้านี้เรียกตัวนี้ก่อน (มีด่าน heijunka-monitor-only) */
   const opsGuard = () => {
     if (isOps) return true;
-    toast.error(tr("หน้านี้ดูสัญญาณอย่างเดียว — ทำรายการที่ Stock Management › 📤 ส่งของเข้าไลน์ / 📥 รับของเข้าคลัง"));
+    toast.error(tr("หน้านี้ดูสัญญาณอย่างเดียว — ทำรายการที่ Stock Management › ส่งของเข้าไลน์ / รับของเข้าคลัง"));
     return false;
   };   // ปลดบล็อกสแกนจุดส่ง — "ระดับหัวหน้า ไม่ใช่คนที่ถูกบล็อก" (§4.6 ข้อ 5)
   const [workDate, setWorkDate]   = useState(getWorkDate());
@@ -405,6 +410,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   const [pickModal, setPickModal] = useState(null);         // ใบจากไลน์ที่กำลังจะมาร์ก preparing (รอสแกนพาร์ท+จำนวน · ขั้น 5)
   const [purchaseRequests, setPurchaseRequests] = useState([]);   // ของซื้อ 300/500 — สรุป "รายพาร์ท" จากวิว ไม่ใช่รายใบ
   const [purchaseErr, setPurchaseErr]           = useState('');
+  /* 🕳️ 15/12 คิวที่โหลดไม่ได้ ค้างบนจอจนโหลดผ่าน (เดิมแค่ toast หายไป ⇒ รอบแรกล้ม = จอเขียนว่า "ไม่มีใบ" · UI §6.55) */
+  const [pullErr, setPullErr]                   = useState('');
+  const [pullFail, setPullFail]                 = useState({});   // คิวไหนล้ม → ช่องว่างของคิวนั้นเขียน "อ่านไม่ได้" (UnifiedStoreBoard)
   const [bulkBuy, setBulkBuy]                   = useState(null);   // {g, next, label} — เลื่อนสถานะรวมทั้งพาร์ท
   // default = คิวเติม WIP (งานจริงของสโตร์) — เดิม 'fg' คือแท็บรอบส่งซึ่งว่างเปล่าตลอดเมื่อไม่มีรอบ (audit 2026-09-07)
   /* ?store=wip (ลิงก์เก่า ก่อน 04/11) = ตกกลับตู้แรก — แท็บ "คิวเติม WIP" ถูกแยกเข้าตู้ตามเลขพาร์ทแล้ว */
@@ -522,6 +530,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     const failed = [['Store Child', eLots], ['ใบเบิกวัตถุดิบ', eRaws], ['ยอดสะสม child', eAcc], ['ขนาดล็อต', eKs],
       ['แร็ค', eRacks], ['ภาชนะ', ePkgs], ['ใบเบิก-ส่งเข้าไลน์', eWips]].filter(([, e]) => e);
     if (failed.length) toast.error(`${tr("โหลดคิวสโตร์ไม่ได้")}: ${failed.map(([n, e]) => `${n} (${e.message})`).join(' · ')} — ${tr("จอแสดงข้อมูลรอบก่อน")}`);
+    setPullFail({ lots: eLots || null, raws: eRaws || null, racks: eRacks || null, pkgs: ePkgs || null, wips: eWips || null });
+    setPullErr(failed.length ? failed.map(([n, e]) => `${tr(n)}: ${e.message}`).join(' · ') : '');
     if (!eLots) setLotRequests(lots || []);
     if (!eRaws) setRawRequests(raws || []);
     if (!eAcc) setAccumulator(acc || []);
@@ -550,30 +560,33 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   const stdSig = useMemo(
     () => stdRows.filter(r => r?.min_qty != null).map(r => r.mat_no).sort().join('|'),
     [stdRows]);
-  useEffect(() => {
+  /* 📡 10/12 (user: "ยอดตัวเลขไม่เปลี่ยนเวลาเกิด transaction ทั้ง + และ −") — เดิมโหลดครั้งเดียวต่อชุด MAT
+     ⇒ ปิดล็อต/จ่ายของแล้ว "คงเหลือ" ของแผง ⓪ ค้างจนกว่าจะเปิดหน้าใหม่ · ตอนนี้ผูก realtime กับ
+     `line_stock_transactions` (คิวรีเล็ก: เฉพาะ MAT ที่ตั้ง min · ไม่ใช่ loadPull ทั้งก้อน — งบ egress)
+     · ผลรอบเก่าทับรอบใหม่กันด้วย request id (กฎเหล็กเขียน DB ข้อ 4) */
+  const dueReq = useRef(0);
+  const loadDueRef = useCallback(async () => {
+    const my = ++dueReq.current;
     const mats = stdSig ? stdSig.split('|') : [];
-    if (!mats.length) { setDueRef({ products: [], rules: [], stockIdx: new Map() }); return undefined; }
-    let alive = true;
-    (async () => {
-      const [products, rr, st] = await Promise.all([
-        loadProductsMaster().catch(() => null),
-        supabaseDR.from('stock_inflow_rules').select('match_type, match_value, dest_line_name, is_active, mode').eq('is_active', true),
-        /* ยอดคงเหลือของ MAT ที่เฝ้าอยู่ — ทุกคลัง (STORE / FG WAREHOUSE / ไลน์) แล้วค่อยให้
-           `refStockOf` เลือกว่าอ่านคลังไหน · แบ่งก้อนเสมอ (`.in()` ยาว = URL เกินเพดาน · ข้อ 5) */
-        fetchByIds(mats, (part) => supabaseDR.from('line_stock_summary')
-          .select('line_name, mat_no, qty_on_hand').in('mat_no', part), { orderBy: 'mat_no' }),
-      ]);
-      if (!alive) return;
-      if (!products || rr.error || st.error || st.truncated) {
-        setDueRef({ failed: products ? (rr.error?.message || st.error?.message || tr('ยอดคงเหลือโหลดได้ไม่ครบ')) : tr('อ่านทะเบียนสินค้าไม่ได้') });
-        return;
-      }
-      const idx = new Map();
-      for (const r of st.rows || []) idx.set(`${r.line_name}|${r.mat_no}`, Number(r.qty_on_hand) || 0);
-      setDueRef({ products, rules: rr.data || [], stockIdx: idx });
-    })();
-    return () => { alive = false; };
+    if (!mats.length) { setDueRef({ products: [], rules: [], stockIdx: new Map() }); return; }
+    const [products, rr, st] = await Promise.all([
+      loadProductsMaster().catch(() => null),
+      supabaseDR.from('stock_inflow_rules').select('match_type, match_value, dest_line_name, is_active, mode').eq('is_active', true),
+      /* ยอดคงเหลือของ MAT ที่เฝ้าอยู่ — ทุกคลัง (STORE / FG WAREHOUSE / ไลน์) แล้วค่อยให้
+         `refStockOf` เลือกว่าอ่านคลังไหน · แบ่งก้อนเสมอ (`.in()` ยาว = URL เกินเพดาน · ข้อ 5) */
+      fetchByIds(mats, (part) => supabaseDR.from('line_stock_summary')
+        .select('line_name, mat_no, qty_on_hand').in('mat_no', part), { orderBy: 'mat_no' }),
+    ]);
+    if (my !== dueReq.current) return;
+    if (!products || rr.error || st.error || st.truncated) {
+      setDueRef({ failed: products ? (rr.error?.message || st.error?.message || tr('ยอดคงเหลือโหลดได้ไม่ครบ')) : tr('อ่านทะเบียนสินค้าไม่ได้') });
+      return;
+    }
+    const idx = new Map();
+    for (const r of st.rows || []) idx.set(`${r.line_name}|${r.mat_no}`, Number(r.qty_on_hand) || 0);
+    setDueRef({ products, rules: rr.data || [], stockIdx: idx });
   }, [stdSig]);
+  useLiveBoard(loadDueRef, { tables: ['line_stock_transactions'], topic: 'heijunka-release-due' });
 
   /* พาร์ทที่ "ของเข้าคลังทางปิดล็อตทางเดียว" — null = อ่านกฎไม่ได้ ⇒ การ์ดต้องเขียนว่ายังตอบไม่ได้ */
   const lotMats = useMemo(() => (inflowRules ? lotMatsOf(inflowRules) : null), [inflowRules]);
@@ -733,9 +746,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       // toast ตามจริง: เติมสต็อกเฉพาะเมื่อมี source_line (ผลิตเองแล้วของกลับเข้าสโตร์)
       /* ข้อความต้องตรงกับสิ่งที่เกิดขึ้นจริง — ปิดล็อตโดยไม่ลงสต็อก ห้ามขึ้นว่า "สต็อก +N" */
       toast.success(next === 'done'
-        ? (destLoc ? `📥 ${tr("รับเข้า")} ${destLoc} · ${lot.child_mat_no} ${tr("สต็อก")} +${recvQty}${recvQty !== lotQty ? ` (${tr("ล็อต")} ${lotQty})` : ''}`
+        ? (destLoc ? `${tr("รับเข้า")} ${destLoc} · ${lot.child_mat_no} ${tr("สต็อก")} +${recvQty}${recvQty !== lotQty ? ` (${tr("ล็อต")} ${lotQty})` : ''}`
           : `✅ ${tr("ปิดใบล็อต")} ${lot.child_mat_no} — ${tr("ของเข้าคลังทางคิว \"รอรับเข้า\" ไม่ลงสต็อกซ้ำที่นี่")}`)
-        : (next === 'producing' ? `📤 ${tr("ปล่อย")} ${lot.child_mat_no} ${tr("เข้าไลน์")} ${lot.source_line || ''} ${tr("แล้ว")}` : `${tr("อัปเดตล็อต")} ${lot.child_mat_no} → ${next}`));
+        : (next === 'producing' ? `${tr("ปล่อย")} ${lot.child_mat_no} ${tr("เข้าไลน์")} ${lot.source_line || ''} ${tr("แล้ว")}` : `${tr("อัปเดตล็อต")} ${lot.child_mat_no} → ${next}`));
       await loadPull();
       await load();
     } catch (err) { toast.error(err.message); }
@@ -788,7 +801,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       /* ⚠️ เดิม: `dest_line` ว่าง = ข้าม ไม่เติมสต็อกเลย (QC flow-audit #42) — ตอนนี้รับเข้าคลังได้เสมอ
          เพราะ "ไม่รู้ว่าไลน์ไหนจะใช้" ไม่ได้แปลว่า "ของไม่ได้มา" · ไลน์ที่รอของไปอยู่ในหมายเหตุแทน */
       toast.success(next === 'ordered'
-        ? `🛒 ${tr("บันทึกสั่งซื้อ")} ${pr.mat_no}`
+        ? `${tr("บันทึกสั่งซื้อ")} ${pr.mat_no}`
         : `✅ ${tr("รับเข้าคลัง")} ${pr.mat_no} +${pr.qty} — ${tr("ไลน์เบิกจากคลังอีกที")}`);
       await loadPull();
       await load();
@@ -832,7 +845,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         if (!upd?.length) { setDeliverModal(null); toast.info(tr("ใบนี้ถูกอัปเดตจากเครื่องอื่นแล้ว — โหลดคิวใหม่")); await loadPull(); setPullBusy(null); return; }
         if (gate.event) await logScanBlock(rawAsRequest(raw, lot0), gate.event, 'deliver');
         setDeliverModal(null);
-        toast.success(`🚚 ${tr("ส่ง")} ${raw.raw_mat_no} ${tr("แล้ว — รอไลน์")} ${lot0?.source_line || ''} ${tr("กดยืนยันรับ")}`);
+        toast.success(`${tr("ส่ง")} ${raw.raw_mat_no} ${tr("แล้ว — รอไลน์")} ${lot0?.source_line || ''} ${tr("กดยืนยันรับ")}`);
     await loadPull();
   };
   const issueRaw = async (raw, gate) => {
@@ -884,7 +897,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           : `ตัดสต็อกวัตถุดิบไม่สำเร็จ — คืนใบเบิก ${raw.raw_mat_no} เป็น "รอจ่าย" แล้ว ลองกดใหม่ (${ledgerErr.message})`);
       }
       setPickModal(null);
-      toast.success(`🔧 ${tr("เริ่มเตรียม")} ${raw.raw_mat_no} — ${tr("ตัดสต็อกให้แล้ว")} ${qty.toLocaleString()} · ${tr("ไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว\"")}`);
+      toast.success(`${tr("เริ่มเตรียม")} ${raw.raw_mat_no} — ${tr("ตัดสต็อกให้แล้ว")} ${qty.toLocaleString()} · ${tr("ไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว\"")}`);
       await loadPull();
     } catch (err) { toast.error(err.message); }
     setPullBusy(null);
@@ -964,13 +977,13 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       else if (error.code === '23505') dup++;
       else errs.push(`${it.mat_no}: ${error.message}`);
     }
-    if (ok) toast.success(`🚚 ${tr("สร้างใบส่ง")} ${ok} ${tr("รายการ เข้าตู้งานสโตร์แล้ว")}${dup ? ` · ${dup} ${tr("รายการมีใบค้างอยู่แล้ว")}` : ''}`);
+    if (ok) toast.success(`${tr("สร้างใบส่ง")} ${ok} ${tr("รายการ เข้าตู้งานสโตร์แล้ว")}${dup ? ` · ${dup} ${tr("รายการมีใบค้างอยู่แล้ว")}` : ''}`);
     else if (dup && !errs.length) toast.error(`${tr("ทุกรายการมีใบค้างอยู่ในคิวแล้ว")} (${dup}) — ${tr("ดูที่ตู้งานสโตร์ตามเลขพาร์ท")}`);
     if (errs.length) toast.error(`${tr("สร้างไม่สำเร็จ")} ${errs.length} ${tr("รายการ")}: ${errs[0]}`);
     if (fgSkip.length) toast.error(`${tr("ไม่ได้สร้างใบ")} ${fgSkip.length} ${tr("รายการ")} (${fgSkip.slice(0, 3).join(', ')}${fgSkip.length > 3 ? '…' : ''}) — ${FG_NO_LINE_REQUEST}`);
     if (noSourceCol) toast.error(tr("บันทึกใบแล้ว แต่ยังไม่ได้ apply migration 20260907_wip_replenish_source (Main) — ใบไม่ถูกมาร์กว่ามาจากสโตร์"));
     if (noSlocCol) toast.error(tr("บันทึกใบแล้ว แต่ยังไม่ได้ apply migration 20260908_wip_replenish_storage_location (Main) — ใบไม่ถูกแปะรหัสคลัง SAP"));
-    else if (ok && noSlocLines.size) toast.info(`ℹ️ ${[...noSlocLines].join(', ')} ${tr("ยังไม่ผูกรหัสคลัง SAP — ใบไม่มีมุม SAP (ผูกที่ 📦 Line Stock → แท็บ 🏬 โซนคลัง → ทะเบียนรหัสคลัง")})`);
+    else if (ok && noSlocLines.size) toast.info(`${[...noSlocLines].join(', ')} ${tr("ยังไม่ผูกรหัสคลัง SAP — ใบไม่มีมุม SAP (ผูกที่ Line Stock → แท็บ โซนคลัง → ทะเบียนรหัสคลัง")})`);
     await loadPull();
     if (ok) { setViewMode('unified'); setUnifiedStore(storeOfMat(items[0]?.mat_no)); }   // พาไปเห็นใบที่เพิ่งสร้าง — ทำงานต่อได้ทันที
     return ok > 0 || (dup > 0 && !errs.length);
@@ -1011,7 +1024,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     rows.push({ ...base, line_name: 'STORE', qty, type: 'consume', storage_location: storeSloc });
     if (stErr) note = `${tr("เช็คสต็อก STORE ไม่ได้")} (${stErr.message}) — ${tr("หัก STORE เต็มจำนวนแล้ว อาจติดลบ")}`;
     else if ((parseFloat(st?.qty_on_hand) || 0) < qty) note = `${STORE_NEG_NOTE} (${tr("มี")} ${(parseFloat(st?.qty_on_hand) || 0).toLocaleString()} ${tr("จ่าย")} ${Number(qty).toLocaleString()})`;
-    if (!lineSloc) note = `${note ? note + ' · ' : ''}${tr("ไลน์")} ${w.line_name} ${tr("ยังไม่ผูกรหัสคลัง SAP — ledger ไม่มีมุม SAP (ผูกที่ 📦 Line Stock → แท็บ 🏬 โซนคลัง → ทะเบียนรหัสคลัง")})`;
+    if (!lineSloc) note = `${note ? note + ' · ' : ''}${tr("ไลน์")} ${w.line_name} ${tr("ยังไม่ผูกรหัสคลัง SAP — ledger ไม่มีมุม SAP (ผูกที่ Line Stock → แท็บ โซนคลัง → ทะเบียนรหัสคลัง")})`;
     let { data: ins, error } = await supabaseDR.from('line_stock_transactions').insert(rows).select('id');
     // 42703 = ยังไม่ apply 20260908_storage_locations_line_map (DR) → ตัดสต็อกแบบไม่ tag (ห้ามให้การตัดสต็อกล้มเพราะชั้นบัญชี)
     if (error?.code === '42703') {
@@ -1100,11 +1113,11 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
          (เขียนเองด้วย = สต็อกโผล่ 2 ที่ เพราะตัดไปแล้วตอนสโตร์ยืนยันเตรียม ขั้น 5)
          ⇒ ต้องเตือนบนจอ ห้ามให้เข้าใจว่ายอดขยับให้แล้ว */
       toast.success(next === 'delivered'
-        ? `🚚 ${tr("ส่ง")} ${what} ${tr("แล้ว — รอไลน์")} ${w.line_name} ${tr("กดยืนยันรับ")}`
+        ? `${tr("ส่ง")} ${what} ${tr("แล้ว — รอไลน์")} ${w.line_name} ${tr("กดยืนยันรับ")}`
         : next === 'preparing'
           ? (deducted
-            ? `🔧 ${tr("เริ่มเตรียม")} ${what} — ${tr("ตัดสต็อกให้แล้ว หยิบเสร็จไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว")}"`
-            : `🔧 ${tr("เริ่มเตรียม")} ${what} — ⚠ ${tr("ยังไม่ได้ตัดสต็อก ระบบจะลองตัดอีกครั้งตอนกด \"ถึงไลน์แล้ว")}"`)
+            ? `${tr("เริ่มเตรียม")} ${what} — ${tr("ตัดสต็อกให้แล้ว หยิบเสร็จไปวางที่ไลน์แล้วกด \"ถึงไลน์แล้ว")}"`
+            : `${tr("เริ่มเตรียม")} ${what} — ⚠ ${tr("ยังไม่ได้ตัดสต็อก ระบบจะลองตัดอีกครั้งตอนกด \"ถึงไลน์แล้ว")}"`)
           : `${tr("อัปเดต")} ${what} → ${next}`);
       await loadPull();
     } catch (err) { toast.error(err.message); }
@@ -1190,8 +1203,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       // 3) BOM ของ product ที่เกี่ยวข้อง + kanban standards ของพาร์ทย่อย
       const productIds = [...new Set(dem.map(d => d.product?.id).filter(Boolean))];
       if (productIds.length === 0) { setBomMap({}); setLoading(false); return; }
-      const { data: bomsRaw } = await supabaseDR.from('bom_items')
+      const { data: bomsRaw, error: bomErr } = await supabaseDR.from('bom_items')
         .select('*').in('product_id', productIds).eq('is_active', true);
+      // 11/12 — อ่าน BOM/สต็อกไม่ได้ ≠ ไม่มีลูก/สต็อก 0 (กฎเหล็ก DB ข้อ 12) · เดิมกลืน ⇒ NET = ยอดเต็ม เงียบๆ
+      if (bomErr) throw new Error(`BOM: ${bomErr.message}`);
       // 🌳 19/11: ใบผลิตของสินค้าใช้แค่ "ลูกตรง" (กติกาเดียวกับตอน confirm) — หลานให้ใบของลูกเรียกเอง
       //    ไม่กรอง = 100→200→500 ขอ 500 ตามใบของ 100 อีกรอบ (ซ้ำ + qty ต่อ 1 ลูก ไม่ใช่ต่อ 1 แม่)
       const boms = directSheetRows(bomsRaw || [], dem.map(d => d.product).filter(Boolean));
@@ -1204,10 +1219,12 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       //   คนละตัวกับ stock ในไลน์: stock ในไลน์ = หักออกจาก demand · stock ในสโตร์ = ของที่จะหยิบไปส่ง
       const lineNames = [...new Set([...(sess || []).map(s => s.line_name), 'STORE'])];
       if (childMats.length) {
-        const [{ data: stds }, { data: stockRows }] = await Promise.all([
+        const [{ data: stds, error: stdErr }, { data: stockRows, error: stockErr }] = await Promise.all([
           supabaseDR.from('kanban_standards').select('mat_no, qty_per_kanban').in('mat_no', childMats).eq('is_active', true),
           supabaseDR.from('line_stock_summary').select('line_name, mat_no, qty_on_hand').in('mat_no', childMats).in('line_name', lineNames),
         ]);
+        if (stdErr) throw new Error(`kanban_standards: ${stdErr.message}`);
+        if (stockErr) throw new Error(`${tr('สต็อก')}: ${stockErr.message}`);
         const ks = {};
         (stds || []).forEach(s => { ks[s.mat_no] = s.qty_per_kanban; });
         setKanbanStd(ks);
@@ -1265,7 +1282,11 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   }, [transport]);
 
   useEffect(() => { loadDeliveries(); }, [loadDeliveries]);
-  useEffect(() => { loadPull(); }, [loadPull]);
+  /* 📡 10/12 — คิวใบล็อต/ใบเบิกวัตถุดิบ/แร็ค (DR) + ใบเบิก-ส่งเข้าไลน์ (Main) ที่เครื่องอื่นแตะ = บอร์ดนี้โหลดใหม่เอง
+     (เพดาน LIVE.BOARD · poll กันเหนียวข้ามรอบเมื่อไม่มี event · เดิม = โหลดตอนเปิด + หลังกดปุ่มของตัวเองเท่านั้น)
+     ⚠️ ตั้งใจ**ไม่**ผูก child_demand_accumulator / packaging_withdrawal_requests / purchase_requests
+        (ไม่อยู่ใน publication · ตัวสะสมขยับทุกครั้งที่ปิดใบผลิต = loadPull 11 คิวรีซ้ำทั้งวัน) — 3 คิวนี้ยังพึ่งปุ่ม/รีเฟรช/poll */
+  useLiveBoard(loadPull, { tables: ['child_lot_requests', 'raw_withdrawal_requests', 'rack_requests'], mainTables: ['wip_replenish_requests'], topic: 'heijunka-pull' });
 
   const confirmRound = async (r, parts) => {
     if (!opsGuard()) return;   // 🔴 /heijunka = monitor · เขียนได้เฉพาะโหมด ops (/line-stock)
@@ -1697,6 +1718,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)',
             }}>
               {tr("กำลังดูวันที่")} {workDate} ({tr("ไม่ใช่วันงานปัจจุบัน")})
+              {/* 11/12 (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — สต็อกอ่านจาก line_stock_summary = ยอด "ตอนนี้"
+                  ไม่มียอด ณ สิ้นวันนั้น ⇒ คอลัมน์สต็อก/ต้องเบิก (NET)/จำนวนคัมบัง ของวันเก่า คิดด้วยสต็อกวันนี้ ต้องเขียนบอก */}
+              <span style={{ fontWeight: 600 }}>· {tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}</span>
               <button onClick={() => setWorkDate(liveWorkDate)} style={{
                 padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700,
                 fontFamily: 'var(--font-body)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text2)',
@@ -1758,7 +1782,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           { label: 'Kanban NET', value: view.totalKanban, icon: '🎴' },
         ].map(c => (
           <span key={c.label} style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>
-            {c.icon} {tr(c.label)} <b style={{ fontSize: 17, fontFamily: 'var(--font-display)', color: 'var(--text)', marginLeft: 2 }}>{c.value}</b>
+            <Icon glyph={c.icon} size="1em" /> {tr(c.label)} <b style={{ fontSize: 17, fontFamily: 'var(--font-display)', color: 'var(--text)', marginLeft: 2 }}>{c.value}</b>
           </span>
         ))}
         {view.noBom.length > 0 && (
@@ -1779,7 +1803,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               </span>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>{tr('→ ไปเพิ่ม BOM ที่หน้า 📦 BOM ก่อน แล้วข้อมูลจะแตกให้อัตโนมัติ')}</div>
+          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>{tr('→ ไปเพิ่ม BOM ที่หน้า BOM ก่อน แล้วข้อมูลจะแตกให้อัตโนมัติ')}</div>
         </div>
       )}
 
@@ -1806,14 +1830,14 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-pill)', whiteSpace: 'nowrap',
           background: viewAct ? 'var(--green-dim)' : 'rgba(148,163,184,0.14)',
           color: viewAct ? 'var(--green)' : 'var(--muted)',
-        }}>{viewAct ? tr('🖐 กดทำงานได้') : tr('👁️ ดูอย่างเดียว')}</span>
+        }}>{viewAct ? <><Icon glyph="🖐" size="1em" /> {tr('กดทำงานได้')}</> : <><Icon glyph="👁️" size="1em" /> {tr('ดูอย่างเดียว')}</>}</span>
         <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600 }}>
           {isOps ? tr(VIEW_META[viewMode]?.purpose) : (tr(VIEW_META[viewMode]?.monitor) || tr(VIEW_META[viewMode]?.purpose))}
         </span>
         {/* 👁 04/11 — /heijunka ดูสัญญาณอย่างเดียว · บอกทางไปจอทำรายการทุกมุมมอง */}
         {!isOps && (
           <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out">{tr('📤 ส่งของเข้าไลน์')}</Link> · <Link to="/line-stock?tab=in">{tr('📥 รับของเข้าคลัง')}</Link>
+            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out">{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in">{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
           </span>
         )}
         {viewMode === 'demand' && (
@@ -1825,6 +1849,11 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       </div>
       </>)}
 
+      {!loading && pullErr && (
+        <div style={{ marginBottom: 10 }}>
+          <EmptyState kind="error" error={`${tr('คิวที่โหลดไม่ได้ (จอแสดงข้อมูลรอบก่อน/ว่าง)')} — ${pullErr}`} onRetry={loadPull} />
+        </div>
+      )}
       {/* Demand board — ops ไม่มีกรอบการ์ดครอบ (ตู้งานมีหัวแท็บย่อย/แถบกรอง/ตารางของตัวเอง) */}
       <div style={isOps ? undefined : { ...card, padding: 0, overflow: 'hidden' }}>
         {loading ? (
@@ -1835,7 +1864,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             direction={direction} areaOf={(ln) => slocCodeOfLine(slocs, linesArr, ln)} homeOf={(mat) => homeSlocOf(homeSloc.map, mat)}
             rounds={rounds} deliveries={deliveries} view={view}
             onConfirm={confirmRound} confirming={confirming} onReceive={openReceive}
-            lotRequests={lotRequests} rawRequests={rawRequests} rackRequests={rackRequests} pkgRequests={pkgRequests} wipRequests={wipRequests} purchaseRequests={purchaseRequests} purchaseErr={purchaseErr} setBulkBuy={setBulkBuy}
+            lotRequests={lotRequests} rawRequests={rawRequests} rackRequests={rackRequests} pkgRequests={pkgRequests} wipRequests={wipRequests} purchaseRequests={purchaseRequests} purchaseErr={purchaseErr} pullFail={pullFail} setBulkBuy={setBulkBuy}
             busy={pullBusy} onAdvanceLot={advanceLot} onIssueRaw={issueRaw} onCancelRaw={cancelRaw} onAdvanceWip={advanceWip} onCancelWip={cancelWip} onAdvancePurchase={advancePurchase}
             lotMats={lotMats}
             inflowRules={inflowRules}
@@ -1845,10 +1874,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               <Segmented value={shiftFilter} onChange={setShiftFilter} label={tr('กะ')}
                 options={[{ value: 'all', label: ALL.shift }, { value: 'day', label: tr(SHIFT_LABEL.day) }, { value: 'night', label: tr(SHIFT_LABEL.night) }]} />
               {isBackDate && (
-                <button type="button" onClick={() => setWorkDate(liveWorkDate)} title={tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')}
+                <button type="button" onClick={() => setWorkDate(liveWorkDate)} title={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}`}
                   style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)',
                     borderRadius: 999, padding: '4px 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  ⚠ {tr("ดูวันที่")} {workDate} · ⟳ {tr("กลับวันนี้")}
+                  ⚠ {tr("ดูวันที่")} {workDate} · {tr("สต็อก = ปัจจุบัน")} · ⟳ {tr("กลับวันนี้")}
                 </button>
               )}
             </>) : null}
@@ -2055,10 +2084,10 @@ function ReceiveModal({ round, parts, mode, fmt, saving, onCancel, onSubmit }) {
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
           <button onClick={onCancel} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
-          <button onClick={() => onSubmit(actual)} disabled={saving}
+          <BusyButton bare onClick={() => onSubmit(actual)} busy={saving}
             style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: mode === 'full' ? '#22c55e' : '#f59e0b', color: '#08130a', cursor: 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: saving ? 0.6 : 1 }}>
-            {saving ? '...' : mode === 'full' ? tr('ยืนยันรับครบ') : tr('บันทึกรับไม่ครบ')}
-          </button>
+            {mode === 'full' ? tr('ยืนยันรับครบ') : tr('บันทึกรับไม่ครบ')}
+          </BusyButton>
         </div>
       </div>
     </div>

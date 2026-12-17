@@ -92,7 +92,7 @@ export function amShiftInfo(now = new Date()) {
   const [y, m, d] = workDateStr.split('-').map(Number)
   const [hh, mm] = shiftStartTime(shift).split(':').map(Number)
   const shiftStart = new Date(y, m - 1, d, hh, mm, 0, 0)   // เวลาเครื่อง (= Asia/Bangkok ตอน deploy) ไม่ใช่ UTC
-  return { shift, workDateStr, shiftStart, label: shift === 'day' ? '☀️ กะเช้า' : '🌙 กะดึก' }
+  return { shift, workDateStr, shiftStart, label: shift === 'day' ? 'กะเช้า' : 'กะดึก' }
 }
 
 /* AM = operator ฝ่ายผลิตเช็ค "เครื่องผลิต" รายวัน → ตัด jig/die tooling + facility/utility ออกจากลิสต์

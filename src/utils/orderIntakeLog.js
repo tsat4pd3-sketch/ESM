@@ -18,9 +18,9 @@
 
 /** ป้าย/สีต่อทางเข้า — สีสื่อความหมายเดียวกับปุ่มบนหัวหน้า Delivery */
 export const INTAKE_KINDS = {
-  esmart: { label: '📥 e-SMART (ลูกค้ายืนยัน)', short: 'e-SMART', color: '#0ea5e9' },
-  manual: { label: '➕ คีย์มือ (order ด่วน)',    short: 'คีย์มือ',  color: '#22c55e' },
-  edi:    { label: '📄 EDI (แผนจากลูกค้า)',      short: 'EDI',     color: '#a855f7' },
+  esmart: { label: 'e-SMART (ลูกค้ายืนยัน)', short: 'e-SMART', color: '#0ea5e9' },
+  manual: { label: 'คีย์มือ (order ด่วน)',    short: 'คีย์มือ',  color: '#22c55e' },
+  edi:    { label: 'EDI (แผนจากลูกค้า)',      short: 'EDI',     color: '#a855f7' },
 };
 
 const ts = (v) => {

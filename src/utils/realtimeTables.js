@@ -38,6 +38,7 @@ export const REALTIME_TABLES = {
   prod_orders:             'dr',
   production_sessions:     'dr',
   rack_requests:           'dr',
+  raw_withdrawal_requests: 'dr',   // เพิ่ม 10/12 — บอร์ดสโตร์ (ใบเบิกวัตถุดิบล็อต 3 ขั้น) · 20261210_realtime_raw_withdrawal_dr.sql
   plating_orders:          'dr',   // เพิ่ม 13/10 — แท็บ 🧪 งานชุบ · อยู่ใน publication DR แล้ว (20261013_plating_loop_dr.sql)
   stock_receipts:          'dr',
 
@@ -53,4 +54,4 @@ export const REALTIME_TABLES = {
 };
 
 /** ตรวจแล้วกับ DB จริงเมื่อ — อยู่ใน publication ครบทุกตารางในทะเบียนทั้ง 2 ฝั่ง */
-export const REALTIME_VERIFIED_AT = '2026-10-12';
+export const REALTIME_VERIFIED_AT = '2026-12-10';

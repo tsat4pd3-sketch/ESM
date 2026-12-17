@@ -7,6 +7,7 @@ import { onMasterLoadFail } from './utils/masterCache.js'
 import { hasPendingInput } from './utils/pendingInput.js'
 import { toast } from './components/Toast'
 import { tr, getLang, enLoadFailed } from './utils/i18n';
+import Icon from './components/Icon';
 
 /* 🔴 โหลดทะเบียน (master) ไม่สำเร็จ = ต้องเห็นบนจอ ห้ามเงียบ (2026-10-04)
    เคส 30/09: คิวรีล้มเงียบ → ลิสต์ว่างถูก cache ทับ 4 ชม. → หน้างานนึกว่าข้อมูลหาย
@@ -90,7 +91,7 @@ const showUpdateBar = () => {
   ].join(';');
 
   const msg = document.createElement('span');
-  msg.textContent = '🔄 มีเวอร์ชันใหม่ — กรอกให้เสร็จแล้วกดบันทึกก่อน ระบบจะโหลดหน้าใหม่ให้เองเมื่อพร้อม';
+  msg.textContent = 'มีเวอร์ชันใหม่ — กรอกให้เสร็จแล้วกดบันทึกก่อน ระบบจะโหลดหน้าใหม่ให้เองเมื่อพร้อม';
   const now = document.createElement('button');
   now.type = 'button';
   now.textContent = 'โหลดเลย';
@@ -211,7 +212,7 @@ class RootErrorBoundary extends Component {
         gap: 14, background: 'var(--bg, #0d1512)', color: 'var(--text, #e8f0eb)',
         fontFamily: 'Sarabun, Tahoma, sans-serif', padding: 24, textAlign: 'center',
       }}>
-        <div style={{ fontSize: 40 }}>🔄</div>
+        <div style={{ fontSize: 40 }}><Icon glyph="🔄" size="1em" /></div>
         <div style={{ fontSize: 17, fontWeight: 700 }}>{tr("โปรแกรมมีการอัพเดทเวอร์ชันใหม่ หรือการโหลดหน้ามีปัญหา")}</div>
         <div style={{ fontSize: 13, opacity: 0.75 }}>{tr("กดปุ่มด้านล่างเพื่อโหลดหน้าใหม่ — ข้อมูลที่บันทึกไว้แล้วไม่หายไปไหน")}</div>
         <button
@@ -233,7 +234,7 @@ class RootErrorBoundary extends Component {
           <button onClick={() => { try { navigator.clipboard.writeText(this.details()); } catch { /* ไม่มีสิทธิ์คลิปบอร์ด */ } }}
             style={{ fontSize: 11.5, fontWeight: 700, padding: '6px 12px', borderRadius: 8, cursor: 'pointer',
               background: 'transparent', color: 'inherit', border: '1px solid currentColor', opacity: 0.7, fontFamily: 'inherit' }}>
-            {tr("📋 คัดลอกรายละเอียด")}
+            {<><Icon glyph="📋" size="1em" /> {tr("คัดลอกรายละเอียด")}</>}
           </button>
         </details>
       </div>

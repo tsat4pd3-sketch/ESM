@@ -16,6 +16,7 @@ import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha
 import { SCOPE_KIND_META } from '../../utils/orgScope';
 import { deptNameOf, teamKeyOf } from '../../utils/mtnTeams';
 import Modal from '../../components/Modal';
+import Icon from '../../components/Icon';
 import LineSelect from '../../components/LineSelect';
 import SearchInput from '../../components/SearchInput';
 import InfoMore from '../../components/InfoMore';
@@ -24,7 +25,7 @@ import { labelSt, isMtnTeamRole, DEPT_ADMIN_ELIGIBLE, posOpts, TEAM_DESC, nzThai
 export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading }) {
   /* จอ desktop: ขยายกว้าง 2 คอลัมน์ ห้ามทรงแคบสูงจนล้นจอ (UI-CONVENTIONS "ขยายกว้างก่อนยอมสูงเกินจอ") */
   return (
-    <Modal title={modalMode === 'create' ? tr("➕ เพิ่มผู้ใช้ใหม่") : tr("✏️ แก้ไขข้อมูลผู้ใช้")}
+    <Modal title={modalMode === 'create' ? tr("เพิ่มผู้ใช้ใหม่") : tr("แก้ไขข้อมูลผู้ใช้")}
           width={920} busy={loading} onClose={() => setShowModal(false)}
           footer={<>
                 {modalMode === 'edit' && form.role !== 'admin' && (
@@ -68,7 +69,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
               ) : (
                 <>
                   <div style={{ padding: '8px 12px', background: 'var(--bg3)', borderRadius: 'var(--r-md)', fontSize: 12, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    📧 <span style={{ color: 'var(--text)' }}>{form.email}</span>
+                    <Icon glyph="📧" size="1em" /> <span style={{ color: 'var(--text)' }}>{form.email}</span>
                   </div>
                   {form.role !== 'admin' && (
                     <div>
@@ -116,7 +117,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                         background: form.accountKind === o.k ? 'var(--green-dim)' : 'var(--bg2)',
                         color: form.accountKind === o.k ? 'var(--text)' : 'var(--text2)',
                       }}>
-                      <div style={{ fontWeight: 700 }}>{o.icon} {tr(o.label)}</div>
+                      <div style={{ fontWeight: 700 }}><Icon glyph={o.icon} size="1em" /> {tr(o.label)}</div>
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(o.desc)}</div>
                     </button>
                   ))}
@@ -192,7 +193,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
 
                     {newEmp && (
                       <div style={{ marginTop: 8, padding: 10, background: 'var(--bg3-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', display: 'grid', gap: 8 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{tr('➕ เพิ่มคนนี้เข้าฐานพนักงาน')}</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มคนนี้เข้าฐานพนักงาน')}</>}</div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 8 }}>
                           <div>
                             <label style={labelSt}>{tr('ชื่อ - นามสกุล')} <span style={{ color: 'var(--red)' }}>*</span></label>
@@ -343,7 +344,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                       background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--text)' }}>
                       ⚠️ {msgs.join(' · ')}
                       <div style={{ color: 'var(--muted)', marginTop: 2 }}>
-                        {tr("เป็นแค่คำแนะนำ — สิทธิ์จริงคุมที่ 🔐 จัดการสิทธิ์ (ปรับได้ตามหน้างาน")})
+                        {tr("เป็นแค่คำแนะนำ — สิทธิ์จริงคุมที่ จัดการสิทธิ์ (ปรับได้ตามหน้างาน")})
                       </div>
                     </div>
                   );
@@ -369,7 +370,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                         color: emp?.section ? 'var(--text)' : 'var(--amber)', border: '1px solid var(--border2)' }}>
                         {!emp ? tr("— ยังไม่ได้เลือกพนักงาน —")
                               : emp.section
-                                ? <>🏠 <b>{emp.section}</b>{emp.department ? <span style={{ color: 'var(--muted)' }}> · {emp.department}</span> : null}</>
+                                ? <><Icon glyph="🏠" size="1em" /> <b>{emp.section}</b>{emp.department ? <span style={{ color: 'var(--muted)' }}> · {emp.department}</span> : null}</>
                                 : tr("⚠ ทะเบียนพนักงานยังไม่ระบุส่วนงาน — ไปกรอกที่ฐานพนักงานก่อน")}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.5 }}>
@@ -481,14 +482,14 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                       {sum.all
                         ? tr("✅ role นี้เข้าได้ทุกหน้า")
                         : sum.total === 0
-                          ? tr("⚠️ role นี้ยังไม่ถูกเปิดสิทธิ์หน้าไหนเลย — ไปเปิดที่เมนู 🔐 จัดการสิทธิ์")
-                          : <>{tr('เข้าได้')} <b>{sum.total} {tr('หน้า')}</b> {tr('ในหมวด:')} {sum.groups.join(' · ')} {tr('— ปรับรายหน้าได้ที่เมนู 🔐 จัดการสิทธิ์')}</>}
+                          ? tr("⚠️ role นี้ยังไม่ถูกเปิดสิทธิ์หน้าไหนเลย — ไปเปิดที่เมนู จัดการสิทธิ์")
+                          : <>{tr('เข้าได้')} <b>{sum.total} {tr('หน้า')}</b> {tr('ในหมวด:')} {sum.groups.join(' · ')} {tr('— ปรับรายหน้าได้ที่เมนู จัดการสิทธิ์')}</>}
                     </div>
                   );
                 })()}
                 {/* 13/11: ใบผ่านข้ามหน่วยเป็นของ "บัญชี" ไม่ใช่ของ role — ดูช่อง 🌐 ใต้ Cost Center */}
                 <div style={{ fontSize: 11, marginTop: 4, lineHeight: 1.5, color: 'var(--muted)' }}>
-                  🔒 role {tr("นี้แก้ได้เฉพาะหน่วยที่บัญชีดูแล (ช่อง ④ ข้างล่าง) — ของหน่วยอื่นดูได้ แต่แก้ไม่ได้ · ยกเว้นติ๊กใบผ่าน")} 🌐
+                  <Icon glyph="🔒" size="1em" /> role {tr("นี้แก้ได้เฉพาะหน่วยที่บัญชีดูแล (ช่อง ④ ข้างล่าง) — ของหน่วยอื่นดูได้ แต่แก้ไม่ได้ · ยกเว้นติ๊กใบผ่าน")} <Icon glyph="🌐" size="1em" />
                 </div>
               </div>
 
@@ -532,7 +533,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                                 cursor: 'pointer', background: on ? `${tint(col, 'dim')}` : 'var(--bg2)',
                                 border: `1px solid ${on ? col : 'var(--border2)'}`,
                                 color: on ? col : 'var(--text2)' }}>
-                              {m.icon} {tr(m.label)}
+                              <Icon glyph={m.icon} size="1em" /> {tr(m.label)}
                               {d === suggested && <span style={{ fontSize: 11, opacity: 0.75 }}> {tr('· แนะนำ')}</span>}
                             </button>
                           );
@@ -575,7 +576,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                 </label>
                 <div style={{ fontSize: 11.5, lineHeight: 1.7, padding: '7px 10px', borderRadius: 'var(--r-md)',
                   background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>
-                  👁️ <b>{tr('เห็นข้อมูลของ:')}</b>{' '}
+                  <Icon glyph="👁️" size="1em" /> <b>{tr('เห็นข้อมูลของ:')}</b>{' '}
                   {effSections.length
                     ? effSections.map(sec => (
                         <span key={sec} style={{ display: 'inline-block', margin: '1px 4px 1px 0', padding: '1px 8px', borderRadius: 'var(--r-md)',
@@ -590,9 +591,9 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                         </span>))
                     : <b>{tr('ทุกส่วนงาน')}</b>}
                   <span style={{ color: 'var(--muted)' }}>
-                    {' '}· ✏️ <b>{tr('แก้ได้:')}</b> {form.respCcs.length
+                    {' '}· <Icon glyph="✏️" size="1em" /> <b>{tr('แก้ได้:')}</b> {form.respCcs.length
                       ? <>{tr('เฉพาะ')} {form.respCcs.length} {tr('หน่วยที่ติ๊ก (ตามลำดับชั้น)')}</>
-                      : <>{tr('เฉพาะ 🏠 ส่วนงานที่สังกัด')}{homeSectionForSave() ? <> ({homeSectionForSave()})</> : <> — <b style={{ color: 'var(--amber)' }}>{tr('ยังไม่มี → แก้ข้อมูลไม่ได้เลย')}</b></>}</>}
+                      : <>{tr('เฉพาะ ส่วนงานที่สังกัด')}{homeSectionForSave() ? <> ({homeSectionForSave()})</> : <> — <b style={{ color: 'var(--amber)' }}>{tr('ยังไม่มี → แก้ข้อมูลไม่ได้เลย')}</b></>}</>}
                   </span>
                   {legacyUnmapped.length > 0 && (
                     <div style={{ color: 'var(--muted)', marginTop: 3 }}>
@@ -670,7 +671,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                                 border: `1px ${r.orphan ? 'dashed' : 'solid'} ${on ? 'var(--green-line)' : 'var(--border2)'}` }}>
                               <input type="checkbox" checked={on} onChange={() => toggleCc(r.cc)} style={{ margin: 0, width: 'auto' }} />
                               <span style={{ fontWeight: 700, color: on ? 'var(--green)' : 'var(--text2)' }}>
-                                {meta?.icon || '•'} {r.name}
+                                <Icon glyph={meta?.icon || '•'} size="1em" /> {r.name}
                               </span>
                               <code style={{ fontSize: 11, color: 'var(--muted)' }}>{r.cc}</code>
                               <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(meta?.short) || r.kind}</span>
@@ -709,7 +710,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                     background: form.allUnits ? 'var(--amber-dim)' : 'var(--bg3)', border: `1px solid ${form.allUnits ? 'var(--amber-line)' : 'var(--border2)'}` }}>
                     <input type="checkbox" checked={!!form.allUnits} onChange={e => setF('allUnits', e.target.checked)} style={{ margin: '3px 0 0', width: 'auto' }} />
                     <div style={{ fontSize: 12, lineHeight: 1.55 }}>
-                      <b style={{ color: form.allUnits ? 'var(--amber)' : 'var(--text)' }}>🌐 {tr("ใบผ่านข้ามหน่วย — แก้ข้อมูลได้ทั้งโรงงาน")}</b>
+                      <b style={{ color: form.allUnits ? 'var(--amber)' : 'var(--text)' }}><Icon glyph="🌐" size="1em" /> {tr("ใบผ่านข้ามหน่วย — แก้ข้อมูลได้ทั้งโรงงาน")}</b>
                       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
                         {tr("ให้เฉพาะคนที่งานเป็นงานทั้งโรงงานจริง (คลัง/จัดส่ง · วางแผน · วิศวกรรม) · ไม่ติ๊ก = แก้ได้ตาม Cost Center ที่ติ๊ก / ส่วนงานที่สังกัด")}
                         · <b>role {tr("ไม่ได้ให้สิทธิ์นี้อีกแล้ว")}</b> (manager ≠ {tr("แก้ข้ามแผนก) · ค่าที่ติ๊กข้างบนยังเก็บไว้ เผื่อถอดใบผ่านทีหลัง")}
@@ -760,7 +761,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                           <input type="checkbox" checked={checked}
                             onChange={() => setF('mtnTeams', checked ? form.mtnTeams.filter(x => teamKeyOf(x) !== t) : [...form.mtnTeams, t])}
                             style={{ margin: 0 }} />
-                          {team.icon ? `${team.icon} ` : ''}{deptNameOf(t)}
+                          {team.icon ? `` : ''}{deptNameOf(t)}
                         </label>
                       );
                     })}
@@ -770,7 +771,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                     {/* ช่องนี้เป็น "ครึ่งหนึ่ง" ของการตั้งช่างฝ่ายผลิต — ต้องบอกอีกครึ่งไว้ตรงนี้ด้วย
                         ไม่งั้น admin ติ๊กทีมแล้วงงว่าทำไมเขายังกดรับงานไม่ได้ (ข้อความอีกชุดอยู่ในใบซ่อม ซึ่ง admin ไม่ได้เปิด) */}
                     <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--border)' }}>
-                      🔧 <b style={{ color: 'var(--text2)' }}>{tr('ช่างของฝ่ายผลิต')}</b> — {tr("ไม่มี role เฉพาะ ใช้ role ตามขอบเขตที่ดูแล (ระดับไลน์ / ระดับส่วน) แล้วติ๊กทีมที่นี่ · ให้เขา")}<b>{tr('รับงาน-ซ่อม-ตรวจ (ขั้น 2-4) ของใบทีมตัวเอง')}</b>{tr('ได้ ต้องเปิดคีย์')} <code>mtn_repair:service_own_team</code> {tr('ให้ role นั้นที่')} <b>/permissions</b> {tr("ด้วย")}
+                      <Icon glyph="🔧" size="1em" /> <b style={{ color: 'var(--text2)' }}>{tr('ช่างของฝ่ายผลิต')}</b> — {tr("ไม่มี role เฉพาะ ใช้ role ตามขอบเขตที่ดูแล (ระดับไลน์ / ระดับส่วน) แล้วติ๊กทีมที่นี่ · ให้เขา")}<b>{tr('รับงาน-ซ่อม-ตรวจ (ขั้น 2-4) ของใบทีมตัวเอง')}</b>{tr('ได้ ต้องเปิดคีย์')} <code>mtn_repair:service_own_team</code> {tr('ให้ role นั้นที่')} <b>/permissions</b> {tr("ด้วย")}
                       <b> {tr('(ต้องครบทั้ง 2 อย่าง)')}</b>
                     </div>
                   </div>
@@ -789,7 +790,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                     lead={<>{tr('ให้สิทธิ์')} <b>{tr('แก้ข้อมูล master/ตั้งค่า/อนุมัติ')}</b> {tr("เฉพาะหน่วยงานของตัวเอง · ไม่ติ๊ก = ใช้งานได้อย่างเดียว")}</>}>
                     {tr("ครอบเฉพาะหน้าที่ role นี้เข้าถึงได้อยู่แล้ว")} — <b>{tr('ไม่ใช่ admin ระบบ')}</b>
                     ({tr("ไม่ได้จัดการสิทธิ์ / ผังองค์กร / เพิ่ม user ทั้งระบบ")})
-                    <br />{tr("ปรับว่า \"แอดมินหน่วยงานทำอะไรได้\" ที่หน้าจัดการสิทธิ์ คอลัมน์")} 🛡️
+                    <br />{tr("ปรับว่า \"แอดมินหน่วยงานทำอะไรได้\" ที่หน้าจัดการสิทธิ์ คอลัมน์")} <Icon glyph="🛡️" size="1em" />
                   </InfoMore>
                 </div>
               )}
@@ -843,7 +844,7 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                       </select>
                       <button type="button" disabled={!reassignTo || loading} onClick={() => handleDelete(reassignTo)}
                         style={{ padding: '8px 12px', background: reassignTo ? 'var(--red-dim)' : 'var(--bg3)', color: reassignTo ? 'var(--red)' : 'var(--muted)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 12, cursor: reassignTo && !loading ? 'pointer' : 'default' }}>
-                        {tr('🔀 โอนประวัติแล้วลบ')}
+                        {<><Icon glyph="🔀" size="1em" /> {tr('โอนประวัติแล้วลบ')}</>}
                       </button>
                     </div>
                   </div>
