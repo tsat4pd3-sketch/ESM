@@ -62,6 +62,9 @@ test('platform: DR ส่ง JWT ผู้ใช้ (accessToken) เฉพา�
   assert.match(s, /const drGroupAuth = DR_USER_TOKEN\s*\?\s*\{ accessToken:[\s\S]*?\}\s*:\s*\{\}/);
   assert.equal((s.match(/accessToken/g) || []).length, 1 + (s.match(/\/\*[\s\S]*?\*\//g) || []).join('').split('accessToken').length - 1,
     'accessToken ใน supabaseClient.js ต้องมีที่ drGroupAuth ที่เดียว');
+  // Realtime ของ DR ต้องตาม token ของ Main (รีวิว Codex 19/12) — ลงทะเบียนเฉพาะตอนเปิด · ส่ง token ตรงๆ ไม่เรียก getSession ใน callback
+  assert.match(s, /if \(DR_USER_TOKEN\) \{\s*supabase\.auth\.onAuthStateChange\(\(_event, session\) => \{\s*supabaseDR\.realtime\.setAuth\(session\?\.access_token \|\| supabaseDrKey\)/);
+  assert.equal((s.match(/onAuthStateChange/g) || []).length, 1, 'onAuthStateChange ใน supabaseClient.js ต้องมีที่เดียว (ในกิ่ง DR_USER_TOKEN)');
 });
 
 test('platform: /notification-config บนกรุ๊ปไม่วาด/ไม่เรียกส่วน Telegram (11/12 · ฐาน INET ถอด set_bot_token แล้ว — 20261210f)', () => {
