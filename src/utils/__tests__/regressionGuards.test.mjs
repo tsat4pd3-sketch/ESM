@@ -14728,3 +14728,40 @@ test('↩️ toast-undo-shared — toast.undo ของกลาง + ทุก�
   assert.match(km, /toast\.undo\(/, '\n❌ ต้นแบบหมายเหตุ KPI ต้องใช้ toast.undo\n');
   assert.doesNotMatch(km, /askConfirm\(`\$\{tr\("ลบหมายเหตุนี้"\)\}/, '\n❌ กล่องถามก่อนลบหมายเหตุกลับมา — ใช้เลิกทำแทน\n');
 });
+
+/* ═══ ↕️ reorder-buttons-shared — ปุ่มเลื่อนลำดับ ↑↓ ใช้ <ReorderButtons> (2026-12-17 · UI-CONVENTIONS §6.62) ═══
+   ALLOW = ไฟล์ที่ยังวาดเอง (รอกวาด — ลดได้ ห้ามเพิ่ม) + ไฟล์ที่ลูกศรไม่ใช่การเลื่อนลำดับ */
+test('↕️ reorder-buttons-shared — ห้ามวาดปุ่ม ▲▼/↑↓ เองในไฟล์ใหม่ + ต้นแบบ RoutingPanel ใช้ของกลาง', () => {
+  const ALLOW = new Map([
+    ['src/components/ObeyaKpiBoard.jsx', 'ไม่ใช่เลื่อนลำดับ — ปุ่ม ↑ กลับขึ้นขอบเขตแม่'],
+    ['src/pages/FactoryMap.jsx', 'ไม่ใช่เลื่อนลำดับ — ก้ม/เงยมุมกล้อง 3D'],
+    ['src/pages/Transport.jsx', 'รอกวาด — ไฟล์ถูกจองโดยงานระบบกรุ๊ป (17/12) · ตัวสุดท้าย'],
+  ]);
+  const RE = />\s*(?:\{['"])?[▲▼↑↓](?:['"]\})?\s*<\/(?:button|BusyButton)>/;
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (rel.includes('__tests__') || ALLOW.has(rel)) continue;
+    if (RE.test(readFileSync(f, 'utf8'))) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ ปุ่มเลื่อนลำดับวาดเอง — ใช้ <ReorderButtons index total onMove label> (src/components/ReorderButtons.jsx · UI §6.62):\n  ${bad.join('\n  ')}\n`);
+  const rb = readFileSync(join(ROOT, 'src/components/ReorderButtons.jsx'), 'utf8');
+  assert.match(rb, /useBusyAction\(/, '\n❌ ReorderButtons ต้องกันกดซ้ำด้วย useBusyAction (สลับลำดับ 2 รอบพร้อมกัน = เลขลำดับชน)\n');
+  assert.match(rb, /type="button"/, '\n❌ ปุ่มเลื่อนต้อง type="button"\n');
+  assert.match(rb, /aria-label=/, '\n❌ ปุ่มเลื่อนต้องมี aria-label บอกว่าเลื่อนอะไรขึ้น/ลง\n');
+  const rp = readFileSync(join(ROOT, 'src/components/RoutingPanel.jsx'), 'utf8');
+  assert.match(rp, /<ReorderButtons index=\{i\}/, '\n❌ เส้นทางผลิตต้องใช้ ReorderButtons\n');
+  assert.match(rp, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ เส้นทางผลิตต้องล็อกทั้งตาราง (useBusyAction(move) + disabled={moving})\n');
+});
+
+/* ═══ ↕️ reorder-lock-db-lists — ลิสต์ที่สลับลำดับลง DB ต้องล็อกทั้งลิสต์ (2026-12-17 · UI-CONVENTIONS §6.62 ข้อ 3 · กวาด 7 ไฟล์) ═══ */
+test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิล/คิวล็อต heijunka ล็อกทั้งลิสต์ระหว่างสลับ', () => {
+  const ft = readFileSync(join(ROOT, 'src/pages/esmOverview/FactoryTour.jsx'), 'utf8');
+  assert.match(ft, /const \[runMove, moving\] = useBusyAction\(move\)/, '\n❌ FactoryTour: move ต้องห่อ useBusyAction\n');
+  assert.match(ft, /onMove=\{\(d\) => runMove\(p, d\)\} disabled=\{busy \|\| moving\}/, '\n❌ FactoryTour: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
+  const op = readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8');
+  assert.match(op, /const \[runMove, moving\] = useBusyAction\(move\)/, '\n❌ หัวข้อสกิล: move ต้องห่อ useBusyAction\n');
+  assert.match(op, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ หัวข้อสกิล: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
+  const pb = readFileSync(join(ROOT, 'src/pages/heijunkaKanban/PullBoard.jsx'), 'utf8');
+  assert.match(pb, /<ReorderButtons[^]*?disabled=\{!!busy\}/, '\n❌ คิวล็อต: reorderLot เขียน seq ทั้งคิว ⇒ ต้องล็อกทั้งบอร์ด disabled={!!busy}\n');
+});

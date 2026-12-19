@@ -138,7 +138,8 @@ const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPAB
 // จากหน้าเว็บมาวาง ได้ตัว • (U+2022) มาทั้งพวง แล้ว fetch โยน "not a valid ByteString" ที่อ่านไม่ออก
 const clean = (s: string) => s.replace(/[^\x20-\x7E]/g, '').trim();
 const DR_URL = clean(Deno.env.get('DR_URL') || '').replace(/\/$/, '');
-const DR_KEY = clean(Deno.env.get('DR_ANON_KEY') || '');
+// 🔐 2026-12-17 แผนปิด anon บน DR: ตั้ง secret DR_SERVICE_ROLE_KEY แล้วใช้ตัวนั้นก่อน · ไม่ตั้ง = ใช้ DR_ANON_KEY ตามเดิม
+const DR_KEY = clean(Deno.env.get('DR_SERVICE_ROLE_KEY') || Deno.env.get('DR_ANON_KEY') || '');
 
 /* วันงานไทย (ตัด 08:00) — กฎเดียวกับ getWorkDate ทั้งระบบ ห้ามใช้ toISOString ตรงๆ */
 function bangkok(d: Date) { return new Date(d.getTime() + 7 * 3600_000); }

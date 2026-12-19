@@ -47,7 +47,8 @@ INET copy ไว้แล้วที่ `192.168.200.1`: Main → `thai_summit_
 - 🔢 **ลำดับจริงที่ทำผ่านเว็บ:** ขั้น 4 (Secret esm-stack) → ขั้น 3 (db-setup roles) → ขั้น 5 → ขั้น 6 · ถ้า VIP ไม่ใช่ `192.168.200.1` ให้แก้ `DB_HOST` ใน ConfigMap `esm-stack-config` ให้ตรง
 - ⏰ **cron ไม่ได้ติดมากับฐาน** (schema `cron` ไม่ได้ copy) และงานบน cloud เขียน URL `*.supabase.co` ตายตัว (Main 15 งาน · DR 11 งาน · 7 งานของ DR ยิง `net.http_post`)
   🔴 **ห้ามลอกงาน cron จาก cloud มาตรงๆ** = INET ยิงฟังก์ชันของระบบจริง → แจ้งเตือนซ้ำ · ต้องเขียนใหม่ชี้ `esm-functions`/`esm-dr-functions` ·
-  pg_net มีแค่ `thai_summit_esm` พอ: งานยิง HTTP ของ DR รันจากฐาน Main ได้ · งาน SQL ล้วนของ DR ใช้ `cron.schedule_in_database`
+  ✅ 17/12 ตรวจของจริง: **pg_cron อยู่ฐาน `postgres` · pg_net อยู่ `thai_summit_esm`** · INET ตั้งงาน SQL ล้วน 15 ตัวไว้เองแล้ว ·
+  Job 10 (`10_cron_inet.sql` รันที่ฐาน postgres) เติมแค่งาน HTTP 14 ตัว ด้วย `cron.schedule_in_database` ให้ไปรันใน thai_summit_esm
 - 📦 **Job ย้ายไฟล์** `openshift/storage-job/`: ต้นทางอ่านอย่างเดียว (ตัวยิงยอมแค่ list/download) · ไม่ทับไฟล์ปลายทาง · ชื่อซ้ำขนาดต่าง = รายงานให้คนตัดสิน ·
   แก้ `copy-storage.mjs` แล้วต้อง `node selftest.mjs` + `node gen.mjs` ใหม่ (ConfigMap = สำเนา)
 

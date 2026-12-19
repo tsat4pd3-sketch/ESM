@@ -83,9 +83,12 @@ const SECTIONS = (new URLSearchParams(location.search).get('sections') || '').sp
    🔴 เลือก **2** โดยเจตนา = ไลน์**ลูก** ของไลน์ 1 และมีหลานคือไลน์ 4 (`PARENT_OF = {2:1, 3:1, 4:2}`)
       ⇒ กิ่ง "ไลน์ลูกตกทอดจากไลน์แม่" + "ไล่ขึ้นหา ancestor" + "ครอบครัวไลน์" ถูกรันจริง
       ตั้งเป็นไลน์แม่ (1) จะไม่เคยเดินสายตกทอดขึ้นเลย */
+/* ?allunits=1 — ใบผ่านข้ามหน่วย (`profiles.all_units` · 17/12) · ไม่ใส่ = เหมือนเดิมทุกหน้า
+   ใช้เปิดจอที่กรองด้วย writeUnits/allUnits (เช่น /display-rotation ⇒ เดิมเห็น 0 จอเสมอใน harness) */
+const ALL_UNITS = new URLSearchParams(location.search).get('allunits') === '1';
 const CTX = { role:ROLE, lineId:2, team:'A', section:SECTIONS[0] || 'PD1', sections:SECTIONS, fullName:'ทดสอบ ระบบ',
   userId:'x', email:'a@b.c', position:'หัวหน้าส่วน', signatureUrl:null, avatarUrl:null,
-  mtnTeams:[], isDeptAdmin:false, sidebarOpen:false }
+  mtnTeams:[], isDeptAdmin:false, sidebarOpen:false, ...(ALL_UNITS ? { allUnits: true } : {}) }
 
 /* ?p=__sidebar — วัด sidebar แบบ D (rail + แผงลอย) นอกแอปจริง · role=admin เพื่อให้เห็นเมนูครบ
    จำลอง marginLeft แบบเดียวกับ ProtectedLayout เพื่อวัดว่าเนื้อหาถูกบีบเมื่อไหร่ */

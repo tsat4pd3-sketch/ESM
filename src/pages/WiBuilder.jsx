@@ -25,6 +25,8 @@ import { printWi } from '../lib/wiPrint';
 import tsLogo from '../assets/TS logo.png';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import ReorderButtons from '../components/ReorderButtons';
+import { DeleteButton } from '../components/IconButton';
 
 /* ══ 📘 WI การใช้โปรแกรม (`/wi-builder` · 2026-12-01 · คำสั่ง user) ═══════════════════════════════════════
    ต้นแบบ = ใบ WORK INSTRUCTION "ขั้นตอนการบันทึก Check PM เครื่องจักรผ่าน Application ESM" (Hydroform)
@@ -113,11 +115,11 @@ function StepEditor({ s, no, total, ro, uploading, onChange, onMove, onDelete, o
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <StepNo n={no} />
         <input style={{ ...inp, fontWeight: 700 }} value={s.head} disabled={ro} placeholder={tr('หัวข้อขั้นตอน (ข้อความในกล่องภาพ)')} onChange={e => set({ head: e.target.value })} />
-        {!ro && <>
-          <button type="button" style={btn} disabled={no === 1} onClick={() => onMove(-1)} title={tr("เลื่อนขึ้น")}>▲</button>
-          <button type="button" style={btn} disabled={no === total} onClick={() => onMove(1)} title={tr("เลื่อนลง")}>▼</button>
-          <button type="button" style={{ ...btn, color: 'var(--red)' }} onClick={onDelete} title={tr("ลบขั้นตอน")}>✕</button>
-        </>}
+        {/* ↕️ ของกลาง (UI §6.62) — แก้ในร่างเอกสาร (กดบันทึกทีหลัง) ⇒ ไม่ต้องล็อก */}
+        {!ro && <span className="row-actions">
+          <ReorderButtons index={no - 1} total={total} label={s.head || `${tr('ขั้นตอน')} ${no}`} onMove={onMove} />
+          <DeleteButton onClick={onDelete} title={tr("ลบขั้นตอน")} />
+        </span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 300px) 1fr', gap: 14, alignItems: 'start' }}>
         <div>

@@ -55,6 +55,9 @@ spec:
           env:
             - { name: HOME, value: /tmp }
             - { name: VAPID_FORCE, value: "" }
+            # 17/12: ทับ PGPORT ของ Secret (5000 = PgBouncer — ไม่รับ startup param `options` ⇒ PGOPTIONS ส่งกุญแจไม่ถึง)
+            #        5002 = เครื่องหลักตรง (ทางเดียวกับ auth/storage/realtime · DB_PORT_DIRECT)
+            - { name: PGPORT, value: "5002" }
           command:
             - bash
             - -c

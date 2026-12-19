@@ -44,6 +44,7 @@ import { SPAN_OPTIONS, HEIGHT_OPTIONS, GRID_COLS, cardSpan, cardH, chartHOf, wit
   addPage, renamePage, removePage, onPage, reorderWithin, insertInPage, filterParamsOf, hasFilterParams, paramsPatch, sameParams, addBookmark, removeBookmark,
   setDefaults, paramsText, DASH_THEMES, themeVars, mobileOrdered, mobileCards, mobileMove, mobileToggleHidden, shareUsersOf, copyOf } from '../utils/wfDashLayout';
 import Icon from './Icon';
+import ReorderButtons from './ReorderButtons';
 import PersonSelect from './PersonSelect';
 import { compressLogoImage } from '../utils/layoutImage';
 import { acceptImageFile } from '../utils/acceptImageFile';
@@ -1062,8 +1063,7 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
               {mobileList.map((c, i) => (
                 <div key={c.id} style={{ minWidth: 0, opacity: hiddenM.has(c.id) ? 0.45 : 1 }}>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4, fontSize: 12 }}>
-                    <button type="button" className="tbtn" style={chip} disabled={i === 0} onClick={() => setSettings(s => ({ ...s, mobile: mobileMove(normSettings(s).mobile, cards, i, i - 1) }))} aria-label={tr('เลื่อนขึ้น')}>↑</button>
-                    <button type="button" className="tbtn" style={chip} disabled={i === mobileList.length - 1} onClick={() => setSettings(s => ({ ...s, mobile: mobileMove(normSettings(s).mobile, cards, i, i + 1) }))} aria-label={tr('เลื่อนลง')}>↓</button>
+                    <ReorderButtons index={i} total={mobileList.length} label={c.title || tr('การ์ด')} onMove={(d) => setSettings(s => ({ ...s, mobile: mobileMove(normSettings(s).mobile, cards, i, i + d) }))} />
                     <label style={{ display: 'flex', gap: 5, alignItems: 'center', marginLeft: 'auto' }}>
                       <input type="checkbox" checked={hiddenM.has(c.id)} onChange={() => setSettings(s => ({ ...s, mobile: mobileToggleHidden(normSettings(s).mobile, c.id) }))} />{tr('ซ่อนบนมือถือ')}
                     </label>
