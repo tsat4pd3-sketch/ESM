@@ -104,3 +104,83 @@
   --text2:  #b5c6dc;
   --muted:  #8b9db8;
 }
+
+/* ══ 📐 UI STD ขั้น 2 — ชั้นโครงสร้างสไตล์ Core ทั้ง 96 หน้า (2026-12-20) ═════════════════════
+   ครอบคลุมทุกตาราง · การ์ด · แถบเมนูซ้าย · แถบกรอง · Modal ในไฟล์เดียว (Chromium 94 TV-safe)
+   ห้ามใช้ color-mix() / :has() / @container / dvh / svh / CSS nesting
+   ══════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. การ์ดมาตรฐาน Core (rounded-xl · ขอบบางสะอาดบนพื้น #f3f5f3) ── */
+.card {
+  border-radius: 12px;
+  border-color: var(--border);
+  background: var(--card);
+}
+
+/* ── 2. ตารางมาตรฐาน Core ทั้งระบบ (หัวทึบ --core-head · เส้นคอลัมน์ --core-grid · hover --core-pick) ── */
+.card table,
+.table-sticky table {
+  border-collapse: collapse;
+}
+
+.card table thead th,
+.table-sticky table thead th {
+  background: var(--core-head);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 12px;
+  border-bottom: none;
+  box-shadow: inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line);
+}
+
+.card table thead th:last-child,
+.table-sticky table thead th:last-child {
+  box-shadow: inset 0 -1px 0 var(--core-head-line);
+}
+
+.card table tbody td,
+.table-sticky table tbody td {
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset -1px 0 0 var(--core-grid);
+  font-variant-numeric: tabular-nums;
+}
+
+.card table tbody td:last-child,
+.table-sticky table tbody td:last-child {
+  box-shadow: none;
+}
+
+.card table tbody tr:hover td,
+.table-sticky table tbody tr:hover td {
+  background: var(--core-pick);
+}
+
+.table-sticky {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ── 3. เมนูย่อยด้านซ้ายสไตล์ Core (เส้นเขียวซ้าย + พื้น --core-pick เมื่อเลือก) ── */
+.nav-link.active {
+  background: var(--core-pick);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* ── 4. แถบกรอง 1 แถว + รองรับมือถือ/แท็บเล็ต ── */
+.filter-bar {
+  border-radius: 10px;
+}
+
+/* ── 5. Modal มาตรฐาน 35rem + Bottom Sheet บนมือถือ ≤640px ── */
+.modal {
+  border-radius: 14px;
+  border: 1px solid var(--border2);
+}
+
+@media (max-width: 640px) {
+  .modal {
+    border-radius: 16px 16px 0 0;
+    max-width: 100vw;
+  }
+}
