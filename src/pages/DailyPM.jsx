@@ -37,6 +37,9 @@ import { buildStationIndex, groupLineUnits } from '../utils/amStations'   // �
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 
+const PM_TOKEN = { red: 'var(--red)', orange: 'var(--amber)', pending: 'var(--blue)', idle: 'var(--muted)', green: 'var(--green)', none: 'var(--muted)' }
+const pmTone = (k) => PM_TOKEN[k] || 'var(--muted)'
+
 /* 🔧 B3 (02/11) — สถานะการติดตามใบซ่อมของผลตรวจ NG หนึ่งใบ · ป้าย MO = moStatusLabel() เท่านั้น */
 function AmMoChip({ follow }) {
   const st = follow?.state
@@ -315,9 +318,10 @@ export default function DailyPM() {
               const n = dashboard.filter(r => r.status === k).length
               if (!n) return null
               const meta = DAILY_PM_STATUS_META[k]
+              const col = pmTone(k)
               return (
                 <span key={k} className={k === 'red' ? 'dt-alarm-banner' : undefined}
-                  style={{ fontSize: 12, fontWeight: 800, padding: '4px 12px', borderRadius: 'var(--r-pill)', background: `${tint(meta.color, 'dim')}`, color: meta.color, border: `1px solid ${tint(meta.color, 'line')}` }}>
+                  style={{ fontSize: 12, fontWeight: 800, padding: '4px 12px', borderRadius: 'var(--r-pill)', background: `${tint(col, 'dim')}`, color: col, border: `1px solid ${tint(col, 'line')}` }}>
                   {tr(meta.label)}: {n} {tr("ไลน์")}
                 </span>
               )
@@ -332,16 +336,17 @@ export default function DailyPM() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: 14 }}>
             {dashboard.map(row => {
               const meta = DAILY_PM_STATUS_META[row.status] ?? DAILY_PM_STATUS_META.none
+              const col = pmTone(row.status)
               // นาฬิกาของ window ตรวจ: pending = เหลืออีกกี่นาที / orange = เกินมาแล้วกี่นาที
               const dueMs = row.firstOrderAt ? new Date(row.firstOrderAt).getTime() + DAILY_PM_WINDOW_MIN * 60000 : null
               const dueDiffMin = dueMs != null ? Math.round((dueMs - now.getTime()) / 60000) : null
               return (
                 <div key={row.line_name}
                   className={row.status === 'red' ? 'person-alarm-red' : row.status === 'orange' ? 'person-alarm-amber' : undefined}
-                  style={{ background: 'var(--card-surf)', border: `1px solid ${tint(meta.color, 'line')}`, borderLeft: `4px solid ${meta.color}`, borderRadius: 'var(--r-lg)', padding: 16 }}>
+                  style={{ background: 'var(--card-surf)', border: `1px solid ${tint(col, 'line')}`, borderLeft: `4px solid ${col}`, borderRadius: 'var(--r-lg)', padding: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{row.line_name === '—' ? tr('⚠ ยังไม่ระบุไลน์') : row.line_name}</div>
-                    <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: `${tint(meta.color, 'dim')}`, color: meta.color, border: `1px solid ${tint(meta.color, 'line')}` }}
+                    <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: `${tint(col, 'dim')}`, color: col, border: `1px solid ${tint(col, 'line')}` }}
                       title={row.status === 'idle'
                         ? (row.hasSession === true ? tr("เปิดกะแล้ว แต่ยังไม่มีใบผลิตเปิด — นาฬิกาตรวจเริ่มนับตอนเปิดใบผลิตใบแรก")
                           : row.hasSession === false ? tr("ยังไม่มีการเปิดกะของไลน์นี้ (นับไลน์ลูกด้วยแล้ว) ในกะปัจจุบัน")
@@ -360,10 +365,10 @@ export default function DailyPM() {
                     </span>
                   </div>
                   <div style={{ marginTop: 10, fontSize: 13, color: 'var(--text2)' }}>
-                    {tr("ตรวจแล้ว")} <b style={{ color: meta.color }}>{row.checked}/{row.total}</b> {tr("เครื่อง")}
+                    {tr("ตรวจแล้ว")} <b style={{ color: col }}>{row.checked}/{row.total}</b> {tr("เครื่อง")}
                     {/* 🧩 ไลน์ที่มีสถานี = นับเป็นชุดด้วย (สถานี = 1 ชุด · ครบเมื่อทุกตัวในสถานีตรวจแล้ว · 23/11) */}
                     {(() => { const u = unitsOf(row); return u.stationN > 0 ? (
-                      <span style={{ marginLeft: 6 }}>· {tr('ครบ')} <b style={{ color: meta.color }}>{u.doneN}/{u.total}</b> {tr('ชุด')} <span style={{ color: 'var(--muted)' }}>({tr('มีสถานี')} {u.stationN})</span></span>
+                      <span style={{ marginLeft: 6 }}>· {tr('ครบ')} <b style={{ color: col }}>{u.doneN}/{u.total}</b> {tr('ชุด')} <span style={{ color: 'var(--muted)' }}>({tr('มีสถานี')} {u.stationN})</span></span>
                     ) : null })()}
                     {/* ⚙️ B1 — ตัวหาร = เครื่องที่มีใบผลิตสแกนกะนี้ ไม่ใช่ทุกเครื่องในทะเบียน ⇒ ต้องบอกว่าลงทะเบียนไว้กี่เครื่อง */}
                     {(row.amMode === 'machine' || row.amMode === 'mixed') && row.registeredN !== row.total && (
@@ -379,7 +384,7 @@ export default function DailyPM() {
                     <div style={{ marginTop: 4, fontSize: 11, color: 'var(--amber)' }}>{amModeNote(row)}</div>
                   )}
                   {row.status === 'pending' && dueDiffMin != null && (
-                    <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: dueDiffMin <= 15 ? '#f59a3f' : 'var(--muted)' }}>
+                    <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: dueDiffMin <= 15 ? 'var(--amber)' : 'var(--muted)' }}>
                       ⏳ {tr("ครบกำหนด")} {fmtTime(new Date(dueMs))} {tr('— เหลืออีก')} {fmtDur(Math.max(0, dueDiffMin))}
                     </div>
                   )}
@@ -451,7 +456,7 @@ export default function DailyPM() {
                     // ไปหน้าบันทึกผลตรวจ AM ของตัวเอง (19/11) — ล็อกเฉพาะทีม AM ไม่ปนกับทีมช่าง
                     <Link to={`/daily-checker?tab=amcheck&line=${encodeURIComponent(row.line_name)}`} style={{
                       display: 'inline-block', marginTop: 10, fontSize: 12, fontWeight: 700, textDecoration: 'none',
-                      padding: '6px 12px', borderRadius: 8, background: `${tint(meta.color, 'dim')}`, color: meta.color, border: `1px solid ${tint(meta.color, 'line')}`,
+                      padding: '6px 12px', borderRadius: 8, background: `${tint(col, 'dim')}`, color: col, border: `1px solid ${tint(col, 'line')}`,
                     }}>
                       📋 {tr("ไปตรวจเครื่องของไลน์นี้")} →
                     </Link>
