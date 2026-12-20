@@ -47,7 +47,7 @@ primeBreakRuleIndex();
 import useIsMobile from './utils/useIsMobile';
 import ScrollHint from './components/ScrollHint';
 import MobileNavBar from './components/MobileNavBar';
-import TopHeader, { TOP_SEARCH_ID } from './components/TopHeader';   // 🧭 20/12 ต้นแบบแถบบน Core (เปิดด้วย ?shell=core เท่านั้น)
+import TopHeader, { TOP_SEARCH_ID } from './components/TopHeader';   // 🧭 20/12 แถบบน Core (เปิดทั้งระบบ · ถอยเฉพาะเครื่อง ?shell=off)
 import { CORE_SHELL } from './utils/coreShell';
 import MobilePushPrompt from './components/MobilePushPrompt'; // 📲 แถบชวนเปิด push (มือถือเท่านั้น) — 2026-10-20
 import LineRegistryAlert from './components/LineRegistryAlert';

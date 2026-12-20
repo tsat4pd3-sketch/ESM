@@ -61,7 +61,8 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
   };
   const title = navItem ? tr(navItem.label) : '';
   return (
-    <header data-core-topbar="1" style={{ position: 'sticky', top: 0, zIndex: 60, height: '3.35rem', display: 'flex', alignItems: 'center',
+    /* ไม่ sticky (20/12): แถบแท็บ/Tool Bar ของหัวเพจ + ของที่ค้างบนในหน้า ใช้ top:0 อยู่แล้ว — แถบบนค้างทับจะบังของพวกนั้น · Ctrl+K ยังพาไปช่องค้นหาได้เสมอ */
+    <header data-core-topbar="1" style={{ position: 'relative', zIndex: 60, height: '3.35rem', display: 'flex', alignItems: 'center',
       justifyContent: 'space-between', gap: '1rem', padding: '0 4rem 0 1.5rem', background: 'var(--card)', borderBottom: '1px solid var(--border)',
       marginTop: -14, marginBottom: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
