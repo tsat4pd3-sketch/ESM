@@ -79,3 +79,16 @@ test('🧹 set-d: ตารางที่ไม่มีใครใช้ถ�
     'ลบ profiles (policy ที่เรียกฟังก์ชัน) ก่อนลบฟังก์ชัน');
   assert.match(dr, /lock_timeout[\s\S]*drop trigger if exists trg_post_shipment_outflow/, 'trigger บนตารางที่มีคนเขียนตลอดต้องมี lock_timeout');
 });
+
+test('🧹 set-e: คอลัมน์ที่ถอดแล้วห้ามโค้ดกลับมาอ้าง · ตารางใบส่งของต้องมี lock_timeout', async () => {
+  const { readdirSync, statSync } = await import('node:fs');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+  const GONE = ['overdue_notified_at', 'utility_kind', 'mat_group_id', 'checker_sig_url', 'packaging_no', 'packaging_type'];
+  const hits = [];
+  const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (f === '__tests__') continue;
+    if (statSync(p).isDirectory()) walk(p); else if (/\.(jsx?|mjs|ts)$/.test(f)) {
+      const s = readFileSync(p, 'utf8'); for (const c of GONE) if (new RegExp(`(?<![A-Za-z0-9_])${c}(?![A-Za-z0-9_])`).test(s)) hits.push(`${p}: ${c}`); } } };
+  walk(root);
+  assert.deepEqual(hits, [], 'คอลัมน์ถูก drop แล้ว (20261220f_drop_unused_columns_*)');
+  assert.match(mig('20261220f_drop_unused_columns_dr.sql'), /lock_timeout[^;]*;\s*alter table public\.customer_shipping_orders drop column/);
+});
