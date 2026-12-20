@@ -1754,7 +1754,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         <button onClick={() => setMatFilter('')} style={{
           padding: '8px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
           background: matFilter === '' ? 'var(--accent)' : 'var(--bg2)',
-          color: matFilter === '' ? '#08130a' : 'var(--text2)',
+          color: matFilter === '' ? 'var(--accent-ink)' : 'var(--text2)',
           border: `1px solid ${matFilter === '' ? 'var(--accent)' : 'var(--border)'}`,
         }}>{ALL.type}</button>
         {MAT_PREFIXES.map(m => (
@@ -1837,7 +1837,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         {/* 👁 04/11 — /heijunka ดูสัญญาณอย่างเดียว · บอกทางไปจอทำรายการทุกมุมมอง */}
         {!isOps && (
           <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out">{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in">{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
+            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
           </span>
         )}
         {viewMode === 'demand' && (
@@ -2085,7 +2085,7 @@ function ReceiveModal({ round, parts, mode, fmt, saving, onCancel, onSubmit }) {
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
           <button onClick={onCancel} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
           <BusyButton bare onClick={() => onSubmit(actual)} busy={saving}
-            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: mode === 'full' ? '#22c55e' : '#f59e0b', color: '#08130a', cursor: 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: saving ? 0.6 : 1 }}>
+            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: mode === 'full' ? 'var(--green)' : 'var(--amber)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: saving ? 0.6 : 1 }}>
             {mode === 'full' ? tr('ยืนยันรับครบ') : tr('บันทึกรับไม่ครบ')}
           </BusyButton>
         </div>
