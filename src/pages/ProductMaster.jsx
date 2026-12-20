@@ -177,8 +177,6 @@ function RelatedLinks({ matNo, productId }) {
    🔴 เหลือง "…" = Routing/Packaging ที่ **อนาคตต้องบังคับ** (คำสั่ง user 22/09) — เตือน ไม่บล็อก
    กดชิปแล้วเด้งไปแท็บที่ต้องไปเติม (บทเรียน worklist: บอกเฉยๆ ว่าขาด = ไม่มีใครไปเติม) */
 const READY_TOKEN = { ok: 'var(--green)', wait: 'var(--amber)', miss: 'var(--red)', na: 'var(--muted)' };
-const PROC_TOKEN = { welding_assembly: 'var(--amber)', metal_forming: 'var(--blue)' };
-const procToken = (k) => PROC_TOKEN[k] || 'var(--green)';
 const qtyToneToken = (t) => (t === 'good' ? 'var(--green)' : t === 'warn' ? 'var(--amber)' : t === 'bad' ? 'var(--red)' : 'var(--muted)');
 
 function ReadyChips({ ready, onGo, compact }) {
@@ -1023,7 +1021,7 @@ export default function ProductMaster() {
                     {!indented && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
                         <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{item.name}</span>
-                        <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: `${tint(procToken(item.process_type), 'dim')}`, color: procToken(item.process_type) }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: `${tint(procColor(item.process_type, 'var(--green)'), 'dim')}`, color: procColor(item.process_type, 'var(--green)') }}>
                           {procDisplay(item.process_type)}
                         </span>
                         <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: item.posting_mode === 'lot_accumulate' ? 'var(--blue-dim)' : 'var(--blue-dim)', color: item.posting_mode === 'lot_accumulate' ? 'var(--blue)' : 'var(--blue)' }}>
@@ -1160,7 +1158,7 @@ export default function ProductMaster() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
                       <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{partName}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: `${tint(procToken(repItem.process_type), 'dim')}`, color: procToken(repItem.process_type) }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: `${tint(procColor(repItem.process_type, 'var(--green)'), 'dim')}`, color: procColor(repItem.process_type, 'var(--green)') }}>
                         {procDisplay(repItem.process_type)}
                       </span>
                       <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 'var(--r-pill)', background: repItem.posting_mode === 'lot_accumulate' ? 'var(--blue-dim)' : 'var(--blue-dim)', color: repItem.posting_mode === 'lot_accumulate' ? 'var(--blue)' : 'var(--blue)' }}>
