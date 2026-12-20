@@ -6,6 +6,7 @@ import { compressLayoutImage } from '../utils/layoutImage';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { canWriteUnit, writeBlockText } from '../utils/writeScope';   // 🔐 ชั้น ③ ตอนลบไลน์ (13/11)
+import { countLineRefs, lineDeleteBlockText } from '../utils/lineRefs';   // 🔗 ลบไลน์ได้เฉพาะไลน์ที่ไม่มีใครอ้าง (20/12)
 import { invalidateTable } from '../utils/masterInvalidate';
 import { can, canDelete } from '../utils/permissions';
 import { inSectionScope, scopedLines } from '../utils/sectionScope';
@@ -466,12 +467,13 @@ export default function LineSetup({ embedded = false } = {}) {
     if (!wDel.ok) { toast.error(writeBlockText(wDel, { what: `${tr("ไลน์")} ${line.name}`, unit: line.section || '' })); return; }
     const childCount = lines.filter(l => l.parent_line_name === line.name).length;
     const warn = childCount > 0 ? `\n\n${tr("ไลน์นี้เป็นไลน์หลักของ")} ${childCount} ${tr("ไลน์ลูก — ลูกจะถูกเปลี่ยนเป็น standalone อัตโนมัติ")}` : '';
+    /* 🔗 ทุกที่ที่อ้างไลน์ทั้ง 2 ฐาน (`utils/lineRefs.js` · 20/12 · เดิมเช็คแค่ทะเบียน AM รายวันตารางเดียว 08/10)
+       เดิมลบได้ทั้งที่มีข้อมูล ⇒ FK cascade ลบตารางกะ/ช่าง/ปฏิทินตามไปเงียบ + ชื่อไลน์กำพร้า ~70 ตาราง
+       มีใครอ้าง = ห้ามลบ ให้ปลดระวางแทน · นับไม่ครบ = ห้ามลบ (fail-closed) · เช็คก่อนถามยืนยัน (ไม่ถามแล้วค่อยบล็อก) */
+    const refSum = await countLineRefs({ main: supabase, dr: supabaseDR }, line);
+    const refBlock = lineDeleteBlockText(refSum, line.name);
+    if (refBlock) { toast.error(refBlock); return; }
     if (!await askConfirm(`${tr("ลบไลน์")} "${line.name}" ?\n\n${tr("จุดงานและผังไลน์ทั้งหมดในไลน์นี้จะถูกลบด้วย")}${warn}`)) return;
-    /* 🔗 ทะเบียน AM รายวัน (DR · จับคู่ด้วยชื่อไลน์ ไม่มี FK) — มีจุดตรวจ active อยู่ = ห้ามลบ ให้เอาออกที่จอ AM ก่อน
-       (กฎ "ทะเบียนที่จับคู่ด้วยข้อความ นับไม่ครบ = ห้ามลบ" · 08/10 audit: เดิมลบไลน์แล้วทะเบียนค้าง บอร์ด AM สร้างการ์ดให้ไลน์ที่ไม่มีแล้ว) */
-    const { count: amCount, error: amErr } = await supabaseDR.from('pm_daily_line_targets').select('id', { count: 'exact', head: true }).eq('line_name', line.name).eq('is_active', true);
-    if (amErr || amCount == null) { toast.error((tr('ตรวจทะเบียน AM รายวันของไลน์ไม่สำเร็จ — ยังลบไม่ได้ (กันทะเบียนค้าง') + '): ') + (amErr?.message || '')); return; }
-    if (amCount > 0) { toast.error(`${tr("ไลน์นี้มีจุดตรวจ AM รายวันลงทะเบียนอยู่")} ${amCount} ${tr("รายการ — เอาออกที่ /daily-checker?tab=pm (ลงทะเบียนเครื่องตรวจ) ก่อนลบไลน์")}`); return; }
     // Clear parent ref from children first
     if (childCount > 0) {
       /* นับแถว — เข้ามาในนี้เมื่อ childCount > 0 เท่านั้น ⇒ 0 แถว = ลูกยังชี้ไลน์แม่ที่กำลังถูกลบ

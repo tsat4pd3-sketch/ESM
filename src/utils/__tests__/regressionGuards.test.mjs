@@ -14765,3 +14765,17 @@ test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิ�
   const pb = readFileSync(join(ROOT, 'src/pages/heijunkaKanban/PullBoard.jsx'), 'utf8');
   assert.match(pb, /<ReorderButtons[^]*?disabled=\{!!busy\}/, '\n❌ คิวล็อต: reorderLot เขียน seq ทั้งคิว ⇒ ต้องล็อกทั้งบอร์ด disabled={!!busy}\n');
 });
+/* 🔗 20/12 (smf01 · คำสั่ง user "การไหลของข้อมูลให้ต่อเนื่อง") — ลบไลน์ที่ /line-setup เดิมเช็คแค่ทะเบียน AM ตารางเดียว
+   ⇒ FK cascade ลบตารางกะ/ช่างประจำไลน์/ปฏิทินไลน์ตามไปเงียบ · profiles/org_nodes หลุด (SET NULL) · ชื่อไลน์กำพร้า ~70 ตาราง
+   ⇒ ต้องนับปลายทางครบ 2 ฐานผ่าน `countLineRefs()` + บล็อกด้วย `lineDeleteBlockText()` **ก่อน** `production_lines.delete()` */
+test('🔗 line-delete-needs-refs — ลบไลน์ต้องนับปลายทางผ่าน countLineRefs ก่อน delete', () => {
+  const code = stripComments(readSrc('src/pages/LineSetup.jsx'));
+  const at = code.indexOf('const handleDeleteLine');
+  assert.ok(at >= 0, 'หา handleDeleteLine ไม่เจอ');
+  const body = code.slice(at);
+  const iRefs = body.search(/countLineRefs\s*\(/);
+  const iBlock = body.search(/lineDeleteBlockText\s*\(/);
+  const iDel = body.search(/from\(['"]production_lines['"]\)\.delete\(\)/);
+  assert.ok(iRefs >= 0 && iBlock >= 0, 'handleDeleteLine ต้องเรียก countLineRefs + lineDeleteBlockText (utils/lineRefs.js)');
+  assert.ok(iDel < 0 || (iRefs < iDel && iBlock < iDel), 'ต้องนับปลายทางก่อน production_lines.delete()');
+});
