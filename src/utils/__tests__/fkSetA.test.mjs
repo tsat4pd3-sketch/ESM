@@ -39,3 +39,20 @@ test('🔗 fk-set-b Main: ลบจุดงานแล้วตำแหน่
   assert.match(fk(s, 'fk_setb_home_pos_station'), /references public\.workstations\(id\) on delete cascade/);
   assert.ok(s.indexOf('create table archive.') < s.indexOf('delete from public.employee_home_positions'), 'ต้องสำรองใน archive ก่อนลบ');
 });
+
+test('🧹 set-c: ตารางที่ถอดแล้วห้ามมีโค้ดกลับมาอ้าง · migration สำรองก่อน drop', async () => {
+  const { readdirSync, statSync } = await import('node:fs');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+  const hits = [];
+  const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (f === '__tests__') continue;
+    if (statSync(p).isDirectory()) walk(p); else if (/\.(jsx?|mjs|ts)$/.test(f)) {
+      const s = readFileSync(p, 'utf8'); for (const t of ['mtn_mo_counter', 'pm_org_nodes', 'document_controls', 'document_control_revisions'])
+        if (new RegExp(`['"\`]${t}['"\`]`).test(s)) hits.push(`${p}: ${t}`); } } };
+  walk(root);
+  assert.deepEqual(hits, [], 'ตารางถูก drop แล้ว (20261220d_drop_stale_tables_*)');
+  for (const f of ['20261220d_drop_stale_tables_dr.sql', '20261220d_drop_stale_tables_main.sql']) {
+    const s = mig(f);
+    assert.ok(s.indexOf('create table archive.') < s.indexOf('drop table'), `${f}: สำรองก่อน drop`);
+    assert.doesNotMatch(s, /drop table[^;]*cascade/i, `${f}: ห้าม drop cascade`);
+  }
+});
