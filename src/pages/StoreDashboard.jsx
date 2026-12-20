@@ -39,7 +39,6 @@ export default function StoreDashboard() {
   return (
     <Page top="flush">
       <PageHeader title={tr('Store Dashboard')} icon="📊"
-        sub={tr('ภาพรวมทุกสโตร์ · สัญญาณคัมบัง · ความผิดปกติของสต๊อก')}
         tabs={tabs} tab={tab} onTab={setTab} tools={tools} />
       <Hub>
         <Suspense key={tick} fallback={loadingBox}>
