@@ -15,7 +15,7 @@ function FlexTag({ p }) {
   const home = f.nodeName || trI18n("หน่วยอื่น");
   const cc = f.costCenter ? ` · cost center ${f.costCenter}` : '';
   return (
-    <span title={`${trI18n("ต้นสังกัด")}: ${home}${cc}${f.note ? ` · ${f.note}` : ''} — ${trI18n("มาช่วยแผนกนี้ประจำ ไม่ได้ย้ายสังกัด และไม่นับเป็นกำลังคนของแผนกนี้")}`}
+    <span data-tip={`${trI18n("ต้นสังกัด")}: ${home}${cc}${f.note ? ` · ${f.note}` : ''} — ${trI18n("มาช่วยแผนกนี้ประจำ ไม่ได้ย้ายสังกัด และไม่นับเป็นกำลังคนของแผนกนี้")}`}
       style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
       ↗ {trI18n("ต้นสังกัด")} {home}
     </span>
@@ -30,7 +30,7 @@ function ActingNote({ a }) {
   const where = [a?.nodeName, a?.costCenter && `CC ${a.costCenter}`].filter(Boolean).join(' · ');
   return (
     <div style={{ fontSize: 11, color: 'var(--amber)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-      title={`${trI18n("รักษาการ — สังกัดจริงและ cost center ยังอยู่ที่")} ${where || trI18n('หน่วยเดิม')}${a?.note ? ` · ${a.note}` : ''}`}>
+      data-tip={`${trI18n("รักษาการ — สังกัดจริงและ cost center ยังอยู่ที่")} ${where || trI18n('หน่วยเดิม')}${a?.note ? ` · ${a.note}` : ''}`}>
       <Icon glyph="🎖️" size="1em" /> {trI18n("รักษาการ")}{where ? ` · ${trI18n("สังกัด")} ${where}` : ''}
     </div>
   );
@@ -44,7 +44,7 @@ function PersonChip({ p }) {
         <div style={{ fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{positionLabel(p.position) || trI18n("ไม่ระบุตำแหน่ง")}{p.team ? ` · ${trI18n("ทีม")} ${p.team}` : ''}{p.external && p.department ? ` · ${trI18n("สังกัด")} ${p.department}` : ''}</div>
         {p.linkedLines?.length > 0 && (
-          <div style={{ fontSize: 11, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${trI18n("ช่างประจำไลน์")}: ${p.linkedLines.join(', ')}`}>{p.linkedLines.join(', ')}</div>
+          <div style={{ fontSize: 11, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-tip={`${trI18n("ช่างประจำไลน์")}: ${p.linkedLines.join(', ')}`}>{p.linkedLines.join(', ')}</div>
         )}
         {p.acting && <ActingNote a={p.acting} />}
         <AttendDot p={p} />
@@ -60,7 +60,7 @@ function PersonChip({ p }) {
 function ActingTag({ p }) {
   if (!p?.acting) return null;
   return (
-    <span title={`${trI18n("ตำแหน่งตามบริษัท")}: ${positionLabel(p.company_position) || p.company_position || '—'}`}
+    <span data-tip={`${trI18n("ตำแหน่งตามบริษัท")}: ${positionLabel(p.company_position) || p.company_position || '—'}`}
       style={{ fontSize: 11, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
       {trI18n("ทำหน้าที่")} {positionLabel(p.position) || p.position}
     </span>
@@ -70,7 +70,7 @@ function ActingTag({ p }) {
 function SkillCard({ p, skills }) {
   const top = topSkills(skills.byEmp[p.id], 3);
   return (
-    <div title={`${p.name}${p.employee_id_code ? ` (${p.employee_id_code})` : ''}`} style={{
+    <div data-tip={`${p.name}${p.employee_id_code ? ` (${p.employee_id_code})` : ''}`} style={{
       border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 6, background: 'var(--card-surf)',
       display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <div style={{ display: 'flex', gap: 6, minWidth: 0 }}>
@@ -84,11 +84,11 @@ function SkillCard({ p, skills }) {
       <HelperTag p={p} />
       <FlexTag p={p} />
       <ActingTag p={p} />
-      {p.unknownPos && <span style={{ fontSize: 11, color: 'var(--amber)' }} title={trI18n('ตำแหน่งนี้ไม่อยู่ในทะเบียนตำแหน่ง — แก้ที่ /operator')}>⚠️ {p.position}</span>}
+      {p.unknownPos && <span style={{ fontSize: 11, color: 'var(--amber)' }} data-tip={trI18n('ตำแหน่งนี้ไม่อยู่ในทะเบียนตำแหน่ง — แก้ที่ /operator')}>⚠️ {p.position}</span>}
       {top.length ? top.map(s => {
         const d = skills.defs[s.skill_name];
         return (
-          <div key={s.skill_name} title={`${d?.label || s.skill_name}: ${s.score}`}>
+          <div key={s.skill_name} data-tip={`${d?.label || s.skill_name}: ${s.score}`}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, gap: 4 }}>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trI18n(d?.label) || s.skill_name}</span>
               <span style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--muted)' }}>{s.score}</span>
@@ -151,7 +151,7 @@ export function OrgTab({ board, depts, skills }) {
               : <span style={{ fontSize: 12, color: 'var(--muted)' }}>—</span>}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'stretch', flex: '1 1 260px', minWidth: 0 }}>
           <Counter label={trI18n('แผน (std 2 กะ)')} value={t.plan} sub={t.plan == null ? trI18n('ยังไม่ตั้ง std') : null} />
           <Counter label={trI18n('ในทะเบียน')} value={t.ops} sub={trI18n('เฉพาะพนักงาน')} />
           <Counter label={trI18n('มาวันนี้')} value={t.present} tone="var(--green)" />
@@ -196,7 +196,7 @@ export function OrgTab({ board, depts, skills }) {
           {d.borrowed.length > 0 && (
             <div style={{ marginTop: 8 }}>
               {/* 🤝 ไม่นับรวมในทะเบียน/ช่องว่างของแผนก — มาช่วยเฉพาะวันนี้ ต้นสังกัดยังเป็นที่เดิม (UI §6.13) */}
-              <span style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-xs)', background: 'var(--blue)', color: '#fff' }}>
+              <span style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-xs)', background: 'var(--blue)', color: 'var(--accent-ink)' }}>
                 {trI18n("ยืมมาช่วยวันนี้")} {d.borrowed.length} {trI18n('คน')}</span>
               <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 8 }}>{trI18n('ไม่นับรวมในทะเบียนของแผนก')}</span>
               <div style={{ ...CARD_GRID, marginTop: 6 }}>
