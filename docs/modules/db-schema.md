@@ -257,3 +257,16 @@ backfill 14/10 ย้าย **ผจก. · หัวหน้าส่วน ·
 · ⚠️ **ช่าง HYDROFORM 4 คนผูก `line_id` ไว้** (ภัทรกร · ณัชพล · ชาตรี · วิริยะ) ⇒ หลังย้ายจะหายจาก
   `/manpower-board` · อยากให้ยังเห็นเป็น "ช่างประจำไลน์" ต้องเพิ่มใน **`line_technicians`**
   (กฎ CLAUDE.md §Manpower Board — ห้ามยัดกลับเข้า `employees.line_id`)
+
+## 🔗 FK ที่ผูกเพิ่ม ชุด A (2026-12-20 · smf01 · user สั่ง)
+ตรวจโครงสร้าง 20/12: **PK ครบทุกตาราง** (Main 233 · DR 202) · คอลัมน์ `*_id` ที่ชี้ตารางในฐานเดียวกันแต่ไม่มี FK ⇒ ลบต้นทางแล้วปลายทางกำพร้าเงียบๆ
+- migration `20261220b_fk_set_a_dr.sql` (17 FK) · `20261220b_fk_set_a_main.sql` (5 FK) · ชื่อขึ้นต้น `fk_seta_` / index `ix_seta_`
+- **กติกาเลือกพฤติกรรมตอนลบ** (ใช้กับ FK ใหม่ทุกตัว):
+  - ใบประวัติ/บัญชีที่ชี้ใบต้นทาง = `on delete set null` (ใบยังอยู่ · จอเดิมลบต้นทางได้เหมือนเดิม)
+  - แถวตั้งค่าที่เป็นลูก = `on delete cascade`
+  - ต้นทางที่ไม่เคยลบ (กะผลิต · พนักงาน · wf_instances) หรือจอมีด่านนับก่อนลบ (คำถาม LPA) = no action
+  - 🔴 **ห้าม set null กับตารางที่มี trigger ตอน update ที่ทำงานจริง** (prod_orders ปิดใบ · su/wi guard) — FK action ปลุก trigger
+  - แถวกำพร้าที่มีอยู่แล้ว = `NOT VALID` **ไม่ลบ/ไม่แก้ข้อมูลเก่า** (stock_receipts.prod_order_id 242 · mtn_orders.source_downtime_id 69 · lpa_audit_answers.question_id 2,444)
+- **ตั้งใจไม่ผูก:** อ้างข้ามฐาน (Main↔DR) · `ref_id` ชี้หลายตาราง · id ของ Telegram · สังกัดที่ตรึง ณ วันนั้น (`emp_line_id`/`emp_org_node_id`)
+- ชุด B (`20261220c_home_pos_station_fk_main.sql`): `employee_home_positions.station_id` → workstations **cascade** (ลบจุดงานใน /line-setup ไม่ได้ล้างตำแหน่งประจำ ⇒ กำพร้า 42 · สำรอง `archive.bk_20261220_home_pos_orphan`) + ชื่อไลน์ค้าง 1 แถว
+- ยังค้าง: · `product_packaging.product_id` กำพร้าทุกแถว · ตารางที่ดูเหมือนค้าง (`mtn_mo_counter` · `document_controls` · `pm_org_nodes` · DR `profiles`/`notifications`) · `jigs.machine_no` ≠ `machines` 3 ตัว = งานรวมตัวตนใน `equipment-shared-identity.md` (รอ user)
