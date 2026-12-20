@@ -77,6 +77,18 @@ function dayKey(d) { const x = atMidnight(d); return `${x.getFullYear()}-${x.get
 function ymd(d) { return localDateStr(new Date(d)) }   // ของกลาง utils/workDate (04/12 รวมสำเนา)
 const fmtDay = (d) => new Date(d).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' })
 
+const STATUS_TOKEN = {
+  overdue: 'var(--red)',
+  due_soon: 'var(--amber)',
+  deferred: 'var(--blue)',
+  never: 'var(--blue)',
+  ok: 'var(--green)',
+  idle_skip: 'var(--muted)',
+  periodic: 'var(--muted)',
+  run_day: 'var(--accent)',
+}
+const statusTone = (status) => STATUS_TOKEN[status] || 'var(--muted)'
+
 const S = {
   page: { minHeight: '100%', background: 'var(--bg)' },   // ขอบ/ความกว้างมาจาก <Page> (UI-STANDARD 2026-09-24)
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', margin: 0 },
@@ -101,11 +113,11 @@ const S = {
   td: { padding: '8px 10px', borderBottom: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)' },
   tdLast: { padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right' },
   statusBadge: (status) => {
-    const meta = STATUS_META[status] ?? STATUS_META.ok
+    const col = statusTone(status)
     return {
       display: 'inline-flex', alignItems: 'center', gap: 4,
       padding: '3px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700,
-      background: `${tint(meta.color, 'dim')}`, color: meta.color, border: `1px solid ${tint(meta.color, 'dim')}`,
+      background: `${tint(col, 'dim')}`, color: col, border: `1px solid ${tint(col, 'dim')}`,
     }
   },
   actionBtn: (color) => ({
@@ -116,8 +128,7 @@ const S = {
 }
 
 function statusDot(status) {
-  const meta = STATUS_META[status] ?? STATUS_META.ok
-  return { width: 8, height: 8, borderRadius: '50%', background: meta.color, display: 'inline-block', marginRight: 6 }
+  return { width: 8, height: 8, borderRadius: '50%', background: statusTone(status), display: 'inline-block', marginRight: 6 }
 }
 
 export default function PMSchedule() {
@@ -330,7 +341,7 @@ export default function PMSchedule() {
 
   // สี/ป้ายทีม — data-driven จาก mtn_teams (teams) ก่อน แล้ว fallback map เดิม
   const teamMeta = teams.find(t => t.key === department)
-  const deptColor = teamMeta?.color ?? DEPT_COLORS[department] ?? 'var(--accent)'
+  const deptColor = DEPT_COLORS[department] ?? 'var(--accent)'
   const today = atMidnight(new Date())
   const goCheck = (equipId) => navigate(`/pm?tab=check&dept=${department}&equip=${equipId}`)
   const openInsp = (x) => { const to = inspLink(department, x.equipId, x.id); if (to) navigate(to) }   // 🔗 กดใบใน popup วัน (11/12)
@@ -410,11 +421,12 @@ export default function PMSchedule() {
             const cnt = counts[key] ?? 0
             if (cnt === 0) return null
             const on = fStatus === key
+            const col = statusTone(key)
             return (
               <div key={key} role="button" tabIndex={0} data-tip={on ? tr("กดอีกครั้งเพื่อดูทุกสถานะ") : `${tr("ดูเฉพาะ")} "${tr(meta.label)}"`}
                 onClick={() => setFStatus(on ? '' : key)} onKeyDown={e => { if (e.key === 'Enter') setFStatus(on ? '' : key) }}
-                style={{ ...S.summaryCard(meta.color), cursor: 'pointer', ...(on ? { boxShadow: `inset 0 0 0 2px ${meta.color}` } : null) }}>
-                <div style={{ fontSize: 22, fontWeight: 900, color: meta.color, fontFamily: 'var(--font-display)' }}>{cnt}</div>
+                style={{ ...S.summaryCard(col), cursor: 'pointer', ...(on ? { boxShadow: `inset 0 0 0 2px ${col}` } : null) }}>
+                <div style={{ fontSize: 22, fontWeight: 900, color: col, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums' }}>{cnt}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr(meta.label)}</div>
               </div>
             )
@@ -917,8 +929,8 @@ function TimelineView({ rows, today, onCheck }) {
                     วางที่หมุด "วันนี้" เพราะเงื่อนไขของมันตัดสินจากสถานะวันนี้ ไม่ใช่วันในอนาคต */}
                 {r.runDay ? (
                   <div style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ width: 11, height: 11, borderRadius: '50%', background: meta.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: 11.5, fontWeight: r.status === 'idle_skip' ? 400 : 700, color: r.status === 'idle_skip' ? 'var(--muted)' : meta.color, whiteSpace: 'nowrap' }}>
+                    <span style={{ width: 11, height: 11, borderRadius: '50%', background: statusTone(r.status), flexShrink: 0 }} />
+                    <span style={{ fontSize: 11.5, fontWeight: r.status === 'idle_skip' ? 400 : 700, color: r.status === 'idle_skip' ? 'var(--muted)' : statusTone(r.status), whiteSpace: 'nowrap' }}>
                       {runDayText(r.runDay)}
                     </span>
                   </div>
@@ -926,13 +938,13 @@ function TimelineView({ rows, today, onCheck }) {
                   <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: 'var(--muted)' }}>{tr('— ยังไม่มีวัน PM ครั้งถัดไป')}</span>
                 ) : days < 0 ? (
                   <div style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ width: 13, height: 13, borderRadius: '50%', background: meta.color, boxShadow: `0 0 6px ${tint(meta.color, 'line')}` }} />
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: meta.color }}>{tr('เกินกำหนด')} {Math.abs(days)} {tr('วัน')}</span>
+                    <span style={{ width: 13, height: 13, borderRadius: '50%', background: statusTone(r.status), boxShadow: `0 0 6px ${tint(statusTone(r.status), 'line')}` }} />
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: statusTone(r.status) }}>{tr('เกินกำหนด')} {Math.abs(days)} {tr('วัน')}</span>
                   </div>
                 ) : (
                   <>
-                    <div style={{ position: 'absolute', left: 0, width: `${x}%`, top: '50%', height: 4, transform: 'translateY(-50%)', background: `${tint(meta.color, 'line')}`, borderRadius: 'var(--r-xs)' }} />
-                    <div style={{ position: 'absolute', left: `${x}%`, top: '50%', transform: 'translate(-50%,-50%)', width: 14, height: 14, borderRadius: '50%', background: meta.color, border: '2px solid var(--card)', boxShadow: `0 0 0 1.5px ${meta.color}` }} />
+                    <div style={{ position: 'absolute', left: 0, width: `${x}%`, top: '50%', height: 4, transform: 'translateY(-50%)', background: `${tint(statusTone(r.status), 'line')}`, borderRadius: 'var(--r-xs)' }} />
+                    <div style={{ position: 'absolute', left: `${x}%`, top: '50%', transform: 'translate(-50%,-50%)', width: 14, height: 14, borderRadius: '50%', background: statusTone(r.status), border: '2px solid var(--card)', boxShadow: `0 0 0 1.5px ${statusTone(r.status)}` }} />
                     <span style={labelLeft
                       ? { position: 'absolute', left: `calc(${x}% + 13px)`, top: '50%', transform: 'translateY(-50%)', fontSize: 11.5, color: 'var(--text2)', whiteSpace: 'nowrap' }
                       : { position: 'absolute', right: `calc(${100 - x}% + 13px)`, top: '50%', transform: 'translateY(-50%)', fontSize: 11.5, color: 'var(--text2)', whiteSpace: 'nowrap', textAlign: 'right' }}>{labelTxt}</span>
@@ -1026,8 +1038,8 @@ function CalendarView({ rows, insps = [], today, onCheck, onOpenInsp }) {
                 )}
               </div>
               {items.slice(0, 3).map(r => {
-                const meta = STATUS_META[r.status] ?? STATUS_META.ok
-                return <div key={r.cl.id} data-tip={r.eq.name} style={{ fontSize: 11, fontWeight: 700, color: meta.color, background: tint(meta.color, 'dim'), border: `1px solid ${tint(meta.color, 'line')}`, borderRadius: 'var(--r-xs)', padding: '0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name}</div>
+                const col = statusTone(r.status)
+                return <div key={r.cl.id} data-tip={r.eq.name} style={{ fontSize: 11, fontWeight: 700, color: col, background: tint(col, 'dim'), border: `1px solid ${tint(col, 'line')}`, borderRadius: 'var(--r-xs)', padding: '0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name}</div>
               })}
               {items.length > 3 && <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>+{items.length - 3} {tr('รายการ')}</div>}
             </div>
@@ -1058,11 +1070,12 @@ function DayModal({ sel, onClose, onCheck, onOpenInsp }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {sel.items.map(r => {
             const meta = STATUS_META[r.status] ?? STATUS_META.ok
+            const col = statusTone(r.status)
             return (
-              <div key={r.cl.id} style={{ display: 'flex', alignItems: 'center', gap: 10, borderLeft: `3px solid ${meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
+              <div key={r.cl.id} style={{ display: 'flex', alignItems: 'center', gap: 10, borderLeft: `3px solid ${col}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{r.eq.name ?? '—'}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.eq.line_name ?? '—'} · {r.cycleText} · <span style={{ color: meta.color, fontWeight: 700 }}>{tr(meta.label)}</span></div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.eq.line_name ?? '—'} · {r.cycleText} · <span style={{ color: col, fontWeight: 700 }}>{tr(meta.label)}</span></div>
                 </div>
                 <button onClick={() => onCheck(r.cl.equipment_id)} style={{ flexShrink: 0, padding: '5px 12px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer' }}>{tr('ตรวจ')}</button>
               </div>
@@ -1144,14 +1157,14 @@ function BucketView({ rows, today, onCheck }) {
             {b[c.key].length === 0
               ? <div style={{ fontSize: 11.5, color: 'var(--muted)', textAlign: 'center', padding: '16px 0' }}>—</div>
               : b[c.key].map(r => {
-                const meta = STATUS_META[r.status] ?? STATUS_META.ok
+                const col = statusTone(r.status)
                 const d = r.nextDue ? daysBetween(today, r.nextDue) : null
                 return (
                   <div key={r.cl.id} onClick={() => onCheck(r.cl.equipment_id)}
-                    style={{ borderLeft: `3px solid ${meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px', cursor: 'pointer' }}>
+                    style={{ borderLeft: `3px solid ${col}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px', cursor: 'pointer' }}>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name ?? '—'}</div>
                     <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{r.eq.line_name ?? '—'} · {r.runDay ? `${tr("ทุก")} ${r.cycle || '—'} ${tr("วันเดิน")}` : r.cycleText}</div>
-                    <div style={{ fontSize: 11, color: r.status === 'idle_skip' ? 'var(--muted)' : meta.color, fontWeight: 700, marginTop: 3 }}>
+                    <div style={{ fontSize: 11, color: r.status === 'idle_skip' ? 'var(--muted)' : col, fontWeight: 700, marginTop: 3 }}>
                       {r.runDay ? runDayText(r.runDay) : d == null ? (r.cycle ? tr("มีรอบแต่ยังไม่เคยตรวจ") : tr("ยังไม่ตั้งรอบ")) : d < 0 ? `${tr("เกิน")} ${Math.abs(d)} ${tr("วัน")}` : d === 0 ? tr("ครบวันนี้") : `${tr("อีก")} ${d} ${tr("วัน")} · ${fmtDay(r.nextDue)}`}
                     </div>
                   </div>
