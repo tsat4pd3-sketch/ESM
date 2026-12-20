@@ -3,7 +3,7 @@
 import { positionLabel } from '../../utils/positions';
 import { shiftMeta } from '../../utils/manpowerBoard';
 import { tr as trI18n } from '../../utils/i18n';
-import { AttendDot, Counter, EmptySlot, HelperTag, Photo, RoleTag, slotText, topSkills } from './shared';
+import { AttendDot, Counter, EmptySlot, HelperTag, Photo, RoleTag, SHIFT_TOKEN, slotText, topSkills } from './shared';
 import Icon from '../../components/Icon';
 
 /** 🏃 ป้ายคนวิ่งข้ามแผนก — "ไปช่วยประจำ" ไม่ใช่ "ยืมวันนี้" และไม่ใช่ "ย้ายสังกัด"
@@ -115,7 +115,7 @@ function TeamColumn({ c, skills }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
         <RoleTag>{trI18n('หัวหน้ากลุ่ม')}</RoleTag>
         <strong style={{ fontSize: 14 }}>{c.team ? `${trI18n("ทีม")} ${c.team}` : trI18n("ไม่ระบุทีม")}</strong>
-        <span style={{ fontSize: 12, fontWeight: 700, color: sm.color }}>● {c.shift ? `${trI18n(sm.label)}${trI18n("วันนี้")}` : trI18n(sm.label)}</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: SHIFT_TOKEN[c.shift] || 'var(--muted)' }}>● {c.shift ? `${trI18n(sm.label)}${trI18n("วันนี้")}` : trI18n(sm.label)}</span>
         <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--muted)' }}>
           {c.ops.length} {trI18n('คน')}{slotText(c)}
         </span>

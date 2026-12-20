@@ -20,7 +20,7 @@ export function Counter({ label, value, sub, tone }) {
 
 export function RoleTag({ children, nowrap }) {
   return <span style={{ display: 'inline-block', maxWidth: nowrap ? '40%' : '100%', overflowWrap: 'anywhere', flexShrink: 0,
-    ...(nowrap ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : null), fontSize: 11.5, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-xs)', background: '#facc15', color: '#1f2937' }}>{children}</span>;
+    ...(nowrap ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : null), fontSize: 11.5, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-xs)', background: 'var(--core-head)', color: 'var(--text)', border: '1px solid var(--border2)' }}>{children}</span>;
 }
 
 export function Photo({ p, size = 44 }) {
@@ -35,10 +35,13 @@ export function Photo({ p, size = 44 }) {
   );
 }
 
+export const ATTEND_TOKEN = { present: 'var(--green)', absent: 'var(--red)', leave: 'var(--amber)', unchecked: 'var(--muted)' };
+export const SHIFT_TOKEN = { day: 'var(--green)', night: 'var(--blue)' };
+
 export function AttendDot({ p }) {
   const m = ATTEND_META[p.attend];
   const label = p.attend === 'leave' && p.log?.leave_type ? `${trI18n("ลา")} (${p.log.leave_type})` : trI18n(m.label);
-  return <span title={label} style={{ fontSize: 11, fontWeight: 700, color: m.color, whiteSpace: 'nowrap' }}>● {label}</span>;
+  return <span data-tip={label} style={{ fontSize: 11, fontWeight: 700, color: ATTEND_TOKEN[p.attend] || 'var(--muted)', whiteSpace: 'nowrap' }}>● {label}</span>;
 }
 
 /** 🤝 ป้ายคนยืมตัว (UI §6.13 — ฟ้า var(--blue) = ข้อมูลบริบท ไม่ใช่ Andon)
