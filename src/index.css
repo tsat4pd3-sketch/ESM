@@ -122,20 +122,20 @@
   --bg3-surf:    linear-gradient(180deg, var(--bg3-top), var(--bg3-bot));
 }
 
-/* ─── Light Theme — VX White/Green ──────────────────────────────────── */
+/* ─── Light Theme — UI Standard Office Light (#f3f5f3 / #ffffff / #1a5c38) ──── */
 [data-theme="light"] {
   color-scheme: light;   /* คู่กับ color-scheme: dark ใน :root — ไอคอน native กลับเป็นสีเข้มบนพื้นขาว */
-  --bg:       #f5f6f8;
+  --bg:       #f3f5f3;
   --bg2:      #ffffff;
-  --bg3:      #eef0f3;
+  --bg3:      #edf2ee;
   --card:     #ffffff;
-  --border:   #e2e5ea;
-  --border2:  #cfd4dc;
+  --border:   #dce3dc;
+  --border2:  #c5d1c6;
 
-  --accent:      #0d3d14;
-  --focus-ring:  #068734;   /* เขียว TSG — #0d3d14 บนพื้นขาวดูเป็นเส้นดำ แยกจากขอบตารางไม่ออก */
-  --accent-dim:  rgba(13, 61, 20, 0.07);
-  --accent-glow: rgba(13, 61, 20, 0.30);
+  --accent:      #1a5c38;
+  --focus-ring:  #1a5c38;   /* เขียวแบรนด์ UI Standard (#1a5c38) */
+  --accent-dim:  rgba(26, 92, 56, 0.09);
+  --accent-glow: rgba(26, 92, 56, 0.30);
   --accent-ink:  #ffffff;
   --accent2:     #e87c1e;
   --accent2-dim: rgba(232, 124, 30, 0.08);
@@ -145,8 +145,9 @@
   --red:    #c0392b;
   --blue:   #1a5fa8;
   --purple: #5b4db8;   /* ⛔ เลิกใช้ — ดู :root */
-  --green-dim: rgba(31, 157, 74, 0.10);  --green-line: rgba(31, 157, 74, 0.40);
-  --core-head: rgba(26, 92, 56, 0.18);
+  --green-dim: rgba(26, 92, 56, 0.10);   --green-line: rgba(26, 92, 56, 0.38);
+  --core-head: #e7efe9;                  /* พื้นหัวตารางทึบ (--c-head · UI_STANDARD §1 & §6) */
+  --core-pick: #dfece3;                  /* แถวที่เลือก (--c-pick) */
   --core-grid: rgba(23, 32, 26, 0.14);
   --core-head-line: rgba(26, 92, 56, 0.28);
   --amber-dim: rgba(199, 121, 28, 0.10); --amber-line: rgba(199, 121, 28, 0.40);
@@ -158,9 +159,9 @@
   --muted:  #646d7b;   /* 5.23:1 บนขาว · เดิม #8a94a3 = 3.07:1 ไม่ผ่าน WCAG AA (07/12) */
   --muted2: #b4bcc8;
 
-  --pd3:        #1a6d2e;
-  --pd3-bg:     rgba(13, 61, 20, 0.06);
-  --pd3-border: rgba(13, 61, 20, 0.18);
+  --pd3:        #1a5c38;
+  --pd3-bg:     rgba(26, 92, 56, 0.07);
+  --pd3-border: rgba(26, 92, 56, 0.22);
   --pd4:        #e87c1e;
   --pd4-bg:     rgba(232, 124, 30, 0.07);
   --pd4-border: rgba(232, 124, 30, 0.22);
@@ -170,15 +171,54 @@
   --shadow-float: 0 2px 8px rgba(0,0,0,0.18);   /* ของที่ลอยจริง — มีเงาทั้ง 2 ธีม (ดู :root) */
   --shadow-md: 0 4px 20px rgba(0,0,0,0.10);
   --shadow-lg: 0 10px 40px rgba(0,0,0,0.14);
-  --rail-top:    #eceef2;  --rail-bot:    #e6e8ec;   /* 24/11: เข้มกว่า --bg หนึ่งขั้น ให้แผ่นเนื้อหา (.app-sheet) ลอยเห็นชัดในธีมสว่าง · ΔL ≤ 5% */
-  --panel-top:   #ffffff;  --panel-bot:   #f1f2f4;   /* 20/11 เดิม #eef0f3 Δ5.7% เกินเพดาน gradient-delta-cap ⇒ Δ4.9% */
-  --avatar-from: #1a7a1a;  --avatar-to:   #176717;   /* 20/11 เดิม #0d3d14 ⇒ Δ4.3% ตามเพดาน */
-  --card-top:    #ffffff;  --card-bot:    #fafbfc;
-  --hero-top:    rgba(13,61,20,0.10);  --hero-bot: rgba(13,61,20,0.05);
-  --modal-top:   #f6f7f9;  --modal-bot:   #eef0f3;
-  --accent-top:  #114e19;  --accent-bot:  #0d3d14;
-  --bg2-top:     #ffffff;  --bg2-bot:     #fafbfc;
-  --bg3-top:     #f3f4f6;  --bg3-bot:     #eef0f3;
+  --rail-top:    #eaf0eb;  --rail-bot:    #e3ebe5;   /* เข้มกว่า --bg หนึ่งขั้น · ΔL ≤ 5% */
+  --panel-top:   #ffffff;  --panel-bot:   #f1f4f2;
+  --avatar-from: #1f6b41;  --avatar-to:   #1a5c38;   /* ΔL ≤ 5% */
+  --card-top:    #ffffff;  --card-bot:    #fbfcfb;
+  --hero-top:    rgba(26,92,56,0.11);  --hero-bot: rgba(26,92,56,0.05);
+  --modal-top:   #f6f8f6;  --modal-bot:   #edf2ee;
+  --accent-top:  #1f6b41;  --accent-bot:  #1a5c38;
+  --bg2-top:     #ffffff;  --bg2-bot:     #fbfcfb;
+  --bg3-top:     #f3f6f4;  --bg3-bot:     #edf2ee;
+}
+
+/* ─── Factory HMI Theme — UI Standard High-Contrast (#0a101d / #111a2b / #14b8a6) ── */
+[data-theme="hmi"] {
+  color-scheme: dark;
+  --bg:       #0a101d;
+  --bg2:      #0e1626;
+  --bg3:      #162238;
+  --card:     #111a2b;
+  --border:   #1f2e47;
+  --border2:  #2c4060;
+
+  --accent:      #14b8a6;
+  --focus-ring:  #14b8a6;
+  --accent-dim:  rgba(20, 184, 166, 0.14);
+  --accent-glow: rgba(20, 184, 166, 0.35);
+  --accent-ink:  #041c1a;
+  --accent2:     #f59e0b;
+  --accent2-dim: rgba(245, 158, 11, 0.12);
+
+  --core-head: #152236;
+  --core-pick: #123338;
+  --core-grid: rgba(148, 163, 184, 0.18);
+  --core-head-line: rgba(20, 184, 166, 0.32);
+
+  --text:   #f1f5f9;
+  --text2:  #cbd5e1;
+  --muted:  #94a3b8;
+  --muted2: #475569;
+
+  --rail-top:    #0d1525;  --rail-bot:    #090f1b;
+  --panel-top:   #131e31;  --panel-bot:   #0e1626;
+  --avatar-from: #19c4b1;  --avatar-to:   #14b8a6;
+  --card-top:    #141f33;  --card-bot:    #111a2b;
+  --hero-top:    rgba(20,184,166,0.16);  --hero-bot: rgba(20,184,166,0.10);
+  --modal-top:   #18253c;  --modal-bot:   #141f33;
+  --accent-top:  #18c7b4;  --accent-bot:  #14b8a6;
+  --bg2-top:     #111b2e;  --bg2-bot:     #0e1626;
+  --bg3-top:     #192740;  --bg3-bot:     #162238;
 }
 
 /* ─── Reset ────────────────────────────────────────────────── */

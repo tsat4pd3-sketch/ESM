@@ -241,13 +241,12 @@ export default function ParetoAbcChart({
           {noteDim && <span> {tr('· กดแท่งนั้นเพื่อดูหมายเหตุที่พนักงานเขียนจริง')}</span>}
         </div>
       )}
-      {/* "อื่นๆ / ไม่ระบุ" ติดกลุ่ม A = อันดับต้นๆ แต่บอกอะไรไม่ได้ → ชี้ทางไปดูหมายเหตุจริงทันที */}
+      {/* "อื่นๆ / ไม่ระบุ" ติดกลุ่ม A → แสดงข้อเท็จจริงสั้นๆ + ปุ่มเจาะดูหมายเหตุ (ไม่ใส่ข้อความสอนวิธีใช้) */}
       {vagueA.map((d, i) => (
         <div key={i} onClick={() => openDrill(d.name, noteDim.key)}
           style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', cursor: 'pointer', marginBottom: 8,
-            background: '#f59e0b14', border: '1px solid #f59e0b55', borderRadius: 'var(--r-md)', padding: '6px 10px', fontSize: 11.5, color: 'var(--text2)' }}>
-          <b style={{ color: '#f59e0b' }}>“{d.name}” = {d._pct.toFixed(0)}{tr('% แต่ยังไม่บอกสาเหตุ')}</b>
-          <span>{tr('— กดดูหมายเหตุที่พนักงานเขียนจริง แยกเป็นกลุ่มสาเหตุให้แล้ว')}</span>
+            background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '6px 10px', fontSize: 11.5, color: 'var(--text2)' }}>
+          <b style={{ color: 'var(--amber)' }}>⚠ {tr('ยังไม่ระบุสาเหตุ')}: “{d.name}” {fmt(d._val)} {unitOf} ({d._pct.toFixed(0)}%)</b>
           <span style={{ marginLeft: 'auto', color: 'var(--accent)', fontWeight: 800, whiteSpace: 'nowrap' }}>{tr(noteDim.label)} →</span>
         </div>
       ))}
