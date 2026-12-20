@@ -293,10 +293,6 @@ export default function DailyPM() {
   return (
     <Page>
       <PageHeader title="Autonomous Maintenance (AM)" icon="🔧"
-        sub={<>
-          AM {tr("ตรวจเครื่อง/POKA-YOKE ต้นกะ")} · {shiftInfo.label} · {shiftInfo.workDateStr}
-          {' · '}{tr('เตือนเมื่อเกิน')} {DAILY_PM_WINDOW_MIN} {tr("นาทีหลังเปิดใบผลิตใบแรก")}
-        </>}
         tabs={[{ key: 'status', label: tr("สถานะวันนี้") }, { key: 'monthly', label: tr("รายงานรายเดือน") }, { key: 'registry', label: tr("ลงทะเบียนเครื่องตรวจ") }, { key: 'stations', label: tr("สถานี (ใบรวม)") }]}
         tab={tab} onTab={setTab} />
 
@@ -310,7 +306,10 @@ export default function DailyPM() {
           </div>
         ) : (<>
           {/* แถบสรุปรวมทุกไลน์ — เรียงตามความเร่งด่วนเหมือนการ์ดด้านล่าง */}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 'var(--r-pill)', background: 'var(--core-head)', color: 'var(--text2)', border: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>
+              {shiftInfo.label} · {shiftInfo.workDateStr}
+            </span>
             {['red', 'orange', 'pending', 'idle', 'green'].map(k => {
               const n = dashboard.filter(r => r.status === k).length
               if (!n) return null
@@ -339,10 +338,10 @@ export default function DailyPM() {
                 <div key={row.line_name}
                   className={row.status === 'red' ? 'person-alarm-red' : row.status === 'orange' ? 'person-alarm-amber' : undefined}
                   style={{ background: 'var(--card-surf)', border: `1px solid ${tint(meta.color, 'line')}`, borderLeft: `4px solid ${meta.color}`, borderRadius: 'var(--r-lg)', padding: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{row.line_name === '—' ? tr('⚠ ยังไม่ระบุไลน์') : row.line_name}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                    <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', minWidth: 0, overflowWrap: 'anywhere' }}>{row.line_name === '—' ? tr('⚠ ยังไม่ระบุไลน์') : row.line_name}</div>
                     <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: `${tint(meta.color, 'dim')}`, color: meta.color, border: `1px solid ${tint(meta.color, 'line')}` }}
-                      title={row.status === 'idle'
+                      data-tip={row.status === 'idle'
                         ? (row.hasSession === true ? tr("เปิดกะแล้ว แต่ยังไม่มีใบผลิตเปิด — นาฬิกาตรวจเริ่มนับตอนเปิดใบผลิตใบแรก")
                           : row.hasSession === false ? tr("ยังไม่มีการเปิดกะของไลน์นี้ (นับไลน์ลูกด้วยแล้ว) ในกะปัจจุบัน")
                           : tr("อ่านข้อมูลการเปิดกะไม่ได้ — บอกไม่ได้ว่าไลน์นี้เดินอยู่หรือไม่"))
@@ -359,7 +358,7 @@ export default function DailyPM() {
                         : tr(meta.label)}
                     </span>
                   </div>
-                  <div style={{ marginTop: 10, fontSize: 13, color: 'var(--text2)' }}>
+                  <div style={{ marginTop: 10, fontSize: 13, color: 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>
                     {tr("ตรวจแล้ว")} <b style={{ color: meta.color }}>{row.checked}/{row.total}</b> {tr("เครื่อง")}
                     {/* 🧩 ไลน์ที่มีสถานี = นับเป็นชุดด้วย (สถานี = 1 ชุด · ครบเมื่อทุกตัวในสถานีตรวจแล้ว · 23/11) */}
                     {(() => { const u = unitsOf(row); return u.stationN > 0 ? (
@@ -379,7 +378,7 @@ export default function DailyPM() {
                     <div style={{ marginTop: 4, fontSize: 11, color: 'var(--amber)' }}>{amModeNote(row)}</div>
                   )}
                   {row.status === 'pending' && dueDiffMin != null && (
-                    <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: dueDiffMin <= 15 ? '#f59a3f' : 'var(--muted)' }}>
+                    <div style={{ marginTop: 4, fontSize: 12, fontWeight: 700, color: dueDiffMin <= 15 ? 'var(--amber)' : 'var(--muted)', fontVariantNumeric: 'tabular-nums' }}>
                       ⏳ {tr("ครบกำหนด")} {fmtTime(new Date(dueMs))} {tr('— เหลืออีก')} {fmtDur(Math.max(0, dueDiffMin))}
                     </div>
                   )}
@@ -405,7 +404,7 @@ export default function DailyPM() {
                       <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}>{tr('แจ้งซ่อมแล้ว ยังไม่แก้ไข (')}{row.carry.length})</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
                         {row.carry.map(c => (
-                          <span key={`${c.jig_id}-${c.mo.id}`} title={c.inspected_at ? `${tr("พบผิดปกติเมื่อ")} ${fmtDate(c.inspected_at)}` : undefined}
+                          <span key={`${c.jig_id}-${c.mo.id}`} data-tip={c.inspected_at ? `${tr("พบผิดปกติเมื่อ")} ${fmtDate(c.inspected_at)}` : undefined}
                             style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber-line)' }}>
                             {c.machine_no ? `${c.machine_no} · ` : ''}{c.name} · {c.mo.mo_no || tr("(รอออกเลข)")} · {moStatusLabel(c.mo)}
                             {c.inspected_at && <> {tr('· ตั้งแต่')} {fmtDate(c.inspected_at)}</>}
@@ -431,7 +430,7 @@ export default function DailyPM() {
                             {row.missing.filter(m => !inSt.has(m.jig_id)).map(m => {
                               // 🔧 พนักงานตรวจแล้ว แต่ข้อช่างยังค้าง (01/12 · utils/amChecker.js) — บอกว่าค้างที่ช่าง ไม่ใช่พนักงานลืมตรวจ
                               const tw = resultByJig[m.jig_id]?.techWait
-                              return <span key={m.jig_id} title={tw?.length ? `${tr('รอช่างตรวจ')}: ${tw.join(', ')}` : undefined} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3)', color: 'var(--muted)' }}>{m.machine_no ? `${m.machine_no} · ` : ''}{m.name}{tw && <b style={{ color: 'var(--amber)' }}> · 🔧 {tr('รอช่าง')}{tw.length ? ` ${tw.length} ${tr('ข้อ')}` : ''}</b>}</span>
+                              return <span key={m.jig_id} data-tip={tw?.length ? `${tr('รอช่างตรวจ')}: ${tw.join(', ')}` : undefined} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg3)', color: 'var(--muted)' }}>{m.machine_no ? `${m.machine_no} · ` : ''}{m.name}{tw && <b style={{ color: 'var(--amber)' }}> · 🔧 {tr('รอช่าง')}{tw.length ? ` ${tw.length} ${tr('ข้อ')}` : ''}</b>}</span>
                             })}
                           </>)
                         })()}
@@ -450,7 +449,7 @@ export default function DailyPM() {
                   {(row.missing.length > 0 || row.ng.length > 0) && (
                     // ไปหน้าบันทึกผลตรวจ AM ของตัวเอง (19/11) — ล็อกเฉพาะทีม AM ไม่ปนกับทีมช่าง
                     <Link to={`/daily-checker?tab=amcheck&line=${encodeURIComponent(row.line_name)}`} style={{
-                      display: 'inline-block', marginTop: 10, fontSize: 12, fontWeight: 700, textDecoration: 'none',
+                      display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, marginTop: 10, fontSize: 12, fontWeight: 700, textDecoration: 'none',
                       padding: '6px 12px', borderRadius: 8, background: `${tint(meta.color, 'dim')}`, color: meta.color, border: `1px solid ${tint(meta.color, 'line')}`,
                     }}>
                       📋 {tr("ไปตรวจเครื่องของไลน์นี้")} →
@@ -478,7 +477,7 @@ export default function DailyPM() {
               style={{ all: 'unset', cursor: 'pointer', fontSize: 12, fontWeight: 800, color: 'var(--text)', display: 'block', width: '100%', marginBottom: guideOpen ? 8 : 0 }}>
               {guideOpen ? '▾' : '▸'} {tr('วิธีใช้งาน Autonomous Maintenance (AM) — 4 ขั้น')}
             </button>
-            {guideOpen && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 8 }}>
+            {guideOpen && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 8 }}>
               {[
                 { n: '1', title: tr("เพิ่มเครื่อง + หัวข้อตรวจ"), desc: <>{tr('ที่หน้า')} <Link to="/pm?tab=setup&dept=production" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('ตั้งค่า PM → แท็บ ฝ่ายผลิต')}</Link> ({tr("กด \"+ เพิ่มอุปกรณ์\" แล้วใส่ชื่อ/ไลน์/หัวข้อที่ต้องตรวจ")})</> },
                 { n: '2', title: tr("ลงทะเบียนที่แท็บนี้"), desc: tr("ติ๊กเครื่องที่ \"ต้องตรวจทุกต้นกะ\" ของแต่ละไลน์ — ตัวเลข N ของไลน์มาจากตรงนี้") },
@@ -527,7 +526,7 @@ export default function DailyPM() {
               {tr("ยังไม่มีอุปกรณ์ในระบบ — เพิ่มได้ที่หน้า")} <Link to="/pm?tab=setup&dept=production" style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('ตั้งค่า PM → แท็บ ฝ่ายผลิต')}</Link>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxHeight: 'calc(100vh - 300px)', overflowY: 'auto', paddingRight: 4 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {regView.groups.map(g => {
                 /* เรียงไลน์ตามทะเบียน (ส่วนงาน→แม่→ลูก) · ไม่ระบุไลน์ท้ายสุด — `groupEquipRowsByLine`
                    🔴 คีย์ลงทะเบียนใช้ line_name ดิบของเครื่อง (ตรงกับ pm_daily_line_targets) ไม่ใช่ชื่อที่ยุบตัวพิมพ์แล้ว */
@@ -548,14 +547,14 @@ export default function DailyPM() {
                         {' '}<b>{tr('เลือกไลน์ในการ์ดด้านล่างได้เลย')}</b> {tr('อุปกรณ์จะย้ายเข้ากลุ่มไลน์นั้นแล้วติ๊กลงทะเบียนต่อได้ทันที (หรือแก้ที่หน้า')} <Link to="/pm?tab=setup&dept=production" style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('ตั้งค่า PM → ฝ่ายผลิต')}</Link> {tr("ก็ได้")})
                       </div>
                     )}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: 8 }}>
                       {lineJigs.map(j => {
                         const jLine = j.line_name || '—'
                         const on = registeredKey.has(`${jLine}::${j.id}`)
                         // กลุ่มไม่ระบุไลน์: เพิ่มใหม่ไม่ได้ แต่ต้องถอนรายการเดิมที่เผลอลงทะเบียนไว้ได้
                         const canToggle = canManage && (!noLine || on)
                         return (
-                          <label key={j.id} title={`${j.name}${j.machine_no ? ` · ${j.machine_no}` : ''}${j.jig_no ? ` · ${j.jig_no}` : ''}`} style={{
+                          <label key={j.id} data-tip={`${j.name}${j.machine_no ? ` · ${j.machine_no}` : ''}${j.jig_no ? ` · ${j.jig_no}` : ''}`} style={{
                             display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 10px', borderRadius: 'var(--r-md)', cursor: canToggle ? 'pointer' : 'default',
                             border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}`, background: on ? 'var(--accent-dim)' : 'var(--bg3)',
                           }}>
@@ -575,7 +574,7 @@ export default function DailyPM() {
                               )}
                               {/* เลือกไลน์ผิด → ย้ายจากตรงนี้ได้เลย รายการลงทะเบียนย้ายตามอัตโนมัติ · ค่าปัจจุบันที่ไม่อยู่ในทะเบียน/นอก scope LineSelect เติมให้เอง (guarantee #4) */}
                               {!noLine && canManage && (
-                                <div onClick={e => e.preventDefault()} title={tr('ย้ายเครื่องนี้ไปไลน์อื่น — เลือกไลน์ผิดแก้ตรงนี้ได้เลย')}>
+                                <div onClick={e => e.preventDefault()} data-tip={tr('ย้ายเครื่องนี้ไปไลน์อื่น — เลือกไลน์ผิดแก้ตรงนี้ได้เลย')}>
                                   <LineSelect lines={scopedProdLines} value={jLine} onChange={v => v && v !== jLine && assignJigLine(j, v)} placeholder={null}
                                     style={{ width: '100%', marginTop: 6, padding: '3px 8px', fontSize: 11, borderRadius: 6, background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--muted)' }} />
                                 </div>
