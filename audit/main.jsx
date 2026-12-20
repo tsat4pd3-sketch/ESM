@@ -22,6 +22,7 @@ import ScanWedgeGuard from '../src/components/ScanWedgeGuard'
 import { ToastContainer } from '../src/components/Toast'
 import ConfirmHost from '../src/components/ConfirmHost'   // ❓ กล่องยืนยันกลาง (18/11) — ไม่มี = askConfirm ถอยไป window.confirm แล้ว sweep วัดกล่องในแอปไม่ได้
 import '../src/index.css'
+import '../src/styles/stdBridge.css'
 
 /* 🎯 06/12 (smf01): หน้ากิจกรรมที่แยกโฟลเดอร์ (`pages/activityXxx/ActivityXxx.jsx` — 5S · CFO · Smart Factory · 100P · KYT)
    เดิมสวีปไม่เห็นเลย (glob แค่ชั้นบน) ⇒ เอาเข้าลิสต์ด้วยคีย์ชื่อไฟล์ เหมือนหน้าชั้นบน (`?p=ActivityKyt&tab=edit`) */
