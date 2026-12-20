@@ -77,7 +77,6 @@ export const LINE_REF_TARGETS = {
   ],
   dr: [
     ['production_sessions', 'line_name', 'กะผลิต', 'name'],
-    ['production_shots', 'line_name', 'ยอดช็อต', 'name'],
     ['production_plan_lots', 'line_name', 'แผนล็อต', 'name'],
     ['prod_orders', 'closed_from_line', 'ใบผลิต', 'name'],
     ['machines', 'line_name', 'เครื่องจักร/จิ๊ก/แม่พิมพ์', 'name'],
