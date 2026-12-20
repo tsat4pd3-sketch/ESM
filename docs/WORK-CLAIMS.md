@@ -6,6 +6,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 |---|---|---|
 | **หลัก** | เจ้าของ ESM (Claude Code on the web · branch สุ่มชื่อ) | `claude/*` → merge เข้า `main` |
 | **smf01** | ผู้ช่วยพัฒนา ESM (Claude Code ในเครื่อง · บัญชี GitHub `tsat4smf01`) | `smf01/*` → merge เข้า `main` |
+| **gemini** | Gemini ช่วยแก้ UI เฉพาะหน้า (เริ่ม 2026-12-20) · อ่าน `docs/GEMINI-UI-BRIEF.md` ก่อนทุกครั้ง | `gemini/*` → push branch เท่านั้น · smf01 ตรวจแล้ว merge ให้ |
 
 ## ขั้นตอน (ทุก session ทั้ง 2 loop)
 1. **ก่อนเริ่ม:** `git fetch origin && git checkout -B <branch> origin/main` · อ่านหัวข้อ "กำลังทำอยู่" ด้านล่าง
@@ -51,6 +52,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น · ✅ **smf01 ตอบ 05/12:** `color-mix()` จุดนั้น = style ของ popup คำอธิบายประกอบใน pdfjs (เราไม่ได้ใช้ · ค่าผิดแค่ถูกข้าม ไม่พัง) **ไม่ใช่ตัวปัญหา** — ตัวจริงคือ pdfjs 6 ใช้ `Promise.withResolvers` (Cr119) / `structuredClone` (Cr98) ⇒ TV เปิด PDF ไม่ได้ (เดิมขึ้นว่า "ไฟล์เปิดไม่ได้") · แก้แล้ว: อัปโหลด = เรนเดอร์ทุกหน้าเป็น JPEG เก็บข้าง PDF · จอดูโหลดรูปก่อน (TV ไม่โหลด pdfjs เลย) · ไฟล์เก่าไม่มีรูป = ผู้มีสิทธิ์ `act_5s:manage` เปิดบนคอม 1 ครั้ง ระบบอัปรูปให้ · `src/utils/strategyPdf.js` (ลบเรื่องนี้ได้เมื่ออ่านแล้ว)
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-20 · smf01 · 🎨 **เพิ่ม loop `gemini` (UI เฉพาะหน้า)** — คำสั่ง user · กติกา/ไฟล์ห้ามแตะ/ขั้นตอนอยู่ `docs/GEMINI-UI-BRIEF.md` · Gemini push branch `gemini/*` เท่านั้น smf01 ตรวจด่านแล้ว merge
 - 2026-12-20 · smf01 · 🗄️ **ปลดระวางจิ๊กแทนการลบ** — จิ๊กที่มีประวัติตรวจลบไม่ได้ (inspections cascade) ⇒ ปุ่มลบใน `/pm-setup` เปลี่ยนเป็นปลดระวาง (`jigs.retired_at` + ปิด `pm_plans`/`pm_daily_line_targets`) · ซ่อนจากลิสต์ตั้งค่า/ลิสต์ตรวจ · DR trigger `trg_jig_delete_guard` (ลงแล้วผ่าน claude.ai/code 20/12 · ตรวจ has_col 1 · has_trigger 1) · `src/utils/jigRetire.js` · ด่าน `jig-delete-needs-history-check` · เทสต์ 5,803 ผ่าน · 📄 `docs/modules/equipment-shared-identity.md`
 - 2026-12-20 · smf01 · 🔗 **ด่านลบประเภทงานเสีย / ประเภท downtime** — FK `set null` เคยล้างประเภทในใบเก่าเงียบ ⇒ นับผ่าน `masterDeleteGuard` (`utils/masterRefs.js` spec `dr_defect_types`/`dr_downtime_types`) ก่อนถามยืนยัน · ใช้อยู่/นับไม่ได้ = ห้ามลบ ให้ปิดใช้งาน · `SetupTab.jsx` · ด่าน `dr-type-delete-needs-refs` · เทสต์ 5,798 ผ่าน · build ผ่าน · ไม่มี migration · 📄 `docs/modules/daily-report.md`
 - 2026-12-20 · smf01 · 🔗 **ด่านลบไลน์ที่ /line-setup นับปลายทางครบ 2 ฐาน** (คำสั่ง user "การไหลของข้อมูลให้ต่อเนื่อง") — เดิมเช็คแค่ AM รายวัน ⇒ FK cascade ลบตารางกะ/ช่าง/ปฏิทินไลน์เงียบ + ชื่อไลน์กำพร้า · ตอนนี้มีใครอ้าง = ห้ามลบ ใช้ปลดระวาง · `src/utils/lineRefs.js` (ใหม่ · `LINE_REF_TARGETS` วัดจากฐานจริง) `src/pages/LineSetup.jsx` + เทส + ด่าน `line-delete-needs-refs` · ไม่มี migration
