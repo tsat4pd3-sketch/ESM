@@ -317,6 +317,8 @@ const OEETooltip = ({ active, payload, label }) => {
 /* 📊 GaugeRing · MiniTrend · หัวแดชบอร์ด OEE ย้ายไป `src/components/OeeHeadline.jsx` (27/11)
    — แท็บ "รายพาร์ท" ใช้ก้อนเดียวกัน ⇒ ของกลาง (CLAUDE.md 26/11 · UI §0.1) */
 
+const METRIC_TOKEN = { a: 'var(--green)', p: 'var(--amber)', q: 'var(--blue)' };
+
 // ── Vertical metric bar (Live session card) ───────────────────────
 function MetricColumn({ label, value, target, color }) {
   const H = 130;
@@ -1996,9 +1998,9 @@ export default function OEEAnalytics() {
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>TARGET {(liveTarget || tdTarget).oee}%</div>
                   </div>
                   <div style={{ display: 'flex', gap: 14, flex: 'none' }}>
-                    <MetricColumn label="A" value={tdLiveRow?.calcA} target={(liveTarget || tdTarget).a} color={METRIC_COLOR.a} />
-                    <MetricColumn label="P" value={tdLiveRow?.calcP} target={(liveTarget || tdTarget).p} color={METRIC_COLOR.p} />
-                    <MetricColumn label="Q" value={tdLiveRow?.calcQ} target={(liveTarget || tdTarget).q} color={METRIC_COLOR.q} />
+                    <MetricColumn label="A" value={tdLiveRow?.calcA} target={(liveTarget || tdTarget).a} color={METRIC_TOKEN.a} />
+                    <MetricColumn label="P" value={tdLiveRow?.calcP} target={(liveTarget || tdTarget).p} color={METRIC_TOKEN.p} />
+                    <MetricColumn label="Q" value={tdLiveRow?.calcQ} target={(liveTarget || tdTarget).q} color={METRIC_TOKEN.q} />
                   </div>
                 </div>
               )}
@@ -2121,7 +2123,7 @@ export default function OEEAnalytics() {
                     return (
                       <span key={k}>
                         <b style={{ color: 'var(--muted)' }}>{k === 'oee' ? 'OEE' : k.toUpperCase()}</b>{' '}
-                        <b style={{ color: v.now != null ? (k === 'oee' ? oeeColor(v.now) : METRIC_COLOR[k]) : 'var(--muted)' }}>{v.now ?? '—'}{v.now != null ? '%' : ''}</b>
+                        <b style={{ color: v.now != null ? (k === 'oee' ? oeeColor(v.now) : METRIC_TOKEN[k]) : 'var(--muted)' }}>{v.now ?? '—'}{v.now != null ? '%' : ''}</b>
                         <span style={{ color: up ? 'var(--green)' : dn ? 'var(--red)' : 'var(--muted)' }}>
                           {v.diff == null ? trI18n(" (เทียบไม่ได้)") : ` (${up ? '▲+' : dn ? '▼' : '●'}${v.diff})`}
                         </span>
@@ -2143,7 +2145,7 @@ export default function OEEAnalytics() {
                 return (
                   <div key={k} style={{ flex: '1 1 120px', minWidth: 110, background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 11px' }}>
                     <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{k === 'oee' ? 'OEE' : k.toUpperCase()}</div>
-                    <div style={{ fontSize: 17, fontWeight: 900, color: v.now != null ? (k === 'oee' ? oeeColor(v.now) : METRIC_COLOR[k]) : 'var(--muted)' }}>
+                    <div style={{ fontSize: 17, fontWeight: 900, color: v.now != null ? (k === 'oee' ? oeeColor(v.now) : METRIC_TOKEN[k]) : 'var(--muted)' }}>
                       {v.now ?? '—'}{v.now != null ? '%' : ''}
                     </div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: up ? 'var(--green)' : dn ? 'var(--red)' : 'var(--muted)' }}>
@@ -2217,7 +2219,7 @@ export default function OEEAnalytics() {
               {/* 2.2 Pareto by cause */}
               <div style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '14px 16px' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{trI18n('2.2 Downtime แยกตามสาเหตุ')}<span style={{ fontWeight: 600, color: 'var(--muted2)' }}> {trI18n('· นาทีที่ไลน์หยุด')}</span></div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{trI18n('2.2 Downtime แยกตามสาเหตุ')}<span style={{ fontWeight: 600, color: 'var(--muted)' }}> {trI18n('· นาทีที่ไลน์หยุด')}</span></div>
                   <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--muted)' }}>
                     <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 'var(--r-xs)', background: 'var(--blue)', marginRight: 4, verticalAlign: 'middle' }} />{trI18n('นอกแผน')}</span>
                     <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 'var(--r-xs)', background: 'var(--muted2)', marginRight: 4, verticalAlign: 'middle' }} />{trI18n('ในแผน 📅')}</span>
@@ -2550,7 +2552,7 @@ export default function OEEAnalytics() {
              เหมือนกันหมด · `oeeColor` เหลือไว้เฉพาะ OEE (เกณฑ์ 80/60 = เกณฑ์ของ OEE จริงๆ) */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16, alignItems: 'stretch' }}>
         <KpiCard primary label={trI18n('OEE เฉลี่ย (= A × P × Q)')} value={kpi.oee}
-          color={statusColor(statusOf(kpi.oee, trTarget.oee))}
+          color={toneVar(statusOf(kpi.oee, trTarget.oee))}
           sub={`${kpi.sessions} ${trI18n("กะ · เป้า")} ≥ ${trTarget.oee}%`}
           calc={<>
             {kpi.a ?? '—'}% <span style={{ color: 'var(--muted)' }}>(A)</span> ×{' '}
@@ -2558,20 +2560,20 @@ export default function OEEAnalytics() {
             {kpi.q ?? '—'}% <span style={{ color: 'var(--muted)' }}>(Q)</span> = <b>{kpi.oee ?? '—'}%</b><br />
             <span style={{ color: 'var(--muted)' }}>{trI18n('สามใบขวามือคือตัวประกอบของเลขนี้ ไม่ใช่ตัวเลขคนละเรื่อง')}</span>
           </>} />
-        <KpiCard label="Availability (A)" value={kpi.a} color={statusColor(statusOf(kpi.a, trTarget.a))}
+        <KpiCard label="Availability (A)" value={kpi.a} color={toneVar(statusOf(kpi.a, trTarget.a))}
           sub={`${trI18n("เป้า")} ≥ ${trTarget.a}% · % ${trI18n("เวลาที่เครื่องพร้อม")}`}
           calc={<>
             {trI18n("เวลารับภาระ")} <b>{kpi.netAvailMin.toLocaleString()}</b> {trI18n('น.')}<br />
             − {trI18n("หยุดนอกแผน")} <b style={{ color: 'var(--blue)' }}>{kpi.unplannedMinTotal.toLocaleString()}</b> {trI18n('น.')}<br />
             = {trI18n("เดินเครื่อง")} <b>{Math.max(0, kpi.netAvailMin - kpi.unplannedMinTotal).toLocaleString()}</b> {trI18n("น.")}
           </>} />
-        <KpiCard label="Performance (P)" value={kpi.p} color={statusColor(statusOf(kpi.p, trTarget.p))}
+        <KpiCard label="Performance (P)" value={kpi.p} color={toneVar(statusOf(kpi.p, trTarget.p))}
           sub={`${trI18n("เป้า")} ≥ ${trTarget.p}% · % ${trI18n("ความเร็วผลิต")}`}
           calc={<>
             {trI18n("เวลาที่ควรใช้ตาม CT ÷ เวลาเดินเครื่อง")}<br />
             <span style={{ color: 'var(--muted)' }}>{trI18n('ผลิต')} {kpi.total.toLocaleString()} {trI18n('ชิ้น ใน')} {Math.max(0, kpi.netAvailMin - kpi.unplannedMinTotal).toLocaleString()} {trI18n('น.')}</span>
           </>} />
-        <KpiCard label="Quality (Q)" value={kpi.q} color={statusColor(statusOf(kpi.q, trTarget.q))}
+        <KpiCard label="Quality (Q)" value={kpi.q} color={toneVar(statusOf(kpi.q, trTarget.q))}
           sub={`${trI18n("เป้า")} ≥ ${trTarget.q}% · % ${trI18n("ชิ้นงานดี")}`}
           calc={<>
             {trI18n("ของดี")} <b style={{ color: 'var(--green)' }}>{kpi.okQtyTotal.toLocaleString()}</b> {trI18n('ชิ้น')}<br />
@@ -2928,10 +2930,10 @@ export default function OEEAnalytics() {
                   <td style={{ padding: '7px 10px', textAlign: 'right', color: 'var(--muted)', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.count}</td>
                   <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.totalQty.toLocaleString()}</td>
                   <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: g.unplannedMin > 60 ? 'var(--red)' : 'var(--text)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.unplannedMin.toLocaleString()}</td>
-                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: statusColor(statusOf(g.a, trTarget.a)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.a ?? '—'}{g.a != null ? '%' : ''}</td>
-                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: statusColor(statusOf(g.p, trTarget.p)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.p ?? '—'}{g.p != null ? '%' : ''}</td>
-                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: statusColor(statusOf(g.q, trTarget.q)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.q ?? '—'}{g.q != null ? '%' : ''}</td>
-                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: statusColor(statusOf(g.oee, trTarget.oee)), fontWeight: 900, fontSize: 14 }}>{g.oee ?? '—'}{g.oee != null ? '%' : ''}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: toneVar(statusOf(g.a, trTarget.a)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.a ?? '—'}{g.a != null ? '%' : ''}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: toneVar(statusOf(g.p, trTarget.p)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.p ?? '—'}{g.p != null ? '%' : ''}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: toneVar(statusOf(g.q, trTarget.q)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.q ?? '—'}{g.q != null ? '%' : ''}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: toneVar(statusOf(g.oee, trTarget.oee)), fontWeight: 900, fontSize: 14 }}>{g.oee ?? '—'}{g.oee != null ? '%' : ''}</td>
                 </tr>
               ))}
               {grouped.length === 0 && (
