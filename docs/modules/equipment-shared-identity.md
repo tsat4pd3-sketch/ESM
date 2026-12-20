@@ -106,3 +106,12 @@ policy จริงวันนี้คือ `using(true) / check(true)` ต�
 41 แถวเดิม **ไม่แตะ** (user เลือก "คุมสิทธิ์ + ส่งลิสต์ให้ทีมซ่อมเคาะ" 08/12)
 ลบ/ยุบแถวทะเบียนที่จับคู่ด้วย **ข้อความ** ต้องไล่นับปลายทางก่อน (`machines.machine_type_id` เป็น FK แต่
 `mo_item_type` เป็น text) — นับไม่ครบ = ห้ามลบ (fail-closed · กฎเดียวกับ `utils/masterRefs.js`)
+
+## 🗄️ ปลดระวางจิ๊ก แทนการลบ (2026-12-20 · smf01)
+`inspections.jig_id` เป็น **ON DELETE CASCADE** ⇒ ลบจิ๊กที่เคยตรวจ = ประวัติตรวจ + `inspection_results` หายถาวร
+(ใบแจ้งซ่อมที่เปิดจากการตรวจหลุดลิงก์เงียบ) · ตอนเพิ่มกติกานี้มี 221 จาก 402 จิ๊กที่มีประวัติตรวจแล้ว
+- ตัดสินที่ **`src/utils/jigRetire.js`** — `jigDeleteDecision()` · มีประวัติ = `retire` · ไม่มี = `delete` · นับไม่ได้ = `unknown` (ไม่ทำอะไร)
+- ปลดระวาง (`retireJig`) = `jigs.retired_at` + ปิด `pm_plans` ของทุกใบตรวจ + ปิด `pm_daily_line_targets` · **ไม่ลบข้อมูลใด ๆ**
+- ซ่อนจาก `/pm-setup` (เขียนบอกจำนวนบนจอ) และลิสต์ให้เลือกตรวจใน `PMCheckData` · ลิงก์ลึกไปดูประวัติยังเปิดได้
+- ด่านชั้นสองฝั่ง DB: trigger `trg_jig_delete_guard` (migration `20261220_jigs_retire_dr.sql`) · ด่านโค้ด `jig-delete-needs-history-check`
+- ยังไม่มีปุ่ม "นำกลับมาใช้" — ถ้าต้องการ: ล้าง `retired_at` แล้วเปิดแผน PM ที่ต้องการเอง

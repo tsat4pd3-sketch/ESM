@@ -10653,7 +10653,9 @@ test('🔀 insp-team-not-jig-only — ใบตรวจต้องแยกด
   const TEAM_AXIS = /checklist_id|amClIds|clDept|teamsKnown|isAmTeam|amCls/;
   /* ยกเว้นโดยเจตนา: เด็คสรุปรายเดือนรายงาน "PM/AM ที่พบผิดปกติ" รวมกันทั้ง 2 ฝั่งโดยตั้งใจ
      (หัวข้อบนสไลด์เขียน PM/AM) — จะแยกต้องให้ user สั่ง เพราะเปลี่ยนเนื้อรายงานผู้บริหาร */
-  const ALLOW = new Set(['src/lib/monthlyReviewPptx.js']);
+  /* + jigRetire.js (20/12): นับ "มีประวัติตรวจของทีมไหนก็ได้ไหม" ก่อนลบจิ๊ก — ลบ = cascade ใบของทุกทีม
+       ⇒ ต้องนับรวมทุกทีมโดยตั้งใจ (head count · ไม่ได้ดึงใบมาแสดง) */
+  const ALLOW = new Set(['src/lib/monthlyReviewPptx.js', 'src/utils/jigRetire.js']);
   const files = [];
   for (const dir of ['src', 'supabase/functions']) walk(join(ROOT, dir), ['.js', '.jsx', '.ts'], files);
   let checked = 0;
@@ -14792,4 +14794,17 @@ test('🔗 dr-type-delete-needs-refs — ลบ dr_defect_types / dr_downtime_ty
     assert.ok(new RegExp(`masterDeleteGuard\\([^)]*['"]${tbl}['"]`).test(body),
       `${tbl}: handleDelete ต้องเรียก masterDeleteGuard(…, '${tbl}') ก่อน delete`);
   }
+});
+
+/* 🗄️ ลบจิ๊กต้องนับประวัติตรวจก่อน (20/12) — inspections.jig_id cascade ⇒ ลบ = ประวัติหายถาวร · utils/jigRetire.js */
+test('🗄️ jig-delete-needs-history-check — PMSetup ต้องเรียก countJigInspections + jigDeleteDecision ก่อน jigs.delete()', () => {
+  const code = stripComments(readSrc('src/pages/PMSetup.jsx'));
+  const at = code.indexOf('const handleDelete');
+  assert.ok(at >= 0, 'หา handleDelete ไม่เจอ');
+  const body = code.slice(at);
+  const iCnt = body.search(/countJigInspections\s*\(/);
+  const iDec = body.search(/jigDeleteDecision\s*\(/);
+  const iDel = body.search(/from\(['"]jigs['"]\)\.delete\(\)/);
+  assert.ok(iCnt >= 0 && iDec >= 0, 'handleDelete ต้องนับประวัติตรวจผ่าน jigRetire.js');
+  assert.ok(iDel > iCnt && iDel > iDec, 'ต้องนับก่อน jigs.delete()');
 });
