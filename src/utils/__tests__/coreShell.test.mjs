@@ -4,13 +4,13 @@ import { readCoreShell, fillCoreTools, CORE_TOOL_KEYS, bangkokParts } from '../c
 
 const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 
-test('สวิตช์ต้นแบบ: ไม่เปิด = โครงเดิม · ?shell=core จำไว้ · ?shell=off ปิด', () => {
+test('สวิตช์: ค่าตั้งต้น = โครง Core · ?shell=off ถอยเฉพาะเครื่อง (จำไว้) · ?shell=core กลับ', () => {
   const st = mem();
-  assert.equal(readCoreShell('', st), false);
-  assert.equal(readCoreShell('?shell=core', st), true);
-  assert.equal(readCoreShell('', st), true);          // จำไว้ในเครื่อง
+  assert.equal(readCoreShell('', st), true);
   assert.equal(readCoreShell('?shell=off', st), false);
-  assert.equal(readCoreShell('', st), false);
+  assert.equal(readCoreShell('', st), false);         // จำไว้ในเครื่อง
+  assert.equal(readCoreShell('?shell=core', st), true);
+  assert.equal(readCoreShell('', st), true);
 });
 
 test('สวิตช์ต้นแบบ: อ่าน storage ไม่ได้ = โครงเดิม (ห้ามพังทั้งแอป)', () => {

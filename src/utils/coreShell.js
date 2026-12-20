@@ -1,17 +1,17 @@
-/* 🧭 โครงหน้าแบบ Core (แถบบน + Tool Bar 6 ปุ่มคงที่) — ต้นแบบ 20/12 · รอ user เคาะรูปก่อนเปิดทั้งระบบ (UI §0.1)
-   เปิดดูเฉพาะเครื่องตัวเอง: ต่อท้าย URL `?shell=core` (จำไว้ในเครื่อง) · ปิด `?shell=off`
-   ไม่เปิด = แอปเหมือนเดิมเป๊ะทุกพิกเซล · อ่านครั้งเดียวตอนโหลดแอป (สลับแล้วรีโหลด) */
+/* 🧭 โครงหน้าแบบ Core (แถบบน + Tool Bar 6 ปุ่มคงที่) — 20/12 user สั่ง "ต่อดิ" ⇒ **เปิดทั้งระบบเป็นค่าตั้งต้น**
+   ถอยกลับโครงเดิมเฉพาะเครื่อง: ต่อท้าย URL `?shell=off` (จำไว้ในเครื่อง) · กลับมา `?shell=core`
+   อ่านครั้งเดียวตอนโหลดแอป (สลับแล้วรีโหลด) · อ่าน storage ไม่ได้ = โครงเดิม */
 const KEY = 'esm_shell';
 
 export function readCoreShell(search = typeof window !== 'undefined' ? window.location.search : '', store = typeof localStorage !== 'undefined' ? localStorage : null) {
   try {
     const q = new URLSearchParams(search || '').get('shell');
     if (store) {
-      if (q === 'core') store.setItem(KEY, 'core');
-      else if (q === 'off') store.removeItem(KEY);
-      return store.getItem(KEY) === 'core';
+      if (q === 'off') store.setItem(KEY, 'off');
+      else if (q === 'core') store.removeItem(KEY);
+      return store.getItem(KEY) !== 'off';
     }
-    return q === 'core';
+    return q !== 'off';
   } catch {
     return false;   // อ่าน storage ไม่ได้ = โครงเดิม (ห้ามพังทั้งแอปเพราะสวิตช์ต้นแบบ)
   }
