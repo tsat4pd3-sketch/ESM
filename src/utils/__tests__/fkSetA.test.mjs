@@ -33,3 +33,9 @@ test('🔗 fk-set-a Main: คำถาม LPA ห้ามลบเมื่อ�
     assert.doesNotMatch(fk(s, n), /on delete/, n);
   assert.equal((s.match(/add constraint fk_seta_/g) || []).length, 5);
 });
+
+test('🔗 fk-set-b Main: ลบจุดงานแล้วตำแหน่งประจำหายตาม (cascade) · สำรองก่อนลบ', () => {
+  const s = mig('20261220c_home_pos_station_fk_main.sql');
+  assert.match(fk(s, 'fk_setb_home_pos_station'), /references public\.workstations\(id\) on delete cascade/);
+  assert.ok(s.indexOf('create table archive.') < s.indexOf('delete from public.employee_home_positions'), 'ต้องสำรองใน archive ก่อนลบ');
+});
