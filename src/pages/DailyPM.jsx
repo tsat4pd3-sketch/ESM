@@ -37,9 +37,6 @@ import { buildStationIndex, groupLineUnits } from '../utils/amStations'   // �
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
 
-const PM_TOKEN = { red: 'var(--red)', orange: 'var(--amber)', pending: 'var(--blue)', idle: 'var(--muted)', green: 'var(--green)', none: 'var(--muted)' }
-const pmTone = (k) => PM_TOKEN[k] || 'var(--muted)'
-
 /* 🔧 B3 (02/11) — สถานะการติดตามใบซ่อมของผลตรวจ NG หนึ่งใบ · ป้าย MO = moStatusLabel() เท่านั้น */
 function AmMoChip({ follow }) {
   const st = follow?.state
@@ -317,7 +314,7 @@ export default function DailyPM() {
               const n = dashboard.filter(r => r.status === k).length
               if (!n) return null
               const meta = DAILY_PM_STATUS_META[k]
-              const col = pmTone(k)
+              const col = meta.color
               return (
                 <span key={k} className={k === 'red' ? 'dt-alarm-banner' : undefined}
                   style={{ fontSize: 12, fontWeight: 800, padding: '4px 12px', borderRadius: 'var(--r-pill)', background: `${tint(col, 'dim')}`, color: col, border: `1px solid ${tint(col, 'line')}` }}>
@@ -335,7 +332,7 @@ export default function DailyPM() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: 14 }}>
             {dashboard.map(row => {
               const meta = DAILY_PM_STATUS_META[row.status] ?? DAILY_PM_STATUS_META.none
-              const col = pmTone(row.status)
+              const col = meta.color
               // นาฬิกาของ window ตรวจ: pending = เหลืออีกกี่นาที / orange = เกินมาแล้วกี่นาที
               const dueMs = row.firstOrderAt ? new Date(row.firstOrderAt).getTime() + DAILY_PM_WINDOW_MIN * 60000 : null
               const dueDiffMin = dueMs != null ? Math.round((dueMs - now.getTime()) / 60000) : null

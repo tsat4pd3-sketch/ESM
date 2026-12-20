@@ -69,10 +69,10 @@ export function attendanceState(log) {
   return 'absent';
 }
 export const ATTEND_META = Object.freeze({
-  present:   { label: 'มา',               color: '#22c55e' },
-  leave:     { label: 'ลา',               color: '#f59e0b' },
-  absent:    { label: 'ขาด',              color: '#ef4444' },
-  unchecked: { label: 'ยังไม่เช็คชื่อ',   color: '#64748b' },
+  present:   { label: 'มา',               color: 'var(--green)' },
+  leave:     { label: 'ลา',               color: 'var(--amber)' },
+  absent:    { label: 'ขาด',              color: 'var(--red)' },
+  unchecked: { label: 'ยังไม่เช็คชื่อ',   color: 'var(--muted)' },
 });
 
 /* ── ลำดับชั้น org_nodes ── */
@@ -498,9 +498,9 @@ export function layoutPeople({ stations = [], homeByEmp = {}, attendance = {}, e
 
 /** สีกะบนผัง LAYOUT — ตรงตำนานบอร์ดกระดาษ (เขียว/น้ำเงิน) · ไม่รู้กะ = เทา */
 export const SHIFT_META = Object.freeze({
-  day:   { label: 'กะเช้า', color: '#22c55e' },
-  night: { label: 'กะดึก',  color: '#3b82f6' },
-  none:  { label: 'ยังไม่ตั้งกะ', color: '#64748b' },
+  day:   { label: 'กะเช้า', color: 'var(--green)' },
+  night: { label: 'กะดึก',  color: 'var(--blue)' },
+  none:  { label: 'ยังไม่ตั้งกะ', color: 'var(--muted)' },
 });
 export const shiftMeta = (s) => SHIFT_META[s] || SHIFT_META.none;
 

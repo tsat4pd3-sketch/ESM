@@ -117,7 +117,7 @@ export default function DowntimeTimeline({ sessions = [], downtimes = [], workDa
         ...sp, planned,
         open: !d.ended_at && !(Number(d.duration_min) > 0),
         name: d.dr_downtime_types?.name_th || tr("ไม่ระบุประเภท"),
-        color: planned ? PLANNED_COLOR : (d.dr_downtime_types?.color || '#ef4444'),
+        color: planned ? PLANNED_COLOR : (d.dr_downtime_types?.color || 'var(--red)'),
         machine: d.machine_no || '',
         note: d.description || '',
         mins: Number(d.duration_min) || Math.round((sp.en - sp.st) / 60000),
@@ -153,7 +153,7 @@ export default function DowntimeTimeline({ sessions = [], downtimes = [], workDa
     <div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
         <span><span style={{ display: 'inline-block', width: 12, height: 10, background: RUN_COLOR, borderRadius: 'var(--r-xs)', marginRight: 4, verticalAlign: -1 }} />{tr('เดินเครื่อง')}</span>
-        <span><span style={{ display: 'inline-block', width: 12, height: 10, background: '#ef4444', borderRadius: 'var(--r-xs)', marginRight: 4, verticalAlign: -1 }} />{tr('หยุดนอกแผน (สีตามประเภท)')}</span>
+        <span><span style={{ display: 'inline-block', width: 12, height: 10, background: 'var(--red)', borderRadius: 'var(--r-xs)', marginRight: 4, verticalAlign: -1 }} />{tr('หยุดนอกแผน (สีตามประเภท)')}</span>
         <span><span style={{ display: 'inline-block', width: 12, height: 10, background: PLANNED_COLOR, borderRadius: 'var(--r-xs)', marginRight: 4, verticalAlign: -1 }} />{tr('หยุดตามแผน (ไม่นับเป็น loss)')}</span>
         <span style={{ opacity: 0.8 }}>{tr('· แตะแถบเพื่อดูรายละเอียด')}</span>
       </div>
@@ -180,7 +180,7 @@ export default function DowntimeTimeline({ sessions = [], downtimes = [], workDa
               <div key={r.line} style={{ display: 'flex', alignItems: 'center', gap: 0, marginBottom: 4 }}>
                 <div style={{ width: labelW, flexShrink: 0, paddingRight: 8, minWidth: 0 }}>
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.line}>{r.line}</div>
-                  <div style={{ fontSize: 11, color: unplannedMin > 0 ? '#ef4444' : 'var(--muted)' }}>
+                  <div style={{ fontSize: 11, color: unplannedMin > 0 ? 'var(--red)' : 'var(--muted)' }}>
                     {unplannedMin > 0 ? `${tr("หยุด")} ${unplannedMin} ${tr("น.")}` : tr("ไม่มีหยุดนอกแผน")}
                   </div>
                   {unaccMin > CLOSE_AHEAD_WARN_MIN && (

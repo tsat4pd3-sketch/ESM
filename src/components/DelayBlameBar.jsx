@@ -35,7 +35,7 @@ export default function DelayBlameBar({ day, chains = [], size = 12, maxChains =
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 10, minWidth: 0 }}>
         {lateJobs > 0 && (
           <span title={tr('งานที่หลุดกรอบเวลาของตัวเองในวันงานนี้ — รวมใบที่ช้าแล้วปิดไปได้แล้ว (คนละเลขกับ \'ดีเลย์ N ใบ\' ที่บอกว่าตอนนี้ค้างกี่ใบ)')}
-            style={chip('#ef4444')}>
+            style={chip('var(--red)')}>
             {tr("วันนี้หลุดกรอบ")} {lateJobs} {tr("งาน")}
             <span style={{ fontSize: size - 1, fontWeight: 600, color: 'var(--muted)' }}>
               ({tr("ปิดช้า")} {lateDone} {tr('· ยังค้าง')} {stillLate})
@@ -46,7 +46,7 @@ export default function DelayBlameBar({ day, chains = [], size = 12, maxChains =
           <span title={dayOver
               ? tr("ใบที่ปิดไม่ได้จนจบวันงานนั้น — ของจริงคือถูกยกยอดไปวันถัดไป")
               : tr("ใบที่คิวดันไปจบเลยกรอบวันงาน (08:00 ของวันถัดไป) — ของจริงคือต้องยกยอดไปวันถัดไป")}
-            style={chip('#f59e0b')}>↷ {dayOver ? tr("ไม่จบในวันงาน") : tr("ต้องยกยอด")} {willCarry} {tr('ใบ')}</span>
+            style={chip('var(--amber)')}>↷ {dayOver ? tr("ไม่จบในวันงาน") : tr("ต้องยกยอด")} {willCarry} {tr('ใบ')}</span>
         )}
         {carriedIn > 0 && (
           <span title={tr('ใบที่ยกยอดมาจากกะ/วันก่อน = หนี้เก่าที่วันนี้ต้องแบก')}
@@ -69,7 +69,7 @@ export default function DelayBlameBar({ day, chains = [], size = 12, maxChains =
             </span>
           )}
           <MatLabel mat={c.root?.mat_no} size={size - 0.5} />
-          <span style={{ fontWeight: 800, color: c.victimCount > 0 ? '#ef4444' : '#f59e0b' }}>
+          <span style={{ fontWeight: 800, color: c.victimCount > 0 ? 'var(--red)' : 'var(--amber)' }}>
             {/* 🔴 ยังไม่ปิด = เวลาที่นับได้เป็นเพียง "ถึงตอนนี้/ถึงปลายวัน" ⇒ ต้องมี ≥ กำกับ */}
             {c.victimCount > 0
               ? `${tr("กินเวลาเกิน")} ${c.rootUnclosed ? '≥ ' : ''}${fmtSlipMin(c.ownLateMin)}`
@@ -78,7 +78,7 @@ export default function DelayBlameBar({ day, chains = [], size = 12, maxChains =
           </span>
           {c.victimCount > 0 ? (
             <span title={`${tr("ใบที่ถูกเลื่อนออกไปเพราะใบนี้")}: ${c.victims.map(v => `${v.o?.prod_no || v.key} (+${v.blameMin} ${tr("น.")})`).join(' · ')}`}
-              style={{ fontWeight: 700, color: '#f97316' }}>
+              style={{ fontWeight: 700, color: 'var(--amber)' }}>
               → {tr("พาลไป")} {c.victimCount} {tr("ใบ")}
               <span style={{ fontWeight: 600, color: 'var(--muted)' }}>
                 {' '}{tr('(หนักสุด +')}{fmtSlipMin(Math.max(...c.victims.map(v => v.blameMin)))})

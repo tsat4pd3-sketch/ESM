@@ -46,7 +46,7 @@ import { loadDocForms } from '../utils/docForms';
 import { downloadCsvDoc } from '../utils/csvDoc';
 import { loadFamilyQtyTotals, familyQtyChip } from '../utils/familyTotals';
 import { tr } from '../utils/i18n';
-import { tint, statusColor } from '../utils/statusTone';
+import { tint, toneVar } from '../utils/statusTone';
 import { fetchAllRows } from '../utils/fetchAllRows';          // ทะเบียนที่โตได้ ห้าม select() เปล่า (เพดาน 1000 แถว)
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 import { askConfirm } from '../utils/askConfirm';
@@ -176,15 +176,13 @@ function RelatedLinks({ matNo, productId }) {
    สถานะ/สี มาจาก `src/utils/productReadiness.js` ห้ามตั้งเองที่นี่
    🔴 เหลือง "…" = Routing/Packaging ที่ **อนาคตต้องบังคับ** (คำสั่ง user 22/09) — เตือน ไม่บล็อก
    กดชิปแล้วเด้งไปแท็บที่ต้องไปเติม (บทเรียน worklist: บอกเฉยๆ ว่าขาด = ไม่มีใครไปเติม) */
-const READY_TOKEN = { ok: 'var(--green)', wait: 'var(--amber)', miss: 'var(--red)', na: 'var(--muted)' };
-const qtyToneToken = (t) => (t === 'good' ? 'var(--green)' : t === 'warn' ? 'var(--amber)' : t === 'bad' ? 'var(--red)' : 'var(--muted)');
 
 function ReadyChips({ ready, onGo, compact }) {
   return (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
       {ready.steps.map(st => {
         const c = READINESS_COLOR[st.status];
-        const fg = READY_TOKEN[st.status] || 'var(--muted)';
+        const fg = c.fg;
         const go = onGo && st.status !== 'na' ? () => onGo(st.key) : undefined;
         const title = st.hint ? `${st.label}: ${st.hint}`
           : st.status === 'ok' ? `${st.label}: ${tr("มีแล้ว")}`
@@ -1056,7 +1054,7 @@ export default function ProductMaster() {
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       {/* 3 สถานะ ห้ามยุบ: ผลิตแล้ว N / ยังไม่เคยผลิต / อ่านไม่ได้ (เดิม `totalQty > 0 &&` ซ่อน 2 อันหลัง) */}
-                      <span style={{ fontSize: 11, color: qtyToneToken(qtyChip.tone), fontWeight: qtyChip.tone === 'good' ? 700 : 600 }}>{qtyChip.text}</span>
+                      <span style={{ fontSize: 11, color: toneVar(qtyChip.tone), fontWeight: qtyChip.tone === 'good' ? 700 : 600 }}>{qtyChip.text}</span>
                       {/* ✅ แถบความครบ — แทนชิป BOM/Kanban เดิม (เดิมบอกแค่ 2 ขั้น คนยังต้องไล่เปิดแท็บอื่นเอง) */}
                       <ReadyChips ready={readyOf(item)} onGo={goFixStep(item)} />
                       {totalBom > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>({totalBom} {tr("พาร์ทใน")} BOM)</span>}
