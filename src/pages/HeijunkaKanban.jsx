@@ -1830,7 +1830,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         {/* 👁 04/11 — /heijunka ดูสัญญาณอย่างเดียว · บอกทางไปจอทำรายการทุกมุมมอง */}
         {!isOps && (
           <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out">{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in">{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
+            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
           </span>
         )}
         {viewMode === 'demand' && (
