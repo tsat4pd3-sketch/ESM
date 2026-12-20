@@ -132,6 +132,22 @@ export const MASTER_REF_SPECS = {
       ['cost_centers', 'company', 'ทะเบียน Cost Center'],
     ],
   },
+  /* 🧾 ประเภทงานเสีย / ประเภท downtime (20/12) — ปลายทางผูกด้วย id (uuid)
+     FK ฝั่ง DB เป็น `on delete set null` ⇒ ลบแล้ว "ไม่ error" แต่ใบเก่าทุกใบหลุดประเภทเงียบ
+     (พาเรโต/%Q ของเสียเพี้ยน · หมวด downtime ตามแผน/นอกแผนหาย = %A เปลี่ยน) · ใช้อยู่ = ปิดใช้งานแทน */
+  dr_defect_types: {
+    label: 'ประเภทงานเสีย',
+    keysOf: r => uniq([r?.id]),
+    targets: [['defect_logs', 'defect_type_id', 'ใบของเสีย']],
+  },
+  dr_downtime_types: {
+    label: 'ประเภท downtime',
+    keysOf: r => uniq([r?.id]),
+    targets: [
+      ['downtime_logs', 'downtime_type_id', 'ใบเครื่องหยุด'],
+      ['machine_reason_map', 'downtime_type_id', 'แผนที่สาเหตุจากเครื่อง'],
+    ],
+  },
   repair_wi_registry: {
     label: 'WI ซ่อม',
     mode: 'contains',

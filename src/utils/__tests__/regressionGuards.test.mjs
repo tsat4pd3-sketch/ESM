@@ -14779,3 +14779,17 @@ test('🔗 line-delete-needs-refs — ลบไลน์ต้องนับป
   assert.ok(iRefs >= 0 && iBlock >= 0, 'handleDeleteLine ต้องเรียก countLineRefs + lineDeleteBlockText (utils/lineRefs.js)');
   assert.ok(iDel < 0 || (iRefs < iDel && iBlock < iDel), 'ต้องนับปลายทางก่อน production_lines.delete()');
 });
+
+/* 🔗 ลบประเภทงานเสีย/ประเภท downtime ต้องนับใบที่ใช้อยู่ก่อน (20/12) — FK `on delete set null`
+   ⇒ ลบสำเร็จไม่มี error แต่ใบเก่าหลุดประเภททั้งชุด (พาเรโต/%Q/%A เพี้ยนย้อนหลัง) · ใช้ masterDeleteGuard (utils/masterRefs.js) */
+test('🔗 dr-type-delete-needs-refs — ลบ dr_defect_types / dr_downtime_types ต้องผ่าน masterDeleteGuard ก่อน delete', () => {
+  const code = stripComments(readSrc('src/pages/dailyReport/SetupTab.jsx'));
+  for (const tbl of ['dr_defect_types', 'dr_downtime_types']) {
+    const iDel = code.search(new RegExp(`from\\(['"]${tbl}['"]\\)\\.delete\\(\\)`));
+    assert.ok(iDel >= 0, `หา ${tbl}.delete() ไม่เจอ — ย้ายไปไหน ให้ย้ายด่านตาม`);
+    const fnAt = code.lastIndexOf('const handleDelete', iDel);
+    const body = code.slice(fnAt, iDel);
+    assert.ok(new RegExp(`masterDeleteGuard\\([^)]*['"]${tbl}['"]`).test(body),
+      `${tbl}: handleDelete ต้องเรียก masterDeleteGuard(…, '${tbl}') ก่อน delete`);
+  }
+});

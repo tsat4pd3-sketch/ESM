@@ -33,7 +33,7 @@ function fakeClient(answers = {}, log = []) {
 test('ทะเบียนที่ประกาศไว้ ต้องมี keysOf + targets ครบทุกตัว', () => {
   const regs = Object.keys(MASTER_REF_SPECS);
   assert.deepEqual(regs.sort(), [
-    'companies', 'container_categories', 'customers', 'die_op_types', 'die_press_lines', 'die_set_kinds', 'repair_wi_registry',
+    'companies', 'container_categories', 'customers', 'die_op_types', 'die_press_lines', 'die_set_kinds', 'dr_defect_types', 'dr_downtime_types', 'repair_wi_registry',
     'suppliers', 'trial_reasons', 'uom_units',
   ]);
   for (const [name, spec] of Object.entries(MASTER_REF_SPECS)) {
@@ -154,4 +154,27 @@ test('📏 uom_units — นับ 3 ปลายทาง ด้วย code + �
   assert.equal(refs.partial, false);
   assert.deepEqual(log.map(q => `${q.table}.${q.col}`).sort(), ['bom_items.uom', 'material_request_items.unit', 'parts_master.uom']);
   assert.deepEqual(log[0].vals, ['PC', 'EA', 'PCS']);
+});
+
+test('ประเภทงานเสีย/downtime: นับด้วย id · ใช้อยู่ = ห้ามลบ · นับล้ม = ห้ามลบ · ไม่มีใครใช้ = ลบได้', async () => {
+  const log = [];
+  const used = await loadMasterRefs(fakeClient({ defect_logs: 12 }, log), 'dr_defect_types', { id: 'u1', name_th: 'ร้าว' });
+  assert.equal(log[0].col, 'defect_type_id');
+  assert.deepEqual(log[0].vals, ['u1']);
+  assert.match(masterBlockMessage('dr_defect_types', 'ร้าว', used), /ใบของเสีย 12/);
+
+  const dtLog = [];
+  const dt = await loadMasterRefs(fakeClient({ machine_reason_map: 2 }, dtLog), 'dr_downtime_types', { id: 'd1' });
+  assert.deepEqual(dtLog.map(q => q.table).sort(), ['downtime_logs', 'machine_reason_map']);
+  assert.equal(dt.total, 2);
+
+  const failed = await loadMasterRefs(fakeClient({ downtime_logs: { code: '57014' } }), 'dr_downtime_types', { id: 'd1' });
+  assert.equal(failed.partial, true);
+  assert.notEqual(masterBlockMessage('dr_downtime_types', 'x', failed), null);
+
+  const noId = await loadMasterRefs(fakeClient(), 'dr_defect_types', {});
+  assert.equal(noId.partial, true);
+
+  const free = await masterDeleteGuard(fakeClient(), 'dr_defect_types', r => r?.name_th)({ id: 'u2', name_th: 'ใหม่' });
+  assert.equal(free, null);
 });
