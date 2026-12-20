@@ -77,7 +77,6 @@ export const LINE_REF_TARGETS = {
   ],
   dr: [
     ['production_sessions', 'line_name', 'กะผลิต', 'name'],
-    ['production_shots', 'line_name', 'ยอดช็อต', 'name'],
     ['production_plan_lots', 'line_name', 'แผนล็อต', 'name'],
     ['prod_orders', 'closed_from_line', 'ใบผลิต', 'name'],
     ['machines', 'line_name', 'เครื่องจักร/จิ๊ก/แม่พิมพ์', 'name'],
@@ -92,7 +91,6 @@ export const LINE_REF_TARGETS = {
     ['pm_daily_line_targets', 'line_name', 'AM รายวัน', 'name'],
     ['pm_daily_alerts', 'line_name', 'แจ้งเตือน PM', 'name'],
     ['pm_coordination_plans', 'line_name', 'แผน PM', 'name'],
-    ['pm_org_nodes', 'line_name', 'ผัง PM', 'name'],
     ['break_line_rules', 'line_name', 'เวลาพักรายไลน์', 'name'],
     ['ct_proposals', 'line_name', 'เสนอ CT', 'name'],
     ['mtn_orders', 'line_name', 'ใบแจ้งซ่อม', 'name'],

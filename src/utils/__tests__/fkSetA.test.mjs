@@ -39,3 +39,43 @@ test('🔗 fk-set-b Main: ลบจุดงานแล้วตำแหน่
   assert.match(fk(s, 'fk_setb_home_pos_station'), /references public\.workstations\(id\) on delete cascade/);
   assert.ok(s.indexOf('create table archive.') < s.indexOf('delete from public.employee_home_positions'), 'ต้องสำรองใน archive ก่อนลบ');
 });
+
+test('🧹 set-c: ตารางที่ถอดแล้วห้ามมีโค้ดกลับมาอ้าง · migration สำรองก่อน drop', async () => {
+  const { readdirSync, statSync } = await import('node:fs');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+  const hits = [];
+  const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (f === '__tests__') continue;
+    if (statSync(p).isDirectory()) walk(p); else if (/\.(jsx?|mjs|ts)$/.test(f)) {
+      const s = readFileSync(p, 'utf8'); for (const t of ['mtn_mo_counter', 'pm_org_nodes', 'document_controls', 'document_control_revisions'])
+        if (new RegExp(`['"\`]${t}['"\`]`).test(s)) hits.push(`${p}: ${t}`); } } };
+  walk(root);
+  assert.deepEqual(hits, [], 'ตารางถูก drop แล้ว (20261220d_drop_stale_tables_*)');
+  for (const f of ['20261220d_drop_stale_tables_dr.sql', '20261220d_drop_stale_tables_main.sql']) {
+    const s = mig(f);
+    assert.ok(s.indexOf('create table archive.') < s.indexOf('drop table'), `${f}: สำรองก่อน drop`);
+    assert.doesNotMatch(s, /drop table[^;]*cascade/i, `${f}: ห้าม drop cascade`);
+  }
+});
+
+test('🧹 set-d: ตารางที่ไม่มีใครใช้ถูกถอดแล้ว ห้ามโค้ดกลับมาอ้าง · สำรองก่อน drop · ไม่ cascade', async () => {
+  const { readdirSync, statSync } = await import('node:fs');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+  /* profiles/notifications ฝั่ง DR ไม่อยู่ในลิสต์ — ชื่อเดียวกันยังใช้อยู่ฝั่ง Main (supabase ไม่ใช่ supabaseDR) */
+  const GONE = ['kanban_scans', 'production_shots', 'user_signatures', 'guests', 'stock_outflow_rules',
+    'act08_s3_assess', 'employee_photo_purge_log', 'kpi_items'];
+  const hits = [];
+  const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (f === '__tests__') continue;
+    if (statSync(p).isDirectory()) walk(p); else if (/\.(jsx?|mjs|ts)$/.test(f)) {
+      const s = readFileSync(p, 'utf8'); for (const t of GONE) if (new RegExp(`['"\`]${t}['"\`]`).test(s)) hits.push(`${p}: ${t}`); } } };
+  walk(root);
+  assert.deepEqual(hits, [], 'ตารางถูก drop แล้ว (20261220e_drop_unused_tables_*)');
+  for (const f of ['20261220e_drop_unused_tables_dr.sql', '20261220e_drop_unused_tables_main.sql']) {
+    const s = mig(f);
+    assert.ok(s.indexOf('create table archive.') < s.indexOf('drop table'), `${f}: สำรองก่อน drop`);
+    assert.doesNotMatch(s, /drop (table|function)[^;]*cascade/i, `${f}: ห้าม cascade`);
+  }
+  const dr = mig('20261220e_drop_unused_tables_dr.sql');
+  assert.ok(dr.indexOf('drop table public.profiles') < dr.indexOf('drop function public.current_user_is_admin'),
+    'ลบ profiles (policy ที่เรียกฟังก์ชัน) ก่อนลบฟังก์ชัน');
+  assert.match(dr, /lock_timeout[\s\S]*drop trigger if exists trg_post_shipment_outflow/, 'trigger บนตารางที่มีคนเขียนตลอดต้องมี lock_timeout');
+});
