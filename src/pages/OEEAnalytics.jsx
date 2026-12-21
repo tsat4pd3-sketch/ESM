@@ -2741,6 +2741,8 @@ export default function OEEAnalytics() {
         <div style={{ minWidth: 0 }}>
           <ParetoAbcChart title={`Pareto — Downtime ${dtIncludePlanned ? trI18n('ทุกประเภท') : trI18n('นอกแผน')} ${trI18n("รายประเภท (นาที")})`}
             records={dtRecords} dims={DT_DIMS} unit={trI18n("นาที")} focus={dtFocus}
+            /* 📈 21/12 แท็บ "แนวโน้ม" ในหน้าต่างเจาะ — ช่วง+ขนาดแท่งเดียวกับแถบเวลาบนหน้า (ข้อมูลชุดเดียวกัน) */
+            trendRange={{ from: dateFrom, to: dateTo, scale: period }}
             emptyText={dtIncludePlanned ? trI18n('ไม่มีข้อมูล Downtime') : trI18n('ไม่มี Downtime นอกแผนในช่วงนี้')}
             error={trErr.dt} onRetry={loadData}
             sectionStyle={s.section} titleStyle={s.title} />
