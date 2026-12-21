@@ -7,27 +7,15 @@
  *
  * ⚠️ หมายเหตุท้ายใบเป็น "เนื้อฟอร์ม" (บอกขั้นตอนงาน) ไม่ใช่ footer ของทะเบียน จึงอยู่ในโค้ด
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot } from '../utils/docForms';
 /* 📎 ภาคผนวกรูปหลักฐาน = เอกสารแนบต่อท้าย **ไม่แตะเนื้อฟอร์มที่ขึ้นทะเบียน** (13/10 · คำสั่ง user)
    ของกลางอยู่ที่ lib/photoAppendix.js — ใบอื่นที่จะแนบรูปต้องใช้ตัวเดียวกัน ห้ามก๊อปไปเขียนใหม่ */
 import { photoAppendixHtml, PHOTO_APPENDIX_CSS, waitImgsScript } from './photoAppendix';
 import tsLogoUrl from '../assets/TS logo.png';
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ROWS_PER_PAGE = 15;
 
-async function urlToDataUrl(url) {
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 const d2 = v => (v ? new Date(v + 'T00:00:00').toLocaleDateString('th-TH', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const n0 = v => (v == null || v === '' ? '' : Number(v).toLocaleString('th-TH'));

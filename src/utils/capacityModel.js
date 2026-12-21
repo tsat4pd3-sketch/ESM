@@ -6,6 +6,7 @@
    - โชว์ช่วง P25–median–P75 = ความเสี่ยง (บางกะได้น้อยแค่ไหน) + ให้เลือกวางแผนที่ median หรือ P25
    ทุกฟังก์ชันเป็น pure — หน้าเป็นคน fetch แล้วส่งเข้ามา
    ═══════════════════════════════════════════════════════════════════════════ */
+import { median } from './median.js';
 
 export const MIN_SESSIONS = 3;       // ต้องมีอย่างน้อยกี่กะ ถึงเชื่อ median จากของจริง
 export const HISTORY_DAYS = 60;      // หน้าต่างประวัติที่ใช้ (recency — สะท้อนสภาพปัจจุบัน)
@@ -32,12 +33,6 @@ export const FALLBACK_SHIFT_BREAK_MIN = 80;
 export const netShiftMin = (grossMin = DEFAULT_SHIFT_MIN, breakMin = FALLBACK_SHIFT_BREAK_MIN) =>
   Math.max(60, (Number(grossMin) || DEFAULT_SHIFT_MIN) - Math.max(0, Number(breakMin) || 0));
 
-export function median(arr) {
-  if (!arr?.length) return null;
-  const s = [...arr].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
 
 export function percentile(arr, p) {
   if (!arr?.length) return null;

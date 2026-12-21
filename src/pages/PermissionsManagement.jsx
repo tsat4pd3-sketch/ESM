@@ -14,6 +14,7 @@ import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import SearchInput from '../components/SearchInput';
+import Switch from '../components/Switch';
 import Segmented from '../components/Segmented';
 import { normSearch } from '../components/SearchSelect';
 import { POSITION_LEVELS } from '../utils/positions';
@@ -196,7 +197,7 @@ const PAGE_GROUPS = [
       { key: 'page:/qr-labels',         label: 'พิมพ์ป้าย QR อุปกรณ์' },
       { key: 'page:/audit-log',        label: 'ประวัติการแก้ไขข้อมูล (Audit Log)' },
       { key: 'page:/schema',           label: 'โครงสร้างฐานข้อมูล — ตาราง/คีย์/ความสัมพันธ์ (อ่านอย่างเดียว ไม่เห็นข้อมูลในตาราง)' },
-      { key: 'page:/ai-assist',        label: 'ผู้ช่วย AI (ต้นแบบ) — แปลคำที่ขาด EN · ชี้ป้ายทะเบียนที่อาจซ้ำ (ปุ่ม AI ต้องมี ai:assist ด้วย)' },
+      { key: 'page:/ai-assist',        label: 'ผู้ช่วย AI (ต้นแบบ) — แปลคำที่ขาด EN · ชี้ป้ายทะเบียนที่อาจซ้ำ (ปุ่ม AI ต้องมี ai:assist ด้วย · หัวหน้าช่างเข้าได้ผ่าน ai:assist_mtn ไม่ต้องติ๊กที่นี่)' },
       { key: 'page:/storage-maintenance', label: 'ดูแลพื้นที่จัดเก็บ / ค่าเน็ต — บีบรูปที่อัปไว้แล้ว' },
     ],
   },
@@ -635,14 +636,8 @@ export default function PermissionsManagement() {
             { value: 'action', label: tr("การทำงาน") },
           ]} />
           <SearchInput value={q} onChange={setQ} fields={tr("ชื่อฟังก์ชัน / คีย์สิทธิ์")} />
-          <label className="tbtn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
-            {tr('เฉพาะที่ชุดสิทธิ์ต่างกัน')}
-          </label>
-          <label className="tbtn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={hideUnused} onChange={e => setHideUnused(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
-            {tr('ซ่อนชุดสิทธิ์ที่ยังไม่มีใครถือ')}
-          </label>
+          <Switch checked={onlyDiff} onChange={setOnlyDiff}>{tr('เฉพาะที่ชุดสิทธิ์ต่างกัน')}</Switch>
+          <Switch checked={hideUnused} onChange={setHideUnused}>{tr('ซ่อนชุดสิทธิ์ที่ยังไม่มีใครถือ')}</Switch>
           <span className="spacer" />
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>
             {matrixStat.rowsN.toLocaleString()} {tr('ฟังก์ชัน ·')} {matrixCols.length} {tr("ชุดสิทธิ์")}

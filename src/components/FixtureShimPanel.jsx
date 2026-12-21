@@ -11,6 +11,11 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import Field, { useFieldCheck } from './Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) — delta/total วาดทีละโหมด ช่องที่ไม่ได้วาดไม่บล็อก */
+const SHIM_RULES = { delta: { required: true, num: true }, total: { required: true, num: true, min: 0 },
+  measure_before: { num: true }, measure_after: { num: true } };
 /* ═══════════════════════════════════════════════════════════════
    🔧 บันทึกการใส่/ถอดชิม — หัวใจของโมดูล
 
@@ -34,17 +39,6 @@ const LV = {
   no_limit: { c: '#94a3b8', t: 'ยังไม่ตั้งเพดาน (ไม่เตือน)' },
   unknown:  { c: '#94a3b8', t: 'ยังไม่เคยบันทึกชิม' },
 };
-
-function Field({ label, hint, children }) {
-  return (
-    <div>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>
-        {label}{hint && <span style={{ fontWeight: 400, opacity: 0.75 }}> · {hint}</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
 
 const fmt = (v, unit = ' mm') => (v == null ? '—' : `${v}${unit}`);
 const dt = (s) => (s ? new Date(s).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' }) : '—');
@@ -100,6 +94,13 @@ export default function FixtureShimPanel({
     const d = d0 == null ? null : (f.action === 'remove' ? -Math.abs(d0) : d0);
     return { after: d != null ? +((before ?? 0) + d).toFixed(3) : null, delta: d };
   }, [mode, f.total, f.delta, f.action, before]);
+  const cross = useCallback((v) => ({
+    ...(preview.after != null && preview.after < 0 ? { [mode]: { level: 'error', msg: tr("ค่ารวมติดลบไม่ได้") } } : {}),
+    ...(v.reason === 'other' && !v.note.trim() ? { note: { level: 'error', msg: tr("เหตุผล \"อื่นๆ\" ต้องระบุรายละเอียด") } } : {}),
+  }), [preview.after, mode]);
+  const fc = useFieldCheck(f, SHIM_RULES, cross);
+  const resetFc = fc.reset;
+  useEffect(() => { resetFc(); }, [pointId, resetFc]);   // เปลี่ยนจุด = ฟอร์มใหม่
 
   const afterStack = useMemo(
     () => (point ? shimStack({ ...point, current_shim_mm: preview.after }) : null),
@@ -108,9 +109,8 @@ export default function FixtureShimPanel({
 
   const save = async () => {
     if (!point) return;
-    if (preview.after == null) { toast.error(tr("กรอกค่าชิมก่อน")); return; }
-    if (preview.after < 0)     { toast.error(tr("ค่ารวมติดลบไม่ได้")); return; }
-    if (f.reason === 'other' && !f.note.trim()) { toast.error(tr("เหตุผล \"อื่นๆ\" ต้องระบุรายละเอียด")); return; }
+    if (!fc.attempt()) return;
+    if (preview.after == null) return;
     if (afterStack?.level === 'over' &&
         !await askConfirm(`${tr("หลังบันทึกจะเป็น")} ${preview.after} mm ${tr("ซึ่ง **เกินเพดาน")} ${point.max_shim_mm} mm**\n\n${tr("ชิมชดเชยต่อไปไม่ไหวแล้ว — ควรเปิดใบซ่อมเพื่อเปลี่ยนชิ้นส่วนจริง\\n\\nยืนยันบันทึกต่อ")}?`)) return;
 
@@ -126,6 +126,7 @@ export default function FixtureShimPanel({
       if (res.warn) toast.error(res.warn);
       else toast.success(`${tr("บันทึกแล้ว · ค่ารวมใหม่")} ${preview.after} mm`);
       setF(p => ({ ...p, delta: '', total: '', plates_text: '', measure_before: '', measure_after: '', note: '' }));
+      resetFc();
       await load();
       onSaved?.();
     } catch (e) {
@@ -231,12 +232,12 @@ export default function FixtureShimPanel({
                   </div>
                 </Field>
                 {mode === 'delta' ? (
-                  <Field label={f.action === 'remove' ? tr('ถอดออก (mm)') : tr('ใส่เพิ่ม (mm)')} hint={tr('เช่น 0.2')}>
+                  <Field label={f.action === 'remove' ? tr('ถอดออก (mm)') : tr('ใส่เพิ่ม (mm)')} fc={fc} name="delta" hint={tr('เช่น 0.2')}>
                     <input value={f.delta} onChange={e => setF(p => ({ ...p, delta: e.target.value }))}
                            inputMode="decimal" placeholder="0.2" style={inp} />
                   </Field>
                 ) : (
-                  <Field label={tr('ค่ารวมหลังทำ (mm)')} hint={tr('ตรวจนับจริงแล้วพิมพ์ทับได้')}>
+                  <Field label={tr('ค่ารวมหลังทำ (mm)')} fc={fc} name="total" hint={tr('ตรวจนับจริงแล้วพิมพ์ทับได้')}>
                     <input value={f.total} onChange={e => setF(p => ({ ...p, total: e.target.value }))}
                            inputMode="decimal" placeholder="0.7" style={inp} />
                   </Field>
@@ -245,11 +246,11 @@ export default function FixtureShimPanel({
                   <input value={f.plates_text} onChange={e => setF(p => ({ ...p, plates_text: e.target.value }))}
                          placeholder="0.5 + 0.2" style={inp} />
                 </Field>
-                <Field label={tr('ค่าที่วัดได้ ก่อน')}>
+                <Field label={tr('ค่าที่วัดได้ ก่อน')} fc={fc} name="measure_before">
                   <input value={f.measure_before} onChange={e => setF(p => ({ ...p, measure_before: e.target.value }))}
                          inputMode="decimal" style={inp} />
                 </Field>
-                <Field label={tr('ค่าที่วัดได้ หลัง')}>
+                <Field label={tr('ค่าที่วัดได้ หลัง')} fc={fc} name="measure_after">
                   <input value={f.measure_after} onChange={e => setF(p => ({ ...p, measure_after: e.target.value }))}
                          inputMode="decimal" style={inp} />
                 </Field>
@@ -258,7 +259,7 @@ export default function FixtureShimPanel({
                     {SHIM_REASONS.map(r => <option key={r.key} value={r.key}>{tr(r.label)}</option>)}
                   </select>
                 </Field>
-                <Field label={tr('หมายเหตุ')} hint={f.reason === 'other' ? tr('บังคับ') : tr('ถ้ามี')}>
+                <Field label={tr('หมายเหตุ')} hint={f.reason === 'other' ? undefined : tr('ถ้ามี')} required={f.reason === 'other'} fc={fc} name="note">
                   <input value={f.note} onChange={e => setF(p => ({ ...p, note: e.target.value }))} style={inp} />
                 </Field>
               </div>
@@ -284,11 +285,10 @@ export default function FixtureShimPanel({
               </div>
 
               <div>
-                <BusyButton bare onClick={save} disabled={preview.after == null} busy={saving} busyLabel={tr('กำลังบันทึก…')}
-                        style={{ background: preview.after != null ? '#16a34a' : 'var(--bg2)',
-                                 color: preview.after != null ? '#fff' : 'var(--muted)', border: 'none',
+                <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')}
+                        style={{ background: '#16a34a', color: '#fff', border: 'none',
                                  borderRadius: 'var(--r-md)', padding: '9px 22px', fontSize: 13, fontWeight: 700,
-                                 cursor: saving || preview.after == null ? 'not-allowed' : 'pointer' }}>
+                                 cursor: saving ? 'not-allowed' : 'pointer' }}>
                   {<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}
                 </BusyButton>
               </div>

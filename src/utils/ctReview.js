@@ -18,6 +18,7 @@
   ⇒ ต้องคัดใบที่เชื่อไม่ได้ออกก่อนเสมอ ดู `SAMPLE_RULES` ด้านล่าง
 */
 
+import { median } from './median.js';   // มัธยฐาน ไม่ใช่ mean — ใบเดียวที่เพี้ยนลากค่าเฉลี่ยทั้งชุด
 import { breakIntervalsIn, overlapMinutesWith, clampWinToShift, shiftFrameOf, unionIv } from './oee.js';
 
 /** เกณฑ์คัดใบผลิตเข้ากลุ่มตัวอย่าง — เปิดเป็นค่าคงที่ให้เห็นชัดและปรับได้ที่เดียว */
@@ -29,13 +30,6 @@ export const SAMPLE_RULES = {
   BIG_GAP_PCT: 20,       // ต่างจากมาตรฐานเกินเท่านี้ = ขึ้นธงให้คนดูก่อน ไม่ใช่กดอนุมัติรวด
 };
 
-/** มัธยฐาน (ไม่ใช่ mean — ใบเดียวที่เพี้ยนลากค่าเฉลี่ยทั้งชุด) */
-export function median(nums = []) {
-  const a = nums.filter(n => Number.isFinite(n)).sort((x, y) => x - y);
-  if (!a.length) return null;
-  const m = a.length >> 1;
-  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-}
 
 /** เปอร์เซ็นไทล์แบบ nearest-rank — ใช้โชว์การกระจายตัวให้วิศวกรดูว่าข้อมูลนิ่งแค่ไหน */
 export function percentile(nums = [], p = 0.5) {

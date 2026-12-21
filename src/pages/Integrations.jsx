@@ -33,6 +33,9 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import CopyButton from '../components/CopyButton';
+import Field from '../components/Field';
+import { autoCols } from '../utils/cardGrid';
 const COLS = 'id, code, name, note, kinds, key_hint, legacy_secret, is_paused, last_seen_at, last_ok_at, last_error, last_result, updated_at, updated_by';
 const INGEST_URL = `${DR_BASE_URL}/functions/v1/ingest-energy`;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)' };
@@ -258,10 +261,6 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   };
-  const copyFlow = async () => {
-    try { await navigator.clipboard.writeText(JSON.stringify(flow.nodes)); toast.success(tr("คัดลอก flow แล้ว — Node-RED › Import › วาง")); }
-    catch { toast.error(tr("คัดลอกไม่ได้ (เบราว์เซอร์ไม่อนุญาต) — ใช้ปุ่มดาวน์โหลดแทน")); }
-  };
 
   const usesLegacy = src.legacy_secret && !src.key_hint;
   const noAuth = !src.legacy_secret && !src.key_hint;     // ไม่มีรหัสเลย = ingest ตอบ 401 ทุกครั้ง ต้องบอกบนจอ
@@ -271,15 +270,14 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
         <button type="button" className="pg-btn" onClick={onBack}>{tr('← การเชื่อมต่อทั้งหมด')}</button>
         {edit ? (
           <div style={{ display: 'grid', gap: 6, minWidth: 0, flex: '1 1 420px' }}>
-            <label style={{ display: 'grid', gap: 2, fontSize: 12, color: 'var(--muted)' }}>{tr('ชื่อต้นทาง')}
+            <Field label={tr('ชื่อต้นทาง')}>
               <input value={edit.name} maxLength={120} autoFocus onChange={e => setEdit(v => ({ ...v, name: e.target.value }))} />
-            </label>
-            <label style={{ display: 'grid', gap: 2, fontSize: 12, color: 'var(--muted)' }}>{tr('หมายเหตุ (เช่น IP · PLC · ฐานข้อมูล)')}
+            </Field>
+            <Field label={tr('หมายเหตุ (เช่น IP · PLC · ฐานข้อมูล)')}>
               <input value={edit.note} maxLength={300} onChange={e => setEdit(v => ({ ...v, note: e.target.value }))} />
-            </label>
+            </Field>
             {/* 🌡️ เลือกชนิดข้อมูลของต้นทาง (27/11) — ชนิดที่เพิ่มเองในแท็บชนิดข้อมูลต้องติ๊กที่นี่ flow ถึงจะมีส่วนของมัน */}
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ชนิดข้อมูลที่ต้นทางนี้ส่ง')}</div>
-            <KindChecks kinds={kinds} value={edit.kinds} onChange={v => setEdit(e => ({ ...e, kinds: v }))} />
+            <Field label={tr('ชนิดข้อมูลที่ต้นทางนี้ส่ง')}><KindChecks kinds={kinds} value={edit.kinds} onChange={v => setEdit(e => ({ ...e, kinds: v }))} /></Field>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <BusyButton type="button" variant="primary" busy={busy === 'update'} onClick={saveEdit}>{tr('บันทึก')}</BusyButton>
               <button type="button" className="pg-btn" disabled={busy === 'update'} onClick={() => setEdit(null)}>{tr('ยกเลิก')}</button>
@@ -302,7 +300,9 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
 
       <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <button type="button" className="pg-btn primary" onClick={download} disabled={!flow.nodes.length}>{tr('⬇ ดาวน์โหลด flow')}</button>
-        <button type="button" className="pg-btn" onClick={copyFlow} disabled={!flow.nodes.length}>{<><Icon glyph="📋" size="1em" /> {tr('คัดลอก flow')}</>}</button>
+        <CopyButton text={() => JSON.stringify(flow.nodes)} disabled={!flow.nodes.length}
+          okMsg={tr("คัดลอก flow แล้ว — Node-RED › Import › วาง")}
+          failMsg={tr("คัดลอกไม่ได้ (เบราว์เซอร์ไม่อนุญาต) — ใช้ปุ่มดาวน์โหลดแทน")}><Icon glyph="📋" size="1em" /> {tr('คัดลอก flow')}</CopyButton>
         {canManage && <>
           <BusyButton type="button" disabled={!!busy}
             onClick={() => act('rotate', 'ออกรหัสใหม่', src.key_hint
@@ -329,7 +329,7 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
         <NoticeBar tone="warn">{tr('ไฟล์ flow ไม่มีส่วนของ:')} {flow.skipped.map(s => `${kindLabel(s.key, kinds)} (${s.reason})`).join(' · ')}</NoticeBar>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: autoCols(300), gap: 12, alignContent: 'start' }}>
         <div style={{ ...card, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('สุขภาพการส่ง · 24 ชม.')}</div>
           <div style={{ display: 'flex', gap: 2, height: 40, alignItems: 'flex-end', marginTop: 10 }} role="img"
@@ -528,7 +528,6 @@ function KindModal({ mode, kind, onClose, onSaved }) {
     } catch (e) { toast.error(`${tr('บันทึกไม่สำเร็จ')}: ${e.message}`); }
     finally { setBusy(false); }
   };
-  const lbl = { display: 'grid', gap: 4, fontSize: 13 };
   return (
     <Modal title={isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')} width={520} busy={busy} onClose={onClose}
       footer={<>
@@ -538,27 +537,27 @@ function KindModal({ mode, kind, onClose, onSaved }) {
       </>}>
       <div style={{ display: 'grid', gap: 10 }}>
         {builtin && <NoticeBar tone="info">{tr('ชนิดในตัว — ESM มีปลายทางรับเฉพาะ แก้ได้แค่ชื่อ ไอคอน และคำอธิบาย (ลบไม่ได้)')}</NoticeBar>}
-        <label style={lbl}>{tr('รหัส (ใช้ในไฟล์ flow · a-z 0-9 _ ขึ้นต้นด้วยตัวอักษร)')}
+        <Field label={tr('รหัส (ใช้ในไฟล์ flow · a-z 0-9 _ ขึ้นต้นด้วยตัวอักษร)')}
+          error={!isEdit && f.key && !keyOk ? tr('ใช้ได้แค่ a-z 0-9 _ ยาว 2-40 ตัว ขึ้นต้นด้วยตัวอักษร') : null}
+          help={isEdit ? tr('รหัสแก้ไม่ได้ — อยู่ในไฟล์ flow และข้อมูลที่เก็บแล้ว') : null}>
           <input value={f.key} disabled={isEdit} placeholder={tr('เช่น temp · vibration')} onChange={e => set('key', e.target.value.toLowerCase().trim())} />
-          {!isEdit && f.key && !keyOk && <span style={{ color: 'var(--red)', fontSize: 12 }}>{tr('ใช้ได้แค่ a-z 0-9 _ ยาว 2-40 ตัว ขึ้นต้นด้วยตัวอักษร')}</span>}
-          {isEdit && <span style={{ color: 'var(--muted)', fontSize: 12 }}>{tr('รหัสแก้ไม่ได้ — อยู่ในไฟล์ flow และข้อมูลที่เก็บแล้ว')}</span>}
-        </label>
-        <label style={lbl}>{tr('ชื่อที่แสดง')}
+        </Field>
+        <Field label={tr('ชื่อที่แสดง')}>
           <input value={f.label} maxLength={80} placeholder={tr('เช่น อุณหภูมิ')} onChange={e => set('label', e.target.value)} />
-        </label>
+        </Field>
         <div style={{ display: 'grid', gridTemplateColumns: builtin ? '1fr' : '1fr 1fr', gap: 8 }}>
-          <label style={lbl}>{tr('ไอคอน (emoji)')}
+          <Field label={tr('ไอคอน (emoji)')}>
             <input value={f.icon} maxLength={8} placeholder="" onChange={e => set('icon', e.target.value)} />
-          </label>
+          </Field>
           {!builtin && (
-            <label style={lbl}>{tr('หน่วย')}
+            <Field label={tr('หน่วย')}>
               <input value={f.unit} maxLength={20} placeholder={tr('เช่น °C · mm/s')} onChange={e => set('unit', e.target.value)} />
-            </label>
+            </Field>
           )}
         </div>
-        <label style={lbl}>{tr('คำอธิบาย')}
+        <Field label={tr('คำอธิบาย')}>
           <input value={f.help} maxLength={300} onChange={e => set('help', e.target.value)} />
-        </label>
+        </Field>
       </div>
     </Modal>
   );
@@ -613,18 +612,17 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
             {tr('สร้าง + ออกรหัสลับ')}</BusyButton>
       </>}>
       <div style={{ display: 'grid', gap: 10 }}>
-        <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>{tr('รหัสต้นทาง (a-z 0-9 - _ · ใช้เป็นคำนำหน้า topic)')}
+        <Field label={tr('รหัสต้นทาง (a-z 0-9 - _ · ใช้เป็นคำนำหน้า topic)')}
+          error={code && !codeOk ? tr('ใช้ได้แค่ a-z 0-9 - _ ยาว 2-40 ตัว') : null}>
           <input value={code} onChange={e => setCode(e.target.value.toLowerCase().trim())} placeholder={tr('เช่น pd2-oee')} />
-          {code && !codeOk && <span style={{ color: 'var(--red)', fontSize: 12 }}>{tr('ใช้ได้แค่ a-z 0-9 - _ ยาว 2-40 ตัว')}</span>}
-        </label>
-        <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>{tr('ชื่อที่แสดง')}
-          <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น Node-RED PD2 · OEE')} />
-        </label>
-        <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>{tr('หมายเหตุ (ที่อยู่เครื่อง / ฐานข้อมูลต้นทาง / ผู้ดูแล)')}
-          <input value={note} onChange={e => setNote(e.target.value)} />
-        </label>
-        <div style={{ fontSize: 13 }}>{tr('ชนิดข้อมูลที่ต้นทางนี้ส่ง')}</div>
-        <KindChecks kinds={kindDefs} value={kinds} onChange={setKinds} />
+        </Field>
+        <Field label={tr('ชื่อที่แสดง')}>
+          <input value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder={tr('เช่น Node-RED PD2 · OEE')} />
+        </Field>
+        <Field label={tr('หมายเหตุ (ที่อยู่เครื่อง / ฐานข้อมูลต้นทาง / ผู้ดูแล)')}>
+          <input value={note} maxLength={300} onChange={e => setNote(e.target.value)} />
+        </Field>
+        <Field label={tr('ชนิดข้อมูลที่ต้นทางนี้ส่ง')}><KindChecks kinds={kindDefs} value={kinds} onChange={setKinds} /></Field>
       </div>
     </Modal>
   );
@@ -632,15 +630,11 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
 
 /* ── รหัสลับ (แสดงครั้งเดียว · ปิดได้จากปุ่มเท่านั้น กันเผลอแตะแล้วรหัสหาย) ── */
 function KeyModal({ info, onClose }) {
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(info.key); toast.success(tr("คัดลอกรหัสแล้ว")); }
-    catch { toast.error(tr("คัดลอกไม่ได้ — เลือกข้อความแล้วคัดลอกเอง")); }
-  };
   return (
     /* ไม่ปิดจาก backdrop / Esc / ✕ — รหัสแสดงครั้งเดียว ปิดได้จากปุ่มเท่านั้น */
     <Modal title={<>{<><Icon glyph="🔑" size="1em" /> {tr('รหัสลับของต้นทาง')}</>} {info.code}</>} width={560} hideClose onClose={onClose}
       footer={<>
-          <button type="button" className="pg-btn" onClick={copy}>{<><Icon glyph="📋" size="1em" /> {tr('คัดลอกรหัส')}</>}</button>
+          <CopyButton text={info.key}><Icon glyph="📋" size="1em" /> {tr('คัดลอกรหัส')}</CopyButton>
           <button type="button" className="pg-btn primary" onClick={onClose}>{tr('จดไว้แล้ว ปิด')}</button>
       </>}>
       <div style={{ display: 'grid', gap: 10 }}>

@@ -46,6 +46,7 @@ import { lineKnownSet, groupEquipRowsByLine } from '../utils/pmEquipList';
 import { filterPlanRows } from '../utils/pmPlanFilter';
 import useIsMobile from '../utils/useIsMobile';
 import { useDraftAutosave, loadDraft, clearDraft } from '../utils/formDraft';   // 📝 ร่างในเครื่อง (มือถือ · 22/10)
+import { isRetiredJig } from '../utils/jigRetire';   // 🗄️ ปลดระวางจิ๊ก (20/12)
 import DraftRestoreBar from '../components/DraftRestoreBar';
 import InspectorCodeField from '../components/InspectorCodeField';   // ✍️ รหัสผู้ตรวจจริง (C1 · 05/11)   // ✍️ ลายเซ็นในฐานพนักงาน (C1 · 03/11)
 import { AmNotDueBar, S, SAVE_WARN_INK, SHIM_PIN_COLOR, buildResultRows, cpFilledOf, formatDate, getPublicUrl, inspNotifLink, ngTopicsOf, overallOf, pmHasInput, stampPlansAfterCheck } from './pmCheckData/shared';
@@ -56,11 +57,12 @@ import { ShimRecordSection } from './pmCheckData/ShimRecordSection';
 import { HistoryModal } from './pmCheckData/HistoryModal';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 // ✍️ B2 (02/11) — สายอนุมัติ AM ตามลำดับชั้น · B3 — ป้าย MO / เหตุผลที่ไม่เปิดใบ
 // ชิปข้อที่ยังไม่ตรวจในแถบความคืบหน้า — เกินนี้พับไว้หลังปุ่ม "+N ▾" (แถบติดบน ห้ามกินจอมือถือ)
 const CHIP_CAP = 20
 // คอลัมน์ jigs ที่หน้านี้ใช้จริง (ลิสต์ · หัวฟอร์ม · resolveJig · ใบซ่อม · Daily PM) — เพิ่มฟิลด์ใหม่ต้องเติมที่นี่
-const JIG_COLS = 'id, name, jig_no, machine_no, machine_id, line_name, equipment_type, image_path, process'
+const JIG_COLS = 'id, name, jig_no, machine_no, machine_id, line_name, equipment_type, image_path, process, retired_at'
 
 const DEPT_COLORS = {
   maintenance: '#fb923c', jig_maintenance: '#34d399', die_maintenance: '#4d9fff',
@@ -280,7 +282,7 @@ export default function PMCheckData({ mode = 'pm' }) {
     // เลือกเฉพาะคอลัมน์ที่จอใช้ (กฎ egress ข้อ 11) · อ่านไม่ได้ต้องบอก ห้ามขึ้น "ยังไม่มีอุปกรณ์"
     supabaseDR.from('jigs').select(JIG_COLS).eq('module', 'mtn').order('name').then(({ data, error }) => {
       if (error) setListErr(e => e || `${tr("ทะเบียนอุปกรณ์")}: ${error.message}`)
-      setJigs(data ?? [])
+      setJigs(data ?? [])   // 🗄️ เก็บตัวที่ปลดระวางไว้ด้วย — ลิงก์ลึกไปดูประวัติยังเปิดได้ · ลิสต์ให้เลือกตรวจกรองออก (ล่าง)
     })
     fetchCategories() // primes the category color cache used by categoryColor()
     supabaseDR.from('fixture_point_kinds').select('*').eq('is_active', true).order('sort_order').then(({ data }) => { if (data?.length) setShimKinds(data) })
@@ -597,7 +599,7 @@ export default function PMCheckData({ mode = 'pm' }) {
         toast.error(error.code === '23505' ? tr("ผลตรวจใบนี้มีใบแจ้งซ่อมอยู่แล้ว") : error.message)
         return
       }
-      fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-mtn-notification', {
+      fetch(edgeFnUrl('send-mtn-notification'), {
         // ส่ง "ชื่อทีม" ในข้อความแจ้งเตือน (DB เก็บรหัส) — เหตุผลเดียวกับ notifyMtn ใน MtnRepair.jsx
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event: 'mtn_reported', mo: { ...data, mtn_dept: deptNameOf(data.mtn_dept) } }),
@@ -906,9 +908,10 @@ export default function PMCheckData({ mode = 'pm' }) {
   //   (ข) ประเภทอุปกรณ์ = ประเภท default ของทีม (ให้เริ่ม checklist ใหม่ได้) · ผลิต = ทุกชนิด
   const teamEquip = (teams.find(t => t.key === department) || {}).equip_type
   const hasAmChecklist = (jigId) => [...(clDeptByJig[jigId] || [])].some(isAmTeam)
+  const liveJigs = jigs.filter(j => !isRetiredJig(j))   // 🗄️ ปลดระวางแล้ว = ไม่อยู่ในลิสต์ให้เลือกตรวจ (jigRetire.js · 20/12)
   const deptJigsAll = isAmTeam(department)
-    ? jigs
-    : jigs.filter(j => (teamEquip && (j.equipment_type || 'machine') === teamEquip) || clDeptByJig[j.id]?.has(department))
+    ? liveJigs
+    : liveJigs.filter(j => (teamEquip && (j.equipment_type || 'machine') === teamEquip) || clDeptByJig[j.id]?.has(department))
   // คำค้นแยกเป็นคำ ทุกคำต้องเจอ (เช่น "laser 789" · "jhyd08") — เทียบกับ เลขเครื่อง+ชื่อ+ไลน์ รวมกัน
   const qWords = jigQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const matchJig = (j) => {

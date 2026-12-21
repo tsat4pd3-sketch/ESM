@@ -15,6 +15,8 @@ import { usePerms } from '../utils/usePerms';
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import CopyButton from './CopyButton';
+import Switch from './Switch';
 /*
   💬 กล่องรับ feedback จากผู้ใช้หน้างาน (2026-08-14 · คำขอ user)
   เดิม feedback วิ่งผ่าน LINE → ตกหล่น ค้นย้อนไม่ได้ ไม่รู้ว่าเรื่องไหนแก้แล้ว
@@ -252,9 +254,9 @@ export default function FeedbackModal({ onClose }) {
      ติด approval ที่กดไม่ได้ในเซสชันแบบนั้น และ network policy บล็อก supabase.co
      → ถ้าไม่มีปุ่มนี้ ลูป "user แจ้ง → สั่ง Claude ไปเช็ค" จะสะดุดตรงขั้นสุดท้าย
      (ถ้ารัน Claude Code แบบ interactive แล้วกดอนุมัติ MCP ได้ ก็อ่านตรงได้ ไม่ต้องใช้ปุ่มนี้) */
-  const copyForClaude = async () => {
+  const claudeText = () => {
     const list = shown;
-    if (!list.length) { toast.info(tr("ไม่มีเรื่องให้คัดลอก")); return; }
+    if (!list.length) { toast.info(tr("ไม่มีเรื่องให้คัดลอก")); return null; }
     const byPage = {};
     list.forEach(r => { const k = r.page_path || tr('(ไม่ระบุหน้า)'); byPage[k] = (byPage[k] || 0) + 1; });
     const head = `feedback ${tr("จากผู้ใช้")} ${list.length} ${tr("เรื่อง (ดึงเมื่อ")} ${fmt(new Date().toISOString())})\n`
@@ -262,24 +264,12 @@ export default function FeedbackModal({ onClose }) {
     const body = list.map((r, i) => {
       const k = KINDS.find(x => x.key === r.kind) || KINDS[0];
       return `\n${i + 1}. [${k.label} · ${(STATUS[r.status] || STATUS.new).label}] ${fmt(r.created_at)}`
-        + ` · ${r.user_name || '—'}${r.user_role ? ` (${r.user_role})` : ''} · ${tr("หน้า")} ${r.page_path || '—'}\n   ${r.message.replace(/\n/g, '\n   ')}`
+        + ` · ${r.user_name || '—'}${r.user_role ? ` (${r.user_role})` : ''} · ${tr("หน้า")} ${r.page_path || '—'}\n   ${(r.message || '').replace(/\n/g, '\n   ')}`
         /* ⚠️ Claude เปิด URL รูปเองไม่ได้ (เซสชันเว็บโดน network policy บล็อก) — บอกไว้ให้คน
            ที่เอาข้อความไปวาง รู้ว่าต้องแนบรูปเข้าแชทเองด้วย ไม่งั้นบริบทหายไปเงียบๆ */
         + (r.images?.length ? `\n   ${tr("มีรูปแนบ")} ${r.images.length} ${tr("รูป (เปิดกล่องขาเข้าแล้วลากรูปมาวางในแชทด้วย")}):\n   ${r.images.join('\n   ')}` : '');
     }).join('\n');
-    const text = head + body;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`${tr("คัดลอก")} ${list.length} ${tr("เรื่องแล้ว — เอาไปวางในแชท Claude ได้เลย")}`);
-    } catch {
-      // บาง browser/บริบทบล็อก clipboard API → ถอยไปวิธีเลือกข้อความเอง ห้ามเงียบ
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      const ok = document.execCommand?.('copy');
-      document.body.removeChild(ta);
-      ok ? toast.success(`${tr("คัดลอก")} ${list.length} ${tr("เรื่องแล้ว")}`) : toast.error(tr("คัดลอกไม่สำเร็จ — เบราว์เซอร์ไม่อนุญาต"));
-    }
+    return head + body;
   };
 
   const box = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px' };
@@ -380,14 +370,13 @@ export default function FeedbackModal({ onClose }) {
           ) : (
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} style={{ width: 'auto' }} />
-                  {tr('เฉพาะที่ยังไม่ปิด')}
-                </label>
-                <button onClick={copyForClaude} title={tr('คัดลอกเรื่องที่แสดงอยู่เป็นข้อความ แล้วเอาไปวางในแชท Claude ให้ช่วยดู/แก้')}
+                <Switch checked={onlyOpen} onChange={setOnlyOpen}>{tr('เฉพาะที่ยังไม่ปิด')}</Switch>
+                <CopyButton bare text={claudeText}
+                  okMsg={`${tr("คัดลอก")} ${shown.length} ${tr("เรื่องแล้ว — เอาไปวางในแชท Claude ได้เลย")}`}
+                  title={tr('คัดลอกเรื่องที่แสดงอยู่เป็นข้อความ แล้วเอาไปวางในแชท Claude ให้ช่วยดู/แก้')}
                   style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', cursor: 'pointer' }}>
                   {tr('คัดลอกให้ Claude')}
-                </button>
+                </CopyButton>
                 <button onClick={load} style={{ fontSize: 11, padding: '3px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}>{tr('↻ รีเฟรช')}</button>
               </div>
 

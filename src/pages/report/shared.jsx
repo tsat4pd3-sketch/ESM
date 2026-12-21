@@ -1,5 +1,6 @@
 /* 📋 ของกลางของหน้า /report + /skills-report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ตัวช่วยที่ใช้ตั้งแต่ 2 แท็บขึ้นไป — ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ */
+import { urlToDataUrl } from '../../lib/printHelpers.js';
 import { useContext, useMemo, useState, useEffect } from 'react';
 import { sortLike } from '../../utils/listOrder';
 import { UserContext } from '../../App';
@@ -17,6 +18,7 @@ import NoticeBar from '../../components/NoticeBar';
 import { tr as trI18n } from '../../utils/i18n';
 import { usePageTools } from '../../components/Page';   // 🧰 11/12 CSV/PDF → Tool Bar ขวาบน
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
+export { urlToDataUrl };
 
 /* โลโก้สำหรับฝังในใบพิมพ์ — cache ต่อ "url" ไม่ใช่ตัวเดียวตายตัว (QC audit 08/10)
    🔴 ต้องรับ url ได้ เพราะ doc_control อัปโลโก้ทับรายฟอร์มได้ (`doc_forms.logo_url`)
@@ -82,23 +84,6 @@ export function useWidth() {
   return w;
 }
 
-
-
-/* ── Signature URL to DataURL helper ── */
-export async function urlToDataUrl(url) {
-  if (!url) return null;
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-}
 
 /* ── ดึงข้อมูลเกินเพดาน ~1000 แถว/request ของ Supabase — วนทีละหน้า จนหน้าที่ได้ไม่เต็ม
    (เดิมใช้ .limit(10000) ซึ่งโดน server cap ตัดเหลือ 1000 เงียบๆ — รายงานช่วงยาว/ส่วนงานใหญ่ขาดข้อมูล)

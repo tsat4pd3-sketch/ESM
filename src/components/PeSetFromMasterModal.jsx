@@ -11,8 +11,14 @@ import { inp, btn, ghost, Field, Pill, Modal, WarnBar } from './NpiUi';
 
 import { tr } from '../utils/i18n';
 import BusyButton from './BusyButton';
+import ReorderButtons from './ReorderButtons';
+import { IconButton } from './IconButton';
+import { useFieldCheck } from './Field';
+
+const SET_RULES = { part_no: { required: true } };
 export default function PeSetFromMasterModal({ masters, masterItems, lines, role, lineId, sections, fullName, initial = {}, onClose, onCreated }) {
   const [form, setForm] = useState({ part_no: '', part_name: '', model: '', customer: '', line_name: '', doc_no_pfc: '', doc_no_fmea: '', doc_no_cp: '', ...initial });
+  const fc = useFieldCheck(form, SET_RULES);
   const [chosen, setChosen] = useState([]);       // [{ id, op_no }]
   const [q, setQ] = useState('');
   const [saving, setSaving] = useState(false);
@@ -25,7 +31,7 @@ export default function PeSetFromMasterModal({ masters, masterItems, lines, role
   const move = (i, d) => setChosen(c => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return c; [n[i], n[j]] = [n[j], n[i]]; return n; });
 
   const create = async () => {
-    if (!form.part_no?.trim()) return toast.error(tr("กรอก Part No."));
+    if (!fc.attempt()) return;
     if (!chosen.length) return toast.error(tr("เลือกกระบวนการอย่างน้อย 1"));
     setSaving(true);
     const { data: set, error: e1 } = await supabase.from('pe_doc_sets').insert({
@@ -64,7 +70,7 @@ export default function PeSetFromMasterModal({ masters, masterItems, lines, role
       footer={<><button style={ghost} onClick={onClose}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} busyLabel={tr("กำลังสร้าง…")} onClick={create}>{`${tr("สร้างชุด")} (${chosen.length} OP)`}</BusyButton></>}>
       {!active.length && <WarnBar color="#f59e0b">{tr('คลังยังว่าง — apply migration 20260915_pe_fmea_master_main หรือเพิ่มกระบวนการที่แท็บ คลัง PFMEA ก่อน')}</WarnBar>}
       <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, alignItems: 'start', marginBottom: 12 }}>
-        <Field label="Part No. *"><input style={{ ...inp, fontFamily: 'monospace' }} value={form.part_no} onChange={e => setForm({ ...form, part_no: e.target.value })} placeholder="MB3B-16E060-CH" /></Field>
+        <Field label="Part No." fc={fc} name="part_no"><input style={{ ...inp, fontFamily: 'monospace' }} value={form.part_no} onChange={e => setForm({ ...form, part_no: e.target.value })} placeholder="MB3B-16E060-CH" /></Field>
         <Field label={tr('ชื่อพาร์ท')} span={2}><input style={inp} value={form.part_name} onChange={e => setForm({ ...form, part_name: e.target.value })} /></Field>
         <Field label="Model"><input style={inp} value={form.model} onChange={e => setForm({ ...form, model: e.target.value })} /></Field>
         <Field label={tr('ลูกค้า')}><input style={inp} value={form.customer} onChange={e => setForm({ ...form, customer: e.target.value })} /></Field>
@@ -96,9 +102,11 @@ export default function PeSetFromMasterModal({ masters, masterItems, lines, role
                   <input style={{ ...inp, width: 64, padding: '3px 6px', fontFamily: 'monospace' }} value={c.op_no} onChange={e => setChosen(cs => cs.map(x => x.id === c.id ? { ...x, op_no: e.target.value } : x))} />
                   <span style={{ flex: 1, fontSize: 12.5, fontWeight: 700 }}>{m?.name}</span>
                   <span style={{ fontSize: 11, color: 'var(--muted)' }}>{count(c.id)} FM</span>
-                  <button className="tbtn" style={{ ...ghost, padding: '2px 6px' }} onClick={() => move(i, -1)}>↑</button>
-                  <button className="tbtn" style={{ ...ghost, padding: '2px 6px' }} onClick={() => move(i, 1)}>↓</button>
-                  <button className="tbtn" style={{ ...ghost, padding: '2px 6px', color: 'var(--red)' }} onClick={() => setChosen(cs => cs.filter(x => x.id !== c.id))}>✕</button>
+                  {/* ↕️ ของกลาง (UI §6.62) — ลิสต์ใน state ยังไม่บันทึก ⇒ ไม่ต้องล็อก */}
+                  <span className="row-actions">
+                    <ReorderButtons index={i} total={chosen.length} label={m?.name} onMove={(d) => move(i, d)} />
+                    <IconButton danger title={tr('เอาออกจากลำดับ')} onClick={() => setChosen(cs => cs.filter(x => x.id !== c.id))}>✕</IconButton>
+                  </span>
                 </div>
               );
             })}

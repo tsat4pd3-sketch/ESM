@@ -6,6 +6,7 @@ import { compressLayoutImage } from '../utils/layoutImage';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { canWriteUnit, writeBlockText } from '../utils/writeScope';   // 🔐 ชั้น ③ ตอนลบไลน์ (13/11)
+import { countLineRefs, lineDeleteBlockText } from '../utils/lineRefs';   // 🔗 ลบไลน์ได้เฉพาะไลน์ที่ไม่มีใครอ้าง (20/12)
 import { invalidateTable } from '../utils/masterInvalidate';
 import { can, canDelete } from '../utils/permissions';
 import { inSectionScope, scopedLines } from '../utils/sectionScope';
@@ -466,12 +467,13 @@ export default function LineSetup({ embedded = false } = {}) {
     if (!wDel.ok) { toast.error(writeBlockText(wDel, { what: `${tr("ไลน์")} ${line.name}`, unit: line.section || '' })); return; }
     const childCount = lines.filter(l => l.parent_line_name === line.name).length;
     const warn = childCount > 0 ? `\n\n${tr("ไลน์นี้เป็นไลน์หลักของ")} ${childCount} ${tr("ไลน์ลูก — ลูกจะถูกเปลี่ยนเป็น standalone อัตโนมัติ")}` : '';
+    /* 🔗 ทุกที่ที่อ้างไลน์ทั้ง 2 ฐาน (`utils/lineRefs.js` · 20/12 · เดิมเช็คแค่ทะเบียน AM รายวันตารางเดียว 08/10)
+       เดิมลบได้ทั้งที่มีข้อมูล ⇒ FK cascade ลบตารางกะ/ช่าง/ปฏิทินตามไปเงียบ + ชื่อไลน์กำพร้า ~70 ตาราง
+       มีใครอ้าง = ห้ามลบ ให้ปลดระวางแทน · นับไม่ครบ = ห้ามลบ (fail-closed) · เช็คก่อนถามยืนยัน (ไม่ถามแล้วค่อยบล็อก) */
+    const refSum = await countLineRefs({ main: supabase, dr: supabaseDR }, line);
+    const refBlock = lineDeleteBlockText(refSum, line.name);
+    if (refBlock) { toast.error(refBlock); return; }
     if (!await askConfirm(`${tr("ลบไลน์")} "${line.name}" ?\n\n${tr("จุดงานและผังไลน์ทั้งหมดในไลน์นี้จะถูกลบด้วย")}${warn}`)) return;
-    /* 🔗 ทะเบียน AM รายวัน (DR · จับคู่ด้วยชื่อไลน์ ไม่มี FK) — มีจุดตรวจ active อยู่ = ห้ามลบ ให้เอาออกที่จอ AM ก่อน
-       (กฎ "ทะเบียนที่จับคู่ด้วยข้อความ นับไม่ครบ = ห้ามลบ" · 08/10 audit: เดิมลบไลน์แล้วทะเบียนค้าง บอร์ด AM สร้างการ์ดให้ไลน์ที่ไม่มีแล้ว) */
-    const { count: amCount, error: amErr } = await supabaseDR.from('pm_daily_line_targets').select('id', { count: 'exact', head: true }).eq('line_name', line.name).eq('is_active', true);
-    if (amErr || amCount == null) { toast.error((tr('ตรวจทะเบียน AM รายวันของไลน์ไม่สำเร็จ — ยังลบไม่ได้ (กันทะเบียนค้าง') + '): ') + (amErr?.message || '')); return; }
-    if (amCount > 0) { toast.error(`${tr("ไลน์นี้มีจุดตรวจ AM รายวันลงทะเบียนอยู่")} ${amCount} ${tr("รายการ — เอาออกที่ /daily-checker?tab=pm (ลงทะเบียนเครื่องตรวจ) ก่อนลบไลน์")}`); return; }
     // Clear parent ref from children first
     if (childCount > 0) {
       /* นับแถว — เข้ามาในนี้เมื่อ childCount > 0 เท่านั้น ⇒ 0 แถว = ลูกยังชี้ไลน์แม่ที่กำลังถูกลบ
@@ -1067,13 +1069,13 @@ export default function LineSetup({ embedded = false } = {}) {
           ))}
           {canEdit && (
             <>
-              <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={{ ...undoBtnStyle(hist.canUndo && !hist.busy), marginLeft: 'auto' }} title={tr('ย้อนกลับ — จุดบนผังไลน์นี้ (Ctrl+Z)')}>{tr('เลิกทำ')}</button>
-              <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title={tr('ทำซ้ำ (Ctrl+Y)')}>{tr('ทำซ้ำ')}</button>
+              <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={{ ...undoBtnStyle(hist.canUndo && !hist.busy), marginLeft: 'auto' }} data-tip={tr('ย้อนกลับ — จุดบนผังไลน์นี้ (Ctrl+Z)')}>{tr('เลิกทำ')}</button>
+              <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} data-tip={tr('ทำซ้ำ (Ctrl+Y)')}>{tr('ทำซ้ำ')}</button>
             </>
           )}
           <button
             onClick={() => setShowPills(v => !v)}
-            title={tr("แสดง/ซ่อนป้ายชื่อทุกจุดบนผัง (เหมือนหน้าแสดงผลจริง)\nหมุดที่กำลังเลือก/แก้ไขโชว์ป้ายเสมอ")}
+            data-tip={tr("แสดง/ซ่อนป้ายชื่อทุกจุดบนผัง (เหมือนหน้าแสดงผลจริง)\nหมุดที่กำลังเลือก/แก้ไขโชว์ป้ายเสมอ")}
             style={{
               position: 'relative',
               padding: '8px 16px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
@@ -1117,8 +1119,8 @@ export default function LineSetup({ embedded = false } = {}) {
               {collisionWarn && (
                 <div style={{
                   position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)',
-                  background: 'var(--amber-line)', color: '#fff',
-                  padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 600,
+                  background: 'var(--card-surf)', color: 'var(--amber)', border: '1px solid var(--amber-line)',
+                  padding: '6px 14px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700,
                   zIndex: 20, boxShadow: 'var(--shadow-float)',   // ป้ายเตือนลอยทับรูปผังจริง
                   whiteSpace: 'nowrap', pointerEvents: 'none',
                 }}>
@@ -1128,7 +1130,7 @@ export default function LineSetup({ embedded = false } = {}) {
               {usingParentLayout && (
                 <div style={{
                   position: 'absolute', top: 8, left: 8,
-                  background: 'var(--blue-line)', color: '#fff',
+                  background: 'var(--card-surf)', color: 'var(--blue)', border: '1px solid var(--blue-line)',
                   padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700,
                   zIndex: 20, boxShadow: 'var(--shadow-float)', pointerEvents: 'none',
                 }}>
@@ -1165,7 +1167,7 @@ export default function LineSetup({ embedded = false } = {}) {
                       alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto',
                       zIndex: isDragging ? 15 : 5, opacity: isDragging ? 0.85 : 1,
                     }}
-                    title={canEdit ? tr('คลิกเพื่อแก้ไข — ลากเพื่อย้ายตำแหน่ง') : st.station_name}
+                    data-tip={canEdit ? tr('คลิกเพื่อแก้ไข — ลากเพื่อย้ายตำแหน่ง') : st.station_name}
                   >
                     <span style={{ fontSize: pinIconSz, lineHeight: 1 }}><Icon glyph="📍" size="1em" /></span>
                     {(stationPillsOn || isSelected) && (
@@ -1224,7 +1226,7 @@ export default function LineSetup({ embedded = false } = {}) {
                   <div
                     key={p.id}
                     onPointerDown={(e) => startDrag(e, 'machine', p.id)}
-                    title={!canEdit ? p.machine_no : connectMode ? `${p.machine_no} — ${tr("คลิกเพื่อเชื่อมต่อสายงาน")}` : `${p.machine_no} — ${tr("คลิกเพื่อแก้ไข — ลากเพื่อย้ายตำแหน่ง")}`}
+                    data-tip={!canEdit ? p.machine_no : connectMode ? `${p.machine_no} — ${tr("คลิกเพื่อเชื่อมต่อสายงาน")}` : `${p.machine_no} — ${tr("คลิกเพื่อแก้ไข — ลากเพื่อย้ายตำแหน่ง")}`}
                     style={{
                       position: 'absolute', top, left, transform: 'translate(-50%, -50%)',
                       width: SUB, height: SUB, borderRadius: '50%',
@@ -1244,12 +1246,12 @@ export default function LineSetup({ embedded = false } = {}) {
                           {p.machine_no}
                         </div>
                         {mc?.machine_name && (
-                          <div style={{ ...subPillSt, color: '#a3a3a3' }}>
+                          <div style={{ ...subPillSt, color: 'var(--text2)' }}>
                             {mc.machine_name}
                           </div>
                         )}
                         {p.redundancy_group && (
-                          <div style={{ ...subPillSt, color: '#d8b4fe' }}>
+                          <div style={{ ...subPillSt, color: 'var(--blue)' }}>
                             {p.redundancy_group}
                           </div>
                         )}
@@ -1367,7 +1369,7 @@ export default function LineSetup({ embedded = false } = {}) {
                     const col = collapsedParents.has(l.name);
                     return (
                       <span onClick={e => { e.stopPropagation(); toggleParent(l.name); }}
-                        title={col ? `${tr("กางไลน์ย่อย")} (${nKids})` : tr("พับไลน์ย่อย")}
+                        data-tip={col ? `${tr("กางไลน์ย่อย")} (${nKids})` : tr("พับไลน์ย่อย")}
                         style={{ fontSize: 11, color: 'var(--accent)', flexShrink: 0, cursor: 'pointer', padding: '2px 4px', borderRadius: 'var(--r-xs)', userSelect: 'none' }}>
                         {col ? `▶ ${nKids}` : '▼'}
                       </span>
@@ -1403,7 +1405,7 @@ export default function LineSetup({ embedded = false } = {}) {
                     <>
                       <button onClick={e => { e.stopPropagation(); setEditingLineId(l.id); setEditingLineName(l.name); }}
                         style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 12, padding: '0 2px', lineHeight: 1, flexShrink: 0, cursor: 'pointer' }}
-                        title={tr('เปลี่ยนชื่อ')}><Icon glyph="✏️" size="1em" /></button>
+                        data-tip={tr('เปลี่ยนชื่อ')}><Icon glyph="✏️" size="1em" /></button>
                       <select
                         value={l.section || ''}
                         onClick={e => e.stopPropagation()}
@@ -1416,7 +1418,7 @@ export default function LineSetup({ embedded = false } = {}) {
                       {/* Parent line selector — can't assign parent to a line that already has children */}
                       {!l._isParent && (
                         /* 2026-09-07: ไลน์แม่ผ่าน <LineSelect> (ส่งเฉพาะไลน์ราก) — wrapper กัน click ทะลุไปเลือกแถว */
-                        <span onClick={e => e.stopPropagation()} title={tr('ไลน์หลัก (parent)')} style={{ display: 'inline-flex', flexShrink: 0 }}>
+                        <span onClick={e => e.stopPropagation()} data-tip={tr('ไลน์หลัก (parent)')} style={{ display: 'inline-flex', flexShrink: 0 }}>
                           <LineSelect lines={lines.filter(p => p.name !== l.name && !p.parent_line_name)} value={l.parent_line_name || ''} includeSupport
                             onChange={v => handleUpdateParent(l, v)} placeholder={tr('ไม่มีหลัก')}
                             style={{ fontSize: 11, padding: '1px 3px', borderRadius: 4, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: l.parent_line_name ? 'var(--accent)' : 'var(--muted)', cursor: 'pointer', flexShrink: 0, maxWidth: 76 }} />
@@ -1458,7 +1460,7 @@ export default function LineSetup({ embedded = false } = {}) {
                 ถูกสร้างเป็น "ไลน์ผลิต" แล้วไปโผล่ในแผนผลิต/OEE/ใบตรวจรายวันทุกจอ */}
             <div style={{ display: 'flex', gap: 6 }}>
               {UNIT_KINDS.map(k => (
-                <button key={k.key} type="button" onClick={() => setNewUnitKind(k.key)} title={tr(k.desc)}
+                <button key={k.key} type="button" onClick={() => setNewUnitKind(k.key)} data-tip={tr(k.desc)}
                   style={{ flex: 1, padding: '7px 8px', fontSize: 12, fontWeight: 700, borderRadius: 'var(--r-md)', cursor: 'pointer',
                     border: `1px solid ${newUnitKind === k.key ? 'var(--accent)' : 'var(--border2)'}`,
                     background: newUnitKind === k.key ? 'var(--accent-dim)' : 'var(--bg3)',
@@ -1772,9 +1774,9 @@ export default function LineSetup({ embedded = false } = {}) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                 {mpDirty && <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--amber)' }}>{tr('● ยังไม่บันทึก')}</span>}
                 <BusyButton bare onClick={handleSaveStdManpower} busy={mpSaving} busyLabel={tr("กำลังบันทึก...")} disabled={!mpDirty}
-                  title={mpDirty ? tr('บันทึกการตั้งค่าไลน์นี้') : tr('ยังไม่มีอะไรเปลี่ยน')}
+                  data-tip={mpDirty ? tr('บันทึกการตั้งค่าไลน์นี้') : tr('ยังไม่มีอะไรเปลี่ยน')}
                   style={{ padding: '6px 14px', background: mpSaving || !mpDirty ? 'var(--bg3)' : 'var(--accent)',
-                    color: mpSaving || !mpDirty ? 'var(--muted)' : '#fff',
+                    color: mpSaving || !mpDirty ? 'var(--muted)' : 'var(--accent-ink)',
                     border: `1px solid ${mpSaving || !mpDirty ? 'var(--border2)' : 'var(--accent)'}`,
                     borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 12, cursor: mpDirty && !mpSaving ? 'pointer' : 'default' }}>
                   {tr("บันทึก")}
@@ -1939,7 +1941,7 @@ export default function LineSetup({ embedded = false } = {}) {
               <label style={labelSt}>{tr('ชนิดหน่วย')}</label>
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                 {UNIT_KINDS.map(k => (
-                  <button key={k.key} type="button" disabled={!canEdit} title={tr(k.desc)}
+                  <button key={k.key} type="button" disabled={!canEdit} data-tip={tr(k.desc)}
                     onClick={() => setUnitKind(k.key)}
                     style={{ flex: 1, padding: '7px 8px', fontSize: 12, fontWeight: 700, borderRadius: 'var(--r-md)',
                       cursor: canEdit ? 'pointer' : 'default',

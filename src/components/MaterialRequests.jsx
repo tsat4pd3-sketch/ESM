@@ -50,6 +50,9 @@ import { tr } from '../utils/i18n';
 import { pickSignerPatch, isSelfName } from '../utils/selfSign';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import Field, { useFieldCheck } from './Field';
+
+const REQ_RULES = { request_date: { required: true } };
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -87,6 +90,7 @@ export default function MaterialRequests() {
   const [month, setMonth] = useState(() => monthOf(today()));
   const [fStatus, setFStatus] = useState('');
   const [editor, setEditor] = useState(null);   // { req, items }
+  const fc = useFieldCheck(editor?.req ?? null, REQ_RULES);
   const [picker, setPicker] = useState(null);   // { itemKey } | null
   const [pq, setPq] = useState('');
   const [bomPick, setBomPick] = useState(false);   // 🌳 เลือกแม่ → ตัดลูกตาม BOM (18/11 · ปรับ 19/11)
@@ -210,7 +214,7 @@ export default function MaterialRequests() {
   /* ── บันทึก ── */
   const save = async (nextStatus) => {
     const { req, items } = editor;
-    if (!req.request_date) return toast.error(tr("ยังไม่ได้ใส่วันที่เบิก"));
+    if (!fc.attempt()) return;
     const real = items.filter(it => String(it.mat_no || '').trim() || String(it.description || '').trim());
     if (!real.length) return toast.error(tr("ยังไม่มีรายการสินค้าสักรายการ"));
     const noQty = real.filter(it => !(Number(it.qty) > 0));
@@ -447,7 +451,7 @@ export default function MaterialRequests() {
 
       {editor && (
         <Editor
-          editor={editor} setReq={setReq} setItem={setItem} addItem={addItem} delItem={delItem} uomIdx={uomIdx} uomState={uomState}
+          editor={editor} fc={fc} setReq={setReq} setItem={setItem} addItem={addItem} delItem={delItem} uomIdx={uomIdx} uomState={uomState}
           canRecord={canRecord} role={role} signers={signers} scopedLines={scopedLines} parts={parts} fullName={fullName}
           onPick={(k) => setPicker({ itemKey: k })} onPickBom={() => setBomPick(true)}
           onSaveTemplate={() => setTplSave({ name: editor.req._tplName || editor.req.detail || '' })}
@@ -535,7 +539,7 @@ export default function MaterialRequests() {
 }
 
 /* ── ฟอร์มใบเบิก ─────────────────────────────────────────────────────────── */
-function Editor({ editor, setReq, setItem, addItem, delItem, canRecord, role, signers, scopedLines, parts = [], onPick, onPickBom, onSaveTemplate, onClose, onSave, uomIdx, uomState, fullName = '' }) {
+function Editor({ editor, fc, setReq, setItem, addItem, delItem, canRecord, role, signers, scopedLines, parts = [], onPick, onPickBom, onSaveTemplate, onClose, onSave, uomIdx, uomState, fullName = '' }) {
   const { req, items } = editor;
   // 📜 ค่าที่เคยบันทึกใน material_requests (DR) — รหัสคลังที่ยังไม่ลง storage_locations / ผู้ขอที่ไม่มีบัญชี ยังเลือกซ้ำได้ ไม่หายเงียบ (2026-09-07)
   const destHist = useColumnHistory(supabaseDR, 'material_requests', 'dest_storage_location', { upper: true });
@@ -572,49 +576,49 @@ function Editor({ editor, setReq, setItem, addItem, delItem, canRecord, role, si
 
       {/* mgrid = กติกากลางของ grid ในโมดัล (UI-CONVENTIONS §4) — มือถือยุบเป็นคอลัมน์เดียว */}
       <div className="mgrid" style={grid3}>
-        <F label={tr('เลขที่เอกสาร')}><input value={req.doc_no || ''} readOnly={ro} onChange={e => setReq({ doc_no: e.target.value })} style={inpSt} /></F>
-        <F label={tr('ประเภท')}>
+        <Field label={tr('เลขที่เอกสาร')}><input value={req.doc_no || ''} readOnly={ro} onChange={e => setReq({ doc_no: e.target.value })} style={inpSt} /></Field>
+        <Field label={tr('ประเภท')}>
           <select value={req.kind} disabled={ro} onChange={e => changeKind(e.target.value)} style={inpSt}>
             <option value="withdraw">{tr('ขอเบิก')}</option>
             <option value="return">{tr('ขอคืน')}</option>
           </select>
-        </F>
-        <F label={tr('สถานะ')}><input value={statusMeta(req.status).label} readOnly style={{ ...inpSt, color: statusMeta(req.status).color, fontWeight: 700 }} /></F>
+        </Field>
+        <Field label={tr('สถานะ')}><input value={statusMeta(req.status).label} readOnly style={{ ...inpSt, color: statusMeta(req.status).color, fontWeight: 700 }} /></Field>
 
         {/* ผู้ขอ = user ระบบ (profiles) · ผู้ขอที่ไม่มีบัญชีพิมพ์เองได้พร้อมป้าย (2026-09-07) */}
-        <F label={tr('ชื่อผู้ขอเบิก')}><PersonSelect value={req.requester_name || ''} history={requesterHist} disabled={ro} inputStyle={{ fontSize: 12.5, padding: '6px 30px 6px 8px' }} onChange={r => setReq({ requester_name: r.name })} /></F>
-        <F label={tr('หน่วยงาน / ตำแหน่ง')}>
+        <Field label={tr('ชื่อผู้ขอเบิก')}><PersonSelect value={req.requester_name || ''} history={requesterHist} disabled={ro} inputStyle={{ fontSize: 12.5, padding: '6px 30px 6px 8px' }} onChange={r => setReq({ requester_name: r.name })} /></Field>
+        <Field label={tr('หน่วยงาน / ตำแหน่ง')}>
           <SelectOrFree value={req.requester_dept || ''} options={orgSections} readOnly={ro} placeholder={tr('— เลือกส่วนงาน —')}
             onChange={v => setReq({ requester_dept: v })} selectStyle={inpSt} inputStyle={inpSt} />
-        </F>
-        <F label={tr('ไลน์ที่ขอของ (ใช้จับคู่ใบของเสีย)')}>
+        </Field>
+        <Field label={tr('ไลน์ที่ขอของ (ใช้จับคู่ใบของเสีย)')}>
           {/* ชื่อไลน์ต้อง canonical (จับคู่ใบของเสีย) → <LineSelect> · scopedLines กรอง scope ไว้แล้ว (2026-09-07) */}
           <LineSelect lines={scopedLines} value={req.line_name || ''} disabled={ro} placeholder={tr('— ไม่ระบุ —')} style={inpSt}
             onChange={v => setReq({ line_name: v || null })} />
-        </F>
+        </Field>
 
-        <F label={tr('วันที่เบิก *')}><input type="date" value={req.request_date || ''} readOnly={ro} onChange={e => setReq({ request_date: e.target.value })} style={inpSt} /></F>
-        <F label={tr('วันที่ต้องการสินค้า')}><input type="date" value={req.need_date || ''} readOnly={ro} onChange={e => setReq({ need_date: e.target.value })} style={inpSt} /></F>
-        <F label={`${tr("ประเภทของการ")}${KIND_LABEL[req.kind]}`}>
+        <Field label={tr('วันที่เบิก')} fc={fc} name="request_date"><input type="date" value={req.request_date || ''} readOnly={ro} onChange={e => setReq({ request_date: e.target.value })} style={inpSt} /></Field>
+        <Field label={tr('วันที่ต้องการสินค้า')}><input type="date" value={req.need_date || ''} readOnly={ro} onChange={e => setReq({ need_date: e.target.value })} style={inpSt} /></Field>
+        <Field label={`${tr("ประเภทของการ")}${KIND_LABEL[req.kind]}`}>
           <select value={req.move_code || ''} disabled={ro} onChange={e => setReq({ move_code: e.target.value })} style={inpSt}>
             {moves.map(m => <option key={m.code} value={m.code}>{tr(m.label)}</option>)}
           </select>
-        </F>
+        </Field>
 
         {/* ช่องข้างช่องติ๊กบนใบ — โผล่เฉพาะที่ประเภทนั้นต้องใช้ */}
         {/* รหัสคลังจากทะเบียน storage_locations (DR · migration 20260902) — รหัสนอกทะเบียนยังบันทึกได้พร้อมป้าย ⚠ (2026-09-07) */}
-        {needs === 'dest' && <F label={tr('Storage Location ปลายทาง')}><StorageLocSelect value={req.dest_storage_location || ''} history={destHist} disabled={ro} inputStyle={{ fontSize: 12.5, padding: '6px 30px 6px 8px' }} onChange={({ code }) => setReq({ dest_storage_location: code })} /></F>}
-        {needs === 'order' && <F label="Production Order"><input value={req.order_no || ''} readOnly={ro} onChange={e => setReq({ order_no: e.target.value })} style={inpSt} /></F>}
-        {needs === 'cc' && <F label="Cost Center"><input value={req.cost_center || ''} readOnly={ro} onChange={e => setReq({ cost_center: e.target.value })} style={inpSt} /></F>}
+        {needs === 'dest' && <Field label={tr('Storage Location ปลายทาง')}><StorageLocSelect value={req.dest_storage_location || ''} history={destHist} disabled={ro} inputStyle={{ fontSize: 12.5, padding: '6px 30px 6px 8px' }} onChange={({ code }) => setReq({ dest_storage_location: code })} /></Field>}
+        {needs === 'order' && <Field label="Production Order"><input value={req.order_no || ''} readOnly={ro} onChange={e => setReq({ order_no: e.target.value })} style={inpSt} /></Field>}
+        {needs === 'cc' && <Field label="Cost Center"><input value={req.cost_center || ''} readOnly={ro} onChange={e => setReq({ cost_center: e.target.value })} style={inpSt} /></Field>}
 
-        <F label={tr('รหัสโรงงาน (Plant)')}><input value={req.plant_code || ''} readOnly={ro} onChange={e => setReq({ plant_code: e.target.value })} style={inpSt} /></F>
-        <F label={tr('รหัสคลังสินค้า / สโตร์')}><StorageLocSelect value={req.storage_location || ''} history={slocHist} disabled={ro} inputStyle={{ fontSize: 12.5, padding: '6px 30px 6px 8px' }} onChange={({ code }) => setReq({ storage_location: code })} /></F>
+        <Field label={tr('รหัสโรงงาน (Plant)')}><input value={req.plant_code || ''} readOnly={ro} onChange={e => setReq({ plant_code: e.target.value })} style={inpSt} /></Field>
+        <Field label={tr('รหัสคลังสินค้า / สโตร์')}><StorageLocSelect value={req.storage_location || ''} history={slocHist} disabled={ro} inputStyle={{ fontSize: 12.5, padding: '6px 30px 6px 8px' }} onChange={({ code }) => setReq({ storage_location: code })} /></Field>
       </div>
 
-      <F label={tr('รายละเอียด')} full>
+      <Field label={tr('รายละเอียด')} span>
         <input value={req.detail || ''} readOnly={ro} onChange={e => setReq({ detail: e.target.value })}
           placeholder={tr('เช่น Test ประจำปี')} style={{ ...inpSt, width: '100%' }} />
-      </F>
+      </Field>
 
       {/* ── รายการสินค้า ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '12px 0 6px' }}>
@@ -714,13 +718,6 @@ const btnSt = (accent) => ({
   border: `1px solid ${accent || 'var(--border2)'}`,
   background: accent ? 'var(--accent-dim)' : 'var(--bg3)', color: accent || 'var(--text2)',
 });
-
-const F = ({ label, children, full }) => (
-  <div style={full ? { gridColumn: '1 / -1' } : undefined}>
-    <label style={lblSt}>{label}</label>
-    {children}
-  </div>
-);
 
 /* ── 🌳 เลือกแม่ → แตก BOM → ติ๊กลูกที่จะเบิก (18/11 · ปรับตาม feedback 19/11) ───────────────
    user 19/11: "เห็นชิ้นงานทั้งโรงงาน · เลือกพื้นที่ P409 แล้วยังเห็นพื้นที่อื่น · เราจะไม่ตัดแม่สิ

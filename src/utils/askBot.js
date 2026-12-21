@@ -83,7 +83,7 @@ export function dayFromText(text, today) {
   if (m < 1 || m > 12 || d < 1 || d > lastDayOf(yr.y, m)) return { error: `ไม่มีวันที่ ${d}/${m}/${yr.y}` };
   const ds = `${yr.y}-${pad2(m)}-${pad2(d)}`;
   if (ds > today) return { error: yr.guessed ? `${d}/${m}/${yr.y} ยังมาไม่ถึง — ถ้าหมายถึงปีอื่น พิมพ์ปีต่อท้าย เช่น ${d}/${m}/${yr.y - 1}` : `${ds} ยังมาไม่ถึง` };
-  return { from: ds, to: ds, label: `วันที่ ${ds}${yr.guessed ? ' (ไม่ได้ระบุปี = ปีนี้)' : ''}`, explicit: true, day: true };
+  return { from: ds, to: ds, label: `วันที่ ${ds}${yr.guessed ? ' (ไม่ได้ระบุปี = ปีนี้)' : ''}`, explicit: true, day: true, guessed: !!yr.guessed };
 }
 
 /**
@@ -847,14 +847,40 @@ export function claimsForPart(rows, { cores = [], mats = [] } = {}) {
  *    🔴 เลขเปล่าๆ ที่ไม่ตรงใบที่สอบกลับ ห้ามเดาว่าเป็นเลขใบ (อาจเป็น invoice/ล็อตลูกค้า)
  *  · วัน = `dayFromText` เทียบกับวันเคลม (วันผลิตต้องไม่หลังวันเคลม · ไม่ระบุปี = ปีของวันเคลม)
  *    เจอหลายวัน/อ่านไม่ออก = ไม่ใช้ (ห้ามเลือกวันแรกเงียบๆ) */
+/** 'YYYY-MM-DD' ย้อนหลัง n เดือน (วันเกินเดือนปลายทาง = วันสุดท้ายของเดือนนั้น) */
+function monthsBeforeStr(ds, n) {
+  const [y, m, d] = ds.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 - n, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(Math.min(d, last))}`;
+}
 export function lotRefParse(lotRef, { claimDate, prodNos = [] } = {}) {
   const t = String(lotRef || '').trim();
-  if (!t) return { date: null, prodNo: null };
+  if (!t) return { date: null, prodNo: null, yearGuessed: false, yearShifted: false, afterClaim: false, needYear: false };
   const toks = new Set(t.toUpperCase().split(/[^A-Z0-9-]+/).filter(Boolean));
   const tokHit = prodNos.filter(Boolean).map(x => String(x).toUpperCase()).find(x => toks.has(x)) || null;
   const ref = /^\d{4}-\d{2}-\d{2}/.test(String(claimDate || '')) ? String(claimDate).slice(0, 10) : null;
-  const dd = ref ? dayFromText(t, ref) : null;
-  return { date: dd && !dd.error ? dd.from : null, prodNo: prodNoFromText(t) || tokHit };
+  let dd = ref ? dayFromText(t, ref) : null;
+  /* วันที่ตกหลังวันเคลม — เดาเป็นปีก่อน (17/12 คำสั่ง user · ทั้ง "ไม่เขียนปี" และ "เขียนปีมาแล้วตกหลัง" = ลบ 1 ปีจากปีที่เขียน)
+     🔴 21/12 คำสั่ง user "เดาปีก่อนเฉพาะข้ามปีใหม่ 2 เดือน" ⇒ ผลที่เดาต้อง (1) อยู่ปีก่อนวันเคลม และ (2) ไม่เกิน 2 เดือนก่อนวันเคลม
+     (เคลม 5/1/27 อ้าง 28/12 = 28/12/26 ✅ · เคลม 20/12/26 อ้าง 21/12/26 = ไม่ใช้ — น่าจะพิมพ์ผิด ⇒ `afterClaim` ให้จอบอกตรวจใบเคลม)
+     · ไม่มีวันนั้นในปีก่อน (29/2) = ไม่ใช้ */
+  let yearGuessed = false, yearShifted = false, afterClaim = false, needYear = false;
+  if (dd?.error && ref) {
+    const cy = +ref.slice(0, 4);
+    const okGuess = ds => ds <= ref && +ds.slice(0, 4) === cy - 1 && ds >= monthsBeforeStr(ref, 2);
+    const prev = dayFromText(t, `${cy - 1}-12-31`);
+    const w = dayFromText(t, `${cy + 1}-12-31`);
+    const far = dayFromText(t, '2999-12-31');                         // ปี 4 หลักไกลกว่า cy+1 — แค่รู้ว่า "หลังวันเคลม"
+    if (prev && !prev.error && prev.guessed) {
+      if (okGuess(prev.from)) { dd = prev; yearGuessed = true; } else needYear = true;   // ไม่เขียนปี = ไม่รู้ว่าหลังวันเคลมจริงไหม ⇒ ขอปี
+    } else if (w && !w.error && !w.guessed) {
+      const [y, m, d2] = w.from.split('-').map(Number);
+      const ds = d2 <= new Date(Date.UTC(y - 1, m, 0)).getUTCDate() ? `${y - 1}-${pad2(m)}-${pad2(d2)}` : null;
+      if (ds && okGuess(ds)) { dd = { from: ds }; yearShifted = true; } else afterClaim = w.from > ref;
+    } else if (far && !far.error && !far.guessed && far.from > ref) afterClaim = true;
+  }
+  return { date: dd && !dd.error ? dd.from : null, prodNo: prodNoFromText(t) || tokHit, yearGuessed, yearShifted, afterClaim, needYear };
 }
 
 export function claimLotMatch(c, { d, prodNos = [] } = {}) {
@@ -864,15 +890,20 @@ export function claimLotMatch(c, { d, prodNos = [] } = {}) {
   const lr = (!pd || !pn) ? lotRefParse(c?.lot_ref, { claimDate: c?.claim_date, prodNos }) : { date: null, prodNo: null };
   const fromLot = (!pd && !!lr.date) || (!pn && !!lr.prodNo);
   pd = pd || lr.date; pn = pn || lr.prodNo;
-  const src = fromLot ? ' (แกะจาก lot_ref)' : '';
+  const yNote = c?.prod_date ? '' : lr.yearGuessed ? ' · ไม่ได้ระบุปี = เดาเป็นปีก่อนวันเคลม'
+    : lr.yearShifted ? ' · ปีที่เขียนตกหลังวันเคลม = เดาเป็นปีก่อน' : '';
+  const src = fromLot ? ` (แกะจาก lot_ref${yNote})` : '';
   const hitNo = !!pn && new Set(prodNos.filter(Boolean).map(x => String(x).toUpperCase())).has(pn);
+  const lateNote = pd ? '' : lr.afterClaim ? ' · ⚠️ วันผลิตที่อ้างอยู่หลังวันเคลม — ตรวจใบเคลม'
+    : lr.needYear ? ' · ⚠️ วันผลิตที่อ้างไม่ระบุปี (เดาปีไม่ได้) — ใส่ปีในใบเคลม' : '';
   if (pd && pd === d) {
     if (hitNo) return { rank: 0, tag: `🎯 ตรงวันผลิต + ใบผลิตนี้${src}` };
     if (pn) return { rank: 1, tag: `🎯 ตรงวันผลิต (อ้างใบ ${pn} — ไม่ใช่ใบที่สอบกลับ)${src}` };
     return { rank: 1, tag: `🎯 ตรงวันผลิต${src}` };
   }
-  if (!pd && hitNo) return { rank: 2, tag: `⚠️ เลขใบตรงแต่ไม่ระบุวัน (ใบวนใช้หลายวัน — ยืนยันไม่ได้)${src}` };
+  if (!pd && hitNo) return { rank: 2, tag: `⚠️ เลขใบตรงแต่ไม่ระบุวัน (ใบวนใช้หลายวัน — ยืนยันไม่ได้)${src}${lateNote}` };
   if (pd) return { rank: 3, tag: `อ้างวันผลิต ${pd}${pn ? ` ใบ ${pn}` : ''} (คนละวัน)${src}` };
-  if (pn) return { rank: 3, tag: `อ้างใบ ${pn} (ไม่ระบุวัน · ไม่ใช่ใบที่สอบกลับ)${src}` };
+  if (pn) return { rank: 3, tag: `อ้างใบ ${pn} (ไม่ระบุวัน · ไม่ใช่ใบที่สอบกลับ)${src}${lateNote}` };
+  if (lateNote) return { rank: 3, tag: lateNote.slice(3) };
   return { rank: 4, tag: null };
 }

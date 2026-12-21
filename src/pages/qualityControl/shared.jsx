@@ -3,6 +3,7 @@
 import { tint } from '../../utils/statusTone';
 import { ALL } from '../../utils/filterLabels';
 import { dateLocale } from '../../utils/i18n';
+import Field from '../../components/Field';
 
 /* ตัวกรองสถานะใบ NCR / CAPA (UI-STANDARD 2026-09-24) — ค่า state เดิม 'all'/'active'/'closed' */
 export const STATUS_SEG = [
@@ -83,11 +84,4 @@ export function Modal({ title, onClose, children, width = 560 }) {
   );
 }
 
-export function Field({ label, children, span }) {
-  return (
-    <div style={{ gridColumn: span ? '1 / -1' : undefined }}>
-      <div style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 700, marginBottom: 4 }}>{label}</div>
-      {children}
-    </div>
-  );
-}
+export { Field };   // ช่องกรอกกลาง (UI §6.63)

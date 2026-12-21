@@ -29,6 +29,12 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import BusyButton from '../components/BusyButton';
+import ReorderButtons from '../components/ReorderButtons';
+import { IconButton } from '../components/IconButton';
+import Field, { useFieldCheck } from '../components/Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) — เดิมเลขนอกช่วงถูกดัดเป็นค่าใกล้สุดเงียบๆ ตอนบันทึก */
+const ROT_RULES = { default_sec: { int: true, min: ROT_LIMITS.minSec, max: ROT_LIMITS.maxSec }, pause_sec: { int: true, min: ROT_LIMITS.minPauseSec, max: ROT_LIMITS.maxPauseSec } };
 /* ══ 🔁 ตั้งค่าจอวนหน้า — /display-rotation ══════════════════════════════════════════
    2026-10-09 · คำสั่ง user: "แบบมีหน้า config ได้ ว่าจอ user นี้จะเปิดอะไรวนบ้าง"
    2026-10-14 · รอบ 2 (feedback หลังติดทีวี 13 จอ):
@@ -87,6 +93,7 @@ export default function DisplayRotation() {
   const [q, setQ] = useState('');
   const [selId, setSelId] = useState('');
   const [form, setForm] = useState(EMPTY);
+  const fc = useFieldCheck(form, ROT_RULES);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -215,6 +222,7 @@ export default function DisplayRotation() {
   const save = async () => {
     if (!selId || !canEdit) return;
     if (!canManageDisplay(mySections || [], tvSections, { allUnits })) { toast.error(tr("จอนี้อยู่นอกส่วนงานที่คุณดูแล")); return; }
+    if (!fc.attempt()) return;
     const items = cleanItemsForSave(form.items);
     const bad = items.find(it => !isValidRotationPath(it.path));
     if (bad) { toast.error(`${tr("ที่อยู่หน้าไม่ถูกต้อง")}: "${bad.path}" — ${tr("ต้องขึ้นต้นด้วย / และอยู่ในระบบนี้")}`); return; }
@@ -340,11 +348,11 @@ export default function DisplayRotation() {
                 <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>({tr("ปิด = เก็บรอบไว้ แต่จอค้างหน้าเดิม")})</span>
               </label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                <Field label={tr('ค่าตั้งต้น วินาที/หน้า')}>
+                <Field label={tr('ค่าตั้งต้น วินาที/หน้า')} fc={fc} name="default_sec">
                   <input type="number" min={ROT_LIMITS.minSec} max={ROT_LIMITS.maxSec} value={form.default_sec ?? ''} disabled={!canEdit}
                     onChange={e => setF('default_sec', e.target.value)} style={{ width: 110 }} />
                 </Field>
-                <Field label={tr('มีคนแตะจอ = หยุดวน (วินาที)')}>
+                <Field label={tr('มีคนแตะจอ = หยุดวน (วินาที)')} fc={fc} name="pause_sec">
                   <input type="number" min={ROT_LIMITS.minPauseSec} max={ROT_LIMITS.maxPauseSec} value={form.pause_sec ?? ''} disabled={!canEdit}
                     onChange={e => setF('pause_sec', e.target.value)} style={{ width: 110 }} />
                 </Field>
@@ -559,11 +567,11 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
         </span>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', whiteSpace: 'nowrap' }}>{fmtSec(shownSec)}</span>
         {canEdit && (
-          <>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={i === 0} style={btnXs} title={tr('เลื่อนขึ้น')}>▲</button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={i === n - 1} style={btnXs} title={tr('เลื่อนลง')}>▼</button>
-            <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={btnXs} title={tr('เอาออก')}>✕</button>
-          </>
+          /* ↕️ ของกลาง (UI §6.62) — ลิสต์ร่าง (กดบันทึกทีหลัง) ⇒ ไม่ต้องล็อก · ปุ่มกัน click ทะลุไปกางแถวเอง */
+          <span className="row-actions">
+            <ReorderButtons index={i} total={n} label={meta ? tr(meta.label) : it.path} onMove={onMove} />
+            <IconButton onClick={(e) => { e.stopPropagation(); onRemove(); }} title={tr('เอาออก')}>✕</IconButton>
+          </span>
         )}
       </div>
     );
@@ -693,11 +701,10 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
             placeholder={`${Math.max(secOf({}, defaultSec), minSecForPath(it.path))} ${tr("วิ")}`} title={tr('วินาทีของหน้านี้ (ว่าง = ค่าตั้งต้น)')}
             onChange={e => onChange({ sec: e.target.value === '' ? null : e.target.value })} style={{ width: 96 }} />
           {canEdit && (
-            <>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onMove(-1); }} disabled={i === 0} style={btnSm} title={tr('เลื่อนขึ้น')}>▲</button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onMove(1); }} disabled={i === n - 1} style={btnSm} title={tr('เลื่อนลง')}>▼</button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onRemove(); }} style={btnSm} title={tr('เอาออก')}>✕</button>
-            </>
+            <span className="row-actions">
+              <ReorderButtons index={i} total={n} label={pageOptions.find(p => p.id === base)?.label || it.path} onMove={onMove} />
+              <IconButton onClick={(e) => { e.stopPropagation(); onRemove(); }} title={tr('เอาออก')}>✕</IconButton>
+            </span>
           )}
         </div>
         {minSecForPath(it.path) > secOf(it, defaultSec) && (
@@ -766,15 +773,6 @@ function PagePreview({ path }) {
   );
 }
 
-function Field({ label, children }) {
-  return (
-    <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--text2)', minWidth: 0 }}>
-      <span style={{ fontWeight: 700 }}>{label}</span>
-      {children}
-    </label>
-  );
-}
-
 const warnBox = { padding: 12, marginBottom: 12, borderRadius: 10, fontSize: 13, lineHeight: 1.6,
   border: '1px solid var(--amber)', background: 'var(--card)', backgroundImage: 'linear-gradient(var(--amber-dim), var(--amber-dim))', color: 'var(--text)' };
 const infoBox = { padding: 12, marginBottom: 12, borderRadius: 10, fontSize: 12, lineHeight: 1.7,
@@ -787,7 +785,3 @@ const btnPrimary = { padding: '8px 16px', borderRadius: 10, fontSize: 13, fontWe
   background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' };
 const btnGhost = { padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 700,
   background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--border2)' };
-const btnXs = { minWidth: 28, height: 28, borderRadius: 7, fontSize: 11, fontWeight: 800,
-  background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border2)' };
-const btnSm = { minWidth: 34, height: 34, borderRadius: 8, fontSize: 12, fontWeight: 800,
-  background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border2)' };

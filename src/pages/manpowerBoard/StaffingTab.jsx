@@ -89,8 +89,12 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
   const oeeCmp = useMemo(() => compareOeeByStaffing(days), [days]);
   const rowsOf = useMemo(() => summary.flatMap(sm => ['day', 'night'].map(sh => ({ key: sm.key, name: sm.name, sh }))), [summary]);
 
-  const th = { textAlign: 'left', fontSize: 12, padding: '8px 10px', color: 'var(--muted)', whiteSpace: 'nowrap' };
-  const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
+  const th = {
+    textAlign: 'left', fontSize: 12, fontWeight: 700, padding: '9px 10px', color: 'var(--text2)',
+    background: 'var(--core-head)', whiteSpace: 'nowrap', position: 'sticky', top: 0, zIndex: 2,
+    boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line)',
+  };
+  const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
   const num = { ...td, textAlign: 'right' };
   const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`);
   const dShort = (d) => { const [, m, dd] = d.split('-'); return `${Number(dd)}/${Number(m)}`; };
@@ -123,8 +127,8 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
         <div className="card" style={{ padding: 24, color: 'var(--muted)' }}>{trI18n('ไม่มีแผนกที่มีคน/ช่องในช่วงที่เลือก')}</div>
       ) : (
         <>
-          <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-            <div style={{ padding: '10px 12px', fontWeight: 800 }}>{trI18n('สรุปต่อแผนก')}</div>
+          <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('สรุปต่อแผนก')}</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('แผนก')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('กะที่เช็คแล้ว')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('กะที่ขาดคน')}</th>
@@ -169,8 +173,8 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
             </div>
           </div>
 
-          <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-            <div style={{ padding: '10px 12px', fontWeight: 800 }}>{trI18n('คนมาน้อยแล้ว OEE เป็นอย่างไร')} <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>{trI18n('(เทียบกะที่คนมาตามปกติ กับกะที่คนมาน้อยกว่าปกติ ของแผนกเดียวกัน)')}</span></div>
+          <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('คนมาน้อยแล้ว OEE เป็นอย่างไร')} <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>{trI18n('(เทียบกะที่คนมาตามปกติ กับกะที่คนมาน้อยกว่าปกติ ของแผนกเดียวกัน)')}</span></div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('แผนก')}</th>
@@ -203,29 +207,29 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
             </div>
           </div>
 
-          <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-            <div style={{ padding: '10px 12px', fontWeight: 800 }}>{trI18n('รายวัน — คนขาดกี่คน')} <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>({trI18n("ตัวเลข = คนขาด (ลา/ขาดงาน/ยังไม่เช็ค/ถูกยืมออก) · +n = คนเกิน · ✓ = มากันครบ · · = ไม่ได้เช็คชื่อ · ชี้ที่ช่องเพื่อดูสาเหตุ + ช่องว่างอัตรากำลัง")})</span></div>
+          <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('รายวัน — คนขาดกี่คน')} <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>({trI18n("ตัวเลข = คนขาด (ลา/ขาดงาน/ยังไม่เช็ค/ถูกยืมออก) · +n = คนเกิน · ✓ = มากันครบ · · = ไม่ได้เช็คชื่อ · ชี้ที่ช่องเพื่อดูสาเหตุ + ช่องว่างอัตรากำลัง")})</span></div>
             <table style={{ borderCollapse: 'collapse' }}>
               <thead><tr>
-                <th style={{ ...th, position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }}>{trI18n('แผนก · กะ')}</th>
+                <th style={{ ...th, position: 'sticky', left: 0, zIndex: 3 }}>{trI18n('แผนก · กะ')}</th>
                 {days.map(d => <th key={d.date} style={{ ...th, textAlign: 'center', padding: '8px 4px' }}>{dShort(d.date)}</th>)}
               </tr></thead>
               <tbody>
                 {rowsOf.map(r => (
                   <tr key={`${r.key}-${r.sh}`}>
-                    <td style={{ ...td, position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.name}>
+                    <td style={{ ...td, position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, maxWidth: 'min(200px, 44vw)', overflow: 'hidden', textOverflow: 'ellipsis' }} data-tip={r.name}>
                       <b style={{ color: shiftMeta(r.sh).color }}>{SHIFT_TH[r.sh]}</b> · {r.name}
                     </td>
                     {days.map(d => {
                       const s = cellOf(r.key, d.date, r.sh);
                       const base = { ...td, textAlign: 'center', padding: '6px 4px', minWidth: 34, fontSize: 12 };
                       if (!s || (!s.seats && !s.evaluated)) return <td key={d.date} style={{ ...base, color: 'var(--muted)' }} />;
-                      if (!s.evaluated) return <td key={d.date} style={{ ...base, color: 'var(--muted)' }} title={trI18n('ไม่มีใครในแผนกถูกเช็คชื่อกะนี้ — ไม่รู้ว่ามาครบไหม')}>·</td>;
+                      if (!s.evaluated) return <td key={d.date} style={{ ...base, color: 'var(--muted)' }} data-tip={trI18n('ไม่มีใครในแผนกถูกเช็คชื่อกะนี้ — ไม่รู้ว่ามาครบไหม')}>·</td>;
                       /* 🔴 ช่องสีแดง = "คนขาดจริง" เท่านั้น — ช่องว่างอัตรากำลังไม่ใช่เหตุการณ์ของวันนั้น
                          (เดิมใช้ gap รวม ⇒ ทั้งตารางแดงหมดทุกวันจนดูไม่ออกว่าวันไหนมีปัญหาจริง · 15/10) */
-                      if (s.absentGap > 0) return <td key={d.date} title={tip(s, deptOf(r.key, d.date)?.sessions?.[r.sh])} style={{ ...base, fontWeight: 800, color: 'var(--text)', background: `rgba(239,68,68,${Math.min(0.15 + s.absentGap * 0.08, 0.6).toFixed(2)})` }}>{s.absentGap}</td>;
-                      if (s.absentGap < 0) return <td key={d.date} title={tip(s, deptOf(r.key, d.date)?.sessions?.[r.sh])} style={{ ...base, color: 'var(--blue)' }}>+{-s.absentGap}</td>;
-                      return <td key={d.date} title={tip(s, deptOf(r.key, d.date)?.sessions?.[r.sh])} style={{ ...base, color: 'var(--muted)' }}>✓</td>;
+                      if (s.absentGap > 0) return <td key={d.date} data-tip={tip(s, deptOf(r.key, d.date)?.sessions?.[r.sh])} style={{ ...base, fontWeight: 800, color: 'var(--text)', background: `rgba(239,68,68,${Math.min(0.15 + s.absentGap * 0.08, 0.6).toFixed(2)})` }}>{s.absentGap}</td>;
+                      if (s.absentGap < 0) return <td key={d.date} data-tip={tip(s, deptOf(r.key, d.date)?.sessions?.[r.sh])} style={{ ...base, color: 'var(--blue)' }}>+{-s.absentGap}</td>;
+                      return <td key={d.date} data-tip={tip(s, deptOf(r.key, d.date)?.sessions?.[r.sh])} style={{ ...base, color: 'var(--muted)' }}>✓</td>;
                     })}
                   </tr>
                 ))}

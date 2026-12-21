@@ -33,6 +33,13 @@ import NoticeBar from '../components/NoticeBar';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import Field, { useFieldCheck } from '../components/Field';
+import Switch from '../components/Switch';
+
+/* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) — เดิมพิมพ์ตัวหนังสือในช่องเลข = เก็บเป็นว่างเงียบๆ */
+const POINT_RULES = { point_no: { required: true }, baseline_shim_mm: { num: true }, max_shim_mm: { num: true, min: 0 },
+  interval_days: { int: true, min: 0 }, interval_cycles: { int: true, min: 0 }, expected_life_cycles: { int: true, min: 0 } };
+const TPL_RULES = { kind: { required: true }, n: { required: true, int: true, min: 1, max: 60 } };
 const jigImgUrl = (path) => supabaseDR.storage.from('jig-images').getPublicUrl(path).data.publicUrl;
 
 /* ═══════════════════════════════════════════════════════════════
@@ -65,17 +72,6 @@ const inp = {
 };
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 };
 const Blank = () => <span style={{ color: 'var(--amber)', fontWeight: 700 }} title={tr('ยังไม่ได้กรอก')}>—</span>;
-
-function Field({ label, hint, children }) {
-  return (
-    <div>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>
-        {label}{hint && <span style={{ fontWeight: 400, opacity: 0.75 }}> · {hint}</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
 
 const emptyPoint = {
   id: null, point_no: '', kind_code: 'locator_pin', name: '',
@@ -119,6 +115,8 @@ export default function FixtureRegistry() {
   const [pointId, setPointId] = useState('');
   const [shot, setShot] = useState({ shots: null, assumed: false, note: '' });
   const [editing, setEditing] = useState(null);
+  const ptFc = useFieldCheck(editing, POINT_RULES);
+  const tplFc = useFieldCheck(tpl, TPL_RULES);
   const [q, setQ] = useState('');
   /* 📍 หมุดจุดชิมบนรูปเครื่อง (2026-09-08) — รูปเป็นของ PM Setup (jig_images ผูกกับแถวเงา jigs.id)
      ที่นี่แค่ "ปักหมุด" ลง fixture_points.x_pos/y_pos/image_id · จุดที่ผูก checkpoint_id ไว้ยืมหมุดของจุดตรวจ PM ได้ (pointPin) */
@@ -293,7 +291,7 @@ export default function FixtureRegistry() {
   const savePoint = async () => {
     if (!editing || !fx) return;
     const no = editing.point_no.trim();
-    if (!no) return toast.error(tr("ต้องมีเลขจุด (ตาม drawing)"));
+    if (!ptFc.attempt()) return;
     const payload = {
       machine_id: fx.id, point_no: no, kind_code: editing.kind_code || null,
       name: editing.name.trim() || null,
@@ -334,11 +332,11 @@ export default function FixtureRegistry() {
   };
   const runTemplate = async () => {
     if (!fx || !tpl) return;
+    if (!tplFc.attempt()) return;
     const kind = tpl.kind;
     const k = kinds.find(x => x.code === kind);
     if (!k) return toast.error(tr("เลือกชนิดจุด"));
     const n = Number(tpl.n);
-    if (!Number.isFinite(n) || n < 1 || n > 60) return toast.error(tr("จำนวนต้องอยู่ระหว่าง 1–60"));
     const prefix = String(tpl.prefix || '').trim() || 'P';
 
     const exist = new Set(points.map(p => p.point_no));
@@ -446,15 +444,9 @@ export default function FixtureRegistry() {
               </>
             ) : (
               <>
-                <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }} title={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>
-                  <input type="checkbox" checked={onlyWithImg} onChange={e => setOnlyWithImg(e.target.checked)} />
-                  {<><Icon glyph="📷" size="1em" /> {tr('เฉพาะที่มีรูป (')}</>}{withImgCount})
-                </label>
+                <Switch checked={onlyWithImg} onChange={setOnlyWithImg} data-tip={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{<><Icon glyph="📷" size="1em" /> {tr('เฉพาะที่มีรูป (')}</>}{withImgCount})</Switch>
                 {/* 📍 20/11 — กรอง + บอกความครบทั้งระบบ ไม่ต้องไล่เลือกทีละตัวว่าตัวไหนมีข้อมูล */}
-                <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }} title={tr('ลงจุดชิมในทะเบียนแล้ว')}>
-                  <input type="checkbox" checked={onlyWithPts} onChange={e => setOnlyWithPts(e.target.checked)} />
-                  {<><Icon glyph="📍" size="1em" /> {tr('เฉพาะที่ลงจุดแล้ว')}</>} ({withPtsCount})
-                </label>
+                <Switch checked={onlyWithPts} onChange={setOnlyWithPts} data-tip={tr('ลงจุดชิมในทะเบียนแล้ว')}>{<><Icon glyph="📍" size="1em" /> {tr('เฉพาะที่ลงจุดแล้ว')}</>} ({withPtsCount})</Switch>
                 <SearchInput value={q} onChange={setQ} fields={tr("เลข / ชื่อ / ไลน์")} />
                 <span className="spacer" />
                 {scopeOn && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('เห็นเฉพาะส่วนงานของคุณ')}</span>}
@@ -765,13 +757,13 @@ export default function FixtureRegistry() {
                         padding: 18, width: 'min(420px,100%)' }}>
             <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>{<><Icon glyph="✨" size="1em" /> {tr('สร้างจุดจากแม่แบบ ·')}</>} {fx?.machine_no}</div>
             <div style={{ display: 'grid', gap: 10 }}>
-              <Field label={tr('ชนิดจุด')}>
+              <Field label={tr('ชนิดจุด')} fc={tplFc} name="kind">
                 <select value={tpl.kind} style={inp}
                         onChange={e => setTpl(t => ({ ...t, kind: e.target.value, prefix: e.target.value === 'locator_pin' ? 'L' : 'P' }))}>
                   {kinds.map(k => <option key={k.code} value={k.code}>{tr(k.label)}</option>)}
                 </select>
               </Field>
-              <Field label={tr('สร้างกี่จุด')} hint="1–60">
+              <Field label={tr('สร้างกี่จุด')} fc={tplFc} name="n" hint="1–60">
                 <input type="number" min="1" max="60" value={tpl.n} onChange={e => setTpl(t => ({ ...t, n: e.target.value }))} style={inp} />
               </Field>
               <Field label={tr('ตัวนำหน้าเลขจุด')} hint={`${tpl.prefix || 'P'}1, ${tpl.prefix || 'P'}2, …`}>
@@ -797,7 +789,7 @@ export default function FixtureRegistry() {
             </div>
             <div className="mgrid" style={{ display: 'grid', gap: 10,
                                             gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
-              <Field label={tr('เลขจุด (ตาม drawing)')} hint="L1, C3, RP2">
+              <Field label={tr('เลขจุด (ตาม drawing)')} fc={ptFc} name="point_no" hint="L1, C3, RP2">
                 <input value={editing.point_no} onChange={e => setEditing(p => ({ ...p, point_no: e.target.value }))} style={inp} />
               </Field>
               <Field label={tr('ชนิดจุด')}>
@@ -817,7 +809,7 @@ export default function FixtureRegistry() {
               <Field label={tr('คำอธิบายจุด')} hint={tr('ถ้ามี')}>
                 <input value={editing.name} onChange={e => setEditing(p => ({ ...p, name: e.target.value }))} style={inp} />
               </Field>
-              <Field label="baseline (mm)" hint={editing.id ? tr('⚠️ แก้ = เปลี่ยนจุดอ้างอิง') : tr('ค่า ณ วันรับมอบ')}>
+              <Field label="baseline (mm)" fc={ptFc} name="baseline_shim_mm" hint={editing.id ? tr('⚠️ แก้ = เปลี่ยนจุดอ้างอิง') : tr('ค่า ณ วันรับมอบ')}>
                 <input value={editing.baseline_shim_mm} inputMode="decimal"
                        onChange={e => setEditing(p => ({ ...p, baseline_shim_mm: e.target.value }))} style={inp} />
               </Field>
@@ -825,19 +817,19 @@ export default function FixtureRegistry() {
                 <input type="date" value={editing.baseline_at || ''}
                        onChange={e => setEditing(p => ({ ...p, baseline_at: e.target.value }))} style={inp} />
               </Field>
-              <Field label={tr('เพดานชิม (mm)')} hint={tr('เว้นว่าง = ไม่เตือน')}>
+              <Field label={tr('เพดานชิม (mm)')} fc={ptFc} name="max_shim_mm" hint={tr('เว้นว่าง = ไม่เตือน')}>
                 <input value={editing.max_shim_mm} inputMode="decimal"
                        onChange={e => setEditing(p => ({ ...p, max_shim_mm: e.target.value }))} style={inp} />
               </Field>
-              <Field label={tr('ตรวจทุกกี่วัน')} hint={tr('เว้นว่าง = ตามเช็คลิสต์')}>
+              <Field label={tr('ตรวจทุกกี่วัน')} fc={ptFc} name="interval_days" hint={tr('เว้นว่าง = ตามเช็คลิสต์')}>
                 <input value={editing.interval_days} inputMode="numeric"
                        onChange={e => setEditing(p => ({ ...p, interval_days: e.target.value }))} style={inp} />
               </Field>
-              <Field label={tr('ตรวจทุกกี่ shot')} hint={tr('เว้นว่าง = ไม่ใช้แกนนี้')}>
+              <Field label={tr('ตรวจทุกกี่ shot')} fc={ptFc} name="interval_cycles" hint={tr('เว้นว่าง = ไม่ใช้แกนนี้')}>
                 <input value={editing.interval_cycles} inputMode="numeric"
                        onChange={e => setEditing(p => ({ ...p, interval_cycles: e.target.value }))} style={inp} />
               </Field>
-              <Field label={tr('อายุชิ้นส่วน (shot)')} hint={tr('tool life — ปรับได้เมื่อมีประวัติจริง')}>
+              <Field label={tr('อายุชิ้นส่วน (shot)')} fc={ptFc} name="expected_life_cycles" hint={tr('tool life — ปรับได้เมื่อมีประวัติจริง')}>
                 <input value={editing.expected_life_cycles} inputMode="numeric"
                        onChange={e => setEditing(p => ({ ...p, expected_life_cycles: e.target.value }))} style={inp} />
               </Field>

@@ -17,6 +17,7 @@
    - ช่องว่าง = std ของกะ − พนักงานในทะเบียนของกะนั้น (ไม่ใช่คนที่มาวันนี้ — บอร์ดกระดาษก็นับแบบนี้:
      ช่องว่าง = ตำแหน่งที่ยังไม่มีคนประจำ · คนลาวันนี้ยังมีการ์ดแขวนอยู่ แค่ติดป้ายลา)
    ═══════════════════════════════════════════════════════════════════════════════════════ */
+import { median } from './median.js';
 import { positionKeyOf, levelOfPosition } from './positions.js';
 import { shiftFromTeam, scheduleTeamFor } from './shiftAssign.js';
 import { stdCapacityOf } from './stdManpower.js';
@@ -69,10 +70,10 @@ export function attendanceState(log) {
   return 'absent';
 }
 export const ATTEND_META = Object.freeze({
-  present:   { label: 'มา',               color: '#22c55e' },
-  leave:     { label: 'ลา',               color: '#f59e0b' },
-  absent:    { label: 'ขาด',              color: '#ef4444' },
-  unchecked: { label: 'ยังไม่เช็คชื่อ',   color: '#64748b' },
+  present:   { label: 'มา',               color: 'var(--green)' },
+  leave:     { label: 'ลา',               color: 'var(--amber)' },
+  absent:    { label: 'ขาด',              color: 'var(--red)' },
+  unchecked: { label: 'ยังไม่เช็คชื่อ',   color: 'var(--muted)' },
 });
 
 /* ── ลำดับชั้น org_nodes ── */
@@ -498,9 +499,9 @@ export function layoutPeople({ stations = [], homeByEmp = {}, attendance = {}, e
 
 /** สีกะบนผัง LAYOUT — ตรงตำนานบอร์ดกระดาษ (เขียว/น้ำเงิน) · ไม่รู้กะ = เทา */
 export const SHIFT_META = Object.freeze({
-  day:   { label: 'กะเช้า', color: '#22c55e' },
-  night: { label: 'กะดึก',  color: '#3b82f6' },
-  none:  { label: 'ยังไม่ตั้งกะ', color: '#64748b' },
+  day:   { label: 'กะเช้า', color: 'var(--green)' },
+  night: { label: 'กะดึก',  color: 'var(--blue)' },
+  none:  { label: 'ยังไม่ตั้งกะ', color: 'var(--muted)' },
 });
 export const shiftMeta = (s) => SHIFT_META[s] || SHIFT_META.none;
 
@@ -809,12 +810,6 @@ export function sessionsOfDeptShift(idx, lines, date, shift) {
   return out;
 }
 
-const median = (xs) => {
-  const a = [...xs].sort((x, y) => x - y);
-  if (!a.length) return null;
-  const m = Math.floor(a.length / 2);
-  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-};
 
 /**
  * `days` = [{ date, depts: [{ key, name, shifts: staffingOfDept(), sessions: { day: [...], night: [...] } }] }]

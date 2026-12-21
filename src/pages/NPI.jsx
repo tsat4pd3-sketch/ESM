@@ -40,6 +40,11 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { useFieldCheck } from '../components/Field';
+
+/* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) */
+const PROJ_RULES = { name: { required: true }, template_id: { required: true } };
+const PART_RULES = { part_no: { required: true } };
 /* ═══════════════════════════════════════════════════════════════════════════
    🚀 NPI — พาร์ทใหม่: APQP / PPAP / Drawing Rev / ECI / Tooling Plan — /npi
    2026-09-07 · แบบเต็ม + กฎ: docs/modules/npi-apqp.md
@@ -136,6 +141,8 @@ export default function NPI() {
   const [warn, setWarn] = useState('');
   const [projModal, setProjModal] = useState(null);
   const [partModal, setPartModal] = useState(null);
+  const projFc = useFieldCheck(projModal, PROJ_RULES);
+  const partFc = useFieldCheck(partModal, PART_RULES);
   const [saving, setSaving] = useState(false);
   const [partIdRaw, setPartId] = useState(partParam);
 
@@ -239,8 +246,7 @@ export default function NPI() {
   /* ── CRUD โปรเจค ── */
   const saveProject = async () => {
     const m = projModal;
-    if (!m.name.trim()) return toast.error(tr("กรอกชื่อโปรเจค"));
-    if (!m.template_id) return toast.error(tr("เลือกแม่แบบเฟส (ลูกค้า)"));
+    if (!projFc.attempt()) return;
     setSaving(true);
     const row = {
       project_code: m.project_code?.trim() || nextProjectCode(projects.map(p => p.project_code), today),
@@ -285,7 +291,7 @@ export default function NPI() {
   };
   const savePart = async () => {
     const m = partModal;
-    if (!m.part_no.trim()) return toast.error(tr("กรอก Part No."));
+    if (!partFc.attempt()) return;
     if (!project) return;
     /* 🔐 ด่านซ้ำตอนเขียนจริง — ไลน์ปลายทางมาจากฟอร์ม/ชุด PE ที่เลือก */
     const w = partWriteOf(m.line_name);
@@ -428,11 +434,11 @@ export default function NPI() {
           </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('รหัสโปรเจค')} hint={tr('เว้นว่าง = ระบบตั้งให้')}><input style={inp} value={projModal.project_code} onChange={e => setProjModal({ ...projModal, project_code: e.target.value })} placeholder="NPI-2026-001" /></Field>
-            <Field label={tr('ชื่อโปรเจค *')}><input style={inp} value={projModal.name} onChange={e => setProjModal({ ...projModal, name: e.target.value })} placeholder="P703 MCA 2027" /></Field>
+            <Field label={tr('ชื่อโปรเจค')} fc={projFc} name="name"><input style={inp} value={projModal.name} onChange={e => setProjModal({ ...projModal, name: e.target.value })} placeholder="P703 MCA 2027" /></Field>
             {/* ลูกค้า — จากรายชื่อใน Product Master (CustomerSelect) ให้ตรงกับแม่แบบ/ชุด PE (2026-09-07) */}
             <Field label={tr('ลูกค้า')}><CustomerSelect value={projModal.customer || ''} history={custHist} placeholder="FORD" onChange={({ customer }) => setProjModal({ ...projModal, customer })} /></Field>
             <Field label="Model" hint={tr('จุดโยง pe_doc_sets.model')}><input style={inp} value={projModal.model || ''} onChange={e => setProjModal({ ...projModal, model: e.target.value })} placeholder="P703" /></Field>
-            <Field label={tr('แม่แบบเฟส (ลูกค้า) *')} hint={tr('เปลี่ยนภายหลังไม่ย้อนแก้พาร์ทที่สร้างแล้ว')} span={2}>
+            <Field label={tr('แม่แบบเฟส (ลูกค้า)')} fc={projFc} name="template_id" hint={tr('เปลี่ยนภายหลังไม่ย้อนแก้พาร์ทที่สร้างแล้ว')} span={2}>
               <select style={inp} value={projModal.template_id} onChange={e => setProjModal({ ...projModal, template_id: e.target.value })} disabled={!!projModal.id && parts.length > 0}>
                 <option value="">{tr('— เลือก —')}</option>
                 {templates.filter(t => t.is_active).map(t => <option key={t.id} value={t.id}>{tr(t.label)}{t.customer ? ` (${t.customer})` : ''} · {t.phases.length} {tr('เฟส /')} {t.delivs.length} {tr('รายการ')}</option>)}
@@ -477,7 +483,7 @@ export default function NPI() {
                 <button style={{ ...ghost, whiteSpace: 'nowrap' }} onClick={() => setFromMasterOpen(true)} title={peMasters.length ? tr('เลือกกระบวนการมาตรฐานตามลำดับผลิต → ได้ OP + PFMEA ร่างทันที') : tr('คลัง PFMEA ยังว่าง (ยังไม่ apply migration 20260915_pe_fmea_master)')}>{tr('สร้างจาก master')}</button>
               </div>
             </Field>
-            <Field label={tr('Part No. (ลูกค้า) *')}><input style={inp} value={partModal.part_no} onChange={e => setPartModal({ ...partModal, part_no: e.target.value })} placeholder="MB3B-16E060-CH" /></Field>
+            <Field label={tr('Part No. (ลูกค้า)')} fc={partFc} name="part_no"><input style={inp} value={partModal.part_no} onChange={e => setPartModal({ ...partModal, part_no: e.target.value })} placeholder="MB3B-16E060-CH" /></Field>
             <Field label={tr('ชื่อพาร์ท')}><input style={inp} value={partModal.part_name || ''} onChange={e => setPartModal({ ...partModal, part_name: e.target.value })} /></Field>
             {/* 🔴 mat_no = คีย์โยง Product Master ตอน SOP → ProductSelect · พาร์ทใหม่ก่อน SOP ยังไม่มีใน master พิมพ์เองได้พร้อมป้าย (2026-09-07) */}
             <Field label="MAT No. (SAP)" hint={tr('โยง Product Master ตอน SOP')}>

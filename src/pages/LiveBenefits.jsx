@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { IS_GROUP } from '../appPlatform';
 import { supabase, supabaseDR } from '../supabaseClient';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
@@ -16,6 +17,7 @@ import {
   BENEFITS_FROM, TRIAL_START_MONTH, SHEETS_PER_REAM, PAPER_BASIS, BASIS_ORDER, COUNTED_WITH,
   buildPaperModel, buildFlowModel, flowTrend, keyingHours, MIN_FLOW_SAMPLE,
 } from '../utils/paperBenefits';
+import { autoCols } from '../utils/cardGrid';
 
 /* ══ 📈 Live Benefits — ประโยชน์จาก ESM นับสด (2026-11-26 · คำสั่ง user) ═══════════════════════════════
    มุม Digital Transformation สำหรับผู้บริหาร: ① กระดาษที่ทดแทน ② ขั้นตอน/เวลาที่ลดได้ ③ ทะเบียนฟอร์มทั้งหมด (รายกะ/รายเดือน/รายเรื่อง)
@@ -63,7 +65,8 @@ export default function LiveBenefits() {
     (async () => {
       const [main, dr, forms] = await Promise.all([
         supabase.rpc('esm_benefits_rollup', { p_from: BENEFITS_FROM }),
-        supabaseDR.rpc('esm_benefits_rollup', { p_from: BENEFITS_FROM }),
+        // ระบบกรุ๊ป (INET) รวม 2 ฐานเป็นก้อนเดียว ⇒ ฟังก์ชันฝั่งผลิตชื่อ _dr (12_merge_dr.sh)
+        supabaseDR.rpc(IS_GROUP ? 'esm_benefits_rollup_dr' : 'esm_benefits_rollup', { p_from: BENEFITS_FROM }),
         supabase.from('doc_forms').select('doc_key, form_code, title, paper_basis, paper_unit, used_route, is_active'),
       ]);
       if (!alive) return;
@@ -225,7 +228,7 @@ function PaperTab({ model }) {
 function FlowTab({ flow, months, model, minPerEntry, setMin }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 10, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: autoCols(300), gap: 10, alignContent: 'start' }}>
         {flow.map(m => {
           const t = flowTrend(m, months);
           return (

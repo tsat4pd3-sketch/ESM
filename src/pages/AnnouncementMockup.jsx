@@ -12,6 +12,7 @@ import { rint, rnd } from '../utils/seededRandom';
 import { getWorkDate, addDaysStr } from '../utils/workDate';
 
 import { tr, dateLocale } from '../utils/i18n';
+import { autoCols } from '../utils/cardGrid';
 /* ══ 📢 ประกาศ / ชี้แจงบริษัท — MOCKUP workflow (2026-10-29 · คำสั่ง user จากโน้ตลายมือ) ══════════
    โจทย์: "Workflow การรับประกาศของบริษัท"  Issue → Approve → Publish
      · ผู้แจ้งกรอก หัวข้อ · รายละเอียด · ผู้รับ (เลือกขอบเขตจากผังองค์กร) · Effective date
@@ -294,7 +295,7 @@ export default function AnnouncementMockup() {
       {failed && <div style={{ ...card, borderColor: 'var(--red)', color: 'var(--red)', marginBottom: 12 }}>⚠ {failed} {tr('— ตัวเลือกผู้รับอาจไม่ครบ')}</div>}
 
       {tab === 'issue' && (
-        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', alignItems: 'start' }}>
+        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: autoCols(340), alignItems: 'start' }}>
           <div style={{ ...card, display: 'grid', gap: 10 }}>
             <h3 style={{ ...h3, margin: 0 }}>{tr('ออกประกาศใหม่')}</h3>
             <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>{tr('หัวข้อ (Topic)')}
@@ -333,7 +334,7 @@ export default function AnnouncementMockup() {
       )}
 
       {tab === 'approve' && (
-        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', alignItems: 'start' }}>
+        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: autoCols(340), alignItems: 'start' }}>
           <div style={{ display: 'grid', gap: 12 }}>
             <h3 style={{ ...h3, margin: 0 }}>{tr('รอ')} {APPROVER} {tr('อนุมัติ (')}{pending.length})</h3>
             {pending.length ? pending.map(a => (

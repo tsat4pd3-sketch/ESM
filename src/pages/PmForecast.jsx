@@ -23,6 +23,7 @@ import PmUsageBoard from '../components/PmUsageBoard'
 import { urlParam, urlPick, urlBool } from '../utils/urlInit'
 import InfoMore from '../components/InfoMore';
 import Icon from '../components/Icon';   // ⓘ คำอธิบายพับ (UI §6.10)
+import Switch from '../components/Switch';
 
 // PM ล่วงหน้า (Planner) — เห็นวันที่จะต้อง PM ล่วงหน้า 1-2 สัปดาห์ + buffer ที่ต้องผลิตเผื่อ
 //   sync ให้วางแผน/ผลิตเตรียมตัวก่อนเครื่องหยุดทำ PM (ดู CLAUDE.md "PM Predictive & Planner Sync")
@@ -228,9 +229,7 @@ export default function PmForecast() {
         filters={tab === 'usage' ? (<>
         <LineScopeSelect lines={scopeLines} section={fScope.section} line={fScope.line}
           onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
-        <label className="filter-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-          <input type="checkbox" checked={onlyThr} onChange={e => setOnlyThr(e.target.checked)} />{tr('เฉพาะไลน์ที่ตั้งเกณฑ์ PM ตามยอดผลิต')}
-        </label>
+        <Switch checked={onlyThr} onChange={setOnlyThr}>{tr('เฉพาะไลน์ที่ตั้งเกณฑ์ PM ตามยอดผลิต')}</Switch>
         <SearchInput value={fQ} onChange={setFQ} fields={tr("ไลน์ / อุปกรณ์")} />
         {usageCount && <span className="filter-count">{tr('แสดง')} {usageCount.shown} {tr('จาก')} {usageCount.total} {tr('ไลน์')}</span>}
         {usageCount?.droppedNoLine > 0 && <span className="filter-count" style={{ color: 'var(--amber)' }} title={tr('ชื่อไลน์ของยอดผลิตไม่ตรงทะเบียนไลน์ผลิต — กรองตามไลน์ไม่ได้')}>{tr('⚠ อีก')} {usageCount.droppedNoLine} {tr('ไลน์ไม่ตรงทะเบียน')}</span>}

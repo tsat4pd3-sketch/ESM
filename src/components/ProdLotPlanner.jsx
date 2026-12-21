@@ -22,6 +22,7 @@
        · 🔴 **ล็อตที่เวลาเชื่อไม่ได้ (ไม่มี CT / มีใบไม่มี CT อยู่ก่อน) ห้ามย้ายกะให้** (`sure=false`)
          เดาแทนคนแล้วงานจะไปโผล่ผิดกะบนจอหน้างาน — คงกะเดิมไว้แล้วเขียนบนจอว่าจัดให้ไม่ได้
    ══════════════════════════════════════════════════════════════════════════════════════════ */
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useState, useEffect, useMemo, useCallback, useContext, useRef } from 'react';
 import { MoreMark } from './InfoMore';
 import NoticeBar from './NoticeBar';
@@ -57,10 +58,11 @@ import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as todayStr } from '../utils/workDate';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import ReorderButtons from './ReorderButtons';
+import { IconButton } from './IconButton';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, padding: 12, boxShadow: 'var(--shadow-sm)' };
 const th = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' };
 const td = { padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' };
-const fmtMin = (m) => m == null ? '—' : m < 60 ? `${Math.round(m)} ${tr("น.")}` : `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')} ${tr("ชม.")}`;
 /* ข้ามวัน = เวลาเปล่าๆ ไม่พอ ("22:34" ของวันไหน?) */
 const fmtDayTime = (ms) => {
   const d = new Date(ms);
@@ -761,11 +763,12 @@ export default function ProdLotPlanner({
                     {mayWrite && (
                       <td style={{ ...td, textAlign: 'center' }}>
                         {l.status === 'planned' && (
-                          <>
-                            <button onClick={() => { setLots(moveLot(lots, l.id, -1)); setDirty(true); }} disabled={i === 0} title={tr('เลื่อนขึ้น')}>↑</button>
-                            <button onClick={() => { setLots(moveLot(lots, l.id, 1)); setDirty(true); }} disabled={i === rec.rows.length - 1} title={tr('เลื่อนลง')}>↓</button>
-                            <button onClick={() => cancelLot(l)} title={tr('ยกเลิกล็อตนี้ (เก็บเป็นประวัติ)')}>✕</button>
-                          </>
+                          /* ↕️ ของกลาง (UI §6.62) — เลื่อนใน state (กดบันทึกแผนทีหลัง) ⇒ ไม่ต้องล็อก */
+                          <span className="row-actions">
+                            <ReorderButtons index={i} total={rec.rows.length} label={l.mat_no || l.die_no}
+                              onMove={(d) => { setLots(moveLot(lots, l.id, d)); setDirty(true); }} />
+                            <IconButton danger onClick={() => cancelLot(l)} title={tr('ยกเลิกล็อตนี้ (เก็บเป็นประวัติ)')}>✕</IconButton>
+                          </span>
                         )}
                       </td>
                     )}

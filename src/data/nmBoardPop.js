@@ -65,5 +65,3 @@ export const LOT_TEMPLATE = [
   { no: 8, key: 'qcs',    label: 'QCS',        cond: 'OTOP · Q 100%' },
 ];
 
-/** ตำแหน่งใน Responsible (แผง ④) — บอร์ดโชว์ 3 ระดับนี้เสมอ */
-export const RESPONSIBLE_ROLES = ['Act-GM (IEC)', 'Manager PE', 'Sr. Engineer (Project Leader, PE)'];

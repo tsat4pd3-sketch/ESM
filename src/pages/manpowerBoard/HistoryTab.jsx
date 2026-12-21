@@ -86,8 +86,12 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
   const list = scoped.items;
   const months = useMemo(() => summarizeSlotChanges(list), [list]);
 
-  const th = { textAlign: 'left', fontSize: 12, padding: '8px 10px', color: 'var(--muted)', whiteSpace: 'nowrap' };
-  const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)', verticalAlign: 'top' };
+  const th = {
+    textAlign: 'left', fontSize: 12, fontWeight: 700, padding: '9px 10px', color: 'var(--text2)',
+    background: 'var(--core-head)', whiteSpace: 'nowrap', position: 'sticky', top: 0, zIndex: 2,
+    boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line)',
+  };
+  const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)', verticalAlign: 'top' };
   const signed = (n) => (n > 0 ? `+${n}` : String(n));
   const fmtAt = (t) => new Date(t).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' });
   const monthTh = (ym) => { const [y, m] = ym.split('-'); return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' }); };
@@ -108,8 +112,8 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
         <div className="card" style={{ padding: 24, color: 'var(--muted)' }}>{trI18n('ไม่มีการเปลี่ยนช่อง/คนต่อกะ/ช่างประจำไลน์ของ')}{deptParam ? trI18n("แผนก") : trI18n("ส่วนงาน")}{trI18n('นี้ในช่วงที่เลือก')}</div>
       ) : (
         <>
-          <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
-            <div style={{ padding: '10px 12px', fontWeight: 800 }}>{trI18n('สรุปรายเดือน')}</div>
+          <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('สรุปรายเดือน')}</div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('แก้ (ครั้ง)')}</th>
@@ -133,7 +137,7 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
               {trI18n("สุทธิ = ผลรวมของ (ค่าใหม่ − ค่าเดิม) · ล้างค่า = ลดเท่าค่าเดิม (บอร์ดกลับไปใช้ค่าถัดไปในลำดับ: ช่องต่อทีม → จุดงาน")} → std)
             </div>
           </div>
-          <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
+          <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('เวลา')}</th><th style={th}>{trI18n('คนแก้')}</th><th style={th}>{trI18n('เรื่อง')}</th><th style={th}>{trI18n('ที่ไหน')}</th>

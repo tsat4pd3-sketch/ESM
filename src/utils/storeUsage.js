@@ -108,7 +108,6 @@ export function budgetState(total, budget) {
  *   IF(ยอด="", "", IF(ยอด>MAX,"Over", IF(ยอด=0,"Short", IF(ยอด<MIN,"Risk", IF(ยอด=MIN,"Wait PR","Normal")))))
  * ยอด = คงเหลือต้นเดือนถัดไป (= สั่งซื้อเดือนนี้ + คงเหลือหลังเบิก) · ไม่รู้ยอด = null (ห้ามตีเป็น Short)
  */
-export const STOCK_STATUS = Object.freeze(['over', 'short', 'risk', 'wait_pr', 'normal']);
 /** 🏷️ ป้าย + โทนของสถานะสต็อก — **ที่เดียวของโมดูล** (08/12 · เดิมประกาศซ้ำ 4 ไฟล์ในหน้า)
  *  `label` = ป้ายไทย (แปลด้วย tr() ตอนวาด) · `file` = คำในไฟล์ Stock Usage ของสโตร์ · `tone` = statusTone */
 export const STOCK_STATUS_META = Object.freeze({

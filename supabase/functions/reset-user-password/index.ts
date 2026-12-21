@@ -39,7 +39,9 @@ Deno.serve(async (req) => {
       const plantOf = new Map((pl ?? []).map((r: { id: string; plant_node_id: string | null }) => [r.id, r.plant_node_id]))
       const mine = plantOf.get(caller.id)
       if (plErr || !mine || ids.some((i: string) => plantOf.get(i) !== mine)) {
-        return json({ error: 'จัดการได้เฉพาะบัญชีในโรงงานของตัวเอง' }, 403)
+        // super user ของเครือจัดการบัญชีได้ทุกโรงงาน (user 17/12 "super adminทำได้หมด") · 20261220a
+        const { data: isSuper } = await admin.rpc('grp_live_is_super', { p_profile: caller.id })
+        if (isSuper !== true) return json({ error: 'จัดการได้เฉพาะบัญชีในโรงงานของตัวเอง' }, 403)
       }
     }
     if (typeof new_password !== 'string' || new_password.length < 6) {

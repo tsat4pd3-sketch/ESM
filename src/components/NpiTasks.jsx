@@ -15,6 +15,11 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import { useFieldCheck } from './Field';
+import Switch from './Switch';
+
+const TASK_RULES = { title: { required: true } };
+
 export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, users, canEdit, fullName, today, onChanged, partWriteOf }) {
   /* 🔐 ชั้นที่ 3 — งานที่ผูกพาร์ท ตัดสินจากไลน์ของพาร์ทนั้น (utils/npiScope.js)
      งานระดับโปรเจค (ไม่ผูกพาร์ท) = ตัดสินไม่ได้ ⇒ ไม่บล็อก · ย้ายงานข้ามพาร์ท = เช็ค 2 ฝั่ง */
@@ -24,6 +29,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
     return false;
   };
   const [modal, setModal] = useState(null);
+  const fc = useFieldCheck(modal, TASK_RULES);
   const [saving, setSaving] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [mine, setMine] = useState(false);
@@ -35,7 +41,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
 
   const save = async () => {
     const m = modal;
-    if (!m.title?.trim()) return toast.error(tr("กรอกชื่องาน"));
+    if (!fc.attempt()) return;
     if (rowBlocked({ part_id: m.part_id })) return;
     if (m.id && rowBlocked(tasks.find(t => t.id === m.id))) return;
     setSaving(true);
@@ -82,8 +88,8 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ fontSize: 14, fontWeight: 800 }}>{tr('✅ งานในโปรเจค (')}{rows.length}{hidden ? ` · ${tr("ซ่อน")} ${hidden}` : ''})</div>
-          <label style={{ fontSize: 12 }}><input type="checkbox" checked={showDone} onChange={e => setShowDone(e.target.checked)} /> {tr('แสดงที่เสร็จ/ยกเลิก')}</label>
-          <label style={{ fontSize: 12 }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /> {tr('เฉพาะของฉัน')}</label>
+          <Switch checked={showDone} onChange={setShowDone}>{tr('แสดงที่เสร็จ/ยกเลิก')}</Switch>
+          <Switch checked={mine} onChange={setMine}>{tr('เฉพาะของฉัน')}</Switch>
         </div>
         {canEdit && <button style={btn()} onClick={() => setModal({ title: '', detail: '', part_id: '', phase_code: '', deliverable_id: '', assignee_name: '', assignee_uid: '', due_date: '', status: 'open' })}>{tr('+ งาน')}</button>}
       </div>
@@ -123,7 +129,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
         <Modal title={modal.id ? tr('แก้ไขงาน') : tr('มอบหมายงาน')} onClose={() => setModal(null)} width={620}
           footer={<><button style={ghost} onClick={() => setModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={save}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('ชื่องาน *')} span={2}><input style={inp} value={modal.title} onChange={e => setModal({ ...modal, title: e.target.value })} /></Field>
+            <Field label={tr('ชื่องาน')} fc={fc} name="title" span={2}><input style={inp} value={modal.title} onChange={e => setModal({ ...modal, title: e.target.value })} /></Field>
             <Field label={tr('รายละเอียด')} span={2}><textarea style={{ ...inp, minHeight: 56 }} value={modal.detail || ''} onChange={e => setModal({ ...modal, detail: e.target.value })} /></Field>
             <Field label={tr('พาร์ท')}><select style={inp} value={modal.part_id} onChange={e => setModal({ ...modal, part_id: e.target.value, deliverable_id: '' })}><option value="">{tr('ทั้งโปรเจค')}</option>{parts.map(p => <option key={p.id} value={p.id}>{tr(p.part_no)}</option>)}</select></Field>
             <Field label={tr('เฟส')}><select style={inp} value={modal.phase_code} onChange={e => setModal({ ...modal, phase_code: e.target.value })}><option value="">—</option>{tplPhases.map(p => <option key={p.code} value={p.code}>{tr(p.label)}</option>)}</select></Field>

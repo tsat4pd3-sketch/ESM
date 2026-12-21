@@ -24,6 +24,10 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import { useFieldCheck } from './Field';
+
+const PLAN_RULES = { part_id: { required: true }, tool_name: { required: true } };
+const STEP_RULES = { name: { required: true } };
 export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSets, canEdit, today, onChanged, partWriteOf }) {
   /* 🔐 ชั้นที่ 3 — แผน tooling ผูกพาร์ท · ขั้นงานผูกแผน ⇒ ไล่หาไลน์ของพาร์ทแล้วตัดสิน (utils/npiScope.js)
      🔴 ย้ายแผนข้ามพาร์ทได้ (ช่อง "พาร์ท" ในโมดัล) ⇒ เช็คทั้งพาร์ทเดิมและพาร์ทที่เลือกใหม่ */
@@ -47,6 +51,8 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
   // รหัสที่เก็บจริงของ option (history = label · ทะเบียน = id) — ใช้ทั้งตอนหา value ที่เลือกอยู่และตอนเขียนกลับ state
   const dieCodeOf = (o) => (o.history ? o.label : o.id);
   const [stepModal, setStepModal] = useState(null);
+  const planFc = useFieldCheck(planModal, PLAN_RULES);
+  const stepFc = useFieldCheck(stepModal, STEP_RULES);
   const [saving, setSaving] = useState(false);
   const [sel, setSel] = useState(null);   // แถวที่เลือก: 'p:<id>' แผน · 's:<id>' ขั้นงาน
   const [filterPart, setFilterPart] = useState('');
@@ -87,8 +93,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
 
   const savePlan = async () => {
     const m = planModal;
-    if (!m.part_id) return toast.error(tr("เลือกพาร์ท"));
-    if (!m.tool_name?.trim()) return toast.error(tr("กรอกชื่อเครื่องมือ"));
+    if (!planFc.attempt()) return;
     if (rowBlocked({ part_id: m.part_id })) return;
     if (m.id && rowBlocked(planOf(m.id))) return;
     setSaving(true);
@@ -129,7 +134,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
   };
   const saveStep = async () => {
     const m = stepModal;
-    if (!m.name?.trim()) return toast.error(tr("กรอกชื่อขั้นงาน"));
+    if (!stepFc.attempt()) return;
     if (rowBlocked(planOf(m.tooling_id), 'ขั้นงานของแผนนี้')) return;
     setSaving(true);
     const pct = Math.max(0, Math.min(100, Number(m.progress_pct) || 0));
@@ -199,9 +204,9 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
         <Modal title={planModal.id ? `${tr("แก้ไขแผน")} ${planModal.tool_name}` : tr("เพิ่มแผน tooling")} onClose={() => setPlanModal(null)} width={680}
           footer={<><button style={ghost} onClick={() => setPlanModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={savePlan}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('พาร์ท *')}><select style={inp} value={planModal.part_id} onChange={e => setPlanModal({ ...planModal, part_id: e.target.value })}><option value="">—</option>{parts.map(p => <option key={p.id} value={p.id}>{p.part_no} · {p.part_name || ''}</option>)}</select></Field>
+            <Field label={tr('พาร์ท')} fc={planFc} name="part_id"><select style={inp} value={planModal.part_id} onChange={e => setPlanModal({ ...planModal, part_id: e.target.value })}><option value="">—</option>{parts.map(p => <option key={p.id} value={p.id}>{p.part_no} · {p.part_name || ''}</option>)}</select></Field>
             <Field label={tr('ชนิด')}><select style={inp} value={planModal.tool_kind} onChange={e => setPlanModal({ ...planModal, tool_kind: e.target.value })}>{Object.entries(TOOL_KIND).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</select></Field>
-            <Field label={tr('ชื่อเครื่องมือ *')} span={2}><input style={inp} value={planModal.tool_name} onChange={e => setPlanModal({ ...planModal, tool_name: e.target.value })} placeholder="OP10 DRAW DIE / CHECKING FIXTURE RH" /></Field>
+            <Field label={tr('ชื่อเครื่องมือ')} fc={planFc} name="tool_name" span={2}><input style={inp} value={planModal.tool_name} onChange={e => setPlanModal({ ...planModal, tool_name: e.target.value })} placeholder="OP10 DRAW DIE / CHECKING FIXTURE RH" /></Field>
             {/* 2026-09-08: maker_name เก็บชื่อ text เหมือนเดิม (npi_* อยู่ Main · suppliers อยู่ DR — คนละ project ผูก FK ไม่ได้) */}
             <Field label={tr('ผู้ทำ (maker)')} hint={tr('เลือกจากทะเบียน supplier (/products แท็บ) — พิมพ์เองได้พร้อมป้าย')}><SupplierSelect value={planModal.maker_name || ''} kinds={['tooling', 'internal']} onChange={r => setPlanModal({ ...planModal, maker_name: r.supplier })} inputStyle={inp} /></Field>
             <Field label={tr('ทำที่')}><select style={inp} value={planModal.maker_kind} onChange={e => setPlanModal({ ...planModal, maker_kind: e.target.value })}><option value="external">{tr('ภายนอก')}</option><option value="internal">{tr('ภายใน (JIG/DIE shop)')}</option></select></Field>
@@ -234,7 +239,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
         <Modal title={stepModal.id ? `${tr("ขั้น")} ${stepModal.name}` : tr("เพิ่มขั้นงาน")} onClose={() => setStepModal(null)} width={600}
           footer={<><button style={ghost} onClick={() => setStepModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveStep}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('ชื่อขั้นงาน *')} span={2}><input style={inp} value={stepModal.name} onChange={e => setStepModal({ ...stepModal, name: e.target.value })} /></Field>
+            <Field label={tr('ชื่อขั้นงาน')} fc={stepFc} name="name" span={2}><input style={inp} value={stepModal.name} onChange={e => setStepModal({ ...stepModal, name: e.target.value })} /></Field>
             <Field label={tr('ลำดับ')}><input type="number" style={inp} value={stepModal.seq} onChange={e => setStepModal({ ...stepModal, seq: e.target.value })} /></Field>
             <Field label={tr('ความคืบหน้า %')} hint={tr('100 = เสร็จ')}><input type="number" min={0} max={100} style={inp} value={stepModal.progress_pct} onChange={e => setStepModal({ ...stepModal, progress_pct: e.target.value })} /></Field>
             <Field label={tr('แผนเริ่ม')}><input type="date" style={inp} value={stepModal.plan_start} onChange={e => setStepModal({ ...stepModal, plan_start: e.target.value })} /></Field>

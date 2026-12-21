@@ -8,7 +8,7 @@
       select ผิด = 42703 เงียบ (กับดัก `dr_products.name` vs `parts_master.part_name`)
    · ตารางอยู่ DR (anon เสมอ) · ผ่าน `cachedMaster` TTL 4 ชม. เพราะหลายจอเรียกพร้อมกัน */
 import { supabaseDR } from '../supabaseClient';
-import { cachedMaster, invalidateMaster } from './masterCache.js';
+import { cachedMaster } from './masterCache.js';
 import useMasterRows from './useMasterRows.js';
 import { fetchAllRows } from './fetchAllRows.js';
 
@@ -23,7 +23,6 @@ export async function loadChildParts() {
     return data || [];
   });
 }
-export const invalidateChildParts = () => invalidateMaster(KEY);
 
 /** สถานะโหลดทะเบียน — `{ rows, failed, stale, message, loading, reload }`
  *  🔴 ช่องเลือกที่ต้องบอกว่า "ลิสต์ว่างเพราะไม่มีของ หรือเพราะโหลดไม่สำเร็จ" ใช้ตัวนี้

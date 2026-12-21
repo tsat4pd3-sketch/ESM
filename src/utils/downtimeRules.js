@@ -6,6 +6,7 @@
    ⚠️ นิยามอยู่ที่นี่ "ที่เดียว" — ห้ามเพิ่มเงื่อนไขเวลาอื่น (เช่น "เพิ่งบันทึกใน X นาที")
    เคยมีแล้วทำเครื่องที่ซ่อมเสร็จกระพริบค้าง คนหน้างานสับสน (ดูประวัติใน downtimeAlarm.js)     */
 
+import { fmtHourMin } from './duration.js';
 import { SESSION_STATUSES_LIVE } from './sessionStatus.js';
 import { tr } from './i18n.js';
 import { dtCategoryOf } from './oee.js';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
@@ -63,10 +64,7 @@ export function dtElapsedMin(d, nowMs = Date.now()) {
 
 /* ⏱ "หยุดมาแล้วกี่นาที" — รูปแบบเดียวทุกจอ (ผังรวม · จอห้องช่าง · Dashboard)
    ⚠️ ไม่รู้เวลาเริ่ม (กรอกแค่จำนวนนาที) = '—' ห้ามแปลงเป็น 0 (0 อ่านเป็น "เพิ่งหยุด") */
-export function fmtDtElapsed(m) {
-  if (m == null) return '—';
-  return m >= 60 ? `${Math.floor(m / 60)} ${tr('ชม.')} ${m % 60} ${tr('น.')}` : `${m} ${tr('น.')}`;
-}
+export const fmtDtElapsed = fmtHourMin;
 
 export const DT_OPEN_ALERT_MIN_DEFAULT = 15;
 

@@ -30,6 +30,7 @@ import {
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import { autoCols } from '../utils/cardGrid';
 /** เพดานแถว — ใบเปิดทั้งโรงงาน ~400 ใบ (13/10) · ชนเพดาน = จอเขียนบอกว่าอาจไม่ครบ */
 const CAP = 1000;
 
@@ -90,7 +91,7 @@ export default function MoTvBoard({ inScope, isMobile = false }) {
 
   const worst = board.rows.some(r => r.tone === 'bad') ? 'bad' : board.rows.some(r => r.tone === 'warn') ? 'warn' : 'none';
   const edge = worst === 'none' ? 'var(--border2)' : statusColor(worst);
-  const cols = tv ? 'repeat(auto-fill, minmax(560px, 1fr))' : 'repeat(auto-fill, minmax(320px, 1fr))';
+  const cols = tv ? autoCols(560, 'fill') : autoCols(320, 'fill');
 
   return (
     <div data-tv-nofit={!isMobile ? '' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: tv ? 14 : 10 }}>

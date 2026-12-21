@@ -39,6 +39,7 @@ import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 // role ที่ควรขึ้นก่อนตอนเลือก "ผู้ที่ตกลงเลื่อนด้วย" (prefer ไม่ restrict — ตกลงทางโทรศัพท์กับใครก็พิมพ์ได้)
 const AGREE_ROLES = ['planner_store', 'supervisor', 'manager']
 
@@ -48,8 +49,8 @@ const AGREE_ROLES = ['planner_store', 'supervisor', 'manager']
 const USAGE_WINDOW_DAYS = 120
 
 const DEPT_COLORS = {
-  maintenance: '#fb923c', jig_maintenance: '#34d399', die_maintenance: '#4d9fff',
-  production: '#3dd65c', qa: '#9b8de8',
+  maintenance: 'var(--amber)', jig_maintenance: 'var(--green)', die_maintenance: 'var(--blue)',
+  production: 'var(--accent)', qa: 'var(--blue)',
 }
 
 // Parse a 'YYYY-MM-DD' date (from pm_plans.next_due_date) as local midnight, not
@@ -77,6 +78,18 @@ function dayKey(d) { const x = atMidnight(d); return `${x.getFullYear()}-${x.get
 function ymd(d) { return localDateStr(new Date(d)) }   // ของกลาง utils/workDate (04/12 รวมสำเนา)
 const fmtDay = (d) => new Date(d).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' })
 
+const STATUS_TOKEN = {
+  overdue: 'var(--red)',
+  due_soon: 'var(--amber)',
+  deferred: 'var(--blue)',
+  never: 'var(--blue)',
+  ok: 'var(--green)',
+  idle_skip: 'var(--muted)',
+  periodic: 'var(--muted)',
+  run_day: 'var(--accent)',
+}
+const statusTone = (status) => STATUS_TOKEN[status] || 'var(--muted)'
+
 const S = {
   page: { minHeight: '100%', background: 'var(--bg)' },   // ขอบ/ความกว้างมาจาก <Page> (UI-STANDARD 2026-09-24)
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', margin: 0 },
@@ -87,13 +100,25 @@ const S = {
     borderRadius: 'var(--radius-lg)', padding: '12px 20px', minWidth: 120,
     textAlign: 'center',
   }),
-  table: { width: '100%', borderCollapse: 'collapse', background: 'var(--card)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border)' },
+  table: { width: '100%', borderCollapse: 'collapse', background: 'var(--card-surf, var(--card))', borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border)' },
+  th: {
+    position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)',
+    textAlign: 'left', fontSize: 12, fontWeight: 700, color: 'var(--text)', padding: '9px 10px', whiteSpace: 'nowrap',
+    boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)',
+  },
+  thLast: {
+    position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)',
+    textAlign: 'right', fontSize: 12, fontWeight: 700, color: 'var(--text)', padding: '9px 10px', whiteSpace: 'nowrap',
+    boxShadow: 'inset 0 -1px 0 var(--core-head-line)',
+  },
+  td: { padding: '8px 10px', borderBottom: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)' },
+  tdLast: { padding: '8px 10px', borderBottom: '1px solid var(--border)', textAlign: 'right' },
   statusBadge: (status) => {
-    const meta = STATUS_META[status] ?? STATUS_META.ok
+    const col = statusTone(status)
     return {
       display: 'inline-flex', alignItems: 'center', gap: 4,
       padding: '3px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700,
-      background: `${tint(meta.color, 'dim')}`, color: meta.color, border: `1px solid ${tint(meta.color, 'dim')}`,
+      background: `${tint(col, 'dim')}`, color: col, border: `1px solid ${tint(col, 'dim')}`,
     }
   },
   actionBtn: (color) => ({
@@ -104,8 +129,7 @@ const S = {
 }
 
 function statusDot(status) {
-  const meta = STATUS_META[status] ?? STATUS_META.ok
-  return { width: 8, height: 8, borderRadius: '50%', background: meta.color, display: 'inline-block', marginRight: 6 }
+  return { width: 8, height: 8, borderRadius: '50%', background: statusTone(status), display: 'inline-block', marginRight: 6 }
 }
 
 export default function PMSchedule() {
@@ -318,7 +342,7 @@ export default function PMSchedule() {
 
   // สี/ป้ายทีม — data-driven จาก mtn_teams (teams) ก่อน แล้ว fallback map เดิม
   const teamMeta = teams.find(t => t.key === department)
-  const deptColor = teamMeta?.color ?? DEPT_COLORS[department] ?? '#3dd65c'
+  const deptColor = DEPT_COLORS[department] ?? 'var(--accent)'
   const today = atMidnight(new Date())
   const goCheck = (equipId) => navigate(`/pm?tab=check&dept=${department}&equip=${equipId}`)
   const openInsp = (x) => { const to = inspLink(department, x.equipId, x.id); if (to) navigate(to) }   // 🔗 กดใบใน popup วัน (11/12)
@@ -398,11 +422,12 @@ export default function PMSchedule() {
             const cnt = counts[key] ?? 0
             if (cnt === 0) return null
             const on = fStatus === key
+            const col = statusTone(key)
             return (
-              <div key={key} role="button" tabIndex={0} title={on ? tr("กดอีกครั้งเพื่อดูทุกสถานะ") : `${tr("ดูเฉพาะ")} "${tr(meta.label)}"`}
+              <div key={key} role="button" tabIndex={0} data-tip={on ? tr("กดอีกครั้งเพื่อดูทุกสถานะ") : `${tr("ดูเฉพาะ")} "${tr(meta.label)}"`}
                 onClick={() => setFStatus(on ? '' : key)} onKeyDown={e => { if (e.key === 'Enter') setFStatus(on ? '' : key) }}
-                style={{ ...S.summaryCard(meta.color), cursor: 'pointer', ...(on ? { boxShadow: `inset 0 0 0 2px ${meta.color}` } : null) }}>
-                <div style={{ fontSize: 22, fontWeight: 900, color: meta.color, fontFamily: 'var(--font-display)' }}>{cnt}</div>
+                style={{ ...S.summaryCard(col), cursor: 'pointer', ...(on ? { boxShadow: `inset 0 0 0 2px ${col}` } : null) }}>
+                <div style={{ fontSize: 22, fontWeight: 900, color: col, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums' }}>{cnt}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr(meta.label)}</div>
               </div>
             )
@@ -434,13 +459,13 @@ export default function PMSchedule() {
       {/* ⚠️ แผนที่ไม่มีวันครบกำหนด = ระบบเตือนล่วงหน้าไม่ได้ (feedback 2026-09-23 "ตั้งไม่ได้ว่าครั้งถัดไปจะ PM เมื่อไหร่")
           ห้ามซ่อน — บอกจำนวน + ปุ่มตั้งทีเดียวหลายรายการ */}
       {!loading && noDue.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', marginBottom: 16, borderRadius: 'var(--r-md)', border: '1px solid #f59a3f55', background: '#f59a3f14' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', marginBottom: 16, borderRadius: 'var(--r-md)', border: '1px solid var(--amber-line)', background: 'var(--amber-dim)' }}>
           <span style={{ fontSize: 13, color: 'var(--text)', flex: '1 1 260px' }}>
             ⚠️ <b>{noDue.length}</b> {tr("รายการยังไม่มีวัน PM ครั้งถัดไป")}
             <span style={{ color: 'var(--muted)' }}> ({noDue.filter(r => !r.cycle).length} {tr('ยังไม่ตั้งรอบ ·')} {noDue.filter(r => r.cycle).length} {tr("มีรอบแต่ยังไม่เคยตรวจ) — ระบบเตือนล่วงหน้าไม่ได้")}</span>
           </span>
           {canDefer
-            ? <button onClick={() => setCycleFor(noDue)} style={{ ...S.actionBtn('#f59a3f'), fontSize: 13, fontWeight: 800 }}>{tr('ตั้งรอบ / วัน PM ครั้งถัดไป')}</button>
+            ? <button type="button" onClick={() => setCycleFor(noDue)} style={{ ...S.actionBtn('var(--amber)'), fontSize: 13, fontWeight: 800 }}>{tr('ตั้งรอบ / วัน PM ครั้งถัดไป')}</button>
             : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ให้หัวหน้าช่าง/ผู้มีสิทธิ์ตั้งค่า PM เป็นคนตั้ง')}</span>}
         </div>
       )}
@@ -449,7 +474,7 @@ export default function PMSchedule() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
           <Segmented value={view} onChange={setView} label={tr('มุมมอง')}
             options={VIEW_OPTIONS.map(v => ({ value: v.key, label: tr(v.label) }))} />
-          <button onClick={() => setScanOpen(true)} title={tr('สแกนป้าย QR ที่เครื่อง → ดูเฉพาะแผนของเครื่องนั้น')}
+          <button type="button" onClick={() => setScanOpen(true)} data-tip={tr('สแกนป้าย QR ที่เครื่อง → ดูเฉพาะแผนของเครื่องนั้น')} aria-label={tr('สแกนเครื่อง')}
             style={{ ...S.actionBtn(deptColor), fontSize: 13, fontWeight: 800, minHeight: 36 }}>{tr('สแกนเครื่อง')}</button>
           {focusEq && (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '4px 6px 4px 12px', borderRadius: 'var(--r-pill)', border: '1px solid var(--accent)', background: 'var(--bg3-surf)' }}>
@@ -497,13 +522,13 @@ export default function PMSchedule() {
           <table style={S.table}>
             <thead>
               <tr>
-                <th>{tr('อุปกรณ์')}</th>
-                <th>{tr('ไลน์')}</th>
-                <th>{tr('ความถี่')}</th>
-                <th>{tr('ตรวจล่าสุด')}</th>
-                <th>{tr('ครบกำหนด')}</th>
-                <th>{tr('สถานะ')}</th>
-                <th style={{ textAlign: 'right' }}>{tr('ดำเนินการ')}</th>
+                <th style={S.th}>{tr('อุปกรณ์')}</th>
+                <th style={S.th}>{tr('ไลน์')}</th>
+                <th style={S.th}>{tr('ความถี่')}</th>
+                <th style={S.th}>{tr('ตรวจล่าสุด')}</th>
+                <th style={S.th}>{tr('ครบกำหนด')}</th>
+                <th style={S.th}>{tr('สถานะ')}</th>
+                <th style={S.thLast}>{tr('ดำเนินการ')}</th>
               </tr>
             </thead>
             <tbody>
@@ -512,22 +537,22 @@ export default function PMSchedule() {
                 const meta = STATUS_META[status] ?? STATUS_META.ok
                 const isOverdue = status === 'overdue'
                 const isUsage = planType === 'usage' || planType === 'hybrid'
-                const healthColor = health == null ? 'var(--muted)' : health >= 60 ? '#3dd65c' : health >= 30 ? '#e0b34a' : '#e05c4a'
+                const healthColor = health == null ? 'var(--muted)' : health >= 60 ? 'var(--green)' : health >= 30 ? 'var(--amber)' : 'var(--red)'
                 return (
-                  <tr key={cl.id} style={{ background: isOverdue ? 'rgba(224,92,74,0.04)' : undefined }}>
-                    <td>
+                  <tr key={cl.id} style={{ background: isOverdue ? 'var(--red-dim)' : undefined }}>
+                    <td style={S.td}>
                       <p style={{ fontWeight: 700, color: 'var(--text)', margin: 0 }}>{eq.name ?? '—'}</p>
                       {eq.jig_no && <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>No. {eq.jig_no}</p>}
                     </td>
-                    <td style={{ color: 'var(--text2)', fontSize: 13 }}>
+                    <td style={{ ...S.td, color: 'var(--text2)', fontSize: 13 }}>
                       {eq.line_name ?? '—'}
                       {eq.machine_no && <span style={{ color: 'var(--muted)', fontSize: 11 }}> · {eq.machine_no}</span>}
                     </td>
-                    <td style={{ fontSize: 13, color: 'var(--muted)' }}>{r.cycleText}</td>
-                    <td style={{ fontSize: 13, color: 'var(--text2)' }}>
+                    <td style={{ ...S.td, fontSize: 13, color: 'var(--muted)' }}>{r.cycleText}</td>
+                    <td style={{ ...S.td, fontSize: 13, color: 'var(--text2)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                       {lastDone ? new Date(lastDone).toLocaleDateString(dateLocale(), { timeZone: 'Asia/Bangkok' }) : <span style={{ color: 'var(--muted)' }}>—</span>}
                     </td>
-                    <td style={{ fontSize: 13, color: isOverdue ? '#e05c4a' : isDeferred ? '#4a90e0' : 'var(--text2)', fontWeight: (isOverdue || isDeferred) ? 700 : 400 }}>
+                    <td style={{ ...S.td, fontSize: 13, fontVariantNumeric: 'tabular-nums', color: isOverdue ? 'var(--red)' : isDeferred ? 'var(--blue)' : 'var(--text2)', fontWeight: (isOverdue || isDeferred) ? 700 : 400 }}>
                       {/* 🏃 แผน run_day ไม่มีวันครบกำหนดแบบปฏิทิน — ต้องเขียนเป็น **เงื่อนไข**
                           ห้ามโชว์ "—" เฉยๆ (คนอ่านว่า "ยังไม่ตั้งรอบ") และห้ามเดาวันให้ */}
                       {runDay
@@ -541,17 +566,17 @@ export default function PMSchedule() {
                             )}
                           </>}
                       {isDeferred && (
-                        <div style={{ fontSize: 11, color: '#4a90e0', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--blue)', marginTop: 2 }}>
                           <Icon glyph="⏭" size="1em" /> {tr("เลื่อนแผน")}{deferReason ? ` · ${deferReason}` : ''}{deferCount > 1 ? ` · ${tr("เลื่อนมา")} ${deferCount} ${tr("ครั้ง")}` : ''}
                         </div>
                       )}
                       {isUsage && (
                         <div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: reason === 'usage' ? '#4aa3e0' : 'var(--muted)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-xs)', padding: '1px 5px' }}>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: reason === 'usage' ? 'var(--blue)' : 'var(--muted)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-xs)', padding: '1px 5px' }}>
                             {reason === 'usage' ? <><Icon glyph="📈" size="1em" /> {tr("ตามการใช้งาน")}</> : <><Icon glyph="🗓️" size="1em" /> {tr("ตามเวลา")}</>}
                           </span>
                           {health != null && (
-                            <span title={tr('สุขภาพ (ยิ่งต่ำยิ่งใกล้ครบตามยอดผลิต)')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <span data-tip={tr('สุขภาพ (ยิ่งต่ำยิ่งใกล้ครบตามยอดผลิต)')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                               <span style={{ width: 44, height: 5, background: 'var(--bg2)', borderRadius: 'var(--r-xs)', overflow: 'hidden', display: 'inline-block' }}>
                                 <span style={{ display: 'block', height: '100%', width: `${Math.max(0, Math.min(100, health))}%`, background: healthColor }} />
                               </span>
@@ -561,18 +586,18 @@ export default function PMSchedule() {
                         </div>
                       )}
                     </td>
-                    <td>
+                    <td style={S.td}>
                       <span style={S.statusBadge(status)}>
                         <span style={statusDot(status)} />{tr(meta.label)}</span>
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td style={S.tdLast}>
                       <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                        <button onClick={() => setSpareFor(r)} title={spareErr ? `${tr("นับจำนวนอะไหล่ที่ผูกไว้ไม่ได้")} (${spareErr}) — ${tr("เปิดดูในโมดัลได้")}` : tr("อะไหล่ที่ใช้ใน PM รอบหนึ่ง + เบิกตามแผน")} style={{ ...S.actionBtn(spareErr ? '#f59e0b' : spareCount.get(cl.id) ? '#4a90e0' : '#8b8b96') }}>{spareErr ? tr("อะไหล่ ?") : spareCount.get(cl.id) ? `${tr("อะไหล่")} ${spareCount.get(cl.id)}` : tr("อะไหล่")}</button>
-                        {canDefer && <button onClick={() => setCycleFor([r])} style={{ ...S.actionBtn((nextDue || runDay) ? 'var(--muted)' : '#f59a3f') }} title={tr('ตั้งรอบ PM / วัน PM ครั้งถัดไป')}>{(nextDue || runDay) ? tr('รอบ/วัน') : tr('ตั้งวัน PM')}</button>}
+                        <button type="button" onClick={() => setSpareFor(r)} data-tip={spareErr ? `${tr("นับจำนวนอะไหล่ที่ผูกไว้ไม่ได้")} (${spareErr}) — ${tr("เปิดดูในโมดัลได้")}` : tr("อะไหล่ที่ใช้ใน PM รอบหนึ่ง + เบิกตามแผน")} style={{ ...S.actionBtn(spareErr ? 'var(--amber)' : spareCount.get(cl.id) ? 'var(--blue)' : 'var(--muted)') }}>{spareErr ? tr("อะไหล่ ?") : spareCount.get(cl.id) ? `${tr("อะไหล่")} ${spareCount.get(cl.id)}` : tr("อะไหล่")}</button>
+                        {canDefer && <button type="button" onClick={() => setCycleFor([r])} style={{ ...S.actionBtn((nextDue || runDay) ? 'var(--muted)' : 'var(--amber)') }} data-tip={tr('ตั้งรอบ PM / วัน PM ครั้งถัดไป')}>{(nextDue || runDay) ? tr('รอบ/วัน') : tr('ตั้งวัน PM')}</button>}
                         {canDefer && r.plan?.id && (isDeferred
-                          ? <button onClick={() => cancelDefer(r)} style={{ ...S.actionBtn('var(--muted)') }} title={tr('ยกเลิกการเลื่อน')}>{tr('ยกเลิกเลื่อน')}</button>
-                          : <button onClick={() => setDeferFor(r)} style={{ ...S.actionBtn('#4a90e0') }} title={tr('เลื่อนแผน PM (คิวผลิตแน่น ฯลฯ)')}>{tr('เลื่อนแผน')}</button>)}
-                        <button
+                          ? <button type="button" onClick={() => cancelDefer(r)} style={{ ...S.actionBtn('var(--muted)') }} data-tip={tr('ยกเลิกการเลื่อน')}>{tr('ยกเลิกเลื่อน')}</button>
+                          : <button type="button" onClick={() => setDeferFor(r)} style={{ ...S.actionBtn('var(--blue)') }} data-tip={tr('เลื่อนแผน PM (คิวผลิตแน่น ฯลฯ)')}>{tr('เลื่อนแผน')}</button>)}
+                        <button type="button"
                           onClick={() => navigate(`/pm?tab=check&dept=${department}&equip=${cl.equipment_id}`)}
                           style={S.actionBtn(deptColor)}
                         >
@@ -702,7 +727,7 @@ function CycleModal({ rows, byName, byUid, deptWrite, onClose, onSaved }) {
         <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)', marginBottom: 6 }}>{tr('นับรอบจาก *')}</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
           {[CYCLE_BASIS.CALENDAR, CYCLE_BASIS.RUN_DAY].map(b => (
-            <button key={b} onClick={() => setBasis(b)} style={chip(basis === b)} title={BASIS_HINT[b]}>
+            <button type="button" key={b} onClick={() => setBasis(b)} style={chip(basis === b)} data-tip={BASIS_HINT[b]}>
               {b === CYCLE_BASIS.RUN_DAY ? ' ' : ' '}{BASIS_LABEL[b]}
             </button>
           ))}
@@ -796,7 +821,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
     }), tr("บันทึกประวัติเลื่อน PM"));
     // แจ้ง Telegram (best-effort ไม่บล็อก)
     try {
-      await fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification', {
+      await fetch(edgeFnUrl('send-notification'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event: 'pm_deferred', pm: {
           equip: `${row.eq?.machine_no ? row.eq.machine_no + ' ' : ''}${eqName}`.trim(),
@@ -831,7 +856,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
           <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('บันทึก…')} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: '#4a90e0', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{tr('บันทึกการเลื่อน')}</BusyButton>
+          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('บันทึก…')} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{tr('บันทึกการเลื่อน')}</BusyButton>
         </div>
       </div>
     </div>
@@ -847,7 +872,7 @@ function RunDayCell({ res, cycle }) {
   const warn = res.status === 'overdue' || res.status === 'due_soon'
   return (
     <>
-      <span style={{ fontSize: 12.5, fontWeight: warn ? 700 : 400, color: idle ? 'var(--muted)' : warn ? (res.status === 'overdue' ? '#e05c4a' : '#f59a3f') : 'var(--text2)' }}>
+      <span style={{ fontSize: 12.5, fontWeight: warn ? 700 : 400, color: idle ? 'var(--muted)' : warn ? (res.status === 'overdue' ? 'var(--red)' : 'var(--amber)') : 'var(--text2)' }}>
         {runDayText(res)}
       </span>
       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
@@ -892,7 +917,7 @@ function TimelineView({ rows, today, onCheck }) {
           const labelTxt = days == null ? '' : `${fmtDay(r.nextDue)} · ${days === 0 ? tr('วันนี้') : `${tr("อีก")} ${days} ${tr("วัน")}`}`
           return (
             <div key={r.cl.id} onClick={() => onCheck(r.cl.equipment_id)}
-              style={{ display: 'flex', alignItems: 'stretch', borderBottom: '1px solid var(--border)', cursor: 'pointer', background: r.status === 'overdue' ? 'rgba(224,92,74,0.05)' : undefined }}>
+              style={{ display: 'flex', alignItems: 'stretch', borderBottom: '1px solid var(--border)', cursor: 'pointer', background: r.status === 'overdue' ? 'var(--red-dim)' : undefined }}>
               <div style={{ width: 200, flexShrink: 0, padding: '7px 12px', borderRight: '1px solid var(--border)' }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name ?? '—'}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -905,8 +930,8 @@ function TimelineView({ rows, today, onCheck }) {
                     วางที่หมุด "วันนี้" เพราะเงื่อนไขของมันตัดสินจากสถานะวันนี้ ไม่ใช่วันในอนาคต */}
                 {r.runDay ? (
                   <div style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ width: 11, height: 11, borderRadius: '50%', background: meta.color, flexShrink: 0 }} />
-                    <span style={{ fontSize: 11.5, fontWeight: r.status === 'idle_skip' ? 400 : 700, color: r.status === 'idle_skip' ? 'var(--muted)' : meta.color, whiteSpace: 'nowrap' }}>
+                    <span style={{ width: 11, height: 11, borderRadius: '50%', background: statusTone(r.status), flexShrink: 0 }} />
+                    <span style={{ fontSize: 11.5, fontWeight: r.status === 'idle_skip' ? 400 : 700, color: r.status === 'idle_skip' ? 'var(--muted)' : statusTone(r.status), whiteSpace: 'nowrap' }}>
                       {runDayText(r.runDay)}
                     </span>
                   </div>
@@ -914,13 +939,13 @@ function TimelineView({ rows, today, onCheck }) {
                   <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: 'var(--muted)' }}>{tr('— ยังไม่มีวัน PM ครั้งถัดไป')}</span>
                 ) : days < 0 ? (
                   <div style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ width: 13, height: 13, borderRadius: '50%', background: meta.color, boxShadow: `0 0 6px ${tint(meta.color, 'line')}` }} />
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: meta.color }}>{tr('เกินกำหนด')} {Math.abs(days)} {tr('วัน')}</span>
+                    <span style={{ width: 13, height: 13, borderRadius: '50%', background: statusTone(r.status), boxShadow: `0 0 6px ${tint(statusTone(r.status), 'line')}` }} />
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: statusTone(r.status) }}>{tr('เกินกำหนด')} {Math.abs(days)} {tr('วัน')}</span>
                   </div>
                 ) : (
                   <>
-                    <div style={{ position: 'absolute', left: 0, width: `${x}%`, top: '50%', height: 4, transform: 'translateY(-50%)', background: `${tint(meta.color, 'line')}`, borderRadius: 'var(--r-xs)' }} />
-                    <div style={{ position: 'absolute', left: `${x}%`, top: '50%', transform: 'translate(-50%,-50%)', width: 14, height: 14, borderRadius: '50%', background: meta.color, border: '2px solid var(--card)', boxShadow: `0 0 0 1.5px ${meta.color}` }} />
+                    <div style={{ position: 'absolute', left: 0, width: `${x}%`, top: '50%', height: 4, transform: 'translateY(-50%)', background: `${tint(statusTone(r.status), 'line')}`, borderRadius: 'var(--r-xs)' }} />
+                    <div style={{ position: 'absolute', left: `${x}%`, top: '50%', transform: 'translate(-50%,-50%)', width: 14, height: 14, borderRadius: '50%', background: statusTone(r.status), border: '2px solid var(--card)', boxShadow: `0 0 0 1.5px ${statusTone(r.status)}` }} />
                     <span style={labelLeft
                       ? { position: 'absolute', left: `calc(${x}% + 13px)`, top: '50%', transform: 'translateY(-50%)', fontSize: 11.5, color: 'var(--text2)', whiteSpace: 'nowrap' }
                       : { position: 'absolute', right: `calc(${100 - x}% + 13px)`, top: '50%', transform: 'translateY(-50%)', fontSize: 11.5, color: 'var(--text2)', whiteSpace: 'nowrap', textAlign: 'right' }}>{labelTxt}</span>
@@ -967,7 +992,7 @@ function CalendarView({ rows, insps = [], today, onCheck, onOpenInsp }) {
     <div>
       {overdue.length > 0 && (
         <div onClick={() => setDaySel({ label: `${tr("เกินกำหนด")} (${overdue.length} ${tr("รายการ")})`, items: overdue })}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(224,92,74,0.1)', border: '1px solid #e05c4a55', borderRadius: 'var(--r-md)', padding: '8px 14px', marginBottom: 12, cursor: 'pointer' }}>
+          style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--red-dim)', border: '1px solid var(--red-line)', borderRadius: 'var(--r-md)', padding: '8px 14px', marginBottom: 12, cursor: 'pointer' }}>
           <span style={{ fontSize: 15 }}>🔴</span>
           <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--red)' }}>{tr('เกินกำหนดแล้ว')} {overdue.length} {tr('รายการ')}</span>
           <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto' }}>{tr('คลิกดูรายการ →')}</span>
@@ -984,7 +1009,8 @@ function CalendarView({ rows, insps = [], today, onCheck, onOpenInsp }) {
         <button onClick={() => setCursor(new Date(y, mo + 1, 1))} style={navBtn}>▶</button>
         <button onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))} style={{ ...navBtn, width: 'auto', padding: '0 14px', fontSize: 12, fontWeight: 700 }}>{tr('วันนี้')}</button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 10 }}>
+      <div style={{ overflowX: 'auto' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', minWidth: 560, gap: 6, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 10 }}>
         {DOW_TH.map(d => <div key={d} style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--muted)', padding: '2px 0' }}>{tr(d)}</div>)}
         {cells.map((date, i) => {
           if (!date) return <div key={i} />
@@ -996,30 +1022,31 @@ function CalendarView({ rows, insps = [], today, onCheck, onOpenInsp }) {
              (feedback หน้างาน: "ในแผนที่ควรแดงค้างรึป่าว ไม่ใช่เทาไปเลย")
              เดิมทั้งช่องเป็นเทาเสมอ มีแค่ชิปเล็กๆ ข้างในเป็นสี — มองผ่านๆ ไม่เห็น */
           const missed = items.some(r => r.status === 'overdue')
-          const bg = isToday ? 'var(--accent-dim)' : missed ? 'rgba(224,92,74,0.16)' : 'var(--bg3)'
-          const bd = missed ? '#e05c4a' : isToday ? 'var(--accent)' : 'var(--border)'
+          const bg = isToday ? 'var(--accent-dim)' : missed ? 'var(--red-dim)' : 'var(--bg3)'
+          const bd = missed ? 'var(--red)' : isToday ? 'var(--accent)' : 'var(--border)'
           const clickable = items.length || done.length
           return (
             <div key={i} onClick={() => clickable && setDaySel({ label: fmtDay(date), items, done })}
               style={{ minHeight: 76, borderRadius: 'var(--r-md)', border: `1px solid ${bd}`, borderWidth: missed ? 2 : 1, background: bg, padding: 5, cursor: clickable ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', gap: 3 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: missed ? '#e05c4a' : isToday ? 'var(--accent)' : 'var(--text2)' }}>{date.getDate()}</span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: missed ? 'var(--red)' : isToday ? 'var(--accent)' : 'var(--text2)' }}>{date.getDate()}</span>
                 {/* ผลตรวจที่ "ทำจริง" วันนั้น — ✅ ปกติ / ⚠️ พบผิดปกติ / ⏳ ตรวจไม่ครบ */}
                 {done.length > 0 && (
-                  <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 800 }} title={`${tr("ตรวจจริง")} ${done.length} ${tr("รายการ")}`}>
+                  <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 800 }} data-tip={`${tr("ตรวจจริง")} ${done.length} ${tr("รายการ")}`}>
                     {[...new Set(done.map(x => x.meta.icon))].join('')}
                     <span style={{ color: 'var(--muted)', marginLeft: 2 }}>{done.length}</span>
                   </span>
                 )}
               </div>
               {items.slice(0, 3).map(r => {
-                const meta = STATUS_META[r.status] ?? STATUS_META.ok
-                return <div key={r.cl.id} title={r.eq.name} style={{ fontSize: 11, color: '#fff', background: meta.color, borderRadius: 'var(--r-xs)', padding: '0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name}</div>
+                const col = statusTone(r.status)
+                return <div key={r.cl.id} data-tip={r.eq.name} style={{ fontSize: 11, fontWeight: 700, color: col, background: tint(col, 'dim'), border: `1px solid ${tint(col, 'line')}`, borderRadius: 'var(--r-xs)', padding: '0 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name}</div>
               })}
               {items.length > 3 && <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>+{items.length - 3} {tr('รายการ')}</div>}
             </div>
           )
         })}
+      </div>
       </div>
       {daySel && <DayModal sel={daySel} onClose={() => setDaySel(null)} onCheck={onCheck}
         onOpenInsp={onOpenInsp} />}
@@ -1044,11 +1071,12 @@ function DayModal({ sel, onClose, onCheck, onOpenInsp }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {sel.items.map(r => {
             const meta = STATUS_META[r.status] ?? STATUS_META.ok
+            const col = statusTone(r.status)
             return (
-              <div key={r.cl.id} style={{ display: 'flex', alignItems: 'center', gap: 10, borderLeft: `3px solid ${meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
+              <div key={r.cl.id} style={{ display: 'flex', alignItems: 'center', gap: 10, borderLeft: `3px solid ${col}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{r.eq.name ?? '—'}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.eq.line_name ?? '—'} · {r.cycleText} · <span style={{ color: meta.color, fontWeight: 700 }}>{tr(meta.label)}</span></div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.eq.line_name ?? '—'} · {r.cycleText} · <span style={{ color: col, fontWeight: 700 }}>{tr(meta.label)}</span></div>
                 </div>
                 <button onClick={() => onCheck(r.cl.equipment_id)} style={{ flexShrink: 0, padding: '5px 12px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer' }}>{tr('ตรวจ')}</button>
               </div>
@@ -1064,7 +1092,7 @@ function DayModal({ sel, onClose, onCheck, onOpenInsp }) {
               {/* 🔗 กดแถว = เปิดใบตรวจนั้นที่หน้าตรวจอุปกรณ์เลย (11/12 · คำสั่ง user — เดิมต้องไปไล่หาเครื่อง→ประวัติเอง) */}
               {sel.done.map(x => (
                 <button type="button" key={x.id} disabled={!x.equipId} onClick={() => onOpenInsp?.(x)}
-                  title={x.equipId ? tr('เปิดใบตรวจนี้ (ดูผลรายข้อ/สิ่งผิดปกติ)') : tr('หาเครื่องของใบนี้ไม่เจอ — เปิดจากแท็บตรวจอุปกรณ์แทน')}
+                  data-tip={x.equipId ? tr('เปิดใบตรวจนี้ (ดูผลรายข้อ/สิ่งผิดปกติ)') : tr('หาเครื่องของใบนี้ไม่เจอ — เปิดจากแท็บตรวจอุปกรณ์แทน')}
                   style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: x.equipId ? 'pointer' : 'default', border: 'none', borderLeft: `3px solid ${x.meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '7px 12px' }}>
                   <span style={{ fontSize: 14 }}><Icon glyph={x.meta.icon} size="1em" /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -1083,7 +1111,7 @@ function DayModal({ sel, onClose, onCheck, onOpenInsp }) {
 
         {/* ⚠️ วันที่เลยมาแล้ว มีแผน แต่ไม่มีผลตรวจเลย = ตกไปจริงๆ ต้องพูดออกมา ห้ามเงียบ */}
         {sel.items.some(r => r.status === 'overdue') && (sel.done?.length ?? 0) === 0 && (
-          <div style={{ marginTop: 12, padding: '9px 12px', borderRadius: 'var(--r-md)', background: 'rgba(224,92,74,0.12)', border: '1px solid #e05c4a55', fontSize: 12, color: 'var(--red)', lineHeight: 1.6 }}>
+          <div style={{ marginTop: 12, padding: '9px 12px', borderRadius: 'var(--r-md)', background: 'var(--red-dim)', border: '1px solid var(--red-line)', fontSize: 12, color: 'var(--red)', lineHeight: 1.6 }}>
             🔴 <b>{tr('ยังไม่มีผลตรวจของวันนี้')}</b> — {tr("แผนเลยกำหนดมาแล้วและไม่มีใครบันทึกว่าทำ")}
             <div style={{ color: 'var(--muted)', marginTop: 3 }}>{tr('ทำแล้วให้กด “✓ ตรวจ” เพื่อบันทึกผล · ทำไม่ได้ให้เลื่อนแผนพร้อมเหตุผล จะได้ไม่ค้างแดงไปเรื่อยๆ')}</div>
           </div>
@@ -1113,10 +1141,10 @@ function BucketView({ rows, today, onCheck }) {
   const cols = [
     { key: 'overdue', label: 'เกินกำหนด', color: 'var(--red)' },
     { key: 'week', label: 'ครบใน 7 วัน', color: 'var(--amber)' },
-    { key: 'month', label: 'ครบในเดือนนี้', color: '#e0b34a' },
-    { key: 'later', label: 'ถัดไป', color: '#3dd65c' },
-    { key: 'run', label: 'ตามวันเดินเครื่อง', color: '#527855' },
-    { key: 'none', label: 'ยังไม่มีวัน PM ครั้งถัดไป', color: '#9b8de8' },
+    { key: 'month', label: 'ครบในเดือนนี้', color: 'var(--amber)' },
+    { key: 'later', label: 'ถัดไป', color: 'var(--green)' },
+    { key: 'run', label: 'ตามวันเดินเครื่อง', color: 'var(--accent)' },
+    { key: 'none', label: 'ยังไม่มีวัน PM ครั้งถัดไป', color: 'var(--muted)' },
   ]
   return (
     <div style={{ display: 'flex', gap: 12, overflowX: 'auto', alignItems: 'stretch', paddingBottom: 8 }}>
@@ -1130,14 +1158,14 @@ function BucketView({ rows, today, onCheck }) {
             {b[c.key].length === 0
               ? <div style={{ fontSize: 11.5, color: 'var(--muted)', textAlign: 'center', padding: '16px 0' }}>—</div>
               : b[c.key].map(r => {
-                const meta = STATUS_META[r.status] ?? STATUS_META.ok
+                const col = statusTone(r.status)
                 const d = r.nextDue ? daysBetween(today, r.nextDue) : null
                 return (
                   <div key={r.cl.id} onClick={() => onCheck(r.cl.equipment_id)}
-                    style={{ borderLeft: `3px solid ${meta.color}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px', cursor: 'pointer' }}>
+                    style={{ borderLeft: `3px solid ${col}`, background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '8px 10px', cursor: 'pointer' }}>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.eq.name ?? '—'}</div>
                     <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{r.eq.line_name ?? '—'} · {r.runDay ? `${tr("ทุก")} ${r.cycle || '—'} ${tr("วันเดิน")}` : r.cycleText}</div>
-                    <div style={{ fontSize: 11, color: r.status === 'idle_skip' ? 'var(--muted)' : meta.color, fontWeight: 700, marginTop: 3 }}>
+                    <div style={{ fontSize: 11, color: r.status === 'idle_skip' ? 'var(--muted)' : col, fontWeight: 700, marginTop: 3 }}>
                       {r.runDay ? runDayText(r.runDay) : d == null ? (r.cycle ? tr("มีรอบแต่ยังไม่เคยตรวจ") : tr("ยังไม่ตั้งรอบ")) : d < 0 ? `${tr("เกิน")} ${Math.abs(d)} ${tr("วัน")}` : d === 0 ? tr("ครบวันนี้") : `${tr("อีก")} ${d} ${tr("วัน")} · ${fmtDay(r.nextDue)}`}
                     </div>
                   </div>

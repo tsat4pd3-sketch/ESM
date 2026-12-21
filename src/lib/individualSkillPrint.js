@@ -7,15 +7,15 @@
    โหมด Hybrid: หัวข้อการพิจารณา = master (skill_sub_items),
    ค่าติ๊ก 4 ระดับ derive จากคะแนนสกิลเดิม (0-100)
    ══════════════════════════════════════════════════════════════════════ */
+import { esc } from './printHelpers.js';
 import { docFormSync, fullCode } from '../utils/docForms';
 import { skillGaugeSvgStr, scoreToLevel } from '../utils/skillLevels';
 import { positionLabel, loadPositions } from '../utils/positions';   // ตำแหน่งเก็บเป็น key — ใบพิมพ์ต้องแปลงเป็นชื่อ
 import { tr } from '../utils/i18n.js';
+export { esc };
 
 const IND_SIG_DEFAULTS = ['พนักงานผู้ถูกประเมิน', 'ผู้ประเมิน', 'ผู้รับรอง'];
 const sigLabelsOf = (key, defaults) => docFormSync(key, { sig_blocks: defaults }).sig_blocks || defaults;
-
-export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 
 /* เกณฑ์การให้คะแนน 4 ระดับ (หัวคอลัมน์เฉียง + คำอธิบายท้ายฟอร์ม) — ตรงตามฟอร์มกระดาษ */

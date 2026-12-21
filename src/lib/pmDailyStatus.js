@@ -75,13 +75,14 @@ export function computeDailyPmStatus({ targets = [], results = {}, firstOrderAt 
   }
 }
 
+/** สีเป็น token (20/12) — ธีมสว่าง/มืดเปลี่ยนตาม · ห้ามต่อ alpha-hex ใช้ `tint()` */
 export const DAILY_PM_STATUS_META = {
-  green:   { label: 'ตรวจครบ ปกติ',     color: '#3dd65c' },
-  red:     { label: 'พบความผิดปกติ',    color: '#e05c4a' },
-  orange:  { label: 'ตรวจไม่ครบ (เกินเวลา)', color: '#f59a3f' },
-  pending: { label: 'อยู่ในช่วงเวลาตรวจ', color: '#9b8de8' },
-  idle:    { label: 'ยังไม่เริ่มผลิต',   color: '#527855' },
-  none:    { label: 'ไม่มีรายการลงทะเบียน', color: '#6b7280' },
+  green:   { label: 'ตรวจครบ ปกติ',     color: 'var(--green)' },
+  red:     { label: 'พบความผิดปกติ',    color: 'var(--red)' },
+  orange:  { label: 'ตรวจไม่ครบ (เกินเวลา)', color: 'var(--amber)' },
+  pending: { label: 'อยู่ในช่วงเวลาตรวจ', color: 'var(--blue)' },
+  idle:    { label: 'ยังไม่เริ่มผลิต',   color: 'var(--muted)' },
+  none:    { label: 'ไม่มีรายการลงทะเบียน', color: 'var(--muted)' },
 }
 
 /* ── ส่วนที่ใช้ร่วมกันระหว่าง /daily-checker?tab=pm กับผังรวมโรงงาน (2026-10-08) ── */

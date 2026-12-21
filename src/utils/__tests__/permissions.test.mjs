@@ -13,6 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -68,6 +69,8 @@ before(async () => {
     // page:* ที่ seed enum_range แจกหลุดเข้า bucket — โค้ดต้องบล็อกเอง
     { role: 'dept_admin', permission_key: 'page:/org-setup',       allowed: true },
     { role: 'mtn',        permission_key: 'page:/daily-pm',        allowed: true },
+    { role: 'supervisor', permission_key: 'ai:assist_mtn',         allowed: true },
+    { role: 'dept_admin', permission_key: 'ai:assist_mtn',         allowed: true },
   ];
   // แถวถ่วง 2300 แถว → pagination ต้องวิ่ง 3 หน้า · role 'display' เรียงกลางลิสต์
   // ทำให้แถว manager/mtn/qa/supervisor ถูกดันไปหน้า 2-3 — ถ้า pagination พังเทสล้มทันที
@@ -94,6 +97,29 @@ test('mtn + แอดมินหน่วยงาน: แก้/ลบกะ�
   assert.equal(mod.can('shift_schedule', 'edit', 'mtn'), true);
   assert.equal(mod.canDelete('shift_schedule', 'edit', 'mtn'), true);
   mod.setDeptAdmin(false);
+});
+
+test('ผู้ช่วย AI: หัวหน้าช่างได้แบบจำกัด · หน่วยอื่น/ช่างทั่วไป/บัญชีกลางไม่ได้', () => {
+  const set = (sec, dept = false, shared = false, pos = 'engineer') => { mod.setHomeSection(sec, pos); mod.setDeptAdmin(dept); mod.setSharedAccount(shared); };
+  const both = r => [mod.canAiAssist(r), mod.canAccessPage('/ai-assist', r), mod.canAiFull(r)];
+  for (const s of ['Maintenance']) { set(s); assert.deepEqual(both('supervisor'), [true, true, false], s); }
+  for (const s of ['JIG MTN', 'Tooling MTN', 'Maintenance']) { set(s, true); assert.deepEqual(both('mtn'), [true, true, false], s); }
+  set('JIG MTN'); assert.deepEqual(both('mtn'), [false, false, false], 'ช่างทั่วไป');
+  set('PD1'); assert.deepEqual(both('supervisor'), [false, false, false], 'หัวหน้าผลิต');
+  set('QA', true); assert.deepEqual(both('mtn'), [false, false, false], 'แอดมินหน่วยอื่น');
+  set('Maintenance', true, true); assert.deepEqual(both('supervisor'), [false, false, false], 'บัญชีกลาง');
+  for (const p of ['clerk', 'technician', null, undefined]) {
+    mod.setHomeSection('JIG MTN', p); mod.setDeptAdmin(true); mod.setSharedAccount(false);
+    assert.deepEqual(both('mtn'), [false, false, false], `แอดมินหน่วยงานที่ไม่ใช่หัวหน้า: ${p}`);
+  }
+  set('JIG MTN', true, false, 'dept_head'); assert.deepEqual(both('mtn'), [true, true, false], 'หัวหน้าแผนก');
+  set(null); assert.deepEqual(both('admin'), [true, true, true]);
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261221_ai_assist_mtn_heads_position_main.sql', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../permissions.js', import.meta.url), 'utf8');
+  const js = src.match(/MTN_HOME = \/(.+?)\/i/)[1];
+  const pos = src.match(/MTN_HEAD_POS = \[(.+?)\]/)[1];
+  assert.ok(sql.includes(`p.position in (${pos})`), 'ลิสต์ตำแหน่งฝั่งจอต้องตรงกับฝั่งฐาน');
+  assert.ok(sql.includes(`p.section ~* '${js}'`), 'กฎหน่วยช่างฝั่งจอต้องตรงกับฝั่งฐาน');
 });
 
 test('bucket ห้ามปลดล็อกหน้า — page:* ที่หลุดเข้า bucket ต้องถูกบล็อกในโค้ด', () => {

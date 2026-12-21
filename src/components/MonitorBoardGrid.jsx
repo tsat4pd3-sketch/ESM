@@ -15,6 +15,7 @@ import { useToolBarHosted } from './Page';   // 🧰 09/12 หน้ามี �
 import { loadPartImages, partImageOf } from '../utils/partImages';   // 🖼️ รูปชิ้นงาน (12/10 · user "รูปยังไม่ขึ้น")
 import { periodHead, isTodayPeriod, startIndexForToday, periodTone } from '../utils/periodHead';
 import Icon from './Icon';   // 🗓️ หัวคอลัมน์ชุดเดียวทุกตาราง (08/10)
+import Switch from './Switch';
 
 /* ══ 📉 MonitorBoardGrid — ตารางบอร์ด Monitoring (พาร์ท × ช่วงเวลา × แถว) ════════════════
    ใช้ร่วมทุกแท็บ (ไลน์ปั๊ม · FG รายแร็ค · Argen · วัตถุดิบ · งานส่งชุบ) — ชุดแถวมาจาก
@@ -211,11 +212,8 @@ export default function MonitorBoardGrid({
       <div className="filter-bar" style={{ fontSize: FS + 0.5, ...(toolSearch && !balKey && !canPage ? { display: 'none' } : null) }}>   {/* 🧰 09/12 ค้นหาไป 🔍 ขวาบน + ไม่มีตัวกรองอื่น = ไม่วาดแถบเปล่า */}
         <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / รุ่น')} ariaLabel={tr('ค้นหาพาร์ทในบอร์ด')} toToolBar={toolSearch} />
         {balKey ? (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
-            <input type="checkbox" checked={onlyProblem} onChange={(e) => setOnlyProblem(e.target.checked)} />
-            {tr('เฉพาะพาร์ทที่ของจะขาด')}
-            {breaches.length ? <b style={{ color: 'var(--danger, #ef4444)' }}>({breaches.length})</b> : null}
-          </label>
+          <Switch checked={onlyProblem} onChange={setOnlyProblem}>{tr('เฉพาะพาร์ทที่ของจะขาด')}{' '}
+            {breaches.length ? <b style={{ color: 'var(--danger, #ef4444)' }}>({breaches.length})</b> : null}</Switch>
         ) : null}
         {canPage ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto', whiteSpace: 'nowrap' }}>
@@ -527,5 +525,3 @@ const tdBase = {
   whiteSpace: 'nowrap',
 };
 const tdSticky = { ...tdBase, position: 'sticky', left: 0, zIndex: 1, borderRight: '2px solid var(--border2)' };
-
-export { fmtN as monitorFmt };

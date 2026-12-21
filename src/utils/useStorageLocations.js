@@ -2,7 +2,7 @@
    คู่กับ helper pure ใน storageLoc.js (format/ชนิด) — ไฟล์นี้เป็นตัวโหลด+cache เท่านั้น
    ⚠️ หน้าใหม่ที่ต้องการ "เลือกรหัสคลัง" ใช้ <StorageLocSelect> ห้ามพิมพ์ input เปล่า */
 import { supabaseDR } from '../supabaseClient';
-import { cachedMaster, invalidateMaster, mrows } from './masterCache';
+import { cachedMaster, mrows } from './masterCache';
 import useMasterRows from './useMasterRows.js';
 
 /* 🔴 เปลี่ยน "ชุดคอลัมน์" ของ cachedMaster เมื่อไหร่ **ต้องเปลี่ยนคีย์ด้วยเสมอ** (2026-09-21)
@@ -25,7 +25,6 @@ export async function loadStorageLocations() {
       .select('code, name, kind, line_names, is_active, sort_order').order('sort_order').order('code'));
   });
 }
-export const invalidateStorageLocations = () => invalidateMaster(KEY);
 
 /** สถานะโหลดทะเบียน — `{ rows, failed, stale, message, loading, reload }`
  *  🔴 ช่องเลือกที่ต้องบอกว่า "ลิสต์ว่างเพราะไม่มีของ หรือเพราะโหลดไม่สำเร็จ" ใช้ตัวนี้

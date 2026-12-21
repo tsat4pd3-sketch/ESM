@@ -2,6 +2,7 @@
    ตัวช่วยที่ใช้ทั้งแท็บ Live (ใน DailyReport.jsx) และแท็บอื่น — ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ */
 import { localDateStr } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
+import Field from '../../components/Field';
 
 /* ─── TimeInput24 — native time picker (spinner arrows + clock UI) ───
    พนักงานคลิกลูกศรขึ้น/ลงข้างตัวเลข หรือคลิกไอคอนนาฬิกาเพื่อเลือกเวลา
@@ -14,8 +15,9 @@ export function TimeInput24({ value = '', onChange, style = {} }) {
     borderRadius: 6, padding: '6px 8px', ...style,
   };
 
+  /* ช่องแคบ = ป้ายทวน "= HH:MM น." ตกลงบรรทัดใต้ ห้ามล้นไปใต้ช่องข้างๆ (21/12 · ฟอร์มนโยบายหยุดพักโดนบังมิด) */
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '2px 6px', flexWrap: 'wrap' }}>
       <input type="time" value={value || ''} step="60"
         onChange={e => onChange?.({ target: { value: e.target.value } })}
         style={inputStyleLocal} />
@@ -38,7 +40,6 @@ export function TimeInput24({ value = '', onChange, style = {} }) {
 
 /* ─── Helpers ────────────────────────────────────────────────── */
 // ✅ local Thai date — never toISOString() which returns UTC
-export const today = () => localDateStr(new Date());
 // work date ตามกฎ CLAUDE.md: ก่อน 08:00 = วันก่อนหน้า (กะดึกข้ามวัน) — ใช้กับทุกจุดที่เป็น work_date semantics
 // ส่ง Date เข้าไปได้เพื่อหา work date ของเวลานั้นๆ (default = ตอนนี้)
 export const workDate = (at = new Date()) => {
@@ -46,12 +47,8 @@ export const workDate = (at = new Date()) => {
   if (d.getHours() < 8) d.setDate(d.getDate() - 1);
   return localDateStr(d);
 };
+export { fmtHourMin as fmtMin } from '../../utils/duration';
 export const nowTime = () => new Date().toTimeString().slice(0, 5);
-export const fmtMin = (min) => {
-  if (!min && min !== 0) return '—';
-  const m = Math.round(min);
-  return m >= 60 ? `${Math.floor(m / 60)} ${tr("ชม.")} ${m % 60} ${tr("นาที")}` : `${m} ${tr("นาที")}`;
-};
 
 export const CAT_META = {
   unplanned: { label: 'นอกแผน', color: 'var(--red)', bg: 'var(--red-dim)' },
@@ -66,14 +63,7 @@ export const CHIP_N = { fontSize: 11, padding: '1px 7px', borderRadius: 'var(--r
 
 
 /* ─── Shared UI helpers ──────────────────────────────────────── */
-export function Field({ label, children }) {
-  return (
-    <div>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>{label}</label>
-      {children}
-    </div>
-  );
-}
+export { Field };   // ช่องกรอกกลาง (UI §6.63)
 
 export const inputStyle = {
   width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)',

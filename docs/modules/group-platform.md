@@ -14,13 +14,14 @@
      ข้อความที่อ้าง Telegram เปลี่ยนตาม · ระบบเดิมเหมือนเดิม (ด่านใน `appPlatformGate.test.mjs`)
   2. ✅ 11/12 ขั้น C — ไฟล์ `20261211a_grp_org_tree_scope_main.sql` + เทส PGlite ✅ · รอรันบน INET (อยู่ใน Job 8 แล้ว) · §ขั้น C ข้างล่าง
   2.5 **ขั้น E ร่างแล้ว 11/12 → `docs/GROUP-ADMIN-DESIGN.md` · รอ user เคาะ D1–D6 ก่อนลงโค้ด (เริ่มที่ E1)**
-  3. ✅ 14/12 (เตรียมแล้ว · ยังไม่รัน) ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา — **Job 9** `inet/stack/openshift/db-setup-job/9-push-reset.yaml`
+  3. ✅ **รันแล้ว 17/12** (ลบ subscription ที่ติดมา 55 แถว · ลายนิ้วมือกุญแจ c2618fee6fe9 · Job ทับ PGPORT=5002 เพราะ PgBouncer ไม่รับ PGOPTIONS) ก่อนเปิด push บน INET: VAPID คู่ใหม่ + ล้าง `push_subscriptions` ที่ copy มา — **Job 9** `inet/stack/openshift/db-setup-job/9-push-reset.yaml`
      (initContainer node สร้างกุญแจด้วย `inet/stack/plainpg/vapid-keygen.mjs` ลง emptyDir หน่วยความจำ → psql ส่งทาง `PGOPTIONS` → `09_push_reset_main.sql` ·
      กุญแจลับไม่อยู่ใน git/log · log เก็บแค่ลายนิ้วมือ sha256 ใน `archive.grp_push_reset_log` · รันซ้ำ = ข้าม · หมุนใหม่ = `VAPID_FORCE=yes` · ไม่มีไฟล์ย้อนโดยตั้งใจ ·
      หลังรัน restart `esm-functions` (send-push จำกุญแจ ≤10 นาที) · คนที่เปิดแจ้งเตือนไว้ เบราว์เซอร์สมัครใหม่เองตอนเปิดแอป (`utils/webpush.js`) ·
      เทส `inet/stack/plainpg/tests/test-push-reset.mjs` (PGlite) · ⚠️ push ยังไม่เด้งจนกว่าจะชี้ URL ใน trigger (Job 6 ตัดไว้) ไปบริการบน INET = งานวันย้าย
   4. copy ไฟล์ storage → INET + ตั้ง backup
-  5. นอกโค้ด (§5): โควต้า INET · พอร์ตตรง 5002 (storage/realtime) · build `esm-functions` ใหม่ + apply `esm-stack.yaml` → ขั้น D นำร่อง
+  5. นอกโค้ด (§5): โควต้า INET · พอร์ตตรง 5002 (storage/realtime) · ✅ 16/12 build `esm-functions` ใหม่ (+ เติม MAIN_URL ที่ esm-dr-functions · ฟังก์ชัน DR 3 ตัวบันทึกผ่าน) · apply `esm-stack.yaml` → ขั้น D นำร่อง
+  6. cron — **Job 10** `db-setup-job/10-cron.yaml` · 17/12 ✅ ล้าง token Telegram แล้ว · INET ตั้งงาน SQL 15 ตัวไว้เองแล้ว (pg_cron อยู่ฐาน `postgres`) ⇒ Job เขียนใหม่เติมแค่ HTTP 14 ตัว · ✅ รอบ 2 ผ่าน (14 + เดิม 15 = 29 งาน · เครื่อง DB เรียกประตูทั้ง 2 ได้ 200) · ⏳ ยังไม่ได้ยืนยันว่าฟังก์ชันที่ cron ยิงตอบสำเร็จ · 📄 inet-migration §12.2
 - **ข้อจำกัดที่ตั้งใจ:** ตารางตั้งค่าแถวเดียว (`id=1`) ไม่แยกโรงงาน — โรงงาน 2 ใช้ค่าของโรงงานเดิม (หมายเหตุหัวไฟล์ `20261210g`)
 - **วิธีทดสอบ:** `node scripts/run-tests.mjs` (ทั้งโปรเจค) · ฐานจำลอง PGlite: copy `inet/migrations/group/tests/test-grp.mjs` ไปโฟลเดอร์ที่มี `@electric-sql/pglite` แล้ว `node test-grp.mjs <repo>/inet/migrations/group` (ล่าสุดผ่าน 144) · ด่าน edge `src/utils/__tests__/grpEdgeBlocks.test.mjs` (17 · บล็อก `GRP_MODE` ทุกฟังก์ชันต้องเหมือนกัน · ไม่ตั้ง env = ไม่มีผล)
 - **กฎที่ยังมีผล:** migration กรุ๊ปห้ามลง Supabase · ห้ามปิด RLS/ต่อฐานด้วย superuser · Supabase เดิมอ่านอย่างเดียวผ่าน MCP (ส่ง SQL เต็ม + ระบุ MAIN/Product DB) · ห้ามกด Restore ในหน้า Backups ของ Supabase · ข้อมูลบน INET = สำเนา ห้ามใช้จริงก่อนวันย้าย · งดอัปเดตระบบ (deploy freeze) 12/12 17:30 → เย็น 14/12 · ค้างจาก user: reset รหัสฐานข้อมูลบน Supabase ทั้ง 2 โปรเจค (หลัง 17:30) + ถาม INET ว่าใครเข้าเครื่อง 192.168.200.1 ได้บ้าง
@@ -187,7 +188,7 @@
 - ยังไม่ทำ (ไม่จำเป็นต่อการแยกโรงงาน): ย้ายคีย์ text → id ในตารางธุรกรรม · `cost_centers` ยังอ่านทั้งเครือ (รหัส unique ทั้งเครืออยู่แล้ว ·
   ติ๊ก CC โรงงานอื่นให้คนในโรงงาน = หาโหนดไม่เจอ ⇒ ccScope fail-closed + RLS เขียนตีกลับ)
 
-### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ✅ · E2 ✅ · E3 ✅ · E4 ✅ · E5 ✅ ไฟล์+เทส รอรัน)
+### ขั้น E — ชั้น admin + ค่าตั้งต่อไซต์ (user 11/12 · เคาะครบ 12/12 · E1 ✅ · E2 ✅ · E3 ✅ · E4 ✅ · E5 ✅ · E6 ✅ · E7 ✅ · E8 ✅ ไฟล์+เทส รอรัน)
 - **E1 ลงแล้ว (12/12):** `20261212a` (ทั้ง 2 ฐาน: `grp.is_super/admin_sites/can_admin` · `is_central` อ่านช่อง `central` ในบัตร) ·
   `20261212b` (Main: `grp.site_of` · ทะเบียน `grp.super_users`/`grp.site_admins`/`grp.admin_log` · hook บัตร v2 · backfill role admin P4 → admin ไซต์ P4 ·
   RPC `public.grp_*` = ตัวห่อ INVOKER ⇒ 09a รันซ้ำไม่ย้าย) · ย้อน `20261212_grp_site_admin.rollback_both.sql`
@@ -245,6 +246,45 @@
   · คีย์ของโมดูล = ส่วนหน้าก่อน `:` ตรงตัว + `page:<หน้า>` · 🔴 **หน้า/คีย์ที่จอแกนใช้ห้ามเข้าทะเบียน** (`qa:*` ใช้ใน Daily Report ⇒ ไม่ผูก) · หน้าไม่อยู่ในทะเบียน = แกน เปิดเสมอ
   · เข้าทาง URL = `ModuleOffNotice` (App.jsx `RoleRoute`) ไม่เด้งเงียบ · ตั้งที่ `/group-admin` → การ์ดไซต์ → 🧩 · RPC `grp_my_modules` / `grp_module_matrix` / `grp_module_set` (ลง `admin_log`)
   · ย้อน `20261216_grp_site_modules.rollback_main.sql` (สวิตช์ → `archive.grp_module_switches`) · 🔴 **ต้องย้อน 16 ก่อน 13** (13 ปฏิเสธเอง) · ✅ **7 กลุ่มตาม business flow (user เคาะ 16/12):** จัดหา & สโตร์ · จัดส่ง & ลูกค้า · คุณภาพ & วิศวกรรม · ซ่อมบำรุง & TPM · พัฒนาพาร์ทใหม่ · ปรับปรุง & คน · ผู้บริหาร & เดโม · 🔴 **e-Workflow/WI = แกน** (4M) · ถอดโมดูลที่ไซต์ยังตั้งสวิตช์ = 16a หยุด
+- **E6 super ทำได้ทุกโรงงาน + ผู้บริหารดูภาพรวม + สร้างบัญชีให้ไซต์อื่น (16/12 · แก้ 17/12 · `20261220a` Main เท่านั้น · ✅ อยู่ใน Job 8 แล้ว 21/12 · รอรันบน INET):**
+  > user 08/12: *"ระดับสูงกว่า GM ขึ้นไป คงดูอย่างเดียวไม่แก้อะไร"* · user 16/12: เป็น super ที่บริหารได้ทุกบริษัทในเครือตามผัง
+  > user 17/12: *"super adminทำได้หมดดิ ไม่ใช่ ที่เหนือ gm หมายถึง director evp,svp"* + *"แก้ทั้ง 2 เรื่อง"*
+  · **super user:** `grp.compute` ใส่ทุกโรงงานที่ใช้งาน (`org_nodes.kind='plant' and is_active`) ทั้ง `see` และ `write` · `home` คงเดิม · ถอด super = กลับเป็นโรงงานบ้าน (`compute` เช็ค `live_is_super`)
+    ⚠ แถวใหม่ที่ super เพิ่มจากจอยังลงโรงงานบ้านของ super (จอยังไม่มีช่องเลือกโรงงานตอนบันทึก) · แถวเดิมของทุกโรงงานแก้ได้ · สร้างโหนดชั้นบนจาก client ยังไม่ได้ (เหมือนเดิม)
+  · **ผู้บริหารดูภาพรวม (director/EVP/SVP):** ทะเบียน `grp.overview_nodes(profile_id, node_id)` — ผูกได้เฉพาะโหนด `company_group`/`spg`/`company`/`plant` (trigger) · ผู้ถูกผูกเป็นบัญชีใดก็ได้ (ไม่ต้องเป็น super) · ผู้ผูกต้องเป็น super
+    `compute` เพิ่ม `see` ของโรงงานใต้โหนดนั้น · 🔴 **ไม่เพิ่ม `write`** (เทส: D ผูก TSG แล้วอ่าน P9 ได้ · แก้/เพิ่มแถว P5/P9 ไม่ได้)
+  · RPC (super เท่านั้น): `grp_overview_list` (โหนดชั้นบนเรียง กรุ๊ป→SPG→บริษัท→โรงงาน + การผูกพร้อม `full_name`) · `grp_overview_set(profile, node, on, note)` (ลง `admin_log` `overview_on`/`overview_off`)
+  · จอ: `/group-admin` การ์ด "super user ทั้งกรุ๊ป" (เพิ่ม/ถอด super) + การ์ด "ผู้บริหารดูภาพรวม" (เลือกไซต์ → คน → โหนด → ยืนยัน · × = ถอด)
+  · **edge ลบบัญชี / รีเซ็ตรหัส (`GRP_MODE=1`):** ข้ามโรงงานไม่ได้เหมือนเดิม เว้นแต่ผู้เรียกเป็น super (`public.grp_live_is_super` · service_role เท่านั้น) · ห้ามลบ/รีเซ็ตบัญชี role admin คงเดิม · ผู้เรียกยังต้องเป็น role admin
+  · **บังคับเปลี่ยนรหัสผ่านครั้งแรก (INET เท่านั้น):** edge `create-user` (`GRP_MODE=1`) ตั้ง `user_metadata.must_change_password = true` · จอ (`IS_GROUP`) เจอธงนี้ = แสดงเฉพาะหน้าเปลี่ยนรหัสผ่าน (`ChangePasswordModal forced` · ไม่มี ✕/ยกเลิก · ปุ่มรอง = ออกจากระบบ) · บันทึกสำเร็จ = ล้างธง · Render/Supabase ไม่ตั้งธง + `IS_GROUP=false` = เหมือนเดิม
+    ⚠ ธงนี้เป็นด่านของจอ ไม่ใช่ด่านความปลอดภัยของฐาน (ผู้ใช้แก้ metadata ของตัวเองผ่าน API ได้) · บัญชีที่สร้างก่อนแก้นี้ไม่มีธง
+  · **สร้างบัญชีให้ไซต์อื่น:** `grp.user_target(caller, node)` → `{site, plant}` (โหนดต้องอยู่ใต้โรงงาน · ผู้เรียกต้อง `live_can_admin` ไซต์นั้น · service_role เท่านั้น)
+    edge `create-user`: **เฉพาะ `GRP_MODE=1` + ส่ง `org_node_id`** → เรียก `grp_user_target` → ผิด = 403 · ไม่ส่ง = กติกาเดิม (โรงงานของผู้สร้าง) · 🔴 **ไม่ตั้ง `GRP_MODE` (Supabase) = ไม่อ่านช่องนี้เลย** (จำลองเทียบโค้ดเก่า = เหมือนเดิม)
+    จอ `AddUser` (หลัง `IS_GROUP` · ช่องอยู่ใน `src/pages/addUser/UserModal.jsx` หลัง main แยกไฟล์ 17/12): ช่อง "โรงงานของบัญชีนี้" โผล่เมื่อผู้สร้างดูแลไซต์ระดับโรงงานอื่นด้วย · เลือกไซต์อื่น = ไม่ส่งแผนก/ทีม/ไลน์ (admin ไซต์นั้นตั้งเอง) · ผู้สร้างยังต้องเป็น role admin (ด่านเดิมของ edge)
+  · ย้อน `20261220_grp_overview.rollback_main.sql` (คืน `compute` ของ 08b ตัวต่อตัว + ถอดตัวเช็ค super ของ edge · ทะเบียนคงไว้) · เทส PGlite บล็อก E6 (ชุดกรุ๊ปผ่าน 489 ข้อ)
+  · ✅ 21/12 PR 51 merge แล้ว + ไฟล์อยู่ใน Job 8 (ตรึง commit + sha256) · โหนดชั้นบนของบริษัทอื่นรอชื่อ/รหัสจริงจาก user (ห้ามเดา)
+- **E7 ผังชั้นบนทุกบริษัทในเครือ (17/12 · แก้ 17/12 รวมชั้นบริษัทกับโรงงาน · `20261221a` Main เท่านั้น · ✅ อยู่ใน Job 8 แล้ว 21/12 · รอรันบน INET):**
+  > user 17/12: *"ในrepoจะมี comcodeแล้วนะ"* + *"รหัสพนักงานกับชื่อพนักงาน ไว้ให้เค้าไปใส่เองหลังเราสร้างuser admin plant ให้เค้าไปใช้"*
+  > user 17/12: *"ชั้นบริษัทกับชั้นโรงงานเอาไห้อยู่ชั้นเดียวเลย อย่าง TSAT ไม่มี มีเป็น TSAT1 3 4 แยก3บริษัท"* + เลือก *"รวมใน PR 51"*
+  · ลง **โหนดผังเท่านั้น** (ไม่ลงพนักงาน/บัญชี/ส่วนงาน — admin โรงงานลงเอง) · SPG 8 · โรงงาน 18 (อยู่ใต้ SPG ตรง = ชั้นเดียวกับบริษัท) · บริษัทที่ยังไม่มีโรงงาน 15
+  · ผัง: TSG → SPG → โรงงาน (เช่น AMF → TSAT-P1 · TSAT-P3 · TSAT-P4 · TSLA …) · บริษัทที่มีโรงงาน 11 แห่ง **ไม่มีโหนดบริษัทคั่น** · ชื่อบริษัทของรหัสอยู่ที่ `cost_centers.company`
+  · แหล่ง: SPG/บริษัท = seed ของ `supabase/migrations/20261125_companies_registry_main.sql` · โรงงาน = คู่ company|plant ใน `20261103_cost_centers_sap_2027_main.sql`
+  · ชื่อบริษัท = ชื่อย่อ (ทะเบียนยังไม่มีชื่อเต็ม) · code บริษัท = SAP 4 หลัก (บริษัท SAP B1 = รหัส B1 3 หลัก) · โรงงาน = plant_code ตามไฟล์ (TSAP 2900)
+  · โหนดเดิม: TSG · AMF · TSAT-P4 ไม่ลบ ไม่เปลี่ยน id/ชื่อ · TSAT-P4 ย้ายพ่อจากบริษัท TSAT ไปใต้ AMF · โหนดบริษัท TSAT 2100 = ปิด (`is_active=false` ไม่ลบ)
+    🔴 ถ้าโหนดบริษัทเดิมยังมีลูกอื่นหรือแถวไหนชี้อยู่ (FK ทุกตาราง รวม `grp.site_admins`) = หยุดทั้งก้อน ไม่แตะอะไร · เช็ค Supabase แบบอ่านอย่างเดียว 17/12: TSAT มีลูกแค่ TSAT-P4 · ไม่มีแถวชี้
+    การย้าย/ปิดจดใน `grp.org_flatten_log` (client อ่าน/เขียนไม่ได้) · id ใหม่ `a0000000-0000-4000-8<1|2|3>00-<code>` (1 SPG · 2 บริษัท · 3 โรงงาน)
+  · 🔴 **บริษัทที่ไฟล์บัญชีไม่มีโรงงาน 15 แห่ง** (TSA TSESA ITSA TSSA TSISVN TSISIN ITSP ITSPP1 ITSPP2 TSVN TSAI TSVT FOTS CTSO CAC) = มีแค่โหนดบริษัท ⇒ สร้างบัญชีให้ยังไม่ได้จนกว่าจะเพิ่มโรงงาน · SPG 9000 ไม่มีบริษัท = ไม่ลง
+  · สคริปต์ล้าง `10_blank_plant.sql` โหมดกรุ๊ปเก็บโหนดชุดนี้ไว้ (เก็บตามชนิดโหนด · ซ้อม PG16 ก่อนรวมชั้น: 93 → ชั้นบน 53)
+  · ย้อน `20261221_grp_org_upper_seed.rollback_main.sql` (คืน TSAT-P4 ใต้ TSAT + เปิด TSAT ตาม `org_flatten_log` แล้วลบเฉพาะ id ชุดนี้ · มีแถว/ลูกชี้อยู่ = ปฏิเสธทั้งก้อน ไม่คืนครึ่งทาง) · 🔴 ยังมี Cost Center ของ E8 = ปฏิเสธ (ย้อน E8 ก่อน) · เทส PGlite บล็อก E7
+- **E8 Cost Center ใต้โรงงาน (17/12 · `20261222a` Main เท่านั้น · ✅ อยู่ใน Job 8 แล้ว 21/12 · รอรันบน INET):**
+  > user 17/12: *"ไม่ใช่14นี้สิ หา ที่เป็น com code cost center ตามผังองกรค์"* → เลือก *"เพิ่ม cost center ใต้โรงงาน"*
+  · ลง **ทะเบียน `cost_centers`** 707 รหัส · 12 บริษัท · 18 โรงงาน ก๊อปตรงตัวจาก `20261103_cost_centers_sap_2027_main.sql` (เทส PGlite เทียบทุกบรรทัด) · กติกาชุดเดียวกับ 20261103
+  · "ใต้โรงงาน" = `plant_code` ตรงกับโหนดโรงงานของ E7 (TSAP รหัส 2910… อยู่ใต้โรงงาน 2900 · ห้ามแกะจากรหัส) · ไม่มีโหนดโรงงานครบ = ปฏิเสธทั้งก้อน
+  · 🔴 **ไม่สร้างโหนดส่วน/แผนก/ไลน์** — รหัสบอกลำดับชั้นไม่ได้ (`ccScope.js` กับดัก ①) ⇒ admin โรงงานสร้างผังเองแล้วเลือกรหัสจากทะเบียน
+  · รันหลัง E7 · ล้างข้อมูลทีหลังได้ (21/12: `10_blank_plant.sql` โหมดกรุ๊ปเก็บ `cost_centers` ไว้แล้ว) · รหัสที่มีอยู่แล้วไม่ทับ · จดรหัสที่ลงเองใน `grp.cost_center_seed`
+  · TSAT-P4 ได้ 29 รหัสตามไฟล์บัญชี (บน Supabase มี 68 — ส่วนต่างเป็นรหัสหน้างานของ P4 ที่ไม่อยู่ในไฟล์บัญชี)
+  · ข้อจำกัด: ทะเบียนเป็นตารางกลางทั้งกรุ๊ป ⇒ ช่องเลือก Cost Center ยังโชว์ทุกโรงงาน (ไม่ได้กรองตามโรงงานของผู้ใช้)
+  · ย้อน `20261222_grp_cost_centers_seed.rollback_main.sql` (ลบเฉพาะรหัสใน `grp.cost_center_seed` · มีแถวใช้รหัสอยู่ = ปฏิเสธทั้งก้อน — ตรวจทุกคอลัมน์ชื่อ `*cost_center*` และ `scope_value`) · เทส PGlite บล็อก E8 (ชุดกรุ๊ป 470 ข้อ)
 - 📄 **เอกสารออกแบบเต็ม → `docs/GROUP-ADMIN-DESIGN.md`** (ลำดับ E1 ผู้ดูแล → E2 สิทธิ์ · E3 โมดูล · E4 ค่าตั้ง · E5 ฟอร์ม/โลโก้)
 - user: *"เวอร์ชัน INET ต้อง flexible · config ด้วย super user, admin ของบริษัทนั้นได้เยอะกว่าเวอร์ชันปัจจุบัน"*
 - 🔴 user 11/12: *"บริษัทกับโรงงานไม่เหนือกัน มันเท่ากัน"* ⇒ **2 ชั้น: super user (ทั้งกรุ๊ป · แม่แบบ) → admin ไซต์** ·

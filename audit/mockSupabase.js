@@ -272,6 +272,10 @@ const AM_TARGET = {
 const AM_INSP = { 2: 'fail', 5: 'pending', 8: 'pending', 12: 'pending', 13: 'pending', 14: 'pending' }
 
 const TABLE_ROWS = {
+  /* ↕️ 17/12 สกิล + หัวข้อการพิจารณา — เดิม category ของ ROW ไม่ตรงหมวดจริง ⇒ แท็บ "กำหนดสกิล" ว่างทั้งแท็บ
+     (ปุ่ม 📝 → SkillSubItemsModal ที่มี <ReorderButtons> ไม่เคยถูกเปิดใน harness) · หัวข้อทั้งหมดผูก SK4 ⇒ เปิดแล้วมีหลายแถว · ห้ามถอด */
+  skill_definitions: (r, i) => ({ ...r, name: `SK${i}`, category: ['hard_skill', 'machine_skill', 'product_skill', 'soft_skill'][i % 4], color: ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7'][i % 4], sort_order: i, scope_division: null, scope_section: null }),
+  skill_sub_items: (r, i) => ({ ...r, skill_name: 'SK4', seq: i, label: `หัวข้อการพิจารณาที่ ${i}`, wi_ref: i % 3 ? null : `WI-PD-0${i}` }),
   /* 🎯 Lean Tools (10/12 · ห้ามถอด) — `data` jsonb ของงานศึกษา ต้องมีแถวจับเวลาจริง ไม่งั้นทุกส่วน (Line Balance/
      Yamazumi/เจาะ Process/Standard Work/สรุป) เดินแต่สาขา "ยังไม่มีข้อมูล" · ใช้ชุดจริงจาก LEANTOOLS.xlsm (fixture เทส)
      · แถว NULLISH ให้ `data` = null (= งานเก่า/ว่าง ต้องไม่พัง) */
@@ -1218,6 +1222,16 @@ const TABLE_FIXED = {
   ],
   /* 🧩 ลำดับแผ่นที่คนจัด (09/10) — PD1 เอา OEE ขึ้นก่อน %RM · คีย์ 'gone' = แผ่นที่ไม่มีแล้ว ต้องถูกข้ามไม่พัง (ห้ามถอด) */
   /* 💸 ค่าแรงมาตรฐาน OT (26/11) + ปฏิทิน + ใบจอง OT วันหยุด — แกน C ก้อนที่ 3 · ห้ามถอด (ไม่มี = สาขา "ยังไม่ตั้งค่าแรง" เดินตลอด) */
+  /* ↕️ 17/12 เส้นทางผลิต 4 ขั้นของพาร์ท 10101001 — ให้ปุ่มเลื่อนลำดับ (<ReorderButtons> · UI §6.62) มีแถวกลางที่กดได้จริง
+     (ROWS เดิมได้พาร์ทละ 1 ขั้น ⇒ ↑↓ ปิดทั้งคู่ ตรวจไม่ได้) · ห้ามถอด */
+  /* ↕️ 17/12 ใบ WI ร่าง 3 ขั้น — ให้ปุ่มเลื่อนขั้นตอน (<ReorderButtons> ใน StepEditor) ถูกวาด
+     (ใบเดิมใน ROWS สถานะ open = อ่านอย่างเดียว ⇒ ไม่มีปุ่มให้ตรวจ) · ห้ามถอด */
+  wi_documents: [{ id: 'wi-ro-1', title: 'WI ทดสอบเลื่อนลำดับ', doc_no: null, rev: 0, section: 'PD1', status: 'draft', created_by: 'x',
+    created_at: '2026-12-10T03:00:00Z', updated_at: '2026-12-10T03:00:00Z', approvals: [], reject_reason: null,
+    steps: ['เปิดหน้ารายงาน', 'เลือกไลน์และกะ', 'กดบันทึก'].map((head, i) => ({ key: `st-${i + 1}`, head, minutes: 0.5, image: null, marks: [] })) }],
+  part_routings: ['ตัด (Blanking)', 'ขึ้นรูป (Forming)', 'เจาะ (Piercing)', 'ตรวจ (Inspection)'].map((step_name, i) => ({
+    id: `rt-${i + 1}`, mat_no: '10101001', seq: i + 1, step_name, line_name: ['PD3-01', 'PD3-02', 'PD3-02', 'QA'][i], vendor_name: null,
+    ct_sec: [12, 18, 15, null][i], setup_sec: null, lot_size: null, operators: [1, 2, 1, 1][i], wip_label: null, wip_qty: null, is_active: true })),
   obeya_cost_settings: [{ id: 'default', ot_wage_per_hour: 50, updated_by_name: 'ทดสอบ ระบบ' }],
   /* 27/11: อัตราค่าแรง/ชม. ต่อ cost center — ให้แผ่น C ของ Obeya มี "ค่าเสียโอกาส" (เครื่องหยุด × rate) ให้เห็นในรูป (CC ของไลน์ mock = 21406xxxxx) */
   cost_center_rates: Array.from({ length: 12 }, (_, i) => ({ id: `ccr-${i}`, cost_center: `21406${String(i).padStart(5, '0')}`, effective_from: '2026-01-01', dl_rate: 120, dp_rate: 80, idp_rate: 40, oh_rate: 60 })),
@@ -1418,6 +1432,11 @@ const TABLE_FIXED = {
      ② พาร์ท **ไม่มีใบของตัวเองเลย** แต่มีลูก        → 30047020 (ลูก 50027099 อยู่ในใบ id-1)
    ทั้ง 2 ตัวไม่แตะทรง "ซ้ำ 2 ใบ" ของ 10101002 (ไม่มีใบของตัวเอง/ใบว่าง = ไม่เข้าเงื่อนไขคู่) */
 const TABLE_EXTRA = {
+  /* ↕️ 17/12 จอ TV 1 บัญชี (role display) + แผนวนหน้า 3 หน้า — ให้ /display-rotation มีรายการให้เลือก
+     (เดิมไม่มีบัญชี role display ⇒ หน้าว่าง · ปุ่มเลื่อนลำดับ/เอาออกของแถวหน้าไม่เคยถูกวาด) · ห้ามถอด */
+  profiles: [{ id: 'disp-ro-1', full_name: 'จอ TV ทดสอบ', role: 'display', section: 'PD1', sections: ['PD1'] }],
+  display_rotations: [{ user_id: 'disp-ro-1', enabled: true, default_sec: 20, pause_sec: 120, reload_min: 0, note: '', updated_at: null, updated_by_name: null,
+    items: [{ path: '/daily-report', sec: 20 }, { path: '/oee', sec: 20 }, { path: '/andon', sec: 20 }] }],
   /* 🔒 09/12 — คีย์สิทธิ์ `machines:kind_machine` (เพิ่ม/แก้ชนิด "เครื่องจักร" + ทะเบียนประเภท)
      🔴 **ต้องมีในม็อก ไม่งั้นสวีปไม่เคยแตะสถานะ "ถูกล็อก" เลย** — ด่านฝั่งจออ่าน
         `isActionSeeded('machines','kind_machine')` · ไม่มีแถว = ถอยไปสิทธิ์เดิม (deploy-safe)
@@ -1543,7 +1562,20 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
               { id: 'a7', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, title: 'OEE ตามวัน แยกกะ (พื้นที่)', src: 'session', dim: 'time', dim2: 'shift', measure: 'oee', chart: 'area' },
               { id: 'a8', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, title: 'ยอดผลิต ไลน์ × กะ (ตารางไขว้)', src: 'session', dim: 'line', dim2: 'shift', measure: 'produced', chart: 'table' },
               { id: 'a9', type: 'oee_line', def: '', field: '', w: 2, title: '', sec: '', line: '', lines: [] },
-              { id: 'a10', type: 'trend', def: '', field: '', w: 1, title: 'ใบงาน (ไม่ขึ้นกับตัวกรองหน้า)' }] }],
+              { id: 'a10', type: 'trend', def: '', field: '', w: 1, title: 'ใบงาน (ไม่ขึ้นกับตัวกรองหน้า)' }] },
+          /* 🧱 17/12 เฟส B — `?dash=wdb-7` 2 หน้า · ค่าตั้งต้น + ชุดตัวกรอง · ธีมฟ้า · การ์ดข้อความ/รูป · กว้าง/สูงอิสระ · จัดมือถือ · แชร์รายคน (u-a) */
+          { id: 'wdb-7', name: 'เฟส B Power BI (ตัวอย่าง)', description: 'หลายหน้า · ค่าตั้งต้น · ธีม · ข้อความ/รูป', share_roles: [], share_sections: [], share_users: ['u-a'], created_by: 'x', created_by_name: 'ผู้ทดสอบ', updated_at: iso(0),
+            settings: { pages: [{ id: 'pg-main', name: 'ภาพรวม' }, { id: 'pg-line', name: 'รายไลน์' }],
+              defaults: { scale: 'day', last: '14' },
+              bookmarks: [{ id: 'bm-1', name: 'PD3 กะเช้า', params: { section: 'PD3', shift: 'day' } }, { id: 'bm-2', name: 'ย้อนหลัง 7 วัน', params: { last: '7' } }],
+              theme: 'blue', mobile: { order: ['b3', 'b1', 'b2'], hidden: ['b4'] } },
+            cards: [{ id: 'b1', type: 'image', def: '', field: '', w: 1, cw: 3, h: 160, page: 'pg-main', title: '', src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAoCAIAAACO8WhuAAAAaElEQVR42u3ZoQ0AIAxFQSZhTkZkFwwGzwBNSCqBS5786lQDZcylQwUBIECAAAECBAhQqLYeS40v2gMCBAgQIEB/AT0Jkd0DAgQIECBAgL4EcigCAgQIECBAgLwH+RcTIECAAAEC9F4b19wWKvGccmYAAAAASUVORK5CYII=', fit: 'contain', caption: 'โลโก้ตัวอย่าง' },
+              { id: 'b2', type: 'text', def: '', field: '', w: 2, cw: 9, page: 'pg-main', title: 'รายงานประจำวัน Stamping', text: 'ตัวเลขนับตามช่วงที่เลือกด้านบน\nกดแท่งเพื่อกรองการ์ดอื่น', size: 'l', align: 'left' },
+              { id: 'b3', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 1, cw: 4, h: 360, page: 'pg-main', title: 'OEE รวม', src: 'session', dim: 'none', measure: 'oee', chart: 'gauge', target: 85, better: 'high' },
+              { id: 'b4', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, cw: 8, h: 360, page: 'pg-main', title: 'ยอดผลิตตามวัน ซ้อนตามไลน์', src: 'session', dim: 'time', dim2: 'line', measure: 'produced', chart: 'bar', stack: 'stack' },
+              { id: 'b5', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 3, cw: 12, page: 'pg-line', title: 'OEE ตามไลน์', src: 'session', dim: 'line', measure: 'oee', chart: 'bar', target: 80, better: 'high', labels: true },
+              { id: 'b6', type: 'oee_line', def: '', field: '', w: 2, cw: 6, page: 'pg-line', title: '', sec: '', line: '', lines: [] },
+              { id: 'b7', type: 'custom', def: '', field: '', sec: '', line: '', lines: [], shift: '', topN: 10, w: 2, cw: 6, page: 'pg-line', title: 'นาทีหยุดตามส่วนงาน', src: 'downtime', dim: 'section', measure: 'dt_min', chart: 'pie' }] }],
         sensor_readings: (() => {
           const t0 = Math.floor(Date.now() / 6e4) * 6e4, out = []
           for (let m = 0; m < 240; m++) {

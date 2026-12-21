@@ -97,13 +97,24 @@ export function buildMachineKeyMap(machines = []) {
 
 /**
  * ข้อความที่พิมพ์มา → เลขเครื่องตามทะเบียน (ถ้าเป็นแค่เรื่องรูปแบบ)
+ *
+ * 🏷️ ป้ายตัวเลือก "เลข · ชื่อเครื่อง" ที่หลุดมาเป็นข้อความพิมพ์เอง (2026-12-20)
+ *    ช่องเครื่องใน downtime โชว์ตัวเลือกเป็น `LS-08 · Trulaser Cell 8030` — แก้ข้อความหลังเลือก
+ *    (พิมพ์ติด "ต"/"๐") = ทั้งป้ายถูกเก็บลง `machine_no` (เจอ 17 แถวใน downtime_logs/mtn_orders)
+ *    ⇒ ส่วนหน้า ` · ` ตัวแรกตรงทะเบียน (ตามกฎรูปแบบเดิม) = คืนเลขนั้น · ` · ` คือตัวคั่นป้ายของเราเอง
+ *    ทะเบียนไม่มีเลขเครื่องที่มี `·` (เช็ค 20/12 · 772 ตัว) จึงไม่ใช่การเดาตัวตน
+ *    🔴 ส่วนหน้าไม่ตรงทะเบียน = null เหมือนเดิม ห้ามตัดทิ้งแล้วเก็บ
  * @returns {string|null} null = ไม่ใช่เครื่องในทะเบียน (ปล่อยค่าเดิมไว้ ห้ามดัด)
  */
+export const MACHINE_LABEL_SEP = ' · ';
 export function snapMachineNo(text, keyMap) {
   const t = String(text ?? '').trim();
   if (!t || !(keyMap instanceof Map)) return null;
   const hit = keyMap.get(machineKey(t));
-  return hit && hit !== t ? hit : null;
+  if (hit) return hit !== t ? hit : null;
+  const cut = t.indexOf(MACHINE_LABEL_SEP);
+  if (cut <= 0) return null;
+  return keyMap.get(machineKey(t.slice(0, cut))) || null;
 }
 
 /**

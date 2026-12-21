@@ -32,6 +32,12 @@ import { computeSPC, mean } from '../../utils/spcCalc';   // สูตร SPC �
 import { getWorkDate, getCurrentShift } from '../../utils/workDate';
 import { Field, KpiCard, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
 import Icon from '../../components/Icon';
+import { useFieldCheck } from '../../components/Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) */
+const CHAR_RULES = { part_no: { required: true }, characteristic: { required: true } };
+const charCross = (f) => (f.usl !== '' && f.lsl !== '' && Number(f.usl) <= Number(f.lsl)
+  ? { usl: { level: 'error', msg: trI18n("USL ต้องมากกว่า LSL") } } : {});
 
 /* ── SPC — สูตรย้ายไป src/utils/spcCalc.js (26/11 · ใช้ร่วมกับ SPC อุปกรณ์ AM/PM · ห้ามก๊อปสูตรกลับมา) ── */
 
@@ -65,6 +71,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
   const [rows, setRows] = useState([]);          // measurements ของ characteristic ที่เลือก
   const [limitN, setLimitN] = useState(25);      // จำนวน subgroup ล่าสุดที่ใช้คำนวณ
   const [charModal, setCharModal] = useState(null); // null | { ...form }
+  const charFc = useFieldCheck(charModal, CHAR_RULES, charCross);
   const [readings, setReadings] = useState([]);  // ค่าที่กำลังกรอก
   const measBusyRef = useRef(false);              // กันแตะบันทึกเบิ้ล = subgroup ซ้ำ ⇒ Cp/Cpk เพี้ยน (audit handheld 2026-10-20)
   const [loading, setLoading] = useState(false);
@@ -235,11 +242,10 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
 
   const saveChar = async () => {
     const f = charModal;
-    if (!f.part_no.trim() || !f.characteristic.trim()) { toast.error(trI18n("กรอก Part No. และชื่อจุดควบคุม")); return; }
+    if (!charFc.attempt()) return;
     /* 🔐 ด่านซ้ำตอนเขียนจริง — ไลน์ปลายทางมาจากฟอร์ม (เปลี่ยนได้) */
     const wc = canWriteLine(wctx, f.line_name, lineObjs);
     if (!wc.ok) { toast.info(writeBlockText(wc, { what: trI18n("จุดควบคุมของไลน์นี้") })); return; }
-    if (f.usl !== '' && f.lsl !== '' && Number(f.usl) <= Number(f.lsl)) { toast.error(trI18n("USL ต้องมากกว่า LSL")); return; }
     const payload = {
       part_no: f.part_no.trim(), part_name: f.part_name.trim() || null, line_name: f.line_name || null,
       characteristic: f.characteristic.trim(), unit: f.unit.trim() || null,
@@ -657,12 +663,12 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
         <Modal title={charModal.id ? trI18n('แก้ไขจุดควบคุม') : trI18n('เพิ่มจุดควบคุม SPC')} onClose={() => setCharModal(null)}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {/* part_no = คีย์จัดกลุ่มลิสต์ SPC — อ่านจากทะเบียนพาร์ท (<PartSelect>) แทนพิมพ์เอง (2026-09-07) */}
-            <Field label="Part No. *">
+            <Field label="Part No." fc={charFc} name="part_no">
               <PartSelect value={charModal.part_no} options={partOpts} history={partHist}
                 onChange={({ part_no, part_name }) => setCharModal(f => ({ ...f, part_no, ...(part_name != null ? { part_name } : {}) }))} />
             </Field>
             <Field label="Part Name"><input style={inputSt} value={charModal.part_name} onChange={e => setCharModal(f => ({ ...f, part_name: e.target.value }))} /></Field>
-            <Field label={trI18n('จุดควบคุม / Characteristic *')} span><input style={inputSt} placeholder={trI18n('เช่น ความกว้างร่อง A หลังตัด')} value={charModal.characteristic} onChange={e => setCharModal(f => ({ ...f, characteristic: e.target.value }))} /></Field>
+            <Field label={trI18n('จุดควบคุม / Characteristic')} fc={charFc} name="characteristic" span><input style={inputSt} placeholder={trI18n('เช่น ความกว้างร่อง A หลังตัด')} value={charModal.characteristic} onChange={e => setCharModal(f => ({ ...f, characteristic: e.target.value }))} /></Field>
             <Field label={trI18n('ไลน์ผลิต')}>
               {/* dropdown ไลน์ = <LineSelect> เท่านั้น (ปลดระวาง/scope/ลำดับชั้นเหมือนทุกหน้า · 2026-09-07) */}
               <LineSelect lines={lineObjs} value={charModal.line_name || ''} placeholder={trI18n('— ไม่ระบุ —')} style={inputSt}
@@ -671,7 +677,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
             <Field label={trI18n('หน่วย')}><input style={inputSt} value={charModal.unit} onChange={e => setCharModal(f => ({ ...f, unit: e.target.value }))} /></Field>
             <Field label="LSL"><input style={inputSt} type="number" step="any" value={charModal.lsl} onChange={e => setCharModal(f => ({ ...f, lsl: e.target.value }))} /></Field>
             <Field label="Nominal"><input style={inputSt} type="number" step="any" value={charModal.nominal} onChange={e => setCharModal(f => ({ ...f, nominal: e.target.value }))} /></Field>
-            <Field label="USL"><input style={inputSt} type="number" step="any" value={charModal.usl} onChange={e => setCharModal(f => ({ ...f, usl: e.target.value }))} /></Field>
+            <Field label="USL" fc={charFc} name="usl"><input style={inputSt} type="number" step="any" value={charModal.usl} onChange={e => setCharModal(f => ({ ...f, usl: e.target.value }))} /></Field>
             <Field label={trI18n('ขนาด subgroup (n)')}>
               <select style={inputSt} value={charModal.subgroup_size} onChange={e => setCharModal(f => ({ ...f, subgroup_size: e.target.value }))}>
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n} value={n}>{n}{n === 1 ? ' (I-MR)' : ''}</option>)}

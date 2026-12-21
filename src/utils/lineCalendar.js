@@ -11,7 +11,6 @@
 import { isWorkingDayFrom } from './workingDay.js';
 import { fetchAllPages } from './fetchByIds.js';
 
-export const LINE_DAY_TYPES = { off: 'หยุด (ไลน์นี้)', working: 'ทำงาน (ไลน์นี้)' };
 
 /** ดัชนีแถว line_calendar → Map(`${line_id}|${work_date}` → แถว) */
 export function indexLineCalendar(rows = []) {

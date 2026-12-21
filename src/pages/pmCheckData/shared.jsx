@@ -30,12 +30,6 @@ export function fmt(v, digits = 3) {
 export function formatDate(iso) {
   return new Date(iso).toLocaleString(dateLocale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
-export function computeAvg(v1, v2, v3) {
-  if (v1 === '' || v2 === '' || v3 === '' || v1 == null || v2 == null || v3 == null) return null
-  const a = Number(v1), b = Number(v2), c = Number(v3)
-  if (isNaN(a) || isNaN(b) || isNaN(c)) return null
-  return (a + b + c) / 3
-}
 
 export const S = {
   /* ⚠️ ห้ามใส่ `overflow` ให้ `main`/`body` (2026-09-02 · user ทัก "ยิ่งหัวข้อเยอะ ข้อหลังๆ มองไม่เห็นรูป")

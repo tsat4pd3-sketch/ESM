@@ -25,6 +25,7 @@ import { tr } from '../utils/i18n';
 import { printOrgChart } from '../lib/orgChartPrint';
 import Icon from './Icon';   // 🖨️ ใบผังองค์กร FM-HRM-I-001
 import BusyButton from './BusyButton';
+import Switch from './Switch';
 
 /** ชั้นในผัง ↔ "เลเวล" ที่โรงงานใช้ (= หลักที่ 5 ของรหัส CC · ดู utils/roleMeta.js ORG_LEVELS)
  *  🔴 ป้ายอ่านอย่างเดียว — ระบบไม่เคยตัดสินชั้นจากตัวเลข */
@@ -290,10 +291,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
         <button type="button" className="tbtn" onClick={() => doPrint({ mode: 'overall' })} disabled={printing}
           title={tr('ออกใบแผนผังองค์กรทั้งโรงงาน (ฝ่าย → ส่วน → แผนก) ตามฟอร์ม FM-HRM-I-001')}
           style={{ fontSize: 12, padding: '3px 10px' }}>{tr('ผังใหญ่ (ทั้งโรงงาน)')}</button>
-        <label style={{ fontSize: 12, color: 'var(--text2)', display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
-          <input type="checkbox" checked={showOff} onChange={e => setShowOff(e.target.checked)} style={{ margin: 0 }} />
-          {tr('โชว์ที่ปิดใช้งาน (')}{offCount})
-        </label>
+        <Switch checked={showOff} onChange={setShowOff}>{tr('โชว์ที่ปิดใช้งาน (')}{offCount})</Switch>
         <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto', lineHeight: 1.5 }}>
           {tr("ลำดับชั้นมาจากผัง (หน่วยแม่) ไม่ใช่ตัวเลขรหัส · เทา = ตกทอดจากหน่วยแม่")}
         </span>

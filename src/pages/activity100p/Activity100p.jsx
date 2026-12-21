@@ -6,25 +6,18 @@
    · Dashboard = Dashboard100p (สรุป 100P & CR · รายโปรเจค) · สูตร/ตัวแกะไฟล์ = p100.js
    · ข้อมูล: act01_project · act01_saving · act01_month (CR PUR) · ยอดขาย/เป้า = KPI (kpi_base_inputs · kpi_definitions) (MAIN · migration 20261206_act01_100p_main.sql) · เขียน = act_100p:manage
    · กลยุทธ์/แผนงาน/ทีม ใช้สิทธิ์ act_5s:manage ตาม RLS ของ act_strategy/act_task/act_team (เหมือนหน้ากิจกรรมอื่น) */
-import { useCallback, useContext, useMemo, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import useActivityPage from '../../utils/useActivityPage';
+import { useMemo, useState } from 'react';
 import Page from '../../components/Page';
 import PageHeader from '../../components/PageHeader';
 import { StrategyBook } from '../../components/StrategyBook';
 import { toast } from '../../components/Toast';
-import { UserContext } from '../../App';
 import { supabase } from '../../supabaseClient';
-import useTabParam from '../../utils/useTabParam';
-import useStrategySetting from '../../utils/useStrategySetting';
-import usePlanSetting from '../../utils/usePlanSetting';
-import useTeamSetting from '../../utils/useTeamSetting';
-import { useNavSubItems } from '../../utils/navSubItems';
 import { ACTIVITY_TABS } from '../../utils/activityPages';
 import { canSeeded } from '../../utils/permissions';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
-import useLang from '../../utils/useLang';
 import { FormModal, Table5s } from '../activity5s/setting';
 import { missingField, stamp } from '../activity5s/sections';
 import { ACT_CODE, DASH_SECTIONS, EDIT_SECTIONS, PERM, SETTING_SECTIONS } from './labels.js';
@@ -37,47 +30,14 @@ import Dashboard100p from './Dashboard100p';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
 
-const THIS_YEAR = new Date().getFullYear();
 const TITLE = '100P & CR';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
-const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const SECTIONS = sectionsFor();
-const SHARED = new Set(['strategy', 'plan', 'team']);
 
 export default function Activity100p() {
-  const { tr } = useLang();
-  const { pathname } = useLocation();
-  const { role } = useContext(UserContext);
+  const { tr, role, tab, setTab, sec, year, yearPick, q, setQ, tick, reload, sharedSec, planSec, teamSec, st, plan, team } = useActivityPage(
+    { code: ACT_CODE, title: TITLE, setting: SETTING_SECTIONS, dashboard: DASH_SECTIONS, edit: EDIT_SECTIONS });
   const canEdit = canSeeded(PERM[0], PERM[1], role);
-  const canShared = canSeeded('act_5s', 'manage', role);
-  const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
-  const [sp] = useSearchParams();
-
-  const sections = useMemo(() => {
-    const list = tab === 'setting' ? SETTING_SECTIONS : tab === 'dashboard' ? DASH_SECTIONS : EDIT_SECTIONS;
-    return list.map(s => ({ key: s.key, label: tr(s.label) }));
-  }, [tab, tr]);
-  useNavSubItems(pathname, tab, 'sec', sections, { all: false });
-  const sec = sections.find(s => s.key === sp.get('sec'))?.key || sections[0]?.key || null;
-
-  const [year, setYear] = useState(THIS_YEAR);
-  const [q, setQ] = useState('');
-  const [tick, setTick] = useState(0);
-  const reload = useCallback(() => setTick(t => t + 1), []);
-  const yearPick = (
-    <select style={sel} value={year} onChange={e => setYear(Number(e.target.value))} aria-label={tr('ปี')}>
-      {[THIS_YEAR + 1, THIS_YEAR, THIS_YEAR - 1, THIS_YEAR - 2].map(y => <option key={y} value={y}>{yearDisplay(y)}</option>)}
-    </select>
-  );
-
-  /* ของกลาง: กลยุทธ์ · แผนงาน · ทีม */
-  const sharedSec = SHARED.has(sec) && tab !== 'edit';
-  const st = useStrategySetting(ACT_CODE, TITLE, canShared);
-  const planSec = sec === 'plan' && sharedSec;
-  const teamSec = sec === 'team' && sharedSec;
-  const plan = usePlanSetting({ dbTable: 'act_task', activity: ACT_CODE, year, yearPick, canEdit: canShared, tick, q, reload, active: planSec, view: tab === 'dashboard' ? 'gantt' : 'table' });
-  const team = useTeamSetting({ activity: ACT_CODE, year, yearPick, canEdit: canShared, tick, q: '', reload, active: teamSec,
-    view: tab === 'dashboard' ? 'chart' : 'table', committeeTitle: `${tr('คณะกรรมการ')} ${TITLE}` });
 
   /* ข้อมูล 100P ทั้งปี (Setting ตาราง · Edit Data · Dashboard ใช้ชุดเดียวกัน) */
   const needData = !sharedSec;

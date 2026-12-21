@@ -13,7 +13,8 @@ import { createClient } from '@supabase/supabase-js';
 import { computeSessionOee, sumDefectQty, QBIN_EMBED } from '../../src/utils/oee.js';
 
 const DR_URL = 'https://eyhclzkifitbhbljgoav.supabase.co';
-const DR_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5aGNsemtpZml0YmhibGpnb2F2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4ODExMDQsImV4cCI6MjA5MjQ1NzEwNH0.fHTA70fQ8yAvQuwAeM9HQ_UQjMdR3FUkxu_klvXs-h4';
+// 🔐 2026-12-17 หลังปิด anon บน DR ต้องรันพร้อม env DR_SERVICE_ROLE_KEY · ไม่ตั้ง = anon key เดิม
+const DR_KEY = process.env.DR_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5aGNsemtpZml0YmhibGpnb2F2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4ODExMDQsImV4cCI6MjA5MjQ1NzEwNH0.fHTA70fQ8yAvQuwAeM9HQ_UQjMdR3FUkxu_klvXs-h4';
 export const dr = createClient(DR_URL, DR_KEY);
 
 /* 🔴 ด่าน TZ — `computeSessionOee` ประกอบเวลาเปิด/ปิดกะจาก `workDate + HH:MM` ด้วย **เวลาเครื่อง**

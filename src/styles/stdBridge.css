@@ -1,0 +1,186 @@
+/* ══ 📐 UI STD ขั้น 1 — ชั้นแปลงสี ESM → ค่าสีของ C:\Work\ui-standard\tokens.css (2026-12-20) ══
+   ทำไมเป็นไฟล์แยก: ทั้งแอปอ่านสีผ่านชื่อตัวแปรเดิมของ ESM (`--bg` `--card` `--accent` `--red` …)
+     ⇒ เปลี่ยน "ค่า" ที่นี่ที่เดียว ทุกหน้าเปลี่ยนตามโดยไม่ต้องแตะทีละหน้า · ชื่อตัวแปรไม่เปลี่ยน
+   ลำดับ: import ต่อจาก `index.css` (main.jsx · audit/main.jsx) ⇒ ค่าที่นี่ชนะค่าเดิม
+   ถอดออก = ลบบรรทัด import ⇒ กลับเป็นสีเดิมเป๊ะ (rollback 1 บรรทัด)
+   ที่มาของค่า (ห้ามคิดสีเอง — แก้ที่ STD แล้วตามมาแก้ที่นี่):
+     ธีมมืด  = STD `[data-theme='dark']`  (c-bg/c-panel/c-panel-2/c-line · mint-400 · amber-400 · red-400 · blue-400)
+     ธีมสว่าง = STD `[data-theme='light']` (ESM ตรงอยู่แล้วเกือบหมด · ปรับหัวตาราง/แถวเลือก/เส้นตาราง/สีสถานะ)
+     HMI     = STD `[data-theme='hmi']`   (พื้น/การ์ด/teal ตรงอยู่แล้ว · ปรับสีสถานะ/ตัวหนังสือ/เส้น)
+   🔴 ด่าน `src/utils/__tests__/stdBridge.test.mjs` = เกณฑ์เดียวกับ index.css (คอนทราสต์ตัวหนังสือรอง ≥ 4.5 ·
+      คู่ไล่เฉด top/bot ΔL ≤ 5%) · ห้าม color-mix()/CSS nesting (จอ TV Chromium 94)
+   ══════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ─── ธีมมืด (ค่าตั้งต้นของ ESM) ─── */
+:root:not([data-theme="light"]):not([data-theme="hmi"]) {
+  --bg:       #0f1210;
+  --bg2:      #171b18;
+  --bg3:      #1c211d;
+  --card:     #171b18;
+  --border:   #2b322d;
+  --border2:  #3c453e;
+
+  --accent:      #3ecf8e;
+  --accent-dim:  rgba(62, 207, 142, 0.12);
+  --accent-glow: rgba(62, 207, 142, 0.35);
+  --accent-ink:  #062b1a;
+  --accent2:     #f5a524;
+  --accent2-dim: rgba(245, 165, 36, 0.10);
+
+  --green: #3ecf8e;
+  --amber: #f5a524;
+  --red:   #f06565;
+  --blue:  #5ea6ff;
+  --green-dim: rgba(62, 207, 142, 0.12);  --green-line: rgba(62, 207, 142, 0.40);
+  --amber-dim: rgba(245, 165, 36, 0.12);  --amber-line: rgba(245, 165, 36, 0.40);
+  --red-dim:   rgba(240, 101, 101, 0.12); --red-line:   rgba(240, 101, 101, 0.40);
+  --blue-dim:  rgba(94, 166, 255, 0.12);  --blue-line:  rgba(94, 166, 255, 0.40);
+
+  --core-head: #1e3b2d;
+  --core-pick: #1c3429;
+  --core-grid: #464947;
+  --core-head-line: rgba(62, 207, 142, 0.32);
+
+  --text:   #ededed;
+  --text2:  #b4b4b4;
+  --muted:  #8f8f8f;
+  --muted2: #4a524c;
+
+  --rail-top:    #151916;  --rail-bot:    #0f1210;
+  --panel-top:   #1c211d;  --panel-bot:   #131714;
+  --avatar-from: #4ad598;  --avatar-to:   #3ecf8e;
+  --card-top:    #1c211d;  --card-bot:    #171b18;
+  --hero-top:    rgba(62,207,142,0.16);  --hero-bot: rgba(62,207,142,0.10);
+  --modal-top:   #232924;  --modal-bot:   #1c211d;
+  --accent-top:  #3ecf8e;  --accent-bot:  #36c283;
+  --bg2-top:     #1b201c;  --bg2-bot:     #171b18;
+  --bg3-top:     #212721;  --bg3-bot:     #1c211d;
+}
+
+/* ─── ธีมสว่าง ─── */
+[data-theme="light"] {
+  --bg3:      #eef2ef;
+  --border:   #e2e7e3;
+  --border2:  #c9d3cc;
+
+  --green: #1a5c38;
+  --amber: #b45309;
+  --red:   #c53030;
+  --blue:  #1758ab;
+  --amber-dim: rgba(180, 83, 9, 0.10);   --amber-line: rgba(180, 83, 9, 0.40);
+  --red-dim:   rgba(197, 48, 48, 0.10);  --red-line:   rgba(197, 48, 48, 0.40);
+  --blue-dim:  rgba(23, 88, 171, 0.10);  --blue-line:  rgba(23, 88, 171, 0.40);
+
+  --core-head: #d6e2db;
+  --core-pick: #dfe8e3;
+  --core-grid: #cccecd;
+
+  --text:   #17201a;
+  --text2:  #3d4a41;
+  --muted:  #5f6b63;
+
+  --bg3-top:     #f3f6f4;  --bg3-bot:     #eef2ef;
+}
+
+/* ─── Factory HMI ─── */
+[data-theme="hmi"] {
+  --border:   #243552;
+  --border2:  #364e75;
+
+  --green: #22c55e;
+  --amber: #f59e0b;
+  --red:   #f06565;
+  --blue:  #38bdf8;
+  --green-dim: rgba(34, 197, 94, 0.14);   --green-line: rgba(34, 197, 94, 0.48);
+  --amber-dim: rgba(245, 158, 11, 0.14);  --amber-line: rgba(245, 158, 11, 0.48);
+  --red-dim:   rgba(240, 101, 101, 0.14); --red-line:   rgba(240, 101, 101, 0.50);
+  --blue-dim:  rgba(56, 189, 248, 0.14);  --blue-line:  rgba(56, 189, 248, 0.48);
+
+  --core-head: #123641;
+  --core-pick: #11303c;
+  --core-grid: #3f4858;
+
+  --text:   #e2ecf7;
+  --text2:  #b5c6dc;
+  --muted:  #8b9db8;
+}
+
+/* ══ 📐 UI STD ขั้น 2 — ชั้นโครงสร้างสไตล์ Core ทั้ง 96 หน้า (2026-12-20) ═════════════════════
+   ครอบคลุมทุกตาราง · การ์ด · แถบเมนูซ้าย · แถบกรอง · Modal ในไฟล์เดียว (Chromium 94 TV-safe)
+   ห้ามใช้ color-mix() / :has() / @container / dvh / svh / CSS nesting
+   ══════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. การ์ดมาตรฐาน Core (rounded-xl · ขอบบางสะอาดบนพื้น #f3f5f3) ── */
+.card {
+  border-radius: 12px;
+  border-color: var(--border);
+  background: var(--card);
+}
+
+/* ── 2. ตารางมาตรฐาน Core ทั้งระบบ (หัวทึบ --core-head · เส้นคอลัมน์ --core-grid · hover --core-pick) ── */
+.card table,
+.table-sticky table {
+  border-collapse: collapse;
+}
+
+.card table thead th,
+.table-sticky table thead th {
+  background: var(--core-head);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 12px;
+  border-bottom: none;
+  box-shadow: inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line);
+}
+
+.card table thead th:last-child,
+.table-sticky table thead th:last-child {
+  box-shadow: inset 0 -1px 0 var(--core-head-line);
+}
+
+.card table tbody td,
+.table-sticky table tbody td {
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset -1px 0 0 var(--core-grid);
+  font-variant-numeric: tabular-nums;
+}
+
+.card table tbody td:last-child,
+.table-sticky table tbody td:last-child {
+  box-shadow: none;
+}
+
+.card table tbody tr:hover td,
+.table-sticky table tbody tr:hover td {
+  background: var(--core-pick);
+}
+
+.table-sticky {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ── 3. เมนูย่อยด้านซ้ายสไตล์ Core (เส้นเขียวซ้าย + พื้น --core-pick เมื่อเลือก) ── */
+.nav-link.active {
+  background: var(--core-pick);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* ── 4. แถบกรอง 1 แถว + รองรับมือถือ/แท็บเล็ต ── */
+.filter-bar {
+  border-radius: 10px;
+}
+
+/* ── 5. Modal มาตรฐาน 35rem + Bottom Sheet บนมือถือ ≤640px ── */
+.modal {
+  border-radius: 14px;
+  border: 1px solid var(--border2);
+}
+
+@media (max-width: 640px) {
+  .modal {
+    border-radius: 16px 16px 0 0;
+    max-width: 100vw;
+  }
+}

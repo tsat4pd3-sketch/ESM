@@ -9,6 +9,7 @@
    🔴 สถานะเครื่องหน้างานตัดสินที่ `machineUsability()` ที่เดียว (ของที่ช่างประกาศชนะการเดาจากใบซ่อม)
    🔴 ไม่รู้ = null (ห้าม 0) · ML ยังไม่เปิด — แท็บ ML บอกว่าขาดเงื่อนไขไหน ไม่ใช่โชว์คะแนนปลอม
    ⚠️ pure ทั้งไฟล์ · ฟังก์ชันที่ขึ้นกับ "วันนี้" รับ todayStr · เทส utils/__tests__/tpmTeams.test.mjs */
+import { median } from './median.js';
 import { buildEquipIndex, resolveEquip, normEquipKey } from './mtnMetrics.js';
 import { assetClassOfKind, guessAssetClass } from './qc7.js';
 import { workYmdOf } from './maintenanceLevels.js';
@@ -89,12 +90,6 @@ export function moStats(mos = [], machines = [], todayStr, days = MO_WINDOW_DAYS
 }
 
 /** มัธยฐาน (ตัด null) — ไม่มีค่า = null */
-export function median(vals = []) {
-  const v = vals.filter(x => x != null && Number.isFinite(x)).sort((a, b) => a - b);
-  if (!v.length) return null;
-  const m = Math.floor(v.length / 2);
-  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-}
 
 /**
  * อุปกรณ์ของทีม เรียง "ควรดูก่อน" = แย่ลง/เริ่มเสียใหม่ก่อน → นาทีเสี่ยง 30 วัน → จำนวนครั้งที่หยุด

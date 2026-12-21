@@ -8,6 +8,7 @@
      ไม่กรอก Rank เอง (แต่ override ได้พร้อมเหตุผล)
    - ตำแหน่งชั้นวาง (shelf) ใช้ "รหัสเดียวกันทั้งคลัง" — เลือกช่องจากผังคลัง mtn_rack_cells ผ่าน <SearchSelect> (2026-09-07)
      — เป็นกุญแจที่แผนผังคลัง (rack map) จะใช้จับคู่ในเฟสถัดไป */
+import { esc } from '../lib/printHelpers.js';
 import { ImportButton, ImportInfo, WrongFileNote } from './ImportKit';   // 📥 ปุ่ม/หัวนำเข้ามาตรฐาน (UI §6.44)
 import { importLabel, whichImport, isImportOf } from '../utils/importRegistry';
 import { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'react';
@@ -47,6 +48,12 @@ import { localDateStr } from '../utils/workDate'; // วันปฏิทิน
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import Field, { useFieldCheck } from './Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) */
+const NUM0 = { num: true, min: 0 };
+const PART_RULES = { name: { required: true }, stock_qty: NUM0, min_qty: NUM0, max_qty: NUM0, unit_price: NUM0, lead_time_days: NUM0 };
+const rankCross = (f) => (f.rank_override && !f.rank_note.trim() ? { rank_note: { level: 'error', msg: tr("กำหนด Rank เองต้องระบุเหตุผล") } } : {});
 
 // ต่อท้ายลิสต์คั่นด้วย , โดยไม่ซ้ำ (used_with ยังเก็บเป็น text — คอลัมน์ id ยังไม่มี)
 const appendCsv = (cur, v) => {
@@ -63,10 +70,6 @@ const btnGhost = { background: 'var(--bg3)', color: 'var(--text)', border: '1px 
 // สไตล์ช่องตารางมาจากของกลาง — แท็บอื่นใน /equipment ใช้ชุดเดียวกัน (RegistryTable.jsx · 14/12)
 const th = regTh;
 const td = regTd;
-const Field = ({ label, required, hint, children }) => (
-  <div><label style={lbl}>{label}{required && <span style={{ color: 'var(--red)' }}> *</span>}</label>{children}
-    {hint && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{hint}</div>}</div>
-);
 const num = (v) => (v === '' || v == null ? null : Number(v));
 const fmtNum = (v, d = 0) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d }));
 
@@ -274,7 +277,6 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       p._rank.rank || '-', p._rank.rank ? fmtNum(p._rank.avgPerMonth, 1) : '-',
       p.lead_time_days ?? '-', p.supplier || '', p.used_with || '',
     ]);
-    const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     const html = `<html><head><meta charset="utf-8"><title>${esc(df.title || 'รายการอะไหล่สำรอง')}</title>
       <style>@page{size:A4 landscape;margin:10mm}
       body{font-family:'Sarabun',sans-serif;font-size:10px;color:#111}
@@ -548,7 +550,7 @@ function StockMoveModal({ part, type, fullName, onClose, onDone }) {
           {part.shelf ? ` · ${tr("ชั้นวาง")} ${part.shelf}` : ''}
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
-          <Field label={tr(m.label)} required hint={tr(m.note)}>
+          <Field label={tr(m.label)} required help={tr(m.note)}>
             <input type="number" min="0" step="any" autoFocus value={qty} onChange={e => setQty(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && valid && !notEnough && save()} style={inp} />
           </Field>
@@ -586,6 +588,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
   const [img, setImg] = useState(part?.image_url || '');
   const [cropFile, setCropFile] = useState(null);
   const [saving, setSaving] = useState(false);
+  const fc = useFieldCheck(f, PART_RULES, rankCross);
   const set = (k, v) => setF(p => ({ ...p, [k]: v }));
   // 2026-09-08: ทะเบียนผู้ขาย — เลือกผู้ขายที่ลงทะเบียน lead_time_days ไว้ แล้วช่อง Leadtime ยังว่าง → เติมให้ (ใช้จัด Rank)
   // เติมเฉพาะตอนว่างเท่านั้น ไม่ทับค่าที่คนกรอกเอง (ต้นทางจริงอาจต่างจากทะเบียน)
@@ -662,8 +665,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
   };
 
   const save = async () => {
-    if (!f.name.trim()) return toast.error(tr("กรอกชื่ออะไหล่"));
-    if (f.rank_override && !f.rank_note.trim()) return toast.error(tr("กำหนด Rank เองต้องระบุเหตุผล"));
+    if (!fc.attempt()) return;
     setSaving(true);
     const payload = {
       code: f.code.trim() || null, name: f.name.trim(), unit: f.unit.trim() || tr("ชิ้น"),
@@ -731,7 +733,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
 
           <div style={{ display: 'grid', gap: 12 }}>
             <div className="mgrid" style={g2}>
-              <Field label={tr('ชื่ออะไหล่')} required><input value={f.name} onChange={e => set('name', e.target.value)} style={inp} /></Field>
+              <Field label={tr('ชื่ออะไหล่')} fc={fc} name="name"><input value={f.name} onChange={e => set('name', e.target.value)} style={inp} /></Field>
               <Field label={tr('รหัสภายใน')}><input value={f.code} onChange={e => set('code', e.target.value)} placeholder={tr('เช่น SP-001')} style={inp} /></Field>
               <Field label={tr('เลข MAT (SAP)')}><input value={f.mat_no} onChange={e => set('mat_no', e.target.value)} style={inp} /></Field>
               <Field label={tr('Part no. (ผู้ผลิต)')}><input value={f.part_no} onChange={e => set('part_no', e.target.value)} style={inp} /></Field>
@@ -740,7 +742,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
                   {teams.map((t, i) => <option key={`${t.key}-${i}`} value={t.key}>{t.dept_name || tr(t.label)}</option>)}
                 </select>
               </Field>
-              <Field label={tr('หน่วยงานเจ้าของ')} hint={tr('ใครดูแล/เก็บที่ไหน — เว้นว่าง = ของกลางของทีม ทุกหน่วยงานใช้ร่วม')}>
+              <Field label={tr('หน่วยงานเจ้าของ')} help={tr('ใครดูแล/เก็บที่ไหน — เว้นว่าง = ของกลางของทีม ทุกหน่วยงานใช้ร่วม')}>
                 <select value={sectionKeyOf(f.section)} onChange={e => set('section', e.target.value)} style={inp}>
                   <option value="">{tr(COMMON_SECTION_LABEL)}</option>
                   {secOpts.map((o, i) => <option key={`${o.code}-${i}`} value={o.code}>{tr(o.label)}</option>)}
@@ -769,14 +771,14 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
                   {cats.map(c => <option key={c.key} value={c.key}>{c.key} · {tr(c.label)}</option>)}
                 </select>
               </Field>
-              <Field label={tr('ตำแหน่งชั้นวาง')} hint={tr('เลือกช่องจากผังชั้นวาง (แท็บ ผังคลัง) — รหัสตรงกันทั้งคลัง หาของเจอเร็ว')}>
+              <Field label={tr('ตำแหน่งชั้นวาง')} help={tr('เลือกช่องจากผังชั้นวาง (แท็บ ผังคลัง) — รหัสตรงกันทั้งคลัง หาของเจอเร็ว')}>
                 {/* <SearchSelect> จาก mtn_rack_cells แทน datalist ค่าเก่า — พิมพ์เองได้แต่ติดป้าย (ช่องที่ยังไม่วางผัง) · 2026-09-07 */}
                 <SearchSelect value={shelfSel ? shelfSel.id : ''} text={f.shelf} options={shelfOptions} allowFree
                   placeholder={tr('ค้นรหัสชั้น / ชื่อชั้นวาง…')} freeHint={tr("(ยังไม่มีช่องนี้ในผังชั้นวาง — วางผังที่แท็บ)")}
                   emptyText={tr('ไม่พบช่องชั้นวาง — วางผังที่แท็บ ผังคลังก่อน')}
                   onChange={({ text }) => set('shelf', text)} inputStyle={{ background: 'var(--bg)' }} />
               </Field>
-              <Field label={tr('ใช้กับ (เครื่อง/จิ๊ก)')} hint={tr('พิมพ์ได้ · หรือเลือกจากทะเบียนเครื่องให้เลขตรงกัน (คั่นด้วย ,)')}>
+              <Field label={tr('ใช้กับ (เครื่อง/จิ๊ก)')} help={tr('พิมพ์ได้ · หรือเลือกจากทะเบียนเครื่องให้เลขตรงกัน (คั่นด้วย ,)')}>
                 <input value={f.used_with} onChange={e => set('used_with', e.target.value)} placeholder={tr('เช่น RB-104, จิ๊ก APRON')} style={inp} />
                 {/* ตัวช่วยเติมเลขเครื่องจาก <MachineSelect> — เลือกแล้วต่อท้ายลิสต์ (ยังเก็บเป็น text ตาม schema เดิม) · 2026-09-07 */}
                 <MachineSelect value={usedQ} groupByLine placeholder={tr('เพิ่มเครื่อง/จิ๊กจากทะเบียน…')} style={{ marginTop: 6 }}
@@ -789,14 +791,14 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
               <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent2)', marginBottom: 8 }}>{tr("สต็อก & การจัดซื้อ")}</div>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 10 }}>
                 {isNew
-                  ? <Field label={tr('ยอดยกมา')} hint={tr('บันทึกเป็นรายการ \'รับเข้า\'')}><input type="number" min="0" value={f.stock_qty} onChange={e => set('stock_qty', e.target.value)} style={inp} /></Field>
-                  : <Field label={tr('คงเหลือ')} hint={tr('แก้ผ่านปุ่ม เท่านั้น')}><input value={fmtNum(part.stock_qty)} disabled style={{ ...inp, opacity: 0.6 }} /></Field>}
+                  ? <Field label={tr('ยอดยกมา')} fc={fc} name="stock_qty" help={tr('บันทึกเป็นรายการ \'รับเข้า\'')}><input type="number" min="0" value={f.stock_qty} onChange={e => set('stock_qty', e.target.value)} style={inp} /></Field>
+                  : <Field label={tr('คงเหลือ')} help={tr('แก้ผ่านปุ่ม เท่านั้น')}><input value={fmtNum(part.stock_qty)} disabled style={{ ...inp, opacity: 0.6 }} /></Field>}
                 <Field label={tr('หน่วย')}><input value={f.unit} onChange={e => set('unit', e.target.value)} style={inp} /></Field>
-                <Field label={tr('ขั้นต่ำ (Safety)')}><input type="number" min="0" value={f.min_qty} onChange={e => set('min_qty', e.target.value)} style={inp} /></Field>
-                <Field label={tr('สูงสุด')}><input type="number" min="0" value={f.max_qty} onChange={e => set('max_qty', e.target.value)} style={inp} /></Field>
+                <Field label={tr('ขั้นต่ำ (Safety)')} fc={fc} name="min_qty"><input type="number" min="0" value={f.min_qty} onChange={e => set('min_qty', e.target.value)} style={inp} /></Field>
+                <Field label={tr('สูงสุด')} fc={fc} name="max_qty"><input type="number" min="0" value={f.max_qty} onChange={e => set('max_qty', e.target.value)} style={inp} /></Field>
                 <Field label={tr('ผู้ขาย')}><SupplierSelect value={f.supplier || ''} kinds={['parts']} onChange={pickSupplier} inputStyle={inp} /></Field>
-                <Field label={tr('ราคา/หน่วย (บาท)')}><input type="number" min="0" step="any" value={f.unit_price} onChange={e => set('unit_price', e.target.value)} style={inp} /></Field>
-                <Field label={tr('Leadtime (วัน)')} hint={tr('ใช้จัด Rank')}><input type="number" min="0" value={f.lead_time_days} onChange={e => set('lead_time_days', e.target.value)} style={inp} /></Field>
+                <Field label={tr('ราคา/หน่วย (บาท)')} fc={fc} name="unit_price"><input type="number" min="0" step="any" value={f.unit_price} onChange={e => set('unit_price', e.target.value)} style={inp} /></Field>
+                <Field label={tr('Leadtime (วัน)')} fc={fc} name="lead_time_days" help={tr('ใช้จัด Rank')}><input type="number" min="0" value={f.lead_time_days} onChange={e => set('lead_time_days', e.target.value)} style={inp} /></Field>
               </div>
             </div>
 
@@ -849,7 +851,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
                     {['A', 'B', 'C'].map(r => <option key={r} value={r}>Rank {r} · {tr(RANK_META[r].desc)}</option>)}
                   </select>
                 </Field>
-                <Field label={tr('เหตุผลที่กำหนดเอง')} required={!!f.rank_override}>
+                <Field label={tr('เหตุผลที่กำหนดเอง')} fc={fc} name="rank_note" required={!!f.rank_override}>
                   <input value={f.rank_note} onChange={e => set('rank_note', e.target.value)} disabled={!f.rank_override}
                     placeholder={f.rank_override ? tr('เช่น อะไหล่วิกฤต เครื่องหยุดทั้งไลน์') : '—'} style={{ ...inp, opacity: f.rank_override ? 1 : 0.5 }} />
                 </Field>

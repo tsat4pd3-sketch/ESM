@@ -19,6 +19,7 @@ import { machineKey } from '../utils/machineNo';
 import { loadStopLinks } from '../lib/jigOeeData';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import { autoCols } from '../utils/cardGrid';
 
 export const KIND_META = {
   /* พาเลต ≤ 5 สี (UI §6.17) — แยกเฉดด้วย -line แทนสีใหม่ */
@@ -577,7 +578,7 @@ export function JigDrilldown({ j, trendRows = null, target = 0.85 }) {
         </div>
       ))}
       {sec(tr("ยอดผลิต & สถานะเครื่องรายชั่วโมง"), tr("บน: ชิ้นดี + NG จากเครื่อง เทียบเป้า (เวลาแผนของชั่วโมง ÷ CT พาร์ทในใบ) · ล่าง: แต่ละชั่วโมงหมดเวลาไปกับสถานะไหน"), <HourlyChart buckets={j.buckets} segments={j.segments} />)}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 12, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: autoCols(360), gap: 12, alignItems: 'start' }}>
         {sec(`OEE Loss ${span}`, tr("เวลาแผนหายไปไหนบ้าง (Six Big Losses แบบย่อ)"), <LossWaterfall o={o} />)}
         {sec(`Pareto ${tr("สาเหตุการหยุด")} ${span}`, `Alarm/Idle/${tr("หยุดนอกแผน ≥ 2 นาที + หยุดสั้น (นับใน Performance) · หยุดสั้น")} ${o.counts.minor} ${tr("ครั้ง")} ${fmtMin(o.minorSec)}`, <StopParetoChart pareto={j.pareto} onPick={r => setPick(p => (p?.key === r.key ? null : r))} />)}
       </div>

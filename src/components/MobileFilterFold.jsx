@@ -50,6 +50,9 @@ export function activeLabels(root) {   // ใช้ร่วมกับ FilterM
   root.querySelectorAll('.seg').forEach(g => { const on = g.querySelector('button.on'); if (on && on !== g.firstElementChild) out.push(on.textContent.trim()); });
   // ชิปที่หน้าวาดเอง (ไม่ใช่ Segmented) ต้องติด aria-pressed — ไม่ติด = ตั้งค่าไว้แล้วจอไม่รู้ (18/11 · FilterMore)
   root.querySelectorAll('button[aria-pressed="true"]').forEach(b => out.push(b.textContent.trim()));
+  // สวิตช์/ช่องติ๊ก "เฉพาะ…/ซ่อน…" (21/12) — เดิมไม่นับ ⇒ พับแถบแล้วรายการหายโดยจอไม่บอกเหตุ
+  root.querySelectorAll('[role="switch"][aria-checked="true"]').forEach(b => out.push(b.textContent.trim()));
+  root.querySelectorAll('label input[type=checkbox]:checked').forEach(c => out.push(c.closest('label').textContent.trim()));
   return out.filter(Boolean);
 }
 

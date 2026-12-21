@@ -46,7 +46,7 @@ import { loadDocForms } from '../utils/docForms';
 import { downloadCsvDoc } from '../utils/csvDoc';
 import { loadFamilyQtyTotals, familyQtyChip } from '../utils/familyTotals';
 import { tr } from '../utils/i18n';
-import { tint, statusColor } from '../utils/statusTone';
+import { tint, toneVar } from '../utils/statusTone';
 import { fetchAllRows } from '../utils/fetchAllRows';          // ทะเบียนที่โตได้ ห้าม select() เปล่า (เพดาน 1000 แถว)
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 import { askConfirm } from '../utils/askConfirm';
@@ -59,6 +59,16 @@ import { KanbanStdPanel } from './productMaster/KanbanStdPanel';
 import { ExportPanel } from './productMaster/ExportPanel';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import Field, { useFieldCheck } from '../components/Field';
+import Switch from '../components/Switch';
+
+/* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) · EC = ช่องที่ติดดาวเดิมแต่ไม่เคยเช็คจริง (MAT ใหม่ว่าง = ได้พาร์ทไม่มีเลข) */
+const PRODUCT_RULES = { name: { required: true }, cycle_time_sec: { num: true, min: 0 }, target_per_shift: { int: true, min: 0 },
+  lot_accumulate_threshold: { int: true, min: 1 } };
+const EC_RULES = { ...PRODUCT_RULES, mat_no: { required: true }, p_no: { required: true }, effective_from: { required: true } };
+const lotCross = (f) => (f.posting_mode === 'lot_accumulate' && !(Number(f.lot_accumulate_threshold) > 0)
+  ? { lot_accumulate_threshold: { level: 'error', msg: tr("กรอกจำนวนสะสมขั้นต่ำ (เช่น 800, 1000) สำหรับโหมดสะสม lot") } } : {});
+const KANBAN_RULES = { mat_no: { required: true }, qty_per_kanban: { required: true, int: true, min: 1 } };
 // ทะเบียนลูกค้า/Supplier (DR customers · suppliers — 2026-09-08 single-source audit): แผง CRUD กลาง + picker กลาง
 loadProcessTypes(); // master กระบวนการ data-driven
 
@@ -81,15 +91,6 @@ const friendlySaveError = (error, matNo, isOperation) => {
    - OEE Analytics → ดึง cycle_time_sec, target_per_shift
    - Dashboard     → KPI target vs actual
    ─────────────────────────────────────────────────────────────────────────── */
-
-function Field({ label, children }) {
-  return (
-    <div>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>{label}</label>
-      {children}
-    </div>
-  );
-}
 
 const BLANK = () => ({ name: '', code: '', mat_no: '', p_no: '', customer: '', line_name: '', cycle_time_sec: '', target_per_shift: '', process_type: 'welding_assembly', posting_mode: 'immediate', lot_accumulate_threshold: '', is_active: true, effective_from: '', image_url: '', pair_mat_no: '', is_operation: false, op_parent_mat: '', op_seq: '' });
 
@@ -135,7 +136,7 @@ function MatSearchField({ value, onChange, options, placeholder, hint }) {
           </span>
           <button type="button" onClick={() => { onChange(''); setQ(''); setOpen(true); }}
             style={{ border: 'none', background: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, padding: 0, flexShrink: 0 }}
-            title={tr('ล้าง — เลือกใหม่')}>✕</button>
+            data-tip={tr('ล้าง — เลือกใหม่')}>✕</button>
         </div>
       ) : (
         <input value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
@@ -166,8 +167,8 @@ function MatSearchField({ value, onChange, options, placeholder, hint }) {
 function RelatedLinks({ matNo, productId }) {
   return (
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-      <Link to="/heijunka" title={tr('ดู Heijunka Kanban demand')} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 10, background: 'var(--amber-dim)', color: 'var(--amber)', textDecoration: 'none', fontWeight: 700 }}><Icon glyph="🎴" size="1em" /> Kanban</Link>
-      <Link to="/daily-report" title={tr('บันทึกการผลิต')} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 10, background: 'var(--blue-dim)', color: 'var(--blue)', textDecoration: 'none', fontWeight: 700 }}><Icon glyph="📊" size="1em" /> Daily Report</Link>
+      <Link to="/heijunka" data-tip={tr('ดู Heijunka Kanban demand')} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 10, background: 'var(--amber-dim)', color: 'var(--amber)', textDecoration: 'none', fontWeight: 700 }}><Icon glyph="🎴" size="1em" /> Kanban</Link>
+      <Link to="/daily-report" data-tip={tr('บันทึกการผลิต')} style={{ fontSize: 11, padding: '2px 9px', borderRadius: 10, background: 'var(--blue-dim)', color: 'var(--blue)', textDecoration: 'none', fontWeight: 700 }}><Icon glyph="📊" size="1em" /> Daily Report</Link>
     </div>
   );
 }
@@ -176,11 +177,13 @@ function RelatedLinks({ matNo, productId }) {
    สถานะ/สี มาจาก `src/utils/productReadiness.js` ห้ามตั้งเองที่นี่
    🔴 เหลือง "…" = Routing/Packaging ที่ **อนาคตต้องบังคับ** (คำสั่ง user 22/09) — เตือน ไม่บล็อก
    กดชิปแล้วเด้งไปแท็บที่ต้องไปเติม (บทเรียน worklist: บอกเฉยๆ ว่าขาด = ไม่มีใครไปเติม) */
+
 function ReadyChips({ ready, onGo, compact }) {
   return (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
       {ready.steps.map(st => {
         const c = READINESS_COLOR[st.status];
+        const fg = c.fg;
         const go = onGo && st.status !== 'na' ? () => onGo(st.key) : undefined;
         const title = st.hint ? `${st.label}: ${st.hint}`
           : st.status === 'ok' ? `${st.label}: ${tr("มีแล้ว")}`
@@ -188,9 +191,9 @@ function ReadyChips({ ready, onGo, compact }) {
           : st.status === 'wait' ? `${st.label}: ${tr("ยังไม่ได้ลง — อนาคตต้องบังคับ (ตอนนี้ยังไม่บล็อก")})`
           : `${st.label}: ${tr("ยังไม่ได้ลง — ต้องมี")}`;
         return (
-          <button key={st.key} type="button" onClick={go} disabled={!go} title={title}
+          <button key={st.key} type="button" onClick={go} disabled={!go} data-tip={title}
             style={{ fontSize: 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 8px', borderRadius: 'var(--r-md)',
-              background: c.bg, color: c.fg, border: `1px solid ${tint(c.fg, 'dim')}`, cursor: go ? 'pointer' : 'default',
+              background: tint(fg, 'dim'), color: fg, border: `1px solid ${tint(fg, 'dim')}`, cursor: go ? 'pointer' : 'default',
               fontFamily: 'var(--font-body)', lineHeight: 1.5 }}>
             <Icon glyph={st.icon} size="1em" /> {compact ? '' : tr(st.label) + ' '}{c.mark}{tr(st.hint) ? '*' : ''}
           </button>
@@ -275,6 +278,8 @@ export default function ProductMaster() {
 
   const [kanbanEditing, setKanbanEditing] = useState(null);
   const [kanbanForm,    setKanbanForm]    = useState({ product_id: '', mat_no: '', qty_per_kanban: 1, is_active: true });
+  const fc = useFieldCheck(editing ? form : null, ecSource ? EC_RULES : PRODUCT_RULES, lotCross);
+  const kbFc = useFieldCheck(kanbanEditing ? kanbanForm : null, KANBAN_RULES);
   const [kanbanSaving,  setKanbanSaving]  = useState(false);
 
   // ทะเบียนกลาง Material Master — โมเดล material master: ตัวตนสินค้า (mat_no/ชื่อ/UOM) อยู่ parts_master ที่เดียว
@@ -393,7 +398,7 @@ export default function ProductMaster() {
   };
 
   const handleSave = async () => {
-    if (!form.name) { toast.error(tr("กรอกชื่อสินค้า")); return; }
+    if (!fc.attempt()) return;
     /* 🔐 ชั้นที่ 3 — เช็ค **2 ฝั่ง** (กฎ "ย้ายของ" 19/10): แถวเดิม/ต้นฉบับ EC + ไลน์ที่กำลังจะเขียนลง
        เช็คฝั่งเดียว = ย้ายสินค้าของไลน์เราไปให้ส่วนงานอื่น หรือดึงสินค้าเขามาเป็นของเรา ยังทำได้ */
     {
@@ -401,9 +406,6 @@ export default function ProductMaster() {
       if (orig && !pGuard(orig.line_name, `${tr("สินค้า")} ${orig.mat_no || orig.name}`)) return;
       if (ecSource && !pGuard(ecSource.line_name, `${tr("สินค้าต้นฉบับ")} ${ecSource.mat_no || ecSource.name}`)) return;
       if (!pGuard(form.line_name, 'สินค้าของไลน์นี้')) return;
-    }
-    if (form.posting_mode === 'lot_accumulate' && !(Number(form.lot_accumulate_threshold) > 0)) {
-      toast.error(tr("กรอกจำนวนสะสมขั้นต่ำ (เช่น 800, 1000) สำหรับโหมดสะสม lot")); return;
     }
     // 🚫 คู่ RH/LH ต้องอยู่ไลน์เดียวกัน (เคสจริง 13/10 GOR 297 ก่อนชุบ↔หลังชุบ → Daily Report สลับ MAT ทั้งกะ · utils/pairOrder.js)
     //    เช็คก่อนอัปโหลดรูป — ไม่งั้นบล็อกแล้วรูปค้างใน storage
@@ -602,8 +604,7 @@ export default function ProductMaster() {
       : { product_id: defaultProductId, mat_no: defaultMatNo || '', qty_per_kanban: 1, is_active: true });
   };
   const handleKanbanSave = async () => {
-    if (!kanbanForm.mat_no.trim()) { toast.error(tr("กรอก MAT.NO ก่อน")); return; }
-    if (Number(kanbanForm.qty_per_kanban) < 1) { toast.error(tr("Qty ต้องมากกว่า 0")); return; }
+    if (!kbFc.attempt()) return;
     setKanbanSaving(true);
     const payload = { product_id: kanbanForm.product_id || null, mat_no: kanbanForm.mat_no.trim().toUpperCase(), qty_per_kanban: parseInt(kanbanForm.qty_per_kanban), is_active: kanbanForm.is_active };
     // upsert on mat_no (unique key) แทน insert ตรงๆ — MAT.NO อาจมีแถวค้างอยู่แล้วจาก
@@ -839,12 +840,6 @@ export default function ProductMaster() {
             → PageHeader พับเข้า "⋯ เพิ่มเติม" ให้เอง (แทนขีดคั่นเดิม 2026-09-22 — user ถามว่าลูกค้า/supplier
             ควรย้ายไป setup program มั้ย: ไม่ย้าย เพราะ 2 ทะเบียนนี้ถูกแก้ "ระหว่างคีย์ข้อมูลสินค้า") */}
       <PageHeader title="Product Master" icon="🔩"
-        sub={<>
-          {tr("ฐานข้อมูลกลาง Product/Model · เชื่อมกับ")}{' '}
-          <Link to="/daily-report" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Daily Report</Link>,{' '}
-          <Link to="/heijunka" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Heijunka Kanban</Link> {tr('และ')}{' '}
-          <Link to="/oee-analytics" style={{ color: 'var(--accent)', textDecoration: 'none' }}>OEE Analytics</Link>
-        </>}
         tabs={[   /* 🗂 13/11: 13 แท็บ → 5 กลุ่ม (กฎ ≤7 · UI §6.8 ข้อ 6) — คีย์ลูก = ?tab= เดิมทุกตัว
                      20/11: ถอด 1️⃣/emoji — stripIcon() ตัดได้แค่ emoji นำหน้า เลข keycap ขวางไว้ ⇒ ไอคอนหลุดมาโชว์ (UI §6.36 ข้อ 2)
                      20/11: ชื่อแบบ SAP (คำสั่ง user) — Material Master · BOM · Routing (ยกขึ้นหลัก) · Production · Reference
@@ -881,15 +876,12 @@ export default function ProductMaster() {
             ⇒ ตัวกรองที่ไม่เคยกรองอะไรออก = คนเลิกใช้ */}
         <span className="filter-label">{tr('ความครบ')}</span>
         <select value={readyFilter} onChange={e => setReadyFilter(e.target.value)}
-          title={tr('กรองตามความครบของข้อมูล — Routing/Packaging ยังไม่บังคับวันนี้ (อนาคตบังคับ)')}>
+          data-tip={tr('กรองตามความครบของข้อมูล — Routing/Packaging ยังไม่บังคับวันนี้ (อนาคตบังคับ)')}>
           <option value="">{tr(ALL.status)}</option>
           <option value="req">{tr('ยังไม่ครบ (ที่บังคับแล้ว)')}</option>
           <option value="any">{tr('… ยังไม่ครบ (รวมที่อนาคตบังคับ)')}</option>
         </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12, color: 'var(--muted)' }}>
-          <input type="checkbox" checked={showHistory} onChange={e => setShowHistory(e.target.checked)} />
-          {tr('แสดงประวัติ EC')}
-        </label>
+        <Switch checked={showHistory} onChange={setShowHistory}>{tr('แสดงประวัติ EC')}</Switch>
         <SearchInput value={search} onChange={setSearch} fields={tr("ชื่อ / MAT.NO / P.NO / ลูกค้า")} />
         <span className="spacer" />
         <span className="filter-count">{visibleGroups.length} part · {visibleFamilies.length} variant · {activeCount} {tr('ใช้งาน')}</span>
@@ -948,7 +940,7 @@ export default function ProductMaster() {
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {opNoBom.map(i => (
                 <button key={i.id} onClick={() => openBomFor(i.mat_no)}
-                  title={`${tr("ตั้ง component ของ")} ${i.mat_no}${i.line_name ? ` · ${i.line_name}` : ''}`}
+                  data-tip={`${tr("ตั้ง component ของ")} ${i.mat_no}${i.line_name ? ` · ${i.line_name}` : ''}`}
                   style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                     background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)' }}>
                   {i.mat_no} →
@@ -1037,14 +1029,14 @@ export default function ProductMaster() {
                       {item.mat_no && <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: 'var(--blue)' }}>{item.mat_no}</span>}
                       {item.is_operation && (
                         <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--r-pill)', background: item.op_parent_mat ? 'var(--blue-dim)' : 'var(--amber-dim)', color: item.op_parent_mat ? 'var(--blue)' : 'var(--amber)', fontWeight: 700 }}
-                          title={item.op_parent_mat ? tr('รายการขั้นตอน — ยอดรวมภาพใหญ่นับที่พาร์ทจริง ไม่บวกซ้ำ') : tr('รายการขั้นตอนที่ยังไม่ผูกพาร์ทจริง — ยอดยังนับซ้ำได้ กดแก้ไขแล้วเลือกพาร์ทจริง')}>
+                          data-tip={item.op_parent_mat ? tr('รายการขั้นตอน — ยอดรวมภาพใหญ่นับที่พาร์ทจริง ไม่บวกซ้ำ') : tr('รายการขั้นตอนที่ยังไม่ผูกพาร์ทจริง — ยอดยังนับซ้ำได้ กดแก้ไขแล้วเลือกพาร์ทจริง')}>
                           OP{item.op_seq ? ` ${item.op_seq}` : ''}{item.op_parent_mat ? ` · ${tr("ของ")} ${item.op_parent_mat}` : tr(" · ยังไม่ผูกพาร์ทจริง")}
                         </span>
                       )}
                       {/* 🚫 เลขวัตถุดิบ (5xx) ที่ยังไม่ได้ตั้งเป็นชั้น OP — เตือนให้ PE แก้ ห้ามบล็อก (utils/matPrefix.js) */}
                       {rawAsOutputWarning(item.mat_no, item.is_operation) && (
                         <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--r-pill)', background: 'var(--red-dim)', color: 'var(--red)', fontWeight: 700 }}
-                          title={rawAsOutputWarning(item.mat_no, item.is_operation)}>
+                          data-tip={rawAsOutputWarning(item.mat_no, item.is_operation)}>
                           ⚠ {tr("วัตถุดิบ ไม่ใช่ของที่ผลิตได้")}
                         </span>
                       )}
@@ -1058,7 +1050,7 @@ export default function ProductMaster() {
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       {/* 3 สถานะ ห้ามยุบ: ผลิตแล้ว N / ยังไม่เคยผลิต / อ่านไม่ได้ (เดิม `totalQty > 0 &&` ซ่อน 2 อันหลัง) */}
-                      <span style={{ fontSize: 11, color: statusColor(qtyChip.tone), fontWeight: qtyChip.tone === 'good' ? 700 : 600 }}>{qtyChip.text}</span>
+                      <span style={{ fontSize: 11, color: toneVar(qtyChip.tone), fontWeight: qtyChip.tone === 'good' ? 700 : 600 }}>{qtyChip.text}</span>
                       {/* ✅ แถบความครบ — แทนชิป BOM/Kanban เดิม (เดิมบอกแค่ 2 ขั้น คนยังต้องไล่เปิดแท็บอื่นเอง) */}
                       <ReadyChips ready={readyOf(item)} onGo={goFixStep(item)} />
                       {totalBom > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>({totalBom} {tr("พาร์ทใน")} BOM)</span>}
@@ -1067,11 +1059,11 @@ export default function ProductMaster() {
                   </div>
                   {(canEdit || mayDelete) && (
                     <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'flex-start' }}>
-                      {canEdit && active && <button type="button" className="pg-btn sm" onClick={() => openEC(active)} title="Engineering Change">EC</button>}
+                      {canEdit && active && <button type="button" className="pg-btn sm" onClick={() => openEC(active)} data-tip="Engineering Change">EC</button>}
                       {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEdit(item)}>{tr('แก้ไข')}</button>}
                       {/* สินค้าที่ปิดใช้งาน (ไม่ใช่ superseded โดย EC) → ปุ่มเปิดกลับ · สินค้าที่ยัง active → ✕ ปิดใช้งาน */}
-                      {mayDelete && !item.is_active && !item.superseded_by && <button type="button" className="pg-btn sm" onClick={() => handleReactivate(item.id)} title={tr('เปิดใช้งานสินค้ากลับ')}>{tr('เปิดใช้งาน')}</button>}
-                      {mayDelete && item.is_active && <button className="tbtn" onClick={() => handleDelete(item.id)} title={tr('ปิดใช้งานสินค้า (เก็บประวัติ)')} style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 14 }}>✕</button>}
+                      {mayDelete && !item.is_active && !item.superseded_by && <button type="button" className="pg-btn sm" onClick={() => handleReactivate(item.id)} data-tip={tr('เปิดใช้งานสินค้ากลับ')}>{tr('เปิดใช้งาน')}</button>}
+                      {mayDelete && item.is_active && <button className="tbtn" onClick={() => handleDelete(item.id)} data-tip={tr('ปิดใช้งานสินค้า (เก็บประวัติ)')} style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 14 }}>✕</button>}
                     </div>
                   )}
                 </div>
@@ -1200,7 +1192,7 @@ export default function ProductMaster() {
                         <ReadyChips ready={readyOf(v)} onGo={goFixStep(v)} compact />
                         {(canEdit || mayDelete) && (
                           <div style={{ display: 'flex', gap: 4, marginLeft: 'auto', flexShrink: 0 }}>
-                            {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEC(v)} title="Engineering Change">EC</button>}
+                            {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEC(v)} data-tip="Engineering Change">EC</button>}
                             {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEdit(v)}>{tr('แก้ไข')}</button>}
                             {mayDelete && <button className="tbtn" onClick={() => handleDelete(v.id)} style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 13 }}>✕</button>}
                           </div>
@@ -1275,14 +1267,14 @@ export default function ProductMaster() {
               </div>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Field label={tr('ชื่อสินค้า / Model *')}>
+              <Field label={tr('ชื่อสินค้า / Model')} fc={fc} name="name">
                 <input autoFocus value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={inputSt} />
               </Field>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label={ecSource ? tr('MAT.NO ใหม่ (SAP) *') : form.is_operation ? tr('เลข/ชื่อของขั้น (ตั้งเอง — ไม่ใช่เลข SAP)') : 'MAT.NO (SAP)'}>
+                <Field label={ecSource ? tr('MAT.NO ใหม่ (SAP)') : form.is_operation ? tr('เลข/ชื่อของขั้น (ตั้งเอง — ไม่ใช่เลข SAP)') : 'MAT.NO (SAP)'} fc={fc} name="mat_no">
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input value={form.mat_no} onChange={e => setForm(f => ({ ...f, mat_no: e.target.value.toUpperCase() }))} placeholder={form.is_operation ? tr('เช่น 332 ขับนัท M6') : tr('เช่น 10100399')} style={{ ...inputSt, flex: 1, minWidth: 0, fontFamily: 'monospace', fontWeight: 700, borderColor: ecSource ? 'var(--blue-line)' : undefined }} />
-                    <button type="button" onClick={() => setPartsPickFor('product')} title={tr('เลือกจากทะเบียนกลาง Material Master')}
+                    <button type="button" onClick={() => setPartsPickFor('product')} data-tip={tr('เลือกจากทะเบียนกลาง Material Master')}
                       style={{ ...btnSecondary, padding: '6px 10px', flexShrink: 0 }}><Icon glyph="🗂" size="1em" /></button>
                   </div>
                   {/* คำใบ้เคส OP (user ขอ 2026-08-17): SAP ไม่มีตัวตนของขั้น — ตั้งชื่อเอง ห้ามใช้เลขพาร์ทจริงซ้ำ */}
@@ -1309,12 +1301,12 @@ export default function ProductMaster() {
                     )
                   )}
                 </Field>
-                <Field label={ecSource ? tr('P.NO ใหม่ *') : 'P.NO'}>
+                <Field label={ecSource ? tr('P.NO ใหม่') : 'P.NO'} fc={fc} name="p_no">
                   <input value={form.p_no} onChange={e => setForm(f => ({ ...f, p_no: e.target.value }))} placeholder={tr('เช่น RC3B16E061BB')} style={{ ...inputSt, borderColor: ecSource ? 'var(--blue-line)' : undefined }} />
                 </Field>
               </div>
               {ecSource && (
-                <Field label={tr('วันที่มีผล (effective_from) *')}>
+                <Field label={tr('วันที่มีผล (effective_from)')} fc={fc} name="effective_from">
                   <input type="date" value={form.effective_from} onChange={e => setForm(f => ({ ...f, effective_from: e.target.value }))} style={inputSt} />
                 </Field>
               )}
@@ -1327,19 +1319,19 @@ export default function ProductMaster() {
                 </Field>
                 <Field label={tr('รหัสสินค้า (Code)')}><input value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder={tr('เช่น HDF-001')} style={inputSt} /></Field>
               </div>
-              <Field label={tr('ประเภทกระบวนการ *')}>
+              <Field label={tr('ประเภทกระบวนการ')} required>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputSt}>
                   {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                 </select>
               </Field>
-              <Field label={tr('รูปแบบขึ้นกัมบัง *')}>
+              <Field label={tr('รูปแบบขึ้นกัมบัง')} required>
                 <select value={form.posting_mode} onChange={e => setForm(f => ({ ...f, posting_mode: e.target.value }))} style={inputSt}>
                   <option value="immediate">{tr('มีกัมบังก็ผลิต (ขึ้น Order ทุกครั้งที่ scan)')}</option>
                   <option value="lot_accumulate">{tr('สะสม Lot ก่อนขึ้น Order (Lot Post)')}</option>
                 </select>
               </Field>
               {form.posting_mode === 'lot_accumulate' && (
-                <Field label={tr('จำนวนสะสมขั้นต่ำก่อนขึ้น Order (ชิ้น) *')}>
+                <Field label={tr('จำนวนสะสมขั้นต่ำก่อนขึ้น Order (ชิ้น)')} required fc={fc} name="lot_accumulate_threshold">
                   <input type="number" min="1" value={form.lot_accumulate_threshold}
                     onChange={e => setForm(f => ({ ...f, lot_accumulate_threshold: e.target.value }))}
                     placeholder={tr('เช่น 800, 1000')} style={inputSt} />
@@ -1449,8 +1441,8 @@ export default function ProductMaster() {
                 )}
               </div>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label={tr('Cycle Time (วินาที)')}><input type="number" min="0" step="0.1" value={form.cycle_time_sec} onChange={e => setForm(f => ({ ...f, cycle_time_sec: e.target.value }))} placeholder={tr('เช่น 45.5')} style={inputSt} /></Field>
-                <Field label={tr('Target ต่อกะ (ชิ้น)')}><input type="number" min="0" value={form.target_per_shift} onChange={e => setForm(f => ({ ...f, target_per_shift: e.target.value }))} placeholder={tr('เช่น 500')} style={inputSt} /></Field>
+                <Field label={tr('Cycle Time (วินาที)')} fc={fc} name="cycle_time_sec"><input type="number" min="0" step="0.1" value={form.cycle_time_sec} onChange={e => setForm(f => ({ ...f, cycle_time_sec: e.target.value }))} placeholder={tr('เช่น 45.5')} style={inputSt} /></Field>
+                <Field label={tr('Target ต่อกะ (ชิ้น)')} fc={fc} name="target_per_shift"><input type="number" min="0" value={form.target_per_shift} onChange={e => setForm(f => ({ ...f, target_per_shift: e.target.value }))} placeholder={tr('เช่น 500')} style={inputSt} /></Field>
               </div>
               <Field label={tr('รูปภาพ Product (แสดงที่ตู้ Kanban)')}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1479,7 +1471,7 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
               <button onClick={() => { setEditing(null); setEcSource(null); }} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleSave} busy={saving} busyLabel={imageUploading ? tr('กำลังอัปโหลดรูป...') : undefined} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1, background: ecSource ? '#7c3aed' : undefined }}>
+              <BusyButton bare onClick={handleSave} busy={saving} busyLabel={imageUploading ? tr('กำลังอัปโหลดรูป...') : undefined} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1, background: ecSource ? 'var(--blue)' : undefined }}>
                 {ecSource ? tr('บันทึก EC') : tr('บันทึก')}
               </BusyButton>
             </div>
@@ -1496,7 +1488,7 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label="MAT.NO *">
+                <Field label="MAT.NO" fc={kbFc} name="mat_no">
                   {/* 2026-09-07: เลือกจาก Product Master ผ่าน <ProductSelect> (ไม่ allowFree — Kanban Std ของสินค้าที่ไม่มีจริงไม่มีความหมาย)
                       เดิมพิมพ์เอง + ปุ่ม 🗂 parts_master · เลือกแล้วเติม qty ตั้งต้นจาก qty_per_pkg ของ Material Master เหมือนเดิม */}
                   <ProductSelect value={kanbanForm.mat_no} products={items} placeholder={tr('ค้น MAT / ชื่อ / P/N…')} history={kanbanMatHist}
@@ -1511,7 +1503,7 @@ export default function ProductMaster() {
                     <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{tr('⚠ ยังไม่มีในทะเบียนกลาง Material Master')}</div>
                   )}
                 </Field>
-                <Field label="Qty / Kanban Card *">
+                <Field label="Qty / Kanban Card" fc={kbFc} name="qty_per_kanban">
                   <input type="number" min="1" value={kanbanForm.qty_per_kanban} onChange={e => setKanbanForm(f => ({ ...f, qty_per_kanban: e.target.value }))} style={{ ...inputSt, fontSize: 18, fontWeight: 800, textAlign: 'center' }} />
                 </Field>
               </div>
@@ -1522,7 +1514,7 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
               <button onClick={() => setKanbanEditing(null)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleKanbanSave} busy={kanbanSaving} disabled={!kanbanForm.mat_no} style={{ ...btnPrimary, opacity: (kanbanSaving || !kanbanForm.mat_no) ? 0.5 : 1 }}>
+              <BusyButton bare onClick={handleKanbanSave} busy={kanbanSaving} style={{ ...btnPrimary, opacity: kanbanSaving ? 0.5 : 1 }}>
                 {tr('บันทึก')}
               </BusyButton>
             </div>

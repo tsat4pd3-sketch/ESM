@@ -667,14 +667,14 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
         <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>
           {orders.length} {tr('รอบส่ง · ✅')} {shippedCount} {tr("ส่งแล้ว")}
           {overdueCount > 0 && <span style={{ color: 'var(--red)' }}> · 🔴 {overdueCount} {tr('เลยเวลา')}</span>}
-          {planCount > 0 && <span style={{ color: 'var(--muted)' }} title={tr('ใบจาก 862 ของพาร์ทที่ลูกค้ายืนยันรอบด้วย e-SMART — ยังไม่มีไฟล์ e-SMART ยืนยัน = เป็นแผน ไม่ใช่ order ที่ต้องส่ง')}> · {planCount} {tr('แผน 862 รอ e-SMART')}</span>}
-          {managedErr && <span style={{ color: 'var(--amber)' }} title={managedErr}> · ⚠ {managedErr}</span>}
+          {planCount > 0 && <span style={{ color: 'var(--muted)' }} data-tip={tr('ใบจาก 862 ของพาร์ทที่ลูกค้ายืนยันรอบด้วย e-SMART — ยังไม่มีไฟล์ e-SMART ยืนยัน = เป็นแผน ไม่ใช่ order ที่ต้องส่ง')}> · {planCount} {tr('แผน 862 รอ e-SMART')}</span>}
+          {managedErr && <span style={{ color: 'var(--amber)' }} data-tip={managedErr}> · ⚠ {managedErr}</span>}
           {shortCount > 0 && <span style={{ color: 'var(--amber)' }}> · {shortCount} {tr('รอบ stock ไม่พอ')}</span>}
-          {unknownCount > 0 && <span style={{ color: 'var(--muted)' }} title={tr('เลขพาร์ทลูกค้ายังไม่จับคู่ MAT SAP — เช็คสต็อกและตัดสต็อกอัตโนมัติไม่ได้ ตั้ง p_no ที่ Product Master')}> · ❔ {unknownCount} {tr('รอบ ยังเช็ค stock ไม่ได้')}</span>}
+          {unknownCount > 0 && <span style={{ color: 'var(--muted)' }} data-tip={tr('เลขพาร์ทลูกค้ายังไม่จับคู่ MAT SAP — เช็คสต็อกและตัดสต็อกอัตโนมัติไม่ได้ ตั้ง p_no ที่ Product Master')}> · ❔ {unknownCount} {tr('รอบ ยังเช็ค stock ไม่ได้')}</span>}
         </span>
         {pastDueReal.length > 0 && (
-          <button onClick={() => setDay(pastDueReal.reduce((a, p) => (p.due_date > a ? p.due_date : a), pastDueReal[0].due_date))}
-            title={tr('คลิกเพื่อกระโดดไปวันงานล่าสุดที่ยังมีใบค้างส่ง')}
+          <button type="button" onClick={() => setDay(pastDueReal.reduce((a, p) => (p.due_date > a ? p.due_date : a), pastDueReal[0].due_date))}
+            data-tip={tr('คลิกเพื่อกระโดดไปวันงานล่าสุดที่ยังมีใบค้างส่ง')}
             style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1.5px solid var(--red-line)', background: 'var(--red-dim)', color: 'var(--red)', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', flexShrink: 0 }}>
             {tr('ค้างส่งจากวันก่อน')} {pastDueReal.length} {tr('ใบ — กดดู')}
           </button>
@@ -687,8 +687,8 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
             style={{ padding: '4px 12px', fontSize: 12, flexShrink: 0, marginLeft: 'auto' }} />
         )}
         {canAdd && (
-          <button onClick={() => { setAddForm({ ...emptyAdd, due_date: day >= workDateStr() ? day : workDateStr() }); setShowAdd(true); }}
-            title={tr('ลูกค้าสั่งเพิ่มนอกไฟล์ EDI (สั่งด่วน/โทรสั่ง) — คีย์เข้าระบบได้ทันที ไม่ต้องรออัพโหลด 862')}
+          <button type="button" onClick={() => { setAddForm({ ...emptyAdd, due_date: day >= workDateStr() ? day : workDateStr() }); setShowAdd(true); }}
+            data-tip={tr('ลูกค้าสั่งเพิ่มนอกไฟล์ EDI (สั่งด่วน/โทรสั่ง) — คีย์เข้าระบบได้ทันที ไม่ต้องรออัพโหลด 862')}
             style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', flexShrink: 0, ...(toolsHosted ? { marginLeft: 'auto' } : null) }}>
             {tr("เพิ่ม order ด่วน")}
           </button>
@@ -810,7 +810,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
               return (
                 <div key={cust} style={{ display: 'flex', borderTop: '1px solid var(--border)' }}>
                   <div onClick={() => setCollapsedCust(m => ({ ...m, [cust]: !m[cust] }))}
-                    title={isCol ? tr('คลิกเพื่อขยาย') : tr('คลิกเพื่อย่อ')}
+                    data-tip={isCol ? tr('คลิกเพื่อขยาย') : tr('คลิกเพื่อย่อ')}
                     style={{ width: chartLeftW, flexShrink: 0, padding: '4px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text2)', borderRight: '1px solid var(--border2)', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'center', cursor: 'pointer', userSelect: 'none', ...(isMobile ? { position: 'sticky', left: 0, zIndex: 6, background: 'var(--card)' } : null) }}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       <span style={{ color: 'var(--muted)', marginRight: 4 }}>{isCol ? '▸' : '▾'}</span>{cust}
@@ -826,7 +826,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                       const widthPct = Math.min(100 - leftPct, ((b.e - b.s) / span) * 100);
                       if (widthPct <= 0) return null;
                       return (
-                        <div key={`brk-${bi}`} title={`${b.label} — ${tr("เวลาพัก")}`}
+                        <div key={`brk-${bi}`} data-tip={`${b.label} — ${tr("เวลาพัก")}`}
                           style={{
                             position: 'absolute', top: 0, bottom: 0, left: `${leftPct}%`, width: `${widthPct}%`,
                             background: 'repeating-linear-gradient(45deg, rgba(148,163,184,0.18) 0px, rgba(148,163,184,0.18) 4px, transparent 4px, transparent 8px)',
@@ -845,7 +845,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                       const od = isOverdue(o);
                       const pl = phaseLate(o);
                       const plan = isPlan(o);   // 📋 แผน 862 รอ e-SMART — เทาเส้นประ ไม่ใช่ order
-                      const color = plan ? '#94a3b8' : od ? '#ef4444' : pl ? '#f97316' : st.color;
+                      const color = plan ? 'var(--muted)' : od ? 'var(--red)' : pl ? 'var(--amber)' : st.color;
                       const left = ((tw - tStart) / span) * 100;
                       const lane = lanes.map[o.id] || 0;
                       const isSel = popup?.o?.id === o.id;
@@ -853,7 +853,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         // โหมดย่อ — จุดสถานะเล็ก ๆ ตามตำแหน่งเวลา ยังคลิกดูรายละเอียดได้
                         return (
                           <div key={o.id} onClick={e => setPopup({ o, x: e.clientX, y: e.clientY })}
-                            title={`${(o.ship_time || '—').slice(0, 5)} · ${o.mat_no} × ${fmt(o.qty)}`}
+                            data-tip={`${(o.ship_time || '—').slice(0, 5)} · ${o.mat_no} × ${fmt(o.qty)}`}
                             style={{ position: 'absolute', top: 8, width: 9, height: 9, borderRadius: '50%', left: `${Math.min(left, 98.5)}%`,
                               background: color, border: '1.5px solid rgba(0,0,0,0.25)', cursor: 'pointer', zIndex: 1 }} />
                         );
@@ -861,7 +861,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                       return (
                         <div key={o.id}
                           onClick={e => setPopup({ o, x: e.clientX, y: e.clientY })}
-                          title={plan ? `${tr("แผน")} 862 · ${o.mat_no} × ${fmt(o.qty)} — ${tr("รอ e-SMART ยืนยัน (ไม่ใช่ order ที่ต้องส่ง")})` : undefined}
+                          data-tip={plan ? `${tr("แผน")} 862 · ${o.mat_no} × ${fmt(o.qty)} — ${tr("รอ e-SMART ยืนยัน (ไม่ใช่ order ที่ต้องส่ง")})` : undefined}
                           style={{
                             position: 'absolute', top: 5 + lane * LANE_H, height: LANE_H - 6,
                             left: `${Math.min(left, 97)}%`, width: `${(SPAN_MIN / span) * 100}%`, minWidth: 48,
@@ -883,7 +883,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                       const doneAll = noTime.every(isClosedOrder);
                       return (
                         <div onClick={e => setPopup({ o: noTime[0], x: e.clientX, y: e.clientY })}
-                          title={`${tr("ไม่ระบุเวลาส่ง")} ${noTime.length} ${tr("รายการ")}: ${noTime.map(o => `${o.mat_no} × ${fmt(o.qty)}`).join(' · ')}`}
+                          data-tip={`${tr("ไม่ระบุเวลาส่ง")} ${noTime.length} ${tr("รายการ")}: ${noTime.map(o => `${o.mat_no} × ${fmt(o.qty)}`).join(' · ')}`}
                           style={{
                             position: 'absolute', top: isCol ? 2 : 5, right: 4, height: isCol ? 22 : LANE_H - 6,
                             padding: '0 10px', display: 'flex', alignItems: 'center', gap: 4,
@@ -925,7 +925,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                   <div style={{ padding: '10px 14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)' }}>{(o.ship_time ? o.ship_time.slice(0, 5) : tr('⏳ ไม่ระบุเวลา'))}</span>
-                      <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'rgba(0,0,0,0.15)', color: plan ? '#94a3b8' : od ? '#ef4444' : pl ? '#f97316' : st.color }}>{plan ? <><Icon glyph="📋" size="1em" /> {tr('แผน 862 · รอ e-SMART')}</> : od ? tr('🔴 เลยเวลา') : pl ? tr('🟠 หลุดเฟส') : statusLabel(o)}</span>
+                      <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-md)', background: 'var(--bg2)', color: plan ? 'var(--muted)' : od ? 'var(--red)' : pl ? 'var(--amber)' : st.color }}>{plan ? <><Icon glyph="📋" size="1em" /> {tr('แผน 862 · รอ e-SMART')}</> : od ? tr('🔴 เลยเวลา') : pl ? tr('🟠 หลุดเฟส') : statusLabel(o)}</span>
                     </div>
                     {plan && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{tr('ลูกค้ายืนยันรอบจริงด้วย e-SMART — อัพไฟล์แล้วใบนี้จะถูกแทนด้วยยอดจริง')}</div>}
                     <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)', marginTop: 2 }}>{custLabel ? custLabel(o.customer) : o.customer}{o.due_date !== day ? ` · ${tr("ส่งเช้า")} ${o.due_date}` : ''}</div>
@@ -942,7 +942,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                     </div>
                     {isOpenOrder(o) && cov && (
                       cov.unknown
-                        ? <div title={matIssueText(o.mat_no, matMap[o.mat_no]) || ''} style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginTop: 4 }}>{tr('❔ ยังเช็ค stock ไม่ได้ — เลขนี้ยังไม่จับคู่ MAT SAP')}</div>
+                        ? <div data-tip={matIssueText(o.mat_no, matMap[o.mat_no]) || undefined} style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginTop: 4 }}>{tr('❔ ยังเช็ค stock ไม่ได้ — เลขนี้ยังไม่จับคู่ MAT SAP')}</div>
                         : cov.short <= 0
                           ? <div style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700, marginTop: 4 }}>{tr('stock พร้อมส่งครบ')}</div>
                           : cov.offFg >= cov.short
@@ -955,7 +955,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                     {isOpenOrder(o) && phases.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
                         {phases.map(ph => (
-                          <span key={ph.id} title={`${ph.name} — ${tr("ต้องเสร็จภายใน")} ${ph.deadline}`} style={{ fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--r-md)',
+                          <span key={ph.id} data-tip={`${ph.name} — ${tr("ต้องเสร็จภายใน")} ${ph.deadline}`} style={{ fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--r-md)',
                             background: ph.done ? 'var(--green-dim)' : ph.missed ? 'var(--red-dim)' : 'var(--bg2)',
                             color: ph.done ? 'var(--green)' : ph.missed ? 'var(--red)' : 'var(--muted)',
                             border: `1px solid ${ph.done ? 'var(--green-line)' : ph.missed ? 'var(--red-line)' : 'var(--border)'}` }}>
@@ -976,26 +976,28 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         if (!nx) return null;
                         return (
                           <BusyButton bare onClick={async () => { if (await advance(o)) setPopup(null); }} busy={busy === o.id}
-                            title={nx.terminal ? tr('เฟสท้ายสุดที่ตั้งไว้ = จบงาน (ปิดรอบส่งเลย ไม่มีขั้นถัดไป)') : undefined}
+                            data-tip={nx.terminal ? tr('เฟสท้ายสุดที่ตั้งไว้ = จบงาน (ปิดรอบส่งเลย ไม่มีขั้นถัดไป)') : undefined}
                             style={{ flex: 1, padding: '7px 8px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: `${tint(nx.color, 'dim')}`, color: nx.color, border: `1px solid ${tint(nx.color, 'line')}`, fontFamily: 'var(--font-body)' }}>
                             {tr(nx.label)}
                           </BusyButton>
                         );
                       })()}
-                      <button onClick={() => goToCard(o)}
+                      <button type="button" onClick={() => goToCard(o)}
                         style={{ flex: 1, padding: '7px 8px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: 'var(--bg2-surf)', color: 'var(--text2)', border: '1px solid var(--border)', fontFamily: 'var(--font-body)' }}>
                         {tr('ไปที่การ์ด')}
                       </button>
                       {canAdd && isOpenOrder(o) && (
                         <BusyButton bare className="tbtn" onClick={() => cancelOrder(o)} disabled={busy === o.id}
-                          title={tr('ยกเลิกใบนี้ (ลูกค้ายกเลิก / ใบผี) — ต้องระบุเหตุผล · ใบที่หักสต็อกไปแล้วยกเลิกไม่ได้')}
-                          style={{ padding: '7px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: 'rgba(148,163,184,0.12)', color: 'var(--muted)', border: '1px solid rgba(148,163,184,0.35)', fontFamily: 'var(--font-body)' }}>
+                          data-tip={tr('ยกเลิกใบนี้ (ลูกค้ายกเลิก / ใบผี) — ต้องระบุเหตุผล · ใบที่หักสต็อกไปแล้วยกเลิกไม่ได้')}
+                          aria-label={tr('ยกเลิกใบนี้')}
+                          style={{ padding: '7px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: 'var(--bg2)', color: 'var(--muted)', border: '1px solid var(--border2)', fontFamily: 'var(--font-body)' }}>
                           <Icon glyph="🚫" size="1em" />
                         </BusyButton>
                       )}
                       {canAdd && o.source === 'manual' && o.status === 'pending' && (
-                        <button className="tbtn" onClick={() => deleteManualOrder(o)}
-                          title={tr('ลบได้เฉพาะใบคีย์มือที่ยังไม่เริ่ม workflow')}
+                        <button type="button" className="tbtn" onClick={() => deleteManualOrder(o)}
+                          data-tip={tr('ลบได้เฉพาะใบคีย์มือที่ยังไม่เริ่ม workflow')}
+                          aria-label={tr('ลบใบคีย์มือ')}
                           style={{ padding: '7px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 800, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                           <Icon glyph="🗑" size="1em" />
                         </button>
@@ -1038,14 +1040,14 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
               const od = isOverdue(o);
               const pl = phaseLate(o);
               const plan = isPlan(o);
-              const cardColor = plan ? '#94a3b8' : od ? '#ef4444' : pl ? '#f97316' : st.color;
+              const cardColor = plan ? 'var(--muted)' : od ? 'var(--red)' : pl ? 'var(--amber)' : st.color;
               const phases = phaseList(o);
               const isHl = highlightId === o.id;
               const sap = matMap[o.mat_no]?.mat || o.mat_no;   // เลขบนใบอาจเป็นเลขลูกค้า → รูป/ชื่อต้องอ่านจากเลข SAP
               const cov = isOpenOrder(o) ? coverage[o.id] : null;
               const covEl = !cov ? null
                 : cov.unknown
-                  ? <span title={matIssueText(o.mat_no, matMap[o.mat_no]) || ''} style={{ color: 'var(--muted)', fontWeight: 700 }}>{tr('❔ ยังเช็คไม่ได้ — เลขนี้ยังไม่จับคู่ MAT SAP')}</span>
+                  ? <span data-tip={matIssueText(o.mat_no, matMap[o.mat_no]) || undefined} style={{ color: 'var(--muted)', fontWeight: 700 }}>{tr('❔ ยังเช็คไม่ได้ — เลขนี้ยังไม่จับคู่ MAT SAP')}</span>
                   : cov.short <= 0
                     ? <span style={{ color: 'var(--green)', fontWeight: 700 }}>{tr('พร้อมส่งครบ')}</span>
                     : cov.offFg >= cov.short
@@ -1077,7 +1079,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         {isOpenOrder(o) && phases.length > 0 && (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                             {phases.map(ph => (
-                              <span key={ph.id} title={`${ph.name} — ${tr("ต้องเสร็จภายใน")} ${ph.deadline}`} style={{ fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--radius)',
+                              <span key={ph.id} data-tip={`${ph.name} — ${tr("ต้องเสร็จภายใน")} ${ph.deadline}`} style={{ fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--radius)',
                                 background: ph.done ? 'var(--green-dim)' : ph.missed ? 'var(--red-dim)' : 'var(--bg2)',
                                 color: ph.done ? 'var(--green)' : ph.missed ? 'var(--red)' : 'var(--muted)',
                                 border: `1px solid ${ph.done ? 'var(--green-line)' : ph.missed ? 'var(--red-line)' : 'var(--border)'}` }}>
@@ -1088,7 +1090,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                         )}
                         {nx && (
                           <BusyButton bare onClick={() => advance(o)} disabled={busy === o.id}
-                            title={nx.terminal ? tr('เฟสท้ายสุดที่ตั้งไว้ = จบงาน (ปิดรอบส่งเลย ไม่มีขั้นถัดไป)') : undefined}
+                            data-tip={nx.terminal ? tr('เฟสท้ายสุดที่ตั้งไว้ = จบงาน (ปิดรอบส่งเลย ไม่มีขั้นถัดไป)') : undefined}
                             style={storeBtn('primary', { width: '100%' })}>
                             {tr(nx.label)}
                           </BusyButton>
@@ -1231,28 +1233,32 @@ function WorkflowSection({ canEdit }) {
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ลูกค้านี้ยังไม่มีชุดเฟสของตัวเอง — ตอนนี้ใช้ค่ามาตรฐานอยู่')}</span>
         )}
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
-          <thead><tr style={{ background: 'var(--bg2)' }}>
-            {[tr("ลำดับ"), tr("ชื่อเฟส"), tr("ก่อนเวลาส่ง (นาที)"), tr("ต้องถึงสถานะ"), tr("หักสต็อก"), ''].map(h => (
-              <th key={h} style={{ padding: '8px 10px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}>{tr(h)}</th>
+          <thead><tr style={{ background: 'var(--core-head)' }}>
+            {[tr("ลำดับ"), tr("ชื่อเฟส"), tr("ก่อนเวลาส่ง (นาที)"), tr("ต้องถึงสถานะ"), tr("หักสต็อก"), ''].map((h, idx, arr) => (
+              <th key={h || idx} style={{
+                position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)', color: 'var(--text)',
+                padding: '9px 10px', fontSize: 12, fontWeight: 700, textAlign: 'left', whiteSpace: 'nowrap',
+                boxShadow: idx < arr.length - 1 ? 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' : 'inset 0 -1px 0 var(--core-head-line)',
+              }}>{tr(h)}</th>
             ))}
           </tr></thead>
           <tbody>
             {steps.map(r => (
               <tr key={r.id}>
-                <td style={{ ...cell, fontWeight: 900, color: '#7c3aed' }}>#{r.step_no}</td>
-                <td style={cell}>{canEdit ? <input value={val(r, 'name')} onChange={e => setVal(r, 'name', e.target.value)} style={edSt} /> : <span style={{ fontSize: 13, fontWeight: 700 }}>{r.name}</span>}</td>
-                <td style={cell}>{canEdit ? <input type="number" min="0" value={val(r, 'offset_min')} onChange={e => setVal(r, 'offset_min', e.target.value)} style={{ ...edSt, width: 110 }} /> : <span style={{ fontSize: 13 }}>{r.offset_min}</span>}</td>
-                <td style={cell}>{canEdit ? (
+                <td style={{ ...cell, fontWeight: 900, color: 'var(--accent)', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>#{r.step_no}</td>
+                <td style={{ ...cell, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit ? <input value={val(r, 'name')} onChange={e => setVal(r, 'name', e.target.value)} style={edSt} /> : <span style={{ fontSize: 13, fontWeight: 700 }}>{r.name}</span>}</td>
+                <td style={{ ...cell, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit ? <input type="number" min="0" value={val(r, 'offset_min')} onChange={e => setVal(r, 'offset_min', e.target.value)} style={{ ...edSt, width: 110 }} /> : <span style={{ fontSize: 13 }}>{r.offset_min}</span>}</td>
+                <td style={{ ...cell, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit ? (
                   <select value={val(r, 'requires_status')} onChange={e => setVal(r, 'requires_status', e.target.value)} style={{ ...edSt, width: 170 }}>
                     {REQ_STATUS_OPTIONS.map(x => <option key={x.value} value={x.value}>{tr(x.label)}</option>)}
                   </select>
                 ) : <span style={{ fontSize: 12 }}>{tr(REQ_STATUS_OPTIONS.find(x => x.value === r.requires_status)?.label) || r.requires_status}</span>}</td>
-                <td style={{ ...cell, whiteSpace: 'nowrap' }}>
+                <td style={{ ...cell, whiteSpace: 'nowrap', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>
                   {canEdit ? (
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, cursor: 'pointer', color: 'var(--text2)' }}
-                      title={tr('ติ๊กเฟสที่ของถูกตัดออกจาก warehouse จริง (SAP ตัดตั้งแต่ย้ายเข้าพื้นที่ shipping area)')}>
+                      data-tip={tr('ติ๊กเฟสที่ของถูกตัดออกจาก warehouse จริง (SAP ตัดตั้งแต่ย้ายเข้าพื้นที่ shipping area)')}>
                       <input type="checkbox" checked={!!val(r, 'deducts_stock')}
                         onChange={e => setVal(r, 'deducts_stock', e.target.checked)} style={{ width: 'auto', margin: 0 }} />
                       {tr('หักที่เฟสนี้')}
@@ -1364,27 +1370,31 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
           <div style={{ color: 'var(--muted)', marginTop: 2 }}>{tr('→ เลือกจากลิสต์ (ดึงจาก Product Master) แทนการพิมพ์เอง · พิมพ์เองได้ถ้าเป็นลูกค้าใหม่ที่ยังไม่มีสินค้า')}</div>
         </div>
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
-          <thead><tr style={{ background: 'var(--bg2)' }}>
-            {[tr("ลำดับในชาร์ต"), 'Code', tr("ชื่อลูกค้า *"), tr("โรงงาน/ท่า"), tr("หมายเหตุ"), ''].map(h => (
-              <th key={h} style={{ padding: '8px 10px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}>{tr(h)}</th>
+          <thead><tr style={{ background: 'var(--core-head)' }}>
+            {[tr("ลำดับในชาร์ต"), 'Code', tr("ชื่อลูกค้า *"), tr("โรงงาน/ท่า"), tr("หมายเหตุ"), ''].map((h, idx, arr) => (
+              <th key={h || idx} style={{
+                position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)', color: 'var(--text)',
+                padding: '9px 10px', fontSize: 12, fontWeight: 700, textAlign: 'left', whiteSpace: 'nowrap',
+                boxShadow: idx < arr.length - 1 ? 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' : 'inset 0 -1px 0 var(--core-head-line)',
+              }}>{tr(h)}</th>
             ))}
           </tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.code}>
                 {/* 🔒 ลำดับแถวบน Shipping Time Chart (น้อยอยู่บน · ว่าง = ต่อท้าย) — ไม่ขึ้นกับยอดของวันนั้น */}
-                <td style={{ ...cell, width: 90 }}>{canEdit
+                <td style={{ ...cell, width: 90, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit
                   ? <input type="number" step={10} value={val(r, 'sort_order')} onChange={e => setVal(r, 'sort_order', e.target.value)} style={{ ...edSt, width: 70 }} />
                   : <span style={{ fontSize: 12, color: 'var(--text2)' }}>{r.sort_order ?? '—'}</span>}</td>
-                <td style={{ ...cell, fontFamily: 'monospace', fontWeight: 800, color: 'var(--blue)', fontSize: 13 }}>{r.code}</td>
-                <td style={cell}>{canEdit ? <CustomerPicker
+                <td style={{ ...cell, fontFamily: 'var(--font-mono, monospace)', fontWeight: 800, color: 'var(--blue)', fontSize: 13, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{r.code}</td>
+                <td style={{ ...cell, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit ? <CustomerPicker
                     value={val(r, 'customer_name')} code={r.code} opts={custOpts}
                     onChange={(v) => setVal(r, 'customer_name', v)} edSt={edSt} />
                   : <span style={{ fontSize: 13, fontWeight: 700 }}>{r.customer_name}</span>}</td>
-                <td style={cell}>{canEdit ? <input value={val(r, 'plant_name')} onChange={e => setVal(r, 'plant_name', e.target.value)} style={edSt} /> : <span style={{ fontSize: 12, color: 'var(--text2)' }}>{r.plant_name || '—'}</span>}</td>
-                <td style={cell}>{canEdit ? <input value={val(r, 'note')} onChange={e => setVal(r, 'note', e.target.value)} style={edSt} /> : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{r.note || ''}</span>}</td>
+                <td style={{ ...cell, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit ? <input value={val(r, 'plant_name')} onChange={e => setVal(r, 'plant_name', e.target.value)} style={edSt} /> : <span style={{ fontSize: 12, color: 'var(--text2)' }}>{r.plant_name || '—'}</span>}</td>
+                <td style={{ ...cell, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit ? <input value={val(r, 'note')} onChange={e => setVal(r, 'note', e.target.value)} style={edSt} /> : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{r.note || ''}</span>}</td>
                 <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                   {canEdit && draft[r.code] && (
                     <BusyButton bare className="tbtn" onClick={() => save(r.code)} disabled={busy === r.code}
@@ -1448,7 +1458,6 @@ export default function CustomerDemand() {
     <Page>
       <PageHeader
         title={tr('Delivery — ติดตามการส่งงานลูกค้า')} icon="🚚"
-        sub={tr('Logistic ติดตามรอบส่งงานรายวันตาม standard workflow · Forecast/อัพโหลดไฟล์ของ Sales อยู่หน้า Sale & Marketing')}
         tabs={[
           { key: 'shipping', label: 'Shipping Chart' },
           { key: 'log', label: tr("ประวัติ order เข้าระบบ") },

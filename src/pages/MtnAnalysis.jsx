@@ -29,10 +29,13 @@ import NoticeBar from '../components/NoticeBar';
 import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
 import { tr as trI18n } from '../utils/i18n';
 import TabBar from '../components/TabBar';
-import AiClassifyBar from '../components/AiClassifyBar';   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (15/12 · คนติ๊กรับแล้วบันทึกลงใบ MO ได้ 16/12)
+import AiClassifyBar from '../components/AiClassifyBar';
+import { useCanAi } from '../components/AiDraftButton';
 import { planClassifyApply } from '../utils/labelMerge';
 import { runClassifyApply } from '../lib/labelMerge';
-import { askConfirm } from '../utils/askConfirm';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import { askConfirm } from '../utils/askConfirm';
+import { useCanonLabel } from '../lib/labelAlias';   // ป้ายลักษณะปัญหาที่ "นับรวมในกราฟ" (หน้า AI ช่วยจัด · 17/12)   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import { autoCols } from '../utils/cardGrid';
 
 /* ══ 🔍 วิเคราะห์ปัญหา (ซ่อมบำรุง) — QC 7 Tools แยกตามชนิดสินทรัพย์ ══════════  2026-09-22
 
@@ -126,6 +129,7 @@ const MAIN_TABS = [
 export default function MtnAnalysis() {
   const { role, lineId, sections, scopeIdx, mtnTeams: userMtnTeams, allUnits, fullName } = useContext(UserContext);
   const navigate = useNavigate();
+  const canAi = useCanAi();
   const [tab, setTab] = useTabParam(MAIN_TABS.map(t => t.key), 'kpi');
   // ⚠️ ชนิดสินทรัพย์ใช้ `?asset=` — แท็บซ้อนแท็บห้ามใช้ `?tab=` ซ้ำ (UI-CONVENTIONS §6.8)
   const [asset, setAsset] = useTabParam(ASSET_CLASSES.map(a => a.key), 'machine', 'asset');
@@ -140,6 +144,7 @@ export default function MtnAnalysis() {
   const [src] = useState('mo');   // คงไว้เพื่อ unit/ป้ายข้อความ — ไม่มี UI สลับแล้ว
   const [team, setTeam] = useState(() => urlParam('team') || 'all');   // แผนกช่าง (แทน dropdown แหล่งข้อมูลเดิม) · ?team= (จอวนหน้า)
   const [orders, setOrders] = useState([]);
+  const canonChar = useCanonLabel('mtn_char');   // ชื่อเดิม → ชื่อหลัก (ยังโหลดไม่เสร็จ/ไม่มีตาราง = ชื่อเดิม)
   const [dts, setDts] = useState([]);
   const [kindByMc, setKindByMc] = useState({});
   const [taxo, setTaxo] = useState([]);      // ทะเบียนอาการ + ทะเบียนดาวน์ไทม์ → พจนานุกรมเดาหมวด
@@ -223,7 +228,8 @@ export default function MtnAnalysis() {
           asset: (o.machine_no || '').trim() || (o.item_type || '').trim() || '(ไม่ระบุอุปกรณ์)',
           label: o.mo_no || '(ยังไม่ออกเลข)',
           group: (o.problem_group || '').trim() || 'ไม่ระบุกลุ่ม',
-          symptom: (o.problem_characteristic || '').trim() || 'ไม่ระบุอาการ',
+          // นับรวมตามชื่อหลัก (พาเรโต/สรุป) — ใบจริง (raw) ยังเก็บชื่อที่คนแจ้งเลือก ใช้ตอนเจาะดู
+          symptom: canonChar((o.problem_characteristic || '').trim()) || 'ไม่ระบุอาการ',
           cause_category: o.cause_category,
           causeText: [o.root_cause, o.cause_other, o.problem_characteristic, o.report_note].filter(Boolean).join(' '),
           line: (o.line_name || '').trim() || '(ไม่ระบุไลน์)',
@@ -249,7 +255,7 @@ export default function MtnAnalysis() {
       });
       return [...moEv, ...dtEv];
     }
-  }, [orders, dts, kindByMc]);
+  }, [orders, dts, kindByMc, canonChar]);
 
   /* ── 🔎 เดาหมวดจากคำที่พนักงานพิมพ์ ก่อนปล่อยให้ตกถัง "อื่นๆ" (user 23/09) ────────
      *"อื่นๆ ยังมาอันดับ 1 — ต้องหาคำอื่นเพื่อจับหมวดให้ได้ก่อน อื่นๆ ต้องเป็นของที่ลงไม่ได้จริงๆ"*
@@ -465,23 +471,23 @@ export default function MtnAnalysis() {
     <Page style={{ paddingBottom: 40 }}>
       <PageHeader
         title={trI18n('วิเคราะห์ปัญหา (ซ่อมบำรุง)')} icon="🔍"
-        sub={tab === 'kpi'
-          ? trI18n("KPI ทีมช่าง — MTTA / MTTR / MDT · ความพึงพอใจ · ความน่าเชื่อถือรายอุปกรณ์")
-          : `QC 7 Tools ${trI18n("แยกตามชนิดสินทรัพย์")} · ${trI18n(srcMeta.note)}`}
         tabs={MAIN_TABS} tab={tab} onTab={setTab}
+        tools={[{ key: 'refresh', label: trI18n('รีเฟรช'), onClick: load, disabled: loading }]}
         actions={
           /* ตัวกรองแหล่งข้อมูล/ช่วงเวลา เป็นของแท็บ QC7 เท่านั้น (อยู่ใน TimeRangeBar ข้างล่าง) — แผง KPI มีตัวกรองของตัวเอง
              โชว์ทั้งคู่พร้อมกัน = คนกดแล้วไม่เห็นอะไรเปลี่ยน แล้วคิดว่าจอค้าง */
           <>
-            {/* 🧭 ทางลัดไปจอพยากรณ์เครื่องเสีย (12/12 · user เคาะ) — ไม่มีสูตรชุดที่ 2 ที่นี่ · บ้านจริง = /pm?tab=levels (piggyback page:/pm-forecast) */}
-            {canAccessPage('/pm-forecast', role) && (
-              <button type="button" className="pg-btn" onClick={() => navigate('/pm?tab=levels')}>
-                {trI18n('🧭 พยากรณ์เครื่องเสีย')}
+            {/* รวมป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เรื่องเดียวกัน (17/12 · แถวหน้าคู่กับพยากรณ์ 21/12 · user สั่ง) — ตัวรวม/ด่านสิทธิ์รายทีม/ประวัติย้อน อยู่ที่ /ai-assist ที่เดียว */}
+            {canAi && canAccessPage('/ai-assist', role) && (
+              <button type="button" className="pg-btn" onClick={() => navigate('/ai-assist?tab=duplicates')}
+                title={trI18n('ให้ AI ชี้ป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เป็นเรื่องเดียวกัน แล้วรวมให้พาเรโตไม่แตกแท่ง')}>
+                {trI18n('รวมป้ายซ้ำ (AI)')}
               </button>
             )}
-            {tab === 'qc7' ? null : (
-              <button type="button" className="pg-btn" onClick={load} disabled={loading} style={{ cursor: loading ? 'default' : 'pointer' }}>
-                {loading ? trI18n('กำลังโหลด…') : trI18n('รีเฟรช')}
+            {/* ทางลัดไปจอพยากรณ์เครื่องเสีย (12/12) — ไม่มีสูตรชุดที่ 2 ที่นี่ · บ้านจริง = /pm?tab=levels (piggyback page:/pm-forecast) */}
+            {canAccessPage('/pm-forecast', role) && (
+              <button type="button" className="pg-btn" onClick={() => navigate('/pm?tab=levels')}>
+                {trI18n('พยากรณ์เครื่องเสีย')}
               </button>
             )}
           </>
@@ -495,12 +501,12 @@ export default function MtnAnalysis() {
         <TimeRangeBar
           scale={tr.scale} from={tr.from} to={tr.to} today={tr.today} finest="hour"
           onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo}
-          onView={tr.setView} onReload={load} loading={loading} style={{ marginBottom: 12 }}
+          onView={tr.setView} style={{ marginBottom: 12 }}
         >
           {/* dropdown = **แผนกช่าง** (เดิมเป็นเลือกแหล่งข้อมูล MO/Downtime — user เปลี่ยน 23/09)
               แท็บด้านล่าง = ชนิดอุปกรณ์ · 2 แกนนี้ตัดกันได้ ไม่ซ้อนกัน
               · UI-STANDARD 2026-09-24: ย้ายจากหัวเพจเข้าแถบเวลา ให้เป็นแถบกรองแถบเดียว */}
-          <select value={team} onChange={e => setTeam(e.target.value)} title={trI18n('แผนกช่างที่รับงาน')}>
+          <select value={team} onChange={e => setTeam(e.target.value)} data-tip={trI18n('แผนกช่างที่รับงาน')}>
             <option value="all">{allOf('แผนกช่าง')}</option>
             {teamOpts.map(([t, n]) => (
               <option key={t} value={t}>{deptNameOf(t) || t} ({n})</option>
@@ -574,7 +580,7 @@ export default function MtnAnalysis() {
                     </span>
                   )}
                   {typed.filled > 0 && (
-                    <span style={{ color: 'var(--muted)' }} title={trI18n('พจนานุกรมมาจากทะเบียนอาการของโรงงาน + ใบที่ช่างจัดกลุ่มไว้แล้ว — เจาะดูคำที่ใช้เดาได้ที่มิติ 🔎')}>
+                    <span style={{ color: 'var(--muted)' }} data-tip={trI18n('พจนานุกรมมาจากทะเบียนอาการของโรงงาน + ใบที่ช่างจัดกลุ่มไว้แล้ว — เจาะดูคำที่ใช้เดาได้ที่มิติ 🔎')}>
                       {trI18n("เดาหมวดให้")} <b style={{ color: 'var(--text2)' }}>{typed.filled} {trI18n('ใบ')}</b> {trI18n("จากคำที่พนักงานพิมพ์ (เดิมเป็น “อื่นๆ”) — เจาะดูที่มาได้ในมิติ")} 🔎
                     </span>
                   )}
@@ -601,7 +607,7 @@ export default function MtnAnalysis() {
                   effect={`${trI18n(ASSET_CLASSES.find(a => a.key === asset)?.label)} ${trI18n("หยุด/เสียหาย")}`} />
               </Panel>
 
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 12, alignContent: 'start' }}>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: autoCols(330), gap: 12, alignContent: 'start' }}>
                 {/* ④ ฮิสโตแกรม */}
                 <Panel title={`④ ${trI18n("ฮิสโตแกรม")} — ${src === 'mo' ? trI18n('เวลาซ่อม') : trI18n('เวลาหยุด')}${trI18n("กระจายยังไง")}`}
                   sub={trI18n('ดูว่างานส่วนใหญ่ใช้เวลาช่วงไหน และมีหางยาวแค่ไหน (หางยาว = งานที่ต้องรออะไหล่/รอ supplier)')}>
@@ -634,7 +640,7 @@ export default function MtnAnalysis() {
               </div>
 
               {/* ⑦ แบ่งชั้น */}
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 12, alignContent: 'start' }}>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: autoCols(330), gap: 12, alignContent: 'start' }}>
                 <Panel title={trI18n('⑦ แบ่งชั้น — อุปกรณ์ที่มีปัญหามากที่สุด')} sub={trI18n('เรียงตามจำนวนครั้ง')}>
                   <Stratify records={rows} keyOf={r => r.asset} unit={unit} top={10} />
                 </Panel>

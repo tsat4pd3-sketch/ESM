@@ -1,3 +1,4 @@
+import { plannerChipsOf } from '../utils/plannerChips';
 import { useState, useEffect, useLayoutEffect, useContext, useRef, useCallback, useMemo, Fragment } from 'react';
 import { halfDayBreakIntervals, halfDayBreakBands, breakBandTitle, dtCategoryOf } from '../utils/oee';
 import { createPortal } from 'react-dom';
@@ -7,6 +8,7 @@ import { buildKindMap, splitPointLayers } from '../utils/mapLayers';
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import DowntimeSiren from '../components/DowntimeSiren';
+import CountBadge from '../components/CountBadge';
 import ToggleDot from '../components/ToggleDot';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
@@ -1395,18 +1397,8 @@ export default function Management() {
           }}
         >
           <Icon glyph={f.icon} size="1em" />
-          {f.count > 0 && (
-            <span style={{
-              position: 'absolute', top: -4, right: -4,
-              background: f.color, color: '#fff',
-              fontSize: 11, fontWeight: 800,
-              minWidth: 18, height: 18, borderRadius: 'var(--r-md)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              padding: '0 3px', lineHeight: 1,
-            }}>
-              {f.count > 99 ? '99+' : f.count}
-            </span>
-          )}
+          {/* เลขเปลี่ยนตามผังที่เลือก ⇒ bump={false} */}
+          <CountBadge n={f.count} bump={false} color={f.color} style={{ top: -4, right: -4 }} />
           <ToggleDot on={f.on} />
         </button>
       ))}
@@ -1897,81 +1889,10 @@ export default function Management() {
 
           // ── Smart planner: คาดการณ์เวลาเสร็จ + คำแนะนำ OT (logic เดียวกับ Dashboard) ──
           // กะเช้า: OT ต่อท้ายกะ (เลิก 17:30, OT ถึง 20:00) · กะดึก: OT อยู่หัวกะ (เข้าปกติ 22:30, เปิด OT = เข้า 20:00)
-          const plannerChips = (() => {
-            const DAY_REG_END  = gridStartMs + 9.5  * 3600000;  // 17:30
-            const DAY_OT_END   = gridStartMs + 12   * 3600000;  // 20:00
-            const NIGHT_OT_IN  = gridStartMs + 12   * 3600000;  // 20:00 (เข้าแบบเปิด OT)
-            const NIGHT_REG_IN = gridStartMs + 14.5 * 3600000;  // 22:30 (เข้าปกติ)
-            const FRAME_END    = gridEndMs;                     // 08:00
-            /* 🔴 ยืดคร่อมเวลาพัก = `stretchOverBreaks()` (utils/heijunkaQueue.js) เท่านั้น
-               คอมเมนต์ของมันเขียนไว้เองว่า "ต้องเป็นฟังก์ชันเดียว · ก๊อป 2 ที่แล้วดริฟท์แน่"
-               แต่ 13/11 เจอ **ก๊อปซ้ำ 3 ชุด**ในหน้า (MG 1 · DB 2) — ยุบแล้ว ห้าม inline กลับมา */
-            const finishFrom = (startMs, workMs) =>
-              stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(boardLine));
-            const chips = [];
-            ['day', 'night'].forEach(shift => {
-              let remainCards = 0, remainQty = 0, projEndMs = null, noCt = 0, workMs = 0, started = false;
-              productRows.forEach(row => {
-                positionedForCards(row.cards).forEach(item => {
-                  if (item.o.shift !== shift) return;
-                  if (item.o.isDone || (item.o.qty_actual || 0) > 0) started = true;
-                  if (item.o.isDone || item.o.isCarry) return;
-                  remainCards++;
-                  const rq = Math.max(0, (item.o.qty || 0) - (item.o.qty_actual || 0));
-                  remainQty += rq;
-                  const ct = ctByMatNo[item.o.mat_no] || 0;
-                  if (ct > 0) workMs += rq * ct * 1000; else noCt++;
-                  const end = Math.max(item.endMs, item.occupiedEndMs);
-                  projEndMs = projEndMs == null ? end : Math.max(projEndMs, end);
-                });
-              });
-              if (!remainCards) return;
-              const sLabel = shift === 'day' ? '' : '';
-              if (isHistorical) {
-                chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("งานไม่จบในกะ")} ${remainCards} ${tr("ใบ")} (~${remainQty.toLocaleString()} ${tr("ชิ้น")})` });
-                return;
-              }
-              if (isFutureDay || projEndMs == null) return;
-              if (noCt === remainCards) {
-                chips.push({ color: 'var(--muted)', text: `${sLabel} ${tr("คาดการณ์ไม่ได้ — งานค้าง")} ${remainCards} ${tr("ใบไม่มี")} cycle time` });
-                return;
-              }
-              if (shift === 'day') {
-                const projLabel = `~${fmtMs(projEndMs)}`;
-                const otMin = Math.ceil((projEndMs - DAY_REG_END) / 60000);
-                if (projEndMs <= DAY_REG_END) {
-                  chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบในเวลาปกติ (ก่อน 17:30) ไม่ต้องเปิด")} OT` });
-                } else if (projEndMs <= DAY_OT_END) {
-                  chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
-                } else {
-                  chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกินกรอบ OT (20:00) ควรวางแผนยกยอด/เพิ่มกำลังผลิต")}` });
-                }
-                return;
-              }
-              // กะดึก — ก่อนเริ่มกะ: ตัดสินใจว่าต้องเรียกเข้า 20:00 มั้ย · เริ่มแล้ว: เทียบคิวจริงกับ 08:00
-              if (nowMs < NIGHT_REG_IN && !started) {
-                const normalFinish = finishFrom(Math.max(NIGHT_REG_IN, nowMs), workMs);
-                if (normalFinish <= FRAME_END) {
-                  chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("เข้างานปกติ 22:30 ทัน — คาดเสร็จ")} ~${fmtMs(normalFinish)} (${tr("ก่อน 08:00) ไม่ต้องเปิด")} OT` });
-                } else {
-                  const otFinish = finishFrom(Math.max(NIGHT_OT_IN, nowMs), workMs);
-                  if (otFinish <= FRAME_END) {
-                    chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
-                  } else {
-                    chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
-                  }
-                }
-                return;
-              }
-              const projLabel = `~${fmtMs(projEndMs)}`;
-              if (projEndMs <= FRAME_END) {
-                chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบภายในกะ (ก่อน")} 08:00)` });
-              } else {
-                chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกิน 08:00 ควรวางแผนยกยอดไปกะถัดไป")}` });
-              }
-            });
-            return chips;
-          })();
+          const plannerChips = plannerChipsOf({
+            items: productRows.flatMap(row => positionedForCards(row.cards)), ctByMatNo, breaks: allBreaksOnce(boardLine),
+            gridStartMs, gridEndMs, nowMs, isHistorical, isFutureDay, fmtMs,
+          });
           const todayWd = todayWorkDate;
           const shiftBoardDate = (days) => {
             const d = new Date(`${boardDate}T12:00:00`);

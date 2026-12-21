@@ -1,6 +1,7 @@
 import { StrictMode, Component } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './styles/stdBridge.css'   // 📐 UI STD ขั้น 1 — สีตาม STD (ลบบรรทัดนี้ = กลับสีเดิม)
 import App from './App.jsx'
 import { LangProvider } from './utils/useLang.js'   // 🌐 ปุ่มสลับ ไทย/English (utils/i18n.js)
 import { onMasterLoadFail } from './utils/masterCache.js'
@@ -8,6 +9,7 @@ import { hasPendingInput } from './utils/pendingInput.js'
 import { toast } from './components/Toast'
 import { tr, getLang, enLoadFailed } from './utils/i18n';
 import Icon from './components/Icon';
+import CopyButton from './components/CopyButton';
 
 /* 🔴 โหลดทะเบียน (master) ไม่สำเร็จ = ต้องเห็นบนจอ ห้ามเงียบ (2026-10-04)
    เคส 30/09: คิวรีล้มเงียบ → ลิสต์ว่างถูก cache ทับ 4 ชม. → หน้างานนึกว่าข้อมูลหาย
@@ -231,11 +233,11 @@ class RootErrorBoundary extends Component {
           <summary style={{ fontSize: 11.5, opacity: 0.6, cursor: 'pointer' }}>{tr("รายละเอียดสำหรับแจ้งผู้ดูแล")}</summary>
           <pre style={{ fontSize: 11, opacity: 0.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
             maxHeight: 220, overflow: 'auto', marginTop: 8 }}>{this.details()}</pre>
-          <button onClick={() => { try { navigator.clipboard.writeText(this.details()); } catch { /* ไม่มีสิทธิ์คลิปบอร์ด */ } }}
+          <CopyButton bare text={() => this.details()} failLabel={tr('ลากคลุมข้อความแทน')}
             style={{ fontSize: 11.5, fontWeight: 700, padding: '6px 12px', borderRadius: 8, cursor: 'pointer',
               background: 'transparent', color: 'inherit', border: '1px solid currentColor', opacity: 0.7, fontFamily: 'inherit' }}>
             {<><Icon glyph="📋" size="1em" /> {tr("คัดลอกรายละเอียด")}</>}
-          </button>
+          </CopyButton>
         </details>
       </div>
     );

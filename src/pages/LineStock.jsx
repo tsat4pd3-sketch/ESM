@@ -94,9 +94,15 @@ function getToday() {
   return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
 }
 
-const card = { background:'var(--card)', border:'1px solid var(--border)', borderRadius:'var(--radius-lg)', padding:16 };
+const card = { background:'var(--card-surf, var(--card))', border:'1px solid var(--border)', borderRadius:'var(--radius-lg)', padding:16 };
 const inputSt = { width:'100%', padding:'8px 10px', borderRadius:8, border:'1px solid var(--border)', background:'var(--bg2)', color:'var(--text)', fontSize:13, boxSizing:'border-box', fontFamily:'var(--font-body)' };
-const btn = (bg, color='#fff') => ({ padding:'8px 16px', borderRadius:8, border:'none', cursor:'pointer', fontSize:13, fontWeight:700, background:bg, color, fontFamily:'var(--font-body)' });
+const btn = (bg, color='var(--accent-ink)') => ({ padding:'8px 16px', borderRadius:8, border:'none', cursor:'pointer', fontSize:13, fontWeight:700, background:bg, color, fontFamily:'var(--font-body)' });
+const thCore = (align='left', last=false) => ({
+  position:'sticky', top:0, zIndex:2, background:'var(--core-head)', color:'var(--text)',
+  padding:'9px 12px', fontSize:12, fontWeight:700, textAlign:align, whiteSpace:'nowrap',
+  boxShadow: last ? 'inset 0 -1px 0 var(--core-head-line)' : 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)',
+});
+const tdGrid = { boxShadow:'inset -1px 0 0 var(--core-grid)' };
 
 const TXN_COLS = 'id, work_date, created_at, line_name, mat_no, part_name, type, qty, status, reject_reason, note, created_by';
 const TXN_PAGE = 300;        // แถวที่วาดต่อครั้ง (กด "แสดงเพิ่ม") — ข้อมูลโหลดครบช่วงแล้ว
@@ -107,14 +113,14 @@ const TYPE_LABEL = { issue:'📦 จ่ายเข้าไลน์', consume:
    อยู่ FG WAREHOUSE รอส่งลูกค้า หักออกทางเดียวคือกด "ส่งแล้ว" หน้า Delivery
    จึงไม่มีเหตุให้ "จ่ายเข้าไลน์" (ปรับยอด/คืนยังทำได้ ผ่านคิวอนุมัติตามปกติ) */
 // FG = ขึ้นต้นด้วย 1 — นิยามกลางที่ src/utils/matPrefix.js (ห้ามนิยามซ้ำในหน้า)
-const TYPE_COLOR = { issue:'#22c55e', consume:'#94a3b8', return:'#f59e0b', adjust:'#a855f7' };
+const TYPE_COLOR = { issue:'var(--green)', consume:'var(--muted)', return:'var(--amber)', adjust:'var(--blue)' };
 
 /* ประเภท manual movement ที่ต้องผ่านการอนุมัติ (store review) ก่อนมีผลต่อ on-hand
    — เพิ่ม/ลดได้ที่นี่จุดเดียว. auto movement (consume/issue จาก Heijunka/close กะ/trigger)
    ไม่เข้าคิว review เพราะ insert โดยไม่ระบุ status → ได้ 'approved' อัตโนมัติ */
 const REVIEW_TYPES = ['adjust'];
 const STATUS_LABEL = { pending:'⏳ รออนุมัติ', approved:'อนุมัติแล้ว', rejected:'❌ ปฏิเสธ' };
-const STATUS_COLOR = { pending:'#f59e0b', approved:'#22c55e', rejected:'#ef4444' };
+const STATUS_COLOR = { pending:'var(--amber)', approved:'var(--green)', rejected:'var(--red)' };
 
 const EMPTY_FORM = { line_name:'', mat_no:'', part_name:'', qty:'', type:'issue', dir:'up', note:'', work_date: getToday() };
 
@@ -639,8 +645,8 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
         )}
         <span className="spacer" />
         {(pendingMine.length > 0 || canApprove || pendErr) && (
-          <button onClick={() => setShowPending(v => !v)}
-            style={{ ...btn(showPending ? 'var(--amber)' : 'var(--bg2)', showPending ? '#1a1206' : 'var(--text)'),
+          <button type="button" onClick={() => setShowPending(v => !v)}
+            style={{ ...btn(showPending ? 'var(--amber)' : 'var(--bg2)', showPending ? 'var(--accent-ink)' : 'var(--text)'),
               position: 'relative',
               border: pendingMine.length > 0 ? '1px solid var(--amber)' : '1px solid var(--border)' }}>
             {tr('รออนุมัติ')}{pendingMine.length > 0 ? ` (${pendingMine.length})` : ''}
@@ -681,9 +687,9 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           <div style={{ overflowX:'auto' }}>
             <table style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
-                <tr style={{ background:'var(--bg2)' }}>
-                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย"), canApprove ? tr("จัดการ") : tr("สถานะ")].map(h => (
-                    <th key={h} style={{ padding:'8px 12px', fontSize:11, fontWeight:800, color:'var(--muted)', textAlign:'left', whiteSpace:'nowrap', textTransform:'uppercase' }}>{tr(h)}</th>
+                <tr style={{ background:'var(--core-head)' }}>
+                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย"), canApprove ? tr("จัดการ") : tr("สถานะ")].map((h, idx, arr) => (
+                    <th key={h} style={thCore(idx === 4 ? 'right' : 'left', idx === arr.length - 1)}>{tr(h)}</th>
                   ))}
                 </tr>
               </thead>
@@ -855,7 +861,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                       )}
                       {lowParts.length > 0 && <span style={{ fontSize:11, padding:'2px 9px', borderRadius: 'var(--r-md)', background:'var(--red-dim)', color:'var(--red)', fontWeight:700 }}>⚠️ {lowParts.length} {tr('รายการหมด')}</span>}
                       {noLvParts.length > 0 && (
-                        <span title={`${tr("ยังไม่ได้ตั้ง")} MIN/MAX ${noLvParts.length} ${tr("พาร์ท — แถวนั้นขึ้น \"—\" และสถานะใช้เกณฑ์สำรอง (เหลือน้อยเมื่อต่ำกว่า 10 ชิ้น) · ตั้งค่าจริงที่ /products → แท็บ")} 🎴 Kanban Std`}
+                        <span data-tip={`${tr("ยังไม่ได้ตั้ง")} MIN/MAX ${noLvParts.length} ${tr("พาร์ท — แถวนั้นขึ้น \"—\" และสถานะใช้เกณฑ์สำรอง (เหลือน้อยเมื่อต่ำกว่า 10 ชิ้น) · ตั้งค่าจริงที่ /products → แท็บ")} 🎴 Kanban Std`}
                           style={{ fontSize:11, padding:'2px 9px', borderRadius: 'var(--r-md)', background:'var(--amber-dim)', color:'var(--amber)', fontWeight:700 }}>
                           {noLvParts.length} {tr("พาร์ทยังไม่ตั้ง")} MIN/MAX
                         </span>
@@ -868,11 +874,11 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                   <div style={{ overflowX:'auto', display: folded ? 'none' : undefined }}>
                     <table style={{ width:'100%', borderCollapse:'collapse' }}>
                       <thead>
-                        <tr style={{ background:'var(--bg2)' }}>
-                          {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al]) => (
-                            <th key={h} style={{ padding:'8px 14px', fontSize:11, fontWeight:800, color:'var(--muted)', textAlign: al, whiteSpace:'nowrap', textTransform:'uppercase' }}>{tr(h)}</th>
+                        <tr style={{ background:'var(--core-head)' }}>
+                          {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al], idx, arr) => (
+                            <th key={h} style={thCore(al, !canIssue && idx === arr.length - 1)}>{tr(h)}</th>
                           ))}
-                          {canIssue && <th style={{ padding:'8px 14px', width:90 }}></th>}
+                          {canIssue && <th style={{ ...thCore('center', true), width:90 }}></th>}
                         </tr>
                       </thead>
                       <tbody>
@@ -885,11 +891,11 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                           const oneLine = p.lineQtys.length === 1 ? p.lineQtys[0].line_name : '';
                           return (
                             <tr key={p.mat_no} style={{ opacity: qty <= 0 ? 0.7 : 1 }}>
-                              <td style={{ padding:'10px 14px', borderTop:'1px solid var(--border)', fontSize:11.5, color:'var(--muted)' }}>{i + 1}</td>
-                              <td style={{ padding:'6px 14px', borderTop:'1px solid var(--border)' }}>
+                              <td style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', fontSize:11.5, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{i + 1}</td>
+                              <td style={{ ...tdGrid, padding:'6px 14px', borderTop:'1px solid var(--border)' }}>
                                 <PartThumb url={imgOf(p.mat_no)} alt={[p.mat_no, name].filter(Boolean).join(' · ')} size={40} />
                               </td>
-                              <td style={{ padding:'10px 14px', borderTop:'1px solid var(--border)', maxWidth:340 }}>
+                              <td style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', maxWidth:340 }}>
                                 <MatLabel mat={p.mat_no} name={name} size={13} />
                                 {/* รวมข้ามไลน์แล้วต้องกางให้เห็นว่าไลน์ไหนถืออยู่เท่าไหร่ (ยอดรวมที่ไม่มีที่มา = คนไม่เชื่อ) */}
                                 {groupMode === 'sloc' && p.lineQtys.length > 1 && (
@@ -898,29 +904,29 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                                   </div>
                                 )}
                               </td>
-                              <td title={tr('จำนวนต่อกล่อง/คัมบัง (ค่ามาตรฐานคัมบัง) — คนละตัวกับขนาดล็อตผลิต')}
-                                  style={{ padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap' }}>
+                              <td data-tip={tr('จำนวนต่อกล่อง/คัมบัง (ค่ามาตรฐานคัมบัง) — คนละตัวกับขนาดล็อตผลิต')}
+                                  style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>
                                 {ks?.std != null ? Number(ks.std).toLocaleString() : '—'}
                               </td>
-                              <td style={{ padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap' }}>
+                              <td style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>
                                 {ks?.max != null ? Number(ks.max).toLocaleString() : '—'}
                               </td>
-                              <td style={{ padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap' }}>
+                              <td style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>
                                 {ks?.min != null ? Number(ks.min).toLocaleString() : '—'}
                               </td>
-                              <td style={{ padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:16, fontWeight:900, color: st.color }}>{qty.toLocaleString()}</td>
-                              <td style={{ padding:'10px 14px', borderTop:'1px solid var(--border)' }}>
-                                <span title={st.title} style={{ fontSize:11, padding:'2px 8px', borderRadius: 'var(--r-md)', fontWeight:700, background: st.bg, color: st.color, whiteSpace:'nowrap' }}>{st.label}</span>
+                              <td style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:16, fontWeight:900, color: st.color, fontVariantNumeric:'tabular-nums' }}>{qty.toLocaleString()}</td>
+                              <td style={{ ...(canIssue ? tdGrid : null), padding:'10px 14px', borderTop:'1px solid var(--border)' }}>
+                                <span data-tip={st.title} style={{ fontSize:11, padding:'2px 8px', borderRadius: 'var(--r-md)', fontWeight:700, background: st.bg, color: st.color, whiteSpace:'nowrap' }}>{st.label}</span>
                               </td>
                               {canIssue && (
                                 <td style={{ padding:'8px 14px', borderTop:'1px solid var(--border)' }}>
                                   {isFgMat(p.mat_no) ? (
-                                    <span title={tr("FG งานสำเร็จ — หักอัตโนมัติเมื่อกด \"ส่งแล้ว\" ที่หน้า Delivery ไม่ต้องจ่ายเข้าไลน์")}
+                                    <span data-tip={tr("FG งานสำเร็จ — หักอัตโนมัติเมื่อกด \"ส่งแล้ว\" ที่หน้า Delivery ไม่ต้องจ่ายเข้าไลน์")}
                                       style={{ fontSize:11, fontWeight:700, color:'var(--muted)', whiteSpace:'nowrap' }}>
                                       {tr("หักผ่าน")} Delivery
                                     </span>
                                   ) : (
-                                    <button title={oneLine ? `${tr("จ่ายเข้า")} ${oneLine}` : tr("พาร์ทนี้อยู่หลายไลน์ในพื้นที่เดียวกัน — เลือกไลน์ปลายทางในฟอร์ม")}
+                                    <button type="button" data-tip={oneLine ? `${tr("จ่ายเข้า")} ${oneLine}` : tr("พาร์ทนี้อยู่หลายไลน์ในพื้นที่เดียวกัน — เลือกไลน์ปลายทางในฟอร์ม")}
                                       onClick={() => { setForm({ ...EMPTY_FORM, line_name: oneLine, mat_no: p.mat_no, part_name: name || '', type:'issue', work_date:getToday() }); setShowForm(true); }}
                                       style={{ ...btn('var(--green-dim)', 'var(--green)'), padding:'4px 10px', fontSize:11, border:'1px solid var(--green-line)' }}>
                                       + {tr("จ่าย")}
@@ -1001,9 +1007,9 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           <div className="table-sticky" style={{ overflowX:'auto' }}>
             <table style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
-                <tr style={{ background:'var(--bg2)' }}>
-                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย")].map(h => (
-                    <th key={h} style={{ padding:'8px 12px', fontSize:11, fontWeight:800, color:'var(--muted)', textAlign:'left', whiteSpace:'nowrap', textTransform:'uppercase' }}>{tr(h)}</th>
+                <tr style={{ background:'var(--core-head)' }}>
+                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย")].map((h, idx, arr) => (
+                    <th key={h} style={thCore(idx === 4 ? 'right' : 'left', idx === arr.length - 1)}>{tr(h)}</th>
                   ))}
                 </tr>
               </thead>
@@ -1013,21 +1019,21 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                 )}
                 {txnRows.slice(0, txnShow).map(t => (
                   <tr key={t.id}>
-                    <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap' }}>{t.work_date}</td>
-                    <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:13, fontWeight:600 }}>{t.line_name}</td>
-                    <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', maxWidth:320 }}>
+                    <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>{t.work_date}</td>
+                    <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:13, fontWeight:600 }}>{t.line_name}</td>
+                    <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', maxWidth:320 }}>
                       <MatLabel mat={t.mat_no} name={t.part_name} />
                     </td>
-                    <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)' }}>
+                    <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)' }}>
                       <span style={{ fontSize:11, padding:'2px 8px', borderRadius: 'var(--r-md)', fontWeight:700, background:`${tint(TYPE_COLOR[t.type], 'dim')}`, color:TYPE_COLOR[t.type] }}>{TYPE_LABEL[t.type]}</span>
                       {t.status && t.status !== 'approved' && (
-                        <span title={t.reject_reason || ''} style={{ marginLeft:6, fontSize:11, padding:'2px 6px', borderRadius: 'var(--r-md)', fontWeight:700, background:`${tint(STATUS_COLOR[t.status], 'dim')}`, color:STATUS_COLOR[t.status] }}>{STATUS_LABEL[t.status]}</span>
+                        <span data-tip={t.reject_reason || undefined} style={{ marginLeft:6, fontSize:11, padding:'2px 6px', borderRadius: 'var(--r-md)', fontWeight:700, background:`${tint(STATUS_COLOR[t.status], 'dim')}`, color:STATUS_COLOR[t.status] }}>{STATUS_LABEL[t.status]}</span>
                       )}
                     </td>
-                    <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontWeight:800, fontSize:14, color: t.status !== 'approved' ? 'var(--muted)' : t.type === 'consume' ? '#94a3b8' : t.type === 'return' ? '#f59e0b' : '#22c55e', textAlign:'right', opacity: t.status !== 'approved' ? 0.55 : 1 }}>
+                    <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', fontWeight:800, fontSize:14, fontVariantNumeric:'tabular-nums', color: t.status !== 'approved' ? 'var(--muted)' : t.type === 'consume' ? 'var(--muted)' : t.type === 'return' ? 'var(--amber)' : 'var(--green)', textAlign:'right', opacity: t.status !== 'approved' ? 0.55 : 1 }}>
                       {(() => { const s = signedQty(t); return (s >= 0 ? '+' : '') + s.toLocaleString(); })()}
                     </td>
-                    <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)' }}>{t.note || '—'}</td>
+                    <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)' }}>{t.note || '—'}</td>
                     <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)' }}>{t.created_by || '—'}</td>
                   </tr>
                 ))}
@@ -1125,7 +1131,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                       return (
                         <button key={c.mat_no} type="button"
                           onClick={() => setForm(f => ({ ...f, mat_no: c.mat_no, part_name: c.part_name || f.part_name }))}
-                          title={c.part_name || ''}
+                          data-tip={c.part_name || undefined}
                           style={{ padding:'5px 10px', borderRadius: 'var(--r-md)', cursor:'pointer', fontSize:12, fontFamily:'monospace', fontWeight:700,
                             background: sel ? 'var(--blue-dim)' : 'var(--bg2)',
                             color: sel ? 'var(--blue)' : 'var(--text2)',
@@ -1384,7 +1390,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
           placeholder={ALL.line} />
         <span className="spacer" />
         {canEdit && (
-          <button onClick={openNew} style={btn('#0284c7')}>{tr('+ เพิ่มรอบจัดส่ง')}</button>
+          <button type="button" onClick={openNew} style={btn('var(--accent)')}>{tr('+ เพิ่มรอบจัดส่ง')}</button>
         )}
       </FilterBar>
       <p style={{ margin:'0 0 12px', fontSize:13, color:'var(--muted)' }}>{tr('⏰ ตั้งค่าเวลาเตรียมและเวลาจัดส่งพาร์ทแต่ละรอบตามไลน์และกะ')}</p>
@@ -1404,42 +1410,42 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
               <div style={{ overflowX:'auto' }}>
                 <table style={{ width:'100%', borderCollapse:'collapse' }}>
                   <thead>
-                    <tr style={{ background:'var(--bg2)' }}>
-                      {[tr("กะ"),tr("รอบที่"),tr("ตัดยอด"),tr("เตรียม"),tr("ส่ง"),tr("จุด"),tr("เสร็จ~"),tr("หมายเหตุ")].map(h => (
-                        <th key={h} style={{ padding:'8px 14px', fontSize:11, fontWeight:800, color:'var(--muted)', textAlign:'left', whiteSpace:'nowrap', textTransform:'uppercase' }}>{tr(h)}</th>
+                    <tr style={{ background:'var(--core-head)' }}>
+                      {[tr("กะ"),tr("รอบที่"),tr("ตัดยอด"),tr("เตรียม"),tr("ส่ง"),tr("จุด"),tr("เสร็จ~"),tr("หมายเหตุ")].map((h, idx, arr) => (
+                        <th key={h} style={thCore(idx === 5 ? 'center' : 'left', !canEdit && idx === arr.length - 1)}>{tr(h)}</th>
                       ))}
-                      {canEdit && <th style={{ padding:'8px 14px', width:100 }}></th>}
+                      {canEdit && <th style={{ ...thCore('center', true), width:100 }}></th>}
                     </tr>
                   </thead>
                   <tbody>
                     {rndList.map(r => (
                       <tr key={r.id}>
-                        <td style={{ padding:'9px 14px', borderTop:'1px solid var(--border)' }}>
+                        <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)' }}>
                           <span style={{ fontSize:11, padding:'2px 9px', borderRadius: 'var(--r-md)', fontWeight:700,
-                            background: r.shift==='day' ? 'var(--amber-dim)' : r.shift==='night' ? 'rgba(99,102,241,0.12)' : 'var(--green-dim)',
-                            color: r.shift==='day' ? '#ca8a04' : r.shift==='night' ? '#818cf8' : '#22c55e' }}>
+                            background: r.shift==='day' ? 'var(--amber-dim)' : r.shift==='night' ? 'var(--blue-dim)' : 'var(--green-dim)',
+                            color: r.shift==='day' ? 'var(--amber)' : r.shift==='night' ? 'var(--blue)' : 'var(--green)' }}>
                             {SHIFT_LABELS[r.shift] || r.shift}
                           </span>
                         </td>
-                        <td style={{ padding:'9px 14px', borderTop:'1px solid var(--border)', fontWeight:900, fontSize:16, color:'var(--blue)' }}>
+                        <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)', fontWeight:900, fontSize:16, color:'var(--blue)', fontVariantNumeric:'tabular-nums' }}>
                           #{r.round_no}
                         </td>
-                        <td style={{ padding:'9px 14px', borderTop:'1px solid var(--border)', fontFamily:'monospace', fontSize:13, color:'var(--text2)' }}>
+                        <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)', fontFamily:'var(--font-mono, monospace)', fontSize:13, color:'var(--text2)', fontVariantNumeric:'tabular-nums' }}>
                           {r.cutoff_time?.slice(0,5) || '—'}
                         </td>
-                        <td style={{ padding:'9px 14px', borderTop:'1px solid var(--border)', fontSize:13, color:'var(--muted)' }}>
+                        <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)', fontSize:13, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>
                           {r.prep_minutes || 60} {tr("น.")}
                         </td>
-                        <td style={{ padding:'9px 14px', borderTop:'1px solid var(--border)', fontFamily:'monospace', fontSize:14, fontWeight:700, color:'var(--accent)' }}>
+                        <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)', fontFamily:'var(--font-mono, monospace)', fontSize:14, fontWeight:700, color:'var(--accent)', fontVariantNumeric:'tabular-nums' }}>
                           {r.delivery_time?.slice(0,5) || '—'}
                         </td>
-                        <td style={{ padding:'9px 14px', borderTop:'1px solid var(--border)', fontSize:13, color:'var(--text2)', textAlign:'center' }}>
+                        <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)', fontSize:13, color:'var(--text2)', textAlign:'center', fontVariantNumeric:'tabular-nums' }}>
                           {r.points_count || 1}×{r.time_per_point_min || 10}{tr("น.")}
                         </td>
-                        <td style={{ padding:'9px 14px', borderTop:'1px solid var(--border)', fontFamily:'monospace', fontSize:13, color:'var(--amber)', fontWeight:700 }}>
+                        <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)', fontFamily:'var(--font-mono, monospace)', fontSize:13, color:'var(--amber)', fontWeight:700, fontVariantNumeric:'tabular-nums' }}>
                           {addMins(r.delivery_time?.slice(0,5), (r.points_count||1)*(r.time_per_point_min||10))}
                         </td>
-                        <td style={{ padding:'9px 14px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)' }}>
+                        <td style={{ ...(canEdit ? tdGrid : null), padding:'9px 14px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)' }}>
                           {r.note || '—'}
                         </td>
                         {canEdit && (
@@ -1505,7 +1511,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                       placeholder="1"
                     />
                     {form.line_name && (
-                      <button onClick={suggestRound} title={tr('แนะนำรอบถัดไป')}
+                      <button type="button" onClick={suggestRound} data-tip={tr('แนะนำรอบถัดไป')} aria-label={tr('แนะนำรอบถัดไป')}
                         style={{ ...btn('var(--bg2)', 'var(--text)'), border:'1px solid var(--border)', padding:'6px 10px', fontSize:12, flexShrink:0 }}>
                         +1
                       </button>
@@ -1541,10 +1547,10 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                     />
                   </div>
                 </div>
-                <div className="mgrid" style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:10 }}>
-                  <div>
+                <div className="mgrid" style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+                  <div style={{ gridColumn:'1 / -1' }}>
                     <label style={{ fontSize:11, fontWeight:700, color:'var(--accent)', display:'block', marginBottom:4 }}>{tr('เวลาเริ่มส่ง *')}</label>
-                    <input type="time" style={{ ...inputSt, fontFamily:'monospace', fontWeight:800, color:'var(--accent)' }}
+                    <input type="time" style={{ ...inputSt, fontFamily:'var(--font-mono, monospace)', fontWeight:800, color:'var(--accent)' }}
                       value={form.delivery_time}
                       onChange={e => setForm(f => ({ ...f, delivery_time: e.target.value }))}
                     />
@@ -1584,7 +1590,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
 
             <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:20 }}>
               <button onClick={() => setShowModal(false)} style={{ ...btn('var(--bg2)', 'var(--text)'), border:'1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btn('#0284c7'), opacity:saving ? 0.6 : 1 }}>
+              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btn('var(--accent)'), opacity:saving ? 0.6 : 1 }}>
                 {tr('บันทึก')}
               </BusyButton>
             </div>
@@ -1834,9 +1840,9 @@ function InflowRulesTab({ canEdit }) {
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse' }}>
-          <thead><tr style={{ background: 'var(--bg2)' }}>
-            {[tr("เงื่อนไข MAT No."), tr("ปลายทาง (line_name)"), tr("วิธีรับเข้า"), ''].map(h => (
-              <th key={h} style={{ padding: '9px 14px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}>{tr(h)}</th>
+          <thead><tr style={{ background: 'var(--core-head)' }}>
+            {[tr("เงื่อนไข MAT No."), tr("ปลายทาง (line_name)"), tr("วิธีรับเข้า"), ''].map((h, idx, arr) => (
+              <th key={h || idx} style={thCore('left', idx === arr.length - 1)}>{tr(h)}</th>
             ))}
           </tr></thead>
           <tbody>
@@ -2058,7 +2064,6 @@ export default function LineStock() {
     <Page top="flush">
       <PageHeader layout="std"
         title={tr('Store ส่วนกลาง')} icon="📦"
-        sub={tr('งานของแผนก Store ที่ไม่ใช่ของสโตร์ใดสโตร์หนึ่ง — Stock รวม · ตรวจนับ · SAP · ตั้งค่า (สโตร์รายหน่วยอยู่ที่เมนู Store Raw/Semi/Purchase/EDP)')}
         tabs={tabs} tab={activeTab} onTab={setActiveTab} tools={tools}
       />
 

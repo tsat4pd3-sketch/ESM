@@ -23,9 +23,28 @@ import { invalidateTable } from '../../utils/masterInvalidate';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { tr } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
+import { masterDeleteGuard } from '../../utils/masterRefs';   // 🔗 นับใบที่ยังใช้ประเภทนี้ก่อนลบ (20/12)
 import { Field, TimeInput24, cancelBtnStyle, inputStyle, saveBtnStyle } from './shared';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import { useFieldCheck } from '../../components/Field';
+
+/* กฎค่าผิด/ถูกของฟอร์มทะเบียน (UI §6.63) */
+const NAME_RULES = { name_th: { required: true } };
+const DT_RULES = { name_th: { required: true }, planned_cap_min: { int: true, min: 0, max: 1440 } };
+const BREAK_RULES = { name_th: { required: true }, duration_min: { required: true, int: true, min: 1 },
+  offset_min: { int: true, min: 1 }, duration_min_holiday: { int: true, min: 0 } };
+/* พักท้ายกะ: "เริ่มก่อนเลิกกะ" ต้องไม่น้อยกว่าความยาวพัก ไม่งั้นพักล้นเลยเวลาเลิกกะ (ช่อง offset วาดเฉพาะโหมดท้ายกะ) */
+const breakCross = (f) => {
+  if (f.anchor !== 'shift_end') return {};
+  const off = parseInt(f.offset_min); const dur = parseInt(f.duration_min);
+  const hol = String(f.duration_min_holiday ?? '').trim() === '' ? null : parseInt(f.duration_min_holiday);
+  const out = {};
+  if (!(off > 0)) out.offset_min = { level: 'error', msg: tr('ต้องกรอกช่องนี้') };
+  else if (off < dur) out.offset_min = { level: 'error', msg: `${tr("พักยาว")} ${dur} ${tr("นาที แต่เริ่มก่อนเลิกกะแค่")} ${off} ${tr("นาที — พักจะล้นเลยเวลาเลิกกะ")}` };
+  else if (hol !== null && off < hol) out.duration_min_holiday = { level: 'error', msg: `${tr("วันหยุดพัก")} ${hol} ${tr("นาที แต่เริ่มก่อนเลิกกะแค่")} ${off} ${tr("นาที — พักจะล้นเลยเวลาเลิกกะ")}` };
+  return out;
+};
 
 /* ═══════════════════════════════════════════════════════════════
    SETUP TAB
@@ -72,6 +91,7 @@ export function DefectTypeSetup({ role }) {
   const [saving, setSaving]   = useState(false);
   const emptyForm = { name_th: '', color: 'var(--red)', process_type: '', sort_order: 0, is_active: true, excl_from_q: false };
   const [form, setForm]       = useState(emptyForm);
+  const fc = useFieldCheck(editing ? form : null, NAME_RULES);
 
   const load = useCallback(async () => {
     const { data } = await supabaseDR.from('dr_defect_types').select('*').order('sort_order');
@@ -88,7 +108,7 @@ export function DefectTypeSetup({ role }) {
   };
 
   const handleSave = async () => {
-    if (!form.name_th) { toast.error(tr("กรอกชื่อประเภท")); return; }
+    if (!fc.attempt()) return;
     setSaving(true);
     const payload = { ...form, process_type: form.process_type || null, sort_order: parseInt(form.sort_order) || 0 };
     const { error } = editing === 'new'
@@ -103,6 +123,10 @@ export function DefectTypeSetup({ role }) {
   };
 
   const handleDelete = async (id) => {
+    /* 🔗 ใช้อยู่ = ห้ามลบ (20/12) — FK `set null` ⇒ ลบแล้วใบของเสียเก่าหลุดประเภทเงียบ · นับไม่ได้ = ห้ามลบ */
+    const row = items.find(i => i.id === id) || { id };
+    const refBlock = await masterDeleteGuard(supabaseDR, 'dr_defect_types', r => r?.name_th)(row);
+    if (refBlock) { toast.error(refBlock); return; }
     if (!await askConfirm(tr("ลบประเภทนี้?"))) return;
     const { error } = await supabaseDR.from('dr_defect_types').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
@@ -168,7 +192,7 @@ export function DefectTypeSetup({ role }) {
             <BusyButton bare onClick={handleSave} busy={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
           </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Field label={tr('ชื่อประเภท *')}>
+              <Field label={tr('ชื่อประเภท')} fc={fc} name="name_th">
                 <input autoFocus value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} placeholder={tr('เช่น มิติไม่ได้')} style={inputStyle} />
               </Field>
               <Field label={tr('กระบวนการ')}>
@@ -356,6 +380,7 @@ function BreakPolicySetup({ role }) {
   const [rulesFor, setRulesFor] = useState(null);   // นโยบายที่กำลังเปิดแผงข้อยกเว้นรายไลน์
   const emptyForm = { name_th: '', name_en: '', shift: 'both', start_time: '08:00', duration_min: 10, duration_min_holiday: '', process_type: 'common', ot_scope: 'always', anchor: 'clock', offset_min: 20, sort_order: 0, is_active: true };
   const [form, setForm] = useState(emptyForm);
+  const fc = useFieldCheck(editing ? form : null, BREAK_RULES, breakCross);
 
   const load = useCallback(async () => {
     const { data } = await supabaseDR.from('break_policies').select('*').order('sort_order');
@@ -379,16 +404,13 @@ function BreakPolicySetup({ role }) {
     /* ด่านชั้น 2 — ทะเบียนของกลางทั้งโรงงาน (ไม่มีเจ้าของรายหน่วย) ⇒ ด่าน = คีย์สิทธิ์เดียวกับปุ่ม
        (ซ่อนปุ่มไม่ใช่ด่าน · QC audit §7.4 · 20/10) */
     if (!canEdit) { toast.error(tr("แก้นโยบายหยุดพักต้องมีสิทธิ์ daily_report:setup")); return; }
-    if (!form.name_th) { toast.error(tr("กรอกชื่อ")); return; }
+    if (!fc.attempt()) return;
     const dur = parseInt(form.duration_min);
-    if (!(dur > 0)) { toast.error(tr("ระยะเวลาต้องมากกว่า 0")); return; }
     const byEnd = form.anchor === 'shift_end';
     const off = parseInt(form.offset_min);
     /* 🔴 พักท้ายกะต้องจบไม่เกินเวลาเลิกกะ ⇒ "เริ่มก่อนเลิกกะ" ต้องไม่น้อยกว่าความยาวพัก
        ตั้งผิด = พักล้นออกนอกกะ แล้วถูกตัดทิ้งเงียบๆ (ฐานเวลา %A/%P เพี้ยนโดยไม่มีใครเห็น)
        — มี CHECK ฝั่ง DB กันอีกชั้น แต่ต้องบอกเหตุผลที่จอด้วย ไม่ใช่ปล่อยให้เด้ง error ดิบ */
-    if (byEnd && !(off > 0)) { toast.error(tr("กรอก \"เริ่มก่อนเลิกกะ (นาที)\" ให้มากกว่า 0")); return; }
-    if (byEnd && off < dur) { toast.error(`${tr("พักยาว")} ${dur} ${tr("นาที แต่เริ่มก่อนเลิกกะแค่")} ${off} ${tr("นาที — พักจะล้นเลยเวลาเลิกกะ")}`); return; }
     setSaving(true);
     /* เก็บเฉพาะช่องที่ "โหมดนั้นใช้จริง" — อีกช่องต้องเป็น null ไม่ใช่ค่าค้างจากโหมดก่อน
        (ค่าค้าง = คนอ่านทะเบียนแล้วเข้าใจผิดว่าพักเริ่มกี่โมง) */
@@ -396,8 +418,6 @@ function BreakPolicySetup({ role }) {
        เพราะ 0 แปลว่า "วันหยุดไม่พักเลย" ซึ่งเป็นคนละความหมาย */
     const holRaw = String(form.duration_min_holiday ?? '').trim();
     const hol = holRaw === '' ? null : parseInt(holRaw);
-    if (hol !== null && !(hol >= 0)) { toast.error(tr("นาทีพักวันหยุดต้องเป็นตัวเลข 0 ขึ้นไป (เว้นว่าง = ใช้ค่าปกติ)")); setSaving(false); return; }
-    if (hol !== null && byEnd && off < hol) { toast.error(`${tr("วันหยุดพัก")} ${hol} ${tr("นาที แต่เริ่มก่อนเลิกกะแค่")} ${off} ${tr("นาที — พักจะล้นเลยเวลาเลิกกะ")}`); setSaving(false); return; }
     const payload = {
       ...form, duration_min: dur, sort_order: parseInt(form.sort_order) || 0,
       duration_min_holiday: hol,
@@ -504,7 +524,7 @@ function BreakPolicySetup({ role }) {
             <BusyButton bare onClick={handleSave} busy={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
           </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Field label={tr('ชื่อภาษาไทย *')}><input autoFocus value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} placeholder={tr('เช่น พักกินข้าว')} style={inputStyle} /></Field>
+              <Field label={tr('ชื่อภาษาไทย')} fc={fc} name="name_th"><input autoFocus value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} placeholder={tr('เช่น พักกินข้าว')} style={inputStyle} /></Field>
               <Field label={tr('ชื่อภาษาอังกฤษ')}><input value={form.name_en} onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))} placeholder={tr('เช่น Lunch Break')} style={inputStyle} /></Field>
               {/* 🔚 พักบางตัว (5ส.) เป็น "ท้ายกะ" — เวลาเลื่อนตามว่าวันนั้นเลิกกี่โมง
                   (เลิก 17:30 / 20:00 เมื่อทำโอ / 17:00 วันหยุดมาโอ 8 ชม. / 08:00 กะดึก)
@@ -517,7 +537,7 @@ function BreakPolicySetup({ role }) {
               </Field>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 {form.anchor === 'shift_end' ? (
-                  <Field label={tr('เริ่มก่อนเลิกกะ (นาที)')}>
+                  <Field label={tr('เริ่มก่อนเลิกกะ (นาที)')} required fc={fc} name="offset_min">
                     <input type="number" min="1" value={form.offset_min}
                       onChange={e => setForm(f => ({ ...f, offset_min: e.target.value }))}
                       style={{ ...inputStyle, fontWeight: 800, fontSize: 16, textAlign: 'center' }} />
@@ -527,12 +547,12 @@ function BreakPolicySetup({ role }) {
                     <TimeInput24 value={form.start_time} onChange={e => setForm(f => ({ ...f, start_time: e.target.value }))} style={{ fontSize: 16 }} />
                   </Field>
                 )}
-                <Field label={tr('ระยะเวลา (นาที)')}>
+                <Field label={tr('ระยะเวลา (นาที)')} fc={fc} name="duration_min">
                   <input type="number" min="1" value={form.duration_min} onChange={e => setForm(f => ({ ...f, duration_min: e.target.value }))} style={{ ...inputStyle, fontWeight: 800, fontSize: 16, textAlign: 'center' }} />
                 </Field>
                 {/* 🏖️ นาทีพักของ "วันที่ไม่ใช่วันทำงาน" (27/10 · คำสั่ง user: วันหยุดพักเที่ยง 50 → 60)
                     ว่าง = ใช้ค่าเดียวกับช่องซ้ายทุกวัน (พฤติกรรมเดิม) */}
-                <Field label={tr('วันหยุด (นาที)')}>
+                <Field label={tr('วันหยุด (นาที)')} fc={fc} name="duration_min_holiday">
                   <input type="number" min="0" placeholder={tr('เท่าเดิม')}
                     value={form.duration_min_holiday ?? ''}
                     onChange={e => setForm(f => ({ ...f, duration_min_holiday: e.target.value }))}
@@ -594,6 +614,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
   const [items, setItems]   = useState([]);
   const [editing, setEditing] = useState(null);
   const [form, setForm]     = useState({ name_th: '', name_en: '', category: 'unplanned', process_type: 'welding_assembly', color: 'var(--red)', sort_order: 0, is_active: true, six_big_loss: '', waste_type: '' });
+  const fc = useFieldCheck(editing ? form : null, DT_RULES);
   const [saving, setSaving] = useState(false);
   /* 🤖 ประเภทเครื่องที่ DT นี้เกิดได้ (09/11) — กรองช่องเลือกเครื่องในฟอร์ม Downtime · ไม่ติ๊ก = ทุกเครื่อง */
   const [mtypes, setMtypes] = useState({ rows: [], err: '' });
@@ -621,7 +642,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
   };
 
   const handleSave = async () => {
-    if (!form.name_th) { toast.error(tr("กรอกชื่อประเภท")); return; }
+    if (!fc.attempt()) return;
     setSaving(true);
     // ค่าว่าง = ยังไม่จัดหมวด Lean → เก็บเป็น null (ห้ามเก็บ '' — จะกลายเป็นถังใหม่ในหน้าวิเคราะห์)
     /* 🔧 ธง "ของช่างไหม" — `mb_flag` เป็นคีย์บนจอ ต้องแปลงเป็น boolean/null ก่อนลงฐาน
@@ -644,6 +665,10 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
   };
 
   const handleDelete = async (id) => {
+    /* 🔗 ใช้อยู่ = ห้ามลบ (20/12) — FK `set null` ⇒ ลบแล้วใบหยุดเครื่องหลุดหมวด (ตามแผน/นอกแผน → %A เปลี่ยน) · นับไม่ได้ = ห้ามลบ */
+    const row = items.find(i => i.id === id) || { id };
+    const refBlock = await masterDeleteGuard(supabaseDR, 'dr_downtime_types', r => r?.name_th)(row);
+    if (refBlock) { toast.error(refBlock); return; }
     if (!await askConfirm(tr("ลบประเภทนี้?"))) return;
     const { error } = await supabaseDR.from('dr_downtime_types').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
@@ -783,7 +808,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
             <BusyButton bare onClick={handleSave} busy={saving} style={{ ...saveBtnStyle, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
           </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Field label={tr('ชื่อไทย *')}><input value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} style={inputStyle} /></Field>
+              <Field label={tr('ชื่อไทย')} fc={fc} name="name_th"><input value={form.name_th} onChange={e => setForm(f => ({ ...f, name_th: e.target.value }))} style={inputStyle} /></Field>
               <Field label={tr('ชื่ออังกฤษ')}><input value={form.name_en} onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))} style={inputStyle} /></Field>
               <Field label={tr('กระบวนการ')}>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputStyle}>
@@ -800,7 +825,7 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
               {/* 🧾 เพดานของ "หยุดตามแผน" — เกินเพดาน = นับเป็นนอกแผน (oee.js dtPlannedSplit · 16/11)
                   🔴 เพดานอยู่ในทะเบียน **ห้าม hardcode ในโค้ด** · ว่าง = ไม่มีเพดาน = พฤติกรรมเดิม */}
               {form.category === 'planned' && (
-                <Field label={tr('เพดานนาทีต่อใบ (เกินกว่านี้นับเป็นนอกแผน)')}>
+                <Field label={tr('เพดานนาทีต่อใบ (เกินกว่านี้นับเป็นนอกแผน)')} fc={fc} name="planned_cap_min">
                   <input type="number" min="0" max="1440" inputMode="numeric"
                     value={form.planned_cap_min ?? ''}
                     onChange={e => setForm(f => ({ ...f, planned_cap_min: e.target.value }))}

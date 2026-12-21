@@ -12,6 +12,7 @@ import { setActor } from './utils/actorStamp';
 import { loadProfilesPeople } from './utils/usePeople';
 import MyQueuePanel, { useMyQueue } from './components/MyQueuePanel';
 import { OLD_DAYS } from './utils/myQueue';
+import CountBadge from './components/CountBadge';
 import { ToastContainer, toast } from './components/Toast';
 import ConfirmHost from './components/ConfirmHost';
 import ConnBanner from './components/ConnBanner';
@@ -20,7 +21,7 @@ import SignatureModal from './components/SignatureModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
 const NotifyPrefsModal = lazy(() => import('./components/NotifyPrefsModal'));  // 🔕 ตั้งค่าแจ้งเตือนของฉัน
-import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, can, canSeeded, hasPermission } from './utils/permissions';
+import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasPermission } from './utils/permissions';
 import { NAV_SUB_TABS } from './utils/navSubTabs';
 import { useNavTabsLive, clearNavTabsLive } from './utils/navTabsLive';   // 🗂️ 27/11 แท็บสดของทุกหน้า (PageHeader ประกาศ) → ข้อย่อยในแผงเมนู            // 🗂️ 24/11 แท็บของหน้า = ข้อย่อยในแผงเมนู
 /* 🏷️ รุ่นของเว็บ (full / nm) — สลับตอน build ด้วย alias ใน vite.nm.config.js · 📄 src/appEdition.js */
@@ -47,6 +48,9 @@ primeBreakRuleIndex();
 import useIsMobile from './utils/useIsMobile';
 import ScrollHint from './components/ScrollHint';
 import MobileNavBar from './components/MobileNavBar';
+import { TOP_SEARCH_ID } from './utils/pageSearch';
+import TopHeader from './components/TopHeader';   // 🧭 20/12 แถบบน Core (เปิดทั้งระบบ · ถอยเฉพาะเครื่อง ?shell=off)
+import { CORE_SHELL } from './utils/coreShell';
 import MobilePushPrompt from './components/MobilePushPrompt'; // 📲 แถบชวนเปิด push (มือถือเท่านั้น) — 2026-10-20
 import LineRegistryAlert from './components/LineRegistryAlert';
 import KeepScreenAwake from './components/KeepScreenAwake';
@@ -57,6 +61,7 @@ import { pushSupported, getPushState, subscribePush, unsubscribePush, onPushResu
 import { loadPositions, positionLabel } from './utils/positions';   // ตำแหน่งเก็บเป็น key — แสดงต้องแปลงเป็นชื่อ
 import { roleLabel } from './utils/roleMeta';                       // ป้ายชื่อ role (โหมดจำลองมุมมอง 🎭)
 import { buildProfileMenu } from './utils/profileMenu';
+import { SwitchTrack } from './components/Switch';
 import { IS_GROUP } from './appPlatform';
 import { moduleOn, moduleInfo, moduleKeyOfPath } from './utils/modules';
 import Page from './components/Page';
@@ -829,23 +834,13 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
       }
       if (it.kind === 'toggle') {
         return (
-          <button key={it.key} onClick={it.onClick} className="nav-link"
+          <button key={it.key} type="button" role="switch" aria-checked={!!it.on} onClick={it.onClick} className="nav-link"
             style={{ ...style, justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon glyph={it.icon} size={15} />
               <span style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{tr(it.label)}</span>
             </div>
-            <div style={{
-              width: 36, height: 20, borderRadius: 10, flexShrink: 0,
-              background: it.on ? 'var(--accent)' : 'var(--border2)',
-              position: 'relative', transition: 'background 0.25s',
-            }}>
-              <div style={{
-                position: 'absolute', top: 2, left: it.on ? 18 : 2,
-                width: 16, height: 16, borderRadius: '50%', background: '#fff',
-                transition: 'left 0.25s', boxShadow: 'var(--shadow-float)',
-              }} />
-            </div>
+            <SwitchTrack on={it.on} />
           </button>
         );
       }
@@ -1138,14 +1133,8 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               )}
               {/* เลข "รอคุณโดยตรง" — **นับเฉพาะชั้นนั้น** (badgeCount ใน myQueue.js)
                   0 = ไม่วาดเลย · โหลดไม่ครบก็ไม่วาด (เลขที่อาจผิดแย่กว่าไม่มีเลข) */}
-              {myQueue.badge > 0 && (
-                <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
-                  position: 'absolute', right: -4, bottom: -2, minWidth: 17, height: 17, padding: '0 4px',
-                  borderRadius: 999, background: '#ef4444', color: '#fff',
-                  fontSize: 11, fontWeight: 800, lineHeight: '17px', textAlign: 'center',
-                  border: '2px solid var(--bg2)', boxShadow: 'var(--shadow-float)',
-                }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
-              )}
+              <CountBadge n={myQueue.badge} known={myQueue.known} title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`}
+                ring="var(--bg2)" style={{ right: -4, bottom: -2 }} />
             </button>
             <button onClick={onClose} title={tr("ซ่อนเมนู (เต็มจอ — เหมาะจอ TV)")} style={{
               width: 32, height: 26, borderRadius: 8, flexShrink: 0, marginTop: 4,
@@ -1262,13 +1251,8 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                     <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'linear-gradient(135deg, var(--avatar-from) 0%, var(--avatar-to) 100%)',
                       display: 'block', overflow: 'hidden', color: 'var(--accent-ink)' }}><AvatarSilhouette /></span>
                   )}
-                  {myQueue.badge > 0 && (
-                    <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
-                      position: 'absolute', right: -5, top: -4, minWidth: 17, height: 17, padding: '0 4px',
-                      borderRadius: 999, background: 'var(--red)', color: '#fff',
-                      fontSize: 11, fontWeight: 800, lineHeight: '13px', textAlign: 'center', border: '2px solid var(--bg3)',
-                    }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
-                  )}
+                  <CountBadge n={myQueue.badge} known={myQueue.known} title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`}
+                    ring="var(--bg3)" style={{ right: -5, top: -4 }} />
                 </span>
                 <span style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName || 'Unknown'}</span>
@@ -1519,6 +1503,7 @@ export function NotificationBell({ userId, role }) {
   const [notifs, setNotifs]     = useState([]);
   const [open,   setOpen]       = useState(false);
   const [muted,  setMuted]      = useState(() => localStorage.getItem('esm-notif-sound') === 'off');
+  const [ringN,  setRingN]      = useState(0);      // แจ้งเตือนใหม่เข้า = เล่นแอนิเมชันกระดิ่ง (key)
   const dropRef                 = useRef(null);
   const navigate                = useNavigate();
   /* 🎯 แท็บ "รอคุณ" (13/10 · user "ไม่ได้แยกของ user เองหรือของส่วนงาน … คนเปิด MO หาเรื่องด่วนของตัวเองไม่เจอ")
@@ -1563,9 +1548,12 @@ export function NotificationBell({ userId, role }) {
     // เพดานด้วย coalesce (กฎเขียน DB ข้อ 7 · QC 05/10) — edge ยิงแจ้งเตือนเป็นชุด (หลายแถว/วินาที)
     // เดิม load() ทุก INSERT = โหลดกระดิ่งซ้ำเท่าจำนวนแถว · เสียงยังเล่นทันทีทุกครั้งเหมือนเดิม
     const bump = coalesce(load, LIVE.PAGE);
+    /* 🔔 สั่น 1 ครั้งต่อชุด — edge ยิงเป็นชุดหลายแถว/วินาที ห้ามสั่นซ้ำรัวๆ (UI §6.64) */
+    let lastRing = 0;
+    const ringOnce = () => { const t = Date.now(); if (t - lastRing < 3000) return; lastRing = t; setRingN(x => x + 1); };
     const ch = liveChannel(supabase, `notif-${userId}`)
       // INSERT = มี notification ใหม่จริง (initial load ไม่เข้าตรงนี้) → รีโหลด + เล่นเสียง
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => { bump(); playNotifChime(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => { bump(); playNotifChime(); ringOnce(); })
       .subscribe();
     return () => { bump.cancel(); supabase.removeChannel(ch); };
   }, [userId, load]);
@@ -1684,20 +1672,10 @@ export function NotificationBell({ userId, role }) {
         }}
         title={mineN > 0 ? `${tr("มีงานรอคุณ")} ${mineN} ${tr("รายการ")}` : unread > 0 ? `${tr("แจ้งเตือนทั่วไปยังไม่อ่าน")} ${unread}` : tr("แจ้งเตือน")}
       >
-        <Icon glyph="🔔" size="1em" />
+        <span key={ringN} className={ringN ? 'bell-ring' : undefined} style={{ display: 'inline-flex' }}><Icon glyph="🔔" size="1em" /></span>
         {/* เลขแดง = งานที่รอคุณโดยตรงเท่านั้น · แจ้งเตือนทั่วไปที่ยังไม่อ่าน = จุดเล็กสีเทา (ไม่แย่งความสนใจ) */}
-        {mineN > 0 ? (
-          <span style={{
-            position: 'absolute', top: -4, right: -4,
-            background: '#ef4444', color: '#fff',
-            fontSize: 11, fontWeight: 800,
-            minWidth: 18, height: 18, borderRadius: 9,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: '0 3px', lineHeight: 1,
-          }}>
-            {mineN > 99 ? '99+' : mineN}
-          </span>
-        ) : unread > 0 && (
+        <CountBadge n={mineN} known={myQueue.known} ring="var(--bg3)" style={{ top: -4, right: -4 }} />
+        {mineN === 0 && unread > 0 && (
           <span aria-hidden style={{ position: 'absolute', top: -2, right: -2, width: 9, height: 9, borderRadius: '50%', background: 'var(--muted)', border: '2px solid var(--bg3)' }} />
         )}
       </button>
@@ -2153,6 +2131,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     setActor(null, null);   // ล้างตัวตนผู้ใช้ (ชื่อ+uid) ตอน logout
     setDeptAdmin(false);
     setSharedAccount(false);
+    setHomeSection(null);
     /* 🧹 ล้าง cache ทะเบียนกลางของเครื่องนี้ด้วย (28/10)
        เดิม logout ไม่ล้างอะไรเลย ⇒ ของพิษ (เช่นลิสต์ไลน์ว่างที่ถูกจดไว้ 4 ชม.) ยังค้าง
        ⇒ ต้องบอกหน้างานให้ "เปิด incognito" ซึ่งเขาไม่เข้าใจและทำไม่ถูก
@@ -2206,7 +2185,13 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   const [paletteOpen, setPaletteOpen] = useState(false);
   useEffect(() => {
     const onKey = (e) => {
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); setPaletteOpen(v => !v); }
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        /* 🧭 ต้นแบบ Core: Ctrl+K = ช่องค้นหาตารางบนแถบบน · หน้าไม่มีตาราง = เปิดค้นหาเมนูเหมือนเดิม */
+        const top = CORE_SHELL ? document.getElementById(TOP_SEARCH_ID) : null;
+        if (top && !top.disabled) { top.focus(); top.select(); return; }
+        setPaletteOpen(v => !v);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -2433,6 +2418,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
         }}>
           {/* 📲 "เครื่องนี้ยังไม่เปิดแจ้งเตือน" — มือถือเท่านั้น (คอมไม่เปลี่ยนแม้แต่พิกเซลเดียว)
               เดิมปุ่มเปิดซ่อนในกระดิ่ง ⇒ 74 จาก 102 คนที่ได้รับแจ้งเตือนไม่มีเครื่องผูกไว้เลย (วัด 20/10) */}
+          {CORE_SHELL && !isMobile && !tvShell && (
+            <TopHeader navItem={NAV_ITEMS.find(n => n.to === location.pathname)} pathname={location.pathname} userName={userFullName} avatarUrl={userAvatarUrl} />
+          )}
           <MobilePushPrompt userId={userId} />
           {/* 🏭 ทะเบียนไลน์โหลดไม่สำเร็จ = dropdown ไลน์ว่างทั้งแอป — ต้องบอก ห้ามปล่อยให้เดาเอง
               (82 จาก 89 จุดที่เรียก loadLinesRes() ทิ้ง error ทิ้ง ⇒ ตาข่ายต้องอยู่ที่เดียวตรงนี้) */}
@@ -2814,7 +2802,9 @@ export default function App() {
   useEffect(() => {
     if (!profileLoaded) return;
     setDeptAdmin(impersonating ? !!viewAs?.deptAdmin : userIsDeptAdmin);
-  }, [profileLoaded, impersonating, viewAs, userIsDeptAdmin]);
+    // คีย์ ai:assist_mtn · โหมดจำลองไม่มีตำแหน่งให้เลือก ⇒ จำลองเป็นหัวหน้าแผนก
+    setHomeSection(impersonating ? ((viewAs?.sections || [])[0] ?? null) : userSection, impersonating ? 'dept_head' : userPosition);
+  }, [profileLoaded, impersonating, viewAs, userIsDeptAdmin, userSection, userPosition]);
   // ค่า effective ที่ส่งเข้า layout ทั้งต้น (จำลอง = ทับด้วยค่าที่เลือกในโหมด)
   const effRole     = impersonating ? viewAs.role : userRole;
   const effLineId   = impersonating ? (viewAs.lineId ?? null) : userLineId;
@@ -3016,6 +3006,7 @@ export default function App() {
           = ไม่บล็อก (พฤติกรรมเดิม) · ฝั่ง DB ของ Main มีด่าน has_perm ซ้อนอีกชั้น */
     setUserAccountKind(data?.account_kind ?? null);
     setSharedAccount(data?.account_kind === 'shared');
+    setHomeSection(ident.section, data?.position);
     scopeKeyRef.current = profileScopeKey({
       role: data?.role, lineId: ident.line_id, team: ident.team, section: ident.section,
       sections: finalSections, respCcs: ccList, isDeptAdmin: data?.is_dept_admin === true,
@@ -3093,6 +3084,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebasePerms คงที่ (useCallback [])
   }, [session?.user?.id]);
 
+  // 🏭 INET เท่านั้น: ธงบังคับเปลี่ยนรหัสผ่านครั้งแรก (create-user ตั้งใน user_metadata · เปลี่ยนรหัสแล้วล้างธง)
+  const mustChangePw = IS_GROUP && session?.user?.user_metadata?.must_change_password === true;
+
   return (
     <>
       <div id="noise-overlay" />
@@ -3109,6 +3103,10 @@ export default function App() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--muted)', fontFamily: 'var(--font-display)', fontSize: 14 }}>
           {tr("กำลังโหลด...")}
         </div>
+      ) : mustChangePw ? (
+        /* 🏭 INET: บัญชีที่ admin สร้าง ต้องเปลี่ยนรหัสก่อนเข้าหน้าอื่น (user 17/12) · ธงจาก create-user (GRP_MODE)
+           Render/Supabase: IS_GROUP = false = ไม่เข้าเงื่อนไขนี้เลย · 📄 docs/modules/group-platform.md §ขั้น E6 */
+        <ChangePasswordModal open forced userEmail={session.user.email} onClose={() => {}} />
       ) : (
         <Router key={lang}>
           <Routes>

@@ -15,26 +15,13 @@
  *
  * ⚠️ ป้ายช่องติ๊กถอดมาจากฟอร์มกระดาษที่สแกนมา — ถ้าตัวสะกดไม่ตรงของจริง แก้ที่ 3 ลิสต์ข้างล่างนี้
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot, sigAt } from '../utils/docForms';
 /* 📎 ภาคผนวกรูป = เอกสารแนบ ไม่ใช่เนื้อฟอร์ม (ของกลาง ห้ามเขียนซ้ำในใบ) */
 import { photoAppendixHtml, PHOTO_APPENDIX_CSS, waitImgsScript } from './photoAppendix';
 import tsLogoUrl from '../assets/TS logo.png';
 import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-async function urlToDataUrl(url) {
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 /* ── ช่องติ๊กตามฟอร์มกระดาษ (label = ที่พิมพ์บนใบ · match = คำที่ใช้จับคู่กับชื่อประเภทในระบบ) ── */
 export const QUALITY_BOXES = [

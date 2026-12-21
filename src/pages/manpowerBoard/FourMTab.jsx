@@ -25,17 +25,17 @@ function FourMCard({ d, logs, tv }) {
         {FOUR_M.map(m => {
           const s = st[m.key];
           const bad = s.abnormal;
-          const tone = !d.lines.length ? '#64748b' : bad ? '#ef4444' : '#22c55e';
+          const tone = !d.lines.length ? 'var(--muted)' : bad ? 'var(--red)' : 'var(--green)';
           return (
-            <div key={m.key} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 8, alignItems: 'stretch' }}>
-              <div style={{ background: m.color, color: m.key === 'machine' ? '#1f2937' : '#fff', fontWeight: 800, fontSize: 14, borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px 4px' }}>{trI18n(m.label)}</div>
+            <div key={m.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(88px, 112px) 1fr', gap: 8, alignItems: 'stretch' }}>
+              <div style={{ background: m.color, color: m.key === 'machine' ? 'var(--text)' : 'var(--accent-ink)', fontWeight: 800, fontSize: 13, borderRadius: 'var(--r-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px 4px', textAlign: 'center' }}>{trI18n(m.label)}</div>
               <div style={{ border: `2px solid ${tone}`, borderRadius: 'var(--r-md)', padding: '6px 10px', minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 16, color: tone }}>
+                <div style={{ fontWeight: 800, fontSize: 15, color: tone }}>
                   {!d.lines.length ? trI18n("ไม่รู้") : bad ? `${trI18n("ผิดปกติ")} · ${s.rows.length} ${trI18n("ใบ")}` : trI18n("ปกติ")}
                   {bad && s.pending > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginLeft: 6 }}>{trI18n('(รออนุมัติ')} {s.pending})</span>}
                 </div>
                 {s.rows.slice(0, descMax).map(r => (
-                  <div key={r.id} style={{ fontSize: 12, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.description}>
+                  <div key={r.id} style={{ fontSize: 12, color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-tip={r.description}>
                     · {r.line_name} — {r.description || trI18n("(ไม่มีรายละเอียด)")}
                   </div>
                 ))}

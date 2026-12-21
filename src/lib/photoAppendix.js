@@ -1,3 +1,4 @@
+import { esc } from './printHelpers.js';
 import { tr } from '../utils/i18n.js';
 /**
  * photoAppendix — "ภาคผนวก: รูปหลักฐาน" ต่อท้ายใบพิมพ์ที่ขึ้นทะเบียนเอกสาร (2026-10-13 · คำสั่ง user)
@@ -21,7 +22,6 @@ import { tr } from '../utils/i18n.js';
  *   หน้าพิมพ์จึงดึงเท่าจำนวนรูปที่มีจริง (คนกดพิมพ์เอง นานๆ ครั้ง) · อย่าเอา pattern นี้ไปใช้กับจอรายการ
  */
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /** CSS ของหน้าภาคผนวก — ไม่แตะ @page ของเอกสารแม่ (แนวกระดาษตามใบหลักเสมอ) */
 export const PHOTO_APPENDIX_CSS = `

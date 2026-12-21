@@ -1,3 +1,4 @@
+# ⛔ 21/12: ห้ามรัน — กำลังรวม 2 ฐานเป็นก้อนเดียว (user สั่ง) ไฟล์นี้ยังเขียนสำหรับ 2 ฐาน · docs/modules/inet-migration.md §15
 # ══ ระบบกรุ๊ป ขั้น A — ปิด DR anon บนฐาน INET (thai_summit_2) · ดึงไฟล์จาก GitHub (07/12/2026) ══
 # 🔴 รันหลัง build esm-web แบบ VITE_ESM_PLATFORM=group เสร็จแล้วเท่านั้น (build เก่าส่ง anon = อ่าน DR ไม่ได้ทันที)
 # วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin · ตัวไฟล์ SQL ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
@@ -45,6 +46,7 @@ spec:
             - { name: ACTION, value: "apply" }          # apply / rollback
             - { name: HOME, value: /tmp }
             - { name: PGDATABASE, value: "thai_summit_2" }
+            - { name: PGPORT, value: "5002" }          # เครื่องหลักตรง — 5000 = PgBouncer โหมด transaction (21/12 · เหมือน Job 8–10)
           command:
             - bash
             - -c

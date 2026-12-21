@@ -40,6 +40,16 @@ let _sharedAccount = false;
 export function setSharedAccount(v) { _sharedAccount = !!v; }
 export function isSharedAccount() { return _sharedAccount; }
 
+/* 🔧 เป็นหัวหน้า/วิศวกรของหน่วยช่างไหม — ใช้กับคีย์ `ai:assist_mtn` เท่านั้น (21/12)
+   ตำแหน่ง = `profiles.position` (ที่ปฏิบัติงานจริง ไม่ใช่ตำแหน่ง HR) · ว่าง = ไม่ได้ (ธุรการ/ช่างที่เป็นแอดมินหน่วยงานไม่ได้)
+   regex + ลิสต์ตำแหน่งต้องตรงกับ `can_ai_assist()` ฝั่ง Main (migration 20261221_ai_assist_mtn_heads_position_main.sql · มีเทส) */
+const MTN_HOME = /(mtn|maint|ซ่อม)/i;
+const MTN_HEAD_POS = ['engineer', 'line_leader', 'dept_head', 'section_head', 'manager'];
+let _mtnHome = false;
+export function setHomeSection(section, position) {
+  _mtnHome = MTN_HOME.test(String(section ?? '')) && MTN_HEAD_POS.includes(position);
+}
+
 export async function loadPermissions(forceRefresh = false) {
   if (cache && !forceRefresh) return cache;
   if (loadingPromise && !forceRefresh) return loadingPromise;
@@ -227,6 +237,10 @@ export function canAccessPage(path, role) {
   if (path === '/line-stock') {
     return hasPermission('page:/line-stock', role) || hasPermission('page:/monitoring', role);
   }
+  /* 🤖 หัวหน้าช่าง (21/12) — เข้าหน้าได้ด้วยคีย์ action (มีผลเฉพาะบัญชีที่สังกัดหน่วยช่าง) · แท็บ/ทะเบียนที่เห็นกรองในหน้า */
+  if (path === '/ai-assist') {
+    return hasPermission('page:/ai-assist', role) || mtnHeadAi(role);
+  }
   if (path === '/display-rotation') {
     return hasPermission('page:/display-rotation', role) || hasPermission('display_rotation:manage', role);
   }
@@ -278,6 +292,14 @@ export function canSeeded(resource, action, role) {
   if (role === 'admin') return true;
   return isActionSeeded(resource, action) && can(resource, action, role);
 }
+
+/* 🤖 ผู้ช่วย AI มี 2 ระดับ (21/12 · คำสั่ง user "เปิดให้หัวหน้าช่าง" แบบเฉพาะหัวหน้า) · 📄 docs/modules/ai-assist.md §สิทธิ์
+   · เต็ม `ai:assist` = ทุกอย่าง (admin) · จำกัด `ai:assist_mtn` = หัวหน้าช่าง ไม่รวมคำแปล EN + ประเภท Downtime */
+function mtnHeadAi(role) {
+  return _mtnHome && !_sharedAccount && canSeeded('ai', 'assist_mtn', role);
+}
+export function canAiFull(role) { return canSeeded('ai', 'assist', role); }
+export function canAiAssist(role) { return canAiFull(role) || mtnHeadAi(role); }
 
 /**
  * สิทธิ์ "ลบ" แบบแยก — deploy-safe:

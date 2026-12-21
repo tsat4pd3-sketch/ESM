@@ -21,10 +21,12 @@ import { tr } from './i18n.js';
 
 const avg = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 
-/** ชื่อปัญหาของใบ — กลุ่ม > หัวข้อย่อย · ว่าง/กำกวม = ป้ายกลาง (ไม่เดา) */
-export function problemLabelOf(o) {
+/** ชื่อปัญหาของใบ — กลุ่ม > หัวข้อย่อย · ว่าง/กำกวม = ป้ายกลาง (ไม่เดา)
+ *  canon (ไม่บังคับ) = ฟังก์ชันชื่อเดิม → ชื่อหลักของหัวข้อย่อย ("นับรวมในกราฟ" · src/utils/labelAlias.js) */
+export function problemLabelOf(o, canon = null) {
   const g = String(o?.problem_group || '').trim();
-  const c = String(o?.problem_characteristic || '').trim();
+  const c0 = String(o?.problem_characteristic || '').trim();
+  const c = canon ? String(canon(c0) || '').trim() : c0;
   if (g && !isVague(g)) return c && !isVague(c) ? `${g} · ${c}` : g;
   if (c && !isVague(c)) return c;
   return UNGROUPED_LABEL;
@@ -32,9 +34,10 @@ export function problemLabelOf(o) {
 
 /**
  * @param orders  ใบ MO ของเครื่อง (จาก RPC — ครบทุกคอลัมน์)
- * @param opts    { prsBy: {orderId:[pr]}, laborBy, partsBy, now }
+ * @param opts    { prsBy: {orderId:[pr]}, laborBy, partsBy, now, canon }
+ *                canon = ชื่อเดิม → ชื่อหลัก ใช้เฉพาะตัวนับ "ปัญหาที่เจอบ่อย" · ตารางรายใบ (rows.problem) คงชื่อที่คนแจ้งเลือก
  */
-export function summarizeMachineHistory(orders = [], { prsBy = {}, laborBy = null, partsBy = null, now = Date.now() } = {}) {
+export function summarizeMachineHistory(orders = [], { prsBy = {}, laborBy = null, partsBy = null, now = Date.now(), canon = null } = {}) {
   const rows = (orders || []).map(o => {
     const labor = laborBy ? (laborBy[o.id] || []) : null;
     const parts = partsBy ? (partsBy[o.id] || []) : null;
@@ -59,7 +62,8 @@ export function summarizeMachineHistory(orders = [], { prsBy = {}, laborBy = nul
   for (const r of live) {
     const t = r.o.repair_type || tr("ไม่ระบุประเภท");
     byType[t] = (byType[t] || 0) + 1;
-    byProb[r.problem] = (byProb[r.problem] || 0) + 1;
+    const pk = canon ? problemLabelOf(r.o, canon) : r.problem;   // นับรวมตามชื่อหลัก
+    byProb[pk] = (byProb[pk] || 0) + 1;
   }
   const spellings = [...new Set((orders || []).map(o => String(o.machine_no || '').trim()).filter(Boolean))];
   return {

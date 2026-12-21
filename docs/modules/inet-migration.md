@@ -8,7 +8,7 @@
 |---|---|
 | ย้ายอะไร | **ทั้งระบบ** — หน้าเว็บ + ฐานข้อมูล + login + ไฟล์ + realtime + edge function ไปอยู่ INET ที่เดียว ("one stop service") |
 | วิธี | **ยกชุดเดิมไปรันบน INET** (โปรแกรม open source ชุดเดียวกับ Supabase) — **ไม่เขียนหลังบ้านใหม่** |
-| ฐานข้อมูล | **รวม Main + DR เป็นฐานเดียว** · 🔁 **04/12: ชุดทดลองใช้ 2 ฐานแยกตามที่ INET copy ไว้** (§12) |
+| ฐานข้อมูล | **รวม Main + DR เป็นฐานเดียว** · ~~04/12: ชุดทดลองใช้ 2 ฐานแยก (§12)~~ · 🔁 **21/12: กลับมารวมเป็นก้อนเดียว ทั้งฐานและไฟล์ (§15)** |
 | ของเดิม | **ห้ามแตะ** — รันต่อเหมือนเดิม · ชุด INET มีไว้ลองใช้ + ให้ผู้บริหารเห็นก่อนขออนุมัติย้าย |
 | ข้อมูล | ยกของเก่าไป**ครบ ไม่ตกหล่น** |
 | จอสดไม่ขยับเอง (ต้องกด back/forward ถึงเปลี่ยน) ทั้งที่ websocket 101 · log realtime `schema "realtime" does not exist` + `MigrationsFailedToRun` (รอบ 2: `role "dashboard_user" does not exist`) | realtime สร้างแค่ตาราง ไม่สร้าง schema `realtime` (Supabase จริง image postgres สร้างให้) | `plainpg/07_realtime_schema.sql` ผ่าน Job `7-realtime-schema.yaml` ทั้ง 2 ฐาน แล้ว Restart rollout esm-realtime + esm-dr-realtime (09/12) |
@@ -233,6 +233,19 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 
 ### 12.2 สิ่งที่ยังไม่ทำงานในชุดทดลอง (รู้แล้ว · ไม่บล็อกการลองใช้)
 - **cron 26 งาน + แจ้งเตือน** — VM ไม่มี `pg_cron`/`pg_net` · trigger ที่เรียก `net.http_post` (`fn_notify_push` · `four_m_wf_notify`/`four_m_wf_on_status`)
+  → **Job 10 `inet/stack/openshift/db-setup-job/10-cron.yaml`** (17/12):
+    · รอบแรก 17/12 ✅ ขั้นล้าง token Telegram (`20261210f`) ผ่าน (token 0 · ห้อง 0) · ❌ ขั้น cron หยุดที่ด่าน ไม่ได้ตั้งงานเลย —
+      **ของจริงบน INET (ตรวจด้วย Job อ่านอย่างเดียว): pg_cron อยู่ฐาน `postgres` (`cron.database_name`) · pg_net อยู่ `thai_summit_esm` (`pg_net.database_name`)** ·
+      🔴 **INET ตั้งงาน SQL ล้วนไว้แล้ว 15 งาน** (`esm-*` 11 · `ts2-*` 3 · `purge-cron-logs` · ผู้ใช้ `postgres` · ตารางเวลา/คำสั่งตรง cloud ·
+      รันสำเร็จทุกรอบตั้งแต่ 10/12 · **ปิดไว้ 5:** สแกน LPA 3 · สแกนกะว่าง · สแกนตำแหน่งประจำ) — ไม่อยู่ในรีโป
+    · เขียนใหม่ 17/12: **ไม่แตะ 15 งานนั้น** (ตั้งซ้ำ = ฟาร์ม EXP บวก 2 รอบ/วัน) · เติมแค่ **HTTP 14 งาน** ที่ cloud มีแต่ INET ไม่มี ชื่อแบบ INET (`esm-*` Main · `ts2-*` DR) ·
+      ตั้งที่ฐาน `postgres` ด้วย `cron.schedule_in_database(…, 'thai_summit_esm', 'postgres')` (รันในฐานที่มี pg_net · ในนาม postgres เหมือนงานเดิม — ผู้ใช้อื่นต้องใช้รหัสตอน pg_cron ต่อ = ล้มเงียบ) ·
+      ด่าน+ทดสอบทางแยกเป็น `plainpg/10_cron_inet_check.sql` (ฐาน thai_summit_esm: token ต้องว่าง · ยิง `/gw-health` ทั้ง 2 ประตู) ·
+      มีงานอื่นยิง `/functions/v1/` อยู่แล้ว = หยุด (กันยิงซ้ำ) · ย้อน = ถอด 14 งานด้วย jobid · **ไม่เอา `deploy-tick`** · ไม่แนบ JWT ·
+      🔴 pg_net ยิงจาก **VM** ⇒ ใช้ลิงก์ route สาธารณะ · เทส `tests/test-cron.mjs` 27/27 (จำลอง 15 งานของ INET)
+    · ✅ **รอบ 2 (`esm-db-cron-2`) ผ่าน:** HTTP 14 · ชี้ Supabase 0 · SQL ของ INET 15 · รวม 29 · `/gw-health` 200 ทั้ง 2 ประตู ⇒ **VM เรียก route ได้ ไม่ต้องขอ INET เปิดทาง** ·
+      ⚠️ `cron.job_run_details` = succeeded แปลว่า *เข้าคิว pg_net แล้ว* ไม่ใช่ฟังก์ชันตอบสำเร็จ — ดูผลจริงที่ `net._http_response` (ฐาน thai_summit_esm · เก็บราว 6 ชม.)
+    · 5 งานที่ INET ปิดไว้: **ไม่เปิดเอง** — ถาม user/INET ก่อน (สแกนพวกนี้สร้างแจ้งเตือนในแอปจากข้อมูลสำเนา)
   มี `exception when others` ครอบ ⇒ **การบันทึกไม่พัง** แค่แจ้งเตือนไม่ออก (ตรวจจาก migration 04/12)
 - **ฟังก์ชันฝั่ง DR 3 ตัว** `demand-mail-file` `energy-meter-admin` `integration-admin` เขียนที่อยู่ Main ของ cloud ตายตัว
   (`MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co'`) เพื่อตรวจ login ⇒ token ของ INET = 401
@@ -261,6 +274,7 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 |---|---|---|
 | login ได้แต่ค้างหน้า loading · 403/401 `42501 permission denied for table profiles` | สำเนาฐานไม่พา GRANT ของ anon/authenticated มา | Job `esm-db-grants` (`inet/stack/plainpg/04_grants_*.sql`) — **รันซ้ำทุกครั้งที่ copy ฐานใหม่** |
 | แถบแดง "เชื่อมต่อฐานข้อมูลไม่ได้" เป็นพักๆ · log PostgREST `Failed listening … pgrst channel` ทุก ~30 วิ | HAProxy/PgBouncer ตัด connection ว่าง + LISTEN ใช้ไม่ได้ | env `PGRST_DB_CHANNEL_ENABLED=false` + `PGRST_DB_POOL_MAX_IDLETIME=10` (แก้ schema แล้วต้อง restart esm-rest เอง) |
+| งาน cron HTTP (Job 10) บางตัวตอบ 500 `prepared statement name is already in use` / `Could not query the database for the schema cache` (21/12) | ⏳ **สมมติฐาน ยังไม่ยืนยันบนของจริง:** `esm-dr-rest` (หรือ `esm-rest`) บน INET ขาด env 3 ตัวที่ `esm-stack.yaml` มีแล้ว (แก้ไฟล์ไม่ได้เปลี่ยน object ที่รันอยู่) | เช็ค/เติม `PGRST_DB_PREPARED_STATEMENTS=false` · `PGRST_DB_CHANNEL_ENABLED=false` · `PGRST_DB_POOL_MAX_IDLETIME=10` ทั้ง 2 deployment แล้วรัน Job อ่านผลซ้ำ |
 | `Failed to fetch` ที่คำขอ URL ยาว (`.in(ids)`) | URL เกิน `large_client_header_buffers` 8k ⇒ 414 ไม่มีหัว CORS | `large_client_header_buffers 4 64k` ใน `inet/stack/gateway/nginx.conf` |
 | **502 Bad Gateway** ที่คำขอ URL ~4 KB ขึ้นไป (ทั้งที่แบ่งชุดแล้ว) | PostgREST ตอบหัว `Content-Location` = URL ทั้งเส้น ⇒ หัวคำตอบเกิน `proxy_buffer_size` 4k | `proxy_buffer_size 64k` (ระดับ http ใน nginx.conf) |
 | CORS บล็อก `x-retry-count` ตอน supabase-js ยิงซ้ำ | หัวนี้ไม่อยู่ใน Allow-Headers ของประตู DR | เติมใน `add_header Access-Control-Allow-Headers` |
@@ -269,3 +283,49 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 | (ไม่มีอาการบนจอ — **รั่วเงียบ**) ทดสอบบน INET แล้ว push/แจ้งเตือนเด้งถึงคนใช้ระบบจริง | ฟังก์ชัน 7 ตัวในฐาน Main (`fn_notify_push` · `four_m_wf_notify` · `fn_*_scan` ฯลฯ) ฝัง URL `https://<project>.supabase.co/functions/v1/…` แล้วยิงด้วย pg_net | Job `esm-db-cut-cloud` (`inet/stack/plainpg/06_cut_cloud_http.sql`) เปลี่ยน host เป็น `127.0.0.1:9` — **รันทุกครั้งที่ copy ฐานใหม่** · 🔴 ตอนย้ายจริงต้องชี้ URL ไปบริการบน INET แทน (ไม่งั้นแจ้งเตือนเงียบทั้งระบบ) · รันแล้ว 09/12 = Main 7 ตัว / DR 0 |
 | **(ไม่มีอาการผิด — สับสนว่าเปิดตัวไหน)** หน้าเว็บบน INET เห็นข้อมูลเมื่อวาน ทั้งที่ฐานสำเนาหยุด 03/12 · และเวอร์ชันไม่อัปเดตตาม Render | ลิงก์ `esm-<project>.apps…` = Deployment `esm` ของขั้น 1 (18/11 · `deploy/inet-esm.yaml`) **ต่อ Supabase ตัวจริง** + build จาก branch เก่า ไม่ใช่ชุดทดลอง | 16/12 ปิด Deployment `esm` (0 pod) · หัวไฟล์ yaml เขียนว่าเลิกใช้ · ชุดทดลอง = `esm-gateway-<project>.apps…` (หน้าเว็บ `esm-web` จาก main) · 🔴 **บน INET ไม่มี build อัตโนมัติ** (trigger แค่ ConfigChange) ⇒ อยากได้เวอร์ชันล่าสุดต้องกด Start build `esm-web`/`esm-functions` เอง |
 | กดบันทึกที่ `/energy` ตั้งค่าตู้ / `/integrations` แล้วขึ้น **"Failed to send a request to the Edge Function"** (ไม่ใช่ 401) | ประตู DR (`:8081`) ตอบ CORS preflight เอง แต่ Allow-Headers ไม่มี `x-esm-token`/`x-esm-apikey` ที่ฟังก์ชัน DR 3 ตัวใช้ ⇒ เบราว์เซอร์ไม่ยิงคำขอเลย (บน Supabase ฟังก์ชันตอบ OPTIONS เอง จึงไม่เคยพัง) | 16/12 เติมใน `inet/stack/gateway/nginx.conf` + ด่าน `inetGatewayCors.test.mjs` (หัวที่ฟังก์ชันไหนอนุญาต ต้องอยู่ในประตู DR) · มีผลเมื่อ build `esm-gateway` ใหม่ · 🔴 BuildConfig บน INET ทุกตัวต้องมี `resources` (ไม่งั้นติดโควต้า — เจอซ้ำที่ `esm-functions` 16/12) |
+| ผ่านประตูแล้ว แต่ฟังก์ชัน DR ตอบ **"ล็อกอินหมดอายุ — ออกแล้วเข้าระบบใหม่"** แม้ login ใหม่ | Deployment `esm-dr-functions` บน INET สร้างก่อนเติม `MAIN_URL` ใน `esm-stack.yaml` (09/12) ⇒ ฟังก์ชันถอยไปตรวจ token กับ Supabase ตัวจริง = ไม่รู้จัก token INET | 16/12 เติม env `MAIN_URL=http://esm-gateway:8080` ที่ Deployment → Environment (บันทึกแล้ว pod ใหม่ขึ้นเอง) → บันทึกผ่าน ✅ · 🔴 **แก้ `esm-stack.yaml` แล้ว ของบน INET ไม่เปลี่ยนตาม** — ต้องไปแก้ใน console เองทุกครั้ง · `esm-dr-functions` เคยถูกตั้ง 0 pod (ตอนโควต้าเต็ม) เปิดคืน 1 แล้ว |
+| Job 9 (`9-push-reset.yaml`) — ป้องกันก่อนรัน | Secret `esm-db-admin` ชี้พอร์ต 5000 = PgBouncer ซึ่งไม่รับ startup param `options` ⇒ `PGOPTIONS` ที่ส่งกุญแจ VAPID ไม่ถึงฐาน | 17/12 Job ทับ `PGPORT=5002` (เครื่องหลักตรง) เฉพาะ Job นี้ |
+| Job 10 รอบแรก — ขั้น cron หยุดที่ด่าน "pg_cron ติดตั้งที่ฐาน postgres" | เอกสารเขียนว่า pg_cron+pg_net อยู่ `thai_summit_esm` (เดาจาก "pg_net เฉพาะ thai_summit_esm") · ของจริง pg_cron อยู่ `postgres` และ INET ตั้งงาน SQL 15 ตัวไว้แล้วโดยไม่มีในรีโป — ถ้าด่านไม่หยุด งานจะไม่รันเลย และถ้าตั้งที่ postgres ตามไฟล์เดิม ฟาร์ม EXP จะรันซ้ำ | 17/12 Job อ่านอย่างเดียวตรวจค่าตั้ง+`cron.job` ก่อน แล้วเขียนไฟล์ใหม่ให้เติมเฉพาะที่ขาด · **บทเรียน: ก่อนเขียนลง DB ของ INET ให้ตรวจของจริงด้วย Job อ่านอย่างเดียวก่อนเสมอ อย่าเชื่อเอกสาร** |
+
+## 14. ชุดทดลองฐานเปล่าให้โรงงานอื่น (16/12/2026 · คำสั่ง user)
+> user: *"แยกเป็นถาดบ้างเลย แบบว่าเหมือนเป็นโปรแกรมเปล่า ๆ ไม่มีข้อมูลอะไรเลย … ให้ยูสเซอร์ที่เขาจะลองใช้ไปลองสร้างข้อมูลเอง"* + *"เก็บไว้ ล้างแค่ข้อมูลโรงงาน"* (เก็บตารางตั้งค่าระบบ) · ฐานสำเนาเดิม `thai_summit_esm`/`thai_summit_2` **ไม่แตะ**
+- **รั่วเงียบที่ปิดแล้ว:** หน้าเว็บ 8 จุด (Checkin · DailyReport ×2 · MtnRepair · PMCheckData · PMSchedule · Tpm · `utils/notifyEvent.js`) เขียน URL edge ของ Supabase cloud ตายตัว ⇒ เว็บ INET ยิงแจ้งเตือนเข้าระบบจริง (ตัวส่ง 3 ตัวไม่ตรวจ JWT) ·
+  แก้ด้วย `src/utils/edgeFnUrl.js`: build ที่ไม่ใช่ `IS_GROUP` (Render) = URL เดิมตัวต่อตัว · `IS_GROUP` = `VITE_SUPABASE_URL` (ไม่ตั้ง = path ตัวเอง ไม่ถอยไป cloud) · ด่าน `edgeFnUrl.test.mjs` (ห้ามเขียน `*.supabase.co/functions/v1/` ตายตัวใน `src/`)
+- **สคริปต์ล้าง:** `inet/stack/plainpg/10_blank_plant.sql` — superuser · ทรานแซกชันเดียว · นับตรวจแล้ว rollback ถ้าเหลือ · **ไม่ส่ง `mode=apply` = ซ้อมอย่างเดียว** (21/12) · 2 ทาง: ฐานใหม่ `confirm=CLEAR_PLANT_DATA` / ฐาน INET เดิม `confirm=CLEAR_TSAT4_ON_INET` · ฐานชื่อ `postgres` (= Supabase) หยุดเสมอ
+  · **เก็บ 8 ตาราง:** `role_permissions` `permission_catalog` `nav_groups` `notification_rules` `wf_defs` `wf_versions` `doc_forms` `doc_form_revisions` (คอลัมน์ FK ที่ชี้ตารางที่ถูกล้าง เช่น `created_by` `updated_by` `channel_id` = null)
+  · **ล้าง:** public + archive ที่เหลือทั้งหมด (master data รวม) · auth ทั้งหมด (ยกเว้น `schema_migrations`) · `storage.objects` (bucket เก็บไว้)
+  · ซ้อม 16/12 บน Postgres 16 ในเครื่องด้วย fixture ของ `inet/test/` + ตารางเก็บจำลอง: ด่านหยุดถูก · ฐานชื่อเดิมไม่ถูกแตะ · ล้างแล้วรันซ้ำได้
+  · แยก TRUNCATE/DELETE แบบวนจนนิ่ง: ตารางที่ถูกชี้จากตารางนอกชุด TRUNCATE (ตารางเก็บ · ตาราง DELETE · schema อื่น) = DELETE (เช่น `wf_defs`→`profiles`→`employees`/`org_nodes`) · ตารางนอกรายการที่ชี้มาตารางที่ถูกล้าง = แค่แจ้ง NOTICE ไม่แตะ · ซ้อมซ้ำ 16/12 ด้วยโครง Main จำลอง (profiles ชี้ employees/org_nodes/auth.users) ผ่าน (รีวิว Codex บน PR 49)
+- **โหมดกรุ๊ป (16/12 · user: INET = ระบบเดียวใช้ร่วมทั้งเครือ · ล้างข้อมูล TSAT4 ก่อนให้ทุกบริษัทลอง):** สคริปต์รู้เองเมื่อฐานมี schema `grp`
+  ① `org_nodes` เก็บเฉพาะชั้นบน `company_group`/`spg`/`company`/`plant` (ส่วน/แผนก/ไลน์ลบ) ② `grp` เก็บตั้งค่า (`settings` `modules` `module_switches` `site_profile` `fn_backup` · `archive.grp_*`) ③ `grp` ล้างคน/ประวัติ (`super_users` `site_admins` `admin_log` `profile_home` `overview_nodes` `storage_object_plant` `template_log`)
+  · ตรวจท้าย: แถวที่เก็บไว้ห้ามชี้โหนดที่ถูกลบ (เจอ = rollback ทั้งก้อน) · โหมดเดี่ยว: ขั้น null FK ตอนนี้ null เฉพาะ FK ที่ชี้ตารางที่ถูกล้าง (ซ้อมเทียบสคริปต์เก่า = ผลเท่ากันทุกตาราง)
+  · ซ้อม 16/12 บน PG16: org_nodes 44 → 4 · profiles/auth/ประวัติ = 0 · ตั้งค่า grp + 8 ตารางเก็บครบ · รันซ้ำผ่าน · ไม่ใส่ confirm / ชื่อ `thai_summit_esm` = หยุด
+  · ✅ **21/12 user เคาะ: เก็บข้อมูล TSAT4 ไว้ก่อน (ใช้พิสูจน์ว่าโรงงานอื่นมองไม่เห็น) แล้วค่อยล้างในฐานเดิม** ⇒ ไม่ต้อง copy ฐานใหม่ ไม่ต้องแก้ด่านชื่อฐานของไฟล์ group · ล้างผ่าน Job `db-setup-job/11-blank-tsat4.yaml` (`ACTION=check` ซ้อม → `wipe`)
+    — ต้องรัน **Job 8 พร้อม `SUPER_EMAIL` ก่อน** (ไม่มี super = สคริปต์หยุด) · บัญชี super เก็บไว้ (รหัสผ่านเดิม · ผูกพนักงาน/ไลน์/ส่วนงาน = ว่าง) คนอื่นลบหมด
+    — เก็บเพิ่มจากกติกา 16/12: ทะเบียนกลางทั้งเครือ (`grp.shared_tables` เช่น บริษัท · Cost Center · แคตตาล็อก KPI · หน่วยนับ) · ค่ากรุ๊ปของตารางค่าตั้ง (`grp.config_tables`) · `notification_settings` (กุญแจ push)
+    — แก้บั๊กที่จะทำให้ฐาน DR ล้างไม่ได้ (มี `grp` แต่ไม่มี `org_nodes`) · FK ตรวจเองทุกเส้นที่ชี้ตารางที่ล้าง · เทส `plainpg/tests/test-blank-plant.mjs`
+    — ⚠️ ล้างแล้วย้อนไม่ได้ (ต้อง copy จาก Supabase ใหม่) · ไฟล์จริงบน PVC storage ไม่ถูกลบ แค่เปิดจากแอปไม่ได้
+  · 🔴 เฉพาะฐานที่ **ไม่มี** `grp` ตอนล้าง (ทาง ก · ฐานชุดกรุ๊ปเก็บ `cost_centers` ไว้แล้ว 21/12): ล้างแล้ว `cost_centers` ว่าง ⇒ ลำดับต้องเป็น **ล้าง → `20261221a` (ผังชั้นบน) → `20261222a` (Cost Center 707 รหัสใต้ 18 โรงงาน)** · ซ้อม 17/12 บน PG16 แบบ Job 8: ล้าง (cost_centers 2 → 0) → ผัง 8/26/18 → CC 707 ครบ 18 โรงงาน · รันซ้ำได้ · ย้อน E8 ได้ · ย้อน E7 ก่อน E8 = ถูกปฏิเสธ
+- **ลำดับบน INET แบบแยกฐานใหม่ (ไม่ใช้แล้ว 21/12 — ใช้ Job 11 ล้างในฐานเดิม · เก็บไว้อ้างอิง):** ① INET copy 2 ฐานเป็นชื่อใหม่ ② รัน `10_blank_plant.sql` ทั้ง 2 ฐาน ③ แก้ `DB_NAME_MAIN`/`DB_NAME_DR` ใน ConfigMap `esm-stack-config` + PVC storage ก้อนใหม่ → `STEP=storage` ④ build `esm-web` ใหม่ + สร้างบัญชี admin คนแรกของโรงงานนั้น
+- ⚠️ ยังไม่ได้ดูของจริง: ตารางที่เก็บอาจมีข้อความของโรงงานเดิม (เช่นเลขฟอร์ม FM ใน `doc_forms`)
+
+## 15. 🔁 รวมเป็น "esm" ก้อนเดียว — ฐาน + ไฟล์ (21/12/2026 · คำสั่ง user)
+> user: *"ตอนแรก ที่แยก ทั้ง db storeage เพราะ เราลองฟรีtier"* · *"ตอนนี้ จะรวมทั้ง db กับ storeage เป็น ก้อนesmก้อนเดียว"* · *"และจะเริ่มจาก0 ในส่วนของ storageเลย"* · *"เราจะไม่แยกบัคเกตแบบ supabse แล้ว"*
+> ใช้กับ**ชุด INET เท่านั้น** — Render + Supabase เดิมยัง 2 project เหมือนเดิม (กฎใน CLAUDE.md ยังจริงกับระบบเดิม)
+
+- 🔴 **พักไว้จนกว่าจะรวมฐานเสร็จ ห้ามรัน:** Job 4 · Job 8 · Job 11 (เขียนสำหรับ 2 ฐาน `thai_summit_esm`/`thai_summit_2`) · `storage-job` (**ยกเลิก** — ไฟล์เริ่มจากศูนย์ ไม่ย้ายของเก่า)
+- **ไฟล์:** S3 ของ INET (Object Storage) bucket จริง**ถังเดียว** · Secret `esm-s3` (`S3_ENDPOINT` `S3_ACCESS_KEY` `S3_SECRET_KEY` `S3_BUCKET`) · storage-api v1.89.12 ตั้ง `STORAGE_BACKEND=s3` · `GLOBAL_S3_BUCKET/ENDPOINT/FORCE_PATH_STYLE` · `TENANT_ID=esm`
+  · ชื่อหมวดในโค้ด (`jig-images` ฯลฯ 26 หมวด · ไม่ซ้ำกันระหว่าง 2 ฝั่ง) = แค่โฟลเดอร์ `esm/<หมวด>/…` ในถังเดียว ⇒ ไม่ต้องแก้โค้ด (โค้ดชุดเดียวกับระบบเดิม)
+  · ⏳ ยังไม่ได้ทดสอบต่อ S3 จริง
+- **ฐาน:** รวม DR (`thai_summit_2`) เข้า `thai_summit_esm` — ไม่สร้างฐานชื่อใหม่ เพราะ `pg_net` ผูกกับฐานนี้แล้ว (ย้าย = ให้ INET แก้ค่าเครื่อง + รีสตาร์ท) · `thai_summit_2` เก็บไว้เป็นทางถอย
+  · วัดของชนใหม่ 21/12 (public ของ Supabase 2 ฝั่ง): ตาราง `audit_log` ตัวเดียว · ฟังก์ชัน `fn_audit` `fn_set_updated_at` `esm_benefits_rollup` `esm_schema_overview` `esm_schema_table` `norm_person_name` · bucket ไม่ชน (ของชนอื่นใน §4 ถูกถอดไปแล้ว 20/12) — ⏳ ต้องเช็คซ้ำบนฐาน INET จริง (สำเนา 03/12 ยังมีตารางเก่า)
+- **ลำดับ:** ① ต่อ S3 ② สคริปต์รวมฐาน + ซ้อม ③ แก้ไฟล์กรุ๊ปให้เป็นฐานเดียว (ไม่ต้องมี Job 4 แยก) ④ ยุบ service ฝั่ง DR · cron · ประตู ⑤ เปิดระบบกรุ๊ป ⑥ ล้าง TSAT4 เมื่อ user สั่ง
+- **② สคริปต์รวมฐาน ✅ เขียน + ซ้อมบน PostgreSQL 17.6 ในเครื่องแล้ว (ข้อมูลปลอม · 21/12) · ⏳ ยังไม่รันบน INET** — `inet/stack/plainpg/12_merge_dr.sh` (+`12a_fingerprint.sql` `12b_merge_finish.sql` `12c_merge_undo.sql`) · เทส `inet/test/run-merge-dr-test.sh` · Job `db-setup-job/12-merge-dr.yaml`
+  · `ACTION`: `check` อ่านอย่างเดียว → `rehearse` รวมจริงในทรานแซกชันเดียว ตรวจ แล้วคืนทั้งหมด → `merge` + `CONFIRM=MERGE_DR_INTO_ESM` → (ถอย) `undo` + `CONFIRM=UNDO_DR_MERGE`
+  · ตรวจก่อนบันทึก: จำนวนแถว + checksum ทุกตาราง · โครงสร้าง/สิทธิ์/RLS/policy/trigger/ฟังก์ชันทุกชิ้น · ของเดิมฝั่ง Main ไม่เปลี่ยน — ไม่ตรงข้อเดียว = คืนทั้งก้อน · เจอชื่อชนที่ยังไม่ได้ตัดสิน = หยุดก่อนแตะฐาน
+  · `thai_summit_2` อ่านอย่างเดียวเสมอ · 🔴 `undo` ลบข้อมูลที่บันทึกในตาราง DR หลังรวมด้วย ⇒ ใช้ก่อนเปิดให้คนใช้เท่านั้น · หลังรันไฟล์กรุ๊ปแล้วต้องย้อนไฟล์กรุ๊ปก่อน
+  · ฟังก์ชันชื่อซ้ำแต่เนื้อต่าง: ของ DR ต่อท้าย `_dr` (`fn_audit_dr` · `esm_benefits_rollup_dr` — `LiveBenefits.jsx` เรียกชื่อใหม่เมื่อ `IS_GROUP`)
+  · audit: id ของ DR +1,000,000,000 · ตัวนับของ Main เดินต่อเลขเดิม · 🔁 **ต่างจาก §5.1:** ไม่เปิดให้ anon อ่าน audit (ระบบกรุ๊ปส่ง JWT ผู้ใช้เสมอ) ⇒ ไม่มี `audit_anon_tables` · เว็บที่ build แบบไม่ใช่ group จะเห็น audit ฝั่งผลิตว่าง
+  · 🔴 สร้างของด้วย role ชั่วคราว เพราะ "สิทธิ์ตั้งต้นของตารางใหม่" ในฐาน Main จะแถมสิทธิ์ anon ให้ตารางที่ยกมา (เช่น คอลัมน์ลับของ `integration_sources`)
+  · ไม่รวมในสคริปต์นี้: bucket/policy ไฟล์ (ทำตอนต่อ S3) · งานตั้งเวลา `ts2-*` (ทำในขั้น ④)
+- **ตรวจ S3:** `inet/stack/s3-check.sh` (Job `esm-s3-check3` · ต้องขึ้น `S3 OK`)

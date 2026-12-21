@@ -228,7 +228,7 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
             {rfq.customer_target_price != null && <> · <Icon glyph="🔒" size="1em" /> {tr("ราคาเป้าหมายลูกค้ามีอยู่ (MKT เห็นตัวเลข) — ต้องตอบว่าเป็นไปได้ไหม")}</>}
           </div>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
-            <Field label={tr("ผลิตได้ไหม *")}>
+            <Field label={tr("ผลิตได้ไหม")} required>
               <select style={inp} value={form.feasible} onChange={e => setF('feasible', e.target.value)}>
                 <option value="">{tr('— เลือก —')}</option>{Object.entries(FEASIBLE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
@@ -238,10 +238,10 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
                 <option value="">{tr('— ไม่ระบุ —')}</option>{Object.entries(JOB_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </Field>
-            <Field label={tr("ไลน์อ้างอิงที่จะผลิต")} hint={form.feasible === 'no' ? tr("ไม่บังคับเมื่อผลิตไม่ได้") : tr("บังคับ")}>
+            <Field label={tr("ไลน์อ้างอิงที่จะผลิต")} required={form.feasible !== 'no'} hint={form.feasible === 'no' ? tr("ไม่บังคับเมื่อผลิตไม่ได้") : undefined}>
               <LineSelect lines={lines} value={form.ref_line_name} onChange={v => setF('ref_line_name', v)} role={role} lineId={lineId} sections={sections} scopeIdx={scopeIdx} style={inp} placeholder={tr('— เลือกไลน์ —')} />
             </Field>
-            <Field label={form.feasible === 'no' ? tr("เหตุผลที่ผลิตไม่ได้ *") : tr("เงื่อนไข / หมายเหตุผลประเมิน")} span={3}>
+            <Field label={form.feasible === 'no' ? tr("เหตุผลที่ผลิตไม่ได้") : tr("เงื่อนไข / หมายเหตุผลประเมิน")} required={form.feasible === 'no'} span={3}>
               <textarea style={{ ...inp, minHeight: 48 }} value={form.feasible_note} onChange={e => setF('feasible_note', e.target.value)} />
             </Field>
           </div>
@@ -273,7 +273,7 @@ export function RfqAssessCard({ rfq, assessments, canEdit, canAssess, fullName, 
             <Field label={tr("ต้องลงทุนเพิ่ม (เครื่อง / แม่พิมพ์ / JIG)")}><textarea style={{ ...inp, minHeight: 56 }} value={form.new_investment} onChange={e => setF('new_investment', e.target.value)} /></Field>
             <Field label={tr("ความเสี่ยง (คุณภาพ · กำลังผลิต · supplier)")}><textarea style={{ ...inp, minHeight: 56 }} value={form.risks} onChange={e => setF('risks', e.target.value)} /></Field>
             <Field label={tr("เวลาเตรียมการ เทียบ SOP ลูกค้า")} hint={rfq.sop_date_customer ? `SOP ${fmtDate(rfq.sop_date_customer)}` : tr("ยังไม่ระบุ SOP")}><textarea style={{ ...inp, minHeight: 56 }} value={form.lead_time_note} onChange={e => setF('lead_time_note', e.target.value)} /></Field>
-            <Field label={`${tr("ราคาเป้าหมายลูกค้าเป็นไปได้ไหม")}${rfq.customer_target_price != null ? ' *' : ''}`} hint={tr("ตอบจากประสบการณ์ — ตัวเลขจริงรอคิดต้นทุน")}>
+            <Field label={tr("ราคาเป้าหมายลูกค้าเป็นไปได้ไหม")} required={rfq.customer_target_price != null} hint={tr("ตอบจากประสบการณ์ — ตัวเลขจริงรอคิดต้นทุน")}>
               <select style={inp} value={form.target_price_feasible} onChange={e => setF('target_price_feasible', e.target.value)}>
                 <option value="">{tr('— เลือก —')}</option>{Object.entries(TARGET_PRICE_FEASIBLE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>

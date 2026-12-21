@@ -40,6 +40,7 @@ import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
 import { getWorkDate, bkkDateStr } from '../utils/workDate';
 import { ALL_FROM, bucketKey, bucketAxis, bucketLabel, rangeDays } from '../utils/timeRange';
+import Switch from '../components/Switch';
 /* ═══════════════════════════════════════════════════════════════════════════════════════
    📈 กำลังคน & Turnover — /workforce-insight (2026-09-02 · คำขอ user)
 
@@ -863,15 +864,8 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
             onChange={e => setThreshold(Math.max(1, Math.min(31, Number(e.target.value) || 20)))} />
           {trI18n('วันขึ้นไป')}
         </label>
-        <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
-          <input type="checkbox" checked={onlyOver} onChange={e => setOnlyOver(e.target.checked)} />
-          {trI18n('แสดงเฉพาะที่ถึงเกณฑ์')}
-        </label>
-        <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
-          title={trI18n('วันหยุดบางวันไม่มีการเช็คชื่อ แต่มีใบจอง OT อยู่ — ปิดตัวเลือกนี้ = นับเฉพาะวันที่มีการเช็คชื่อจริง · วันทำงานเชื่อเช็คชื่อจริงเสมอ ไม่เกี่ยวกับตัวเลือกนี้')}>
-          <input type="checkbox" checked={useBookings} onChange={e => setUseBookings(e.target.checked)} />
-          {trI18n('นับใบจอง OT วันหยุดที่ไม่มีเช็คชื่อด้วย')}
-        </label>
+        <Switch checked={onlyOver} onChange={setOnlyOver}>{trI18n('แสดงเฉพาะที่ถึงเกณฑ์')}</Switch>
+        <Switch checked={useBookings} onChange={setUseBookings} data-tip={trI18n('วันหยุดบางวันไม่มีการเช็คชื่อ แต่มีใบจอง OT อยู่ — ปิดตัวเลือกนี้ = นับเฉพาะวันที่มีการเช็คชื่อจริง · วันทำงานเชื่อเช็คชื่อจริงเสมอ ไม่เกี่ยวกับตัวเลือกนี้')}>{trI18n('นับใบจอง OT วันหยุดที่ไม่มีเช็คชื่อด้วย')}</Switch>
         {!toolsHosted && <span className="spacer" />}
         {!toolsHosted && <button onClick={doExcel} style={csvBtnSt}>{trI18n('Excel (ฟอร์ม HR)')}</button>}
         {!toolsHosted && <button onClick={doCSV} style={csvBtnSt}>CSV</button>}

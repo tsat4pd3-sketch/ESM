@@ -14,7 +14,7 @@
    ผูก FK ไม่ได้) — picker จึงคืนทั้ง id และชื่อ ให้หน้าเลือกเก็บได้ทั้งสองแบบ */
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
-import { cachedMaster, invalidateMaster } from './masterCache';
+import { cachedMaster } from './masterCache';
 import { fetchAllRows } from './fetchAllRows';
 import { setPeopleIndex } from './actorStamp';
 
@@ -49,7 +49,6 @@ export async function loadEmployeesPeople() {
   });
 }
 
-export const invalidatePeople = () => { invalidateMaster(KEY_PROFILES); invalidateMaster(KEY_EMPLOYEES); };
 
 /** @param {{ profiles?: boolean, employees?: boolean }} want — default โหลดเฉพาะ profiles */
 export default function usePeople({ profiles = true, employees = false } = {}) {

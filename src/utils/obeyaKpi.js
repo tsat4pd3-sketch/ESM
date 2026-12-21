@@ -28,8 +28,9 @@ export const OBEYA_AXES = [
       ⇒ หน้าแรก/Dashboard เอาไปใช้ไม่ไหว เลยไปตั้งสีกันเอง จนสีในแถวเดียวกันมี 2 ความหมายปนกัน
       (ดูเหตุการณ์เต็มในหัวไฟล์ `statusTone.js`) · **ห้ามประกาศตาราง STATUS_* ซ้ำที่นี่อีก** */
 import { statusOf, STATUS_LABEL } from './statusTone.js';
-import { localDateStr } from './workDate.js';
-export { statusOf, STATUS_COLOR, statusColor, toneOf, toneInk, hasTarget } from './statusTone.js';
+import { addDaysStr as addDays, localDateStr } from './workDate.js';
+export { addDays };
+export { statusOf, statusColor } from './statusTone.js';
 
 /** ห่างเป้าเท่าไหร่ (บวก = ดีกว่าเป้าเสมอ ไม่ว่าทิศทางไหน) — ใช้โชว์ Δ บนหัวแผง */
 export function gapToTarget(value, target, better = 'up') {
@@ -357,10 +358,4 @@ export function prevRange(mode, today) {
 export const round1 = (v) => (v == null || Number.isNaN(Number(v)) ? null : Math.round(Number(v) * 10) / 10);
 export function ymd(dt) {
   return localDateStr(dt);   // ของกลาง workDate.js (04/12 รวมสำเนา)
-}
-export function addDays(dateStr, n) {
-  const [y, m, d] = String(dateStr).split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() + n);
-  return ymd(dt);
 }

@@ -7840,7 +7840,7 @@ test('🧯 RootErrorBoundary ต้องเก็บ stack + มีปุ่ม
   const bad = [];
   if (!/componentStack/.test(src)) bad.push('ไม่ได้เก็บ componentStack จาก componentDidCatch');
   if (!/error\?\.stack|error\.stack/.test(src)) bad.push('ไม่ได้เก็บ error.stack');
-  if (!/clipboard\.writeText/.test(src)) bad.push('ไม่มีปุ่มคัดลอกรายละเอียด');
+  if (!/<CopyButton [^>]*text=\{\(\) => this\.details\(\)\}/.test(src)) bad.push('ไม่มีปุ่มคัดลอกรายละเอียด');
   if (!/location\.pathname/.test(src)) bad.push('รายละเอียดไม่ได้บอกว่าพังที่หน้าไหน');
   assert.deepEqual(bad, [], '\n\n❌ src/main.jsx: ' + bad.join(' · ') + '\n'
     + '   ทำไม: error ที่เกิดเฉพาะเครื่องหน้างาน (ข้อมูลจริง/role จริง) จำลองซ้ำไม่ได้\n'
@@ -10653,7 +10653,9 @@ test('🔀 insp-team-not-jig-only — ใบตรวจต้องแยกด
   const TEAM_AXIS = /checklist_id|amClIds|clDept|teamsKnown|isAmTeam|amCls/;
   /* ยกเว้นโดยเจตนา: เด็คสรุปรายเดือนรายงาน "PM/AM ที่พบผิดปกติ" รวมกันทั้ง 2 ฝั่งโดยตั้งใจ
      (หัวข้อบนสไลด์เขียน PM/AM) — จะแยกต้องให้ user สั่ง เพราะเปลี่ยนเนื้อรายงานผู้บริหาร */
-  const ALLOW = new Set(['src/lib/monthlyReviewPptx.js']);
+  /* + jigRetire.js (20/12): นับ "มีประวัติตรวจของทีมไหนก็ได้ไหม" ก่อนลบจิ๊ก — ลบ = cascade ใบของทุกทีม
+       ⇒ ต้องนับรวมทุกทีมโดยตั้งใจ (head count · ไม่ได้ดึงใบมาแสดง) */
+  const ALLOW = new Set(['src/lib/monthlyReviewPptx.js', 'src/utils/jigRetire.js']);
   const files = [];
   for (const dir of ['src', 'supabase/functions']) walk(join(ROOT, dir), ['.js', '.jsx', '.ts'], files);
   let checked = 0;
@@ -14727,4 +14729,214 @@ test('↩️ toast-undo-shared — toast.undo ของกลาง + ทุก�
   const km = readFileSync(join(ROOT, 'src/components/KpiMonthNoteModal.jsx'), 'utf8');
   assert.match(km, /toast\.undo\(/, '\n❌ ต้นแบบหมายเหตุ KPI ต้องใช้ toast.undo\n');
   assert.doesNotMatch(km, /askConfirm\(`\$\{tr\("ลบหมายเหตุนี้"\)\}/, '\n❌ กล่องถามก่อนลบหมายเหตุกลับมา — ใช้เลิกทำแทน\n');
+});
+
+/* ═══ ↕️ reorder-buttons-shared — ปุ่มเลื่อนลำดับ ↑↓ ใช้ <ReorderButtons> (2026-12-17 · UI-CONVENTIONS §6.62) ═══
+   ALLOW = ไฟล์ที่ยังวาดเอง (รอกวาด — ลดได้ ห้ามเพิ่ม) + ไฟล์ที่ลูกศรไม่ใช่การเลื่อนลำดับ */
+test('↕️ reorder-buttons-shared — ห้ามวาดปุ่ม ▲▼/↑↓ เองในไฟล์ใหม่ + ต้นแบบ RoutingPanel ใช้ของกลาง', () => {
+  const ALLOW = new Map([
+    ['src/components/ObeyaKpiBoard.jsx', 'ไม่ใช่เลื่อนลำดับ — ปุ่ม ↑ กลับขึ้นขอบเขตแม่'],
+    ['src/pages/FactoryMap.jsx', 'ไม่ใช่เลื่อนลำดับ — ก้ม/เงยมุมกล้อง 3D'],
+    ['src/pages/Transport.jsx', 'รอกวาด — ไฟล์ถูกจองโดยงานระบบกรุ๊ป (17/12) · ตัวสุดท้าย'],
+  ]);
+  const RE = />\s*(?:\{['"])?[▲▼↑↓](?:['"]\})?\s*<\/(?:button|BusyButton)>/;
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (rel.includes('__tests__') || ALLOW.has(rel)) continue;
+    if (RE.test(readFileSync(f, 'utf8'))) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ ปุ่มเลื่อนลำดับวาดเอง — ใช้ <ReorderButtons index total onMove label> (src/components/ReorderButtons.jsx · UI §6.62):\n  ${bad.join('\n  ')}\n`);
+  const rb = readFileSync(join(ROOT, 'src/components/ReorderButtons.jsx'), 'utf8');
+  assert.match(rb, /useBusyAction\(/, '\n❌ ReorderButtons ต้องกันกดซ้ำด้วย useBusyAction (สลับลำดับ 2 รอบพร้อมกัน = เลขลำดับชน)\n');
+  assert.match(rb, /type="button"/, '\n❌ ปุ่มเลื่อนต้อง type="button"\n');
+  assert.match(rb, /aria-label=/, '\n❌ ปุ่มเลื่อนต้องมี aria-label บอกว่าเลื่อนอะไรขึ้น/ลง\n');
+  const rp = readFileSync(join(ROOT, 'src/components/RoutingPanel.jsx'), 'utf8');
+  assert.match(rp, /<ReorderButtons index=\{i\}/, '\n❌ เส้นทางผลิตต้องใช้ ReorderButtons\n');
+  assert.match(rp, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ เส้นทางผลิตต้องล็อกทั้งตาราง (useBusyAction(move) + disabled={moving})\n');
+});
+
+/* ═══ ↕️ reorder-lock-db-lists — ลิสต์ที่สลับลำดับลง DB ต้องล็อกทั้งลิสต์ (2026-12-17 · UI-CONVENTIONS §6.62 ข้อ 3 · กวาด 7 ไฟล์) ═══ */
+test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิล/คิวล็อต heijunka ล็อกทั้งลิสต์ระหว่างสลับ', () => {
+  const ft = readFileSync(join(ROOT, 'src/pages/esmOverview/FactoryTour.jsx'), 'utf8');
+  assert.match(ft, /const \[runMove, moving\] = useBusyAction\(move\)/, '\n❌ FactoryTour: move ต้องห่อ useBusyAction\n');
+  assert.match(ft, /onMove=\{\(d\) => runMove\(p, d\)\} disabled=\{busy \|\| moving\}/, '\n❌ FactoryTour: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
+  const op = readFileSync(join(ROOT, 'src/pages/operator.jsx'), 'utf8');
+  assert.match(op, /const \[runMove, moving\] = useBusyAction\(move\)/, '\n❌ หัวข้อสกิล: move ต้องห่อ useBusyAction\n');
+  assert.match(op, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ หัวข้อสกิล: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
+  const pb = readFileSync(join(ROOT, 'src/pages/heijunkaKanban/PullBoard.jsx'), 'utf8');
+  assert.match(pb, /<ReorderButtons[^]*?disabled=\{!!busy\}/, '\n❌ คิวล็อต: reorderLot เขียน seq ทั้งคิว ⇒ ต้องล็อกทั้งบอร์ด disabled={!!busy}\n');
+});
+
+/* ═══ ✍️ field-shared — ป้ายช่องกรอก + ข้อความผิดใต้ช่อง ใช้ <Field> กลาง (2026-12-17 · UI-CONVENTIONS §6.63) ═══
+   กวาดทั้งระบบแล้ว 21/12 · ALLOW = ไฟล์ที่ยังประกาศเอง (ลดได้ ห้ามเพิ่ม) */
+test('✍️ field-shared — ห้ามประกาศ function Field เองในไฟล์ใหม่ + ต้นแบบ DieRegistry ตรวจก่อนบันทึก', () => {
+  // เหลือเฉพาะไฟล์ที่ session อื่นจองอยู่ตอนกวาด (21/12) — ปลดจองแล้วให้กวาดตาม แล้วลบออกจากลิสต์
+  const ALLOW = new Set([
+    'src/pages/MachineDatabase.jsx', 'src/pages/ScrapReport.jsx', 'src/pages/MtnRepair.jsx',   // ระบบกรุ๊ป (group-platform)
+    'src/components/TransportMapEditor.jsx',                                                 // group-platform E4
+    'src/pages/QAInspectionSetup.jsx',                                                       // gemini เฟส 2
+  ]);
+  // จับทั้ง `function Field(` และ `const Field = ({ label …` (รอบแรกจับแค่แบบแรก หลุดไป 5 ไฟล์)
+  const RE = /^(?:export )?(?:function (?:Field|FormField|FieldLbl|LabeledField)\(|const (?:Field|FormField|FieldLbl|LabeledField|F) = \(\{[^}]*\blabel\b)/m;
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel.includes('__tests__') || rel === 'src/components/Field.jsx' || ALLOW.has(rel)) continue;
+    if (RE.test(readFileSync(file, 'utf8'))) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ ประกาศ Field เอง — ใช้ <Field label hint fc name> (src/components/Field.jsx · UI §6.63):\n  ${bad.join('\n  ')}\n`);
+  const fd = readFileSync(join(ROOT, 'src/components/Field.jsx'), 'utf8');
+  assert.match(fd, /aria-invalid/, '\n❌ Field ต้องตั้ง aria-invalid ให้ช่องที่ผิด\n');
+  assert.match(fd, /addEventListener\('mousedown'/, '\n❌ Field ต้องรอปล่อยกด (mousedown/mouseup) ก่อนโชว์ข้อความตอนออกจากช่อง — ไม่งั้นปุ่มบันทึกเลื่อนหนีนิ้ว กดครั้งแรกหาย (UI §6.63 ข้อ 7)\n');
+  assert.match(fd, /role=\{invalid \? 'alert'/, '\n❌ ข้อความผิดต้องเป็น role=alert (โปรแกรมอ่านหน้าจออ่านให้)\n');
+  // 🔴 ใช้ fc แล้วต้องเช็คตอนบันทึกจริง — มีแค่ข้อความใต้ช่องแต่ไม่ attempt() = บันทึกค่าผิดได้เหมือนเดิม
+  const noAttempt = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const src = stripComments(readFileSync(file, 'utf8'));
+    if (file.endsWith('Field.jsx')) continue;
+    for (const [, v] of src.matchAll(/const (\w+) = use(?:Wf)?FieldCheck\(/g)) {
+      if (!new RegExp(`\\b${v}\\.attempt\\(`).test(src)) noAttempt.push(`${relative(ROOT, file)} → ${v}`);
+    }
+  }
+  assert.deepEqual(noAttempt, [], `\n❌ useFieldCheck แล้วไม่เรียก .attempt() ในฟังก์ชันบันทึก:\n  ${noAttempt.join('\n  ')}\n`);
+  const dr = readFileSync(join(ROOT, 'src/pages/DieRegistry.jsx'), 'utf8');
+  assert.match(dr, /if \(!setCheck\.attempt\(\)\) return;/, '\n❌ DieRegistry: บันทึกชุดต้องผ่าน setCheck.attempt()\n');
+  assert.match(dr, /if \(!dieCheck\.attempt\(\)\) return;/, '\n❌ DieRegistry: บันทึกแม่พิมพ์ต้องผ่าน dieCheck.attempt()\n');
+  assert.doesNotMatch(dr, /กรอกชื่อพาร์ท\/ชื่อชุดก่อน/, '\n❌ DieRegistry: ห้ามกลับไปใช้ toast "กรอกชื่อก่อน" (ไม่ชี้ช่อง)\n');
+});
+
+/* 🔗 20/12 (smf01 · คำสั่ง user "การไหลของข้อมูลให้ต่อเนื่อง") — ลบไลน์ที่ /line-setup เดิมเช็คแค่ทะเบียน AM ตารางเดียว
+   ⇒ FK cascade ลบตารางกะ/ช่างประจำไลน์/ปฏิทินไลน์ตามไปเงียบ · profiles/org_nodes หลุด (SET NULL) · ชื่อไลน์กำพร้า ~70 ตาราง
+   ⇒ ต้องนับปลายทางครบ 2 ฐานผ่าน `countLineRefs()` + บล็อกด้วย `lineDeleteBlockText()` **ก่อน** `production_lines.delete()` */
+test('🔗 line-delete-needs-refs — ลบไลน์ต้องนับปลายทางผ่าน countLineRefs ก่อน delete', () => {
+  const code = stripComments(readSrc('src/pages/LineSetup.jsx'));
+  const at = code.indexOf('const handleDeleteLine');
+  assert.ok(at >= 0, 'หา handleDeleteLine ไม่เจอ');
+  const body = code.slice(at);
+  const iRefs = body.search(/countLineRefs\s*\(/);
+  const iBlock = body.search(/lineDeleteBlockText\s*\(/);
+  const iDel = body.search(/from\(['"]production_lines['"]\)\.delete\(\)/);
+  assert.ok(iRefs >= 0 && iBlock >= 0, 'handleDeleteLine ต้องเรียก countLineRefs + lineDeleteBlockText (utils/lineRefs.js)');
+  assert.ok(iDel < 0 || (iRefs < iDel && iBlock < iDel), 'ต้องนับปลายทางก่อน production_lines.delete()');
+});
+
+/* 🔗 ลบประเภทงานเสีย/ประเภท downtime ต้องนับใบที่ใช้อยู่ก่อน (20/12) — FK `on delete set null`
+   ⇒ ลบสำเร็จไม่มี error แต่ใบเก่าหลุดประเภททั้งชุด (พาเรโต/%Q/%A เพี้ยนย้อนหลัง) · ใช้ masterDeleteGuard (utils/masterRefs.js) */
+test('🔗 dr-type-delete-needs-refs — ลบ dr_defect_types / dr_downtime_types ต้องผ่าน masterDeleteGuard ก่อน delete', () => {
+  const code = stripComments(readSrc('src/pages/dailyReport/SetupTab.jsx'));
+  for (const tbl of ['dr_defect_types', 'dr_downtime_types']) {
+    const iDel = code.search(new RegExp(`from\\(['"]${tbl}['"]\\)\\.delete\\(\\)`));
+    assert.ok(iDel >= 0, `หา ${tbl}.delete() ไม่เจอ — ย้ายไปไหน ให้ย้ายด่านตาม`);
+    const fnAt = code.lastIndexOf('const handleDelete', iDel);
+    const body = code.slice(fnAt, iDel);
+    assert.ok(new RegExp(`masterDeleteGuard\\([^)]*['"]${tbl}['"]`).test(body),
+      `${tbl}: handleDelete ต้องเรียก masterDeleteGuard(…, '${tbl}') ก่อน delete`);
+  }
+});
+
+/* 🗄️ ลบจิ๊กต้องนับประวัติตรวจก่อน (20/12) — inspections.jig_id cascade ⇒ ลบ = ประวัติหายถาวร · utils/jigRetire.js */
+test('🗄️ jig-delete-needs-history-check — PMSetup ต้องเรียก countJigInspections + jigDeleteDecision ก่อน jigs.delete()', () => {
+  const code = stripComments(readSrc('src/pages/PMSetup.jsx'));
+  const at = code.indexOf('const handleDelete');
+  assert.ok(at >= 0, 'หา handleDelete ไม่เจอ');
+  const body = code.slice(at);
+  const iCnt = body.search(/countJigInspections\s*\(/);
+  const iDec = body.search(/jigDeleteDecision\s*\(/);
+  const iDel = body.search(/from\(['"]jigs['"]\)\.delete\(\)/);
+  assert.ok(iCnt >= 0 && iDec >= 0, 'handleDelete ต้องนับประวัติตรวจผ่าน jigRetire.js');
+  assert.ok(iDel > iCnt && iDel > iDec, 'ต้องนับก่อน jigs.delete()');
+});
+
+/* ═══ 🔴 count-badge-shared — ป้ายตัวเลขคิวงาน/กระดิ่ง = <CountBadge> ตัวเดียว (2026-12-21 · UI-CONVENTIONS §6.64) ═══ */
+test('🔴 count-badge-shared — ห้ามวาดป้าย 99+ เองบนปุ่มไอคอน · ห้ามครอบ n > 0 && <CountBadge>', () => {
+  const app = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
+  assert.equal((app.match(/<CountBadge /g) || []).length >= 3, true, '\n❌ ราง · เมนูมือถือ · กระดิ่ง ต้องใช้ <CountBadge>\n');
+  for (const tag of app.match(/<CountBadge [^>]*/g) || []) assert.match(tag, /known=\{myQueue\.known\}/, '\n❌ ไม่ส่ง known = โหลดไม่ครบ (0) แล้วกลับมาเท่าเดิม จะเด้งหลอกว่ามีงานใหม่\n');
+  const drawn = []; const wrapped = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    const src = readFileSync(file, 'utf8');
+    if (/position: 'absolute'[^}]{0,400}\}\}>\s*\{[^}]*> 99 \? '99\+'/.test(src)) drawn.push(rel);
+    if (rel !== 'src/components/CountBadge.jsx' && /> 0 && \(?\s*<CountBadge/.test(src)) wrapped.push(rel);
+  }
+  assert.deepEqual(drawn, [], `\n❌ วาดป้ายตัวเลขเอง — ใช้ <CountBadge> (src/components/CountBadge.jsx):\n  ${drawn.join('\n  ')}\n`);
+  assert.deepEqual(wrapped, [], `\n❌ ครอบเงื่อนไขทำให้ป้ายถูกถอดตอน 0 ⇒ งานแรกที่เข้ามาไม่เด้ง (ตัวมันไม่วาดเมื่อ 0 อยู่แล้ว):\n  ${wrapped.join('\n  ')}\n`);
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
+  assert.doesNotMatch(css, /animation: (badgeBump|badgeWave|bellRing)[^;]*infinite/, '\n❌ ป้ายเด้งครั้งเดียว ห้ามวน — กระพริบวนเป็นของ Andon แดงเท่านั้น\n');
+});
+
+/* ═══ 🔴 copy-via-copytext — คัดลอกผ่าน copyText()/<CopyButton> เท่านั้น (2026-12-21 · UI-CONVENTIONS §6.65) ═══ */
+test('🔴 copy-via-copytext — ห้ามเรียก navigator.clipboard / execCommand(copy) ตรงในหน้า', () => {
+  const bad = []; const called = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel === 'src/utils/copyText.js' || rel.includes('__tests__')) continue;
+    const src = readFileSync(file, 'utf8');
+    if (/navigator\??\.clipboard\??\.write|execCommand\??\.?\(\s*['"]copy/.test(src)) bad.push(rel);
+    if (/import \{[^}]*\btoast\b[^}]*\} from/.test(src) && /(?<![\w.])toast\(/.test(src)) called.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ บน http:// ในวงโรงงาน/จอ TV ไม่มี navigator.clipboard = กดแล้วเงียบ — ใช้ <CopyButton> (src/components/CopyButton.jsx):\n  ${bad.join('\n  ')}\n`);
+  assert.deepEqual(called, [], `\n❌ toast เป็น object ไม่ใช่ฟังก์ชัน — เรียก toast(…) = throw หลังเขียนฐานเสร็จ คนไม่เห็นผลเลย (AiAssist 21/12) ใช้ toast.success/error/info:\n  ${called.join('\n  ')}\n`);
+});
+
+/* ═══ 🔢 field-char-count — ช่องที่จำกัดความยาว = <Field> นับให้ · server ที่ตัดข้อความ ต้องมี maxLength บนจอ (2026-12-21 · UI-CONVENTIONS §6.66) ═══ */
+test('🔢 field-char-count — <Field> ต้องนับ + บอกเมื่อวางเกิน · /integrations ต้องจำกัดความยาวเท่าที่ server ตัด', () => {
+  const fd = readFileSync(join(ROOT, 'src/components/Field.jsx'), 'utf8');
+  assert.match(fd, /limitState\(/); assert.match(fd, /pasteLoss\(/); assert.match(fd, /onPaste=\{onPaste\}/);
+  const page = readFileSync(join(ROOT, 'src/pages/Integrations.jsx'), 'utf8');
+  const edge = readFileSync(join(ROOT, 'supabase/functions/integration-admin/index.ts'), 'utf8');
+  const cap = (k) => Number(edge.match(new RegExp(`str\\(body\\.${k}, (\\d+)\\)`))[1]);
+  for (const k of ['name', 'note']) {
+    const tags = page.match(new RegExp(`<input value=\\{(edit\\.)?${k}\\}[^>]*`, 'g')) || [];
+    assert.equal(tags.length, 2, `ต้องเจอช่อง ${k} 2 จุด (เพิ่ม/แก้)`);
+    for (const t of tags) assert.match(t, new RegExp(`maxLength=\\{${cap(k)}\\}`), `\n❌ ช่อง ${k}: server ตัดที่ ${cap(k)} ตัวเงียบๆ จอต้องหยุดที่เลขเดียวกัน\n`);
+  }
+});
+
+/* ═══ 🔲 grid-min-must-shrink — ขั้นต่ำคอลัมน์ ≥ 300px ต้องยอมหดเท่ากรอบ ไม่งั้นการ์ดโดนตัดขอบขวาบนมือถือ (2026-12-21 · UI-CONVENTIONS §6.14.2) ═══ */
+test('🔲 grid-min-must-shrink — กริด auto-fit/fill ที่ขั้นต่ำ ≥ 300px ต้องผ่าน autoCols()/cardGrid()', () => {
+  // กำลังถูกแก้โดยงาน <Modal> กลาง (จองใน WORK-CLAIMS) — ปิดจองแล้วให้ย้ายมาใช้ autoCols แล้วลบบรรทัดนี้
+  const ALLOW = new Set(['src/components/QualityBinDetailModal.jsx']);
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (ALLOW.has(rel)) continue;
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/repeat\(\s*auto-fi(t|ll)\s*,\s*minmax\(\s*([3-9]\d\d|\d{4,})px/.test(l)) bad.push(`${rel}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ autoCols(N) จาก src/utils/cardGrid.js — px ดิบล้นจอมือถือ 360px\n${bad.join('\n')}\n`);
+});
+
+/* ═══ 🎚️ switch-single-entry — สวิตช์มีแบบเดียว · ป้ายไม่สลับตามสถานะ · แถบกรองที่พับต้องบอกว่าเปิดอะไรอยู่ (2026-12-21 · UI-CONVENTIONS §6.67) ═══ */
+test('🎚️ switch-single-entry — ห้ามวาดรางสวิตช์เอง · activeLabels() ต้องนับสวิตช์/ช่องติ๊ก', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    if (f.endsWith('Switch.jsx')) continue;
+    // ลูกบิดที่เลื่อนซ้าย-ขวาตามสถานะ (left: on ? 18 : 2) = สวิตช์วาดเอง
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/\bleft:\s*[\w.!]+\s*\?\s*\d{2}\s*:\s*\d\s*,/.test(l)) bad.push(`${relative(ROOT, f)}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ <Switch>/<SwitchTrack> จาก components/Switch.jsx\n${bad.join('\n')}\n`);
+  const fold = readFileSync(join(ROOT, 'src/components/MobileFilterFold.jsx'), 'utf8');
+  assert.match(fold, /\[role="switch"\]\[aria-checked="true"\]/);
+  assert.match(fold, /input\[type=checkbox\]:checked/);
+});
+
+/* ═══ 🎚️ switch-display-checkbox — "แสดง/ซ่อน/เฉพาะ…" ที่มีผลทันที = <Switch> (2026-12-21 · UI-CONVENTIONS §6.67) ═══ */
+test('🎚️ switch-display-checkbox — ห้ามใช้ช่องติ๊กคุม state การแสดงผล (show/hide/only)', () => {
+  // ไฟล์ที่งานอื่นจองอยู่ (WORK-CLAIMS 21/12) — เจ้าของเปลี่ยนแล้วลบชื่อออก
+  const ALLOW = new Set(['src/pages/PEDocs.jsx', 'src/pages/MachineDatabase.jsx', 'src/pages/activity5s/issues5s.jsx',
+    'src/pages/activity5s/std5s.jsx', 'src/components/PeMasterLibrary.jsx']);
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (ALLOW.has(rel)) continue;
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/type="checkbox"/.test(l) && /checked=\{(show|hide|only)[A-Z]\w*\}|checked=\{\w+Only\}/.test(l)) bad.push(`${rel}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ <Switch> จาก components/Switch.jsx\n${bad.join('\n')}\n`);
 });

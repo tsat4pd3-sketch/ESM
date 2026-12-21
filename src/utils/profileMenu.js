@@ -51,17 +51,10 @@ export function buildProfileMenu({ realRole, canRemote = false, remoteCode = nul
     });
   }
 
-  // 🌐 ภาษา — ป้ายบอก "กดแล้วได้ภาษาอะไร" (ไทยอยู่ → เห็น English) · กฎเดียวกับปุ่มธีมข้างล่าง
-  push({
-    key: 'lang', kind: 'toggle', icon: '🌐',
-    label: lang === 'th' ? 'English' : 'ภาษาไทย',
-    on: lang === 'en', onClick: on.toggleLang,
-  });
-  push({
-    key: 'theme', kind: 'toggle', icon: theme === 'dark' ? '☀️' : '🌙',
-    label: theme === 'dark' ? 'Light Mode' : 'Dark Mode',
-    on: theme === 'dark', onClick: on.toggleTheme,
-  });
+  // 🌐 ภาษา — ป้ายบอก "กดแล้วได้ภาษาอะไร" (ไทยอยู่ → เห็น English) · เป็นคำสั่ง ไม่ใช่เปิด/ปิด ⇒ ไม่มีสวิตช์
+  push({ key: 'lang', icon: '🌐', label: lang === 'th' ? 'English' : 'ภาษาไทย', onClick: on.toggleLang });
+  // 🌙 ธีม = สวิตช์ ⇒ ป้ายคงที่ (21/12) — เดิมป้าย "Light Mode" คู่กับสวิตช์ที่เปิดเขียวทั้งที่จอมืดอยู่ อ่านกลับด้าน
+  push({ key: 'theme', kind: 'toggle', icon: '🌙', label: 'โหมดมืด', on: theme === 'dark', onClick: on.toggleTheme });
   push({ key: 'logout', icon: '🚪', label: 'ออกจากระบบ', color: '#ff6b6b', danger: true, onClick: on.logout });
 
   return items;

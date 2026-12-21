@@ -36,6 +36,7 @@ import NoticeBar from '../components/NoticeBar';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import useTabParam from '../utils/useTabParam';
+import useIsMobile from '../utils/useIsMobile';
 import { urlBool } from '../utils/urlInit';
 import {
   monthKeyOf, shiftMonth, monthLabel, fmtKwh, fmtBaht, deltaPct,
@@ -59,16 +60,25 @@ const fmtPieces = v => (v >= 10000 ? Math.round(v / 1000) + 'k' : Math.round(v |
 // ปุ่ม ◀ ▶ ในแถบเดือน — สูง/มุมจาก token ของแถบกรอง (--ctl-h/--ctl-r)
 const monthBtn = { width: 36, height: 'var(--ctl-h)', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', cursor: 'pointer', padding: 0 };
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
-const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 };
-const th = { textAlign: 'left', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700, padding: '7px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
-const td = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 12.5 };
+const card = { background: 'var(--card-surf, var(--card))', border: '1px solid var(--border)', borderRadius: 'var(--r-lg, 12px)', padding: 14 };
+const th = {
+  position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)',
+  textAlign: 'left', fontSize: 12, color: 'var(--text)', fontWeight: 700, padding: '9px 10px',
+  whiteSpace: 'nowrap',
+  boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)',
+};
+const thLast = { ...th, boxShadow: 'inset 0 -1px 0 var(--core-head-line)' };
+const td = { padding: '7px 10px', borderBottom: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)', fontSize: 12.5 };
+const tdLast = { padding: '7px 10px', borderBottom: '1px solid var(--border)', fontSize: 12.5 };
 const secTitle = { fontSize: 13, fontWeight: 800, color: 'var(--text)', margin: '0 0 8px' };
 
 const TREND_MONTHS = 12;
-const GOOD = '#22c55e', BAD = '#ef4444', NEUTRAL = '#6b7f8c', ACCENT = '#38bdf8';
+const GOOD = 'var(--green)', BAD = 'var(--red)', NEUTRAL = 'var(--muted)', ACCENT = 'var(--blue)';
+const SERIES_FILL = ['var(--blue)', 'var(--green)', 'var(--amber)', 'var(--accent)', 'var(--red)', 'var(--muted)'];
 
 export default function Energy() {
   const { role, lineId, sections: scopeSecs, scopeIdx } = useContext(UserContext);
+  const isMobile = useIsMobile();
   const canEdit = can('energy', 'record', role);
   const [tab, setTab] = useTabParam(['input', 'summary', 'setup', 'live', 'history', 'meters'], 'input');
   /* 🔌 แท็บ "มิเตอร์ / MQTT" ย้ายไปอยู่ /integrations ที่เดียวแล้ว (11/11 · user "ย้ายละก็ให้มันมีที่เดียว")
@@ -406,9 +416,9 @@ export default function Energy() {
   }), [months6, countedQty, compPts]);
 
   const Kpi = ({ label, value, sub, tone, warn }) => (
-    <div style={{ ...card, flex: '1 1 190px', minWidth: 170, borderColor: warn ? 'var(--amber)' : 'var(--border)' }}>
+    <div style={{ ...card, flex: isMobile ? '1 1 calc(50% - 5px)' : '1 1 190px', minWidth: isMobile ? 140 : 170, borderColor: warn ? 'var(--amber)' : 'var(--border)' }}>
       <div style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 800, color: tone || 'var(--text)', marginTop: 3 }}>{value}</div>
+      <div style={{ fontSize: isMobile ? 20 : 24, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: tone || 'var(--text)', marginTop: 3 }}>{value}</div>
       {sub && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>}
     </div>
   );
@@ -442,20 +452,20 @@ export default function Energy() {
           {/* แม่อยู่คนละตาราง = เยื้องใต้กันไม่ได้ (จะไปเยื้องใต้ไลน์อื่นที่ไม่เกี่ยวกัน) → บอกด้วยข้อความแทน */}
           {p?.outsideParent && !coveredName && (
             <span style={{ color: 'var(--muted)', fontWeight: 400, fontSize: 11 }}
-              title={tr('ไลน์แม่ไม่ได้อยู่ในตารางนี้ (คนละชั้นมิเตอร์) จึงไม่ได้เยื้องใต้กัน')}>
+              data-tip={tr('ไลน์แม่ไม่ได้อยู่ในตารางนี้ (คนละชั้นมิเตอร์) จึงไม่ได้เยื้องใต้กัน')}>
               {' '}{tr('· ใต้')} {p.outsideParent}
             </span>
           )}
           {/* ⚠️ ห้ามให้ค่าแม่กับค่าลูกบวกกันเงียบๆ — บอกตรงๆ ว่าแถวนี้ถูกนับที่ไหน */}
           {coveredName && (
             <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 400, marginTop: 2 }}
-              title={tr('ไลน์แม่กรอกค่ารวมไว้แล้ว ค่าแถวนี้จึงเป็นรายละเอียดย่อย ไม่ถูกบวกซ้ำเข้ายอดรวม')}>
+              data-tip={tr('ไลน์แม่กรอกค่ารวมไว้แล้ว ค่าแถวนี้จึงเป็นรายละเอียดย่อย ไม่ถูกบวกซ้ำเข้ายอดรวม')}>
               ↳ {tr("นับรวมอยู่ใน")} <b>{coveredName}</b> {tr("แล้ว · ไม่บวกซ้ำเข้ายอดที่วัดได้")}
             </div>
           )}
           {roll?.childCount > 0 && (
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400, marginTop: 2 }}
-              title={tr('ทวนว่าค่าที่ลงไว้ที่ไลน์แม่ ครอบคลุมไลน์ลูกที่ลงไว้แค่ไหน')}>
+              data-tip={tr('ทวนว่าค่าที่ลงไว้ที่ไลน์แม่ ครอบคลุมไลน์ลูกที่ลงไว้แค่ไหน')}>
               {tr("ประกอบด้วยไลน์ย่อยที่ลงไว้")} {roll.childCount} {tr('จุด รวม')} {fmtKwh(roll.childQty)} kWh
               {childPct != null && <> = <b>{childPct}%</b> {tr('ของค่านี้')}{childPct > 102 ? tr(" ⚠ ลูกมากกว่าแม่") : ''}</>}
             </div>
@@ -465,12 +475,12 @@ export default function Energy() {
           {!isPlant && p.kind === 'zone' && (
             feeds?.length > 0 ? (
               <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400, marginTop: 2 }}
-                title={tr('จาก Supply route (ฐานข้อมูลเครื่องจักร → เครื่อง facility → 🔗 Supply route)')}>
+                data-tip={tr('จาก Supply route (ฐานข้อมูลเครื่องจักร → เครื่อง facility → 🔗 Supply route)')}>
                 {tr("จ่ายให้")}: {feeds.slice(0, 4).join(', ')}{feeds.length > 4 ? ` +${feeds.length - 4}` : ''}
               </div>
             ) : (
               <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 400, marginTop: 2 }}
-                title={tr('ตั้งที่ /machine-database → แก้เครื่อง facility → แผง 🔗 Supply route')}>
+                data-tip={tr('ตั้งที่ /machine-database → แก้เครื่อง facility → แผง 🔗 Supply route')}>
                 ⚠ {tr("ยังไม่ได้ตั้งว่าจ่ายให้ไลน์ไหน")}
               </div>
             )
@@ -480,18 +490,18 @@ export default function Energy() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <input type="number" defaultValue={r?.qty ?? ''} readOnly={!canEdit} placeholder="—"
               onBlur={e => { const v = numOrNull(e.target.value); if (v !== (r?.qty ?? null)) saveCell(target, { qty: v }); }}
-              style={{ ...inp, width: 108, ...(odd ? { borderColor: 'var(--amber)' } : null), ...(canEdit ? null : { background: 'var(--bg2)' }) }} />
+              style={{ ...inp, width: 108, fontVariantNumeric: 'tabular-nums', ...(odd ? { borderColor: 'var(--amber)' } : null), ...(canEdit ? null : { background: 'var(--bg2)' }) }} />
             {odd && <span style={{ color: 'var(--amber)', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' }}
-              title={`${tr("เดือนอื่นของจุดนี้อยู่แถว")} ${fmtKwh(odd.median)} kWh — ${tr("ค่านี้ต่างกัน")} ${odd.ratio} ${tr("เท่า ตรวจว่ากรอกผิดหลักไหม")}`}>⚠ {odd.ratio}×</span>}
+              data-tip={`${tr("เดือนอื่นของจุดนี้อยู่แถว")} ${fmtKwh(odd.median)} kWh — ${tr("ค่านี้ต่างกัน")} ${odd.ratio} ${tr("เท่า ตรวจว่ากรอกผิดหลักไหม")}`}>⚠ {odd.ratio}×</span>}
           </div>
         </td>
         <td style={td}><input type="number" defaultValue={r?.cost ?? ''} readOnly={!canEdit} placeholder="—"
           onBlur={e => { const v = numOrNull(e.target.value); if (v !== (r?.cost ?? null)) saveCell(target, { cost: v }); }}
-          style={{ ...inp, width: 108, ...(canEdit ? null : { background: 'var(--bg2)' }) }} /></td>
-        <td style={{ ...td, color: rateOdd ? 'var(--amber)' : 'var(--text2)', fontWeight: rateOdd ? 700 : 400 }}
-          title={rateOdd ? tr('ผิดปกติ — ปกติ 3.5-5 บาท/kWh ลองตรวจว่ากรอกผิดหลักไหม') : ''}>
+          style={{ ...inp, width: 108, fontVariantNumeric: 'tabular-nums', ...(canEdit ? null : { background: 'var(--bg2)' }) }} /></td>
+        <td style={{ ...td, fontVariantNumeric: 'tabular-nums', color: rateOdd ? 'var(--amber)' : 'var(--text2)', fontWeight: rateOdd ? 700 : 400 }}
+          data-tip={rateOdd ? tr('ผิดปกติ — ปกติ 3.5-5 บาท/kWh ลองตรวจว่ากรอกผิดหลักไหม') : undefined}>
           {rate ?? '—'}{rateOdd ? ' ⚠' : ''}</td>
-        <td style={td}>{deltaChip(d)}</td>
+        <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{deltaChip(d)}</td>
         <td style={td}>
           <select value={r?.source || 'manual'} disabled={!canEdit || !r}
             onChange={e => saveCell(target, { source: e.target.value })} style={{ ...inp, width: 112 }}>
@@ -499,13 +509,14 @@ export default function Energy() {
             <option value="meter">{tr('จากมิเตอร์')}</option>
             <option value="estimated">{tr('≈ ประมาณการ')}</option>
           </select></td>
-        <td style={td}><input defaultValue={r?.note ?? ''} readOnly={!canEdit} placeholder="—"
+        <td style={isPlant ? tdLast : td}><input defaultValue={r?.note ?? ''} readOnly={!canEdit} placeholder="—"
           onBlur={e => { const v = e.target.value.trim() || null; if (v !== (r?.note ?? null)) saveCell(target, { note: v }); }}
           style={{ ...inp, minWidth: 130, ...(canEdit ? null : { background: 'var(--bg2)' }) }} /></td>
         {!isPlant && (
-          <td style={{ ...td, textAlign: 'center' }}>
-            <button onClick={() => toggleMeter(p, !meteredSet.has(keyOf(p)))} disabled={!canEdit}
-              title={meteredSet.has(keyOf(p)) ? tr('มีมิเตอร์ — นับเข้าผลรวมที่วัดได้') : tr('ยังไม่มีมิเตอร์ — กดเพื่อย้ายไปกลุ่มที่วัดได้')}
+          <td style={{ ...tdLast, textAlign: 'center' }}>
+            <button type="button" onClick={() => toggleMeter(p, !meteredSet.has(keyOf(p)))} disabled={!canEdit}
+              data-tip={meteredSet.has(keyOf(p)) ? tr('มีมิเตอร์ — นับเข้าผลรวมที่วัดได้') : tr('ยังไม่มีมิเตอร์ — กดเพื่อย้ายไปกลุ่มที่วัดได้')}
+              aria-label={meteredSet.has(keyOf(p)) ? tr('มีมิเตอร์') : tr('+ มีมิเตอร์')}
               style={{ padding: '4px 9px', borderRadius: 'var(--r-md)', fontSize: 11.5, fontWeight: 700, cursor: canEdit ? 'pointer' : 'default',
                 border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: meteredSet.has(keyOf(p)) ? GOOD : 'var(--muted)' }}>
               {meteredSet.has(keyOf(p)) ? tr('มีมิเตอร์') : tr('+ มีมิเตอร์')}
@@ -520,8 +531,8 @@ export default function Energy() {
   const head = (withMeter) => (
     <thead><tr>
       <th style={th}>{tr('พื้นที่')}</th><th style={th}>{tr('หน่วย (kWh)')}</th><th style={th}>{tr('ค่าไฟ (บาท)')}</th>
-      <th style={th}>{tr('บาท/หน่วย')}</th><th style={th}>{tr('เทียบเดือนก่อน')}</th><th style={th}>{tr('ที่มา')}</th><th style={th}>{tr('หมายเหตุ')}</th>
-      {withMeter && <th style={{ ...th, textAlign: 'center' }}>{tr('มิเตอร์')}</th>}
+      <th style={th}>{tr('บาท/หน่วย')}</th><th style={th}>{tr('เทียบเดือนก่อน')}</th><th style={th}>{tr('ที่มา')}</th><th style={withMeter ? th : thLast}>{tr('หมายเหตุ')}</th>
+      {withMeter && <th style={{ ...thLast, textAlign: 'center' }}>{tr('มิเตอร์')}</th>}
     </tr></thead>
   );
 
@@ -792,7 +803,7 @@ export default function Energy() {
                     <Legend wrapperStyle={{ fontSize: 11.5 }} />
                     {compPts.map((p, i) => (
                       <Bar {...chartAnim()} key={keyOf(p)} dataKey={p.name} stackId="a"
-                        fill={['#38bdf8', '#22c55e', '#f59e0b', '#a78bfa', '#f472b6', '#2dd4bf'][i % 6]} />
+                        fill={SERIES_FILL[i % SERIES_FILL.length]} />
                     ))}
                   </BarChart>
                 </ResponsiveContainer>
@@ -806,7 +817,7 @@ export default function Energy() {
                 <thead><tr>
                   <th style={th}>{tr('จุด')}</th>
                   {months6.map(mk => <th key={mk} style={{ ...th, textAlign: 'right' }}>{monthLabel(mk).replace(/ 25/, ' ')}</th>)}
-                  <th style={{ ...th, textAlign: 'right' }}>{tr('เทียบเดือนก่อน')}</th>
+                  <th style={{ ...thLast, textAlign: 'right' }}>{tr('เทียบเดือนก่อน')}</th>
                 </tr></thead>
                 <tbody>
                   {/* ตารางนี้โชว์เฉพาะจุดที่มีข้อมูล → ต้องคิด depth ใหม่ด้วย (แม่ที่ไม่มีข้อมูลไม่อยู่ในตาราง) */}
@@ -818,20 +829,20 @@ export default function Energy() {
                         <td style={{ ...td, fontWeight: 600, paddingLeft: 8 + (p.depth || 0) * 16 }}>
                           {ptLabel(p)}
                           {p.outsideParent && <span style={{ color: 'var(--muted)', fontWeight: 400, fontSize: 11 }}
-                            title={tr('ไลน์แม่ไม่มีข้อมูลในช่วงนี้ จึงไม่ได้อยู่ในตาราง')}> {tr('· ใต้')} {p.outsideParent}</span>}
-                          {meteredSet.has(keyOf(p)) && <span title={tr('มีมิเตอร์')} style={{ marginLeft: 5, fontSize: 11, color: GOOD }}>🔌</span>}
+                            data-tip={tr('ไลน์แม่ไม่มีข้อมูลในช่วงนี้ จึงไม่ได้อยู่ในตาราง')}> {tr('· ใต้')} {p.outsideParent}</span>}
+                          {meteredSet.has(keyOf(p)) && <span data-tip={tr('มีมิเตอร์')} style={{ marginLeft: 5, fontSize: 11, color: GOOD }}>🔌</span>}
                         </td>
                         {/* ค่าที่ถูกนับรวมไว้ที่ไลน์แม่แล้ว = ยังต้องเห็น (เป็นข้อมูลจริง) แต่ต้องรู้ว่าไม่ได้บวกเข้ายอดรวม */}
                         {months6.map(mk => {
                           const v = (byMonth[mk] || {})[keyOf(p)]?.qty;
                           const inParent = v != null && !countedQty[mk]?.has(keyOf(p));
                           return (
-                            <td key={mk} title={inParent ? tr('ค่านี้ถูกนับรวมอยู่ในไลน์แม่แล้ว — ไม่บวกซ้ำเข้ายอดรวม') : ''}
-                              style={{ ...td, textAlign: 'right', color: inParent ? 'var(--muted)' : 'var(--text2)', fontStyle: inParent ? 'italic' : undefined }}>
+                            <td key={mk} data-tip={inParent ? tr('ค่านี้ถูกนับรวมอยู่ในไลน์แม่แล้ว — ไม่บวกซ้ำเข้ายอดรวม') : undefined}
+                              style={{ ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: inParent ? 'var(--muted)' : 'var(--text2)', fontStyle: inParent ? 'italic' : undefined }}>
                               {fmtKwh(v)}{inParent ? '*' : ''}
                             </td>);
                         })}
-                        <td style={{ ...td, textAlign: 'right' }}>{deltaChip(d)}</td>
+                        <td style={{ ...tdLast, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{deltaChip(d)}</td>
                       </tr>);
                   })}
                 </tbody>
@@ -843,7 +854,7 @@ export default function Energy() {
           </>
         ) : (
           /* ⚙️ ค่าการปล่อย (EF) */
-          <EfSetup factors={factors} canEdit={canEdit} cfgMissing={cfgMissing} onSaved={load} month={month} />
+          <EfSetup factors={factors} canEdit={canEdit} cfgMissing={cfgMissing} onSaved={load} month={month} isMobile={isMobile} />
         )}
       </>)}
     </Page>
@@ -854,7 +865,7 @@ export default function Energy() {
    ⚠️ เก็บเป็นประวัติแยกตามช่วงเวลา **ห้ามแก้ทับของเก่า** — EF เปลี่ยนเกือบทุกปี
       แก้ทับเมื่อไหร่ ตัวเลขที่เคยรายงานลูกค้าไปแล้วจะเปลี่ยนเองเงียบๆ
    ⚠️ บังคับกรอก "ที่มา" — ผู้ทวนสอบถามข้อแรกเสมอว่าเลขนี้มาจากไหน */
-function EfSetup({ factors, canEdit, cfgMissing, onSaved, month }) {
+function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
   const [kg, setKg] = useState('');
   const [from, setFrom] = useState(`${month}-01`);
   const [ref, setRef] = useState('');
@@ -897,33 +908,35 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month }) {
       </div>
 
       {canEdit && !cfgMissing && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 14 }}>
+        <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 8, flexWrap: 'wrap', alignItems: isMobile ? 'stretch' : 'flex-end', marginBottom: 14 }}>
           <label style={{ fontSize: 11.5, color: 'var(--muted)' }}>kgCO2e / kWh<br />
-            <input type="number" step="0.0001" value={kg} onChange={e => setKg(e.target.value)} placeholder={tr('เช่น 0.4999')} style={{ ...inp, width: 130 }} /></label>
+            <input type="number" step="0.0001" value={kg} onChange={e => setKg(e.target.value)} placeholder={tr('เช่น 0.4999')} style={{ ...inp, width: isMobile ? '100%' : 130 }} /></label>
           <label style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('มีผลตั้งแต่')}<br />
-            <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={{ ...inp, width: 150 }} /></label>
-          <label style={{ fontSize: 11.5, color: 'var(--muted)', flex: '1 1 240px' }}>{tr('ที่มา (บังคับ)')}<br />
+            <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={{ ...inp, width: isMobile ? '100%' : 150 }} /></label>
+          <label style={{ fontSize: 11.5, color: 'var(--muted)', flex: isMobile ? 'none' : '1 1 240px' }}>{tr('ที่มา (บังคับ)')}<br />
             <input value={ref} onChange={e => setRef(e.target.value)} placeholder={tr('เช่น TGO Emission Factor ฉบับ … 25xx')} style={inp} /></label>
           <BusyButton bare onClick={add} busy={busy}
-            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: 'pointer', width: isMobile ? '100%' : undefined }}>
             {tr('+ เพิ่มค่า')}
           </BusyButton>
         </div>
       )}
 
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead><tr><th style={th}>{tr('มีผลตั้งแต่')}</th><th style={th}>kgCO2e/kWh</th><th style={th}>{tr('ที่มา')}</th></tr></thead>
-        <tbody>
-          {factors.length === 0 && <tr><td style={{ ...td, color: 'var(--muted)' }} colSpan={3}>{tr('ยังไม่มีค่าที่ตั้งไว้')}</td></tr>}
-          {[...factors].sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from))).map(f => (
-            <tr key={f.id}>
-              <td style={td}>{f.effective_from}</td>
-              <td style={{ ...td, fontWeight: 700 }}>{f.kg_co2e}</td>
-              <td style={{ ...td, color: 'var(--text2)' }}>{f.source_ref}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr><th style={th}>{tr('มีผลตั้งแต่')}</th><th style={th}>kgCO2e/kWh</th><th style={thLast}>{tr('ที่มา')}</th></tr></thead>
+          <tbody>
+            {factors.length === 0 && <tr><td style={{ ...tdLast, color: 'var(--muted)' }} colSpan={3}>{tr('ยังไม่มีค่าที่ตั้งไว้')}</td></tr>}
+            {[...factors].sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from))).map(f => (
+              <tr key={f.id}>
+                <td style={{ ...td, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{f.effective_from}</td>
+                <td style={{ ...td, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{f.kg_co2e}</td>
+                <td style={{ ...tdLast, color: 'var(--text2)' }}>{f.source_ref}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 14, lineHeight: 1.6 }}>
         <b>{tr('ขอบเขตที่ทำอยู่:')}</b> {tr('Scope 2 (ไฟฟ้าที่ซื้อ) — ตอบคำถาม “บริษัทปล่อยเท่าไหร่ (CFO)” ได้ครบ')}<br />

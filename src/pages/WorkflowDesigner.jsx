@@ -40,6 +40,9 @@ import useIsMobile from '../utils/useIsMobile';
 import { productionUnits } from '../utils/unitKind';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { useFieldCheck } from '../components/Field';
+
+const REVIEW_RULES = { note: { required: true, step: true, msg: 'ส่งกลับต้องใส่เหตุผล' } };   // บังคับเฉพาะปุ่ม "ส่งกลับ"
 
 export const DESIGN_TABS = [
   { key: 'list', label: 'ใบงานทั้งหมด' },
@@ -361,8 +364,8 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
         <div style={{ fontWeight: 800, marginBottom: 4 }}>① {tr('ชื่อใบงาน')}</div>
         {hint(tr('ตั้งชื่อให้คนเปิดใบเข้าใจว่าใบนี้ใช้ทำอะไร · ส่วนงานเจ้าของ = ส่วนงานที่ดูแลแบบฟอร์มนี้'))}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
-          <Field label={tr('ชื่อใบงาน *')}><input value={s.name} disabled={readOnly} placeholder={tr('เช่น ใบขอเข้าทำ PM เครื่องจักร')} onChange={e => up({ name: e.target.value })} style={inp} /></Field>
-          <Field label={tr('ส่วนงานเจ้าของ *')} hint={tr('แก้ได้เฉพาะส่วนงานของคุณ')}>
+          <Field label={tr('ชื่อใบงาน')} required><input value={s.name} disabled={readOnly} placeholder={tr('เช่น ใบขอเข้าทำ PM เครื่องจักร')} onChange={e => up({ name: e.target.value })} style={inp} /></Field>
+          <Field label={tr('ส่วนงานเจ้าของ')} required hint={tr('แก้ได้เฉพาะส่วนงานของคุณ')}>
             <select value={s.ownerSection} disabled={readOnly} onChange={e => up({ ownerSection: e.target.value })} style={inp}>
               <option value="">{tr('— เลือก —')}</option>
               {[...new Set([s.ownerSection, ...sections].filter(Boolean))].map(x => <option key={x} value={x}>{x}</option>)}
@@ -589,11 +592,12 @@ function StepPreview({ step, section }) {
 
 function ReviewCard({ v, def, onDone }) {
   const [note, setNote] = useState('');
+  const fc = useFieldCheck({ note }, REVIEW_RULES);
   const [busy, setBusy] = useState(false);
   const steps = v.flow_schema?.steps || [];
   const f = wfFlow({ status: 'in_progress', current_step: 0 }, v.flow_schema);
   const act = async (approve) => {
-    if (!approve && !note.trim()) { toast.error(tr('ส่งกลับต้องใส่เหตุผล')); return; }
+    if (!approve && !fc.attempt(['note'])) return;
     setBusy(true);
     const res = await supabase.rpc('wf_review_publish', { p_version: v.id, p_approve: approve, p_note: note || null });
     setBusy(false);
@@ -612,7 +616,7 @@ function ReviewCard({ v, def, onDone }) {
       {steps.map((s, i) => <div key={s.key || i} style={{ fontSize: 12, color: 'var(--text2)' }}>{i + 1}. {s.label} — {tr(ASSIGNEE_RULES.find(r => r.rule === s.assignee?.rule)?.label) || '?'} {s.assignee?.perm ? `(${s.assignee.perm} · ${s.assignee.unit === 'instance' ? tr('ส่วนงานผู้เปิด') : s.assignee.unit})` : ''}{s.assignee?.profile_name ? `(${s.assignee.profile_name})` : ''}</div>)}
       <div style={{ marginTop: 10 }}><WfFormFields form={v.form_schema} data={{}} readOnly /></div>
       <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'end' }}>
-        <div style={{ flex: '1 1 240px' }}><Field label={tr('หมายเหตุ / เหตุผลส่งกลับ')}><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></Field></div>
+        <div style={{ flex: '1 1 240px' }}><Field label={tr('หมายเหตุ / เหตุผลส่งกลับ')} fc={fc} name="note"><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></Field></div>
         <BusyButton bare type="button" style={ghost} disabled={busy} onClick={() => act(false)}>{tr('↩ ส่งกลับ')}</BusyButton>
         <BusyButton bare type="button" style={btn()} disabled={busy} onClick={() => act(true)}>{tr('✓ เผยแพร่')}</BusyButton>
       </div>

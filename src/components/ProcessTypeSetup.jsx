@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { can } from '../utils/permissions';
 import { loadProcessTypes } from '../utils/processTypes';
@@ -12,6 +12,10 @@ import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (U
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import Field, { useFieldCheck } from './Field';
+
+const PT_RULES = { label: { required: true } };
+const slug = (t) => String(t || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
 /* ── ProcessTypeSetup — ตัวจัดการ master กระบวนการผลิต (process_types, DR) ─────────────
    component เดียว ใช้ได้หลายจุด (Daily Report ⚙️ + หน้า /process-setup ในหมวดตั้งค่าฯ)
@@ -24,35 +28,33 @@ const inputStyle = {
 };
 const saveBtnStyle = { background: '#16a34a', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
 const cancelBtnStyle = { background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 16px', fontSize: 13, cursor: 'pointer' };
-const Field = ({ label, children }) => (
-  <div>
-    <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>{label}</label>
-    {children}
-  </div>
-);
-
 export default function ProcessTypeSetup({ role }) {
   const canEdit = can('daily_report', 'setup', role);
   const [items, setItems] = useState([]);
   const [editing, setEditing] = useState(null); // 'new' | key
   const [busyKey, setBusyKey] = useState(null);  // กำลังนับการใช้งานของแถวนี้อยู่
   const [form, setForm] = useState(null);
+  /* key ใหม่ = ที่กรอก หรือสร้างจากชื่อ — ชื่อไทยล้วนสร้างไม่ได้ ต้องกรอกเอง · ห้ามซ้ำ (upsert จะทับของเดิม) */
+  const keyCross = useCallback((v) => {
+    if (editing !== 'new' || !v.label?.trim()) return {};
+    const key = slug(v.key) || slug(v.label);
+    if (!key) return { key: { level: 'error', msg: tr("กรอก key ภาษาอังกฤษ (เช่น laser_cutting)") } };
+    return items.some(i => i.key === key) ? { key: { level: 'error', msg: `key "${key}" ${tr("มีอยู่แล้ว")}` } } : {};
+  }, [editing, items]);
+  const fc = useFieldCheck(editing ? form : null, PT_RULES, keyCross);
   const [saving, setSaving] = useState(false);
 
   const load = async () => setItems([...await loadProcessTypes(true)]);
   useEffect(() => { load(); }, []);
 
-  const slug = (t) => String(t || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   const openEdit = (item) => {
     setEditing(item ? item.key : 'new');
     // สร้างใหม่ default สีที่ยังไม่ซ้ำกับกระบวนการที่มี (ผู้ใช้เปลี่ยนทับได้)
     setForm(item ? { ...item } : { key: '', label: '', icon: '🏭', color: pickUnusedColor(items.map(i => i.color)), sort_order: items.length + 1, is_active: true });
   };
   const handleSave = async () => {
-    if (!form.label?.trim()) { toast.error(tr("กรอกชื่อกระบวนการ")); return; }
+    if (!fc.attempt()) return;
     const key = editing === 'new' ? (slug(form.key) || slug(form.label)) : form.key;
-    if (!key) { toast.error(tr("กรอก key ภาษาอังกฤษ (เช่น laser_cutting)")); return; }
-    if (editing === 'new' && items.some(i => i.key === key)) { toast.error(`key "${key}" ${tr("มีอยู่แล้ว")}`); return; }
     setSaving(true);
     const { error } = await supabaseDR.from('process_types').upsert({
       key, label: form.label.trim(), icon: form.icon || null, color: form.color || null,
@@ -113,7 +115,7 @@ export default function ProcessTypeSetup({ role }) {
             <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>{editing === 'new' ? <><Icon glyph="➕" size="1em" /> {tr("เพิ่มกระบวนการ")}</> : `${tr("แก้ไข")} ${form.label}`}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
-                <Field label={tr('ชื่อกระบวนการ *')}>
+                <Field label={tr('ชื่อกระบวนการ')} fc={fc} name="label">
                   <input value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} placeholder={tr('เช่น Laser Cutting')} style={inputStyle} />
                 </Field>
                 <Field label={tr('ไอคอน (emoji)')}>
@@ -121,12 +123,12 @@ export default function ProcessTypeSetup({ role }) {
                 </Field>
               </div>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10 }}>
-                <Field label={editing === 'new' ? tr('key (อังกฤษ — เว้นว่าง = สร้างจากชื่อ)') : tr('key (แก้ไม่ได้ — ผูกกับข้อมูลที่ tag แล้ว)')}>
+                <Field fc={fc} name="key" label={editing === 'new' ? tr('key (อังกฤษ — เว้นว่าง = สร้างจากชื่อ)') : tr('key (แก้ไม่ได้ — ผูกกับข้อมูลที่ tag แล้ว)')}>
                   <input value={form.key || ''} onChange={e => setForm(f => ({ ...f, key: e.target.value }))} disabled={editing !== 'new'}
                     placeholder="laser_cutting" style={{ ...inputStyle, fontFamily: 'monospace', opacity: editing !== 'new' ? 0.55 : 1 }} />
                 </Field>
                 <Field label={tr('สี')}>
-                  <input type="color" value={form.color || '#8b5cf6'} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} style={{ ...inputStyle, padding: 2, height: 36 }} />
+                  <input type="color" value={form.color || '#8b5cf6'} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} style={{ ...inputStyle, padding: 2, height: 34 }} />
                 </Field>
                 <Field label={tr('ลำดับ')}>
                   <input type="number" value={form.sort_order} onChange={e => setForm(f => ({ ...f, sort_order: e.target.value }))} style={inputStyle} />

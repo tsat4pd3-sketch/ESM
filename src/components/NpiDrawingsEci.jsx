@@ -20,6 +20,12 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import { useFieldCheck } from './Field';
+
+/* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) — reject_reason บังคับเฉพาะตอนกด "ปฏิเสธ" (step) */
+const DW_RULES = { rev: { required: true } };
+const ECI_RULES = { eci_no: { required: true }, title: { required: true },
+  reject_reason: { required: true, step: true, msg: 'ปฏิเสธต้องมีเหตุผล' } };
 const DWG_KIND = { '2d': '2D', '3d': '3D', spec: 'Spec', other: 'อื่นๆ' };
 const DWG_STATUS = { draft: { label: 'ร่าง', color: 'var(--muted)' }, released: { label: 'ปล่อยแล้ว', color: 'var(--green)' }, obsolete: { label: 'ยกเลิก', color: 'var(--muted)' } };
 
@@ -34,6 +40,8 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
   };
   const [dwModal, setDwModal] = useState(null);
   const [eciModal, setEciModal] = useState(null);
+  const dwFc = useFieldCheck(dwModal, DW_RULES);
+  const eciFc = useFieldCheck(eciModal, ECI_RULES);
   // 📜 ผู้ขอ ECI ที่เคยบันทึกไว้ (Main npi_eci) — ผู้ติดต่อฝั่งลูกค้าไม่มีใน profiles เลือกซ้ำได้ไม่ต้องพิมพ์ใหม่ (2026-09-07)
   const reqHist = useColumnHistory(supabase, 'npi_change_requests', 'requested_by');
   const [saving, setSaving] = useState(false);
@@ -59,7 +67,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
   /* ── แบบ ── */
   const saveDrawing = async () => {
     const m = dwModal;
-    if (!m.rev?.trim()) return toast.error(tr("กรอก Rev"));
+    if (!dwFc.attempt()) return;
     if (rowBlocked({ part_id: m.part_id }, 'แบบของพาร์ทนี้')) return;
     if (m.id && rowBlocked(drawings.find(d => d.id === m.id), 'แบบของพาร์ทนี้')) return;
     setSaving(true);
@@ -106,11 +114,9 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
     drawing_revision_id: '', pe_change_request_id: '', four_m_log_id: '', tooling_plan_id: '' });
   const saveEci = async (statusOverride) => {
     const m = { ...eciModal, status: statusOverride || eciModal.status };
-    if (!m.eci_no?.trim()) return toast.error(tr("กรอกเลข ECI"));
-    if (!m.title?.trim()) return toast.error(tr("กรอกหัวข้อ"));
+    if (!eciFc.attempt(['eci_no', 'title', ...(m.status === 'rejected' ? ['reject_reason'] : [])])) return;
     const missing = eciMissingLinks(m);
     if (m.status === 'implemented' && missing.length) return toast.error(`${tr("ปิดงานไม่ได้ — ยังไม่ผูก")}: ${missing.join(' · ')}`);
-    if (m.status === 'rejected' && !m.reject_reason?.trim()) return toast.error(tr("ปฏิเสธต้องมีเหตุผล"));
     const decided = ['approved', 'rejected', 'implemented'].includes(m.status);
     if (decided && m.status !== eciModal._orig_status && !canApprove) return toast.error(tr("ตัดสิน ECI ต้องมีสิทธิ์ npi:approve"));
     if (rowBlocked({ part_id: m.part_id }, 'ECI ของพาร์ทนี้')) return;
@@ -244,7 +250,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
           footer={<><button style={ghost} onClick={() => setDwModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={saveDrawing}>{<><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ชนิด')}><select style={inp} value={dwModal.kind} onChange={e => setDwModal({ ...dwModal, kind: e.target.value })}>{Object.entries(DWG_KIND).map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}</select></Field>
-            <Field label="Rev *"><input style={inp} value={dwModal.rev} onChange={e => setDwModal({ ...dwModal, rev: e.target.value })} placeholder="A / Rev.03 / -CH" /></Field>
+            <Field label="Rev" fc={dwFc} name="rev"><input style={inp} value={dwModal.rev} onChange={e => setDwModal({ ...dwModal, rev: e.target.value })} placeholder="A / Rev.03 / -CH" /></Field>
             <Field label={tr('วันที่แบบ')}><input type="date" style={inp} value={dwModal.rev_date || ''} onChange={e => setDwModal({ ...dwModal, rev_date: e.target.value })} /></Field>
             {/* เลือกจาก ECI ของพาร์ทนี้ (หรือทั้งโปรเจค) แทน datalist — เก็บ eci_no text เหมือนเดิม (ตารางไม่มี eci_id) · ค่าเก่าที่ไม่ตรงยังโชว์ (2026-09-07) */}
             <Field label={tr('ECI/ECN ที่ทำให้เกิด rev นี้')}>
@@ -279,7 +285,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
             <button style={ghost} onClick={() => setEciModal(null)}>{tr('ยกเลิก')}</button>
             {canApprove && eciModal.id && eciModal.status !== 'implemented' && eciModal.status !== 'rejected' && (
               <>
-                <BusyButton bare style={{ ...ghost, color: 'var(--red)' }} disabled={saving} onClick={() => { if (!eciModal.reject_reason?.trim()) return toast.error(tr("กรอกเหตุผลที่ปฏิเสธก่อน")); return saveEci('rejected'); }}>{tr('ปฏิเสธ')}</BusyButton>
+                <BusyButton bare style={{ ...ghost, color: 'var(--red)' }} disabled={saving} onClick={() => saveEci('rejected')}>{tr('ปฏิเสธ')}</BusyButton>
                 {eciModal.status !== 'approved' && <BusyButton bare style={btn('#a855f7', '#fff')} disabled={saving} onClick={() => saveEci('approved')}>{tr('อนุมัติ')}</BusyButton>}
                 <BusyButton bare style={btn('#22c55e')} disabled={saving} onClick={() => saveEci('implemented')} title={tr('ต้องผูกของจริงครบทุกขาที่ติ๊กว่ากระทบ')}>{tr('✅ ปิดงาน (implemented)')}</BusyButton>
               </>
@@ -289,10 +295,10 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
           {/* 🪜 ถึงขั้นไหน — กฎ eciFlow() (utils/npi.js) · UI §6.30 · วาดตามสถานะที่เลือกอยู่ (เห็นผลก่อนบันทึก) */}
           {eciModal.id && (() => { const f = eciFlow(eciModal); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('เลข ECI/ECN *')} hint={tr('ของลูกค้า หรือเลขภายใน')}><input style={inp} value={eciModal.eci_no} onChange={e => setEciModal({ ...eciModal, eci_no: e.target.value })} /></Field>
+            <Field label={tr('เลข ECI/ECN')} fc={eciFc} name="eci_no" hint={tr('ของลูกค้า หรือเลขภายใน')}><input style={inp} value={eciModal.eci_no} onChange={e => setEciModal({ ...eciModal, eci_no: e.target.value })} /></Field>
             <Field label={tr('พาร์ท')}><select style={inp} value={eciModal.part_id} onChange={e => setEciModal({ ...eciModal, part_id: e.target.value, drawing_revision_id: '', tooling_plan_id: '' })}><option value="">{tr('ทั้งโปรเจค')}</option>{parts.map(p => <option key={p.id} value={p.id}>{tr(p.part_no)}</option>)}</select></Field>
             <Field label={tr('ที่มา')}><select style={inp} value={eciModal.source} onChange={e => setEciModal({ ...eciModal, source: e.target.value })}><option value="customer">{tr('ลูกค้า')}</option><option value="internal">{tr('ภายใน')}</option></select></Field>
-            <Field label={tr('หัวข้อ *')} span={3}><input style={inp} value={eciModal.title} onChange={e => setEciModal({ ...eciModal, title: e.target.value })} /></Field>
+            <Field label={tr('หัวข้อ')} fc={eciFc} name="title" span={3}><input style={inp} value={eciModal.title} onChange={e => setEciModal({ ...eciModal, title: e.target.value })} /></Field>
             <Field label={tr('รายละเอียด')} span={3}><textarea style={{ ...inp, minHeight: 56 }} value={eciModal.description || ''} onChange={e => setEciModal({ ...eciModal, description: e.target.value })} /></Field>
             {/* ผู้ขอ = user ภายใน (profiles) · ที่มาจากลูกค้า = พิมพ์ชื่อผู้ติดต่อเองได้ (allowFree + ป้าย) (2026-09-07) */}
             <Field label={tr('ผู้ขอ/ต้นเรื่อง')}><PersonSelect value={eciModal.requested_by || ''} history={reqHist} freeHint={tr("ผู้ติดต่อฝั่งลูกค้า")} onChange={r => setEciModal({ ...eciModal, requested_by: r.name })} /></Field>
@@ -300,7 +306,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
             <Field label={tr('ต้องมีผลภายใน')}><input type="date" style={inp} value={eciModal.target_date || ''} onChange={e => setEciModal({ ...eciModal, target_date: e.target.value })} /></Field>
             <Field label={tr('สถานะ')}><MetaSelect value={eciModal.status} onChange={v => setEciModal({ ...eciModal, status: v })} meta={ECI_STATUS} exclude={canApprove ? [] : ['approved', 'rejected', 'implemented']} /></Field>
             <Field label={tr('มีผลจริง (lot/วันแรกใช้ของใหม่)')}><input type="date" style={inp} value={eciModal.effective_date || ''} onChange={e => setEciModal({ ...eciModal, effective_date: e.target.value })} /></Field>
-            <Field label={tr('เหตุผลที่ปฏิเสธ')} hint={tr('บังคับเมื่อปฏิเสธ')}><input style={inp} value={eciModal.reject_reason || ''} onChange={e => setEciModal({ ...eciModal, reject_reason: e.target.value })} /></Field>
+            <Field label={tr('เหตุผลที่ปฏิเสธ')} fc={eciFc} name="reject_reason" hint={tr('บังคับเมื่อปฏิเสธ')}><input style={inp} value={eciModal.reject_reason || ''} onChange={e => setEciModal({ ...eciModal, reject_reason: e.target.value })} /></Field>
           </div>
 
           <div style={{ marginTop: 12, border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10 }}>
