@@ -137,11 +137,17 @@ export function labelBandHeight(labels, angle, fontPx) {
 const PCT_LIFT_FIRST = 1.91;   // × ขนาดฟอนต์
 const PCT_LIFT_REST = 0.87;
 
-/** @returns y ที่วางป้าย % ได้โดยไม่ถูกขอบบนตัด */
-export function pctLabelY(pinY, { first = false, font = 11.5 } = {}) {
-  const want = pinY - font * (first ? PCT_LIFT_FIRST : PCT_LIFT_REST);
+/** @returns y ที่วางป้าย % ได้โดยไม่ถูกขอบบนตัดและไม่ทับเส้นประ cutoffY (80%) */
+export function pctLabelY(pinY, { first = false, font = 11.5, cutoffY = null } = {}) {
+  let y = pinY - font * (first ? PCT_LIFT_FIRST : PCT_LIFT_REST);
   /* พื้นที่ที่ป้ายกินเหนือเส้นฐานตัวอักษร = ascent (~0.9×ฟอนต์ รวมเส้นขอบ stroke) */
-  return want >= font + 2 ? want : pinY + font * 1.5;
+  if (y < font + 2) y = pinY + font * 1.5;
+  /* กันเส้นประ 80% (cutoffY) พาดทับกลางตัวเลข % สะสม */
+  if (cutoffY != null && y >= cutoffY - 3 && y - font <= cutoffY + 3) {
+    const above = cutoffY - 5;
+    y = above >= font + 2 ? above : cutoffY + font + 5;
+  }
+  return y;
 }
 
 /**

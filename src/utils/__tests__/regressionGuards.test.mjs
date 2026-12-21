@@ -10653,7 +10653,9 @@ test('🔀 insp-team-not-jig-only — ใบตรวจต้องแยกด
   const TEAM_AXIS = /checklist_id|amClIds|clDept|teamsKnown|isAmTeam|amCls/;
   /* ยกเว้นโดยเจตนา: เด็คสรุปรายเดือนรายงาน "PM/AM ที่พบผิดปกติ" รวมกันทั้ง 2 ฝั่งโดยตั้งใจ
      (หัวข้อบนสไลด์เขียน PM/AM) — จะแยกต้องให้ user สั่ง เพราะเปลี่ยนเนื้อรายงานผู้บริหาร */
-  const ALLOW = new Set(['src/lib/monthlyReviewPptx.js']);
+  /* + jigRetire.js (20/12): นับ "มีประวัติตรวจของทีมไหนก็ได้ไหม" ก่อนลบจิ๊ก — ลบ = cascade ใบของทุกทีม
+       ⇒ ต้องนับรวมทุกทีมโดยตั้งใจ (head count · ไม่ได้ดึงใบมาแสดง) */
+  const ALLOW = new Set(['src/lib/monthlyReviewPptx.js', 'src/utils/jigRetire.js']);
   const files = [];
   for (const dir of ['src', 'supabase/functions']) walk(join(ROOT, dir), ['.js', '.jsx', '.ts'], files);
   let checked = 0;
@@ -14764,4 +14766,45 @@ test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิ�
   assert.match(op, /onMove=\{\(d\) => runMove\(i, d\)\} disabled=\{moving\}/, '\n❌ หัวข้อสกิล: ปุ่มเลื่อนต้องล็อกทั้งลิสต์\n');
   const pb = readFileSync(join(ROOT, 'src/pages/heijunkaKanban/PullBoard.jsx'), 'utf8');
   assert.match(pb, /<ReorderButtons[^]*?disabled=\{!!busy\}/, '\n❌ คิวล็อต: reorderLot เขียน seq ทั้งคิว ⇒ ต้องล็อกทั้งบอร์ด disabled={!!busy}\n');
+});
+/* 🔗 20/12 (smf01 · คำสั่ง user "การไหลของข้อมูลให้ต่อเนื่อง") — ลบไลน์ที่ /line-setup เดิมเช็คแค่ทะเบียน AM ตารางเดียว
+   ⇒ FK cascade ลบตารางกะ/ช่างประจำไลน์/ปฏิทินไลน์ตามไปเงียบ · profiles/org_nodes หลุด (SET NULL) · ชื่อไลน์กำพร้า ~70 ตาราง
+   ⇒ ต้องนับปลายทางครบ 2 ฐานผ่าน `countLineRefs()` + บล็อกด้วย `lineDeleteBlockText()` **ก่อน** `production_lines.delete()` */
+test('🔗 line-delete-needs-refs — ลบไลน์ต้องนับปลายทางผ่าน countLineRefs ก่อน delete', () => {
+  const code = stripComments(readSrc('src/pages/LineSetup.jsx'));
+  const at = code.indexOf('const handleDeleteLine');
+  assert.ok(at >= 0, 'หา handleDeleteLine ไม่เจอ');
+  const body = code.slice(at);
+  const iRefs = body.search(/countLineRefs\s*\(/);
+  const iBlock = body.search(/lineDeleteBlockText\s*\(/);
+  const iDel = body.search(/from\(['"]production_lines['"]\)\.delete\(\)/);
+  assert.ok(iRefs >= 0 && iBlock >= 0, 'handleDeleteLine ต้องเรียก countLineRefs + lineDeleteBlockText (utils/lineRefs.js)');
+  assert.ok(iDel < 0 || (iRefs < iDel && iBlock < iDel), 'ต้องนับปลายทางก่อน production_lines.delete()');
+});
+
+/* 🔗 ลบประเภทงานเสีย/ประเภท downtime ต้องนับใบที่ใช้อยู่ก่อน (20/12) — FK `on delete set null`
+   ⇒ ลบสำเร็จไม่มี error แต่ใบเก่าหลุดประเภททั้งชุด (พาเรโต/%Q/%A เพี้ยนย้อนหลัง) · ใช้ masterDeleteGuard (utils/masterRefs.js) */
+test('🔗 dr-type-delete-needs-refs — ลบ dr_defect_types / dr_downtime_types ต้องผ่าน masterDeleteGuard ก่อน delete', () => {
+  const code = stripComments(readSrc('src/pages/dailyReport/SetupTab.jsx'));
+  for (const tbl of ['dr_defect_types', 'dr_downtime_types']) {
+    const iDel = code.search(new RegExp(`from\\(['"]${tbl}['"]\\)\\.delete\\(\\)`));
+    assert.ok(iDel >= 0, `หา ${tbl}.delete() ไม่เจอ — ย้ายไปไหน ให้ย้ายด่านตาม`);
+    const fnAt = code.lastIndexOf('const handleDelete', iDel);
+    const body = code.slice(fnAt, iDel);
+    assert.ok(new RegExp(`masterDeleteGuard\\([^)]*['"]${tbl}['"]`).test(body),
+      `${tbl}: handleDelete ต้องเรียก masterDeleteGuard(…, '${tbl}') ก่อน delete`);
+  }
+});
+
+/* 🗄️ ลบจิ๊กต้องนับประวัติตรวจก่อน (20/12) — inspections.jig_id cascade ⇒ ลบ = ประวัติหายถาวร · utils/jigRetire.js */
+test('🗄️ jig-delete-needs-history-check — PMSetup ต้องเรียก countJigInspections + jigDeleteDecision ก่อน jigs.delete()', () => {
+  const code = stripComments(readSrc('src/pages/PMSetup.jsx'));
+  const at = code.indexOf('const handleDelete');
+  assert.ok(at >= 0, 'หา handleDelete ไม่เจอ');
+  const body = code.slice(at);
+  const iCnt = body.search(/countJigInspections\s*\(/);
+  const iDec = body.search(/jigDeleteDecision\s*\(/);
+  const iDel = body.search(/from\(['"]jigs['"]\)\.delete\(\)/);
+  assert.ok(iCnt >= 0 && iDec >= 0, 'handleDelete ต้องนับประวัติตรวจผ่าน jigRetire.js');
+  assert.ok(iDel > iCnt && iDel > iDec, 'ต้องนับก่อน jigs.delete()');
 });

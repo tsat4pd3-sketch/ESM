@@ -1,6 +1,7 @@
 import { StrictMode, Component } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './styles/stdBridge.css'   // 📐 UI STD ขั้น 1 — สีตาม STD (ลบบรรทัดนี้ = กลับสีเดิม)
 import App from './App.jsx'
 import { LangProvider } from './utils/useLang.js'   // 🌐 ปุ่มสลับ ไทย/English (utils/i18n.js)
 import { onMasterLoadFail } from './utils/masterCache.js'

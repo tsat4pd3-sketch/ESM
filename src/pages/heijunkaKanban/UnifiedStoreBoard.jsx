@@ -652,7 +652,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
         })()}
         <button onClick={() => setShowDone(v => !v)} style={{
           padding: '7px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
-          background: showDone ? 'var(--bg2)' : 'var(--accent)', color: showDone ? 'var(--text2)' : '#08130a',
+          background: showDone ? 'var(--bg2)' : 'var(--accent)', color: showDone ? 'var(--text2)' : 'var(--accent-ink)',
           border: `1px solid ${showDone ? 'var(--border)' : 'var(--accent)'}`,
         }}>{showDone ? tr('ทั้งหมด (รวมที่เสร็จแล้ว)') : tr('เฉพาะงานค้าง')}</button>
       </FilterBar>

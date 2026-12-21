@@ -359,14 +359,13 @@ function ExecOverviewCard({ sites, defaultSite }) {
           </div>
         ))}
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0,1fr)', marginTop: 10 }}>
-        <select value={site} onChange={e => { setSite(e.target.value); setWho(null); }}>
-          {sites.map(x => <option key={x.id} value={x.id}>{tr('คนในไซต์')} {siteLabel(x)}</option>)}
-        </select>
+        <SearchSelect value={site} options={sites.map(x => ({ id: x.id, label: `${tr('คนในไซต์')} ${siteLabel(x)}` }))}
+          placeholder={tr('ค้นไซต์…')}
+          onChange={({ id }) => { setSite(id || ''); setWho(null); }} />
         <PersonPick siteId={site} open value={who?.id || ''} onChange={setWho} />
-        <select value={node} onChange={e => setNode(e.target.value)}>
-          <option value="">{tr('เลือกโหนดที่จะดูภาพรวม…')}</option>
-          {(ov.nodes || []).map(n => <option key={n.id} value={n.id}>{nodeName(n.id)}</option>)}
-        </select>
+        <SearchSelect value={node} options={(ov.nodes || []).map(n => ({ id: n.id, label: nodeName(n.id) }))}
+          placeholder={tr('เลือกโหนดที่จะดูภาพรวม…')}
+          onChange={({ id }) => setNode(id || '')} />
         <button className="pg-btn primary" disabled={!who || !node} onClick={() => setOverview(who.id, who.name, node, true)}>{tr('ผูกดูภาพรวม')}</button>
       </div>
     </div>

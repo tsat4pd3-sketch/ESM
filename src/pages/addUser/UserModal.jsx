@@ -20,6 +20,7 @@ import Icon from '../../components/Icon';
 import { IS_GROUP } from '../../appPlatform';   // 🏭 ช่องเลือกโรงงานตอนสร้างบัญชี (ระบบกรุ๊ป · ขั้น E6)
 import LineSelect from '../../components/LineSelect';
 import SearchInput from '../../components/SearchInput';
+import SearchSelect from '../../components/SearchSelect';
 import InfoMore from '../../components/InfoMore';
 import { labelSt, isMtnTeamRole, DEPT_ADMIN_ELIGIBLE, posOpts, TEAM_DESC, nzThai, REF_LABEL, RoleOptGroups } from './shared';
 
@@ -69,10 +70,11 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                   {IS_GROUP && grpSites?.list?.length > 0 && (
                     <div style={{ gridColumn: '1 / -1' }}>
                       <label style={labelSt}>{tr('โรงงานของบัญชีนี้')}</label>
-                      <select value={grpSite} onChange={e => setGrpSite(e.target.value)}>
-                        <option value="">{tr('โรงงานของฉัน (ค่าเดิม)')}</option>
-                        {grpSites.list.map(x => <option key={x.id} value={x.id}>{x.name}{x.code ? ` (${x.code})` : ''}</option>)}
-                      </select>
+                      {/* 📐 UI STD: ใช้ SearchSelect แทนช่องเลือกดิบ · ไม่เลือก/ล้างช่อง = โรงงานของฉัน (ค่าเดิม) */}
+                      <SearchSelect value={grpSite}
+                        options={grpSites.list.map(x => ({ id: x.id, label: `${x.name}${x.code ? ` (${x.code})` : ''}`, keywords: x.code || '' }))}
+                        placeholder={tr('โรงงานของฉัน (ค่าเดิม) · พิมพ์ค้นโรงงานอื่น…')}
+                        onChange={({ id }) => setGrpSite(id || '')} />
                       {grpSite && (
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                           {tr('สร้างให้โรงงานอื่น: ใส่อีเมล รหัสผ่าน ชื่อ และชุดสิทธิ์ (เช่น admin คนแรกของโรงงาน) · ส่วนงาน/ไลน์/ทีมด้านล่างเป็นของโรงงานคุณ ระบบจะไม่บันทึก — ให้ admin ของโรงงานนั้นตั้งต่อ')}

@@ -35,6 +35,7 @@ import { pickSignerPatch, isSelfName } from '../utils/selfSign';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import useIsMobile from '../utils/useIsMobile';
 /* ══════════════════════════════════════════════════════════════
    📖 OJT Training — ใบแจ้งการอบรมสอนงานโดยหัวหน้างาน (ON THE JOB TRAINING)
    Paperless ของฟอร์มกระดาษ FM-HRM-004: บันทึกการอบรมในระบบ + พนักงานเซ็นชื่อบนจอ
@@ -192,6 +193,7 @@ function SignQueueModal({ queue, onCancel, onDone }) {
 export default function OjtTraining() {
   const { role, lineId: userLineId, sections: scopeSecs = [], fullName,
     position: myPosition, respCostCenters, scopeIdx, allUnits } = useContext(UserContext);
+  const isMobile = useIsMobile();
   /* 🔒 ช่อง "ระดับจัดการอนุมัติ" = ผู้จัดการเซ็นเอง (02/11 · คำสั่ง user เลือกทาง "ข")
      เดิมเป็น picker: ใครแก้ใบได้ เลือกชื่อคนแล้วดึง signature_url ของคนนั้นมาแปะ
      ⇒ ธุรการแปะลายเซ็นผู้จัดการได้ (วัด 02/11: 61 จาก 74 ใบที่ชื่อผู้อนุมัติ ≠ คนสร้างใบ)
@@ -979,41 +981,41 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
         </div>
       )}
       {loading ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div> : (
-        <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: 760 }}>
+        <div className="card table-sticky" style={{ overflowX: 'auto', padding: 0 }}>
+          <table style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
             <thead>
               <tr>
-                <th style={{ minWidth: 90 }}>{tr('วันที่')}</th>
-                <th style={{ minWidth: 220, textAlign: 'left' }}>{tr('หัวข้อที่สอน')}</th>
-                <th>{tr('ส่วน/แผนก')}</th>
-                <th>{tr('ผู้สอน')}</th>
-                <th style={{ textAlign: 'center' }}>{tr('ผู้เข้าอบรม')}</th>
-                <th style={{ textAlign: 'center', minWidth: 150 }}></th>
+                <th style={{ ...thStd, minWidth: 100, textAlign: 'center' }}>{tr('วันที่')}</th>
+                <th style={{ ...thStd, minWidth: 220, textAlign: 'left' }}>{tr('หัวข้อที่สอน')}</th>
+                <th style={{ ...thStd, textAlign: 'left' }}>{tr('ส่วน/แผนก')}</th>
+                <th style={{ ...thStd, textAlign: 'left' }}>{tr('ผู้สอน')}</th>
+                <th style={{ ...thStd, textAlign: 'center' }}>{tr('ผู้เข้าอบรม')}</th>
+                <th style={{ ...thStdLast, textAlign: 'center', minWidth: 150 }}></th>
               </tr>
             </thead>
             <tbody>
               {visibleTrainings.map(t => (
                 <tr key={t.id}>
-                  <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{thDate(t.train_date)}</td>
-                  <td style={{ fontSize: 13 }}>
+                  <td style={{ ...tdStd, whiteSpace: 'nowrap', fontWeight: 600, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{fmtDate(t.train_date) || thDate(t.train_date)}</td>
+                  <td style={{ ...tdStd, fontSize: 13 }}>
                     {(t.topic || '—').split('\n')[0]}
                     {(t.ojt_training_files?.length ?? 0) > 0 && (
-                      <span title={`${tr("มีไฟล์แนบ")} ${t.ojt_training_files.length} ${tr("ไฟล์")}`}
+                      <span data-tip={`${tr("มีไฟล์แนบ")} ${t.ojt_training_files.length} ${tr("ไฟล์")}`}
                         style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
                         {t.ojt_training_files.length}
                       </span>
                     )}
                   </td>
-                  <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{[t.section, t.department].filter(Boolean).join(' / ') || '—'}</td>
-                  <td style={{ fontSize: 12 }}>{t.trainer_name || '—'}</td>
-                  <td style={{ textAlign: 'center', fontWeight: 700 }}>{t.ojt_training_attendees?.length ?? 0}</td>
-                  <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    <button onClick={() => handlePrint(t)} disabled={printing === t.id}
+                  <td style={{ ...tdStd, whiteSpace: 'nowrap', fontSize: 12 }}>{[t.section, t.department].filter(Boolean).join(' / ') || '—'}</td>
+                  <td style={{ ...tdStd, fontSize: 12 }}>{t.trainer_name || '—'}</td>
+                  <td style={{ ...tdStd, textAlign: 'center', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{t.ojt_training_attendees?.length ?? 0}</td>
+                  <td style={{ ...tdStdLast, textAlign: 'center', whiteSpace: 'nowrap' }}>
+                    <button type="button" onClick={() => handlePrint(t)} disabled={printing === t.id}
                       style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', marginRight: 6 }}>
                       {printing === t.id ? '...' : 'PDF'}
                     </button>
                     {canRecord && (
-                      <button onClick={() => openEdit(t)}
+                      <button type="button" onClick={() => openEdit(t)} data-tip={tr('แก้ไข')} aria-label={tr('แก้ไข')}
                         style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', marginRight: 6 }}><Icon glyph="✏️" size="1em" /></button>
                     )}
                     {canRemoveSheet(t) && (
@@ -1033,15 +1035,15 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
       {/* ── modal ฟอร์ม (มี input — ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5) ── */}
       {editing && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '3vh 2vw' }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: 'min(96vw, 1150px)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: isMobile ? 8 : '3vh 2vw' }}>
+          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: isMobile ? '100%' : 'min(96vw, 1150px)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: isMobile ? '12px 14px' : '14px 18px', borderBottom: '1px solid var(--border)' }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{editing.isNew ? tr("สร้าง") : tr("แก้ไข")}{tr('ใบอบรมสอนงาน OJT')}</div>
-              <button onClick={closeEdit} style={{ background: 'none', border: 'none', fontSize: 22, color: 'var(--muted)', cursor: 'pointer', lineHeight: 1 }}>✕</button>
+              <button type="button" onClick={closeEdit} aria-label={tr('ปิด')} style={{ background: 'none', border: 'none', fontSize: 22, color: 'var(--muted)', cursor: 'pointer', lineHeight: 1 }}>✕</button>
             </div>
             {/* 🪜 ถึงขั้นไหน — กฎ ojtFlow() (utils/stepFlow.js · ตัดสินจากช่องเซ็นจริง) · UI §6.30 */}
-            {!editing.isNew && (() => { const f = ojtFlow(editing); return <div style={{ padding: '10px 18px 0' }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
-            <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {!editing.isNew && (() => { const f = ojtFlow(editing); return <div style={{ padding: isMobile ? '10px 14px 0' : '10px 18px 0' }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
+            <div style={{ padding: isMobile ? 14 : 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
 
               {/* แถวข้อมูลหลัก */}
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
@@ -1103,7 +1105,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 ))}
               </div>
 
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 10 }}>
                 <div>
                   <div style={lb}>{tr('หัวข้อและรหัสเอกสารที่สอน (บรรทัดละหัวข้อ)')}</div>
                   <textarea rows={4} value={editing.topic || ''} onChange={e => setF('topic', e.target.value)}
@@ -1134,7 +1136,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                     {editing.files.map((f, idx) => (
-                      <div key={f.id || f.file_url} style={{ width: 150, border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 7, background: 'var(--bg3-surf)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div key={f.id || f.file_url} style={{ width: isMobile ? 'calc(50% - 5px)' : 150, border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 7, background: 'var(--bg3-surf)', display: 'flex', flexDirection: 'column', gap: 5 }}>
                         <a href={f.file_url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
                           {isImageAttachment(f.file_url)
                             ? <img src={f.file_url} alt={f.file_name || ''} style={{ width: '100%', height: 86, objectFit: 'cover', borderRadius: 6, background: '#fff', display: 'block' }} />
@@ -1146,7 +1148,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{kbText(f.size_bytes)}{f._new ? tr(" · ยังไม่บันทึก") : ''}</span>
                           {canRecord && (
-                            <button onClick={() => removeFile(idx)} title={tr('เอาไฟล์นี้ออก')}
+                            <button type="button" onClick={() => removeFile(idx)} data-tip={tr('เอาไฟล์นี้ออก')} aria-label={tr('เอาไฟล์นี้ออก')}
                               style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>
                           )}
                         </div>
@@ -1199,33 +1201,33 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                     </div>
                   );
                 })()}
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', minWidth: 780 }}>
+                <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+                  <table style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ fontSize: 12 }}>
-                        <th style={{ textAlign: 'left' }}>{tr('พนักงาน')}</th>
-                        <th style={{ textAlign: 'center' }}>{tr('ก่อน OJT (0-4)')}</th>
-                        <th style={{ textAlign: 'center' }}>{tr('หลัง OJT (0-4)')}</th>
-                        <th style={{ textAlign: 'center' }}>{tr('ลายเซ็น')}</th>
-                        <th style={{ textAlign: 'center' }}>{tr('ผลประเมิน')}</th>
-                        <th style={{ textAlign: 'left' }}>{tr('ผู้ประเมิน')}</th>
-                        <th></th>
+                        <th style={{ ...thStd, textAlign: 'left' }}>{tr('พนักงาน')}</th>
+                        <th style={{ ...thStd, textAlign: 'center' }}>{tr('ก่อน OJT (0-4)')}</th>
+                        <th style={{ ...thStd, textAlign: 'center' }}>{tr('หลัง OJT (0-4)')}</th>
+                        <th style={{ ...thStd, textAlign: 'center' }}>{tr('ลายเซ็น')}</th>
+                        <th style={{ ...thStd, textAlign: 'center' }}>{tr('ผลประเมิน')}</th>
+                        <th style={{ ...thStd, textAlign: 'left' }}>{tr('ผู้ประเมิน')}</th>
+                        <th style={thStdLast}></th>
                       </tr>
                     </thead>
                     <tbody>
                       {editing.attendees.map((a, idx) => (
                         <tr key={idx}>
-                          <td style={{ fontSize: 13, whiteSpace: 'nowrap' }}><b>{a.emp_code}</b> · {a.emp_name}</td>
-                          <td style={{ textAlign: 'center' }}>{scoreSelect(a.pre_score, v => setAtt(idx, 'pre_score', v))}</td>
-                          <td style={{ textAlign: 'center' }}>{scoreSelect(a.post_score, v => setAtt(idx, 'post_score', v))}</td>
-                          <td style={{ textAlign: 'center' }}>
+                          <td style={{ ...tdStd, fontSize: 13, whiteSpace: 'nowrap' }}><b>{a.emp_code}</b> · {a.emp_name}</td>
+                          <td style={{ ...tdStd, textAlign: 'center' }}>{scoreSelect(a.pre_score, v => setAtt(idx, 'pre_score', v))}</td>
+                          <td style={{ ...tdStd, textAlign: 'center' }}>{scoreSelect(a.post_score, v => setAtt(idx, 'post_score', v))}</td>
+                          <td style={{ ...tdStd, textAlign: 'center' }}>
                             {a.sign_url
                               ? <img src={a.sign_url} alt="" onClick={() => canRecord && setSignTarget({ idx, title: `${a.emp_name} ${tr("เซ็นใหม่")}` })}
-                                  style={{ height: 26, background: '#fff', borderRadius: 4, padding: 2, cursor: 'pointer' }} title={tr('คลิกเพื่อเซ็นใหม่')} />
-                              : <button onClick={() => setSignTarget({ idx, title: `${a.emp_name} ${tr("ลงชื่อ")}` })}
+                                  style={{ height: 26, background: '#fff', borderRadius: 4, padding: 2, cursor: 'pointer' }} data-tip={tr('คลิกเพื่อเซ็นใหม่')} />
+                              : <button type="button" onClick={() => setSignTarget({ idx, title: `${a.emp_name} ${tr("ลงชื่อ")}` })}
                                   style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer', background: 'var(--amber-dim)', color: 'var(--amber)', border: '1px solid var(--amber-line)' }}>{tr('เซ็น')}</button>}
                           </td>
-                          <td style={{ textAlign: 'center' }}>
+                          <td style={{ ...tdStd, textAlign: 'center' }}>
                             <select value={a.eval_agree === null || a.eval_agree === undefined ? '' : (a.eval_agree ? '1' : '0')}
                               onChange={e => setAtt(idx, 'eval_agree', e.target.value === '' ? null : e.target.value === '1')}
                               style={{ width: 'auto', padding: '4px 6px', borderRadius: 'var(--ctl-r)', fontSize: 12 }}>
@@ -1234,12 +1236,12 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                               <option value="0">{tr('ไม่เห็นด้วย')}</option>
                             </select>
                           </td>
-                          <td>
+                          <td style={tdStd}>
                             {/* ผู้ประเมินรายคน — picker เดียวกับผู้สอน (default = ผู้สอน) (2026-09-07) */}
                             <PersonSelect source="both" value={a.evaluator_name || ''} history={evalHist} onChange={r => setAtt(idx, 'evaluator_name', r.name)}
                               style={{ width: 170 }} inputStyle={{ fontSize: 12, padding: '4px 24px 4px 6px' }} maxRows={20} />
                           </td>
-                          <td><button onClick={() => removeAttendee(idx)} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 14 }}>✕</button></td>
+                          <td style={{ ...tdStdLast, textAlign: 'center' }}><button type="button" onClick={() => removeAttendee(idx)} data-tip={tr('เอาออก')} aria-label={tr('เอาออก')} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 14 }}>✕</button></td>
                         </tr>
                       ))}
                       {editing.attendees.length === 0 && (
@@ -1276,3 +1278,11 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 }
 
 const lb = { fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 };
+const thStd = {
+  position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)',
+  color: 'var(--text)', fontSize: 12, fontWeight: 700, padding: '9px 10px', whiteSpace: 'nowrap',
+  boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)',
+};
+const thStdLast = { ...thStd, boxShadow: 'inset 0 -1px 0 var(--core-head-line)' };
+const tdStd = { padding: '8px 10px', borderBottom: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)' };
+const tdStdLast = { padding: '8px 10px', borderBottom: '1px solid var(--border)' };

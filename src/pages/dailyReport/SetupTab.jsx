@@ -23,6 +23,7 @@ import { invalidateTable } from '../../utils/masterInvalidate';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { tr } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
+import { masterDeleteGuard } from '../../utils/masterRefs';   // 🔗 นับใบที่ยังใช้ประเภทนี้ก่อนลบ (20/12)
 import { Field, TimeInput24, cancelBtnStyle, inputStyle, saveBtnStyle } from './shared';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
@@ -103,6 +104,10 @@ export function DefectTypeSetup({ role }) {
   };
 
   const handleDelete = async (id) => {
+    /* 🔗 ใช้อยู่ = ห้ามลบ (20/12) — FK `set null` ⇒ ลบแล้วใบของเสียเก่าหลุดประเภทเงียบ · นับไม่ได้ = ห้ามลบ */
+    const row = items.find(i => i.id === id) || { id };
+    const refBlock = await masterDeleteGuard(supabaseDR, 'dr_defect_types', r => r?.name_th)(row);
+    if (refBlock) { toast.error(refBlock); return; }
     if (!await askConfirm(tr("ลบประเภทนี้?"))) return;
     const { error } = await supabaseDR.from('dr_defect_types').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
@@ -644,6 +649,10 @@ export function DowntimeTypeSetup({ role, catLabels = null }) {
   };
 
   const handleDelete = async (id) => {
+    /* 🔗 ใช้อยู่ = ห้ามลบ (20/12) — FK `set null` ⇒ ลบแล้วใบหยุดเครื่องหลุดหมวด (ตามแผน/นอกแผน → %A เปลี่ยน) · นับไม่ได้ = ห้ามลบ */
+    const row = items.find(i => i.id === id) || { id };
+    const refBlock = await masterDeleteGuard(supabaseDR, 'dr_downtime_types', r => r?.name_th)(row);
+    if (refBlock) { toast.error(refBlock); return; }
     if (!await askConfirm(tr("ลบประเภทนี้?"))) return;
     const { error } = await supabaseDR.from('dr_downtime_types').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }

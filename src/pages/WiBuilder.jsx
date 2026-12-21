@@ -4,10 +4,12 @@ import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import FilterBar from '../components/FilterBar';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import SearchInput from '../components/SearchInput';
 import { toast } from '../components/Toast';
 import useTabParam from '../utils/useTabParam';
+import useIsMobile from '../utils/useIsMobile';
 import useProductionLines from '../utils/useProductionLines';
 import { can } from '../utils/permissions';
 import { canWriteUnit, writeBlockText } from '../utils/writeScope';
@@ -17,7 +19,7 @@ import { notifyEvent } from '../utils/notifyEvent';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import { compressScreenshotImage } from '../utils/layoutImage';
 import { uploadOpts } from '../utils/storageUpload';
-import { toneVar } from '../utils/statusTone';
+import { toneVar, tint } from '../utils/statusTone';
 import { loadDocForms } from '../utils/docForms';
 import { dateLocale, tr } from '../utils/i18n';
 import { WI_STATUS, wiEditable, normalizeSteps, blankStep, newKey, totalMinutes, fmtMin, symText, submitProblems, unplacedMarks, wiSignRows } from '../utils/wiDoc';
@@ -51,14 +53,37 @@ const inp = { width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px 
 const btn = { padding: '6px 12px', borderRadius: 8, fontSize: 12, fontWeight: 700, background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--border2)', cursor: 'pointer' };
 const btnPrimary = { ...btn, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', fontSize: 13, padding: '8px 16px' };
 const lbl = { fontSize: 12, color: 'var(--muted)', fontWeight: 700, marginBottom: 4 };
-const card = { border: '1px solid var(--border)', borderRadius: 12, background: 'var(--card)', padding: 14 };
-const fmtTs = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '—');
+const card = { border: '1px solid var(--border)', borderRadius: 'var(--r-lg, 12px)', background: 'var(--card-surf, var(--card))', padding: 14 };
+const fmtTs = (ts) => (ts
+  ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+  : '—');
 
 function StatusChip({ status }) {
   const m = WI_STATUS[status];
   const c = toneVar(m?.tone || 'none');
-  return <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 999, color: c, border: `1px solid ${c}`, whiteSpace: 'nowrap' }}>{m?.label || status}</span>;
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 74,
+      fontSize: 11.5, fontWeight: 700, padding: '2px 10px', borderRadius: 999,
+      color: c, background: tint(c, 'dim'), border: `1px solid ${tint(c, 'line')}`, whiteSpace: 'nowrap',
+    }}>
+      {m?.label || status}
+    </span>
+  );
 }
+
+const codeChip = {
+  display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 6,
+  border: '1px solid var(--border2)', background: 'var(--bg2)', color: 'var(--text)',
+  fontFamily: 'var(--font-mono, monospace)', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
+};
+const STATUS_FILTERS = [
+  ['all', 'ทั้งหมด'],
+  ['draft', 'ร่าง'],
+  ['in_review', 'รอเซ็น'],
+  ['approved', 'อนุมัติแล้ว'],
+  ['rejected', 'ตีกลับ'],
+];
 
 function Notice({ tone = 'warn', children }) {
   const c = toneVar(tone);
@@ -102,7 +127,7 @@ function ShotWithMarks({ step: s, no, editable, onAddBox, height }) {
 }
 
 /* ═════════════════ การ์ดแก้ 1 ขั้นตอน ═════════════════ */
-function StepEditor({ s, no, total, ro, uploading, onChange, onMove, onDelete, onPickImage }) {
+function StepEditor({ s, no, total, ro, uploading, isMobile, onChange, onMove, onDelete, onPickImage }) {
   const set = (patch) => onChange({ ...s, ...patch });
   const setMark = (i, patch) => set({ marks: s.marks.map((m, k) => (k === i ? { ...m, ...patch } : m)) });
   /* วาดกรอบใหม่ = ผูกกับหัวข้อย่อยตัวแรกที่ยังไม่มีกรอบ · ไม่มีเหลือ = เพิ่มหัวข้อย่อยใหม่ */
@@ -121,7 +146,7 @@ function StepEditor({ s, no, total, ro, uploading, onChange, onMove, onDelete, o
           <DeleteButton onClick={onDelete} title={tr("ลบขั้นตอน")} />
         </span>}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 300px) 1fr', gap: 14, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(220px, 300px) 1fr', gap: 14, alignItems: 'start' }}>
         <div>
           <div style={lbl}>{tr("รูปหน้าจอ")} {s.image && !ro ? tr("· ลากบนรูปเพื่อวาดกรอบแดง") : ''}</div>
           {s.image
@@ -144,8 +169,8 @@ function StepEditor({ s, no, total, ro, uploading, onChange, onMove, onDelete, o
                   <span style={{ minWidth: 38, textAlign: 'center', fontWeight: 900, fontSize: 12, padding: '3px 0', borderRadius: 6, border: '2px solid var(--red)', color: 'var(--text)' }}>{no}.{i + 1}</span>
                   <input style={inp} value={m.text} disabled={ro} placeholder={tr('คำอธิบายของกรอบนี้')} onChange={e => setMark(i, { text: e.target.value })} />
                   {s.image && <span style={{ fontSize: 11, color: m.box ? 'var(--green)' : 'var(--muted)', whiteSpace: 'nowrap' }}>{m.box ? tr("● มีกรอบ") : tr("○ ยังไม่วาด")}</span>}
-                  {!ro && m.box && <button type="button" style={btn} onClick={() => setMark(i, { box: null })} title={tr("ลบกรอบ (เก็บข้อความไว้)")}>{tr("ลบกรอบ")}</button>}
-                  {!ro && <button type="button" style={{ ...btn, color: 'var(--red)' }} onClick={() => set({ marks: s.marks.filter((_, k) => k !== i) })} title={tr("ลบหัวข้อย่อย")}>✕</button>}
+                  {!ro && m.box && <button type="button" style={btn} onClick={() => setMark(i, { box: null })} data-tip={tr("ลบกรอบ (เก็บข้อความไว้)")} aria-label={tr("ลบกรอบ (เก็บข้อความไว้)")}>{tr("ลบกรอบ")}</button>}
+                  {!ro && <button type="button" style={{ ...btn, color: 'var(--red)' }} onClick={() => set({ marks: s.marks.filter((_, k) => k !== i) })} data-tip={tr("ลบหัวข้อย่อย")} aria-label={tr("ลบหัวข้อย่อย")}>✕</button>}
                 </div>
               ))}
               {!ro && <button type="button" style={{ ...btn, justifySelf: 'start' }} onClick={() => set({ marks: [...s.marks, { key: newKey(), text: '', box: null }] })}>{tr("+ หัวข้อย่อย")}</button>}
@@ -155,7 +180,7 @@ function StepEditor({ s, no, total, ro, uploading, onChange, onMove, onDelete, o
             <div style={lbl}>{tr("แถวในตาราง \"ขั้นตอนการปฏิบัติงาน\"")}</div>
             <textarea style={{ ...inp, minHeight: 54, resize: 'vertical' }} value={s.detail} disabled={ro} onChange={e => set({ detail: e.target.value })} />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr auto', gap: 10, alignItems: 'end' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '110px 1fr auto', gap: 10, alignItems: 'end' }}>
             <div>
               <div style={lbl}>{tr("เวลา (นาที)")}</div>
               <input style={inp} type="number" step="0.05" min="0" value={s.minutes} disabled={ro} onChange={e => set({ minutes: e.target.value })} />
@@ -246,12 +271,15 @@ export default function WiBuilder() {
   const canEditPerm = can('wi', 'edit', role);
   const lines = useProductionLines();
   const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'list');
+  const isMobile = useIsMobile();
   const [sp, setSp] = useSearchParams();
   const docId = sp.get('id') || '';   // ?id= — ลิงก์จากใบงาน /workflows เปิดตรงได้
   const [me, setMe] = useState(null);
   const [list, setList] = useState(null);        // null = กำลังโหลด
   const [listErr, setListErr] = useState('');
   const [q, setQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedId, setSelectedId] = useState(null);
   const [doc, setDoc] = useState(null);          // แถวที่เปิด (steps ผ่าน normalize แล้ว)
   const [docErr, setDocErr] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -414,13 +442,24 @@ export default function WiBuilder() {
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return (list || []).filter(r => !t || [r.title, r.wi_code, r.section, r.unit, r.created_by_name].some(v => String(v || '').toLowerCase().includes(t)));
-  }, [list, q]);
+    return (list || []).filter(r => {
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+      return !t || [r.title, r.wi_code, r.section, r.unit, r.created_by_name].some(v => String(v || '').toLowerCase().includes(t));
+    });
+  }, [list, q, statusFilter]);
+  const selectedRow = useMemo(() => (list || []).find(r => r.id === selectedId) || null, [list, selectedId]);
 
   const needDoc = tab !== 'list';
   const actions = (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-      {tab === 'list' && canEditPerm && <BusyButton bare type="button" style={btnPrimary} disabled={busy || !me} onClick={createNew}>{tr('+ สร้าง WI ใหม่')}</BusyButton>}
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      {tab === 'list' && canEditPerm && <BusyButton bare type="button" style={btnPrimary} disabled={busy || !me} onClick={createNew}>{tr('+ เพิ่ม')}</BusyButton>}
+      {tab === 'list' && (
+        <button type="button" style={{ ...btn, opacity: selectedRow ? 1 : 0.45, cursor: selectedRow ? 'pointer' : 'not-allowed' }}
+          disabled={!selectedRow}
+          onClick={() => selectedRow && openDoc(selectedRow.id, wiEditable(selectedRow.status) ? 'edit' : 'preview')}>
+          {selectedRow && !wiEditable(selectedRow.status) ? tr('เปิดดู') : tr('แก้ไข')}
+        </button>
+      )}
       {needDoc && doc && !ro && <BusyButton bare type="button" style={dirty ? btnPrimary : btn} disabled={busy || !dirty} onClick={() => save()}>{dirty ? <><Icon glyph="💾" size="1em" /> {tr("บันทึก")}</> : tr("บันทึกแล้ว")}</BusyButton>}
       {needDoc && doc && !ro && <BusyButton bare type="button" style={btnPrimary} disabled={busy} onClick={submit}>{<><Icon glyph="✍️" size="1em" /> {tr('ส่งเซ็น')}</>}</BusyButton>}
       {needDoc && doc && doc.status === 'approved' && canEditPerm && <BusyButton bare type="button" style={btn} disabled={busy} onClick={newRev}>{tr('ออก Rev ใหม่')}</BusyButton>}
@@ -431,38 +470,95 @@ export default function WiBuilder() {
 
   return (
     <Page>
-      <PageHeader icon="📘" title={tr("WI การใช้โปรแกรม")} sub={tr("ทำคู่มือรายฟังก์ชันตามแบบฟอร์ม WORK INSTRUCTION · ผู้ตรวจสอบ/ผู้อนุมัติเซ็นผ่าน e-Workflow")}
-        tabs={TABS} tab={tab} onTab={setTab} actions={actions} />
+      <PageHeader icon="📘" title={tr("WI การใช้โปรแกรม")}
+        tabs={TABS} tab={tab} onTab={setTab} actions={actions}
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => setTick(x => x + 1) }]} />
 
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onFile} />
 
       {tab === 'list' && (
-        <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+          <FilterBar>
             <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหาชื่อเรื่อง / เลขที่ / หน่วยงาน / ผู้จัดทำ')} />
-            {list && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{shown.length} {tr('จาก')} {list.length} {tr('เล่ม')}</span>}
-          </div>
+            <span className="spacer" />
+            <div style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+              {STATUS_FILTERS.map(([k, label]) => {
+                const active = statusFilter === k;
+                return (
+                  <button key={k} type="button" onClick={() => setStatusFilter(k)} style={{
+                    padding: '4px 11px', borderRadius: 6, fontSize: 12, fontWeight: active ? 700 : 600, cursor: 'pointer',
+                    border: active ? '1px solid var(--accent)' : '1px solid transparent',
+                    background: active ? 'var(--accent)' : 'transparent',
+                    color: active ? 'var(--accent-ink)' : 'var(--text2)',
+                  }}>{tr(label)}</button>
+                );
+              })}
+            </div>
+          </FilterBar>
           {listErr && <Notice tone="bad">{listErr}</Notice>}
-          {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr("กำลังโหลด…")}</div>
-            : !shown.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{list.length ? tr("ไม่มี WI ที่ตรงคำค้น") : tr("ยังไม่มี WI — กด \"+ สร้าง WI ใหม่\"")}</div>
+          {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)', padding: '12px 2px' }}>{tr("กำลังโหลด…")}</div>
             : (
-              <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead><tr>{[tr("ชื่อเรื่อง"), tr("เลขที่"), 'Rev', tr("หน่วยงาน"), tr("สถานะ"), tr("ผู้จัดทำ"), tr("แก้ล่าสุด")].map(h => <th key={h} style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--border)', fontSize: 12, color: 'var(--muted)' }}>{tr(h)}</th>)}</tr></thead>
-                  <tbody>
-                    {shown.map(r => (
-                      <tr key={r.id} onClick={() => openDoc(r.id, wiEditable(r.status) ? 'edit' : 'preview')} style={{ cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
-                        <td style={{ padding: '8px 10px', fontWeight: 700 }}>{r.title}</td>
-                        <td style={{ padding: '8px 10px' }}>{r.wi_code || '—'}</td>
-                        <td style={{ padding: '8px 10px' }}>{r.rev}</td>
-                        <td style={{ padding: '8px 10px' }}>{r.unit || r.section || '—'}</td>
-                        <td style={{ padding: '8px 10px' }}><StatusChip status={r.status} /></td>
-                        <td style={{ padding: '8px 10px' }}>{r.created_by_name || '—'}</td>
-                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{fmtTs(r.updated_at)}</td>
+              <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ background: 'var(--core-head)' }}>
+                        {[
+                          [tr("เลขที่"), 'center'],
+                          [tr("ชื่อเรื่อง"), 'left'],
+                          ['Rev', 'center'],
+                          [tr("หน่วยงาน"), 'center'],
+                          [tr("ผู้จัดทำ"), 'left'],
+                          [tr("แก้ล่าสุด"), 'center'],
+                          [tr("สถานะ"), 'center'],
+                        ].map(([h, align], idx, arr) => (
+                          <th key={h} style={{
+                            position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)',
+                            textAlign: align, padding: '9px 11px', fontSize: 12, fontWeight: 700, color: 'var(--text)',
+                            whiteSpace: 'nowrap',
+                            boxShadow: idx < arr.length - 1
+                              ? 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)'
+                              : 'inset 0 -1px 0 var(--core-head-line)',
+                          }}>{h}</th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {shown.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} style={{ padding: '24px 14px', textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
+                            {list.length ? tr("ไม่พบรายการที่ตรงเงื่อนไข") : tr("ยังไม่มีข้อมูล")}
+                          </td>
+                        </tr>
+                      ) : shown.map(r => {
+                        const picked = selectedId === r.id;
+                        return (
+                          <tr key={r.id}
+                            onClick={() => setSelectedId(r.id)}
+                            onDoubleClick={() => openDoc(r.id, wiEditable(r.status) ? 'edit' : 'preview')}
+                            style={{
+                              cursor: 'pointer',
+                              borderBottom: '1px solid var(--border)',
+                              background: picked ? 'var(--core-pick)' : undefined,
+                            }}>
+                            <td style={{ padding: '9px 11px', textAlign: 'center', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>
+                              {r.wi_code ? <span style={codeChip}>{r.wi_code}</span> : <span style={{ color: 'var(--muted)' }}>—</span>}
+                            </td>
+                            <td style={{ padding: '9px 11px', fontWeight: 600, color: 'var(--text)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{r.title}</td>
+                            <td style={{ padding: '9px 11px', textAlign: 'center', fontVariantNumeric: 'tabular-nums', color: 'var(--text2)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{r.rev}</td>
+                            <td style={{ padding: '9px 11px', textAlign: 'center', color: 'var(--text2)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{r.unit || r.section || '—'}</td>
+                            <td style={{ padding: '9px 11px', color: 'var(--text2)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{r.created_by_name || '—'}</td>
+                            <td style={{ padding: '9px 11px', textAlign: 'center', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: 'var(--text2)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{fmtTs(r.updated_at)}</td>
+                            <td style={{ padding: '9px 11px', textAlign: 'center' }}><StatusChip status={r.status} /></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div style={{ padding: '8px 14px', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>
+                  {tr('แสดง')} {shown.length} {tr('จาก')} {list.length} {tr('รายการ')}
+                </div>
               </div>
             )}
         </div>
@@ -486,18 +582,18 @@ export default function WiBuilder() {
 
           {tab === 'edit' && (
             <>
-              <div style={{ ...card, display: 'grid', gridTemplateColumns: '1fr 180px 260px', gap: 14 }}>
-                <div><div style={lbl}>{tr("ชื่อเรื่อง WI")}</div><input style={inp} value={doc.title} disabled={ro} onChange={e => patchDoc({ title: e.target.value })} /></div>
+              <div style={{ ...card, display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }}>
+                <div style={{ gridColumn: isMobile ? undefined : '1 / -1' }}><div style={lbl}>{tr("ชื่อเรื่อง WI")}</div><input style={inp} value={doc.title} disabled={ro} onChange={e => patchDoc({ title: e.target.value })} /></div>
                 <div><div style={lbl}>{tr("เลขที่ WI (ถ้ามี)")}</div><input style={inp} value={doc.wi_code || ''} disabled={ro} placeholder={tr('เช่น WI-PD3-070')} onChange={e => patchDoc({ wi_code: e.target.value })} /></div>
                 <div>
                   <div style={lbl}>{tr("หน่วยงาน")}</div>
-                  <SectionScopeSelect lines={lines} value={doc.section || ''} dept={doc.unit || ''} pickDept width={260} disabled={ro}
+                  <SectionScopeSelect lines={lines} value={doc.section || ''} dept={doc.unit || ''} pickDept width="100%" disabled={ro}
                     allLabel={tr("— เลือกหน่วยงาน —")}
                     onChange={(section, info) => patchDoc({ section: section || null, unit: info?.kind === 'department' ? info.unit : null })} />
                 </div>
               </div>
               {doc.steps.map((s, i) => (
-                <StepEditor key={s.key} s={s} no={i + 1} total={doc.steps.length} ro={ro} uploading={uploadingKey === s.key}
+                <StepEditor key={s.key} s={s} no={i + 1} total={doc.steps.length} ro={ro} uploading={uploadingKey === s.key} isMobile={isMobile}
                   onChange={(n) => setStep(s.key, n)} onMove={(d) => moveStep(i, d)}
                   onDelete={() => patchDoc({ steps: doc.steps.filter(x => x.key !== s.key) })}
                   onPickImage={() => { pickFor.current = s.key; fileRef.current?.click(); }} />

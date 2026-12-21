@@ -143,7 +143,6 @@ export default function StoreMonitor({ mat = null }) {
   return (
     <Page top="flush">
       <PageHeader title={tr('เฝ้าระวังสต๊อก & รอบส่ง (Abnormality Monitor)')} icon="🚨"
-        sub={tr('จับความผิดปกติของสต๊อก/รอบส่ง แล้วสรุปเป็น จะขาด / ล้น (แนวคิด TEI-TEI ของ Toyota)')}
         tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }]}   /* Tool Bar มาตรฐาน (27/11) */ />
       {noMatHidden > 0 && (
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
@@ -172,18 +171,29 @@ export default function StoreMonitor({ mat = null }) {
 
       {/* 🔴 การ์ดนับ = **เนื้อหา** ต้องอยู่ใต้แถบกรอง (UI-STANDARD §2.1) — ย้ายลงมา 20/10
           และตัวเลขพวกนี้นับจาก `scoped` ที่ผ่านตัวกรองแล้ว ⇒ อยู่ใต้แถบกรองอ่านตรงกว่า */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 148px), 1fr))', gap: 10, marginBottom: 14 }}>
         {[
-          { icon: '🟥', label: tr("จะขาด (Shortage)"), value: nShort, warn: nShort > 0, tone: 'var(--red)' },
-          { icon: '🟧', label: tr("ล้น (Over stock)"), value: nOver, warn: nOver > 0, tone: 'var(--amber)' },
-          { icon: '⏰', label: tr("รอบส่งเลยเวลา"), value: nLate, warn: nLate > 0, tone: 'var(--red)' },
-          { icon: '📊', label: tr("รายการทั้งหมด"), value: scoped.length, tone: 'var(--text)' },
-        ].map(c => (
-          <div key={c.label} style={{ flex: '1 1 140px', background: 'var(--bg2-surf)', border: `1px solid ${c.warn ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px' }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}><Icon glyph={c.icon} size="1em" /> {tr(c.label)}</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: c.warn && c.value > 0 ? c.tone : 'var(--text)', fontFamily: 'var(--font-display)' }}>{c.value}</div>
-          </div>
-        ))}
+          { key: 'shortage', icon: '🟥', label: tr("จะขาด (Shortage)"), value: nShort, warn: nShort > 0, tone: 'var(--red)', line: 'var(--red-line)' },
+          { key: 'over', icon: '🟧', label: tr("ล้น (Over stock)"), value: nOver, warn: nOver > 0, tone: 'var(--amber)', line: 'var(--amber-line)' },
+          { key: 'late', icon: '⏰', label: tr("รอบส่งเลยเวลา"), value: nLate, warn: nLate > 0, tone: 'var(--red)', line: 'var(--red-line)' },
+          { key: 'all', icon: '📊', label: tr("รายการทั้งหมด"), value: scoped.length, tone: 'var(--text)', line: 'var(--border)' },
+        ].map(c => {
+          const active = (c.key === 'shortage' && kindFilter === 'shortage') || (c.key === 'over' && kindFilter === 'over') || (c.key === 'all' && kindFilter === 'all');
+          const clickable = c.key === 'shortage' || c.key === 'over' || c.key === 'all';
+          return (
+            <button key={c.label} type="button"
+              onClick={clickable ? () => setKindFilter(c.key) : undefined}
+              style={{
+                textAlign: 'left', cursor: clickable ? 'pointer' : 'default',
+                background: active ? 'var(--core-pick)' : 'var(--bg2-surf)',
+                border: `1px solid ${c.warn ? c.line : active ? 'var(--accent)' : 'var(--border)'}`,
+                borderRadius: 'var(--r-md)', padding: '10px 12px', minWidth: 0,
+              }}>
+              <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><Icon glyph={c.icon} size="1em" /> {tr(c.label)}</div>
+              <div style={{ fontSize: 22, fontWeight: 900, color: c.warn && c.value > 0 ? c.tone : 'var(--text)', fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums' }}>{c.value}</div>
+            </button>
+          );
+        })}
       </div>
 
       {loadErr && (

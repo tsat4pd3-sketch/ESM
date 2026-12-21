@@ -141,7 +141,6 @@ const DR_STEP_ACTORS = {
   customer_pull_batches: [['uploaded_by','uploaded_by_uid']],
   kanban_deliveries: [['confirmed_by','confirmed_by_uid'], ['received_by','received_by_uid']],
   kanban_delivery_rounds: [['created_by','created_by_uid']],
-  kanban_scans: [['scanned_by','scanned_by_uid']],
   kanban_targets: [['created_by','created_by_uid']],
   transport_round_assignments: [['assigned_by','assigned_by_uid']],
   quality_bin_records: [['reported_by','reported_by_uid'], ['qa_by','qa_by_uid'],

@@ -21,7 +21,7 @@
      เทส `inet/stack/plainpg/tests/test-push-reset.mjs` (PGlite) · ⚠️ push ยังไม่เด้งจนกว่าจะชี้ URL ใน trigger (Job 6 ตัดไว้) ไปบริการบน INET = งานวันย้าย
   4. copy ไฟล์ storage → INET + ตั้ง backup
   5. นอกโค้ด (§5): โควต้า INET · พอร์ตตรง 5002 (storage/realtime) · ✅ 16/12 build `esm-functions` ใหม่ (+ เติม MAIN_URL ที่ esm-dr-functions · ฟังก์ชัน DR 3 ตัวบันทึกผ่าน) · apply `esm-stack.yaml` → ขั้น D นำร่อง
-  6. ⏳ 17/12 cron 29 งาน — **Job 10** `db-setup-job/10-cron.yaml` (ล้าง token Telegram ก่อน · เตรียมแล้ว ยังไม่รัน) · 📄 inet-migration §12.2
+  6. cron — **Job 10** `db-setup-job/10-cron.yaml` · 17/12 ✅ ล้าง token Telegram แล้ว · INET ตั้งงาน SQL 15 ตัวไว้เองแล้ว (pg_cron อยู่ฐาน `postgres`) ⇒ Job เขียนใหม่เติมแค่ HTTP 14 ตัว · ⏳ รอรันรอบ 2 · 📄 inet-migration §12.2
 - **ข้อจำกัดที่ตั้งใจ:** ตารางตั้งค่าแถวเดียว (`id=1`) ไม่แยกโรงงาน — โรงงาน 2 ใช้ค่าของโรงงานเดิม (หมายเหตุหัวไฟล์ `20261210g`)
 - **วิธีทดสอบ:** `node scripts/run-tests.mjs` (ทั้งโปรเจค) · ฐานจำลอง PGlite: copy `inet/migrations/group/tests/test-grp.mjs` ไปโฟลเดอร์ที่มี `@electric-sql/pglite` แล้ว `node test-grp.mjs <repo>/inet/migrations/group` (ล่าสุดผ่าน 144) · ด่าน edge `src/utils/__tests__/grpEdgeBlocks.test.mjs` (17 · บล็อก `GRP_MODE` ทุกฟังก์ชันต้องเหมือนกัน · ไม่ตั้ง env = ไม่มีผล)
 - **กฎที่ยังมีผล:** migration กรุ๊ปห้ามลง Supabase · ห้ามปิด RLS/ต่อฐานด้วย superuser · Supabase เดิมอ่านอย่างเดียวผ่าน MCP (ส่ง SQL เต็ม + ระบุ MAIN/Product DB) · ห้ามกด Restore ในหน้า Backups ของ Supabase · ข้อมูลบน INET = สำเนา ห้ามใช้จริงก่อนวันย้าย · งดอัปเดตระบบ (deploy freeze) 12/12 17:30 → เย็น 14/12 · ค้างจาก user: reset รหัสฐานข้อมูลบน Supabase ทั้ง 2 โปรเจค (หลัง 17:30) + ถาม INET ว่าใครเข้าเครื่อง 192.168.200.1 ได้บ้าง

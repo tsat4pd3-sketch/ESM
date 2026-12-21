@@ -27,9 +27,14 @@ import { tr } from '../utils/i18n';
    ⚠️ เพดานเบราว์เซอร์ Chromium 94 (จอ TV) — ห้าม `color-mix()` ใช้ alpha-hex · ฟอนต์ขั้นต่ำ 11px
    ═══════════════════════════════════════════════════════════════════════════════════════ */
 
-const ABC_COLOR = { A: '#ef4444', B: '#f59e0b', C: '#9ca3af' };
-const LINE_COLOR = '#2563eb';
+const ABC_COLOR = { A: 'var(--red, #ef4444)', B: 'var(--amber, #f59e0b)', C: 'var(--muted, #9ca3af)' };
+const LINE_COLOR = 'var(--blue, #2563eb)';
 const fmtV = (n) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString('en-US') : String(Math.round(n * 10) / 10));
+/** ย่อป้ายแกน X เฉพาะตอนวาด: ตัดคำซ้ำ "(นอกแผน)" และเปลี่ยนชื่อแท่งหางยาวเป็นภาษาหน้างาน (tooltip ยังโชว์ชื่อเต็ม) */
+const axisLabel = (row) => {
+  if (row._tail && row._tailRows?.length) return `${tr('อื่นๆ')} (${row._tailRows.length} ${tr('รายการ')})`;
+  return String(row.name || '').replace(/\s*\(นอกแผน\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+};
 
 export default function ParetoChart({
   rows = [],                 // ผ่าน classifyAbc มาแล้ว (เรียง + มี _val/_cum/_cls)
@@ -51,7 +56,7 @@ export default function ParetoChart({
   );
 
   const FONT = 11.5;
-  const labels = shown.map(r => r.name);
+  const labels = shown.map(axisLabel);
   const geo0 = paretoGeometry(shown, { width, height, padBottom: 40 });
   const ang = angOverride ?? angle ?? pickLabelAngle(labels, geo0.barW, FONT);
   /* ⚠️ ป้ายเอียงกินที่ด้านล่างเยอะ — **ขยายความสูง viewBox แทนการบีบพื้นที่กราฟ**
@@ -146,8 +151,8 @@ export default function ParetoChart({
                 ป้าย % จึงชนเลขค่าของแท่งนั้นแน่นอน — ยกป้ายแรกขึ้นอีกขั้น
                 🔴 ตำแหน่งคิดที่ `pctLabelY()` ที่เดียว (ยกไม่พอที่ = ห้อยใต้หมุด ห้ามให้ขอบบนตัด) */}
             {(roomy || p.row?._cls === 'A' || p.i === g.line.length - 2) && (
-              <text x={p.x} y={pctLabelY(p.y, { first: p.i === 0, font: FONT })} fontSize={FONT} textAnchor="middle" fontWeight="700"
-                fill={LINE_COLOR} stroke="var(--card)" strokeWidth="3" paintOrder="stroke">
+              <text x={p.x} y={pctLabelY(p.y, { first: p.i === 0, font: FONT, cutoffY: g.cutoffY })} fontSize={FONT} textAnchor="middle" fontWeight="700"
+                fill={LINE_COLOR} stroke="var(--card)" strokeWidth="4" paintOrder="stroke">
                 {p.pct.toFixed(1)}%
               </text>
             )}
@@ -164,7 +169,7 @@ export default function ParetoChart({
           </text>
         ))}
 
-        {/* ป้ายแกน X — เอียงตามพื้นที่ (0 / -45 / -90) ห้ามตัดคำทิ้งเงียบ */}
+        {/* ป้ายแกน X — เอียงตามพื้นที่ (0 / -45 / -90) ชื่อเต็มดูได้ใน tooltip */}
         {g.bars.map(b => {
           const cx = b.x + b.w / 2, cy = g.base + 12;
           const anchor = ang2 === 0 ? 'middle' : 'end';
@@ -172,7 +177,8 @@ export default function ParetoChart({
           return (
             <text key={`x${b.i}`} x={x} y={cy} fontSize={FONT} fill={b.row._tail ? mut : txt}
               textAnchor={anchor} transform={ang2 ? `rotate(${ang2}, ${x}, ${cy})` : undefined}>
-              {b.row.name}
+              <title>{b.row.name}</title>
+              {axisLabel(b.row)}
             </text>
           );
         })}
@@ -186,12 +192,15 @@ export default function ParetoChart({
 
       {/* คำอธิบาย + ปุ่มปรับมุมป้าย (จอ TV ไม่มีเมาส์ → ต้องกดได้ ไม่ใช่ hover) */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5, color: mut, marginTop: 6 }}>
-        {shown.some(r => r._cls === 'A') && <Key c={ABC_COLOR.A} t={tr("A — ต้องแก้ก่อน (สะสมถึง 80%)")} />}
+        {shown.some(r => r._cls === 'A') && <Key c={ABC_COLOR.A} t={tr("A — ต้องแก้ก่อน (≤80%)")} />}
         {shown.some(r => r._cls === 'B') && <Key c={ABC_COLOR.B} t={tr("B — รอง (80–95%)")} />}
-        {shown.some(r => r._cls === 'C') && <Key c={ABC_COLOR.C} t={tr("C — หางยาว")} />}
+        {shown.some(r => r._cls === 'C') && <Key c={ABC_COLOR.C} t={tr("C — อื่นๆ")} />}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
           <svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke={LINE_COLOR} strokeWidth="2" /></svg>
-          % {tr("สะสม (อ่านแกนขวา")})
+          % {tr("สะสม")}
+        </span>
+        <span style={{ color: txt, fontWeight: 700 }}>
+          {tr('รวม')} {fmtV(g.yMax)} {unit} · {rows.length} {tr('รายการ')}
         </span>
         {/* ⚠️ ข้อความนี้ต้องอยู่ **ในไฟล์นี้** เท่านั้น — หน้าแม่ไม่รู้ว่าตอนนี้กางหางยาวอยู่หรือย่ออยู่
             (เดิมอยู่ใน ParetoAbcChart แล้วเขียนว่า "แสดง 11 อันดับแรกจาก 46" ทั้งที่จอกางครบ 46 แท่งแล้ว) */}

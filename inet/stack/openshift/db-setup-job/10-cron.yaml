@@ -1,16 +1,18 @@
-# ══ ตั้ง cron 29 งานบน INET + ล้าง token Telegram จริงที่ติดมากับสำเนา · ดึงไฟล์จาก GitHub (17/12/2026) ══
-# ทำไม: ฐานสำเนาไม่มีงาน cron (schema cron ไม่ได้ copy) ⇒ งานสแกน/สรุป/ล้างข้อมูลไม่เดิน · ของบน cloud ชี้ *.supabase.co ลอกตรงไม่ได้
-# ทำ: ① 20261210f (Main) ล้าง bot_token + ปิดห้อง Telegram — ไม่งั้นงานสรุปส่งเข้ากลุ่ม Telegram จริงของโรงงาน (รันซ้ำได้ · Job 8 รันซ้ำอีกรอบก็ไม่เป็นไร)
-#     ② 10_cron_inet.sql ตั้ง 29 งาน (ไม่เอา deploy-tick) · ท้ายไฟล์ทดสอบว่าเครื่อง DB เรียกลิงก์ INET ถึงไหม
+# ══ cron บน INET — ล้าง token Telegram + เติมงาน HTTP 14 ตัว · ดึงไฟล์จาก GitHub (17/12/2026 · รอบ 2) ══
+# ของจริงบน INET (ตรวจ 17/12 ด้วย Job อ่านอย่างเดียว): pg_cron อยู่ฐาน postgres · pg_net อยู่ thai_summit_esm ·
+#   INET ตั้งงาน SQL ล้วน 15 ตัวไว้เองแล้ว (esm-*/ts2-*/purge-cron-logs) ⇒ Job นี้ไม่แตะ 15 งานนั้น เติมแค่ HTTP 14 ตัว
+# ทำ: ① 20261210f ล้าง bot_token + ปิดห้อง Telegram (thai_summit_esm · รันซ้ำได้ · รอบแรก 17/12 ทำไปแล้ว)
+#     ② 10_cron_inet_check.sql (thai_summit_esm) ด่าน token/pg_net + ยิง /gw-health ทั้ง 2 ประตู
+#     ③ 10_cron_inet.sql (ฐาน postgres) เติม HTTP 14 งาน ให้ไปรันใน thai_summit_esm ในนาม postgres
+# รอบแรก (ชื่อ esm-db-cron) ล้มที่ขั้น cron เพราะไฟล์เดิมคิดว่า pg_cron อยู่ thai_summit_esm ⇒ รอบนี้ชื่อ esm-db-cron-2
 # วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
-# ACTION: apply (ตั้ง/ตั้งซ้ำ) · rollback (ถอด 29 งาน — token Telegram ไม่คืน โดยตั้งใจ) · รันใหม่ = ลบ Job เก่าก่อน
-# ผล: Logs → ตาราง "รันในฐาน Main 26 · DR 3 · HTTP 14 · ชี้ Supabase 0 · รวม 29" + ตาราง "ประตู" สถานะ 200 ทั้ง 2 แถว
-#     ประตูไม่ใช่ 200 = งาน HTTP 14 ตัวจะล้มทุกรอบ (SQL 15 ตัวยังเดิน) ⇒ ส่ง error ให้ INET เปิดทาง VM → route
+# ACTION: apply · rollback (ถอดเฉพาะ 14 งาน — token Telegram ไม่คืน โดยตั้งใจ) · รันใหม่ = ลบ Job เก่าก่อน
+# ผล: ตาราง "ประตู" สถานะ 200 ทั้ง 2 แถว · ตาราง "ยิง HTTP 14 · พร้อมรัน 14 · ชี้ Supabase 0 · งาน SQL ของ INET 15 · รวม 29"
 # 📄 inet/stack/plainpg/10_cron_inet.sql · tests/test-cron.mjs · docs/modules/inet-migration.md §12.2
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: esm-db-cron
+  name: esm-db-cron-2
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 300
@@ -21,58 +23,77 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "f64f1b6179df2e48558234320ccb4ab6d8d6aa88" }
-          command:
-            - sh
-            - -c
+            - name: REF
+              value: "6c9718065dfc04daf220295cb8fa4bf7f76502cd"
+          command: ["sh", "-c"]
+          args:
             - |
               set -e
               base="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet"
               curl -fsSL "$base/migrations/group/20261210f_grp_no_telegram_main.sql" -o /sql/10f.sql
+              curl -fsSL "$base/stack/plainpg/10_cron_inet_check.sql" -o /sql/check.sql
               curl -fsSL "$base/stack/plainpg/10_cron_inet.sql" -o /sql/cron.sql
               curl -fsSL "$base/stack/plainpg/10_cron_inet.rollback.sql" -o /sql/cron_rb.sql
-              cat > /tmp/sums <<'EOF'
-              684d0560690d909cf23ae504f79c8e26e05d3a0db8336fcc6eb0f59bcf64af89  /sql/10f.sql
-              eb2b37571bc1ae073540ba94bab8a25ba436c0171071358a2cfaa20d927a893a  /sql/cron.sql
-              0ff15eb0ca00cc80f9866e7643cbbfaa07f0b734d95ab06827c1f9b874b5965e  /sql/cron_rb.sql
-              EOF
-              sed -i 's/^ *//' /tmp/sums
+              echo "684d0560690d909cf23ae504f79c8e26e05d3a0db8336fcc6eb0f59bcf64af89  /sql/10f.sql" > /tmp/sums
+              echo "4edf91beb02f05974ebe8f35d2e84296e3fef63ca93fa5f836796cb7cc70d927  /sql/check.sql" >> /tmp/sums
+              echo "0b7d97fa93b9ab3110921abf0fb11ac385bb55da1aa51e37fe1de2371d263c42  /sql/cron.sql" >> /tmp/sums
+              echo "2a4e20a0cc39dd3d889a102c4b10af40be5495eb708804346826a36146d91950  /sql/cron_rb.sql" >> /tmp/sums
               sha256sum -c /tmp/sums
           volumeMounts:
-            - { name: sql, mountPath: /sql }
-          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
       containers:
         - name: run
           image: docker.io/library/postgres:17
-          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          envFrom:
+            - secretRef:
+                name: esm-db-admin
           env:
-            - { name: ACTION, value: "apply" }          # apply / rollback
-            - { name: HOME, value: /tmp }
-            # ลิงก์ที่เครื่อง DB จะยิง (pg_net อยู่บน VM — ชื่อบริการในคลัสเตอร์ใช้ไม่ได้)
-            - { name: MAIN_FN, value: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th/functions/v1" }
-            - { name: DR_FN,   value: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th/functions/v1" }
-            # 5000 = PgBouncer (แบ่ง connection ระหว่างคำสั่ง ⇒ set_config/temp table หาย) · 5002 = เครื่องหลักตรง
-            - { name: PGPORT, value: "5002" }
-          command:
-            - bash
-            - -c
+            - name: ACTION
+              value: "apply"
+            - name: HOME
+              value: /tmp
+            - name: MAIN_FN
+              value: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th/functions/v1"
+            - name: DR_FN
+              value: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th/functions/v1"
+            - name: PGPORT
+              value: "5002"
+          command: ["bash", "-c"]
+          args:
             - |
               set -euo pipefail
-              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
+              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "STOP: PGHOST empty or Supabase"; exit 1;; esac
               export PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-db-cron
               case "$ACTION" in
                 apply)
-                  echo "════ ① ล้าง token Telegram · thai_summit_esm ════"
+                  echo "==== 1 Telegram token wipe (thai_summit_esm) ===="
                   psql -X -v ON_ERROR_STOP=1 -d thai_summit_esm -f /sql/10f.sql
-                  echo "════ ② ตั้ง cron · thai_summit_esm ════"
-                  psql -X -v ON_ERROR_STOP=1 -v main_fn="$MAIN_FN" -v dr_fn="$DR_FN" -d thai_summit_esm -f /sql/cron.sql ;;
+                  echo "==== 2 check + gateway probe (thai_summit_esm) ===="
+                  psql -X -v ON_ERROR_STOP=1 -v main_fn="$MAIN_FN" -v dr_fn="$DR_FN" -d thai_summit_esm -f /sql/check.sql
+                  echo "==== 3 add HTTP cron jobs (postgres) ===="
+                  psql -X -v ON_ERROR_STOP=1 -v main_fn="$MAIN_FN" -v dr_fn="$DR_FN" -d postgres -f /sql/cron.sql ;;
                 rollback)
-                  psql -X -v ON_ERROR_STOP=1 -d thai_summit_esm -f /sql/cron_rb.sql ;;
-                *) echo "❌ ACTION ต้องเป็น apply หรือ rollback"; exit 1 ;;
+                  psql -X -v ON_ERROR_STOP=1 -d postgres -f /sql/cron_rb.sql ;;
+                *) echo "ACTION must be apply or rollback"; exit 1 ;;
               esac
-              echo "🎉 เสร็จ ($ACTION)"
+              echo "DONE ($ACTION)"
           volumeMounts:
-            - { name: sql, mountPath: /sql, readOnly: true }
-          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
       volumes:
-        - { name: sql, emptyDir: {} }
+        - name: sql
+          emptyDir: {}

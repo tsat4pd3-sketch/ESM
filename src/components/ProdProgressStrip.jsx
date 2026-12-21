@@ -7,6 +7,7 @@ import { usePolling } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
 import { useLiveBoard } from '../utils/useLiveBoard';
 import { SESSION_STATUSES_REAL, SESSION_STATUSES_DONE } from '../utils/sessionStatus';
+import { tint } from '../utils/statusTone';
 import { countsInProgress, orderTargetQty, orderMadeQty, lineVerdict, PROGRESS_COLOR } from '../utils/prodProgress';
 
 import { tr } from '../utils/i18n';
@@ -108,7 +109,7 @@ export default function ProdProgressStrip({ workDate, scopeNames = null, onOpenL
 
   // ⚠️ โหลดไม่ได้ = บอก ห้ามโชว์ว่างเปล่าเหมือนไม่มีงาน
   if (err) return (
-    <div style={{ padding: '8px 11px', borderRadius: 'var(--r-md)', border: '1px solid #ef444466', background: '#ef444414', fontSize: 11.5, color: '#ef4444', marginBottom: 12 }}>
+    <div style={{ padding: '8px 11px', borderRadius: 'var(--r-md)', border: '1px solid var(--red-line)', background: 'var(--red-dim)', fontSize: 11.5, color: 'var(--red)', marginBottom: 12 }}>
       🔴 {tr("โหลดความคืบหน้าการผลิตไม่ได้")} — {err}
     </div>
   );
@@ -140,7 +141,7 @@ export default function ProdProgressStrip({ workDate, scopeNames = null, onOpenL
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('· เป้าเป็นยอดทั้งกะ — กะยังไม่จบ ยังไม่ตัดสินว่าตามหลัง')}</span>
         )}
         {!open && behind > 0 && (
-          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#ef4444' }}>{tr('· ตามหลัง')} {behind} {tr('ไลน์')}</span>
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--red)' }}>{tr('· ตามหลัง')} {behind} {tr('ไลน์')}</span>
         )}
         <span style={{ fontSize: 11, color: 'var(--muted)' }}>
           {tr("วันงาน")} {workDate}
@@ -162,7 +163,7 @@ export default function ProdProgressStrip({ workDate, scopeNames = null, onOpenL
                 : `${l.line} · ${tr("เปิดกะแล้วแต่ยังไม่มีใบสั่งผลิต")}`}
               style={{
                 cursor: onOpenLine ? 'pointer' : 'default', minWidth: 150, flex: '0 1 auto',
-                background: 'var(--bg2-surf)', border: `1px solid ${l.pct == null ? 'var(--border)' : `${l.color}55`}`,
+                background: 'var(--bg2-surf)', border: `1px solid ${l.pct == null ? 'var(--border)' : tint(l.color, 'line')}`,
                 borderRadius: 9, padding: '7px 11px',
               }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>{l.line}</div>

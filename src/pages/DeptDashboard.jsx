@@ -111,7 +111,7 @@ function Kpi({ label, value, unit, sub, color, delta, bad }) {
         )}
       </div>
       {/* 📐 25/11 (มาตรฐาน layout การ์ด · user "ขยายผลทุก tab"): บรรทัดบริบท 1 บรรทัดตัดท้าย … ข้อความเต็มใน title ⇒ ทุกการ์ดสูงเท่ากัน ตัวเลขอยู่ตำแหน่งเดียวกัน */}
-      <div title={typeof sub === 'string' ? sub : undefined} style={{ fontSize: 11.5, color: 'var(--muted)', minHeight: 15, whiteSpace: 'nowrap', overflow: 'clip', textOverflow: 'ellipsis' }}>{sub || ' '}</div>
+      <div data-tip={typeof sub === 'string' ? sub : undefined} style={{ fontSize: 11.5, color: 'var(--muted)', minHeight: 15, whiteSpace: 'nowrap', overflow: 'clip', textOverflow: 'ellipsis' }}>{sub || ' '}</div>
     </div>
   );
 }
@@ -162,9 +162,13 @@ function Links({ items, navigate }) {
   );
 }
 
-const TH = { padding: '7px 8px', fontSize: 12, color: 'var(--muted)', fontWeight: 700, textAlign: 'left', whiteSpace: 'nowrap' };
+const TH = {
+  padding: '8px 10px', fontSize: 12, color: 'var(--text2)', background: 'var(--core-head)', fontWeight: 700,
+  textAlign: 'left', whiteSpace: 'nowrap', position: 'sticky', top: 0, zIndex: 2,
+  boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line)',
+};
 const THR = { ...TH, textAlign: 'right' };
-const TD = { padding: '7px 8px', fontSize: 13, borderTop: '1px solid var(--border)' };
+const TD = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)' };
 const TDR = { ...TD, textAlign: 'right' };
 const tableSt = { width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' };
 const KPI_GRID = (isMobile) => ({ display: 'grid', gap: 10, gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))' });
@@ -410,7 +414,7 @@ function ProductionView({ d, ctx, onRetry }) {
                 <td style={{ ...TD, fontWeight: 700 }}>{l.line}{l.open ? <span style={{ fontSize: 11, color: 'var(--amber)' }}> {tr('· ยังไม่ปิดกะ')}</span> : null}</td>
                 <td style={TDR}>{fmtNum(l.target)}</td><td style={TDR}>{fmtNum(l.actual)}</td>
                 <td style={{ ...TDR, color: pctCol(l.pct), fontWeight: 700 }}>{l.pct == null ? '—' : l.pct + '%'}</td>
-                <td style={{ ...TDR, color: oeeCol(l.oee, [l.line]), fontWeight: 700 }} title={l.oeeLive ? tr('รวมค่าสดของกะที่ยังเดิน — ตัวเลขจริงยืนยันตอนปิดกะ') : undefined}>{l.oee == null ? '—' : l.oee}{l.oeeLive ? <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}> {tr('สด')}</span> : null}</td>
+                <td style={{ ...TDR, color: oeeCol(l.oee, [l.line]), fontWeight: 700 }} data-tip={l.oeeLive ? tr('รวมค่าสดของกะที่ยังเดิน — ตัวเลขจริงยืนยันตอนปิดกะ') : undefined}>{l.oee == null ? '—' : l.oee}{l.oeeLive ? <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}> {tr('สด')}</span> : null}</td>
                 <td style={{ ...TDR, color: l.dt > 0 ? 'var(--amber)' : 'var(--muted)' }}>{fmtNum(l.dt)}</td>
                 <td style={{ ...TDR, color: l.ng > 0 ? 'var(--red)' : 'var(--muted)' }}>{fmtNum(l.ng)}</td>
               </tr>
@@ -1056,7 +1060,7 @@ export default function DeptDashboard({ embedded = false, tabs, tab: hubTab, onT
             <span className="spacer" />
             {/* 📺 จอเฝ้าระวังย้ายไปหน้า `/tv` แล้ว (nav audit 2026-08-28) — ปุ่มนี้คงทางเข้าเดิมไว้ (ห้ามตัดทางออกของใคร) */}
             <button className="ctl-btn" onClick={() => navigate(`/tv?dept=${dept === 'store' ? 'store' : dept === 'production' ? 'production' : 'maintenance'}`)}
-              title={tr('เปิด Andon Board สำหรับแขวนทีวี (ผัง + เครื่องหยุด + เสียงเตือน)')}
+              data-tip={tr('เปิด Andon Board สำหรับแขวนทีวี (ผัง + เครื่องหยุด + เสียงเตือน)')}
               style={tvBtn(false)}>{tr('Andon Board (จอแขวน)')}</button>
           </>) : undefined}
         />

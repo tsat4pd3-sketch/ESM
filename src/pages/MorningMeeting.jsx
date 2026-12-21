@@ -656,9 +656,9 @@ export default function MorningMeeting() {
         { label: tr("ของเสีย (NG)"), value: sum.ng.toLocaleString(), sub: tr("จากทุกกะ"), color: sum.ng > 0 ? 'var(--red)' : 'var(--green)' },
         { label: tr("เข้างาน"), value: `${sum.present}/${sum.attTotal}`, sub: sum.attTotal ? `${pctStr(sum.present, sum.attTotal)}%` : tr("ไม่มีข้อมูลเช็คชื่อวันนั้น"), color: 'var(--blue)' },
       ].map(k => (
-        <div key={k.label} title={k.title || undefined} style={{ ...card, height: '100%', minHeight: 92, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 4, minWidth: 0 }}>
+        <div key={k.label} data-tip={k.title || undefined} style={{ ...card, height: '100%', minHeight: 92, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 4, minWidth: 0 }}>
           <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{tr(k.label)}</div>
-          <div style={{ fontSize: 26, fontWeight: 900, fontFamily: 'var(--font-display)', color: k.color, lineHeight: 1.1 }}>{k.value}</div>
+          <div style={{ fontSize: 26, fontWeight: 900, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums', color: k.color, lineHeight: 1.1 }}>{k.value}</div>
           <div style={{ fontSize: 11, color: 'var(--muted)', overflowWrap: 'break-word' }}>{k.sub}</div>
         </div>
       ))}
@@ -702,7 +702,7 @@ export default function MorningMeeting() {
                       ซึ่งตั้งแต่ 25/11 แปลว่า *ทุกชิ้นที่เครื่องทำออกมา* (oee.js §7.2.2)
                       ⇒ เปลี่ยนป้ายให้ตรงความหมาย ห้ามให้คำว่า "ยอดผลิต" มี 2 ความหมายในระบบ */}
                   <span style={head}>{tr('ผลิตได้')}</span>
-                  <span style={head} title={tr('% เทียบเป้าการผลิตของกะ')}>{tr('ตามเป้า')}</span>
+                  <span style={head} data-tip={tr('% เทียบเป้าการผลิตของกะ')}>{tr('ตามเป้า')}</span>
                   <span style={head}>OEE</span>
                   <span style={head}>DT</span>
                   {['day', 'night'].map(sh => {
@@ -718,11 +718,11 @@ export default function MorningMeeting() {
                               {s.pct != null ? `${s.actual.toLocaleString()}/${s.target.toLocaleString()}` : s.actual.toLocaleString()}
                             </span>
                             <span style={{ ...cell, color: s.pct != null ? achieveColor(s.pct) : 'var(--muted)' }}
-                              title={s.pct == null ? tr('ยังไม่ตั้งเป้ากะ/std และไม่มีเป้าใบงานให้เทียบ') : undefined}>
+                              data-tip={s.pct == null ? tr('ยังไม่ตั้งเป้ากะ/std และไม่มีเป้าใบงานให้เทียบ') : undefined}>
                               {s.pct != null ? `${s.pct}%` : '—'}
                             </span>
                             {/* OEE ยังไม่อนุมัติปิดกะ = โชว์สีส้ม+ ~ (ค่าเบื้องต้น หัวหน้ารู้ว่ายังไม่ official) */}
-                            <span title={s.oee != null && s.oeePending ? tr('ค่าเบื้องต้น — ยังไม่ผ่านการอนุมัติปิดกะ') : undefined}
+                            <span data-tip={s.oee != null && s.oeePending ? tr('ค่าเบื้องต้น — ยังไม่ผ่านการอนุมัติปิดกะ') : undefined}
                               style={{ ...cell, color: s.oee == null ? 'var(--muted)' : s.oeePending ? 'var(--amber)' : 'var(--blue)', fontWeight: s.oee != null ? 800 : 400 }}>
                               {s.oee != null ? `${s.oeePending ? '~' : ''}${Math.round(s.oee)}%` : '—'}
                             </span>
@@ -755,24 +755,29 @@ export default function MorningMeeting() {
       {missedOrders.length === 0 ? (
         <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ทุกใบงานได้ตามเป้า')}</div>
       ) : (
-        <div style={{ overflowX: 'auto', ...(bounded ? { maxHeight: 'calc(100vh - 340px)', overflowY: 'auto' } : null) }}>
+        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', ...(bounded ? { maxHeight: 'calc(100vh - 340px)', overflowY: 'auto' } : null) }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
-              <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
-                {[tr("ไลน์"), tr("พาร์ท / ใบงาน"), tr("เป้า"), tr("ได้จริง"), tr("ขาด"), tr("สาเหตุ (อัตโนมัติจากข้อมูลที่บันทึก)"), canRecord ? '' : null].filter(v => v !== null).map(h => (
-                  <th key={h} style={{ padding: '4px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, whiteSpace: 'nowrap' }}>{tr(h)}</th>
+              <tr style={{ textAlign: 'left' }}>
+                {[tr("ไลน์"), tr("พาร์ท / ใบงาน"), tr("เป้า"), tr("ได้จริง"), tr("ขาด"), tr("สาเหตุ (อัตโนมัติจากข้อมูลที่บันทึก)"), canRecord ? '' : null].filter(v => v !== null).map((h, hi, arr) => (
+                  <th key={h || hi} style={{
+                    position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)',
+                    padding: '8px 10px', fontSize: 11.5, fontWeight: 700, color: 'var(--text2)', whiteSpace: 'nowrap',
+                    textAlign: (hi >= 2 && hi <= 4) ? 'right' : 'left',
+                    boxShadow: hi < arr.length - 1 ? 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line)' : 'inset 0 -1px 0 var(--core-head-line)',
+                  }}>{tr(h)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {missedOrders.map(m => (
                 <tr key={m.o.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{m.line} <span style={{ color: 'var(--muted)', fontSize: 11 }}>{m.shift ? tr(SHIFT_LABEL[m.shift]) : ''}</span></td>
-                  <td style={{ padding: '6px 8px' }}>{m.o.part_name || m.o.mat_no || '-'} <span style={{ color: 'var(--muted)', fontSize: 11 }}>({m.o.prod_no})</span></td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right' }}>{m.target.toLocaleString()}</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700 }}>{m.actual.toLocaleString()}</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800, color: 'var(--red)' }}>{m.gap.toLocaleString()}</td>
-                  <td style={{ padding: '6px 8px' }}>
+                  <td style={{ padding: '7px 10px', whiteSpace: 'nowrap', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{m.line} <span style={{ color: 'var(--muted)', fontSize: 11 }}>{m.shift ? tr(SHIFT_LABEL[m.shift]) : ''}</span></td>
+                  <td style={{ padding: '7px 10px', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{m.o.part_name || m.o.mat_no || '-'} <span style={{ color: 'var(--muted)', fontSize: 11 }}>({m.o.prod_no})</span></td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{m.target.toLocaleString()}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{m.actual.toLocaleString()}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 800, color: 'var(--red)', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{m.gap.toLocaleString()}</td>
+                  <td style={{ padding: '7px 10px', boxShadow: canRecord ? 'inset -1px 0 0 var(--core-grid)' : undefined }}>
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       {m.causes.length ? m.causes.map((c, i) => (
                         <span key={i} style={chip(c.color)}>{c.icon} {c.text}</span>
@@ -780,12 +785,12 @@ export default function MorningMeeting() {
                     </div>
                   </td>
                   {canRecord && (
-                    <td style={{ padding: '6px 4px' }}>
+                    <td style={{ padding: '7px 8px' }}>
                       <button type="button" className="pg-btn sm" onClick={() => openActModal({
                         problem: `${m.o.part_name || m.o.mat_no || m.o.prod_no} ${tr("หลุดแผน")} ${m.gap} ${tr("ชิ้น")} (${m.actual}/${m.target})`,
                         line_name: m.line, ref_kind: 'order_miss', ref_id: String(m.o.id),
                       })}
-                        title={tr('ตั้งเป็น Action Item')}
+                        data-tip={tr('ตั้งเป็น Action Item')}
                         style={{ whiteSpace: 'nowrap' }}>
                         Action
                       </button>
@@ -845,7 +850,7 @@ export default function MorningMeeting() {
             </div>
             {topDowntime.planned.map(t => (
               <div key={t.name} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--muted)' }}
-                title={t.topDescs.map(([desc, min]) => `${desc} — ${Math.round(min)} ${tr("น.")}`).join('\n')}>
+                data-tip={t.topDescs.map(([desc, min]) => `${desc} — ${Math.round(min)} ${tr("น.")}`).join('\n')}>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
                 <span style={{ whiteSpace: 'nowrap' }}>{Math.round(t.min)} {tr('น. ·')} {t.count} {tr('ครั้ง')}</span>
               </div>
@@ -1009,7 +1014,7 @@ export default function MorningMeeting() {
                     ทำให้ **ข้อความปัญหาถูกบีบเหลือกว้าง 0 = หายทั้งบรรทัด** — ตัวที่ต้องอ่านที่สุดหายไป
                     ส่วนชื่อไลน์ยังห้าม wrap กลางคำ แต่ต้องหดได้ + ellipsis ไม่ใช่ดันของอื่นตกจอ */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-                  {a._carry && <span style={chip('var(--amber)')} title={`${tr("จากประชุมวันที่")} ${fmtDate(a.meeting_date)}`}>⏮ {fmtDate(a.meeting_date)}</span>}
+                  {a._carry && <span style={chip('var(--amber)')} data-tip={`${tr("จากประชุมวันที่")} ${fmtDate(a.meeting_date)}`}>⏮ {fmtDate(a.meeting_date)}</span>}
                   {a.line_name && <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{a.line_name}</b>}
                   <span style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', flex: '1 1 auto', minWidth: 0 }}>{a.problem}</span>
                   {a.root_cause && <span style={{ color: 'var(--muted)', fontSize: 11 }}>{tr('สาเหตุ:')} {a.root_cause}</span>}
@@ -1093,7 +1098,7 @@ export default function MorningMeeting() {
         actions={<>
           {/* ปุ่มตายตัว ≤2 (UI §6.35): [โหมดประชุม] [ส่งสรุป Telegram] · พิมพ์ → ⋯ */}
           <OverflowMenu items={[{ key: 'print', icon: '📄', label: tr("พิมพ์"), onClick: handlePrint, title: tr("พิมพ์สรุปเป็นเอกสาร") }]} />
-          <button type="button" className="pg-btn" onClick={() => { setSlide(0); setTvMode(true); }} title={tr('โหมดจอ TV — ไล่วาระทีละหน้า (◀ ▶ เปลี่ยน, Esc ออก)')}>{tr('โหมดประชุม')}</button>
+          <button type="button" className="pg-btn" onClick={() => { setSlide(0); setTvMode(true); }} data-tip={tr('โหมดจอ TV — ไล่วาระทีละหน้า (◀ ▶ เปลี่ยน, Esc ออก)')}>{tr('โหมดประชุม')}</button>
           {canRecord && (
             <BusyButton type="button" variant="primary" onClick={sendTelegram} busy={sendingTg} busyLabel={tr('กำลังส่ง…')} style={{ opacity: sendingTg ? 0.6 : 1 }} title={tr('ส่งสรุปประชุมเข้า Telegram')}>
               {tr('ส่งสรุป Telegram')}
@@ -1145,11 +1150,11 @@ export default function MorningMeeting() {
               <span style={{ fontSize: 13, color: 'var(--text2)', fontWeight: 700 }}>{slide + 1}/{slides.length}</span>
               <button onClick={() => setSlide(s => Math.min(slides.length - 1, s + 1))} disabled={slide === slides.length - 1} style={{ ...btnSt(false), fontSize: 16, opacity: slide === slides.length - 1 ? 0.4 : 1 }}>▶</button>
               <button onClick={() => setGestureOn(v => !v)} style={{ ...btnSt(gestureOn), position: 'relative' }}
-                title={tr("ควบคุมด้วยท่ามือผ่านกล้อง (ประมวลผลในเครื่อง ไม่ส่งภาพออกไปไหน)\n☝️ ชี้นิ้ว ◀/▶ ค้าง = เปลี่ยนวาระ · ชี้ ▲/▼ ค้าง = เลื่อนหน้า\n✋ ปัดซ้าย/ขวา = เปลี่ยนวาระ · ค้าง = ถัดไป · ✊ ค้าง = ออกจากโหมด")}>
+                data-tip={tr("ควบคุมด้วยท่ามือผ่านกล้อง (ประมวลผลในเครื่อง ไม่ส่งภาพออกไปไหน)\n☝️ ชี้นิ้ว ◀/▶ ค้าง = เปลี่ยนวาระ · ชี้ ▲/▼ ค้าง = เลื่อนหน้า\n✋ ปัดซ้าย/ขวา = เปลี่ยนวาระ · ค้าง = ถัดไป · ✊ ค้าง = ออกจากโหมด")}>
                 {gestureOn ? tr("ปิดท่ามือ") : tr("คุมด้วยท่ามือ")}
                 <ToggleDot on={gestureOn} />
               </button>
-              <button onClick={() => { setTvMode(false); setGestureOn(false); }} style={{ ...btnSt(false), fontSize: 14 }} title={tr('ออกจากโหมดประชุม (Esc)')}>✕</button>
+              <button onClick={() => { setTvMode(false); setGestureOn(false); }} style={{ ...btnSt(false), fontSize: 14 }} data-tip={tr('ออกจากโหมดประชุม (Esc)')}>✕</button>
             </div>
           </div>
           {/* zoom ขยายทั้งวาระให้อ่านจากระยะไกล (จอ TV) — เนื้อหา component เดียวกับโหมดปกติเป๊ะ */}
@@ -1158,7 +1163,7 @@ export default function MorningMeeting() {
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 6, padding: '10px 0 16px' }}>
             {slides.map((s, i) => (
-              <button key={i} onClick={() => setSlide(i)} title={s.title}
+              <button key={i} onClick={() => setSlide(i)} data-tip={s.title}
                 style={{ width: 10, height: 10, borderRadius: '50%', border: 'none', cursor: 'pointer', background: i === slide ? 'var(--accent)' : 'var(--border2)', padding: 0 }} />
             ))}
           </div>
