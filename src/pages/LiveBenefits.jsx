@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { IS_GROUP } from '../appPlatform';
 import { supabase, supabaseDR } from '../supabaseClient';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
@@ -64,7 +65,8 @@ export default function LiveBenefits() {
     (async () => {
       const [main, dr, forms] = await Promise.all([
         supabase.rpc('esm_benefits_rollup', { p_from: BENEFITS_FROM }),
-        supabaseDR.rpc('esm_benefits_rollup', { p_from: BENEFITS_FROM }),
+        // ระบบกรุ๊ป (INET) รวม 2 ฐานเป็นก้อนเดียว ⇒ ฟังก์ชันฝั่งผลิตชื่อ _dr (12_merge_dr.sh)
+        supabaseDR.rpc(IS_GROUP ? 'esm_benefits_rollup_dr' : 'esm_benefits_rollup', { p_from: BENEFITS_FROM }),
         supabase.from('doc_forms').select('doc_key, form_code, title, paper_basis, paper_unit, used_route, is_active'),
       ]);
       if (!alive) return;

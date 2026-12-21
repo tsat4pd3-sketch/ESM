@@ -320,3 +320,12 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 - **ฐาน:** รวม DR (`thai_summit_2`) เข้า `thai_summit_esm` — ไม่สร้างฐานชื่อใหม่ เพราะ `pg_net` ผูกกับฐานนี้แล้ว (ย้าย = ให้ INET แก้ค่าเครื่อง + รีสตาร์ท) · `thai_summit_2` เก็บไว้เป็นทางถอย
   · วัดของชนใหม่ 21/12 (public ของ Supabase 2 ฝั่ง): ตาราง `audit_log` ตัวเดียว · ฟังก์ชัน `fn_audit` `fn_set_updated_at` `esm_benefits_rollup` `esm_schema_overview` `esm_schema_table` `norm_person_name` · bucket ไม่ชน (ของชนอื่นใน §4 ถูกถอดไปแล้ว 20/12) — ⏳ ต้องเช็คซ้ำบนฐาน INET จริง (สำเนา 03/12 ยังมีตารางเก่า)
 - **ลำดับ:** ① ต่อ S3 ② สคริปต์รวมฐาน + ซ้อม ③ แก้ไฟล์กรุ๊ปให้เป็นฐานเดียว (ไม่ต้องมี Job 4 แยก) ④ ยุบ service ฝั่ง DR · cron · ประตู ⑤ เปิดระบบกรุ๊ป ⑥ ล้าง TSAT4 เมื่อ user สั่ง
+- **② สคริปต์รวมฐาน ✅ เขียน + ซ้อมบน PostgreSQL 17.6 ในเครื่องแล้ว (ข้อมูลปลอม · 21/12) · ⏳ ยังไม่รันบน INET** — `inet/stack/plainpg/12_merge_dr.sh` (+`12a_fingerprint.sql` `12b_merge_finish.sql` `12c_merge_undo.sql`) · เทส `inet/test/run-merge-dr-test.sh` · Job `db-setup-job/12-merge-dr.yaml`
+  · `ACTION`: `check` อ่านอย่างเดียว → `rehearse` รวมจริงในทรานแซกชันเดียว ตรวจ แล้วคืนทั้งหมด → `merge` + `CONFIRM=MERGE_DR_INTO_ESM` → (ถอย) `undo` + `CONFIRM=UNDO_DR_MERGE`
+  · ตรวจก่อนบันทึก: จำนวนแถว + checksum ทุกตาราง · โครงสร้าง/สิทธิ์/RLS/policy/trigger/ฟังก์ชันทุกชิ้น · ของเดิมฝั่ง Main ไม่เปลี่ยน — ไม่ตรงข้อเดียว = คืนทั้งก้อน · เจอชื่อชนที่ยังไม่ได้ตัดสิน = หยุดก่อนแตะฐาน
+  · `thai_summit_2` อ่านอย่างเดียวเสมอ · 🔴 `undo` ลบข้อมูลที่บันทึกในตาราง DR หลังรวมด้วย ⇒ ใช้ก่อนเปิดให้คนใช้เท่านั้น · หลังรันไฟล์กรุ๊ปแล้วต้องย้อนไฟล์กรุ๊ปก่อน
+  · ฟังก์ชันชื่อซ้ำแต่เนื้อต่าง: ของ DR ต่อท้าย `_dr` (`fn_audit_dr` · `esm_benefits_rollup_dr` — `LiveBenefits.jsx` เรียกชื่อใหม่เมื่อ `IS_GROUP`)
+  · audit: id ของ DR +1,000,000,000 · ตัวนับของ Main เดินต่อเลขเดิม · 🔁 **ต่างจาก §5.1:** ไม่เปิดให้ anon อ่าน audit (ระบบกรุ๊ปส่ง JWT ผู้ใช้เสมอ) ⇒ ไม่มี `audit_anon_tables` · เว็บที่ build แบบไม่ใช่ group จะเห็น audit ฝั่งผลิตว่าง
+  · 🔴 สร้างของด้วย role ชั่วคราว เพราะ "สิทธิ์ตั้งต้นของตารางใหม่" ในฐาน Main จะแถมสิทธิ์ anon ให้ตารางที่ยกมา (เช่น คอลัมน์ลับของ `integration_sources`)
+  · ไม่รวมในสคริปต์นี้: bucket/policy ไฟล์ (ทำตอนต่อ S3) · งานตั้งเวลา `ts2-*` (ทำในขั้น ④)
+- **ตรวจ S3:** `inet/stack/s3-check.sh` (Job `esm-s3-check3` · ต้องขึ้น `S3 OK`)
