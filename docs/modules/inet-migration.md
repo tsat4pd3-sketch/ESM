@@ -243,6 +243,8 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
       ด่าน+ทดสอบทางแยกเป็น `plainpg/10_cron_inet_check.sql` (ฐาน thai_summit_esm: token ต้องว่าง · ยิง `/gw-health` ทั้ง 2 ประตู) ·
       มีงานอื่นยิง `/functions/v1/` อยู่แล้ว = หยุด (กันยิงซ้ำ) · ย้อน = ถอด 14 งานด้วย jobid · **ไม่เอา `deploy-tick`** · ไม่แนบ JWT ·
       🔴 pg_net ยิงจาก **VM** ⇒ ใช้ลิงก์ route สาธารณะ · เทส `tests/test-cron.mjs` 27/27 (จำลอง 15 งานของ INET)
+    · ✅ **รอบ 2 (`esm-db-cron-2`) ผ่าน:** HTTP 14 · ชี้ Supabase 0 · SQL ของ INET 15 · รวม 29 · `/gw-health` 200 ทั้ง 2 ประตู ⇒ **VM เรียก route ได้ ไม่ต้องขอ INET เปิดทาง** ·
+      ⚠️ `cron.job_run_details` = succeeded แปลว่า *เข้าคิว pg_net แล้ว* ไม่ใช่ฟังก์ชันตอบสำเร็จ — ดูผลจริงที่ `net._http_response` (ฐาน thai_summit_esm · เก็บราว 6 ชม.)
     · 5 งานที่ INET ปิดไว้: **ไม่เปิดเอง** — ถาม user/INET ก่อน (สแกนพวกนี้สร้างแจ้งเตือนในแอปจากข้อมูลสำเนา)
   มี `exception when others` ครอบ ⇒ **การบันทึกไม่พัง** แค่แจ้งเตือนไม่ออก (ตรวจจาก migration 04/12)
 - **ฟังก์ชันฝั่ง DR 3 ตัว** `demand-mail-file` `energy-meter-admin` `integration-admin` เขียนที่อยู่ Main ของ cloud ตายตัว
