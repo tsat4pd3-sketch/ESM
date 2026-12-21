@@ -61,7 +61,13 @@ Kaizen (`Improvements.jsx`) **ยังไม่ใส่** — ไฟล์ต�
 - migration `20261215_ai_assist_perm_main.sql` (Main · **apply แล้ว 15/12**) — คีย์ `ai:assist` ลงทะเบียนอย่างเดียว ไม่ seed role ⇒ **admin เท่านั้น** · หน้า `/ai-assist` ไม่ seed = admin
 
 ## สิทธิ์ / เปิดใช้
-- ปุ่ม AI ทุกจุด = `canSeeded('ai','assist')` · เปิดให้ role อื่นที่ `/permissions` (หมวดภาพรวม) ไม่ต้อง deploy
+- 2 ระดับ (21/12 · user เคาะ "เฉพาะหัวหน้า 10 คน") · ตัวตัดสิน `canAiAssist()`/`canAiFull()` (`src/utils/permissions.js`) = `can_ai_assist()` ฝั่ง Main (edge เรียกตัวนี้)
+  - **เต็ม `ai:assist`** = admin · ทุกอย่าง (คำแปล EN · ทุกทะเบียน · ย้อนได้ทุกแถว)
+  - **หัวหน้าช่าง `ai:assist_mtn`** = ถือคีย์ (seed: `supervisor` + bucket `dept_admin`) **และ** `profiles.section` เป็นหน่วยช่าง **และ** ไม่ใช่บัญชีกลาง
+    · เข้า `/ai-assist` ได้เฉพาะแท็บป้ายซ้ำ · ไม่มีคำแปล EN / ประเภท Downtime · ป้ายหรือใบของทีมอื่น = บล็อก · ย้อน/ยกเลิกได้เฉพาะที่ตัวเองทำ
+    · ปุ่ม AI ร่าง/จัดหมวดในหน้าอื่นใช้ได้ตามสิทธิ์ของหน้านั้น
+  - ปิด/เปิดที่ `/permissions` (หมวดภาพรวม) ไม่ต้อง deploy · 🔴 ข้อจำกัดราย ทะเบียน/ทีม เป็นด่านฝั่งจอ (ตาราง DR = anon · known gap)
+  - migration `20261221_ai_assist_mtn_heads_main.sql` (Main)
 - ไม่มีคีย์ Gemini = ปุ่มยังโชว์แต่กดแล้วขึ้น "ยังไม่ได้ตั้งคีย์ AI"
 
 ## ทดสอบแล้ว

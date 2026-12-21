@@ -16,9 +16,9 @@ test('ชื่องานฝั่งจอ = ฝั่ง edge (เพิ่�
   for (const t of AI_TASKS) assert.ok(EDGE.includes(`  ${t}: {`), `edge ไม่มี spec ของ ${t}`)
 })
 
-test('edge: ตรวจสิทธิ์ ai:assist + ไม่อ่าน/เขียน DB', () => {
-  assert.match(EDGE, /perm_key: 'ai:assist'/)
-  assert.doesNotMatch(EDGE, /\.from\(|rest\/v1\/(?!rpc\/has_perm)/)
+test('edge: ตรวจสิทธิ์ผ่าน can_ai_assist + ไม่อ่าน/เขียน DB', () => {
+  assert.match(EDGE, /rpc\/can_ai_assist`/)
+  assert.doesNotMatch(EDGE, /\.from\(|rest\/v1\/(?!rpc\/can_ai_assist)/)
 })
 
 test('classifyBatches: ข้ามแถวไม่มีข้อความ · แบ่งชุด', () => {

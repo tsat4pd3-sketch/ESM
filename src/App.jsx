@@ -21,7 +21,7 @@ import SignatureModal from './components/SignatureModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
 const NotifyPrefsModal = lazy(() => import('./components/NotifyPrefsModal'));  // 🔕 ตั้งค่าแจ้งเตือนของฉัน
-import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, can, canSeeded, hasPermission } from './utils/permissions';
+import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasPermission } from './utils/permissions';
 import { NAV_SUB_TABS } from './utils/navSubTabs';
 import { useNavTabsLive, clearNavTabsLive } from './utils/navTabsLive';   // 🗂️ 27/11 แท็บสดของทุกหน้า (PageHeader ประกาศ) → ข้อย่อยในแผงเมนู            // 🗂️ 24/11 แท็บของหน้า = ข้อย่อยในแผงเมนู
 /* 🏷️ รุ่นของเว็บ (full / nm) — สลับตอน build ด้วย alias ใน vite.nm.config.js · 📄 src/appEdition.js */
@@ -2140,6 +2140,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     setActor(null, null);   // ล้างตัวตนผู้ใช้ (ชื่อ+uid) ตอน logout
     setDeptAdmin(false);
     setSharedAccount(false);
+    setHomeSection(null);
     /* 🧹 ล้าง cache ทะเบียนกลางของเครื่องนี้ด้วย (28/10)
        เดิม logout ไม่ล้างอะไรเลย ⇒ ของพิษ (เช่นลิสต์ไลน์ว่างที่ถูกจดไว้ 4 ชม.) ยังค้าง
        ⇒ ต้องบอกหน้างานให้ "เปิด incognito" ซึ่งเขาไม่เข้าใจและทำไม่ถูก
@@ -2810,7 +2811,8 @@ export default function App() {
   useEffect(() => {
     if (!profileLoaded) return;
     setDeptAdmin(impersonating ? !!viewAs?.deptAdmin : userIsDeptAdmin);
-  }, [profileLoaded, impersonating, viewAs, userIsDeptAdmin]);
+    setHomeSection(impersonating ? ((viewAs?.sections || [])[0] ?? null) : userSection);   // คีย์ ai:assist_mtn
+  }, [profileLoaded, impersonating, viewAs, userIsDeptAdmin, userSection]);
   // ค่า effective ที่ส่งเข้า layout ทั้งต้น (จำลอง = ทับด้วยค่าที่เลือกในโหมด)
   const effRole     = impersonating ? viewAs.role : userRole;
   const effLineId   = impersonating ? (viewAs.lineId ?? null) : userLineId;
@@ -3012,6 +3014,7 @@ export default function App() {
           = ไม่บล็อก (พฤติกรรมเดิม) · ฝั่ง DB ของ Main มีด่าน has_perm ซ้อนอีกชั้น */
     setUserAccountKind(data?.account_kind ?? null);
     setSharedAccount(data?.account_kind === 'shared');
+    setHomeSection(ident.section);
     scopeKeyRef.current = profileScopeKey({
       role: data?.role, lineId: ident.line_id, team: ident.team, section: ident.section,
       sections: finalSections, respCcs: ccList, isDeptAdmin: data?.is_dept_admin === true,

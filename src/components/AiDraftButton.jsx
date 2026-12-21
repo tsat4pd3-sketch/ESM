@@ -1,12 +1,12 @@
 /* 🤖 ปุ่ม "AI ช่วย…" ของกลาง (ผู้ช่วย AI ฟรี · 2026-12-15) · 📄 docs/modules/ai-assist.md
    ทำอะไร: กดแล้วเรียก Edge Function `ai-assist` งาน `task` ด้วย `getInput()` → ส่งผลให้ `onResult(result)`
-   · โชว์เฉพาะคนที่มีสิทธิ์ `ai:assist` (canSeeded · ไม่ seed role = admin เท่านั้น — ต้นแบบ)
+   · โชว์เฉพาะคนที่มีสิทธิ์ผู้ช่วย AI (`canAiAssist` · admin + หัวหน้าช่าง 21/12)
    · ⓘ ข้างปุ่มบอกว่าส่งอะไรออกไป Google (AI_PRIVACY_NOTE + `sends`)
    · ล้ม = เขียนเหตุผลใต้ปุ่ม (ห้ามเงียบ) · งานหลักของหน้าทำต่อได้เสมอ
    🔴 ห้ามเขียนผลลงฐานใน onResult — ผลต้องไปเป็น "ข้อเสนอ" ให้คนกดใช้เอง */
 import { useContext, useState } from 'react';
 import { UserContext } from '../App';
-import { canSeeded } from '../utils/permissions';
+import { canAiAssist } from '../utils/permissions';
 import { tr } from '../utils/i18n';
 import { AI_PRIVACY_NOTE } from '../utils/aiAssist';
 import { aiAssist } from '../lib/aiAssist';
@@ -16,7 +16,7 @@ import BusyButton from './BusyButton';
 /** ใช้ที่จออื่นที่อยากรู้ว่าจะวาดส่วน AI ไหม */
 export function useCanAi() {
   const { role } = useContext(UserContext) || {};
-  return canSeeded('ai', 'assist', role);
+  return canAiAssist(role);
 }
 
 export default function AiDraftButton({ task, getInput, onResult, label = 'AI ช่วยร่าง', sends = '', disabled = false, disabledWhy = '' }) {
