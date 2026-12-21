@@ -50,6 +50,7 @@ import NoticeBar from '../components/NoticeBar';
 import FilterBar from '../components/FilterBar';
 import { DeleteButton } from '../components/IconButton';
 import { tr } from '../utils/i18n';
+import { tint } from '../utils/statusTone';
 import { pickSignerPatch } from '../utils/selfSign';
 import { createBurstTracker, normScanCode } from '../utils/scanWedge';   // 🔫 แยก "สแกนบัตร" ออกจาก "พิมพ์รหัส" (A6 · 24/11)
 import { askConfirm } from '../utils/askConfirm';
@@ -636,7 +637,8 @@ export default function BbsCheck() {
       )}
 
       {/* ── หัว + ปุ่มของใบ (UI-STANDARD 2026-09-24 — ใน /daily-checker หัวชื่อหน้าถูกซ่อนเอง เหลือปุ่ม) ── */}
-      <PageHeader title={tr('สังเกตพฤติกรรมความปลอดภัย (BBS)')} icon="🦺"
+      <PageHeader title={tr('สังเกตพฤติกรรมความปลอดภัย (BBS)')}
+        tools={[{ key: 'refresh', onClick: load }]}
         actions={<>
           {/* ปุ่มตายตัว ≤2 (UI §6.35): [เติมจากผลตรวจ PPE] [พิมพ์/PDF] · ข้อตกลง → ⋯ */}
           <OverflowMenu items={[{ key: 'agree', icon: '📋', label: tr("ข้อตกลง"), badge: agreements.length, onClick: () => setShowAgree(true) }]} />
@@ -693,7 +695,7 @@ export default function BbsCheck() {
           <div style={{ textAlign: 'center' }}>
             <label style={lbl}>{tr('ลายเซ็น')}</label>
             {shownSig
-              ? <img src={shownSig} alt={tr("ลายเซ็น")} style={{ height: 34, background: '#fff', borderRadius: 4, padding: 2 }} />
+              ? <img src={shownSig} alt={tr("ลายเซ็น")} style={{ height: 34, background: 'var(--accent-ink)', borderRadius: 4, padding: 2 }} />
               : <div style={{ fontSize: 11, color: 'var(--muted)', padding: '9px 0' }}>
                   {signers.length ? tr("ยังไม่เลือกผู้ตรวจ") : tr("ยังไม่มีใครบันทึกลายเซ็นในโปรไฟล์")}
                 </div>}
@@ -727,22 +729,19 @@ export default function BbsCheck() {
           {MARKS.map(m => {
             const on = brush === m.key;
             return (
-              <button key={m.key} onClick={() => setBrush(m.key)} title={tr(m.label)} style={{
+              <button key={m.key} onClick={() => setBrush(m.key)} data-tip={tr(m.label)} style={{
                 padding: '6px 12px', borderRadius: 'var(--r-md)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
                 border: `1px solid ${on ? m.color : 'var(--border2)'}`,
-                background: on ? m.color : 'var(--bg3)', color: on ? '#fff' : 'var(--text2)',
+                background: on ? m.color : 'var(--bg3)', color: on ? 'var(--accent-ink)' : 'var(--text2)',
               }}>
                 <b style={{ fontSize: 14 }}>{m.key === 'ng' ? brushSeq : m.glyph}</b> {tr(m.label).split(' (')[0]}
               </button>
             );
           })}
           {brush === 'ng' && (
-            <select value={brushSeq} onChange={e => setBrushSeq(Number(e.target.value))}
-              style={{ width: 240, padding: '6px 8px', fontSize: 12.5 }}>
-              {agreements.length
-                ? agreements.map(a => <option key={a.seq} value={a.seq}>{a.seq}. {a.text}</option>)
-                : <option value={1}>{tr('1. (ยังไม่ได้บันทึกข้อตกลง)')}</option>}
-            </select>
+            <SearchSelect value={String(brushSeq)} inputStyle={{ width: 240, padding: '6px 8px', fontSize: 12.5 }}
+              options={(agreements.length ? agreements : [{ seq: 1, text: tr('(ยังไม่ได้บันทึกข้อตกลง)') }]).map(a => ({ id: String(a.seq), label: `${a.seq}. ${a.text}` }))}
+              onChange={({ id }) => { if (id) setBrushSeq(Number(id)); }} />
           )}
           <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr("คลิกช่องเดิมซ้ำด้วยแปรงเดิม = ล้างช่อง")}</span>
         </div>
@@ -765,7 +764,7 @@ export default function BbsCheck() {
           const chip = (on, color) => ({
             flex: '1 1 0', minWidth: 0, minHeight: 44, padding: '4px 2px', borderRadius: 10, cursor: canRecord ? 'pointer' : 'default',
             fontSize: 13, fontWeight: 800, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
-            border: `2px solid ${on ? color : 'var(--border2)'}`, background: on ? color : 'var(--bg3)', color: on ? '#fff' : 'var(--text2)',
+            border: `2px solid ${on ? color : 'var(--border2)'}`, background: on ? color : 'var(--bg3)', color: on ? 'var(--accent-ink)' : 'var(--text2)',
           });
           return (
             <div>
@@ -787,7 +786,7 @@ export default function BbsCheck() {
                   const c = cells[cellKey(e.id, day)];
                   const picking = ngPick === e.id;
                   return (
-                    <div key={e.id} style={{ border: `1px solid ${c ? (markColor(c) + '66') : 'var(--border)'}`, borderRadius: 'var(--r-lg)', padding: '10px 12px', background: 'var(--card-surf)' }}>
+                    <div key={e.id} style={{ border: `1px solid ${c ? tint(markColor(c), 'line') : 'var(--border)'}`, borderRadius: 'var(--r-lg)', padding: '10px 12px', background: 'var(--card-surf)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                         <span style={{ fontSize: 12, color: 'var(--muted)', minWidth: 18 }}>{i + 1}</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
@@ -798,7 +797,7 @@ export default function BbsCheck() {
                           </div>
                         </div>
                         <span style={{ minWidth: 40, height: 40, borderRadius: 'var(--r-md)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 900,
-                          background: c ? markColor(c) : 'var(--bg3)', color: c ? '#fff' : 'var(--muted)' }}>{c ? markGlyph(c) : '·'}</span>
+                          background: c ? markColor(c) : 'var(--bg3)', color: c ? 'var(--accent-ink)' : 'var(--muted)' }}>{c ? markGlyph(c) : '·'}</span>
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
                         {MARKS.map(m => {
@@ -817,11 +816,11 @@ export default function BbsCheck() {
                           <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 6 }}>{tr('ไม่เหมาะสม — ผิดข้อตกลงข้อไหน?')}</div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                             {(agreements.length ? agreements : [{ seq: 1, text: tr("(ยังไม่ได้บันทึกข้อตกลง)") }]).map(a => (
-                              <button key={a.seq} title={a.text} onClick={() => { setNgPick(null); paint(e, day, 'ng', a.seq); }}
+                              <button key={a.seq} data-tip={a.text} onClick={() => { setNgPick(null); paint(e, day, 'ng', a.seq); }}
                                 style={{ minWidth: 44, minHeight: 44, borderRadius: 'var(--r-md)', fontSize: 15, fontWeight: 800, cursor: 'pointer',
                                   border: `2px solid ${c?.mark === 'ng' && c.agreement_seq === a.seq ? 'var(--red)' : 'var(--border2)'}`,
                                   background: c?.mark === 'ng' && c.agreement_seq === a.seq ? 'var(--red)' : 'var(--bg3)',
-                                  color: c?.mark === 'ng' && c.agreement_seq === a.seq ? '#fff' : 'var(--text)' }}>{a.seq}</button>
+                                  color: c?.mark === 'ng' && c.agreement_seq === a.seq ? 'var(--accent-ink)' : 'var(--text)' }}>{a.seq}</button>
                             ))}
                           </div>
                         </div>
@@ -858,8 +857,8 @@ export default function BbsCheck() {
                     const c = cells[cellKey(e.id, d)];
                     return (
                       <td key={d} onClick={() => paint(e, d)}
-                        title={c ? `${MARK_BY_KEY[c.mark]?.label || c.mark}${c.agreement_seq ? ` (${tr("ข้อ")} ${c.agreement_seq})` : ''}`
-                          + `\n${c.source === 'ppe' ? tr('เติมอัตโนมัติจากผลตรวจ PPE') : tr('กรอกเอง')}${c.note ? `\n${c.note}` : ''}` : ''}
+                        data-tip={c ? `${MARK_BY_KEY[c.mark]?.label || c.mark}${c.agreement_seq ? ` (${tr("ข้อ")} ${c.agreement_seq})` : ''}`
+                          + `\n${c.source === 'ppe' ? tr('เติมอัตโนมัติจากผลตรวจ PPE') : tr('กรอกเอง')}${c.note ? `\n${c.note}` : ''}` : undefined}
                         style={{
                           ...td(), cursor: canRecord ? 'pointer' : 'default',
                           color: markColor(c), fontWeight: 700,
@@ -925,7 +924,7 @@ const btn = (accent) => ({
   background: accent ? 'var(--accent-dim)' : 'var(--bg3)', color: accent || 'var(--text2)',
 });
 const th = (w, align) => ({
-  border: '1px solid var(--border)', background: 'var(--bg3)', padding: '5px 2px',
+  border: '1px solid var(--border)', background: 'var(--core-head, var(--bg3))', padding: '5px 2px',
   fontSize: 11, width: w, minWidth: w, textAlign: align || 'center',
 });
 const td = () => ({
@@ -1028,11 +1027,10 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
                     style={{ width: '100%', padding: '5px 7px', fontSize: 12.5 }} />
                 </td>
                 <td style={{ ...td(), textAlign: 'left' }}>
-                  <select value={r.auto_source || ''} disabled={!canManage}
-                    onChange={e => patch(i, { auto_source: e.target.value || null })}
-                    style={{ width: '100%', padding: '5px 7px', fontSize: 12 }}>
-                    {AUTO_OPTS.map(o => <option key={o.v} value={o.v}>{tr(o.t)}</option>)}
-                  </select>
+                  <SearchSelect value={r.auto_source || ''} disabled={!canManage} placeholder={tr('— ไม่มีข้อมูลในระบบ —')}
+                    inputStyle={{ width: '100%', padding: '5px 7px', fontSize: 12 }}
+                    options={AUTO_OPTS.filter(o => o.v).map(o => ({ id: o.v, label: tr(o.t) }))}
+                    onChange={({ id }) => patch(i, { auto_source: id || null })} />
                 </td>
                 {canManage && (
                   <td style={td()}>
