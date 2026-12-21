@@ -42,6 +42,8 @@ import useTabParam from '../utils/useTabParam';
 import QaInspectorScopes from '../components/QaInspectorScopes';
 import Page from '../components/Page';
 import SearchInput from '../components/SearchInput';
+import SearchSelect from '../components/SearchSelect';
+import Segmented from '../components/Segmented';
 import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
@@ -59,7 +61,7 @@ const inputSt = {
   width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 13,
   background: 'var(--bg3)', border: '1px solid var(--border2)', color: 'var(--text)',
 };
-const btnSt = (bg = 'var(--accent)', color = bg === 'var(--accent)' ? 'var(--accent-ink)' : '#fff') => ({
+const btnSt = (bg = 'var(--accent)', color = 'var(--accent-ink)') => ({
   padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer',
   fontWeight: 700, fontSize: 13, background: bg, color,
 });
@@ -372,9 +374,12 @@ export default function QAInspectionSetup() {
 
   return (
     <Page>
-      <PageHeader title={tr('มาตรฐานการตรวจ & Drawing')} icon="📐"
+      <PageHeader title={tr('มาตรฐานการตรวจ & Drawing')}
         tabs={MAIN_TABS} tab={tab} onTab={setTab}
-        sub={tr('อัพโหลดแบบชิ้นงาน วาง balloon จุดตรวจ และกำหนดมาตรฐานการตรวจต่อ part')} />
+        tools={[
+          { key: 'refresh', onClick: () => { loadParts(); if (selId) { loadItems(selId); loadDrawings(selId); } } },
+          ...(canManage ? [{ key: 'add', label: 'เพิ่ม Part', onClick: () => setPartModal({ ...EMPTY_PART }) }] : []),
+        ]} />
 
       {tab === 'inspectors' && <QaInspectorScopes canManage={canManage} />}
 
@@ -384,7 +389,7 @@ export default function QAInspectionSetup() {
         <div style={{ ...cardSt, padding: 12, ...(isMobile ? null : { position: 'sticky', top: 70 }) }}>
           <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
             <SearchInput value={search} onChange={setSearch} fields="part" />
-            {canManage && <button style={{ ...btnSt(), padding: '8px 12px' }} title={tr('เพิ่ม Part')} onClick={() => setPartModal({ ...EMPTY_PART })}>＋</button>}
+            {canManage && <button style={{ ...btnSt(), padding: '8px 12px' }} data-tip={tr('เพิ่ม Part')} onClick={() => setPartModal({ ...EMPTY_PART })}>＋</button>}
           </div>
           <div style={{ maxHeight: '65vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {shownParts.map(p => (
@@ -424,7 +429,7 @@ export default function QAInspectionSetup() {
               <div style={{ flex: 1, minWidth: 200 }}>
                 <div style={{ fontWeight: 900, fontSize: 17, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   {sel.part_no} <span style={{ fontWeight: 500, color: 'var(--text2)' }}>{sel.part_name || ''}</span>
-                  {sel.part_rank && <Chip label={tr(PART_RANK[sel.part_rank]?.label) || sel.part_rank} color={PART_RANK[sel.part_rank]?.color || '#6b7280'} />}
+                  {sel.part_rank && <Chip label={tr(PART_RANK[sel.part_rank]?.label) || sel.part_rank} color={PART_RANK[sel.part_rank]?.color || 'var(--muted)'} />}
                   {sel.part_kind && <Chip label={PART_KIND[sel.part_kind] || sel.part_kind} color="var(--blue)" />}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
@@ -444,7 +449,7 @@ export default function QAInspectionSetup() {
               {canManage && partWrite.ok && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button style={btnSt()} onClick={() => setEditor({})}
-                    title={tr('แผ่น Drawing/รูปชิ้นงาน + ปักหมุด + สเปคทุกจุด — หน้าตาและวิธีใช้เดียวกับตั้งค่าจุดตรวจ PM')}>
+                    data-tip={tr('แผ่น Drawing/รูปชิ้นงาน + ปักหมุด + สเปคทุกจุด — หน้าตาและวิธีใช้เดียวกับตั้งค่าจุดตรวจ PM')}>
                     {tr('ตั้งค่าจุดตรวจ & Drawing')}
                   </button>
                   <button style={ghostBtn} onClick={() => setPartModal({
@@ -498,15 +503,15 @@ export default function QAInspectionSetup() {
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     {/* คัดลอก "ออกจาก" พาร์ทนี้ไม่ได้แก้พาร์ทนี้ ⇒ ไม่ต้องผ่าน partWrite · ปลายทางเช็คขอบเขตในโมดัล */}
                     {canManage && items.length > 0 && (
-                      <button style={ghostBtn} onClick={() => setCopyOpen(true)} title={tr('คัดลอกจุดตรวจชุดนี้ไปพาร์ทอื่นที่ยังไม่มีจุดตรวจ')}>{tr('คัดลอกไปพาร์ทอื่น')}</button>
+                      <button style={ghostBtn} onClick={() => setCopyOpen(true)} data-tip={tr('คัดลอกจุดตรวจชุดนี้ไปพาร์ทอื่นที่ยังไม่มีจุดตรวจ')}>{tr('คัดลอกไปพาร์ทอื่น')}</button>
                     )}
                     {canEdit && <button style={btnSt()} onClick={() => setEditor({})}>{tr('แก้ไข / เพิ่มจุดตรวจ')}</button>}
                   </div>
                 )}
               </div>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
-                  <thead><tr>
+              <div className="table-sticky" style={{ overflowX: 'auto' }}>
+                <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+                  <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
                     <th style={thSt}>No.</th><th style={thSt}>Inspection item</th><th style={thSt}>{tr('ชนิด')}</th>
                     <th style={thSt}>Quality standard</th><th style={thSt}>Inspection equipment</th>
                     <th style={thSt}>Rank</th><th style={thSt}>Stage</th><th style={thSt}>{tr('ความถี่ / n')}</th>
@@ -517,8 +522,8 @@ export default function QAInspectionSetup() {
                       <tr key={it.id} style={{ opacity: it.is_active ? 1 : 0.45 }}>
                         <td style={{ ...tdSt, fontWeight: 900, whiteSpace: 'nowrap' }}>
                           <span style={{ color: it.rank ? QA_RANK[it.rank]?.color : 'var(--blue)' }}>{it.rank ? '◆' : '●'} {it.balloon_no}</span>
-                          {it.pos_x == null && <span title={tr('ยังไม่วางบน drawing')} style={{ marginLeft: 4, fontSize: 11, color: 'var(--muted)' }}>∅</span>}
-                          {it.image_path && <span title={tr('มีรูปโคลสอัพของจุดนี้')} style={{ marginLeft: 4, fontSize: 11 }}><Icon glyph="🔍" size="1em" /></span>}
+                          {it.pos_x == null && <span data-tip={tr('ยังไม่วางบน drawing')} style={{ marginLeft: 4, fontSize: 11, color: 'var(--muted)' }}>∅</span>}
+                          {it.image_path && <span data-tip={tr('มีรูปโคลสอัพของจุดนี้')} style={{ marginLeft: 4, fontSize: 11 }}><Icon glyph="🔍" size="1em" /></span>}
                           {it.pos_x != null && drawings.length > 1 && (
                             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 500, marginTop: 1 }}>
                               {drawings.find(d => d.id === it.drawing_id)?.title || drawings[0]?.title || '—'}
@@ -527,19 +532,19 @@ export default function QAInspectionSetup() {
                         </td>
                         <td style={tdSt}>{it.characteristic}{it.remark ? <div style={{ fontSize: 11, color: 'var(--muted)' }}>{it.remark}</div> : null}</td>
                         <td style={tdSt}><Chip label={it.item_type === 'variable' ? 'Variable' : 'Attribute'} color={it.item_type === 'variable' ? 'var(--blue)' : 'var(--blue)'} /></td>
-                        <td style={{ ...tdSt, whiteSpace: 'nowrap' }} title={it.spec_text ? `${tr("ข้อความตามแบบ")}: ${it.spec_text}` : undefined}>
+                        <td style={{ ...tdSt, whiteSpace: 'nowrap' }} data-tip={it.spec_text ? `${tr("ข้อความตามแบบ")}: ${it.spec_text}` : undefined}>
                           {/* ข้อความเดียวกับที่จอตรวจโชว์ (utils/qaSpec — ห้ามประกอบเอง) */}
                           {specLabel(it)}
                         </td>
                         <td style={tdSt}>{it.method || '—'}</td>
-                        <td style={tdSt}>{it.rank ? <Chip label={it.rank} color={QA_RANK[it.rank]?.color || '#6b7280'} /> : '—'}</td>
-                        <td style={tdSt}><Chip label={tr(STAGE[it.stage]?.label) || it.stage} color={STAGE[it.stage]?.color || '#6b7280'} /></td>
+                        <td style={tdSt}>{it.rank ? <Chip label={it.rank} color={QA_RANK[it.rank]?.color || 'var(--muted)'} /> : '—'}</td>
+                        <td style={tdSt}><Chip label={tr(STAGE[it.stage]?.label) || it.stage} color={STAGE[it.stage]?.color || 'var(--muted)'} /></td>
                         <td style={tdSt}>{[tr(FREQ_TH[it.frequency] || it.frequency), it.sample_size != null ? `n=${it.sample_size}` : null].filter(Boolean).join(' · ') || '—'}</td>
                         {canManage && (
                           <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                            {canEdit && <button className="tbtn" title={tr('แก้ไขจุดนี้ (เปิดตั้งค่าจุดตรวจที่การ์ดของจุดนี้)')} onClick={() => setEditor({ focusItemId: it.id })} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>}
+                            {canEdit && <button className="tbtn" data-tip={tr('แก้ไขจุดนี้ (เปิดตั้งค่าจุดตรวจที่การ์ดของจุดนี้)')} onClick={() => setEditor({ focusItemId: it.id })} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>}
                             {it.item_type === 'variable' && (
-                              <button className="tbtn" title={tr('สร้างจุดควบคุม SPC จากจุดตรวจนี้')} onClick={() => sendToSPC(it)}
+                              <button className="tbtn" data-tip={tr('สร้างจุดควบคุม SPC จากจุดตรวจนี้')} onClick={() => sendToSPC(it)}
                                 style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--accent)', fontWeight: 800 }}>SPC</button>
                             )}
                           </td>
@@ -615,22 +620,20 @@ export default function QAInspectionSetup() {
             <Field label="Revision"><input style={inputSt} placeholder={tr('เช่น 01')} value={partModal.drawing_rev} onChange={e => setPartModal(f => ({ ...f, drawing_rev: e.target.value }))} /></Field>
             <Field label="Concern No."><input style={inputSt} placeholder={tr('เช่น C14225724')} value={partModal.concern_no} onChange={e => setPartModal(f => ({ ...f, concern_no: e.target.value }))} /></Field>
             <Field label="Part Classification">
-              <select style={inputSt} value={partModal.part_rank} onChange={e => setPartModal(f => ({ ...f, part_rank: e.target.value }))}>
-                <option value="">{tr('— ไม่ระบุ —')}</option>
-                {Object.entries(PART_RANK).map(([v, r]) => <option key={v} value={v}>{tr(r.label)}</option>)}
-              </select>
+              <SearchSelect value={partModal.part_rank} placeholder={tr('— ไม่ระบุ —')} inputStyle={inputSt}
+                options={Object.entries(PART_RANK).map(([v, r]) => ({ id: v, label: tr(r.label) }))}
+                onChange={({ id }) => setPartModal(f => ({ ...f, part_rank: id }))} />
             </Field>
             <Field label={tr('ชนิด Part')}>
-              <select style={inputSt} value={partModal.part_kind} onChange={e => setPartModal(f => ({ ...f, part_kind: e.target.value }))}>
-                <option value="">{tr('— ไม่ระบุ —')}</option>
-                {Object.entries(PART_KIND).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
-              </select>
+              <SearchSelect value={partModal.part_kind} placeholder={tr('— ไม่ระบุ —')} inputStyle={inputSt}
+                options={Object.entries(PART_KIND).map(([v, l]) => ({ id: v, label: tr(l) }))}
+                onChange={({ id }) => setPartModal(f => ({ ...f, part_kind: id }))} />
             </Field>
             {partModal.id && (
               <Field label={tr('สถานะ')}>
-                <select style={inputSt} value={partModal.is_active ? '1' : '0'} onChange={e => setPartModal(f => ({ ...f, is_active: e.target.value === '1' }))}>
-                  <option value="1">{tr('ใช้งาน')}</option><option value="0">{tr('ปิดใช้งาน')}</option>
-                </select>
+                <Segmented value={partModal.is_active ? '1' : '0'}
+                  onChange={v => setPartModal(f => ({ ...f, is_active: v === '1' }))}
+                  options={[{ value: '1', label: tr('ใช้งาน') }, { value: '0', label: tr('ปิดใช้งาน') }]} />
               </Field>
             )}
           </div>
