@@ -12,6 +12,7 @@ import { setActor } from './utils/actorStamp';
 import { loadProfilesPeople } from './utils/usePeople';
 import MyQueuePanel, { useMyQueue } from './components/MyQueuePanel';
 import { OLD_DAYS } from './utils/myQueue';
+import CountBadge from './components/CountBadge';
 import { ToastContainer, toast } from './components/Toast';
 import ConfirmHost from './components/ConfirmHost';
 import ConnBanner from './components/ConnBanner';
@@ -1141,14 +1142,8 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               )}
               {/* เลข "รอคุณโดยตรง" — **นับเฉพาะชั้นนั้น** (badgeCount ใน myQueue.js)
                   0 = ไม่วาดเลย · โหลดไม่ครบก็ไม่วาด (เลขที่อาจผิดแย่กว่าไม่มีเลข) */}
-              {myQueue.badge > 0 && (
-                <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
-                  position: 'absolute', right: -4, bottom: -2, minWidth: 17, height: 17, padding: '0 4px',
-                  borderRadius: 999, background: '#ef4444', color: '#fff',
-                  fontSize: 11, fontWeight: 800, lineHeight: '17px', textAlign: 'center',
-                  border: '2px solid var(--bg2)', boxShadow: 'var(--shadow-float)',
-                }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
-              )}
+              <CountBadge n={myQueue.badge} known={myQueue.known} title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`}
+                ring="var(--bg2)" style={{ right: -4, bottom: -2 }} />
             </button>
             <button onClick={onClose} title={tr("ซ่อนเมนู (เต็มจอ — เหมาะจอ TV)")} style={{
               width: 32, height: 26, borderRadius: 8, flexShrink: 0, marginTop: 4,
@@ -1265,13 +1260,8 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                     <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'linear-gradient(135deg, var(--avatar-from) 0%, var(--avatar-to) 100%)',
                       display: 'block', overflow: 'hidden', color: 'var(--accent-ink)' }}><AvatarSilhouette /></span>
                   )}
-                  {myQueue.badge > 0 && (
-                    <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
-                      position: 'absolute', right: -5, top: -4, minWidth: 17, height: 17, padding: '0 4px',
-                      borderRadius: 999, background: 'var(--red)', color: '#fff',
-                      fontSize: 11, fontWeight: 800, lineHeight: '13px', textAlign: 'center', border: '2px solid var(--bg3)',
-                    }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
-                  )}
+                  <CountBadge n={myQueue.badge} known={myQueue.known} title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`}
+                    ring="var(--bg3)" style={{ right: -5, top: -4 }} />
                 </span>
                 <span style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName || 'Unknown'}</span>
@@ -1522,6 +1512,7 @@ export function NotificationBell({ userId, role }) {
   const [notifs, setNotifs]     = useState([]);
   const [open,   setOpen]       = useState(false);
   const [muted,  setMuted]      = useState(() => localStorage.getItem('esm-notif-sound') === 'off');
+  const [ringN,  setRingN]      = useState(0);      // แจ้งเตือนใหม่เข้า = เล่นแอนิเมชันกระดิ่ง (key)
   const dropRef                 = useRef(null);
   const navigate                = useNavigate();
   /* 🎯 แท็บ "รอคุณ" (13/10 · user "ไม่ได้แยกของ user เองหรือของส่วนงาน … คนเปิด MO หาเรื่องด่วนของตัวเองไม่เจอ")
@@ -1566,9 +1557,12 @@ export function NotificationBell({ userId, role }) {
     // เพดานด้วย coalesce (กฎเขียน DB ข้อ 7 · QC 05/10) — edge ยิงแจ้งเตือนเป็นชุด (หลายแถว/วินาที)
     // เดิม load() ทุก INSERT = โหลดกระดิ่งซ้ำเท่าจำนวนแถว · เสียงยังเล่นทันทีทุกครั้งเหมือนเดิม
     const bump = coalesce(load, LIVE.PAGE);
+    /* 🔔 สั่น 1 ครั้งต่อชุด — edge ยิงเป็นชุดหลายแถว/วินาที ห้ามสั่นซ้ำรัวๆ (UI §6.64) */
+    let lastRing = 0;
+    const ringOnce = () => { const t = Date.now(); if (t - lastRing < 3000) return; lastRing = t; setRingN(x => x + 1); };
     const ch = liveChannel(supabase, `notif-${userId}`)
       // INSERT = มี notification ใหม่จริง (initial load ไม่เข้าตรงนี้) → รีโหลด + เล่นเสียง
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => { bump(); playNotifChime(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => { bump(); playNotifChime(); ringOnce(); })
       .subscribe();
     return () => { bump.cancel(); supabase.removeChannel(ch); };
   }, [userId, load]);
@@ -1687,20 +1681,10 @@ export function NotificationBell({ userId, role }) {
         }}
         title={mineN > 0 ? `${tr("มีงานรอคุณ")} ${mineN} ${tr("รายการ")}` : unread > 0 ? `${tr("แจ้งเตือนทั่วไปยังไม่อ่าน")} ${unread}` : tr("แจ้งเตือน")}
       >
-        <Icon glyph="🔔" size="1em" />
+        <span key={ringN} className={ringN ? 'bell-ring' : undefined} style={{ display: 'inline-flex' }}><Icon glyph="🔔" size="1em" /></span>
         {/* เลขแดง = งานที่รอคุณโดยตรงเท่านั้น · แจ้งเตือนทั่วไปที่ยังไม่อ่าน = จุดเล็กสีเทา (ไม่แย่งความสนใจ) */}
-        {mineN > 0 ? (
-          <span style={{
-            position: 'absolute', top: -4, right: -4,
-            background: '#ef4444', color: '#fff',
-            fontSize: 11, fontWeight: 800,
-            minWidth: 18, height: 18, borderRadius: 9,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: '0 3px', lineHeight: 1,
-          }}>
-            {mineN > 99 ? '99+' : mineN}
-          </span>
-        ) : unread > 0 && (
+        <CountBadge n={mineN} known={myQueue.known} ring="var(--bg3)" style={{ top: -4, right: -4 }} />
+        {mineN === 0 && unread > 0 && (
           <span aria-hidden style={{ position: 'absolute', top: -2, right: -2, width: 9, height: 9, borderRadius: '50%', background: 'var(--muted)', border: '2px solid var(--bg3)' }} />
         )}
       </button>

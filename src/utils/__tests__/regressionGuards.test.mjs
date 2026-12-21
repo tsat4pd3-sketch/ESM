@@ -14847,3 +14847,21 @@ test('🗄️ jig-delete-needs-history-check — PMSetup ต้องเรี�
   assert.ok(iCnt >= 0 && iDec >= 0, 'handleDelete ต้องนับประวัติตรวจผ่าน jigRetire.js');
   assert.ok(iDel > iCnt && iDel > iDec, 'ต้องนับก่อน jigs.delete()');
 });
+
+/* ═══ 🔴 count-badge-shared — ป้ายตัวเลขคิวงาน/กระดิ่ง = <CountBadge> ตัวเดียว (2026-12-21 · UI-CONVENTIONS §6.64) ═══ */
+test('🔴 count-badge-shared — ห้ามวาดป้าย 99+ เองบนปุ่มไอคอน · ห้ามครอบ n > 0 && <CountBadge>', () => {
+  const app = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
+  assert.equal((app.match(/<CountBadge /g) || []).length >= 3, true, '\n❌ ราง · เมนูมือถือ · กระดิ่ง ต้องใช้ <CountBadge>\n');
+  for (const tag of app.match(/<CountBadge [^>]*/g) || []) assert.match(tag, /known=\{myQueue\.known\}/, '\n❌ ไม่ส่ง known = โหลดไม่ครบ (0) แล้วกลับมาเท่าเดิม จะเด้งหลอกว่ามีงานใหม่\n');
+  const drawn = []; const wrapped = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    const src = readFileSync(file, 'utf8');
+    if (/position: 'absolute'[^}]{0,400}\}\}>\s*\{[^}]*> 99 \? '99\+'/.test(src)) drawn.push(rel);
+    if (rel !== 'src/components/CountBadge.jsx' && /> 0 && \(?\s*<CountBadge/.test(src)) wrapped.push(rel);
+  }
+  assert.deepEqual(drawn, [], `\n❌ วาดป้ายตัวเลขเอง — ใช้ <CountBadge> (src/components/CountBadge.jsx):\n  ${drawn.join('\n  ')}\n`);
+  assert.deepEqual(wrapped, [], `\n❌ ครอบเงื่อนไขทำให้ป้ายถูกถอดตอน 0 ⇒ งานแรกที่เข้ามาไม่เด้ง (ตัวมันไม่วาดเมื่อ 0 อยู่แล้ว):\n  ${wrapped.join('\n  ')}\n`);
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
+  assert.doesNotMatch(css, /animation: (badgeBump|badgeWave|bellRing)[^;]*infinite/, '\n❌ ป้ายเด้งครั้งเดียว ห้ามวน — กระพริบวนเป็นของ Andon แดงเท่านั้น\n');
+});

@@ -417,7 +417,8 @@ export function useMyQueue(open = false) {
     if (open) load(false);                           // เปิดแผง/กระดิ่ง = รีเฟรชเฉพาะเมื่อของเก่าเกิน STALE_MIN
   }, [open, load]);
 
-  return { q, busy, reload: () => load(true), badge: badgeCount(q) };
+  return { q, busy, reload: () => load(true), badge: badgeCount(q),
+    known: !!q && !q.partial };   // false = เลขยังเชื่อไม่ได้ ⇒ <CountBadge> ไม่เอาไปเทียบว่า "เพิ่ม"
 }
 
 /** ตัววาดล้วน — รับผลจาก `useMyQueue()` มาโชว์ (host เป็นคนถือ state) */

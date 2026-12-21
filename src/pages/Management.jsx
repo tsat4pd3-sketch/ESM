@@ -8,6 +8,7 @@ import { buildKindMap, splitPointLayers } from '../utils/mapLayers';
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import DowntimeSiren from '../components/DowntimeSiren';
+import CountBadge from '../components/CountBadge';
 import ToggleDot from '../components/ToggleDot';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
@@ -1396,18 +1397,8 @@ export default function Management() {
           }}
         >
           <Icon glyph={f.icon} size="1em" />
-          {f.count > 0 && (
-            <span style={{
-              position: 'absolute', top: -4, right: -4,
-              background: f.color, color: '#fff',
-              fontSize: 11, fontWeight: 800,
-              minWidth: 18, height: 18, borderRadius: 'var(--r-md)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              padding: '0 3px', lineHeight: 1,
-            }}>
-              {f.count > 99 ? '99+' : f.count}
-            </span>
-          )}
+          {/* เลขเปลี่ยนตามผังที่เลือก ⇒ bump={false} */}
+          <CountBadge n={f.count} bump={false} color={f.color} style={{ top: -4, right: -4 }} />
           <ToggleDot on={f.on} />
         </button>
       ))}

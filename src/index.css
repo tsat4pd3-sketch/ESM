@@ -27,6 +27,7 @@
   --green:  #2fbf63;
   --amber:  #e3a23a;
   --red:    #e2574b;
+  --red-solid: #dc2626;   /* พื้นทึบใต้ตัวเลขขาว (ป้าย <CountBadge>) — ใช้ค่าเดียวทั้ง 2 ธีม ตัวขาวต้องอ่านชัด (--red ธีมมืดอ่อนเกิน) */
   --blue:   #4f8fe8;
   --purple: #8e86d8;   /* ⛔ เลิกใช้ (04/11 · พาเลต ≤5 สี) — ของเก่าที่ยังอ้างคงไว้ ของใหม่ห้าม · ใช้ --blue แทน */
   /* 🎨 พาเลตสถานะ 5 สี (UI-CONVENTIONS §6.17 · 04/11): ระดับ -dim = พื้นจาง · -line = เส้นขอบ · ห้ามเขียน rgba/hex ดิบในหน้าอีก */
@@ -1382,6 +1383,18 @@ body.esm-tv-shell .tv-hide { display: none !important; }
 .icon-btn.busy-btn[aria-busy="true"] .busy-spin { margin-right: 0; }
 .icon-btn.busy-btn[aria-busy="true"] > span:not(.busy-spin) { display: none; }
 @media (prefers-reduced-motion: reduce) { .busy-spin { animation-duration: 2s; } }
+/* 🔴 ป้ายตัวเลขมุมปุ่ม (<CountBadge> · UI §6.64) — เด้ง 1 ครั้งตอนเลขเพิ่ม ห้ามวนซ้ำ (กระพริบวน = ของ Andon แดงเท่านั้น) */
+.count-badge { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--red-solid); color: #fff;
+  font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; box-shadow: 0 0 0 2px var(--badge-ring, transparent); }
+.count-badge.bump { animation: badgeBump 0.55s ease-out; }
+.count-badge.bump::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--red-solid);
+  pointer-events: none; opacity: 0; animation: badgeWave 0.9s ease-out; }
+.bell-ring { transform-origin: 50% 10%; animation: bellRing 0.8s ease-in-out; }
+@keyframes badgeBump { 0% { transform: scale(1); } 35% { transform: scale(1.45); } 65% { transform: scale(0.92); } 100% { transform: scale(1); } }
+@keyframes badgeWave { 0% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(2.1); } }
+@keyframes bellRing { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 35% { transform: rotate(-13deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } }
+@media (prefers-reduced-motion: reduce) { .count-badge.bump, .count-badge.bump::after, .bell-ring { animation: none; } }
 /* 👁 ช่องรหัสผ่าน + ปุ่มแสดง/ซ่อน (<PasswordInput> · UI §6.60) */
 .pw-wrap { position: relative; }
 /* Edge วาดตาของตัวเองในช่อง password อยู่แล้ว (โผล่ตอนพิมพ์) — ซ่อนในช่องของเรา ไม่งั้นมี 2 ตา */
