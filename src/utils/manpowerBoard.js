@@ -17,6 +17,7 @@
    - ช่องว่าง = std ของกะ − พนักงานในทะเบียนของกะนั้น (ไม่ใช่คนที่มาวันนี้ — บอร์ดกระดาษก็นับแบบนี้:
      ช่องว่าง = ตำแหน่งที่ยังไม่มีคนประจำ · คนลาวันนี้ยังมีการ์ดแขวนอยู่ แค่ติดป้ายลา)
    ═══════════════════════════════════════════════════════════════════════════════════════ */
+import { median } from './median.js';
 import { positionKeyOf, levelOfPosition } from './positions.js';
 import { shiftFromTeam, scheduleTeamFor } from './shiftAssign.js';
 import { stdCapacityOf } from './stdManpower.js';
@@ -809,12 +810,6 @@ export function sessionsOfDeptShift(idx, lines, date, shift) {
   return out;
 }
 
-const median = (xs) => {
-  const a = [...xs].sort((x, y) => x - y);
-  if (!a.length) return null;
-  const m = Math.floor(a.length / 2);
-  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-};
 
 /**
  * `days` = [{ date, depts: [{ key, name, shifts: staffingOfDept(), sessions: { day: [...], night: [...] } }] }]

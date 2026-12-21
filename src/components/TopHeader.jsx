@@ -1,6 +1,7 @@
 /* 🧭 แถบบน (Top Header) แบบ Core — ต้นแบบ 20/12 · เปิดเฉพาะ `CORE_SHELL` (utils/coreShell.js) · จอคอมเท่านั้น
    ซ้าย = ชื่อหน้า + ทางมา · ขวา = ค้นหา (ช่องเดียวของแอป · Ctrl+K) · นาฬิกา 2 บรรทัด (พ.ศ. / เวลาไทย) · ผู้ใช้
    ค้นหา = พิมพ์ส่งต่อให้ช่องค้นหาของตารางในหน้า (กลไกเดียวกับปุ่ม 🔍 ใน PageHeader) · หน้าไม่มีช่อง = ช่องหรี่ + บอกเหตุ */
+import { TOP_SEARCH_ID, findSearchInput, pushValue } from '../utils/pageSearch';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useLang from '../utils/useLang';
@@ -8,19 +9,7 @@ import Icon from './Icon';
 import { bangkokParts } from '../utils/coreShell';
 import { monthsShort, weekdaysShort, yearDisplay } from '../utils/dateFormat';
 
-export const TOP_SEARCH_ID = 'core-top-search';
-
-function findPageSearch() {
-  const scope = document.querySelector('main.app-sheet') || document.querySelector('main');
-  if (!scope) return null;
-  const all = [...scope.querySelectorAll('input[type="search"]')].filter(el => el.id !== TOP_SEARCH_ID && !el.closest('[role="dialog"], .modal, .modal-overlay'));
-  return all.find(el => el.hasAttribute('data-tool-search')) || all.find(el => el.offsetParent !== null) || null;
-}
-function pushValue(el, v) {
-  const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-  if (set) set.call(el, v); else el.value = v;
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-}
+const pageScope = () => document.querySelector('main.app-sheet') || document.querySelector('main');
 
 function Clock() {
   const [now, setNow] = useState(() => new Date());
@@ -46,8 +35,8 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
   /* เปลี่ยนหน้า = ล้างคำค้น (UI_STANDARD §4 "changing page clears it") · เฝ้าดูว่าหน้ามีช่องค้นหาจริงไหม (ช่องอาจมาทีหลัง) */
   useEffect(() => {
     setQ(''); target.current = null;
-    const scope = document.querySelector('main.app-sheet') || document.querySelector('main');
-    const check = () => { const el = findPageSearch(); target.current = el; setHas(!!el); setPh(el?.placeholder || ''); };
+    const scope = pageScope();
+    const check = () => { const el = findSearchInput(scope || pageScope()); target.current = el; setHas(!!el); setPh(el?.placeholder || ''); };
     check();
     if (!scope) return undefined;
     const mo = new MutationObserver(check);

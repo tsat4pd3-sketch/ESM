@@ -1,3 +1,4 @@
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useState, useMemo } from 'react';
 import { MoreMark } from './InfoMore';
 import LineSelect from './LineSelect';
@@ -28,7 +29,6 @@ import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (U
    ═════════════════════════════════════════════════════════════════════════════════════════ */
 
 const minutesBetween = (a, b) => (a && b ? Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000)) : null);
-const fmtMin = (m) => (m == null ? '—' : m < 60 ? `${m} ${trI18n("นาที")}` : `${Math.floor(m / 60)} ${trI18n("ชม.")} ${m % 60} ${trI18n("นาที")}`);
 
 /* ความพึงพอใจ 5 ด้าน × 3 ระดับ — **คีย์ต้องตรงกับ SAT_DIMS ใน MtnRepair.jsx เป๊ะ**
    (ค่าที่เก็บใน `mtn_orders.satisfaction` เป็น jsonb คีย์ชุดนี้ · เปลี่ยนคีย์ = ใบเก่าอ่านไม่ออก) */

@@ -1,3 +1,4 @@
+import { addDaysStr as addDays } from '../utils/workDate';
 import Icon from '../components/Icon';
 import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
 import { PRODUCTION_PLAN_TABS } from '../utils/navSubTabs';
@@ -64,9 +65,10 @@ import CapacityLoadChart from './../components/CapacityLoadChart';
 import ProdLotPlanner from '../components/ProdLotPlanner';
 import { openOnly } from '../utils/shipStatus';
 import {
-  estimateCapacity, planCapacity, median, HISTORY_DAYS, DEFAULT_SHIFT_MIN, DEFAULT_OEE,
+  estimateCapacity, planCapacity, HISTORY_DAYS, DEFAULT_SHIFT_MIN, DEFAULT_OEE,
   netShiftMin, FALLBACK_SHIFT_BREAK_MIN, buildDayPlan,
 } from '../utils/capacityModel';
+import { median } from '../utils/median';
 import { policyBreakForShift } from '../utils/oee';
 import { pairLoadTotal } from '../utils/pairTotals';
 import { buildBomIndex, explodeBom } from '../utils/bomTree';
@@ -86,7 +88,6 @@ import { getWorkDate } from '../utils/workDate';
    ══════════════════════════════════════════════════════════════════════════ */
 
 const dstr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const addDays = (s, n) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() + n); return dstr(d); };
 const monthKey = (s) => String(s).slice(0, 7);
 const normMat = (s) => String(s || '').replace(/[\s-]/g, '').toUpperCase();
 

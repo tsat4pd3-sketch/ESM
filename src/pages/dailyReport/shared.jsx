@@ -38,7 +38,6 @@ export function TimeInput24({ value = '', onChange, style = {} }) {
 
 /* ─── Helpers ────────────────────────────────────────────────── */
 // ✅ local Thai date — never toISOString() which returns UTC
-export const today = () => localDateStr(new Date());
 // work date ตามกฎ CLAUDE.md: ก่อน 08:00 = วันก่อนหน้า (กะดึกข้ามวัน) — ใช้กับทุกจุดที่เป็น work_date semantics
 // ส่ง Date เข้าไปได้เพื่อหา work date ของเวลานั้นๆ (default = ตอนนี้)
 export const workDate = (at = new Date()) => {
@@ -46,12 +45,8 @@ export const workDate = (at = new Date()) => {
   if (d.getHours() < 8) d.setDate(d.getDate() - 1);
   return localDateStr(d);
 };
+export { fmtHourMin as fmtMin } from '../../utils/duration';
 export const nowTime = () => new Date().toTimeString().slice(0, 5);
-export const fmtMin = (min) => {
-  if (!min && min !== 0) return '—';
-  const m = Math.round(min);
-  return m >= 60 ? `${Math.floor(m / 60)} ${tr("ชม.")} ${m % 60} ${tr("นาที")}` : `${m} ${tr("นาที")}`;
-};
 
 export const CAT_META = {
   unplanned: { label: 'นอกแผน', color: 'var(--red)', bg: 'var(--red-dim)' },

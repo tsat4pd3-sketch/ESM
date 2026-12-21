@@ -52,7 +52,6 @@ export function pickDash(rows = [], dashId = '', { autoFirst = false } = {}) {
   return autoFirst ? rows[0] || null : null;
 }
 export const DASH_FIELD_TYPES = ['select', 'yesno'];
-export const CARD_WIDTHS = [1, 2, 3];
 
 let seq = 0;
 /** การ์ดใหม่จากคลัง · `def` = key ใบงาน ('' = ทุกใบที่เห็น) */

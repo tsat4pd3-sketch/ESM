@@ -1,3 +1,4 @@
+import { plannerChipsOf } from '../utils/plannerChips';
 import { useState, useEffect, useCallback, useMemo, useRef, useContext, Fragment } from 'react';
 import { CHECKIN_UNIT_COLS, logLineIdOf } from '../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { MoreMark } from '../components/InfoMore';
@@ -1994,134 +1995,16 @@ export default function Dashboard({ view = 'timeline' }) {
                     // กะเช้า: OT ต่อท้ายกะ — เลิกปกติ 17:30, OT ได้ถึง 20:00
                     // กะดึก: OT อยู่หัวกะ — เข้าปกติ 22:30–08:00 แต่ถ้าเปิด OT จะเข้า 20:00 แทน
                     //   คำถามที่ต้องตอบก่อนกะดึกเริ่ม: งานที่เห็นทั้งหมด เข้า 22:30 ทันก่อน 08:00 มั้ย ถ้าไม่ทันต้องเรียกเข้า 20:00
-                    const plannerChips = (() => {
-                      const DAY_REG_END   = gridStartMs + 9.5  * 3600000;  // 17:30
-                      const DAY_OT_END    = gridStartMs + 12   * 3600000;  // 20:00
-                      const NIGHT_OT_IN   = gridStartMs + 12   * 3600000;  // 20:00 (เข้าแบบเปิด OT)
-                      const NIGHT_REG_IN  = gridStartMs + 14.5 * 3600000;  // 22:30 (เข้าปกติ)
-                      const FRAME_END     = gridEndMs;                     // 08:00
-                      // จำลองเวลาเสร็จ: เริ่มจาก startMs ใส่เนื้องาน workMs แล้วยืดคร่อมช่วงพักที่ทับ
-                      /* 🔴 ยืดคร่อมเวลาพัก = `stretchOverBreaks()` (utils/heijunkaQueue.js) เท่านั้น
-                         คอมเมนต์ของมันเขียนไว้เองว่า "ต้องเป็นฟังก์ชันเดียว · ก๊อป 2 ที่แล้วดริฟท์แน่"
-                         แต่ 13/11 เจอ **ก๊อปซ้ำ 3 ชุด**ในหน้า (MG 1 · DB 2) — ยุบแล้ว ห้าม inline กลับมา */
-                      const finishFrom = (startMs, workMs) =>
-                        stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(lineName));
-                      const chips = [];
-                      ['day', 'night'].forEach(shift => {
-                        let remainCards = 0, remainQty = 0, projEndMs = null, noCt = 0, workMs = 0, started = false;
-                        productRows.forEach(row => {
-                          positionedForCards(row.cards).forEach(item => {
-                            if (item.o.shift !== shift) return;
-                            if (item.o.isDone || (item.o.qty_actual || 0) > 0) started = true;
-                            if (item.o.isDone || item.o.isCarry) return;
-                            remainCards++;
-                            const rq = Math.max(0, (item.o.qty || 0) - (item.o.qty_actual || 0));
-                            remainQty += rq;
-                            const ct = ctByMatNo[item.o.mat_no] || 0;
-                            if (ct > 0) workMs += rq * ct * 1000; else noCt++;
-                            const end = Math.max(item.endMs, item.occupiedEndMs);
-                            projEndMs = projEndMs == null ? end : Math.max(projEndMs, end);
-                          });
-                        });
-                        // 📡 EDI fallback: กะดึกยังไม่เปิดใบผลิตเลย — ใช้รอบส่งลูกค้าของพรุ่งนี้ตอบว่าต้องเรียกเข้า 20:00 มั้ย
-                        if (shift === 'night' && !remainCards && !isHistorical && !isFutureDay && nowMs < gridStartMs + 14.5 * 3600000) {
-                          const ediForLine = ediOrders.filter(o => {
-                            const ln = lineByMat[o.mat_no];
-                            return ln && (childParentMap[ln] || ln) === lineName && o.due_date > boardDate;
-                          });
-                          // หัก stock FG พร้อมส่งใน warehouse ออกก่อน — ต้องผลิตคืนนี้เฉพาะส่วนที่ขาดจริง
-                          const demandByMat = {};
-                          ediForLine.forEach(o => { demandByMat[o.mat_no] = (demandByMat[o.mat_no] || 0) + Number(o.qty); });
-                          let ediQty = 0, w = 0, noCtQty = 0, stockUsed = 0;
-                          Object.entries(demandByMat).forEach(([mat, q]) => {
-                            const used = Math.min(fgStockByMat[mat] || 0, q);
-                            stockUsed += used;
-                            const net = q - used;
-                            if (net <= 0) return;
-                            ediQty += net;
-                            const ct = ctByMatNo[mat] || 0;
-                            if (ct > 0) w += net * ct * 1000; else noCtQty += net;
-                          });
-                          const grossQty = Object.values(demandByMat).reduce((a, q) => a + q, 0);
-                          if (ediQty <= 0 && stockUsed > 0) {
-                            chips.push({ color: 'var(--green)', text: `EDI ${tr("ส่งพรุ่งนี้")} ${grossQty.toLocaleString()} ${tr("ชิ้น — stock พร้อมส่งครอบทั้งหมด ไม่ต้องผลิตเพิ่มคืนนี้")}` });
-                          }
-                          if (ediQty > 0) {
-                            const NIGHT_OT_IN2 = gridStartMs + 12 * 3600000, NIGHT_REG_IN2 = gridStartMs + 14.5 * 3600000;
-                            const stockNote = stockUsed > 0 ? ` · ${tr("หัก")} stock ${stockUsed.toLocaleString()} ${tr("แล้ว")}` : '';
-                            /* 🔴 ยืดคร่อมเวลาพัก = `stretchOverBreaks()` (utils/heijunkaQueue.js) เท่านั้น
-                               คอมเมนต์ของมันเขียนไว้เองว่า "ต้องเป็นฟังก์ชันเดียว · ก๊อป 2 ที่แล้วดริฟท์แน่"
-                               แต่ 13/11 เจอ **ก๊อปซ้ำ 3 ชุด**ในหน้า (MG 1 · DB 2) — ยุบแล้ว ห้าม inline กลับมา */
-                            const finishFrom2 = (startMs, workMs) =>
-                              stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(lineName));
-                            if (w <= 0) {
-                              chips.push({ color: 'var(--muted)', text: `EDI: ${tr("งานส่งพรุ่งนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น แต่ไม่มี cycle time — คาดการณ์ไม่ได้")}${stockNote}` });
-                            } else {
-                              const nf = finishFrom2(Math.max(NIGHT_REG_IN2, nowMs), w);
-                              const tail = noCtQty > 0 ? ` (+${noCtQty.toLocaleString()} ${tr("ชิ้นไม่มี")} CT)` : '';
-                              if (nf <= gridEndMs) {
-                                chips.push({ color: 'var(--green)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เข้าปกติ 22:30 ทัน คาดเสร็จ")} ~${fmtMs(nf)}${tail}` });
-                              } else {
-                                const of2 = finishFrom2(Math.max(NIGHT_OT_IN2, nowMs), w);
-                                if (of2 <= gridEndMs) {
-                                  chips.push({ color: 'var(--amber)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("ควรเรียกเข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)} · ${tr("ถ้าเข้า 22:30 จบ")} ~${fmtMs(nf)})${tail}` });
-                                } else {
-                                  chips.push({ color: 'var(--red)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เกินกำลังแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)}) ${tr("วางแผนล่วงหน้า")}${tail}` });
-                                }
-                              }
-                            }
-                          }
-                          return;
-                        }
-                        if (!remainCards) return;
-                        const sLabel = shift === 'day' ? '' : '';
-                        if (isHistorical) {
-                          chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("งานไม่จบในกะ")} ${remainCards} ${tr("ใบ")} (~${remainQty.toLocaleString()} ${tr("ชิ้น")})` });
-                          return;
-                        }
-                        if (isFutureDay || projEndMs == null) return;
-                        if (noCt === remainCards) {
-                          chips.push({ color: 'var(--muted)', text: `${sLabel} ${tr("คาดการณ์ไม่ได้ — งานค้าง")} ${remainCards} ${tr("ใบไม่มี")} cycle time` });
-                          return;
-                        }
-                        if (shift === 'day') {
-                          const projLabel = `~${fmtMs(projEndMs)}`;
-                          const otMin = Math.ceil((projEndMs - DAY_REG_END) / 60000);
-                          if (projEndMs <= DAY_REG_END) {
-                            chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบในเวลาปกติ (ก่อน 17:30) ไม่ต้องเปิด")} OT` });
-                          } else if (projEndMs <= DAY_OT_END) {
-                            chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
-                          } else {
-                            chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกินกรอบ OT (20:00) ควรวางแผนยกยอด/เพิ่มกำลังผลิต")}` });
-                          }
-                          return;
-                        }
-                        // ── กะดึก ──
-                        if (nowMs < NIGHT_REG_IN && !started) {
-                          // ยังไม่เริ่มกะดึก → โหมดตัดสินใจ: เข้า 22:30 ทันมั้ย หรือต้องเรียกเข้า 20:00 (เปิด OT หัวกะ)
-                          const normalFinish = finishFrom(Math.max(NIGHT_REG_IN, nowMs), workMs);
-                          if (normalFinish <= FRAME_END) {
-                            chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("เข้างานปกติ 22:30 ทัน — คาดเสร็จ")} ~${fmtMs(normalFinish)} (${tr("ก่อน 08:00) ไม่ต้องเปิด")} OT` });
-                          } else {
-                            const otFinish = finishFrom(Math.max(NIGHT_OT_IN, nowMs), workMs);
-                            if (otFinish <= FRAME_END) {
-                              chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
-                            } else {
-                              chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
-                            }
-                          }
-                          return;
-                        }
-                        // กะดึกเริ่มผลิตแล้ว → ใช้คิวจริงเทียบขอบกะ 08:00
-                        const projLabel = `~${fmtMs(projEndMs)}`;
-                        if (projEndMs <= FRAME_END) {
-                          chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบภายในกะ (ก่อน")} 08:00)` });
-                        } else {
-                          chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกิน 08:00 ควรวางแผนยกยอดไปกะถัดไป")}` });
-                        }
-                      });
-                      return chips;
-                    })();
+                    // 📡 รอบส่งลูกค้าหลังวันบนบอร์ด ของไลน์นี้ — ใช้ตอบกะดึกที่ยังไม่เปิดใบเลย
+                    const ediDemand = {};
+                    ediOrders.forEach(o => {
+                      const ln = lineByMat[o.mat_no];
+                      if (ln && (childParentMap[ln] || ln) === lineName && o.due_date > boardDate) ediDemand[o.mat_no] = (ediDemand[o.mat_no] || 0) + Number(o.qty);
+                    });
+                    const plannerChips = plannerChipsOf({
+                      items: productRows.flatMap(row => positionedForCards(row.cards)), ctByMatNo, breaks: allBreaksOnce(lineName),
+                      gridStartMs, gridEndMs, nowMs, isHistorical, isFutureDay, fmtMs, edi: { demandByMat: ediDemand, stockByMat: fgStockByMat },
+                    });
 
                     const plannerStrip = plannerChips.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--border2)', background: 'var(--bg2)' }}>

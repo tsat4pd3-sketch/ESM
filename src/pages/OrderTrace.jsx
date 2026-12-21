@@ -1,3 +1,4 @@
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useState, useEffect, useMemo, useContext, useCallback } from 'react';
 import { MoreMark } from '../components/InfoMore';
 import { orIlike } from '../utils/pgrstFilter';
@@ -1012,7 +1013,6 @@ export default function OrderTrace() {
   const thCoreLast = { ...thCore, boxShadow: 'inset 0 -1px 0 var(--core-head-line)' };
   const tdCore = { padding: '8px 8px', borderBottom: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)' };
   const tdCoreLast = { padding: '8px 8px', borderBottom: '1px solid var(--border)' };
-  const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} ${trI18n("ชม.")} ${Math.round(m % 60)} ${trI18n("นาที")}` : `${Math.round(m)} ${trI18n("นาที")}`;
   const fmtDur = s => s == null ? '—' : s < 60 ? `${Math.round(s)} ${trI18n("วินาที")}` : fmtMin(s / 60);   // วินาที → อ่านง่าย
 
   return (

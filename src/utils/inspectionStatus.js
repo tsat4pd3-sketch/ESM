@@ -28,9 +28,3 @@ export function inspMeta(raw) {
   return INSP_META.pending;
 }
 
-export const isInspNg = (raw) => INSP_NG.has(String(raw || '').trim().toLowerCase());
-/** ตรวจจบจริง (ครบทุกจุด) — ผ่านหรือเจอปัญหาก็นับว่า "ทำแล้ว" */
-export const isInspDone = (raw) => {
-  const s = String(raw || '').trim().toLowerCase();
-  return s === 'pass' || INSP_NG.has(s);
-};

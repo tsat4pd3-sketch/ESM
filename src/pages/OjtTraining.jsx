@@ -1,3 +1,4 @@
+import { urlToDataUrl } from '../lib/printHelpers.js';
 import { useState, useEffect, useContext, useMemo, useRef, forwardRef, useImperativeHandle } from 'react';
 import { orgValues, orgNodeCompare } from '../utils/listOrder';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -66,18 +67,6 @@ const thDate = (d) => {
   return `${dd}/${m}/${y + 543}`;
 };
 
-async function urlToDataUrl(url) {
-  if (!url) return null;
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.readAsDataURL(blob);
-    });
-  } catch { return null; }
-}
 
 /* ── แผ่นเซ็นชื่อ (canvas → PNG blob) — ใช้ร่วมกันทั้งเซ็นทีละคนและโหมดวนเซ็น ──
    🔴 โค้ดวาดเส้นมีชุดเดียวที่นี่ · ห้ามก๊อปไปไว้ในโมดัลใหม่ (ปากกาเพี้ยนทีจะเพี้ยนคนละแบบ) */

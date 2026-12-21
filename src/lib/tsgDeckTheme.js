@@ -21,7 +21,6 @@ export const TSG_FOOT_FONT = "'Arial Rounded MT Bold', 'Arial Rounded', Tahoma, 
 export const SLIDE_W = 1333;
 export const SLIDE_H = 750;
 export const pt = (n) => Math.round(n * 100 / 72 * 10) / 10;   // pt → หน่วยสไลด์
-export const SAFE_BOTTOM = 685;                                   // footer เริ่ม 694.8 — ห้ามมีเนื้อหาเลยเส้นนี้
 
 /* ความกว้างโดยประมาณ (หน่วย em) — สระบน/ล่าง/วรรณยุกต์ไทยไม่กินที่ · ใช้ย่อหัวเรื่องให้จบบรรทัดเดียว (กฎ template) */
 const ZERO_W = /[ัิ-ฺ็-๎]/;

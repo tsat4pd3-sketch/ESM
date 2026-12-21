@@ -38,7 +38,7 @@ import QaCopyPointsModal from '../components/QaCopyPointsModal';
 import { QA_RANK, balloonSort } from '../utils/qaPoints';
 import PageHeader from '../components/PageHeader';
 import useTabParam from '../utils/useTabParam';
-/* 🔬 แท็บ "QC ประจำไลน์" — แยก QA ออกจากผลิต (27/10 · คำสั่ง user · กฎใน src/utils/qaScope.js) */
+/* 🔬 แท็บ "QC ประจำไลน์" — แยก QA ออกจากผลิต (27/10 · คำสั่ง user · กฎใน qa_fme_recipients (RPC ฝั่ง MAIN)) */
 import QaInspectorScopes from '../components/QaInspectorScopes';
 import Page from '../components/Page';
 import SearchInput from '../components/SearchInput';

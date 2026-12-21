@@ -10,23 +10,10 @@
  * ⚠️ ใบนี้คือ "ผังที่ระบบวาดจากข้อมูลในระบบ" **ไม่ใช่ไฟล์ PFC เดิมของ PE**
  *    ต้องมีข้อความกำกับบนใบเสมอ ห้ามถอดออก — ไม่งั้นเอาไปใช้แทนเอกสารควบคุมตัวจริงโดยไม่รู้ตัว
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot, sigAt, pageCss } from '../utils/docForms';
 import tsLogoUrl from '../assets/TS logo.png';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-async function urlToDataUrl(url) {
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 export async function printPfc({ set, procs = [], svgHtml, legendHtml = '', section = null }) {
   const df = await getDocForm('pe_pfc', {

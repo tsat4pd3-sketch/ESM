@@ -527,5 +527,3 @@ const tdBase = {
   whiteSpace: 'nowrap',
 };
 const tdSticky = { ...tdBase, position: 'sticky', left: 0, zIndex: 1, borderRight: '2px solid var(--border2)' };
-
-export { fmtN as monitorFmt };

@@ -22,7 +22,6 @@ export const KIND_META = Object.fromEntries(EQUIPMENT_KINDS.map(k => [k.key, k])
 /** null/ไม่รู้จัก = เครื่องจักร (ค่าเดิมก่อนมีแกนนี้ — backward-compatible) */
 export const kindOf = (v) => (KIND_META[String(v || '').trim()] ? String(v).trim() : 'machine')
 export const kindLabel = (v) => KIND_META[kindOf(v)].label
-export const kindIcon  = (v) => KIND_META[kindOf(v)].icon
 export const isDie = (v) => kindOf(v) === 'die'
 
 /** machines.equipment_kind → jigs.equipment_type ของ "แถวเงา"

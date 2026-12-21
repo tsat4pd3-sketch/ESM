@@ -12,6 +12,7 @@
    · ว่าง = ยังไม่ถึงวัน · **วันหยุดตามปฏิทินบริษัททาพื้นเทา** (ไม่ใช่เสาร์-อาทิตย์ตายตัว · คำสั่ง user 05/11)
      ตัดสินด้วย `isWorkingDayFrom()` (`utils/workingDay.js` กฎวันทำงานชุดเดียวของโปรเจค) · สัญลักษณ์ใช้กฎเดียวกับวันทำงาน
    ใบที่นับ = ทุกสถานะ **ยกเว้น `rejected`** (คำสั่ง user 05/11) */
+import { esc } from './printHelpers.js';
 import { CHECKLIST_ITEMS, CATEGORY_COLOR, matchChecklistItem } from './changePointChecklist.js';
 import { tr } from '../utils/i18n.js';
 
@@ -89,7 +90,6 @@ export function buildChangePointSheet({ month, logs = [], ranOn = () => null, is
   };
 }
 
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtD = (iso) => { const s = String(iso || ''); return s.length >= 10 ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)}` : ''; };
 
 /* 🔴 ใบเป็นกระดาษขาวทั้งในธีมมืด/สว่าง ⇒ td/th ต้องตั้งสีดำเอง — CSS กลางของแอปตั้ง `td{color:var(--text)}`

@@ -11,7 +11,7 @@
    🔴 **ทุกจุดที่ insert/update ตารางนี้ต้องเรียก `invalidateTable('line_delivery_points')` หลังบันทึกสำเร็จ**
       (ไม่งั้นแก้จุดส่งแล้วจอตัวเองยังเห็นของเก่าถึง 4 ชม.)                                        */
 import { supabaseDR } from '../supabaseClient';
-import { cachedMaster, invalidateMaster } from './masterCache';
+import { cachedMaster } from './masterCache';
 
 const KEY = 'line_delivery_points:v1';
 
@@ -29,7 +29,6 @@ export async function loadDeliveryPoints() {
   });
 }
 
-export const invalidateDeliveryPoints = () => invalidateMaster(KEY);
 
 /** จุดส่งของไลน์นี้ — แทน `.contains('line_names', [lineName])` ที่เคยยิงเองทุกรอบ */
 export const deliveryPointsOfLine = (rows, lineName) =>

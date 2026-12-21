@@ -10,7 +10,7 @@ import { fetchAllPages } from '../../utils/fetchByIds';
 
 export const MEMBER_COLS = 'id, cost_center, user_id, role, can_request, can_book, note, created_at, profiles(full_name, section, role)';
 
-export { memberRights, canEditMinMax } from '../../utils/storeUsage';
+export { memberRights } from '../../utils/storeUsage';
 
 export function useMyUid() {
   const [uid, setUid] = useState(null);

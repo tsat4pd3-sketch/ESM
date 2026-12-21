@@ -1,3 +1,4 @@
+import { urlToDataUrl } from '../lib/printHelpers.js';
 import { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import { MoreMark } from '../components/InfoMore';
 import { LPA_LAYERS } from '../utils/prodRoutine';
@@ -99,15 +100,6 @@ const daysInMonth = (mk) => { const [y, m] = mk.split('-').map(Number); return n
 const dateOf = (mk, day) => `${mk}-${pad2(day)}`;
 const dowOf = (dstr) => { const [y, m, d] = dstr.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
 const DOW_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
-
-async function urlToDataUrl(url) {
-  if (!url) return null;
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(blob); });
-  } catch { return null; }
-}
 
 
 /** ภาพรวมคำตอบ+สถานีของใบ LPA เป็นสตริง — เทียบว่า "แก้แล้วยังไม่บันทึก" ไหม (ร่างในเครื่อง) */

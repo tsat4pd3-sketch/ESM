@@ -52,5 +52,5 @@ test('dtPareto: นาทีเต็ม (ไม่หักพัก) · หม
   const pl = dtPareto(rows, line, { lines: ['L1'], dtCat: 'planned' }, now);
   assert.deepEqual(pl.items.map(x => [x.name, x.min]), [['เปลี่ยนแม่พิมพ์', 30]]);
   assert.equal(dtPareto([], line, {}, now).items.length, 0);
-  assert.equal(fmtMin(45), '45 นาที'); assert.equal(fmtMin(90), '1.5 ชม.'); assert.equal(fmtMin(null), '—');
+  assert.equal(fmtMin(45), '45 น.'); assert.equal(fmtMin(90), '1 ชม. 30 น.'); assert.equal(fmtMin(1800), '30 ชม.'); assert.equal(fmtMin(null), '—');
 });

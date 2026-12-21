@@ -5,7 +5,7 @@
  *
  * เดิม "ตรวจให้ไลน์ไหน" ถูกยัดไว้ใน `profiles.sections` (ช่อง**ขอบเขตที่เห็น**) และ
  * `profiles.section` ของ QC 13 คนถูกตั้งเป็น `PD3` (ฝ่ายผลิต) ทั้งที่สังกัดจริงคือ QA
- * ⇒ แยกออกมาเป็นแกนที่ 3 ที่ `qa_inspector_scopes` — กฎอยู่ที่ `src/utils/qaScope.js`
+ * ⇒ แยกออกมาเป็นแกนที่ 3 ที่ `qa_inspector_scopes` — กฎอยู่ที่ `qa_fme_recipients (RPC ฝั่ง MAIN)`
  *
  * 🔴 **อ้างอิงเท่านั้น** — ไม่ย้ายสังกัด · ไม่แตะ cost center · **ไม่นับเป็นกำลังคนของไลน์**
  * 🔴 **ไม่ใช่ด่านสิทธิ์** — role `qa` ถือ `scope:all_units` อยู่แล้ว (ตั้งใจ ตามคำสั่ง user)
@@ -104,7 +104,7 @@ export default function QaInspectorScopes({ canManage = false }) {
         </div>
         {loadFail && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--amber)' }}>⚠️ {loadFail}</div>}
         {!canManage && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>{tr('ดูได้อย่างเดียว — แก้ได้เฉพาะบัญชีที่มีสิทธิ์จัดการ QA')}</div>}
-        {/* 🔴 "ยังไม่ได้ตั้ง" ≠ "ไม่รับผิดชอบอะไรเลย" — ต้องเขียนบนจอ (qaScope.js §UNSET) */}
+        {/* 🔴 "ยังไม่ได้ตั้ง" ≠ "ไม่รับผิดชอบอะไรเลย" — ต้องเขียนบนจอ (qa-inspector-scopes.md) */}
         {unsetCount > 0 && (
           <div style={{ marginTop: 8, fontSize: 12, color: 'var(--amber)' }}>
             ⚠️ {tr("มีคนในส่วน QA อีก")} <b>{unsetCount}</b> {tr("คนที่ยังไม่ได้ตั้งว่ารับตรวจหน่วยไหน")}

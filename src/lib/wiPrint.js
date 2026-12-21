@@ -6,21 +6,14 @@
  * · ช่องเซ็น 3 ช่อง = ผู้จัดทำ + 2 ขั้นของใบงาน e-Workflow `wi_doc` (`wiSignRows`) — ยังเซ็นไม่ครบ = แถบเตือนบนใบ
  * · เนื้อหา (กล่องภาพ + ตาราง) มาจาก `steps` ชุดเดียวกับจอ (`utils/wiDoc.js`)
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot } from '../utils/docForms';
 import tsLogoUrl from '../assets/TS logo.png';
 import { totalMinutes, fmtMin, symText } from '../utils/wiDoc';
 import { dateLocale } from '../utils/i18n';
 
 const DOC_KEY = 'wi_program';
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-async function urlToDataUrl(url) {
-  if (!url) return '';
-  try {
-    const blob = await (await fetch(url)).blob();
-    return await new Promise((resolve) => { const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = () => resolve(''); fr.readAsDataURL(blob); });
-  } catch { return ''; }
-}
 
 /**
  * @param doc     แถว wi_documents (steps ผ่าน normalizeSteps แล้ว)

@@ -1,3 +1,4 @@
+import { findSearchInput, pushValue } from '../utils/pageSearch';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { MoreMark } from './InfoMore';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -98,20 +99,7 @@ function SubLine({ text = '', marginTop = 3 }) {
    · หาช่อง: ช่อง search ตัวแรกที่มองเห็นในหน้า (นอกหัวเพจ · ไม่อยู่ในโมดัล)
    · 🔴 แท็บไม่มีช่องค้นหา = บอกบนจอว่า "แท็บนี้ไม่มีช่องค้นหา" ห้ามเปิดช่องที่พิมพ์แล้วไม่เกิดอะไร (จอโกหก)
    · พิมพ์ผ่าน native setter + event `input` (วิธีมาตรฐานให้ onChange ของ React รับค่า) */
-const SEARCH_SEL = 'input[type="search"]';
-function findTabSearch(root) {
-  const scope = root?.parentElement;
-  if (!scope) return null;
-  /* `data-tool-search` (28/11 · คำสั่ง user "ค้นหาไม่ต้องมีในหน้า ใช้ปุ่ม 🔍") = ช่องที่หน้าซ่อนไว้ ให้ปุ่ม 🔍 เป็นทางพิมพ์ทางเดียว ⇒ นับแม้มองไม่เห็น */
-  /* 09/12: ช่องที่ซ่อนไว้ให้ 🔍 (`data-tool-search`) มาก่อนเสมอ — รวมช่องในแถบกรองของหัวเพจเอง (`filters=`) · ไม่มี = ช่องแรกที่มองเห็นนอกหัวเพจ */
-  const all = [...scope.querySelectorAll(SEARCH_SEL)].filter(el => !el.closest('[role="dialog"], .modal, .modal-overlay'));
-  return all.find(el => el.hasAttribute('data-tool-search')) || all.find(el => !root.contains(el) && el.offsetParent !== null) || null;
-}
-function pushValue(el, v) {
-  const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-  if (set) set.call(el, v); else el.value = v;
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-}
+const findTabSearch = (root) => findSearchInput(root?.parentElement, root);
 /* 10/12 — "หน้านี้มีช่องให้ค้นจริงไหม" (ถามหลัง render + เฝ้าดู DOM เปลี่ยน)
    ช่องอาจมาทีหลัง (โหลดข้อมูลเสร็จ / กางแผง / สลับแท็บ) ⇒ MutationObserver แทนการเช็คครั้งเดียว
    🔴 ไม่มีช่อง = ไม่วาดปุ่ม 🔍 — เดิมวาดเสมอแล้วค่อยบอกว่าไม่มี = ปุ่มหลอก */
