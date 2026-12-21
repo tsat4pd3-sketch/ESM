@@ -14879,3 +14879,17 @@ test('🔴 copy-via-copytext — ห้ามเรียก navigator.clipboard
   assert.deepEqual(bad, [], `\n❌ บน http:// ในวงโรงงาน/จอ TV ไม่มี navigator.clipboard = กดแล้วเงียบ — ใช้ <CopyButton> (src/components/CopyButton.jsx):\n  ${bad.join('\n  ')}\n`);
   assert.deepEqual(called, [], `\n❌ toast เป็น object ไม่ใช่ฟังก์ชัน — เรียก toast(…) = throw หลังเขียนฐานเสร็จ คนไม่เห็นผลเลย (AiAssist 21/12) ใช้ toast.success/error/info:\n  ${called.join('\n  ')}\n`);
 });
+
+/* ═══ 🔢 field-char-count — ช่องที่จำกัดความยาว = <Field> นับให้ · server ที่ตัดข้อความ ต้องมี maxLength บนจอ (2026-12-21 · UI-CONVENTIONS §6.66) ═══ */
+test('🔢 field-char-count — <Field> ต้องนับ + บอกเมื่อวางเกิน · /integrations ต้องจำกัดความยาวเท่าที่ server ตัด', () => {
+  const fd = readFileSync(join(ROOT, 'src/components/Field.jsx'), 'utf8');
+  assert.match(fd, /limitState\(/); assert.match(fd, /pasteLoss\(/); assert.match(fd, /onPaste=\{onPaste\}/);
+  const page = readFileSync(join(ROOT, 'src/pages/Integrations.jsx'), 'utf8');
+  const edge = readFileSync(join(ROOT, 'supabase/functions/integration-admin/index.ts'), 'utf8');
+  const cap = (k) => Number(edge.match(new RegExp(`str\\(body\\.${k}, (\\d+)\\)`))[1]);
+  for (const k of ['name', 'note']) {
+    const tags = page.match(new RegExp(`<input value=\\{(edit\\.)?${k}\\}[^>]*`, 'g')) || [];
+    assert.equal(tags.length, 2, `ต้องเจอช่อง ${k} 2 จุด (เพิ่ม/แก้)`);
+    for (const t of tags) assert.match(t, new RegExp(`maxLength=\\{${cap(k)}\\}`), `\n❌ ช่อง ${k}: server ตัดที่ ${cap(k)} ตัวเงียบๆ จอต้องหยุดที่เลขเดียวกัน\n`);
+  }
+});

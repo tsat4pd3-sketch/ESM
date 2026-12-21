@@ -18,13 +18,18 @@
    ช่องที่ "ไม่ได้วาดอยู่" (ถูกซ่อนตามเงื่อนไข) ไม่บล็อกการบันทึก — คนแก้ไม่ได้ในสิ่งที่มองไม่เห็น
 
    `hint` = คำสั้นๆ ต่อท้ายป้าย · `help` = คำอธิบายยาว อยู่ใต้ช่อง · `span` = กินกี่คอลัมน์ในกริด (true = เต็มแถว)
+   🔢 ช่องข้างในมี `maxLength` ≥ 40 = มีตัวนับให้เองตอนใกล้เต็ม (ท้ายป้าย) · วางเกิน = บอกว่าตัดไปกี่ตัว (§6.66)
    ไม่ใช้ hook ก็ได้: `<Field label error="ข้อความ">` / `warn="ข้อความ"` วาดหน้าตาเดียวกัน
    📄 กฎค่าผิด/ถูก = `src/utils/fieldCheck.js`
    ══════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { checkForm, blockingFields } from '../utils/fieldCheck';
+import { limitState, pasteLoss } from '../utils/charLimit';
+import { tr } from '../utils/i18n';
 import Icon from './Icon';
 
+const TEXTY = ['text', 'textarea', 'search', 'url', 'tel', 'email', 'password'];   // ชนิดที่ maxLength มีผลจริง
+const limited = (el) => !!el && TEXTY.includes(el.type) && el.maxLength > 0 && !el.disabled && !el.readOnly;
 const namesOf = (name) => (Array.isArray(name) ? name : name ? [name] : []);
 
 /* 🔴 กดปุ่มบันทึกครั้งแรกแล้ว "หาย" (เจอจริงตอนทำต้นแบบ 17/12 · จอมือถือ)
@@ -139,18 +144,58 @@ export default function Field({ label, hint, help, required, error, warn, fc, na
     if (el.offsetHeight > parseFloat(getComputedStyle(el).fontSize) * 2.4) setBelow(hintKey);
   }, [hint, hintBelow, hintKey]);
 
+  /* 🔢 ตัวนับ — อ่านจากช่องจริง (หน้าไม่ต้องส่งความยาวมา) · เช็คทั้งตอนวาดและตอนพิมพ์ (ช่องที่เก็บค่าเองไม่ทำให้ Field วาดใหม่) */
+  const [count, setCount] = useState('');        // '' = ไม่โชว์ · 'เหลือ|0/1|ตัดไป|เพดาน' (string กันวาดซ้ำไม่จบ)
+  const cut = useRef(0);
+  const recount = useCallback(() => {
+    const ctl = wrap.current?.querySelectorAll('input, select, textarea') || [];
+    const el = ctl.length === 1 && limited(ctl[0]) ? ctl[0] : null;
+    const s = el && limitState(el.value.length, el.maxLength);
+    if (!s?.full) cut.current = 0;
+    setCount(s ? `${s.left}|${s.full ? 1 : 0}|${cut.current}|${el.maxLength}` : '');
+  }, []);
+  useEffect(recount);
+  const onPaste = (e) => {
+    const el = e.target;
+    if (!limited(el)) return;
+    const raw = e.clipboardData?.getData('text') || '';
+    const pasted = (el.type === 'textarea' ? raw.replace(/\r\n/g, '\n') : raw.replace(/[\r\n]/g, '')).length;
+    cut.current = pasteLoss({ len: el.value.length, selected: (el.selectionEnd || 0) - (el.selectionStart || 0), pasted, max: el.maxLength });
+  };
+  const onInput = (e) => {
+    if (e.nativeEvent?.inputType !== 'insertFromPaste') cut.current = 0;
+    recount();
+  };
+  const [left, full, lost, max] = count.split('|').map(Number);
+  const countText = !count ? '' : lost ? `${tr('วางเกิน — ตัดไป')} ${lost} ${tr('ตัวอักษร')}`
+    : full ? `${tr('เต็มแล้ว')} ${max}/${max}` : `${tr('เหลือ')} ${left}`;
+  // ท้ายป้ายไม่พอ (ป้ายขึ้น 2 บรรทัด = ช่องกระโดดลง) ⇒ ย้ายลงใต้ช่อง
+  const countKey = `${hintKey}|${countText}`;
+  const [countLow, setCountLow] = useState(null);
+  const countBelow = !!count && (label == null || countLow === countKey);
+  useLayoutEffect(() => {
+    const el = lab.current;
+    if (!count || countBelow || !el) return;
+    if (el.offsetHeight > parseFloat(getComputedStyle(el).fontSize) * 2.4) setCountLow(countKey);
+  }, [count, countBelow, countKey]);
+  const countEl = count ? <span className={`field-count${full ? ' full' : ''}`} aria-hidden="true">{countText}</span> : null;
+
   const cls = 'field' + (msg ? (invalid ? ' field-invalid' : ' field-warn') : '');
   return (
     <div ref={wrap} className={cls} style={span ? { gridColumn: span === true ? '1 / -1' : `span ${span}`, ...style } : style}
       data-fc={fc?.formId} data-field={fc && name ? namesOf(name).join(' ') : undefined}
+      onPaste={onPaste} onInput={onInput}
       onBlur={fc && name ? fc.blur(name) : undefined}>
       {label != null && (
         <label ref={lab} className="field-label" style={labelStyle}>
+          {!countBelow && countEl}
           {label}{req && <span className="field-req" aria-hidden="true">*</span>}
           {hint && !hintBelow && <span className="field-hint"> · {hint}</span>}
         </label>
       )}
       {children}
+      {countBelow && <div className="field-help" style={{ textAlign: 'right' }}>{countEl}</div>}
+      {!!full && <span className="copy-say" role="status">{countText}</span>}
       {hintBelow && <div className="field-help">{hint}</div>}
       {help && <div className="field-help">{help}</div>}
       {msg && (

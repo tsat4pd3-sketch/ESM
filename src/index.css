@@ -430,6 +430,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .field { min-width: 0; }
 .field-label { display: block; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
 .field-req { color: var(--red); font-weight: 800; margin-left: 2px; }
+/* 🔢 ตัวนับตัวอักษร (UI §6.66) — ลอยขวาในบรรทัดป้าย ⇒ โผล่แล้วช่องไม่ขยับ */
+.field-count { float: right; margin-left: 8px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.field-count.full { color: var(--amber); }
 .field-hint { font-weight: 400; opacity: 0.75; }
 .field-help { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
 .field-invalid :is(input, select, textarea) { border-color: var(--red) !important; }

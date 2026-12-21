@@ -22016,6 +22016,8 @@ const EN = {
   'คัดลอกข้อมูลตารางแล้ว — วางในแชท/ใบแจ้งได้เลย': 'Table data copied — paste it in a chat or report',
   'คัดลอกแล้ว — วางใน src/i18n/en.js หลังตรวจ': 'Copied — paste into src/i18n/en.js after review',
   'คัดลอกไม่ได้ — เลือกข้อความในกล่องด้านล่างแล้วคัดลอกเอง': 'Cannot copy — select the text in the box below and copy it manually',
+  'วางเกิน — ตัดไป': 'Pasted too much — cut',
+  'เต็มแล้ว': 'Full',
 };
 
 export default EN;
