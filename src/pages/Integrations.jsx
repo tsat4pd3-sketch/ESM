@@ -33,6 +33,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import CopyButton from '../components/CopyButton';
 const COLS = 'id, code, name, note, kinds, key_hint, legacy_secret, is_paused, last_seen_at, last_ok_at, last_error, last_result, updated_at, updated_by';
 const INGEST_URL = `${DR_BASE_URL}/functions/v1/ingest-energy`;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)' };
@@ -258,10 +259,6 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   };
-  const copyFlow = async () => {
-    try { await navigator.clipboard.writeText(JSON.stringify(flow.nodes)); toast.success(tr("คัดลอก flow แล้ว — Node-RED › Import › วาง")); }
-    catch { toast.error(tr("คัดลอกไม่ได้ (เบราว์เซอร์ไม่อนุญาต) — ใช้ปุ่มดาวน์โหลดแทน")); }
-  };
 
   const usesLegacy = src.legacy_secret && !src.key_hint;
   const noAuth = !src.legacy_secret && !src.key_hint;     // ไม่มีรหัสเลย = ingest ตอบ 401 ทุกครั้ง ต้องบอกบนจอ
@@ -302,7 +299,9 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
 
       <div style={{ ...card, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <button type="button" className="pg-btn primary" onClick={download} disabled={!flow.nodes.length}>{tr('⬇ ดาวน์โหลด flow')}</button>
-        <button type="button" className="pg-btn" onClick={copyFlow} disabled={!flow.nodes.length}>{<><Icon glyph="📋" size="1em" /> {tr('คัดลอก flow')}</>}</button>
+        <CopyButton text={() => JSON.stringify(flow.nodes)} disabled={!flow.nodes.length}
+          okMsg={tr("คัดลอก flow แล้ว — Node-RED › Import › วาง")}
+          failMsg={tr("คัดลอกไม่ได้ (เบราว์เซอร์ไม่อนุญาต) — ใช้ปุ่มดาวน์โหลดแทน")}><Icon glyph="📋" size="1em" /> {tr('คัดลอก flow')}</CopyButton>
         {canManage && <>
           <BusyButton type="button" disabled={!!busy}
             onClick={() => act('rotate', 'ออกรหัสใหม่', src.key_hint
@@ -632,15 +631,11 @@ function CreateModal({ kinds: kindDefs, onClose, onCreated }) {
 
 /* ── รหัสลับ (แสดงครั้งเดียว · ปิดได้จากปุ่มเท่านั้น กันเผลอแตะแล้วรหัสหาย) ── */
 function KeyModal({ info, onClose }) {
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(info.key); toast.success(tr("คัดลอกรหัสแล้ว")); }
-    catch { toast.error(tr("คัดลอกไม่ได้ — เลือกข้อความแล้วคัดลอกเอง")); }
-  };
   return (
     /* ไม่ปิดจาก backdrop / Esc / ✕ — รหัสแสดงครั้งเดียว ปิดได้จากปุ่มเท่านั้น */
     <Modal title={<>{<><Icon glyph="🔑" size="1em" /> {tr('รหัสลับของต้นทาง')}</>} {info.code}</>} width={560} hideClose onClose={onClose}
       footer={<>
-          <button type="button" className="pg-btn" onClick={copy}>{<><Icon glyph="📋" size="1em" /> {tr('คัดลอกรหัส')}</>}</button>
+          <CopyButton text={info.key}><Icon glyph="📋" size="1em" /> {tr('คัดลอกรหัส')}</CopyButton>
           <button type="button" className="pg-btn primary" onClick={onClose}>{tr('จดไว้แล้ว ปิด')}</button>
       </>}>
       <div style={{ display: 'grid', gap: 10 }}>

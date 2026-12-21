@@ -19,6 +19,7 @@ import { loadAliases, saveAliases, removeAlias } from '../lib/labelAlias';
 import { aiAssist } from '../lib/aiAssist';
 import { useCanAi } from '../components/AiDraftButton';
 import BusyButton from '../components/BusyButton';
+import CopyButton from '../components/CopyButton';
 import { fmtDateTime } from '../utils/dateFormat';
 
 /* ── 🤖 ผู้ช่วย AI (admin · 2026-12-15 · คำสั่ง user "1+2+3+6 ลุยเลย") ──
@@ -77,19 +78,19 @@ function TranslatePanel() {
     if (out.n) {
       const ok = new Set(out.saved);
       setRes(prev => prev.map(r => (ok.has(r.th) ? { ...r, saved: true } : r)));
-      toast(`${tr('บันทึกคำแปลแล้ว')} ${out.n} ${tr('คำ — เครื่องนี้ใช้ได้ทันที · เครื่องอื่นที่เปิดโหมด EN เห็นตอนเปิดแอปครั้งถัดไป')}`, 'success');
+      toast.success(`${tr('บันทึกคำแปลแล้ว')} ${out.n} ${tr('คำ — เครื่องนี้ใช้ได้ทันที · เครื่องอื่นที่เปิดโหมด EN เห็นตอนเปิดแอปครั้งถัดไป')}`);
     }
-    if (out.error) toast(`${tr('บันทึกคำแปล')}: ${out.error}`, 'error');
+    if (out.error) toast.error(`${tr('บันทึกคำแปล')}: ${out.error}`);
   };
-  const copy = async (text) => {
-    try { await navigator.clipboard.writeText(text); toast(tr('คัดลอกแล้ว — วางใน src/i18n/en.js หลังตรวจ'), 'success'); }
-    catch { toast(tr('คัดลอกไม่ได้ — เลือกข้อความในกล่องด้านล่างแล้วคัดลอกเอง'), 'error'); }
+  const copyMsg = {
+    okMsg: tr('คัดลอกแล้ว — วางใน src/i18n/en.js หลังตรวจ'),
+    failMsg: tr('คัดลอกไม่ได้ — เลือกข้อความในกล่องด้านล่างแล้วคัดลอกเอง'),
   };
-  const copyAllSaved = async () => {
+  const allSavedText = async () => {
     const r = await listEnOverrides();
-    if (r.error) { toast(`${tr('อ่านคำแปลเสริมไม่ได้')}: ${r.error}`, 'error'); return; }
-    if (!r.rows.length) { toast(tr('ยังไม่มีคำแปลเสริมในฐาน'), 'info'); return; }
-    await copy(enLines(r.rows));
+    if (r.error) { toast.error(`${tr('อ่านคำแปลเสริมไม่ได้')}: ${r.error}`); return null; }
+    if (!r.rows.length) { toast.info(tr('ยังไม่มีคำแปลเสริมในฐาน')); return null; }
+    return enLines(r.rows);
   };
 
   return (
@@ -104,7 +105,7 @@ function TranslatePanel() {
         <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--muted)' }}>
           {tr('คำแปลเสริมที่ใช้อยู่ในเครื่องนี้')}: {enOverlaySize()}
         </span>
-        <button type="button" className="pg-btn" style={smallBtn} onClick={copyAllSaved}>{tr('คัดลอกคำแปลเสริมทั้งหมดเป็นโค้ด en.js')}</button>
+        <CopyButton style={smallBtn} text={allSavedText} {...copyMsg}>{tr('คัดลอกคำแปลเสริมทั้งหมดเป็นโค้ด en.js')}</CopyButton>
         <InfoMore label={tr('คำแปลเสริมคืออะไร')}>
           {tr('คำที่บันทึกจากหน้านี้เก็บในฐาน (MAIN · i18n_overrides) แล้วใช้ต่อจากพจนานุกรมในโค้ด — ไม่ต้อง deploy · คำที่มีในโค้ดแล้ว ในโค้ดชนะเสมอ')}
           <br />{tr('นักพัฒนาย้ายลงไฟล์ en.js ถาวรได้ด้วยปุ่มคัดลอกนี้ แล้วลบแถวที่ย้ายแล้วออกจากตาราง')}
@@ -126,7 +127,7 @@ function TranslatePanel() {
             <BusyButton size="sm" onClick={save} disabled={!unsaved.length} busyLabel={tr('กำลังบันทึก…')}>
               {`${tr('บันทึก ใช้งานเลย')} ${unsaved.length} ${tr('คำ')}`}
             </BusyButton>
-            <button type="button" className="pg-btn" style={smallBtn} onClick={() => copy(enLines(res))}>{tr('คัดลอกเป็นโค้ด en.js')}</button>
+            <CopyButton style={smallBtn} text={() => enLines(res)} {...copyMsg}>{tr('คัดลอกเป็นโค้ด en.js')}</CopyButton>
           </span>
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
@@ -166,9 +167,9 @@ function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged, alias = nu
       + tr('ใบแจ้งซ่อมและช่องเลือกตอนแจ้งซ่อมยังใช้ชื่อเดิม ไม่มีอะไรถูกเปลี่ยนชื่อ · ยกเลิกได้จากรายการนับรวมท้ายแท็บ'))) return;
     const out = await saveAliases(regKey, plan, actor);
     if (out.ok) {
-      toast(`${tr('นับรวมในกราฟแล้ว')} ${out.added} ${tr('ป้าย')}`, 'success');
+      toast.success(`${tr('นับรวมในกราฟแล้ว')} ${out.added} ${tr('ป้าย')}`);
       setDoneMsg(`✓ ${tr('นับรวมกับ')} "${plan.main}" ${tr('ในกราฟแล้ว')} (${out.added} ${tr('ป้าย')})`);
-    } else toast(`${tr('บันทึกการนับรวมไม่ครบ')}: ${out.error || ''}`, 'error');
+    } else toast.error(`${tr('บันทึกการนับรวมไม่ครบ')}: ${out.error || ''}`);
     onMerged();
   };
 
@@ -176,14 +177,14 @@ function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged, alias = nu
     setBlocks([]);
     if (alias) return runAlias();
     const data = await loadMergeData(regKey, [keep, ...merged]);
-    if (data.error) { toast(`${tr('อ่านข้อมูลก่อนรวมไม่ได้ — ยังไม่ได้แก้อะไร')}: ${data.error}`, 'error'); return; }
+    if (data.error) { toast.error(`${tr('อ่านข้อมูลก่อนรวมไม่ได้ — ยังไม่ได้แก้อะไร')}: ${data.error}`); return; }
     const plan = planMerge(regKey, keep, merged, data, canTeam);
     if (plan.blocks.length) { setBlocks(plan.blocks); return; }
     if (!await askConfirm(mergeConfirmText(tr(REG_LABEL[regKey]), keep, merged, plan, { teamName: deptNameOf }))) return;
     const out = await runMerge(regKey, keep, merged, plan, actor);
     const msg = `${tr('ทะเบียน')} ${out.done?.reg || 0} · ${tr('ใบซ่อม')} ${out.done?.orders || 0}${out.done?.maps ? ` · ${tr('สัญญาณเครื่อง')} ${out.done.maps}` : ''}`;
-    if (out.ok) { toast(`${tr('รวมป้ายแล้ว')} — ${msg}`, 'success'); setDoneMsg(`✓ ${tr('รวมเป็น')} "${keep}" ${tr('แล้ว')} (${msg})`); }
-    else toast(`${tr('รวมป้ายไม่ครบ')}: ${out.error || ''} (${msg})`, 'error');
+    if (out.ok) { toast.success(`${tr('รวมป้ายแล้ว')} — ${msg}`); setDoneMsg(`✓ ${tr('รวมเป็น')} "${keep}" ${tr('แล้ว')} (${msg})`); }
+    else toast.error(`${tr('รวมป้ายไม่ครบ')}: ${out.error || ''} (${msg})`);
     onMerged();
   };
 
@@ -244,8 +245,8 @@ function AliasList({ alias, actor, onChanged }) {
   const drop = async (r) => {
     if (!await askConfirm(`${tr('ยกเลิกการนับรวม')} "${r.alias}" → "${r.main}"\n\n${tr('กราฟ/สรุปจะกลับไปนับแยกเหมือนเดิม ใบแจ้งซ่อมไม่ถูกแตะ')}`)) return;
     const out = await removeAlias(r.id, actor);
-    if (out.ok) toast(tr('ยกเลิกการนับรวมแล้ว'), 'success');
-    else toast(`${tr('ยกเลิกไม่สำเร็จ')}: ${out.error}`, 'error');
+    if (out.ok) toast.success(tr('ยกเลิกการนับรวมแล้ว'));
+    else toast.error(`${tr('ยกเลิกไม่สำเร็จ')}: ${out.error}`);
     onChanged();
   };
   return (
@@ -277,8 +278,8 @@ function MergeHistory({ version, actor, onUndone }) {
     if (!await askConfirm(`${tr('ย้อนการรวมป้าย')} "${r.keep_label}" ← ${(r.merged_labels || []).join(', ')}\n\n`
       + tr('ทะเบียน/ใบซ่อม/สัญญาณเครื่องที่ถูกแก้ตอนรวม จะกลับเป็นค่าเดิม (แถวที่ถูกแก้ต่อหลังจากนั้นไม่โดนทับ)'))) return;
     const out = await undoMerge(r.id, actor);
-    if (out.ok) toast(`${tr('ย้อนแล้ว')} — ${tr('ทะเบียน')} ${out.done.reg} · ${tr('ใบซ่อม')} ${out.done.orders}`, 'success');
-    else toast(`${tr('ย้อนไม่สำเร็จ')}: ${out.error}`, 'error');
+    if (out.ok) toast.success(`${tr('ย้อนแล้ว')} — ${tr('ทะเบียน')} ${out.done.reg} · ${tr('ใบซ่อม')} ${out.done.orders}`);
+    else toast.error(`${tr('ย้อนไม่สำเร็จ')}: ${out.error}`);
     onUndone();
   };
   if (err) return <div style={{ fontSize: 12, color: 'var(--red)' }}>⚠ {tr('อ่านประวัติการรวมไม่ได้')}: {err}</div>;

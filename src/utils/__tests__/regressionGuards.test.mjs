@@ -7840,7 +7840,7 @@ test('🧯 RootErrorBoundary ต้องเก็บ stack + มีปุ่ม
   const bad = [];
   if (!/componentStack/.test(src)) bad.push('ไม่ได้เก็บ componentStack จาก componentDidCatch');
   if (!/error\?\.stack|error\.stack/.test(src)) bad.push('ไม่ได้เก็บ error.stack');
-  if (!/clipboard\.writeText/.test(src)) bad.push('ไม่มีปุ่มคัดลอกรายละเอียด');
+  if (!/<CopyButton [^>]*text=\{\(\) => this\.details\(\)\}/.test(src)) bad.push('ไม่มีปุ่มคัดลอกรายละเอียด');
   if (!/location\.pathname/.test(src)) bad.push('รายละเอียดไม่ได้บอกว่าพังที่หน้าไหน');
   assert.deepEqual(bad, [], '\n\n❌ src/main.jsx: ' + bad.join(' · ') + '\n'
     + '   ทำไม: error ที่เกิดเฉพาะเครื่องหน้างาน (ข้อมูลจริง/role จริง) จำลองซ้ำไม่ได้\n'
@@ -14864,4 +14864,18 @@ test('🔴 count-badge-shared — ห้ามวาดป้าย 99+ เอ�
   assert.deepEqual(wrapped, [], `\n❌ ครอบเงื่อนไขทำให้ป้ายถูกถอดตอน 0 ⇒ งานแรกที่เข้ามาไม่เด้ง (ตัวมันไม่วาดเมื่อ 0 อยู่แล้ว):\n  ${wrapped.join('\n  ')}\n`);
   const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
   assert.doesNotMatch(css, /animation: (badgeBump|badgeWave|bellRing)[^;]*infinite/, '\n❌ ป้ายเด้งครั้งเดียว ห้ามวน — กระพริบวนเป็นของ Andon แดงเท่านั้น\n');
+});
+
+/* ═══ 🔴 copy-via-copytext — คัดลอกผ่าน copyText()/<CopyButton> เท่านั้น (2026-12-21 · UI-CONVENTIONS §6.65) ═══ */
+test('🔴 copy-via-copytext — ห้ามเรียก navigator.clipboard / execCommand(copy) ตรงในหน้า', () => {
+  const bad = []; const called = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel === 'src/utils/copyText.js' || rel.includes('__tests__')) continue;
+    const src = readFileSync(file, 'utf8');
+    if (/navigator\??\.clipboard\??\.write|execCommand\??\.?\(\s*['"]copy/.test(src)) bad.push(rel);
+    if (/import \{[^}]*\btoast\b[^}]*\} from/.test(src) && /(?<![\w.])toast\(/.test(src)) called.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ บน http:// ในวงโรงงาน/จอ TV ไม่มี navigator.clipboard = กดแล้วเงียบ — ใช้ <CopyButton> (src/components/CopyButton.jsx):\n  ${bad.join('\n  ')}\n`);
+  assert.deepEqual(called, [], `\n❌ toast เป็น object ไม่ใช่ฟังก์ชัน — เรียก toast(…) = throw หลังเขียนฐานเสร็จ คนไม่เห็นผลเลย (AiAssist 21/12) ใช้ toast.success/error/info:\n  ${called.join('\n  ')}\n`);
 });

@@ -1383,6 +1383,11 @@ body.esm-tv-shell .tv-hide { display: none !important; }
 .icon-btn.busy-btn[aria-busy="true"] .busy-spin { margin-right: 0; }
 .icon-btn.busy-btn[aria-busy="true"] > span:not(.busy-spin) { display: none; }
 @media (prefers-reduced-motion: reduce) { .busy-spin { animation-duration: 2s; } }
+/* 📋 ปุ่มคัดลอก (<CopyButton> · UI §6.65) — 3 ป้ายซ้อนช่องเดียวกัน ⇒ ปุ่มกว้างเท่าป้ายยาวสุดเสมอ เปลี่ยนป้ายแล้วปุ่มข้างๆ ไม่ขยับ */
+.copy-faces { display: inline-grid; justify-items: center; align-items: center; }
+.copy-faces > span { grid-area: 1 / 1; visibility: hidden; }
+.copy-faces > span.on { visibility: visible; }
+.copy-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* 🔴 ป้ายตัวเลขมุมปุ่ม (<CountBadge> · UI §6.64) — เด้ง 1 ครั้งตอนเลขเพิ่ม ห้ามวนซ้ำ (กระพริบวน = ของ Andon แดงเท่านั้น) */
 .count-badge { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
   min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--red-solid); color: #fff;

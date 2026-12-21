@@ -18,6 +18,7 @@ import { UserContext } from '../App';
 import USAGE from 'virtual:schema-usage';
 import { tr, dateLocale } from '../utils/i18n';
 import TabBar from '../components/TabBar';
+import CopyButton from '../components/CopyButton';
 import Icon from '../components/Icon';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 
 /* ══ 🗄️ โครงสร้างฐานข้อมูล (Data Map) — /schema ═══════════════════════════════════════
@@ -233,16 +234,6 @@ export default function SchemaMap() {
   const selUrl = sel && typeof window !== 'undefined'
     ? `${window.location.origin}/schema?t=${sel.proj}.${sel.table}` : '';
 
-  const copy = async (text, okMsg) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(okMsg || tr("คัดลอกแล้ว"));
-    } catch {
-      // จอ TV / เบราว์เซอร์เก่าไม่มี clipboard API — ห้ามเงียบ บอกทางออกแทน
-      toast.error(tr("เบราว์เซอร์นี้คัดลอกอัตโนมัติไม่ได้ — ลากคลุมข้อความในกล่องแล้วกด Ctrl+C"));
-    }
-  };
-
   return (
     <Page>
       <PageHeader
@@ -361,7 +352,7 @@ export default function SchemaMap() {
                   size={(over[sel.proj]?.tables || []).find(r => r.t === sel.table)?.bytes}
                   pages={selPages} url={selUrl} userName={fullName}
                   onBack={() => setParams({ t: null })}
-                  onPick={pick} onCopy={copy} catalog={catalog}
+                  onPick={pick} catalog={catalog}
                   onGoPage={(p) => { setTab('pages'); setPq(p); }}
                 />
               )}
@@ -371,7 +362,7 @@ export default function SchemaMap() {
       )}
 
       {tab === 'audit' && (
-        <AuditTab audits={audits} isMobile={isMobile} loading={loading} onPick={pick} onCopy={copy} />
+        <AuditTab audits={audits} isMobile={isMobile} loading={loading} onPick={pick} />
       )}
 
       {tab === 'pages' && (
@@ -385,7 +376,7 @@ export default function SchemaMap() {
 }
 
 /* ══ รายละเอียดตารางเดียว ═══════════════════════════════════════════════════════════ */
-function TableDetail({ sel, detail, err, isMobile, pages, url, userName, size, onBack, onPick, onCopy, catalog, onGoPage }) {
+function TableDetail({ sel, detail, err, isMobile, pages, url, userName, size, onBack, onPick, catalog, onGoPage }) {
   const P = PROJ[sel.proj];
   const d = detail || {};
   const pkSet = new Set(d.pk || []);
@@ -411,8 +402,9 @@ function TableDetail({ sel, detail, err, isMobile, pages, url, userName, size, o
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button onClick={() => onCopy(summary(), 'คัดลอกข้อมูลตารางแล้ว — วางในแชท/ใบแจ้งได้เลย')} style={btn()}>{tr('คัดลอกข้อมูลตาราง')}</button>
-            <button onClick={() => onCopy(url, 'คัดลอกลิงก์แล้ว')} style={btn()}>{tr('คัดลอกลิงก์')}</button>
+            <CopyButton bare text={summary} style={btn()} failMsg={copyFail()}
+              okMsg={tr('คัดลอกข้อมูลตารางแล้ว — วางในแชท/ใบแจ้งได้เลย')}>{tr('คัดลอกข้อมูลตาราง')}</CopyButton>
+            <CopyButton bare text={url} style={btn()} failMsg={copyFail()}>{tr('คัดลอกลิงก์')}</CopyButton>
             <button onClick={() => openFeedback(bugReportText({
               table: sel.table, projectLabel: `${tr(P.label)} (${P.screen})`, projectId: P.id,
               detail: d, pages, url,
@@ -669,7 +661,7 @@ const LV = {
   ok:   { icon: '✅', color: 'var(--green)', label: 'ผ่าน' },
 };
 
-function AuditTab({ audits, isMobile, loading, onPick, onCopy }) {
+function AuditTab({ audits, isMobile, loading, onPick }) {
   const [open, setOpen] = useState({});
 
   return (
@@ -699,9 +691,9 @@ function AuditTab({ audits, isMobile, loading, onPick, onCopy }) {
               <div style={{ minWidth: 0, fontSize: 14, fontWeight: 800, color: P.color }}>
                 {tr(P.label)} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted)' }}>· {result.total} {tr('ตาราง/วิว')}</span>
               </div>
-              <button onClick={() => onCopy(auditText(result, `${tr(P.label)} (${P.screen})`), 'คัดลอกผลตรวจแล้ว')} style={btn()}>
+              <CopyButton bare text={() => auditText(result, `${tr(P.label)} (${P.screen})`)} style={btn()} failMsg={copyFail()}>
                 {tr('คัดลอกผลตรวจ')}
-              </button>
+              </CopyButton>
             </div>
 
             {result.checks.map(c => {
@@ -755,6 +747,7 @@ const pageLabel = (path) => {
 const card = () => ({ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 12 });
 const sub = () => ({ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px' });
 const subTitle = () => ({ fontSize: 12.5, fontWeight: 700, marginBottom: 5 });
+const copyFail = () => tr("เบราว์เซอร์นี้คัดลอกอัตโนมัติไม่ได้ — ลากคลุมข้อความในกล่องแล้วกด Ctrl+C");
 const btn = () => ({ fontSize: 12.5, fontWeight: 700, padding: '6px 11px', borderRadius: 8, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border2)' });
 const chip = (on) => ({ fontSize: 11.5, fontWeight: 700, padding: '4px 9px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', background: on ? 'var(--accent)' : 'var(--bg3)', color: on ? 'var(--accent-ink)' : 'var(--text)', border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}` });
 const tag = (color) => ({ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: 'var(--bg3)', color: color || 'var(--text2)', border: `1px solid ${color || 'var(--border2)'}` });

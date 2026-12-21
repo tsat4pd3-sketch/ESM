@@ -22010,6 +22010,12 @@ const EN = {
   'ห้ามติดลบ': 'Cannot be negative',
   'ต้องไม่น้อยกว่า': 'Must be at least',
   'ต้องไม่เกิน': 'Must be at most',
+  'คัดลอกไม่ได้': 'Cannot copy',
+  'ไม่มีข้อความให้คัดลอก': 'Nothing to copy',
+  'ลากคลุมข้อความแทน': 'Select the text instead',
+  'คัดลอกข้อมูลตารางแล้ว — วางในแชท/ใบแจ้งได้เลย': 'Table data copied — paste it in a chat or report',
+  'คัดลอกแล้ว — วางใน src/i18n/en.js หลังตรวจ': 'Copied — paste into src/i18n/en.js after review',
+  'คัดลอกไม่ได้ — เลือกข้อความในกล่องด้านล่างแล้วคัดลอกเอง': 'Cannot copy — select the text in the box below and copy it manually',
 };
 
 export default EN;
