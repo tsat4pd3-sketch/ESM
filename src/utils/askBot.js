@@ -96,8 +96,9 @@ export function periodFromText(text, today) {
   const y0 = +today.slice(0, 4), m0 = +today.slice(5, 7);
   if (/วันนี้|today/.test(t)) return { from: today, to: today, label: `วันนี้ (${today})`, explicit: true };
   if (/เมื่อวาน|yesterday/.test(t)) { const d = addDay(today, -1); return { from: d, to: d, label: `เมื่อวาน (${d})`, explicit: true }; }
-  if (/(สัปดาห์|อาทิตย์)นี้|this ?week/.test(t)) return { from: weekMonday(today), to: today, label: `สัปดาห์นี้ (${weekMonday(today)} – ${today})`, explicit: true };
-  if (/(สัปดาห์|อาทิตย์)(ที่แล้ว|ก่อน)|last ?week/.test(t)) {
+  if (/(สัปดา(?:ห์)?|อาทิตย์)นี้|this ?week/.test(t)) return { from: weekMonday(today), to: today, label: `สัปดาห์นี้ (${weekMonday(today)} – ${today})`, explicit: true };
+  /* "สัปดา" = สัปดาห์พิมพ์ตก ห์ (คำถามจริง b79c1eeb · 21/12) */
+  if (/(สัปดา(?:ห์)?|อาทิตย์)(ที่แล้ว|ก่อน)|last ?week/.test(t)) {
     const mon = addDay(weekMonday(today), -7);
     return { from: mon, to: addDay(mon, 6), label: `สัปดาห์ที่แล้ว (${mon} – ${addDay(mon, 6)})`, explicit: true };
   }
@@ -201,7 +202,7 @@ function stripPeriodWords(t) {
     .replace(/(^|\D)\d{4}-\d{2}-\d{2}(?!\d)/g, '$1 ')
     .replace(DAY_MONTH_WORD, ' ')
     .replace(/เดือน\s*\d{1,2}(\s*[/-]\s*\d{4})?/g, ' ')
-    .replace(/วันนี้|เมื่อวาน|(สัปดาห์|อาทิตย์)(นี้|ที่แล้ว|ก่อน)|เดือน(นี้|ที่แล้ว|ก่อน)/g, ' ')
+    .replace(/วันนี้|เมื่อวาน|(สัปดา(?:ห์)?|อาทิตย์)(นี้|ที่แล้ว|ก่อน)|เดือน(นี้|ที่แล้ว|ก่อน)/g, ' ')
     .replace(SHIFT_WORDS, ' ');
   for (const names of TH_MONTHS) for (const w of names) s = s.split(w).join(' ');
   return s.replace(/(^|\s)(25|20)\d{2}(?=\s|$)/g, ' ');

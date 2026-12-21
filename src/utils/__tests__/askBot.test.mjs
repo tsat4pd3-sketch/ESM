@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseQuestion, periodFromText, defaultPeriod, matchSubject, oeeSummary, downtimeTop, productionTotals,
-  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary, prodNoFromText, claimsForPart, claimLotMatch, lotRefParse } from '../askBot.js';
+  rankLinesByOee, openDowntimeList, moOpenSummary, fourMPendingSummary, defectTop, attendanceSummary, makeShiftOf, applyHelpers, scrapReportSummary, prodNoFromText, claimsForPart, claimLotMatch, lotRefParse, periodOnlyHints } from '../askBot.js';
 import { dtOpenKind } from '../downtimeRules.js';
 
 /* 💬 แชทถามข้อมูล ขั้นที่ 1 (19/11) — ล็อกตัวอ่านคำถาม + สูตรรวมผล
@@ -665,4 +665,13 @@ test('🎯 lot_ref: แกะวัน+เลขใบได้ · เลขเ�
   assert.equal(b.rank, 3); assert.match(b.tag, /2026-11-20/);
   // ไม่มีอะไรเลย
   assert.deepEqual(claimLotMatch(C('ล็อตเช้า'), ctx), { rank: 4, tag: null });
+});
+
+test('⌨️ "สัปดา" (ตก ห์) = สัปดาห์ — คิวคำถามจริง b79c1eeb', () => {
+  const p = periodFromText('สัปดาที่แล้ว', '2026-12-21');
+  assert.equal(p.from, '2026-12-14'); assert.equal(p.to, '2026-12-20');
+  assert.equal(periodFromText('สัปดานี้', '2026-12-21').from, '2026-12-21');
+  assert.equal(parseQuestion('สัปดาที่แล้ว', '2026-12-21').subject, '');     // ไม่ถูกอ่านเป็นชื่อไลน์
+  assert.ok(periodOnlyHints('สัปดาที่แล้ว', '2026-12-21').length > 0);         // ถามกลับว่าเรื่องไหน
+  assert.equal(periodFromText('สัปดาห์ที่แล้ว', '2026-12-21').from, '2026-12-14');   // ของเดิมไม่เปลี่ยน
 });
