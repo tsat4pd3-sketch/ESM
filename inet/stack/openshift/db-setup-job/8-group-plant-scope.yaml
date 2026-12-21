@@ -4,8 +4,9 @@
 # ลำดับ: ① build esm-web แบบ group ② Job 4 (ปิด DR anon) ③ Job นี้ ④ เปิด env hook ใน esm-auth + GRP_MODE ใน esm-functions
 #        (บรรทัด comment ใน esm-stack.yaml) ⑤ ทุกคน login ใหม่
 # วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin (ผู้ใช้ที่เป็นเจ้าของฟังก์ชัน/superuser) · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
-# ACTION: apply   (Main: a→b→c→09a→10a→10b→10c→10d→10e→10f→10g→11a→12a→12b→13a→14a→15a→16a→17a→18a→19a · DR: a→c→09a→10a→10c→10d→10e→10g→12a→14a→18a · รันซ้ำได้)
-#         rollback (10f ไม่มีไฟล์ย้อนโดยตั้งใจ = token Telegram ไม่คืน · 19(Main) → 18 ทั้ง 2 ฐาน → 17(Main) → 16(Main) → 15(Main) → 14 ทั้ง 2 ฐาน → 13(Main) → 12 ทั้ง 2 ฐาน → ต่อฐาน: 11(Main) → 10e → 10g → 10d → 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
+# 21/12 เพิ่ม 20a (super ทุกโรงงาน + ผู้บริหารดูภาพรวม) · 21a (ผัง SPG/18 โรงงาน) · 22a (Cost Center 707) จาก PR 51 · ไม่ล้างข้อมูล TSAT4
+# ACTION: apply   (Main: a→b→c→09a→10a→10b→10c→10d→10e→10f→10g→11a→12a→12b→13a→14a→15a→16a→17a→18a→19a→20a→21a→22a · DR: a→c→09a→10a→10c→10d→10e→10g→12a→14a→18a · รันซ้ำได้)
+#         rollback (10f ไม่มีไฟล์ย้อนโดยตั้งใจ = token Telegram ไม่คืน · 22→21→20→19(Main) → 18 ทั้ง 2 ฐาน → 17(Main) → 16(Main) → 15(Main) → 14 ทั้ง 2 ฐาน → 13(Main) → 12 ทั้ง 2 ฐาน → ต่อฐาน: 11(Main) → 10e → 10g → 10d → 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
 #   🔴 rollback: ถอด env hook ออกจาก esm-auth + GRP_MODE/GRP_LEGACY_PLANT/GRP_PLANTS ออกจาก esm-functions + esm-dr-functions "ก่อน"
 # ผล: Jobs → esm-grp-plant-scope → Pods → Logs · ดูคอลัมน์ "ต้องไล่มือ" ท้าย 09a / 10a / 10c
 # 📄 docs/modules/group-platform.md §ขั้น B · §ขั้น B+ · §ขั้น B++ · §ขั้น C · §ขั้น E · ลงชื่อ super user: psql → select grp.super_seed('<อีเมล>') (Main)
@@ -23,7 +24,7 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "8e6bf411f5e8b5a308b17fd4a4bdf521c897ffb7" }
+            - { name: REF, value: "7e46b895459b93ec132197cb338a4b8880158d0c" }
           command:
             - sh
             - -c
@@ -48,7 +49,10 @@ spec:
                        20261216a_grp_site_modules_main.sql 20261216_grp_site_modules.rollback_main.sql \
                        20261217a_grp_calendar_fallback_main.sql 20261217_grp_calendar_fallback.rollback_main.sql \
                        20261218a_grp_template_admin_both.sql 20261218_grp_template_admin.rollback_both.sql \
-                       20261219a_grp_site_doc_code_main.sql 20261219_grp_site_doc_code.rollback_main.sql; do
+                       20261219a_grp_site_doc_code_main.sql 20261219_grp_site_doc_code.rollback_main.sql \
+                       20261220a_grp_overview_main.sql 20261220_grp_overview.rollback_main.sql \
+                       20261221a_grp_org_upper_seed_main.sql 20261221_grp_org_upper_seed.rollback_main.sql \
+                       20261222a_grp_cost_centers_seed_main.sql 20261222_grp_cost_centers_seed.rollback_main.sql; do
                 curl -fsSL "$base/$f" -o "/sql/$f"
               done
               cd /sql
@@ -91,6 +95,12 @@ spec:
               228f6dc4e15ef3f44f93eba0224b0269e94370f4c265ec0b29fa3f4e2bea81f1  20261218_grp_template_admin.rollback_both.sql
               87df391ca87681e17dcab0c4b8ef6d7efde7b139f56fd57118ad66357cd95f50  20261219a_grp_site_doc_code_main.sql
               b162d27b0b0bc8fedc1f439c1a59039248e32b468d079af2e7293149f5c4c6f4  20261219_grp_site_doc_code.rollback_main.sql
+              290bd896b401d7f8d7ec5ba78ebb29bdc1b2c5edbbad36167c589facfb2b0812  20261220a_grp_overview_main.sql
+              5b29305e904e23250a1ca78a15b22842bab3e7060e6724f60b393de9f5a43aea  20261220_grp_overview.rollback_main.sql
+              cb42b8026cade50243a2380f57472e6ac45563e824d292eec7aa840d523323d8  20261221a_grp_org_upper_seed_main.sql
+              6148b391034972a9a4f5c570c323f2ed1a1b20a4c11235ce5a2ae1585e8697be  20261221_grp_org_upper_seed.rollback_main.sql
+              366e54696a0f23cf4393163ebdf366842637ea30369d2d7c0fc608a83484c81c  20261222a_grp_cost_centers_seed_main.sql
+              43bf04b952ec516eaea4f44aadf4a1899f8d70ffa60f02dd79b1efb3be950690  20261222_grp_cost_centers_seed.rollback_main.sql
               EOF
               sha256sum -c /tmp/sums
           volumeMounts:
@@ -149,12 +159,18 @@ spec:
                   run 20261218a_grp_template_admin_both.sql thai_summit_esm
                   run 20261218a_grp_template_admin_both.sql thai_summit_2
                   run 20261219a_grp_site_doc_code_main.sql thai_summit_esm
+                  run 20261220a_grp_overview_main.sql      thai_summit_esm
+                  run 20261221a_grp_org_upper_seed_main.sql thai_summit_esm
+                  run 20261222a_grp_cost_centers_seed_main.sql thai_summit_esm
                   if [ -n "${SUPER_EMAIL:-}" ]; then
                     echo "──── super user คนแรก"
                     echo "select grp.super_seed(:'email', 'Job 8 วันเปิดนำร่อง') as profile_id; select count(*) as super_users_total from grp.super_users;" \
                       | psql -X -v ON_ERROR_STOP=1 -v email="$SUPER_EMAIL" -d thai_summit_esm
                   fi ;;
                 rollback)
+                  run 20261222_grp_cost_centers_seed.rollback_main.sql thai_summit_esm
+                  run 20261221_grp_org_upper_seed.rollback_main.sql thai_summit_esm
+                  run 20261220_grp_overview.rollback_main.sql thai_summit_esm
                   run 20261219_grp_site_doc_code.rollback_main.sql thai_summit_esm
                   run 20261218_grp_template_admin.rollback_both.sql thai_summit_esm
                   run 20261218_grp_template_admin.rollback_both.sql thai_summit_2
