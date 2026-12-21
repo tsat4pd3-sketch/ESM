@@ -35,6 +35,7 @@ import { planClassifyApply } from '../utils/labelMerge';
 import { runClassifyApply } from '../lib/labelMerge';
 import { askConfirm } from '../utils/askConfirm';
 import { useCanonLabel } from '../lib/labelAlias';   // ป้ายลักษณะปัญหาที่ "นับรวมในกราฟ" (หน้า AI ช่วยจัด · 17/12)   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
+import { autoCols } from '../utils/cardGrid';
 
 /* ══ 🔍 วิเคราะห์ปัญหา (ซ่อมบำรุง) — QC 7 Tools แยกตามชนิดสินทรัพย์ ══════════  2026-09-22
 
@@ -606,7 +607,7 @@ export default function MtnAnalysis() {
                   effect={`${trI18n(ASSET_CLASSES.find(a => a.key === asset)?.label)} ${trI18n("หยุด/เสียหาย")}`} />
               </Panel>
 
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 12, alignContent: 'start' }}>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: autoCols(330), gap: 12, alignContent: 'start' }}>
                 {/* ④ ฮิสโตแกรม */}
                 <Panel title={`④ ${trI18n("ฮิสโตแกรม")} — ${src === 'mo' ? trI18n('เวลาซ่อม') : trI18n('เวลาหยุด')}${trI18n("กระจายยังไง")}`}
                   sub={trI18n('ดูว่างานส่วนใหญ่ใช้เวลาช่วงไหน และมีหางยาวแค่ไหน (หางยาว = งานที่ต้องรออะไหล่/รอ supplier)')}>
@@ -639,7 +640,7 @@ export default function MtnAnalysis() {
               </div>
 
               {/* ⑦ แบ่งชั้น */}
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 12, alignContent: 'start' }}>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: autoCols(330), gap: 12, alignContent: 'start' }}>
                 <Panel title={trI18n('⑦ แบ่งชั้น — อุปกรณ์ที่มีปัญหามากที่สุด')} sub={trI18n('เรียงตามจำนวนครั้ง')}>
                   <Stratify records={rows} keyOf={r => r.asset} unit={unit} top={10} />
                 </Panel>

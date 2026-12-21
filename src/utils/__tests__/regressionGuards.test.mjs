@@ -14893,3 +14893,18 @@ test('🔢 field-char-count — <Field> ต้องนับ + บอกเม�
     for (const t of tags) assert.match(t, new RegExp(`maxLength=\\{${cap(k)}\\}`), `\n❌ ช่อง ${k}: server ตัดที่ ${cap(k)} ตัวเงียบๆ จอต้องหยุดที่เลขเดียวกัน\n`);
   }
 });
+
+/* ═══ 🔲 grid-min-must-shrink — ขั้นต่ำคอลัมน์ ≥ 300px ต้องยอมหดเท่ากรอบ ไม่งั้นการ์ดโดนตัดขอบขวาบนมือถือ (2026-12-21 · UI-CONVENTIONS §6.14.2) ═══ */
+test('🔲 grid-min-must-shrink — กริด auto-fit/fill ที่ขั้นต่ำ ≥ 300px ต้องผ่าน autoCols()/cardGrid()', () => {
+  // กำลังถูกแก้โดยงาน <Modal> กลาง (จองใน WORK-CLAIMS) — ปิดจองแล้วให้ย้ายมาใช้ autoCols แล้วลบบรรทัดนี้
+  const ALLOW = new Set(['src/components/QualityBinDetailModal.jsx']);
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (ALLOW.has(rel)) continue;
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/repeat\(\s*auto-fi(t|ll)\s*,\s*minmax\(\s*([3-9]\d\d|\d{4,})px/.test(l)) bad.push(`${rel}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ autoCols(N) จาก src/utils/cardGrid.js — px ดิบล้นจอมือถือ 360px\n${bad.join('\n')}\n`);
+});

@@ -16,6 +16,7 @@ import {
   BENEFITS_FROM, TRIAL_START_MONTH, SHEETS_PER_REAM, PAPER_BASIS, BASIS_ORDER, COUNTED_WITH,
   buildPaperModel, buildFlowModel, flowTrend, keyingHours, MIN_FLOW_SAMPLE,
 } from '../utils/paperBenefits';
+import { autoCols } from '../utils/cardGrid';
 
 /* ══ 📈 Live Benefits — ประโยชน์จาก ESM นับสด (2026-11-26 · คำสั่ง user) ═══════════════════════════════
    มุม Digital Transformation สำหรับผู้บริหาร: ① กระดาษที่ทดแทน ② ขั้นตอน/เวลาที่ลดได้ ③ ทะเบียนฟอร์มทั้งหมด (รายกะ/รายเดือน/รายเรื่อง)
@@ -225,7 +226,7 @@ function PaperTab({ model }) {
 function FlowTab({ flow, months, model, minPerEntry, setMin }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 10, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: autoCols(300), gap: 10, alignContent: 'start' }}>
         {flow.map(m => {
           const t = flowTrend(m, months);
           return (

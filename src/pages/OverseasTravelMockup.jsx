@@ -8,6 +8,7 @@ import { getWorkDate, addDaysStr } from '../utils/workDate';
 
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from '../components/Icon';
+import { autoCols } from '../utils/cardGrid';
 /* ══ ✈️ เบิกเงินเดินทางต่างประเทศ — MOCKUP workflow (2026-10-29 · คำสั่ง user · ผัง "Overseas Business Travel Process") ══
    ถอดจากผัง swimlane 6 ช่อง: ผู้เดินทาง · ผู้อนุมัติ · HR/Compliance · Travel/Admin · Finance/Accounting/ECM
    ลำดับ 7 ข้อตามคอลัมน์ "คำอธิบาย" ของผัง = แถบสถานะ 7 ขั้นของทุกใบ:
@@ -312,7 +313,7 @@ export default function OverseasTravelMockup() {
       )}
 
       {tab === 'traveler' && (
-        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', alignItems: 'start' }}>
+        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: autoCols(360), alignItems: 'start' }}>
           <div style={{ ...card, display: 'grid', gap: 10 }}>
             <h3 style={h3}>{editId ? `${tr("แก้ไขคำขอ")} ${items.find(r => r.id === editId)?.no || ''}` : <><Icon glyph="🧳" size="1em" /> {tr("Travel Request — ยื่นคำขอเดินทาง")}</>}</h3>
             <label style={field}>{tr('วัตถุประสงค์')}

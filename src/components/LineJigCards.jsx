@@ -13,6 +13,7 @@ import { lineNameCompare } from '../utils/lineHierarchy';
 import { JigOeeCard, KindLegend } from './JigOee';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import { autoCols } from '../utils/cardGrid';
 
 export default function LineJigCards({ lineNames = [], target = 0.85, style }) {
   const [data, setData] = useState(null);
@@ -41,7 +42,7 @@ export default function LineJigCards({ lineNames = [], target = 0.85, style }) {
         <span style={{ marginLeft: 'auto' }}><KindLegend kinds={['run', 'minor', 'fault', 'idle', 'planned_stop', 'no_plan']} /></span>
       </div>
       {data.errors?.length > 0 && <div style={{ fontSize: 12, color: 'var(--red)' }}>{tr("อ่านไม่สำเร็จ")}: {data.errors.join(' · ')}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 10, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: autoCols(300, 'fill'), gap: 10, alignContent: 'start' }}>
         {data.jigs.map(j => <JigOeeCard key={`${j.sourceId}|${j.tag}`} j={j} target={target} />)}
       </div>
     </div>

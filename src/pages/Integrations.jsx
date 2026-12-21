@@ -35,6 +35,7 @@ import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
 import CopyButton from '../components/CopyButton';
 import Field from '../components/Field';
+import { autoCols } from '../utils/cardGrid';
 const COLS = 'id, code, name, note, kinds, key_hint, legacy_secret, is_paused, last_seen_at, last_ok_at, last_error, last_result, updated_at, updated_by';
 const INGEST_URL = `${DR_BASE_URL}/functions/v1/ingest-energy`;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)' };
@@ -328,7 +329,7 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
         <NoticeBar tone="warn">{tr('ไฟล์ flow ไม่มีส่วนของ:')} {flow.skipped.map(s => `${kindLabel(s.key, kinds)} (${s.reason})`).join(' · ')}</NoticeBar>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: autoCols(300), gap: 12, alignContent: 'start' }}>
         <div style={{ ...card, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('สุขภาพการส่ง · 24 ชม.')}</div>
           <div style={{ display: 'flex', gap: 2, height: 40, alignItems: 'flex-end', marginTop: 10 }} role="img"

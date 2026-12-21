@@ -20,6 +20,7 @@ import { fetchReadingsSince } from '../lib/energyReadings';
 import EnergyMeterDetail from './EnergyMeterDetail';
 
 import { tr, dateLocale } from '../utils/i18n';
+import { autoCols } from '../utils/cardGrid';
 /* สีผ่าน token เท่านั้น (ด่าน colorRatchet · พาเลต ≤5 สี) */
 const GOOD = 'var(--green)', WARN = 'var(--amber)', BAD = 'var(--red)', IDLE = 'var(--muted)', ACC = 'var(--accent2)', INFO = 'var(--blue)';
 const EVENTS_SHOW = 50;
@@ -288,7 +289,7 @@ export default function EnergyLiveBoard() {
       {board.meters.length > 0 && (
         <div>
           <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{tr('เครื่องจักรทั้งหมด')} <span style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--muted)' }}>{tr('· คลิกการ์ดเพื่อเปิดหน้ารายตู้')}</span></div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, alignContent: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: autoCols(300), gap: 12, alignContent: 'start' }}>
             {board.meters.map(m => <MeterCard key={m.key} m={m} pts={series.byScope.get(m.key) || []} machines={machinesOf[m.key] || []} onOpen={openMeter} />)}
           </div>
         </div>

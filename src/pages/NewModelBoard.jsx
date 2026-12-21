@@ -20,6 +20,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';
 import Icon from '../components/Icon';
 import EmptyState from '../components/EmptyState';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { autoCols } from '../utils/cardGrid';
 
 /* ══ 🧭 บอร์ด New Model (IEC) — บอร์ด OBEYA ของงานพาร์ทรุ่นใหม่ในเวอร์ชันออนไลน์ ═════════
    ลำดับการเจาะ = work flow ที่ IEC ส่งมาเอง (Obeya_E_Board-V2.pptx · 2026-09-24):
@@ -399,7 +400,7 @@ function LevelOverview({ data, go }) {
       </div>
 
       <div style={{ display: 'grid', gap: 12, alignContent: 'start',
-        gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(330px, 1fr))' }}>
+        gridTemplateColumns: isMobile ? '1fr' : autoCols(330) }}>
         <div style={CARD}>
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{<><Icon glyph="⏰" size="1em" /> {tr('งานเลยกำหนด (')}</>}{overdue.length})</div>
           {!overdue.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มี')}</div> : overdue.map((r, i) => (
@@ -439,7 +440,7 @@ function LevelCustomer({ cust, go }) {
   if (!cust.projects.length) return <Empty text={`${tr("ยังไม่มีโปรเจคของ")} ${cust.name} ${tr("ในระบบ")}`} />;
   return (
     <div style={{ display: 'grid', gap: 10, alignContent: 'start',
-      gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(320px, 1fr))' }}>
+      gridTemplateColumns: isMobile ? '1fr' : autoCols(320, 'fill') }}>
       {cust.projects.map(p => (
         <button key={p.id} onClick={() => go({ cust: cust.code, proj: p.id })}
           style={{ ...CARD, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 7 }}>
