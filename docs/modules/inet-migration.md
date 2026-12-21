@@ -251,6 +251,10 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   (`MAIN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co'`) เพื่อตรวจ login ⇒ token ของ INET = 401
   → ✅ **แก้แล้ว 09/12 (`bdefdbcbd`)**: `Deno.env.get('MAIN_URL') || <url เดิม>` (Supabase ไม่ตั้ง = เดิมเป๊ะ · ไม่ต้อง deploy ขึ้น Supabase) · `esm-dr-functions` ตั้ง `MAIN_URL=http://esm-gateway:8080` ใน `esm-stack.yaml` ·
     ด่าน `grpEdgeBlocks.test.mjs` (15/12 ขยายให้จับ URL Supabase ทุกแบบในโค้ด edge ไม่ใช่แค่ `/functions/v1`) · ⏳ **มีผลบน INET เมื่อ build `esm-functions` ใหม่จาก main** (ข้อ 5 ในคิว group-platform)
+- 🪣 **21/12/2026 storage → INET Object Storage (S3)** (คำสั่ง user): `esm-storage`/`esm-dr-storage` เปลี่ยน `STORAGE_BACKEND=s3` · **bucket เดียวใช้ร่วม Main+DR** · **เริ่มว่าง ไม่ย้ายไฟล์เก่า** (Job ย้ายไฟล์ข้างล่างไม่ใช้ในทางนี้) ·
+  ค่าอยู่ ConfigMap `S3_ENDPOINT`/`S3_BUCKET`/`S3_REGION` + Secret `esm-s3` (บัญชี `esm-00`) · `GLOBAL_S3_FORCE_PATH_STYLE=true` · `TENANT_ID=stub` ทั้ง 2 ตัว ⇒ key = `stub/<bucket>/<ไฟล์>/<version>` —
+  **จำลองแล้ว (storage-api v1.89.12 + S3 จำลอง):** 2 ตัวเขียน/อ่าน bucket เดียว byte ตรง · ชื่อ bucket ซ้ำกัน 2 ฝั่งก็ไม่ทับ (version ใน key) · ลบฝั่ง DR ไม่กระทบ Main ·
+  ⚠️ แถว `storage.objects` เดิมในฐาน (ถ้ามี) ชี้ไฟล์ที่ไม่มีใน S3 = รูปเก่าเปิดไม่ได้ · PVC 2 ก้อนเดิมไม่ถูก mount แล้ว เก็บไว้ย้อนกลับ (ย้อน = คืน env `STORAGE_BACKEND=file` + volume ตาม commit ก่อนหน้า)
 - **ไฟล์ storage** — มี Job แล้ว (04/12) `inet/stack/openshift/storage-job/` · วัด 04/12: Main 1,051 ไฟล์ ~131 MB · DR 11,026 ไฟล์ ~611 MB (egress ~0.75 GB ครั้งเดียว) ·
   ต้นทางอ่านอย่างเดียว · ไม่ทับ · รันซ้ำข้ามที่มีแล้ว · ไม่ย้าย owner (policy storage ไม่มีตัวไหนอ้าง owner) · ทดสอบด้วยเซิร์ฟเวอร์จำลอง `selftest.mjs`
 - Telegram / Web Push — ไม่ได้ใส่ secret

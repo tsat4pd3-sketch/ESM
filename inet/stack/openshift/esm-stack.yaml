@@ -25,6 +25,11 @@ data:
   PUBLIC_URL: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th"      # ← แก้ตรงนี้ ①: ลิงก์หลัก = host ของ Route esm-gateway
   DR_PUBLIC_URL: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" # ← แก้ตรงนี้ ②: ลิงก์ DR = host ของ Route esm-gateway-dr
   FUNCTIONS_VERIFY_JWT: "create-user,delete-user,reset-user-password,integration-admin,demand-mail-file"
+  # ไฟล์/รูป = INET Object Storage (S3) · 21/12/2026 คำสั่ง user — bucket เดียวใช้ร่วม Main+DR (key = stub/<bucket>/<ไฟล์>/<version> ไม่ทับกัน)
+  # key/secret อยู่ Secret `esm-s3` (esm-secret.template.yaml) ห้ามใส่ที่นี่
+  S3_ENDPOINT: "https://ใส่ค่า"                 # ← แก้ตรงนี้ ③: S3 endpoint ของ INET Object Storage (ขึ้นต้น https://)
+  S3_BUCKET: "ใส่ค่า"                           # ← แก้ตรงนี้ ④: ชื่อ bucket ที่สร้างไว้ในโปรเจค TSAI - ESM
+  S3_REGION: "ใส่ค่า"                           # ← แก้ตรงนี้ ⑤: region ตามเอกสาร INET (ไม่ระบุ = ถาม INET ห้ามเดา)
 ---
 # ───────────── build: ประตู · functions · หน้าเว็บ (ดึงจาก GitHub branch main) ─────────────
 apiVersion: image.openshift.io/v1
@@ -83,6 +88,7 @@ spec:
   triggers: [ { type: ConfigChange } ]
 ---
 # ───────────── ที่เก็บไฟล์ (รูป/ไฟล์แนบ) — แยกต่อฐาน เหมือน cloud ─────────────
+# ⚫ 21/12/2026 storage ย้ายไป INET Object Storage (S3) แล้ว — 2 ดิสก์นี้ไม่มี pod ไหน mount · เก็บไว้เป็นจุดย้อนกลับ (ไฟล์เก่ายังอยู่) ห้ามลบจนกว่า user สั่ง
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: { name: esm-storage-data }
@@ -296,7 +302,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: { name: esm-storage }
 spec:
-  replicas: 1                     # ใช้ดิสก์ RWO ⇒ ตัวเดียว
+  replicas: 1                     # 21/12 ไฟล์อยู่ S3 แล้ว (ไม่ผูกดิสก์) · คงตัวเดียวไว้ก่อน
   strategy: { type: Recreate }
   selector: { matchLabels: { app: esm-storage } }
   template:
@@ -321,15 +327,16 @@ spec:
             - { name: STORAGE_PUBLIC_URL, value: "$(PUBLIC_URL)" }
             - { name: REQUEST_ALLOW_X_FORWARDED_PATH, value: "true" }
             - { name: FILE_SIZE_LIMIT, value: "52428800" }
-            - { name: STORAGE_BACKEND, value: file }
-            - { name: FILE_STORAGE_BACKEND_PATH, value: /var/lib/storage }
-            - { name: GLOBAL_S3_BUCKET, value: stub }
-            - { name: TENANT_ID, value: stub }
-            - { name: REGION, value: stub }
+            - { name: STORAGE_BACKEND, value: s3 }                       # 21/12: จากดิสก์ PVC → INET Object Storage
+            - { name: GLOBAL_S3_BUCKET, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: S3_BUCKET } } }
+            - { name: GLOBAL_S3_ENDPOINT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: S3_ENDPOINT } } }
+            - { name: GLOBAL_S3_FORCE_PATH_STYLE, value: "true" }
+            - { name: REGION, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: S3_REGION } } }
+            - { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: esm-s3, key: AWS_ACCESS_KEY_ID } } }
+            - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: esm-s3, key: AWS_SECRET_ACCESS_KEY } } }
+            - { name: TENANT_ID, value: stub }                          # คงเดิม = prefix ใน bucket (ทั้ง 2 ตัวเหมือนกันได้ — ทดสอบแล้วไม่ทับกัน)
             - { name: ENABLE_IMAGE_TRANSFORMATION, value: "false" }
-          volumeMounts: [ { name: data, mountPath: /var/lib/storage } ]
           resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
-      volumes: [ { name: data, persistentVolumeClaim: { claimName: esm-storage-data } } ]
 ---
 # ───────────── ไฟล์ (Storage API) — DR ─────────────
 apiVersion: apps/v1
@@ -361,15 +368,16 @@ spec:
             - { name: STORAGE_PUBLIC_URL, value: "$(DR_PUBLIC_URL)" }
             - { name: REQUEST_ALLOW_X_FORWARDED_PATH, value: "true" }
             - { name: FILE_SIZE_LIMIT, value: "52428800" }
-            - { name: STORAGE_BACKEND, value: file }
-            - { name: FILE_STORAGE_BACKEND_PATH, value: /var/lib/storage }
-            - { name: GLOBAL_S3_BUCKET, value: stub }
-            - { name: TENANT_ID, value: stub }
-            - { name: REGION, value: stub }
+            - { name: STORAGE_BACKEND, value: s3 }                       # 21/12: จากดิสก์ PVC → INET Object Storage
+            - { name: GLOBAL_S3_BUCKET, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: S3_BUCKET } } }
+            - { name: GLOBAL_S3_ENDPOINT, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: S3_ENDPOINT } } }
+            - { name: GLOBAL_S3_FORCE_PATH_STYLE, value: "true" }
+            - { name: REGION, valueFrom: { configMapKeyRef: { name: esm-stack-config, key: S3_REGION } } }
+            - { name: AWS_ACCESS_KEY_ID, valueFrom: { secretKeyRef: { name: esm-s3, key: AWS_ACCESS_KEY_ID } } }
+            - { name: AWS_SECRET_ACCESS_KEY, valueFrom: { secretKeyRef: { name: esm-s3, key: AWS_SECRET_ACCESS_KEY } } }
+            - { name: TENANT_ID, value: stub }                          # คงเดิม = prefix ใน bucket (ทั้ง 2 ตัวเหมือนกันได้ — ทดสอบแล้วไม่ทับกัน)
             - { name: ENABLE_IMAGE_TRANSFORMATION, value: "false" }
-          volumeMounts: [ { name: data, mountPath: /var/lib/storage } ]
           resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
-      volumes: [ { name: data, persistentVolumeClaim: { claimName: esm-dr-storage-data } } ]
 ---
 # ───────────── edge functions — ชุดของ Main ─────────────
 # 🔴 image เดียวกัน 2 ตัว เพราะฟังก์ชันอ่าน SUPABASE_URL = "โปรเจคของตัวเอง" (เหมือน cloud ที่ deploy แยก 2 โปรเจค)
