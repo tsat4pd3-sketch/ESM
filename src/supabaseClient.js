@@ -54,6 +54,17 @@ const drGroupAuth = DR_USER_TOKEN
     } }
   : {}
 export const supabaseDR = createClient(supabaseDrUrl, supabaseDrKey, { global: { fetch: guardedFetch }, ...drGroupAuth })
+/* 🔁 Realtime ของ DR ต้องตาม token ของ Main (2026-12-19 · รีวิว Codex บน PR 55)
+   supabase-js 2.105.4 เอา token แรกจาก accessToken ไปตั้ง realtime.setAuth(token) = token แบบ "ตั้งเอง"
+   ⇒ heartbeat ไม่ถาม accessToken ซ้ำ ⇒ login ใหม่/ต่ออายุแล้ว realtime ยังถือ token เดิมจนหมดอายุ (จำลองแล้ว)
+   ⇒ ฟังการเปลี่ยน session ฝั่ง Main แล้วส่ง token ใหม่ให้ realtime ของ DR ทุกครั้ง · ไม่ login = anon key
+   ส่ง token ตรงๆ (ไม่เรียก getSession ใน callback นี้ กันล็อกของ auth ค้าง) · ปิด flag = ไม่ลงทะเบียน = เหมือนเดิมเป๊ะ */
+if (DR_USER_TOKEN) {
+  supabase.auth.onAuthStateChange((_event, session) => {
+    supabaseDR.realtime.setAuth(session?.access_token || supabaseDrKey)
+      .catch((e) => console.warn('DR realtime setAuth failed:', e))
+  })
+}
 /** URL ฐานของ DR — ใช้ประกอบ URL ของ edge ที่ "เครื่องภายนอก" ยิงเข้ามา (ศูนย์เชื่อมต่อ gen flow Node-RED) */
 export const DR_BASE_URL = supabaseDrUrl
 
