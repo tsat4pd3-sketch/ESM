@@ -471,10 +471,8 @@ export default function MtnAnalysis() {
     <Page style={{ paddingBottom: 40 }}>
       <PageHeader
         title={trI18n('วิเคราะห์ปัญหา (ซ่อมบำรุง)')} icon="🔍"
-        sub={tab === 'kpi'
-          ? trI18n("KPI ทีมช่าง — MTTA / MTTR / MDT · ความพึงพอใจ · ความน่าเชื่อถือรายอุปกรณ์")
-          : `QC 7 Tools ${trI18n("แยกตามชนิดสินทรัพย์")} · ${trI18n(srcMeta.note)}`}
         tabs={MAIN_TABS} tab={tab} onTab={setTab}
+        tools={[{ key: 'refresh', label: trI18n('รีเฟรช'), onClick: load, disabled: loading }]}
         actions={
           /* ตัวกรองแหล่งข้อมูล/ช่วงเวลา เป็นของแท็บ QC7 เท่านั้น (อยู่ใน TimeRangeBar ข้างล่าง) — แผง KPI มีตัวกรองของตัวเอง
              โชว์ทั้งคู่พร้อมกัน = คนกดแล้วไม่เห็นอะไรเปลี่ยน แล้วคิดว่าจอค้าง */
@@ -482,12 +480,7 @@ export default function MtnAnalysis() {
             {/* 🧭 ทางลัดไปจอพยากรณ์เครื่องเสีย (12/12 · user เคาะ) — ไม่มีสูตรชุดที่ 2 ที่นี่ · บ้านจริง = /pm?tab=levels (piggyback page:/pm-forecast) */}
             {canAccessPage('/pm-forecast', role) && (
               <button type="button" className="pg-btn" onClick={() => navigate('/pm?tab=levels')}>
-                {trI18n('🧭 พยากรณ์เครื่องเสีย')}
-              </button>
-            )}
-            {tab === 'qc7' ? null : (
-              <button type="button" className="pg-btn" onClick={load} disabled={loading} style={{ cursor: loading ? 'default' : 'pointer' }}>
-                {loading ? trI18n('กำลังโหลด…') : trI18n('รีเฟรช')}
+                {trI18n('พยากรณ์เครื่องเสีย')}
               </button>
             )}
             {/* ทางลัดรวมป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เรื่องเดียวกัน (17/12 · user สั่ง) — ตัวรวม/ด่านสิทธิ์รายทีม/ประวัติย้อน อยู่ที่ /ai-assist ที่เดียว */}
@@ -512,7 +505,7 @@ export default function MtnAnalysis() {
           {/* dropdown = **แผนกช่าง** (เดิมเป็นเลือกแหล่งข้อมูล MO/Downtime — user เปลี่ยน 23/09)
               แท็บด้านล่าง = ชนิดอุปกรณ์ · 2 แกนนี้ตัดกันได้ ไม่ซ้อนกัน
               · UI-STANDARD 2026-09-24: ย้ายจากหัวเพจเข้าแถบเวลา ให้เป็นแถบกรองแถบเดียว */}
-          <select value={team} onChange={e => setTeam(e.target.value)} title={trI18n('แผนกช่างที่รับงาน')}>
+          <select value={team} onChange={e => setTeam(e.target.value)} data-tip={trI18n('แผนกช่างที่รับงาน')}>
             <option value="all">{allOf('แผนกช่าง')}</option>
             {teamOpts.map(([t, n]) => (
               <option key={t} value={t}>{deptNameOf(t) || t} ({n})</option>
@@ -586,7 +579,7 @@ export default function MtnAnalysis() {
                     </span>
                   )}
                   {typed.filled > 0 && (
-                    <span style={{ color: 'var(--muted)' }} title={trI18n('พจนานุกรมมาจากทะเบียนอาการของโรงงาน + ใบที่ช่างจัดกลุ่มไว้แล้ว — เจาะดูคำที่ใช้เดาได้ที่มิติ 🔎')}>
+                    <span style={{ color: 'var(--muted)' }} data-tip={trI18n('พจนานุกรมมาจากทะเบียนอาการของโรงงาน + ใบที่ช่างจัดกลุ่มไว้แล้ว — เจาะดูคำที่ใช้เดาได้ที่มิติ 🔎')}>
                       {trI18n("เดาหมวดให้")} <b style={{ color: 'var(--text2)' }}>{typed.filled} {trI18n('ใบ')}</b> {trI18n("จากคำที่พนักงานพิมพ์ (เดิมเป็น “อื่นๆ”) — เจาะดูที่มาได้ในมิติ")} 🔎
                     </span>
                   )}
