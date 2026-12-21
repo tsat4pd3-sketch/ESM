@@ -1,0 +1,74 @@
+# ══ รวม 2 ฐานเป็น "esm" ก้อนเดียว: thai_summit_2 → thai_summit_esm · 21/12/2026 ══
+# รอบ 1: Create ตามนี้เลย (rehearse) = รวมจริงในทรานแซกชันเดียว ตรวจครบ แล้วคืนทั้งหมด — ส่ง Logs ให้ดูก่อนเสมอ
+# รอบ 2: ลบ Job เดิม → วางใหม่ แก้ ACTION เป็น merge และ CONFIRM เป็น MERGE_DR_INTO_ESM
+# ถอย: ACTION undo + CONFIRM UNDO_DR_MERGE (ก่อนเปิดให้คนใช้เท่านั้น — ข้อมูลฝั่งผลิตที่บันทึกหลังรวมจะหาย)
+# thai_summit_2 อ่านอย่างเดียว ไม่ถูกแก้ · Secret esm-db-admin ต้องเป็น superuser · พอร์ตตรง 5002
+# 📄 docs/modules/inet-migration.md §15 · inet/stack/plainpg/12_merge_dr.sh
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-merge-dr
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 5400
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - name: REF
+              value: "c3dc3163ce8f7447469055fe8b7de82f676af67b"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              cd /sql
+              for f in 12_merge_dr.sh 12a_fingerprint.sql 12b_merge_finish.sql 12c_merge_undo.sql; do
+                curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/$f" -o "$f"
+              done
+              {
+                echo "65b98c6d51c593e9ba05961fd26e214028b80025eab57e91684b51e0572e5ccc  12_merge_dr.sh"
+                echo "67ab46ca375a4568ba0901e40249a01f189b9ad804f9885c1a7613d127dbefab  12a_fingerprint.sql"
+                echo "ceec8aabc68d6e63b95f7cf7748a087d10f900a1217492d5d66375f8b9fbc5aa  12b_merge_finish.sql"
+                echo "d872fe0442a52e68dd348e58ef79df29c71868ec581633167fce053ea02f2c21  12c_merge_undo.sql"
+              } > /tmp/sums
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: run
+          image: docker.io/library/postgres:17
+          envFrom:
+            - secretRef:
+                name: esm-db-admin
+          env:
+            - name: ACTION
+              value: "rehearse"
+            - name: CONFIRM
+              value: ""
+            - name: HOME
+              value: /tmp
+            - name: PGPORT
+              value: "5002"
+          command: ["bash", "/sql/12_merge_dr.sh"]
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: sql
+          emptyDir: {}
