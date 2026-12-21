@@ -16,6 +16,7 @@ import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 import { useFieldCheck } from './Field';
+import Switch from './Switch';
 
 const TASK_RULES = { title: { required: true } };
 
@@ -87,8 +88,8 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ fontSize: 14, fontWeight: 800 }}>{tr('✅ งานในโปรเจค (')}{rows.length}{hidden ? ` · ${tr("ซ่อน")} ${hidden}` : ''})</div>
-          <label style={{ fontSize: 12 }}><input type="checkbox" checked={showDone} onChange={e => setShowDone(e.target.checked)} /> {tr('แสดงที่เสร็จ/ยกเลิก')}</label>
-          <label style={{ fontSize: 12 }}><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /> {tr('เฉพาะของฉัน')}</label>
+          <Switch checked={showDone} onChange={setShowDone}>{tr('แสดงที่เสร็จ/ยกเลิก')}</Switch>
+          <Switch checked={mine} onChange={setMine}>{tr('เฉพาะของฉัน')}</Switch>
         </div>
         {canEdit && <button style={btn()} onClick={() => setModal({ title: '', detail: '', part_id: '', phase_code: '', deliverable_id: '', assignee_name: '', assignee_uid: '', due_date: '', status: 'open' })}>{tr('+ งาน')}</button>}
       </div>

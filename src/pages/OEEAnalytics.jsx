@@ -68,6 +68,7 @@ import MatLabel from '../components/MatLabel';   // 📦 ป้าย MAT→ช�
 const LIVE_MIX_NOTE = 'ค่าสด = คิดถึงเวลานี้ ตัวเลขจริงยืนยันตอนปิดกะ · OOE / TEEP / OEE จริง ด้านล่างนับเฉพาะกะที่ปิดแล้ว';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import EmptyState from '../components/EmptyState';   // 🕳️ อ่านไม่ได้ ≠ ไม่มี (UI §6.55)
+import Switch from '../components/Switch';
 const MonthlyReviewExport = lazy(() => import('../components/MonthlyReviewExport'));
 
 // ── Colour helpers ───────────────────────────────────────────────
@@ -2743,11 +2744,8 @@ export default function OEEAnalytics() {
             emptyText={dtIncludePlanned ? trI18n('ไม่มีข้อมูล Downtime') : trI18n('ไม่มี Downtime นอกแผนในช่วงนี้')}
             error={trErr.dt} onRetry={loadData}
             sectionStyle={s.section} titleStyle={s.title} />
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--muted)', marginTop: -8, marginBottom: 8, cursor: 'pointer' }}>
-            <input type="checkbox" checked={dtIncludePlanned} onChange={e => setDtIncludePlanned(e.target.checked)} style={{ width: 'auto' }} />
-            {trI18n("รวม \"หยุดตามแผน\" ด้วย")} ({Math.round(dtPlannedMin).toLocaleString()} {trI18n('นาที)')}
-            <span style={{ color: 'var(--muted)' }}>{trI18n('— ปกติไม่นับ เพราะไม่ใช่การสูญเสียที่ต้องแก้')}</span>
-          </label>
+          <div style={{ marginTop: -8, marginBottom: 8 }}><Switch checked={dtIncludePlanned} onChange={setDtIncludePlanned}>{trI18n("รวม \"หยุดตามแผน\" ด้วย")} ({Math.round(dtPlannedMin).toLocaleString()} {trI18n('นาที)')}{' '}
+            <span style={{ color: 'var(--muted)' }}>{trI18n('— ปกติไม่นับ เพราะไม่ใช่การสูญเสียที่ต้องแก้')}</span></Switch></div>
         </div>
 
         {/* คอลัมน์ขวา = การ์ดเงิน 2 ใบเรียงลง (สั้นทั้งคู่ · รวมกันแล้วสูงพอๆ กับ Pareto ซ้าย) */}

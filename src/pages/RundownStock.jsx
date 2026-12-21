@@ -15,6 +15,7 @@ import { periodHead, periodTone } from '../utils/periodHead';   // 🗓️ ห�
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
+import Switch from '../components/Switch';
 
 /* ─── RUNDOWN STOCK — Balance FG รายวัน (แบบไฟล์ rundown stock ของหน้างาน) ────
    หน้าคู่กับ 📈 Sale & Marketing: sale อัพโหลด order (EDI 862) → หน้านี้จำลองว่า
@@ -171,11 +172,8 @@ export default function RundownStock({ actions = null }) {
                 placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / ลูกค้า')} aria-label={tr('ค้นหาพาร์ท')} style={{ paddingLeft: 30 }} />
               {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => setQ('')}>✕</button> : null}
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontSize: 12 }}>
-              <input type="checkbox" checked={onlyShort} onChange={(e) => setOnlyShort(e.target.checked)} />
-              {tr('เฉพาะพาร์ทที่ของจะขาด')}
-              {shortCount ? <b style={{ color: 'var(--red)' }}>({shortCount})</b> : null}
-            </label>
+            <Switch checked={onlyShort} onChange={setOnlyShort}>{tr('เฉพาะพาร์ทที่ของจะขาด')}{' '}
+              {shortCount ? <b style={{ color: 'var(--red)' }}>({shortCount})</b> : null}</Switch>
           </>) : null} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

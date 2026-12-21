@@ -16,6 +16,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 import CopyButton from './CopyButton';
+import Switch from './Switch';
 /*
   💬 กล่องรับ feedback จากผู้ใช้หน้างาน (2026-08-14 · คำขอ user)
   เดิม feedback วิ่งผ่าน LINE → ตกหล่น ค้นย้อนไม่ได้ ไม่รู้ว่าเรื่องไหนแก้แล้ว
@@ -369,10 +370,7 @@ export default function FeedbackModal({ onClose }) {
           ) : (
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} style={{ width: 'auto' }} />
-                  {tr('เฉพาะที่ยังไม่ปิด')}
-                </label>
+                <Switch checked={onlyOpen} onChange={setOnlyOpen}>{tr('เฉพาะที่ยังไม่ปิด')}</Switch>
                 <CopyButton bare text={claudeText}
                   okMsg={`${tr("คัดลอก")} ${shown.length} ${tr("เรื่องแล้ว — เอาไปวางในแชท Claude ได้เลย")}`}
                   title={tr('คัดลอกเรื่องที่แสดงอยู่เป็นข้อความ แล้วเอาไปวางในแชท Claude ให้ช่วยดู/แก้')}

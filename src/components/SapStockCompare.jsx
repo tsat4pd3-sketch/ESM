@@ -21,6 +21,7 @@ import { importLabel, whichImport, rowsFromText } from '../utils/importRegistry'
 import { decodeSapExport } from '../utils/sapBomImport';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import Switch from './Switch';
 
 /* ═══ 📊 เทียบยอดคงคลัง SAP (MB52) กับระบบ — รายสัปดาห์ (2026-11-20 · คำสั่ง user)
    user: *"หน้างานจริงกับ SAP ไม่ตรงกัน … แต่ละส่วนงานจดสมุดลง Excel เอาไว้เทียบกับ SAP ปลายสัปดาห์/สิ้นเดือน
@@ -163,9 +164,7 @@ export default function SapStockCompare() {
           <option value="">{tr('ทุกรหัสคลังในรอบนี้')}</option>
           {slocOpts.map(x => <option key={x} value={x}>{x}</option>)}
         </select>
-        <label style={{ fontSize: 13, display: 'flex', gap: 4, alignItems: 'center' }}>
-          <input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> {tr('เฉพาะที่ต่าง')}
-        </label>
+        <Switch checked={onlyDiff} onChange={setOnlyDiff}>{tr('เฉพาะที่ต่าง')}</Switch>
         <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} toToolBar={searchHosted} />
         <span className="spacer" />
         <InfoMore label={tr('วิธีใช้')}>

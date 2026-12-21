@@ -11,10 +11,10 @@ export function SwitchTrack({ on }) {
   return <span aria-hidden="true" className={`sw-track${on ? ' on' : ''}`}><i /></span>;
 }
 
-export default function Switch({ checked, onChange, disabled, title, children }) {
+export default function Switch({ checked, onChange, disabled, children, ...rest }) {
   const on = !!checked;
   return (
-    <button type="button" role="switch" aria-checked={on} className="sw" disabled={disabled} title={title}
+    <button type="button" role="switch" aria-checked={on} className="sw" disabled={disabled} {...rest}
       onClick={() => onChange && onChange(!on)}>
       <SwitchTrack on={on} />
       <span className="sw-txt">{children}</span>

@@ -60,6 +60,7 @@ import { ExportPanel } from './productMaster/ExportPanel';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
 import Field, { useFieldCheck } from '../components/Field';
+import Switch from '../components/Switch';
 
 /* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) · EC = ช่องที่ติดดาวเดิมแต่ไม่เคยเช็คจริง (MAT ใหม่ว่าง = ได้พาร์ทไม่มีเลข) */
 const PRODUCT_RULES = { name: { required: true }, cycle_time_sec: { num: true, min: 0 }, target_per_shift: { int: true, min: 0 },
@@ -880,10 +881,7 @@ export default function ProductMaster() {
           <option value="req">{tr('ยังไม่ครบ (ที่บังคับแล้ว)')}</option>
           <option value="any">{tr('… ยังไม่ครบ (รวมที่อนาคตบังคับ)')}</option>
         </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12, color: 'var(--muted)' }}>
-          <input type="checkbox" checked={showHistory} onChange={e => setShowHistory(e.target.checked)} />
-          {tr('แสดงประวัติ EC')}
-        </label>
+        <Switch checked={showHistory} onChange={setShowHistory}>{tr('แสดงประวัติ EC')}</Switch>
         <SearchInput value={search} onChange={setSearch} fields={tr("ชื่อ / MAT.NO / P.NO / ลูกค้า")} />
         <span className="spacer" />
         <span className="filter-count">{visibleGroups.length} part · {visibleFamilies.length} variant · {activeCount} {tr('ใช้งาน')}</span>

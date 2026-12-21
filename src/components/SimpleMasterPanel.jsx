@@ -29,6 +29,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import Switch from './Switch';
 const inp = { padding: '5px 8px', borderRadius: 6, fontSize: 12, border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', width: '100%' };
 const btn = (bg, color = '#fff') => ({ padding: '5px 10px', borderRadius: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', background: bg, color, border: '1px solid var(--border)', whiteSpace: 'nowrap' });
 
@@ -150,7 +151,7 @@ export default function SimpleMasterPanel({
         <>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
             <input placeholder={tr('ค้นหา…')} value={q} onChange={e => setQ(e.target.value)} style={{ ...inp, width: 220 }} />
-            {offCount > 0 && <label style={{ fontSize: 11.5, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4 }}><input type="checkbox" checked={showOff} onChange={e => setShowOff(e.target.checked)} /> {tr('แสดงที่ปิดใช้ (')}{offCount})</label>}
+            {offCount > 0 && <Switch checked={showOff} onChange={setShowOff}>{tr('แสดงที่ปิดใช้ (')}{offCount})</Switch>}
             <div style={{ flex: 1 }} />
             {canManage && !adding && <button onClick={() => setAdding({})} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('+ เพิ่ม')}</button>}
           </div>

@@ -14924,3 +14924,19 @@ test('🎚️ switch-single-entry — ห้ามวาดรางสวิต
   assert.match(fold, /\[role="switch"\]\[aria-checked="true"\]/);
   assert.match(fold, /input\[type=checkbox\]:checked/);
 });
+
+/* ═══ 🎚️ switch-display-checkbox — "แสดง/ซ่อน/เฉพาะ…" ที่มีผลทันที = <Switch> (2026-12-21 · UI-CONVENTIONS §6.67) ═══ */
+test('🎚️ switch-display-checkbox — ห้ามใช้ช่องติ๊กคุม state การแสดงผล (show/hide/only)', () => {
+  // ไฟล์ที่งานอื่นจองอยู่ (WORK-CLAIMS 21/12) — เจ้าของเปลี่ยนแล้วลบชื่อออก
+  const ALLOW = new Set(['src/pages/PEDocs.jsx', 'src/pages/MachineDatabase.jsx', 'src/pages/activity5s/issues5s.jsx',
+    'src/pages/activity5s/std5s.jsx', 'src/components/PeMasterLibrary.jsx']);
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (ALLOW.has(rel)) continue;
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/type="checkbox"/.test(l) && /checked=\{(show|hide|only)[A-Z]\w*\}|checked=\{\w+Only\}/.test(l)) bad.push(`${rel}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ <Switch> จาก components/Switch.jsx\n${bad.join('\n')}\n`);
+});

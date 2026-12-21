@@ -24,6 +24,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import Switch from './Switch';
 /* ─── 📋 ตรวจนับ / เฟิร์มยอด — แท็บใน /line-stock (2026-09-23) ─────────────────
    เกิดจาก feedback หน้างาน (แพลนนิ่ง): "Stock บางตัวไม่ตรง" + "ให้ PD คีย์ผลิต
    แล้วเฟิร์มยอดให้เลยได้มั้ย"
@@ -311,7 +312,7 @@ export default function StockCountSheet({ role, scope }) {
   };
 
   return (
-    <div style={{ display:'grid', gap:16, alignContent:'start' }}>
+    <div style={{ display:'grid', gridTemplateColumns:'minmax(0, 1fr)', gap:16, alignContent:'start' }}>
 
       {/* ── 🧭 รอบนับตั้งต้น (ขั้น ② ของแผน min/max) ────────────────────────────
           พับเป็นค่าเริ่มต้น — ห้ามดันตารางนับ (งานหลัก) ตกจอ (กฎลำดับแผงของหน้านี้) */}
@@ -429,10 +430,7 @@ export default function StockCountSheet({ role, scope }) {
             <input type="date" value={workDate} onChange={e => setWorkDate(e.target.value)}
               style={{ width:150, padding:'6px 8px', borderRadius: 'var(--ctl-r)', border:'1px solid var(--border)', background: 'var(--bg2-surf)', color:'var(--text)', fontSize:13 }} />
           </label>
-          <label style={{ fontSize:12, display:'flex', alignItems:'center', gap:6, cursor:'pointer' }}>
-            <input type="checkbox" checked={hideZero} onChange={e => setHideZero(e.target.checked)} style={{ width:'auto' }} />
-            {tr('ซ่อนพาร์ทที่ยอดเป็น 0')}
-          </label>
+          <Switch checked={hideZero} onChange={setHideZero}>{tr('ซ่อนพาร์ทที่ยอดเป็น 0')}</Switch>
           <input value={note} onChange={e => setNote(e.target.value)} placeholder={tr('หมายเหตุรอบนับ (ไม่บังคับ)')}
             style={{ width: isMobile ? '100%' : 220, padding:'6px 8px', borderRadius: 'var(--ctl-r)', border:'1px solid var(--border)', background: 'var(--bg2-surf)', color:'var(--text)', fontSize:13 }} />
         </div>

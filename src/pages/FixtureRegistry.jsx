@@ -34,6 +34,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import Field, { useFieldCheck } from '../components/Field';
+import Switch from '../components/Switch';
 
 /* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) — เดิมพิมพ์ตัวหนังสือในช่องเลข = เก็บเป็นว่างเงียบๆ */
 const POINT_RULES = { point_no: { required: true }, baseline_shim_mm: { num: true }, max_shim_mm: { num: true, min: 0 },
@@ -443,15 +444,9 @@ export default function FixtureRegistry() {
               </>
             ) : (
               <>
-                <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }} title={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>
-                  <input type="checkbox" checked={onlyWithImg} onChange={e => setOnlyWithImg(e.target.checked)} />
-                  {<><Icon glyph="📷" size="1em" /> {tr('เฉพาะที่มีรูป (')}</>}{withImgCount})
-                </label>
+                <Switch checked={onlyWithImg} onChange={setOnlyWithImg} data-tip={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{<><Icon glyph="📷" size="1em" /> {tr('เฉพาะที่มีรูป (')}</>}{withImgCount})</Switch>
                 {/* 📍 20/11 — กรอง + บอกความครบทั้งระบบ ไม่ต้องไล่เลือกทีละตัวว่าตัวไหนมีข้อมูล */}
-                <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }} title={tr('ลงจุดชิมในทะเบียนแล้ว')}>
-                  <input type="checkbox" checked={onlyWithPts} onChange={e => setOnlyWithPts(e.target.checked)} />
-                  {<><Icon glyph="📍" size="1em" /> {tr('เฉพาะที่ลงจุดแล้ว')}</>} ({withPtsCount})
-                </label>
+                <Switch checked={onlyWithPts} onChange={setOnlyWithPts} data-tip={tr('ลงจุดชิมในทะเบียนแล้ว')}>{<><Icon glyph="📍" size="1em" /> {tr('เฉพาะที่ลงจุดแล้ว')}</>} ({withPtsCount})</Switch>
                 <SearchInput value={q} onChange={setQ} fields={tr("เลข / ชื่อ / ไลน์")} />
                 <span className="spacer" />
                 {scopeOn && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('เห็นเฉพาะส่วนงานของคุณ')}</span>}

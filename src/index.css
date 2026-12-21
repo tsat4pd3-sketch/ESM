@@ -1570,5 +1570,5 @@ html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }
 .sw-track.on { background: var(--accent); border-color: var(--accent); }
 .sw-track.on > i { transform: translateX(13px); background: var(--accent-ink); }
 @media (hover: hover) { .sw:not(:disabled):hover { color: var(--text); } .sw:not(:disabled):hover .sw-track:not(.on) { border-color: var(--text2); } }
-@media (pointer: coarse) { .sw { min-height: 44px; } }
+@media (pointer: coarse) { button.sw.sw { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .sw-track, .sw-track > i { transition: none; } }
