@@ -42,3 +42,18 @@ test('ไม่มีใบเลย — ค่าเฉลี่ย/เงิ�
   const s = summarizeMachineHistory([], { now: NOW });
   assert.equal(s.total, 0); assert.equal(s.techMinAvg, null); assert.equal(s.costTotal, null); assert.equal(s.lastAt, null);
 });
+
+test('นับรวมในกราฟ (17/12) — "ปัญหาที่เจอบ่อย" รวมตามชื่อหลัก · ตารางรายใบคงชื่อที่คนแจ้งเลือก', () => {
+  const canon = (c) => (c === 'โลเคเตอร์ ชำรุด' ? 'โลเคเตอร์/พินกำหนดตำแหน่ง ชำรุด' : c);
+  const orders = [
+    { id: 'a', status: 'closed', report_at: T(1, 1), problem_group: 'จิ๊ก', problem_characteristic: 'โลเคเตอร์ ชำรุด' },
+    { id: 'b', status: 'closed', report_at: T(2, 1), problem_group: 'จิ๊ก', problem_characteristic: 'โลเคเตอร์ ชำรุด' },
+    { id: 'c', status: 'closed', report_at: T(3, 1), problem_group: 'จิ๊ก', problem_characteristic: 'โลเคเตอร์/พินกำหนดตำแหน่ง ชำรุด' },
+  ];
+  const plain = summarizeMachineHistory(orders, { now: NOW });
+  assert.equal(plain.topProblems.length, 2);                     // ไม่ส่ง canon = เหมือนเดิม
+  const s = summarizeMachineHistory(orders, { now: NOW, canon });
+  assert.deepEqual(s.topProblems, [{ k: 'จิ๊ก · โลเคเตอร์/พินกำหนดตำแหน่ง ชำรุด', n: 3 }]);
+  assert.equal(s.rows.find(r => r.o.id === 'a').problem, 'จิ๊ก · โลเคเตอร์ ชำรุด');   // ใบจริงไม่ถูกเปลี่ยนชื่อ
+  assert.equal(problemLabelOf(orders[0], canon), 'จิ๊ก · โลเคเตอร์/พินกำหนดตำแหน่ง ชำรุด');
+});

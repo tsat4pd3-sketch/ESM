@@ -21988,6 +21988,10 @@ const EN = {
   'ใบ — นับเฉพาะ': 'orders — only the latest',
   'ใบล่าสุด ใบเก่ากว่านั้นไม่ได้นับ': 'are counted; older ones are not',
   'ไม่เจอเคสเดิมใน 300 ใบล่าสุดของเครื่องนี้ — ใบเก่ากว่านั้นไม่ได้นับ': 'No past cases in the latest 300 orders of this machine — older ones are not counted',
+  /* ── 17/12 ผู้ช่วย AI: ป้ายกว้างไม่รวมกับป้ายชัด (DuplicatesPanel) ── */
+  'ป้ายกว้าง': 'Broad labels',
+  'บอกแค่ว่ามีปัญหา ไม่บอกว่าปัญหาอะไร · ไม่รวมกับป้ายที่ระบุชัด ควรพิจารณาแยกเป็นหัวข้อย่อย': 'only say there is a problem, not what it is · not merged with specific labels; consider splitting into sub-topics',
+  'AI เห็นว่าใกล้กับ': 'AI sees it as close to',
 };
 
 export default EN;

@@ -482,6 +482,11 @@ export default function ShiftOrganize() {
 
   const fmtDate = (d) => d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 
+  const coreTh = {
+    background: 'var(--core-head)', color: 'var(--text2)', fontWeight: 700,
+    boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line)',
+  };
+
   return (
     <Page>
       {/* Header — PageHeader เว้นที่ให้ 🔔 (fixed top-right) เอง ไม่ทับปุ่ม 💾 บันทึก */}
@@ -528,7 +533,7 @@ export default function ShiftOrganize() {
         {/* เติมกะล่วงหน้าจากรอบสลับที่ตั้งไว้จริง — ระบบเสนอ คนกดยืนยัน (ดู ShiftAutoFillModal) */}
         {canEditDept && (
           <button type="button" className="pg-btn sm" onClick={() => setShowAutoFill(true)}
-            title={tr('ต่อรอบสลับกะที่ตั้งไว้แล้วไปข้างหน้า — ไม่ทับสัปดาห์ที่ตั้งไว้ และต้องดู preview ก่อนยืนยัน')}
+            data-tip={tr('ต่อรอบสลับกะที่ตั้งไว้แล้วไปข้างหน้า — ไม่ทับสัปดาห์ที่ตั้งไว้ และต้องดู preview ก่อนยืนยัน')}
            >
             {tr('เติมกะล่วงหน้า')}
           </button>
@@ -573,15 +578,15 @@ export default function ShiftOrganize() {
       )}
 
       {/* Weekly Shift Table — overflowX: ตารางกว้าง ~610px ให้เลื่อนแนวนอนบนมือถือ (desktop ไม่มี scrollbar เพราะพื้นที่พอ) */}
-      <div className="card table-sticky" style={{ marginBottom: 8, overflowX: 'auto' }}>
+      <div className="card table-sticky" style={{ marginBottom: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table>
           <thead>
             <tr>
-              <th style={{ minWidth: 180 }}>{tr('ไลน์ผลิต')}</th>
-              <th style={{ minWidth: 80 }}>Section</th>
-              <th style={{ textAlign: 'center', minWidth: 130 }}>{tr('กะเช้า')}</th>
-              <th style={{ textAlign: 'center', minWidth: 130 }}>{tr('กะดึก')}</th>
-              {canEdit && <th style={{ textAlign: 'center', minWidth: 90 }}>{tr('จัดการ')}</th>}
+              <th style={{ ...coreTh, minWidth: 180 }}>{tr('ไลน์ผลิต')}</th>
+              <th style={{ ...coreTh, minWidth: 80 }}>Section</th>
+              <th style={{ ...coreTh, textAlign: 'center', minWidth: 130 }}>{tr('กะเช้า')}</th>
+              <th style={{ ...coreTh, textAlign: 'center', minWidth: 130 }}>{tr('กะดึก')}</th>
+              {canEdit && <th style={{ ...coreTh, textAlign: 'center', minWidth: 90 }}>{tr('จัดการ')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -596,12 +601,12 @@ export default function ShiftOrganize() {
                 <tr key={line.id}>
                   <td style={{ fontWeight: 600, fontSize: 14 }}>
                     {line.name}
-                    {following && team && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: 'var(--muted)' }} title={`${tr("ตามไลน์แม่")} (${parentName})`}>{tr('↳ ตามไลน์แม่')}</span>}
-                    {isChild && !following && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--amber)' }} title={tr('ตั้งกะเอง ไม่ตามไลน์แม่')}>{tr('✎ แก้เอง')}</span>}
+                    {following && team && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: 'var(--muted)' }} data-tip={`${tr("ตามไลน์แม่")} (${parentName})`}>{tr('↳ ตามไลน์แม่')}</span>}
+                    {isChild && !following && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--amber)' }} data-tip={tr('ตั้งกะเอง ไม่ตามไลน์แม่')}>{tr('✎ แก้เอง')}</span>}
                     {/* 🔴 ไม่มีกะ + มีคนอยู่ = คนกลุ่มนั้นกะไม่ขึ้นทั้งใบเช็คชื่อ/กำลังคน — ต้องเห็นที่แถว ไม่ใช่แค่ขีด — */}
                     {!team && (empCountByLine[line.id] || 0) > 0 && (
                       <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 800, color: 'var(--red)' }}
-                        title={tr('ไลน์นี้ยังไม่มีกะในสัปดาห์นี้ และไม่มีไลน์แม่ให้ตกทอด ⇒ พนักงานกลุ่มนี้จะไม่มีกะ')}>
+                        data-tip={tr('ไลน์นี้ยังไม่มีกะในสัปดาห์นี้ และไม่มีไลน์แม่ให้ตกทอด ⇒ พนักงานกลุ่มนี้จะไม่มีกะ')}>
                         ⚠️ {tr("ไม่มีกะ")} · {empCountByLine[line.id]} {tr("คน")}
                       </span>
                     )}
@@ -654,7 +659,7 @@ export default function ShiftOrganize() {
                         {team ? tr('สลับ') : tr('+ กำหนด')}
                       </button>
                       {isChild && !following && (
-                        <button type="button" className="pg-btn sm" onClick={() => resetToParent(line.id)} title={tr('กลับไปใช้กะตามไลน์แม่')}
+                        <button type="button" className="pg-btn sm" onClick={() => resetToParent(line.id)} data-tip={tr('กลับไปใช้กะตามไลน์แม่')}
                           style={{ marginLeft: 6 }}>
                           {tr('ตามแม่')}
                         </button>
@@ -688,15 +693,15 @@ export default function ShiftOrganize() {
             {' '}{tr('· คนที่ไม่หมุนกะให้ตั้งเป็น')} <b>Team C</b> ({tr("เข้ากะเช้าตลอด")})
             {!canEdit && canEditDept && myUnit && <> · <b style={{ color: 'var(--green)' }}>{tr('บัญชีนี้แก้ได้เฉพาะ')} {mySection}</b> {tr('หน่วยงานอื่นดูได้อย่างเดียว')}</>}
           </div>
-          <div className="card table-sticky" style={{ marginBottom: 24, overflowX: 'auto' }}>
+          <div className="card table-sticky" style={{ marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <table>
               <thead>
                 <tr>
-                  <th style={{ minWidth: 180 }}>{tr('หน่วยงาน')}</th>
-                  <th style={{ minWidth: 120 }}>{tr('พนักงาน')}</th>
-                  <th style={{ textAlign: 'center', minWidth: 130 }}>{tr('กะเช้า')}</th>
-                  <th style={{ textAlign: 'center', minWidth: 130 }}>{tr('กะดึก')}</th>
-                  {canEditDept && <th style={{ textAlign: 'center', minWidth: 90 }}>{tr('จัดการ')}</th>}
+                  <th style={{ ...coreTh, minWidth: 180 }}>{tr('หน่วยงาน')}</th>
+                  <th style={{ ...coreTh, minWidth: 120 }}>{tr('พนักงาน')}</th>
+                  <th style={{ ...coreTh, textAlign: 'center', minWidth: 130 }}>{tr('กะเช้า')}</th>
+                  <th style={{ ...coreTh, textAlign: 'center', minWidth: 130 }}>{tr('กะดึก')}</th>
+                  {canEditDept && <th style={{ ...coreTh, textAlign: 'center', minWidth: 90 }}>{tr('จัดการ')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -710,12 +715,12 @@ export default function ShiftOrganize() {
                         {d.name}
                         {d.inOrg === undefined && (
                           <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--amber)' }}
-                            title={tr('ชื่อแผนกนี้ไม่มีในผังองค์กร — พนักงานกรอกไว้เอง (ตั้งกะได้ปกติ แต่ควรจัดให้ตรงผังที่ /org-setup)')}>
+                            data-tip={tr('ชื่อแผนกนี้ไม่มีในผังองค์กร — พนักงานกรอกไว้เอง (ตั้งกะได้ปกติ แต่ควรจัดให้ตรงผังที่ /org-setup)')}>
                             ⚠ {tr("นอกผัง")}
                           </span>
                         )}
-                        {d.orphan && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--muted)' }} title={tr('แผนกขึ้นตรงฝ่าย ไม่สังกัดส่วนงานผลิต')}>{tr('ขึ้นตรงฝ่าย')}</span>}
-                        {isMyUnit(d) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--green)' }} title={tr('หน่วยงานที่บัญชีนี้ดูแล')}>{tr('หน่วยงานของฉัน')}</span>}
+                        {d.orphan && <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--muted)' }} data-tip={tr('แผนกขึ้นตรงฝ่าย ไม่สังกัดส่วนงานผลิต')}>{tr('ขึ้นตรงฝ่าย')}</span>}
+                        {isMyUnit(d) && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: 'var(--green)' }} data-tip={tr('หน่วยงานที่บัญชีนี้ดูแล')}>{tr('หน่วยงานของฉัน')}</span>}
                       </td>
                       <td style={{ fontSize: 12, color: 'var(--muted)' }}>
                         {d.total} {tr("คน")}
@@ -745,7 +750,7 @@ export default function ShiftOrganize() {
                         <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                           {!canEditDeptRow(d) ? (
                             <span style={{ fontSize: 11, color: 'var(--muted)' }}
-                              title={`${tr("หน่วยงานนี้ไม่ใช่ของคุณ — บัญชีนี้ตั้งหน่วยงานไว้เป็น")} "${mySection}"`}>
+                              data-tip={`${tr("หน่วยงานนี้ไม่ใช่ของคุณ — บัญชีนี้ตั้งหน่วยงานไว้เป็น")} "${mySection}"`}>
                               {tr("ของหน่วยงานอื่น")}
                             </span>
                           ) : (
@@ -800,16 +805,16 @@ export default function ShiftOrganize() {
         )}
       </div>
 
-      <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+      <div className="card table-sticky" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table style={{ minWidth: 500 }}>
           <thead>
             <tr>
-              <th>{tr('วันที่')}</th>
-              <th>{tr('รหัส')}</th>
-              <th>{tr('พนักงาน')}</th>
-              <th style={{ textAlign: 'center' }}>{tr('กะ')}</th>
-              <th>{tr('เหตุผล')}</th>
-              {canEdit && <th style={{ textAlign: 'center' }}>{tr('ลบ')}</th>}
+              <th style={coreTh}>{tr('วันที่')}</th>
+              <th style={coreTh}>{tr('รหัส')}</th>
+              <th style={coreTh}>{tr('พนักงาน')}</th>
+              <th style={{ ...coreTh, textAlign: 'center' }}>{tr('กะ')}</th>
+              <th style={coreTh}>{tr('เหตุผล')}</th>
+              {canEdit && <th style={{ ...coreTh, textAlign: 'center' }}>{tr('ลบ')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -860,16 +865,16 @@ export default function ShiftOrganize() {
           </button>
         )}
       </div>
-      <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 8 }}>
+      <div className="card table-sticky" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginBottom: 8 }}>
         <table style={{ minWidth: 560 }}>
           <thead>
             <tr>
-              <th>{tr('ขอบเขต')}</th>
-              <th style={{ textAlign: 'center' }}>{tr('วันที่เริ่ม')}</th>
-              <th style={{ textAlign: 'center' }}>{tr('วันที่สิ้นสุด')}</th>
-              <th style={{ textAlign: 'center' }}>{tr('เปลี่ยนเป็น')}</th>
-              <th>{tr('สาเหตุ')}</th>
-              {canEdit && <th style={{ textAlign: 'center' }}>{tr('ลบ')}</th>}
+              <th style={coreTh}>{tr('ขอบเขต')}</th>
+              <th style={{ ...coreTh, textAlign: 'center' }}>{tr('วันที่เริ่ม')}</th>
+              <th style={{ ...coreTh, textAlign: 'center' }}>{tr('วันที่สิ้นสุด')}</th>
+              <th style={{ ...coreTh, textAlign: 'center' }}>{tr('เปลี่ยนเป็น')}</th>
+              <th style={coreTh}>{tr('สาเหตุ')}</th>
+              {canEdit && <th style={{ ...coreTh, textAlign: 'center' }}>{tr('ลบ')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -922,7 +927,7 @@ export default function ShiftOrganize() {
 
       {/* Merge Event Modal */}
       {showMergeModal && (
-        <Modal title={tr('สร้างเหตุการณ์ยุบกะ')} width={480} onClose={() => setShowMergeModal(false)}
+        <Modal title={tr('สร้างเหตุการณ์ยุบกะ')} width={560} onClose={() => setShowMergeModal(false)}
           footer={<>
                 <button type="button" className="pg-btn sm primary"
                   onClick={handleAddMergeEvent}
@@ -1015,7 +1020,7 @@ export default function ShiftOrganize() {
 
       {/* Override Modal */}
       {showOvrModal && (
-        <Modal title={tr('เพิ่มรายการพิเศษรายบุคคล')} width={480} onClose={() => setShowOvrModal(false)}
+        <Modal title={tr('เพิ่มรายการพิเศษรายบุคคล')} width={560} onClose={() => setShowOvrModal(false)}
           footer={<>
                 <button type="button" className="pg-btn sm primary" onClick={handleAddOverride} disabled={!ovrEmpId}
                   style={{ flex: 2 }}>

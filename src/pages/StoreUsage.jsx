@@ -55,7 +55,7 @@ const AVG_MONTHS = 6;
 /* ชิป/ป้ายสถานะ/สไตล์ตาราง/ตัวจัดรูป = ของร่วมของโมดูล `./storeUsage/suUi.jsx` (08/12 · ห้ามประกาศซ้ำในหน้า) · ตารางในหน้านี้จัดชิดบน */
 const td = { ...suTd, verticalAlign: 'top' };
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
-const KpiRow = ({ children }) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>{children}</div>;
+const KpiRow = ({ children }) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 152px), 1fr))', gap: 10 }}>{children}</div>;
 const byName = (a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), 'th');
 
 /** ส่งแจ้งเตือนตามที่ RPC คืน (ผู้รับแคบ = คนที่ต้องเซ็นขั้นนั้น) */
@@ -290,8 +290,7 @@ function DocOverview({ kind, month, onPick }) {
       {loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
         : !rows.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{kind === 'booking' ? tr('ยังไม่มีใบจองของเดือนนี้ — เลือก Cost Center ด้านบนเพื่อสร้างใบจอง') : tr('ยังไม่มีใบขอเบิก — เลือก Cost Center ด้านบนเพื่อขอเบิก')}</div>
         : (
-          <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-            <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--muted)' }}>{tr('กดแถวเพื่อเปิดใบของ CC นั้น')}</div>
+          <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>Cost Center</th><th style={th}>{kind === 'booking' ? tr('ผู้จอง') : tr('ผู้ขอ')}</th>
@@ -530,7 +529,7 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
                 </div>
               </div>
             )}
-            <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
+            <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={th}>{tr('รายการ')}</th>
@@ -603,13 +602,13 @@ function RequestTab({ cc, canWrite, block, onShop }) {
       {/* 07/12 ขอเบิกใหม่ย้ายไปหน้า "เบิกสินค้า" (ตะกร้า) — ทางเดียว ไม่มีฟอร์มซ้ำ */}
       <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13 }}>{tr('ขอเบิกใหม่ = หยิบสินค้าใส่ตะกร้าที่หน้า เบิกสินค้า')}</span>
-        <button type="button" className="pg-btn primary" onClick={onShop} disabled={!canWrite} title={canWrite ? '' : block}>{tr('ไปหน้าเบิกสินค้า')}</button>
+        <button type="button" className="pg-btn primary" onClick={onShop} disabled={!canWrite} data-tip={canWrite ? undefined : block}>{tr('ไปหน้าเบิกสินค้า')}</button>
       </div>
       {err && <Notice tone="bad">{tr('โหลดใบขอเบิกไม่สำเร็จ:')} {err}</Notice>}
       {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
         : !list.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบขอเบิกของ CC นี้')}</div>
         : (
-          <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
+          <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={th}>{tr('วันที่')}</th><th style={th}>{tr('ผู้ขอ')}</th><th style={th}>{tr('รายการ')}</th><th style={th}>{tr('เหตุผล')}</th><th style={th}>{tr('สถานะ')}</th></tr></thead>
               <tbody>{list.map(r => (
@@ -680,8 +679,8 @@ function StoreTab({ month }) {
       </KpiRow>
       {err && <Notice tone="bad">{tr('โหลดข้อมูลสโตร์ไม่สำเร็จ:')} {err}</Notice>}
 
-      <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-        <div style={{ padding: '8px 12px', fontWeight: 800 }}>{tr('ใบจองที่ส่งแล้ว')}</div>
+      <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
+        <div style={{ padding: '8px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{tr('ใบจองที่ส่งแล้ว')}</div>
         {docs === null ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
           : !docs.filter(d => d.status !== 'draft').length ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบจองที่ส่งของเดือนนี้')}</div>
           : (
@@ -705,8 +704,8 @@ function StoreTab({ month }) {
       </div>
 
       {reqs.length > 0 && (
-        <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-          <div style={{ padding: '8px 12px', fontWeight: 800 }}>{tr('ใบขอเบิกที่หัวหน้าอนุมัติแล้ว — รอจ่าย')}</div>
+        <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
+          <div style={{ padding: '8px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{tr('ใบขอเบิกที่หัวหน้าอนุมัติแล้ว — รอจ่าย')}</div>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>{reqs.map(r => (
               <tr key={r.id}>

@@ -14,7 +14,7 @@ import {
 } from 'recharts';
 import { chartAnim } from '../utils/motion';
 import { tr as trI18n } from '../utils/i18n';
-import { statusColor, statusOf } from '../utils/statusTone';
+import { toneVar, statusOf } from '../utils/statusTone';
 
 /** ป้ายหัวคอลัมน์ A/P/Q — ตัวพิมพ์ใหญ่เหมือนบอร์ดโรงงาน (ไม่แปลภาษา: เป็นศัพท์มาตรฐาน OEE) */
 const METRIC_LABEL = { a: 'AVAILABILITY (A)', p: 'PERFORMANCE (P)', q: 'QUALITY (Q)' };
@@ -23,7 +23,7 @@ const METRIC_LABEL = { a: 'AVAILABILITY (A)', p: 'PERFORMANCE (P)', q: 'QUALITY 
 export const METRIC_COLOR = { a: '#22c55e', p: '#f59e0b', q: '#a78bfa' };
 /** สีของตัวเลข OEE รวม — เกณฑ์สากล 80/60 (ใช้กับวงแหวนและตัวเลขกลางวง)
  *  🔴 **token เท่านั้น** (27/11) — เดิมเป็น hex ดิบ `#22c55e/#f59e0b/#ef4444` ⇒ เขียวคนละเฉดกับ
- *  ตัวเลข A/P/Q ที่อยู่ข้างๆ (ตัวนั้นใช้ `statusColor()` ที่เป็น token อยู่แล้ว) + ธีมสว่างไม่เปลี่ยนตาม
+ *  ตัวเลข A/P/Q ที่อยู่ข้างๆ (ตัวนั้นใช้ `toneVar()` · 20/12) + ธีมสว่างไม่เปลี่ยนตาม
  *  · `var()` ใน attribute ของ SVG ใช้ได้ (มีของเดิมในหน้าใช้ `color="var(--blue)"` กับ GaugeRing อยู่แล้ว) */
 export const oeeColor = (v) => (v >= 80 ? 'var(--green)' : v >= 60 ? 'var(--amber)' : 'var(--red)');
 
@@ -120,7 +120,7 @@ export default function OeeHeadline({ oee, a, p, q, target, trend, centerLabel,
             <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{METRIC_LABEL[k]}</div>
             {/* 🚦 เทียบ `target[k]` = เป้าเดียวกับเส้นประในแท่งข้างล่าง (23/09)
                 เกณฑ์ตายตัวทำให้ตัวเลขเขียวทั้งที่ยังไม่ถึงเส้นประข้างๆ */}
-            <div style={{ fontSize: 26, fontWeight: 900, color: statusColor(statusOf(vals[k], target?.[k])) }}>{vals[k] ?? '—'}{vals[k] != null ? '%' : ''}</div>
+            <div style={{ fontSize: 26, fontWeight: 900, color: toneVar(statusOf(vals[k], target?.[k])) }}>{vals[k] ?? '—'}{vals[k] != null ? '%' : ''}</div>
             {trend && <MiniTrend data={trend} dataKey={k} color={METRIC_COLOR[k]} target={target?.[k]} metric={k.toUpperCase()} caption={trendCaption} />}
             {target?.[k] != null && (
               /* ป้ายบอกว่าเส้นประในแท่งคืออะไร — **วาดเป็น `<svg>` ไม่ใช่ตัวอักษร `╌╌`**

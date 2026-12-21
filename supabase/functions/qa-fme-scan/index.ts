@@ -159,7 +159,8 @@ const TELEGRAM_CHAT_ID   = Deno.env.get('TELEGRAM_CHAT_ID');
 //    = error ที่ชี้ทางถูก ("key ผิด") · ดูค่าที่ตั้งไว้จริงได้ที่ `?diag=1`
 const clean = (s: string) => s.replace(/[^\x20-\x7E]/g, '').trim();
 const DR_URL = clean(Deno.env.get('DR_URL') || '').replace(/\/$/, '');
-const DR_KEY = clean(Deno.env.get('DR_ANON_KEY') || '');
+// 🔐 2026-12-17 แผนปิด anon บน DR: ตั้ง secret DR_SERVICE_ROLE_KEY แล้วใช้ตัวนั้นก่อน · ไม่ตั้ง = ใช้ DR_ANON_KEY ตามเดิม
+const DR_KEY = clean(Deno.env.get('DR_SERVICE_ROLE_KEY') || Deno.env.get('DR_ANON_KEY') || '');
 let BOT_TOKEN: string | undefined = TELEGRAM_BOT_TOKEN;
 
 /* ── วันงานไทย (ตัด 08:00) — กฎเดียวกับ getWorkDate ทั้งระบบ ห้ามใช้ toISOString ตรงๆ ── */

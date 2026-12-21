@@ -35,7 +35,8 @@ if (Deno.env.get('GRP_MODE') === '1') {
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const WEBHOOK_SECRET = Deno.env.get('TELEGRAM_WEBHOOK_SECRET') || '';
 const DR_URL = (Deno.env.get('DR_URL') || '').replace(/\/$/, '');
-const DR_KEY = Deno.env.get('DR_ANON_KEY') || '';
+// 🔐 2026-12-17 แผนปิด anon บน DR: ตั้ง secret DR_SERVICE_ROLE_KEY แล้วใช้ตัวนั้นก่อน · ไม่ตั้ง = ใช้ DR_ANON_KEY ตามเดิม
+const DR_KEY = Deno.env.get('DR_SERVICE_ROLE_KEY') || Deno.env.get('DR_ANON_KEY') || '';
 const AI_KEY = Deno.env.get('ANTHROPIC_API_KEY') || '';
 const AI_CHATS = (Deno.env.get('AI_INTAKE_CHAT_IDS') || '').split(',').map((s) => s.trim()).filter(Boolean);
 let BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') || '';

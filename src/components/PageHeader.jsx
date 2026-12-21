@@ -14,6 +14,7 @@ import Icon, { stripIcon } from './Icon';   // ✒️ ไอคอนเส้�
 import TabBar from './TabBar';
 
 import { tr } from '../utils/i18n';
+import { CORE_SHELL, fillCoreTools } from '../utils/coreShell';   // 🧭 20/12 ต้นแบบโครง Core (?shell=core) — ปิด = เหมือนเดิมทุกพิกเซล
 /* ══ 🧭 PageHeader — หัวหน้าเพจมาตรฐาน (breadcrumb + ชื่อหน้า + ปุ่ม + แท็บ) ══════════════
    ทุกหน้าควรขึ้นด้วย component นี้ ห้ามวาดหัวเรื่อง/แถบแท็บเอง
    (ดู docs/NAVIGATION-REVIEW.md — เดิมมีหัวเรื่องแค่ 22 จาก 56 หน้า และแท็บมุมโค้ง 7/8/12 ปนกัน)
@@ -186,6 +187,7 @@ function HeaderSearch({ rootRef, tabKey }) {
 /* ══ 🧰 Tool Bar — (2026-11-25 · คำสั่ง user "ต้องอยู่ตำแหน่งดังภาพตลอด") ══
    27/11 มาตรฐาน 7 ปุ่ม: รีเฟรช · ค้นหา · Export · Import · เพิ่ม · แก้ไข · ลบ — ลำดับตายตัวตาม `TOOL_ORDER`
    08/12 (คำสั่ง user เลือกข้อแรก "ซ่อนช่องที่หน้าไม่ใช้"): **ปุ่มที่หน้าไม่ส่งมา = ไม่วาด** (เลิกช่องจาง 7 ช่องของ 27/11)
+   🧭 20/12 โครง Core (`CORE_SHELL` · user "ต่อดิ"): จอคอม = **6 ปุ่มคงที่ ที่ไม่ใช้หรี่ ไม่ซ่อน** (`fillCoreTools`) ทับกติกา 08/12 · ค้นหาย้ายไปแถบบน · มือถือ/hub ยังตามกติกาเดิม
    06/12 (คำสั่ง user "ถ้าต้องใช้มากกว่า Std ก็เพิ่มเรียงต่อกันตรงขวาบน"): ปุ่มที่ key ไม่อยู่ใน 7 ปุ่ม = ต่อท้ายขวาสุด
    ตามลำดับที่หน้าส่งมา · ไอคอนจาก `glyph` · **ห้ามวางปุ่มคำสั่งในเนื้อหน้าแทน**
    09/12 (OEE รีเฟรชอัตโนมัติ): ปุ่มสลับสถานะส่ง `active:true/false` = กรอบ/พื้น accent + `aria-pressed` (ไม่ใช่สีตามชนิดปุ่ม) */
@@ -197,7 +199,7 @@ const TOOL_DIM  = { add: 'var(--green-dim)', edit: 'var(--amber-dim)', delete: '
    เดิม import=📥 (ถาดลง) export=📤 (ถาดขึ้น) = มุมของระบบ (ข้อมูลไหลเข้า/ออก)
    แต่คนหน้างานอ่าน 📥 ว่า "ดาวน์โหลด" ซึ่งตรงข้ามกับสิ่งที่เขากำลังทำ (เอาไฟล์ขึ้นให้ระบบ)
    ⇒ อัพโหลด = ⬆️ · ดาวน์โหลด = ⬇️ (ตรงกับแอปทั่วไป) · ห้ามสลับกลับโดยไม่ถาม user */
-const TOOL_GLYPH = { refresh: '', search: '', export: '⬇️', import: '⬆️', add: '', edit: '', delete: '' };
+const TOOL_GLYPH = { refresh: '🔄', search: '🔍', export: '⬇️', import: '⬆️', add: '➕', edit: '📝', delete: '🗑️' };
 /* 📱 มือถือ (25/11 "เหมือนจอคอม"): ปุ่มเหลือไอคอน (ป้ายเต็มอยู่ใน title/aria-label) — ไม่งั้น 4 ปุ่มกินทั้งแถวจน Detail Bar เหลือ 0 */
 /* 🔴 10/12 (หน้างานแจ้งเช้า "ปุ่มอัพโหลดหาย" ที่ /customer-demand) — ไอคอนแทนข้อความได้เฉพาะปุ่มที่
    **ความหมายตายตัวจากคีย์** (🔄 รีเฟรช · 🔍 ค้นหา · ➕ เพิ่ม · 📝 แก้ไข · 🗑️ ลบ) ที่เหมือนกันทุกหน้า
@@ -329,7 +331,7 @@ export default function PageHeader({
      แล้วค่อยไปหาช่องตอน *กด* (ไม่เจอ = ขึ้นข้อความ 2.5 วิ) ⇒ ปุ่มลอยในหน้าที่ค้นอะไรไม่ได้เลย
      ⇒ ถาม DOM ก่อนว่ามีช่องเป้าหมายจริงไหม · ไม่มี = ไม่วาดปุ่ม */
   const hasTarget = useHasSearchTarget(rootRef, compactSticky && !ownSearch, String(tab ?? ''));
-  const headerSearch = compactSticky && !ownSearch && hasTarget ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
+  const headerSearch = compactSticky && !ownSearch && !(CORE_SHELL && !isMobile && !inHub) && hasTarget ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
   /* 🧰 09/12 ปุ่มจากแผงลูก (`usePageTools` · Page.jsx) ต่อท้ายปุ่มของหน้า · คีย์ซ้ำ = ของหน้าชนะ · หัวเพจนี้วาด Tool Bar = ประกาศเป็นเจ้าบ้าน */
   const pageTools = useContext(PageToolsContext);
   const addToolHost = pageTools?.addHost;
@@ -339,7 +341,9 @@ export default function PageHeader({
   useEffect(() => (hasHeaderSearch && addSearchHost ? addSearchHost() : undefined), [hasHeaderSearch, addSearchHost]);
   const ownToolKeys = new Set((tools || []).map(t => t.key));
   const childTools = compactSticky && pageTools ? pageTools.list.filter((t, i, a) => !ownToolKeys.has(t.key) && a.findIndex(x => x.key === t.key) === i) : [];
-  const allTools = [...(tools || []), ...childTools];
+  /* 🧭 ต้นแบบ Core: ชื่อหน้าอยู่แถบบนแล้ว · Tool Bar ครบ 6 ปุ่มคงที่ (ที่หน้าไม่มี = หรี่) · ค้นหาย้ายไปแถบบนช่องเดียว */
+  const core = CORE_SHELL && !isMobile && !inHub;
+  const allTools = core ? fillCoreTools([...(tools || []), ...childTools]) : [...(tools || []), ...childTools];
   const toolBar = compactSticky && allTools.length ? <ToolBar tools={allTools} iconOnly={isMobile || std} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
   /* actions = ปุ่ม "คำสั่งระดับหน้า" เท่านั้น (บันทึก/เพิ่ม/พิมพ์/โหมด TV) — ห้ามใส่ตัวกรอง (select/วันที่/ขอบเขต/สเกล)
      ตัวกรองต้องอยู่ `filters` ⇒ ลงใต้แถบแท็บเสมอ (UI-STANDARD §2 ลำดับแนวตั้ง · stdsweep ตรวจ data-ph) */
@@ -499,9 +503,9 @@ export default function PageHeader({
         /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar · 09/12: เว้นเฉพาะตอนค้าง (`bellInset`) */
         paddingRight: bellInset ? 52 : 0,
         ...(isMobile ? { paddingLeft: 50 } : null) } : null) }}>
-      {!compact && crumbs}
+      {!compact && !core && crumbs}
 
-      {(!inHub || sub || actions) && (
+      {(!inHub || sub || actions) && !(core && compactSticky) && (
       <div className="ph-chrome" style={{
         display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center',
         justifyContent: 'space-between', paddingRight: (inHub || bellInset || (sticky && fullSticky)) ? 0 : 52,   // กัน 🔔 ทับ (UI §7) — ใน hub หัวของแม่กันให้แล้ว · ค้างบน = รากเว้นให้แล้ว (09/12)
@@ -537,7 +541,7 @@ export default function PageHeader({
       </div>
       )}
 
-      {compact && !stdOneRow && crumbs}
+      {compact && !stdOneRow && !core && crumbs}
 
       {/* 📍 แถว 2 เมื่อไม่มีแท็บ/ไม่มีรายการ Detail Bar — ถือกลุ่มขวาอย่างเดียว (ไม่วาด ◀ ▶ จางแบบ std 27/11) · "ทั้งหมด" = ล้างตัวกรอง */}
       {emptyDetailRow && (

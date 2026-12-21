@@ -83,7 +83,7 @@ export function dayFromText(text, today) {
   if (m < 1 || m > 12 || d < 1 || d > lastDayOf(yr.y, m)) return { error: `ไม่มีวันที่ ${d}/${m}/${yr.y}` };
   const ds = `${yr.y}-${pad2(m)}-${pad2(d)}`;
   if (ds > today) return { error: yr.guessed ? `${d}/${m}/${yr.y} ยังมาไม่ถึง — ถ้าหมายถึงปีอื่น พิมพ์ปีต่อท้าย เช่น ${d}/${m}/${yr.y - 1}` : `${ds} ยังมาไม่ถึง` };
-  return { from: ds, to: ds, label: `วันที่ ${ds}${yr.guessed ? ' (ไม่ได้ระบุปี = ปีนี้)' : ''}`, explicit: true, day: true };
+  return { from: ds, to: ds, label: `วันที่ ${ds}${yr.guessed ? ' (ไม่ได้ระบุปี = ปีนี้)' : ''}`, explicit: true, day: true, guessed: !!yr.guessed };
 }
 
 /**
@@ -853,8 +853,28 @@ export function lotRefParse(lotRef, { claimDate, prodNos = [] } = {}) {
   const toks = new Set(t.toUpperCase().split(/[^A-Z0-9-]+/).filter(Boolean));
   const tokHit = prodNos.filter(Boolean).map(x => String(x).toUpperCase()).find(x => toks.has(x)) || null;
   const ref = /^\d{4}-\d{2}-\d{2}/.test(String(claimDate || '')) ? String(claimDate).slice(0, 10) : null;
-  const dd = ref ? dayFromText(t, ref) : null;
-  return { date: dd && !dd.error ? dd.from : null, prodNo: prodNoFromText(t) || tokHit };
+  let dd = ref ? dayFromText(t, ref) : null;
+  /* 17/12 คำสั่ง user "ไห้ระบบเดาปีก่อนถ้าวันที่ตกหลังวันเคลม" — เฉพาะตอน "ไม่ได้เขียนปี" เท่านั้น
+     (เคลม ม.ค. อ้าง 28/12 = ธ.ค. ปีก่อน) · เขียนปีมาเอง = เชื่อตามที่เขียน ห้ามดัด · ป้ายบอกว่าเดาปี */
+  let yearGuessed = false, yearShifted = false;
+  if (dd?.error) {
+    const prev = dayFromText(t, `${+ref.slice(0, 4) - 1}-12-31`);
+    if (prev && !prev.error && prev.guessed) { dd = prev; yearGuessed = true; }
+    else {
+      /* 17/12 คำสั่ง user "ไห้เดาปีก่อนด้วยถ้าเขียนปีมาแล้วตกหลังวันเคลม" — เขียนปีมาเอง ⇒ ลบ 1 ปีจากปีที่เขียน
+         ใช้ได้เฉพาะตอนลบแล้วไม่หลังวันเคลม (เขียนปีไกลเกิน = ไม่ใช้ · ห้ามกระโดดหลายปี) · ไม่มีวันนั้นในปีก่อน (29/2) = ไม่ใช้ */
+      const w = dayFromText(t, `${+ref.slice(0, 4) + 1}-12-31`);
+      if (w && !w.error && !w.guessed) {
+        const [y, m, dd2] = w.from.split('-').map(Number);
+        const py = y - 1;
+        if (dd2 <= new Date(Date.UTC(py, m, 0)).getUTCDate()) {
+          const ds = `${py}-${String(m).padStart(2, '0')}-${String(dd2).padStart(2, '0')}`;
+          if (ds <= ref) { dd = { from: ds }; yearShifted = true; }
+        }
+      }
+    }
+  }
+  return { date: dd && !dd.error ? dd.from : null, prodNo: prodNoFromText(t) || tokHit, yearGuessed, yearShifted };
 }
 
 export function claimLotMatch(c, { d, prodNos = [] } = {}) {
@@ -864,7 +884,9 @@ export function claimLotMatch(c, { d, prodNos = [] } = {}) {
   const lr = (!pd || !pn) ? lotRefParse(c?.lot_ref, { claimDate: c?.claim_date, prodNos }) : { date: null, prodNo: null };
   const fromLot = (!pd && !!lr.date) || (!pn && !!lr.prodNo);
   pd = pd || lr.date; pn = pn || lr.prodNo;
-  const src = fromLot ? ' (แกะจาก lot_ref)' : '';
+  const yNote = c?.prod_date ? '' : lr.yearGuessed ? ' · ไม่ได้ระบุปี = เดาเป็นปีก่อนวันเคลม'
+    : lr.yearShifted ? ' · ปีที่เขียนตกหลังวันเคลม = เดาเป็นปีก่อน' : '';
+  const src = fromLot ? ` (แกะจาก lot_ref${yNote})` : '';
   const hitNo = !!pn && new Set(prodNos.filter(Boolean).map(x => String(x).toUpperCase())).has(pn);
   if (pd && pd === d) {
     if (hitNo) return { rank: 0, tag: `🎯 ตรงวันผลิต + ใบผลิตนี้${src}` };

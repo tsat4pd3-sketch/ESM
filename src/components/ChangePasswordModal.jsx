@@ -5,6 +5,7 @@ import Modal from './Modal';
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import PasswordInput from './PasswordInput';
 export default function ChangePasswordModal({ open, onClose, userEmail }) {
   const [current,  setCurrent]  = useState('');
   const [next,     setNext]     = useState('');
@@ -75,26 +76,14 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>
               {tr('รหัสผ่านเดิม')}
             </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type={showCur ? 'text' : 'password'}
-                value={current}
-                onChange={e => setCurrent(e.target.value)}
-                placeholder={tr('กรอกรหัสผ่านปัจจุบัน')}
-                autoComplete="current-password"
-                style={{ paddingRight: 40 }}
-                disabled={loading}
-              />
-              <button
-                type="button"
-                onClick={() => setShowCur(v => !v)}
-                style={{
-                  position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  fontSize: 14, color: 'var(--muted)', padding: 0,
-                }}
-              >{showCur ? <><Icon glyph="🙈" size="1em" /></> : <><Icon glyph="👁" size="1em" /></>}</button>
-            </div>
+            <PasswordInput
+              shown={showCur} onShownChange={setShowCur}
+              value={current}
+              onChange={e => setCurrent(e.target.value)}
+              placeholder={tr('กรอกรหัสผ่านปัจจุบัน')}
+              autoComplete="current-password"
+              disabled={loading}
+            />
           </div>
 
           <div style={{ height: 1, background: 'var(--border)' }} />
@@ -104,29 +93,16 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>
               {tr('รหัสผ่านใหม่')}
             </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type={showNew ? 'text' : 'password'}
-                value={next}
-                onChange={e => setNext(e.target.value)}
-                placeholder={tr('อย่างน้อย 6 ตัวอักษร')}
-                autoComplete="new-password"
-                style={{
-                  paddingRight: 40,
-                  borderColor: weak ? '#ef4444' : next.length >= 6 ? 'var(--accent)' : undefined,
-                }}
-                disabled={loading}
-              />
-              <button
-                type="button"
-                onClick={() => setShowNew(v => !v)}
-                style={{
-                  position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  fontSize: 14, color: 'var(--muted)', padding: 0,
-                }}
-              >{showNew ? <><Icon glyph="🙈" size="1em" /></> : <><Icon glyph="👁" size="1em" /></>}</button>
-            </div>
+            {/* รหัสใหม่ + ยืนยัน แสดง/ซ่อนพร้อมกัน (shown คุมจากข้างนอก · UI §6.60 ข้อ 3) */}
+            <PasswordInput
+              shown={showNew} onShownChange={setShowNew}
+              value={next}
+              onChange={e => setNext(e.target.value)}
+              placeholder={tr('อย่างน้อย 6 ตัวอักษร')}
+              autoComplete="new-password"
+              style={{ borderColor: weak ? '#ef4444' : next.length >= 6 ? 'var(--accent)' : undefined }}
+              disabled={loading}
+            />
             {weak && (
               <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 4 }}>{tr('⚠ ต้องมีอย่างน้อย 6 ตัวอักษร')}</div>
             )}
@@ -137,8 +113,8 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 5 }}>
               {tr('ยืนยันรหัสผ่านใหม่')}
             </label>
-            <input
-              type={showNew ? 'text' : 'password'}
+            <PasswordInput
+              shown={showNew} onShownChange={setShowNew}
               value={confirm}
               onChange={e => setConfirm(e.target.value)}
               placeholder={tr('กรอกรหัสผ่านใหม่อีกครั้ง')}

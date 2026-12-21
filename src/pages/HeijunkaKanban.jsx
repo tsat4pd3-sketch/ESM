@@ -1707,27 +1707,20 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       <PageHeader title={tr('บอร์ดคัมบัง (ทุกสโตร์) — Heijunka')} icon="🎴"
         tabs={isOps ? undefined : viewTabs} tab={viewMode} onTab={setViewMode}
         tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) — ปุ่ม CSV เดิมในแถบกรองยังอยู่ */
-        sub={<>
-          {tr("ความต้องการพาร์ทย่อย")}{isBackDate ? '' : tr("ตามแผนผลิตวันนี้")} · {tr("แตกจาก BOM ของแต่ละ")} product
-          {/* ⚠️ ดูวันย้อนหลัง/ล่วงหน้าต้องเห็นชัด — รอบที่ยังไม่ยืนยันของวันเก่าจะขึ้น 🔴 ค้างส่ง ทั้งกระดาน
-              ถ้าไม่ติดป้ายบอก คนอ่านจะเข้าใจว่าเป็นของวันนี้แล้ววิ่งไปตามงานที่ผ่านไปแล้ว */}
-          {isBackDate && (
-            <div style={{
-              marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 8, padding: '4px 10px',
-              borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
-              background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)',
-            }}>
-              {tr("กำลังดูวันที่")} {workDate} ({tr("ไม่ใช่วันงานปัจจุบัน")})
-              {/* 11/12 (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — สต็อกอ่านจาก line_stock_summary = ยอด "ตอนนี้"
-                  ไม่มียอด ณ สิ้นวันนั้น ⇒ คอลัมน์สต็อก/ต้องเบิก (NET)/จำนวนคัมบัง ของวันเก่า คิดด้วยสต็อกวันนี้ ต้องเขียนบอก */}
-              <span style={{ fontWeight: 600 }}>· {tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}</span>
-              <button onClick={() => setWorkDate(liveWorkDate)} style={{
-                padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700,
-                fontFamily: 'var(--font-body)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text2)',
-              }}>{tr('⟳ กลับวันนี้')}</button>
-            </div>
-          )}
-        </>} />
+        sub={isBackDate ? (
+          <div style={{
+            display: 'inline-flex', alignItems: 'center', gap: 8, padding: '4px 10px',
+            borderRadius: 'var(--r-pill)', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
+            background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)',
+          }}>
+            {tr("กำลังดูวันที่")} {workDate} ({tr("ไม่ใช่วันงานปัจจุบัน")})
+            <span style={{ fontWeight: 600 }}>· {tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}</span>
+            <button type="button" onClick={() => setWorkDate(liveWorkDate)} style={{
+              padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700,
+              fontFamily: 'var(--font-body)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text2)',
+            }}>{tr('⟳ กลับวันนี้')}</button>
+          </div>
+        ) : undefined} />
       {/* 📋 19/11 (mockup รับ/ส่งของที่ user เคาะ) — ops = "1 หน้า 1 งาน": แถบกรองแผน/สรุป demand/คำอธิบาย
           ไม่วาดที่นี่ · ตัวกรองที่มีผลกับคิวจริง (วันที่/กะ — รอบส่ง) ย้ายไปแถบเดียวใน UnifiedStoreBoard
           ขอบเขตไลน์/ชิปประเภท/CSV มีผลกับตาราง demand เท่านั้น ⇒ อยู่ที่ /heijunka (จอดูสัญญาณ) */}
@@ -1739,7 +1732,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             setScopeSet(meta?.lines?.length ? new Set(meta.lines) : null);
           }} />
         {acctScope.unsure && (linesArr.length > 0 || !loading) && (
-          <span title={tr('ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง) — ค่าเริ่มต้นจึงเป็นทั้งโรงงาน')}
+          <span data-tip={tr('ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง) — ค่าเริ่มต้นจึงเป็นทั้งโรงงาน')}
             style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)',
               border: '1px solid var(--amber-line)', borderRadius: 999, padding: '4px 10px', whiteSpace: 'nowrap' }}>
             ⚠ {tr("ตัดขอบเขตไม่ได้")}
@@ -1751,10 +1744,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         <span className="sep" />
         {/* 🧰 18/11 (audit Choice overload): ชิปประเภทพาร์ท 5 ตัวพับหลัง "ตัวกรองเพิ่มเติม" — ตั้งค่าไว้ = กางเอง + ปุ่มบอกค่า */}
         <FilterMore id="hk-more-filters" defaultOpen={!!matFilter}>
-        <button onClick={() => setMatFilter('')} style={{
+        <button type="button" onClick={() => setMatFilter('')} style={{
           padding: '8px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
           background: matFilter === '' ? 'var(--accent)' : 'var(--bg2)',
-          color: matFilter === '' ? '#08130a' : 'var(--text2)',
+          color: matFilter === '' ? 'var(--accent-ink)' : 'var(--text2)',
           border: `1px solid ${matFilter === '' ? 'var(--accent)' : 'var(--border)'}`,
         }}>{ALL.type}</button>
         {MAT_PREFIXES.map(m => (
@@ -1823,12 +1816,12 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       {/* 🧭 แท็บย้ายขึ้น PageHeader แล้ว (UI-STANDARD: ชื่อหน้า → แท็บ → แถบกรอง → เนื้อหา)
           เหลือไว้ที่นี่แค่บรรทัดบอกว่า "แท็บที่เปิดอยู่ตอบคำถามอะไร" — ป้ายแท็บสั้นเกินกว่าจะอธิบายตัวเอง */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10,
-        padding: '7px 12px', borderRadius: 'var(--r-md)', background: 'var(--bg2-surf)', border: '1px solid var(--border)',
+        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8,
+        padding: '6px 12px', borderRadius: 'var(--r-md)', background: 'var(--bg2-surf)', border: '1px solid var(--border)',
       }}>
         <span style={{
           fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 'var(--r-pill)', whiteSpace: 'nowrap',
-          background: viewAct ? 'var(--green-dim)' : 'rgba(148,163,184,0.14)',
+          background: viewAct ? 'var(--green-dim)' : 'var(--bg3)',
           color: viewAct ? 'var(--green)' : 'var(--muted)',
         }}>{viewAct ? <><Icon glyph="🖐" size="1em" /> {tr('กดทำงานได้')}</> : <><Icon glyph="👁️" size="1em" /> {tr('ดูอย่างเดียว')}</>}</span>
         <span style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600 }}>
@@ -1837,7 +1830,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         {/* 👁 04/11 — /heijunka ดูสัญญาณอย่างเดียว · บอกทางไปจอทำรายการทุกมุมมอง */}
         {!isOps && (
           <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out">{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in">{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
+            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
           </span>
         )}
         {viewMode === 'demand' && (
@@ -1874,7 +1867,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               <Segmented value={shiftFilter} onChange={setShiftFilter} label={tr('กะ')}
                 options={[{ value: 'all', label: ALL.shift }, { value: 'day', label: tr(SHIFT_LABEL.day) }, { value: 'night', label: tr(SHIFT_LABEL.night) }]} />
               {isBackDate && (
-                <button type="button" onClick={() => setWorkDate(liveWorkDate)} title={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}`}
+                <button type="button" onClick={() => setWorkDate(liveWorkDate)} data-tip={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}`}
                   style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)',
                     borderRadius: 999, padding: '4px 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                   ⚠ {tr("ดูวันที่")} {workDate} · {tr("สต็อก = ปัจจุบัน")} · ⟳ {tr("กลับวันนี้")}
@@ -1934,18 +1927,18 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           <div className="table-sticky" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
               <thead>
-                <tr style={{ background: 'var(--bg2)' }}>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1 }}>{tr('พาร์ทย่อย')}</th>
+                <tr style={{ background: 'var(--core-head)' }}>
+                  <th style={{ padding: '9px 12px', fontSize: 12, fontWeight: 700, color: 'var(--text)', textAlign: 'left', position: 'sticky', top: 0, left: 0, background: 'var(--core-head)', zIndex: 3, boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' }}>{tr('พาร์ทย่อย')}</th>
                   {view.cols.map(c => (
-                    <th key={c.id} style={{ padding: '10px 12px', fontSize: 11, fontWeight: 800, color: 'var(--text2)', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                    <th key={c.id} style={{ padding: '9px 12px', fontSize: 12, fontWeight: 700, color: 'var(--text)', textAlign: 'center', whiteSpace: 'nowrap', position: 'sticky', top: 0, background: 'var(--core-head)', zIndex: 2, boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' }}>
                       {c.line}<br />
                       <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{SHIFT_LABEL[c.shift] || c.shift}</span>
                     </th>
                   ))}
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'right' }}>Gross</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 800, color: 'var(--green)', textAlign: 'right' }}>Stock</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 800, color: 'var(--accent)', textAlign: 'right' }}>NET</th>
-                  <th style={{ padding: '10px 12px', fontSize: 11, fontWeight: 800, color: 'var(--amber)', textAlign: 'right' }}>KANBAN</th>
+                  <th style={{ padding: '9px 12px', fontSize: 12, fontWeight: 700, color: 'var(--text)', textAlign: 'right', position: 'sticky', top: 0, background: 'var(--core-head)', zIndex: 2, boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' }}>Gross</th>
+                  <th style={{ padding: '9px 12px', fontSize: 12, fontWeight: 700, color: 'var(--green)', textAlign: 'right', position: 'sticky', top: 0, background: 'var(--core-head)', zIndex: 2, boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' }}>Stock</th>
+                  <th style={{ padding: '9px 12px', fontSize: 12, fontWeight: 700, color: 'var(--accent)', textAlign: 'right', position: 'sticky', top: 0, background: 'var(--core-head)', zIndex: 2, boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' }}>NET</th>
+                  <th style={{ padding: '9px 12px', fontSize: 12, fontWeight: 700, color: 'var(--amber)', textAlign: 'right', position: 'sticky', top: 0, background: 'var(--core-head)', zIndex: 2, boxShadow: 'inset 0 -1px 0 var(--core-head-line)' }}>KANBAN</th>
                 </tr>
               </thead>
               <tbody>
@@ -1954,7 +1947,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
                   const stockCovered = r.netTotal === 0;
                   return (
                     <tr key={r.mat_no} style={{ opacity: stockCovered ? 0.55 : 1 }}>
-                      <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }}>
+                      <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                           <PartThumb url={imgOf(r.mat_no)} alt={`${r.part_name || ''} MAT ${r.mat_no}`} size={34} radius={6} />
                           <div style={{ minWidth: 0 }}>
@@ -1965,17 +1958,17 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
                         </div>
                       </td>
                       {view.cols.map(c => (
-                        <td key={c.id} style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'center', fontSize: 13, color: r.perCol[c.id] ? 'var(--text)' : 'var(--muted)', fontWeight: r.perCol[c.id] ? 700 : 400 }}>
+                        <td key={c.id} style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'center', fontSize: 13, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)', color: r.perCol[c.id] ? 'var(--text)' : 'var(--muted)', fontWeight: r.perCol[c.id] ? 700 : 400 }}>
                           {r.perCol[c.id] ? fmt(r.perCol[c.id]) : '—'}
                         </td>
                       ))}
-                      <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 13, color: 'var(--muted)' }}>
+                      <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 13, color: 'var(--muted)', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>
                         {fmt(r.grossTotal)}
                       </td>
-                      <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 13, fontWeight: 700, color: 'var(--green)' }}>
+                      <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 13, fontWeight: 700, color: 'var(--green)', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>
                         {r.totalStock > 0 ? fmt(r.totalStock) : '—'}
                       </td>
-                      <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 15, fontWeight: 900, color: stockCovered ? 'var(--green)' : 'var(--accent)' }}>
+                      <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 15, fontWeight: 900, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)', color: stockCovered ? 'var(--green)' : 'var(--accent)' }}>
                         {stockCovered ? tr("✓ พอ") : fmt(r.netTotal)} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{r.uom}</span>
                       </td>
                       <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right' }}>
@@ -2085,7 +2078,7 @@ function ReceiveModal({ round, parts, mode, fmt, saving, onCancel, onSubmit }) {
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
           <button onClick={onCancel} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
           <BusyButton bare onClick={() => onSubmit(actual)} busy={saving}
-            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: mode === 'full' ? '#22c55e' : '#f59e0b', color: '#08130a', cursor: 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: saving ? 0.6 : 1 }}>
+            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: mode === 'full' ? 'var(--green)' : 'var(--amber)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: saving ? 0.6 : 1 }}>
             {mode === 'full' ? tr('ยืนยันรับครบ') : tr('บันทึกรับไม่ครบ')}
           </BusyButton>
         </div>

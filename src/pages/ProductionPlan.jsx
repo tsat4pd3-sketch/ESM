@@ -47,7 +47,7 @@ const FactRow = ({ children }) => (
    · ข้างในชิปก็ต้อง `flexWrap:'wrap'` เผื่อป้ายยาว — ชิ้นที่ห้ามแตกมีแค่ label กับ value */
 const Fact = ({ icon, label, value, title = '', warn = '', warnTone = false }) => (
   <>
-    <span title={title} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, flexWrap: 'wrap', minWidth: 0 }}>
+    <span data-tip={title || undefined} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, flexWrap: 'wrap', minWidth: 0 }}>
       {icon && <span><Icon glyph={icon} size="1em" /></span>}
       <span style={{ whiteSpace: 'nowrap' }}>{label}</span>
       <b style={{ whiteSpace: 'nowrap', color: warnTone ? 'var(--amber)' : 'var(--text2)' }}>{value}</b>
@@ -688,8 +688,12 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
   /* ── styles ── */
   const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: 14 };
   const chip = (color, bg) => ({ fontSize: 11, fontWeight: 800, color, background: bg || `${tint(color, 'dim')}`, border: `1px solid ${tint(color, 'line')}`, borderRadius: 6, padding: '2px 7px', whiteSpace: 'nowrap' });
-  const th = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', textAlign: 'right' };
-  const td = { padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap', textAlign: 'right' };
+  const th = {
+    padding: '8px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text2)', background: 'var(--core-head)',
+    whiteSpace: 'nowrap', textAlign: 'right', position: 'sticky', top: 0, zIndex: 2,
+    boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line)',
+  };
+  const td = { padding: '7px 10px', fontSize: 12.5, whiteSpace: 'nowrap', textAlign: 'right', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' };
   const confChip = (c) => c === 'high' ? null : <span style={chip(c === 'med' ? 'var(--amber)' : 'var(--red)')}>{c === 'med' ? tr('ข้อมูลปานกลาง') : tr('ข้อมูลน้อย')}</span>;
 
   return (
@@ -708,7 +712,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
         )}
         {(areas.length > 0 || areaParam) && !areaInBar && (
           <StorageLocSelect kinds={['production']} allowFree={false} value={areaParam}
-            onChange={(v) => setArea(v?.code || '')} placeholder={tr('ทุกพื้นที่ผลิต')} style={{ minWidth: 200 }} />
+            onChange={(v) => setArea(v?.code || '')} placeholder={tr('ทุกพื้นที่ผลิต')} style={{ minWidth: 'min(100%, 200px)' }} />
         )}
         {areaUnknown && (
           <span style={{ fontSize: 12, color: 'var(--amber)' }}>
@@ -717,12 +721,12 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
           </span>
         )}
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}
-          title={tr('ระเบิด BOM ของพาร์ทที่ลูกค้าสั่ง เพื่อให้ไลน์ที่ทำพาร์ทลูกเห็นงานของตัวเองในแผนด้วย')}>
+          data-tip={tr('ระเบิด BOM ของพาร์ทที่ลูกค้าสั่ง เพื่อให้ไลน์ที่ทำพาร์ทลูกเห็นงานของตัวเองในแผนด้วย')}>
           <input type="checkbox" checked={useBom} onChange={e => setUseBom(e.target.checked)} style={{ width: 'auto' }} />
           {<><Icon glyph="🌳" size="1em" /> {tr('รวมงานจาก BOM')}</>}
         </label>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}
-          title={tr('หักของที่มีอยู่แล้วใน STORE ออกจากความต้องการก่อน (ของกองเดียวใช้ได้ครั้งเดียว เรียงตามวัน)')}>
+          data-tip={tr('หักของที่มีอยู่แล้วใน STORE ออกจากความต้องการก่อน (ของกองเดียวใช้ได้ครั้งเดียว เรียงตามวัน)')}>
           <input type="checkbox" checked={useBuffer} onChange={e => setUseBuffer(e.target.checked)} style={{ width: 'auto' }} />
           {<><Icon glyph="📦" size="1em" /> {tr('หักสต็อก STORE')}</>}
         </label>
@@ -903,7 +907,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
           />
           <button type="button" onClick={() => setMode(mode === 'slide' ? 'chart' : 'slide')}
             aria-pressed={mode === 'slide'}
-            title={tr('รูปแบบนำเสนอสำหรับฉายขึ้นจอโรงงาน — เลขชุดเดียวกับกราฟ')}
+            data-tip={tr('รูปแบบนำเสนอสำหรับฉายขึ้นจอโรงงาน — เลขชุดเดียวกับกราฟ')}
             style={{
               marginLeft: 'auto', padding: '6px 13px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
               border: `1px solid ${mode === 'slide' ? 'var(--accent)' : 'var(--border2)'}`,
@@ -986,10 +990,10 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
                   ? <span style={chip('var(--green)')}>{tr('✅ กะเช้าปกติพอ ไม่ต้องเปิด OT')}</span>
                   : <span style={chip('var(--amber)')}>{tr('ต้องเปิด:')} {nightDays ? `${tr("กะดึก")} ${nightDays} ${tr("วัน")} · ` : ''}{otDays ? `OT ${otDays} ${tr("วัน")} · ` : ''}{recall75Days ? `${tr("ยกเลิกหยุด")}75% ${recall75Days} ${tr("วัน")} · ` : ''}{holidayDays ? `${tr("ทำวันหยุด")} OT ${holidayDays} ${tr("วัน")}` : ''}</span>)}
               {sd75Total > 0 && (recall75Days > 0
-                ? <span style={chip('var(--blue)')} title={tr('วัน ม.75 ที่มี order ชน/งานค้าง — ต้องเรียกพนักงานมาทำงาน (ค่าแรงปกติ)')}>{<><Icon glyph="⚡" size="1em" /> {tr('ม.75: หยุดได้')}</>} {sd75Stoppable}/{sd75Total} {tr('วัน — ต้องเรียกมาทำ')} {recall75Days} {tr('วัน')}</span>
-                : <span style={chip('var(--green)')} title={tr('ทุกวัน ม.75 ในช่วงนี้ ไลน์นี้ไม่มี order ชน — หยุดตามมาตรการได้')}>{tr('ม.75: หยุดได้ทั้ง')} {sd75Total} {tr('วัน (order ไม่ชน)')}</span>)}
-              {carryPcs > 0 && <span style={chip('var(--amber)')} title={tr('ออเดอร์ pending ที่วันส่งผ่านมาแล้ว (ย้อน 30 วัน) — รวมเป็นงานค้างตั้งต้นของแผน (convention เดียวกับ Rundown: ค้างเก่ารวมเข้าวันนี้)')}>{<><Icon glyph="⏰" size="1em" /> {tr('ยกมาจากค้างส่งเก่า')}</>} {Math.round(carryPcs).toLocaleString()} {tr('ชิ้น')}</span>}
-              {unknownCap > 0 && <span style={chip('var(--muted)')} title={tr('พาร์ทที่ยังไม่มีประวัติกำลังผลิต/ไม่รู้จักไลน์')}>{unknownCap.toLocaleString()} {tr('ชิ้นไม่รู้กำลัง')}</span>}
+                ? <span style={chip('var(--blue)')} data-tip={tr('วัน ม.75 ที่มี order ชน/งานค้าง — ต้องเรียกพนักงานมาทำงาน (ค่าแรงปกติ)')}>{<><Icon glyph="⚡" size="1em" /> {tr('ม.75: หยุดได้')}</>} {sd75Stoppable}/{sd75Total} {tr('วัน — ต้องเรียกมาทำ')} {recall75Days} {tr('วัน')}</span>
+                : <span style={chip('var(--green)')} data-tip={tr('ทุกวัน ม.75 ในช่วงนี้ ไลน์นี้ไม่มี order ชน — หยุดตามมาตรการได้')}>{tr('ม.75: หยุดได้ทั้ง')} {sd75Total} {tr('วัน (order ไม่ชน)')}</span>)}
+              {carryPcs > 0 && <span style={chip('var(--amber)')} data-tip={tr('ออเดอร์ pending ที่วันส่งผ่านมาแล้ว (ย้อน 30 วัน) — รวมเป็นงานค้างตั้งต้นของแผน (convention เดียวกับ Rundown: ค้างเก่ารวมเข้าวันนี้)')}>{<><Icon glyph="⏰" size="1em" /> {tr('ยกมาจากค้างส่งเก่า')}</>} {Math.round(carryPcs).toLocaleString()} {tr('ชิ้น')}</span>}
+              {unknownCap > 0 && <span style={chip('var(--muted)')} data-tip={tr('พาร์ทที่ยังไม่มีประวัติกำลังผลิต/ไม่รู้จักไลน์')}>{unknownCap.toLocaleString()} {tr('ชิ้นไม่รู้กำลัง')}</span>}
             </div>
             {/* 📊 กราฟก่อน ตารางทีหลัง — โรงงานอ่านกราฟเร็วกว่า (user 06/10)
                 แท่ง = ภาระของวันนั้น (กะ) · เส้น = กำลังที่มี ⇒ แท่งพ้นเส้น = ต้องเปิดเพิ่ม */}
@@ -1010,7 +1014,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
                 const top = d.plan.includes('holiday_work') ? PLAN_META.holiday_work : d.plan.includes('recall75') ? PLAN_META.recall75 : d.plan.includes('night') ? PLAN_META.night : d.plan.includes('ot') ? PLAN_META.ot : d.plan.includes('day') ? PLAN_META.day : null;
                 const dd = new Date(`${d.date}T12:00:00`);
                 return (
-                  <div key={d.date} title={`${fmtDate(d.date)}${d.sd75 ? tr(' (หยุดจ่าย 75% — ม.75)') : d.holiday ? tr(' (วันหยุด)') : ''}\n${tr("ดิววันนี้")} ${Math.round(d.duePcs).toLocaleString()} ${tr("ชิ้น")} (${d.dueLoad.toFixed(2)} ${tr("กะ")})\n${tr("แผน")}: ${d.plan.map(p => tr(PLAN_META[p]?.label) || p).join(' ') || (d.holiday ? tr('หยุด') : tr('ว่าง'))}\n${tr("ค้างยกไป")} ${d.backlog.toFixed(2)} ${tr("กะ")}`}
+                  <div key={d.date} data-tip={`${fmtDate(d.date)}${d.sd75 ? tr(' (หยุดจ่าย 75% — ม.75)') : d.holiday ? tr(' (วันหยุด)') : ''}\n${tr("ดิววันนี้")} ${Math.round(d.duePcs).toLocaleString()} ${tr("ชิ้น")} (${d.dueLoad.toFixed(2)} ${tr("กะ")})\n${tr("แผน")}: ${d.plan.map(p => tr(PLAN_META[p]?.label) || p).join(' ') || (d.holiday ? tr('หยุด') : tr('ว่าง'))}\n${tr("ค้างยกไป")} ${d.backlog.toFixed(2)} ${tr("กะ")}`}
                     style={{ flexShrink: 0, width: 40, textAlign: 'center' }}>
                     <div style={{ fontSize: 11, color: d.sd75 ? 'var(--blue)' : d.holiday ? 'var(--red)' : 'var(--muted)' }}>{weekdaysMin()[dd.getDay()]}</div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text2)' }}>{dd.getDate()}</div>
@@ -1043,7 +1047,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
                 return ds == null ? null : (hasNightShift(viewLines, line.name) ? ds * 2 : ds);
               })()}
             />
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
                 <thead><tr>
                   <th style={{ ...th, textAlign: 'left' }}>{tr('เดือน')}</th>

@@ -2,6 +2,8 @@ import React, { Suspense, useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { UserContext, Sidebar, NAV_ITEMS, NAV_GROUP_ORDER, NAV_GROUP_META, NotificationBell } from '../src/App'
+import TopHeader from '../src/components/TopHeader'
+import { CORE_SHELL } from '../src/utils/coreShell'
 import { motion } from 'framer-motion'
 import { railPill } from '../src/utils/motion'
 import Icon from '../src/components/Icon'
@@ -22,6 +24,7 @@ import ScanWedgeGuard from '../src/components/ScanWedgeGuard'
 import { ToastContainer } from '../src/components/Toast'
 import ConfirmHost from '../src/components/ConfirmHost'   // ❓ กล่องยืนยันกลาง (18/11) — ไม่มี = askConfirm ถอยไป window.confirm แล้ว sweep วัดกล่องในแอปไม่ได้
 import '../src/index.css'
+import '../src/styles/stdBridge.css'
 
 /* 🎯 06/12 (smf01): หน้ากิจกรรมที่แยกโฟลเดอร์ (`pages/activityXxx/ActivityXxx.jsx` — 5S · CFO · Smart Factory · 100P · KYT)
    เดิมสวีปไม่เห็นเลย (glob แค่ชั้นบน) ⇒ เอาเข้าลิสต์ด้วยคีย์ชื่อไฟล์ เหมือนหน้าชั้นบน (`?p=ActivityKyt&tab=edit`) */
@@ -83,9 +86,12 @@ const SECTIONS = (new URLSearchParams(location.search).get('sections') || '').sp
    🔴 เลือก **2** โดยเจตนา = ไลน์**ลูก** ของไลน์ 1 และมีหลานคือไลน์ 4 (`PARENT_OF = {2:1, 3:1, 4:2}`)
       ⇒ กิ่ง "ไลน์ลูกตกทอดจากไลน์แม่" + "ไล่ขึ้นหา ancestor" + "ครอบครัวไลน์" ถูกรันจริง
       ตั้งเป็นไลน์แม่ (1) จะไม่เคยเดินสายตกทอดขึ้นเลย */
+/* ?allunits=1 — ใบผ่านข้ามหน่วย (`profiles.all_units` · 17/12) · ไม่ใส่ = เหมือนเดิมทุกหน้า
+   ใช้เปิดจอที่กรองด้วย writeUnits/allUnits (เช่น /display-rotation ⇒ เดิมเห็น 0 จอเสมอใน harness) */
+const ALL_UNITS = new URLSearchParams(location.search).get('allunits') === '1';
 const CTX = { role:ROLE, lineId:2, team:'A', section:SECTIONS[0] || 'PD1', sections:SECTIONS, fullName:'ทดสอบ ระบบ',
   userId:'x', email:'a@b.c', position:'หัวหน้าส่วน', signatureUrl:null, avatarUrl:null,
-  mtnTeams:[], isDeptAdmin:false, sidebarOpen:false }
+  mtnTeams:[], isDeptAdmin:false, sidebarOpen:false, ...(ALL_UNITS ? { allUnits: true } : {}) }
 
 /* ?p=__sidebar — วัด sidebar แบบ D (rail + แผงลอย) นอกแอปจริง · role=admin เพื่อให้เห็นเมนูครบ
    จำลอง marginLeft แบบเดียวกับ ProtectedLayout เพื่อวัดว่าเนื้อหาถูกบีบเมื่อไหร่ */
@@ -217,6 +223,8 @@ function App(){
         {/* 📺 ?tvshell=1: main ไม่เลื่อนเอง (ทั้งเอกสารเลื่อน) เหมือน App จริง — ตัววนจอแบ่งส่วนด้วย window.scrollTo */}
         <main id="mainbox" style={{ flex:1, minHeight:'100vh', paddingTop:14, background:'var(--bg)',
           ...(TV_SHELL ? { overflowX:'clip' } : { overflowY:'auto', overflowX:'hidden' }), minWidth:0 }}>
+          {/* 🧭 20/12 ต้นแบบแถบบน Core — เฉพาะ localStorage esm_shell=core (uishot LS=) · ปิด = harness เดิมเป๊ะ */}
+          {CORE_SHELL && <TopHeader navItem={NAV_ITEMS.find(n => n.to === String(ENTRY).split('?')[0])} pathname={String(ENTRY).split('?')[0]} userName="2102899 ตัวอย่าง ผู้ใช้" />}
           <ScrollHint/><EB><Suspense fallback={<div>loading</div>}>{C ? <C {...(VARIANTS[name] || {})}/> : null}</Suspense></EB>
           {/* ToastContainer ต้องมีในหน้าปกติด้วย (05/10) — เดิมมีแค่ใน FeedbackLab ⇒ toast จากหน้าอื่น (เช่น "ขอบเขตนอกสังกัด" ของบอร์ด KPI) ไม่โผล่ ตรวจอัตโนมัติไม่ได้ */}
           <ToastContainer/><ConfirmHost/>

@@ -317,6 +317,8 @@ const OEETooltip = ({ active, payload, label }) => {
 /* 📊 GaugeRing · MiniTrend · หัวแดชบอร์ด OEE ย้ายไป `src/components/OeeHeadline.jsx` (27/11)
    — แท็บ "รายพาร์ท" ใช้ก้อนเดียวกัน ⇒ ของกลาง (CLAUDE.md 26/11 · UI §0.1) */
 
+const METRIC_TOKEN = { a: 'var(--green)', p: 'var(--amber)', q: 'var(--blue)' };
+
 // ── Vertical metric bar (Live session card) ───────────────────────
 function MetricColumn({ label, value, target, color }) {
   const H = 130;
@@ -1774,7 +1776,6 @@ export default function OEEAnalytics() {
     <Page>
       <PageHeader
         title="OEE Analytics" icon="📈"
-        sub={trI18n('วิเคราะห์ประสิทธิภาพการผลิต — Availability · Performance · Quality')}
         tabs={[
           { key: 'today', label: trI18n("ภาพรวมวันนี้") },
           { key: 'trend', label: trI18n("แนวโน้ม/ประวัติ") },
@@ -1791,13 +1792,13 @@ export default function OEEAnalytics() {
         actions={<>
           {canSetTarget && (
             <button type="button" className="pg-btn"
-              onClick={() => setShowTargetModal(true)} title={trI18n('ตั้ง Target A/P/Q รายกรุ๊ป (OEE = A×P×Q อัตโนมัติ) — ระดับส่วนคำนวณจากค่าเฉลี่ยของกรุ๊ป')}>
+              onClick={() => setShowTargetModal(true)} data-tip={trI18n('ตั้ง Target A/P/Q รายกรุ๊ป (OEE = A×P×Q อัตโนมัติ) — ระดับส่วนคำนวณจากค่าเฉลี่ยของกรุ๊ป')}>
               {trI18n('ตั้ง Target')}
             </button>
           )}
           {canExportReview && (
             <button type="button" className="pg-btn"
-              onClick={() => setShowReviewExport(true)} title={trI18n('สร้างเด็ค Monthly Performance Review (.pptx) ตาม template TSG จากข้อมูลเดือนที่เลือก')}>
+              onClick={() => setShowReviewExport(true)} data-tip={trI18n('สร้างเด็ค Monthly Performance Review (.pptx) ตาม template TSG จากข้อมูลเดือนที่เลือก')}>
               {trI18n('รายงานเดือน')}
             </button>
           )}
@@ -1838,7 +1839,7 @@ export default function OEEAnalytics() {
                 ตัวเลือก = ชิ้นงานที่ **เดินจริงในวันนี้** ตามขอบเขตที่กรองอยู่ */}
             <select value={tdPartOptions.some(r => r.key === selPart) ? selPart : ''}
               onChange={e => setSelPart(e.target.value)} disabled={!tdPartOptions.length}
-              title={trI18n('เลือกชิ้นงานที่จะดู OEE เฉพาะตัวนั้น (ของวันนี้)')}
+              data-tip={trI18n('เลือกชิ้นงานที่จะดู OEE เฉพาะตัวนั้น (ของวันนี้)')}
               style={{ maxWidth: 'min(300px, 100%)' }}>
               <option value="">{tdPartOptions.length ? trI18n('ทุกชิ้นงาน (ภาพรวมไลน์)') : trI18n('ยังไม่มีชิ้นงานในวันนี้')}</option>
               {tdPartOptions.map(r => (
@@ -1882,7 +1883,7 @@ export default function OEEAnalytics() {
               centerLabel={tdPartPick ? trI18n('OEE ของชิ้นงานนี้วันนี้') : trI18n('OEE รวมวันนี้')}
               targetTitle={tdTarget.configured ? trI18n('เป้าจากการตั้งค่ารายกรุ๊ป (section = เฉลี่ยของกรุ๊ป)') : trI18n('ค่ามาตรฐาน — ยังไม่ตั้ง target กรุ๊ปใน scope นี้')}
               note={tdLiveCount > 0 ? (
-                <div style={{ fontSize: 11, color: 'var(--muted)', margin: '-4px 0 8px' }} title={trI18n(LIVE_MIX_NOTE)}>
+                <div style={{ fontSize: 11, color: 'var(--muted)', margin: '-4px 0 8px' }} data-tip={trI18n(LIVE_MIX_NOTE)}>
                   🟢 {trI18n("รวมค่าสดของ")} {tdLiveCount} {trI18n("กะที่ยังไม่ปิด")} <MoreMark text={trI18n(LIVE_MIX_NOTE)} />
                 </div>
               ) : null}
@@ -1929,9 +1930,9 @@ export default function OEEAnalytics() {
                     <span>= <b style={{ color: 'var(--amber)' }}>{((tdKpi.breakMinTotal + tdKpi.plannedMinTotal) / tdKpi.shiftMinSum * 100).toFixed(1)}%</b> {trI18n('ของเวลากะ')}</span>
                   </div>
                   <div style={{ display: 'flex', height: 9, borderRadius: 'var(--r-xs)', overflow: 'hidden', background: 'var(--bg3)', marginTop: 8 }}>
-                    <div style={{ width: `${tdKpi.ooe ?? 0}%`, background: 'var(--green)' }} title={trI18n('สร้างของดี')} />
-                    <div style={{ width: `${Math.max(0, (tdKpi.netAvailMin / tdKpi.shiftMinSum * 100) - (tdKpi.ooe ?? 0))}%`, background: 'var(--blue)' }} title={trI18n('เสียตอนเดินเครื่อง')} />
-                    <div style={{ flex: 1, background: 'var(--amber)' }} title={trI18n('พัก + หยุดตามแผน')} />
+                    <div style={{ width: `${tdKpi.ooe ?? 0}%`, background: 'var(--green)' }} data-tip={trI18n('สร้างของดี')} />
+                    <div style={{ width: `${Math.max(0, (tdKpi.netAvailMin / tdKpi.shiftMinSum * 100) - (tdKpi.ooe ?? 0))}%`, background: 'var(--blue)' }} data-tip={trI18n('เสียตอนเดินเครื่อง')} />
+                    <div style={{ flex: 1, background: 'var(--amber)' }} data-tip={trI18n('พัก + หยุดตามแผน')} />
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 5 }}>{trI18n('🟩 สร้างของดี · 🟪 เสียตอนเดินเครื่อง · 🟧 พัก+หยุดตามแผน (OEE ไม่เห็นส่วนนี้)')}</div>
                 </>) : <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('ยังไม่มีกะปิด')}</div>}
@@ -1997,9 +1998,9 @@ export default function OEEAnalytics() {
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>TARGET {(liveTarget || tdTarget).oee}%</div>
                   </div>
                   <div style={{ display: 'flex', gap: 14, flex: 'none' }}>
-                    <MetricColumn label="A" value={tdLiveRow?.calcA} target={(liveTarget || tdTarget).a} color={METRIC_COLOR.a} />
-                    <MetricColumn label="P" value={tdLiveRow?.calcP} target={(liveTarget || tdTarget).p} color={METRIC_COLOR.p} />
-                    <MetricColumn label="Q" value={tdLiveRow?.calcQ} target={(liveTarget || tdTarget).q} color={METRIC_COLOR.q} />
+                    <MetricColumn label="A" value={tdLiveRow?.calcA} target={(liveTarget || tdTarget).a} color={METRIC_TOKEN.a} />
+                    <MetricColumn label="P" value={tdLiveRow?.calcP} target={(liveTarget || tdTarget).p} color={METRIC_TOKEN.p} />
+                    <MetricColumn label="Q" value={tdLiveRow?.calcQ} target={(liveTarget || tdTarget).q} color={METRIC_TOKEN.q} />
                   </div>
                 </div>
               )}
@@ -2051,7 +2052,7 @@ export default function OEEAnalytics() {
                 <div style={{ ...s.title, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
                   <span style={{ flex: 'none' }}>{trI18n('ผังไลน์')}</span>
                   <select value={tdMapLine || ''} onChange={e => applyScopeLine(e.target.value)}
-                    title={trI18n('เลือกไลน์ที่จะดูผัง — ช่องเดียวกับตัวกรองขอบเขตด้านบน (เลือกที่ไหนก็ได้)')}
+                    data-tip={trI18n('เลือกไลน์ที่จะดูผัง — ช่องเดียวกับตัวกรองขอบเขตด้านบน (เลือกที่ไหนก็ได้)')}
                     style={{ fontWeight: 600, maxWidth: '100%' }}>
                     <option value="">{trI18n('ทั้งโรงงาน (ผังรวม)')}</option>
                     {tdMapSelOptions.map(n => <option key={n} value={n}>{n}</option>)}
@@ -2122,7 +2123,7 @@ export default function OEEAnalytics() {
                     return (
                       <span key={k}>
                         <b style={{ color: 'var(--muted)' }}>{k === 'oee' ? 'OEE' : k.toUpperCase()}</b>{' '}
-                        <b style={{ color: v.now != null ? (k === 'oee' ? oeeColor(v.now) : METRIC_COLOR[k]) : 'var(--muted)' }}>{v.now ?? '—'}{v.now != null ? '%' : ''}</b>
+                        <b style={{ color: v.now != null ? (k === 'oee' ? oeeColor(v.now) : METRIC_TOKEN[k]) : 'var(--muted)' }}>{v.now ?? '—'}{v.now != null ? '%' : ''}</b>
                         <span style={{ color: up ? 'var(--green)' : dn ? 'var(--red)' : 'var(--muted)' }}>
                           {v.diff == null ? trI18n(" (เทียบไม่ได้)") : ` (${up ? '▲+' : dn ? '▼' : '●'}${v.diff})`}
                         </span>
@@ -2144,7 +2145,7 @@ export default function OEEAnalytics() {
                 return (
                   <div key={k} style={{ flex: '1 1 120px', minWidth: 110, background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 11px' }}>
                     <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{k === 'oee' ? 'OEE' : k.toUpperCase()}</div>
-                    <div style={{ fontSize: 17, fontWeight: 900, color: v.now != null ? (k === 'oee' ? oeeColor(v.now) : METRIC_COLOR[k]) : 'var(--muted)' }}>
+                    <div style={{ fontSize: 17, fontWeight: 900, color: v.now != null ? (k === 'oee' ? oeeColor(v.now) : METRIC_TOKEN[k]) : 'var(--muted)' }}>
                       {v.now ?? '—'}{v.now != null ? '%' : ''}
                     </div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: up ? 'var(--green)' : dn ? 'var(--red)' : 'var(--muted)' }}>
@@ -2160,7 +2161,7 @@ export default function OEEAnalytics() {
 
             <div style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
               <button onClick={() => { tr.setScale('day'); tr.setRange(dateStrAdd(tdDate, -29), tdDate); setViewTab('trend'); }}
-                title={trI18n('เปิดแท็บแนวโน้ม/ประวัติ พร้อมตั้งช่วง 30 วันล่าสุดให้')}
+                data-tip={trI18n('เปิดแท็บแนวโน้ม/ประวัติ พร้อมตั้งช่วง 30 วันล่าสุดให้')}
                 style={{ ...s.tab(false), color: 'var(--blue)', border: '1px solid var(--blue-line)', whiteSpace: 'nowrap' }}>
                 {trI18n('ดูย้อนหลังเต็ม (30 วัน)')}
               </button>
@@ -2218,7 +2219,7 @@ export default function OEEAnalytics() {
               {/* 2.2 Pareto by cause */}
               <div style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '14px 16px' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{trI18n('2.2 Downtime แยกตามสาเหตุ')}<span style={{ fontWeight: 600, color: 'var(--muted2)' }}> {trI18n('· นาทีที่ไลน์หยุด')}</span></div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{trI18n('2.2 Downtime แยกตามสาเหตุ')}<span style={{ fontWeight: 600, color: 'var(--muted)' }}> {trI18n('· นาทีที่ไลน์หยุด')}</span></div>
                   <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--muted)' }}>
                     <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 'var(--r-xs)', background: 'var(--blue)', marginRight: 4, verticalAlign: 'middle' }} />{trI18n('นอกแผน')}</span>
                     <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 'var(--r-xs)', background: 'var(--muted2)', marginRight: 4, verticalAlign: 'middle' }} />{trI18n('ในแผน 📅')}</span>
@@ -2244,7 +2245,7 @@ export default function OEEAnalytics() {
                       {shown.map(d => {
                         const planned = d.category === 'planned';
                         return (
-                          <div key={d.name} title={`${d.name} — ${d.min} ${trI18n("นาที")} (${d.pct}%) · ${trI18n("กดเพื่อดูรายการ")}`}
+                          <div key={d.name} data-tip={`${d.name} — ${d.min} ${trI18n("นาที")} (${d.pct}%) · ${trI18n("กดเพื่อดูรายการ")}`}
                             onClick={() => setTdDtDrill({ kind: 'cause', key: d.name, label: d.name, typeId: d.typeId })}
                             style={{ cursor: 'pointer' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 12, marginBottom: 3 }}>
@@ -2280,7 +2281,7 @@ export default function OEEAnalytics() {
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {tdDtByPart.map((d, i) => (
-                      <div key={d.mat} title={`${d.part} — ${d.min} ${trI18n("นาที")} (${d.pct}%) · ${trI18n("กดเพื่อดูรายการ")}`}
+                      <div key={d.mat} data-tip={`${d.part} — ${d.min} ${trI18n("นาที")} (${d.pct}%) · ${trI18n("กดเพื่อดูรายการ")}`}
                         onClick={() => setTdDtDrill({ kind: 'part', key: d.mat, label: d.part })}
                         style={{ cursor: 'pointer' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 12, marginBottom: 3 }}>
@@ -2360,7 +2361,7 @@ export default function OEEAnalytics() {
                           {/* แท่งรายวัน — วันที่เลือกอยู่เน้นสี · วันไม่เกิด = ตอเทาเตี้ย (ไม่ปล่อยว่างจนดูเหมือนวันหาย) */}
                           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 44 }}>
                             {tdDrillHist.days.map(d => (
-                              <div key={d.key} title={`${d.key} — ${Math.round(d.min).toLocaleString()} ${trI18n("นาที")}`}
+                              <div key={d.key} data-tip={`${d.key} — ${Math.round(d.min).toLocaleString()} ${trI18n("นาที")}`}
                                 style={{ flex: 1, minWidth: 3, borderRadius: '2px 2px 0 0',
                                   height: `${Math.max(3, (d.min / tdDrillHist.max) * 100)}%`,
                                   background: d.min > 0 ? (d.key === tdDate ? 'var(--amber)' : 'var(--blue)') : 'var(--border)',
@@ -2389,9 +2390,14 @@ export default function OEEAnalytics() {
                       <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>{trI18n('ไม่มีรายการ')}</div>
                     ) : (
                       <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
-                        <thead><tr style={{ background: 'var(--bg2)' }}>
-                          {[trI18n("ไลน์"), trI18n("กะ"), trI18n("เวลา"), trI18n("เครื่อง"), trI18n("ชิ้นงาน"), trI18n("นาที"), trI18n("หมายเหตุ / ผู้บันทึก")].map((h, i) =>
-                            <th key={i} style={th}>{trI18n(h)}</th>)}
+                        <thead><tr style={{ background: 'var(--core-head)' }}>
+                          {[trI18n("ไลน์"), trI18n("กะ"), trI18n("เวลา"), trI18n("เครื่อง"), trI18n("ชิ้นงาน"), trI18n("นาที"), trI18n("หมายเหตุ / ผู้บันทึก")].map((h, i, arr) => (
+                            <th key={i} style={{
+                              ...th, position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)', color: 'var(--text)',
+                              textAlign: i === 5 ? 'right' : 'left',
+                              boxShadow: i < arr.length - 1 ? 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' : 'inset 0 -1px 0 var(--core-head-line)',
+                            }}>{trI18n(h)}</th>
+                          ))}
                         </tr></thead>
                         <tbody>
                           {tdDrillRows.map(d => (
@@ -2465,7 +2471,7 @@ export default function OEEAnalytics() {
             ตัวเลือก = พาร์ทที่ **ผลิตจริงในขอบเขต+ช่วงที่เลือก** ไม่ใช่ทะเบียนสินค้าทั้งโรงงาน
             🔴 เก็บที่ URL (`?part=`) ผ่าน `usePageScope` เหมือนตัวกรองขอบเขต — สลับแท็บแล้วไม่หาย */}
         <select value={partPick?.key || ''} onChange={e => setSelPart(e.target.value)}
-          disabled={!partOptions.length} title={trI18n('เลือกชิ้นงานที่จะดู OEE เฉพาะตัวนั้น')}
+          disabled={!partOptions.length} data-tip={trI18n('เลือกชิ้นงานที่จะดู OEE เฉพาะตัวนั้น')}
           style={{ maxWidth: 'min(320px, 100%)' }}>
           <option value="">{partOptions.length ? trI18n('ทุกชิ้นงาน (ภาพรวมไลน์)') : trI18n('ยังไม่มีชิ้นงานในช่วงนี้')}</option>
           {partOptions.map(r => (
@@ -2494,14 +2500,14 @@ export default function OEEAnalytics() {
           <div className="card" style={{ padding: 14, marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
               {/* ชื่อพาร์ทยาวได้มาก — ต้องตัดในกล่องตัวเอง ไม่งั้นดันการ์ดล้นจอมือถือ (mobilesweep จับ) */}
-              <b title={`${partPick.matNos.join(' · ')}${partPick.name ? ` — ${partPick.name}` : ''}`}
+              <b data-tip={`${partPick.matNos.join(' · ')}${partPick.name ? ` — ${partPick.name}` : ''}`}
                 style={{ fontSize: 15, minWidth: 0, maxWidth: '100%',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 <MatLabel mat={partPick.matNos[0]} name={partPick.name} oneLine />
               </b>
               {/* ไลน์ที่ผลิตพาร์ทนี้อาจมีหลายสิบ ⇒ โชว์ตัวแรก + นับที่เหลือ (ชื่อเต็มอยู่ใน title)
                   ไม่งั้นบรรทัดนี้ยาวจนดันหัวการ์ดเป็น 2-3 บรรทัด */}
-              <span style={{ fontSize: 12, color: 'var(--muted)' }} title={partPick.lines.join('\n')}>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }} data-tip={partPick.lines.join('\n')}>
                 {partPick.lines[0]}{partPick.lines.length > 1 ? ` +${partPick.lines.length - 1} ${trI18n('ไลน์')}` : ''}
                 {' · '}{partPick.shifts} {trI18n('กะ')} ·{' '}
                 {trI18n('เดิน')} {Math.round(partPick.runMin).toLocaleString()} {trI18n('น.')} ·{' '}
@@ -2546,7 +2552,7 @@ export default function OEEAnalytics() {
              เหมือนกันหมด · `oeeColor` เหลือไว้เฉพาะ OEE (เกณฑ์ 80/60 = เกณฑ์ของ OEE จริงๆ) */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16, alignItems: 'stretch' }}>
         <KpiCard primary label={trI18n('OEE เฉลี่ย (= A × P × Q)')} value={kpi.oee}
-          color={statusColor(statusOf(kpi.oee, trTarget.oee))}
+          color={toneVar(statusOf(kpi.oee, trTarget.oee))}
           sub={`${kpi.sessions} ${trI18n("กะ · เป้า")} ≥ ${trTarget.oee}%`}
           calc={<>
             {kpi.a ?? '—'}% <span style={{ color: 'var(--muted)' }}>(A)</span> ×{' '}
@@ -2554,20 +2560,20 @@ export default function OEEAnalytics() {
             {kpi.q ?? '—'}% <span style={{ color: 'var(--muted)' }}>(Q)</span> = <b>{kpi.oee ?? '—'}%</b><br />
             <span style={{ color: 'var(--muted)' }}>{trI18n('สามใบขวามือคือตัวประกอบของเลขนี้ ไม่ใช่ตัวเลขคนละเรื่อง')}</span>
           </>} />
-        <KpiCard label="Availability (A)" value={kpi.a} color={statusColor(statusOf(kpi.a, trTarget.a))}
+        <KpiCard label="Availability (A)" value={kpi.a} color={toneVar(statusOf(kpi.a, trTarget.a))}
           sub={`${trI18n("เป้า")} ≥ ${trTarget.a}% · % ${trI18n("เวลาที่เครื่องพร้อม")}`}
           calc={<>
             {trI18n("เวลารับภาระ")} <b>{kpi.netAvailMin.toLocaleString()}</b> {trI18n('น.')}<br />
             − {trI18n("หยุดนอกแผน")} <b style={{ color: 'var(--blue)' }}>{kpi.unplannedMinTotal.toLocaleString()}</b> {trI18n('น.')}<br />
             = {trI18n("เดินเครื่อง")} <b>{Math.max(0, kpi.netAvailMin - kpi.unplannedMinTotal).toLocaleString()}</b> {trI18n("น.")}
           </>} />
-        <KpiCard label="Performance (P)" value={kpi.p} color={statusColor(statusOf(kpi.p, trTarget.p))}
+        <KpiCard label="Performance (P)" value={kpi.p} color={toneVar(statusOf(kpi.p, trTarget.p))}
           sub={`${trI18n("เป้า")} ≥ ${trTarget.p}% · % ${trI18n("ความเร็วผลิต")}`}
           calc={<>
             {trI18n("เวลาที่ควรใช้ตาม CT ÷ เวลาเดินเครื่อง")}<br />
             <span style={{ color: 'var(--muted)' }}>{trI18n('ผลิต')} {kpi.total.toLocaleString()} {trI18n('ชิ้น ใน')} {Math.max(0, kpi.netAvailMin - kpi.unplannedMinTotal).toLocaleString()} {trI18n('น.')}</span>
           </>} />
-        <KpiCard label="Quality (Q)" value={kpi.q} color={statusColor(statusOf(kpi.q, trTarget.q))}
+        <KpiCard label="Quality (Q)" value={kpi.q} color={toneVar(statusOf(kpi.q, trTarget.q))}
           sub={`${trI18n("เป้า")} ≥ ${trTarget.q}% · % ${trI18n("ชิ้นงานดี")}`}
           calc={<>
             {trI18n("ของดี")} <b style={{ color: 'var(--green)' }}>{kpi.okQtyTotal.toLocaleString()}</b> {trI18n('ชิ้น')}<br />
@@ -2628,12 +2634,12 @@ export default function OEEAnalytics() {
               <div style={{ color: 'var(--amber)', marginTop: 3 }}>
                 {trI18n("เปิดกะ")} {kpi.teepRan} {trI18n('ชื่อ → นับเป็นกำลังผลิต')} {kpi.teepLines} {trI18n("ไลน์")}
                 {kpi.teepDupParents.length > 0 && (
-                  <div title={kpi.teepDupParents.join(' · ')}>
+                  <div data-tip={kpi.teepDupParents.join(' · ')}>
                     − {kpi.teepDupParents.length} {trI18n("ไลน์แม่ที่ไลน์ลูกก็เปิดกะ (ของชิ้นเดียวกัน")})
                   </div>
                 )}
                 {kpi.teepUnreg.length > 0 && (
-                  <div title={kpi.teepUnreg.join(' · ')}>
+                  <div data-tip={kpi.teepUnreg.join(' · ')}>
                     − {kpi.teepUnreg.length} {trI18n("ชื่อที่ไม่อยู่ในทะเบียนไลน์ (เปิดกะด้วยชื่อเครื่อง")})
                   </div>
                 )}
@@ -2650,9 +2656,9 @@ export default function OEEAnalytics() {
             </div>
             {/* แถบสัดส่วน: เดินได้จริง (OEE) / เสียในเวลารับภาระ / พัก+หยุดตามแผน */}
             <div style={{ display: 'flex', height: 9, borderRadius: 'var(--r-xs)', overflow: 'hidden', background: 'var(--bg3)', marginTop: 9 }}>
-              <div style={{ width: `${(kpi.ooe ?? 0)}%`, background: 'var(--green)' }} title={trI18n('เวลาที่สร้างของดีจริง')} />
-              <div style={{ width: `${Math.max(0, (kpi.netAvailMin / kpi.shiftMinTotal * 100) - (kpi.ooe ?? 0))}%`, background: 'var(--blue)' }} title={trI18n('เสียในเวลารับภาระ (เครื่องเสีย/ช้า/ของเสีย)')} />
-              <div style={{ flex: 1, background: 'var(--amber)' }} title={trI18n('พักนโยบาย + หยุดตามแผน')} />
+              <div style={{ width: `${(kpi.ooe ?? 0)}%`, background: 'var(--green)' }} data-tip={trI18n('เวลาที่สร้างของดีจริง')} />
+              <div style={{ width: `${Math.max(0, (kpi.netAvailMin / kpi.shiftMinTotal * 100) - (kpi.ooe ?? 0))}%`, background: 'var(--blue)' }} data-tip={trI18n('เสียในเวลารับภาระ (เครื่องเสีย/ช้า/ของเสีย)')} />
+              <div style={{ flex: 1, background: 'var(--amber)' }} data-tip={trI18n('พักนโยบาย + หยุดตามแผน')} />
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6, lineHeight: 1.6 }}>
               🟩 {trI18n("สร้างของดี · 🟪 เสียตอนเดินเครื่อง · 🟧 พัก+หยุดตามแผน (OEE มองไม่เห็นส่วนนี้ — OOE เห็น")})
@@ -2776,7 +2782,7 @@ export default function OEEAnalytics() {
                   <div key={t} role="button" tabIndex={0}
                     onClick={() => setDtFocus({ cat: t, measure: 'baht', n: Date.now() })}
                     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDtFocus({ cat: t, measure: 'baht', n: Date.now() }); } }}
-                    title={`${trI18n("เจาะดู")} "${t}" — ${trI18n("แยกตามเครื่อง/ไลน์/ชิ้นงาน/กะ/วัน")}`}
+                    data-tip={`${trI18n("เจาะดู")} "${t}" — ${trI18n("แยกตามเครื่อง/ไลน์/ชิ้นงาน/กะ/วัน")}`}
                     style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, color: 'var(--text2)', padding: '3px 6px', margin: isMobile ? 0 : '0 -6px', borderRadius: 6, cursor: 'pointer' }}
                     onMouseEnter={e => { e.currentTarget.style.background = 'var(--red-dim)'; }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}>
@@ -2846,7 +2852,7 @@ export default function OEEAnalytics() {
                   <div key={t} role="button" tabIndex={0}
                     onClick={() => setDefFocus({ cat: t, measure: 'baht', n: Date.now() })}
                     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDefFocus({ cat: t, measure: 'baht', n: Date.now() }); } }}
-                    title={`${trI18n("เจาะดู")} "${t}" — ${trI18n("แยกตามไลน์/ชิ้นงาน/กะ/วัน")}`}
+                    data-tip={`${trI18n("เจาะดู")} "${t}" — ${trI18n("แยกตามไลน์/ชิ้นงาน/กะ/วัน")}`}
                     style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, color: 'var(--text2)', padding: '3px 6px', margin: '0 -6px', borderRadius: 6, cursor: 'pointer' }}
                     onMouseEnter={e => { e.currentTarget.style.background = 'var(--red-dim)'; }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}>
@@ -2894,34 +2900,40 @@ export default function OEEAnalytics() {
       {/* Data Table */}
       <div style={s.section}>
         <div style={s.title}>{trI18n('ตารางสรุป')}</div>
-        <div className="table-sticky" style={{ overflowX: 'auto' }}>
+        <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
-              <tr style={{ borderBottom: '2px solid var(--border)', color: 'var(--muted)' }}>
-                <th style={{ padding: '6px 8px', textAlign: 'left' }}>{trI18n('ช่วงเวลา')}</th>
-                <th style={{ padding: '6px 8px', textAlign: 'right' }}>{trI18n('กะ')}</th>
-                <th style={{ padding: '6px 8px', textAlign: 'right' }}>{trI18n('ผลิตรวม')}</th>
-                <th style={{ padding: '6px 8px', textAlign: 'right' }}>{trI18n('DT (นาที)')}</th>
-                {/* 🚦 เขียนเป้าไว้บนหัวคอลัมน์ เพราะสีในตารางตัดสินจากเป้าพวกนี้ (23/09 · statusTone)
-                    เดิมตารางทาสีด้วยเกณฑ์ตายตัวในไฟล์ โดยไม่มีอะไรบอกคนอ่านว่าเทียบกับอะไร */}
-                <th style={{ padding: '6px 8px', textAlign: 'right' }}>A% <span style={{ fontWeight: 400 }}>(≥{trTarget.a})</span></th>
-                <th style={{ padding: '6px 8px', textAlign: 'right' }}>P% <span style={{ fontWeight: 400 }}>(≥{trTarget.p})</span></th>
-                <th style={{ padding: '6px 8px', textAlign: 'right' }}>Q% <span style={{ fontWeight: 400 }}>(≥{trTarget.q})</span></th>
-                <th style={{ padding: '6px 8px', textAlign: 'right' }}>OEE% <span style={{ fontWeight: 400 }}>(≥{trTarget.oee})</span></th>
+              <tr style={{ background: 'var(--core-head)', color: 'var(--text)' }}>
+                {[
+                  [trI18n('ช่วงเวลา'), 'left'],
+                  [trI18n('กะ'), 'right'],
+                  [trI18n('ผลิตรวม'), 'right'],
+                  [trI18n('DT (นาที)'), 'right'],
+                  [<>{'A% '}<span style={{ fontWeight: 400 }}>(≥{trTarget.a})</span></>, 'right'],
+                  [<>{'P% '}<span style={{ fontWeight: 400 }}>(≥{trTarget.p})</span></>, 'right'],
+                  [<>{'Q% '}<span style={{ fontWeight: 400 }}>(≥{trTarget.q})</span></>, 'right'],
+                  [<>{'OEE% '}<span style={{ fontWeight: 400 }}>(≥{trTarget.oee})</span></>, 'right'],
+                ].map(([label, align], idx, arr) => (
+                  <th key={idx} style={{
+                    position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)', color: 'var(--text)',
+                    padding: '9px 10px', textAlign: align, whiteSpace: 'nowrap', fontWeight: 700,
+                    boxShadow: idx < arr.length - 1 ? 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' : 'inset 0 -1px 0 var(--core-head-line)',
+                  }}>{label}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {/* ตารางโชว์เฉพาะวันที่มีข้อมูลจริง — วันตอว่างที่เติมให้แกนกราฟต่อเนื่อง (empty) ไม่ต้องขึ้นเป็นแถว */}
               {grouped.filter(g => !g.empty).map((g, i) => (
                 <tr key={g.key} style={{ borderBottom: '1px solid var(--border)', background: i % 2 ? 'var(--bg2)' : 'transparent' }}>
-                  <td style={{ padding: '5px 8px', fontWeight: 700, color: 'var(--text)' }}>{period === 'day' ? g.key : trI18n(g.label)}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', color: 'var(--muted)' }}>{g.count}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right' }}>{g.totalQty.toLocaleString()}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', color: g.unplannedMin > 60 ? 'var(--red)' : 'var(--text)' }}>{g.unplannedMin.toLocaleString()}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', color: statusColor(statusOf(g.a, trTarget.a)), fontWeight: 700 }}>{g.a ?? '—'}{g.a != null ? '%' : ''}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', color: statusColor(statusOf(g.p, trTarget.p)), fontWeight: 700 }}>{g.p ?? '—'}{g.p != null ? '%' : ''}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', color: statusColor(statusOf(g.q, trTarget.q)), fontWeight: 700 }}>{g.q ?? '—'}{g.q != null ? '%' : ''}</td>
-                  <td style={{ padding: '5px 8px', textAlign: 'right', color: statusColor(statusOf(g.oee, trTarget.oee)), fontWeight: 900, fontSize: 14 }}>{g.oee ?? '—'}{g.oee != null ? '%' : ''}</td>
+                  <td style={{ padding: '7px 10px', fontWeight: 700, color: 'var(--text)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{period === 'day' ? g.key : trI18n(g.label)}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', color: 'var(--muted)', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.count}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.totalQty.toLocaleString()}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: g.unplannedMin > 60 ? 'var(--red)' : 'var(--text)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.unplannedMin.toLocaleString()}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: toneVar(statusOf(g.a, trTarget.a)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.a ?? '—'}{g.a != null ? '%' : ''}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: toneVar(statusOf(g.p, trTarget.p)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.p ?? '—'}{g.p != null ? '%' : ''}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: toneVar(statusOf(g.q, trTarget.q)), fontWeight: 700, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.q ?? '—'}{g.q != null ? '%' : ''}</td>
+                  <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: toneVar(statusOf(g.oee, trTarget.oee)), fontWeight: 900, fontSize: 14 }}>{g.oee ?? '—'}{g.oee != null ? '%' : ''}</td>
                 </tr>
               ))}
               {grouped.length === 0 && (
@@ -2973,20 +2985,28 @@ export default function OEEAnalytics() {
                 : trProds.length === 0 ? trI18n('ยังไม่มีข้อมูลใบผลิตในช่วงที่เลือก')
                 : trI18n('ไม่มีพาร์ทที่คิด OEE ได้ในช่วงที่เลือก')} />
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
-                  <tr style={{ textAlign: 'right', color: 'var(--muted)', borderBottom: '1px solid var(--line)' }}>
-                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>{trI18n('พาร์ท')}</th>
-                    <th style={{ textAlign: 'left', padding: '6px 8px' }}>{trI18n('ไลน์')}</th>
-                    <th style={{ padding: '6px 8px' }}>%A</th>
-                    <th style={{ padding: '6px 8px' }}>%P</th>
-                    <th style={{ padding: '6px 8px' }}>%Q</th>
-                    <th style={{ padding: '6px 8px' }}>OEE</th>
-                    <th style={{ padding: '6px 8px' }}>{trI18n('เดิน (น.)')}</th>
-                    <th style={{ padding: '6px 8px' }}>{trI18n('ชิ้น')}</th>
-                    <th style={{ padding: '6px 8px' }}>{trI18n('เสีย')}</th>
-                    <th style={{ padding: '6px 8px' }}>{trI18n('กะ')}</th>
+                  <tr style={{ background: 'var(--core-head)', color: 'var(--text)' }}>
+                    {[
+                      [trI18n('พาร์ท'), 'left'],
+                      [trI18n('ไลน์'), 'left'],
+                      ['%A', 'right'],
+                      ['%P', 'right'],
+                      ['%Q', 'right'],
+                      ['OEE', 'right'],
+                      [trI18n('เดิน (น.)'), 'right'],
+                      [trI18n('ชิ้น'), 'right'],
+                      [trI18n('เสีย'), 'right'],
+                      [trI18n('กะ'), 'right'],
+                    ].map(([h, align], idx, arr) => (
+                      <th key={h} style={{
+                        position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)', color: 'var(--text)',
+                        textAlign: align, padding: '9px 10px', fontWeight: 700, whiteSpace: 'nowrap',
+                        boxShadow: idx < arr.length - 1 ? 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' : 'inset 0 -1px 0 var(--core-head-line)',
+                      }}>{h}</th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
@@ -2994,33 +3014,33 @@ export default function OEEAnalytics() {
                     const cell = (v) => v == null ? <span style={{ color: 'var(--muted)' }}>—</span> : `${(v * 100).toFixed(1)}`;
                     return (
                       <tr key={r.key} onClick={() => setSelPart(r.key)}
-                        title={trI18n('คลิกเพื่อดูภาพรวมของชิ้นงานนี้ด้านบน')}
-                        style={{ borderBottom: '1px solid var(--line)', textAlign: 'right', cursor: 'pointer',
-                          background: r.key === partPick?.key ? 'var(--accent-dim)' : undefined }}>
+                        data-tip={trI18n('คลิกเพื่อดูภาพรวมของชิ้นงานนี้ด้านบน')}
+                        style={{ borderBottom: '1px solid var(--border)', textAlign: 'right', cursor: 'pointer',
+                          background: r.key === partPick?.key ? 'var(--core-pick)' : undefined }}>
                         {/* ชื่อพาร์ทยาวได้มาก — ต้องตัดในช่องตัวเอง ไม่งั้นล้นไปทับคอลัมน์ไลน์ */}
-                        <td title={`${r.matNos.join(' · ')}${r.name ? ` — ${r.name}` : ''}`}
-                          style={{ textAlign: 'left', padding: '6px 8px', maxWidth: 260,
+                        <td data-tip={`${r.matNos.join(' · ')}${r.name ? ` — ${r.name}` : ''}`}
+                          style={{ textAlign: 'left', padding: '7px 10px', maxWidth: 260, boxShadow: 'inset -1px 0 0 var(--core-grid)',
                             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           <MatLabel mat={r.matNos[0]} name={r.name} oneLine />
                           {r.matNos.length > 1 && <span style={{ fontSize: 11, color: 'var(--muted)' }}> +{r.matNos.length - 1} MAT</span>}
-                          {r.overlap && <span title={trI18n('ช่วงเวลาคาบกับพาร์ทอื่น — ห้ามเอาไปบวกรวม')} style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}> ⚠️</span>}
+                          {r.overlap && <span data-tip={trI18n('ช่วงเวลาคาบกับพาร์ทอื่น — ห้ามเอาไปบวกรวม')} style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 700 }}> ⚠️</span>}
                         </td>
-                        <td title={r.lines.join('\n')}
-                          style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)',
+                        <td data-tip={r.lines.join('\n')}
+                          style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, color: 'var(--muted)', boxShadow: 'inset -1px 0 0 var(--core-grid)',
                             maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.lines[0]}{r.lines.length > 1 ? ` +${r.lines.length - 1} ${trI18n('ไลน์')}` : ''}
                         </td>
-                        <td style={{ padding: '6px 8px' }}>{cell(r.A)}</td>
-                        <td style={{ padding: '6px 8px' }}>{cell(r.P)}</td>
-                        <td style={{ padding: '6px 8px' }}>{cell(r.Q)}</td>
-                        <td style={{ padding: '6px 8px', fontWeight: 800,
+                        <td style={{ padding: '7px 10px', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{cell(r.A)}</td>
+                        <td style={{ padding: '7px 10px', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{cell(r.P)}</td>
+                        <td style={{ padding: '7px 10px', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{cell(r.Q)}</td>
+                        <td style={{ padding: '7px 10px', fontWeight: 800, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)',
                           color: r.oee == null ? 'var(--muted)' : r.oee >= 0.85 ? 'var(--green)' : r.oee >= 0.6 ? 'var(--amber)' : 'var(--red)' }}>
                           {cell(r.oee)}
                         </td>
-                        <td style={{ padding: '6px 8px' }}>{Math.round(r.runMin).toLocaleString()}</td>
-                        <td style={{ padding: '6px 8px' }}>{Math.round(r.pcs).toLocaleString()}</td>
-                        <td style={{ padding: '6px 8px' }}>{r.ngQty ? Math.round(r.ngQty).toLocaleString() : "—"}</td>
-                        <td style={{ padding: '6px 8px' }}>{r.shifts}</td>
+                        <td style={{ padding: '7px 10px', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{Math.round(r.runMin).toLocaleString()}</td>
+                        <td style={{ padding: '7px 10px', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{Math.round(r.pcs).toLocaleString()}</td>
+                        <td style={{ padding: '7px 10px', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{r.ngQty ? Math.round(r.ngQty).toLocaleString() : "—"}</td>
+                        <td style={{ padding: '7px 10px', fontVariantNumeric: 'tabular-nums' }}>{r.shifts}</td>
                       </tr>
                     );
                   })}
@@ -3166,10 +3186,10 @@ function OeeTargetModal({ groups, targets, fullName, onClose, onSaved }) {
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
-                  <tr style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    <th style={{ textAlign: 'left', padding: '6px 4px' }}>{trI18n('กรุ๊ป / ไลน์หลัก')}</th>
-                    {METRICS.map(m => <th key={m.key} style={{ textAlign: 'right', padding: '6px 4px', width: 76 }}>{trI18n(m.label)} ≥ %</th>)}
-                    <th style={{ textAlign: 'right', padding: '6px 4px', width: 90 }} title={trI18n('คำนวณจาก A×P×Q อัตโนมัติ — ไม่ต้องกรอก')}>OEE = A×P×Q</th>
+                  <tr style={{ fontSize: 11.5, background: 'var(--core-head)', color: 'var(--text)' }}>
+                    <th style={{ textAlign: 'left', padding: '8px 8px', boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' }}>{trI18n('กรุ๊ป / ไลน์หลัก')}</th>
+                    {METRICS.map(m => <th key={m.key} style={{ textAlign: 'right', padding: '8px 6px', width: 76, boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' }}>{trI18n(m.label)} ≥ %</th>)}
+                    <th style={{ textAlign: 'right', padding: '8px 8px', width: 90, boxShadow: 'inset 0 -1px 0 var(--core-head-line)' }} data-tip={trI18n('คำนวณจาก A×P×Q อัตโนมัติ — ไม่ต้องกรอก')}>OEE = A×P×Q</th>
                   </tr>
                 </thead>
                 <tbody>

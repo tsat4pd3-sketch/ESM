@@ -47,6 +47,8 @@ primeBreakRuleIndex();
 import useIsMobile from './utils/useIsMobile';
 import ScrollHint from './components/ScrollHint';
 import MobileNavBar from './components/MobileNavBar';
+import TopHeader, { TOP_SEARCH_ID } from './components/TopHeader';   // 🧭 20/12 แถบบน Core (เปิดทั้งระบบ · ถอยเฉพาะเครื่อง ?shell=off)
+import { CORE_SHELL } from './utils/coreShell';
 import MobilePushPrompt from './components/MobilePushPrompt'; // 📲 แถบชวนเปิด push (มือถือเท่านั้น) — 2026-10-20
 import LineRegistryAlert from './components/LineRegistryAlert';
 import KeepScreenAwake from './components/KeepScreenAwake';
@@ -2206,7 +2208,13 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   const [paletteOpen, setPaletteOpen] = useState(false);
   useEffect(() => {
     const onKey = (e) => {
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); setPaletteOpen(v => !v); }
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        /* 🧭 ต้นแบบ Core: Ctrl+K = ช่องค้นหาตารางบนแถบบน · หน้าไม่มีตาราง = เปิดค้นหาเมนูเหมือนเดิม */
+        const top = CORE_SHELL ? document.getElementById(TOP_SEARCH_ID) : null;
+        if (top && !top.disabled) { top.focus(); top.select(); return; }
+        setPaletteOpen(v => !v);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -2433,6 +2441,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
         }}>
           {/* 📲 "เครื่องนี้ยังไม่เปิดแจ้งเตือน" — มือถือเท่านั้น (คอมไม่เปลี่ยนแม้แต่พิกเซลเดียว)
               เดิมปุ่มเปิดซ่อนในกระดิ่ง ⇒ 74 จาก 102 คนที่ได้รับแจ้งเตือนไม่มีเครื่องผูกไว้เลย (วัด 20/10) */}
+          {CORE_SHELL && !isMobile && !tvShell && (
+            <TopHeader navItem={NAV_ITEMS.find(n => n.to === location.pathname)} pathname={location.pathname} userName={userFullName} avatarUrl={userAvatarUrl} />
+          )}
           <MobilePushPrompt userId={userId} />
           {/* 🏭 ทะเบียนไลน์โหลดไม่สำเร็จ = dropdown ไลน์ว่างทั้งแอป — ต้องบอก ห้ามปล่อยให้เดาเอง
               (82 จาก 89 จุดที่เรียก loadLinesRes() ทิ้ง error ทิ้ง ⇒ ตาข่ายต้องอยู่ที่เดียวตรงนี้) */}
