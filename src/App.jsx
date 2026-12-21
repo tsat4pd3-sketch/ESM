@@ -2802,8 +2802,9 @@ export default function App() {
   useEffect(() => {
     if (!profileLoaded) return;
     setDeptAdmin(impersonating ? !!viewAs?.deptAdmin : userIsDeptAdmin);
-    setHomeSection(impersonating ? ((viewAs?.sections || [])[0] ?? null) : userSection);   // คีย์ ai:assist_mtn
-  }, [profileLoaded, impersonating, viewAs, userIsDeptAdmin, userSection]);
+    // คีย์ ai:assist_mtn · โหมดจำลองไม่มีตำแหน่งให้เลือก ⇒ จำลองเป็นหัวหน้าแผนก
+    setHomeSection(impersonating ? ((viewAs?.sections || [])[0] ?? null) : userSection, impersonating ? 'dept_head' : userPosition);
+  }, [profileLoaded, impersonating, viewAs, userIsDeptAdmin, userSection, userPosition]);
   // ค่า effective ที่ส่งเข้า layout ทั้งต้น (จำลอง = ทับด้วยค่าที่เลือกในโหมด)
   const effRole     = impersonating ? viewAs.role : userRole;
   const effLineId   = impersonating ? (viewAs.lineId ?? null) : userLineId;
@@ -3005,7 +3006,7 @@ export default function App() {
           = ไม่บล็อก (พฤติกรรมเดิม) · ฝั่ง DB ของ Main มีด่าน has_perm ซ้อนอีกชั้น */
     setUserAccountKind(data?.account_kind ?? null);
     setSharedAccount(data?.account_kind === 'shared');
-    setHomeSection(ident.section);
+    setHomeSection(ident.section, data?.position);
     scopeKeyRef.current = profileScopeKey({
       role: data?.role, lineId: ident.line_id, team: ident.team, section: ident.section,
       sections: finalSections, respCcs: ccList, isDeptAdmin: data?.is_dept_admin === true,
