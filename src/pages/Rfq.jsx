@@ -10,6 +10,8 @@ import ReadOnlyNote from '../components/ReadOnlyNote';
 import InfoMore from '../components/InfoMore';
 import FilterBar from '../components/FilterBar';
 import SearchInput from '../components/SearchInput';
+import SearchSelect from '../components/SearchSelect';
+import Segmented from '../components/Segmented';
 import CustomerSelect from '../components/CustomerSelect';
 import PersonSelect from '../components/PersonSelect';
 import StepFlow from '../components/StepFlow';
@@ -327,24 +329,23 @@ export default function Rfq() {
 
   return (
     <Page>
-      <PageHeader title={tr('RFQ / เสนอราคา — Marketing')} icon="💼" sub={sub}
+      <PageHeader title={tr('RFQ / เสนอราคา — Marketing')} sub={sub}
         filters={tab === 'list' && (
           <FilterBar onClear={() => { setQ(''); setFStatus(''); setFCust(''); }}>
             <SearchInput value={q} onChange={setQ} placeholder={tr('ค้น เลข RFQ / ลูกค้า / รุ่น / CRD…')} />
-            <select value={fStatus} onChange={e => setFStatus(e.target.value)}>
-              <option value="">{tr(ALL.status)}</option>
-              {Object.keys(RFQ_STATUS).map(k => <option key={k} value={k}>{tr(RFQ_STATUS[k].label)}</option>)}
-            </select>
-            <select value={fCust} onChange={e => setFCust(e.target.value)}>
-              <option value="">{tr(ALL.customer)}</option>
-              {customers.map(c => <option key={c} value={c}>{tr(c)}</option>)}
-            </select>
+            <SearchSelect value={fStatus} placeholder={tr(ALL.status)} inputStyle={{ minWidth: 150 }}
+              options={Object.keys(RFQ_STATUS).map(k => ({ id: k, label: tr(RFQ_STATUS[k].label) }))}
+              onChange={({ id }) => setFStatus(id)} />
+            <SearchSelect value={fCust} placeholder={tr(ALL.customer)} inputStyle={{ minWidth: 150 }}
+              options={customers.map(c => ({ id: c, label: c }))}
+              onChange={({ id }) => setFCust(id)} />
           </FilterBar>
         )}
-        actions={<>
-          {rfq && <button type="button" className="pg-btn" onClick={() => setRfq('')}>{tr('รายการ')}</button>}
-          {canEdit && <button type="button" className="pg-btn" onClick={() => setRfqModal({ ...emptyRfq, rfq_no: nextRfqNo(rfqs.map(r => r.rfq_no), today), received_date: today })}>+ RFQ</button>}
-        </>}
+        tools={[
+          { key: 'refresh', onClick: loadAll },
+          ...(canEdit ? [{ key: 'add', label: 'RFQ', onClick: () => setRfqModal({ ...emptyRfq, rfq_no: nextRfqNo(rfqs.map(r => r.rfq_no), today), received_date: today }) }] : []),
+        ]}
+        actions={rfq && <button type="button" className="pg-btn" onClick={() => setRfq('')}>{tr('รายการ')}</button>}
         tabs={TABS} tab={tab} onTab={setTab} />
 
       <WarnBar>{warn}</WarnBar>
@@ -370,18 +371,28 @@ export default function Rfq() {
       {rfqId && !rfq && !loading && <WarnBar color="var(--amber)">{tr('ไม่พบ RFQ ตามลิงก์นี้ (อาจถูกลบ หรือคุณไม่มีสิทธิ์เห็น) —')} <button style={ghost} onClick={() => setRfq('')}>{tr('กลับไปรายการ')}</button></WarnBar>}
 
       {rfqModal && (
-        <Modal title={rfqModal.id ? `${rfqModal.rfq_no}` : tr("+ RFQ ใหม่")} onClose={() => setRfqModal(null)} width={760}
+        <Modal title={rfqModal.id ? `${rfqModal.rfq_no}` : tr("+ RFQ ใหม่")} onClose={() => setRfqModal(null)} width={560}
           footer={<><button style={ghost} onClick={() => setRfqModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveRfq}>{tr('บันทึก')}</BusyButton></>}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('เลข RFQ')} hint={tr('ระบบออกให้ แก้ได้')}><input style={inp} value={rfqModal.rfq_no} onChange={e => setRfqModal({ ...rfqModal, rfq_no: e.target.value })} /></Field>
-            <Field label={tr('ลูกค้า (OEM)')} fc={rfqFc} name="customer" span={2}><CustomerSelect value={rfqModal.customer} onChange={({ customer }) => setRfqModal({ ...rfqModal, customer })} history={custHist} /></Field>
+            <Field label={tr('ลูกค้า (OEM)')} fc={rfqFc} name="customer"><CustomerSelect value={rfqModal.customer} onChange={({ customer }) => setRfqModal({ ...rfqModal, customer })} history={custHist} /></Field>
             <Field label={tr('รุ่น / โปรแกรม')} hint="MY2020 T6"><input style={inp} value={rfqModal.model} onChange={e => setRfqModal({ ...rfqModal, model: e.target.value })} /></Field>
-            <Field label={tr('ชื่องาน (สั้นๆ)')} span={2}><input style={inp} value={rfqModal.title} onChange={e => setRfqModal({ ...rfqModal, title: e.target.value })} placeholder={tr('ว่าง = ใช้ชื่อพาร์ทแรก')} /></Field>
-            <Field label={tr('ชนิดงาน')}><select style={inp} value={rfqModal.process_type} onChange={e => setRfqModal({ ...rfqModal, process_type: e.target.value })}>{Object.entries(PROCESS_TYPES).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}</select></Field>
-            <Field label={tr('ความเร่งด่วน')}><select style={inp} value={rfqModal.priority} onChange={e => setRfqModal({ ...rfqModal, priority: e.target.value })}>{Object.entries(PRIORITIES).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}</select></Field>
-            <Field label="Make-to-print / Co-design" hint="Q-neX job type"><select style={inp} value={rfqModal.job_type || ''} onChange={e => setRfqModal({ ...rfqModal, job_type: e.target.value })}><option value="">{tr('— ยังไม่ระบุ —')}</option>{Object.entries(JOB_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label={tr('ชื่องาน (สั้นๆ)')}><input style={inp} value={rfqModal.title} onChange={e => setRfqModal({ ...rfqModal, title: e.target.value })} placeholder={tr('ว่าง = ใช้ชื่อพาร์ทแรก')} /></Field>
+            <Field label={tr('ชนิดงาน')}>
+              <Segmented size="sm" value={rfqModal.process_type} onChange={v => setRfqModal({ ...rfqModal, process_type: v })}
+                options={Object.entries(PROCESS_TYPES).map(([k, v]) => ({ value: k, label: tr(v) }))} />
+            </Field>
+            <Field label={tr('ความเร่งด่วน')}>
+              <Segmented size="sm" value={rfqModal.priority} onChange={v => setRfqModal({ ...rfqModal, priority: v })}
+                options={Object.entries(PRIORITIES).map(([k, v]) => ({ value: k, label: tr(v) }))} />
+            </Field>
+            <Field label="Make-to-print / Co-design" hint="Q-neX job type">
+              <SearchSelect value={rfqModal.job_type || ''} placeholder={tr('— ยังไม่ระบุ —')} inputStyle={inp}
+                options={Object.entries(JOB_TYPES).map(([k, v]) => ({ id: k, label: v }))}
+                onChange={({ id }) => setRfqModal({ ...rfqModal, job_type: id })} />
+            </Field>
             <Field label={tr("Model life (ปี)")} hint={tr("ยอดรวมตลอดอายุ = volume/ปี × ปี")}><input type="number" step="0.5" style={inp} value={rfqModal.model_life_years ?? ''} onChange={e => setRfqModal({ ...rfqModal, model_life_years: e.target.value })} /></Field>
-            <Field label={tr('ผู้รับผิดชอบ (MKT Engineer)')} hint={mktPeopleHint}>
+            <Field label={tr('ผู้รับผิดชอบ (MKT Engineer)')} hint={mktPeopleHint} span={2}>
               <PersonSelect value={rfqModal.owner_name} onChange={(v) => setRfqModal({ ...rfqModal, owner_name: typeof v === 'string' ? v : (v?.name || '') })}
                 history={ownerHist} roles={MKT_PEOPLE_ROLES} strict placeholder={tr('ค้นชื่อทีม Marketing…')}
                 emptyText={mktPeopleCount === 0 ? tr('ยังไม่มีบัญชี role การตลาดในระบบ — เพิ่มที่ /add-user หรือพิมพ์ชื่อเอง') : undefined}
@@ -390,68 +401,67 @@ export default function Rfq() {
             <Field label={tr('วันรับ RFQ')}><input type="date" style={inp} value={rfqModal.received_date || ''} onChange={e => setRfqModal({ ...rfqModal, received_date: e.target.value })} /></Field>
             <Field label={tr('กำหนดส่งใบเสนอราคา')}><input type="date" style={inp} value={rfqModal.due_date || ''} onChange={e => setRfqModal({ ...rfqModal, due_date: e.target.value })} /></Field>
             <Field label={tr('SOP ที่ลูกค้ากำหนด')}><input type="date" style={inp} value={rfqModal.sop_date_customer || ''} onChange={e => setRfqModal({ ...rfqModal, sop_date_customer: e.target.value })} /></Field>
+            <Field label={tr('ราคาเป้าหมายลูกค้า (THB/pc)')} hint={tr('MKT เห็นคนเดียว')}><input type="number" step="0.01" style={inp} value={rfqModal.customer_target_price} onChange={e => setRfqModal({ ...rfqModal, customer_target_price: e.target.value })} /></Field>
             <Field label={tr('Volume / ปี (ชิ้น)')} fc={rfqFc} name="annual_volume"><input type="number" style={inp} value={rfqModal.annual_volume} onChange={e => setRfqModal({ ...rfqModal, annual_volume: e.target.value })} /></Field>
-            <Field label={tr('ที่มาของ volume')} fc={rfqFc} name="volume_source" hint={tr('บังคับเมื่อใส่ volume')} span={2}>
-              <select style={inp} value={rfqModal.volume_source || ''} onChange={e => setRfqModal({ ...rfqModal, volume_source: e.target.value })}>
-                <option value="">{tr('— ระบุที่มา —')}</option>{Object.entries(VOLUME_SOURCES).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}
-              </select>
+            <Field label={tr('ที่มาของ volume')} fc={rfqFc} name="volume_source" hint={tr('บังคับเมื่อใส่ volume')}>
+              <SearchSelect value={rfqModal.volume_source || ''} placeholder={tr('— ระบุที่มา —')} inputStyle={inp}
+                options={Object.entries(VOLUME_SOURCES).map(([k, v]) => ({ id: k, label: tr(v) }))}
+                onChange={({ id }) => setRfqModal({ ...rfqModal, volume_source: id })} />
             </Field>
             <Field label={tr('APW (ชิ้น/สัปดาห์ เฉลี่ย)')}><input type="number" style={inp} value={rfqModal.apw} onChange={e => setRfqModal({ ...rfqModal, apw: e.target.value })} /></Field>
             <Field label={tr('MPW (ชิ้น/สัปดาห์ สูงสุด)')}><input type="number" style={inp} value={rfqModal.mpw} onChange={e => setRfqModal({ ...rfqModal, mpw: e.target.value })} /></Field>
-            <Field label={tr('ราคาเป้าหมายลูกค้า (THB/pc)')} hint={tr('MKT เห็นคนเดียว')}><input type="number" step="0.01" style={inp} value={rfqModal.customer_target_price} onChange={e => setRfqModal({ ...rfqModal, customer_target_price: e.target.value })} /></Field>
-            <Field label={tr('หมายเหตุ')} span={3}><textarea style={{ ...inp, minHeight: 56 }} value={rfqModal.remark || ''} onChange={e => setRfqModal({ ...rfqModal, remark: e.target.value })} /></Field>
+            <Field label={tr('หมายเหตุ')} span={2}><textarea style={{ ...inp, minHeight: 56 }} value={rfqModal.remark || ''} onChange={e => setRfqModal({ ...rfqModal, remark: e.target.value })} /></Field>
           </div>
         </Modal>
       )}
 
       {partModal && rfq && (
-        <Modal title={partModal.id ? `${partModal.part_no}` : tr("+ พาร์ท / ชิ้นย่อย")} onClose={() => setPartModal(null)} width={720}
+        <Modal title={partModal.id ? `${partModal.part_no}` : tr("+ พาร์ท / ชิ้นย่อย")} onClose={() => setPartModal(null)} width={560}
           footer={<><button style={ghost} onClick={() => setPartModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={savePart}>{tr('บันทึก')}</BusyButton></>}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('Part No. (ของลูกค้า)')} fc={partFc} name="part_no" hint={tr('พาร์ทใหม่ ยังไม่มีในทะเบียน')}><input style={inp} value={partModal.part_no} onChange={e => setPartModal({ ...partModal, part_no: e.target.value })} placeholder="MB3C-2B614-AA" /></Field>
-            <Field label="Part Name" span={2}><input style={inp} value={partModal.part_name || ''} onChange={e => setPartModal({ ...partModal, part_name: e.target.value })} /></Field>
+            <Field label="Part Name"><input style={inp} value={partModal.part_name || ''} onChange={e => setPartModal({ ...partModal, part_name: e.target.value })} /></Field>
             <Field label={tr('เป็นชิ้นย่อยของ')} hint={tr('ว่าง = พาร์ทแม่ (assy)')}>
-              <select style={inp} value={partModal.parent_part_id || ''} onChange={e => setPartModal({ ...partModal, parent_part_id: e.target.value })}>
-                <option value="">{tr('— พาร์ทแม่ —')}</option>{mainParts.filter(p => p.id !== partModal.id).map(p => <option key={p.id} value={p.id}>{tr(p.part_no)}</option>)}
-              </select>
+              <SearchSelect value={partModal.parent_part_id || ''} placeholder={tr('— พาร์ทแม่ —')} inputStyle={inp}
+                options={mainParts.filter(p => p.id !== partModal.id).map(p => ({ id: p.id, label: p.part_no }))}
+                onChange={({ id }) => setPartModal({ ...partModal, parent_part_id: id })} />
             </Field>
             <Field label={tr('จำนวนต่อชิ้นแม่')} fc={partFc} name="qty_per"><input type="number" min="1" style={inp} value={partModal.qty_per} onChange={e => setPartModal({ ...partModal, qty_per: e.target.value })} /></Field>
             <Field label="CAD rev"><input style={inp} value={partModal.cad_revision || ''} onChange={e => setPartModal({ ...partModal, cad_revision: e.target.value })} /></Field>
             <Field label={tr('วัตถุดิบ (spec)')}><input style={inp} value={partModal.material_spec || ''} onChange={e => setPartModal({ ...partModal, material_spec: e.target.value })} placeholder="WSS-M1A367-A46" /></Field>
             <Field label={tr('ความหนา (mm)')}><input type="number" step="0.1" style={inp} value={partModal.thickness_mm} onChange={e => setPartModal({ ...partModal, thickness_mm: e.target.value })} /></Field>
             <Field label={tr('ผิว / เคลือบ')}><input style={inp} value={partModal.coating || ''} onChange={e => setPartModal({ ...partModal, coating: e.target.value })} placeholder="EDP · E-COATED PER …" /></Field>
-            <Field label={tr('หมายเหตุ')} span={3}><input style={inp} value={partModal.remark || ''} onChange={e => setPartModal({ ...partModal, remark: e.target.value })} /></Field>
+            <Field label={tr('หมายเหตุ')} span={2}><input style={inp} value={partModal.remark || ''} onChange={e => setPartModal({ ...partModal, remark: e.target.value })} /></Field>
           </div>
         </Modal>
       )}
 
       {npiModal && rfq && (
-        <Modal title={tr('ส่ง CRD → โปรเจค NPI (IEC)')} onClose={() => setNpiModal(null)} width={760}
+        <Modal title={tr('ส่ง CRD → โปรเจค NPI (IEC)')} onClose={() => setNpiModal(null)} width={560}
           footer={<><button style={ghost} onClick={() => setNpiModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveNpi}>{npiModal.mode === 'create' ? tr('สร้างโปรเจค + ผูก') : tr('ผูกโปรเจค')}</BusyButton></>}>
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
             <button style={npiModal.mode === 'create' ? btn() : ghost} onClick={() => setNpiModal({ ...npiModal, mode: 'create' })}>{tr('สร้างโปรเจคใหม่จาก RFQ นี้')}</button>
             <button style={npiModal.mode === 'link' ? btn() : ghost} onClick={() => setNpiModal({ ...npiModal, mode: 'link' })}>{tr('ผูกโปรเจคที่มีอยู่แล้ว')}</button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('เลขที่ CRD')} hint={tr('เช่น MKT1/136/2020')}><input style={inp} value={npiModal.crd_no} onChange={e => setNpiModal({ ...npiModal, crd_no: e.target.value })} /></Field>
             <Field label={tr('วันส่ง CRD')}><input type="date" style={inp} value={npiModal.crd_sent_at || ''} onChange={e => setNpiModal({ ...npiModal, crd_sent_at: e.target.value })} /></Field>
             {npiModal.mode === 'link' ? (
-              <Field label={tr('โปรเจค NPI')} fc={crdFc} name="existing_id">
-                <select style={inp} value={npiModal.existing_id} onChange={e => setNpiModal({ ...npiModal, existing_id: e.target.value })}>
-                  <option value="">{tr('— เลือก —')}</option>{npiProjects.map(p => <option key={p.id} value={p.id}>{p.project_code} · {p.name}</option>)}
-                </select>
+              <Field label={tr('โปรเจค NPI')} fc={crdFc} name="existing_id" span={2}>
+                <SearchSelect value={npiModal.existing_id} placeholder={tr('— เลือก —')} inputStyle={inp}
+                  options={npiProjects.map(p => ({ id: p.id, label: `${p.project_code} · ${p.name}` }))}
+                  onChange={({ id }) => setNpiModal({ ...npiModal, existing_id: id })} />
               </Field>
             ) : (<>
-              <Field label={tr('แม่แบบเฟส (ลูกค้า)')} fc={crdFc} name="template_id">
-                <select style={inp} value={npiModal.template_id} onChange={e => setNpiModal({ ...npiModal, template_id: e.target.value })}>
-                  {!templates.length && <option value="">{tr('ไม่มีแม่แบบ — ตั้งที่ /npi')}</option>}
-                  {templates.map(t => <option key={t.id} value={t.id}>{tr(t.label)}{t.customer ? ` (${t.customer})` : ''}</option>)}
-                </select>
+              <Field label={tr('แม่แบบเฟส (ลูกค้า)')} fc={crdFc} name="template_id" span={2}>
+                <SearchSelect value={npiModal.template_id} placeholder={!templates.length ? tr('ไม่มีแม่แบบ — ตั้งที่ /npi') : tr('— เลือก —')} inputStyle={inp}
+                  options={templates.map(t => ({ id: t.id, label: `${tr(t.label)}${t.customer ? ` (${t.customer})` : ''}` }))}
+                  onChange={({ id }) => setNpiModal({ ...npiModal, template_id: id })} />
               </Field>
               <Field label={tr('ชื่อโปรเจค (ระบบเสนอ แก้ได้)')} fc={crdFc} name="name" span={2}><input style={inp} value={npiModal.name} onChange={e => setNpiModal({ ...npiModal, name: e.target.value })} /></Field>
               <Field label="Kickoff"><input type="date" style={inp} value={npiModal.kickoff_date || ''} onChange={e => setNpiModal({ ...npiModal, kickoff_date: e.target.value })} /></Field>
               <Field label="SOP" hint={tr('จาก RFQ')}><input type="date" style={inp} value={npiModal.sop_date || ''} onChange={e => setNpiModal({ ...npiModal, sop_date: e.target.value })} /></Field>
-              <Field label={tr('พาร์ทที่จะสร้างใน NPI')} span={3}>
+              <Field label={tr('พาร์ทที่จะสร้างใน NPI')} span={2}>
                 {!npiModal.parts.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('RFQ นี้ยังไม่มีพาร์ทแม่ — สร้างโปรเจคเปล่าได้ แล้วไปเพิ่มพาร์ทที่ /npi')}</div>
                   : npiModal.parts.map((p, i) => (
                     <label key={p.part_no} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, padding: '3px 0' }}>
@@ -469,25 +479,24 @@ export default function Rfq() {
       )}
 
       {awardModal && rfq && (
-        <Modal title={`${tr("ผลของ")} ${rfq.rfq_no}`} onClose={() => setAwardModal(null)} width={700}
+        <Modal title={`${tr("ผลของ")} ${rfq.rfq_no}`} onClose={() => setAwardModal(null)} width={560}
           footer={<><button style={ghost} onClick={() => setAwardModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveAward}>{tr('บันทึกผล')}</BusyButton></>}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('ผล')}>
-              <select style={inp} value={awardModal.outcome} onChange={e => setAwardModal({ ...awardModal, outcome: e.target.value })}>
-                {Object.entries(RFQ_OUTCOMES).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
-              </select>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
+            <Field label={tr('ผล')} span={2}>
+              <Segmented size="sm" value={awardModal.outcome} onChange={v => setAwardModal({ ...awardModal, outcome: v })}
+                options={Object.entries(RFQ_OUTCOMES).map(([k, v]) => ({ value: k, label: tr(v.label) }))} />
             </Field>
             <Field label={tr('วันที่ตัดสิน')}><input type="date" style={inp} value={awardModal.decided_at || ''} onChange={e => setAwardModal({ ...awardModal, decided_at: e.target.value })} /></Field>
             <Field label={tr('Volume/ปี ที่ใช้คิดยอด')} hint={rfq.annual_volume != null ? `RFQ: ${fmtN(rfq.annual_volume)}` : tr("RFQ ไม่มี volume")}><input type="number" style={inp} value={awardModal.annual_volume} onChange={e => setAwardModal({ ...awardModal, annual_volume: e.target.value })} /></Field>
             <Field label={tr('ราคาชิ้น (THB/pc)')}><input type="number" step="0.01" style={inp} value={awardModal.unit_price} onChange={e => setAwardModal({ ...awardModal, unit_price: e.target.value })} /></Field>
             <Field label={tr('ราคาแม่พิมพ์/JIG (THB)')}><input type="number" step="0.01" style={inp} value={awardModal.tooling_price} onChange={e => setAwardModal({ ...awardModal, tooling_price: e.target.value })} /></Field>
-            <Field label={tr('ยอดขาย/ปี (คำนวณ)')}><div style={{ ...inp, background: 'transparent', fontWeight: 800 }}>{(() => { const s = annualSales(awardModal.annual_volume, awardModal.unit_price); return s == null ? tr("ยังคิดไม่ได้ (ขาด volume/ราคา)") : `${fmtN(s, 2)} THB`; })()}</div></Field>
+            <Field label={tr('ยอดขาย/ปี (คำนวณ)')} span={2}><div style={{ ...inp, background: 'transparent', fontWeight: 800 }}>{(() => { const s = annualSales(awardModal.annual_volume, awardModal.unit_price); return s == null ? tr("ยังคิดไม่ได้ (ขาด volume/ราคา)") : `${fmtN(s, 2)} THB`; })()}</div></Field>
             {awardModal.outcome === 'awarded' && (<>
               <Field label={tr('PO จากลูกค้า')}><input style={inp} value={awardModal.po_no} onChange={e => setAwardModal({ ...awardModal, po_no: e.target.value })} /></Field>
               <Field label="Tool Order (TO)"><input style={inp} value={awardModal.to_no} onChange={e => setAwardModal({ ...awardModal, to_no: e.target.value })} /></Field>
             </>)}
             {awardModal.outcome === 'lost' && (
-              <Field label={tr('เหตุผลที่ไม่ได้งาน')} fc={awardFc} name="loss_reason" span={3}><textarea style={{ ...inp, minHeight: 56 }} value={awardModal.loss_reason} onChange={e => setAwardModal({ ...awardModal, loss_reason: e.target.value })} /></Field>
+              <Field label={tr('เหตุผลที่ไม่ได้งาน')} fc={awardFc} name="loss_reason" span={2}><textarea style={{ ...inp, minHeight: 56 }} value={awardModal.loss_reason} onChange={e => setAwardModal({ ...awardModal, loss_reason: e.target.value })} /></Field>
             )}
           </div>
         </Modal>
@@ -500,9 +509,9 @@ export default function Rfq() {
 function RfqTable({ rows, hidden, awardOf, npiOf, onPick, today }) {
   return (
     <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
-      <div style={{ maxHeight: '70vh', overflow: 'auto' }}>
+      <div className="table-sticky" style={{ maxHeight: '70vh', overflow: 'auto' }}>
         <table className="rec-list" style={{ width: '100%' }}>
-          <thead><tr>
+          <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
             <th style={thSt}>{tr('เลข RFQ')}</th><th style={thSt}>{tr('ลูกค้า')}</th><th style={thSt}>{tr('รุ่น / งาน')}</th><th style={thSt}>{tr('ชนิด')}</th>
             <th style={thSt}>{tr('สถานะ')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('Volume/ปี')}</th><th style={thSt}>{tr('กำหนดส่ง')}</th><th style={thSt}>CRD / NPI</th><th style={thSt}>{tr('ผล')}</th>
           </tr></thead>
@@ -516,7 +525,7 @@ function RfqTable({ rows, hidden, awardOf, npiOf, onPick, today }) {
                   <td style={tdSt} className="rec-note">{[r.model, r.title].filter(Boolean).join(' · ') || '—'}</td>
                   <td style={tdSt}>{r.process_type === 'plastic' ? tr('ฉีด') : tr('ปั๊ม')}</td>
                   <td style={tdSt}><Pill label={tr(st.label)} color={statusColor(st.tone)} small /></td>
-                  <td style={{ ...tdSt, textAlign: 'right' }}>{fmtN(r.annual_volume)}{r.annual_volume != null && !r.volume_source && <span title={tr('ไม่ได้บอกที่มา')} style={{ color: statusColor('warn') }}> ?</span>}</td>
+                  <td style={{ ...tdSt, textAlign: 'right' }}>{fmtN(r.annual_volume)}{r.annual_volume != null && !r.volume_source && <span data-tip={tr('ไม่ได้บอกที่มา')} style={{ color: statusColor('warn') }}> ?</span>}</td>
                   <td style={{ ...tdSt, color: late ? statusColor('bad') : undefined, fontWeight: late ? 800 : 400 }}>{r.due_date ? fmtDate(r.due_date) : '—'}{late && tr(" เลย")}</td>
                   <td style={tdSt}>{r.crd_no ? `CRD ${r.crd_no}` : (r.npi_project_id ? '' : <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ส่ง')}</span>)}{r.npi_project_id && <span style={{ marginLeft: 6 }}>{npiOf[r.npi_project_id]?.project_code || 'NPI'}</span>}</td>
                   <td style={tdSt}>{a ? <Pill label={tr(RFQ_OUTCOMES[a.outcome]?.label) || a.outcome} color={statusColor(RFQ_OUTCOMES[a.outcome]?.tone || 'none')} small /> : '—'}</td>
@@ -541,7 +550,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
   const sales = award ? (award.annual_sales ?? annualSales(award.annual_volume, award.unit_price)) : null;
   const row = (k, v) => <div style={{ display: 'flex', gap: 8, fontSize: 12.5, padding: '2px 0' }}><span style={{ color: 'var(--muted)', minWidth: 130 }}>{k}</span><span style={{ fontWeight: 600 }}>{v ?? '—'}</span></div>;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 12, alignItems: 'start', alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 12, alignItems: 'start', alignContent: 'start' }}>
       {/* ตอนนี้ถึงขั้นไหน — กฎอยู่ rfqFlow() ห้ามตัดสินในหน้า */}
       <div style={{ ...card, gridColumn: '1 / -1', padding: '10px 14px 8px' }}>
         <StepFlow steps={flow.steps} waiting={flow.waiting} unknown={!flow.known} />
@@ -552,9 +561,9 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
           <div style={{ fontWeight: 800, fontSize: 15 }}>{rfq.rfq_no} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· {rfq.customer || '—'}{rfq.model ? ` · ${rfq.model}` : ''}</span></div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             {canEdit && !isClosed(rfq.status) ? (
-              <select value={rfq.status} onChange={e => onStatus(e.target.value)} style={{ ...inp, width: 'auto', borderColor: statusColor(st.tone) }}>
-                {statusOptions.map(k => <option key={k} value={k}>{rfqStatusMeta(k).label}</option>)}
-              </select>
+              <SearchSelect value={rfq.status} placeholder={tr(st.label)} inputStyle={{ ...inp, width: 170, borderColor: statusColor(st.tone) }}
+                options={statusOptions.map(k => ({ id: k, label: rfqStatusMeta(k).label }))}
+                onChange={({ id }) => { if (id) onStatus(id); }} />
             ) : <Pill label={tr(st.label)} color={statusColor(st.tone)} />}
             {canEdit && <button style={ghost} onClick={onEdit}><Icon glyph="✏️" size="1em" /></button>}
             {canEdit && <DeleteButton onClick={onDel} title={tr('ลบ RFQ')} />}
@@ -601,23 +610,25 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
           <div style={{ fontWeight: 800 }}>{tr('พาร์ทในงาน')} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· {mainParts.length} {tr('พาร์ท ·')} {parts.length - mainParts.length} {tr('ชิ้นย่อย')}</span></div>
           {canEdit && <button style={btn()} onClick={onAddPart}>{tr('+ พาร์ท')}</button>}
         </div>
-        <table className="rec-list" style={{ width: '100%' }}>
-          <thead><tr><th style={thSt}>Part No.</th><th style={thSt}>Part Name</th><th style={thSt}>{tr('วัตถุดิบ · หนา')}</th><th style={thSt}>{tr('ผิว/เคลือบ')}</th><th style={{ ...thSt, textAlign: 'right' }}>Qty</th><th style={thSt}>CAD</th><th style={thSt}></th></tr></thead>
-          <tbody>
-            {mainParts.map(p => [p, ...subsOf(p.id)].map((x, i) => (
-              <tr key={x.id} onClick={() => canEdit && onEditPart(x)}>
-                <td style={{ ...tdSt, paddingLeft: i ? 26 : 9 }}>{i ? '└ ' : ''}<b>{x.part_no}</b></td>
-                <td style={tdSt} className="rec-note">{x.part_name || '—'}</td>
-                <td style={tdSt}>{x.material_spec || '—'}{x.thickness_mm != null ? ` · ${x.thickness_mm} mm` : ''}</td>
-                <td style={tdSt}>{x.coating || '—'}</td>
-                <td style={{ ...tdSt, textAlign: 'right' }}>{i ? x.qty_per : 1}</td>
-                <td style={tdSt}>{x.cad_revision || '—'}</td>
-                <td style={{ ...tdSt, textAlign: 'right' }}>{canEdit && <DeleteButton onClick={(e) => { e?.stopPropagation?.(); onDelPart(x); }} title={tr('ลบ')} />}</td>
-              </tr>
-            )))}
-            {!parts.length && <tr><td colSpan={7} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 18 }}>{tr('ยังไม่มีพาร์ท — ใส่พาร์ทแม่ก่อน แล้วค่อยใส่ชิ้นย่อย (PIA01-03) ชี้ไปที่แม่')}</td></tr>}
-          </tbody>
-        </table>
+        <div className="table-sticky" style={{ overflowX: 'auto' }}>
+          <table className="rec-list" style={{ width: '100%' }}>
+            <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}><th style={thSt}>Part No.</th><th style={thSt}>Part Name</th><th style={thSt}>{tr('วัตถุดิบ · หนา')}</th><th style={thSt}>{tr('ผิว/เคลือบ')}</th><th style={{ ...thSt, textAlign: 'right' }}>Qty</th><th style={thSt}>CAD</th><th style={thSt}></th></tr></thead>
+            <tbody>
+              {mainParts.map(p => [p, ...subsOf(p.id)].map((x, i) => (
+                <tr key={x.id} onClick={() => canEdit && onEditPart(x)}>
+                  <td style={{ ...tdSt, paddingLeft: i ? 26 : 9 }}>{i ? '└ ' : ''}<b>{x.part_no}</b></td>
+                  <td style={tdSt} className="rec-note">{x.part_name || '—'}</td>
+                  <td style={tdSt}>{x.material_spec || '—'}{x.thickness_mm != null ? ` · ${x.thickness_mm} mm` : ''}</td>
+                  <td style={tdSt}>{x.coating || '—'}</td>
+                  <td style={{ ...tdSt, textAlign: 'right' }}>{i ? x.qty_per : 1}</td>
+                  <td style={tdSt}>{x.cad_revision || '—'}</td>
+                  <td style={{ ...tdSt, textAlign: 'right' }}>{canEdit && <DeleteButton onClick={(e) => { e?.stopPropagation?.(); onDelPart(x); }} title={tr('ลบ')} />}</td>
+                </tr>
+              )))}
+              {!parts.length && <tr><td colSpan={7} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 18 }}>{tr('ยังไม่มีพาร์ท — ใส่พาร์ทแม่ก่อน แล้วค่อยใส่ชิ้นย่อย (PIA01-03) ชี้ไปที่แม่')}</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* ผล + ใบแจ้งจัดทำ */}
@@ -676,10 +687,12 @@ function ReportTab({ rfqs, awards, onOpen }) {
     <div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
         <span className="filter-label">{tr('ปีที่ตัดสิน')}</span>
-        <select value={year} onChange={e => setYear(e.target.value)} style={{ width: 'auto', minWidth: 120 }}><option value="">{allOf('ปี')}</option>{years.map(y => <option key={y} value={y}>{tr(y)}</option>)}</select>
+        <SearchSelect value={year} placeholder={allOf('ปี')} inputStyle={{ width: 130 }}
+          options={years.map(y => ({ id: y, label: y }))}
+          onChange={({ id }) => setYear(id)} />
         <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{awards.length - rows.length > 0 ? `${tr("ซ่อน")} ${awards.length - rows.length} ${tr("รายการจากปีอื่น")}` : ''}</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 10, alignItems: 'start', marginBottom: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10, alignItems: 'start', marginBottom: 12 }}>
         <Kpi label={tr('ตัดสินแล้ว (ใบ)')} value={s.total} />
         <Kpi label={tr('ได้งาน')} value={`${s.awarded} ${tr("ใบ")} · ${fmtN(s.sales.awarded, 0)} THB/${tr("ปี")}`} tone="good" />
         <Kpi label={tr('ไม่ได้งาน')} value={`${s.lost} ${tr("ใบ")} · ${fmtN(s.sales.lost, 0)} THB/${tr("ปี")}`} tone="bad" />
@@ -687,9 +700,9 @@ function ReportTab({ rfqs, awards, onOpen }) {
       </div>
       {s.unknownSales > 0 && <WarnBar color="var(--amber)">{s.unknownSales} {tr('ใบคิดยอดขายไม่ได้ (ขาด volume หรือราคา) — ยอดรวมข้างบนไม่รวมใบเหล่านี้')}</WarnBar>}
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
-        <div style={{ maxHeight: '60vh', overflow: 'auto' }}>
+        <div className="table-sticky" style={{ maxHeight: '60vh', overflow: 'auto' }}>
           <table className="rec-list" style={{ width: '100%' }}>
-            <thead><tr><th style={thSt}>{tr('ผล')}</th><th style={thSt}>{tr('เลข RFQ')}</th><th style={thSt}>{tr('ลูกค้า · รุ่น')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('Volume/ปี')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('ราคาชิ้น')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('ยอดขาย/ปี')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('แม่พิมพ์')}</th><th style={thSt}>{tr('ตัดสิน')}</th><th style={thSt}>{tr('ใบแจ้งจัดทำ / เหตุผล')}</th></tr></thead>
+            <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}><th style={thSt}>{tr('ผล')}</th><th style={thSt}>{tr('เลข RFQ')}</th><th style={thSt}>{tr('ลูกค้า · รุ่น')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('Volume/ปี')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('ราคาชิ้น')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('ยอดขาย/ปี')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('แม่พิมพ์')}</th><th style={thSt}>{tr('ตัดสิน')}</th><th style={thSt}>{tr('ใบแจ้งจัดทำ / เหตุผล')}</th></tr></thead>
             <tbody>
               {rows.map(a => { const r = rfqOf[a.rfq_id]; const sales = a.annual_sales ?? annualSales(a.annual_volume, a.unit_price); return (
                 <tr key={a.id} onClick={() => onOpen(a.rfq_id)}>
