@@ -9,6 +9,7 @@ import { tr, trMissing, enOverlaySize } from '../utils/i18n';
 import { toast } from '../components/Toast';
 import { askConfirm } from '../utils/askConfirm';
 import { UserContext } from '../App';
+import { canAiFull } from '../utils/permissions';
 import { teamsForUser, canWriteTeam, deptNameOf } from '../utils/mtnTeams';
 import { AI_LIMITS, AI_PRIVACY_NOTE, AI_BADGE, translateQueue, enLines, duplicateInput, asList, splitBroadGroups } from '../utils/aiAssist';
 import { MERGE_REGS, planMerge, mergeConfirmText, suggestKeep } from '../utils/labelMerge';
@@ -29,7 +30,7 @@ import { fmtDateTime } from '../utils/dateFormat';
      ทุกเครื่องที่เปิดโหมด EN ใช้ได้โดยไม่ต้อง deploy (`utils/i18n.js` ชั้นคำแปลเสริม · en.js ชนะเสมอ)
    · ป้ายที่อาจซ้ำ: AI ชี้กลุ่ม → คนเลือกป้ายที่จะเก็บ → กด "รวม" = แก้ทะเบียน + ใบเก่าเปลี่ยนตาม
      (`utils/labelMerge.js` · จดประวัติก่อนเขียน ย้อนได้ทั้งก้อนจากประวัติท้ายแท็บ)
-   สิทธิ์: เข้าหน้า = `page:/ai-assist` (ไม่ seed = admin) · ปุ่ม AI/บันทึก/รวม = `ai:assist`
+   สิทธิ์: `ai:assist` (admin) = ทุกอย่าง · `ai:assist_mtn` (หัวหน้าช่าง 21/12) = เฉพาะแท็บป้ายซ้ำ ไม่มีประเภท Downtime · ย้อน/ยกเลิกได้เฉพาะที่ตัวเองทำ
    · รวมป้ายทะเบียนปัญหา MO ต้องแก้ได้ทุกทีมที่โดน (`canWriteTeam`) · 📄 docs/modules/ai-assist.md */
 
 const TABS = [
@@ -42,7 +43,7 @@ const TABS = [
 const REGISTRIES = [
   { key: 'mtn_char', label: 'ลักษณะปัญหา (ใบแจ้งซ่อม)', cols: 'characteristic, is_active', pick: r => r.characteristic, splitBroad: true },
   { key: 'mtn_group', label: 'กลุ่มปัญหา (ใบแจ้งซ่อม)', cols: 'group_name, is_active', pick: r => r.group_name },
-  { key: 'dt_type', label: 'ประเภท Downtime', cols: 'name_th, is_active', pick: r => r.name_th },
+  { key: 'dt_type', label: 'ประเภท Downtime', cols: 'name_th, is_active', pick: r => r.name_th, fullOnly: true },
 ];
 const REG_LABEL = { ...Object.fromEntries(REGISTRIES.map(r => [r.key, r.label])), mo_classify: 'จัดหมวดใบซ่อมตามที่ AI เดา (/mtn-analysis)' };
 /* ทะเบียนที่ "รวม" = นับรวมเฉพาะในกราฟ (ตาราง label_alias) ไม่เปลี่ยนชื่อจริง — 17/12 user เลือก "รวมเฉพาะในกราฟ"
@@ -152,7 +153,7 @@ function TranslatePanel() {
 }
 
 /* ── กลุ่มป้ายที่ AI ชี้ 1 กลุ่ม — เลือกป้ายที่เก็บ + ติ๊กป้ายที่จะรวม แล้วกดรวม ── */
-function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged, alias = null }) {
+function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged, alias = null, limited = false }) {
   const labels = group.labels;
   const [keep, setKeep] = useState(() => suggestKeep(labels, usage));
   const [pick, setPick] = useState(() => new Set(labels));
@@ -163,6 +164,12 @@ function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged, alias = nu
   const runAlias = async () => {
     const plan = planAliases(keep, merged, alias.map);
     if (!plan.add.length) { setBlocks(plan.skip.map(x => `${x.label}: ${tr(x.why)}`)); return; }
+    if (limited) {   // หัวหน้าช่าง: ป้าย/ใบของทีมอื่น = ห้ามเปลี่ยนการนับในกราฟของเขา (กฎเดียวกับการรวมแบบเปลี่ยนชื่อ)
+      const data = await loadMergeData(regKey, [keep, ...merged]);
+      if (data.error) { toast.error(`${tr('อ่านข้อมูลก่อนรวมไม่ได้ — ยังไม่ได้แก้อะไร')}: ${data.error}`); return; }
+      const chk = planMerge(regKey, keep, merged, data, canTeam);
+      if (chk.blocks.length) { setBlocks(chk.blocks); return; }
+    }
     if (!await askConfirm(`${tr('นับรวมในกราฟ/สรุป')}: ${plan.add.join(', ')} → "${plan.main}"\n\n`
       + tr('ใบแจ้งซ่อมและช่องเลือกตอนแจ้งซ่อมยังใช้ชื่อเดิม ไม่มีอะไรถูกเปลี่ยนชื่อ · ยกเลิกได้จากรายการนับรวมท้ายแท็บ'))) return;
     const out = await saveAliases(regKey, plan, actor);
@@ -232,8 +239,11 @@ function MergeGroup({ regKey, group, usage, canTeam, actor, onMerged, alias = nu
   );
 }
 
+/** หัวหน้าช่างย้อน/ยกเลิกได้เฉพาะรายการที่ตัวเองทำ (ของคนอื่นอาจเป็นของทีมอื่น) · admin ได้ทุกแถว */
+const canUndoRow = (r, actor, limited) => !limited || (!!actor.name && r.by_name === actor.name);
+
 /* ── ป้ายที่นับรวมเฉพาะในกราฟ (label_alias) — ยกเลิกได้ทีละคู่ ── */
-function AliasList({ alias, actor, onChanged }) {
+function AliasList({ alias, actor, onChanged, limited }) {
   if (alias.error) {
     return (
       <div style={{ fontSize: 12, color: 'var(--amber)' }}>
@@ -259,14 +269,14 @@ function AliasList({ alias, actor, onChanged }) {
           <span style={{ color: 'var(--muted)' }}>{fmtDateTime(r.created_at)}</span>
           <span>{r.alias}</span> → <b>{r.main}</b>
           <span style={{ color: 'var(--muted)' }}>{r.by_name || ''}</span>
-          <span style={{ marginLeft: 'auto' }}><BusyButton size="sm" onClick={() => drop(r)} busyLabel={tr('กำลังยกเลิก…')}>{tr('ยกเลิก')}</BusyButton></span>
+          <span style={{ marginLeft: 'auto' }}>{canUndoRow(r, actor, limited) && <BusyButton size="sm" onClick={() => drop(r)} busyLabel={tr('กำลังยกเลิก…')}>{tr('ยกเลิก')}</BusyButton>}</span>
         </div>
       ))}
     </div>
   );
 }
 
-function MergeHistory({ version, actor, onUndone }) {
+function MergeHistory({ version, actor, onUndone, limited }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -286,7 +296,7 @@ function MergeHistory({ version, actor, onUndone }) {
   if (!rows?.length) return null;
   return (
     <div style={{ display: 'grid', gap: 4 }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text2)' }}>{tr('ประวัติการรวมป้าย')}</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text2)' }}>{tr('ประวัติการรวมป้าย')}{limited ? ` — ${tr('ย้อนได้เฉพาะที่คุณทำเอง')}` : ''}</div>
       {rows.map(r => (
         <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, padding: '4px 0', borderTop: '1px solid var(--border)' }}>
           <span style={{ color: 'var(--muted)' }}>{fmtDateTime(r.created_at)}</span>
@@ -296,17 +306,18 @@ function MergeHistory({ version, actor, onUndone }) {
           {r.status === 'partial' && <span style={{ color: 'var(--amber)' }}>⚠ {tr('แก้ไม่ครบ')}</span>}
           {r.undone_at
             ? <span style={{ marginLeft: 'auto', color: 'var(--muted)' }}>{tr('ย้อนแล้ว')} {fmtDateTime(r.undone_at)}</span>
-            : <span style={{ marginLeft: 'auto' }}><BusyButton size="sm" onClick={() => undo(r)} busyLabel={tr('กำลังย้อน…')}>{tr('ย้อน')}</BusyButton></span>}
+            : <span style={{ marginLeft: 'auto' }}>{canUndoRow(r, actor, limited) && <BusyButton size="sm" onClick={() => undo(r)} busyLabel={tr('กำลังย้อน…')}>{tr('ย้อน')}</BusyButton>}</span>}
         </div>
       ))}
     </div>
   );
 }
 
-function DuplicatesPanel() {
+function DuplicatesPanel({ limited }) {
   const { role, sections, mtnTeams, allUnits, fullName } = useContext(UserContext);
   const [regKey, setRegKey] = useState(REGISTRIES[0].key);
   const reg = REGISTRIES.find(r => r.key === regKey);
+  const regs = REGISTRIES.filter(r => !(limited && r.fullOnly));
   const [labels, setLabels] = useState(null);   // null = กำลังโหลด
   const [usage, setUsage] = useState({});       // ป้าย → จำนวนแถวในทะเบียน (ใช้เสนอป้ายที่เก็บ)
   const [loadErr, setLoadErr] = useState('');
@@ -361,7 +372,7 @@ function DuplicatesPanel() {
     <div style={box}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
         <select value={regKey} onChange={e => setRegKey(e.target.value)} style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13 }}>
-          {REGISTRIES.map(r => <option key={r.key} value={r.key}>{tr(r.label)}</option>)}
+          {regs.map(r => <option key={r.key} value={r.key}>{tr(r.label)}</option>)}
         </select>
         <span style={{ color: 'var(--muted)', fontSize: 12 }}>
           {labels == null ? tr('กำลังโหลด…') : loadErr ? '' : `${labels.length} ${tr('ป้าย')}${labels.length >= AI_LIMITS.duplicateLabels ? ` (${tr('ส่งได้ไม่เกิน')} ${AI_LIMITS.duplicateLabels})` : ''}`}
@@ -373,7 +384,7 @@ function DuplicatesPanel() {
         <InfoMore label={tr('รวมป้ายแล้วเกิดอะไรขึ้น')}>
           {tr('ลักษณะปัญหา: นับรวมเฉพาะในกราฟ/สรุป (พาเรโตรวมเป็นแท่งเดียว) · ใบแจ้งซ่อม ทะเบียน และช่องเลือกตอนแจ้งซ่อมยังใช้ชื่อเดิม · ยกเลิกได้จากรายการท้ายแท็บ')}
           <br />{tr('กลุ่มปัญหา: เปลี่ยนชื่อในทะเบียน + ใบแจ้งซ่อมเก่าที่ใช้ชื่อเดิมเปลี่ยนตาม (พาเรโตรวมเป็นแท่งเดียว) · แถวที่ซ้ำเป๊ะกับป้ายที่เก็บถูกปิดใช้')}
-          <br />{tr('ประเภท Downtime: แถวที่รวมถูกเปลี่ยนชื่อ + ปิดใช้ (ไม่แตะรายการ downtime เดิม — ประวัติยังใช้ค่าตั้งของแถวเดิม) · สัญญาณเครื่องที่ผูกไว้ย้ายไปป้ายที่เก็บ')}
+          {!limited && <><br />{tr('ประเภท Downtime: แถวที่รวมถูกเปลี่ยนชื่อ + ปิดใช้ (ไม่แตะรายการ downtime เดิม — ประวัติยังใช้ค่าตั้งของแถวเดิม) · สัญญาณเครื่องที่ผูกไว้ย้ายไปป้ายที่เก็บ')}</>}
           <br />{tr('ทุกครั้งจดไว้ในประวัติท้ายแท็บนี้ — กดย้อนได้')}
         </InfoMore>
         {err && <span style={{ color: 'var(--amber)', fontSize: 12 }}>⚠ {err}</span>}
@@ -387,7 +398,7 @@ function DuplicatesPanel() {
           </div>
           {groups.map(g => (
             <MergeGroup key={`${regKey}:${g.labels.join('|')}`} regKey={regKey} group={g} usage={usage}
-              canTeam={canTeam} actor={actor} onMerged={reload} alias={aliasMode ? alias : null} />
+              canTeam={canTeam} actor={actor} onMerged={reload} alias={aliasMode ? alias : null} limited={limited} />
           ))}
         </>)}
       {groups && broad.length > 0 && (
@@ -405,22 +416,25 @@ function DuplicatesPanel() {
           ))}
         </div>
       )}
-      <MergeHistory version={ver} actor={actor} onUndone={reload} />
-      {aliasMode && <AliasList alias={alias} actor={actor} onChanged={reload} />}
+      <MergeHistory version={ver} actor={actor} onUndone={reload} limited={limited} />
+      {aliasMode && <AliasList alias={alias} actor={actor} onChanged={reload} limited={limited} />}
     </div>
   );
 }
 
 export default function AiAssist() {
   const ok = useCanAi();
-  const [tab, setTab] = useTabParam(TABS.map(t => t.key), 'translate');
+  const { role } = useContext(UserContext);
+  const limited = !canAiFull(role);   // หัวหน้าช่าง: ไม่มีแท็บแปลคำ (เปลี่ยนให้ทุกคน · ฐานรับเฉพาะ ai:assist)
+  const tabs = limited ? TABS.filter(t => t.key !== 'translate') : TABS;
+  const [tab, setTab] = useTabParam(tabs.map(t => t.key), tabs[0].key);
   return (
     <Page width="form">
       <PageHeader title={tr('ผู้ช่วย AI (ต้นแบบ)')} icon="🤖"
-        tabs={TABS} tab={tab} onTab={setTab} />
+        tabs={tabs} tab={tab} onTab={setTab} />
       {!ok
         ? <div style={{ ...box, color: 'var(--amber)', fontSize: 13 }}>⚠ {tr('บัญชีนี้ยังไม่มีสิทธิ์ใช้ผู้ช่วย AI (ai:assist) — ตั้งได้ที่ /permissions')}</div>
-        : tab === 'duplicates' ? <DuplicatesPanel /> : <TranslatePanel />}
+        : tab === 'duplicates' ? <DuplicatesPanel limited={limited} /> : <TranslatePanel />}
     </Page>
   );
 }
