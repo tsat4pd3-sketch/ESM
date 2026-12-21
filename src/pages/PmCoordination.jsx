@@ -32,6 +32,7 @@ import { planTaskSummary } from '../utils/pmCoordSummary';
 import useIsMobile from '../utils/useIsMobile';
 import StepFlow from '../components/StepFlow';
 import { tr } from '../utils/i18n';
+import { tint } from '../utils/statusTone';
 import { pmCoordinationFlow } from '../utils/stepFlow';   // 🔴 เพดาน 1000 แถว + URL ยาว (กฎเหล็ก DB ข้อ 5)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
@@ -50,7 +51,7 @@ const btnGhost = { background: 'var(--bg3)', color: 'var(--text)', border: '1px 
 
 const STATUS_META = {
   draft:     { label: 'ร่าง', color: 'var(--muted)' },
-  notified:  { label: 'แจ้งแล้ว', color: '#4a90e0' },
+  notified:  { label: 'แจ้งแล้ว', color: 'var(--blue)' },
   done:      { label: 'เสร็จสิ้น', color: 'var(--green)' },
   cancelled: { label: 'ยกเลิก', color: 'var(--red)' },
 };
@@ -210,11 +211,11 @@ export default function PmCoordination() {
     <Page>
       <ReadOnlyNote show={!canManage} role={role} what={tr("สร้าง/แก้แผนประสานงาน PM")}
         permKey="pm_coord:manage" hint={tr('ฝ่ายผลิตดูแผนที่ถูกนัดและพิมพ์ใบได้ตามปกติ (ตั้งใจให้เห็นทุก role)')} />
-      <PageHeader title={tr('แผนประสานงาน PM / งานเครื่องจักร')} icon="🗓️"
-        sub={tr('งาน PM/แก้เครื่องหลายวัน · แจ้ง Production ล่วงหน้า')}
-        actions={canManage && <button type="button" className="pg-btn" onClick={() => setEditing({ _new: true, title: '', tasks: [] })} style={btnPri}>{tr('สร้างแผนใหม่')}</button>}
-        /* UI-STANDARD 2026-09-24 — ตัวเลือกสถานะ 4 ตัว = Segmented · "ทุกสถานะ" ซ้ายสุด (state 'all' เดิม)
-           11/12 · ส่งผ่าน filters= (เดิม <FilterBar> แยก) ⇒ ใน /pm ปุ่ม "สร้างแผนใหม่" อยู่ท้ายแถบเดียวกัน ไม่มีแถบปุ่มเปล่า */
+      <PageHeader title={tr('แผนประสานงาน PM / งานเครื่องจักร')}
+        tools={[
+          { key: 'refresh', onClick: load },
+          ...(canManage ? [{ key: 'add', label: 'สร้างแผนใหม่', onClick: () => setEditing({ _new: true, title: '', tasks: [] }) }] : []),
+        ]}
         filters={<>
         <Segmented value={fStatus} onChange={setFStatus} label={tr('สถานะแผน')} options={[
           { value: 'all', label: ALL.status }, { value: 'active', label: tr("กำลังดำเนินการ") },
@@ -225,7 +226,6 @@ export default function PmCoordination() {
         <SearchInput value={fQ} onChange={setFQ} fields={tr("ชื่อแผน / เครื่อง / ไลน์ / งาน")} />
         <span className="spacer" />
         <span className="filter-count">{shown.length} {tr('แผน')}{noLineHidden ? ` · ${tr("ซ่อนแผนไม่ระบุไลน์")} ${noLineHidden}` : ''}</span>
-        <button type="button" onClick={load} style={{ ...btnGhost, padding: '5px 11px', fontSize: 12 }}>{tr('รีเฟรช')}</button>
         </>} />
 
       {loadErr && (
@@ -361,8 +361,8 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
       <tr onClick={onToggle} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') onToggle() }} aria-expanded={open}
         className={active && sum.overdue > 0 ? 'rec-row-alert' : undefined}>
         <td style={{ maxWidth: 280 }}>
-          <div style={{ fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.title}>{p.title}</div>
-          {p.pm_plan_id && <span style={{ fontSize: 11, fontWeight: 700, color: '#4a90e0' }}>{tr('ผูกแผน PM')}</span>}
+          <div style={{ fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-tip={p.title}>{p.title}</div>
+          {p.pm_plan_id && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)' }}>{tr('ผูกแผน PM')}</span>}
         </td>
         <td style={{ whiteSpace: 'nowrap' }}>{[p.machine_name, p.machine_no].filter(Boolean).join(' · ') || '—'}</td>
         <td style={{ whiteSpace: 'nowrap', color: p.line_name ? 'var(--text2)' : 'var(--muted)' }}>{p.line_name || tr('ไม่ระบุไลน์')}</td>
@@ -373,7 +373,7 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
             : <span style={{ color: 'var(--muted)' }}>—</span>}
         </td>
         <td style={{ whiteSpace: 'nowrap', color: sum.total && sum.doneN === sum.total ? 'var(--green)' : 'var(--text2)' }}>{sum.doneN}/{sum.total} {tr('งาน')}</td>
-        <td><span style={{ fontSize: 11.5, fontWeight: 700, padding: '3px 9px', borderRadius: 'var(--r-pill)', background: m.color + '22', color: m.color, whiteSpace: 'nowrap' }}>{tr(m.label)}</span></td>
+        <td><span style={{ fontSize: 11.5, fontWeight: 700, padding: '3px 9px', borderRadius: 'var(--r-pill)', background: tint(m.color, 'dim'), border: `1px solid ${tint(m.color, 'line')}`, color: m.color, whiteSpace: 'nowrap' }}>{tr(m.label)}</span></td>
         <td style={{ color: 'var(--muted)', width: 24 }}>{open ? '▾' : '▸'}</td>
       </tr>
       {open && (
@@ -537,8 +537,8 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
         <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>{plan._new ? <><Icon glyph="➕" size="1em" /> {tr('สร้างแผนประสานงาน')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขแผน')}</>}</div>
 
         {plan._new && pmPlans.length > 0 && (
-          <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'rgba(74,144,224,0.10)', border: '1px solid rgba(74,144,224,0.4)' }}>
-            <label style={{ ...lbl, color: '#4a90e0' }}>{tr('สร้างจากแผน PM เดิม (ผูกให้อัตโนมัติ + เติมวันครบกำหนด)')}</label>
+          <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', border: '1px solid var(--blue-line)' }}>
+            <label style={{ ...lbl, color: 'var(--blue)' }}>{tr('สร้างจากแผน PM เดิม (ผูกให้อัตโนมัติ + เติมวันครบกำหนด)')}</label>
             <SearchSelect value={String(f.pm_plan_id || '')} placeholder={tr('— ไม่ผูก (สร้างแผนอิสระ) — พิมพ์ค้นหาเครื่อง/ไลน์')} inputStyle={inp}
               options={pmPlans.map(p => ({ id: String(p.plan_id), label: [p.machine_name, p.machine_no].filter(Boolean).join(' ') || String(p.plan_id), sub: `${p.line_name || ''}${p.next_due_date ? ` · ${tr("ครบ")} ${beDate(p.next_due_date)}` : ''}`, keywords: `${p.machine_no || ''} ${p.line_name || ''}` }))}
               onChange={({ id }) => fromPmPlan(id)} />
@@ -579,10 +579,9 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
               </div>
               <div>
                 <label style={lblS}>{tr('ทีมรับผิดชอบ')}</label>
-                <select value={t.team || ''} onChange={e => setTask(i, 'team', e.target.value)} style={inp}>
-                  <option value="">{tr('— ทีม —')}</option>
-                  {teams.map(tm => <option key={tm.key} value={tm.key}>{tr(tm.label)}</option>)}
-                </select>
+                <SearchSelect value={t.team || ''} placeholder={tr('— ทีม —')} inputStyle={inp}
+                  options={teams.map(tm => ({ id: tm.key, label: tr(tm.label) }))}
+                  onChange={({ id }) => setTask(i, 'team', id)} />
               </div>
               <button onClick={() => rmTask(i)} style={{ ...btnGhost, padding: '7px 10px', fontSize: 12, color: 'var(--red)' }}>✕</button>
             </div>
