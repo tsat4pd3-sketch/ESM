@@ -17,12 +17,14 @@ import { SCOPE_KIND_META } from '../../utils/orgScope';
 import { deptNameOf, teamKeyOf } from '../../utils/mtnTeams';
 import Modal from '../../components/Modal';
 import Icon from '../../components/Icon';
+import { IS_GROUP } from '../../appPlatform';   // 🏭 ช่องเลือกโรงงานตอนสร้างบัญชี (ระบบกรุ๊ป · ขั้น E6)
 import LineSelect from '../../components/LineSelect';
 import SearchInput from '../../components/SearchInput';
+import SearchSelect from '../../components/SearchSelect';
 import InfoMore from '../../components/InfoMore';
 import { labelSt, isMtnTeamRole, DEPT_ADMIN_ELIGIBLE, posOpts, TEAM_DESC, nzThai, REF_LABEL, RoleOptGroups } from './shared';
 
-export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading }) {
+export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite }) {
   /* จอ desktop: ขยายกว้าง 2 คอลัมน์ ห้ามทรงแคบสูงจนล้นจอ (UI-CONVENTIONS "ขยายกว้างก่อนยอมสูงเกินจอ") */
   return (
     <Modal title={modalMode === 'create' ? tr("เพิ่มผู้ใช้ใหม่") : tr("แก้ไขข้อมูลผู้ใช้")}
@@ -65,6 +67,21 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                     <label style={labelSt}>{tr('รหัสผ่าน (อย่างน้อย 6 ตัว)')}</label>
                     <input type="password" placeholder="••••••" value={form.password} onChange={e => setF('password', e.target.value)} />
                   </div>
+                  {IS_GROUP && grpSites?.list?.length > 0 && (
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={labelSt}>{tr('โรงงานของบัญชีนี้')}</label>
+                      {/* 📐 UI STD: ใช้ SearchSelect แทนช่องเลือกดิบ · ไม่เลือก/ล้างช่อง = โรงงานของฉัน (ค่าเดิม) */}
+                      <SearchSelect value={grpSite}
+                        options={grpSites.list.map(x => ({ id: x.id, label: `${x.name}${x.code ? ` (${x.code})` : ''}`, keywords: x.code || '' }))}
+                        placeholder={tr('โรงงานของฉัน (ค่าเดิม) · พิมพ์ค้นโรงงานอื่น…')}
+                        onChange={({ id }) => setGrpSite(id || '')} />
+                      {grpSite && (
+                        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+                          {tr('สร้างให้โรงงานอื่น: ใส่อีเมล รหัสผ่าน ชื่อ และชุดสิทธิ์ (เช่น admin คนแรกของโรงงาน) · ส่วนงาน/ไลน์/ทีมด้านล่างเป็นของโรงงานคุณ ระบบจะไม่บันทึก — ให้ admin ของโรงงานนั้นตั้งต่อ')}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <>

@@ -57,6 +57,7 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as toLocalDateStr } from '../utils/workDate';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 // fallback เมื่อ master ยังว่าง/ยังไม่ apply migration 20260819 — ตัวจริงอยู่ตาราง leave_types
 // (จัดการที่ /report แผงจองรถ OT · เลิก hardcode ตาม QC audit 2026-08-19)
 const DEFAULT_LEAVE_TYPES = ['ลากิจ', 'ลาป่วย', 'ลาพักร้อน', 'อื่นๆ'];
@@ -952,7 +953,7 @@ export default function Checkin() {
         (nowBooked(id) && ((otTasks[id] || '') !== (baseline.otTask[id] || '') ||
                            (otPeriods[id] || '') !== (baseline.otPeriod[id] || ''))));
 
-      const post = (event, payload) => fetch(`https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification`, {
+      const post = (event, payload) => fetch(edgeFnUrl('send-notification'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
         body: JSON.stringify({ event, ...payload }),

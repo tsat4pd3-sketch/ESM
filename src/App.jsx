@@ -3089,6 +3089,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebasePerms คงที่ (useCallback [])
   }, [session?.user?.id]);
 
+  // 🏭 INET เท่านั้น: ธงบังคับเปลี่ยนรหัสผ่านครั้งแรก (create-user ตั้งใน user_metadata · เปลี่ยนรหัสแล้วล้างธง)
+  const mustChangePw = IS_GROUP && session?.user?.user_metadata?.must_change_password === true;
+
   return (
     <>
       <div id="noise-overlay" />
@@ -3105,6 +3108,10 @@ export default function App() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--muted)', fontFamily: 'var(--font-display)', fontSize: 14 }}>
           {tr("กำลังโหลด...")}
         </div>
+      ) : mustChangePw ? (
+        /* 🏭 INET: บัญชีที่ admin สร้าง ต้องเปลี่ยนรหัสก่อนเข้าหน้าอื่น (user 17/12) · ธงจาก create-user (GRP_MODE)
+           Render/Supabase: IS_GROUP = false = ไม่เข้าเงื่อนไขนี้เลย · 📄 docs/modules/group-platform.md §ขั้น E6 */
+        <ChangePasswordModal open forced userEmail={session.user.email} onClose={() => {}} />
       ) : (
         <Router key={lang}>
           <Routes>
