@@ -45,6 +45,7 @@ spec:
             - { name: ACTION, value: "apply" }          # apply / rollback
             - { name: HOME, value: /tmp }
             - { name: PGDATABASE, value: "thai_summit_2" }
+            - { name: PGPORT, value: "5002" }          # เครื่องหลักตรง — 5000 = PgBouncer โหมด transaction (21/12 · เหมือน Job 8–10)
           command:
             - bash
             - -c

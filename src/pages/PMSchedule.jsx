@@ -39,6 +39,7 @@ import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 // role ที่ควรขึ้นก่อนตอนเลือก "ผู้ที่ตกลงเลื่อนด้วย" (prefer ไม่ restrict — ตกลงทางโทรศัพท์กับใครก็พิมพ์ได้)
 const AGREE_ROLES = ['planner_store', 'supervisor', 'manager']
 
@@ -820,7 +821,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
     }), tr("บันทึกประวัติเลื่อน PM"));
     // แจ้ง Telegram (best-effort ไม่บล็อก)
     try {
-      await fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification', {
+      await fetch(edgeFnUrl('send-notification'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event: 'pm_deferred', pm: {
           equip: `${row.eq?.machine_no ? row.eq.machine_no + ' ' : ''}${eqName}`.trim(),

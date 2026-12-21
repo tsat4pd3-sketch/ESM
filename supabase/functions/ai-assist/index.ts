@@ -4,7 +4,7 @@
    🔴 ผลทุกตัว = "ข้อเสนอ" ให้คนตัดสิน · function นี้ไม่อ่าน/ไม่เขียน DB · จอห้ามเขียนผลลงฐานเองโดยไม่มีคนกด
    🔒 กันเป็นท่อ LLM ทั่วไป: คำสั่ง (prompt) ประกอบที่นี่เท่านั้น · เบราว์เซอร์ส่งได้แค่ "ข้อมูล" ของงานที่อยู่ใน TASKS
       · ทุกช่องมีเพดานความยาว · ผลถูกกรองกลับ (หมวดต้องอยู่ในลิสต์ที่ส่งมา · คำแปลต้องเป็นของคำที่ส่งมา ฯลฯ)
-   auth: token ผู้ใช้ → rpc has_perm('ai:assist') (admin ผ่านเสมอ · ยังไม่ seed role อื่น)
+   auth: token ผู้ใช้ → rpc can_ai_assist() (admin/`ai:assist` + หัวหน้าช่าง `ai:assist_mtn` · 21/12)
    body: { task: 'classify'|'draft8d'|'whywhy'|'translate'|'duplicates', input: {...} }
    ตอบ:  { ok: true, result, model } | { error }   (รูปผลรายงาน → ฟังก์ชัน clean* ด้านล่าง)
    secret: GEMINI_API_KEY (ตัวเดียวกับ askbot-ai · ไม่ตั้ง = 503 จอบอกว่าใช้ไม่ได้) · GEMINI_MODEL (ไม่บังคับ)
@@ -170,9 +170,9 @@ Deno.serve(async (req) => {
 
   const auth = req.headers.get('authorization') || '';
   const url = Deno.env.get('SUPABASE_URL')!, anon = Deno.env.get('SUPABASE_ANON_KEY')!;
-  const perm = await fetch(`${url}/rest/v1/rpc/has_perm`, {
+  const perm = await fetch(`${url}/rest/v1/rpc/can_ai_assist`, {
     method: 'POST', headers: { apikey: anon, authorization: auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ perm_key: 'ai:assist' }),
+    body: '{}',
   }).then(async r => (r.ok ? { data: await r.json() } : { error: `${r.status}` })).catch(e => ({ error: String(e) }));
   if ('error' in perm) return json({ error: `ตรวจสิทธิ์ไม่ได้: ${perm.error}` }, 401);
   if (perm.data !== true) return json({ error: 'ไม่มีสิทธิ์ใช้ผู้ช่วย AI (ai:assist)' }, 403);
