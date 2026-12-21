@@ -500,7 +500,7 @@ export default function MtnAnalysis() {
         <TimeRangeBar
           scale={tr.scale} from={tr.from} to={tr.to} today={tr.today} finest="hour"
           onScale={tr.setScale} onFrom={tr.setFrom} onTo={tr.setTo}
-          onView={tr.setView} onReload={load} loading={loading} style={{ marginBottom: 12 }}
+          onView={tr.setView} style={{ marginBottom: 12 }}
         >
           {/* dropdown = **แผนกช่าง** (เดิมเป็นเลือกแหล่งข้อมูล MO/Downtime — user เปลี่ยน 23/09)
               แท็บด้านล่าง = ชนิดอุปกรณ์ · 2 แกนนี้ตัดกันได้ ไม่ซ้อนกัน

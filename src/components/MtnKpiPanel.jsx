@@ -172,24 +172,24 @@ export default function MtnKpiPanel({ orders = [], scopeLines = null, lineObjs =
         <Card t={trI18n("งานที่ปิด (ในช่วง)")} v={`${stat.n} ${trI18n("ใบ")}`} h={trI18n("ฐานที่ใช้คิด MTTA / MTTR / MDT ทุกตัวทางขวา")} />
         {/* 📐 ค่ากลางเป็นตัวหลัก เฉลี่ยอยู่ในบรรทัดคำอธิบาย (11/11 · คำสั่ง user)
             ใบที่กดปุ่มย้อนหลังดันค่าเฉลี่ยพุ่ง แต่ไม่สะเทือนค่ากลาง ⇒ 2 ตัวห่างกันมาก = สัญญาณ */}
-        <Card t={trI18n("MTTA — เข้าดำเนินการ (ค่ากลาง)")} v={fmtMin(stat.respBox.p50)} c="#3b82f6"
+        <Card t={trI18n("MTTA — เข้าดำเนินการ (ค่ากลาง)")} v={fmtMin(stat.respBox.p50)} c="var(--blue)"
           h={`${trI18n("เฉลี่ย")} ${fmtMin(stat.respBox.avg)} · ${trI18n("ช้าสุด 10% เกิน")} ${fmtMin(stat.respBox.p90)}`}
           def={trI18n('Mean Time To Acknowledge = แจ้ง → ช่างรับงาน')} />
-        <Card t={trI18n("MTTR — เวลาซ่อม (ค่ากลาง)")} v={fmtMin(stat.ttrBox.p50)} c="#f59e0b"
+        <Card t={trI18n("MTTR — เวลาซ่อม (ค่ากลาง)")} v={fmtMin(stat.ttrBox.p50)} c="var(--amber)"
           h={`${trI18n("เฉลี่ย")} ${fmtMin(stat.ttrBox.avg)} · ${trI18n("ช้าสุด 10% เกิน")} ${fmtMin(stat.ttrBox.p90)}`}
           def={trI18n('Mean Time To Repair = รับงาน → ซ่อมเสร็จ (ไม่รวมเวลารอช่าง · หักช่วงส่งซ่อมนอกแล้ว)')} />
-        <Card t={trI18n("MDT — หยุดรวม (ค่ากลาง)")} v={fmtMin(stat.bdBox.p50)} c="#ef4444"
+        <Card t={trI18n("MDT — หยุดรวม (ค่ากลาง)")} v={fmtMin(stat.bdBox.p50)} c="var(--red)"
           h={`${trI18n("เฉลี่ย")} ${fmtMin(stat.bdBox.avg)} · ${trI18n("ช้าสุด 10% เกิน")} ${fmtMin(stat.bdBox.p90)}`}
           def={trI18n('Mean Down Time = แจ้ง → ซ่อมเสร็จ (MTTA + MTTR)')} />
         <Card t={`${trI18n("ความพึงพอใจเฉลี่ย")} (${stat.satN} ${trI18n("ใบ")})`} v={stat.satOverall != null ? `${Math.round(stat.satOverall / 3 * 100)}%` : '—'}
-          c={stat.satOverall == null ? 'var(--muted)' : stat.satOverall >= 2.5 ? '#22c55e' : stat.satOverall >= 2 ? '#f59e0b' : '#ef4444'} />
+          c={stat.satOverall == null ? 'var(--muted)' : stat.satOverall >= 2.5 ? 'var(--green)' : stat.satOverall >= 2 ? 'var(--amber)' : 'var(--red)'} />
       </div>
       {stat.satN > 0 && (
         <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 14, marginBottom: 16 }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{trI18n('ความพึงพอใจบริการซ่อม รายด้าน (KPI หน่วยงานซ่อม)')}</div>
           {stat.satByDim.map(d => {
             const pct = d.avg != null ? Math.round(d.avg / 3 * 100) : 0;
-            const col = d.avg == null ? 'var(--muted)' : d.avg >= 2.5 ? '#22c55e' : d.avg >= 2 ? '#f59e0b' : '#ef4444';
+            const col = d.avg == null ? 'var(--muted)' : d.avg >= 2.5 ? 'var(--green)' : d.avg >= 2 ? 'var(--amber)' : 'var(--red)';
             return (
               <div key={d.label} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
                 <div style={{ width: 200, fontSize: 12.5, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trI18n(d.label)}</div>

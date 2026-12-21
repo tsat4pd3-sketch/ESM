@@ -15229,7 +15229,7 @@ const EN = {
   "ตีกลับแล้ว แต่แจ้งคนตรวจไม่สำเร็จ": "Rejected, but notifying the inspector failed",
   " (ค่าสุดโต่ง)": " (outliers)",
   "มีค่าสุดโต่ง": "has outliers",
-  "แยกไว้ในแท่งม่วงขวาสุด — ไม่ได้ถูกกลบรวมกับถังปกติ": "shown in the purple bar at far right — not merged into normal bins",
+  "แยกไว้ในแท่งเหลืองขวาสุด — ไม่ได้ถูกกลบรวมกับถังปกติ": "shown in the amber bar at far right — not merged into normal bins",
   "พบสัญญาณผิดปกติ": "abnormal signals found",
   "จุด — จุดพวกนี้มี “สาเหตุเฉพาะ” ให้ไปตามหา": "points — these have a “special cause” to track down",
   "ปลายก้าง": "bone tip",

@@ -60,7 +60,7 @@ export function Histogram({ values, unit = 'นาที', valOf, minN = 5 }) {
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 150, marginTop: 4 }}>
         {h.bins.map((b, i) => {
           const pct = h.peak > 0 ? (b.count / h.peak) * 100 : 0;
-          const c = b.overflow ? '#a855f7' : '#3b82f6';
+          const c = b.overflow ? 'var(--amber)' : 'var(--blue)';
           return (
             <div key={i} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', height: '100%' }}
               title={`${fmt(b.from, 2)}–${fmt(b.to, 2)} ${unit} · ${b.count} ${tr("ครั้ง")}${b.overflow ? tr(' (ค่าสุดโต่ง)') : ''}`}>
@@ -82,8 +82,8 @@ export function Histogram({ values, unit = 'นาที', valOf, minN = 5 }) {
         {h.sd != null && <> · SD {fmt(h.sd, 1)}</>}
         {/* ค่าสุดโต่งคือสิ่งที่ต้องไปตามต่อ — ห้ามกลบด้วยการรวมเข้าถังปกติ */}
         {h.outliers > 0 && (
-          <div style={{ color: '#a855f7', fontWeight: 700 }}>
-            ⚠️ {tr("มีค่าสุดโต่ง")} {h.outliers} {tr('ครั้ง (สูงสุด')} {fmt(h.max)} {unit}) {tr("แยกไว้ในแท่งม่วงขวาสุด — ไม่ได้ถูกกลบรวมกับถังปกติ")}
+          <div style={{ color: 'var(--amber)', fontWeight: 700 }}>
+            ⚠️ {tr("มีค่าสุดโต่ง")} {h.outliers} {tr('ครั้ง (สูงสุด')} {fmt(h.max)} {unit}) {tr("แยกไว้ในแท่งเหลืองขวาสุด — ไม่ได้ถูกกลบรวมกับถังปกติ")}
           </div>
         )}
       </div>
@@ -102,28 +102,28 @@ export function ControlChart({ points, unit = 'นาที', minN = 8 }) {
     <>
       <div style={{ position: 'relative', height: 170, marginTop: 4 }}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
-          <line x1="0" y1={y(c.ucl)} x2="100" y2={y(c.ucl)} stroke="#ef4444" strokeWidth="0.4" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />
-          <line x1="0" y1={y(c.cl)} x2="100" y2={y(c.cl)} stroke="#22c55e" strokeWidth="0.4" vectorEffect="non-scaling-stroke" />
-          {!c.lclClamped && <line x1="0" y1={y(c.lcl)} x2="100" y2={y(c.lcl)} stroke="#ef4444" strokeWidth="0.4" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />}
-          <polyline fill="none" stroke="#3b82f6" strokeWidth="0.5" vectorEffect="non-scaling-stroke"
+          <line x1="0" y1={y(c.ucl)} x2="100" y2={y(c.ucl)} stroke="var(--red)" strokeWidth="0.4" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1={y(c.cl)} x2="100" y2={y(c.cl)} stroke="var(--green)" strokeWidth="0.4" vectorEffect="non-scaling-stroke" />
+          {!c.lclClamped && <line x1="0" y1={y(c.lcl)} x2="100" y2={y(c.lcl)} stroke="var(--red)" strokeWidth="0.4" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />}
+          <polyline fill="none" stroke="var(--blue)" strokeWidth="0.5" vectorEffect="non-scaling-stroke"
             points={c.rows.map((r, i) => `${c.rows.length > 1 ? (i / (c.rows.length - 1)) * 100 : 50},${y(r.value)}`).join(' ')} />
           {c.rows.map((r, i) => (
             <circle key={i} cx={c.rows.length > 1 ? (i / (c.rows.length - 1)) * 100 : 50} cy={y(r.value)} r="2.4"
-              fill={sigAt.has(i) ? '#ef4444' : '#3b82f6'} vectorEffect="non-scaling-stroke">
+              fill={sigAt.has(i) ? 'var(--red)' : 'var(--blue)'} vectorEffect="non-scaling-stroke">
               <title>{`${r.label}: ${fmt(r.value, 1)} ${unit}`}</title>
             </circle>
           ))}
         </svg>
-        <div style={{ position: 'absolute', right: 2, top: `${y(c.ucl)}%`, transform: 'translateY(-100%)', fontSize: 11, color: '#ef4444', fontWeight: 700 }}>UCL {fmt(c.ucl, 1)}</div>
-        <div style={{ position: 'absolute', right: 2, top: `${y(c.cl)}%`, transform: 'translateY(-100%)', fontSize: 11, color: '#22c55e', fontWeight: 700 }}>CL {fmt(c.cl, 1)}</div>
+        <div style={{ position: 'absolute', right: 2, top: `${y(c.ucl)}%`, transform: 'translateY(-100%)', fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>UCL {fmt(c.ucl, 1)}</div>
+        <div style={{ position: 'absolute', right: 2, top: `${y(c.cl)}%`, transform: 'translateY(-100%)', fontSize: 11, color: 'var(--green)', fontWeight: 700 }}>CL {fmt(c.cl, 1)}</div>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
         <span>{tr(c.rows[0]?.label)}</span><span>{tr(c.rows[c.rows.length - 1]?.label)}</span>
       </div>
       <div style={{ fontSize: 11.5, marginTop: 8, lineHeight: 1.8 }}>
         {c.inControl
-          ? <span style={{ color: '#22c55e', fontWeight: 700 }}>{tr('✅ อยู่ในการควบคุม — ความผันแปรที่เห็นเป็นระดับปกติของงานนี้ (อย่าไล่แก้ทีละจุด ให้แก้ทั้งระบบถ้าอยากให้ดีขึ้น)')}</span>
-          : <div style={{ color: '#ef4444', fontWeight: 700 }}>
+          ? <span style={{ color: 'var(--green)', fontWeight: 700 }}>{tr('✅ อยู่ในการควบคุม — ความผันแปรที่เห็นเป็นระดับปกติของงานนี้ (อย่าไล่แก้ทีละจุด ให้แก้ทั้งระบบถ้าอยากให้ดีขึ้น)')}</span>
+          : <div style={{ color: 'var(--red)', fontWeight: 700 }}>
               {tr("พบสัญญาณผิดปกติ")} {c.signals.length} {tr("จุด — จุดพวกนี้มี “สาเหตุเฉพาะ” ให้ไปตามหา")}
               <ul style={{ margin: '4px 0 0 18px', padding: 0, fontWeight: 600, color: 'var(--text2)' }}>
                 {c.signals.slice(0, 5).map((s, i) => <li key={i}>{s.text}</li>)}
@@ -147,7 +147,7 @@ export function ScatterPlot({ records, xOf, yOf, labelOf, xLabel, yLabel, minN =
       <div style={{ height: 190, border: '1px solid var(--border)', borderRadius: 'var(--r-md)', background: 'var(--bg2-surf)', marginTop: 4 }}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ width: '100%', height: '100%' }}>
           {s.points.map((p, i) => (
-            <circle key={i} cx={px(p.x)} cy={py(p.y)} r="2" fill="#3b82f6" fillOpacity="0.75" vectorEffect="non-scaling-stroke">
+            <circle key={i} cx={px(p.x)} cy={py(p.y)} r="2" fill="var(--blue)" fillOpacity="0.75" vectorEffect="non-scaling-stroke">
               <title>{`${p.label || ''}\n${xLabel}: ${fmt(p.x, 1)}\n${yLabel}: ${fmt(p.y, 1)}`}</title>
             </circle>
           ))}
@@ -176,7 +176,7 @@ export function Fishbone({ records, categoryOf, textOf, labelOf, effect = 'ป�
     <>
       {/* ⚠️ ผังนี้ส่วนใหญ่ "เดา" แกนมาจากข้อความ — ต้องบอกสัดส่วนไว้บนจอเสมอ ห้ามทำเป็นว่ารู้แน่ */}
       {fb.guessRate != null && fb.guessRate > 0 && (
-        <div style={{ fontSize: 11.5, color: '#f59e0b', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.35)', borderRadius: 'var(--r-md)', padding: '6px 9px', marginBottom: 8, lineHeight: 1.6 }}>
+        <div style={{ fontSize: 11.5, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '6px 9px', marginBottom: 8, lineHeight: 1.6 }}>
           ⚠️ <b>{Math.round(fb.guessRate * 100)}{tr('% ของรายการ ระบบเดาแกนให้จากข้อความ')}</b> ({tr("ไม่ได้มีคนเลือกหมวดสาเหตุไว้")})
           <div style={{ color: 'var(--text2)' }}>{tr('ให้ช่างเลือก “สาเหตุเกิดจาก” ตอนบันทึกขั้นลงมือซ่อม แล้วผังนี้จะแม่นขึ้นเอง')}</div>
         </div>
@@ -195,7 +195,7 @@ export function Fishbone({ records, categoryOf, textOf, labelOf, effect = 'ป�
               <div style={{ fontSize: 12.5, fontWeight: 800 }}><Icon glyph={b.icon} size="1em" /> {tr(b.label)}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
                 <div style={{ flex: 1, height: 8, background: 'var(--bg3)', borderRadius: 'var(--r-xs)', overflow: 'hidden' }}>
-                  <div style={{ width: `${(b.count / max) * 100}%`, height: '100%', background: b.key === 'unknown' ? '#6b7280' : 'var(--accent)' }} />
+                  <div style={{ width: `${(b.count / max) * 100}%`, height: '100%', background: b.key === 'unknown' ? 'var(--muted)' : 'var(--accent)' }} />
                 </div>
                 <b style={{ fontSize: 12.5 }}>{b.count}</b>
               </div>
@@ -213,7 +213,7 @@ export function Fishbone({ records, categoryOf, textOf, labelOf, effect = 'ป�
             <div key={i} style={{ display: 'flex', gap: 8, padding: '5px 9px', borderTop: i ? '1px solid var(--border)' : 'none', fontSize: 11.5 }}>
               <span style={{ color: 'var(--muted)', minWidth: 96, flexShrink: 0 }}>{tr(it.label) || '—'}</span>
               <span style={{ color: 'var(--text2)', flex: 1, minWidth: 0 }}>{it.text || tr('(ไม่ได้ระบุสาเหตุ)')}</span>
-              {it.guessed && <span style={{ fontSize: 11, color: '#f59e0b', flexShrink: 0 }}>{tr('เดา')}</span>}
+              {it.guessed && <span style={{ fontSize: 11, color: 'var(--amber)', flexShrink: 0 }}>{tr('เดา')}</span>}
             </div>
           ))}
           {cur.items.length > 60 && <div style={{ padding: '5px 9px', fontSize: 11, color: 'var(--muted)' }}>{tr('… อีก')} {cur.items.length - 60} {tr('รายการ')}</div>}
@@ -242,13 +242,16 @@ export function CheckSheet({ records, rowOf, colOf, rowLabel = 'อุปกร�
           <tbody>
             {cs.rows.map(r => (
               <tr key={r}>
-                <td style={{ padding: '4px 6px', color: 'var(--text)', whiteSpace: 'nowrap', position: 'sticky', left: 0, background: 'var(--card)' }}>{r}</td>
+                <td style={{ padding: '4px 6px', color: 'var(--text)', whiteSpace: 'nowrap', position: 'sticky', left: 0, zIndex: 1, background: 'var(--card)' }}>{r}</td>
                 {cs.cols.map(c => {
                   const v = cs.cell[r]?.[c] || 0;
-                  // เข้มตามความถี่ — alpha-hex ไม่ใช่ color-mix() (Chromium 94 ทิ้งทั้งบรรทัด)
-                  const a = v ? Math.round((v / hot) * 200 + 25).toString(16).padStart(2, '0') : null;
+                  // เข้มตามความถี่ — ชั้นสีแดงของธีม + opacity (token ต่อ alpha-hex ไม่ได้)
+                  const a = v ? (v / hot) * 0.78 + 0.1 : 0;
                   return (
-                    <td key={c} style={{ padding: '4px 6px', textAlign: 'center', background: a ? `#ef4444${a}` : 'transparent', color: v ? 'var(--text)' : 'var(--muted)', fontWeight: v ? 800 : 400 }}>{v || '·'}</td>
+                    <td key={c} style={{ position: 'relative', padding: '4px 6px', textAlign: 'center', color: v ? 'var(--text)' : 'var(--muted)', fontWeight: v ? 800 : 400 }}>
+                      {v > 0 && <span aria-hidden style={{ position: 'absolute', inset: 0, background: 'var(--red)', opacity: a }} />}
+                      <span style={{ position: 'relative' }}>{v || '·'}</span>
+                    </td>
                   );
                 })}
                 <td style={{ padding: '4px 6px', textAlign: 'center', fontWeight: 800, color: 'var(--text)' }}>{cs.rowTot[r]}</td>
