@@ -8,7 +8,7 @@
 |---|---|
 | ย้ายอะไร | **ทั้งระบบ** — หน้าเว็บ + ฐานข้อมูล + login + ไฟล์ + realtime + edge function ไปอยู่ INET ที่เดียว ("one stop service") |
 | วิธี | **ยกชุดเดิมไปรันบน INET** (โปรแกรม open source ชุดเดียวกับ Supabase) — **ไม่เขียนหลังบ้านใหม่** |
-| ฐานข้อมูล | **รวม Main + DR เป็นฐานเดียว** · 🔁 **04/12: ชุดทดลองใช้ 2 ฐานแยกตามที่ INET copy ไว้** (§12) |
+| ฐานข้อมูล | **รวม Main + DR เป็นฐานเดียว** · ~~04/12: ชุดทดลองใช้ 2 ฐานแยก (§12)~~ · 🔁 **21/12: กลับมารวมเป็นก้อนเดียว ทั้งฐานและไฟล์ (§15)** |
 | ของเดิม | **ห้ามแตะ** — รันต่อเหมือนเดิม · ชุด INET มีไว้ลองใช้ + ให้ผู้บริหารเห็นก่อนขออนุมัติย้าย |
 | ข้อมูล | ยกของเก่าไป**ครบ ไม่ตกหล่น** |
 | จอสดไม่ขยับเอง (ต้องกด back/forward ถึงเปลี่ยน) ทั้งที่ websocket 101 · log realtime `schema "realtime" does not exist` + `MigrationsFailedToRun` (รอบ 2: `role "dashboard_user" does not exist`) | realtime สร้างแค่ตาราง ไม่สร้าง schema `realtime` (Supabase จริง image postgres สร้างให้) | `plainpg/07_realtime_schema.sql` ผ่าน Job `7-realtime-schema.yaml` ทั้ง 2 ฐาน แล้ว Restart rollout esm-realtime + esm-dr-realtime (09/12) |
@@ -308,3 +308,15 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   · 🔴 เฉพาะฐานที่ **ไม่มี** `grp` ตอนล้าง (ทาง ก · ฐานชุดกรุ๊ปเก็บ `cost_centers` ไว้แล้ว 21/12): ล้างแล้ว `cost_centers` ว่าง ⇒ ลำดับต้องเป็น **ล้าง → `20261221a` (ผังชั้นบน) → `20261222a` (Cost Center 707 รหัสใต้ 18 โรงงาน)** · ซ้อม 17/12 บน PG16 แบบ Job 8: ล้าง (cost_centers 2 → 0) → ผัง 8/26/18 → CC 707 ครบ 18 โรงงาน · รันซ้ำได้ · ย้อน E8 ได้ · ย้อน E7 ก่อน E8 = ถูกปฏิเสธ
 - **ลำดับบน INET แบบแยกฐานใหม่ (ไม่ใช้แล้ว 21/12 — ใช้ Job 11 ล้างในฐานเดิม · เก็บไว้อ้างอิง):** ① INET copy 2 ฐานเป็นชื่อใหม่ ② รัน `10_blank_plant.sql` ทั้ง 2 ฐาน ③ แก้ `DB_NAME_MAIN`/`DB_NAME_DR` ใน ConfigMap `esm-stack-config` + PVC storage ก้อนใหม่ → `STEP=storage` ④ build `esm-web` ใหม่ + สร้างบัญชี admin คนแรกของโรงงานนั้น
 - ⚠️ ยังไม่ได้ดูของจริง: ตารางที่เก็บอาจมีข้อความของโรงงานเดิม (เช่นเลขฟอร์ม FM ใน `doc_forms`)
+
+## 15. 🔁 รวมเป็น "esm" ก้อนเดียว — ฐาน + ไฟล์ (21/12/2026 · คำสั่ง user)
+> user: *"ตอนแรก ที่แยก ทั้ง db storeage เพราะ เราลองฟรีtier"* · *"ตอนนี้ จะรวมทั้ง db กับ storeage เป็น ก้อนesmก้อนเดียว"* · *"และจะเริ่มจาก0 ในส่วนของ storageเลย"* · *"เราจะไม่แยกบัคเกตแบบ supabse แล้ว"*
+> ใช้กับ**ชุด INET เท่านั้น** — Render + Supabase เดิมยัง 2 project เหมือนเดิม (กฎใน CLAUDE.md ยังจริงกับระบบเดิม)
+
+- 🔴 **พักไว้จนกว่าจะรวมฐานเสร็จ ห้ามรัน:** Job 4 · Job 8 · Job 11 (เขียนสำหรับ 2 ฐาน `thai_summit_esm`/`thai_summit_2`) · `storage-job` (**ยกเลิก** — ไฟล์เริ่มจากศูนย์ ไม่ย้ายของเก่า)
+- **ไฟล์:** S3 ของ INET (Object Storage) bucket จริง**ถังเดียว** · Secret `esm-s3` (`S3_ENDPOINT` `S3_ACCESS_KEY` `S3_SECRET_KEY` `S3_BUCKET`) · storage-api v1.89.12 ตั้ง `STORAGE_BACKEND=s3` · `GLOBAL_S3_BUCKET/ENDPOINT/FORCE_PATH_STYLE` · `TENANT_ID=esm`
+  · ชื่อหมวดในโค้ด (`jig-images` ฯลฯ 26 หมวด · ไม่ซ้ำกันระหว่าง 2 ฝั่ง) = แค่โฟลเดอร์ `esm/<หมวด>/…` ในถังเดียว ⇒ ไม่ต้องแก้โค้ด (โค้ดชุดเดียวกับระบบเดิม)
+  · ⏳ ยังไม่ได้ทดสอบต่อ S3 จริง
+- **ฐาน:** รวม DR (`thai_summit_2`) เข้า `thai_summit_esm` — ไม่สร้างฐานชื่อใหม่ เพราะ `pg_net` ผูกกับฐานนี้แล้ว (ย้าย = ให้ INET แก้ค่าเครื่อง + รีสตาร์ท) · `thai_summit_2` เก็บไว้เป็นทางถอย
+  · วัดของชนใหม่ 21/12 (public ของ Supabase 2 ฝั่ง): ตาราง `audit_log` ตัวเดียว · ฟังก์ชัน `fn_audit` `fn_set_updated_at` `esm_benefits_rollup` `esm_schema_overview` `esm_schema_table` `norm_person_name` · bucket ไม่ชน (ของชนอื่นใน §4 ถูกถอดไปแล้ว 20/12) — ⏳ ต้องเช็คซ้ำบนฐาน INET จริง (สำเนา 03/12 ยังมีตารางเก่า)
+- **ลำดับ:** ① ต่อ S3 ② สคริปต์รวมฐาน + ซ้อม ③ แก้ไฟล์กรุ๊ปให้เป็นฐานเดียว (ไม่ต้องมี Job 4 แยก) ④ ยุบ service ฝั่ง DR · cron · ประตู ⑤ เปิดระบบกรุ๊ป ⑥ ล้าง TSAT4 เมื่อ user สั่ง
