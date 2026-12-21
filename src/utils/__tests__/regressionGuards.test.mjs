@@ -7060,7 +7060,7 @@ test('🛡️ cc-scope-trigger-columns — คอลัมน์ให้สิ�
   if (!defs.length) bad.push('ไม่พบ migration ที่นิยาม protect_profile_role()');
   /* ดูนิยาม "ล่าสุด" ตามลำดับชื่อไฟล์ — create or replace ตัวหลังชนะตัวหน้า */
   const latest = defs[defs.length - 1] || '';
-  for (const col of ['role', 'sections', 'section', 'scope_depth', 'resp_cost_centers']) {
+  for (const col of ['role', 'sections', 'section', 'scope_depth', 'resp_cost_centers', 'all_units', 'position']) {
     if (!new RegExp(`new\\.${col}\\s+is distinct from\\s+old\\.${col}`).test(latest))
       bad.push(`protect_profile_role() ไม่ได้กันคอลัมน์ ${col}`);
   }
