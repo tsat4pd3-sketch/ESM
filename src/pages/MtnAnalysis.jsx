@@ -31,7 +31,8 @@ import { tr as trI18n } from '../utils/i18n';
 import TabBar from '../components/TabBar';
 import AiClassifyBar from '../components/AiClassifyBar';
 import { useCanAi } from '../components/AiDraftButton';
-import OverflowMenu from '../components/OverflowMenu';   // ทางลัดรวมป้ายซ้ำ (17/12) — โชว์เฉพาะคนที่ใช้ AI ได้   // 🤖 AI เดาหมวดใบที่ชี้เป้าไม่ได้ (15/12 · คนติ๊กรับแล้วบันทึกลงใบ MO ได้ 16/12)
+import OverflowMenu from '../components/OverflowMenu';
+import useIsMobile from '../utils/useIsMobile';
 import { planClassifyApply } from '../utils/labelMerge';
 import { runClassifyApply } from '../lib/labelMerge';
 import { askConfirm } from '../utils/askConfirm';
@@ -130,6 +131,7 @@ export default function MtnAnalysis() {
   const { role, lineId, sections, scopeIdx, mtnTeams: userMtnTeams, allUnits, fullName } = useContext(UserContext);
   const navigate = useNavigate();
   const canAi = useCanAi();
+  const isMobile = useIsMobile();
   const [tab, setTab] = useTabParam(MAIN_TABS.map(t => t.key), 'kpi');
   // ⚠️ ชนิดสินทรัพย์ใช้ `?asset=` — แท็บซ้อนแท็บห้ามใช้ `?tab=` ซ้ำ (UI-CONVENTIONS §6.8)
   const [asset, setAsset] = useTabParam(ASSET_CLASSES.map(a => a.key), 'machine', 'asset');
@@ -477,17 +479,18 @@ export default function MtnAnalysis() {
           /* ตัวกรองแหล่งข้อมูล/ช่วงเวลา เป็นของแท็บ QC7 เท่านั้น (อยู่ใน TimeRangeBar ข้างล่าง) — แผง KPI มีตัวกรองของตัวเอง
              โชว์ทั้งคู่พร้อมกัน = คนกดแล้วไม่เห็นอะไรเปลี่ยน แล้วคิดว่าจอค้าง */
           <>
-            {/* 🧭 ทางลัดไปจอพยากรณ์เครื่องเสีย (12/12 · user เคาะ) — ไม่มีสูตรชุดที่ 2 ที่นี่ · บ้านจริง = /pm?tab=levels (piggyback page:/pm-forecast) */}
-            {canAccessPage('/pm-forecast', role) && (
-              <button type="button" className="pg-btn" onClick={() => navigate('/pm?tab=levels')}>
-                {trI18n('พยากรณ์เครื่องเสีย')}
+            {/* รวมป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เรื่องเดียวกัน (17/12 · ขึ้นแถวหน้าแทนพยากรณ์ 21/12 · user สั่ง) — ตัวรวม/ด่านสิทธิ์รายทีม/ประวัติย้อน อยู่ที่ /ai-assist ที่เดียว */}
+            {canAi && canAccessPage('/ai-assist', role) && (
+              <button type="button" className="pg-btn" onClick={() => navigate('/ai-assist?tab=duplicates')}
+                title={trI18n('ให้ AI ชี้ป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เป็นเรื่องเดียวกัน แล้วรวมให้พาเรโตไม่แตกแท่ง')}>
+                {trI18n('รวมป้ายซ้ำ (AI)')}
               </button>
             )}
-            {/* ทางลัดรวมป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เรื่องเดียวกัน (17/12 · user สั่ง) — ตัวรวม/ด่านสิทธิ์รายทีม/ประวัติย้อน อยู่ที่ /ai-assist ที่เดียว */}
-            <OverflowMenu items={[
-              { key: 'ai-merge', label: 'รวมป้ายซ้ำ (AI)', onClick: () => navigate('/ai-assist?tab=duplicates'),
-                title: 'ให้ AI ชี้ป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เป็นเรื่องเดียวกัน แล้วรวมให้พาเรโตไม่แตกแท่ง',
-                hidden: !(canAi && canAccessPage('/ai-assist', role)) },
+            {/* ทางลัดไปจอพยากรณ์เครื่องเสีย (12/12) — ไม่มีสูตรชุดที่ 2 ที่นี่ · บ้านจริง = /pm?tab=levels (piggyback page:/pm-forecast) */}
+            {/* มือถือ: ปุ่ม ⋯ อยู่ชิดซ้าย → กางไปทางขวา ไม่งั้นข้อความหลุดขอบจอ */}
+            <OverflowMenu align={isMobile ? 'left' : 'right'} items={[
+              { key: 'pm-levels', label: 'พยากรณ์เครื่องเสีย', onClick: () => navigate('/pm?tab=levels'),
+                hidden: !canAccessPage('/pm-forecast', role) },
             ]} />
           </>
         }
