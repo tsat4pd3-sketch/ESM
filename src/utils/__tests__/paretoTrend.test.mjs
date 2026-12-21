@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { trendSeries, trendDirection, bucketSpan, MIN_POINTS } from '../paretoTrend.js';
+
+/* 📈 แนวโน้มของเรื่องที่เจาะจากพาเรโต — ทุกเคสตรึงวันที่เอง (ห้าม new Date() · รอบนาฬิกา +400 วัน) */
+
+const rec = (date, value, baht = null) => ({ date, value, baht });
+
+test('ช่วงปี (ตัดที่วันนี้ 21/12) รายเดือน: ครบ 12 ถัง · ธ.ค. = ไม่เต็มเดือน', () => {
+  const { rows } = trendSeries([], { from: '2026-01-01', to: '2026-12-21', scale: 'month' });
+  assert.equal(rows.length, 12);
+  assert.equal(rows[0].key, '2026-01');
+  assert.equal(rows[11].partial, true);
+  assert.equal(rows.slice(0, 11).every(r => !r.partial), true);
+});
+
+test('ถังว่างถูกเติม 0 และรวมยอด/จำนวนครั้งถูกถัง', () => {
+  const { rows } = trendSeries([rec('2026-09-03', 30), rec('2026-09-20', 15), rec('2026-11-07', 45)],
+    { from: '2026-09-01', to: '2026-11-30', scale: 'month' });
+  assert.deepEqual(rows.map(r => [r.key, r.value, r.count]),
+    [['2026-09', 45, 2], ['2026-10', 0, 0], ['2026-11', 45, 1]]);
+});
+
+test('แถวไม่มีวันที่/นอกช่วง = นับแยก ไม่หายเงียบ · valOf คืน null = ข้าม', () => {
+  const r = trendSeries([rec('', 10), rec('2026-08-31', 5), rec('2026-09-02', 7), rec('2026-09-03', 9, null)],
+    { from: '2026-09-01', to: '2026-09-30', scale: 'month', valOf: x => (x.value === 9 ? null : x.value) });
+  assert.deepEqual(r.outside, { count: 2, value: 15 });
+  assert.equal(r.skipped, 1);
+  assert.equal(r.rows[0].value, 7);
+});
+
+test('ถังไม่เต็มไม่ถูกนับในทิศทาง — เดือนที่ยังไม่จบห้ามทำให้อ่านเป็น "ลดลง"', () => {
+  const rows = [
+    { key: 'a', value: 100 }, { key: 'b', value: 100 }, { key: 'c', value: 100 },
+    { key: 'd', value: 10, partial: true },
+  ];
+  assert.equal(trendDirection(rows).dir, 'flat');
+});
+
+test('จำลองเคสจอจริง: ราง Conveyor เพิ่มขึ้นทุกเดือน = up · ลดลง = down', () => {
+  const up = trendDirection([{ key: '1', value: 200 }, { key: '2', value: 400 }, { key: '3', value: 700 }]);
+  assert.equal(up.dir, 'up');
+  assert.ok(up.changePct > 100);
+  const down = trendDirection([{ key: '1', value: 700 }, { key: '2', value: 400 }, { key: '3', value: 200 }]);
+  assert.equal(down.dir, 'down');
+  assert.equal(down.fit.size, 3);
+});
+
+test(`ถังเต็มไม่ถึง ${MIN_POINTS} = unknown (ห้ามเดาทิศทาง) · ศูนย์ล้วน = ทรงตัว`, () => {
+  assert.equal(trendDirection([{ key: '1', value: 5 }, { key: '2', value: 50 }]).dir, 'unknown');
+  assert.equal(trendDirection([{ key: '1', value: 0 }, { key: '2', value: 0 }, { key: '3', value: 0 }]).dir, 'flat');
+});
+
+test('ขยับน้อยกว่า ±10% ของค่าเฉลี่ย = ทรงตัว', () => {
+  assert.equal(trendDirection([{ key: '1', value: 100 }, { key: '2', value: 103 }, { key: '3', value: 105 }]).dir, 'flat');
+});
+
+test('bucketSpan สัปดาห์ = จันทร์–อาทิตย์ · ถังสัปดาห์ที่ช่วงตัดกลาง = partial', () => {
+  assert.deepEqual(bucketSpan('2026-12-14', 'week'), { from: '2026-12-14', to: '2026-12-20' });
+  const { rows } = trendSeries([], { from: '2026-12-01', to: '2026-12-21', scale: 'week' });
+  assert.equal(rows[0].partial, true);              // สัปดาห์ 30/11–6/12 เริ่มก่อนช่วง
+  assert.equal(rows[rows.length - 1].partial, true); // สัปดาห์ 21–27/12 ยังไม่จบ
+  assert.equal(rows[1].partial, false);
+});
+
+test('🔴 ช่วงก่อนระบบมีข้อมูลไม่ใช่ 0 — เคสจำลอง 21/12: สไปก์เดียว ส.ค. ห้ามอ่านเป็น "เพิ่มขึ้น"', () => {
+  const recs = [rec('2026-08-04', 42), rec('2026-08-04', 18)];
+  // เดิม: ม.ค.–ก.ค. = 0 ⇒ เส้นชี้ขึ้น +200%
+  const before = trendDirection(trendSeries(recs, { from: '2026-01-01', to: '2026-12-21', scale: 'month' }).rows);
+  assert.equal(before.dir, 'unknown');                   // เกิดแค่ 1 เดือน = บอกไม่ได้ (ชั้นที่ 2)
+  const s = trendSeries(recs, { from: '2026-01-01', to: '2026-12-21', scale: 'month', dataFrom: '2026-06-18' });
+  assert.equal(s.rows[0].key, '2026-06');                // ม.ค.–พ.ค. ถูกตัดออกจากแกน
+  assert.equal(s.rows[0].partial, true);                 // มิ.ย. เริ่มกลางเดือน = ไม่นับทิศทาง
+  assert.equal(s.noDataBefore, '2026-06-18');
+  const d = trendDirection(s.rows);
+  assert.equal(d.dir, 'unknown');
+  assert.equal(d.reason, 'sparse');
+});
+
+test('dataFrom ก่อน from = ไม่มีผล', () => {
+  const s = trendSeries([], { from: '2026-09-01', to: '2026-11-30', scale: 'month', dataFrom: '2026-06-18' });
+  assert.equal(s.rows.length, 3);
+  assert.equal(s.noDataBefore, null);
+});
