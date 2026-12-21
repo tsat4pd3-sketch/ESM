@@ -17,6 +17,7 @@ import ProductSelect from '../components/ProductSelect';
 import PersonSelect from '../components/PersonSelect';
 import CustomerSelect from '../components/CustomerSelect';
 import SearchSelect from '../components/SearchSelect';
+import Segmented from '../components/Segmented';
 import useColumnHistory from '../utils/useColumnHistory';
 import useTabParam from '../utils/useTabParam';
 import { boardOptions, linkedPanelCount } from '../utils/nmNpiLink';
@@ -89,6 +90,7 @@ async function fetchAll(table, select) {
   return { data: rows, error: null };
 }
 
+const NO_PROJECT = '_none';
 const emptyProject = { project_code: '', name: '', customer: '', model: '', template_id: '', kickoff_date: '', sop_date: '', status: 'planning', leader_name: '', description: '', nm_board_id: '' };
 const emptyPart = { part_no: '', part_name: '', mat_no: '', line_name: '', pe_set_id: '', qa_part_id: '', ppap_level: 3, owner_name: '', remark: '' };
 
@@ -345,10 +347,11 @@ export default function NPI() {
   const nmBoard = project?.nm_board_id ? NM_BOARD_PROJECTS.find(b => b.id === project.nm_board_id) : null;
   const nmBoardHref = nmBoard ? `/nm-board?cust=${encodeURIComponent(nmBoard.customer)}&proj=${encodeURIComponent(nmBoard.id)}` : null;
 
+  /* id ว่าง = กำลังพิมพ์ค้น ไม่ใช่ "เลิกเลือก" — โปรเจคที่เปิดอยู่ต้องไม่หลุดตั้งแต่ตัวอักษรแรก */
   const projectSelect = (
-    <SearchSelect value={projectId} placeholder={tr('— เลือกโปรเจครุ่นใหม่ —')} inputStyle={{ minWidth: 220, maxWidth: 420 }}
-      options={projects.map(p => ({ id: p.id, label: `${p.project_code} · ${p.name}`, sub: p.status !== 'active' && p.status !== 'planning' ? tr(PROJECT_STATUS[p.status]?.label) : (p.customer || '') }))}
-      onChange={({ id }) => setProject(id)} />
+    <SearchSelect value={projectId} placeholder={tr('— เลือกโปรเจครุ่นใหม่ —')} style={{ width: 420, maxWidth: '100%' }}
+      options={[...(projectId ? [{ id: NO_PROJECT, label: tr('— ไม่เลือกโปรเจค —') }] : []), ...projects.map(p => ({ id: p.id, label: `${p.project_code} · ${p.name}`, sub: p.status !== 'active' && p.status !== 'planning' ? tr(PROJECT_STATUS[p.status]?.label) : (p.customer || '') }))]}
+      onChange={({ id }) => { if (id) setProject(id === NO_PROJECT ? '' : id); }} />
   );
 
   return (
@@ -357,8 +360,8 @@ export default function NPI() {
         filters={<><span className="filter-label">{tr('โปรเจค')}</span>{projectSelect}</>}
         tools={[
           { key: 'refresh', onClick: reload },
-          ...(canEdit ? [{ key: 'add', label: 'โปรเจค', onClick: () => setProjModal({ ...emptyProject, project_code: nextProjectCode(projects.map(p => p.project_code), today), template_id: templates[0]?.id || '' }) }] : []),
-          ...(project && canEdit ? [{ key: 'edit', label: 'โปรเจค', onClick: () => setProjModal({ ...emptyProject, ...project }) }] : []),
+          ...(canEdit ? [{ key: 'add', label: 'เพิ่มโปรเจค', onClick: () => setProjModal({ ...emptyProject, project_code: nextProjectCode(projects.map(p => p.project_code), today), template_id: templates[0]?.id || '' }) }] : []),
+          ...(project && canEdit ? [{ key: 'edit', label: 'แก้ไขโปรเจค', onClick: () => setProjModal({ ...emptyProject, ...project }) }] : []),
         ]}
         actions={nmBoardHref && (
           <a href={nmBoardHref} style={{ ...ghost, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
@@ -495,9 +498,9 @@ export default function NPI() {
                 onChange={({ id }) => setPartModal({ ...partModal, qa_part_id: id })} />
             </Field>
             <Field label="PPAP level" hint={tr('ลูกค้ากำหนด (default 3)')}>
-              <SearchSelect value={String(partModal.ppap_level)} placeholder="Level 3" inputStyle={inp}
-                options={[1, 2, 3, 4, 5].map(l => ({ id: String(l), label: `Level ${l}` }))}
-                onChange={({ id }) => setPartModal({ ...partModal, ppap_level: Number(id) || 3 })} />
+              <Segmented size="sm" value={String(partModal.ppap_level)} label="PPAP level"
+                options={[1, 2, 3, 4, 5].map(l => ({ value: String(l), label: String(l) }))}
+                onChange={v => setPartModal({ ...partModal, ppap_level: Number(v) })} />
             </Field>
             <Field label={tr('ผู้รับผิดชอบพาร์ท')}><PersonSelect value={partModal.owner_name || ''} history={ownerHist} onChange={r => setPartModal({ ...partModal, owner_name: r.name })} /></Field>
             <Field label={tr('หมายเหตุ')}><input style={inp} value={partModal.remark || ''} onChange={e => setPartModal({ ...partModal, remark: e.target.value })} /></Field>

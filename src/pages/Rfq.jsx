@@ -22,7 +22,7 @@ import useTabParam, { useMergeParams } from '../utils/useTabParam';
 import { fetchAllRows } from '../utils/fetchAllRows';
 import { checkWriteRows } from '../utils/dbWrite';
 import { loadDocForms } from '../utils/docForms';
-import { statusColor } from '../utils/statusTone';
+import { toneVar } from '../utils/statusTone';
 import { ALL, allOf } from '../utils/filterLabels';
 import { todayLocal, fmtDate } from '../utils/dateFormat';
 import { nextProjectCode, buildPartRows } from '../utils/npi';
@@ -63,7 +63,7 @@ const AWARD_RULES = { loss_reason: { required: true, msg: 'ไม่ได้ง
    ข้อจำกัด/ห้าม:
      · ตาราง mkt_* อยู่ Main เท่านั้น (มีราคา — DR เป็น anon-open)
      · สถานะ/เลข running/ยอดขาย/snapshot ใบ คิดใน src/utils/mktRfq.js เท่านั้น
-     · สี = statusColor(tone) จาก statusTone.js — ห้ามตั้ง hex ในหน้า
+     · สี = toneVar(tone) จาก statusTone.js — ห้ามตั้ง hex ในหน้า
      · เลขพาร์ทลูกค้าใน RFQ เป็นของใหม่ (ยังไม่มีในทะเบียนไหน) ⇒ พิมพ์เองได้โดยตั้งใจ
    ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -342,8 +342,8 @@ export default function Rfq() {
           </FilterBar>
         )}
         tools={[
-          { key: 'refresh', onClick: loadAll },
-          ...(canEdit ? [{ key: 'add', label: 'RFQ', onClick: () => setRfqModal({ ...emptyRfq, rfq_no: nextRfqNo(rfqs.map(r => r.rfq_no), today), received_date: today }) }] : []),
+          { key: 'refresh', onClick: () => { loadAll(); loadParts(rfqId); } },
+          ...(canEdit ? [{ key: 'add', label: 'เพิ่ม RFQ', onClick: () => setRfqModal({ ...emptyRfq, rfq_no: nextRfqNo(rfqs.map(r => r.rfq_no), today), received_date: today }) }] : []),
         ]}
         actions={rfq && <button type="button" className="pg-btn" onClick={() => setRfq('')}>{tr('รายการ')}</button>}
         tabs={TABS} tab={tab} onTab={setTab} />
@@ -378,11 +378,11 @@ export default function Rfq() {
             <Field label={tr('ลูกค้า (OEM)')} fc={rfqFc} name="customer"><CustomerSelect value={rfqModal.customer} onChange={({ customer }) => setRfqModal({ ...rfqModal, customer })} history={custHist} /></Field>
             <Field label={tr('รุ่น / โปรแกรม')} hint="MY2020 T6"><input style={inp} value={rfqModal.model} onChange={e => setRfqModal({ ...rfqModal, model: e.target.value })} /></Field>
             <Field label={tr('ชื่องาน (สั้นๆ)')}><input style={inp} value={rfqModal.title} onChange={e => setRfqModal({ ...rfqModal, title: e.target.value })} placeholder={tr('ว่าง = ใช้ชื่อพาร์ทแรก')} /></Field>
-            <Field label={tr('ชนิดงาน')}>
+            <Field label={tr('ชนิดงาน')} span={2}>
               <Segmented size="sm" value={rfqModal.process_type} onChange={v => setRfqModal({ ...rfqModal, process_type: v })}
                 options={Object.entries(PROCESS_TYPES).map(([k, v]) => ({ value: k, label: tr(v) }))} />
             </Field>
-            <Field label={tr('ความเร่งด่วน')}>
+            <Field label={tr('ความเร่งด่วน')} span={2}>
               <Segmented size="sm" value={rfqModal.priority} onChange={v => setRfqModal({ ...rfqModal, priority: v })}
                 options={Object.entries(PRIORITIES).map(([k, v]) => ({ value: k, label: tr(v) }))} />
             </Field>
@@ -520,15 +520,15 @@ function RfqTable({ rows, hidden, awardOf, npiOf, onPick, today }) {
               const st = rfqStatusMeta(r.status); const a = awardOf[r.id]; const late = r.due_date && !isClosed(r.status) && r.due_date < today;
               return (
                 <tr key={r.id} className={r.priority === 'urgent' && !isClosed(r.status) ? 'rec-row-alert' : ''} onClick={() => onPick(r.id)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && onPick(r.id)}>
-                  <td style={tdSt}><b>{r.rfq_no}</b>{r.priority === 'urgent' && <span style={{ marginLeft: 6, fontSize: 11, color: statusColor('bad'), fontWeight: 800 }}>{tr('ด่วน')}</span>}</td>
+                  <td style={tdSt}><b>{r.rfq_no}</b>{r.priority === 'urgent' && <span style={{ marginLeft: 6, fontSize: 11, color: toneVar('bad'), fontWeight: 800 }}>{tr('ด่วน')}</span>}</td>
                   <td style={tdSt}>{r.customer || '—'}</td>
                   <td style={tdSt} className="rec-note">{[r.model, r.title].filter(Boolean).join(' · ') || '—'}</td>
                   <td style={tdSt}>{r.process_type === 'plastic' ? tr('ฉีด') : tr('ปั๊ม')}</td>
-                  <td style={tdSt}><Pill label={tr(st.label)} color={statusColor(st.tone)} small /></td>
-                  <td style={{ ...tdSt, textAlign: 'right' }}>{fmtN(r.annual_volume)}{r.annual_volume != null && !r.volume_source && <span data-tip={tr('ไม่ได้บอกที่มา')} style={{ color: statusColor('warn') }}> ?</span>}</td>
-                  <td style={{ ...tdSt, color: late ? statusColor('bad') : undefined, fontWeight: late ? 800 : 400 }}>{r.due_date ? fmtDate(r.due_date) : '—'}{late && tr(" เลย")}</td>
+                  <td style={tdSt}><Pill label={tr(st.label)} color={toneVar(st.tone)} small /></td>
+                  <td style={{ ...tdSt, textAlign: 'right' }}>{fmtN(r.annual_volume)}{r.annual_volume != null && !r.volume_source && <span data-tip={tr('ไม่ได้บอกที่มา')} style={{ color: toneVar('warn') }}> ?</span>}</td>
+                  <td style={{ ...tdSt, color: late ? toneVar('bad') : undefined, fontWeight: late ? 800 : 400 }}>{r.due_date ? fmtDate(r.due_date) : '—'}{late && tr(" เลย")}</td>
                   <td style={tdSt}>{r.crd_no ? `CRD ${r.crd_no}` : (r.npi_project_id ? '' : <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ส่ง')}</span>)}{r.npi_project_id && <span style={{ marginLeft: 6 }}>{npiOf[r.npi_project_id]?.project_code || 'NPI'}</span>}</td>
-                  <td style={tdSt}>{a ? <Pill label={tr(RFQ_OUTCOMES[a.outcome]?.label) || a.outcome} color={statusColor(RFQ_OUTCOMES[a.outcome]?.tone || 'none')} small /> : '—'}</td>
+                  <td style={tdSt}>{a ? <Pill label={tr(RFQ_OUTCOMES[a.outcome]?.label) || a.outcome} color={toneVar(RFQ_OUTCOMES[a.outcome]?.tone || 'none')} small /> : '—'}</td>
                 </tr>
               );
             })}
@@ -561,24 +561,24 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
           <div style={{ fontWeight: 800, fontSize: 15 }}>{rfq.rfq_no} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· {rfq.customer || '—'}{rfq.model ? ` · ${rfq.model}` : ''}</span></div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             {canEdit && !isClosed(rfq.status) ? (
-              <SearchSelect value={rfq.status} placeholder={tr(st.label)} inputStyle={{ ...inp, width: 170, borderColor: statusColor(st.tone) }}
+              <SearchSelect value={rfq.status} placeholder={tr(st.label)} inputStyle={{ ...inp, width: 170, borderColor: toneVar(st.tone) }}
                 options={statusOptions.map(k => ({ id: k, label: rfqStatusMeta(k).label }))}
-                onChange={({ id }) => { if (id) onStatus(id); }} />
-            ) : <Pill label={tr(st.label)} color={statusColor(st.tone)} />}
+                onChange={({ id }) => { if (id && id !== rfq.status) onStatus(id); }} />
+            ) : <Pill label={tr(st.label)} color={toneVar(st.tone)} />}
             {canEdit && <button style={ghost} onClick={onEdit}><Icon glyph="✏️" size="1em" /></button>}
             {canEdit && <DeleteButton onClick={onDel} title={tr('ลบ RFQ')} />}
           </div>
         </div>
         {row(tr("ชื่องาน"), rfq.title)}
         {row(tr("ชนิดงาน"), PROCESS_TYPES[rfq.process_type])}
-        {row('Make-to-print / Co-design', JOB_TYPES[rfq.job_type] || <span style={{ color: statusColor('warn') }}>{tr('ยังไม่ระบุ — ตัวนี้บอกว่า IEC ต้องออกแบบก่อนคิดราคาไหม')}</span>)}
+        {row('Make-to-print / Co-design', JOB_TYPES[rfq.job_type] || <span style={{ color: toneVar('warn') }}>{tr('ยังไม่ระบุ — ตัวนี้บอกว่า IEC ต้องออกแบบก่อนคิดราคาไหม')}</span>)}
         {row(tr("ความเร่งด่วน"), PRIORITIES[rfq.priority])}
         {row(tr("รับ RFQ / กำหนดส่ง"), `${rfq.received_date ? fmtDate(rfq.received_date) : '—'} → ${rfq.due_date ? fmtDate(rfq.due_date) : '—'}${rfq.due_date && !isClosed(rfq.status) && rfq.due_date < today ? tr(' (เลยกำหนด)') : ''}`)}
         {row(tr("SOP ลูกค้า"), rfq.sop_date_customer ? fmtDate(rfq.sop_date_customer) : '—')}
-        {row(tr("Volume/ปี"), rfq.annual_volume != null ? <>{fmtN(rfq.annual_volume)} {tr('ชิ้น · ที่มา:')} {VOLUME_SOURCES[rfq.volume_source] || <span style={{ color: statusColor('warn') }}>{tr('ไม่ได้ระบุ')}</span>}</> : tr("ยังไม่ระบุ"))}
+        {row(tr("Volume/ปี"), rfq.annual_volume != null ? <>{fmtN(rfq.annual_volume)} {tr('ชิ้น · ที่มา:')} {VOLUME_SOURCES[rfq.volume_source] || <span style={{ color: toneVar('warn') }}>{tr('ไม่ได้ระบุ')}</span>}</> : tr("ยังไม่ระบุ"))}
         {row(tr("อายุรุ่น / ยอดรวมตลอดอายุ"), rfq.model_life_years != null
-          ? <>{fmtN(rfq.model_life_years, 1)} {tr('ปี')} · {lifetimeVolume(rfq.annual_volume, rfq.model_life_years) != null ? `${fmtN(lifetimeVolume(rfq.annual_volume, rfq.model_life_years))} ${tr('ชิ้น')}` : <span style={{ color: statusColor('warn') }}>{tr('คิดยอดรวมไม่ได้ — ขาด volume/ปี')}</span>}</>
-          : <span style={{ color: statusColor('warn') }}>{tr('ยังไม่ระบุ model life — ค่าแม่พิมพ์ต่อชิ้นคิดไม่ได้')}</span>)}
+          ? <>{fmtN(rfq.model_life_years, 1)} {tr('ปี')} · {lifetimeVolume(rfq.annual_volume, rfq.model_life_years) != null ? `${fmtN(lifetimeVolume(rfq.annual_volume, rfq.model_life_years))} ${tr('ชิ้น')}` : <span style={{ color: toneVar('warn') }}>{tr('คิดยอดรวมไม่ได้ — ขาด volume/ปี')}</span>}</>
+          : <span style={{ color: toneVar('warn') }}>{tr('ยังไม่ระบุ model life — ค่าแม่พิมพ์ต่อชิ้นคิดไม่ได้')}</span>)}
         {row('APW / MPW', `${fmtN(rfq.apw)} / ${fmtN(rfq.mpw)}`)}
         {row(tr("ราคาเป้าหมายลูกค้า"), rfq.customer_target_price != null ? `${fmtN(rfq.customer_target_price, 2)} THB/pc` : '—')}
         {row(tr("ผู้รับผิดชอบ"), rfq.owner_name)}
@@ -591,7 +591,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
         {rfq.npi_project_id ? (<>
           {row(tr("เลขที่ CRD"), rfq.crd_no)}
           {row(tr("วันส่ง CRD"), rfq.crd_sent_at ? fmtDate(rfq.crd_sent_at) : '—')}
-          {row(tr("โปรเจค NPI"), npi ? <Link to={`/npi?project=${rfq.npi_project_id}`}><Icon glyph="🚀" size="1em" /> {npi.project_code} · {npi.name}</Link> : <span style={{ color: statusColor('warn') }}>{tr('ผูกไว้แต่ไม่พบโปรเจค (ถูกลบ?)')}</span>)}
+          {row(tr("โปรเจค NPI"), npi ? <Link to={`/npi?project=${rfq.npi_project_id}`}><Icon glyph="🚀" size="1em" /> {npi.project_code} · {npi.name}</Link> : <span style={{ color: toneVar('warn') }}>{tr('ผูกไว้แต่ไม่พบโปรเจค (ถูกลบ?)')}</span>)}
           {npi && row(tr("สถานะ NPI"), `${npi.status || '—'} · SOP ${npi.sop_date ? fmtDate(npi.sop_date) : '—'}`)}
           {canEdit && <button style={{ ...ghost, marginTop: 6 }} onClick={onNpi}>{tr('แก้การผูก / เลข CRD')}</button>}
         </>) : (<>
@@ -634,7 +634,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
       {/* ผล + ใบแจ้งจัดทำ */}
       <div style={{ ...card, gridColumn: '1 / -1' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ fontWeight: 800 }}>{tr('ผลได้งาน / ไม่ได้งาน')} {award && <Pill label={tr(RFQ_OUTCOMES[award.outcome]?.label) || award.outcome} color={statusColor(RFQ_OUTCOMES[award.outcome]?.tone || 'none')} />}</div>
+          <div style={{ fontWeight: 800 }}>{tr('ผลได้งาน / ไม่ได้งาน')} {award && <Pill label={tr(RFQ_OUTCOMES[award.outcome]?.label) || award.outcome} color={toneVar(RFQ_OUTCOMES[award.outcome]?.tone || 'none')} />}</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {canAward && <button style={award ? ghost : btn()} onClick={onAward}>{award ? tr('แก้ผล') : tr('บันทึกผล')}</button>}
             {canAward && award?.outcome === 'awarded' && !award.production_order_no && <button style={btn()} onClick={onIssue}>{tr('ออกใบแจ้งจัดทำ F-MKT-001/002')}</button>}
@@ -648,7 +648,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
               {row(tr("ราคาชิ้น"), award.unit_price != null ? `${fmtN(award.unit_price, 2)} THB/pc` : '—')}
               {row(tr("ราคาแม่พิมพ์/JIG"), award.tooling_price != null ? `${fmtN(award.tooling_price, 2)} THB` : '—')}
               {row(tr("Volume ที่ใช้คิด"), award.annual_volume != null ? `${fmtN(award.annual_volume)} ${tr("ชิ้น/ปี")}` : '—')}
-              {row(tr("ยอดขาย/ปี"), sales == null ? <span style={{ color: statusColor('warn') }}>{tr('คิดไม่ได้ — ขาด volume หรือราคา')}</span> : `${fmtN(sales, 2)} THB`)}
+              {row(tr("ยอดขาย/ปี"), sales == null ? <span style={{ color: toneVar('warn') }}>{tr('คิดไม่ได้ — ขาด volume หรือราคา')}</span> : `${fmtN(sales, 2)} THB`)}
               {award.outcome === 'lost' && row(tr("เหตุผล"), award.loss_reason)}
               {award.outcome === 'awarded' && row('PO / TO', `${award.po_no || '—'} / ${award.to_no || '—'}`)}
             </div>
@@ -656,7 +656,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
               {award.production_order_no ? (<>
                 {row(tr("ใบแจ้งจัดทำ"), <b>{award.production_order_no}</b>)}
                 {row(tr("ออกเมื่อ / โดย"), `${award.production_order_issued_at ? fmtDate(award.production_order_issued_at) : '—'} · ${award.production_order_issued_by || '—'}${award.reprint_count ? ` · ${tr("พิมพ์ซ้ำ")} ${award.reprint_count} ${tr("ครั้ง")}` : ''}`)}
-                {drift.length > 0 && <div style={{ fontSize: 12, color: statusColor('warn'), fontWeight: 700, marginTop: 4 }}>{tr('⚠️ ข้อมูลปัจจุบันต่างจากใบที่ออกไปแล้ว:')} {drift.join(' · ')} {tr('— พิมพ์ซ้ำจะได้ใบเดิม (เลขเดียวกันต้องเนื้อเดียวกัน)')}</div>}
+                {drift.length > 0 && <div style={{ fontSize: 12, color: toneVar('warn'), fontWeight: 700, marginTop: 4 }}>{tr('⚠️ ข้อมูลปัจจุบันต่างจากใบที่ออกไปแล้ว:')} {drift.join(' · ')} {tr('— พิมพ์ซ้ำจะได้ใบเดิม (เลขเดียวกันต้องเนื้อเดียวกัน)')}</div>}
               </>) : award.outcome === 'awarded'
                 ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ยังไม่ออกใบแจ้งจัดทำ — ออกแล้วระบบจดเลขที่ + เนื้อใบไว้ (รอยต่อไปโรงงาน · เลข SAP Material ออกทีหลังโดยคนเปิดใน SAP)')}</div>
                 : <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ใบแจ้งจัดทำออกได้เฉพาะงานที่ได้')}</div>}
@@ -678,7 +678,7 @@ function ReportTab({ rfqs, awards, onOpen }) {
     .sort((a, b) => String(b.decided_at || '').localeCompare(String(a.decided_at || ''))), [awards, year]);
   const s = awardSummary(rows);
   const Kpi = ({ label, value, tone }) => (
-    <div style={{ ...card, borderLeft: `4px solid ${statusColor(tone || 'none')}` }}>
+    <div style={{ ...card, borderLeft: `4px solid ${toneVar(tone || 'none')}` }}>
       <div style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
       <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
     </div>
@@ -706,12 +706,12 @@ function ReportTab({ rfqs, awards, onOpen }) {
             <tbody>
               {rows.map(a => { const r = rfqOf[a.rfq_id]; const sales = a.annual_sales ?? annualSales(a.annual_volume, a.unit_price); return (
                 <tr key={a.id} onClick={() => onOpen(a.rfq_id)}>
-                  <td style={tdSt}><Pill label={tr(RFQ_OUTCOMES[a.outcome]?.label) || a.outcome} color={statusColor(RFQ_OUTCOMES[a.outcome]?.tone || 'none')} small /></td>
+                  <td style={tdSt}><Pill label={tr(RFQ_OUTCOMES[a.outcome]?.label) || a.outcome} color={toneVar(RFQ_OUTCOMES[a.outcome]?.tone || 'none')} small /></td>
                   <td style={tdSt}><b>{r?.rfq_no || '—'}</b></td>
                   <td style={tdSt} className="rec-note">{r ? [r.customer, r.model, r.title].filter(Boolean).join(' · ') : tr('RFQ ถูกลบ')}</td>
                   <td style={{ ...tdSt, textAlign: 'right' }}>{fmtN(a.annual_volume)}</td>
                   <td style={{ ...tdSt, textAlign: 'right' }}>{fmtN(a.unit_price, 2)}</td>
-                  <td style={{ ...tdSt, textAlign: 'right', fontWeight: 700 }}>{sales == null ? <span style={{ color: statusColor('warn') }}>{tr('คิดไม่ได้')}</span> : fmtN(sales, 0)}</td>
+                  <td style={{ ...tdSt, textAlign: 'right', fontWeight: 700 }}>{sales == null ? <span style={{ color: toneVar('warn') }}>{tr('คิดไม่ได้')}</span> : fmtN(sales, 0)}</td>
                   <td style={{ ...tdSt, textAlign: 'right' }}>{fmtN(a.tooling_price, 0)}</td>
                   <td style={tdSt}>{a.decided_at ? fmtDate(a.decided_at) : '—'}</td>
                   <td style={tdSt} className="rec-note">{a.outcome === 'lost' ? a.loss_reason : (a.production_order_no || (a.outcome === 'awarded' ? tr('ยังไม่ออกใบ') : ''))}</td>

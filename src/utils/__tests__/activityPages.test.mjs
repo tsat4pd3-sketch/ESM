@@ -33,3 +33,13 @@ test('แท็บย้ายไปเมนู (tabsViaMenu) แล้ว Tool
   assert.ok(m, 'หา emptyDetailRow ใน PageHeader.jsx ไม่เจอ');
   assert.match(m[1], /tabsViaMenu/, 'id tools-not-orphaned-when-tabs-via-menu: emptyDetailRow ต้องนับ tabsViaMenu เป็น "ไม่มีแท็บในหน้า"');
 });
+
+test('🛡️ tools-never-dropped — ปุ่มที่หน้าส่ง `tools=` ต้องมีที่วาดเสมอ: มือถือนอกหมวดกะทัดรัด + หน้าลูกใน hub (21/12)', () => {
+  /* เดิม Tool Bar วาดเฉพาะหัวเพจกะทัดรัด ⇒ ย้ายปุ่มจาก actions ไป tools แล้วปุ่มเพิ่ม/รีเฟรชหายทั้งหน้าบนมือถือ (12 หน้า)
+     และ /pm แท็บประสานงานสร้างแผนใหม่ไม่ได้ทุกอุปกรณ์ */
+  const ph = readFileSync(new URL('../../components/PageHeader.jsx', import.meta.url), 'utf8');
+  assert.match(ph, /usePageTools\(inHub \? tools : null\)/, 'หน้าลูกใน hub ต้องส่ง tools ขึ้นหัวเพจแม่');
+  assert.match(ph, /const looseBar = !compactSticky && /, 'ไม่มีแถว 2 ⇒ ต้องมี Tool Bar สำรอง (looseBar)');
+  assert.match(ph, /\{!compactSticky && looseBar\}/, 'หน้าเดี่ยวนอกโหมดกะทัดรัดต้องวาด looseBar');
+  assert.match(ph, /const hubActs = looseBar \|\| actions/, 'หัวเพจใน hub ต้องวาด looseBar เมื่อแม่ไม่มี Tool Bar');
+});
