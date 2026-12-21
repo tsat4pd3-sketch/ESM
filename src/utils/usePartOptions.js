@@ -2,7 +2,7 @@
    (2026-09-07) คู่กับ <PartSelect> · เรียกบนสุดของ component เท่านั้น (hook) */
 import { useMemo } from 'react';
 import { supabase } from '../supabaseClient';
-import { cachedMaster, invalidateMaster, mrows } from './masterCache';
+import { cachedMaster, mrows } from './masterCache';
 import useMasterRows from './useMasterRows.js';
 import useProducts from './useProducts';
 import { buildPartOptions } from './partOptions';
@@ -24,7 +24,6 @@ export async function loadPartRegistry() {
     return { sets: mrows(a), qaParts: mrows(b) };
   });
 }
-export const invalidatePartRegistry = () => invalidateMaster(KEY);
 
 /** สถานะโหลดทะเบียนพาร์ท — `{ options, failed, stale, message, loading, reload }`
  *  🔴 ช่องเลือกพาร์ทที่ต้องบอกว่า "ว่างเพราะไม่มี หรือเพราะโหลดไม่สำเร็จ" ใช้ตัวนี้ */

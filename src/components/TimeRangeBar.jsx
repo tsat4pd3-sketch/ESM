@@ -212,9 +212,3 @@ export default function TimeRangeBar({
   );
 }
 
-/** ป้ายสรุปช่วงที่เลือก — เอาไปใส่หัวกราฟ/หัวรายงานให้ตรงกันทุกหน้า */
-export function rangeText(scale, from, to) {
-  const n = rangeDays(from, to);
-  const s = scaleOf(scale);
-  return `${from} ${tr("ถึง")} ${to}${n != null ? ` (${n.toLocaleString()} ${tr("วัน")})` : ''}${s ? ` · ${s.label}` : ''}`;
-}

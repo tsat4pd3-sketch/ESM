@@ -12,7 +12,7 @@
            (`cancelled` ไม่นับ · `carry_over`/`imported` นับเฉพาะที่ทำจริง `qty_actual`)
    ══════════════════════════════════════════════════════════════════════════ */
 import { SPENT_STATUSES } from './shiftCapacity.js';
-import { statusColor } from './statusTone.js';
+import { toneVar } from './statusTone.js';
 
 /** ใบที่ยอดที่เหลือถูกยกไปเป็นใบอื่นแล้ว — นับเฉพาะที่ทำจริงในกะนี้ */
 export const isCarried = (st) => st === 'carry_over' || st === 'imported';
@@ -35,8 +35,8 @@ export function orderMadeQty(o) {
 /** สีจากชุดกลาง `statusTone.js` (ด่าน status-palette-single-source) · กะยังไม่จบ = 'none' (ตัดสินไม่ได้ = เทา)
  *  ⚠️ ห้ามให้ "กะยังไม่จบ" เป็นเขียว/ฟ้าที่อ่านเป็น "ดี" — ยังไม่รู้ว่าดีหรือไม่ดี */
 export const PROGRESS_COLOR = {
-  good: statusColor('good'), warn: statusColor('warn'), bad: statusColor('bad'),
-  live: statusColor('none'), none: statusColor('none'),
+  good: toneVar('good'), warn: toneVar('warn'), bad: toneVar('bad'),
+  live: toneVar('none'), none: toneVar('none'),   // token (20/12) — ห้ามต่อ alpha-hex ใช้ tint()
 };
 
 /**

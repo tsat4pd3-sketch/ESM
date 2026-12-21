@@ -10,9 +10,9 @@
  * มีลายน้ำ "ตัวอย่าง" ทับทุกหน้า + แถบเตือนหัวกระดาษ เพื่อไม่ให้ใบที่พิมพ์ออกไปถูกเข้าใจผิด
  * ว่าเป็นเอกสารจริงที่ผ่านการอนุมัติ
  */
+import { esc } from './printHelpers.js';
 import { fullCode, sigAt } from '../utils/docForms';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /**
  * @param {object} df       ผลจาก docFormSync/getDocForm (merge ฐาน+scope แล้ว)

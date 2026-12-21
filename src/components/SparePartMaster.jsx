@@ -8,6 +8,7 @@
      ไม่กรอก Rank เอง (แต่ override ได้พร้อมเหตุผล)
    - ตำแหน่งชั้นวาง (shelf) ใช้ "รหัสเดียวกันทั้งคลัง" — เลือกช่องจากผังคลัง mtn_rack_cells ผ่าน <SearchSelect> (2026-09-07)
      — เป็นกุญแจที่แผนผังคลัง (rack map) จะใช้จับคู่ในเฟสถัดไป */
+import { esc } from '../lib/printHelpers.js';
 import { ImportButton, ImportInfo, WrongFileNote } from './ImportKit';   // 📥 ปุ่ม/หัวนำเข้ามาตรฐาน (UI §6.44)
 import { importLabel, whichImport, isImportOf } from '../utils/importRegistry';
 import { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'react';
@@ -274,7 +275,6 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
       p._rank.rank || '-', p._rank.rank ? fmtNum(p._rank.avgPerMonth, 1) : '-',
       p.lead_time_days ?? '-', p.supplier || '', p.used_with || '',
     ]);
-    const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     const html = `<html><head><meta charset="utf-8"><title>${esc(df.title || 'รายการอะไหล่สำรอง')}</title>
       <style>@page{size:A4 landscape;margin:10mm}
       body{font-family:'Sarabun',sans-serif;font-size:10px;color:#111}

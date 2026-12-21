@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   AI_TASKS, asList, classifyBatches, mergeClassify, translateQueue, enLines, duplicateInput, fillEmptyWhys, aiErrorText,
+  isBroadLabel, splitBroadGroups,
 } from '../aiAssist.js'
 
 const EDGE = readFileSync(new URL('../../../supabase/functions/ai-assist/index.ts', import.meta.url), 'utf8')
@@ -67,4 +68,37 @@ test('aiErrorText: แปลข้อความที่พบบ่อย', (
   assert.match(aiErrorText('ยังไม่ได้ตั้งค่า GEMINI_API_KEY'), /คีย์ AI/)
   assert.match(aiErrorText('ไม่มีสิทธิ์ใช้ผู้ช่วย AI (ai:assist)'), /สิทธิ์/)
   assert.match(aiErrorText(''), /ใช้ไม่ได้/)
+})
+
+test('isBroadLabel: คำกว้าง (มีปัญหา/อื่นๆ/ไม่ระบุ/ผิดปกติลอยๆ) vs อาการที่ระบุชัด', () => {
+  for (const l of ['ระบบ Hydraulic มีปัญหา', 'ระบบลมมีปัญหา', 'ราง Conveyor มีปํญหา', 'หัว Mendel มัปัญหา', 'อื่นๆ', 'Alarm อื่นๆ โปรดระบุ',
+    'เครื่องแจ้งเตือน Alarm (ไม่ระบุสาเหตุ)', 'ระบบหล่อลื่น ผิดปกติ', 'เกียร์ / ชุดส่งกำลัง ทำงานผิดปกติ']) assert.ok(isBroadLabel(l), l)
+  for (const l of ['ระบบ Hydraulic รั่วซึม', 'ระบบหล่อลื่น ไม่จ่าย/รั่ว', 'ความร้อนสูงผิดปกติ', 'ปั๊มเสียงดัง / สั่นผิดปกติ',
+    'แก้ไขปัญหาคุณภาพ', 'BALANCE AIR PRESSURE LOW', '', null]) assert.ok(!isBroadLabel(l), String(l))
+})
+
+test('splitBroadGroups: กลุ่มที่ปนป้ายกว้างกับป้ายชัด → ตัดป้ายกว้างออกไปอีกรายการ (เคสจากจอจริง 17/12)', () => {
+  const { groups, broad } = splitBroadGroups([
+    { labels: ['แรงดันลมต่ำว่าที่กำหนด [ Air Pressure Low ]', 'BALANCE AIR PRESSURE LOW'], reason: 'ลมต่ำ' },
+    { labels: ['ระบบหล่อลื่น ผิดปกติ', 'ระบบหล่อลื่น ไม่จ่าย/รั่ว'] },
+    { labels: ['ระบบ Hydraulic มีปัญหา', 'ระบบ Hydraulic รั่วซึม'] },
+    { labels: ['โลเคเตอร์ ชำรุด', 'โลเคเตอร์/พินกำหนดตำแหน่ง ชำรุด'] },
+  ])
+  assert.deepEqual(groups.map(g => g.labels[0]), ['แรงดันลมต่ำว่าที่กำหนด [ Air Pressure Low ]', 'โลเคเตอร์ ชำรุด'])
+  assert.equal(groups[0].reason, 'ลมต่ำ')
+  assert.deepEqual(broad, [
+    { label: 'ระบบ Hydraulic มีปัญหา', near: ['ระบบ Hydraulic รั่วซึม'] },
+    { label: 'ระบบหล่อลื่น ผิดปกติ', near: ['ระบบหล่อลื่น ไม่จ่าย/รั่ว'] },
+  ].sort((a, b) => a.label.localeCompare(b.label, 'th')))
+})
+
+test('splitBroadGroups: เหลือป้ายชัด ≥2 = คงกลุ่ม · กว้างล้วน = คงไว้ · ป้ายกว้างเดียวกันหลายกลุ่ม = รวม near', () => {
+  const { groups, broad } = splitBroadGroups([
+    { labels: ['ระบบลมมีปัญหา', 'ลมรั่ว', 'กระบอกลม ชำรุด'] },
+    { labels: ['ระบบลมมีปัญหา', 'ระบบน้ำ / ลม / ไฟ มีปัญหา'] },
+    { labels: ['ระบบลมมีปัญหา', 'CLUTCH AIR PRESSURE LOW'] },
+  ])
+  assert.deepEqual(groups.map(g => g.labels), [['ลมรั่ว', 'กระบอกลม ชำรุด'], ['ระบบลมมีปัญหา', 'ระบบน้ำ / ลม / ไฟ มีปัญหา']])
+  assert.deepEqual(broad, [{ label: 'ระบบลมมีปัญหา', near: ['ลมรั่ว', 'กระบอกลม ชำรุด', 'CLUTCH AIR PRESSURE LOW'] }])
+  assert.deepEqual(splitBroadGroups(null), { groups: [], broad: [] })
 })

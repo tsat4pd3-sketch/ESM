@@ -11,7 +11,6 @@
    · มีผลตรวจซ้ำ (`final_status`) = ใช้ผลตรวจซ้ำแทนผลแรก (กติกาเดียวกับใบพิมพ์ FM-JIG-003)
    · ข้อที่ไม่รู้ไลน์ = ห้ามทิ้งเงียบ → นับใน `orphan` ให้จอเขียนบอก */
 
-export const SAFETY_LINE_STATES = ['ng', 'attention', 'ok', 'none']
 
 /* สี hex ชุดเดียวกับ DT_COLOR/NO_DATA_COLOR ใน utils/lineLens.js (marker บนผังเป็น SVG) · tone = token สำหรับชิป/ข้อความ
    Andon: กระพริบเฉพาะแดง เหลืองนิ่ง (UI-CONVENTIONS) */

@@ -19,7 +19,6 @@ export const DAY_TYPE_META = {
 // "วันหยุดแบบ OT" (มาทำงาน = OT×1.5/×2 ทั้งกะ ตาม ot_period) — shutdown75 ไม่เข้าข่าย:
 // โรงงานหยุดก็จริง (นับวันทำงาน/แผนงานถือเป็นวันหยุด) แต่คนที่ถูกเรียกมา = ทำงานปกติค่าแรงปกติ
 export const isOtHolidayType = (t) => t === 'ot15' || t === 'ot2';
-export function isOtHoliday(workDate) { return isOtHolidayType(getDayType(workDate)); }
 
 /**
  * วันทำงานในเดือน (monthKey = 'YYYY-MM') จากปฏิทินบริษัท — เรียก loadCompanyCalendar() ก่อน

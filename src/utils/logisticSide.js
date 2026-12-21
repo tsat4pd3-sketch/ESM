@@ -83,7 +83,6 @@ export const UNKNOWN_SIDE = {
   desc: 'เลขภายใน 9xx หรือเลขพาร์ทลูกค้าที่ยังไม่จับคู่ MAT SAP — ตัดสินฝั่งไม่ได้',
 };
 
-export const sideMeta = (key) => SIDES.find(s => s.key === key) || (key === 'unknown' ? UNKNOWN_SIDE : null);
 
 /**
  * mat → ฝั่ง  ('inbound' | 'outbound' | null)

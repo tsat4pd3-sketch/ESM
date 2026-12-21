@@ -1,3 +1,4 @@
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useState, useEffect, useMemo, useContext, useCallback } from 'react';
 import { MoreMark } from '../components/InfoMore';
 import { orIlike } from '../utils/pgrstFilter';
@@ -1003,17 +1004,21 @@ export default function OrderTrace() {
     const passed = reqs.filter(r => (sk[r.skill_name] ?? 0) >= (r.min_score ?? 0)).length;
     return Math.round(passed / reqs.length * 100);
   };
-  const fitColor = f => f == null ? 'var(--muted)' : f >= 80 ? '#22c55e' : f >= 60 ? '#f59e0b' : f >= 40 ? '#f97316' : '#ef4444';
-  const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} ${trI18n("ชม.")} ${Math.round(m % 60)} ${trI18n("นาที")}` : `${Math.round(m)} ${trI18n("นาที")}`;
+  const fitColor = f => f == null ? 'var(--muted)' : f >= 80 ? 'var(--green)' : f >= 60 ? 'var(--amber)' : f >= 40 ? 'var(--amber)' : 'var(--red)';
+  const thCore = {
+    position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)', color: 'var(--text)',
+    fontSize: 12, fontWeight: 700, padding: '9px 8px', whiteSpace: 'nowrap', textAlign: 'left',
+    boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)',
+  };
+  const thCoreLast = { ...thCore, boxShadow: 'inset 0 -1px 0 var(--core-head-line)' };
+  const tdCore = { padding: '8px 8px', borderBottom: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)' };
+  const tdCoreLast = { padding: '8px 8px', borderBottom: '1px solid var(--border)' };
   const fmtDur = s => s == null ? '—' : s < 60 ? `${Math.round(s)} ${trI18n("วินาที")}` : fmtMin(s / 60);   // วินาที → อ่านง่าย
 
   return (
     <Page>
       <PageHeader
         title={trI18n('สอบกลับ Order (Order Traceability)')} icon="🔎"
-        sub={tab === 'symptom'
-          ? trI18n("มีแต่อาการที่ลูกค้าแจ้ง → ค้นหาของเสีย/เครื่องหยุดที่เกี่ยวข้อง แล้วเจาะเข้าใบผลิต")
-          : trI18n("สแกน/ค้นหาใบผลิต → เห็นทุกเหตุการณ์ + สถานการณ์รอบข้าง ณ เวลาผลิตใบนั้น")}
         tabs={[
           { key: 'order', label: trI18n("จากเลขใบผลิต") },
           { key: 'symptom', label: trI18n("จากอาการที่แจ้ง") },
@@ -1052,23 +1057,23 @@ export default function OrderTrace() {
         onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView} style={{ marginBottom: 16 }}
       >
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}
-          title={trI18n('สอบกลับ = ทวนสอบของที่ออกจากไลน์ไปแล้ว · ใบที่ยังผลิตอยู่จึงไม่แสดงโดยปริยาย')}>
+          data-tip={trI18n('สอบกลับ = ทวนสอบของที่ออกจากไลน์ไปแล้ว · ใบที่ยังผลิตอยู่จึงไม่แสดงโดยปริยาย')}>
           <input type="checkbox" checked={includeOpen} style={{ width: 'auto' }}
             onChange={e => { const v = e.target.checked; setIncludeOpen(v); doSearch(undefined, { includeOpen: v }); }} />
           {trI18n('รวมใบที่กำลังผลิต')}
         </label>
         {/* ช่องค้นหา + ปุ่มค้นหา = กลุ่มเดียวกัน (UX audit 05/10) — เดิมช่อง grow ยืดเต็มแถวแล้วปุ่มไปอยู่สุดขอบ
-            + placeholder ยาวจนถูกตัด ("…เลข Julian เช่น 24726A" ไม่เคยโชว์ครบ) ⇒ ป้ายสั้น · รายละเอียดอยู่ใน title */}
+            + placeholder ยาวจนถูกตัด ("…เลข Julian เช่น 24726A" ไม่เคยโชว์ครบ) ⇒ ป้ายสั้น · รายละเอียดอยู่ใน data-tip */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 360px', minWidth: 0, maxWidth: 640 }}
-          title={trI18n('สแกนบาร์โค้ด PROD.NO หรือพิมพ์ MAT.NO / ชื่อชิ้นงาน / เลข Julian บนชิ้นงาน (เช่น 24726A)')}>
+          data-tip={trI18n('สแกนบาร์โค้ด PROD.NO หรือพิมพ์ MAT.NO / ชื่อชิ้นงาน / เลข Julian บนชิ้นงาน (เช่น 24726A)')}>
           <SearchInput value={search} onChange={v => { setSearch(v); setJulYear(null); }}
             onKeyDown={e => { if (e.key === 'Enter') doSearch(); }}
             fields={trI18n("PROD.NO / MAT / ชื่อชิ้นงาน / Julian")} autoFocus />
-          <button onClick={() => doSearch()} disabled={searching}
+          <button type="button" onClick={() => doSearch()} disabled={searching}
             style={{ height: 'var(--ctl-h)', padding: '0 18px', flexShrink: 0, borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: 'pointer' }}>
             {searching ? '⏳' : trI18n('ค้นหา')}
           </button>
-          <button onClick={() => setScanOpen(true)} title={trI18n('สแกนคัมบัง / ใบผลิต / ป้ายเครื่องด้วยกล้อง')}
+          <button type="button" onClick={() => setScanOpen(true)} data-tip={trI18n('สแกนคัมบัง / ใบผลิต / ป้ายเครื่องด้วยกล้อง')} aria-label={trI18n('สแกนด้วยกล้อง')}
             style={{ height: 'var(--ctl-h)', padding: '0 12px', flexShrink: 0, borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontWeight: 700, cursor: 'pointer' }}>
             📷
           </button>
@@ -1147,12 +1152,22 @@ export default function OrderTrace() {
             )}
           </div>
 
-          <div style={{ ...card, marginBottom: 16, padding: 0, maxHeight: 'calc(100vh - 330px)', minHeight: 260, overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead><tr style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'left', position: 'sticky', top: 0, background: 'var(--card)', zIndex: 1, boxShadow: 'inset 0 -1px 0 var(--border)' }}>
-                <th style={{ padding: '8px 6px' }}>PROD.NO</th><th>{trI18n('MAT / ชิ้นงาน')}</th><th>{trI18n('ไลน์ / เครื่อง')}</th><th>{trI18n('วัน / กะ')}</th><th>{trI18n('เปิด → ปิด')}</th>
-                <th style={{ textAlign: 'right' }}>{trI18n('เป้า')}</th><th style={{ textAlign: 'right' }}>{trI18n('ผลิต')}</th><th style={{ textAlign: 'right' }}>%</th>
-                <th style={{ textAlign: 'right' }}>NG</th><th style={{ textAlign: 'right' }}>{trI18n('OEE กะ')}</th><th>{trI18n('ผู้เปิด / ปิด')}</th><th>{trI18n('สถานะ')}</th>
+          <div style={{ ...card, marginBottom: 16, padding: 0, overflow: 'hidden' }}>
+            <div style={{ maxHeight: 'calc(100vh - 330px)', minHeight: 260, overflow: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <thead><tr style={{ background: 'var(--core-head)' }}>
+                <th style={thCore}>PROD.NO</th>
+                <th style={thCore}>{trI18n('MAT / ชิ้นงาน')}</th>
+                <th style={thCore}>{trI18n('ไลน์ / เครื่อง')}</th>
+                <th style={thCore}>{trI18n('วัน / กะ')}</th>
+                <th style={thCore}>{trI18n('เปิด → ปิด')}</th>
+                <th style={{ ...thCore, textAlign: 'right' }}>{trI18n('เป้า')}</th>
+                <th style={{ ...thCore, textAlign: 'right' }}>{trI18n('ผลิต')}</th>
+                <th style={{ ...thCore, textAlign: 'right' }}>%</th>
+                <th style={{ ...thCore, textAlign: 'right' }}>NG</th>
+                <th style={{ ...thCore, textAlign: 'right' }}>{trI18n('OEE กะ')}</th>
+                <th style={thCore}>{trI18n('ผู้เปิด / ปิด')}</th>
+                <th style={thCoreLast}>{trI18n('สถานะ')}</th>
               </tr></thead>
               <tbody>
                 {results.slice(0, rowCap).map(o => {
@@ -1162,58 +1177,59 @@ export default function OrderTrace() {
                   const ng = (Number(o.qty_ng) || 0) + (Number(o.qty_suspect) || 0);
                   const pct = tgt > 0 ? Math.round(made / tgt * 100) : null;
                   return (
-                    <tr key={o.id} onClick={() => setSel(o)} style={{ cursor: 'pointer', borderTop: '1px solid var(--border2)' }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'} onMouseLeave={e => e.currentTarget.style.background = ''}>
-                      <td style={{ padding: '7px 6px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    <tr key={o.id} onClick={() => setSel(o)} style={{ cursor: 'pointer' }}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--core-pick)'} onMouseLeave={e => e.currentTarget.style.background = ''}>
+                      <td style={{ ...tdCore, fontWeight: 700, whiteSpace: 'nowrap', fontFamily: 'var(--font-mono, monospace)', fontVariantNumeric: 'tabular-nums' }}>
                         {o.prod_no}
                         <span style={{ fontSize: 11 }}>
-                          {o.is_backfill && <span title={trI18n('ยิงย้อนหลัง')}> ⏪</span>}
-                          {o.reopen_count > 0 && <span title={`${trI18n("เคยถอยใบ")} ${o.reopen_count} ${trI18n("ครั้ง")}`}> ↩️</span>}
-                          {o.paired_order_id && <span title={trI18n('งานคู่ RH/LH')}> 🔗</span>}
-                          {o.carry_over_from_session_id && <span title={trI18n('ยกยอดมาจากกะก่อน')}> ⏬</span>}
+                          {o.is_backfill && <span data-tip={trI18n('ยิงย้อนหลัง')}> ⏪</span>}
+                          {o.reopen_count > 0 && <span data-tip={`${trI18n("เคยถอยใบ")} ${o.reopen_count} ${trI18n("ครั้ง")}`}> ↩️</span>}
+                          {o.paired_order_id && <span data-tip={trI18n('งานคู่ RH/LH')}> 🔗</span>}
+                          {o.carry_over_from_session_id && <span data-tip={trI18n('ยกยอดมาจากกะก่อน')}> ⏬</span>}
                         </span>
                       </td>
-                      <td>
+                      <td style={tdCore}>
                         {/* ลำดับ ชื่องาน → MAT (UI §6.21) */}
                         <div style={{ fontWeight: 600 }}>{o.part_name || o.mat_no || '—'}</div>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>{o.part_name ? `MAT ${o.mat_no || '—'}` : ''}{o.customer ? ` · ${o.customer}` : ''}</div>
                       </td>
-                      <td>
+                      <td style={tdCore}>
                         <div>{s.line_name || '—'}</div>
                         {o.machine_no && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{o.machine_no}</div>}
                       </td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                      <td style={{ ...tdCore, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                         {fmtDate(s.work_date)} {s.shift === 'night' ? '🌙' : '☀️'}
                         {/* Julian ของวันผลิต — หน้างานเอาไปเทียบกับเลขที่ปั๊มบนชิ้นงานได้ทันที (ไม่ได้เก็บใน DB · คำนวณสด) */}
                         {s.work_date && <div style={{ fontSize: 11, color: jul && s.work_date === jul.date ? 'var(--amber)' : 'var(--muted)', fontWeight: jul && s.work_date === jul.date ? 800 : 400 }}
-                          title={trI18n('เลข Julian ที่ควรปั๊มบนชิ้นงานของใบนี้ (วัน 3 หลัก + ปี 2 หลัก + กะ A/B)')}>
+                          data-tip={trI18n('เลข Julian ที่ควรปั๊มบนชิ้นงานของใบนี้ (วัน 3 หลัก + ปี 2 หลัก + กะ A/B)')}>
                           {toJulian(s.work_date, s.shift)}
                         </div>}
                       </td>
-                      <td style={{ whiteSpace: 'nowrap', fontSize: 11.5, color: 'var(--text2)' }}>{fmtTime(o.opened_at)} → {o.confirmed_at ? fmtTime(o.confirmed_at) : '—'}</td>
-                      <td style={{ textAlign: 'right' }}>{tgt.toLocaleString()}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700 }}>{made ? made.toLocaleString() : '—'}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: pct == null ? 'var(--muted)' : pct >= 100 ? '#22c55e' : pct >= 80 ? '#f59e0b' : '#ef4444' }}>{pct == null ? '—' : `${pct}%`}</td>
-                      <td style={{ textAlign: 'right', color: ng > 0 ? 'var(--red)' : 'var(--muted)', fontWeight: ng > 0 ? 700 : 400 }}>{ng || '—'}</td>
-                      <td style={{ textAlign: 'right', color: 'var(--text2)' }}>{s.oee != null ? `${Number(s.oee).toFixed(1)}%` : '—'}</td>
-                      <td style={{ fontSize: 11, color: 'var(--muted)', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <td style={{ ...tdCore, whiteSpace: 'nowrap', fontSize: 11.5, color: 'var(--text2)', fontVariantNumeric: 'tabular-nums' }}>{fmtTime(o.opened_at)} → {o.confirmed_at ? fmtTime(o.confirmed_at) : '—'}</td>
+                      <td style={{ ...tdCore, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{tgt.toLocaleString()}</td>
+                      <td style={{ ...tdCore, textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{made ? made.toLocaleString() : '—'}</td>
+                      <td style={{ ...tdCore, textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: pct == null ? 'var(--muted)' : pct >= 100 ? 'var(--green)' : pct >= 80 ? 'var(--amber)' : 'var(--red)' }}>{pct == null ? '—' : `${pct}%`}</td>
+                      <td style={{ ...tdCore, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: ng > 0 ? 'var(--red)' : 'var(--muted)', fontWeight: ng > 0 ? 700 : 400 }}>{ng || '—'}</td>
+                      <td style={{ ...tdCore, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--text2)' }}>{s.oee != null ? `${Number(s.oee).toFixed(1)}%` : '—'}</td>
+                      <td style={{ ...tdCore, fontSize: 11, color: 'var(--muted)', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {o.opened_by || '—'}{o.confirmed_by ? ` / ${o.confirmed_by}` : ''}
                       </td>
-                      <td style={{ whiteSpace: 'nowrap' }}><span style={{ color: (STATUS_META[o.status] || {}).color }}>{(STATUS_META[o.status] || {}).label || o.status}</span></td>
+                      <td style={{ ...tdCoreLast, whiteSpace: 'nowrap' }}><span style={{ color: (STATUS_META[o.status] || {}).color, fontWeight: 700 }}>{(STATUS_META[o.status] || {}).label || o.status}</span></td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            {results.length > rowCap && (
-              <div style={{ padding: 10, textAlign: 'center', fontSize: 12, color: 'var(--muted)' }}>
-                {trI18n('แสดง')} {rowCap.toLocaleString()} {trI18n('จาก')} {results.length.toLocaleString()} {trI18n('ใบ')}{' '}
-                <button onClick={() => setRowCap(c => c + TABLE_ROWS)}
-                  style={{ marginLeft: 6, padding: '3px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+            </div>
+            <div style={{ padding: '8px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>
+              <span>{trI18n('แสดง')} {Math.min(rowCap, results.length).toLocaleString()} {trI18n('จาก')} {results.length.toLocaleString()} {trI18n('รายการ')}</span>
+              {results.length > rowCap && (
+                <button type="button" onClick={() => setRowCap(c => c + TABLE_ROWS)}
+                  style={{ padding: '3px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
                   {trI18n('แสดงเพิ่ม')}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </>
       )}
@@ -1454,30 +1470,35 @@ export default function OrderTrace() {
                         {lowFitN > 0 && <span style={chip('var(--red-dim)', 'var(--red)')}>{trI18n('⚠️ ทักษะไม่ถึงจุด')} {lowFitN}</span>}
                         {ppeN > 0 && <span style={chip('var(--amber-dim)', 'var(--amber)')}>{trI18n('⚠️ PPE ไม่ครบ')} {ppeN}</span>}
                       </div>
-                      <div style={{ overflowX: 'auto' }}>
+                      <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                          <thead><tr style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'left' }}>
-                            <th style={{ padding: '4px 6px' }}>{trI18n('พนักงาน')}</th><th>{trI18n('จุดที่เข้าวันนั้น')}</th><th>{trI18n('จุดประจำ')}</th><th>Skill fit</th><th>PPE</th><th>{trI18n('หมายเหตุ')}</th>
+                          <thead><tr style={{ background: 'var(--core-head)' }}>
+                            <th style={thCore}>{trI18n('พนักงาน')}</th>
+                            <th style={thCore}>{trI18n('จุดที่เข้าวันนั้น')}</th>
+                            <th style={thCore}>{trI18n('จุดประจำ')}</th>
+                            <th style={thCore}>Skill fit</th>
+                            <th style={thCore}>PPE</th>
+                            <th style={thCoreLast}>{trI18n('หมายเหตุ')}</th>
                           </tr></thead>
                           <tbody>
                             {enrich.map((p, i) => (
-                              <tr key={i} style={{ borderTop: '1px solid var(--border2)', opacity: p.is_present ? 1 : 0.55 }}>
-                                <td style={{ padding: '5px 6px', whiteSpace: 'nowrap' }}>
+                              <tr key={i} style={{ opacity: p.is_present ? 1 : 0.55 }}>
+                                <td style={{ ...tdCore, whiteSpace: 'nowrap' }}>
                                   {p.is_present ? '✅' : '🏠'} <b>{p.emp.name}</b>
                                   <span style={{ color: 'var(--muted)', fontSize: 11 }}> {p.emp.employee_id_code || ''}{p.emp.team ? ` · ${trI18n("ทีม")} ${p.emp.team}` : ''}</span>
                                 </td>
-                                <td style={{ whiteSpace: 'nowrap' }}>
+                                <td style={{ ...tdCore, whiteSpace: 'nowrap' }}>
                                   {p.aId && trace.stations[p.aId] ? <b>{trace.stations[p.aId]}</b> : <span style={{ color: 'var(--muted)' }}>—</span>}
                                   {p.moved && <span style={{ marginLeft: 6, ...chip('var(--amber-dim)', 'var(--amber)') }}>{trI18n('ย้ายจุด')}</span>}
                                 </td>
-                                <td style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{p.hId && trace.stations[p.hId] ? trace.stations[p.hId] : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
-                                <td>{p.fit != null ? <b style={{ color: fitColor(p.fit) }}>{p.fit}%</b> : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
-                                <td style={{ whiteSpace: 'nowrap' }}>
+                                <td style={{ ...tdCore, whiteSpace: 'nowrap', color: 'var(--text2)' }}>{p.hId && trace.stations[p.hId] ? trace.stations[p.hId] : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+                                <td style={{ ...tdCore, fontVariantNumeric: 'tabular-nums' }}>{p.fit != null ? <b style={{ color: fitColor(p.fit) }}>{p.fit}%</b> : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+                                <td style={{ ...tdCore, whiteSpace: 'nowrap' }}>
                                   {!p.is_present ? '—' : ppeBad(p)
                                     ? <span style={{ color: 'var(--amber)' }}>⚠️ {[!p.has_helmet && trI18n("หมวก"), !p.has_boots && trI18n("รองเท้า"), !p.has_gloves && trI18n("ถุงมือ")].filter(Boolean).join('/')}</span>
                                     : <span style={{ color: 'var(--green)' }}>{trI18n('ครบ')}</span>}
                                 </td>
-                                <td style={{ fontSize: 11.5, color: 'var(--text2)' }}>
+                                <td style={{ ...tdCoreLast, fontSize: 11.5, color: 'var(--text2)' }}>
                                   {[!p.is_present && (p.leave_type || trI18n("ขาด")), p.has_ot && 'OT', p.man4m && trI18n("📋 มี 4M Man"), trace.ojtByEmp[p.employee_id] && `${trI18n("🎓 อบรม:")} ${trace.ojtByEmp[p.employee_id]}`, p.remark].filter(Boolean).join(' · ') || '—'}
                                 </td>
                               </tr>
@@ -1534,7 +1555,7 @@ export default function OrderTrace() {
                         </div>
                         <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('ความเร็วเทียบมาตรฐาน')}{orderAnalysis.group.mats.length > 1 ? trI18n(" (ถ่วงน้ำหนัก)") : ''}</span><br />
                           {orderAnalysis.group.speedPct != null
-                            ? <b style={{ fontSize: 17, color: orderAnalysis.group.speedPct >= 95 ? '#22c55e' : orderAnalysis.group.speedPct >= 80 ? '#f59e0b' : '#ef4444' }}>{orderAnalysis.group.speedPct}%</b>
+                            ? <b style={{ fontSize: 17, fontVariantNumeric: 'tabular-nums', color: orderAnalysis.group.speedPct >= 95 ? 'var(--green)' : orderAnalysis.group.speedPct >= 80 ? 'var(--amber)' : 'var(--red)' }}>{orderAnalysis.group.speedPct}%</b>
                             : <span style={{ color: 'var(--muted)', fontSize: 11.5 }}>— ({orderAnalysis.group.missCtN} {trI18n("ชิ้นงานในกลุ่มยังไม่ตั้ง")} CT)</span>}
                         </div>
                       </div>
@@ -1564,7 +1585,7 @@ export default function OrderTrace() {
                       {orderAnalysis.groupMode
                         ? <span style={{ color: 'var(--muted)', fontSize: 11.5 }}>{trI18n('— ดูค่าระดับกลุ่มด้านบน')}</span>
                         : orderAnalysis.speedPct != null
-                          ? <b style={{ fontSize: 16, color: orderAnalysis.speedPct >= 95 ? '#22c55e' : orderAnalysis.speedPct >= 80 ? '#f59e0b' : '#ef4444' }}>{orderAnalysis.speedPct}%</b>
+                          ? <b style={{ fontSize: 16, fontVariantNumeric: 'tabular-nums', color: orderAnalysis.speedPct >= 95 ? 'var(--green)' : orderAnalysis.speedPct >= 80 ? 'var(--amber)' : 'var(--red)' }}>{orderAnalysis.speedPct}%</b>
                           : <span style={{ color: 'var(--muted)' }}>{trI18n('— (ตั้ง CT ที่ Product Master ก่อน)')}</span>}
                     </div>
                   </div>
@@ -1738,7 +1759,7 @@ export default function OrderTrace() {
                 {trace.fourM.map((f, i) => (
                   <div key={i} style={{ padding: '5px 0', fontSize: 12.5, borderTop: i ? '1px solid var(--border2)' : 'none' }}>
                     <b>{f.category}</b>{f.change_subtype ? ` / ${f.change_subtype}` : ''} · {f.description || '—'}
-                    <span style={{ marginLeft: 8, ...chip('var(--bg3)', f.status === 'approved' ? '#22c55e' : f.status === 'rejected' ? '#ef4444' : '#f59e0b') }}>{f.status}</span>
+                    <span style={{ marginLeft: 8, ...chip('var(--bg3)', f.status === 'approved' ? 'var(--green)' : f.status === 'rejected' ? 'var(--red)' : 'var(--amber)') }}>{f.status}</span>
                   </div>
                 ))}
                 {!trace.fourM.length && <div style={{ color: 'var(--muted)', fontSize: 12 }}>{trI18n('ไม่มีการเปลี่ยนแปลง 4M ของไลน์นี้ในวันนั้น')}</div>}

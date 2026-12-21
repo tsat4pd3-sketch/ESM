@@ -9,10 +9,6 @@
    · ไฟล์นี้ไม่ยิง DB · ไม่ import react */
 
 export const MONTH_HEAD = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-export const KINDS = [
-  { value: '100P', label: 'TSAT-P4 (100P · ลดต่อเดือน)' },
-  { value: 'CR',   label: 'CR ภายใน (ลดครั้งเดียว)' },
-];
 export const GROUPS_100P = [
   { value: '1', label: 'Productivity up' },
   { value: '2', label: 'Reduce Cycle time' },

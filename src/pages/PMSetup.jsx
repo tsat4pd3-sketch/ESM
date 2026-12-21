@@ -29,6 +29,7 @@ import InfoMore from '../components/InfoMore';   // ⋯ ปุ่มตายต
 import { askConfirm } from '../utils/askConfirm';
 import { loadDeptFrames, ownsFrame } from '../utils/jigFrames';
 import { deleteMode } from '../utils/sharedEquipment';
+import { isRetiredJig, jigDeleteDecision, countJigInspections, retireJig } from '../utils/jigRetire';   // 🗄️ เคยตรวจแล้ว = ปลดระวาง ห้ามลบ (20/12)
 import { S } from './pmSetup/shared';
 import { EquipmentTable } from './pmSetup/EquipmentTable';
 import { EquipmentModal } from './pmSetup/EquipmentModal';
@@ -99,6 +100,7 @@ export default function PMSetup() {
      ⇒ คิวรีล้ม = จอบอก "ยังไม่มีอุปกรณ์" (จอโกหก) · ตอนนี้: เลือกคอลัมน์ · แบ่งหน้า/ก้อน · ล้ม = เขียนบนจอ
      · reqRef กันคำตอบเก่ามาทับ (สลับแท็บทีมเร็วๆ — กฎข้อ 4) */
   const [loadErr, setLoadErr] = useState('')
+  const [retiredN, setRetiredN] = useState(0)
   const reqRef = useRef(0)
   const fetchData = async () => {
     const req = ++reqRef.current
@@ -106,7 +108,7 @@ export default function PMSetup() {
     const errs = []
     const [jr, cr] = await Promise.all([
       fetchAllPages(() => supabaseDR.from('jigs')
-        .select('id, name, description, image_path, module, jig_no, process, model, part_name, part_no, line_name, machine_no, equipment_type, machine_id, equipment_category, model_path, model_format, created_at')
+        .select('id, name, description, image_path, module, jig_no, process, model, part_name, part_no, line_name, machine_no, equipment_type, machine_id, equipment_category, model_path, model_format, created_at, retired_at')
         .eq('module', 'mtn')),
       fetchAllPages(() => supabaseDR.from('checklists').select('id, equipment_id').eq('module', 'mtn').eq('department', department)),
     ])
@@ -138,7 +140,9 @@ export default function PMSetup() {
 
     // show only equipment that has a checklist in the selected department
     // (each dept tab = its own responsibility; equipment "belongs" via its checklist)
-    setJigs(jr.rows.filter(j => clMap[j.id]))
+    // 🗄️ ปลดระวางแล้ว = ซ่อน แต่เขียนบอกจำนวนบนจอ (utils/jigRetire.js · 20/12)
+    setJigs(jr.rows.filter(j => clMap[j.id] && !isRetiredJig(j)))
+    setRetiredN(jr.rows.filter(j => clMap[j.id] && isRetiredJig(j)).length)
     setCpCounts(counts)
     setPinFlags(pins)
     setLoadErr(errs.join(' · '))
@@ -237,6 +241,20 @@ export default function PMSetup() {
       fetchData()
       return
     }
+    /* 🗄️ เคยตรวจแล้ว = ปลดระวาง ไม่ลบ (20/12) — inspections.jig_id cascade ⇒ ลบ = ประวัติตรวจหายถาวร
+       นับไม่ได้ = ไม่ทำอะไรเลย · DB มี trigger กันชั้นสอง (trg_jig_delete_guard) */
+    const decision = jigDeleteDecision(await countJigInspections(supabaseDR, jig.id))
+    if (decision === 'unknown') { toast.error(tr('ตรวจไม่ได้ว่าอุปกรณ์นี้มีประวัติตรวจไหม — ยังไม่ลบ (ลองใหม่อีกครั้ง)')); return }
+    if (decision === 'retire') {
+      if (!await askConfirm(`${tr('ปลดระวาง')} "${jig.name}" ?\n\n${tr('อุปกรณ์นี้มีประวัติตรวจแล้ว จึงลบไม่ได้ (ประวัติจะหายถาวร)')}\n${tr('ปลดระวาง = ซ่อนจากลิสต์ + ปิดแผน PM และรายการ AM รายวัน · ประวัติตรวจเก็บไว้ครบ')}`)) return
+      const rr = await retireJig(supabaseDR, jig)
+      if (!rr.ok) { toast.error(`${tr('ปลดระวางไม่สำเร็จ')}: ${rr.error}`); return }
+      invalidateTable('jigs'); invalidateTable('pm_daily_line_targets')
+      if (rr.warnings.length) toast.error(`${tr('ปลดระวางแล้ว แต่')} ${rr.warnings.join(' · ')}`)
+      else toast.success(`${tr('ปลดระวางแล้ว')} · ${tr('ปิดแผน PM')} ${rr.plans} · ${tr('ปิดรายการ AM')} ${rr.targets}`)
+      fetchData()
+      return
+    }
     if (!await askConfirm(`${tr("ลบ")} "${jig.name}" ?`)) return
     /* 🔴 นับแถวก่อนแตะ storage (QC audit 06/10) — ไม่นับ = แถว jig ยังอยู่
        แต่รูปทั้งชุด (เฟรม + จุดตรวจ + โมเดล 3D) ถูกลบ ⇒ ทะเบียนจิ๊กเสียรูปถาวร */
@@ -328,6 +346,11 @@ export default function PMSetup() {
         <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--red)', color: 'var(--red)', fontSize: 12.5 }}>
           ⚠ {tr("โหลดข้อมูลไม่ครบ — ตัวเลข/รายการด้านล่างอาจขาด")}: {loadErr}
           <button type="button" onClick={fetchData} style={{ ...S.jumpBtn, marginLeft: 8 }}>{tr('ลองใหม่')}</button>
+        </div>
+      )}
+      {retiredN > 0 && (
+        <div style={{ marginBottom: 10, fontSize: 12, color: 'var(--muted)' }}>
+          <Icon glyph="🗄️" size="1em" /> {tr("ซ่อนอุปกรณ์ที่ปลดระวางแล้ว")} <b>{retiredN}</b> {tr("รายการ (ประวัติตรวจยังเก็บไว้)")}
         </div>
       )}
       {droppedNoLine > 0 && fStatus !== 'no_line' && (

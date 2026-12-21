@@ -8,7 +8,7 @@
 
    ⚠️ best-effort: อ่านล่าสุด `limit` แถวแล้ว dedupe ฝั่ง client (PostgREST ไม่มี distinct) · cache ร่วม
    ผ่าน masterCache · ตาราง/คอลัมน์ไม่มี = คืน [] · คิวรีล้มจริง = โยน (ห้าม cache ว่างทับ) */
-import { cachedMaster, invalidateMaster, mrows } from './masterCache';
+import { cachedMaster, mrows } from './masterCache';
 import useMasterRows from './useMasterRows.js';
 
 const norm = (v) => String(v ?? '').trim();
@@ -33,7 +33,6 @@ export async function loadColumnHistory(client, table, column, { limit = 3000, u
     return out.sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
   });
 }
-export const invalidateColumnHistory = (table, column) => invalidateMaster(`hist:${table}.${column}`);
 
 /** สถานะโหลด "ค่าที่เคยบันทึก" — `{ rows, failed, stale, message, loading, reload }`
  *  🔴 ล้ม = กลุ่ม 📜 หายไปจาก picker ⇒ คนหาค่าที่ตัวเองเพิ่งกรอกไม่เจอ ต้องเขียนบอกได้ */

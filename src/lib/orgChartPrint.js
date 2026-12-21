@@ -16,6 +16,7 @@
  *   · 🔴 กฎความซื่อสัตย์ของใบ: หน่วยที่ยังไม่มีหัวหน้าในระบบ = เว้น "—" + เขียนท้ายใบว่าขาดกี่หน่วย
  *     ห้ามเดาชื่อ · คนที่ไม่มีระดับ (grade) ต้องมีแถว "ไม่ระบุระดับ" ในตารางอัตรากำลัง ห้ามตัดทิ้ง
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { supabase } from '../supabaseClient';
 import { getDocForm, fullCode, sigAt } from '../utils/docForms';
 import { divisionOfNode, divisionsSync } from '../utils/orgDivisions';
@@ -27,21 +28,6 @@ import tsLogoUrl from '../assets/TS logo.png';
 const ORG_KINDS = ['section', 'department', 'line'];
 const KIND_TH = { section: 'ส่วน', department: 'แผนก', line: 'กลุ่ม' };
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-async function urlToDataUrl(url) {
-  if (!url) return '';
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 /* ── ข้อมูลที่ใบนี้ต้องใช้ — เลือกเฉพาะคอลัมน์ที่วาดจริง (กฎ egress ข้อ 11) ───────── */
 async function loadChartData() {

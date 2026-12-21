@@ -7,6 +7,7 @@
  * ทำไม QR เก็บ uuid ไม่ใช่เลขเครื่อง: ดูเหตุผลเต็มใน src/utils/qrCode.js
  * เอกสารพิมพ์ผ่านทะเบียนเอกสารกลาง (doc_key `qr_label`) ตามกฎ CLAUDE.md — ห้าม hardcode เลขฟอร์ม
  */
+import { esc } from '../lib/printHelpers.js';
 import { useState, useEffect, useMemo, useContext } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -205,7 +206,6 @@ export default function QrLabels() {
     // ป้ายจุดส่งไม่มี "เลข" เป็นหลัก — ตัวใหญ่บนป้ายคือชื่อจุด (สโตร์ต้องอ่านออกจากระยะแร็ค) รหัสสั้นเป็นบรรทัดรอง
     const isDp = kind === 'delivery';
 
-    const esc = s => String(s ?? '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
     const cells = [];
     for (const r of picked) {
       /* 🔗 ป้ายแบบ "ลิงก์" (2026-10-02 · คำสั่ง user) — ส่องด้วยกล้องมือถือปกติแล้วเปิดแอป

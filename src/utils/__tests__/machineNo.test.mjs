@@ -31,6 +31,19 @@ test('🔴 ห้ามเดาตัวตนเครื่อง — ทั�
   }
 });
 
+test('🏷️ ป้าย "เลข · ชื่อ" ที่หลุดเป็นข้อความพิมพ์เอง → เลขตามทะเบียน (ค่าจริงใน downtime_logs)', () => {
+  assert.equal(snapMachineNo('LS-10 · Trulaser Cell 8030', MAP), 'LS-10');
+  assert.equal(snapMachineNo('LS-01 · Trulaser Cell 8030QA', MAP), 'LS-01');
+  assert.equal(snapMachineNo('RB-102 · ABB IRB6700RB-102 Alarm Error', MAP), 'RB-102');
+  assert.equal(snapMachineNo('ls10 · Trulaser', MAP), 'LS-10');   // ส่วนหน้าต่างแค่รูปแบบ = กฎเดิม
+});
+
+test('🔴 ป้าย " · " ที่ส่วนหน้าไม่ตรงทะเบียน = ไม่แตะ', () => {
+  for (const v of ['SP-99 · Denyo', 'เลเซอร์04 · Laser', 'LS-10·Trulaser', 'LS-10/NF56']) {
+    assert.equal(snapMachineNo(v, MAP), null, `${v} ต้องไม่ถูกดัด`);
+  }
+});
+
 test('🔴 คีย์ที่ชี้ได้หลายเครื่อง = กำกวม ต้องไม่แมป', () => {
   const amb = buildMachineKeyMap([{ machine_no: 'A-01' }, { machine_no: 'A-1' }]);
   assert.equal(amb.has('A1'), false);

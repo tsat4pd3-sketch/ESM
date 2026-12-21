@@ -30,13 +30,20 @@ export const DASH_CARDS = [
   { type: 'custom', icon: '🧩', label: 'สร้างเอง (เลือกข้อมูล · กราฟ)', hint: 'เลือกแหล่งข้อมูล · แบ่งตาม · ตัวชี้วัด/สูตร · รูปแบบกราฟ', range: true, w: 2, custom: true },
   /* 📈 07/12 user "สร้างแดชบอร์ดของ machine parameter" — ค่าเซนเซอร์ (DR sensor_readings/sensor_daily) · สูตร `utils/wfDashSensor.js` */
   { type: 'sensor_trend', icon: '🌡️', label: 'Machine Parameter', hint: 'ค่าเซนเซอร์เครื่องจักร (อุณหภูมิ/สั่น) · ค่าล่าสุด + แนวโน้ม', range: false, w: 3, sensor: true },
+  /* 📝 17/12 เฟส B ข้อ 13 (user "เริ่มเฟส B") — การ์ดตกแต่ง ไม่มีข้อมูล ไม่โหลดอะไร · ไอคอนวาดผ่าน <Icon glyph> */
+  { type: 'text', icon: '📝', label: 'ข้อความ', hint: 'หัวข้อ · คำอธิบาย · หมายเหตุบนหน้า', range: false, w: 3, deco: true },
+  { type: 'image', icon: '🖼', label: 'รูป / โลโก้', hint: 'อัปโหลดรูปหรือโลโก้ (ย่อให้เอง)', range: false, w: 1, deco: true },
 ];
+/** การ์ดตกแต่ง (ข้อความ/รูป) — ไม่มีข้อมูล ไม่นับใบ */
+export const isDecoCard = (c) => !!cardMeta(c?.type)?.deco;
+export const TEXT_SIZES = [{ key: 's', label: 'เล็ก', px: 13 }, { key: 'm', label: 'กลาง', px: 16 }, { key: 'l', label: 'ใหญ่', px: 22 }];
+export const IMAGE_FITS = [{ key: 'contain', label: 'เห็นทั้งรูป' }, { key: 'cover', label: 'เต็มกรอบ' }];
 /** การ์ดข้อมูลผลิต (ไม่ใช้ใบงาน e-Workflow) */
 export const isProdCard = (c) => (c?.type === 'custom' ? isProdSrc(c.src) : !!cardMeta(c?.type)?.prod);
 /** การ์ดค่าเซนเซอร์เครื่องจักร (ไม่ใช้ใบงาน · ไม่ใช่รายงานผลิต) */
 export const isSensorCard = (c) => !!cardMeta(c?.type)?.sensor;
 /** การ์ดที่ไม่ได้นับใบงาน e-Workflow */
-export const isDataCard = (c) => isProdCard(c) || isSensorCard(c) || c?.type === 'custom';
+export const isDataCard = (c) => isProdCard(c) || isSensorCard(c) || c?.type === 'custom' || isDecoCard(c);
 export const cardMeta = (type) => DASH_CARDS.find(c => c.type === type) || null;
 /* 📋 17/12 หน้าแรกของแดชบอร์ด = รายการ — ไม่มี ?dash ⇒ ไม่เปิดอันแรกให้เอง (ผู้ใช้เลือกจากรายการ)
    autoFirst = แท็บค่าเซนเซอร์ (PM) ยังเปิดอันแรกเหมือนเดิม · ?dash ที่ไม่พบ/ไม่ได้แชร์ = null (ขึ้นข้อความไม่พบ) */
@@ -45,7 +52,6 @@ export function pickDash(rows = [], dashId = '', { autoFirst = false } = {}) {
   return autoFirst ? rows[0] || null : null;
 }
 export const DASH_FIELD_TYPES = ['select', 'yesno'];
-export const CARD_WIDTHS = [1, 2, 3];
 
 let seq = 0;
 /** การ์ดใหม่จากคลัง · `def` = key ใบงาน ('' = ทุกใบที่เห็น) */
@@ -53,11 +59,13 @@ export function newCard(type, { def = '', field = '' } = {}) {
   const m = cardMeta(type);
   if (!m) return null;
   seq += 1;
-  const base = { id: `c${Date.now().toString(36)}${seq}`, type, def: (m.prod || m.sensor || m.custom) ? '' : def, field: m.field ? field : '', w: m.w, title: '' };
+  const base = { id: `c${Date.now().toString(36)}${seq}`, type, def: (m.prod || m.sensor || m.custom || m.deco) ? '' : def, field: m.field ? field : '', w: m.w, title: '' };
   if (m.prod || m.custom) Object.assign(base, { sec: '', line: '', lines: [] });   // ขอบเขตไลน์ ('' / [] = ทุกไลน์ผลิต)
   if (type === 'dt_pareto') base.dtCat = 'all';
   if (type === 'custom') Object.assign(base, CUSTOM_DEFAULT);
   if (m.sensor) Object.assign(base, { kind: '', points: [], win: '8h', chart: 'line', warnHi: '', limHi: '', limLo: '', gMax: '' });   // points [] = ทุกจุดของชนิดนั้น
+  if (type === 'text') Object.assign(base, { text: '', size: 'm', align: 'left' });
+  if (type === 'image') Object.assign(base, { src: '', fit: 'contain', caption: '' });
   return base;
 }
 
@@ -78,7 +86,7 @@ export function cardError(card, defs = [], versionOf = () => null) {
   const m = cardMeta(card?.type);
   if (!m) return 'การ์ดชนิดนี้ไม่รู้จัก';
   if (card.type === 'custom') return customError(card);
-  if (m.prod) return null;
+  if (m.prod || m.deco) return null;
   if (m.sensor) return card.kind ? null : 'ยังไม่ได้เลือกชนิดข้อมูล (เช่น อุณหภูมิ / สั่น)';
   if (card.def && !defs.some(d => d.key === card.def)) return 'ไม่พบใบงานที่เลือก (อาจถูกลบ/เลิกใช้)';
   if (m.field) {

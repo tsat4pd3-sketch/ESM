@@ -12,6 +12,8 @@
  *      (ข้อมูลจริง GOR ขาดสัปดาห์ 10-16/08 แต่ 17/08 กลับมาตรงจังหวะ = ตกหล่น ไม่ใช่ pattern ต่าง)
  *   4. วันที่เป็น 'YYYY-MM-DD' local ล้วน — **ห้ามใช้ toISOString** (UTC เพี้ยนวันสำหรับไทย)
  */
+import { addDaysStr as addDays } from './workDate.js';
+export { addDays };
 
 const MS_DAY = 86400000;
 const other = t => (t === 'A' ? 'B' : 'A');
@@ -21,13 +23,7 @@ const toDate = s => {
   const [y, m, d] = String(s).split('-').map(Number);
   return new Date(y, m - 1, d, 12, 0, 0, 0);
 };
-const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-export function addDays(dateStr, n) {
-  const d = toDate(dateStr);
-  d.setDate(d.getDate() + n);
-  return fmt(d);
-}
 
 /** วันจันทร์ของสัปดาห์ที่วันนั้นอยู่ (สัปดาห์เริ่มวันจันทร์ ตรงกับหน้า /shift-organize) */
 export function mondayOf(dateStr) {

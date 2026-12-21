@@ -1,3 +1,4 @@
+import { urlToDataUrl } from '../lib/printHelpers.js';
 import { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import { MoreMark } from '../components/InfoMore';
 import { LPA_LAYERS } from '../utils/prodRoutine';
@@ -99,15 +100,6 @@ const daysInMonth = (mk) => { const [y, m] = mk.split('-').map(Number); return n
 const dateOf = (mk, day) => `${mk}-${pad2(day)}`;
 const dowOf = (dstr) => { const [y, m, d] = dstr.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
 const DOW_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
-
-async function urlToDataUrl(url) {
-  if (!url) return null;
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(blob); });
-  } catch { return null; }
-}
 
 
 /** ภาพรวมคำตอบ+สถานีของใบ LPA เป็นสตริง — เทียบว่า "แก้แล้วยังไม่บันทึก" ไหม (ร่างในเครื่อง) */
@@ -1118,7 +1110,6 @@ ${issuesHtml}
   return (
     <Page>
       <PageHeader title="Layer Process Audit (LPA)" icon="📋"
-        sub={`${tr("แผนตรวจ + บันทึกผล + รายงาน")} ${lpaFormNo} — Leader ${tr("ทุกวัน · Supervisor รายสัปดาห์ · Manager รายเดือน · GM รายไตรมาส")}`}
         tabs={[
           { key: 'audit', label: tr("ลงผล") },
           { key: 'report', label: tr("ตารางรายเดือน") },
@@ -1175,10 +1166,10 @@ ${issuesHtml}
             </div>
             {canManage && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button onClick={fillStationsFromWorkstations} style={btnTeal} title={tr('ดึงรายชื่อจุดงานทั้งหมดในไลน์นี้ (รวมไลน์ย่อย) มาเป็นสถานีตรวจตั้งต้น — LPA ตรวจกระบวนการที่จุดงาน ไม่ใช่ทุกเครื่องจักร')}>{tr('ดึงจุดงานในไลน์')}</button>
-                <button onClick={autoFillQuarter} style={btnAmber} title={tr('เติมตั้งแต่วันนี้เป็นต้นไป (วันที่ผ่านแล้วคงเดิม) — กระจายจุดงานให้ครบในวันที่เหลือของแต่ละเดือน (Leader ทุกวัน · SV ต้นสัปดาห์ · MGR รายเดือน · GM รายไตรมาส)')}>{tr('เติมแผนทั้งไตรมาส')}</button>
-                <BusyButton bare onClick={saveQuarter} busy={savingPlan} disabled={!!qPlanErr} title={qPlanErr ? tr('อ่านแผนเดิมไม่สำเร็จ — โหลดใหม่ก่อนบันทึก') : undefined} style={btnAccent}>{tr('บันทึกแผนไตรมาส')}</BusyButton>
-                <button onClick={printPlan} disabled={printing} style={btnBlue} title={`${tr("พิมพ์ใบแผนของเดือน")} ${monthLabel(selMonth)} (${tr("บันทึกก่อนพิมพ์")})`}>{tr('พิมพ์ (')}{monthLabel(selMonth)})</button>
+                <button type="button" onClick={fillStationsFromWorkstations} style={btnTeal} data-tip={tr('ดึงรายชื่อจุดงานทั้งหมดในไลน์นี้ (รวมไลน์ย่อย) มาเป็นสถานีตรวจตั้งต้น — LPA ตรวจกระบวนการที่จุดงาน ไม่ใช่ทุกเครื่องจักร')}>{tr('ดึงจุดงานในไลน์')}</button>
+                <button type="button" onClick={autoFillQuarter} style={btnAmber} data-tip={tr('เติมตั้งแต่วันนี้เป็นต้นไป (วันที่ผ่านแล้วคงเดิม) — กระจายจุดงานให้ครบในวันที่เหลือของแต่ละเดือน (Leader ทุกวัน · SV ต้นสัปดาห์ · MGR รายเดือน · GM รายไตรมาส)')}>{tr('เติมแผนทั้งไตรมาส')}</button>
+                <BusyButton bare onClick={saveQuarter} busy={savingPlan} disabled={!!qPlanErr} data-tip={qPlanErr ? tr('อ่านแผนเดิมไม่สำเร็จ — โหลดใหม่ก่อนบันทึก') : undefined} style={btnAccent}>{tr('บันทึกแผนไตรมาส')}</BusyButton>
+                <button type="button" onClick={printPlan} disabled={printing} style={btnBlue} data-tip={`${tr("พิมพ์ใบแผนของเดือน")} ${monthLabel(selMonth)} (${tr("บันทึกก่อนพิมพ์")})`}>{tr('พิมพ์ (')}{monthLabel(selMonth)})</button>
               </div>
             )}
             {!canManage && <button onClick={printPlan} disabled={printing} style={btnBlue}>{tr('พิมพ์ (')}{monthLabel(selMonth)})</button>}
@@ -1199,12 +1190,16 @@ ${issuesHtml}
                     : <button onClick={() => setSelMonth(mk)} style={{ ...btnGhost, padding: '2px 8px', fontSize: 11 }}>{tr('เลือกเดือนนี้')}</button>}
                 </div>
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', minWidth: 720 }}>
+                  <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ fontSize: 12 }}>
-                        <th style={{ width: 90 }}>{tr('วันที่')}</th>
-                        <th style={{ textAlign: 'left' }}>Station for audit</th>
-                        {LAYERS.map(l => <th key={l.key} style={{ width: 96, textAlign: 'center' }}>{tr(l.label)}<div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{tr(l.freq)}</div></th>)}
+                        <th style={{ ...thCore, width: 90, textAlign: 'center' }}>{tr('วันที่')}</th>
+                        <th style={{ ...thCore, textAlign: 'left' }}>Station for audit</th>
+                        {LAYERS.map((l, idx) => (
+                          <th key={l.key} style={{ ...(idx === LAYERS.length - 1 ? thCoreLast : thCore), width: 96, textAlign: 'center' }}>
+                            {tr(l.label)}<div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{tr(l.freq)}</div>
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
@@ -1213,25 +1208,25 @@ ${issuesHtml}
                         const holiday = isHoliday(dstr);
                         const pd = qData[mk]?.days?.[d] || {};
                         return (
-                          <tr key={d} style={holiday ? { background: 'rgba(46,125,50,0.16)' } : undefined}>
-                            <td style={{ whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, color: holiday ? '#4caf50' : 'var(--text)' }}>
+                          <tr key={d} style={holiday ? { background: 'var(--green-dim)' } : undefined}>
+                            <td style={{ ...tdCore, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, textAlign: 'center', fontVariantNumeric: 'tabular-nums', color: holiday ? 'var(--green)' : 'var(--text)' }}>
                               {d} <span style={{ fontSize: 11, color: 'var(--muted)' }}>({DOW_TH[dowOf(dstr)]})</span>
                             </td>
-                            <td>
-                              {holiday ? <span style={{ fontSize: 11, color: '#4caf50' }}>{tr('วันหยุด')}</span> : (
+                            <td style={tdCore}>
+                              {holiday ? <span style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700 }}>{tr('วันหยุด')}</span> : (
                                 <SelectOrFree value={pd.station || ''} onChange={v => setQDay(mk, d, { station: v })} disabled={!canManage} placeholder={tr('— เลือกสถานี —')} compact
                                   options={[...(qHeader.stations || '').split(/[\n,]+/), ...wsNames]} style={{ width: 'min(100%, 320px)' }} />
                               )}
                             </td>
-                            {LAYERS.map(l => {
+                            {LAYERS.map((l, idx) => {
                               const s = qStatus(mk, d, l.key, l.planKey);
                               return (
-                                <td key={l.key} style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                <td key={l.key} style={{ ...(idx === LAYERS.length - 1 ? tdCoreLast : tdCore), textAlign: 'center', whiteSpace: 'nowrap' }}>
                                   {!holiday && (
                                     <label style={{ cursor: canManage ? 'pointer' : 'default', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                                       <input type="checkbox" checked={!!pd[l.planKey]} disabled={!canManage}
                                         onChange={e => setQDay(mk, d, { [l.planKey]: e.target.checked })} style={{ width: 'auto' }} />
-                                      {s && <span title={s.title} style={{ fontSize: 15, color: s.color, fontWeight: 700 }}>{s.sym}</span>}
+                                      {s && <span data-tip={s.title} style={{ fontSize: 15, color: s.color, fontWeight: 700 }}>{s.sym}</span>}
                                     </label>
                                   )}
                                 </td>
@@ -1346,7 +1341,7 @@ ${issuesHtml}
                   const a = draft?.answers[q.id];
                   return (
                     <div key={q.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 0', borderBottom: '1px dashed var(--border)', flexWrap: 'wrap' }}>
-                      <div style={{ flex: '1 1 380px', fontSize: 13, color: cat.key === 'special' ? '#f87171' : 'var(--text)' }}>
+                      <div style={{ flex: '1 1 380px', fontSize: 13, color: cat.key === 'special' ? 'var(--red)' : 'var(--text)' }}>
                         <b>{q.seq}.</b> {q.question}
                         {q.category === 'special' && (q.issue_start || q.issue_end) && (
                           <span style={{ fontSize: 11, color: 'var(--muted)' }}> {tr('(เฝ้าระวัง')} {thDate(q.issue_start)} - {thDate(q.issue_end)})</span>
@@ -1354,14 +1349,14 @@ ${issuesHtml}
                       </div>
                       <div style={{ display: 'flex', gap: 5, ...(isMobile ? { flex: '1 1 100%' } : null) }}>
                         {ANSWERS.map(an => (
-                          <button key={an.key} disabled={!canRecord} onClick={() => setAnswer(q.id, an.key)}
+                          <button type="button" key={an.key} disabled={!canRecord} onClick={() => setAnswer(q.id, an.key)}
                             style={{
                               ...(isMobile ? { flex: 1, minHeight: 44 } : null),
                               minWidth: 40, padding: '6px 8px', borderRadius: 'var(--r-md)', fontWeight: 800, fontSize: 13, cursor: canRecord ? 'pointer' : 'default',
                               border: '1.5px solid ' + (a?.answer === an.key ? an.color : 'var(--border2)'),
                               background: a?.answer === an.key ? an.color : 'var(--bg3)',
-                              color: a?.answer === an.key ? '#fff' : 'var(--text2)',
-                            }} title={tr(an.desc)}>{tr(an.label)}</button>
+                              color: a?.answer === an.key ? 'var(--accent-ink)' : 'var(--text2)',
+                            }} data-tip={tr(an.desc)}>{tr(an.label)}</button>
                         ))}
                       </div>
                       {['N', 'T'].includes(a?.answer) && (
@@ -1397,7 +1392,7 @@ ${issuesHtml}
                     </div>
                     <span style={{
                       minWidth: 40, textAlign: 'center', padding: '6px 8px', borderRadius: 'var(--r-md)', fontWeight: 800, fontSize: 13,
-                      border: '1.5px solid ' + (m?.color || 'var(--border2)'), background: m?.color || 'var(--bg3)', color: m ? '#fff' : 'var(--text2)',
+                      border: '1.5px solid ' + (m?.color || 'var(--border2)'), background: m?.color || 'var(--bg3)', color: m ? 'var(--accent-ink)' : 'var(--text2)',
                     }}>{tr(m?.label) || a.answer || '-'}</span>
                   </div>
                 );
@@ -1430,11 +1425,11 @@ ${issuesHtml}
         const svAud = [1, 2, 3, 4].map(w => monthAudits.find(a => a.layer === 'supervisor' && weekOfDay(Number(a.audit_date.slice(8, 10))) === w));
         const mgrAud = monthAudits.find(a => a.layer === 'manager');
         const gmAud = monthAudits.find(a => a.layer === 'gm');
-        const cellStyle = { border: '1px solid var(--border)', textAlign: 'center', fontSize: 11, minWidth: 24, padding: '2px 1px' };
+        const cellStyle = { border: '1px solid var(--core-grid)', textAlign: 'center', fontSize: 11, minWidth: 24, padding: '3px 2px', fontVariantNumeric: 'tabular-nums' };
         const ansTd = (audit, qid, extra = {}, key) => {
           const a = answerOf(audit, qid);
           const m = a?.answer ? ansMeta(a.answer) : null;
-          return <td key={key} style={{ ...cellStyle, color: m?.color || 'var(--muted)', fontWeight: a?.answer && a.answer !== 'Y' ? 800 : 500, ...extra }} title={a?.note || ''}>{a?.answer === 'NA' ? 'N/A' : a?.answer || ''}</td>;
+          return <td key={key} style={{ ...cellStyle, color: m?.color || 'var(--muted)', fontWeight: a?.answer && a.answer !== 'Y' ? 800 : 500, ...extra }} data-tip={a?.note || undefined}>{a?.answer === 'NA' ? 'N/A' : a?.answer || ''}</td>;
         };
         /* 🔴 ช่องว่างในตารางนี้เคยปน 4 ความหมาย — แยกให้ชัดตาม `utils/dailyCheckDay.js` (13/10)
            · ชั้นที่ตรวจ "ทุกวัน" คือ leader ⇒ สถานะรายวันตัดสินจากใบของ leader
@@ -1514,19 +1509,19 @@ ${issuesHtml}
                     </span>
                   );
                 })}
-                · <span style={{ display: 'inline-block', width: 11, height: 11, background: 'rgba(46,125,50,0.25)', border: '1px solid var(--border)', verticalAlign: -1 }} /> {tr("วันหยุดโรงงาน")}
+                · <span style={{ display: 'inline-block', width: 11, height: 11, background: 'var(--green-dim)', border: '1px solid var(--green-line)', verticalAlign: -1 }} /> {tr("วันหยุดโรงงาน")}
               </span>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ borderCollapse: 'collapse', minWidth: 1100 }}>
+            <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+              <table style={{ borderCollapse: 'collapse', minWidth: 1100, width: '100%' }}>
                 <thead>
-                  <tr style={{ fontSize: 11 }}>
-                    <th style={{ ...cellStyle, minWidth: 40 }}>{tr('ข้อ')}</th>
-                    <th style={{ ...cellStyle, minWidth: 260, textAlign: 'left', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 2 }}>Audit Checklist / Question</th>
-                    {daysArr.map(d => <th key={d} style={{ ...cellStyle, background: isHoliday(dateOf(selMonth, d)) ? 'rgba(46,125,50,0.25)' : undefined }}>{tr(d)}</th>)}
-                    {[1, 2, 3, 4].map(w => <th key={w} style={{ ...cellStyle, background: 'var(--green-dim)' }}>W{w}</th>)}
-                    <th style={{ ...cellStyle, background: 'rgba(148,163,184,0.15)' }}>M</th>
-                    <th style={{ ...cellStyle, background: 'var(--amber-dim)' }}>Q</th>
+                  <tr style={{ fontSize: 11, background: 'var(--core-head)' }}>
+                    <th style={{ ...cellStyle, minWidth: 40, background: 'var(--core-head)', color: 'var(--text)' }}>{tr('ข้อ')}</th>
+                    <th style={{ ...cellStyle, minWidth: 260, textAlign: 'left', position: 'sticky', left: 0, background: 'var(--core-head)', color: 'var(--text)', zIndex: 2 }}>Audit Checklist / Question</th>
+                    {daysArr.map(d => <th key={d} style={{ ...cellStyle, color: 'var(--text)', background: isHoliday(dateOf(selMonth, d)) ? 'var(--green-dim)' : 'var(--core-head)' }}>{tr(d)}</th>)}
+                    {[1, 2, 3, 4].map(w => <th key={w} style={{ ...cellStyle, background: 'var(--green-dim)', color: 'var(--text)' }}>W{w}</th>)}
+                    <th style={{ ...cellStyle, background: 'var(--bg3)', color: 'var(--text)' }}>M</th>
+                    <th style={{ ...cellStyle, background: 'var(--amber-dim)', color: 'var(--text)' }}>Q</th>
                   </tr>
                   {/* 🔴 แถว "สถานะวัน" — ตอบให้ได้ว่าช่องว่างข้างล่างแปลว่าอะไร
                       (ขาด = ต้องตรวจแต่ไม่ได้ตรวจ · NP = ไม่ได้เปิดกะ/ไม่ได้ผลิต · ? = ไม่รู้ว่าผลิตไหม
@@ -1535,15 +1530,15 @@ ${issuesHtml}
                       กันอ่านสลับ 3 ชั้น: คำย่อไม่ซ้ำคำตอบ + ใส่กรอบ chip (คำตอบไม่มีกรอบ)
                       + ทา `tint` ทั้งคอลัมน์ (คำตอบไม่เคยทาทั้งคอลัมน์) */}
                   <tr style={{ fontSize: 11 }}>
-                    <th style={{ ...cellStyle, minWidth: 40 }} />
-                    <th style={{ ...cellStyle, textAlign: 'left', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 2, fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>
+                    <th style={{ ...cellStyle, minWidth: 40, background: 'var(--core-head)' }} />
+                    <th style={{ ...cellStyle, textAlign: 'left', position: 'sticky', left: 0, background: 'var(--core-head)', zIndex: 2, fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>
                       {tr('สถานะวัน')}
                     </th>
                     {daysArr.map((d, i) => {
                       const st = dayStates[i];
                       const meta = CHECK_DAY_META[st];
                       return (
-                        <th key={d} title={tr(meta.label)}
+                        <th key={d} data-tip={tr(meta.label)}
                           style={{ ...cellStyle, fontSize: 11, fontWeight: 700, color: meta.color,
                             padding: '3px 1px', background: meta.tint || undefined }}>
                           {tr(meta.mark) && (
@@ -1566,12 +1561,12 @@ ${issuesHtml}
                       ...catQs.map(q => (
                         <tr key={q.id}>
                           <td style={cellStyle}>{q.seq}</td>
-                          <td style={{ ...cellStyle, textAlign: 'left', fontSize: 12, color: cat.key === 'special' ? '#f87171' : 'var(--text2)', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }}>{q.question}</td>
+                          <td style={{ ...cellStyle, textAlign: 'left', fontSize: 12, color: cat.key === 'special' ? 'var(--red)' : 'var(--text2)', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }}>{q.question}</td>
                           {daysArr.map((d, di) => isHoliday(dateOf(selMonth, d))
-                            ? <td key={d} style={{ ...cellStyle, background: 'rgba(46,125,50,0.25)' }}></td>
+                            ? <td key={d} style={{ ...cellStyle, background: 'var(--green-dim)' }}></td>
                             : ansTd(leaderAud[d], q.id, { background: CHECK_DAY_META[dayStates[di]].tint || undefined }, d))}
                           {svAud.map((a, i) => ansTd(a, q.id, { background: 'var(--green-dim)' }, 'w' + i))}
-                          {ansTd(mgrAud, q.id, { background: 'rgba(148,163,184,0.1)' })}
+                          {ansTd(mgrAud, q.id, { background: 'var(--bg3)' })}
                           {ansTd(gmAud, q.id, { background: 'var(--amber-dim)' })}
                         </tr>
                       )),
@@ -1654,7 +1649,7 @@ ${issuesHtml}
                   const lineOwn = qScope && !isCommon; // ข้อเฉพาะไลน์ที่กำลังดู
                   return (
                     <div key={q.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px dashed var(--border)', opacity: (q.is_active && !hiddenHere) ? 1 : 0.45 }}>
-                      <div style={{ flex: 1, fontSize: 13, color: cat.key === 'special' ? '#f87171' : 'var(--text2)' }}>
+                      <div style={{ flex: 1, fontSize: 13, color: cat.key === 'special' ? 'var(--red)' : 'var(--text2)' }}>
                         <b>{q.seq}.</b> {q.question}
                         {/* ป้ายขอบเขตต้องขึ้น**ทั้ง 2 มุมมอง** — เดิมมุมมอง "ทุกไลน์" ไม่มีป้ายเลย
                             คนกดจึงไม่รู้ว่าแถวที่กำลังลบเป็นของส่วนรวม (เคส 12/10) */}
@@ -1668,8 +1663,8 @@ ${issuesHtml}
                       {qScope && isCommon ? (
                         // ข้อ common ในมุมมองรายไลน์ → ซ่อน/แสดงเฉพาะไลน์นี้ (แก้เนื้อหาไปทำที่ "ทุกไลน์")
                         /* ป้ายปุ่มต้องบอก "ผลที่จะเกิด" ไม่ใช่ศัพท์ซ่อน/แสดง — คนอ่านแล้วนึกว่าซ่อนจากทุกคน */
-                        <button className="tbtn" onClick={() => toggleHideForLine(q, qScope)}
-                          title={hiddenHere ? `${tr("เอาข้อนี้กลับมาใช้ที่ไลน์")} ${qScope}` : `${tr("เลิกใช้ข้อนี้เฉพาะไลน์")} ${qScope} (${tr("ไลน์อื่นและทะเบียนกลางไม่กระทบ")})`}
+                        <button type="button" className="tbtn" onClick={() => toggleHideForLine(q, qScope)}
+                          data-tip={hiddenHere ? `${tr("เอาข้อนี้กลับมาใช้ที่ไลน์")} ${qScope}` : `${tr("เลิกใช้ข้อนี้เฉพาะไลน์")} ${qScope} (${tr("ไลน์อื่นและทะเบียนกลางไม่กระทบ")})`}
                           style={{ ...btnGray, color: hiddenHere ? 'var(--accent)' : 'var(--red)', padding: '4px 10px', fontSize: 12, whiteSpace: 'nowrap' }}>
                           {hiddenHere ? tr('ใช้ที่ไลน์นี้') : tr('ไม่ใช้ที่ไลน์นี้')}
                         </button>
@@ -1693,7 +1688,7 @@ ${issuesHtml}
       {/* modal แก้คำถาม (มีฟอร์ม — ไม่ปิดจาก backdrop) */}
       {qEditing && (
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 640px)' }}>
+          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 35rem)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
               <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{qEditing.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่ม")}</>}{tr('คำถาม')}</div>
               <button onClick={() => setQEditing(null)} style={{ background: 'none', border: 'none', fontSize: 20, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
@@ -1738,5 +1733,13 @@ const btnGray = { padding: '7px 14px', borderRadius: 8, border: '1px solid var(-
 const btnAccent = { padding: '7px 18px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer', fontSize: 13 };
 const btnAmber = { padding: '7px 14px', borderRadius: 8, border: '1px solid var(--amber-line)', background: 'var(--amber-dim)', color: 'var(--amber)', fontWeight: 700, cursor: 'pointer', fontSize: 13 };
 const btnBlue = { padding: '7px 14px', borderRadius: 8, border: '1px solid var(--blue-line)', background: 'var(--blue-dim)', color: 'var(--blue)', fontWeight: 700, cursor: 'pointer', fontSize: 13 };
-const btnTeal = { padding: '7px 14px', borderRadius: 8, border: '1px solid rgba(45,212,191,0.4)', background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', fontWeight: 700, cursor: 'pointer', fontSize: 13 };
+const btnTeal = { padding: '7px 14px', borderRadius: 8, border: '1px solid var(--green-line)', background: 'var(--green-dim)', color: 'var(--green)', fontWeight: 700, cursor: 'pointer', fontSize: 13 };
 const btnGhost = { padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, cursor: 'pointer', fontSize: 12 };
+const thCore = {
+  position: 'sticky', top: 0, zIndex: 2, background: 'var(--core-head)', color: 'var(--text)',
+  fontSize: 12, fontWeight: 700, padding: '8px 10px', whiteSpace: 'nowrap',
+  boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)',
+};
+const thCoreLast = { ...thCore, boxShadow: 'inset 0 -1px 0 var(--core-head-line)' };
+const tdCore = { padding: '6px 10px', borderBottom: '1px solid var(--border)', boxShadow: 'inset -1px 0 0 var(--core-grid)' };
+const tdCoreLast = { padding: '6px 10px', borderBottom: '1px solid var(--border)' };

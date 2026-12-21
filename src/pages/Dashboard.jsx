@@ -1,3 +1,4 @@
+import { plannerChipsOf } from '../utils/plannerChips';
 import { useState, useEffect, useCallback, useMemo, useRef, useContext, Fragment } from 'react';
 import { CHECKIN_UNIT_COLS, logLineIdOf } from '../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { MoreMark } from '../components/InfoMore';
@@ -141,7 +142,7 @@ function ThumbMap({ imageUrl, alt, markers }) {
                   <div style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', marginTop: 1, background: 'var(--red-line)', borderRadius: 'var(--r-xs)', padding: '0px 5px', fontSize: 11, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', maxWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(m.label)}</div>
                 </div>
               ) : (
-                <div style={{ position: 'relative' }} title={tr(m.personAlarm?.label) || m.names}>
+                <div style={{ position: 'relative' }} data-tip={tr(m.personAlarm?.label) || m.names}>
                   <div
                     className={m.personAlarm ? (m.personAlarm.kind === 'red' ? 'person-alarm-red' : 'person-alarm-amber') : undefined}
                     style={{
@@ -1087,7 +1088,7 @@ export default function Dashboard({ view = 'timeline' }) {
             </div>
             {/* รายชื่อไลน์ = ข้อเท็จจริง ต้องอยู่บนจอ · ทางแก้พับไป tooltip ได้เพราะมีปุ่ม "ไปตั้งตารางกะ" ยืนอยู่ข้างๆ แล้ว · user 18/11 */}
             <div className="tv-hide" style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, lineHeight: 1.6 }}
-              title={tr('ตั้งตารางกะแล้วตัวเลขจะขึ้นเอง')}>
+              data-tip={tr('ตั้งตารางกะแล้วตัวเลขจะขึ้นเอง')}>
               {tr("ไลน์ที่ยังไม่มีตารางกะของวันที่เลือก")}: <b style={{ color: 'var(--text)' }}>{noShiftLineNames.join(' · ') || '—'}</b>
               {' '}<MoreMark text={tr('ตั้งตารางกะแล้วตัวเลขจะขึ้นเอง')} />
             </div>
@@ -1111,7 +1112,7 @@ export default function Dashboard({ view = 'timeline' }) {
         return (
           <div data-tv-item style={{ marginBottom: 12, fontSize: T(14, 22), lineHeight: 1.5, color: 'var(--text2)' }}>
             {sl.text.split(' — ').map((seg, k, arr) => (
-              <span key={k} style={k === arr.length - 1 && sl.focus ? { color: statusColor(sl.tone), fontWeight: 700 } : undefined}>
+              <span key={k} style={k === arr.length - 1 && sl.focus ? { color: toneVar(sl.tone), fontWeight: 700 } : undefined}>
                 {k > 0 ? ' — ' : ''}{seg}
               </span>
             ))}
@@ -1119,7 +1120,7 @@ export default function Dashboard({ view = 'timeline' }) {
         );
       })()}
       {/* ── KPI Row ─────────────────────────────────────── */}
-      <div data-tv-item style={{ display: 'grid', gridTemplateColumns: isWide ? 'repeat(6, 1fr)' : 'repeat(auto-fit, minmax(175px, 1fr))', gap: isMobile ? 10 : 16, marginBottom: 24 }}>
+      <div data-tv-item style={{ display: 'grid', gridTemplateColumns: isWide ? 'repeat(6, 1fr)' : 'repeat(auto-fit, minmax(min(100%, 152px), 1fr))', gap: isMobile ? 10 : 16, marginBottom: 24 }}>
         {[
           /* 🚦 สีบนการ์ด = **สถานะเทียบเป้าเท่านั้น** (`utils/statusTone.js`) — 23/09 จาก brief De-AI UI
              เดิมแถวนี้ปนกัน 3 แบบในบรรทัดเดียวกัน: น้ำเงิน = สีประจำใบ · ส้ม = สีประจำใบ ·
@@ -1184,7 +1185,7 @@ export default function Dashboard({ view = 'timeline' }) {
               background: 'var(--card-surf)', border: '1px solid var(--border2)',
               borderRadius: 'var(--r-lg)', padding: isMobile ? '13px 14px' : isWide ? '20px 24px' : '16px 18px',
               boxShadow: 'var(--shadow-sm)',
-              borderTop: `3px solid ${statusColor(kpi.tone)}`,
+              borderTop: `3px solid ${toneVar(kpi.tone)}`,
               display: 'flex', flexDirection: 'column', gap: 4, justifyContent: 'space-between',
               height: '100%', boxSizing: 'border-box',
               minHeight: isMobile ? 112 : isWide ? 152 : 132,
@@ -1198,7 +1199,7 @@ export default function Dashboard({ view = 'timeline' }) {
                 <span style={{ minWidth: 0 }}>{tr(kpi.label)}</span>
               </div>
               <div style={{
-                fontSize: numSize, fontWeight: 800, fontFamily: 'var(--font-display)',
+                fontSize: numSize, fontWeight: 800, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums',
                 color: toneInk(kpi.tone), lineHeight: 1.05, marginTop: 2,
               }}>
                 {loading || kpi.value == null ? '—' : kpi.value}
@@ -1298,7 +1299,7 @@ export default function Dashboard({ view = 'timeline' }) {
                 /* สี = อัตรามาทำงานเทียบเกณฑ์เดียวกับการ์ดบนสุด เท่านั้น · 4M มีป้ายของมันเอง (มุมขวาบน) ห้ามปนสี
                    ไม่มีกำลังคนมาตรฐาน / ยังไม่มีใครเช็คชื่อ = เทา (ตัดสินไม่ได้ — ห้ามขึ้น 0% เหมือนไม่มีใครมา) */
                 const judgeable = line.lineTotal > 0 && line.lineChecked > 0;
-                const color   = statusColor(judgeable ? attendTone(line.rate) : 'none');
+                const color   = toneVar(judgeable ? attendTone(line.rate) : 'none');
                 const over    = line.linePresent - line.lineTotal;
                 const attendText = line.lineTotal === 0 ? tr("ไม่ได้ตั้งกำลังคนมาตรฐาน")
                   : line.lineChecked === 0 ? tr("ยังไม่มีใครเช็คชื่อ")
@@ -1338,7 +1339,7 @@ export default function Dashboard({ view = 'timeline' }) {
                           <div style={{ width: 8, height: 8, borderRadius: '50%', background: color, boxShadow: `0 0 6px ${color}` }} />
                           {line.lineAlerts > 0 && (
                             <div onClick={() => setAndonLine({ title: line.name, names: cardNames })}
-                              title={tr('คลิกดูรายละเอียด 4M ที่แจ้งเตือน')}
+                              data-tip={tr('คลิกดูรายละเอียด 4M ที่แจ้งเตือน')}
                               style={{
                                 fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                                 background: cardFMPending ? 'var(--red-dim)' : 'var(--amber-dim)',
@@ -1350,7 +1351,7 @@ export default function Dashboard({ view = 'timeline' }) {
                           )}
                           {cardDT.length > 0 && (
                             <div className="dt-alarm-blink" onClick={() => setAndonLine({ title: line.name, names: cardNames })}
-                              title={tr('คลิกดูรายละเอียดเครื่องจักรที่ Downtime')}
+                              data-tip={tr('คลิกดูรายละเอียดเครื่องจักรที่ Downtime')}
                               style={{ fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 'var(--r-md)', color: '#fff', border: '1px solid var(--red)', cursor: 'pointer' }}>
                               DT {cardDT.length}
                             </div>
@@ -1424,7 +1425,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                   <div style={{ width: 7, height: 7, borderRadius: '50%', background: cColor, boxShadow: `0 0 6px ${cColor}` }} />
                                   {cs.lineAlerts > 0 && (
                                     <div onClick={() => setAndonLine({ title: cs.name, names: [cs.name] })}
-                                      title={tr('คลิกดูรายละเอียด 4M ที่แจ้งเตือน')}
+                                      data-tip={tr('คลิกดูรายละเอียด 4M ที่แจ้งเตือน')}
                                       style={{
                                         fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 'var(--r-md)', cursor: 'pointer',
                                         background: csFMPending ? 'var(--red-dim)' : 'var(--amber-dim)',
@@ -1436,7 +1437,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                   )}
                                   {csDT.length > 0 && (
                                     <div className="dt-alarm-blink" onClick={() => setAndonLine({ title: cs.name, names: [cs.name] })}
-                                      title={tr('คลิกดูรายละเอียดเครื่องจักรที่ Downtime')}
+                                      data-tip={tr('คลิกดูรายละเอียดเครื่องจักรที่ Downtime')}
                                       style={{ fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 'var(--r-md)', color: '#fff', border: '1px solid var(--red)', cursor: 'pointer' }}>
                                       DT {csDT.length}
                                     </div>
@@ -1576,17 +1577,17 @@ export default function Dashboard({ view = 'timeline' }) {
               {/* 🖼️ 24/11 · user "บางไลน์มีกรอบขาวบางไลน์ไม่มี" — กรอบเส้นประไม่เคยมีคำอธิบายในแถบนี้
                   ⇒ คนอ่านว่าเป็น "แผนจากทีมวางแผน" ทั้งที่เป็นคิวที่ระบบไล่ให้เอง */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-                title={tr('กรอบเส้นประ = คิวตามอุดมคติที่ระบบไล่ให้จากใบที่เปิดไว้แล้ว — ไม่ใช่แผนของทีมวางแผน')}>
+                data-tip={tr('กรอบเส้นประ = คิวตามอุดมคติที่ระบบไล่ให้จากใบที่เปิดไว้แล้ว — ไม่ใช่แผนของทีมวางแผน')}>
                 <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '2px dashed var(--text)', flexShrink: 0 }} />
                 <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('หลุดกรอบคิว')}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-                title={tr('ใบนี้อยู่ในกรอบคิวที่ระบบไล่ให้ — กรอบทับแท่งพอดี')}>
+                data-tip={tr('ใบนี้อยู่ในกรอบคิวที่ระบบไล่ให้ — กรอบทับแท่งพอดี')}>
                 <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '1px dashed var(--muted)', opacity: 0.35, flexShrink: 0 }} />
                 <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('อยู่ในกรอบคิว')}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-                title={tr('ยังไม่รู้ cycle time ⇒ คำนวณกรอบคิวให้ไม่ได้ — ไม่ใช่ "อยู่ในกรอบ"')}>
+                data-tip={tr('ยังไม่รู้ cycle time ⇒ คำนวณกรอบคิวให้ไม่ได้ — ไม่ใช่ "อยู่ในกรอบ"')}>
                 <span style={{ width: T(16, 24), height: T(16, 24), borderLeft: '2px dotted var(--muted)', opacity: 0.8, flexShrink: 0 }} />
                 <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('คำนวณกรอบคิวไม่ได้')}</span>
               </div>
@@ -1702,7 +1703,7 @@ export default function Dashboard({ view = 'timeline' }) {
                         if (!(unknown > 0) || !(cap > 0)) return null;
                         const shaky = parts.some(p => p.state !== 'ok');
                         return (
-                          <span title={`${tr("เวลาที่เดินได้แต่ยังไม่มีคำอธิบาย — หักงานที่ทำได้และ downtime ที่บันทึกแล้วออกหมดแล้ว")}${shaky ? tr(' · บางกะข้อมูลยังไม่ครบ ดูรายละเอียดที่การ์ดกะด้านล่าง') : ''}`}
+                          <span data-tip={`${tr("เวลาที่เดินได้แต่ยังไม่มีคำอธิบาย — หักงานที่ทำได้และ downtime ที่บันทึกแล้วออกหมดแล้ว")}${shaky ? tr(' · บางกะข้อมูลยังไม่ครบ ดูรายละเอียดที่การ์ดกะด้านล่าง') : ''}`}
                             style={{ fontSize: T(12, 18), padding: '2px 8px', borderRadius: 'var(--r-pill)', fontWeight: 700, background: 'var(--bg3)', color: 'var(--text2)' }}>
                             ⬜ {tr("ไม่รู้")} {unknown} {tr('น. (')}{Math.round((unknown / cap) * 100)}%){shaky ? ' ⚠️' : ''}
                           </span>
@@ -1854,7 +1855,7 @@ export default function Dashboard({ view = 'timeline' }) {
                               if (widthPct <= 0) return null;
                               const brkName = breakBandName(band);
                               return (
-                                <div key={`brk-${pi}`} title={`${breakBandTitle(band, rowLine)} — ${tr("ไลน์ไม่รองรับ")} KANBAN`}
+                                <div key={`brk-${pi}`} data-tip={`${breakBandTitle(band, rowLine)} — ${tr("ไลน์ไม่รองรับ")} KANBAN`}
                                   style={{
                                     position: 'absolute', top: 0, bottom: 0,
                                     left: `${leftPct}%`, width: `${widthPct}%`,
@@ -1928,7 +1929,7 @@ export default function Dashboard({ view = 'timeline' }) {
                             : '';
                           return (
                             <Fragment key={o.prod_no || oi}>
-                            <div title={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")}${isLateDone ? ` ✓${tr("เสร็จ (ช้ากว่ากำหนด")}${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}${tr("นาที")})` : isDelayed ? ` ⚠️${tr("ช้า")}${Math.round((nowMs-realEndMs)/60000)}${tr("นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย")}` : o.isDone ? tr(' ✓เสร็จ') : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
+                            <div data-tip={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")}${isLateDone ? ` ✓${tr("เสร็จ (ช้ากว่ากำหนด")}${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}${tr("นาที")})` : isDelayed ? ` ⚠️${tr("ช้า")}${Math.round((nowMs-realEndMs)/60000)}${tr("นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย")}` : o.isDone ? tr(' ✓เสร็จ') : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
                               style={{
                                 position: 'absolute', top: 4, bottom: 4,
                                 left: `${leftPct}%`, width: `${widthPct}%`, minWidth: 2,
@@ -1970,7 +1971,7 @@ export default function Dashboard({ view = 'timeline' }) {
                               startMs={startMs} realEndMs={realEndMs} occupiedEndMs={occupiedEndMs} fmtMs={fmtMs} />
                             {/* หางเงาแดง — ยังไม่ปิดงานแม้เลยกำหนดแล้ว ครองไลน์อยู่จนถึงตอนนี้ ดันใบถัดไปไปต่อท้าย */}
                             {tailWidthPct > 0 && (
-                              <div title={tr('ยังไม่ปิดงาน — ดีเลย์ยังดำเนินอยู่')}
+                              <div data-tip={tr('ยังไม่ปิดงาน — ดีเลย์ยังดำเนินอยู่')}
                                 style={{
                                   position: 'absolute', top: 4, bottom: 4,
                                   left: `${tailLeftPct}%`, width: `${tailWidthPct}%`,
@@ -1994,134 +1995,16 @@ export default function Dashboard({ view = 'timeline' }) {
                     // กะเช้า: OT ต่อท้ายกะ — เลิกปกติ 17:30, OT ได้ถึง 20:00
                     // กะดึก: OT อยู่หัวกะ — เข้าปกติ 22:30–08:00 แต่ถ้าเปิด OT จะเข้า 20:00 แทน
                     //   คำถามที่ต้องตอบก่อนกะดึกเริ่ม: งานที่เห็นทั้งหมด เข้า 22:30 ทันก่อน 08:00 มั้ย ถ้าไม่ทันต้องเรียกเข้า 20:00
-                    const plannerChips = (() => {
-                      const DAY_REG_END   = gridStartMs + 9.5  * 3600000;  // 17:30
-                      const DAY_OT_END    = gridStartMs + 12   * 3600000;  // 20:00
-                      const NIGHT_OT_IN   = gridStartMs + 12   * 3600000;  // 20:00 (เข้าแบบเปิด OT)
-                      const NIGHT_REG_IN  = gridStartMs + 14.5 * 3600000;  // 22:30 (เข้าปกติ)
-                      const FRAME_END     = gridEndMs;                     // 08:00
-                      // จำลองเวลาเสร็จ: เริ่มจาก startMs ใส่เนื้องาน workMs แล้วยืดคร่อมช่วงพักที่ทับ
-                      /* 🔴 ยืดคร่อมเวลาพัก = `stretchOverBreaks()` (utils/heijunkaQueue.js) เท่านั้น
-                         คอมเมนต์ของมันเขียนไว้เองว่า "ต้องเป็นฟังก์ชันเดียว · ก๊อป 2 ที่แล้วดริฟท์แน่"
-                         แต่ 13/11 เจอ **ก๊อปซ้ำ 3 ชุด**ในหน้า (MG 1 · DB 2) — ยุบแล้ว ห้าม inline กลับมา */
-                      const finishFrom = (startMs, workMs) =>
-                        stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(lineName));
-                      const chips = [];
-                      ['day', 'night'].forEach(shift => {
-                        let remainCards = 0, remainQty = 0, projEndMs = null, noCt = 0, workMs = 0, started = false;
-                        productRows.forEach(row => {
-                          positionedForCards(row.cards).forEach(item => {
-                            if (item.o.shift !== shift) return;
-                            if (item.o.isDone || (item.o.qty_actual || 0) > 0) started = true;
-                            if (item.o.isDone || item.o.isCarry) return;
-                            remainCards++;
-                            const rq = Math.max(0, (item.o.qty || 0) - (item.o.qty_actual || 0));
-                            remainQty += rq;
-                            const ct = ctByMatNo[item.o.mat_no] || 0;
-                            if (ct > 0) workMs += rq * ct * 1000; else noCt++;
-                            const end = Math.max(item.endMs, item.occupiedEndMs);
-                            projEndMs = projEndMs == null ? end : Math.max(projEndMs, end);
-                          });
-                        });
-                        // 📡 EDI fallback: กะดึกยังไม่เปิดใบผลิตเลย — ใช้รอบส่งลูกค้าของพรุ่งนี้ตอบว่าต้องเรียกเข้า 20:00 มั้ย
-                        if (shift === 'night' && !remainCards && !isHistorical && !isFutureDay && nowMs < gridStartMs + 14.5 * 3600000) {
-                          const ediForLine = ediOrders.filter(o => {
-                            const ln = lineByMat[o.mat_no];
-                            return ln && (childParentMap[ln] || ln) === lineName && o.due_date > boardDate;
-                          });
-                          // หัก stock FG พร้อมส่งใน warehouse ออกก่อน — ต้องผลิตคืนนี้เฉพาะส่วนที่ขาดจริง
-                          const demandByMat = {};
-                          ediForLine.forEach(o => { demandByMat[o.mat_no] = (demandByMat[o.mat_no] || 0) + Number(o.qty); });
-                          let ediQty = 0, w = 0, noCtQty = 0, stockUsed = 0;
-                          Object.entries(demandByMat).forEach(([mat, q]) => {
-                            const used = Math.min(fgStockByMat[mat] || 0, q);
-                            stockUsed += used;
-                            const net = q - used;
-                            if (net <= 0) return;
-                            ediQty += net;
-                            const ct = ctByMatNo[mat] || 0;
-                            if (ct > 0) w += net * ct * 1000; else noCtQty += net;
-                          });
-                          const grossQty = Object.values(demandByMat).reduce((a, q) => a + q, 0);
-                          if (ediQty <= 0 && stockUsed > 0) {
-                            chips.push({ color: 'var(--green)', text: `EDI ${tr("ส่งพรุ่งนี้")} ${grossQty.toLocaleString()} ${tr("ชิ้น — stock พร้อมส่งครอบทั้งหมด ไม่ต้องผลิตเพิ่มคืนนี้")}` });
-                          }
-                          if (ediQty > 0) {
-                            const NIGHT_OT_IN2 = gridStartMs + 12 * 3600000, NIGHT_REG_IN2 = gridStartMs + 14.5 * 3600000;
-                            const stockNote = stockUsed > 0 ? ` · ${tr("หัก")} stock ${stockUsed.toLocaleString()} ${tr("แล้ว")}` : '';
-                            /* 🔴 ยืดคร่อมเวลาพัก = `stretchOverBreaks()` (utils/heijunkaQueue.js) เท่านั้น
-                               คอมเมนต์ของมันเขียนไว้เองว่า "ต้องเป็นฟังก์ชันเดียว · ก๊อป 2 ที่แล้วดริฟท์แน่"
-                               แต่ 13/11 เจอ **ก๊อปซ้ำ 3 ชุด**ในหน้า (MG 1 · DB 2) — ยุบแล้ว ห้าม inline กลับมา */
-                            const finishFrom2 = (startMs, workMs) =>
-                              stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(lineName));
-                            if (w <= 0) {
-                              chips.push({ color: 'var(--muted)', text: `EDI: ${tr("งานส่งพรุ่งนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น แต่ไม่มี cycle time — คาดการณ์ไม่ได้")}${stockNote}` });
-                            } else {
-                              const nf = finishFrom2(Math.max(NIGHT_REG_IN2, nowMs), w);
-                              const tail = noCtQty > 0 ? ` (+${noCtQty.toLocaleString()} ${tr("ชิ้นไม่มี")} CT)` : '';
-                              if (nf <= gridEndMs) {
-                                chips.push({ color: 'var(--green)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เข้าปกติ 22:30 ทัน คาดเสร็จ")} ~${fmtMs(nf)}${tail}` });
-                              } else {
-                                const of2 = finishFrom2(Math.max(NIGHT_OT_IN2, nowMs), w);
-                                if (of2 <= gridEndMs) {
-                                  chips.push({ color: 'var(--amber)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("ควรเรียกเข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)} · ${tr("ถ้าเข้า 22:30 จบ")} ~${fmtMs(nf)})${tail}` });
-                                } else {
-                                  chips.push({ color: 'var(--red)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เกินกำลังแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)}) ${tr("วางแผนล่วงหน้า")}${tail}` });
-                                }
-                              }
-                            }
-                          }
-                          return;
-                        }
-                        if (!remainCards) return;
-                        const sLabel = shift === 'day' ? '' : '';
-                        if (isHistorical) {
-                          chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("งานไม่จบในกะ")} ${remainCards} ${tr("ใบ")} (~${remainQty.toLocaleString()} ${tr("ชิ้น")})` });
-                          return;
-                        }
-                        if (isFutureDay || projEndMs == null) return;
-                        if (noCt === remainCards) {
-                          chips.push({ color: 'var(--muted)', text: `${sLabel} ${tr("คาดการณ์ไม่ได้ — งานค้าง")} ${remainCards} ${tr("ใบไม่มี")} cycle time` });
-                          return;
-                        }
-                        if (shift === 'day') {
-                          const projLabel = `~${fmtMs(projEndMs)}`;
-                          const otMin = Math.ceil((projEndMs - DAY_REG_END) / 60000);
-                          if (projEndMs <= DAY_REG_END) {
-                            chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบในเวลาปกติ (ก่อน 17:30) ไม่ต้องเปิด")} OT` });
-                          } else if (projEndMs <= DAY_OT_END) {
-                            chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
-                          } else {
-                            chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกินกรอบ OT (20:00) ควรวางแผนยกยอด/เพิ่มกำลังผลิต")}` });
-                          }
-                          return;
-                        }
-                        // ── กะดึก ──
-                        if (nowMs < NIGHT_REG_IN && !started) {
-                          // ยังไม่เริ่มกะดึก → โหมดตัดสินใจ: เข้า 22:30 ทันมั้ย หรือต้องเรียกเข้า 20:00 (เปิด OT หัวกะ)
-                          const normalFinish = finishFrom(Math.max(NIGHT_REG_IN, nowMs), workMs);
-                          if (normalFinish <= FRAME_END) {
-                            chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("เข้างานปกติ 22:30 ทัน — คาดเสร็จ")} ~${fmtMs(normalFinish)} (${tr("ก่อน 08:00) ไม่ต้องเปิด")} OT` });
-                          } else {
-                            const otFinish = finishFrom(Math.max(NIGHT_OT_IN, nowMs), workMs);
-                            if (otFinish <= FRAME_END) {
-                              chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
-                            } else {
-                              chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
-                            }
-                          }
-                          return;
-                        }
-                        // กะดึกเริ่มผลิตแล้ว → ใช้คิวจริงเทียบขอบกะ 08:00
-                        const projLabel = `~${fmtMs(projEndMs)}`;
-                        if (projEndMs <= FRAME_END) {
-                          chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบภายในกะ (ก่อน")} 08:00)` });
-                        } else {
-                          chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกิน 08:00 ควรวางแผนยกยอดไปกะถัดไป")}` });
-                        }
-                      });
-                      return chips;
-                    })();
+                    // 📡 รอบส่งลูกค้าหลังวันบนบอร์ด ของไลน์นี้ — ใช้ตอบกะดึกที่ยังไม่เปิดใบเลย
+                    const ediDemand = {};
+                    ediOrders.forEach(o => {
+                      const ln = lineByMat[o.mat_no];
+                      if (ln && (childParentMap[ln] || ln) === lineName && o.due_date > boardDate) ediDemand[o.mat_no] = (ediDemand[o.mat_no] || 0) + Number(o.qty);
+                    });
+                    const plannerChips = plannerChipsOf({
+                      items: productRows.flatMap(row => positionedForCards(row.cards)), ctByMatNo, breaks: allBreaksOnce(lineName),
+                      gridStartMs, gridEndMs, nowMs, isHistorical, isFutureDay, fmtMs, edi: { demandByMat: ediDemand, stockByMat: fgStockByMat },
+                    });
 
                     const plannerStrip = plannerChips.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--border2)', background: 'var(--bg2)' }}>
@@ -2225,7 +2108,7 @@ export default function Dashboard({ view = 'timeline' }) {
                               <div style={{ width: LEFT_W, flexShrink: 0, padding: '4px 8px', borderRight: '1px solid var(--border2)', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 7, overflow: 'hidden', ...(isMobile ? { position: 'sticky', left: 0, zIndex: 6, background: 'var(--card)' } : null) }}>
                                 {row.img && <img loading="lazy" src={row.img} alt="" style={{ width: T(44, 56), height: T(44, 56), objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />}
                                 <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, minWidth: 0 }}>
-                                  <div title={tr(row.label)} style={{ fontSize: T(11, 19), color: 'var(--text2)', fontWeight: 700, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', wordBreak: 'break-word' }}>
+                                  <div data-tip={tr(row.label)} style={{ fontSize: T(11, 19), color: 'var(--text2)', fontWeight: 700, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', wordBreak: 'break-word' }}>
                                     {tr(row.label)}
                                     {/* บอร์ดรวมหลาย sub-line — ป้ายบอกว่าแถวนี้ของไลน์ไหน (product เดียวกันคนละไลน์ = คนละแถว) */}
                                     {multiSubLine && row.line && (
@@ -2245,7 +2128,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                     — เศษตัวเลขที่อ่านผิดได้ แย่กว่าไม่มีตัวเลข */}
                                 {!isMobile && <PlanSlipBar st={rowPlan} fmtMs={fmtMs} oneLine compact size={T(11, 16)} />}
                                     {finOver && (
-                                      <span title={tr('งานที่เหลือล้นกรอบวันงาน (08:00 ของวันถัดไป) — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต')}
+                                      <span data-tip={tr('งานที่เหลือล้นกรอบวันงาน (08:00 ของวันถัดไป) — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต')}
                                         style={{ fontSize: T(11, 17), fontWeight: 800, color: 'var(--red)' }}>{tr('🔴 ล้นวันงาน')}</span>
                                     )}
                                   </div>
@@ -2313,7 +2196,7 @@ export default function Dashboard({ view = 'timeline' }) {
                                 const prods = [...new Set(s.orders.map(o => nameByMatNo[o.mat_no] || o.mat_no).filter(Boolean))];
                                 if (!prods.length) return null;
                                 return (
-                                  <span title={prods.join(' · ')} style={{ fontSize: T(11, 17), fontWeight: 700, color: 'var(--blue)', maxWidth: T(130, 220), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span data-tip={prods.join(' · ')} style={{ fontSize: T(11, 17), fontWeight: 700, color: 'var(--blue)', maxWidth: T(130, 220), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {prods[0]}{prods.length > 1 ? ` +${prods.length - 1}` : ''}
                                   </span>
                                 );
@@ -2333,7 +2216,7 @@ export default function Dashboard({ view = 'timeline' }) {
                               {[{ l: 'A', v: oee.A, t: 'Availability' }, { l: 'P', v: oee.P, t: 'Performance' }, { l: 'Q', v: oee.Q, t: 'Quality' }].map(k => {
                                 const c = k.v == null ? 'var(--muted)' : k.v >= 0.85 ? 'var(--green)' : k.v >= 0.65 ? 'var(--amber)' : 'var(--red)';
                                 return (
-                                  <span key={k.l} title={k.t} style={{ fontSize: T(12, 18), color: c, fontWeight: 700 }}>
+                                  <span key={k.l} data-tip={k.t} style={{ fontSize: T(12, 18), color: c, fontWeight: 700 }}>
                                     {k.l} {k.v != null ? `${(k.v * 100).toFixed(0)}%` : 'N/A'}
                                   </span>
                                 );
@@ -2438,9 +2321,9 @@ export default function Dashboard({ view = 'timeline' }) {
                           {layout.line_name}
                         </span>
                         <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
-                          <span title={tr('จำนวนคนที่เข้าประจำจุดงานบนผังนี้ (นับตามหมุด)')} style={{ fontSize: T(12, 18), fontWeight: 700, color: 'var(--text2)', background: 'var(--bg2)', padding: '2px 6px', borderRadius: 'var(--r-xs)' }}>{presentPeople}</span>
+                          <span data-tip={tr('จำนวนคนที่เข้าประจำจุดงานบนผังนี้ (นับตามหมุด)')} style={{ fontSize: T(12, 18), fontWeight: 700, color: 'var(--text2)', background: 'var(--bg2)', padding: '2px 6px', borderRadius: 'var(--r-xs)' }}>{presentPeople}</span>
                           {totalStations > 0 && (
-                            <span title={tr('จุดงานที่มีคนเข้าประจำ / จุดงานทั้งหมดของผังนี้')}
+                            <span data-tip={tr('จุดงานที่มีคนเข้าประจำ / จุดงานทั้งหมดของผังนี้')}
                               style={{ fontSize: T(12, 18), fontWeight: 700, color: allStaffed ? 'var(--green)' : 'var(--amber)', background: allStaffed ? 'var(--green-dim)' : 'var(--amber-dim)', padding: '2px 6px', borderRadius: 'var(--r-xs)' }}>
                               {allStaffed ? '✓' : '⚠'} {staffedStations}/{totalStations} {tr("จุด")}
                             </span>
@@ -2805,7 +2688,7 @@ export default function Dashboard({ view = 'timeline' }) {
                           <div key={`${ws.id}-${emp.id}`}
                             onMouseEnter={e => { e.currentTarget.style.zIndex = 50; }}
                             onMouseLeave={e => { e.currentTarget.style.zIndex = 2; }}
-                            title={tr(pAlarm?.label)}
+                            data-tip={tr(pAlarm?.label)}
                             style={{
                               // wrapper สูงเท่าวงกลมเท่านั้น — ป้ายทั้งหมดห้อยใต้แบบ absolute
                               // กันจุดกึ่งกลางวงกลมเลื่อนขึ้นครึ่งป้าย (UI-CONVENTIONS §1.1)
@@ -2872,7 +2755,7 @@ export default function Dashboard({ view = 'timeline' }) {
                           const topPct  = Math.min(Math.max(rawT, MKS * 0.7), boxH - MKS * 1.35) / boxH * 100;
                           return (
                             <div key={`mc-${p.id}`}
-                              title={alarms.map(d => `${d.dr_downtime_types?.name_th || 'Downtime'}${d.description ? ` — ${d.description}` : ''}`).join('\n')}
+                              data-tip={alarms.map(d => `${d.dr_downtime_types?.name_th || 'Downtime'}${d.description ? ` — ${d.description}` : ''}`).join('\n')}
                               style={{
                                 // wrapper สูงเท่าวงกลม — ป้ายห้อยใต้แบบ absolute (UI-CONVENTIONS §1.1)
                                 position: 'absolute', top: `${topPct}%`, left: `${leftPct}%`,

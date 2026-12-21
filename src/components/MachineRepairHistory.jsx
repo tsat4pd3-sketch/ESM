@@ -7,6 +7,7 @@
    · ค่าแรง/อะไหล่รายแถว + เลข PR โหลดเป็นก้อน (fetchByIds chunk) · โหลดล้ม = เขียนบนจอ ห้ามโชว์ 0
    · สรุปตัวเลขทั้งหมดอยู่ `summarizeMachineHistory()` ห้ามคิดในไฟล์นี้
    ══════════════════════════════════════════════════════════════════════════════════════ */
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { fetchByIds } from '../utils/fetchByIds';
@@ -21,7 +22,6 @@ import { toast } from './Toast';
 
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
-const fmtMin = (m) => (m == null ? '—' : m >= 60 ? `${(m / 60).toFixed(1)} ${tr("ชม.")}` : `${Math.round(m)} ${tr("นาที")}`);
 const fmtBaht = (v) => (v == null ? '—' : `${Number(v).toLocaleString(dateLocale(), { maximumFractionDigits: 0 })} ${tr("บาท")}`);
 
 function Card({ t, v, h }) {

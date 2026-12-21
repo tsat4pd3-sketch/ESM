@@ -48,7 +48,6 @@ export async function loadSpareSections() {
   return _inflight
 }
 export const spareSectionsSync = () => _cache || []
-export const invalidateSpareSections = () => { _cache = null }
 
 /** normalize ค่าหน่วยงาน — ตัดช่องว่าง + ตัวพิมพ์ใหญ่ (รหัสส่วนงานเป็นอังกฤษล้วน: PD1..PD4) */
 export const sectionKeyOf = (v) => String(v ?? '').trim().toUpperCase()

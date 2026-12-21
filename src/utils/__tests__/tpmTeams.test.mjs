@@ -1,8 +1,9 @@
 /* 👥 TPM แท็บแยกตามทีม (src/utils/tpmTeams.js) · 2026-12-10 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { median } from '../median.js';
 import {
-  TEAM_TABS, moStats, teamRows, teamKpis, median, condRows, condKpis, mlReadiness, ML_RULES, mlByTeam, monthsBetween,
+  TEAM_TABS, moStats, teamRows, teamKpis, condRows, condKpis, mlReadiness, ML_RULES, mlByTeam, monthsBetween,
 } from '../tpmTeams.js';
 import * as TT from '../tpmTeams.js';
 

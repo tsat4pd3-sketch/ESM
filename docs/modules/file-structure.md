@@ -127,6 +127,17 @@ fitColor(score)                // Management.jsx — 100 ม่วง | 75+ เ�
   · ส่งเข้า prop `loadFail` ของ `<SearchSelect>` (UI-CONVENTIONS §6.26)
 - **`src/utils/mapPool.js`** (05/12) — `await mapPool(list, async (x, i) => …, limit = 6)` แทน `for … await db(x)` เมื่อแต่ละรอบ**ไม่ขึ้นต่อกัน** (update ตำแหน่งบนผังทีละ id ฯลฯ) · ผลเรียงตามลำดับเดิม · error แรก = หยุดหยิบตัวใหม่แล้วโยนออก · 🔴 ห้ามใช้กับงานที่ลำดับมีผล (เลขรันนิ่ง · CAS ต่อเนื่อง · รอบถัดไปอ่านค่ารอบก่อน) และลูปที่ต้องจับ error รายแถว (เช่น 23505 ซ้ำ) · ใช้แล้วที่ย้อน (undo) ของ TransportMapEditor · FactoryMap · MtnMachineLayout · DieLayout · RackMap
 
+### ของกลางเพิ่ม 2026-12-21 (รวมโค้ดที่ก๊อปซ้ำ · ด่าน `sharedHelpers.test.mjs`)
+| ต้องการ | ใช้ | เดิม |
+|---|---|---|
+| กันอักขระ HTML / ฝังรูปในใบพิมพ์ | `esc` · `urlToDataUrl` (`src/lib/printHelpers.js`) — โหลดรูปไม่ได้/404 = `''` | ก๊อป ~20 ไฟล์ · 16 ไฟล์ไม่เช็ค `res.ok` |
+| นาที → "1 ชม. 30 น." | `fmtHourMin` (`src/utils/duration.js`) · อยากปัดเป็นวัน = `fmtDur` | 10 ตัว เขียนไม่เหมือนกัน |
+| บวก/ลบวัน | `addDaysStr` (`src/utils/workDate.js`) | 8 ตัว |
+| ค่ากลาง | `median` (`src/utils/median.js`) | 5 ตัว |
+| PLANNER ของบอร์ด Heijunka | `plannerChipsOf` (`src/utils/plannerChips.js`) | Dashboard + Management |
+| โครงหน้ากิจกรรม (ปี · เมนูย่อย · กลยุทธ์/แผนงาน/ทีม) | `useActivityPage` (`src/utils/useActivityPage.jsx`) | 4 หน้า |
+| หาช่องค้นหาของหน้า | `findSearchInput` · `pushValue` (`src/utils/pageSearch.js`) | PageHeader + TopHeader |
+
 ## 📂 หน้าที่แยกแท็บเป็นไฟล์ในโฟลเดอร์ย่อย (refactor รอบ D · 2026-12-04)
 
 ย้ายข้อความโค้ดมาตรงตัว **ไม่ได้แก้ตรรกะ** (เทียบ DOM ทุกแท็บก่อน/หลังใน harness = เหมือนเดิมทุกตัวอักษร)

@@ -8,6 +8,7 @@
    🔴 ข้อมูลไม่พอ = `null` + เหตุผล ห้ามคืน 0 · กะที่ยังไม่ปิด/หมวดไม่ทราบ = นับแยกให้จอเขียน
    ⚠️ pure — ห้าม import supabase
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+export { fmtHourMin as fmtMin } from './duration.js';
 import { axisOee } from './obeyaKpi.js';
 import { dtRawMin, dtCategoryOf } from './oee.js';
 import { classifyAbc } from './pareto.js';
@@ -81,9 +82,3 @@ export function dtPareto(downtimes = [], sessionLine = new Map(), card = {}, now
   };
 }
 
-/** นาที → ข้อความสั้น */
-export function fmtMin(m) {
-  if (m == null || !Number.isFinite(m)) return '—';
-  if (m < 60) return `${Math.round(m)} นาที`;
-  return `${(m / 60).toFixed(m < 600 ? 1 : 0)} ชม.`;
-}

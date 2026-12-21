@@ -78,8 +78,8 @@ export function productReadiness(item, facts = {}) {
 
 /** สีของชิปต่อสถานะ — ใช้ร่วมกันทุกจอ ห้ามตั้งสีเองในหน้า (UI-CONVENTIONS: เขียว=ครบ เหลือง=รอ แดง=ขาด) */
 export const READINESS_COLOR = {
-  ok:   { fg: 'var(--accent)', bg: 'rgba(61,214,92,0.10)',   mark: '✓' },
-  miss: { fg: '#ef4444',       bg: 'rgba(239,68,68,0.10)',   mark: '✗' },
-  wait: { fg: '#f59e0b',       bg: 'rgba(245,158,11,0.10)',  mark: '…' },
-  na:   { fg: 'var(--muted)',  bg: 'rgba(107,114,128,0.08)', mark: '—' },
+  ok:   { fg: 'var(--green)',  bg: 'var(--green-dim)', mark: '✓' },
+  miss: { fg: 'var(--red)',    bg: 'var(--red-dim)',   mark: '✗' },
+  wait: { fg: 'var(--amber)',  bg: 'var(--amber-dim)', mark: '…' },
+  na:   { fg: 'var(--muted)',  bg: 'var(--bg3)',       mark: '—' },
 };
