@@ -14908,3 +14908,19 @@ test('🔲 grid-min-must-shrink — กริด auto-fit/fill ที่ขั�
   }
   assert.deepEqual(bad, [], `\n❌ ใช้ autoCols(N) จาก src/utils/cardGrid.js — px ดิบล้นจอมือถือ 360px\n${bad.join('\n')}\n`);
 });
+
+/* ═══ 🎚️ switch-single-entry — สวิตช์มีแบบเดียว · ป้ายไม่สลับตามสถานะ · แถบกรองที่พับต้องบอกว่าเปิดอะไรอยู่ (2026-12-21 · UI-CONVENTIONS §6.67) ═══ */
+test('🎚️ switch-single-entry — ห้ามวาดรางสวิตช์เอง · activeLabels() ต้องนับสวิตช์/ช่องติ๊ก', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    if (f.endsWith('Switch.jsx')) continue;
+    // ลูกบิดที่เลื่อนซ้าย-ขวาตามสถานะ (left: on ? 18 : 2) = สวิตช์วาดเอง
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/\bleft:\s*[\w.!]+\s*\?\s*\d{2}\s*:\s*\d\s*,/.test(l)) bad.push(`${relative(ROOT, f)}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ <Switch>/<SwitchTrack> จาก components/Switch.jsx\n${bad.join('\n')}\n`);
+  const fold = readFileSync(join(ROOT, 'src/components/MobileFilterFold.jsx'), 'utf8');
+  assert.match(fold, /\[role="switch"\]\[aria-checked="true"\]/);
+  assert.match(fold, /input\[type=checkbox\]:checked/);
+});

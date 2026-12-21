@@ -4,6 +4,7 @@ import ReadOnlyNote from '../components/ReadOnlyNote';
 import { useSearchParams } from 'react-router-dom';
 import { urlParam, urlBool } from '../utils/urlInit';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
+import Switch from '../components/Switch';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import OverflowMenu from '../components/OverflowMenu';   // ⋯ ปุ่มตายตัว ≤2 (UI §6.35)
@@ -349,10 +350,7 @@ export default function RackCenter() {
       <FilterBar>
         <LineSelect lines={scopedLineList} value={lineFilter} onChange={setLineFilter} {...scope}
           placeholder={ALL.line} />
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)', cursor: 'pointer' }}>
-          <input type="checkbox" checked={showDone} onChange={e => setShowDone(e.target.checked)} />
-          {tr('แสดงที่รับแล้ว')}
-        </label>
+        <Switch checked={showDone} onChange={setShowDone}>{tr('แสดงที่รับแล้ว')}</Switch>
       </FilterBar>
       {(scopedNames || viewScope.unsure) && (reqScoped.hidden + pkgScoped.hidden > 0 || viewScope.unsure) && (
         <div data-tip={viewScope.unsure ? tr("ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง)") : `${tr("ขอบเขตของบัญชีนี้")}: ${scopeLabel}`}

@@ -9,6 +9,7 @@ import { roleLabel } from '../utils/roleMeta';
 import { positionLabel } from '../utils/positions';   // position เก็บเป็น key — แสดงต้องแปลงชื่อเสมอ
 import { canAccessPage } from '../utils/permissions';
 import { buildProfileMenu } from '../utils/profileMenu';
+import { SwitchTrack } from '../components/Switch';
 import { IS_GROUP } from '../appPlatform';
 import { useGrpAdmin, isGrpAdmin } from '../utils/grpAdmin';
 import useLang, { langToggleLabel, langToggleTitle } from '../utils/useLang';   // 🌐 ปุ่มสลับ ไทย/English + ป้ายการ์ด/telemetry แปลที่จุดวาด
@@ -498,7 +499,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
                 </div>
                 {/* รายการเมนู = descriptor ชุดเดียวกับ sidebar (utils/profileMenu.js) — ห้ามเติมปุ่มตรงนี้ */}
                 {profileItems.map(it => (
-                  <button key={it.key}
+                  <button key={it.key} type="button" {...(it.kind === 'toggle' ? { role: 'switch', 'aria-checked': !!it.on } : null)}
                     onClick={() => {
                       setProfileOpen(false);
                       if (it.to) { navigate(it.to); return; }
@@ -516,11 +517,7 @@ export default function DeptHub({ onLogout, theme, onToggleTheme, userFullName, 
                       <Icon glyph={it.icon} size={15} />
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tr(it.label)}</span>
                     </span>
-                    {it.kind === 'toggle' && (
-                      <span style={{ width: 32, height: 18, borderRadius: 'var(--r-md)', flexShrink: 0, position: 'relative', background: it.on ? 'var(--accent)' : 'var(--border2)', transition: 'background 0.25s' }}>
-                        <span style={{ position: 'absolute', top: 2, left: it.on ? 16 : 2, width: 14, height: 14, borderRadius: '50%', background: '#fff', transition: 'left 0.25s' }} />
-                      </span>
-                    )}
+                    {it.kind === 'toggle' && <SwitchTrack on={it.on} />}
                   </button>
                 ))}
               </div>

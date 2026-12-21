@@ -2428,6 +2428,7 @@ const EN = {
   'โมฆะ': 'Void',
   'โมเดล': 'Model',
   'โหมดจอ TV': 'TV mode',
+  'โหมดมืด': 'Dark mode',
   'โหมดประชุม': 'Meeting mode',
   'โหลดทะเบียนไลน์ใหม่': 'Reload line registry',
   'โหลดแบบเริ่มต้น': 'Load default',

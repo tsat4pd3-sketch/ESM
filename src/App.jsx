@@ -61,6 +61,7 @@ import { pushSupported, getPushState, subscribePush, unsubscribePush, onPushResu
 import { loadPositions, positionLabel } from './utils/positions';   // ตำแหน่งเก็บเป็น key — แสดงต้องแปลงเป็นชื่อ
 import { roleLabel } from './utils/roleMeta';                       // ป้ายชื่อ role (โหมดจำลองมุมมอง 🎭)
 import { buildProfileMenu } from './utils/profileMenu';
+import { SwitchTrack } from './components/Switch';
 import { IS_GROUP } from './appPlatform';
 import { moduleOn, moduleInfo, moduleKeyOfPath } from './utils/modules';
 import Page from './components/Page';
@@ -833,23 +834,13 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
       }
       if (it.kind === 'toggle') {
         return (
-          <button key={it.key} onClick={it.onClick} className="nav-link"
+          <button key={it.key} type="button" role="switch" aria-checked={!!it.on} onClick={it.onClick} className="nav-link"
             style={{ ...style, justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon glyph={it.icon} size={15} />
               <span style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{tr(it.label)}</span>
             </div>
-            <div style={{
-              width: 36, height: 20, borderRadius: 10, flexShrink: 0,
-              background: it.on ? 'var(--accent)' : 'var(--border2)',
-              position: 'relative', transition: 'background 0.25s',
-            }}>
-              <div style={{
-                position: 'absolute', top: 2, left: it.on ? 18 : 2,
-                width: 16, height: 16, borderRadius: '50%', background: '#fff',
-                transition: 'left 0.25s', boxShadow: 'var(--shadow-float)',
-              }} />
-            </div>
+            <SwitchTrack on={it.on} />
           </button>
         );
       }

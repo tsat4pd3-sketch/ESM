@@ -14,6 +14,7 @@ import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import SearchInput from '../components/SearchInput';
+import Switch from '../components/Switch';
 import Segmented from '../components/Segmented';
 import { normSearch } from '../components/SearchSelect';
 import { POSITION_LEVELS } from '../utils/positions';
@@ -635,14 +636,8 @@ export default function PermissionsManagement() {
             { value: 'action', label: tr("การทำงาน") },
           ]} />
           <SearchInput value={q} onChange={setQ} fields={tr("ชื่อฟังก์ชัน / คีย์สิทธิ์")} />
-          <label className="tbtn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
-            {tr('เฉพาะที่ชุดสิทธิ์ต่างกัน')}
-          </label>
-          <label className="tbtn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
-            <input type="checkbox" checked={hideUnused} onChange={e => setHideUnused(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
-            {tr('ซ่อนชุดสิทธิ์ที่ยังไม่มีใครถือ')}
-          </label>
+          <Switch checked={onlyDiff} onChange={setOnlyDiff}>{tr('เฉพาะที่ชุดสิทธิ์ต่างกัน')}</Switch>
+          <Switch checked={hideUnused} onChange={setHideUnused}>{tr('ซ่อนชุดสิทธิ์ที่ยังไม่มีใครถือ')}</Switch>
           <span className="spacer" />
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>
             {matrixStat.rowsN.toLocaleString()} {tr('ฟังก์ชัน ·')} {matrixCols.length} {tr("ชุดสิทธิ์")}
