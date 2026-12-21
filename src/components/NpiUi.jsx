@@ -21,6 +21,9 @@ export const ghost = {
 };
 export const thSt = { padding: '7px 9px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
 export const tdSt = { padding: '7px 9px', fontSize: 12, color: 'var(--text2)', borderTop: '1px solid var(--border)', verticalAlign: 'top' };
+/* 🗂️ 21/12 ช่องของ `<table className="rec-list">` (UI §6.25) — ขนาดตัวอักษร/ระยะ/หัวค้าง มาจาก CSS กลาง ห้ามใส่ซ้ำที่นี่ */
+export const recTh = { textAlign: 'left', whiteSpace: 'nowrap' };
+export const recTd = { verticalAlign: 'top', color: 'var(--text2)' };
 
 export { Field };   // ช่องกรอกกลาง (UI §6.63) — ส่งต่อให้ไฟล์ที่ import จาก NpiUi อยู่แล้ว
 
