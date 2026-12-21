@@ -22,7 +22,7 @@ end $$;
 -- ── 1. สำรองสิทธิ์ของ anon ก่อนถอน (ครั้งแรกเท่านั้น — รันซ้ำไม่ทับของเดิม) ──
 create schema if not exists archive;
 create table if not exists archive.dr_anon_grants_backup (
-  obj_kind text not null,            -- table / sequence / function
+  obj_kind text not null,            -- table / sequence / function / function_public / default_fn_schema / default_fn_global
   obj_name text not null,            -- ชื่อเต็มแบบ regclass / regprocedure
   privilege text not null,
   taken_at timestamptz not null default now(),
@@ -89,9 +89,61 @@ alter default privileges in schema public revoke execute on functions from anon;
 alter default privileges in schema public revoke execute on functions from public;
 alter default privileges in schema public grant execute on functions to authenticated, service_role;
 
+-- ── 4b. ฟังก์ชันใหม่ไม่ได้ PUBLIC อีก (เรื่องที่ 4 · 2026-12-21) ──
+-- ค่าตั้งต้นของ Postgres ให้ PUBLIC เรียกฟังก์ชันใหม่ได้ "ทั้งฐาน" และบรรทัด "in schema public revoke … from public" ข้างบน
+-- ถอนของระดับทั้งฐานไม่ได้ (Postgres ให้ค่าระดับ schema แค่เพิ่ม ไม่ให้ลด) ⇒ จำลองแล้ว ฟังก์ชันใหม่ anon ยังเรียกได้
+-- วิธีแก้: ถอน PUBLIC ที่ระดับทั้งฐาน (เฉพาะฟังก์ชันที่ role ที่รันไฟล์นี้สร้าง · ปกติคือ postgres ใน SQL Editor)
+--          แล้วคืน PUBLIC ให้ทุก schema อื่นที่มีอยู่ตอนนี้ ⇒ เปลี่ยนแค่ schema public · schema อื่นเหมือนเดิม
+-- สำรองไว้ใน archive.dr_anon_grants_backup (default_fn_global / default_fn_schema) ให้ไฟล์ rollback คืนได้ · รันซ้ำไม่ทำซ้ำ
+do $$
+declare
+  v_role oid := (select oid from pg_roles where rolname = current_user);
+  v_global_public boolean;
+  r record;
+begin
+  -- ไม่มีแถวใน pg_default_acl = ใช้ค่าตั้งต้นของ Postgres = PUBLIC ได้
+  select coalesce(
+    (select exists (select 1 from aclexplode(d.defaclacl) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')
+       from pg_default_acl d
+      where d.defaclrole = v_role and d.defaclnamespace = 0 and d.defaclobjtype = 'f'),
+    true) into v_global_public;
+
+  if v_global_public then
+    for r in
+      select n.nspname
+      from pg_namespace n
+      where n.nspname <> 'public' and n.nspname <> 'information_schema' and n.nspname not like 'pg\_%'
+        and not exists (
+          select 1 from pg_default_acl d, aclexplode(d.defaclacl) a
+          where d.defaclrole = v_role and d.defaclnamespace = n.oid and d.defaclobjtype = 'f'
+            and a.grantee = 0 and a.privilege_type = 'EXECUTE')
+    loop
+      execute format('alter default privileges in schema %I grant execute on functions to public', r.nspname);
+      insert into archive.dr_anon_grants_backup (obj_kind, obj_name, privilege)
+      values ('default_fn_schema', r.nspname, 'EXECUTE') on conflict do nothing;
+    end loop;
+    execute 'alter default privileges revoke execute on functions from public';
+    insert into archive.dr_anon_grants_backup (obj_kind, obj_name, privilege)
+    values ('default_fn_global', current_user, 'EXECUTE') on conflict do nothing;
+  end if;
+end $$;
+
+-- ── 4c. ลองจริง: สร้างฟังก์ชันทดสอบใน public แล้วลบทิ้ง · ไม่ผ่าน = ยกเลิกทั้งก้อน (begin … commit) ──
+do $$
+begin
+  create function public.__esm_dr_close_anon_probe() returns int language sql as 'select 1';
+  if has_function_privilege('anon', 'public.__esm_dr_close_anon_probe()', 'EXECUTE') then
+    raise exception 'ฟังก์ชันใหม่ใน public ยังให้ anon เรียกได้ — ยกเลิกทั้งหมด (role ที่รันคือ %)', current_user;
+  end if;
+  if not has_function_privilege('authenticated', 'public.__esm_dr_close_anon_probe()', 'EXECUTE') then
+    raise exception 'ฟังก์ชันใหม่ใน public คนล็อกอินเรียกไม่ได้ — ยกเลิกทั้งหมด (role ที่รันคือ %)', current_user;
+  end if;
+  drop function public.__esm_dr_close_anon_probe();
+end $$;
+
 -- ── 5. ผล ── (ชื่อคอลัมน์ต้องไม่เกิน 63 ไบต์ ไม่งั้น Postgres ตัดท้ายทิ้ง · ไทย 1 ตัว = 3 ไบต์)
 select
-  (select count(*) from archive.dr_anon_grants_backup where obj_kind <> 'function_public') as "สิทธิ์ anon ที่สำรองไว้",
+  (select count(*) from archive.dr_anon_grants_backup where obj_kind in ('table','sequence','function')) as "สิทธิ์ anon ที่สำรองไว้",
   (select count(*) from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public') as "anon ตาราง (ต้อง 0)",
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prokind in ('f','p') and has_function_privilege('anon', p.oid, 'EXECUTE')) as "anon ฟังก์ชัน (ต้อง 0)",
