@@ -430,6 +430,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .field-label { display: block; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
 .field-req { color: var(--red); font-weight: 800; margin-left: 2px; }
 .field-hint { font-weight: 400; opacity: 0.75; }
+.field-help { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
 .field-invalid :is(input, select, textarea) { border-color: var(--red) !important; }
 .field-warn :is(input, select, textarea) { border-color: var(--amber) !important; }
 .field-msg { display: flex; gap: 4px; align-items: flex-start; margin-top: 4px; font-size: 11.5px; line-height: 1.35; font-weight: 600; }

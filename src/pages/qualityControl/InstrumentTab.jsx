@@ -16,6 +16,9 @@ import { tr as trI18n } from '../../utils/i18n';
 import { localDateStr } from '../../utils/workDate';
 import { Chip, Field, KpiCard, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
 import Icon from '../../components/Icon';
+import { useFieldCheck } from '../../components/Field';
+
+const INST_RULES = { code: { required: true }, name: { required: true }, cal_freq_months: { int: true, min: 1 } };
 
 /* ════════════════════════════════════════════════════════════════════════
    TAB 5 — ทะเบียนเครื่องมือวัด + กำหนดสอบเทียบ
@@ -51,6 +54,7 @@ export function InstrumentTab({ lineObjs, canManage }) {
   const orgUnits = useMemo(() => [...new Set([...orgSections, ...deptsOf('')])], [orgSections, deptsOf]);
   const [list, setList] = useState([]);
   const [modal, setModal] = useState(null);
+  const fc = useFieldCheck(modal, INST_RULES);
   const [search, setSearch] = useState('');
 
   const load = useCallback(async () => {
@@ -61,7 +65,7 @@ export function InstrumentTab({ lineObjs, canManage }) {
 
   const save = async () => {
     const f = modal;
-    if (!f.code.trim() || !f.name.trim()) { toast.error(trI18n("กรอกรหัสและชื่อเครื่องมือ")); return; }
+    if (!fc.attempt()) return;
     const payload = {
       code: f.code.trim(), name: f.name.trim(), inst_type: f.inst_type.trim() || null,
       brand: f.brand.trim() || null, serial_no: f.serial_no.trim() || null,
@@ -153,8 +157,8 @@ export function InstrumentTab({ lineObjs, canManage }) {
       {modal && (
         <Modal title={modal.id ? `${modal.code}` : trI18n("เพิ่มเครื่องมือวัด")} onClose={() => setModal(null)} width={620}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
-            <Field label={trI18n('รหัส *')}><input style={inputSt} value={modal.code} onChange={e => setModal(f => ({ ...f, code: e.target.value }))} /></Field>
-            <Field label={trI18n('ชื่อเครื่องมือ *')}><input style={inputSt} value={modal.name} onChange={e => setModal(f => ({ ...f, name: e.target.value }))} /></Field>
+            <Field label={trI18n('รหัส')} fc={fc} name="code"><input style={inputSt} value={modal.code} onChange={e => setModal(f => ({ ...f, code: e.target.value }))} /></Field>
+            <Field label={trI18n('ชื่อเครื่องมือ')} fc={fc} name="name"><input style={inputSt} value={modal.name} onChange={e => setModal(f => ({ ...f, name: e.target.value }))} /></Field>
             <Field label={trI18n('ชนิด')}><input style={inputSt} placeholder="caliper / micrometer / torque" value={modal.inst_type} onChange={e => setModal(f => ({ ...f, inst_type: e.target.value }))} /></Field>
             <Field label={trI18n('ยี่ห้อ')}><input style={inputSt} value={modal.brand} onChange={e => setModal(f => ({ ...f, brand: e.target.value }))} /></Field>
             <Field label="Serial No."><input style={inputSt} value={modal.serial_no} onChange={e => setModal(f => ({ ...f, serial_no: e.target.value }))} /></Field>
@@ -168,7 +172,7 @@ export function InstrumentTab({ lineObjs, canManage }) {
               <LineSelect lines={lineObjs} value={modal.line_name || ''} placeholder={trI18n('— ไม่ระบุ —')} style={inputSt}
                 onChange={v => setModal(f => ({ ...f, line_name: v }))} />
             </Field>
-            <Field label={trI18n('รอบสอบเทียบ (เดือน)')}><input type="number" min="1" style={inputSt} value={modal.cal_freq_months} onChange={e => setModal(f => ({ ...f, cal_freq_months: e.target.value }))} /></Field>
+            <Field label={trI18n('รอบสอบเทียบ (เดือน)')} fc={fc} name="cal_freq_months"><input type="number" min="1" style={inputSt} value={modal.cal_freq_months} onChange={e => setModal(f => ({ ...f, cal_freq_months: e.target.value }))} /></Field>
             <Field label={trI18n('สอบเทียบล่าสุด')}><input type="date" style={inputSt} value={modal.last_calibrated} onChange={e => setModal(f => ({ ...f, last_calibrated: e.target.value }))} /></Field>
             <Field label={trI18n('หน่วยงานสอบเทียบ')}><input style={inputSt} value={modal.cal_by} onChange={e => setModal(f => ({ ...f, cal_by: e.target.value }))} /></Field>
             <Field label={trI18n('เลขที่ Certificate')}><input style={inputSt} value={modal.cert_no} onChange={e => setModal(f => ({ ...f, cert_no: e.target.value }))} /></Field>

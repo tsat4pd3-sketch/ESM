@@ -49,3 +49,11 @@ test('checkForm: เฉพาะช่องที่มีปัญหา · �
 test('checkForm: ฟอร์มปิด (null) = ไม่มีผล', () => {
   assert.deepEqual(checkForm(null, { a: { required: true } }), {});
 });
+
+test('num/msg/step — ทศนิยมผ่าน · ข้อความเฉพาะช่อง · step ยังรายงานผล (ตัว hook เป็นคนเลือกว่าเช็คตอนไหน)', () => {
+  assert.equal(checkValue('0.25', { num: true }), null);
+  assert.equal(checkValue('abc', { num: true }).level, 'error');
+  assert.equal(checkValue('', { num: true }), null);
+  assert.equal(checkValue('', { required: true, msg: 'เลือก disposition ก่อน' }).msg, 'เลือก disposition ก่อน');
+  assert.deepEqual(blockingFields(checkForm({ a: '' }, { a: { required: true, step: true } })), ['a']);
+});

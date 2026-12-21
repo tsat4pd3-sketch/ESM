@@ -59,6 +59,15 @@ import { KanbanStdPanel } from './productMaster/KanbanStdPanel';
 import { ExportPanel } from './productMaster/ExportPanel';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import Field, { useFieldCheck } from '../components/Field';
+
+/* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) · EC = ช่องที่ติดดาวเดิมแต่ไม่เคยเช็คจริง (MAT ใหม่ว่าง = ได้พาร์ทไม่มีเลข) */
+const PRODUCT_RULES = { name: { required: true }, cycle_time_sec: { num: true, min: 0 }, target_per_shift: { int: true, min: 0 },
+  lot_accumulate_threshold: { int: true, min: 1 } };
+const EC_RULES = { ...PRODUCT_RULES, mat_no: { required: true }, p_no: { required: true }, effective_from: { required: true } };
+const lotCross = (f) => (f.posting_mode === 'lot_accumulate' && !(Number(f.lot_accumulate_threshold) > 0)
+  ? { lot_accumulate_threshold: { level: 'error', msg: tr("กรอกจำนวนสะสมขั้นต่ำ (เช่น 800, 1000) สำหรับโหมดสะสม lot") } } : {});
+const KANBAN_RULES = { mat_no: { required: true }, qty_per_kanban: { required: true, int: true, min: 1 } };
 // ทะเบียนลูกค้า/Supplier (DR customers · suppliers — 2026-09-08 single-source audit): แผง CRUD กลาง + picker กลาง
 loadProcessTypes(); // master กระบวนการ data-driven
 
@@ -81,15 +90,6 @@ const friendlySaveError = (error, matNo, isOperation) => {
    - OEE Analytics → ดึง cycle_time_sec, target_per_shift
    - Dashboard     → KPI target vs actual
    ─────────────────────────────────────────────────────────────────────────── */
-
-function Field({ label, children }) {
-  return (
-    <div>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>{label}</label>
-      {children}
-    </div>
-  );
-}
 
 const BLANK = () => ({ name: '', code: '', mat_no: '', p_no: '', customer: '', line_name: '', cycle_time_sec: '', target_per_shift: '', process_type: 'welding_assembly', posting_mode: 'immediate', lot_accumulate_threshold: '', is_active: true, effective_from: '', image_url: '', pair_mat_no: '', is_operation: false, op_parent_mat: '', op_seq: '' });
 
@@ -277,6 +277,8 @@ export default function ProductMaster() {
 
   const [kanbanEditing, setKanbanEditing] = useState(null);
   const [kanbanForm,    setKanbanForm]    = useState({ product_id: '', mat_no: '', qty_per_kanban: 1, is_active: true });
+  const fc = useFieldCheck(editing ? form : null, ecSource ? EC_RULES : PRODUCT_RULES, lotCross);
+  const kbFc = useFieldCheck(kanbanEditing ? kanbanForm : null, KANBAN_RULES);
   const [kanbanSaving,  setKanbanSaving]  = useState(false);
 
   // ทะเบียนกลาง Material Master — โมเดล material master: ตัวตนสินค้า (mat_no/ชื่อ/UOM) อยู่ parts_master ที่เดียว
@@ -395,7 +397,7 @@ export default function ProductMaster() {
   };
 
   const handleSave = async () => {
-    if (!form.name) { toast.error(tr("กรอกชื่อสินค้า")); return; }
+    if (!fc.attempt()) return;
     /* 🔐 ชั้นที่ 3 — เช็ค **2 ฝั่ง** (กฎ "ย้ายของ" 19/10): แถวเดิม/ต้นฉบับ EC + ไลน์ที่กำลังจะเขียนลง
        เช็คฝั่งเดียว = ย้ายสินค้าของไลน์เราไปให้ส่วนงานอื่น หรือดึงสินค้าเขามาเป็นของเรา ยังทำได้ */
     {
@@ -403,9 +405,6 @@ export default function ProductMaster() {
       if (orig && !pGuard(orig.line_name, `${tr("สินค้า")} ${orig.mat_no || orig.name}`)) return;
       if (ecSource && !pGuard(ecSource.line_name, `${tr("สินค้าต้นฉบับ")} ${ecSource.mat_no || ecSource.name}`)) return;
       if (!pGuard(form.line_name, 'สินค้าของไลน์นี้')) return;
-    }
-    if (form.posting_mode === 'lot_accumulate' && !(Number(form.lot_accumulate_threshold) > 0)) {
-      toast.error(tr("กรอกจำนวนสะสมขั้นต่ำ (เช่น 800, 1000) สำหรับโหมดสะสม lot")); return;
     }
     // 🚫 คู่ RH/LH ต้องอยู่ไลน์เดียวกัน (เคสจริง 13/10 GOR 297 ก่อนชุบ↔หลังชุบ → Daily Report สลับ MAT ทั้งกะ · utils/pairOrder.js)
     //    เช็คก่อนอัปโหลดรูป — ไม่งั้นบล็อกแล้วรูปค้างใน storage
@@ -604,8 +603,7 @@ export default function ProductMaster() {
       : { product_id: defaultProductId, mat_no: defaultMatNo || '', qty_per_kanban: 1, is_active: true });
   };
   const handleKanbanSave = async () => {
-    if (!kanbanForm.mat_no.trim()) { toast.error(tr("กรอก MAT.NO ก่อน")); return; }
-    if (Number(kanbanForm.qty_per_kanban) < 1) { toast.error(tr("Qty ต้องมากกว่า 0")); return; }
+    if (!kbFc.attempt()) return;
     setKanbanSaving(true);
     const payload = { product_id: kanbanForm.product_id || null, mat_no: kanbanForm.mat_no.trim().toUpperCase(), qty_per_kanban: parseInt(kanbanForm.qty_per_kanban), is_active: kanbanForm.is_active };
     // upsert on mat_no (unique key) แทน insert ตรงๆ — MAT.NO อาจมีแถวค้างอยู่แล้วจาก
@@ -1271,11 +1269,11 @@ export default function ProductMaster() {
               </div>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Field label={tr('ชื่อสินค้า / Model *')}>
+              <Field label={tr('ชื่อสินค้า / Model')} fc={fc} name="name">
                 <input autoFocus value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={inputSt} />
               </Field>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label={ecSource ? tr('MAT.NO ใหม่ (SAP) *') : form.is_operation ? tr('เลข/ชื่อของขั้น (ตั้งเอง — ไม่ใช่เลข SAP)') : 'MAT.NO (SAP)'}>
+                <Field label={ecSource ? tr('MAT.NO ใหม่ (SAP)') : form.is_operation ? tr('เลข/ชื่อของขั้น (ตั้งเอง — ไม่ใช่เลข SAP)') : 'MAT.NO (SAP)'} fc={fc} name="mat_no">
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input value={form.mat_no} onChange={e => setForm(f => ({ ...f, mat_no: e.target.value.toUpperCase() }))} placeholder={form.is_operation ? tr('เช่น 332 ขับนัท M6') : tr('เช่น 10100399')} style={{ ...inputSt, flex: 1, minWidth: 0, fontFamily: 'monospace', fontWeight: 700, borderColor: ecSource ? 'var(--blue-line)' : undefined }} />
                     <button type="button" onClick={() => setPartsPickFor('product')} data-tip={tr('เลือกจากทะเบียนกลาง Material Master')}
@@ -1305,12 +1303,12 @@ export default function ProductMaster() {
                     )
                   )}
                 </Field>
-                <Field label={ecSource ? tr('P.NO ใหม่ *') : 'P.NO'}>
+                <Field label={ecSource ? tr('P.NO ใหม่') : 'P.NO'} fc={fc} name="p_no">
                   <input value={form.p_no} onChange={e => setForm(f => ({ ...f, p_no: e.target.value }))} placeholder={tr('เช่น RC3B16E061BB')} style={{ ...inputSt, borderColor: ecSource ? 'var(--blue-line)' : undefined }} />
                 </Field>
               </div>
               {ecSource && (
-                <Field label={tr('วันที่มีผล (effective_from) *')}>
+                <Field label={tr('วันที่มีผล (effective_from)')} fc={fc} name="effective_from">
                   <input type="date" value={form.effective_from} onChange={e => setForm(f => ({ ...f, effective_from: e.target.value }))} style={inputSt} />
                 </Field>
               )}
@@ -1323,19 +1321,19 @@ export default function ProductMaster() {
                 </Field>
                 <Field label={tr('รหัสสินค้า (Code)')}><input value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder={tr('เช่น HDF-001')} style={inputSt} /></Field>
               </div>
-              <Field label={tr('ประเภทกระบวนการ *')}>
+              <Field label={tr('ประเภทกระบวนการ')} required>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputSt}>
                   {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                 </select>
               </Field>
-              <Field label={tr('รูปแบบขึ้นกัมบัง *')}>
+              <Field label={tr('รูปแบบขึ้นกัมบัง')} required>
                 <select value={form.posting_mode} onChange={e => setForm(f => ({ ...f, posting_mode: e.target.value }))} style={inputSt}>
                   <option value="immediate">{tr('มีกัมบังก็ผลิต (ขึ้น Order ทุกครั้งที่ scan)')}</option>
                   <option value="lot_accumulate">{tr('สะสม Lot ก่อนขึ้น Order (Lot Post)')}</option>
                 </select>
               </Field>
               {form.posting_mode === 'lot_accumulate' && (
-                <Field label={tr('จำนวนสะสมขั้นต่ำก่อนขึ้น Order (ชิ้น) *')}>
+                <Field label={tr('จำนวนสะสมขั้นต่ำก่อนขึ้น Order (ชิ้น)')} required fc={fc} name="lot_accumulate_threshold">
                   <input type="number" min="1" value={form.lot_accumulate_threshold}
                     onChange={e => setForm(f => ({ ...f, lot_accumulate_threshold: e.target.value }))}
                     placeholder={tr('เช่น 800, 1000')} style={inputSt} />
@@ -1445,8 +1443,8 @@ export default function ProductMaster() {
                 )}
               </div>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label={tr('Cycle Time (วินาที)')}><input type="number" min="0" step="0.1" value={form.cycle_time_sec} onChange={e => setForm(f => ({ ...f, cycle_time_sec: e.target.value }))} placeholder={tr('เช่น 45.5')} style={inputSt} /></Field>
-                <Field label={tr('Target ต่อกะ (ชิ้น)')}><input type="number" min="0" value={form.target_per_shift} onChange={e => setForm(f => ({ ...f, target_per_shift: e.target.value }))} placeholder={tr('เช่น 500')} style={inputSt} /></Field>
+                <Field label={tr('Cycle Time (วินาที)')} fc={fc} name="cycle_time_sec"><input type="number" min="0" step="0.1" value={form.cycle_time_sec} onChange={e => setForm(f => ({ ...f, cycle_time_sec: e.target.value }))} placeholder={tr('เช่น 45.5')} style={inputSt} /></Field>
+                <Field label={tr('Target ต่อกะ (ชิ้น)')} fc={fc} name="target_per_shift"><input type="number" min="0" value={form.target_per_shift} onChange={e => setForm(f => ({ ...f, target_per_shift: e.target.value }))} placeholder={tr('เช่น 500')} style={inputSt} /></Field>
               </div>
               <Field label={tr('รูปภาพ Product (แสดงที่ตู้ Kanban)')}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1492,7 +1490,7 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label="MAT.NO *">
+                <Field label="MAT.NO" fc={kbFc} name="mat_no">
                   {/* 2026-09-07: เลือกจาก Product Master ผ่าน <ProductSelect> (ไม่ allowFree — Kanban Std ของสินค้าที่ไม่มีจริงไม่มีความหมาย)
                       เดิมพิมพ์เอง + ปุ่ม 🗂 parts_master · เลือกแล้วเติม qty ตั้งต้นจาก qty_per_pkg ของ Material Master เหมือนเดิม */}
                   <ProductSelect value={kanbanForm.mat_no} products={items} placeholder={tr('ค้น MAT / ชื่อ / P/N…')} history={kanbanMatHist}
@@ -1507,7 +1505,7 @@ export default function ProductMaster() {
                     <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{tr('⚠ ยังไม่มีในทะเบียนกลาง Material Master')}</div>
                   )}
                 </Field>
-                <Field label="Qty / Kanban Card *">
+                <Field label="Qty / Kanban Card" fc={kbFc} name="qty_per_kanban">
                   <input type="number" min="1" value={kanbanForm.qty_per_kanban} onChange={e => setKanbanForm(f => ({ ...f, qty_per_kanban: e.target.value }))} style={{ ...inputSt, fontSize: 18, fontWeight: 800, textAlign: 'center' }} />
                 </Field>
               </div>
@@ -1518,7 +1516,7 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
               <button onClick={() => setKanbanEditing(null)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleKanbanSave} busy={kanbanSaving} disabled={!kanbanForm.mat_no} style={{ ...btnPrimary, opacity: (kanbanSaving || !kanbanForm.mat_no) ? 0.5 : 1 }}>
+              <BusyButton bare onClick={handleKanbanSave} busy={kanbanSaving} style={{ ...btnPrimary, opacity: kanbanSaving ? 0.5 : 1 }}>
                 {tr('บันทึก')}
               </BusyButton>
             </div>

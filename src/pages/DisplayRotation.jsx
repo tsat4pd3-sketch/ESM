@@ -31,6 +31,10 @@ import { askConfirm } from '../utils/askConfirm';
 import BusyButton from '../components/BusyButton';
 import ReorderButtons from '../components/ReorderButtons';
 import { IconButton } from '../components/IconButton';
+import Field, { useFieldCheck } from '../components/Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) — เดิมเลขนอกช่วงถูกดัดเป็นค่าใกล้สุดเงียบๆ ตอนบันทึก */
+const ROT_RULES = { default_sec: { int: true, min: ROT_LIMITS.minSec, max: ROT_LIMITS.maxSec }, pause_sec: { int: true, min: ROT_LIMITS.minPauseSec, max: ROT_LIMITS.maxPauseSec } };
 /* ══ 🔁 ตั้งค่าจอวนหน้า — /display-rotation ══════════════════════════════════════════
    2026-10-09 · คำสั่ง user: "แบบมีหน้า config ได้ ว่าจอ user นี้จะเปิดอะไรวนบ้าง"
    2026-10-14 · รอบ 2 (feedback หลังติดทีวี 13 จอ):
@@ -89,6 +93,7 @@ export default function DisplayRotation() {
   const [q, setQ] = useState('');
   const [selId, setSelId] = useState('');
   const [form, setForm] = useState(EMPTY);
+  const fc = useFieldCheck(form, ROT_RULES);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -217,6 +222,7 @@ export default function DisplayRotation() {
   const save = async () => {
     if (!selId || !canEdit) return;
     if (!canManageDisplay(mySections || [], tvSections, { allUnits })) { toast.error(tr("จอนี้อยู่นอกส่วนงานที่คุณดูแล")); return; }
+    if (!fc.attempt()) return;
     const items = cleanItemsForSave(form.items);
     const bad = items.find(it => !isValidRotationPath(it.path));
     if (bad) { toast.error(`${tr("ที่อยู่หน้าไม่ถูกต้อง")}: "${bad.path}" — ${tr("ต้องขึ้นต้นด้วย / และอยู่ในระบบนี้")}`); return; }
@@ -342,11 +348,11 @@ export default function DisplayRotation() {
                 <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>({tr("ปิด = เก็บรอบไว้ แต่จอค้างหน้าเดิม")})</span>
               </label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                <Field label={tr('ค่าตั้งต้น วินาที/หน้า')}>
+                <Field label={tr('ค่าตั้งต้น วินาที/หน้า')} fc={fc} name="default_sec">
                   <input type="number" min={ROT_LIMITS.minSec} max={ROT_LIMITS.maxSec} value={form.default_sec ?? ''} disabled={!canEdit}
                     onChange={e => setF('default_sec', e.target.value)} style={{ width: 110 }} />
                 </Field>
-                <Field label={tr('มีคนแตะจอ = หยุดวน (วินาที)')}>
+                <Field label={tr('มีคนแตะจอ = หยุดวน (วินาที)')} fc={fc} name="pause_sec">
                   <input type="number" min={ROT_LIMITS.minPauseSec} max={ROT_LIMITS.maxPauseSec} value={form.pause_sec ?? ''} disabled={!canEdit}
                     onChange={e => setF('pause_sec', e.target.value)} style={{ width: 110 }} />
                 </Field>
@@ -764,15 +770,6 @@ function PagePreview({ path }) {
         </div>
       )}
     </div>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--text2)', minWidth: 0 }}>
-      <span style={{ fontWeight: 700 }}>{label}</span>
-      {children}
-    </label>
   );
 }
 

@@ -13,6 +13,10 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import { useFieldCheck } from './Field';
+
+const LABEL_RULES = { label: { required: true } };
+const DV_RULES = { label: { required: true }, phase_code: { required: true } };
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
 
 export default function NpiTemplates({ templates, onChanged }) {
@@ -20,6 +24,9 @@ export default function NpiTemplates({ templates, onChanged }) {
   const [tplModal, setTplModal] = useState(null);
   const [phModal, setPhModal] = useState(null);
   const [dvModal, setDvModal] = useState(null);
+  const tplFc = useFieldCheck(tplModal, LABEL_RULES);
+  const phFc = useFieldCheck(phModal, LABEL_RULES);
+  const dvFc = useFieldCheck(dvModal, DV_RULES);
   const [saving, setSaving] = useState(false);
   const tpl = templates.find(t => t.id === tplId) || templates[0] || null;
   const phases = [...(tpl?.phases || [])].sort((a, b) => a.seq - b.seq);
@@ -36,7 +43,7 @@ export default function NpiTemplates({ templates, onChanged }) {
 
   const saveTpl = async () => {
     const m = tplModal;
-    if (!m.label?.trim()) return toast.error(tr("กรอกชื่อแม่แบบ"));
+    if (!tplFc.attempt()) return;
     const row = { label: m.label.trim(), customer: m.customer?.trim() || null, description: m.description?.trim() || null, is_active: m.is_active !== false, sort: Number(m.sort) || 0 };
     const ok = await run('บันทึกแม่แบบ', () => m.id ? supabase.from('npi_templates').update(row).eq('id', m.id)
       : supabase.from('npi_templates').insert({ ...row, code: slug(m.code || m.label) || `tpl_${Date.now().toString(36)}` }));
@@ -44,7 +51,7 @@ export default function NpiTemplates({ templates, onChanged }) {
   };
   const savePhase = async () => {
     const m = phModal;
-    if (!m.label?.trim()) return toast.error(tr("กรอกชื่อเฟส"));
+    if (!phFc.attempt()) return;
     const row = { label: m.label.trim(), seq: Number(m.seq) || 0, color: m.color || null, description: m.description?.trim() || null };
     const ok = await run('บันทึกเฟส', () => m.id ? supabase.from('npi_template_phases').update(row).eq('id', m.id)
       : supabase.from('npi_template_phases').insert({ ...row, template_id: tpl.id, code: slug(m.code || m.label) || `ph_${Date.now().toString(36)}` }));
@@ -52,8 +59,7 @@ export default function NpiTemplates({ templates, onChanged }) {
   };
   const saveDeliv = async () => {
     const m = dvModal;
-    if (!m.label?.trim()) return toast.error(tr("กรอกชื่อรายการ"));
-    if (!m.phase_code) return toast.error(tr("เลือกเฟส"));
+    if (!dvFc.attempt()) return;
     const row = { label: m.label.trim(), phase_code: m.phase_code, seq: Number(m.seq) || 0, doc_kind: m.doc_kind || 'other', required: m.required !== false, ppap_element: !!m.ppap_element, owner_role: m.owner_role || null, is_active: m.is_active !== false };
     const ok = await run('บันทึกรายการ', () => m.id ? supabase.from('npi_template_deliverables').update(row).eq('id', m.id)
       : supabase.from('npi_template_deliverables').insert({ ...row, template_id: tpl.id, code: slug(m.code || m.label) || `dv_${Date.now().toString(36)}` }));
@@ -131,7 +137,7 @@ export default function NpiTemplates({ templates, onChanged }) {
         <Modal title={tplModal.id ? tr('แก้ไขแม่แบบ') : tr('สร้างแม่แบบ (ลูกค้าใหม่)')} onClose={() => setTplModal(null)} width={560}
           footer={<><button style={ghost} onClick={() => setTplModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveTpl}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('ชื่อแม่แบบ *')} span={2}><input style={inp} value={tplModal.label} onChange={e => setTplModal({ ...tplModal, label: e.target.value })} placeholder="Isuzu NPD / Honda NMS" /></Field>
+            <Field label={tr('ชื่อแม่แบบ')} fc={tplFc} name="label" span={2}><input style={inp} value={tplModal.label} onChange={e => setTplModal({ ...tplModal, label: e.target.value })} placeholder="Isuzu NPD / Honda NMS" /></Field>
             {!tplModal.id && <Field label="code" hint={tr('เว้นว่าง = สร้างจากชื่อ')}><input style={inp} value={tplModal.code || ''} onChange={e => setTplModal({ ...tplModal, code: e.target.value })} /></Field>}
             {tplModal.id && <Field label="code"><input style={inp} value={tplModal.code} disabled /></Field>}
             {/* ลูกค้า — แม่แบบจับคู่โปรเจคด้วยสตริงนี้ → เลือกจากรายชื่อใน Product Master (2026-09-07) */}
@@ -146,7 +152,7 @@ export default function NpiTemplates({ templates, onChanged }) {
         <Modal title={phModal.id ? tr('แก้ไขเฟส') : tr('เพิ่มเฟส')} onClose={() => setPhModal(null)} width={520}
           footer={<><button style={ghost} onClick={() => setPhModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={savePhase}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('ชื่อเฟส *')} span={2}><input style={inp} value={phModal.label} onChange={e => setPhModal({ ...phModal, label: e.target.value })} /></Field>
+            <Field label={tr('ชื่อเฟส')} fc={phFc} name="label" span={2}><input style={inp} value={phModal.label} onChange={e => setPhModal({ ...phModal, label: e.target.value })} /></Field>
             <Field label="code" hint={phModal.id ? tr('เปลี่ยนไม่ได้') : tr('ว่าง = จากชื่อ')}><input style={inp} value={phModal.code || ''} disabled={!!phModal.id} onChange={e => setPhModal({ ...phModal, code: e.target.value })} /></Field>
             <Field label={tr('ลำดับ')}><input type="number" style={inp} value={phModal.seq} onChange={e => setPhModal({ ...phModal, seq: e.target.value })} /></Field>
             <Field label={tr('สี')}><input type="color" style={{ ...inp, width: 60, padding: 2 }} value={phModal.color || '#3b82f6'} onChange={e => setPhModal({ ...phModal, color: e.target.value })} /></Field>
@@ -158,9 +164,9 @@ export default function NpiTemplates({ templates, onChanged }) {
         <Modal title={dvModal.id ? tr('แก้ไขรายการ') : tr('เพิ่มรายการเอกสาร')} onClose={() => setDvModal(null)} width={600}
           footer={<><button style={ghost} onClick={() => setDvModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveDeliv}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('ชื่อรายการ *')} span={2}><input style={inp} value={dvModal.label} onChange={e => setDvModal({ ...dvModal, label: e.target.value })} /></Field>
+            <Field label={tr('ชื่อรายการ')} fc={dvFc} name="label" span={2}><input style={inp} value={dvModal.label} onChange={e => setDvModal({ ...dvModal, label: e.target.value })} /></Field>
             <Field label="code" hint={dvModal.id ? tr('เปลี่ยนไม่ได้') : tr('ว่าง = จากชื่อ')}><input style={inp} value={dvModal.code || ''} disabled={!!dvModal.id} onChange={e => setDvModal({ ...dvModal, code: e.target.value })} /></Field>
-            <Field label={tr('เฟส *')}><select style={inp} value={dvModal.phase_code} onChange={e => setDvModal({ ...dvModal, phase_code: e.target.value })}>{phases.map(p => <option key={p.code} value={p.code}>{tr(p.label)}</option>)}</select></Field>
+            <Field label={tr('เฟส')} fc={dvFc} name="phase_code"><select style={inp} value={dvModal.phase_code} onChange={e => setDvModal({ ...dvModal, phase_code: e.target.value })}>{phases.map(p => <option key={p.code} value={p.code}>{tr(p.label)}</option>)}</select></Field>
             <Field label={tr('ลำดับในเฟส')}><input type="number" style={inp} value={dvModal.seq} onChange={e => setDvModal({ ...dvModal, seq: e.target.value })} /></Field>
             <Field label={tr('ชนิดเอกสาร')}><select style={inp} value={dvModal.doc_kind} onChange={e => setDvModal({ ...dvModal, doc_kind: e.target.value })}>{Object.entries(DOC_KIND).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</select></Field>
             <Field label={tr('ทีมเจ้าของ (default)')}><select style={inp} value={dvModal.owner_role} onChange={e => setDvModal({ ...dvModal, owner_role: e.target.value })}><option value="">—</option>{Object.entries(OWNER_ROLE).map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}</select></Field>

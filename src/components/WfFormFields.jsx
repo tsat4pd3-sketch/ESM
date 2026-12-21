@@ -3,14 +3,16 @@
    🔴 ช่องคน/เครื่อง/MAT/ไลน์ = picker กลางเท่านั้น (UI §5.1.2) — ห้ามแตกเป็น <input> เปล่า
    readOnly = โชว์ค่า (ใบที่ส่งแล้ว / ตัวอย่างในหน้าออกแบบ)
    ═══════════════════════════════════════════════════════════════════════════════════ */
-import { inp, Field } from './NpiUi';
+import { useCallback } from 'react';
+import { inp } from './NpiUi';
+import Field, { useFieldCheck } from './Field';
 import PersonSelect from './PersonSelect';
 import MachineSelect from './MachineSelect';
 import ProductSelect from './ProductSelect';
 import LineSelect from './LineSelect';
 import CostCenterSelect from './CostCenterSelect';
 import useProductionLines from '../utils/useProductionLines';
-import { FIELD_TYPE_MAP } from '../utils/wfSchema';
+import { FIELD_TYPE_MAP, dataIssues } from '../utils/wfSchema';
 import { tr } from '../utils/i18n';
 
 const show = (f, v) => {
@@ -20,7 +22,14 @@ const show = (f, v) => {
   return String(v);
 };
 
-export default function WfFormFields({ form, data = {}, onChange, readOnly = false }) {
+/** ตรวจช่องของใบตาม form_schema (กฎเดียวกับฝั่ง DB · dataIssues) — data = null = ยังไม่เปิดฟอร์ม */
+export function useWfFieldCheck(form, data) {
+  const cross = useCallback((d) => Object.fromEntries(dataIssues(form, d).map(x => [x.key, { level: 'error',
+    msg: x.kind === 'required' ? tr('ต้องกรอกช่องนี้') : x.kind === 'number' ? tr('ต้องเป็นตัวเลข') : tr('ค่าที่เลือกไม่อยู่ในตัวเลือก') }])), [form]);
+  return useFieldCheck(data, null, cross);
+}
+
+export default function WfFormFields({ form, data = {}, onChange, readOnly = false, fc }) {
   const lines = useProductionLines();
   const set = (k, v) => onChange?.({ ...data, [k]: v });
   return (
@@ -30,7 +39,6 @@ export default function WfFormFields({ form, data = {}, onChange, readOnly = fal
         if (meta?.display) {
           return <div key={f.key} style={{ gridColumn: '1 / -1', fontSize: 13, fontWeight: 800, color: 'var(--text)', borderBottom: '1px solid var(--border)', paddingBottom: 4, marginTop: 4 }}>{f.label}</div>;
         }
-        const label = `${f.label}${f.required ? ' *' : ''}`;
         const wide = f.type === 'textarea';
         const v = data[f.key] ?? '';
         let input;
@@ -55,7 +63,7 @@ export default function WfFormFields({ form, data = {}, onChange, readOnly = fal
         else if (f.type === 'machine_multi') input = <MultiMachine value={Array.isArray(data[f.key]) ? data[f.key] : []} onChange={(arr) => set(f.key, arr)} />;
         else if (f.type === 'line') input = <LineSelect lines={lines} value={v} onChange={(x) => set(f.key, typeof x === 'string' ? x : (x?.target?.value ?? ''))} />;
         else input = <input type="text" value={v} onChange={e => set(f.key, e.target.value)} style={inp} />;
-        return <div key={f.key} style={wide ? { gridColumn: '1 / -1' } : undefined}><Field label={label}>{input}</Field></div>;
+        return <div key={f.key} style={wide ? { gridColumn: '1 / -1' } : undefined}><Field label={f.label} required={!!f.required} fc={readOnly ? undefined : fc} name={f.key}>{input}</Field></div>;
       })}
     </div>
   );

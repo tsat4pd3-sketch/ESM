@@ -6,21 +6,23 @@
    ⇒ ไฟล์นี้ = "ค่านี้ผิดไหม · ผิดเพราะอะไร" (ฟังก์ชันล้วน · ไม่แตะ React)
       ตัววาด + จังหวะโชว์ (ออกจากช่อง / กดบันทึก) = `src/components/Field.jsx`
 
-   กฎของช่อง (rule): { required, int, min, max }
+   กฎของช่อง (rule): { required, int, num, min, max, msg, step }
+     · num = ตัวเลข (ทศนิยมได้) · msg = ข้อความแทน "ต้องกรอกช่องนี้" (ข้อความไทย — แปลให้เอง)
+     · step = บังคับเฉพาะปุ่มที่เรียก `fc.attempt(['ช่องนี้'])` (เช่น เหตุผลเฉพาะตอนกดปฏิเสธ) — บันทึกปกติไม่บล็อก ไม่ติดดาว
      · ว่าง + ไม่ required = ผ่าน (ว่าง = "ยังไม่รู้" ในหลายตาราง · ห้ามบังคับเลข)
-     · มี int/min/max = ช่องตัวเลข — แปลงไม่ได้ = ผิด
+     · มี int/num/min/max = ช่องตัวเลข — แปลงไม่ได้ = ผิด
    ผลรายช่อง: { level: 'error' | 'warn', msg }  · error = บล็อกการบันทึก · warn = เตือนเฉยๆ
    ══════════════════════════════════════════════════════════════════════════ */
 import { tr } from './i18n.js';
 
 export const isBlank = (v) => v == null || String(v).trim() === '';
 
-const isNumRule = (r) => !!(r && (r.int || r.min != null || r.max != null));
+const isNumRule = (r) => !!(r && (r.int || r.num || r.min != null || r.max != null));
 
 /** ตรวจค่าเดียวตามกฎ → { level, msg } | null */
 export function checkValue(value, rule) {
   if (!rule) return null;
-  if (isBlank(value)) return rule.required ? { level: 'error', msg: tr('ต้องกรอกช่องนี้') } : null;
+  if (isBlank(value)) return rule.required ? { level: 'error', msg: tr(rule.msg || 'ต้องกรอกช่องนี้') } : null;
   if (!isNumRule(rule)) return null;
   const n = Number(String(value).trim().replace(/,/g, ''));
   if (!Number.isFinite(n)) return { level: 'error', msg: tr('ต้องเป็นตัวเลข') };

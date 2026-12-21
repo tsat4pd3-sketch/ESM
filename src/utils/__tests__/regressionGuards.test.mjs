@@ -14769,16 +14769,16 @@ test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิ�
 });
 
 /* ═══ ✍️ field-shared — ป้ายช่องกรอก + ข้อความผิดใต้ช่อง ใช้ <Field> กลาง (2026-12-17 · UI-CONVENTIONS §6.63) ═══
-   ALLOW = ไฟล์ที่ยังประกาศ Field ของตัวเอง (รอกวาด — ลดได้ ห้ามเพิ่ม) */
+   กวาดทั้งระบบแล้ว 21/12 · ALLOW = ไฟล์ที่ยังประกาศเอง (ลดได้ ห้ามเพิ่ม) */
 test('✍️ field-shared — ห้ามประกาศ function Field เองในไฟล์ใหม่ + ต้นแบบ DieRegistry ตรวจก่อนบันทึก', () => {
+  // เหลือเฉพาะไฟล์ที่ session อื่นจองอยู่ตอนกวาด (21/12) — ปลดจองแล้วให้กวาดตาม แล้วลบออกจากลิสต์
   const ALLOW = new Set([
-    'src/components/FixtureShimPanel.jsx', 'src/components/NpiUi.jsx', 'src/components/PullSignalUpload.jsx',
-    'src/components/TransportMapEditor.jsx', 'src/pages/activityQcc/QccForms.jsx', 'src/pages/dailyReport/shared.jsx',
-    'src/pages/DisplayRotation.jsx', 'src/pages/FixtureRegistry.jsx', 'src/pages/MachineDatabase.jsx',
-    'src/pages/ProductMaster.jsx', 'src/pages/QAInspectionSetup.jsx', 'src/pages/qualityControl/shared.jsx',
-    'src/pages/ScrapReport.jsx',
+    'src/pages/MachineDatabase.jsx', 'src/pages/ScrapReport.jsx', 'src/pages/MtnRepair.jsx',   // ระบบกรุ๊ป (group-platform)
+    'src/components/TransportMapEditor.jsx',                                                 // group-platform E4
+    'src/pages/QAInspectionSetup.jsx',                                                       // gemini เฟส 2
   ]);
-  const RE = /^(?:export )?function (?:Field|FormField|FieldLbl|LabeledField)\(/m;
+  // จับทั้ง `function Field(` และ `const Field = ({ label …` (รอบแรกจับแค่แบบแรก หลุดไป 5 ไฟล์)
+  const RE = /^(?:export )?(?:function (?:Field|FormField|FieldLbl|LabeledField)\(|const (?:Field|FormField|FieldLbl|LabeledField|F) = \(\{[^}]*\blabel\b)/m;
   const bad = [];
   for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
     const rel = relative(ROOT, file).replace(/\\/g, '/');
@@ -14790,6 +14790,16 @@ test('✍️ field-shared — ห้ามประกาศ function Field เ�
   assert.match(fd, /aria-invalid/, '\n❌ Field ต้องตั้ง aria-invalid ให้ช่องที่ผิด\n');
   assert.match(fd, /addEventListener\('mousedown'/, '\n❌ Field ต้องรอปล่อยกด (mousedown/mouseup) ก่อนโชว์ข้อความตอนออกจากช่อง — ไม่งั้นปุ่มบันทึกเลื่อนหนีนิ้ว กดครั้งแรกหาย (UI §6.63 ข้อ 7)\n');
   assert.match(fd, /role=\{invalid \? 'alert'/, '\n❌ ข้อความผิดต้องเป็น role=alert (โปรแกรมอ่านหน้าจออ่านให้)\n');
+  // 🔴 ใช้ fc แล้วต้องเช็คตอนบันทึกจริง — มีแค่ข้อความใต้ช่องแต่ไม่ attempt() = บันทึกค่าผิดได้เหมือนเดิม
+  const noAttempt = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const src = stripComments(readFileSync(file, 'utf8'));
+    if (file.endsWith('Field.jsx')) continue;
+    for (const [, v] of src.matchAll(/const (\w+) = use(?:Wf)?FieldCheck\(/g)) {
+      if (!new RegExp(`\\b${v}\\.attempt\\(`).test(src)) noAttempt.push(`${relative(ROOT, file)} → ${v}`);
+    }
+  }
+  assert.deepEqual(noAttempt, [], `\n❌ useFieldCheck แล้วไม่เรียก .attempt() ในฟังก์ชันบันทึก:\n  ${noAttempt.join('\n  ')}\n`);
   const dr = readFileSync(join(ROOT, 'src/pages/DieRegistry.jsx'), 'utf8');
   assert.match(dr, /if \(!setCheck\.attempt\(\)\) return;/, '\n❌ DieRegistry: บันทึกชุดต้องผ่าน setCheck.attempt()\n');
   assert.match(dr, /if \(!dieCheck\.attempt\(\)\) return;/, '\n❌ DieRegistry: บันทึกแม่พิมพ์ต้องผ่าน dieCheck.attempt()\n');

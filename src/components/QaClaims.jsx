@@ -31,6 +31,12 @@ import { tr } from '../utils/i18n';
 import Icon from './Icon';
 import { CLAIM_STATUS_LABEL, CLAIM_CATEGORY_LABEL, CLAIM_SEVERITY_LABEL } from '../utils/claimLabels';
 import BusyButton from './BusyButton';
+import Field, { useFieldCheck } from './Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) — reply_note บังคับเฉพาะปุ่ม "บันทึกว่าตอบลูกค้าแล้ว" (step) */
+const CLAIM_RULES = { claim_date: { required: true }, customer: { required: true }, defect_desc: { required: true },
+  qty_claim: { num: true, min: 0 }, qty_returned: { num: true, min: 0 }, cost_impact: { num: true, min: 0 },
+  reply_note: { required: true, step: true, msg: 'กรอกสรุปที่ตอบลูกค้าก่อน' } };
 const STATUS = {
   open: { label: CLAIM_STATUS_LABEL.open, color: '#ef4444' },
   investigating: { label: CLAIM_STATUS_LABEL.investigating, color: '#f59e0b' },
@@ -50,13 +56,6 @@ const ghostBtn = { padding: '6px 12px', borderRadius: 8, border: '1px solid var(
 const Chip = ({ label, color }) => (
   <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 800, color, background: `${color}22`, border: `1px solid ${color}66`, whiteSpace: 'nowrap' }}>{label}</span>
 );
-const Field = ({ label, children, span }) => (
-  <label style={{ display: 'block', gridColumn: span ? `span ${span}` : undefined }}>
-    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{label}</div>
-    {children}
-  </label>
-);
-
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayAdd = (s, n) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return localDate(d); };
 const monthsAgo = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); return localDate(d); };
@@ -74,6 +73,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
   const [list, setList] = useState([]);
   const [filter, setFilter] = useState('active');
   const [detail, setDetail] = useState(null);
+  const fc = useFieldCheck(detail, CLAIM_RULES);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);   // ยังไม่ apply migration
 
@@ -111,8 +111,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
 
   const save = async (extra = {}, msg = 'บันทึกแล้ว ✓') => {
     const f = { ...detail, ...extra };
-    if (!f.customer?.trim()) { toast.error(tr("กรอกชื่อลูกค้า")); return null; }
-    if (!f.defect_desc?.trim()) { toast.error(tr("กรอกอาการที่ลูกค้าแจ้ง")); return null; }
+    if (!fc.attempt()) return null;
     setBusy(true);
     const payload = {
       claim_date: f.claim_date, customer: f.customer.trim(), customer_ref: f.customer_ref?.trim() || null,
@@ -297,12 +296,12 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
         </table>
       </div>
 
-      {detail && <ClaimModal {...{ detail, setDetail, lines, role, lineId, sections, partOpts, canRecord, canManage, busy, save, openCapa, repeats: detail.status === QA_CANCELLED ? [] : findRepeats(detail, live), cancel }} />}
+      {detail && <ClaimModal fc={fc} {...{ detail, setDetail, lines, role, lineId, sections, partOpts, canRecord, canManage, busy, save, openCapa, repeats: detail.status === QA_CANCELLED ? [] : findRepeats(detail, live), cancel }} />}
     </div>
   );
 }
 
-function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts = [], canRecord, canManage, busy, save, openCapa, repeats, cancel }) {
+function ClaimModal({ fc, detail, setDetail, lines, role, lineId, sections, partOpts = [], canRecord, canManage, busy, save, openCapa, repeats, cancel }) {
   // 📜 ค่าที่เคยบันทึกใน qa_claims (Main) — พาร์ท/ลูกค้าที่ทะเบียนยังไม่มี ยังเลือกซ้ำได้ (สะกดเดิม = ไม่แตกกลุ่มเคลมซ้ำ) (2026-09-07)
   const partHist = useColumnHistory(supabase, 'qa_customer_claims', 'part_no', { upper: true });
   const custHist = useColumnHistory(supabase, 'qa_customer_claims', 'customer');
@@ -338,9 +337,9 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
         })()}
 
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 11, marginBottom: 12 }}>
-          <Field label={tr('วันที่รับเคลม *')}><input type="date" style={inputSt} value={detail.claim_date} onChange={set('claim_date')} disabled={ro} /></Field>
+          <Field label={tr('วันที่รับเคลม')} fc={fc} name="claim_date"><input type="date" style={inputSt} value={detail.claim_date} onChange={set('claim_date')} disabled={ro} /></Field>
           {/* ลูกค้า = ชื่อกลุ่มทะเบียนเคลม — เลือกจากรายชื่อลูกค้าใน Product Master (CustomerSelect) กันสะกดต่างแล้วแตกกลุ่ม (2026-09-07) */}
-          <Field label={tr('ลูกค้า *')}><CustomerSelect value={detail.customer || ''} history={custHist} onChange={({ customer }) => setDetail((f) => ({ ...f, customer }))} disabled={ro} /></Field>
+          <Field label={tr('ลูกค้า')} fc={fc} name="customer"><CustomerSelect value={detail.customer || ''} history={custHist} onChange={({ customer }) => setDetail((f) => ({ ...f, customer }))} disabled={ro} /></Field>
           <Field label={tr('เลขเคลมฝั่งลูกค้า')}><input style={inputSt} value={detail.customer_ref || ''} onChange={set('customer_ref')} placeholder={tr('เช่น WLS6033')} disabled={ro} /></Field>
           <Field label={tr('กำหนดตอบกลับ')}><input type="date" style={inputSt} value={detail.due_reply_date || ''} onChange={set('due_reply_date')} disabled={ro} /></Field>
           <Field label={tr('เลขพาร์ท (กุญแจหาเอกสาร PFMEA)')}>
@@ -363,20 +362,20 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
               {Object.entries(SEVERITY).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
             </select>
           </Field>
-          <Field label={tr('จำนวนที่เคลม (ชิ้น)')}><input type="number" style={inputSt} value={detail.qty_claim} onChange={set('qty_claim')} disabled={ro} /></Field>
-          <Field label={tr('จำนวนที่ส่งคืน')}><input type="number" style={inputSt} value={detail.qty_returned} onChange={set('qty_returned')} disabled={ro} /></Field>
+          <Field label={tr('จำนวนที่เคลม (ชิ้น)')} fc={fc} name="qty_claim"><input type="number" style={inputSt} value={detail.qty_claim} onChange={set('qty_claim')} disabled={ro} /></Field>
+          <Field label={tr('จำนวนที่ส่งคืน')} fc={fc} name="qty_returned"><input type="number" style={inputSt} value={detail.qty_returned} onChange={set('qty_returned')} disabled={ro} /></Field>
           <Field label={tr('Lot / Invoice ที่อ้าง')}><input style={inputSt} value={detail.lot_ref || ''} onChange={set('lot_ref')} disabled={ro} /></Field>
           <Field label={tr('วันผลิตที่อ้าง')}><input type="date" style={inputSt} value={detail.prod_date || ''} max={localDate()} onChange={set('prod_date')} disabled={ro} /></Field>
           <Field label={tr('เลขใบผลิต (prod no.) ที่อ้าง')}><input style={inputSt} value={detail.prod_no || ''} onChange={set('prod_no')} placeholder={tr('เลขบนคัมบัง เช่น 98881680')} disabled={ro} /></Field>
-          <Field label={tr('ค่าใช้จ่ายที่เกิด (บาท)')}><input type="number" style={inputSt} value={detail.cost_impact} onChange={set('cost_impact')} placeholder={tr('คัดแยก/ขนส่ง/ชดเชย')} disabled={ro} /></Field>
+          <Field label={tr('ค่าใช้จ่ายที่เกิด (บาท)')} fc={fc} name="cost_impact"><input type="number" style={inputSt} value={detail.cost_impact} onChange={set('cost_impact')} placeholder={tr('คัดแยก/ขนส่ง/ชดเชย')} disabled={ro} /></Field>
         </div>
 
-        <Field label={tr('อาการที่ลูกค้าแจ้ง * (ข้อความนี้คือต้นทางที่ระบบใช้ค้น PFMEA/Control Plan)')} span={2}>
+        <Field label={tr('อาการที่ลูกค้าแจ้ง')} hint={tr('ข้อความนี้คือต้นทางที่ระบบใช้ค้น PFMEA/Control Plan')} fc={fc} name="defect_desc">
           <textarea rows={3} style={{ ...inputSt, resize: 'vertical' }} value={detail.defect_desc} onChange={set('defect_desc')} disabled={ro} />
         </Field>
         <div style={{ height: 10 }} />
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 11 }}>
-          <Field label={tr('สรุปที่ตอบลูกค้า')}>
+          <Field label={tr('สรุปที่ตอบลูกค้า')} fc={fc} name="reply_note">
             <textarea rows={2} style={{ ...inputSt, resize: 'vertical' }} value={detail.reply_note || ''} onChange={set('reply_note')} disabled={ro} />
           </Field>
           <Field label={tr('หมายเหตุ')}>
@@ -407,7 +406,7 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
           {!ro && <BusyButton bare style={btnSt('#f59e0b')} disabled={busy} onClick={() => save()}>{tr('บันทึก')}</BusyButton>}
           {!ro && detail.id && detail.status !== 'replied' && (
             <BusyButton bare style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
-              if (!detail.reply_note?.trim()) { toast.error(tr("กรอกสรุปที่ตอบลูกค้าก่อน")); return; }
+              if (!fc.attempt(['reply_note'])) return;
               return save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
             }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</BusyButton>
           )}

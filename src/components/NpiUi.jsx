@@ -5,6 +5,7 @@ import { LIGHT } from '../utils/npi';
 import { uploadAttachment, removeAttachment, attachFileName } from '../utils/fileAttach';
 import FilePickBase from './FilePick';
 import CentralModal from './Modal';
+import Field from './Field';
 
 import { tr } from '../utils/i18n';
 export const inp = {
@@ -21,16 +22,7 @@ export const ghost = {
 export const thSt = { padding: '7px 9px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
 export const tdSt = { padding: '7px 9px', fontSize: 12, color: 'var(--text2)', borderTop: '1px solid var(--border)', verticalAlign: 'top' };
 
-export function Field({ label, hint, children, span }) {
-  return (
-    <div style={span ? { gridColumn: `span ${span}` } : undefined}>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, display: 'block', marginBottom: 4 }}>
-        {label}{hint && <span style={{ fontWeight: 400, opacity: 0.75 }}> · {hint}</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
+export { Field };   // ช่องกรอกกลาง (UI §6.63) — ส่งต่อให้ไฟล์ที่ import จาก NpiUi อยู่แล้ว
 
 export function Pill({ label, color = '#94a3b8', title, small }) {
   return (

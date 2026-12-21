@@ -16,6 +16,11 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import { useFieldCheck } from './Field';
+
+const MP_RULES = { name: { required: true } };
+const ITEM_RULES = { failure_mode: { required: true } };
+const REJECT_RULES = { reason: { required: true } };
 const KIND_LABEL = { process: 'Process', incoming_insp: 'Incoming Insp.', storage: 'Storage', transport: 'Transport', inspection: 'Inspection', rework: 'Rework', warehouse: 'Warehouse', delivery: 'Delivery' };
 const rpnColor = (v) => (v == null ? 'var(--muted)' : v >= 100 ? '#ef4444' : v >= 70 ? '#f59e0b' : '#22c55e');
 
@@ -26,6 +31,9 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
   const [mpModal, setMpModal] = useState(null);
   const [itemModal, setItemModal] = useState(null);
   const [rejectModal, setRejectModal] = useState(null);
+  const mpFc = useFieldCheck(mpModal, MP_RULES);
+  const itemFc = useFieldCheck(itemModal, ITEM_RULES);
+  const rejectFc = useFieldCheck(rejectModal, REJECT_RULES);
   const [saving, setSaving] = useState(false);
 
   const list = useMemo(() => (masters || []).filter(m => (!onlyUnconfirmed || !m.confirmed_at) && (!q.trim() || (m.name + ' ' + (m.family_tags || []).join(' ')).toLowerCase().includes(q.trim().toLowerCase())))
@@ -45,7 +53,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
   };
   const confirmMaster = (m) => write('ยืนยันกระบวนการ', () => supabase.from('pe_master_processes').update({ confirmed_by: fullName || tr('ไม่ระบุชื่อ'), confirmed_at: new Date().toISOString() }).eq('id', m.id));
   const saveMp = async () => {
-    const m = mpModal; if (!m.name?.trim()) return toast.error(tr("กรอกชื่อ"));
+    const m = mpModal; if (!mpFc.attempt()) return;
     const row = { name: m.name.trim(), kind: m.kind, process_type: m.process_type?.trim() || null, description: m.description?.trim() || null, is_active: m.is_active !== false,
       family_tags: String(m.tags || '').split(',').map(s => s.trim()).filter(Boolean) };
     const ok = await write('บันทึกกระบวนการ', () => m.id ? supabase.from('pe_master_processes').update(row).eq('id', m.id)
@@ -53,7 +61,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
     if (ok) setMpModal(null);
   };
   const saveItem = async () => {
-    const it = itemModal; if (!it.failure_mode?.trim()) return toast.error(tr("กรอก Failure Mode"));
+    const it = itemModal; if (!itemFc.attempt()) return;
     const num = (v) => (v === '' || v == null ? null : Number(v));
     const row = { seq: Number(it.seq) || 0, requirement: it.requirement?.trim() || null, failure_mode: it.failure_mode.trim(), effects: it.effects?.trim() || null, severity: num(it.severity), classification: it.classification || null,
       causes: it.causes?.trim() || null, prevention: it.prevention?.trim() || null, occurrence: num(it.occurrence), detection_ctrl: it.detection_ctrl?.trim() || null, detection: num(it.detection), best_practice: it.best_practice?.trim() || null, is_active: it.is_active !== false };
@@ -109,7 +117,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
     toast.success(tr("อัพเดท master แล้ว — พาร์ทอื่นที่ถือเวอร์ชันเก่าจะเห็นป้าย ⬆️"));
   };
   const reject = async () => {
-    const r = rejectModal; if (!r.reason?.trim()) return toast.error(tr("กรอกเหตุผล"));
+    const r = rejectModal; if (!rejectFc.attempt()) return;
     const ok = await write('ปฏิเสธข้อเสนอ', () => supabase.from('pe_master_proposals').update({ status: 'rejected', reject_reason: r.reason.trim(), decided_by: fullName || tr('ไม่ระบุชื่อ'), decided_at: new Date().toISOString() }).eq('id', r.id));
     if (ok) setRejectModal(null);
   };
@@ -244,7 +252,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
         <Modal title={mpModal.id ? tr('แก้กระบวนการมาตรฐาน') : tr('เพิ่มกระบวนการมาตรฐาน')} onClose={() => setMpModal(null)} width={560}
           footer={<><button style={ghost} onClick={() => setMpModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveMp}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('ชื่อกระบวนการ *')} span={2}><input style={inp} value={mpModal.name} onChange={e => setMpModal({ ...mpModal, name: e.target.value })} placeholder="PROJECTION WELD NUT" /></Field>
+            <Field label={tr('ชื่อกระบวนการ')} fc={mpFc} name="name" span={2}><input style={inp} value={mpModal.name} onChange={e => setMpModal({ ...mpModal, name: e.target.value })} placeholder="PROJECTION WELD NUT" /></Field>
             <Field label={tr('ชนิด')}><select style={inp} value={mpModal.kind} onChange={e => setMpModal({ ...mpModal, kind: e.target.value })} disabled={!!mpModal.id}>{Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{tr(l)}</option>)}</select></Field>
             <Field label="process_type (DR)" hint={tr('key ของ process_types')}><input style={inp} value={mpModal.process_type} onChange={e => setMpModal({ ...mpModal, process_type: e.target.value })} placeholder="welding / stamping" /></Field>
             <Field label={tr('ตระกูลพาร์ท (คั่นด้วย ,)')} span={2}><input style={inp} value={mpModal.tags} onChange={e => setMpModal({ ...mpModal, tags: e.target.value })} placeholder="fender_inner, rad_support" /></Field>
@@ -258,7 +266,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
           footer={<><button style={ghost} onClick={() => setItemModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveItem}>{tr('บันทึก')}{itemModal.id ? ` (→ v${(itemModal.version || 1) + 1})` : ''}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ลำดับ')}><input type="number" style={inp} value={itemModal.seq} onChange={e => setItemModal({ ...itemModal, seq: e.target.value })} /></Field>
-            <Field label="Failure mode *" span={2}><input style={inp} value={itemModal.failure_mode} onChange={e => setItemModal({ ...itemModal, failure_mode: e.target.value })} /></Field>
+            <Field label="Failure mode" fc={itemFc} name="failure_mode" span={2}><input style={inp} value={itemModal.failure_mode} onChange={e => setItemModal({ ...itemModal, failure_mode: e.target.value })} /></Field>
             <Field label="Requirement" span={3}><input style={inp} value={itemModal.requirement || ''} onChange={e => setItemModal({ ...itemModal, requirement: e.target.value })} /></Field>
             <Field label="Effects" span={2}><textarea style={{ ...inp, minHeight: 48 }} value={itemModal.effects || ''} onChange={e => setItemModal({ ...itemModal, effects: e.target.value })} /></Field>
             <Field label="S (1-10)"><input type="number" min={1} max={10} style={inp} value={itemModal.severity} onChange={e => setItemModal({ ...itemModal, severity: e.target.value })} /></Field>
@@ -276,7 +284,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
       {rejectModal && (
         <Modal title={tr('ไม่รับข้อเสนอ')} onClose={() => setRejectModal(null)} width={480}
           footer={<><button style={ghost} onClick={() => setRejectModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn('#ef4444', '#fff')} busy={saving} onClick={reject}>{tr('ปฏิเสธ')}</BusyButton></>}>
-          <Field label={tr('เหตุผล * (auditor ถามว่าทำไมไม่รับ)')}><textarea style={{ ...inp, minHeight: 60 }} value={rejectModal.reason} onChange={e => setRejectModal({ ...rejectModal, reason: e.target.value })} /></Field>
+          <Field label={tr('เหตุผล')} hint={tr('auditor ถามว่าทำไมไม่รับ')} fc={rejectFc} name="reason"><textarea style={{ ...inp, minHeight: 60 }} value={rejectModal.reason} onChange={e => setRejectModal({ ...rejectModal, reason: e.target.value })} /></Field>
         </Modal>
       )}
     </div>

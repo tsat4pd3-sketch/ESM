@@ -15,7 +15,7 @@ import { UserContext } from '../App';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import StepFlow from '../components/StepFlow';
-import WfFormFields from '../components/WfFormFields';
+import WfFormFields, { useWfFieldCheck } from '../components/WfFormFields';
 import { Modal, WarnBar, btn, ghost, card, inp, thSt, tdSt, Field } from '../components/NpiUi';
 import { toast } from '../components/Toast';
 import useTabParam from '../utils/useTabParam';
@@ -32,6 +32,9 @@ import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { useFieldCheck } from '../components/Field';
+
+const REASON_RULES = { reason: { required: true } };
 
 const TABS = [
   { key: 'inbox', label: 'รอฉัน' },
@@ -228,8 +231,10 @@ function NewForm({ def, version, onDone }) {
   const [title, setTitle] = useState('');
   const [data, setData] = useState({});
   const [busy, setBusy] = useState(false);
-  const err = checkData(version.form_schema, data);
+  const fc = useWfFieldCheck(version.form_schema, data);
+  const err = checkData(version.form_schema, data);   // ข้อความข้างปุ่ม + ตาข่ายชั้น 2 (ช่องที่ผิดแต่ไม่ได้วาด)
   const submit = async () => {
+    if (!fc.attempt()) return;
     if (err) { toast.error(err); return; }
     setBusy(true);
     const res = await supabase.rpc('wf_start', { p_key: def.key, p_title: title, p_data: data });
@@ -243,7 +248,7 @@ function NewForm({ def, version, onDone }) {
     <div style={card}>
       <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 10 }}>{def.name}</div>
       <div style={{ marginBottom: 12 }}><Field label={tr('เรื่อง (หัวข้อสั้นๆ)')}><input value={title} onChange={e => setTitle(e.target.value)} style={inp} /></Field></div>
-      <WfFormFields form={version.form_schema} data={data} onChange={setData} />
+      <WfFormFields form={version.form_schema} data={data} onChange={setData} fc={fc} />
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14, alignItems: 'center', flexWrap: 'wrap' }}>
         {err && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{err}</span>}
         <BusyButton bare style={btn()} busy={busy} busyLabel={tr('กำลังส่ง…')} onClick={submit}>{tr('ยื่นใบ')}</BusyButton>
@@ -260,6 +265,8 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
   const [reason, setReason] = useState('');
   const [mode, setMode] = useState(null);     // 'reject' | 'return' | 'cancel' | 'edit'
   const [editData, setEditData] = useState(null);
+  const reasonFc = useFieldCheck(['reject', 'return', 'cancel'].includes(mode) ? { reason } : null, REASON_RULES);
+  const editFc = useWfFieldCheck(state?.version?.form_schema, mode === 'edit' ? editData : null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -312,11 +319,12 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
     return run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: 'approve', p_comment: null, p_expected_rev: inst.step_rev }), isAck ? 'รับทราบ' : tr("อนุมัติ"));
   };
   const withReason = () => {
-    if (!reason.trim()) { toast.error(tr('ต้องใส่เหตุผล')); return; }
+    if (!reasonFc.attempt()) return;
     if (mode === 'cancel') return run(() => supabase.rpc('wf_cancel', { p_instance: inst.id, p_reason: reason }), 'ยกเลิกใบ');
     return run(() => supabase.rpc('wf_act', { p_task: myTask.id, p_action: mode, p_comment: reason, p_expected_rev: inst.step_rev }), mode === 'reject' ? 'ตีกลับ' : 'ส่งกลับให้แก้');
   };
   const resubmit = () => {
+    if (!editFc.attempt()) return;
     const e = checkData(version?.form_schema, editData);
     if (e) { toast.error(e); return; }
     return run(() => supabase.rpc('wf_resubmit', { p_instance: inst.id, p_data: editData, p_expected_rev: inst.step_rev }), 'ส่งใหม่');
@@ -349,7 +357,7 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
       {inst.blocked_reason && <WarnBar>⛔ {tr('หาผู้อนุมัติขั้นนี้ไม่ได้')}: {inst.blocked_reason} — {tr('แจ้งเจ้าของใบงานให้แก้ผู้อนุมัติ หรือยกเลิกใบ')}</WarnBar>}
 
       {mode === 'edit'
-        ? <WfFormFields form={version?.form_schema} data={editData || {}} onChange={setEditData} />
+        ? <WfFormFields form={version?.form_schema} data={editData || {}} onChange={setEditData} fc={editFc} />
         : <WfFormFields form={version?.form_schema} data={inst.data || {}} readOnly />}
 
       <div style={{ marginTop: 14 }}>
@@ -363,7 +371,7 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
 
       {(mode === 'reject' || mode === 'return' || mode === 'cancel') && (
         <div style={{ marginTop: 12 }}>
-          <Field label={tr(mode === 'cancel' ? 'เหตุผลที่ยกเลิก *' : mode === 'reject' ? 'เหตุผลที่ตีกลับ *' : 'สิ่งที่ต้องแก้ *')}>
+          <Field label={tr(mode === 'cancel' ? 'เหตุผลที่ยกเลิก' : mode === 'reject' ? 'เหตุผลที่ตีกลับ' : 'สิ่งที่ต้องแก้')} fc={reasonFc} name="reason">
             <textarea value={reason} onChange={e => setReason(e.target.value)} rows={2} style={inp} />
           </Field>
         </div>

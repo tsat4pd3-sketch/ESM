@@ -37,6 +37,16 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { useFieldCheck } from '../components/Field';
+
+/* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) */
+const RFQ_RULES = { customer: { required: true }, annual_volume: { num: true, min: 0 } };
+const rfqCross = (m) => (m.annual_volume !== '' && m.annual_volume != null && !m.volume_source
+  ? { volume_source: { level: 'error', msg: tr('ใส่ volume แล้วต้องบอกที่มาด้วย') } } : {});
+const RFQ_PART_RULES = { part_no: { required: true }, qty_per: { num: true, min: 0 } };
+const CRD_RULES = { name: { required: true }, template_id: { required: true, msg: 'ยังไม่มีแม่แบบ ให้ไปตั้งที่ /npi แท็บแม่แบบ' },
+  existing_id: { required: true, msg: 'เลือกโปรเจค NPI ที่จะผูก' } };   // ช่องของโหมดที่ไม่ได้เลือก = ไม่ได้วาด ⇒ ไม่บล็อก
+const AWARD_RULES = { loss_reason: { required: true, msg: 'ไม่ได้งานต้องบันทึกเหตุผล (Lost reason)' } };   // วาดเฉพาะผล = ไม่ได้งาน
 /* ═══════════════════════════════════════════════════════════════════════════
    💼 RFQ / เสนอราคา — Marketing (Q-neX เฟส 1) — /rfq · 2026-10-30
    แบบเต็ม: docs/MARKETING-QNEX-DESIGN.md · กฎโมดูล: docs/modules/mkt-rfq.md
@@ -103,6 +113,10 @@ export default function Rfq() {
   const [partModal, setPartModal] = useState(null);
   const [npiModal, setNpiModal] = useState(null);
   const [awardModal, setAwardModal] = useState(null);
+  const rfqFc = useFieldCheck(rfqModal, RFQ_RULES, rfqCross);
+  const partFc = useFieldCheck(partModal, RFQ_PART_RULES);
+  const crdFc = useFieldCheck(npiModal, CRD_RULES);
+  const awardFc = useFieldCheck(awardModal, AWARD_RULES);
   const [saving, setSaving] = useState(false);
 
   const setRfq = useCallback((id) => setParams({ rfq: id || null }), [setParams]);
@@ -161,8 +175,7 @@ export default function Rfq() {
   /* ── CRUD RFQ ── */
   const saveRfq = async () => {
     const m = rfqModal;
-    if (!m.customer?.trim()) return toast.error(tr("เลือกลูกค้า"));
-    if (m.annual_volume !== '' && m.annual_volume != null && !m.volume_source) return toast.error(tr("ใส่ volume แล้วต้องบอกที่มาด้วย (RFQ / ประมาณการขาย / Model Report)"));
+    if (!rfqFc.attempt()) return;
     setSaving(true);
     const row = {
       rfq_no: m.rfq_no?.trim() || nextRfqNo(rfqs.map(r => r.rfq_no), today),
@@ -200,7 +213,7 @@ export default function Rfq() {
   /* ── CRUD พาร์ท ── */
   const savePart = async () => {
     const m = partModal;
-    if (!m.part_no?.trim()) return toast.error(tr("กรอก Part No."));
+    if (!partFc.attempt()) return;
     setSaving(true);
     const row = {
       part_no: m.part_no.trim(), part_name: m.part_name?.trim() || null, parent_part_id: m.parent_part_id || null,
@@ -230,10 +243,10 @@ export default function Rfq() {
   };
   const saveNpi = async () => {
     const m = npiModal;
+    if (!crdFc.attempt()) return;
     setSaving(true);
     let projectId = m.existing_id || null;
     if (m.mode === 'create') {
-      if (!m.name.trim()) { setSaving(false); return toast.error(tr("กรอกชื่อโปรเจค")); }
       const tpl = templates.find(t => t.id === m.template_id);
       if (!tpl) { setSaving(false); return toast.error(tr("เลือกแม่แบบเฟส (ลูกค้า) — ยังไม่มีแม่แบบ ให้ไปตั้งที่ /npi แท็บ")); }
       const resP = await supabase.from('npi_projects').insert({
@@ -275,7 +288,7 @@ export default function Rfq() {
   });
   const saveAward = async () => {
     const m = awardModal;
-    if (m.outcome === 'lost' && !m.loss_reason.trim()) return toast.error(tr("ไม่ได้งานต้องบันทึกเหตุผล (Lost reason)"));
+    if (!awardFc.attempt()) return;
     if (award?.production_order_no && m.outcome !== 'awarded') return toast.error(tr("ออกใบแจ้งจัดทำไปแล้ว — เปลี่ยนผลเป็นไม่ได้งาน/ยกเลิกไม่ได้ (ติดต่อ admin ถ้าออกใบผิด)"));
     setSaving(true);
     const row = {
@@ -361,7 +374,7 @@ export default function Rfq() {
           footer={<><button style={ghost} onClick={() => setRfqModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveRfq}>{tr('บันทึก')}</BusyButton></>}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
             <Field label={tr('เลข RFQ')} hint={tr('ระบบออกให้ แก้ได้')}><input style={inp} value={rfqModal.rfq_no} onChange={e => setRfqModal({ ...rfqModal, rfq_no: e.target.value })} /></Field>
-            <Field label={tr('ลูกค้า (OEM)')} span={2}><CustomerSelect value={rfqModal.customer} onChange={({ customer }) => setRfqModal({ ...rfqModal, customer })} history={custHist} /></Field>
+            <Field label={tr('ลูกค้า (OEM)')} fc={rfqFc} name="customer" span={2}><CustomerSelect value={rfqModal.customer} onChange={({ customer }) => setRfqModal({ ...rfqModal, customer })} history={custHist} /></Field>
             <Field label={tr('รุ่น / โปรแกรม')} hint="MY2020 T6"><input style={inp} value={rfqModal.model} onChange={e => setRfqModal({ ...rfqModal, model: e.target.value })} /></Field>
             <Field label={tr('ชื่องาน (สั้นๆ)')} span={2}><input style={inp} value={rfqModal.title} onChange={e => setRfqModal({ ...rfqModal, title: e.target.value })} placeholder={tr('ว่าง = ใช้ชื่อพาร์ทแรก')} /></Field>
             <Field label={tr('ชนิดงาน')}><select style={inp} value={rfqModal.process_type} onChange={e => setRfqModal({ ...rfqModal, process_type: e.target.value })}>{Object.entries(PROCESS_TYPES).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}</select></Field>
@@ -377,8 +390,8 @@ export default function Rfq() {
             <Field label={tr('วันรับ RFQ')}><input type="date" style={inp} value={rfqModal.received_date || ''} onChange={e => setRfqModal({ ...rfqModal, received_date: e.target.value })} /></Field>
             <Field label={tr('กำหนดส่งใบเสนอราคา')}><input type="date" style={inp} value={rfqModal.due_date || ''} onChange={e => setRfqModal({ ...rfqModal, due_date: e.target.value })} /></Field>
             <Field label={tr('SOP ที่ลูกค้ากำหนด')}><input type="date" style={inp} value={rfqModal.sop_date_customer || ''} onChange={e => setRfqModal({ ...rfqModal, sop_date_customer: e.target.value })} /></Field>
-            <Field label={tr('Volume / ปี (ชิ้น)')}><input type="number" style={inp} value={rfqModal.annual_volume} onChange={e => setRfqModal({ ...rfqModal, annual_volume: e.target.value })} /></Field>
-            <Field label={tr('ที่มาของ volume')} hint={tr('บังคับเมื่อใส่ volume')} span={2}>
+            <Field label={tr('Volume / ปี (ชิ้น)')} fc={rfqFc} name="annual_volume"><input type="number" style={inp} value={rfqModal.annual_volume} onChange={e => setRfqModal({ ...rfqModal, annual_volume: e.target.value })} /></Field>
+            <Field label={tr('ที่มาของ volume')} fc={rfqFc} name="volume_source" hint={tr('บังคับเมื่อใส่ volume')} span={2}>
               <select style={inp} value={rfqModal.volume_source || ''} onChange={e => setRfqModal({ ...rfqModal, volume_source: e.target.value })}>
                 <option value="">{tr('— ระบุที่มา —')}</option>{Object.entries(VOLUME_SOURCES).map(([k, v]) => <option key={k} value={k}>{tr(v)}</option>)}
               </select>
@@ -395,14 +408,14 @@ export default function Rfq() {
         <Modal title={partModal.id ? `${partModal.part_no}` : tr("+ พาร์ท / ชิ้นย่อย")} onClose={() => setPartModal(null)} width={720}
           footer={<><button style={ghost} onClick={() => setPartModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={savePart}>{tr('บันทึก')}</BusyButton></>}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('Part No. (ของลูกค้า)')} hint={tr('พาร์ทใหม่ ยังไม่มีในทะเบียน')}><input style={inp} value={partModal.part_no} onChange={e => setPartModal({ ...partModal, part_no: e.target.value })} placeholder="MB3C-2B614-AA" /></Field>
+            <Field label={tr('Part No. (ของลูกค้า)')} fc={partFc} name="part_no" hint={tr('พาร์ทใหม่ ยังไม่มีในทะเบียน')}><input style={inp} value={partModal.part_no} onChange={e => setPartModal({ ...partModal, part_no: e.target.value })} placeholder="MB3C-2B614-AA" /></Field>
             <Field label="Part Name" span={2}><input style={inp} value={partModal.part_name || ''} onChange={e => setPartModal({ ...partModal, part_name: e.target.value })} /></Field>
             <Field label={tr('เป็นชิ้นย่อยของ')} hint={tr('ว่าง = พาร์ทแม่ (assy)')}>
               <select style={inp} value={partModal.parent_part_id || ''} onChange={e => setPartModal({ ...partModal, parent_part_id: e.target.value })}>
                 <option value="">{tr('— พาร์ทแม่ —')}</option>{mainParts.filter(p => p.id !== partModal.id).map(p => <option key={p.id} value={p.id}>{tr(p.part_no)}</option>)}
               </select>
             </Field>
-            <Field label={tr('จำนวนต่อชิ้นแม่')}><input type="number" min="1" style={inp} value={partModal.qty_per} onChange={e => setPartModal({ ...partModal, qty_per: e.target.value })} /></Field>
+            <Field label={tr('จำนวนต่อชิ้นแม่')} fc={partFc} name="qty_per"><input type="number" min="1" style={inp} value={partModal.qty_per} onChange={e => setPartModal({ ...partModal, qty_per: e.target.value })} /></Field>
             <Field label="CAD rev"><input style={inp} value={partModal.cad_revision || ''} onChange={e => setPartModal({ ...partModal, cad_revision: e.target.value })} /></Field>
             <Field label={tr('วัตถุดิบ (spec)')}><input style={inp} value={partModal.material_spec || ''} onChange={e => setPartModal({ ...partModal, material_spec: e.target.value })} placeholder="WSS-M1A367-A46" /></Field>
             <Field label={tr('ความหนา (mm)')}><input type="number" step="0.1" style={inp} value={partModal.thickness_mm} onChange={e => setPartModal({ ...partModal, thickness_mm: e.target.value })} /></Field>
@@ -423,19 +436,19 @@ export default function Rfq() {
             <Field label={tr('เลขที่ CRD')} hint={tr('เช่น MKT1/136/2020')}><input style={inp} value={npiModal.crd_no} onChange={e => setNpiModal({ ...npiModal, crd_no: e.target.value })} /></Field>
             <Field label={tr('วันส่ง CRD')}><input type="date" style={inp} value={npiModal.crd_sent_at || ''} onChange={e => setNpiModal({ ...npiModal, crd_sent_at: e.target.value })} /></Field>
             {npiModal.mode === 'link' ? (
-              <Field label={tr('โปรเจค NPI')}>
+              <Field label={tr('โปรเจค NPI')} fc={crdFc} name="existing_id">
                 <select style={inp} value={npiModal.existing_id} onChange={e => setNpiModal({ ...npiModal, existing_id: e.target.value })}>
                   <option value="">{tr('— เลือก —')}</option>{npiProjects.map(p => <option key={p.id} value={p.id}>{p.project_code} · {p.name}</option>)}
                 </select>
               </Field>
             ) : (<>
-              <Field label={tr('แม่แบบเฟส (ลูกค้า)')}>
+              <Field label={tr('แม่แบบเฟส (ลูกค้า)')} fc={crdFc} name="template_id">
                 <select style={inp} value={npiModal.template_id} onChange={e => setNpiModal({ ...npiModal, template_id: e.target.value })}>
                   {!templates.length && <option value="">{tr('ไม่มีแม่แบบ — ตั้งที่ /npi')}</option>}
                   {templates.map(t => <option key={t.id} value={t.id}>{tr(t.label)}{t.customer ? ` (${t.customer})` : ''}</option>)}
                 </select>
               </Field>
-              <Field label={tr('ชื่อโปรเจค (ระบบเสนอ แก้ได้)')} span={2}><input style={inp} value={npiModal.name} onChange={e => setNpiModal({ ...npiModal, name: e.target.value })} /></Field>
+              <Field label={tr('ชื่อโปรเจค (ระบบเสนอ แก้ได้)')} fc={crdFc} name="name" span={2}><input style={inp} value={npiModal.name} onChange={e => setNpiModal({ ...npiModal, name: e.target.value })} /></Field>
               <Field label="Kickoff"><input type="date" style={inp} value={npiModal.kickoff_date || ''} onChange={e => setNpiModal({ ...npiModal, kickoff_date: e.target.value })} /></Field>
               <Field label="SOP" hint={tr('จาก RFQ')}><input type="date" style={inp} value={npiModal.sop_date || ''} onChange={e => setNpiModal({ ...npiModal, sop_date: e.target.value })} /></Field>
               <Field label={tr('พาร์ทที่จะสร้างใน NPI')} span={3}>
@@ -474,7 +487,7 @@ export default function Rfq() {
               <Field label="Tool Order (TO)"><input style={inp} value={awardModal.to_no} onChange={e => setAwardModal({ ...awardModal, to_no: e.target.value })} /></Field>
             </>)}
             {awardModal.outcome === 'lost' && (
-              <Field label={tr('เหตุผลที่ไม่ได้งาน (บังคับ)')} span={3}><textarea style={{ ...inp, minHeight: 56 }} value={awardModal.loss_reason} onChange={e => setAwardModal({ ...awardModal, loss_reason: e.target.value })} /></Field>
+              <Field label={tr('เหตุผลที่ไม่ได้งาน')} fc={awardFc} name="loss_reason" span={3}><textarea style={{ ...inp, minHeight: 56 }} value={awardModal.loss_reason} onChange={e => setAwardModal({ ...awardModal, loss_reason: e.target.value })} /></Field>
             )}
           </div>
         </Modal>
