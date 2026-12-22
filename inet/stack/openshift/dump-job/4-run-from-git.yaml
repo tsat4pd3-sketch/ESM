@@ -2,6 +2,7 @@
 # รูปแบบเดียวกับ Job 12/13 (หน้า INET รับ) · สคริปต์ดึงจาก GitHub ตรึง REF + sha256 (ไม่ใช้ ConfigMap)
 # 🔴 อ่านอย่างเดียว: ทุก session ต่อ Supabase แบบ read-only · ไม่แตะฐาน INET เลย · ผลอยู่บนดิสก์ esm-dump-work
 # ด่านในสคริปต์: เวลา 08:00–17:30 · ยังไม่กรอก Secret · พอร์ต 6543 · ต่อไม่ได้ (firewall / รหัสผิด) · ไม่พิมพ์ connection string
+# CPU request 100m: โควตาโปรเจค requests.cpu = 1 · ของที่รันอยู่ใช้ 820m (22/12) ⇒ 200m ถูกปฏิเสธ (exceeded quota)
 # ผล: Jobs → esm-dump → Pods → Logs (ท้ายสุด "สรุป" + ✅ เสร็จ) · 📄 docs/modules/inet-migration.md §11 · §17
 apiVersion: batch/v1
 kind: Job
@@ -60,7 +61,7 @@ spec:
               mountPath: /work
           resources:
             requests:
-              cpu: 200m
+              cpu: 100m
               memory: 256Mi
             limits:
               memory: 1Gi
