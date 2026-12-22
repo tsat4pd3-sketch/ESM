@@ -426,6 +426,30 @@ export function tcalcText(card = {}) {
 /** ข้อมูลที่การ์ดชุดนี้ต้องโหลด */
 const customs = (cards) => cards.filter(c => c?.type === 'custom');
 export const needsCustomDowntime = (cards = []) => customs(cards).some(c => c.src === 'downtime');
+
+/* ── 📦 22/12 เฟส C ข้อ 17 (user "ทำตามที่เสนอ") — ช่วงยาว: รวมใบ downtime ฝั่งฐาน (RPC DR `wf_dash_dt_rollup`) ──────────
+   ฐานแค่ "บีบ" ใบที่หน้าตาเหมือนกันของกะเดียวกันเป็นแถวเดียว (นาทีรวม · `n_rows` = จำนวนใบ) — ไม่คิดสูตรใดๆ
+   ⇒ จอยังคิดนาที/หมวด/เครื่องด้วย `dtRawMin` `dtCategoryOf` `dtTrashStats` ตัวเดิม ตัวเลขเท่าโหลดใบดิบเป๊ะ
+   🔴 ใช้ไม่ได้เมื่อหน้ามี "ประเภท downtime" (เดาประเภทจากคำอธิบายทุกใบ — buildDtIndex) หรือการ์ด Downtime พาเรโตแบบเก่า ⇒ โหลดใบดิบเหมือนเดิม */
+export const DT_ROLLUP_MIN_DAYS = 62;
+/** จำนวนใบจริงของแถว (แถวที่ฐานรวมมา = `n_rows` · ใบดิบ = 1) */
+export const rowCount = (r) => Number(r?.n_rows) || 1;
+const spanDays = (from, to) => { const a = Date.parse(`${from}T00:00:00Z`), b = Date.parse(`${to}T00:00:00Z`); return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86_400_000) + 1 : 0; };
+/**
+ * แผนรวมฝั่งฐานของหน้านี้ · null = โหลดใบดิบ (ช่วงสั้น · ไม่มีการ์ด downtime · มีมิติที่ต้องใช้ใบดิบ)
+ * @returns {{ machine: boolean, cat: boolean } | null}  machine = ต้องแยกเครื่อง (+ ชื่อประเภท ไว้นับ "ไม่ระบุเครื่อง") · cat = ต้องแยกในแผน/นอกแผน
+ */
+export function dtRollupPlan(cards = [], from, to) {
+  if (!needsCustomDowntime(cards) || spanDays(from, to) < DT_ROLLUP_MIN_DAYS) return null;
+  if ((cards || []).some(c => c?.type === 'dt_pareto')) return null;
+  const cs = customs(cards);
+  const dimsOf = (c) => [c.dim, c.dim2];
+  if (cs.some(c => dimsOf(c).includes('dt_type'))) return null;
+  /* เครื่อง: การ์ดแบ่งตามเครื่อง · การ์ด downtime ที่เจาะลงถึงเครื่องได้ (ส่วนงาน → ไลน์ → เครื่อง) · กรองข้ามการ์ดจากการ์ดใดก็ได้ที่แบ่งตามเครื่อง */
+  const machine = cs.some(c => dimsOf(c).includes('machine') || (c.src === 'downtime' && dimsOf(c).some(d => d === 'line' || d === 'section')));
+  const cat = cs.some(c => dimsOf(c).includes('dt_cat'));
+  return { machine, cat };
+}
 /** การ์ดนี้ใช้ตัวชี้วัดตัวนี้ไหม (ตัวแรก · ตัวที่สอง · ส่วนไหนก็ได้ของสูตร) */
 export const cardUsesMeasure = (c, m) => c?.measure === m || c?.measure2 === m || (c?.measure === 'calc' && calcTerms(c).terms.some(t => t.m === m));
 /** แหล่งของเสีย หรือ PPM ของแหล่งกะผลิต (ตัวเศษมาจากแถวของเสีย) */
@@ -750,7 +774,8 @@ function aggregateOne(card, data, measure) {
   const valOf = (x) => {
     switch (measure) {
       case 'produced': return sessionTotalCount(x.r);
-      case 'shifts': case 'dt_count': case 'ng_count': case 'wf_count': case 'wf_approved': case 'kpi_n': return 1;
+      case 'dt_count': return rowCount(x.r);   // แถวที่ฐานรวมมา = หลายใบ (ข้อ 17)
+      case 'shifts': case 'ng_count': case 'wf_count': case 'wf_approved': case 'kpi_n': return 1;
       case 'dt_min': return dtRawMin(x.r, nowMs);
       case 'ng_qty': return defectQtyAll(x.r);
       case 'wf_lead': case 'wf_lead_med': case 'wf_lead_max': return leadHrs(x.r);
@@ -826,7 +851,8 @@ function aggregateOne(card, data, measure) {
   }
   if (card.src === 'downtime') {
     notes.openDt = items.filter(x => !x.r.ended_at && x.r.duration_min == null).length;
-    if (dim === 'dt_type' || dim === 'machine') notes.noMachine = dtTrashStats(items.map(x => x.r), { index: G.dtIndex }).noMachine;
+    /* แถวที่ฐานรวมมานับเท่าจำนวนใบจริง (ข้อ 17) — ขยายเป็นใบเพื่อให้ dtTrashStats ตัวกลางนับเหมือนใบดิบ */
+    if (dim === 'dt_type' || dim === 'machine') notes.noMachine = dtTrashStats(items.flatMap(x => Array(rowCount(x.r)).fill(x.r)), { index: G.dtIndex }).noMachine;
   }
 
   /* จัดกลุ่ม */
@@ -838,7 +864,7 @@ function aggregateOne(card, data, measure) {
     cur.xs.push(x);
     by.set(g.key, cur);
   }
-  let rows = [...by.values()].map(g => ({ key: g.key, label: g.label, vague: g.vague, n: g.xs.length, value: reduce(g.xs), items: g.xs }));
+  let rows = [...by.values()].map(g => ({ key: g.key, label: g.label, vague: g.vague, n: g.xs.reduce((s, x) => s + rowCount(x.r), 0), value: reduce(g.xs), items: g.xs }));
   out.total = items.length ? reduce(items) : null;
   /* ⏱️ ค่าเฉลี่ยเคลื่อนที่ของตัวชี้วัดแบบรวมได้ = ยอดรวมของช่วง ÷ จำนวนแท่ง (ต่อแท่ง) · ชนิดอื่นคิดใหม่จากรายการทั้งช่วงอยู่แล้ว */
   if (kind === 'sum' && out.total != null && Number(data.sumDiv) > 1) out.total = r2(out.total / Number(data.sumDiv));

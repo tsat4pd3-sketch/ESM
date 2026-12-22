@@ -60,7 +60,7 @@ import { QBIN_EMBED } from '../utils/oee';
 import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, CALC_OPS, sourceOf, chartsFor, normalizeCustom,
   customAggregate, fmtCustom, CUSTOM_SORTS, CUSTOM_BETTER, SERIES_MAX, dim2Options, measure2Options, targetLevel, needsCustomDefects, needsCustomKpi, customExtraSrcs, canSeeSource, STOCK_TYPES, customSensorKinds, calcMeasuresOf, calcText,
   CALC_MAX_TERMS, CUSTOM_TCALCS, CUSTOM_MA_N, tcalcAllowed, tcalcText, calcTerms,
-  drillTable, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf } from '../utils/wfDashCustom';
+  drillTable, dtRollupPlan, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf } from '../utils/wfDashCustom';
 import Modal from './Modal';
 import { ALL } from '../utils/filterLabels';
 import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, SENSOR_CHARTS, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
@@ -162,6 +162,9 @@ function useProdData(cards, from, to, reload) {
   const want = needsProd(cards);
   const withDt = needsDowntime(cards);
   const withDef = needsCustomDefects(cards);
+  /* 📦 ข้อ 17 — ช่วงยาว: ใบ downtime รวมฝั่งฐาน (แผนเป็นสตริงให้ effect เทียบได้ · '' = โหลดใบดิบ) */
+  const rollPlan = withDt ? dtRollupPlan(cards, from, to) : null;
+  const rollSig = rollPlan ? `${rollPlan.machine ? 'm' : ''}${rollPlan.cat ? 'c' : ''}|` : '';
   useEffect(() => {
     if (!want) { setSt({ loading: false, err: '', sessions: [], downtimes: [], defects: [], at: 0, truncated: false }); return undefined; }
     let alive = true;
@@ -172,8 +175,19 @@ function useProdData(cards, from, to, reload) {
         .gte('work_date', from).lte('work_date', to).in('status', SESSION_STATUSES_REAL));
       if (!alive) return;
       if (a.error) { setSt(s => ({ ...s, loading: false, err: a.error })); return; }
-      let downtimes = [], dtTrunc = false;
-      if (withDt) {
+      let downtimes = [], dtTrunc = false, dtRolled = false;
+      if (withDt && rollSig) {
+        /* ฐานยังไม่มีฟังก์ชัน (ยังไม่รัน migration) / error = ถอยไปโหลดใบดิบแบบเดิม ไม่ขึ้น error */
+        const { data, error } = await supabaseDR.rpc('wf_dash_dt_rollup', {
+          p_from: from, p_to: to, p_statuses: SESSION_STATUSES_REAL, p_machine: rollSig.includes('m'), p_cat: rollSig.includes('c'),
+        });
+        if (!alive) return;
+        if (!error && Array.isArray(data)) {
+          const ids = new Set(a.rows.map(x => x.id));
+          downtimes = data.filter(d => ids.has(d.session_id)); dtRolled = true;
+        }
+      }
+      if (withDt && !dtRolled) {
         const b = await fetchByIds(a.rows.map(x => x.id), (ids) => supabaseDR.from('downtime_logs').select(DT_COLS).in('session_id', ids));
         if (!alive) return;
         if (b.error) { setSt(s => ({ ...s, loading: false, err: b.error })); return; }
@@ -186,10 +200,10 @@ function useProdData(cards, from, to, reload) {
         if (f.error) { setSt(s => ({ ...s, loading: false, err: f.error })); return; }
         defects = f.rows; defTrunc = !!f.truncated;
       }
-      setSt({ loading: false, err: '', sessions: a.rows, downtimes, defects, at: Date.now(), truncated: !!a.truncated || dtTrunc || defTrunc });
+      setSt({ loading: false, err: '', sessions: a.rows, downtimes, defects, dtRolled, at: Date.now(), truncated: !!a.truncated || dtTrunc || defTrunc });
     })();
     return () => { alive = false; };
-  }, [want, withDt, withDef, from, to, reload]);
+  }, [want, withDt, withDef, rollSig, from, to, reload]);
   return st;
 }
 
@@ -635,6 +649,24 @@ function CustomBody({ c, ctx }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ดูแค่ชุด key ของแท่ง
   }, [selKey, rowKeys]);
   /* ชั้นที่เจาะใช้ต่อไม่ได้แล้ว (ผังเปลี่ยน) = drillView ตัดให้เอง · ทุกที่ set จาก view.path จึงไม่ต้อง sync state */
+  /* 📦 ข้อ 17 — ช่วงยาว ใบ downtime ที่ฐานรวมมาไม่มีรายละเอียดรายใบ ⇒ "ดูรายการ" โหลดใบดิบของกะในกลุ่มนั้นทีหลัง
+     แล้วจัดกลุ่มด้วย customAggregate ตัวเดิม (กลุ่มเดียวกับแท่งเป๊ะ) */
+  const rolledDrill = !!ctx.dtRolled && c.src === 'downtime';
+  const pickKey = pick?.key ?? null;
+  const [rawDt, setRawDt] = useState(null);   // { key, rows: null = กำลังโหลด, err, truncated }
+  useEffect(() => {
+    if (!rolledDrill || pickKey == null) { setRawDt(null); return undefined; }
+    const src = e.measure === 'calc' ? r.partA : r;
+    const g = (src?.rows || []).find(x => x.key === pickKey) || r.rows.find(x => x.key === pickKey);
+    const ids = [...new Set((g?.items || []).map(x => x.s?.id).filter(Boolean))];
+    let alive = true;
+    setRawDt({ key: pickKey, rows: null, err: '' });
+    fetchByIds(ids, (part) => supabaseDR.from('downtime_logs').select(DT_COLS).in('session_id', part)).then(b => {
+      if (alive) setRawDt({ key: pickKey, rows: b.rows || [], err: b.error || '', truncated: !!b.truncated });
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- โหลดใหม่เมื่อกดกลุ่มใหม่เท่านั้น
+  }, [rolledDrill, pickKey]);
 
   const dim = CUSTOM_DIMS[e.dim];
   if (r.notes.timeUnsupported) return <div style={{ ...muted, padding: '8px 0' }}>{tr('แท่งละชั่วโมงไม่รองรับ — เลือกแท่งละวันขึ้นไป')}</div>;
@@ -773,12 +805,23 @@ function CustomBody({ c, ctx }) {
   if (pick) {
     const src = isCalc ? r.partA : r;
     const g = (src?.rows || []).find(x => x.key === pick.key) || r.rows.find(x => x.key === pick.key);
-    const t = drillTable(e, g?.items || [], { nowMs: ctx.prodAt || null, wfNowMs: ctx.now || null, defName: data.defName, statusLabel: (st) => tr(WF_STATUS[st]?.label || st) });
+    let items = g?.items || [];
+    const rawWait = rolledDrill && (!rawDt || rawDt.key !== pick.key || !rawDt.rows);
+    if (rolledDrill && !rawWait) {
+      const rr = customAggregate(e, { ...data, downtimes: rawDt.rows });
+      const s2 = isCalc ? rr.partA : rr;
+      items = ((s2?.rows || []).find(x => x.key === pick.key) || rr.rows.find(x => x.key === pick.key))?.items || [];
+    }
+    if (rawWait) items = [];
+    const t = drillTable(e, items, { nowMs: ctx.prodAt || null, wfNowMs: ctx.now || null, defName: data.defName, statusLabel: (st) => tr(WF_STATUS[st]?.label || st) });
     const val = r.rows.find(x => x.key === pick.key)?.value;
     drill = (
       <Modal title={`${pick.label}`} sub={`${title} = ${fmt(val)} · ${tr(sourceOf(c.src)?.label || '')} · ${t.total} ${tr('รายการ')}`} width={860} closeOnBackdrop onClose={() => setPick(null)}>
         {isCalc && <div style={{ ...muted, marginBottom: 6 }}>{tr('รายการของตัวชี้วัดตัวแรกในสูตร')} ({mLabel(e.calc?.a)})</div>}
-        {!t.rows.length ? <div style={muted}>{tr('ไม่มีรายการ')}</div> : (
+        {rawWait && <div style={muted}>{tr('กำลังโหลดรายการ…')}</div>}
+        {rolledDrill && rawDt?.err ? <div style={{ ...muted, color: 'var(--red)' }}>{tr('โหลดรายการไม่สำเร็จ')}: {rawDt.err}</div> : null}
+        {rolledDrill && rawDt?.truncated ? <div style={{ ...muted, color: 'var(--amber)' }}>{tr('รายการเยอะเกินเพดาน — แสดงได้ไม่ครบ')}</div> : null}
+        {rawWait ? null : !t.rows.length ? <div style={muted}>{tr('ไม่มีรายการ')}</div> : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>{t.cols.map(h => <th key={h} style={{ textAlign: 'left', padding: '4px 6px', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(h)}</th>)}</tr></thead>
@@ -1755,7 +1798,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   usePolling(autoTick, autoMs, { enabled: !!autoMs && !editing && !!cur, immediate: false });
   const gridRef = useRef(null);
   const ctx = { ...data, from: range.from, to: range.to, scale: range.scale, now: data.at || 0,   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
-    sessions: page.sessions, downtimes: page.downtimes, defects: page.defects, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [],
+    sessions: page.sessions, downtimes: page.downtimes, defects: page.defects, dtRolled: !!prod.dtRolled, prodErr: prod.err, prodAt: prod.at, lines: lineRows || [],
     page: { active: page.active, text: pageText }, sel: editing ? null : sel, setSel, canExport: !editing,
     sensorKinds: sensor.kinds, sensorCatalog: sensor.catalog, sensorMinute: sensor.minuteRows, sensorDaily: sensor.dailyRows,
     sensorAt: sensor.at, sensorErr: sensor.err, sensorLoading: sensor.loading,
