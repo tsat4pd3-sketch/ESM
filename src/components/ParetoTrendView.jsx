@@ -27,7 +27,7 @@ const DIR_META = {
 };
 const SCALE_WORD = { day: 'วัน', week: 'สัปดาห์', month: 'เดือน' };
 
-export default function ParetoTrendView({ recs = [], range, money = false, unit, dataFrom = null }) {
+export default function ParetoTrendView({ recs = [], range, money = false, unit, dataFrom = null, qtyUnit = unit, hasMoney = false }) {
   const [scale, setScale] = useState(() => (SCALE_OPTS.some(o => o.value === range?.scale) ? range.scale : 'month'));
   const valOf = useMemo(() => (money
     ? (r) => (r.baht == null ? null : Number(r.baht) || 0)
@@ -114,6 +114,50 @@ export default function ParetoTrendView({ recs = [], range, money = false, unit,
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+
+      {/* 📋 สรุปรายถัง — ขนาดเดียวกับแท่ง (เลือกเดือน = แถวละเดือน) แทนรายการดิบรายวัน (22/12 · คำสั่ง user)
+          เรียงตามเวลาเหมือนแกนกราฟ · ถังไม่เต็มติดป้าย · บาทที่ตีไม่ได้เขียนบอก ห้ามนับเป็น 0 */}
+      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text2)', margin: '14px 0 7px', paddingBottom: 5, borderBottom: '1px solid var(--border)' }}>
+        {tr('สรุปราย')}{word} ({series.rows.length})
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={tbl}>
+          <thead>
+            <tr style={{ color: 'var(--muted)', borderBottom: '1px solid var(--border)' }}>
+              <th style={thL}>{word}</th>
+              <th style={thR}>{qtyUnit}</th>
+              {hasMoney && <th style={thR}>{tr('บาท')}</th>}
+              <th style={thR}>{tr('ครั้ง')}</th>
+              <th style={thR}>{tr('เทียบช่วงก่อน')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {series.rows.map((r, i) => {
+              const prev = i > 0 ? series.rows[i - 1] : null;
+              // เทียบได้เฉพาะเมื่อทั้ง 2 ถังเต็ม — เดือนครึ่งเดียว/ยังไม่จบ เทียบกับเดือนเต็มแล้วเลขหลอกตา
+              const dv = prev && !prev.partial && !r.partial ? r.qty - prev.qty : null;
+              return (
+                <tr key={r.key} style={{ borderBottom: '1px solid var(--border2)', color: r.partial ? 'var(--muted)' : 'var(--text)' }}>
+                  <td style={tdL}>{r.label}{r.partial && <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 6 }}>({tr('ไม่เต็มช่วง')})</span>}</td>
+                  <td style={{ ...tdR, fontWeight: 700 }}>{fmt(r.qty)}</td>
+                  {hasMoney && <td style={tdR}>{fmt(r.baht)}{r.unpriced > 0 && <span style={{ fontSize: 11, color: 'var(--amber)', marginLeft: 5 }}>+{r.unpriced} {tr('รายการตีมูลค่าไม่ได้')}</span>}</td>}
+                  <td style={tdR}>{fmt(r.recs)}</td>
+                  <td style={{ ...tdR, color: dv == null || dv === 0 ? 'var(--muted)' : dv > 0 ? 'var(--red)' : 'var(--green)' }}>
+                    {dv == null ? '—' : `${dv > 0 ? '▲ +' : dv < 0 ? '▼ ' : ''}${fmt(dv)}`}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
+
+const tbl = { width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 420, fontVariantNumeric: 'tabular-nums' };
+// index.css มี `th { text-align: left }` ⇒ สั่ง textAlign ที่ th เอง (กับดักเดียวกับ ParetoAbcChart)
+const thL = { textAlign: 'left', padding: '5px 7px', fontWeight: 700 };
+const thR = { textAlign: 'right', padding: '5px 7px', fontWeight: 700 };
+const tdL = { textAlign: 'left', padding: '6px 7px' };
+const tdR = { textAlign: 'right', padding: '6px 7px', whiteSpace: 'nowrap' };

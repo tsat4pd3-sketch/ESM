@@ -35,7 +35,10 @@ export function bucketSpan(key, scale) {
  * @param recs  แถวดิบ `{ date, value, baht }`
  * @param opt   `{ from, to, scale, valOf?, dataFrom? }` — `valOf(r)` คืน null = ไม่นับ (เช่นตีมูลค่าไม่ได้)
  *               `dataFrom` = วันแรกที่มีข้อมูลในระบบ (ถังที่จบก่อนนี้ถูกตัดออก ไม่ใช่ 0)
- * @returns `{ rows: [{ key, label, value, count, partial }], outside: { count, value }, skipped, noDataBefore }`
+ * @returns `{ rows: [{ key, label, value, count, partial, qty, baht, unpriced, recs }], outside: { count, value }, skipped, noDataBefore }`
+ *   `value/count` = ตามแกนที่เลือก (ใช้วาดกราฟ+ทิศทาง) · `qty/baht/unpriced/recs` = ยอดรวมทุกแถวในถัง
+ *   (ตารางสรุปรายถังใต้กราฟ — 22/12 user "เลือกเดือนก็ควรรวมเดือน ไม่ใช่แต่รายวัน") ·
+ *   `baht` นับเฉพาะแถวที่ตีมูลค่าได้ · `unpriced` = จำนวนแถวที่ตีไม่ได้ (ห้ามเดาเป็น 0)
  */
 export function trendSeries(recs = [], { from, to, scale, valOf = (r) => Number(r.value) || 0, dataFrom = null } = {}) {
   const start = isDateStr(dataFrom) && dataFrom > from ? dataFrom : from;
@@ -44,16 +47,21 @@ export function trendSeries(recs = [], { from, to, scale, valOf = (r) => Number(
   const rows = axis.map(key => {
     const sp = bucketSpan(key, scale);
     return { key, label: bucketLabel(key, scale), value: 0, count: 0,
-      partial: !sp || sp.from < start || sp.to > to };
+      partial: !sp || sp.from < start || sp.to > to, qty: 0, baht: 0, unpriced: 0, recs: 0 };
   });
   const outside = { count: 0, value: 0 };
   let skipped = 0;
   recs.forEach(r => {
-    const v = valOf(r);
-    if (v == null) { skipped++; return; }
     const d = r?.date;
     const k = isDateStr(d) && d >= from && d <= to ? bucketKey(d, scale) : null;
     const i = k == null ? undefined : idx.get(k);
+    if (i !== undefined) {
+      const row = rows[i];
+      row.qty += Number(r.value) || 0; row.recs++;
+      if (r?.baht == null) row.unpriced++; else row.baht += Number(r.baht) || 0;
+    }
+    const v = valOf(r);
+    if (v == null) { skipped++; return; }
     if (i === undefined) { outside.count++; outside.value += v; return; }
     rows[i].value += v; rows[i].count++;
   });

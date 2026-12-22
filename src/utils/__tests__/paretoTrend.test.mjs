@@ -82,3 +82,14 @@ test('dataFrom ก่อน from = ไม่มีผล', () => {
   assert.equal(s.rows.length, 3);
   assert.equal(s.noDataBefore, null);
 });
+
+test('ตารางสรุปรายถัง: เลือกเดือน = รวมทั้งเดือน (ชิ้น · บาท · ครั้ง) · ตีมูลค่าไม่ได้นับแยก', () => {
+  const { rows } = trendSeries([rec('2026-11-03', 30, 1050), rec('2026-11-09', 28, 980), rec('2026-11-21', 21, null), rec('2026-10-03', 26, 910)],
+    { from: '2026-10-01', to: '2026-11-30', scale: 'month' });
+  assert.deepEqual(rows.map(r => [r.key, r.qty, r.baht, r.unpriced, r.recs]),
+    [['2026-10', 26, 910, 0, 1], ['2026-11', 79, 2030, 1, 3]]);
+  // แกนบาท: แถวที่ตีมูลค่าไม่ได้ไม่เข้ากราฟ แต่ยังอยู่ในยอดชิ้น/ครั้งของตาราง
+  const m = trendSeries([rec('2026-11-03', 30, 1050), rec('2026-11-21', 21, null)],
+    { from: '2026-11-01', to: '2026-11-30', scale: 'month', valOf: r => (r.baht == null ? null : r.baht) });
+  assert.deepEqual([m.rows[0].value, m.rows[0].count, m.rows[0].qty, m.rows[0].recs, m.skipped], [1050, 1, 51, 2, 1]);
+});
