@@ -19,6 +19,7 @@
                  คืนข้อความ = ไม่ลบ + ขึ้น toast เหตุผล · คืน null = ลบได้ · โยน/ล้ม = ไม่ลบ
                  🔴 ทะเบียนที่ปลายทางเก็บเป็น "ข้อความ" (ไม่ผูก FK) ต้องส่งตัวนี้ทุกตัว —
                  ตัวอย่าง `utils/costCenterRefs.js` (เคส 06/10 ลบ 29 รหัสที่บัญชีตั้ง rate ไว้แล้ว)
+     extraCols   [{ key, label, render(row) }] คอลัมน์อ่านอย่างเดียวต่อท้ายฟิลด์ (เช่นสถานะเทียบกับผัง) — ไม่ส่ง = ไม่มี
      title · help · emptyText · offNote (ข้อความเตือนตอนปิดใช้)
    ══════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -56,7 +57,7 @@ function FieldInput({ f, value, onChange, disabled }) {
 }
 
 export default function SimpleMasterPanel({
-  client, table, keyCol = 'code', keyFrom, fields = [], stampCol, stampName,
+  client, table, keyCol = 'code', keyFrom, fields = [], extraCols = [], stampCol, stampName,
   canManage = false, onChanged, onBeforeDelete, title, help, emptyText = 'ยังไม่มีรายการ', offNote = 'รายการนี้จะไม่โผล่ในตัวเลือกให้เลือกใหม่ (ข้อมูลเก่าที่ใช้อยู่ไม่กระทบ)',
   maxHeight = 360,
 }) {
@@ -172,6 +173,7 @@ export default function SimpleMasterPanel({
               <thead><tr style={{ background: 'var(--bg3)' }}>
                 <th style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)' }}>{tr(keyCol)}</th>
                 {fields.map(f => <th key={f.key} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)', width: f.width }}>{tr(f.label)}</th>)}
+                {extraCols.map(c => <th key={c.key} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)' }}>{tr(c.label)}</th>)}
                 {canManage && <th style={{ width: 150 }} />}
               </tr></thead>
               <tbody>
@@ -187,6 +189,7 @@ export default function SimpleMasterPanel({
                             : <span>{f.type === 'select' ? (f.options?.find(o => o.value === r[f.key])?.label ?? r[f.key] ?? '') : toInput(f, r[f.key])}</span>}
                         </td>
                       ))}
+                      {extraCols.map(c => <td key={c.key} style={{ padding: '4px 8px' }}>{c.render(r)}</td>)}
                       {canManage && (
                         <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
                           {d && <BusyButton bare onClick={() => saveRow(r)} disabled={busy} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), marginRight: 4 }}><Icon glyph="💾" size="1em" /></BusyButton>}
@@ -197,7 +200,7 @@ export default function SimpleMasterPanel({
                     </tr>
                   );
                 })}
-                {shown.length === 0 && <tr><td colSpan={fields.length + 2} style={{ padding: 10, color: 'var(--muted)' }}>{emptyText}</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={fields.length + extraCols.length + 2} style={{ padding: 10, color: 'var(--muted)' }}>{emptyText}</td></tr>}
               </tbody>
             </table>
           </div>
