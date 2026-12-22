@@ -99,7 +99,7 @@ export const KEYS_BY_TABLE = {
   line_delivery_points: ['line_delivery_points:v1'],   // useDeliveryPoints (01/10)   // :v2 = รอบที่เพิ่ม line_names (bump คีย์ตอนเปลี่ยน shape)
   die_press_lines:   ['die_press_lines:master'],
   suppliers:         ['suppliers:master'],
-  cost_centers:      ['cost_centers:master'],
+  cost_centers:      ['cost_centers:master', 'cost_centers:group-plants'],
   companies:         ['companies:master'],   // 🏢 ทะเบียนบริษัทในกลุ่ม (25/11 · useCompanies.js)
   qa_instruments:    ['qa_instruments:picker'],
   parts_master:      ['part_registry:main', 'parts_master:matlabel'],   // matlabel = useChildParts (ป้ายชื่อพาร์ทลูก)

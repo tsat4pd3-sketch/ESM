@@ -29,7 +29,8 @@
    ══════════════════════════════════════════════════════════════════════════════════════════ */
 import { orgKey } from './listOrder.js';   // .js = ให้ node --test resolve ได้ (ไฟล์นี้มีเทส)
 
-export const ORG_KIND_TH = { section: 'ส่วนงาน', department: 'แผนก', line: 'กลุ่ม', team: 'ทีม' };
+export const ORG_KIND_TH = { section: 'ส่วนงาน', department: 'แผนก', line: 'กลุ่ม', team: 'ทีม',
+  company_group: 'กลุ่มบริษัท', spg: 'กลุ่มธุรกิจ (SPG)', company: 'บริษัท', plant: 'โรงงาน' };   // ชั้นบน 22/12
 
 /* ทะเบียน "นอกฝั่งพนักงาน" ที่เก็บคีย์ผังเป็นข้อความด้วย — วัดจริง 08/10 ด้วยการสแกน
    **ทุกคอลัมน์ text ของ schema public** (query_to_xml) ไม่ใช่ไล่จากลิสต์ที่เขียนไว้

@@ -14,6 +14,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { unitParentId, nodeMap, isUpperKind, UPPER_META } from '../utils/orgLayers.js';   // 🏢 แม่ที่เป็นหน่วย + ป้ายชั้นบน (04/11 · 20/11)
+import { UNIT_META, isRegistryGap, isUnderUpper } from '../utils/orgUpper.js';   // 🌐 ป้าย/เลเวลชุดเดียวทุกแท็บ + แถวยังไม่ลงผัง (22/12)
+import { registryFailText } from '../utils/useMasterRows.js';
 import { supabase } from '../supabaseClient';
 import { checkWriteRows } from '../utils/dbWrite';
 import { toast } from './Toast';
@@ -26,13 +28,16 @@ import { printOrgChart } from '../lib/orgChartPrint';
 import Icon from './Icon';   // 🖨️ ใบผังองค์กร FM-HRM-I-001
 import BusyButton from './BusyButton';
 import Switch from './Switch';
+import Segmented from './Segmented';
+import NoticeBar from './NoticeBar';
+import { LevelTag, GapTag } from './OrgUpperPanel';
 
 /** ชั้นในผัง ↔ "เลเวล" ที่โรงงานใช้ (= หลักที่ 5 ของรหัส CC · ดู utils/roleMeta.js ORG_LEVELS)
  *  🔴 ป้ายอ่านอย่างเดียว — ระบบไม่เคยตัดสินชั้นจากตัวเลข */
 const KIND_META = {
-  section:    { th: 'ส่วนงาน', icon: '🏢', level: 4, color: '#4d9fff' },
-  department: { th: 'แผนก',    icon: '🏭', level: 5, color: '#22c55e' },
-  line:       { th: 'กลุ่ม',    icon: '▦',  level: 6, color: '#f59e0b' },
+  section:    { ...UNIT_META.section, color: '#4d9fff' },
+  department: { ...UNIT_META.department, color: '#22c55e' },
+  line:       { ...UNIT_META.line, color: '#f59e0b' },
   /* 🏢 ชั้นบน เลเวล 0–3 (20/11) — ป้าย/เลเวลมาจาก UPPER_META ที่เดียว · ไม่มีรหัส CC (ใช้รหัส SAP ใน `code`) */
   ...Object.fromEntries(Object.entries(UPPER_META).map(([k, m]) => [k, { ...m, color: 'var(--purple)' }])),
 };
@@ -40,13 +45,20 @@ const KIND_META = {
 /* 🔴 "ทีม" ไม่ใช่ชั้นในผังองค์กรจริง (22/10 · คำสั่ง user: *"ระดับ team คือไว้ set กะ การทำงาน
    ไม่มีอยู่ใน organize จริง"*) — ยืนยันจากข้อมูล: ทีมทั้ง 24 แถว **ไม่มี cost_center เลยสักตัว**
    และไม่มีในใบ ORG-001/ORG-015 ที่ HR ออกจริง
-   ⇒ มุมมองผัง + ใบ export ตัดทีมออก · ทีมยังอยู่ใน `org_nodes` และจัดการที่แท็บ "จัดการหน่วยงาน"
+   ⇒ มุมมองผัง + ใบ export ตัดทีมออก · ทีมยังอยู่ใน `org_nodes` และจัดการที่แท็บ "ทีม (จัดกะ)"
      เพราะ `useOrgTeams()` อ่านไปทำลิสต์กะทั้งระบบ — **ห้ามลบแถวทีมทิ้ง**
    🔴 กฎความซื่อสัตย์ของจอ: กรองออกแล้วต้องเขียนบนจอว่าซ่อนไปกี่รายการ ห้ามหายเงียบ */
 const ORG_KINDS = ['section', 'department', 'line'];   // 🏢 ชั้นบน (plant/company) ไม่อยู่ในผังโรงงาน — orgLayers.UNIT_KINDS
 
-export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false, onChanged }) {
+/* 🌐 2 มุม (22/12 · user: "ควรเห็นภาพกว้าง … ตั้งแต่ไทยซัมมิทกรุ๊ปแตกออกมา")
+   ภาพรวมกลุ่ม = หยุดที่โรงงาน + จำนวนส่วนงาน · ลงถึงกลุ่ม = ผังเต็มแบบเดิม */
+const VIEW_OPTIONS = [{ value: 'group', label: 'ภาพรวมกลุ่ม (ถึงโรงงาน)' }, { value: 'full', label: 'ลงถึงกลุ่ม' }];
+const NO_REGISTRY = { gaps: [], failed: false, reload: () => {} };
+
+export default function OrgTreeView({ nodes = [], registry = NO_REGISTRY, scopeCtx = {}, canEdit = false, onChanged }) {
   const [q, setQ] = useState('');
+  const [view, setView] = useState(scopeCtx?.isAdmin ? 'group' : 'full');   // แอดมินทั้งระบบเริ่มที่ภาพกว้าง
+  const [showGaps, setShowGaps] = useState(true);
   const [showOff, setShowOff] = useState(false);
   const [empCount, setEmpCount] = useState(null);   // null = ยังไม่โหลด (ห้ามโชว์ 0 ตอนไม่รู้)
   const [moving, setMoving] = useState(null);       // id ของโหนดที่กำลังเลือกปลายทาง
@@ -71,7 +83,10 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
   const orgNodes = useMemo(() => nodes.filter(n => ORG_KINDS.includes(n.kind)), [nodes]);
   /* 🏢 ชั้นบน (Group → SPG → Company → Plant) วาดเป็นหัวสายเหนือส่วนงาน (20/11) — เฉพาะที่เปิดใช้ */
   const upperNodes = useMemo(() => nodes.filter(n => isUpperKind(n.kind) && n.is_active !== false), [nodes]);
-  const treeNodes = useMemo(() => [...upperNodes, ...orgNodes], [upperNodes, orgNodes]);
+  /* แถว "ยังไม่ลงผัง" จากทะเบียน (id `reg:…`) วาดเฉยๆ — ห้ามเอาไปเขียน/ย้าย/พิมพ์ (ใบพิมพ์ใช้ `nodes` จริง) */
+  const { gaps, failed, reload } = registry;
+  const treeNodes = useMemo(() => [...upperNodes, ...(showGaps ? gaps : []), ...orgNodes], [upperNodes, gaps, showGaps, orgNodes]);
+  const groupOnly = view === 'group' && !q.trim();   // ค้นหา = ต้องเจอทุกชั้น
   /* 🔴 นับเฉพาะ kind='team' — เดิมเป็น `nodes.length - orgNodes.length` = นับชั้นบนเป็นทีมด้วย */
   const teamCount = nodes.filter(n => n.kind === 'team').length;
 
@@ -122,7 +137,7 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
     /* อยู่ใต้ชั้นบนที่วาดอยู่ = วาดผ่านสายของชั้นบนแล้ว (ห้ามวาดซ้ำที่ราก) */
     const upIds = new Set(upperNodes.map(n => String(n.id)));
     const underUpper = (n) => n.parent_id != null && upIds.has(String(n.parent_id));
-    const uppers = upperNodes.filter(n => !underUpper(n));
+    const uppers = upperNodes.filter(n => !underUpper(n));   // แถวยังไม่ลงผังมีแม่เสมอ ⇒ ไม่มีทางเป็นราก
     const secs = orgNodes.filter(n => n.kind === 'section' && !underUpper(n));
     const floats = orgNodes.filter(n => n.kind !== 'section' && unitParentId(n, byId) == null && !underUpper(n));
     return { uppers: [...uppers].sort(orgNodeCompare), secs: [...secs].sort(orgNodeCompare), floats: [...floats].sort(orgNodeCompare) };
@@ -172,28 +187,29 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
     if (n.is_active === false && !showOff) return null;
     const meta = KIND_META[n.kind] || { th: n.kind, icon: '•', level: null, color: 'var(--muted)' };
     if (isUpperKind(n.kind)) {
-      /* ชั้นบน: อ่านอย่างเดียว · ไม่มี CC/ย้าย/ตกทอด (การตกทอดทุกชนิดหยุดที่ชั้นบน — orgLayers.js) */
+      /* ชั้นบน: อ่านอย่างเดียว · ไม่มี CC/ย้าย/ตกทอด (การตกทอดทุกชนิดหยุดที่ชั้นบน — orgLayers.js)
+         เพิ่ม/แก้ที่แท็บจัดการหน่วยงาน (OrgUpperPanel) ที่เดียว */
       const up = deepCount?.get(n.id);
+      const gap = isRegistryGap(n);
+      const kidsUp = (kids.get(n.id) || []).filter(k => !groupOnly || isUpperKind(k.kind));
+      const secCount = gap ? 0 : orgNodes.filter(x => x.kind === 'section' && x.is_active !== false && isUnderUpper(x.id, n.id, nodes)).length;
       return (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap',
             padding: '5px 8px', marginLeft: depth * 22, borderLeft: depth ? '2px solid var(--border2)' : 'none',
-            background: 'var(--bg3)', borderRadius: 'var(--r-md)', marginBottom: 2 }}>
+            background: gap ? 'transparent' : 'var(--bg3)', borderRadius: 'var(--r-md)', marginBottom: 2 }}>
             <span style={{ fontSize: 13 }}><Icon glyph={meta.icon} size="1em" /></span>
-            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{n.name}</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: gap ? 'var(--muted)' : 'var(--text)' }}>{n.name}</span>
             {n.code && n.code !== n.name && (
               <span title={tr('รหัสในทะเบียนกลุ่ม (SAP / Com Code)')} style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'monospace' }}>({n.code})</span>
             )}
-            {/* สีเป็น token (var) ⇒ ต่อท้าย alpha แบบป้ายชั้นหน่วยไม่ได้ — ใช้กรอบเส้นแทน */}
-            <span style={{ fontSize: 11, fontWeight: 700, padding: '0 6px', borderRadius: 'var(--r-xs)',
-              color: meta.color, border: `1px solid ${meta.color}` }}>
-              {tr(meta.th)} · {tr("เลเวล")} {meta.level}
-            </span>
-            {deepCount === null
+            <LevelTag kind={n.kind} />
+            {gap ? <GapTag /> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{secCount} {tr('ส่วนงาน')}</span>}
+            {gap ? null : deepCount === null
               ? <span style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph="👤" size="1em" /> …</span>
               : up > 0 && <span title={tr('จำนวนพนักงานทั้งสาย (รวมหน่วยลูก)')} style={{ fontSize: 11, color: 'var(--text2)' }}>{up}</span>}
           </div>
-          {(kids.get(n.id) || []).map(k => <Row key={k.id} n={k} depth={depth + 1} />)}
+          {kidsUp.map(k => <Row key={k.id} n={k} depth={depth + 1} />)}
         </>
       );
     }
@@ -288,6 +304,8 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
     <div className="card" style={{ padding: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
         <SearchInput value={q} onChange={setQ} fields={tr("ชื่อหน่วย / รหัส / CC")} />
+        <Segmented value={view} onChange={setView} options={VIEW_OPTIONS} label={tr('มุมที่ดู')} size="sm" />
+        {gaps.length > 0 && <Switch checked={showGaps} onChange={setShowGaps}>{tr('โชว์ที่ยังไม่ลงผัง (')}{gaps.length})</Switch>}
         <button type="button" className="tbtn" onClick={() => doPrint({ mode: 'overall' })} disabled={printing}
           title={tr('ออกใบแผนผังองค์กรทั้งโรงงาน (ฝ่าย → ส่วน → แผนก) ตามฟอร์ม FM-HRM-I-001')}
           style={{ fontSize: 12, padding: '3px 10px' }}>{tr('ผังใหญ่ (ทั้งโรงงาน)')}</button>
@@ -296,11 +314,26 @@ export default function OrgTreeView({ nodes = [], scopeCtx = {}, canEdit = false
           {tr("ลำดับชั้นมาจากผัง (หน่วยแม่) ไม่ใช่ตัวเลขรหัส · เทา = ตกทอดจากหน่วยแม่")}
         </span>
       </div>
+      {failed && (
+        <NoticeBar tone="warn" style={{ marginBottom: 6 }} action={{ label: 'โหลดใหม่', onClick: reload }}>
+          {tr(registryFailText('ทะเบียนบริษัท/โรงงาน'))}
+        </NoticeBar>
+      )}
+      {showGaps && gaps.length > 0 && (
+        <div style={{ fontSize: 11.5, color: 'var(--text2)', marginBottom: 6 }}>
+          {tr('“ยังไม่ลงผัง” = มีในทะเบียนบริษัทหรือ Cost Center แต่ยังไม่มีในผัง · เพิ่มที่แท็บ “จัดการหน่วยงาน”')}
+        </div>
+      )}
+      {groupOnly && (
+        <div style={{ fontSize: 11.5, color: 'var(--text2)', marginBottom: 6 }}>
+          {tr('มุมนี้หยุดที่โรงงาน — กด “ลงถึงกลุ่ม” เพื่อดูส่วนงาน/แผนก/กลุ่ม')}
+        </div>
+      )}
       {/* 🔴 ห้ามซ่อนเงียบ — บอกตรงๆ ว่าตัดอะไรออกและของนั้นไปอยู่ไหน */}
       {teamCount > 0 && (
         <div style={{ fontSize: 11.5, color: 'var(--text2)', marginBottom: 6 }}>
           {tr("ไม่นับทีม")} {teamCount} {tr('รายการ —')} <b>{tr('ทีม A/B/C ใช้จัดกะการทำงาน ไม่ใช่ชั้นในผังองค์กร')}</b>
-          {' '}({tr("จัดการที่แท็บ “จัดการหน่วยงาน")}”)
+          {' '}({tr("จัดการที่แท็บ “ทีม (จัดกะ)”")})
         </div>
       )}
       {empCount === undefined && (

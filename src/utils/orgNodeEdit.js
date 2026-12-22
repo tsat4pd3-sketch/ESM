@@ -7,6 +7,7 @@
    · ไล่สายไม่ครบ / แม่หาไม่เจอ / ชั้นแม่ผิด = **บล็อก (fail-closed)**
    · ชั้น section + department ที่ "ขึ้นตรงฝ่าย" (ไม่มีแม่) = admin เท่านั้น (โครงบริษัท)      */
 import { ORG_KIND_TH } from './orgNodeRefs.js';
+import { upperShapeBlockReason } from './orgUpper.js';   // 🏢 รูปผังชั้นบน — ใช้กับทุกคนรวม admin (22/12)
 
 /** ชั้นแม่ที่ถูกต้องของแต่ละชั้น — ชั้นที่ไม่อยู่ในนี้ (section) = admin เท่านั้น */
 export const ORG_PARENT_KIND = { department: 'section', line: 'department', team: 'line' };
@@ -47,11 +48,12 @@ export function canAddOrgNodeUnder(kind, parentId, ctx = {}) {
 }
 
 /** เหตุผลที่บันทึกไม่ได้ (ข้อความไทยพร้อมโชว์) · ผ่าน = null
-    form = { kind, parentId, editing } — editing = แถวเดิมที่โหลดมา (null = เพิ่มใหม่) */
+    form = { kind, parentId, editing, code? } — editing = แถวเดิมที่โหลดมา (null = เพิ่มใหม่)
+    🏢 ชั้นบน (กลุ่มบริษัท/SPG/บริษัท/โรงงาน) = admin เท่านั้น เหมือนส่วนงาน + ต้องวางถูกชั้นและรหัสไม่ซ้ำ */
 export function orgSaveBlockReason(form = {}, ctx = {}) {
   const { kind, parentId, editing = null } = form;
   const th = ORG_KIND_TH[kind] || 'หน่วยงาน';
-  if (ctx?.isAdmin) return null;
+  if (ctx?.isAdmin) return upperShapeBlockReason(form, ctx.nodes);
   if (editing) {
     if (!canEditOrgNode(editing, ctx)) return `ไม่มีสิทธิ์แก้${th}นี้ — ทำได้เฉพาะใต้ส่วนงานของคุณ`;
     const moved = String(editing.parent_id ?? '') !== String(parentId ?? '');
