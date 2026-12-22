@@ -20,7 +20,7 @@ import PersonSelect from '../components/PersonSelect';
 import WfFormFields from '../components/WfFormFields';
 import WfFormBuilder from '../components/WfFormBuilder';   // 🧲 ลากวางออกแบบฟอร์ม · 03/12
 import WfFlowBuilder from '../components/WfFlowBuilder';   // 🔀 ผังขั้นลากวาง + แยกทาง · 03/12
-import { WarnBar, btn, ghost, card, inp, recTh, recTd, Field } from '../components/NpiUi';
+import { WarnBar, btn, ghost, card, inp, thSt, tdSt, Field } from '../components/NpiUi';
 import { toast } from '../components/Toast';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
 import { hasPermission } from '../utils/permissions';
@@ -122,17 +122,16 @@ export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
       {tab === 'list' && (
         <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
           {!defs.length ? <div style={{ padding: 14, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบงาน — กด "+ ใบงานใหม่"')}</div> : (
-            <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
-              <thead><tr><th style={recTh}>{tr('ใบงาน')}</th><th style={recTh}>{tr('รหัส')}</th><th style={recTh}>{tr('เจ้าของ')}</th><th style={recTh}>{tr('สถานะ')}</th><th style={recTh}>{tr('เวอร์ชันล่าสุด')}</th></tr></thead>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+              <thead><tr><th style={thSt}>{tr('ใบงาน')}</th><th style={thSt}>{tr('รหัส')}</th><th style={thSt}>{tr('เจ้าของ')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('เวอร์ชันล่าสุด')}</th></tr></thead>
               <tbody>{defs.map(d => {
                 const lv = latestOf[d.id];
                 return (
-                  <tr key={d.id} tabIndex={0} onClick={() => openDef(d.id)}
-                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDef(d.id); } }}>
-                    <td style={{ ...recTd, fontWeight: 800, color: 'var(--text)' }}>{d.name}</td>
-                    <td style={recTd}>{d.key}</td><td style={recTd}>{d.owner_section}</td>
-                    <td style={recTd}>{tr(DSTATUS[d.status] || d.status)}</td>
-                    <td style={recTd}>{lv ? `v${lv.version_no} · ${tr(VSTATUS[lv.status] || lv.status)}` : '—'}{lv?.review_note && lv.status === 'draft' ? ` · ↩ ${lv.review_note}` : ''}</td>
+                  <tr key={d.id} onClick={() => openDef(d.id)} style={{ cursor: 'pointer' }}>
+                    <td style={{ ...tdSt, fontWeight: 800, color: 'var(--text)' }}>{d.name}</td>
+                    <td style={tdSt}>{d.key}</td><td style={tdSt}>{d.owner_section}</td>
+                    <td style={tdSt}>{tr(DSTATUS[d.status] || d.status)}</td>
+                    <td style={tdSt}>{lv ? `v${lv.version_no} · ${tr(VSTATUS[lv.status] || lv.status)}` : '—'}{lv?.review_note && lv.status === 'draft' ? ` · ↩ ${lv.review_note}` : ''}</td>
                   </tr>
                 );
               })}</tbody>
