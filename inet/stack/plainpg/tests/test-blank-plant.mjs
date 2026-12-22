@@ -49,17 +49,19 @@ insert into org_nodes values ('${TSG}','company_group','TSG',null,null,null), ('
 create table employees (id uuid primary key default gen_random_uuid(), name text, org_node_id uuid references org_nodes(id));
 insert into employees (name, org_node_id) values ('e', '${SEC}');
 create table profiles (id uuid primary key references auth.users(id), full_name text, role text, employee_id uuid references employees(id), line_id int references production_lines(id),
-  org_node_id uuid references org_nodes(id), section text, sections text[], resp_cost_centers text[] not null default '{}', avatar_url text, plant_node_id uuid default '${P4}');
+  org_node_id uuid references org_nodes(id), section text, sections text[], resp_cost_centers text[] not null default '{}', avatar_url text, all_units boolean not null default false, plant_node_id uuid default '${P4}');
 insert into auth.users (id, email, encrypted_password) values ('${S}','super@x','HASH'), ('${U}','user@x','H2');
 insert into auth.identities (user_id, identity_data) values ('${S}','{"email":"super@x"}'), ('${U}','{"email":"user@x"}');
 insert into auth.sessions (user_id) values ('${S}');
-insert into profiles select '${S}'::uuid,'Super','admin', e.id, 1, '${SEC}'::uuid, 'PD1', '{PD1}'::text[], '{2140}'::text[], 'http://a' from employees e;
+insert into profiles select '${S}'::uuid,'Super','manager', e.id, 1, '${SEC}'::uuid, 'PD1', '{PD1}'::text[], '{2140}'::text[], 'http://a' from employees e;
 insert into profiles (id, full_name, role) values ('${U}','User','leader');
 create table role_permissions (id serial primary key, role text, updated_by uuid references auth.users(id)); insert into role_permissions (role, updated_by) values ('admin','${U}');
 create table permission_catalog (k text); insert into permission_catalog values ('a');
 create table wf_defs (id int primary key, created_by uuid references profiles(id)); insert into wf_defs values (1,'${U}');
 create table notification_settings (id int, vapid_public_key text); insert into notification_settings values (1,'KEY');
 create table cost_centers (code text primary key); insert into cost_centers values ('2140'),('2110');
+create table companies (code text primary key); insert into companies values ('2100');
+create table kpi_catalog (k text); insert into kpi_catalog values ('oee');
 create table org_assignments (id serial primary key, profile_id uuid references profiles(id)); insert into org_assignments (profile_id) values ('${U}');
 create table qa_fme_config (id int, scope_node_id uuid, updated_by uuid references profiles(id)); insert into qa_fme_config values (1,'${P4}','${U}'), (1,null,'${U}');
 create table audit_log (id serial primary key, note text); insert into audit_log (note) values ('old');
@@ -78,7 +80,7 @@ create table dt_alert_config (id int, scope_node_id uuid); insert into dt_alert_
   ok((await run(db, 'postgres', IN, 'apply'))?.includes('Supabase'), 'ฐานชื่อ postgres (Supabase) = หยุด แม้คำยืนยันถูก');
   ok((await run(db, 'postgres', NEW, 'apply'))?.includes('Supabase'), 'ฐาน postgres + คำยืนยันทาง ก = หยุด');
   ok((await run(db, 'thai_summit_esm', IN, 'apply'))?.includes('Job 8'), 'ฐาน INET ที่ยังไม่ลงชุดกรุ๊ป = หยุด');
-  await db.exec(grpBase('thai_summit_esm', ['cost_centers', 'org_divisions', 'role_permissions', 'org_nodes', 'org_assignments', 'uom_units', 'energy_emission_factors'], ['qa_fme_config', 'dt_alert_config']));
+  await db.exec(grpBase('thai_summit_esm', ['cost_centers', 'companies', 'kpi_catalog', 'org_divisions', 'role_permissions', 'org_nodes', 'org_assignments', 'uom_units', 'energy_emission_factors'], ['qa_fme_config', 'dt_alert_config']));
   await db.exec(`create table grp.super_users (profile_id uuid primary key references profiles(id), note text);
 create table grp.site_admins (id serial primary key, site_node_id uuid not null references org_nodes(id), profile_id uuid not null references profiles(id)); insert into grp.site_admins (site_node_id, profile_id) values ('${P5}','${U}');
 create table grp.profile_home (profile_id uuid primary key, plant_node_id uuid not null, note text, created_at timestamptz default now());
@@ -103,17 +105,18 @@ create table grp.settings (key text); insert into grp.settings values ('profile_
     for (const t of zero) if (await n(db, t)) left.push(t);
     ok(left.length === 0, `ข้อมูลโรงงาน/ประวัติ/audit ว่างหมด ${left}`);
     const p = (await db.query(`select p.*, u.email, u.encrypted_password h, i.email ie from profiles p join auth.users u using (id) join auth.identities i on i.user_id = p.id`)).rows;
-    ok(p.length === 1 && p[0].id === S && p[0].role === 'admin' && p[0].h === 'HASH' && p[0].ie === 'super@x' && await n(db, 'auth.users') === 1, 'เหลือบัญชี super คนเดียว · รหัสผ่านเดิม');
+    ok(p.length === 1 && p[0].id === S && p[0].role === 'admin' && p[0].all_units === true && p[0].h === 'HASH' && p[0].ie === 'super@x' && await n(db, 'auth.users') === 1, 'เหลือบัญชี super คนเดียว · รหัสผ่านเดิม · ปรับเป็น admin + ข้ามหน่วยได้');
     ok(p.length === 1 && p[0].employee_id === null && p[0].line_id === null && p[0].org_node_id === null && p[0].section === null && p[0].sections === null
       && p[0].resp_cost_centers.length === 0 && p[0].avatar_url === null, 'super ไม่เหลือค่าที่ชี้ของ TSAT4');
     ok(await n(db, 'grp.super_users') === 1 && await n(db, 'grp.profile_home', `plant_node_id = '${P4}'`) === 1, 'ยังเป็น super + มีโรงงานบ้าน');
     ok(await n(db, 'org_nodes') === 3 && await n(db, 'org_nodes', "kind = 'section'") === 0 && await n(db, 'org_nodes', 'ref_line_id is not null') === 0
-      && await n(db, 'org_nodes', 'division is not null') === 1, 'ผังเหลือชั้นบน');
-    ok(await n(db, 'cost_centers') === 2 && await n(db, 'org_divisions') === 1 && await n(db, 'notification_settings') === 1 && await n(db, 'permission_catalog') === 1, 'ทะเบียนกลาง + กุญแจ push อยู่ครบ');
-    ok(await n(db, 'qa_fme_config') === 1 && await n(db, 'qa_fme_config', 'scope_node_id is null and updated_by is null') === 1, 'ค่าตั้ง: เหลือค่ากรุ๊ป');
-    ok(await n(db, 'role_permissions', 'updated_by is null') === 1 && await n(db, 'wf_defs', 'created_by is null') === 1, 'ตารางที่เก็บไม่ชี้คนที่ถูกลบ');
-    ok(await n(db, 'uom_units') === 1 && await n(db, 'energy_emission_factors') === 1 && await n(db, 'energy_utilities') === 1
-      && await n(db, 'dt_alert_config') === 1 && await n(db, 'dt_alert_config', 'scope_node_id is null') === 1, 'ตารางที่มาจาก DR: ทะเบียนกลาง + ค่ากรุ๊ปอยู่ครบ (ล้างในฐานรวมครั้งเดียว)');
+      && await n(db, 'org_nodes', 'division is not null') === 0, 'ผังเหลือชั้นบน (ทะเบียนฝ่ายถูกล้าง = ช่องฝ่ายว่าง)');
+    ok(await n(db, 'cost_centers') === 2 && await n(db, 'companies') === 1 && await n(db, 'notification_settings') === 1 && await n(db, 'permission_catalog') === 1 && await n(db, 'role_permissions') === 1, 'เก็บ: ชุดสิทธิ์ + ผังกลุ่ม (บริษัท · CC) + กุญแจ push');
+    ok(await n(db, 'org_divisions') === 0 && await n(db, 'kpi_catalog') === 0 && await n(db, 'wf_defs') === 0, '22/12: ทะเบียนกลางอื่น (ฝ่าย · KPI · แม่แบบ workflow) ถูกล้าง');
+    ok(await n(db, 'qa_fme_config') === 0, '22/12: ค่าตั้งต่อไซต์ล้างทั้งตาราง (รวมค่ากรุ๊ป)');
+    ok(await n(db, 'role_permissions', 'updated_by is null') === 1 && await n(db, 'role_permissions') === 1, 'ตารางที่เก็บไม่ชี้คนที่ถูกลบ');
+    ok(await n(db, 'uom_units') === 0 && await n(db, 'energy_emission_factors') === 0 && await n(db, 'energy_utilities') === 0
+      && await n(db, 'dt_alert_config') === 0, 'ตารางที่มาจาก DR: ทะเบียน + ค่าตั้งถูกล้างหมด (ล้างในฐานรวมครั้งเดียว)');
     ok(await n(db, 'archive.grp_backup') === 1 && await n(db, 'grp.settings') === 1 && await n(db, 'auth.schema_migrations') === 1 && await n(db, 'storage.buckets') === 1, 'ของระบบอยู่ครบ');
   }
   await db.exec(`insert into four_m_logs (by_id) values ('${S}'); update role_permissions set role = 'x'`);

@@ -25,10 +25,11 @@
 --   ② grp ที่ผูกคน/ประวัติ = ล้าง: super_users · site_admins · admin_log · profile_home · overview_nodes ·
 --      storage_object_plant (ไฟล์ถูกล้าง) · template_log · ตาราง grp อื่น (ตั้งค่า/แม่แบบ/สวิตช์โมดูล) = เก็บ
 --   ③ archive.grp_* (สำรองของชุดกรุ๊ปไว้ย้อนกลับ) = เก็บ
---   ④ ทะเบียนกลางของทั้งเครือ = grp.shared_tables ของฐานนั้น (บริษัท · Cost Center · แคตตาล็อก KPI · หน่วยนับ ฯลฯ) = เก็บ
---      ยกเว้น org_nodes (ข้อ ①) · org_assignments (ผูกคน = ล้าง) · energy_utilities เก็บด้วย (ค่าแปลงคาร์บอนชี้แบบ not null) ·
---      notification_settings เก็บด้วย (กุญแจ push ใช้ร่วมทั้งเครือ)
---   ⑤ ตารางค่าตั้งต่อไซต์ (grp.config_tables) = เก็บ "ค่ากรุ๊ป" (scope_node_id ว่าง) ล้างแถวของไซต์ — ไซต์ใหม่ตั้งต้นจากค่ากรุ๊ป
+--   ④ (แก้ 22/12 · user "ล้างทุกอย่างเลย ยกเว้น user tsat4pd3 … เก็บแค่เรื่องจัดการสิทธิ์") เก็บแค่:
+--      ชุดสิทธิ์ (role_permissions · permission_catalog · nav_groups) · ผังกลุ่ม (companies · cost_centers + ผังชั้นบน ข้อ ①) ·
+--      กุญแจ push (notification_settings) · อายุ log (audit_log_retention) — ทะเบียนกลางอื่นใน grp.shared_tables = ล้าง
+--   ⑤ ตารางค่าตั้งต่อไซต์ (grp.config_tables) = ล้างทั้งตาราง (เดิมเก็บค่ากรุ๊ป · 22/12 ล้างหมด)
+--   ⑥ บัญชี super = role admin + all_units (คุมได้ทุกอย่าง)
 --   ทาง ก ไม่เก็บบัญชีใครไว้ ⇒ ต้องสร้าง super เอง · ฐาน DR มี grp แต่ไม่มีผัง/โปรไฟล์ = ข้ามขั้นผังกับบัญชี
 -- 📄 tests/test-blank-plant.mjs · db-setup-job/11-blank-tsat4.yaml · docs/modules/inet-migration.md §14
 \set ON_ERROR_STOP on
@@ -48,29 +49,26 @@ begin;
 
 -- รายการกลางใช้ร่วมกันระหว่างขั้นล้างกับขั้นตรวจ (อยู่แค่ในทรานแซกชันนี้)
 create temp table blank_keep (tname text primary key) on commit drop;
+-- ชุดสิทธิ์ (role × คีย์สิทธิ์ + หมวดเมนูที่จอ /permissions ใช้จัดกลุ่ม) = เก็บทุกทาง · ค่าปัจจุบันเป็นค่าตั้งต้นของโปรแกรมเปล่า
 insert into blank_keep values
-  ('public.role_permissions'), ('public.permission_catalog'), ('public.nav_groups'),
-  ('public.notification_rules'), ('public.wf_defs'), ('public.wf_versions'),
-  ('public.doc_forms'), ('public.doc_form_revisions');
--- ตารางค่าตั้งที่เก็บเฉพาะค่ากรุ๊ป (⑤)
+  ('public.role_permissions'), ('public.permission_catalog'), ('public.nav_groups');
+-- ตารางค่าตั้งที่เก็บเฉพาะค่ากรุ๊ป (⑤ · โหมดโรงงานเดียวไม่ใช้ · โหมดกรุ๊ปตั้งแต่ 22/12 ล้างทั้งตาราง)
 create temp table blank_cfg (tname text primary key) on commit drop;
 do $$
 begin
-  if to_regnamespace('grp') is null then return; end if;
-  insert into blank_keep values ('public.notification_settings'), ('public.energy_utilities');
-  if to_regclass('grp.shared_tables') is not null then
-    insert into blank_keep
-    select 'public.' || s.table_name from grp.shared_tables s
-     where s.db_name = current_database() and s.table_name not in ('org_nodes', 'org_assignments')
-    on conflict do nothing;
+  if to_regnamespace('grp') is null then
+    -- ทาง ก แบบเดิม (16/12 "เก็บตั้งค่าระบบ"): กฎแจ้งเตือน · แม่แบบ workflow · ทะเบียนฟอร์ม
+    insert into blank_keep values ('public.notification_rules'), ('public.wf_defs'), ('public.wf_versions'),
+      ('public.doc_forms'), ('public.doc_form_revisions');
+    return;
   end if;
-  if to_regclass('grp.config_tables') is not null then
-    insert into blank_cfg
-    select 'public.' || t.table_name from grp.config_tables t
-     where t.db_name = current_database() and 'public.' || t.table_name not in (select tname from blank_keep)
-       and exists (select 1 from pg_attribute a where a.attrelid = to_regclass('public.' || t.table_name)
-                    and a.attname = 'scope_node_id' and not a.attisdropped);
-  end if;
+  -- โหมดกรุ๊ป (22/12 · user "ล้างทุกอย่างเลย … เก็บแค่เรื่องจัดการสิทธิ์ที่จำค่าปัจจุบันไว้เป็น default ที่เหลือล้างได้เลย"):
+  --   เก็บเพิ่มเฉพาะ "โครงของโปรแกรม" ที่ไม่ใช่ข้อมูลโรงงาน —
+  --   ผังกลุ่ม (ทะเบียนบริษัท + Cost Center ใต้ 18 โรงงาน · ลงจากไฟล์ในรีโปโดย Job 8 · ผังชั้นบนเก็บที่ขั้นผังข้างล่าง)
+  --   กุญแจ push (ล้าง = แจ้งเตือนบนมือถือใช้ไม่ได้ทั้งเครือ) · ตั้งค่าอายุ log (งาน cron กวาด audit อ่าน)
+  --   ทะเบียนกลางอื่น (KPI · หน่วยนับ · ตำแหน่ง · กฎแจ้งเตือน · แม่แบบ workflow · ทะเบียนฟอร์ม · ค่าตั้งทุกไซต์) = ล้าง
+  insert into blank_keep values ('public.notification_settings'), ('public.audit_log_retention'),
+    ('public.companies'), ('public.cost_centers');
 end $$;
 -- บัญชี super ที่เก็บไว้ (ทาง ข · ฐาน Main เท่านั้น): สำเนาแถว + จำนวนที่ต้องเหลือหลังล้าง
 create temp table blank_super (id uuid primary key) on commit drop;
@@ -186,7 +184,15 @@ begin
       execute format('update blank_save_3 set %I = %s', r.col,
         case when r.notnull and r.ty like '%[]' then quote_literal('{}') when r.notnull then quote_literal('') else 'null' end);
     end loop;
-    raise notice 'เก็บบัญชี super % คน', (select count(*) from blank_super);
+    -- 22/12 (user "ปรับเป็น admin ระบบที่คุมได้ทุกอย่าง"): super = role admin + ใบผ่านข้ามหน่วย (all_units) ด้วย
+    --   ไม่พึ่งค่าที่สำเนามาจาก Supabase · ตัวคุมทั้งเครือจริง = grp.super_users (ลงโดย Job 8 SUPER_EMAIL)
+    for r in
+      select a.attname as col from pg_attribute a
+       where a.attrelid = 'public.profiles'::regclass and not a.attisdropped and a.attname in ('role', 'all_units')
+    loop
+      execute format('update blank_save_3 set %I = %s', r.col, case r.col when 'role' then quote_literal('admin') else 'true' end);
+    end loop;
+    raise notice 'เก็บบัญชี super % คน (role admin + ข้ามหน่วยได้)', (select count(*) from blank_super);
   end if;
 
   -- 1) รายชื่อตารางที่จะล้าง
