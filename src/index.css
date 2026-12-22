@@ -620,6 +620,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
   .seg > button:last-child { border-right: 1px solid var(--border2); }
 }
 
+/* 🔘 แผงแคบบนเดสก์ท็อป (22/12 · แผงตั้งค่าการ์ดแดชบอร์ด กว้าง ~250px) — ใส่ class `seg-wrap` ที่กรอบแผง
+   ให้ <Segmented> ข้างในขึ้นบรรทัดใหม่แบบเดียวกับมือถือข้างบน · เจอจริง: "เรียงลำดับ" 4 ปุ่มกว้าง 329px ล้นขอบแผง 74px
+   opt-in เฉพาะกรอบที่ใส่ class — หน้าอื่นบนเดสก์ท็อปไม่เปลี่ยน */
+.seg-wrap .seg { flex-wrap: wrap; height: auto; flex-shrink: 1; max-width: 100%; }
+.seg-wrap .seg > button { min-height: var(--ctl-h); flex: 1 1 auto; border-bottom: 1px solid var(--border2); margin: 0 -1px -1px 0; }
+.seg-wrap .seg > button:last-child { border-right: 1px solid var(--border2); }
+.seg-wrap .seg.seg-sm { height: auto; }
+.seg-wrap .seg.seg-sm > button { min-height: 28px; }
+
 /* ─── Overlay / Modal ────────────────────────────────────────────────────── */
 /* ⚠️ กฎเหล็ก (2026-08-04) — modal ต้องเลื่อนได้เสมอเมื่อเนื้อหาสูงกว่าจอ
    บั๊กเดิม: `position:fixed; align-items:center` + ไม่มี overflow → เนื้อหาสูงกว่าจอจะ

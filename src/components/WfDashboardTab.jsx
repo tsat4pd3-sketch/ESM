@@ -1220,7 +1220,7 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
         )}
 
         {/* ขวา = ตั้งค่าการ์ดที่เลือก */}
-        <div style={{ ...card, position: 'sticky', top: 8 }}>
+        <div className="seg-wrap" style={{ ...card, position: 'sticky', top: 8 }}>
           {!cur ? <div style={muted}>{tr('เลือกการ์ดบนผืนงานเพื่อตั้งค่า')}</div> : (
             <div>
               <div style={{ fontWeight: 800, fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}><Icon glyph={cardMeta(cur.type)?.icon} size={14} />{tr(cardMeta(cur.type)?.label || '')}</div>

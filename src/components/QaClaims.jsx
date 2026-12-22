@@ -19,6 +19,7 @@ import { notifyEvent } from '../utils/notifyEvent';
 import { checkWriteRows } from '../utils/dbWrite';
 import LineSelect from './LineSelect';
 import FilterBar from './FilterBar';
+import SearchInput from './SearchInput';
 import Segmented from './Segmented';
 import { ALL } from '../utils/filterLabels';
 import PartSelect from './PartSelect';
@@ -72,6 +73,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
   const { fullName } = useContext(UserContext);
   const [list, setList] = useState([]);
   const [filter, setFilter] = useState('active');
+  const [q, setQ] = useState('');   // 🔍 21/12 ค้นเลขเคลม / ลูกค้า / พาร์ท / ไลน์ / อาการ
   const [detail, setDetail] = useState(null);
   const fc = useFieldCheck(detail, CLAIM_RULES);
   const [busy, setBusy] = useState(false);
@@ -93,7 +95,13 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
      🔴 บั๊ก 19/10: เดิม `lines.includes(ชื่อไลน์)` ทั้งที่ `lines` เป็นแถว object = ไม่ตรงเลย ⇒ เคลมที่ระบุไลน์หายทุกใบ */
   const scoped = useMemo(() => list.filter((c) => !scopeNames || !c.line_name || scopeNames.has(c.line_name)), [list, scopeNames]);
   const hiddenN = list.length - scoped.length;
-  const shown = useMemo(() => scoped.filter((c) => qaDocInFilter(c, filter)), [scoped, filter]);
+  const byStatus = useMemo(() => scoped.filter((c) => qaDocInFilter(c, filter)), [scoped, filter]);
+  const shown = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    if (!k) return byStatus;
+    return byStatus.filter((c) => [c.claim_no, c.customer, c.customer_ref, c.part_no, c.line_name, c.defect_desc]
+      .some((v) => String(v ?? '').toLowerCase().includes(k)));
+  }, [byStatus, q]);
 
   // ใบยกเลิก (เปิดผิด/ใบซ้ำ) ไม่ใช่งานค้าง และไม่นับเป็นเคลมซ้ำ (utils/qaDocStatus)
   const openList = scoped.filter(isOpenQaDoc);
@@ -217,6 +225,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
         <Segmented label={tr('สถานะ')} value={filter} onChange={setFilter} options={[
           { value: 'all', label: ALL.status }, { value: 'active', label: tr("ยังไม่ปิด") }, { value: 'closed', label: tr("ปิดแล้ว") }, { value: 'cancelled', label: tr("ยกเลิก") },
         ]} />
+        <SearchInput value={q} onChange={setQ} fields={tr('เลขเคลม / ลูกค้า / พาร์ท / ไลน์ / อาการ')} grow={false} />
         <span className="spacer" />
         {canRecord && <button style={btnSt()} onClick={() => setDetail(EMPTY())}>{tr('รับเคลมใหม่')}</button>}
       </FilterBar>
@@ -256,7 +265,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
       )}
 
       <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
+        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
           <thead style={{ background: 'var(--bg2)' }}>
             <tr>{[tr("เลขเคลม"), tr("วันที่"), tr("ลูกค้า"), tr("พาร์ท"), tr("อาการ"), tr("จำนวน"), tr("กำหนดตอบ"), tr("สถานะ"), tr("งานแก้ไข")].map((h) => <th key={h} style={thSt}>{tr(h)}</th>)}</tr>
           </thead>
@@ -266,7 +275,8 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
               const late = c.due_reply_date && c.due_reply_date < today && !c.replied_at && isOpenQaDoc(c);
               const sure = sureIds.has(c.id), maybe = maybeIds.has(c.id);
               return (
-                <tr key={c.id} onClick={() => setDetail({ ...c, cost_impact: c.cost_impact ?? '' })} style={{ cursor: 'pointer' }}
+                <tr key={c.id} tabIndex={0} onClick={() => setDetail({ ...c, cost_impact: c.cost_impact ?? '' })} style={{ cursor: 'pointer' }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetail({ ...c, cost_impact: c.cost_impact ?? '' }); } }}
                   onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg3)'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
                   <td style={{ ...tdSt, fontWeight: 800, whiteSpace: 'nowrap' }}>
@@ -291,7 +301,9 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
                 </tr>
               );
             })}
-            {!shown.length && <tr><td colSpan={9} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 26 }}>{tr('ยังไม่มีเคลมในช่วงนี้')}{hiddenN > 0 ? ` (${tr("ซ่อน")} ${hiddenN} ${tr("ใบของไลน์นอกขอบเขตคุณ")})` : ''}</td></tr>}
+            {!shown.length && <tr><td colSpan={9} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 26 }}>{q.trim() && byStatus.length > 0
+              ? <>{tr('ไม่พบเคลมที่ตรงกับ')} "{q.trim()}" ({tr('จากทั้งหมด')} {byStatus.length} {tr('ใบ')}) · <button type="button" className="pg-btn sm" onClick={() => setQ('')}>{tr('ล้างคำค้น')}</button></>
+              : tr('ยังไม่มีเคลมในช่วงนี้')}{hiddenN > 0 ? ` (${tr("ซ่อน")} ${hiddenN} ${tr("ใบของไลน์นอกขอบเขตคุณ")})` : ''}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -12,6 +12,7 @@ import LineScopeSelect from '../../components/LineScopeSelect';
 import { useOrgTeams, useOrgSections } from '../../utils/useOrgSections';
 import { loadLinesRes } from '../../utils/useProductionLines';
 import TimeRangeBar from '../../components/TimeRangeBar';
+import SearchInput from '../../components/SearchInput';
 import { ALL } from '../../utils/filterLabels';
 import useTimeRange from '../../utils/useTimeRange';
 import { dateLocale, tr as trI18n } from '../../utils/i18n';
@@ -47,6 +48,7 @@ export function RangeTab() {
   const [rangeUnit, setRangeUnit] = useState({ name: scopeSeed?.dept || '', lines: [] });   // แผนก (org) → ชุดไลน์ (02/10)
   const [rangeLine, setRangeLine] = useState('');
   const [rangeTeam, setRangeTeam] = useState(urlTeam);
+  const [q, setQ] = useState('');   // 🔍 ค้นรหัส/ชื่อ (21/12 · ตารางคน/เช็คชื่อ)
 
   useEffect(() => {
     loadLinesRes().then(({ data }) => {
@@ -89,8 +91,9 @@ export function RangeTab() {
       { key: 'unit', label: 'แผนก', value: rangeUnit.name, on: !!rangeUnit.name, test: r => rangeUnitIds.has(String(r.lineId)) },
       { key: 'line', label: 'ไลน์', value: lineObj?.name || '', on: !!lineObj, test: r => String(r.lineId) === String(lineObj?.id) },
       { key: 'team', label: 'ทีม', value: rangeTeam, on: !!rangeTeam, test: r => r.team === rangeTeam },
+      { key: 'q', label: 'คำค้น', value: q.trim(), on: !!q.trim(), test: r => [r.code, r.name].some(v => String(v ?? '').toLowerCase().includes(q.trim().toLowerCase())) },
     ];
-  }, [scope, rangeSection, rangeUnit, rangeUnitIds, rangeLine, rangeTeam, lines]);
+  }, [scope, rangeSection, rangeUnit, rangeUnitIds, rangeLine, rangeTeam, lines, q]);
 
   const filteredRows = useMemo(() => {
     const on = rangeFilters.filter(f => f.on !== false);
@@ -109,6 +112,7 @@ export function RangeTab() {
   const emptyWhy = useMemo(() => (emptyKind === 'filtered' ? blameEmpty(logs, rangeFilters) : null), [emptyKind, logs, rangeFilters]);
   const clearRangeFilter = (key) => {
     if (key === 'team') { setRangeTeam(''); return; }
+    if (key === 'q') { setQ(''); return; }
     setRangeSection(''); setRangeLine(''); setRangeUnit({ name: '', lines: [] }); pageScope.clear();
   };
 
@@ -163,6 +167,7 @@ table{border-collapse:collapse;width:100%}
           <option value="">{trI18n(ALL.team)}</option>
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
         </select>
+        <SearchInput value={q} onChange={setQ} fields={trI18n('รหัส / ชื่อ')} grow={false} />
         <span className="spacer" />
         <span className="filter-count">{loadErr ? '—' : filteredRows.length} {trI18n('คน')}</span>
         {canExport && (
