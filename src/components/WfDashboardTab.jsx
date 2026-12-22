@@ -56,6 +56,9 @@ import LineScopeSelect from './LineScopeSelect';
 import { useProductionLinesState } from '../utils/useProductionLines';
 import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
 import { fireDashAlert } from '../utils/wfDashAlert';
+import { DASH_TEMPLATES, draftFromTemplate, matchDash } from '../utils/wfDashTemplates';
+import WfDashThumb from './WfDashThumb';
+import SearchInput from './SearchInput';
 import { oeeByLine, dtPareto, fmtMin, DT_CATS, inCardLines } from '../utils/wfDashProd';
 import { QBIN_EMBED } from '../utils/oee';
 import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, CALC_OPS, sourceOf, chartsFor, normalizeCustom,
@@ -1739,18 +1742,68 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
   );
 }
 
-/* 📋 17/12 ใบในหน้ารายการแดชบอร์ด — ชื่อ · คำอธิบาย · จำนวนการ์ด · ผู้สร้าง · แชร์ให้ใคร · กดทั้งใบ = เปิด */
-function DashListItem({ d, onOpen }) {
-  const n = Array.isArray(d.cards) ? d.cards.length : 0;
-  const share = [d.share_roles?.length ? `${tr('role')}: ${d.share_roles.map(roleLabel).join(', ')}` : '', d.share_sections?.length ? `${tr('ส่วนงาน')}: ${d.share_sections.join(', ')}` : '', shareUsersOf(d).length ? `${tr('รายคน')} ${shareUsersOf(d).length} ${tr('คน')}` : ''].filter(Boolean).join(' · ');
+/* 📋 22/12 หน้ารายการแดชบอร์ด = ตาราง `.rec-list` + ภาพย่อผังการ์ดด้านขวา (user ผ่าน session อื่น: "ไม่ user friendly"
+   → ภาพย่อ · ค้นหา · แม่แบบ · "ผังการ์ดย่อด้านขวา แต่ภาพรวมยังเป็นรูปแบบตาราง") · กดทั้งแถว / Enter = เปิด
+   ภาพย่อวาดจากผังที่บันทึก (`WfDashThumb`) ไม่โหลดข้อมูลการ์ด */
+const shareTextOf = (d) => [d.share_roles?.length ? `${tr('role')}: ${d.share_roles.map(roleLabel).join(', ')}` : '', d.share_sections?.length ? `${tr('ส่วนงาน')}: ${d.share_sections.join(', ')}` : '', shareUsersOf(d).length ? `${tr('รายคน')} ${shareUsersOf(d).length} ${tr('คน')}` : ''].filter(Boolean).join(' · ');
+function DashListTable({ rows, onOpen }) {
   return (
-    <button type="button" onClick={onOpen} className="tbtn" style={{ ...card, display: 'flex', flexDirection: 'column', gap: 4, textAlign: 'left', cursor: 'pointer', minWidth: 0, font: 'inherit', color: 'inherit' }}
-      title={`${tr('เปิดแดชบอร์ด')} ${d.name}`}>
-      <span style={{ fontWeight: 800, fontSize: 14, overflowWrap: 'anywhere', display: 'inline-flex', gap: 6, alignItems: 'center' }}><Icon glyph="📊" size={14} />{d.name}</span>
-      {d.description && <span style={{ ...muted, overflowWrap: 'anywhere' }}>{d.description}</span>}
-      <span style={muted}>{n} {tr('การ์ด')} · {tr('สร้างโดย')} {d.created_by_name || '—'}</span>
-      {share && <span style={{ ...muted, overflowWrap: 'anywhere' }}>{tr('แชร์')} {share}</span>}
-    </button>
+    <div style={{ overflowX: 'auto' }}>
+      <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr>
+            <th style={{ textAlign: 'left' }}>{tr('แดชบอร์ด')}</th>
+            <th style={{ textAlign: 'right' }}>{tr('การ์ด')}</th>
+            <th style={{ textAlign: 'left' }}>{tr('สร้างโดย')}</th>
+            <th style={{ textAlign: 'left' }}>{tr('แชร์ให้')}</th>
+            <th style={{ textAlign: 'left' }}>{tr('แก้ล่าสุด')}</th>
+            <th style={{ textAlign: 'left' }}>{tr('ภาพย่อ')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(d => {
+            const n = Array.isArray(d.cards) ? d.cards.length : 0;
+            const share = shareTextOf(d);
+            const at = d.updated_at ? new Date(d.updated_at) : null;
+            return (
+              <tr key={d.id} tabIndex={0} onClick={() => onOpen(d)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(d); }} title={`${tr('เปิดแดชบอร์ด')} ${d.name}`}>
+                <td style={{ minWidth: 200, maxWidth: 340 }}>
+                  <div style={{ fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={d.name}><Icon glyph="📊" size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />{d.name}</div>
+                  {d.description && <div style={{ ...muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.description}</div>}
+                </td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{n}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{d.created_by_name || '—'}</td>
+                <td className="rec-note" title={share || ''}>{share || <span style={muted}>{tr('ยังไม่แชร์')}</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{at && !Number.isNaN(at.getTime()) ? at.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: '2-digit' }) : '—'}</td>
+                <td style={{ width: 172 }}><WfDashThumb cards={d.cards} settings={d.settings} width={160} /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/* 🧩 22/12 เลือกแม่แบบตอน "➕ สร้างแดชบอร์ด" — ทุกแม่แบบ = การ์ด BI ที่แก้ต่อได้ · ยังไม่บันทึกจนกด 💾 */
+function TemplatePicker({ onPick, onClose }) {
+  return (
+    <Modal title={tr('สร้างแดชบอร์ด — เลือกแม่แบบ')} sub={tr('เลือกแล้วแก้ต่อได้ทุกการ์ด · ยังไม่บันทึกจนกด 💾 บันทึก')} width={760} closeOnBackdrop onClose={onClose}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, alignContent: 'start' }}>
+        {DASH_TEMPLATES.map(t => {
+          const cards = t.build();
+          return (
+            <button key={t.key} type="button" onClick={() => onPick(t.key)} className="tbtn"
+              style={{ ...card, display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', minWidth: 0 }}>
+              <span style={{ fontWeight: 800, fontSize: 14, display: 'inline-flex', gap: 6, alignItems: 'center' }}><Icon glyph={t.icon} size={15} />{tr(t.name)}</span>
+              <WfDashThumb cards={cards} width={260} />
+              <span style={muted}>{tr(t.hint)}</span>
+              {cards.length > 0 && <span style={muted}>{cards.length} {tr('การ์ด')}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </Modal>
   );
 }
 
@@ -1776,6 +1829,8 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState(null);   // null = โหมดดู
   const [saving, setSaving] = useState(false);
+  const [listQ, setListQ] = useState('');          // 🔍 22/12 ค้นในหน้ารายการ
+  const [pickTpl, setPickTpl] = useState(false);   // 🧩 22/12 หน้าต่างเลือกแม่แบบตอนสร้าง
   const canDesign = hasPermission('wf:dash_design', role);
   /* 🧱 17/12 เฟส B — ฐานยังไม่รัน migration 20261217 = ไม่มีช่อง settings/share_users → ถอยไปอ่านช่องเดิม + ปิด UI ที่ต้องใช้ช่องใหม่ (ไม่พังทั้งหน้า) */
   const [schemaB, setSchemaB] = useState(true);
@@ -1796,6 +1851,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   }, [listReload]);
 
   const rows = useMemo(() => (onlySensor ? list.rows.filter(d => Array.isArray(d.cards) && d.cards.some(isSensorView)) : list.rows), [list.rows, onlySensor]);
+  const shownRows = useMemo(() => rows.filter(d => matchDash(d, listQ)), [rows, listQ]);
   const cur = pickDash(rows, dashId, { autoFirst: onlySensor });   // 📋 17/12 ไม่มี ?dash = หน้ารายการ (แท็บเซนเซอร์เปิดอันแรกเหมือนเดิม)
   const listMode = !onlySensor && !dashId && !draft;
   const allCards = useMemo(() => (draft ? draft.cards : (Array.isArray(cur?.cards) ? cur.cards : [])), [draft, cur]);
@@ -2049,7 +2105,7 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
           {!designMode && canDesign && canAccessPage('/workflow-designer', role) && (
             <Link to={`/workflow-designer?tab=dash${cur ? `&dash=${encodeURIComponent(cur.id)}` : ''}`} style={{ ...ghost, textDecoration: 'none' }}>{tr('✎ จัดหน้า/สร้างที่ ออกแบบ e-Workflow ↗')}</Link>
           )}
-          {designMode && canDesign && <button type="button" style={ghost} onClick={() => { setDPage(''); setDraft({ ...EMPTY_DRAFT }); }}>{tr('➕ สร้างแดชบอร์ด')}</button>}
+          {designMode && canDesign && <button type="button" style={ghost} onClick={() => setPickTpl(true)}>{tr('➕ สร้างแดชบอร์ด')}</button>}
           {cur && viewCards.length > 0 && <button type="button" style={ghost} onClick={doPrint} title={tr('เปิดหน้าพิมพ์ทั้งหน้า — เลือก "บันทึกเป็น PDF" ได้')}>{tr('🖨 PDF')}</button>}
           {cur && viewCards.length > 0 && <button type="button" style={ghost} onClick={doPagePng} title={tr('บันทึกทั้งหน้าเป็นรูป PNG')}>{tr('🖼 รูปทั้งหน้า')}</button>}
           {designMode && canDesign && cur && !onlySensor && <button type="button" style={ghost} onClick={duplicate} disabled={saving} title={tr('คัดลอกแดชบอร์ดนี้เป็นของคุณแล้วแก้ต่อ (ไม่คัดลอกการแชร์)')}>{tr('⧉ ทำสำเนา')}</button>}
@@ -2078,10 +2134,16 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
           page={dPage} setPage={setDPage} schemaB={schemaB} userNames={userNames} onUserName={onUserName} />
       )}
 
+      {pickTpl && <TemplatePicker onClose={() => setPickTpl(false)} onPick={(k) => { setPickTpl(false); setDPage(''); setDraft(draftFromTemplate(k, EMPTY_DRAFT)); }} />}
       {listMode && !list.loading && !list.err && rows.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
-          {rows.map(d => <DashListItem key={d.id} d={d} onOpen={() => openDash(d)} />)}
-        </div>
+        <>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+            <SearchInput value={listQ} onChange={setListQ} fields="ชื่อ / คำอธิบาย / ผู้สร้าง / ชื่อการ์ด" />
+            {listQ && <span style={muted}>{tr('พบ')} {shownRows.length} {tr('จาก')} {rows.length}</span>}
+          </div>
+          {shownRows.length ? <DashListTable rows={shownRows} onOpen={openDash} />
+            : <div style={{ ...card, ...muted, textAlign: 'center' }}>{tr('ไม่พบแดชบอร์ดที่ตรงกับคำค้น')} "{listQ}" — {tr('มีทั้งหมด')} {rows.length} {tr('อัน')}</div>}
+        </>
       )}
       {!editing && !list.loading && !list.err && !cur && !(listMode && rows.length > 0) && (
         <div style={{ ...card, textAlign: 'center', padding: '28px 16px' }}>
