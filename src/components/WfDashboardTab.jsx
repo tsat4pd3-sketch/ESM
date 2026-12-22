@@ -1261,9 +1261,14 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
 
         {/* กลาง = ผืนงานจริง (ข้อมูลจริง) */}
         {layoutView === 'mobile' ? (
-          <div style={{ minHeight: 260, padding: 8, borderRadius: 10, border: '1px dashed var(--border2)', display: 'flex', justifyContent: 'center' }}>
-            <div style={{ width: 390, maxWidth: '100%', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', ...themeVars(st.theme) }}>
-              <div style={muted}>{tr('ลำดับบนมือถือ (กว้างเต็มจอ · สูงตามเนื้อหา) — ใช้ลูกศรเรียง · ติ๊กซ่อนการ์ดที่ไม่ต้องการบนมือถือ')}</div>
+          /* 📱 22/12 user: จัดหน้ามือถือ = พื้นที่ขนาดจอมือถือในกรอบเครื่อง (เดิมกรอบเส้นประกว้างเต็มช่อง การ์ด 390px ลอยกลาง)
+             ความกว้างเนื้อหา 390px เท่าเดิม (= จอมือถือทั่วไป) · กรอบสูงอย่างน้อยเท่าจอ แล้วยืดตามการ์ด (ไม่ซ้อน scroll ในกรอบ) */
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <div style={{ ...muted, maxWidth: 430, textAlign: 'center' }}>{tr('ลำดับบนมือถือ (กว้างเต็มจอ · สูงตามเนื้อหา) — ใช้ลูกศรเรียง · ติ๊กซ่อนการ์ดที่ไม่ต้องการบนมือถือ')}</div>
+            <div aria-label={tr('ตัวอย่างจอมือถือ')} style={{ width: 390 + 2 * 10 + 2 * 10, maxWidth: '100%', boxSizing: 'border-box', minHeight: 760, padding: '14px 10px 24px',
+              borderRadius: 40, border: '10px solid var(--border2)', background: 'var(--bg)', boxShadow: 'var(--shadow-sm)' }}>
+              <div style={{ width: 90, height: 6, borderRadius: 3, background: 'var(--border2)', margin: '0 auto 12px' }} />
+            <div style={{ width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', ...themeVars(st.theme) }}>
               {!mobileList.length && <div style={{ ...muted, textAlign: 'center', padding: 40 }}>{tr('หน้านี้ยังไม่มีการ์ด')}</div>}
               {mobileList.map((c, i) => (
                 <div key={c.id} style={{ minWidth: 0, opacity: hiddenM.has(c.id) ? 0.45 : 1 }}>
@@ -1278,6 +1283,7 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                   </div>
                 </div>
               ))}
+            </div>
             </div>
           </div>
         ) : (
