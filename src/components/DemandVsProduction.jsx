@@ -27,7 +27,9 @@ import { tr } from '../utils/i18n';
 import Icon from './Icon';
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const dLabel = (s) => { const [, m, d] = s.split('-'); return `${+d}/${+m}`; };
-/** ย้อนกี่วันเพื่อคิดสต็อกตั้งต้น — หน้าแม่ต้องป้อน `prodByDay` ครบช่วงนี้เสมอ (ProductHistory import ไปใช้) */
+/** ย้อนกี่วันเพื่อคิดสต็อกตั้งต้น เมื่อหน้าแม่ไม่ได้ส่ง `from` มา
+    22/12 (user ตัดสินข้อ 7 แบบ ข "ผูกกับตัวกรอง") — ส่ง `from` = วันเริ่มของแถบเวลา ⇒ ช่วงย้อนหลังของแผง = ตามแถบ
+    หน้าแม่ต้องป้อน `prodByDay` ครบ [from … วันนี้] เสมอ (สต็อกตั้งต้นย้อนคิดจากสต็อกปัจจุบัน ขาดวันไหน = ผิดเงียบ) */
 export const DEMAND_BACK_DAYS = 30;
 const normK = (v) => String(v ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
@@ -48,7 +50,9 @@ function Stat({ label, value, unit, color, sub }) {
  * @param {Object} prodByDay  { mat_no: { 'YYYY-MM-DD': ผลิตได้ } } แยกราย mat (ต้องแยก — ดูกฎเหล็ก)
  * @param {string} today
  */
-export default function DemandVsProduction({ products, prodByDay, today }) {
+export default function DemandVsProduction({ products, prodByDay, today, from: barFrom = null }) {
+  /* วันเริ่มย้อนหลังของแผง — ตามแถบเวลา (ไม่เกินวันนี้) · ไม่ส่งมา = 30 วันล่าสุดแบบเดิม */
+  const backFrom = barFrom && barFrom <= today ? barFrom : addDay(today, -DEMAND_BACK_DAYS);
   const [raw, setRaw] = useState(null);   // { orders, fcs, stock } · null = ยังไม่โหลด
   const [err, setErr] = useState('');
   const [horizon, setHorizon] = useState(30);
@@ -60,7 +64,8 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
     let alive = true;
     (async () => {
       setErr('');
-      const from = addDay(today, -60);
+      // ความต้องการต้องครอบช่วงย้อนหลังของแผงด้วย (ขาด = สต็อกตั้งต้นผิด) · อย่างน้อย 60 วันแบบเดิม
+      const from = backFrom < addDay(today, -60) ? backFrom : addDay(today, -60);
       const to = addDay(today, 180);
       /* ⚠️ ดึงทั้งช่วงแล้วกรองฝั่ง client — ออเดอร์อ้าง "เลขลูกค้า" ที่เว้นวรรค/ขีดไม่ตรงกับ p_no
          ใน master (RB3B 16E060 BA vs RB3B-16E060-BA) → เทียบใน SQL ตรงๆ ไม่เจอ
@@ -80,7 +85,7 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
       setRaw({ orders: o.rows, fcs: f.rows, stock: s.rows });
     })();
     return () => { alive = false; };
-  }, [today]);
+  }, [today, backFrom]);
 
   /* ── คิดแยกราย MAT เสมอ (กฎเหล็ก: ห้าม net ข้ามเลข) ── */
   const perMat = useMemo(() => {
@@ -99,7 +104,7 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
       const dDays = Object.keys(D.byDay).sort();
       let sim = null;
       if (dDays.length) {
-        const back = addDay(today, -DEMAND_BACK_DAYS);
+        const back = backFrom;
         const start = dDays[0] < back ? back : dDays[0];
         /* 🔢 11/12 ยอดติดลบ = ข้อมูลไม่ตรงของจริง (utils/stockTrust.js) ⇒ ไม่ใช้เป็นยอดตั้งต้น · ทั้งชุดวาดเทา ไม่ตัดสินวันขาด */
         let opening = isUnreconciled(stock) ? 0 : (stock ?? 0);
@@ -111,7 +116,7 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
       const rate = prodRate(pbd);
       return { p, D, stock, unrec: isUnreconciled(stock), pbd, sim, rate, adv: advise(sim, rate), keys };
     });
-  }, [raw, mats, prodByDay, today, horizon]);
+  }, [raw, mats, prodByDay, today, horizon, backFrom]);
 
   /* ออเดอร์ที่อ้างเลขลูกค้าอย่างเดียว (ยังไม่ถูกจับเข้า mat ไหน) — ต้องรายงาน ห้ามกลืน */
   const unassigned = useMemo(() => {
@@ -256,11 +261,11 @@ export default function DemandVsProduction({ products, prodByDay, today }) {
           </select>
         </div>
       </div>
-      {/* 11/12 (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน") — แผงนี้ยึด "วันนี้" (สต็อกปัจจุบัน + ความต้องการข้างหน้า)
-          ไม่ตามแถบเวลาของหน้า ⇒ ต้องเขียนบอกช่วงของตัวเอง ไม่งั้น "ในช่วงที่ดู" ถูกอ่านเป็นช่วงของแถบ */}
+      {/* 22/12 (user ตัดสินข้อ 7 แบบ ข) — ช่วงย้อนหลังของแผง = วันเริ่มของแถบเวลา → วันนี้ แล้วมองไปข้างหน้า
+          สต็อกตั้งต้นย้อนคิดจากสต็อกปัจจุบัน ⇒ ต้องใช้ยอดผลิตจนถึงวันนี้เสมอ (แม้แถบจบก่อนวันนี้) — เขียนบอกบนจอ */}
       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: -4 }}>
-        <Icon glyph="ℹ️" size="1em" /> {tr('"ช่วงที่ดู" ของแผงนี้ =')} {dLabel(addDay(today, -DEMAND_BACK_DAYS))} → {dLabel(addDay(today, horizon))}
-        {' '}({DEMAND_BACK_DAYS} {tr('วันล่าสุด + มองไปข้างหน้า')} {horizon} {tr('วัน')}) · {tr('ไม่ขึ้นกับแถบเวลาด้านบน — สต็อกเป็นยอดปัจจุบัน')}
+        <Icon glyph="ℹ️" size="1em" /> {tr('"ช่วงที่ดู" ของแผงนี้ =')} {dLabel(backFrom)} → {dLabel(addDay(today, horizon))}
+        {' '}({barFrom ? tr('เริ่มตามแถบเวลา ถึงวันนี้ + มองไปข้างหน้า') : `${DEMAND_BACK_DAYS} ${tr('วันล่าสุด + มองไปข้างหน้า')}`} {horizon} {tr('วัน')}) · {tr('สต็อกเป็นยอดปัจจุบัน — ย้อนคิดด้วยยอดผลิตจนถึงวันนี้')}
       </div>
 
       <div>

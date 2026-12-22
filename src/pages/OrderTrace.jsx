@@ -27,12 +27,12 @@ import { julianLabel, parseJulianTerm, toJulian } from '../utils/julianDate';
 import TimeRangeBar from '../components/TimeRangeBar';
 import ScanModal from '../components/ScanModal';
 import useTimeRange from '../utils/useTimeRange';
-import { fetchAllPages } from '../utils/fetchByIds';
+import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
 import { urlBool } from '../utils/urlInit';
 
 import NoticeBar from '../components/NoticeBar';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
-import { dtCategoryOf } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4)
+import { dtCategoryOf, QBIN_EMBED, orderProducedQty, orderPlanQty, producedTotalCount, qTotalCount, qRatio, splitDefectQty, defectQtyAll, sumReworkPending } from '../utils/oee';   // 📸 หมวด DT: ค่าที่ตรึงชนะทะเบียนสด (oee.js §snapshot ที่ 4) · ยอดผลิต/%NG = สูตรกลาง §7.2.2
 import { getWorkDate as todayStr, addDaysStr as addDays } from '../utils/workDate';
 import Switch from '../components/Switch';
 /*
@@ -137,14 +137,41 @@ export default function OrderTrace() {
   /* 🔴 09/12 (คำสั่ง user "ตัวกรองเดียวกัน ข้อมูลต้องตรงกัน"): ขา Julian ตั้งใจค้นข้ามช่วงวัน (เลขบนชิ้นงาน
      มักเก่ากว่าช่วง) ⇒ ใบของวัน Julian ที่อยู่ **นอกช่วงที่เลือก** ยังโชว์ในตาราง แต่ **ห้ามรวมเข้ายอดสรุป**
      ที่อยู่ใต้ตัวกรองช่วงวัน — นับแยกเป็น `outside` แล้วเขียนบนจอ */
+  /* 🔴 ของเสียของใบที่ค้นเจอ — ยึด `defect_logs` (22/12 · คำสั่ง user "แก้ให้เลย")
+     `prod_orders.qty_ng/qty_suspect/qty_repair` **ไม่มีใครเขียน** (ตรวจฐานจริง 22/12: 0 จาก 45,191 ใบ)
+     ⇒ เดิมช่อง NG ของจอนี้เป็น 0 ทุกใบ · %Q/%NG ต้องรู้ผล QA ⇒ ต่อ `QBIN_EMBED` (ด่าน oee-suspect-needs-qbin-embed) */
+  const resultIdsKey = useMemo(() => results.map(o => o.id).join(','), [results]);
+  const [defs, setDefs] = useState({ key: '', rows: [], error: null });
+  useEffect(() => {
+    if (!resultIdsKey) { setDefs({ key: '', rows: [], error: null }); return undefined; }
+    let alive = true;
+    (async () => {
+      const { rows, error, truncated } = await fetchByIds(resultIdsKey.split(','), part => supabaseDR.from('defect_logs')
+        .select(`id, prod_order_id, qty_ng, qty_suspect, qty_repair, is_trial, excl_from_q, dr_defect_types(excl_from_q), ${QBIN_EMBED}`)
+        .in('prod_order_id', part));
+      if (!alive) return;
+      setDefs({ key: resultIdsKey, rows: rows || [], error: error || (truncated ? trI18n('ของเสียเยอะเกินเพดาน — โหลดได้ไม่ครบ') : null) });
+    })();
+    return () => { alive = false; };
+  }, [resultIdsKey]);
+  const defsReady = defs.key === resultIdsKey && !defs.error;
+  const defsByOrder = useMemo(() => {
+    const m = {};
+    if (defs.key === resultIdsKey) defs.rows.forEach(d => { (m[d.prod_order_id] = m[d.prod_order_id] || []).push(d); });
+    return m;
+  }, [defs, resultIdsKey]);
+
   const sum = useMemo(() => {
     const inWin = results.filter(o => { const d = o.production_sessions?.work_date; return d && d >= from && d <= to; });
-    const s = { count: inWin.length, outside: results.length - inWin.length, target: 0, produced: 0, ng: 0, openCount: 0, lines: [], mats: [], days: [] };
+    /* good = ยอดสแกน (`orderProducedQty`) ใช้เทียบเป้า · produced = ยอดผลิต (ทุกชิ้นที่เครื่องทำออกมา · `producedTotalCount`)
+       ng = NG+สงสัยทุกแถว (`defectQtyAll` = ยอดที่เห็นในรายการ) · %NG = 1 − %Q จาก `qRatio` (ของสงสัยรอ QA ไม่หัก → เขียนบนจอ) */
+    const s = { count: inWin.length, outside: results.length - inWin.length, target: 0, good: 0, produced: 0, ng: 0, ngPct: null, pending: 0, rework: 0, openCount: 0, lines: [], mats: [], days: [] };
     const lineSet = new Set(), matSet = new Set(), daySet = new Set();
+    const winDefs = [];
     inWin.forEach(o => {
-      s.target += Number(o.qty_target ?? o.qty) || 0;
-      s.produced += Number(o.status === 'confirmed' ? (o.qty_ok ?? o.qty) : o.qty_actual) || 0;
-      s.ng += (Number(o.qty_ng) || 0) + (Number(o.qty_suspect) || 0);
+      s.target += orderPlanQty(o);
+      s.good += orderProducedQty(o);
+      winDefs.push(...(defsByOrder[o.id] || []));
       if (o.status === 'open') s.openCount++;
       const ss = o.production_sessions || {};
       if (ss.line_name) lineSet.add(ss.line_name);
@@ -152,8 +179,14 @@ export default function OrderTrace() {
       if (ss.work_date) daySet.add(ss.work_date);
     });
     s.lines = [...lineSet].sort(lineNameCompare); s.mats = [...matSet].sort(); s.days = [...daySet].sort();
+    s.produced = producedTotalCount(s.good, winDefs);
+    s.ng = winDefs.reduce((a, d) => a + defectQtyAll(d), 0);
+    const split = splitDefectQty(winDefs);
+    const q = qRatio(qTotalCount(s.good, winDefs), split.line);
+    s.ngPct = q == null ? null : (1 - q) * 100;
+    s.pending = split.pending; s.rework = sumReworkPending(winDefs);
     return s;
-  }, [results, from, to]);
+  }, [results, from, to, defsByOrder]);
   /* ตารางวาดทีละชุด (ยอดสรุปคิดจากทุกใบแล้ว) — ห้ามตัดเงียบ: เขียน "แสดง X จาก Y" + ปุ่มดูเพิ่ม */
   const [rowCap, setRowCap] = useState(TABLE_ROWS);
   useEffect(() => { setRowCap(TABLE_ROWS); }, [results]);
@@ -282,7 +315,7 @@ export default function OrderTrace() {
       // DR — ของใบ/กะ
       const [qu, df, so, dt] = await Promise.all([
         supabaseDR.from('prod_order_qty_updates').select('qty_accum, qty_delta, is_final, logged_at, logged_by').eq('order_id', sel.id).order('logged_at'),
-        supabaseDR.from('defect_logs').select('qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, prod_order_id, dr_defect_types(name_th)').eq('session_id', sess.id).order('logged_at'),
+        supabaseDR.from('defect_logs').select(`qty_ng, qty_suspect, qty_repair, description, reported_by_name, logged_at, prod_order_id, dr_defect_types(name_th), ${QBIN_EMBED}`).eq('session_id', sess.id).order('logged_at'),
         supabaseDR.from('prod_orders').select('id, prod_no, mat_no, part_name, status, qty, qty_target, qty_actual, qty_ok, opened_at, confirmed_at').eq('session_id', sess.id).order('opened_at'),
         supabaseDR.from('downtime_logs').select('id, machine_no, description, duration_min, started_at, ended_at, carry_over, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)').eq('session_id', sess.id).order('started_at'),
       ]);
@@ -727,7 +760,7 @@ export default function OrderTrace() {
        ⚠️ ห้ามใช้ `qty_ok ?? qty_actual ?? qty` ตรงๆ — ใบเปิดที่ qty_actual = 0 จะได้ 0
           ทำให้ "เวลาที่ต้องใช้ผลิต" = 0 แล้วตัดกลุ่มผิด (เจอจริงที่ SUB APRON 05/08) */
     const qtyOf = (o) => {
-      const v = o.confirmed_at ? (o.qty_ok ?? o.qty_actual ?? o.qty) : (o.qty_target ?? o.qty);
+      const v = o.confirmed_at ? orderProducedQty(o) : orderPlanQty(o);
       return Number(v) || 0;
     };
 
@@ -929,7 +962,7 @@ export default function OrderTrace() {
       });
       return { unpl, plan, untimed };
     };
-    const qtyOf = (o) => Number(o.qty_ok ?? o.qty_actual ?? o.qty) || 0;
+    const qtyOf = (o) => Number(orderProducedQty(o)) || 0;   // ยอดสแกน (สูตรกลาง oee §6) — ใช้คิดอัตราต่อชิ้น
     const stdCt = trace.product?.cycle_time_sec || null;
 
     // รายใบ (ตามเวลาสแกน)
@@ -1125,8 +1158,12 @@ export default function OrderTrace() {
               {[
                 { l: 'ใบที่เจอ', v: sum.count.toLocaleString(), s: sum.openCount > 0 ? `${trI18n("กำลังผลิต")} ${sum.openCount}` : null },
                 { l: 'เป้ารวม', v: sum.target.toLocaleString() },
-                { l: 'ผลิตรวม', v: sum.produced.toLocaleString(), c: 'var(--green)', s: sum.target > 0 ? `${Math.round(sum.produced / sum.target * 100)}% ${trI18n("ของเป้า")}` : null },
-                { l: 'NG รวม', v: sum.ng.toLocaleString(), c: sum.ng > 0 ? 'var(--red)' : undefined, s: sum.produced + sum.ng > 0 ? `${(sum.ng / (sum.produced + sum.ng) * 100).toFixed(2)}%` : null },
+                /* ยอดผลิต = ทุกชิ้นที่เครื่องทำออกมา (oee §7.2.2) · % เป้าเทียบ "ดี" (ยอดสแกน) เหมือนเดิม */
+                { l: trI18n('ยอดผลิต'), v: defsReady ? sum.produced.toLocaleString() : '…', c: 'var(--green)', s: `${trI18n('ดี')} ${sum.good.toLocaleString()}${sum.target > 0 ? ` · ${Math.round(sum.good / sum.target * 100)}% ${trI18n("ของเป้า")}` : ''}` },
+                { l: 'NG รวม', v: defsReady ? sum.ng.toLocaleString() : '…', c: defsReady && sum.ng > 0 ? 'var(--red)' : undefined,
+                  s: !defsReady ? null : [sum.ngPct != null ? `${sum.ngPct.toFixed(2)}%` : null,
+                    sum.pending > 0 ? `${trI18n('รอพิจารณา')} ${sum.pending.toLocaleString()}` : null,
+                    sum.rework > 0 ? `${trI18n('รอซ่อม')} ${sum.rework.toLocaleString()}` : null].filter(Boolean).join(' · ') || null },
                 { l: trI18n("ไลน์"), v: sum.lines.length, s: sum.lines.slice(0, 2).join(', ') + (sum.lines.length > 2 ? ` +${sum.lines.length - 2}` : '') },
                 { l: 'ชิ้นงาน', v: sum.mats.length, s: sum.mats.slice(0, 2).join(', ') + (sum.mats.length > 2 ? ` +${sum.mats.length - 2}` : '') },
                 { l: 'วันที่ผลิต', v: sum.days.length, s: sum.days.length ? `${fmtDate(sum.days[0])} → ${fmtDate(sum.days[sum.days.length - 1])}` : null },
@@ -1141,6 +1178,11 @@ export default function OrderTrace() {
                 {trI18n("รวมจาก")} {sum.count} {trI18n('ใบในช่วงวันที่เลือก')}<br />👆 {trI18n("คลิกแถวเพื่อดูสอบกลับเต็ม")}
               </div>
             </div>
+            {defs.key === resultIdsKey && defs.error && (
+              <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--red)' }}>
+                ⚠️ {trI18n('โหลดของเสียไม่สำเร็จ — ยอดผลิต/NG ยังไม่ครบ')}: {defs.error}
+              </div>
+            )}
             {sum.outside > 0 && (
               <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--amber)' }}>
                 ℹ️ {trI18n("ใบจากเลข Julian ที่อยู่นอกช่วงวันที่เลือกอีก")} {sum.outside.toLocaleString()} {trI18n("ใบ — แสดงในตารางแต่ไม่รวมในยอดข้างบน")}
@@ -1158,7 +1200,7 @@ export default function OrderTrace() {
                 <th style={thCore}>{trI18n('วัน / กะ')}</th>
                 <th style={thCore}>{trI18n('เปิด → ปิด')}</th>
                 <th style={{ ...thCore, textAlign: 'right' }}>{trI18n('เป้า')}</th>
-                <th style={{ ...thCore, textAlign: 'right' }}>{trI18n('ผลิต')}</th>
+                <th style={{ ...thCore, textAlign: 'right' }} data-tip={trI18n('ดี = ยอดสแกน · ยอดผลิต = ดี + NG + สงสัย + ซ่อม')}>{trI18n('ดี')}</th>
                 <th style={{ ...thCore, textAlign: 'right' }}>%</th>
                 <th style={{ ...thCore, textAlign: 'right' }}>NG</th>
                 <th style={{ ...thCore, textAlign: 'right' }}>{trI18n('OEE กะ')}</th>
@@ -1169,8 +1211,8 @@ export default function OrderTrace() {
                 {results.slice(0, rowCap).map(o => {
                   const s = o.production_sessions || {};
                   const tgt = Number(o.qty_target ?? o.qty) || 0;
-                  const made = Number(o.status === 'confirmed' ? (o.qty_ok ?? o.qty) : o.qty_actual) || 0;
-                  const ng = (Number(o.qty_ng) || 0) + (Number(o.qty_suspect) || 0);
+                  const made = orderProducedQty(o);   // "ดี" = ยอดสแกน (คู่กับ % เทียบเป้า)
+                  const ng = defsReady ? (defsByOrder[o.id] || []).reduce((a, d) => a + defectQtyAll(d), 0) : null;
                   const pct = tgt > 0 ? Math.round(made / tgt * 100) : null;
                   return (
                     <tr key={o.id} onClick={() => setSel(o)} style={{ cursor: 'pointer' }}
@@ -1205,7 +1247,7 @@ export default function OrderTrace() {
                       <td style={{ ...tdCore, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{tgt.toLocaleString()}</td>
                       <td style={{ ...tdCore, textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{made ? made.toLocaleString() : '—'}</td>
                       <td style={{ ...tdCore, textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: pct == null ? 'var(--muted)' : pct >= 100 ? 'var(--green)' : pct >= 80 ? 'var(--amber)' : 'var(--red)' }}>{pct == null ? '—' : `${pct}%`}</td>
-                      <td style={{ ...tdCore, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: ng > 0 ? 'var(--red)' : 'var(--muted)', fontWeight: ng > 0 ? 700 : 400 }}>{ng || '—'}</td>
+                      <td style={{ ...tdCore, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: ng > 0 ? 'var(--red)' : 'var(--muted)', fontWeight: ng > 0 ? 700 : 400 }}>{ng == null ? '…' : (ng || '—')}</td>
                       <td style={{ ...tdCore, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--text2)' }}>{s.oee != null ? `${Number(s.oee).toFixed(1)}%` : '—'}</td>
                       <td style={{ ...tdCore, fontSize: 11, color: 'var(--muted)', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {o.opened_by || '—'}{o.confirmed_by ? ` / ${o.confirmed_by}` : ''}
@@ -1251,7 +1293,15 @@ export default function OrderTrace() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px 18px', marginTop: 10, fontSize: 13 }}>
               <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('ชิ้นงาน')}</span><br /><b>{sel.part_name || '—'}</b> <span style={{ color: 'var(--muted)' }}>{sel.mat_no}</span>{sel.customer ? <span style={{ color: 'var(--muted)' }}> · {sel.customer}</span> : ''}</div>
               <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('ไลน์ / วันงาน / กะ')}</span><br /><b>{sess.line_name}</b> · {fmtDate(sess.work_date)} · {sess.shift === 'night' ? trI18n("🌙 กะดึก") : trI18n("☀️ กะเช้า")}</div>
-              <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('เป้า → ผลิตจริง (OK/NG/สงสัย/ซ่อม)')}</span><br /><b>{(sel.qty_target ?? sel.qty)?.toLocaleString()}</b> → <b>{(sel.qty_ok ?? sel.qty_actual ?? '—')?.toLocaleString?.() ?? '—'}</b> <span style={{ color: 'var(--muted)', fontSize: 12 }}>({sel.qty_ok ?? '—'}/{sel.qty_ng ?? 0}/{sel.qty_suspect ?? 0}/{sel.qty_repair ?? 0})</span></div>
+              <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('เป้า → ผลิตจริง (OK/NG/สงสัย/ซ่อม)')}</span><br /><b>{(sel.qty_target ?? sel.qty)?.toLocaleString()}</b> → {(() => {
+                /* ผลิตจริง = ยอดผลิต (ดี + NG + สงสัย + ซ่อม · oee §7.2.2) — แยกย่อยจาก `defect_logs` ของใบนี้
+                   (คอลัมน์ qty_ng/qty_suspect/qty_repair ของ prod_orders ไม่มีใครเขียน = 0 เสมอ) */
+                const good = orderProducedQty(sel);
+                if (!trace) return <><b>…</b> <span style={{ color: 'var(--muted)', fontSize: 12 }}>({good.toLocaleString()}/…/…/…)</span></>;
+                const rows = trace.defects.filter(d => d.prod_order_id === sel.id);
+                const add = (k) => rows.reduce((a, d) => a + (Number(d[k]) || 0), 0);
+                return <><b>{producedTotalCount(good, rows).toLocaleString()}</b> <span style={{ color: 'var(--muted)', fontSize: 12 }}>({good.toLocaleString()}/{add('qty_ng')}/{add('qty_suspect')}/{add('qty_repair')})</span></>;
+              })()}</div>
               <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('เปิดใบ')}</span><br />{fmtDT(sel.opened_at)} · {sel.opened_by || '—'}</div>
               <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('ปิดใบ')}</span><br />{fmtDT(sel.confirmed_at)} · {sel.confirmed_by || '—'}</div>
               <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('OEE กะนี้ (A/P/Q)')}</span><br />{sess.oee != null ? <b>{Number(sess.oee).toFixed(1)}%</b> : '—'} <span style={{ color: 'var(--muted)', fontSize: 12 }}>({sess.oee_a ?? '—'}/{sess.oee_p ?? '—'}/{sess.oee_q ?? '—'})</span></div>
