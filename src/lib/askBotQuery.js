@@ -129,9 +129,18 @@ async function toolOee({ lineName, period, all, vis, chart = null }) {
 }
 
 /* ── เครื่องมือ 2: downtime สูงสุด ─────────────────────────────────────── */
-async function toolDowntime({ lineName, period, all, vis }) {
+async function toolDowntime({ lineName, period, all, vis, chart = null }) {
   const names = lineName ? selfAndDescendants(all, lineName).filter(n => !vis.names || vis.names.has(n))
     : (vis.names ? [...vis.names] : null);
+  /* 🔗 ขอกราฟ (22/12 · คำสั่ง user "ทำแบบลิงก์ให้ downtime สูงสุดด้วย") — พาเรโต downtime นอกแผนมีอยู่แล้วที่แท็บแนวโน้ม
+     /oee-analytics ⇒ ไม่โหลดข้อมูล ไม่วาดซ้ำ ส่งลิงก์ที่ตั้งไลน์/ช่วงไว้ (กดแท่งในพาเรโต = แท็บ "แนวโน้ม" รายเดือนของเรื่องนั้น) */
+  if (chart === 'month') {
+    const kids = lineName && names.length > 1;
+    return { source: `downtime นอกแผน ${lineName ? `ไลน์ ${lineName}${kids ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : ''}` : whoText(null, vis)} · ${period.label.replace(/ · กะ.*$/, '')}`,
+      text: 'กราฟ downtime สูงสุด (พาเรโตนอกแผนรายประเภท) มีอยู่แล้วที่แท็บ "แนวโน้ม" — กดปุ่มด้านล่าง (ตั้งไลน์ · ช่วงเวลาไว้ให้แล้ว)\nกดแท่งในพาเรโต → แท็บ "แนวโน้ม" ดูรายเดือนของเรื่องนั้น',
+      link: oeeTrendLink({ lineName, hasKids: kids, period }), linkLabel: 'ดูพาเรโต downtime',
+      notes: [period.shift ? 'แท็บแนวโน้มไม่ได้ตั้งกะจากลิงก์ — เลือกกะในหน้านั้นเอง' : null].filter(Boolean) };
+  }
   const { closed, open } = await closedAndOpen(period, names, 'id, line_name');
   if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
   const dt = await fetchByIds(closed.rows.map(s => s.id), c => supabaseDR.from('downtime_logs')
@@ -1195,7 +1204,7 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
     switch (q.intent) {
       case 'oee':           ans = await toolOee({ lineName, period, all, vis, chart: q.chart }); break;
       case 'oee_lowest':    ans = await toolOeeLowest({ lineName, period, all, vis }); break;
-      case 'downtime_top':  ans = await toolDowntime({ lineName, period, all, vis }); break;
+      case 'downtime_top':  ans = await toolDowntime({ lineName, period, all, vis, chart: q.chart }); break;
       case 'down_now':      ans = await toolDownNow({ lineName, all, vis, nowMs }); break;
       case 'mo_open':       ans = await toolMoOpen({ lineName, all, vis, nowMs }); break;
       case 'fourm_pending': ans = await toolFourM({ lineName, all, vis, today }); break;

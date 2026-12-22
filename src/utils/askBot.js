@@ -315,7 +315,7 @@ const CHART_WORDS = /(ช่วย)?\s*(ทำ|สร้าง|วาด|ขอ|
 const CHART_TAIL = /\s*(ให้|ไห้)?\s*(หน่อย|ด้วย)?\s*(ได้)?\s*(ไหม|มั้ย|มั๊ย|มั๊ยครับ|ครับ|ค่ะ|คะ)?\s*$/;
 /** เจตนาที่รับคำขอกราฟรายเดือน (22/12) — ค้นปัญหา = วาดในแชท (ไม่มีหน้าไหนมีกราฟนี้) ·
  *  OEE = **ลิงก์ไปแท็บแนวโน้มที่มีกราฟอยู่แล้ว** (คำสั่ง user "มีกราฟอยู่แล้ว แค่ขึ้นลิงก์ให้กดไปหน้านั้น") */
-export const CHART_INTENTS = ['dt_search', 'oee', 'production', 'defect_top'];
+export const CHART_INTENTS = ['dt_search', 'oee', 'production', 'defect_top', 'downtime_top'];
 /** แท่งรายเดือนของ "ชิ้น" (22/12 · ยอดผลิต/ของเสีย — ไม่มีหน้าไหนมีกราฟนี้ ⇒ วาดในแชท)
  *  `valueOf(monthKey)` คืนจำนวนชิ้น หรือ `null` = เดือนนั้นไม่มีข้อมูล (ไม่มีแท่ง · ห้ามเป็น 0) */
 export function qtyMonthly(from, to, valueOf) {
