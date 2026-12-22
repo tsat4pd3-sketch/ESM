@@ -4,6 +4,17 @@
 > ต่อจาก `docs/ORG-SCALE-GLOBAL-DESIGN.md` §7 (ออกแบบไว้ 20/11 · ตอนนี้ **สั่งลงมือแล้ว เฉพาะบน INET**)
 > ระบบชุดที่ 2 บน INET → `docs/modules/inet-migration.md` · คู่มือขึ้นระบบ → `inet/stack/README.md`
 
+## 🔀 22-23/12/2026 — ฐานเดียว (DR รวมเข้า `thai_summit_esm` แล้ว · user สั่ง)
+> **ข้อความ "ทั้ง 2 ฐาน / ฐาน DR / Job 4" ในเอกสารนี้ = ประวัติ** — ตั้งแต่ 22/12 ไฟล์กรุ๊ปทุกตัวรันที่ `thai_summit_esm` ที่เดียว
+- รวมฐานแล้วบน INET 22/12 (Job 12 · `inet-migration.md` §15) · `thai_summit_2` = สำเนาเก่าเก็บเป็นทางถอย **ห้ามรันไฟล์กรุ๊ป/ล้างข้อมูลที่ฐานนั้น** (ทุกไฟล์ปฏิเสธเอง)
+- ไฟล์ `*_both.sql`: ด่านรับเฉพาะ `thai_summit_esm` · แถวทะเบียน (`grp.shared_tables` · `plant_unique` · `plant_pkey` · `config_tables`) ของตาราง DR ใช้ `db_name = 'thai_summit_esm'`
+  ⇒ รันครั้งเดียวครอบทั้งตาราง Main และตารางที่ยกมาจาก DR · กิ่ง `if current_database() = 'thai_summit_esm'` ทำงานเสมอ (ตาราง DR ได้ไซต์จากผังสดเหมือน Main)
+- **ขั้น A ใหม่ = `20261223a_dr_close_anon_merged.sql`** (แทน `20261207_dr_close_anon_dr.sql` ที่เลิกใช้) — ถอน anon **เฉพาะของในทะเบียนการรวม `archive.dr_merge_log`**
+  (ของ Main ไม่แตะ · ไม่เปลี่ยน default privileges) · สำรองลง `archive.grp_merged_dr_anon_backup` แยก "anon ตรง / PUBLIC" · ย้อน `20261223_dr_close_anon_merged.rollback.sql`
+  · เทส `tests/test-close-anon-merged.mjs` (PGlite) + รันกับ PostgreSQL 18.7 ในเครื่องแล้ว
+- **Job 8 = ฐานเดียว** (ปิด anon ของ DR อยู่ขั้นแรกของ Job 8 · Job 4 เลิกใช้) · **Job 11 / `10_blank_plant.sql` = ฐานเดียว** (`thai_summit_2` = หยุด)
+- 🔴 **ถอยการรวมฐาน (Job 12 `undo`) หลังรัน Job 8 แล้ว = ต้องรัน Job 8 `rollback` ก่อน** (ของกรุ๊ปผูกตาราง DR · undo ไม่ใช้ cascade จะล้มทั้งก้อน)
+
 ## ▶️ ทำต่อจากตรงนี้ (ส่งต่องาน 10/12/2026 · user ย้ายเครื่อง)
 - **สถานะ:** หลังบ้านขั้น A + B + B+ + B++ เขียนครบ · **ยังไม่รันบน INET สักไฟล์** (user 09/12 "ทำหลังบ้านให้พร้อมก่อน") · งานทั้งหมดอยู่ `main` แล้ว
   · Job 8 (`inet/stack/openshift/db-setup-job/8-group-plant-scope.yaml`) ตรึง commit `21f197fc` · sha256 21 ไฟล์ (11/12 · เพิ่มขั้น C) · แก้ไฟล์ SQL ใดๆ = ต้องอัปเดต REF + sha256 ใน Job 8 ด้วย
@@ -62,7 +73,7 @@
 - `src/appPlatform.js` (`PLATFORM`/`IS_GROUP`) · Dockerfile `ARG VITE_ESM_PLATFORM` · BuildConfig `esm-web` ส่ง `group`
 - ด่าน `src/utils/__tests__/appPlatformGate.test.mjs`: Render ไม่ส่งค่า · อ่านค่าที่ไฟล์เดียว · migration กรุ๊ปห้ามอยู่ `supabase/migrations`
 
-### ขั้น A — ปิด DR anon (บน INET) · โค้ด+ไฟล์ ✅ 07/12 · รอรันบน INET
+### ขั้น A — ปิด DR anon (บน INET) · โค้ด+ไฟล์ ✅ 07/12 · ⛔ 22/12 แทนด้วย `20261223a` (ฐานรวม · หัวเอกสาร §ฐานเดียว)
 - **ทางลัดเฉพาะ INET:** Main/DR ใช้ `JWT_SECRET` เดียวกัน ⇒ ใน `IS_GROUP` `supabaseDR` ส่ง access token ของผู้ใช้ที่ login ฝั่ง Main
   (`accessToken` ใน `src/supabaseClient.js` · กิ่งเท็จ = `{}` ตัวเลือกเดิมเป๊ะ · มีด่านใน `appPlatformGate`)
 - **ไม่ต้องแก้ policy สักตัว** (วัด Supabase DR 07/12: RLS ครบ 197/197 · authenticated มีสิทธิ์ตารางเท่า anon ·

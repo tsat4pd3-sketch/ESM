@@ -1000,6 +1000,7 @@ await db.exec(`insert into public.org_nodes values
         'T: รายการช่องแก้ได้ + ชนิด (ไม่รวมคีย์/ชั้นไซต์/โรงงาน)');
       ok(qa.overrides.some((o) => o.id === '1' && o.sites.includes(P5) && o.sites.includes(P4)), 'T: บอกได้ว่าไซต์ไหนทับค่านี้ไว้');
       ok(!tl.tables.some((t) => t.table === 'doc_forms'), 'T: ตาราง custom (doc_forms) ไม่อยู่ในจอนี้ (แก้ที่ /doc-forms)');
+      ok(tl.tables.some((t) => t.table === 'dt_alert_config'), 'T ฐานรวม: จอแม่แบบเห็นตารางค่าตั้งฝั่ง DR ด้วย');
       const sv = (await one('B', `select public.grp_cfg_template_save('qa_fme_config', '1', '{"first_due_min":44}'::jsonb) r`)).r;
       ok(sv.first_due_min === 44 && sv.scope_node_id === null, 'T: super user บันทึกค่ากรุ๊ปได้');
       ok((await asG('B', () => q(`select first_due_min f from public.qa_fme_config where id = 1`)))[0].f === 7, 'T: ค่าที่ไซต์ทับไว้ไม่ถูกแตะ');
@@ -1229,59 +1230,42 @@ await db.exec(`insert into public.org_nodes values
     'E4: รัน 08c+14a ซ้ำ ไม่แยกซ้ำ · ค่าที่ตั้งไว้คงเดิม');
   ok((await q(`select count(*) n from pg_policies where tablename = 'qa_fme_config' and policyname like 'grp_plant_%'`))[0].n == 0, 'E4: ด่านโรงงานเดิมไม่กลับมาหลังรันชุดเต็ม');
 
-  // ย้อน (ฐาน Main) — ค่าของ P4 คงไว้เป็นแถวเดียว
+  // ตาราง DR ในฐานรวม (22/12 รวม thai_summit_2 เข้า thai_summit_esm) — ทะเบียนเดียวกับ Main · ไซต์จากบัตร/ผัง · perm_key ว่าง = เปิดตามเดิม
+  {
+    const dt = (k) => asG(k, () => q(`select open_alert_min m, scope_node_id s from public.dt_alert_config where id = 1`));
+    ok((await q(`select string_agg(db_name, ',') d from grp.config_tables where table_name in ('dt_alert_config', 'kanban_calc_settings', 'transport_settings')`))[0].d
+      === 'thai_summit_esm,thai_summit_esm,thai_summit_esm', 'ฐานรวม: ตารางค่าตั้งฝั่ง DR ลงทะเบียนในฐานรวม');
+    const a = await dt('A'), b = await dt('B');
+    ok(a.length === 1 && a[0].s === P4 && a[0].m === 30 && b.length === 1 && b[0].s === null && b[0].m === 30, 'E4 DR ฐานรวม: P4 = ค่าของตัวเอง · P5 = ค่ากรุ๊ป');
+    ok((await asG('B', () => q(`select public.grp_cfg_save('dt_alert_config', '1', '{"open_alert_min":45}'::jsonb) r`)))[0].r.scope_node_id === P5
+      && (await dt('B'))[0].m === 45 && (await dt('A'))[0].m === 30, 'E4 DR ฐานรวม: P5 ตั้งค่าตัวเองได้ (ตาราง DR เปิดตามเดิม) · P4 ไม่กระทบ');
+    ok((await asG('A', () => q(`update public.dt_alert_config set open_alert_min = 1 where scope_node_id = '${P5}' returning id`))).length === 0, 'E4 DR ฐานรวม: P4 แก้ค่าของ P5 ไม่ได้');
+    await db.exec(`set role anon`);
+    try {
+      const an = await q(`select scope_node_id s from public.dt_alert_config`);
+      ok(an.length === 1 && an[0].s === null, 'E4 DR: anon (ไม่มีบัตร) เห็นค่ากรุ๊ปแถวเดียว');
+      await err(`update public.dt_alert_config set open_alert_min = 1`);
+      ok((await q(`select 1 from public.dt_alert_config where open_alert_min = 1`)).length === 0, 'E4 DR: anon แก้ค่ากรุ๊ปไม่ได้');
+    } finally { await db.exec(`reset role`); }
+    await asG('B', () => q(`select public.grp_cfg_reset('dt_alert_config', '1')`));
+  }
+  ok(await db.exec(load('20261214a_grp_site_config_both.sql', 'thai_summit_2')).then(() => false, () => true), 'ฐานรวม: รันที่ thai_summit_2 (ฐานเก่า) = ถูกปฏิเสธ');
+
+  // ย้อน — ค่าของ P4 คงไว้เป็นแถวเดียว (ทั้งตาราง Main และ DR)
   await asG('B', () => q(save({ first_due_min: 50 })));
   const arc0 = Number((await q(`select count(*) n from archive.grp_site_config_rows`))[0].n);
   const rb =await db.exec(load('20261214_grp_site_config.rollback_both.sql', 'thai_summit_esm'));
   const rr = Object.values(rb.at(-1).rows[0]).map(Number);
-  ok(rr[0] === 0 && rr[1] === 0 && rr[2] === 0 && rr[3] === arc0 + 2, 'E4 rollback: ถอดด่าน/คอลัมน์/ฟังก์ชันหมด · ค่ากรุ๊ป+ไซต์อื่นไป archive ' + JSON.stringify(rr));
+  ok(rr[0] === 0 && rr[1] === 0 && rr[2] === 0 && rr[3] === arc0 + 3, 'E4 rollback: ถอดด่าน/คอลัมน์/ฟังก์ชันหมด · ค่ากรุ๊ป+ไซต์อื่นไป archive (qa 2 + dt ค่ากรุ๊ป 1) ' + JSON.stringify(rr));
   ok(await all() === 1 && (await q(`select first_due_min f from public.qa_fme_config`))[0].f === 25, 'E4 rollback: เหลือแถวเดียว = ค่าของโรงงานเดิม');
   ok((await q(`select pg_get_constraintdef(oid) d from pg_constraint where conrelid = 'public.qa_fme_config'::regclass and contype = 'p'`))[0].d === 'PRIMARY KEY (id)',
     'E4 rollback: pk กลับเป็น (id)');
   ok((await card('A')).site === undefined, 'E4 rollback: บัตรไม่มีช่อง site (compute_admin ของ 12b)');
   ok((await asG('B', () => q(`select id from public.qa_fme_config`))).length === 0, 'E4 rollback: ด่านโรงงานเดิมกลับมา (P5 ไม่เห็นแถว P4)');
-
-  // ฐาน DR: ไซต์มาจากบัตร (ไม่มีผัง) · ตารางเปิดตามเดิม
-  await db.exec(load('20261214a_grp_site_config_both.sql', 'thai_summit_2'));
-  const dt = (claims) => asC(claims, () => q(`select open_alert_min m, scope_node_id s from public.dt_alert_config where id = 1`));
-  const c5 = { sub: ids.B, role: 'authenticated', grp: { v: 2, home: P5, see: [P5], write: [P5], site: P5 } };
-  const c4 = { sub: ids.A, role: 'authenticated', grp: { v: 2, home: P4, see: [P4], write: [P4], site: P4 } };
-  ok((await dt(c4))[0].s === P4 && (await dt(c5))[0].s === null && (await dt(c5)).length === 1, 'E4 DR: P4 = ค่าของตัวเอง · P5 = ค่ากรุ๊ป');
-  ok((await asC(c5, () => q(`select public.grp_cfg_save('dt_alert_config', '1', '{"open_alert_min":45}'::jsonb) r`)))[0].r.scope_node_id === P5
-    && (await dt(c5))[0].m === 45 && (await dt(c4))[0].m === 30, 'E4 DR: P5 ตั้งค่าตัวเองได้ (ตาราง DR เปิดตามเดิม) · P4 ไม่กระทบ');
-  ok((await dt(scanC(P5)))[0].m === 45 && (await dt({ ...c5, grp: { ...c5.grp, site: undefined } }))[0].m === 45, 'E4 DR: บัตรไม่มีช่อง site = ใช้โรงงานบ้าน');
-  ok((await asC(c4, () => q(`update public.dt_alert_config set open_alert_min = 1 where scope_node_id = '${P5}' returning id`))).length === 0, 'E4 DR: P4 แก้ค่าของ P5 ไม่ได้');
-
-  // จอแม่แบบกรุ๊ป (18a) ฝั่ง DR — ไม่มีผัง/ปฏิทิน · super user ดูจากช่อง central ในบัตร
-  {
-    for (let i = 0; i < 2; i++) await db.exec(load('20261218a_grp_template_admin_both.sql', 'thai_summit_2'));
-    const su5 = { ...c5, grp: { ...c5.grp, central: true } };
-    ok((await asC(c5, () => err(`select public.grp_cfg_template_list()`)))?.includes('super user'), 'T DR: บัตรที่ไม่ใช่ central ดูแม่แบบไม่ได้');
-    const tl = (await asC(su5, () => q(`select public.grp_cfg_template_list() l`)))[0].l;
-    const dtt = tl.tables.find((t) => t.table === 'dt_alert_config');
-    ok(tl.db === 'thai_summit_2' && dtt?.rows.length === 1 && dtt.rows[0].open_alert_min === 30 && !tl.tables.some((t) => t.table === 'qa_fme_config'),
-      'T DR: เห็นค่ากรุ๊ปของตาราง DR (ไม่ใช่ค่า 45 ที่ P5 ทับ · ไม่มีตาราง Main)');
-    ok((await asC(su5, () => q(`select public.grp_cfg_template_save('dt_alert_config', '1', '{"open_alert_min":31}'::jsonb) r`)))[0].r.open_alert_min === 31
-      && (await dt(c5))[0].m === 45, 'T DR: super user บันทึกค่ากรุ๊ปได้ · ไซต์ที่ทับไว้ไม่กระทบ');
-    ok((await q(`select count(*) n from pg_proc where proname like 'grp_calendar_template_%'`))[0].n == 0, 'T DR: ฐาน DR ไม่สร้าง RPC ปฏิทิน (ของ Main เท่านั้น)');
-    await db.exec(`update public.dt_alert_config set open_alert_min = 30 where scope_node_id is null`);
-    await db.exec(load('20261218_grp_template_admin.rollback_both.sql', 'thai_summit_2'));
-  }
-  await db.exec(`set role anon`);
-  try {
-    const an = await q(`select scope_node_id s from public.dt_alert_config`);
-    ok(an.length === 1 && an[0].s === null, 'E4 DR: anon (ไม่มีบัตร) เห็นค่ากรุ๊ปแถวเดียว');
-    await err(`update public.dt_alert_config set open_alert_min = 1`);
-    ok((await q(`select 1 from public.dt_alert_config where open_alert_min = 1`)).length === 0, 'E4 DR: anon แก้ค่ากรุ๊ปไม่ได้');
-  } finally { await db.exec(`reset role`); }
-  const rbD = await db.exec(load('20261214_grp_site_config.rollback_both.sql', 'thai_summit_2'));
-  ok(Number(Object.values(rbD.at(-1).rows[0])[0]) === 0 && (await q(`select open_alert_min m from public.dt_alert_config`)).map((r) => r.m).join() === '30',
-    'E4 DR rollback: กลับเป็นแถวเดียว = ค่าของโรงงานเดิม');
-  ok((await q(`select count(*) n from grp.config_tables where db_name = 'thai_summit_2'`))[0].n == 0, 'E4 rollback: ลบทะเบียนเฉพาะแถวของฐานนั้น');
-  await db.exec(`delete from grp.config_tables`);
-  await db.exec(load('20261214_grp_site_config.rollback_both.sql', 'thai_summit_2'));
-  ok((await q(`select to_regclass('grp.config_tables') t`))[0].t === null, 'E4 rollback: ทะเบียนว่าง = ทิ้งตาราง · รันย้อนซ้ำได้');
-  ok(await db.exec(load('20261214a_grp_site_config_both.sql', 'postgres')).then(() => false, () => true), 'E4: รันนอกฐาน INET = ถูกปฏิเสธ');
+  ok((await q(`select open_alert_min m from public.dt_alert_config`)).map((r) => r.m).join() === '30', 'E4 DR rollback: กลับเป็นแถวเดียว = ค่าของโรงงานเดิม');
+  ok((await q(`select to_regclass('grp.config_tables') t`))[0].t === null, 'E4 rollback: ทะเบียนว่าง = ทิ้งตาราง');
+  await db.exec(load('20261214_grp_site_config.rollback_both.sql', 'thai_summit_esm'));
+  ok(true, 'E4 rollback: รันย้อนซ้ำได้');  ok(await db.exec(load('20261214a_grp_site_config_both.sql', 'postgres')).then(() => false, () => true), 'E4: รันนอกฐาน INET = ถูกปฏิเสธ');
 }
 
 const rbS = await db.exec(load('20261210_grp_storage_plant.rollback_both.sql', 'thai_summit_esm'));
