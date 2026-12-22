@@ -5,8 +5,8 @@
 -- 🔴 ต้องย้อนไฟล์นี้ก่อนย้อน 20261212 (ด่านที่นี่เรียก grp.can_admin ของ 12a) · ไม่ขึ้นกับ 20261213
 do $$
 begin
-  if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
-    raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
+  if current_database() <> 'thai_summit_esm' then
+    raise exception 'ไฟล์นี้สำหรับฐานรวม INET (thai_summit_esm) เท่านั้น — ฐาน DR รวมเข้ามาแล้ว 22/12 · ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
   -- จอแม่แบบกรุ๊ป (18a) เรียก grp.cfg_meta / rpc_cfg_save_group ของไฟล์นี้ ⇒ ต้องย้อนตัวนั้นก่อน
   if to_regprocedure('grp.rpc_cfg_template_list()') is not null then

@@ -1,3 +1,4 @@
+-- ⛔ 22/12/2026 เลิกใช้ — ฐาน DR รวมเข้า thai_summit_esm แล้ว · ใช้ 20261223a_dr_close_anon_merged.sql (+ .rollback) แทน · ห้ามรัน
 -- ══ ย้อน "ปิด DR anon" — คืนสิทธิ์ anon จากตารางสำรอง · ฐาน DR ของ INET (thai_summit_2) เท่านั้น ══
 -- ใช้เมื่อ: ต้องกลับไปให้เว็บที่ยังส่ง anon key ใช้ฐานนี้ได้ (เช่น build ที่ไม่ใช่ group)
 do $$

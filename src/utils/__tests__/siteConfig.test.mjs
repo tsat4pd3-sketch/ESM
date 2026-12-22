@@ -19,10 +19,11 @@ test('siteConfig: ทะเบียนจอตรงกับ grp.config_table
   for (const f of REG_FILES) {
     const mig = migOf(f);
     const sec = mig.slice(mig.indexOf('insert into grp.config_tables'), mig.indexOf('on conflict (db_name, table_name)'));
-    Object.assign(reg, Object.fromEntries([...sec.matchAll(/\('thai_summit_(esm|2)',\s*'([a-z0-9_]+)'/g)].map((m) => [m[2], m[1] === 'esm' ? 'main' : 'dr'])));
+    // 22/12: ฐาน DR รวมเข้า thai_summit_esm ⇒ SQL ไม่แยกฐาน · ค่า main/dr ฝั่งจอ = client ที่ยิง ⇒ เทียบรายชื่อตาราง
+    for (const m of sec.matchAll(/\('thai_summit_esm',\s*'([a-z0-9_]+)'/g)) reg[m[1]] = true;
   }
-  assert.ok(Object.keys(reg).length >= 6 && reg.doc_forms === 'main', 'อ่านทะเบียนจาก migration ไม่ได้');
-  assert.deepEqual({ ...SITE_CONFIG_TABLES }, reg, 'เพิ่ม/ถอดตารางค่าตั้งต่อไซต์ ต้องแก้ทั้ง migration (14a/15a) และ SITE_CONFIG_TABLES');
+  assert.ok(Object.keys(reg).length >= 6 && reg.doc_forms, 'อ่านทะเบียนจาก migration ไม่ได้');
+  assert.deepEqual(Object.keys(SITE_CONFIG_TABLES).sort(), Object.keys(reg).sort(), 'เพิ่ม/ถอดตารางค่าตั้งต่อไซต์ ต้องแก้ทั้ง migration (14a/15a) และ SITE_CONFIG_TABLES');
 });
 
 function walk(dir, out = []) {

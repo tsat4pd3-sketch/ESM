@@ -25,7 +25,7 @@ import { carryNgReason, okWhileMoOpen, ngReasonCheck } from '../utils/ngReason';
 import { loadNgHistory } from '../lib/ngHistory';
 import { buildStationIndex } from '../utils/amStations';   // 🧩 สถานี AM (23/11)
 import { canWriteLine } from '../utils/writeScope';
-import { teamsForUser, canWriteTeam, teamForEquipmentKind, teamKeyOf, deptNameOf, teamBlockText, MTN_TEAMS } from '../utils/mtnTeams';
+import { pmTeamsForUser, canWriteTeam, teamForEquipmentKind, teamKeyOf, deptNameOf, teamBlockText, MTN_TEAMS } from '../utils/mtnTeams';
 import { checkWriteRows } from '../utils/dbWrite';
 import EquipSpcModal from '../components/EquipSpcModal';   // 📈 SPC อุปกรณ์ (26/11)
 import { tr } from '../utils/i18n';
@@ -101,7 +101,7 @@ export default function PMCheckData({ mode = 'pm' }) {
      อนุมัติ / **เลื่อนรอบ PM** ของอุปกรณ์ทีมนั้นได้ (audit 15/10 · ระดับ A)
      🔴 ฝั่งช่างใช้ "ทีม" เป็นแกน ไม่ใช่ส่วนงาน — ช่างซ่อมข้ามไลน์เป็นงานปกติ
      🔴 ไม่ผูกทีม = ไม่บล็อก (ไม่รู้ ≠ ปฏิเสธ) — วัด 15/10 ช่าง 16/16 ตั้งทีมแล้ว ด่านกัดจริง */
-  const myTeams = useMemo(() => teamsForUser(myMtnTeams, mySections), [myMtnTeams, mySections])
+  const myTeams = useMemo(() => pmTeamsForUser(myMtnTeams, mySections), [myMtnTeams, mySections])   // + ทีม PM อย่างเดียว (PD TECH · 22/12)
   const deptWrite = useMemo(() => canWriteTeam(myTeams, department, { allUnits, role: userRole, respCostCenters, scopeIdx }),   // แกนทีม (CC ไม่ใช้ในด่านนี้ — ส่ง ctx ชุดเดียวกับด่านไลน์)
     [myTeams, department, allUnits, userRole, respCostCenters, scopeIdx])
   /* 🔴 A4 (24/11 · คำสั่ง user "อนุมัติ AM ต้องอยู่ในไลน์/ส่วนงานตัวเอง"): ใบ AM เป็นของ "ไลน์" ไม่ใช่ทีมช่าง

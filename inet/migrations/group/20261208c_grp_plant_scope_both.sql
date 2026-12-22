@@ -14,8 +14,8 @@
 -- ย้อน = 20261208_grp_plant_scope.rollback_both.sql (ถอดด่าน · คงคอลัมน์ไว้)
 do $$
 begin
-  if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
-    raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
+  if current_database() <> 'thai_summit_esm' then
+    raise exception 'ไฟล์นี้สำหรับฐานรวม INET (thai_summit_esm) เท่านั้น — ฐาน DR รวมเข้ามาแล้ว 22/12 · ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
   if to_regprocedure('grp.default_plant()') is null then
     raise exception 'ยังไม่ได้รัน 20261208a_grp_core_both.sql';
@@ -52,11 +52,11 @@ insert into grp.shared_tables (db_name, table_name, why) values
   ('thai_summit_esm', 'org_assignments',    'การมอบหมาย — ด่านแก้แยกใน 20261208b')
 on conflict do nothing;
 insert into grp.shared_tables (db_name, table_name, why) values
-  ('thai_summit_2', 'uom_units',               'หน่วยนับ'),
-  ('thai_summit_2', 'integration_kinds',       'ชนิดการเชื่อมต่อ'),
-  ('thai_summit_2', 'energy_emission_factors', 'ค่าแปลงคาร์บอนระดับประเทศ'),
-  ('thai_summit_2', 'process_types',           'ชนิดกระบวนการ (แกนวิศวกรรมกลาง)'),
-  ('thai_summit_2', 'audit_log_retention',     'ตั้งค่าเก็บ log')
+  ('thai_summit_esm', 'uom_units',               'หน่วยนับ'),
+  ('thai_summit_esm', 'integration_kinds',       'ชนิดการเชื่อมต่อ'),
+  ('thai_summit_esm', 'energy_emission_factors', 'ค่าแปลงคาร์บอนระดับประเทศ'),
+  ('thai_summit_esm', 'process_types',           'ชนิดกระบวนการ (แกนวิศวกรรมกลาง)'),
+  ('thai_summit_esm', 'audit_log_retention',     'ตั้งค่าเก็บ log')
 on conflict do nothing;
 
 -- ── ตัวติดด่านรายตาราง (เรียกซ้ำได้ · ใช้กับตารางใหม่ในอนาคตด้วย: select grp.scope_table('public.x')) ──

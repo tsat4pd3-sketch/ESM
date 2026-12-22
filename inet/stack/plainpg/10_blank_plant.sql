@@ -4,7 +4,7 @@
 --
 -- ใช้ได้ 2 ทาง (คำยืนยันคนละคำ ใส่สลับกัน = หยุด):
 --   ก) ฐานใหม่ที่ INET copy มา   -v confirm=CLEAR_PLANT_DATA      -d <ฐานใหม่>
---   ข) ล้างในฐาน INET เดิมเลย    -v confirm=CLEAR_TSAT4_ON_INET   -d thai_summit_esm / thai_summit_2   (21/12 · คำสั่ง user
+--   ข) ล้างในฐาน INET เดิมเลย    -v confirm=CLEAR_TSAT4_ON_INET   -d thai_summit_esm (ฐานรวม · 22/12 เลิกแยกฐาน DR)   (21/12 · คำสั่ง user
 --      "เก็บข้อมูล TSAT4 ไว้ก่อน ปรับสคริปต์ล้างรอไว้เลย") · ต้องรัน Job 8 แล้ว + ฐาน Main ต้องมี super user อย่างน้อย 1 คน
 --      บัญชี super (login · รหัสผ่าน · โปรไฟล์) = เก็บไว้ ไม่งั้นล้างแล้วไม่มีใครเข้าระบบได้
 -- 🔴 mode: ไม่ส่ง / check = ซ้อม (ล้างจริงในทรานแซกชัน + ตรวจ แล้ว rollback ทั้งหมด) · mode=apply = ล้างจริง ย้อนไม่ได้
@@ -111,10 +111,13 @@ declare
   t text;
   cols text;
   confirm text := coalesce(current_setting('blank.confirm', true), '');
-  in_place boolean := db in ('thai_summit_esm', 'thai_summit_2');
+  in_place boolean := db = 'thai_summit_esm';   -- 22/12: ฐาน DR รวมเข้า thai_summit_esm แล้ว ⇒ ฐาน INET ที่ใช้อยู่มีฐานเดียว
 begin
   if db in ('postgres', 'template0', 'template1') then
     raise exception 'ฐาน % เป็นฐานระบบ (ชื่อเดียวกับฐานของ Supabase เดิม) — หยุด ไม่ทำอะไร', db;
+  end if;
+  if db = 'thai_summit_2' then
+    raise exception 'ฐาน thai_summit_2 = สำเนา DR เก่าที่เก็บไว้เป็นทางถอยของการรวมฐาน (22/12) — ห้ามล้าง · ล้างที่ thai_summit_esm ที่เดียว';
   end if;
   if in_place and confirm <> 'CLEAR_TSAT4_ON_INET' then
     raise exception 'ฐาน % คือฐาน INET ที่ใช้อยู่ — จะล้างต้องส่ง -v confirm=CLEAR_TSAT4_ON_INET · หยุด ไม่ทำอะไร', db;

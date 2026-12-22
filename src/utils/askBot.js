@@ -252,7 +252,8 @@ export function parseQuestion(text, today, { shiftNow = null } = {}) {
   const t = raw.toLowerCase();
   const it = INTENTS.find(i => i.re.test(t)) || null;
   const sh = shiftFromText(t, shiftNow, today);
-  let p = periodFromText(t, today);
+  /* "กราฟรายเดือน 060" — คำสั่งทำกราฟห้ามถูกอ่านเป็นช่วงเวลา ("เดือน 06" = มิ.ย.) ⇒ ตัดทิ้งก่อนอ่านช่วง (22/12) */
+  let p = periodFromText(chartFromText(t) ? t.replace(/ราย\s*เดือน/g, ' ') : t, today);
   if (!p && sh?.isNow) p = periodFromText(tr("วันนี้"), today);     // กะนี้ = วันนี้
   if (!p && sh?.prevDate) p = { from: sh.prevDate, to: sh.prevDate, label: sh.prevDate, explicit: true };   // เมื่อกี้ = วันของกะก่อนหน้า
   const subject = subjectOf(t);
@@ -309,11 +310,26 @@ function keywordOf(t) {
 
 /* ── 📊 กราฟแท่งรายเดือน (21/12 · คำสั่ง user "แท่งละเดือนทั้งปี นับทั้งครั้งและนาที ทำ downtime ก่อน") ──
    ต้นแบบเฉพาะ "ค้นปัญหา" · ตัวเลขทุกแท่งมาจากแถวที่ค้นเจอ (AI ไม่สร้างตัวเลข) · ถัง/ป้ายแกนจาก `timeRange.js` */
-const CHART_WORDS = /(ช่วย)?\s*(ทำ|สร้าง|วาด|ขอ|ดู|แสดง|โชว์)?\s*(ออกมา)?\s*(เป็น)?\s*(กราฟ(แท่ง)?|chart|แผนภูมิ)|ราย\s*เดือน|ทั้ง\s*ปี|ปีนี้|monthly/gi;
+/* คำอังกฤษต้องเป็น "ทั้งคำ" — ชื่อไลน์ MONTHLY-A ห้ามถูกอ่านเป็นคำสั่งกราฟ (22/12) */
+const CHART_WORDS = /(ช่วย)?\s*(ทำ|สร้าง|วาด|ขอ|ดู|แสดง|โชว์)?\s*(ออกมา)?\s*(เป็น)?\s*(กราฟ(แท่ง)?|(?<![a-z0-9-])chart(?![a-z0-9-])|แผนภูมิ)|ราย\s*เดือน|ทั้ง\s*ปี|ปีนี้|(?<![a-z0-9-])monthly(?![a-z0-9-])/gi;
 const CHART_TAIL = /\s*(ให้|ไห้)?\s*(หน่อย|ด้วย)?\s*(ได้)?\s*(ไหม|มั้ย|มั๊ย|มั๊ยครับ|ครับ|ค่ะ|คะ)?\s*$/;
 /** เจตนาที่รับคำขอกราฟรายเดือน (22/12) — ค้นปัญหา = วาดในแชท (ไม่มีหน้าไหนมีกราฟนี้) ·
  *  OEE = **ลิงก์ไปแท็บแนวโน้มที่มีกราฟอยู่แล้ว** (คำสั่ง user "มีกราฟอยู่แล้ว แค่ขึ้นลิงก์ให้กดไปหน้านั้น") */
-export const CHART_INTENTS = ['dt_search', 'oee'];
+export const CHART_INTENTS = ['dt_search', 'oee', 'production', 'defect_top'];
+/** แท่งรายเดือนของ "ชิ้น" (22/12 · ยอดผลิต/ของเสีย — ไม่มีหน้าไหนมีกราฟนี้ ⇒ วาดในแชท)
+ *  `valueOf(monthKey)` คืนจำนวนชิ้น หรือ `null` = เดือนนั้นไม่มีข้อมูล (ไม่มีแท่ง · ห้ามเป็น 0) */
+export function qtyMonthly(from, to, valueOf) {
+  return bucketAxis(from, to, 'month').map(key => {
+    const v = valueOf(key);
+    return { key, label: bucketLabel(key, 'month'), qty: v == null ? null : Number(v) || 0 };
+  });
+}
+/** แยกรายการตามกลุ่มเดือน — `dateOf(item)` = วันทำงาน 'YYYY-MM-DD' · คืน Map 'YYYY-MM' → [items] */
+export function groupByMonth(items = [], dateOf) {
+  const out = new Map();
+  for (const it of items) { const k = bucketKey(dateOf(it), 'month'); if (!k) continue; (out.get(k) || out.set(k, []).get(k)).push(it); }
+  return out;
+}
 /** ลิงก์ `/oee-analytics` แท็บแนวโน้ม แท่งละเดือน + ช่วง + ไลน์ ตามคำถาม
  *  ไลน์ที่มีไลน์ลูก = `?dept=` (หน้านั้นรวมลูกให้ — ตรงกับคำตอบแชทที่ "รวมไลน์ลูก") · ไลน์เดี่ยว = `?line=` */
 export function oeeTrendLink({ lineName = null, hasKids = false, period } = {}) {
@@ -324,7 +340,7 @@ export function oeeTrendLink({ lineName = null, hasKids = false, period } = {}) 
   return `/oee-analytics?${q.toString()}`;
 }
 /** ขอกราฟไหม — วันนี้มีแบบเดียว = `'month'` (แท่งละ 1 เดือน) · ไม่ขอ = `null` */
-export const chartFromText = (t) => (/กราฟ|chart|แผนภูมิ|ราย\s*เดือน|monthly/i.test(String(t || '')) ? 'month' : null);
+export const chartFromText = (t) => (/กราฟ|(?<![a-z0-9-])chart(?![a-z0-9-])|แผนภูมิ|ราย\s*เดือน|(?<![a-z0-9-])monthly(?![a-z0-9-])/i.test(String(t || '')) ? 'month' : null);
 /** ช่วง "ปีนี้" ของกราฟรายเดือน — ไม่ก่อนวันที่ระบบเริ่มเก็บข้อมูล (`ALL_FROM`) */
 export function chartYearPeriod(today, { explicit = false } = {}) {
   const y = today.slice(0, 4);

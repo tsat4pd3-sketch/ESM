@@ -1,16 +1,13 @@
-# ⛔ 21/12: ห้ามรัน — กำลังรวม 2 ฐานเป็นก้อนเดียว (user สั่ง) ไฟล์นี้ยังเขียนสำหรับ 2 ฐาน · docs/modules/inet-migration.md §15
-# ══ ระบบกรุ๊ป ขั้น B + B+ + B++ — ด่านโรงงาน · ฟังก์ชัน DEFINER · งานระบบ/แจ้งเตือน · ห้ามซ้ำในโรงงาน · แถวจาก edge · ไฟล์ storage · ไม่ใช้ Telegram · ขั้น C ผังตามกิ่ง · ขั้น E1 ผู้ดูแล · E2 สิทธิ์ต่อไซต์ · E3 โมดูลต่อไซต์ · E4 ค่าตั้งต่อไซต์ · E5 ทะเบียนเอกสาร/โลโก้ต่อไซต์ · D4 ปฏิทินถอยใช้ของกรุ๊ป · จอแม่แบบกรุ๊ป · รหัสเอกสารต่อไซต์ · ฐาน INET ทั้ง 2 ฐาน (10–19/12/2026) ══
-# ✅ 17/12 user เคาะเริ่มนำร่อง ("ทำเลย ต้องเริ่มแล้ว") · เดิม 09/12 "ทำหลังบ้านให้พร้อมก่อน"
-# SUPER_EMAIL (กรอกตอน Create) = ลงชื่อ super user คนแรกต่อท้าย apply · grp.super_seed หาไม่เจอ = Job ล้ม (ไฟล์ทั้งหมด apply แล้ว รันซ้ำได้)
-# ลำดับ: ① build esm-web แบบ group ② Job 4 (ปิด DR anon) ③ Job นี้ ④ เปิด env hook ใน esm-auth + GRP_MODE ใน esm-functions
-#        (บรรทัด comment ใน esm-stack.yaml) ⑤ ทุกคน login ใหม่
-# วางที่ ⊕ → Import YAML · ต้องมี Secret esm-db-admin (ผู้ใช้ที่เป็นเจ้าของฟังก์ชัน/superuser) · ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
-# 21/12 เพิ่ม 20a (super ทุกโรงงาน + ผู้บริหารดูภาพรวม) · 21a (ผัง SPG/18 โรงงาน) · 22a (Cost Center 707) จาก PR 51 · ไม่ล้างข้อมูล TSAT4
-# ACTION: apply   (Main: a→b→c→09a→10a→10b→10c→10d→10e→10f→10g→11a→12a→12b→13a→14a→15a→16a→17a→18a→19a→20a→21a→22a · DR: a→c→09a→10a→10c→10d→10e→10g→12a→14a→18a · รันซ้ำได้)
-#         rollback (10f ไม่มีไฟล์ย้อนโดยตั้งใจ = token Telegram ไม่คืน · 22→21→20→19(Main) → 18 ทั้ง 2 ฐาน → 17(Main) → 16(Main) → 15(Main) → 14 ทั้ง 2 ฐาน → 13(Main) → 12 ทั้ง 2 ฐาน → ต่อฐาน: 11(Main) → 10e → 10g → 10d → 10c → 10b(Main) → 10a → 09 → ถอดด่าน)
-#   🔴 rollback: ถอด env hook ออกจาก esm-auth + GRP_MODE/GRP_LEGACY_PLANT/GRP_PLANTS ออกจาก esm-functions + esm-dr-functions "ก่อน"
-# ผล: Jobs → esm-grp-plant-scope → Pods → Logs · ดูคอลัมน์ "ต้องไล่มือ" ท้าย 09a / 10a / 10c
-# 📄 docs/modules/group-platform.md §ขั้น B · §ขั้น B+ · §ขั้น B++ · §ขั้น C · §ขั้น E · ลงชื่อ super user: psql → select grp.super_seed('<อีเมล>') (Main)
+# ══ ระบบกรุ๊ป (Job 8) — ฐานเดียว thai_summit_esm (DR รวมเข้ามาแล้ว 22/12/2026) · 23/12/2026 ══
+# ลำดับไฟล์อยู่ inet/stack/plainpg/13_group_run.sh · รายการไฟล์ + sha256 อยู่ 8-group-files.sha256 (ตรึง REF + sha ของรายการข้างล่าง)
+#   ⇒ YAML สั้น (หน้า INET เคยกันเนื้อหายาว) · ไฟล์ไม่ตรง sha = หยุดก่อนแตะฐาน
+# ขั้นแรก = ปิด anon ของตารางที่ยกมาจาก DR (20261223a · แทน Job 4 ที่เลิกใช้) ⇒ เว็บบน INET ต้อง build แบบ group (ส่ง JWT) ก่อน
+# ลำดับ: ① build esm-web แบบ group ② Job นี้ ③ เปิด env hook ใน esm-auth + GRP_MODE ใน esm-functions ④ ทุกคน login ใหม่
+# SUPER_EMAIL = อีเมล super user คนแรก — กรอกในหน้า INET ตอน Create (ห้าม commit อีเมลลง git) · ว่าง = ข้าม
+# ACTION: apply (รันซ้ำได้) / rollback (🔴 ถอด env hook + GRP_* ออกก่อน)
+# 🔴 จะถอยการรวมฐาน (Job 12 undo) ต้องรัน rollback ของ Job นี้ก่อน
+# ผล: Jobs → esm-grp-plant-scope → Pods → Logs (บรรทัดท้าย DONE (apply)) · หน้า Logs เปิดไม่ได้ = แท็บ YAML หา message:
+# 📄 docs/modules/group-platform.md §ฐานเดียว
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -25,180 +22,55 @@ spec:
         - name: fetch
           image: docker.io/curlimages/curl:8.11.1
           env:
-            - { name: REF, value: "7e46b895459b93ec132197cb338a4b8880158d0c" }
-          command:
-            - sh
-            - -c
+            - name: REF
+              value: "4ac161157758c4c4271ae17bb0ea7597b0110bf7"
+          command: ["sh", "-c"]
+          args:
             - |
               set -e
-              base="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/migrations/group"
-              for f in 20261208a_grp_core_both.sql 20261208b_grp_claims_main.sql 20261208c_grp_plant_scope_both.sql \
-                       20261209a_grp_definer_both.sql 20261210a_grp_system_jobs_both.sql 20261210b_grp_notify_main.sql \
-                       20261210c_grp_plant_unique_both.sql 20261210d_grp_service_plant_both.sql \
-                       20261210e_grp_storage_plant_both.sql 20261210_grp_storage_plant.rollback_both.sql \
-                       20261210f_grp_no_telegram_main.sql \
-                       20261210g_grp_plant_pkey_both.sql 20261210_grp_plant_pkey.rollback_both.sql \
-                       20261210_grp_service_plant.rollback_both.sql 20261210_grp_plant_unique.rollback_both.sql \
-                       20261210_grp_notify.rollback_main.sql 20261210_grp_system_jobs.rollback_both.sql \
-                       20261209_grp_definer.rollback_both.sql 20261208_grp_plant_scope.rollback_both.sql \
-                       20261211a_grp_org_tree_scope_main.sql 20261211_grp_org_tree_scope.rollback_main.sql \
-                       20261212a_grp_site_admin_both.sql 20261212b_grp_site_admin_main.sql \
-                       20261212_grp_site_admin.rollback_both.sql \
-                       20261213a_grp_site_perms_main.sql 20261213_grp_site_perms.rollback_main.sql \
-                       20261214a_grp_site_config_both.sql 20261214_grp_site_config.rollback_both.sql \
-                       20261215a_grp_site_docs_main.sql 20261215_grp_site_docs.rollback_main.sql \
-                       20261216a_grp_site_modules_main.sql 20261216_grp_site_modules.rollback_main.sql \
-                       20261217a_grp_calendar_fallback_main.sql 20261217_grp_calendar_fallback.rollback_main.sql \
-                       20261218a_grp_template_admin_both.sql 20261218_grp_template_admin.rollback_both.sql \
-                       20261219a_grp_site_doc_code_main.sql 20261219_grp_site_doc_code.rollback_main.sql \
-                       20261220a_grp_overview_main.sql 20261220_grp_overview.rollback_main.sql \
-                       20261221a_grp_org_upper_seed_main.sql 20261221_grp_org_upper_seed.rollback_main.sql \
-                       20261222a_grp_cost_centers_seed_main.sql 20261222_grp_cost_centers_seed.rollback_main.sql; do
-                curl -fsSL "$base/$f" -o "/sql/$f"
-              done
+              B="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF"
               cd /sql
-              cat > /tmp/sums <<'EOF'
-              15287148f8e2eedb719b5243f0cdb3b7e78f0c38020579650784c8b23b0247f9  20261208a_grp_core_both.sql
-              480a7a8305c99b7ba656553fe75fb70925db5512d57735e0ec43807a1345d904  20261208b_grp_claims_main.sql
-              aeda5549446d5983e648b4c3760b47132ab4c6326f007cfbdf39f40729603553  20261208c_grp_plant_scope_both.sql
-              65b287ad4591765e5ad967f81db09042e4ebcafcff150ef6accaa6d93eefec31  20261209a_grp_definer_both.sql
-              066dc40206b134818f65c11686df7b5f6661207b6e905bba9a77d8cc54e40570  20261210a_grp_system_jobs_both.sql
-              06fdb1142fadc8248063f2ed2e3a27daa7d0bade57c159a17abf03f49345a562  20261210b_grp_notify_main.sql
-              8d2423c912eb5ab6a13f88940138620561c4e474129f99bda556c3aab1c6d303  20261210c_grp_plant_unique_both.sql
-              fc52c70a911a0c44f05276fd426281d5e4e53234e0834b8002e6e75bffd61ef6  20261210d_grp_service_plant_both.sql
-              eb60c9ac1a01a490d13d6eb8dbb56d2778114f3bedf0fae0ca0b29c34ea60fd8  20261210e_grp_storage_plant_both.sql
-              684d0560690d909cf23ae504f79c8e26e05d3a0db8336fcc6eb0f59bcf64af89  20261210f_grp_no_telegram_main.sql
-              571400f134452c6229bbd8b238d9c1417bee2f841eb4e85cf5fd95c8aa1b11b7  20261210g_grp_plant_pkey_both.sql
-              65cde03c2877b9b899d344ff2875fa583343a23c1663c831a9e027ae903eea6c  20261210_grp_plant_pkey.rollback_both.sql
-              70d2f108640065731828e9a2d95dedba54b6ac12cfe77f017ab5954310ca819e  20261210_grp_storage_plant.rollback_both.sql
-              d76f9febdafd559e837c4eaf7d2257e87a2c225bd615f6ac836be9543f8c7f07  20261210_grp_service_plant.rollback_both.sql
-              f1bd57c867481a6e7f06d34950323c1425bbebc61037e7a1709df274d6886c7a  20261210_grp_plant_unique.rollback_both.sql
-              af766410de8bc943fcbd9c816d298f1e655f1928155dcbc0cc198211faf0fef7  20261210_grp_notify.rollback_main.sql
-              c0dc7a6d39ca0b39118c4b893cfe671eaa150135bfaf0918449dc1e457ad4c8f  20261210_grp_system_jobs.rollback_both.sql
-              801783b7d2b4c7876e4e13f52264c02915098da09948d6731f3459c71a08efc8  20261209_grp_definer.rollback_both.sql
-              40c428ec9668f3f652ebee8640751d2f62309c93e5e740d3a4e452a090674a7a  20261208_grp_plant_scope.rollback_both.sql
-              8cda88b7e54aa8b19309aa1c476ab7d79b083f563151c0b36726b775408d11ac  20261211a_grp_org_tree_scope_main.sql
-              eea3296cd881db21f430d1f44eafbbfdb74955653c56afdf504cc64576fab1bb  20261211_grp_org_tree_scope.rollback_main.sql
-              b8c36661165c3bd493821113e000566516a67501571d676cfa1cdfcf8d626a68  20261212a_grp_site_admin_both.sql
-              0e66c1e30aebcfc79ac460b77b90a20f5f059f24164cd5e6ad879e2e716130d2  20261212b_grp_site_admin_main.sql
-              1653c3511da337e87a03aff0bbb5b838c479272c8f21d4809b3dbb26cdeeb3bf  20261212_grp_site_admin.rollback_both.sql
-              32e0b4a0a797d9b8d6b026761dff4f33d2faba0f576d625a0dec5486ab424a54  20261213a_grp_site_perms_main.sql
-              712387ae492744629cfa51d5b957f488032c8eaac7ff247514868f5418ba7c99  20261213_grp_site_perms.rollback_main.sql
-              6f4239f5d18b6421c2d0e8063157b8c82e606cc61f2df9b287be44fe40f5da22  20261214a_grp_site_config_both.sql
-              3552ba4c3da613331a497cc9ab878e295ce39d5e4a41c78f93ebd6f9afa8c0ad  20261214_grp_site_config.rollback_both.sql
-              d81bbd1deadc0bf7a80a4cbe69ed5b804c218b191324e88f7f4a6ce628a3c13f  20261215a_grp_site_docs_main.sql
-              b934f029ee1f20bafe3c2dbad3cf1709f1ccbd08bd38bd42e69b4e83726e1bc4  20261215_grp_site_docs.rollback_main.sql
-              59772b4142f815557775c7107fc297e7752b3d935af98f6db05e98fa90489ee4  20261216a_grp_site_modules_main.sql
-              e662934d587c8c6ff7179167e719b41bf21e1f89c2911ff6180c9ea697a639d3  20261216_grp_site_modules.rollback_main.sql
-              09d2e3e6106d5b5d6a48e0337b4acce619399fa7013fddefe908f6043e602f3f  20261217a_grp_calendar_fallback_main.sql
-              d8e559731c6013d548a2bb206d00823d0df6baa1bdde6bcdc02e40dc78491dcd  20261217_grp_calendar_fallback.rollback_main.sql
-              321887ad353277c76fa63bf9280bdf0d445a6380fb95ccd0ddb4397b75295e9c  20261218a_grp_template_admin_both.sql
-              228f6dc4e15ef3f44f93eba0224b0269e94370f4c265ec0b29fa3f4e2bea81f1  20261218_grp_template_admin.rollback_both.sql
-              87df391ca87681e17dcab0c4b8ef6d7efde7b139f56fd57118ad66357cd95f50  20261219a_grp_site_doc_code_main.sql
-              b162d27b0b0bc8fedc1f439c1a59039248e32b468d079af2e7293149f5c4c6f4  20261219_grp_site_doc_code.rollback_main.sql
-              290bd896b401d7f8d7ec5ba78ebb29bdc1b2c5edbbad36167c589facfb2b0812  20261220a_grp_overview_main.sql
-              5b29305e904e23250a1ca78a15b22842bab3e7060e6724f60b393de9f5a43aea  20261220_grp_overview.rollback_main.sql
-              cb42b8026cade50243a2380f57472e6ac45563e824d292eec7aa840d523323d8  20261221a_grp_org_upper_seed_main.sql
-              6148b391034972a9a4f5c570c323f2ed1a1b20a4c11235ce5a2ae1585e8697be  20261221_grp_org_upper_seed.rollback_main.sql
-              366e54696a0f23cf4393163ebdf366842637ea30369d2d7c0fc608a83484c81c  20261222a_grp_cost_centers_seed_main.sql
-              43bf04b952ec516eaea4f44aadf4a1899f8d70ffa60f02dd79b1efb3be950690  20261222_grp_cost_centers_seed.rollback_main.sql
-              EOF
+              curl -fsSL "$B/inet/stack/openshift/db-setup-job/8-group-files.sha256" -o /tmp/list
+              echo "57c8c8befe8886adb0f715bf31603638bf027a6e835dcc9205b16d5dcce5da4d  /tmp/list" | sha256sum -c
+              grep -v '^#' /tmp/list > /tmp/raw
+              while read -r h p; do curl -fsSL "$B/$p" -o "$(basename "$p")"; echo "$h  $(basename "$p")"; done < /tmp/raw > /tmp/sums
               sha256sum -c /tmp/sums
           volumeMounts:
-            - { name: sql, mountPath: /sql }
-          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
       containers:
         - name: run
-          image: docker.io/library/postgres:17
-          envFrom: [ { secretRef: { name: esm-db-admin } } ]
+          image: docker.io/library/postgres:18
+          terminationMessagePolicy: FallbackToLogsOnError
+          envFrom:
+            - secretRef:
+                name: esm-db-admin
           env:
-            - { name: ACTION, value: "apply" }          # apply / rollback
-            - { name: HOME, value: /tmp }
-            # 17/12: อีเมล login ของ super user คนแรก — กรอกในหน้า INET ตอน Create (ห้าม commit อีเมลลง git) · ว่าง = ข้าม
-            - { name: SUPER_EMAIL, value: "" }
-            # 17/12: 5000 = PgBouncer โหมด transaction (ค่าตั้งระดับ session ข้ามคำสั่งไม่ได้) · 5002 = เครื่องหลักตรง (Job 9 ผ่านทางนี้)
-            - { name: PGPORT, value: "5002" }
-          command:
-            - bash
-            - -c
-            - |
-              set -euo pipefail
-              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "❌ PGHOST ว่าง/ชี้ Supabase เดิม — หยุด"; exit 1;; esac
-              export PGPORT="${PGPORT:-5432}" PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-grp-plant-scope
-              run() { echo "──── $1 @ $2"; psql -X -v ON_ERROR_STOP=1 -x -d "$2" -f "/sql/$1"; }
-              case "$ACTION" in
-                apply)
-                  run 20261208a_grp_core_both.sql         thai_summit_esm
-                  run 20261208b_grp_claims_main.sql       thai_summit_esm
-                  run 20261208a_grp_core_both.sql         thai_summit_2
-                  run 20261208c_grp_plant_scope_both.sql  thai_summit_2
-                  run 20261208c_grp_plant_scope_both.sql  thai_summit_esm
-                  run 20261209a_grp_definer_both.sql      thai_summit_2
-                  run 20261209a_grp_definer_both.sql      thai_summit_esm
-                  run 20261210a_grp_system_jobs_both.sql  thai_summit_2
-                  run 20261210a_grp_system_jobs_both.sql  thai_summit_esm
-                  run 20261210b_grp_notify_main.sql       thai_summit_esm
-                  run 20261210c_grp_plant_unique_both.sql thai_summit_2
-                  run 20261210c_grp_plant_unique_both.sql thai_summit_esm
-                  run 20261210d_grp_service_plant_both.sql thai_summit_2
-                  run 20261210d_grp_service_plant_both.sql thai_summit_esm
-                  run 20261210e_grp_storage_plant_both.sql thai_summit_2
-                  run 20261210e_grp_storage_plant_both.sql thai_summit_esm
-                  run 20261210f_grp_no_telegram_main.sql  thai_summit_esm
-                  run 20261210g_grp_plant_pkey_both.sql   thai_summit_2
-                  run 20261210g_grp_plant_pkey_both.sql   thai_summit_esm
-                  run 20261211a_grp_org_tree_scope_main.sql thai_summit_esm
-                  run 20261212a_grp_site_admin_both.sql   thai_summit_esm
-                  run 20261212b_grp_site_admin_main.sql   thai_summit_esm
-                  run 20261212a_grp_site_admin_both.sql   thai_summit_2
-                  run 20261213a_grp_site_perms_main.sql   thai_summit_esm
-                  run 20261214a_grp_site_config_both.sql  thai_summit_esm
-                  run 20261214a_grp_site_config_both.sql  thai_summit_2
-                  run 20261215a_grp_site_docs_main.sql    thai_summit_esm
-                  run 20261216a_grp_site_modules_main.sql thai_summit_esm
-                  run 20261217a_grp_calendar_fallback_main.sql thai_summit_esm
-                  run 20261218a_grp_template_admin_both.sql thai_summit_esm
-                  run 20261218a_grp_template_admin_both.sql thai_summit_2
-                  run 20261219a_grp_site_doc_code_main.sql thai_summit_esm
-                  run 20261220a_grp_overview_main.sql      thai_summit_esm
-                  run 20261221a_grp_org_upper_seed_main.sql thai_summit_esm
-                  run 20261222a_grp_cost_centers_seed_main.sql thai_summit_esm
-                  if [ -n "${SUPER_EMAIL:-}" ]; then
-                    echo "──── super user คนแรก"
-                    echo "select grp.super_seed(:'email', 'Job 8 วันเปิดนำร่อง') as profile_id; select count(*) as super_users_total from grp.super_users;" \
-                      | psql -X -v ON_ERROR_STOP=1 -v email="$SUPER_EMAIL" -d thai_summit_esm
-                  fi ;;
-                rollback)
-                  run 20261222_grp_cost_centers_seed.rollback_main.sql thai_summit_esm
-                  run 20261221_grp_org_upper_seed.rollback_main.sql thai_summit_esm
-                  run 20261220_grp_overview.rollback_main.sql thai_summit_esm
-                  run 20261219_grp_site_doc_code.rollback_main.sql thai_summit_esm
-                  run 20261218_grp_template_admin.rollback_both.sql thai_summit_esm
-                  run 20261218_grp_template_admin.rollback_both.sql thai_summit_2
-                  run 20261217_grp_calendar_fallback.rollback_main.sql thai_summit_esm
-                  run 20261216_grp_site_modules.rollback_main.sql thai_summit_esm
-                  run 20261215_grp_site_docs.rollback_main.sql   thai_summit_esm
-                  run 20261214_grp_site_config.rollback_both.sql thai_summit_esm
-                  run 20261214_grp_site_config.rollback_both.sql thai_summit_2
-                  run 20261213_grp_site_perms.rollback_main.sql thai_summit_esm
-                  run 20261212_grp_site_admin.rollback_both.sql thai_summit_esm
-                  run 20261212_grp_site_admin.rollback_both.sql thai_summit_2
-                  run 20261211_grp_org_tree_scope.rollback_main.sql thai_summit_esm
-                  for d in thai_summit_esm thai_summit_2; do
-                    run 20261210_grp_storage_plant.rollback_both.sql "$d"
-                    run 20261210_grp_plant_pkey.rollback_both.sql "$d"
-                    run 20261210_grp_service_plant.rollback_both.sql "$d"
-                    run 20261210_grp_plant_unique.rollback_both.sql "$d"
-                    if [ "$d" = thai_summit_esm ]; then run 20261210_grp_notify.rollback_main.sql "$d"; fi
-                    run 20261210_grp_system_jobs.rollback_both.sql  "$d"
-                    run 20261209_grp_definer.rollback_both.sql      "$d"
-                    run 20261208_grp_plant_scope.rollback_both.sql  "$d"
-                  done ;;
-                *) echo "❌ ACTION ต้องเป็น apply หรือ rollback"; exit 1 ;;
-              esac
-              echo "🎉 เสร็จ ($ACTION)"
+            - name: ACTION
+              value: "apply"
+            - name: SUPER_EMAIL
+              value: ""
+            - name: HOME
+              value: /tmp
+            - name: PGPORT
+              value: "5002"
+          command: ["bash", "/sql/13_group_run.sh"]
           volumeMounts:
-            - { name: sql, mountPath: /sql, readOnly: true }
-          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
       volumes:
-        - { name: sql, emptyDir: {} }
+        - name: sql
+          emptyDir: {}
