@@ -3,11 +3,19 @@
 -- ต่อด้วยไฟล์ตั้งค่าเดิม (ตัด begin/commit ออก): 02_realtime · 03_storage · 06_cut_cloud_http · (Main) 20261210f ล้าง token Telegram
 set search_path = pg_catalog;
 do $$
-declare r record;
+declare r record; ok int := 0; skip int := 0;
 begin
-  for r in select def from _rf_trg loop execute r.def; end loop;
-  for r in select def from _rf_pol loop execute r.def; end loop;
-  raise notice 'ใส่คืน trigger % · policy %', (select count(*) from _rf_trg), (select count(*) from _rf_pol);
+  -- ของที่ชี้ฟังก์ชัน/ตารางซึ่ง Supabase ลบไปแล้ว (dump ไม่มี) = ต้นทางเลิกใช้แล้ว ⇒ ไม่ใส่คืน + บอกชื่อใน log
+  --   เคสจริง 22/12: trigger on_auth_user_created บน auth.users ของ thai_summit_2 ชี้ public.handle_new_user() ที่ DR ลบไปหลัง 03/12
+  for r in select def from _rf_trg union all select def from _rf_pol loop
+    begin
+      execute r.def; ok := ok + 1;
+    exception when undefined_function or undefined_table or undefined_object then
+      skip := skip + 1;
+      raise warning 'ไม่ใส่คืน (ต้นทางไม่มีของที่มันชี้แล้ว): % — %', r.def, sqlerrm;
+    end;
+  end loop;
+  raise notice 'ใส่คืน trigger/policy % รายการ · ข้าม % รายการ (ต้นทางเลิกใช้)', ok, skip;
 end $$;
 
 do $$

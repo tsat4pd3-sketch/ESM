@@ -55,6 +55,9 @@ fresh() {
     create table archive.grp_push_reset_log (at timestamptz not null default now(), old_pub_sha256 text, new_pub_sha256 text not null, subs_deleted int not null, forced boolean not null);
     insert into archive.grp_push_reset_log (new_pub_sha256, subs_deleted, forced) values ('abc', 9, false);
     insert into cron.job (jobname, schedule, command) values ('esm-inet', '* * * * *', 'select public.fn_notify_push()');"
+  # เคสจริง 22/12: DR บน INET (สำเนาเก่า) มี trigger บน auth.users ชี้ฟังก์ชันที่ Supabase DR ลบไปแล้ว
+  q src_dr "drop function public.handle_new_user()"
+  q thai_summit_2 "create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();"
 }
 dump() { # จำลองผลของ 10_dump_source.sh (ชื่อไฟล์/รูปแบบเดียวกัน)
   local D="$TMP/work/20261222-1800"; mkdir -p "$D"
@@ -101,6 +104,7 @@ eq "$(q thai_summit_esm "select count(*) from archive.grp_push_reset_log")" 1 "�
 eq "$(q thai_summit_esm "select count(*) from public.notification_settings where bot_token is not null")/$(q thai_summit_esm "select count(*) from public.telegram_channels where is_active")" 0/0 "token Telegram ล้าง"
 eq "$(q thai_summit_esm "select count(*) from pg_proc where prosrc ~* 'supabase\.co'")" 0 "ตัด URL cloud"
 eq "$(q thai_summit_esm "select count(*) from pg_trigger where tgname='on_auth_user_created'")" 1 "trigger บน auth.users ใส่คืน"
+eq "$(q thai_summit_2 "select count(*) from pg_trigger where tgname='on_auth_user_created'")" 0 "DR: trigger ที่ชี้ฟังก์ชันซึ่งต้นทางลบแล้ว = ข้าม ไม่ล้มทั้งก้อน"
 eq "$(q thai_summit_esm "select count(*) > 10 from pg_policies where schemaname='storage'")" t "policy storage ของ Main ใส่คืน (03)"
 eq "$(q thai_summit_esm "select count(*) from pg_publication_tables where pubname='supabase_realtime'") -gt 0" "$(q thai_summit_esm "select count(*) from pg_publication_tables where pubname='supabase_realtime'") -gt 0" "publication"
 eq "$(q thai_summit_esm "select has_table_privilege('authenticated','public.employees','select')")" t "สิทธิ์ตารางมาจาก dump"

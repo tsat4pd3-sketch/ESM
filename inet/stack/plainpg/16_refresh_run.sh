@@ -5,7 +5,7 @@
 # ต่อฐานละ 1 ทรานแซกชัน: ลบ public+archive → (Main) เติมบัญชีใหม่ → restore → นับแถวเทียบ dump → ใส่ trigger/policy คืน
 #   → 02 realtime · 03 storage · 06 ตัด URL cloud · (Main) ล้าง token Telegram + คืนกุญแจ push ของ INET
 # ล้มขั้นไหน = ฐานนั้นเหมือนเดิมทุกอย่าง · ฐาน Main ทำก่อน DR — DR ล้มหลัง Main ผ่าน = รัน Job ซ้ำได้ (Main ทำซ้ำได้ผลเดิม)
-# หลังจบ: Job 12 (รวมฐาน) → Job 13 → Job 8 → Job 11 → Restart rollout esm-rest
+# หลังจบ: Job 12 (รวมฐาน) → Job 13 → build esm-web (group) → Job 8 (กรอก SUPER_EMAIL) → env hook → Restart rollout esm-rest
 # 📄 docs/modules/inet-migration.md §17
 set -euo pipefail
 case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "STOP: PGHOST ว่าง/ชี้ Supabase เดิม"; exit 1;; esac
@@ -113,7 +113,7 @@ one thai_summit_2 dr check
 if [ "$ACTION" = restore ]; then
   one thai_summit_esm main apply
   one thai_summit_2 dr apply
-  echo; echo "ต่อไป: Job 12 (รวมฐาน ACTION=check → rehearse → merge) → Job 13 → Job 8 → Job 11 → Restart rollout esm-rest"
+  echo; echo "ต่อไป: Job 12 (รวมฐาน ACTION=check → rehearse → merge) → Job 13 → build esm-web (group) → Job 8 (กรอก SUPER_EMAIL) → env hook → Restart rollout esm-rest"
 fi
 rm -rf "$W"
 echo "DONE ($ACTION)"
