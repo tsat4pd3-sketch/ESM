@@ -27,7 +27,8 @@
 --   ③ archive.grp_* (สำรองของชุดกรุ๊ปไว้ย้อนกลับ) = เก็บ
 --   ④ (แก้ 22/12 · user "ล้างทุกอย่างเลย ยกเว้น user tsat4pd3 … เก็บแค่เรื่องจัดการสิทธิ์") เก็บแค่:
 --      ชุดสิทธิ์ (role_permissions · permission_catalog · nav_groups) · ผังกลุ่ม (companies · cost_centers + ผังชั้นบน ข้อ ①) ·
---      กุญแจ push (notification_settings) · อายุ log (audit_log_retention) — ทะเบียนกลางอื่นใน grp.shared_tables = ล้าง
+--      กุญแจ push (notification_settings) · อายุ log (audit_log_retention) · กฎแจ้งเตือน + ทะเบียนฟอร์ม (รอบ 2 · โลโก้ = ค่าเริ่มต้น)
+--      — ทะเบียนกลางอื่นใน grp.shared_tables = ล้าง
 --   ⑤ ตารางค่าตั้งต่อไซต์ (grp.config_tables) = ล้างทั้งตาราง (เดิมเก็บค่ากรุ๊ป · 22/12 ล้างหมด)
 --   ⑥ บัญชี super = role admin + all_units (คุมได้ทุกอย่าง)
 --   ทาง ก ไม่เก็บบัญชีใครไว้ ⇒ ต้องสร้าง super เอง · ฐาน DR มี grp แต่ไม่มีผัง/โปรไฟล์ = ข้ามขั้นผังกับบัญชี
@@ -66,9 +67,11 @@ begin
   --   เก็บเพิ่มเฉพาะ "โครงของโปรแกรม" ที่ไม่ใช่ข้อมูลโรงงาน —
   --   ผังกลุ่ม (ทะเบียนบริษัท + Cost Center ใต้ 18 โรงงาน · ลงจากไฟล์ในรีโปโดย Job 8 · ผังชั้นบนเก็บที่ขั้นผังข้างล่าง)
   --   กุญแจ push (ล้าง = แจ้งเตือนบนมือถือใช้ไม่ได้ทั้งเครือ) · ตั้งค่าอายุ log (งาน cron กวาด audit อ่าน)
-  --   ทะเบียนกลางอื่น (KPI · หน่วยนับ · ตำแหน่ง · กฎแจ้งเตือน · แม่แบบ workflow · ทะเบียนฟอร์ม · ค่าตั้งทุกไซต์) = ล้าง
+  --   + (22/12 รอบ 2 · user "เก็บกฎแจ้งเตือนกับทะเบียนฟอร์มไว้ด้วย") กฎแจ้งเตือน + ทะเบียนฟอร์ม/ประวัติ Rev (ทุกแถว · โลโก้ = ค่าเริ่มต้น)
+  --   ทะเบียนกลางอื่น (KPI · หน่วยนับ · ตำแหน่ง · แม่แบบ workflow · ค่าตั้งทุกไซต์) = ล้าง
   insert into blank_keep values ('public.notification_settings'), ('public.audit_log_retention'),
-    ('public.companies'), ('public.cost_centers');
+    ('public.companies'), ('public.cost_centers'),
+    ('public.notification_rules'), ('public.doc_forms'), ('public.doc_form_revisions');
 end $$;
 -- บัญชี super ที่เก็บไว้ (ทาง ข · ฐาน Main เท่านั้น): สำเนาแถว + จำนวนที่ต้องเหลือหลังล้าง
 create temp table blank_super (id uuid primary key) on commit drop;
@@ -262,6 +265,13 @@ begin
     get diagnostics n = row_count;
     raise notice 'ค่าตั้ง %: ล้างแถวของไซต์ % แถว · เก็บค่ากรุ๊ป', t, n;
   end loop;
+  -- ทะเบียนฟอร์มที่เก็บ: ไฟล์โลโก้ถูกล้างไปกับ storage ⇒ ใช้โลโก้ค่าเริ่มต้น (logo_url ว่าง) แทนรูปเสีย
+  if grp_on and to_regclass('public.doc_forms') is not null and exists (select 1 from pg_attribute a
+       where a.attrelid = 'public.doc_forms'::regclass and a.attname = 'logo_url' and not a.attisdropped) then
+    update public.doc_forms set logo_url = null where logo_url is not null;
+    get diagnostics n = row_count;
+    raise notice 'ทะเบียนฟอร์ม: ล้างลิงก์โลโก้ % แถว (ไฟล์ถูกล้าง · ใช้โลโก้ค่าเริ่มต้น)', n;
+  end if;
   if grp_on and nodes is not null then
     -- ผังชั้นล่าง (ส่วนงาน/แผนก/ไลน์/ทีม) ของโรงงานเดิม = ล้าง · ผังชั้นบนเก็บไว้ให้ทุกบริษัทใช้
     delete from public.org_nodes o where o.kind is null or o.kind not in (select kind from blank_upper);

@@ -312,7 +312,8 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   · **เก็บ:** ชุดสิทธิ์ `role_permissions` `permission_catalog` `nav_groups` (ค่าปัจจุบัน = ค่าตั้งต้น) · บัญชี super คนเดียว (ปรับ `role=admin` + `all_units=true` · ตัวคุมทั้งเครือ = `grp.super_users` จาก Job 8 `SUPER_EMAIL`)
   · **เก็บเพราะเป็นโครงโปรแกรม ไม่ใช่ข้อมูลโรงงาน:** ผังกลุ่ม (`org_nodes` ชั้นบน · `companies` · `cost_centers` — ลงจากไฟล์ในรีโปโดย Job 8) · `notification_settings` (กุญแจ push ล้าง = แจ้งเตือนมือถือใช้ไม่ได้ทั้งเครือ) · `audit_log_retention` (cron กวาด audit อ่าน) · ตั้งค่า `grp`
   · **ล้างเพิ่มจากเดิม:** ทะเบียนกลางอื่นทั้งหมด (KPI · หน่วยนับ · ตำแหน่ง/เกรด/ประเภทลา · ฝ่าย · ชนิดกระบวนการ · ค่าคาร์บอน · เกณฑ์ EXP) · **กฎแจ้งเตือน `notification_rules`** (ล้าง = ระบบไม่ส่งแจ้งเตือนในแอปจนกว่าจะตั้งกฎใหม่) · แม่แบบ workflow · ทะเบียนฟอร์ม · ค่าตั้งต่อไซต์ทุกแถว (รวมค่ากรุ๊ป)
-  · ทาง ก (ฐานไม่มี `grp`) = รายการเก็บ 8 ตารางเดิมไม่เปลี่ยน · เทส `test-blank-plant.mjs` 41 ข้อผ่าน (PGlite)
+  · 🔁 **22/12 รอบ 2 (user "เก็บกฎแจ้งเตือนกับทะเบียนฟอร์มไว้ด้วย"):** เก็บ `notification_rules` `doc_forms` `doc_form_revisions` ทุกแถว (คอลัมน์ที่ชี้คนที่ถูกลบ = null) · `doc_forms.logo_url` = ว่าง (ไฟล์โลโก้ถูกล้างไปกับ storage ⇒ ใช้โลโก้ค่าเริ่มต้น)
+  · ทาง ก (ฐานไม่มี `grp`) = รายการเก็บ 8 ตารางเดิมไม่เปลี่ยน · เทส `test-blank-plant.mjs` 43 ข้อผ่าน (PGlite)
   · **Job 11 รูปแบบเดียวกับ Job 12/13** (หน้า INET รับ): ตรรกะอยู่ `plainpg/11_blank_run.sh` · Job 8 ใช้ `plainpg/fetch_verified.sh` วนรายการ `8-group-files.sha256` แทน while-read ใน YAML · ด่าน `inetJobYamlShape.test.mjs`
 
 ## 15. 🔁 รวมเป็น "esm" ก้อนเดียว — ฐาน + ไฟล์ (21/12/2026 · คำสั่ง user)

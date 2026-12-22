@@ -61,6 +61,9 @@ create table wf_defs (id int primary key, created_by uuid references profiles(id
 create table notification_settings (id int, vapid_public_key text); insert into notification_settings values (1,'KEY');
 create table cost_centers (code text primary key); insert into cost_centers values ('2140'),('2110');
 create table companies (code text primary key); insert into companies values ('2100');
+create table notification_rules (id int, updated_by uuid references profiles(id)); insert into notification_rules values (1,'${U}');
+create table doc_forms (doc_key text, scope_node_id uuid references org_nodes(id), logo_url text); insert into doc_forms values ('FM1',null,'http://logo'),('FM1','${P4}',null);
+create table doc_form_revisions (doc_key text, rev text); insert into doc_form_revisions values ('FM1','01');
 create table kpi_catalog (k text); insert into kpi_catalog values ('oee');
 create table org_assignments (id serial primary key, profile_id uuid references profiles(id)); insert into org_assignments (profile_id) values ('${U}');
 create table qa_fme_config (id int, scope_node_id uuid, updated_by uuid references profiles(id)); insert into qa_fme_config values (1,'${P4}','${U}'), (1,null,'${U}');
@@ -113,6 +116,7 @@ create table grp.settings (key text); insert into grp.settings values ('profile_
       && await n(db, 'org_nodes', 'division is not null') === 0, 'ผังเหลือชั้นบน (ทะเบียนฝ่ายถูกล้าง = ช่องฝ่ายว่าง)');
     ok(await n(db, 'cost_centers') === 2 && await n(db, 'companies') === 1 && await n(db, 'notification_settings') === 1 && await n(db, 'permission_catalog') === 1 && await n(db, 'role_permissions') === 1, 'เก็บ: ชุดสิทธิ์ + ผังกลุ่ม (บริษัท · CC) + กุญแจ push');
     ok(await n(db, 'org_divisions') === 0 && await n(db, 'kpi_catalog') === 0 && await n(db, 'wf_defs') === 0, '22/12: ทะเบียนกลางอื่น (ฝ่าย · KPI · แม่แบบ workflow) ถูกล้าง');
+    ok(await n(db, 'notification_rules', 'updated_by is null') === 1 && await n(db, 'doc_forms') === 2 && await n(db, 'doc_forms', 'logo_url is not null') === 0 && await n(db, 'doc_form_revisions') === 1, '22/12 รอบ 2: เก็บกฎแจ้งเตือน + ทะเบียนฟอร์ม (โลโก้ = ค่าเริ่มต้น)');
     ok(await n(db, 'qa_fme_config') === 0, '22/12: ค่าตั้งต่อไซต์ล้างทั้งตาราง (รวมค่ากรุ๊ป)');
     ok(await n(db, 'role_permissions', 'updated_by is null') === 1 && await n(db, 'role_permissions') === 1, 'ตารางที่เก็บไม่ชี้คนที่ถูกลบ');
     ok(await n(db, 'uom_units') === 0 && await n(db, 'energy_emission_factors') === 0 && await n(db, 'energy_utilities') === 0
