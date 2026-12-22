@@ -20,8 +20,8 @@ import { bucketAxis } from '../utils/timeRange';
 import NoticeBar from '../components/NoticeBar';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { getWorkDate as todayStr, addDaysStr } from '../utils/workDate';
-/* 📦 แผง "ผลิตเทียบความต้องการ" ย้อนคำนวณสต็อกตั้งต้นจากยอดผลิต N วันล่าสุด (DemandVsProduction · today-30)
-   ⇒ ต้องมียอดผลิตช่วงนั้นครบเสมอ ไม่ว่าแถบเวลาจะเลือกช่วงไหน (11/12 · กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน")
+/* 📦 แผง "ผลิตเทียบความต้องการ" ย้อนคำนวณสต็อกตั้งต้นจากยอดผลิต [วันเริ่มของแถบ … วันนี้] (22/12 · user ตัดสินข้อ 7 แบบ ข)
+   ⇒ ต้องมียอดผลิตถึงวันนี้ครบเสมอ แม้แถบจะจบก่อนวันนี้ (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน")
    · คิวรีเดียวดึง [min(from, วันนี้−N) … max(to, วันนี้)] แล้ว **ตาราง/กราฟ/สรุปของหน้า ตัดกลับเป็นช่วงของแถบ** (`inBar`) */
 // ประวัติผลิตราย Product — ดูย้อนหลังว่าสินค้าตัวหนึ่งผลิตที่ไลน์ไหน/กะไหน เท่าไหร่ เสียเท่าไหร่ (2026-07-24)
 // + ประวัติการแก้ master data ของสินค้านั้น (audit_log — ใครแก้ line_name/CT เมื่อไหร่)
@@ -105,8 +105,8 @@ export default function ProductHistory() {
     const stale = () => myReq !== reqRef.current;
     setLoading(true);
     const today = todayStr();
-    const back = addDaysStr(today, -DEMAND_BACK_DAYS) || from;
-    const qFrom = from && from < back ? from : back;
+    /* 22/12 (user ตัดสินข้อ 7 แบบ ข) แผงความต้องการผูกกับแถบ ⇒ ย้อนเริ่มที่ `from` · ต้องมียอดผลิตถึงวันนี้เสมอ (qTo) */
+    const qFrom = from || addDaysStr(today, -DEMAND_BACK_DAYS);
     const qTo = to && to > today ? to : today;
     // ใบผลิตของ mat ที่เลือก (เดี่ยวหรือทั้งกลุ่ม) + join session (line/date/shift/oee)
     /* ⚠️ ต้องแบ่งหน้า — `.limit(2000)` ใช้ไม่ได้จริง PostgREST clamp ที่ 1000 เสมอ (audit 2026-09-02)
@@ -234,11 +234,11 @@ export default function ProductHistory() {
   /* ผลิตต่อวัน **แยกราย MAT** — ป้อนให้แผงเทียบความต้องการลูกค้า
      ⚠️ ห้ามยุบรวมข้าม mat: product เดียวกันที่แยกเลข SAP ตามปลายทางลูกค้า แลกของกันไม่ได้จริง
         (ยอดใน SAP จะเพี้ยน — คำสั่ง user 2026-08-19) การตัดสินพอ/ขาดต้องคิดทีละเลข */
-  /* 11/12: ป้อน "N วันล่าสุดถึงวันนี้" เสมอ (ไม่ใช่ช่วงของแถบ) — แผงย้อนคิดสต็อกตั้งต้นจากช่วงนี้
+  /* 22/12: ป้อน "วันเริ่มของแถบ → วันนี้" (user ตัดสินข้อ 7 แบบ ข · เดิม 11/12 = 30 วันล่าสุดเสมอ) — แผงย้อนคิดสต็อกตั้งต้นจากช่วงนี้
      เดิมใช้ `rows` (ช่วงแถบ) ⇒ เลือกเดือนก่อน = 30 วันล่าสุดเป็น "ผลิต 0" ⇒ สต็อกตั้งต้น/คำตัดสินผิดเงียบ */
   const prodByDay = useMemo(() => {
     const today = todayStr();
-    const back = addDaysStr(today, -DEMAND_BACK_DAYS) || '';
+    const back = from || addDaysStr(today, -DEMAND_BACK_DAYS) || '';   // ตามแถบ (22/12 ข้อ 7 แบบ ข)
     const m = {};
     allRows.forEach(r => {
       if (!r.work_date || !r.mat_no || r.work_date < back || r.work_date > today) return;
@@ -246,7 +246,7 @@ export default function ProductHistory() {
       m[r.mat_no][r.work_date] = (m[r.mat_no][r.work_date] || 0) + (r.produced || 0);
     });
     return m;
-  }, [allRows]);
+  }, [allRows, from]);
 
   // ตัวเลือกสินค้าต้อง scope ด้วย (กฎ dropdown-scope 2026-07-23) — สินค้าไลน์นอก scope ไม่โชว์ให้เลือก
   // สินค้าที่ยังไม่ระบุไลน์คงโชว์ไว้ (fail-open เฉพาะ null — ไม่ใช่ข้ามส่วนงาน)
@@ -466,7 +466,7 @@ export default function ProductHistory() {
               ตอบ "ผลิตพอกับที่ลูกค้าสั่งไหม · ต้องเร่งหรือชะลอ" ซึ่งเดิมดูไม่ได้เลย
               ⚠️ ไม่ผูกกับ daily.length — ไม่มีการผลิตเลย ยิ่งต้องเห็นว่าลูกค้าสั่งอยู่เท่าไหร่ */}
           <CollapseCard id="demand" title={trI18n('ผลิตเทียบกับความต้องการลูกค้า')} count={trI18n("ออเดอร์ + forecast")}>
-            <DemandVsProduction products={activeMats} prodByDay={prodByDay} today={todayStr()} />
+            <DemandVsProduction products={activeMats} prodByDay={prodByDay} today={todayStr()} from={from} />
           </CollapseCard>
 
           {/* trend รายวัน */}

@@ -20,7 +20,7 @@ import { orderTotal } from '../utils/pairTotals';
 import { loadOpInfo, opInfoSync } from '../utils/opItems';
 import { loadPairMap } from '../utils/useProducts';
 import { loadDocForms, withDocFoot } from '../utils/docForms';
-import { wavg, wLoad, dtMinBySession, orderPlanQty, dtCategoryOf } from '../utils/oee';
+import { wavg, wLoad, dtMinBySession, orderPlanQty, orderProducedQty, defectQtyAll, defectQtyForP, producedTotalCount, dtCategoryOf } from '../utils/oee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
 import { notifyEvent } from '../utils/notifyEvent';
 import Page from '../components/Page';
@@ -128,8 +128,18 @@ export default function MorningMeeting() {
   // ให้ KPI/ชิปรายกะ ตรงกับแผง "Top ของเสีย" ในหน้าเดียวกัน (แก้ 2026-08-05)
   const ngBySess = useMemo(() => {
     const m = {};
-    defects.forEach(d => { m[d.session_id] = (m[d.session_id] || 0) + (Number(d.qty_ng) || 0) + (Number(d.qty_suspect) || 0); });
+    defects.forEach(d => { m[d.session_id] = (m[d.session_id] || 0) + defectQtyAll(d); });   // NG+สงสัย (ชุดรายการ/พาเรโต · oee §7)
     return m;
+  }, [defects]);
+  /* ชิ้นที่เครื่องทำออกมาแต่ไม่ใช่ของดี ต่อใบ/ต่อกะ (NG+สงสัย+ซ่อม · `defectQtyForP`) — ไว้คิด "ยอดผลิต" (oee §7.2.2) */
+  const defForP = useMemo(() => {
+    const byOrder = {}, bySess = {};
+    defects.forEach(d => {
+      const q = defectQtyForP(d);
+      if (d.prod_order_id != null) byOrder[d.prod_order_id] = (byOrder[d.prod_order_id] || 0) + q;
+      (bySess[d.session_id] = bySess[d.session_id] || []).push(d);
+    });
+    return { byOrder, bySess };
   }, [defects]);
 
   /* ── ไลน์ใน scope — branch ของ leader มาก่อน section scope เสมอ (กฎ D2) ── */
@@ -343,7 +353,7 @@ export default function MorningMeeting() {
      ค่า stamp ใช้เป็น fallback เฉพาะตอนไม่มีใบงานให้ดึงเท่านั้น
      pick ตามสูตรบังคับ: confirmed ? (qty_ok ?? qty) : (qty_actual ?? 0)
      — แบบเดิม (qty_ok ?? qty_actual) พลาดใบ confirmed ที่สองช่องว่างทั้งคู่ (ใบเคยถอยใบ/แถวเก่า) */
-  const pickActual = (o) => o.status === 'confirmed' ? (o.qty_ok ?? o.qty ?? 0) : (o.qty_actual ?? 0);
+  const pickActual = orderProducedQty;   // สูตรกลาง oee §6 (confirmed ? qty_ok ?? qty : qty_actual)
   const sessActual = (s) => {
     /* ⭐ ห้ามกรอง `imported` ออกจาก "ยอดผลิตจริง" — มันคือใบยกยอดหลังกะถัดไปกดรับแล้ว
        ยอดที่กะนี้ทำได้ยังอยู่ใน qty_actual ของมัน · กรองทิ้ง = ยอดกะนี้ลดลงเงียบๆ (oee.js §6 · 2026-09-09)
@@ -353,13 +363,27 @@ export default function MorningMeeting() {
     if (s.qty_ok != null) return s.qty_ok;
     return s.actual_qty || 0;
   };
+  /* 🔴 "ยอดผลิต" ของกะ = ทุกชิ้นที่เครื่องทำออกมา (oee §7.2.2 · `producedTotalCount`) — คนละตัวกับ sessActual (= ดี/ยอดสแกน ใช้เทียบเป้า)
+     จอนี้อยู่หน่วย "คู่/shot" (orderTotal ยุบคู่ RH/LH) ⇒ ของเสียต้องเข้าใบก่อนยุบคู่ ห้ามบวกชิ้นดิบทับยอดที่ยุบแล้ว (CLAUDE.md §OEE)
+     ของเสียที่ไม่ผูกใบในกะนี้ (ชี้ MAT ไม่ได้/ใบยกเลิก) บวกแยกตรงๆ */
+  const sessProduced = (s) => {
+    const os = (ordersBySession[s.id] || []).filter(o => o.status !== 'cancelled');
+    const rows = defForP.bySess[s.id] || [];
+    if (!os.length) return producedTotalCount(sessActual(s), rows);
+    const inOs = new Set(os.map(o => o.id));
+    const loose = rows.filter(d => d.prod_order_id == null || !inOs.has(d.prod_order_id));
+    return producedTotalCount(
+      orderTotal(os, o => orderProducedQty(o) + (defForP.byOrder[o.id] || 0), m => pairMat[m] || null, opInfoSync()),
+      loose);
+  };
   useEffect(() => { let alive = true; loadAffectsLanes().then(m => { if (alive) setAffectsLn(m || {}); }); return () => { alive = false; }; }, []);
 
   const sum = useMemo(() => {
-    let actual = 0, target = 0;
+    let actual = 0, target = 0, produced = 0;
     sessions.forEach(s => {
       actual += sessActual(s);
       target += sessTarget(s);
+      produced += sessProduced(s);
     });
     const closed = sessions.filter(s => s.status === 'closed' && s.oee != null);
     // เฉลี่ย OEE หลายกะต้องถ่วงด้วยเวลารับภาระ (util กลาง oeeAvg.js) — mean ธรรมดาทำให้กะสั้นถ่วงเท่ากะเต็ม
@@ -392,11 +416,11 @@ export default function MorningMeeting() {
     const ng = sessions.reduce((a, s) => a + (ngBySess[s.id] ?? s.qty_ng ?? 0), 0);
     const present = attendance.filter(a => a.is_present).length;
     return {
-      actual, target, achieve: pctStr(actual, target), oeeAvg,
+      actual, target, produced, achieve: pctStr(actual, target), oeeAvg,
       dtMin, dtCount, dtPlannedMin, dtBaseMin, dtPct, dtMachines, ng,
       present, attTotal: attendance.length,
     };
-  }, [sessions, downtimes, attendance, viewLines, orders, machineCountByLine, breakPols, affectsLn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sessions, downtimes, attendance, viewLines, orders, machineCountByLine, breakPols, affectsLn, defForP]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ผลต่อไลน์ (การ์ด) — เฉพาะ leaf lines, ไลน์ไม่เปิดกะ = เทา
   const lineResults = useMemo(() => leafLines.map(l => {
@@ -427,8 +451,8 @@ export default function MorningMeeting() {
     const sessById = {};
     sessions.forEach(s => { sessById[s.id] = s; });
     return orders.filter(o => !['imported', 'cancelled'].includes(o.status)).map(o => {
-      const target = o.qty_target ?? o.qty ?? 0;
-      const actual = o.qty_ok ?? o.qty_actual ?? 0;
+      const target = orderPlanQty(o);       // สูตรกลาง oee §6.1 (ใบ imported/cancelled ถูกกรองออกข้างบนแล้ว = qty_target ?? qty)
+      const actual = orderProducedQty(o);   // "ได้จริง" = ดี/ยอดสแกน เทียบเป้า (oee §6)
       const unfinished = ['open', 'carry_over'].includes(o.status);
       if (!(actual < target || unfinished)) return null;
       const sess = sessById[o.session_id];
@@ -451,13 +475,15 @@ export default function MorningMeeting() {
       const fmPending = fourM.filter(m => m.line_name === line && ['pending', 'pending_qa'].includes(m.status)).length;
       const causes = [];
       if (topDt) causes.push({ icon: '🛠️', text: topDt, color: 'var(--red)' });
-      if ((o.qty_ng ?? 0) > 0) causes.push({ icon: '❌', text: `NG ${o.qty_ng}`, color: 'var(--red)' });
+      /* NG ของใบ = จาก defect_logs (prod_orders.qty_ng ไม่มีใครเขียน = 0 เสมอ ⇒ ชิปนี้ไม่เคยขึ้น) · NG+สงสัย ชุดเดียวกับ KPI ของเสีย */
+      const ngO = defects.reduce((a, d) => a + (d.prod_order_id === o.id ? defectQtyAll(d) : 0), 0);
+      if (ngO > 0) causes.push({ icon: '❌', text: `NG ${ngO}`, color: 'var(--red)' });
       if (absent > 0) causes.push({ icon: '👤', text: `${tr("ขาด")} ${absent} ${tr("คน")}`, color: 'var(--amber)' });
       if (fmPending > 0) causes.push({ icon: '🔄', text: `4M ${tr("ค้าง")} ${fmPending}`, color: 'var(--amber)' });
       if (unfinished) causes.push({ icon: '⏳', text: o.status === 'carry_over' ? tr('ยกยอดข้ามกะ') : tr('ใบยังไม่ปิด'), color: 'var(--muted)' });
       return { o, line, shift: sess?.shift, target, actual, gap: Math.max(0, target - actual), unfinished, dtMin, causes };
     }).filter(Boolean).sort((a, b) => b.gap - a.gap);
-  }, [orders, sessions, downtimes, attendance, fourM]);
+  }, [orders, sessions, downtimes, attendance, fourM, defects]);
 
   // แยก นอกแผน (ตัวจริงที่ต้องคุยในประชุม — มีแถบ+note) / ในแผน (planned: นับสต็อก ฯลฯ — โชว์จางๆ ท้ายแผง)
   const dtIdx = useMemo(() => buildDtIndex(downtimes), [downtimes]);
@@ -489,7 +515,7 @@ export default function MorningMeeting() {
     defects.forEach(d => {
       const k = `${d.dr_defect_types?.name_th || tr('ไม่ระบุ')}|${d.prod_orders?.part_name || d.prod_orders?.mat_no || ''}`;
       g[k] = g[k] || { type: d.dr_defect_types?.name_th || 'ไม่ระบุ', part: d.prod_orders?.part_name || d.prod_orders?.mat_no || '-', qty: 0, descs: {} };
-      const q = (d.qty_ng ?? 0) + (d.qty_suspect ?? 0);
+      const q = defectQtyAll(d);   // NG+สงสัย ไม่สนผล QA (ชุดรายการ/พาเรโต · oee §7)
       g[k].qty += q;
       const desc = (d.description || '').trim();
       if (desc) g[k].descs[desc] = (g[k].descs[desc] || 0) + q;
@@ -615,11 +641,11 @@ export default function MorningMeeting() {
     const html = `<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"/><title>สรุปประชุมแถวเช้า ${fmtDate(meetingDate)}</title>
 <style>body{font-family:'Sarabun',sans-serif;font-size:13px;margin:24px}h1{font-size:18px}h2{font-size:14px;margin:16px 0 6px}table{border-collapse:collapse;width:100%}</style></head><body>
 <h1>🌅 สรุปประชุมแถวเช้า — ${fmtDate(meetingDate)} · ${scopeLabel}</h1>
-<p>{tr('📦 ผลิตรวม')} <b>${sum.actual}${sum.target > 0 ? `/${sum.target} (${sum.achieve}%)` : tr(' (ไม่มีเป้าให้เทียบ)')}</b> · 📊 OEE เฉลี่ย ${sum.oeeAvg ?? '-'}% ·
+<p>${tr('📦 ยอดผลิต')} <b>${sum.produced}</b> · ${tr('งานดี')} <b>${sum.actual}${sum.target > 0 ? `/${sum.target} (${sum.achieve}%)` : tr(' (ไม่มีเป้าให้เทียบ)')}</b> · 📊 OEE เฉลี่ย ${sum.oeeAvg ?? '-'}% ·
 ⏱️ Downtime ${sum.dtMin} นาที (${sum.dtCount} ครั้ง${sum.dtPct != null ? ` = ${sum.dtPct}% ${tr("ของเวลาเครื่องรวม")} ≈${Math.round(sum.dtBaseMin / 60)} ${tr("ชม.")} · ${sum.dtMachines} ${tr("เครื่อง")}` : ''} — รวมทุกไลน์/เครื่อง เวลาซ้อนกันได้) · ❌ NG ${sum.ng} · 👥 เข้างาน ${sum.present}/${sum.attTotal}</p>
 <h2>📉 งานหลุดแผน (${missedOrders.length})</h2>
 <table><tr><th style="${td}">${tr('ไลน์')}</th><th style="${td}">${tr('พาร์ท')}</th><th style="${td}">${tr('เป้า')}</th><th style="${td}">${tr('ได้จริง')}</th><th style="${td}">${tr('ขาด')}</th><th style="${td}">${tr('สาเหตุ')}</th></tr>${missedRows || `<tr><td colspan="6" style="${td}">— ไม่มี —</td></tr>`}</table>
-<h2>{tr('🛠️ Top Downtime นอกแผน')}</h2>
+<h2>${tr('🛠️ Top Downtime นอกแผน')}</h2>
 <table><tr><th style="${td}">${tr('สาเหตุ')}</th><th style="${td}">${tr('นาที')}</th><th style="${td}">${tr('ครั้ง')}</th><th style="${td}">${tr('เครื่อง')}</th></tr>${dtRows || `<tr><td colspan="4" style="${td}">— ไม่มี —</td></tr>`}</table>
 <h2>📌 Action Items</h2>
 <table><tr><th style="${td}">${tr('จากวัน')}</th><th style="${td}">${tr('ไลน์')}</th><th style="${td}">${tr('เรื่อง')}</th><th style="${td}">${tr('ผู้รับผิดชอบ')}</th><th style="${td}">${tr('กำหนด')}</th><th style="${td}">${tr('สถานะ')}</th></tr>${actRows || `<tr><td colspan="6" style="${td}">— ไม่มี —</td></tr>`}</table>
@@ -638,9 +664,10 @@ export default function MorningMeeting() {
     <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(5, 1fr)', gap: 10 }}>
       {[
         // เป้า 0 = ยังไม่มีเป้าให้เทียบ (ไม่ตั้ง target/std และไม่มีใบงาน) — โชว์ "—" ไม่ใช่ 0% แดง
+        /* 🔴 ตัวเลขใหญ่ = "งานดี" (ยอดสแกน) เทียบเป้า — ไม่ใช่ "ยอดผลิต" (oee §7.2.2 = ทุกชิ้นที่เครื่องทำออกมา) ⇒ เขียนยอดผลิตไว้ที่บรรทัดย่อย */
         sum.target > 0
-          ? { label: tr("ผลิตรวม (ชิ้น)"), value: `${sum.actual.toLocaleString()}/${sum.target.toLocaleString()}`, sub: `${sum.achieve}% ${tr("ของเป้า")}`, color: achieveColor(sum.achieve) }
-          : { label: tr("ผลิตรวม (ชิ้น)"), value: sum.actual.toLocaleString(), sub: tr("ไม่มีเป้าให้เทียบ (ยังไม่ตั้ง target/std)"), color: 'var(--text)' },
+          ? { label: tr("งานดี (ชิ้น)"), value: `${sum.actual.toLocaleString()}/${sum.target.toLocaleString()}`, sub: `${sum.achieve}% ${tr("ของเป้า")} · ${tr("ยอดผลิต")} ${sum.produced.toLocaleString()}`, color: achieveColor(sum.achieve) }
+          : { label: tr("งานดี (ชิ้น)"), value: sum.actual.toLocaleString(), sub: `${tr("ยอดผลิต")} ${sum.produced.toLocaleString()} · ${tr("ไม่มีเป้าให้เทียบ (ยังไม่ตั้ง target/std)")}`, color: 'var(--text)' },
         { label: tr("OEE เฉลี่ย"), value: sum.oeeAvg != null ? `${sum.oeeAvg}%` : '—', sub: tr("เฉพาะกะที่ปิดแล้ว"), color: sum.oeeAvg == null ? 'var(--muted)' : sum.oeeAvg >= 85 ? 'var(--green)' : sum.oeeAvg >= 65 ? 'var(--amber)' : 'var(--red)' },
         // ผลรวมนาทีของ "ทุกรายการทุกเครื่องทุกไลน์" (เวลาซ้อนกันได้) เทียบกับฐานเวลาเครื่องรวม
         // ที่มีจริงของวันนั้น → % ทำให้เห็นทันทีว่าเยอะหรือน้อย (เกณฑ์สี: <3% เขียว · 3-8% เหลือง · >8% แดง)
@@ -700,8 +727,9 @@ export default function MorningMeeting() {
                   <span />
                   {/* 🔴 ช่องนี้คือ "ของดีที่สแกนได้" (คู่กับ % เทียบเป้า) **ไม่ใช่ "ยอดผลิต"**
                       ซึ่งตั้งแต่ 25/11 แปลว่า *ทุกชิ้นที่เครื่องทำออกมา* (oee.js §7.2.2)
-                      ⇒ เปลี่ยนป้ายให้ตรงความหมาย ห้ามให้คำว่า "ยอดผลิต" มี 2 ความหมายในระบบ */}
-                  <span style={head}>{tr('ผลิตได้')}</span>
+                      ⇒ เปลี่ยนป้ายให้ตรงความหมาย ห้ามให้คำว่า "ยอดผลิต" มี 2 ความหมายในระบบ
+                      (22/12: CLAUDE.md นับ "ผลิตได้" เป็นป้ายยอดผลิตด้วย ⇒ เปลี่ยนเป็น "ดี" ชุดคำเดียวกับ DailyReport) */}
+                  <span style={head} data-tip={tr('ดี = ยอดสแกน · ยอดผลิต = ดี + NG + สงสัย + ซ่อม')}>{tr('ดี')}</span>
                   <span style={head} data-tip={tr('% เทียบเป้าการผลิตของกะ')}>{tr('ตามเป้า')}</span>
                   <span style={head}>OEE</span>
                   <span style={head}>DT</span>

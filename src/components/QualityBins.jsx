@@ -812,7 +812,7 @@ export default function QualityBins({ mode = 'full' }) {
   };
 
   const doPrint = async () => {
-    const ok = await printQualityBin({ bin, records: filtered });
+    const ok = await printQualityBin({ bin, records: inRangeRows });   // ใบพิมพ์ = ของในช่วงเท่านั้น (ข้อ 4 แบบ ข · 22/12)
     if (!ok) toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup ของเว็บนี้ก่อน"));
   };
 
@@ -828,6 +828,137 @@ export default function QualityBins({ mode = 'full' }) {
   const outRangeRows = splitByRange ? filtered.filter(r => !inRangeRow(r)) : [];
   const totalQty = sumQty(inRangeRows);
   const outRangeQty = sumQty(outRangeRows);
+
+  /* 🗂️ ตารางถังเหลือง/แดง — ตัวเดียวใช้ 2 ก้อน (22/12 · user ตัดสินข้อ 4 แบบ ข):
+     ก้อนบน = เฉพาะของที่ลงถังในช่วงที่เลือก (ตรงกับยอด/ใบพิมพ์) · ก้อนล่าง = ค้าง ณ ตอนนี้ที่ลงถังก่อนช่วง */
+  const renderTable = (list, emptyMsg) => (<>
+      {/* ── ตาราง ── B2/B4 (16/11): 2 ถังมีคอลัมน์ไลน์เหมือนกัน · รายละเอียดการซ่อม/QA/DOA ย้ายเข้าโมดัล (แตะแถว) */}
+      <div style={{ overflowX: 'auto', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
+        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
+          <thead><tr style={{ background: 'var(--bg2)' }}>
+            {(isY
+              ? [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวน"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ขั้น / ผล QA"), trI18n("ดำเนินการ")]
+              : [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวนเสีย"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ผู้กำจัดทำลาย"), trI18n("ใบรายงานของเสีย"), trI18n("ดำเนินการ")]
+            ).map((h, i) => <th key={i} style={th}>{trI18n(h)}</th>)}
+          </tr></thead>
+          <tbody>
+            {!loading && !list.length && (
+              <tr><td colSpan={10} style={{ ...td, textAlign: 'center', color: 'var(--muted)', padding: 28 }}>
+                {emptyMsg}
+              </td></tr>
+            )}
+            {list.map(r => {
+              const isOpen = isY && pendIdSet.has(r.id);
+              return (
+              <tr key={r.id} tabIndex={0} onClick={() => openDetail(r)} className="qb-row" title={trI18n('แตะเพื่อดูรายละเอียด')}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(r); } }}
+                style={{ cursor: 'pointer', background: isOpen ? 'var(--amber-dim)' : undefined }}>
+                <td style={{ ...td, whiteSpace: 'nowrap' }}>{r.work_date}</td>
+                {/* ⏱️ อายุแท็ก (WI-PD3-087 §5.6 · เหลือง 5 วัน · แดง 1 วัน) นับจากวันที่ลงถัง
+                    ปิดสายงานแล้ว = เทา "จบแล้ว" · เกินอายุ = แดง **ไม่กระพริบ** (งานค้าง ไม่ใช่ alarm — Andon convention)
+                    คำนวณไม่ได้ = "—" ห้ามโชว์ 0 วัน (กฎความซื่อสัตย์ของจอ) */}
+                <td style={{ ...td, whiteSpace: 'nowrap' }}>{(() => {
+                  const { age, closed } = ageMap[r.id] || {};
+                  if (!age) return <span style={{ color: 'var(--muted)' }}>—</span>;
+                  if (closed) return <span style={{ fontSize: 11.5, color: 'var(--muted)' }} title={trI18n('ออกจากถังแล้ว — หยุดนับอายุแท็ก')}>{trI18n('✓ จบแล้ว')}</span>;
+                  return (
+                    <span style={{ fontSize: 11.5, fontWeight: age.over ? 800 : 600, color: age.over ? 'var(--red)' : 'var(--text2)' }}
+                      title={`${trI18n("ลงถัง")} ${r.work_date} · ${trI18n("อายุแท็กสูงสุด")} ${age.limit} ${trI18n("วันตาม")} WI-PD3-087 §5.6`}>
+                      {age.over ? '⏱ ' : ''}{age.days} / {age.limit} {trI18n("วัน")}
+                      {age.over && <span style={{ display: 'block', fontSize: 11, fontWeight: 700 }}>{trI18n('เกิน')} {age.overBy} {trI18n('วัน')}</span>}
+                    </span>
+                  );
+                })()}</td>
+                <td style={td}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    {/* 📷 รูปย่อ — แตะ = ซูมในแอป (เดิมเปิดแท็บใหม่) · กันคลิกทะลุไปเปิดโมดัลของแถว */}
+                    {(r.found_img || r.repair_img) && (
+                      <div onClick={e => e.stopPropagation()} style={{ display: 'flex', gap: 4, flex: '0 0 auto' }}>
+                        {[['found_img', trI18n("รูปตอนพบ")], ['repair_img', trI18n("รูปหลังซ่อม")]].map(([k, t]) => r[k] && (
+                          <PointThumb key={k} url={r[k]} height={36} name={`${trI18n(t)} · ${r.part_name || r.mat_no || ''}`} />
+                        ))}
+                      </div>
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700 }}>{r.part_name || '—'}</div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.part_no || r.mat_no || ''}</div>
+                      {/* ที่มา — กันคีย์ซ้ำ · ใบแดงที่ย้ายมาจากเหลืองบอกที่นี่ (เดิมปนอยู่คอลัมน์ "ตำแหน่ง") */}
+                      {r.defect_log_id && (
+                        <div style={{ fontSize: 11, color: 'var(--blue)' }} title={trI18n('สร้างจากบันทึกงานเสียในหน้า Daily Report — ไม่ได้คีย์ใหม่')}>
+                          {trI18n('จาก Daily Report')}
+                        </div>
+                      )}
+                      {!isY && r.from_yellow_id && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{trI18n('🟡 จากถังเหลือง')}</div>}
+                    </div>
+                  </div>
+                </td>
+                <td style={td}>{r.line_name || '—'}</td>
+                <td style={{ ...td, fontWeight: 700 }}>{Number(r.qty || 0).toLocaleString(dateLocale())}</td>
+                <td style={td}>{(isY ? r.cause : causeView(r)) || '—'}</td>
+                <td style={td}>{r.reported_by || '—'}</td>
+                {/* §5.4 ขั้น + ผลพิจารณา QA — null = "รอ QA พิจารณา" ห้ามเดาผลให้ · ขั้นตัดสินที่ ncStep()/ncFlow() */}
+                {isY && <td style={{ ...td, whiteSpace: 'nowrap' }}>{(() => {
+                  const d = decisionOf(r.qa_decision);
+                  const flow = ncFlow(r, { hasRedChild: redChildOf.has(r.id) });
+                  return (<>
+                    <StepFlow compact steps={flow.steps} unknown={!flow.known} />
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: d ? d.color : 'var(--amber)', marginTop: 2 }} title={d ? trI18n(d.hint) : ''}>
+                      {d ? trI18n(d.label) : trI18n('⏳ รอ QA พิจารณา')}
+                      {redChildOf.has(r.id) && <span style={{ color: 'var(--red)' }}> · {trI18n('ย้ายลงถังแดงแล้ว')}</span>}
+                    </div>
+                    {r.qa_decision === 'use_as_is' && (
+                      r.special_use_doc_no
+                        ? <div style={{ fontSize: 11, color: 'var(--muted)' }}>{SPECIAL_USE_FORM} {r.special_use_doc_no}</div>
+                        : <div style={{ fontSize: 11, color: 'var(--amber)' }}>{trI18n('⏳ รอเลขใบ')} {SPECIAL_USE_FORM}</div>
+                    )}
+                    {r.qty_ok != null && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('ซ่อมดี')} {r.qty_ok} · {trI18n('ไม่ได้')} {r.qty_ng ?? 0}</div>}
+                  </>);
+                })()}</td>}
+                {!isY && <td style={td}>
+                  {r.disposed_by || '—'}
+                  {r.disposed_position && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.disposed_position}</div>}
+                </td>}
+                {/* 🔴 สาย DOA: ของในถังแดงต้องมีใบรายงานของเสีย (FM-PD2-002) เพื่อขออนุมัติทำลาย
+                    ยังไม่ออกใบ = เหลืองเตือน (งานค้าง ไม่ใช่ alarm — ไม่กระพริบ ตาม Andon convention) */}
+                {!isY && <td style={{ ...td, whiteSpace: 'nowrap' }}>
+                  {r.scrap_report_id && scrapDocs[r.scrap_report_id]?.status === SCRAP_DRAFT
+                    /* 🔴 ใบร่าง ≠ ขออนุมัติแล้ว — ยังเป็นงานค้าง (บั๊ก B 10/11) */
+                    ? <span title={trI18n('ผูกใบแล้วแต่ใบยังเป็นร่าง — ยังไม่ได้ส่งขออนุมัติทำลาย')}
+                        style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber)' }}>
+                        📝 {scrapDocs[r.scrap_report_id]?.doc_no || ''} {trI18n("ร่าง · ยังไม่ส่งอนุมัติ")}
+                      </span>
+                    : r.scrap_report_id
+                    ? <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--green)' }}>
+                        {scrapDocs[r.scrap_report_id]?.doc_no || trI18n("ออกใบแล้ว")}
+                      </span>
+                    : <span title={trI18n('ยังไม่ได้ออกใบรายงานของเสีย — ไปที่หน้า 🗑️ ใบรายงานของเสีย แล้วกด ⤵ ดึงจากถังแดง')}
+                        style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber)' }}>
+                        ⏳ {trI18n("ยังไม่ออกใบ")}
+                      </span>}
+                </td>}
+                <td style={{ ...td, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {/* ปุ่มของขั้นปัจจุบัน — ตัวเดียวกับการ์ดคิว /qa และโมดัล (stepButtons) */}
+                    {isY && stepButtons(r, { size: 'sm' })}
+                    {/* 🔴 ย้ายลงถังแดง — แถวที่ไม่มีปุ่มขั้นแล้ว (ปิดสาย) แต่ยังมี NG ค้าง · WI §5.4 · มีปุ่มขั้นอยู่ = ไม่โชว์ซ้ำ */}
+                    {canRecord && isY && ((Number(r.qty_ng) || 0) > 0 || r.qa_decision === 'scrap') && !redChildOf.has(r.id)
+                      && !stepButtons(r).length && (
+                      <button onClick={() => toRed(r)}
+                        title={(Number(r.qty_ng) || 0) > 0 ? trI18n('ซ่อมแล้ว NG → ลงถังแดง') : trI18n('QA ชี้ว่าทำลาย → ลงถังแดง')}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>🔴</button>
+                    )}
+                    {canRecord && <button onClick={() => openEdit(r)} title={trI18n('แก้ไข')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>✏️</button>}
+                    {canManage && <DeleteButton onClick={() => remove(r)} title={trI18n('ลบ')} />}
+                  </div>
+                </td>
+              </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+  </>);
+
 
   /* ═══ 🟡 คิวรอพิจารณา — "เคลียร์ว่ากลับมาดี หรือเสียแน่" (2026-11-05 · คำสั่ง user) ═══════
      ระบบตั้งแท็กเหลืองให้เองทุกครั้งที่ลงงานเสีย ⇒ ที่นี่คือจุดที่คน **ตัดสิน** และเคลียร์ออก
@@ -1275,7 +1406,7 @@ export default function QualityBins({ mode = 'full' }) {
       <div style={{ fontSize: 12.5, color: 'var(--muted)', flex: '1 1 420px', minWidth: 0 }}>
         {loading ? trI18n("กำลังโหลด…") : `${splitByRange ? `${trI18n("ในช่วงที่เลือก")} ` : ''}${inRangeRows.length} ${trI18n("รายการ · รวม")} ${totalQty.toLocaleString(dateLocale())} ${trI18n("ชิ้น")}`}
         {!loading && splitByRange && outRangeRows.length > 0 && (
-          <span> · <b style={{ color: 'var(--amber)' }}>{trI18n('+ ค้างในสายนอกช่วงที่เลือก (ณ ตอนนี้ · ไม่รวมในยอดข้างหน้า)')} {outRangeRows.length} {trI18n("รายการ")} {outRangeQty.toLocaleString(dateLocale())} {trI18n("ชิ้น")}</b></span>
+          <span> · <b style={{ color: 'var(--amber)' }}>{trI18n('+ ค้าง ณ ตอนนี้ที่ลงถังก่อนช่วง (ตารางแยกด้านล่าง)')} {outRangeRows.length} {trI18n("รายการ")} {outRangeQty.toLocaleString(dateLocale())} {trI18n("ชิ้น")}</b></span>
         )}
         {!loading && splitByRange && (
           <span> · {trI18n('ค้างในสายทั้งหมด')} {pendOpen.length}</span>
@@ -1330,131 +1461,15 @@ export default function QualityBins({ mode = 'full' }) {
         </div>
       )}
 
-      {/* ── ตาราง ── B2/B4 (16/11): 2 ถังมีคอลัมน์ไลน์เหมือนกัน · รายละเอียดการซ่อม/QA/DOA ย้ายเข้าโมดัล (แตะแถว) */}
-      <div style={{ overflowX: 'auto', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
-        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
-          <thead><tr style={{ background: 'var(--bg2)' }}>
-            {(isY
-              ? [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวน"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ขั้น / ผล QA"), trI18n("ดำเนินการ")]
-              : [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวนเสีย"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ผู้กำจัดทำลาย"), trI18n("ใบรายงานของเสีย"), trI18n("ดำเนินการ")]
-            ).map((h, i) => <th key={i} style={th}>{trI18n(h)}</th>)}
-          </tr></thead>
-          <tbody>
-            {!loading && !filtered.length && (
-              <tr><td colSpan={10} style={{ ...td, textAlign: 'center', color: 'var(--muted)', padding: 28 }}>
-                {overdueOnly ? (overdueErr ? trI18n("โหลดรายการค้างไม่สำเร็จ — ดูข้อความเตือนด้านบน") : trI18n("ไม่มีของค้างเกินอายุแท็ก 👍")) : trI18n("ไม่มีรายการในช่วงที่เลือก")}
-              </td></tr>
-            )}
-            {filtered.map(r => {
-              const isOpen = isY && pendIdSet.has(r.id);
-              return (
-              <tr key={r.id} tabIndex={0} onClick={() => openDetail(r)} className="qb-row" title={trI18n('แตะเพื่อดูรายละเอียด')}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(r); } }}
-                style={{ cursor: 'pointer', background: isOpen ? 'var(--amber-dim)' : undefined }}>
-                <td style={{ ...td, whiteSpace: 'nowrap' }}>{r.work_date}</td>
-                {/* ⏱️ อายุแท็ก (WI-PD3-087 §5.6 · เหลือง 5 วัน · แดง 1 วัน) นับจากวันที่ลงถัง
-                    ปิดสายงานแล้ว = เทา "จบแล้ว" · เกินอายุ = แดง **ไม่กระพริบ** (งานค้าง ไม่ใช่ alarm — Andon convention)
-                    คำนวณไม่ได้ = "—" ห้ามโชว์ 0 วัน (กฎความซื่อสัตย์ของจอ) */}
-                <td style={{ ...td, whiteSpace: 'nowrap' }}>{(() => {
-                  const { age, closed } = ageMap[r.id] || {};
-                  if (!age) return <span style={{ color: 'var(--muted)' }}>—</span>;
-                  if (closed) return <span style={{ fontSize: 11.5, color: 'var(--muted)' }} title={trI18n('ออกจากถังแล้ว — หยุดนับอายุแท็ก')}>{trI18n('✓ จบแล้ว')}</span>;
-                  return (
-                    <span style={{ fontSize: 11.5, fontWeight: age.over ? 800 : 600, color: age.over ? 'var(--red)' : 'var(--text2)' }}
-                      title={`${trI18n("ลงถัง")} ${r.work_date} · ${trI18n("อายุแท็กสูงสุด")} ${age.limit} ${trI18n("วันตาม")} WI-PD3-087 §5.6`}>
-                      {age.over ? '⏱ ' : ''}{age.days} / {age.limit} {trI18n("วัน")}
-                      {age.over && <span style={{ display: 'block', fontSize: 11, fontWeight: 700 }}>{trI18n('เกิน')} {age.overBy} {trI18n('วัน')}</span>}
-                    </span>
-                  );
-                })()}</td>
-                <td style={td}>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    {/* 📷 รูปย่อ — แตะ = ซูมในแอป (เดิมเปิดแท็บใหม่) · กันคลิกทะลุไปเปิดโมดัลของแถว */}
-                    {(r.found_img || r.repair_img) && (
-                      <div onClick={e => e.stopPropagation()} style={{ display: 'flex', gap: 4, flex: '0 0 auto' }}>
-                        {[['found_img', trI18n("รูปตอนพบ")], ['repair_img', trI18n("รูปหลังซ่อม")]].map(([k, t]) => r[k] && (
-                          <PointThumb key={k} url={r[k]} height={36} name={`${trI18n(t)} · ${r.part_name || r.mat_no || ''}`} />
-                        ))}
-                      </div>
-                    )}
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700 }}>{r.part_name || '—'}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.part_no || r.mat_no || ''}</div>
-                      {/* ที่มา — กันคีย์ซ้ำ · ใบแดงที่ย้ายมาจากเหลืองบอกที่นี่ (เดิมปนอยู่คอลัมน์ "ตำแหน่ง") */}
-                      {r.defect_log_id && (
-                        <div style={{ fontSize: 11, color: 'var(--blue)' }} title={trI18n('สร้างจากบันทึกงานเสียในหน้า Daily Report — ไม่ได้คีย์ใหม่')}>
-                          {trI18n('จาก Daily Report')}
-                        </div>
-                      )}
-                      {!isY && r.from_yellow_id && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{trI18n('🟡 จากถังเหลือง')}</div>}
-                    </div>
-                  </div>
-                </td>
-                <td style={td}>{r.line_name || '—'}</td>
-                <td style={{ ...td, fontWeight: 700 }}>{Number(r.qty || 0).toLocaleString(dateLocale())}</td>
-                <td style={td}>{(isY ? r.cause : causeView(r)) || '—'}</td>
-                <td style={td}>{r.reported_by || '—'}</td>
-                {/* §5.4 ขั้น + ผลพิจารณา QA — null = "รอ QA พิจารณา" ห้ามเดาผลให้ · ขั้นตัดสินที่ ncStep()/ncFlow() */}
-                {isY && <td style={{ ...td, whiteSpace: 'nowrap' }}>{(() => {
-                  const d = decisionOf(r.qa_decision);
-                  const flow = ncFlow(r, { hasRedChild: redChildOf.has(r.id) });
-                  return (<>
-                    <StepFlow compact steps={flow.steps} unknown={!flow.known} />
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: d ? d.color : 'var(--amber)', marginTop: 2 }} title={d ? trI18n(d.hint) : ''}>
-                      {d ? trI18n(d.label) : trI18n('⏳ รอ QA พิจารณา')}
-                      {redChildOf.has(r.id) && <span style={{ color: 'var(--red)' }}> · {trI18n('ย้ายลงถังแดงแล้ว')}</span>}
-                    </div>
-                    {r.qa_decision === 'use_as_is' && (
-                      r.special_use_doc_no
-                        ? <div style={{ fontSize: 11, color: 'var(--muted)' }}>{SPECIAL_USE_FORM} {r.special_use_doc_no}</div>
-                        : <div style={{ fontSize: 11, color: 'var(--amber)' }}>{trI18n('⏳ รอเลขใบ')} {SPECIAL_USE_FORM}</div>
-                    )}
-                    {r.qty_ok != null && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('ซ่อมดี')} {r.qty_ok} · {trI18n('ไม่ได้')} {r.qty_ng ?? 0}</div>}
-                  </>);
-                })()}</td>}
-                {!isY && <td style={td}>
-                  {r.disposed_by || '—'}
-                  {r.disposed_position && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.disposed_position}</div>}
-                </td>}
-                {/* 🔴 สาย DOA: ของในถังแดงต้องมีใบรายงานของเสีย (FM-PD2-002) เพื่อขออนุมัติทำลาย
-                    ยังไม่ออกใบ = เหลืองเตือน (งานค้าง ไม่ใช่ alarm — ไม่กระพริบ ตาม Andon convention) */}
-                {!isY && <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                  {r.scrap_report_id && scrapDocs[r.scrap_report_id]?.status === SCRAP_DRAFT
-                    /* 🔴 ใบร่าง ≠ ขออนุมัติแล้ว — ยังเป็นงานค้าง (บั๊ก B 10/11) */
-                    ? <span title={trI18n('ผูกใบแล้วแต่ใบยังเป็นร่าง — ยังไม่ได้ส่งขออนุมัติทำลาย')}
-                        style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber)' }}>
-                        📝 {scrapDocs[r.scrap_report_id]?.doc_no || ''} {trI18n("ร่าง · ยังไม่ส่งอนุมัติ")}
-                      </span>
-                    : r.scrap_report_id
-                    ? <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--green)' }}>
-                        {scrapDocs[r.scrap_report_id]?.doc_no || trI18n("ออกใบแล้ว")}
-                      </span>
-                    : <span title={trI18n('ยังไม่ได้ออกใบรายงานของเสีย — ไปที่หน้า 🗑️ ใบรายงานของเสีย แล้วกด ⤵ ดึงจากถังแดง')}
-                        style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber)' }}>
-                        ⏳ {trI18n("ยังไม่ออกใบ")}
-                      </span>}
-                </td>}
-                <td style={{ ...td, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
-                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-                    {/* ปุ่มของขั้นปัจจุบัน — ตัวเดียวกับการ์ดคิว /qa และโมดัล (stepButtons) */}
-                    {isY && stepButtons(r, { size: 'sm' })}
-                    {/* 🔴 ย้ายลงถังแดง — แถวที่ไม่มีปุ่มขั้นแล้ว (ปิดสาย) แต่ยังมี NG ค้าง · WI §5.4 · มีปุ่มขั้นอยู่ = ไม่โชว์ซ้ำ */}
-                    {canRecord && isY && ((Number(r.qty_ng) || 0) > 0 || r.qa_decision === 'scrap') && !redChildOf.has(r.id)
-                      && !stepButtons(r).length && (
-                      <button onClick={() => toRed(r)}
-                        title={(Number(r.qty_ng) || 0) > 0 ? trI18n('ซ่อมแล้ว NG → ลงถังแดง') : trI18n('QA ชี้ว่าทำลาย → ลงถังแดง')}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>🔴</button>
-                    )}
-                    {canRecord && <button onClick={() => openEdit(r)} title={trI18n('แก้ไข')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}>✏️</button>}
-                    {canManage && <DeleteButton onClick={() => remove(r)} title={trI18n('ลบ')} />}
-                  </div>
-                </td>
-              </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {renderTable(inRangeRows, overdueOnly ? (overdueErr ? trI18n("โหลดรายการค้างไม่สำเร็จ — ดูข้อความเตือนด้านบน") : trI18n("ไม่มีของค้างเกินอายุแท็ก 👍")) : trI18n("ไม่มีรายการในช่วงที่เลือก"))}
+      {/* ── ค้าง ณ ตอนนี้ (ลงถังก่อนช่วงที่เลือก) — ไม่ขึ้นกับตัวกรองเวลา · ไม่รวมในยอด/ใบพิมพ์ข้างบน ── */}
+      {!loading && splitByRange && outRangeRows.length > 0 && (<div style={{ marginTop: 16 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--amber)', marginBottom: 6 }}>
+          {trI18n('ค้าง ณ ตอนนี้ — ลงถังก่อนช่วงที่เลือก')} · {outRangeRows.length} {trI18n('รายการ')} {outRangeQty.toLocaleString(dateLocale())} {trI18n('ชิ้น')}
+          <span style={{ fontWeight: 500, color: 'var(--muted)' }}> · {trI18n('ไม่ขึ้นกับตัวกรองเวลา · ไม่รวมในยอดและใบพิมพ์ข้างบน')}</span>
+        </div>
+        {renderTable(outRangeRows, '')}
+      </div>)}
       {isY && filtered.length > 0 && permNote()}
 
       {/* ── modal บันทึก/แก้ไข ── */}

@@ -1017,12 +1017,16 @@ export default function OEEAnalytics() {
   /* ── 📦 OEE รายชิ้นงาน "ของวันนี้" (30/11 · คำสั่ง user "ยุบแท็บรายพาร์ททิ้ง ใช้ฟิลเตอร์ชิ้นงานแทน") ──
      ตัวรวมตัวเดียวกับแท็บแนวโน้ม (`aggregateByProduct`) แค่ป้อนข้อมูลของวันนี้เข้าไป
      🔴 ไม่มีคิวรีเพิ่ม — ใบผลิต/ใบหยุด/ของเสีย/ทะเบียนสินค้า โหลดมาแล้วทั้งหมดในแท็บนี้ */
-  const tdByProduct = useMemo(() => aggregateByProduct({
+  /* คิดรายกะครั้งเดียว — ตัวรวมรายพาร์ท + ช่วงเวลาของพาร์ทที่เลือก (เจาะไทม์ไลน์/ผัง) อ่านจากผลชุดนี้ */
+  const tdCalc = useMemo(() => computeSessionsOee({
     sessions: tdSessionsTeamFiltered, ordersBySession: tdOrdersBySession,
     downtimes: tdDowntimesScoped, defects: tdDefectsScoped,
     prods: tdProds, kstds: tdKstds, breakPols, flowByLine, affectsLn,
   }), [tdSessionsTeamFiltered, tdOrdersBySession, tdDowntimesScoped, tdDefectsScoped,
     tdProds, tdKstds, breakPols, flowByLine, affectsLn]);
+  const tdByProduct = useMemo(() => aggregateByProduct({
+    sessions: tdSessionsTeamFiltered, prods: tdProds, calc: tdCalc,
+  }), [tdSessionsTeamFiltered, tdProds, tdCalc]);
   const tdPartOptions = useMemo(
     () => [...tdByProduct.rows].sort((a, b) => (b.runMin - a.runMin) || (b.pcs - a.pcs)),
     [tdByProduct.rows]);
@@ -1030,6 +1034,33 @@ export default function OEEAnalytics() {
   const tdPartPick = useMemo(
     () => (!selPart ? null : (tdPartOptions.find(r => r.key === selPart) || null)),
     [tdPartOptions, selPart]);
+  /* 🔎 เจาะพาร์ทที่เลือก (22/12 · user ตัดสินข้อ 6) — ไทม์ไลน์หยุด = ใบหยุดที่เกิด "ระหว่างพาร์ทนั้นเปิดใบอยู่"
+     ช่วงเวลาของพาร์ทรายกะ = `byProduct[].winStart/winEnd` ของ computeSessionOee (ตัวเดียวกับที่คิด %A รายพาร์ท)
+     🔴 เดินหลายพาร์ทพร้อมกัน (`overlap`) = ใบหยุดช่วงที่คาบกันขึ้นในทุกพาร์ท ⇒ จอต้องเขียนบอก
+     🔴 ใบหยุดไม่มีเวลาเริ่ม / กะที่ไม่รู้ช่วงของพาร์ท = ชี้ไม่ได้ ⇒ ไม่วาด แล้วเขียนจำนวนบนจอ (ห้ามหายเงียบ) */
+  const tdPartDrill = useMemo(() => {
+    if (!tdPartPick) return null;
+    const wins = new Map();
+    for (const [sid, R] of Object.entries(tdCalc.bySession)) {
+      const g = (R?.byProduct || []).find(x => x.key === tdPartPick.key);
+      if (g) wins.set(String(sid), g);
+    }
+    const sessions = tdSessionsTeamFiltered.filter(x => wins.has(String(x.id)));
+    let unplaced = 0;
+    const downtimes = tdDowntimesScoped.filter(d => {
+      const w = wins.get(String(d.session_id));
+      if (!w) return false;
+      const st = d.started_at ? new Date(d.started_at).getTime() : NaN;
+      if (w.winStart == null || w.winEnd == null || !Number.isFinite(st)) { unplaced++; return false; }
+      const en = st + (Number(d.duration_min) || 0) * 60000;
+      return st < w.winEnd && en > w.winStart;
+    });
+    return { sessions, downtimes, unplaced,
+      overlap: [...wins.values()].some(g => g.overlap),
+      lines: new Set(sessions.map(x => x.line_name).filter(Boolean)) };
+  }, [tdPartPick, tdCalc, tdSessionsTeamFiltered, tdDowntimesScoped]);
+  /* ผัง: เลือกพาร์ท = เน้นไลน์ที่ผลิตพาร์ทนี้วันนี้ (สีบนผังยังเป็น OEE ระดับไลน์) */
+  const tdMapFocusShown = tdPartDrill ? tdPartDrill.lines : tdMapFocus;
 
   /* 🏭 ผังรวมโรงงานต้องระบายสีว่าไลน์ไหนเป็นยังไง — OEE ของวันนี้รายไลน์
      🔴 รวมหลายกะของไลน์เดียวด้วย `wavg(..., wLoad)` ของกลาง **ห้ามเฉลี่ยธรรมดา**
@@ -1894,8 +1925,8 @@ export default function OEEAnalytics() {
                 เพราะเวลาหยุดแยกรายชิ้นงานไม่ได้ (กฎ overlap oee.js) ⇒ ต้องเขียนบนจอ ห้ามปล่อยให้เข้าใจว่ากรองให้แล้ว */}
             {tdPartPick && (
               <NoticeBar tone="info" style={{ marginTop: 10 }}>
-                {trI18n('เฉพาะ OEE / A / P / Q ด้านบนเป็นของชิ้นงานที่เลือก')} —{' '}
-                {trI18n('การ์ด ผัง และ Downtime ด้านล่างเป็นภาพรวมไลน์ (เวลาหยุดเครื่องแยกรายชิ้นงานไม่ได้)')}
+                {trI18n('เจาะชิ้นงานที่เลือก: OEE / A / P / Q ด้านบน · ไทม์ไลน์เครื่องหยุด · ผัง (เน้นไลน์ที่ผลิตชิ้นงานนี้)')} —{' '}
+                {trI18n('ที่เหลือเป็นภาพรวมทั้งไลน์: OEE จริง / OOE / TEEP · กะที่กำลังผลิต · ยอดผลิตรวม · Downtime แยกสาเหตุ')}
               </NoticeBar>
             )}
 
@@ -1903,7 +1934,7 @@ export default function OEEAnalytics() {
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
               {/* OEE จริง — นับหยุด "ในแผน" เป็นการสูญเสีย (ปิดช่องโหว่ติ๊กในแผนเพื่อดัน A · 2026-08-05) */}
               <div style={{ flex: '1 1 150px', minWidth: 140 }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{trI18n('OEE จริง — นับหยุดในแผนด้วย')}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{trI18n('OEE จริง — นับหยุดในแผนด้วย')}{tdPartPick && <span style={{ color: 'var(--amber)' }}> · {trI18n('ทั้งไลน์')}</span>}</div>
                 <div style={{ fontSize: 26, fontWeight: 900, color: tdKpi.strictOee != null ? oeeColor(tdKpi.strictOee) : 'var(--muted)' }}>{tdKpi.strictOee ?? '—'}{tdKpi.strictOee != null ? '%' : ''}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>
                   {trI18n("ฐาน = เวลากะ − พัก (นับหยุดในแผนเป็นการสูญเสีย")})
@@ -1912,13 +1943,13 @@ export default function OEEAnalytics() {
                 </div>
               </div>
               <div style={{ flex: '1 1 150px', minWidth: 140 }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{trI18n('OOE — ใช้เวลากะคุ้มแค่ไหน')}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{trI18n('OOE — ใช้เวลากะคุ้มแค่ไหน')}{tdPartPick && <span style={{ color: 'var(--amber)' }}> · {trI18n('ทั้งไลน์')}</span>}</div>
                 {/* ไม่มีเป้า OOE/TEEP ในระบบ ⇒ ห้ามทาเขียว/แดง (statusTone กฎ 2) — เหมือนแถว KPI ด้านล่าง */}
                 <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--text)' }}>{tdKpi.ooe ?? '—'}{tdKpi.ooe != null ? '%' : ''}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n("ฐาน = เวลากะทั้งหมด (รวมพัก + หยุดตามแผน) · ยังไม่ได้ตั้งเป้า")}</div>
               </div>
               <div style={{ flex: '1 1 150px', minWidth: 140 }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{trI18n('TEEP — ใช้กำลังผลิตที่มีกี่ %')}</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{trI18n('TEEP — ใช้กำลังผลิตที่มีกี่ %')}{tdPartPick && <span style={{ color: 'var(--amber)' }}> · {trI18n('ทั้งไลน์')}</span>}</div>
                 <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--text)' }}>{tdKpi.teep ?? '—'}{tdKpi.teep != null ? '%' : ''}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n("ฐาน = ปฏิทิน 24 ชม.")} · {tdKpi.teepLines} {trI18n('ไลน์ · ยังไม่ได้ตั้งเป้า')}</div>
               </div>
@@ -2089,7 +2120,7 @@ export default function OEEAnalytics() {
                     {trI18n('กดกรอบไลน์ = เจาะทั้งหน้าไปที่ไลน์นั้น (เหมือนเลือกที่ช่องขอบเขตด้านบน)')}
                   </div>
                   <FactoryMiniMap
-                    stateOf={tdMapStateOf} onPick={applyScopeLine} focusNames={tdMapFocus}
+                    stateOf={tdMapStateOf} onPick={applyScopeLine} focusNames={tdMapFocusShown}
                     height={isMobile ? 280 : 360} bottomReserve={0}
                   />
                 </>)}
@@ -2101,8 +2132,17 @@ export default function OEEAnalytics() {
               แท็บนี้เป็นภาพวันเดียว คำถามที่ตอบไม่ได้มาตลอดคือ "26 นาทีนั้นกระจุกช่วงไหน"
               ซึ่งเปลี่ยนวิธีแก้คนละเรื่อง — ยอดรวม/พาเรโต้ด้านล่างตอบแค่ "ประเภทไหนมากสุด" */}
           <div style={s.section}>
-            <div style={s.title}>{trI18n('⏱ ไทม์ไลน์เครื่องหยุด —')} {tdDate}</div>
-            <DowntimeTimeline sessions={tdSessionsTeamFiltered} downtimes={tdDowntimesScoped} workDate={tdDate} isMobile={isMobile} />
+            <div style={s.title}>{trI18n('⏱ ไทม์ไลน์เครื่องหยุด —')} {tdDate}
+              {tdPartDrill && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }}> · {trI18n('เฉพาะช่วงที่ชิ้นงานที่เลือกเปิดใบอยู่')} ({tdPartPick.name || tdPartPick.pNo || tdPartPick.key})</span>}
+            </div>
+            {tdPartDrill && (tdPartDrill.overlap || tdPartDrill.unplaced > 0) && (
+              <NoticeBar tone="info" style={{ marginBottom: 8 }}>
+                {tdPartDrill.overlap && <>{trI18n('มีช่วงที่ไลน์เดินหลายชิ้นงานพร้อมกัน — ใบหยุดในช่วงนั้นขึ้นในทุกชิ้นงานที่คาบกัน')}{tdPartDrill.unplaced > 0 ? ' · ' : ''}</>}
+                {tdPartDrill.unplaced > 0 && <>{trI18n('ใบหยุดที่ชี้ช่วงเวลาไม่ได้ (ไม่มีเวลาเริ่ม) ไม่แสดง')} {tdPartDrill.unplaced} {trI18n('ใบ')}</>}
+              </NoticeBar>
+            )}
+            <DowntimeTimeline sessions={tdPartDrill ? tdPartDrill.sessions : tdSessionsTeamFiltered}
+              downtimes={tdPartDrill ? tdPartDrill.downtimes : tdDowntimesScoped} workDate={tdDate} isMobile={isMobile} />
           </div>
 
           {/* 1.3 วันนี้เทียบ 9 วันก่อนหน้า — เดิมเป็นกราฟ 10 วันเต็มจอ ซึ่ง (ก) ซ้ำกับ sparkline
