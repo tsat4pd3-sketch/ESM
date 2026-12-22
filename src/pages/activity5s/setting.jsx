@@ -12,35 +12,43 @@ import { monthsShort } from '../../utils/dateFormat';
 import BusyButton from '../../components/BusyButton';
 
 /* ── ตาราง (คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข) ─────────────────────────────────────────── */
-const th = { textAlign: 'left', padding: '8px 10px', fontSize: 12, color: 'var(--muted)', fontWeight: 700, borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--bg3)' };
-const td = { padding: '7px 10px', fontSize: 13, borderTop: '1px solid var(--border)' };
 
 /* 29/11 (user "ตารางพื้นที่ด้านล่างว่าง ใช้งานไม่เต็มพื้นที่ · ทุกขนาดจอ"): กรอบตารางสูงถึงก้นจอ (useFitHeight) + แถวเติมท้าย
    ลากเส้นคอลัมน์ลงถึงก้นกรอบ (แถวข้อมูลสูง 1px = สูงตามเนื้อหา ⇒ ที่เหลือตกที่แถวเติม) · จอเตี้ยไม่พอ = ถอยไป maxHeight เดิม */
+/* ตารางมาตรฐาน: ขนาด/ระยะ/พื้นหัว มาจากคลาส rec-list — เหลือแค่เส้นแบ่ง */
+const thRec = { textAlign: 'left', borderBottom: '1px solid var(--border)' };
+const tdRec = { borderTop: '1px solid var(--border)' };
+
 export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
   const [ref, fitH] = useFitHeight(0, 200);
   return (
-    <div ref={ref} style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', ...(fitH != null ? { height: fitH } : { maxHeight: '66vh' }) }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', height: fitH != null ? '100%' : undefined }}>
+    <div ref={ref} className="table-sticky" style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', ...(fitH != null ? { height: fitH, maxHeight: 'none' } : { maxHeight: '66vh' }) }}>
+      {/* 🗂️ 22/12 ตารางมาตรฐาน (UI §6.25 · คลาส rec-list) — คลิก = เลือก · ดับเบิลคลิก/Enter = เปิด · Space = เลือก (พฤติกรรมเมาส์เดิม) */}
+      <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', height: fitH != null ? '100%' : undefined }}>
         <thead>
-          <tr>{cfg.columns.map(c => <th key={c.key} style={{ ...th, width: c.width, textAlign: c.align || 'left' }}>{tr(c.label)}</th>)}</tr>
+          <tr>{cfg.columns.map(c => <th key={c.key} style={{ ...thRec, width: c.width, textAlign: c.align || 'left' }}>{tr(c.label)}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map(r => {
             const on = selected === r[cfg.key];
             return (
-              <tr key={r[cfg.key]} onClick={() => onSelect(on ? null : r[cfg.key])} onDoubleClick={() => onOpen(r)}
+              <tr key={r[cfg.key]} tabIndex={0} aria-selected={on} onClick={() => onSelect(on ? null : r[cfg.key])} onDoubleClick={() => onOpen(r)}
+                onKeyDown={e => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter') { e.preventDefault(); onOpen(r); }
+                  else if (e.key === ' ') { e.preventDefault(); onSelect(on ? null : r[cfg.key]); }
+                }}
                 style={{ height: 1, cursor: 'pointer', background: on ? 'var(--bg2-surf)' : undefined, outline: on ? '1px solid var(--accent)' : undefined, opacity: r.status === 'Inactive' ? 0.55 : 1 }}>
                 {cfg.columns.map(c => (
-                  <td key={c.key} style={{ ...td, textAlign: c.align || 'left', fontFamily: c.mono ? 'monospace' : undefined, fontWeight: c.mono ? 700 : undefined }}>
+                  <td key={c.key} style={{ ...tdRec, textAlign: c.align || 'left', fontFamily: c.mono ? 'monospace' : undefined, fontWeight: c.mono ? 700 : undefined }}>
                     {c.render ? c.render(r, ctx) : (r[c.key] ?? '')}
                   </td>
                 ))}
               </tr>
             );
           })}
-          {rows.length === 0 && <tr style={{ height: 1 }}><td colSpan={cfg.columns.length} style={{ ...td, color: 'var(--muted)', padding: 16 }}>{empty}</td></tr>}
-          {fitH != null && rows.length > 0 && <tr aria-hidden="true">{cfg.columns.map(c => <td key={c.key} style={{ borderTop: '1px solid var(--border)' }} />)}</tr>}
+          {rows.length === 0 && <tr style={{ height: 1, cursor: 'default' }}><td colSpan={cfg.columns.length} style={{ ...tdRec, color: 'var(--muted)', padding: 16 }}>{empty}</td></tr>}
+          {fitH != null && rows.length > 0 && <tr aria-hidden="true" style={{ cursor: 'default' }}>{cfg.columns.map(c => <td key={c.key} style={{ borderTop: '1px solid var(--border)' }} />)}</tr>}
         </tbody>
       </table>
     </div>
