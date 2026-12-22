@@ -1,5 +1,9 @@
 # ══ ระบบ ESM ชุดที่ 2 บน INET Container Platform — แบบ 2 ฐาน (Main / DR แยกเหมือน Supabase วันนี้) ══
 # 20/11/2026 ร่างแรก (ฐานรวม) · 🔁 04/12/2026 เปลี่ยนเป็น 2 ฐาน ตามที่ INET copy ไว้ (คำสั่ง user "2 ฐานไปก่อน")
+# 🔀 23/12/2026 ฐาน DR รวมเข้า thai_summit_esm แล้ว (Job 12 · 22/12) ⇒ ลิงก์ DR (:8081) ยังอยู่ (คนละ hostname) แต่ประตูส่งต่อ
+#    ไปบริการชุด Main ทั้ง 4 ตัว (rest/realtime/storage/functions = ฐานรวม) · esm-dr-* ตั้ง replicas: 0 (เก็บไว้เป็นทางถอย)
+#    ก่อนสลับ: Job 13 (bucket/policy DR เข้าฐานรวม + ย้าย cron) · ถอย = env ประตู 4 ตัวกลับเป็น esm-dr-* + replicas 1
+#    (+ Job 12 undo ถ้าจะถอยการรวมฐานด้วย) · 📄 docs/modules/inet-migration.md §16
 #
 # ลำดับ (ข้ามขั้นไม่ได้ · คู่มือเต็ม inet/stack/README.md):
 #   ① INET รัน inet/stack/plainpg/01_roles.sql (+02) บนฐาน thai_summit_esm และ thai_summit_2
@@ -21,7 +25,7 @@ data:
   DB_PORT: "5000"                              # 5000 = อ่าน/เขียน (ตัวหลัก) · 5001 = อ่านอย่างเดียว — ระบบนี้ต้องใช้ 5000 เท่านั้น
   DB_PORT_DIRECT: "5002"                      # HAProxy → primary :5432 ตรง (ไม่ผ่าน PgBouncer · INET 07/12) — auth · storage · realtime ใช้ตัวนี้ (prepared statement · startup options · replication)
   DB_NAME_MAIN: "thai_summit_esm"              # = Supabase "MAIN" (ewhdfqwfwofivojtsizn)
-  DB_NAME_DR: "thai_summit_2"                  # = Supabase "Product DB" (eyhclzkifitbhbljgoav)
+  DB_NAME_DR: "thai_summit_2"                  # = Supabase "Product DB" (eyhclzkifitbhbljgoav) · 🔀 23/12 ใช้เฉพาะ esm-dr-* (replicas 0 · ทางถอย) — ฐานสำรอง ห้ามชี้บริการที่ใช้งานมาที่นี่
   PUBLIC_URL: "https://esm-gateway-cust-tsm-atp-01.apps.container-platform.inet.co.th"      # ← แก้ตรงนี้ ①: ลิงก์หลัก = host ของ Route esm-gateway
   DR_PUBLIC_URL: "https://esm-gateway-dr-cust-tsm-atp-01.apps.container-platform.inet.co.th" # ← แก้ตรงนี้ ②: ลิงก์ DR = host ของ Route esm-gateway-dr
   FUNCTIONS_VERIFY_JWT: "create-user,delete-user,reset-user-password,integration-admin,demand-mail-file"
@@ -179,7 +183,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: { name: esm-dr-rest }
 spec:
-  replicas: 1
+  replicas: 0                     # 🔀 23/12 ฐานรวม — ประตูส่ง DR ไป esm-* แล้ว · ถอย = 1
   selector: { matchLabels: { app: esm-dr-rest } }
   template:
     metadata: { labels: { app: esm-dr-rest } }
@@ -255,7 +259,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: { name: esm-dr-realtime }
 spec:
-  replicas: 1
+  replicas: 0                     # 🔀 23/12 ฐานรวม — ประตูส่ง DR ไป esm-* แล้ว · ถอย = 1
   strategy: { type: Recreate }
   selector: { matchLabels: { app: esm-dr-realtime } }
   template:
@@ -336,7 +340,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: { name: esm-dr-storage }
 spec:
-  replicas: 1
+  replicas: 0                     # 🔀 23/12 ฐานรวม — ประตูส่ง DR ไป esm-* แล้ว · ถอย = 1
   strategy: { type: Recreate }
   selector: { matchLabels: { app: esm-dr-storage } }
   template:
@@ -374,6 +378,7 @@ spec:
 # ───────────── edge functions — ชุดของ Main ─────────────
 # 🔴 image เดียวกัน 2 ตัว เพราะฟังก์ชันอ่าน SUPABASE_URL = "โปรเจคของตัวเอง" (เหมือน cloud ที่ deploy แยก 2 โปรเจค)
 #    ตัวเดียวชี้ Main = ฟังก์ชันฝั่ง DR (ingest-energy · demand-mail-file ฯลฯ) เขียนลงฐาน Main ผิดที่
+#    🔀 23/12: ฐานรวมแล้ว ⇒ ข้อนี้หมดไป — ตัว Main ตัวเดียวรับทั้ง 2 ลิงก์ (esm-dr-functions = replicas 0)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -421,7 +426,7 @@ metadata:
   annotations:
     image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"esm-functions:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"functions\")].image"}]'
 spec:
-  replicas: 1
+  replicas: 0                     # 🔀 23/12 ฐานรวม — ประตูส่ง DR ไป esm-* แล้ว · ถอย = 1
   selector: { matchLabels: { app: esm-dr-functions } }
   template:
     metadata: { labels: { app: esm-dr-functions } }
@@ -495,10 +500,11 @@ spec:
             - { name: STORAGE_HOST, value: esm-storage }
             - { name: FUNCTIONS_HOST, value: esm-functions }
             - { name: WEB_HOST, value: esm-web }
-            - { name: DR_REST_HOST, value: esm-dr-rest }
-            - { name: DR_REALTIME_HOST, value: esm-dr-realtime }
-            - { name: DR_STORAGE_HOST, value: esm-dr-storage }
-            - { name: DR_FUNCTIONS_HOST, value: esm-dr-functions }
+            # 🔀 23/12 ฐานรวม: ลิงก์ DR ส่งต่อบริการชุด Main (ฐานเดียวกันแล้ว) · ถอย = esm-dr-rest / esm-dr-realtime / esm-dr-storage / esm-dr-functions
+            - { name: DR_REST_HOST, value: esm-rest }
+            - { name: DR_REALTIME_HOST, value: esm-realtime }
+            - { name: DR_STORAGE_HOST, value: esm-storage }
+            - { name: DR_FUNCTIONS_HOST, value: esm-functions }
           readinessProbe: { httpGet: { path: /gw-health, port: 8080 } }
           resources: { requests: { cpu: 50m, memory: 32Mi }, limits: { memory: 128Mi } }
 ---

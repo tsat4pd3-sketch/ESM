@@ -319,7 +319,7 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   · ⏳ ยังไม่ได้ทดสอบต่อ S3 จริง
 - **ฐาน:** รวม DR (`thai_summit_2`) เข้า `thai_summit_esm` — ไม่สร้างฐานชื่อใหม่ เพราะ `pg_net` ผูกกับฐานนี้แล้ว (ย้าย = ให้ INET แก้ค่าเครื่อง + รีสตาร์ท) · `thai_summit_2` เก็บไว้เป็นทางถอย
   · วัดของชนใหม่ 21/12 (public ของ Supabase 2 ฝั่ง): ตาราง `audit_log` ตัวเดียว · ฟังก์ชัน `fn_audit` `fn_set_updated_at` `esm_benefits_rollup` `esm_schema_overview` `esm_schema_table` `norm_person_name` · bucket ไม่ชน (ของชนอื่นใน §4 ถูกถอดไปแล้ว 20/12) — ⏳ ต้องเช็คซ้ำบนฐาน INET จริง (สำเนา 03/12 ยังมีตารางเก่า)
-- **ลำดับ:** ① ต่อ S3 (✅ 22/12 ผ่าน `S3 OK` · เหลือ DNS) ② สคริปต์รวมฐาน + ซ้อม (✅ 22/12) ③ (✅ ไฟล์ 23/12 · `group-platform.md` §ฐานเดียว · ⏳ ยังไม่รัน Job 8 บน INET) แก้ไฟล์กรุ๊ปให้เป็นฐานเดียว (ไม่ต้องมี Job 4 แยก) ④ ยุบ service ฝั่ง DR · cron · ประตู ⑤ เปิดระบบกรุ๊ป ⑥ ล้าง TSAT4 เมื่อ user สั่ง
+- **ลำดับ:** ① ต่อ S3 (✅ 22/12 ผ่าน `S3 OK` · เหลือ DNS) ② สคริปต์รวมฐาน + ซ้อม (✅ 22/12) ③ (✅ ไฟล์ 23/12 · `group-platform.md` §ฐานเดียว · ⏳ ยังไม่รัน Job 8 บน INET) แก้ไฟล์กรุ๊ปให้เป็นฐานเดียว (ไม่ต้องมี Job 4 แยก) ④ (✅ ไฟล์ 23/12 · §16 · ⏳ ยังไม่รันบน INET) ยุบ service ฝั่ง DR · cron · ประตู ⑤ เปิดระบบกรุ๊ป ⑥ ล้าง TSAT4 เมื่อ user สั่ง
 - **② สคริปต์รวมฐาน ✅ เขียน + ซ้อมบน PostgreSQL 17.6 และ 18.7 ในเครื่องแล้ว (ข้อมูลปลอม · 21-22/12) · ✅ **รวมจริงบน INET แล้ว 22/12 02:00** (ซ้อม 01:48 ผ่าน → `merge` `DONE` · 298 ตาราง + audit · 543,169 แถว · audit DR 66,791 แถวต่อจาก Main id สูงสุด 196,636 · โครงสร้าง/สิทธิ์ต่าง 0 · ใช้เวลารวม ~1 นาที) · ⇒ ตั้งแต่นี้ **`thai_summit_esm` = ฐานรวม** แต่ service ฝั่ง DR บน INET ยังชี้ `thai_summit_2` จนกว่าขั้น ④** · 🔴 **ฐานบน INET = Percona PostgreSQL 18.7 ⇒ Job ที่เรียก pg_dump/pg_restore ต้องใช้ image postgres:18** (pg_dump 17 คัดลอกฐาน 18 ไม่ได้ · ซ้อมรอบแรก 22/12 หยุดที่ขั้น 6 ก่อนแตะฐาน) · Job ที่ใช้แค่ psql ใช้ 17 ต่อได้ — `inet/stack/plainpg/12_merge_dr.sh` (+`12a_fingerprint.sql` `12b_merge_finish.sql` `12c_merge_undo.sql`) · เทส `inet/test/run-merge-dr-test.sh` · Job `db-setup-job/12-merge-dr.yaml`
   · `ACTION`: `check` อ่านอย่างเดียว → `rehearse` รวมจริงในทรานแซกชันเดียว ตรวจ แล้วคืนทั้งหมด → `merge` + `CONFIRM=MERGE_DR_INTO_ESM` → (ถอย) `undo` + `CONFIRM=UNDO_DR_MERGE`
   · ตรวจก่อนบันทึก: จำนวนแถว + checksum ทุกตาราง · โครงสร้าง/สิทธิ์/RLS/policy/trigger/ฟังก์ชันทุกชิ้น · ของเดิมฝั่ง Main ไม่เปลี่ยน — ไม่ตรงข้อเดียว = คืนทั้งก้อน · เจอชื่อชนที่ยังไม่ได้ตัดสิน = หยุดก่อนแตะฐาน
@@ -330,3 +330,26 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   · ไม่รวมในสคริปต์นี้: bucket/policy ไฟล์ (ทำตอนต่อ S3) · งานตั้งเวลา `ts2-*` (ทำในขั้น ④)
 - **ตรวจ S3:** `inet/stack/s3-check.sh` (Job `esm-s3-check3` · ต้องขึ้น `S3 OK`)
   · 22/12 ผลบน INET: DNS ใน cluster resolve `s3th-api-a.inet.co.th` ไม่ได้ (DNS สาธารณะได้ 203.154.134.129 · ทดสอบด้วย `hostAliases` ชั่วคราว · **ระยะยาวรอ INET ให้ endpoint/DNS ภายใน ห้ามฝัง IP ถาวร**) → ต่อติดแล้วตอบ `NoSuchBucket esm-00` — **bucket จริงชื่อ `esm`** (`esm-00` คือชื่อ project ในหน้า INET ไม่ใช่ bucket) · ถ้าไม่แน่ใจชื่อ bucket ให้รัน `inet/stack/s3-list.sh` (พิมพ์แค่ชื่อ bucket) · แก้เป็น `esm` แล้วผ่าน `S3 OK` (put 200 · get 200 · ไม่มี key = 404 · delete 204) · 🔴 Secret `S3_BUCKET` ยังมีขึ้นบรรทัดท้ายแม้พิมพ์ใหม่ (ฟอร์ม INET เติมเอง) ⇒ **storage-api ใส่ชื่อ bucket `esm` ตรงใน YAML ห้ามอ่านจาก Secret** (ชื่อ bucket ไม่ใช่ความลับ)
+
+## 16. ④ ชี้บริการ DR + cron เข้าฐานรวม (23/12/2026 · คำสั่ง user "ย้าย cron กับชี้บริการ DR")
+- **ประตู:** ลิงก์ DR (`:8081` · Route `esm-gateway-dr`) **ยังอยู่** (เว็บต้องคนละ hostname — §12) แต่ env ของ `esm-gateway`
+  `DR_REST_HOST`/`DR_REALTIME_HOST`/`DR_STORAGE_HOST`/`DR_FUNCTIONS_HOST` = `esm-rest`/`esm-realtime`/`esm-storage`/`esm-functions` (ฐานรวม)
+  · `esm-dr-*` 4 ตัว = `replicas: 0` เก็บไว้เป็นทางถอย · **ไม่แก้ nginx.conf / ไม่ build ประตูใหม่** (ปลายทางมาจาก env)
+  · ทำไมไม่เปลี่ยน `DB_NAME_DR` เป็นฐานรวมแทน: realtime 2 ตัวบนฐานเดียว = tenant ชุดเดียวกันใน `_realtime` ถูก 2 ตัวจัดการ ·
+    storage 2 ตัว = แถว `storage.objects` ตารางเดียวแต่ไฟล์อยู่คนละดิสก์ ⇒ ใช้บริการชุดเดียว
+  · ฟังก์ชันฝั่ง DR (downtime-open-scan ฯลฯ) รันใน `esm-functions` (`SUPABASE_URL` = ประตู Main = ฐานรวม · มีตาราง DR ครบ)
+  · cron HTTP `ts2-*` 10 ตัว ยิง `dr_fn` (ลิงก์ DR) ต่อได้เลย — ประตูส่งต่อให้ `esm-functions`
+- **ไฟล์ (bucket/policy DR):** รวมฐานยกแค่ `public`/`archive` ⇒ `inet/stack/plainpg/15_storage_dr_merged.sql` เติม bucket DR 6 + policy 20 ในฐานรวม
+  · 🔴 **ห้ามใช้ `03_storage_dr.sql` / `03_storage_main.sql` กับฐานรวม** — 2 ไฟล์นั้นลบ policy ทั้งตาราง (ล้าง policy Main 55 + ด่านโรงงานกรุ๊ป `grp_plant_*`) · `03_storage_main.sql` ปฏิเสธเองแล้วเมื่อเจอ `archive.dr_merge_log`
+  · ย้อน `15_storage_dr_merged.rollback.sql` (bucket ที่มีไฟล์แล้วไม่ลบ) · เทส `tests/test-storage-merged.mjs`
+- **cron SQL `ts2-*` 3 ตัว** (INET ตั้งให้รันใน `thai_summit_2` — ฐานนั้นไม่ได้ตั้งอ่านอย่างเดียว ⇒ ยังรันอยู่ทุกวัน):
+  `14_cron_merged.sql` (ฐาน `postgres`) ย้ายด้วย `cron.alter_job(jobid, database := 'thai_summit_esm')` คงชื่อ/เวลา/คำสั่ง
+  · `ts2-audit-log-sweep` + `ts2-pm-refresh-plans` → ฐานรวม · `ts2-purge-audit-log` → ฐานรวมแต่ **ปิด** (ซ้ำกับ `esm-purge-audit-log` — audit_log ตารางเดียวแล้ว · ไม่มีตัว Main ที่เปิดอยู่ = เปิดไว้)
+  · ด่าน: `14_cron_merged_check.sql` (ฐานรวมมี `fn_audit_log_sweep(integer)` `pm_refresh_all_plans()` `audit_log_retention` `archive.audit_log_aged`) ·
+    มีงานอื่นใน `thai_summit_2` = หยุด · ฐานรวมมีงานเรียกฟังก์ชันเดียวกัน = หยุด · pg_cron ไม่มี `alter_job(database)` = หยุด
+  · ⚠️ `alter_job` งานของผู้ใช้ `postgres` ต้องต่อด้วยผู้ใช้ที่มีสิทธิ์ superuser — ไม่มี = ล้มทั้งก้อน ไม่แตะงาน
+  · ย้อน `14_cron_merged.rollback.sql` (คืน 3 ตัวไป `thai_summit_2` เปิดอยู่ = สภาพ 17/12) · เทส `tests/test-cron-merged.mjs`
+- **Job 13** `db-setup-job/13-merged-services.yaml` รัน check → storage → cron · `ACTION=rollback` ย้อน cron → storage
+- **ลำดับบน INET:** ① Job 13 → ② แก้ env 4 ตัวของ `esm-gateway` (Deployment → Environment) → ③ scale `esm-dr-rest`/`realtime`/`storage`/`functions` = 0
+  → ④ ลองเปิดหน้า DR (downtime/MTN/PM) บนเว็บ INET · **ถอย:** env กลับ `esm-dr-*` + scale 1 → Job 13 rollback → (ถ้าถอยการรวมฐาน) Job 8 rollback → Job 12 undo
+  · ระหว่างนี้เว็บ INET ยังเป็นแบบเดิม (DR = anon) ใช้ได้ เพราะตาราง DR ในฐานรวมยังเปิด anon จนกว่า Job 8 (`20261223a`)
