@@ -26,6 +26,7 @@ import { uploadOpts } from '../utils/storageUpload';
 import { uploadAttachmentInfo, removeAttachment, attachFileName, isImageAttachment, ATTACH_MAX_MB } from '../utils/fileAttach';
 import FilePick from '../components/FilePick';
 import PageHeader from '../components/PageHeader';
+import SearchInput from '../components/SearchInput';
 import Page from '../components/Page';
 import { DeleteButton } from '../components/IconButton';
 import StepFlow from '../components/StepFlow';
@@ -331,10 +332,18 @@ export default function OjtTraining() {
 
   // mandatory scope ก่อนแสดงรายการ (แบบเดียวกับหน้าอื่น) — leader/scoped เห็นเฉพาะ section ตัวเอง
   /* ขอบเขตเดียวกับ `effSections` — ใบที่ตัวเองสร้างยังเห็นเสมอ (กติกาเดิมของหน้านี้) */
-  const visibleTrainings = useMemo(() => trainings.filter(t => {
+  const scopedTrainings = useMemo(() => trainings.filter(t => {
     if (!effSections.length) return true;
     return inSectionScope(effSections, t.section) || t.created_by_name === fullName;
   }), [trainings, effSections, fullName]);
+  /* 🔍 21/12 ค้นในรายการ (หัวข้อ · ผู้สอน · ส่วน/แผนก · วันที่) — กรองหลังขอบเขตสิทธิ์ */
+  const [q, setQ] = useState('');
+  const visibleTrainings = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    if (!k) return scopedTrainings;
+    return scopedTrainings.filter(t => [t.topic, t.trainer_name, t.section, t.department, t.train_date, fmtDate(t.train_date)]
+      .some(v => String(v ?? '').toLowerCase().includes(k)));
+  }, [scopedTrainings, q]);
 
   const emptyDraft = () => ({
     id: crypto.randomUUID(),
@@ -960,6 +969,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
             {tr('สร้างใบอบรม')}
           </button>
         ) : null}
+        filters={<SearchInput value={q} onChange={setQ} fields={tr('หัวข้อ / ผู้สอน / ส่วน-แผนก / วันที่')} />}
         tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */ />
 
       {filesOff && (
@@ -1015,7 +1025,11 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 </tr>
               ))}
               {visibleTrainings.length === 0 && (
-                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 30, fontSize: 13 }}>{tr("ยังไม่มีใบอบรม — กด \"สร้างใบอบรม\" เพื่อเริ่ม")}</td></tr>
+                <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 30, fontSize: 13 }}>
+                  {q.trim() && scopedTrainings.length > 0
+                    ? <>{tr('ไม่พบใบอบรมที่ตรงกับ')} "{q.trim()}" ({tr('จากทั้งหมด')} {scopedTrainings.length} {tr('ใบ')}) · <button type="button" className="pg-btn sm" onClick={() => setQ('')}>{tr('ล้างคำค้น')}</button></>
+                    : tr("ยังไม่มีใบอบรม — กด \"สร้างใบอบรม\" เพื่อเริ่ม")}
+                </td></tr>
               )}
             </tbody>
           </table>

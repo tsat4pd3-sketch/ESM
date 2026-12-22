@@ -1653,12 +1653,31 @@ const FX_HJ = typeof location !== 'undefined' && new URLSearchParams(location.se
       }
     })()
   : null
+/* 📊 `?askdt=1` (21/12) — AskBot ค้นปัญหา + กราฟแท่งรายเดือน: กะกระจาย มิ.ย.–ธ.ค. 2026 + downtime ที่มีคำ "ราง conveyor"
+   (mock ไม่กรองวันที่/คำค้นฝั่งคิวรี — ตัวกรองฝั่งเบราว์เซอร์ของ toolDtSearch ทำงานจริง) · แถวสุดท้ายยังไม่ปิด = สาขา "ยังไม่มีนาที" */
+const ASK_DT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('askdt') === '1'
+  ? (() => {
+      const per = { '2026-07': 6, '2026-08': 12, '2026-09': 9, '2026-10': 22, '2026-11': 41, '2026-12': 8 }
+      const sess = [], dt = []
+      Object.entries(per).forEach(([m, n]) => {
+        for (let k = 0; k < n; k++) {
+          const id = `as-${m}-${k}`, day = String((k % 27) + 1).padStart(2, '0')
+          sess.push({ id, line_name: LINE_NAME(1 + (k % 2)), work_date: `${m}-${day}`, shift: k % 2 ? 'night' : 'day', status: 'closed' })
+          dt.push({ id: `ad-${m}-${k}`, session_id: id, machine_no: `CV-0${(k % 3) + 1}`,
+            description: k % 4 ? 'ราง conveyor ติด ชิ้นงานค้าง' : 'รางconveyor หลุด', started_at: `${m}-${day}T10:00:00+07:00`,
+            duration_min: m === '2026-12' && k === n - 1 ? null : 8 + (k * 7) % 35 })
+        }
+      })
+      return { production_sessions: sess, downtime_logs: dt }
+    })()
+  : null
 const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
 const rowsFor = (table) => {
   if (table === 'display_rotations' && ROT_PATHS) {
     return [{ enabled: true, items: ROT_PATHS.split(',').map(path => ({ path, sec: 20 })), default_sec: 20, pause_sec: 120, reload_min: 0 }]
   }
   if (FX_HJ && FX_HJ[table]) return FX_HJ[table]
+  if (ASK_DT && ASK_DT[table]) return ASK_DT[table]
   if (WF_DASH && WF_DASH[table]) return WF_DASH[table]
   if (table === 'wf_defs' && WF_GRID_FIXTURE) return WF_GRID_FIXTURE
   if (table === 'wf_defs' && WF_GRID_DUTY) return WF_GRID_DUTY

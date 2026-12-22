@@ -683,3 +683,37 @@ test('🎯 lot_ref: แกะวัน+เลขใบได้ · เลขเ�
   // ไม่มีอะไรเลย
   assert.deepEqual(claimLotMatch(C('ล็อตเช้า'), ctx), { rank: 4, tag: null });
 });
+
+/* 📊 21/12 คำสั่ง user — ค้นปัญหา downtime ขอกราฟ = แท่งละเดือนทั้งปี (ครั้ง + นาที) */
+import { chartFromText, dtMonthly, chartYearPeriod, searchTerms as _st, defaultPeriod as _dp, dtMatchesTerms } from '../askBot.js';
+test('ค้นปัญหา + กราฟรายเดือน: คำสั่งทำกราฟไม่ใช่คำค้น · ไม่บอกช่วง = ทั้งปี (ไม่ก่อนระบบเริ่มเก็บ)', () => {
+  const q = parseQuestion('ปัญหา รางconveyor ช่วยทำเป็น กราฟ รายเดือน ไห้ได้มั้ย', '2026-12-21');
+  assert.equal(q.intent, 'dt_search'); assert.equal(q.keyword, 'รางconveyor'); assert.equal(q.chart, 'month');
+  assert.equal(q.period, null); assert.equal(q.periodDefault, 'year');
+  assert.deepEqual([_dp('year', '2026-12-21').from, _dp('year', '2026-12-21').to], ['2026-06-01', '2026-12-21']);
+  assert.equal(chartYearPeriod('2027-03-05').from, '2027-01-01');
+  const y = parseQuestion('ปัญหา conveyor กราฟรายเดือน ปีนี้', '2026-12-21');
+  assert.equal(y.keyword, 'conveyor'); assert.equal(y.period.explicit, true);
+  assert.equal(parseQuestion('ปัญหา conveyor กราฟ เดือนที่แล้ว', '2026-12-21').period.from, '2026-11-01');
+  // ไม่ขอกราฟ = เดิมเป๊ะ
+  const n = parseQuestion('ปัญหา nut feed', '2026-12-21');
+  assert.equal(n.chart, null); assert.equal(n.keyword, 'nut feed'); assert.equal(n.periodDefault, 'month');
+  assert.equal(chartFromText('oee HDF1 วันนี้'), null);
+});
+test('คำค้นแยกตรงรอยต่อไทย↔อังกฤษ — "รางconveyor" เจอทั้งแบบเว้นวรรคและติดกัน', () => {
+  const t = _st('รางconveyor');
+  assert.deepEqual(t, [['ราง'], ['conveyor']]);
+  assert.ok(dtMatchesTerms({ description: 'ราง conveyor ติด' }, t));
+  assert.ok(dtMatchesTerms({ description: 'รางconveyor หลุด' }, t));
+  assert.ok(!dtMatchesTerms({ description: 'conveyor ขาด' }, t));
+});
+test('dtMonthly: ครบทุกเดือน (เดือนว่าง = 0) · ยังไม่ปิด = นับครั้ง ไม่นับนาที · นอกช่วงไม่นับ', () => {
+  const r = dtMonthly([
+    { s: { work_date: '2026-07-03' }, duration_min: 10 },
+    { s: { work_date: '2026-07-31' }, duration_min: null },
+    { s: { work_date: '2026-09-01' }, duration_min: 5 },
+    { s: { work_date: '2026-05-31' }, duration_min: 99 },
+  ], '2026-06-01', '2026-09-30');
+  assert.deepEqual(r.map(b => [b.key, b.count, b.min, b.open]),
+    [['2026-06', 0, 0, 0], ['2026-07', 2, 10, 1], ['2026-08', 0, 0, 0], ['2026-09', 1, 5, 0]]);
+});

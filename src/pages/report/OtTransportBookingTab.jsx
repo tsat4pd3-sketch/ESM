@@ -14,6 +14,7 @@ import { lineScope, inSectionScope } from '../../utils/sectionScope';
 import { useOrgSections } from '../../utils/useOrgSections';
 import { loadLinesRes } from '../../utils/useProductionLines';
 import FilterBar from '../../components/FilterBar';
+import SearchInput from '../../components/SearchInput';
 import Segmented from '../../components/Segmented';
 import SectionScopeSelect from '../../components/SectionScopeSelect';
 import { tr as trI18n, dateLocale } from '../../utils/i18n';
@@ -36,6 +37,7 @@ export function OtTransportBookingTab({ autoOpenMaster }) {
   const [loading, setLoading] = useState(false);
   const [section, setSection] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
+  const [q, setQ] = useState('');   // 🔍 ค้นรหัส/ชื่อ (21/12 · ตารางคน/เช็คชื่อ)
   const [showMaster, setShowMaster] = useState(!!autoOpenMaster && canManageMaster);
   const [calReady, setCalReady] = useState(false);
 
@@ -93,7 +95,8 @@ export function OtTransportBookingTab({ autoOpenMaster }) {
     })
     .filter(r => !section    || r.employees?.section    === section)
     .filter(r => !deptFilter || r.employees?.department === deptFilter)
-    .filter(r => shiftFilter === 'all' || r.shift === shiftFilter);
+    .filter(r => shiftFilter === 'all' || r.shift === shiftFilter)
+    .filter(r => !q.trim() || [r.employees?.employee_id_code, r.employees?.name].some(v => String(v ?? '').toLowerCase().includes(q.trim().toLowerCase())));
 
   const allSections = orgSectionList.length ? orgSectionList : sortLike(lines.map(l => l.section), orgSectionList);
   /* ส่วนงานที่เลือกได้ = ของไลน์ที่เห็นได้ ∪ ส่วนงานที่ถูกกำกับไว้ (เดิม leader ได้ช่องเดียว) */
@@ -176,6 +179,7 @@ table{border-collapse:collapse;width:100%}
           </span>
         )}
         <Segmented value={shiftFilter} onChange={setShiftFilter} options={SHIFT_SEG_ALL} label={trI18n('กะ')} />
+        <SearchInput value={q} onChange={setQ} fields={trI18n('รหัส / ชื่อ')} grow={false} />
         <span className="spacer" />
         <div style={{ display: 'flex', gap: 8 }}>
           {canManageMaster && (

@@ -2888,6 +2888,7 @@ export default function OEEAnalytics() {
       <div style={{ display: 'grid', gridTemplateColumns: gcol(apqNarrow), gap: 16, alignItems: 'start' }}>
         <div style={{ minWidth: 0 }}>
           <ParetoAbcChart title={trI18n('Pareto — ของเสียรายประเภท (ชิ้น)')} records={defRecords} dims={DEF_DIMS} unit={trI18n("ชิ้น")} focus={defFocus}
+            trendRange={{ from: dateFrom, to: dateTo, scale: period }}
             emptyText={trI18n('ไม่มีข้อมูลของเสีย')} error={trErr.def} onRetry={loadData} sectionStyle={s.section} titleStyle={s.title} />
         </div>
         {apqNarrow && <div style={{ minWidth: 0 }}>{apqChart}</div>}

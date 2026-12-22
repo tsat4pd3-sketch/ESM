@@ -16,7 +16,7 @@ import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import StepFlow from '../components/StepFlow';
 import WfFormFields, { useWfFieldCheck } from '../components/WfFormFields';
-import { Modal, WarnBar, btn, ghost, card, inp, thSt, tdSt, Field } from '../components/NpiUi';
+import { Modal, WarnBar, btn, ghost, card, inp, recTh, recTd, Field } from '../components/NpiUi';
 import { toast } from '../components/Toast';
 import useTabParam from '../utils/useTabParam';
 import { hasPermission, canAccessPage } from '../utils/permissions';
@@ -32,6 +32,7 @@ import { statusColor } from '../utils/statusTone';
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import SearchInput from '../components/SearchInput';
 import { useFieldCheck } from '../components/Field';
 
 const REASON_RULES = { reason: { required: true } };
@@ -79,6 +80,7 @@ export default function Workflows() {
   const [openId, setOpenId] = useState(null);
   const [newKey, setNewKey] = useState('');
   const [reload, setReload] = useState(0);
+  const [q, setQ] = useState('');   // 🔍 21/12 ค้นในรายการใบ (แท็บรอฉัน/ของฉัน)
 
   useEffect(() => {
     let alive = true;
@@ -144,7 +146,8 @@ export default function Workflows() {
   const header = (
     <PageHeader title={tr('ใบงานออนไลน์ (e-Workflow)')} icon="✍️"
       sub={canAccessPage('/workflow-designer', role) ? tr('เปิดใบ · อนุมัติ · ติดตามสถานะ · ออกแบบใบงาน/แดชบอร์ดที่เมนู "ออกแบบ e-Workflow" (หมวดตั้งค่า)') : tr('เปิดใบ · อนุมัติ · ติดตามสถานะ')}
-      tabs={TABS.map(t => ({ ...t, label: t.key === 'inbox' && inbox.length ? `${tr(t.label)} (${inbox.length})` : tr(t.label) }))} tab={tab} onTab={setTab} />
+      tabs={TABS.map(t => ({ ...t, label: t.key === 'inbox' && inbox.length ? `${tr(t.label)} (${inbox.length})` : tr(t.label) }))} tab={tab} onTab={setTab}
+      filters={(tab === 'inbox' || tab === 'mine') ? <SearchInput value={q} onChange={setQ} fields={tr('เลขที่ / ใบงาน / เรื่อง / ผู้เปิด')} /> : null} />
   );
 
   /* 🔀 ลิงก์เก่าสมัยรวมหน้า (07/12) `?tab=list|edit|review&def=` → หน้าออกแบบ พา param เดิมไปครบ */
@@ -157,10 +160,10 @@ export default function Workflows() {
       {loading && !loadErr && tab !== 'grid' && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>}
 
       {!loading && tab === 'inbox' && (
-        <ListTable empty={tr('ไม่มีใบรอคุณ')} rows={inbox.map(x => ({ ...x.inst, defName: defById[x.inst.def_id]?.name, flow: versions[x.inst.version_id]?.flow_schema }))} onOpen={setOpenId} showCreator />
+        <ListTable empty={tr('ไม่มีใบรอคุณ')} rows={inbox.map(x => ({ ...x.inst, defName: defById[x.inst.def_id]?.name, flow: versions[x.inst.version_id]?.flow_schema }))} onOpen={setOpenId} showCreator q={q} onClearQ={() => setQ('')} />
       )}
       {!loading && tab === 'mine' && (
-        <ListTable empty={tr('คุณยังไม่เคยเปิดใบ')} rows={mine.map(x => ({ ...x, defName: defById[x.def_id]?.name, flow: versions[x.version_id]?.flow_schema }))} onOpen={setOpenId} />
+        <ListTable empty={tr('คุณยังไม่เคยเปิดใบ')} rows={mine.map(x => ({ ...x, defName: defById[x.def_id]?.name, flow: versions[x.version_id]?.flow_schema }))} onOpen={setOpenId} q={q} onClearQ={() => setQ('')} />
       )}
       {tab === 'grid' && <WfGridPicker />}
       {tab === 'dash' && <WfDashboardTab me={me} mode="view" />}
@@ -196,28 +199,38 @@ export default function Workflows() {
   );
 }
 
-function ListTable({ rows, onOpen, empty, showCreator }) {
-  if (!rows.length) return <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{empty}</div>;
+/* 🗂️ 21/12 ตารางมาตรฐาน `.rec-list` (UI §6.25) — แถวกด/Enter เปิดใบ · ค้นได้ (เลขที่/ใบงาน/เรื่อง/ผู้เปิด) */
+function ListTable({ rows: allRows, onOpen, empty, showCreator, q = '', onClearQ }) {
+  const k = q.trim().toLowerCase();
+  const rows = k ? allRows.filter(r => [r.doc_no, r.defName, r.title, showCreator ? r.created_by_name : null]
+    .some(v => String(v ?? '').toLowerCase().includes(k))) : allRows;
+  if (!allRows.length) return <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{empty}</div>;
+  if (!rows.length) return (
+    <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>
+      {tr('ไม่พบใบที่ตรงกับ')} "{q.trim()}" ({tr('จากทั้งหมด')} {allRows.length} {tr('ใบ')}) · <button type="button" className="pg-btn sm" onClick={onClearQ}>{tr('ล้างคำค้น')}</button>
+    </div>
+  );
   return (
     <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+      <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
         <thead><tr>
-          <th style={thSt}>{tr('เลขที่')}</th><th style={thSt}>{tr('ใบงาน')}</th><th style={thSt}>{tr('เรื่อง')}</th>
-          {showCreator && <th style={thSt}>{tr('ผู้เปิด')}</th>}
-          <th style={thSt}>{tr('ขั้น')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('เปิดเมื่อ')}</th>
+          <th style={recTh}>{tr('เลขที่')}</th><th style={recTh}>{tr('ใบงาน')}</th><th style={recTh}>{tr('เรื่อง')}</th>
+          {showCreator && <th style={recTh}>{tr('ผู้เปิด')}</th>}
+          <th style={recTh}>{tr('ขั้น')}</th><th style={recTh}>{tr('สถานะ')}</th><th style={recTh}>{tr('เปิดเมื่อ')}</th>
         </tr></thead>
         <tbody>
           {rows.map(r => {
             const f = wfFlow(r, r.flow);
             return (
-              <tr key={r.id} onClick={() => onOpen(r.id)} style={{ cursor: 'pointer' }}>
-                <td style={{ ...tdSt, fontWeight: 800, color: 'var(--text)' }}>{r.doc_no}</td>
-                <td style={tdSt}>{r.defName || '—'}</td>
-                <td style={tdSt}>{r.title || '—'}</td>
-                {showCreator && <td style={tdSt}>{r.created_by_name || '—'}</td>}
-                <td style={tdSt}><StepFlow compact steps={f.steps} unknown={!f.known} /></td>
-                <td style={tdSt}><StatusChip status={r.status} />{r.blocked_reason && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 3 }}>⛔ {tr('หาผู้อนุมัติไม่ได้')}</div>}</td>
-                <td style={tdSt}>{fmt(r.created_at)}</td>
+              <tr key={r.id} tabIndex={0} onClick={() => onOpen(r.id)}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(r.id); } }}>
+                <td style={{ ...recTd, fontWeight: 800, color: 'var(--text)' }}>{r.doc_no}</td>
+                <td style={recTd}>{r.defName || '—'}</td>
+                <td style={recTd}>{r.title || '—'}</td>
+                {showCreator && <td style={recTd}>{r.created_by_name || '—'}</td>}
+                <td style={recTd}><StepFlow compact steps={f.steps} unknown={!f.known} /></td>
+                <td style={recTd}><StatusChip status={r.status} />{r.blocked_reason && <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 3 }}>⛔ {tr('หาผู้อนุมัติไม่ได้')}</div>}</td>
+                <td style={recTd}>{fmt(r.created_at)}</td>
               </tr>
             );
           })}
