@@ -7,7 +7,7 @@ import { cardSpan, cardH, normSettings, cardsOfPage, activePage, GRID_COLS } fro
 import { cardMeta } from '../utils/wfDash';
 import { tr } from '../utils/i18n';
 
-const CHART_GLYPH = { bar: '📊', pareto: '📊', pie: '📊', scatter: '📊', line: '📈', area: '📈', table: '📋', gauge: '📟' };
+const CHART_GLYPH = { bar: '📊', pareto: '📊', pie: '📊', scatter: '📊', line: '📈', area: '📈', table: '📋', gauge: '📟', matrix: '📋', waterfall: '📊', hist: '📊', treemap: '🧱', box: '📦' };
 /** ความสูงกล่องในภาพย่อ (px) — ตั้งสูงไว้ = ย่อ 1/8 · ไม่ตั้ง = ประมาณตามชนิด (ตัวเลข/ข้อความเตี้ย · กราฟสูง) */
 function boxH(c) {
   const h = cardH(c);

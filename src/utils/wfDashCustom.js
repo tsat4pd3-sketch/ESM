@@ -19,7 +19,7 @@
    ⚠️ pure — ห้าม import supabase · เทส `__tests__/wfDashCustom.test.mjs`
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { axisOee } from './obeyaKpi.js';
-import { dtRawMin, dtCategoryOf, defectQtyAll, sessionTotalCount, ppmFromDefects } from './oee.js';
+import { dtRawMin, dtCategoryOf, defectQtyAll, sessionTotalCount, ppmFromDefects, lossMeta } from './oee.js';
 import { classifyAbc } from './pareto.js';
 import { buildDtIndex, dtResolve, dtTrashStats, NO_MACHINE } from './downtimeCategory.js';
 import { sortLineNames } from './lineHierarchy.js';
@@ -48,6 +48,7 @@ export const CUSTOM_DIMS = {
   machine: { label: 'เครื่อง' },
   dt_type: { label: 'ประเภท downtime' },
   dt_cat: { label: 'ในแผน / นอกแผน' },
+  loss6: { label: 'ประเภทการสูญเสีย (6 Big Loss)' },   // 📊 22/12 ตั้งที่ประเภท downtime (dr_downtime_types.six_big_loss)
   defect_type: { label: 'ประเภทของเสีย' },
   mat: { label: 'MAT (พาร์ท)' },
   wf_def: { label: 'ใบงาน' },
@@ -142,7 +143,7 @@ export const CUSTOM_SOURCES = [
   { key: 'session', label: 'กะผลิต', hint: 'รายงานผลิตรายกะ (OEE · ยอดผลิต)', prod: true,
     dims: ['none', 'line', 'time', 'shift', 'section'], measures: ['oee', 'oee_a', 'oee_p', 'oee_q', 'produced', 'shifts', 'ppm', 'calc'] },
   { key: 'downtime', label: 'Downtime', hint: 'ใบเครื่องหยุดของกะในช่วง', prod: true,
-    dims: ['none', 'line', 'time', 'shift', 'machine', 'dt_type', 'dt_cat', 'section'], measures: ['dt_min', 'dt_count', 'calc'] },
+    dims: ['none', 'line', 'time', 'shift', 'machine', 'dt_type', 'dt_cat', 'loss6', 'section'], measures: ['dt_min', 'dt_count', 'calc'] },
   { key: 'defect', label: 'ของเสีย', hint: 'ใบลงของเสียของกะในช่วง', prod: true,
     dims: ['none', 'line', 'time', 'shift', 'defect_type', 'mat', 'section'], measures: ['ng_qty', 'ng_count', 'calc'] },
   { key: 'wf', label: 'ใบงาน', hint: 'ใบงาน e-Workflow ที่คุณมีสิทธิ์เห็น',
@@ -198,6 +199,12 @@ export const CUSTOM_CHARTS = [
   { key: 'area', label: 'พื้นที่' },
   { key: 'scatter', label: 'กระจาย (XY)' },
   { key: 'gauge', label: 'มาตรวัด' },
+  /* 📊 22/12 user "1-9 ลุยเลย" — ชนิดตาม Excel/Power BI (ตรรกะทั้งหมดอยู่ไฟล์นี้ ตัววาดแค่วาด) */
+  { key: 'matrix', label: 'เมทริกซ์สี (Matrix)' },
+  { key: 'waterfall', label: 'น้ำตก (Waterfall)' },
+  { key: 'hist', label: 'ฮิสโทแกรม (Histogram)' },
+  { key: 'treemap', label: 'Treemap' },
+  { key: 'box', label: 'Box plot' },
 ];
 /** เรียงแถว (แกนที่ไม่ใช่เวลา) · auto = ลำดับตามชนิด (ไลน์ = ทะเบียน · กะ = ตายตัว · อื่นๆ = มาก→น้อย) */
 export const CUSTOM_SORTS = [
@@ -271,11 +278,16 @@ export function chartsFor(card = {}) {
   if (!dim || !m) return ['kpi'];
   if (card.dim === 'none') return ['kpi', 'gauge'];
   /* 🧩 15/12 มิติที่สอง = แท่งซ้อน/แท่งคู่ · เส้น/พื้นที่หลายเส้น (แกนเวลา) · ตารางไขว้ */
-  if (card.dim2) return dim.time ? ['bar', 'line', 'area', 'table'] : ['bar', 'table'];
+  if (card.dim2) return dim.time ? ['bar', 'line', 'area', 'table', 'matrix'] : ['bar', 'table', 'matrix'];
   const out = ['kpi', 'bar'];
   if (dim.time) out.push('line', 'area');
-  if (!dim.time && m.kind === 'sum') out.push('pareto', 'pie');
+  if (!dim.time && m.kind === 'sum') out.push('pareto', 'pie', 'treemap');
   if (card.measure2) out.push('scatter');
+  else {
+    if (m.kind === 'sum') out.push('waterfall');
+    out.push('hist');
+    if (boxAllowed(card)) out.push('box');
+  }
   if (card.src === 'sensor_live' && card.dim === 'point' && !card.measure2) out.push('gauge');   // เกจรายจุด (เหมือนการ์ดเก่า)
   out.push('table');
   return out;
@@ -291,8 +303,10 @@ export function canHorizontal(card = {}) {
 export const isHorizontal = (card = {}) => card.orient === 'h' && canHorizontal(card);
 /** แท่งย่อยของมิติที่สอง: ซ้อน / ซ้อน 100% / วางคู่ — ซ้อนได้เฉพาะตัวชี้วัดที่บวกกันได้ (sum) ไม่งั้นวางคู่เสมอ */
 export const STACK_MODES = [{ key: 'stack', label: 'เรียงซ้อน' }, { key: 'pct', label: 'เรียงซ้อน 100%' }, { key: 'group', label: 'แบบกลุ่ม' }];
+/** 📊 22/12 ข้อ 2 พื้นที่: เรียงซ้อน / เรียงซ้อน 100% / ไม่เรียงซ้อน (Excel: Stacked area · 100% stacked area · Area) */
+export const AREA_STACK_MODES = [{ key: 'stack', label: 'เรียงซ้อน' }, { key: 'pct', label: 'เรียงซ้อน 100%' }, { key: 'group', label: 'ไม่เรียงซ้อน' }];
 export function stackModeOf(card = {}) {
-  if (!card.dim2 || card.chart !== 'bar' || CUSTOM_MEASURES[card.measure]?.kind !== 'sum') return 'group';
+  if (!card.dim2 || !['bar', 'area'].includes(card.chart) || CUSTOM_MEASURES[card.measure]?.kind !== 'sum') return 'group';
   return card.stack === 'group' || card.stack === 'pct' ? card.stack : 'stack';
 }
 /** ซ้อน 100%: ค่าชุดย่อยของแต่ละแถว → % ของผลรวมแถวนั้น (คืนแถวใหม่ · `p[i]`)
@@ -481,7 +495,7 @@ export function dtRollupPlan(cards = [], from, to) {
   if ((cards || []).some(c => c?.type === 'dt_pareto')) return null;
   const cs = customs(cards);
   const dimsOf = (c) => [c.dim, c.dim2];
-  if (cs.some(c => dimsOf(c).includes('dt_type'))) return null;
+  if (cs.some(c => dimsOf(c).some(d => d === 'dt_type' || d === 'loss6'))) return null;   // ยอดสรุปไม่มีชื่อประเภท/6 Big Loss
   /* เครื่อง: การ์ดแบ่งตามเครื่อง · การ์ด downtime ที่เจาะลงถึงเครื่องได้ (ส่วนงาน → ไลน์ → เครื่อง) · กรองข้ามการ์ดจากการ์ดใดก็ได้ที่แบ่งตามเครื่อง */
   const machine = cs.some(c => dimsOf(c).includes('machine') || (c.src === 'downtime' && dimsOf(c).some(d => d === 'line' || d === 'section')));
   const cat = cs.some(c => dimsOf(c).includes('dt_cat'));
@@ -713,6 +727,10 @@ export function dimKeyOf(dim, x, G = {}) {
         /* เหมือนการ์ด Downtime พาเรโต: ถังขยะแตกตามเครื่อง (dtResolve ชั้น 4) = ชี้เป้าได้ · คลุมเครือ = ไม่รู้ทั้งประเภทและเครื่อง */
         const d = dtResolve(x.r, dtIndex);
         return { key: d.name, label: d.name, vague: d.vague && d.name.startsWith(NO_MACHINE) };
+      }
+      case 'loss6': {
+        const m = lossMeta(x.r.dr_downtime_types?.six_big_loss);
+        return m ? { key: m.key, label: m.label } : { key: '', label: 'ยังไม่ได้จัด 6 Big Loss', vague: true };
       }
       case 'dt_cat': {
         const c = dtCategoryOf(x.r);
@@ -972,6 +990,18 @@ function aggregateOne(card, data, measure) {
     return withSeries(rows);
   }
   rows = [...orderKnown(dim, rows.filter(x => !x.vague), lines, field), ...vague];
+  /* 📊 22/12 Box plot — ค่าของกลุ่มรายแท่งเวลา คิดด้วย reduce ตัวเดียวกับแท่ง (OEE ถ่วงน้ำหนักเหมือนเดิม) · แท่งที่ไม่มีรายการไม่นับ */
+  if (card.chart === 'box' && boxAllowed(card)) {
+    if (scale === 'hour' || !bucketAxis(from, to, scale)?.length) notes.boxNoScale = true;
+    else {
+      notes.boxScale = scale;
+      rows = rows.map(g => {
+        const byT = new Map();
+        for (const x of g.items || []) { const k = bucketKey(x.d, scale); if (k) { if (!byT.has(k)) byT.set(k, []); byT.get(k).push(x); } }
+        return { ...g, box: boxStats([...byT.values()].map(xs => reduce(xs))) };
+      });
+    }
+  }
   return withSeries(rows);
 }
 
@@ -1124,6 +1154,12 @@ export function customAggregate(card = {}, data = {}) {
     res = { ...res, rows: merged, total2: B.total, unit2: B.unit, kind2: B.kind };
   }
   if (card.tcalc && tcalcAllowed(card) && !res.notes.timeUnsupported) return applyTimeCalc(card, data, res);
+  /* 📊 22/12 การ์ดตัวเลข + เส้นแนวโน้ม — ชุดเดียวกับการ์ดเส้นแกนเวลา (customAggregate ตัวเดียวกัน) */
+  if (card.spark && sparkAllowed(card) && !res.notes.timeUnsupported) {
+    const sp = customAggregate({ ...card, dim: 'time', chart: 'line', spark: false, tcalc: '', dim2: '', measure2: '', topN: 0, cols: [] }, data);
+    res = { ...res, spark: sp.notes.timeUnsupported ? null : sp.rows.map(x => ({ key: x.key, label: x.label, value: x.value, n: x.n })) };
+    if (sp.notes.timeUnsupported) res.notes = { ...res.notes, sparkHour: true };
+  }
   /* 📋 22/12 คอลัมน์เพิ่มของตาราง — แต่ละคอลัมน์คิดด้วย aggregateOne ตัวเดียวกับคอลัมน์หลัก (OEE ถ่วงใหม่ทุกคอลัมน์)
      กลุ่มที่มีแค่ในคอลัมน์เพิ่ม (เช่น ไลน์ที่ยังไม่มีกะปิด แต่นับกะได้) ต้องไม่หาย */
   const cols = !res.notes.timeUnsupported && Array.isArray(card.cols) ? card.cols.filter(k => extraColOptions(card).includes(k)) : [];
@@ -1239,15 +1275,133 @@ export function drillTable(card = {}, items = [], ctx = {}) {
 export const WELL = {
   x: 'แกน X (X-axis)', y: 'แกน Y (Y-axis)', legend: 'คำอธิบายแผนภูมิ (Legend)', values: 'ค่า (Values)',
   rows: 'แถว (Rows)', multiples: 'ตัวคูณขนาดเล็ก (Small multiples)', second: 'ค่าที่ 2 — กราฟใบที่สอง (Second value)',
+  colY: 'แกน Y คอลัมน์ (Column y-axis)', lineY: 'แกน Y เส้น (Line y-axis)',
+  columns: 'คอลัมน์ (Columns)', category: 'ประเภท (Category)', binBy: 'กลุ่มที่นับ (Group by)',
 };
 /** ชื่อช่องของการ์ด: { dim, measure, dim2, measure2 } (เป็นคีย์ของ WELL) */
 export function fieldWells(card = {}) {
   const ch = card.chart;
   if (ch === 'pie') return { dim: 'legend', measure: 'values', dim2: 'legend', measure2: 'second' };
   if (ch === 'table') return { dim: 'rows', measure: 'values', dim2: 'legend', measure2: 'second' };
+  if (ch === 'matrix') return { dim: 'rows', measure: 'values', dim2: 'columns', measure2: 'second' };
+  if (ch === 'treemap' || ch === 'waterfall') return { dim: 'category', measure: ch === 'treemap' ? 'values' : 'y', dim2: 'legend', measure2: 'second' };
+  if (ch === 'hist') return { dim: 'binBy', measure: 'values', dim2: 'legend', measure2: 'second' };
   if (ch === 'scatter') return { dim: 'values', measure: 'x', dim2: 'legend', measure2: 'y' };
   if (ch === 'kpi') return { dim: 'x', measure: 'values', dim2: 'legend', measure2: 'second' };
   if (ch === 'gauge') return { dim: 'multiples', measure: 'values', dim2: 'legend', measure2: 'second' };
   if (isHorizontal(card)) return { dim: 'y', measure: 'x', dim2: 'legend', measure2: 'second' };
+  if (isCombo(card)) return { dim: 'x', measure: card.chart === 'bar' ? 'colY' : 'y', dim2: 'legend', measure2: 'lineY' };
   return { dim: 'x', measure: 'y', dim2: 'legend', measure2: 'second' };
+}
+
+/* 📊 22/12 ข้อ 1 — Combo คอลัมน์ + เส้น "บนแกน Y เดียวกัน" (user "1-9 ลุยเลย")
+   ทำได้เฉพาะ 2 ค่า **หน่วยเดียวกัน** (ชิ้น–ชิ้น · %–%) ⇒ สเกลเดียว ไม่ขัดกฎ `no-dual-y-axis`
+   หน่วยต่างกัน = ยังเป็นกราฟใบที่สอง (combo 2 แกนต้องให้ user ตัดสินยกเว้นกฎก่อน) */
+export const M2_MODES = [{ key: 'split', label: 'กราฟใบที่สอง' }, { key: 'combo', label: 'เส้นบนแกนเดียวกัน (Combo)' }];
+const unitOf = (k) => (CUSTOM_MEASURES[k] ? CUSTOM_MEASURES[k].unit || '' : null);
+export function canCombo(card = {}) {
+  if (!card.measure2 || card.dim2 || !['bar', 'line', 'area'].includes(card.chart)) return false;
+  if (!CUSTOM_DIMS[card.dim] || card.dim === 'none') return false;
+  const a = unitOf(card.measure), b = unitOf(card.measure2);
+  return a != null && a === b;
+}
+export const isCombo = (card = {}) => card.m2mode === 'combo' && canCombo(card);
+
+/* ── 📊 22/12 ข้อ 3-9 (user "1-9 ลุยเลย") — สูตรของกราฟชนิดใหม่ (ตัววาด WfDashCustomViz แค่วาด) ── */
+
+/** ขั้นสเกลสวย 1·2·2.5·5·10 × 10^n */
+export function niceStep(x) {
+  if (!(x > 0) || !Number.isFinite(x)) return 1;
+  const p = 10 ** Math.floor(Math.log10(x));
+  const f = x / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+const tidy = (v) => Number(v.toPrecision(12));
+
+/** ข้อ 4 น้ำตก — แท่งลอยสะสมทีละกลุ่ม แล้วจบด้วยแท่ง "รวม" จาก 0 (ตัวชี้วัดแบบรวมได้เท่านั้น)
+ *  ค่าว่าง = 0 (รวมได้) · ค่าติดลบ = แท่งลง · `range` = [ล่าง, บน] ให้ recharts วาดแท่งลอย */
+export function waterfallRows(rows = []) {
+  let cum = 0;
+  const out = rows.map(x => {
+    const v = Number(x.value) || 0;
+    const a = cum; cum = tidy(cum + v);
+    return { ...x, delta: v, end: cum, range: [Math.min(a, cum), Math.max(a, cum)], down: v < 0 };
+  });
+  out.push({ key: '__total', label: 'รวม', total: true, delta: cum, end: cum, range: [Math.min(0, cum), Math.max(0, cum)], n: rows.reduce((t, x) => t + (x.n || 0), 0) });
+  return out;
+}
+
+/** ข้อ 7 ฮิสโทแกรม — ค่าของแต่ละกลุ่ม (เช่น OEE รายวัน · นาทีหยุดรายเครื่อง) กระจายอยู่ช่วงไหน
+ *  จำนวนช่อง = Sturges (5–12) ปัดเป็นขั้นสวย · ช่อง [ล่าง, บน) ยกเว้นช่องสุดท้ายรวมขอบบน (แบบ Excel)
+ *  @returns [{ lo, hi, n, keys }] */
+export function histBins(values = []) {
+  const v = values.filter(x => x != null && Number.isFinite(Number(x))).map(Number);
+  if (!v.length) return [];
+  const lo = Math.min(...v), hi = Math.max(...v);
+  if (lo === hi) return [{ lo, hi, n: v.length }];
+  const k = Math.min(12, Math.max(5, Math.ceil(Math.log2(v.length)) + 1));
+  const step = niceStep((hi - lo) / k);
+  const start = tidy(Math.floor(lo / step) * step);
+  const span = tidy((hi - start) / step);
+  const nb = Math.max(1, Number.isInteger(span) ? span : Math.floor(span) + 1);   // ค่าสูงสุดตกขอบพอดี = อยู่ช่องสุดท้าย (ไม่เปิดช่องว่างเพิ่ม)
+  const bins = Array.from({ length: nb }, (_, i) => ({ lo: tidy(start + i * step), hi: tidy(start + (i + 1) * step), n: 0 }));
+  for (const x of v) bins[Math.min(nb - 1, Math.floor(tidy((x - start) / step)))].n++;
+  return bins;
+}
+/** แถวของฮิสโทแกรม: เฉพาะกลุ่มที่มีรายการ (n > 0) และชี้เป้าได้ — แท่งเวลาที่ไม่มีข้อมูล (วันหยุด) ห้ามนับเป็น 0
+ *  @returns { bins, used, skipped } skipped = กลุ่มที่ตัดออก (จอต้องเขียน) */
+export function histOf(rows = []) {
+  const ok = rows.filter(x => !x.vague && x.n > 0 && x.value != null && Number.isFinite(Number(x.value)));
+  return { bins: histBins(ok.map(x => x.value)), used: ok.length, skipped: rows.length - ok.length };
+}
+
+/** ข้อ 9 Box plot — ค่าราย "แท่งเวลา" ของแต่ละกลุ่ม (เช่น OEE รายวันของแต่ละไลน์)
+ *  ต้องมีแกนเวลาในแหล่งข้อมูล · ไม่ใช้คู่กับแบ่งย่อย/ค่าที่ 2 */
+export function boxAllowed(card = {}) {
+  const src = sourceOf(card.src);
+  const dim = CUSTOM_DIMS[card.dim];
+  return !!src && !!dim && card.dim !== 'none' && !dim.time && src.dims.includes('time') && !card.dim2 && !card.measure2 && card.measure !== 'calc';
+}
+/** ควอร์ไทล์แบบรวมปลาย (Excel QUARTILE.INC) · หนวด = ค่าที่ไกลสุดไม่เกิน 1.5×IQR · ที่เหลือ = ค่าผิดปกติ */
+export function boxStats(values = []) {
+  const v = values.filter(x => x != null && Number.isFinite(Number(x))).map(Number).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const q = (p) => { const i = (v.length - 1) * p; const a = Math.floor(i); return tidy(v[a] + (v[Math.min(a + 1, v.length - 1)] - v[a]) * (i - a)); };
+  const q1 = q(0.25), med = q(0.5), q3 = q(0.75), iqr = tidy(q3 - q1);
+  const loF = q1 - 1.5 * iqr, hiF = q3 + 1.5 * iqr;
+  const inside = v.filter(x => x >= loF && x <= hiF);
+  return {
+    n: v.length, min: v[0], max: v[v.length - 1], q1, med, q3,
+    lo: inside.length ? inside[0] : q1, hi: inside.length ? inside[inside.length - 1] : q3,
+    mean: tidy(v.reduce((a, b) => a + b, 0) / v.length), out: v.filter(x => x < loF || x > hiF),
+  };
+}
+
+/** ข้อ 3 เมทริกซ์ — ความเข้มสีของช่อง 0–1 เทียบค่ามากสุดของทั้งตาราง (|ค่า|) · ไม่มีค่า = null (ช่องเปล่า ห้ามระบายเป็น 0) */
+export function heatLevel(v, max) {
+  if (v == null || !Number.isFinite(Number(v)) || !(max > 0)) return null;
+  return Math.max(0, Math.min(1, Math.abs(Number(v)) / max));
+}
+
+/** ข้อ 5 การ์ดตัวเลข + เส้นแนวโน้ม — เทียบ "แท่งล่าสุดที่มีข้อมูล" กับแท่งก่อนหน้าที่มีข้อมูล (ในช่วงที่เลือกเท่านั้น
+ *  ไม่โหลดช่วงก่อนเพิ่ม) · ไม่ครบ 2 แท่ง = null */
+export function sparkAllowed(card = {}) {
+  const src = sourceOf(card.src);
+  return card.chart === 'kpi' && !!src && src.dims.includes('time');
+}
+export function sparkDelta(spark = []) {
+  const has = spark.filter(x => x.n > 0 && x.value != null);
+  if (has.length < 2) return null;
+  const a = has[has.length - 2], b = has[has.length - 1];
+  return { last: b, prev: a, diff: tidy(b.value - a.value), pct: a.value ? tidy(((b.value - a.value) / Math.abs(a.value)) * 100) : null };
+}
+
+/** ข้อ 6 สีรายชุด + ตำแหน่งคำอธิบาย — สีอยู่ในพาเลตของธีมเท่านั้น (ดัชนี 0-5 ของ `--dash-s1..6`) */
+export const SERIES_SLOTS = 6;
+export const LEGEND_POS = [{ key: 'bottom', label: 'ล่าง' }, { key: 'top', label: 'บน' }, { key: 'right', label: 'ขวา' }, { key: 'none', label: 'ซ่อน' }];
+export const legendPosOf = (card = {}) => (LEGEND_POS.some(p => p.key === card.legend) ? card.legend : 'bottom');
+/** ช่องสีของชุดที่ i (ตามลำดับในคำอธิบาย) · ไม่ตั้ง/ค่าเพี้ยน = null (ใช้ลำดับเดิม) */
+export function seriesSlotOf(card = {}, i) {
+  const v = Array.isArray(card.colors) ? card.colors[i] : null;
+  return Number.isInteger(v) && v >= 0 && v < SERIES_SLOTS ? v : null;
 }
