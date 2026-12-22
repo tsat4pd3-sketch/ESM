@@ -33,11 +33,12 @@ import useIsMobile from '../utils/useIsMobile';
 import { visibleInterval } from '../utils/usePolling';
 import { RATE, LIVE } from '../utils/refreshRates';
 import { coalesce, makeIdleGate } from '../utils/liveRefresh';
-import { positionAllCards, delayedCountOf, orderKeyOf, projectedFinishMs, planStatusOf, pushChainOf, dayDelaySummaryOf, planFramePct, stretchOverBreaks } from '../utils/heijunkaQueue';
+import { positionAllCards, delayedCountOf, orderKeyOf, projectedFinishMs, planStatusOf, pushChainOf, dayDelaySummaryOf, planFramePct, stretchOverBreaks, BAR_STATE_META, BAR_STATE_ORDER, barTipText } from '../utils/heijunkaQueue';
 import { matchPlanToActual } from '../utils/planLots';
 import PlanFrameBar from '../components/PlanFrameBar';
 import PlanFrameRow from '../components/PlanFrameRow';
 import PlanSlipFrame from '../components/PlanSlipFrame';
+import { isCurrentHalf, shiftRowNowStyle, ShiftHalfTag } from '../components/ShiftNowMark';
 import { buildBoardCards } from '../utils/boardCards';
 import PlanSlipBar from '../components/PlanSlipBar';   // 📋 แถบ "หลุดแผนไปแค่ไหน" (เวลา+ยอด · 2026-09-30)
 import DowntimeBand from '../components/DowntimeBand';   // ⛔ แถบเครื่องหยุดเต็มความสูงแถว (2026-11-04)
@@ -50,7 +51,7 @@ import { homeSuggestion, HOME_SUGGEST_DAYS } from '../utils/homeSuggest';
 import { uploadOpts } from '../utils/storageUpload';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import { tr } from '../utils/i18n';
-import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { tint, toneVar } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { notifyFourMTelegram } from '../utils/fourMEngine';   // 🔗 4M ส่วนงานที่ใช้ e-Workflow = ไม่ยิง Telegram
 import { getWorkDate, getCurrentShift } from '../utils/workDate';
 import BusyButton from '../components/BusyButton';
@@ -1792,7 +1793,7 @@ export default function Management() {
             /* 🖼️ กรอบคิวตามอุดมคติ — สูตรเดียวทั้งระบบ (`planFramePct`) **ห้ามคิดพิกัดเองในหน้า**
                เดิมก๊อปไว้ 2 หน้าแล้วสีเพี้ยนกัน (13/11) ⇒ ย้ายมาที่เดียว · ดู heijunkaQueue.js */
             const { planLeftPct, planWidthPct, planSlipped, planUnknown } = planFramePct(item, hs, pctPerMs);
-            return { o: item.o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs: item.endMs, isDelayed: item.isDelayed, isLateDone: item.isLateDone, startMs: item.startMs, occupiedEndMs: item.occupiedEndMs, planLeftPct, planWidthPct, planStartMs: item.planStartMs, plannedEndMs: item.plannedEndMs, planSlipped, planUnknown };
+            return { o: item.o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs: item.endMs, isDelayed: item.isDelayed, isLateDone: item.isLateDone, startMs: item.startMs, occupiedEndMs: item.occupiedEndMs, planLeftPct, planWidthPct, planStartMs: item.planStartMs, plannedEndMs: item.plannedEndMs, planSlipped, planUnknown, barState: item.barState, barTip: barTipText(item, fmtMs) };
           };
 
           // การ์ด = `buildBoardCards()` (utils/boardCards.js) ที่เดียว — ห้ามเขียน buildCards ในหน้าอีก (2026-10-19)
@@ -1976,12 +1977,8 @@ export default function Management() {
               {(!isMobile || showLegendMobile) && (
               <div style={{ padding: '6px 14px', borderBottom: '1px solid var(--border2)', display: 'flex', gap: 14, flexWrap: 'wrap', background: 'var(--bg)' }}>
                 {[
-                  { c: 'var(--blue)', icon: '▶', label: tr("กำลังผลิต") },
-                  { c: 'var(--green)', icon: '✓', label: tr("เสร็จแล้ว") },
-                  { c: 'var(--amber)', icon: '✓!', label: tr("เสร็จ (ช้ากว่ากำหนด)") },
-                  { c: 'var(--red)', icon: '!', label: tr("ล่าช้า") },
-                  { c: 'var(--amber)', icon: '↷', label: tr("ยกยอดข้ามกะ") },
-                  { c: '#6b7280', icon: '⏪', label: tr("ยิงย้อนหลัง") },
+                  /* 🎨 สีแท่ง = `BAR_STATE_META` ชุดเดียวกับ /dashboard (22/12) */
+                  ...BAR_STATE_ORDER.map(k => ({ c: toneVar(BAR_STATE_META[k].tone), icon: BAR_STATE_META[k].icon, label: BAR_STATE_META[k].label })),
                   { c: 'var(--red)', icon: '⛔', label: tr("Downtime (แถบบนแถว)") },
                 ].map(item => (
                   <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -1992,13 +1989,13 @@ export default function Management() {
                 {/* 🖼️ 24/11 · กรอบเส้นประไม่เคยมีคำอธิบายในแถบนี้ ⇒ คนอ่านว่าเป็น "แผนจากทีมวางแผน" */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
                   title={tr('กรอบเส้นประ = คิวตามอุดมคติที่ระบบไล่ให้จากใบที่เปิดไว้แล้ว — ไม่ใช่แผนของทีมวางแผน')}>
-                  <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', border: '2px dashed var(--text)', flexShrink: 0 }} />
-                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr('หลุดกรอบคิว')}</span>
+                  <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', border: '1.5px dashed var(--text)', opacity: 0.8, flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr('กรอบประขาว = อยู่ในแผน')}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-                  title={tr('ใบนี้อยู่ในกรอบคิวที่ระบบไล่ให้ — กรอบทับแท่งพอดี')}>
-                  <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', border: '1px dashed var(--muted)', opacity: 0.35, flexShrink: 0 }} />
-                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr('อยู่ในกรอบคิว')}</span>
+                  title={tr('ใบนี้หลุดกรอบคิว — แท่งที่ยื่นพ้นกรอบ = เวลาที่หลุด')}>
+                  <span style={{ width: 18, height: 18, borderRadius: 'var(--r-xs)', border: '2px dashed var(--red)', flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{tr('กรอบประแดง = หลุดแผน')}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
                   title={tr('ยังไม่รู้ cycle time ⇒ คำนวณกรอบคิวให้ไม่ได้ — ไม่ใช่ "อยู่ในกรอบ"')}>
@@ -2024,7 +2021,7 @@ export default function Management() {
               {(() => {
                 const STRIP_H = 32;
                 const renderStrip = (row, half) => (
-                  <div key={half.key} style={{ height: STRIP_H, position: 'relative', display: 'flex', borderTop: half.key === 'pm' ? '1px dashed var(--border)' : 'none' }}>
+                  <div key={half.key} style={{ height: STRIP_H, position: 'relative', display: 'flex', borderTop: half.key === 'pm' ? '1px dashed var(--border)' : 'none', ...shiftRowNowStyle(isCurrentHalf(half, nowMs)) }}>
                           {half.hours.map((h, i) => {
                             const slotMs = half.startMs + i * 3600000;
                             const isNow = nowMs >= slotMs && nowMs < slotMs + 3600000;
@@ -2073,10 +2070,13 @@ export default function Management() {
                               const room = (i + 1 < positioned.length ? positioned[i + 1].leftPct : 100) - positioned[i].leftPct;
                               positioned[i].widthPct = Math.max(0, Math.min(Math.max(positioned[i].widthPct, Math.min(minPct, room)), room));
                             }
-                            return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped, planUnknown }, oi) => {
+                            return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped, planUnknown, barState, barTip }, oi) => {
                             if (leftPct >= 100) return null;
-                            const sc = isLateDone ? '#f97316' : o.isDone ? '#22c55e' : isDelayed ? '#ef4444' : o.isCarry ? '#f59e0b' : o.is_backfill ? '#6b7280' : '#4d9fff';
-                            const icon = o.isDone ? (isLateDone ? '✓!' : '✓') : isDelayed ? '!' : o.isCarry ? '↷' : o.is_backfill ? '' : o.is_manual ? '' : '▶';
+                            /* 🎨 สีแท่ง = `barState` จากคิวกลาง ชุดเดียวกับ /dashboard (22/12) — **ห้ามตั้งสีเองในหน้า** */
+                            const barMeta = BAR_STATE_META[barState] || BAR_STATE_META.unknown;
+                            const sc = toneVar(barMeta.tone);
+                            const barAlert = barState === 'at_risk' || barState === 'done_late';
+                            const icon = barState === 'on_plan' && o.is_manual ? '' : barMeta.icon;
                             const doneQty = o.isDone ? (o.qty_ok ?? o.qty ?? 0) : (o.qty_actual ?? 0);
                             // fill ต่อเนื่องตามแกนเวลาทั้งใบ — ใบคร่อม 2 กะห้ามคิด % แยกต่อท่อน (ท่อนเช้าต้องเต็มก่อนค่อยไหลเข้าท่อนดึก)
                             const fillFrac  = (o.qty || 0) > 0 ? Math.min(doneQty / o.qty, 1) : (o.isDone ? 1 : 0);
@@ -2099,19 +2099,19 @@ export default function Management() {
                             return (
                               <Fragment key={o.prod_no || oi}>
                               <div
-                                title={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")}${o.is_backfill ? tr('ยิงย้อนหลัง') : isLateDone ? ` ✓${tr("เสร็จ (ช้ากว่ากำหนด")}${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}${tr("นาที")})` : isDelayed ? ` ⚠️${tr("ช้า")}${Math.round((nowMs - realEndMs) / 60000)}${tr("นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย")}` : o.isDone ? tr(' ✓เสร็จ') : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
+                                title={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")} · ${barTip}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
                                 style={{
                                   position: 'absolute', top: 3, bottom: 3, left: `${leftPct}%`, width: `${widthPct}%`, minWidth: 2,
-                                  background: `${tint(sc, 'dim')}`, border: `1.5px solid ${sc}${o.isDone && !isLateDone ? 'cc' : (isDelayed || isLateDone) ? 'dd' : '88'}`,
+                                  background: `${tint(sc, 'dim')}`, border: `1.5px solid ${(o.isDone || barAlert) ? sc : tint(sc, 'line')}`,
                                   borderRadius: 'var(--r-xs)', overflow: 'hidden', cursor: 'default', zIndex: 1,
-                                  boxShadow: (isDelayed || isLateDone) ? `0 0 6px ${tint(sc, 'line')}` : 'none',
+                                  boxShadow: barAlert ? `0 0 6px ${tint(sc, 'line')}` : 'none',
                                 }}>
                                 {/* ใบ manual: fill เข้มขึ้นตามสัดส่วนยอดสะสม (alpha 0.30→0.75) ครบเป้า = เขียว — ใบสแกนปกติจางแบบเดิม */}
                                 <div style={{
                                   position: 'absolute', top: 0, left: 0, bottom: 0, width: `${pctBlock}%`,
-                                  background: o.is_manual && !o.isDone
-                                    ? `${fillFrac >= 1 ? 'var(--green)' : sc}${Math.round((0.30 + 0.45 * Math.min(pctBlock, 100) / 100) * 255).toString(16).padStart(2, '0')}`
-                                    : `${tint(sc, 'dim')}`,
+                                  /* สีแท่งเป็น token แล้ว (22/12) ⇒ ต่อ alpha-hex ไม่ได้ — ความเข้มของ fill ใบ manual ผ่าน opacity (แบบเดียวกับ /dashboard) */
+                                  background: o.is_manual && !o.isDone ? (fillFrac >= 1 ? 'var(--green)' : sc) : `${tint(sc, 'dim')}`,
+                                  opacity: o.is_manual && !o.isDone ? (0.30 + 0.45 * Math.min(pctBlock, 100) / 100) : 1,
                                   transition: 'width 0.5s ease, background 0.5s ease',
                                 }} />
                                 {/* ใบแคบเกินกว่าจะพิมพ์ตัวหนังสือครบ = ไม่พิมพ์เลย (เหลือเศษอักษร "MANU…" กองทับกันอ่านไม่รู้เรื่อง)
@@ -2138,8 +2138,9 @@ export default function Management() {
                                   style={{
                                     position: 'absolute', top: 3, bottom: 3,
                                     left: `${tailLeftPct}%`, width: `${tailWidthPct}%`,
-                                    background: 'repeating-linear-gradient(45deg, var(--red)33 0px, var(--red)33 4px, var(--red)12 4px, var(--red)12 8px)',
-                                    border: '1.5px dashed var(--red)aa', borderLeft: 'none',
+                                    /* ส้ม = "ยังไม่ปิด แต่เลยกรอบ" (แดงสงวนให้ "ปิดแล้วแต่ช้า" · 22/12) */
+                                    background: 'repeating-linear-gradient(45deg, var(--amber-line) 0px, var(--amber-line) 4px, var(--amber-dim) 4px, var(--amber-dim) 8px)',
+                                    border: '1.5px dashed var(--amber)', borderLeft: 'none',
                                     borderRadius: '0 4px 4px 0', zIndex: 1, pointerEvents: 'none',
                                   }} />
                               )}
@@ -2151,8 +2152,8 @@ export default function Management() {
                           {nowMs >= half.startMs && nowMs < half.startMs + 12 * 3600000 && (
                             <div className="now-line" style={{ left: `${(nowMs - half.startMs) * pctPerMs}%` }} />
                           )}
-                          {/* ป้ายกะมุมซ้ายของแถบ — บอกว่าแถบนี้คือช่วงเช้าหรือดึก */}
-                          <span style={{ position: 'absolute', left: 3, bottom: 1, fontSize: 11, opacity: 0.55, zIndex: 2, pointerEvents: 'none' }}>{half.key === 'am' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>}</span>
+                          {/* ป้ายกะมุมซ้ายของแถบ + ▶ กะปัจจุบัน (ของกลาง ShiftNowMark · 22/12) */}
+                          <ShiftHalfTag half={half} active={isCurrentHalf(half, nowMs)} fontSize={11} />
                   </div>
                 );
                 return (

@@ -1,6 +1,6 @@
 import { wrongFileText, ImportButton } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { whichImport, rowsFromText } from '../utils/importRegistry';
-import { useState, useRef, useEffect, useMemo, useContext, useCallback } from 'react';
+import { useState, useRef, useEffect, useMemo, useContext, useCallback, Fragment } from 'react';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import { useObjectUrl } from '../utils/useObjectUrl';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -293,6 +293,8 @@ export default function ProductMaster() {
   const [readyFilter, setReadyFilter] = useState('');   // '' ทั้งหมด · 'req' ขาดของบังคับ · 'any' ขาดอะไรก็ได้ (รวมที่อนาคตบังคับ)
   const [expandedFamilies, setExpandedFamilies] = useState({});
   const [expandedNameGroups, setExpandedNameGroups] = useState({});
+  /* 🗂️ 22/12 รายการสินค้าเป็นตารางมาตรฐาน (UI §6.25) — กดแถว/Enter กางการ์ดรายละเอียดเดิมใต้แถว */
+  const [openProdRows, setOpenProdRows] = useState({});
   const [csvImporting, setCsvImporting] = useState(false);
   const csvInputRef = useRef(null);
   const [csvPreview, setCsvPreview] = useState(null);
@@ -983,17 +985,28 @@ export default function ProductMaster() {
       })()}
 
       {/* ── Name Groups → Family cards ── */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
+        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
+          <thead style={{ background: 'var(--bg2)' }}>
+            <tr>
+              <th style={{ width: 28 }} />
+              {['Part No.', tr('ชื่อพาร์ท'), 'MAT', tr('ลูกค้า'), tr('ไลน์'), 'CT', tr('ความครบ'), tr('ยอดผลิต'), 'Kanban'].map(h => (
+                <th key={h} style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
         {visibleGroups.length === 0 && (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 14, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
+          <tr><td colSpan={10} style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
             {tr("ไม่พบ product ที่ตรงเงื่อนไข")}
-          </div>
+          </td></tr>
         )}
         {visibleGroups.map(({ key: nameKey, name: partName, families: nameFamilies }) => {
           const isMulti   = nameFamilies.length > 1;
           const isExpGroupExpanded = expandedNameGroups[nameKey] !== false;
           const repItem   = (nameFamilies[0].members.find(m => m.is_active && !m.superseded_by) || nameFamilies[0].members[0]);
           const totalBomAll = isMulti ? nameFamilies.reduce((s, fam) => s + fam.members.reduce((ss, m) => ss + (bomCounts[m.id] || 0), 0), 0) : 0;
+          let detail;
 
           /* helper — renders one family's detail card */
           const FamilyCard = ({ family_id, members, indented }) => {
@@ -1142,8 +1155,8 @@ export default function ProductMaster() {
             const stds = kanbanStds.filter(s => s.product_id && familyProductIds.has(s.product_id));
             const isExpandedKanban = expandedFamilies[nameKey] !== false;
             const heroImage = repItem.image_url || allVariants.find(v => v.image_url)?.image_url;
-            return (
-              <div key={nameKey} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
+            detail = (
+              <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
                 {/* Compact group header */}
                 <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                   {heroImage && (
@@ -1247,10 +1260,58 @@ export default function ProductMaster() {
             );
           }
 
-          /* ── single customer — render full card directly ── */
-          const { family_id, members } = nameFamilies[0];
-          return <FamilyCard key={family_id} family_id={family_id} members={members} indented={false} />;
+          /* ── single customer — การ์ดเต็มเดิม ── */
+          if (!isMulti) {
+            const { family_id, members } = nameFamilies[0];
+            detail = <FamilyCard family_id={family_id} members={members} indented={false} />;
+          }
+
+          /* ── แถวสรุปในตาราง — กด/Enter กางการ์ดรายละเอียดเดิม ── */
+          const isOpen = !!openProdRows[nameKey];
+          const toggle = () => setOpenProdRows(p => ({ ...p, [nameKey]: !p[nameKey] }));
+          const groupIds = new Set(nameFamilies.flatMap(fam => fam.members.map(m => m.id)));
+          const stdCount = kanbanStds.filter(s => s.product_id && groupIds.has(s.product_id) && s.is_active).length;
+          const custs = [...new Set(nameFamilies.map(fam => (fam.members.find(m => m.is_active && !m.superseded_by) || fam.members[0]).customer).filter(Boolean))];
+          const qtyChip = isMulti ? null : familyQtyChip(familyTotals, nameFamilies[0].family_id, famTotalsFail);
+          const muted = { color: 'var(--muted)' };
+          return (
+            <Fragment key={nameKey}>
+              <tr tabIndex={0} aria-expanded={isOpen} onClick={toggle}
+                onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } }}>
+                <td style={{ ...muted, width: 28 }}>{isOpen ? '▼' : '▶'}</td>
+                <td style={{ fontFamily: 'monospace', whiteSpace: 'nowrap', color: 'var(--text2)' }}>
+                  {isMulti ? <span style={muted}>{nameFamilies.length} {tr('แบบ')}</span> : (repItem.p_no || <span style={muted}>—</span>)}
+                </td>
+                <td style={{ fontWeight: 700 }}>
+                  {partName}
+                  {!nameFamilies.some(f => f.members.some(m => m.is_active && !m.superseded_by)) && <span style={{ ...muted, fontSize: 11, marginLeft: 6 }}>{tr('ปิดใช้งาน')}</span>}
+                </td>
+                <td style={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                  {isMulti ? <span style={muted}>{nameFamilies.length} MAT</span>
+                    : <span style={{ color: 'var(--blue)', fontWeight: 700 }}>{repItem.mat_no || '—'}</span>}
+                </td>
+                <td>{custs.length ? custs.join(', ') : <span style={muted}>—</span>}</td>
+                <td style={{ color: 'var(--text2)' }}>{repItem.line_name || <span style={muted}>—</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{repItem.cycle_time_sec ? `${repItem.cycle_time_sec}s` : <span style={muted}>—</span>}</td>
+                <td onClick={e => e.stopPropagation()} style={{ minWidth: 290 }}>
+                  {isMulti ? <span style={{ ...muted, fontSize: 12 }}>{tr('แยกตาม MAT — กดดู')}</span>
+                    : <ReadyChips ready={readyOf(repItem)} onGo={goFixStep(repItem)} compact />}
+                </td>
+                <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+                  {qtyChip ? <span style={{ color: toneVar(qtyChip.tone) }}>{qtyChip.text}</span> : <span style={muted}>—</span>}
+                </td>
+                <td style={{ whiteSpace: 'nowrap' }}>{stdCount ? `${stdCount} ${tr('ใบ')}` : <span style={muted}>—</span>}</td>
+              </tr>
+              {isOpen && (
+                <tr className="rec-detail" style={{ cursor: 'default' }}>
+                  <td colSpan={10} style={{ padding: 10, background: 'var(--bg)' }}>{detail}</td>
+                </tr>
+              )}
+            </Fragment>
+          );
         })}
+          </tbody>
+        </table>
       </div>
 
       {/* ════ Add / Edit / EC modal ════ */}
