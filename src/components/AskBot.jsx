@@ -131,6 +131,7 @@ export default function AskBot() {
               {m.ai && aiOpen[i] && <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{m.ai}</div>}
               <div style={{ whiteSpace: 'pre-line' }}>{m.text}</div>
               {m.chart && <AskBotChart chart={m.chart} />}
+              {m.textAfter && <div style={{ whiteSpace: 'pre-line', marginTop: 8 }}>{m.textAfter}</div>}
               {!!m.notes?.length && <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'pre-line' }}>{m.notes.join('\n')}</div>}
               {m.choices && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                 {m.choices.map(c => (

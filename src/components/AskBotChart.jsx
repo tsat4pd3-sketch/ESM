@@ -5,6 +5,7 @@
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LabelList } from 'recharts'
 import { tooltipProps, axisTick, fmtAxis, CHART_MARGIN, alignedYWidth } from '../utils/chartAxis'
 import { tr } from '../utils/i18n'
+import { chartAnim } from '../utils/motion'
 
 const COLORS = ['var(--accent)', 'var(--amber)']
 const fmtN = (v) => (v ? Math.round(v).toLocaleString('en-US') : '')
@@ -31,7 +32,7 @@ export default function AskBotChart({ chart }) {
                   <XAxis dataKey="label" tickFormatter={xTick} tick={last ? axisTick() : false} height={last ? 22 : 4} interval={0} tickLine={false} />
                   <YAxis width={yw} tick={axisTick()} tickFormatter={fmtAxis} allowDecimals={false} />
                   <Tooltip {...tooltipProps()} formatter={(v) => [`${Math.round(v).toLocaleString('en-US')} ${tr(s.unit)}`, tr(s.label)]} />
-                  <Bar dataKey={s.key} fill={COLORS[i % COLORS.length]} isAnimationActive={false}>
+                  <Bar {...chartAnim()} dataKey={s.key} fill={COLORS[i % COLORS.length]}>
                     <LabelList dataKey={s.key} position="top" formatter={fmtN} style={{ fontSize: 11, fill: 'var(--text)' }} />
                   </Bar>
                 </BarChart>

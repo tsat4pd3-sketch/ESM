@@ -749,8 +749,12 @@ async function toolDtSearch({ keyword, period, all, vis, chart = null }) {
     openN ? `ยังไม่ปิด ${openN} รายการ — นับในจำนวนครั้ง แต่ยังไม่มีนาที` : null].filter(Boolean) : [];
   return { source, link: '/oee-analytics',
     chart: bars ? { kind: 'month_bars', bars, series: [{ key: 'count', label: 'จำนวนครั้ง', unit: 'ครั้ง' }, { key: 'min', label: 'นาทีที่หยุด', unit: 'นาที' }] } : undefined,
-    text: `เจอ ${rows.length} ครั้ง · รวม ${fmtInt(min)} นาที\nเครื่องที่เจอบ่อย: ${topM.map(([m, n]) => `${m} (${n})`).join(' · ')}\nล่าสุด:\n`
-      + recent.map(d => `· ${d.s?.work_date || ''} ${d.s?.line_name || ''} ${d.machine_no || ''} — ${String(d.description || '').slice(0, 50)}${d.duration_min != null ? ` (${fmtInt(d.duration_min)} น.)` : ' (ยังไม่ปิด)'}`).join('\n'),
+    /* 21/12 user: กราฟขึ้นก่อนรายการล่าสุด ⇒ ขอกราฟ = แยกรายการล่าสุดไป `textAfter` (จอวาด text → กราฟ → textAfter) */
+    ...(() => {
+      const head = `เจอ ${rows.length} ครั้ง · รวม ${fmtInt(min)} นาที\nเครื่องที่เจอบ่อย: ${topM.map(([m, n]) => `${m} (${n})`).join(' · ')}`;
+      const list = 'ล่าสุด:\n' + recent.map(d => `· ${d.s?.work_date || ''} ${d.s?.line_name || ''} ${d.machine_no || ''} — ${String(d.description || '').slice(0, 50)}${d.duration_min != null ? ` (${fmtInt(d.duration_min)} น.)` : ' (ยังไม่ปิด)'}`).join('\n');
+      return bars ? { text: head, textAfter: list } : { text: `${head}\n${list}` };
+    })(),
     notes: [...chartNotes, open.rows.length ? `รวมกะที่ยังไม่ปิด ${open.rows.length} กะ` : null].filter(Boolean) };
 }
 
