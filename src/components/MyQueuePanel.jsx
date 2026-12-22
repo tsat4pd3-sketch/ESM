@@ -31,7 +31,7 @@ import { isAmTeam } from '../utils/pmTeams';
 import { amApproveAllowed } from '../utils/amApproval';
 import { positionRank } from '../utils/positions';
 import { can as canPerm, isActionSeeded, grantedToRole, isSharedAccount } from '../utils/permissions';
-import { teamKeyOf } from '../utils/mtnTeams';
+import { teamKeyOf, moTeamsOnly } from '../utils/mtnTeams';
 import { pendingYellow } from '../utils/qualityBin';
 import {
   TIER, TIER_TITLE, EMPTY_TEXT, OLD_DAYS, buildQueue, badgeCount, capped,
@@ -372,7 +372,8 @@ export function useMyQueue(open = false) {
     shared.promise = (async () => {
       try {
         const secs = secKey ? secKey.split('|') : [];
-        const teams = teamKey ? teamKey.split('|') : [];
+        /* ทีม PM อย่างเดียว (PD TECH · ไม่รับ MO · 22/12) ไม่นับในคิวใบซ่อม — ไม่งั้นช่างผลิตที่ติ๊กไว้ถูกมองเป็นฝั่งช่าง */
+        const teams = moTeamsOnly(teamKey ? teamKey.split('|') : []);
         const myTeamKeys = new Set(teams.map(teamKeyOf));
         return await loadMyQueue({
           uid: actor.uid, name: actor.name || fullName || null,

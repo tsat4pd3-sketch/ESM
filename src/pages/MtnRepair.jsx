@@ -48,7 +48,7 @@ import useTpmGrade from '../utils/useTpmGrade';
 import { closeGate, whyList, preventLabel } from '../utils/tpm';
 import { failureRequired, failureGate, failureLabel } from '../utils/failureModes';
 import { useFailureModes } from '../lib/failureModesData';
-import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf } from '../utils/mtnTeams';
+import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf, isMoTeam, moTeamsOnly } from '../utils/mtnTeams';
 import { VENDOR_STATUS, canSendVendor, canReceiveVendor, techRepairMin, grossRepairMin, mttrHoldMin, vendorHoldLabel } from '../utils/mtnVendor';
 import { isAmTeam, loadPmTeams, pmTeamsSync, DEFAULT_TEAMS } from '../utils/pmTeams';
 import { loadDocForms, docFormSync, siteCompanyName } from '../utils/docForms';
@@ -525,7 +525,7 @@ export default function MtnRepair() {
   const [itemTypes, setItemTypes] = useState([]);
   const [laborRates, setLaborRates] = useState([]); // ราคามาตรฐานค่าแรงซ่อม (master)
   const [improvements, setImprovements] = useState([]); // โปรเจคปรับปรุงที่กำลังทำ (cross-ref D)
-  const [mtnDepts, setMtnDepts] = useState(() => pmTeamsSync().map(t => t.key)); // ทีมช่าง data-driven (mtn_teams) — เก็บ key ไม่ใช่ชื่อ
+  const [mtnDepts, setMtnDepts] = useState(() => pmTeamsSync().map(t => t.key).filter(isMoTeam)); // ทีมช่าง data-driven (mtn_teams) — เก็บ key ไม่ใช่ชื่อ · ตัดทีม PM อย่างเดียว (PD TECH ไม่รับ MO · 22/12)
   const [mtnTeamRows, setMtnTeamRows] = useState(() => pmTeamsSync()); // แถวทีมเต็ม (key/label/icon) — ใช้ตั้ง 'ทีมของ master แต่ละแถว'
   const [supplyByMachineNo, setSupplyByMachineNo] = useState({}); // machine_no → [line_name] (utility/facility จ่ายไลน์ไหน → ผลกระทบเวลาซ่อม/ตัดไฟ)
   const [loading, setLoading] = useState(true);
@@ -851,7 +851,7 @@ const HANDOFF_CAP = 2000;
   }, [loadOrders, loadHandoffs, fetchFullOrder]);
 
   useEffect(() => {
-    loadPmTeams().then(ts => { setMtnDepts(ts.map(t => t.key)); setMtnTeamRows(ts); }); // ทีมช่างจากตาราง mtn_teams (fallback DEFAULT_TEAMS)
+    loadPmTeams().then(ts => { setMtnDepts(ts.map(t => t.key).filter(isMoTeam)); setMtnTeamRows(ts); }); // ทีมช่างจากตาราง mtn_teams (fallback DEFAULT_TEAMS)
     (async () => { setLoading(true); await loadMasters(); await Promise.all([loadOrders(), loadHandoffs()]); setLoading(false); })();
     /* 🔴 2026-09-15 — เดิมผูก loadOrders เข้า handler ตรงๆ **ไม่มีเพดานเลย**
        loadOrders = `select('*').limit(1000)` ทั้งตาราง ⇒ ทุกครั้งที่ช่างคนไหนก็ตามขยับใบ
@@ -945,7 +945,7 @@ const HANDOFF_CAP = 2000;
         (ไม่รู้ฝั่ง/ตำแหน่ง = ไม่นับ โดยตั้งใจ) ⇒ ตัวกรองจะว่างเปล่าโดยไม่มีอะไรบอก */
   const signMe = useMemo(() => ({
     ...ackMe,
-    actorSide: actorSideOf({ mtnTeams: userMtnTeams, role, sections: scopeSecs, isAm: isAmTeam }),
+    actorSide: actorSideOf({ mtnTeams: moTeamsOnly(userMtnTeams), role, sections: scopeSecs, isAm: isAmTeam }),   // ทีม PM อย่างเดียว (PD TECH) ไม่นับเป็นฝั่งช่าง · 22/12
     posRank: positionRank(myPosition),
   }), [ackMe, userMtnTeams, role, scopeSecs, myPosition]);
   /* ชั้น "คิว" — ดูลิสต์ตัวกรองด้านบนว่าทำไมต้องเขียนเป็นลิสต์ */
@@ -2780,7 +2780,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
      🔴 ตัดสินจากข้อมูลที่บันทึกไว้จริงเท่านั้น (mtn_teams / role / sections / position)
         ไม่รู้ = ไม่บล็อก แต่จอต้องเขียนบอก (stepAssumptions) — ห้ามเดาแทนคน */
   const { mtnTeams: myTeams, sections: mySections, position: myPosition } = useContext(UserContext);   // allUnits มาจาก prop แล้ว
-  const actorSide = actorSideOf({ mtnTeams: myTeams, role, sections: mySections, isAm: isAmTeam });
+  const actorSide = actorSideOf({ mtnTeams: moTeamsOnly(myTeams), role, sections: mySections, isAm: isAmTeam });   // ทีม PM อย่างเดียว (PD TECH) ไม่นับเป็นฝั่งช่าง · 22/12
   /* 🪪 23/11 (คำสั่ง user) — ทุกข้อความ "เซ็นช่องนี้ไม่ได้" ต้องบอกชื่อบัญชีที่กำลังใช้อยู่
      เคสจริงวันนั้น: ผจก.กดไม่ได้ ไล่ตรวจสิทธิ์/ตำแหน่ง/ขอบเขตกันทั้งวัน สุดท้าย **เข้าผิดบัญชี**
      🔴 ไม่รู้ชื่อ = ไม่ขึ้นบรรทัดนี้ (ห้ามขึ้น "บัญชี —") */
@@ -3952,7 +3952,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         ไม่รู้ = ไม่บล็อก แต่จอต้องเขียนบอก (stepAssumptions) — ห้ามเดาแทนคน */
   const { mtnTeams: myTeams, sections: mySections, position: myPosition, allUnits } = useContext(UserContext);
   const isMobile = useIsMobile();   // 📱 ปุ่มบันทึกเกาะล่างของฟอร์มขั้น (15/10)
-  const actorSide = actorSideOf({ mtnTeams: myTeams, role, sections: mySections, isAm: isAmTeam });
+  const actorSide = actorSideOf({ mtnTeams: moTeamsOnly(myTeams), role, sections: mySections, isAm: isAmTeam });   // ทีม PM อย่างเดียว (PD TECH) ไม่นับเป็นฝั่งช่าง · 22/12
   const posRank = positionRank(myPosition);
 
   // ประเภทงานซ่อม = มุมมองทีม → กรองตามทีมของใบ (แถวไม่ตั้งทีม = 🌐 ใช้ร่วม ติดมาเสมอ)

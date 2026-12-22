@@ -66,12 +66,19 @@ create table audit_log (id serial primary key, note text); insert into audit_log
 create table four_m_logs (id serial primary key, by_id uuid references profiles(id)); insert into four_m_logs (by_id) values ('${U}');
 create function f_audit() returns trigger language plpgsql as $f$ begin insert into audit_log (note) values ('t'); return coalesce(new, old); end $f$;
 create trigger t1 after update or delete on role_permissions for each row execute function f_audit();
-create trigger t2 after update or delete on profiles for each row execute function f_audit();`);
+create trigger t2 after update or delete on profiles for each row execute function f_audit();
+-- ตารางที่ยกมาจากฐาน DR ตอนรวม (22/12) — อยู่ฐานเดียวกันแล้ว
+create table energy_utilities (k text primary key); insert into energy_utilities values ('elec');
+create table energy_emission_factors (id int, utility_key text not null references energy_utilities(k)); insert into energy_emission_factors values (1,'elec');
+create table uom_units (u text); insert into uom_units values ('PCS');
+create table machines (id serial primary key); insert into machines default values;
+create table downtime_logs (id serial, m int references machines(id)); insert into downtime_logs (m) values (1);
+create table dt_alert_config (id int, scope_node_id uuid); insert into dt_alert_config values (1,'${P4}'),(1,null);`);
 
   ok((await run(db, 'postgres', IN, 'apply'))?.includes('Supabase'), 'ฐานชื่อ postgres (Supabase) = หยุด แม้คำยืนยันถูก');
   ok((await run(db, 'postgres', NEW, 'apply'))?.includes('Supabase'), 'ฐาน postgres + คำยืนยันทาง ก = หยุด');
   ok((await run(db, 'thai_summit_esm', IN, 'apply'))?.includes('Job 8'), 'ฐาน INET ที่ยังไม่ลงชุดกรุ๊ป = หยุด');
-  await db.exec(grpBase('thai_summit_esm', ['cost_centers', 'org_divisions', 'role_permissions', 'org_nodes', 'org_assignments'], ['qa_fme_config']));
+  await db.exec(grpBase('thai_summit_esm', ['cost_centers', 'org_divisions', 'role_permissions', 'org_nodes', 'org_assignments', 'uom_units', 'energy_emission_factors'], ['qa_fme_config', 'dt_alert_config']));
   await db.exec(`create table grp.super_users (profile_id uuid primary key references profiles(id), note text);
 create table grp.site_admins (id serial primary key, site_node_id uuid not null references org_nodes(id), profile_id uuid not null references profiles(id)); insert into grp.site_admins (site_node_id, profile_id) values ('${P5}','${U}');
 create table grp.profile_home (profile_id uuid primary key, plant_node_id uuid not null, note text, created_at timestamptz default now());
@@ -91,7 +98,7 @@ create table grp.settings (key text); insert into grp.settings values ('profile_
   for (const round of [1, 2]) {
     e = await run(db, 'thai_summit_esm', IN, 'apply');
     ok(e === null, `ล้างจริงรอบ ${round} ผ่าน ${e ?? ''}`);
-    const zero = ['four_m_logs', 'employees', 'production_lines', 'org_assignments', 'audit_log', 'auth.sessions', 'storage.objects', 'grp.site_admins', 'archive.old_rows'];
+    const zero = ['four_m_logs', 'employees', 'production_lines', 'org_assignments', 'audit_log', 'auth.sessions', 'storage.objects', 'grp.site_admins', 'archive.old_rows', 'machines', 'downtime_logs'];
     const left = [];
     for (const t of zero) if (await n(db, t)) left.push(t);
     ok(left.length === 0, `ข้อมูลโรงงาน/ประวัติ/audit ว่างหมด ${left}`);
@@ -105,6 +112,8 @@ create table grp.settings (key text); insert into grp.settings values ('profile_
     ok(await n(db, 'cost_centers') === 2 && await n(db, 'org_divisions') === 1 && await n(db, 'notification_settings') === 1 && await n(db, 'permission_catalog') === 1, 'ทะเบียนกลาง + กุญแจ push อยู่ครบ');
     ok(await n(db, 'qa_fme_config') === 1 && await n(db, 'qa_fme_config', 'scope_node_id is null and updated_by is null') === 1, 'ค่าตั้ง: เหลือค่ากรุ๊ป');
     ok(await n(db, 'role_permissions', 'updated_by is null') === 1 && await n(db, 'wf_defs', 'created_by is null') === 1, 'ตารางที่เก็บไม่ชี้คนที่ถูกลบ');
+    ok(await n(db, 'uom_units') === 1 && await n(db, 'energy_emission_factors') === 1 && await n(db, 'energy_utilities') === 1
+      && await n(db, 'dt_alert_config') === 1 && await n(db, 'dt_alert_config', 'scope_node_id is null') === 1, 'ตารางที่มาจาก DR: ทะเบียนกลาง + ค่ากรุ๊ปอยู่ครบ (ล้างในฐานรวมครั้งเดียว)');
     ok(await n(db, 'archive.grp_backup') === 1 && await n(db, 'grp.settings') === 1 && await n(db, 'auth.schema_migrations') === 1 && await n(db, 'storage.buckets') === 1, 'ของระบบอยู่ครบ');
   }
   await db.exec(`insert into four_m_logs (by_id) values ('${S}'); update role_permissions set role = 'x'`);
@@ -112,23 +121,14 @@ create table grp.settings (key text); insert into grp.settings values ('profile_
 }
 
 async function dr() {
+  // 22/12: ฐาน DR รวมเข้า thai_summit_esm แล้ว · thai_summit_2 = สำเนาเก่าเก็บไว้เป็นทางถอย ⇒ ห้ามล้าง (แม้คำยืนยันถูก)
   const db = new PGlite();
   await db.exec(`create schema auth; create schema storage; create table storage.objects (id int);
-create table energy_utilities (k text primary key); insert into energy_utilities values ('elec');
-create table energy_emission_factors (id int, utility_key text not null references energy_utilities(k)); insert into energy_emission_factors values (1,'elec');
-create table uom_units (u text); insert into uom_units values ('PCS');
-create table machines (id serial primary key); insert into machines default values;
-create table downtime_logs (id serial, m int references machines(id)); insert into downtime_logs (m) values (1);
-create table dt_alert_config (id int, scope_node_id uuid); insert into dt_alert_config values (1,'${P4}'),(1,null);`);
-  await db.exec(grpBase('thai_summit_2', ['uom_units', 'energy_emission_factors'], ['dt_alert_config']));
-  let e = await run(db, 'thai_summit_2', IN, 'check');
-  ok(e === null && await n(db, 'machines') === 1, `DR: ซ้อมผ่าน ข้อมูลอยู่ครบ ${e ?? ''}`);
-  e = await run(db, 'thai_summit_2', IN, 'apply');
-  ok(e === null, `DR (มี grp แต่ไม่มีผัง/โปรไฟล์): ล้างผ่าน ${e ?? ''}`);
-  ok(await n(db, 'machines') + await n(db, 'downtime_logs') === 0, 'DR: เครื่องจักร/downtime ว่าง');
-  ok(await n(db, 'uom_units') === 1 && await n(db, 'energy_emission_factors') === 1 && await n(db, 'energy_utilities') === 1 && await n(db, 'dt_alert_config') === 1, 'DR: ทะเบียนกลาง + ค่ากรุ๊ปอยู่ครบ');
+create table machines (id serial primary key); insert into machines default values;`);
+  await db.exec(grpBase('thai_summit_2', ['machines'], ['machines']));
+  for (const c of [IN, NEW]) ok((await run(db, 'thai_summit_2', c, 'apply'))?.includes('ทางถอย'), `ฐานเก่า thai_summit_2 = หยุด (คำยืนยัน ${c})`);
+  ok(await n(db, 'machines') === 1, 'ฐานเก่า: ข้อมูลอยู่ครบ');
 }
-
 async function plain() {
   const db = new PGlite();
   await db.exec(`create schema auth; create schema storage; create table storage.objects (id int);

@@ -11,8 +11,8 @@
 -- ทะเบียนเว็บ: src/utils/grpPlantUnique.js (ด่าน grpPlantUnique.test.mjs เทียบ VALUES ของ 10c + ไฟล์นี้)
 do $$
 begin
-  if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
-    raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
+  if current_database() <> 'thai_summit_esm' then
+    raise exception 'ไฟล์นี้สำหรับฐานรวม INET (thai_summit_esm) เท่านั้น — ฐาน DR รวมเข้ามาแล้ว 22/12 · ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
   if to_regclass('grp.plant_unique') is null or to_regprocedure('grp.conflict_targets()') is null then
     raise exception 'ต้องรัน 20261210c ก่อน';
@@ -37,32 +37,32 @@ with v (db_name, table_name, index_name) as (values
   ('thai_summit_esm', 'shift_schedule_alerts', 'shift_schedule_alerts_pkey'),
   ('thai_summit_esm', 'station_output_rollup', 'station_output_rollup_pkey'),
   ('thai_summit_esm', 'wf_engine_rollout', 'wf_engine_rollout_pkey'),
-  ('thai_summit_2', 'bom_phantom_mats', 'bom_phantom_mats_pkey'),
-  ('thai_summit_2', 'capacity_shift_patterns', 'capacity_shift_patterns_pkey'),
-  ('thai_summit_2', 'child_demand_accumulator', 'child_demand_accumulator_pkey'),
-  ('thai_summit_2', 'container_categories', 'container_categories_pkey'),
-  ('thai_summit_2', 'customers', 'customers_pkey'),
-  ('thai_summit_2', 'die_press_lines', 'die_press_lines_pkey'),
-  ('thai_summit_2', 'die_set_kinds', 'die_set_kinds_pkey'),
-  ('thai_summit_2', 'energy_daily', 'energy_daily_pkey'),
-  ('thai_summit_2', 'energy_demand_15m', 'energy_demand_15m_pkey'),
-  ('thai_summit_2', 'energy_live', 'energy_live_pkey'),
-  ('thai_summit_2', 'energy_panel_settings', 'energy_panel_settings_pkey'),
-  ('thai_summit_2', 'energy_readings', 'energy_readings_pkey'),
-  ('thai_summit_2', 'energy_topic_unmapped', 'energy_topic_unmapped_pkey'),
-  ('thai_summit_2', 'internal_delivery_sla', 'internal_delivery_sla_pkey'),
-  ('thai_summit_2', 'kanban_calc_params', 'kanban_calc_params_pkey'),
-  ('thai_summit_2', 'mtn_mo_counter', 'mtn_mo_counter_pkey'),
-  ('thai_summit_2', 'mtn_mo_seq', 'mtn_mo_seq_pkey'),
-  ('thai_summit_2', 'mtn_pr_seq', 'mtn_pr_seq_pkey'),
-  ('thai_summit_2', 'mtn_spare_categories', 'mtn_spare_categories_pkey'),
-  ('thai_summit_2', 'repair_wi_registry', 'repair_wi_registry_pkey'),
-  ('thai_summit_2', 'scrap_defect_types', 'scrap_defect_types_pkey'),
-  ('thai_summit_2', 'ship_to_plants', 'ship_to_plants_pkey'),
-  ('thai_summit_2', 'storage_locations', 'storage_locations_pkey'),
-  ('thai_summit_2', 'suppliers', 'suppliers_pkey'),
-  ('thai_summit_2', 'transport_vehicles', 'transport_vehicles_pkey'),
-  ('thai_summit_2', 'trial_reasons', 'trial_reasons_pkey')
+  ('thai_summit_esm', 'bom_phantom_mats', 'bom_phantom_mats_pkey'),
+  ('thai_summit_esm', 'capacity_shift_patterns', 'capacity_shift_patterns_pkey'),
+  ('thai_summit_esm', 'child_demand_accumulator', 'child_demand_accumulator_pkey'),
+  ('thai_summit_esm', 'container_categories', 'container_categories_pkey'),
+  ('thai_summit_esm', 'customers', 'customers_pkey'),
+  ('thai_summit_esm', 'die_press_lines', 'die_press_lines_pkey'),
+  ('thai_summit_esm', 'die_set_kinds', 'die_set_kinds_pkey'),
+  ('thai_summit_esm', 'energy_daily', 'energy_daily_pkey'),
+  ('thai_summit_esm', 'energy_demand_15m', 'energy_demand_15m_pkey'),
+  ('thai_summit_esm', 'energy_live', 'energy_live_pkey'),
+  ('thai_summit_esm', 'energy_panel_settings', 'energy_panel_settings_pkey'),
+  ('thai_summit_esm', 'energy_readings', 'energy_readings_pkey'),
+  ('thai_summit_esm', 'energy_topic_unmapped', 'energy_topic_unmapped_pkey'),
+  ('thai_summit_esm', 'internal_delivery_sla', 'internal_delivery_sla_pkey'),
+  ('thai_summit_esm', 'kanban_calc_params', 'kanban_calc_params_pkey'),
+  ('thai_summit_esm', 'mtn_mo_counter', 'mtn_mo_counter_pkey'),
+  ('thai_summit_esm', 'mtn_mo_seq', 'mtn_mo_seq_pkey'),
+  ('thai_summit_esm', 'mtn_pr_seq', 'mtn_pr_seq_pkey'),
+  ('thai_summit_esm', 'mtn_spare_categories', 'mtn_spare_categories_pkey'),
+  ('thai_summit_esm', 'repair_wi_registry', 'repair_wi_registry_pkey'),
+  ('thai_summit_esm', 'scrap_defect_types', 'scrap_defect_types_pkey'),
+  ('thai_summit_esm', 'ship_to_plants', 'ship_to_plants_pkey'),
+  ('thai_summit_esm', 'storage_locations', 'storage_locations_pkey'),
+  ('thai_summit_esm', 'suppliers', 'suppliers_pkey'),
+  ('thai_summit_esm', 'transport_vehicles', 'transport_vehicles_pkey'),
+  ('thai_summit_esm', 'trial_reasons', 'trial_reasons_pkey')
 ), a as (
   insert into grp.plant_pkey (db_name, index_name) select db_name, index_name from v on conflict do nothing
 )

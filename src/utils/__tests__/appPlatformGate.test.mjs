@@ -85,3 +85,17 @@ test('platform: SQL ของกรุ๊ปทุกไฟล์ต้องม
     assert.match(s, /current_database\(\)[\s\S]{0,120}thai_summit_(esm|2)/, `${f}: ต้องตรวจ current_database() เป็นฐาน INET ก่อนทำอะไร`);
   }
 });
+
+test('platform: 22/12 ฐาน DR รวมเข้า thai_summit_esm แล้ว — ไฟล์กรุ๊ปห้ามรับ/ลงทะเบียนฐาน thai_summit_2 อีก', () => {
+  // thai_summit_2 = สำเนาเก่าเก็บเป็นทางถอย · รันไฟล์กรุ๊ปที่นั่น = ของครึ่งๆ สองที่ · ทะเบียนที่ db_name = thai_summit_2 = ลูปในฐานรวมข้ามตาราง DR เงียบ
+  // 📄 docs/modules/group-platform.md §ฐานเดียว · ยกเว้นไฟล์ขั้น A เดิม (20261207_*) ที่เลิกใช้แล้ว
+  const dir = join(root, 'inet', 'migrations', 'group');
+  if (!existsSync(dir)) return;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql') && !x.startsWith('20261207_'))) {
+    const s = readFileSync(join(dir, f), 'utf8');
+    assert.ok(!/in\s*\(\s*'thai_summit_esm'\s*,\s*'thai_summit_2'\s*\)/.test(s), `${f}: ด่านยังรับฐาน thai_summit_2 — ต้องรับเฉพาะ thai_summit_esm`);
+    assert.ok(!/\(\s*'thai_summit_2'\s*,/.test(s), `${f}: แถวทะเบียนยังใช้ db_name = thai_summit_2 — ตาราง DR อยู่ฐานรวมแล้ว ใช้ thai_summit_esm`);
+  }
+  const blank = readFileSync(join(root, 'inet', 'stack', 'plainpg', '10_blank_plant.sql'), 'utf8');
+  assert.match(blank, /if db = 'thai_summit_2' then\s*raise exception/, '10_blank_plant.sql ต้องปฏิเสธฐานเก่า thai_summit_2 (ทางถอยของการรวม)');
+});

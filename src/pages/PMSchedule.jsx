@@ -1,7 +1,7 @@
 import { useState, useEffect, useContext, useMemo, useRef } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useMergeParams } from '../utils/useTabParam'
-import { canWriteTeam, teamBlockText, teamsForUser } from '../utils/mtnTeams'
+import { canWriteTeam, teamBlockText, pmTeamsForUser } from '../utils/mtnTeams'
 import { supabaseDR } from '../supabaseClient'
 import { DEPT_LABEL, dueStatusDefer, deferActive, STATUS_META, computeNextDue, daysUntilDue, cycleLabel, cycleDaysOf, CYCLE_PRESETS, freqForCycle, ymdBangkok } from '../lib/pmSchedule'
 import { setChecklistFrequency } from '../lib/pmChecklists'
@@ -157,7 +157,7 @@ export default function PMSchedule() {
   const { role, fullName, uid, mtnTeams: userMtnTeams, sections: scopeSecs, allUnits } = useContext(UserContext)
   /* 🔐 ชั้นที่ 3 ฝั่งช่าง — หน้านี้เขียน `pm_plans` (ตารางเดียวกับ PMCheckData/PMSetup ที่ปิดไปแล้ว)
      ด้วย `?dept=` ตรงๆ ⇒ เป็น "ประตูที่สาม" ของการเลื่อนรอบ PM ข้ามทีม (QC audit 15/10) */
-  const myTeams = useMemo(() => teamsForUser(userMtnTeams, scopeSecs), [userMtnTeams, scopeSecs])
+  const myTeams = useMemo(() => pmTeamsForUser(userMtnTeams, scopeSecs), [userMtnTeams, scopeSecs])   // + ทีม PM อย่างเดียว (PD TECH · 22/12)
   const deptWrite = useMemo(() => canWriteTeam(myTeams, department, { allUnits, role }),
     [myTeams, department, allUnits, role])
   const deptGuard = (what) => {

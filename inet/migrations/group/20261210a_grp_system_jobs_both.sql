@@ -12,8 +12,8 @@
 -- ทุกตัวที่แก้เนื้อฟังก์ชัน เก็บ definition เดิมไว้ใน grp.fn_backup ก่อน (ย้อนได้ 100%)
 do $$
 begin
-  if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
-    raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
+  if current_database() <> 'thai_summit_esm' then
+    raise exception 'ไฟล์นี้สำหรับฐานรวม INET (thai_summit_esm) เท่านั้น — ฐาน DR รวมเข้ามาแล้ว 22/12 · ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
   if to_regclass('grp.definer_owners') is null or not exists (select 1 from pg_roles where rolname = 'grp_definer') then
     raise exception 'ต้องรัน 20261209a ก่อน';

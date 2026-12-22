@@ -37,7 +37,7 @@ import {
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
   dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary, claimsForPart, claimLotMatch,
-  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL, dtMonthly, oeeTrendLink,
+  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL, dtMonthly, oeeTrendLink, qtyMonthly, groupByMonth,
 } from '../utils/askBot';
 import { ALL_FROM, bucketLabel } from '../utils/timeRange';
 
@@ -129,9 +129,18 @@ async function toolOee({ lineName, period, all, vis, chart = null }) {
 }
 
 /* ── เครื่องมือ 2: downtime สูงสุด ─────────────────────────────────────── */
-async function toolDowntime({ lineName, period, all, vis }) {
+async function toolDowntime({ lineName, period, all, vis, chart = null }) {
   const names = lineName ? selfAndDescendants(all, lineName).filter(n => !vis.names || vis.names.has(n))
     : (vis.names ? [...vis.names] : null);
+  /* 🔗 ขอกราฟ (22/12 · คำสั่ง user "ทำแบบลิงก์ให้ downtime สูงสุดด้วย") — พาเรโต downtime นอกแผนมีอยู่แล้วที่แท็บแนวโน้ม
+     /oee-analytics ⇒ ไม่โหลดข้อมูล ไม่วาดซ้ำ ส่งลิงก์ที่ตั้งไลน์/ช่วงไว้ (กดแท่งในพาเรโต = แท็บ "แนวโน้ม" รายเดือนของเรื่องนั้น) */
+  if (chart === 'month') {
+    const kids = lineName && names.length > 1;
+    return { source: `downtime นอกแผน ${lineName ? `ไลน์ ${lineName}${kids ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : ''}` : whoText(null, vis)} · ${period.label.replace(/ · กะ.*$/, '')}`,
+      text: 'กราฟ downtime สูงสุด (พาเรโตนอกแผนรายประเภท) มีอยู่แล้วที่แท็บ "แนวโน้ม" — กดปุ่มด้านล่าง (ตั้งไลน์ · ช่วงเวลาไว้ให้แล้ว)\nกดแท่งในพาเรโต → แท็บ "แนวโน้ม" ดูรายเดือนของเรื่องนั้น',
+      link: oeeTrendLink({ lineName, hasKids: kids, period }), linkLabel: 'ดูพาเรโต downtime',
+      notes: [period.shift ? 'แท็บแนวโน้มไม่ได้ตั้งกะจากลิงก์ — เลือกกะในหน้านั้นเอง' : null].filter(Boolean) };
+  }
   const { closed, open } = await closedAndOpen(period, names, 'id, line_name');
   if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
   const dt = await fetchByIds(closed.rows.map(s => s.id), c => supabaseDR.from('downtime_logs')
@@ -155,14 +164,37 @@ async function toolDowntime({ lineName, period, all, vis }) {
 }
 
 /* ── เครื่องมือ 3: ยอดผลิต (ไลน์ หรือ พาร์ท) ───────────────────────────── */
-async function toolProduction({ pick, period, all, vis, products }) {
+/* 📊 ยอดผลิต/ของเสีย ขอกราฟรายเดือน (22/12 · user เลือก "วาดในแชท" — ไม่มีหน้าไหนมีกราฟชิ้นรายเดือน)
+   คำตอบเดิมไม่เปลี่ยน แค่แยกบรรทัดแรก (ยอดรวม) → กราฟ → รายการที่เหลือ (แบบเดียวกับค้นปัญหา)
+   เดือนที่ไม่มีกะเลย = `null` (ไม่มีแท่ง + เขียนบอก) ห้ามโชว์ 0 */
+function withMonthChart(ans, bars, { label, unit = 'ชิ้น', emptyWhy }) {
+  if (!ans || !bars) return ans;
+  const [head, ...rest] = String(ans.text || '').split('\n');
+  const empty = bars.filter(b => b.qty == null).map(b => b.label);
+  return { ...ans, text: head, textAfter: rest.length ? rest.join('\n') : undefined,
+    chart: { kind: 'month_bars', bars, series: [{ key: 'qty', label, unit }] },
+    notes: ['กราฟแท่งละ 1 เดือน · เดือนของยอด = วันทำงานของกะ',
+      empty.length && empty.length < bars.length ? `${emptyWhy} (ไม่มีแท่ง): ${empty.join(' · ')}` : null,
+      ...(ans.notes || [])].filter(Boolean) };
+}
+
+const PROD_CHART = { label: 'ยอดผลิต', emptyWhy: 'ไม่มีกะผลิตในเดือน' };
+/** ยอดผลิตรายเดือน — สูตรเดียวกับยอดรวม (`productionTotals` ยุบ OP) คิดทีละเดือน · เดือนที่ไม่มีกะเลย = null */
+function prodBars(sessions, orders, opMap, period) {
+  const monthOf = new Map(sessions.map(x => [x.id, x.work_date]));
+  const sessBy = groupByMonth(sessions, x => x.work_date);
+  const ordBy = groupByMonth(orders, o => monthOf.get(o.session_id));
+  return qtyMonthly(period.from, period.to, k => (sessBy.has(k) ? productionTotals(ordBy.get(k) || [], opMap).total : null));
+}
+
+async function toolProduction({ pick, period, all, vis, products, chart = null }) {
   const nameOf = Object.fromEntries((products || []).map(p => [p.mat_no, p.name]));
   const opMap = await loadOpInfo();
   /* 🏭 ภาพรวม (09/12 · คำสั่ง user "ควรจะถามภาพรวมได้ด้วย") — ไม่ระบุไลน์/พาร์ท = ทุกไลน์ในขอบเขตผู้ถาม
      สูตรเดียวกับรายไลน์ (`productionTotals` · รวมกะที่กำลังเดิน) แล้วแตกรายไลน์ให้เห็นว่ายอดมาจากไหน */
   if (!pick) {
     const names = scopeNames(all, vis, null);
-    const { closed, open } = await closedAndOpen(period, names, 'id, line_name');
+    const { closed, open } = await closedAndOpen(period, names, 'id, line_name, work_date');
     if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
     const sessions = [...closed.rows, ...open.rows];
     const od = await fetchByIds(sessions.map(s => s.id), c => supabaseDR.from('prod_orders')
@@ -174,7 +206,7 @@ async function toolProduction({ pick, period, all, vis, products }) {
     for (const o of od.rows) (byLine[lineOf[o.session_id] || 'ไม่ระบุไลน์'] ||= []).push(o);
     const lines = Object.entries(byLine).map(([line, rows]) => ({ line, qty: productionTotals(rows, opMap).total }))
       .filter(r => r.qty > 0).sort((a, b) => b.qty - a.qty);
-    return {
+    return withMonthChart({
       source: `ยอดผลิต · ${whoText(null, vis)} · ${period.label} · ${sessions.length} กะ`,
       text: `รวม ${fmtInt(t.total)} ชิ้น` + (lines.length ? '\n' + lines.slice(0, 5)
         .map(r => `· ${r.line} — ${fmtInt(r.qty)} ชิ้น`).join('\n') : '')
@@ -182,11 +214,11 @@ async function toolProduction({ pick, period, all, vis, products }) {
       notes: [liveNote(open.rows.length), t.noMat ? `ใบผลิตไม่ระบุ MAT ${fmtInt(t.noMat)} ชิ้น (รวมในยอดแล้ว)` : null,
         'นับเป็น "ชิ้น" — งานคู่ RH/LH นับแยกทั้ง 2 ข้าง', 'ถามรายไลน์/พาร์ทได้ เช่น "ยอดผลิต HDF1 วันนี้"'].filter(Boolean),
       link: '/oee-analytics',
-    };
+    }, chart === 'month' ? prodBars(sessions, od.rows, opMap, period) : null, PROD_CHART);
   }
   if (pick.kind === 'line') {
     const names = selfAndDescendants(all, pick.name).filter(n => !vis.names || vis.names.has(n));
-    const { closed, open } = await closedAndOpen(period, names, 'id, line_name');
+    const { closed, open } = await closedAndOpen(period, names, 'id, line_name, work_date');
     if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
     /* 🔴 ยอดผลิต = ยอดสะสม ⇒ รวมกะที่กำลังเดินด้วย (user ทัก 20/11: "daily report มียอดเพิ่มเรื่อยๆ แต่แชทตอบ 0")
        ต่างจาก OEE/downtime/ของเสียที่เป็นอัตรา/ค่าตอนปิดกะ — ยังนับเฉพาะกะที่ปิดแล้วเหมือนเดิม */
@@ -195,7 +227,7 @@ async function toolProduction({ pick, period, all, vis, products }) {
     if (od.error || od.truncated) return fail('ใบผลิต', od.error || 'ข้อมูลเยอะเกินเพดาน — ลองช่วงสั้นลง');
     const t = productionTotals(od.rows, opMap);
     const kids = names.length > 1 ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : '';
-    return {
+    return withMonthChart({
       source: `ยอดผลิต ไลน์ ${pick.name}${kids} · ${period.label} · ${closed.rows.length + open.rows.length} กะ`,
       text: `รวม ${fmtInt(t.total)} ชิ้น` + (t.rows.length ? '\n' + t.rows.slice(0, 5)
         .map(r => `· ${r.mat_no}${nameOf[r.mat_no] ? ` ${nameOf[r.mat_no]}` : ''} — ${fmtInt(r.produced)} ชิ้น`).join('\n') : '')
@@ -203,7 +235,7 @@ async function toolProduction({ pick, period, all, vis, products }) {
       notes: [liveNote(open.rows.length), t.noMat ? `ใบผลิตไม่ระบุ MAT ${fmtInt(t.noMat)} ชิ้น (รวมในยอดแล้ว)` : null,
         'นับเป็น "ชิ้น" — งานคู่ RH/LH นับแยกทั้ง 2 ข้าง'].filter(Boolean),
       link: '/oee-analytics',
-    };
+    }, chart === 'month' ? prodBars([...closed.rows, ...open.rows], od.rows, opMap, period) : null, PROD_CHART);
   }
 
   /* พาร์ท: ทุก MAT ของสินค้าเดียวกัน (แกน p_no) · ตัดตามขอบเขตไลน์ที่ผลิต */
@@ -232,14 +264,17 @@ async function toolProduction({ pick, period, all, vis, products }) {
   const lineSet = new Set(rows.map(o => o.production_sessions?.line_name).filter(Boolean));
   const openSess = new Set(op.rows.filter(inScope).map(o => `${o.production_sessions?.line_name}|${o.production_sessions?.work_date}`));
   const madeMats = mats.filter(m => byMat[m]);   // MAT ที่ไม่มียอดในช่วงนี้ = ไม่ต้องโชว์ทีละบรรทัด (รก) แต่บอกจำนวน
-  return {
+  return withMonthChart({
     source: `ยอดผลิต พาร์ท ${pick.label}${pick.p_no ? ` (${pick.p_no})` : ''} · ${period.label} · ${lineSet.size} ไลน์`,
     text: `รวม ${fmtInt(total)} ชิ้น` + (madeMats.length > 1 ? '\n' + madeMats.map(m => `· ${m} — ${fmtInt(byMat[m])} ชิ้น`).join('\n') : ''),
     notes: [liveNote(openSess.size),
       hidden ? `ซ่อน ${hidden} ใบผลิตที่อยู่ไลน์นอกขอบเขตของคุณ` : null,
       mats.length > 1 ? `สินค้าเดียวกัน ${mats.length} MAT (คนละลูกค้า) รวมให้แล้ว${madeMats.length < mats.length ? ` · ไม่มียอดในช่วงนี้ ${mats.length - madeMats.length} MAT` : ''}` : null].filter(Boolean),
     link: '/product-history',
-  };
+  }, chart === 'month' ? qtyMonthly(period.from, period.to, (k) => {
+    const g = groupByMonth(rows, o => o.production_sessions?.work_date).get(k);
+    return g ? g.reduce((a, o) => a + productionTotals([o]).total, 0) : 0;   // พาร์ท: เดือนที่ไม่มีใบ = ไม่ได้ผลิตพาร์ทนี้ (0 จริง)
+  }) : null, PROD_CHART);
 }
 
 /* ══ รอบ 2 (19/11) ══════════════════════════════════════════════════════ */
@@ -353,9 +388,9 @@ async function toolFourM({ lineName, all, vis, today }) {
 }
 
 /* ── ของเสียสูงสุด (กะที่ปิดแล้ว · ต้อง embed QBIN ไม่งั้นบอกของสงสัยรอ QA ไม่ได้) ── */
-async function toolDefect({ lineName, period, all, vis }) {
+async function toolDefect({ lineName, period, all, vis, chart = null }) {
   const names = scopeNames(all, vis, lineName);
-  const { closed, open } = await closedAndOpen(period, names, 'id, line_name');
+  const { closed, open } = await closedAndOpen(period, names, 'id, line_name, work_date');
   if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
   const df = await fetchByIds(closed.rows.map(s => s.id), c => supabaseDR.from('defect_logs')
     .select(`id, session_id, qty_ng, qty_suspect, is_trial, excl_from_q, dr_defect_types(name_th, excl_from_q), ${QBIN_EMBED}`).in('session_id', c));
@@ -366,12 +401,17 @@ async function toolDefect({ lineName, period, all, vis }) {
     r.vagueQty ? `ชี้เป้าไม่ได้ (อื่นๆ/ไม่ระบุ) ${fmtInt(r.vagueQty)} ชิ้น (${r.total ? Math.round(r.vagueQty / r.total * 100) : 0}%) — ไม่ติดอันดับ` : null,
     r.pending ? `⏳ ของสงสัยรอ QA ตัดสิน ${fmtInt(r.pending)} ชิ้น (รวมในยอดแล้ว · ยังไม่ใช่ของเสียจนกว่าจะตัดสิน)` : null].filter(Boolean);
   if (!r.total) return { source, text: 'ไม่มีของเสียในกะที่ปิดแล้วช่วงนี้', notes, link: '/qa' };
-  return {
-    source,
-    text: (r.top.length ? r.top.map((e, i) => `${i + 1}. ${e.name} — ${fmtInt(e.qty)} ชิ้น`).join('\n') : 'ทุกรายการระบุอาการไม่ได้')
-      + `\nรวม ${fmtInt(r.total)} ชิ้น · ${r.groups} อาการ`,
-    notes, link: '/qa',
-  };
+  const list = r.top.length ? r.top.map((e, i) => `${i + 1}. ${e.name} — ${fmtInt(e.qty)} ชิ้น`).join('\n') : 'ทุกรายการระบุอาการไม่ได้';
+  const sum = `รวม ${fmtInt(r.total)} ชิ้น · ${r.groups} อาการ`;
+  if (chart !== 'month') return { source, text: `${list}\n${sum}`, notes, link: '/qa' };
+  /* 📊 กราฟรายเดือน (22/12) — สูตรเดียวกับยอดรวม (`defectTop().total`) ทีละเดือน · เดือนที่ไม่มีกะปิดเลย = null
+     ขอกราฟ = ยอดรวมขึ้นก่อน → กราฟ → อันดับอาการ */
+  const monthOf = new Map(closed.rows.map(x => [x.id, x.work_date]));
+  const sessBy = groupByMonth(closed.rows, x => x.work_date);
+  const dfBy = groupByMonth(df.rows, d => monthOf.get(d.session_id));
+  const bars = qtyMonthly(period.from, period.to, k => (sessBy.has(k) ? defectTop(dfBy.get(k) || [], 0).total : null));
+  return withMonthChart({ source, text: `${sum}\n${list}`, notes, link: '/qa' }, bars,
+    { label: 'ของเสีย', emptyWhy: 'ไม่มีกะที่ปิดแล้วในเดือน' });
 }
 
 /* ── มาทำงานกี่คน (สูตรเดียวกับ /dept-dashboard: พนักงาน active × บันทึกเช็คชื่อของวันนั้น) ── */
@@ -1164,11 +1204,11 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
     switch (q.intent) {
       case 'oee':           ans = await toolOee({ lineName, period, all, vis, chart: q.chart }); break;
       case 'oee_lowest':    ans = await toolOeeLowest({ lineName, period, all, vis }); break;
-      case 'downtime_top':  ans = await toolDowntime({ lineName, period, all, vis }); break;
+      case 'downtime_top':  ans = await toolDowntime({ lineName, period, all, vis, chart: q.chart }); break;
       case 'down_now':      ans = await toolDownNow({ lineName, all, vis, nowMs }); break;
       case 'mo_open':       ans = await toolMoOpen({ lineName, all, vis, nowMs }); break;
       case 'fourm_pending': ans = await toolFourM({ lineName, all, vis, today }); break;
-      case 'defect_top':    ans = await toolDefect({ lineName, period, all, vis }); break;
+      case 'defect_top':    ans = await toolDefect({ lineName, period, all, vis, chart: q.chart }); break;
       case 'scrap_report':  ans = await toolScrapReport({ lineName, period, all, vis, role: ctx.role }); break;
       case 'attendance':    ans = personSubject
         ? await toolPerson({ subject: personSubject, period, all, vis, role: ctx.role })
@@ -1179,7 +1219,7 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
       case 'dt_search':     ans = await toolDtSearch({ keyword: q.keyword, period, all, vis, chart: q.chart }); break;
       case 'trace':         ans = await toolTrace({ pick, period, all, vis, role: ctx.role }); break;
       case 'overview':      ans = await toolOverview({ pick, lineName, period, all, vis, products, nowMs, today }); break;
-      default:              ans = await toolProduction({ pick, period, all, vis, products });
+      default:              ans = await toolProduction({ pick, period, all, vis, products, chart: q.chart });
     }
   } catch (e) { return fail('ข้อมูล', e); }
   if (!ans) return NOT_UNDERSTOOD(`ไม่พบไลน์ ส่วนงาน หรือพนักงานชื่อ "${q.subject}"`, 'not_found');

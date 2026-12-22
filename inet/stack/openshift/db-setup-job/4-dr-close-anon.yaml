@@ -1,3 +1,4 @@
+# ⛔ 22/12/2026 เลิกใช้ — ฐาน DR รวมเข้า thai_summit_esm แล้ว · ปิด anon ของ DR อยู่ขั้นแรกของ Job 8 (20261223a) · ห้ามรัน
 # ⛔ 21/12: ห้ามรัน — กำลังรวม 2 ฐานเป็นก้อนเดียว (user สั่ง) ไฟล์นี้ยังเขียนสำหรับ 2 ฐาน · docs/modules/inet-migration.md §15
 # ══ ระบบกรุ๊ป ขั้น A — ปิด DR anon บนฐาน INET (thai_summit_2) · ดึงไฟล์จาก GitHub (07/12/2026) ══
 # 🔴 รันหลัง build esm-web แบบ VITE_ESM_PLATFORM=group เสร็จแล้วเท่านั้น (build เก่าส่ง anon = อ่าน DR ไม่ได้ทันที)

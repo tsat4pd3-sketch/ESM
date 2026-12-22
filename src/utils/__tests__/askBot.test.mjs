@@ -720,7 +720,7 @@ test('dtMonthly: ครบทุกเดือน (เดือนว่าง 
 
 test('OEE ขอกราฟรายเดือน → ลิงก์แท็บแนวโน้ม (22/12) · ชื่อไลน์ไม่ติดคำว่ากราฟ', async () => {
   const { parseQuestion: pq, oeeTrendLink, CHART_INTENTS } = await import('../askBot.js');
-  assert.deepEqual(CHART_INTENTS, ['dt_search', 'oee']);
+  assert.deepEqual(CHART_INTENTS, ['dt_search', 'oee', 'production', 'defect_top', 'downtime_top']);
   const a = pq('ช่วยทำกราฟ oee รายเดือน hdf1 ได้มั้ย', '2026-12-22');
   assert.equal(a.intent, 'oee'); assert.equal(a.subject, 'hdf1'); assert.equal(a.chart, 'month'); assert.equal(a.periodDefault, 'year');
   const b = pq('oee HDF1 วันนี้', '2026-12-22');
@@ -729,4 +729,29 @@ test('OEE ขอกราฟรายเดือน → ลิงก์แท�
     '/oee-analytics?tab=trend&scale=month&from=2026-06-01&to=2026-12-22&dept=HDF1');
   assert.equal(oeeTrendLink({ lineName: 'PD3-01', period: { from: '2026-11-01', to: '2026-11-30' } }),
     '/oee-analytics?tab=trend&scale=month&from=2026-11-01&to=2026-11-30&line=PD3-01');
+});
+
+test('ยอดผลิต/ของเสีย ขอกราฟรายเดือน (22/12) · "รายเดือน 060" ไม่ถูกอ่านเป็นเดือน 6 · เดือนไม่มีข้อมูล = null', async () => {
+  const { parseQuestion: pq, qtyMonthly, groupByMonth } = await import('../askBot.js');
+  const a = pq('ขอกราฟยอดผลิต รายเดือน 060 หน่อย', '2026-12-22');
+  assert.equal(a.intent, 'production'); assert.equal(a.subject, '060'); assert.equal(a.chart, 'month');
+  assert.equal(a.period, null); assert.equal(a.periodDefault, 'year');
+  const b = pq('ของเสีย HDF1 กราฟ เดือนที่แล้ว', '2026-12-22');
+  assert.equal(b.intent, 'defect_top'); assert.equal(b.subject, 'hdf1'); assert.equal(b.period.from, '2026-11-01');
+  assert.equal(pq('ยอดผลิต HDF1 เดือนนี้', '2026-12-22').chart, null);
+  assert.equal(pq('ยอดผลิต MONTHLY-A', '2026-12-22').chart, null);   // ชื่อไลน์ ไม่ใช่คำสั่งกราฟ
+  assert.equal(pq('production monthly chart', '2026-12-22').chart, 'month');
+  const bars = qtyMonthly('2026-10-01', '2026-12-22', k => (k === '2026-11' ? null : k === '2026-10' ? 0 : 7));
+  assert.deepEqual(bars.map(x => x.qty), [0, null, 7]);
+  const g = groupByMonth([{ d: '2026-10-03' }, { d: '2026-10-30' }, { d: '2026-12-01' }, { d: null }], x => x.d);
+  assert.deepEqual([...g.keys()], ['2026-10', '2026-12']); assert.equal(g.get('2026-10').length, 2);
+});
+
+test('downtime สูงสุด ขอกราฟ (22/12) → chart + ชื่อไลน์ไม่ติดคำว่ากราฟ · ไม่ขอ = เดิม', async () => {
+  const { parseQuestion: pq } = await import('../askBot.js');
+  const a = pq('ขอกราฟ downtime สูงสุด HDF1 เดือนที่แล้ว', '2026-12-22');
+  assert.equal(a.intent, 'downtime_top'); assert.equal(a.subject, 'hdf1'); assert.equal(a.chart, 'month'); assert.equal(a.period.from, '2026-11-01');
+  const b = pq('downtime สูงสุด กราฟรายเดือน', '2026-12-22');
+  assert.equal(b.subject, ''); assert.equal(b.periodDefault, 'year');
+  assert.equal(pq('downtime สูงสุด สัปดาห์นี้', '2026-12-22').chart, null);
 });

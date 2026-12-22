@@ -18,8 +18,8 @@
 -- ย้อน = 20261214_grp_site_config.rollback_both.sql (ค่าของโรงงานเดิมกลับเป็นแถวเดียว · ไซต์อื่น → archive)
 do $$
 begin
-  if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
-    raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
+  if current_database() <> 'thai_summit_esm' then
+    raise exception 'ไฟล์นี้สำหรับฐานรวม INET (thai_summit_esm) เท่านั้น — ฐาน DR รวมเข้ามาแล้ว 22/12 · ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
   if to_regprocedure('grp.can_admin(uuid)') is null then
     raise exception 'ยังไม่ได้รัน 20261212a (ผู้ดูแลไซต์)';
@@ -54,9 +54,9 @@ revoke all on grp.config_tables from public, anon, authenticated;
 insert into grp.config_tables (db_name, table_name, perm_key, why) values
   ('thai_summit_esm', 'qa_fme_config',        'qa:manage',  'QA เรียกตรวจ FME (เปิด/ปิด · เวลา)'),
   ('thai_summit_esm', 'obeya_cost_settings',  'kpi:manage', 'ค่าแรง OT มาตรฐาน (Obeya)'),
-  ('thai_summit_2',   'dt_alert_config',      null,         'เกณฑ์แจ้งเตือนเครื่องเปิดค้าง'),
-  ('thai_summit_2',   'kanban_calc_settings', null,         'ค่ากลางคำนวณคัมบัง'),
-  ('thai_summit_2',   'transport_settings',   null,         'มาตราส่วนผัง/เวลาจอดของรถส่งของ')
+  ('thai_summit_esm',   'dt_alert_config',      null,         'เกณฑ์แจ้งเตือนเครื่องเปิดค้าง'),
+  ('thai_summit_esm',   'kanban_calc_settings', null,         'ค่ากลางคำนวณคัมบัง'),
+  ('thai_summit_esm',   'transport_settings',   null,         'มาตราส่วนผัง/เวลาจอดของรถส่งของ')
 on conflict (db_name, table_name) do nothing;
 
 -- ── 2. ไซต์ของบัตร ──

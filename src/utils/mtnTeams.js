@@ -3,6 +3,7 @@
 //   จับคู่จาก profiles.sections (ตามคำสั่ง user) — ผูกกับ section ของคน
 import { pmTeamsSync, DEFAULT_TEAMS } from './pmTeams'
 import { teamRowOwnerKeys } from './mtnTeamOwn.js'
+import { isMoKey, dropNonMoKeys, pmTeamKeysForUser } from './pmOnlyTeams.js'
 
 // ⚠️ ค่าที่ "เก็บลง DB" คือ key เสมอ (mtn_teams.key) — ชื่อ (dept_name) ใช้แสดงผลเท่านั้น
 //    เหตุผล: ชื่อทีมเปลี่ยนได้ (เคยเปลี่ยน PRODUCTION → "AM (ผลิตตรวจเอง)") ถ้าเก็บชื่อ ข้อมูลเก่าจะกำพร้าทันที
@@ -61,6 +62,19 @@ export function teamsForUser(explicitTeams, sections) {
   const set = new Set()
   for (const sec of sections || []) { const t = teamForSection(sec); if (t) set.add(t) }
   return [...set]
+}
+
+/* 🔧 ทีม "PM อย่างเดียว" (ไม่รับ MO · เช่น PD TECH ช่างเทคนิคประจำไลน์ฝ่ายผลิต · 22/12)
+   ทีมรับ MO = `MTN_TEAMS` · ทีมในทะเบียนที่ไม่อยู่ในชุดนี้ = ทำแค่แผน PM — ตรรกะอยู่ `pmOnlyTeams.js` */
+/** ทีมนี้รับใบแจ้งซ่อม (MO) ไหม */
+export const isMoTeam = (v) => isMoKey(teamKeyOf(v), MTN_TEAMS)
+/** ตัดทีมที่ไม่รับ MO ออก — ใช้กับทุกจุดฝั่ง MO ที่อ่าน `profiles.mtn_teams` ดิบ (เช่น `actorSideOf`) */
+export const moTeamsOnly = (list) => dropNonMoKeys(list, teamKeyOf, MTN_TEAMS)
+/** ทีมของคนสำหรับหน้า PM (แผน/ตั้งค่า/ลงผล) = `teamsForUser` + ทีม PM อย่างเดียวที่ติ๊กไว้
+ *  🔴 ห้ามใช้กับจอ MO — ใช้ `teamsForUser` เดิม (ไม่งั้นช่างผลิตที่ติ๊ก PD TECH จะไม่ถูกเลือกทีมให้อัตโนมัติ) */
+export function pmTeamsForUser(explicitTeams, sections) {
+  const explicit = (Array.isArray(explicitTeams) ? explicitTeams : []).map(teamKeyOf).filter(Boolean)
+  return pmTeamKeysForUser(explicit, teamsForUser(explicitTeams, sections), MTN_TEAMS)
 }
 
 // ── มุมมองต่อทีมของ master list (2026-08-06) ────────────────────────────────
@@ -128,6 +142,8 @@ export { teamForEquipmentKind, guessTeamFromName, teamForMachine } from './mtnTe
 
 /** ทีมทั้งหมดสำหรับทำ dropdown — [{ key, name }] · value = key (เก็บลง DB) · name = ชื่อที่โชว์ */
 export const teamOptions = () => teamRows().map(t => ({ key: t.key, name: t.dept_name || t.label || t.key }))
+/** ตัวเลือกทีมปลายทางของใบแจ้งซ่อม — ทะเบียนทั้งหมด ยกเว้นทีม PM อย่างเดียว */
+export const moTeamOptions = () => teamOptions().filter(t => isMoTeam(t.key))
 
 /* ═══ "แถวนี้ใครแก้/ลบได้" — กฎเจ้าของทีม (2026-08-11 · ขยายคุมคลังอะไหล่ 2026-10-14) ═══
    📄 เหตุผล/กติกาเต็ม + fallback ที่ห้ามเปลี่ยน → `mtnTeamOwn.js` (ตรรกะจริงอยู่ที่นั่น pure)

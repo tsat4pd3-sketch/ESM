@@ -598,6 +598,18 @@ const TABLE_ROWS = {
   /* 💡 ใบ Kaizen กิจกรรม (MAIN act05) — ผูก "ส่วนงาน" ไม่ผูกไลน์ · สถานะครบทั้ง 5 */
   act05_kaizen: (r, i) => ({ ...r, reg_no: `PD1-26-${String(i).padStart(3, '0')}`, title: `ลดการเดินหยิบของ จุดที่ ${i}`, section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD',
     status: ['submitted', 'checked', 'approved', 'rejected', 'returned'][i % 5], kaizen_date: _recentDay(i % 20), employee_name: `พนักงาน ${i}`, kind: i % 2 ? 'person' : 'team' }),
+  /* 👥 กลุ่ม QCC (MAIN act06 · 22/12) — ตารางจริงบังคับ not null: group_name/section/topic/leader_* · ไม่มีแถวนี้ = section ว่าง
+     ⇒ แท็บภาพรวมพังตอนเรียงชื่อส่วนงาน (localeCompare) ทั้งที่ข้อมูลจริงไม่มีวันว่าง · สถานะครบทั้ง 4 */
+  /* 🧾 CQI-15 เมทริกซ์ข้อตรวจ × เหตุการณ์ (MAIN · 22/12) — ตารางจริง responsible/is_critical เป็น NOT NULL · ไม่มีแถวนี้ = responsible
+     undefined ⇒ กดแถว Event Log แล้วป๊อปอัปพัง (`responsible.split('/')`) ทั้งที่ข้อมูลจริงว่างไม่ได้ · มีทั้งผู้รับผิดชอบคนเดียว/หลายคน/ดอกจัน */
+  cqi15_event_check_matrix: (r, i) => ({ ...r, event_no: ((i - 1) % 5) + 1, check_no: i,
+    responsible: ['Supervisor', 'QA*', 'Supervisor/QA*', 'Leader/Supervisor'][i % 4], is_critical: i % 3 === 0 }),
+  /* 🧾 CQI-15 ผู้อนุมัติรายบทบาท (MAIN) — role_key NOT NULL ในตารางจริง (O/QT/JME/ME ตาม ROLE_META) · ไม่มี = ป๊อปอัปพังที่
+     `cqiRole.toLowerCase()` · สถานะผสม pending/approved/rejected */
+  cqi15_event_approvals: (r, i) => ({ ...r, role_key: ['O', 'QT', 'JME', 'ME'][i % 4], status: ['pending', 'approved', 'pending', 'rejected'][i % 4], notes: null }),
+  act06_qcc: (r, i) => ({ ...r, year: new Date().getFullYear(), reg_no: `QCC-PD1-${String(i).padStart(3, '0')}`, group_name: `กลุ่ม QCC ${i}`,
+    section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD', topic: `ลดของเสียงานเชื่อม จุดที่ ${i}`, leader_code: String(2100000 + i), leader_name: `หัวหน้ากลุ่ม ${i}`,
+    status: ['draft', 'submitted', 'approved', 'rejected'][i % 4], start_month: `${new Date().getFullYear()}-01-01`, members: [], progress_pct: (i * 13) % 101 }),
   mtn_orders: (r, i) => ({
     ...r,
     mo_no: `MO-2610-${String(i).padStart(3, '0')}`,
@@ -1668,7 +1680,12 @@ const ASK_DT = typeof location !== 'undefined' && new URLSearchParams(location.s
             duration_min: m === '2026-12' && k === n - 1 ? null : 8 + (k * 7) % 35 })
         }
       })
-      return { production_sessions: sess, downtime_logs: dt }
+      /* 22/12 · ยอดผลิต/ของเสีย กราฟรายเดือน — ใบผลิต 1 ใบ/กะ + ของเสียบางกะ (mock ไม่กรอง ⇒ ยอดอาจนับซ้ำ เป็นของ harness เท่านั้น) */
+      const po = sess.map((x, i) => ({ id: `ap-${i}`, session_id: x.id, mat_no: i % 3 ? '060-MAT-A' : '061-MAT-B', status: 'confirmed',
+        qty: 400, qty_ok: 300 + (i * 37) % 180, qty_actual: null }))
+      const dl = sess.filter((_, i) => i % 3 === 0).map((x, i) => ({ id: `an-${i}`, session_id: x.id, qty_ng: 2 + (i * 5) % 9, qty_suspect: 0,
+        is_trial: false, excl_from_q: false, dr_defect_types: { name_th: i % 2 ? 'รอยบุบ' : 'ครีบคม', excl_from_q: false } }))
+      return { production_sessions: sess, downtime_logs: dt, prod_orders: po, defect_logs: dl }
     })()
   : null
 const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
