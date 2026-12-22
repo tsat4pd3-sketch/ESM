@@ -281,6 +281,31 @@ export function chartsFor(card = {}) {
   return out;
 }
 
+/* 📊 22/12 user "เติมแท่งนอนกับ 100% stacked ก่อน"
+   แท่งนอน = แกนกลุ่มที่ไม่ใช่เวลา (ชื่อยาว เช่น พาร์ท/เครื่อง อ่านง่ายกว่า) · ไม่ใช้กับตัวชี้วัดที่สอง (2 กราฟต้องแกน X เดียวกัน)
+   ไม่ใช้กับพาเรโต (มาตรฐานสากล = แท่งตั้งเท่านั้น · CLAUDE.md §Pareto) */
+export const BAR_ORIENTS = [{ key: 'v', label: 'แท่งตั้ง' }, { key: 'h', label: 'แท่งนอน' }];
+export function canHorizontal(card = {}) {
+  return card.chart === 'bar' && !!CUSTOM_DIMS[card.dim] && card.dim !== 'none' && !CUSTOM_DIMS[card.dim].time && !card.measure2;
+}
+export const isHorizontal = (card = {}) => card.orient === 'h' && canHorizontal(card);
+/** แท่งย่อยของมิติที่สอง: ซ้อน / ซ้อน 100% / วางคู่ — ซ้อนได้เฉพาะตัวชี้วัดที่บวกกันได้ (sum) ไม่งั้นวางคู่เสมอ */
+export const STACK_MODES = [{ key: 'stack', label: 'ซ้อนกัน' }, { key: 'pct', label: 'ซ้อน 100%' }, { key: 'group', label: 'วางคู่กัน' }];
+export function stackModeOf(card = {}) {
+  if (!card.dim2 || card.chart !== 'bar' || CUSTOM_MEASURES[card.measure]?.kind !== 'sum') return 'group';
+  return card.stack === 'group' || card.stack === 'pct' ? card.stack : 'stack';
+}
+/** ซ้อน 100%: ค่าชุดย่อยของแต่ละแถว → % ของผลรวมแถวนั้น (คืนแถวใหม่ · `p[i]`)
+ *  แถวรวม 0/ไม่มีค่า = null ทั้งแถว (ห้ามโชว์ 0% ทั้งที่ไม่มีข้อมูล) · ค่าติดลบ = null (สัดส่วนไม่มีความหมาย) */
+export function pctStackRows(rows = [], n = 0) {
+  return rows.map(row => {
+    const vals = Array.from({ length: n }, (_, i) => row.s?.[i]);
+    const bad = vals.some(v => v != null && v < 0);
+    const tot = vals.reduce((a, v) => a + (v > 0 ? v : 0), 0);
+    return { ...row, p: vals.map(v => (bad || !(tot > 0) || v == null ? null : (v / tot) * 100)) };
+  });
+}
+
 /** มิติที่สองที่ใช้ได้กับการ์ดนี้ (ไม่ใช่แกนเวลา · ไม่ซ้ำแกนแรก · สูตรใช้ไม่ได้) */
 export function dim2Options(card = {}) {
   const src = sourceOf(card.src);

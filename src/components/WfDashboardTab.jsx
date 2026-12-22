@@ -61,7 +61,7 @@ import { QBIN_EMBED } from '../utils/oee';
 import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, CALC_OPS, sourceOf, chartsFor, normalizeCustom,
   customAggregate, fmtCustom, CUSTOM_SORTS, CUSTOM_BETTER, SERIES_MAX, dim2Options, measure2Options, targetLevel, needsCustomDefects, needsCustomKpi, customExtraSrcs, canSeeSource, STOCK_TYPES, customSensorKinds, calcMeasuresOf, calcText,
   CALC_MAX_TERMS, CUSTOM_TCALCS, CUSTOM_MA_N, tcalcAllowed, tcalcText, calcTerms, dashAlertDue,
-  drillTable, dtRollupPlan, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf } from '../utils/wfDashCustom';
+  drillTable, dtRollupPlan, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf, BAR_ORIENTS, canHorizontal, STACK_MODES, stackModeOf } from '../utils/wfDashCustom';
 import Modal from './Modal';
 import { ALL } from '../utils/filterLabels';
 import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, SENSOR_CHARTS, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
@@ -1518,6 +1518,12 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                     )}
                     <div style={label}>{tr('④ รูปแบบกราฟ')}</div>
                     <Segmented value={cur.chart} onChange={(v) => setC({ chart: v })} options={CUSTOM_CHARTS.filter(x => charts.includes(x.key)).map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('รูปแบบกราฟ')} />
+                    {canHorizontal(cur) && (
+                      <div style={{ marginTop: 6 }}>
+                        <Segmented value={cur.orient === 'h' ? 'h' : 'v'} onChange={(v) => setC({ orient: v })} label={tr('แนวแท่ง')}
+                          options={BAR_ORIENTS.map(x => ({ value: x.key, label: tr(x.label) }))} />
+                      </div>
+                    )}
                     {['bar', 'table', 'pie', 'scatter'].includes(cur.chart) && !CUSTOM_DIMS[cur.dim]?.time && (
                       <>
                         <div style={label}>{tr('แสดงกี่อันดับ')}</div>
@@ -1547,8 +1553,9 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                         </select>
                         {cur.dim2 && cur.chart === 'bar' && CUSTOM_MEASURES[cur.measure]?.kind === 'sum' && (
                           <div style={{ marginTop: 6 }}>
-                            <Segmented value={cur.stack === 'group' ? 'group' : 'stack'} onChange={(v) => setC({ stack: v })} label={tr('แท่งย่อย')}
-                              options={[{ value: 'stack', label: tr('ซ้อนกัน') }, { value: 'group', label: tr('วางคู่กัน') }]} />
+                            <Segmented value={stackModeOf(cur)} onChange={(v) => setC({ stack: v })} label={tr('แท่งย่อย')}
+                              options={STACK_MODES.map(x => ({ value: x.key, label: tr(x.label) }))} />
+                            {stackModeOf(cur) === 'pct' && <div style={{ ...muted, marginTop: 3 }}>{tr('แต่ละแท่ง = 100% ดูสัดส่วนของชุดย่อยในกลุ่มนั้น (ชี้ที่แท่งเห็นค่าจริงด้วย) · ไม่ใช้เส้นเป้า')}</div>}
                           </div>
                         )}
                         {cur.dim2 && CUSTOM_MEASURES[cur.measure]?.kind !== 'sum' && cur.chart === 'bar' && <div style={{ ...muted, marginTop: 3 }}>{tr('ตัวชี้วัดแบบสัดส่วน (เช่น OEE) วางคู่กันเสมอ — ซ้อนกันแล้วบวกกันไม่ได้')}</div>}
