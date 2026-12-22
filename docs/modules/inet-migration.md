@@ -329,3 +329,4 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   · 🔴 สร้างของด้วย role ชั่วคราว เพราะ "สิทธิ์ตั้งต้นของตารางใหม่" ในฐาน Main จะแถมสิทธิ์ anon ให้ตารางที่ยกมา (เช่น คอลัมน์ลับของ `integration_sources`)
   · ไม่รวมในสคริปต์นี้: bucket/policy ไฟล์ (ทำตอนต่อ S3) · งานตั้งเวลา `ts2-*` (ทำในขั้น ④)
 - **ตรวจ S3:** `inet/stack/s3-check.sh` (Job `esm-s3-check3` · ต้องขึ้น `S3 OK`)
+  · 22/12 ผลบน INET: DNS ใน cluster resolve `s3th-api-a.inet.co.th` ไม่ได้ (DNS สาธารณะได้ 203.154.134.129 · ทดสอบด้วย `hostAliases` ชั่วคราว · **ระยะยาวรอ INET ให้ endpoint/DNS ภายใน ห้ามฝัง IP ถาวร**) → ต่อติดแล้วตอบ `NoSuchBucket esm-00` — **bucket จริงชื่อ `esm`** (`esm-00` คือชื่อ project ในหน้า INET ไม่ใช่ bucket) · ถ้าไม่แน่ใจชื่อ bucket ให้รัน `inet/stack/s3-list.sh` (พิมพ์แค่ชื่อ bucket) · Secret `S3_BUCKET` มีช่องว่าง/ขึ้นบรรทัดท้าย ต้องพิมพ์ใหม่ (storage-api อ่านค่าดิบ)
