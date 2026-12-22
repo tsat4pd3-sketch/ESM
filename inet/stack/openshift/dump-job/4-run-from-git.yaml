@@ -1,0 +1,72 @@
+# ══ ดึงสำเนาใหม่จาก Supabase (23/12/2026) ขั้น 2/2: dump — Import หลัง 17:30 (ก่อนนั้นหยุดเอง) ══
+# รูปแบบเดียวกับ Job 12/13 (หน้า INET รับ) · สคริปต์ดึงจาก GitHub ตรึง REF + sha256 (ไม่ใช้ ConfigMap)
+# 🔴 อ่านอย่างเดียว: ทุก session ต่อ Supabase แบบ read-only · ไม่แตะฐาน INET เลย · ผลอยู่บนดิสก์ esm-dump-work
+# ด่านในสคริปต์: เวลา 08:00–17:30 · ยังไม่กรอก Secret · พอร์ต 6543 · ต่อไม่ได้ (firewall / รหัสผิด) · ไม่พิมพ์ connection string
+# ผล: Jobs → esm-dump → Pods → Logs (ท้ายสุด "สรุป" + ✅ เสร็จ) · 📄 docs/modules/inet-migration.md §11 · §17
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-dump
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - name: REF
+              value: "814e62415a4800a8bceab3bb1b5d4ca91320410b"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              cd /sql
+              for p in inet/lib.sh inet/10_dump_source.sh inet/stack/openshift/dump-job/run-dump.sh; do
+                curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/$p" -O
+              done
+              {
+                echo "9ff92e84c6b1e235a07f227f3c1ac6e631f5ab4e0d146181ed775c550941a351  lib.sh"
+                echo "54572e8c97b118cc04ff835e3ee99c692f4745873781ebcb880615bad18eded7  10_dump_source.sh"
+                echo "4ee0237ef5ed00d1eace639dadbd92e95113686f8acdbcc36a483ff7f13d1129  run-dump.sh"
+              } > /tmp/sums
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: dump
+          image: docker.io/library/postgres:18
+          terminationMessagePolicy: FallbackToLogsOnError
+          envFrom:
+            - secretRef:
+                name: esm-dump-source
+          env:
+            - name: HOME
+              value: /tmp
+          command: ["bash", "/sql/run-dump.sh"]
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+            - name: work
+              mountPath: /work
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: sql
+          emptyDir: {}
+        - name: work
+          persistentVolumeClaim:
+            claimName: esm-dump-work
