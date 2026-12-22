@@ -1,0 +1,82 @@
+# ══ นำสำเนาใหม่จาก Supabase กลับเข้าฐาน INET (Job 16) · 22/12/2026 ══
+# ใช้ไฟล์ที่ esm-dump เขียนไว้บนดิสก์ esm-dump-work (ชุดล่าสุดใน /work) · ทับในฐานเดิม thai_summit_esm + thai_summit_2 (ไม่ drop ฐาน)
+# รายการไฟล์ + sha256 อยู่ 16-refresh-files.sha256 (ตรึง REF + sha ของรายการข้างล่าง) · ไฟล์ไม่ตรง sha = หยุดก่อนแตะฐาน
+# ACTION: check (ซ้อมทั้งชุดแล้วคืนทั้งหมด · ไม่เปลี่ยนอะไร) → restore (ต้องใส่ CONFIRM = REFRESH_INET_FROM_DUMP)
+#   ฐานละ 1 ทรานแซกชัน · นับแถวไม่ตรงกับ dump / มีของอื่นจะหาย = คืนทั้งก้อน
+# 🔴 ห้ามรันหลัง Job 8 (มี schema grp แล้ว = หยุดเอง) · ลำดับหลังจบ: Job 12 → Job 13 → build esm-web (group) → Job 8 → env → Job 11 → Restart esm-rest
+# 🔴 Job esm-dump ต้องจบแล้ว (ดิสก์ esm-dump-work ใช้ได้ทีละ pod)
+# ผล: Jobs → esm-refresh → Pods → Logs (บรรทัดท้าย DONE (check) / DONE (restore))
+# 📄 docs/modules/inet-migration.md §17
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-refresh
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - name: REF
+              value: "b38237d83ede99794a273cba0a08cfb85c0570cd"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              cd /sql
+              curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/fetch_verified.sh" -o fetch_verified.sh
+              curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/openshift/db-setup-job/16-refresh-files.sha256" -o /tmp/list
+              {
+                echo "f71650d35fd9c92193ebd5d5269e2d817f131a429ee239e7b07528c5473c83bf  fetch_verified.sh"
+                echo "d7b22a465534c651a5249d8beeec325e4149c48be59e23e272d68ae9a994d7a1  /tmp/list"
+              } > /tmp/sums
+              sha256sum -c /tmp/sums
+              sh fetch_verified.sh /tmp/list
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: run
+          image: docker.io/library/postgres:18
+          terminationMessagePolicy: FallbackToLogsOnError
+          envFrom:
+            - secretRef:
+                name: esm-db-admin
+          env:
+            - name: ACTION
+              value: "check"
+            - name: CONFIRM
+              value: ""
+            - name: HOME
+              value: /tmp
+            - name: PGPORT
+              value: "5002"
+          command: ["bash", "/sql/16_refresh_run.sh"]
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+            - name: work
+              mountPath: /work
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: sql
+          emptyDir: {}
+        - name: work
+          persistentVolumeClaim:
+            claimName: esm-dump-work
