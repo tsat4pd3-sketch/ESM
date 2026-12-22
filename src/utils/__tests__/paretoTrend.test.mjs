@@ -93,3 +93,20 @@ test('ตารางสรุปรายถัง: เลือกเดือ
     { from: '2026-11-01', to: '2026-11-30', scale: 'month', valOf: r => (r.baht == null ? null : r.baht) });
   assert.deepEqual([m.rows[0].value, m.rows[0].count, m.rows[0].qty, m.rows[0].recs, m.skipped], [1050, 1, 51, 2, 1]);
 });
+
+test('% บนป้าย = เทียบต้นเส้น · ขาลงไม่ติดลบเกิน 100% (เคสรูป 22/12: เดิมขึ้น −149%)', () => {
+  const rows = [112, 73, 55, 41, 17].map((v, i) => ({ key: String(i), value: v }));
+  const d = trendDirection(rows);
+  assert.equal(d.dir, 'down');
+  assert.ok(d.changePct < -100, 'ตัวตัดสินทิศทางเดิมไม่เปลี่ยน');
+  assert.equal(Math.round(d.pctFromStart), -85);
+  // ลดหนักจนเส้นชนพื้น = −100% พอดี ไม่ต่ำกว่า
+  const hard = trendDirection([90, 40, 0, 0, 0].map((v, i) => ({ key: String(i), value: v })));
+  assert.ok(hard.pctFromStart >= -100);
+});
+
+test('ต้นเส้น = 0 (เริ่มจากไม่เกิด) ⇒ pctFromStart = null ไม่ใช่ ∞', () => {
+  const d = trendDirection([0, 0, 0, 40, 80].map((v, i) => ({ key: String(i), value: v })));
+  assert.equal(d.dir, 'up');
+  assert.equal(d.pctFromStart, null);
+});

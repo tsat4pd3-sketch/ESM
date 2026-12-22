@@ -8,7 +8,10 @@
    • 🔴 **ถังที่ช่วงเลือกครอบไม่เต็ม (`partial`) ห้ามเอาไปตัดสินทิศทาง** — เดือนนี้วันที่ 21 มีแค่ 21 วัน
      ⇒ ยอดย่อมต่ำกว่าเดือนเต็ม แล้วจะอ่านเป็น "ลดลง" ทั้งที่ยังไม่จบเดือน · ยังวาดอยู่ (จาง) แต่ไม่นับ
    • ทิศทาง = เส้นตรง least squares บนถังเต็ม · ต้องมี ≥ `MIN_POINTS` ถัง ไม่งั้น `unknown` (ห้ามเดา)
-     · `changePct` = ค่าบนเส้นจากถังแรก→ถังสุดท้าย เทียบค่าเฉลี่ย · |changePct| < `FLAT_PCT` = ทรงตัว
+     · ตัดสินทิศทาง: ค่าบนเส้นจากถังแรก→ถังสุดท้าย เทียบค่าเฉลี่ย (`changePct`) · |changePct| < `FLAT_PCT` = ทรงตัว
+     · **ตัวเลข % ที่โชว์บนป้าย = `pctFromStart`** = (ปลายเส้น − ต้นเส้น) ÷ ต้นเส้น (22/12 · คำสั่ง user)
+       เดิมโชว์ `changePct` ⇒ ขาลงได้ "−149%" ซึ่งอ่านไม่ได้ (ลดเกิน 100% ไม่มีจริง) · เส้นถูกตัดที่ 0 จึงลดได้ไม่เกิน −100%
+       ต้นเส้น = 0 (เริ่มจากไม่เกิดเลย) ⇒ `null` — หารไม่ได้ ห้ามเขียนเป็น ∞/เลขมั่ว
    • แถวที่ไม่มีวันที่/อยู่นอกช่วง = นับแยก `outside` ให้จอเขียน (ห้ามหายเงียบ)
    • 🔴 **ช่วงก่อนระบบมีข้อมูล ≠ 0** — `dataFrom` = วันแรกที่พาเรโตทั้งก้อน (ทุกประเภท) มีแถว ⇒ ถังที่จบก่อนวันนั้น
      ตัดออกจากแกน (`noDataBefore`) · ถังที่คร่อมวันนั้น = `partial` (เจอจริงตอนจำลอง 21/12: ม.ค.–ก.ค. นับเป็น 0
@@ -70,22 +73,25 @@ export function trendSeries(recs = [], { from, to, scale, valOf = (r) => Number(
 
 /**
  * ทิศทางจากถังเต็ม (ไม่นับ `partial`)
- * @returns `{ dir: 'up'|'down'|'flat'|'unknown', reason?: 'few'|'sparse', n, active, slope, mean, changePct, fit: Map<key, number> }`
+ * @returns `{ dir: 'up'|'down'|'flat'|'unknown', reason?: 'few'|'sparse', n, active, slope, mean, changePct, pctFromStart, fitStart, fitEnd, fit: Map<key, number> }`
  */
 export function trendDirection(rows = [], { minPoints = MIN_POINTS, flatPct = FLAT_PCT, minActive = MIN_ACTIVE } = {}) {
   const pts = rows.filter(r => !r.partial);
   const n = pts.length;
   const active = pts.filter(r => r.value > 0).length;
-  if (n < minPoints) return { dir: 'unknown', reason: 'few', n, active, slope: null, mean: null, changePct: null, fit: new Map() };
-  if (active > 0 && active < minActive) return { dir: 'unknown', reason: 'sparse', n, active, slope: null, mean: null, changePct: null, fit: new Map() };
+  const none = { slope: null, mean: null, changePct: null, pctFromStart: null, fitStart: null, fitEnd: null, fit: new Map() };
+  if (n < minPoints) return { dir: 'unknown', reason: 'few', n, active, ...none };
+  if (active > 0 && active < minActive) return { dir: 'unknown', reason: 'sparse', n, active, ...none };
   const xm = (n - 1) / 2;
   const mean = pts.reduce((s, r) => s + r.value, 0) / n;
   let sxy = 0, sxx = 0;
   pts.forEach((r, i) => { sxy += (i - xm) * (r.value - mean); sxx += (i - xm) ** 2; });
   const slope = sxx ? sxy / sxx : 0;
   const fit = new Map(pts.map((r, i) => [r.key, Math.max(0, mean + slope * (i - xm))]));
-  if (mean === 0) return { dir: 'flat', n, active, slope: 0, mean, changePct: 0, fit };
+  if (mean === 0) return { dir: 'flat', n, active, slope: 0, mean, changePct: 0, pctFromStart: 0, fitStart: 0, fitEnd: 0, fit };
   const changePct = (slope * (n - 1)) / mean * 100;
   const dir = Math.abs(changePct) < flatPct ? 'flat' : changePct > 0 ? 'up' : 'down';
-  return { dir, n, active, slope, mean, changePct, fit };
+  const fitStart = fit.get(pts[0].key), fitEnd = fit.get(pts[n - 1].key);
+  const pctFromStart = fitStart > 0 ? (fitEnd - fitStart) / fitStart * 100 : null;
+  return { dir, n, active, slope, mean, changePct, pctFromStart, fitStart, fitEnd, fit };
 }

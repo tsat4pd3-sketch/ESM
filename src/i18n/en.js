@@ -22053,6 +22053,9 @@ const EN = {
   'สรุปราย': 'Summary by ',
   'เทียบช่วงก่อน': 'vs previous',
   'รายการตีมูลค่าไม่ได้': 'unpriced items',
+  '(เริ่มจากไม่เกิดเลย)': '(from zero)',
+  'ต้นเส้น': 'line start',
+  'ปลายเส้น': 'line end',
 };
 
 export default EN;
