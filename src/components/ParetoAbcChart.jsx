@@ -397,7 +397,8 @@ export default function ParetoAbcChart({
               </div>
 
               {isTrend && (
-                <ParetoTrendView recs={drillRecs} range={trendRange} money={money} unit={unitOf} dataFrom={dataFrom} />
+                <ParetoTrendView recs={drillRecs} range={trendRange} money={money} unit={unitOf} dataFrom={dataFrom}
+                  qtyUnit={unit} hasMoney={hasMoney} />
               )}
 
               {/* มิติหมายเหตุ: อธิบายว่าจับกลุ่มมายังไง + ชวนยกระดับกลุ่มใหญ่เป็นประเภทจริง */}
@@ -446,7 +447,9 @@ export default function ParetoAbcChart({
                 </div>
               )}
 
-              {/* รายการดิบ (มากสุดก่อน) — เห็นหมายเหตุพนักงานจริง */}
+              {/* รายการดิบ (มากสุดก่อน) — เห็นหมายเหตุพนักงานจริง
+                  📈 22/12 แท็บแนวโน้ม = ตารางสรุปรายถังแทน (user: "เลือกเดือนก็ควรรวมเดือน ไม่ใช่แต่รายวัน") */}
+              {!isTrend && <>
               <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text2)', margin: '16px 0 7px', paddingBottom: 5, borderBottom: '1px solid var(--border)' }}>
                 {tr("รายการจริง")} ({drillRecs.length})
               </div>
@@ -466,6 +469,7 @@ export default function ParetoAbcChart({
                 ))}
                 {drillRecs.length > 40 && <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', padding: 6 }}>{tr('… และอีก')} {drillRecs.length - 40} {tr('รายการ')}</div>}
               </div>
+              </>}
             </div>
           </div>
         </div>

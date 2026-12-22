@@ -258,10 +258,12 @@ export function parseQuestion(text, today, { shiftNow = null } = {}) {
   const subject = subjectOf(t);
   if (!it) return { intent: null, period: null, periodDefault: null, subject, shift: null };
   /* 📊 กราฟรายเดือน (21/12 · ต้นแบบ = ค้นปัญหาเท่านั้น) — ไม่บอกช่วง = ทั้งปีนี้ · พิมพ์ "ปีนี้/ทั้งปี" = นับว่าระบุแล้ว */
-  const chart = it.key === 'dt_search' ? chartFromText(t) : null;
+  const chart = CHART_INTENTS.includes(it.key) ? chartFromText(t) : null;
   if (chart && !p && !sh) p = /ปีนี้|ทั้ง\s*ปี/.test(t) ? chartYearPeriod(today, { explicit: true }) : null;
   if (p?.error || sh?.error) return { intent: it.key, period: null, periodDefault: null, subject, shift: null, error: p?.error || sh.error };
-  return { intent: it.key, period: p, periodDefault: p ? null : (chart ? 'year' : it.defaultPeriod), subject, chart,
+  /* ขอกราฟ = คำสั่งทำกราฟไม่ใช่ชื่อไลน์ ("oee HDF1 กราฟรายเดือน" → HDF1) · ค้นปัญหาใช้ keyword แยกอยู่แล้ว */
+  const subj = chart && it.key !== 'dt_search' ? subjectOf(t.replace(CHART_WORDS, ' ').replace(CHART_TAIL, ' ')) : subject;
+  return { intent: it.key, period: p, periodDefault: p ? null : (chart ? 'year' : it.defaultPeriod), subject: subj, chart,
     shift: sh ? { key: sh.shift, label: sh.label } : null,
     stockKind: it.key === 'stock_min' ? stockKindOf(t) : null,
     keyword: it.key === 'dt_search' ? keywordOf(t) : null,
@@ -309,6 +311,18 @@ function keywordOf(t) {
    ต้นแบบเฉพาะ "ค้นปัญหา" · ตัวเลขทุกแท่งมาจากแถวที่ค้นเจอ (AI ไม่สร้างตัวเลข) · ถัง/ป้ายแกนจาก `timeRange.js` */
 const CHART_WORDS = /(ช่วย)?\s*(ทำ|สร้าง|วาด|ขอ|ดู|แสดง|โชว์)?\s*(ออกมา)?\s*(เป็น)?\s*(กราฟ(แท่ง)?|chart|แผนภูมิ)|ราย\s*เดือน|ทั้ง\s*ปี|ปีนี้|monthly/gi;
 const CHART_TAIL = /\s*(ให้|ไห้)?\s*(หน่อย|ด้วย)?\s*(ได้)?\s*(ไหม|มั้ย|มั๊ย|มั๊ยครับ|ครับ|ค่ะ|คะ)?\s*$/;
+/** เจตนาที่รับคำขอกราฟรายเดือน (22/12) — ค้นปัญหา = วาดในแชท (ไม่มีหน้าไหนมีกราฟนี้) ·
+ *  OEE = **ลิงก์ไปแท็บแนวโน้มที่มีกราฟอยู่แล้ว** (คำสั่ง user "มีกราฟอยู่แล้ว แค่ขึ้นลิงก์ให้กดไปหน้านั้น") */
+export const CHART_INTENTS = ['dt_search', 'oee'];
+/** ลิงก์ `/oee-analytics` แท็บแนวโน้ม แท่งละเดือน + ช่วง + ไลน์ ตามคำถาม
+ *  ไลน์ที่มีไลน์ลูก = `?dept=` (หน้านั้นรวมลูกให้ — ตรงกับคำตอบแชทที่ "รวมไลน์ลูก") · ไลน์เดี่ยว = `?line=` */
+export function oeeTrendLink({ lineName = null, hasKids = false, period } = {}) {
+  const q = new URLSearchParams({ tab: 'trend', scale: 'month' });
+  if (period?.from) q.set('from', period.from);
+  if (period?.to) q.set('to', period.to);
+  if (lineName) q.set(hasKids ? 'dept' : 'line', lineName);
+  return `/oee-analytics?${q.toString()}`;
+}
 /** ขอกราฟไหม — วันนี้มีแบบเดียว = `'month'` (แท่งละ 1 เดือน) · ไม่ขอ = `null` */
 export const chartFromText = (t) => (/กราฟ|chart|แผนภูมิ|ราย\s*เดือน|monthly/i.test(String(t || '')) ? 'month' : null);
 /** ช่วง "ปีนี้" ของกราฟรายเดือน — ไม่ก่อนวันที่ระบบเริ่มเก็บข้อมูล (`ALL_FROM`) */

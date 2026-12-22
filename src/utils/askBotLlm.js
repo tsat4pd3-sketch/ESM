@@ -21,7 +21,7 @@ const SHIFTS = ['day', 'night', 'current', 'previous'];
 const KIND_TEXT = { line: 'หน้าไลน์', spare: 'อะไหล่', kanban: 'คัมบัง' };
 /* คำอธิบายเครื่องมือ (ให้ AI อ่าน) + ประโยคมาตรฐานที่ parseQuestion จับเจตนาได้แน่ */
 const TOOL_DEFS = {
-  oee:           { say: 'oee',                desc: 'ค่า OEE (%A %P %Q) ของไลน์ที่ระบุ — ต้องมีชื่อไลน์', subject: 'line', needSubject: true },
+  oee:           { say: 'oee',                desc: 'ค่า OEE (%A %P %Q) ของไลน์ที่ระบุ — ต้องมีชื่อไลน์ · ขอกราฟรายเดือนได้ (chart)', subject: 'line', needSubject: true, chart: true },
   oee_lowest:    { say: 'oee ต่ำสุด',          desc: 'จัดอันดับไลน์ที่ OEE ต่ำสุด', subject: null },
   downtime_top:  { say: 'downtime สูงสุด',     desc: 'สาเหตุเครื่องหยุด (downtime) ที่นานที่สุด — ใส่ไลน์ได้', subject: 'line' },
   down_now:      { say: 'เครื่องหยุดตอนนี้',     desc: 'เครื่องที่หยุดอยู่ ณ ตอนนี้ — ใส่ไลน์ได้ · ไม่ใช้ช่วงเวลา', subject: 'line', timeless: true },
