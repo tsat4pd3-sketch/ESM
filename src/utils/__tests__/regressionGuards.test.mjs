@@ -11537,8 +11537,8 @@ test('🖼️ plan-slip-frame-single-entry — กรอบ "คิวตาม�
      = สัญญาณกับสิ่งรบกวนสลับที่กัน (เจอจากภาพหน้าจอ user 13/11) */
   if (/#[0-9a-fA-F]{3,8}\b/.test(frame))
     bad.push('src/components/PlanSlipFrame.jsx (มีสีดิบ — ต้องใช้ var(--text)/var(--muted) เท่านั้น)');
-  if (!/var\(--text\)/.test(frame) || !/var\(--muted\)/.test(frame))
-    bad.push('src/components/PlanSlipFrame.jsx (ไม่ได้ใช้ token สีของธีม)');
+  if (!/var\(--text\)/.test(frame) || !/var\(--muted\)/.test(frame) || !/var\(--red\)/.test(frame))
+    bad.push('src/components/PlanSlipFrame.jsx (ไม่ได้ใช้ token สีของธีม — กรอบขาว --text · กรอบแดง --red · ไม่รู้กรอบ --muted)');
   /* 🔴 ไม่รู้กรอบ = ไม่วาด (ห้ามวาดกล่องกว้าง 0 ทิ้งไว้) */
   if (!/planWidthPct > 0/.test(frame))
     bad.push('src/components/PlanSlipFrame.jsx (ไม่ได้กันกรณีไม่มีกรอบให้วาด)');
@@ -11552,6 +11552,29 @@ test('🖼️ plan-slip-frame-single-entry — กรอบ "คิวตาม�
     + ' ⇒ บนจอธีมสว่างที่หน้างานใช้ กรอบของใบที่หลุดแผนแทบมองไม่เห็น แต่ใบที่ตรงแผนเห็นชัด'
     + '\nfix: พิกัดจาก planFramePct() (utils/heijunkaQueue.js) · วาดด้วย <PlanSlipFrame> เท่านั้น'
     + '\n     📄 docs/modules/production-plan.md §กรอบคิวตามอุดมคติ');
+});
+
+test('🎨 heijunka-bar-state-single-entry — สีแท่งไทม์ไลน์ Heijunka มาจาก barState ชุดเดียว (22/12)', () => {
+  const bad = [];
+  const read = (rel) => stripComments(readSrc(rel));
+  for (const rel of ['src/pages/Management.jsx', 'src/pages/Dashboard.jsx']) {
+    const src = read(rel);
+    if (!/BAR_STATE_META\[barState\]/.test(src))
+      bad.push(`${rel} (ไม่ได้อ่านสีแท่งจาก BAR_STATE_META[barState])`);
+    /* ลายเซ็นสูตรสีเดิมในหน้า: ตัดสินสีจาก isLateDone/isDelayed เอง */
+    if (/(?:isLateDone|isDelayed)\s*\?\s*(?:'#|'bad'|'good'|'warn')/.test(src) || /o\.isDone \? 'good' : isDelayed/.test(src))
+      bad.push(`${rel} (ตั้งสีแท่งเองจาก isLateDone/isDelayed)`);
+    if (!/<ShiftHalfTag\b/.test(src))
+      bad.push(`${rel} (ไม่ได้ใช้ <ShiftHalfTag> — ไฮไลต์กะปัจจุบันต้องมาจากของกลาง)`);
+  }
+  const q = read('src/utils/heijunkaQueue.js');
+  if (!/export function barStateOf/.test(q) || !/it\.barState = barStateOf\(it\)/.test(q))
+    bad.push('src/utils/heijunkaQueue.js (คิวกลางไม่ได้เติม barState ให้ทุกใบ)');
+  assert.deepEqual(bad, [], 'สีแท่ง Heijunka ผิดกติกา:\n' + bad.join('\n')
+    + '\nwhy: 22/12 user กำหนดความหมายสีใหม่ (ฟ้า ในกรอบ · เขียว ปิดทัน · ส้ม ยังไม่ปิดแต่เลยกรอบ · แดง ปิดเลยกรอบ)'
+    + ' และสั่งว่า "ต้องเป็นของกลาง ไม่ควรแยกระบบ" — เดิม 2 จอตั้งสีเอง (Management ใช้ hex · เสร็จช้าคนละสี) = บอร์ดเดียวกันอ่านคนละความหมาย'
+    + '\nfix: ใช้ item.barState + BAR_STATE_META (utils/heijunkaQueue.js) · ไฮไลต์กะใช้ components/ShiftNowMark.jsx'
+    + '\n     📄 docs/modules/production-plan.md §สีแท่ง/กรอบประ');
 });
 
 test('⏱️ stretch-over-breaks-single-entry — "ยืดคร่อมเวลาพัก" ห้ามเขียนลูปเองในหน้า', () => {

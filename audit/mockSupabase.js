@@ -1614,11 +1614,51 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
       }
     })()
   : null
+/* 🕒 `?fx=heijunka` — ฉากบอร์ด Heijunka ครบทุกสีแท่ง/กรอบ (22/12 · งานไทม์ไลน์) ─────────────
+   ไลน์เดียว · วันงาน 2026-12-22 · กะเช้า (ปิดแล้ว) + กะดึก (เปิดอยู่) · นโยบายพักชุดจริงของโรงงาน
+   ถ่ายจอด้วยเวลาปลอม 22/12 21:45 (audit/README §ถ่ายจอไทม์ไลน์) · ไม่ใส่พารามิเตอร์ = mock เดิมเป๊ะ */
+const FX_HJ = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fx') === 'heijunka'
+  ? (() => {
+      const D = '2026-12-22', L = LINE_NAME(1)
+      const at = (d, hm) => `${d}T${hm}:00+07:00`
+      const bp = (id, shift, st, min, name, ot = 'always') => ({ id, shift, start_time: st, duration_min: min, name, process_type: 'common', ot_scope: ot, anchor: 'clock', offset_min: null, is_active: true, sort_order: id })
+      const ord = (n, sid, mat, qty, open, conf = null, o = {}) => ({ id: `fx-${n}`, session_id: sid, prod_no: `P${String(n).padStart(3, '0')}`, mat_no: mat, part_name: mat, qty,
+        status: conf ? 'confirmed' : 'open', opened_at: open, confirmed_at: conf, qty_ok: conf ? qty : null, qty_actual: conf ? qty : Math.round(qty * 0.4), qty_target: null, is_manual: false, machine_no: null, ...o })
+      return {
+        production_sessions: [
+          { id: 'fx-day', line_name: L, shift: 'day', status: 'closed', work_date: D, start_time: '08:00', created_at: at(D, '08:00'), dr_products: null },
+          { id: 'fx-night', line_name: L, shift: 'night', status: 'open', work_date: D, start_time: '20:00', created_at: at(D, '20:00'), dr_products: null },
+        ],
+        prod_orders: [
+          ord(1, 'fx-day', 'FX-A', 60, at(D, '08:00'), at(D, '09:30')),   // คร่อมพักประชุม 08:00–08:40 · ปิดทัน
+          ord(2, 'fx-day', 'FX-A', 60, at(D, '10:00'), at(D, '11:45')),   // ปิดช้า
+          ord(3, 'fx-day', 'FX-B', 80, at(D, '10:05'), at(D, '13:00')),
+          ord(4, 'fx-day', 'FX-A', 120, at(D, '14:00'), at(D, '17:10')),  // ปิดช้า
+          ord(5, 'fx-night', 'FX-A', 40, at(D, '20:00'), at(D, '21:15')), // ปิดทัน
+          ord(6, 'fx-night', 'FX-B', 80, at(D, '20:05')),                 // ยังไม่ปิด · ในกรอบ
+          ord(7, 'fx-night', 'FX-A', 150, at(D, '21:00')),                // ยังไม่ปิด · คาดว่าเลยกรอบ? (ตามคิว)
+        ],
+        dr_products: [
+          { mat_no: 'FX-A', name: 'BRKT FX-A', cycle_time_sec: 60, image_url: '', line_name: L, pair_mat_no: null },
+          { mat_no: 'FX-B', name: 'PNL FX-B', cycle_time_sec: 45, image_url: '', line_name: L, pair_mat_no: null },
+        ],
+        break_policies: [
+          bp(1, 'day', '08:00', 40, 'ประชุม/QA'), bp(2, 'day', '10:00', 10, 'พักเช้า'), bp(3, 'day', '11:50', 50, 'พักกลางวัน'),
+          bp(4, 'day', '15:00', 10, 'พักบ่าย'), bp(5, 'day', '17:30', 30, 'พักก่อน OT', 'ot'), bp(6, 'day', '19:40', 20, '5ส. ท้ายกะ OT', 'ot'),
+          bp(7, 'night', '20:00', 40, 'ประชุม/QA'), bp(8, 'night', '22:00', 30, 'พักดึก'), bp(9, 'night', '00:30', 10, 'พัก'),
+          bp(10, 'night', '02:30', 50, 'พักทานข้าว'), bp(11, 'night', '05:30', 10, 'พัก'), bp(12, 'night', '07:40', 20, '5ส. ท้ายกะ'),
+        ],
+        break_line_rules: [], downtime_logs: [], defect_logs: [], customer_shipping_orders: [], line_stock_summary: [],
+        production_plan_lots: [], quality_bin_records: [],
+      }
+    })()
+  : null
 const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
 const rowsFor = (table) => {
   if (table === 'display_rotations' && ROT_PATHS) {
     return [{ enabled: true, items: ROT_PATHS.split(',').map(path => ({ path, sec: 20 })), default_sec: 20, pause_sec: 120, reload_min: 0 }]
   }
+  if (FX_HJ && FX_HJ[table]) return FX_HJ[table]
   if (WF_DASH && WF_DASH[table]) return WF_DASH[table]
   if (table === 'wf_defs' && WF_GRID_FIXTURE) return WF_GRID_FIXTURE
   if (table === 'wf_defs' && WF_GRID_DUTY) return WF_GRID_DUTY
