@@ -68,6 +68,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 - 2026-12-22 · หลัก · 🔗 AskBot "downtime สูงสุด กราฟ" → ลิงก์พาเรโต downtime นอกแผน แท็บแนวโน้ม /oee-analytics (ตั้งไลน์/ช่วง · กดแท่งดูรายเดือน) ไม่โหลดข้อมูลในแชท · `askBot.js` `askBotQuery.js` `askBotLlm.js` · ไม่มี migration/edge · 📄 `askbot.md`
+- 2026-12-22 · หลัก · ✅ merge ข้อมูลจำลอง (audit/mockSupabase.js) เพิ่มแถว act06_qcc + cqi15_event_check_matrix + cqi15_event_approvals ครบช่อง NOT NULL — QCC ภาพรวม / กดแถว Event Log ไม่ CRASH ใน harness อีก (แอปจริงไม่เปลี่ยน · ข้อมูลจริงว่างไม่ได้อยู่แล้ว) · merge e5d1107201176223a118073e1c4dd4196c0f2773
 - 2026-12-22 · หลัก · 📊 AskBot "ยอดผลิต/ของเสีย กราฟรายเดือน" วาดแท่งละเดือนในแชท (ไม่มีหน้าไหนมีกราฟชิ้นรายเดือน · สูตรเดิมทีละเดือน · เดือนไม่มีกะ = ไม่มีแท่ง) + แก้ "รายเดือน 060" ถูกอ่านเป็น มิ.ย. · `askBot.js` `askBotQuery.js` `askBotLlm.js` · mock `?askdt=1` · ไม่มี migration/edge · 📄 `askbot.md`
 - 2026-12-22 09:30 · หลัก · 🚀 user สั่ง deploy ทันทีกลางวัน ("deploy ขึ้นระบบเลย") — ดัน % ป้ายแนวโน้มพาเรโต (5f753aa) ขึ้นก่อนเลิกกะด้วยป้าย deploy-now · ไม่มี migration
 - 2026-12-22 · หลัก · 🔧 **ทีม PM ใหม่ "PD TECH (PM)" — แผน PM ของช่างเทคนิคประจำไลน์ฝ่ายผลิต** (ไม่รับ MO · ติ๊กรายคนที่ /add-user) — ของกลาง `src/utils/pmOnlyTeams.js` + `pmTeamsForUser`/`moTeamsOnly`/`isMoTeam`/`moTeamOptions` ใน `mtnTeams.js` · หน้า PM 3 หน้า + ฝั่ง MO (`MtnRepair` · `MyQueuePanel` · `Tpm`) · migration `20261222_pd_tech_pm_team_dr.sql` (DR · ลงแล้ว) · 📄 `pm-hub-check-setup.md`
