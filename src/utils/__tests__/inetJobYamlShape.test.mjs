@@ -8,9 +8,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.cwd();
-const DIR = 'inet/stack/openshift/db-setup-job/';
-// Job ที่ยังใช้งาน (8 ระบบกรุ๊ป · 11 ล้าง TSAT4 · 12 รวมฐาน · 13 บริการฐานรวม)
-const JOBS = ['8-group-plant-scope.yaml', '11-blank-tsat4.yaml', '12-merge-dr.yaml', '13-merged-services.yaml'];
+const DIR = 'inet/stack/openshift/';
+// Job ที่ยังใช้งาน (8 ระบบกรุ๊ป · 11 ล้าง TSAT4 · 12 รวมฐาน · 13 บริการฐานรวม · dump สำเนาใหม่จาก Supabase)
+const JOBS = ['db-setup-job/8-group-plant-scope.yaml', 'db-setup-job/11-blank-tsat4.yaml', 'db-setup-job/12-merge-dr.yaml',
+  'db-setup-job/13-merged-services.yaml', 'dump-job/4-run-from-git.yaml'];
 
 // เนื้อสคริปต์ใน YAML = บรรทัดหลัง "- |" ที่เยื้องลึกกว่า
 function scriptBlocks(y) {

@@ -114,7 +114,7 @@
 .card {
   border-radius: 12px;
   border-color: var(--border);
-  background: var(--card);
+  background-color: var(--card);   /* 22/12 เดิม `background:` ล้าง background-image ⇒ การ์ดทุกใบเสียพื้นไล่เฉด --card-surf (CLAUDE.md §ไล่เฉด) · ตั้งแค่สีพื้น */
 }
 
 /* ── 2. ตารางมาตรฐาน Core ทั้งระบบ (หัวทึบ --core-head · เส้นคอลัมน์ --core-grid · hover --core-pick) ── */
@@ -150,22 +150,19 @@
   box-shadow: none;
 }
 
-.card table tbody tr:hover td,
-.table-sticky table tbody tr:hover td {
-  background: var(--core-pick);
+/* 22/12 hover เฉพาะอุปกรณ์มีเมาส์ (UI-CONVENTIONS) — จอสัมผัสแตะแถวแล้วสีค้าง */
+@media (hover: hover) and (pointer: fine) {
+  .card table tbody tr:hover td,
+  .table-sticky table tbody tr:hover td {
+    background: var(--core-pick);
+  }
 }
 
 .table-sticky {
   -webkit-overflow-scrolling: touch;
 }
 
-/* ── 3. เมนูย่อยด้านซ้ายสไตล์ Core (เส้นเขียวซ้าย + พื้น --core-pick เมื่อเลือก) ── */
-.nav-link.active {
-  background: var(--core-pick);
-  color: var(--text);
-  font-weight: 700;
-  box-shadow: inset 3px 0 0 var(--accent);
-}
+/* ── 3. (22/12 ถอด .nav-link.active — ไม่มีลิงก์เมนูไหนใส่ class active · เมนูที่เลือกอยู่ใช้ navRow()/aria-current ใน App.jsx) ── */
 
 /* ── 4. แถบกรอง 1 แถว + รองรับมือถือ/แท็บเล็ต ── */
 .filter-bar {

@@ -188,16 +188,16 @@ export const liveWinOf = (card) => SENSOR_LIVE_WINS.find(w => w.key === card?.wi
 
 /** รูปแบบกราฟ */
 export const CUSTOM_CHARTS = [
-  { key: 'kpi', label: 'ตัวเลข' },
-  { key: 'bar', label: 'แท่ง' },
+  { key: 'kpi', label: 'การ์ดตัวเลข' },
+  { key: 'bar', label: 'แท่ง/คอลัมน์' },
   { key: 'line', label: 'เส้น' },
   { key: 'pareto', label: 'พาเรโต' },
   { key: 'table', label: 'ตาราง' },
   /* 📊 15/12 เฟส A — วงกลม (ค่ารวมได้ ไม่ใช่แกนเวลา) · พื้นที่ (แกนเวลา) · กระจาย (ต้องมีตัวชี้วัดที่สอง) · เกจ (ไม่แบ่ง) */
   { key: 'pie', label: 'วงกลม' },
   { key: 'area', label: 'พื้นที่' },
-  { key: 'scatter', label: 'กระจาย' },
-  { key: 'gauge', label: 'เกจ' },
+  { key: 'scatter', label: 'กระจาย (XY)' },
+  { key: 'gauge', label: 'มาตรวัด' },
 ];
 /** เรียงแถว (แกนที่ไม่ใช่เวลา) · auto = ลำดับตามชนิด (ไลน์ = ทะเบียน · กะ = ตายตัว · อื่นๆ = มาก→น้อย) */
 export const CUSTOM_SORTS = [
@@ -284,13 +284,13 @@ export function chartsFor(card = {}) {
 /* 📊 22/12 user "เติมแท่งนอนกับ 100% stacked ก่อน"
    แท่งนอน = แกนกลุ่มที่ไม่ใช่เวลา (ชื่อยาว เช่น พาร์ท/เครื่อง อ่านง่ายกว่า) · ไม่ใช้กับตัวชี้วัดที่สอง (2 กราฟต้องแกน X เดียวกัน)
    ไม่ใช้กับพาเรโต (มาตรฐานสากล = แท่งตั้งเท่านั้น · CLAUDE.md §Pareto) */
-export const BAR_ORIENTS = [{ key: 'v', label: 'แท่งตั้ง' }, { key: 'h', label: 'แท่งนอน' }];
+export const BAR_ORIENTS = [{ key: 'v', label: 'คอลัมน์ (แนวตั้ง)' }, { key: 'h', label: 'แท่ง (แนวนอน)' }];
 export function canHorizontal(card = {}) {
   return card.chart === 'bar' && !!CUSTOM_DIMS[card.dim] && card.dim !== 'none' && !CUSTOM_DIMS[card.dim].time && !card.measure2;
 }
 export const isHorizontal = (card = {}) => card.orient === 'h' && canHorizontal(card);
 /** แท่งย่อยของมิติที่สอง: ซ้อน / ซ้อน 100% / วางคู่ — ซ้อนได้เฉพาะตัวชี้วัดที่บวกกันได้ (sum) ไม่งั้นวางคู่เสมอ */
-export const STACK_MODES = [{ key: 'stack', label: 'ซ้อนกัน' }, { key: 'pct', label: 'ซ้อน 100%' }, { key: 'group', label: 'วางคู่กัน' }];
+export const STACK_MODES = [{ key: 'stack', label: 'เรียงซ้อน' }, { key: 'pct', label: 'เรียงซ้อน 100%' }, { key: 'group', label: 'แบบกลุ่ม' }];
 export function stackModeOf(card = {}) {
   if (!card.dim2 || card.chart !== 'bar' || CUSTOM_MEASURES[card.measure]?.kind !== 'sum') return 'group';
   return card.stack === 'group' || card.stack === 'pct' ? card.stack : 'stack';
@@ -1229,4 +1229,25 @@ export function drillTable(card = {}, items = [], ctx = {}) {
   };
   const shown = sorted.slice(0, DRILL_MAX);
   return { cols, rows: shown.map(rowOf), total: sorted.length, shown: shown.length };
+}
+
+/* 🏷️ 22/12 ชื่อช่องในแผงสร้างการ์ด = ชื่อ field well ของ Power BI (user "เอาคำเป็นมาตรฐานสากล Power BI, Excel ทั้งไทยและอังกฤษ")
+   ชื่อช่องเปลี่ยนตามชนิดแผนภูมิแบบ Power BI: คอลัมน์/เส้น/พื้นที่ = แกน X · แกน Y · แท่งนอน = สลับ · วงกลม = คำอธิบายแผนภูมิ + ค่า ·
+   ตาราง = แถว + ค่า · กระจาย = ค่า (จุด) + แกน X + แกน Y · การ์ดตัวเลข/มาตรวัด = ค่า
+   ภาษาไทยใช้คำของ Power BI/Excel ฉบับภาษาไทย + วงเล็บชื่ออังกฤษ (คนที่เคยใช้ Power BI จับคู่ได้) · ภาษาอังกฤษ = ชื่อ Power BI ตรงๆ (พจนานุกรม en.js)
+   🔴 "ตัวชี้วัดที่สอง" ของระบบนี้ **ไม่ใช่ Secondary y-axis** (กฎ no-dual-y-axis วาดเป็นกราฟใบที่สอง) ⇒ ห้ามตั้งชื่อว่าแกน Y รอง — ยกเว้นกระจาย ที่มันคือแกน Y จริง */
+export const WELL = {
+  x: 'แกน X (X-axis)', y: 'แกน Y (Y-axis)', legend: 'คำอธิบายแผนภูมิ (Legend)', values: 'ค่า (Values)',
+  rows: 'แถว (Rows)', multiples: 'ตัวคูณขนาดเล็ก (Small multiples)', second: 'ค่าที่ 2 — กราฟใบที่สอง (Second value)',
+};
+/** ชื่อช่องของการ์ด: { dim, measure, dim2, measure2 } (เป็นคีย์ของ WELL) */
+export function fieldWells(card = {}) {
+  const ch = card.chart;
+  if (ch === 'pie') return { dim: 'legend', measure: 'values', dim2: 'legend', measure2: 'second' };
+  if (ch === 'table') return { dim: 'rows', measure: 'values', dim2: 'legend', measure2: 'second' };
+  if (ch === 'scatter') return { dim: 'values', measure: 'x', dim2: 'legend', measure2: 'y' };
+  if (ch === 'kpi') return { dim: 'x', measure: 'values', dim2: 'legend', measure2: 'second' };
+  if (ch === 'gauge') return { dim: 'multiples', measure: 'values', dim2: 'legend', measure2: 'second' };
+  if (isHorizontal(card)) return { dim: 'y', measure: 'x', dim2: 'legend', measure2: 'second' };
+  return { dim: 'x', measure: 'y', dim2: 'legend', measure2: 'second' };
 }

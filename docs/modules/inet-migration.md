@@ -360,3 +360,11 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 - **ลำดับบน INET:** ① Job 13 → ② แก้ env 4 ตัวของ `esm-gateway` (Deployment → Environment) → ③ scale `esm-dr-rest`/`realtime`/`storage`/`functions` = 0
   → ④ ลองเปิดหน้า DR (downtime/MTN/PM) บนเว็บ INET · **ถอย:** env กลับ `esm-dr-*` + scale 1 → Job 13 rollback → (ถ้าถอยการรวมฐาน) Job 8 rollback → Job 12 undo
   · ระหว่างนี้เว็บ INET ยังเป็นแบบเดิม (DR = anon) ใช้ได้ เพราะตาราง DR ในฐานรวมยังเปิด anon จนกว่า Job 8 (`20261223a`)
+
+## 17. 🔄 ดึงสำเนาใหม่จาก Supabase ทั้งชุด (22/12/2026 · คำสั่ง user "เอาแบบดึงสำเนาใหม่ทั้งชุด")
+> ที่มา: build `esm-web` จาก main แล้วหน้าแดชบอร์ดขึ้น `Could not find the table 'public.wf_dashboards'` — ฐาน INET = สำเนา 03/12 · migration หลังจากนั้น ~107 ไฟล์ยังไม่ลง ⇒ เลือก "ดึงใหม่ทั้งชุด" แทนไล่ลง migration ทีละไฟล์ (ข้อมูลจะถูกล้างอยู่แล้ว แต่โครงสร้างได้ตรง Render 100%)
+- **ขั้น dump (อ่านอย่างเดียว · ไม่แตะฐาน INET) ✅ ไฟล์พร้อม:** `dump-job/3-secret-disk.yaml` (Secret `esm-dump-source` + ดิสก์ `esm-dump-work` · ไม่มี ConfigMap) → `dump-job/4-run-from-git.yaml` (รูปแบบ Job 12 · ดึง `inet/lib.sh` `inet/10_dump_source.sh` `dump-job/run-dump.sh` จาก GitHub ตรึง sha · image `postgres:18`) · หลัง 17:30 เท่านั้น
+  · ⏳ ยังไม่เคยลองว่าโซน INET ต่อออก Supabase พอร์ต 5432 ได้ (§11) — Job บอกเองตอนรัน
+- **ขั้นนำกลับเข้าฐาน INET ⏳ ยังไม่เขียน** — ต้องซ้อมในเครื่อง (PG 18) ก่อนส่ง · ทางที่วางไว้: ทับในฐานเดิม (ไม่ drop ฐาน เพราะ `pg_net` + cron ของ INET ผูกชื่อฐาน) ·
+  ลบ schema `public`/`archive` แล้ว restore ใหม่ทั้ง 2 ฐาน → ตั้งค่าที่หายไปกับ schema ซ้ำ (02 realtime · 03 storage · 04 grants · 06 ตัด URL cloud · 09 กุญแจ push) → Job 12 รวม → Job 13 → Job 8 → Job 11 → restart `esm-rest`
+  · 🔴 ต้องตัดสินตอนเขียน: `auth.users` ของ INET ผ่าน GoTrue migrate แล้ว — restore แบบ data-only อาจคอลัมน์ไม่ตรง · ผู้ใช้ใหม่หลัง 03/12 ต้องมีใน auth ไม่งั้น FK ของ `profiles` ล้ม
