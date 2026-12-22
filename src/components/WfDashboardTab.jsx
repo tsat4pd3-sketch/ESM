@@ -64,7 +64,7 @@ import { QBIN_EMBED } from '../utils/oee';
 import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, CALC_OPS, sourceOf, chartsFor, normalizeCustom,
   customAggregate, fmtCustom, CUSTOM_SORTS, CUSTOM_BETTER, SERIES_MAX, dim2Options, measure2Options, targetLevel, needsCustomDefects, needsCustomKpi, customExtraSrcs, canSeeSource, STOCK_TYPES, customSensorKinds, calcMeasuresOf, calcText,
   CALC_MAX_TERMS, CUSTOM_TCALCS, CUSTOM_MA_N, tcalcAllowed, tcalcText, calcTerms, dashAlertDue,
-  drillTable, dtRollupPlan, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf, BAR_ORIENTS, canHorizontal, STACK_MODES, stackModeOf } from '../utils/wfDashCustom';
+  drillTable, dtRollupPlan, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf, BAR_ORIENTS, canHorizontal, STACK_MODES, stackModeOf, WELL, fieldWells } from '../utils/wfDashCustom';
 import Modal from './Modal';
 import { ALL } from '../utils/filterLabels';
 import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, SENSOR_CHARTS, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
@@ -1427,7 +1427,7 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                   .sort((a, b) => String(a.scope_value || '').localeCompare(String(b.scope_value || ''), 'th') || String(a.name).localeCompare(String(b.name), 'th'));
                 return (
                   <>
-                    <div style={label}>{tr('① แหล่งข้อมูล')}</div>
+                    <div style={label}>{tr('① แหล่งข้อมูล (Data source)')}</div>
                     <select value={src.key} onChange={e => setC({ src: e.target.value })} style={inp} aria-label={tr('แหล่งข้อมูล')}>
                       {CUSTOM_SOURCES.map(x => {
                         const ok = canSeeSource(x.key, ctx.canPage);   // เปิดหน้าเจ้าของข้อมูลไม่ได้ = เลือกไม่ได้ (การ์ดเดิมที่เลือกไว้ยังเห็นค่าเดิม)
@@ -1512,8 +1512,8 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                         <div style={{ ...muted, marginTop: 3 }}>{tr('เหลือง = เกินค่าเตือน · แดง = เกินเกณฑ์สูง หรือต่ำกว่าเกณฑ์ต่ำ · วาดเส้นประบนกราฟ')}</div>
                       </>
                     )}
-                    <div style={label}>{tr('② แบ่งตาม')}</div>
-                    <select value={cur.dim} onChange={e => setC({ dim: e.target.value })} style={inp} aria-label={tr('แบ่งตาม')}>
+                    <div style={label}>② {tr(WELL[fieldWells(cur).dim])}</div>
+                    <select value={cur.dim} onChange={e => setC({ dim: e.target.value })} style={inp} aria-label={tr(WELL[fieldWells(cur).dim])}>
                       {src.dims.map(k => <option key={k} value={k}>{tr(CUSTOM_DIMS[k].label)}</option>)}
                     </select>
                     {src.key === 'wf' && (cur.dim === 'wf_field' || cur.dim2 === 'wf_field') && (() => {
@@ -1531,8 +1531,8 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                         </>
                       );
                     })()}
-                    <div style={label}>{tr('③ ตัวชี้วัด')}</div>
-                    <select value={cur.measure} onChange={e => setC({ measure: e.target.value })} style={inp} aria-label={tr('ตัวชี้วัด')}>
+                    <div style={label}>③ {tr(WELL[fieldWells(cur).measure])}</div>
+                    <select value={cur.measure} onChange={e => setC({ measure: e.target.value })} style={inp} aria-label={tr(WELL[fieldWells(cur).measure])}>
                       {src.measures.map(k => <option key={k} value={k}>{tr(CUSTOM_MEASURES[k].label)}</option>)}
                     </select>
                     {cur.measure === 'calc' && (
@@ -1593,24 +1593,24 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                         {cur.tcalc && <div style={{ ...muted, marginTop: 3 }}>{tr('คิดใหม่จากรายการจริงของช่วงนั้นด้วยสูตรเดิม · ตัวเลขใหญ่ = แท่งล่าสุด')}</div>}
                       </>
                     )}
-                    <div style={label}>{tr('④ รูปแบบกราฟ')}</div>
-                    <Segmented value={cur.chart} onChange={(v) => setC({ chart: v })} options={CUSTOM_CHARTS.filter(x => charts.includes(x.key)).map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('รูปแบบกราฟ')} />
+                    <div style={label}>{tr('④ ชนิดแผนภูมิ (Chart type)')}</div>
+                    <Segmented value={cur.chart} onChange={(v) => setC({ chart: v })} options={CUSTOM_CHARTS.filter(x => charts.includes(x.key)).map(x => ({ value: x.key, label: tr(x.label) }))} label={tr('ชนิดแผนภูมิ (Chart type)')} />
                     {canHorizontal(cur) && (
                       <div style={{ marginTop: 6 }}>
-                        <Segmented value={cur.orient === 'h' ? 'h' : 'v'} onChange={(v) => setC({ orient: v })} label={tr('แนวแท่ง')}
+                        <Segmented value={cur.orient === 'h' ? 'h' : 'v'} onChange={(v) => setC({ orient: v })} label={tr('ทิศทาง (Orientation)')}
                           options={BAR_ORIENTS.map(x => ({ value: x.key, label: tr(x.label) }))} />
                       </div>
                     )}
                     {['bar', 'table', 'pie', 'scatter'].includes(cur.chart) && !CUSTOM_DIMS[cur.dim]?.time && (
                       <>
-                        <div style={label}>{tr('แสดงกี่อันดับ')}</div>
+                        <div style={label}>{tr('N อันดับแรก (Top N)')}</div>
                         <Segmented value={String(cur.topN ?? 10)} onChange={(v) => setC({ topN: Number(v) })} options={CUSTOM_TOPN.map(n => ({ value: String(n), label: n ? `${n}` : tr('ทั้งหมด') }))} label={tr('แสดงกี่อันดับ')} />
                       </>
                     )}
                     {/* 📋 22/12 คอลัมน์เพิ่มในตาราง (เช่น OEE · A · P · Q ในตารางเดียว) */}
                     {(extraColOptions(cur).length > 0) && (
                       <>
-                        <div style={label}>{tr('คอลัมน์เพิ่มในตาราง')}</div>
+                        <div style={label}>{tr('ค่าเพิ่มเติมในตาราง (Values)')}</div>
                         {extraColOptions(cur).map(k => (
                           <label key={k} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, padding: '2px 0' }}>
                             <input type="checkbox" checked={(cur.cols || []).includes(k)}
@@ -1623,14 +1623,14 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                     {/* 🧩 15/12 เฟส A — มิติที่สอง / ตัวชี้วัดที่สอง / เรียง / เป้า / แกน / ป้ายค่า (ไม่เลือก = การ์ดเดิมเป๊ะ) */}
                     {(dim2Options(cur).length > 0 || cur.dim2) && (
                       <>
-                        <div style={label}>{tr('⑤ แบ่งย่อยตาม (มิติที่สอง)')}</div>
-                        <select value={cur.dim2 || ''} onChange={e => setC({ dim2: e.target.value })} style={inp} aria-label={tr('มิติที่สอง')}>
-                          <option value="">{tr('— ไม่แบ่งย่อย —')}</option>
+                        <div style={label}>⑤ {tr(WELL[fieldWells(cur).dim2])}</div>
+                        <select value={cur.dim2 || ''} onChange={e => setC({ dim2: e.target.value })} style={inp} aria-label={tr(WELL[fieldWells(cur).dim2])}>
+                          <option value="">{tr('— ไม่มี —')}</option>
                           {dim2Options({ ...cur, dim2: '' }).map(k => <option key={k} value={k}>{tr(CUSTOM_DIMS[k].label)}</option>)}
                         </select>
                         {cur.dim2 && cur.chart === 'bar' && CUSTOM_MEASURES[cur.measure]?.kind === 'sum' && (
                           <div style={{ marginTop: 6 }}>
-                            <Segmented value={stackModeOf(cur)} onChange={(v) => setC({ stack: v })} label={tr('แท่งย่อย')}
+                            <Segmented value={stackModeOf(cur)} onChange={(v) => setC({ stack: v })} label={tr('การเรียงซ้อน (Stacking)')}
                               options={STACK_MODES.map(x => ({ value: x.key, label: tr(x.label) }))} />
                             {stackModeOf(cur) === 'pct' && <div style={{ ...muted, marginTop: 3 }}>{tr('แต่ละแท่ง = 100% ดูสัดส่วนของชุดย่อยในกลุ่มนั้น (ชี้ที่แท่งเห็นค่าจริงด้วย) · ไม่ใช้เส้นเป้า')}</div>}
                           </div>
@@ -1640,24 +1640,24 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                     )}
                     {(measure2Options(cur).length > 0 || cur.measure2) && (
                       <>
-                        <div style={label}>{tr('⑥ ตัวชี้วัดที่สอง (กราฟใบที่สองแกนเวลา/กลุ่มเดียวกัน)')}</div>
-                        <select value={cur.measure2 || ''} onChange={e => setC({ measure2: e.target.value })} style={inp} aria-label={tr('ตัวชี้วัดที่สอง')}>
+                        <div style={label}>⑥ {tr(WELL[fieldWells(cur).measure2])}</div>
+                        <select value={cur.measure2 || ''} onChange={e => setC({ measure2: e.target.value })} style={inp} aria-label={tr(WELL[fieldWells(cur).measure2])}>
                           <option value="">{tr('— ไม่มี —')}</option>
                           {measure2Options({ ...cur, measure2: '' }).map(k => <option key={k} value={k}>{tr(CUSTOM_MEASURES[k].label)}</option>)}
                         </select>
-                        {cur.measure2 && <div style={{ ...muted, marginTop: 3 }}>{tr('วาดเป็นกราฟเล็ก 2 ใบซ้อนแกนเดียวกัน (ไม่ใช้แกนตั้ง 2 ข้าง) · เลือก "กระจาย" = ดูความสัมพันธ์ของ 2 ตัวชี้วัด')}</div>}
+                        {cur.measure2 && <div style={{ ...muted, marginTop: 3 }}>{tr('วาดเป็นกราฟใบที่สองใต้ใบแรก แกนหมวดหมู่เดียวกัน — ไม่ใช่แกน Y รอง (Secondary y-axis) · เลือก "กระจาย (XY)" = ดูความสัมพันธ์ของ 2 ค่า')}</div>}
                       </>
                     )}
                     {['bar', 'table', 'pie', 'scatter'].includes(cur.chart) && !CUSTOM_DIMS[cur.dim]?.time && (
                       <>
-                        <div style={label}>{tr('เรียงลำดับ')}</div>
+                        <div style={label}>{tr('เรียงลำดับ (Sort)')}</div>
                         <Segmented value={cur.sort || 'auto'} onChange={(v) => setC({ sort: v })} label={tr('เรียงลำดับ')}
                           options={CUSTOM_SORTS.map(x => ({ value: x.key, label: tr(x.label) }))} />
                       </>
                     )}
                     {['kpi', 'bar', 'line', 'area', 'table', 'gauge'].includes(cur.chart) && (
                       <>
-                        <div style={label}>{tr('เป้า (เว้นว่าง = ไม่มี)')}</div>
+                        <div style={label}>{tr('ค่าเป้าหมาย (Target) — เว้นว่าง = ไม่มี')}</div>
                         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr)', gap: 6, alignContent: 'start' }}>
                           <input type="number" inputMode="decimal" value={cur.target ?? ''} onChange={e => upCard({ target: e.target.value })} style={inp} aria-label={tr('เป้า')} placeholder={tr('เช่น 85')} />
                           <select value={cur.better || 'high'} onChange={e => upCard({ better: e.target.value })} style={inp} aria-label={tr('ทิศของเป้า')}>
@@ -1678,7 +1678,7 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                     )}
                     {['bar', 'line', 'area', 'gauge'].includes(cur.chart) && (
                       <>
-                        <div style={label}>{cur.chart === 'gauge' ? tr('ค่าสูงสุดของเกจ') : tr('ช่วงแกนตั้ง (เว้นว่าง = อัตโนมัติ)')}</div>
+                        <div style={label}>{cur.chart === 'gauge' ? tr('ค่าสูงสุดของมาตรวัด (Maximum)') : tr('ขอบเขตแกนค่า ต่ำสุด/สูงสุด (Bounds) — เว้นว่าง = อัตโนมัติ')}</div>
                         <div style={{ display: 'grid', gridTemplateColumns: cur.chart === 'gauge' ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6, alignContent: 'start' }}>
                           {cur.chart !== 'gauge' && <input type="number" inputMode="decimal" value={cur.yMin ?? ''} onChange={e => upCard({ yMin: e.target.value })} style={inp} aria-label={tr('ค่าต่ำสุดของแกน')} placeholder={tr('ต่ำสุด')} />}
                           <input type="number" inputMode="decimal" value={cur.yMax ?? ''} onChange={e => upCard({ yMax: e.target.value })} style={inp} aria-label={tr('ค่าสูงสุดของแกน')} placeholder={tr('สูงสุด')} />
@@ -1687,12 +1687,12 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                     )}
                     {['bar', 'line', 'area'].includes(cur.chart) && !cur.dim2 && (
                       <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, marginTop: 8 }}>
-                        <input type="checkbox" checked={!!cur.labels} onChange={e => upCard({ labels: e.target.checked })} />{tr('แสดงตัวเลขบนกราฟ')}
+                        <input type="checkbox" checked={!!cur.labels} onChange={e => upCard({ labels: e.target.checked })} />{tr('ป้ายชื่อข้อมูล (Data labels)')}
                       </label>
                     )}
                     {cur.chart === 'pie' && (
                       <>
-                        <div style={label}>{tr('รูปวงกลม')}</div>
+                        <div style={label}>{tr('รูปวงกลม (Pie / Donut)')}</div>
                         <Segmented value={cur.hole === 'full' ? 'full' : 'donut'} onChange={(v) => upCard({ hole: v })} label={tr('รูปวงกลม')}
                           options={[{ value: 'donut', label: tr('โดนัท') }, { value: 'full', label: tr('เต็มวง') }]} />
                       </>

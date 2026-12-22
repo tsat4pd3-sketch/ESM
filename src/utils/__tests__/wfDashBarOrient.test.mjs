@@ -46,3 +46,21 @@ test('pctStackRows: % ของผลรวมแถว · รวม 100 · แ�
   assert.deepEqual(out[2].p, [null, null, null]);
   assert.deepEqual(out[3].p, [null, null, null], 'มีค่าติดลบ = สัดส่วนไม่มีความหมาย');
 });
+
+// 🏷️ 22/12 ชื่อช่องแผงสร้างการ์ด = field well ของ Power BI (เปลี่ยนตามชนิดแผนภูมิ)
+import { fieldWells, WELL } from '../wfDashCustom.js';
+test('fieldWells: ชื่อช่องตามชนิดแผนภูมิแบบ Power BI · ตัวชี้วัดที่สองไม่ใช่แกน Y รอง', () => {
+  assert.deepEqual(fieldWells({ chart: 'bar', dim: 'line', measure: 'produced' }), { dim: 'x', measure: 'y', dim2: 'legend', measure2: 'second' });
+  assert.deepEqual(fieldWells({ chart: 'bar', dim: 'line', measure: 'produced', orient: 'h' }).dim, 'y');
+  assert.deepEqual(fieldWells({ chart: 'bar', dim: 'line', measure: 'produced', orient: 'h' }).measure, 'x');
+  assert.equal(fieldWells({ chart: 'bar', dim: 'time', measure: 'produced', orient: 'h' }).dim, 'x', 'แกนเวลาแท่งนอนไม่ได้ = ยังเป็นคอลัมน์');
+  assert.equal(fieldWells({ chart: 'line', dim: 'time' }).dim, 'x');
+  assert.deepEqual(fieldWells({ chart: 'pie' }).dim, 'legend');
+  assert.equal(fieldWells({ chart: 'table' }).dim, 'rows');
+  assert.deepEqual(fieldWells({ chart: 'scatter' }), { dim: 'values', measure: 'x', dim2: 'legend', measure2: 'y' });
+  for (const ch of ['bar', 'line', 'area', 'pareto', 'table', 'pie', 'kpi', 'gauge']) {
+    assert.equal(fieldWells({ chart: ch }).measure2, 'second', `${ch}: วาดเป็นกราฟใบที่สอง ห้ามเรียกแกน Y รอง`);
+  }
+  assert.ok(!/รอง|Secondary/.test(WELL.second));
+  for (const v of Object.values(WELL)) assert.match(v, /\(.+\)$/, 'ไทย + วงเล็บชื่อ Power BI');
+});
