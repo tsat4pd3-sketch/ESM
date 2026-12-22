@@ -33,7 +33,7 @@ const TOOL_DEFS = {
   absent_top:    { say: 'ขาดงานบ่อย',           desc: 'รายชื่อพนักงานที่ขาด/ลาบ่อย (เกินค่าเฉลี่ย · 10 อันดับ) — ใส่ไลน์หรือส่วนงานได้ · ผู้ใช้ไม่บอกช่วง = ไม่ต้องใส่ period', subject: 'line' },
   electricity:   { say: 'ค่าไฟ',               desc: 'ค่าไฟ/หน่วยไฟฟ้าที่ใช้ (kWh · บาท) รายเดือน — ไม่ระบุไลน์ = ทั้งโรงงาน', subject: 'line' },
   stock_min:     { say: 'ต่ำกว่าขั้นต่ำ',       desc: 'ของที่ถึง/ต่ำกว่าขั้นต่ำ (min) — kind: line=ของหน้าไลน์ spare=อะไหล่ช่าง kanban=คัมบัง · ผู้ใช้ไม่บอกชนิด = ไม่ต้องใส่ kind', subject: 'line', timeless: true, kind: true },
-  dt_search:     { say: 'ปัญหา',               desc: 'ค้นประวัติปัญหา/เครื่องหยุดจากคำในรายละเอียดหรือเลขเครื่อง เช่น "ปัญหา nut feed"', subject: 'keyword', needSubject: true },
+  dt_search:     { say: 'ปัญหา',               desc: 'ค้นประวัติปัญหา/เครื่องหยุดจากคำในรายละเอียดหรือเลขเครื่อง เช่น "ปัญหา nut feed" · ขอกราฟรายเดือนได้ (chart)', subject: 'keyword', needSubject: true, chart: true },
   overview:      { say: 'สถานการณ์',            desc: 'สรุปสถานการณ์รวม (ยอดผลิต · เครื่องหยุดตอนนี้ · OEE · MO/4M ค้าง) — ใส่ไลน์ได้', subject: 'line' },
   /* 🔎 สอบกลับ (14/12) — ต้องมีพาร์ท + วันเดียว (`date` YYYY-MM-DD) · ไม่ใช้ period ชุดอื่น */
   trace:         { say: 'สอบกลับ',             desc: 'สอบกลับพาร์ท (เลขพาร์ท/MAT) ที่ผลิตในวันที่ระบุ — ยอดผลิต · 4M (คน/เครื่อง/วัสดุ/วิธี) · ของผิดปกติ · ใครผลิต แยกกะ · ใช้เมื่อลูกค้าแจ้งปัญหา/เคลม', subject: 'part', needSubject: true, dateOnly: true },
@@ -59,6 +59,8 @@ export function llmTools() {
         : d.subject === 'keyword' ? 'คำค้นตามที่ผู้ใช้พิมพ์ (ห้ามแปล)' : 'ชื่อไลน์ตามที่ผู้ใช้พิมพ์ (ห้ามแปล/ห้ามเดา) — ไม่ระบุ = ทุกไลน์ในขอบเขต' };
       if (d.needSubject) required.push('subject');
     }
+    /* 📊 21/12 — ผู้ใช้ขอกราฟ = ส่ง chart · ตัวเลขยังมาจากเครื่องมือเดิม (AI ไม่สร้างตัวเลข) */
+    if (d.chart) props.chart = { type: 'string', enum: ['month'], description: 'ผู้ใช้ขอกราฟ/รายเดือน = month · ไม่ได้ขอ = ไม่ต้องใส่' };
     if (d.kind) props.kind = { type: 'string', enum: Object.keys(KIND_TEXT), description: 'ชนิดทะเบียน · ไม่ได้บอก = ไม่ต้องใส่' };
     if (d.dateOnly) {
       props.date = { type: 'string', description: 'วันผลิตที่ผู้ใช้ระบุ รูปแบบ YYYY-MM-DD (ปี ค.ศ.)' };
@@ -122,6 +124,10 @@ export function toolCallToQuestion(call, { today, shiftNow = null } = {}) {
   /* เลขใบผลิตต้องอ่านกลับเป็นเลขใบได้ (มีตัวเลข · ยาว ≥ 6 · ไม่มีช่องว่าง) — ไม่งั้นประโยคไหลไปเจตนาอื่นเงียบๆ */
   if (d.subject === 'prod_no' && prodNoFromText(`order ${subject}`) !== subject.toUpperCase()) return null;
   if (subject) parts.push(subject);
+  if (a.chart != null) {
+    if (!d.chart || a.chart !== 'month') return null;
+    parts.push('กราฟรายเดือน');
+  }
   if (d.kind && a.kind != null) {
     if (!KIND_TEXT[a.kind]) return null;
     parts.push(KIND_TEXT[a.kind]);
