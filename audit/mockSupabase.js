@@ -598,6 +598,11 @@ const TABLE_ROWS = {
   /* 💡 ใบ Kaizen กิจกรรม (MAIN act05) — ผูก "ส่วนงาน" ไม่ผูกไลน์ · สถานะครบทั้ง 5 */
   act05_kaizen: (r, i) => ({ ...r, reg_no: `PD1-26-${String(i).padStart(3, '0')}`, title: `ลดการเดินหยิบของ จุดที่ ${i}`, section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD',
     status: ['submitted', 'checked', 'approved', 'rejected', 'returned'][i % 5], kaizen_date: _recentDay(i % 20), employee_name: `พนักงาน ${i}`, kind: i % 2 ? 'person' : 'team' }),
+  /* 👥 กลุ่ม QCC (MAIN act06 · 22/12) — ตารางจริงบังคับ not null: group_name/section/topic/leader_* · ไม่มีแถวนี้ = section ว่าง
+     ⇒ แท็บภาพรวมพังตอนเรียงชื่อส่วนงาน (localeCompare) ทั้งที่ข้อมูลจริงไม่มีวันว่าง · สถานะครบทั้ง 4 */
+  act06_qcc: (r, i) => ({ ...r, year: new Date().getFullYear(), reg_no: `QCC-PD1-${String(i).padStart(3, '0')}`, group_name: `กลุ่ม QCC ${i}`,
+    section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD', topic: `ลดของเสียงานเชื่อม จุดที่ ${i}`, leader_code: String(2100000 + i), leader_name: `หัวหน้ากลุ่ม ${i}`,
+    status: ['draft', 'submitted', 'approved', 'rejected'][i % 4], start_month: `${new Date().getFullYear()}-01-01`, members: [], progress_pct: (i * 13) % 101 }),
   mtn_orders: (r, i) => ({
     ...r,
     mo_no: `MO-2610-${String(i).padStart(3, '0')}`,
