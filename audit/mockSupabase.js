@@ -1668,7 +1668,12 @@ const ASK_DT = typeof location !== 'undefined' && new URLSearchParams(location.s
             duration_min: m === '2026-12' && k === n - 1 ? null : 8 + (k * 7) % 35 })
         }
       })
-      return { production_sessions: sess, downtime_logs: dt }
+      /* 22/12 · ยอดผลิต/ของเสีย กราฟรายเดือน — ใบผลิต 1 ใบ/กะ + ของเสียบางกะ (mock ไม่กรอง ⇒ ยอดอาจนับซ้ำ เป็นของ harness เท่านั้น) */
+      const po = sess.map((x, i) => ({ id: `ap-${i}`, session_id: x.id, mat_no: i % 3 ? '060-MAT-A' : '061-MAT-B', status: 'confirmed',
+        qty: 400, qty_ok: 300 + (i * 37) % 180, qty_actual: null }))
+      const dl = sess.filter((_, i) => i % 3 === 0).map((x, i) => ({ id: `an-${i}`, session_id: x.id, qty_ng: 2 + (i * 5) % 9, qty_suspect: 0,
+        is_trial: false, excl_from_q: false, dr_defect_types: { name_th: i % 2 ? 'รอยบุบ' : 'ครีบคม', excl_from_q: false } }))
+      return { production_sessions: sess, downtime_logs: dt, prod_orders: po, defect_logs: dl }
     })()
   : null
 const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
