@@ -1,6 +1,6 @@
 # ══ Job 13 — ฐานรวม: bucket/policy DR + ย้าย cron ts2-* · 23/12/2026 ══
-# ลำดับอยู่ inet/stack/plainpg/14_merged_run.sh · รายการไฟล์ + sha256 อยู่ 13-merged-files.sha256 (ตรึง REF + sha ข้างล่าง)
-#   ⇒ YAML สั้น (หน้า INET ไม่รับเนื้อหายาว) · ไฟล์ไม่ตรง sha = หยุดก่อนแตะฐาน
+# รูปแบบเดียวกับ Job 12 (หน้า INET รับ) — ห้ามใช้ command substitution / pipe / while-read ใน YAML (หน้า INET ปฏิเสธ)
+# ลำดับอยู่ inet/stack/plainpg/14_merged_run.sh · ไฟล์ตรึง REF + sha256 (ไม่ตรง = หยุดก่อนแตะฐาน)
 # ACTION: apply (รันซ้ำได้) / rollback · ผล: Logs บรรทัดท้าย DONE (apply) · 📄 docs/modules/inet-migration.md §16
 apiVersion: batch/v1
 kind: Job
@@ -22,12 +22,18 @@ spec:
           args:
             - |
               set -e
-              B="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF"
               cd /sql
-              curl -fsSL "$B/inet/stack/openshift/db-setup-job/13-merged-files.sha256" -o /tmp/list
-              echo "81b6371df8dc578120961544cddbf7e005d6f6713f5353a009dcd28e037a4021  /tmp/list" | sha256sum -c
-              grep -v '^#' /tmp/list > /tmp/raw
-              while read -r h p; do curl -fsSL "$B/$p" -o "$(basename "$p")"; echo "$h  $(basename "$p")"; done < /tmp/raw > /tmp/sums
+              for f in 14_merged_run.sh 14_cron_merged_check.sql 14_cron_merged.sql 14_cron_merged.rollback.sql 15_storage_dr_merged.sql 15_storage_dr_merged.rollback.sql; do
+                curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/$f" -o "$f"
+              done
+              {
+                echo "8a91150f619109d385a3ed6a2fcce19c69b8ea27a556bcfafed040aac40b3b6d  14_merged_run.sh"
+                echo "735bc3fdea738c53b0fa23ed542712cc8bc24a60843c4cf6dce53ebc066f4e26  14_cron_merged_check.sql"
+                echo "67e88429a400d47d58a0571f609ebdc8bddbf0f06129d495db5ae420618b8a02  14_cron_merged.sql"
+                echo "a35e50d611e0e15b62139d74770a78f1c3183da9c64d88064c5da19a101a3a61  14_cron_merged.rollback.sql"
+                echo "d466e3021bd56b0a3c56c25462e0579e68a6a4a5364c31c16be5ac3bd9cbb17b  15_storage_dr_merged.sql"
+                echo "fe5727437f2d1d96c90fcbf2ad46c6f62835a1583aeff8202d6defb0e84eb49a  15_storage_dr_merged.rollback.sql"
+              } > /tmp/sums
               sha256sum -c /tmp/sums
           volumeMounts:
             - name: sql
@@ -56,7 +62,6 @@ spec:
           volumeMounts:
             - name: sql
               mountPath: /sql
-              readOnly: true
           resources:
             requests:
               cpu: 50m
