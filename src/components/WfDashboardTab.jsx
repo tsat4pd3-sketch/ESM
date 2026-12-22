@@ -1084,6 +1084,47 @@ function DashCard({ c, ctx: ctx0, err, selected, onClick, dragProps, span, mobil
    · แชร์รายคน (ข้อ 15) · จัดหน้ามือถือแยก (ข้อ 16) · ค่าตัวกรองตั้งต้น/ชุดตัวกรอง (ข้อ 10 — จัดการที่นี่ · บันทึกชุดใหม่ที่หน้าดู ที่เห็นตัวกรองครบ)
    การ์ดเก็บเป็นลิสต์รวมทุกหน้า · ตัวจัดหน้าทำงานกับการ์ดของหน้าที่เปิด (เลือกการ์ดด้วย id ไม่ใช่ลำดับ) */
 const GAP = 10;
+/* 📱 22/12 รอบ 2 (user ส่งรูป "มือถือที่ไหนยาวขนาดนี้ เอาจำลองล็อกไว้แบบ 17 Pro Max · ที่เหลือเลื่อนลงเหมือนของจริง ·
+   ข้างๆ เป็น tablet ได้ · คอมทำให้มีขอบสวยๆ เหมือนคอมจริง") — ขนาดจอเป็น CSS px ของเครื่องจริง ห้ามยืดตามเนื้อหา
+   · โทรศัพท์ = iPhone 17 Pro Max 440×956 · แท็บเล็ต = iPad 11″ แนวตั้ง 820×1180 → **กว้างเกิน 768 = ระบบใช้ผังหน้าคอม**
+     (`useIsMobile` 768) ⇒ แท็บเล็ตวาดผังหน้าคอม ดูอย่างเดียว ย่อด้วย transform ให้พอดีช่อง (กราฟวัดขนาดก่อนย่อ = ตรงของจริง) */
+const PHONE = { w: 440, h: 956, label: 'iPhone 17 Pro Max' };
+const TABLET = { w: 820, h: 1180, label: 'iPad 11″ แนวตั้ง' };
+const BEZEL = 12;
+function useBoxWidth() {
+  const [w, setW] = useState(0);
+  const ro = useRef(null);
+  // callback ref — กล่องโผล่ตอนสลับไปโหมดมือถือ (ไม่ใช่ตอน mount) ⇒ ผูก/ถอดตัววัดตามกล่องจริง
+  const ref = useCallback((el) => {
+    ro.current?.disconnect();
+    ro.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    ro.current = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)));
+    ro.current.observe(el);
+  }, []);
+  useEffect(() => () => ro.current?.disconnect(), []);
+  return [ref, w];
+}
+/** กรอบเครื่อง: จอขนาดคงที่ เลื่อนในจอเหมือนเครื่องจริง · scale < 1 = ย่อทั้งเครื่อง (แท็บเล็ต) */
+function DeviceFrame({ dev, scale = 1, radius, label, children }) {
+  const ow = dev.w + 2 * BEZEL, oh = dev.h + 2 * BEZEL;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+      <div style={{ ...muted, fontWeight: 700 }}>{label}</div>
+      <div style={{ width: ow * scale, height: oh * scale, position: 'relative' }}>
+        <div aria-label={label} style={{ width: ow, height: oh, transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: 'top left',
+          boxSizing: 'border-box', border: `${BEZEL}px solid var(--border2)`, borderRadius: radius, background: 'var(--bg)', boxShadow: 'var(--shadow-sm)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', width: dev === PHONE ? 110 : 8, height: dev === PHONE ? 30 : 8,
+            borderRadius: 20, background: 'var(--border2)', zIndex: 2 }} />
+          <div style={{ width: '100%', height: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box', padding: dev === PHONE ? '48px 10px 20px' : '28px 12px 20px' }}>
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, saving, page, setPage, schemaB, userNames, onUserName }) {
   const [selId, setSelId] = useState(draft.cards[0]?.id || null);
   const [drag, setDrag] = useState(null);   // { kind:'new', type } | { kind:'move', from }
@@ -1091,6 +1132,7 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
   const [layoutView, setLayoutView] = useState('desktop');   // 'desktop' | 'mobile'
   const [imgBusy, setImgBusy] = useState(false);
   const gridEl = useRef(null);
+  const [devRef, devW] = useBoxWidth();
   const st = normSettings(draft.settings);
   const pages = schemaB ? st.pages : [];
   const pg = activePage(pages, page);
@@ -1263,14 +1305,16 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
         </div>
 
         {/* กลาง = ผืนงานจริง (ข้อมูลจริง) */}
-        {layoutView === 'mobile' ? (
-          /* 📱 22/12 user: จัดหน้ามือถือ = พื้นที่ขนาดจอมือถือในกรอบเครื่อง (เดิมกรอบเส้นประกว้างเต็มช่อง การ์ด 390px ลอยกลาง)
-             ความกว้างเนื้อหา 390px เท่าเดิม (= จอมือถือทั่วไป) · กรอบสูงอย่างน้อยเท่าจอ แล้วยืดตามการ์ด (ไม่ซ้อน scroll ในกรอบ) */
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-            <div style={{ ...muted, maxWidth: 430, textAlign: 'center' }}>{tr('ลำดับบนมือถือ (กว้างเต็มจอ · สูงตามเนื้อหา) — ใช้ลูกศรเรียง · ติ๊กซ่อนการ์ดที่ไม่ต้องการบนมือถือ')}</div>
-            <div aria-label={tr('ตัวอย่างจอมือถือ')} style={{ width: 390 + 2 * 10 + 2 * 10, maxWidth: '100%', boxSizing: 'border-box', minHeight: 760, padding: '14px 10px 24px',
-              borderRadius: 40, border: '10px solid var(--border2)', background: 'var(--bg)', boxShadow: 'var(--shadow-sm)' }}>
-              <div style={{ width: 90, height: 6, borderRadius: 3, background: 'var(--border2)', margin: '0 auto 12px' }} />
+        {layoutView === 'mobile' ? (() => {
+          const phoneW = PHONE.w + 2 * BEZEL, gapX = 20;
+          const tabW = TABLET.w + 2 * BEZEL, tabH = TABLET.h + 2 * BEZEL, phoneH = PHONE.h + 2 * BEZEL;
+          const tScale = Math.min(1, phoneH / tabH, (devW - phoneW - gapX) / tabW);
+          const showTab = devW > 0 && tScale >= 0.45;   // ช่องแคบจนแท็บเล็ตอ่านไม่ออก = ไม่วาด (เขียนบอกข้างล่าง)
+          return (
+          <div ref={devRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <div style={{ ...muted, textAlign: 'center' }}>{tr('ลำดับบนมือถือ — ใช้ลูกศรเรียง · ติ๊กซ่อนการ์ดที่ไม่ต้องการบนมือถือ · จอขนาดจริงของเครื่อง เลื่อนลงในจอเหมือนของจริง')}</div>
+            <div style={{ display: 'flex', gap: gapX, alignItems: 'flex-start', justifyContent: 'center', width: '100%' }}>
+            <DeviceFrame dev={PHONE} radius={56} label={`${PHONE.label} · ${PHONE.w}×${PHONE.h}`}>
             <div style={{ width: '100%', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', ...themeVars(st.theme) }}>
               {!mobileList.length && <div style={{ ...muted, textAlign: 'center', padding: 40 }}>{tr('หน้านี้ยังไม่มีการ์ด')}</div>}
               {mobileList.map((c, i) => (
@@ -1287,9 +1331,29 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                 </div>
               ))}
             </div>
+            </DeviceFrame>
+            {showTab && (
+              <DeviceFrame dev={TABLET} scale={tScale} radius={36} label={`${TABLET.label} · ${TABLET.w}×${TABLET.h} · ${tr('ใช้ผังหน้าคอม (ดูอย่างเดียว)')}${tScale < 1 ? ` · ${tr('ย่อ')} ${Math.round(tScale * 100)}%` : ''}`}>
+                <div style={{ display: 'grid', gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))`, gap: GAP, alignContent: 'start', ...themeVars(st.theme) }}>
+                  {!cards.length && <div style={{ ...muted, gridColumn: '1 / -1', textAlign: 'center', padding: 40 }}>{tr('หน้านี้ยังไม่มีการ์ด')}</div>}
+                  {cards.map(c => (
+                    <div key={c.id} style={{ gridColumn: `span ${cardSpan(c)}`, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+                      <DashCard c={c} span={1} ctx={dctx} err={cardError(c, ctx.defs, versionOf)} selected={c.id === selId} onClick={() => setSelId(c.id)} />
+                    </div>
+                  ))}
+                </div>
+              </DeviceFrame>
+            )}
             </div>
+            {devW > 0 && !showTab && <div style={muted}>{tr('ช่องกลางแคบเกินไปสำหรับตัวอย่างแท็บเล็ต — ขยายหน้าต่างเพื่อดู')}</div>}
           </div>
-        ) : (
+          );
+        })() : (
+          /* 🖥 22/12 user "คอมทำให้มีขอบสวยๆ เหมือนคอมจริง" — กรอบจอ + ขาตั้ง (ผืนงานข้างในเหมือนเดิม: ลากวาง/ปรับขนาดได้) */
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
+          <div aria-label={tr('ตัวอย่างจอคอม')} style={{ width: '100%', boxSizing: 'border-box', border: `${BEZEL}px solid var(--border2)`, borderBottomWidth: 26,
+            borderRadius: 16, background: 'var(--bg)', boxShadow: 'var(--shadow-sm)', position: 'relative' }}>
+            <div style={{ position: 'absolute', top: -9, left: '50%', transform: 'translateX(-50%)', width: 6, height: 6, borderRadius: 3, background: 'var(--bg3)' }} />
           <div onDragOver={(e) => { if (drag) { e.preventDefault(); if (over == null) setOver(cards.length); } }} onDrop={(e) => { e.preventDefault(); drop(over ?? cards.length); }}
             style={{ minHeight: 260, padding: 8, borderRadius: 10, border: `1px dashed ${drag ? 'var(--accent)' : 'var(--border2)'}` }}>
             {!cards.length && <div style={{ ...muted, textAlign: 'center', padding: 40 }}>{tr('ลากการ์ดจากคลังมาวางที่นี่')}</div>}
@@ -1312,6 +1376,10 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                 </div>
               ))}
             </div>
+          </div>
+          </div>
+          <div style={{ width: 70, height: 34, background: 'var(--border2)', clipPath: 'polygon(18% 0, 82% 0, 100% 100%, 0 100%)' }} />
+          <div style={{ width: 240, maxWidth: '60%', height: 8, borderRadius: '6px 6px 2px 2px', background: 'var(--border2)' }} />
           </div>
         )}
 
