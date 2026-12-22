@@ -32,6 +32,7 @@ import { isMoOpen } from './mtnStepPerm.js';
 import { isOpenQaDoc, isCancelledQaDoc } from './qaDocStatus.js';
 import { inCardLines } from './wfDashProd.js';
 import { scoreDef } from './kpiSetup.js';
+import { SESSION_STATUSES_DONE } from './sessionStatus.js';
 
 /* ── ทะเบียน (เพิ่มของใหม่ = เพิ่ม 1 entry) ───────────────────────────────────────────────────── */
 /** แบ่งตาม — `time` = แกนเวลา (ตามแท่งของแถบเวลา · `month` = รายเดือนตายตัว) */
@@ -650,9 +651,15 @@ function aggregateOne(card, data, measure) {
   };
 
   /* ยอดผลิต/OEE อ่าน rollup ที่ stamp ตอนปิดกะ ⇒ กะที่ยังไม่ปิดไม่นับ (นับแยกให้จอเขียน) */
-  if (card.src === 'session' && (kind === 'ratio' || kind === 'ppm' || measure === 'produced')) {
+  if (card.src === 'session' && (kind === 'ratio' || measure === 'produced')) {
     notes.notClosed = items.filter(x => x.s.oee == null).length;
     items = items.filter(x => x.s.oee != null);
+  }
+  /* PPM ตัดสินจากสถานะกะ (ปิด/ขอปิด = ยอดถูก stamp แล้ว) ไม่ใช่จาก OEE — กะที่ไม่มี Cycle Time
+     ได้ OEE เป็น null แต่ยอดดี/ของเสียครบ (รีวิว PR #58: 990 ดี + 10 เสีย ต้องได้ 10,000 PPM ไม่ใช่ว่าง) */
+  if (card.src === 'session' && kind === 'ppm') {
+    notes.notClosed = items.filter(x => !SESSION_STATUSES_DONE.includes(x.s.status)).length;
+    items = items.filter(x => SESSION_STATUSES_DONE.includes(x.s.status));
   }
   /* PPM: ของเสียงานทดลองที่กันออก / ของสงสัยที่ QA ยังไม่ตัดสิน / แยกไม่ออก — จอต้องเขียนจำนวน ห้ามหายเงียบ */
   if (kind === 'ppm' && items.length) {

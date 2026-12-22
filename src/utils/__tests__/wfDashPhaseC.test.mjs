@@ -112,3 +112,15 @@ test('PPM = ppmFromDefects ของกลาง · กะที่ยังไ�
   assert.equal(r.total, ppmFromDefects(defects.slice(0, 2), 1490).ppm);
   assert.equal(r.notes.notClosed, 1); assert.equal(r.notes.ppmTrial, 5);
 });
+
+test('PPM ตัดสินจากสถานะกะ ไม่ใช่ OEE: กะปิดที่ไม่มี Cycle Time (OEE ว่าง) ยังนับ · กะเปิดอยู่ไม่นับ', () => {
+  const ss = [S('x', 'L-01', '2026-12-01', null, { status: 'closed', actual_qty: 990 }),
+    S('y', 'L-01', '2026-12-01', null, { status: 'pending_close', actual_qty: 0 }),
+    S('z', 'L-01', '2026-12-02', null, { status: 'open', actual_qty: 500 })];
+  const defects = [{ session_id: 'x', qty_ng: 10, qty_suspect: 0, excl_from_q: false }, { session_id: 'z', qty_ng: 40, qty_suspect: 0, excl_from_q: false }];
+  const c = normalizeCustom({ src: 'session', dim: 'line', measure: 'ppm', chart: 'bar', topN: 0 });
+  const r = customAggregate(c, { sessions: ss, defects, lines: [], from: '2026-12-01', to: '2026-12-03', scale: 'day' });
+  assert.equal(r.total, 10000);
+  assert.equal(r.total, ppmFromDefects(defects.slice(0, 1), 990).ppm);
+  assert.equal(r.notes.notClosed, 1);
+});
