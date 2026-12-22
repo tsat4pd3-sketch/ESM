@@ -103,15 +103,6 @@ export function axisOeeYear({ rows = [], year, target = null } = {}) {
   };
 }
 
-/** OEE · A · P · Q รายเดือนจากแถว rollup.sessions (ที่กรอง scope แล้ว) — น้ำหนักชุดเดียวกับ `axisOeeYear`
- *  (21/12 · แชท AskBot กราฟรายเดือน) · คืน Map 'YYYY-MM' → { oee, a, p, q, n } · เดือนไม่มีกะปิด = ไม่มีคีย์ (ผู้เรียกใส่ null) */
-export function oeeByMonth(rows = []) {
-  const out = new Map();
-  byMonth(rows, seedOee, addOee).forEach((a, k) => out.set(k, {
-    oee: div(a.oee_w, a.wload), a: div(a.a_w, a.a_wload), p: div(a.p_w, a.wrun), q: div(a.q_w, a.wprod), n: a.n }));
-  return out;
-}
-
 /* ════ Q ════ %Q ถ่วง wProd (จาก rollup.sessions) + จำนวนแถว defect ไว้เตือน thin (จาก rollup.defects) */
 export function axisQualityYear({ rows = [], defects = [], year, target = null } = {}) {
   const tg = target && target.q != null ? target.q : DEFAULT_OEE_TARGET.q;

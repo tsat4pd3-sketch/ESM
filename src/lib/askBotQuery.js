@@ -91,11 +91,10 @@ const liveNote = (n) => (n ? `🟢 รวมกะที่กำลังเด
 const openNote = (n) => (n ? `⏳ มีกะที่ยังไม่ปิด ${n} กะในช่วงนี้ — ยังไม่นับ` : null);
 
 /* ── เครื่องมือ 1: OEE ไลน์ ───────────────────────────────────────────── */
-async function toolOee({ lineName, period, all, vis, chart = null }) {
+async function toolOee({ lineName, period, all, vis }) {
   /* ไม่ระบุไลน์ (ใช้จาก "สถานการณ์" · 10/12) = ทุกไลน์ในขอบเขต · สูตรเดียวกัน */
   const names = lineName ? selfAndDescendants(all, lineName).filter(n => !vis.names || vis.names.has(n))
     : (vis.names ? [...vis.names] : null);
-  if (chart === 'month') return toolOeeMonthly({ lineName, names, period, vis });
   const { closed, open } = await closedAndOpen(period, names,
     'id, work_date, line_name, shift, status, start_time, oee, oee_a, oee_p, oee_q, shift_min, actual_qty, qty_ng');
   if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
@@ -117,37 +116,6 @@ async function toolOee({ lineName, period, all, vis, chart = null }) {
   return {
     source: `OEE ${who} · ${period.label} · กะที่ปิดแล้ว ${s.n} กะ`,
     text: `OEE ${fmtPct(s.oee)}\nA ${fmtPct(s.a)} · P ${fmtPct(s.p)} · Q ${fmtPct(s.q)}`,
-    notes, link: '/oee-analytics',
-  };
-}
-
-/* ── 📊 OEE กราฟรายเดือน (21/12 · user เลือก "สูตรเดียวกับ Obeya" + OEE/A/P/Q) ──────────────────────
-   อ่าน Σ รายเดือนจาก RPC `obeya_year_rollup` (DR · ~140 KB/ปี) ไม่โหลดแถวดิบ · หาร/ถ่วงที่ `oeeByMonth()` (obeyaYear.js)
-   🔴 น้ำหนัก = shift_min เต็ม (ชุดเดียวกับบอร์ด Obeya) ⇒ ต่างจาก "oee X เดือนนี้" ในแชท (wLoad หักหยุดตามแผน) เล็กน้อย — จอต้องบอก
-   · rollup ไม่แยกกะ ⇒ ขอกะมา = แสดงรวมทุกกะ + บอก · กรองขอบเขตไลน์ฝั่งเบราว์เซอร์ (rollup คืนทุกไลน์) */
-async function toolOeeMonthly({ lineName, names, period, vis }) {
-  const kids = lineName && names.length > 1 ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : '';
-  const who = lineName ? `ไลน์ ${lineName}${kids}` : whoText(null, vis);
-  const yr = await supabaseDR.rpc('obeya_year_rollup', { p_from: period.from, p_to: period.to });
-  if (yr.error) return fail('ผลรวม OEE รายเดือน', yr.error);
-  const ok = names ? new Set(names) : null;
-  const rows = (yr.data?.sessions || []).filter(r => !ok || ok.has(r.line));
-  const bars = oeeMonthlyBars(oeeByMonth(rows), period.from, period.to);
-  const total = oeeByMonth(rows.map(r => ({ ...r, m: 'ALL' }))).get('ALL') || null;
-  const source = `OEE ${who} · ${period.label.replace(/ · กะ.*$/, '')}`;
-  const empty = bars.filter(b => b.oee == null).map(b => b.label);
-  const notes = [
-    'กราฟแท่งละ 1 เดือน · นับเฉพาะกะที่ปิดแล้ว · คิดแบบเดียวกับบอร์ด Obeya (ถ่วงด้วยเวลากะเต็ม) — อาจต่างจาก "oee … เดือนนี้" ในแชทเล็กน้อย',
-    period.from === ALL_FROM ? `ระบบเริ่มเก็บข้อมูล ${bucketLabel(ALL_FROM.slice(0, 7), 'month')} — ไม่มีแท่งก่อนหน้านั้น` : null,
-    empty.length && empty.length < bars.length ? `ไม่มีกะที่ปิดแล้ว (ไม่มีแท่ง): ${empty.join(' · ')}` : null,
-    period.shift ? 'ผลรวมรายเดือนไม่แยกกะ — กราฟนี้รวมทุกกะ' : null].filter(Boolean);
-  if (!total?.n) return { source, text: 'ยังไม่มีกะที่ปิดแล้วในช่วงนี้ — ยังคิด OEE ไม่ได้', notes, link: '/oee-analytics' };
-  return {
-    source: `${source} · กะที่ปิดแล้ว ${fmtInt(total.n)} กะ`,
-    text: `ทั้งช่วง: OEE ${fmtPct(total.oee)}\nA ${fmtPct(total.a)} · P ${fmtPct(total.p)} · Q ${fmtPct(total.q)}`,
-    chart: { kind: 'month_bars', bars, series: [
-      { key: 'oee', label: 'OEE', unit: '%', pct: true }, { key: 'a', label: 'A (เดินเครื่อง)', unit: '%', pct: true },
-      { key: 'p', label: 'P (ความเร็ว)', unit: '%', pct: true }, { key: 'q', label: 'Q (งานดี)', unit: '%', pct: true }] },
     notes, link: '/oee-analytics',
   };
 }

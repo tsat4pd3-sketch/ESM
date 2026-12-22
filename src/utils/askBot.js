@@ -258,12 +258,10 @@ export function parseQuestion(text, today, { shiftNow = null } = {}) {
   const subject = subjectOf(t);
   if (!it) return { intent: null, period: null, periodDefault: null, subject, shift: null };
   /* 📊 กราฟรายเดือน (21/12 · ต้นแบบ = ค้นปัญหาเท่านั้น) — ไม่บอกช่วง = ทั้งปีนี้ · พิมพ์ "ปีนี้/ทั้งปี" = นับว่าระบุแล้ว */
-  const chart = CHART_INTENTS.includes(it.key) ? chartFromText(t) : null;
+  const chart = it.key === 'dt_search' ? chartFromText(t) : null;
   if (chart && !p && !sh) p = /ปีนี้|ทั้ง\s*ปี/.test(t) ? chartYearPeriod(today, { explicit: true }) : null;
   if (p?.error || sh?.error) return { intent: it.key, period: null, periodDefault: null, subject, shift: null, error: p?.error || sh.error };
-  /* ขอกราฟ = คำสั่งทำกราฟไม่ใช่ชื่อไลน์ ("oee HDF1 กราฟรายเดือน" → HDF1) */
-  const subj = chart && it.key !== 'dt_search' ? subjectOf(t.replace(CHART_WORDS, ' ').replace(CHART_TAIL, ' ')) : subject;
-  return { intent: it.key, period: p, periodDefault: p ? null : (chart ? 'year' : it.defaultPeriod), subject: subj, chart,
+  return { intent: it.key, period: p, periodDefault: p ? null : (chart ? 'year' : it.defaultPeriod), subject, chart,
     shift: sh ? { key: sh.shift, label: sh.label } : null,
     stockKind: it.key === 'stock_min' ? stockKindOf(t) : null,
     keyword: it.key === 'dt_search' ? keywordOf(t) : null,
@@ -311,8 +309,6 @@ function keywordOf(t) {
    ต้นแบบเฉพาะ "ค้นปัญหา" · ตัวเลขทุกแท่งมาจากแถวที่ค้นเจอ (AI ไม่สร้างตัวเลข) · ถัง/ป้ายแกนจาก `timeRange.js` */
 const CHART_WORDS = /(ช่วย)?\s*(ทำ|สร้าง|วาด|ขอ|ดู|แสดง|โชว์)?\s*(ออกมา)?\s*(เป็น)?\s*(กราฟ(แท่ง)?|chart|แผนภูมิ)|ราย\s*เดือน|ทั้ง\s*ปี|ปีนี้|monthly/gi;
 const CHART_TAIL = /\s*(ให้|ไห้)?\s*(หน่อย|ด้วย)?\s*(ได้)?\s*(ไหม|มั้ย|มั๊ย|มั๊ยครับ|ครับ|ค่ะ|คะ)?\s*$/;
-/** เจตนาที่ตอบเป็นกราฟรายเดือนได้ (21/12: ค้นปัญหา → OEE) · เจตนาอื่นมีคำว่ากราฟ = ตอบตัวหนังสือเหมือนเดิม */
-export const CHART_INTENTS = ['dt_search', 'oee'];
 /** ขอกราฟไหม — วันนี้มีแบบเดียว = `'month'` (แท่งละ 1 เดือน) · ไม่ขอ = `null` */
 export const chartFromText = (t) => (/กราฟ|chart|แผนภูมิ|ราย\s*เดือน|monthly/i.test(String(t || '')) ? 'month' : null);
 /** ช่วง "ปีนี้" ของกราฟรายเดือน — ไม่ก่อนวันที่ระบบเริ่มเก็บข้อมูล (`ALL_FROM`) */
@@ -320,13 +316,6 @@ export function chartYearPeriod(today, { explicit = false } = {}) {
   const y = today.slice(0, 4);
   const from = `${y}-01-01` < ALL_FROM ? ALL_FROM : `${y}-01-01`;
   return { from, to: today, label: `ปีนี้ (${bucketLabel(from.slice(0, 7), 'month')} – ${bucketLabel(today.slice(0, 7), 'month')})`, explicit };
-}
-/** ผล `oeeByMonth()` (obeyaYear.js) → แท่งรายเดือนครบทุกเดือนในช่วง · เดือนไม่มีกะปิด = ค่า `null` (ไม่ใช่ 0 · ไม่มีแท่ง) */
-export function oeeMonthlyBars(byMonthMap, from, to) {
-  return bucketAxis(from, to, 'month').map(key => {
-    const v = byMonthMap?.get?.(key) || null;
-    return { key, label: bucketLabel(key, 'month'), oee: v?.oee ?? null, a: v?.a ?? null, p: v?.p ?? null, q: v?.q ?? null, n: v?.n || 0 };
-  });
 }
 /** แถว downtime → แท่งรายเดือน `{ key, label, count, min, open }` ครบทุกเดือนในช่วง (เดือนว่าง = 0)
  *  เดือนของแถว = `work_date` ของกะ (วันทำงาน ไม่ใช่วันตามนาฬิกา) · ยังไม่ปิด (`duration_min` ว่าง) = นับครั้ง ไม่นับนาที + บอก `open` */
