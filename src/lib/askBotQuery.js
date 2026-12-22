@@ -37,7 +37,7 @@ import {
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
   dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary, claimsForPart, claimLotMatch,
-  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL, dtMonthly,
+  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL, dtMonthly, oeeTrendLink,
 } from '../utils/askBot';
 import { ALL_FROM, bucketLabel } from '../utils/timeRange';
 
@@ -91,10 +91,18 @@ const liveNote = (n) => (n ? `🟢 รวมกะที่กำลังเด
 const openNote = (n) => (n ? `⏳ มีกะที่ยังไม่ปิด ${n} กะในช่วงนี้ — ยังไม่นับ` : null);
 
 /* ── เครื่องมือ 1: OEE ไลน์ ───────────────────────────────────────────── */
-async function toolOee({ lineName, period, all, vis }) {
+async function toolOee({ lineName, period, all, vis, chart = null }) {
   /* ไม่ระบุไลน์ (ใช้จาก "สถานการณ์" · 10/12) = ทุกไลน์ในขอบเขต · สูตรเดียวกัน */
   const names = lineName ? selfAndDescendants(all, lineName).filter(n => !vis.names || vis.names.has(n))
     : (vis.names ? [...vis.names] : null);
+  /* 🔗 ขอกราฟรายเดือน (22/12 · คำสั่ง user) — กราฟมีอยู่แล้วที่แท็บแนวโน้ม ⇒ ไม่โหลดข้อมูล ไม่วาดซ้ำ แค่ส่งลิงก์ที่ตั้งตัวกรองให้ */
+  if (chart === 'month') {
+    const kids = lineName && names.length > 1;
+    return { source: `OEE ${lineName ? `ไลน์ ${lineName}${kids ? ` (รวมไลน์ลูก ${names.length - 1} ไลน์)` : ''}` : whoText(null, vis)} · ${period.label.replace(/ · กะ.*$/, '')}`,
+      text: 'กราฟ OEE รายเดือนมีอยู่แล้วที่แท็บ "แนวโน้ม" — กดปุ่มด้านล่าง (ตั้งไลน์ · ช่วงเวลา · แท่งละ 1 เดือน ไว้ให้แล้ว)',
+      link: oeeTrendLink({ lineName, hasKids: kids, period }), linkLabel: 'ดูกราฟ OEE รายเดือน',
+      notes: [period.shift ? 'แท็บแนวโน้มไม่ได้ตั้งกะจากลิงก์ — เลือกกะในหน้านั้นเอง' : null].filter(Boolean) };
+  }
   const { closed, open } = await closedAndOpen(period, names,
     'id, work_date, line_name, shift, status, start_time, oee, oee_a, oee_p, oee_q, shift_min, actual_qty, qty_ng');
   if (closed.error || open.error) return fail('กะผลิต', closed.error || open.error);
@@ -1154,7 +1162,7 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
   let ans;
   try {
     switch (q.intent) {
-      case 'oee':           ans = await toolOee({ lineName, period, all, vis }); break;
+      case 'oee':           ans = await toolOee({ lineName, period, all, vis, chart: q.chart }); break;
       case 'oee_lowest':    ans = await toolOeeLowest({ lineName, period, all, vis }); break;
       case 'downtime_top':  ans = await toolDowntime({ lineName, period, all, vis }); break;
       case 'down_now':      ans = await toolDownNow({ lineName, all, vis, nowMs }); break;

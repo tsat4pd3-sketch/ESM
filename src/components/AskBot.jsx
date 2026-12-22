@@ -145,7 +145,7 @@ export default function AskBot() {
               {m.link && canAccessPage(m.link, ctx.role) && (
                 <button onClick={() => { navigate(m.link); if (isMobile) setOpen(false) }}
                   style={{ marginTop: 6, background: 'none', border: 'none', padding: 0, fontSize: 12, color: 'var(--accent)', fontWeight: 700, cursor: 'pointer' }}>
-                  {tr('ดูหน้าเต็ม')} → {m.link}
+                  {tr(m.linkLabel || 'ดูหน้าเต็ม')} → {String(m.link).split('?')[0]}
                 </button>)}
             </div>
           ))}
