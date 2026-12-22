@@ -600,6 +600,13 @@ const TABLE_ROWS = {
     status: ['submitted', 'checked', 'approved', 'rejected', 'returned'][i % 5], kaizen_date: _recentDay(i % 20), employee_name: `พนักงาน ${i}`, kind: i % 2 ? 'person' : 'team' }),
   /* 👥 กลุ่ม QCC (MAIN act06 · 22/12) — ตารางจริงบังคับ not null: group_name/section/topic/leader_* · ไม่มีแถวนี้ = section ว่าง
      ⇒ แท็บภาพรวมพังตอนเรียงชื่อส่วนงาน (localeCompare) ทั้งที่ข้อมูลจริงไม่มีวันว่าง · สถานะครบทั้ง 4 */
+  /* 🧾 CQI-15 เมทริกซ์ข้อตรวจ × เหตุการณ์ (MAIN · 22/12) — ตารางจริง responsible/is_critical เป็น NOT NULL · ไม่มีแถวนี้ = responsible
+     undefined ⇒ กดแถว Event Log แล้วป๊อปอัปพัง (`responsible.split('/')`) ทั้งที่ข้อมูลจริงว่างไม่ได้ · มีทั้งผู้รับผิดชอบคนเดียว/หลายคน/ดอกจัน */
+  cqi15_event_check_matrix: (r, i) => ({ ...r, event_no: ((i - 1) % 5) + 1, check_no: i,
+    responsible: ['Supervisor', 'QA*', 'Supervisor/QA*', 'Leader/Supervisor'][i % 4], is_critical: i % 3 === 0 }),
+  /* 🧾 CQI-15 ผู้อนุมัติรายบทบาท (MAIN) — role_key NOT NULL ในตารางจริง (O/QT/JME/ME ตาม ROLE_META) · ไม่มี = ป๊อปอัปพังที่
+     `cqiRole.toLowerCase()` · สถานะผสม pending/approved/rejected */
+  cqi15_event_approvals: (r, i) => ({ ...r, role_key: ['O', 'QT', 'JME', 'ME'][i % 4], status: ['pending', 'approved', 'pending', 'rejected'][i % 4], notes: null }),
   act06_qcc: (r, i) => ({ ...r, year: new Date().getFullYear(), reg_no: `QCC-PD1-${String(i).padStart(3, '0')}`, group_name: `กลุ่ม QCC ${i}`,
     section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD', topic: `ลดของเสียงานเชื่อม จุดที่ ${i}`, leader_code: String(2100000 + i), leader_name: `หัวหน้ากลุ่ม ${i}`,
     status: ['draft', 'submitted', 'approved', 'rejected'][i % 4], start_month: `${new Date().getFullYear()}-01-01`, members: [], progress_pct: (i * 13) % 101 }),
