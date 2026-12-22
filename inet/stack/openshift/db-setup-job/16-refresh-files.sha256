@@ -1,0 +1,12 @@
+# ไฟล์ของ Job 16 (นำสำเนาใหม่จาก Supabase กลับเข้าฐาน INET) — sha256 ของไฟล์ที่ commit · initContainer ดึงตามรายการด้วย fetch_verified.sh
+# รูปแบบ: <sha256>  <path ในรีโป> · แก้ไฟล์ใดๆ = สร้างรายการใหม่ + REF/sha ของรายการใน YAML ใหม่
+aef4e25d7c7a00297d17364c6a4af5f84118683e97be4db4e6d96fe272fedddd  inet/stack/plainpg/16_refresh_run.sh
+d97040110c56283d450a141d98dfe4ec8d28ed05f1dd370de6dfa369d53fe2c3  inet/stack/plainpg/16_refresh_pre.sql
+81402dc8aae04d1aa986b0a9d1dbfedf62f010e0bc9892063d402af5348fcf7c  inet/stack/plainpg/16_refresh_auth.sql
+ac502ab2d59a9609f85d8e619d11046ff3a7b1bc64d1a1cab79cab9b15ccc7f6  inet/stack/plainpg/16_refresh_post.sql
+5ddea289ce1787991854fbd15d915ad98a24559c90a24666c19db18e53f45938  inet/stack/plainpg/02_realtime_main.sql
+60c7c7a8de8e74f25886cd87cfa9b5a8d8aa860b5e9bfca18393a29c4f93f55c  inet/stack/plainpg/02_realtime_dr.sql
+a46c8da7e5d6cbff7c486532f962152a005704b81b8d919962ffb6e83e7c2461  inet/stack/plainpg/03_storage_main.sql
+2c640a0762018027d47708a254d7c6d96485b90426590b35632672b0023f60c4  inet/stack/plainpg/03_storage_dr.sql
+53931d5e0c5aafdd6091b5594a09d1592dafeadfb15b33105b256849a929345e  inet/stack/plainpg/06_cut_cloud_http.sql
+684d0560690d909cf23ae504f79c8e26e05d3a0db8336fcc6eb0f59bcf64af89  inet/migrations/group/20261210f_grp_no_telegram_main.sql
