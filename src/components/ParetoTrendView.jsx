@@ -55,9 +55,11 @@ export default function ParetoTrendView({ recs = [], range, money = false, unit,
         <div style={{ fontSize: 15, fontWeight: 800, color: meta.color }}>
           {meta.icon} {tr(meta.text)}
           {dir.active === 0 && dir.dir === 'flat' && <span style={{ fontSize: 13, marginLeft: 8 }}>{tr('— ไม่เกิดเลย')}</span>}
-          {dir.changePct != null && dir.dir !== 'unknown' && dir.active > 0 && (
+          {/* % = เทียบค่าต้นเส้นแนวโน้ม (22/12 · ลดได้ไม่เกิน −100%) · ต้นเส้น 0 = หารไม่ได้ เขียนเป็นคำ */}
+          {dir.dir !== 'unknown' && dir.active > 0 && (
             <span style={{ fontSize: 13, marginLeft: 8 }}>
-              {dir.changePct > 0 ? '+' : ''}{dir.changePct.toFixed(0)}%
+              {dir.pctFromStart == null ? tr('(เริ่มจากไม่เกิดเลย)')
+                : `${dir.pctFromStart > 0 ? '+' : ''}${dir.pctFromStart.toFixed(0)}%`}
             </span>
           )}
         </div>
@@ -70,7 +72,8 @@ export default function ParetoTrendView({ recs = [], range, money = false, unit,
           ) : dir.active === 0 ? (
             <>{tr('ไม่เกิดเรื่องนี้เลยใน')} {dir.n} {word}{tr('ที่ข้อมูลครบ')}</>
           ) : (
-            <>{tr('เส้นแนวโน้ม (เส้นประ) จาก')} {dir.n} {word}{tr('ที่ข้อมูลครบ · เฉลี่ย')} {fmt(dir.mean)} {unit}/{word}
+            <>{tr('เส้นแนวโน้ม (เส้นประ) จาก')} {dir.n} {word}{tr('ที่ข้อมูลครบ')} · {tr('ต้นเส้น')} {fmt(dir.fitStart)} → {tr('ปลายเส้น')} {fmt(dir.fitEnd)} {unit}/{word}
+              {' · '}{tr('เฉลี่ย')} {fmt(dir.mean)} {unit}/{word}
               {' · '}{tr('เปลี่ยน')} {dir.slope > 0 ? '+' : ''}{fmt(dir.slope)} {unit}/{word}
               {' · '}{tr('ขยับไม่ถึง')} ±{FLAT_PCT}% {tr('ของค่าเฉลี่ย = ทรงตัว')}</>
           )}
