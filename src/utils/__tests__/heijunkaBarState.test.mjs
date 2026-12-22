@@ -78,5 +78,37 @@ test('🔴 ไม่มีกรอบ = เทา (ห้ามเดาสี)
 });
 
 test('คำอธิบายสีครบทุกสถานะ และเรียงลำดับเดียวกันทุกจอ', () => {
-  assert.deepEqual([...BAR_STATE_ORDER].sort(), Object.keys(BAR_STATE_META).sort());
+  /* `handoff` ไม่ใช่สีแท่ง (ใบกรอบล้วน ไม่มีแท่ง) — อยู่ในคำอธิบาย "กรอบ" ของจอแทน */
+  assert.deepEqual([...BAR_STATE_ORDER].sort(), Object.keys(BAR_STATE_META).filter(k => k !== 'handoff').sort());
+});
+
+/* ── ↷ เฟส 2 (22/12 · "แบบ 1: กรอบอยู่ที่แผนเดิม แท่งอยู่กะที่ทำจริง") ─────────────────────── */
+test('ใบที่ยกไปกะถัดไปแล้ว = กรอบล้วน (ไม่มีแท่ง) กินเวลาในกรอบแผน แต่ไม่ดันคิวจริง', () => {
+  const r = byId(computeQueuedPositionsFull([
+    card('h', 0, 60, { isHandoff: true, isCarry: true, status: 'imported' }),
+    card('b', 5, 30),
+  ], opts(200)));
+  assert.equal(r.h.frameOnly, true);
+  assert.equal(r.h.barState, 'handoff');
+  assert.deepEqual([r.h.planStartMs, r.h.plannedEndMs], [m(0), m(60)]);
+  assert.equal(r.b.planStartMs, m(60));     // กรอบของใบถัดไปต่อท้ายกรอบใบที่ยกไป (แผนเดิมของกะ)
+  assert.equal(r.b.startMs, m(5));          // แต่คิวจริงไม่ถูกดัน — ใบที่ยกไปไม่ได้ครองเครื่องในคิวนี้
+});
+
+test('ใบที่ยกมา: กรอบ = กรอบของใบต้นทางตัวแรกสุด · ไม่กินเวลาในกรอบของกะที่รับ', () => {
+  const origin = { planStartMs: m(-600), plannedEndMs: m(-540) };   // แผนเดิมเมื่อคืน
+  const r = byId(computeQueuedPositionsFull([
+    card('c', 0, 45, { carry_over_from_session_id: 'n1', isDone: true, confirmed_at: iso(50) }),
+    card('d', 3, 30),
+  ], { ...opts(70), originPlanOf: (o) => (o.id === 'c' ? origin : null) }));
+  assert.deepEqual([r.c.planStartMs, r.c.plannedEndMs], [origin.planStartMs, origin.plannedEndMs]);
+  assert.equal(r.c.barState, 'done_late');  // ปิดแล้ว แต่เลยกรอบเดิม = แดง
+  assert.equal(r.d.planStartMs, m(0));      // แผนกะเช้าเริ่มที่ต้นกะเอง ไม่ต่อท้ายใบที่ยกมา
+});
+
+test('ใบที่ยกมาแต่ตามหากรอบเดิมไม่เจอ = เทา ห้ามเดากรอบ', () => {
+  const r = byId(computeQueuedPositionsFull([card('c', 0, 45, { carry_over_from_session_id: 'n1' })], opts(20)));
+  assert.equal(r.c.planStartMs, null);
+  assert.equal(r.c.barState, 'unknown');
+  assert.equal(r.c.carryOriginMissing, true);
 });

@@ -31,29 +31,47 @@ export function boardFrame(workDate) {
  * ใบผลิตของทุกกะ → การ์ด (ตัดใบ carry_over ต้นทางทิ้ง — ใบใหม่ที่รับยกยอดคืองานเดียวกัน)
  * @param {object[]} sessions  [{ shift, status, line_name, dr_products?, orders: [...] }]
  */
-export function buildBoardCards(sessions = [], { ctByMat = {}, nameByMat = {}, imgByMat = {}, nowMs = Date.now(), guessStartFromSession = false } = {}) {
+export const HANDOFF_STATUSES = ['carry_over', 'imported'];
+
+/* ↷ `withHandoff` (22/12 · ไทม์ไลน์ เฟส 2 · คำสั่ง user "แบบ 1: กรอบอยู่ที่แผนเดิม แท่งอยู่กะที่ทำจริง")
+   ใบต้นทางที่ยกไปกะถัดไปแล้ว (`carry_over` = รอรับ · `imported` = กะหน้ารับไปแล้ว) = **การ์ดกรอบล้วน**
+   (`isHandoff: true`) — กินเวลาในกรอบแผนของกะตัวเอง แต่ไม่มีแท่ง (แท่งอยู่ที่ใบใหม่ในกะที่ทำจริง)
+   · ส่งเฉพาะบอร์ดไทม์ไลน์ /dashboard + /management · ไม่ส่ง = พฤติกรรมเดิม (ตัดทิ้ง `carry_over`)
+   · ใบ `imported` ที่หน้าแม่กรองออกไปก่อน ส่งมาทาง `s.handoffOrders` */
+export function buildBoardCards(sessions = [], { ctByMat = {}, nameByMat = {}, imgByMat = {}, nowMs = Date.now(), guessStartFromSession = false, withHandoff = false } = {}) {
   const cards = [];
   for (const s of sessions) {
     const sessionCtSec = s.dr_products?.cycle_time_sec || 0;
     const sessionStartMs = guessStartFromSession && s.created_at ? new Date(s.created_at).getTime() : null;
-    const sorted = [...(s.orders || [])].filter(o => o.status !== 'carry_over')
+    const seen = new Set();
+    const src = withHandoff ? [...(s.orders || []), ...(s.handoffOrders || [])] : (s.orders || []);
+    const sorted = src.filter(o => {
+      if (withHandoff) {
+        const k = o.id ?? `${o.prod_no}|${o.status}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }
+      return o.status !== 'carry_over';
+    })
       .sort((a, b) => new Date(a.opened_at || 0) - new Date(b.opened_at || 0));
     let cumSec = 0;
     for (const o of sorted) {
       const ctSec = ctByMat[o.mat_no] || sessionCtSec || 0;
+      const isHandoff = withHandoff && HANDOFF_STATUSES.includes(o.status);
       const startSec = cumSec;
-      cumSec += (o.qty || 0) * ctSec;
+      if (!isHandoff) cumSec += (o.qty || 0) * ctSec;   // ใบกรอบล้วนไม่เลื่อนเวลาเดาของใบอื่น (= เดิมเป๊ะ)
       const orderStartMs = o.opened_at ? new Date(o.opened_at).getTime()
         : (sessionStartMs && ctSec > 0 ? sessionStartMs + startSec * 1000 : null);
       let orderEndMs = orderStartMs && ctSec > 0 ? orderStartMs + (o.qty || 0) * ctSec * 1000 : null;
       if (orderStartMs && !orderEndMs) orderEndMs = orderStartMs + 5 * 60000;   // ไม่รู้ CT = แท่งบาง (เหมือนบอร์ดหลัก)
       const isDone = o.status === 'confirmed';
-      const isCarry = o.status === 'carry_over';
+      const isCarry = o.status === 'carry_over' || isHandoff;
       const isDelayed = !isDone && !isCarry && !o.is_backfill && !!orderEndMs && nowMs > orderEndMs;
       const productLabel = nameByMat[o.mat_no] || s.dr_products?.name || o.mat_no || 'ไม่ทราบ P/N';
       // คีย์แถว: มีชื่อ = ชื่อตัวใหญ่ · ไม่มีชื่อ = mat_no ตามตัว (ตรงกับคีย์เดิมของบอร์ดหลัก — แถวไม่แตก/ไม่ยุบต่างจากเดิม)
       const productKey = (nameByMat[o.mat_no] || s.dr_products?.name || '').trim().toUpperCase() || o.mat_no || 'unknown';
-      cards.push({ ...o, orderStartMs, orderEndMs, isDone, isCarry, isDelayed, productKey, productLabel,
+      cards.push({ ...o, orderStartMs, orderEndMs, isDone, isCarry, isHandoff, isDelayed, productKey, productLabel,
         productImg: imgByMat[o.mat_no] || '', shift: s.shift, sessionOpen: s.status === 'open', line_name: s.line_name, ctSec });
     }
   }

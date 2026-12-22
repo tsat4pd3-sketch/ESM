@@ -80,8 +80,17 @@ export function rowPace(cards = [], { breaks = [], ctByMat = {}, nowMs: rawNow, 
   return { doneStdSec, expectedStdSec, behindSec: expectedStdSec - doneStdSec, anyCt, firstStartMs };
 }
 
-export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs: rawNow, frameEndMs = null, roundIndexOf, roundStartOf }) {
+export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs: rawNow, frameEndMs = null, roundIndexOf, roundStartOf, originPlanOf = null }) {
   const nowMs = clampNow(rawNow, frameEndMs);
+  /* ↷ เฟส 2 (22/12 · "แบบ 1") — 2 ชนิดใบที่ไม่ใช่ใบปกติ:
+     · **ใบกรอบล้วน** (`isHandoff` = ต้นทางที่ยกไปกะถัดไปแล้ว) — เข้ากรอบแผนของกะตัวเอง
+       แต่**ไม่เข้าคิวจริง** (ไม่มีแท่ง · ไม่ดันใบอื่น) ⇒ คืนเป็น `frameOnly`
+     · **ใบที่ยกมา** (`carry_over_from_session_id`) — กรอบ = **กรอบของใบต้นทางตัวแรกสุด** (`originPlanOf`)
+       **ไม่กินเวลาในกรอบของกะที่รับ** (กะเช้าเริ่มแผนของตัวเองที่ต้นกะ ไม่ต่อท้ายใบที่ยกมา)
+       ตามต้นทางไม่ได้ = `null` ⇒ สีเทา "ไม่มีกรอบให้เทียบ" **ห้ามเดากรอบให้** */
+  const isCarriedIn = (o) => !!o.carry_over_from_session_id;
+  const handoffCards = cards.filter(o => o.isHandoff && o.orderStartMs && o.orderEndMs);
+  cards = cards.filter(o => !o.isHandoff);
   const filtered = cards.filter(o => o.orderStartMs && o.orderEndMs);
   // คิวแสดงผลจริง: ใบที่ "ปิดแล้ว" (confirm) คือลำดับการผลิตที่เกิดขึ้นจริง ให้แทรกเข้าคิวก่อนตามเวลาปิดจริง
   // (confirmed_at) เสมอ — ใบที่ "ยังไม่ปิด" ถือว่ายังไม่ถึงตาที่ผลิตจริง ต้องถีบไปต่อท้ายคิวเสมอ ไม่ว่าจะ
@@ -125,7 +134,7 @@ export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs:
         · ใช้เฉพาะใบที่เปิดใน **รอบแรกของกะ** (ไลน์ที่เริ่มงานสาย ห้ามถูกตีว่าช้าตั้งแต่ 08:00) */
   const planOf = new Map();
   {
-    const byOpen = [...filtered].sort((a, b) => a.orderStartMs - b.orderStartMs);
+    const byOpen = [...filtered, ...handoffCards].filter(o => !isCarriedIn(o)).sort((a, b) => a.orderStartMs - b.orderStartMs);
     const gridT0 = roundStartOf(0);   // ต้นกรอบวันงาน (08:00) — กะละ 12 ชม. นับจากจุดนี้
     let planEndMs = -Infinity, curRound = null, curShift = null;
     for (const o of byOpen) {
@@ -146,6 +155,13 @@ export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs:
       planEndMs = plannedEndMs;
       planOf.set(o, { planStartMs, plannedEndMs });
     }
+    [...filtered, ...handoffCards].forEach(o => {
+      if (!isCarriedIn(o)) return;
+      const p = typeof originPlanOf === 'function' ? originPlanOf(o) : null;
+      planOf.set(o, p && p.planStartMs != null && p.plannedEndMs != null
+        ? { planStartMs: p.planStartMs, plannedEndMs: p.plannedEndMs, carryOrigin: true }
+        : { planStartMs: null, plannedEndMs: null, carryOriginMissing: true });
+    });
   }
 
   let queueEndMs = -Infinity;
@@ -159,7 +175,7 @@ export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs:
       queueEndMs = Math.max(queueEndMs, roundStartOf(roundIdx));
     }
     const durationMs = Math.max(o.orderEndMs - o.orderStartMs, 0);
-    const { planStartMs, plannedEndMs } = planOf.get(o);
+    const { planStartMs, plannedEndMs, carryOrigin = false, carryOriginMissing = false } = planOf.get(o);
     const startMs = Math.max(o.orderStartMs, queueEndMs);
     let endMs = startMs + durationMs;
     // ถ้าช่วงเวลาผลิตของการ์ดนี้ทับเวลาพักเบรค ไม่เลื่อน startMs ไปหลังเบรค (เพราะจะทำให้
@@ -196,7 +212,7 @@ export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs:
     // ⚠️ `!o.is_backfill` — ใบเปิดย้อนหลังคนกรอกเวลาเอง เวลาเปิดไม่ใช่เวลาเริ่มผลิตจริง
     //    ตัดสิน "ดีเลย์" จากมันไม่ได้ (จุดที่ Dashboard เคยตกไป ทำให้ 2 จอไม่ตรงกัน)
     const isDelayed = !o.isDone && !o.isCarry && !o.is_backfill && endMs < nowMs && rowBehindPace;
-    return { o, startMs, endMs, occupiedEndMs, isDelayed, isLateDone, planStartMs, plannedEndMs };
+    return { o, startMs, endMs, occupiedEndMs, isDelayed, isLateDone, planStartMs, plannedEndMs, carryOrigin, carryOriginMissing };
   });
   /* 🎨 สีแท่ง (`barState`) — ใบที่สแกนปิดรวดเป็นชุดเดียว ตัดสิน "ปิดทันไหม" ทั้งชุดจากใบสุดท้าย
      เทียบกับกรอบที่จบช้าสุดของชุด (เหตุผลเดียวกับ `isLateDone` ด้านบน — ห้ามตีแดงใบแรกๆ ของชุดเกินจริง) */
@@ -206,7 +222,7 @@ export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs:
     const bid = batchIdOf.get(it.o);
     const e = batchLate.get(bid) || { conf: 0, plan: -Infinity, size: 0 };
     e.conf = Math.max(e.conf, new Date(it.o.confirmed_at).getTime());
-    e.plan = Math.max(e.plan, it.plannedEndMs);
+    if (it.plannedEndMs != null) e.plan = Math.max(e.plan, it.plannedEndMs);
     e.size += 1;
     batchLate.set(bid, e);
   }
@@ -214,6 +230,17 @@ export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs:
     const e = it.o.isDone && it.o.confirmed_at ? batchLate.get(batchIdOf.get(it.o)) : null;
     it.doneLate = e ? e.conf > e.plan + (e.size > 1 ? BATCH_GAP_MS : 0) + PLAN_SLIP_TOLERANCE_MS : false;
     it.barState = barStateOf(it);
+  }
+  /* ใบกรอบล้วน — วางที่กรอบของมันเอง (ไม่มีแท่ง) · ต่อท้ายผลคิว ไม่ยุ่งลำดับคิวจริง */
+  for (const o of handoffCards) {
+    const p = planOf.get(o) || { planStartMs: null, plannedEndMs: null };
+    const at = p.planStartMs ?? o.orderStartMs;
+    const to = p.plannedEndMs ?? o.orderEndMs;
+    const it = { o, startMs: at, endMs: to, occupiedEndMs: to, isDelayed: false, isLateDone: false,
+      planStartMs: p.planStartMs, plannedEndMs: p.plannedEndMs, frameOnly: true,
+      carryOrigin: !!p.carryOrigin, carryOriginMissing: !!p.carryOriginMissing };
+    it.barState = 'handoff';
+    out.push(it);
   }
   return out;
   /* หมายเหตุ: เดิมมี pass ที่ 2 คอยตัดหางแดงไม่ให้ทับใบถัดไป — ไม่ต้องแล้วตั้งแต่เดินคิวด้วย
@@ -320,8 +347,17 @@ export function positionAllCards(cards = [], opts = {}) {
   const out = new Map();
   /* ติด `laneKey`/`laneSeq` ไว้ด้วย — จำเป็นต่อการไล่ "ใครถีบใคร" (`pushChainOf`)
      เพราะการถีบเกิดได้เฉพาะภายในเลนเดียวกัน (1 เลน = 1 เครื่องจริง ทำได้ทีละใบ) */
-  Object.entries(buildLanes(cards, { flowByLine, machineCountByLine, pairMatByMat })).forEach(([laneKey, laneCards]) => {
-    const { lead, followerOf } = pairSlots(laneCards, pairMatByMat || {});
+  /* ↷ ใบกรอบล้วน (`isHandoff` · เฟส 2) แบ่งเลน/จับคู่**แยกจากใบปกติ** — ห้ามไปเลื่อนลำดับ round-robin
+     ของไลน์เครื่องขนาน หรือถูกจับเป็นคู่ RH/LH กับใบที่กำลังผลิต (ไม่ส่งใบกรอบล้วน = เดิมเป๊ะ) */
+  const laneOpts = { flowByLine, machineCountByLine, pairMatByMat };
+  const liveLanes = buildLanes(cards.filter(c => !c.isHandoff), laneOpts);
+  const handLanes = buildLanes(cards.filter(c => c.isHandoff), laneOpts);
+  const laneKeys = [...new Set([...Object.keys(liveLanes), ...Object.keys(handLanes)])];
+  laneKeys.forEach((laneKey) => {
+    const live = pairSlots(liveLanes[laneKey] || [], pairMatByMat || {});
+    const hand = pairSlots(handLanes[laneKey] || [], pairMatByMat || {});
+    const lead = [...live.lead, ...hand.lead];
+    const followerOf = new Map([...live.followerOf, ...hand.followerOf]);
     const posOfLead = new Map();
     computeQueuedPositionsFull(lead, queueOpts).forEach((item, laneSeq) => {
       const it = { ...item, laneKey, laneSeq };
@@ -361,7 +397,8 @@ export function delayedCountOf(positioned) {
    ══════════════════════════════════════════════════════════════════════════════════════════ */
 export function planStatusOf({ positioned, cards = [], breaks = [], ctByMat = {}, nowMs, frameEndMs = null, shiftEndMs = null } = {}) {
   const items = [];
-  if (positioned && typeof positioned.forEach === 'function') positioned.forEach(it => items.push(it));
+  if (positioned && typeof positioned.forEach === 'function') positioned.forEach(it => { if (!it.frameOnly) items.push(it); });
+  cards = cards.filter(c => !c.isHandoff);
 
   const open = items.filter(it => it?.o && !it.o.isDone && !it.o.isCarry);
   const finishMs = projectedFinishMs(items);
@@ -427,6 +464,7 @@ export function pushChainOf(positioned) {
   const lanes = new Map();
   items.forEach(it => {
     if (it.isPairFollower) return;             // งานคู่: ใบตามกินช่องเดียวกับใบนำ ห้ามนับซ้ำเป็นต้นเหตุ/ผู้ถูกพาล
+    if (it.frameOnly) return;                  // ใบกรอบล้วน (ยกไปกะถัดไป) ไม่ได้อยู่ในคิวจริง
     const k = it.laneKey ?? it.o?.line_name ?? '';
     (lanes.get(k) || lanes.set(k, []).get(k)).push(it);
   });
@@ -483,7 +521,7 @@ export function pushChainOf(positioned) {
    · `carriedIn` = ใบที่ยกยอด**มา**จากกะ/วันก่อน (`carry_over_from_session_id`) — บอกว่าหนี้เก่ามีเท่าไหร่ */
 export function dayDelaySummaryOf(positioned, { frameEndMs = null, nowMs = null } = {}) {
   const items = [];
-  if (positioned && typeof positioned.forEach === 'function') positioned.forEach(it => items.push(it));
+  if (positioned && typeof positioned.forEach === 'function') positioned.forEach(it => { if (!it.frameOnly) items.push(it); });
   const lateDone  = items.filter(it => it.isLateDone).length;
   const stillLate = items.filter(it => it.isDelayed).length;
   const openItems = items.filter(it => it.o && !it.o.isDone && !it.o.isCarry);
@@ -538,6 +576,8 @@ export const BAR_STATE_META = {
   done_late:    { tone: 'bad',  icon: '✓!', label: 'ปิดแล้ว แต่เลยกรอบ' },
   unknown:      { tone: 'none', icon: '?',  label: 'ไม่มีกรอบให้เทียบ (ไม่รู้ CT)' },
   backfill:     { tone: 'none', icon: '⏪', label: 'ยิงย้อนหลัง (backfill)' },
+  /* ↷ เฟส 2 — ไม่ใช่สีแท่ง (ไม่มีแท่ง) · กรอบประแดงล้วน = "แผนเดิมของใบนี้ — ยกไปทำต่อกะถัดไป" */
+  handoff:      { tone: 'none', icon: '↷',  label: 'ยกไปทำต่อกะถัดไป — แท่งอยู่ที่กะที่ทำจริง' },
 };
 /** ลำดับที่ใช้วาดคำอธิบายสี (legend) — 2 จอต้องเหมือนกัน */
 export const BAR_STATE_ORDER = ['on_plan', 'done_on_time', 'at_risk', 'done_late', 'unknown', 'backfill'];
@@ -548,7 +588,9 @@ export function barTipText(item, fmtMs = (v) => v) {
   const meta = BAR_STATE_META[st] || BAR_STATE_META.unknown;
   const o = item?.o || {};
   const frame = item?.planStartMs != null && item?.plannedEndMs != null
-    ? `กรอบ ${fmtMs(item.planStartMs)}–${fmtMs(item.plannedEndMs)}` : 'ไม่มีกรอบ';
+    ? `${item.carryOrigin ? 'กรอบเดิม (กะต้นทาง)' : 'กรอบ'} ${fmtMs(item.planStartMs)}–${fmtMs(item.plannedEndMs)}`
+    : item?.carryOriginMissing ? 'ยกมาจากกะก่อน — ตามหากรอบเดิมไม่เจอ' : 'ไม่มีกรอบ';
+  if (st === 'handoff') return `${meta.label} · ${frame}`;
   const conf = o.isDone && o.confirmed_at ? new Date(o.confirmed_at).getTime() : null;
   const when = conf != null ? `ปิด ${fmtMs(conf)}`
     : o.isDone ? 'ปิดแล้ว'
@@ -560,6 +602,7 @@ export function barTipText(item, fmtMs = (v) => v) {
 export function barStateOf(item) {
   const o = item?.o;
   if (!o) return 'unknown';
+  if (item.frameOnly) return 'handoff';
   if (o.is_backfill) return 'backfill';
   if (item.planStartMs == null || item.plannedEndMs == null) return 'unknown';
   if (o.isDone) {
@@ -594,7 +637,7 @@ export function planFramePct(item, hs, pctPerMs) {
      (เดิม "เริ่มช้า" ก็นับหลุด ⇒ ใบที่ปิดทันกรอบได้แท่งเขียวแต่กรอบแดง = 2 สัญญาณขัดกัน)
      ไม่มี `barState` (ผู้เรียกเก่า/เทส) = กติกาเดิม: เริ่มช้า **หรือ** กินรางยาวกว่าที่ควร */
   const planSlipped = item.barState
-    ? (item.barState === 'at_risk' || item.barState === 'done_late')
+    ? (item.barState === 'at_risk' || item.barState === 'done_late' || item.barState === 'handoff')
     : ((item.startMs - item.planStartMs) > PLAN_SLIP_TOLERANCE_MS
       || (Math.max(item.endMs, item.occupiedEndMs) - item.plannedEndMs) > PLAN_SLIP_TOLERANCE_MS);
   return pr > pl
