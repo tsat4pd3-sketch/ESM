@@ -15,6 +15,19 @@
 
 ---
 
+## 🔧 ทีม "PD TECH (PM)" — แผน PM ของช่างเทคนิคประจำไลน์ฝ่ายผลิต (2026-12-22 · คำสั่ง user)
+user: *"PM มีแต่ของช่าง mtn, die, jig แต่ผลิตเป็น AM จะขาดช่างเทคนิคประจำไลน์ของฝ่ายผลิตที่มี job PM ตามรอบเวลา"*
+- แถวใหม่ใน `mtn_teams` (DR): `key='pd_tech'` · `kind='pm'` · `equip_type` ว่าง (ทุกชนิด — เครื่องเดียวกับที่ MTN/JIG ดู แต่ PM คนละแบบ) · `mo_code` ว่าง
+  · `checklists_department_check` เติม `'pd_tech'` (ไม่เติม = สร้างใบตรวจของทีมนี้ไม่ได้) · migration `20261222_pd_tech_pm_team_dr.sql`
+- 🔴 **ทีมนี้ไม่รับใบแจ้งซ่อม (MO)** — ใบซ่อมยังส่งถึงทีม production เดิม · "ทีมรับ MO" = `MTN_TEAMS` · ของกลาง `src/utils/pmOnlyTeams.js` (wrapper ใน `mtnTeams.js`)
+  · หน้า PM (`PMSchedule` · `PMSetup` · `PMCheckData`) ใช้ **`pmTeamsForUser()`** = `teamsForUser` + ทีม PM อย่างเดียวที่ติ๊กไว้
+  · ฝั่ง MO ที่อ่าน `profiles.mtn_teams` ดิบ ต้องผ่าน **`moTeamsOnly()`** (`actorSideOf` ใน `MtnRepair` ×3 · `MyQueuePanel`) — ไม่งั้นช่างผลิตที่ติ๊ก PD TECH
+    ถูกมองเป็นฝั่ง "ช่าง" ในใบซ่อม ('both' → 'mtn') · ตัวเลือกทีมปลายทาง MO ตัดด้วย `isMoTeam` (`MtnRepair.mtnDepts`) / `moTeamOptions()` (F-Tag ใน `Tpm`)
+  · 🔴 **ห้ามเปลี่ยน `teamsForUser` ให้รับ pd_tech** — จอ MO/Andon เลือกทีมให้อัตโนมัติเมื่อคนมีทีมเดียว (`userTeams.length === 1`) จะเลิกเลือกให้
+  · ตัดสินจาก `MTN_TEAMS` ล้วน ไม่รอทะเบียนโหลด (จอคำนวณทีมใน useMemo ตอนเปิดหน้า)
+- สมาชิก = **ติ๊กรายคน** ที่ `/add-user` (หรือโมดัลแก้พนักงาน `/operator`) — ไม่ย้ายใครออกจากทีม production · ไม่ติ๊ก = ลงผล/แก้แผน PD TECH ไม่ได้ (ยกเว้น admin / ใบผ่าน 🌐)
+- ยังไม่ทำ (ไม่ได้สั่ง): ตัวเลือกทีมบนจอ TV (`displayRotation.js`) · ป้าย/สีทีม (`icon`/`color` ว่าง) · จอตั้งรหัส MO รายทีมใน `/mtn-repair` จะเห็นแถว PD TECH (รหัสว่าง)
+
 ## 🌡️ แท็บ "สภาพเครื่อง" `/pm?tab=condition` — ค่าเซนเซอร์ (Condition) (2026-12-08 · คำสั่ง user "ทำแท็บสภาพเครื่องใน PM")
 - ฝัง `WfDashboardTab onlySensor` (components/WfDashboardTab.jsx) — **อ่านอย่างเดียว** · รายการ = แดชบอร์ด e-Workflow ที่มีการ์ด Machine Parameter · โชว์เฉพาะการ์ดเซนเซอร์ + เขียนบอกว่าซ่อนการ์ดอื่นกี่ใบ
 - 🔴 **จัดหน้า/สร้าง/ตั้งเกณฑ์สี ทำที่ `/workflow-designer?tab=dash` ที่เดียว** (08/12 แยกเมนู · ปุ่ม "จัดหน้า/สร้างที่ ออกแบบ e-Workflow ↗" โผล่เฉพาะคนมี `wf:dash_design`) — ห้ามทำตัวจัดหน้าชุดที่ 2 ในหน้า PM

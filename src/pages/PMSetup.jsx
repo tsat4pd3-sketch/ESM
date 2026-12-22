@@ -10,7 +10,7 @@ import { toast } from '../components/Toast';
 import { DEPT_LABEL } from '../lib/pmSchedule';
 import { pmTeamsSync, teamKindOf, clearPmTeamsCache, loadPmTeams, isAmTeam, teamKind } from '../utils/pmTeams';
 import { useProductionLinesState } from '../utils/useProductionLines';
-import { teamsForUser, canWriteTeam, teamBlockText } from '../utils/mtnTeams';
+import { pmTeamsForUser, canWriteTeam, teamBlockText } from '../utils/mtnTeams';
 import { findChecklist } from '../lib/pmChecklists';
 import { fetchCategories, fetchCheckingMethods } from '../lib/pmTaxonomy';
 import TaxonomyManagerModal from '../components/TaxonomyManagerModal';
@@ -42,7 +42,7 @@ export default function PMSetup() {
   const { role, mtnTeams: userMtnTeams, sections: scopeSecs, allUnits } = useContext(UserContext)
   const canSetup = can('pm', 'setup', role)
   // ทีมช่างของ user — ใช้ล็อกไม่ให้แก้ master ของทีมอื่น (ดู CLAUDE.md "ใครเป็นเจ้าของ คนนั้นแก้")
-  const pmUserTeams = useMemo(() => teamsForUser(userMtnTeams, scopeSecs), [userMtnTeams, scopeSecs])
+  const pmUserTeams = useMemo(() => pmTeamsForUser(userMtnTeams, scopeSecs), [userMtnTeams, scopeSecs])   // + ทีม PM อย่างเดียว (PD TECH · 22/12)
   const [searchParams] = useSearchParams()
   const setParams = useMergeParams()
   const department = searchParams.get('dept') || 'maintenance'
