@@ -175,3 +175,9 @@ test('AI ขอกราฟรายเดือนของค้นปัญ�
   const t = llmTools().find(x => x.function.name === 'dt_search');
   assert.deepEqual(t.function.parameters.properties.chart.enum, ['month']);
 });
+
+test('AI: oee รับ chart=month → คำถามมาตรฐานที่ parse กลับได้ intent เดิม', async () => {
+  const { toolCallToQuestion: tq } = await import('../askBotLlm.js');
+  const r = tq({ name: 'oee', args: { subject: 'HDF1', chart: 'month' } }, { today: '2026-12-22' });
+  assert.equal(r.intent, 'oee'); assert.match(r.text, /กราฟรายเดือน/);
+});

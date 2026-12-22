@@ -34,8 +34,9 @@ import { SKILL_LEVELS, getLevel } from '../utils/skillLevels';
 import { RATE, LIVE } from '../utils/refreshRates';
 import { coalesce } from '../utils/liveRefresh';
 import { visibleInterval } from '../utils/usePolling';
-import { positionAllCards, delayedCountOf, orderKeyOf, projectedFinishMs, planStatusOf, pushChainOf, dayDelaySummaryOf, planFramePct, stretchOverBreaks } from '../utils/heijunkaQueue';
+import { positionAllCards, delayedCountOf, orderKeyOf, projectedFinishMs, planStatusOf, pushChainOf, dayDelaySummaryOf, planFramePct, stretchOverBreaks, BAR_STATE_META, BAR_STATE_ORDER, barTipText } from '../utils/heijunkaQueue';
 import PlanSlipFrame from '../components/PlanSlipFrame';
+import { isCurrentHalf, shiftRowNowStyle, ShiftHalfTag } from '../components/ShiftNowMark';
 import { buildBoardCards } from '../utils/boardCards';
 import PlanSlipBar from '../components/PlanSlipBar';   // 📋 แถบ "หลุดแผนไปแค่ไหน" (เวลา+ยอด · 2026-09-30)
 import DowntimeBand from '../components/DowntimeBand';   // ⛔ แถบเครื่องหยุดเต็มความสูงแถว (2026-11-04)
@@ -1561,13 +1562,9 @@ export default function Dashboard({ view = 'timeline' }) {
             </div>
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 12, padding: '6px 10px', background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)' }}>
               {[
-                /* 🎨 พาเลต 5 สี (05/11): "เสร็จช้า" = เขียวเหมือนเสร็จ แยกด้วยไอคอน ✓! (เดิมส้ม — เฉดที่ 6) */
-                { t: 'info', icon: '▶', label: tr("กำลังผลิต") },
-                { t: 'good', icon: '✓', label: tr("เสร็จแล้ว") },
-                { t: 'good', icon: '✓!', label: tr("เสร็จ (ปิดช้ากว่ากำหนด)") },
-                { t: 'bad', icon: '!', label: tr("ล่าช้า") },
-                { t: 'warn', icon: '↷', label: tr("ยกยอดข้ามกะ") },
-                { t: 'none', icon: '⏪', label: tr("ยิงย้อนหลัง (backfill)") },
+                /* 🎨 สีแท่ง = `BAR_STATE_META` (utils/heijunkaQueue.js) ชุดเดียวกับ /management (22/12)
+                   ฟ้า ในกรอบ · เขียว ปิดทันกรอบ · ส้ม ยังไม่ปิดแต่เลยกรอบ · แดง ปิดเลยกรอบ */
+                ...BAR_STATE_ORDER.map(k => ({ t: BAR_STATE_META[k].tone, icon: BAR_STATE_META[k].icon, label: BAR_STATE_META[k].label })),
                 { t: 'bad', icon: '⛔', label: tr("Downtime (แถบบนแถว)") },
               ].map(item => (
                 <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -1579,13 +1576,13 @@ export default function Dashboard({ view = 'timeline' }) {
                   ⇒ คนอ่านว่าเป็น "แผนจากทีมวางแผน" ทั้งที่เป็นคิวที่ระบบไล่ให้เอง */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
                 data-tip={tr('กรอบเส้นประ = คิวตามอุดมคติที่ระบบไล่ให้จากใบที่เปิดไว้แล้ว — ไม่ใช่แผนของทีมวางแผน')}>
-                <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '2px dashed var(--text)', flexShrink: 0 }} />
-                <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('หลุดกรอบคิว')}</span>
+                <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '1.5px dashed var(--text)', opacity: 0.8, flexShrink: 0 }} />
+                <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('กรอบประขาว = อยู่ในแผน')}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-                data-tip={tr('ใบนี้อยู่ในกรอบคิวที่ระบบไล่ให้ — กรอบทับแท่งพอดี')}>
-                <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '1px dashed var(--muted)', opacity: 0.35, flexShrink: 0 }} />
-                <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('อยู่ในกรอบคิว')}</span>
+                data-tip={tr('ใบนี้หลุดกรอบคิว — แท่งที่ยื่นพ้นกรอบ = เวลาที่หลุด')}>
+                <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '2px dashed var(--red)', flexShrink: 0 }} />
+                <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('กรอบประแดง = หลุดแผน')}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
                 data-tip={tr('ยังไม่รู้ cycle time ⇒ คำนวณกรอบคิวให้ไม่ได้ — ไม่ใช่ "อยู่ในกรอบ"')}>
@@ -1824,7 +1821,7 @@ export default function Dashboard({ view = 'timeline' }) {
                             "ล้นออกขวาเท่าไหร่ = หลุดเท่านั้น" (ใบที่ตรงแผน กรอบจะทับแท่งพอดี = เหมือนเส้นขอบ ไม่รก)
                          · `slipped` ใช้เน้นเฉพาะใบที่หลุดจริง (กรอบเข้ม + เส้นปิดท้ายกรอบให้เห็นจุดที่แผนจบ) */
                       const { planLeftPct, planWidthPct, planSlipped, planUnknown } = planFramePct(item, hs, pctPerMs);
-                      return { o: item.o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs: item.endMs, isDelayed: item.isDelayed, isLateDone: item.isLateDone, startMs: item.startMs, occupiedEndMs: item.occupiedEndMs, planLeftPct, planWidthPct, planStartMs: item.planStartMs, plannedEndMs: item.plannedEndMs, planSlipped, planUnknown };
+                      return { o: item.o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs: item.endMs, isDelayed: item.isDelayed, isLateDone: item.isLateDone, startMs: item.startMs, occupiedEndMs: item.occupiedEndMs, planLeftPct, planWidthPct, planStartMs: item.planStartMs, plannedEndMs: item.plannedEndMs, planSlipped, planUnknown, barState: item.barState, barTip: barTipText(item, fmtMs) };
                     };
 
                     // เรียงตามเวลาเริ่มจริง แล้วต่อคิวในแถวเดียวกัน (ไม่สร้างแถวใหม่) — แต่ละการ์ดเริ่มได้ไม่ก่อนการ์ดก่อนหน้าสิ้นสุด
@@ -1901,11 +1898,14 @@ export default function Dashboard({ view = 'timeline' }) {
                             const room = (i + 1 < positioned.length ? positioned[i + 1].leftPct : 100) - positioned[i].leftPct;
                             positioned[i].widthPct = Math.max(0, Math.min(Math.max(positioned[i].widthPct, Math.min(minPct, room)), room));
                           }
-                          return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped, planUnknown }, oi) => {
+                          return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped, planUnknown, barState, barTip }, oi) => {
                           if (leftPct >= 100) return null;
-                          const statusTone  = o.isDone ? 'good' : isDelayed ? 'bad' : o.isCarry ? 'warn' : 'info';   // เสร็จช้า = เขียว + ป้าย (พาเลต 5 สี)
+                          /* 🎨 สีแท่ง = `barState` จากคิวกลาง (ฟ้า/เขียว/ส้ม/แดง เทียบกรอบ · 22/12) — **ห้ามตั้งสีเองในหน้า** */
+                          const barMeta = BAR_STATE_META[barState] || BAR_STATE_META.unknown;
+                          const statusTone  = barMeta.tone;
                           const statusColor = toneVar(statusTone);
-                          const icon = o.isDone ? (isLateDone ? '✓!' : '✓') : isDelayed ? '!' : o.isCarry ? '↷' : o.is_manual ? '' : '▶';
+                          const barAlert = barState === 'at_risk' || barState === 'done_late';
+                          const icon = barState === 'on_plan' && o.is_manual ? '' : barMeta.icon;
                           const doneQty  = o.isDone ? (o.qty_ok ?? o.qty ?? 0) : (o.qty_actual ?? 0);
                           // fill ต่อเนื่องตามแกนเวลาทั้งใบ — ใบที่คร่อม 2 กะถูกตัดเป็น 2 ท่อน ถ้าคิด % แยกต่อท่อน
                           // จะเห็น "กะดึกเข้มทั้งที่กะเช้ายังไม่เต็ม" (เคยพัง user ทัก 2026-07-13): ท่อนเช้าต้องเต็มก่อน แล้วค่อยไหลเข้าท่อนดึก
@@ -1930,14 +1930,14 @@ export default function Dashboard({ view = 'timeline' }) {
                             : '';
                           return (
                             <Fragment key={o.prod_no || oi}>
-                            <div data-tip={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")}${isLateDone ? ` ✓${tr("เสร็จ (ช้ากว่ากำหนด")}${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}${tr("นาที")})` : isDelayed ? ` ⚠️${tr("ช้า")}${Math.round((nowMs-realEndMs)/60000)}${tr("นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย")}` : o.isDone ? tr(' ✓เสร็จ') : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
+                            <div data-tip={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")} · ${barTip}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
                               style={{
                                 position: 'absolute', top: 4, bottom: 4,
                                 left: `${leftPct}%`, width: `${widthPct}%`, minWidth: 2,
                                 background: toneDim(statusTone),
-                                border: `1.5px solid ${(o.isDone || isDelayed || isLateDone) ? statusColor : toneLine(statusTone)}`,
+                                border: `1.5px solid ${(o.isDone || barAlert) ? statusColor : toneLine(statusTone)}`,
                                 borderRadius: 'var(--r-xs)', overflow: 'hidden',
-                                boxShadow: (isDelayed || isLateDone) ? `0 0 6px ${toneLine(statusTone)}` : 'none',
+                                boxShadow: barAlert ? `0 0 6px ${toneLine(statusTone)}` : 'none',
                                 cursor: 'default', zIndex: 1,
                               }}>
                               {/* ใบ manual: fill เข้มขึ้นตามสัดส่วนยอดสะสม (alpha 0.30→0.75) ครบเป้า = เขียว — เห็นชัดว่าเหลืออีกเท่าไหร่จบ
@@ -1976,8 +1976,9 @@ export default function Dashboard({ view = 'timeline' }) {
                                 style={{
                                   position: 'absolute', top: 4, bottom: 4,
                                   left: `${tailLeftPct}%`, width: `${tailWidthPct}%`,
-                                  background: 'repeating-linear-gradient(45deg, var(--red)33 0px, var(--red)33 4px, var(--red)12 4px, var(--red)12 8px)',
-                                  border: '1.5px dashed var(--red)aa', borderLeft: 'none',
+                                  /* ส้ม = "ยังไม่ปิด แต่เลยกรอบ" (แดงสงวนให้ "ปิดแล้วแต่ช้า" · 22/12) */
+                                  background: 'repeating-linear-gradient(45deg, var(--amber-line) 0px, var(--amber-line) 4px, var(--amber-dim) 4px, var(--amber-dim) 8px)',
+                                  border: '1.5px dashed var(--amber)', borderLeft: 'none',
                                   borderRadius: '0 4px 4px 0', zIndex: 1, pointerEvents: 'none',
                                 }} />
                             )}
@@ -2136,12 +2137,16 @@ export default function Dashboard({ view = 'timeline' }) {
                                 </div>
                               </div>
                               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                                {HALVES.map(half => (
-                                  <div key={half.key} style={{ height: T(36, 48), display: 'flex', position: 'relative', borderTop: half.key === 'pm' ? '1px dashed var(--border)' : 'none' }}>
+                                {HALVES.map(half => {
+                                  /* ▶ กะที่กำลังเดินอยู่ = พื้นฟ้าจาง + แถบซ้าย + ป้าย (ของกลาง ShiftNowMark · 22/12) */
+                                  const nowHalf = isCurrentHalf(half, nowMs);
+                                  return (
+                                  <div key={half.key} style={{ height: T(36, 48), display: 'flex', position: 'relative', borderTop: half.key === 'pm' ? '1px dashed var(--border)' : 'none', ...shiftRowNowStyle(nowHalf) }}>
                                     {renderTimeline(row.cards, half, `${half.key}-${ri}`, row.line || lineName)}
-                                    <span style={{ position: 'absolute', left: 3, bottom: 1, fontSize: T(11, 17), opacity: 0.55, zIndex: 2, pointerEvents: 'none' }}>{half.key === 'am' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>}</span>
+                                    <ShiftHalfTag half={half} active={nowHalf} fontSize={T(11, 17)} />
                                   </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             </div>
                           );

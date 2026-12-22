@@ -717,3 +717,16 @@ test('dtMonthly: ครบทุกเดือน (เดือนว่าง 
   assert.deepEqual(r.map(b => [b.key, b.count, b.min, b.open]),
     [['2026-06', 0, 0, 0], ['2026-07', 2, 10, 1], ['2026-08', 0, 0, 0], ['2026-09', 1, 5, 0]]);
 });
+
+test('OEE ขอกราฟรายเดือน → ลิงก์แท็บแนวโน้ม (22/12) · ชื่อไลน์ไม่ติดคำว่ากราฟ', async () => {
+  const { parseQuestion: pq, oeeTrendLink, CHART_INTENTS } = await import('../askBot.js');
+  assert.deepEqual(CHART_INTENTS, ['dt_search', 'oee']);
+  const a = pq('ช่วยทำกราฟ oee รายเดือน hdf1 ได้มั้ย', '2026-12-22');
+  assert.equal(a.intent, 'oee'); assert.equal(a.subject, 'hdf1'); assert.equal(a.chart, 'month'); assert.equal(a.periodDefault, 'year');
+  const b = pq('oee HDF1 วันนี้', '2026-12-22');
+  assert.equal(b.chart, null); assert.equal(b.subject, 'hdf1');                 // ไม่ขอกราฟ = เหมือนเดิม
+  assert.equal(oeeTrendLink({ lineName: 'HDF1', hasKids: true, period: { from: '2026-06-01', to: '2026-12-22' } }),
+    '/oee-analytics?tab=trend&scale=month&from=2026-06-01&to=2026-12-22&dept=HDF1');
+  assert.equal(oeeTrendLink({ lineName: 'PD3-01', period: { from: '2026-11-01', to: '2026-11-30' } }),
+    '/oee-analytics?tab=trend&scale=month&from=2026-11-01&to=2026-11-30&line=PD3-01');
+});

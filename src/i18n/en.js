@@ -22050,6 +22050,12 @@ const EN = {
   '— ไม่เกิดเลย': '— did not occur',
   'ไม่เกิดเรื่องนี้เลยใน': 'Did not occur at all in',
   'ที่ข้อมูลครบ': 'with complete data',
+  'สรุปราย': 'Summary by ',
+  'เทียบช่วงก่อน': 'vs previous',
+  'รายการตีมูลค่าไม่ได้': 'unpriced items',
+  '(เริ่มจากไม่เกิดเลย)': '(from zero)',
+  'ต้นเส้น': 'line start',
+  'ปลายเส้น': 'line end',
 };
 
 export default EN;
