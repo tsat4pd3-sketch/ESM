@@ -13,7 +13,7 @@ import ParetoChart from './ParetoChart';
 import { axisTick, tooltipProps, CHART_MARGIN, fmtAxis, alignedYWidth, CELL_BAR_FILL } from '../utils/chartAxis';
 import { chartAnim } from '../utils/motion';
 import { customParetoRows, CUSTOM_DIMS, targetLevel, gaugeMaxOf } from '../utils/wfDashCustom';
-import { fmtSensor } from '../utils/wfDashSensor';
+import { fmtSensor, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
 import { tr } from '../utils/i18n';
 
 const muted = { fontSize: 11.5, color: 'var(--muted)' };
@@ -22,6 +22,8 @@ const muted = { fontSize: 11.5, color: 'var(--muted)' };
 const SERIES_COLORS = ['var(--dash-s1, var(--accent2))', 'var(--dash-s2, var(--blue))', 'var(--dash-s3, var(--green))', 'var(--dash-s4, var(--amber))', 'var(--dash-s5, var(--blue-line))', 'var(--dash-s6, var(--red))', 'var(--muted)'];
 const serColor = (s, i) => (s?.other || s?.vague ? 'var(--muted)' : SERIES_COLORS[i % (SERIES_COLORS.length - 1)]);
 const LEVEL = { good: 'var(--green)', bad: 'var(--red)' };
+/** 🌡️ 22/12 เซนเซอร์สด — สีตามเกณฑ์ 3 ระดับ (sensorLevel ของกลาง · ไม่ตั้งเกณฑ์ = ไม่ตัดสินสี) */
+const SLEVEL = { ok: 'var(--green)', warn: 'var(--amber)', alarm: 'var(--red)' };
 /** ชื่อตัวชี้วัดที่มีหน่วยในวงเล็บอยู่แล้ว ("ยอดผลิต (ชิ้น)") ไม่ต่อหน่วยซ้ำ */
 const withUnit = (t, u) => (!u || String(t).includes(`(${u})`) ? t : `${t} (${u})`);
 const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -63,7 +65,7 @@ export function SensorGauge({ value, max, color, unit, marks = [], fmt = fmtSens
  * @param selKey key ของแท่งที่เลือกอยู่ (null = ไม่มี) · onPick(row) | undefined (ตัวจัดหน้า = กดไม่ได้)
  * @param chartH ความสูงกราฟเมื่อการ์ดตั้งความสูงเอง (เฟส B ข้อ 12) · null = ความสูงเดิมของแต่ละรูปกราฟ
  */
-export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, dimLabel, isCalc, calcCols = null, selKey = null, onPick, chartH = null }) {
+export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, dimLabel, isCalc, calcCols = null, extraCols = [], selKey = null, onPick, chartH = null }) {
   const dim = CUSTOM_DIMS[c.dim];
   const time = !!dim?.time;
   const pct = !isCalc && r.unit === '%';
@@ -78,18 +80,45 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
       axisLine={{ stroke: 'var(--border2)' }} angle={!hideTicks && many ? -35 : 0} textAnchor={!hideTicks && many ? 'end' : 'middle'} height={hideTicks ? 4 : many ? 70 : 30} />
   );
   const dom = (lo, hi, isPct) => [lo ?? 0, hi ?? (isPct ? 100 : 'auto')];
+  /* เซนเซอร์สดที่ตั้งเกณฑ์: เส้นประเตือน (เหลือง) / เกินเกณฑ์ (แดง) แบบการ์ดเก่า Machine Parameter */
+  const live = c.src === 'sensor_live';
+  const lim = live ? sensorLimits(c) : {};
+  const limOn = live && hasLimits(c);
+  const limLines = (f) => (limOn ? [['warnHi', lim.warnHi, 'var(--amber)', tr('เตือน')], ['limHi', lim.limHi, 'var(--red)', tr('เกินเกณฑ์')], ['limLo', lim.limLo, 'var(--red)', tr('ต่ำกว่าเกณฑ์')]]
+    .filter(([, v]) => v != null).map(([k, v, col, txt]) => (
+      <ReferenceLine key={k} y={v} stroke={col} strokeDasharray="6 4" ifOverflow="extendDomain"
+        label={{ value: `${txt} ${f(v)}`, position: 'insideTopRight', fill: col, fontSize: 11 }} />
+    )) : null);
   const refT = (f) => (target != null ? (
     <ReferenceLine y={target} stroke="var(--text2)" strokeDasharray="6 4" ifOverflow="extendDomain"
       label={{ value: `${tr('เป้า')} ${f(target)}`, position: 'insideTopRight', fill: 'var(--text2)', fontSize: 11 }} />
-  ) : null);
+  ) : limLines(f));
+  /** สีของค่า: เป้า (เขียว/แดง) ชนะ · เซนเซอร์สดตั้งเกณฑ์ = 3 ระดับ · ไม่มี = undefined */
+  const toneOf = (v) => (target != null ? LEVEL[targetLevel(c, v)] : limOn ? SLEVEL[sensorLevel(v, c)] : undefined);
   /* สีแท่งเดี่ยว: ตั้งเป้า = เขียว/แดงตามเป้า · ไม่ตั้ง = สีหลัก · มีแท่งที่เลือก = ตัวอื่นจาง */
-  const fillOf = (row) => (target != null ? (LEVEL[targetLevel(c, row.value)] || 'var(--muted)') : 'var(--accent)');
+  const fillOf = (row) => (target != null || limOn ? (toneOf(row.value) || 'var(--muted)') : 'var(--accent)');
   const opOf = (row, base) => (selKey == null ? base : row.key === selKey ? 0.9 : 0.15);
   /* ป้ายค่าเหนือแท่ง — recharts ตัดบรรทัดตามความกว้างแท่ง ("2,408 ชิ้น" แตกเป็น 2 บรรทัด บรรทัดบนหลุดขอบ) ⇒ ช่องว่างไม่ตัดบรรทัด */
   const nb = (t) => String(t).replace(/ /g, '\u00a0');
   const labelProps = { position: 'top', formatter: (v) => (v == null ? '' : nb(fmt(v))), style: { fontSize: 11, fill: 'var(--text2)' } };
   const MARGIN = c.labels ? { ...CHART_MARGIN, top: 20 } : CHART_MARGIN;   // ที่ว่างให้ป้ายของแท่งสูงสุด
 
+  if (c.chart === 'gauge' && live && c.dim === 'point') {
+    /* เกจรายจุด (เหมือนการ์ดเก่า) — สเกล: ตั้งเอง > เกณฑ์/ค่าสูงสุดที่เห็น (gaugeMax ของกลาง) · จุดที่ค่าเก่า = เขียนบอกใต้เกจ */
+    const max = gaugeMax({ ...c, gMax: c.yMax }, { max: Math.max(...rows.map(x => x.value).filter(v => v != null), -Infinity) });
+    const marks = limOn ? [{ key: 'w', v: lim.warnHi, color: 'var(--amber)' }, { key: 'h', v: lim.limHi, color: 'var(--red)' }, { key: 'l', v: lim.limLo, color: 'var(--red)' }] : [];
+    return (
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+        {rows.map(x => (
+          <div key={x.key || '_'} style={{ textAlign: 'center', minWidth: 0 }}>
+            <SensorGauge value={x.value} max={max} color={toneOf(x.value) || 'var(--accent)'} unit={unit} fmt={fmtSensor} marks={marks} size={chartH ? Math.max(100, Math.min(chartH, 220)) : 130} />
+            <div style={{ fontSize: 12, fontWeight: 700, overflowWrap: 'anywhere', maxWidth: 160 }}>{x.label}</div>
+            {x.stale && <div style={{ ...muted, color: 'var(--amber)' }}>{x.staleMin == null ? tr('ไม่มีค่า') : `${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}`}</div>}
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (c.chart === 'gauge') {
     const max = gaugeMaxOf(c);
     const lv = targetLevel(c, r.total);
@@ -165,7 +194,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
   if (c.chart === 'table') {
     const th = { textAlign: 'right', padding: '4px 6px', fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 };
     const td = { textAlign: 'right', padding: '4px 6px', fontSize: 12.5, borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' };
-    const tone = (v) => (target != null ? LEVEL[targetLevel(c, v)] : undefined);
+    const tone = toneOf;
     return (
       <div style={{ overflowX: 'auto', marginTop: 8 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -176,17 +205,20 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
             {!series && calcCols && <th style={th}>{calcCols.bLabel}</th>}
             <th style={th}>{series ? `${tr('รวม')} ${title}` : title}</th>
             {!series && title2 && <th style={th}>{title2}</th>}
-            <th style={th}>{tr(c.src === 'session' ? 'กะ' : 'รายการ')}</th>
+            {!series && extraCols.map((x, i) => <th key={i} style={th}>{x.label}</th>)}
+            <th style={th}>{tr(c.src === 'session' ? 'กะ' : live ? 'นาทีที่มีค่า' : 'รายการ')}</th>
           </tr></thead>
           <tbody>{rows.map(x => (
             <tr key={x.key || '_'} onClick={pick ? () => pick(x) : undefined}
               style={{ cursor: pick && x.n > 0 ? 'pointer' : undefined, background: selKey != null && x.key === selKey ? 'var(--bg2-surf)' : undefined }}>
-              <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere', color: x.vague ? 'var(--muted)' : undefined }}>{x.label}</td>
+              <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere', color: x.vague ? 'var(--muted)' : undefined }}>{x.label}
+                {x.stale && <span style={{ ...muted, color: 'var(--amber)' }}> · {x.staleMin == null ? tr('ไม่มีค่า') : `${tr('ไม่มีค่าใหม่')} ${x.staleMin} ${tr('นาที')}`}</span>}</td>
               {series ? series.map((s, i) => <td key={s.key} style={td}>{fmt(x.s?.[i])}</td>) : null}
               {!series && calcCols && <td style={td}>{calcCols.fa(x.a)}</td>}
               {!series && calcCols && <td style={td}>{calcCols.fb(x.b)}</td>}
               <td style={{ ...td, fontWeight: 800, color: tone(x.value) }}>{fmt(x.value)}</td>
               {!series && title2 && <td style={td}>{fmt2(x.value2)}</td>}
+              {!series && extraCols.map((col, i) => <td key={i} style={td}>{col.fmt(x.extra?.[i])}</td>)}
               <td style={td}>{x.n}</td>
             </tr>
           ))}</tbody>
