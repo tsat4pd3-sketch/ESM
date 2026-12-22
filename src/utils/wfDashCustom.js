@@ -406,6 +406,18 @@ export function targetLevel(card = {}, v) {
   return (card.better === 'low' ? Number(v) <= t : Number(v) >= t) ? 'good' : 'bad';
 }
 
+/** 🔔 เฟส C ข้อ 20 — การ์ดนี้ "ควรแจ้งเตือน" ตอนนี้ไหม (true/false · ตัดสินอย่างเดียว ไม่ส่งเอง)
+ *  แจ้งเมื่อครบทุกข้อ (ไม่ครบข้อใด = ไม่แจ้ง · ห้ามเดา):
+ *   - การ์ดสร้างเอง ที่ติ๊ก "แจ้งเตือนเมื่อไม่ถึงเป้า" (card.alert) และตั้งเป้าไว้
+ *   - ข้อมูลโหลดเสร็จครบ ไม่มี error/ข้อมูลไม่ครบ (opts.ready · จอคิดให้) — ไม่งั้นค่าว่างระหว่างโหลดจะดูเหมือน "ไม่ถึงเป้า"
+ *   - ช่วงที่เลือกรวมวันนี้ (to ≥ today) — ดูย้อนหลังเฉยๆ ไม่ใช่เหตุให้แจ้ง
+ *   - ค่าตัวเลขใหญ่ของการ์ด (ตัวเดียวกับที่ระบายแดง) = ไม่ถึงเป้า ตาม targetLevel */
+export function dashAlertDue(card = {}, total, { ready = false, to = '', today = '' } = {}) {
+  if (!card || card.type !== 'custom' || !card.alert) return false;
+  if (!ready || !to || !today || String(to) < String(today)) return false;
+  return targetLevel(card, total) === 'bad';
+}
+
 /** ข้อความสูตร (แสดงบนการ์ด) */
 export function calcText(card = {}, labelOf = (k) => CUSTOM_MEASURES[k]?.label || k) {
   const { terms, ops } = calcTerms(card);

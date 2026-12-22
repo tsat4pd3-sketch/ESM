@@ -55,11 +55,12 @@ import ParetoChart from './ParetoChart';
 import LineScopeSelect from './LineScopeSelect';
 import { useProductionLinesState } from '../utils/useProductionLines';
 import { SESSION_STATUSES_REAL } from '../utils/sessionStatus';
+import { fireDashAlert } from '../utils/wfDashAlert';
 import { oeeByLine, dtPareto, fmtMin, DT_CATS, inCardLines } from '../utils/wfDashProd';
 import { QBIN_EMBED } from '../utils/oee';
 import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, CALC_OPS, sourceOf, chartsFor, normalizeCustom,
   customAggregate, fmtCustom, CUSTOM_SORTS, CUSTOM_BETTER, SERIES_MAX, dim2Options, measure2Options, targetLevel, needsCustomDefects, needsCustomKpi, customExtraSrcs, canSeeSource, STOCK_TYPES, customSensorKinds, calcMeasuresOf, calcText,
-  CALC_MAX_TERMS, CUSTOM_TCALCS, CUSTOM_MA_N, tcalcAllowed, tcalcText, calcTerms,
+  CALC_MAX_TERMS, CUSTOM_TCALCS, CUSTOM_MA_N, tcalcAllowed, tcalcText, calcTerms, dashAlertDue,
   drillTable, dtRollupPlan, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf } from '../utils/wfDashCustom';
 import Modal from './Modal';
 import { ALL } from '../utils/filterLabels';
@@ -667,6 +668,31 @@ function CustomBody({ c, ctx }) {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- โหลดใหม่เมื่อกดกลุ่มใหม่เท่านั้น
   }, [rolledDrill, pickKey]);
+  /* 🔔 เฟส C ข้อ 20 — แจ้งเตือนเมื่อไม่ถึงเป้า (การ์ดที่ติ๊กไว้ · ตอนมีคนเปิดแดชบอร์ดนี้อยู่)
+     ตัดสินจากค่าตัวเลขใหญ่ของการ์ดชั้นบนสุด (ตัวที่ระบายแดง) · กำลังเจาะลง/กรองข้ามการ์ดอยู่ = ไม่ตัดสิน (ค่าเป็นของมุมมองชั่วคราว)
+     กันซ้ำที่ฐาน (wf_dash_alert_claim) — วันละครั้งต่อการ์ด ไม่ว่าเปิดกี่จอ */
+  const alertTotal = r.total;
+  const alertOk = !!ctx.dash && !view.path.length && !ctx.keep?.length
+    && dashAlertDue(c, alertTotal, { ready: ctx.alertReady, to: ctx.to, today: getWorkDate() });
+  useEffect(() => {
+    if (!alertOk) return;
+    const u = c.tcalc === 'prev_pct' ? '%' : c.measure === 'calc' ? (c.calc?.unit || '') : tr(r.unit || '');
+    const f = c.tcalc === 'prev_pct' ? (v) => fmtCustom(v, '%') : fmtOfMeasure(c.measure, u);
+    const mName = c.measure === 'calc' ? (c.calc?.label || calcText(c, mLabel)) : mLabel(c.measure);
+    const better = tr(CUSTOM_BETTER.find(b => b.key === (c.better || 'high'))?.label || '');
+    fireDashAlert({
+      dashId: ctx.dash.id, cardId: c.id, day: getWorkDate(), value: alertTotal, target: Number(c.target), owner: ctx.dash.owner,
+      title: `${tr('แดชบอร์ด')} ${ctx.dash.name || ''}: ${c.title || mName} ${tr('ไม่ถึงเป้า')}`,
+      lines: [
+        `${mName} = ${f(alertTotal)} · ${tr('เป้า')} ${f(Number(c.target))} (${better})`,
+        `${tr('ช่วง')} ${ctx.from} – ${ctx.to}`,
+        customScopeLabel(c, ctx),
+        ctx.page?.text || '',
+      ],
+      link: `/workflows?tab=dash&dash=${encodeURIComponent(ctx.dash.id)}`,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ส่งเมื่อเงื่อนไขครบเท่านั้น (กันซ้ำใน fireDashAlert + ฐาน)
+  }, [alertOk]);
 
   const dim = CUSTOM_DIMS[e.dim];
   if (r.notes.timeUnsupported) return <div style={{ ...muted, padding: '8px 0' }}>{tr('แท่งละชั่วโมงไม่รองรับ — เลือกแท่งละวันขึ้นไป')}</div>;
@@ -731,6 +757,7 @@ function CustomBody({ c, ctx }) {
     e.chart === 'pie' && rowsView.filter(x => !x.vague && x.value > 0).length > 5 ? tr('วงกลมแสดง 5 ชิ้นแรก ที่เหลือรวมเป็น "อื่นๆ"') : null,
     r.series?.some(s => s.other) ? `${tr('ชุดย่อยเกิน')} ${SERIES_MAX} ${tr('ชุด — ชุดท้ายๆ รวมเป็น "อื่นๆ"')}` : null,
     target != null ? `${tr('เส้นประ = เป้า')} ${fmt(target)} (${tr(CUSTOM_BETTER.find(b => b.key === (e.better || 'high'))?.label || '')})` : null,
+    c.alert && target != null ? tr('แจ้งเตือนเมื่อไม่ถึงเป้า (วันละครั้ง · ตอนมีคนเปิดแดชบอร์ดนี้)') : null,
     yMin != null && yMin > 0 && ['bar', 'area'].includes(e.chart) ? `${tr('แกนเริ่ม')} ${fmt(yMin)} ${tr('ไม่ใช่ 0 — ความสูงแท่งเทียบสัดส่วนกันไม่ได้')}` : null,
     ctx.keep?.length ? `${tr('กรองตามการ์ดอื่น')}: ${ctx.sel?.label || ''}` : null,
     onPick && r.rows.length ? tr('กดแท่ง/แถว = เลือก (กรองการ์ดอื่น) · กดซ้ำ = ยกเลิก') : null,
@@ -1554,6 +1581,15 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                           </select>
                         </div>
                         {cur.target !== '' && cur.target != null && <div style={{ ...muted, marginTop: 3 }}>{tr('แท่ง/ตัวเลขเป็นสีเขียวเมื่อถึงเป้า แดงเมื่อไม่ถึง')} · {tr('ตัวอย่าง: ค่า')} {cur.target} = {tr(targetLevel(cur, Number(cur.target)) === 'good' ? 'ถึงเป้า' : 'ไม่ถึงเป้า')}</div>}
+                        {cur.target !== '' && cur.target != null && (
+                          <>
+                            <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, fontSize: 13, cursor: 'pointer' }}>
+                              <input type="checkbox" checked={!!cur.alert} onChange={e => upCard({ alert: e.target.checked })} />
+                              {tr('แจ้งเตือนเมื่อไม่ถึงเป้า')}
+                            </label>
+                            {cur.alert && <div style={{ ...muted, marginTop: 3 }}>{tr('เช็คตอนมีคนเปิดแดชบอร์ดนี้อยู่ และช่วงที่เลือกรวมวันนี้ · ส่งวันละครั้งต่อการ์ด ผ่านระบบแจ้งเตือนเดิม (ผู้สร้างแดชบอร์ด + ผู้รับที่ตั้งในหน้าตั้งค่าแจ้งเตือน)')}</div>}
+                          </>
+                        )}
                       </>
                     )}
                     {['bar', 'line', 'area', 'gauge'].includes(cur.chart) && (
@@ -1786,6 +1822,24 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
   }, [scope.any, scope.lineName, scope.unit, scope.section, orgIdx]);
   const page = editing ? { ...prod, active: false } : applyPageFilter(prod, { lines: pageLines, shift: pageShift });
   const pageText = page.active ? `${tr('ตัวกรองหน้า')}: ${scope.lineName || scope.unit || scope.section || tr('ทั้งโรงงาน')}${pageShift ? ` · ${tr(PAGE_SHIFTS.find(x => x.key === pageShift)?.label || '')}` : ''}` : '';
+  /* 🔔 เฟส C ข้อ 20 — "ข้อมูลนิ่งแล้ว" สำหรับเช็คเกณฑ์แจ้งเตือน
+     ⚠️ hook โหลดข้อมูลเริ่มที่ loading:false + ข้อมูลว่าง ⇒ render แรกค่าว่างดูเหมือน "ไม่ถึงเป้า" ได้
+     ⇒ พร้อม = effect โหลดของแดชบอร์ด/ช่วงนี้ทำงานไปแล้ว แล้วโหลดจบหมด · ไม่มี error · ไม่มีชุดที่ดึงไม่ครบ · ผังองค์กรพร้อม (ถ้ากรองหน้า) */
+  const busy = !!(data.loading || prod.loading || kpi.loading || extra.loading || sensor.loading);
+  const loadErr = !!(data.err || prod.err || kpi.err || extra.err || data.truncated || prod.truncated || kpi.truncated || extra.truncated);
+  const pageReady = !scope.any || !!scope.lineName || (!!orgIdx && !orgFailed);
+  /* "ติดอาวุธ" หลัง effect โหลดของ commit นี้ (อยู่หลัง hook โหลดในไฟล์ ⇒ effect มันรันก่อน และตั้ง loading:true ไปแล้วถ้าต้องโหลดใหม่)
+     · ตั้งผ่าน microtask ⇒ render ถัดไปเห็นทั้ง armed และ loading ของรอบนี้พร้อมกัน
+     ⚠️ เดิมใช้ "ต้องเคยเห็น loading" → ถ้าโหลดเสร็จก่อนแดชบอร์ดมา (การ์ดไม่ต้องโหลดใหม่) จะไม่พร้อมตลอด */
+  const settleSig = `${cur?.id || ''}|${range.from}|${range.to}|${pg}`;
+  const [armedSig, setArmedSig] = useState('');
+  useEffect(() => {
+    let live = true;
+    Promise.resolve().then(() => { if (live) setArmedSig(settleSig); });
+    return () => { live = false; };
+  }, [settleSig]);
+  const settled = armedSig === settleSig && !busy;
+  const alertReady = !editing && !!cur && settled && !loadErr && pageReady;
   /* ② กรองข้ามการ์ด — แท่งที่เลือก (ของผู้ดูคนนี้ ไม่ขึ้น URL) · เปลี่ยนแดชบอร์ด/เข้าตัวจัดหน้า = ล้าง */
   const selFor = `${cur?.id || ''}|${editing ? 1 : 0}|${pg}`;
   const [selState, setSelState] = useState(null);
@@ -1804,7 +1858,8 @@ export default function WfDashboardTab({ me, mode = 'view' }) {
     sensorAt: sensor.at, sensorErr: sensor.err, sensorLoading: sensor.loading,
     kpiDefs: kpi.defs, kpiEntries: kpi.entries, kpiPlans: kpi.plans, kpiErr: kpi.err,
     mtnRows: extra.mtnRows, storeRows: extra.storeRows, ncrRows: extra.ncrRows, claimRows: extra.claimRows, s5Rows: extra.s5Rows, p100Rows: extra.p100Rows,
-    extraErr: extra.err, extraAt: extra.at || 0, extraScope: extra.scopeNote, canPage: (p) => canAccessPage(p, role) };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
+    extraErr: extra.err, extraAt: extra.at || 0, extraScope: extra.scopeNote, canPage: (p) => canAccessPage(p, role),
+    alertReady, dash: cur ? { id: cur.id, name: cur.name, owner: cur.created_by } : null };   // เวลาที่โหลด (ใบค้างนานสุดนับถึงตอนโหลด)
   /* แก้ได้ = ผู้สร้างที่ยังมีสิทธิ์ออกแบบ (ตรงกับ RLS) · admin แก้ของคนอื่นได้ทางฐาน (เก็บกวาด) แต่จอไม่ hardcode role (ด่าน page-no-role-eq-admin) */
   const canEditCur = designMode && !!cur && canDesign && cur.created_by === me;
   const versionOf = (k) => data.versions[data.defs.find(d => d.key === k)?.current_version_id] || null;
