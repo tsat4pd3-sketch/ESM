@@ -261,6 +261,7 @@ backfill 14/10 ย้าย **ผจก. · หัวหน้าส่วน ·
 ## 🔗 FK ที่ผูกเพิ่ม ชุด A (2026-12-20 · smf01 · user สั่ง)
 ตรวจโครงสร้าง 20/12: **PK ครบทุกตาราง** (Main 233 · DR 202) · คอลัมน์ `*_id` ที่ชี้ตารางในฐานเดียวกันแต่ไม่มี FK ⇒ ลบต้นทางแล้วปลายทางกำพร้าเงียบๆ
 - migration `20261220b_fk_set_a_dr.sql` (17 FK) · `20261220b_fk_set_a_main.sql` (5 FK) · ชื่อขึ้นต้น `fk_seta_` / index `ix_seta_`
+- 🔴 **22/12 ถอด `fk_seta_prod_orders_carry_from` ออกแล้ว** (`20261222_drop_fk_seta_prod_orders_carry_from_dr.sql`) — ทำให้ `prod_orders`→`production_sessions` มี 2 เส้น ⇒ embed `production_sessions!inner(...)` ได้ HTTP 300 (PGRST201) ⇒ **ทุกไลน์ปิดกะไม่ได้** · **กฎ: FK ใหม่ที่ทำให้คู่ตารางมี >1 เส้น ต้องแก้ทุก embed ให้ระบุชื่อ FK ก่อนผูก**
 - **กติกาเลือกพฤติกรรมตอนลบ** (ใช้กับ FK ใหม่ทุกตัว):
   - ใบประวัติ/บัญชีที่ชี้ใบต้นทาง = `on delete set null` (ใบยังอยู่ · จอเดิมลบต้นทางได้เหมือนเดิม)
   - แถวตั้งค่าที่เป็นลูก = `on delete cascade`
