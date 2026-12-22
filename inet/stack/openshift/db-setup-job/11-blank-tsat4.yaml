@@ -5,7 +5,7 @@
 # รอบ 1: Create ตามนี้เลย = ซ้อม (ACTION=check · ล้างในทรานแซกชัน ตรวจ แล้วคืนทั้งหมด)
 # รอบ 2: ลบ Job เดิม → Import ใหม่ แก้ ACTION เป็น wipe และ CONFIRM เป็น CLEAR_TSAT4_ON_INET (ซ้อมซ้ำอัตโนมัติก่อนล้างจริง)
 # 🔴 wipe ย้อนไม่ได้ (ข้อมูลจริงยังอยู่ที่ Supabase เดิม) · หลังล้าง: Restart rollout esm-rest
-# เก็บ: บัญชี super (admin ทุกหน่วย) · ชุดสิทธิ์ · ผังกลุ่ม (บริษัท/โรงงาน/Cost Center) · กุญแจ push · ตั้งค่า grp
+# เก็บ: บัญชี super (admin ทุกหน่วย) · ชุดสิทธิ์ · กฎแจ้งเตือน · ทะเบียนฟอร์ม · ผังกลุ่ม (บริษัท/โรงงาน/Cost Center) · กุญแจ push · ตั้งค่า grp
 # 📄 inet/stack/plainpg/10_blank_plant.sql · docs/modules/inet-migration.md §14
 apiVersion: batch/v1
 kind: Job
@@ -22,7 +22,7 @@ spec:
           image: docker.io/curlimages/curl:8.11.1
           env:
             - name: REF
-              value: "bfec71d73d07f9e2f45b31adbb447f325cbc2e7a"
+              value: "fc5786e4d96c9669fbc60e75dc25e96cde6d53b8"
           command: ["sh", "-c"]
           args:
             - |
@@ -33,7 +33,7 @@ spec:
               done
               {
                 echo "5f88df7f1b69e9ab51ee2de672e85809e211c408b005b83754fdbc30347c299d  11_blank_run.sh"
-                echo "9aca17c46ecac14cb3b00f16aa6bd03a20c2129969cbfc7d9f5497cf19f62348  10_blank_plant.sql"
+                echo "7445b450a23a045c1c516781b353cbc1f2cf26746b04bc382fa546cab695c31a  10_blank_plant.sql"
               } > /tmp/sums
               sha256sum -c /tmp/sums
           volumeMounts:
