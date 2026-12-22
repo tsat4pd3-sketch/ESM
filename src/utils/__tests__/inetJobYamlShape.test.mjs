@@ -12,7 +12,8 @@ const DIR = 'inet/stack/openshift/';
 // Job ที่ยังใช้งาน (8 ระบบกรุ๊ป · 11 ล้าง TSAT4 · 12 รวมฐาน · 13 บริการฐานรวม · dump สำเนาใหม่จาก Supabase)
 const JOBS = ['db-setup-job/8-group-plant-scope.yaml', 'db-setup-job/11-blank-tsat4.yaml', 'db-setup-job/12-merge-dr.yaml',
   'db-setup-job/13-merged-services.yaml', 'dump-job/4-run-from-git.yaml',
-  'db-setup-job/16-refresh-from-dump.yaml'];
+  'db-setup-job/16-refresh-from-dump.yaml',
+  'db-setup-job/17-storage-urls.yaml', 'storage-job/4-copy-from-git.yaml'];
 
 // เนื้อสคริปต์ใน YAML = บรรทัดหลัง "- |" ที่เยื้องลึกกว่า
 function scriptBlocks(y) {

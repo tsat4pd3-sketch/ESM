@@ -326,7 +326,7 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 > user: *"ตอนแรก ที่แยก ทั้ง db storeage เพราะ เราลองฟรีtier"* · *"ตอนนี้ จะรวมทั้ง db กับ storeage เป็น ก้อนesmก้อนเดียว"* · *"และจะเริ่มจาก0 ในส่วนของ storageเลย"* · *"เราจะไม่แยกบัคเกตแบบ supabse แล้ว"*
 > ใช้กับ**ชุด INET เท่านั้น** — Render + Supabase เดิมยัง 2 project เหมือนเดิม (กฎใน CLAUDE.md ยังจริงกับระบบเดิม)
 
-- 🔴 **พักไว้จนกว่าจะรวมฐานเสร็จ ห้ามรัน:** Job 4 · Job 8 · Job 11 (เขียนสำหรับ 2 ฐาน `thai_summit_esm`/`thai_summit_2`) · `storage-job` (**ยกเลิก** — ไฟล์เริ่มจากศูนย์ ไม่ย้ายของเก่า)
+- 🔴 **พักไว้จนกว่าจะรวมฐานเสร็จ ห้ามรัน:** Job 4 · Job 8 · Job 11 (เขียนสำหรับ 2 ฐาน `thai_summit_esm`/`thai_summit_2`) · `storage-job` (~~ยกเลิก~~ → **ฟื้น 22/12** user "ย้ายรูปด้วย" · ดู §18)
 - **ไฟล์:** S3 ของ INET (Object Storage) bucket จริง**ถังเดียว** · Secret `esm-s3` (`S3_ENDPOINT` `S3_ACCESS_KEY` `S3_SECRET_KEY` `S3_BUCKET`) · storage-api v1.89.12 ตั้ง `STORAGE_BACKEND=s3` · `GLOBAL_S3_BUCKET/ENDPOINT/FORCE_PATH_STYLE` · `TENANT_ID=esm`
   · ชื่อหมวดในโค้ด (`jig-images` ฯลฯ 26 หมวด · ไม่ซ้ำกันระหว่าง 2 ฝั่ง) = แค่โฟลเดอร์ `esm/<หมวด>/…` ในถังเดียว ⇒ ไม่ต้องแก้โค้ด (โค้ดชุดเดียวกับระบบเดิม)
   · ⏳ ยังไม่ได้ทดสอบต่อ S3 จริง
@@ -379,3 +379,19 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
   · 🔴 ของลับจาก Supabase ห้ามค้างหลังจบทรานแซกชัน: `push_subscriptions` ลบ · กุญแจ push = คืนกุญแจของ INET (ไม่มี = ว่าง + ต้องรัน Job 9) · token Telegram ล้าง (`20261210f`) · URL cloud ในฟังก์ชันตัด (`06`)
   · มีระบบกรุ๊ป (schema `grp`) แล้ว = หยุด (ถอย Job 8 ก่อน) · ลำดับหลังจบ: Job 12 → Job 13 → Job 8 → Job 11 → Restart rollout `esm-rest`
   · ⏳ ฝั่ง DR: `auth` ของ `thai_summit_2` ไม่ได้เติม (dump ไม่มี) — ถ้าตาราง DR ชี้ผู้ใช้ใหม่ restore จะล้มทั้งก้อน (ซ้อม `check` บอกก่อน)
+
+## 18. ย้ายรูปจาก Supabase เข้า INET (22/12/2026 · user "ย้ายรูปด้วย")
+
+> เปลี่ยนจากการตัดสินใจ 21/12 (ไฟล์เริ่มจากศูนย์) — user เก็บข้อมูลเดิมทั้งหมด (§17 ⛔) จึงย้ายรูปด้วย
+- **ขนาด (วัด 22/12 อ่านอย่างเดียว):** Main 1,177 ไฟล์ ~126 MB (employee-photos 58 · ojt-files 17 · signatures 15) · DR 11,637 ไฟล์ ~700 MB (mtn-images 352 · jig-images 264 · demand-mail 30) · egress ~0.8 GB ครั้งเดียว
+- **ปลายทาง:** `esm-storage` ตัวเดียว (ฐานรวม · ชื่อถัง 2 ฝั่งไม่ซ้ำ) · ตอนนี้ backend = ดิสก์ PVC `esm-storage-data` 20Gi ⇒ **ย้ายได้ไม่ต้องรอ DNS ของ S3** · วันเปลี่ยนเป็น S3 = ย้ายจากดิสก์ INET → S3 (ไม่กิน egress Supabase)
+- **ขั้น 1/3** `storage-job/3-secret.yaml` — Secret `esm-storage-source` (secret key ใหม่ของ Supabase ใช้ครั้งเดียว · ย้ายเสร็จ = ลบ Secret + Revoke)
+- **ขั้น 2/3** `storage-job/4-copy-from-git.yaml` → `copy-storage.mjs` (ของเดิม 04/12) · ต้นทางอ่านอย่างเดียว · ไม่ทับ · รันซ้ำข้ามที่มีแล้ว · `DRY_RUN=1` นับก่อน · ต้องหลัง Job 13 (ถัง DR ในฐานรวม) · ถอด `gen.mjs` + YAML ConfigMap base64 แล้ว (ผิดกฎไฟร์วอลล์) · `selftest.mjs` ผ่าน
+- **ขั้น 3/3** `db-setup-job/17-storage-urls.yaml` → `plainpg/17_storage_urls_run.sh` + `17_storage_urls.sql` — **ลิงก์เต็มในฐาน** (แอปเก็บผล `getPublicUrl()`):
+  วัด 22/12 Main ~2.5k แถว (lpa_audits.auditor_sig_url 1,280 · employees.image_url 391 …) · DR ~20k ช่อง (mtn_orders ลายเซ็น/รูป/snapshot …)
+  · แทน `https://<2 project>.supabase.co/storage/v1/` → `<PUBLIC_URL>/storage/v1/` ทุกคอลัมน์ text/varchar/json/jsonb/text[] ของตารางจริงใน public
+  · ปิด trigger ระหว่างแก้ (ไม่เกิด audit · updated_at ไม่ขยับ) · ไม่แตะ `archive` + `audit_log` · ลิงก์ supabase ของ project อื่นไม่แตะ · เหลือ = ย้อนทั้งก้อน · ต้องรวมฐานแล้ว (`archive.dr_merge_log`)
+  · ซ้อม `inet/test/run-storage-urls-test.sh` บน PG18: 21 ข้อผ่าน (รวม jsonb/array/generated/trigger/รันซ้ำ = 0)
+- 🔴 **dump + Job 16 รอบใหม่ (วันย้ายจริง) = ลิงก์กลับเป็น Supabase + ไฟล์ใหม่ที่อัปหลัง dump ยังไม่ย้าย** ⇒ รันขั้น 2/3 (ข้ามไฟล์ที่มีแล้ว) + Job 17 ซ้ำทุกครั้ง
+- ⏳ ลิงก์แบบ signed (`/object/sign/…?token=`) ใช้กับ INET ไม่ได้ (คนละ JWT secret) — ระบบไม่ได้เก็บแบบนี้ (เก็บ public URL) แต่ถ้าเจอใน log ให้รู้ว่าเป็นเหตุนี้
+
