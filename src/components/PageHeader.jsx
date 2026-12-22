@@ -8,7 +8,7 @@ import { publishNavTabs } from '../utils/navTabsLive';   // 🗂️ 27/11 แท
 import { useMergeParams } from '../utils/useTabParam';
 import { NAV_SUB_TABS } from '../utils/navSubTabs';   // 🗂️ 24/11 หน้าที่แท็บย้ายไปเป็นข้อย่อยในแผงเมนู
 import useIsMobile from '../utils/useIsMobile';
-import { HubContext, PageToolsContext } from './Page';
+import { HubContext, PageToolsContext, usePageTools } from './Page';
 import MobileFilterFold, { splitFilterChildren } from './MobileFilterFold';
 import useLang from '../utils/useLang';   // 🌐 ชื่อหน้า/คำอธิบาย/แท็บ/breadcrumb แปลที่จุดวาด (utils/i18n.js)
 import Icon, { stripIcon } from './Icon';   // ✒️ ไอคอนเส้นแทน emoji · แท็บตัด emoji นำหน้า (UI §6.36)
@@ -323,16 +323,22 @@ export default function PageHeader({
   /* 🧰 09/12 ปุ่มจากแผงลูก (`usePageTools` · Page.jsx) ต่อท้ายปุ่มของหน้า · คีย์ซ้ำ = ของหน้าชนะ · หัวเพจนี้วาด Tool Bar = ประกาศเป็นเจ้าบ้าน */
   const pageTools = useContext(PageToolsContext);
   const addToolHost = pageTools?.addHost;
-  useEffect(() => (compactSticky && addToolHost ? addToolHost() : undefined), [compactSticky, addToolHost]);
+  const drawsBar = compactSticky || (!inHub && !!(tools || []).length);   // 21/12 มือถือนอกหมวดกะทัดรัดก็วาด Tool Bar (แถวชื่อหน้า) ⇒ เป็นเจ้าบ้านรับปุ่มแผงลูกด้วย ไม่งั้นรีเฟรชขึ้น 2 ปุ่ม
+  useEffect(() => (drawsBar && addToolHost ? addToolHost() : undefined), [drawsBar, addToolHost]);
   const addSearchHost = pageTools?.addSearchHost;
   const hasHeaderSearch = compactSticky && !ownSearch && hasTarget;   // 09/12 มี `filters=` ก็มี 🔍 (ช่องค้นหาในแถบกรองซ่อนแล้วพิมพ์ผ่าน 🔍 เหมือนกันหมด)
   useEffect(() => (hasHeaderSearch && addSearchHost ? addSearchHost() : undefined), [hasHeaderSearch, addSearchHost]);
   const ownToolKeys = new Set((tools || []).map(t => t.key));
-  const childTools = compactSticky && pageTools ? pageTools.list.filter((t, i, a) => !ownToolKeys.has(t.key) && a.findIndex(x => x.key === t.key) === i) : [];
+  const childTools = drawsBar && pageTools ? pageTools.list.filter((t, i, a) => !ownToolKeys.has(t.key) && a.findIndex(x => x.key === t.key) === i) : [];
   /* 🧭 ต้นแบบ Core: ชื่อหน้าอยู่แถบบนแล้ว · Tool Bar ครบ 6 ปุ่มคงที่ (ที่หน้าไม่มี = หรี่) · ค้นหาย้ายไปแถบบนช่องเดียว */
   const core = CORE_SHELL && !isMobile && !inHub;
   const allTools = core ? fillCoreTools([...(tools || []), ...childTools]) : [...(tools || []), ...childTools];
   const toolBar = compactSticky && allTools.length ? <ToolBar tools={allTools} iconOnly={isMobile || std} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
+  /* 🧰 21/12 `tools` ห้ามหายเงียบเมื่อหัวเพจไม่ได้วาดแถว 2 เอง (ด่าน `tools-never-dropped`)
+     · หน้าลูกใน hub = ส่งขึ้น Tool Bar ของหัวเพจแม่ (ทะเบียนเดียวกับ `usePageTools`) · แม่ไม่มี Tool Bar = วาดท้ายแถบกรองของตัวเอง
+     · หน้าเดี่ยวบนมือถือนอกหมวดกะทัดรัด = วาดที่แถวชื่อหน้า · เดิม 2 กรณีนี้ไม่วาดเลย ⇒ ปุ่มเพิ่ม/รีเฟรชหายทั้งหน้า */
+  const hubHosted = usePageTools(inHub ? tools : null);
+  const looseBar = !compactSticky && (tools || []).length && !(inHub && hubHosted) ? <ToolBar tools={[...tools, ...childTools]} iconOnly={isMobile} /> : null;
   /* actions = ปุ่ม "คำสั่งระดับหน้า" เท่านั้น (บันทึก/เพิ่ม/พิมพ์/โหมด TV) — ห้ามใส่ตัวกรอง (select/วันที่/ขอบเขต/สเกล)
      ตัวกรองต้องอยู่ `filters` ⇒ ลงใต้แถบแท็บเสมอ (UI-STANDARD §2 ลำดับแนวตั้ง · stdsweep ตรวจ data-ph) */
   const actionsBox = actions ? <div data-ph="actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>{actions}</div> : null;
@@ -423,7 +429,8 @@ export default function PageHeader({
   };
 
   // ใน hub + ไม่มีอะไรให้โชว์ (ไม่มีคำอธิบาย/ปุ่ม/แท็บ) ⇒ ไม่วาดกล่องเปล่ากินที่ 12px
-  if (inHub && !actions && (!tabList.length || lifted) && !filters) return children ?? null;
+  const hubActs = looseBar || actions ? <>{looseBar}{actions}</> : null;
+  if (inHub && !hubActs && (!tabList.length || lifted) && !filters) return children ?? null;
 
   /* ใน hub: หน้าแม่แสดงชื่อ+คำอธิบายของแท็บแล้ว ⇒ หน้าลูกไม่แสดง `sub` ซ้ำ และปุ่มคำสั่งไปอยู่ท้ายแถบกรอง
      ⇒ ลำดับใต้แท็บของแม่ = [แท็บย่อย] → [แถบกรอง … ปุ่มคำสั่ง] → เนื้อหา เหมือนหน้าเดี่ยวทุกหน้า
@@ -432,11 +439,11 @@ export default function PageHeader({
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 'var(--ph-mb, 12px)' }}>
         {!!tabList.length && !lifted && renderTabs()}
-        {(filters || actions) && (
+        {(filters || hubActs) && (
           <div className="filter-bar ph-chrome" data-ph="filters" style={{ marginBottom: 0 }}>
-            {mobileFold(filters, actions && <span key="hub-actions" data-ph="hub-actions" style={{ display: 'contents' }}>{actions}</span>) || <>
+            {mobileFold(filters, hubActs && <span key="hub-actions" data-ph="hub-actions" style={{ display: 'contents' }}>{hubActs}</span>) || <>
             {filters}
-            {actions && <><span className="spacer" /><span data-ph="hub-actions" style={{ display: 'contents' }}>{actions}</span></>}
+            {hubActs && <><span className="spacer" /><span data-ph="hub-actions" style={{ display: 'contents' }}>{hubActs}</span></>}
             </>}
           </div>
         )}
@@ -525,6 +532,7 @@ export default function PageHeader({
           {sub && !compact && <SubLine text={tr(sub)} marginTop={inHub ? 0 : 3} />}
         </div>
         {/* 08/12: หัวเพจกะทัดรัด = แถวชื่อหน้าไม่มีปุ่ม (ปุ่มคำสั่งอยู่กลุ่มขวาของแถว 2) · โหมดอื่น (มือถือหมวดทั่วไป) = ปุ่มคำสั่งท้ายแถวชื่อหน้าเหมือนเดิม */}
+        {!compactSticky && looseBar}
         {!compactSticky && actionsBox}
       </div>
       )}

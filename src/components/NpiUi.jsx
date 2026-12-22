@@ -8,6 +8,7 @@ import CentralModal from './Modal';
 import Field from './Field';
 
 import { tr } from '../utils/i18n';
+import { tint } from '../utils/statusTone';   // สีเป็น token ได้ — ต่อ alpha-hex ท้าย var() = CSS ทิ้งทั้งบรรทัด
 export const inp = {
   width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)',
   background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box',
@@ -27,10 +28,10 @@ export const recTd = { verticalAlign: 'top', color: 'var(--text2)' };
 
 export { Field };   // ช่องกรอกกลาง (UI §6.63) — ส่งต่อให้ไฟล์ที่ import จาก NpiUi อยู่แล้ว
 
-export function Pill({ label, color = '#94a3b8', title, small }) {
+export function Pill({ label, color = 'var(--muted)', title, small }) {
   return (
     <span title={title} style={{ display: 'inline-block', padding: small ? '0 6px' : '1px 8px', borderRadius: 'var(--r-pill)',
-      fontSize: small ? 10.5 : 11.5, fontWeight: 800, color, background: `${color}22`, border: `1px solid ${color}66`, whiteSpace: 'nowrap' }}>
+      fontSize: small ? 11 : 11.5, fontWeight: 800, color, background: tint(color, 'dim'), border: `1px solid ${tint(color, 'line')}`, whiteSpace: 'nowrap' }}>
       {label}
     </span>
   );
@@ -61,10 +62,10 @@ export function Modal({ title, onClose, children, width = 640, footer }) {
 }
 
 /** แถบเตือนโหลดไม่ได้/ยังไม่ apply migration — ห้ามเงียบ */
-export function WarnBar({ children, color = '#ef4444' }) {
+export function WarnBar({ children, color = 'var(--red)' }) {
   if (!children) return null;
   return (
-    <div style={{ background: `${color}18`, border: `1px solid ${color}66`, color, borderRadius: 'var(--r-md)', padding: '8px 12px', fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>
+    <div style={{ background: tint(color, 'dim'), border: `1px solid ${tint(color, 'line')}`, color, borderRadius: 'var(--r-md)', padding: '8px 12px', fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>
       {children}
     </div>
   );

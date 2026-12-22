@@ -610,6 +610,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
      ⚠️ เดสก์ท็อปไม่แตะ (จอกว้างพอเสมอ · Material 3 segmented button ไม่ wrap) */
   .seg { flex-wrap: wrap; height: auto; flex-shrink: 1; max-width: 100%; }
   .seg > button { min-height: var(--ctl-h); }
+  .seg.seg-sm { height: auto; }   /* 21/12 `.seg.seg-sm{height:28px}` ชนะ height:auto ข้างบน ⇒ ปุ่มที่ตกแถว 2 ถูกตัดหาย */
   .seg.seg-sm > button { min-height: 28px; }
   /* ▦ ตอน wrap ให้ "เต็มแถว" เป็นตาราง (15/10 · handheld 360px) — เดิมแถวบนเหลือช่องว่างท้ายแถว
      แถวล่างลอยตัวเดียว เส้นแบ่งหาย (Improvements / ถังเหลือง-แดง) · ปุ่มยืดเต็มแถว + เส้นล่างทุกปุ่ม
@@ -742,6 +743,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
    (!important ใน media ชนะ inline style เฉพาะจอแคบ — desktop ใช้ grid inline เดิมเป๊ะ) */
 @media (max-width: 600px) {
   .mgrid { grid-template-columns: minmax(0, 1fr) !important; }   /* minmax(0,…) = ยอมหด · 1fr เฉยๆ มีพื้น min-content ดันล้นจอ */
+  .mgrid > [style*="grid-column: span"] { grid-column: 1 / -1 !important; }   /* 21/12 ช่อง `span 2` บนกริดคอลัมน์เดียว = เบราว์เซอร์แถมคอลัมน์ที่ 2 ⇒ ช่องอื่นถูกบีบแคบ */
 }
 
 /* ─── 🔘 ปุ่มไอคอนในแถวรายการ — <IconButton> / <DeleteButton> (2026-10-06 · feedback user) ───

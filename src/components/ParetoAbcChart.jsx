@@ -6,7 +6,8 @@ import ParetoChart from './ParetoChart';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 import EmptyState from './EmptyState';
-import { tint } from '../utils/statusTone';   // 🎨 20/12 สีกลุ่ม ABC เป็น token ⇒ พื้นจาง/เส้นขอบผ่าน tint() (ต่อ alpha-hex ไม่ได้)
+import { tint } from '../utils/statusTone';
+import ParetoTrendView from './ParetoTrendView';   // 📈 21/12 แท็บ "แนวโน้ม" ในหน้าต่างเจาะ (เปิดเมื่อส่ง `trendRange`)   // 🎨 20/12 สีกลุ่ม ABC เป็น token ⇒ พื้นจาง/เส้นขอบผ่าน tint() (ต่อ alpha-hex ไม่ได้)
 /* ── Pareto + ABC Analysis + Drill-down (ใช้ร่วมทุกกราฟพาเรโต) — 2026-08-04 คำสั่ง user ────────
    1) ABC: จัดกลุ่มตาม % สะสม (A ≤80% ตัวหลัก · B ≤95% · C หางยาว) — สีตามกลุ่ม ไม่ใช่สีรายประเภท
    2) **ความหนาแท่งไม่เท่ากันตามกลุ่ม** — A หนา+ชื่อเต็ม · B บาง+ชื่อย่อ · C บางมาก (ในโหมดย่อ
@@ -23,6 +24,8 @@ const ABC = {
   C: { color: 'var(--muted)', label: 'C', desc: 'หางยาว (5% สุดท้าย)' },
 };
 const OPA = { A: 1, B: 0.75, C: 0.45 };
+/* คีย์ปุ่ม "แนวโน้ม" ในแถวมิติ — ไม่ใช่ฟิลด์ของแถว (ห้ามชนชื่อมิติจริง) */
+const TREND_KEY = '__trend';
 /* แท่งสูงสุดในกราฟย่อ — เกินนี้ยุบหางยาวเป็นแท่งเดียว (ต้องตรงกับที่ส่งให้ ParetoChart) */
 const MAX_BARS = 12;
 /* ชิปกลุ่ม A สูงสุดที่โชว์ใต้กราฟ — เกินนี้ยุบเป็นปุ่ม "ดูครบ" (ดูเหตุผลตรงจุดที่ใช้) */
@@ -63,6 +66,10 @@ export default function ParetoAbcChart({
      รูปแบบ { cat, measure?, dim?, n } — `n` เป็น nonce: กดชื่อเดิมซ้ำต้องเปิดใหม่ได้
      ⚠️ ตั้ง measure ให้ตรงกับสิ่งที่คนกดมา (กดจากการ์ดเงิน = ต้องได้แกนบาท ไม่งั้นเรียงคนละชุดกับที่เห็น) */
   focus = null,
+  /* 📈 21/12 — แท็บ "แนวโน้ม" ในหน้าต่างเจาะ: ยอดรายถังของเรื่องที่เจาะ + ทิศทาง (เพิ่มขึ้น/ลดลง)
+     รูปแบบ `{ from, to, scale }` = ช่วง+ขนาดแท่งของแถบเวลาบนหน้า (ข้อมูลชุดเดียวกับพาเรโต ไม่ดึงเพิ่ม)
+     แถวต้องมี `date` (YYYY-MM-DD) · ไม่ส่ง = ไม่มีแท็บนี้ = พฤติกรรมเดิมเป๊ะ */
+  trendRange = null,
 }) {
   const [open, setOpen] = useState(false);
   const [drill, setDrill] = useState(null);           // ชื่อประเภทที่กำลังเจาะ
@@ -92,8 +99,9 @@ export default function ParetoAbcChart({
   // มิติแบบ cluster = จับกลุ่มข้อความอิสระ (หมายเหตุ) · มิติปกติ = group ตามค่าในฟิลด์
   const drillCluster = useMemo(() => (drillDim?.cluster
     ? clusterNotes(drillRecs, r => r[dimKey], r => r.value) : null), [drillDim, drillRecs, dimKey]);
+  const isTrend = !!trendRange && dimKey === TREND_KEY;
   const drillRows = useMemo(() => {
-    if (!dimKey) return [];
+    if (!dimKey || dimKey === TREND_KEY) return [];
     if (!drillCluster) return classifyAbc(groupBy(drillRecs, r => r[dimKey]), valOf);
     // แถวที่ไม่ได้กรอกหมายเหตุนับรวมในพาเรโตด้วย — ถ้ามันขึ้นกลุ่ม A แปลว่าปัญหาอยู่ที่วินัยการบันทึก
     // มูลค่าเป็นบาทของแต่ละกลุ่มคำ = รวมจาก `recs` ของกลุ่มนั้น (clusterNotes คืนแถวดิบมาให้)
@@ -106,6 +114,9 @@ export default function ParetoAbcChart({
   }, [drillRecs, dimKey, drillCluster, money]); // eslint-disable-line react-hooks/exhaustive-deps
   const drillTotal = drillRecs.reduce((s, r) => s + (money ? (Number(r.baht) || 0) : (r.value || 0)), 0);
   const drillTotals = useMemo(() => sumBaht(drillRecs), [drillRecs]);
+  /* วันแรกที่พาเรโตทั้งก้อน (ทุกประเภท) มีแถว — ช่วงก่อนนี้ระบบยังไม่มีข้อมูล ⇒ แท็บแนวโน้มห้ามนับเป็น 0 */
+  const dataFrom = useMemo(() => (trendRange
+    ? records.reduce((m, r) => (r?.date && (!m || r.date < m) ? r.date : m), null) : null), [records, trendRange]);
 
   /* ── สุขภาพของข้อมูล: พาเรโตที่เต็มไปด้วย "อื่นๆ / ไม่ระบุ" ชี้เป้าไม่ได้ ต่อให้วาดถูกหลักทุกอย่าง ──
      เคสจริง 2026-09-15 (user ส่งจอมา): KPI ใบซ่อม MTN มี "ไม่ระบุกลุ่ม" 224 + "อื่นๆ" 89 จาก 319 ใบ
@@ -376,7 +387,18 @@ export default function ParetoAbcChart({
                       background: dimKey === dm.key ? 'var(--accent-dim)' : 'var(--bg3)',
                       color: dimKey === dm.key ? 'var(--accent)' : 'var(--text2)' }}>{tr(dm.label)}</button>
                 ))}
+                {trendRange && (
+                  <button key={TREND_KEY} onClick={() => setDimKey(TREND_KEY)}
+                    style={{ padding: '5px 11px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                      border: `1px solid ${isTrend ? 'var(--accent)' : 'var(--border2)'}`,
+                      background: isTrend ? 'var(--accent-dim)' : 'var(--bg3)',
+                      color: isTrend ? 'var(--accent)' : 'var(--text2)' }}>{tr('แนวโน้ม')}</button>
+                )}
               </div>
+
+              {isTrend && (
+                <ParetoTrendView recs={drillRecs} range={trendRange} money={money} unit={unitOf} dataFrom={dataFrom} />
+              )}
 
               {/* มิติหมายเหตุ: อธิบายว่าจับกลุ่มมายังไง + ชวนยกระดับกลุ่มใหญ่เป็นประเภทจริง */}
               {drillCluster && (
@@ -394,7 +416,7 @@ export default function ParetoAbcChart({
               )}
 
               {/* สัดส่วนตามมิติที่เลือก — แถบ + ตัวเลข (ABC เหมือนกัน) */}
-              {drillRows.length === 0 ? (
+              {isTrend ? null : drillRows.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--muted)', padding: 16, textAlign: 'center' }}>{tr('ไม่มีข้อมูลในมิตินี้')}</div>
               ) : (
                 <div style={{ display: 'grid', gap: 5 }}>
