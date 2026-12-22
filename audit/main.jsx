@@ -272,7 +272,19 @@ function BellLab(){
   )
 }
 
+/* ?p=__askbot — 💬 แชทถามข้อมูล (21/12) อยู่ใน App shell เหมือนกระดิ่ง ⇒ crashsweep รายหน้ามองไม่เห็น
+   ?p=__askbot&askdt=1 = ข้อมูลค้นปัญหา + กราฟรายเดือน (mockSupabase ASK_DT) */
+const AskBotLazy = React.lazy(() => import('../src/components/AskBot'))
+const AskBotLab = () => (
+  <MemoryRouter initialEntries={[ENTRY]}><ViewMarker />
+    <UserContext.Provider value={{ ...CTX, role:'admin' }}>
+      <EB><Suspense fallback={null}><AskBotLazy /></Suspense></EB>
+      <ToastContainer/><ConfirmHost/>
+    </UserContext.Provider>
+  </MemoryRouter>
+)
+
 window.__PAGES = NAMES
 const only = new URLSearchParams(location.search).get('p')
 createRoot(document.getElementById('root')).render(
-  only === '__sidebar' ? <SidebarLab/> : only === '__sidebar2' ? <WideSidebarLab/> : only === '__sidebar3' ? <WideSidebarLab panel /> : only === '__feedback' ? <FeedbackLab/> : only === '__bell' ? <BellLab/> : <App/>)
+  only === '__sidebar' ? <SidebarLab/> : only === '__sidebar2' ? <WideSidebarLab/> : only === '__sidebar3' ? <WideSidebarLab panel /> : only === '__feedback' ? <FeedbackLab/> : only === '__bell' ? <BellLab/> : only === '__askbot' ? <AskBotLab/> : <App/>)

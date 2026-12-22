@@ -17,6 +17,7 @@ import { answerQuestion, logUnanswered } from '../lib/askBotQuery'
 import { aiRoute } from '../lib/askBotAi'
 import { sirenCount, subscribeSiren } from '../utils/sirenBus'
 import Icon from './Icon';
+import AskBotChart from './AskBotChart'
 
 export default function AskBot() {
   const ctx = useContext(UserContext)
@@ -120,7 +121,7 @@ export default function AskBot() {
             <div key={i} style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--accent)',
               color: 'var(--accent-ink)', padding: '7px 11px', borderRadius: 12, fontSize: 13 }}>{m.text}</div>
           ) : (
-            <div key={i} style={{ alignSelf: 'flex-start', maxWidth: '92%', background: 'var(--bg2-surf)',
+            <div key={i} style={{ alignSelf: 'flex-start', maxWidth: '92%', width: m.chart ? '92%' : undefined, background: 'var(--bg2-surf)',
               border: '1px solid var(--border)', padding: '8px 11px', borderRadius: 12, fontSize: 13 }}>
               {(m.source || m.ai) && <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>
                 <span style={{ flex: 1 }}>{m.source ? `${m.source}` : ''}</span>
@@ -129,6 +130,7 @@ export default function AskBot() {
               </div>}
               {m.ai && aiOpen[i] && <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{m.ai}</div>}
               <div style={{ whiteSpace: 'pre-line' }}>{m.text}</div>
+              {m.chart && <AskBotChart chart={m.chart} />}
               {!!m.notes?.length && <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'pre-line' }}>{m.notes.join('\n')}</div>}
               {m.choices && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                 {m.choices.map(c => (

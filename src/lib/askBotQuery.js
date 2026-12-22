@@ -37,8 +37,9 @@ import {
   scrapReportSummary, SCRAP_STATUS_LABEL,
   fmtInt, fmtPct, ASK_HINTS, monthKeysBetween, electricitySummary,
   dayFromText, FOUR_M_CATS, fourMByCategory, fourMManMentions, machineStops, childLotSummary, claimsForPart, claimLotMatch,
-  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL,
+  STOCK_KINDS, STOCK_KIND_HINTS, NEAR_MIN_RATIO, isNearMin, wantsNearMin, searchTerms, dtMatchesTerms, isHelpQuestion, followUpText, periodOnlyHints, SHIFT_LABEL, dtMonthly,
 } from '../utils/askBot';
+import { ALL_FROM, bucketLabel } from '../utils/timeRange';
 
 const NOT_UNDERSTOOD = (extra = '', unanswered = 'not_understood') => ({
   unanswered,
@@ -716,7 +717,7 @@ async function toolStockMin({ kind, lineName, all, vis, role, raw }) {
 
 /* ── 🔎 ค้นปัญหาจากรายละเอียด downtime (กะที่ปิดแล้ว + กำลังเดิน · ในขอบเขต) ──
    คำค้นทุกคำต้องเจอ (รายละเอียด หรือ เลขเครื่อง) · คำอังกฤษยอมรากศัพท์ ("feeder" เจอ "Feed") */
-async function toolDtSearch({ keyword, period, all, vis }) {
+async function toolDtSearch({ keyword, period, all, vis, chart = null }) {
   if (!keyword) return { text: 'ค้นปัญหาเรื่องอะไร? พิมพ์คำต่อท้าย เช่น "ปัญหา nut feed" หรือ "ปัญหา NF-56"' };
   const terms = searchTerms(keyword);
   const names = scopeNames(all, vis, null);
@@ -739,10 +740,18 @@ async function toolDtSearch({ keyword, period, all, vis }) {
   rows.forEach(d => { const k = d.machine_no || 'ไม่ระบุเครื่อง'; byM[k] = (byM[k] || 0) + 1; });
   const topM = Object.entries(byM).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const recent = [...rows].sort((a, b) => String(b.started_at || b.s?.work_date).localeCompare(String(a.started_at || a.s?.work_date))).slice(0, 5);
+  /* 📊 กราฟแท่งรายเดือน (21/12) — 2 กราฟซ้อนแกน X เดียวกัน (ครั้ง · นาที) ห้ามแกน Y 2 ข้าง (UI §6.19) */
+  const bars = chart === 'month' ? dtMonthly(rows, period.from, period.to) : null;
+  const openN = bars ? bars.reduce((t, b) => t + b.open, 0) : 0;
+  const chartNotes = bars ? [
+    'กราฟแท่งละ 1 เดือน · เดือนของรายการ = วันทำงานของกะ',
+    period.from === ALL_FROM ? `ระบบเริ่มเก็บข้อมูล ${bucketLabel(ALL_FROM.slice(0, 7), 'month')} — ไม่มีแท่งก่อนหน้านั้น` : null,
+    openN ? `ยังไม่ปิด ${openN} รายการ — นับในจำนวนครั้ง แต่ยังไม่มีนาที` : null].filter(Boolean) : [];
   return { source, link: '/oee-analytics',
+    chart: bars ? { kind: 'month_bars', bars, series: [{ key: 'count', label: 'จำนวนครั้ง', unit: 'ครั้ง' }, { key: 'min', label: 'นาทีที่หยุด', unit: 'นาที' }] } : undefined,
     text: `เจอ ${rows.length} ครั้ง · รวม ${fmtInt(min)} นาที\nเครื่องที่เจอบ่อย: ${topM.map(([m, n]) => `${m} (${n})`).join(' · ')}\nล่าสุด:\n`
       + recent.map(d => `· ${d.s?.work_date || ''} ${d.s?.line_name || ''} ${d.machine_no || ''} — ${String(d.description || '').slice(0, 50)}${d.duration_min != null ? ` (${fmtInt(d.duration_min)} น.)` : ' (ยังไม่ปิด)'}`).join('\n'),
-    notes: [open.rows.length ? `รวมกะที่ยังไม่ปิด ${open.rows.length} กะ` : null].filter(Boolean) };
+    notes: [...chartNotes, open.rows.length ? `รวมกะที่ยังไม่ปิด ${open.rows.length} กะ` : null].filter(Boolean) };
 }
 
 /* ── 🧭 สถานการณ์ (user เคาะ 10/12: ยอดผลิต · เครื่องหยุดตอนนี้ · OEE · MO/4M ค้าง)
@@ -1155,7 +1164,7 @@ export async function answerQuestion(text, ctx, today, forced = null, { shiftNow
       case 'absent_top':    ans = await toolAbsentTop({ lineName, section, period, all, vis, role: ctx.role }); break;
       case 'electricity':   ans = await toolElectricity({ lineName, period, all, vis, role: ctx.role }); break;
       case 'stock_min':     ans = await toolStockMin({ kind: q.stockKind, lineName, all, vis, role: ctx.role, raw: String(text).toLowerCase() }); break;
-      case 'dt_search':     ans = await toolDtSearch({ keyword: q.keyword, period, all, vis }); break;
+      case 'dt_search':     ans = await toolDtSearch({ keyword: q.keyword, period, all, vis, chart: q.chart }); break;
       case 'trace':         ans = await toolTrace({ pick, period, all, vis, role: ctx.role }); break;
       case 'overview':      ans = await toolOverview({ pick, lineName, period, all, vis, products, nowMs, today }); break;
       default:              ans = await toolProduction({ pick, period, all, vis, products });

@@ -19,7 +19,7 @@ import { addDaysStr } from './workDate.js';
 import { dtBucketName, buildDtIndex, dtTrashStats } from './downtimeCategory.js';
 import { collapseOps } from './pairTotals.js';
 import { partCoreOf } from './partGroup.js';
-import { weekMonday } from './timeRange.js';
+import { weekMonday, bucketAxis, bucketKey, bucketLabel, ALL_FROM } from './timeRange.js';
 import { tr } from './i18n.js';
 
 /* ── 1) ช่วงเวลา ─────────────────────────────────────────────────────────── */
@@ -257,8 +257,11 @@ export function parseQuestion(text, today, { shiftNow = null } = {}) {
   if (!p && sh?.prevDate) p = { from: sh.prevDate, to: sh.prevDate, label: sh.prevDate, explicit: true };   // เมื่อกี้ = วันของกะก่อนหน้า
   const subject = subjectOf(t);
   if (!it) return { intent: null, period: null, periodDefault: null, subject, shift: null };
+  /* 📊 กราฟรายเดือน (21/12 · ต้นแบบ = ค้นปัญหาเท่านั้น) — ไม่บอกช่วง = ทั้งปีนี้ · พิมพ์ "ปีนี้/ทั้งปี" = นับว่าระบุแล้ว */
+  const chart = it.key === 'dt_search' ? chartFromText(t) : null;
+  if (chart && !p && !sh) p = /ปีนี้|ทั้ง\s*ปี/.test(t) ? chartYearPeriod(today, { explicit: true }) : null;
   if (p?.error || sh?.error) return { intent: it.key, period: null, periodDefault: null, subject, shift: null, error: p?.error || sh.error };
-  return { intent: it.key, period: p, periodDefault: p ? null : it.defaultPeriod, subject,
+  return { intent: it.key, period: p, periodDefault: p ? null : (chart ? 'year' : it.defaultPeriod), subject, chart,
     shift: sh ? { key: sh.shift, label: sh.label } : null,
     stockKind: it.key === 'stock_min' ? stockKindOf(t) : null,
     keyword: it.key === 'dt_search' ? keywordOf(t) : null,
@@ -294,13 +297,45 @@ export const STOCK_KIND_HINTS = Object.values(STOCK_KINDS).map(k => `ต่ำ�
 
 /* ── 🔎 คำค้นปัญหา (10/12) — เอาจากข้อความดิบ (ห้ามผ่าน THAI_FILLER: "ติด"/"เครื่อง" เป็นคำค้นได้) ── */
 function keywordOf(t) {
-  return stripPeriodWords(t).replace(/^\s*(ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ)\s*(เรื่อง|ของ)?/, ' ')
-    .replace(/[?？!\u0022\u0027]/g, ' ').replace(/\s*(มี)?(อะไร)?(บ้าง|ไหม|มั้ย|ครับ|ค่ะ|คะ)\s*$/, ' ')
+  let s = stripPeriodWords(t).replace(/^\s*(ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ)\s*(เรื่อง|ของ)?/, ' ')
+    .replace(/[?？!\u0022\u0027]/g, ' ');
+  /* 📊 ขอกราฟ (21/12) — คำสั่งทำกราฟไม่ใช่คำค้น ("ช่วยทำเป็น กราฟ รายเดือน ให้ได้มั้ย") · ไม่ขอกราฟ = ตัดแบบเดิมเป๊ะ */
+  if (chartFromText(s)) s = s.replace(CHART_WORDS, ' ').replace(CHART_TAIL, ' ');
+  return s.replace(/\s*(มี)?(อะไร)?(บ้าง|ไหม|มั้ย|ครับ|ค่ะ|คะ)\s*$/, ' ')
     .replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+
+/* ── 📊 กราฟแท่งรายเดือน (21/12 · คำสั่ง user "แท่งละเดือนทั้งปี นับทั้งครั้งและนาที ทำ downtime ก่อน") ──
+   ต้นแบบเฉพาะ "ค้นปัญหา" · ตัวเลขทุกแท่งมาจากแถวที่ค้นเจอ (AI ไม่สร้างตัวเลข) · ถัง/ป้ายแกนจาก `timeRange.js` */
+const CHART_WORDS = /(ช่วย)?\s*(ทำ|สร้าง|วาด|ขอ|ดู|แสดง|โชว์)?\s*(ออกมา)?\s*(เป็น)?\s*(กราฟ(แท่ง)?|chart|แผนภูมิ)|ราย\s*เดือน|ทั้ง\s*ปี|ปีนี้|monthly/gi;
+const CHART_TAIL = /\s*(ให้|ไห้)?\s*(หน่อย|ด้วย)?\s*(ได้)?\s*(ไหม|มั้ย|มั๊ย|มั๊ยครับ|ครับ|ค่ะ|คะ)?\s*$/;
+/** ขอกราฟไหม — วันนี้มีแบบเดียว = `'month'` (แท่งละ 1 เดือน) · ไม่ขอ = `null` */
+export const chartFromText = (t) => (/กราฟ|chart|แผนภูมิ|ราย\s*เดือน|monthly/i.test(String(t || '')) ? 'month' : null);
+/** ช่วง "ปีนี้" ของกราฟรายเดือน — ไม่ก่อนวันที่ระบบเริ่มเก็บข้อมูล (`ALL_FROM`) */
+export function chartYearPeriod(today, { explicit = false } = {}) {
+  const y = today.slice(0, 4);
+  const from = `${y}-01-01` < ALL_FROM ? ALL_FROM : `${y}-01-01`;
+  return { from, to: today, label: `ปีนี้ (${bucketLabel(from.slice(0, 7), 'month')} – ${bucketLabel(today.slice(0, 7), 'month')})`, explicit };
+}
+/** แถว downtime → แท่งรายเดือน `{ key, label, count, min, open }` ครบทุกเดือนในช่วง (เดือนว่าง = 0)
+ *  เดือนของแถว = `work_date` ของกะ (วันทำงาน ไม่ใช่วันตามนาฬิกา) · ยังไม่ปิด (`duration_min` ว่าง) = นับครั้ง ไม่นับนาที + บอก `open` */
+export function dtMonthly(rows = [], from, to, dateOf = (d) => d?.s?.work_date) {
+  const out = bucketAxis(from, to, 'month').map(key => ({ key, label: bucketLabel(key, 'month'), count: 0, min: 0, open: 0 }));
+  const at = new Map(out.map(b => [b.key, b]));
+  for (const d of rows) {
+    const b = at.get(bucketKey(dateOf(d), 'month'));
+    if (!b) continue;
+    b.count += 1;
+    if (d.duration_min == null) b.open += 1; else b.min += Number(d.duration_min) || 0;
+  }
+  return out;
 }
 /** คำค้น → ชุดคำ (ทุกคำต้องเจอ) · แต่ละคำยอมรากศัพท์อังกฤษ ("feeder" เจอ "Feed") */
 export function searchTerms(keyword) {
-  return String(keyword || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4).map(w => {
+  /* 21/12: แยกตรงรอยต่อไทย↔อังกฤษ — "รางconveyor" ต้องเจอทั้ง "ราง conveyor" (ของจริง 96 แถว) และแบบติดกัน (15 แถว) */
+  return String(keyword || '').toLowerCase().split(/\s+/)
+    .flatMap(w => w.split(/(?<=[\u0E00-\u0E7F])(?=[a-z0-9])|(?<=[a-z0-9])(?=[\u0E00-\u0E7F])/))
+    .filter(Boolean).slice(0, 4).map(w => {
     const v = new Set([w]);
     const stem = w.replace(/(ers|er|ing|es|s)$/, '');
     if (/^[a-z0-9-]+$/.test(w) && stem.length >= 3) v.add(stem);
@@ -345,6 +380,7 @@ export function periodOnlyHints(text, today, { shiftNow = null, allowSubject = f
 
 /** ค่าตั้งต้นของช่วง (เมื่อคำถามไม่ได้บอก) — จอต้องเขียนว่า "ไม่ได้ระบุช่วง ใช้…" */
 export function defaultPeriod(key, today) {
+  if (key === 'year') return chartYearPeriod(today);
   const p = periodFromText(key === 'today' ? tr("วันนี้") : key === 'week' ? 'สัปดาห์นี้' : 'เดือนนี้', today);
   return { ...p, explicit: false };
 }
