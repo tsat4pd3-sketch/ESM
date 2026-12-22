@@ -1,14 +1,12 @@
-# 🔀 23/12: ฐานเดียว thai_summit_esm (DR รวมเข้ามาแล้ว 22/12) · thai_summit_2 = ทางถอย สคริปต์ปฏิเสธเอง · ยังรอ user สั่งล้าง
-# ══ ล้างข้อมูล TSAT4 ออกจากฐาน INET (ก่อนให้โรงงานอื่นลอง) · 21/12/2026 ══
-# 🔴 ยังไม่ใช้ตอนนี้ — user 21/12: "เก็บข้อมูล TSAT4 ไว้ก่อน ปรับสคริปต์ล้างรอไว้เลย"
-# 🔴 ACTION=wipe ย้อนไม่ได้ (ข้อมูลจริงยังอยู่ที่ Supabase เดิม — จะเอากลับต้อง copy ใหม่)
-# ก่อนรัน: Job 8 ผ่านแล้ว + ใส่ SUPER_EMAIL แล้ว (ไม่มี super = หยุด) · Secret esm-db-admin ต้องเป็น superuser
-# รอบ 1: Create ตามนี้เลย = ซ้อม (ล้างในทรานแซกชัน ตรวจ แล้วคืนทั้งหมด) · ระหว่างซ้อมเว็บบน INET ค้างได้ชั่วครู่ (ล็อกตาราง)
-# รอบ 2: ลบ Job เดิม → Import YAML ใหม่ แก้ ACTION เป็น wipe และ CONFIRM เป็น CLEAR_TSAT4_ON_INET
-#   (ซ้อมซ้ำก่อนเสมอ · ซ้อมไม่ผ่าน = ไม่ล้าง)
-# เก็บ: บัญชี super · ผัง SPG/บริษัท/โรงงาน · Cost Center + ทะเบียนกลาง · สิทธิ์/เมนู/กฎแจ้งเตือน/workflow/ทะเบียนฟอร์ม · ค่ากรุ๊ป
-# ล้าง: ที่เหลือทั้งหมด (พนักงาน · บัญชีอื่น · ไลน์ · เครื่อง · การผลิต · ประวัติ · ทะเบียนไฟล์รูป)
-# 📄 inet/stack/plainpg/10_blank_plant.sql · tests/test-blank-plant.mjs · docs/modules/inet-migration.md §14
+# ══ Job 11 — ล้าง INET ให้เป็นโปรแกรมเปล่า (ฐานรวม thai_summit_esm) · 23/12/2026 ══
+# user 22/12: "ล้างทุกอย่างเลย ยกเว้น user ที่เป็น admin (ปรับเป็น admin ระบบ) และเก็บแค่เรื่องจัดการสิทธิ์"
+# รูปแบบเดียวกับ Job 12/13 (หน้า INET รับ) · ตรรกะอยู่ inet/stack/plainpg/11_blank_run.sh · ไฟล์ตรึง REF + sha256
+# ก่อนรัน: Job 8 ผ่านแล้ว + ใส่ SUPER_EMAIL แล้ว (ไม่มี super = หยุด)
+# รอบ 1: Create ตามนี้เลย = ซ้อม (ACTION=check · ล้างในทรานแซกชัน ตรวจ แล้วคืนทั้งหมด)
+# รอบ 2: ลบ Job เดิม → Import ใหม่ แก้ ACTION เป็น wipe และ CONFIRM เป็น CLEAR_TSAT4_ON_INET (ซ้อมซ้ำอัตโนมัติก่อนล้างจริง)
+# 🔴 wipe ย้อนไม่ได้ (ข้อมูลจริงยังอยู่ที่ Supabase เดิม) · หลังล้าง: Restart rollout esm-rest
+# เก็บ: บัญชี super (admin ทุกหน่วย) · ชุดสิทธิ์ · ผังกลุ่ม (บริษัท/โรงงาน/Cost Center) · กุญแจ push · ตั้งค่า grp
+# 📄 inet/stack/plainpg/10_blank_plant.sql · docs/modules/inet-migration.md §14
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -24,13 +22,19 @@ spec:
           image: docker.io/curlimages/curl:8.11.1
           env:
             - name: REF
-              value: "4dbb03d0f9349b9df061b2a04bcea7d80baa21b0"
+              value: "bfec71d73d07f9e2f45b31adbb447f325cbc2e7a"
           command: ["sh", "-c"]
           args:
             - |
               set -e
-              curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/10_blank_plant.sql" -o /sql/blank.sql
-              echo "2713883d4918714f8ba9cf7fc9e2ea4fdfc787f4f15fe4674b7d8cb403eb0c9c  /sql/blank.sql" > /tmp/sums
+              cd /sql
+              for f in 11_blank_run.sh 10_blank_plant.sql; do
+                curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/$f" -o "$f"
+              done
+              {
+                echo "5f88df7f1b69e9ab51ee2de672e85809e211c408b005b83754fdbc30347c299d  11_blank_run.sh"
+                echo "9aca17c46ecac14cb3b00f16aa6bd03a20c2129969cbfc7d9f5497cf19f62348  10_blank_plant.sql"
+              } > /tmp/sums
               sha256sum -c /tmp/sums
           volumeMounts:
             - name: sql
@@ -57,27 +61,10 @@ spec:
               value: /tmp
             - name: PGPORT
               value: "5002"
-          command: ["bash", "-c"]
-          args:
-            - |
-              set -euo pipefail
-              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "STOP: PGHOST empty or Supabase"; exit 1;; esac
-              case "$ACTION" in
-                check) ;;
-                wipe) if [ "${CONFIRM:-}" != "CLEAR_TSAT4_ON_INET" ]; then echo "STOP: wipe needs CONFIRM=CLEAR_TSAT4_ON_INET"; exit 1; fi ;;
-                *) echo "ACTION must be check or wipe"; exit 1 ;;
-              esac
-              export PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-blank-tsat4
-              run() { echo "==== $2 @ $1 ===="; psql -X -v ON_ERROR_STOP=1 -v confirm=CLEAR_TSAT4_ON_INET -v mode="$2" -d "$1" -f /sql/blank.sql; }
-              run thai_summit_esm check
-              if [ "$ACTION" = "wipe" ]; then
-                run thai_summit_esm apply
-              fi
-              echo "DONE ($ACTION)"
+          command: ["bash", "/sql/11_blank_run.sh"]
           volumeMounts:
             - name: sql
               mountPath: /sql
-              readOnly: true
           resources:
             requests:
               cpu: 50m
