@@ -1,0 +1,48 @@
+// 📊 22/12 การ์ด BI: แท่งนอน + ซ้อน 100% (user "เติมแท่งนอนกับ 100% stacked ก่อน")
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { canHorizontal, isHorizontal, stackModeOf, pctStackRows, normalizeCustom } from '../wfDashCustom.js';
+
+const base = { type: 'custom', src: 'session', dim: 'line', measure: 'produced', chart: 'bar' };
+
+test('แท่งนอน: ได้เฉพาะแท่ง · แกนกลุ่มไม่ใช่เวลา · ไม่มีตัวชี้วัดที่สอง', () => {
+  const c = normalizeCustom(base);
+  assert.equal(canHorizontal(c), true);
+  assert.equal(isHorizontal({ ...c, orient: 'h' }), true);
+  assert.equal(isHorizontal({ ...c, orient: 'v' }), false);
+  assert.equal(isHorizontal(c), false, 'ไม่ตั้ง = แท่งตั้งเหมือนเดิม');
+  assert.equal(canHorizontal({ ...c, chart: 'pareto' }), false, 'พาเรโตต้องแท่งตั้งเสมอ');
+  assert.equal(canHorizontal({ ...c, chart: 'table' }), false);
+  const t = normalizeCustom({ ...base, dim: 'time' });
+  assert.equal(canHorizontal(t), false, 'แกนเวลา = แท่งตั้ง');
+  assert.equal(isHorizontal({ ...t, orient: 'h' }), false, 'ค่าที่เก็บไว้แต่ใช้ไม่ได้ = ไม่มีผล');
+  assert.equal(canHorizontal({ ...c, measure2: 'oee' }), false, '2 กราฟต้องแกน X เดียวกัน');
+  assert.equal(canHorizontal({ ...c, dim: 'none' }), false);
+});
+
+test('โหมดแท่งย่อย: ซ้อน (ค่าตั้งต้น) / ซ้อน 100% / คู่ · ตัวชี้วัดบวกไม่ได้ = คู่เสมอ', () => {
+  const c = normalizeCustom({ ...base, dim2: 'shift' });
+  assert.equal(c.dim2, 'shift');
+  assert.equal(stackModeOf(c), 'stack');
+  assert.equal(stackModeOf({ ...c, stack: 'pct' }), 'pct');
+  assert.equal(stackModeOf({ ...c, stack: 'group' }), 'group');
+  assert.equal(stackModeOf({ ...c, stack: 'xx' }), 'stack');
+  assert.equal(stackModeOf({ ...c, measure: 'oee', stack: 'pct' }), 'group', 'OEE (สัดส่วน) ซ้อนไม่ได้');
+  assert.equal(stackModeOf({ ...c, dim2: '', stack: 'pct' }), 'group');
+  assert.equal(stackModeOf({ ...c, chart: 'line', stack: 'pct' }), 'group');
+});
+
+test('pctStackRows: % ของผลรวมแถว · รวม 100 · แถวไม่มีข้อมูล = null ไม่ใช่ 0%', () => {
+  const out = pctStackRows([
+    { key: 'a', s: [30, 10, null] },
+    { key: 'b', s: [0, 0, 0] },
+    { key: 'c', s: [] },
+    { key: 'd', s: [5, -1, 2] },
+  ], 3);
+  assert.deepEqual(out[0].p, [75, 25, null]);
+  assert.equal(out[0].p[0] + out[0].p[1], 100);
+  assert.deepEqual(out[0].s, [30, 10, null], 'ค่าจริงยังอยู่ (tooltip ใช้)');
+  assert.deepEqual(out[1].p, [null, null, null]);
+  assert.deepEqual(out[2].p, [null, null, null]);
+  assert.deepEqual(out[3].p, [null, null, null], 'มีค่าติดลบ = สัดส่วนไม่มีความหมาย');
+});

@@ -1,6 +1,6 @@
 /* ══ 📊 WfDashCustomViz — ตัววาดกราฟของ "การ์ดสร้างเอง" (แยกจาก WfDashboardTab · เฟส A แบบ Power BI · 2026-12-15) ══════════
    ไฟล์นี้ "วาด" อย่างเดียว — ตัวเลขทุกตัวมาจาก `customAggregate()` (utils/wfDashCustom.js) ห้ามนับ/หาร/รวมเอง
-   รูปที่วาดได้: แท่ง (เดี่ยว · ซ้อน · คู่) · เส้น · พื้นที่ · พาเรโต · วงกลม/โดนัท · กระจาย · ตาราง · ตารางไขว้ · เกจ
+   รูปที่วาดได้: แท่ง (เดี่ยว · ซ้อน · ซ้อน 100% · คู่ · ตั้ง/นอน) · เส้น · พื้นที่ · พาเรโต · วงกลม/โดนัท · กระจาย · ตาราง · ตารางไขว้ · เกจ
    · ตัวชี้วัดที่สอง = กราฟเล็ก 2 ใบซ้อนแกน X เดียวกัน (UI §6.19 ห้ามแกน Y 2 ข้าง · ล็อกความกว้างแกนด้วย alignedYWidth)
    · เส้นเป้า + สีแท่งตามเป้า (targetLevel — ไม่ตั้งเป้า = ไม่ตัดสินสี) · แกนไม่เริ่ม 0 = ต้องเขียนบอก (chartAxis §โฟกัสช่วง)
    · กดแท่ง/จุด/ชิ้น/แถว = `onPick(row)` (ผู้เรียกตัดสินเอง: เลือก → กรองข้ามการ์ด) · แท่งที่เลือกอยู่ = เข้ม ที่เหลือจาง
@@ -12,7 +12,7 @@ import {
 import ParetoChart from './ParetoChart';
 import { axisTick, tooltipProps, CHART_MARGIN, fmtAxis, alignedYWidth, CELL_BAR_FILL } from '../utils/chartAxis';
 import { chartAnim } from '../utils/motion';
-import { customParetoRows, CUSTOM_DIMS, targetLevel, gaugeMaxOf } from '../utils/wfDashCustom';
+import { customParetoRows, CUSTOM_DIMS, targetLevel, gaugeMaxOf, isHorizontal, stackModeOf, pctStackRows } from '../utils/wfDashCustom';
 import { fmtSensor, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
 import { tr } from '../utils/i18n';
 
@@ -84,13 +84,15 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
   const live = c.src === 'sensor_live';
   const lim = live ? sensorLimits(c) : {};
   const limOn = live && hasLimits(c);
+  const hz = isHorizontal(c);   // 📊 22/12 แท่งนอน: เส้นเป้า/เกณฑ์เป็นเส้นตั้ง (แกนค่า = X)
+  const refAt = (v) => (hz ? { x: v } : { y: v });
   const limLines = (f) => (limOn ? [['warnHi', lim.warnHi, 'var(--amber)', tr('เตือน')], ['limHi', lim.limHi, 'var(--red)', tr('เกินเกณฑ์')], ['limLo', lim.limLo, 'var(--red)', tr('ต่ำกว่าเกณฑ์')]]
     .filter(([, v]) => v != null).map(([k, v, col, txt]) => (
-      <ReferenceLine key={k} y={v} stroke={col} strokeDasharray="6 4" ifOverflow="extendDomain"
+      <ReferenceLine key={k} {...refAt(v)} stroke={col} strokeDasharray="6 4" ifOverflow="extendDomain"
         label={{ value: `${txt} ${f(v)}`, position: 'insideTopRight', fill: col, fontSize: 11 }} />
     )) : null);
   const refT = (f) => (target != null ? (
-    <ReferenceLine y={target} stroke="var(--text2)" strokeDasharray="6 4" ifOverflow="extendDomain"
+    <ReferenceLine {...refAt(target)} stroke="var(--text2)" strokeDasharray="6 4" ifOverflow="extendDomain"
       label={{ value: `${tr('เป้า')} ${f(target)}`, position: 'insideTopRight', fill: 'var(--text2)', fontSize: 11 }} />
   ) : limLines(f));
   /** สีของค่า: เป้า (เขียว/แดง) ชนะ · เซนเซอร์สดตั้งเกณฑ์ = 3 ระดับ · ไม่มี = undefined */
@@ -233,7 +235,44 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
   const h = chartH || (many ? 260 : 220);
   if (series) {
     /* มิติที่สอง: แท่งซ้อน (ค่ารวมได้ — default) / แท่งคู่ · เส้น/พื้นที่หลายเส้น · ค่าของชุดย่อย = row.s[i] */
-    const stacked = kind === 'bar' ? (r.kind === 'sum' && c.stack !== 'group') : kind === 'area' && r.kind === 'sum';
+    const mode = kind === 'bar' ? stackModeOf(c) : null;
+    const stacked = kind === 'bar' ? (r.kind === 'sum' && mode !== 'group') : kind === 'area' && r.kind === 'sum';
+    if (kind === 'bar' && (hz || mode === 'pct')) {
+      /* 📊 22/12 แท่งนอน และ/หรือ ซ้อน 100% — % คิดที่ pctStackRows (ของกลาง) · tooltip บอกทั้ง % และค่าจริง */
+      const pc = mode === 'pct';
+      const data = pc ? pctStackRows(rows, series.length) : rows;
+      const idxOf = new Map(series.map((s, i) => [tr(s.label), i]));
+      const tip = (v, n, item) => {
+        if (!pc) return [fmt(v), n];
+        const raw = item?.payload?.s?.[idxOf.get(n)];
+        return [v == null ? '—' : `${v.toFixed(1)}% (${fmt(raw)})`, n];
+      };
+      const vFmt = pc ? (v) => `${Math.round(v)}%` : fmtAxis;
+      const vDom = pc ? [0, 100] : dom(yLo, yHi, pct);
+      return (
+        <ResponsiveContainer width="100%" height={chartH || (hz ? Math.max(h + 20, data.length * (pc ? 30 : 34) + 70) : h + 20)}>
+          <BarChart data={data} layout={hz ? 'vertical' : 'horizontal'} margin={MARGIN} {...click}>
+            <CartesianGrid stroke="var(--border)" vertical={hz} horizontal={!hz} />
+            {hz ? <XAxis type="number" tick={axisTick()} tickLine={false} axisLine={false} tickFormatter={vFmt} domain={vDom} allowDataOverflow={!pc && (yLo != null || yHi != null)} />
+              : xAxis(false)}
+            {hz ? <YAxis type="category" dataKey="label" width="auto" interval={0} tick={axisTick()} tickLine={false} axisLine={{ stroke: 'var(--border2)' }} />
+              : <YAxis width="auto" tick={axisTick()} tickLine={false} axisLine={false} tickFormatter={vFmt} domain={vDom} />}
+            <Tooltip {...tooltipProps()} formatter={tip} />
+            <Legend wrapperStyle={{ fontSize: 11.5 }} />
+            {pc ? null : refT(fmt)}
+            {series.map((s, i) => {
+              const col = serColor(s, i);
+              const dk = (row) => (pc ? row.p?.[i] : row.s?.[i]) ?? null;
+              return (
+                <Bar key={s.key} {...chartAnim()} dataKey={dk} name={tr(s.label)} fill={col} stackId={stacked ? 'a' : undefined} maxBarSize={hz ? 26 : 40}>
+                  {data.map(x => <Cell key={x.key || '_'} fill={col} fillOpacity={opOf(x, 0.75)} />)}
+                </Bar>
+              );
+            })}
+          </BarChart>
+        </ResponsiveContainer>
+      );
+    }
     return (
       <ResponsiveContainer width="100%" height={chartH || h + 20}>
         <ChartOf data={rows} margin={MARGIN} {...click}>
@@ -291,6 +330,24 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
       </ChartOf>
     </ResponsiveContainer>
   );
+  if (!two && hz) {
+    /* 📊 22/12 แท่งนอน (เดี่ยว) — ลำดับแถวเดิม (แถวแรกอยู่บนสุด) · สี/เป้า/ป้ายค่าเหมือนแท่งตั้ง */
+    return (
+      <ResponsiveContainer width="100%" height={chartH || Math.max(h, rows.length * 30 + 50)}>
+        <BarChart data={rows} layout="vertical" margin={c.labels ? { ...CHART_MARGIN, right: 48 } : CHART_MARGIN} {...click}>
+          <CartesianGrid stroke="var(--border)" horizontal={false} />
+          <XAxis type="number" tick={axisTick()} tickLine={false} axisLine={false} tickFormatter={fmtAxis} domain={dom(yLo, yHi, pct)} allowDataOverflow={yLo != null || yHi != null} />
+          <YAxis type="category" dataKey="label" width="auto" interval={0} tick={axisTick()} tickLine={false} axisLine={{ stroke: 'var(--border2)' }} />
+          <Tooltip {...tooltipProps()} formatter={(v) => [fmt(v), title]} />
+          {refT(fmt)}
+          <Bar {...chartAnim()} dataKey="value" fill={CELL_BAR_FILL} radius={[0, 3, 3, 0]} maxBarSize={26}>
+            {rows.map(x => { const col = fillOf(x); return <Cell key={x.key || '_'} fill={col} fillOpacity={opOf(x, 0.4)} stroke={col} />; })}
+            {c.labels ? <LabelList dataKey="value" {...labelProps} position="right" /> : null}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    );
+  }
   if (!two) return one('value', fmt, pct, false, yLo, yHi, true, 'var(--accent)');
   return (
     <div>
