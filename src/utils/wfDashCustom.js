@@ -19,14 +19,17 @@
    ⚠️ pure — ห้าม import supabase · เทส `__tests__/wfDashCustom.test.mjs`
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { axisOee } from './obeyaKpi.js';
-import { dtRawMin, dtCategoryOf, defectQtyAll, sessionTotalCount } from './oee.js';
+import { dtRawMin, dtCategoryOf, defectQtyAll, sessionTotalCount, ppmFromDefects } from './oee.js';
 import { classifyAbc } from './pareto.js';
 import { buildDtIndex, dtResolve, dtTrashStats, NO_MACHINE } from './downtimeCategory.js';
 import { sortLineNames } from './lineHierarchy.js';
 import { isVague } from './unclassified.js';
 import { machineKey } from './machineNo.js';
-import { bucketAxis, bucketKey, bucketLabel } from './timeRange.js';
-import { bkkDateStr } from './workDate.js';
+import { bucketAxis, bucketKey, bucketLabel, addDays } from './timeRange.js';
+import { bkkDateStr, WORK_DAY_START_HOUR } from './workDate.js';
+import { techRepairMin } from './mtnVendor.js';
+import { isMoOpen } from './mtnStepPerm.js';
+import { isOpenQaDoc, isCancelledQaDoc } from './qaDocStatus.js';
 import { inCardLines } from './wfDashProd.js';
 import { scoreDef } from './kpiSetup.js';
 
@@ -51,6 +54,19 @@ export const CUSTOM_DIMS = {
   kpi_status: { label: 'ผลเทียบเป้า' },
   /* 🔽 15/12 เฟส A (user "เริ่มเฟส A") — ส่วนงานของไลน์ (ทะเบียนไลน์) · ชั้นบนสุดของการเจาะลง ส่วนงาน → ไลน์ → เครื่อง/กะ/MAT */
   section: { label: 'ส่วนงาน' },
+  /* 🗂️ 22/12 เฟส C ข้อ 18 — มิติของแหล่งใหม่ (แจ้งซ่อม MTN · Store · QA · 5S · 100P) */
+  mo_group: { label: 'กลุ่มปัญหา' },
+  open_state: { label: 'เปิดอยู่ / ปิดแล้ว' },
+  st_type: { label: 'ประเภทการเคลื่อนไหว' },
+  qa_source: { label: 'แหล่งที่พบ' },
+  qa_severity: { label: 'ความรุนแรง' },
+  customer: { label: 'ลูกค้า' },
+  s5_area: { label: 'พื้นที่' },
+  s5_type: { label: 'ประเภทการตรวจ' },
+  s5_place: { label: 'โรงงาน / สำนักงาน' },
+  p_kind: { label: 'ประเภท (100P / CR)' },
+  p_dept: { label: 'หน่วยงาน' },
+  p_group: { label: 'กลุ่ม' },
 };
 
 /** ตัวชี้วัด — `kind`: sum = รวมได้ · ratio = OEE ถ่วง · avg = เฉลี่ยรายการ · wavg = เฉลี่ยถ่วงจำนวนนาที · max/min · last = ค่าเดือนล่าสุด
@@ -75,13 +91,39 @@ export const CUSTOM_MEASURES = {
   s_minutes: { label: 'จำนวนนาทีที่มีค่า', unit: 'นาที', kind: 'sum' },
   kpi_n: { label: 'จำนวนผลรายเดือน', unit: 'ค่า', kind: 'sum' },
   kpi_value: { label: 'ค่าจริง (KPI ที่เลือก)', unit: '', kind: 'last', kpiUnit: true },
+  /* 🧪 22/12 เฟส C ข้อ 19 — PPM = `ppmFromDefects()` ของกลาง (ของเสีย line-mode ไม่รวมงานทดลอง ÷ ยอดดี+ของเสีย × 1e6)
+     ยอดดี = actual_qty ที่ stamp ตอนปิดกะ (ตัวหารเดียวกับ PPM ใน /qa) ⇒ กะที่ยังไม่ปิดไม่นับ · ยังไม่มียอด = null */
+  ppm: { label: 'PPM ของเสีย (ไม่รวมงานทดลอง)', unit: 'PPM', kind: 'ppm' },
+  /* 🗂️ 22/12 เฟส C ข้อ 18 — ตัวชี้วัดของแหล่งใหม่ · สูตรเป็นของกลางทั้งหมด:
+     เวลาซ่อมของช่าง = `techRepairMin()` (mtnVendor · ตัวเดียวกับ MTTR ในหน้าวิเคราะห์ MTN) · ใบยังไม่ปิด = `isMoOpen()` / `isOpenQaDoc()`
+     คะแนน 5S = ค่าเฉลี่ย percent_score ของใบที่ตรวจเสร็จ (กติกาเดียวกับ `monthly()` ของหน้า 5S) · ยอดลด 100P = Σ amount ของ act01_saving */
+  mo_count: { label: 'ใบแจ้งซ่อม', unit: 'ใบ', kind: 'sum' },
+  mo_open: { label: 'ใบแจ้งซ่อมที่ยังไม่ปิด', unit: 'ใบ', kind: 'sum' },
+  mo_ttr: { label: 'เวลาซ่อมเฉลี่ยของช่าง (MTTR)', unit: 'นาที', kind: 'avg' },
+  st_count: { label: 'รายการเคลื่อนไหว', unit: 'รายการ', kind: 'sum' },
+  st_qty: { label: 'จำนวนชิ้นตามที่บันทึก (ประเภทที่เลือก)', unit: 'ชิ้น', kind: 'sum' },
+  ncr_count: { label: 'ใบ NCR', unit: 'ใบ', kind: 'sum' },
+  ncr_open: { label: 'ใบ NCR ที่ยังไม่ปิด', unit: 'ใบ', kind: 'sum' },
+  ncr_qty: { label: 'ชิ้น NG ในใบ NCR', unit: 'ชิ้น', kind: 'sum' },
+  claim_count: { label: 'เคลมลูกค้า', unit: 'ใบ', kind: 'sum' },
+  claim_open: { label: 'เคลมที่ยังไม่ปิด', unit: 'ใบ', kind: 'sum' },
+  claim_qty: { label: 'ชิ้นที่ลูกค้าเคลม', unit: 'ชิ้น', kind: 'sum' },
+  s5_count: { label: 'ใบตรวจ 5S ที่ตรวจเสร็จ', unit: 'ใบ', kind: 'sum' },
+  s5_score: { label: 'คะแนน 5S เฉลี่ย', unit: '%', kind: 'avg', dp: 2 },
+  p_saving: { label: 'ยอดลดต้นทุน', unit: 'บาท', kind: 'sum' },
   calc: { label: 'สูตร (คำนวณจากตัวชี้วัด)', unit: '', kind: 'calc' },
 };
+
+/** ประเภทการเคลื่อนไหวของสต็อกไลน์ (ป้ายเดียวกับหน้า Stock Management) */
+export const STOCK_TYPES = [
+  { key: 'issue', label: 'จ่ายเข้าไลน์' }, { key: 'consume', label: 'ใช้ผลิต' },
+  { key: 'return', label: 'คืน Store' }, { key: 'adjust', label: 'ปรับยอด' },
+];
 
 /** แหล่งข้อมูล — ตารางที่เปิดให้เลือก (คัดไว้ · ห้ามเปิดทุกตาราง) · `prod` = ข้อมูลผลิต (ขอบเขตไลน์ + กะ) */
 export const CUSTOM_SOURCES = [
   { key: 'session', label: 'กะผลิต', hint: 'รายงานผลิตรายกะ (OEE · ยอดผลิต)', prod: true,
-    dims: ['none', 'line', 'time', 'shift', 'section'], measures: ['oee', 'oee_a', 'oee_p', 'oee_q', 'produced', 'shifts', 'calc'] },
+    dims: ['none', 'line', 'time', 'shift', 'section'], measures: ['oee', 'oee_a', 'oee_p', 'oee_q', 'produced', 'shifts', 'ppm', 'calc'] },
   { key: 'downtime', label: 'Downtime', hint: 'ใบเครื่องหยุดของกะในช่วง', prod: true,
     dims: ['none', 'line', 'time', 'shift', 'machine', 'dt_type', 'dt_cat', 'section'], measures: ['dt_min', 'dt_count', 'calc'] },
   { key: 'defect', label: 'ของเสีย', hint: 'ใบลงของเสียของกะในช่วง', prod: true,
@@ -92,6 +134,20 @@ export const CUSTOM_SOURCES = [
     dims: ['none', 'time', 'point'], measures: ['s_avg', 's_max', 's_min', 's_minutes', 'calc'] },
   { key: 'kpi', label: 'KPI', hint: 'ค่า KPI รายเดือนที่กรอกไว้ (ใบ KPI · Obeya)',
     dims: ['none', 'kpi_month', 'kpi_item', 'kpi_unit', 'kpi_status'], measures: ['kpi_n', 'kpi_value', 'calc'] },
+  /* 🗂️ 22/12 เฟส C ข้อ 18 — `page` = หน้าเจ้าของข้อมูล: คนที่เข้าหน้านั้นไม่ได้ = การ์ดไม่โหลดและไม่โชว์ตัวเลข
+     `scope` = ขอบเขตไลน์ชุดเดียวกับหน้าเจ้าของ (line = `lineScope()` แบบหน้าวิเคราะห์ MTN · stock = แบบหน้า Stock · qa = `qaViewScope()` · none = ไม่ตัด) */
+  { key: 'mtn', label: 'แจ้งซ่อม MTN', hint: 'ใบแจ้งซ่อมตามวันที่แจ้ง (วันทำงานตัด 08:00)', page: '/mtn-analysis', scope: 'line',
+    dims: ['none', 'line', 'time', 'machine', 'mo_group', 'open_state', 'section'], measures: ['mo_count', 'mo_open', 'mo_ttr', 'calc'] },
+  { key: 'store', label: 'สต็อก Store', hint: 'การเคลื่อนไหวสต็อกไลน์ที่อนุมัติแล้ว (ตามวันที่งาน)', page: '/line-stock', scope: 'stock',
+    dims: ['none', 'line', 'time', 'st_type', 'mat', 'section'], measures: ['st_count', 'st_qty', 'calc'] },
+  { key: 'qa', label: 'QA · NCR', hint: 'ใบ NCR ตามวันที่รายงาน (ไม่นับใบที่ยกเลิก)', page: '/qa', scope: 'qa',
+    dims: ['none', 'line', 'time', 'open_state', 'qa_source', 'qa_severity', 'section'], measures: ['ncr_count', 'ncr_open', 'ncr_qty', 'calc'] },
+  { key: 'claim', label: 'QA · เคลมลูกค้า', hint: 'เคลมลูกค้าตามวันที่เคลม (ไม่นับใบที่ยกเลิก)', page: '/qa', scope: 'qa',
+    dims: ['none', 'line', 'time', 'open_state', 'customer', 'qa_severity', 'section'], measures: ['claim_count', 'claim_open', 'claim_qty', 'calc'] },
+  { key: 'act5s', label: 'กิจกรรม 5S', hint: 'ใบตรวจ 5S ที่ตรวจเสร็จ (ตามวันที่ตรวจ)', page: '/activity-5s', scope: 'none',
+    dims: ['none', 'time', 's5_area', 's5_type', 's5_place'], measures: ['s5_count', 's5_score', 'calc'] },
+  { key: 'act100p', label: 'กิจกรรม 100P', hint: 'ยอดลดต้นทุนรายเดือนของโครงการ 100P / CR', page: '/activity-100p', scope: 'none',
+    dims: ['none', 'kpi_month', 'p_kind', 'p_dept', 'p_group'], measures: ['p_saving', 'calc'] },
 ];
 export const sourceOf = (k) => CUSTOM_SOURCES.find(s => s.key === k) || null;
 export const isProdSrc = (k) => !!sourceOf(k)?.prod;
@@ -122,6 +178,18 @@ export const CUSTOM_SHIFTS = ['', 'day', 'night'];
 export const CALC_OPS = [
   { key: '+', label: '+' }, { key: '-', label: '−' }, { key: '*', label: '×' }, { key: '/', label: '÷' },
 ];
+/* 🔢 22/12 เฟส C ข้อ 19 (user "ทำเลยสิ") — สูตรเกิน 2 ตัว: A op B op C op D (สูงสุด 4 ตัว) · × ÷ คิดก่อน + − (เหมือน Excel / Power BI)
+   เก็บแบบเดิม { a, op, b, k } + `more: [{ op, m, k }]` (m = ตัวชี้วัด · ว่าง = ใช้ค่าคงที่ k) ⇒ การ์ดเก่าไม่ต้องแปลง */
+export const CALC_MAX_TERMS = 4;
+/* ⏱️ เฟส C ข้อ 19 — คิดตามเวลา (แกนเวลาเท่านั้น) · ทุกตัวคิดใหม่จากรายการจริงของช่วงนั้นด้วยสูตรกลางเดิม (OEE ถ่วงใหม่ ไม่ใช่เฉลี่ยของเฉลี่ย) */
+export const CUSTOM_TCALCS = [
+  { key: '', label: 'ไม่คิดเพิ่ม' },
+  { key: 'prev', label: 'เปลี่ยนจากช่วงก่อน (เช่น เทียบเดือนก่อน)' },
+  { key: 'prev_pct', label: 'เปลี่ยนจากช่วงก่อน (%)' },
+  { key: 'ytd', label: 'สะสมตั้งแต่ต้นปี' },
+  { key: 'ma', label: 'ค่าเฉลี่ยเคลื่อนที่' },
+];
+export const CUSTOM_MA_N = [3, 6, 12];
 const SHIFT_LABEL = { day: 'กะเช้า', night: 'กะดึก' };
 const KPI_STATUS = { good: { label: 'ถึงเป้า (เขียว)', ord: 0 }, warn: { label: 'ถึง Commitment (เหลือง)', ord: 1 }, bad: { label: 'ไม่ถึง (แดง)', ord: 2 }, unknown: { label: 'ยังไม่ตั้งเป้า', ord: 3 } };
 
@@ -131,6 +199,35 @@ const CALC_DEFAULT = { a: '', op: '/', b: '', k: '', label: '', unit: '' };
 
 /** ตัวชี้วัดที่ใส่ในสูตรได้ (ของแหล่งนั้น ยกเว้นสูตรเอง) */
 export const calcMeasuresOf = (srcKey) => (sourceOf(srcKey)?.measures || []).filter(k => k !== 'calc');
+
+/** ส่วนของสูตรเรียงซ้าย → ขวา · terms[i] = { m (ตัวชี้วัด) | k (ค่าคงที่) } · ops[i] อยู่ระหว่าง terms[i] กับ terms[i+1] */
+export function calcTerms(card = {}) {
+  const c = card.calc || {};
+  const terms = [{ m: c.a || '', k: '' }, { m: c.b || '', k: c.b ? '' : (c.k ?? '') }];
+  const ops = [c.op];
+  for (const t of (Array.isArray(c.more) ? c.more : []).slice(0, CALC_MAX_TERMS - 2)) {
+    terms.push({ m: t?.m || '', k: t?.m ? '' : (t?.k ?? '') });
+    ops.push(t?.op);
+  }
+  return { terms, ops };
+}
+
+/** คิดสูตรจากค่าของแต่ละส่วน — × ÷ ก่อน + − · ส่วนไหนไม่มีค่า/หารศูนย์ = null (ห้าม 0) */
+export function evalCalc(vals = [], ops = []) {
+  if (!vals.length || vals.some(v => v == null || !Number.isFinite(v))) return null;
+  const acc = [vals[0]], accOps = [];
+  for (let i = 0; i < ops.length; i++) {
+    if (ops[i] === '*' || ops[i] === '/') {
+      const r = applyOp(acc[acc.length - 1], ops[i], vals[i + 1]);
+      if (r == null) return null;
+      acc[acc.length - 1] = r;
+    } else if (ops[i] === '+' || ops[i] === '-') { acc.push(vals[i + 1]); accOps.push(ops[i]); }
+    else return null;
+  }
+  let r = acc[0];
+  for (let i = 0; i < accOps.length; i++) r = applyOp(r, accOps[i], acc[i + 1]);
+  return r;
+}
 
 /** รูปแบบกราฟที่ใช้ได้กับชุด แบ่งตาม × ตัวชี้วัด นี้
  *  · ไม่แบ่ง = ตัวเลขอย่างเดียว · เส้น = แกนเวลาเท่านั้น · พาเรโต = ค่าที่รวมได้ + ไม่ใช่แกนเวลา */
@@ -172,7 +269,13 @@ export function normalizeCustom(card = {}) {
     const ms = calcMeasuresOf(src.key);
     const c = { ...CALC_DEFAULT, ...(card.calc || {}) };
     next.calc = { ...c, a: ms.includes(c.a) ? c.a : ms[0], b: c.b && ms.includes(c.b) ? c.b : (c.b ? '' : c.b), op: CALC_OPS.some(o => o.key === c.op) ? c.op : '/' };
+    if (Array.isArray(c.more)) {
+      next.calc.more = c.more.slice(0, CALC_MAX_TERMS - 2).map(t => ({
+        op: CALC_OPS.some(o => o.key === t?.op) ? t.op : '+', m: t?.m && ms.includes(t.m) ? t.m : '', k: t?.k ?? '',
+      }));
+    }
   }
+  if (next.tcalc && !tcalcAllowed(next)) next.tcalc = '';
   if (next.dim2 && !dim2Options(next).includes(next.dim2)) next.dim2 = '';
   if (next.measure2 && !measure2Options(next).includes(next.measure2)) next.measure2 = '';
   const charts = chartsFor(next);
@@ -199,8 +302,24 @@ export function customError(card = {}) {
     if (!CALC_OPS.some(o => o.key === c.op)) return 'สูตร: เครื่องหมายไม่ถูกต้อง';
     if (c.b) { if (!ms.includes(c.b)) return 'สูตร: ตัวชี้วัดตัวที่สองใช้กับแหล่งข้อมูลนี้ไม่ได้'; }
     else if (num(c.k) == null) return 'สูตร: ใส่ตัวชี้วัดตัวที่สอง หรือค่าคงที่เป็นตัวเลข';
-    if ((c.a === 'kpi_value' || c.b === 'kpi_value') && !card.kpi) return 'สูตรที่ใช้ค่าจริงของ KPI ต้องเลือก KPI ตัวเดียว';
-    if ((c.a === 'kpi_value' || c.b === 'kpi_value') && !['none', 'kpi_month'].includes(card.dim)) return 'ค่าจริงของ KPI แบ่งได้เฉพาะ "เดือน" หรือไม่แบ่ง';
+    const more = Array.isArray(c.more) ? c.more : [];
+    if (more.length > CALC_MAX_TERMS - 2) return `สูตร: ใส่ได้ไม่เกิน ${CALC_MAX_TERMS} ตัว`;
+    for (const [i, t] of more.entries()) {
+      if (!CALC_OPS.some(o => o.key === t?.op)) return `สูตร: เครื่องหมายก่อนตัวที่ ${i + 3} ไม่ถูกต้อง`;
+      if (t?.m) { if (!ms.includes(t.m)) return `สูตร: ตัวที่ ${i + 3} ใช้กับแหล่งข้อมูลนี้ไม่ได้`; }
+      else if (num(t?.k) == null) return `สูตร: ตัวที่ ${i + 3} ต้องเป็นตัวชี้วัด หรือค่าคงที่เป็นตัวเลข`;
+    }
+    const usesKpi = calcTerms(card).terms.some(t => t.m === 'kpi_value');
+    if (usesKpi && !card.kpi) return 'สูตรที่ใช้ค่าจริงของ KPI ต้องเลือก KPI ตัวเดียว';
+    if (usesKpi && !['none', 'kpi_month'].includes(card.dim)) return 'ค่าจริงของ KPI แบ่งได้เฉพาะ "เดือน" หรือไม่แบ่ง';
+  }
+  /* 📦 ชิ้นสต็อก: จ่ายเข้า / ใช้ผลิต / คืน / ปรับยอด คนละความหมาย ⇒ บวกรวมกันไม่ได้ ต้องเลือกประเภทเดียว */
+  if (card.src === 'store' && cardUsesMeasure(card, 'st_qty') && !STOCK_TYPES.some(t => t.key === card.stType)) return 'จำนวนชิ้นสต็อกต้องเลือกประเภทการเคลื่อนไหวก่อน (จ่ายเข้า / ใช้ผลิต / คืน / ปรับยอด บวกรวมกันไม่ได้)';
+  if (card.stType && !STOCK_TYPES.some(t => t.key === card.stType)) return 'ประเภทการเคลื่อนไหวไม่ถูกต้อง';
+  if (card.tcalc) {
+    if (!CUSTOM_TCALCS.some(t => t.key === card.tcalc)) return 'คิดตามเวลา: ตัวเลือกไม่ถูกต้อง';
+    if (!tcalcAllowed(card)) return 'คิดตามเวลาใช้ได้เฉพาะการ์ดที่แบ่งตามช่วงเวลา และไม่มีมิติที่สอง / ตัวชี้วัดที่สอง';
+    if (card.tcalc === 'ma' && !CUSTOM_MA_N.includes(Number(card.maN || 3))) return 'ค่าเฉลี่ยเคลื่อนที่: จำนวนช่วงไม่ถูกต้อง';
   }
   if (card.dim2 && !dim2Options(card).includes(card.dim2)) return 'มิติที่สองใช้กับชุดนี้ไม่ได้ (ต้องไม่ใช่แกนเวลา · ไม่ซ้ำแกนแรก · ไม่ใช้กับสูตร/ตัวชี้วัดที่สอง)';
   if (card.measure2 && !measure2Options(card).includes(card.measure2)) return 'ตัวชี้วัดที่สองใช้กับชุดนี้ไม่ได้';
@@ -234,16 +353,33 @@ export function targetLevel(card = {}, v) {
 
 /** ข้อความสูตร (แสดงบนการ์ด) */
 export function calcText(card = {}, labelOf = (k) => CUSTOM_MEASURES[k]?.label || k) {
-  const c = card.calc || {};
-  const op = CALC_OPS.find(o => o.key === c.op)?.label || '?';
-  return `${labelOf(c.a)} ${op} ${c.b ? labelOf(c.b) : (num(c.k) ?? '?')}`;
+  const { terms, ops } = calcTerms(card);
+  const t = (x) => (x.m ? labelOf(x.m) : (num(x.k) ?? '?'));
+  return terms.map((x, i) => (i === 0 ? t(x) : `${CALC_OPS.find(o => o.key === ops[i - 1])?.label || '?'} ${t(x)}`)).join(' ');
+}
+
+/** คิดตามเวลาใช้ได้ไหม — แกนเวลา · ไม่มีมิติที่สอง/ตัวชี้วัดที่สอง (ค่าใหม่แทนค่าแท่งเดิม 1 ชุด) */
+export function tcalcAllowed(card = {}) {
+  return !!CUSTOM_DIMS[card.dim]?.time && !card.dim2 && !card.measure2;
+}
+/** ชื่อสั้นของการคิดตามเวลา (หัวการ์ด/โน้ต) */
+export function tcalcText(card = {}) {
+  if (card.tcalc === 'ma') return `ค่าเฉลี่ยเคลื่อนที่ ${Number(card.maN || 3)} ช่วง`;
+  return CUSTOM_TCALCS.find(t => t.key === card.tcalc && t.key)?.label || '';
 }
 
 /** ข้อมูลที่การ์ดชุดนี้ต้องโหลด */
 const customs = (cards) => cards.filter(c => c?.type === 'custom');
 export const needsCustomDowntime = (cards = []) => customs(cards).some(c => c.src === 'downtime');
-export const needsCustomDefects = (cards = []) => customs(cards).some(c => c.src === 'defect');
+/** การ์ดนี้ใช้ตัวชี้วัดตัวนี้ไหม (ตัวแรก · ตัวที่สอง · ส่วนไหนก็ได้ของสูตร) */
+export const cardUsesMeasure = (c, m) => c?.measure === m || c?.measure2 === m || (c?.measure === 'calc' && calcTerms(c).terms.some(t => t.m === m));
+/** แหล่งของเสีย หรือ PPM ของแหล่งกะผลิต (ตัวเศษมาจากแถวของเสีย) */
+export const needsCustomDefects = (cards = []) => customs(cards).some(c => c.src === 'defect' || (c.src === 'session' && cardUsesMeasure(c, 'ppm')));
 export const needsCustomKpi = (cards = []) => customs(cards).some(c => c.src === 'kpi');
+/** 🗂️ แหล่งใหม่ (ข้อ 18) ที่การ์ดในหน้าใช้ — โหลดเฉพาะแหล่งที่มีการ์ด */
+export const customExtraSrcs = (cards = []) => [...new Set(customs(cards).map(c => c.src).filter(k => sourceOf(k)?.page))].sort();
+/** คนนี้เปิดหน้าเจ้าของข้อมูลของแหล่งนี้ได้ไหม (`canPage(path)` = canAccessPage ที่ผู้เรียกผูก role ไว้) · แหล่งเดิมไม่มี page = ได้เสมอ */
+export const canSeeSource = (srcKey, canPage) => { const p = sourceOf(srcKey)?.page; return !p || !!canPage?.(p); };
 /** ชนิดเซนเซอร์ที่การ์ดสร้างเองต้องโหลดรายวัน */
 export const customSensorKinds = (cards = []) => [...new Set(customs(cards).filter(c => c.src === 'sensor' && c.kind).map(c => c.kind))].sort();
 /** การ์ดสร้างเองแหล่งใบงาน: ใบงานที่ต้องโหลด (null = ทุกใบที่เห็น) · ไม่มีการ์ด = [] */
@@ -262,6 +398,8 @@ const dayOfTs = (ts) => { const ms = Date.parse(ts); return Number.isFinite(ms) 
 const inDay = (d, from, to) => !!d && d >= from && d <= to;
 const natural = (a, b) => String(a).localeCompare(String(b), 'th', { numeric: true, sensitivity: 'base' });
 const monthKeyOf = (year, month) => (Number.isInteger(Number(year)) && Number(month) >= 1 && Number(month) <= 12 ? `${year}-${String(month).padStart(2, '0')}` : null);
+/** วันทำงานไทยของเวลา (ก่อน 08:00 = วันก่อนหน้า) — คิดเวลาไทยตรงๆ ไม่ขึ้นกับเขตเวลาเครื่อง (กติกาเดียวกับแผง KPI ช่าง `T08:00:00+07:00`) */
+const bkkWorkDate = (ts) => { const t = Date.parse(ts); return Number.isFinite(t) ? bkkDateStr(t - WORK_DAY_START_HOUR * 3600000) : null; };
 const leadHrs = (r) => { const h = (Date.parse(r.closed_at) - Date.parse(r.created_at)) / 36e5; return Number.isFinite(h) && h >= 0 ? h : null; };
 const wfStatusLabel = (s, statusLabel) => statusLabel?.(s) || s || 'ไม่ทราบสถานะ';
 
@@ -322,9 +460,45 @@ function itemsOf(card, data, measure) {
       notes.kpiNoValue = defs.filter(d => !withVal.has(d.id) && [...months].some(m => m.startsWith(`${d.year}-`))).length;
       return { items, notes };
     }
+    /* 🗂️ 22/12 เฟส C ข้อ 18 — แถวที่ผู้เรียกตัดขอบเขตไลน์มาแล้ว (ชุดเดียวกับหน้าเจ้าของ) · `s` = { line_name } ให้มิติไลน์/ส่วนงานใช้ตัวเดียวกับแหล่งผลิต */
+    case 'mtn': {
+      const items = (data.mtnRows || []).map(r => ({ r, mo: true, s: { line_name: r.line_name }, d: bkkWorkDate(r.report_at) })).filter(x => x.d && inRange(x.d));
+      if (measure === 'mo_ttr' || card.measure === 'calc') notes.ttrNone = items.filter(x => techRepairMin(x.r, data.nowMs ?? undefined) == null).length;
+      return { items, notes };
+    }
+    case 'store': {
+      const all = (data.storeRows || []).filter(r => inRange(r.work_date) && (!card.stType || r.type === card.stType));
+      notes.stNotApproved = all.filter(r => r.status !== 'approved').length;   // รออนุมัติ/ปฏิเสธ = ยังไม่เข้าสต็อก (กติกาหน้า Stock)
+      return { items: all.filter(r => r.status === 'approved').map(r => ({ r, s: { line_name: r.line_name }, d: r.work_date })), notes };
+    }
+    case 'qa': case 'claim': {
+      const dk = card.src === 'qa' ? 'report_date' : 'claim_date';
+      const all = (card.src === 'qa' ? data.ncrRows : data.claimRows || []) || [];
+      const inR = all.filter(r => r[dk] && inRange(r[dk]));
+      notes.qaCancelled = inR.filter(r => isCancelledQaDoc(r)).length;   // ยกเลิก = เปิดผิด ไม่ใช่ใบจริง
+      return { items: inR.filter(r => !isCancelledQaDoc(r)).map(r => ({ r, s: { line_name: r.line_name }, d: r[dk] })), notes };
+    }
+    case 'act5s': {
+      const all = (data.s5Rows || []).map(r => ({ r, d: bkkDateStr(r.audited_at) })).filter(x => x.d && inRange(x.d));
+      notes.s5NotDone = all.filter(x => x.r.status !== 'COMPLETED').length;
+      return { items: all.filter(x => x.r.status === 'COMPLETED'), notes };
+    }
+    case 'act100p': {
+      const months = new Set(bucketAxis(from, to, 'month'));
+      const items = [];
+      for (const r of data.p100Rows || []) {
+        const mk = monthKeyOf(r.year, r.month);
+        if (!mk || !months.has(mk) || num(r.amount) == null) continue;
+        items.push({ r, d: `${mk}-01`, mk });
+      }
+      return { items, notes };
+    }
     default: return { items: [], notes };
   }
 }
+
+/** มิติข้อความล้วน (ค่าว่าง = ป้ายคลุมเครือ ไปท้ายลิสต์) */
+const txtDim = (v, blank) => { const n = String(v ?? '').trim(); return n ? { key: n, label: n } : { key: '', label: blank, vague: true }; };
 
 /* ── กลุ่มของรายการตามมิติ (ตัวเดียวทั้งจัดแท่ง · กรองข้ามการ์ด · เจาะลง) ─────────────────────── */
 /** ไลน์ → ส่วนงาน (ทะเบียนไลน์) */
@@ -368,7 +542,7 @@ export function dimKeyOf(dim, x, G = {}) {
         return n ? { key: n, label: n, vague: isVague(n) } : { key: '', label: BLANK.defect_type, vague: true };
       }
       case 'mat': {
-        const n = String(x.r.prod_orders?.mat_no ?? '').trim();
+        const n = String(x.r.prod_orders?.mat_no ?? x.r.mat_no ?? '').trim();
         return n ? { key: n, label: n } : { key: '', label: BLANK.mat, vague: true };
       }
       case 'wf_def': { const n = defName?.(x.r.def_id); return { key: x.r.def_id || '', label: n || 'ใบงานที่ไม่รู้จัก', vague: !n }; }
@@ -377,6 +551,21 @@ export function dimKeyOf(dim, x, G = {}) {
       case 'kpi_item': return { key: x.t.id, label: `${x.t.name}${x.t.scope_value ? ` · ${x.t.scope_value}` : ''}` };
       case 'kpi_unit': { const u = String(x.t.scope_value || x.t.section || '').trim(); return u ? { key: u, label: u } : { key: '', label: BLANK.kpi_unit, vague: true }; }
       case 'kpi_status': return { key: x.status, label: KPI_STATUS[x.status]?.label || x.status };
+      case 'mo_group': return txtDim(x.r.problem_group, 'ไม่ระบุกลุ่มปัญหา');
+      case 'open_state': {
+        const open = x.mo ? isMoOpen(x.r) : isOpenQaDoc(x.r);
+        return open ? { key: 'open', label: 'ยังไม่ปิด' } : { key: 'closed', label: 'ปิดแล้ว' };
+      }
+      case 'st_type': { const t = STOCK_TYPES.find(y => y.key === x.r.type); return t ? { key: t.key, label: t.label } : { key: '', label: 'ไม่ทราบประเภท', vague: true }; }
+      case 'qa_source': return txtDim(x.r.source, 'ไม่ระบุแหล่งที่พบ');
+      case 'qa_severity': return txtDim(x.r.severity, 'ไม่ระบุความรุนแรง');
+      case 'customer': return txtDim(x.r.customer, 'ไม่ระบุลูกค้า');
+      case 's5_area': return txtDim(x.r.area_name, 'ไม่พบพื้นที่ในทะเบียน');
+      case 's5_type': return txtDim(x.r.audit_type === 'SELF' ? 'ตรวจตนเอง' : x.r.audit_type === 'COMMITTEE' ? 'กรรมการตรวจ' : x.r.audit_type, 'ไม่ระบุประเภท');
+      case 's5_place': return txtDim(x.r.area_type === 'factory' ? 'โรงงาน' : x.r.area_type === 'office' ? 'สำนักงาน' : x.r.area_type, 'ไม่ระบุ');
+      case 'p_kind': return txtDim(x.r.kind, 'ไม่ระบุประเภท');
+      case 'p_dept': return txtDim(x.r.department, 'ไม่ระบุหน่วยงาน');
+      case 'p_group': return txtDim(x.r.grp_name, 'ไม่ระบุกลุ่ม');
       default: return null;
     }
 }
@@ -421,6 +610,15 @@ function aggregateOne(card, data, measure) {
       case 's_min': return num(x.r.v_min);
       case 's_minutes': return Number(x.r.n) || 0;
       case 'kpi_value': return num(x.r.value);
+      case 'mo_count': case 'st_count': case 'ncr_count': case 'claim_count': case 's5_count': return 1;
+      case 'mo_open': return isMoOpen(x.r) ? 1 : 0;
+      case 'ncr_open': case 'claim_open': return isOpenQaDoc(x.r) ? 1 : 0;
+      case 'mo_ttr': return techRepairMin(x.r, nowMs ?? undefined);
+      case 'st_qty': return num(x.r.qty) ?? 0;
+      case 'ncr_qty': return num(x.r.qty_ng) ?? 0;
+      case 'claim_qty': return num(x.r.qty_claim) ?? 0;
+      case 's5_score': return num(x.r.percent_score);
+      case 'p_saving': return num(x.r.amount) ?? 0;
       default: return 0;
     }
   };
@@ -431,13 +629,17 @@ function aggregateOne(card, data, measure) {
     return r1(v);
   };
   /* รวมค่าของกลุ่มตามชนิด — ไม่มีค่าที่ใช้ได้ = null (ห้าม 0) */
+  /* PPM: แถวของเสียของกะในกลุ่ม (ทุกแถวของกะ ไม่ขึ้นกับตัวกรองประเภท) ÷ ยอดดีของกะในกลุ่ม */
+  const dftBySess = kind === 'ppm' ? (() => { const m = new Map(); for (const d of data.defects || []) { const a = m.get(d.session_id) || []; a.push(d); m.set(d.session_id, a); } return m; })() : null;
+  const ppmRes = (xs) => ppmFromDefects(xs.flatMap(x => dftBySess.get(x.s.id) || []), xs.reduce((a, x) => a + (Number(x.s.actual_qty) || 0), 0));
   const reduce = (xs) => {
     if (kind === 'ratio') return xs.length ? ratioOf(xs.map(x => x.s)) : null;
+    if (kind === 'ppm') return xs.length ? ppmRes(xs).ppm : null;
     if (kind === 'sum') { const v = xs.reduce((s, x) => s + (valOf(x) || 0), 0); return measure === 'dt_min' ? r1(v) : v; }
     if (kind === 'wavg') { let s = 0, n = 0; for (const x of xs) { const [a, b] = valOf(x); if (Number.isFinite(a) && b > 0) { s += a; n += b; } } return n ? r2(s / n) : null; }
     const vals = xs.map(valOf).filter(v => v != null && Number.isFinite(v));
     if (!vals.length) return null;
-    if (kind === 'avg') return r1(vals.reduce((s, v) => s + v, 0) / vals.length);
+    if (kind === 'avg') { const v = vals.reduce((s, x) => s + x, 0) / vals.length; return m.dp === 2 ? r2(v) : r1(v); }
     if (kind === 'max') return r2(Math.max(...vals));
     if (kind === 'min') return r2(Math.min(...vals));
     if (kind === 'last') {   // ค่าเดือนล่าสุดในกลุ่ม (KPI ตัวเดียว)
@@ -448,9 +650,14 @@ function aggregateOne(card, data, measure) {
   };
 
   /* ยอดผลิต/OEE อ่าน rollup ที่ stamp ตอนปิดกะ ⇒ กะที่ยังไม่ปิดไม่นับ (นับแยกให้จอเขียน) */
-  if (card.src === 'session' && (kind === 'ratio' || measure === 'produced')) {
+  if (card.src === 'session' && (kind === 'ratio' || kind === 'ppm' || measure === 'produced')) {
     notes.notClosed = items.filter(x => x.s.oee == null).length;
     items = items.filter(x => x.s.oee != null);
+  }
+  /* PPM: ของเสียงานทดลองที่กันออก / ของสงสัยที่ QA ยังไม่ตัดสิน / แยกไม่ออก — จอต้องเขียนจำนวน ห้ามหายเงียบ */
+  if (kind === 'ppm' && items.length) {
+    const p = ppmRes(items);
+    notes.ppmTrial = p.trialQty; notes.ppmPending = p.pendingQty; notes.ppmUnsure = p.unsureQty;
   }
   if (card.src === 'downtime') {
     notes.openDt = items.filter(x => !x.r.ended_at && x.r.duration_min == null).length;
@@ -468,6 +675,8 @@ function aggregateOne(card, data, measure) {
   }
   let rows = [...by.values()].map(g => ({ key: g.key, label: g.label, vague: g.vague, n: g.xs.length, value: reduce(g.xs), items: g.xs }));
   out.total = items.length ? reduce(items) : null;
+  /* ⏱️ ค่าเฉลี่ยเคลื่อนที่ของตัวชี้วัดแบบรวมได้ = ยอดรวมของช่วง ÷ จำนวนแท่ง (ต่อแท่ง) · ชนิดอื่นคิดใหม่จากรายการทั้งช่วงอยู่แล้ว */
+  if (kind === 'sum' && out.total != null && Number(data.sumDiv) > 1) out.total = r2(out.total / Number(data.sumDiv));
   const vague = rows.filter(x => x.vague);
   notes.vague = vague.reduce((s, x) => s + x.n, 0);
   notes.vagueValue = kind === 'sum' ? vague.reduce((s, x) => s + (x.value || 0), 0) : 0;
@@ -539,26 +748,35 @@ export function applyOp(a, op, b) {
 const rCalc = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
 
 function aggregateCalc(card, data) {
-  const c = card.calc || {};
-  const A = aggregateOne(card, data, c.a);
-  const B = c.b ? aggregateOne(card, data, c.b) : null;
-  const k = num(c.k);
-  const bOf = B ? new Map(B.rows.map(x => [x.key, x])) : null;
-  let rows = A.rows.map(x => {
-    const bv = B ? (bOf.get(x.key)?.value ?? (B.kind === 'sum' ? 0 : null)) : k;
-    return { ...x, a: x.value, b: bv, value: rCalc(applyOp(x.value, c.op, bv)) };
-  });
-  /* กลุ่มที่มีแค่ฝั่ง B (เช่น ไลน์ที่มีกะแต่ไม่มี downtime) — ใส่ให้ครบ ห้ามหายเงียบ */
-  if (B && !CUSTOM_DIMS[card.dim]?.time) {
+  const { terms, ops } = calcTerms(card);
+  /* ทุกส่วนคิดด้วย aggregateOne ตัวเดียวกับการ์ดตัวชี้วัดเดี่ยว (สูตรกลาง) แล้วค่อยเอามาคิดสูตร "หลังรวมกลุ่ม" */
+  const parts = terms.map(t => (t.m ? aggregateOne(card, data, t.m) : null));
+  const ks = terms.map(t => (t.m ? null : num(t.k)));
+  const maps = parts.map(P => (P ? new Map(P.rows.map(x => [x.key, x])) : null));
+  const missing = (P) => (P.kind === 'sum' ? 0 : null);
+  const valAt = (i, key) => (parts[i] ? (maps[i].has(key) ? maps[i].get(key).value : missing(parts[i])) : ks[i]);
+  const A = parts[0];
+  const mk = (x, t) => ({ ...x, a: t[0], b: t[1], t, value: rCalc(evalCalc(t, ops)) });
+  let rows = A.rows.map(x => mk(x, terms.map((_, i) => (i === 0 ? x.value : valAt(i, x.key)))));
+  /* กลุ่มที่มีแค่ในส่วนอื่น (เช่น ไลน์ที่มีกะแต่ไม่มี downtime) — ใส่ให้ครบ ห้ามหายเงียบ */
+  if (!CUSTOM_DIMS[card.dim]?.time) {
     const have = new Set(rows.map(x => x.key));
-    for (const y of B.rows) if (!have.has(y.key)) {
-      const av = A.kind === 'sum' ? 0 : null;
-      rows.push({ key: y.key, label: y.label, vague: y.vague, n: 0, items: [], a: av, b: y.value, value: rCalc(applyOp(av, c.op, y.value)) });
+    for (let j = 1; j < parts.length; j++) {
+      if (!parts[j]) continue;
+      for (const y of parts[j].rows) {
+        if (have.has(y.key)) continue;
+        have.add(y.key);
+        const t = terms.map((_, i) => (i === 0 ? missing(A) : valAt(i, y.key)));
+        rows.push(mk({ key: y.key, label: y.label, vague: y.vague, n: 0, items: [] }, t));
+      }
     }
   }
-  const total = rCalc(applyOp(A.total, c.op, B ? B.total : k));
+  const total = rCalc(evalCalc(terms.map((_, i) => (parts[i] ? parts[i].total : ks[i])), ops));
   const notes = { ...A.notes };
-  if (B) for (const [key, v] of Object.entries(B.notes)) if (typeof v === 'number') notes[key] = Math.max(notes[key] || 0, v); else if (v) notes[key] = v;
+  for (const P of parts.slice(1)) {
+    if (!P) continue;
+    for (const [key, v] of Object.entries(P.notes)) if (typeof v === 'number') notes[key] = Math.max(notes[key] || 0, v); else if (v) notes[key] = v;
+  }
   notes.vague = rows.filter(x => x.vague).reduce((s, x) => s + x.n, 0);
   notes.vagueValue = 0;
   if (!CUSTOM_DIMS[card.dim]?.time) {
@@ -567,7 +785,64 @@ function aggregateCalc(card, data) {
     if (!['line', 'shift', 'kpi_status', 'point'].includes(card.dim)) known.sort((p, q) => (q.value ?? -Infinity) - (p.value ?? -Infinity) || natural(p.label, q.label));
     rows = [...known, ...vague];
   }
-  return { rows, total, unit: c.unit || '', kind: 'calc', hidden: 0, notes, measure: 'calc', partA: A, partB: B };
+  return { rows, total, unit: card.calc?.unit || '', kind: 'calc', hidden: 0, notes, measure: 'calc', partA: A, partB: parts[1] || null, parts };
+}
+
+/* ── ⏱️ คิดตามเวลา (เฟส C ข้อ 19) ─────────────────────────────────────────────────────────── */
+/** วันแรก–วันสุดท้ายของถัง (ตามสเกล) · ไม่รู้จัก = null */
+export function bucketSpan(key, scale) {
+  if (!key) return null;
+  if (scale === 'day') return [key, key];
+  if (scale === 'week') return [key, addDays(key, 6)];
+  if (scale === 'month') {
+    const y = +key.slice(0, 4), m = +key.slice(5, 7);
+    const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+    return [`${key}-01`, addDays(next, -1)];
+  }
+  if (scale === 'year') return [`${key}-01-01`, `${key}-12-31`];
+  return null;
+}
+const clipDay = (d, from, to) => (from && d < from ? from : to && d > to ? to : d);
+
+/**
+ * แทนค่าแต่ละแท่งด้วยค่าที่คิดตามเวลา — คิดใหม่จาก "รายการจริงของช่วง" ด้วย customAggregate เดิม (dim = ไม่แบ่ง)
+ *  · prev / prev_pct = แท่งนี้ − แท่งก่อน · แท่งแรกไม่มีแท่งก่อนในช่วง = null
+ *  · ytd = ค่าตั้งแต่ 1 ม.ค. ของปีนั้น (ไม่ก่อนต้นช่วงที่โหลด) ถึงสิ้นแท่ง · ช่วงไม่เริ่ม ม.ค. = notes.ytdFrom บอกจอ
+ *  · ma  = ค่าของ N แท่งล่าสุดรวมกัน (ตัวชี้วัดแบบรวมได้ ÷ N = ต่อแท่ง) · แท่งไม่ครบ N = null (ข้อมูลไม่พอ ห้ามเดา)
+ *  ค่ารวมของการ์ด = ค่าของแท่งสุดท้าย
+ */
+function applyTimeCalc(card, data, res) {
+  const scale = CUSTOM_DIMS[card.dim]?.month ? 'month' : data.scale;
+  const base = { ...card, dim: 'none', tcalc: '', dim2: '', measure2: '', topN: 0, chart: 'kpi' };
+  const valOver = (from, to, sumDiv = 1) => customAggregate(base, { ...data, from, to, sumDiv }).total;
+  const N = Number(card.maN || 3);
+  const notes = { ...res.notes, tcalc: card.tcalc };
+  const rows = res.rows.map((x, i) => {
+    const prev = i > 0 ? res.rows[i - 1].value : null;
+    let value = null;
+    if (card.tcalc === 'prev') value = x.value != null && prev != null ? rCalc(x.value - prev) : null;
+    else if (card.tcalc === 'prev_pct') value = x.value != null && prev != null && prev !== 0 ? rCalc(((x.value - prev) / Math.abs(prev)) * 100) : null;
+    else {
+      const sp = bucketSpan(x.key, scale);
+      if (sp) {
+        const end = clipDay(sp[1], data.from, data.to);
+        if (card.tcalc === 'ytd') {
+          const jan1 = `${end.slice(0, 4)}-01-01`;
+          const from = clipDay(jan1, data.from, data.to);
+          if (from > jan1 && !notes.ytdFrom) notes.ytdFrom = from;
+          value = valOver(from, end);
+        } else if (card.tcalc === 'ma') {
+          if (i >= N - 1) {
+            const sp0 = bucketSpan(res.rows[i - N + 1].key, scale);
+            value = sp0 ? valOver(clipDay(sp0[0], data.from, data.to), end, N) : null;
+          }
+        }
+      }
+    }
+    return { ...x, base: x.value, value };
+  });
+  const unit = card.tcalc === 'prev_pct' ? '%' : res.unit;
+  return { ...res, rows, total: rows.length ? rows[rows.length - 1].value : null, baseTotal: res.total, unit, notes };
 }
 
 /**
@@ -590,6 +865,7 @@ export function customAggregate(card = {}, data = {}) {
     const merged = onlyB.length ? [...rows.filter(x => !x.vague), ...onlyB.filter(x => !x.vague), ...rows.filter(x => x.vague), ...onlyB.filter(x => x.vague)] : rows;
     res = { ...res, rows: merged, total2: B.total, unit2: B.unit, kind2: B.kind };
   }
+  if (card.tcalc && tcalcAllowed(card) && !res.notes.timeUnsupported) return applyTimeCalc(card, data, res);
   if (res.notes.timeUnsupported || CUSTOM_DIMS[card.dim]?.time) return res;
   /* ↕️ 15/12 เฟส A — เรียงตามที่ผู้ใช้เลือก (ป้ายคลุมเครือยังอยู่ท้ายเสมอ · กฎ "อื่นๆ ห้ามขึ้นอันดับ 1") */
   const sort = card.sort || 'auto';
@@ -632,6 +908,12 @@ const DRILL_COLS = {
   wf: ['เลขที่', 'เรื่อง', 'ใบงาน', 'สถานะ', 'เปิดเมื่อ', 'อนุมัติครบ', 'เวลาเดินใบ (ชม.)'],
   sensor: ['วัน', 'จุด', 'เฉลี่ย', 'ต่ำสุด', 'สูงสุด', 'นาทีที่มีค่า'],
   kpi: ['KPI', 'หน่วยงาน', 'เดือน', 'ค่าจริง', 'ผลเทียบเป้า'],
+  mtn: ['เลขที่', 'วันทำงาน', 'ไลน์', 'เครื่อง', 'กลุ่มปัญหา', 'สถานะ', 'เวลาซ่อมของช่าง (นาที)'],
+  store: ['วันที่งาน', 'ไลน์ / คลัง', 'MAT', 'ประเภท', 'จำนวน'],
+  qa: ['เลขที่', 'วันที่', 'ไลน์', 'พาร์ท', 'แหล่งที่พบ', 'ชิ้น NG', 'สถานะ'],
+  claim: ['เลขที่', 'วันที่', 'ลูกค้า', 'ไลน์', 'พาร์ท', 'ชิ้นที่เคลม', 'สถานะ'],
+  act5s: ['เลขที่', 'วันที่ตรวจ', 'พื้นที่', 'ประเภท', 'คะแนน (%)'],
+  act100p: ['เดือน', 'ประเภท', 'หน่วยงาน', 'โครงการ', 'ยอดลด (บาท)'],
 };
 export const DRILL_MAX = 300;
 const pctTxt = (v) => (v == null ? '—' : `${r1(Number(v))}%`);
@@ -658,6 +940,12 @@ export function drillTable(card = {}, items = [], ctx = {}) {
       case 'sensor': return [r.day || '—', r.point || '—', numTxt(Number(r.n) > 0 ? Number(r.v_sum) / Number(r.n) : null), numTxt(r.v_min), numTxt(r.v_max), numTxt(r.n, 0)];
       case 'kpi': return [x.t?.name || '—', x.t?.scope_value || x.t?.section || '—', x.mk ? bucketLabel(x.mk, 'month') : '—',
         `${numTxt(r.value)}${x.t?.unit ? ` ${x.t.unit}` : ''}`, KPI_STATUS[x.status]?.label || '—'];
+      case 'mtn': return [r.mo_no || '—', x.d || '—', r.line_name || '—', r.machine_no || '—', r.problem_group || '—', isMoOpen(r) ? 'ยังไม่ปิด' : 'ปิดแล้ว', numTxt(techRepairMin(r, nowMs ?? undefined), 0)];
+      case 'store': return [r.work_date || '—', r.line_name || '—', r.mat_no || '—', STOCK_TYPES.find(t => t.key === r.type)?.label || r.type || '—', numTxt(r.qty)];
+      case 'qa': return [r.ncr_no || '—', r.report_date || '—', r.line_name || '—', r.part_no || '—', r.source || '—', numTxt(r.qty_ng, 0), isOpenQaDoc(r) ? 'ยังไม่ปิด' : 'ปิดแล้ว'];
+      case 'claim': return [r.claim_no || '—', r.claim_date || '—', r.customer || '—', r.line_name || '—', r.part_no || '—', numTxt(r.qty_claim, 0), isOpenQaDoc(r) ? 'ยังไม่ปิด' : 'ปิดแล้ว'];
+      case 'act5s': return [r.audit_no || '—', x.d || '—', r.area_name || '—', r.audit_type || '—', numTxt(r.percent_score)];
+      case 'act100p': return [x.mk ? bucketLabel(x.mk, 'month') : '—', r.kind || '—', r.department || '—', r.name || '—', numTxt(r.amount)];
       default: return [];
     }
   };

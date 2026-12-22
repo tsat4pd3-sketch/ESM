@@ -59,7 +59,7 @@ export function SensorGauge({ value, max, color, unit, marks = [], fmt = fmtSens
  * @param r      ผลของ customAggregate (rows · series · total · value2 …)
  * @param rows   r.rows ที่แปลป้ายแล้ว
  * @param fmt / fmt2   ตัวจัดรูปค่าตัวชี้วัดแรก / ที่สอง · title / title2 ชื่อตัวชี้วัด
- * @param calcCols { aLabel, bLabel, fa, fb } คอลัมน์ส่วนประกอบของสูตร (ตาราง) · title2 มีค่า = มีตัวชี้วัดที่สอง
+ * @param calcCols [{ label, f }] คอลัมน์ส่วนประกอบของสูตรทีละตัว (ตาราง · ค่าจาก row.t[i]) · title2 มีค่า = มีตัวชี้วัดที่สอง
  * @param selKey key ของแท่งที่เลือกอยู่ (null = ไม่มี) · onPick(row) | undefined (ตัวจัดหน้า = กดไม่ได้)
  * @param chartH ความสูงกราฟเมื่อการ์ดตั้งความสูงเอง (เฟส B ข้อ 12) · null = ความสูงเดิมของแต่ละรูปกราฟ
  */
@@ -172,8 +172,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
           <thead><tr>
             <th style={{ ...th, textAlign: 'left' }}>{tr(dimLabel || '')}</th>
             {series ? series.map(s => <th key={s.key} style={th}>{tr(s.label)}</th>) : null}
-            {!series && calcCols && <th style={th}>{calcCols.aLabel}</th>}
-            {!series && calcCols && <th style={th}>{calcCols.bLabel}</th>}
+            {!series && calcCols && calcCols.map((cc, i) => <th key={`c${i}`} style={th}>{cc.label}</th>)}
             <th style={th}>{series ? `${tr('รวม')} ${title}` : title}</th>
             {!series && title2 && <th style={th}>{title2}</th>}
             <th style={th}>{tr(c.src === 'session' ? 'กะ' : 'รายการ')}</th>
@@ -183,8 +182,7 @@ export default function CustomViz({ c, r, rows, fmt, fmt2, title, title2, unit, 
               style={{ cursor: pick && x.n > 0 ? 'pointer' : undefined, background: selKey != null && x.key === selKey ? 'var(--bg2-surf)' : undefined }}>
               <td style={{ ...td, textAlign: 'left', whiteSpace: 'normal', overflowWrap: 'anywhere', color: x.vague ? 'var(--muted)' : undefined }}>{x.label}</td>
               {series ? series.map((s, i) => <td key={s.key} style={td}>{fmt(x.s?.[i])}</td>) : null}
-              {!series && calcCols && <td style={td}>{calcCols.fa(x.a)}</td>}
-              {!series && calcCols && <td style={td}>{calcCols.fb(x.b)}</td>}
+              {!series && calcCols && calcCols.map((cc, i) => <td key={`c${i}`} style={td}>{cc.f(x.t?.[i] ?? (i === 0 ? x.a : i === 1 ? x.b : null))}</td>)}
               <td style={{ ...td, fontWeight: 800, color: tone(x.value) }}>{fmt(x.value)}</td>
               {!series && title2 && <td style={td}>{fmt2(x.value2)}</td>}
               <td style={td}>{x.n}</td>
