@@ -1,15 +1,7 @@
-# ══ Job 13 — เตรียมฐานรวมให้รับงานฝั่ง DR: bucket/policy ไฟล์ DR + ย้าย cron ts2-* (23/12/2026) ══
-# ทำ (ACTION=apply · รันซ้ำได้):
-#   ① 14_cron_merged_check.sql (thai_summit_esm · อ่านอย่างเดียว) ฐานรวมแล้ว + ฟังก์ชัน/ตารางที่งาน cron เรียกมีครบ
-#   ② 15_storage_dr_merged.sql (thai_summit_esm) bucket DR 6 + policy 20 — ไม่แตะ policy ของ Main/กรุ๊ป
-#   ③ 14_cron_merged.sql (ฐาน postgres) ย้าย ts2-audit-log-sweep / ts2-pm-refresh-plans เข้าฐานรวม · ปิด ts2-purge-audit-log ที่ซ้ำ
-# ACTION=rollback: ย้อน ③ (cron กลับ thai_summit_2) → ย้อน ② (bucket ที่มีไฟล์แล้วไม่ลบ)
-# ไม่ทำ: แก้ประตู/scale บริการ DR — ทำในหน้า INET ตามลำดับใน docs/modules/inet-migration.md §16
-# ไฟล์ตรึง commit + เช็ค sha256 (ไม่ตรง = หยุดก่อนแตะฐาน) · ต้องมี Secret esm-db-admin · รันใหม่ = ลบ Job เก่าก่อน
-# ผล: Jobs → esm-merged-services → Pods → Logs บรรทัดท้าย DONE (apply)
-#   ตาราง storage: bucket DR 6 · policy DR 20 · policy อื่นเปลี่ยน 0
-#   ตาราง cron: ยังชี้ thai_summit_2 = 0 · ย้ายแล้ว 2 · งานลบ audit ที่เปิด 1
-#   หน้า Logs เปิดไม่ได้ = แท็บ YAML ของ pod หา message:
+# ══ Job 13 — ฐานรวม: bucket/policy DR + ย้าย cron ts2-* · 23/12/2026 ══
+# ลำดับอยู่ inet/stack/plainpg/14_merged_run.sh · รายการไฟล์ + sha256 อยู่ 13-merged-files.sha256 (ตรึง REF + sha ข้างล่าง)
+#   ⇒ YAML สั้น (หน้า INET ไม่รับเนื้อหายาว) · ไฟล์ไม่ตรง sha = หยุดก่อนแตะฐาน
+# ACTION: apply (รันซ้ำได้) / rollback · ผล: Logs บรรทัดท้าย DONE (apply) · 📄 docs/modules/inet-migration.md §16
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -25,24 +17,17 @@ spec:
           image: docker.io/curlimages/curl:8.11.1
           env:
             - name: REF
-              value: "44baa325b47f8793112d7074fa8a73a5572f782c"
+              value: "cacbd8468b577eae9da3c6625c4fa9303552619e"
           command: ["sh", "-c"]
           args:
             - |
               set -e
-              B="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg"
+              B="https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF"
               cd /sql
-              for f in 14_cron_merged_check.sql 14_cron_merged.sql 14_cron_merged.rollback.sql 15_storage_dr_merged.sql 15_storage_dr_merged.rollback.sql; do
-                curl -fsSL "$B/$f" -o "$f"
-              done
-              cat > /tmp/sums <<'EOF'
-              735bc3fdea738c53b0fa23ed542712cc8bc24a60843c4cf6dce53ebc066f4e26  14_cron_merged_check.sql
-              67e88429a400d47d58a0571f609ebdc8bddbf0f06129d495db5ae420618b8a02  14_cron_merged.sql
-              a35e50d611e0e15b62139d74770a78f1c3183da9c64d88064c5da19a101a3a61  14_cron_merged.rollback.sql
-              d466e3021bd56b0a3c56c25462e0579e68a6a4a5364c31c16be5ac3bd9cbb17b  15_storage_dr_merged.sql
-              fe5727437f2d1d96c90fcbf2ad46c6f62835a1583aeff8202d6defb0e84eb49a  15_storage_dr_merged.rollback.sql
-              EOF
-              sed -i 's/^ *//' /tmp/sums
+              curl -fsSL "$B/inet/stack/openshift/db-setup-job/13-merged-files.sha256" -o /tmp/list
+              echo "81b6371df8dc578120961544cddbf7e005d6f6713f5353a009dcd28e037a4021  /tmp/list" | sha256sum -c
+              grep -v '^#' /tmp/list > /tmp/raw
+              while read -r h p; do curl -fsSL "$B/$p" -o "$(basename "$p")"; echo "$h  $(basename "$p")"; done < /tmp/raw > /tmp/sums
               sha256sum -c /tmp/sums
           volumeMounts:
             - name: sql
@@ -67,29 +52,7 @@ spec:
               value: /tmp
             - name: PGPORT
               value: "5002"
-          command: ["bash", "-c"]
-          args:
-            - |
-              set -euo pipefail
-              case "${PGHOST:-}" in ""|*supabase.co*|*supabase.com*) echo "STOP: PGHOST empty or Supabase"; exit 1;; esac
-              export PGCONNECT_TIMEOUT=15 PGAPPNAME=esm-merged-services
-              P="psql -X -v ON_ERROR_STOP=1"
-              case "$ACTION" in
-                apply)
-                  echo "==== 1 check (thai_summit_esm) ===="
-                  $P -d thai_summit_esm -f /sql/14_cron_merged_check.sql
-                  echo "==== 2 DR buckets + policies (thai_summit_esm) ===="
-                  $P -d thai_summit_esm -f /sql/15_storage_dr_merged.sql
-                  echo "==== 3 move ts2-* SQL cron jobs (postgres) ===="
-                  $P -d postgres -f /sql/14_cron_merged.sql ;;
-                rollback)
-                  echo "==== 1 cron back to thai_summit_2 (postgres) ===="
-                  $P -d postgres -f /sql/14_cron_merged.rollback.sql
-                  echo "==== 2 remove DR buckets + policies (thai_summit_esm) ===="
-                  $P -d thai_summit_esm -f /sql/15_storage_dr_merged.rollback.sql ;;
-                *) echo "ACTION must be apply or rollback"; exit 1 ;;
-              esac
-              echo "DONE ($ACTION)"
+          command: ["bash", "/sql/14_merged_run.sh"]
           volumeMounts:
             - name: sql
               mountPath: /sql
