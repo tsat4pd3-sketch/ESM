@@ -35,7 +35,7 @@ import { can } from '../utils/permissions';
 import { canWriteLine, writeBlockText } from '../utils/writeScope';
 import { getWorkDate } from '../utils/workDate';
 import { getActor } from '../utils/actorStamp';
-import { teamOptions, teamForMachine, deptNameOf } from '../utils/mtnTeams';
+import { moTeamOptions, teamForMachine, deptNameOf } from '../utils/mtnTeams';
 import { kindLabel, kindOf } from '../utils/equipmentKinds';
 import { ALL } from '../utils/filterLabels';
 import BusyButton from '../components/BusyButton';
@@ -577,7 +577,7 @@ function TagActionModal({ act, setAct, saving, canReportMo, typeLabel, onClose, 
           {!canReportMo && <NoticeBar tone="bad">{tr('ต้องมีสิทธิ์แจ้งซ่อม (mtn_repair:report) จึงเปิดใบซ่อมได้')}</NoticeBar>}
           <label><span style={lbl}>{tr('ส่งให้ทีม')}</span>
             <select value={act.team} onChange={e => setAct(a => ({ ...a, team: e.target.value }))} style={inp}>
-              {teamOptions().map(t => <option key={t.key} value={t.key}>{tr(t.name)}</option>)}
+              {moTeamOptions().map(t => <option key={t.key} value={t.key}>{tr(t.name)}</option>)}
             </select></label>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ใบซ่อมเปิดที่ขั้น 1 (แจ้งซ่อม) ในนามคุณ · แท็กจะปิดเองเมื่อใบซ่อมปิด')}</div>
         </>)}
