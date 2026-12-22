@@ -12,6 +12,10 @@ begin
   if to_regclass('storage.objects') is null then
     raise exception 'ยังไม่มี storage.objects — เปิด container storage ของฐานนี้ให้ขึ้นก่อน 1 ครั้ง แล้วรันใหม่';
   end if;
+  -- 23/12: ไฟล์นี้ลบ policy ทั้งตาราง ⇒ บนฐานรวมจะล้าง policy ของ DR (15_storage_dr_merged.sql) + ด่านโรงงานกรุ๊ป (grp_plant_*)
+  if to_regclass('archive.dr_merge_log') is not null then
+    raise exception 'ฐานนี้รวม DR แล้ว — ไฟล์นี้ลบ policy ทั้งตาราง ห้ามรันซ้ำ · ฝั่ง DR ใช้ 15_storage_dr_merged.sql (docs/modules/inet-migration.md §16)';
+  end if;
 end $$;
 
 -- policy อ้าง has_perm() / profiles แบบไม่ระบุ schema ⇒ ต้องให้หาเจอใน public ตอนสร้าง
