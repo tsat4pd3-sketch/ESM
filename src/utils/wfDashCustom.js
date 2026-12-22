@@ -29,6 +29,10 @@ import { bucketAxis, bucketKey, bucketLabel } from './timeRange.js';
 import { bkkDateStr } from './workDate.js';
 import { inCardLines } from './wfDashProd.js';
 import { scoreDef } from './kpiSetup.js';
+import { SOURCE_STALE_MIN } from './integrationKinds.js';
+
+/** สถานะใบที่ "ยังค้างอยู่" (รอคนลงมือ) — ต้นฉบับที่นี่ · `wfDash.OPEN_STATUSES` อ้างตัวนี้ (กัน import วน) */
+export const WF_OPEN_STATUSES = ['in_progress', 'returned'];
 
 /* ── ทะเบียน (เพิ่มของใหม่ = เพิ่ม 1 entry) ───────────────────────────────────────────────────── */
 /** แบ่งตาม — `time` = แกนเวลา (ตามแท่งของแถบเวลา · `month` = รายเดือนตายตัว) */
@@ -51,6 +55,12 @@ export const CUSTOM_DIMS = {
   kpi_status: { label: 'ผลเทียบเป้า' },
   /* 🔽 15/12 เฟส A (user "เริ่มเฟส A") — ส่วนงานของไลน์ (ทะเบียนไลน์) · ชั้นบนสุดของการเจาะลง ส่วนงาน → ไลน์ → เครื่อง/กะ/MAT */
   section: { label: 'ส่วนงาน' },
+  /* 🧩 22/12 user "เติม BI ก่อนแล้วค่อยตัด" — มิติที่การ์ดเก่ามีแต่การ์ด BI ยังไม่มี */
+  wf_step: { label: 'ขั้นที่รออยู่' },            // งานค้าง: ส่งกลับ = รอผู้เปิดใบแก้ (เหมือนการ์ดเก่า "ค้างอยู่ที่ขั้นไหน")
+  wf_person: { label: 'คนที่ต้องลงมือ' },          // งานค้าง: 1 ใบรอได้หลายคน (ใครกดก่อนก็ได้) — เหมือน "ค้างอยู่ที่ใคร"
+  wf_doc: { label: 'รายใบ' },                     // งานค้าง: เรียงรอนานสุด = "ใบค้างนานสุด"
+  wf_field: { label: 'ค่าในช่องของฟอร์ม' },        // ใบงาน: ต้องเลือกใบงาน + ช่อง (เหมือน "นับใบตามค่าในช่อง")
+  s_time: { label: 'เวลา (ตามหน้าต่างที่เลือก)', time: true, live: true },   // เซนเซอร์สด: จุดละ N นาที (SENSOR_LIVE_WINS)
 };
 
 /** ตัวชี้วัด — `kind`: sum = รวมได้ · ratio = OEE ถ่วง · avg = เฉลี่ยรายการ · wavg = เฉลี่ยถ่วงจำนวนนาที · max/min · last = ค่าเดือนล่าสุด
@@ -69,6 +79,12 @@ export const CUSTOM_MEASURES = {
   wf_count: { label: 'ใบที่เปิดในช่วง', unit: 'ใบ', kind: 'sum' },
   wf_approved: { label: 'ใบที่อนุมัติครบในช่วง', unit: 'ใบ', kind: 'sum' },
   wf_lead: { label: 'เวลาเดินใบเฉลี่ย (เปิด → อนุมัติครบ)', unit: 'ชม.', kind: 'avg' },
+  wf_lead_med: { label: 'เวลาเดินใบ มัธยฐาน', unit: 'ชม.', kind: 'median' },
+  wf_lead_max: { label: 'เวลาเดินใบ นานสุด', unit: 'ชม.', kind: 'max' },
+  wf_open_n: { label: 'จำนวนใบค้าง', unit: 'ใบ', kind: 'sum' },      // นับ "ใบ" ไม่ซ้ำ (แบ่งตามคน: 1 ใบอยู่ได้หลายคน)
+  wf_wait_max: { label: 'รอที่ขั้นปัจจุบัน นานสุด', unit: 'วัน', kind: 'max' },
+  wf_wait_avg: { label: 'รอที่ขั้นปัจจุบัน เฉลี่ย', unit: 'วัน', kind: 'avg' },
+  s_last: { label: 'ค่าล่าสุด', unit: '', kind: 'latest', sensorUnit: true },
   s_avg: { label: 'ค่าเฉลี่ย', unit: '', kind: 'wavg', sensorUnit: true },
   s_max: { label: 'ค่าสูงสุด', unit: '', kind: 'max', sensorUnit: true },
   s_min: { label: 'ค่าต่ำสุด', unit: '', kind: 'min', sensorUnit: true },
@@ -87,14 +103,31 @@ export const CUSTOM_SOURCES = [
   { key: 'defect', label: 'ของเสีย', hint: 'ใบลงของเสียของกะในช่วง', prod: true,
     dims: ['none', 'line', 'time', 'shift', 'defect_type', 'mat', 'section'], measures: ['ng_qty', 'ng_count', 'calc'] },
   { key: 'wf', label: 'ใบงาน', hint: 'ใบงาน e-Workflow ที่คุณมีสิทธิ์เห็น',
-    dims: ['none', 'time', 'wf_def', 'wf_status'], measures: ['wf_count', 'wf_approved', 'wf_lead', 'calc'] },
+    dims: ['none', 'time', 'wf_def', 'wf_status', 'wf_field'], measures: ['wf_count', 'wf_approved', 'wf_lead', 'wf_lead_med', 'wf_lead_max', 'calc'] },
+  /* ⏳ 22/12 งานค้าง "ณ ตอนนี้" (ไม่ขึ้นกับช่วงเวลา) — แทนการ์ดเก่า ค้างที่ขั้นไหน / ค้างที่ใคร / ใบค้างนานสุด */
+  { key: 'wf_open', label: 'งานค้าง (ณ ตอนนี้)', hint: 'ใบที่รออนุมัติ/รอแก้ตอนนี้ — ไม่ขึ้นกับช่วงเวลาที่เลือก', now: true,
+    dims: ['none', 'wf_def', 'wf_step', 'wf_person', 'wf_doc'], measures: ['wf_open_n', 'wf_wait_max', 'wf_wait_avg', 'calc'] },
   { key: 'sensor', label: 'เซนเซอร์', hint: 'ค่าเซนเซอร์เครื่องจักร สรุปรายวัน', needs: 'kind',
     dims: ['none', 'time', 'point'], measures: ['s_avg', 's_max', 's_min', 's_minutes', 'calc'] },
+  /* 🌡️ 22/12 เซนเซอร์สด (รายนาที 1/8/24 ชม.) — แทนการ์ดเก่า Machine Parameter · ดึงเฉพาะแถวใหม่ทุกนาที (useSensorData) */
+  { key: 'sensor_live', label: 'เซนเซอร์ (สด รายนาที)', hint: 'ค่าล่าสุด + แนวโน้มย้อนหลัง 1/8/24 ชม. — ไม่ขึ้นกับช่วงเวลาที่เลือก', needs: 'kind', now: true,
+    dims: ['none', 's_time', 'point'], measures: ['s_avg', 's_last', 's_max', 's_min', 's_minutes', 'calc'] },   // ค่าตั้งต้น = เส้นแนวโน้มเฉลี่ย (แบบการ์ดเก่า)
   { key: 'kpi', label: 'KPI', hint: 'ค่า KPI รายเดือนที่กรอกไว้ (ใบ KPI · Obeya)',
     dims: ['none', 'kpi_month', 'kpi_item', 'kpi_unit', 'kpi_status'], measures: ['kpi_n', 'kpi_value', 'calc'] },
 ];
 export const sourceOf = (k) => CUSTOM_SOURCES.find(s => s.key === k) || null;
 export const isProdSrc = (k) => !!sourceOf(k)?.prod;
+/** แหล่ง "ณ ตอนนี้" — ไม่ขึ้นกับช่วงเวลาของหน้า (จอต้องเขียนบอก) */
+export const isNowSrc = (k) => !!sourceOf(k)?.now;
+export const isSensorSrc = (k) => k === 'sensor' || k === 'sensor_live';
+
+/** หน้าต่างของเซนเซอร์สด · step = จุดละกี่นาที (เฉลี่ยในจุด) — ละเอียดกว่านี้เส้นขาดเป็นจุดๆ (เซนเซอร์ไม่ได้ส่งทุกนาที) */
+export const SENSOR_LIVE_WINS = [
+  { key: '1h', label: '1 ชม.', min: 60, step: 5 },
+  { key: '8h', label: '8 ชม.', min: 480, step: 15 },
+  { key: '24h', label: '24 ชม.', min: 1440, step: 30 },
+];
+export const liveWinOf = (card) => SENSOR_LIVE_WINS.find(w => w.key === card?.win) || SENSOR_LIVE_WINS[1];
 
 /** รูปแบบกราฟ */
 export const CUSTOM_CHARTS = [
@@ -145,6 +178,7 @@ export function chartsFor(card = {}) {
   if (dim.time) out.push('line', 'area');
   if (!dim.time && m.kind === 'sum') out.push('pareto', 'pie');
   if (card.measure2) out.push('scatter');
+  if (card.src === 'sensor_live' && card.dim === 'point' && !card.measure2) out.push('gauge');   // เกจรายจุด (เหมือนการ์ดเก่า)
   out.push('table');
   return out;
 }
@@ -162,6 +196,14 @@ export function measure2Options(card = {}) {
   return src.measures.filter(k => k !== 'calc' && k !== card.measure);
 }
 
+/** 📋 22/12 คอลัมน์เพิ่มของตาราง (เช่น OEE · A · P · Q ในตารางเดียว — แทนการ์ดเก่า "OEE รายไลน์")
+ *  ตารางเท่านั้น · ไม่ใช้คู่กับมิติที่สอง/สูตร · ไม่ซ้ำตัวชี้วัดหลัก/ที่สอง */
+export function extraColOptions(card = {}) {
+  const src = sourceOf(card.src);
+  if (!src || card.chart !== 'table' || card.dim === 'none' || card.measure === 'calc' || card.dim2) return [];
+  return src.measures.filter(k => k !== 'calc' && k !== card.measure && k !== card.measure2);
+}
+
 /** ทำให้การ์ดถูกต้องหลังเปลี่ยนแหล่งข้อมูล/แบ่งตาม/ตัวชี้วัด (ค่าที่ใช้ไม่ได้ ถอยไปตัวแรกที่ใช้ได้) */
 export function normalizeCustom(card = {}) {
   const src = sourceOf(card.src) || CUSTOM_SOURCES[0];
@@ -176,18 +218,30 @@ export function normalizeCustom(card = {}) {
   if (next.dim2 && !dim2Options(next).includes(next.dim2)) next.dim2 = '';
   if (next.measure2 && !measure2Options(next).includes(next.measure2)) next.measure2 = '';
   const charts = chartsFor(next);
-  return { ...next, chart: charts.includes(card.chart) ? card.chart : charts[Math.min(1, charts.length - 1)] };
+  const out = { ...next, chart: charts.includes(card.chart) ? card.chart : charts[Math.min(1, charts.length - 1)] };
+  if (Array.isArray(card.cols) && card.cols.length) { const ok = extraColOptions(out); out.cols = card.cols.filter(k => ok.includes(k)); }
+  return out;
 }
 
 const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** ข้อผิดของการ์ด (null = ใช้ได้) — การ์ดที่เก็บค่าที่ไม่รู้จัก (เช่น ถอดตัวชี้วัดออกในอนาคต) ห้ามเดา */
-export function customError(card = {}) {
+/** @param opts.fieldsOf(defKey) → ช่องที่ใช้ได้ของเวอร์ชันปัจจุบัน (ไม่ส่ง = ไม่ตรวจว่าช่องยังอยู่) */
+export function customError(card = {}, opts = {}) {
   const src = sourceOf(card.src);
   if (!src) return 'ยังไม่ได้เลือกแหล่งข้อมูล';
   if (src.needs === 'kind' && !card.kind) return 'ยังไม่ได้เลือกชนิดข้อมูลเซนเซอร์ (เช่น อุณหภูมิ / สั่น)';
   if (!src.dims.includes(card.dim)) return 'ตัวเลือก "แบ่งตาม" ใช้กับแหล่งข้อมูลนี้ไม่ได้';
   if (!src.measures.includes(card.measure)) return 'ตัวชี้วัดใช้กับแหล่งข้อมูลนี้ไม่ได้';
+  if (usesField(card)) {
+    if (!card.def) return 'แบ่งตามช่องในฟอร์ม: ต้องเลือกใบงานก่อน (ช่องในฟอร์มแต่ละใบไม่เหมือนกัน)';
+    if (!card.field) return 'แบ่งตามช่องในฟอร์ม: ยังไม่ได้เลือกช่อง';
+    if (opts.fieldsOf && !(opts.fieldsOf(card.def) || []).some(f => f.key === card.field)) return 'ช่องที่เลือกไม่มีในฟอร์มเวอร์ชันปัจจุบันแล้ว';
+  }
+  if (card.src === 'sensor_live' && card.win && !SENSOR_LIVE_WINS.some(w => w.key === card.win)) return 'เซนเซอร์สด: หน้าต่างเวลาต้องเป็น 1 / 8 / 24 ชม.';
+  for (const [k, lbl] of [['warnHi', 'เกณฑ์เตือน'], ['limHi', 'เกณฑ์สูงสุด'], ['limLo', 'เกณฑ์ต่ำสุด']]) {
+    if (card[k] != null && card[k] !== '' && num(card[k]) == null) return `${lbl}ต้องเป็นตัวเลข`;
+  }
   if (card.measure === 'kpi_value') {
     if (!card.kpi) return 'ค่าจริงต้องเลือก KPI ตัวเดียว (KPI คนละหน่วยรวมกันไม่ได้)';
     if (!['none', 'kpi_month'].includes(card.dim)) return 'ค่าจริงของ KPI แบ่งได้เฉพาะ "เดือน" หรือไม่แบ่ง';
@@ -207,7 +261,7 @@ export function customError(card = {}) {
   if (card.measure2 === 'kpi_value' && !card.kpi) return 'ค่าจริงต้องเลือก KPI ตัวเดียว (KPI คนละหน่วยรวมกันไม่ได้)';
   if (!chartsFor(card).includes(card.chart)) return 'รูปแบบกราฟใช้กับชุดนี้ไม่ได้';
   if (card.chart === 'scatter' && !card.measure2) return 'กราฟกระจายต้องเลือกตัวชี้วัดที่สอง';
-  if (card.chart === 'gauge' && gaugeMaxOf(card) == null) return 'เกจต้องตั้ง "ค่าสูงสุดของแกน" (ตัวชี้วัดที่ไม่ใช่ % ไม่รู้ว่าเต็มเท่าไร)';
+  if (card.chart === 'gauge' && card.src !== 'sensor_live' && gaugeMaxOf(card) == null) return 'เกจต้องตั้ง "ค่าสูงสุดของแกน" (ตัวชี้วัดที่ไม่ใช่ % ไม่รู้ว่าเต็มเท่าไร)';
   for (const [k, lbl] of [['target', 'เป้า'], ['yMin', 'ค่าต่ำสุดของแกน'], ['yMax', 'ค่าสูงสุดของแกน']]) {
     if (card[k] != null && card[k] !== '' && num(card[k]) == null) return `${lbl}ต้องเป็นตัวเลข`;
   }
@@ -244,11 +298,16 @@ const customs = (cards) => cards.filter(c => c?.type === 'custom');
 export const needsCustomDowntime = (cards = []) => customs(cards).some(c => c.src === 'downtime');
 export const needsCustomDefects = (cards = []) => customs(cards).some(c => c.src === 'defect');
 export const needsCustomKpi = (cards = []) => customs(cards).some(c => c.src === 'kpi');
+/** แบ่งตามช่องในฟอร์ม = ต้องโหลดค่าในฟอร์ม (`wf_instances.data`) */
+const usesField = (c) => c?.src === 'wf' && (c.dim === 'wf_field' || c.dim2 === 'wf_field');
+export const needsCustomFormData = (cards = []) => customs(cards).some(usesField);
+/** งานค้างต้องรู้ว่ารอใคร (`wf_tasks` ที่เปิดอยู่) */
+export const needsCustomTasks = (cards = []) => customs(cards).some(c => c.src === 'wf_open');
 /** ชนิดเซนเซอร์ที่การ์ดสร้างเองต้องโหลดรายวัน */
 export const customSensorKinds = (cards = []) => [...new Set(customs(cards).filter(c => c.src === 'sensor' && c.kind).map(c => c.kind))].sort();
 /** การ์ดสร้างเองแหล่งใบงาน: ใบงานที่ต้องโหลด (null = ทุกใบที่เห็น) · ไม่มีการ์ด = [] */
 export function customWfDefKeys(cards = []) {
-  const wf = customs(cards).filter(c => c.src === 'wf');
+  const wf = customs(cards).filter(c => c.src === 'wf' || c.src === 'wf_open');
   if (!wf.length) return [];
   if (wf.some(c => !c.def)) return null;
   return [...new Set(wf.map(c => c.def))];
@@ -264,6 +323,27 @@ const natural = (a, b) => String(a).localeCompare(String(b), 'th', { numeric: tr
 const monthKeyOf = (year, month) => (Number.isInteger(Number(year)) && Number(month) >= 1 && Number(month) <= 12 ? `${year}-${String(month).padStart(2, '0')}` : null);
 const leadHrs = (r) => { const h = (Date.parse(r.closed_at) - Date.parse(r.created_at)) / 36e5; return Number.isFinite(h) && h >= 0 ? h : null; };
 const wfStatusLabel = (s, statusLabel) => statusLabel?.(s) || s || 'ไม่ทราบสถานะ';
+/** งานค้างที่ถูกส่งกลับ = รอผู้เปิดใบแก้ (ไม่มีงานใน wf_tasks) */
+const OPENER = '__opener';
+/** วันที่รอที่ขั้นปัจจุบัน (นับจาก updated_at = ครั้งล่าสุดที่ใบขยับขั้น — เหมือนการ์ดเก่า "ใบค้างนานสุด") */
+const waitDays = (r, nowMs) => { const ms = Date.parse(r.updated_at || r.created_at); return Number.isFinite(ms) && Number.isFinite(nowMs) ? Math.max(0, (nowMs - ms) / 864e5) : null; };
+/** จุดเวลาของเซนเซอร์สด — ปัดลงเป็นช่วง step นาที · ป้าย HH:MM เวลาไทย */
+const liveBucket = (t, stepMin) => Math.floor(t / (stepMin * 60_000)) * stepMin * 60_000;
+const hhmm = (t) => new Date(t + 7 * 36e5).toISOString().slice(11, 16);
+/** ค่าในช่องของฟอร์ม → กลุ่ม (ใช่/ไม่ใช่ · ตัวเลือก · ค่าที่ไม่อยู่ในตัวเลือกปัจจุบัน · ไม่ได้กรอก) */
+function fieldGroup(field, raw) {
+  const v = raw == null ? '' : String(raw).trim();
+  if (!v) return { key: '', label: 'ไม่ได้กรอก', vague: true };
+  if (field?.type === 'yesno') return v === 'yes' ? { key: 'yes', label: 'ใช่' } : v === 'no' ? { key: 'no', label: 'ไม่ใช่' } : { key: v, label: `${v} (ไม่อยู่ในตัวเลือก)` };
+  const opts = (field?.options || []).map(o => String(o ?? '').trim()).filter(Boolean);
+  return opts.includes(v) ? { key: v, label: v } : { key: v, label: `${v} (ไม่อยู่ในตัวเลือกปัจจุบัน)` };
+}
+/** ตัวเลือกของช่องตามลำดับในฟอร์ม (ใช้เติมแท่ง 0 + เรียง) */
+function fieldOptions(field) {
+  if (field?.type === 'yesno') return [{ key: 'yes', label: 'ใช่' }, { key: 'no', label: 'ไม่ใช่' }];
+  if (field?.type === 'select') return (field.options || []).map(o => String(o ?? '').trim()).filter(Boolean).map(o => ({ key: o, label: o }));
+  return [];
+}
 
 /** แผน KPI สะสมของเดือน (score_by_plan) · ไม่มีแผน = null (scoreDef ถอยไปเป้าปี) */
 const planOf = (plans, defId, month) => plans?.[defId]?.[month] ?? null;
@@ -279,7 +359,7 @@ export function kpiEntryStatus(def, entry, plans = {}) {
  */
 function itemsOf(card, data, measure) {
   const { sessions = [], downtimes = [], defects = [], wfRows = [], sensorDaily = [], kpiDefs = [], kpiEntries = [], kpiPlans = {},
-    defIdOf = () => null, from, to } = data;
+    defIdOf = () => null, from, to, wfTasks = [], sensorMinute = [], sensorNowMs = null, keep = [] } = data;
   const notes = {};
   /* 16/12 เฟส A — ช่วงที่การ์ดเห็นอาจแคบกว่าช่วงที่โหลด (เจาะลงตามเวลา ปี→เดือน→วัน) ⇒ กรองวันผลิตด้วย ไม่งั้นยอดรวมนับนอกช่วง */
   const inRange = (d) => !from || !to || inDay(d, from, to);
@@ -293,10 +373,42 @@ function itemsOf(card, data, measure) {
       const id = card.def ? defIdOf(card.def) : null;
       const mine = card.def ? (id ? wfRows.filter(r => r.def_id === id) : []) : wfRows;
       /* ใบที่อนุมัติครบในช่วง (เวลาอนุมัติ) vs ใบที่เปิดในช่วง (เวลาเปิด) — กติกาเดียวกับ statusCounts/leadTime */
-      const closed = measure === 'wf_approved' || measure === 'wf_lead';
+      const closed = ['wf_approved', 'wf_lead', 'wf_lead_med', 'wf_lead_max'].includes(measure);
       const items = closed
         ? mine.filter(r => r.status === 'approved' && r.closed_at && inDay(dayOfTs(r.closed_at), from, to)).map(r => ({ r, d: dayOfTs(r.closed_at) }))
         : mine.filter(r => inDay(dayOfTs(r.created_at), from, to)).map(r => ({ r, d: dayOfTs(r.created_at) }));
+      return { items, notes };
+    }
+    case 'wf_open': {
+      /* ณ ตอนนี้ — ไม่กรองช่วงเวลา · แบ่งตามคน = 1 รายการต่อ "งานที่รอคนนั้น" (ใบเดียวรอได้หลายคน) */
+      const id = card.def ? defIdOf(card.def) : null;
+      const open = (card.def ? (id ? wfRows.filter(r => r.def_id === id) : []) : wfRows).filter(r => WF_OPEN_STATUSES.includes(r.status));
+      const byPerson = card.dim === 'wf_person' || card.dim2 === 'wf_person' || keep.some(k => k?.dim === 'wf_person');
+      if (!byPerson) return { items: open.map(r => ({ r })), notes };
+      const tasksOf = new Map();
+      for (const t of wfTasks) if (t.status === 'open') { const a = tasksOf.get(t.instance_id) || []; a.push(t.assignee_id || null); tasksOf.set(t.instance_id, a); }
+      const items = [];
+      for (const r of open) {
+        const ps = r.status === 'returned' ? [OPENER] : (tasksOf.get(r.id) || []);
+        if (!ps.length) items.push({ r, p: null });
+        else for (const p of [...new Set(ps)]) items.push({ r, p });
+      }
+      notes.multiAssignee = items.length > open.length;
+      return { items, notes };
+    }
+    case 'sensor_live': {
+      /* รายนาที (sensor_readings) ย้อนหลังตามหน้าต่าง นับจากเวลาที่โหลดล่าสุด — ไม่ขึ้นกับช่วงเวลาของหน้า */
+      const pts = Array.isArray(card.points) ? card.points : [];
+      const now = Number(sensorNowMs);
+      if (!Number.isFinite(now)) return { items: [], notes };
+      const since = now - liveWinOf(card).min * 60_000;
+      const items = [];
+      for (const r of sensorMinute) {
+        if (r.kind_key !== card.kind || (pts.length && !pts.includes(r.point))) continue;
+        const t = Date.parse(r.bucket_at), v = num(r.value);
+        if (!Number.isFinite(t) || t < since || t > now + 60_000 || v == null) continue;
+        items.push({ r: { point: r.point, t, v } });
+      }
       return { items, notes };
     }
     case 'sensor': {
@@ -326,6 +438,14 @@ function itemsOf(card, data, measure) {
   }
 }
 
+/** ลายเซ็นของมิติ — กลุ่ม "ใช่" ของคนละช่อง / จุดเวลา 5 นาทีกับ 15 นาที ไม่ใช่กลุ่มเดียวกัน ⇒ กรองข้ามการ์ดได้เมื่อลายเซ็นตรงกัน
+ *  มิติอื่น = '' (เหมือนเดิม) */
+export function dimSig(card = {}, dim) {
+  if (dim === 'wf_field') return `${card.def || ''}|${card.field || ''}`;
+  if (dim === 's_time') return String(liveWinOf(card).step);
+  return '';
+}
+
 /* ── กลุ่มของรายการตามมิติ (ตัวเดียวทั้งจัดแท่ง · กรองข้ามการ์ด · เจาะลง) ─────────────────────── */
 /** ไลน์ → ส่วนงาน (ทะเบียนไลน์) */
 export const sectionIndex = (lines = []) => new Map((lines || []).filter(l => l?.name).map(l => [l.name, String(l.section || '').trim()]));
@@ -335,7 +455,8 @@ export const sectionIndex = (lines = []) => new Map((lines || []).filter(l => l?
  * @returns {{ key, label, vague? } | null}  null = ไม่เข้ากลุ่มไหน (เช่น วันที่หาย)
  */
 export function dimKeyOf(dim, x, G = {}) {
-  const { scale, dtIndex = null, machLabel = new Map(), defName = null, statusLabel = null, secOf = new Map() } = G;
+  const { scale, dtIndex = null, machLabel = new Map(), defName = null, statusLabel = null, secOf = new Map(),
+    stepLabel = null, personName = null, withDef = false, field = null, liveStep = 15 } = G;
     switch (dim) {
       case 'none': return { key: 'all', label: 'รวม' };
       case 'section': {
@@ -377,13 +498,35 @@ export function dimKeyOf(dim, x, G = {}) {
       case 'kpi_item': return { key: x.t.id, label: `${x.t.name}${x.t.scope_value ? ` · ${x.t.scope_value}` : ''}` };
       case 'kpi_unit': { const u = String(x.t.scope_value || x.t.section || '').trim(); return u ? { key: u, label: u } : { key: '', label: BLANK.kpi_unit, vague: true }; }
       case 'kpi_status': return { key: x.status, label: KPI_STATUS[x.status]?.label || x.status };
+      case 'wf_step': {
+        /* ชื่อขั้นตามเวอร์ชันที่ใบเดินอยู่ · ไม่เลือกใบงาน = นำหน้าด้วยชื่อใบงาน (ขั้นที่ 1 ของคนละใบ ≠ ขั้นเดียวกัน) */
+        const r = x.r;
+        const base = r.status === 'returned' ? 'ส่งกลับให้ผู้เปิดใบแก้'
+          : (stepLabel?.(r) || (Number.isInteger(r.current_step) ? `ขั้นที่ ${r.current_step + 1}` : ''));
+        if (!base) return { key: `${r.def_id || ''}|`, label: 'ไม่ทราบขั้น', vague: true };
+        const dn = withDef ? (defName?.(r.def_id) || 'ใบงานที่ไม่รู้จัก') : '';
+        return { key: `${withDef ? r.def_id || '' : ''}|${base}`, label: dn ? `${dn} · ${base}` : base };
+      }
+      case 'wf_person': {
+        if (x.p === OPENER) return { key: OPENER, label: 'ผู้เปิดใบ (ส่งกลับให้แก้)' };
+        if (!x.p) return { key: '', label: 'ไม่พบผู้รับงาน', vague: true };
+        return { key: x.p, label: personName?.(x.p) || 'ไม่ทราบชื่อ' };
+      }
+      case 'wf_doc': {
+        const r = x.r;
+        const t = String(r.title || '').trim();
+        return { key: r.id, label: `${r.doc_no || '—'}${t ? ` · ${t}` : ''}${withDef ? ` (${defName?.(r.def_id) || '?'})` : ''}` };
+      }
+      case 'wf_field': return field ? fieldGroup(field, x.r.data?.[field.key]) : null;
+      case 's_time': { const k = liveBucket(x.r.t, liveStep); return { key: String(k), label: hhmm(k) }; }
       default: return null;
     }
 }
 
 /* ── จัดกลุ่ม 1 ตัวชี้วัด (ไม่ใช่สูตร) ───────────────────────────────────────────────────────── */
 function aggregateOne(card, data, measure) {
-  const { lines = [], from, to, scale, nowMs = null, sensorUnit = '', statusLabel = null, defName = null } = data;
+  const { lines = [], from, to, scale, nowMs = null, sensorUnit = '', statusLabel = null, defName = null,
+    wfNowMs = null, sensorNowMs = null, stepLabel = null, personName = null, fieldOf = null } = data;
   const m = CUSTOM_MEASURES[measure] || { unit: '', kind: 'sum' };
   const kpiDef = card.src === 'kpi' && card.kpi ? (data.kpiDefs || []).find(d => d.id === card.kpi) : null;
   const unit = m.sensorUnit ? sensorUnit : m.kpiUnit ? (kpiDef?.unit || '') : m.unit;
@@ -393,7 +536,10 @@ function aggregateOne(card, data, measure) {
   const dimMeta = CUSTOM_DIMS[dim];
   /* แกนเวลา: รายเดือน (KPI) ใช้ถังเดือนตายตัว · อื่นๆ ตามแท่งของแถบเวลา (รายชั่วโมงไม่รองรับ — แถวมีแค่วันที่) */
   const tScale = dimMeta?.month ? 'month' : scale;
-  if (dimMeta?.time && (tScale === 'hour' || !bucketAxis(from, to, tScale)?.length)) { notes.timeUnsupported = true; return out; }
+  if (dimMeta?.time && !dimMeta.live && (tScale === 'hour' || !bucketAxis(from, to, tScale)?.length)) { notes.timeUnsupported = true; return out; }
+  const live = card.src === 'sensor_live';
+  const liveStep = liveWinOf(card).step;
+  if (live) out.liveStep = liveStep;
 
   let { items, notes: srcNotes } = itemsOf(card, data, measure);
   Object.assign(notes, srcNotes);
@@ -402,9 +548,12 @@ function aggregateOne(card, data, measure) {
      กลุ่มคิดด้วย `dimKeyOf()` ตัวเดียวกับที่จัดแท่ง ⇒ กดแท่งไหน การ์ดอื่นเห็นชุดเดียวกับแท่งนั้นเป๊ะ
      มิติที่แหล่งนี้ไม่มี = ไม่กรอง (จอติดป้าย "ไม่ขึ้นกับตัวเลือกนี้" — ดู `crossApplies()` ใน wfDashFilter) */
   const srcDims = sourceOf(card.src)?.dims || [];
-  const keep = (data.keep || []).filter(k => k && srcDims.includes(k.dim));
+  /* มิติที่ความหมายของกลุ่มขึ้นกับการ์ด (ช่องในฟอร์ม · จุดเวลาเซนเซอร์สด) กรองข้ามได้เฉพาะการ์ดที่ `dimSig` ตรงกัน */
+  const keep = (data.keep || []).filter(k => k && srcDims.includes(k.dim) && (k.sig ?? '') === dimSig(card, k.dim));
   const needIdx = card.src === 'downtime' && (dim === 'dt_type' || card.dim2 === 'dt_type' || keep.some(k => k.dim === 'dt_type'));
-  const G = { scale, dtIndex: needIdx ? buildDtIndex(items.map(x => x.r)) : null, machLabel: new Map(), defName, statusLabel, secOf: sectionIndex(lines) };
+  const field = card.src === 'wf' && card.def && card.field && fieldOf ? fieldOf(card.def, card.field) : null;
+  const G = { scale, dtIndex: needIdx ? buildDtIndex(items.map(x => x.r)) : null, machLabel: new Map(), defName, statusLabel, secOf: sectionIndex(lines),
+    stepLabel, personName, withDef: !card.def, field, liveStep };
   for (const k of keep) items = items.filter(x => dimKeyOf(k.dim, x, { ...G, scale: k.scale || scale })?.key === k.key);
   const groupOf = (x) => dimKeyOf(dim, x, G);
 
@@ -415,11 +564,14 @@ function aggregateOne(card, data, measure) {
       case 'shifts': case 'dt_count': case 'ng_count': case 'wf_count': case 'wf_approved': case 'kpi_n': return 1;
       case 'dt_min': return dtRawMin(x.r, nowMs);
       case 'ng_qty': return defectQtyAll(x.r);
-      case 'wf_lead': return leadHrs(x.r);
-      case 's_avg': return [Number(x.r.v_sum), Number(x.r.n)];
-      case 's_max': return num(x.r.v_max);
-      case 's_min': return num(x.r.v_min);
-      case 's_minutes': return Number(x.r.n) || 0;
+      case 'wf_lead': case 'wf_lead_med': case 'wf_lead_max': return leadHrs(x.r);
+      case 'wf_open_n': return 1;
+      case 'wf_wait_max': case 'wf_wait_avg': return waitDays(x.r, Number(wfNowMs));
+      case 's_last': return x.r.v;
+      case 's_avg': return live ? [x.r.v, 1] : [Number(x.r.v_sum), Number(x.r.n)];
+      case 's_max': return live ? x.r.v : num(x.r.v_max);
+      case 's_min': return live ? x.r.v : num(x.r.v_min);
+      case 's_minutes': return live ? 1 : Number(x.r.n) || 0;
       case 'kpi_value': return num(x.r.value);
       default: return 0;
     }
@@ -433,11 +585,18 @@ function aggregateOne(card, data, measure) {
   /* รวมค่าของกลุ่มตามชนิด — ไม่มีค่าที่ใช้ได้ = null (ห้าม 0) */
   const reduce = (xs) => {
     if (kind === 'ratio') return xs.length ? ratioOf(xs.map(x => x.s)) : null;
+    if (measure === 'wf_open_n') return new Set(xs.map(x => x.r.id)).size;   // นับใบไม่ซ้ำ (แบ่งตามคน: ใบเดียวอยู่หลายคนได้)
     if (kind === 'sum') { const v = xs.reduce((s, x) => s + (valOf(x) || 0), 0); return measure === 'dt_min' ? r1(v) : v; }
     if (kind === 'wavg') { let s = 0, n = 0; for (const x of xs) { const [a, b] = valOf(x); if (Number.isFinite(a) && b > 0) { s += a; n += b; } } return n ? r2(s / n) : null; }
     const vals = xs.map(valOf).filter(v => v != null && Number.isFinite(v));
     if (!vals.length) return null;
     if (kind === 'avg') return r1(vals.reduce((s, v) => s + v, 0) / vals.length);
+    if (kind === 'median') { const a = [...vals].sort((p, q) => p - q), m = Math.floor(a.length / 2); return r1(a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2); }
+    if (kind === 'latest') {   // ค่าล่าสุด — หลายจุดรวมกันไม่ได้ (คนละเครื่อง) ⇒ null ให้จอบอกแบ่งตามจุด
+      if (new Set(xs.map(x => x.r.point)).size > 1) return null;
+      const last = xs.reduce((b, x) => (!b || x.r.t > b.r.t ? x : b), null);
+      return last ? r2(last.r.v) : null;
+    }
     if (kind === 'max') return r2(Math.max(...vals));
     if (kind === 'min') return r2(Math.min(...vals));
     if (kind === 'last') {   // ค่าเดือนล่าสุดในกลุ่ม (KPI ตัวเดียว)
@@ -468,6 +627,22 @@ function aggregateOne(card, data, measure) {
   }
   let rows = [...by.values()].map(g => ({ key: g.key, label: g.label, vague: g.vague, n: g.xs.length, value: reduce(g.xs), items: g.xs }));
   out.total = items.length ? reduce(items) : null;
+  if (kind === 'latest' && out.total == null && items.length && dim !== 'point' && card.dim2 !== 'point') notes.latestMulti = true;   // แบ่งตามจุดอยู่แล้ว = ไม่ต้องเตือน
+  if (notes.multiAssignee) notes.openForms = new Set(items.map(x => x.r.id)).size;
+  /* เซนเซอร์สด รายจุด: จุดที่ไม่มีค่าใหม่นาน = ติดป้าย ห้ามโชว์ค่าเก่าเหมือนค่าสด (กติกาเดียวกับการ์ดเก่า SOURCE_STALE_MIN) */
+  if (live && dim === 'point' && Number.isFinite(Number(sensorNowMs))) {
+    rows = rows.map(g => {
+      const t = Math.max(...g.items.map(x => x.r.t));
+      const staleMin = Number.isFinite(t) ? Math.max(0, Math.floor((Number(sensorNowMs) - t) / 60_000)) : null;
+      return { ...g, staleMin, stale: staleMin == null || staleMin > SOURCE_STALE_MIN };
+    });
+    notes.stale = rows.filter(g => g.stale).map(g => g.label);
+  }
+  /* ช่องในฟอร์ม: ตัวเลือกที่ไม่มีใบเลยก็ขึ้นแท่ง 0 (เหมือนการ์ดเก่า) */
+  if (dim === 'wf_field' && field) {
+    const have = new Set(rows.map(g => g.key));
+    for (const o of fieldOptions(field)) if (!have.has(o.key)) rows.push({ key: o.key, label: o.label, n: 0, value: kind === 'sum' ? 0 : null, items: [] });
+  }
   const vague = rows.filter(x => x.vague);
   notes.vague = vague.reduce((s, x) => s + x.n, 0);
   notes.vagueValue = kind === 'sum' ? vague.reduce((s, x) => s + (x.value || 0), 0) : 0;
@@ -485,7 +660,7 @@ function aggregateOne(card, data, measure) {
       c.xs.push(x); sBy.set(g.key, c);
     }
     const all = [...sBy.values()].map(g => ({ key: g.key, label: g.label, vague: g.vague, value: reduce(g.xs) }));
-    let ser = [...orderKnown(card.dim2, all.filter(g => !g.vague), lines), ...all.filter(g => g.vague)];
+    let ser = [...orderKnown(card.dim2, all.filter(g => !g.vague), lines, field), ...all.filter(g => g.vague)];
     let other = null;
     if (ser.length > SERIES_MAX) { other = ser.slice(SERIES_MAX - 1); ser = ser.slice(0, SERIES_MAX - 1); }
     const idx = new Map(ser.map((g, i) => [g.key, i]));
@@ -504,19 +679,33 @@ function aggregateOne(card, data, measure) {
     return { ...out, rows: rows2, series };
   };
 
+  if (dimMeta?.live) {
+    /* แกนเวลาเต็มของหน้าต่าง (จุดที่ไม่มีค่า = null → เส้นขาด ไม่ลากทับช่วงที่เครื่องเงียบ) */
+    const have = new Map(rows.map(x => [x.key, x]));
+    const now = Number(sensorNowMs);
+    const axis = [];
+    if (Number.isFinite(now)) for (let t = liveBucket(now - liveWinOf(card).min * 60_000, liveStep); t <= now; t += liveStep * 60_000) axis.push(t);
+    rows = axis.map(t => have.get(String(t)) || { key: String(t), label: hhmm(t), value: kind === 'sum' ? 0 : null, n: 0, items: [] });
+    return withSeries(rows);
+  }
   if (dimMeta?.time) {
     const have = new Map(rows.map(x => [x.key, x]));
     rows = bucketAxis(from, to, tScale).map(k => have.get(k) || { key: k, label: bucketLabel(k, tScale), value: kind === 'sum' ? 0 : null, n: 0, items: [] });
     return withSeries(rows);
   }
-  rows = [...orderKnown(dim, rows.filter(x => !x.vague), lines), ...vague];
+  rows = [...orderKnown(dim, rows.filter(x => !x.vague), lines, field), ...vague];
   return withSeries(rows);
 }
 
 /** ลำดับ "ตามชนิด" ของกลุ่มที่ชี้เป้าได้ (ป้ายคลุมเครือแยกไปต่อท้ายโดยผู้เรียก)
  *  ไลน์ = ทะเบียน · กะ/ผลเทียบเป้า = ลำดับตายตัว · จุด/ส่วนงาน = ตามชื่อ · อื่นๆ = มาก→น้อย */
-function orderKnown(dim, known, lines) {
+function orderKnown(dim, known, lines, field = null) {
   const arr = [...known];
+  if (dim === 'wf_field' && field) {   // ตามลำดับตัวเลือกในฟอร์ม · ค่านอกตัวเลือกต่อท้าย (มาก→น้อย)
+    const ord = fieldOptions(field).map(o => o.key);
+    const at = (k) => (ord.includes(k) ? ord.indexOf(k) : ord.length);
+    return arr.sort((a, b) => at(a.key) - at(b.key) || (b.value ?? -Infinity) - (a.value ?? -Infinity) || natural(a.label, b.label));
+  }
   if (dim === 'line') {
     const order = sortLineNames(arr.map(x => x.key), lines);
     arr.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
@@ -590,6 +779,20 @@ export function customAggregate(card = {}, data = {}) {
     const merged = onlyB.length ? [...rows.filter(x => !x.vague), ...onlyB.filter(x => !x.vague), ...rows.filter(x => x.vague), ...onlyB.filter(x => x.vague)] : rows;
     res = { ...res, rows: merged, total2: B.total, unit2: B.unit, kind2: B.kind };
   }
+  /* 📋 22/12 คอลัมน์เพิ่มของตาราง — แต่ละคอลัมน์คิดด้วย aggregateOne ตัวเดียวกับคอลัมน์หลัก (OEE ถ่วงใหม่ทุกคอลัมน์)
+     กลุ่มที่มีแค่ในคอลัมน์เพิ่ม (เช่น ไลน์ที่ยังไม่มีกะปิด แต่นับกะได้) ต้องไม่หาย */
+  const cols = !res.notes.timeUnsupported && Array.isArray(card.cols) ? card.cols.filter(k => extraColOptions(card).includes(k)) : [];
+  if (cols.length) {
+    const parts = cols.map(k => aggregateOne({ ...card, dim2: '' }, data, k));
+    const maps = parts.map(P => new Map(P.rows.map(x => [x.key, x.value])));
+    const have = new Set(res.rows.map(x => x.key));
+    const add = [];
+    for (const P of parts) for (const x of P.rows) if (!have.has(x.key)) { have.add(x.key); add.push({ ...x, value: res.kind === 'sum' ? 0 : null }); }
+    const all = [...res.rows, ...add];
+    const rows = [...all.filter(x => !x.vague), ...all.filter(x => x.vague)]
+      .map(x => ({ ...x, extra: parts.map((P, i) => (maps[i].has(x.key) ? maps[i].get(x.key) : (P.kind === 'sum' ? 0 : null))) }));
+    res = { ...res, rows, extra: parts.map((P, i) => ({ key: cols[i], unit: P.unit, kind: P.kind, total: P.total })) };
+  }
   if (res.notes.timeUnsupported || CUSTOM_DIMS[card.dim]?.time) return res;
   /* ↕️ 15/12 เฟส A — เรียงตามที่ผู้ใช้เลือก (ป้ายคลุมเครือยังอยู่ท้ายเสมอ · กฎ "อื่นๆ ห้ามขึ้นอันดับ 1") */
   const sort = card.sort || 'auto';
@@ -632,6 +835,8 @@ const DRILL_COLS = {
   wf: ['เลขที่', 'เรื่อง', 'ใบงาน', 'สถานะ', 'เปิดเมื่อ', 'อนุมัติครบ', 'เวลาเดินใบ (ชม.)'],
   sensor: ['วัน', 'จุด', 'เฉลี่ย', 'ต่ำสุด', 'สูงสุด', 'นาทีที่มีค่า'],
   kpi: ['KPI', 'หน่วยงาน', 'เดือน', 'ค่าจริง', 'ผลเทียบเป้า'],
+  wf_open: ['เลขที่', 'เรื่อง', 'ใบงาน', 'สถานะ', 'รอที่ขั้นปัจจุบัน (วัน)'],
+  sensor_live: ['เวลา', 'จุด', 'ค่า'],
 };
 export const DRILL_MAX = 300;
 const pctTxt = (v) => (v == null ? '—' : `${r1(Number(v))}%`);
@@ -645,7 +850,9 @@ const tsTxt = (ts) => { const d = dayOfTs(ts); return d || '—'; };
 export function drillTable(card = {}, items = [], ctx = {}) {
   const { nowMs = null, defName = () => null, statusLabel = null } = ctx;
   const cols = DRILL_COLS[card.src] || [];
-  const sorted = [...items].sort((a, b) => (String(b.d || '') < String(a.d || '') ? -1 : String(b.d || '') > String(a.d || '') ? 1 : 0));
+  const sorted = card.src === 'sensor_live' ? [...items].sort((a, b) => b.r.t - a.r.t)   // ล่าสุดก่อน
+    : card.src === 'wf_open' ? [...new Map(items.map(x => [x.r.id, x])).values()].sort((a, b) => String(a.r.updated_at || a.r.created_at || '').localeCompare(String(b.r.updated_at || b.r.created_at || '')))   // ใบละแถว · รอนานสุดก่อน
+    : [...items].sort((a, b) => (String(b.d || '') < String(a.d || '') ? -1 : String(b.d || '') > String(a.d || '') ? 1 : 0));
   const rowOf = (x) => {
     const r = x.r;
     switch (card.src) {
@@ -656,11 +863,13 @@ export function drillTable(card = {}, items = [], ctx = {}) {
       case 'wf': return [r.doc_no || '—', r.title || '', defName(r.def_id) || '—', wfStatusLabel(r.status, statusLabel), tsTxt(r.created_at), r.closed_at ? tsTxt(r.closed_at) : '—',
         r.status === 'approved' && r.closed_at ? numTxt(leadHrs(r), 1) : '—'];
       case 'sensor': return [r.day || '—', r.point || '—', numTxt(Number(r.n) > 0 ? Number(r.v_sum) / Number(r.n) : null), numTxt(r.v_min), numTxt(r.v_max), numTxt(r.n, 0)];
+      case 'wf_open': return [r.doc_no || '—', r.title || '', defName(r.def_id) || '—', wfStatusLabel(r.status, statusLabel), numTxt(waitDays(r, Number(ctx.wfNowMs)), 1)];
+      case 'sensor_live': return [hhmm(r.t), r.point || '—', numTxt(r.v)];
       case 'kpi': return [x.t?.name || '—', x.t?.scope_value || x.t?.section || '—', x.mk ? bucketLabel(x.mk, 'month') : '—',
         `${numTxt(r.value)}${x.t?.unit ? ` ${x.t.unit}` : ''}`, KPI_STATUS[x.status]?.label || '—'];
       default: return [];
     }
   };
   const shown = sorted.slice(0, DRILL_MAX);
-  return { cols, rows: shown.map(rowOf), total: items.length, shown: shown.length };
+  return { cols, rows: shown.map(rowOf), total: sorted.length, shown: shown.length };
 }

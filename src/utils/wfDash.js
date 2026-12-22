@@ -8,28 +8,28 @@
 import { WF_STATUS } from './wfFlow.js';
 import { bkkDateStr } from './workDate.js';
 import { bucketAxis, bucketKey, bucketLabel } from './timeRange.js';
-import { CUSTOM_DEFAULT, customError, needsCustomDowntime, isProdSrc, customWfDefKeys } from './wfDashCustom.js';
+import { CUSTOM_DEFAULT, customError, needsCustomDowntime, isProdSrc, customWfDefKeys, needsCustomFormData, needsCustomTasks, WF_OPEN_STATUSES } from './wfDashCustom.js';
 
 /** สถานะที่ "ยังค้างอยู่" (รอคนลงมือ) */
-export const OPEN_STATUSES = ['in_progress', 'returned'];
+export const OPEN_STATUSES = WF_OPEN_STATUSES;
 
 /** คลังการ์ด — `range` = การ์ดนี้ตามช่วงเวลาที่เลือกไหม (false = "ณ ตอนนี้") · `field` = ต้องเลือกช่องในฟอร์ม */
 export const DASH_CARDS = [
-  { type: 'status_count', icon: '🧮', label: 'จำนวนใบตามสถานะ', hint: 'ใบที่เปิดในช่วงที่เลือก แยกตามสถานะ', range: true, w: 3 },
-  { type: 'open_by_step', icon: '⏳', label: 'ค้างอยู่ที่ขั้นไหน', hint: 'ใบที่รออนุมัติตอนนี้ แยกตามขั้น', range: false, w: 1 },
-  { type: 'open_by_person', icon: '👤', label: 'ค้างอยู่ที่ใคร', hint: 'งานที่รอแต่ละคนตอนนี้', range: false, w: 1 },
-  { type: 'oldest_open', icon: '🐢', label: 'ใบค้างนานสุด', hint: 'ใบที่รอที่ขั้นปัจจุบันนานที่สุด', range: false, w: 1 },
-  { type: 'lead_time', icon: '⏱️', label: 'เวลาอนุมัติ', hint: 'เปิดใบ → อนุมัติครบ (ใบที่อนุมัติครบในช่วง)', range: true, w: 1 },
-  { type: 'trend', icon: '📈', label: 'ใบเปิดใหม่ตามช่วงเวลา', hint: 'จำนวนใบที่เปิดต่อแท่ง', range: true, w: 2 },
-  { type: 'by_field', icon: '🔢', label: 'นับใบตามค่าในช่อง', hint: 'เช่น นับตามประเภท / ใช่-ไม่ใช่', range: true, w: 1, field: true },
+  { type: 'status_count', legacy: true, icon: '🧮', label: 'จำนวนใบตามสถานะ', hint: 'ใบที่เปิดในช่วงที่เลือก แยกตามสถานะ', range: true, w: 3 },
+  { type: 'open_by_step', legacy: true, icon: '⏳', label: 'ค้างอยู่ที่ขั้นไหน', hint: 'ใบที่รออนุมัติตอนนี้ แยกตามขั้น', range: false, w: 1 },
+  { type: 'open_by_person', legacy: true, icon: '👤', label: 'ค้างอยู่ที่ใคร', hint: 'งานที่รอแต่ละคนตอนนี้', range: false, w: 1 },
+  { type: 'oldest_open', legacy: true, icon: '🐢', label: 'ใบค้างนานสุด', hint: 'ใบที่รอที่ขั้นปัจจุบันนานที่สุด', range: false, w: 1 },
+  { type: 'lead_time', legacy: true, icon: '⏱️', label: 'เวลาอนุมัติ', hint: 'เปิดใบ → อนุมัติครบ (ใบที่อนุมัติครบในช่วง)', range: true, w: 1 },
+  { type: 'trend', legacy: true, icon: '📈', label: 'ใบเปิดใหม่ตามช่วงเวลา', hint: 'จำนวนใบที่เปิดต่อแท่ง', range: true, w: 2 },
+  { type: 'by_field', legacy: true, icon: '🔢', label: 'นับใบตามค่าในช่อง', hint: 'เช่น นับตามประเภท / ใช่-ไม่ใช่', range: true, w: 1, field: true },
   /* 🏭 07/12 user "เพิ่มการ์ด OEE รายไลน์ กับ downtime" — ข้อมูลผลิต (DR) ไม่ใช่ใบงาน · สูตร `utils/wfDashProd.js` */
-  { type: 'oee_line', icon: '🏭', label: 'OEE รายไลน์', hint: 'OEE · A · P · Q ของกะที่ปิดแล้วในช่วง', range: true, w: 2, prod: true },
-  { type: 'dt_pareto', icon: '⏸️', label: 'Downtime พาเรโต', hint: 'นาทีที่เครื่องหยุด เรียงมาก→น้อย', range: true, w: 2, prod: true },
+  { type: 'oee_line', legacy: true, icon: '🏭', label: 'OEE รายไลน์', hint: 'OEE · A · P · Q ของกะที่ปิดแล้วในช่วง', range: true, w: 2, prod: true },
+  { type: 'dt_pareto', legacy: true, icon: '⏸️', label: 'Downtime พาเรโต', hint: 'นาทีที่เครื่องหยุด เรียงมาก→น้อย', range: true, w: 2, prod: true },
   /* 🧩 10/12 user "คล้าย power bi เลือกตาราง เลือกกราฟ เลือกข้อมูล" — เฟส 1-2 · สูตร `utils/wfDashCustom.js`
      · เป็นการ์ดผลิตเฉพาะเมื่อแหล่งข้อมูลเป็นข้อมูลผลิต (isProdCard ดู `src`) · แหล่งใบงาน/เซนเซอร์/KPI โหลดแยก */
   { type: 'custom', icon: '🧩', label: 'สร้างเอง (เลือกข้อมูล · กราฟ)', hint: 'เลือกแหล่งข้อมูล · แบ่งตาม · ตัวชี้วัด/สูตร · รูปแบบกราฟ', range: true, w: 2, custom: true },
   /* 📈 07/12 user "สร้างแดชบอร์ดของ machine parameter" — ค่าเซนเซอร์ (DR sensor_readings/sensor_daily) · สูตร `utils/wfDashSensor.js` */
-  { type: 'sensor_trend', icon: '🌡️', label: 'Machine Parameter', hint: 'ค่าเซนเซอร์เครื่องจักร (อุณหภูมิ/สั่น) · ค่าล่าสุด + แนวโน้ม', range: false, w: 3, sensor: true },
+  { type: 'sensor_trend', legacy: true, icon: '🌡️', label: 'Machine Parameter', hint: 'ค่าเซนเซอร์เครื่องจักร (อุณหภูมิ/สั่น) · ค่าล่าสุด + แนวโน้ม', range: false, w: 3, sensor: true },
   /* 📝 17/12 เฟส B ข้อ 13 (user "เริ่มเฟส B") — การ์ดตกแต่ง ไม่มีข้อมูล ไม่โหลดอะไร · ไอคอนวาดผ่าน <Icon glyph> */
   { type: 'text', icon: '📝', label: 'ข้อความ', hint: 'หัวข้อ · คำอธิบาย · หมายเหตุบนหน้า', range: false, w: 3, deco: true },
   { type: 'image', icon: '🖼', label: 'รูป / โลโก้', hint: 'อัปโหลดรูปหรือโลโก้ (ย่อให้เอง)', range: false, w: 1, deco: true },
@@ -45,6 +45,11 @@ export const isSensorCard = (c) => !!cardMeta(c?.type)?.sensor;
 /** การ์ดที่ไม่ได้นับใบงาน e-Workflow */
 export const isDataCard = (c) => isProdCard(c) || isSensorCard(c) || c?.type === 'custom' || isDecoCard(c);
 export const cardMeta = (type) => DASH_CARDS.find(c => c.type === type) || null;
+/* 🧩 22/12 user "คลังการ์ด…เอา BI แบบเดียว แล้ว user อยากได้อะไรให้ไปเลือกเองในด้านขวา" → "เติม BI ก่อนแล้วค่อยตัด"
+   การ์ดสำเร็จรูปเดิม (`legacy`) ออกจากคลังแล้ว — ทุกตัวทำได้ด้วยการ์ด BI (`custom`) · เทียบสูตรใน `__tests__/wfDashBiReplace.test.mjs`
+   🔴 ห้ามลบ entry ออกจาก DASH_CARDS — แดชบอร์ดที่บันทึกไว้ยังวาด/แก้การ์ดเดิมได้ (แค่สร้างใหม่ไม่ได้) */
+export const LIBRARY_CARDS = DASH_CARDS.filter(c => !c.legacy);
+export const isLegacyCard = (c) => !!cardMeta(c?.type)?.legacy;
 /* 📋 17/12 หน้าแรกของแดชบอร์ด = รายการ — ไม่มี ?dash ⇒ ไม่เปิดอันแรกให้เอง (ผู้ใช้เลือกจากรายการ)
    autoFirst = แท็บค่าเซนเซอร์ (PM) ยังเปิดอันแรกเหมือนเดิม · ?dash ที่ไม่พบ/ไม่ได้แชร์ = null (ขึ้นข้อความไม่พบ) */
 export function pickDash(rows = [], dashId = '', { autoFirst = false } = {}) {
@@ -85,7 +90,7 @@ export function fieldValues(field) {
 export function cardError(card, defs = [], versionOf = () => null) {
   const m = cardMeta(card?.type);
   if (!m) return 'การ์ดชนิดนี้ไม่รู้จัก';
-  if (card.type === 'custom') return customError(card);
+  if (card.type === 'custom') return customError(card, { fieldsOf: (k) => dashFieldsOf(versionOf(k)) });
   if (m.prod || m.deco) return null;
   if (m.sensor) return card.kind ? null : 'ยังไม่ได้เลือกชนิดข้อมูล (เช่น อุณหภูมิ / สั่น)';
   if (card.def && !defs.some(d => d.key === card.def)) return 'ไม่พบใบงานที่เลือก (อาจถูกลบ/เลิกใช้)';
@@ -108,8 +113,8 @@ export function defKeysNeeded(cards = []) {
 }
 export const needsProd = (cards = []) => cards.some(isProdCard);
 export const needsDowntime = (cards = []) => cards.some(c => c.type === 'dt_pareto') || needsCustomDowntime(cards);
-export const needsData = (cards = []) => cards.some(c => c.type === 'by_field');
-export const needsTasks = (cards = []) => cards.some(c => c.type === 'open_by_person');
+export const needsData = (cards = []) => cards.some(c => c.type === 'by_field') || needsCustomFormData(cards);
+export const needsTasks = (cards = []) => cards.some(c => c.type === 'open_by_person') || needsCustomTasks(cards);
 
 /* ── ตัวกรอง ────────────────────────────────────────────────────────────────────────────── */
 const dayOf = (ts) => { const ms = Date.parse(ts); return Number.isFinite(ms) ? bkkDateStr(ms) : null; };
