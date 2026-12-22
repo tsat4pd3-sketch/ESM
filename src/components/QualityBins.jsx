@@ -1332,7 +1332,7 @@ export default function QualityBins({ mode = 'full' }) {
 
       {/* ── ตาราง ── B2/B4 (16/11): 2 ถังมีคอลัมน์ไลน์เหมือนกัน · รายละเอียดการซ่อม/QA/DOA ย้ายเข้าโมดัล (แตะแถว) */}
       <div style={{ overflowX: 'auto', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>
+        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
           <thead><tr style={{ background: 'var(--bg2)' }}>
             {(isY
               ? [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวน"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ขั้น / ผล QA"), trI18n("ดำเนินการ")]
@@ -1348,7 +1348,8 @@ export default function QualityBins({ mode = 'full' }) {
             {filtered.map(r => {
               const isOpen = isY && pendIdSet.has(r.id);
               return (
-              <tr key={r.id} onClick={() => openDetail(r)} className="qb-row" title={trI18n('แตะเพื่อดูรายละเอียด')}
+              <tr key={r.id} tabIndex={0} onClick={() => openDetail(r)} className="qb-row" title={trI18n('แตะเพื่อดูรายละเอียด')}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(r); } }}
                 style={{ cursor: 'pointer', background: isOpen ? 'var(--amber-dim)' : undefined }}>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>{r.work_date}</td>
                 {/* ⏱️ อายุแท็ก (WI-PD3-087 §5.6 · เหลือง 5 วัน · แดง 1 วัน) นับจากวันที่ลงถัง

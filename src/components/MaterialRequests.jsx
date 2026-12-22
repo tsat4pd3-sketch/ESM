@@ -40,6 +40,7 @@ import { printMaterialRequest } from '../lib/materialRequestPrint';
 import { notifyEvent } from '../utils/notifyEvent';
 import SearchSelect from './SearchSelect';
 import FilterBar from './FilterBar';
+import SearchInput from './SearchInput';
 import { ALL } from '../utils/filterLabels';
 import { DeleteButton } from './IconButton';
 import { useUomUnitsState } from '../utils/useUomUnits'; // 📏 ทะเบียนหน่วยนับ (05/11)
@@ -89,6 +90,7 @@ export default function MaterialRequests() {
   const [warn, setWarn] = useState('');
   const [month, setMonth] = useState(() => monthOf(today()));
   const [fStatus, setFStatus] = useState('');
+  const [q, setQ] = useState('');   // 🔍 21/12 ค้นเลขที่ / ผู้ขอเบิก / หน่วยงาน / รายละเอียด
   const [editor, setEditor] = useState(null);   // { req, items }
   const fc = useFieldCheck(editor?.req ?? null, REQ_RULES);
   const [picker, setPicker] = useState(null);   // { itemKey } | null
@@ -157,6 +159,12 @@ export default function MaterialRequests() {
     [rows, scopeNames],
   );
   const hidden = rows.length - visible.length;
+  const shown = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    if (!k) return visible;
+    return visible.filter(r => [r.doc_no, r.requester_name, r.requester_dept, r.detail, r.line_name]
+      .some(v => String(v ?? '').toLowerCase().includes(k)));
+  }, [visible, q]);
 
   /* ── เลขใบภายใน = "เลขสูงสุดของเดือน + 1" จากทะเบียนจริง (ไม่ผูกตัวกรองบนจอ · ห้าม count()+1)
      คิวรีล้ม = คืน null ⇒ ไม่ออกเลข ดีกว่าออกเลขที่อาจซ้ำ (หลักเดียวกับ nextProblemDocNo) ── */
@@ -388,6 +396,7 @@ export default function MaterialRequests() {
           {['draft', 'submitted', 'approved', 'issued', 'cancelled'].map(s =>
             <option key={s} value={s}>{statusMeta(s).label}</option>)}
         </select>
+        <SearchInput value={q} onChange={setQ} fields={tr('เลขที่ / ผู้ขอเบิก / หน่วยงาน / รายละเอียด')} grow={false} />
         <span className="spacer" />
         {canRecord && <button onClick={() => setTplOpen(true)} style={btnSt()}
           title={tr('ออกใบใหม่จาก template งานประจำ')}><Icon glyph="📋" size="1em" /> {tr('จาก template')}{tpls.rows.length ? ` (${tpls.rows.length})` : ''}</button>}
@@ -403,6 +412,10 @@ export default function MaterialRequests() {
 
       {loading ? (
         <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
+      ) : visible.length > 0 && !shown.length ? (
+        <div style={{ padding: 26, textAlign: 'center', color: 'var(--muted)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>
+          {tr('ไม่พบใบเบิกที่ตรงกับ')} "{q.trim()}" ({tr('จากทั้งหมด')} {visible.length} {tr('ใบ')}) · <button type="button" className="pg-btn sm" onClick={() => setQ('')}>{tr('ล้างคำค้น')}</button>
+        </div>
       ) : !visible.length ? (
         <div style={{ padding: 26, textAlign: 'center', color: 'var(--muted)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)' }}>
           {tr("ยังไม่มีใบเบิกในเดือนนี้")}{hidden > 0 && ` (${tr("ซ่อน")} ${hidden} ${tr("ใบของส่วนงานอื่น")})`}
@@ -415,7 +428,7 @@ export default function MaterialRequests() {
                 <th key={i} style={thSt}>{tr(h)}</th>)}
             </tr></thead>
             <tbody>
-              {visible.map(r => {
+              {shown.map(r => {
                 const st = statusMeta(r.status);
                 return (
                   <tr key={r.id}>

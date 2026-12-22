@@ -5,6 +5,7 @@ import { toast } from '../../components/Toast';
 import { fmtDate } from '../../utils/dateFormat';
 import { toneOf, statusColor, toneInk } from '../../utils/statusTone';
 import FilterBar from '../../components/FilterBar';
+import SearchInput from '../../components/SearchInput';
 import Segmented from '../../components/Segmented';
 import { ALL } from '../../utils/filterLabels';
 import { tr } from '../../utils/i18n';
@@ -16,6 +17,7 @@ import Icon from '../../components/Icon';
 export function EventList({ logs, loading, onSelect, role, eventDefs }) {
   const [filterCat, setFilterCat] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [q, setQ] = useState('');   // 🔍 21/12 ค้นไลน์ / Station / Event / Issue / ผู้บันทึก
 
   /* ช่วงวันที่อยู่ที่ `<TimeRangeBar>` ของหน้าแม่ (11/12) — `logs` ที่ส่งมาถูกตัดช่วงฝั่ง DB แล้ว
      ห้ามกลับไปมีช่องวันที่ชุดที่ 2 ในการ์ด (2 ตัวกรองวันที่ = คนงงว่าตัวไหนคุม) */
@@ -23,6 +25,9 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
     const cat = l.cqi15_event_definitions?.category;
     if (filterCat !== 'all' && cat !== filterCat) return false;
     if (filterStatus !== 'all' && l.overall_status !== filterStatus) return false;
+    const k = q.trim().toLowerCase();
+    if (k && ![l.line_name, l.station_number, l.cqi15_event_definitions?.name_th, l.cqi15_event_definitions?.name_en, l.issue_description, l.profiles?.full_name]
+      .some(v => String(v ?? '').toLowerCase().includes(k))) return false;
     return true;
   });
 
@@ -52,6 +57,7 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
           <option value="approved">{tr('อนุมัติแล้ว')}</option>
           <option value="rejected">{tr('ปฏิเสธ')}</option>
         </select>
+        <SearchInput value={q} onChange={setQ} fields={tr('ไลน์ / Station / Event / Issue / ผู้บันทึก')} grow={false} />
         <span className="spacer" />
         <span className="filter-count">{filtered.length} {tr('รายการ')}</span>
         {filtered.length > 0 && (
@@ -106,10 +112,14 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
       {loading ? (
         <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
       ) : filtered.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีข้อมูล')}</div>
+        <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--muted)', fontSize: 13 }}>
+          {logs.length > 0
+            ? <>{tr('ตัวกรองที่เลือกตัดออกหมด')} ({tr('จากทั้งหมด')} {logs.length} {tr('รายการ')}){q.trim() ? <> · <button type="button" className="pg-btn sm" onClick={() => setQ('')}>{tr('ล้างคำค้น')}</button></> : null}</>
+            : tr('ไม่มีข้อมูล')}
+        </div>
       ) : (
         <div className="table-sticky" style={{ overflowX: 'auto' }}>
-          <table>
+          <table className="rec-list">{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
             <thead>
               <tr>
                 <th>{tr('วันที่ / เวลา')}</th>
@@ -133,7 +143,8 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
                 const approvedRoles = approvals.filter(a => a.status === 'approved').map(a => a.role_key);
                 const pendingRoles  = approvals.filter(a => a.status === 'pending').map(a => a.role_key);
                 return (
-                  <tr key={log.id} onClick={() => onSelect(log)} style={{ cursor: 'pointer' }}>
+                  <tr key={log.id} tabIndex={0} onClick={() => onSelect(log)}
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(log); } }}>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{fmtDate(log.work_date)}</div>
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{log.event_time || '—'}</div>
