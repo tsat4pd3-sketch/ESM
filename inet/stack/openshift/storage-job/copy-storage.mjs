@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // ══ ย้ายไฟล์ storage จาก Supabase cloud → storage ของ INET (ระบบชุดที่ 2 · 2 ฐาน · 04/12/2026) ══
 // 📄 docs/modules/inet-migration.md §12 · คู่มือ inet/stack/README.md ขั้น 7
+// 22/12/2026 (user "ย้ายรูปด้วย"): ใช้กับฐานรวม — DST_MAIN_URL = DST_DR_URL = http://esm-storage:5000 (storage ตัวเดียว · ชื่อถัง 2 ฝั่งไม่ซ้ำกัน)
+//   รันจาก Job storage-job/4-copy-from-git.yaml (ดึงไฟล์นี้จาก GitHub ตรึง REF + sha256 · ไม่ใช้ ConfigMap base64 แล้ว)
 //
 // ใช้ (ปกติรันเป็น Job บน INET — สร้าง YAML ด้วย gen.mjs ข้างไฟล์นี้):
 //   SRC_MAIN_URL=https://<main>.supabase.co SRC_MAIN_KEY=…  SRC_DR_URL=… SRC_DR_KEY=…
@@ -165,7 +167,7 @@ export async function copyProject(tag, src, dst, { only = null, dry = false, log
     const row = { bucket: b.id, src: 0, bytes: 0, copied: 0, skipped: 0, exists: 0 };
     stat.buckets.push(row);
     if (!dstBuckets.has(b.id)) {
-      stat.failed.push(`${b.id}: ปลายทางไม่มีถังนี้ — รัน plainpg/03_storage_${tag}.sql ก่อน`);
+      stat.failed.push(`${b.id}: ปลายทางไม่มีถังนี้ — ฐานรวม: รัน Job 13 (15_storage_dr_merged.sql) ก่อน`);
       log(`❌ [${tag}] ${b.id}: ปลายทางไม่มีถัง`);
       continue;
     }
