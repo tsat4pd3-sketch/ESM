@@ -32,9 +32,9 @@ export function renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue }) 
       }
 
 export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf = null, showUpper = false }) {
-  /* 🏭 ชั้นผังแตกคอลัมน์ตามชื่อในระบบ (24/12 · คำสั่ง user) — SPG/บริษัท/โรงงาน เฉพาะตอนเห็นหลายโรงงาน
+  /* 🏭 ชั้นผังแตกคอลัมน์ตามชื่อในระบบ (24/12 · คำสั่ง user) — SPG + บริษัท/โรงงาน (ชั้นเดียวกันตามกฎ 17/12 = คอลัมน์เดียว) เฉพาะตอนเห็นหลายโรงงาน
      (โรงงานเดียว = ค่าซ้ำทั้งคอลัมน์) · แผนกขึ้นเสมอ · ทีม = ทีมกะ A/B/C */
-  const nCols = 9 + (showUpper ? 3 : 0);
+  const nCols = 9 + (showUpper ? 2 : 0);
   return (
     <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16, maxHeight: '65vh' }}>
         <table style={{ minWidth: 680 }}>
@@ -44,8 +44,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
               <Th label={tr('ตำแหน่ง')} sortKey="position" style={{ textAlign: 'center', minWidth: 100 }} />
               <Th label={tr('ชุดสิทธิ์')} sortKey="role" style={{ textAlign: 'center', minWidth: 100 }} />
               {showUpper && <Th label="SPG" sortKey="spg" style={{ textAlign: 'center', minWidth: 70 }} />}
-              {showUpper && <Th label={tr('บริษัท')} sortKey="company" style={{ textAlign: 'center', minWidth: 80 }} />}
-              {showUpper && <Th label={tr('โรงงาน')} sortKey="plant" style={{ textAlign: 'center', minWidth: 90 }} />}
+              {showUpper && <Th label={tr('บริษัท')} sortKey="plant" style={{ textAlign: 'center', minWidth: 110 }} />}
               <Th label={tr('ส่วนงาน')} sortKey="section" style={{ textAlign: 'center', minWidth: 80 }} />
               <Th label={tr('แผนก')} sortKey="department" style={{ textAlign: 'center', minWidth: 110 }} />
               <Th label={tr('ไลน์')} sortKey="line" style={{ minWidth: 120 }} />
@@ -110,11 +109,10 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                     </span>
                   </td>
                   {showUpper && <td style={{ textAlign: 'center', fontSize: 13 }}>{cell(ch.spg)}</td>}
-                  {showUpper && <td style={{ textAlign: 'center', fontSize: 13 }}>{cell(ch.company)}</td>}
                   {/* 🏭 ไม่รู้โรงงาน = เขียนว่าไม่รู้ ห้ามเว้นว่าง */}
                   {showUpper && (
                     <td style={{ textAlign: 'center', fontSize: 13, fontWeight: 600 }}>
-                      {ch.plant || <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--amber)' }}>{tr('ไม่รู้โรงงาน')}</span>}
+                      {ch.plant || ch.company || <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--amber)' }}>{tr('ไม่รู้โรงงาน')}</span>}
                     </td>
                   )}
                   <td style={{ textAlign: 'center', fontSize: 13, color: (u.sections?.length || u.section) ? 'var(--text)' : 'var(--muted)' }}>
