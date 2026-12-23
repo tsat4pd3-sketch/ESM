@@ -386,6 +386,11 @@ Main → `thai_summit_esm` (269 ตาราง · ~667k แถว · func/trigg
 - **ขนาด (วัด 22/12 อ่านอย่างเดียว):** Main 1,177 ไฟล์ ~126 MB (employee-photos 58 · ojt-files 17 · signatures 15) · DR 11,637 ไฟล์ ~700 MB (mtn-images 352 · jig-images 264 · demand-mail 30) · egress ~0.8 GB ครั้งเดียว
 - **ปลายทาง:** `esm-storage` ตัวเดียว (ฐานรวม · ชื่อถัง 2 ฝั่งไม่ซ้ำ) · ตอนนี้ backend = ดิสก์ PVC `esm-storage-data` 20Gi ⇒ **ย้ายได้ไม่ต้องรอ DNS ของ S3** · วันเปลี่ยนเป็น S3 = ย้ายจากดิสก์ INET → S3 (ไม่กิน egress Supabase)
 - **ขั้น 1/3** `storage-job/3-secret.yaml` — Secret `esm-storage-source` (secret key ใหม่ของ Supabase ใช้ครั้งเดียว · ย้ายเสร็จ = ลบ Secret + Revoke)
+- **ขั้น 1.5 — Job 18** `db-setup-job/18-storage-main.yaml` → `plainpg/18_storage_main_sync.sql` (23/12 · เจอตอน DRY_RUN บน INET: ถัง act-cfo/act-kyt/act-kaizen/act-qcc/su-public "ปลายทางไม่มีถัง")
+  · เหตุ: **Job 16 ดึงใหม่แค่ public/archive/auth — schema `storage` (bucket/policy) ไม่ถูกดึง** ⇒ INET ยังเป็นชุด 03/12 (policy 55 · Supabase 77 · ตัวเลข "ต้อง 55" ใน log Job 16 = ค่าเก่า)
+  · ทำ: upsert bucket Main 20 + drop/create policy Main 77 (ลอกจาก Supabase 23/12 อ่านอย่างเดียว) · ลบ policy Main เก่าที่ Supabase เลิกแล้ว · ไม่แตะ policy DR 20 + `grp_*` · ไม่ลบ bucket
+  · `check` → `apply` (`CONFIRM=SYNC_MAIN_STORAGE`) · ผลไม่ตรง (bucket 20/policy 77/นอกรายชื่อ 0/DR+กรุ๊ปเปลี่ยน 0) = ล้มทั้งก้อน · เทส `inet/test/run-storage-main-test.sh`
+  · 🔴 วันย้ายจริง: Supabase เพิ่ม bucket/policy หลัง 23/12 ⇒ ต้องลอกใหม่ใส่ไฟล์นี้ก่อนรัน (เทียบ `select count(*) from pg_policies where schemaname='storage'` ฝั่ง Main)
 - **ขั้น 2/3** `storage-job/4-copy-from-git.yaml` → `copy-storage.mjs` (ของเดิม 04/12) · ต้นทางอ่านอย่างเดียว · ไม่ทับ · รันซ้ำข้ามที่มีแล้ว · `DRY_RUN=1` นับก่อน · ต้องหลัง Job 13 (ถัง DR ในฐานรวม) · ถอด `gen.mjs` + YAML ConfigMap base64 แล้ว (ผิดกฎไฟร์วอลล์) · `selftest.mjs` ผ่าน
 - **ขั้น 3/3** `db-setup-job/17-storage-urls.yaml` → `plainpg/17_storage_urls_run.sh` + `17_storage_urls.sql` — **ลิงก์เต็มในฐาน** (แอปเก็บผล `getPublicUrl()`):
   วัด 22/12 Main ~2.5k แถว (lpa_audits.auditor_sig_url 1,280 · employees.image_url 391 …) · DR ~20k ช่อง (mtn_orders ลายเซ็น/รูป/snapshot …)

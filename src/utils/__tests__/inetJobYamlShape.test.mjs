@@ -13,7 +13,7 @@ const DIR = 'inet/stack/openshift/';
 const JOBS = ['db-setup-job/8-group-plant-scope.yaml', 'db-setup-job/11-blank-tsat4.yaml', 'db-setup-job/12-merge-dr.yaml',
   'db-setup-job/13-merged-services.yaml', 'dump-job/4-run-from-git.yaml',
   'db-setup-job/16-refresh-from-dump.yaml',
-  'db-setup-job/17-storage-urls.yaml', 'storage-job/4-copy-from-git.yaml'];
+  'db-setup-job/17-storage-urls.yaml', 'storage-job/4-copy-from-git.yaml', 'db-setup-job/18-storage-main.yaml'];
 
 // เนื้อสคริปต์ใน YAML = บรรทัดหลัง "- |" ที่เยื้องลึกกว่า
 function scriptBlocks(y) {
