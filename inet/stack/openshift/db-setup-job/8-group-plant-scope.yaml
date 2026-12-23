@@ -3,6 +3,7 @@
 #   ⇒ รูปแบบเดียวกับ Job 12/13 (หน้า INET ปฏิเสธ $( ) / pipe / while-read ใน YAML) · วนรายการอยู่ใน plainpg/fetch_verified.sh · ไฟล์ไม่ตรง sha = หยุดก่อนแตะฐาน
 # ขั้นแรก = ปิด anon ของตารางที่ยกมาจาก DR (20261223a · แทน Job 4 ที่เลิกใช้) ⇒ เว็บบน INET ต้อง build แบบ group (ส่ง JWT) ก่อน
 # ลำดับ: ① build esm-web แบบ group ② Job นี้ ③ เปิด env hook ใน esm-auth + GRP_MODE ใน esm-functions ④ ทุกคน login ใหม่
+# 🔴 Job จบแล้วต้อง Restart rollout ของ Deployment esm-rest ทุกครั้ง (PGRST_DB_CHANNEL_ENABLED=false ⇒ ไม่รู้ว่ามีฟังก์ชันใหม่ · ไม่รีสตาร์ท = "Could not find the function … in the schema cache")
 # SUPER_EMAIL = อีเมล super user คนแรก — กรอกในหน้า INET ตอน Create (ห้าม commit อีเมลลง git) · ว่าง = ข้าม
 # ACTION: apply (รันซ้ำได้) / rollback (🔴 ถอด env hook + GRP_* ออกก่อน)
 # 🔴 จะถอยการรวมฐาน (Job 12 undo) ต้องรัน rollback ของ Job นี้ก่อน

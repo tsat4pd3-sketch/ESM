@@ -343,6 +343,7 @@
 - `grp.access_live(profile)` = แถวที่มีผลวันนี้ · `grp.compute` อ่านจากที่นี่ (view → เห็นทั้งกิ่ง · edit/admin → เห็น+แก้ทุกโรงงานใต้โหนด) · `live_admin_sites` = แถว admin
 - edit/admin ลงได้เฉพาะชั้นบริษัท/โรงงาน (trigger `user_access_check`) · view ลงชั้นบนได้ทุกชั้น
 - RPC เดิม (`rpc_site_admin_*` · `rpc_overview_*` · `rpc_admin_overview`) ชื่อ/รูปคืนค่าเดิม แต่อ่าน-เขียน `user_access` · ใหม่: `grp_user_access` / `grp_user_access_set` / `grp_user_access_remove` (SECURITY INVOKER · ไม่ใช่ super ห้ามตั้งให้ตัวเอง · ตั้งได้เฉพาะไซต์ที่ตนเป็น admin)
+- 🔴 รัน Job 8 แล้วต้อง **Restart rollout `esm-rest`** — ไม่งั้นแผงขึ้น "Could not find the function public.grp_user_access … in the schema cache" (PostgREST ปิด LISTEN เพราะผ่าน PgBouncer · เจอจริง 24/12)
 - จอ: `/add-user` แก้ไขบัญชี → แผง **🔐 สิทธิ์เข้าถึง** (`src/pages/addUser/UserAccessPanel.jsx` · เฉพาะ `IS_GROUP`) — แถวบ้าน + แถวมอบสิทธิ์ + "รับผิดชอบ" (อ่านอย่างเดียว)
 - ย้อน: rollback sync แถว admin→`site_admins` · view→`overview_nodes` แล้วคืนฟังก์ชันจาก `grp.fn_backup` (ตาราง `user_access` เก็บไว้)
 - บริษัทที่ยังไม่มีโหนดโรงงาน (15 แห่ง) = ตามกฎ 17/12 "บริษัทกับโรงงานชั้นเดียวกัน ไม่เพิ่มชั้น" — ถือ admin/ค่าตั้งได้ แต่ยังมีบัญชี/ข้อมูลไม่ได้จนกว่าจะเพิ่มโหนดโรงงาน (ไม่สร้างโรงงาน HQ ให้)
