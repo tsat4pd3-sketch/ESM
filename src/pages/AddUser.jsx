@@ -34,7 +34,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import { IS_GROUP } from '../appPlatform';
-import { plantsOf, isMultiPlant, plantName, matchPlant, NO_PLANT, ccRowsForPlant } from '../utils/userPlant';   // 🏭 หลายโรงงาน (23/12)
+import { plantsOf, isMultiPlant, plantName, plantCell, matchPlant, NO_PLANT, ccRowsForPlant } from '../utils/userPlant';   // 🏭 หลายโรงงาน (23/12)
 import { fetchAllPages } from '../utils/fetchByIds';   // 🏭 เลือกไซต์ตอนสร้างบัญชี (เฉพาะระบบกรุ๊ปบน INET · ขั้น E6)
 import { isMtnTeamRole, RoleOptGroups, emptyForm, DEPT_ADMIN_ELIGIBLE, posOpts, nzThai } from './addUser/shared';
 import { renderIssueSummary } from './addUser/IssueSummary';
@@ -837,6 +837,7 @@ export default function AddUser() {
         case 'name':       return norm(u.full_name || u.email);
         case 'position':   return norm(u.position);
         case 'role':       return norm(u.role);
+        case 'plant':      return norm(plantName(u.plant_node_id, orgAllNodes));
         case 'section':    return norm(u.sections?.length ? u.sections.join(',') : u.section);
         case 'line':       return norm(lines.find(l => l.id === u.line_id)?.name);
         case 'team':       return norm(u.team);
@@ -959,7 +960,7 @@ export default function AddUser() {
       {/* User Table */}
       <div id="user-table-anchor" style={{ scrollMarginTop: 12 }} />
       {tableIssue && renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue })}
-      {renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, plantOf: multiPlant ? (u => plantName(u.plant_node_id, orgAllNodes)) : null })}
+      {renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, plantOf: multiPlant ? (u => plantCell(u.plant_node_id, orgAllNodes)) : null })}
 
       {/* 📚 ตารางอ้างอิงชุดสิทธิ์ — หมวดที่เข้าได้ดึงจากตารางสิทธิ์จริง (role_permissions) ไม่ hardcode
           🔴 **พับเป็นค่าเริ่มต้น** (21/10 · user "มันรก ถ้าคนอยากดูค่อยกด show") — เป็นเอกสารอ้างอิง

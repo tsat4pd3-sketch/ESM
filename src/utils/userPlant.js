@@ -6,7 +6,7 @@
  *    = จอเหมือนเดิมทุกอย่าง · super user / ผู้ดูหลายโรงงาน = มีช่องกรอง + ป้ายโรงงาน
  * ⚠️ ฟังก์ชันล้วน ไม่ยิง DB (เทส `__tests__/userPlant.test.mjs`)
  */
-import { isUnderUpper } from './orgUpper.js';
+import { isUnderUpper, upperPath } from './orgUpper.js';
 import { orgNodeCompare } from './listOrder.js';
 
 const s = (v) => String(v ?? '').trim();
@@ -24,6 +24,19 @@ export function plantName(id, nodes) {
   if (!id) return null;
   const n = (nodes || []).find((x) => s(x.id) === s(id));
   return n ? (n.name || n.code || null) : null;
+}
+
+/** คอลัมน์ "โรงงาน" ของตาราง — `{ name, upper }` · `upper` = SPG / บริษัทเหนือโรงงาน (บน→ล่าง · ไม่รวมกลุ่มบริษัทชั้นบนสุด)
+ *  ไม่รู้โรงงาน = null (จอเขียนว่า "ไม่รู้โรงงาน" ห้ามเว้นว่าง) */
+export function plantCell(id, nodes) {
+  const name = plantName(id, nodes);
+  if (!name) return null;
+  const upper = upperPath(id, nodes)
+    .filter((n) => s(n.id) !== s(id) && n.kind !== 'company_group')
+    .map((n) => n.name || n.code)
+    .filter(Boolean)
+    .join(' · ');
+  return { name, upper };
 }
 
 /** บัญชีนี้ผ่านตัวกรองโรงงานไหม · ไม่เลือก = ผ่าน · `'__none__'` = บัญชีที่ไม่รู้โรงงาน */

@@ -22,7 +22,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## กำลังทำอยู่
 
-- หลัก · เริ่ม 2026-12-23 14:10 · 🏭 **/add-user คอลัมน์ "โรงงาน" (+SPG/บริษัทบรรทัดรอง) หน้า SECTION · เฉพาะเห็นหลายโรงงาน** (คำสั่ง user) · แตะ: `src/utils/userPlant.js` `src/pages/addUser/UserTable.jsx` `src/pages/AddUser.jsx` (เฉพาะ plantOf/sort) · docs/modules/group-platform.md
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 

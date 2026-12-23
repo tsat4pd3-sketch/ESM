@@ -37,3 +37,18 @@ test('แถว CC เฉพาะใต้โรงงาน — QA ของ P
   assert.deepEqual(ccRowsForPlant(rows, 'p1', N).map((r) => r.cc), ['1']);
   assert.deepEqual(ccRowsForPlant(rows, '', N).map((r) => r.cc), ['1', '2']);
 });
+
+test('คอลัมน์โรงงาน — ชื่อโรงงาน + SPG/บริษัทเหนือขึ้นไป (ไม่รวมกลุ่มบริษัท) · ไม่รู้ = null', async () => {
+  const { plantCell } = await import('../userPlant.js');
+  const M = [
+    { id: 'g', kind: 'company_group', parent_id: null, name: 'TSG' },
+    { id: 'spg', kind: 'spg', parent_id: 'g', name: 'AMF' },
+    { id: 'co', kind: 'company', parent_id: 'spg', name: 'TSAT' },
+    { id: 'p4', kind: 'plant', parent_id: 'co', name: 'TSAT-P4' },
+    { id: 'p9', kind: 'plant', parent_id: 'spg', name: 'P9' },
+  ];
+  assert.deepEqual(plantCell('p4', M), { name: 'TSAT-P4', upper: 'AMF · TSAT' });
+  assert.deepEqual(plantCell('p9', M), { name: 'P9', upper: 'AMF' });
+  assert.equal(plantCell('zz', M), null);
+  assert.equal(plantCell(null, M), null);
+});
