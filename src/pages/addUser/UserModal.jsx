@@ -22,6 +22,7 @@ import LineSelect from '../../components/LineSelect';
 import SearchInput from '../../components/SearchInput';
 import SearchSelect from '../../components/SearchSelect';
 import InfoMore from '../../components/InfoMore';
+import UserAccessPanel from './UserAccessPanel';   // 🔐 4 แกน: Authorization + Responsible (ระบบกรุ๊ป · 24/12)
 import { labelSt, isMtnTeamRole, DEPT_ADMIN_ELIGIBLE, posOpts, TEAM_DESC, nzThai, REF_LABEL, RoleOptGroups } from './shared';
 
 export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite, grpMoveTo = '', setGrpMoveTo = () => {}, editPlantName = null, editPlantId = null }) {
@@ -844,6 +845,9 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                   แอดมินที่กรอกจะเชื่อว่าคนนั้นได้เมล ทั้งที่ไม่มีอะไรถูกส่ง (ตอนถอด: กรอกไว้ 0 จาก 64 คน)
                   คอลัมน์ `profiles.notify_email` **ยังอยู่** (ไม่ drop — ไม่มีข้อมูล ไม่รีบ และเผื่อวันหน้าทำระบบเมลจริง)
                   ถ้าจะเปิดใช้ ต้องมีตัวส่งเมลจริงก่อน แล้วค่อยเอาช่องนี้กลับมา */}
+
+              {/* 🔐 4 แกนของผู้ใช้ (24/12 · user "ต้องแยกไห้ชัด role / position / authorization / responsible") — ระบบกรุ๊ปเท่านั้น */}
+              {IS_GROUP && modalMode === 'edit' && editingId && <UserAccessPanel profileId={editingId} />}
 
               {error && (
                 <div style={{ gridColumn: '1 / -1', padding: '8px 12px', background: 'var(--red-dim)', border: '1px solid var(--red-dim)', borderRadius: 'var(--r-md)', color: 'var(--red)', fontSize: 13 }}>

@@ -679,6 +679,99 @@ await db.exec(`insert into public.org_nodes values
     'E6: คืนสภาพบัตร B/D ก่อนขั้นถัดไป');
 }
 
+// ── 4 แกน (20261224a): Authorization รวมที่ grp.user_access (view ⊂ edit ⊂ admin) แทน site_admins + overview_nodes ──
+// สถานะต่อจาก E6: B = super (P5) · A + N = admin ไซต์ P4 · D admin TSAT (หมดอายุ) · E6 ถูกย้อนแล้ว
+{
+  const TSG = 'a0000000-0000-4000-8000-000000000001';
+  const AMF = 'a0000000-0000-4000-8000-000000002000';
+  const P9 = 'c0000000-0000-4000-8000-000000009140';
+  const card = async (k) => (await q(`select grp.access_token_hook('{"user_id":"${ids[k]}","claims":{"sub":"${ids[k]}","role":"authenticated"}}'::jsonb) e`))[0].e.claims.grp;
+  const asG = async (k, fn) => {
+    const claims = { sub: ids[k], role: 'authenticated', grp: await card(k) };
+    await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify(claims)}', false);`);
+    try { return await fn(); } finally { await db.exec(`reset role; select set_config('request.jwt.claims', '', false);`); }
+  };
+  const one = async (k, sql) => asG(k, async () => (await q(sql))[0]);
+  const same = (a, b) => JSON.stringify([a.see, a.write, a.home, a.adm, a.su]) === JSON.stringify([b.see, b.write, b.home, b.adm, b.su]);
+  await db.exec(load('20261220a_grp_overview_main.sql', 'thai_summit_esm'));
+  await asG('B', () => q(`select public.grp_overview_set('${ids.D}', '${TSG}', true, 'EVP')`));
+  const before = { A: await card('A'), B: await card('B'), D: await card('D'), N: await card('N') };
+  const sa0 = Number((await q(`select count(*) n from grp.site_admins`))[0].n);
+  for (let i = 0; i < 2; i++) await db.exec(load('20261224a_grp_user_access_main.sql', 'thai_summit_esm'));
+  ok((await q(`select to_regclass('grp.user_access') t`))[0].t !== null, '4แกน: ติดตั้ง (รัน 2 รอบ) ไม่พัง');
+  ok(Number((await q(`select count(*) n from grp.user_access where level = 'admin'`))[0].n) === sa0 && sa0 >= 2,
+    `4แกน: ย้ายผู้ดูแลไซต์เข้าตารางเดียวครบ (${sa0} แถว)`);
+  ok(Number((await q(`select count(*) n from grp.user_access where level = 'view' and profile_id = '${ids.D}' and node_id = '${TSG}'`))[0].n) === 1,
+    '4แกน: ย้ายผูกดูภาพรวมเข้าตารางเดียว (level view)');
+  for (const k of ['A', 'B', 'D', 'N']) ok(same(await card(k), before[k]), `4แกน: บัตร ${k} เหมือนก่อนย้ายเป๊ะ`);
+
+  // ระดับ edit (ใหม่) · ใครตั้งได้
+  ok((await asG('B', () => err(`select public.grp_user_access_set('${ids.A}', '${P9}', 'edit')`))) === null, '4แกน: super ให้ A แก้ P9 ได้');
+  let cA = await card('A');
+  ok(cA.see.includes(P9) && cA.write.includes(P9) && cA.home === P4 && cA.adm.join() === before.A.adm.join(), '4แกน: edit = เห็น+แก้ P9 · บ้าน/ผู้ดูแลเดิม ' + JSON.stringify(cA));
+  ok((await asG('A', () => q(`update public.four_m_logs set note = note where plant_node_id = '${P9}' returning id`).then(() => null, (e) => e.message))) === null,
+    '4แกน: A แก้ข้อมูลงาน P9 ได้ (ไม่ error)');
+  ok((await asG('A', () => err(`select public.grp_user_access_set('${ids.N}', '${P5}', 'edit')`)))?.includes('ไม่ได้เป็นผู้ดูแลไซต์นี้'), '4แกน: admin P4 ให้สิทธิ์ที่ P5 ไม่ได้');
+  ok((await asG('A', () => err(`select public.grp_user_access_set('${ids.B}', '${P4}', 'edit')`))) === null, '4แกน: admin P4 ให้คนนอกไซต์ "แก้" P4 ได้');
+  ok((await asG('A', () => err(`select public.grp_user_access_set('${ids.B}', '${P4}', 'admin')`)))?.includes('เฉพาะคนในไซต์'), '4แกน: admin P4 ให้คนนอกไซต์เป็นผู้ดูแลไม่ได้');
+  ok((await asG('A', () => err(`select public.grp_user_access_set('${ids.A}', '${P4}', 'view')`)))?.includes('ตัวเอง'), '4แกน: ตั้งสิทธิ์ให้ตัวเองไม่ได้');
+  ok((await asG('B', () => err(`select public.grp_user_access_set('${ids.N}', '${AMF}', 'edit')`)))?.includes('บริษัทหรือโรงงาน'), '4แกน: edit ที่ SPG ไม่ได้');
+  ok((await asG('B', () => err(`select public.grp_user_access_set('${ids.N}', 'b0000000-0000-4000-8000-000000000041', 'view')`)))?.includes('ชั้นบน'), '4แกน: ผูกที่ส่วนงานไม่ได้');
+  ok((await asG('B', () => err(`select public.grp_user_access_set('${ids.N}', '${AMF}', 'view')`))) === null && (await card('N')).see.includes(P5),
+    '4แกน: view ที่ SPG = เห็นทุกโรงงานใต้ (ไม่ได้แก้)');
+  ok(!(await card('N')).write.includes(P5), '4แกน: view ไม่ได้ write');
+  ok((await asG('B', () => err(`select public.grp_user_access_set('${ids.N}', '${P9}', 'boss')`)))?.includes('view / edit / admin'), '4แกน: ระดับนอกชุด = ปฏิเสธ');
+
+  // RPC เดิมของ /group-admin ใช้ตารางใหม่
+  ok((await asG('B', () => err(`select public.grp_site_admin_add('${P9}', '${ids.D}')`))) === null, '4แกน: grp_site_admin_add เดิมยังใช้ได้');
+  const cD = await card('D');
+  ok(cD.adm.includes(P9) && cD.write.includes(P9), '4แกน: ผู้ดูแล (admin) ⊃ แก้ — D แก้ข้อมูล P9 ได้');
+  const ov = (await one('B', `select public.grp_admin_overview() o`)).o;
+  const p9 = ov.sites.find((s) => s.id === P9);
+  ok(p9?.admins.some((a) => a.profile_id === ids.D), '4แกน: overview เห็นผู้ดูแล P9 จากตารางใหม่');
+  ok((await one('B', `select public.grp_overview_list() o`)).o.bindings.some((b) => b.profile_id === ids.D && b.node_id === TSG), '4แกน: รายการผูกภาพรวมอ่านจากตารางใหม่');
+
+  // แผงจอ /add-user
+  const uA = (await one('A', `select public.grp_user_access('${ids.A}') u`)).u;
+  ok(uA.can_edit === false && uA.home?.id === P4 && uA.rows.some((r) => r.node_id === P9 && r.level === 'edit') && Array.isArray(uA.responsible),
+    '4แกน: อ่านของตัวเองได้ (แก้ไม่ได้) · มีบ้าน + แถว + Responsible');
+  ok((await asG('N', () => err(`select public.grp_user_access('${ids.B}')`)))?.includes('ไม่ได้เป็นผู้ดูแลไซต์'), '4แกน: admin P4 อ่านของคน P5 ไม่ได้');
+  const uN = (await one('A', `select public.grp_user_access('${ids.N}') u`)).u;
+  ok(uN.can_edit === true && uN.options.every((o) => o.id === P4), '4แกน: admin P4 แก้คนใน P4 ได้ · ตัวเลือก = ไซต์ที่ตัวเองดูแล');
+
+  // ถอด · หมดอายุ · ด่าน
+  const rowP9 = (await q(`select id from grp.user_access where profile_id = '${ids.A}' and node_id = '${P9}'`))[0].id;
+  ok((await asG('N', () => err(`select public.grp_user_access_remove('${rowP9}')`)))?.includes('ไม่ได้เป็นผู้ดูแล'), '4แกน: admin P4 ถอดสิทธิ์ที่ P9 ไม่ได้');
+  await db.exec(`update grp.user_access set starts_on = '2019-01-01', ends_on = '2020-01-01' where id = '${rowP9}'`);
+  ok(!(await card('A')).write.includes(P9), '4แกน: หมดอายุ = ไม่อยู่ในบัตร');
+  ok((await asG('B', () => err(`select public.grp_user_access_remove('${rowP9}')`))) === null && !(await card('A')).see.includes(P9), '4แกน: super ถอดได้');
+  ok((await asG('A', () => err(`select * from grp.user_access`))) !== null, '4แกน: client อ่านตารางตรงไม่ได้');
+  ok((await q(`select has_function_privilege('anon', 'public.grp_user_access_set(uuid,uuid,text,date,date,text)', 'execute') x`))[0].x === false, '4แกน: anon เรียกไม่ได้');
+  ok((await q(`select count(*) n from grp.admin_log where action in ('access_set', 'access_remove')`))[0].n >= 4, '4แกน: ทุกการตั้ง/ถอดลงประวัติ');
+  ok(await db.exec(load('20261224a_grp_user_access_main.sql', 'thai_summit_2')).then(() => false, () => true), '4แกน: รันกับฐานอื่น = ถูกปฏิเสธ');
+
+  // ย้อน
+  const rb = await db.exec(load('20261224_grp_user_access.rollback_main.sql', 'thai_summit_esm'));
+  ok(Number(Object.values(rb.at(-1).rows[0])[3]) === 0, '4แกน rollback: ถอดฟังก์ชันใหม่หมด ' + JSON.stringify(rb.at(-1).rows));
+  ok(Number((await q(`select count(*) n from grp.site_admins where site_node_id = '${P9}' and profile_id = '${ids.D}'`))[0].n) === 1
+    && (await card('D')).adm.includes(P9), '4แกน rollback: ผู้ดูแลที่ตั้งหลังย้ายถูกคัดกลับตารางเดิม · บัตรใช้ของเดิม');
+  ok(!(await card('D')).write.includes(P9), '4แกน rollback: กติกาเดิม (ผู้ดูแลไม่ได้ write อัตโนมัติ)');
+  ok((await card('N')).see.includes(P5) && !(await card('N')).write.includes(P5), '4แกน rollback: แถว view ที่ตั้งหลังย้าย คัดกลับ overview_nodes = ยังดูได้ (ไม่ได้แก้)');
+  await db.exec(load('20261224_grp_user_access.rollback_main.sql', 'thai_summit_esm'));
+  ok(true, '4แกน rollback: รันย้อนซ้ำได้');
+  await db.exec(load('20261224a_grp_user_access_main.sql', 'thai_summit_esm'));
+  ok((await card('D')).write.includes(P9), '4แกน: รันซ้ำหลังย้อน = ตารางใหม่ใช้ต่อ');
+
+  // คืนสภาพให้ขั้นถัดไป
+  await asG('B', () => q(`select public.grp_site_admin_remove(id) from grp.user_access where node_id = '${P9}' and profile_id = '${ids.D}'`).catch(() => null));
+  await db.exec(`delete from grp.user_access where (profile_id = '${ids.D}' and node_id = '${P9}') or (profile_id = '${ids.N}' and node_id = '${AMF}') or (profile_id = '${ids.B}' and node_id = '${P4}')`);
+  await asG('B', () => q(`select public.grp_overview_set('${ids.D}', '${TSG}', false)`));
+  await db.exec(load('20261224_grp_user_access.rollback_main.sql', 'thai_summit_esm'));
+  await db.exec(load('20261220_grp_overview.rollback_main.sql', 'thai_summit_esm'));
+  await db.exec(`delete from grp.user_access; delete from grp.overview_nodes`);   // ตารางคงไว้หลังย้อน — ล้างให้ขั้นถัดไปเห็นสภาพก่อนติดตั้ง
+  ok(same(await card('A'), before.A) && (await card('B')).see.join() === P5 && (await card('B')).su === true, '4แกน: คืนสภาพบัตร A/B ก่อนขั้นถัดไป (สภาพหลังย้อน E6)');
+}
+
 // ── ขั้น E7 (20261221a): ลงผังชั้นบนทุกบริษัทในเครือ (SPG → บริษัท/โรงงาน ชั้นเดียว · แก้ 17/12) จากทะเบียน Com Code + ไฟล์บัญชีในรีโป ──
 {
   const TSG = 'a0000000-0000-4000-8000-000000000001';

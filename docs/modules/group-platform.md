@@ -328,3 +328,22 @@
   ④ ช่องติ๊ก Cost Center โชว์เฉพาะหน่วยใต้โรงงานของบัญชีที่แก้ (ไม่รู้โรงงาน = ทุกแถวเหมือนเดิม)
 - ทั้งระบบเดิมและกรุ๊ป: รายชื่อบัญชีดึงครบทุกหน้า (`fetchAllPages` · เดิมตัดที่ 1,000 เงียบ) + อ่านไม่ครบ = แถบเตือน
 - ⏳ ยังไม่ทำ: ช่อง "ส่วนงาน" ในแถบกรองยังเป็นรายชื่อรวม (ชื่อซ้ำข้ามโรงงานได้) — ผลกรองถูกเพราะ AND กับโรงงาน · ย้ายพนักงานที่ผูกอยู่ (`employees`) ข้ามโรงงานยังต้องทำที่ทะเบียนพนักงาน · ทดสอบจริงหลัง Job 8 (ต้องมี super user ถึงเห็นหลายโรงงาน)
+
+### 🔐 4 แกนของผู้ใช้ — Role · Position · Authorization · Responsible (2026-12-24 · คำสั่ง user "ต้องแยกให้ชัดเจน ตอนนี้ปนมั่ว")
+**ระยะ 1 ✅ ไฟล์+เทส (INET เท่านั้น) · รอรันผ่าน Job 8** — `20261224a_grp_user_access_main.sql` · ย้อน `20261224_grp_user_access.rollback_main.sql`
+
+| แกน | ตอบคำถาม | เก็บที่ | ห้าม |
+|---|---|---|---|
+| **Role** | กดปุ่มอะไรได้ | `profiles.role` + `role_permissions` | ห้ามใช้ตัดสินขอบเขต ("admin" = ปุ่มครบ **เฉพาะที่ได้รับอนุญาต**) |
+| **Position** | เป็นใครในผัง HR | `employees` / ตำแหน่ง / เกรด | ไม่แจกสิทธิ์อะไรเลย |
+| **Authorization** | ทำที่ไหน ระดับไหน | **`grp.user_access`** (view ⊂ edit ⊂ admin · มีวันเริ่ม-หมด) | 🔴 ห้ามเขียน `grp.site_admins`/`grp.overview_nodes` ตรงใน migration ใหม่ (ด่าน `grp-authorization-single-source`) |
+| **Responsible** | เป็นหัวหน้า/รักษาการหน่วยไหน | `org_assignments` | ได้ "แก้" หน่วยนั้นอัตโนมัติผ่าน `grp.compute` (ไม่ต้องลง Authorization ซ้ำ) |
+
+- โรงงานบ้าน (`profiles.plant_node_id`) = Authorization "แก้ ถาวร" โดยปริยาย
+- `grp.access_live(profile)` = แถวที่มีผลวันนี้ · `grp.compute` อ่านจากที่นี่ (view → เห็นทั้งกิ่ง · edit/admin → เห็น+แก้ทุกโรงงานใต้โหนด) · `live_admin_sites` = แถว admin
+- edit/admin ลงได้เฉพาะชั้นบริษัท/โรงงาน (trigger `user_access_check`) · view ลงชั้นบนได้ทุกชั้น
+- RPC เดิม (`rpc_site_admin_*` · `rpc_overview_*` · `rpc_admin_overview`) ชื่อ/รูปคืนค่าเดิม แต่อ่าน-เขียน `user_access` · ใหม่: `grp_user_access` / `grp_user_access_set` / `grp_user_access_remove` (SECURITY INVOKER · ไม่ใช่ super ห้ามตั้งให้ตัวเอง · ตั้งได้เฉพาะไซต์ที่ตนเป็น admin)
+- จอ: `/add-user` แก้ไขบัญชี → แผง **🔐 สิทธิ์เข้าถึง** (`src/pages/addUser/UserAccessPanel.jsx` · เฉพาะ `IS_GROUP`) — แถวบ้าน + แถวมอบสิทธิ์ + "รับผิดชอบ" (อ่านอย่างเดียว)
+- ย้อน: rollback sync แถว admin→`site_admins` · view→`overview_nodes` แล้วคืนฟังก์ชันจาก `grp.fn_backup` (ตาราง `user_access` เก็บไว้)
+- บริษัทที่ยังไม่มีโหนดโรงงาน (15 แห่ง) = ตามกฎ 17/12 "บริษัทกับโรงงานชั้นเดียวกัน ไม่เพิ่มชั้น" — ถือ admin/ค่าตั้งได้ แต่ยังมีบัญชี/ข้อมูลไม่ได้จนกว่าจะเพิ่มโหนดโรงงาน (ไม่สร้างโรงงาน HQ ให้)
+- ⏳ ระยะ 2: ย้าย `sections`/`all_units`/`resp_cost_centers`/`is_dept_admin` เข้า Authorization ระดับหน่วย · ระยะ 3: Position อ่านจากทะเบียนพนักงานที่เดียว เลิก `profiles.position`

@@ -39,6 +39,7 @@ case "${ACTION:-}" in
     run 20261220a_grp_overview_main.sql
     run 20261221a_grp_org_upper_seed_main.sql
     run 20261222a_grp_cost_centers_seed_main.sql
+    run 20261224a_grp_user_access_main.sql       # 4 แกน: Authorization รวมที่ grp.user_access
     if [ -n "${SUPER_EMAIL:-}" ]; then
       echo "──── super user คนแรก"
       echo "select grp.super_seed(:'email', 'Job 8 วันเปิดนำร่อง') as profile_id; select count(*) as super_users_total from grp.super_users;" \
@@ -46,6 +47,7 @@ case "${ACTION:-}" in
     fi ;;
   rollback)
     # 🔴 ถอด env hook ออกจาก esm-auth + GRP_* ออกจาก esm-functions "ก่อน" · 10f ไม่มีไฟล์ย้อนโดยตั้งใจ (token Telegram ไม่คืน)
+    run 20261224_grp_user_access.rollback_main.sql
     run 20261222_grp_cost_centers_seed.rollback_main.sql
     run 20261221_grp_org_upper_seed.rollback_main.sql
     run 20261220_grp_overview.rollback_main.sql

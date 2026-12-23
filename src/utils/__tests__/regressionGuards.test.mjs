@@ -15039,3 +15039,22 @@ test('🛡️ plant-col-only-group — ขอ plant_node_id ใน select ต้
   assert.deepEqual(bad, [], '\n\n❌ ขอคอลัมน์ plant_node_id โดยไม่ผ่าน IS_GROUP (ระบบเดิมไม่มีคอลัมน์นี้ = คิวรีล้มทั้งก้อน):\n   '
     + bad.join('\n   ') + "\n   แก้: COLS + (IS_GROUP ? ', plant_node_id' : '')\n");
 });
+
+/* ═══ 🔐 grp-authorization-single-source — Authorization ของระบบกรุ๊ปอยู่ grp.user_access ที่เดียว (24/12) ═══
+   user 23/12 "ต้องแยกไห้ชัด role / position / authorization / responsible · ตอนนี้ปนมั่ว"
+   ⇒ ผู้ดูแลไซต์ (site_admins) + ผูกดูภาพรวม (overview_nodes) ถูกรวมเข้า grp.user_access (view ⊂ edit ⊂ admin)
+   ไฟล์ migration กรุ๊ปที่ใหม่กว่า 20261224a ห้ามกลับไปเขียน 2 ตารางเดิม (= Authorization 2 แหล่ง เถียงกันว่าเชื่ออันไหน)
+   ยกเว้นไฟล์ rollback (คัดข้อมูลกลับตอนย้อน) */
+test('🛡️ grp-authorization-single-source — migration กรุ๊ปใหม่ห้ามเขียน grp.site_admins / grp.overview_nodes', () => {
+  const dir = join(ROOT, 'inet', 'migrations', 'group');
+  const bad = [];
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.sql') || f.includes('rollback')) continue;
+    const stamp = f.slice(0, 9);   // 20261224a
+    if (stamp <= '20261224a') continue;
+    const sql = readFileSync(join(dir, f), 'utf8');
+    if (/(insert\s+into|update|delete\s+from)\s+grp\.(site_admins|overview_nodes)\b/i.test(sql)) bad.push(f);
+  }
+  assert.deepEqual(bad, [], '\n\n❌ เขียนตาราง Authorization เดิม (เลิกใช้ 24/12):\n   ' + bad.join('\n   ')
+    + '\n   แก้: เขียน grp.user_access (level view/edit/admin) แทน · 📄 docs/modules/group-platform.md §4 แกน\n');
+});
