@@ -22,6 +22,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## กำลังทำอยู่
 
+- หลัก · เริ่ม 2026-12-24 · 🔐 **INET: แยก 4 แกนผู้ใช้ Role/Position/Authorization/Responsible** (คำสั่ง user) · Authorization รวมที่ `grp.user_access` · แตะ: `inet/migrations/group/20261224*` `inet/migrations/group/tests/test-grp.mjs` `inet/stack/plainpg/13_group_run.sh` `inet/stack/openshift/db-setup-job/8-*` `src/pages/addUser/{UserAccessPanel,UserModal}.jsx` `docs/modules/group-platform.md`
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 
