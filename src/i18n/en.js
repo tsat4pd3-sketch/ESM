@@ -22235,6 +22235,9 @@ const EN = {
   'นับเฉพาะเวลาทำงาน 08:00–17:30': 'working hours 08:00–17:30 only',
   'แจ้งหัวหน้าแล้ว': 'Manager notified',
   'ไม่พบหัวหน้าในผังองค์กร — ไม่ได้แจ้งใคร (ตั้งหัวหน้าที่ /org-setup)': 'No manager found in the org chart — nobody was notified (set heads at /org-setup)',
+  "SLA (ชั่วโมงทำงาน)": "SLA (working hours)",
+  "ว่าง = ไม่มีกำหนด · นับ 08:00–17:30 ข้ามวันหยุด · เตือนที่ 75% · เกินกำหนดแจ้งหัวหน้า": "Blank = no due time · counts 08:00–17:30, skips holidays · warns at 75% · overdue notifies the manager",
+  "เช่น 8": "e.g. 8",
 };
 
 export default EN;
