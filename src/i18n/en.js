@@ -22269,6 +22269,7 @@ const EN = {
   'ไม่เปลี่ยน': 'No change',
   'ผิด · ข้าม': 'Error · skipped',
   'ดาวน์โหลดไฟล์ต้นแบบ': 'Download template',
+  'สร้างให้โรงงานอื่น: รายชื่อพนักงานและ Cost Center ด้านล่างกรองเป็นของโรงงานที่เลือกแล้ว · ช่องไลน์ไม่บันทึก (ตามทะเบียนพนักงาน)': 'Creating for another plant: the employee list and Cost Centers below are filtered to the selected plant · the line field is not saved (follows the employee registry)',
 };
 
 export default EN;

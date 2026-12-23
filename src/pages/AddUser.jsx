@@ -125,10 +125,11 @@ export default function AddUser() {
         setOrgNodes({ sections: nodes.filter(n => n.kind === 'section'), depts: nodes.filter(n => n.kind === 'department') });
         setOrgAllNodes(nodes);
       });
-    supabase.from('employees')
-      .select('id, employee_id_code, name, team, line_id, section, department, position, staff_kind, org_node_id')
-      .eq('is_active', true).order('name')
-      .then(({ data }) => setEmps(data || []));
+    /* 🏭 24/12 ดึงครบทุกหน้า (super user เห็นหลายโรงงาน = เกิน 1,000 ได้ · เดิมตัดเงียบ) · INET ขอ plant_node_id ไว้กรองตามโรงงานเป้าหมาย */
+    fetchAllPages(() => supabase.from('employees')
+      .select('id, employee_id_code, name, team, line_id, section, department, position, staff_kind, org_node_id' + (IS_GROUP ? ', plant_node_id' : ''))
+      .eq('is_active', true).order('name'))
+      .then(({ rows }) => setEmps(rows || []));
     fetchUsers();
   }, []);
 
@@ -353,7 +354,7 @@ export default function AddUser() {
   /* 🏭 ช่องติ๊ก Cost Center (④) — เห็นหลายโรงงาน = โชว์เฉพาะหน่วยใต้โรงงานของบัญชีที่กำลังแก้ (QA ของ P1/P2 ไม่ปน)
      ไม่รู้โรงงาน = ทุกแถวเหมือนเดิม (ไม่ซ่อนเงียบ) */
   const ccTargetPlant = !multiPlant ? null
-    : (modalMode === 'edit' ? (users.find(u => u.id === editingId)?.plant_node_id || null) : (grpSites?.mine || null));
+    : (modalMode === 'edit' ? (users.find(u => u.id === editingId)?.plant_node_id || null) : (grpSite || grpSites?.mine || null));   // 24/12 สร้างให้โรงงานอื่น = CC ของโรงงานที่เลือก
   const ccRows = useMemo(() => ccRowsForPlant(ccRowsAll, ccTargetPlant, orgAllNodes || []), [ccRowsAll, ccTargetPlant, orgAllNodes]);
   const plantUsers = useMemo(() => (multiPlant && filterPlant ? users.filter(u => matchPlant(u, filterPlant)) : users),
     [users, multiPlant, filterPlant]);
@@ -376,13 +377,21 @@ export default function AddUser() {
   }, [plantUsers, emps, empById]);
   /* ผลค้นพนักงาน — ถ้าคำค้นไม่ตรงใคร **ห้ามคืนลิสต์ว่าง** (ลิสต์ว่าง = คนอ่านสรุปว่า "ไม่มีคนนี้"
      แล้วไปสร้างซ้ำ — เกิดจริง 23/09) · คืนทุกคนแทน แล้วขึ้นป้ายบอกว่าไม่พบคำค้น */
+  /* 🏭 24/12 (user: "ชื่อพนักงานควรกรองมาด้วยหลังเลือกบริษัท") — ระบบกรุ๊ป: ตัวเลือกพนักงาน = เฉพาะโรงงานเป้าหมาย
+     (แก้ไข = โรงงานของบัญชีนั้น · สร้างให้โรงงานอื่น = ที่เลือก · สร้างปกติ = โรงงานตัวเอง) · ไม่รู้โรงงานเป้าหมาย = ไม่กรอง (เดิม) */
+  const empTargetPlant = !IS_GROUP ? null
+    : modalMode === 'edit' ? (users.find(u => u.id === editingId)?.plant_node_id || null)
+    : (grpSite || grpSites?.mine || null);
+  const empsInPlant = useMemo(() => (empTargetPlant
+    ? emps.filter(e => String(e.plant_node_id) === String(empTargetPlant) || String(e.id) === String(form.employeeId))
+    : emps), [emps, empTargetPlant, form.employeeId]);
   const empMatches = useMemo(() => {
     const q = nzThai(empSearch);
-    if (!q) return emps;
-    const hit = emps.filter(e => nzThai(e.name).includes(q) || nzThai(e.employee_id_code).includes(q));
-    return hit.length ? hit : emps;
-  }, [emps, empSearch]);
-  const empSearchMissed = !!nzThai(empSearch) && !emps.some(e =>
+    if (!q) return empsInPlant;
+    const hit = empsInPlant.filter(e => nzThai(e.name).includes(q) || nzThai(e.employee_id_code).includes(q));
+    return hit.length ? hit : empsInPlant;
+  }, [empsInPlant, empSearch]);
+  const empSearchMissed = !!nzThai(empSearch) && !empsInPlant.some(e =>
     nzThai(e.name).includes(nzThai(empSearch)) || nzThai(e.employee_id_code).includes(nzThai(empSearch)));
   const lineName = (id) => lines.find(l => String(l.id) === String(id))?.name || '';
   /* 🪪 ค่าดิบในแถบ "ไม่ตรงกัน" ต้องอ่านออก — uuid ของผัง/คีย์ตำแหน่ง คนอ่านไม่รู้เรื่อง
@@ -664,7 +673,8 @@ export default function AddUser() {
             team:         form.team || null,
             line_id:      form.lineId ? Number(form.lineId) : null,
             notify_email: form.notifyEmail || null,
-            ...(otherSite ? { section: null, sections: [], team: null, line_id: null, org_node_id: grpSite } : {}),
+            /* 🏭 24/12 สร้างให้โรงงานอื่น: CC/พนักงานในฟอร์มกรองเป็นของโรงงานที่เลือกแล้ว ⇒ บันทึกได้ · เว้นไลน์ (ตัวเลือกไลน์ยังรวมทุกโรงงาน — ตามทะเบียนพนักงานแทน) */
+            ...(otherSite ? { line_id: null, org_node_id: grpSite } : {}),
           }),
         }
       );
@@ -672,7 +682,7 @@ export default function AddUser() {
       if (!res.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด');
       // create-user v14 เขียนโปรไฟล์ครบทุก field ในจังหวะเดียวแล้ว (ไม่มีจังหวะสองให้พลาด)
       // mtn_teams เขียนตามหลัง best-effort (edge ยังไม่รู้จัก field นี้)
-      const subErrs = otherSite ? [] : [
+      const subErrs = [
         await saveMtnTeams(data.user?.id),
         await saveDeptAdmin(data.user?.id),
         await saveEmpLink(data.user?.id),

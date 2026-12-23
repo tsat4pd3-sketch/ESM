@@ -75,10 +75,14 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                       <SearchSelect value={grpSite}
                         options={grpSites.list.map(x => ({ id: x.id, label: `${x.name}${x.code ? ` (${x.code})` : ''}`, keywords: x.code || '' }))}
                         placeholder={tr('โรงงานของฉัน (ค่าเดิม) · พิมพ์ค้นโรงงานอื่น…')}
-                        onChange={({ id }) => setGrpSite(id || '')} />
+                        onChange={({ id }) => {
+                          /* เปลี่ยนบริษัท = ล้างพนักงาน/CC/ส่วนงาน/ไลน์ของบริษัทเดิม (ไม่ให้ค่าข้ามบริษัทค้างไปบันทึก) */
+                          if ((id || '') !== grpSite) setForm(f => ({ ...f, employeeId: '', fullName: '', respCcs: [], sections: [], homeSection: '', lineId: '', team: '' }));
+                          setGrpSite(id || '');
+                        }} />
                       {grpSite && (
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-                          {tr('สร้างให้โรงงานอื่น: ใส่อีเมล รหัสผ่าน ชื่อ และชุดสิทธิ์ (เช่น admin คนแรกของโรงงาน) · ส่วนงาน/ไลน์/ทีมด้านล่างเป็นของโรงงานคุณ ระบบจะไม่บันทึก — ให้ admin ของโรงงานนั้นตั้งต่อ')}
+                          {tr('สร้างให้โรงงานอื่น: รายชื่อพนักงานและ Cost Center ด้านล่างกรองเป็นของโรงงานที่เลือกแล้ว · ช่องไลน์ไม่บันทึก (ตามทะเบียนพนักงาน)')}
                         </div>
                       )}
                     </div>
