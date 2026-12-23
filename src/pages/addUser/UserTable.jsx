@@ -31,7 +31,10 @@ export function renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue }) 
         );
       }
 
-export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, plantOf = null }) {
+export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf = null, showUpper = false }) {
+  /* 🏭 ชั้นผังแตกคอลัมน์ตามชื่อในระบบ (24/12 · คำสั่ง user) — SPG/บริษัท/โรงงาน เฉพาะตอนเห็นหลายโรงงาน
+     (โรงงานเดียว = ค่าซ้ำทั้งคอลัมน์) · แผนกขึ้นเสมอ · ทีม = ทีมกะ A/B/C */
+  const nCols = 9 + (showUpper ? 3 : 0);
   return (
     <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16, maxHeight: '65vh' }}>
         <table style={{ minWidth: 680 }}>
@@ -40,11 +43,13 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
               <Th label={tr('ชื่อ / อีเมล')} sortKey="name" style={{ minWidth: 200 }} />
               <Th label={tr('ตำแหน่ง')} sortKey="position" style={{ textAlign: 'center', minWidth: 100 }} />
               <Th label={tr('ชุดสิทธิ์')} sortKey="role" style={{ textAlign: 'center', minWidth: 100 }} />
-              {/* 🏭 ระบบกรุ๊ป · เห็นหลายโรงงาน — คอลัมน์โรงงาน (บรรทัดรอง = SPG/บริษัท) · ระบบเดิม/admin ไซต์ = ไม่มีคอลัมน์นี้ */}
-              {plantOf && <Th label={tr('โรงงาน')} sortKey="plant" style={{ textAlign: 'center', minWidth: 110 }} />}
-              <Th label="Section" sortKey="section" style={{ textAlign: 'center', minWidth: 80 }} />
-              <Th label={tr('ไลน์ / Group')} sortKey="line" style={{ minWidth: 140 }} />
-              <Th label="Team" sortKey="team" style={{ textAlign: 'center', minWidth: 80 }} />
+              {showUpper && <Th label="SPG" sortKey="spg" style={{ textAlign: 'center', minWidth: 70 }} />}
+              {showUpper && <Th label={tr('บริษัท')} sortKey="company" style={{ textAlign: 'center', minWidth: 80 }} />}
+              {showUpper && <Th label={tr('โรงงาน')} sortKey="plant" style={{ textAlign: 'center', minWidth: 90 }} />}
+              <Th label={tr('ส่วนงาน')} sortKey="section" style={{ textAlign: 'center', minWidth: 80 }} />
+              <Th label={tr('แผนก')} sortKey="department" style={{ textAlign: 'center', minWidth: 110 }} />
+              <Th label={tr('ไลน์')} sortKey="line" style={{ minWidth: 120 }} />
+              <Th label={tr('ทีม')} sortKey="team" style={{ textAlign: 'center', minWidth: 70 }} />
               <Th label={tr('สร้างเมื่อ')} sortKey="created_at" style={{ textAlign: 'center', minWidth: 96 }} />
               <Th label={tr('เข้าใช้ล่าสุด')} sortKey="last_login" style={{ textAlign: 'center', minWidth: 104 }} />
               <th style={{ textAlign: 'center', minWidth: 80 }}>{tr('แก้ไข')}</th>
@@ -52,15 +57,17 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
           </thead>
           <tbody>
             {fetchingUsers ? (
-              <tr><td colSpan={plantOf ? 9 : 8} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28, fontSize: 13 }}>{tr('กำลังโหลด...')}</td></tr>
+              <tr><td colSpan={nCols} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28, fontSize: 13 }}>{tr('กำลังโหลด...')}</td></tr>
             ) : users.length === 0 ? (
-              <tr><td colSpan={plantOf ? 9 : 8} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28, fontSize: 13 }}>{tr('ไม่พบข้อมูลผู้ใช้')}</td></tr>
+              <tr><td colSpan={nCols} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28, fontSize: 13 }}>{tr('ไม่พบข้อมูลผู้ใช้')}</td></tr>
             ) : view.length === 0 ? (
-              <tr><td colSpan={plantOf ? 9 : 8} style={{ textAlign: 'center', color: tableIssue && !q && !filterRole && !filterSection ? 'var(--green)' : 'var(--muted)', padding: 28, fontSize: 13 }}>
+              <tr><td colSpan={nCols} style={{ textAlign: 'center', color: tableIssue && !q && !filterRole && !filterSection ? 'var(--green)' : 'var(--muted)', padding: 28, fontSize: 13 }}>
                 {tableIssue && !q && !filterRole && !filterSection ? tr("✓ ไม่มีบัญชีค้างเรื่องนี้แล้ว") : tr("ไม่พบ user ที่ตรงกับตัวกรอง — ลองล้างตัวกรอง")}</td></tr>
             ) : view.map(u => {
               const rc      = ROLES.find(r => r.value === u.role);
               const lineName = lines.find(l => l.id === u.line_id)?.name || '—';
+              const ch = chainOf ? chainOf(u) : { spg: null, company: null, plant: null, department: null };
+              const cell = (v) => <span style={{ color: v ? 'var(--text)' : 'var(--muted)' }}>{v || '—'}</span>;
               return (
                 <tr key={u.id}>
                   <td>
@@ -102,22 +109,14 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                       {u.role ? roleLabel(u.role) : '—'}
                     </span>
                   </td>
-                  {/* 🏭 โรงงานของบัญชี · ไม่รู้ = เขียนว่าไม่รู้ ห้ามเว้นว่าง */}
-                  {plantOf && (() => {
-                    const pc = plantOf(u);
-                    return (
-                      <td style={{ textAlign: 'center' }}>
-                        {pc ? (
-                          <>
-                            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{pc.name}</div>
-                            {pc.upper && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{pc.upper}</div>}
-                          </>
-                        ) : (
-                          <span style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ไม่รู้โรงงาน')}</span>
-                        )}
-                      </td>
-                    );
-                  })()}
+                  {showUpper && <td style={{ textAlign: 'center', fontSize: 13 }}>{cell(ch.spg)}</td>}
+                  {showUpper && <td style={{ textAlign: 'center', fontSize: 13 }}>{cell(ch.company)}</td>}
+                  {/* 🏭 ไม่รู้โรงงาน = เขียนว่าไม่รู้ ห้ามเว้นว่าง */}
+                  {showUpper && (
+                    <td style={{ textAlign: 'center', fontSize: 13, fontWeight: 600 }}>
+                      {ch.plant || <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--amber)' }}>{tr('ไม่รู้โรงงาน')}</span>}
+                    </td>
+                  )}
                   <td style={{ textAlign: 'center', fontSize: 13, color: (u.sections?.length || u.section) ? 'var(--text)' : 'var(--muted)' }}>
                     {u.sections?.length ? u.sections.join(', ') : (u.section || '—')}
                     {/* 💰 ชั้นสิทธิ์ที่ 3 แกน CC — บัญชีที่ตั้งแล้ว "ชนะ" ส่วนงานข้างบน ⇒ ต้องเห็นจากลิสต์
@@ -148,6 +147,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                       );
                     })()}
                   </td>
+                  <td style={{ textAlign: 'center', fontSize: 13 }}>{cell(ch.department)}</td>
                   <td style={{ fontSize: 13, color: u.line_id ? 'var(--text)' : 'var(--muted)' }}>
                     {lineName}
                   </td>

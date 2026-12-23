@@ -52,3 +52,24 @@ export function ccRowsForPlant(rows, plantId, nodes) {
   if (!plantId) return rows || [];
   return (rows || []).filter((r) => isUnderUpper(r.nodeId, plantId, nodes));
 }
+
+/** ชั้นผังของบัญชีสำหรับตาราง /add-user (24/12 · คำสั่ง user — แตกคอลัมน์ตามชั้นในระบบ ไม่ใช้ชื่อเรียกเอง)
+ *  `{ spg, company, plant, department }` — ค่าว่าง = null (จอเขียน "—")
+ *  · ชั้นบน (SPG/บริษัท/โรงงาน) ไล่จาก `plant_node_id` (INET) ไม่มีก็ไล่จาก `org_node_id`
+ *  · แผนก = โหนด `department` ที่ไล่ขึ้นจาก `org_node_id` (หยุดที่ชั้นบน) · ผูกระดับส่วนงาน = ไม่มีแผนก (null ไม่เดา) */
+export function orgChainOf(user, nodes) {
+  const list = nodes || [];
+  const byId = new Map(list.map((n) => [s(n.id), n]));
+  const ups = upperPath(user?.plant_node_id || user?.org_node_id, list);
+  const pick = (k) => { const n = ups.find((x) => x.kind === k); return n ? (n.name || n.code || null) : null; };
+  let department = null;
+  const seen = new Set();
+  let cur = user?.org_node_id == null ? null : byId.get(s(user.org_node_id));
+  while (cur && !seen.has(s(cur.id))) {
+    seen.add(s(cur.id));
+    if (['company_group', 'spg', 'company', 'plant'].includes(cur.kind)) break;
+    if (cur.kind === 'department') { department = cur.name || cur.code || null; break; }
+    cur = cur.parent_id == null ? null : byId.get(s(cur.parent_id));
+  }
+  return { spg: pick('spg'), company: pick('company'), plant: pick('plant'), department };
+}
