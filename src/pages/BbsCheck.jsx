@@ -695,7 +695,7 @@ export default function BbsCheck() {
           <div style={{ textAlign: 'center' }}>
             <label style={lbl}>{tr('ลายเซ็น')}</label>
             {shownSig
-              ? <img src={shownSig} alt={tr("ลายเซ็น")} style={{ height: 34, background: 'var(--accent-ink)', borderRadius: 4, padding: 2 }} />
+              ? <img src={shownSig} alt={tr("ลายเซ็น")} style={{ height: 34, background: '#fff', borderRadius: 4, padding: 2 }} />
               : <div style={{ fontSize: 11, color: 'var(--muted)', padding: '9px 0' }}>
                   {signers.length ? tr("ยังไม่เลือกผู้ตรวจ") : tr("ยังไม่มีใครบันทึกลายเซ็นในโปรไฟล์")}
                 </div>}

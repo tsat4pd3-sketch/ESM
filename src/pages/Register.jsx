@@ -214,7 +214,7 @@ export default function Register({ embedded = false, onSaved }) {
               {/* ตำแหน่งงาน — master list กลาง (src/utils/positions.js) ใช้ร่วมทุกหน้า */}
               <SearchSelect value={position} placeholder={tr('— เลือก —')}
                 options={positionOptionsWith(position).map(p => ({ id: p.value, label: tr(p.label) }))}
-                onChange={({ id }) => setPosition(id)} />
+                onChange={({ id }) => { if (id && id !== position) setPosition(id); }} />
             </div>
             <div>
               <label style={labelSt}>{tr('Section / ส่วน')}</label>
@@ -226,7 +226,7 @@ export default function Register({ embedded = false, onSaved }) {
                     ...sectionOptsInScope.map(s => ({ id: s.code || s.name, label: tr(s.name) })),
                     ...(showOrphanOpt ? [{ id: ORPHAN_SECTION, label: tr(ORPHAN_SECTION_LABEL) }] : []),
                   ]}
-                  onChange={({ id }) => { setSection(id); setDepartment(''); setGroupName(''); setLineId(null); }} />
+                  onChange={({ id }) => { if (!id || id === section) return; setSection(id); setDepartment(''); setGroupName(''); setLineId(null); }} />
               )}
             </div>
           </div>
@@ -236,12 +236,15 @@ export default function Register({ embedded = false, onSaved }) {
               <label style={labelSt}>{tr('Department / แผนก')}</label>
               <SearchSelect value={department} disabled={!section} placeholder={section ? tr('— เลือก —') : tr('เลือก Section ก่อน')}
                 options={deptOpts.map(d => ({ id: d.code || d.name, label: tr(d.name) }))}
-                onChange={({ id }) => { setDepartment(id); setGroupName(''); setLineId(null); }} />
+                onChange={({ id }) => { if (!id || id === department) return; setDepartment(id); setGroupName(''); setLineId(null); }} />
               {isOrphanSec && (
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.4 }}>
                   {tr("หน่วยงานขึ้นตรงฝ่าย — ไม่มี Section · Group/Line เว้นว่างได้")}
                 </div>
               )}
+              {/* 🔴 เลือก Section แล้วแต่ dropdown แผนกว่าง = ส่วนงานนั้นยังไม่มีแผนกในผังองค์กร
+                  (เคสจริง 2026-08-24: `Planning&Store` มี 0 แผนก · ผังมีแผนกแค่ใต้ PD1-4 + 4 แผนกขึ้นตรงฝ่าย)
+                  เดิมปล่อยว่างเงียบ → คนกรอกนึกว่าระบบพัง ต้องบอกว่าติดตรงไหนและไปแก้ที่ไหน */}
               {!isOrphanSec && section && deptOpts.length === 0 && (
                 <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4, lineHeight: 1.5 }}>
                   ⚠️ {tr("ส่วนงาน")} <b>{section}</b> {tr("ยังไม่มีแผนกในผังองค์กร — เลือกแผนกไม่ได้จนกว่าจะเพิ่มก่อน")}
@@ -251,13 +254,19 @@ export default function Register({ embedded = false, onSaved }) {
             </div>
             <div>
               <label style={labelSt}>{tr('Team / กะ')}</label>
+              {/* 🔴 สายสนับสนุน = ไม่ผูกไลน์/ทีม — `newEmployeeRow()` ตัดเป็น null ให้อยู่แล้ว
+                  ช่องจึงต้องปิดด้วย ไม่งั้นจอสัญญาอย่าง ฐานเก็บอีกอย่าง
+                  🔴 SearchSelect ส่ง id ว่างทุกครั้งที่พิมพ์ (ตอนค้น) ⇒ ช่องในฟอร์มนี้รับเฉพาะ id ที่เลือกจริง
+                  ไม่งั้นแค่พิมพ์ค้นก็ล้างค่าเดิม + ล้างช่องลูก (แผนก/กลุ่ม/ไลน์) ทิ้ง (smf01 → gemini 21/12) */}
               <SearchSelect value={isSupportKind ? '' : team} disabled={isSupportKind}
                 placeholder={isSupportKind ? tr('— สายสนับสนุนไม่ผูกทีม —') : tr('— เลือก —')}
                 options={teamOpts.map(t => ({ id: t, label: `Team ${t}` }))}
-                onChange={({ id }) => setTeam(id)} />
+                onChange={({ id }) => { if (id && id !== team) setTeam(id); }} />
             </div>
           </div>
 
+          {/* 🔴 แถวสองคอลัมน์ — ที่กรอบ 960px ช่อง select เดี่ยวจะยืดเป็น 850px (stdsweep 26/10)
+              ช่องเลือกที่กว้างเกิน ~420px อ่านยาก (ตาต้องกวาดจากป้ายไปค่าไกลมาก) */}
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
           <div>
             <label style={labelSt}>{tr('Group / กลุ่ม (Line)')}</label>
@@ -266,7 +275,18 @@ export default function Register({ embedded = false, onSaved }) {
                 {tr("สายสนับสนุนไม่ผูกกลุ่ม/ไลน์ผลิต — สังกัดอยู่ที่")} <b>{tr('ส่วนงาน + แผนก')}</b> {tr("ข้างบนแทน")}
               </div>
             ) : (() => {
+              // cascade Section→แผนก→กลุ่ม (UI-CONVENTIONS §5.3): กลุ่มจากผังองค์กร (org_nodes kind='line') ใต้แผนกที่เลือก
+              //   ตั้ง line_id ผ่าน ref_line_id ของกลุ่ม (production ยังทำงาน) · ผังยังไม่มีกลุ่ม → fallback production_lines
               if (orgGroupOpts.length) {
+                /* 🔴 เก็บ "ชื่อกลุ่ม" ไม่ใช่ `code || name` — ต้องตรงกับ /operator (06/10)
+                     `org_nodes(kind='line').code` บางตัวเป็นคนละสตริงกับชื่อ (ของจริง:
+                     ASSEMBLY 1 → code 'Assembly Line D1' · GWM → code 'Assembly Line D2')
+                     ⇒ เดิมคนที่ลงทะเบียนใหม่ได้ `group_name='Assembly Line D1'` ขณะที่เพื่อน
+                       ร่วมกลุ่ม 35 คนเป็น 'ASSEMBLY 1' = แยกกันคนละกลุ่มในทุกตัวกรอง
+                       และ /operator โชว์ว่า "(นอกผัง — ค่าเดิม)"
+                   🔴 กลุ่มที่ยังไม่ผูกไลน์ผลิต (`ref_line_id` ว่าง) ⇒ line_id = null
+                     = พนักงานใหม่ **ไม่ขึ้นหน้าเช็คชื่อ** ต้องเตือนตรงนี้ ห้ามเงียบ
+                     (เคสจริง 05/10: PD2 ตั้งแผนก+กลุ่มครบแล้วแต่เช็คชื่อว่าง 35 คน) */
                 const curNode = orgGroupOpts.find(g => g.name === groupName || g.code === groupName);
                 const noRef = orgGroupOpts.filter(g => !g.ref_line_id);
                 return (
@@ -275,6 +295,7 @@ export default function Register({ embedded = false, onSaved }) {
                     placeholder={department ? tr('— เลือกกลุ่ม —') : tr('เลือกแผนกก่อน')}
                     options={orgGroupOpts.map(g => ({ id: g.name, label: `${g.name}${g.ref_line_id ? '' : tr('  ⚠ ยังไม่ผูกไลน์')}` }))}
                     onChange={({ id }) => {
+                      if (!id || id === groupName) return;
                       setGroupName(id);
                       const g = orgGroupOpts.find(x => x.name === id || x.code === id);
                       setLineId(g?.ref_line_id || null);
@@ -294,6 +315,7 @@ export default function Register({ embedded = false, onSaved }) {
                   </>
                 );
               }
+              // แผนกขึ้นตรงฝ่ายไม่มี section ให้กรอง — ปล่อยดูทุกไลน์แล้วให้ filterLinesByDept คัดตามแผนก
               const secFilter = isOrphanSec ? '' : (lockedSection || section);
               let lineOpts = secFilter ? lines.filter(l => l.section === secFilter) : lines;
               lineOpts = filterLinesByDept(lineOpts, department);
