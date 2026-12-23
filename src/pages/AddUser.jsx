@@ -60,7 +60,6 @@ export default function AddUser() {
   const [filterRole,    setFilterRole]    = useState('');
   const [filterSection, setFilterSection] = useState('');
   const [filterPlant,   setFilterPlant]   = useState('');   // 🏭 ระบบกรุ๊ป: '' = ทุกโรงงาน · NO_PLANT = ไม่รู้โรงงาน
-  const [grpMoveTo,     setGrpMoveTo]     = useState('');   // 🏭 แก้ไขบัญชี: ย้ายไปโรงงานอื่น ('' = ไม่ย้าย)
   const [usersErr,      setUsersErr]      = useState(null);
   const [sort,          setSort]          = useState({ key: 'created_at', dir: 'desc' });
   const [newPos,        setNewPos]        = useState(null);  // { key, label_th, level } = กำลังเพิ่มตำแหน่งใหม่เข้าทะเบียน positions (2026-09-07)
@@ -607,7 +606,6 @@ export default function AddUser() {
       employeeId:  u.employee_id  || '',
     });
     setNewPos(null);   // ตำแหน่งนอก master ของ user เก่ายังโชว์ใน select พร้อมป้าย ⚠ (positionOptionsWith) — ไม่ต้องเปิดช่องพิมพ์เอง
-    setGrpMoveTo('');
     setEditingId(u.id);
     setModalMode('edit');
     setMessage(null);
@@ -762,14 +760,6 @@ export default function AddUser() {
     if (scopeErr) return setError(scopeErr);
     setMessage(null);
     setError(null);
-    /* 🏭 23/12 ย้ายโรงงาน (ระบบกรุ๊ป) — ขอบเขตเดิม (ส่วนงาน/ไลน์/ทีม/Cost Center) เป็นของโรงงานเก่า ⇒ ล้างทิ้ง
-       ให้ admin โรงงานใหม่ตั้งต่อ (แบบเดียวกับ "สร้างให้โรงงานอื่น") · trigger grp_stamp_plant ย้าย plant_node_id ตาม org_node_id
-       · ด่านจริงอยู่ฐาน: ต้องแก้โรงงานปลายทางได้ (grp.write) ไม่งั้น 0 แถว ⇒ ขึ้นแดง */
-    const moving = IS_GROUP && !!grpMoveTo;
-    if (moving) {
-      const dest = (grpSites?.all || []).find(x => x.id === grpMoveTo);
-      if (!await askConfirm(`${tr('ย้ายบัญชี')} "${form.fullName || form.email}" ${tr('ไปโรงงาน')} "${dest?.name || grpMoveTo}" ?\n\n${tr('ส่วนงาน / ไลน์ / ทีม / Cost Center ที่ตั้งไว้เป็นของโรงงานเดิม — จะถูกล้าง ให้ admin โรงงานใหม่ตั้งต่อ')}`)) return;
-    }
     setLoading(true);
     try {
       const { data: updRows, error: err } = await supabase.from('profiles').update({
@@ -785,12 +775,11 @@ export default function AddUser() {
         team:         form.team        || null,
         line_id:      form.lineId      ? Number(form.lineId) : null,
         notify_email: form.notifyEmail || null,
-        ...(moving ? { org_node_id: grpMoveTo, section: null, sections: null, team: null, line_id: null, resp_cost_centers: [] } : {}),
       }).eq('id', editingId).select('id');
       if (err) throw err;
       // RLS ปฏิเสธ = 0 แถว ไม่ error — ห้ามขึ้นเขียว (modal ยังเปิด ⇒ setError ผ่าน catch เห็นได้)
       if (!updRows?.length) throw new Error('บันทึกไม่สำเร็จ — ไม่มีสิทธิ์แก้บัญชีนี้ หรือบัญชีถูกลบไปแล้ว');
-      const subErrs = moving ? [] : [
+      const subErrs = [
         await saveMtnTeams(editingId),   // แยกเขียน กัน edit พังถ้ายังไม่ apply migration
         await saveDeptAdmin(editingId),  // (migration 20260803)
         await saveEmpLink(editingId),    // (migration 20260821)
@@ -971,7 +960,7 @@ export default function AddUser() {
       {renderRoleReference()}
 
       {/* Create / Edit Modal */}
-      {showModal && renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite, grpMoveTo, setGrpMoveTo, editPlantName: multiPlant || IS_GROUP ? plantName(users.find(u => u.id === editingId)?.plant_node_id, orgAllNodes) : null, editPlantId: users.find(u => u.id === editingId)?.plant_node_id || null })}
+      {showModal && renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite, editPlantName: multiPlant || IS_GROUP ? plantName(users.find(u => u.id === editingId)?.plant_node_id, orgAllNodes) : null })}
     </Page>
   );
 }

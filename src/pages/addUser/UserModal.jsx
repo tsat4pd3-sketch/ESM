@@ -25,7 +25,7 @@ import InfoMore from '../../components/InfoMore';
 import UserAccessPanel from './UserAccessPanel';   // 🔐 4 แกน: Authorization + Responsible (ระบบกรุ๊ป · 24/12)
 import { labelSt, isMtnTeamRole, DEPT_ADMIN_ELIGIBLE, posOpts, TEAM_DESC, nzThai, REF_LABEL, RoleOptGroups } from './shared';
 
-export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite, grpMoveTo = '', setGrpMoveTo = () => {}, editPlantName = null, editPlantId = null }) {
+export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite, editPlantName = null }) {
   /* จอ desktop: ขยายกว้าง 2 คอลัมน์ ห้ามทรงแคบสูงจนล้นจอ (UI-CONVENTIONS "ขยายกว้างก่อนยอมสูงเกินจอ") */
   return (
     <Modal title={modalMode === 'create' ? tr("เพิ่มผู้ใช้ใหม่") : tr("แก้ไขข้อมูลผู้ใช้")}
@@ -89,20 +89,12 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                   <div style={{ padding: '8px 12px', background: 'var(--bg3)', borderRadius: 'var(--r-md)', fontSize: 12, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Icon glyph="📧" size="1em" /> <span style={{ color: 'var(--text)' }}>{form.email}</span>
                   </div>
-                  {/* 🏭 ระบบกรุ๊ป (23/12) — โรงงานของบัญชี + ย้ายโรงงาน · โชว์เมื่อผู้แก้ดูแลได้มากกว่า 1 โรงงาน
-                      ย้าย = ล้างส่วนงาน/ไลน์/ทีม/Cost Center (ของโรงงานเดิม) ให้ admin โรงงานใหม่ตั้งต่อ */}
-                  {IS_GROUP && (grpSites?.all || []).filter(x => x.id !== editPlantId).length > 0 && (
-                    <div style={{ gridColumn: '1 / -1' }}>
-                      <label style={labelSt}>{tr('โรงงานของบัญชีนี้')}: <b style={{ color: editPlantName ? 'var(--text)' : 'var(--amber)' }}>{editPlantName || tr('ไม่รู้โรงงาน')}</b></label>
-                      <SearchSelect value={grpMoveTo}
-                        options={(grpSites.all || []).filter(x => x.id !== editPlantId).map(x => ({ id: x.id, label: `${x.name}${x.code ? ` (${x.code})` : ''}`, keywords: x.code || '' }))}
-                        placeholder={tr('ไม่ย้าย (คงโรงงานเดิม) · พิมพ์ค้นโรงงานที่จะย้ายไป…')}
-                        onChange={({ id }) => setGrpMoveTo(id || '')} />
-                      {grpMoveTo && (
-                        <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>
-                          {tr('ย้ายโรงงาน: ส่วนงาน / ไลน์ / ทีม / Cost Center ที่ตั้งไว้จะถูกล้างตอนบันทึก — ให้ admin โรงงานใหม่ตั้งต่อ · ชุดสิทธิ์ (role) คงเดิม')}
-                        </div>
-                      )}
+                  {/* 🏭 ระบบกรุ๊ป — โรงงานของบัญชี (อ่านอย่างเดียว · 24/12 user "ไม่ควรมีให้เลือกย้ายโรงงานแบบนี้")
+                      โรงงาน = ตามสังกัดในผัง (`org_node_id` → trigger grp_stamp_plant) ⇒ ย้ายที่ทะเบียนพนักงาน/ผังองค์กร ห้ามมีช่องลัดที่นี่ */}
+                  {IS_GROUP && (
+                    <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--muted)' }}>
+                      {tr('โรงงานของบัญชีนี้')}: <b style={{ color: editPlantName ? 'var(--text)' : 'var(--amber)' }}>{editPlantName || tr('ไม่รู้โรงงาน')}</b>
+                      {' · '}{tr('ตามสังกัดในทะเบียนพนักงาน/ผังองค์กร')}
                     </div>
                   )}
                   {form.role !== 'admin' && (
