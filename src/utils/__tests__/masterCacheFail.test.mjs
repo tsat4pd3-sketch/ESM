@@ -58,3 +58,19 @@ test('role ที่ยังใช้งานอยู่ต้องไม่
     assert.ok(PERMISSION_COLUMN_ROLES.some(o => o.value === live), `${live} หายจากคอลัมน์ /permissions`);
   }
 });
+
+// 📶 23/12 — เน็ตสะดุด = ลองใหม่ 1 รอบก่อนแจ้ง · error อื่นไม่ลองซ้ำ
+import { loadWithNetRetry } from '../masterCache.js';
+test('loadWithNetRetry: Failed to fetch ครั้งแรก → รอบสองสำเร็จ = ได้ข้อมูล ไม่โยน', async () => {
+  let n = 0;
+  const r = await loadWithNetRetry(async () => { n++; if (n === 1) throw new TypeError('Failed to fetch'); return [1]; }, { delayMs: 1 });
+  assert.deepEqual(r, [1]); assert.equal(n, 2);
+});
+test('loadWithNetRetry: error ที่ไม่ใช่เน็ต = โยนทันที ไม่ลองซ้ำ · เน็ตล้มซ้ำ = โยน', async () => {
+  let n = 0;
+  await assert.rejects(loadWithNetRetry(async () => { n++; throw new Error('permission denied'); }, { delayMs: 1 }));
+  assert.equal(n, 1);
+  n = 0;
+  await assert.rejects(loadWithNetRetry(async () => { n++; throw new TypeError('Failed to fetch'); }, { delayMs: 1 }));
+  assert.equal(n, 2);
+});

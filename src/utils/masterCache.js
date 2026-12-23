@@ -51,6 +51,30 @@
 // ใส่ `.js` ให้ครบ — เทส (node ESM) import ไฟล์นี้ตรงๆ และ node ต้องการนามสกุลเสมอ
 // (Vite ทำงานได้ทั้งสองแบบ · ไม่ใส่ = เทสโมดูลนี้รันไม่ได้เลย)
 import { MASTER_TTL } from './refreshRates.js';
+import { isNetError } from './netError.js';
+
+/* 📶 เน็ตสะดุด = ลองใหม่เงียบๆ 1 รอบก่อนบอกคน (23/12 · user "ทำไมชอบขึ้นโหลดไม่สำเร็จ" ทั้ง Render+INET)
+   log ฝั่ง server ทั้ง 2 project ไม่มีคำขอที่ล้มเลย ⇒ ล้มก่อนถึง server: เปิดฝาโน้ตบุ๊ก/สลับ Wi-Fi
+   แล้วแอปยิงโหลดทะเบียนทันทีตอนเน็ตยังไม่กลับ ⇒ "Failed to fetch" ⇒ toast ทั้งที่อีก 2 วิก็โหลดได้
+   · รอเน็ตกลับ (`online` · เพดาน 15 วิ) หรือ 1.5 วิ แล้วลองอีก 1 รอบ · ล้มซ้ำ = แจ้งตามเดิม (ไม่กลืน)
+   · error อื่น (RLS/คอลัมน์หาย) ไม่ลองซ้ำ — ลองกี่รอบก็ล้มเหมือนเดิม */
+function waitNet(ms) {
+  return new Promise((resolve) => {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false && typeof window !== 'undefined';
+    if (!offline) { setTimeout(resolve, ms); return; }
+    let t = null;
+    const done = () => { window.removeEventListener('online', done); clearTimeout(t); resolve(); };
+    window.addEventListener('online', done);
+    t = setTimeout(done, 15000);
+  });
+}
+export async function loadWithNetRetry(loader, { delayMs = 1500 } = {}) {
+  try { return await loader(); } catch (e) {
+    if (!isNetError(e?.message)) throw e;
+    await waitNet(delayMs);
+    return loader();
+  }
+}
 
 /** error ของ "โหลดทะเบียนไม่สำเร็จ" — แยกชนิดไว้ให้ cachedMaster รู้ว่าไม่ใช่บั๊กโค้ด */
 export class MasterLoadError extends Error {
@@ -236,7 +260,7 @@ export async function cachedMaster(key, loader, ttl = DEFAULT_TTL, { nonEmpty = 
   const startUid = authUid;
   const p = (async () => {
     try {
-      const data = await loader();
+      const data = await loadWithNetRetry(loader);
       /* 🔐 ได้มาตอนไม่ได้ login / ข้ามการเปลี่ยนผู้ใช้ ⇒ คืนให้ผู้เรียก แต่ห้ามจด (ดู "ประตู" ข้างบน) */
       if (startUid !== undefined && !authOkToStore(startUid)) {
         if (cache.get(key)?.inflight === p) cache.delete(key);

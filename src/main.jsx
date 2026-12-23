@@ -17,12 +17,15 @@ import CopyButton from './components/CopyButton';
    ⚠️ รวบเป็นข้อความเดียวต่อ 10 วิ — หน้าโหลดทะเบียน 7 ตัวพร้อมกัน เน็ตหลุด = 7 toast ซ้อน */
 let lastFailAt = 0;
 onMasterLoadFail((key, err, { hadFallback }) => {
+  console.warn('[masterLoadFail]', key, err);
+  /* 🔐 23/12 อยู่หน้า login = ยังไม่ได้ใช้ทะเบียนอะไร · toast นี้บอกให้ "รีเฟรช" ซึ่งไม่ช่วยอะไร
+     (ล้มค้างจากหน้าเดิมตอน session หมด/ออกจากระบบ) · สถานะล้มยังจดอยู่ ⇒ login แล้วโหลดใหม่เอง */
+  if (window.location.pathname.startsWith('/login')) return;
   if (Date.now() - lastFailAt < 10_000) return;
   lastFailAt = Date.now();
   toast.error(hadFallback
     ? tr("โหลดข้อมูลทะเบียนไม่สำเร็จ — กำลังแสดงของเดิมที่เก็บไว้ อาจไม่ใช่ล่าสุด (กดรีเฟรชอีกครั้ง)")
     : tr("โหลดข้อมูลทะเบียนไม่สำเร็จ — บางรายการอาจยังไม่ขึ้น กรุณากดรีเฟรช (Ctrl+Shift+R)"));
-  console.warn('[masterLoadFail]', key, err);
 });
 
 /* ── กันจอดำหลัง deploy เวอร์ชันใหม่ ──────────────────────────────────────
