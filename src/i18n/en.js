@@ -22182,6 +22182,16 @@ const EN = {
   // 📷 กวาดจุดอัปโหลด 23/12
   'บันทึกรูปไม่สำเร็จ (ไม่มีแถวถูกอัปเดต — ไม่มีสิทธิ์แก้โปรเจคนี้)': 'Image save failed (no row updated — no permission to edit this project)',
   'แตะเพื่อดูรูปขยาย': 'Tap to view full image',
+  // 🏭 ผังองค์กร: กรองตามโรงงาน 23/12
+  "เฉพาะโรงงาน": "Plant only:",
+  "ซ่อนของโรงงานอื่น": "hidden from other plants:",
+  "กำลังเลือก": "Selected",
+  "(ชั้นเหนือโรงงาน) — คลิกโรงงานในผังด้านบนเพื่อดูรายการของโรงงานนั้น": "(above plant level) — click a plant in the chart above to see its items",
+  "คลิกโรงงานในผังด้านบนก่อน — รายการแยกตามโรงงาน ไม่โชว์ปนกันข้ามโรงงาน": "Click a plant in the chart above first — items are per plant, never mixed across plants",
+  "มีทั้งหมด": "Total",
+  "ลูกโดยตรง": "direct children",
+  "ชั้นนี้ไม่มีส่วน/แผนก/กลุ่มของตัวเอง — คลิกลูกเพื่อไล่ลง · ส่วนงานจัดที่ชั้นโรงงาน": "This level has no sections/departments/groups of its own — click a child to drill down · sections are managed at plant level",
+  "ยังไม่มีลูกในผัง — เพิ่มจากปุ่ม + ในแถวด้านบน": "No children in the chart yet — add with the + button on the row above",
 };
 
 export default EN;

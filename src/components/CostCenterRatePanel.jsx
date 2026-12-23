@@ -18,6 +18,7 @@ import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as todayStr } from '../utils/workDate';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import PlantScopeNote from './PlantScopeNote';
 /* ═══ 💰 Activity Rate ต่อ Cost Center — แผงใน /org-setup (2026-08-11) ═══
    rate ที่บัญชีคำนวณ ต่อ cost center (ก้อนตาม RATE_COMPONENTS) — ใช้แปลงผล Improvement เป็น cost saving
    ลิสต์ cost center = union จากผังองค์กร (org_nodes.cost_center) + ไลน์ผลิต (production_lines.cost_center)
@@ -35,7 +36,8 @@ const emptyForm = () => ({
   ...Object.fromEntries(RATE_COMPONENTS.map(c => [c.field, ''])),
 });
 
-export default function CostCenterRatePanel({ nodes, lines }) {
+/* 🏭 scope = plantScope(selUpper, nodes) จากหน้าแม่ (23/12) — ไม่ส่ง = เดิม (ไม่กรอง) */
+export default function CostCenterRatePanel({ nodes, lines, scope = null }) {
   /* 🔴 ด่านสิทธิ์ — เพิ่ม 2026-09-03 (full QC audit)
      เดิมแผงนี้ "ไม่มี can() สักบรรทัด" เพราะคอมเมนต์เก่าเขียนว่า /org-setup เป็น admin-only
      ซึ่งจริงตอนเขียน (2026-08-11) แต่ 2026-08-24 หน้าถูกเปิดให้ role สนับสนุนดูผังของตัวเอง
@@ -80,7 +82,14 @@ export default function CostCenterRatePanel({ nodes, lines }) {
   const groupList = useMemo(() => ccList.filter(e => e.lines.length || e.orgGroup.length || rateCcSet.has(e.cc)), [ccList, rateCcSet]);
   const otherCount = ccList.length - groupList.length;
   const [showAllLevels, setShowAllLevels] = useState(false);
-  const shownList = showAllLevels ? ccList : groupList;
+  /* 🏭 23/12 คำสั่ง user "activity rate ไม่ควรขึ้นข้ามแพล้น" — รหัสของโรงงาน = รหัสที่โหนดใต้โรงงานนั้นใช้
+     (rate เป็นของรหัส ไม่ใช่ไลน์ ⇒ ตัดสินจากผังเท่านั้น) · รหัสที่ไม่มีโหนดไหนใช้ = ไม่รู้โรงงาน ⇒ ซ่อน + นับให้เห็น */
+  const scoped = !scope || scope.mode === 'all';
+  const plantCcSet = useMemo(() => (scoped ? null : new Set((nodes || [])
+    .filter(n => n.cost_center && scope.inScope(n.id)).map(n => String(n.cost_center).trim()))), [nodes, scope, scoped]);
+  const levelList = showAllLevels ? ccList : groupList;
+  const shownList = plantCcSet ? levelList.filter(e => plantCcSet.has(e.cc)) : levelList;
+  const hiddenByPlant = levelList.length - shownList.length;
 
   const handleSave = async () => {
     if (!canEdit) { toast.error(tr("ไม่มีสิทธิ์แก้ Activity Rate")); return; }
@@ -134,7 +143,7 @@ export default function CostCenterRatePanel({ nodes, lines }) {
     setForm(f => ({ ...f, _unlockDate: true }));
   };
 
-  const noRateUsed = groupList.filter(c => c.lines.length && !rateCcSet.has(c.cc)).length;
+  const noRateUsed = groupList.filter(c => c.lines.length && !rateCcSet.has(c.cc) && (!plantCcSet || plantCcSet.has(c.cc))).length;
 
   return (
     <>
@@ -159,7 +168,7 @@ export default function CostCenterRatePanel({ nodes, lines }) {
           help={tr('รหัสจากบัญชี · ไลน์/ผัง/rate เก็บรหัสนี้เป็น text · เพิ่มรหัสใหม่ที่นี่ก่อนแล้วค่อยไปตั้งที่ไลน์/ผัง')}
           emptyText={tr('ยังไม่มีรหัสในทะเบียน — กด + เพิ่ม (รหัสที่ไลน์/ผังใช้อยู่แล้วยังเลือกได้จากกลุ่ม)')} />
       </CollapseCard>
-      <CollapseCard id="cc_rates" storePrefix="orgsetup" count={groupList.length}
+      <CollapseCard id="cc_rates" storePrefix="orgsetup" count={plantCcSet ? groupList.filter(e => plantCcSet.has(e.cc)).length : groupList.length}
         title={<span>{tr('Activity Rate ต่อ Cost Center')} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>({RATE_COMPONENTS.map(c => tr(c.label)).join('/')} {tr("บาท/ชม. — ใช้คิด cost saving ในโปรเจคปรับปรุง")})</span></span>}>
         <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
           rate {tr("เป็นของ")} <b>{tr('รหัส Cost Center')}</b> {tr('(ไม่ได้ผูกกับไลน์) — ปกติบัญชีตั้งที่')} <b>{tr('ชั้นกลุ่ม')}</b> {tr("แล้วชั้นแผนก/ส่วนรวมขึ้นเองตามลำดับชั้นในผัง")}
@@ -173,6 +182,8 @@ export default function CostCenterRatePanel({ nodes, lines }) {
             </span>
           )}
         </div>
+        <PlantScopeNote scope={scope} hidden={hiddenByPlant} />
+        {!(scope && (scope.mode === 'pick' || scope.mode === 'upper')) && (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', maxHeight: 420 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
             <thead style={{ background: 'var(--bg2)' }}>
@@ -269,6 +280,7 @@ export default function CostCenterRatePanel({ nodes, lines }) {
             </tbody>
           </table>
         </div>
+        )}
         {canEdit ? (
           <button onClick={() => setForm({ ...emptyForm() })} style={{ marginTop: 8, padding: '6px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
             {<><Icon glyph="➕" size="1em" /> {tr('เพิ่ม rate (เลือกรหัสจากผัง/ไลน์)')}</>}

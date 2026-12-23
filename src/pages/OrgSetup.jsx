@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useContext } from 'react';
 import { isOrphanDept, isUpperKind } from '../utils/orgLayers.js';   // 🏢 แผนกขึ้นตรง = ไม่มีแม่เป็นหน่วย (04/11)
-import { UPPER_PARENT_KINDS, upperPath, isUnderUpper, activeChildrenOfUpper, companyTreeStatus, ORG_LEVEL_META } from '../utils/orgUpper.js';   // 🌐 ชั้นบน กฎเดียวทุกแท็บ (22/12)
+import { UPPER_PARENT_KINDS, upperPath, isUnderUpper, activeChildrenOfUpper, companyTreeStatus, ORG_LEVEL_META, plantScope, upperChildren } from '../utils/orgUpper.js';   // 🌐 ชั้นบน กฎเดียวทุกแท็บ (22/12)
 import { orgNodeCompare } from '../utils/listOrder';
 import useOrgRegistry from '../utils/useOrgRegistry';
 import { supabase } from '../supabaseClient';
@@ -120,6 +120,10 @@ export default function OrgSetup() {
   /* 🌐 ชั้นบน (22/12) — ทะเบียนบริษัท/โรงงานเทียบผัง ใช้ร่วมทุกแท็บ · ส่วนงานที่โชว์ = ใต้โหนดชั้นบนที่เลือก */
   const registry = useOrgRegistry(nodes);
   const shownSections = useMemo(() => sections.filter(x => isUnderUpper(x.id, selUpper, nodes)), [sections, selUpper, nodes]);
+  /* 🏭 23/12 คำสั่ง user — แผงที่มีแถวผูกหน่วย (รักษาการ · activity rate) เห็นเฉพาะโรงงานที่คลิก ·
+     คลิกชั้นเหนือโรงงาน (กลุ่ม/SPG/บริษัท) = ไม่โชว์ช่อง ส่วน/แผนก/กลุ่ม ให้เห็นแค่ลูกของตัวเอง */
+  const scope = useMemo(() => plantScope(selUpper, nodes), [selUpper, nodes]);
+  const upperKids = useMemo(() => (scope.mode === 'upper' ? upperChildren(scope.node.id, nodes) : []), [scope, nodes]);
   const upperLabel = (id) => upperPath(id, nodes).map(n => n.name).join(' › ');
   const selPlantId = nodes.find(n => n.id === selUpper)?.kind === 'plant' ? selUpper : null;
   const allDepts = useMemo(() => nodes.filter(n => n.kind === 'department'), [nodes]);
@@ -538,6 +542,28 @@ export default function OrgSetup() {
             onAdd={openCreate}
             renderActions={n => <RowActions node={n} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />} />
 
+          {scope.mode === 'upper' ? (
+            <div className="card" style={{ flexBasis: '100%', width: '100%', padding: 16 }}>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>
+                {scope.node.name} · {tr(ORG_LEVEL_META[scope.node.kind]?.th || scope.node.kind)} <LevelNo kind={scope.node.kind} /> — {tr('ลูกโดยตรง')} ({upperKids.length})
+              </strong>
+              <div style={{ fontSize: 11, color: 'var(--muted)', margin: '4px 0 10px' }}>
+                {tr('ชั้นนี้ไม่มีส่วน/แผนก/กลุ่มของตัวเอง — คลิกลูกเพื่อไล่ลง · ส่วนงานจัดที่ชั้นโรงงาน')}
+              </div>
+              {upperKids.length === 0
+                ? <Empty text={tr('ยังไม่มีลูกในผัง — เพิ่มจากปุ่ม + ในแถวด้านบน')} />
+                : <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {upperKids.map(k => (
+                      <button key={k.id} className="tbtn" onClick={() => setSelUpper(k.id)}
+                        style={{ padding: '8px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
+                          background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                        <Icon glyph={ORG_LEVEL_META[k.kind]?.icon || '•'} size="1em" /> {k.name}
+                        <span style={{ fontWeight: 600, color: 'var(--muted)', marginLeft: 6 }}>{tr(ORG_LEVEL_META[k.kind]?.th || k.kind)} · {tr('เลเวล')} {ORG_LEVEL_META[k.kind]?.level}</span>
+                      </button>
+                    ))}
+                  </div>}
+            </div>
+          ) : (<>
           {/* Sections */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -650,15 +676,16 @@ export default function OrgSetup() {
               </div>
             );
           })()}
+          </>)}
 
           {/* 👔 ใครคุมหน่วยไหน + รักษาการ (2026-09-24) — ผังจริงพบว่า 7/14 ส่วนหัวหน้าเป็นรักษาการ */}
           <div style={{ flexBasis: '100%', width: '100%' }}>
-            <OrgAssignmentsPanel nodes={nodes} />
+            <OrgAssignmentsPanel nodes={nodes} scope={scope} />
           </div>
 
           {/* 💰 Activity Rate ต่อ Cost Center (DL/OH/DP บาท/ชม.) — ใช้คิด cost saving ในโปรเจคปรับปรุง (2026-08-11) */}
           <div style={{ flexBasis: '100%', width: '100%' }}>
-            <CostCenterRatePanel nodes={nodes} lines={lines} />
+            <CostCenterRatePanel nodes={nodes} lines={lines} scope={scope} />
           </div>
         </div>
       )}

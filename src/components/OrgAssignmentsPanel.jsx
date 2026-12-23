@@ -24,10 +24,12 @@ import { positionLabel, loadPositions } from '../utils/positions';   // บท�
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import PlantScopeNote from './PlantScopeNote';
 
 const NODE_KIND_TH = { section: 'ส่วน', department: 'แผนก', line: 'กลุ่ม', team: 'ทีม' };
 
-export default function OrgAssignmentsPanel({ nodes = [] }) {
+/* 🏭 scope = plantScope(selUpper, nodes) จากหน้าแม่ (23/12) — ไม่ส่ง = เดิม (ไม่กรอง) */
+export default function OrgAssignmentsPanel({ nodes = [], scope = null }) {
   const { role } = useContext(UserContext);
   /* 🔴 ต้องตรงกับ RLS ของ `org_assignments` = `has_perm('org:manage')` เท่านั้น (QC audit 06/10)
      เดิมเขียน `|| can('org','manage_own_unit')` ⇒ หัวหน้าหน่วย (dept_admin/manager/supervisor/
@@ -67,7 +69,11 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
   useEffect(() => { loadPositions().then(() => setPosReady(v => v + 1)); }, []);
   const profById = useMemo(() => { void posReady; return new Map(people.map(p => [p.id, p])); }, [people, posReady]);
 
-  const sum = useMemo(() => reviewSummary(rows, { today }), [rows, today]);
+  /* 🏭 23/12 คำสั่ง user "รักษาการไม่ควรขึ้นข้ามแพล้น คลิกแพล้นไหนค่อยเห็น" — แถว/คิวทบทวน/ตัวเลือกหน่วย ใช้ชุดที่กรองแล้ว */
+  const scoped = !scope || scope.mode === 'all';
+  const shownRows = useMemo(() => (scoped ? rows : rows.filter(r => scope.inScope(r.org_node_id))), [rows, scope, scoped]);
+  const shownNodes = useMemo(() => (scoped ? nodes : nodes.filter(n => scope.inScope(n.id))), [nodes, scope, scoped]);
+  const sum = useMemo(() => reviewSummary(shownRows, { today }), [shownRows, today]);
 
   /* ── เขียน ─────────────────────────────────────────────────────────── */
   const setEnd = async (row, value) => {
@@ -116,7 +122,7 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
         <span style={{ fontSize: 11, color: 'var(--muted)' }}>
           {tr("ตอบ “ใครคุมหน่วยไหน” — คนละเรื่องกับ “สังกัดที่ไหน” · คนเดียวคุมได้หลายหน่วย")}
         </span>
-        {canEdit && (
+        {canEdit && !(scope && (scope.mode === 'pick' || scope.mode === 'upper')) && (
           <button onClick={() => setOpen(v => !v)} style={{ marginLeft: 'auto', padding: '5px 12px',
             borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
             background: open ? 'var(--bg3)' : 'var(--accent)', color: open ? 'var(--text2)' : '#fff',
@@ -166,7 +172,7 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
             options={people.map(p => ({ id: p.id, label: p.full_name || tr('(ไม่ระบุชื่อ)'), sub: p.role }))} />
           <SearchSelect value={form.org_node_id} placeholder={tr('— เลือกหน่วยงาน —')}
             onChange={({ id }) => setForm(f => ({ ...f, org_node_id: id || '' }))}
-            options={nodes.map(n => ({ id: n.id, label: n.name,
+            options={shownNodes.map(n => ({ id: n.id, label: n.name,
               group: NODE_KIND_TH[n.kind] || n.kind }))} />
           <select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value }))}>
             {Object.entries(ASSIGNMENT_KINDS).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}
@@ -187,7 +193,8 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
         </div>
       )}
 
-      {rows.length === 0 ? (
+      <PlantScopeNote scope={scope} hidden={rows.length - shownRows.length} />
+      {(scope && (scope.mode === 'pick' || scope.mode === 'upper')) ? null : shownRows.length === 0 ? (
         <div style={{ fontSize: 12, color: 'var(--muted)', padding: '10px 2px' }}>
           {tr("ยังไม่มีข้อมูล — กด “เพิ่ม” เพื่อระบุว่าใครคุมหน่วยไหน")}
         </div>
@@ -203,7 +210,7 @@ export default function OrgAssignmentsPanel({ nodes = [] }) {
               {canEdit && <th style={{ textAlign: 'center' }}>{tr('จัดการ')}</th>}
             </tr></thead>
             <tbody>
-              {rows.map(r => {
+              {shownRows.map(r => {
                 const n = nodeById.get(r.org_node_id);
                 const st = assignmentStatus(r, today);
                 const m = STATUS[st] || STATUS.active;

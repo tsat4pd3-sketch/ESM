@@ -71,6 +71,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-23 · หลัก · ✅ /org-setup กรองตามโรงงานที่คลิก — `plantScope()`/`upperChildren()` (`orgUpper.js`) · รักษาการ + Activity Rate เห็นเฉพาะโรงงานที่คลิก · คลิกชั้นเหนือโรงงาน = โชว์แค่ลูกโดยตรง · เลเวล 0–3 = ตามชนิดโหนด ห้ามช่องตั้งแยก · 📄 `org-hierarchy.md` §กรองตามโรงงาน
+
 - 2026-12-23 · หลัก · ✅ กวาดจุดอัปโหลดไฟล์ 8 ข้อ merge แล้ว — ทะเบียนเพดานถัง `BUCKET_RULES` + `withMime`/`bucketReject`/`extOfBlob` (`storageUpload.js`) · `AttachFileLink` ใหม่ใน `ImageLightbox.jsx` · ด่านใหม่ 3 ตัว · 📄 `storage-images.md` §กวาดรอบ 2
 - 2026-12-23 · หลัก · 📊 **การ์ด BI เติมกราฟ 9 ชนิด** (Combo แกนเดียว · พื้นที่ซ้อน/100% · Matrix · Waterfall + มิติ 6 Big Loss · การ์ด+เส้นแนวโน้ม · สีรายชุด/Legend · Histogram · Treemap · Box plot) merge แล้ว · ไม่มี DB · rollback `d583b9213`
 - 2026-12-22 · หลัก (claude/sharp-sagan-yaurfy) · ⏱️ **ตัวกรองเดียวกัน รอบ 2 — user ตัดสิน 10 ข้อ**: ถังเหลืองแยกตาราง "ค้าง ณ ตอนนี้" + ใบพิมพ์เฉพาะในช่วง · OEE วันนี้เลือกพาร์ท = ไทม์ไลน์หยุด/ผังเจาะพาร์ท + ป้าย "ทั้งไลน์" ที่ OEE จริง/OOE/TEEP · DemandVsProduction ผูกกับแถบ (ทับ 11/12) · Heijunka ย้อนวันไม่แสดงสต็อก/NET (ทับป้าย 11/12 · ไม่แตะการคำนวณ) · ActivitySmf ป้าย "คิดจากข้อมูลกะ" + จำนวนกะไม่มี ct_snapshot · /order-trace /morning-meeting ใช้สูตรกลางยอดผลิต/%Q + อ่าน NG จาก defect_logs (`prod_orders.qty_ng` ไม่เคยถูกเขียน) · ข้อ 1/2/3/5/10 คงของเดิม · ไฟล์ `QualityBins.jsx` `OEEAnalytics.jsx` `DemandVsProduction.jsx` `ProductHistory.jsx` `HeijunkaKanban.jsx` `activitySmf/useProd800.js` `prod800Panel.jsx` `OrderTrace.jsx` `MorningMeeting.jsx` · ไม่มี migration · 📄 time-range-filter.md §รอบ 2

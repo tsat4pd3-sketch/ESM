@@ -104,6 +104,30 @@ export function upperShapeBlockReason(form = {}, nodes = []) {
   return null;
 }
 
+/** 🏭 "ตอนนี้ดูโรงงานไหน" ของจอที่มีแถวผูกหน่วยงาน (23/12 · คำสั่ง user)
+ *  *"รักษาการ/activity rate ไม่ควรขึ้นข้ามแพล้น คลิกแพล้นไหนค่อยเห็น"* ·
+ *  *"คลิก AMF ระดับ SPG ก็ไม่ควรขึ้น section แผนก กลุ่ม ให้ขึ้นลูกตัวเองพอ"*
+ *  · `plant`  = เลือกโรงงานแล้ว ⇒ กรองแถวที่อยู่ใต้โรงงานนั้น (`inScope`)
+ *  · `upper`  = เลือกชั้นเหนือโรงงาน (กลุ่ม/SPG/บริษัท) ⇒ ไม่โชว์ของชั้นหน่วย ให้เลือกลูกต่อ
+ *  · `pick`   = ยังไม่เลือก + มีหลายโรงงาน ⇒ ยังไม่โชว์ (ไม่ปนข้ามโรงงาน)
+ *  · `all`    = ยังไม่เลือก + โรงงานเดียว (ระบบเดิม) ⇒ เหมือนเดิมทุกอย่าง ไม่กรอง */
+export function plantScope(selId, nodes = []) {
+  const sel = selId == null ? null : (nodes || []).find((n) => s(n.id) === s(selId));
+  if (sel?.kind === 'plant') {
+    return { mode: 'plant', node: sel, inScope: (nodeId) => isUnderUpper(nodeId, sel.id, nodes) };
+  }
+  if (sel && isUpperKind(sel.kind)) return { mode: 'upper', node: sel, inScope: () => false };
+  const plants = (nodes || []).filter((n) => n?.kind === 'plant' && isOn(n));
+  return plants.length > 1
+    ? { mode: 'pick', node: null, inScope: () => false }
+    : { mode: 'all', node: null, inScope: () => true };
+}
+
+/** ลูกชั้นบนโดยตรงของโหนดชั้นบน (เปิดใช้อยู่) เรียงตามผัง */
+export function upperChildren(id, nodes = []) {
+  return (nodes || []).filter((n) => isOn(n) && isUpperKind(n.kind) && s(n.parent_id) === s(id)).sort(orgNodeCompare);
+}
+
 /** ปิดใช้งานชั้นบนที่ยังมีลูกเปิดอยู่ = ลูกหลุดสาย ⇒ คืนรายชื่อลูกที่ต้องย้าย/ปิดก่อน */
 export function activeChildrenOfUpper(node, nodes) {
   if (!isUpperKind(node?.kind)) return [];
