@@ -1,6 +1,6 @@
 # ไฟล์ของ Job 8 (ระบบกรุ๊ป · ฐานเดียว) — sha256 ของไฟล์ที่ commit ตรึงใน YAML · initContainer ดึงตามรายการนี้แล้ว sha256sum -c
 # รูปแบบ: <sha256>  <path ในรีโป> · แก้ไฟล์ใดๆ = สร้างรายการใหม่ + REF/sha ของรายการใน YAML ใหม่
-49b90a47efe962752dccfaf7df7c6fd0d342edaf1f92cd313be5a2e125396195  inet/stack/plainpg/13_group_run.sh
+5dd6a2ff8d86699b490616b998d9c6aceaebe9fa01de877021f817be46cce5bd  inet/stack/plainpg/13_group_run.sh
 cd2b0308048184d80fc062caed4c9028bb4c66742aacffee8822748fb3387067  inet/migrations/group/20261208_grp_plant_scope.rollback_both.sql
 df59f3bf45d07210c7506945400f3b0c27e4f8106ee1ed0ed34ca16fcaedd74e  inet/migrations/group/20261208a_grp_core_both.sql
 480a7a8305c99b7ba656553fe75fb70925db5512d57735e0ec43807a1345d904  inet/migrations/group/20261208b_grp_claims_main.sql
@@ -49,3 +49,5 @@ cb42b8026cade50243a2380f57472e6ac45563e824d292eec7aa840d523323d8  inet/migration
 25831fb23bff7c94efe65385936efe3c37fe0575fe9cde0cf09961e805ef3609  inet/migrations/group/20261223a_dr_close_anon_merged.sql
 9c3e26c1d5fbe8376c1b3ded8a97b8bde3069e1232f2ac80dc6423285ff2e6b6  inet/migrations/group/20261224_grp_user_access.rollback_main.sql
 5eebc02250fd67c21a8fa487a5c852e3d01ad8dc647539bb0e79d5eb0897150f  inet/migrations/group/20261224a_grp_user_access_main.sql
+c6ea2edcb4ac55b4e94ba119672108f750bd8a392ce3a9f51fa42006c1932d95  inet/migrations/group/20261224_grp_user_import_docs.rollback_main.sql
+a1a7b480ab931b158c730a0cbb204134110bc7bbbb31b29bebca41aa55f7745b  inet/migrations/group/20261224b_grp_user_import_docs_main.sql
