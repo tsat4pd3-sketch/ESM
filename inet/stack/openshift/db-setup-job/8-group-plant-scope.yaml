@@ -1,4 +1,4 @@
-# ══ ระบบกรุ๊ป (Job 8) — ฐานเดียว thai_summit_esm (DR รวมเข้ามาแล้ว 22/12/2026) · 23/12/2026 ══
+# ══ ระบบกรุ๊ป (Job 8) — ฐานเดียว thai_summit_esm (DR รวมเข้ามาแล้ว 22/12/2026) · 24/12/2026 (+ 4 แกนผู้ใช้ 20261224a) ══
 # ลำดับไฟล์อยู่ inet/stack/plainpg/13_group_run.sh · รายการไฟล์ + sha256 อยู่ 8-group-files.sha256 (ตรึง REF + sha ของรายการข้างล่าง)
 #   ⇒ รูปแบบเดียวกับ Job 12/13 (หน้า INET ปฏิเสธ $( ) / pipe / while-read ใน YAML) · วนรายการอยู่ใน plainpg/fetch_verified.sh · ไฟล์ไม่ตรง sha = หยุดก่อนแตะฐาน
 # ขั้นแรก = ปิด anon ของตารางที่ยกมาจาก DR (20261223a · แทน Job 4 ที่เลิกใช้) ⇒ เว็บบน INET ต้อง build แบบ group (ส่ง JWT) ก่อน
@@ -23,7 +23,7 @@ spec:
           image: docker.io/curlimages/curl:8.11.1
           env:
             - name: REF
-              value: "bfec71d73d07f9e2f45b31adbb447f325cbc2e7a"
+              value: "7d2e199887c5eb851c8008008bb3f9a9b31766c2"
           command: ["sh", "-c"]
           args:
             - |
@@ -33,7 +33,7 @@ spec:
               curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/openshift/db-setup-job/8-group-files.sha256" -o /tmp/list
               {
                 echo "f71650d35fd9c92193ebd5d5269e2d817f131a429ee239e7b07528c5473c83bf  fetch_verified.sh"
-                echo "57c8c8befe8886adb0f715bf31603638bf027a6e835dcc9205b16d5dcce5da4d  /tmp/list"
+                echo "033a3640eb21fa386113ac6591617646301eb29932f30e306b964d8966ebdf5f  /tmp/list"
               } > /tmp/sums
               sha256sum -c /tmp/sums
               sh fetch_verified.sh /tmp/list
