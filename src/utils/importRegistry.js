@@ -18,6 +18,7 @@ import { isCsatSheet } from './csatImport.js';
 import { isStockUsageSheet } from './storeUsageImport.js';
 import { isInventoryStoreSheet } from './kpiInventoryStores.js';
 import { sheetKind as p100SheetKind } from '../pages/activity100p/p100.js';
+import { isUserImportSheet } from './userImport.js';
 
 const low = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 const firstRows = (rows, n) => (rows || []).slice(0, n).map(r => (Array.isArray(r) ? r : []));
@@ -49,6 +50,7 @@ const DETECT = {
   cfo_elec_bill: (rows) => firstRows(rows, 10).some(r => r.some(c => String(c).trim() === 'เลขผู้ใช้ไฟ (CA)') && r.some(c => String(c).trim() === 'หน่วยรวม (kWh)')),
   /* 💰 06/12 ไฟล์สรุป 100P & CR (ชีท TSAT-P4 / CR ภายใน / 100P&CR) — ตัวแกะ src/pages/activity100p/p100.js */
   p100_cr: (rows) => !!p100SheetKind(rows),
+  user_accounts: (rows) => isUserImportSheet(rows),
   /* 📦 14/12 ชีท 8.1 Inventory by Store ของบัญชี (แถวละคลัง Sloc SAP · Commit/Target · Jan..Dec) — ตัวแกะ src/utils/kpiInventoryStores.js */
   kpi_inv_store: (rows) => isInventoryStoreSheet(rows),
 };
@@ -131,6 +133,10 @@ export const IMPORTS = {
     name: 'Inventory by Store', file: 'ชีท 8.1 Inventory by Store ใน Monthly report บัญชี (.xlsx) หรือวางตารางจาก Excel', from: 'ฝ่ายบัญชี',
     cols: 'Manager · Sloc SAP · Name Sloc · Commit <ปี> / Target <ปี> (Amount · Day) · Jan-yy … Dec-yy (Amount)', where: 'OBEYA › ตาราง KPI › ตัวเลขฐาน › สต็อกรายคลัง', to: '/obeya?tab=table',
   },
+  user_accounts: {
+    name: 'บัญชีผู้ใช้', file: 'ไฟล์ต้นแบบบัญชีผู้ใช้ (.csv) — 1 ไฟล์ต่อบริษัท', from: 'admin ของแต่ละบริษัท',
+    cols: 'รหัสพนักงาน · อีเมล login · ชุดสิทธิ์ (ตำแหน่งที่ปฏิบัติงานว่างได้ · สังกัดมาจากทะเบียนพนักงาน)', where: 'ตั้งค่า › จัดการผู้ใช้งาน', to: '/add-user',
+  },
 };
 export const IMPORT_KEYS = Object.keys(IMPORTS);
 
@@ -143,7 +149,7 @@ export const importLabel = (k) => `อัพโหลด ${IMPORTS[k]?.name || '
 /** ไฟล์นี้เป็นของจุดนำเข้าไหน — ดูทุกชีท · ไม่มั่นใจ = null (ห้ามเดา)
  *  @param sheets [{ name, rows }] · @param except คีย์ของจุดที่กำลังนำเข้า (ไม่ตอบตัวเอง) */
 export function whichImport(sheets = [], except = '') {
-  const order = ['store_usage', 'store_stock', 'sap_mb52', 'esmart', 'edi', 'sap_bom', 'product_csv', 'parts_csv', 'spare', 'planner_monitoring', 'kpi_csat', 'cfo_elec_bill', 'p100_cr', 'kpi_inv_store'];
+  const order = ['store_usage', 'store_stock', 'sap_mb52', 'esmart', 'edi', 'sap_bom', 'product_csv', 'parts_csv', 'spare', 'planner_monitoring', 'kpi_csat', 'cfo_elec_bill', 'p100_cr', 'kpi_inv_store', 'user_accounts'];
   for (const k of order) {
     if (k === except) continue;
     if ((sheets || []).some(s => { try { return DETECT[k](s?.rows || []); } catch { return false; } })) return k;

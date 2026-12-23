@@ -43,6 +43,8 @@ import { renderScopeReview } from './addUser/ScopeReviewQueue';
 import { renderTableIssueBanner, renderUserTable } from './addUser/UserTable';
 import { renderRoleReference } from './addUser/RoleReference';
 import { renderUserModal } from './addUser/UserModal';
+import UserImportPanel from './addUser/UserImportPanel';   // 📥 24/12 นำเข้าบัญชีจาก CSV (ระบบกรุ๊ป)
+import { ImportButton } from '../components/ImportKit';
 
 export default function AddUser() {
   const [users,         setUsers]         = useState([]);
@@ -52,6 +54,7 @@ export default function AddUser() {
   const [fetchingUsers, setFetchingUsers] = useState(true);
   const [authErr, setAuthErr] = useState(null);   // 🔴 อ่านอีเมล login ไม่ได้ (admin-only) = ต้องเขียนบนจอ ห้ามโชว์ช่องว่าง
   const [showModal,     setShowModal]     = useState(false);
+  const [showImport,    setShowImport]    = useState(false);   // 📥 นำเข้าบัญชีจาก CSV (IS_GROUP)
   const [modalMode,     setModalMode]     = useState('create');
   const [editingId,     setEditingId]     = useState(null);
   const [form,          setForm]          = useState(emptyForm);
@@ -615,7 +618,7 @@ export default function AddUser() {
   };
 
   useEffect(() => {
-    if (!IS_GROUP || !showModal) return;
+    if (!IS_GROUP || (!showModal && !showImport)) return;
     let live = true;
     /* 🏭 23/12 โหลดทั้งตอนสร้างและตอนแก้ไข — `all` = โรงงานที่ผู้ใช้คนนี้ดูแลได้ทั้งหมด (ใช้ย้ายโรงงานตอนแก้ไข)
        อ่านไม่ได้ = ไม่มีช่องโรงงาน (ไม่ใช่ "ย้ายได้ทุกที่") */
@@ -626,7 +629,7 @@ export default function AddUser() {
         : { mine: data?.me?.my_site ?? null, list: plantSites.filter((x) => x.id !== data?.me?.my_site), all: plantSites });
     });
     return () => { live = false; };
-  }, [showModal, modalMode]);
+  }, [showModal, showImport, modalMode]);
 
   const handleCreate = async () => {
     if (!form.email || !form.password) return setError('กรุณากรอก Email และรหัสผ่าน');
@@ -859,12 +862,13 @@ export default function AddUser() {
   return (
     <Page>
       <PageHeader title={tr('จัดการผู้ใช้งาน')} icon="🔑" sub={tr('กำหนดสิทธิ์และสังกัด Section / Group / Team ของแต่ละ user')}
-        actions={
+        actions={<>
+          {IS_GROUP && <ImportButton k="user_accounts" tone="quiet" onClick={() => setShowImport(true)} />}
           <button type="button" className="pg-btn"
             onClick={openCreate} style={{ cursor: 'pointer' }}>
             {tr('เพิ่มผู้ใช้ใหม่')}
           </button>
-        } />
+        </>} />
 
       {message && (
         <NoticeBar tone="ok" style={{ marginBottom: 14 }}>
@@ -960,6 +964,12 @@ export default function AddUser() {
       {renderRoleReference()}
 
       {/* Create / Edit Modal */}
+      {/* 📥 นำเข้าบัญชี — โรงงานที่นำเข้าได้ = ที่ผู้นำเข้าดูแล (grp_admin_overview) · อ่านไม่ได้ = ว่าง = ทุกแถวผิด (fail-closed) */}
+      {IS_GROUP && showImport && (
+        <UserImportPanel users={users} nodes={orgAllNodes || []}
+          allowedPlantIds={grpSites ? (grpSites.all || []).map(x => x.id) : []}
+          onClose={() => setShowImport(false)} onDone={fetchUsers} />
+      )}
       {showModal && renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite, editPlantName: multiPlant || IS_GROUP ? plantName(users.find(u => u.id === editingId)?.plant_node_id, orgAllNodes) : null })}
     </Page>
   );
