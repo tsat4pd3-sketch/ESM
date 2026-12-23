@@ -20,7 +20,7 @@ import { canWriteUnit } from '../../utils/writeScope';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { acceptImageFile } from '../../utils/acceptImageFile';
-import { uploadOpts } from '../../utils/storageUpload';
+import { uploadOpts, withMime } from '../../utils/storageUpload';
 import { Table5s } from '../activity5s/setting';
 import { stamp } from '../activity5s/sections';
 import { BUCKET } from './labels.js';
@@ -84,7 +84,9 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
     const uploaded = [];
     const put = async (folder, file, ext) => {
       const path = `${folder}/${y}/${group.id}-${m}-${Date.now()}-${rnd()}.${ext}`;
-      const up = await supabase.storage.from(BUCKET).upload(path, file, uploadOpts({ contentType: file.type || undefined }));
+      /* MIME ต้องอยู่ที่ blob.type (supabase-js ทิ้ง contentType เมื่อส่ง File) — วิดีโอที่ type ว่างจาก Android
+         เดิมผ่านด่าน assertKytVideo (ดูนามสกุล) แต่ถังเห็น octet-stream แล้วปฏิเสธ (ตรวจ 23/12) */
+      const up = await supabase.storage.from(BUCKET).upload(path, withMime(file, path), uploadOpts());
       if (up.error) throw new Error(`${tr(folder === 'photo' ? 'อัปโหลดรูปไม่สำเร็จ' : 'อัปโหลดวิดีโอไม่สำเร็จ')}: ${up.error.message}`);
       uploaded.push(path);
       return path;

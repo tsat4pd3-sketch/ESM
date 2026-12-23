@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useContext, useRef, useCallback, useMemo, Fragment } from 'react';
 import { sortLineNames } from '../utils/lineHierarchy';
 import { useNavigate, Link } from 'react-router-dom';
-import { toDecodableImage } from '../utils/heicToJpeg';
+import { acceptImageFile } from '../utils/acceptImageFile';
 import { compressLayoutImage } from '../utils/layoutImage';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes, invalidateProductionLines } from '../utils/useProductionLines';
@@ -2558,7 +2558,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     try {
       setUploading(true);
       // HEIC/HEIF จากกล้องมือถือ → แปลงเป็น JPEG ก่อน derive ext/ชนิด (ไฟล์อื่นคืนตัวเดิม)
-      file = await toDecodableImage(file);
+      file = await acceptImageFile(file);   // 📷 23/12 ไม่ใช่รูป = toast บอกเหตุผล (ด่านกลาง)
+      if (!file) return;
       const srcExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
       // 🔴 ตัวเช็ค GIF + เพดานขนาด = utils/imageFileKind.js จุดเดียว (08/10)
       const isGif = isGifFile(file);

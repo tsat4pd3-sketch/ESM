@@ -12,7 +12,7 @@ import { Book } from '../components/StrategyBook';
 import PdfPagePicker from '../components/PdfPagePicker';
 import Modal from '../components/Modal';
 import { tr } from './i18n';
-import { uploadOpts } from './storageUpload';
+import { uploadOpts, withMime } from './storageUpload';
 import { checkWrite, checkWriteRows } from './dbWrite';
 import { askConfirm } from './askConfirm';
 import { actorFields } from './actorStamp';
@@ -53,7 +53,8 @@ function useStrategySetting(code, title, canEdit) {
       if (ok.error) { toast.error(tr(ok.error)); return; }
       const old = s.rows.find(r => r.year === y) || null;
       const path = `strategy/${code}/${y}-${Date.now()}.pdf`;
-      const up = await supabase.storage.from(BUCKET).upload(path, f, uploadOpts({ contentType: 'application/pdf' }));
+      // MIME ต้องอยู่ที่ blob.type — PDF ที่ type ว่าง (ตัวจัดการไฟล์ Windows/Android) ถังจะเห็น octet-stream แล้วปฏิเสธ
+      const up = await supabase.storage.from(BUCKET).upload(path, withMime(f, path), uploadOpts());
       if (up.error) { toast.error(`${tr('อัปโหลดไม่สำเร็จ')}: ${up.error.message}`); return; }
       const url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
       const a = actorFields();

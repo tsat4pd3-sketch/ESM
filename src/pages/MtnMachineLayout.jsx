@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useContext } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
-import { toDecodableImage } from '../utils/heicToJpeg'
+import { acceptImageFile } from '../utils/acceptImageFile';
 import { compressLayoutImage } from '../utils/layoutImage'
 import { supabaseDR } from '../supabaseClient'
 import { invalidateTable } from '../utils/masterInvalidate'
@@ -333,7 +333,8 @@ export default function MtnMachineLayout({ setupMode = false }) {
     setBusy(true)
     try {
       // HEIC/HEIF จากกล้องมือถือ → แปลงเป็น JPEG ก่อน (ext ด้านล่าง derive จากชื่อไฟล์ จึงต้องแปลงก่อน)
-      file = await toDecodableImage(file)
+      file = await acceptImageFile(file)   // 📷 23/12 ไม่ใช่รูป = toast บอกเหตุผล (ด่านกลาง)
+      if (!file) return
       /* รูปผังต้องซูมอ่านรายละเอียดได้ — **คงความละเอียด 2560px ห้ามลดกลับไป 1600px/0.5MB เคยเบลอจนใช้งานไม่ได้**
          แปลงเป็น WebP แทนเพื่อตัดขนาดไฟล์ (ผังโซนเดิมเป็น PNG 1.1 MB) · ดู src/utils/layoutImage.js
          ⚠️ นามสกุลต้องมาจากชนิดไฟล์จริงที่ได้ ไม่ใช่ชื่อไฟล์ต้นทาง (Safari เก่าเขียน webp ไม่ได้) */

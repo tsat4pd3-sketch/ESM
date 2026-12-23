@@ -1,4 +1,5 @@
 import { urlToDataUrl } from '../lib/printHelpers.js';
+import { AttachImage } from '../components/ImageLightbox';
 import { useState, useEffect, useContext, useMemo, useRef, forwardRef, useImperativeHandle } from 'react';
 import { orgValues, orgNodeCompare } from '../utils/listOrder';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -1140,14 +1141,24 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                     {editing.files.map((f, idx) => (
                       <div key={f.id || f.file_url} style={{ width: isMobile ? 'calc(50% - 5px)' : 150, border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: 7, background: 'var(--bg3-surf)', display: 'flex', flexDirection: 'column', gap: 5 }}>
-                        <a href={f.file_url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
-                          {isImageAttachment(f.file_url)
-                            ? <img src={f.file_url} alt={f.file_name || ''} style={{ width: '100%', height: 86, objectFit: 'cover', borderRadius: 6, background: '#fff', display: 'block' }} />
-                            : <div style={{ height: 86, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, background: 'var(--bg)', borderRadius: 'var(--r-md)' }}><Icon glyph="📄" size="1em" /></div>}
-                          <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4, wordBreak: 'break-word', lineHeight: 1.35 }}>
-                            {f.file_name || attachFileName(f.file_url)}
+                        {/* รูปแนบ = กดขยายในหน้า (<AttachImage> · UI §6.39) · เอกสาร (PDF/Office) = เปิดแท็บใหม่ตามเดิม */}
+                        {isImageAttachment(f.file_url) ? (
+                          <div>
+                            <AttachImage url={f.file_url} title={f.file_name || attachFileName(f.file_url)} alt={f.file_name || ''}
+                              style={{ width: '100%' }}
+                              imgStyle={{ width: '100%', height: 86, maxHeight: 86, objectFit: 'cover', borderRadius: 6, background: '#fff' }} />
+                            <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4, wordBreak: 'break-word', lineHeight: 1.35 }}>
+                              {f.file_name || attachFileName(f.file_url)}
+                            </div>
                           </div>
-                        </a>
+                        ) : (
+                          <a href={f.file_url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+                            <div style={{ height: 86, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, background: 'var(--bg)', borderRadius: 'var(--r-md)' }}><Icon glyph="📄" size="1em" /></div>
+                            <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4, wordBreak: 'break-word', lineHeight: 1.35 }}>
+                              {f.file_name || attachFileName(f.file_url)}
+                            </div>
+                          </a>
+                        )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{kbText(f.size_bytes)}{f._new ? tr(" · ยังไม่บันทึก") : ''}</span>
                           {canRecord && (

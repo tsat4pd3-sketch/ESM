@@ -183,3 +183,28 @@ export function AttachImage({
     </>
   );
 }
+
+/* ── 🔗 AttachFileLink — ลิงก์ชื่อไฟล์แนบที่ "อาจเป็นรูปหรือเอกสาร" (23/12 · ผลตรวจจุดอัปโหลด) ─────────
+   ตารางไฟล์แนบ (NPI Deliverables · Drawing/ECI · RFQ) โชว์เป็น **ชื่อไฟล์** ไม่ใช่รูปย่อ
+   เดิมเป็น `<a target="_blank">` ทั้งหมด ⇒ รูปเด้งออกจากหน้าที่กรอกค้าง (กฎ §6.39)
+   ⇒ รูป (ดูจากนามสกุลใน URL) = ปุ่มเปิด `<ImageLightbox>` ในหน้า · เอกสาร (PDF/Office/CAD) = แท็บใหม่ตามเดิม
+   (เบราว์เซอร์เปิด PDF ในแท็บได้ · ไฟล์ Office ดาวน์โหลด) */
+const IMG_URL_RE = /\.(jpe?g|png|webp|gif)(\?|$)/i;
+export function AttachFileLink({ url, label, title = null, style = null }) {
+  const [open, setOpen] = useState(false);
+  if (!url) return null;
+  const text = label || decodeURIComponent(String(url).split('/').pop().split('?')[0]);
+  if (!IMG_URL_RE.test(url)) {
+    return <a href={url} target="_blank" rel="noreferrer" title={title || undefined} style={{ color: 'var(--blue)', ...style }}>{text}</a>;
+  }
+  return (
+    <>
+      <button type="button" className="tbtn" onClick={() => setOpen(true)} title={title || tr('แตะเพื่อดูรูปขยาย')}
+        style={{ padding: 0, border: 'none', background: 'none', cursor: 'zoom-in', color: 'var(--blue)',
+          font: 'inherit', textAlign: 'left', ...style }}>
+        <Icon glyph="🖼️" size="1em" /> {text}
+      </button>
+      {open && <ImageLightbox items={[{ url, title: title || text }]} index={0} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

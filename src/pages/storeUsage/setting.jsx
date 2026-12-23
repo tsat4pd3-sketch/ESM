@@ -14,7 +14,7 @@ import ImageCropModal from '../../components/ImageCropModal';
 import { cropStd } from '../../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { AttachImage } from '../../components/ImageLightbox';
 import { acceptImageFile } from '../../utils/acceptImageFile';
-import { uploadOpts } from '../../utils/storageUpload';
+import { uploadOpts, extOfBlob, withMime } from '../../utils/storageUpload';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { fetchAllPages } from '../../utils/fetchByIds';
@@ -114,8 +114,8 @@ export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {
     if (!ids.length || !file) return;
     const first = rows.find(r => r.id === ids[0]);
     setBusy(true);
-    const path = `items/${first.mat_no}-${Date.now()}.webp`;
-    const up = await supabase.storage.from(SU_BUCKET).upload(path, file, uploadOpts({ contentType: file.type }));
+    const path = `items/${first.mat_no}-${Date.now()}.${extOfBlob(file, 'webp')}`;   // นามสกุลจากชนิดจริง (23/12)
+    const up = await supabase.storage.from(SU_BUCKET).upload(path, withMime(file, path), uploadOpts());
     if (up.error) { setBusy(false); toast.error(`${tr('อัปโหลดรูปไม่สำเร็จ')}: ${up.error.message}`); return; }
     const oldPaths = rows.filter(r => ids.includes(r.id)).map(r => r.image_path);
     const done = await setPathFor(ids, path, tr('บันทึกรูปวัสดุ'));

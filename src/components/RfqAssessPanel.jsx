@@ -15,6 +15,7 @@
      · ไฟล์: อัปขึ้น bucket ก่อน → insert แถว · insert ล้ม = ลบไฟล์คืน · ลบ = ลบแถวได้ (นับแถว) ค่อยลบไฟล์
    ══════════════════════════════════════════════════════════════════════════ */
 import { useEffect, useState, useContext } from 'react';
+import { AttachFileLink } from './ImageLightbox';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import { toast } from './Toast';
@@ -90,9 +91,9 @@ export function RfqFilesCard({ rfq, files, canEdit, canAssess, fullName, onReloa
               <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', marginBottom: 3 }}><Icon glyph={fileKindMeta(g.k).icon} size="1em" /> {fileKindMeta(g.k).label} · {g.rows.length}</div>
               {g.rows.map(f => (
                 <div key={f.id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, padding: '2px 0' }}>
-                  <a href={f.file_url} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${f.file_name || ''} · ${fmtSize(f.size_bytes)} · ${f.uploaded_by_name || '—'} · ${fmtDateTime(f.created_at)}`}>
-                    {f.file_name || f.file_url.split('/').pop()}
-                  </a>
+                  <AttachFileLink url={f.file_url} label={f.file_name || f.file_url.split('/').pop()}
+                    title={`${f.file_name || ''} · ${fmtSize(f.size_bytes)} · ${f.uploaded_by_name || '—'} · ${fmtDateTime(f.created_at)}`}
+                    style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} />
                   <span style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{fmtSize(f.size_bytes)}</span>
                   {canUploadKind(f.kind, { canEdit, canAssess }) && <DeleteButton onClick={() => del(f)} title={tr("ลบไฟล์")} />}
                 </div>

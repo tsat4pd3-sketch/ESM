@@ -81,7 +81,7 @@ export default function QualityPhotoField({
 
       {cropFile && (
         <ImageCropModal
-          file={cropFile} quality={0.8} webp
+          file={cropFile} quality={0.8} webp allowGif={false}
           {...(std ? cropStd(std) : { aspect: QUALITY_IMG_ASPECT, outputSize: 1024 })}
           allowFull={!std} fullDefault={!std}
           fullHint={std ? '' : tr("เก็บทั้งภาพไว้ — ค่าแนะนำสำหรับรูปหลักฐาน")}

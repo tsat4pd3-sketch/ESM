@@ -2917,7 +2917,9 @@ test('🛡️ mtn-status-no-neq — คิวรี mtn_orders ห้ามก�
        RLS ปฏิเสธ UPDATE ก็ "0 แถว ไม่มี error" เหมือนกัน ⇒ **แถวยังชี้ไฟล์เก่า แต่ไฟล์หายแล้ว**
        = รูปเสียถาวร กู้ไม่ได้ (เจอจริง 3 จุด: `PEDocs.attachImage` · `operator` รูปพนักงาน
        · `Report` Reset ใบ 4M · `Management` แนบเอกสาร 4M) */
-const STORAGE_REMOVERS = ['removeMtnImg', 'removeActionImg', 'removeQualityImg', 'removePeImage', 'removeImg', 'removeRackImg'];
+const STORAGE_REMOVERS = ['removeMtnImg', 'removeActionImg', 'removeQualityImg', 'removePeImage', 'removeImg', 'removeRackImg',
+  /* 23/12 ผลตรวจจุดอัปโหลด — 2 ตัวนี้หลุดด่าน list-complete (บรรทัด .remove() ห่างจากชื่อฟังก์ชันเกินหน้าต่าง) */
+  'removeImpImage', 'removeAttachment'];
 /* 🔑 ลายเซ็นต้องเป็นข้อความที่อยู่ **บรรทัดเดียวกับ `.delete()`** (ด่านนี้ไล่ทีละบรรทัด)
    — chain ที่ขึ้นบรรทัดใหม่ `from(…)` จะอยู่คนละบรรทัดกับ `.delete()` ⇒ ใส่ชื่อตารางไม่ติด */
 const STORAGE_DEL_ALLOW = {
@@ -2934,6 +2936,9 @@ const STORAGE_DEL_ALLOW = {
      (`eq('image_url', …)`) จะเจอ **แถวของไลน์นี้เอง** ถ้า delete นั้นถูก RLS ปฏิเสธเงียบ
      ⇒ shared.data มี 1 แถว ⇒ ไม่ลบไฟล์ · fail-closed ครบทั้ง 2 ทางอยู่แล้ว */
   'src/pages/LineSetup.jsx': ["from('production_lines').delete()"],
+  /* 23/12 — removeAttachment ที่อยู่ "ก่อน" delete คือของฟังก์ชัน add คนละตัว:
+     ลบไฟล์ที่เพิ่งอัปแต่ insert แถวไม่สำเร็จ (ไม่มีแถวไหนชี้ไฟล์นั้น) · ตัว del เองนับแถวด้วย checkWriteRows ก่อนลบไฟล์ */
+  'src/components/RfqAssessPanel.jsx': ["from('mkt_rfq_files').delete()"],
 };
 /** ตำแหน่งแรกในข้อความที่ "ลบไฟล์ใน storage" — ทั้งเรียกตรงและผ่าน helper */
 const removeAt = (txt) => {
@@ -12230,7 +12235,7 @@ const UPLOAD_SITES = {
   'src/pages/report/FourMTab.jsx': { n: 1, via: 'resizeImage 1280px (รูปยืนยันคุณภาพ QA)',    tokens: ['resizeImage'] },
   'src/pages/Improvements.jsx': { n: 1, via: 'resizeImage 1280px (รูปก่อน/หลังไคเซ็น)',    tokens: ['resizeImage'] },
   'src/pages/PEDocs.jsx':       { n: 1, via: 'resizeImage 2560px/q0.9 (รูปในเอกสาร PE)',   tokens: ['resizeImage'] },
-  'src/pages/operator.jsx':     { n: 2, via: 'resizeImage (เอกสารอบรม · PDF ส่งดิบ ≤20MB) + ImageCropModal (รูปพนักงาน)', tokens: ['resizeImage', 'ImageCropModal'] },
+  'src/pages/operator.jsx':     { n: 1, via: 'ImageCropModal (รูปพนักงาน) · เอกสารอบรม skill 100 ย้ายไป uploadAttachmentInfo(ojt-files) 23/12', tokens: ['ImageCropModal', 'uploadAttachmentInfo'] },
   'src/pages/Register.jsx':     { n: 1, via: 'ImageCropModal 480px webp (รูปพนักงานใหม่)', tokens: ['ImageCropModal'] },
   'src/pages/ProductMaster.jsx':        { n: 1, via: 'ImageCropModal 480px (รูปสินค้า)', tokens: ['ImageCropModal'] },
   'src/pages/productMaster/PartsMasterPanel.jsx': { n: 1, via: 'ImageCropModal 480px (รูปพาร์ท · แยกจาก ProductMaster 04/12)', tokens: ['ImageCropModal'] },
@@ -12355,6 +12360,12 @@ const ATTACH_IMG_PAGES = {
   'src/pages/Improvements.jsx':           'รูปก่อน/หลังของโปรเจคไคเซ็น',
   'src/pages/report/FourMTab.jsx':        'รูปจากผู้แจ้งในโมดัล QA Approve',
   'src/components/inspect/PointZoom.jsx': 'รูปโคลสอัพของจุดตรวจ (PM/QA) — เปลือกบางบน ImageLightbox',
+  /* 23/12 ผลตรวจจุดอัปโหลด — 5 จอที่ยังเปิดรูปแนบด้วยแท็บใหม่ */
+  'src/components/SparePartMaster.jsx':   'รูปอะไหล่ในทะเบียน (เดิม window.open)',
+  'src/pages/OjtTraining.jsx':            'รูปแนบในใบอบรม OJT (เดิม <a target=_blank>)',
+  'src/components/NpiPartPanel.jsx':      'ไฟล์ Deliverable ของ NPI — รูปเปิดในหน้าผ่าน AttachFileLink',
+  'src/components/NpiDrawingsEci.jsx':    'ไฟล์ Drawing/ECI — รูปเปิดในหน้าผ่าน AttachFileLink',
+  'src/components/RfqAssessPanel.jsx':    'เอกสารแนบ RFQ — รูปเปิดในหน้าผ่าน AttachFileLink',
 };
 
 test('🛡️ attach-image-zoomable — จอที่โชว์รูปแนบต้องใช้ ImageLightbox ของกลาง (ห้ามเปิดแท็บใหม่)', () => {
@@ -14962,4 +14973,51 @@ test('🎚️ switch-display-checkbox — ห้ามใช้ช่องต�
     });
   }
   assert.deepEqual(bad, [], `\n❌ ใช้ <Switch> จาก components/Switch.jsx\n${bad.join('\n')}\n`);
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   📷 กวาดจุดอัปโหลดทั้งระบบ (23/12 · ผลตรวจ 8 ข้อ) — 3 ด่าน
+   ① storage-bucket-rules-complete — ทุกถังที่โค้ดอัปขึ้น ต้องมีเพดานใน `BUCKET_RULES`
+      (`src/utils/storageUpload.js`) ⇒ `bucketReject()` เตือนเป็นภาษาคนก่อนอัป แทน 413/400 ดิบจาก server
+      ถังใหม่ = เติมแถวในทะเบียน (ค่าจริงจาก `select id, file_size_limit, allowed_mime_types from storage.buckets`)
+   ② file-attach-checks-bucket — ตัวแนบไฟล์กลางต้องผ่าน withMime + bucketReject
+      (supabase-js ห่อ Blob เป็น FormData แล้ว **ทิ้ง contentType** ⇒ MIME มาจาก blob.type เท่านั้น
+       ว่าง = octet-stream ⇒ ถังที่จำกัดชนิดปฏิเสธ)
+   ③ layout-gif-cap — compressToWebp ต้องคงเพดาน GIF (ส่งต้นฉบับทั้งไฟล์ = กิน egress)
+   📄 docs/modules/storage-images.md §เพดานถัง
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ storage-bucket-rules-complete — ทุกถังที่อัปโหลดต้องอยู่ใน BUCKET_RULES', async () => {
+  const { BUCKET_RULES } = await import('../storageUpload.js');
+  const known = new Set(Object.keys(BUCKET_RULES));
+  const consts = {};
+  const missing = new Set();
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, f);
+    if (rel.startsWith('src/utils/__tests__')) continue;
+    const src = stripComments(readFileSync(f, 'utf8'));
+    for (const m of src.matchAll(/(?:const|let)\s+(\w*BUCKET\w*)\s*=\s*'([a-z0-9-]+)'/g)) consts[m[1]] = m[2];
+    for (const m of src.matchAll(/storage\s*\.from\(\s*'([a-z0-9-]+)'\s*\)\s*\.upload\(/g)) {
+      if (!known.has(m[1])) missing.add(`${rel} → '${m[1]}'`);
+    }
+  }
+  for (const [k, v] of Object.entries(consts)) if (/BUCKET$/.test(k) && !known.has(v)) missing.add(`ค่าคงที่ ${k} = '${v}'`);
+  assert.deepEqual([...missing], [], '\n\n❌ อัปโหลดเข้าถังที่ไม่มีใน BUCKET_RULES (src/utils/storageUpload.js):\n   • '
+    + [...missing].join('\n   • ') + '\n   แก้: เติมแถว { maxMB, mimes } ตามค่าจริงของ storage.buckets ทั้ง Main/DR\n');
+});
+
+test('🛡️ file-attach-checks-bucket — uploadAttachmentInfo ต้อง withMime + bucketReject ก่อนอัป', () => {
+  const src = stripComments(readSrc('src/utils/fileAttach.js'));
+  const up = src.indexOf('.upload(');
+  assert.ok(up > 0, 'ไม่เจอ .upload( ใน fileAttach.js');
+  const before = src.slice(0, up);
+  assert.ok(/withMime\(/.test(before), '❌ fileAttach.js ต้องเรียก withMime() ก่อน .upload() — ไฟล์ MIME ว่างจะถูกถังปฏิเสธ');
+  assert.ok(/bucketReject\(/.test(before), '❌ fileAttach.js ต้องเรียก bucketReject() ก่อน .upload() — เตือนเพดานเป็นภาษาคน');
+});
+
+test('🛡️ layout-gif-cap — compressToWebp ต้องคงเพดานขนาด GIF', () => {
+  const src = stripComments(readSrc('src/utils/layoutImage.js'));
+  const i = src.indexOf('compressToWebp');
+  assert.ok(i >= 0, 'ไม่เจอ compressToWebp');
+  assert.ok(/GIF_MAX_BYTES/.test(src) && /isGifFile\(/.test(src),
+    '❌ layoutImage.js ต้องเช็ค isGifFile + GIF_MAX_BYTES — GIF ส่งต้นฉบับทั้งไฟล์ ไม่มีเพดาน = egress บาน');
 });

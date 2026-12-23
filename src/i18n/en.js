@@ -19516,7 +19516,7 @@ const EN = {
   "ค่ารวมติดลบไม่ได้": "Total cannot be negative",
   "เหตุผล \"อื่นๆ\" ต้องระบุรายละเอียด": "Reason \"Other\" needs details",
   "อนุมัติไม่สำเร็จ — ไม่มีแถวถูกเขียน": "Approval failed — no rows written",
-  "รูปพนักงานใช้ไฟล์ GIF (ภาพขยับ) ไม่ได้ — ไฟล์ใหญ่กว่ารูปนิ่งหลายสิบเท่าจนเปลืองพื้นที่ระบบ · กรุณาใช้รูปนิ่ง JPG หรือ PNG แทน": "Employee photos cannot be GIF (animated) — tens of times larger than a still image and wastes storage · please use a still JPG or PNG",
+  "ช่องนี้ใช้ไฟล์ GIF (ภาพขยับ) ไม่ได้ — ไฟล์ใหญ่กว่ารูปนิ่งหลายสิบเท่าจนเปลืองพื้นที่ระบบ · กรุณาใช้รูปนิ่ง JPG หรือ PNG แทน": "This field cannot take GIF (animated) — tens of times larger than a still image and wastes storage · please use a still JPG or PNG",
   "ไม่สามารถแสดงตัวอย่างรูปนี้ได้ — ไฟล์น่าจะเป็นฟอร์แมตที่เบราว์เซอร์ไม่รองรับ · ตั้งกล้องให้ถ่ายเป็น JPEG แล้วลองใหม่ (Samsung: ตั้งค่ากล้อง → รูปแบบภาพ → ปิด HEIF · iPhone: ตั้งค่า → กล้อง → รูปแบบ → \"เข้ากันได้มากที่สุด\")": "Cannot preview this image — the file format is probably not supported by the browser · set the camera to JPEG and try again (Samsung: Camera settings → Picture format → turn off HEIF · iPhone: Settings → Camera → Formats → \"Most Compatible\")",
   "บีบอัดรูปไม่สำเร็จ กรุณาลองใหม่หรือเปลี่ยนรูป": "Image compression failed, please try again or choose another image",
   "ไม่สามารถใช้รูปนี้ได้ ไฟล์อาจเป็นฟอร์แมตที่ไม่รองรับ": "Cannot use this image, the file may be an unsupported format",
@@ -22179,6 +22179,9 @@ const EN = {
   'ขวา': 'Right',
   'คอลัมน์ (Columns)': 'Columns',
   'กลุ่มที่นับ (Group by)': 'Group by',
+  // 📷 กวาดจุดอัปโหลด 23/12
+  'บันทึกรูปไม่สำเร็จ (ไม่มีแถวถูกอัปเดต — ไม่มีสิทธิ์แก้โปรเจคนี้)': 'Image save failed (no row updated — no permission to edit this project)',
+  'แตะเพื่อดูรูปขยาย': 'Tap to view full image',
 };
 
 export default EN;

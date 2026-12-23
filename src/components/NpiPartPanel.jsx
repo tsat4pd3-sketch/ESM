@@ -2,6 +2,7 @@
    สถานะเอกสาร "approved" ต้องมี npi:approve (บันทึกชื่อผู้อนุมัติ — DB check บังคับ)
    ไฟสี/สรุปมาจาก utils/npi.js เท่านั้น */
 import { useState, useMemo } from 'react';
+import { AttachFileLink } from './ImageLightbox';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
@@ -298,7 +299,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
                             <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                                 {refLink(d)}
-                                {d.file_url && <a href={d.file_url} target="_blank" rel="noreferrer" style={{ color: 'var(--blue)', fontSize: 11.5 }}>{fileName(d.file_url).slice(0, 22)}</a>}
+                                {d.file_url && <AttachFileLink url={d.file_url} label={fileName(d.file_url).slice(0, 22)} title={fileName(d.file_url)} style={{ fontSize: 11.5 }} />}
                                 {mayEdit && <FilePick onFile={f => attach(d, f)} label={d.file_url ? '↻' : ''} />}
                               </div>
                             </td>

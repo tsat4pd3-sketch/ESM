@@ -3543,6 +3543,9 @@ Andon ที่อ่านไม่ออกคือ Andon ที่ไม่�
   รูปหลักฐานของเสีย (`QualityPhotoField` → DailyReport/QualityBins/ScrapReport) · บันทึกรายเดือน KPI ·
   action บอร์ด Obeya · รูปชิ้นงานใน `/qa-setup` · ไคเซ็น (`Improvements` การ์ด + ฟอร์ม) · `Report` โมดัล QA Approve
 - **มีด่าน** `attach-image-zoomable` ใน `regressionGuards` (ทะเบียนหน้า + กัน `window.open` + กัน PointZoom วาดฉากซ้ำ)
+- 🔗 **ตารางไฟล์แนบที่โชว์เป็น "ชื่อไฟล์" (รูปหรือเอกสารก็ได้) = `<AttachFileLink url label />`** (23/12 · ไฟล์เดียวกัน)
+  — นามสกุลรูป (jpg/png/webp/gif) = ปุ่มเปิด lightbox ในหน้า · PDF/Office/CAD = `<a target="_blank">` ตามเดิม
+  · ใช้ที่ NPI Deliverables · Drawing/ECI · เอกสารแนบ RFQ · รูปอะไหล่ (`SparePartMaster`) + รูปแนบใบ OJT ย้ายมาใช้ `<AttachImage>` แล้ว
 
 ---
 

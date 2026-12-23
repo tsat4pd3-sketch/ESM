@@ -820,8 +820,10 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
         imgPayload[field] = supabaseDR.storage.from('improvement-images').getPublicUrl(path).data.publicUrl;
       }
       if (Object.keys(imgPayload).length) {
-        const { error: imgErr } = await supabaseDR.from('improvements').update(imgPayload).eq('id', row.id);
-        if (imgErr) throw imgErr;
+        const imgRes = await supabaseDR.from('improvements').update(imgPayload).eq('id', row.id).select('id');
+        if (imgRes.error) throw imgRes.error;
+        /* 🔴 RLS ปฏิเสธ UPDATE = 0 แถวไม่มี error ⇒ แถวยังชี้รูปเก่า — ห้ามลบรูปเก่าทิ้ง (23/12) */
+        if (!(imgRes.data || []).length) throw new Error(tr("บันทึกรูปไม่สำเร็จ (ไม่มีแถวถูกอัปเดต — ไม่มีสิทธิ์แก้โปรเจคนี้)"));
         if (imgPayload.image_before_url && row.image_before_url) removeImpImage(row.image_before_url);
         if (imgPayload.image_after_url && row.image_after_url) removeImpImage(row.image_after_url);
       }
@@ -850,8 +852,10 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
 
   const handleDelete = async (imp) => {
     if (!await askConfirm(`${tr("ลบโปรเจค")} "${imp.title}"?`)) return;
-    const { error } = await supabaseDR.from('improvements').delete().eq('id', imp.id);
-    if (error) { toast.error(error.message); return; }
+    const delRes = await supabaseDR.from('improvements').delete().eq('id', imp.id).select('id');
+    if (delRes.error) { toast.error(delRes.error.message); return; }
+    /* 🔴 0 แถว = RLS ปฏิเสธเงียบ ⇒ โปรเจคยังอยู่ ห้ามลบรูปตาม (23/12) */
+    if (!(delRes.data || []).length) { toast.error(tr("ลบไม่สำเร็จ (0 แถว) — รูปและประวัติยังอยู่ครบ")); return; }
     // ลบรูปหลัง DB สำเร็จ (กติกา CLAUDE.md — กันไฟล์กำพร้า)
     removeImpImage(imp.image_before_url);
     removeImpImage(imp.image_after_url);

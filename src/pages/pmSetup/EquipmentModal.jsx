@@ -1355,7 +1355,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
                 {activePinKey && <p style={{ fontSize: 11, color: 'var(--muted)', margin: '4px 0 0' }}>{tr('✦ หมุนไปเฟรมที่เห็นจุดชัด แล้วคลิกวางตำแหน่ง')}</p>}
               {/* คิวครอบรูป — เลือกหลายไฟล์ = ครอบทีละใบ (ผู้ใช้เลือกกรอบเอง ไม่ auto-crop) */}
               {cropQueue[0] && (
-                <ImageCropModal
+                <ImageCropModal allowGif={false}   /* 🚫 ถัง pm-images รับแค่ jpeg/png/webp — GIF ผ่านครอปไป = server ปฏิเสธ (23/12) */
                   /* 📐 กรอบครอบเป็น "แนวนอน" (4:3) — เดิม 3:4 แนวตั้ง สวนทางกับที่จอตรวจต้องการ
                      (วัดจริงที่ 390px 23/09: แนวนอนเต็มความกว้างพอดี · แนวตั้งเหลือขอบว่างข้างละครึ่งจอ)
                      outputSize 900→1200 เพื่อให้ด้านยาวยังได้ 1200px เท่าเดิม —

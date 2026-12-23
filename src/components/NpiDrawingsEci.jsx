@@ -3,6 +3,7 @@
    · ECI ปิด implemented ได้ต่อเมื่อทุกขาที่ติ๊กว่ากระทบผูกของจริง (utils/npi.eciMissingLinks + DB check)
    · ขา "กระบวนการ" = ใบ 4M Method ใน /report (ไม่สร้างใบ 4M ให้เอง — คนเปิดใบเองแล้วมาผูก) */
 import { useState, useEffect, useMemo } from 'react';
+import { AttachFileLink } from './ImageLightbox';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
@@ -188,7 +189,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                     <td style={tdSt}><Pill label={tr(DWG_STATUS[dw.status]?.label) || dw.status} color={DWG_STATUS[dw.status]?.color} /></td>
                     <td style={{ ...tdSt, maxWidth: 260 }}>{dw.description || ''}</td>
                     <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                      {dw.file_url && <a href={dw.file_url} target="_blank" rel="noreferrer" style={{ color: 'var(--blue)' }}>{(dw.file_name || fileName(dw.file_url)).slice(0, 24)}</a>}
+                      {dw.file_url && <AttachFileLink url={dw.file_url} label={(dw.file_name || fileName(dw.file_url)).slice(0, 24)} title={dw.file_name || fileName(dw.file_url)} />}
                       {dw.external_url && <> <a href={dw.external_url} target="_blank" rel="noreferrer" style={{ color: 'var(--blue)' }}>{tr('ลิงก์')}</a></>}
                       {!dw.file_url && !dw.external_url && <span style={{ color: 'var(--amber)', fontSize: 11.5 }}>{tr('ไม่มีไฟล์')}</span>}
                     </td>

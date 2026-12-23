@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useContext } from 'react';
 import { MoreMark } from '../components/InfoMore';
 import { orgValues } from '../utils/listOrder';
-import { toDecodableImage } from '../utils/heicToJpeg';
+import { acceptImageFile } from '../utils/acceptImageFile';
 import { compressLayoutImage } from '../utils/layoutImage';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -651,7 +651,9 @@ export default function LineSetup({ embedded = false } = {}) {
     try {
       setIsUploading(true);
       // HEIC/HEIF จากกล้องมือถือ → แปลงเป็น JPEG ก่อนทุกอย่าง เพื่อให้ ext/ชนิดที่ derive ต่อจากนี้ถูกต้องตาม
-      file = await toDecodableImage(file);
+      // 📷 23/12 ผ่านด่านกลาง acceptImageFile — เลือก PDF/Excel มา = toast บอกเหตุผล (เดิมอัปขึ้นไปเงียบๆ)
+      file = await acceptImageFile(file);
+      if (!file) { setIsUploading(false); return; }
       const fileExt = file.name.split('.').pop();
       const safeLineName = selectedLine.replace(/[^a-zA-Z0-9]/g, '_');
       // บีบรูปผังก่อนอัปโหลด — ผังไลน์บีบเบา 2560px/2.5MB q0.9 (ดู CLAUDE.md "Storage & รูปภาพ") · GIF ส่งทั้งไฟล์คงการเคลื่อนไหว
@@ -1279,7 +1281,7 @@ export default function LineSetup({ embedded = false } = {}) {
               {canEdit && (
                 <label style={uploadBtnSt}>
                   {isUploading ? tr("อัปโหลด...") : <><Icon glyph="➕" size="1em" /> {tr("อัปโหลดรูป")}</>}
-                  <input type="file" hidden onChange={handleUploadImage} disabled={isUploading} />
+                  <input type="file" accept="image/*" hidden onChange={handleUploadImage} disabled={isUploading} />
                 </label>
               )}
             </div>
@@ -1492,7 +1494,7 @@ export default function LineSetup({ embedded = false } = {}) {
               )}
               <label style={{ fontSize: 12, color: 'var(--blue)', cursor: 'pointer' }}>
                 {isUploading ? tr("อัปโหลด...") : <><Icon glyph="🔄" size="1em" /> {tr("เปลี่ยนรูปภาพ")}</>}
-                <input type="file" hidden onChange={handleUploadImage} disabled={isUploading} />
+                <input type="file" accept="image/*" hidden onChange={handleUploadImage} disabled={isUploading} />
               </label>
             </div>
           )}

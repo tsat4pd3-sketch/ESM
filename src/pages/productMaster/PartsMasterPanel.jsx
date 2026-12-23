@@ -430,7 +430,7 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
                 </div>
               </div>
               {cropFile && (
-                <ImageCropModal file={cropFile} {...cropStd('item')}
+                <ImageCropModal file={cropFile} {...cropStd('item')} allowGif={false}
                   title={tr('จัดตำแหน่งรูปพาร์ทให้ตรงกรอบ')}
                   onCancel={() => setCropFile(null)}
                   onConfirm={f => { setImageFile(f); setCropFile(null); }} />

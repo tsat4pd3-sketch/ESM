@@ -25,6 +25,7 @@ import { xlsxDocName } from '../utils/csvDoc';
 import { computeSpareRank, safetyStockIssue, stockState, RANK_META, RANK_RULE, monthKeysBack,
   spareRankRules, rankRuleFor, rankRuleIsCustom, RANK_RULE_COLS } from '../utils/spareRank';
 import ImageCropModal from './ImageCropModal';
+import { AttachImage } from './ImageLightbox';   // 🔍 รูปแนบกดขยายในหน้า (UI §6.39 · 23/12)
 import { cropStd } from '../utils/imageStd';   // 🖼️ รูปของ 640px 1:1 (มาตรฐานกลาง 08/12)
 import { parseSpareSheet, matchExisting, TEMPLATE_HEADERS } from '../utils/spareImport';
 import { pickUnusedColor } from '../utils/colorPick';
@@ -40,7 +41,7 @@ import { ALL } from '../utils/filterLabels';
 import MachineSelect from './MachineSelect';
 import SupplierSelect from './SupplierSelect'; // ผู้ขาย = ทะเบียน DR suppliers (ชิ้นส่วน/อะไหล่ขึ้นก่อน) — 2026-09-08
 import useSuppliers from '../utils/useSuppliers';
-import { uploadOpts } from '../utils/storageUpload';
+import { uploadOpts, extOfBlob } from '../utils/storageUpload';
 import { DeleteButton } from './IconButton';
 import { SpareDemandBanner } from './PmSpares';
 import { tr, dateLocale } from '../utils/i18n';
@@ -405,7 +406,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
                 <tr key={p.id}>
                   <td style={td}>
                     {p.image_url
-                      ? <img loading="lazy" src={p.image_url} alt="" style={{ width: 34, height: 34, objectFit: 'cover', borderRadius: 5, border: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => window.open(p.image_url, '_blank')} />
+                      ? <AttachImage url={p.image_url} title={p.name} alt="" lazy imgStyle={{ width: 34, height: 34, maxHeight: 34, objectFit: 'cover', borderRadius: 5, border: '1px solid var(--border)' }} />
                       : <div style={{ width: 34, height: 34, borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', border: '1px dashed var(--border)', display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--muted)' }}><Icon glyph="🔩" size="1em" /></div>}
                   </td>
                   <td style={td}>
@@ -657,7 +658,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
   const onCropped = async (blob) => {
     setCropFile(null);
     try {
-      const path = `spare/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+      const path = `spare/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${extOfBlob(blob)}`;   // นามสกุลจากชนิดจริง (23/12)
       const { error } = await supabaseDR.storage.from('mtn-images').upload(path, blob, uploadOpts({ upsert: true, contentType: blob.type }));
       if (error) throw error;
       setImg(supabaseDR.storage.from('mtn-images').getPublicUrl(path).data.publicUrl);
@@ -879,7 +880,7 @@ function PartEditModal({ part, cats, teams, shelfOpts, rackCells = [], secOpts =
             </div>
           </div>
       </Modal>
-      {cropFile && <ImageCropModal file={cropFile} {...cropStd('item')} title={tr('จัดรูปอะไหล่')} onCancel={() => setCropFile(null)} onConfirm={onCropped} />}
+      {cropFile && <ImageCropModal file={cropFile} {...cropStd('item')} allowGif={false} title={tr('จัดรูปอะไหล่')} onCancel={() => setCropFile(null)} onConfirm={onCropped} />}
     </>
   );
 }

@@ -1518,7 +1518,7 @@ export default function ProductMaster() {
                 </div>
               </Field>
               {cropFile && (
-                <ImageCropModal file={cropFile} {...cropStd('item')}
+                <ImageCropModal file={cropFile} {...cropStd('item')} allowGif={false}
                   title={tr('จัดตำแหน่งรูป Product ให้ตรงกรอบ')}
                   onCancel={() => setCropFile(null)}
                   onConfirm={f => { setImageFile(f); setCropFile(null); }} />

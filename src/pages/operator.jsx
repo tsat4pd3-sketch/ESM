@@ -12,7 +12,6 @@ import ToggleDot from '../components/ToggleDot';
 import { filterLinesByDept, getLineFamilyIds } from '../utils/lineHierarchy';
 import LineSelect from '../components/LineSelect';
 import { loadLinesRes, loadProductionLines } from '../utils/useProductionLines';
-import resizeImg from '../utils/resizeImage';
 import { fmtDateMedium } from '../utils/dateFormat';
 import ImageCropModal from '../components/ImageCropModal';
 import { cropStd } from '../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
@@ -45,6 +44,7 @@ import SkillEditHistory from '../components/SkillEditHistory';
 import { loadPmTeams, pmTeamsSync, DEFAULT_TEAMS } from '../utils/pmTeams';
 import { teamKeyOf } from '../utils/mtnTeams';
 import { uploadOpts } from '../utils/storageUpload';
+import { uploadAttachmentInfo } from '../utils/fileAttach';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { fetchByIds } from '../utils/fetchByIds';
 import SkillEvidencePanel from '../components/SkillEvidencePanel';
@@ -67,11 +67,6 @@ const SkillRadarPanel = lazy(() => import('../components/SkillRadarPanel'));
 const SignatureModal = lazy(() => import('../components/SignatureModal'));
 
 
-// บีบรูปก่อนอัปโหลด — ตัวจริงอยู่ src/utils/resizeImage.js (ห้ามก๊อปโค้ดบีบรูปซ้ำอีก)
-// ⚠️ ก๊อปเดิมที่นี่ **ไม่มี img.onerror** → ไฟล์ที่เบราว์เซอร์ decode ไม่ได้ (.heic จากกล้องมือถือ /
-//    in-app browser ของ LINE) ทำให้ Promise ค้างตลอดกาล — ปุ่มบันทึกหมุนไม่จบ ไม่มี error ไม่มี toast
-//    ตัวกลางลอง createImageBitmap ก่อน · revoke object URL ทุกทาง · โยน error ที่บอกวิธีแก้
-const resizeImage = (file, maxPx = 1280, quality = 0.85) => resizeImg(file, maxPx, quality);
 
 /* สเกลสกิล 5 ระดับ / เพดานขั้น / หมวดสกิล ย้ายไป src/utils/skillLevels.js แล้ว (2026-08-06)
    — เดิมนิยามซ้ำกับ Report.jsx แล้ว drift กัน (import ด้านบน ห้ามนิยามซ้ำที่นี่อีก) */
@@ -419,23 +414,13 @@ export default function Operator() {
     let doc_url = req.doc_url || null;
 
     if (luDocFile) {
-      // รูปบีบผ่าน resizeImage (ได้ .jpg) · PDF ส่งดิบแต่ cap 20MB (สเปคเดียวกับ drawing ฝั่ง QA)
-      // และตั้งนามสกุลตามชนิดไฟล์จริง — เดิม fix .jpg ทำให้ PDF ถูกเก็บผิดฟอร์แมต
-      const isPdf = luDocFile.type === 'application/pdf';
-      if (isPdf && luDocFile.size > 20 * 1024 * 1024) {
-        toast.error(tr("ไฟล์ PDF ต้องไม่เกิน 20MB")); return;
-      }
-      let fileToUpload = luDocFile;
-      if (luDocFile.type.startsWith('image/')) {
-        // resizeImage โยน error เมื่อ decode ไม่ได้/ตัวแปลง HEIC ค้าง — รับไว้โชว์ข้อความ (busy flag reset ที่ finally)
-        try { fileToUpload = await resizeImage(luDocFile); }
-        catch (err) { toast.error(err?.message || tr("อ่านไฟล์รูปไม่ได้")); return; }
-      }
-      const path = `skill-docs/${req.employee_id}_${req.skill_name}_${Date.now()}.${isPdf ? 'pdf' : 'jpg'}`;
-      const { error: upErr } = await supabase.storage.from('four-m-images').upload(path, fileToUpload, uploadOpts({ upsert: false, contentType: isPdf ? 'application/pdf' : 'image/jpeg' }));
-      if (upErr) { toast.error(tr("อัปโหลดเอกสารไม่สำเร็จ")); return; }
-      const { data: urlData } = supabase.storage.from('four-m-images').getPublicUrl(path);
-      doc_url = urlData.publicUrl;
+      /* 🔴 ถังเอกสารอบรม = `ojt-files` (PDF/รูป ≤20MB) — เดิมอัปเข้า `four-m-images` ซึ่งรับแต่รูป ≤5MB
+         ⇒ แนบ PDF **ถูกปฏิเสธทุกครั้ง** (ตรวจ 23/12: ในถังไม่มี skill-docs/ สักไฟล์) และผู้ใช้เห็นแค่ "ไม่สำเร็จ"
+         ใช้ `uploadAttachmentInfo` ตัวกลาง: HEIC→JPEG · บีบรูป · เพดาน 20MB · MIME ถูกแม้ type ว่าง · toast เหตุผลให้เอง
+         ลิงก์เก่าที่อยู่ `four-m-images` (รูป) ยังเปิดได้เหมือนเดิม */
+      const up = await uploadAttachmentInfo('ojt-files', 'skill-docs', luDocFile);
+      if (!up) return;
+      doc_url = up.url;
     }
 
     // เขียนคะแนน + เคลียร์ pending_level ก่อน แล้วค่อยปิดคำขอ — ถ้า upsert ล้ม ห้ามมาร์คคำขอ approved

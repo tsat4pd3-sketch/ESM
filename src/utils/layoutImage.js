@@ -23,6 +23,7 @@
       ถ้าเราตั้งนามสกุลไฟล์เป็น `.webp` ไว้ล่วงหน้า จะได้ไฟล์ PNG ที่ชื่อ .webp
       ⇒ **ต้อง derive นามสกุลจาก `blob.type` ที่ได้จริงเสมอ ห้ามเดา** (ฟังก์ชันนี้ทำให้แล้ว)             */
 import imageCompression from 'browser-image-compression';
+import { isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from './imageFileKind';
 
 /** ความละเอียดสูงสุดของรูปผัง — ห้ามลด (ผังต้องซูมอ่านชื่อสถานี/เลขเครื่องได้) */
 export const LAYOUT_MAX_PX = 2560;
@@ -49,7 +50,11 @@ const extOfType = (type) => ({
  * @returns {Promise<{blob: Blob, ext: string}>}
  */
 export async function compressToWebp(file, { maxPx = LAYOUT_MAX_PX, maxMB = LAYOUT_MAX_MB, quality = 0.9 } = {}) {
-  if (file.type === 'image/gif') return { blob: file, ext: 'gif' };
+  if (isGifFile(file)) {
+    if (file.size > GIF_MAX_BYTES) throw new Error(GIF_TOO_BIG_MSG);
+    const blob = file.type === 'image/gif' ? file : new Blob([file], { type: 'image/gif' });
+    return { blob, ext: 'gif' };
+  }
   const blob = await imageCompression(file, {
     maxSizeMB: maxMB,
     maxWidthOrHeight: maxPx,
@@ -92,7 +97,7 @@ export const compressScreenshotImage = (file) =>
 export const LOGO_MAX_PX = 600;
 export const LOGO_MAX_MB = 0.2;
 export async function compressLogoImage(file) {
-  if (file.type === 'image/gif') throw new Error('โลโก้ไม่รับ GIF — ใช้ PNG หรือ JPG');
+  if (isGifFile(file)) throw new Error('โลโก้ไม่รับ GIF — ใช้ PNG หรือ JPG');
   const blob = await imageCompression(file, {
     maxSizeMB: LOGO_MAX_MB,
     maxWidthOrHeight: LOGO_MAX_PX,

@@ -25,7 +25,7 @@ import useWideModal from './inspect/useWideModal';
 import usePointJump from './inspect/usePointJump';
 import { QA_STAGES } from '../utils/qaStages';
 import { specLabel } from '../utils/qaSpec';
-import { uploadOpts } from '../utils/storageUpload';
+import { uploadOpts, extOfBlob } from '../utils/storageUpload';
 /* 🗜️ รูปโคลสอัพต่อจุดตรวจ — บีบด้วยสเปคเดียวกับรูปจุดตรวจ PM (ของกลาง ห้ามตั้งเลขเองในหน้า) */
 import { compressPhotoImage } from '../utils/layoutImage';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
@@ -320,7 +320,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
   /* ── บันทึกทั้งหมดครั้งเดียว ── */
   /* แผ่น Drawing — บีบไปแล้วตอนเลือกไฟล์ (2560px/2.5MB/q0.9 · tier เดียวกับผัง) · PDF ส่งดิบ ≤20MB */
   const upload = async (file, prefix) => {
-    const ext = file.type === 'application/pdf' ? 'pdf' : 'jpg';
+    const ext = file.type === 'application/pdf' ? 'pdf' : extOfBlob(file);   // บีบไม่สำเร็จ = ไฟล์เดิม (png/webp) — นามสกุลตามชนิดจริง (23/12)
     const path = `parts/${part.id}/${prefix}${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
     const { error: e } = await supabase.storage.from(BUCKET).upload(path, file, uploadOpts());
     if (e) throw new Error(`อัปโหลดรูปไม่สำเร็จ: ${e.message}`);
