@@ -64,14 +64,15 @@ import { QBIN_EMBED } from '../utils/oee';
 import { CUSTOM_SOURCES, CUSTOM_DIMS, CUSTOM_MEASURES, CUSTOM_CHARTS, CUSTOM_TOPN, CUSTOM_SHIFTS, CALC_OPS, sourceOf, chartsFor, normalizeCustom,
   customAggregate, fmtCustom, CUSTOM_SORTS, CUSTOM_BETTER, SERIES_MAX, dim2Options, measure2Options, targetLevel, needsCustomDefects, needsCustomKpi, customExtraSrcs, canSeeSource, STOCK_TYPES, customSensorKinds, calcMeasuresOf, calcText,
   CALC_MAX_TERMS, CUSTOM_TCALCS, CUSTOM_MA_N, tcalcAllowed, tcalcText, calcTerms, dashAlertDue,
-  drillTable, dtRollupPlan, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf, BAR_ORIENTS, canHorizontal, STACK_MODES, stackModeOf, WELL, fieldWells } from '../utils/wfDashCustom';
+  drillTable, dtRollupPlan, isProdSrc, isNowSrc, isSensorSrc, extraColOptions, SENSOR_LIVE_WINS, liveWinOf, BAR_ORIENTS, canHorizontal, STACK_MODES, stackModeOf, WELL, fieldWells, M2_MODES, canCombo, AREA_STACK_MODES,
+  sparkAllowed, sparkDelta, LEGEND_POS, legendPosOf, SERIES_SLOTS, seriesSlotOf, isCombo } from '../utils/wfDashCustom';
 import Modal from './Modal';
 import { ALL } from '../utils/filterLabels';
 import { SENSOR_WINDOWS, DEFAULT_SENSOR_WIN, SENSOR_CHARTS, sensorPlan, sensorSeries, pointsOfKind, fmtSensor, isMinuteWin, sensorLimits, sensorLevel, hasLimits, gaugeMax } from '../utils/wfDashSensor';
 import { mergeKinds, kindOf, SENSOR_KEEP_DAYS, SOURCE_STALE_MIN } from '../utils/integrationKinds';
 import { usePolling } from '../utils/usePolling';
 import { RATE } from '../utils/refreshRates';
-import CustomViz, { SensorGauge } from './WfDashCustomViz';
+import CustomViz, { SensorGauge, KpiSpark, SERIES_COLORS } from './WfDashCustomViz';
 import { PAGE_SHIFTS, isPageShift, applyPageFilter, cardFollowsPage, crossApplies, keepOfSel, applySelToProd, drillNext, drillView, selOf,
   selStillThere, extraOfPath } from '../utils/wfDashFilter';
 import usePageScope from '../utils/usePageScope';
@@ -160,7 +161,7 @@ const SESS_COLS = 'id, work_date, line_name, shift, status, shift_min, oee, oee_
 /* 🧩 การ์ดสร้างเอง แหล่ง "ของเสีย" — ชิ้น = defectQtyAll · 🧪 22/12 เฟส C: PPM ของแหล่งกะผลิตคิดจากแถวชุดนี้ด้วย `ppmFromDefects()`
    ⇒ ต้องมีธงงานทดลอง (is_trial · excl_from_q ตรึง/ทะเบียน) + ใบถัง (ผล QA ของสงสัย) ไม่งั้นแยกงานทดลอง/ของสงสัยไม่ได้ */
 const DFT_COLS = `id, session_id, qty_ng, qty_suspect, qty_repair, description, is_trial, excl_from_q, dr_defect_types(name_th, excl_from_q), prod_orders(mat_no), ${QBIN_EMBED}`;
-const DT_COLS = `id, session_id, started_at, ended_at, duration_min, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min)`;
+const DT_COLS = `id, session_id, started_at, ended_at, duration_min, machine_no, description, dt_category, dt_planned_cap_min, dr_downtime_types(name_th, category, planned_cap_min, six_big_loss)`;
 function useProdData(cards, from, to, reload) {
   const [st, setSt] = useState({ loading: false, err: '', sessions: [], downtimes: [], defects: [], at: 0, truncated: false });
   const want = needsProd(cards);
@@ -759,6 +760,11 @@ function CustomBody({ c, ctx }) {
     r.hidden > 0 ? `${tr('แสดง')} ${r.rows.length} ${tr('อันดับแรก · ซ่อนอีก')} ${r.hidden} ${tr('รายการ')}${e.chart === 'pie' ? ` (${tr('รวมอยู่ในชิ้น "อื่นๆ"')})` : ''}` : null,
     e.chart === 'pie' && rowsView.filter(x => !x.vague && x.value > 0).length > 5 ? tr('วงกลมแสดง 5 ชิ้นแรก ที่เหลือรวมเป็น "อื่นๆ"') : null,
     r.series?.some(s => s.other) ? `${tr('ชุดย่อยเกิน')} ${SERIES_MAX} ${tr('ชุด — ชุดท้ายๆ รวมเป็น "อื่นๆ"')}` : null,
+    e.chart === 'box' && r.notes.boxScale ? `${tr('กล่อง = การกระจายของค่าราย')}${tr(scaleOf(r.notes.boxScale)?.short || r.notes.boxScale)} · ${tr('เส้นกลาง = ค่ากลาง · หนวด = ไม่เกิน 1.5×IQR · จุดแดง = ค่าผิดปกติ')}` : null,
+    e.chart === 'box' && r.notes.boxNoScale ? tr('Box plot ต้องเลือกแท่งละวันขึ้นไป') : null,
+    e.chart === 'waterfall' ? tr('แท่งลอย = ค่าที่เพิ่มของแต่ละกลุ่ม สะสมต่อกัน · แท่งสุดท้าย = รวม') : null,
+    e.chart === 'kpi' && r.notes.sparkHour ? tr('เส้นแนวโน้มต้องเลือกแท่งละวันขึ้นไป') : null,
+    e.chart === 'kpi' && r.spark ? `${tr('เส้นแนวโน้ม: แท่งละ')} 1 ${tr(scaleOf(view.scale)?.short || view.scale)} · ${tr('เทียบเฉพาะในช่วงที่เลือก')}` : null,
     target != null ? `${tr('เส้นประ = เป้า')} ${fmt(target)} (${tr(CUSTOM_BETTER.find(b => b.key === (e.better || 'high'))?.label || '')})` : null,
     c.alert && target != null ? tr('แจ้งเตือนเมื่อไม่ถึงเป้า (วันละครั้ง · ตอนมีคนเปิดแดชบอร์ดนี้)') : null,
     yMin != null && yMin > 0 && ['bar', 'area'].includes(e.chart) ? `${tr('แกนเริ่ม')} ${fmt(yMin)} ${tr('ไม่ใช่ 0 — ความสูงแท่งเทียบสัดส่วนกันไม่ได้')}` : null,
@@ -789,6 +795,10 @@ function CustomBody({ c, ctx }) {
   const crumbText = view.path.length ? `${tr('เจาะลง')}: ${pathText(view.path)}` : '';
   let body = null;
   if (r.total == null && !r.rows.some(x => x.n > 0)) body = <div style={{ ...muted, padding: '8px 0' }}>{tr(c.src === 'wf_open' ? 'ไม่มีงานค้างตอนนี้' : c.src === 'sensor_live' ? 'ไม่มีค่าในช่วงย้อนหลังที่เลือก' : 'ไม่มีข้อมูลในช่วงนี้')}</div>;
+  else if (e.chart === 'kpi' && r.spark) {
+    body = <KpiSpark spark={r.spark} delta={sparkDelta(r.spark)} fmt={fmt} unit={unit} better={e.better || 'high'}
+      color={seriesSlotOf(e, 0) == null ? 'var(--accent)' : SERIES_COLORS[seriesSlotOf(e, 0)]} height={ctx.chartH ? Math.max(48, ctx.chartH - 30) : 56} />;
+  }
   else if (e.chart !== 'kpi') {
     const calcCols = isCalc && !r.series && !e.tcalc ? calcTerms(e).terms.map(t => ({
       label: t.m ? mLabel(t.m) : tr('ค่าคงที่'), f: t.m ? fmtOfMeasure(t.m, CUSTOM_MEASURES[t.m]?.unit) : (v) => fmtCustom(v, ''),
@@ -1628,10 +1638,10 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                           <option value="">{tr('— ไม่มี —')}</option>
                           {dim2Options({ ...cur, dim2: '' }).map(k => <option key={k} value={k}>{tr(CUSTOM_DIMS[k].label)}</option>)}
                         </select>
-                        {cur.dim2 && cur.chart === 'bar' && CUSTOM_MEASURES[cur.measure]?.kind === 'sum' && (
+                        {cur.dim2 && ['bar', 'area'].includes(cur.chart) && CUSTOM_MEASURES[cur.measure]?.kind === 'sum' && (
                           <div style={{ marginTop: 6 }}>
                             <Segmented value={stackModeOf(cur)} onChange={(v) => setC({ stack: v })} label={tr('การเรียงซ้อน (Stacking)')}
-                              options={STACK_MODES.map(x => ({ value: x.key, label: tr(x.label) }))} />
+                              options={(cur.chart === 'area' ? AREA_STACK_MODES : STACK_MODES).map(x => ({ value: x.key, label: tr(x.label) }))} />
                             {stackModeOf(cur) === 'pct' && <div style={{ ...muted, marginTop: 3 }}>{tr('แต่ละแท่ง = 100% ดูสัดส่วนของชุดย่อยในกลุ่มนั้น (ชี้ที่แท่งเห็นค่าจริงด้วย) · ไม่ใช้เส้นเป้า')}</div>}
                           </div>
                         )}
@@ -1645,7 +1655,15 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                           <option value="">{tr('— ไม่มี —')}</option>
                           {measure2Options({ ...cur, measure2: '' }).map(k => <option key={k} value={k}>{tr(CUSTOM_MEASURES[k].label)}</option>)}
                         </select>
-                        {cur.measure2 && <div style={{ ...muted, marginTop: 3 }}>{tr('วาดเป็นกราฟใบที่สองใต้ใบแรก แกนหมวดหมู่เดียวกัน — ไม่ใช่แกน Y รอง (Secondary y-axis) · เลือก "กระจาย (XY)" = ดูความสัมพันธ์ของ 2 ค่า')}</div>}
+                        {canCombo(cur) && (
+                          <div style={{ marginTop: 6 }}>
+                            <Segmented value={cur.m2mode === 'combo' ? 'combo' : 'split'} onChange={(v) => setC({ m2mode: v })} label={tr('วาดค่าที่ 2 แบบ')}
+                              options={M2_MODES.map(x => ({ value: x.key, label: tr(x.label) }))} />
+                          </div>
+                        )}
+                        {cur.measure2 && !(canCombo(cur) && cur.m2mode === 'combo') && <div style={{ ...muted, marginTop: 3 }}>{tr('วาดเป็นกราฟใบที่สองใต้ใบแรก แกนหมวดหมู่เดียวกัน — ไม่ใช่แกน Y รอง (Secondary y-axis) · เลือก "กระจาย (XY)" = ดูความสัมพันธ์ของ 2 ค่า')}</div>}
+                        {cur.measure2 && !canCombo(cur) && ['bar', 'line', 'area'].includes(cur.chart) && <div style={{ ...muted, marginTop: 3 }}>{tr('รวมเป็นกราฟเดียว (Combo) ได้เมื่อ 2 ค่าหน่วยเดียวกัน — หน่วยต่างกันต้องใช้แกน Y สองข้าง ซึ่งระบบยังไม่เปิด')}</div>}
+                        {cur.measure2 && canCombo(cur) && cur.m2mode === 'combo' && <div style={{ ...muted, marginTop: 3 }}>{tr('2 ค่าหน่วยเดียวกัน วาดบนแกน Y เดียวกัน — เทียบความสูงกันได้ตรงๆ')}</div>}
                       </>
                     )}
                     {['bar', 'table', 'pie', 'scatter'].includes(cur.chart) && !CUSTOM_DIMS[cur.dim]?.time && (
@@ -1685,11 +1703,47 @@ function Designer({ draft, setDraft, ctx, sections, onSave, onCancel, onDelete, 
                         </div>
                       </>
                     )}
-                    {['bar', 'line', 'area'].includes(cur.chart) && !cur.dim2 && (
+                    {['bar', 'line', 'area', 'waterfall', 'hist'].includes(cur.chart) && !cur.dim2 && (
                       <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, marginTop: 8 }}>
                         <input type="checkbox" checked={!!cur.labels} onChange={e => upCard({ labels: e.target.checked })} />{tr('ป้ายชื่อข้อมูล (Data labels)')}
                       </label>
                     )}
+                    {sparkAllowed(cur) && (
+                      <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, marginTop: 8 }}>
+                        <input type="checkbox" checked={!!cur.spark} onChange={e => upCard({ spark: e.target.checked })} />{tr('เส้นแนวโน้ม + เทียบช่วงก่อน (Trend axis)')}
+                      </label>
+                    )}
+                    {((cur.dim2 && !['table', 'matrix'].includes(cur.chart)) || cur.chart === 'pie' || isCombo(cur)) && (
+                      <>
+                        <div style={label}>{tr('คำอธิบายแผนภูมิ — ตำแหน่ง (Legend position)')}</div>
+                        <Segmented value={legendPosOf(cur)} onChange={(v) => upCard({ legend: v })} label={tr('ตำแหน่งคำอธิบาย')}
+                          options={LEGEND_POS.map(x => ({ value: x.key, label: tr(x.label) }))} />
+                      </>
+                    )}
+                    {!['kpi', 'gauge', 'table', 'pareto', 'matrix'].includes(cur.chart) && (() => {
+                      /* 🎨 22/12 ข้อ 6 สีรายชุด (Data colors) — เลือกจากพาเลตของธีมเท่านั้น · ตามลำดับในคำอธิบายแผนภูมิ */
+                      const multi = cur.dim2 || ['pie', 'treemap'].includes(cur.chart);
+                      const two = !multi && cur.measure2 && cur.chart !== 'scatter';
+                      const names = multi ? Array.from({ length: SERIES_SLOTS }, (_, i) => `${tr('ลำดับที่')} ${i + 1}`) : two ? [tr('ค่าหลัก'), tr('ค่าที่ 2')] : [tr('สีหลัก')];
+                      const setSlot = (i, v) => { const arr = Array.isArray(cur.colors) ? [...cur.colors] : []; arr[i] = v; upCard({ colors: arr }); };
+                      return (
+                        <>
+                          <div style={label}>{tr('สีข้อมูล (Data colors)')}</div>
+                          {names.map((nm, i) => (
+                            <div key={i} style={{ display: 'flex', gap: 3, alignItems: 'center', marginTop: 3, minWidth: 0 }}>
+                              <span style={{ fontSize: 12, flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nm}</span>
+                              <button type="button" className="tbtn" onClick={() => setSlot(i, null)} aria-pressed={seriesSlotOf(cur, i) == null}
+                                style={{ fontSize: 11, padding: '1px 5px', borderRadius: 6, flex: 'none', border: `1px solid ${seriesSlotOf(cur, i) == null ? 'var(--accent)' : 'var(--border)'}`, background: 'transparent', color: 'var(--text2)' }}>{tr('อัตโนมัติ')}</button>
+                              {Array.from({ length: SERIES_SLOTS }, (_, k) => (
+                                <button key={k} type="button" onClick={() => setSlot(i, k)} aria-label={`${nm} · ${tr('สี')} ${k + 1}`} aria-pressed={seriesSlotOf(cur, i) === k}
+                                  style={{ width: 17, height: 17, flex: 'none', borderRadius: 999, background: SERIES_COLORS[k], cursor: 'pointer', border: `2px solid ${seriesSlotOf(cur, i) === k ? 'var(--text)' : 'transparent'}`, padding: 0 }} />
+                              ))}
+                            </div>
+                          ))}
+                          {multi && <div style={{ ...muted, marginTop: 3 }}>{tr('ลำดับ = ลำดับในคำอธิบายแผนภูมิ · "อื่นๆ" เป็นสีเทาเสมอ · ตั้งเป้าไว้ = สีตามเป้าชนะ')}</div>}
+                        </>
+                      );
+                    })()}
                     {cur.chart === 'pie' && (
                       <>
                         <div style={label}>{tr('รูปวงกลม (Pie / Donut)')}</div>

@@ -131,8 +131,8 @@ test('มิติ/ตัวชี้วัดที่สอง: กติก�
   assert.deepEqual(measure2Options({ src: 'session', dim: 'none', measure: 'oee' }), []);
   assert.match(customError({ src: 'session', dim: 'line', dim2: 'line', measure: 'oee', chart: 'bar' }), /มิติที่สอง/);
   assert.equal(normalizeCustom({ src: 'wf', dim: 'time', dim2: 'machine', measure: 'wf_count', chart: 'bar' }).dim2, '');
-  assert.deepEqual(chartsFor({ dim: 'line', dim2: 'shift', measure: 'oee' }), ['bar', 'table']);
-  assert.deepEqual(chartsFor({ dim: 'time', dim2: 'line', measure: 'oee' }), ['bar', 'line', 'area', 'table']);
+  assert.deepEqual(chartsFor({ dim: 'line', dim2: 'shift', measure: 'oee' }), ['bar', 'table', 'matrix']);
+  assert.deepEqual(chartsFor({ dim: 'time', dim2: 'line', measure: 'oee' }), ['bar', 'line', 'area', 'table', 'matrix']);
   assert.ok(chartsFor({ dim: 'line', measure: 'oee', measure2: 'produced' }).includes('scatter'));
   assert.match(customError({ src: 'session', dim: 'line', measure: 'oee', chart: 'scatter' }), /รูปแบบกราฟ|ตัวชี้วัดที่สอง/);
 });
