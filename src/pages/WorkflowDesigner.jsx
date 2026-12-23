@@ -20,6 +20,10 @@ import PersonSelect from '../components/PersonSelect';
 import SearchSelect from '../components/SearchSelect';
 import Segmented from '../components/Segmented';
 import WfFormFields from '../components/WfFormFields';
+/* <SearchSelect> ส่ง id ว่างทันทีที่เริ่มพิมพ์ (ยังไม่เลือก) ⇒ ห้ามเขียนทับค่าเดิมระหว่างพิมพ์ ·
+   ลบช่องจนว่าง = ตั้งใจล้าง (เท่าตัวเลือก "— เลือก —" เดิม) · 23/12 รับช่วงจาก gemini */
+const INSTANCE_UNIT_LABEL = 'ส่วนงานของผู้เปิดใบ';   // แปลที่จุดวาด (ด่าน i18n-map-label-at-declaration)
+const pickOnly = (fn) => ({ id, text }) => { if (!id && String(text || '').trim()) return; fn(id || ''); };
 import WfFormBuilder from '../components/WfFormBuilder';   // 🧲 ลากวางออกแบบฟอร์ม · 03/12
 import WfFlowBuilder from '../components/WfFlowBuilder';   // 🔀 ผังขั้นลากวาง + แยกทาง · 03/12
 import { WarnBar, btn, ghost, card, inp, thSt, tdSt, Field } from '../components/NpiUi';
@@ -288,17 +292,23 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
           <Field label={tr('ใครทำขั้นนี้')}>
             <SearchSelect value={preset} disabled={readOnly} placeholder={tr('— เลือก —')} inputStyle={inp}
               options={APPROVER_PRESETS.filter(p => (record ? p.id !== 'creator' && (!p.recordOnly || s.record === 'four_m') : !p.recordOnly) || p.id === preset).map(p => ({ id: p.id, label: tr(p.label) }))}
-              onChange={({ id }) => {
+              onChange={pickOnly((id) => {
                 const p = APPROVER_PRESETS.find(x => x.id === id);
                 if (!p) return setStep(i, { assignee: {} });
                 const byLine = !!s.binding || s.record === 'four_m';
                 if (p.custom) return setStep(i, { assignee: { rule: byLine ? 'perm_in_line' : 'perm_in_unit', unit: byLine ? undefined : 'instance', match: byLine ? (record ? 'scope' : 'line') : undefined } });
                 setStep(i, { assignee: { ...p.assignee }, ...(p.id === 'creator' ? { kind: 'ack' } : {}) });
-              }} /></Field>
+              })} /></Field>
           <Field label={tr('ผู้รับทำอะไรได้')}>
             <SearchSelect value={st.kind || 'approve'} disabled={readOnly || record} inputStyle={inp}
               options={STEP_KINDS.map(k => ({ id: k.kind, label: tr(k.label) }))}
               onChange={({ id }) => { if (id) setStep(i, { kind: id }); }} /></Field>
+          {/* ⏰ SLA ต่อขั้น (23/12) — DB คิดกำหนดเสร็จเองตอนเปิดงาน (trigger trg_wf_tasks_sla) · ว่าง = ไม่มีกำหนด
+              ใบระบบ (record) ปรับได้เฉพาะผู้อนุมัติ ⇒ ล็อกเหมือนช่อง "ผู้รับทำอะไรได้" */}
+          <Field label={tr('SLA (ชั่วโมงทำงาน)')} hint={tr('ว่าง = ไม่มีกำหนด · นับ 08:00–17:30 ข้ามวันหยุด · เตือนที่ 75% · เกินกำหนดแจ้งหัวหน้า')}>
+            <input type="number" min="0.5" step="0.5" inputMode="decimal" value={st.sla?.hours ?? ''} disabled={readOnly || record}
+              placeholder={tr('เช่น 8')} style={inp}
+              onChange={e => { const n = Number(e.target.value); setStep(i, { sla: e.target.value !== '' && n > 0 ? { hours: n } : undefined }); }} /></Field>
           {preset === 'person' && <Field label={tr('คน')}>
             <PersonSelect value={a.profile_name || ''} allowFree={false} disabled={readOnly} onChange={(p) => setA({ profile_id: p?.uid || null, profile_name: p?.name || '' })} /></Field>}
         </div>
@@ -307,21 +317,21 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
             <Field label={tr('สิทธิ์ที่ผู้อนุมัติต้องมี')}>
               <SearchSelect value={a.perm || ''} disabled={readOnly} placeholder={tr('— เลือก —')} inputStyle={inp}
                 options={[...new Set([a.perm, ...perms.map(p => p.key)].filter(Boolean))].map(k => ({ id: k, label: perms.find(p => p.key === k)?.label || k }))}
-                onChange={({ id }) => setA({ perm: id })} /></Field>
+                onChange={pickOnly((id) => setA({ perm: id }))} /></Field>
             {a.rule === 'perm_in_line' ? (
               <Field label={tr('จับคนจาก')}>
                 <SearchSelect value={a.match || 'line'} disabled={readOnly} inputStyle={inp}
                   options={[
-                    { id: 'scope', label: tr('คนที่ผูกไลน์นี้/ไลน์แม่ + หัวหน้าระดับส่วนงาน') },
-                    { id: 'line', label: tr('คนที่ผูกไลน์นี้/ไลน์แม่ (ไม่เจอ = ทั้งส่วนงาน)') },
-                    { id: 'section', label: tr('ทุกคนในส่วนงานของไลน์') },
-                  ]}
+                    ['scope', 'คนที่ผูกไลน์นี้/ไลน์แม่ + หัวหน้าระดับส่วนงาน'],
+                    ['line', 'คนที่ผูกไลน์นี้/ไลน์แม่ (ไม่เจอ = ทั้งส่วนงาน)'],
+                    ['section', 'ทุกคนในส่วนงานของไลน์'],
+                  ].map(([id, th]) => ({ id, label: tr(th) }))}
                   onChange={({ id }) => { if (id) setA({ match: id }); }} /></Field>
             ) : a.rule === 'perm_in_unit' ? (
               <Field label={tr('ในส่วนงาน')}>
                 <SearchSelect value={a.unit || 'instance'} disabled={readOnly} inputStyle={inp}
                   options={[
-                    { id: 'instance', label: tr('ส่วนงานของผู้เปิดใบ') },
+                    { id: 'instance', label: tr(INSTANCE_UNIT_LABEL) },
                     ...[...new Set([a.unit !== 'instance' ? a.unit : null, ...sections].filter(Boolean))].map(x => ({ id: x, label: x })),
                   ]}
                   onChange={({ id }) => { if (id) setA({ unit: id }); }} /></Field>
@@ -329,7 +339,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
               <Field label={tr('หัวหน้าชั้นที่')}>
                 <Segmented size="sm" value={String(a.levels || 1)}
                   onChange={v => { if (!readOnly) setA({ levels: Number(v) }); }}
-                  options={[1, 2, 3].map(n => ({ value: String(n), label: String(n) }))} /></Field>
+                  options={[1, 2, 3].map(n => ({ value: String(n), label: String(n), disabled: readOnly }))} /></Field>
             ) : null}
           </div>
         )}
@@ -374,7 +384,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
           <Field label={tr('ส่วนงานเจ้าของ')} required hint={tr('แก้ได้เฉพาะส่วนงานของคุณ')}>
             <SearchSelect value={s.ownerSection} disabled={readOnly} placeholder={tr('— เลือก —')} inputStyle={inp}
               options={[...new Set([s.ownerSection, ...sections].filter(Boolean))].map(x => ({ id: x, label: x }))}
-              onChange={({ id }) => up({ ownerSection: id })} /></Field>
+              onChange={pickOnly((id) => up({ ownerSection: id }))} /></Field>
           <div style={{ gridColumn: '1 / -1' }}><Field label={tr('ใช้ทำอะไร (คำอธิบาย)')}><input value={s.description} disabled={readOnly} onChange={e => up({ description: e.target.value })} style={inp} /></Field></div>
         </div>
         {errList(errsAt('info'))}
@@ -411,8 +421,8 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
             <Segmented size="sm" value={s.onReturn}
               onChange={v => { if (!readOnly) up({ onReturn: v }); }}
               options={[
-                { value: 'first', label: tr('ขั้นแรก (อนุมัติใหม่ทั้งหมด)') },
-                { value: 'same', label: tr('ขั้นที่ส่งกลับ') },
+                { value: 'first', label: 'ขั้นแรก (อนุมัติใหม่ทั้งหมด)', disabled: readOnly },   // <Segmented> แปลเอง
+                { value: 'same', label: 'ขั้นที่ส่งกลับ', disabled: readOnly },
               ]} /></Field>
         </div>}
         {!!s.steps.length && <StepFlow steps={previewFlow.steps} style={{ marginTop: 12 }} />}
@@ -453,7 +463,7 @@ function Editor({ def, latest, canDesign, canPublish, mySection, onSaved }) {
           <Field label={tr('เอกสาร')}>
             <SearchSelect value={s.binding?.subject || ''} disabled={readOnly} placeholder={tr('— ไม่ผูก (ใบฟอร์มทั่วไป) —')} inputStyle={inp}
               options={BOUND_SUBJECTS.map(b => ({ id: b.subject, label: b.label }))}
-              onChange={({ id }) => up({ binding: id ? { period: 'day', perShift: false, ...(s.binding || {}), subject: id } : null })} /></Field>
+              onChange={pickOnly((id) => up({ binding: id ? { period: 'day', perShift: false, ...(s.binding || {}), subject: id } : null }))} /></Field>
           {s.binding && <>
             <Field label={tr('ความถี่การเซ็น')}>
               <SearchSelect value={s.binding.period || ''} disabled={readOnly} inputStyle={inp}
