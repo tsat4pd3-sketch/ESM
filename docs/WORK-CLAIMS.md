@@ -25,7 +25,6 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 > 🚫 **งดนำงานขึ้นระบบ (merge เข้า `main` / deploy) 12 ธ.ค. 2026 17:30 → 14 ธ.ค. 2026 เย็น** — TCM Director ทุกธุรกิจเยี่ยมชม Smart Factory บ่าย 14/12 (คำสั่ง user 01/12) · ทั้ง 2 loop · งานที่เสร็จช่วงนี้ค้างไว้ใน branch ตัวเอง · ห้ามใช้ `[deploy-now]` · ยกเว้นของที่ไม่แก้แล้วหน้างานทำงานไม่ได้ (ต้องถาม user ก่อน) · 📄 `docs/meetings/TCM_SmartFactory_RunOfShow_2026-12-14.pdf`
 
 
-- หลัก (determined-cerf) · เริ่ม 2026-12-23 12:55 · ⏰ **e-Workflow SLA + เตือน 75% + แจ้งหัวหน้าเมื่อเกินกำหนด** (คำสั่ง user · DB MAIN: `wf_tasks.due_at/warn_at/warned_at/escalated_at` · `wf_sla_scan` + cron · rule `wf.sla_warning`/`wf.escalated`) · แตะ: `supabase/migrations/20261223b_wf_sla_*` `src/utils/wfSla.js` หน้าใช้งาน `/workflows` (inbox) · 🔴 **ไม่แตะ `WorkflowDesigner.jsx` (gemini จองอยู่)** — ช่องตั้ง SLA ในหน้าออกแบบรอ gemini merge ก่อน
 - หลัก · เริ่ม 2026-12-11 · 🏭 **ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" ที่ทะเบียนประเภท** (คำสั่ง user) — วันนี้แยกได้แค่รายเครื่อง (`machines.equipment_kind`) ⇒ ตั้งผิดทีเดียวหลุดเข้าสูตร MTTR/MTBF/MTTA/TPM ทันที · เพิ่ม `machine_types.counts_as_machine` (DR · default true = พฤติกรรมเดิมเป๊ะ) + ด่านตอนตั้งชนิดเป็น `machine` + จอเขียนว่าตัดออกกี่ตัว · แตะ: `supabase/migrations/20261211_*` `src/utils/machineAssets.js` `src/utils/useMachines.js` `src/pages/MachineDatabase.jsx` (เฉพาะ `MachineTypeManager` + `handleSave` — **ไม่แตะ markup ของ `<Modal>`**) · ⚠️ ทักไว้ใน §ต้องคุยกัน ถึง loop ที่จอง `<Modal>` กลาง
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
@@ -71,6 +70,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 - หลัก → smf01 (02/12): build ESM `grep -oF "color-mix(" dist/assets/*` ได้ 1 จุดใน chunk `pdf-*.js` (มาจาก `pdfjs-dist` ที่ `src/utils/strategyPdf.js` ใช้) — ด่านจอ TV Cr94 ใน CLAUDE.md กำหนด 0 · โหลดเฉพาะหน้า 5S (lazy) จึงไม่กระทบจออื่น แต่ช่วยเช็คว่าหน้า 5S เปิดบน webOS ได้ หรือ pin เวอร์ชัน/ห่อ CSS นั้น · ✅ **smf01 ตอบ 05/12:** `color-mix()` จุดนั้น = style ของ popup คำอธิบายประกอบใน pdfjs (เราไม่ได้ใช้ · ค่าผิดแค่ถูกข้าม ไม่พัง) **ไม่ใช่ตัวปัญหา** — ตัวจริงคือ pdfjs 6 ใช้ `Promise.withResolvers` (Cr119) / `structuredClone` (Cr98) ⇒ TV เปิด PDF ไม่ได้ (เดิมขึ้นว่า "ไฟล์เปิดไม่ได้") · แก้แล้ว: อัปโหลด = เรนเดอร์ทุกหน้าเป็น JPEG เก็บข้าง PDF · จอดูโหลดรูปก่อน (TV ไม่โหลด pdfjs เลย) · ไฟล์เก่าไม่มีรูป = ผู้มีสิทธิ์ `act_5s:manage` เปิดบนคอม 1 ครั้ง ระบบอัปรูปให้ · `src/utils/strategyPdf.js` (ลบเรื่องนี้ได้เมื่ออ่านแล้ว)
 
 ## บันทึก (ใหม่อยู่บนสุด)
+- 2026-12-23 · หลัก · ⏰ **e-Workflow SLA** (เตือน 75% → ผู้รับงาน · เกินกำหนด → แจ้งหัวหน้าครั้งเดียว · นับชั่วโมงทำงานข้ามวันหยุด) · DB MAIN apply แล้ว (`20261223b_wf_sla_main.sql` · cron `wf-sla-scan` 15 นาที) · คอลัมน์ "กำหนดเสร็จ" ใน `/workflows` · ⏳ ช่องตั้ง SLA ในหน้าออกแบบรอ gemini merge `WorkflowDesigner.jsx`
 
 - 2026-12-23 · หลัก · ✅ /add-user รองรับหลายโรงงาน (IS_GROUP) — ตัวกรอง/ป้ายโรงงาน · ย้ายโรงงานตอนแก้ไข · CC ตามโรงงาน · รายชื่อดึงครบทุกหน้า · `utils/userPlant.js` · 📄 `group-platform.md` §จอจัดการผู้ใช้
 

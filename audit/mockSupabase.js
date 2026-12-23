@@ -272,6 +272,16 @@ const AM_TARGET = {
 const AM_INSP = { 2: 'fail', 5: 'pending', 8: 'pending', 12: 'pending', 13: 'pending', 14: 'pending' }
 
 const TABLE_ROWS = {
+  /* ⏰ e-Workflow SLA (23/12 · ห้ามถอด) — เดิมไม่มี `due_at` เลย ⇒ คอลัมน์ "กำหนดเสร็จ" + แถบกำหนดในใบเดินแต่สาขา "—"
+     assignee = ผู้ใช้ mock ('x') ⇒ ขึ้นแท็บ "รอฉัน" · แถว i%3: 0 = เกินกำหนด (แจ้งหัวหน้าแล้ว/ไม่พบหัวหน้าสลับกัน) · 1 = ใกล้ครบ · 2 = ทันเวลา · แถว NULLISH = ไม่มี SLA */
+  wf_tasks: (r, i) => {
+    if (isNullish(r)) return r;
+    const H = 3600e3; const now = Date.now();
+    const k = i % 3;
+    const due = k === 0 ? now - 2 * H : k === 1 ? now + H : now + 6 * H;
+    return { ...r, assignee_id: 'x', instance_id: r.id, due_at: new Date(due).toISOString(), warn_at: new Date(due - 2 * H).toISOString(),
+      escalated_at: k === 0 ? new Date(now - H).toISOString() : null, escalated_to: k === 0 ? (i % 2 ? ['h1', 'h2'] : []) : null };
+  },
   /* ↕️ 17/12 สกิล + หัวข้อการพิจารณา — เดิม category ของ ROW ไม่ตรงหมวดจริง ⇒ แท็บ "กำหนดสกิล" ว่างทั้งแท็บ
      (ปุ่ม 📝 → SkillSubItemsModal ที่มี <ReorderButtons> ไม่เคยถูกเปิดใน harness) · หัวข้อทั้งหมดผูก SK4 ⇒ เปิดแล้วมีหลายแถว · ห้ามถอด */
   skill_definitions: (r, i) => ({ ...r, name: `SK${i}`, category: ['hard_skill', 'machine_skill', 'product_skill', 'soft_skill'][i % 4], color: ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7'][i % 4], sort_order: i, scope_division: null, scope_section: null }),

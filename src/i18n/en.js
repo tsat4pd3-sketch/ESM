@@ -22204,6 +22204,12 @@ const EN = {
   "โรงงานของบัญชีนี้": "Plant of this account",
   "ไม่ย้าย (คงโรงงานเดิม) · พิมพ์ค้นโรงงานที่จะย้ายไป…": "Do not move (keep plant) · type to search a target plant…",
   "ย้ายโรงงาน: ส่วนงาน / ไลน์ / ทีม / Cost Center ที่ตั้งไว้จะถูกล้างตอนบันทึก — ให้ admin โรงงานใหม่ตั้งต่อ · ชุดสิทธิ์ (role) คงเดิม": "Moving plant: section / line / team / cost center are cleared on save — the new plant admin sets them · role is kept",
+  // ⏰ e-Workflow SLA (23/12)
+  'ทันเวลา': 'On time',
+  'กำหนดเสร็จขั้นนี้': 'Due for this step',
+  'นับเฉพาะเวลาทำงาน 08:00–17:30': 'working hours 08:00–17:30 only',
+  'แจ้งหัวหน้าแล้ว': 'Manager notified',
+  'ไม่พบหัวหน้าในผังองค์กร — ไม่ได้แจ้งใคร (ตั้งหัวหน้าที่ /org-setup)': 'No manager found in the org chart — nobody was notified (set heads at /org-setup)',
 };
 
 export default EN;
