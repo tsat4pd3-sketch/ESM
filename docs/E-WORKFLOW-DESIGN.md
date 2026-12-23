@@ -316,7 +316,7 @@ wf_act(instance_id, task_id, action, comment, expected_step_rev, data_patch?)  -
 ### 10.1 SLA
 - `sla.hours` ต่อขั้น → `wf_tasks.due_at` คำนวณตอนสร้าง task
 - วิธีนับ = **ชั่วโมงทำงานตามกะ 08:00–17:30 ข้ามวันหยุดตาม `companyCalendar.js`** (user เคาะ 13/11)
-- ตัวคำนวณอยู่ไฟล์เดียว `src/utils/wfSla.js` + ฟังก์ชัน SQL คู่กัน · รับ `now` เป็นพารามิเตอร์ (ด่านเทสนาฬิกา +400 วัน)
+- ~~ตัวคำนวณ 2 ฝั่ง~~ → **ลงจริง 23/12: คิดที่ DB ที่เดียว** (`wf_work_add` + trigger) · `src/utils/wfSla.js` แค่ตัดสินสถานะจาก `due_at`/`warn_at` · เตือนที่ 75% · แจ้งหัวหน้าครั้งเดียว → `docs/modules/e-workflow.md` §SLA
 
 ### 10.2 แจ้งเตือน (ในแอปเท่านั้น)
 event ใหม่ใน `notification_rules`:

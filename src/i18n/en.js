@@ -22229,6 +22229,12 @@ const EN = {
   "เห็นข้อมูล แก้ไม่ได้": "can see, cannot edit",
   "เห็น + แก้ข้อมูลงาน": "can see + edit work data",
   "แก้ + จัดการผู้ใช้/สิทธิ์ทับ/ค่าตั้งของไซต์": "edit + manage users / permission overrides / site settings",
+  // ⏰ e-Workflow SLA (23/12)
+  'ทันเวลา': 'On time',
+  'กำหนดเสร็จขั้นนี้': 'Due for this step',
+  'นับเฉพาะเวลาทำงาน 08:00–17:30': 'working hours 08:00–17:30 only',
+  'แจ้งหัวหน้าแล้ว': 'Manager notified',
+  'ไม่พบหัวหน้าในผังองค์กร — ไม่ได้แจ้งใคร (ตั้งหัวหน้าที่ /org-setup)': 'No manager found in the org chart — nobody was notified (set heads at /org-setup)',
 };
 
 export default EN;
