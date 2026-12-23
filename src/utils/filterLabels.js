@@ -22,6 +22,7 @@ const ALL_TH = Object.freeze({
   section: 'ทุกส่วนงาน',
   dept: 'ทุกแผนก',
   unit: 'ทุกหน่วยงาน',
+  plant: 'ทุกโรงงาน',
   status: 'ทุกสถานะ',
   type: 'ทุกประเภท',
   category: 'ทุกหมวด',

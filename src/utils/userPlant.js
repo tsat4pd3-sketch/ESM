@@ -1,0 +1,41 @@
+/* 🏭 userPlant — จอจัดการผู้ใช้ "รู้จักโรงงาน" (ระบบกรุ๊ปบน INET · 23/12 · คำสั่ง user "แก้จอจัดการผู้ใช้ให้รองรับหลายโรงงาน")
+ *
+ * โรงงานของบัญชี = `profiles.plant_node_id` (มีเฉพาะฐาน INET · trigger `grp_stamp_plant` ตั้งจาก `org_node_id`)
+ * 🔴 ระบบเดิม (Render/Supabase) ไม่มีคอลัมน์นี้ ⇒ ผู้เรียกต้องขอคอลัมน์เฉพาะ `IS_GROUP` เท่านั้น
+ * 🔴 "หลายโรงงาน" ตัดสินจากผังที่ผู้ใช้คนนี้ "เห็น" (RLS ของ org_nodes ตัดกิ่งให้แล้ว) — admin ไซต์เห็นโรงงานเดียว
+ *    = จอเหมือนเดิมทุกอย่าง · super user / ผู้ดูหลายโรงงาน = มีช่องกรอง + ป้ายโรงงาน
+ * ⚠️ ฟังก์ชันล้วน ไม่ยิง DB (เทส `__tests__/userPlant.test.mjs`)
+ */
+import { isUnderUpper } from './orgUpper.js';
+import { orgNodeCompare } from './listOrder.js';
+
+const s = (v) => String(v ?? '').trim();
+
+/** โหนดโรงงานที่เปิดใช้ ในผังที่เห็น (เรียงตามผัง) */
+export function plantsOf(nodes) {
+  return (nodes || []).filter((n) => n?.kind === 'plant' && n.is_active !== false).sort(orgNodeCompare);
+}
+
+/** ต้องโชว์เรื่องโรงงานบนจอไหม — ระบบกรุ๊ป + เห็นมากกว่า 1 โรงงาน */
+export const isMultiPlant = (isGroup, nodes) => !!isGroup && plantsOf(nodes).length > 1;
+
+/** ชื่อโรงงานของ id · ไม่รู้/ไม่มี = null (จอต้องเขียนว่า "ไม่รู้โรงงาน" ห้ามเดา) */
+export function plantName(id, nodes) {
+  if (!id) return null;
+  const n = (nodes || []).find((x) => s(x.id) === s(id));
+  return n ? (n.name || n.code || null) : null;
+}
+
+/** บัญชีนี้ผ่านตัวกรองโรงงานไหม · ไม่เลือก = ผ่าน · `'__none__'` = บัญชีที่ไม่รู้โรงงาน */
+export const NO_PLANT = '__none__';
+export function matchPlant(user, filterPlant) {
+  if (!filterPlant) return true;
+  if (filterPlant === NO_PLANT) return !user?.plant_node_id;
+  return s(user?.plant_node_id) === s(filterPlant);
+}
+
+/** แถวติ๊ก Cost Center (`catalogTree()` · มี `nodeId`) เฉพาะใต้โรงงานนั้น · ไม่ระบุโรงงาน = ทุกแถว (เดิม) */
+export function ccRowsForPlant(rows, plantId, nodes) {
+  if (!plantId) return rows || [];
+  return (rows || []).filter((r) => isUnderUpper(r.nodeId, plantId, nodes));
+}

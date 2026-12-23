@@ -33,7 +33,9 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
-import { IS_GROUP } from '../appPlatform';   // 🏭 เลือกไซต์ตอนสร้างบัญชี (เฉพาะระบบกรุ๊ปบน INET · ขั้น E6)
+import { IS_GROUP } from '../appPlatform';
+import { plantsOf, isMultiPlant, plantName, matchPlant, NO_PLANT, ccRowsForPlant } from '../utils/userPlant';   // 🏭 หลายโรงงาน (23/12)
+import { fetchAllPages } from '../utils/fetchByIds';   // 🏭 เลือกไซต์ตอนสร้างบัญชี (เฉพาะระบบกรุ๊ปบน INET · ขั้น E6)
 import { isMtnTeamRole, RoleOptGroups, emptyForm, DEPT_ADMIN_ELIGIBLE, posOpts, nzThai } from './addUser/shared';
 import { renderIssueSummary } from './addUser/IssueSummary';
 import { renderIdentityQueue } from './addUser/IdentityQueue';
@@ -57,6 +59,9 @@ export default function AddUser() {
   const [q,             setQ]             = useState('');
   const [filterRole,    setFilterRole]    = useState('');
   const [filterSection, setFilterSection] = useState('');
+  const [filterPlant,   setFilterPlant]   = useState('');   // 🏭 ระบบกรุ๊ป: '' = ทุกโรงงาน · NO_PLANT = ไม่รู้โรงงาน
+  const [grpMoveTo,     setGrpMoveTo]     = useState('');   // 🏭 แก้ไขบัญชี: ย้ายไปโรงงานอื่น ('' = ไม่ย้าย)
+  const [usersErr,      setUsersErr]      = useState(null);
   const [sort,          setSort]          = useState({ key: 'created_at', dir: 'desc' });
   const [newPos,        setNewPos]        = useState(null);  // { key, label_th, level } = กำลังเพิ่มตำแหน่งใหม่เข้าทะเบียน positions (2026-09-07)
   const [newPosSaving,  setNewPosSaving]  = useState(false);
@@ -127,9 +132,12 @@ export default function AddUser() {
 
   const fetchUsers = async () => {
     setFetchingUsers(true);
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, full_name, role, position, line_id, section, sections, resp_cost_centers, all_units, team, notify_email, employee_id, account_kind, scope_depth, scope_depth_src, org_node_id');   // 🪪 org_node_id ต้องมา ไม่งั้น identityDiff() เทียบช่องนั้นไม่ได้แล้วเงียบ
+    /* 🏭 23/12 ระบบใหญ่ — บัญชีเกิน 1,000 = เดิมตัดเงียบที่เพดาน PostgREST ⇒ ดึงครบทุกหน้า (fetchAllPages)
+       · `plant_node_id` มีเฉพาะฐาน INET (IS_GROUP) — ระบบเดิมห้ามขอ (ไม่มีคอลัมน์ = 400 ทั้งลิสต์) */
+    const PROFILE_COLS = 'id, full_name, role, position, line_id, section, sections, resp_cost_centers, all_units, team, notify_email, employee_id, account_kind, scope_depth, scope_depth_src, org_node_id'
+      + (IS_GROUP ? ', plant_node_id' : '');
+    const { rows: profiles, error: profErr, truncated: profCut } = await fetchAllPages(() => supabase.from('profiles').select(PROFILE_COLS));
+    setUsersErr(profErr ? profErr : (profCut ? tr('รายชื่อยาวเกินเพดานที่โหลด — บางบัญชีอาจไม่ขึ้น') : null));   // 🪪 org_node_id ต้องมา ไม่งั้น identityDiff() เทียบช่องนั้นไม่ได้แล้วเงียบ
     /* 🔴 get_auth_users() เป็น admin-only ฝั่ง DB (raise 'forbidden: admin only')
        ⇒ คนที่ /permissions ให้สิทธิ์เข้าหน้านี้แต่ไม่ใช่ role admin จะได้ลิสต์ที่ **ไม่มีอีเมลเลย**
        เดิมกลืน error ⇒ จอโกหกว่า "บัญชีพวกนี้ไม่มีอีเมล" · ต้องเขียนบนจอ (QC audit 08/10) */
@@ -141,11 +149,11 @@ export default function AddUser() {
 
     // mtn_teams best-effort แยก query — คอลัมน์เพิ่งเพิ่ม (migration 20260722) ยังไม่ apply ก็ไม่พังลิสต์หลัก
     const mtnMap = {};
-    const { data: mtnRows, error: mtnErr } = await supabase.from('profiles').select('id, mtn_teams');
+    const { rows: mtnRows, error: mtnErr } = await fetchAllPages(() => supabase.from('profiles').select('id, mtn_teams'));
     if (!mtnErr) (mtnRows || []).forEach(r => { mtnMap[r.id] = Array.isArray(r.mtn_teams) ? r.mtn_teams : []; });
     // is_dept_admin best-effort แยก query — คอลัมน์เพิ่งเพิ่ม (migration 20260803)
     const daMap = {};
-    const { data: daRows, error: daErr } = await supabase.from('profiles').select('id, is_dept_admin');
+    const { rows: daRows, error: daErr } = await fetchAllPages(() => supabase.from('profiles').select('id, is_dept_admin'));
     if (!daErr) (daRows || []).forEach(r => { daMap[r.id] = r.is_dept_admin === true; });
 
     setUsers((profiles || []).map(p => ({
@@ -174,7 +182,7 @@ export default function AddUser() {
   );
   /* เรียงแบบต้นไม้ (แม่ก่อนลูก) — ลำดับในแต่ละชั้นมาจาก sort_order ที่ /org-setup เพราะ `nodes`
      ถูก `.sort(orgNodeCompare)` ไว้ตอนโหลดแล้ว */
-  const ccRows = useMemo(() => scopeIdx.cc.catalogTree(), [scopeIdx]);
+  const ccRowsAll = useMemo(() => scopeIdx.cc.catalogTree(), [scopeIdx]);
   /* 💰🔗 **ส่วนงาน/แผนก มีรหัส CC อยู่ในผังอยู่แล้ว — ต้องโชว์ให้เห็นว่าลิงก์กัน** (2026-10-22 · คำสั่ง user
      *"ตั้ง section แล้ว แต่ cc ไม่ขึ้น คือมันต้องลิงก์กันโดยธรรมชาติ"*)
      เดิมชิป 💰 ขึ้นเฉพาะบัญชีที่ **ติ๊กเอง** (`resp_cost_centers`) ⇒ แถวที่เหลืออ่านแล้วเหมือน "ไม่มี CC"
@@ -336,7 +344,19 @@ export default function AddUser() {
     const next = typeof v === 'function' ? v(cur != null) : v;
     return next ? 'fix' : null;
   });
+  /* 🏭 23/12 — เห็นหลายโรงงาน (super / ผู้ดูหลายโรงงาน) = เลือกโรงงานแล้ว ตัวนับงานค้าง/คิว/ตาราง คิดเฉพาะโรงงานนั้น
+     admin ไซต์ (เห็นโรงงานเดียว) / ระบบเดิม = `plantUsers === users` เหมือนเดิมทุกอย่าง */
+  const plants = useMemo(() => plantsOf(orgAllNodes || []), [orgAllNodes]);
+  const multiPlant = isMultiPlant(IS_GROUP, orgAllNodes || []);
+  /* 🏭 ช่องติ๊ก Cost Center (④) — เห็นหลายโรงงาน = โชว์เฉพาะหน่วยใต้โรงงานของบัญชีที่กำลังแก้ (QA ของ P1/P2 ไม่ปน)
+     ไม่รู้โรงงาน = ทุกแถวเหมือนเดิม (ไม่ซ่อนเงียบ) */
+  const ccTargetPlant = !multiPlant ? null
+    : (modalMode === 'edit' ? (users.find(u => u.id === editingId)?.plant_node_id || null) : (grpSites?.mine || null));
+  const ccRows = useMemo(() => ccRowsForPlant(ccRowsAll, ccTargetPlant, orgAllNodes || []), [ccRowsAll, ccTargetPlant, orgAllNodes]);
+  const plantUsers = useMemo(() => (multiPlant && filterPlant ? users.filter(u => matchPlant(u, filterPlant)) : users),
+    [users, multiPlant, filterPlant]);
   const issueIdx = useMemo(() => {
+    const users = plantUsers;   // ⚠️ เงาชื่อเดิมโดยตั้งใจ — ตัวนับทุกตัวด้านล่างคิดจากชุดที่กรองโรงงานแล้ว
     const empOf = (u) => (u.employee_id ? empById[u.employee_id] : null);
     const tri = unlinkedTriage(users, emps);
     return buildUserIssues({
@@ -351,7 +371,7 @@ export default function AddUser() {
         .map(x => ({ id: x.u.id, detail: x.d.map(d => d.label).join('/') })),
       dual:     users.filter(u => dualMeaningInfo(u, empOf(u)).length).map(u => u.id),
     });
-  }, [users, emps, empById]);
+  }, [plantUsers, emps, empById]);
   /* ผลค้นพนักงาน — ถ้าคำค้นไม่ตรงใคร **ห้ามคืนลิสต์ว่าง** (ลิสต์ว่าง = คนอ่านสรุปว่า "ไม่มีคนนี้"
      แล้วไปสร้างซ้ำ — เกิดจริง 23/09) · คืนทุกคนแทน แล้วขึ้นป้ายบอกว่าไม่พบคำค้น */
   const empMatches = useMemo(() => {
@@ -587,6 +607,7 @@ export default function AddUser() {
       employeeId:  u.employee_id  || '',
     });
     setNewPos(null);   // ตำแหน่งนอก master ของ user เก่ายังโชว์ใน select พร้อมป้าย ⚠ (positionOptionsWith) — ไม่ต้องเปิดช่องพิมพ์เอง
+    setGrpMoveTo('');
     setEditingId(u.id);
     setModalMode('edit');
     setMessage(null);
@@ -596,12 +617,15 @@ export default function AddUser() {
   };
 
   useEffect(() => {
-    if (!IS_GROUP || !showModal || modalMode !== 'create') return;
+    if (!IS_GROUP || !showModal) return;
     let live = true;
+    /* 🏭 23/12 โหลดทั้งตอนสร้างและตอนแก้ไข — `all` = โรงงานที่ผู้ใช้คนนี้ดูแลได้ทั้งหมด (ใช้ย้ายโรงงานตอนแก้ไข)
+       อ่านไม่ได้ = ไม่มีช่องโรงงาน (ไม่ใช่ "ย้ายได้ทุกที่") */
     supabase.rpc('grp_admin_overview').then(({ data, error: e }) => {
       if (!live) return;
-      setGrpSites(e ? { mine: null, list: [] }
-        : { mine: data?.me?.my_site ?? null, list: (data?.sites || []).filter((x) => x.kind === 'plant' && x.id !== data?.me?.my_site) });
+      const plantSites = e ? [] : (data?.sites || []).filter((x) => x.kind === 'plant');
+      setGrpSites(e ? { mine: null, list: [], all: [] }
+        : { mine: data?.me?.my_site ?? null, list: plantSites.filter((x) => x.id !== data?.me?.my_site), all: plantSites });
     });
     return () => { live = false; };
   }, [showModal, modalMode]);
@@ -736,9 +760,17 @@ export default function AddUser() {
     if (idErr) return setError(idErr);
     const scopeErr = validateScope();
     if (scopeErr) return setError(scopeErr);
-    setLoading(true);
     setMessage(null);
     setError(null);
+    /* 🏭 23/12 ย้ายโรงงาน (ระบบกรุ๊ป) — ขอบเขตเดิม (ส่วนงาน/ไลน์/ทีม/Cost Center) เป็นของโรงงานเก่า ⇒ ล้างทิ้ง
+       ให้ admin โรงงานใหม่ตั้งต่อ (แบบเดียวกับ "สร้างให้โรงงานอื่น") · trigger grp_stamp_plant ย้าย plant_node_id ตาม org_node_id
+       · ด่านจริงอยู่ฐาน: ต้องแก้โรงงานปลายทางได้ (grp.write) ไม่งั้น 0 แถว ⇒ ขึ้นแดง */
+    const moving = IS_GROUP && !!grpMoveTo;
+    if (moving) {
+      const dest = (grpSites?.all || []).find(x => x.id === grpMoveTo);
+      if (!await askConfirm(`${tr('ย้ายบัญชี')} "${form.fullName || form.email}" ${tr('ไปโรงงาน')} "${dest?.name || grpMoveTo}" ?\n\n${tr('ส่วนงาน / ไลน์ / ทีม / Cost Center ที่ตั้งไว้เป็นของโรงงานเดิม — จะถูกล้าง ให้ admin โรงงานใหม่ตั้งต่อ')}`)) return;
+    }
+    setLoading(true);
     try {
       const { data: updRows, error: err } = await supabase.from('profiles').update({
         full_name:    form.fullName    || null,
@@ -753,11 +785,12 @@ export default function AddUser() {
         team:         form.team        || null,
         line_id:      form.lineId      ? Number(form.lineId) : null,
         notify_email: form.notifyEmail || null,
+        ...(moving ? { org_node_id: grpMoveTo, section: null, sections: null, team: null, line_id: null, resp_cost_centers: [] } : {}),
       }).eq('id', editingId).select('id');
       if (err) throw err;
       // RLS ปฏิเสธ = 0 แถว ไม่ error — ห้ามขึ้นเขียว (modal ยังเปิด ⇒ setError ผ่าน catch เห็นได้)
       if (!updRows?.length) throw new Error('บันทึกไม่สำเร็จ — ไม่มีสิทธิ์แก้บัญชีนี้ หรือบัญชีถูกลบไปแล้ว');
-      const subErrs = [
+      const subErrs = moving ? [] : [
         await saveMtnTeams(editingId),   // แยกเขียน กัน edit พังถ้ายังไม่ apply migration
         await saveDeptAdmin(editingId),  // (migration 20260803)
         await saveEmpLink(editingId),    // (migration 20260821)
@@ -778,9 +811,9 @@ export default function AddUser() {
   /* 🕵️ เวลาอ้างอิงของคอลัมน์ "เข้าใช้ล่าสุด" — จับครั้งเดียวต่อ render ให้ทุกแถวเทียบฐานเดียวกัน
      (ตัวตัดสินอยู่ utils/accountActivity.js และรับ now เข้าไป ไม่ไปอ่านนาฬิกาเอง) */
   const nowMs = Date.now();
-  const actSum = useMemo(() => activitySummary(users, { now: nowMs }),
+  const actSum = useMemo(() => activitySummary(plantUsers, { now: nowMs }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [users]);   // nowMs เปลี่ยนทุก render — ใส่ใน deps = คิดใหม่ทุกครั้งโดยเปล่าประโยชน์
+    [plantUsers]);   // nowMs เปลี่ยนทุก render — ใส่ใน deps = คิดใหม่ทุกครั้งโดยเปล่าประโยชน์
   const actText = activitySummaryText(actSum);
   const toggleSort = (key) => setSort(prev => prev.key === key
     ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
@@ -788,7 +821,7 @@ export default function AddUser() {
 
   const view = (() => {
     const kw = norm(q);
-    let rows = users.filter(u => {
+    let rows = plantUsers.filter(u => {
       if (tableIssue === 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.sev === SEV_FIX)) return false;
       if (tableIssue && tableIssue !== 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.key === tableIssue)) return false;
       if (filterRole && u.role !== filterRole) return false;
@@ -848,14 +881,22 @@ export default function AddUser() {
 
       {/* Toolbar: ขอบเขต → ชุดสิทธิ์ → ค้นหา → ตัวนับ (UI-STANDARD 2026-09-24 · FilterBar คุมขนาดช่องเอง) */}
       <FilterBar style={{ marginBottom: 12 }}>
+        {multiPlant && (
+          /* 🏭 ระบบกรุ๊ป · เห็นหลายโรงงาน — เลือกโรงงานก่อน แล้วส่วนงาน (ชื่อซ้ำข้ามโรงงานได้ เช่น QA) จะไม่ปนกัน */
+          <select value={filterPlant} onChange={e => setFilterPlant(e.target.value)} aria-label={tr('โรงงาน')}>
+            <option value="">{tr(ALL.plant)}</option>
+            {plants.map(pl => <option key={pl.id} value={pl.id}>{pl.name}{pl.code ? ` (${pl.code})` : ''}</option>)}
+            <option value={NO_PLANT}>{tr('ไม่รู้โรงงาน')}</option>
+          </select>
+        )}
         <SectionScopeSelect lines={lines} value={filterSection} onChange={s => setFilterSection(s)} />
         <select value={filterRole} onChange={e => setFilterRole(e.target.value)}>
           <option value="">{tr(ALL.role)}</option>
           <RoleOptGroups />
         </select>
         <SearchInput value={q} onChange={setQ} fields={tr("ชื่อ / อีเมล / ตำแหน่ง")} />
-        {(q || filterRole || filterSection || onlyFixUsers) && (
-          <button onClick={() => { setQ(''); setFilterRole(''); setFilterSection(''); setOnlyFixUsers(false); }}
+        {(q || filterRole || filterSection || filterPlant || onlyFixUsers) && (
+          <button onClick={() => { setQ(''); setFilterRole(''); setFilterSection(''); setFilterPlant(''); setOnlyFixUsers(false); }}
             style={{ padding: '8px 12px', borderRadius: 'var(--r-md)', fontSize: 12, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}>
             {tr('ล้างตัวกรอง')}
           </button>
@@ -863,11 +904,15 @@ export default function AddUser() {
         <span className="spacer" />
         <span className="filter-count">
           {view.length === users.length ? `${tr("ทั้งหมด")} ${users.length} ${tr("คน")}` : `${tr("แสดง")} ${view.length} ${tr("จาก")} ${users.length} ${tr("คน")}`}
+          {multiPlant && filterPlant && filterSection && <span style={{ marginLeft: 6, opacity: 0.7 }}>· {tr('ส่วนงานเฉพาะโรงงานที่เลือก')}</span>}
           <span style={{ marginLeft: 6, opacity: 0.7 }}>{tr('· ไม่มีการจำกัดจำนวน user')}</span>
         </span>
       </FilterBar>
 
       {/* 🔴 อ่านอีเมล login ไม่ได้ = ช่องอีเมลว่างทุกแถว · ต้องบอกว่า "อ่านไม่ได้" ไม่ใช่ "ไม่มี" (08/10) */}
+      {usersErr && (
+        <NoticeBar tone="warn" style={{ marginBottom: 10 }}>{tr('โหลดรายชื่อบัญชีไม่ครบ — ตัวเลข/ตารางด้านล่างอาจขาด')} · {String(usersErr)}</NoticeBar>
+      )}
       {authErr && (
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--red)', padding: '8px 10px', marginBottom: 10,
           borderRadius: 'var(--r-md)', border: '1px solid var(--red-line)', background: 'var(--card-surf)' }}>
@@ -903,18 +948,18 @@ export default function AddUser() {
       {/* ── worklist: บัญชีที่ตัวตนไม่ตรงกับฐานพนักงาน / ยังไม่ระบุประเภท ──────────
           ⚠️ ห้ามซ่อนเงียบ — ข้อมูลไม่ตรงทำให้ "มองไม่เห็นกะตัวเอง" (Checkin กรองด้วย team ของบัญชี)
              เคสจริง: หัวหน้า 2 คนทีมสลับกัน เพราะ admin เดาตอนสร้างบัญชี */}
-      {renderIdentityQueue({ emps, syncFromEmployee, users, empById, openWl, idText, triBusy, linkEmployee, openEdit, markShared })}
+      {renderIdentityQueue({ emps, syncFromEmployee, users: plantUsers, empById, openWl, idText, triBusy, linkEmployee, openEdit, markShared })}
 
       {/* 📋 คิวทบทวนสิทธิ์ — ISO 27001 A.5.18 บังคับให้ทบทวนสิทธิ์เป็นรอบ
           `legacy_open` = บัญชีที่เห็นทั้งโรงงานเพราะ "ไม่เคยตั้งขอบเขต" ไม่ใช่เพราะมีคนตัดสินใจให้
           ⇒ แสดงเป็นตัวเลขให้ไล่เคลียร์จนหมดแล้วหายไปเอง (pattern เดียวกับ "ข้อมูลไม่ตรงผังองค์กร")
           🔴 ห้ามแก้ให้อัตโนมัติ — คนต้องเป็นคนตัดสินว่าใครควรเห็นแค่ไหน */}
-      {renderScopeReview({ users, openWl })}
+      {renderScopeReview({ users: plantUsers, openWl })}
 
       {/* User Table */}
       <div id="user-table-anchor" style={{ scrollMarginTop: 12 }} />
       {tableIssue && renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue })}
-      {renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit })}
+      {renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, plantOf: multiPlant ? (u => plantName(u.plant_node_id, orgAllNodes)) : null })}
 
       {/* 📚 ตารางอ้างอิงชุดสิทธิ์ — หมวดที่เข้าได้ดึงจากตารางสิทธิ์จริง (role_permissions) ไม่ hardcode
           🔴 **พับเป็นค่าเริ่มต้น** (21/10 · user "มันรก ถ้าคนอยากดูค่อยกด show") — เป็นเอกสารอ้างอิง
@@ -922,7 +967,7 @@ export default function AddUser() {
       {renderRoleReference()}
 
       {/* Create / Edit Modal */}
-      {showModal && renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite })}
+      {showModal && renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite, grpMoveTo, setGrpMoveTo, editPlantName: multiPlant || IS_GROUP ? plantName(users.find(u => u.id === editingId)?.plant_node_id, orgAllNodes) : null, editPlantId: users.find(u => u.id === editingId)?.plant_node_id || null })}
     </Page>
   );
 }

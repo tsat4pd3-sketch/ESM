@@ -15021,3 +15021,21 @@ test('🛡️ layout-gif-cap — compressToWebp ต้องคงเพดา�
   assert.ok(/GIF_MAX_BYTES/.test(src) && /isGifFile\(/.test(src),
     '❌ layoutImage.js ต้องเช็ค isGifFile + GIF_MAX_BYTES — GIF ส่งต้นฉบับทั้งไฟล์ ไม่มีเพดาน = egress บาน');
 });
+
+/* ═══ 🏭 plant-col-only-group — คอลัมน์ `plant_node_id` มีเฉพาะฐาน INET (23/12) ═══
+   ระบบเดิม (Supabase) ไม่มีคอลัมน์นี้ ⇒ ขอใน select ลอยๆ = PostgREST 400 ทั้งคิวรี = ลิสต์ว่างทั้งจอบน Render
+   ⇒ สตริงคอลัมน์ที่มี plant_node_id ต้องอยู่บรรทัดเดียวกับ IS_GROUP (ต่อท้ายแบบมีเงื่อนไข) */
+test('🛡️ plant-col-only-group — ขอ plant_node_id ใน select ต้องอยู่หลัง IS_GROUP', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, f);
+    if (rel.startsWith('src/utils/__tests__')) continue;
+    stripComments(readFileSync(f, 'utf8')).split('\n').forEach((ln, i) => {
+      if (/['"`][^'"`]*\bplant_node_id\b[^'"`]*['"`]/.test(ln) && /select|, plant_node_id/.test(ln) && !/IS_GROUP/.test(ln)) {
+        bad.push(`${rel}:${i + 1}  ${ln.trim().slice(0, 90)}`);
+      }
+    });
+  }
+  assert.deepEqual(bad, [], '\n\n❌ ขอคอลัมน์ plant_node_id โดยไม่ผ่าน IS_GROUP (ระบบเดิมไม่มีคอลัมน์นี้ = คิวรีล้มทั้งก้อน):\n   '
+    + bad.join('\n   ') + "\n   แก้: COLS + (IS_GROUP ? ', plant_node_id' : '')\n");
+});

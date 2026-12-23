@@ -71,6 +71,8 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 ## บันทึก (ใหม่อยู่บนสุด)
 
+- 2026-12-23 · หลัก · ✅ /add-user รองรับหลายโรงงาน (IS_GROUP) — ตัวกรอง/ป้ายโรงงาน · ย้ายโรงงานตอนแก้ไข · CC ตามโรงงาน · รายชื่อดึงครบทุกหน้า · `utils/userPlant.js` · 📄 `group-platform.md` §จอจัดการผู้ใช้
+
 - 2026-12-23 · หลัก · ✅ /org-setup กรองตามโรงงานที่คลิก — `plantScope()`/`upperChildren()` (`orgUpper.js`) · รักษาการ + Activity Rate เห็นเฉพาะโรงงานที่คลิก · คลิกชั้นเหนือโรงงาน = โชว์แค่ลูกโดยตรง · เลเวล 0–3 = ตามชนิดโหนด ห้ามช่องตั้งแยก · 📄 `org-hierarchy.md` §กรองตามโรงงาน
 
 - 2026-12-23 · หลัก · ✅ กวาดจุดอัปโหลดไฟล์ 8 ข้อ merge แล้ว — ทะเบียนเพดานถัง `BUCKET_RULES` + `withMime`/`bucketReject`/`extOfBlob` (`storageUpload.js`) · `AttachFileLink` ใหม่ใน `ImageLightbox.jsx` · ด่านใหม่ 3 ตัว · 📄 `storage-images.md` §กวาดรอบ 2

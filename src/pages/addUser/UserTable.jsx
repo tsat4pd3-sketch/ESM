@@ -31,7 +31,7 @@ export function renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue }) 
         );
       }
 
-export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit }) {
+export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, plantOf = null }) {
   return (
     <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16, maxHeight: '65vh' }}>
         <table style={{ minWidth: 680 }}>
@@ -64,6 +64,15 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                   <td>
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{u.full_name || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{tr('ไม่ระบุชื่อ')}</span>}</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>{u.email}</div>
+                    {/* 🏭 ระบบกรุ๊ป · เห็นหลายโรงงาน — บอกว่าบัญชีนี้อยู่โรงงานไหน (ไม่รู้ = เขียนว่าไม่รู้ ห้ามเว้นว่าง) */}
+                    {plantOf && (() => {
+                      const pn = plantOf(u);
+                      return (
+                        <div style={{ fontSize: 11, color: pn ? 'var(--text2)' : 'var(--amber)', marginTop: 1 }}>
+                          <Icon glyph="🏭" size="1em" /> {pn || tr('ไม่รู้โรงงาน')}
+                        </div>
+                      );
+                    })()}
                     {/* 🩺 ปัญหาของบัญชีนี้ — ต้องแก้ = แดง 1 บรรทัด/เรื่อง (ผิดอะไร → ทางแก้)
                         ข้อมูลประกอบ = บรรทัดเทาบรรทัดเดียว (รายละเอียดอยู่ใน title) · ไม่มีอะไร = ไม่วาด */}
                     {(() => {

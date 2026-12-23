@@ -22192,6 +22192,18 @@ const EN = {
   "ลูกโดยตรง": "direct children",
   "ชั้นนี้ไม่มีส่วน/แผนก/กลุ่มของตัวเอง — คลิกลูกเพื่อไล่ลง · ส่วนงานจัดที่ชั้นโรงงาน": "This level has no sections/departments/groups of its own — click a child to drill down · sections are managed at plant level",
   "ยังไม่มีลูกในผัง — เพิ่มจากปุ่ม + ในแถวด้านบน": "No children in the chart yet — add with the + button on the row above",
+  // 🏭 จัดการผู้ใช้หลายโรงงาน 23/12
+  "ทุกโรงงาน": "All plants",
+  "ไม่รู้โรงงาน": "Unknown plant",
+  "ส่วนงานเฉพาะโรงงานที่เลือก": "sections of the selected plant only",
+  "โหลดรายชื่อบัญชีไม่ครบ — ตัวเลข/ตารางด้านล่างอาจขาด": "User list loaded incompletely — counts/table below may be missing rows",
+  "รายชื่อยาวเกินเพดานที่โหลด — บางบัญชีอาจไม่ขึ้น": "List exceeds the load limit — some accounts may be missing",
+  "ย้ายบัญชี": "Move account",
+  "ไปโรงงาน": "to plant",
+  "ส่วนงาน / ไลน์ / ทีม / Cost Center ที่ตั้งไว้เป็นของโรงงานเดิม — จะถูกล้าง ให้ admin โรงงานใหม่ตั้งต่อ": "Section / line / team / cost center belong to the old plant — they will be cleared for the new plant admin to set",
+  "โรงงานของบัญชีนี้": "Plant of this account",
+  "ไม่ย้าย (คงโรงงานเดิม) · พิมพ์ค้นโรงงานที่จะย้ายไป…": "Do not move (keep plant) · type to search a target plant…",
+  "ย้ายโรงงาน: ส่วนงาน / ไลน์ / ทีม / Cost Center ที่ตั้งไว้จะถูกล้างตอนบันทึก — ให้ admin โรงงานใหม่ตั้งต่อ · ชุดสิทธิ์ (role) คงเดิม": "Moving plant: section / line / team / cost center are cleared on save — the new plant admin sets them · role is kept",
 };
 
 export default EN;
