@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef, useMemo, lazy, Suspense, useCallback } from 'react';
 import { cropStd } from './utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { fmtDateTime } from './utils/dateFormat';
+import { readTheme, saveChosenTheme, rememberAutoTheme, nextTheme } from './utils/theme';   // 🎨 ธีมกลาง STD (24/12)
 import { motion } from 'framer-motion';
 import TabBody from './components/TabBody';   // 24/11: เปลี่ยนหน้าแบบมีจังหวะ (รีล CRM V10)
 import Skeleton from './components/Skeleton';
@@ -2770,7 +2771,7 @@ export default function App() {
   const [userIsDeptAdmin,  setUserIsDeptAdmin]  = useState(false); // แอดมินหน่วยงาน (profiles.is_dept_admin — 2026-08-03) ซ้อนบน role เดิม
   const [userAccountKind,  setUserAccountKind]  = useState(null);  // 'person' | 'shared' (บัญชีกลาง = จอ TV/ประจำเครื่อง · ลบไม่ได้)
   const [showSplash,   setShowSplash]   = useState(() => !skipSplash());   // จอวนรีโหลดตามรอบ / กรอบตัวอย่าง = ไม่ขึ้น splash
-  const [theme, setTheme] = useState(() => localStorage.getItem('4m-theme') || 'dark');
+  const [theme, setTheme] = useState(() => readTheme(localStorage));   // 🎨 ตั้งต้นสว่างตาม STD · กดสลับเองแล้วจำ (utils/theme.js)
   const { lang } = useLang();   // 🌐 สลับภาษา = mount <Router> ใหม่ (key) — ป้ายที่ useMemo ไว้จะได้สลับพร้อมกันทั้งแอป
   // ต้อง resolve ทั้ง profile (role จริง) และ permissions ก่อนค่อย render route tree —
   // ป้องกัน fail-open: ห้าม fallback เป็น 'admin' ระหว่างรอโหลด (เคยเป็นช่องโหว่)
@@ -2824,8 +2825,10 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('4m-theme', theme);
+    rememberAutoTheme(localStorage, theme);   // ไม่เขียน 4m-theme ทุกรอบแล้ว (เดิมแยกไม่ออกว่าใครเลือกเอง) — จำแค่ "ระบบเลือกให้" ไว้ใช้ก่อนวาดจอ
   }, [theme]);
+  /* รู้ role แล้วค่อยตัดสินซ้ำ — จอ TV (display) ที่ไม่เคยเลือกเองตั้งต้นมืด */
+  useEffect(() => { if (userRole) setTheme(readTheme(localStorage, userRole)); }, [userRole]);
 
   // โหมดเบาสำหรับจอ TV/บอร์ด (role display) — ปิด animation box-shadow ที่หนักบน GPU จอ (ดู index.css [data-perf="lite"])
   // จอ display คือบัญชีที่รันบนจอลอย GPU อ่อน · role อื่นบน PC ปกติไม่ต้องล็อกโหมดเบา
@@ -2834,7 +2837,7 @@ export default function App() {
     else document.documentElement.removeAttribute('data-perf');
   }, [userRole]);
 
-  const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark');
+  const toggleTheme = () => { const n = nextTheme(theme); saveChosenTheme(localStorage, n); setTheme(n); };
 
   const fetchProfile = async (user) => {
     setUserEmail(user.email ?? null);
