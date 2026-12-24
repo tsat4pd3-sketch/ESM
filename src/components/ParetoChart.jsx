@@ -58,7 +58,7 @@ export default function ParetoChart({
   onPick,                    // คลิกแท่ง → เจาะลึก
   cutoff = PARETO_CUTOFF,
   showTailToggle = true,
-  look,                      // 'std' = หน้าตาตาม ui-standard
+  look = 'std',              // หน้าตาตาม ui-standard ทุกหน้า (24/12 · user "สีกราฟ มาตรฐาน ใช้เหมือน UI STD") · 'abc' = แบบเดิม แดง/ส้ม/เทา
 }) {
   const std = look === 'std';
   const barC = 'var(--chart-1)', lineC = std ? 'var(--chart-2)' : LINE_COLOR, tgtC = std ? 'var(--red)' : '#ef4444';
