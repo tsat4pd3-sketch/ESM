@@ -12,6 +12,7 @@ import { qaViewScope } from '../../utils/qaViewScope';
 import { QA_DONE_IN } from '../../utils/qaDocStatus';
 import LineSelect from '../../components/LineSelect';
 import { loadLinesRes } from '../../utils/useProductionLines';
+import { FitTick } from '../../components/StdBarChart';
 import ParetoChart from '../../components/ParetoChart';
 import { statusColor, toneOf } from '../../utils/statusTone';
 import { classifyAbc } from '../../utils/pareto';
@@ -19,9 +20,10 @@ import SearchSelect from '../../components/SearchSelect';
 import TimeRangeBar from '../../components/TimeRangeBar';
 import useTimeRange from '../../utils/useTimeRange';
 import { ALL, allOf } from '../../utils/filterLabels';
-import { fmtAxis, shortTick } from '../../utils/chartAxis';
+import { fmtAxis } from '../../utils/chartAxis';
 import { tr as trI18n } from '../../utils/i18n';
 import { getWorkDate } from '../../utils/workDate';
+import QaBacklog from './QaBacklog';
 import { KpiCard, cardSt, fmtD } from './shared';
 
 /* running number เช่น NCR-202607-003 — ย้ายไป src/utils/qaDocNo.js (2026-08-04)
@@ -349,6 +351,8 @@ export function QualityDashboard() {
           color={statusColor(toneOf({ value: capaOverdue, zeroIsGood: true }))} sub={`${trI18n('ครบกำหนดในช่วงที่เลือก · เลยแล้วยังไม่ปิด')}${noPartNote}`} />
       </div>
 
+      <QaBacklog scopeNames={scopedLineNames} lineFilter={lineFilter} />
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 14 }}>
         <div style={cardSt}>
           <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 10 }}>{trI18n('แนวโน้ม PPM รายวัน')}</div>
@@ -371,11 +375,11 @@ export function QualityDashboard() {
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={stat.lineRows} margin={{ top: 14, right: 12, left: 4, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="line" tick={{ fontSize: 11, fill: 'var(--muted)' }} interval={0} angle={-35} textAnchor="end" height={64} tickFormatter={shortTick(12)} />
+                <XAxis dataKey="line" tick={<FitTick gap={12} />} interval={0} />
                 <YAxis tickFormatter={fmtAxis} width="auto" tick={{ fontSize: 11, fill: 'var(--muted)' }} />
                 <Tooltip contentStyle={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 8, fontSize: 12 }}
                   formatter={(v, name) => [name === 'PPM' ? Number(v).toLocaleString() : v, name]} />
-                <Bar {...chartAnim()} dataKey="ng" name="NG (ชิ้น)" fill="var(--red)" opacity={0.85} radius={[3, 3, 0, 0]}>
+                <Bar {...chartAnim()} dataKey="ng" name="NG (ชิ้น)" fill="var(--red)" fillOpacity={0.26} stroke="var(--red)" strokeWidth={1.35} radius={2.5} maxBarSize={44}>
                   <LabelList dataKey="ppm" position="top" formatter={v => v ? `${Number(v).toLocaleString()} ppm` : ''} style={{ fontSize: 11, fill: 'var(--muted)' }} />
                 </Bar>
               </BarChart>
@@ -393,7 +397,7 @@ export function QualityDashboard() {
         {stat.pareto.length === 0 ? (
           <div style={{ color: 'var(--muted)', fontSize: 12, padding: 30, textAlign: 'center' }}>{trI18n('ไม่มีข้อมูลของเสียในช่วงนี้')}</div>
         ) : (
-          <ParetoChart rows={stat.pareto} unit={trI18n("ชิ้น")} height={300} />
+          <ParetoChart rows={stat.pareto} unit={trI18n("ชิ้น")} height={300} look="std" />
         )}
       </div>
     </div>

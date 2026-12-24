@@ -18,14 +18,12 @@ export function fitTickLabel(text, slotPx, fontSize) {
   const max = Math.max(3, Math.floor((slotPx - 2) / (fontSize * 0.55)));
   return s.length <= max ? s : `${s.slice(0, max - 1)}…`;
 }
-function FitTick({ x, y, payload, width, visibleTicksCount }) {
+export function FitTick({ x, y, payload, width, visibleTicksCount, gap = 0 }) {
   const t = axisTick();
   const full = String(payload?.value ?? '');
-  const label = fitTickLabel(full, (width || 0) / Math.max(1, visibleTicksCount || 1), t.fontSize);
+  const label = fitTickLabel(full, (width || 0) / Math.max(1, visibleTicksCount || 1) - gap, t.fontSize);
   return (
-    <text x={x} y={y + 12} textAnchor="middle" fill={t.fill} fontSize={t.fontSize}>
-      {label !== full && <title>{full}</title>}{label}
-    </text>
+    <text x={x} y={y + 12} textAnchor="middle" fill={t.fill} fontSize={t.fontSize} data-tip={label !== full ? full : undefined}>{label}</text>
   );
 }
 
