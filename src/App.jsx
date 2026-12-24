@@ -51,6 +51,8 @@ import useIsMobile from './utils/useIsMobile';
 import ScrollHint from './components/ScrollHint';
 import MobileNavBar from './components/MobileNavBar';
 import { TOP_SEARCH_ID } from './utils/pageSearch';
+import { createPortal } from 'react-dom';
+import ProfileMenu from './components/ProfileMenu';
 import TopHeader from './components/TopHeader';   // 🧭 20/12 แถบบน Core (เปิดทั้งระบบ · ถอยเฉพาะเครื่อง ?shell=off)
 import { CORE_SHELL } from './utils/coreShell';
 import MobilePushPrompt from './components/MobilePushPrompt'; // 📲 แถบชวนเปิด push (มือถือเท่านั้น) — 2026-10-20
@@ -618,7 +620,7 @@ function SidebarBrand({ onGo }) {
   </>);
 }
 
-export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userRole, userLineId, userEmail, userFullName, userSignatureUrl, userPosition, userAvatarUrl, remoteCode, onToggleRemote, onOpenPalette, pinned, onTogglePin, realRole, onOpenViewAs, onAvatarSaved }) {
+export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userRole, userLineId, userEmail, userFullName, userSignatureUrl, userPosition, userAvatarUrl, remoteCode, onToggleRemote, onOpenPalette, pinned, onTogglePin, realRole, onOpenViewAs, onAvatarSaved, profileSlot }) {
   const { lang, toggleLang, tr } = useLang();   // 🌐 ป้ายเมนู/หมวดแปลที่จุดวาด — ข้อมูล NAV_ITEMS ยังเป็นไทย (คีย์)
   // 🔄 ผลการทับขอบเขตด้วย org_assignments — มาจาก UserContext (ProtectedLayout) ไม่เพิ่ม prop
   const { assignOverlay } = useContext(UserContext);
@@ -857,6 +859,10 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   </>);
 
   const modals = (<>
+    {/* 👤 24/12 จอคอม: เมนูส่วนตัวอยู่ใต้ชื่อที่แถบบน — ไม่มีแถบบน (?shell=off) = อยู่ในแผงโปรไฟล์เหมือนเดิม */}
+    {profileSlot && createPortal(
+      <ProfileMenu name={displayName} sub={[positionLabel(userPosition), userEmail].filter(Boolean).join(' · ')}
+        avatarUrl={userAvatarUrl} items={profileItems} remoteCode={remoteCode} />, profileSlot)}
     {/* 📷 input ไฟล์ของ "เปลี่ยนรูปโปรไฟล์" — ต้องอยู่ใน `modals` (วาดทุกสถานะ) **ห้ามย้ายกลับเข้า
         `profileActions`** (26/10 feedback: *"เปลี่ยนรูปโปรไฟล์จากแถบซ้ายมือไม่ได้ ต้องออกมาหน้าโฮม"*)
         เมนูโปรไฟล์กด 📷 แล้วสั่ง `.click()` → **แล้วปิดแผงทันที** (`closeNav`) ⇒ input ถูก unmount
@@ -1014,7 +1020,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   if (!isMobile) {
     const panelOpen = !!panel;
     const panelMeta = panel === '__star' ? { icon: '⭐', title: tr('ใช้บ่อย') }
-      : panel === '__me' ? { icon: '👤', title: tr('โปรไฟล์ & อุปกรณ์') }
+      : panel === '__me' ? { icon: '👤', title: profileSlot ? tr('งานของฉัน') : tr('โปรไฟล์ & อุปกรณ์') }
       : { icon: NAV_GROUP_META[panel]?.icon || '📁', title: tr(panel) };
     const panelItems = panel && panel !== '__star' && panel !== '__me'
       ? (groupedItems.find(g => g.group === panel)?.items || [])
@@ -1115,7 +1121,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             {/* โปรไฟล์ user — รายละเอียด/ลายเซ็น/รหัสผ่าน/รีโมท/ธีม/ออกจากระบบ อยู่ในแผงนี้ (ไม่หายไปไหน) */}
             <button
               onClick={() => setPanel(p => (p === '__me' && !pinned) ? null : '__me')}
-              title={`${displayName} · ${tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`}
+              title={`${displayName} · ${profileSlot ? tr('งานของฉัน') : tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`}
               aria-hidden={panelOpen ? 'true' : undefined} tabIndex={panelOpen ? -1 : undefined}
               style={{
                 visibility: panelOpen ? 'hidden' : 'visible',   // 🪪 20/11: แผงเปิด = การ์ดผู้ใช้อยู่ท้ายแผงแทน (คงที่ว่างกันรางกระโดด)
@@ -1235,13 +1241,13 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 {userCard(false)}
                 <MyQueuePanel q={myQueue.q} busy={myQueue.busy}
                   onGo={() => { if (!pinned) setPanel(null); }} />
-                {profileActions(() => { if (!pinned) setPanel(null); })}
+                {!profileSlot && profileActions(() => { if (!pinned) setPanel(null); })}
               </>)}
             </div>
             {/* 🪪 การ์ดผู้ใช้ท้ายแผง (20/11 · sidebar ทาง ข) — แทนวงกลมบนรางตอนแผงเปิด · กด = แผงโปรไฟล์ (ที่เดิม)
                 แผงโปรไฟล์มีการ์ดของมันเองอยู่แล้ว ⇒ ไม่วาดซ้ำ · อักษรย่อไล่เฉดเขียวสีเดียว (20/11 user) — ห้ามไล่ข้ามสีสถานะ (กฎ 23/09) */}
             {panel !== '__me' && (
-              <button onClick={() => setPanel('__me')} title={`${displayName} · ${tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`} style={{
+              <button onClick={() => setPanel('__me')} title={`${displayName} · ${profileSlot ? tr('งานของฉัน') : tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`} style={{
                 marginTop: 8, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
                 padding: '9px 10px', borderRadius: 10, cursor: 'pointer', outline: 'none',
                 background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)',
@@ -1259,7 +1265,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 <span style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName || 'Unknown'}</span>
                   <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {positionLabel(userPosition) || tr('โปรไฟล์ & อุปกรณ์')}{remoteCode ? ' ·' : ''}
+                    {positionLabel(userPosition) || (profileSlot ? tr('งานของฉัน') : tr('โปรไฟล์ & อุปกรณ์'))}{remoteCode ? ' ·' : ''}
                   </span>
                 </span>
                 <span aria-hidden="true" style={{ color: 'var(--muted)', fontSize: 15, flexShrink: 0 }}>⋯</span>
@@ -2204,6 +2210,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   // 📌 ปักหมุดแผงหมวดของ rail (desktop) — pinned = แผงค้าง + เนื้อหาแคบลง (opt-in เท่านั้น)
   // state อยู่ที่ layout เพราะ marginLeft ของ <main> ต้องรู้ด้วย
   const [railPinned, setRailPinned] = useState(() => { try { return localStorage.getItem('esm_rail_pin') === '1'; } catch { return false; } });
+  const [profileSlot, setProfileSlot] = useState(null);   // 👤 ช่องเมนูส่วนตัวในแถบบน (null = ไม่มีแถบบน)
   const toggleRailPin = useCallback(() => {
     setRailPinned(v => { try { localStorage.setItem('esm_rail_pin', v ? '0' : '1'); } catch { /* private mode */ } return !v; });
   }, []);
@@ -2391,6 +2398,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
             onOpenPalette={() => setPaletteOpen(true)}
             pinned={railPinned}
             onTogglePin={toggleRailPin}
+            profileSlot={profileSlot}
             realRole={realRole}
             onOpenViewAs={realRole === 'admin' ? () => setViewAsOpen(true) : undefined}
             onAvatarSaved={onAvatarSaved}
@@ -2421,7 +2429,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
           {/* 📲 "เครื่องนี้ยังไม่เปิดแจ้งเตือน" — มือถือเท่านั้น (คอมไม่เปลี่ยนแม้แต่พิกเซลเดียว)
               เดิมปุ่มเปิดซ่อนในกระดิ่ง ⇒ 74 จาก 102 คนที่ได้รับแจ้งเตือนไม่มีเครื่องผูกไว้เลย (วัด 20/10) */}
           {CORE_SHELL && !isMobile && !tvShell && (
-            <TopHeader navItem={NAV_ITEMS.find(n => n.to === location.pathname)} pathname={location.pathname} userName={userFullName} avatarUrl={userAvatarUrl} />
+            <TopHeader navItem={NAV_ITEMS.find(n => n.to === location.pathname)} pathname={location.pathname} userName={userFullName} avatarUrl={userAvatarUrl} profileRef={setProfileSlot} />
           )}
           <MobilePushPrompt userId={userId} />
           {/* 🏭 ทะเบียนไลน์โหลดไม่สำเร็จ = dropdown ไลน์ว่างทั้งแอป — ต้องบอก ห้ามปล่อยให้เดาเอง
