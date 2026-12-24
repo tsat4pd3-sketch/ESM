@@ -19,7 +19,7 @@ import WfFormFields, { useWfFieldCheck } from '../components/WfFormFields';
 import { Modal, WarnBar, btn, ghost, card, inp, recTh, recTd, Field } from '../components/NpiUi';
 import { toast } from '../components/Toast';
 import useTabParam from '../utils/useTabParam';
-import { hasPermission, canAccessPage } from '../utils/permissions';
+import { hasPermission } from '../utils/permissions';
 import { checkWrite } from '../utils/dbWrite';
 import { confirmSign } from '../utils/signConfirm';
 import { notifyEvent } from '../utils/notifyEvent';
@@ -145,9 +145,9 @@ export default function Workflows() {
   const refresh = useCallback(() => setReload(x => x + 1), []);
 
   const header = (
-    <PageHeader title={tr('ใบงานออนไลน์ (e-Workflow)')} icon="✍️"
-      sub={canAccessPage('/workflow-designer', role) ? tr('เปิดใบ · อนุมัติ · ติดตามสถานะ · ออกแบบใบงาน/แดชบอร์ดที่เมนู "ออกแบบ e-Workflow" (หมวดตั้งค่า)') : tr('เปิดใบ · อนุมัติ · ติดตามสถานะ')}
+    <PageHeader title={tr('ใบงานออนไลน์ (e-Workflow)')}
       tabs={TABS.map(t => ({ ...t, label: t.key === 'inbox' && inbox.length ? `${tr(t.label)} (${inbox.length})` : tr(t.label) }))} tab={tab} onTab={setTab}
+      tools={[{ key: 'refresh', onClick: refresh }]}
       filters={(tab === 'inbox' || tab === 'mine') ? <SearchInput value={q} onChange={setQ} fields={tr('เลขที่ / ใบงาน / เรื่อง / ผู้เปิด')} /> : null} />
   );
 
@@ -176,7 +176,7 @@ export default function Workflows() {
           {autoOpened.length > 0 && <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
             <Icon glyph="ℹ️" size="1em" /> {tr('ใบที่ระบบเปิดให้เอง ไม่ต้องเปิดที่นี่')} ({autoOpened.map(d => d.name).join(' · ')}) — {tr('งานที่ต้องเซ็นจะขึ้นที่แท็บ "รอฉัน" · ใบตรวจแบบตารางกรอกที่แท็บ "ใบตรวจแบบตาราง"')}
           </div>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10, alignContent: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: 10, alignContent: 'start' }}>
             {startable.map(d => (
               <button key={d.id} type="button" onClick={() => setNewKey(d.key)}
                 style={{ ...card, textAlign: 'left', cursor: 'pointer', color: 'var(--text)', borderColor: newKey === d.key ? 'var(--accent)' : 'var(--border)' }}>
@@ -212,13 +212,14 @@ function ListTable({ rows: allRows, onOpen, empty, showCreator, showDue, q = '',
       {tr('ไม่พบใบที่ตรงกับ')} "{q.trim()}" ({tr('จากทั้งหมด')} {allRows.length} {tr('ใบ')}) · <button type="button" className="pg-btn sm" onClick={onClearQ}>{tr('ล้างคำค้น')}</button>
     </div>
   );
+  const th = { ...recTh, background: 'var(--core-head)', boxShadow: 'inset 0 -1px 0 var(--border2)' };
   return (
     <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-      <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+      <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
         <thead><tr>
-          <th style={recTh}>{tr('เลขที่')}</th><th style={recTh}>{tr('ใบงาน')}</th><th style={recTh}>{tr('เรื่อง')}</th>
-          {showCreator && <th style={recTh}>{tr('ผู้เปิด')}</th>}
-          <th style={recTh}>{tr('ขั้น')}</th><th style={recTh}>{tr('สถานะ')}</th>{showDue && <th style={recTh}>{tr('กำหนดเสร็จ')}</th>}<th style={recTh}>{tr('เปิดเมื่อ')}</th>
+          <th style={th}>{tr('เลขที่')}</th><th style={th}>{tr('ใบงาน')}</th><th style={th}>{tr('เรื่อง')}</th>
+          {showCreator && <th style={th}>{tr('ผู้เปิด')}</th>}
+          <th style={th}>{tr('ขั้น')}</th><th style={th}>{tr('สถานะ')}</th>{showDue && <th style={th}>{tr('กำหนดเสร็จ')}</th>}<th style={th}>{tr('เปิดเมื่อ')}</th>
         </tr></thead>
         <tbody>
           {rows.map(r => {
@@ -420,12 +421,12 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
         {mode && <button type="button" style={ghost} disabled={busy} onClick={() => { setMode(null); setReason(''); }}>{tr('ย้อนกลับ')}</button>}
         {!mode && myTask && <>
           {!isAck && <button type="button" style={ghost} disabled={busy} onClick={() => setMode('return')}>{tr('↩ ส่งกลับให้แก้')}</button>}
-          {!isAck && <button type="button" style={btn('var(--red)', '#fff')} disabled={busy} onClick={() => setMode('reject')}>{tr('✕ ตีกลับ')}</button>}
+          {!isAck && <button type="button" style={btn('var(--red)', 'var(--accent-ink)')} disabled={busy} onClick={() => setMode('reject')}>{tr('✕ ตีกลับ')}</button>}
           <BusyButton bare style={btn()} disabled={busy} onClick={approve}>{isAck ? tr('✓ รับทราบ') : tr('✓ อนุมัติ')}</BusyButton>
         </>}
         {!mode && isCreator && inst.status === 'returned' && <button type="button" style={btn()} disabled={busy} onClick={() => { setEditData({ ...(inst.data || {}) }); setMode('edit'); }}>{tr('✎ แก้แล้วส่งใหม่')}</button>}
         {!mode && canCancel && <button type="button" style={ghost} disabled={busy} onClick={() => setMode('cancel')}>{tr('ยกเลิกใบ')}</button>}
-        {(mode === 'reject' || mode === 'return' || mode === 'cancel') && <BusyButton bare style={btn(mode === 'reject' ? 'var(--red)' : undefined, mode === 'reject' ? '#fff' : undefined)} disabled={busy} onClick={withReason}>{tr('ยืนยัน')}</BusyButton>}
+        {(mode === 'reject' || mode === 'return' || mode === 'cancel') && <BusyButton bare style={btn(mode === 'reject' ? 'var(--red)' : undefined, mode === 'reject' ? 'var(--accent-ink)' : undefined)} disabled={busy} onClick={withReason}>{tr('ยืนยัน')}</BusyButton>}
         {mode === 'edit' && <BusyButton bare style={btn()} disabled={busy} onClick={resubmit}>{tr('ส่งใหม่')}</BusyButton>}
       </div>
     </Modal>
