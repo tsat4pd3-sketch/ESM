@@ -57,8 +57,8 @@
   --pd4-bg:     rgba(245, 154, 63, 0.08);
   --pd4-border: rgba(245, 154, 63, 0.22);
 
-  --font-body:    'Sarabun', 'Tahoma', sans-serif;
-  --font-display: 'Sarabun', 'Tahoma', sans-serif;   /* 04/11: หัวเรื่องใช้ฟอนต์เดียวกับเนื้อ (เดิม Tahoma = ฟอนต์ระบบ Windows ดูเก่า) */
+  --font-body:    'Inter', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;   /* 24/12 ตาม ui-standard · ไฟล์ฟอนต์ = styles/fonts.css */
+  --font-display: 'Inter', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;   /* 04/11: หัวเรื่องใช้ฟอนต์เดียวกับเนื้อ (เดิม Tahoma = ฟอนต์ระบบ Windows ดูเก่า) */
 
   --sidebar-w:        252px;   /* ความกว้าง "แผงเมนู" (drawer มือถือ + แผงหมวดของ rail) */
   --sidebar-w-tablet: 210px;
