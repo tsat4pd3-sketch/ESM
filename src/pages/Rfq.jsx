@@ -8,7 +8,8 @@ import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import InfoMore from '../components/InfoMore';
-import FilterBar from '../components/FilterBar';
+import StdFilterBar from '../components/StdFilterBar';
+import { RegSortTh } from '../components/RegistryTable';
 import SearchInput from '../components/SearchInput';
 import SearchSelect from '../components/SearchSelect';
 import Segmented from '../components/Segmented';
@@ -23,7 +24,8 @@ import { fetchAllRows } from '../utils/fetchAllRows';
 import { checkWriteRows } from '../utils/dbWrite';
 import { loadDocForms } from '../utils/docForms';
 import { toneVar } from '../utils/statusTone';
-import { ALL, allOf } from '../utils/filterLabels';
+import { allOf } from '../utils/filterLabels';
+import { NO_SORT, sortRows, matchesSearch } from '../utils/tableSort';
 import { todayLocal, fmtDate } from '../utils/dateFormat';
 import { nextProjectCode, buildPartRows } from '../utils/npi';
 import {
@@ -109,8 +111,7 @@ export default function Rfq() {
   const [loading, setLoading] = useState(true);
   const [warn, setWarn] = useState('');
   const [q, setQ] = useState('');
-  const [fStatus, setFStatus] = useState('');
-  const [fCust, setFCust] = useState('');
+  const [fState, setFState] = useState('all');   // ทั้งหมด · กำลังทำ · จบแล้ว (สถานะละเอียดค้นด้วยชื่อสถานะ)
   const [rfqModal, setRfqModal] = useState(null);
   const [partModal, setPartModal] = useState(null);
   const [npiModal, setNpiModal] = useState(null);
@@ -165,13 +166,10 @@ export default function Rfq() {
   const award = rfq ? awardOf[rfq.id] || null : null;
   const npiOf = useMemo(() => { const m = {}; npiProjects.forEach(p => { m[p.id] = p; }); return m; }, [npiProjects]);
 
-  /* ── ตัวกรอง (การดู ไม่ใช่ด่าน) ── */
-  const customers = useMemo(() => [...new Set(rfqs.map(r => r.customer).filter(Boolean))].sort(), [rfqs]);
-  const filtered = useMemo(() => {
-    const qq = q.trim().toLowerCase();
-    return rfqs.filter(r => (!fStatus || r.status === fStatus) && (!fCust || r.customer === fCust)
-      && (!qq || [r.rfq_no, r.customer, r.model, r.title, r.crd_no, r.owner_name].some(v => String(v || '').toLowerCase().includes(qq))));
-  }, [rfqs, q, fStatus, fCust]);
+  /* ── ตัวกรอง (การดู ไม่ใช่ด่าน) — ค้นหาช่องเดียว เทียบทุกคอลัมน์ที่เห็น (UI §6.69) ── */
+  const searched = useMemo(() => rfqs.filter(r => matchesSearch(q, rfqSearchText(r, awardOf[r.id], npiOf[r.npi_project_id]))), [rfqs, q, awardOf, npiOf]);
+  const closedCount = searched.filter(r => isClosed(r.status)).length;
+  const filtered = fState === 'all' ? searched : searched.filter(r => isClosed(r.status) === (fState === 'closed'));
   const hidden = rfqs.length - filtered.length;
 
   /* ── CRUD RFQ ── */
@@ -330,17 +328,6 @@ export default function Rfq() {
   return (
     <Page>
       <PageHeader title={tr('RFQ / เสนอราคา — Marketing')} sub={sub}
-        filters={tab === 'list' && (
-          <FilterBar onClear={() => { setQ(''); setFStatus(''); setFCust(''); }}>
-            <SearchInput value={q} onChange={setQ} placeholder={tr('ค้น เลข RFQ / ลูกค้า / รุ่น / CRD…')} />
-            <SearchSelect value={fStatus} placeholder={tr(ALL.status)} inputStyle={{ minWidth: 150 }}
-              options={Object.keys(RFQ_STATUS).map(k => ({ id: k, label: tr(RFQ_STATUS[k].label) }))}
-              onChange={({ id }) => setFStatus(id)} />
-            <SearchSelect value={fCust} placeholder={tr(ALL.customer)} inputStyle={{ minWidth: 150 }}
-              options={customers.map(c => ({ id: c, label: c }))}
-              onChange={({ id }) => setFCust(id)} />
-          </FilterBar>
-        )}
         tools={[
           { key: 'refresh', onClick: () => { loadAll(); loadParts(rfqId); } },
           ...(canEdit ? [{ key: 'add', label: 'เพิ่ม RFQ', onClick: () => setRfqModal({ ...emptyRfq, rfq_no: nextRfqNo(rfqs.map(r => r.rfq_no), today), received_date: today }) }] : []),
@@ -364,7 +351,17 @@ export default function Rfq() {
           onDel={() => delRfq(rfq)} onAddPart={() => setPartModal({ ...emptyPart })} onEditPart={(p) => setPartModal({ ...emptyPart, ...p, parent_part_id: p.parent_part_id || '', thickness_mm: p.thickness_mm ?? '' })}
           onDelPart={delPart} onNpi={openNpiModal} onAward={openAward} onIssue={doIssue} onReprint={doReprint} today={today} />
       ) : (
+        <>
+        <StdFilterBar>
+          <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
+          <Segmented label={tr('สถานะ')} value={fState} onChange={setFState} options={[
+            { value: 'all', label: `${tr('ทั้งหมด')} ${searched.length}` },
+            { value: 'open', label: `${tr('กำลังทำ')} ${searched.length - closedCount}` },
+            { value: 'closed', label: `${tr('จบแล้ว')} ${closedCount}` },
+          ]} />
+        </StdFilterBar>
         <RfqTable rows={filtered} hidden={hidden} awardOf={awardOf} npiOf={npiOf} onPick={setRfq} today={today} />
+        </>
       )}
 
       {!fullName && <WarnBar color="var(--amber)">{tr('บัญชีของคุณยังไม่มีชื่อ (full_name) — ใบที่สร้าง/ผลที่บันทึกจะไม่มีชื่อผู้ทำ · ให้ admin ตั้งชื่อ+ตำแหน่งที่หน้า /add-user (บนเว็บ ESM หลัก)')}</WarnBar>}
@@ -506,17 +503,34 @@ export default function Rfq() {
 }
 
 /* ── ตารางทะเบียน (UI §6.25 — รายการที่โตตามการใช้งาน = ตาราง) ── */
+const processLabel = (r) => (r.process_type === 'plastic' ? 'ฉีด' : 'ปั๊ม');
+
+/** ข้อความที่คนเห็นในแถว (+ ผู้รับผิดชอบ ที่ค้นได้มาแต่เดิม) */
+const rfqSearchText = (r, award, npi) => [
+  r.rfq_no, r.customer, r.model, r.title, r.owner_name, tr(processLabel(r)), tr(rfqStatusMeta(r.status).label),
+  r.annual_volume, r.due_date ? fmtDate(r.due_date) : '', r.crd_no ? `CRD ${r.crd_no}` : '', npi?.project_code,
+  !r.crd_no && !r.npi_project_id ? tr('ยังไม่ส่ง') : '', r.priority === 'urgent' ? tr('ด่วน') : '',
+  award ? tr(RFQ_OUTCOMES[award.outcome]?.label) : '',
+];
+
 function RfqTable({ rows, hidden, awardOf, npiOf, onPick, today }) {
+  const [sort, setSort] = useState(NO_SORT);
+  const sorted = sortRows(rows, sort, {
+    no: r => r.rfq_no, customer: r => r.customer, model: r => [r.model, r.title].filter(Boolean).join(' · '), type: r => processLabel(r),
+    status: r => RFQ_STATUS[r.status]?.stage, volume: r => (r.annual_volume == null ? null : Number(r.annual_volume)), due: r => r.due_date,
+    crd: r => r.crd_no || npiOf[r.npi_project_id]?.project_code, result: r => RFQ_OUTCOMES[awardOf[r.id]?.outcome]?.label,
+  });
+  const th = (k, label, align) => <RegSortTh k={k} sort={sort} onSort={setSort} align={align}>{label}</RegSortTh>;
   return (
     <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
       <div className="table-sticky" style={{ maxHeight: '70vh', overflow: 'auto' }}>
         <table className="rec-list" style={{ width: '100%' }}>
           <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
-            <th style={thSt}>{tr('เลข RFQ')}</th><th style={thSt}>{tr('ลูกค้า')}</th><th style={thSt}>{tr('รุ่น / งาน')}</th><th style={thSt}>{tr('ชนิด')}</th>
-            <th style={thSt}>{tr('สถานะ')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('Volume/ปี')}</th><th style={thSt}>{tr('กำหนดส่ง')}</th><th style={thSt}>CRD / NPI</th><th style={thSt}>{tr('ผล')}</th>
+            {th('no', tr('เลข RFQ'))}{th('customer', tr('ลูกค้า'))}{th('model', tr('รุ่น / งาน'))}{th('type', tr('ชนิด'))}
+            {th('status', tr('สถานะ'))}{th('volume', tr('Volume/ปี'), 'right')}{th('due', tr('กำหนดส่ง'))}{th('crd', 'CRD / NPI')}{th('result', tr('ผล'))}
           </tr></thead>
           <tbody>
-            {rows.map(r => {
+            {sorted.map(r => {
               const st = rfqStatusMeta(r.status); const a = awardOf[r.id]; const late = r.due_date && !isClosed(r.status) && r.due_date < today;
               return (
                 <tr key={r.id} className={r.priority === 'urgent' && !isClosed(r.status) ? 'rec-row-alert' : ''} onClick={() => onPick(r.id)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && onPick(r.id)}>
