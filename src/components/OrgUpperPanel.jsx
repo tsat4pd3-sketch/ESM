@@ -36,12 +36,11 @@ export default function OrgUpperPanel({ nodes, registry, selected, onSelect, can
   const { gaps, failed, reload, seesAll } = registry;
   const canManage = canOrg && seesAll;
   const rows = useMemo(() => upperRows(showGaps ? [...nodes, ...gaps] : nodes), [nodes, gaps, showGaps]);
-  const realCount = rows.filter(r => !isRegistryGap(r.node)).length;
 
   return (
     <div className="card" style={{ flexBasis: '100%', width: '100%' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-        <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('ชั้นบน · กลุ่มบริษัท → SPG → บริษัท → โรงงาน (')}{realCount})</strong>
+        <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('ชั้นบน · กลุ่มบริษัท → SPG → บริษัท → โรงงาน (').replace(/\s*\($/, '')}</strong>
         {gaps.length > 0 && <Switch checked={showGaps} onChange={setShowGaps}>{tr('โชว์ที่ยังไม่ลงผัง (')}{gaps.length})</Switch>}
         {selected && (
           <button type="button" className="tbtn" onClick={() => onSelect(null)} style={{ fontSize: 12, padding: '3px 10px' }}>
