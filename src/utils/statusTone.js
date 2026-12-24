@@ -30,7 +30,34 @@
  */
 
 /* ── ตารางสี/ป้าย — นิยามจริงอยู่ที่นี่ที่เดียว ─────────────────────────────────────── */
-export const STATUS_COLOR = { good: '#22c55e', warn: '#f59e0b', bad: '#ef4444', none: '#64748b' };
+/* 🎨 24/12 ธีมกลาง STD: สีสถานะ = **ค่า hex ของ token ในธีมที่เปิดอยู่** (`--green` `--amber` `--red` `--muted`)
+   เดิมตายตัว '#22c55e' ฯลฯ (เฉดของธีมมืด) ⇒ ธีมสว่างเขียวสดบนขาว = 2.28 อ่านไม่ออก (colorsweep THEME=light "จาง")
+   ทำไมยังคืน **hex** ไม่ใช่ `var(--green)`: ผู้ใช้ ~40 ไฟล์ต่อ alpha แบบ `${c}55` / วาดบน canvas — var() ต่อ alpha ไม่ได้
+   · อ่านจาก :root ตอนเรียก + จำไว้ต่อธีม (สลับธีม = อ่านใหม่) · ไม่มี DOM (เทส/เซิร์ฟเวอร์) หรือ CSS ยังไม่โหลด = ค่าเดิมด้านล่าง
+   · ไม่ import อะไรเพิ่ม (ไฟล์นี้ต้องเบา) — แตะ DOM แบบมีด่าน `typeof document` เท่านั้น */
+const STATUS_HEX_FALLBACK = { good: '#22c55e', warn: '#f59e0b', bad: '#ef4444', none: '#64748b' };
+const STATUS_TOKEN = { good: '--green', warn: '--amber', bad: '--red', none: '--muted' };
+let themedKey = null;
+let themedHex = null;
+const readThemeHex = () => {
+  if (typeof document === 'undefined' || typeof getComputedStyle !== 'function' || !document.documentElement) return STATUS_HEX_FALLBACK;
+  const root = document.documentElement;
+  const key = root.getAttribute('data-theme') || '';
+  if (themedHex && key === themedKey) return themedHex;
+  const cs = getComputedStyle(root);
+  const out = {};
+  for (const [k, name] of Object.entries(STATUS_TOKEN)) {
+    const v = String(cs.getPropertyValue(name) || '').trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(v)) return STATUS_HEX_FALLBACK;   // CSS ยังไม่โหลด/ค่าไม่ใช่ hex 6 หลัก ⇒ ไม่จำ รอบหน้าอ่านใหม่
+    out[k] = v;
+  }
+  themedKey = key;
+  themedHex = out;
+  return out;
+};
+export const STATUS_COLOR = Object.freeze(Object.defineProperties({}, Object.fromEntries(
+  Object.keys(STATUS_TOKEN).map(k => [k, { enumerable: true, get: () => readThemeHex()[k] }]),
+)));
 export const STATUS_LABEL = { good: 'ตามเป้า', warn: 'เฉียดเป้า', bad: 'หลุดเป้า', none: 'ตัดสินไม่ได้' };
 export const statusColor = (s) => STATUS_COLOR[s] || STATUS_COLOR.none;
 export const statusLabel = (s) => STATUS_LABEL[s] || STATUS_LABEL.none;

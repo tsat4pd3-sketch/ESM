@@ -67,8 +67,10 @@
   --amber: #b45309;
   --red:   #c53030;
   --blue:  #1758ab;
-  --amber-dim: rgba(180, 83, 9, 0.10);   --amber-line: rgba(180, 83, 9, 0.40);
-  --red-dim:   rgba(197, 48, 48, 0.10);  --red-line:   rgba(197, 48, 48, 0.40);
+  /* 24/12 พื้นจางเตือน/อันตราย = ค่าทึบของ STD (`--c-warning-bg` · `--c-danger-bg` จาก build-tints.mjs ที่คำนวณให้ตัวหนังสือสีเดียวกันผ่าน 4.5)
+     เดิม rgba 10% ⇒ ซ้อนบนพื้นหน้า/การ์ดเทาแล้วตัวหนังสือส้ม/แดงเหลือ 3.9–4.4 (colorsweep THEME=light "จาง" 11 หน้า) */
+  --amber-dim: #faf3ee;                  --amber-line: rgba(180, 83, 9, 0.40);
+  --red-dim:   #f9eaea;                  --red-line:   rgba(197, 48, 48, 0.40);
   --blue-dim:  rgba(23, 88, 171, 0.10);  --blue-line:  rgba(23, 88, 171, 0.40);
 
   --core-head: #d6e2db;
@@ -148,6 +150,17 @@
 .card table tbody td:last-child,
 .table-sticky table tbody td:last-child {
   box-shadow: none;
+}
+
+/* 24/12 หัวตาราง = ตัวหนังสือหลัก (STD `table.ui-table thead th { color: var(--c-fg) }`)
+   หน้า/ชิ้นส่วนเก่าหลายสิบไฟล์ใส่ inline `color: var(--muted)` ที่ th ⇒ บนพื้น --core-head ธีมสว่างเหลือ 4.18 (ต่ำกว่า 4.5)
+   ⇒ ทับเฉพาะ th ที่ตั้งสีจาง (th ที่ตั้งสีสถานะเอง เช่นแดง/เขียว ไม่โดน) */
+table thead th[style*="color: var(--muted)"] {
+  color: var(--text) !important;
+}
+/* ตัวหนังสือรองในหัวตาราง (เช่น "15 คน" ใต้ชื่อคอลัมน์) ที่ตั้ง --muted = 4.18 บน --core-head ⇒ --text2 */
+table thead th [style*="color: var(--muted)"] {
+  color: var(--text2) !important;
 }
 
 /* 22/12 hover เฉพาะอุปกรณ์มีเมาส์ (UI-CONVENTIONS) — จอสัมผัสแตะแถวแล้วสีค้าง */

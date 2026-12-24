@@ -357,7 +357,7 @@ th {
   font-weight: 700;
   letter-spacing: 0.10em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text);   /* 24/12 STD: หัวตาราง = ตัวหนังสือหลัก (เดิม --muted บนพื้น --core-head = 3.78 มืด / 4.18 สว่าง ต่ำกว่า 4.5) */
   padding: 11px 14px;
   text-align: left;
   border-bottom: 1px solid var(--border);
@@ -883,6 +883,11 @@ html[data-perf="lite"] .neon-bar { box-shadow: none; }
   animation: dtAlarmBlink 0.9s ease-in-out infinite;
   border-color: #ef4444 !important;
 }
+/* 24/12 พื้นกระพริบเป็นแดงทึบทุกธีม ⇒ ตัวหนังสือในแถวต้องขาวทุกธีม (ธีมสว่าง --text เข้มบนแดง = 2.05 · ข้อความ var(--red) บนแดง = 1.49 อ่านไม่ออก
+   · colorsweep THEME=light "จาง" MorningMeeting 30 จุด) · --scrim-ink = ขาวทุกธีม */
+.dt-alarm-blink, .dt-alarm-blink :not(button):not(button *) { color: var(--scrim-ink) !important; }
+/* ชิปในแถว (พื้นจาง --red-dim · ธีมสว่างเป็นสีทึบอ่อน) ⇒ โปร่งให้เห็นพื้นแดงกระพริบ ตัวหนังสือขาวถึงอ่านออก · ปุ่มคงสีของปุ่มเอง */
+.dt-alarm-blink > span { background-color: transparent !important; }
 /* ── 🚨 แถบ Andon ลอย (DowntimeSiren · StoreCallSiren) — มือถือต้องอ่านข้อความออก (2026-11-05)
    เคสจริง (mobilesweep @390px): แถบ "ไลน์เรียกของ" เป็น flex แถวเดียว `nowrap` ที่มีของตายตัว
    ไอคอน 27 + ชิปเปิดเสียง 99 + ปุ่ม 118 + ปุ่ม 133 = 377px > กล่อง 374px
