@@ -28,6 +28,8 @@ import {
 } from 'recharts';
 import { chartAnim } from '../utils/motion';
 import { CELL_BAR_FILL } from '../utils/chartAxis';
+import useIsMobile from '../utils/useIsMobile';
+import { CORE_SHELL } from '../utils/coreShell';
 import useTvShell, { tvSizer } from '../utils/useTvShell';
 
 import { tr, dateLocale } from '../utils/i18n';
@@ -79,6 +81,7 @@ export default function LineOeeBoard() {
   /* 📺 โหมดจอประชุม (20/10 · TV 43–50" ยืนดู 2–3 ม.) — ทุกอย่างผูกกับ `tv` · จอคอมเหมือนเดิมเป๊ะ
      ตัวเลขใหญ่ขึ้น · ตัดคำอธิบายเล็ก · เต็มความสูงจอพอดี (ไม่ล้น — ล้น = ตัววนจอย่อ zoom ตัวหนังสือกลับไปเล็ก) */
   const tv = useTvShell();
+  const isMobile = useIsMobile();
   const T = tvSizer(tv);
   const [sp, setSp] = useSearchParams();
   const [lines, setLines] = useState([]);
@@ -458,7 +461,8 @@ export default function LineOeeBoard() {
           role={role} lineId={lineId} sections={sections} scopeIdx={scopeIdx}
           style={{ width: 250, padding: '6px 10px', fontSize: 14, fontWeight: 700, borderRadius: 8, background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text)' }} />
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('หน้าต่าง')} {DAYS_KPI} {tr('วันล่าสุด')}{C?.liveInWindow ? tr(" · รวมกะที่กำลังเปิด (สด)") : ''}</span>
-        <BoardClock />
+        {/* 24/12 (user "หน้าเดียวไม่ควรมีซ้ำ"): แถบบนมีนาฬิกาแล้ว ⇒ โชว์เฉพาะตอนไม่มีแถบบน (มือถือ · ?shell=off) · จอ TV ซ่อนทั้งแถวนี้ ใช้นาฬิกาของกรอบจอ */}
+        {(!CORE_SHELL || isMobile) && <BoardClock />}
       </div>
 
       {partial && !loadErr && (

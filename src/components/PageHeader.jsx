@@ -103,18 +103,19 @@ const findTabSearch = (root) => findSearchInput(root?.parentElement, root);
 /* 10/12 — "หน้านี้มีช่องให้ค้นจริงไหม" (ถามหลัง render + เฝ้าดู DOM เปลี่ยน)
    ช่องอาจมาทีหลัง (โหลดข้อมูลเสร็จ / กางแผง / สลับแท็บ) ⇒ MutationObserver แทนการเช็คครั้งเดียว
    🔴 ไม่มีช่อง = ไม่วาดปุ่ม 🔍 — เดิมวาดเสมอแล้วค่อยบอกว่าไม่มี = ปุ่มหลอก */
-function useHasSearchTarget(rootRef, enabled, tabKey) {
+/* `inHeader` (24/12 · user "หน้าเดียวไม่ควรมีซ้ำ"): โครง Core มีช่องค้นหาบนแถบบนแล้ว ⇒ ช่องที่หน้าวางใน `filters=` ของหัวเพจก็นับ (ซ่อนแล้วพิมพ์ผ่านแถบบน) */
+function useHasSearchTarget(rootRef, enabled, tabKey, inHeader) {
   const [has, setHas] = useState(false);
   useEffect(() => {
     if (!enabled) { setHas(false); return undefined; }
     const scope = rootRef.current?.parentElement;
     if (!scope) return undefined;
-    const check = () => setHas(!!findTabSearch(rootRef.current));
+    const check = () => setHas(!!(inHeader ? findSearchInput(rootRef.current?.parentElement) : findTabSearch(rootRef.current)));
     check();
     const mo = new MutationObserver(check);
     mo.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-tool-search', 'style', 'class'] });
     return () => mo.disconnect();
-  }, [rootRef, enabled, tabKey]);
+  }, [rootRef, enabled, tabKey, inHeader]);
   return has;
 }
 
@@ -318,7 +319,7 @@ export default function PageHeader({
   /* 10/12 (user: หน้านี้ไม่มีอะไรให้ค้นหา แต่มีปุ่มค้นหา) — เดิมวาด 🔍 ทุกหน้าที่หัวเพจกะทัดรัด
      แล้วค่อยไปหาช่องตอน *กด* (ไม่เจอ = ขึ้นข้อความ 2.5 วิ) ⇒ ปุ่มลอยในหน้าที่ค้นอะไรไม่ได้เลย
      ⇒ ถาม DOM ก่อนว่ามีช่องเป้าหมายจริงไหม · ไม่มี = ไม่วาดปุ่ม */
-  const hasTarget = useHasSearchTarget(rootRef, compactSticky && !ownSearch, String(tab ?? ''));
+  const hasTarget = useHasSearchTarget(rootRef, compactSticky && !ownSearch, String(tab ?? ''), CORE_SHELL && !isMobile && !inHub);
   const headerSearch = compactSticky && !ownSearch && !(CORE_SHELL && !isMobile && !inHub) && hasTarget ? <HeaderSearch rootRef={rootRef} tabKey={String(tab ?? '')} /> : null;
   /* 🧰 09/12 ปุ่มจากแผงลูก (`usePageTools` · Page.jsx) ต่อท้ายปุ่มของหน้า · คีย์ซ้ำ = ของหน้าชนะ · หัวเพจนี้วาด Tool Bar = ประกาศเป็นเจ้าบ้าน */
   const pageTools = useContext(PageToolsContext);

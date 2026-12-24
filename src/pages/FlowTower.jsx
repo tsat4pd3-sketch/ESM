@@ -259,7 +259,7 @@ export default function FlowTower() {
       <PageHeader
         title={tr('สายธารความต้องการ (Flow Control Tower)')} icon="🔗"
         sub={`${tr("ความต้องการของลูกค้าไหลย้อนไปถึงวัตถุดิบครบหรือยัง · ข้อมูลสด")} ${workDate}`}
-        actions={<button type="button" className="pg-btn" onClick={load} style={{ cursor: 'pointer' }}>{tr('รีเฟรช')}</button>}
+        tools={[{ key: 'refresh', label: 'รีเฟรช', onClick: load }]}
       />
 
       {err && (
