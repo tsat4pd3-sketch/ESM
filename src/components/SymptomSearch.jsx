@@ -326,7 +326,7 @@ export default function SymptomSearch({ inScope, onOpenOrder, machine = null, on
           )}
 
           <div style={{ ...box, padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
               <thead><tr style={{ background: 'var(--bg3)' }}>
                 <th style={th}>{trI18n('วันที่')}</th><th style={th}>{trI18n('ไลน์ / กะ')}</th><th style={th}>{trI18n('ชนิด')}</th>
                 <th style={th}>{trI18n('ประเภท')}</th><th style={th}>{trI18n('เครื่อง / ชิ้นงาน')}</th>

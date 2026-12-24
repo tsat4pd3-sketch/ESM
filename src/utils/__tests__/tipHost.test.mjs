@@ -41,7 +41,7 @@ test('✂️ ตาราง .tbl-line: ช่องที่ถูกตัด�
   assert.equal(clippedTextOf(td(300, 200)), 'ยาว');
   assert.equal(clippedTextOf(td(200, 200)), '');
   assert.equal(clippedTextOf(td(200, 200, [td(300, 180)])), 'ยาว');
-  assert.match(rd('../../index.css'), /\.tbl-line > tbody > tr > td[^{]*\{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
+  assert.match(rd('../../index.css'), /table:is\(\.tbl-line, \.rec-list, \.mo-list\):not\(\.tbl-wrap\) > tbody > tr > td[^{]*\{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
 });
 
 test('◀ ▶ แท็บหัวเพจแถวเดียว มีลูกศรเสมอ (UI §6.72)', () => {

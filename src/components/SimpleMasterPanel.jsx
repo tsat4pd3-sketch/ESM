@@ -169,7 +169,7 @@ export default function SimpleMasterPanel({
           )}
 
           <div style={{ maxHeight, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ background: 'var(--bg3)' }}>
                 <th style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)' }}>{tr(keyCol)}</th>
                 {fields.map(f => <th key={f.key} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)', width: f.width }}>{tr(f.label)}</th>)}

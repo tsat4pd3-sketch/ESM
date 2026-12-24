@@ -142,7 +142,7 @@ export default function QaDtRelease() {
       {list.length === 0 ? (
         <div style={{ padding: '0 12px 12px', fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีรายการ')}</div>
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr style={{ background: 'var(--bg2)', textAlign: 'left' }}>
               {[tr('ไลน์ / กะ'), tr('ประเภท'), tr('เครื่อง / ชิ้นงาน'), tr('เวลา'), tr('รายละเอียด'), tr('ผู้ลง'), ''].map((h, i) => (

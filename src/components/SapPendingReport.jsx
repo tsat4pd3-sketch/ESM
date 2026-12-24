@@ -94,7 +94,7 @@ export default function SapPendingReport() {
       {view === 'open' && parts.length > 0 && (
         <div style={card}>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{tr('สรุปรายพาร์ท')}</div>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={th}>{tr('พาร์ท')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ค้างตัด')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ใบ')}</th><th style={th}>{tr('ไลน์')}</th><th style={th}>{tr('ค้างตั้งแต่')}</th></tr></thead>
             <tbody>
               {parts.map(p => (
@@ -117,7 +117,7 @@ export default function SapPendingReport() {
           : !list.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{view === 'open' ? tr("ไม่มียอดค้างตัด SAP") : tr("ยังไม่มีใบที่เคลียร์")}{hidden > 0 ? ` · ${tr("ซ่อนอยู่")} ${hidden} ${tr("ใบ (ไม่ตรงคำค้น")})` : ''}</div>
           : (
             <>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={th}>{tr('พาร์ท')}</th><th style={th}>{tr('ไลน์')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ส่ง')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{tr('ค้างตัด')}</th><th style={th}>{tr('สาเหตุ')}</th><th style={th}>{tr('จดเมื่อ/โดย')}</th><th style={th} />

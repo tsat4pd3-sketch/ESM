@@ -337,7 +337,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
         </div>
       ) : (
         <div className="table-sticky" style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
             <thead style={{ background: 'var(--bg2)', position: 'sticky', top: 0, zIndex: 1 }}>
               <tr>
                 <th style={th}>{trI18n('อุปกรณ์')}</th>

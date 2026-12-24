@@ -131,7 +131,7 @@ function TranslatePanel() {
             <CopyButton style={smallBtn} text={() => enLines(res)} {...copyMsg}>{tr('คัดลอกเป็นโค้ด en.js')}</CopyButton>
           </span>
         </div>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
           <thead><tr>
             <th style={{ textAlign: 'left', padding: 4 }}>{tr('ไทย')}</th>
             <th style={{ textAlign: 'left', padding: 4 }}>{tr('อังกฤษ (แก้ได้)')}</th>

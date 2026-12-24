@@ -2327,7 +2327,7 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
     .ft{display:flex;justify-content:space-between;font-size:7.5pt;margin-top:9pt}
     @media print{body{padding:0}}
   </style></head><body>
-  <table>
+  <table className="tbl-line">
     <tr class="hdr">
       <td rowspan="2" style="width:9.85%;vertical-align:middle;text-align:center"><img src="${esc(logo)}" style="max-width:100%;max-height:40pt"/></td>
       <td style="width:25.09%" class="co">${esc(siteCompanyName(trI18n('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด สาขา 1')))}</td>
@@ -2339,7 +2339,7 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
       <td colspan="2"><span class="fk">${trI18n('สถานะดำเนินการ:')}</span> ${esc(statusTh)}</td>
     </tr>
   </table>
-  <table>
+  <table className="tbl-line">
     <tr><td class="sech" style="width:50.2%"><b>1 [OPEN MO]</b> <span class="en">${trI18n('ส่วนผู้แจ้ง')}</span></td>
         <td class="sech" style="width:49.8%"><b>2 [ACCEPT/ASSIGN]</b> <span class="en">${trI18n('ส่วนผู้รับงาน')}</span></td></tr>
     <tr>
@@ -2361,12 +2361,12 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
         ${P(L('ผู้ซ่อมหลัก:', o.tech_main), L('ผู้ซ่อมรอง:', o.tech_secondary))}
         ${L('สาเหตุปัญหา:', o.root_cause)}${L('วิธีการแก้ไข:', o.solution)}${dparts.length ? L('อะไหล่:', dparts.map(p => `${p.part_name} ×${p.qty}${p.unit || ''}`).join(', ')) : ''}${costErr ? `<div style="font-size:7.2pt;margin-top:3pt">⚠ รายการอะไหล่/ค่าแรงโหลดไม่สำเร็จ — ใบนี้อาจแสดงไม่ครบ</div>` : ''}</td></tr>
   </table>
-  <table>
+  <table className="tbl-line">
     <tr><td class="sech" style="width:50.2%;height:21pt"><b>[BEFORE IMPROVEMENT]</b> <span class="en">${trI18n('ภาพปัญหาก่อนปรับปรุง')}</span></td>
         <td class="sech" style="width:49.8%;height:21pt"><b>[AFTER IMPROVEMENT]</b> <span class="en">${trI18n('ภาพปัญหาหลังปรับปรุง')}</span></td></tr>
     <tr><td class="imgcell">${o.before_img ? `<img src="${esc(o.before_img)}"/>` : ''}</td><td class="imgcell">${o.after_img ? `<img src="${esc(o.after_img)}"/>` : ''}</td></tr>
   </table>
-  <table>
+  <table className="tbl-line">
     <tr><td class="sech" style="width:50.2%;height:25pt"><b>4&5 [CONFIRM QUALITY]</b> <span class="en">${trI18n('ยืนยันคุณภาพ')}</span></td>
         <td class="sech" style="width:49.8%;height:25pt"><b>6 [ACCEPT]</b> <span class="en">${trI18n('รับมอบหลังซ่อม')}</span></td></tr>
     <tr class="q"><td>${L('4.ผลงานหลังแก้ไข:', o.check_result)}${L(isToolTeamOrder(o) ? '4.ผู้ตรวจรับ (หัวหน้าแผนกช่าง):' : '4.ผู้ตรวจรับ (ฝ่ายที่แจ้ง):', o.checker_name)}${L('4.รายละเอียด:', o.check_note)}${L('5.คุณภาพหลังการแก้ไข:', o.qa_result || (qaSkippedPrint(o) ? 'ไม่เกี่ยวกับคุณภาพ (ไม่ต้องตรวจ QA)' : ''))}${L('5.รายละเอียด', o.qa_note || (qaSkippedPrint(o) ? `${o.qa_skip_reason || QA_SKIP_REASON_STEP4}${o.qa_skipped_by ? ` — ${o.qa_skipped_by}` : ''}` : ''))}</td>
@@ -2524,7 +2524,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   </style></head><body>
 
   <!-- ══ หัวใบ ══ -->
-  <table>
+  <table className="tbl-line">
     <tr>
       <td style="width:62%;padding:3px 5px">
         <table class="nob"><tr>
@@ -2535,7 +2535,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
       <td style="width:38%;padding:3px 5px" class="mono">MO.No. <span class="dot" style="min-width:150px">${esc(o.mo_no || '')}</span></td>
     </tr>
   </table>
-  <table>
+  <table className="tbl-line">
     <tr>
       <td style="width:78%;padding:3px 5px">
         <div>เรียน &nbsp;ผู้จัดการส่วนซ่อมบำรุง</div>
@@ -2552,7 +2552,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   </table>
 
   <!-- ══ ส่วนผู้แจ้ง + อนุมัติต้นสังกัด ══ -->
-  <table>
+  <table className="tbl-line">
     <tr>
       <!-- 🔴 ความสูงขั้นต่ำต้องเท่ากับช่องเซ็น (.sgsp 82px) — ตัวเลขนี้คือสิ่งที่กำหนดความสูงช่องเซ็น 2 ช่องขวา
            เดิม 118px ⇒ 2 ช่องบนได้ที่เซ็น 73-75px ส่วนครึ่งล่างได้ 18px (30/11 · user แจ้งว่าไม่เท่ากัน)
@@ -2582,7 +2582,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   </table>
 
   <!-- ══ ขั้นตอนการดำเนินการและแก้ไข ══ -->
-  <table>
+  <table className="tbl-line">
     <tr><td class="sec" colspan="2">${trI18n('ขั้นตอนการดำเนินการและแก้ไข (ซ่อมบำรุง)')}</td></tr>
     <tr>
       <td style="width:62%">
@@ -2613,8 +2613,8 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   </table>
 
   <!-- ══ ค่าใช้จ่าย ══ -->
-  <table><tr><td class="sec">ค่าใช้จ่ายในการดำเนินการ${costErr ? ' &nbsp;<span style="font-weight:400;font-size:9px">⚠ รายการอะไหล่/ค่าแรงโหลดไม่สำเร็จ — ตัวเลขด้านล่างอาจไม่ครบ</span>' : ''}</td></tr></table>
-  <table style="table-layout:fixed"><tr>
+  <table className="tbl-line"><tr><td class="sec">ค่าใช้จ่ายในการดำเนินการ${costErr ? ' &nbsp;<span style="font-weight:400;font-size:9px">⚠ รายการอะไหล่/ค่าแรงโหลดไม่สำเร็จ — ตัวเลขด้านล่างอาจไม่ครบ</span>' : ''}</td></tr></table>
+  <table className="tbl-line" style="table-layout:fixed"><tr>
     <td style="width:50%;padding:0;border-right:none">
       <table class="tb">
         <tr><th colspan="4">${trI18n('ค่าแรงในการปฏิบัติงาน')}</th></tr>
@@ -2632,10 +2632,10 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
       </table>
     </td>
   </tr></table>
-  <table><tr><td style="text-align:right;padding:2px 6px"><b>รวมค่าแรงและค่าอะไหล่ &nbsp;(1) + (2) &nbsp;=&nbsp; <span class="dot" style="min-width:90px">${money(sumAll)}</span></b></td></tr></table>
+  <table className="tbl-line"><tr><td style="text-align:right;padding:2px 6px"><b>รวมค่าแรงและค่าอะไหล่ &nbsp;(1) + (2) &nbsp;=&nbsp; <span class="dot" style="min-width:90px">${money(sumAll)}</span></b></td></tr></table>
 
   <!-- ══ ความพึงพอใจ + ลายเซ็นท้ายใบ ══ -->
-  <table style="table-layout:fixed"><tr>
+  <table className="tbl-line" style="table-layout:fixed"><tr>
     <td style="width:50%">
       <div style="font-weight:700">${trI18n('แบบสำรวจความพึงพอใจหลังการปฏิบัติงานของหน่วยงานซ่อมบำรุง')}</div>
       <div style="font-size:9px">${trI18n('กรุณาใส่เครื่องหมาย x ลงในช่องคะแนน')}</div>
@@ -2663,11 +2663,11 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
     </td>
   </tr></table>
 
-  <table><tr><td class="note">${line('ความคิดเห็นเพิ่มเติม', '', '0')}<span style="white-space:pre-wrap">${esc(o.extra_comment || '')}</span></td></tr></table>
+  <table className="tbl-line"><tr><td class="note">${line('ความคิดเห็นเพิ่มเติม', '', '0')}<span style="white-space:pre-wrap">${esc(o.extra_comment || '')}</span></td></tr></table>
   ${note ? `<div style="font-size:7pt;margin:2pt 0 1pt;color:#333">&#9432; ${esc(note)}</div>` : ''}
   <div class="ft"><span>${[df.form_code, df.rev].filter(Boolean).join('-')}</span><span>${df.footer_note || ''}</span><span>${df.effective_date ? 'Effective : ' + df.effective_date : ''}</span></div>
 
-  ${(o.before_img || o.after_img) ? `<div class="ph"><table>
+  ${(o.before_img || o.after_img) ? `<div class="ph"><table className="tbl-line">
     <tr><td class="sec" style="width:50%">${trI18n('ภาพก่อนซ่อม/ปรับปรุง')}</td><td class="sec" style="width:50%">${trI18n('ภาพหลังซ่อม/ปรับปรุง')}</td></tr>
     <tr><td class="phc">${o.before_img ? `<img src="${esc(o.before_img)}"/>` : ''}</td><td class="phc">${o.after_img ? `<img src="${esc(o.after_img)}"/>` : ''}</td></tr>
     <tr><td colspan="2" style="font-size:9px">แนบท้ายใบ MO ${esc(o.mo_no || '')} — ${esc(dept)}</td></tr>

@@ -210,7 +210,7 @@ export default function RundownStock({ actions = null }) {
               <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr("ตัวบน = ยอดต้องส่งวันนั้น · ตัวล่าง = Balance สะสม (แดง = จะขาด ต้องผลิตเพิ่ม/เปิด")} OT)</span>
             </div>
             <div className="table-sticky" style={{ overflowX: 'auto' }}>
-              <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 900 }}>
+              <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 900 }}>
                 <thead>
                   <tr style={{ background: 'var(--bg2)' }}>
                     <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1, minWidth: 170 }}>

@@ -188,7 +188,7 @@ export default function SapStockCompare() {
         {!loadingRows && !rowErr && <>
           {/* ตัวเลขสรุปรายคลัง — กดแถว = กรองคลังนั้น (ช่องเดียวกับ dropdown รหัสคลังในแถบกรอง) */}
           <div style={{ ...card, marginBottom: 0, padding: 0, overflowX: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 520 }}>
+            <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 520 }}>
               <thead><tr>
                 <th style={th}>{tr('รหัสคลัง')}</th><th style={thR}>SAP</th><th style={thR}>{tr('ระบบเรา')}</th>
                 <th style={thR}>MAT</th><th style={thR}>{tr('ตรง')}</th><th style={thR}>{tr('ต่าง')}</th><th style={thR}>{tr('ผลรวมส่วนต่าง')}</th>
@@ -207,7 +207,7 @@ export default function SapStockCompare() {
             {sloc ? `${tr('รหัสคลัง')} ${sloc} · ` : ''}{tr('แสดง')} {shown.length.toLocaleString()} / {rows.length.toLocaleString()} {tr('แถว')} · {tr('เรียงส่วนต่างมาก→น้อย · ต่าง = ระบบเรา − SAP')}
           </div>
           <div style={{ ...card, marginBottom: 0, padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{tr('รหัสคลัง')}</th><th style={th}>{tr('พาร์ท')}</th>
                 <th style={thR}>SAP Unrestr.</th><th style={thR}>{tr('ระบบเรา')}</th><th style={thR}>{tr('ต่าง')}</th><th style={th}>{tr('คำใบ้')}</th>

@@ -1602,11 +1602,12 @@ html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }
 @media (prefers-reduced-motion: reduce) { .sw-track, .sw-track > i { transition: none; } }
 
 /* ✂️ ข้อความยาวในตาราง = แถวเดียว ตัดด้วย … · ชี้แล้ว TipHost แสดงเต็ม (24/12 คำสั่ง user · UI §6.71)
+   ครอบตารางมาตรฐาน `.rec-list` / `.mo-list` / `RegTable` ทุกหน้า · ตารางที่ต้องอ่านเต็มจริง = `.tbl-wrap`
    ช่อง colspan (กางรายละเอียด/ว่าง) กับช่องปุ่ม/ฟอร์ม `.tbl-free` ไม่ตัด
    `.tbl-grow` = ช่องชื่อ/คำอธิบายที่ยอมหดตามที่ว่าง (ตารางไม่ดันปุ่มท้ายแถวออกนอกจอ) — ตารางต้องมี minWidth */
-.tbl-line > tbody > tr > td:not([colspan]):not(.tbl-free) { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tbl-line > tbody > tr > td.tbl-grow:not([colspan]):not(.tbl-free) { max-width: 0; width: 24%; }
-.tbl-line > tbody > tr > td:not([colspan]):not(.tbl-free) > div { overflow: hidden; text-overflow: ellipsis; }
+table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([colspan]):not(.tbl-free) { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td.tbl-grow:not([colspan]):not(.tbl-free) { max-width: 0; width: 24%; }
+table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([colspan]):not(.tbl-free) > div { overflow: hidden; text-overflow: ellipsis; }
 
 /* 🧭 แถวเดียวเหนือตาราง + ปุ่มเรียงที่หัวคอลัมน์ (ui-standard §5 · 24/12 · `StdFilterBar` / `RegSortTh`)
    จอคอม = แถวเดียวเสมอ breadcrumb ย่อก่อน · มือถือยอมให้ตกบรรทัด */

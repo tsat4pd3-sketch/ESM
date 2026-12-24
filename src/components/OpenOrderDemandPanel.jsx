@@ -121,7 +121,7 @@ export default function OpenOrderDemandPanel({ q = '' }) {
               {line || tr("(ไม่ระบุไลน์)")} <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--muted)' }}>· {rs.length} {tr('ชิ้นส่วน')}</span>
             </div>
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
                     {[[tr("ชิ้นส่วน"), 'left'], [tr("ต้องใช้"), 'right'], [tr("หน้าไลน์มี"), 'right'], [tr("ต้องส่งเพิ่ม"), 'right'], [tr("STORE มี"), 'right'], [tr("จากใบผลิต"), 'left']].map(([h, al]) => (

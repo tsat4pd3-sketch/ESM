@@ -37,7 +37,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
   const nCols = 9 + (showUpper ? 2 : 0);
   return (
     <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16, maxHeight: '65vh' }}>
-        <table style={{ minWidth: 680 }}>
+        <table className="tbl-line" style={{ minWidth: 1080 }}>
           <thead>
             <tr>
               <Th label={tr('ชื่อ / อีเมล')} sortKey="name" style={{ minWidth: 200 }} />
@@ -69,7 +69,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
               const cell = (v) => <span style={{ color: v ? 'var(--text)' : 'var(--muted)' }}>{v || '—'}</span>;
               return (
                 <tr key={u.id}>
-                  <td>
+                  <td className="tbl-grow">
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{u.full_name || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{tr('ไม่ระบุชื่อ')}</span>}</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>{u.email}</div>
                     {/* 🩺 ปัญหาของบัญชีนี้ — ต้องแก้ = แดง 1 บรรทัด/เรื่อง (ผิดอะไร → ทางแก้)
@@ -115,7 +115,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                       {ch.plant || ch.company || <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--amber)' }}>{tr('ไม่รู้โรงงาน')}</span>}
                     </td>
                   )}
-                  <td style={{ textAlign: 'center', fontSize: 13, color: (u.sections?.length || u.section) ? 'var(--text)' : 'var(--muted)' }}>
+                  <td className="tbl-grow" style={{ width: '14%', textAlign: 'center', fontSize: 13, color: (u.sections?.length || u.section) ? 'var(--text)' : 'var(--muted)' }}>
                     {u.sections?.length ? u.sections.join(', ') : (u.section || '—')}
                     {/* 💰 ชั้นสิทธิ์ที่ 3 แกน CC — บัญชีที่ตั้งแล้ว "ชนะ" ส่วนงานข้างบน ⇒ ต้องเห็นจากลิสต์
                         ไม่งั้นแอดมินอ่านคอลัมน์นี้แล้วเข้าใจผิดว่าขอบเขตที่แก้ได้คือส่วนงานที่เขียนอยู่ */}

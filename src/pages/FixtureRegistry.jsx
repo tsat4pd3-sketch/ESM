@@ -469,7 +469,7 @@ export default function FixtureRegistry() {
 
           {!fx && !loading && fixtures.length > 0 && (
             <>
-              <RegTable minWidth={760} oneLine>
+              <RegTable minWidth={760}>
                 <thead><tr>
                   <RegSortTh k="no" sort={sort} onSort={setSort}>{tr('หมายเลข')}</RegSortTh>
                   <RegSortTh k="name" sort={sort} onSort={setSort}>{tr('ชื่อ')}</RegSortTh>

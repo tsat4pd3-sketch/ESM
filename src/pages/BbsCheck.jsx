@@ -836,7 +836,7 @@ export default function BbsCheck() {
       ) : (
         // จอแคบเลื่อนแนวนอน (ตาราง 31 คอลัมน์ — ข้อยกเว้นตาม UI-CONVENTIONS §6)
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table className="table-sticky" style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: 900 }}>
+          <table className="table-sticky tbl-line" style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: 900 }}>
             <thead>
               <tr>
                 <th style={th(190, 'left')}>{tr('พนักงาน')}</th>
@@ -1005,7 +1005,7 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
         <ReadOnlyNote show={!canManage} role={role} compact
           what={tr("แก้ข้อตกลงด้านความปลอดภัย")} permKey="bbs:manage" />
 
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
           <thead><tr>
             <th style={{ ...th(46), textAlign: 'center' }}>{tr('ข้อ')}</th>
             <th style={{ ...th(null, 'left'), paddingLeft: 6 }}>{tr('สิ่งที่ควรทำ')}</th>

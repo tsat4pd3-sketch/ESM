@@ -195,7 +195,7 @@ export default function KpiInventoryStoresPanel({ year, scope, org, canManage = 
       )}
       {shown.length > 0 && (
         <div style={{ overflowX: 'auto', marginTop: 6 }}>
-          <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+          <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%' }}>
             <thead>
               <tr>
                 <th style={{ ...th, textAlign: 'left' }}>{tr('คลัง')}</th>
@@ -332,7 +332,7 @@ function InvStoreImportModal({ year, onSave, onClose }) {
             {parsed.summary && !parsed.warnings.some(w => w.includes('≠')) && <span style={{ marginLeft: 8, color: 'var(--green)' }}>✓ {tr('ผลรวมตรงกับแถว Summary ของชีท')}</span>}
           </div>
           <div style={{ overflowX: 'auto', marginTop: 6, maxHeight: '42vh', overflowY: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%' }}>
               <thead><tr>
                 <th style={{ ...td, textAlign: 'left', color: 'var(--muted)' }}>{tr('คลัง')}</th><th style={{ ...td, textAlign: 'left', color: 'var(--muted)' }}>{tr('ชื่อคลัง')}</th>
                 <th style={{ ...td, textAlign: 'left', color: 'var(--muted)' }}>{tr('ผู้ดูแล')}</th>

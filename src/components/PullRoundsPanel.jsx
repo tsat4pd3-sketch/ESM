@@ -198,7 +198,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
             <span style={{ color: 'var(--muted)', fontWeight: 600 }}> · {patLabel(g.pattern)}</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720 }}>
+            <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720 }}>
               <thead><tr>
                 <th style={th}>{tr('ช่วงดึง')}</th><th style={th}>{tr('เตรียมของ')}</th>
                 <th style={th}>{<><Icon glyph="⭐" size="1em" /> {tr('รถมารับ')}</>}</th><th style={th}>{tr('ถึงลูกค้า')}</th>

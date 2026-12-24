@@ -103,7 +103,7 @@ export default function BomSheetGroups({ groups = [], counts = {}, search = '', 
         </div>
       ) : (
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
             <thead>
               <tr style={{ background: 'var(--bg3)' }}>
                 <th style={th}>{tr('ผลตรวจระบบ')}</th>

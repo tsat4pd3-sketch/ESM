@@ -729,7 +729,7 @@ export default function DieRegistry() {
         <StdFilterBar crumbs={[{ label: 'แม่พิมพ์ (DIE)' }, { label: 'ภาพรวม' }]} />
         <StdOverview tiles={statusTiles} heading={tr('ข้อมูลทะเบียน')} />
         <StdOverview tiles={tiles} heading={tr('รายการที่ต้องดูแล')}>
-          <RegTable minWidth={760} oneLine>
+          <RegTable minWidth={760}>
             <thead><tr>
               <th style={regTh}>{tr('รายการ')}</th>
               <th style={regTh}>{tr('ไลน์')}</th>
@@ -772,7 +772,7 @@ export default function DieRegistry() {
 
       {/* ── ตาราง ── เดิมเป็นการ์ดพับแยกกลุ่มไลน์ ⇒ ตารางแบบแท็บคลังอะไหล่ (14/12 · คำสั่ง user)
           กดแถว = กางดูแม่พิมพ์ราย OP ในชุด (เนื้อในเหมือนเดิม) · ไลน์เป็นคอลัมน์ เรียงตามไลน์ */}
-      <RegTable minWidth={980} oneLine>
+      <RegTable minWidth={980}>
         <thead><tr>
           <th style={{ ...regTh, width: 28 }}></th>
           <RegSortTh k="name" sort={sort} onSort={setSort}>{tr('ชุด / พาร์ท')}</RegSortTh>

@@ -1050,7 +1050,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
               </div>
               {/* preview 5 แถวแรก */}
               <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', marginBottom: 12 }}>
-                <table style={{ borderCollapse: 'collapse', fontSize: 11, minWidth: 500 }}>
+                <table className="tbl-line" style={{ borderCollapse: 'collapse', fontSize: 11, minWidth: 500 }}>
                   <thead><tr style={{ background: 'var(--bg2)' }}>
                     {headers.map(h => <th key={h.idx} style={{ padding: '6px 10px', color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' }}>{h.text || `(${h.idx + 1})`}</th>)}
                   </tr></thead>
@@ -1218,7 +1218,7 @@ function PlannerTab({ refreshKey, custLabel }) {
         </div>
         {matRows.length === 0 ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีข้อมูลเดือนนี้')}</div> : (
           <div className="table-sticky" style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
               <thead><tr style={{ background: 'var(--bg2)' }}>
                 {[tr("พาร์ท"), tr("ลูกค้า"), 'Forecast', tr("Order จริง"), 'Coverage', tr("ภาระ (ชม.)")].map(h => (
                   <th key={h} style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: h === 'พาร์ท' || h === 'ลูกค้า' ? 'left' : 'right' }}>{tr(h)}</th>
@@ -1744,7 +1744,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
        rows.length === 0 ? <div style={{ ...card, textAlign: 'center', color: 'var(--muted)' }}>{tr('ไม่มี forecast ในเดือน')} {monthLabel(monthRange.start)} {tr('— อัปโหลด forecast ที่แท็บ ก่อน')}</div> : (
         <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
           <div className="table-sticky" style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>
               <thead>
                 <tr style={{ background: 'var(--bg2)' }}>
                   {[{ t: 'Mat SAP' }, { t: 'Part / ไลน์' }, { t: 'Order/เดือน', u: tr("ชิ้น") }, ...NHEAD,
@@ -1852,7 +1852,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
               {tr("เลือกเลข SAP ภายในให้แต่ละพาร์ท → ระบบเขียน")} <b>p_no</b> {tr('ให้ Product Master (ใช้ auto-map รอบอัพโหลดถัดไป) และแก้ forecast เดิมให้ชี้เลข SAP ทันที ·')} <b>{Object.values(mapSel).filter(Boolean).length}</b> {tr("เลือกแล้ว · = ระบบแนะนำจาก base part (กดชิปเขียวเพื่อเติม")})
             </div>
             <div style={{ overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead><tr style={{ background: 'var(--bg2)' }}>
                   {[tr("เลขพาร์ทลูกค้า"), tr("Order/เดือน"), tr("เลข SAP ภายใน")].map(h => <th key={h} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--muted)', textAlign: h === 'Order/เดือน' ? 'right' : 'left' }}>{tr(h)}</th>)}
                 </tr></thead>
@@ -1910,7 +1910,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
               <div style={{ marginTop: 3 }}>⚠️ <b>{tr('ขนาดล็อต')}</b> {tr("คือตัวที่ระบบใช้ตัดสินว่าสะสมความต้องการครบเมื่อไหร่ถึงออกใบสั่ง — ตั้งเล็กเกินจริง = ใบสั่งพุ่งเป็นร้อยใบ")}</div>
             </div>
             <div style={{ overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead><tr style={{ background: 'var(--bg2)' }}>{['Mat',tr("Total เดิม (ใบ)"),tr("→ ใหม่ (ใบ)"),tr("Max (ชิ้น)"),tr("ขนาดล็อต (ชิ้น)")].map(h => <th key={h} style={{ padding: '7px 10px', fontSize: 11, color: 'var(--muted)', textAlign: h === 'Mat' ? 'left' : 'right' }}>{tr(h)}</th>)}</tr></thead>
                 <tbody>
                   {preview.map(row => {

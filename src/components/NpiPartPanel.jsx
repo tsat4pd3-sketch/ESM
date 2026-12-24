@@ -268,7 +268,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
               </div>
               {!collapsed && rows.length > 0 && (
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead><tr>
                       <th style={thSt}></th><th style={thSt}>{tr('รายการ')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('กำหนด')}</th><th style={thSt}>{tr('เสร็จ')}</th><th style={thSt}>{tr('เจ้าของ')}</th><th style={thSt}>{tr('หลักฐาน/อ้างอิง')}</th><th style={thSt}>{tr('หมายเหตุ')}</th><th style={thSt}></th>
                     </tr></thead>

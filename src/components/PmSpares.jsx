@@ -147,7 +147,7 @@ export function PlanSparesModal({ row, canEdit, canIssue, byName, byUid, onClose
       {loadErr && <div style={{ color: '#ef4444', fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>⚠️ {loadErr}</div>}
       {loading ? <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div> : (<>
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
             <thead><tr style={{ background: 'var(--bg3)' }}>
               {[tr("อะไหล่"), tr("ใช้ต่อรอบ"), tr("คงเหลือ"), tr("สถานะ"), ''].map(h => <th key={h} style={th}>{tr(h)}</th>)}
             </tr></thead>
@@ -275,7 +275,7 @@ function SpareDemandModal({ demand, error, onClose, onOpenPlan }) {
       sub={tr('รวมทุกครั้งที่ PM จะเกิดในช่วงนี้ (รายสัปดาห์ = หลายครั้ง) ทุกทีม เทียบสต็อกคงเหลือ · ขาด = ต้องสั่ง/รับของเข้าก่อนวันที่ระบุ')}>
       {error && <div style={{ color: '#ef4444', fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>⚠️ {error} {tr('— ตัวเลขด้านล่างไม่ครบ')}</div>}
       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
           <thead><tr style={{ background: 'var(--bg3)' }}>
             {[tr("อะไหล่"), tr("ต้องใช้"), tr("คงเหลือ"), tr("หลังใช้"), tr("ใช้ครั้งแรก"), tr("เริ่มขาด"), tr("ต้องสั่งภายใน"), tr("PM ที่ใช้")].map(h => <th key={h} style={th}>{tr(h)}</th>)}
           </tr></thead>

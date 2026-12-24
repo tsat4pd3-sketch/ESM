@@ -122,7 +122,7 @@ export default function QaMoPending() {
 
       {!busy && !fail && view && view.list.length > 0 && (
         <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ background: 'var(--bg2)', textAlign: 'left' }}>
                 {[tr("เลข MO"), tr("วันที่แจ้ง"), tr("ค้าง"), tr("ส่วนงาน"), tr("ไลน์ / เครื่อง"), tr("อุปกรณ์"), tr("อาการ")].map(h => (

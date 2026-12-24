@@ -226,7 +226,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
                 </div>
                 {!items.length && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ยังไม่มี — เพิ่มเอง หรือรอข้อเสนอจากพาร์ท')}</div>}
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead><tr><th style={thSt}>#</th><th style={thSt}>Failure mode / Effects</th><th style={thSt}>Causes · Controls</th><th style={{ ...thSt, textAlign: 'center' }}>S·O·D</th><th style={{ ...thSt, textAlign: 'right' }}>RPN</th><th style={thSt}>v</th><th style={thSt}>{tr('ที่มา')}</th><th style={thSt}></th></tr></thead>
                     <tbody>{items.map(it => (
                       <tr key={it.id} style={{ opacity: it.is_active === false ? 0.5 : 1 }}>

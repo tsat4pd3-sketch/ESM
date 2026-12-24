@@ -95,7 +95,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
       </div>
       {!rows.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tasks.length ? tr('ไม่มีงานตามตัวกรอง') : tr('ยังไม่มีงาน')}</div> : (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={thSt}></th><th style={thSt}>{tr('งาน')}</th><th style={thSt}>{tr('พาร์ท/เฟส')}</th><th style={thSt}>{tr('ผู้รับ')}</th><th style={thSt}>{tr('กำหนด')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}></th></tr></thead>
             <tbody>
               {rows.map(t => {

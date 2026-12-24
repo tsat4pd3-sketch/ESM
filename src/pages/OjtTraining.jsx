@@ -689,7 +689,7 @@ table{border-collapse:collapse}
 @media print{.docfoot{position:fixed;left:0;right:0;bottom:0;margin:0}body{padding-bottom:10mm !important}}
 </style></head><body style="padding:6mm">
 <div style="font-size:9px;text-align:right">หน้า 1 ของ ${1 + printImgs.length} ${tr('หน้า')}</div>
-<table style="width:100%;border:1px solid #000">
+<table className="tbl-line" style="width:100%;border:1px solid #000">
   <tr>
     <td style="border:1px solid #000;width:110px;text-align:center;vertical-align:middle;padding:4px">
       ${logo ? `<img src="${logo}" style="width:80px"/>` : '<b>TS AUTOMOTIVE</b>'}
@@ -730,7 +730,7 @@ table{border-collapse:collapse}
   </tr>
 </table>
 
-<table style="width:100%;border:1px solid #000;border-top:none">
+<table className="tbl-line" style="width:100%;border:1px solid #000;border-top:none">
   <tr style="background:#f0f0f0">
     <th style="border:1px solid #000;padding:2px;width:34%;font-size:10px">${tr('หัวข้อและรหัสเอกสารที่สอน')}</th>
     <th style="border:1px solid #000;padding:2px;width:18%;font-size:10px">${tr('ผู้สอนงาน')}</th>
@@ -745,7 +745,7 @@ table{border-collapse:collapse}
   </tr>
 </table>
 
-<table style="width:100%;border:1px solid #000;border-top:none;margin-top:0">
+<table className="tbl-line" style="width:100%;border:1px solid #000;border-top:none;margin-top:0">
   <tr style="background:#f0f0f0;font-size:10px">
     <th rowspan="3" style="border:1px solid #000;padding:2px">${tr('รายชื่อพนักงาน')}</th>
     <th rowspan="3" style="border:1px solid #000;padding:2px;width:70px">${tr('เลขประจำตัว')}</th>
@@ -980,7 +980,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
       )}
       {loading ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div> : (
         <div className="card table-sticky" style={{ overflowX: 'auto', padding: 0 }}>
-          <table style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
             <thead>
               <tr>
                 <th style={{ ...thStd, minWidth: 100, textAlign: 'center' }}>{tr('วันที่')}</th>
@@ -1225,7 +1225,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   );
                 })()}
                 <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                  <table style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse' }}>
+                  <table className="tbl-line" style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ fontSize: 12 }}>
                         <th style={{ ...thStd, textAlign: 'left' }}>{tr('พนักงาน')}</th>

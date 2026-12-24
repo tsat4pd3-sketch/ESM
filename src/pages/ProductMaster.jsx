@@ -1284,7 +1284,7 @@ export default function ProductMaster() {
                 <td style={{ fontFamily: 'monospace', whiteSpace: 'nowrap', color: 'var(--text2)' }}>
                   {isMulti ? <span style={muted}>{nameFamilies.length} {tr('แบบ')}</span> : (repItem.p_no || <span style={muted}>—</span>)}
                 </td>
-                <td style={{ fontWeight: 700 }}>
+                <td className="tbl-grow" style={{ fontWeight: 700 }}>
                   {partName}
                   {!nameFamilies.some(f => f.members.some(m => m.is_active && !m.superseded_by)) && <span style={{ ...muted, fontSize: 11, marginLeft: 6 }}>{tr('ปิดใช้งาน')}</span>}
                 </td>
