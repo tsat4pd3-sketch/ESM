@@ -33,6 +33,7 @@ import StepFlow from './StepFlow';
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import { CheckPlus } from './StdCheck';
 import { CLAIM_STATUS_LABEL, CLAIM_CATEGORY_LABEL, CLAIM_SEVERITY_LABEL } from '../utils/claimLabels';
 import BusyButton from './BusyButton';
 import Field, { useFieldCheck } from './Field';
@@ -243,6 +244,7 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
               <RegSortTh k="due" sort={sort} onSort={setSort}>{tr("กำหนดตอบ")}</RegSortTh>
               <RegSortTh k="status" sort={sort} onSort={setSort}>{tr("สถานะ")}</RegSortTh>
               <RegSortTh k="fix" sort={sort} onSort={setSort}>{tr("งานแก้ไข")}</RegSortTh>
+              <th style={{ width: 52 }} aria-label={tr('ตรวจสอบ')} />
             </tr>
           </thead>
           <tbody>
@@ -274,10 +276,11 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
                       : <span style={{ fontSize: 11, color: '#ef4444' }}>{tr('ยังไม่มี 8D')}</span>}
                     {c.qa_ncr && <div style={{ marginTop: 3 }}><Chip label={`${c.qa_ncr.ncr_no}`} color="#4d9fff" /></div>}
                   </td>
+                  <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={c.claim_no || ''} onClick={e => { e.stopPropagation(); setDetail({ ...c, cost_impact: c.cost_impact ?? '' }); }} /></td>
                 </tr>
               );
             })}
-            {!shown.length && <tr><td colSpan={9} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 26 }}>{q.trim() && byStatus.length > 0
+            {!shown.length && <tr><td colSpan={10} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 26 }}>{q.trim() && byStatus.length > 0
               ? <>{tr('ไม่พบเคลมที่ตรงกับ')} "{q.trim()}" ({tr('จากทั้งหมด')} {byStatus.length} {tr('ใบ')}) · <button type="button" className="pg-btn sm" onClick={() => setQ('')}>{tr('ล้างคำค้น')}</button></>
               : tr('ยังไม่มีเคลมในช่วงนี้')}{hiddenN > 0 ? ` (${tr("ซ่อน")} ${hiddenN} ${tr("ใบของไลน์นอกขอบเขตคุณ")})` : ''}</td></tr>}
           </tbody>
