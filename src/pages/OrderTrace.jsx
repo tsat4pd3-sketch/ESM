@@ -18,6 +18,7 @@ import { isParallelLine } from '../utils/lineTypes';
 import { noteSimilarity, CLUSTER_THRESHOLD } from '../utils/textCluster';
 import { PART_WORDS, wordGroups } from '../utils/peLink';
 import PageHeader from '../components/PageHeader';
+import SearchSelect from '../components/SearchSelect';
 import Page from '../components/Page';
 import SearchInput from '../components/SearchInput';
 import useTabParam from '../utils/useTabParam';
@@ -1052,12 +1053,13 @@ export default function OrderTrace() {
   return (
     <Page>
       <PageHeader
-        title={trI18n('สอบกลับ Order (Order Traceability)')} icon="🔎"
+        title={trI18n('สอบกลับ Order (Order Traceability)')}
         tabs={[
           { key: 'order', label: trI18n("จากเลขใบผลิต") },
           { key: 'symptom', label: trI18n("จากอาการที่แจ้ง") },
         ]}
         tab={tab} onTab={setTab}
+        tools={[{ key: 'refresh', onClick: () => doSearch(search) }]}
       />
 
       {/* ── ค้นด้วยอาการ: ไม่รู้เลขใบก็เริ่มสอบกลับได้ (2026-08-26) ──
@@ -1192,7 +1194,7 @@ export default function OrderTrace() {
 
           <div style={{ ...card, marginBottom: 16, padding: 0, overflow: 'hidden' }}>
             <div style={{ maxHeight: 'calc(100vh - 330px)', minHeight: 260, overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
               <thead><tr style={{ background: 'var(--core-head)' }}>
                 <th style={thCore}>PROD.NO</th>
                 <th style={thCore}>{trI18n('MAT / ชิ้นงาน')}</th>
@@ -1290,7 +1292,7 @@ export default function OrderTrace() {
               {(sel.reopen_count || 0) > 0 && <span style={chip('var(--red-dim)', 'var(--red)')}>{trI18n('↩️ เคยถอยใบ')} {sel.reopen_count} {trI18n('ครั้ง')}</span>}
               {sel.paired_order_id && <span style={chip('var(--bg3)', 'var(--text2)')}>{trI18n('มีใบคู่ RH/LH')}</span>}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px 18px', marginTop: 10, fontSize: 13 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '8px 18px', marginTop: 10, fontSize: 13 }}>
               <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('ชิ้นงาน')}</span><br /><b>{sel.part_name || '—'}</b> <span style={{ color: 'var(--muted)' }}>{sel.mat_no}</span>{sel.customer ? <span style={{ color: 'var(--muted)' }}> · {sel.customer}</span> : ''}</div>
               <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('ไลน์ / วันงาน / กะ')}</span><br /><b>{sess.line_name}</b> · {fmtDate(sess.work_date)} · {sess.shift === 'night' ? trI18n("🌙 กะดึก") : trI18n("☀️ กะเช้า")}</div>
               <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('เป้า → ผลิตจริง (OK/NG/สงสัย/ซ่อม)')}</span><br /><b>{(sel.qty_target ?? sel.qty)?.toLocaleString()}</b> → {(() => {
@@ -1331,19 +1333,26 @@ export default function OrderTrace() {
                       {trI18n("ระบบจะกรองเฉพาะจุด/เครื่อง/ด่านตรวจที่เกี่ยวข้อง แล้วจัดเป็น 3 ขาให้พร้อมลอกใส่")} 8D
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                      <select value={claimFm} onChange={e => setClaimFm(e.target.value)}
-                        style={{ flex: '2 1 320px', minWidth: 0, padding: '7px 10px', fontSize: 13, background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border2)', borderRadius: 'var(--ctl-r)' }}>
-                        <option value="">{trI18n('— เลือกอาการที่ลูกค้าแจ้ง (จาก PFMEA')} {trace.pe.fmea.length} {trI18n('รายการ) —')}</option>
-                        {trace.pe.fmea.slice().sort((a, b) =>
-                          ((b.severity || 0) * (b.occurrence || 0) * (b.detection || 0)) - ((a.severity || 0) * (a.occurrence || 0) * (a.detection || 0))
-                        ).map(f => {
-                          const p = trace.pe.procs.find(x => x.id === f.process_id);
-                          const r = (f.severity || 0) * (f.occurrence || 0) * (f.detection || 0);
-                          return <option key={f.id} value={f.id}>
-                            {`OP${p?.op_no || '?'} · ${(f.failure_mode || '').replace(/^[-\s]+/, '').slice(0, 60)}${r ? ` · RPN ${r}` : ''}`}
-                          </option>;
-                        })}
-                      </select>
+                      <div style={{ flex: '2 1 320px', minWidth: 0 }}>
+                        <SearchSelect
+                          value={claimFm}
+                          options={[
+                            { id: '', label: `${trI18n('— เลือกอาการที่ลูกค้าแจ้ง (จาก PFMEA')} ${trace.pe.fmea.length} ${trI18n('รายการ) —')}` },
+                            ...trace.pe.fmea.slice().sort((a, b) =>
+                              ((b.severity || 0) * (b.occurrence || 0) * (b.detection || 0)) - ((a.severity || 0) * (a.occurrence || 0) * (a.detection || 0))
+                            ).map(f => {
+                              const p = trace.pe.procs.find(x => x.id === f.process_id);
+                              const r = (f.severity || 0) * (f.occurrence || 0) * (f.detection || 0);
+                              return {
+                                id: String(f.id),
+                                label: `OP${p?.op_no || '?'} · ${(f.failure_mode || '').replace(/^[-\s]+/, '').slice(0, 60)}${r ? ` · RPN ${r}` : ''}`,
+                              };
+                            }),
+                          ]}
+                          onChange={({ id, opt }) => { if (opt) setClaimFm(id); }}
+                          placeholder={`${trI18n('— เลือกอาการที่ลูกค้าแจ้ง (จาก PFMEA')} ${trace.pe.fmea.length} ${trI18n('รายการ) —')}`}
+                        />
+                      </div>
                       <input value={claimNote} onChange={e => setClaimNote(e.target.value)}
                         placeholder={trI18n('รายละเอียดที่ลูกค้าแจ้ง เช่น ตำแหน่ง M8 ด้านซ้าย')}
                         style={{ flex: '1 1 220px', minWidth: 0, padding: '7px 10px', fontSize: 13, background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border2)', borderRadius: 'var(--ctl-r)' }} />
@@ -1517,7 +1526,7 @@ export default function OrderTrace() {
                         {ppeN > 0 && <span style={chip('var(--amber-dim)', 'var(--amber)')}>{trI18n('⚠️ PPE ไม่ครบ')} {ppeN}</span>}
                       </div>
                       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                        <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                           <thead><tr style={{ background: 'var(--core-head)' }}>
                             <th style={thCore}>{trI18n('พนักงาน')}</th>
                             <th style={thCore}>{trI18n('จุดที่เข้าวันนั้น')}</th>
@@ -1586,7 +1595,7 @@ export default function OrderTrace() {
                         {trI18n("ภาพรวมกลุ่มใบที่วิ่งต่อเนื่องช่วงเดียวกัน")} ({orderAnalysis.group.orders} {trI18n("ใบ")}
                         {orderAnalysis.group.mats.length > 1 ? ` · ${orderAnalysis.group.mats.length} ${trI18n("ชิ้นงาน")}` : ''}) — {trI18n("ตัวเลขที่เชื่อถือได้")}
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px 18px', fontSize: 13 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: '10px 18px', fontSize: 13 }}>
                         <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('ช่วงเวลารวมของกลุ่ม')}</span><br />
                           <b>{fmtTime(orderAnalysis.group.gStart)} → {fmtTime(orderAnalysis.group.gEnd)}</b>
                           <span style={{ color: 'var(--muted)' }}> ({fmtMin(orderAnalysis.group.durMin)})</span>
@@ -1615,7 +1624,7 @@ export default function OrderTrace() {
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 6 }}>
                     {orderAnalysis.groupMode ? trI18n("📄 ตัวเลขรายใบ (อ้างอิงเวลาสแกน — ใช้ตัดสินความเร็วไม่ได้)") : trI18n("📄 ตัวเลขรายใบ")}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px 18px', fontSize: 13, opacity: orderAnalysis.groupMode ? 0.62 : 1 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: '10px 18px', fontSize: 13, opacity: orderAnalysis.groupMode ? 0.62 : 1 }}>
                     <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('เปิด→ปิดใบ (เวลาสแกน)')}</span><br /><b>{fmtMin(orderAnalysis.durMin)}</b></div>
                     <div><span style={{ color: 'var(--muted)', fontSize: 11 }}>{trI18n('DT ทับช่วงใบ (นอกแผน/ตามแผน)')}</span><br />
                       <b style={{ color: orderAnalysis.dtUnpl > 0 ? 'var(--red)' : 'var(--text)' }}>{Math.round(orderAnalysis.dtUnpl)} {trI18n('นาที')}</b>
