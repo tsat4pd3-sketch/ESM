@@ -1978,7 +1978,7 @@ export default function LineSetup({ embedded = false } = {}) {
             </div>
             <div style={{ marginBottom: 12 }}>
               <label style={labelSt}>{tr('รูปแบบการไหลงาน (บอร์ด Heijunka)')}</label>
-              <div style={{ marginTop: 4 }}>
+              <div className="seg-wrap" style={{ marginTop: 4 }}>   {/* แผงแคบ 328px — ป้ายยาว 2 ปุ่มรวม 400px ต้องตกบรรทัดได้ */}
                 <Segmented size="sm" value={flowMode} onChange={setFlowMode}
                   options={FLOW_MODES.map(t => ({ value: t.value, label: tr(t.label), disabled: !canEdit }))} />
               </div>
