@@ -28,6 +28,7 @@ import { uploadAttachmentInfo, removeAttachment, attachFileName, isImageAttachme
 import FilePick from '../components/FilePick';
 import PageHeader from '../components/PageHeader';
 import SearchInput from '../components/SearchInput';
+import SearchSelect from '../components/SearchSelect';
 import Page from '../components/Page';
 import { DeleteButton } from '../components/IconButton';
 import StepFlow from '../components/StepFlow';
@@ -962,16 +963,13 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
       <ReadOnlyNote show={!canRecord} role={role} what={tr("สร้าง/แก้ใบอบรม OJT")}
         permKey="ojt:record" hint={tr('ยังเปิดดูใบเดิมและพิมพ์ได้ตามปกติ')} />
       {/* PageHeader เว้นที่ให้ 🔔 (fixed top-right) เอง — ไม่ทับปุ่ม ➕ สร้างใบอบรม */}
-      <PageHeader title={tr('อบรมสอนงาน OJT')} icon="📖"
+      <PageHeader title={tr('อบรมสอนงาน OJT')}
         sub={<>{tr('ใบแจ้งการอบรมสอนงานโดยหัวหน้างาน (ON THE JOB TRAINING) — paperless แทนฟอร์ม')} {ojtFormNo}</>}
-        actions={canRecord ? (
-          <button type="button" className="pg-btn" onClick={() => setEditing(emptyDraft())}
-            style={{ padding: '9px 18px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}>
-            {tr('สร้างใบอบรม')}
-          </button>
-        ) : null}
         filters={<SearchInput value={q} onChange={setQ} fields={tr('หัวข้อ / ผู้สอน / ส่วน-แผนก / วันที่')} />}
-        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */ />
+        tools={[
+          { key: 'refresh', onClick: () => load(), disabled: loading },
+          ...(canRecord ? [{ key: 'add', label: 'สร้างใบอบรม', onClick: () => setEditing(emptyDraft()) }] : []),
+        ]} />
 
       {filesOff && (
         <div style={{ background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)', borderRadius: 'var(--r-md)', padding: '8px 12px', fontSize: 12.5, fontWeight: 700, marginBottom: 10 }}>
@@ -1050,14 +1048,14 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
             <div style={{ padding: isMobile ? 14 : 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
 
               {/* แถวข้อมูลหลัก */}
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
                 <div><div style={lb}>{tr('วันที่อบรม')}</div><input type="date" value={editing.train_date} onChange={e => setF('train_date', e.target.value)} style={{ width: '100%' }} /></div>
                 <div><div style={lb}>{tr('เวลาเริ่ม')}</div><input type="time" value={editing.time_from || ''} onChange={e => setF('time_from', e.target.value)} style={{ width: '100%' }} /></div>
                 <div><div style={lb}>{tr('เวลาจบ')}</div><input type="time" value={editing.time_to || ''} onChange={e => setF('time_to', e.target.value)} style={{ width: '100%' }} /></div>
                 <div><div style={lb}>{tr('ระยะเวลา (นาที)')}</div><input type="number" min="1" value={editing.duration_min || ''} onChange={e => setF('duration_min', e.target.value)} style={{ width: '100%' }} /></div>
                 <div><div style={lb}>{tr('สถานที่')}</div><input type="text" value={editing.location || ''} onChange={e => setF('location', e.target.value)} style={{ width: '100%' }} /></div>
               </div>
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10 }}>
                 <div>
                   <div style={lb}>{tr('ฝ่าย')}</div>
                   {/* เลือกจาก org_divisions (fallback = รายชื่อ section เมื่อผังยังไม่ตั้งฝ่าย) · ค่าเดิมนอกผังยังโชว์ · ✏️ ระบุเองได้ (2026-09-07) */}
@@ -1065,15 +1063,21 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 </div>
                 <div>
                   <div style={lb}>{tr('ส่วน')}</div>
-                  <select value={editing.section || ''} onChange={e => setEditing(p => ({ ...p, section: e.target.value, department: '' }))} style={{ width: '100%' }}>
-                    <option value="">{tr('— เลือก —')}</option>
-                    {(effSections.length ? orgSections.filter(s => inSectionScope(effSections, s)) : orgSections).map(s => <option key={s} value={s}>{tr(s)}</option>)}
-                    {/* แผนกขึ้นตรงฝ่าย (MTN/JIG MTN/DIE MTN) — เดิม cascade เขียนเองทำให้ออกใบ OJT
-                        ให้ช่างระบุแผนกไม่ได้เลย (QC audit 2026-08-18 · sentinel เห็นเฉพาะ user ไม่จำกัด scope) */}
-                    {!effSections.length && orphanDepts(orgDeptNodes).length > 0 && (
-                      <option value={ORPHAN_SECTION}>{tr(ORPHAN_SECTION_LABEL)}</option>
-                    )}
-                  </select>
+                  {(() => {
+                    const pickPh = tr('— เลือก —');
+                    return (
+                      <SearchSelect
+                        value={editing.section || ''}
+                        options={[
+                          { id: '', label: pickPh },
+                          ...(effSections.length ? orgSections.filter(s => inSectionScope(effSections, s)) : orgSections).map(s => ({ id: s, label: tr(s) })),
+                          ...(!effSections.length && orphanDepts(orgDeptNodes).length > 0 ? [{ id: ORPHAN_SECTION, label: tr(ORPHAN_SECTION_LABEL) }] : []),
+                        ]}
+                        onChange={({ id, opt }) => { if (opt) setEditing(p => ({ ...p, section: id, department: '' })); }}
+                        placeholder={pickPh}
+                      />
+                    );
+                  })()}
                 </div>
                 <div>
                   <div style={lb}>{tr('แผนก')}</div>
@@ -1081,14 +1085,19 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                     // cascade ผ่าน helper กลาง (§5.3 ข้อ 7 — ห้ามเขียน parent_id cascade เองในหน้า
                     // เดิมเขียนเอง → แผนกขึ้นตรงฝ่ายไม่มีวันโผล่ · แก้ 2026-08-18)
                     const depOpts = deptOptionsFor(editing.section, orgSectionNodes, orgDeptNodes);
+                    const hasLegacy = editing.department && !depOpts.some(d => (d.code || d.name) === editing.department);
                     return (
-                      <select value={editing.department || ''} disabled={!editing.section} onChange={e => setF('department', e.target.value)} style={{ width: '100%' }}>
-                        <option value="">{editing.section ? tr('— เลือก —') : tr('เลือกส่วนก่อน')}</option>
-                        {depOpts.map(d => <option key={d.id} value={d.code || d.name}>{tr(d.name)}</option>)}
-                        {editing.department && !depOpts.some(d => (d.code || d.name) === editing.department) && (
-                          <option value={editing.department}>{editing.department} {tr('(นอกผัง — ค่าเดิม)')}</option>
-                        )}
-                      </select>
+                      <SearchSelect
+                        value={editing.department || ''}
+                        disabled={!editing.section}
+                        options={[
+                          { id: '', label: editing.section ? tr('— เลือก —') : tr('เลือกส่วนก่อน') },
+                          ...depOpts.map(d => ({ id: d.code || d.name, label: tr(d.name) })),
+                          ...(hasLegacy ? [{ id: editing.department, label: `${editing.department} ${tr('(นอกผัง — ค่าเดิม)')}` }] : []),
+                        ]}
+                        onChange={({ id, opt }) => { if (opt) setF('department', id); }}
+                        placeholder={editing.section ? tr('— เลือก —') : tr('เลือกส่วนก่อน')}
+                      />
                     );
                   })()}
                 </div>
@@ -1267,7 +1276,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
               </div>
 
               {/* ลายเซ็นหัวเอกสาร */}
-              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
                 {sigPicker(tr("ผู้จัดทำ"), 'maker_name', 'maker_sig_url')}
                 {selfSignBox('approver')}
                 {selfSignBox('hr')}
