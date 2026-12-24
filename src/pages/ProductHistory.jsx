@@ -68,10 +68,12 @@ export default function ProductHistory() {
   const [loadWarn, setLoadWarn] = useState('');   // โหลดไม่ครบ → แถบเตือน (ห้ามเงียบ)
 
   // master lists
-  useEffect(() => {
-    supabaseDR.from('dr_products').select('id, mat_no, name, p_no, line_name, cycle_time_sec, is_active')
-      .not('mat_no', 'is', null).order('name').then(({ data }) => setProducts(data || []));
+  const loadProducts = useCallback(async () => {
+    const { data } = await supabaseDR.from('dr_products').select('id, mat_no, name, p_no, line_name, cycle_time_sec, is_active')
+      .not('mat_no', 'is', null).order('name');
+    setProducts(data || []);
   }, []);
+  useEffect(() => { loadProducts(); }, [loadProducts]);
 
   // ไลน์ที่อยู่ใน scope ของผู้ใช้ (leader = family ตัวเอง · role อื่น = ตาม sections · ไม่มี scope = ทั้งหมด)
   /* 🔭 ของกลาง `lineScope()` (QC audit 09/11 · กวาดรอบ 2) — สูตรที่เคยก๊อปไว้ในหน้าให้ leader
@@ -282,14 +284,14 @@ export default function ProductHistory() {
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'th'));
   }, [filteredProducts]);
 
-  const th = { textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, padding: '6px 8px', borderBottom: '1px solid var(--border2)', whiteSpace: 'nowrap' };
-  const td = { fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
+  const th = { textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, padding: '8px 10px', background: 'var(--core-head)', boxShadow: 'inset 0 -1px 0 var(--border2)', whiteSpace: 'nowrap' };
+  const td = { fontSize: 12, padding: '6px 10px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
 
   return (
     <Page>
       <PageHeader
-        title={trI18n('ประวัติผลิต (by Product)')} icon="📜"
-        sub={trI18n('เลือกสินค้าเพื่อดูว่าเคยผลิตที่ไลน์ไหน/กะไหน เท่าไหร่ เสียเท่าไหร่ + ประวัติการแก้ไขข้อมูลสินค้า (ใครแก้เมื่อไหร่)')}
+        title={trI18n('ประวัติผลิต (by Product)')}
+        tools={[{ key: 'refresh', onClick: () => { loadProducts(); if (activeMats.length) loadHistory(activeMats); } }]}
       />
 
       {/* ⚠️ โหลดไม่ครบ = ทุกตัวเลขในหน้านี้ต่ำกว่าจริง (รวมทั้งแผงเทียบความต้องการลูกค้าที่บอก "ขาด/พอ")
@@ -342,7 +344,7 @@ export default function ProductHistory() {
                       {/* ลำดับ Part No. → ชื่องาน → MAT (UI §6.21 · 2026-09-30) */}
                       {p.p_no && <span style={{ fontWeight: 800, fontSize: 12, fontFamily: 'ui-monospace, monospace', whiteSpace: 'nowrap', minWidth: 90 }}>{p.p_no}</span>}
                       <span style={{ fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: p.p_no ? 400 : 800 }}>{p.name}{!p.is_active && ' ⛔'}</span>
-                      <span style={{ fontSize: 11, fontFamily: 'ui-monospace, monospace', color: sel ? '#08131f' : 'var(--muted)', whiteSpace: 'nowrap' }}>MAT {p.mat_no}</span>
+                      <span style={{ fontSize: 11, fontFamily: 'ui-monospace, monospace', color: sel ? 'var(--accent-ink)' : 'var(--muted)', whiteSpace: 'nowrap' }}>MAT {p.mat_no}</span>
                     </div>
                   );
                 })}
@@ -374,9 +376,9 @@ export default function ProductHistory() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {canGroup && (
                   <button onClick={() => setGroupMode(g => !g)}
-                    title={`${trI18n("สินค้าที่ใช้เลขลูกค้า")} ${selMat.p_no} ${trI18n("เหมือนกัน — ต่างกันที่ปลายทางส่งลูกค้า")}`}
+                    data-tip={`${trI18n("สินค้าที่ใช้เลขลูกค้า")} ${selMat.p_no} ${trI18n("เหมือนกัน — ต่างกันที่ปลายทางส่งลูกค้า")}`}
                     style={{ fontSize: 12, fontWeight: 700, padding: '7px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                      background: groupMode ? 'var(--blue)' : 'var(--bg2)', color: groupMode ? '#fff' : 'var(--text)',
+                      background: groupMode ? 'var(--blue)' : 'var(--bg2)', color: groupMode ? 'var(--accent-ink)' : 'var(--text)',
                       border: `1px solid ${groupMode ? 'var(--blue)' : 'var(--border2)'}` }}>
                     {groupMode ? `${trI18n("ดูรวมทั้งกลุ่ม")} (${groupMats.length}) — ${trI18n("กดเพื่อดูเฉพาะตัวนี้")}` : `${trI18n("ดูรวมทั้งกลุ่ม")} (${groupMats.length} MAT SAP)`}
                   </button>
@@ -399,7 +401,7 @@ export default function ProductHistory() {
                   return (
                     <div key={r.mat} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <div style={{ width: 190, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-                        title={meta?.name || ''}>{r.mat}
+                        data-tip={meta?.name || undefined}>{r.mat}
                         <span style={{ fontWeight: 400, color: 'var(--muted)' }}> · {meta?.name || '—'}</span>
                       </div>
                       <div style={{ flex: 1, background: 'var(--bg2)', borderRadius: 'var(--r-md)', height: 18, overflow: 'hidden' }}>
@@ -418,7 +420,7 @@ export default function ProductHistory() {
           {/* ⚠️ มีพี่น้องในกลุ่มแต่ยังดูตัวเดียว = ตัวเลขอาจไม่ใช่ภาพจริง ต้องบอก ห้ามเงียบ
               (ออเดอร์มักถูกบันทึกใต้ mat ตัวเดียวของกลุ่ม → ดูเดี่ยวเห็น "ขาด/เกิน" ที่ไม่จริง) */}
           {canGroup && !groupMode && (
-            <div style={{ ...card, marginBottom: 16, borderColor: 'var(--blue)66', background: 'var(--blue)14', padding: '10px 14px' }}>
+            <div style={{ ...card, marginBottom: 16, borderColor: 'var(--blue-line)', background: 'var(--blue-dim)', padding: '10px 14px' }}>
               <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--blue)' }}>
                 {trI18n("สินค้านี้มีอีก")} {groupMats.length - 1} {trI18n('MAT SAP ที่เป็น product เดียวกัน (P/N')} {selMat.p_no})
               </div>
@@ -430,7 +432,7 @@ export default function ProductHistory() {
           )}
 
           {/* สรุป */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 10, marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(120px,100%),1fr))', gap: 10, marginBottom: 16 }}>
             {[
               { label: trI18n("จำนวนใบ"), value: summary.orders, color: 'var(--text)' },
               { label: trI18n("ผลิตได้รวม"), value: summary.produced.toLocaleString(), color: 'var(--green)' },
@@ -490,7 +492,7 @@ export default function ProductHistory() {
             {loading ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{trI18n('กำลังโหลด...')}</div> : rows.length === 0 ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{trI18n('ไม่มีการผลิตในช่วงนี้')}</div> : (
             <div style={{ overflowX: 'auto' }}>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>{trI18n("คลิกวันเพื่อแตกราย \"ไลน์·กะ\" · คลิกกะเพื่อแตกรายใบ")}</div>
-              <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
+              <table className="rec-list table-sticky" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
                 <thead><tr>
                   <th style={th}>{trI18n('วัน → ไลน์·กะ → ใบ')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{trI18n('ใบ')}</th>
