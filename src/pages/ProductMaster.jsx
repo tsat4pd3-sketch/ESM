@@ -299,6 +299,7 @@ export default function ProductMaster() {
   const csvInputRef = useRef(null);
   const [csvPreview, setCsvPreview] = useState(null);
   const [partsReloadKey, setPartsReloadKey] = useState(0);
+  const newPartRef = useRef(null);   // ปุ่ม "เพิ่มพาร์ท" บน Tool Bar → เปิดฟอร์มในแผง Material Master
   // { type: 'products'|'parts', newRows: [], dupRows: [{row, existing, include}], invalidRows: [], overwriteAll: false }
 
   /* ── load ── */
@@ -852,7 +853,8 @@ export default function ProductMaster() {
           { key:'prodgrp', label:'Production', children: [{ key:'products', label:'Production Data' }, { key:'packaging', label: 'Packaging' }, { key:'kanban', label: 'Kanban Std' }, { key:'ct', label: tr("ทบทวน CT") }] },
           { key:'refgrp', label:'Reference', children: [{ key:'customers', label: tr("ลูกค้า") }, { key:'suppliers', label: 'Supplier' }, { key:'uom', label: tr("หน่วยนับ") }] },
           { key:'export', label: tr("ส่งออก") }]}
-        tab={mainTab} onTab={setMainTab} />
+        tab={mainTab} onTab={setMainTab}
+        tools={mainTab === 'parts' && canCreate ? [{ key: 'add', label: 'เพิ่มพาร์ท', onClick: () => newPartRef.current?.open() }] : undefined} />
 
       {mainTab === 'products' && (<>
       {/* ── Callout: แนะนำ Material Master สำหรับ 300/500 ── */}
@@ -1595,7 +1597,7 @@ export default function ProductMaster() {
       {mainTab === 'bomdup' && <BomDupPanel onOpenSheet={openBomFor} />}
       {mainTab === 'phantom' && <BomPhantomPanel onOpenSheet={openBomFor} />}
       {mainTab === 'packaging' && <PackagingPanel canCreate={canCreate} canEdit={canEdit} mayDelete={mayDelete} fullName={fullName} />}
-      {mainTab === 'parts' && <PartsMasterPanel canCreate={canCreate} canEdit={canEdit} fullName={fullName} setCsvPreview={setCsvPreview} reloadKey={partsReloadKey} />}
+      {mainTab === 'parts' && <PartsMasterPanel newRef={newPartRef} canCreate={canCreate} canEdit={canEdit} fullName={fullName} setCsvPreview={setCsvPreview} reloadKey={partsReloadKey} />}
       {mainTab === 'kanban' && <KanbanStdPanel canEdit={canEdit} fullName={fullName} />}
       {mainTab === 'routing' && <RoutingPanel canEdit={can('routing','manage',role) || canEdit} lines={lines} />}
       {/* ⏱ ทบทวน CT — ระบบเสนอจาก actual วิศวกรตัดสิน · %P ยังหารด้วย CT มาตรฐานเสมอ (2026-09-18) */}

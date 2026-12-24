@@ -4,7 +4,9 @@ import { UserContext } from '../App';
 import { can } from '../utils/permissions';
 import { toast } from '../components/Toast';
 import { checkWriteRows } from '../utils/dbWrite';
-import FilterBar from './FilterBar';
+import StdFilterBar from './StdFilterBar';
+import { RegSortTh } from './RegistryTable';
+import { NO_SORT, sortRows, matchesSearch } from '../utils/tableSort';
 import SearchInput from './SearchInput';
 import Segmented from './Segmented';
 import InfoMore from './InfoMore';
@@ -52,6 +54,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
   const [loading, setLoading] = useState(true);
   const [loadFail, setLoadFail] = useState('');     // ลิสต์ว่างมี 2 ความหมาย — ต้องแยกให้เห็น
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState(NO_SORT);
   const [filter, setFilter] = useState('all');
   const [busy, setBusy]   = useState('');
 
@@ -101,14 +104,15 @@ export default function BomPhantomPanel({ onOpenSheet }) {
 
   const counts = useMemo(() => phantomCounts(list), [list]);
 
+  /* ค้นหาช่องเดียวเทียบทุกคอลัมน์ที่เห็น · เรียงที่หัวคอลัมน์ (UI §6.69) · ไม่เลือกเรียง = ลำดับเดิมจาก `sortIntermediates` */
   const shown = useMemo(() => {
-    const q = search.trim().toUpperCase();
-    return list.filter(r => {
-      if (filter !== 'all' && r.verdict !== filter) return false;
-      if (q && !r.mat_no.includes(q) && !String(r.part_name || '').toUpperCase().includes(q)) return false;
-      return true;
+    const label = (r) => tr(PHANTOM_VERDICTS[r.verdict]?.label) || r.verdict;
+    const num = (v) => (v == null || v === '' ? null : Number(v));
+    return sortRows(list.filter(r => (filter === 'all' || r.verdict === filter)
+      && matchesSearch(search, [r.mat_no, r.part_name, matLabel(r.mat_no), label(r), r.own_orders, r.on_hand, r.used_in, r.kid_rows])), sort, {
+      part: r => r.mat_no, status: label, orders: r => num(r.own_orders), hand: r => num(r.on_hand), used: r => num(r.used_in), kids: r => num(r.kid_rows),
     });
-  }, [list, search, filter]);
+  }, [list, search, filter, sort]);
 
   const hidden = list.length - shown.length;
 
@@ -146,19 +150,14 @@ export default function BomPhantomPanel({ onOpenSheet }) {
     } finally { setBusy(''); }
   };
 
-  const Card = ({ n, label, color }) => (
-    <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)',
-                  padding: '8px 12px', minWidth: 104 }}>
-      <div style={{ fontSize: 19, fontWeight: 800, color: color || 'var(--text)' }}>{n}</div>
-      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</div>
-    </div>
-  );
+  const sth = (k, label, align) => <RegSortTh k={k} sort={sort} onSort={setSort} align={align}>{label}</RegSortTh>;
 
   return (
     <div>
       {/* 09/11: ลำดับมาตรฐาน แท็บ → แถบกรอง → เนื้อหา (stdsweep เคยฟ้อง "ของแทรก ~733px") —
           คำอธิบาย 3 ย่อหน้าพับเป็น ⓘ ท้ายแถบกรอง · การ์ดสรุป/โซ่ขาด อยู่ใต้แถบกรอง (โซ่ขาดยังโชว์เสมอ ห้ามซ่อน) */}
-      <FilterBar style={{ marginBottom: 12 }}>
+      <StdFilterBar crumbs={[{ label: 'BOM' }, { label: 'ของลม (phantom)' }]}>
+        <SearchInput value={search} onChange={setSearch} fields={tr('ทุกคอลัมน์ในตาราง')} />
         <Segmented label={tr('สถานะ')} value={filter} onChange={setFilter} options={[
           { value: 'all',       label: `${tr("ทั้งหมด")} (${counts.total})` },
           { value: 'gap',       label: `🔴 ${tr("โซ่ขาด")} (${counts.gap})` },
@@ -166,29 +165,22 @@ export default function BomPhantomPanel({ onOpenSheet }) {
           { value: 'confirmed', label: `${tr("ของลม")} (${counts.confirmed})` },
           { value: 'real',      label: `${tr("ของจริง")} (${counts.real})` },
         ]} />
-        <SearchInput value={search} onChange={setSearch} fields={tr("MAT / ชื่อพาร์ท")} />
-        <span className="spacer" />
-        <span className="filter-count">{shown.length} {tr('รายการ')}</span>
         <InfoMore label={tr('กฎการตัดสต็อก / ของลมคืออะไร')} id="bom_phantom_help">
           <b>{tr('กฎการตัดสต็อก')}</b> {tr('— คอนเฟิมใบไหน ตัด')}<b>{tr('ลูกที่ติดตัวใบนั้น')}</b>{tr('เท่านั้น ·')} <b>{tr('ลูกมีหน้าที่ไปตัดหลาน')}</b>{tr("เมื่อใบของลูกถูกคอนเฟิม · ผัง BOM สร้าง")}<b>{tr('ใบเดียว')}</b> {tr("ลูก/หลานไม่ต้องมีใบแยก")}
           <div style={{ marginTop: 4 }}><b>{tr('ของลม (phantom)')}</b> = <b>{tr('ข้อยกเว้น')}</b> {tr("สำหรับชิ้นที่ไม่มีวันเปิดใบผลิตเอง — ติ๊กแล้วระบบจะข้ามตัวมัน ไปตัดลูกของมันที่ชั้นแม่แทน (ขั้น OP เป็นของลมอัตโนมัติ")})</div>
           <div style={{ marginTop: 4 }}>{tr('จอนี้แก้ได้แค่ทะเบียนของลม —')} <b>{tr('ไม่แก้ BOM ให้')}</b> {tr('(PE เป็นเจ้าของข้อมูล)')}</div>
         </InfoMore>
-      </FilterBar>
+      </StdFilterBar>
 
       {loadFail && (
         <NoticeBar tone="bad" style={{ marginBottom: 10 }}>{tr('อ่านข้อมูลไม่สำเร็จ —')} <b>{tr('ตัวเลขข้างล่างเชื่อไม่ได้')}</b> ({loadFail})</NoticeBar>
       )}
 
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-        <Card n={counts.total} label={tr('ลูกกลางทั้งหมด')} />
-        <Card n={gaps.length} label={tr('🔴 โซ่ขาด (ไม่มีใครตัด)')} color={gaps.length ? BAD : undefined} />
-        <Card n={counts.seeded} label={tr('🟡 ระบบเดา รอยืนยัน')} color={counts.seeded ? WARN : undefined} />
-        <Card n={counts.confirmed} label={tr('ของลม ยืนยันแล้ว')} color={OK} />
-        <Card n={counts.real} label={tr('ของจริง (มีใบผลิตเอง)')} />
-        {counts.unknown > 0 && <Card n={counts.unknown} label={tr('⚠️ ตัดสินไม่ได้')} color={WARN} />}
-      </div>
+      {/* การ์ดตัวเลขเดิมซ้ำกับจำนวนบนปุ่มสถานะ จึงเหลือเฉพาะตัวที่ปุ่มไม่มี (UI §6.70) */}
+      {counts.unknown > 0 && (
+        <NoticeBar tone="warn" style={{ marginBottom: 10 }}>{tr('⚠️ ตัดสินไม่ได้')} <b>{counts.unknown}</b> {tr('รายการ')}</NoticeBar>
+      )}
 
       {/* 🔴 โซ่ขาด = mat ที่อยู่ใน BOM แต่ไม่มีใบไหนตัดมันเลย — ต้องโชว์ ห้ามซ่อน (กฎความซื่อสัตย์ของจอ) */}
       {gaps.length > 0 && (
@@ -239,12 +231,8 @@ export default function BomPhantomPanel({ onOpenSheet }) {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr>
-                <th style={th}>{tr('ชิ้นงาน')}</th>
-                <th style={th}>{tr('สถานะ')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('ใบผลิตเอง')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือ')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('ถูกอ้างในใบ')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('ลูก (แถว)')}</th>
+                {sth('part', tr('ชิ้นงาน'))}{sth('status', tr('สถานะ'))}{sth('orders', tr('ใบผลิตเอง'), 'right')}
+                {sth('hand', tr('คงเหลือ'), 'right')}{sth('used', tr('ถูกอ้างในใบ'), 'right')}{sth('kids', tr('ลูก (แถว)'), 'right')}
                 <th style={th}>{tr('จัดการ')}</th>
               </tr>
             </thead>

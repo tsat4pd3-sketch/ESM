@@ -189,6 +189,8 @@ function SidebarLab(){
   const [pinned, setPinned] = useState(false)
   const [open, setOpen] = useState(true)
   window.__setPin = setPinned
+  const [slot, setSlot] = useState(null)   // 👤 24/12 เมนูส่วนตัวใต้ชื่อที่แถบบน (เฉพาะโครง Core จอคอม)
+  const phone = window.innerWidth < 768
   const marginLeft = open ? (pinned ? 'calc(var(--rail-w) + var(--sidebar-w))' : 'var(--rail-w)') : 0
   return (
     <MemoryRouter initialEntries={[ENTRY]}><ViewMarker />
@@ -197,10 +199,11 @@ function SidebarLab(){
           <Sidebar isOpen={open} onClose={()=>setOpen(false)} onLogout={()=>{}} theme="dark" onToggleTheme={()=>{}}
             userRole="admin" userLineId={null} userEmail="a@b.c" userFullName="ทดสอบ ระบบ" userSignatureUrl={null}
             userPosition="operator" userAvatarUrl={null} remoteCode={null} onToggleRemote={()=>{}}
-            onOpenPalette={()=>{ window.__palette = (window.__palette||0)+1 }} pinned={pinned} onTogglePin={()=>setPinned(v=>!v)} />
+            onOpenPalette={()=>{ window.__palette = (window.__palette||0)+1 }} pinned={pinned} onTogglePin={()=>setPinned(v=>!v)} profileSlot={slot} realRole="admin" onOpenViewAs={()=>{}} />
           {!open && <button id="reopen" onClick={()=>setOpen(true)} style={{position:'fixed',top:10,left:14,zIndex:1100}}>☰</button>}
           <main id="mainbox" className="app-sheet" style={{ flex:1, marginLeft, minHeight:'100vh', paddingTop:14, background:'var(--bg)',
             overflowY:'auto', overflowX:'hidden', minWidth:0, transition:'margin-left 0.3s' }}>
+            {CORE_SHELL && !phone && <TopHeader navItem={NAV_ITEMS.find(n => n.to === String(ENTRY).split('?')[0])} pathname={String(ENTRY).split('?')[0]} userName="ทดสอบ ระบบ" profileRef={setSlot} />}
             <ShellPage />
           </main>
         </div>

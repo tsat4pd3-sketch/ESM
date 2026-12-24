@@ -4,7 +4,9 @@ import { UserContext } from '../App';
 import { can } from '../utils/permissions';
 import { toast } from '../components/Toast';
 import { checkWriteRows } from '../utils/dbWrite';
-import FilterBar from './FilterBar';
+import StdFilterBar from './StdFilterBar';
+import { RegSortTh } from './RegistryTable';
+import { NO_SORT, sortRows, matchesSearch } from '../utils/tableSort';
 import SearchInput from './SearchInput';
 import Segmented from './Segmented';
 import { matColor, matLabel } from '../utils/matPrefix';
@@ -42,7 +44,6 @@ const fmtQty = (n) => {
   return Number.isInteger(v) ? String(v) : v.toLocaleString(undefined, { maximumFractionDigits: 4 });
 };
 
-const th = { padding: '7px 9px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' };
 const td = { padding: '7px 9px', fontSize: 11.5, color: 'var(--text)', borderTop: '1px solid var(--border)', verticalAlign: 'top' };
 const chip = (c) => ({
   fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap',
@@ -76,6 +77,7 @@ export default function BomDupPanel({ onOpenSheet }) {
 
   const [vFilter, setVFilter] = useState('open');  // open | hot | cleared | all
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState(NO_SORT);
   const [noteFor, setNoteFor] = useState('');      // dupKey ที่เปิดช่องหมายเหตุ
   const [noteText, setNoteText] = useState('');
 
@@ -124,21 +126,25 @@ export default function BomDupPanel({ onOpenSheet }) {
       groups: gr.groups, gCounts: gr.counts };
   }, [rows, prods, reviews]);
 
+  /* ค้นหาช่องเดียวเทียบทุกคอลัมน์ · เรียงที่หัวคอลัมน์ (UI §6.69) · ไม่เลือกเรียง = ของร้อนขึ้นก่อนเหมือนเดิม */
+  const sth = (k, label, align) => <RegSortTh k={k} sort={sort} onSort={setSort} align={align}>{label}</RegSortTh>;
+
   const shown = useMemo(() => {
-    const q = search.trim().toUpperCase();
-    return pairs.filter(p => {
+    const verdict = (p) => tr((DUP_VERDICTS[p.verdict] || DUP_VERDICTS.other).label);
+    const decided = (p) => (p.cleared ? tr('ตรวจแล้ว') : tr('ยังไม่ตรวจ'));
+    return sortRows(pairs.filter(p => {
       if (vFilter === 'open' && p.cleared) return false;
       /* 🔴 ใช้ `isHotPair` ตัวเดียวกับตัวนับหัวจอ — ห้ามเขียนเลข rank ซ้ำที่นี่
          (เคยเพี้ยนจริง: ตัวนับเป็น rank ≤ 4 แต่ตัวกรองยังเป็น rank > 3 = ชิปกับตารางไม่ตรงกัน) */
       if (vFilter === 'hot' && !isHotPair(p)) return false;
       if (vFilter === 'cleared' && !p.cleared) return false;
-      if (!q) return true;
-      return p.sheetMat.toUpperCase().includes(q) || p.mat.includes(q)
-        || (p.sheetName || '').toUpperCase().includes(q) || (p.matName || '').toUpperCase().includes(q)
-        || p.onlyHere.some(m => m.includes(q)) || p.onlyOwn.some(m => m.includes(q))
-        || (p.qtyDiff || []).some(d => d.mat.includes(q));
+      return matchesSearch(search, [verdict(p), decided(p), p.sheetMat, p.sheetName, p.mat, p.matName, matLabel(p.mat),
+        ...p.onlyHere, ...p.onlyOwn, ...(p.qtyDiff || []).map(d => d.mat)]);
+    }), sort, {
+      verdict, sheet: p => p.sheetMat, part: p => p.mat, same: p => p.same, diff: p => (p.qtyDiff || []).length,
+      here: p => p.onlyHere.length, own: p => p.onlyOwn.length, decided,
     });
-  }, [pairs, vFilter, search]);
+  }, [pairs, vFilter, search, sort]);
 
   /* ── กด "ตรวจแล้ว" ─────────────────────────────────────────────────────────────── */
   const saveReview = async (p, decision, note) => {
@@ -201,27 +207,23 @@ export default function BomDupPanel({ onOpenSheet }) {
         {tr("ของบางตัวใช้ต่างกันตามรุ่น/ลูกค้าได้จริง การตัดสินเป็นของ")} PE/Planning
       </div>
 
-      <FilterBar style={{ marginBottom: 12 }}>
+      <StdFilterBar crumbs={[{ label: 'BOM' }, { label: 'BOM ซ้ำ 2 ใบ' }]}>
+        <SearchInput value={search} onChange={setSearch} fields={tr('ทุกคอลัมน์ในตาราง')} />
         <Segmented label={tr('สถานะ')} value={vFilter} onChange={setVFilter} options={[
           { value: 'open', label: `${tr("ยังไม่ตรวจ")} (${prog.open})` },
           { value: 'hot', label: `${tr("ของร้อน")} (${prog.openHot})` },
           { value: 'cleared', label: `${tr("ตรวจแล้ว")} (${prog.cleared})` },
           { value: 'all', label: `${tr("ทั้งหมด")} (${prog.total})` },
         ]} />
-        <SearchInput value={search} onChange={setSearch} fields={tr("MAT ใบ / พาร์ท / ชื่อ")} />
-        <span className="spacer" />
-        <span className="filter-count">{shown.length} {tr('คู่')}</span>
-      </FilterBar>
+      </StdFilterBar>
 
-      {/* ── ความคืบหน้า ── */}
+      {/* ── ตัวเลขที่ปุ่มสถานะไม่มี (จำนวนรอตรวจ/ของร้อน/ตรวจแล้ว อยู่บนปุ่มแล้ว · UI §6.70) ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10,
         alignContent: 'start', marginBottom: 12 }}>
         {[
-          { k: 'เหลือต้องตรวจ', v: prog.open, c: prog.open ? WARN : OK, sub: `${tr("จากทั้งหมด")} ${prog.total} ${tr("คู่")}` },
-          { k: 'ของร้อนที่ยังไม่แตะ', v: prog.openHot, c: prog.openHot ? BAD : OK, sub: tr("ขาดของ / ขัดกัน / มีเกิน") },
           { k: 'MAT ที่หายจากการระเบิด', v: counts.missingMats, c: counts.missingMats ? BAD : OK, sub: tr("ความต้องการเป็น 0 ทั้งที่ใช้จริง") },
           { k: '⚠️ มีใบที่ 3 ด้วย', v: counts.thirdSheet, c: counts.thirdSheet ? BAD : OK, sub: tr("เทียบ 2 ใบแล้วตัดสินไม่ได้") },
-          { k: 'ตรวจแล้ว', v: prog.cleared, c: OK, sub: prog.stale ? `⚠️ ${prog.stale} ${tr("คู่ต้องตรวจซ้ำ (BOM เปลี่ยน")})` : tr("ข้อมูลยังเหมือนตอนตรวจ") },
+          { k: '⚠️ ต้องตรวจซ้ำ', v: prog.stale, c: prog.stale ? WARN : OK, sub: tr("BOM เปลี่ยนหลังกดตรวจแล้ว") },
         ].map(s => (
           <div key={s.k} style={{ padding: '9px 12px', borderRadius: 'var(--r-md)', background: 'var(--card-surf)',
             border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
@@ -247,14 +249,9 @@ export default function BomDupPanel({ onOpenSheet }) {
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
             <thead>
               <tr style={{ background: 'var(--bg3)' }}>
-                <th style={th}>{tr('ผลตรวจระบบ')}</th>
-                <th style={th}>{tr('ใบ')}</th>
-                <th style={th}>{tr('พาร์ทที่ถูกนิยาม 2 ที่')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('ตรงกัน')}</th>
-                <th style={th}>{tr('จำนวนไม่ตรง (ใบนี้ ↔ ใบนั้น)')}</th>
-                <th style={th}>{tr('ใบนี้มี แต่ใบนั้นไม่มี')}</th>
-                <th style={th}>{tr('ใบนั้นมี แต่ใบนี้ไม่มี (ไม่ถูกระเบิด)')}</th>
-                <th style={th}>{tr('การตัดสิน')}</th>
+                {sth('verdict', tr('ผลตรวจระบบ'))}{sth('sheet', tr('ใบ'))}{sth('part', tr('พาร์ทที่ถูกนิยาม 2 ที่'))}{sth('same', tr('ตรงกัน'), 'right')}
+                {sth('diff', tr('จำนวนไม่ตรง (ใบนี้ ↔ ใบนั้น)'))}{sth('here', tr('ใบนี้มี แต่ใบนั้นไม่มี'))}
+                {sth('own', tr('ใบนั้นมี แต่ใบนี้ไม่มี (ไม่ถูกระเบิด)'))}{sth('decided', tr('การตัดสิน'))}
               </tr>
             </thead>
             <tbody>

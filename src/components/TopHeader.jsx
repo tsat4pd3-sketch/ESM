@@ -25,7 +25,7 @@ function Clock() {
   );
 }
 
-export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
+export default function TopHeader({ navItem, pathname, userName, avatarUrl, profileRef }) {
   const { tr } = useLang();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -79,13 +79,16 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
             border: '1px solid var(--border2)', borderRadius: 'var(--r-xs)', padding: '0 4px', pointerEvents: 'none' }}>Ctrl K</kbd>
         </span>
         <Clock />
-        <span data-tip={userName || ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px 3px 3px', borderRadius: 'var(--r-pill)',
-          border: '1px solid var(--border)', background: 'var(--bg2)', maxWidth: '12rem' }}>
-          {avatarUrl
-            ? <img src={avatarUrl} alt="" loading="lazy" style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }} />
-            : <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--accent-dim)', color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 12 }}>{(userName || '?').slice(0, 1)}</span>}
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{userName || ''}</span>
-        </span>
+        {/* 👤 ช่องของ <ProfileMenu> — Sidebar วาดลงมาผ่าน portal (เมนู/โมดัลอยู่ที่นั่นที่เดียว) */}
+        {profileRef ? <div ref={profileRef} /> : (
+          <span data-tip={userName || ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px 3px 3px', borderRadius: 'var(--r-pill)',
+            border: '1px solid var(--border)', background: 'var(--bg2)', maxWidth: '12rem' }}>
+            {avatarUrl
+              ? <img src={avatarUrl} alt="" loading="lazy" style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }} />
+              : <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--accent-dim)', color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 12 }}>{(userName || '?').slice(0, 1)}</span>}
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{userName || ''}</span>
+          </span>
+        )}
       </div>
     </header>
   );

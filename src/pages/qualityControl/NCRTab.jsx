@@ -1,6 +1,6 @@
 /* 📦 NCRTab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
-import { useContext, useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useContext, useState, useMemo, useEffect, useCallback, useRef, useImperativeHandle } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { UserContext } from '../../App';
@@ -14,11 +14,14 @@ import useColumnHistory from '../../utils/useColumnHistory';
 import { loadLinesRes } from '../../utils/useProductionLines';
 import { nextDocNo } from '../../utils/qaDocNo';
 import { notifyEvent } from '../../utils/notifyEvent';
-import FilterBar from '../../components/FilterBar';
+import StdFilterBar from '../../components/StdFilterBar';
+import SearchInput from '../../components/SearchInput';
+import { RegSortTh } from '../../components/RegistryTable';
+import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
 import Segmented from '../../components/Segmented';
 import { tr as trI18n } from '../../utils/i18n';
 import { getWorkDate } from '../../utils/workDate';
-import { Chip, Field, Modal, STATUS_SEG, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
+import { Chip, Field, Modal, STATUS_SEG, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt } from './shared';
 import { useFieldCheck } from '../../components/Field';
 
 /* กฎค่าผิด/ถูก (UI §6.63) — step = บังคับเฉพาะปุ่มของขั้นนั้น */
@@ -40,16 +43,23 @@ const NCR_STATUS = {
 };
 const NCR_SOURCE = { incoming: 'รับเข้า (Incoming)', inprocess: 'ในกระบวนการ', final: 'ตรวจสุดท้าย (Final)', customer: 'ลูกค้าเคลม' };
 const NCR_SEV = { minor: { label: 'Minor', color: '#4d9fff' }, major: { label: 'Major', color: '#f59e0b' }, critical: { label: 'Critical', color: '#ef4444' } };
+const SEV_ORDER = ['minor', 'major', 'critical'];   // เรียงตามความรุนแรง ไม่ใช่ตัวอักษร
 const DISPO = { use_as_is: 'ใช้ตามสภาพ (Use as-is)', rework: 'ซ่อมแก้ (Rework)', sort: 'คัดแยก (Sort)', scrap: 'ทำลาย (Scrap)', return_supplier: 'คืน Supplier' };
 const EMPTY_NCR = { report_date: '', line_name: '', part_no: '', part_name: '', source: 'inprocess', severity: 'minor', defect_desc: '', qty_found: '', qty_ng: '' };
 
-export function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
+const NCR_LIMIT = 300;
+
+export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, partOpts = [] }) {
   const { fullName, role, lineId, sections, scopeIdx } = useContext(UserContext);
   // 📜 part_no ที่เคยบันทึกใน qa_ncr (Main) — พาร์ทที่ทะเบียนยังไม่มี ยังเลือกซ้ำได้ (2026-09-07)
   const partHist = useColumnHistory(supabase, 'qa_ncr', 'part_no', { upper: true });
   const [list, setList] = useState([]);
   const [filter, setFilter] = useState('active'); // active | all | closed
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState(NO_SORT);
   const [createModal, setCreateModal] = useState(null);
+  /* ปุ่ม "เพิ่ม" อยู่บน Tool Bar ของหน้าแม่ (UI §6.69) — หน้าแม่เรียก `newRef.current.open()` */
+  useImperativeHandle(newRef, () => ({ open: () => setCreateModal({ ...EMPTY_NCR, report_date: getWorkDate() }) }), []);
   const [detail, setDetail] = useState(null);   // NCR ที่เปิดดู
   const [edit, setEdit] = useState({});          // field แก้ไขใน detail
   const newFc = useFieldCheck(createModal, NCR_RULES);
@@ -66,7 +76,7 @@ export function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = 
 
   const load = useCallback(async () => {
     if (scopedLineNames && scopedLineNames.length === 0) { setList([]); return; }
-    let q = supabase.from('qa_ncr').select('*').order('created_at', { ascending: false }).limit(300);
+    let q = supabase.from('qa_ncr').select('*').order('created_at', { ascending: false }).limit(NCR_LIMIT);
     if (filter === 'active') q = q.not('status', 'in', QA_DONE_IN);   // ยกเลิก (เปิดผิด) ไม่ใช่งานค้าง
     if (filter === 'closed') q = q.eq('status', 'closed');
     if (filter === 'cancelled') q = q.eq('status', 'cancelled');
@@ -164,23 +174,32 @@ export function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = 
     setEdit({ containment: n.containment || '', root_cause: n.root_cause || '', disposition: n.disposition || '', disposition_note: n.disposition_note || '' });
   };
 
+  const sevText = (n) => trI18n(NCR_SEV[n.severity]?.label) || n.severity;
+  const statusText = (n) => trI18n(NCR_STATUS[n.status]?.label) || n.status;
+  const srcText = (n) => NCR_SOURCE[n.source] || n.source;
+  const shown = sortRows(
+    list.filter(n => matchesSearch(q, [n.ncr_no, fmtD(n.report_date), n.line_name, n.part_no, n.part_name, n.defect_desc, n.qty_ng, srcText(n), sevText(n), statusText(n)])),
+    sort,
+    { no: n => n.ncr_no, date: n => n.report_date, line: n => n.line_name, part: n => n.part_no, defect: n => n.defect_desc,
+      ng: n => (n.qty_ng == null ? null : Number(n.qty_ng)), source: srcText, sev: n => SEV_ORDER.indexOf(n.severity), status: statusText });
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <FilterBar>
-        {/* UI-STANDARD 2026-09-24: 3 ตัวเลือกเท่ากัน → Segmented · "ทุก…" ซ้ายสุด (state 'all' เดิม) */}
+      {/* แถวเดียวตาม ui-standard §5 (24/12) · ค้นหา/เรียงทำกับใบที่โหลดมา (ล่าสุด 300) ⇒ ชนเพดานต้องบอกบนจอ */}
+      <StdFilterBar crumbs={[{ label: 'ของเสีย / ปัญหา' }, { label: 'NCR ของเสีย' }]}>
+        <SearchInput value={q} onChange={setQ} fields={trI18n('ทุกคอลัมน์ในตาราง')} />
+        <span className="filter-count">{shown.length} {trI18n('ใบ')}{list.length >= NCR_LIMIT ? ` · ${trI18n('จากใบล่าสุด')} ${NCR_LIMIT} ${trI18n('ใบ')}` : ''}</span>
         <Segmented label={trI18n('สถานะ')} value={filter} onChange={setFilter} options={NCR_STATUS_SEG} />
-        <span className="spacer" />
-        {canRecord && <button style={btnSt('var(--red)')} onClick={() => setCreateModal({ ...EMPTY_NCR, report_date: getWorkDate() })}>{trI18n('เปิด NCR ใหม่')}</button>}
-      </FilterBar>
+      </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
           <thead><tr>
-            <th style={thSt}>{trI18n('เลขที่')}</th><th style={thSt}>{trI18n('วันที่')}</th><th style={thSt}>{trI18n('ไลน์')}</th><th style={thSt}>Part</th>
-            <th style={thSt}>{trI18n('ปัญหา')}</th><th style={thSt}>NG</th><th style={thSt}>{trI18n('ที่มา')}</th><th style={thSt}>{trI18n('ระดับ')}</th><th style={thSt}>{trI18n('สถานะ')}</th>
+            <RegSortTh k="no" sort={sort} onSort={setSort}>{trI18n('เลขที่')}</RegSortTh><RegSortTh k="date" sort={sort} onSort={setSort}>{trI18n('วันที่')}</RegSortTh><RegSortTh k="line" sort={sort} onSort={setSort}>{trI18n('ไลน์')}</RegSortTh><RegSortTh k="part" sort={sort} onSort={setSort}>Part</RegSortTh>
+            <RegSortTh k="defect" sort={sort} onSort={setSort}>{trI18n('ปัญหา')}</RegSortTh><RegSortTh k="ng" sort={sort} onSort={setSort}>NG</RegSortTh><RegSortTh k="source" sort={sort} onSort={setSort}>{trI18n('ที่มา')}</RegSortTh><RegSortTh k="sev" sort={sort} onSort={setSort}>{trI18n('ระดับ')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>
           </tr></thead>
           <tbody>
-            {list.map(n => (
+            {shown.map(n => (
               <tr key={n.id} onClick={() => openDetail(n)} style={{ cursor: 'pointer' }}
                 onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                 onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
@@ -195,7 +214,7 @@ export function NCRTab({ lineObjs, canRecord, canManage, onOpenCapa, partOpts = 
                 <td style={tdSt}><Chip label={trI18n(NCR_STATUS[n.status]?.label) || n.status} color={NCR_STATUS[n.status]?.color || '#6b7280'} /></td>
               </tr>
             ))}
-            {list.length === 0 && <tr><td style={tdSt} colSpan={9}><span style={{ color: 'var(--muted)' }}>{trI18n('ไม่มีรายการ')}</span></td></tr>}
+            {shown.length === 0 && <tr><td style={tdSt} colSpan={9}><span style={{ color: 'var(--muted)' }}>{list.length ? `${trI18n('ไม่พบใบที่ตรงกับคำค้น')} (${trI18n('จากทั้งหมด')} ${list.length} ${trI18n('ใบ')})` : trI18n('ไม่มีรายการ')}</span></td></tr>}
           </tbody>
         </table>
       </div>

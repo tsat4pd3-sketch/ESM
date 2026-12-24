@@ -1,6 +1,6 @@
 /* 📦 InstrumentTab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
-import { useContext, useMemo, useState, useCallback, useEffect } from 'react';
+import { useContext, useMemo, useState, useCallback, useEffect, useImperativeHandle } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { UserContext } from '../../App';
@@ -10,11 +10,14 @@ import LineSelect from '../../components/LineSelect';
 import SelectOrFree from '../../components/SelectOrFree';
 import { invalidateInstruments } from '../../utils/useInstruments';
 import { useOrgSections, useOrgDepts } from '../../utils/useOrgSections';
-import FilterBar from '../../components/FilterBar';
+import StdFilterBar from '../../components/StdFilterBar';
 import SearchInput from '../../components/SearchInput';
+import { RegSortTh } from '../../components/RegistryTable';
+import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
+import Segmented from '../../components/Segmented';
+import { calState, isCalOverdue, isCalSoon, nextCalDue } from '../../utils/qaBacklog';
 import { tr as trI18n } from '../../utils/i18n';
-import { localDateStr } from '../../utils/workDate';
-import { Chip, Field, KpiCard, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
+import { Chip, Field, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
 import Icon from '../../components/Icon';
 import { useFieldCheck } from '../../components/Field';
 
@@ -25,24 +28,7 @@ const INST_RULES = { code: { required: true }, name: { required: true }, cal_fre
    ════════════════════════════════════════════════════════════════════════ */
 const EMPTY_INST = { code: '', name: '', inst_type: '', brand: '', serial_no: '', range_spec: '', resolution: '', location: '', line_name: '', cal_freq_months: 12, last_calibrated: '', cal_by: '', cert_no: '', status: 'active', remark: '' };
 
-function nextDue(inst) {
-  if (!inst.last_calibrated) return null;
-  const d = new Date(inst.last_calibrated + 'T00:00:00');
-  d.setMonth(d.getMonth() + (inst.cal_freq_months || 12));
-  return localDateStr(d);
-}
-function calState(inst) {
-  if (inst.status !== 'active') return { label: inst.status === 'repair' ? 'ส่งซ่อม' : 'ยกเลิกใช้', color: '#6b7280' };
-  const due = nextDue(inst);
-  if (!due) return { label: 'ยังไม่สอบเทียบ', color: 'var(--red)' };
-  const today = localDateStr();
-  if (due < today) return { label: 'เกินกำหนด!', color: 'var(--red)' };
-  const soon = new Date(); soon.setDate(soon.getDate() + 30);
-  if (due <= localDateStr(soon)) return { label: 'ใกล้ครบกำหนด', color: 'var(--amber)' };
-  return { label: trI18n("ปกติ"), color: 'var(--green)' };
-}
-
-export function InstrumentTab({ lineObjs, canManage }) {
+export function InstrumentTab({ newRef, lineObjs, canManage }) {
   /* 🔐 เครื่องมือวัดมี "ไลน์ประจำ" ⇒ แก้รอบ calibration/สถานะ ได้เฉพาะไลน์ส่วนงานตัวเอง (audit 15/10)
      เครื่องมือที่ไม่ผูกไลน์ (ของกลาง/ห้อง cal) = ตัดสินไม่ได้ ⇒ ไม่บล็อก */
   const { role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
@@ -56,6 +42,10 @@ export function InstrumentTab({ lineObjs, canManage }) {
   const [modal, setModal] = useState(null);
   const fc = useFieldCheck(modal, INST_RULES);
   const [search, setSearch] = useState('');
+  const [show, setShow] = useState('');   // '' | 'soon' | 'overdue'
+  const [sort, setSort] = useState(NO_SORT);
+  /* ปุ่ม "เพิ่ม" อยู่บน Tool Bar ของหน้าแม่ (UI §6.69) — หน้าแม่เรียก `newRef.current.open()` */
+  useImperativeHandle(newRef, () => ({ open: () => setModal({ ...EMPTY_INST }) }), []);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('qa_instruments').select('*').order('code');
@@ -87,41 +77,35 @@ export function InstrumentTab({ lineObjs, canManage }) {
     load();
   };
 
-  const shown = list.filter(i => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return [i.code, i.name, i.inst_type, i.location, i.line_name].some(v => (v || '').toLowerCase().includes(q));
-  });
-  const counts = useMemo(() => {
-    const c = { ok: 0, soon: 0, overdue: 0 };
-    list.filter(i => i.status === 'active').forEach(i => {
-      const s = calState(i);
-      if (s.color === 'var(--green)') c.ok += 1;
-      else if (s.color === 'var(--amber)') c.soon += 1;
-      else c.overdue += 1;
-    });
-    return c;
-  }, [list]);
+  const soonN = list.filter(isCalSoon).length, overN = list.filter(isCalOverdue).length;
+  const rangeText = (i) => `${i.range_spec || ''}${i.resolution ? ` / ${i.resolution}` : ''}`;
+  const placeText = (i) => [i.location, i.line_name].filter(Boolean).join(' · ');
+  const statusText = (i) => trI18n(calState(i).label);
+  const shown = sortRows(
+    list.filter(i => (show === 'soon' ? isCalSoon(i) : show === 'overdue' ? isCalOverdue(i) : true)
+      && matchesSearch(search, [i.code, i.name, i.serial_no, i.inst_type, rangeText(i), placeText(i), i.last_calibrated && fmtD(i.last_calibrated), nextCalDue(i) && fmtD(nextCalDue(i)), statusText(i)])),
+    sort,
+    { code: i => i.code, name: i => i.name, type: i => i.inst_type, range: rangeText, place: placeText,
+      last: i => i.last_calibrated, due: nextCalDue, status: statusText });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <FilterBar>
-        <SearchInput value={search} onChange={setSearch} fields={trI18n("รหัส / ชื่อ / ตำแหน่ง")} />
-        <span className="spacer" />
-        {canManage && <button style={btnSt()} onClick={() => setModal({ ...EMPTY_INST })}>{trI18n('+ เพิ่มเครื่องมือวัด')}</button>}
-      </FilterBar>
-      {/* การ์ดตัวนับ = เนื้อหา ⇒ อยู่ใต้แถบกรอง (UI-STANDARD §2.1) */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <KpiCard label={trI18n('สอบเทียบปกติ')} value={counts.ok} color="var(--green)" />
-        <KpiCard label={trI18n('ใกล้ครบกำหนด (≤30 วัน)')} value={counts.soon} color="var(--amber)" />
-        <KpiCard label={trI18n('เกินกำหนด / ยังไม่สอบเทียบ')} value={counts.overdue} color="var(--red)" />
-      </div>
+      {/* แถวเดียวตาม ui-standard §5 (24/12) · การ์ดตัวนับอยู่ที่ Dashboard คุณภาพ (`QaBacklog`) สูตรเดียวกัน */}
+      <StdFilterBar crumbs={[{ label: 'เครื่องมือวัด' }]}>
+        <SearchInput value={search} onChange={setSearch} fields={trI18n('ทุกคอลัมน์ในตาราง')} />
+        <span className="filter-count">{shown.length} {trI18n('ตัว')}</span>
+        <Segmented label={trI18n('สถานะสอบเทียบ')} value={show} onChange={setShow} options={[
+          { value: '', label: 'ทั้งหมด' },
+          { value: 'soon', label: `${trI18n('ใกล้ครบกำหนด')} (${soonN})` },
+          { value: 'overdue', label: `${trI18n('เกินกำหนด')} (${overN})` },
+        ]} />
+      </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
           <thead><tr>
-            <th style={thSt}>{trI18n('รหัส')}</th><th style={thSt}>{trI18n('ชื่อเครื่องมือ')}</th><th style={thSt}>{trI18n('ชนิด')}</th><th style={thSt}>Range / Res.</th>
-            <th style={thSt}>{trI18n('ตำแหน่ง')}</th><th style={thSt}>{trI18n('สอบเทียบล่าสุด')}</th><th style={thSt}>{trI18n('ครบกำหนด')}</th><th style={thSt}>{trI18n('สถานะ')}</th>
+            <RegSortTh k="code" sort={sort} onSort={setSort}>{trI18n('รหัส')}</RegSortTh><RegSortTh k="name" sort={sort} onSort={setSort}>{trI18n('ชื่อเครื่องมือ')}</RegSortTh><RegSortTh k="type" sort={sort} onSort={setSort}>{trI18n('ชนิด')}</RegSortTh><RegSortTh k="range" sort={sort} onSort={setSort}>Range / Res.</RegSortTh>
+            <RegSortTh k="place" sort={sort} onSort={setSort}>{trI18n('ตำแหน่ง')}</RegSortTh><RegSortTh k="last" sort={sort} onSort={setSort}>{trI18n('สอบเทียบล่าสุด')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('ครบกำหนด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>
             {canManage && <th style={thSt}></th>}
           </tr></thead>
           <tbody>
@@ -135,7 +119,7 @@ export function InstrumentTab({ lineObjs, canManage }) {
                   <td style={tdSt}>{i.range_spec || '—'}{i.resolution ? ` / ${i.resolution}` : ''}</td>
                   <td style={tdSt}>{[i.location, i.line_name].filter(Boolean).join(' · ') || '—'}</td>
                   <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{fmtD(i.last_calibrated)}</td>
-                  <td style={{ ...tdSt, whiteSpace: 'nowrap', fontWeight: 700, color: s.color }}>{fmtD(nextDue(i))}</td>
+                  <td style={{ ...tdSt, whiteSpace: 'nowrap', fontWeight: 700, color: s.color }}>{fmtD(nextCalDue(i))}</td>
                   <td style={tdSt}><Chip label={trI18n(s.label)} color={s.color} /></td>
                   {canManage && <td style={tdSt}>
                     <button className="tbtn" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }} onClick={() => setModal({
@@ -149,7 +133,7 @@ export function InstrumentTab({ lineObjs, canManage }) {
                 </tr>
               );
             })}
-            {shown.length === 0 && <tr><td style={tdSt} colSpan={9}><span style={{ color: 'var(--muted)' }}>{trI18n('ไม่มีเครื่องมือวัดในทะเบียน')}</span></td></tr>}
+            {shown.length === 0 && <tr><td style={tdSt} colSpan={9}><span style={{ color: 'var(--muted)' }}>{list.length ? `${trI18n('ไม่พบเครื่องมือที่ตรงกับที่เลือก')} (${trI18n('จากทั้งหมด')} ${list.length} ${trI18n('ตัว')})` : trI18n('ไม่มีเครื่องมือวัดในทะเบียน')}</span></td></tr>}
           </tbody>
         </table>
       </div>
