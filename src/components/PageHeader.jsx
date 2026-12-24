@@ -267,17 +267,20 @@ export default function PageHeader({
   const phId = useId();
   const onTabRef = useRef(onTab);
   onTabRef.current = onTab;
-  const wantLift = inHub && !!liftTabs && rawTabs.length > 0;
+  /* 🧭 24/12 (คำสั่ง user "ทำไมมี 2 แถว") จอคอม: แท็บของหน้าลูกใน hub ฝากขึ้นแถวเดียวกับแท็บของ hub เสมอ (ต่อท้ายแท็บแม่ที่เปิดอยู่ · UI §6.72)
+     `liftTabs` ที่หน้าส่งเองยังได้ที่ก่อน (`explicit`) · มือถือ/`?shell=off` = แบบเดิม */
+  const inlineTabs = CORE_SHELL && !isMobile;
+  const wantLift = inHub && (!!liftTabs || inlineTabs) && rawTabs.length > 0;
   const liftSig = wantLift ? rawTabs.map(t => [t.key, t.label, t.badge ?? '', (t.children || []).map(c => `${c.key}:${c.label}:${c.badge ?? ''}`).join(',')].join('\u0001')).join('\u0002') + '\u0003' + String(tab ?? '') : null;
   const setHubTabs = hubCtx?.setHubTabs;
   const dropHubTabs = hubCtx?.dropHubTabs;
   const addTabHost = hubCtx?.addTabHost;
   useLayoutEffect(() => {
     if (!setHubTabs) return;
-    if (wantLift) setHubTabs(phId, { tabs: rawTabs, tab, onTab: (k) => onTabRef.current?.(k) }); else dropHubTabs?.(phId);
+    if (wantLift) setHubTabs(phId, { explicit: !!liftTabs, tabs: rawTabs, tab, onTab: (k) => onTabRef.current?.(k) }); else dropHubTabs?.(phId);
   }, [setHubTabs, dropHubTabs, phId, liftSig]);   // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => () => dropHubTabs?.(phId), [dropHubTabs, phId]);
-  const canHostTabs = !inHub && compact && !ownTabsInPage;
+  const canHostTabs = !inHub && compact && (!ownTabsInPage || inlineTabs);
   useLayoutEffect(() => (canHostTabs && addTabHost ? addTabHost() : undefined), [canHostTabs, addTabHost]);
   const lifted = wantLift && !!hubCtx?.tabHosted && hubCtx.hubTabs?.id === phId;   // (หัวเพจใน hub) แท็บของเราไปอยู่แถว 2 ของหัวเพจจริงแล้ว
   const lift = canHostTabs ? (hubCtx?.hubTabs || null) : null;                       // (หัวเพจจริง) แท็บที่รับฝากมาวาด
@@ -411,7 +414,18 @@ export default function PageHeader({
   const oneRow = v => (CORE_SHELL && compact && v.group !== undefined
     ? { tabs: (lift ? lift.tabs : rawTabs).filter(Boolean).flatMap(t => (Array.isArray(t.children) ? t.children : [t])), value: v.cur, onChange: v.on }
     : v);
-  const renderTabs = () => { const v = oneRow(lift ? liftView() : { tabs: topTabs, value: topValue, onChange: onTop, group: activeGroup || null, cur: tab, on: onTab }); return (
+  const flat = (list) => (list || []).filter(Boolean).flatMap(t => (Array.isArray(t.children) ? t.children : [t]));
+  /* hub ที่มีแท็บเองและหน้าลูกก็มีแท็บ ⇒ แถวเดียว: … แท็บแม่ (เปิดอยู่) · ลูก 1 · ลูก 2 … · แท็บแม่ตัวถัดไป */
+  const mergedView = () => {
+    const kids = flat(lift.tabs);
+    const has = kids.some(t => String(t.key) === String(lift.tab));
+    return {
+      tabs: flat(rawTabs).flatMap(t => (String(t.key) === String(tab) ? [{ ...t, open: true }, ...kids.map(k => ({ ...k, key: `sub:${k.key}`, sub: true }))] : [t])),
+      value: has ? `sub:${lift.tab}` : tab,
+      onChange: (k) => (String(k).startsWith('sub:') ? lift.onTab(String(k).slice(4)) : String(k) === String(tab) ? lift.onTab(kids[0].key) : onTab && onTab(k)),
+    };
+  };
+  const renderTabs = () => { const v = lift && ownTabsInPage ? mergedView() : oneRow(lift ? liftView() : { tabs: topTabs, value: topValue, onChange: onTop, group: activeGroup || null, cur: tab, on: onTab }); return (
     <>
       {/* 24/11: โหมดกะทัดรัด = แถวเดียว + ปุ่ม ◀ ▶ เมื่อล้น · 08/12: กลุ่มขวา (🔍/เครื่องมือ/ปุ่มคำสั่ง) ท้ายแถบ */}
       <TabBar className="ph-chrome" tabs={v.tabs} value={v.value} onChange={v.onChange} audit

@@ -107,9 +107,9 @@ export default function TabBar({ tabs, value, onChange, size, audit = false, cla
           return (
             <button key={t.key} type="button" ref={(el) => { btnRefs.current[String(t.key)] = el; }} title={t.title}
               onClick={() => onChange && onChange(t.key)} style={{
-                position: 'relative', zIndex: 0, fontSize: fs, fontWeight: on ? 700 : 500, padding: pad, borderRadius: 'var(--r-md)', cursor: 'pointer',
+                position: 'relative', zIndex: 0, fontSize: t.sub ? 12.5 : fs, fontWeight: on || t.open ? 700 : 500, padding: t.sub ? '8px 10px' : pad, borderRadius: 'var(--r-md)', cursor: 'pointer',
                 whiteSpace: 'nowrap', flexShrink: 0, background: 'transparent', border: 'none',
-                color: on ? 'var(--text)' : 'var(--muted)', boxShadow: selfPaint ? 'inset 0 -2px 0 var(--accent)' : 'none',
+                color: on || t.open ? 'var(--text)' : 'var(--muted)', boxShadow: selfPaint ? 'inset 0 -2px 0 var(--accent)' : 'none',
                 transition: moving ? 'color .18s ease' : 'none',
               }}>
               {stripIcon(tr(t.label))}
