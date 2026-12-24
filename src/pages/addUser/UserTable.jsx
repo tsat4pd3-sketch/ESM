@@ -31,10 +31,10 @@ export function renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue }) 
         );
       }
 
-export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf = null, showUpper = false }) {
+export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, review, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf = null, showUpper = false }) {
   /* 🏭 ชั้นผังแตกคอลัมน์ตามชื่อในระบบ (24/12 · คำสั่ง user) — SPG + บริษัท/โรงงาน (ชั้นเดียวกันตามกฎ 17/12 = คอลัมน์เดียว) เฉพาะตอนเห็นหลายโรงงาน
      (โรงงานเดียว = ค่าซ้ำทั้งคอลัมน์) · แผนกขึ้นเสมอ · ทีม = ทีมกะ A/B/C */
-  const nCols = 9 + (showUpper ? 2 : 0);
+  const nCols = (review ? 10 : 9) + (showUpper ? 2 : 0);
   return (
     <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16, maxHeight: '65vh' }}>
         <table className="tbl-line" style={{ minWidth: 1080 }}>
@@ -50,7 +50,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
               <Th label={tr('ไลน์')} sortKey="line" style={{ minWidth: 120 }} />
               <Th label={tr('ทีม')} sortKey="team" style={{ textAlign: 'center', minWidth: 70 }} />
               <Th label={tr('สร้างเมื่อ')} sortKey="created_at" style={{ textAlign: 'center', minWidth: 96 }} />
-              <Th label={tr('เข้าใช้ล่าสุด')} sortKey="last_login" style={{ textAlign: 'center', minWidth: 104 }} />
+              {review && <Th label={tr('เข้าใช้ล่าสุด')} sortKey="last_login" style={{ textAlign: 'center', minWidth: 104 }} />}
               <th style={{ textAlign: 'center', minWidth: 80 }}>{tr('แก้ไข')}</th>
             </tr>
           </thead>
@@ -60,8 +60,8 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
             ) : users.length === 0 ? (
               <tr><td colSpan={nCols} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28, fontSize: 13 }}>{tr('ไม่พบข้อมูลผู้ใช้')}</td></tr>
             ) : view.length === 0 ? (
-              <tr><td colSpan={nCols} style={{ textAlign: 'center', color: tableIssue && !q && !filterRole && !filterSection ? 'var(--green)' : 'var(--muted)', padding: 28, fontSize: 13 }}>
-                {tableIssue && !q && !filterRole && !filterSection ? tr("✓ ไม่มีบัญชีค้างเรื่องนี้แล้ว") : tr("ไม่พบ user ที่ตรงกับตัวกรอง — ลองล้างตัวกรอง")}</td></tr>
+              <tr><td colSpan={nCols} style={{ textAlign: 'center', color: tableIssue && !q ? 'var(--green)' : 'var(--muted)', padding: 28, fontSize: 13 }}>
+                {tableIssue && !q ? tr("✓ ไม่มีบัญชีค้างเรื่องนี้แล้ว") : tr("ไม่พบ user ที่ตรงกับตัวกรอง — ลองล้างตัวกรอง")}</td></tr>
             ) : view.map(u => {
               const rc      = ROLES.find(r => r.value === u.role);
               const lineName = lines.find(l => l.id === u.line_id)?.name || '—';
@@ -75,14 +75,14 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                     {/* 🩺 ปัญหาของบัญชีนี้ — ต้องแก้ = แดง 1 บรรทัด/เรื่อง (ผิดอะไร → ทางแก้)
                         ข้อมูลประกอบ = บรรทัดเทาบรรทัดเดียว (รายละเอียดอยู่ใน title) · ไม่มีอะไร = ไม่วาด */}
                     {(() => {
-                      const iss = issueIdx.byUser[u.id];
+                      const iss = review ? issueIdx.byUser[u.id] : null;
                       if (!iss?.length) return null;
                       const fx = iss.filter(i => i.sev === SEV_FIX);
                       const inf = iss.filter(i => i.sev !== SEV_FIX);
                       return (
                         <div style={{ marginTop: 3, display: 'flex', flexDirection: 'column', gap: 1, maxWidth: 320 }}>
                           {fx.map(i => (
-                            <div key={i.key} title={i.line} style={{ fontSize: 11, color: 'var(--red)', lineHeight: 1.4 }}>
+                            <div key={i.key} title={i.line} style={{ fontSize: 11, color: 'var(--red)', lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               <Icon glyph={i.icon} size="1em" /> <b>{tr(i.chip)}</b> <span style={{ color: 'var(--text2)' }}>— {tr(i.fix)}</span>
                             </div>
                           ))}
@@ -156,7 +156,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filte
                     {u.created_at ? new Date(u.created_at).toLocaleDateString(dateLocale(), { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' }) : '—'}
                   </td>
                   {/* 🕵️ เข้าใช้ล่าสุด — "ไม่เคยเข้าใช้" กับ "อ่านไม่ได้" ต้องเขียนต่างกัน (accountActivity.js) */}
-                  {(() => {
+                  {review && (() => {
                     const a = activityOf(u.last_sign_in_at, { now: nowMs });
                     return (
                       <td style={{ textAlign: 'center', fontSize: 12, color: activityTone(a.state),
