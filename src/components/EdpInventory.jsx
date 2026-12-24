@@ -61,7 +61,7 @@ export default function EdpInventory() {
             <b style={{ fontSize: 14 }}>{g.vendor}</b>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{fmt(g.open)} {tr('ชิ้น')} · {g.orders} {tr('ใบ')}{g.leadDays != null ? ` · lead time ${g.leadDays} ${tr('วัน')}` : ''}</span>
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
             <thead>
               <tr>
                 <th style={th}>{tr('งานหลังชุบ')}</th>

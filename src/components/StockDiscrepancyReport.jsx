@@ -160,7 +160,7 @@ export default function StockDiscrepancyReport() {
       {months.length > 0 && (
         <div style={card}>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{tr('สรุปรายเดือน')}</div>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('เคส')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาดรวม')}</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('ยังค้าง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('คืน STORE')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ตัดหาย')}</th><th style={th} />
@@ -196,7 +196,7 @@ export default function StockDiscrepancyReport() {
           : !list.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{view === 'open' ? tr("ไม่มีเคสค้างในคลังพัก") : tr("ไม่มีรายการ")}{base.length > list.length ? ` · ${tr("ซ่อนอยู่")} ${base.length - list.length} ${tr("เคส (ไม่ตรงคำค้น")})` : ''}</div>
           : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={th}>{tr('วันที่')}</th><th style={th}>{tr('พาร์ท')}</th><th style={th}>{tr('ไลน์')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{tr('ส่ง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('รับจริง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาด')}</th>

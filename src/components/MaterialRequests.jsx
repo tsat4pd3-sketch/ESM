@@ -422,7 +422,7 @@ export default function MaterialRequests() {
         </div>
       ) : (
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 760 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 760 }}>
             <thead><tr>
               {[tr("เลขที่"), tr("วันที่เบิก"), tr("ประเภท"), tr("ผู้ขอเบิก"), tr("หน่วยงาน"), tr("รายละเอียด"), tr("สถานะ"), ''].map((h, i) =>
                 <th key={i} style={thSt}>{tr(h)}</th>)}
@@ -645,7 +645,7 @@ function Editor({ editor, fc, setReq, setItem, addItem, delItem, canRecord, role
         </>}
       </div>
       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
           <thead><tr>
             {['#', tr("รหัสสินค้าคงคลัง"), tr("รายละเอียด"), tr("จำนวนที่ขอ"), tr("หน่วย"), tr("จ่าย/รับคืนจริง"), tr("วันที่ผลิต"), 'Batch No.', ''].map((h, i) =>
               <th key={i} style={thSt}>{tr(h)}</th>)}
@@ -843,7 +843,7 @@ function BomKidsStep({ root, onBack, onClose, onApply }) {
       )}
       {rows.length > 0 && (
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', maxHeight: '55vh', overflowY: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 600 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 600 }}>
             <thead><tr>
               {[tr("ใช้"), tr("ชั้น"), tr("ลูก"), tr("ต่อ 1 แม่"), tr("จำนวนเบิก"), tr("หน่วย")].map(h => <th key={h} style={thSt}>{tr(h)}</th>)}
             </tr></thead>

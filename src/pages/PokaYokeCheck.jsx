@@ -15,9 +15,13 @@ import { loadLinesRes, LINE_COLUMNS } from '../utils/useProductionLines';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
-import { DeleteButton } from '../components/IconButton';
+import { DeleteButton, IconButton } from '../components/IconButton';
 /* 🔴 "ยังไม่ได้ทดสอบ" ต้องแยกจาก "กะนี้ไม่ได้ผลิต" (13/10 · คำสั่ง user) */
 import { loadRunDays, ranOn } from '../utils/runDays';
+import Modal from '../components/Modal';
+import { RegTable, regTd, regTh } from '../components/RegistryTable';
+import OpenCloseFilter from '../components/OpenCloseFilter';
+import { CheckPlus, CheckState } from '../components/StdCheck';
 import NoticeBar from '../components/NoticeBar';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
@@ -219,6 +223,36 @@ export default function PokaYokeCheck() {
         `❌ ${tr("ทดสอบไม่ผ่าน")}: ${row.note || '-'}`,
       ],
     });
+    return true;
+  };
+
+  const [devClosed, setDevClosed] = useState(false);   // แท็บอุปกรณ์ = หน้าจัดการ: กรองแค่ เปิด/ปิด (UI §6.73)
+  const devShown = devices.filter(d => !!d.is_active !== devClosed);
+  /* ➕ popup ลงผล (UI §6.73) — เปิดทีละอุปกรณ์ · บันทึกสำเร็จ (checks เปลี่ยน) = ปิดเอง · ไม่สำเร็จ = เปิดค้างให้แก้ */
+  const [openId, setOpenId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [noteDraft, setNoteDraft] = useState({ id: null, text: '' });
+  const openDev = tab === 'today' ? devices.find(d => d.id === openId) || null : null;
+  const openCheck = openDev ? checks[openDev.id] : null;
+  const openNote = openDev && noteDraft.id === openDev.id ? noteDraft.text : (openCheck?.note || '');
+  const closeCheck = () => { if (openId != null) dropFail(openId); setNoteDraft({ id: null, text: '' }); setOpenId(null); };
+  const saveIn = async (d, patch) => {
+    setSaving(true);
+    try { if (await saveCheck(d, patch)) closeCheck(); } finally { setSaving(false); }
+  };
+  /* ลบ = เฉพาะผลของกะปัจจุบัน (กะที่ปิดแล้วเป็นหลักฐาน — ลบไม่ได้) · นับแถวจริง (RLS/ใบล็อกแล้ว = ไม่ขึ้นว่าสำเร็จ) */
+  const deleteCheck = async (d) => {
+    const c = checks[d.id];
+    if (!c || !canRecord || !lineGuard(d.line_name, 'ผลทดสอบ Poka-Yoke ')) return;
+    const gate = pokayokeShiftGate({ date: c.check_date, shift: c.shift });
+    if (!gate.ok) { toast.error(gate.text); setCur(gate.cur); return; }
+    if (!await askConfirm(`${tr('ลบผลทดสอบ')} "${d.name}"?`)) return;
+    setSaving(true);
+    try {
+      if (!checkWriteRows(await supabase.from('pokayoke_checks').delete().eq('id', c.id).select('id'), tr('ลบผลทดสอบ'))) return;
+      setChecks(m => { const n = { ...m }; delete n[d.id]; return n; });
+      closeCheck();
+    } finally { setSaving(false); }
   };
 
   // ── ทะเบียนอุปกรณ์ ──
@@ -282,8 +316,8 @@ export default function PokaYokeCheck() {
           <FilterBar style={{ marginBottom: 12 }}>
             <span className="filter-label">{tr('ไลน์ / พื้นที่')}</span>
             <LineSelect lines={visibleLines} value={selLine} onChange={setSelLine} placeholder={null} />
+            <OpenCloseFilter closed={devClosed} onChange={setDevClosed} />
             <span className="spacer" />
-            <span className="filter-count">{tr('ใช้งาน')} {activeDevs.length} · {tr('ปิดใช้งาน')} {devices.length - activeDevs.length}</span>
             <button onClick={() => setDEditing({ line_name: selLine, name: '', is_active: true, sort: (Math.max(0, ...devices.map(d => d.sort || 0)) + 1) })} style={btnAccent}>{tr('เพิ่มอุปกรณ์')}</button>
           </FilterBar>
           {selLine && !lineWrite.ok && (
@@ -294,26 +328,29 @@ export default function PokaYokeCheck() {
           ) : devices.length === 0 ? (
             <div style={emptyBox}>{tr("ยังไม่มีอุปกรณ์ poka-yoke ของไลน์")} {selLine} — {tr("กด \"เพิ่มอุปกรณ์\"")}</div>
           ) : (
-            <div style={{ display: 'grid', gap: 8 }}>
-              {/* ปิดใช้งานแล้วยังโชว์ (จาง) — เปิดกลับได้จากปุ่ม ✏️ (เดิมหายจากจอ ไม่มีทางเปิดกลับ) */}
-              {devices.map(d => (
-                <div key={d.id} style={{ ...cardBox, opacity: d.is_active ? 1 : 0.6, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
-                      {d.code ? `${d.code} · ` : ''}{d.name}
-                      {!d.is_active && <span style={{ ...chip('var(--muted)'), marginLeft: 8, fontSize: 11 }}>{tr('ปิดใช้งาน')}</span>}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                      {d.station ? `${d.station}` : ''}{d.test_method ? ` · ${tr("วิธี")}: ${d.test_method}` : ''}{d.master_ref ? ` · master NG: ${d.master_ref}` : ''}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <button className="tbtn" onClick={() => setDEditing({ ...d })} style={{ ...btnGray, padding: '4px 8px', fontSize: 12 }}><Icon glyph="✏️" size="1em" /></button>
-                    <DeleteButton onClick={() => deleteDevice(d)} title={tr('ลบ')} />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <RegTable minWidth={820}>
+              <thead><tr>
+                <th style={regTh}>{tr('อุปกรณ์')}</th><th style={regTh}>{tr('จุดงาน/ตำแหน่ง')}</th>
+                <th style={regTh}>{tr('วิธีทดสอบ')}</th><th style={regTh}>master NG</th><th style={regTh} />
+              </tr></thead>
+              <tbody>
+                {devShown.length === 0 && <tr><td colSpan={5} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 28 }}>{tr('ไม่มีรายการ')}</td></tr>}
+                {devShown.map(d => (
+                  <tr key={d.id}>
+                    <td className="tbl-grow" style={{ ...regTd, width: '30%', fontWeight: 700 }}>{d.code ? `${d.code} · ` : ''}{d.name}</td>
+                    <td style={regTd}>{d.station || '—'}</td>
+                    <td className="tbl-grow" style={{ ...regTd, width: '30%', color: 'var(--text2)' }}>{d.test_method || '—'}</td>
+                    <td style={regTd}>{d.master_ref || '—'}</td>
+                    <td className="tbl-free" style={{ ...regTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <span style={{ display: 'inline-flex', gap: 6 }}>
+                        <IconButton onClick={() => setDEditing({ ...d })} title={tr('แก้ไข')}><Icon glyph="✏️" size="1em" /></IconButton>
+                        <DeleteButton onClick={() => deleteDevice(d)} title={tr('ลบ')} />
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </RegTable>
           )}
         </>
       )}
@@ -328,16 +365,6 @@ export default function PokaYokeCheck() {
               {shiftChip} · {tr('กะปัจจุบัน')}
             </span>
           </FilterBar>
-
-          {canRecord && (
-            <div style={{ ...cardBox, marginBottom: 10 }}>
-              <InspectorCodeField value={inspectorCode} onChange={setInspectorCode} required
-                label={tr('ผู้ตรวจ — สแกนบัตรพนักงาน (คนที่ทดสอบจริง)')} />
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-                {tr('สแกนครั้งเดียวใช้ได้ทั้งกะ · เปลี่ยนคนตรวจ = สแกนบัตรใหม่ · ข้ามกะแล้วต้องสแกนใหม่')}
-              </div>
-            </div>
-          )}
 
           {(canRecord || canManage) && selLine && !lineWrite.ok && (
             <NoticeBar tone="warn" style={{ marginBottom: 10 }}><Icon glyph="🔒" size="1em" /> {writeBlockText(lineWrite, { what: `${tr("ใบ Poka-Yoke ของไลน์")} ${selLine}`, unit: lines.find(l => l.name === selLine)?.section || '' })}</NoticeBar>
@@ -376,57 +403,79 @@ export default function PokaYokeCheck() {
               {tr("ยังไม่มีอุปกรณ์ poka-yoke ของไลน์")} {selLine} — {canManage ? tr("เพิ่มได้ที่แท็บ \"อุปกรณ์\"") : tr("ให้หัวหน้าลงทะเบียนอุปกรณ์ก่อน")}
             </div>
           ) : (
-            <div style={{ display: 'grid', gap: 8 }}>
-              {activeDevs.map(d => {
-                const c = checks[d.id]; const res = c?.result;
-                return (
-                  <div key={d.id} style={{ ...cardBox, border: `1px solid ${res === 'fail' ? 'var(--red)' : res === 'pass' ? 'var(--accent)' : 'var(--border)'}` }}>
-                    <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <div style={{ flex: 1, minWidth: 200 }}>
-                        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{d.code ? `${d.code} · ` : ''}{d.name}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                          {d.station ? `${d.station}` : ''}{d.test_method ? ` · ${tr("วิธี")}: ${d.test_method}` : ''}{d.master_ref ? ` · master NG: ${d.master_ref}` : ''}
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button disabled={!canRecord} onClick={() => saveCheck(d, { result: 'pass', detected: true })}
-                          style={resBtn(res === 'pass', 'var(--green)', canRecord)}>{tr('ผ่าน (จับ NG ได้)')}</button>
-                        {/* 🚩 ไม่เขียนทันที — เปิดช่องเหตุผลก่อน (กดพลาด = ยังไม่บันทึก) */}
-                        <button disabled={!canRecord} onClick={() => askFail(d)}
-                          style={resBtn(res === 'fail', 'var(--red)', canRecord)}>{tr('ไม่ผ่าน')}</button>
-                      </div>
-                    </div>
-                    {/* 🚩 แถว "ยืนยันไม่ผ่าน" — โผล่หลังกดปุ่มไม่ผ่าน · ยังไม่เขียนฐานจนกว่าจะกดยืนยัน (23/11) */}
-                    {pendFail[d.id] != null && (
-                      <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <input autoFocus value={pendFail[d.id]}
-                          onChange={e => setPendFail(m => ({ ...m, [d.id]: e.target.value }))}
-                          placeholder={tr('เหตุผลที่ไม่ผ่าน (บังคับ) — เจออะไร / ทำอะไรต่อ')}
-                          disabled={!canRecord}
-                          style={{ flex: 1, minWidth: 220, fontSize: 12, borderColor: pendFail[d.id].trim() ? undefined : 'var(--amber)' }} />
-                        <button type="button" disabled={!canRecord || !pendFail[d.id].trim()}
-                          onClick={() => saveCheck(d, { result: 'fail', detected: false, note: pendFail[d.id].trim() })}
-                          style={{ ...btnAccent, padding: '5px 12px', fontSize: 12,
-                                   ...(pendFail[d.id].trim() ? null : { opacity: 0.5, cursor: 'not-allowed' }) }}>
-                          {tr('ยืนยันไม่ผ่าน')}
-                        </button>
-                        <button type="button" onClick={() => dropFail(d.id)} style={{ ...btnGray, padding: '5px 12px', fontSize: 12 }}>{tr('ยกเลิก')}</button>
-                      </div>
-                    )}
-                    {res && (
-                      <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <input placeholder={tr('หมายเหตุ / การแก้ไข (ถ้าไม่ผ่าน)')} defaultValue={c?.note || ''}
-                          onBlur={e => { if ((e.target.value || '') !== (c?.note || '')) saveCheck(d, { note: e.target.value }); }}
-                          disabled={!canRecord} style={{ flex: 1, minWidth: 200, fontSize: 12 }} />
-                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ผู้ตรวจ:')} {c?.checker_name || '—'}{c?.checker_code ? ` (${c.checker_code})` : ''}</span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <RegTable minWidth={760}>
+              <thead><tr>
+                <th style={regTh}>{tr('อุปกรณ์')}</th><th style={regTh}>{tr('จุดงาน/ตำแหน่ง')}</th>
+                <th style={regTh}>{tr('สถานะ')}</th><th style={regTh}>{tr('ผู้ตรวจ')}</th><th style={regTh}>{tr('หมายเหตุ')}</th><th style={regTh} />
+              </tr></thead>
+              <tbody>
+                {activeDevs.map(d => {
+                  const c = checks[d.id];
+                  return (
+                    <tr key={d.id}>
+                      <td className="tbl-grow" style={{ ...regTd, width: '34%', fontWeight: 700 }}>{d.code ? `${d.code} · ` : ''}{d.name}</td>
+                      <td style={regTd}>{d.station || '—'}</td>
+                      <td style={regTd}>
+                        <CheckState tone={c?.result === 'fail' ? 'bad' : c?.result === 'pass' ? 'ok' : ran === false ? 'none' : 'warn'}>
+                          {c?.result === 'fail' ? tr('ไม่ผ่าน') : c?.result === 'pass' ? tr('ผ่าน') : ran === false ? tr('ไม่ต้องทดสอบ') : tr('รอทดสอบ')}
+                        </CheckState>
+                      </td>
+                      <td style={regTd}>{c?.checker_name || '—'}</td>
+                      <td className="tbl-grow" style={{ ...regTd, color: 'var(--text2)' }}>{c?.note || '—'}</td>
+                      <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus done={!!c} name={d.name} onClick={() => setOpenId(d.id)} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </RegTable>
           )}
         </>
+      )}
+
+      {/* ➕ popup ลงผล/แก้ไข/ลบ ของอุปกรณ์ที่กด + (UI §6.73) */}
+      {openDev && (
+        <Modal title={`${openDev.code ? `${openDev.code} · ` : ''}${openDev.name}`} sub={[openDev.station, shiftChip].filter(Boolean).join(' · ')}
+          busy={!!saving} onClose={closeCheck}
+          footer={<>
+            {canRecord && openCheck && <DeleteButton onClick={() => deleteCheck(openDev)} disabled={!!saving} title={tr('ลบผลทดสอบ')} style={{ marginRight: 'auto' }} />}
+            <button type="button" className="pg-btn" onClick={closeCheck} disabled={!!saving}>{tr('ปิด')}</button>
+            {pendFail[openDev.id] != null ? (
+              <button type="button" className="pg-btn primary" disabled={!canRecord || !!saving || !pendFail[openDev.id].trim()}
+                onClick={() => saveIn(openDev, { result: 'fail', detected: false, note: pendFail[openDev.id].trim() })}>{tr('ยืนยันไม่ผ่าน')}</button>
+            ) : openCheck && openNote !== (openCheck.note || '') ? (
+              <button type="button" className="pg-btn primary" disabled={!canRecord || !!saving} onClick={() => saveIn(openDev, { note: openNote })}>{tr('บันทึก')}</button>
+            ) : null}
+          </>}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {(openDev.test_method || openDev.master_ref) && (
+              <div style={{ fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.6 }}>
+                {openDev.test_method && <div>{tr('วิธี')}: {openDev.test_method}</div>}
+                {openDev.master_ref && <div>master NG: {openDev.master_ref}</div>}
+              </div>
+            )}
+            {canRecord && (
+              <InspectorCodeField value={inspectorCode} onChange={setInspectorCode} required
+                label={tr('ผู้ตรวจ — สแกนบัตรพนักงาน (คนที่ทดสอบจริง)')} />
+            )}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button disabled={!canRecord || !!saving} onClick={() => saveIn(openDev, { result: 'pass', detected: true })}
+                style={{ ...resBtn(openCheck?.result === 'pass' && pendFail[openDev.id] == null, 'var(--green)', canRecord), flex: 1, minHeight: 44 }}>{tr('ผ่าน (จับ NG ได้)')}</button>
+              {/* 🚩 ไม่เขียนทันที — เปิดช่องเหตุผลก่อน (กดพลาด = ยังไม่บันทึก) */}
+              <button disabled={!canRecord || !!saving} onClick={() => askFail(openDev)}
+                style={{ ...resBtn(openCheck?.result === 'fail' || pendFail[openDev.id] != null, 'var(--red)', canRecord), flex: 1, minHeight: 44 }}>{tr('ไม่ผ่าน')}</button>
+            </div>
+            {pendFail[openDev.id] != null ? (
+              <textarea autoFocus rows={3} value={pendFail[openDev.id]} disabled={!canRecord}
+                onChange={e => setPendFail(m => ({ ...m, [openDev.id]: e.target.value }))}
+                placeholder={tr('เหตุผลที่ไม่ผ่าน (บังคับ) — เจออะไร / ทำอะไรต่อ')}
+                style={{ width: '100%', borderColor: pendFail[openDev.id].trim() ? undefined : 'var(--amber)' }} />
+            ) : openCheck && (
+              <textarea rows={2} value={openNote} disabled={!canRecord} onChange={e => setNoteDraft({ id: openDev.id, text: e.target.value })}
+                placeholder={tr('หมายเหตุ / การแก้ไข (ถ้าไม่ผ่าน)')} style={{ width: '100%' }} />
+            )}
+            {openCheck && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ผู้ตรวจ:')} {openCheck.checker_name || '—'}{openCheck.checker_code ? ` (${openCheck.checker_code})` : ''}</div>}
+          </div>
+        </Modal>
       )}
 
       {/* modal ทะเบียนอุปกรณ์ */}
@@ -467,7 +516,6 @@ export default function PokaYokeCheck() {
   );
 }
 
-const cardBox = { background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 14px' };
 const emptyBox = { padding: 40, textAlign: 'center', color: 'var(--muted)', background: 'var(--card-surf)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-lg)' };
 const lb = { fontSize: 11, color: 'var(--muted)', marginBottom: 3, fontWeight: 600 };
 const chip = (c) => ({ display: 'inline-flex', alignItems: 'center', gap: 5, color: c, background: `${tint(c, 'dim')}`, border: `1px solid ${tint(c, 'line')}`, padding: '3px 10px', borderRadius: 20 });

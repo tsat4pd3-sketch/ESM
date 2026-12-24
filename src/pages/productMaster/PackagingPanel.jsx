@@ -156,7 +156,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
               {loading ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด...')}</div>
                 : links.length === 0 ? <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 13, background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px dashed var(--border)' }}>{tr('ยังไม่ผูก packaging')}{canCreate && tr(" — กด \"+ ผูก Packaging\"")}</div>
                 : (
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead><tr style={{ background: 'var(--bg2)' }}><TH>Code</TH><TH>{tr('ชื่อ')}</TH><TH w={140}>{tr('ชิ้น/บรรจุภัณฑ์')}</TH><TH>{tr('หมายเหตุ')}</TH>{(canEdit || mayDelete) && <TH w={90}> </TH>}</tr></thead>
                     <tbody>
                       {links.map(it => (
@@ -237,7 +237,7 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                 <BusyButton bare onClick={saveMaster} busy={saving} style={{ ...btnPrimary, padding: '8px 14px' }}>{editMaster ? <><Icon glyph="💾" size="1em" /></> : '+'}</BusyButton>
               </div>
             )}
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr style={{ background: 'var(--bg2)' }}><TH>Code</TH><TH>{tr('ชื่อ')}</TH><TH>{tr('ประเภท')}</TH><TH>Supplier</TH>{canEdit && <TH w={80}> </TH>}</tr></thead>
               <tbody>
                 {masters.length === 0 && <tr><td colSpan={canEdit ? 5 : 4} style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีภาชนะ')}</td></tr>}

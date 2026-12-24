@@ -209,7 +209,7 @@ export default function WipBetweenSteps() {
               </div>
             )}
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead>
                   <tr style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'left' }}>
                     <th style={{ padding: '4px 8px' }}>{tr('ขั้น (OP)')}</th>

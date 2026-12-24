@@ -188,7 +188,7 @@ export default function DemandVsProduction({ products, prodByDay, today, from: b
           </div>
 
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620, fontSize: 12 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620, fontSize: 12 }}>
               <thead><tr style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'right' }}>
                 <th style={{ textAlign: 'left', padding: '6px 8px' }}>MAT SAP</th>
                 <th style={{ padding: '6px 8px' }}>{tr('สต็อก')}</th><th style={{ padding: '6px 8px' }}>{tr('ต้องส่ง')}</th>

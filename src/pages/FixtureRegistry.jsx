@@ -15,7 +15,7 @@ import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import StdFilterBar from '../components/StdFilterBar';
 import StdOverview from '../components/StdOverview';
-import Segmented from '../components/Segmented';
+import OpenCloseFilter from '../components/OpenCloseFilter';
 import { NO_SORT, matchesSearch, sortRows } from '../utils/tableSort';
 import RowFold from '../components/RowFold';
 import { RegTable, RegSortTh, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
@@ -104,7 +104,8 @@ export default function FixtureRegistry() {
   const [machines, setMachines] = useState([]);   // ทุกชนิด (ใช้แท็บจัดชนิด)
   const [jigsShadow, setJigsShadow] = useState([]);
   const [imgJigIds, setImgJigIds] = useState(() => new Set());   // jigs.id ที่มีรูปเครื่อง (ปักหมุดได้)
-  const [show, setShow] = useState('');        // ปุ่มสถานะ: '' ทั้งหมด · 'pts' ลงจุดแล้ว · 'img' มีรูป
+  const [closed, setClosed] = useState(false);   // 🔀 ทะเบียนกรองแค่ เปิด/ปิด (UI §6.73) · ความครบของข้อมูลอยู่แท็บสถานะ
+  const [closedMc, setClosedMc] = useState([]);  // JIG ที่ปิดใช้งาน — โหลดเมื่อกด "ปิด" เท่านั้น
   const [sort, setSort] = useState(NO_SORT);   // 🔤 เรียงจากหัวคอลัมน์
   const [mapKeys, setMapKeys] = useState(() => new Set());
   const [products, setProducts] = useState([]);
@@ -163,6 +164,19 @@ export default function FixtureRegistry() {
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!closed) return undefined;
+    let alive = true;
+    supabaseDR.from('machines')
+      .select('id, machine_no, machine_name, line_name, equipment_kind, equipment_category, is_active, pieces_per_cycle')
+      .eq('is_active', false).eq('equipment_kind', 'jig').order('machine_no')
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) { toast.error(`${tr('โหลดไม่สำเร็จ')}: ${error.message}`); return; }
+        setClosedMc(data || []);
+      });
+    return () => { alive = false; };
+  }, [closed]);
 
   // ── scope (pattern มาตรฐาน) ──────────────────────────────────────────────
   /* 🔴 ชื่อ const ห้ามชนกับฟังก์ชันที่ import มา แล้วเรียกตัวนั้นข้างใน = **TDZ จอขาวทั้งหน้า**
@@ -183,6 +197,7 @@ export default function FixtureRegistry() {
     () => machines.filter(m => m.equipment_kind === 'jig' && inScope(m.line_name)),
     [machines, inScope],
   );
+  const closedFixtures = useMemo(() => closedMc.filter(m => inScope(m.line_name)), [closedMc, inScope]);
   const shadowByMachine = useMemo(() => Object.fromEntries(jigsShadow.map(j => [j.machine_id, j])), [jigsShadow]);
   const hasImg = useCallback((f) => { const sh = shadowByMachine[f.id]; return !!(sh && imgJigIds.has(sh.id)); }, [shadowByMachine, imgJigIds]);
   /* 📍 "ฟิกเจอร์ตัวไหนลงจุดชิมแล้ว" (20/11 · user ทัก "ทำไม jig/fixture ข้อมูลไม่ขึ้นเลย")
@@ -195,22 +210,19 @@ export default function FixtureRegistry() {
   const withPtsCount = useMemo(() => fixtures.filter(hasPts).length, [fixtures, hasPts]);
   const shownFixtures = useMemo(() => {
     /* ช่องค้นหาเดียวเทียบทุกคอลัมน์ในตาราง (ui-standard §5 · 24/12) */
-    let out = fixtures.filter(f => matchesSearch(q, [f.machine_no, f.machine_name, f.line_name,
-      ptsCountOf(f) || tr('ยังไม่ลง'), hasImg(f) ? tr('มีรูป') : null]));
-    if (show === 'img') out = out.filter(hasImg);
-    if (show === 'pts') out = out.filter(hasPts);
+    const out = (closed && tab === 'points' ? closedFixtures : fixtures)
+      .filter(f => matchesSearch(q, [f.machine_no, f.machine_name, f.line_name, ptsCountOf(f)]));
     /* ลำดับเดิมของหน้า: ตัวที่ลงจุดแล้วขึ้นก่อน → แล้วตัวที่มีรูป (ปักหมุดได้ทันที) — ไม่ตัดตัวอื่นทิ้ง */
     const base = [...out].sort((a, b) => (hasPts(b) - hasPts(a)) || (hasImg(b) - hasImg(a))
       || String(a.machine_no).localeCompare(String(b.machine_no)));
     return sortRows(base, sort, {
       no: f => f.machine_no, name: f => f.machine_name, line: f => f.line_name,
-      pts: f => ptsCountOf(f) || null,           // จอโชว์ "ยังไม่ลง" = ถือว่าว่าง
-      img: f => (hasImg(f) ? 1 : null),
+      pts: ptsCountOf,
     });
-  }, [fixtures, q, show, sort, hasImg, hasPts, ptsCountOf]);
+  }, [fixtures, closedFixtures, closed, tab, q, sort, hasImg, hasPts, ptsCountOf]);
   const withImgCount = useMemo(() => fixtures.filter(hasImg).length, [fixtures, hasImg]);
 
-  const fx = useMemo(() => fixtures.find(f => f.id === fxId) || null, [fixtures, fxId]);
+  const fx = useMemo(() => fixtures.find(f => f.id === fxId) || closedFixtures.find(f => f.id === fxId) || null, [fixtures, closedFixtures, fxId]);
   const shadow = useMemo(() => jigsShadow.find(j => j.machine_id === fxId) || null, [jigsShadow, fxId]);
   const partInfo = useMemo(
     () => resolveFixtureParts(shadow?.part_no, products, { normMat, baseOfPart }),
@@ -458,16 +470,12 @@ export default function FixtureRegistry() {
               <>
                 <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
                 {scopeOn && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('เห็นเฉพาะส่วนงานของคุณ')}</span>}
-                <Segmented value={show} onChange={setShow} label={tr('สถานะข้อมูล')} options={[
-                  { value: '', label: 'ทั้งหมด' },
-                  { value: 'pts', label: `${tr('ลงจุดแล้ว')} (${withPtsCount})` },
-                  { value: 'img', label: `${tr('มีรูป')} (${withImgCount})` },
-                ]} />
+                {tab === 'points' && <OpenCloseFilter closed={closed} onChange={setClosed} />}
               </>
             )}
           </StdFilterBar>
 
-          {!fx && !loading && fixtures.length > 0 && (
+          {!fx && !loading && (fixtures.length > 0 || closed) && (
             <>
               <RegTable minWidth={760}>
                 <thead><tr>
@@ -475,20 +483,18 @@ export default function FixtureRegistry() {
                   <RegSortTh k="name" sort={sort} onSort={setSort}>{tr('ชื่อ')}</RegSortTh>
                   <RegSortTh k="line" sort={sort} onSort={setSort}>{tr('ไลน์')}</RegSortTh>
                   <RegSortTh k="pts" sort={sort} onSort={setSort} align="right">{tr('จุดชิม')}</RegSortTh>
-                  <RegSortTh k="img" sort={sort} onSort={setSort} align="center" tip={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{tr('รูปเครื่อง')}</RegSortTh>
                   <th style={{ ...regTh, width: 60 }}></th>
                 </tr></thead>
                 <tbody>
                   {/* เรียง: ลงจุดแล้วขึ้นก่อน → มีรูป → เลข (ลำดับเดิมของ dropdown) · กดแถว = เปิดจุดชิมของตัวนั้น */}
-                  <RowFold rows={shownFixtures} max={50} unit={tr('รายการ')} colSpan={6}>{f => {
+                  <RowFold rows={shownFixtures} max={50} unit={tr('รายการ')} colSpan={5}>{f => {
                     const n = ptsCountOf(f);
                     return (
                       <tr key={f.id} onClick={() => setFxId(f.id)} style={{ cursor: 'pointer' }}>
                         <td style={{ ...regTd, fontWeight: 800, fontFamily: 'monospace', fontSize: 13.5, whiteSpace: 'nowrap' }}>{f.machine_no || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}</td>
                         <td style={regTd}>{f.machine_name || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
                         <td style={{ ...regTd, fontSize: 11.5 }}>{f.line_name || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
-                        <td style={{ ...regTd, textAlign: 'right' }}>{n ? <b>{n}</b> : <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ลง')}</span>}</td>
-                        <td style={{ ...regTd, textAlign: 'center' }}>{hasImg(f) ? <Icon glyph="📷" size="1em" /> : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+                        <td style={{ ...regTd, textAlign: 'right' }}>{n}</td>
                         <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
                           <button className="tbtn" data-tip={tr('เปิดจุดชิมของตัวนี้')} onClick={(e) => { e.stopPropagation(); setFxId(f.id); }} style={regIconBtn}>{tr('เปิด ›')}</button>
                         </td>
@@ -496,7 +502,7 @@ export default function FixtureRegistry() {
                     );
                   }}</RowFold>
                   {!shownFixtures.length && (
-                    <tr><td colSpan={6} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ไม่พบ JIG ตามเงื่อนไขที่กรอง')}</td></tr>
+                    <tr><td colSpan={5} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ไม่พบ JIG ตามเงื่อนไขที่กรอง')}</td></tr>
                   )}
                 </tbody>
               </RegTable>
@@ -560,7 +566,7 @@ export default function FixtureRegistry() {
             </div>
           ) : (
             <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto' }}>
-              <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table className="rec-list table-sticky tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead>
                   <tr style={{ textAlign: 'left' }}>
                     {[tr("ฟิกเจอร์"), tr("จุด"), tr("ชิม (รวม/เพดาน)"), tr("กำหนดตรวจ"), tr("สิ่งที่ต้องทำ")].map(h =>
@@ -679,7 +685,7 @@ export default function FixtureRegistry() {
             </div>
           ) : (
             <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto' }}>
-              <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table className="rec-list table-sticky tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead>
                   <tr style={{ textAlign: 'left' }}>
                     {[tr("จุด"), tr("ชนิด"), tr("บนรูป"), 'baseline', tr("ปัจจุบัน"), tr("เพดาน"), tr("ความถี่ตรวจ"), tr("อายุชิ้นส่วน"), ''].map(h =>

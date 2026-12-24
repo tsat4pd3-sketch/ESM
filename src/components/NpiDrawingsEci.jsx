@@ -177,7 +177,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
         {!part ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('เลือกพาร์ทเพื่อดู/เพิ่ม revision แบบ · rev ปัจจุบันของแต่ละชนิดมีได้ตัวเดียว')}</div>
           : !partDrawings.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มี revision แบบของ')} {part.part_no}</div> : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={thSt}>{tr('ชนิด')}</th><th style={thSt}>Rev</th><th style={thSt}>{tr('วันที่')}</th><th style={thSt}>ECI</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('รายละเอียด')}</th><th style={thSt}>{tr('ไฟล์/ลิงก์')}</th><th style={thSt}>{tr('ปล่อยโดย')}</th><th style={thSt}></th></tr></thead>
               <tbody>
                 {partDrawings.map(dw => (
@@ -214,7 +214,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
         </div>
         {!ecis.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มี ECI ในโปรเจคนี้')}</div> : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={thSt}>ECI</th><th style={thSt}>{tr('พาร์ท')}</th><th style={thSt}>{tr('หัวข้อ')}</th><th style={thSt}>{tr('ที่มา')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('กระทบ (ผูกแล้ว/ทั้งหมด)')}</th><th style={thSt}>{tr('ต้องมีผล')}</th><th style={thSt}></th></tr></thead>
               <tbody>
                 {ecis.map(e => {

@@ -365,7 +365,7 @@ export default function PEDocs() {
             { key: 'cp',   label: `✅ Control Plan (${cp.length})` },
             { key: 'rev',  label: `Revisions (${revs.length})` },
           ] : []),
-          { key: 'master', label: `${tr("คลัง")} PFMEA (${masters.length})${pendingCount ? ` ·${pendingCount}` : ''}` },
+          { key: 'master', label: `${tr("คลัง")} PFMEA${pendingCount ? ` ·${pendingCount}` : ''}` },
         ]}
         tab={tab} onTab={setTab} />
 
@@ -531,7 +531,7 @@ export default function PEDocs() {
                 )}
               </div>
               <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
                   <thead style={{ background: 'var(--bg2)' }}>
                     <tr>{['OP', tr("ชนิด"), tr("ชื่อกระบวนการ"), tr("รูป"), tr("เครื่อง"), tr("ไลน์/พื้นที่"), 'Child part / Nut', 'CC/SC', tr("เชื่อม"), 'FMEA', 'CP', ''].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
                   </thead>
@@ -644,7 +644,7 @@ export default function PEDocs() {
                 </button>
               )}
               <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
+                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
                   <thead style={{ background: 'var(--bg2)' }}>
                     <tr>{['OP', 'No.', 'Characteristics (Product / Process)', 'CC/SC', tr("ผู้คุม"), 'Spec/Tolerance', tr("วิธีวัด"), 'Sample', tr("ความถี่"), 'Control method', 'Reaction plan', ''].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
                   </thead>
@@ -696,7 +696,7 @@ export default function PEDocs() {
                 </button>
               )}
               <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
                   <thead style={{ background: 'var(--bg2)' }}>
                     <tr>{[tr("เอกสาร"), 'Rev', tr("วันที่"), 'Suffix (Part no.)', 'ECN', tr("เนื้อหาการแก้ไข"), tr("ต้นเหตุ"), tr("ออก/ตรวจ/รับรอง"), ''].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
                   </thead>

@@ -6,7 +6,7 @@
    ลำดับบนจอ: `<FilterBar>` (ตัวกรองซ้าย · `spacer` · จำนวน/ปุ่มคำสั่งขวา) → `<RegStatRow>` → `<RegTable>`
 
    · `RegStat`  ชิปตัวเลขสรุป (ป้ายเล็ก + ตัวเลข) · `color` = ขอบ+ตัวเลข ใช้เฉพาะเมื่อมีความหมาย (หมด/ค้าง)
-   · `RegTable` กรอบตาราง หัวตารางติดจอ (`.table-sticky`) · `minWidth` กันคอลัมน์บีบจนอ่านไม่ออก
+   · `RegTable` กรอบตาราง หัวตารางติดจอ (`.table-sticky`) · `minWidth` กันคอลัมน์บีบจนอ่านไม่ออก · `oneLine` = ข้อความยาวแถวเดียว ตัด … (UI §6.71)
    · `RegSortTh` หัวคอลัมน์ที่กดเรียงได้ (AZ → ZA → ลำดับเดิม · ui-standard §5 · คู่กับ `utils/tableSort.js`)
    · `regTh` / `regTd` สไตล์ช่อง — ห้ามตั้งค่าใหม่ในหน้า (แก้ที่นี่ = เปลี่ยนทั้ง 4 แท็บ) */
 
@@ -45,10 +45,10 @@ export function RegStatRow({ children }) {
   return <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>{children}</div>;
 }
 
-export function RegTable({ minWidth = 1080, children }) {
+export function RegTable({ minWidth = 1080, oneLine = true, children }) {
   return (
     <div className="table-sticky card" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>{children}</table>
+      <table className={oneLine ? 'tbl-line' : undefined} style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>{children}</table>
     </div>
   );
 }

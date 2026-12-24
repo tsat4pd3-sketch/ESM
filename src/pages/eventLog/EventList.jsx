@@ -71,7 +71,7 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
         </div>
       ) : (
         <div className="table-sticky" style={{ overflowX: 'auto' }}>
-          <table className="rec-list">{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
+          <table className="rec-list tbl-line">{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
             <thead>
               <tr>
                 <RegSortTh k="date" sort={sort} onSort={setSort}>{tr('วันที่ / เวลา')}</RegSortTh>

@@ -31,6 +31,7 @@ import { invalidateCompanies } from '../utils/useCompanies';
 import InfoMore from '../components/InfoMore';
 import PageHeader from '../components/PageHeader';
 import useTabParam from '../utils/useTabParam';
+import OpenCloseFilter from '../components/OpenCloseFilter';
 import OrgUpperPanel from '../components/OrgUpperPanel';   // 🌐 จัดการชั้นบน กลุ่มบริษัท→โรงงาน (22/12)
 import OrgTreeView from '../components/OrgTreeView';   // 🌳 มุมมองผังต้นไม้ (22/10 · คำสั่ง user "อยากมีหน้าวาดผัง")
 import Page from '../components/Page';
@@ -126,6 +127,14 @@ export default function OrgSetup() {
      คลิกชั้นเหนือโรงงาน (กลุ่ม/SPG/บริษัท) = ไม่โชว์ช่อง ส่วน/แผนก/กลุ่ม ให้เห็นแค่ลูกของตัวเอง */
   const scope = useMemo(() => plantScope(selUpper, nodes), [selUpper, nodes]);
   const upperKids = useMemo(() => (scope.mode === 'upper' ? upperChildren(scope.node.id, nodes) : []), [scope, nodes]);
+  /* 🔀 แท็บจัดการหน่วยงาน: กรองแค่ เปิด/ปิด (UI §6.73) · หน่วยที่ปิดแต่ยังมีลูกเปิดอยู่ต้องยังเห็นในฝั่ง "เปิด" ไม่งั้นไล่ลงไปหาลูกไม่ได้ */
+  const [closedView, setClosedView] = useState(false);
+  const isOpenNode = useMemo(() => {
+    const keep = new Set(), byId = new Map(nodes.map(n => [n.id, n]));
+    nodes.filter(n => n.is_active !== false).forEach(n => { for (let x = n; x && !keep.has(x.id); x = byId.get(x.parent_id)) keep.add(x.id); });
+    return (n) => keep.has(n.id);
+  }, [nodes]);
+  const closedNodes = useMemo(() => nodes.filter(n => n.is_active === false && n.kind !== 'team'), [nodes]);
   const upperLabel = (id) => upperPath(id, nodes).map(n => n.name).join(' › ');
   const selPlantId = nodes.find(n => n.id === selUpper)?.kind === 'plant' ? selUpper : null;
   const allDepts = useMemo(() => nodes.filter(n => n.kind === 'department'), [nodes]);
@@ -494,7 +503,7 @@ export default function OrgSetup() {
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
             <div style={colStyle} className="card">
               <strong style={{ fontSize: 13, color: 'var(--text2)', display: 'block', marginBottom: 10 }}>
-                {tr("เลือกกลุ่ม")} ({allLines.length})
+                {tr("เลือกกลุ่ม")}
               </strong>
               <div style={{ maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' }}>
                 {teamGroups.map(g => (<div key={g.path}>
@@ -521,7 +530,7 @@ export default function OrgSetup() {
             </div>
             <div style={colStyle} className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('TEAM / ทีม (')}{currentTeams.length})</strong>
+                <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('TEAM / ทีม')}</strong>
                 {canAddTeamHere(selLine) && (
                   <button className="tbtn" onClick={() => selLine && openCreate('team', selLine)} disabled={!selLine} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
                 )}
@@ -537,6 +546,20 @@ export default function OrgSetup() {
           </div>
         </>
       ) : (
+        <>
+        <div style={{ marginBottom: 10 }}><OpenCloseFilter closed={closedView} onChange={setClosedView} /></div>
+        {closedView ? (
+          <div className="card" style={{ padding: 16 }}>
+            {!closedNodes.length ? <Empty text={tr('ไม่มีหน่วยงานที่ปิดใช้งาน')} /> : closedNodes.map(n => (
+              <div key={n.id} style={{ ...itemStyle(false), cursor: 'default' }}>
+                <NodeLabel node={n}>
+                  <span key="k" style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(ORG_LEVEL_META[n.kind]?.th || n.kind)}{nodes.find(x => x.id === n.parent_id)?.name ? ` · ${tr('ใต้')} ${nodes.find(x => x.id === n.parent_id).name}` : ''}</span>
+                </NodeLabel>
+                {canEditNode(n) && <RowActions node={n} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+              </div>
+            ))}
+          </div>
+        ) : (
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           {/* 🌐 ชั้นบน เลเวล 0–3 — เพิ่ม/แก้ได้เฉพาะ org:manage (กฎเดียวกับส่วนงาน) · คนอื่นใช้กรองดูได้ */}
           <OrgUpperPanel nodes={nodes} registry={registry} selected={selUpper} onSelect={setSelUpper} canManage={isAdmin}
@@ -547,7 +570,7 @@ export default function OrgSetup() {
           {scope.mode === 'upper' ? (
             <div className="card" style={{ flexBasis: '100%', width: '100%', padding: 16 }}>
               <strong style={{ fontSize: 13, color: 'var(--text2)' }}>
-                {scope.node.name} · {tr(ORG_LEVEL_META[scope.node.kind]?.th || scope.node.kind)} <LevelNo kind={scope.node.kind} /> — {tr('ลูกโดยตรง')} ({upperKids.length})
+                {scope.node.name} · {tr(ORG_LEVEL_META[scope.node.kind]?.th || scope.node.kind)} <LevelNo kind={scope.node.kind} /> — {tr('ลูกโดยตรง')}
               </strong>
               <div style={{ fontSize: 11, color: 'var(--muted)', margin: '4px 0 10px' }}>
                 {tr('ชั้นนี้ไม่มีส่วน/แผนก/กลุ่มของตัวเอง — คลิกลูกเพื่อไล่ลง · ส่วนงานจัดที่ชั้นโรงงาน')}
@@ -569,7 +592,7 @@ export default function OrgSetup() {
           {/* Sections */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('SECTION / ส่วน (')}{shownSections.length}) <LevelNo kind="section" /></strong>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('SECTION / ส่วน')} <LevelNo kind="section" /></strong>
               {isAdmin && <button className="tbtn" onClick={() => openCreate('section', selPlantId || soloPlantId)} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>}
             </div>
             <div style={{ maxHeight: 'calc(100vh - 280px)', overflowY: 'auto' }}>
@@ -579,7 +602,7 @@ export default function OrgSetup() {
                 {tr('ใต้')} {upperLabel(selUpper)} · {tr('ซ่อนส่วนงานของหน่วยอื่น')} {sections.length - shownSections.length} {tr('รายการ')}
               </div>
             )}
-            {shownSections.map(s => (
+            {shownSections.filter(isOpenNode).map(s => (
               <div key={s.id} style={itemStyle(selSection === s.id)} onClick={() => setSelSection(s.id)}>
                 <NodeLabel node={s} meta={<span style={{ fontSize: 11, color: 'var(--muted)' }}> ({deptsOf(s.id).length} {tr("แผนก")})</span>}>
                   {s.cost_center && <CostBadge key="cc" code={s.cost_center} />}
@@ -603,12 +626,12 @@ export default function OrgSetup() {
           {/* Departments */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('DEPARTMENT / แผนก (')}{currentDepts.length}) <LevelNo kind="department" /></strong>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('DEPARTMENT / แผนก')} <LevelNo kind="department" /></strong>
               {(selSection === ORPHAN ? isAdmin : canAddDeptHere(selSection)) && (
                 <button className="tbtn" onClick={() => selSection && openCreate('department', selSection === ORPHAN ? null : selSection)} disabled={!selSection} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
               )}
             </div>
-            {!selSection ? <Empty text={tr("เลือก Section ก่อน")} /> : currentDepts.map(d => (
+            {!selSection ? <Empty text={tr("เลือก Section ก่อน")} /> : currentDepts.filter(isOpenNode).map(d => (
               <div key={d.id} style={itemStyle(selDept === d.id)} onClick={() => setSelDept(d.id)}>
                 <NodeLabel node={d} meta={<span style={{ fontSize: 11, color: 'var(--muted)' }}> ({linesOf(d.id).length} {tr("กลุ่ม")})</span>}>
                   {d.cost_center && <CostBadge key="cc" code={d.cost_center} />}
@@ -624,12 +647,12 @@ export default function OrgSetup() {
           {/* Lines */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('GROUP / กลุ่ม (')}{currentLines.length}) <LevelNo kind="line" /></strong>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('GROUP / กลุ่ม')} <LevelNo kind="line" /></strong>
               {canAddLineHere(selDept) && (
                 <button className="tbtn" onClick={() => selDept && openCreate('line', selDept)} disabled={!selDept} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
               )}
             </div>
-            {!selDept ? <Empty text={tr("เลือกแผนกก่อน")} /> : currentLines.map(l => (
+            {!selDept ? <Empty text={tr("เลือกแผนกก่อน")} /> : currentLines.filter(isOpenNode).map(l => (
               <div key={l.id} style={itemStyle(selLine === l.id)} onClick={() => setSelLine(l.id)}>
                 {/* จำนวนทีมใต้กลุ่ม — เห็นตั้งแต่ก่อนกด จะได้รู้ว่าทำไมลบไม่ได้ */}
                 <NodeLabel node={l} meta={teamsOf(l.id).length > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}> ({teamsOf(l.id).length} {tr("ทีม")})</span>}>
@@ -690,6 +713,8 @@ export default function OrgSetup() {
             <CostCenterRatePanel nodes={nodes} lines={lines} scope={scope} />
           </div>
         </div>
+        )}
+        </>
       )}
 
       {modal && (
@@ -859,8 +884,8 @@ function NodeLabel({ node, meta, children }) {
   const badges = [children].flat().filter(Boolean);
   return (
     <div style={{ minWidth: 0, flex: 1, color: node.is_active ? 'var(--text)' : 'var(--muted)' }}>
-      <div style={{ fontSize: 13, textDecoration: node.is_active ? 'none' : 'line-through', overflowWrap: 'anywhere' }}>
-        {node.name}{meta}
+      <div style={{ fontSize: 13, textDecoration: node.is_active ? 'none' : 'line-through', display: 'flex', gap: 4 }}>
+        <span data-tip={node.name} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span><span style={{ flexShrink: 0 }}>{meta}</span>
       </div>
       {badges.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>{badges}</div>}
     </div>

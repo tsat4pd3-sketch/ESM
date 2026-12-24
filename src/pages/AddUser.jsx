@@ -20,7 +20,7 @@ import { attachCc, ccCoverage, unknownRespCcs, buildCcIndex } from '../utils/ccS
 
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
-import FilterBar from '../components/FilterBar';
+import StdFilterBar from '../components/StdFilterBar';
 import { identityDiff, identityFallbacks, syncPatch, dualMeaningInfo } from '../utils/identitySync';
 /* 🪪 "บัญชีไหนยังไม่รู้ว่าเป็นใคร" + ตัวเสนอคนในทะเบียน — กฎอยู่ใน utils/identityMatch.js (pure · มีเทส)
    🔴 ระบบ**ไม่เดา**ประเภทบัญชีให้ · ไฟล์นั้นแค่จัดคิว + เสนอตัวเลือก คนกดตัดสิน */
@@ -29,14 +29,15 @@ import { buildUserIssues, SEV_FIX } from '../utils/userIssues';   // 🩺 ต้
 import SearchInput from '../components/SearchInput';
 import { ALL } from '../utils/filterLabels';
 import NoticeBar from '../components/NoticeBar';
-import SectionScopeSelect from '../components/SectionScopeSelect';
+import useTabParam from '../utils/useTabParam';
+import { roleLabel } from '../utils/roleMeta';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import { IS_GROUP } from '../appPlatform';
 import { plantsOf, isMultiPlant, plantName, orgChainOf, matchPlant, NO_PLANT, ccRowsForPlant } from '../utils/userPlant';   // 🏭 หลายโรงงาน (23/12)
 import { fetchAllPages } from '../utils/fetchByIds';   // 🏭 เลือกไซต์ตอนสร้างบัญชี (เฉพาะระบบกรุ๊ปบน INET · ขั้น E6)
-import { isMtnTeamRole, RoleOptGroups, emptyForm, DEPT_ADMIN_ELIGIBLE, posOpts, nzThai } from './addUser/shared';
+import { isMtnTeamRole, emptyForm, DEPT_ADMIN_ELIGIBLE, posOpts, nzThai } from './addUser/shared';
 import { renderIssueSummary } from './addUser/IssueSummary';
 import { renderIdentityQueue } from './addUser/IdentityQueue';
 import { renderScopeReview } from './addUser/ScopeReviewQueue';
@@ -60,8 +61,8 @@ export default function AddUser() {
   const [form,          setForm]          = useState(emptyForm);
   // ค้นหา/กรอง/เรียง — default เรียง "สร้างล่าสุดก่อน" (user ใหม่ขึ้นบนสุด หาเจอทันที)
   const [q,             setQ]             = useState('');
-  const [filterRole,    setFilterRole]    = useState('');
-  const [filterSection, setFilterSection] = useState('');
+  const [tab, setTab] = useTabParam(['users', 'review'], 'users');
+  const review = tab === 'review';
   const [filterPlant,   setFilterPlant]   = useState('');   // 🏭 ระบบกรุ๊ป: '' = ทุกโรงงาน · NO_PLANT = ไม่รู้โรงงาน
   const [usersErr,      setUsersErr]      = useState(null);
   const [sort,          setSort]          = useState({ key: 'created_at', dir: 'desc' });
@@ -824,15 +825,11 @@ export default function AddUser() {
   const view = (() => {
     const kw = norm(q);
     let rows = plantUsers.filter(u => {
-      if (tableIssue === 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.sev === SEV_FIX)) return false;
-      if (tableIssue && tableIssue !== 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.key === tableIssue)) return false;
-      if (filterRole && u.role !== filterRole) return false;
-      if (filterSection) {
-        const secs = u.sections?.length ? u.sections : (u.section ? [u.section] : []);
-        if (!secs.includes(filterSection)) return false;
-      }
+      if (review && tableIssue === 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.sev === SEV_FIX)) return false;
+      if (review && tableIssue && tableIssue !== 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.key === tableIssue)) return false;
       if (!kw) return true;
-      return [u.full_name, u.email, u.position, u.section, ...(u.sections || [])].some(v => norm(v).includes(kw));
+      return [u.full_name, u.email, u.position, positionLabel(u.position), u.role && roleLabel(u.role), u.section, ...(u.sections || []),
+        lines.find(l => l.id === u.line_id)?.name, u.team && `Team ${u.team}`].some(v => norm(v).includes(kw));
     });
     const val = (u) => {
       switch (sort.key) {
@@ -871,7 +868,9 @@ export default function AddUser() {
 
   return (
     <Page>
-      <PageHeader title={tr('จัดการผู้ใช้งาน')} icon="🔑" sub={tr('กำหนดสิทธิ์และสังกัด Section / Group / Team ของแต่ละ user')}
+      {/* 🔀 24/12 (UI §6.73): แท็บ "ผู้ใช้" = จัดการข้อมูลอย่างเดียว · งานค้าง/สถานะบัญชี/เข้าใช้ล่าสุด อยู่แท็บ "ตรวจสอบบัญชี" */}
+      <PageHeader title={tr('จัดการผู้ใช้งาน')} icon="🔑"
+        tabs={[{ key: 'users', label: tr('ผู้ใช้') }, { key: 'review', label: tr('ตรวจสอบบัญชี') }]} tab={tab} onTab={setTab} sub={tr('กำหนดสิทธิ์และสังกัด Section / Group / Team ของแต่ละ user')}
         actions={<>
           {IS_GROUP && <ImportButton k="user_accounts" tone="quiet" onClick={() => setShowImport(true)} />}
           <button type="button" className="pg-btn"
@@ -886,8 +885,8 @@ export default function AddUser() {
         </NoticeBar>
       )}
 
-      {/* Toolbar: ขอบเขต → ชุดสิทธิ์ → ค้นหา → ตัวนับ (UI-STANDARD 2026-09-24 · FilterBar คุมขนาดช่องเอง) */}
-      <FilterBar style={{ marginBottom: 12 }}>
+      {/* ค้นหาช่องเดียวเทียบทุกคอลัมน์ (ui-standard §5 · UI §6.73) · โรงงาน = ขอบเขตของระบบกรุ๊ป ไม่ใช่ตัวกรองสถานะ */}
+      <StdFilterBar>
         {multiPlant && (
           /* 🏭 ระบบกรุ๊ป · เห็นหลายโรงงาน — เลือกโรงงานก่อน แล้วส่วนงาน (ชื่อซ้ำข้ามโรงงานได้ เช่น QA) จะไม่ปนกัน */
           <select value={filterPlant} onChange={e => setFilterPlant(e.target.value)} aria-label={tr('โรงงาน')}>
@@ -896,25 +895,14 @@ export default function AddUser() {
             <option value={NO_PLANT}>{tr('ไม่รู้โรงงาน')}</option>
           </select>
         )}
-        <SectionScopeSelect lines={lines} value={filterSection} onChange={s => setFilterSection(s)} />
-        <select value={filterRole} onChange={e => setFilterRole(e.target.value)}>
-          <option value="">{tr(ALL.role)}</option>
-          <RoleOptGroups />
-        </select>
-        <SearchInput value={q} onChange={setQ} fields={tr("ชื่อ / อีเมล / ตำแหน่ง")} />
-        {(q || filterRole || filterSection || filterPlant || onlyFixUsers) && (
-          <button onClick={() => { setQ(''); setFilterRole(''); setFilterSection(''); setFilterPlant(''); setOnlyFixUsers(false); }}
+        <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
+        {(q || filterPlant || onlyFixUsers) && (
+          <button onClick={() => { setQ(''); setFilterPlant(''); setOnlyFixUsers(false); }}
             style={{ padding: '8px 12px', borderRadius: 'var(--r-md)', fontSize: 12, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}>
             {tr('ล้างตัวกรอง')}
           </button>
         )}
-        <span className="spacer" />
-        <span className="filter-count">
-          {view.length === users.length ? `${tr("ทั้งหมด")} ${users.length} ${tr("คน")}` : `${tr("แสดง")} ${view.length} ${tr("จาก")} ${users.length} ${tr("คน")}`}
-          {multiPlant && filterPlant && filterSection && <span style={{ marginLeft: 6, opacity: 0.7 }}>· {tr('ส่วนงานเฉพาะโรงงานที่เลือก')}</span>}
-          <span style={{ marginLeft: 6, opacity: 0.7 }}>{tr('· ไม่มีการจำกัดจำนวน user')}</span>
-        </span>
-      </FilterBar>
+      </StdFilterBar>
 
       {/* 🔴 อ่านอีเมล login ไม่ได้ = ช่องอีเมลว่างทุกแถว · ต้องบอกว่า "อ่านไม่ได้" ไม่ใช่ "ไม่มี" (08/10) */}
       {usersErr && (
@@ -932,7 +920,7 @@ export default function AddUser() {
 
       {/* 🕵️ บัญชีที่ไม่มีใครใช้ — ตอบคำถาม "ใบไหนลบ/ปิดได้" โดยไม่ต้องไปเปิด SQL Editor (29/10)
           🔴 ไม่เตือน ≠ ไม่มีปัญหา: อ่านไม่ได้ก็ต้องเขียน (activitySummaryText คุมข้อความให้แล้ว) */}
-      {actText && (
+      {review && actText && (
         <div style={{ fontSize: 12, padding: '7px 10px', marginBottom: 10, borderRadius: 'var(--r-md)',
           border: '1px solid var(--border)', background: 'var(--card-surf)', boxShadow: 'var(--shadow-sm)' }}>
           <Icon glyph="🕵️" size="1em" /> <b>{tr('บัญชีที่ยังไม่มีการเข้าใช้')}</b> — {actText}
@@ -950,23 +938,23 @@ export default function AddUser() {
           ตอนนี้: บรรทัดสรุปตัวเลข → 🔴 ต้องแก้ (กางไว้) → ℹ️ ข้อมูลประกอบ (พับไว้ แต่ตัวนับอยู่บนจอเสมอ)
           · 1 บรรทัด/เรื่อง = "ผิดอะไร → ทางแก้ทางเดียว" (ข้อความอยู่ utils/userIssues.js ที่เดียว)
           · "ดูรายชื่อ" = กางกองรายละเอียดเดิมด้านล่าง (ปุ่มแก้รายบัญชีอยู่ที่นั่น) */}
-      {!fetchingUsers && renderIssueSummary({ setTableIssue, tableIssue, setOnlyFixUsers, onlyFixUsers, setShowInfoIssues, showInfoIssues, openWl, setOpenWl, issueIdx })}
+      {review && !fetchingUsers && renderIssueSummary({ setTableIssue, tableIssue, setOnlyFixUsers, onlyFixUsers, setShowInfoIssues, showInfoIssues, openWl, setOpenWl, issueIdx })}
 
       {/* ── worklist: บัญชีที่ตัวตนไม่ตรงกับฐานพนักงาน / ยังไม่ระบุประเภท ──────────
           ⚠️ ห้ามซ่อนเงียบ — ข้อมูลไม่ตรงทำให้ "มองไม่เห็นกะตัวเอง" (Checkin กรองด้วย team ของบัญชี)
              เคสจริง: หัวหน้า 2 คนทีมสลับกัน เพราะ admin เดาตอนสร้างบัญชี */}
-      {renderIdentityQueue({ emps, syncFromEmployee, users: plantUsers, empById, openWl, idText, triBusy, linkEmployee, openEdit, markShared })}
+      {review && renderIdentityQueue({ emps, syncFromEmployee, users: plantUsers, empById, openWl, idText, triBusy, linkEmployee, openEdit, markShared })}
 
       {/* 📋 คิวทบทวนสิทธิ์ — ISO 27001 A.5.18 บังคับให้ทบทวนสิทธิ์เป็นรอบ
           `legacy_open` = บัญชีที่เห็นทั้งโรงงานเพราะ "ไม่เคยตั้งขอบเขต" ไม่ใช่เพราะมีคนตัดสินใจให้
           ⇒ แสดงเป็นตัวเลขให้ไล่เคลียร์จนหมดแล้วหายไปเอง (pattern เดียวกับ "ข้อมูลไม่ตรงผังองค์กร")
           🔴 ห้ามแก้ให้อัตโนมัติ — คนต้องเป็นคนตัดสินว่าใครควรเห็นแค่ไหน */}
-      {renderScopeReview({ users: plantUsers, openWl })}
+      {review && renderScopeReview({ users: plantUsers, openWl })}
 
       {/* User Table */}
       <div id="user-table-anchor" style={{ scrollMarginTop: 12 }} />
-      {tableIssue && renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue })}
-      {renderUserTable({ Th, fetchingUsers, users, tableIssue, q, filterRole, filterSection, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf: (u => orgChainOf(u, orgAllNodes)), showUpper: multiPlant })}
+      {review && tableIssue && renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue })}
+      {renderUserTable({ Th, fetchingUsers, users, tableIssue: review ? tableIssue : null, q, review, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf: (u => orgChainOf(u, orgAllNodes)), showUpper: multiPlant })}
 
       {/* 📚 ตารางอ้างอิงชุดสิทธิ์ — หมวดที่เข้าได้ดึงจากตารางสิทธิ์จริง (role_permissions) ไม่ hardcode
           🔴 **พับเป็นค่าเริ่มต้น** (21/10 · user "มันรก ถ้าคนอยากดูค่อยกด show") — เป็นเอกสารอ้างอิง

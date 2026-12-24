@@ -58,10 +58,20 @@ export default function TabBar({ tabs, value, onChange, size, audit = false, cla
 
   // มือถือ: แท็บที่เลือกอาจอยู่นอกจอ — เลื่อน "เฉพาะกล่องแท็บ" (ห้าม scrollIntoView = เลื่อนทั้งหน้า)
   useEffect(() => {
-    const sc = scrollRef.current; const el = btnRefs.current[String(value)];
-    if (!sc || !el || sc.scrollWidth <= sc.clientWidth + 1) return;
-    const want = Math.max(0, Math.min(el.offsetLeft - (sc.clientWidth - el.offsetWidth) / 2, sc.scrollWidth - sc.clientWidth));
-    if (Math.abs(sc.scrollLeft - want) > 2) sc.scrollTo({ left: want, behavior: animOn && !prefersReduced() ? 'smooth' : 'auto' });
+    const sc = scrollRef.current;
+    const reveal = (smooth) => {
+      const el = btnRefs.current[String(value)];
+      if (!sc || !el || sc.scrollWidth <= sc.clientWidth + 1) return;
+      const want = Math.max(0, Math.min(el.offsetLeft - (sc.clientWidth - el.offsetWidth) / 2, sc.scrollWidth - sc.clientWidth));
+      if (Math.abs(sc.scrollLeft - want) > 2) sc.scrollTo({ left: want, behavior: smooth && animOn && !prefersReduced() ? 'smooth' : 'auto' });
+    };
+    reveal(true);
+    // กล่อง/ป้ายเปลี่ยนกว้างทีหลัง (ปุ่ม Tool Bar ขึ้นช้า · ฟอนต์เพิ่งมา) ⇒ แท็บที่เลือกอยู่ถูกบังครึ่ง ต้องจัดใหม่
+    if (!sc || typeof ResizeObserver === 'undefined') return undefined;
+    let first = true;   // observe() ยิงครั้งแรกทันที — ข้าม (เพิ่งจัดไปแล้ว)
+    const ro = new ResizeObserver(() => { if (first) { first = false; return; } reveal(false); });
+    ro.observe(sc); if (rowRef.current) ro.observe(rowRef.current);
+    return () => ro.disconnect();
   }, [value, sig, animOn]);
 
   const hscroll = isMobile || scroller;   // กล่องเลื่อนแนวนอน: มือถือเสมอ · จอคอมเฉพาะ `scroller`
@@ -97,9 +107,9 @@ export default function TabBar({ tabs, value, onChange, size, audit = false, cla
           return (
             <button key={t.key} type="button" ref={(el) => { btnRefs.current[String(t.key)] = el; }} title={t.title}
               onClick={() => onChange && onChange(t.key)} style={{
-                position: 'relative', zIndex: 0, fontSize: fs, fontWeight: on ? 700 : 500, padding: pad, borderRadius: 'var(--r-md)', cursor: 'pointer',
+                position: 'relative', zIndex: 0, fontSize: t.sub ? 12.5 : fs, fontWeight: on || t.open ? 700 : 500, padding: t.sub ? '8px 10px' : pad, borderRadius: 'var(--r-md)', cursor: 'pointer',
                 whiteSpace: 'nowrap', flexShrink: 0, background: 'transparent', border: 'none',
-                color: on ? 'var(--text)' : 'var(--muted)', boxShadow: selfPaint ? 'inset 0 -2px 0 var(--accent)' : 'none',
+                color: on || t.open ? 'var(--text)' : 'var(--muted)', boxShadow: selfPaint ? 'inset 0 -2px 0 var(--accent)' : 'none',
                 transition: moving ? 'color .18s ease' : 'none',
               }}>
               {stripIcon(tr(t.label))}
@@ -114,8 +124,9 @@ export default function TabBar({ tabs, value, onChange, size, audit = false, cla
   /* 🖥️ scroller (จอคอม): แถวเดียวไม่ตัดบรรทัด · ล้นเมื่อไหร่ค่อยมีปุ่ม ◀ ▶ (ปุ่มที่สุดทางแล้ว = จาง กดไม่ได้)
      เส้นใต้ย้ายมาอยู่ที่กรอบนอก ⇒ ยาวเต็มแถวรวมปุ่ม · ป้ายแท็บไม่ถูกบีบ (ห้ามพับเข้า dropdown — กฎเดิม) */
   if (deskScroll) {
-    // `arrows="always"` (27/11 มาตรฐานกิจกรรม): ปุ่ม ◀ ▶ มีเสมอ — ไม่ล้น = จางกดไม่ได้ (ตำแหน่งไม่กระโดด)
-    const over = arrows === 'always' || edges.left || edges.right;
+    // `arrows="always"` (ui-standard §4 · 24/12): ◀ ▶ คู่กันท้ายแถบเสมอ — สุดทาง/ไม่ล้น = จางกดไม่ได้ (ตำแหน่งไม่กระโดด)
+    const always = arrows === 'always';
+    const over = always || edges.left || edges.right;
     const step = (dir) => { const sc = scrollRef.current; if (sc) sc.scrollBy({ left: dir * Math.max(120, sc.clientWidth * 0.7), behavior: prefersReduced() ? 'auto' : 'smooth' }); };
     const arrow = (dir, on) => (
       <button type="button" data-tab-scroll={dir < 0 ? 'left' : 'right'} onClick={() => step(dir)} disabled={!on}
@@ -126,8 +137,9 @@ export default function TabBar({ tabs, value, onChange, size, audit = false, cla
     );
     return (
       <div className={className} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, borderBottom: '1px solid var(--border)', ...style }}>
-        {over && arrow(-1, edges.left)}
+        {over && !always && arrow(-1, edges.left)}
         {bar}
+        {always && arrow(-1, edges.left)}
         {over && arrow(1, edges.right)}
         {after}
       </div>

@@ -30,7 +30,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
-import Switch from './Switch';
+import OpenCloseFilter from './OpenCloseFilter';
 const inp = { padding: '5px 8px', borderRadius: 6, fontSize: 12, border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', width: '100%' };
 const btn = (bg, color = '#fff') => ({ padding: '5px 10px', borderRadius: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', background: bg, color, border: '1px solid var(--border)', whiteSpace: 'nowrap' });
 
@@ -64,7 +64,7 @@ export default function SimpleMasterPanel({
   const [rows, setRows] = useState([]);
   const [missing, setMissing] = useState(false);
   const [q, setQ] = useState('');
-  const [showOff, setShowOff] = useState(false);
+  const [closed, setClosed] = useState(false);   // 🔀 หน้าจัดการข้อมูลกรองแค่ เปิด/ปิด (UI §6.73)
   const [draft, setDraft] = useState({});     // key → { field: inputValue }
   const [adding, setAdding] = useState(null); // { [keyCol], ...fields } | null
   const [busy, setBusy] = useState(false);
@@ -137,14 +137,13 @@ export default function SimpleMasterPanel({
 
   const shown = useMemo(() => {
     const nq = q.trim().toLowerCase();
-    return rows.filter(r => showOff || r.is_active !== false)
+    return rows.filter(r => (r.is_active === false) === closed)
       .filter(r => !nq || [r[keyCol], ...fields.map(f => toInput(f, r[f.key]))].some(v => String(v || '').toLowerCase().includes(nq)));
-  }, [rows, q, showOff, fields, keyCol]);
-  const offCount = rows.filter(r => r.is_active === false).length;
+  }, [rows, q, closed, fields, keyCol]);
 
   return (
     <div>
-      {title && <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 4 }}>{title} <span style={{ color: 'var(--muted)', fontWeight: 600 }}>({rows.length})</span></div>}
+      {title && <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 4 }}>{title}</div>}
       {help && <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>{help}</div>}
       {missing ? (
         <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('⚠ ยังไม่ได้ apply migration ของตาราง')} {table} {tr('(แจ้ง admin) — ระหว่างนี้ช่องเลือกยังพิมพ์เองได้พร้อมป้ายเตือน')}</div>
@@ -152,7 +151,7 @@ export default function SimpleMasterPanel({
         <>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
             <input placeholder={tr('ค้นหา…')} value={q} onChange={e => setQ(e.target.value)} style={{ ...inp, width: 220 }} />
-            {offCount > 0 && <Switch checked={showOff} onChange={setShowOff}>{tr('แสดงที่ปิดใช้ (')}{offCount})</Switch>}
+            <OpenCloseFilter closed={closed} onChange={setClosed} />
             <div style={{ flex: 1 }} />
             {canManage && !adding && <button onClick={() => setAdding({})} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('+ เพิ่ม')}</button>}
           </div>
@@ -169,7 +168,7 @@ export default function SimpleMasterPanel({
           )}
 
           <div style={{ maxHeight, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ background: 'var(--bg3)' }}>
                 <th style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)' }}>{tr(keyCol)}</th>
                 {fields.map(f => <th key={f.key} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)', width: f.width }}>{tr(f.label)}</th>)}
@@ -180,8 +179,8 @@ export default function SimpleMasterPanel({
                 {shown.map(r => {
                   const k = r[keyCol]; const d = draft[k];
                   return (
-                    <tr key={k} style={{ borderTop: '1px solid var(--border)', opacity: r.is_active === false ? 0.55 : 1 }}>
-                      <td style={{ padding: '5px 8px', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>{k}{r.is_active === false && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--muted)' }}>⏸</span>}</td>
+                    <tr key={k} style={{ borderTop: '1px solid var(--border)' }}>
+                      <td style={{ padding: '5px 8px', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>{k}</td>
                       {fields.map(f => (
                         <td key={f.key} style={{ padding: '4px 6px' }}>
                           {canManage

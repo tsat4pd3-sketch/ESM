@@ -610,7 +610,7 @@ export default function Energy() {
             {/* ① ทั้งโรงงาน — บิล vs ผลรวมที่วัดได้ vs ส่วนที่ยังไม่ได้แยกมิเตอร์ */}
             <h3 style={secTitle}>{tr('ทั้งโรงงาน')}</h3>
             <div style={{ ...card, padding: 0, overflowX: 'auto', marginBottom: 8 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
                 {head()}
                 <tbody>{row({ isPlant: true, label: tr('ยอดจากบิลค่าไฟ (PEA)') })}</tbody>
               </table>
@@ -630,7 +630,7 @@ export default function Energy() {
                   {tr("ยังไม่ได้ระบุว่าจุดไหนมีมิเตอร์ — กดปุ่ม")} <b>{tr('+ มีมิเตอร์')}</b> {tr("ที่แถวของจุดนั้นในตารางด้านล่าง")}
                 </div>
               ) : (
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
+                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
                   {head(true)}
                   <tbody>{meteredRows.map(p => row({ p, label: ptLabel(p) }))}</tbody>
                 </table>
@@ -648,7 +648,7 @@ export default function Energy() {
             </h3>
             {showUnmetered && (
               <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
+                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
                   {head(true)}
                   <tbody>{otherRows.map(p => row({ p, label: ptLabel(p) }))}</tbody>
                 </table>
@@ -803,7 +803,7 @@ export default function Energy() {
             {/* ⑤ ตารางรายจุด 6 เดือน — จับจุดที่ค่อยๆ ไต่ขึ้นทีละนิด */}
             <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
               <div style={{ ...secTitle, padding: '12px 14px 0' }}>{tr('รายจุด · 6 เดือนล่าสุด (kWh)')}</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
                 <thead><tr>
                   <th style={th}>{tr('จุด')}</th>
                   {months6.map(mk => <th key={mk} style={{ ...th, textAlign: 'right' }}>{monthLabel(mk).replace(/ 25/, ' ')}</th>)}
@@ -913,7 +913,7 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
       )}
 
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><th style={th}>{tr('มีผลตั้งแต่')}</th><th style={th}>kgCO2e/kWh</th><th style={thLast}>{tr('ที่มา')}</th></tr></thead>
           <tbody>
             {factors.length === 0 && <tr><td style={{ ...tdLast, color: 'var(--muted)' }} colSpan={3}>{tr('ยังไม่มีค่าที่ตั้งไว้')}</td></tr>}

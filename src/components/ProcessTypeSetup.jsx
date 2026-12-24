@@ -11,6 +11,7 @@ import { tr } from '../utils/i18n';
 import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import OpenCloseFilter from './OpenCloseFilter';
 import BusyButton from './BusyButton';
 import Field, { useFieldCheck } from './Field';
 
@@ -31,6 +32,7 @@ const cancelBtnStyle = { background: 'var(--bg2)', color: 'var(--text)', border:
 export default function ProcessTypeSetup({ role }) {
   const canEdit = can('daily_report', 'setup', role);
   const [items, setItems] = useState([]);
+  const [closed, setClosed] = useState(false);   // 🔀 กรองแค่ เปิด/ปิด (UI §6.73)
   const [editing, setEditing] = useState(null); // 'new' | key
   const [busyKey, setBusyKey] = useState(null);  // กำลังนับการใช้งานของแถวนี้อยู่
   const [form, setForm] = useState(null);
@@ -84,20 +86,19 @@ export default function ProcessTypeSetup({ role }) {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <div style={{ fontSize: 13, color: 'var(--muted)' }}>{items.length} {tr('กระบวนการ')}</div>
+        <OpenCloseFilter closed={closed} onChange={setClosed} />
         {canEdit && <button onClick={() => openEdit()} style={saveBtnStyle}>{tr('+ เพิ่มกระบวนการ')}</button>}
       </div>
       <InfoMore label={tr('กระบวนการที่ตั้งไว้ที่นี่ใช้ที่ไหนบ้าง')} id="pts-usage" size={12} style={{ marginBottom: 16 }}>
         {tr("กระบวนการที่ตั้งไว้ที่นี่ถูกใช้ร่วมกันทั้งระบบ: tag เครื่องจักร (ตั้งค่าผังไลน์) · สินค้า (Product Master) · ประเภท Downtime/งานเสีย/นโยบายพัก — ไลน์เห็นประเภทตามกระบวนการของเครื่อง/สินค้าที่มีจริงในไลน์")}
       </InfoMore>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {items.map(it => (
-          <div key={it.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', opacity: it.is_active !== false ? 1 : 0.45 }}>
+        {items.filter(it => (it.is_active === false) === closed).map(it => (
+          <div key={it.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
             <span style={{ fontSize: 20 }}>{it.icon || <><Icon glyph="🏭" size="1em" /></>}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 700, color: it.color || 'var(--text)' }}>{tr(it.label)}</span>
               <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 8, fontFamily: 'monospace' }}>{it.key}</span>
-              {it.is_active === false && <span style={{ fontSize: 11, color: 'var(--red)', marginLeft: 8 }}>{tr('ปิดใช้งาน')}</span>}
             </div>
             {canEdit && <>
               <button onClick={() => openEdit(it)} className="tbtn" style={{ ...cancelBtnStyle, padding: '5px 12px' }}><Icon glyph="✏️" size="1em" /></button>

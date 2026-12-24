@@ -182,7 +182,7 @@ export default function LineRequestHistory() {
 
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
         <div className="table-sticky" style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'var(--bg2)' }}>
                 {[tr("ขอเมื่อ"), tr("ไลน์"), tr("พาร์ท"), tr("ที่มา / ผู้ขอ"), tr("ขอ"), tr("สโตร์หยิบ"), tr("ไลน์รับ"), tr("รับ − ขอ"), tr("รับ − ส่ง"), tr("ผล"), tr("ขอ → รับ")].map(h => (

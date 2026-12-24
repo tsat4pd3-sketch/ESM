@@ -9682,7 +9682,8 @@ test('🛡️ ความครบของสินค้า: BOM ต้อง
   assert.ok(/bomElsewhere:\s*bomAwayOf\(/.test(page),
     '\n\n❌ /products ไม่ได้ส่ง `bomElsewhere` เข้า productReadiness แล้ว\n');
   // แถบเตือน "ขั้นตอน (OP) ที่ยังไม่ผูก component" ต้องใช้กติกาเดียวกัน ไม่งั้นเตือนผิดแบบเดิม
-  assert.ok(/opNoBom[\s\S]{0,160}bomAwayOf\(/.test(page),
+  // (24/12 แถบนี้ย้ายไปแท็บ "ภาพรวมสินค้า" — หน้าแม่ส่งกติกาผ่าน `hasComponent`)
+  assert.ok(/hasComponent=\{\(i\) => bomCounts\[i\.id\] > 0 \|\| bomAwayOf\(i\) > 0\}/.test(page),
     '\n\n❌ แถบ OP ที่ยังไม่ผูก component ไม่ได้นับลูกที่ใบอื่นกรอกไว้ — จะเตือนผิดแบบเดิม\n');
 });
 
@@ -13017,7 +13018,7 @@ test('🚩 fail-needs-reason-all-checks — ทุกใบตรวจ: ตอ�
     ['src/pages/PokaYokeCheck.jsx', [
       [/import \{ ngReasonCheck \}/, 'ต้องใช้กฎกลาง ngReasonCheck()'],
       [/ngReasonCheck\(\{ attr: willResult === 'fail' \? 'ng' : 'ok'/, 'ด่านตอนเขียนจริงใน saveCheck (ไม่ใช่แค่ซ่อนปุ่ม)'],
-      [/onClick=\{\(\) => askFail\(d\)\}/, 'ปุ่ม "ไม่ผ่าน" ต้องเปิดช่องเหตุผล ไม่ใช่เขียนฐานทันที'],
+      [/onClick=\{\(\) => askFail\((d|openDev)\)\}/, 'ปุ่ม "ไม่ผ่าน" ต้องเปิดช่องเหตุผล ไม่ใช่เขียนฐานทันที'],
     ]],
     ['src/pages/LayerProcessAudit.jsx', [
       [/import \{ ngReasonCheck \}/, 'ต้องใช้กฎกลาง ngReasonCheck()'],

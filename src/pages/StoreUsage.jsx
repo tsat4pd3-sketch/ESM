@@ -291,7 +291,7 @@ function DocOverview({ kind, month, onPick }) {
         : !rows.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{kind === 'booking' ? tr('ยังไม่มีใบจองของเดือนนี้ — เลือก Cost Center ด้านบนเพื่อสร้างใบจอง') : tr('ยังไม่มีใบขอเบิก — เลือก Cost Center ด้านบนเพื่อขอเบิก')}</div>
         : (
           <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>Cost Center</th><th style={th}>{kind === 'booking' ? tr('ผู้จอง') : tr('ผู้ขอ')}</th>
                 {kind === 'request' && <th style={th}>{tr('เหตุผล')}</th>}
@@ -530,7 +530,7 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
               </div>
             )}
             <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={th}>{tr('รายการ')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>MAX</th><th style={{ ...th, textAlign: 'right' }}>MIN</th>
@@ -609,7 +609,7 @@ function RequestTab({ cc, canWrite, block, onShop }) {
         : !list.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบขอเบิกของ CC นี้')}</div>
         : (
           <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={th}>{tr('วันที่')}</th><th style={th}>{tr('ผู้ขอ')}</th><th style={th}>{tr('รายการ')}</th><th style={th}>{tr('เหตุผล')}</th><th style={th}>{tr('สถานะ')}</th></tr></thead>
               <tbody>{list.map(r => (
                 <tr key={r.id}>
@@ -684,7 +684,7 @@ function StoreTab({ month }) {
         {docs === null ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
           : !docs.filter(d => d.status !== 'draft').length ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบจองที่ส่งของเดือนนี้')}</div>
           : (
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={th}>CC</th><th style={th}>{tr('ผู้จอง')}</th><th style={th}>{tr('สถานะ')}</th><th style={th}>SAP Reserv.No.</th><th style={th}></th></tr></thead>
               <tbody>{docs.filter(d => d.status !== 'draft').map(b => (
                 <tr key={b.id}>
@@ -706,7 +706,7 @@ function StoreTab({ month }) {
       {reqs.length > 0 && (
         <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
           <div style={{ padding: '8px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{tr('ใบขอเบิกที่หัวหน้าอนุมัติแล้ว — รอจ่าย')}</div>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>{reqs.map(r => (
               <tr key={r.id}>
                 <td style={td}>{r.cost_center}</td><td style={td}>{r.created_by_name || '—'}</td>

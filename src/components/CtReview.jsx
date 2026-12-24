@@ -210,7 +210,7 @@ export default function CtReview({ lines = [] }) {
             {tr("รออนุมัติ")} {queue.length} {tr('รายการ')} {!canApprove && <span style={{ fontWeight: 400, color: 'var(--muted)' }}>{tr('· บัญชีคุณไม่มีสิทธิ์อนุมัติ (ต้องเป็นวิศวกร/ผู้จัดการ)')}</span>}
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
               <thead><tr>
                 <th style={th}>MAT.NO</th><th style={th}>{tr('ชิ้นงาน')}</th><th style={th}>{tr('ไลน์')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{tr('มาตรฐาน')}</th>
@@ -270,7 +270,7 @@ export default function CtReview({ lines = [] }) {
 
         {rows.length > 0 && (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780 }}>
               <thead><tr>
                 <th style={th}>MAT.NO</th><th style={th}>{tr('ชิ้นงาน')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{tr('CT มาตรฐาน')}</th>

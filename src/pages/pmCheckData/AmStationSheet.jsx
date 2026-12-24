@@ -41,7 +41,7 @@ import BusyButton from '../../components/BusyButton';
    📄 docs/modules/pm-hub-check-setup.md §🧩 สถานี AM */
 export function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRecord, deptWrite, amLineWrite = null, userId, userRole, fullName, myPosition,
   myEmployeeId, isSharedAccount, inspectorCode, setInspectorCode, checkedThisShift, ownerTeamOf, onSavedJig, onQueueMo, onOpenSingle, isMobileView = false,
-  part = 'operator', amLineWriteOf = null }) {
+  part = 'operator', amLineWriteOf = null, popup = false, onDirty = null }) {
   /* 🔧 part (01/12 · utils/amChecker.js): 'operator' = ใบสถานีของพนักงาน (ตัดข้อช่างออก) ·
      'tech' = ใบงานช่างแบบตามงาน (เฉพาะข้อช่างของเครื่องที่ช่างเลือก · บัตรต้องเป็นช่าง · ใบบันทึก `am_part='tech'`) */
   const isTechPart = part === 'tech'
@@ -60,13 +60,14 @@ export function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRe
   const [spcCp, setSpcCp] = useState(null)   // 📈 หน้าต่างกราฟ SPC ของข้อ (26/11)   // 🗓️ เครื่องที่กางข้อ "ยังไม่ถึงรอบ" มาตรวจเพิ่ม
   /* 🚫 ใบรวมสถานี = งาน AM ล้วน — ไม่มีจุดชิม (Shim Record) ไม่แตะ PM (26/11 · คำสั่ง user
      "สถานีจะใช้แค่กับ am ไม่ยุ่งกับ pm/shim record เพราะ shim record เป็นงานของส่วนช่าง") · ห้ามเติมกลับ (มีด่าน) */
-  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1180px)').matches)
+  const [wideScreen, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1180px)').matches)
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1180px)')
     const on = () => setWide(mq.matches)
     mq.addEventListener('change', on)
     return () => mq.removeEventListener('change', on)
   }, [])
+  const wide = wideScreen && !popup   // อยู่ใน popup 560 = วางซ้อนกันเสมอ (24/12 · UI §6.73)
   const memberKey = memberJigs.map(j => j.id).join(',')
   const loadKey = `${station.id}|${memberKey}|${amDept}|${part}`
   /* 📝 ร่างในเครื่อง (มือถือ · 23/11 · ชุดเดียวกับใบเดี่ยว utils/formDraft.js) — คีย์ = สถานี|สมาชิก|ทีม|คนกรอก
@@ -133,6 +134,8 @@ export function AmStationSheet({ station, memberJigs, amDept, methodIndex, canRe
   const allSavedNow = secList.length > 0 && pending.length === 0 && noCl.length === 0
   const liveDraftKey = draftKey && sec.status === 'ok' && sec.key === loadKey ? draftKey : null
   const stDirty = !!liveDraftKey && !pendingDraft && !allSavedNow && (pmHasInput(results, notes) || savedIds.size > 0)
+  const hasEntry = !allSavedNow && pmHasInput(results, notes)
+  useEffect(() => { onDirty?.(hasEntry) }, [hasEntry]) // eslint-disable-line react-hooks/exhaustive-deps
   useDraftAutosave(liveDraftKey, { results, notes, savedIds: [...savedIds] }, stDirty)
   const restoreDraft = () => {
     const d = pendingDraft?.data; if (!d) return

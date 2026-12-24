@@ -21,6 +21,7 @@ import StdFilterBar from '../../components/StdFilterBar';
 import SearchInput from '../../components/SearchInput';
 import { RegSortTh } from '../../components/RegistryTable';
 import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
+import { CheckPlus } from '../../components/StdCheck';
 import Segmented from '../../components/Segmented';
 import { tr as trI18n } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
@@ -234,21 +235,22 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
       </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
           <thead><tr>
             <RegSortTh k="no" sort={sort} onSort={setSort}>{trI18n('เลขที่')}</RegSortTh><RegSortTh k="title" sort={sort} onSort={setSort}>{trI18n('หัวข้อ')}</RegSortTh><RegSortTh k="ncr" sort={sort} onSort={setSort}>{trI18n('NCR อ้างอิง')}</RegSortTh>
-            <RegSortTh k="owner" sort={sort} onSort={setSort}>{trI18n('ผู้รับผิดชอบ')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('กำหนดปิด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>
+            <RegSortTh k="owner" sort={sort} onSort={setSort}>{trI18n('ผู้รับผิดชอบ')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('กำหนดปิด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh><th style={{ width: 52 }} aria-label={trI18n('ตรวจสอบ')} />
           </tr></thead>
           <tbody>
             {shown.map(c => {
               const overdue = c.status !== 'closed' && c.due_date && c.due_date < today;
+              const openRow = () => setDetail({
+                ...c, ncr_no: c.qa_ncr?.ncr_no, ncr_source: c.qa_ncr?.source,
+                /* CAPA เก่าที่ยังไม่มีพาร์ท/ไลน์ของตัวเอง — ยืมจาก NCR ต้นเรื่องให้หาเอกสารได้ */
+                part_no: c.part_no || c.qa_ncr?.part_no || '',
+                line_name: c.line_name || c.qa_ncr?.line_name || '',
+              });
               return (
-                <tr key={c.id} onClick={() => setDetail({
-                  ...c, ncr_no: c.qa_ncr?.ncr_no, ncr_source: c.qa_ncr?.source,
-                  /* CAPA เก่าที่ยังไม่มีพาร์ท/ไลน์ของตัวเอง — ยืมจาก NCR ต้นเรื่องให้หาเอกสารได้ */
-                  part_no: c.part_no || c.qa_ncr?.part_no || '',
-                  line_name: c.line_name || c.qa_ncr?.line_name || '',
-                })} style={{ cursor: 'pointer' }}
+                <tr key={c.id} onClick={openRow} style={{ cursor: 'pointer' }}
                   onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                   <td style={{ ...tdSt, fontWeight: 700, whiteSpace: 'nowrap' }}>{c.capa_no}</td>
@@ -265,12 +267,13 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
                       <span style={{ marginLeft: 5 }}><Chip label={trI18n(EFF_V[c.eff_verdict].short)} color={EFF_V[c.eff_verdict].color} /></span>
                     )}
                   </td>
+                  <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={c.capa_no || ''} onClick={e => { e.stopPropagation(); openRow(); }} /></td>
                 </tr>
               );
             })}
-            {visible.length > 0 && shown.length === 0 && <tr><td style={tdSt} colSpan={6}><span style={{ color: 'var(--muted)' }}>
+            {visible.length > 0 && shown.length === 0 && <tr><td style={tdSt} colSpan={7}><span style={{ color: 'var(--muted)' }}>
               {trI18n('ไม่พบใบที่ตรงกับคำค้น')} ({trI18n('จากทั้งหมด')} {visible.length} {trI18n('ใบ')})</span></td></tr>}
-            {visible.length === 0 && <tr><td style={tdSt} colSpan={6}><span style={{ color: 'var(--muted)' }}>
+            {visible.length === 0 && <tr><td style={tdSt} colSpan={7}><span style={{ color: 'var(--muted)' }}>
               {hiddenCount > 0 ? `${trI18n("ไม่มีใบ 8D ของส่วนงานคุณ (มี")} ${hiddenCount} ${trI18n("ใบของส่วนงานอื่น — ดูได้ที่บอร์ดคุณภาพ")})` : trI18n("ไม่มีรายการ")}
             </span></td></tr>}
 
@@ -279,11 +282,11 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
       </div>
 
       {detail && (
-        <Modal title={detail.id ? `${detail.capa_no}` : trI18n("เปิด CAPA / 8D ใหม่")} onClose={() => setDetail(null)} width={1400}>
+        <Modal title={detail.id ? `${detail.capa_no}` : trI18n("เปิด CAPA / 8D ใหม่")} onClose={() => setDetail(null)} width={560}>
           {/* 🪜 ถึงขั้นไหน — กฎ capaFlow() (utils/qaDocStatus.js) · UI §6.30 · ใบใหม่ยังไม่มีสถานะ = ไม่วาด */}
           {detail.id && (() => { const f = capaFlow(detail); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
-          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12, marginBottom: 12 }}>
-            <Field label={trI18n('หัวข้อ')} fc={fc} name="title"><input style={inputSt} value={detail.title} onChange={e => setDetail(f => ({ ...f, title: e.target.value }))} disabled={!canRecord} /></Field>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+            <Field label={trI18n('หัวข้อ')} fc={fc} name="title" span><input style={inputSt} value={detail.title} onChange={e => setDetail(f => ({ ...f, title: e.target.value }))} disabled={!canRecord} /></Field>
             {/* ผู้รับผิดชอบ = user ระบบ (profiles) — เลือกจากทะเบียนคน เผื่อแจ้งเตือนรายคนภายหลัง (2026-09-07) */}
             <Field label={trI18n('ผู้รับผิดชอบ')}>
               <PersonSelect value={detail.owner_name || ''} history={ownerHist} onChange={r => setDetail(f => ({ ...f, owner_name: r.name }))} disabled={!canRecord} />
@@ -304,7 +307,7 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
           </div>
           {detail.ncr_no && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{trI18n('อ้างอิง NCR:')} <b>{detail.ncr_no}</b></div>}
 
-          {/* D1-D8 เรียง 2 คอลัมน์บนจอกว้าง (UI-CONVENTIONS §5 — เดิมคอลัมน์เดียวสูงยืดต้อง scroll) */}
+          {/* D1-D8 เรียงคอลัมน์เดียว — ป๊อปอัปทุกใบกว้าง 560px ตามที่ user เลือก (2026-12-24) */}
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 10 }}>
             {D_FIELDS.map(([key, label]) => (
               <Field key={key} label={label} fc={fc} name={key}>

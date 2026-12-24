@@ -185,7 +185,7 @@ export default function CostCenterRatePanel({ nodes, lines, scope = null }) {
         <PlantScopeNote scope={scope} hidden={hiddenByPlant} />
         {!(scope && (scope.mode === 'pick' || scope.mode === 'upper')) && (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', maxHeight: 420 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
             <thead style={{ background: 'var(--bg2)' }}>
               <tr>
                 {/* ⚠️ หัวตารางต้อง generate จาก RATE_COMPONENTS เหมือน body —

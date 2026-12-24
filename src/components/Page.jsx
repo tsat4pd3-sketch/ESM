@@ -74,7 +74,7 @@ function usePageToolsHost() {
   const setHubTabs = useCallback((id, v) => setHubTabsReg(r => ({ ...r, [id]: v })), []);
   const dropHubTabs = useCallback((id) => setHubTabsReg(r => { if (!(id in r)) return r; const n = { ...r }; delete n[id]; return n; }), []);
   const addTabHost = useCallback(() => { setTabHosts(n => n + 1); return () => setTabHosts(n => Math.max(0, n - 1)); }, []);
-  const hubTabs = useMemo(() => { const k = Object.keys(hubTabsReg)[0]; return k ? { id: k, ...hubTabsReg[k] } : null; }, [hubTabsReg]);
+  const hubTabs = useMemo(() => { const ks = Object.keys(hubTabsReg); const k = ks.find(x => hubTabsReg[x].explicit) || ks[0]; return k ? { id: k, ...hubTabsReg[k] } : null; }, [hubTabsReg]);
   return useMemo(() => ({ setTools, dropTools, addHost, addSearchHost, list: Object.values(reg).flat(), hosted: hosts > 0, searchHosted: searchHosts > 0,
     setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosted: tabHosts > 0, addSearchBox, searchBoxOwner: searchBoxes[0] ?? null }),
     [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosts, addSearchBox, searchBoxes]);

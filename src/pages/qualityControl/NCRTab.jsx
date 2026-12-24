@@ -18,6 +18,7 @@ import StdFilterBar from '../../components/StdFilterBar';
 import SearchInput from '../../components/SearchInput';
 import { RegSortTh } from '../../components/RegistryTable';
 import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
+import { CheckPlus } from '../../components/StdCheck';
 import Segmented from '../../components/Segmented';
 import { tr as trI18n } from '../../utils/i18n';
 import { getWorkDate } from '../../utils/workDate';
@@ -193,10 +194,10 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
       </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
           <thead><tr>
             <RegSortTh k="no" sort={sort} onSort={setSort}>{trI18n('เลขที่')}</RegSortTh><RegSortTh k="date" sort={sort} onSort={setSort}>{trI18n('วันที่')}</RegSortTh><RegSortTh k="line" sort={sort} onSort={setSort}>{trI18n('ไลน์')}</RegSortTh><RegSortTh k="part" sort={sort} onSort={setSort}>Part</RegSortTh>
-            <RegSortTh k="defect" sort={sort} onSort={setSort}>{trI18n('ปัญหา')}</RegSortTh><RegSortTh k="ng" sort={sort} onSort={setSort}>NG</RegSortTh><RegSortTh k="source" sort={sort} onSort={setSort}>{trI18n('ที่มา')}</RegSortTh><RegSortTh k="sev" sort={sort} onSort={setSort}>{trI18n('ระดับ')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>
+            <RegSortTh k="defect" sort={sort} onSort={setSort}>{trI18n('ปัญหา')}</RegSortTh><RegSortTh k="ng" sort={sort} onSort={setSort}>NG</RegSortTh><RegSortTh k="source" sort={sort} onSort={setSort}>{trI18n('ที่มา')}</RegSortTh><RegSortTh k="sev" sort={sort} onSort={setSort}>{trI18n('ระดับ')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh><th style={{ width: 52 }} aria-label={trI18n('ตรวจสอบ')} />
           </tr></thead>
           <tbody>
             {shown.map(n => (
@@ -212,15 +213,16 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
                 <td style={tdSt}>{NCR_SOURCE[n.source] || n.source}</td>
                 <td style={tdSt}><Chip label={trI18n(NCR_SEV[n.severity]?.label) || n.severity} color={NCR_SEV[n.severity]?.color || '#6b7280'} /></td>
                 <td style={tdSt}><Chip label={trI18n(NCR_STATUS[n.status]?.label) || n.status} color={NCR_STATUS[n.status]?.color || '#6b7280'} /></td>
+                <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={n.ncr_no || ''} onClick={e => { e.stopPropagation(); openDetail(n); }} /></td>
               </tr>
             ))}
-            {shown.length === 0 && <tr><td style={tdSt} colSpan={9}><span style={{ color: 'var(--muted)' }}>{list.length ? `${trI18n('ไม่พบใบที่ตรงกับคำค้น')} (${trI18n('จากทั้งหมด')} ${list.length} ${trI18n('ใบ')})` : trI18n('ไม่มีรายการ')}</span></td></tr>}
+            {shown.length === 0 && <tr><td style={tdSt} colSpan={10}><span style={{ color: 'var(--muted)' }}>{list.length ? `${trI18n('ไม่พบใบที่ตรงกับคำค้น')} (${trI18n('จากทั้งหมด')} ${list.length} ${trI18n('ใบ')})` : trI18n('ไม่มีรายการ')}</span></td></tr>}
           </tbody>
         </table>
       </div>
 
       {createModal && (
-        <Modal title={createModal.id ? `${trI18n("แก้ข้อมูล")} ${createModal.ncr_no}` : trI18n("เปิด NCR ใหม่")} onClose={() => setCreateModal(null)} width={960}>
+        <Modal title={createModal.id ? `${trI18n("แก้ข้อมูล")} ${createModal.ncr_no}` : trI18n("เปิด NCR ใหม่")} onClose={() => setCreateModal(null)} width={560}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <Field label={trI18n('วันที่พบ')}><input type="date" style={inputSt} value={createModal.report_date} onChange={e => setCreateModal(f => ({ ...f, report_date: e.target.value }))} /></Field>
             <Field label={trI18n('ไลน์ผลิต')}>
@@ -259,7 +261,7 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
       )}
 
       {detail && (
-        <Modal title={`${detail.ncr_no}`} onClose={() => setDetail(null)} width={640}>
+        <Modal title={`${detail.ncr_no}`} onClose={() => setDetail(null)} width={560}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
             <Chip label={trI18n(NCR_STATUS[detail.status]?.label) || detail.status} color={NCR_STATUS[detail.status]?.color || '#6b7280'} />
             <Chip label={trI18n(NCR_SEV[detail.severity]?.label) || detail.severity} color={NCR_SEV[detail.severity]?.color || '#6b7280'} />

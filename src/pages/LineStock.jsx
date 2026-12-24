@@ -692,7 +692,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             </div>
           </div>
           <div style={{ overflowX:'auto' }}>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
+            <table className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--core-head)' }}>
                   {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย"), canApprove ? tr("จัดการ") : tr("สถานะ")].map((h, idx, arr) => (
@@ -879,7 +879,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                   {/* 🧾 คอลัมน์ตามใบ Monitor Stock ของทีมวางแผน (13/10): ลำดับ · รูป · ชิ้นงาน · STD/กล่อง · MAX · MIN · คงเหลือ
                       ชื่อชิ้นงานต้องผ่าน <MatLabel> (Part No. → ชื่อ → MAT SAP) — ห้ามเรียงเอง (ด่าน matOrderSweep) */}
                   <div style={{ overflowX:'auto', display: folded ? 'none' : undefined }}>
-                    <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <table className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
                       <thead>
                         <tr style={{ background:'var(--core-head)' }}>
                           {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al], idx, arr) => (
@@ -961,7 +961,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                           {tr("ชิ้นผ่านขั้นในพื้นที่")}: {sv.ops.map(o => `${o.mat_no} ${Number(o.qty).toLocaleString()}${o.unmapped ? tr(' (ขั้นยังไม่ผูกว่ากินอะไร — แปลงไม่ได้)') : ''}`).join(' · ')}
                         </div>
                         {sv.rows.length > 0 && (
-                          <table style={{ marginTop:6, borderCollapse:'collapse', fontSize:12 }}>
+                          <table className="tbl-line" style={{ marginTop:6, borderCollapse:'collapse', fontSize:12 }}>
                             <thead><tr>{[tr("ของที่ขั้นกิน"),tr("ในระบบ (ของดิบ)"),tr("+ ชิ้นผ่านขั้น"),tr("= SAP เห็น")].map(h => (
                               <th key={h} style={{ padding:'4px 12px', textAlign: h === 'ของที่ขั้นกิน' ? 'left' : 'right', fontSize:11, color:'var(--muted)', fontWeight:800 }}>{tr(h)}</th>))}</tr></thead>
                             <tbody>{sv.rows.map(r => (
@@ -1012,7 +1012,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             {txnErr && <div style={{ marginTop:8, fontSize:12.5, color:'var(--red)', fontWeight:700 }}>{txnErr}</div>}
           </div>
           <div className="table-sticky" style={{ overflowX:'auto' }}>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
+            <table className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--core-head)' }}>
                   {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย")].map((h, idx, arr) => (
@@ -1415,7 +1415,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                 <span style={{ fontSize:11, color:'var(--muted)' }}>{rndList.length} {tr('รอบ')}</span>
               </div>
               <div style={{ overflowX:'auto' }}>
-                <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                <table className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
                   <thead>
                     <tr style={{ background:'var(--core-head)' }}>
                       {[tr("กะ"),tr("รอบที่"),tr("ตัดยอด"),tr("เตรียม"),tr("ส่ง"),tr("จุด"),tr("เสร็จ~"),tr("หมายเหตุ")].map((h, idx, arr) => (
@@ -1845,7 +1845,7 @@ function InflowRulesTab({ canEdit }) {
 
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <table style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse' }}>
+        <table className="tbl-line" style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse' }}>
           <thead><tr style={{ background: 'var(--core-head)' }}>
             {[tr("เงื่อนไข MAT No."), tr("ปลายทาง (line_name)"), tr("วิธีรับเข้า"), ''].map((h, idx, arr) => (
               <th key={h || idx} style={thCore('left', idx === arr.length - 1)}>{tr(h)}</th>

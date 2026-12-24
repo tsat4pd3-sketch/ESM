@@ -11,6 +11,8 @@ import SearchInput from './SearchInput';
 import Segmented from './Segmented';
 import InfoMore from './InfoMore';
 import NoticeBar from './NoticeBar';
+import Modal from './Modal';
+import { CheckPlus } from './StdCheck';
 import { matColor, matLabel } from '../utils/matPrefix';
 import { statusColor } from '../utils/statusTone';
 import MatLabel from './MatLabel';
@@ -32,7 +34,7 @@ import BusyButton from './BusyButton';
    สิทธิ์: อ่าน = ใครเข้า /products ได้ · ติ๊ก = `products:edit` (piggyback ไม่ seed คีย์ใหม่)
    ═══════════════════════════════════════════════════════════════════════════════════ */
 
-const BAD = statusColor('bad'), WARN = statusColor('warn'), OK = statusColor('good');
+const WARN = statusColor('warn');
 const toneOf = (v) => statusColor(PHANTOM_VERDICTS[v]?.tone || 'warn');
 const fmtQty = (n) => {
   if (n == null) return '–';
@@ -57,6 +59,8 @@ export default function BomPhantomPanel({ onOpenSheet }) {
   const [sort, setSort] = useState(NO_SORT);
   const [filter, setFilter] = useState('all');
   const [busy, setBusy]   = useState('');
+  const [openMat, setOpenMat] = useState('');
+  const [showGaps, setShowGaps] = useState(false);
 
   const load = useCallback(async (alive = () => true) => {
     setLoading(true);
@@ -115,6 +119,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
   }, [list, search, filter, sort]);
 
   const hidden = list.length - shown.length;
+  const opened = openMat ? list.find(x => x.mat_no === openMat) : null;
 
   /* ── เขียนทะเบียน — RLS ปฏิเสธ UPDATE/DELETE = "สำเร็จ 0 แถว ไม่มี error" ⇒ ต้องนับแถว ── */
   const setPhantom = async (mat, on) => {
@@ -134,6 +139,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
         if (!ok) return;
       }
       toast.success(on ? `${mat} = ${tr("ของลม — ลูกของมันจะถูกตัดที่ชั้นแม่")}` : `${mat} = ${tr("ของจริง — ใบของมันตัดลูกเอง")}`);
+      setOpenMat('');
       await load();
     } finally { setBusy(''); }
   };
@@ -146,6 +152,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
         .update({ seeded: false }).eq('mat_no', mat).select('mat_no'), tr("ยืนยันของลม"));
       if (!ok) return;
       toast.success(`${tr("ยืนยัน")} ${mat} ${tr("เป็นของลมแล้ว")}`);
+      setOpenMat('');
       await load();
     } finally { setBusy(''); }
   };
@@ -184,33 +191,10 @@ export default function BomPhantomPanel({ onOpenSheet }) {
 
       {/* 🔴 โซ่ขาด = mat ที่อยู่ใน BOM แต่ไม่มีใบไหนตัดมันเลย — ต้องโชว์ ห้ามซ่อน (กฎความซื่อสัตย์ของจอ) */}
       {gaps.length > 0 && (
-        <div style={{ background: 'var(--card-surf)', border: `1px solid ${BAD}`, borderRadius: 'var(--r-md)',
-                      padding: '8px 12px', marginBottom: 10, fontSize: 12, lineHeight: 1.6 }}>
-          🔴 <b style={{ color: BAD }}>{tr('โซ่ขาด')} {gaps.length} {tr('รายการ')}</b> — {tr("อยู่ใน BOM แต่")}
-          <b> {tr('ไม่มีใบผลิตไหนตัดมันไปใช้เลย')}</b> ({tr("กฎ: ตัดลูกตรง · ลูกไปตัดหลาน ⇒ โซ่ต้องเดินถึงทุกชั้น")})
-          <div style={{ overflowX: 'auto', marginTop: 6 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>
-                <th style={th}>{tr('ชิ้นงาน')}</th><th style={th}>{tr('ห้อยใต้')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('ใบผลิตเอง')}</th>
-                <th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือ')}</th><th style={th}>{tr('ต้องทำอะไร')}</th>
-              </tr></thead>
-              <tbody>
-                {gaps.map(g => (
-                  <tr key={g.mat_no}>
-                    <td style={{ ...td, minWidth: 220 }}>
-                      <MatLabel mat={g.mat_no} name={g.part_name} size={12} />
-                    </td>
-                    <td style={{ ...td, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{g.hangs_under || '–'}</td>
-                    <td style={{ ...td, textAlign: 'right' }}>{fmtQty(g.own_orders)}</td>
-                    <td style={{ ...td, textAlign: 'right' }}>{fmtQty(g.on_hand)}</td>
-                    <td style={{ ...td, color: WARN, maxWidth: 420 }}>{g.reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <NoticeBar tone="bad" style={{ marginBottom: 10 }}>
+          <b>{tr('โซ่ขาด')} {gaps.length} {tr('รายการ')}</b> — {tr("อยู่ใน BOM แต่")} {tr('ไม่มีใบผลิตไหนตัดมันไปใช้เลย')}{' '}
+          <button type="button" className="pg-btn" onClick={() => setShowGaps(true)}>{tr('ดูรายการ')}</button>
+        </NoticeBar>
       )}
 
 
@@ -228,21 +212,20 @@ export default function BomPhantomPanel({ onOpenSheet }) {
         </div>
       ) : (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
             <thead>
               <tr>
                 {sth('part', tr('ชิ้นงาน'))}{sth('status', tr('สถานะ'))}{sth('orders', tr('ใบผลิตเอง'), 'right')}
                 {sth('hand', tr('คงเหลือ'), 'right')}{sth('used', tr('ถูกอ้างในใบ'), 'right')}{sth('kids', tr('ลูก (แถว)'), 'right')}
-                <th style={th}>{tr('จัดการ')}</th>
+                <th style={th} />
               </tr>
             </thead>
             <tbody>
               {shown.map(r => {
                 const meta = PHANTOM_VERDICTS[r.verdict] || {};
-                const isPhantom = r.verdict === 'seeded' || r.verdict === 'confirmed';
                 return (
                   <tr key={r.mat_no}>
-                    <td style={{ ...td, minWidth: 220 }}>
+                    <td className="tbl-grow" style={{ ...td, width: '45%' }}>
                       <MatLabel mat={r.mat_no} name={r.part_name} size={12} />
                       <span title={matLabel(r.mat_no)} style={{ color: matColor(r.mat_no), fontSize: 11 }}>
                         {' '}{matLabel(r.mat_no)}
@@ -265,28 +248,8 @@ export default function BomPhantomPanel({ onOpenSheet }) {
                     <td style={{ ...td, textAlign: 'right' }}>{fmtQty(r.on_hand)}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{fmtQty(r.used_in)}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{fmtQty(r.kid_rows)}</td>
-                    <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                      {r.verdict === 'op' ? (
-                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('อัตโนมัติ')}</span>
-                      ) : !canEdit ? (
-                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ดูอย่างเดียว')}</span>
-                      ) : (
-                        <span style={{ display: 'inline-flex', gap: 6 }}>
-                          {r.verdict === 'seeded' && (
-                            <BusyButton bare onClick={() => confirmSeeded(r.mat_no)} disabled={busy === r.mat_no}
-                              style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)',
-                                       border: `1px solid ${OK}`, color: OK, background: 'var(--card-surf)', cursor: 'pointer' }}>
-                              ✓ {tr("ยืนยัน")}
-                            </BusyButton>
-                          )}
-                          <BusyButton bare onClick={() => setPhantom(r.mat_no, !isPhantom)} disabled={busy === r.mat_no}
-                            style={{ fontSize: 11, padding: '2px 8px', borderRadius: 'var(--r-md)',
-                                     border: '1px solid var(--border)', color: 'var(--text)',
-                                     background: 'var(--card-surf)', cursor: 'pointer' }}>
-                            {isPhantom ? tr('ไม่ใช่ของลม') : tr('ติ๊กเป็นของลม')}
-                          </BusyButton>
-                        </span>
-                      )}
+                    <td className="tbl-free" style={{ ...td, textAlign: 'right' }}>
+                      <CheckPlus done={r.verdict !== 'seeded'} name={r.mat_no} onClick={() => setOpenMat(r.mat_no)} />
                     </td>
                   </tr>
                 );
@@ -295,6 +258,43 @@ export default function BomPhantomPanel({ onOpenSheet }) {
           </table>
         </div>
       )}
+
+      {showGaps && (
+        <Modal title={`${tr('โซ่ขาด')} ${gaps.length} ${tr('รายการ')}`} sub={tr("กฎ: ตัดลูกตรง · ลูกไปตัดหลาน ⇒ โซ่ต้องเดินถึงทุกชั้น")} width={560} closeOnBackdrop onClose={() => setShowGaps(false)}>
+          <div style={{ display: 'grid', gap: 10, fontSize: 12.5 }}>
+            {gaps.map(g => (
+              <div key={g.mat_no} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>
+                <MatLabel mat={g.mat_no} name={g.part_name} size={12} />
+                <div style={{ color: 'var(--muted)' }}>{tr('ห้อยใต้')} {g.hangs_under || '–'} · {tr('ใบผลิตเอง')} {fmtQty(g.own_orders)} · {tr('คงเหลือ')} {fmtQty(g.on_hand)}</div>
+                {g.reason && <div style={{ color: WARN }}>{g.reason}</div>}
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {opened && <PhantomDetail r={opened} canEdit={canEdit} busy={busy === opened.mat_no} onOpenSheet={onOpenSheet}
+        onConfirm={confirmSeeded} onSet={setPhantom} onClose={() => setOpenMat('')} />}
     </div>
+  );
+}
+
+/* ป๊อปอัปของแถวของลม (UI §6.73) — ยืนยัน / เปลี่ยนเป็นของจริง */
+function PhantomDetail({ r, canEdit, busy, onOpenSheet, onConfirm, onSet, onClose }) {
+  const meta = PHANTOM_VERDICTS[r.verdict] || {};
+  const isPhantom = r.verdict === 'seeded' || r.verdict === 'confirmed';
+  return (
+    <Modal title={r.mat_no} sub={r.part_name} width={560} busy={busy} onClose={onClose}
+      footer={canEdit && r.verdict !== 'op' ? <>
+        <BusyButton bare className="pg-btn" onClick={() => onSet(r.mat_no, !isPhantom)} disabled={busy}>{isPhantom ? tr('ไม่ใช่ของลม') : tr('ติ๊กเป็นของลม')}</BusyButton>
+        {r.verdict === 'seeded' && <BusyButton bare className="pg-btn primary" onClick={() => onConfirm(r.mat_no)} disabled={busy}>{tr("ยืนยัน")}</BusyButton>}
+      </> : undefined}>
+      <div style={{ display: 'grid', gap: 10, fontSize: 13 }}>
+        <div><b style={{ color: toneOf(r.verdict) }}>{tr(meta.label) || r.verdict}</b> {tr(meta.hint) || ''}</div>
+        <div>{tr('ใบผลิตเอง')} <b>{r.own_orders == null ? '–' : fmtQty(r.own_orders)}</b> · {tr('คงเหลือ')} <b>{fmtQty(r.on_hand)}</b> · {tr('ถูกอ้างในใบ')} <b>{fmtQty(r.used_in)}</b> · {tr('ลูก (แถว)')} <b>{fmtQty(r.kid_rows)}</b></div>
+        {onOpenSheet && r.has_own_sheet && <div><button type="button" className="pg-btn" onClick={() => onOpenSheet(r.mat_no)}>{tr("เปิดใบ BOM ของ")} {r.mat_no} ↗</button></div>}
+        {r.verdict === 'op' ? <div style={{ color: 'var(--muted)' }}>{tr('ขั้น OP เป็นของลมอัตโนมัติ')}</div>
+          : !canEdit && <div style={{ color: 'var(--muted)' }}>{tr('ดูอย่างเดียว')}</div>}
+      </div>
+    </Modal>
   );
 }

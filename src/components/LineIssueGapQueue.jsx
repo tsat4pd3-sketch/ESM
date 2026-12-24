@@ -158,7 +158,7 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
         {embedded && !rows.length && !loadErr && <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีรายการค้าง — ไลน์ไม่ติดลบ หรือ STORE ในระบบไม่มีของให้ย้าย')}</div>}
         {shown.length < rows.length && <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0' }}>{tr('ซ่อนตามตัวกรอง')} {rows.length - shown.length} {tr('รายการ')}</div>}
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('ไลน์')}</th><th style={th}>{tr('พาร์ท')}</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('ไลน์ติดลบ')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('STORE ในระบบ')}</th>

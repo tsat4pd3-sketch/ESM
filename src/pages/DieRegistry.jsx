@@ -15,7 +15,7 @@ import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import StdFilterBar from '../components/StdFilterBar';
 import StdOverview from '../components/StdOverview';
-import Segmented from '../components/Segmented';
+import OpenCloseFilter from '../components/OpenCloseFilter';
 import SearchInput from '../components/SearchInput';
 import { NO_SORT, matchesSearch, sortRows } from '../utils/tableSort';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
@@ -273,7 +273,7 @@ export default function DieRegistry() {
 
   const [search, setSearch]       = useState('');
   const [sort, setSort]           = useState(NO_SORT);   // 🔤 เรียงจากหัวคอลัมน์
-  const [todoOnly, setTodoOnly]   = useState(false);   // 🔎 ดูเฉพาะที่ต้องแก้
+  const [closed, setClosed]       = useState(false);   // 🔀 ทะเบียนกรองแค่ เปิด/ปิด (UI §6.73) · "ต้องแก้" อยู่แท็บภาพรวมที่เดียว
   const [expanded, setExpanded]   = useState(() => new Set());
 
   const [editSet, setEditSet] = useState(null);   // ฟอร์มชุด
@@ -421,19 +421,18 @@ export default function DieRegistry() {
   const kindText = useCallback((s) => (s.kind ? dieSetKindLabel(s.kind, setKinds) : tr('ยังไม่ระบุรูปแบบ')), [setKinds]);
   const rows = useMemo(() => sets
     .filter(s => inScope(s.line_name))                                    // scope ก่อน filter อิสระเสมอ
-    .map(s => ({ ...s, members: diesBySet[s.id] || [], issues: issuesOf(s) }))
-    .filter(s => !todoOnly || s.issues.length > 0)
+    .filter(s => (s.is_active === false) === closed)
+    .map(s => ({ ...s, members: diesBySet[s.id] || [] }))
     .filter(s => matchesSearch(search, [
       s.part_no, s.part_name, s.model, s.set_code, s.mat_no, s.mat_no_2,
       s.line_name || tr('(ไม่ระบุไลน์)'), kindText(s),
       `${s.members.length} ${tr('ตัว')}${s.op_total ? ` / ${s.op_total} OP` : ''}`,
       s.pieces_per_stroke > 1 ? s.pieces_per_stroke : null,
-      s.issues.length ? `⚠ ${s.issues.length}` : null,
       ...s.members.flatMap(({ die: d }) => [d.machine_no, d.ext?.die_no]),
     ]))
     .sort((a, b) => (a.line_name || '').localeCompare(b.line_name || '')
       || (a.part_name || '').localeCompare(b.part_name || '')),
-  [sets, diesBySet, search, todoOnly, inScope, issuesOf, kindText]);
+  [sets, diesBySet, search, closed, inScope, kindText]);
 
   const stat = useMemo(() => {
     const vis = sets.filter(s => inScope(s.line_name));
@@ -458,7 +457,6 @@ export default function DieRegistry() {
       kind: r => (r.kind ? kindText(r) : null),
       dies: r => r.members.length,
       pps: r => (r.pieces_per_stroke > 1 ? r.pieces_per_stroke : null),   // จอโชว์ "—" = ถือว่าว่าง
-      todo: r => r.issues.length || null,
     });
   }, [rows, sort, kindText]);
 
@@ -766,8 +764,7 @@ export default function DieRegistry() {
         <BusyButton type="button" onClick={exportExcel} busy={exporting} busyLabel={tr('กำลังสร้างไฟล์…')} title={tr('แม่พิมพ์ราย OP + ชุด ทั้งหมดในขอบเขตของคุณ — ช่องว่าง = ยังไม่ได้กรอก')}>
           {tr('ส่งออก Excel')}
         </BusyButton>
-        <Segmented value={todoOnly ? 'todo' : ''} onChange={v => setTodoOnly(v === 'todo')} label={tr('สถานะข้อมูล')}
-          options={[{ value: '', label: 'ทั้งหมด' }, { value: 'todo', label: `${tr('ต้องแก้')} (${stat.todo})` }]} />
+        <OpenCloseFilter closed={closed} onChange={setClosed} />
       </StdFilterBar>
 
       {/* ── ตาราง ── เดิมเป็นการ์ดพับแยกกลุ่มไลน์ ⇒ ตารางแบบแท็บคลังอะไหล่ (14/12 · คำสั่ง user)
@@ -780,11 +777,10 @@ export default function DieRegistry() {
           <RegSortTh k="kind" sort={sort} onSort={setSort}>{tr('รูปแบบชุด')}</RegSortTh>
           <RegSortTh k="dies" sort={sort} onSort={setSort} align="right">{tr('แม่พิมพ์')}</RegSortTh>
           <RegSortTh k="pps" sort={sort} onSort={setSort} align="right" tip={tr('ค่าสำรองระดับชุด — OP ที่ยังไม่กรอกชิ้นออก/shot จะใช้ค่านี้')}>{tr('ชิ้น/shot (ชุด)')}</RegSortTh>
-          <RegSortTh k="todo" sort={sort} onSort={setSort} align="center">{tr('ต้องแก้')}</RegSortTh>
           <th style={{ ...regTh, width: 60 }}></th>
         </tr></thead>
         <tbody>
-          <RowFold rows={sortedSets} max={50} unit={tr('ชุด')} colSpan={8}>{s => {
+          <RowFold rows={sortedSets} max={50} unit={tr('ชุด')} colSpan={7}>{s => {
             const open = expanded.has(s.id);
             return (
               <Fragment key={s.id}>
@@ -811,9 +807,6 @@ export default function DieRegistry() {
                   <td style={{ ...regTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {s.pieces_per_stroke > 1 ? <span style={{ fontWeight: 700, color: 'var(--green)' }}>{s.pieces_per_stroke}</span> : <span style={{ color: 'var(--muted)' }}>—</span>}
                   </td>
-                  <td style={{ ...regTd, textAlign: 'center' }}>
-                    {s.issues.length > 0 ? <span style={{ fontWeight: 700, color: 'var(--amber)', whiteSpace: 'nowrap' }}>⚠ {s.issues.length}</span> : <span style={{ color: 'var(--muted)' }}>—</span>}
-                  </td>
                   <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
                     {canEdit && (
                       <button className="tbtn" title={tr('แก้ไขชุด')} onClick={(e) => { e.stopPropagation(); openSet(s); }}
@@ -822,13 +815,8 @@ export default function DieRegistry() {
                   </td>
                 </tr>
                 {open && (
-                  <tr><td colSpan={8} style={{ ...regTd, background: 'var(--bg3-surf)' }}>
+                  <tr><td colSpan={7} style={{ ...regTd, background: 'var(--bg3-surf)' }}>
                     <div style={{ padding: '4px 4px 8px 28px' }}>
-                      {s.issues.length > 0 && (
-                        <ul style={{ margin: '0 0 10px', paddingLeft: 18, fontSize: 12, color: 'var(--amber)', lineHeight: 1.7 }}>
-                          {s.issues.map((t, i) => <li key={i}>{t}</li>)}
-                        </ul>
-                      )}
                       <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 640 }}>
                           <thead>
@@ -931,8 +919,8 @@ export default function DieRegistry() {
             );
           }}</RowFold>
           {rows.length === 0 && (
-            <tr><td colSpan={8} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
-              {todoOnly ? tr("ไม่มีชุดที่ต้องแก้แล้ว") : tr("ไม่พบชุดแม่พิมพ์ตามเงื่อนไข")}
+            <tr><td colSpan={7} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
+              {tr("ไม่พบชุดแม่พิมพ์ตามเงื่อนไข")}
             </td></tr>
           )}
         </tbody>
@@ -941,7 +929,7 @@ export default function DieRegistry() {
       {/* ⚙️ ทะเบียนกลุ่มเครื่องปั๊ม/ไลน์ของแม่พิมพ์ (DR die_press_lines · 2026-09-08) — พับไว้ท้ายแท็บ (ตั้งค่านานๆ ครั้ง)
           code กรอกเอง (สั้น เช่น LINE-A) · ref_production_line = ชื่อไลน์ผลิตจริงเมื่อกลุ่มนั้นคือไลน์ (HDF1) ไว้ต่อ linkage OEE
           SimpleMasterPanel ยืนยันก่อนปิดใช้/ลบเอง (UI-CONVENTIONS §5.4) */}
-      <CollapseCard id="die_press_lines" title={tr('กลุ่มเครื่องปั๊ม / ไลน์ของแม่พิมพ์ (ทะเบียน)')} count={pressLines.length} defaultOpen={false} storePrefix="die_registry">
+      <CollapseCard id="die_press_lines" title={tr('กลุ่มเครื่องปั๊ม / ไลน์ของแม่พิมพ์ (ทะเบียน)')} defaultOpen={false} storePrefix="die_registry">
         <SimpleMasterPanel client={supabaseDR} table="die_press_lines" keyCol="code" canManage={canEdit}
           /* ด่านนับปลายทางก่อนลบ — die_sets.line_name + machines.line_name (เฉพาะ equipment_kind=die) */
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'die_press_lines')}
@@ -960,7 +948,7 @@ export default function DieRegistry() {
           key สร้างให้อัตโนมัติ — คนกรอกแค่ชื่อ · mo_item_type = ชนิดอุปกรณ์ที่ใบแจ้งซ่อมเติมให้เมื่อเลือกแม่พิมพ์ */}
       {/* ⚙️ ทะเบียนประเภท OP ของแม่พิมพ์ (DR die_op_types · แผงจัดการ 2026-10-06) — เดิมมีตารางแต่ไม่มีที่แก้บนจอ
           mo_item_type = ชนิดอุปกรณ์ในใบแจ้งซ่อม **ชนะรูปแบบชุด** (HDF: ชุดเดียวมี HYDRO/BENDING/PREFORM — คอมเมนต์ทีม DIE 06/10) */}
-      <CollapseCard id="die_op_types" title={tr('ประเภท OP ของแม่พิมพ์ (ทะเบียน)')} count={opTypes.length} defaultOpen={false} storePrefix="die_registry">
+      <CollapseCard id="die_op_types" title={tr('ประเภท OP ของแม่พิมพ์ (ทะเบียน)')} defaultOpen={false} storePrefix="die_registry">
         <SimpleMasterPanel client={supabaseDR} table="die_op_types" keyCol="key" canManage={canEdit}
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'die_op_types', r => r?.label)}
           keyFrom={dieSetKindKey}
@@ -973,7 +961,7 @@ export default function DieRegistry() {
           ]} />
       </CollapseCard>
 
-      <CollapseCard id="die_set_kinds" title={tr('รูปแบบชุดแม่พิมพ์ (ทะเบียน)')} count={setKinds.filter(k => k.is_active).length} defaultOpen={false} storePrefix="die_registry">
+      <CollapseCard id="die_set_kinds" title={tr('รูปแบบชุดแม่พิมพ์ (ทะเบียน)')} defaultOpen={false} storePrefix="die_registry">
         <SimpleMasterPanel client={supabaseDR} table="die_set_kinds" keyCol="key" canManage={canEdit}
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'die_set_kinds', r => r?.label)}
           keyFrom={dieSetKindKey}

@@ -93,7 +93,7 @@ export default function SapViewConsumption() {
         )}
         {list.length > 0 && (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={{ ...th, textAlign: 'left' }}>{tr('พาร์ท')}</th>
                 <th style={th}>{tr('แบบ SAP')}</th>

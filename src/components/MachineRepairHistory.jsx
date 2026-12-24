@@ -186,7 +186,7 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
                 ⏱ {tr("เวลาซ่อมของช่าง ≠ เวลาเครื่องหยุด (downtime ของไลน์อยู่ที่ /mtn-analysis — นับเต็มแม้ส่งภายนอก")})
               </div>
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead><tr>
                     <th style={th}>{tr('แจ้งเมื่อ')}</th><th style={th}>{tr('เลข MO')}</th><th style={th}>{tr('สถานะ')}</th><th style={th}>{tr('ประเภท')}</th>
                     <th style={th}>{tr('ปัญหา / วิธีแก้')}</th><th style={th}>{tr('ช่าง')}</th><th style={th}>PR</th>
