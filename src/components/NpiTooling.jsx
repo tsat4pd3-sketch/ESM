@@ -184,7 +184,7 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
           {canEdit && <button type="button" className="pg-btn" disabled={!cur} title={cur ? undefined : tr('เลือกแถวก่อน')} onClick={() => edit(cur)}>{tr('แก้ไข')}</button>}
           <OverflowMenu items={[
             { key: 'step', label: '+ ขั้นงาน (ในแผนที่เลือก)', onClick: () => curPlan && newStep(curPlan), hidden: !canEdit, disabled: !curPlan, title: curPlan ? undefined : tr('เลือกแผนก่อน') },
-            { key: 'die', label: 'เปิดทะเบียนแม่พิมพ์', badge: curPlan?.die_set_code || null, onClick: () => navigate('/equipment?tab=die'), hidden: !curDie },
+            { key: 'die', label: 'เปิดทะเบียนแม่พิมพ์', badge: curPlan?.die_set_code || null, onClick: () => navigate('/equipment?tab=die&die=registry'), hidden: !curDie },
             { key: 'del', label: cur?._step ? 'ลบขั้นงานที่เลือก' : 'ลบแผนที่เลือก (พร้อมขั้นงาน)', danger: true, hidden: !canEdit, disabled: !cur,
               onClick: () => cur && (cur._plan ? delPlan(cur._plan) : delStep(cur._step)) },
           ]} />

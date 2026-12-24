@@ -14,10 +14,11 @@ import cachedMaster from '../utils/masterCache';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import StdFilterBar from '../components/StdFilterBar';
+import StdOverview from '../components/StdOverview';
 import Segmented from '../components/Segmented';
 import { NO_SORT, matchesSearch, sortRows } from '../utils/tableSort';
 import RowFold from '../components/RowFold';
-import { RegStat, RegStatRow, RegTable, RegSortTh, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
+import { RegTable, RegSortTh, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
 import SearchInput from '../components/SearchInput';
 import SearchSelect from '../components/SearchSelect';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -62,9 +63,9 @@ const jigImgUrl = (path) => supabaseDR.storage.from('jig-images').getPublicUrl(p
 ═══════════════════════════════════════════════════════════════ */
 
 const TABS = [
+  { k: 'status',   icon: '📊', label: 'ภาพรวม' },   // 24/12 ui-standard §4 — รวมแท็บ "สถานะ" เดิม (คีย์เดิม ลิงก์เก่าใช้ได้)
   { k: 'points',   icon: '📋', label: 'ทะเบียนจุด' },
   { k: 'shim',     icon: '🔧', label: 'บันทึกชิม' },
-  { k: 'status',   icon: '📊', label: 'สถานะ' },
   { k: 'classify', icon: '⚙️', label: 'จัดชนิดอุปกรณ์' },
 ];
 
@@ -97,7 +98,7 @@ export default function FixtureRegistry() {
   /* ⚠️ param ชื่อ `fx` ไม่ใช่ `tab` — หน้านี้ถูก embed เป็นแท็บใน `/equipment` (2026-09-22)
      ซึ่งกิน `?tab=` ไปแล้ว · แท็บซ้อนแท็บต้องคนละ param (UI-CONVENTIONS §6.8)
      ลิงก์เก่า `/fixture?tab=shim` ยังใช้ได้ — App.jsx แปลงให้ตอน redirect */
-  const [tab, setTab] = useTabParam(TABS.map(t => t.k), 'points', 'fx');
+  const [tab, setTab] = useTabParam(TABS.map(t => t.k), 'status', 'fx');
 
   const [lines, setLines] = useState([]);
   const [machines, setMachines] = useState([]);   // ทุกชนิด (ใช้แท็บจัดชนิด)
@@ -420,6 +421,7 @@ export default function FixtureRegistry() {
         return rank(a) - rank(b);
       });
   }, [allPoints, fixtures]);
+  const overCount = statusRows.filter(r => r.st.level === 'over').length;
 
   const kindMeta = useCallback((c) => kinds.find(k => k.code === c) || { label: c || '—', icon: '•' }, [kinds]);
 
@@ -467,11 +469,6 @@ export default function FixtureRegistry() {
 
           {!fx && !loading && fixtures.length > 0 && (
             <>
-              <RegStatRow>
-                <RegStat label={tr('JIG / Fixture')} value={fixtures.length} />
-                <RegStat label={tr('ลงจุดชิมแล้ว')} value={withPtsCount} color={withPtsCount ? undefined : 'var(--amber)'} />
-                <RegStat label={tr('มีรูปเครื่อง')} value={withImgCount} />
-              </RegStatRow>
               <RegTable minWidth={760}>
                 <thead><tr>
                   <RegSortTh k="no" sort={sort} onSort={setSort}>{tr('หมายเลข')}</RegSortTh>
@@ -541,10 +538,16 @@ export default function FixtureRegistry() {
                            lines={lines} onSaved={load} />
         </>
       ) : tab === 'status' ? (
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-            {tr("จุดที่ต้องดูแล — เกินเพดานชิม · ถึงกำหนดตรวจ · ใกล้ครบ · จากทุกฟิกเจอร์ในขอบเขตของคุณ")}
-          </div>
+        <>
+          <StdFilterBar crumbs={[{ label: 'JIG / Fixture' }, { label: 'ภาพรวม' }]} />
+          <StdOverview heading={tr("จุดที่ต้องดูแล — เกินเพดานชิม · ถึงกำหนดตรวจ · ใกล้ครบ · จากทุกฟิกเจอร์ในขอบเขตของคุณ")} tiles={[
+            { label: 'JIG / Fixture', value: fixtures.length, unit: tr('ตัว') },
+            { label: 'ลงจุดชิมแล้ว', value: withPtsCount, unit: tr('ตัว'),
+              ...(fixtures.length ? { note: `${Math.floor(withPtsCount / fixtures.length * 100)}% ${tr('ของทั้งหมด')}`, tone: withPtsCount < fixtures.length ? 'warn' : 'ok' } : null) },
+            { label: 'มีรูปเครื่อง', value: withImgCount, unit: tr('ตัว') },
+            { label: 'จุดที่ต้องดูแล', value: statusRows.length, unit: tr('จุด'),
+              ...(overCount ? { note: `${tr('เกินเพดาน')} ${overCount} ${tr('จุด')}`, tone: 'bad' } : null) },
+          ]}>
           {!statusRows.length ? (
             <div style={{ background: 'var(--green-dim)', border: '1px solid var(--green-line)',
                           borderRadius: 'var(--r-md)', padding: '14px 16px', fontSize: 13 }}>
@@ -591,7 +594,8 @@ export default function FixtureRegistry() {
               </table>
             </div>
           )}
-        </div>
+          </StdOverview>
+        </>
       ) : !fx ? (
         <div style={{ fontSize: 13, color: 'var(--muted)' }}>
           {!fixtures.length && (
