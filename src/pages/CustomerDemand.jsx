@@ -11,6 +11,7 @@ import PageHeader from '../components/PageHeader';
 import Page, { usePageTools } from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
+import SearchSelect from '../components/SearchSelect';
 import { ALL } from '../utils/filterLabels';
 import useTabParam from '../utils/useTabParam';
 import { buildPnIndex, pickStockMat, stockLookupKeys, matIssueText } from '../utils/matResolve';
@@ -712,7 +713,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
       {/* Modal คีย์ order ด่วน — ปิดได้จากปุ่มเท่านั้น (มีฟอร์ม ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5) */}
       {showAdd && (
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(94vw, 460px)', maxHeight: '92vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
+          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(94vw, 560px)', maxHeight: '92vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่ม order ด่วน (คีย์มือ)')}</>}</span>
               <button onClick={() => setShowAdd(false)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>✕</button>
@@ -722,15 +723,26 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                 {tr("สำหรับ order ที่ลูกค้าสั่งเพิ่มนอกไฟล์ EDI — ใบนี้จะเข้าชาร์ต/walkback/หัก stock เหมือน order ปกติ และ")}<strong>{tr('ไม่ถูกแทนที่')}</strong>{tr("ตอนอัพโหลด 862 รอบถัดไป (แทนที่เฉพาะใบจาก")} EDI)
               </div>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{tr('ลูกค้า (Ship-to)')}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>
+                  <span>{tr('ลูกค้า (Ship-to)')}</span>
                   {/* เลือกจากทะเบียน ship_to_plants (active) — code นี้เป็น join key ของ custLabel/ชาร์ต/workflow ต่อลูกค้า พิมพ์เองไม่ได้ (2026-09-07)
                       ค่าที่ติดมาแต่ไม่อยู่ในทะเบียน active คงไว้เป็นตัวเลือก ⚠ ไม่ล้างเงียบ (save จะถามยืนยัน) */}
-                  <select value={addForm.customer} onChange={e => setAddForm(f => ({ ...f, customer: e.target.value }))} style={inputSt}>
-                    <option value="">{tr('— ไม่ระบุลูกค้า —')}</option>
-                    {addForm.customer && !(shipToCodes || []).includes(addForm.customer) && <option value={addForm.customer}>⚠ {addForm.customer} {tr('(นอกทะเบียน)')}</option>}
-                    {(shipToCodes || []).map(c => <option key={c} value={c}>{custLabel(c)}</option>)}
-                  </select>
-                </label>
+                  {(() => {
+                    const emptyPh = tr('— ไม่ระบุลูกค้า —');
+                    return (
+                      <SearchSelect
+                        value={addForm.customer || ''}
+                        options={[
+                          { id: '', label: emptyPh },
+                          ...(addForm.customer && !(shipToCodes || []).includes(addForm.customer) ? [{ id: addForm.customer, label: `⚠ ${addForm.customer} ${tr('(นอกทะเบียน)')}` }] : []),
+                          ...(shipToCodes || []).map(c => ({ id: c, label: custLabel(c) })),
+                        ]}
+                        onChange={({ id, opt }) => { if (opt) setAddForm(f => ({ ...f, customer: id })); }}
+                        placeholder={emptyPh}
+                      />
+                    );
+                  })()}
+                </div>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>MAT No. *
                   {/* picker กลาง Product Master + กลุ่ม 📜 MAT ที่เคยบันทึกไว้ (นอกทะเบียน → save ถามยืนยัน) · เลือกแล้วเติมชื่อพาร์ทให้ (2026-09-07) */}
                   <ProductSelect products={prodMaster} value={addForm.mat_no} placeholder={tr('ค้น MAT / ชื่อพาร์ท / P/N…')} history={shipMatHist}
@@ -1218,14 +1230,25 @@ function WorkflowSection({ canEdit }) {
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{tr('ชุดเฟสของ:')}</span>
-        <select value={scope} onChange={e => setScope(e.target.value)} style={{ ...inputSt, width: 220 }}>
-          <option value="">{tr('ค่ามาตรฐาน (ทุกลูกค้า)')}</option>
-          {codes.map(c => (
-            <option key={c.code} value={c.code}>
-              {c.customer_name && c.customer_name !== c.code ? `${c.customer_name} (${c.code})` : c.code}
-            </option>
-          ))}
-        </select>
+        <div style={{ width: 220 }}>
+          {(() => {
+            const defPh = tr('ค่ามาตรฐาน (ทุกลูกค้า)');
+            return (
+              <SearchSelect
+                value={scope || ''}
+                options={[
+                  { id: '', label: defPh },
+                  ...codes.map(c => ({
+                    id: c.code,
+                    label: c.customer_name && c.customer_name !== c.code ? `${c.customer_name} (${c.code})` : c.code,
+                  })),
+                ]}
+                onChange={({ id, opt }) => { if (opt) setScope(id); }}
+                placeholder={defPh}
+              />
+            );
+          })()}
+        </div>
         {scope && steps.length === 0 && canEdit && (
           <button onClick={copyFromDefault} style={btn(false)}>{tr('คัดลอกจากค่ามาตรฐาน')}</button>
         )}
@@ -1457,7 +1480,7 @@ export default function CustomerDemand() {
   return (
     <Page>
       <PageHeader
-        title={tr('Delivery — ติดตามการส่งงานลูกค้า')} icon="🚚"
+        title={tr('Delivery — ติดตามการส่งงานลูกค้า')}
         tabs={[
           { key: 'shipping', label: 'Shipping Chart' },
           { key: 'log', label: tr("ประวัติ order เข้าระบบ") },
