@@ -19,6 +19,7 @@ import NoticeBar from '../components/NoticeBar';
 import Modal from '../components/Modal';   // 🪟 กรอบป็อปอัพกลาง (UI §6.51)
 import Segmented from '../components/Segmented';
 import SearchInput from '../components/SearchInput';
+import SearchSelect from '../components/SearchSelect';
 import LineScopeSelect from '../components/LineScopeSelect';
 import MachineSelect from '../components/MachineSelect';
 import { toast } from '../components/Toast';
@@ -84,9 +85,9 @@ const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--tex
 const fmtDate = (iso) => (iso ? fmtDateTime(iso) || '—' : '—');   // ของกลาง (ปี พ.ศ./ค.ศ. ตามภาษา)
 
 function GradeChip({ res }) {
-  if (!res?.grade) return <span style={chip('var(--muted)')} title={tr(critReasonText(res))}>{tr('ไม่มีเกรด')}</span>;
+  if (!res?.grade) return <span style={chip('var(--muted)')} data-tip={tr(critReasonText(res))}>{tr('ไม่มีเกรด')}</span>;
   const m = GRADE_META[res.grade];
-  return <span style={chip(m.color)} title={tr(m.hint)}>{tr('เกรด')} {m.label}</span>;
+  return <span style={chip(m.color)} data-tip={tr(m.hint)}>{tr('เกรด')} {m.label}</span>;
 }
 
 export default function Tpm() {
@@ -175,15 +176,13 @@ export default function Tpm() {
   };
 
   const header = (
-    <PageHeader title={tr('TPM — บำรุงรักษาทวีผล')} icon="🛠️"
-      sub={tr('8 เสาหลัก · แต่ละเสามีกี่ขั้น ระบบรองรับแล้วแค่ไหน ขาดอะไร · F-Tag · เกรดเครื่อง · ขั้น AM รายเครื่อง')}
-      tabs={TABS.map(t => ({ key: t.key, label: tr(t.label) }))}
+    <PageHeader title={tr('TPM — บำรุงรักษาทวีผล')}
+      tabs={TABS}
       tab={tab} onTab={setTab}
-      actions={tab === 'ftag' && canTag ? (
-        <button type="button" className="pg-btn primary" onClick={() => setNewTag({ color: 'red', machine_no: '', machine_id: null, line_name: '', type_key: '', detail: '' })}>
-          + {tr('ติดแท็ก')}
-        </button>
-      ) : null}
+      tools={[
+        { key: 'refresh', onClick: () => { load(); tpm.reload?.(); teamData.reload?.(); } },
+        ...(tab === 'ftag' && canTag ? [{ key: 'add', label: 'ติดแท็ก F-Tag', onClick: () => setNewTag({ color: 'red', machine_no: '', machine_id: null, line_name: '', type_key: '', detail: '' }) }] : []),
+      ]}
       filters={FILTER_TABS.includes(tab) ? (<>
         <LineScopeSelect lines={lines} section={scope.section} line={scope.line}
           onChange={(sec, line, info) => setScope({ section: sec, line, names: info?.lines?.length ? info.lines : (sec || line ? [line || sec] : null) })} />
@@ -341,7 +340,7 @@ function FtagBoard({ tags, mos, moErr, typeLabel, inScope, match, canTag, canRep
   if (tags == null) return <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>;
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
         {[[tr('แท็กค้าง'), openRows.length, 'var(--amber)'], [tr('แท็กแดงค้าง'), red, 'var(--red)'], [tr('ค้างเกิน 14 วัน'), old, 'var(--red)'],
           [`${tr('ปิดแล้ว')} (${DONE_DAYS} ${tr('วัน')})`, scoped.length - openRows.length, 'var(--green)']].map(([k, v, c]) => (
           <div key={k} style={card}><div style={{ fontSize: 12, color: 'var(--text2)' }}>{k}</div><div style={{ fontSize: 26, fontWeight: 800, color: c }}>{v}</div></div>
@@ -382,7 +381,7 @@ function FtagBoard({ tags, mos, moErr, typeLabel, inScope, match, canTag, canRep
               {canTag && (a.toMo || a.close || a.cancel || a.recolor) && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {a.toMo && <button type="button" className="pg-btn primary" disabled={!canReportMo}
-                    title={canReportMo ? '' : tr('ต้องมีสิทธิ์แจ้งซ่อม')} onClick={() => onAct('mo', t)}>📝 {tr('เปิดใบซ่อม MO')}</button>}
+                    data-tip={canReportMo ? undefined : tr('ต้องมีสิทธิ์แจ้งซ่อม')} onClick={() => onAct('mo', t)}>{tr('เปิดใบซ่อม MO')}</button>}
                   {a.close && <button type="button" className="pg-btn" onClick={() => onAct('close', t)}>✓ {tr('ปิดแท็ก')}</button>}
                   {a.recolor && <button type="button" className="pg-btn" onClick={() => onAct('recolor', t)}>
                     {t.color === 'red' ? tr('เปลี่ยนเป็นแท็กขาว') : tr('เปลี่ยนเป็นแท็กแดง')}</button>}
@@ -426,9 +425,9 @@ function CritBoard({ machines, critByMachine, factors, th, inScope, match, canAs
         {byKind.length - scoped.length > 0 ? ` · ${tr('ซ่อน')} ${byKind.length - scoped.length} ${tr('เครื่องที่อยู่นอกไลน์/คำค้นที่เลือก')}` : ''}
         {shown.length > LIMIT ? ` · ${tr('แสดง')} ${LIMIT} ${tr('แรก จาก')} ${shown.length} — ${tr('เลือกไลน์หรือค้นหาเพื่อแคบลง')}` : ''}
       </div>
-      <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead><tr style={{ background: 'var(--bg2)', textAlign: 'left' }}>
+      <div className="table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
+        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead><tr style={{ background: 'var(--core-head, var(--bg3))', textAlign: 'left' }}>
             {[tr('เครื่อง'), tr('ไลน์'), tr('เกรด'), tr('ที่มา'), tr('ประเมินโดย'), ''].map((h, i) => <th key={i} style={{ padding: '8px 10px', fontSize: 12 }}>{h}</th>)}
           </tr></thead>
           <tbody>
@@ -529,7 +528,7 @@ function NewTagModal({ form, setForm, types, machines, lines, saving, onClose, o
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   return (
     /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 */
-    <Modal title={<>🏷️ {tr('ติดแท็กความผิดปกติ')}</>} width={640} busy={saving} onClose={onClose}
+    <Modal title={tr('ติดแท็กความผิดปกติ')} width={560} busy={saving} onClose={onClose}
       footer={<>
         <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ยกเลิก')}</button>
         <BusyButton variant="primary" onClick={onSave} busy={saving} busyLabel={tr('กำลังบันทึก…')}>{tr('ติดแท็ก')}</BusyButton>
@@ -544,11 +543,10 @@ function NewTagModal({ form, setForm, types, machines, lines, saving, onClose, o
           <MachineSelect value={form.machine_no} machines={machines} lines={lines}
             onChange={(m) => setForm(f => ({ ...f, machine_no: m?.machine_no || '', machine_id: m?.id || null, line_name: m?.line_name || '' }))} /></label>
         {form.machine_no && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไลน์')}: {form.line_name || tr('(เครื่องนี้ไม่ได้ผูกไลน์ในทะเบียน)')}</div>}
-        <label><span style={lbl}>{tr('ประเภทความผิดปกติ')}</span>
-          <select value={form.type_key} onChange={e => set('type_key', e.target.value)} style={inp}>
-            <option value="">{tr('— ไม่ระบุ —')}</option>
-            {types.filter(t => t.is_active !== false).map(t => <option key={t.key} value={t.key}>{tr(t.label)}</option>)}
-          </select></label>
+        <div><span style={lbl}>{tr('ประเภทความผิดปกติ')}</span>
+          <SearchSelect value={form.type_key} placeholder={tr('— ไม่ระบุ —')} inputStyle={inp}
+            options={types.filter(t => t.is_active !== false).map(t => ({ id: t.key, label: t.label }))}
+            onChange={({ id }) => set('type_key', id)} /></div>
         <label><span style={lbl}>{tr('สิ่งที่พบ')} *</span>
           <textarea value={form.detail} onChange={e => set('detail', e.target.value)} style={{ ...inp, minHeight: 80 }}
             placeholder={tr('เช่น น้ำมันรั่วที่ข้อต่อสายไฮดรอลิกด้านซ้าย')} /></label>
@@ -562,7 +560,7 @@ function TagActionModal({ act, setAct, saving, canReportMo, typeLabel, onClose, 
   const title = { close: tr('ปิดแท็ก'), cancel: tr('ยกเลิกแท็ก'), mo: tr('เปิดใบซ่อม MO จากแท็ก'), recolor: tr('เปลี่ยนสีแท็ก') }[kind];
   return (
     /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 */
-    <Modal title={<>{title} — {tag.tag_no}</>} width={520} busy={saving} onClose={onClose}
+    <Modal title={<>{title} — {tag.tag_no}</>} width={560} busy={saving} onClose={onClose}
       footer={<>
         <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ปิดหน้าต่าง')}</button>
         <BusyButton variant="primary" onClick={onSave} busy={saving} disabled={saving || (kind === 'mo' && !canReportMo)} busyLabel={tr('กำลังบันทึก…')}>{tr('ยืนยัน')}</BusyButton>
@@ -575,10 +573,9 @@ function TagActionModal({ act, setAct, saving, canReportMo, typeLabel, onClose, 
         )}
         {kind === 'mo' && (<>
           {!canReportMo && <NoticeBar tone="bad">{tr('ต้องมีสิทธิ์แจ้งซ่อม (mtn_repair:report) จึงเปิดใบซ่อมได้')}</NoticeBar>}
-          <label><span style={lbl}>{tr('ส่งให้ทีม')}</span>
-            <select value={act.team} onChange={e => setAct(a => ({ ...a, team: e.target.value }))} style={inp}>
-              {moTeamOptions().map(t => <option key={t.key} value={t.key}>{tr(t.name)}</option>)}
-            </select></label>
+          <div><span style={lbl}>{tr('ส่งให้ทีม')}</span>
+            <Segmented label={tr('ส่งให้ทีม')} value={act.team} onChange={v => setAct(a => ({ ...a, team: v }))}
+              options={moTeamOptions().map(t => ({ value: t.key, label: t.name }))} /></div>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ใบซ่อมเปิดที่ขั้น 1 (แจ้งซ่อม) ในนามคุณ · แท็กจะปิดเองเมื่อใบซ่อมปิด')}</div>
         </>)}
         {kind === 'recolor' && <div style={{ fontSize: 13 }}>{tag.color === 'red' ? tr('เปลี่ยนเป็นแท็กขาว (ผู้ปฏิบัติงานแก้เองได้)?') : tr('เปลี่ยนเป็นแท็กแดง (ต้องใช้ช่าง)?')}</div>}
@@ -593,7 +590,7 @@ function AssessModal({ assess, setAssess, factors, th, saving, onClose, onSave }
   const m = assess.machine;
   return (
     /* ฟอร์ม — ไม่ปิดจาก backdrop (UI §5) · <Modal> กลาง §6.51 */
-    <Modal title={<>{tr('ประเมินระดับความสำคัญ')} — {m.machine_no}</>} width={640} busy={saving} onClose={onClose}
+    <Modal title={<>{tr('ประเมินระดับความสำคัญ')} — {m.machine_no}</>} width={560} busy={saving} onClose={onClose}
       footer={<>
         <button type="button" className="pg-btn" onClick={onClose} disabled={saving}>{tr('ยกเลิก')}</button>
         <BusyButton variant="primary" onClick={onSave} busy={saving} busyLabel={tr('กำลังบันทึก…')}>{tr('บันทึก')}</BusyButton>
