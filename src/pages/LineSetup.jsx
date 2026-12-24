@@ -22,6 +22,7 @@ import CollapseCard from '../components/CollapseCard';
 import DeliveryPointPanel from '../components/DeliveryPointPanel';
 import LinePartCallPanel from '../components/LinePartCallPanel';
 import SearchSelect from '../components/SearchSelect';
+import Segmented from '../components/Segmented';
 import LineSelect, { lineOptions, lineOptionLabel } from '../components/LineSelect';
 import { UNIT_KINDS, UNIT_PRODUCTION, UNIT_SUPPORT, isSupportUnit, splitUnitKinds } from '../utils/unitKind';
 import PersonSelect from '../components/PersonSelect';
@@ -1037,7 +1038,7 @@ export default function LineSetup({ embedded = false } = {}) {
   const stationPillsOn = showPills;
   const pillSt = {
     background: 'rgba(0,0,0,0.78)', borderRadius: 4, padding: '1px 6px',
-    fontWeight: 700, color: '#fff', whiteSpace: 'nowrap',
+    fontWeight: 700, color: 'var(--scrim-ink)', whiteSpace: 'nowrap',
     overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: pillMaxW,
     fontSize: PILL_FONT, lineHeight: 1.35,
   };
@@ -1174,7 +1175,7 @@ export default function LineSetup({ embedded = false } = {}) {
                     <span style={{ fontSize: pinIconSz, lineHeight: 1 }}><Icon glyph="📍" size="1em" /></span>
                     {(stationPillsOn || isSelected) && (
                     <div style={{ ...pillStackSt, ...pillEdgeStyle(pillEdgeAlign(left, { pillW: pillMaxW, mapW: imgBox?.rw || 0 })) }}>   {/* หมุดใกล้ขอบ: ป้ายชิดขอบหมุด ไม่ตกกรอบผัง */}
-                      <div style={{ ...pillSt, color: isSelected ? 'var(--green)' : '#fff' }}>
+                      <div style={{ ...pillSt, color: isSelected ? 'var(--green)' : 'var(--scrim-ink)' }}>
                         {st.station_name}
                       </div>
                       {st.skill_allowance && (
@@ -1244,7 +1245,7 @@ export default function LineSetup({ embedded = false } = {}) {
                     <span style={{ fontSize: subPinIconSz, lineHeight: 1 }}><Icon glyph="⚙️" size="1em" /></span>
                     {(pillsOn || isSelected || isConnectSource) && (
                       <div style={{ ...pillStackSt, ...pillEdgeStyle(pillEdgeAlign(left, { pillW: subPillMaxW, mapW: imgBox?.rw || 0 })) }}>
-                        <div style={{ ...subPillSt, color: isConnectSource ? 'var(--amber)' : isSelected ? 'var(--green)' : '#fff' }}>
+                        <div style={{ ...subPillSt, color: isConnectSource ? 'var(--amber)' : isSelected ? 'var(--green)' : 'var(--scrim-ink)' }}>
                           {p.machine_no}
                         </div>
                         {mc?.machine_name && (
@@ -1448,11 +1449,14 @@ export default function LineSetup({ embedded = false } = {}) {
                 onChange={e => setNewLineName(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleAddLine()}
                 style={{ flex: 1, fontSize: 13, padding: '8px 10px' }} />
-              <select value={newLineSection} onChange={e => setNewLineSection(e.target.value)}
-                style={{ fontSize: 12, padding: '8px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', flexShrink: 0, width: 'auto' }}>
-                <option value="">Section</option>
-                {sectionOptsInScope.map(s => <option key={s} value={s}>{tr(s)}</option>)}
-              </select>
+              <div style={{ flexShrink: 0, width: 120 }}>
+                <SearchSelect
+                  value={newLineSection}
+                  options={[{ id: '', label: 'Section' }, ...sectionOptsInScope.map(s => ({ id: s, label: tr(s) }))]}
+                  onChange={({ id, opt }) => { if (opt) setNewLineSection(id); }}
+                  placeholder="Section"
+                />
+              </div>
             </div>
             {/* 2026-09-07: <LineSelect> ส่งเฉพาะไลน์ราก · cascade: เลือก section แล้วเห็นเฉพาะไลน์แม่ของ section นั้น (2026-07-21) */}
             <LineSelect includeSupport lines={lines.filter(l => !l.parent_line_name && (!newLineSection || l.section === newLineSection))}
@@ -1574,12 +1578,14 @@ export default function LineSetup({ embedded = false } = {}) {
                 {formData.skill_allowance && (
                   <div style={{ marginTop: 8 }}>
                     <label style={labelSt}>{tr('ประเภทค่าฝีมือ')}</label>
-                    <select value={formData.skill_allowance_type}
-                      onChange={e => setFormData({ ...formData, skill_allowance_type: e.target.value })}
-                      style={{ marginTop: 4, width: '100%' }}>
-                      <option value="">{tr('-- เลือกประเภท --')}</option>
-                      {skillAllowanceTypes.map(t => <option key={t} value={t}>{tr(t)}</option>)}
-                    </select>
+                    <div style={{ marginTop: 4 }}>
+                      <SearchSelect
+                        value={formData.skill_allowance_type || ''}
+                        options={[{ id: '', label: tr('-- เลือกประเภท --') }, ...skillAllowanceTypes.map(t => ({ id: t, label: tr(t) }))]}
+                        onChange={({ id, opt }) => { if (opt) setFormData(p => ({ ...p, skill_allowance_type: id })); }}
+                        placeholder={tr('-- เลือกประเภท --')}
+                      />
+                    </div>
                   </div>
                 )}
                 <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
@@ -1960,20 +1966,22 @@ export default function LineSetup({ embedded = false } = {}) {
             </div>
             <div style={{ marginBottom: 12 }}>
               <label style={labelSt}>{tr('ประเภทไลน์')}</label>
-              <select value={lineType} disabled={!canEdit}
-                onChange={e => setLineType(e.target.value)}
-                style={{ marginTop: 4, fontSize: 13, fontWeight: 600 }}>
-                <option value="">{tr('— ยังไม่ระบุ —')}</option>
-                {LINE_TYPES.map(t => <option key={t.value} value={t.value}>{tr(t.label)}</option>)}
-              </select>
+              <div style={{ marginTop: 4 }}>
+                <SearchSelect
+                  value={lineType || ''}
+                  disabled={!canEdit}
+                  options={[{ id: '', label: tr('— ยังไม่ระบุ —') }, ...LINE_TYPES.map(t => ({ id: t.value, label: tr(t.label) }))]}
+                  onChange={({ id, opt }) => { if (opt) setLineType(id); }}
+                  placeholder={tr('— ยังไม่ระบุ —')}
+                />
+              </div>
             </div>
             <div style={{ marginBottom: 12 }}>
               <label style={labelSt}>{tr('รูปแบบการไหลงาน (บอร์ด Heijunka)')}</label>
-              <select value={flowMode} disabled={!canEdit}
-                onChange={e => setFlowMode(e.target.value)}
-                style={{ marginTop: 4, fontSize: 13, fontWeight: 600 }}>
-                {FLOW_MODES.map(t => <option key={t.value} value={t.value}>{tr(t.label)}</option>)}
-              </select>
+              <div style={{ marginTop: 4 }}>
+                <Segmented size="sm" value={flowMode} onChange={setFlowMode}
+                  options={FLOW_MODES.map(t => ({ value: t.value, label: tr(t.label), disabled: !canEdit }))} />
+              </div>
               <div style={{ marginTop: 5 }}>
                 <Hint label={tr('โหมดนี้ทำอะไร')}>
                   {flowMode === 'parallel_machine'
