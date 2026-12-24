@@ -634,10 +634,17 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
         <SideFilterChips value={sideFilter} onChange={setSideFilter} counts={sideCounts} unit={tr("รายการ")}
           labels={{ inbound: 'ของป้อนไลน์ (2xx·3xx·5xx)', outbound: 'FG รอส่ง (1xx)' }} />
         {!showTxn && groupMode === 'sloc' && !areaInBar && (
-          <select value={areaActive} onChange={e => setAreaFilter(e.target.value)} aria-label={tr('เลือกพื้นที่ SAP')}>
-            <option value="">{allOf('พื้นที่ SAP')}</option>
-            {groups.map(g => <option key={g.key} value={g.key}>{g.title} ({g.parts.length})</option>)}
-          </select>
+          <div style={{ width: 200 }}>
+            <SearchSelect
+              value={areaActive || ''}
+              options={[
+                { id: '', label: allOf('พื้นที่ SAP') },
+                ...groups.map(g => ({ id: g.key, label: `${g.title} (${g.parts.length})` })),
+              ]}
+              onChange={({ id, opt }) => { if (opt) setAreaFilter(id); }}
+              placeholder={allOf('พื้นที่ SAP')}
+            />
+          </div>
         )}
         {!showTxn && (
           <input type="search" hidden data-tool-search="1" value={stockQ} onChange={e => setStockQ(e.target.value)}   /* 09/12 user: ซ้ำกับ 🔍 ขวาบน ⇒ ซ่อน · ปุ่ม 🔍 พิมพ์ลงช่องนี้ */
@@ -742,7 +749,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           ตัวนับนับหลังกรองไลน์แล้ว → เลขบนชิปตรงกับที่เห็นในตารางเสมอ */}
 
       {/* Summary chips */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))', gap:10, marginBottom:16 }}>
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(min(140px,100%),1fr))', gap:10, marginBottom:16 }}>
         {/* 📏 ตัวเลขต้องมีหน่วย + ฐานเทียบ (UI §6.18 ข้อ 4) — "1" เฉยๆ ตอบไม่ได้ว่ามากหรือน้อย
             "Stock หมด" เป็นส่วนหนึ่งของ "รายการพาร์ท" จึงบอกสัดส่วนของยอดรวมกำกับ */}
         {[
@@ -1493,10 +1500,9 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                       ⇒ รอบที่ตั้ง 'all' ไม่มีวัน match → ขึ้นบนบอร์ดแต่ได้ 0 พาร์ทตลอดกาล
                       (ตรวจแล้วไม่มีแถวไหนใช้ 'all' เลย — ถอดได้ไม่กระทบใคร)
                       จะรองรับจริงต้องแก้ `roundWindows`/`roundAlloc` ให้แยกคีย์ตามกะด้วย ไม่ใช่แค่ปล่อยตัวเลือกไว้ */}
-                  <select value={form.shift} onChange={e => setForm(f => ({ ...f, shift: e.target.value, round_no: editId ? f.round_no : String(nextRoundNo(f.line_name, e.target.value)) }))} style={inputSt}>
-                    <option value="day">{tr('กะเช้า (day)')}</option>
-                    <option value="night">{tr('กะดึก (night)')}</option>
-                  </select>
+                  <Segmented size="sm" value={form.shift}
+                    onChange={v => setForm(f => ({ ...f, shift: v, round_no: editId ? f.round_no : String(nextRoundNo(f.line_name, v)) }))}
+                    options={[{ value: 'day', label: 'กะเช้า (day)' }, { value: 'night', label: 'กะดึก (night)' }]} />
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, lineHeight: 1.5 }}>
                     {tr("กะดึกต้องตั้งรอบของตัวเองแยก — รอบกะเช้าไม่ครอบกะดึกให้")}
                   </div>
@@ -1889,10 +1895,9 @@ function InflowRulesTab({ canEdit }) {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{tr('ชนิดเงื่อนไข')}</span>
-              <select value={form.match_type} onChange={e => setForm(f => ({ ...f, match_type: e.target.value }))} style={{ ...inputSt, width: 150 }}>
-                <option value="prefix">{tr('MAT ขึ้นต้นด้วย…')}</option>
-                <option value="mat">{tr('MAT ตรงตัว')}</option>
-              </select>
+              <Segmented size="sm" value={form.match_type}
+                onChange={v => setForm(f => ({ ...f, match_type: v }))}
+                options={[{ value: 'prefix', label: 'MAT ขึ้นต้นด้วย…' }, { value: 'mat', label: 'MAT ตรงตัว' }]} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{form.match_type === 'prefix' ? tr('เลขขึ้นต้น (เช่น 1, 2)') : 'MAT No.'}</span>
@@ -2063,7 +2068,7 @@ export default function LineStock() {
   return (
     <Page top="flush">
       <PageHeader layout="std"
-        title={tr('Store ส่วนกลาง')} icon="📦"
+        title={tr('Store ส่วนกลาง')}
         tabs={tabs} tab={activeTab} onTab={setActiveTab} tools={tools}
       />
 
