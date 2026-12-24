@@ -1561,6 +1561,18 @@ html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }
   .tool-tip-host:focus-visible::after { opacity: 1; visibility: visible; transform: translateY(0); }
 }
 
+/* 💬 tooltip กลางของ `data-tip` ทุกจุดที่ไม่ใช่ปุ่ม Tool Bar — วาดโดย components/TipHost.jsx (24/12 · UI §6.68) */
+.app-tip {
+  position: fixed; z-index: 10050; pointer-events: none;
+  max-width: min(360px, calc(100vw - 16px)); width: max-content;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border2); border-radius: var(--r-md);
+  box-shadow: var(--shadow-float); padding: 5px 9px;
+  font-size: 12px; font-weight: 600; line-height: 1.45;
+  white-space: pre-line; overflow-wrap: anywhere;
+}
+@media print { .app-tip { display: none; } }
+
 /* 🎚️ <Switch> เปิด/ปิดการแสดงผล (21/12 · UI §6.67) — ขนาดคงที่ทั้ง 2 สถานะ ของข้างๆ ไม่ขยับ */
 .sw {
   display: inline-flex; align-items: center; gap: 8px; min-height: var(--ctl-h); padding: 0 6px 0 0;
