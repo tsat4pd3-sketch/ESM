@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
-import { OBEYA_TITLE, OBEYA_ICON } from '../utils/obeyaPage';
+import { OBEYA_TITLE } from '../utils/obeyaPage';
 import { wavg, orderPlanQty, dtMinBySession, oeeTargetForLines, buildCtMap, sessionProducedQty, ppmFromDefects, fmtPpm, QBIN_EMBED, dtCategoryOf } from '../utils/oee';
 import { liveOeeByLine } from '../lib/liveLineOee';
 import { loadAffectsLanes } from '../utils/affectsLanes';
@@ -406,7 +406,7 @@ function ProductionView({ d, ctx, onRetry }) {
 
     <Section title={tr('ไลน์ที่ต้องเข้าไปช่วยก่อน')} sub={`${tr("เรียงจาก % ทำได้น้อยสุด · วันงาน")} ${fmtDate(workDate)}`}>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ ...tableSt, minWidth: 620 }}>
+        <table className="rec-list table-sticky" style={{ ...tableSt, minWidth: 620 }}>
           <thead><tr><th style={TH}>{tr('ไลน์')}</th><th style={THR}>{tr('เป้า')}</th><th style={THR}>{tr('ผลิตได้')}</th><th style={THR}>%</th><th style={THR}>OEE</th><th style={THR}>{tr('DT (น.)')}</th><th style={THR}>NG</th></tr></thead>
           <tbody>
             {lineRows.map(l => (
@@ -572,7 +572,7 @@ function MaintenanceView({ d, ctx, onRetry }) {
     <Section title={tr('⚠️ เครื่องที่หยุดซ้ำ แต่ยังไม่มีใบแจ้งซ่อม')} tone="warn"
       sub={tr('ฝ่ายผลิตลง downtime ไว้แต่ไม่ได้เปิดใบซ่อม → ช่างไม่เห็นงาน · เรียงตามนาทีที่เสียไปมากสุด (30 วัน)')}>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ ...tableSt, minWidth: 640 }}>
+        <table className="rec-list table-sticky" style={{ ...tableSt, minWidth: 640 }}>
           <thead><tr><th style={TH}>{tr('เครื่อง')}</th><th style={TH}>{tr('ไลน์')}</th><th style={THR}>{tr('ครั้ง')}</th><th style={THR}>{tr('รวม (นาที)')}</th><th style={TH}>{tr('สาเหตุที่พบบ่อย')}</th><th style={TH}></th></tr></thead>
           <tbody>
             {gap.slice(0, 12).map(m => (
@@ -595,7 +595,7 @@ function MaintenanceView({ d, ctx, onRetry }) {
 
     <Section title={tr('PM ที่ใกล้ครบกำหนด (14 วันข้างหน้า)')}>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ ...tableSt, minWidth: 520 }}>
+        <table className="rec-list table-sticky" style={{ ...tableSt, minWidth: 520 }}>
           <thead><tr><th style={TH}>{tr('อุปกรณ์')}</th><th style={TH}>{tr('ไลน์')}</th><th style={TH}>{tr('ครบกำหนด')}</th><th style={THR}>{tr('เหลือ (วัน)')}</th></tr></thead>
           <tbody>
             {[...overdue, ...dueSoon].slice(0, 12).map(p => (
@@ -715,7 +715,7 @@ function StoreView({ d, ctx, onRetry }) {
 
     <Section title={tr('พาร์ทที่ต้องเติมก่อน')} sub={tr('เรียงจากขาดมากสุดเทียบ Min')}>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ ...tableSt, minWidth: 600 }}>
+        <table className="rec-list table-sticky" style={{ ...tableSt, minWidth: 600 }}>
           <thead><tr><th style={TH}>MAT</th><th style={TH}>{tr('ชื่อ')}</th><th style={THR}>{tr('คงเหลือ')}</th><th style={THR}>Min</th><th style={THR}>{tr('ขาด')}</th></tr></thead>
           <tbody>
             {under.slice(0, 12).map(r => (
@@ -1034,8 +1034,6 @@ export default function DeptDashboard({ embedded = false, tabs, tab: hubTab, onT
   }, [cfg, ctx, lines.length]);
   useEffect(() => { load(); }, [load]);
 
-  const scopeText = scopeSet ? `${scopeSet.size} ${tr("ไลน์ในขอบเขตของคุณ")}` : tr("ทุกไลน์");
-
   return (
     <Page style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {/* ── หัวเพจ = `<PageHeader>` ตามกฎ UI-CONVENTIONS §6.8 ──
@@ -1043,9 +1041,8 @@ export default function DeptDashboard({ embedded = false, tabs, tab: hubTab, onT
             ซึ่งเป็นอาการที่ PageHeader ถูกสร้างมาแก้พอดี · แก้แล้ว 2026-08-26)
            ⚠️ ยังไม่ใช้ `useTabParam` โดยตั้งใจ — `?dept=` ต้องเขียนลง URL เสมอ (default ต่างกันตาม role) */}
         <PageHeader
-          title={embedded ? OBEYA_TITLE : tr('Dashboard ส่วนงาน')} icon={embedded ? OBEYA_ICON : '📊'}
-          sub={<>{tr('วันงาน')} {fmtDate(workDate)} · {scopeText} {tr('· อ่านอย่างเดียว (กดที่รายการเพื่อไปหน้าที่ทำงานจริง)')}</>}
-          actions={<button type="button" className="pg-btn" onClick={load}>{tr('รีเฟรช')}</button>}
+          title={embedded ? OBEYA_TITLE : tr('Dashboard ส่วนงาน')}
+          tools={[{ key: 'refresh', onClick: load, disabled: loading }]}
           /* 📑 KPI รายเดือน ย้ายไป `/obeya?tab=table` แล้ว (17/09 · user ทักว่าซ้ำกับบอร์ด KPI ของ Obeya)
              เหตุผล: หน้านี้ตัดด้วย `?dept=` = หน้าที่/ฝ่าย · แต่ตาราง KPI ตัดด้วยส่วนงาน × กลุ่มไลน์ × ปี
              = แกนของ Obeya ⇒ มันไม่เคยใช้แกนของหน้านี้เลย (คอมเมนต์เดิมด้านล่างก็เขียนไว้เอง)
