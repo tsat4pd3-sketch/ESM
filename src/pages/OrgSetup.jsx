@@ -494,7 +494,7 @@ export default function OrgSetup() {
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
             <div style={colStyle} className="card">
               <strong style={{ fontSize: 13, color: 'var(--text2)', display: 'block', marginBottom: 10 }}>
-                {tr("เลือกกลุ่ม")} ({allLines.length})
+                {tr("เลือกกลุ่ม")}
               </strong>
               <div style={{ maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' }}>
                 {teamGroups.map(g => (<div key={g.path}>
@@ -521,7 +521,7 @@ export default function OrgSetup() {
             </div>
             <div style={colStyle} className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('TEAM / ทีม (')}{currentTeams.length})</strong>
+                <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('TEAM / ทีม')}</strong>
                 {canAddTeamHere(selLine) && (
                   <button className="tbtn" onClick={() => selLine && openCreate('team', selLine)} disabled={!selLine} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
                 )}
@@ -547,7 +547,7 @@ export default function OrgSetup() {
           {scope.mode === 'upper' ? (
             <div className="card" style={{ flexBasis: '100%', width: '100%', padding: 16 }}>
               <strong style={{ fontSize: 13, color: 'var(--text2)' }}>
-                {scope.node.name} · {tr(ORG_LEVEL_META[scope.node.kind]?.th || scope.node.kind)} <LevelNo kind={scope.node.kind} /> — {tr('ลูกโดยตรง')} ({upperKids.length})
+                {scope.node.name} · {tr(ORG_LEVEL_META[scope.node.kind]?.th || scope.node.kind)} <LevelNo kind={scope.node.kind} /> — {tr('ลูกโดยตรง')}
               </strong>
               <div style={{ fontSize: 11, color: 'var(--muted)', margin: '4px 0 10px' }}>
                 {tr('ชั้นนี้ไม่มีส่วน/แผนก/กลุ่มของตัวเอง — คลิกลูกเพื่อไล่ลง · ส่วนงานจัดที่ชั้นโรงงาน')}
@@ -569,7 +569,7 @@ export default function OrgSetup() {
           {/* Sections */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('SECTION / ส่วน (')}{shownSections.length}) <LevelNo kind="section" /></strong>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('SECTION / ส่วน')} <LevelNo kind="section" /></strong>
               {isAdmin && <button className="tbtn" onClick={() => openCreate('section', selPlantId || soloPlantId)} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>}
             </div>
             <div style={{ maxHeight: 'calc(100vh - 280px)', overflowY: 'auto' }}>
@@ -603,7 +603,7 @@ export default function OrgSetup() {
           {/* Departments */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('DEPARTMENT / แผนก (')}{currentDepts.length}) <LevelNo kind="department" /></strong>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('DEPARTMENT / แผนก')} <LevelNo kind="department" /></strong>
               {(selSection === ORPHAN ? isAdmin : canAddDeptHere(selSection)) && (
                 <button className="tbtn" onClick={() => selSection && openCreate('department', selSection === ORPHAN ? null : selSection)} disabled={!selSection} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
               )}
@@ -624,7 +624,7 @@ export default function OrgSetup() {
           {/* Lines */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('GROUP / กลุ่ม (')}{currentLines.length}) <LevelNo kind="line" /></strong>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('GROUP / กลุ่ม')} <LevelNo kind="line" /></strong>
               {canAddLineHere(selDept) && (
                 <button className="tbtn" onClick={() => selDept && openCreate('line', selDept)} disabled={!selDept} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
               )}
