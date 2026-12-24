@@ -2,7 +2,7 @@
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · แท็บสินค้า + สลับแท็บอยู่ที่ ProductMaster.jsx */
 import { wrongFileText, ImportButton } from '../../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { whichImport, rowsFromText } from '../../utils/importRegistry';
-import { useMemo, useState, useRef, useCallback, useEffect } from 'react';
+import { useMemo, useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useObjectUrl } from '../../utils/useObjectUrl';
 import { supabaseDR } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
@@ -18,9 +18,11 @@ import { slocLabel, STORE_SLOC_KINDS } from '../../utils/storageLoc';
 import StorageLocSelect from '../../components/StorageLocSelect';   // 🏠 ที่จัดเก็บหลักของพาร์ท (05/11)
 import { checkWriteRows } from '../../utils/dbWrite';
 import { uploadOpts } from '../../utils/storageUpload';
-import FilterBar from '../../components/FilterBar';
+import StdFilterBar from '../../components/StdFilterBar';
+import Segmented from '../../components/Segmented';
+import { RegSortTh } from '../../components/RegistryTable';
+import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
 import SearchInput from '../../components/SearchInput';
-import { ALL } from '../../utils/filterLabels';
 import { downloadCsvDoc } from '../../utils/csvDoc';
 import { tr } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สีสถานะชุดเดียวทั้งระบบ (ห้ามตั้ง hex เอง)
@@ -45,13 +47,26 @@ const EMPTY_PART = {
 
 const MAT_PREFIXES = MAT_CLASSES.map(c => ({ prefix: c.digit, label: `${c.digit}xxxxxxx — ${c.label}`, get color() { return c.color; } }));
 
-export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, reloadKey }) {
+/** ข้อความที่คนเห็นในแถว — ค้นหาช่องเดียวเทียบทุกคอลัมน์ (UI §6.69) */
+const partSearchText = (p, ix) => {
+  const ec = ecOf(ix, p.mat_no);
+  return [p.mat_no, p.part_name, p.part_no, p.supplier, p.uom, p.qty_per_pkg, p.home_sloc || tr('ยังไม่ตั้ง'), p.material_cost, p.standard_cost,
+    matClassOf(p.mat_no) ? matLabel(p.mat_no) : '', p.is_active ? tr('ใช้งาน') : tr('ปิดใช้'), ec?.supersededByMat, ec?.replacesMat];
+};
+const numOrNull = (v) => (v == null || v === '' ? null : Number(v));
+const PART_SORT = {
+  mat: p => p.mat_no, name: p => p.part_name, no: p => p.part_no, uom: p => p.uom, qty: p => numOrNull(p.qty_per_pkg), sloc: p => p.home_sloc,
+  matCost: p => numOrNull(p.material_cost), stdCost: p => numOrNull(p.standard_cost), supplier: p => p.supplier, active: p => (p.is_active ? 0 : 1),
+};
+
+export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvPreview, reloadKey }) {
   /* 📏 ทะเบียนหน่วยนับ — ทุกจุดที่เขียนหน่วยลงฐานผ่าน normUom (EA/pcs → PC · utils/uom.js) */
   const uomState = useUomUnitsState();
   const uomIdx = useMemo(() => buildUomIndex(uomState.rows), [uomState.rows]);
   const [parts, setParts]         = useState([]);
   const [search, setSearch]       = useState('');
   const [prefixFilter, setPFilter] = useState('');
+  const [sort, setSort]           = useState(NO_SORT);
   const [loading, setLoading]     = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editPart, setEditPart]   = useState(null);
@@ -134,33 +149,17 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
 
   useEffect(() => { load(); }, [load]);
 
-  const filtered = useMemo(() => {
-    let r = parts;
-    if (prefixFilter) r = r.filter(p => matMatches(p.mat_no, prefixFilter));
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      r = r.filter(p =>
-        p.part_name?.toLowerCase().includes(q) ||
-        p.mat_no?.toLowerCase().includes(q) ||
-        p.part_no?.toLowerCase().includes(q) ||
-        p.supplier?.toLowerCase().includes(q)
-      );
-    }
-    if (hideOld) r = r.filter(p => !ecOf(ecIx, p.mat_no)?.supersededByMat);
-    return r;
-  }, [parts, search, prefixFilter, hideOld, ecIx]);
+  const searched = useMemo(() => parts.filter(p => matchesSearch(search, partSearchText(p, ecIx))), [parts, search, ecIx]);
+  const inType = useMemo(() => (prefixFilter ? searched.filter(p => matMatches(p.mat_no, prefixFilter)) : searched), [searched, prefixFilter]);
+  const filtered = useMemo(
+    () => sortRows(hideOld ? inType.filter(p => !ecOf(ecIx, p.mat_no)?.supersededByMat) : inType, sort, PART_SORT),
+    [inType, hideOld, ecIx, sort]);
 
   /* นับจากชุดที่ "ผ่านตัวกรองอื่นแล้ว" เพื่อให้เลขบนปุ่มตรงกับที่จะถูกซ่อนจริง */
-  const supersededCount = useMemo(() => {
-    let r = parts;
-    if (prefixFilter) r = r.filter(p => matMatches(p.mat_no, prefixFilter));
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      r = r.filter(p => p.part_name?.toLowerCase().includes(q) || p.mat_no?.toLowerCase().includes(q)
-        || p.part_no?.toLowerCase().includes(q) || p.supplier?.toLowerCase().includes(q));
-    }
-    return countSuperseded(ecIx, r.map(p => p.mat_no));
-  }, [parts, search, prefixFilter, ecIx]);
+  const supersededCount = useMemo(() => countSuperseded(ecIx, inType.map(p => p.mat_no)), [inType, ecIx]);
+
+  /* ปุ่ม "เพิ่ม" อยู่บน Tool Bar ของหน้าแม่ (UI §6.69) */
+  useImperativeHandle(newRef, () => ({ open: openNew }));
 
   function openNew() { setEditPart(null); setForm(EMPTY_PART); setImageFile(null); setShowModal(true); }
   function openEdit(p) { setEditPart(p); setForm({ ...EMPTY_PART, ...p }); setImageFile(null); setShowModal(true); }
@@ -237,17 +236,12 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
     load();
   }
 
+  const th = (k, label, align = 'left', tip) => <RegSortTh k={k} sort={sort} onSort={setSort} align={align} tip={tip}>{label}</RegSortTh>;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {/* legend */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '10px 14px', background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', fontSize: 11 }}>
-        {MAT_PREFIXES.map(m => (
-          <span key={m.prefix} style={{ padding: '2px 10px', borderRadius: 'var(--r-lg)', background: `${tint(m.color, 'dim')}`, color: m.color, fontWeight: 700, fontFamily: 'monospace' }}>{tr(m.label)}</span>
-        ))}
-      </div>
-
-      {/* toolbar */}
-      <FilterBar>
+      <StdFilterBar>
+        <SearchInput value={search} onChange={setSearch} fields={tr('ทุกคอลัมน์ในตาราง')} />
         {supersededCount > 0 && (
           <button type="button" onClick={() => setHideOld(v => !v)}
             title={tr('rev เก่าที่ถูก EC แทนแล้ว — ของจริงอยู่ที่แท็บ Production')}
@@ -256,19 +250,14 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
             {hideOld ? '☑' : '☐'} {tr('ซ่อน rev ที่ถูกแทนแล้ว (')}{supersededCount})
           </button>
         )}
-        <select value={prefixFilter} onChange={e => setPFilter(e.target.value)}>
-          <option value="">{tr(ALL.type)}</option>
-          {MAT_PREFIXES.map(m => <option key={m.prefix} value={m.prefix}>{tr(m.label)}</option>)}
-        </select>
-        <SearchInput value={search} onChange={setSearch} fields="Part Name / Mat SAP / Part No. / Supplier" />
-        <span className="spacer" />
         {canCreate && <>
           <button onClick={downloadPartsTemplate} style={{ ...btnSecondary, fontSize: 12 }}>CSV Template</button>
           <ImportButton k="parts_csv" tone="quiet" busy={csvImporting} onClick={() => csvRef.current?.click()} style={{ fontSize: 12 }} />
           <input ref={csvRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={handlePartsCsvUpload} />
-          <button onClick={openNew} style={btnPrimary}>{tr('เพิ่มพาร์ท')}</button>
         </>}
-      </FilterBar>
+        <Segmented label={tr('ประเภท')} value={prefixFilter} onChange={setPFilter}
+          options={[{ value: '', label: tr('ทั้งหมด') }, ...MAT_CLASSES.map(c => ({ value: c.digit, label: `${c.digit} ${tr(c.short)}` }))]} />
+      </StdFilterBar>
 
       {loading && <div style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>{tr('⏳ กำลังโหลด...')}</div>}
 
@@ -279,16 +268,11 @@ export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, 
             <thead style={{ background: 'var(--bg2)' }}>
               <tr>
                 <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}></th>
-                <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' }}>Mat SAP</th>
-                <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}>{tr('ชื่อพาร์ท')}</th>
-                <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}>Part No.</th>
-                <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}>UOM</th>
-                <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'right' }}>Qty/Pkg</th>
-                <th title={tr('ที่จัดเก็บหลัก (05/11) — สโตร์หยิบจากพื้นที่นี้')} style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' }}>{tr('ที่จัดเก็บ')}</th>
-                <th title={tr('Material Cost บาท/ชิ้น (raw mat)')} style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'right', whiteSpace: 'nowrap' }}>{tr('Mat ฿')}</th>
-                <th title={tr('Standard Cost บาท/ชิ้น จากบัญชี (รวม mat+DL+OH+DP) — ใช้คิด cost saving')} style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'right', whiteSpace: 'nowrap' }}>{tr('Std ฿')}</th>
-                <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}>Supplier</th>
-                <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'center' }}>{tr('สถานะ')}</th>
+                {th('mat', 'Mat SAP')}{th('name', tr('ชื่อพาร์ท'))}{th('no', 'Part No.')}{th('uom', 'UOM')}{th('qty', 'Qty/Pkg', 'right')}
+                {th('sloc', tr('ที่จัดเก็บ'), 'left', tr('ที่จัดเก็บหลัก (05/11) — สโตร์หยิบจากพื้นที่นี้'))}
+                {th('matCost', tr('Mat ฿'), 'right', tr('Material Cost บาท/ชิ้น (raw mat)'))}
+                {th('stdCost', tr('Std ฿'), 'right', tr('Standard Cost บาท/ชิ้น จากบัญชี (รวม mat+DL+OH+DP) — ใช้คิด cost saving'))}
+                {th('supplier', 'Supplier')}{th('active', tr('สถานะ'), 'center')}
                 {canEdit && <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)' }}></th>}
               </tr>
             </thead>
