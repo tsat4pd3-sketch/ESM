@@ -7,6 +7,7 @@ import useTabParam, { useMergeParams } from '../utils/useTabParam';
 import Switch from '../components/Switch';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import SearchSelect from '../components/SearchSelect';
 import OverflowMenu from '../components/OverflowMenu';   // ⋯ ปุ่มตายตัว ≤2 (UI §6.35)
 import FilterBar from '../components/FilterBar';
 import { ALL } from '../utils/filterLabels';
@@ -336,7 +337,7 @@ export default function RackCenter() {
       <ReadOnlyNote show={!canOperate} role={role} what={tr("เรียกภาชนะ/รับงาน")}
         permKey="rack_center:operate" />
       {/* UI-STANDARD 2026-09-24: หัวเพจ + แท็บ ผ่าน PageHeader (เดิมวาด h1/แถบปุ่มเอง) · แท็บผูก ?tab= */}
-      <PageHeader title={tr('ภาชนะ & Packaging — เรียกภาชนะ')} icon="🗃️"
+      <PageHeader title={tr('ภาชนะ & Packaging — เรียกภาชนะ')}
         actions={canOperate ? (
           <>
             {/* ปุ่มตายตัว ≤2 (UI §6.35): [สแกน] [เรียกภาชนะ] · ป้าย QR → ⋯ */}
@@ -345,7 +346,7 @@ export default function RackCenter() {
             <button type="button" className="pg-btn primary" onClick={() => { setForm({ ...EMPTY_FORM, line_name: lineFilter }); setShowForm(true); }}>{tr('เรียกภาชนะ')}</button>
           </>
         ) : null}
-        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
+        tools={[{ key: 'refresh', onClick: () => load() }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
         tabs={VIEW_TABS} tab={view} onTab={setView} />
       <FilterBar>
         <LineSelect lines={scopedLineList} value={lineFilter} onChange={setLineFilter} {...scope}
@@ -573,7 +574,7 @@ export default function RackCenter() {
       {/* Request modal */}
       {showForm && (
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(420px,100%)' }} onClick={e => e.stopPropagation()}>
+          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(560px,100%)' }} onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 16, fontFamily: 'var(--font-display)' }}>
               {tr("เรียกภาชนะ")}
             </div>
@@ -585,10 +586,12 @@ export default function RackCenter() {
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('ชนิดภาชนะ *')}</label>
-                <select value={form.container_type_id} onChange={e => setForm(f => ({ ...f, container_type_id: e.target.value }))} style={inputSt}>
-                  <option value="">{tr('เลือกภาชนะ...')}</option>
-                  {containerTypes.map(c => <option key={c.id} value={c.id}>{c.name}{c.capacity ? ` (${tr("จุ")} ${c.capacity})` : ''}</option>)}
-                </select>
+                <SearchSelect
+                  value={String(form.container_type_id || '')}
+                  options={containerTypes.map(c => ({ id: String(c.id), label: `${c.name}${c.capacity ? ` (${tr("จุ")} ${c.capacity})` : ''}` }))}
+                  onChange={({ id, opt }) => { if (opt) setForm(f => ({ ...f, container_type_id: id })); }}
+                  placeholder={tr('เลือกภาชนะ...')}
+                />
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('จำนวน (ใบ/ใบ) *')}</label>
