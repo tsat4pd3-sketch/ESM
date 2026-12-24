@@ -39,7 +39,7 @@ const CARD = { background: 'var(--card)', border: '1px solid var(--border)', bor
 function Dot({ eva, size = 14, title }) {
   const m = evaMeta(eva);
   return (
-    <span title={title || tr(m.label)} style={{
+    <span data-tip={title || tr(m.label)} style={{
       width: size, height: size, borderRadius: '50%', flex: `0 0 ${size}px`,
       background: m.color, display: 'inline-block',
       border: eva === 'none' || !eva ? '1px dashed var(--border2)' : 'none',
@@ -343,10 +343,10 @@ function MetricBlock({ panel, size = 'page', level = 3, trailing = null }) {
 
       {/* คำเตือนแบบแผ่น OBEYA — "ข้อมูลไม่ครบต้องเขียนบนจอ" ไม่ใช่ซ่อน */}
       {warn && !tv && (
-        <div style={{ fontSize: F.meta, color: m.overdue ? '#fca5a5' : '#fde68a', lineHeight: 1.45 }}>⚠️ {warn}</div>
+        <div style={{ fontSize: F.meta, color: m.overdue ? 'var(--red)' : 'var(--amber)', lineHeight: 1.45 }}>⚠️ {warn}</div>
       )}
       {warn && tv && m.overdue ? (
-        <div style={{ fontSize: F.meta, color: '#fca5a5', lineHeight: 1.35 }}>⚠️ {warn}</div>
+        <div style={{ fontSize: F.meta, color: 'var(--red)', lineHeight: 1.35 }}>⚠️ {warn}</div>
       ) : null}
     </div>
   );
@@ -508,7 +508,7 @@ function BucketBar({ proj, leaves, go, isMobile }) {
           const meta = evaMeta(b.eva);
           return (
             <button key={b.key} onClick={() => n && go({ cust: proj.customer, proj: proj.id, bucket: b.key })}
-              disabled={!n} title={tr(b.hint)}
+              disabled={!n} data-tip={tr(b.hint)}
               className={b.key === 'delay' && n ? 'mo-card-alert' : undefined}
               style={{ ...CARD, textAlign: 'left', cursor: n ? 'pointer' : 'default', opacity: n ? 1 : 0.55,
                 borderLeft: `3px solid ${meta.color}`, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -729,7 +729,7 @@ function LevelProject({ proj, go }) {
                 ? <div style={{ fontSize: hot ? 12.5 : 11.5, color: hot ? 'var(--text)' : 'var(--text2)', lineHeight: 1.45 }}>{p.evaNote}</div>
                 : p.eva === 'R'
                   /* กฎ IEC ข้อ 2 — แดงต้องมีข้อความ · ยังไม่เขียน = ฟ้องบนจอ ห้ามปล่อยว่างเนียนๆ */
-                  ? <div style={{ fontSize: 11.5, color: '#fca5a5', lineHeight: 1.45 }}>{tr('⚠️ แดงแต่ยังไม่เขียนว่าเกิดอะไร / จะแก้ยังไง')}</div>
+                  ? <div style={{ fontSize: 11.5, color: 'var(--red)', lineHeight: 1.45 }}>{tr('⚠️ แดงแต่ยังไม่เขียนว่าเกิดอะไร / จะแก้ยังไง')}</div>
                   : null}
               <div style={{ marginTop: 'auto' }}><FreshChip iso={p.updated_at} /></div>
             </button>
@@ -1247,7 +1247,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
             <div className="nmb-num" style={{ fontSize: F.clock, fontWeight: 300, lineHeight: 1, letterSpacing: '-0.02em' }}>{clock}</div>
             <div style={{ fontSize: F.note, color: 'var(--muted)', marginTop: '0.4vh' }}>{tr('ข้อมูลจากบอร์ด')} {SOURCE_DATE}</div>
           </div>
-          <button onClick={onExit} title={tr('ออกจากโหมดจอ TV')} style={{
+          <button onClick={onExit} data-tip={tr('ออกจากโหมดจอ TV')} style={{
             background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)',
             borderRadius: 'var(--r-md)', width: '2.2vw', height: '2.2vw', minWidth: 30, minHeight: 30,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -1266,7 +1266,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
           '--nmb-color': 'var(--red)', '--nmb-rail': 'clamp(4px, 0.3vw, 8px)',
         }}>
           {/* ป้ายไทย — ห้ามใช้ชั้น .nmb-eyebrow (letter-spacing .16em ดันสระ/วรรณยุกต์ออกจากพยัญชนะ) */}
-          <div style={{ fontSize: F.eyebrow, color: '#f87171', fontWeight: 700, letterSpacing: '0.02em' }}>{tr('ทำไมบอร์ดถึงแดง')}</div>
+          <div style={{ fontSize: F.eyebrow, color: 'var(--red)', fontWeight: 700, letterSpacing: '0.02em' }}>{tr('ทำไมบอร์ดถึงแดง')}</div>
           <div style={{ fontSize: F.axis, lineHeight: 1.35, marginTop: '0.25vh' }}>{proj.evaNote}</div>
         </div>
       )}
@@ -1284,7 +1284,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
               const hot = p.eva === 'R';
               const hasMetric = !!panelMetric(p);
               return (
-                <button key={p.key} onClick={() => onPick(p)} title={`${tr("เปิดแผง")} ${p.label}`}
+                <button key={p.key} onClick={() => onPick(p)} data-tip={`${tr("เปิดแผง")} ${p.label}`}
                   data-eva={p.eva || 'none'}
                   className={`nmb-card${hot ? ' mo-card-alert' : ''}`}
                   style={{
@@ -1295,7 +1295,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
                     '--nmb-color': p.eva === 'none' || !p.eva ? 'var(--border2)' : m.color,
                     '--nmb-rail': hot ? 'clamp(5px, 0.34vw, 9px)' : 'clamp(3px, 0.2vw, 6px)',
                     backgroundImage: `linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0) 46%)${
-                      hot ? `, linear-gradient(100deg, ${m.color}1f, rgba(0,0,0,0) 62%)` : ''}`,
+                      hot ? `, linear-gradient(100deg, ${tint(m.color, 'dim')}, rgba(0,0,0,0) 62%)` : ''}`,
                     padding: hot ? '1vh 1vw 1vh 1.5vw' : '0.7vh 0.7vw 0.7vh 1.1vw',
                     display: 'flex', flexDirection: 'column', gap: '0.35vh',
                   }}>
@@ -1330,7 +1330,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
                     }}>{p.evaNote}</div>
                   ) : hot ? (
                     /* กฎ IEC ข้อ 2: แดงต้องมีข้อความ — ยังไม่เขียน = ฟ้องบนจอ ห้ามย่อการ์ดให้เนียน */
-                    <div style={{ fontSize: F.noteHot, color: '#fca5a5', lineHeight: 1.32 }}>
+                    <div style={{ fontSize: F.noteHot, color: 'var(--red)', lineHeight: 1.32 }}>
                       ⚠️ {tr("แดงแต่ยังไม่เขียนว่าเกิดอะไร / จะแก้ยังไง")}
                     </div>
                   ) : null}
@@ -1386,7 +1386,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
             const m = evaMeta(k);
             const n = counts[k] || 0;
             return (
-              <span key={k} title={tr(m.label)} style={{
+              <span key={k} data-tip={tr(m.label)} style={{
                 display: 'inline-flex', alignItems: 'center', gap: '0.3vw', opacity: n ? 1 : 0.35,
                 background: 'var(--bg2)', border: `1px solid ${n ? `${tint(m.color, 'line')}` : 'var(--border)'}`,
                 borderRadius: 999, padding: '0.2vh 0.55vw', fontSize: F.sub, lineHeight: 1.3,
@@ -1407,7 +1407,7 @@ function TvView({ projects, index, onIndex, onExit, openPanelKey, onPick, onClos
                 borderRadius: 'var(--r-md)', padding: '0.3vh 0.6vw', cursor: 'pointer', fontSize: F.sub,
               }}>{paused ? tr('เล่นต่อ') : tr('หยุดสลับ')}</button>
               {projects.map((pj, i) => (
-                <button key={pj.id} onClick={() => onIndex(i)} title={pj.title} style={{
+                <button key={pj.id} onClick={() => onIndex(i)} data-tip={pj.title} style={{
                   width: '0.8vw', height: '0.8vw', minWidth: 10, minHeight: 10, borderRadius: '50%',
                   border: 'none', cursor: 'pointer', padding: 0,
                   background: i === index ? 'var(--accent)' : 'var(--border2)',
@@ -1475,14 +1475,6 @@ export default function NewModelBoard() {
     panel && { label: panel.label },
   ].filter(Boolean);
 
-  const sub = popSub ? `${popSub.no} ${popSub.label} · ${proj.title}`
-    : popMain ? `POP ${tr("ข้อ")} ${popMain.no} · ${proj.title}`
-    : bucket ? `${tr(BUCKETS.find(b => b.key === bucket)?.label)} · ${proj.title}`
-    : panel ? `${tr("แผงบนบอร์ดของ")} ${proj.title}`
-    : proj ? `${proj.title} · ${tr("ด่าน")} ${proj.stage} · ${tr("ทีม")} ${proj.team} · ${tr("ผู้นำโปรเจค")} ${proj.leader}`
-    : cust ? `${tr("รุ่นของ")} ${cust.name} ${tr("ที่อยู่ในระบบ")}`
-    : `${tr("ถอดจากบอร์ดผนังของ IEC เมื่อ")} ${SOURCE_DATE} · ${tr("ยังไม่ต่อฐานข้อมูล")}`;
-
   if (tvOn && data.projects.length) {
     const tvProj = data.projects[Math.min(tvIndex, data.projects.length - 1)];
     return <TvView projects={data.projects} index={Math.min(tvIndex, data.projects.length - 1)}
@@ -1497,7 +1489,7 @@ export default function NewModelBoard() {
   return (
     <Page>
       {/* UI-STANDARD 2026-09-24: กรอบ <Page> + ปุ่มโหมดจอ TV ย้ายเข้า actions ของหัวเพจ (โหมด ?tv=1 ยังเต็มจอเหมือนเดิม) */}
-      <PageHeader title={tr('บอร์ด New Model (IEC)')} icon="🧭" sub={sub}
+      <PageHeader title={tr('บอร์ด New Model (IEC)')}
         actions={proj && !panel && !popMain && !bucket ? (
           <button type="button" className="pg-btn" onClick={() => { setTvIndex(Math.max(0, data.projects.findIndex(p => p.id === proj.id))); go({ cust: cust.code, proj: proj.id, tv: '1' }); }}
             style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text)',
