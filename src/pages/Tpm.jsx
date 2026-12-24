@@ -17,6 +17,8 @@ import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import StdFilterBar from '../components/StdFilterBar';
 import StdOverview from '../components/StdOverview';
+import { CheckPlus } from '../components/StdCheck';
+import { RegTable, regTd, regTh } from '../components/RegistryTable';
 import NoticeBar from '../components/NoticeBar';
 import Modal from '../components/Modal';   // 🪟 กรอบป็อปอัพกลาง (UI §6.51)
 import Segmented from '../components/Segmented';
@@ -357,12 +359,14 @@ function FtagSummary({ tags, mos, moErr }) {
 
 function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, onAct }) {
   const [view, setView] = useState('open');   // open | done | all
+  const [openId, setOpenId] = useState(null);   // แถวที่กด +
   const [nowMs] = useState(() => Date.now());
   const rows = useMemo(() => ftagRows(tags, mos, nowMs), [tags, mos, nowMs]);
   /* ไม่มีช่องเลือกไลน์แล้ว (ui-standard §5) — พิมพ์ชื่อไลน์ในช่องค้นหาบน */
   const scoped = rows.filter(r => matchesSearch(q, [r.t.tag_no, r.t.machine_no, r.t.detail, r.t.line_name, tr(typeLabel(r.t.type_key)), r.t.found_by_name, r.mo?.mo_no]));
   const shown = scoped.filter(r => (view === 'open' ? isOpenTag(r) : view === 'done' ? !isOpenTag(r) : true));
   const hidden = rows.length - scoped.length;
+  const opened = openId ? rows.find(r => r.t.id === openId) : null;
 
   if (tags == null) return <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>;
   return (
@@ -377,44 +381,70 @@ function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, 
           options={[{ value: 'open', label: tr('ค้างอยู่') }, { value: 'done', label: tr('ปิด/ยกเลิก') }, { value: 'all', label: ALL.status }]} />
       </StdFilterBar>
       {!shown.length && <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{view === 'open' ? tr('ไม่มีแท็กค้าง') : tr('ไม่มีรายการ')}</div>}
-      <div style={{ display: 'grid', gap: 8 }}>
-        {shown.map(({ t, mo, state, age }) => {
-          const c = FTAG_COLORS[t.color] || FTAG_COLORS.white;
-          const s = FTAG_STATE_META[state] || FTAG_STATE_META.open;
-          const a = ftagActions(t, state);
-          return (
-            <div key={t.id} style={{ ...card, borderLeft: `4px solid ${c.color}`, display: 'grid', gap: 6 }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <b style={{ fontSize: 14 }}>{t.tag_no}</b>
-                <span style={chip(c.color)}>{tr(c.label)}</span>
-                <span style={chip(s.color)}>{tr(s.label)}</span>
-                {mo && <Link to={`/mtn-repair?mo=${mo.id}`} style={{ fontSize: 12 }}>MO {mo.mo_no || tr('(รอออกเลข)')}</Link>}
-                <span style={{ fontSize: 12, color: (age ?? 0) > 14 && FTAG_OPEN_STATES.includes(state) ? 'var(--red)' : 'var(--muted)' }}>
-                  {age != null ? `${age} ${tr('วัน')}` : ''}
-                </span>
-              </div>
-              <div style={{ fontSize: 13 }}><b>{t.machine_no || '—'}</b> · {t.line_name || tr('(ไม่ระบุไลน์)')} · {tr(typeLabel(t.type_key))}</div>
-              <div style={{ fontSize: 13, color: 'var(--text2)', whiteSpace: 'pre-wrap' }}>{t.detail}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {tr('พบโดย')} {t.found_by_name || '—'} · {fmtDate(t.found_at)}
-                {t.close_note && ` · ${tr('ปิด')}: ${t.close_note}`}{t.cancel_reason && ` · ${tr('ยกเลิก')}: ${t.cancel_reason}`}
-                {t.closed_by_name && ` (${t.closed_by_name})`}
-              </div>
-              {canTag && (a.toMo || a.close || a.cancel || a.recolor) && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {a.toMo && <button type="button" className="pg-btn primary" disabled={!canReportMo}
-                    data-tip={canReportMo ? undefined : tr('ต้องมีสิทธิ์แจ้งซ่อม')} onClick={() => onAct('mo', t)}>{tr('เปิดใบซ่อม MO')}</button>}
-                  {a.close && <button type="button" className="pg-btn" onClick={() => onAct('close', t)}>✓ {tr('ปิดแท็ก')}</button>}
-                  {a.recolor && <button type="button" className="pg-btn" onClick={() => onAct('recolor', t)}>
-                    {t.color === 'red' ? tr('เปลี่ยนเป็นแท็กขาว') : tr('เปลี่ยนเป็นแท็กแดง')}</button>}
-                  {a.cancel && <button type="button" className="pg-btn" onClick={() => onAct('cancel', t)}>{tr('ยกเลิก (ติดผิด)')}</button>}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {shown.length > 0 && (
+        <RegTable minWidth={900}>
+          <thead><tr>
+            <th style={regTh}>{tr('เลขแท็ก')}</th><th style={regTh}>{tr('เครื่อง')}</th><th style={regTh}>{tr('ไลน์')}</th>
+            <th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('อายุ')}</th><th style={regTh}>{tr('สถานะ')}</th><th style={regTh} />
+          </tr></thead>
+          <tbody>
+            {shown.map(r => {
+              const { t, state, age } = r;
+              const c = FTAG_COLORS[t.color] || FTAG_COLORS.white;
+              const s = FTAG_STATE_META[state] || FTAG_STATE_META.open;
+              return (
+                <tr key={t.id}>
+                  <td style={{ ...regTd, fontWeight: 700 }}>{t.tag_no} <span style={chip(c.color)}>{tr(c.label)}</span></td>
+                  <td style={regTd}>{t.machine_no || '—'}</td>
+                  <td style={regTd}>{t.line_name || '—'}</td>
+                  <td className="tbl-grow" style={{ ...regTd, width: '34%' }}>{t.detail || '—'}</td>
+                  <td style={{ ...regTd, color: (age ?? 0) > 14 && isOpenTag(r) ? 'var(--red)' : undefined }}>{age != null ? `${age} ${tr('วัน')}` : '—'}</td>
+                  <td style={regTd}><span style={chip(s.color)}>{tr(s.label)}</span></td>
+                  <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus done={!isOpenTag(r)} name={t.tag_no} onClick={() => setOpenId(t.id)} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </RegTable>
+      )}
+      {opened && <FtagDetail row={opened} typeLabel={typeLabel} canTag={canTag} canReportMo={canReportMo}
+        onClose={() => setOpenId(null)} onAct={(kind, t) => { setOpenId(null); onAct(kind, t); }} />}
     </div>
+  );
+}
+
+/* ป๊อปอัปของแถว F-Tag (UI §6.73) — รายละเอียดเต็ม + ปุ่มทำงานของแท็กใบนั้น */
+function FtagDetail({ row, typeLabel, canTag, canReportMo, onAct, onClose }) {
+  const { t, mo, state, age } = row;
+  const c = FTAG_COLORS[t.color] || FTAG_COLORS.white;
+  const s = FTAG_STATE_META[state] || FTAG_STATE_META.open;
+  const a = ftagActions(t, state);
+  return (
+    <Modal title={<>F-Tag — {t.tag_no}</>} width={560} onClose={onClose}
+      footer={canTag && (a.toMo || a.close || a.cancel || a.recolor) ? <>
+        {a.cancel && <button type="button" className="pg-btn" onClick={() => onAct('cancel', t)}>{tr('ยกเลิก (ติดผิด)')}</button>}
+        {a.recolor && <button type="button" className="pg-btn" onClick={() => onAct('recolor', t)}>
+          {t.color === 'red' ? tr('เปลี่ยนเป็นแท็กขาว') : tr('เปลี่ยนเป็นแท็กแดง')}</button>}
+        {a.close && <button type="button" className="pg-btn" onClick={() => onAct('close', t)}>✓ {tr('ปิดแท็ก')}</button>}
+        {a.toMo && <button type="button" className="pg-btn primary" disabled={!canReportMo}
+          data-tip={canReportMo ? undefined : tr('ต้องมีสิทธิ์แจ้งซ่อม')} onClick={() => onAct('mo', t)}>{tr('เปิดใบซ่อม MO')}</button>}
+      </> : undefined}>
+      <div style={{ display: 'grid', gap: 10, fontSize: 13 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={chip(c.color)}>{tr(c.label)}</span>
+          <span style={chip(s.color)}>{tr(s.label)}</span>
+          {mo && <Link to={`/mtn-repair?mo=${mo.id}`} style={{ fontSize: 12 }}>MO {mo.mo_no || tr('(รอออกเลข)')}</Link>}
+          {age != null && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{age} {tr('วัน')}</span>}
+        </div>
+        <div><b>{t.machine_no || '—'}</b> · {t.line_name || tr('(ไม่ระบุไลน์)')} · {tr(typeLabel(t.type_key))}</div>
+        <div style={{ color: 'var(--text2)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.detail}</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+          {tr('พบโดย')} {t.found_by_name || '—'} · {fmtDate(t.found_at)}
+          {t.close_note && ` · ${tr('ปิด')}: ${t.close_note}`}{t.cancel_reason && ` · ${tr('ยกเลิก')}: ${t.cancel_reason}`}
+          {t.closed_by_name && ` (${t.closed_by_name})`}
+        </div>
+      </div>
+    </Modal>
   );
 }
 
