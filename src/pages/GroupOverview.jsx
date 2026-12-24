@@ -49,7 +49,7 @@ function reviewDefaultDate() {
 const fmtThaiDate = (s) => { try { return new Date(`${s}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch { return s; } };
 const fmtNum = (n) => (n == null ? '0' : Math.round(n).toLocaleString('en-US'));
 /* สี OEE เทียบเป้ากลุ่มจริง (oeeTargetForLines + statusOf) — ประกาศใน component · 05/10 เดิม 80/65 ตายตัว */
-const pctCol = (p) => p == null ? 'var(--muted)' : p >= 95 ? '#22c55e' : p >= 80 ? '#f59e0b' : '#ef4444';
+const pctCol = (p) => p == null ? 'var(--muted)' : p >= 95 ? 'var(--green)' : p >= 80 ? 'var(--amber)' : 'var(--red)';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 /* คนเข้างาน "มา/ทั้งหมด" — ไม่มีรายชื่อผูกไลน์เลย (0/0) = ยังไม่มีข้อมูล ห้ามโชว์ 0/0 (UX audit 05/10) */
 const pplText = (present, head) => (head ? `${fmtNum(present)}/${fmtNum(head)}` : 'ยังไม่มีข้อมูล');
@@ -132,9 +132,9 @@ const ZONES = [
   { key: 'bangna', name: 'โซนบางนา', icon: '🏙️', color: 'var(--blue)', thaiMap: true, desc: '🇹🇭 บางนา-ตราด · สมุทรปราการ · ฉะเชิงเทรา' },
   { key: 'east', name: 'โซนตะวันออก', icon: '🌊', color: 'var(--amber)', thaiMap: true, desc: '🇹🇭 ชลบุรี · แหลมฉบัง · ระยอง (Eastern Seaboard)' },
   { key: 'vietnam', name: 'เวียดนาม', icon: '🇻🇳', color: 'var(--blue)', desc: 'Hanoi' },
-  { key: 'indonesia', name: 'อินโดนีเซีย', icon: '🇮🇩', color: '#f472b6', desc: 'Karawang' },
-  { key: 'china', name: 'จีน', icon: '🇨🇳', color: '#fb7185', desc: 'Guangzhou' },
-  { key: 'india', name: 'อินเดีย', icon: '🇮🇳', color: '#34d399', desc: 'Chennai' },
+  { key: 'indonesia', name: 'อินโดนีเซีย', icon: '🇮🇩', color: 'var(--red)', desc: 'Karawang' },
+  { key: 'china', name: 'จีน', icon: '🇨🇳', color: 'var(--amber)', desc: 'Guangzhou' },
+  { key: 'india', name: 'อินเดีย', icon: '🇮🇳', color: 'var(--green)', desc: 'Chennai' },
   { key: 'usa', name: 'อเมริกาเหนือ', icon: '🇺🇸', color: 'var(--blue)', desc: 'Howell, Michigan' },
   { key: 'south_africa', name: 'แอฟริกาใต้', icon: '🇿🇦', color: 'var(--amber)', desc: 'Durban' },
 ];
@@ -504,12 +504,12 @@ export default function GroupOverview() {
 
       {/* ── หัวหน้า + ตัวเลือกวัน — UI-STANDARD 2026-09-24: ใช้ PageHeader (เดิมวาด h2 + แถวปุ่มเอง) ── */}
       <PageHeader
-        icon="🏢"
         title={<>
           {ORG.code} — {tr("ภาพรวมกลุ่มบริษัท")}
           {mockChip}
         </>}
         sub={headSub}
+        tools={[{ key: 'refresh', onClick: load }]}
         filters={<>
           {/* สลับแกนมอง: ตามพื้นที่ (แผนที่) หรือ ตามกลุ่มธุรกิจ — เปลี่ยนแกนแล้วกลับไประดับ TSG */}
           <Segmented label={tr('แกนมอง')} value={sel.axis} onChange={k => setSel({ axis: k, node: null, comp: null })}
@@ -520,7 +520,6 @@ export default function GroupOverview() {
           <input type="date" value={date} max={getWorkDate()} onChange={e => setDate(e.target.value)} />
           <button className="tbtn ctl-btn" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= getWorkDate()} style={{ ...btn, opacity: date >= getWorkDate() ? 0.4 : 1 }}>▶</button>
         </>}
-        actions={<button type="button" className="pg-btn" onClick={load}>{tr('รีเฟรช')}</button>}
       >
         {inHub && <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--text2)' }}><span>{mockChip}</span>{headSub}</div>}
       </PageHeader>
@@ -628,7 +627,7 @@ export default function GroupOverview() {
 
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', alignContent: 'start' }}>
             {axisNodes.map(g => {
-              const stCol = g.status === 'bad' ? '#ef4444' : g.status === 'ok' ? '#f59e0b' : '#22c55e';
+              const stCol = g.status === 'bad' ? 'var(--red)' : g.status === 'ok' ? 'var(--amber)' : 'var(--green)';
               return (
                 <div key={g.key} className="kpi-lift" style={{
                   ...card, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
@@ -724,7 +723,7 @@ export default function GroupOverview() {
 
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(min(330px, 100%), 1fr))', alignContent: 'start' }}>
             {bizNode.companies.map(c => {
-              const stCol = c.status === 'bad' ? '#ef4444' : c.status === 'ok' ? '#f59e0b' : '#22c55e';
+              const stCol = c.status === 'bad' ? 'var(--red)' : c.status === 'ok' ? 'var(--amber)' : 'var(--green)';
               return (
                 <div key={c.key} className="kpi-lift" style={{
                   ...card, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
@@ -797,9 +796,9 @@ export default function GroupOverview() {
                 : <span style={{ fontSize: 11, color: 'var(--amber)', border: '1px dashed var(--amber)', borderRadius: 'var(--r-xs)', padding: '1px 7px' }}>{tr('ตัวเลขจำลอง')}</span>}
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(compNode.name)} · {tr(compNode.region)}</span>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 640 }}>
-                <thead><tr>
+            <div className="table-sticky" style={{ overflowX: 'auto' }}>
+              <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 640 }}>
+                <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
                   <th style={TH}>{tr('ไลน์')}</th><th style={TH}>{tr('ประเภท')}</th><th style={THR}>{tr('เป้า')}</th><th style={THR}>{tr('ผลิตได้')}</th>
                   <th style={THR}>%</th><th style={THR}>OEE</th><th style={THR}>{tr('DT (น.)')}</th>
                   <th style={THR}>NG</th><th style={THR}>{tr('คน')}</th>
@@ -838,9 +837,9 @@ export default function GroupOverview() {
             {tr("ไลน์ที่ต้องดูแลด่วน")} — {compNode ? compNode.code : bizNode ? bizNode.name : ORG.code}
             <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)', marginLeft: 8 }}>{tr('เรียงตามจำนวนชิ้นที่ขาดเป้า (ข้ามบริษัท/กลุ่มธุรกิจ)')}</span>
           </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 700 }}>
-              <thead><tr>
+          <div className="table-sticky" style={{ overflowX: 'auto' }}>
+            <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 700 }}>
+              <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
                 {!compNode && <th style={TH}>{tr('กลุ่มธุรกิจ')}</th>}
                 {!compNode && <th style={TH}>{tr('บริษัท')}</th>}
                 <th style={TH}>{tr('ไลน์')}</th><th style={TH}>{tr('ประเภท')}</th><th style={THR}>{tr('ขาดเป้า')}</th>
