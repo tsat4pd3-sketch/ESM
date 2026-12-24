@@ -209,9 +209,7 @@ export default function BomDupPanel({ onOpenSheet }) {
           { value: 'cleared', label: `${tr("ตรวจแล้ว")} (${prog.cleared})` },
           { value: 'all', label: `${tr("ทั้งหมด")} (${prog.total})` },
         ]} />}
-        <Segmented label={tr('มุมมอง')} value={view} onChange={setView} options={[
-          { value: 'pairs', label: tr('เทียบทีละคู่') }, { value: 'groups', label: tr('เทียบทุกใบ') },
-        ]} />
+        <Segmented label={tr('มุมมอง')} value={view} onChange={setView} options={[{ value: 'pairs', label: tr('เทียบทีละคู่') }, { value: 'groups', label: tr('เทียบทุกใบ') }]} />
         <InfoMore label={tr('จอนี้บอกอะไร / ป้ายแต่ละแบบหมายถึงอะไร')} id="bom_dup_help">
         <div style={{ fontWeight: 800, color: 'var(--text)', marginBottom: 2 }}>
           {tr("ของชิ้นเดียวถูกกรอกลูกไว้ 2 ที่ — ใบที่ใช้มัน และใบ BOM ของตัวมันเอง")}

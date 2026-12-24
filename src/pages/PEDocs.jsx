@@ -365,7 +365,7 @@ export default function PEDocs() {
             { key: 'cp',   label: `✅ Control Plan (${cp.length})` },
             { key: 'rev',  label: `Revisions (${revs.length})` },
           ] : []),
-          { key: 'master', label: `${tr("คลัง")} PFMEA (${masters.length})${pendingCount ? ` ·${pendingCount}` : ''}` },
+          { key: 'master', label: `${tr("คลัง")} PFMEA${pendingCount ? ` ·${pendingCount}` : ''}` },
         ]}
         tab={tab} onTab={setTab} />
 
