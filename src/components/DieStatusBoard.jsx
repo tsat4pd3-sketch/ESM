@@ -124,7 +124,7 @@ export default function DieStatusBoard({
 
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden' }}>
         <div className="table-sticky" style={{ maxHeight: 'calc(100vh - 340px)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
             <thead>
               <tr>
                 <RegSortTh k="status" sort={sort} onSort={setSort}>{tr('สถานะ')}</RegSortTh>
@@ -183,7 +183,7 @@ export default function DieStatusBoard({
                     <td style={{ ...tdStyle, textAlign: 'right', color: regrindOver(e) ? '#ef4444' : 'var(--text)', fontWeight: regrindOver(e) ? 800 : 400 }}>
                       {e.regrind_count || 0}{e.regrind_limit ? `/${e.regrind_limit}` : ''}{regrindOver(e) ? ' ⚠️' : ''}
                     </td>
-                    <td style={tdStyle}>
+                    <td className="tbl-grow" style={{ ...tdStyle, width: '16%' }}>
                       {mos.length ? mos.map(o => (
                         <div key={o.id} style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 700, whiteSpace: 'nowrap' }}>
                           {o.mo_no || tr("(ยังไม่ออกเลข MO)")} <span style={{ fontWeight: 400 }}>· {moStatusLabel(o)}</span>

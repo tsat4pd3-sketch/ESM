@@ -189,7 +189,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
           🔴 <b style={{ color: BAD }}>{tr('โซ่ขาด')} {gaps.length} {tr('รายการ')}</b> — {tr("อยู่ใน BOM แต่")}
           <b> {tr('ไม่มีใบผลิตไหนตัดมันไปใช้เลย')}</b> ({tr("กฎ: ตัดลูกตรง · ลูกไปตัดหลาน ⇒ โซ่ต้องเดินถึงทุกชั้น")})
           <div style={{ overflowX: 'auto', marginTop: 6 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
               <thead><tr>
                 <th style={th}>{tr('ชิ้นงาน')}</th><th style={th}>{tr('ห้อยใต้')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{tr('ใบผลิตเอง')}</th>
@@ -198,7 +198,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
               <tbody>
                 {gaps.map(g => (
                   <tr key={g.mat_no}>
-                    <td style={{ ...td, minWidth: 220 }}>
+                    <td className="tbl-grow" style={{ ...td, width: '45%' }}>
                       <MatLabel mat={g.mat_no} name={g.part_name} size={12} />
                     </td>
                     <td style={{ ...td, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{g.hangs_under || '–'}</td>
@@ -228,7 +228,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
         </div>
       ) : (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
             <thead>
               <tr>
                 {sth('part', tr('ชิ้นงาน'))}{sth('status', tr('สถานะ'))}{sth('orders', tr('ใบผลิตเอง'), 'right')}
@@ -242,7 +242,7 @@ export default function BomPhantomPanel({ onOpenSheet }) {
                 const isPhantom = r.verdict === 'seeded' || r.verdict === 'confirmed';
                 return (
                   <tr key={r.mat_no}>
-                    <td style={{ ...td, minWidth: 220 }}>
+                    <td className="tbl-grow" style={{ ...td, width: '45%' }}>
                       <MatLabel mat={r.mat_no} name={r.part_name} size={12} />
                       <span title={matLabel(r.mat_no)} style={{ color: matColor(r.mat_no), fontSize: 11 }}>
                         {' '}{matLabel(r.mat_no)}

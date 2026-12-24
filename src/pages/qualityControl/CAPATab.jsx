@@ -234,7 +234,7 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
       </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
           <thead><tr>
             <RegSortTh k="no" sort={sort} onSort={setSort}>{trI18n('เลขที่')}</RegSortTh><RegSortTh k="title" sort={sort} onSort={setSort}>{trI18n('หัวข้อ')}</RegSortTh><RegSortTh k="ncr" sort={sort} onSort={setSort}>{trI18n('NCR อ้างอิง')}</RegSortTh>
             <RegSortTh k="owner" sort={sort} onSort={setSort}>{trI18n('ผู้รับผิดชอบ')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('กำหนดปิด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>

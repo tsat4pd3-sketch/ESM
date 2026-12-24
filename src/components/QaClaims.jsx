@@ -231,7 +231,7 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
       )}
 
       <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
+        <table className="rec-list tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
           <thead style={{ background: 'var(--bg2)' }}>
             <tr>
               <RegSortTh k="no" sort={sort} onSort={setSort}>{tr("เลขเคลม")}</RegSortTh>
@@ -263,7 +263,7 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
                   <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{c.claim_date}</td>
                   <td style={tdSt}>{c.customer}{c.customer_ref && <div style={{ fontSize: 11, color: 'var(--muted)' }}>ref {c.customer_ref}</div>}</td>
                   <td style={tdSt}>{c.part_no || '—'}{c.line_name && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{c.line_name}</div>}</td>
-                  <td style={{ ...tdSt, maxWidth: 260 }}>{(c.defect_desc || '').slice(0, 70)}<div><Chip label={tr(SEVERITY[c.severity]?.label)} color={SEVERITY[c.severity]?.color} /> <span style={{ fontSize: 11, color: 'var(--muted)' }}>{CATEGORY[c.category]}</span></div></td>
+                  <td style={{ ...tdSt, maxWidth: 260 }}><div>{c.defect_desc}</div><div><Chip label={tr(SEVERITY[c.severity]?.label)} color={SEVERITY[c.severity]?.color} /> <span style={{ fontSize: 11, color: 'var(--muted)' }}>{CATEGORY[c.category]}</span></div></td>
                   <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{c.qty_claim}{c.qty_returned ? ` / ${tr("คืน")} ${c.qty_returned}` : ''}</td>
                   <td style={{ ...tdSt, whiteSpace: 'nowrap', color: late ? '#ef4444' : undefined, fontWeight: late ? 800 : undefined }}>
                     {c.due_reply_date || '—'}{late && <div style={{ fontSize: 11 }}>{tr('เลยกำหนด')}</div>}

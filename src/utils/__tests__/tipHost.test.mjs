@@ -34,3 +34,18 @@ test('ตำแหน่ง: ใต้ของ · พลิกบนเมื�
   assert.equal(placeTip(at(980, 100), tip, view).left, 792);
   assert.equal(placeTip(at(0, 100, 1000), tip, view, 300).left, 200);
 });
+
+test('✂️ ตาราง .tbl-line: ช่องที่ถูกตัดเท่านั้นที่มีป้ายเต็ม (UI §6.71)', () => {
+  const clippedTextOf = new Function(`${pick(/export const clippedTextOf[\s\S]*?: '';\n/)} return clippedTextOf;`)();
+  const td = (sw, cw, kids = []) => ({ scrollWidth: sw, clientWidth: cw, innerText: ' ยาว ', querySelectorAll: () => kids });
+  assert.equal(clippedTextOf(td(300, 200)), 'ยาว');
+  assert.equal(clippedTextOf(td(200, 200)), '');
+  assert.equal(clippedTextOf(td(200, 200, [td(300, 180)])), 'ยาว');
+  assert.match(rd('../../index.css'), /\.tbl-line > tbody > tr > td[^{]*\{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
+});
+
+test('◀ ▶ แท็บหัวเพจแถวเดียว มีลูกศรเสมอ (UI §6.72)', () => {
+  const ph = rd('../../components/PageHeader.jsx');
+  assert.match(ph, /arrows: CORE_SHELL \? 'always'/);
+  assert.match(ph, /oneRow\(lift \?/);
+});

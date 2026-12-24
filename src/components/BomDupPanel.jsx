@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, useContext } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { can } from '../utils/permissions';
@@ -58,8 +58,8 @@ const btn = {
 function MatList({ mats, color }) {
   if (!mats?.length) return <span style={{ color: 'var(--muted)' }}>—</span>;
   return (
-    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
-      {mats.map(m => <span key={m} style={{ ...chip(color), fontFamily: 'monospace', fontWeight: 700 }}>{m}</span>)}
+    <span>
+      {mats.map(m => <Fragment key={m}><span style={{ ...chip(color), fontFamily: 'monospace', fontWeight: 700 }}>{m}</span>{' '}</Fragment>)}
     </span>
   );
 }
@@ -246,7 +246,7 @@ export default function BomDupPanel({ onOpenSheet }) {
         </div>
       ) : (
         <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
             <thead>
               <tr style={{ background: 'var(--bg3)' }}>
                 {sth('verdict', tr('ผลตรวจระบบ'))}{sth('sheet', tr('ใบ'))}{sth('part', tr('พาร์ทที่ถูกนิยาม 2 ที่'))}{sth('same', tr('ตรงกัน'), 'right')}
@@ -278,7 +278,7 @@ export default function BomDupPanel({ onOpenSheet }) {
                         </div>
                       )}
                     </td>
-                    <td style={td}>
+                    <td className="tbl-grow" style={{ ...td, width: '12%' }}>
                       <button type="button" onClick={() => onOpenSheet?.(p.sheetMat)} disabled={!onOpenSheet}
                         title={`${tr("เปิดใบ BOM ของ")} ${p.sheetMat}`}
                         style={{ ...btn, fontFamily: 'monospace', fontWeight: 800, padding: '2px 8px' }}>
@@ -286,7 +286,7 @@ export default function BomDupPanel({ onOpenSheet }) {
                       </button>
                       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2, maxWidth: 190 }}>{p.sheetName || '—'}</div>
                     </td>
-                    <td style={td}>
+                    <td className="tbl-grow" style={{ ...td, width: '12%' }}>
                       <button type="button" onClick={() => onOpenSheet?.(p.mat)} disabled={!onOpenSheet}
                         title={`${tr("เปิดใบ BOM ของ")} ${p.mat}`}
                         style={{ ...btn, fontFamily: 'monospace', fontWeight: 800, padding: '2px 8px' }}>
@@ -327,17 +327,17 @@ export default function BomDupPanel({ onOpenSheet }) {
                         </div>
                       )}
                     </td>
-                    <td style={{ ...td, minWidth: 210 }}>
+                    <td className="tbl-free" style={{ ...td, minWidth: 210 }}>
                       {/* เคยตรวจไว้ — บอกว่าใคร/ว่าอะไร · BOM เปลี่ยนหลังตรวจ = เตือนให้ตรวจซ้ำ */}
                       {p.review && (
-                        <div style={{ fontSize: 11, marginBottom: 4, lineHeight: 1.5 }}>
+                        <div style={{ fontSize: 11, marginBottom: 4, lineHeight: 1.5, width: 0, minWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           <span style={{ fontWeight: 800, color: p.cleared ? OK : WARN }}>
                             {decisionLabel(p.review.decision)}
                           </span>
                           {p.review.reviewed_by_name ? <span style={{ color: 'var(--muted)' }}> · {p.review.reviewed_by_name}</span> : null}
-                          {p.review.note ? <div style={{ color: 'var(--text2)' }}>“{p.review.note}”</div> : null}
+                          {p.review.note ? <div data-tip={p.review.note} style={{ color: 'var(--text2)', overflow: 'hidden', textOverflow: 'ellipsis' }}>“{p.review.note}”</div> : null}
                           {p.staleReview && (
-                            <div style={{ color: WARN, fontWeight: 800 }}>
+                            <div data-tip={tr("เปลี่ยนหลังตรวจ — ต้องตรวจซ้ำ")} style={{ color: WARN, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               ⚠️ BOM {tr("เปลี่ยนหลังตรวจ — ต้องตรวจซ้ำ")}
                             </div>
                           )}

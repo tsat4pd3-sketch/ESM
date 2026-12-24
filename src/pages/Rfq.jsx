@@ -524,7 +524,7 @@ function RfqTable({ rows, hidden, awardOf, npiOf, onPick, today }) {
   return (
     <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
       <div className="table-sticky" style={{ maxHeight: '70vh', overflow: 'auto' }}>
-        <table className="rec-list" style={{ width: '100%' }}>
+        <table className="rec-list tbl-line" style={{ width: '100%' }}>
           <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
             {th('no', tr('เลข RFQ'))}{th('customer', tr('ลูกค้า'))}{th('model', tr('รุ่น / งาน'))}{th('type', tr('ชนิด'))}
             {th('status', tr('สถานะ'))}{th('volume', tr('Volume/ปี'), 'right')}{th('due', tr('กำหนดส่ง'))}{th('crd', 'CRD / NPI')}{th('result', tr('ผล'))}
@@ -625,7 +625,7 @@ function RfqSheet({ rfq, award, parts, mainParts, npi, canEdit, canAward, canAss
           {canEdit && <button style={btn()} onClick={onAddPart}>{tr('+ พาร์ท')}</button>}
         </div>
         <div className="table-sticky" style={{ overflowX: 'auto' }}>
-          <table className="rec-list" style={{ width: '100%' }}>
+          <table className="rec-list tbl-line" style={{ width: '100%' }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}><th style={thSt}>Part No.</th><th style={thSt}>Part Name</th><th style={thSt}>{tr('วัตถุดิบ · หนา')}</th><th style={thSt}>{tr('ผิว/เคลือบ')}</th><th style={{ ...thSt, textAlign: 'right' }}>Qty</th><th style={thSt}>CAD</th><th style={thSt}></th></tr></thead>
             <tbody>
               {mainParts.map(p => [p, ...subsOf(p.id)].map((x, i) => (
@@ -715,7 +715,7 @@ function ReportTab({ rfqs, awards, onOpen }) {
       {s.unknownSales > 0 && <WarnBar color="var(--amber)">{s.unknownSales} {tr('ใบคิดยอดขายไม่ได้ (ขาด volume หรือราคา) — ยอดรวมข้างบนไม่รวมใบเหล่านี้')}</WarnBar>}
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
         <div className="table-sticky" style={{ maxHeight: '60vh', overflow: 'auto' }}>
-          <table className="rec-list" style={{ width: '100%' }}>
+          <table className="rec-list tbl-line" style={{ width: '100%' }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}><th style={thSt}>{tr('ผล')}</th><th style={thSt}>{tr('เลข RFQ')}</th><th style={thSt}>{tr('ลูกค้า · รุ่น')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('Volume/ปี')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('ราคาชิ้น')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('ยอดขาย/ปี')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('แม่พิมพ์')}</th><th style={thSt}>{tr('ตัดสิน')}</th><th style={thSt}>{tr('ใบแจ้งจัดทำ / เหตุผล')}</th></tr></thead>
             <tbody>
               {rows.map(a => { const r = rfqOf[a.rfq_id]; const sales = a.annual_sales ?? annualSales(a.annual_volume, a.unit_price); return (

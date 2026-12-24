@@ -264,7 +264,7 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
       {/* table */}
       {!loading && (
         <div className="table-sticky" style={{ overflowX: 'auto', borderRadius: 'var(--r-md)', border: '1px solid var(--border)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1080 }}>
             <thead style={{ background: 'var(--bg2)' }}>
               <tr>
                 <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left' }}></th>
@@ -318,8 +318,8 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
                       return null;
                     })()}
                   </td>
-                  <td style={{ padding: '8px 12px', fontSize: 13, color: 'var(--text)', fontWeight: 600, borderTop: '1px solid var(--border)' }}>{p.part_name}</td>
-                  <td style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text2)', fontFamily: 'monospace', borderTop: '1px solid var(--border)' }}>{p.part_no || '-'}</td>
+                  <td className="tbl-grow" style={{ padding: '8px 12px', fontSize: 13, color: 'var(--text)', fontWeight: 600, borderTop: '1px solid var(--border)' }}>{p.part_name}</td>
+                  <td className="tbl-grow" style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text2)', fontFamily: 'monospace', borderTop: '1px solid var(--border)' }}>{p.part_no || '-'}</td>
                   <td style={{ padding: '8px 12px', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)' }}>{p.uom}</td>
                   <td style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text2)', textAlign: 'right', fontFamily: 'monospace', borderTop: '1px solid var(--border)' }}>{p.qty_per_pkg ?? '-'}</td>
                   <td style={{ padding: '8px 12px', fontSize: 12, fontFamily: 'monospace', borderTop: '1px solid var(--border)', color: p.home_sloc ? 'var(--text2)' : 'var(--muted)' }}>{p.home_sloc || tr('ยังไม่ตั้ง')}</td>

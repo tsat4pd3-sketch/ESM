@@ -102,7 +102,7 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
       </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
           <thead><tr>
             <RegSortTh k="code" sort={sort} onSort={setSort}>{trI18n('รหัส')}</RegSortTh><RegSortTh k="name" sort={sort} onSort={setSort}>{trI18n('ชื่อเครื่องมือ')}</RegSortTh><RegSortTh k="type" sort={sort} onSort={setSort}>{trI18n('ชนิด')}</RegSortTh><RegSortTh k="range" sort={sort} onSort={setSort}>Range / Res.</RegSortTh>
             <RegSortTh k="place" sort={sort} onSort={setSort}>{trI18n('ตำแหน่ง')}</RegSortTh><RegSortTh k="last" sort={sort} onSort={setSort}>{trI18n('สอบเทียบล่าสุด')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('ครบกำหนด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>
@@ -114,7 +114,7 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
               return (
                 <tr key={i.id}>
                   <td style={{ ...tdSt, fontWeight: 700 }}>{i.code}</td>
-                  <td style={tdSt}>{i.name}{i.serial_no ? <span style={{ color: 'var(--muted)', fontSize: 11 }}> · S/N {i.serial_no}</span> : ''}</td>
+                  <td className="tbl-grow" style={tdSt}>{i.name}{i.serial_no ? <span style={{ color: 'var(--muted)', fontSize: 11 }}> · S/N {i.serial_no}</span> : ''}</td>
                   <td style={tdSt}>{i.inst_type || '—'}</td>
                   <td style={tdSt}>{i.range_spec || '—'}{i.resolution ? ` / ${i.resolution}` : ''}</td>
                   <td style={tdSt}>{[i.location, i.line_name].filter(Boolean).join(' · ') || '—'}</td>

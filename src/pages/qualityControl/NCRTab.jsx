@@ -193,7 +193,7 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
       </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
           <thead><tr>
             <RegSortTh k="no" sort={sort} onSort={setSort}>{trI18n('เลขที่')}</RegSortTh><RegSortTh k="date" sort={sort} onSort={setSort}>{trI18n('วันที่')}</RegSortTh><RegSortTh k="line" sort={sort} onSort={setSort}>{trI18n('ไลน์')}</RegSortTh><RegSortTh k="part" sort={sort} onSort={setSort}>Part</RegSortTh>
             <RegSortTh k="defect" sort={sort} onSort={setSort}>{trI18n('ปัญหา')}</RegSortTh><RegSortTh k="ng" sort={sort} onSort={setSort}>NG</RegSortTh><RegSortTh k="source" sort={sort} onSort={setSort}>{trI18n('ที่มา')}</RegSortTh><RegSortTh k="sev" sort={sort} onSort={setSort}>{trI18n('ระดับ')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>

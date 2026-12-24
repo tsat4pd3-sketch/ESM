@@ -469,7 +469,7 @@ export default function FixtureRegistry() {
 
           {!fx && !loading && fixtures.length > 0 && (
             <>
-              <RegTable minWidth={760}>
+              <RegTable minWidth={760} oneLine>
                 <thead><tr>
                   <RegSortTh k="no" sort={sort} onSort={setSort}>{tr('หมายเลข')}</RegSortTh>
                   <RegSortTh k="name" sort={sort} onSort={setSort}>{tr('ชื่อ')}</RegSortTh>
@@ -560,7 +560,7 @@ export default function FixtureRegistry() {
             </div>
           ) : (
             <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto' }}>
-              <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table className="rec-list table-sticky tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead>
                   <tr style={{ textAlign: 'left' }}>
                     {[tr("ฟิกเจอร์"), tr("จุด"), tr("ชิม (รวม/เพดาน)"), tr("กำหนดตรวจ"), tr("สิ่งที่ต้องทำ")].map(h =>
@@ -679,7 +679,7 @@ export default function FixtureRegistry() {
             </div>
           ) : (
             <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto' }}>
-              <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table className="rec-list table-sticky tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead>
                   <tr style={{ textAlign: 'left' }}>
                     {[tr("จุด"), tr("ชนิด"), tr("บนรูป"), 'baseline', tr("ปัจจุบัน"), tr("เพดาน"), tr("ความถี่ตรวจ"), tr("อายุชิ้นส่วน"), ''].map(h =>
