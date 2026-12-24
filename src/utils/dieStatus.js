@@ -73,6 +73,19 @@ export const openMosOf = (die, moMap) => moMap[normNo(die?.machine_no)] || [];
 export const regrindOver = (ext) =>
   ext?.regrind_limit != null && Number(ext.regrind_count || 0) >= Number(ext.regrind_limit);
 
+/** ตัวนับสถานะของแม่พิมพ์ที่ใช้งานอยู่ — สูตรเดียวใช้ทั้งการ์ดแท็บภาพรวมและปุ่มกรองแท็บสถานะ */
+export function countDieStatus(dies, moMap) {
+  const per = {}; let unset = 0, mo = 0, regrind = 0;
+  for (const d of dies) {
+    if (!d.is_active) continue;
+    const k = d.ext?.die_status;
+    if (k) per[k] = (per[k] || 0) + 1; else unset++;
+    if (openMosOf(d, moMap).length) mo++;
+    if (regrindOver(d.ext)) regrind++;
+  }
+  return { per, unset, mo, regrind };
+}
+
 /**
  * สี/พฤติกรรมหมุดบนผัง — ลำดับความสำคัญ: MO ค้าง (แดง — เรื่องจริงจากระบบซ่อม) ชนะสถานะ manual
  * blink เฉพาะ MO ที่ยังไม่มีคนรับงาน (pending) ตามกติกา Andon: กระพริบ = ต้องมีคนไปกดรับเดี๋ยวนี้

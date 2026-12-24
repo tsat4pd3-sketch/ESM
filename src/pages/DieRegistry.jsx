@@ -10,7 +10,7 @@ import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionSc
 import { getLineFamilyNames, lineNameCompare } from '../utils/lineHierarchy';
 import { dieSetKindLabel, dieSetKindOptions, dieSetKindKey } from '../utils/equipmentKinds';
 import useDieSetKinds, { invalidateDieSetKinds } from '../utils/useDieSetKinds'; // ทะเบียนรูปแบบชุด (DR die_set_kinds) — 2026-10-05
-import { OPEN_MO_STATUSES, buildOpenMoMap, openMosOf } from '../utils/dieStatus';
+import { DIE_STATUSES, OPEN_MO_STATUSES, buildOpenMoMap, countDieStatus, openMosOf } from '../utils/dieStatus';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import StdFilterBar from '../components/StdFilterBar';
@@ -651,6 +651,15 @@ export default function DieRegistry() {
       title: tr("รูปแบบชุดว่าง = ใบแจ้งซ่อมเติมชนิดอุปกรณ์ให้ไม่ได้ (ถ้าแม่พิมพ์ไม่มีประเภท OP) · พิมพ์ \"ยังไม่ระบุรูปแบบ\" ในช่องค้นหาเพื่อดูเฉพาะชุดเหล่านี้") },
     { label: "ชุดที่ข้อมูลไม่ครบ", value: stat.todo, unit: tr('ชุด'), ...todoTone(stat.todo) },
   ];
+  /* สถานะแม่พิมพ์ — ตัวนับที่เดิมอยู่บนแท็บสถานะ */
+  const dc = countDieStatus(scopedDies, buildOpenMoMap(openMos));
+  const statusTiles = [
+    { label: "มีใบซ่อมค้าง", value: dc.mo, unit: tr('ตัว'), ...(dc.mo ? { tone: 'bad', note: tr('ดูที่แท็บสถานะ') } : null) },
+    { label: "ยังไม่ระบุสถานะ", value: dc.unset, unit: tr('ตัว'),
+      ...(dc.unset ? { tone: 'warn', note: tr('ให้ทีม DIE MTN ตั้งจากหน้างาน'), title: tr('ระบบไม่เดาสถานะให้ — ตั้งครบแล้วตัวเลขนี้จะหายเอง') } : null) },
+    { label: "เจียรครบเกณฑ์", value: dc.regrind, unit: tr('ตัว'), ...(dc.regrind ? { tone: 'bad' } : null) },
+    ...DIE_STATUSES.map(s => ({ label: s.label, value: dc.per[s.key] || 0, unit: tr('ตัว') })),
+  ];
   const openSet = (s) => setEditSet({ ...emptySet, ...s, op_total: s.op_total ?? '' });
   /* รายการที่ต้องดูแล = แม่พิมพ์ที่ยังไม่อยู่ชุดไหน (ไม่ขึ้นในตารางทะเบียน ⇒ เข้าถึงได้จากตรงนี้ที่เดียว) + ชุดที่ข้อมูลไม่ครบ */
   const attention = [
@@ -718,6 +727,7 @@ export default function DieRegistry() {
 
       {tab === 'overview' && <>
         <StdFilterBar crumbs={[{ label: 'แม่พิมพ์ (DIE)' }, { label: 'ภาพรวม' }]} />
+        <StdOverview tiles={statusTiles} heading={tr('ข้อมูลทะเบียน')} />
         <StdOverview tiles={tiles} heading={tr('รายการที่ต้องดูแล')}>
           <RegTable minWidth={760}>
             <thead><tr>
