@@ -114,8 +114,9 @@ export default function TabBar({ tabs, value, onChange, size, audit = false, cla
   /* 🖥️ scroller (จอคอม): แถวเดียวไม่ตัดบรรทัด · ล้นเมื่อไหร่ค่อยมีปุ่ม ◀ ▶ (ปุ่มที่สุดทางแล้ว = จาง กดไม่ได้)
      เส้นใต้ย้ายมาอยู่ที่กรอบนอก ⇒ ยาวเต็มแถวรวมปุ่ม · ป้ายแท็บไม่ถูกบีบ (ห้ามพับเข้า dropdown — กฎเดิม) */
   if (deskScroll) {
-    // `arrows="always"` (27/11 มาตรฐานกิจกรรม): ปุ่ม ◀ ▶ มีเสมอ — ไม่ล้น = จางกดไม่ได้ (ตำแหน่งไม่กระโดด)
-    const over = arrows === 'always' || edges.left || edges.right;
+    // `arrows="always"` (ui-standard §4 · 24/12): ◀ ▶ คู่กันท้ายแถบเสมอ — สุดทาง/ไม่ล้น = จางกดไม่ได้ (ตำแหน่งไม่กระโดด)
+    const always = arrows === 'always';
+    const over = always || edges.left || edges.right;
     const step = (dir) => { const sc = scrollRef.current; if (sc) sc.scrollBy({ left: dir * Math.max(120, sc.clientWidth * 0.7), behavior: prefersReduced() ? 'auto' : 'smooth' }); };
     const arrow = (dir, on) => (
       <button type="button" data-tab-scroll={dir < 0 ? 'left' : 'right'} onClick={() => step(dir)} disabled={!on}
@@ -126,8 +127,9 @@ export default function TabBar({ tabs, value, onChange, size, audit = false, cla
     );
     return (
       <div className={className} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, borderBottom: '1px solid var(--border)', ...style }}>
-        {over && arrow(-1, edges.left)}
+        {over && !always && arrow(-1, edges.left)}
         {bar}
+        {always && arrow(-1, edges.left)}
         {over && arrow(1, edges.right)}
         {after}
       </div>

@@ -403,14 +403,19 @@ export default function PageHeader({
         : t),
       value: grp ? `grp:${grp.key}` : lift.tab,
       onChange: (k) => { const g = String(k).startsWith('grp:') && raw.find(t => Array.isArray(t.children) && `grp:${t.key}` === k); lift.onTab(g ? g.children[0].key : k); },
-      group: grp, cur: lift.tab, on: lift.onTab,
+      group: grp || null, cur: lift.tab, on: lift.onTab,
     };
   };
-  const renderTabs = () => { const v = lift ? liftView() : { tabs: topTabs, value: topValue, onChange: onTop, group: activeGroup, cur: tab, on: onTab }; return (
+  /* 🧭 24/12 (คำสั่ง user "ทำไมมี 2 แถว · ต้องมีลูกศรเลื่อน" · ui-standard §4): แท็บแถวเดียว — กลุ่มกางเป็นแท็บลูกเรียงต่อกัน
+     ไม่มีแถวลูก · ◀ ▶ อยู่ท้ายแถบเสมอ (สุดทาง = จาง) · `?shell=off` = 2 ชั้นแบบเดิม */
+  const oneRow = v => (CORE_SHELL && compact && v.group !== undefined
+    ? { tabs: (lift ? lift.tabs : rawTabs).filter(Boolean).flatMap(t => (Array.isArray(t.children) ? t.children : [t])), value: v.cur, onChange: v.on }
+    : v);
+  const renderTabs = () => { const v = oneRow(lift ? liftView() : { tabs: topTabs, value: topValue, onChange: onTop, group: activeGroup || null, cur: tab, on: onTab }); return (
     <>
       {/* 24/11: โหมดกะทัดรัด = แถวเดียว + ปุ่ม ◀ ▶ เมื่อล้น · 08/12: กลุ่มขวา (🔍/เครื่องมือ/ปุ่มคำสั่ง) ท้ายแถบ */}
       <TabBar className="ph-chrome" tabs={v.tabs} value={v.value} onChange={v.onChange} audit
-        {...(compact ? { scroller: true, after: row2After } : null)} />
+        {...(compact ? { scroller: true, after: row2After, arrows: CORE_SHELL ? 'always' : undefined } : null)} />
       {row2Below}
       {v.group && (
         <div data-subtab="1" className="ph-chrome" style={{ marginTop: -4 }}>
