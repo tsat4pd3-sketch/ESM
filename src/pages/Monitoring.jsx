@@ -16,6 +16,7 @@ import Page, { Hub, HubContext, usePageTools } from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import OverflowMenu from '../components/OverflowMenu';
 import FilterBar from '../components/FilterBar';
+import SearchSelect from '../components/SearchSelect';
 import useTabParam from '../utils/useTabParam';
 import MonitorBoardGrid from '../components/MonitorBoardGrid';
 import { BOARD_TABS, BOARD_GROUPS, MON_SUBS, subOfKind, BOARD_STAGE_LABEL, boardPeriods, rowDefs, isStoreBoard, STORE_LEDGER_LINE } from '../utils/monitorBoards';
@@ -77,7 +78,7 @@ function NoteLine({ text = '', fs = 12 }) {
   const rest = parts.slice(1).filter(x => !x.startsWith('⚠'));
   return (
     <span style={{ fontSize: fs, color: 'var(--muted)', flex: '1 1 100%', minWidth: 0 }}
-      title={rest.length ? rest.join(' · ') : undefined}>
+      data-tip={rest.length ? rest.join(' · ') : undefined}>
       {head}{rest.length ? ' ' : ''}{rest.length ? <MoreMark text={rest.join(' · ')} size={fs - 1} /> : null}
       {warns.map((w, i) => (
         <span key={i} style={{ color: 'var(--amber)', fontWeight: 700 }}> · {w}</span>
@@ -710,7 +711,7 @@ export default function Monitoring() {
               <ImportButton k="store_stock" onClick={() => setShowStoreUp(true)} />
             ) : (
               <button type="button" className="pg-btn" onClick={() => setShowFgSync(true)}
-                title={tr('สร้าง/อัพเดทบอร์ด FG ต่อลูกค้า จากออเดอร์ EDI 862/830 ที่นำเข้าไว้แล้ว')}
+                data-tip={tr('สร้าง/อัพเดทบอร์ด FG ต่อลูกค้า จากออเดอร์ EDI 862/830 ที่นำเข้าไว้แล้ว')}
                 style={{ fontSize: 13, fontWeight: 700, padding: '7px 14px', borderRadius: 8, cursor: 'pointer',
                   background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border2)' }}>
                 {tr('สร้างบอร์ด FG จากออเดอร์')}
@@ -726,9 +727,9 @@ export default function Monitoring() {
   return (
     <Page>
       <PageHeader
-        title={tr('Monitoring ติดตามแผน-สต๊อก')} icon="📉"
-        sub={tr('บอร์ดแทนไฟล์ Excel ของทีมวางแผน — PLAN กรอกเอง · ของเข้า/ออก/ขั้นต่ำ ระบบเติมให้')}
+        title={tr('Monitoring ติดตามแผน-สต๊อก')}
         tabs={groupTabs} tab={groupDef.key} onTab={(g) => setTab(BOARD_GROUPS.find(x => x.key === g)?.subs[0]?.key || MON_SUBS[0].key)}
+        tools={[{ key: 'refresh', onClick: () => { loadBoards(); load(); } }]}
       />
       {/* แท็บย่อย + แถบกรอง — ครอบ <Hub> ให้ PageHeader วาดเฉพาะแท็บ/กรอง (ไม่มีชื่อหน้าซ้ำ) · ลำดับ กลุ่ม → แท็บย่อย → แถบกรอง */}
       <Hub>
@@ -738,19 +739,21 @@ export default function Monitoring() {
         filters={(tab !== 'fg' || fgView === 'board') && tabBoards.length ? (
           <FilterBar>
             {/* 🔴 ชื่อไลน์จริงยาวมาก ("LINE APRON ASSY (HYDROFORM) ชุดที่ 1") ⇒ บนมือถือ 390px
-                <select> ที่ไม่มี minWidth:0 จะดันกล่องจนล้นออกนอกจอแล้วปัดไม่ได้
-                (mobilesweep จับได้ 02/10) · label ต้อง minWidth:0 และ select ต้อง maxWidth:100% */}
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: FS + 1, minWidth: 0, flex: '0 1 380px', maxWidth: 380 }}>
+                SearchSelect ต้อง minWidth:0 และ flex: '0 1 380px' ไม่ให้ล้นจอ */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: FS + 1, minWidth: 0, flex: '0 1 380px', maxWidth: 380 }}>
               <span style={{ flexShrink: 0 }}>{tr('บอร์ด')}</span>
-              <select value={board?.id || ''} onChange={e => setBoardId(e.target.value)}
-                style={{ minWidth: 0, maxWidth: '100%', flex: 1 }}>
-                {tabBoards.map(b => (
-                  <option key={b.id} value={b.id}>
-                    {BOARD_STAGE_LABEL[b.kind] && subDef.kinds.length > 1 ? `${BOARD_STAGE_LABEL[b.kind]} · ` : ''}{b.name}{b.line_name ? ` — ${b.line_name}` : ''}{b.customer ? ` — ${b.customer}` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <SearchSelect
+                  items={tabBoards.map(b => ({
+                    id: b.id,
+                    label: `${BOARD_STAGE_LABEL[b.kind] && subDef.kinds.length > 1 ? `${BOARD_STAGE_LABEL[b.kind]} · ` : ''}${b.name}${b.line_name ? ` — ${b.line_name}` : ''}${b.customer ? ` — ${b.customer}` : ''}`,
+                  }))}
+                  value={board?.id || ''}
+                  onChange={id => { if (id && id !== board?.id) setBoardId(id); }}
+                  placeholder={tr('เลือกบอร์ด')}
+                />
+              </div>
+            </div>
             {/* 🔴 บอร์ด FG ไม่ผูกไลน์ แต่**ไม่ใช่** "ต้องกรอกเองทุกช่อง" — ยอดลูกค้าสั่งมาจาก
                 EDI 862/830 · ผลิตเข้าจากใบผลิตทุกไลน์ ⇒ ต้องแยกข้อความ ไม่งั้นจอโกหก (06/10)
                 18/11 · user "ข้อความสีเทาแบบนั้นอยากให้เป็น tooltip มากกว่าโชว์มาเยอะๆ":
