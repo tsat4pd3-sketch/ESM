@@ -35,6 +35,7 @@ import PersonSelect from '../components/PersonSelect';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import FilterBar from '../components/FilterBar';
+import Segmented from '../components/Segmented';
 import ProductSelect from '../components/ProductSelect';
 import useTabParam from '../utils/useTabParam';
 import { usePolling } from '../utils/usePolling';
@@ -495,7 +496,7 @@ export default function VSM({ embedTab = null } = {}) {
   const S = { card: { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 14 } };
   const btn = (bg, extra = {}) => ({
     padding: '8px 16px', borderRadius: 6, border: 'none', cursor: 'pointer',
-    fontSize: 13, fontWeight: 700, background: bg, color: '#08130a', fontFamily: 'var(--font-body)', ...extra,
+    fontSize: 13, fontWeight: 700, background: bg, color: 'var(--accent-ink)', fontFamily: 'var(--font-body)', ...extra,
   });
 
   // FG picker ใช้ร่วม 2 แท็บ (state `matNo` ตัวเดียวกัน — สลับแท็บแล้วยังโฟกัสสินค้าเดิม)
@@ -510,10 +511,8 @@ export default function VSM({ embedTab = null } = {}) {
 
   return (
     <Page width="full">
-      <PageHeader title={tr('แผนผังสายธารคุณค่า (Value Stream Map)')} icon="🗺️"
-        sub={tab === 'live'
-          ? tr("มุมมองสด: สถานะไลน์ · OEE กะปัจจุบัน · คงคลัง ▲ ปัจจุบัน — ไม่ใช่เอกสารทางการ")
-          : tr("เลือกสินค้าสำเร็จรูป → ระบบดึง CT · %OEE · C/O · LOT · คงคลัง · TT จากข้อมูลจริงมาสร้างผังให้")}
+      <PageHeader title={tr('แผนผังสายธารคุณค่า (Value Stream Map)')}
+        tools={[{ key: 'refresh', onClick: () => { loadSaved(); if (tab === 'live' && liveRaw) loadLive(); else if (tab === 'doc' && model && rawRef) generate(true); } }]}
         {...(embedTab ? {} : { tabs: TABS, tab, onTab: setTab })} />
 
       <ReadOnlyNote show={!canManage} role={role} what={tr("สร้าง/แก้ใบ VSM")}
@@ -526,9 +525,8 @@ export default function VSM({ embedTab = null } = {}) {
         <span className="filter-label">{tr('เดือนข้อมูล')}</span>
         <input type="month" value={monthKey} onChange={e => setMonthKey(e.target.value)} />
         <span className="filter-label">{tr('สถานะผัง')}</span>
-        <select value={state} onChange={e => setState(e.target.value)}>
-          {STATES.map(s => <option key={s.key} value={s.key}>{tr(s.label)}</option>)}
-        </select>
+        <Segmented size="sm" value={state} onChange={setState} label={tr('สถานะผัง')}
+          options={STATES.map(s => ({ value: s.key, label: s.label }))} />
         <span className="spacer" />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <BusyButton bare onClick={() => generate(false)} busyLabel={tr('กำลังดึง…')} disabled={!matNo || busy} style={btn('var(--accent)', { opacity: (!matNo || busy) ? 0.5 : 1 })}>
@@ -537,7 +535,7 @@ export default function VSM({ embedTab = null } = {}) {
           {model && rawRef && (
             <BusyButton bare onClick={() => generate(true)} disabled={busy} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('ดึงข้อมูลใหม่')}</BusyButton>
           )}
-          {model && canManage && <BusyButton bare onClick={save} disabled={busy} style={btn('var(--blue)', { color: '#fff' })}>{tr('บันทึก')}</BusyButton>}
+          {model && canManage && <BusyButton bare onClick={save} disabled={busy} style={btn('var(--blue)', { color: 'var(--accent-ink)' })}>{tr('บันทึก')}</BusyButton>}
           {model && <button onClick={() => doPrint('a3')} style={btn('var(--amber)')}>A3 Report (Toyota)</button>}
           {model && <button onClick={() => doPrint('sheet')} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('ใบ VSM')}</button>}
           {model && <button onClick={() => setShowA3(v => !v)} style={btn('var(--bg3)', { color: 'var(--text)' })}>{tr('เนื้อหา A3')}</button>}
@@ -584,7 +582,7 @@ export default function VSM({ embedTab = null } = {}) {
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12 }}>
             {tr("ช่อง")} <b>{tr('② สภาพปัจจุบัน')}</b> {tr("ระบบสรุปข้อเท็จจริง + ผัง VSM ให้เอง — ที่เหลือเป็นการวิเคราะห์ของคน ระบบไม่เดาให้")}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, alignContent: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
             {[
               ['title', tr("หัวเรื่อง A3"), tr("เช่น ลด Lead time สาย REINF ASY BDY SD RR"), 2],
               ['background', tr("① ความเป็นมา / เหตุผลที่ต้องทำ"), tr("ทำไมต้องทำเรื่องนี้ · กระทบใคร · เกี่ยวกับนโยบายอะไร"), 4],
@@ -683,14 +681,14 @@ export default function VSM({ embedTab = null } = {}) {
         </div>
 
         {/* ── ตารางแก้ค่า ── */}
-        <div style={{ ...S.card, marginBottom: 14, overflowX: 'auto' }}>
+        <div className="table-sticky" style={{ ...S.card, marginBottom: 14, overflowX: 'auto' }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('ปรับค่าในกล่องกระบวนการ')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
             {tr("ช่องว่าง = ใช้ค่าที่ระบบคำนวณให้ · กรอกทับเมื่อค่าจริงไม่ตรง")} ·
             <b style={{ color: 'var(--amber)' }}> {tr('คงคลังระหว่างทาง (WIP) ระบบไม่ได้เก็บ ต้องกรอกเอง')}</b>
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
-            <thead><tr style={{ background: 'var(--bg2)' }}>
+          <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+            <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               {[tr("ขั้น"), tr("กระบวนการ"), tr("ไลน์"), 'C/T (sec)', 'C/O (sec)', '%OEE', 'LOT', tr("คน"), tr("คงคลังหลังขั้นนี้ (pcs)")].map(h =>
                 <th key={h} style={{ padding: '7px 8px', fontSize: 11.5, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' }}>{tr(h)}</th>)}
             </tr></thead>
@@ -701,7 +699,7 @@ export default function VSM({ embedTab = null } = {}) {
                   <td style={{ padding: '4px 6px', borderTop: '1px solid var(--border)' }}>
                     <input value={ov[field] ?? ''} onChange={e => setOv(b.key, field, e.target.value)}
                       placeholder={val == null ? '—' : String(Math.round(val * 10) / 10)}
-                      title={src ? `${tr("ค่าที่ระบบคำนวณ")}: ${val ?? '—'} (${tr("จาก")} ${src})` : tr("ระบบไม่มีข้อมูล")}
+                      data-tip={src ? `${tr("ค่าที่ระบบคำนวณ")}: ${val ?? '—'} (${tr("จาก")} ${src})` : tr("ระบบไม่มีข้อมูล")}
                       style={{
                         width: 82, fontSize: 12, padding: '4px 6px', borderRadius: 'var(--ctl-r)', background: 'var(--bg2-surf)', color: 'var(--text)',
                         border: `1px solid ${val == null && !ov[field] ? 'var(--amber)' : 'var(--border)'}`,
@@ -736,7 +734,7 @@ export default function VSM({ embedTab = null } = {}) {
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
             {tr("รูปแบบตามใบเดิมของบริษัท เช่น")} <b>7:1:1</b> {tr('(ผู้ส่งมอบ) ·')} <b>1:4:2</b> ({tr("ลูกค้า")})
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10, alignContent: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 10, alignContent: 'start' }}>
             <div>
               <label style={{ fontSize: 11, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
                 {tr('ลูกค้า —')} {model.customer.name || model.header.customer || tr("ไม่ระบุ")}
@@ -760,7 +758,7 @@ export default function VSM({ embedTab = null } = {}) {
         </div>
 
         {/* ── สรุป + สัญลักษณ์ ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 380px) 1fr', gap: 14, alignItems: 'start', marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 14, alignItems: 'start', marginBottom: 14 }}>
           <div style={S.card}>
             <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>{tr('สรุปสายธาร')}</div>
             {[
@@ -863,7 +861,7 @@ export default function VSM({ embedTab = null } = {}) {
                     fontSize: 12, fontWeight: 700, padding: '5px 12px', borderRadius: 'var(--r-pill)',
                     background: 'var(--bg3-surf)', border: '1px solid var(--border)',
                     // dt-alarm-blink ทาพื้นแดง — ตัวอักษรต้องขาว ไม่งั้นแดงบนแดงอ่านไม่ออก
-                    color: k === 'down' && nn > 0 ? '#fff' : nn > 0 ? LIVE_STATUS[k].color : 'var(--muted)',
+                    color: k === 'down' && nn > 0 ? 'var(--accent-ink)' : nn > 0 ? LIVE_STATUS[k].color : 'var(--muted)',
                   }}>
                   {tr(LIVE_STATUS[k].label)} · {nn} {tr("ไลน์")}
                 </span>
@@ -875,7 +873,7 @@ export default function VSM({ embedTab = null } = {}) {
               )}
               {/* แถวเปิดค้างในกะที่ปิดไปแล้ว = คนลืมปิดรายการ — ไม่ใช่ Andon (กฎ dtOpenKind) แต่ห้ามซ่อน */}
               {(liveData?.summary?.forgottenDt || 0) > 0 && (
-                <span title={tr('กะปิดไปแล้วแต่รายการ Downtime ยังไม่ถูกปิด — นาทีที่หยุดไม่ได้ถูกหักใน %A ของกะนั้น')}
+                <span data-tip={tr('กะปิดไปแล้วแต่รายการ Downtime ยังไม่ถูกปิด — นาทีที่หยุดไม่ได้ถูกหักใน %A ของกะนั้น')}
                   style={{ fontSize: 12, padding: '5px 12px', borderRadius: 'var(--r-pill)', background: 'var(--bg3-surf)', color: 'var(--amber)', border: '1px solid var(--border)', fontWeight: 700 }}>
                   ⚠️ {tr("ไม่ได้ปิดรายการ")} {liveData.summary.forgottenDt} {tr("ใบ (กะปิดแล้ว")})
                 </span>
@@ -931,7 +929,7 @@ export default function VSM({ embedTab = null } = {}) {
                         <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {b.line || '—'}</span>
                       </div>
                       <span className={lv?.status === 'down' ? 'dt-alarm-blink' : undefined}
-                        style={{ fontSize: 11.5, fontWeight: 700, color: lv?.status === 'down' ? '#fff' : meta.color, whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)' }}>{tr(meta.label)}</span>
+                        style={{ fontSize: 11.5, fontWeight: 700, color: lv?.status === 'down' ? 'var(--accent-ink)' : meta.color, whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)' }}>{tr(meta.label)}</span>
                     </div>
                     <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text)' }}>
                       <span>OEE {lv?.status === 'closed' ? tr("วันนี้") : tr("กะนี้ (สด)")}:{' '}
