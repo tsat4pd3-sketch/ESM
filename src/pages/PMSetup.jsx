@@ -23,6 +23,7 @@ import LineScopeSelect from '../components/LineScopeSelect';
 import Segmented from '../components/Segmented';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import SearchSelect from '../components/SearchSelect';
 import OverflowMenu from '../components/OverflowMenu';
 import { tr } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⋯ ปุ่มตายตัว ≤2 (UI §6.35)
@@ -300,7 +301,7 @@ export default function PMSetup() {
 
   return (
     <Page style={S.page}>
-      <PageHeader title={tr('ตั้งจุดตรวจ PM — อุปกรณ์ & จุดตรวจ')} icon="⚙️"
+      <PageHeader title={tr('ตั้งจุดตรวจ PM — อุปกรณ์ & จุดตรวจ')}
         sub={<>
           <div>{allRows.length} {tr('อุปกรณ์ · แผนก')} {teams.find(t => t.key === department)?.label ?? DEPT_LABEL[department] ?? department}</div>
           {/* AM (ผลิตตรวจเอง) กับ PM (ช่าง) คนละงานกัน — บอกให้ชัดว่ากำลังตั้งค่าของใคร */}
@@ -309,7 +310,7 @@ export default function PMSetup() {
             {canSetup && (
               <>
                 {' '}
-                <button onClick={toggleTeamKind} title={tr('สลับว่าทีมนี้เป็นงาน AM หรือ PM (เก็บที่ mtn_teams.kind)')}
+                <button onClick={toggleTeamKind} data-tip={tr('สลับว่าทีมนี้เป็นงาน AM หรือ PM (เก็บที่ mtn_teams.kind)')}
                   style={{ ...S.btnSm('var(--muted)'), padding: '1px 8px', fontSize: 11, marginLeft: 4 }}>
                   {tr('เปลี่ยนเป็น')} {teamKindOf(department) === 'am' ? 'PM' : 'AM'}
                 </button>
@@ -317,29 +318,36 @@ export default function PMSetup() {
             )}
           </div>
         </>}
+        tools={[
+          { key: 'refresh', onClick: fetchData, disabled: loading },
+          ...(canSetup ? [{ key: 'add', label: 'เพิ่มอุปกรณ์', onClick: openCreate }] : []),
+        ]}
         filters={<>
           {/* ทีม = ตัวเลือกแรกของแถบกรอง (13/10 · UI-STANDARD: ชื่อ → แท็บ → แถบกรอง → เนื้อหา — เดิมปุ่มทีมอยู่ใต้แถบกรอง) */}
           <Segmented label={tr('ทีม')} value={department} onChange={setDept}
             options={teams.map(d => ({ value: d.key, label: `${d.icon ? `` : ''}${d.label}` }))} />
           <LineScopeSelect lines={lines} section={fScope.section} line={fScope.line}
             onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
-          <select value={fStatus} onChange={e => setFStatus(e.target.value)} aria-label={tr('สถานะ')}>
-            {statusOptions.map(o => <option key={o.value} value={o.value} title={o.title}>{tr(o.label)}</option>)}
-          </select>
+          <div style={{ width: 170 }}>
+            <SearchSelect
+              value={fStatus}
+              options={statusOptions.map(o => ({ id: o.value, label: tr(o.label) }))}
+              onChange={({ id, opt }) => { if (opt) setFStatus(id); }}
+              placeholder={tr('สถานะ')}
+            />
+          </div>
           <SearchInput value={fQ} onChange={setFQ} fields={tr("ชื่อ / No. / เลขเครื่อง / ไลน์")} />
           <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
             {tr("แสดง")} <b style={{ color: 'var(--text)' }}>{shownRows.length}</b> {tr('จาก')} {allRows.length}
           </span>
           {filtered && <button type="button" onClick={clearFilters} style={S.jumpBtn}>{tr('ล้างตัวกรอง')}</button>}
         </>}
-        actions={canSetup && <>
-          {/* ปุ่มตายตัว ≤2 (UI §6.35): [+ เพิ่มอุปกรณ์] · ทะเบียนประเภท/วิธีตรวจ → ⋯ */}
+        actions={canSetup && (
           <OverflowMenu items={[
             { key: 'cat', icon: '⚙️', label: tr("ทะเบียนประเภท"), onClick: () => setTaxModal('category') },
             { key: 'method', icon: '📋', label: tr("ทะเบียนวิธีตรวจ"), onClick: () => setTaxModal('method') },
           ]} />
-          <button type="button" className="pg-btn primary" onClick={openCreate}>{tr('+ เพิ่มอุปกรณ์')}</button>
-        </>} />
+        )} />
 
       {/* 🔴 โหลดไม่ครบต้องเขียนบนจอ — ห้ามปล่อยลิสต์ว่างแล้วอ่านว่า "ยังไม่มีอุปกรณ์" */}
       {loadErr && !loading && (
