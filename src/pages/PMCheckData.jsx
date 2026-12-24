@@ -65,8 +65,8 @@ const CHIP_CAP = 20
 const JIG_COLS = 'id, name, jig_no, machine_no, machine_id, line_name, equipment_type, image_path, process, retired_at'
 
 const DEPT_COLORS = {
-  maintenance: '#fb923c', jig_maintenance: '#34d399', die_maintenance: '#4d9fff',
-  production: '#3dd65c', qa: '#9b8de8',
+  maintenance: 'var(--amber)', jig_maintenance: 'var(--green)', die_maintenance: 'var(--blue)',
+  production: 'var(--accent)', qa: 'var(--purple)',
 }
 
 /* 🧭 mode (19/11 · คำสั่ง user "AM ต้องมีหน้าบันทึกของตัวเอง · ปนกับ PM ของช่าง")
@@ -901,7 +901,7 @@ export default function PMCheckData({ mode = 'pm' }) {
   const nMissing = checkpoints.filter(cp => !cpFilled(cp)).length
   const isFormReady = checkpoints.length > 0 && nMissing === 0
 
-  const deptColor = teams.find(t => t.key === department)?.color || DEPT_COLORS[department] || '#3dd65c'
+  const deptColor = teams.find(t => t.key === department)?.color || DEPT_COLORS[department] || 'var(--accent)'
   const jigImg = selectedJig ? getPublicUrl(selectedJig.image_path) : null
   // กรองอุปกรณ์ตามทีม — ยึด "department (checklist)" เป็นหลัก (คำสั่ง user 2026-07-22):
   //   โผล่ใต้ทีม D ถ้า (ก) มี checklist ของทีม D อยู่แล้ว (ตรงกับหน้า PMSchedule) หรือ
@@ -947,7 +947,7 @@ export default function PMCheckData({ mode = 'pm' }) {
   return (
     <Page width="full">
     {/* UI-STANDARD 2026-09-24 — หัวเพจมาตรฐาน (ใน PmHub/DailyChecker ชื่อถูกซ่อน เหลือหัวของ hub ชั้นเดียว) */}
-    <PageHeader title={tr(techMode ? 'งานช่าง AM' : amMode ? 'บันทึกผลตรวจ AM' : 'บันทึกผลตรวจ PM')} icon={techMode ? '🔧' : '✅'} />
+    <PageHeader title={tr(techMode ? 'งานช่าง AM' : amMode ? 'บันทึกผลตรวจ AM' : 'บันทึกผลตรวจ PM')} />
     {/* 🔐 เปิดทีมอื่นอยู่ — ดูได้ แต่ลงผล/อนุมัติ/เลื่อนรอบไม่ได้ (ต้องเขียนบอก ห้ามปุ่มเทาเฉยๆ) */}
     {!deptWrite.ok && (
       <div style={{ margin: '0 0 10px', padding: '8px 10px', borderLeft: '4px solid var(--amber)',
@@ -960,7 +960,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       {showSidebar && (
       <div style={{ ...S.sidebar, ...(isNarrow ? { width: '100%', borderRight: 'none', position: 'static', height: 'auto' } : null) }}>
         {modeTeams.length > 1 && <div style={{ ...S.deptBar, paddingTop: 12 }}>
-          {modeTeams.map(d => <button key={d.key} onClick={() => setDept(d.key)} style={S.deptBtn(department === d.key, d.color || DEPT_COLORS[d.key] || '#3dd65c')}>{d.icon ? `` : ''}{tr(d.label)}</button>)}
+          {modeTeams.map(d => <button key={d.key} onClick={() => setDept(d.key)} style={S.deptBtn(department === d.key, d.color || DEPT_COLORS[d.key] || 'var(--accent)')}>{d.icon ? `` : ''}{tr(d.label)}</button>)}
         </div>}
         {/* AM (ผลิตตรวจเอง) กับ PM (ช่าง) เป็นคนละงาน — บอกให้ชัดว่าแท็บที่เลือกอยู่คืออะไร */}
         <div style={{ padding: modeTeams.length > 1 ? '0 16px 10px' : '12px 16px 10px', fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
@@ -974,7 +974,7 @@ export default function PMCheckData({ mode = 'pm' }) {
           {/* 📷 สแกนป้ายที่ติดเครื่อง → เปิดใบตรวจของเครื่องนั้นเลย (2026-10-02 · คำสั่ง user)
               เดิมหน้าพิมพ์ป้ายโฆษณาว่า "สแกนเลือกอุปกรณ์ได้ทันทีใน … ตรวจ PM" แต่หน้านี้ไม่มีปุ่มสแกน
               ⚠️ ป้ายเครื่องจักรเข้ารหัสด้วย machines.id — resolveJig เด้งไป "แถวเงา" ใน jigs ให้เอง */}
-          <button onClick={() => setScanOpen(true)} title={tr('สแกน QR ที่ติดเครื่อง')}
+          <button onClick={() => setScanOpen(true)} data-tip={tr('สแกน QR ที่ติดเครื่อง')}
             style={{ minWidth: 44, minHeight: 44, padding: 0, fontSize: 18, borderRadius: 'var(--r-md)',
               background: 'var(--bg3-surf)', border: '1px solid var(--border2)', cursor: 'pointer' }}><Icon glyph="📷" size="1em" /></button>
         </div>
@@ -1114,8 +1114,8 @@ export default function PMCheckData({ mode = 'pm' }) {
                           <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', margin: 0, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{jig.name}</p>
                           <span style={{
                             flexShrink: 0, fontSize: 11, fontWeight: 800, padding: '1px 7px', borderRadius: 'var(--r-pill)',
-                            background: st === 'fail' ? 'rgba(224,92,74,0.15)' : st ? 'rgba(61,214,92,0.15)' : 'var(--amber-dim)',
-                            color: st === 'fail' ? '#e05c4a' : st ? '#3dd65c' : '#f59e0b',
+                            background: st === 'fail' ? 'var(--red-dim)' : st ? 'var(--green-dim)' : 'var(--amber-dim)',
+                            color: st === 'fail' ? 'var(--red)' : st ? 'var(--green)' : 'var(--amber)',
                           }}>
                             {st === 'fail' ? '✗ NG' : st ? tr("✓ ตรวจแล้ว") : tr("รอตรวจ")}
                           </span>
@@ -1197,7 +1197,7 @@ export default function PMCheckData({ mode = 'pm' }) {
           <>
             <div style={{ ...S.header, ...(isNarrow ? { padding: '10px 12px', flexWrap: 'wrap' } : null) }}>
               {isNarrow && (
-                <button onClick={clearJig} title={tr('กลับไปเลือกอุปกรณ์')} style={{ flexShrink: 0, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '6px 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{tr('อุปกรณ์')}</button>
+                <button onClick={clearJig} data-tip={tr('กลับไปเลือกอุปกรณ์')} style={{ flexShrink: 0, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '6px 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{tr('อุปกรณ์')}</button>
               )}
               {jigImg && <img loading="lazy" src={jigImg} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'contain', background: 'var(--bg2-surf)', border: '1px solid var(--border)' }} />}
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -1363,7 +1363,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                           {!showPhoto ? null : (
                             <>
                               <button onClick={() => { setPinFocus(v => !v); setActiveShimId(null) }}
-                                title={pinFocus ? tr('สลับเป็นไล่ดูทุกข้อในหน้าเดียว') : (allPinned ? tr('สลับเป็นแตะหมุดบนรูปแล้วขึ้นเฉพาะข้อนั้น') : tr('สลับเป็นตรวจทีละข้อ'))}
+                                data-tip={pinFocus ? tr('สลับเป็นไล่ดูทุกข้อในหน้าเดียว') : (allPinned ? tr('สลับเป็นแตะหมุดบนรูปแล้วขึ้นเฉพาะข้อนั้น') : tr('สลับเป็นตรวจทีละข้อ'))}
                                 style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11.5, fontWeight: 700,
                                   border: `1px solid ${pinFocus ? 'var(--accent)' : 'var(--border2)'}`,
                                   background: pinFocus ? 'var(--accent-dim)' : 'var(--bg3)', color: pinFocus ? 'var(--accent)' : 'var(--text2)' }}>
@@ -1382,11 +1382,11 @@ export default function PMCheckData({ mode = 'pm' }) {
                               <span style={{ fontSize: 11, color: 'var(--muted)' }}>{todo.length ? tr('ยังไม่ตรวจ:') : tr('ครบแล้ว')}</span>
                               {(chipsAll ? todo : todo.slice(0, CHIP_CAP)).map(c => (
                                 <button key={c.id} onClick={() => { setActiveShimId(null); setActiveCpId(c.id) }}
-                                  title={c.name}
+                                  data-tip={c.name}
                                   style={{ minWidth: 22, height: 22, borderRadius: 11, cursor: 'pointer', fontSize: 11, fontWeight: 700,
                                     border: `1px solid ${activeCpId === c.id ? 'var(--accent)' : 'var(--border2)'}`,
                                     background: activeCpId === c.id ? 'var(--accent)' : 'var(--bg3)',
-                                    color: activeCpId === c.id ? '#071008' : 'var(--text2)' }}>
+                                    color: activeCpId === c.id ? 'var(--accent-ink)' : 'var(--text2)' }}>
                                   {checkpoints.indexOf(c) + 1}
                                 </button>
                               ))}
@@ -1595,7 +1595,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                       <div>
                         <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', margin: 0 }}>{formatDate(insp.inspected_at)}</p>
                         <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: insp.status === 'pass' ? 'var(--accent-dim)' : insp.status === 'fail' ? 'rgba(224,92,74,0.12)' : 'var(--bg3)', color: insp.status === 'pass' ? 'var(--accent)' : insp.status === 'fail' ? '#e05c4a' : 'var(--muted)' }}>{insp.status?.toUpperCase()}</span>
+                          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: insp.status === 'pass' ? 'var(--accent-dim)' : insp.status === 'fail' ? 'var(--red-dim)' : 'var(--bg3)', color: insp.status === 'pass' ? 'var(--accent)' : insp.status === 'fail' ? 'var(--red)' : 'var(--muted)' }}>{insp.status?.toUpperCase()}</span>
                           {/* 🔀 ใบที่ไม่ใช่ของทีมที่กำลังดู ต้องติดป้ายว่าของใคร — ไม่งั้นปนกันแล้วแยกไม่ออก */}
                           {(clDeptById[insp.checklist_id] ?? null) !== department && (
                             <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)',
@@ -1614,7 +1614,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                           })()}
                           {/* NG ใบนี้ถูกส่งซ่อมหรือยัง — ตอบคำถาม "ที่เจอเมื่อวาน แก้แล้วรึยัง" ได้จากตรงนี้เลย */}
                           {moByInsp[insp.id] && (
-                            <span style={{ fontSize: 11, fontWeight: 700, color: '#fb923c' }}>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--amber)' }}>
                               {tr("ใบซ่อม")} {moByInsp[insp.id].mo_no || tr("(รอออกเลข)")} · {moStatusLabel(moByInsp[insp.id])}
                             </span>
                           )}
@@ -1631,7 +1631,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                         {insp.status === 'fail' && !moByInsp[insp.id] && !insp.mo_waived_reason && (can('mtn_repair', 'report', userRole) || isAmTeam(clDeptById[insp.checklist_id] ?? department)) && (
                           <button onClick={e => { e.stopPropagation(); openMoFromHistory(insp) }} style={{
                             padding: '5px 11px', borderRadius: 'var(--r-md)', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
-                            border: '1px solid #fb923c', background: 'rgba(251,146,60,0.12)', color: '#fb923c',
+                            border: '1px solid var(--amber)', background: 'var(--amber-dim)', color: 'var(--amber)',
                           }}>{tr('เปิดใบแจ้งซ่อม')}</button>
                         )}
                         <span style={{ color: 'var(--muted)' }}>›</span>
