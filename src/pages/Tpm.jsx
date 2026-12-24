@@ -15,6 +15,8 @@ import { Link } from 'react-router-dom';
 import { UserContext } from '../App';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import StdFilterBar from '../components/StdFilterBar';
+import StdOverview from '../components/StdOverview';
 import NoticeBar from '../components/NoticeBar';
 import Modal from '../components/Modal';   // 🪟 กรอบป็อปอัพกลาง (UI §6.51)
 import Segmented from '../components/Segmented';
@@ -46,6 +48,7 @@ import { useTpmTeamData, TpmTeamBoard, TpmCondBoard, TpmMlBoard } from './tpm/Tp
 import { askConfirm } from '../utils/askConfirm';
 import { tr } from '../utils/i18n';
 import { fmtDateTime } from '../utils/dateFormat';
+import { matchesSearch } from '../utils/tableSort';
 import { tint } from '../utils/statusTone';
 import {
   CRIT_SCORES, GRADE_META, critThresholds, critGrade, critReasonText,
@@ -70,7 +73,7 @@ const TABS = [
 ];
 const TAB_KEYS = TABS.map(t => t.key);
 const PILLAR_KEYS = PILLARS.map(p => p.key);
-const FILTER_TABS = ['ftag', 'crit', 'am', 'mc', 'die', 'jig', 'cond'];
+const FILTER_TABS = ['crit', 'am', 'mc', 'die', 'jig', 'cond'];
 const TEAM_TABS = ['mc', 'die', 'jig', 'cond', 'ml'];   // แท็บที่มีตัวกรองไลน์/ค้นหา
 
 const FTAG_COLS = 'id, tag_no, color, machine_id, machine_no, line_name, type_key, detail, found_at, work_date, found_by_name, status, mo_id, closed_at, closed_by_name, close_note, cancel_reason';
@@ -186,7 +189,7 @@ export default function Tpm() {
       filters={FILTER_TABS.includes(tab) ? (<>
         <LineScopeSelect lines={lines} section={scope.section} line={scope.line}
           onChange={(sec, line, info) => setScope({ section: sec, line, names: info?.lines?.length ? info.lines : (sec || line ? [line || sec] : null) })} />
-        <SearchInput value={q} onChange={setQ} fields={tab === 'ftag' ? tr('เลขแท็ก / เครื่อง / รายละเอียด') : tr('เลขเครื่อง / ชื่อเครื่อง')} />
+        <SearchInput value={q} onChange={setQ} fields={tr('เลขเครื่อง / ชื่อเครื่อง')} />
       </>) : null} />
   );
 
@@ -195,7 +198,11 @@ export default function Tpm() {
       {header}
       {err && <NoticeBar tone="bad">{tr('โหลดข้อมูล TPM ไม่ครบ')}: {err} — {tr('ตัวเลขบนจออาจไม่ครบ · ถ้าเพิ่งติดตั้ง ให้แจ้ง admin ตรวจ migration 20261127_tpm_criticality_ftag_dr')}</NoticeBar>}
       {machinesFailed && <NoticeBar tone="bad">{tr('อ่านทะเบียนเครื่องไม่สำเร็จ — เลือกเครื่อง/แสดงเกรดไม่ได้ ลองรีเฟรช')}</NoticeBar>}
-      {tab === 'overview' && <TpmOverview data={tpm} onPillar={openPillar} />}
+      {tab === 'overview' && <>
+        <StdFilterBar crumbs={[{ label: 'ภาพรวม 8 เสาหลัก' }]} />
+        <FtagSummary tags={tags} mos={mos} moErr={moErr} />
+        <TpmOverview data={tpm} onPillar={openPillar} />
+      </>}
       {tab === 'pillar' && <TpmPillar data={tpm} pillarKey={pillarKey} onPillar={setPillarKey} />}
       {(tab === 'mc' || tab === 'die' || tab === 'jig') && <TpmTeamBoard tabKey={tab} data={teamData} inScope={inScope} match={match} />}
       {tab === 'cond' && <TpmCondBoard data={teamData} inScope={inScope} match={match} scoped={!!scope.names?.length} />}
@@ -205,7 +212,7 @@ export default function Tpm() {
           canAudit={canAmAudit} lineGate={lineGate} fullName={fullName} />
       )}
       {tab === 'ftag' && (
-        <FtagBoard tags={tags} mos={mos} moErr={moErr} typeLabel={typeLabel} inScope={inScope} match={match}
+        <FtagBoard tags={tags} mos={mos} moErr={moErr} typeLabel={typeLabel} q={q} setQ={setQ}
           canTag={canTag} canReportMo={canReportMo} onAct={(kind, tag) => setAct({ kind, tag, note: '', team: teamForMachine(tag.machine_no, machines) })} />
       )}
       {tab === 'crit' && (
@@ -321,39 +328,54 @@ export default function Tpm() {
 }
 
 /* ══ กระดาน F-Tag ═════════════════════════════════════════════════════ */
-function FtagBoard({ tags, mos, moErr, typeLabel, inScope, match, canTag, canReportMo, onAct }) {
+/* แท็ก + สถานะที่คิดจากใบซ่อม + อายุ — ชุดเดียวใช้ทั้งการ์ดแท็บภาพรวมและรายการแท็บ F-Tag */
+const ftagRows = (tags, mos, nowMs) => (tags || []).map(t => {
+  const mo = t.mo_id ? mos[t.mo_id] : null;
+  return { t, mo, state: ftagState(t, t.mo_id ? (mo || undefined) : null), age: ftagAgeDays(t, nowMs, mo) };
+});
+const isOpenTag = (r) => FTAG_OPEN_STATES.includes(r.state);
+
+/* 📊 ตัวเลข F-Tag บนแท็บภาพรวม (24/12 · UI §6.69 — ย้ายมาจากแท็บ F-Tag) · tags = null คือยังโหลดไม่เสร็จ */
+function FtagSummary({ tags, mos, moErr }) {
+  const [nowMs] = useState(() => Date.now());
+  const rows = useMemo(() => ftagRows(tags, mos, nowMs), [tags, mos, nowMs]);
+  const open = rows.filter(isOpenTag);
+  const red = open.filter(r => r.t.color === 'red').length;
+  const old = open.filter(r => (r.age ?? 0) > 14).length;
+  const val = (n) => (tags == null ? null : n);
+  return <>
+    {moErr && <NoticeBar tone="warn">{tr('อ่านสถานะใบซ่อมของแท็กแดงบางใบไม่ได้')}: {moErr}</NoticeBar>}
+    <h2 className="std-overview-h">F-Tag</h2>
+    <StdOverview heading={tr('8 เสาหลัก')} tiles={[
+      { label: 'แท็กค้าง', value: val(open.length), unit: tr('ใบ'), tone: open.length ? 'warn' : undefined },
+      { label: 'แท็กแดงค้าง', value: val(red), unit: tr('ใบ'), tone: red ? 'bad' : undefined },
+      { label: 'ค้างเกิน 14 วัน', value: val(old), unit: tr('ใบ'), tone: old ? 'bad' : undefined },
+      { label: 'ปิดแล้ว', value: val(rows.length - open.length), unit: tr('ใบ'), note: `${DONE_DAYS} ${tr('วัน')}` },
+    ]} />
+  </>;
+}
+
+function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, onAct }) {
   const [view, setView] = useState('open');   // open | done | all
   const [nowMs] = useState(() => Date.now());
-  const rows = useMemo(() => (tags || []).map(t => {
-    const mo = t.mo_id ? mos[t.mo_id] : null;
-    const state = ftagState(t, t.mo_id ? (mo || undefined) : null);
-    return { t, mo, state, age: ftagAgeDays(t, nowMs, mo) };
-  }), [tags, mos, nowMs]);
-  const scoped = rows.filter(r => inScope(r.t.line_name) && match(r.t.tag_no, r.t.machine_no, r.t.detail, r.t.line_name, typeLabel(r.t.type_key)));
-  const isOpen = (r) => FTAG_OPEN_STATES.includes(r.state);
-  const shown = scoped.filter(r => (view === 'open' ? isOpen(r) : view === 'done' ? !isOpen(r) : true));
+  const rows = useMemo(() => ftagRows(tags, mos, nowMs), [tags, mos, nowMs]);
+  /* ไม่มีช่องเลือกไลน์แล้ว (ui-standard §5) — พิมพ์ชื่อไลน์ในช่องค้นหาบน */
+  const scoped = rows.filter(r => matchesSearch(q, [r.t.tag_no, r.t.machine_no, r.t.detail, r.t.line_name, tr(typeLabel(r.t.type_key)), r.t.found_by_name, r.mo?.mo_no]));
+  const shown = scoped.filter(r => (view === 'open' ? isOpenTag(r) : view === 'done' ? !isOpenTag(r) : true));
   const hidden = rows.length - scoped.length;
-  const openRows = scoped.filter(isOpen);
-  const red = openRows.filter(r => r.t.color === 'red').length;
-  const old = openRows.filter(r => (r.age ?? 0) > 14).length;
 
   if (tags == null) return <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>;
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
-        {[[tr('แท็กค้าง'), openRows.length, 'var(--amber)'], [tr('แท็กแดงค้าง'), red, 'var(--red)'], [tr('ค้างเกิน 14 วัน'), old, 'var(--red)'],
-          [`${tr('ปิดแล้ว')} (${DONE_DAYS} ${tr('วัน')})`, scoped.length - openRows.length, 'var(--green)']].map(([k, v, c]) => (
-          <div key={k} style={card}><div style={{ fontSize: 12, color: 'var(--text2)' }}>{k}</div><div style={{ fontSize: 26, fontWeight: 800, color: c }}>{v}</div></div>
-        ))}
-      </div>
       {moErr && <NoticeBar tone="warn">{tr('อ่านสถานะใบซ่อมของแท็กแดงบางใบไม่ได้')}: {moErr} — {tr('แท็กพวกนั้นขึ้นว่า "อ่านใบซ่อมไม่ได้"')}</NoticeBar>}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <StdFilterBar crumbs={[{ label: 'F-Tag' }]}>
+        <SearchInput value={q} onChange={setQ} fields={tr('เลขแท็ก / เครื่อง / ไลน์ / รายละเอียด')} />
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+          {tr('แสดง')} {shown.length} {tr('แท็ก')}{hidden > 0 ? ` · ${tr('ซ่อน')} ${hidden} ${tr('แท็กที่ไม่ตรงคำค้น')}` : ''}
+        </span>
         <Segmented label={tr('สถานะ')} value={view} onChange={setView}
           options={[{ value: 'open', label: tr('ค้างอยู่') }, { value: 'done', label: tr('ปิด/ยกเลิก') }, { value: 'all', label: ALL.status }]} />
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-          {tr('แสดง')} {shown.length} {tr('แท็ก')}{hidden > 0 ? ` · ${tr('ซ่อน')} ${hidden} ${tr('แท็กที่อยู่นอกไลน์/คำค้นที่เลือก')}` : ''}
-        </span>
-      </div>
+      </StdFilterBar>
       {!shown.length && <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{view === 'open' ? tr('ไม่มีแท็กค้าง') : tr('ไม่มีรายการ')}</div>}
       <div style={{ display: 'grid', gap: 8 }}>
         {shown.map(({ t, mo, state, age }) => {

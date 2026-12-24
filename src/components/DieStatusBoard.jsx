@@ -5,14 +5,13 @@
    • ยังไม่ระบุสถานะ = worklist (ตัวนับส้ม + กรองดูเฉพาะได้) ห้ามซ่อน                      */
 import { useState, useMemo } from 'react';
 import { toast } from './Toast';
-import LineSelect from './LineSelect';
-import FilterBar from './FilterBar';
+import StdFilterBar from './StdFilterBar';
+import Segmented from './Segmented';
+import { RegSortTh } from './RegistryTable';
 import SearchInput from './SearchInput';
-import { ALL } from '../utils/filterLabels';
-import useProductionLines from '../utils/useProductionLines';
-import useDiePressLines from '../utils/useDiePressLines'; // ทะเบียนกลุ่มเครื่องปั๊ม (DR die_press_lines) — 2026-09-08
+import { NO_SORT, sortRows, matchesSearch } from '../utils/tableSort';
 import {
-  DIE_STATUSES, DIE_STATUS_UNSET, dieStatusMeta, buildOpenMoMap, openMosOf,
+  DIE_STATUSES, DIE_STATUS_UNSET, dieStatusMeta, buildOpenMoMap, countDieStatus, openMosOf,
   regrindOver, saveDieStatus, MIGRATION_HINT,
 } from '../utils/dieStatus';
 import { tr, dateLocale } from '../utils/i18n';
@@ -22,28 +21,18 @@ import BusyButton from './BusyButton';
 
 const inp = { padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const warnBox = { background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.45)', borderRadius: 10, padding: '10px 14px', fontSize: 12.5, color: 'var(--text)' };
-const thStyle = { padding: '6px 8px', fontWeight: 700, fontSize: 11.5, color: 'var(--muted)', textAlign: 'left', position: 'sticky', top: 0, background: 'var(--card)', zIndex: 1, whiteSpace: 'nowrap' };
 const tdStyle = { padding: '6px 8px', fontSize: 12, verticalAlign: 'top' };
 
 export default function DieStatusBoard({
   dies, setsById, areas, openMos, products = [], canEdit, fullName, ready, patchDieExt, onShowOnMap,
 }) {
   const [fStatus, setFStatus] = useState('');   // '' | key | 'unset' | 'mo' | 'regrind'
-  const [fLine, setFLine] = useState('');
+  const [sort, setSort] = useState(NO_SORT);
   const [q, setQ] = useState('');
   const [savingId, setSavingId] = useState(null);
 
   const moMap = useMemo(() => buildOpenMoMap(openMos), [openMos]);
   const activeDies = useMemo(() => dies.filter(d => d.is_active), [dies]);
-  const prodLines = useProductionLines();   // ทะเบียนไลน์ (ให้ dropdown มีลำดับชั้น)
-  const pressLines = useDiePressLines();
-  // 2026-09-08: ตัวกรองไลน์ = ทะเบียน die_press_lines ที่เปิดใช้ ∪ ชื่อที่แม่พิมพ์ใช้จริง (ค่าเก่าที่ยังไม่ลงทะเบียนต้องกรองได้เหมือนเดิม)
-  const lineNames = useMemo(
-    () => [...new Set([
-      ...pressLines.filter(p => p.is_active !== false).map(p => p.name),
-      ...activeDies.map(d => d.line_name),
-    ].filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-    [activeDies, pressLines]);
   const areaNameOf = (id) => areas.find(a => a.id === id)?.name || null;
   const setNameOf = (d) => setsById[d.ext?.die_set_id]?.part_name || null;
   // 🏭 link แม่พิมพ์ ↔ ไลน์ผลิต: ชุด → MAT → dr_products.line_name (ไลน์ที่ใช้พาร์ทของชุดนี้)
@@ -54,31 +43,19 @@ export default function DieStatusBoard({
   }, [products]);
   const feedLineOf = (d) => { const s = setsById[d.ext?.die_set_id]; return s?.mat_no ? matLine[s.mat_no] || null : null; };
 
-  const counts = useMemo(() => {
-    const per = {}; let unset = 0, mo = 0, regrind = 0;
-    for (const d of activeDies) {
-      const k = d.ext?.die_status;
-      if (k) per[k] = (per[k] || 0) + 1; else unset++;
-      if (openMosOf(d, moMap).length) mo++;
-      if (regrindOver(d.ext)) regrind++;
-    }
-    return { per, unset, mo, regrind };
-  }, [activeDies, moMap]);
+  const counts = useMemo(() => countDieStatus(activeDies, moMap), [activeDies, moMap]);
 
   const rows = useMemo(() => {
-    const kw = q.trim().toLowerCase();
     const statusOrder = Object.fromEntries(DIE_STATUSES.map((s, i) => [s.key, i]));
-    return activeDies
-      .filter(d => !fLine || d.line_name === fLine)
+    const list = activeDies
       .filter(d => {
         if (!fStatus) return true;
         if (fStatus === 'unset') return !d.ext?.die_status;
         if (fStatus === 'mo') return openMosOf(d, moMap).length > 0;
-        if (fStatus === 'regrind') return regrindOver(d.ext);
-        return d.ext?.die_status === fStatus;
+        return regrindOver(d.ext);
       })
-      .filter(d => !kw || [d.machine_no, d.machine_name, d.line_name, setNameOf(d), d.ext?.status_note]
-        .some(v => String(v || '').toLowerCase().includes(kw)))
+      .filter(d => matchesSearch(q, [tr(dieStatusMeta(d.ext?.die_status).label), d.ext?.status_note, d.machine_no, d.machine_name, setNameOf(d), feedLineOf(d), d.line_name,
+        d.ext?.tonnage_ton, ...openMosOf(d, moMap).flatMap(o => [o.mo_no, moStatusLabel(o)]), areaNameOf(d.ext?.area_id), d.ext?.status_updated_by_name]))
       .sort((a, b) => {
         const am = openMosOf(a, moMap).length ? 0 : 1, bm = openMosOf(b, moMap).length ? 0 : 1;
         if (am !== bm) return am - bm;                                        // มีใบซ่อมค้างขึ้นบนสุด
@@ -87,7 +64,16 @@ export default function DieStatusBoard({
         if (ao !== bo) return ao - bo;
         return (a.line_name || '').localeCompare(b.line_name || '') || (a.machine_no || '').localeCompare(b.machine_no || '');
       });
-  }, [activeDies, fStatus, fLine, q, moMap]);    // eslint-disable-line react-hooks/exhaustive-deps
+    return sortRows(list, sort, {
+      status: d => (d.ext?.die_status ? tr(dieStatusMeta(d.ext.die_status).label) : null),
+      no: d => d.machine_no, line: d => d.line_name,
+      ton: d => (d.ext?.tonnage_ton == null ? null : Number(d.ext.tonnage_ton)),
+      shot: d => Number(d.ext?.shot_total || 0), regrind: d => Number(d.ext?.regrind_count || 0),
+      mo: d => openMosOf(d, moMap)[0]?.mo_no,
+      area: d => (d.ext?.pos_x != null ? areaNameOf(d.ext?.area_id) : null),
+      updated: d => d.ext?.status_updated_at,
+    });
+  }, [activeDies, fStatus, sort, q, moMap, areas, setsById, matLine]);    // eslint-disable-line react-hooks/exhaustive-deps
 
   const changeStatus = async (d, key) => {
     setSavingId(d.id);
@@ -115,16 +101,6 @@ export default function DieStatusBoard({
     toast.success(tr("บันทึกหมายเหตุแล้ว"));
   };
 
-  const chip = (label, value, { color = 'var(--text)', border = 'var(--border)', active = false, onClick } = {}) => (
-    <button key={label} onClick={onClick} style={{
-      background: active ? 'var(--bg3)' : 'var(--card)', border: `1px solid ${active ? 'var(--accent)' : border}`,
-      borderRadius: 'var(--r-md)', padding: '7px 12px', minWidth: 96, textAlign: 'left', cursor: onClick ? 'pointer' : 'default',
-    }}>
-      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>{label}</div>
-      <div style={{ fontSize: 18, fontWeight: 800, color }}>{value}</div>
-    </button>
-  );
-
   return (
     <div>
       {!ready && (
@@ -134,60 +110,32 @@ export default function DieStatusBoard({
         </div>
       )}
 
-      {counts.unset > 0 && ready && (
-        <div data-page-note="1" style={{ ...warnBox, marginBottom: 12 }}>
-          ⚠️ {tr("แม่พิมพ์")} <b>{counts.unset}</b> {tr("ตัวยังไม่ระบุสถานะ — ระบบไม่เดาให้ (หลักเดียวกับ backfill ทะเบียน) ให้ทีม DIE MTN ไล่ตั้งสถานะจริงจากหน้างาน แล้วตัวนับนี้จะหายเอง")}
-        </div>
-      )}
-
-      {/* ตัวกรอง — FilterBar มาตรฐาน (UI-STANDARD 2026-09-24): ไลน์ → ชิปสถานะ → ค้นหา → จำนวน */}
-      <FilterBar>
-        {/* ⚠️ ไลน์ของแม่พิมพ์ = ชื่อ "กลุ่มเครื่องปั๊ม" (เช่น LINE A ( 800 Ton )) ซึ่งบางชื่อ
-            ไม่มีในทะเบียนไลน์ผลิต → ตัวที่ตรงจัดลำดับชั้นตามผัง ที่เหลือแยก optgroup ไว้
-            (ห้ามตัดทิ้ง ไม่งั้นกรองหาแม่พิมพ์ของกลุ่มนั้นไม่ได้เลย) */}
-        <LineSelect
-          lines={prodLines.filter(l => lineNames.includes(l.name))}
-          value={fLine} onChange={setFLine} placeholder={ALL.line}
-          extraGroups={[{ label: tr("กลุ่มเครื่องปั๊ม"), options: lineNames.filter(n => !prodLines.some(l => l.name === n)).map(n => ({ value: n })) }]}
-        />
-        {/* ชิปสถานะ = ตัวกรอง (กดเพื่อกรอง) ⇒ อยู่ "ใน" แถบกรอง ไม่ใช่แถวการ์ดเหนือมัน (UI-STANDARD §2.1) */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {chip(tr("ทั้งหมด"), activeDies.length, { active: !fStatus, onClick: () => setFStatus('') })}
-          {chip(tr("มีใบซ่อมค้าง"), counts.mo, {
-            color: counts.mo ? '#ef4444' : 'var(--text)', border: counts.mo ? 'rgba(239,68,68,0.5)' : 'var(--border)',
-            active: fStatus === 'mo', onClick: () => setFStatus(v => v === 'mo' ? '' : 'mo'),
-          })}
-          {DIE_STATUSES.map(s => chip(`${tr(s.label)}`, counts.per[s.key] || 0, {
-            color: s.color, active: fStatus === s.key, onClick: () => setFStatus(v => v === s.key ? '' : s.key),
-          }))}
-          {chip(`${tr("ยังไม่ระบุ")}`, counts.unset, {
-            color: counts.unset ? '#f59e0b' : 'var(--text)', border: counts.unset ? 'rgba(245,158,11,0.5)' : 'var(--border)',
-            active: fStatus === 'unset', onClick: () => setFStatus(v => v === 'unset' ? '' : 'unset'),
-          })}
-          {chip(tr("⚠️ เจียรครบเกณฑ์"), counts.regrind, {
-            color: counts.regrind ? '#ef4444' : 'var(--text)', border: counts.regrind ? 'rgba(239,68,68,0.5)' : 'var(--border)',
-            active: fStatus === 'regrind', onClick: () => setFStatus(v => v === 'regrind' ? '' : 'regrind'),
-          })}
-        </div>
-        <SearchInput value={q} onChange={setQ} fields={tr("เลขแม่พิมพ์ / พาร์ท / หมายเหตุ")} />
-        <span className="spacer" />
+      {/* แถวเดียวตาม ui-standard §5 (24/12) — ตัวนับรายสถานะอยู่แท็บภาพรวม · ไลน์/สถานะอื่นหาด้วยช่องค้นหาหรือเรียงที่หัวคอลัมน์ */}
+      <StdFilterBar crumbs={[{ label: 'แม่พิมพ์ (DIE)' }, { label: 'สถานะ' }]}>
+        <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
         <span className="filter-count">{tr('แสดง')} {rows.length} {tr('ตัว')}</span>
-      </FilterBar>
+        <Segmented value={fStatus} onChange={setFStatus} label={tr('สถานะ')} options={[
+          { value: '', label: 'ทั้งหมด' },
+          { value: 'mo', label: `${tr('มีใบซ่อมค้าง')} (${counts.mo})` },
+          { value: 'unset', label: `${tr('ยังไม่ระบุ')} (${counts.unset})` },
+          { value: 'regrind', label: `${tr('เจียรครบ')} (${counts.regrind})` },
+        ]} />
+      </StdFilterBar>
 
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden' }}>
-        <div style={{ overflowX: 'auto', maxHeight: 'calc(100vh - 340px)', overflowY: 'auto' }}>
+        <div className="table-sticky" style={{ maxHeight: 'calc(100vh - 340px)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
             <thead>
               <tr>
-                <th style={{ ...thStyle, minWidth: 190 }}>{tr('สถานะ')}</th>
-                <th style={thStyle}>{tr('เลขแม่พิมพ์ / ชุด')}</th>
-                <th style={thStyle}>{tr('ไลน์')}</th>
-                <th style={{ ...thStyle, textAlign: 'right' }}>{tr('ตัน')}</th>
-                <th style={{ ...thStyle, textAlign: 'right' }}>{tr('shot สะสม')}</th>
-                <th style={{ ...thStyle, textAlign: 'right' }}>{tr('เจียร')}</th>
-                <th style={thStyle}>{tr('ใบซ่อม MO ค้าง')}</th>
-                <th style={thStyle}>{tr('ตำแหน่งจัดเก็บ')}</th>
-                <th style={thStyle}>{tr('อัพเดทสถานะล่าสุด')}</th>
+                <RegSortTh k="status" sort={sort} onSort={setSort}>{tr('สถานะ')}</RegSortTh>
+                <RegSortTh k="no" sort={sort} onSort={setSort}>{tr('เลขแม่พิมพ์ / ชุด')}</RegSortTh>
+                <RegSortTh k="line" sort={sort} onSort={setSort}>{tr('ไลน์')}</RegSortTh>
+                <RegSortTh k="ton" sort={sort} onSort={setSort} align="right">{tr('ตัน')}</RegSortTh>
+                <RegSortTh k="shot" sort={sort} onSort={setSort} align="right">{tr('shot สะสม')}</RegSortTh>
+                <RegSortTh k="regrind" sort={sort} onSort={setSort} align="right">{tr('เจียร')}</RegSortTh>
+                <RegSortTh k="mo" sort={sort} onSort={setSort}>{tr('ใบซ่อม MO ค้าง')}</RegSortTh>
+                <RegSortTh k="area" sort={sort} onSort={setSort}>{tr('ตำแหน่งจัดเก็บ')}</RegSortTh>
+                <RegSortTh k="updated" sort={sort} onSort={setSort}>{tr('อัพเดทสถานะล่าสุด')}</RegSortTh>
               </tr>
             </thead>
             <tbody>
@@ -198,7 +146,7 @@ export default function DieStatusBoard({
                 const placed = e.area_id && e.pos_x != null;
                 return (
                   <tr key={d.id} style={{ borderTop: '1px solid var(--border)', background: mos.length ? 'rgba(239,68,68,0.05)' : 'transparent' }}>
-                    <td style={tdStyle}>
+                    <td style={{ ...tdStyle, minWidth: 190 }}>
                       {canEdit && ready ? (
                         <select value={e.die_status || ''} disabled={savingId === d.id}
                           onChange={ev => changeStatus(d, ev.target.value)}

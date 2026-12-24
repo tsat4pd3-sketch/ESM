@@ -34,7 +34,7 @@ import PageHeader from '../components/PageHeader';
 import InfoMore from '../components/InfoMore';
 import NoticeBar from '../components/NoticeBar';
 import Page from '../components/Page';
-import FilterBar from '../components/FilterBar';
+import StdFilterBar from '../components/StdFilterBar';
 import useTabParam from '../utils/useTabParam';
 import useIsMobile from '../utils/useIsMobile';
 import { urlBool } from '../utils/urlInit';
@@ -544,14 +544,17 @@ export default function Energy() {
         tab={tab} onTab={setTab}
       />
       {isLive ? <EnergyLiveBoard /> : isHistory ? <EnergyHistory /> : isMeters ? <EnergyMeterSetup /> : (<>
-      {/* แถบเดือน = FilterBar มาตรฐาน (UI-STANDARD 2026-09-24 — เดิมอยู่ในช่องปุ่มหัวเพจ ช่องสูง 31/33 มุม 7) */}
-      <FilterBar>
-        <span className="filter-label">{tr('เดือน')}</span>
-        <button className="ctl-btn" onClick={() => setMonth(m => shiftMonth(m, -1))} style={monthBtn} aria-label={tr('เดือนก่อน')}>◀</button>
-        <input type="month" value={month} max={monthKeyOf()} onChange={e => e.target.value && setMonth(e.target.value)} />
-        <button className="ctl-btn" onClick={() => setMonth(m => shiftMonth(m, 1))} disabled={month >= monthKeyOf()} aria-label={tr('เดือนถัดไป')}
-          style={{ ...monthBtn, cursor: month >= monthKeyOf() ? 'not-allowed' : 'pointer', opacity: month >= monthKeyOf() ? 0.4 : 1 }}>▶</button>
-      </FilterBar>
+      {/* แถวเดียวใต้แท็บตาม ui-standard §5 (24/12) — breadcrumb ซ้าย · เดือน ขวา */}
+      <StdFilterBar crumbs={[{ label: tab === 'summary' ? 'สรุป & วิเคราะห์' : tab === 'input' ? 'กรอกรายเดือน' : 'ค่าการปล่อย' }]}>
+        {/* กลุ่มเดียวไม่ตัดบรรทัด — มือถือปุ่มเดือนก่อน/ถัดไปต้องอยู่ข้างช่องเดือน */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: isMobile ? '1 1 100%' : '0 1 auto' }}>
+          <span className="filter-label">{tr('เดือน')}</span>
+          <button className="ctl-btn" onClick={() => setMonth(m => shiftMonth(m, -1))} style={{ ...monthBtn, flexShrink: 0 }} aria-label={tr('เดือนก่อน')}>◀</button>
+          <input type="month" style={{ flex: '1 1 auto', width: 'auto', minWidth: 0 }} value={month} max={monthKeyOf()} onChange={e => e.target.value && setMonth(e.target.value)} />
+          <button className="ctl-btn" onClick={() => setMonth(m => shiftMonth(m, 1))} disabled={month >= monthKeyOf()} aria-label={tr('เดือนถัดไป')}
+            style={{ ...monthBtn, flexShrink: 0, cursor: month >= monthKeyOf() ? 'not-allowed' : 'pointer', opacity: month >= monthKeyOf() ? 0.4 : 1 }}>▶</button>
+        </div>
+      </StdFilterBar>
 
       <NoticeBar tone="info" style={{ marginBottom: 12 }}><b>{tr('เฟส 1 — ตัวเลขมาจากการกรอกมือ')}</b> {tr("ยังไม่ได้ต่อมิเตอร์อัตโนมัติ")}
         <InfoMore label={tr('ใช้ยังไง')}>{tr('ใช้ดูแนวโน้มและเทียบเดือนได้ แต่ยังไม่ใช่ค่าที่วัดแบบ realtime · ค่าที่กรอกไปแสดงบนผังรวมโรงงาน (metric พลังงาน)')}</InfoMore>
@@ -563,8 +566,8 @@ export default function Energy() {
         </NoticeBar>
       )}
 
-      {/* ── KPI ── */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+      {/* ── KPI ── เฉพาะแท็บสรุป (24/12 · "หน้าสรุป คือสรุป" UI §6.69) · แท็บกรอก/ค่าการปล่อย = ทำรายการอย่างเดียว */}
+      {tab === 'summary' && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
         <Kpi label={tr('ยอดบิลทั้งโรงงาน (kWh)')} value={fmtKwh(bill?.qty)}
           sub={<>{tr('เทียบเดือนก่อน')} {deltaChip(deltaPct(bill?.qty, billPrev?.qty))}
             {billYoy?.qty != null && <> {tr('· ปีก่อน')} {deltaChip(deltaPct(bill?.qty, billYoy.qty))}</>}</>} />
@@ -584,10 +587,15 @@ export default function Energy() {
           value={sec == null ? '—' : sec}
           tone={secDelta == null ? undefined : secDelta <= -3 ? GOOD : secDelta > 3 ? BAD : undefined}
           sub={sec == null
-            ? (tab === 'summary' ? <span style={{ color: 'var(--muted)' }}>{tr('ต้องมียอดผลิต + หน่วยไฟของเดือนนั้น')}</span>
-                                 : <span style={{ color: 'var(--muted)' }}>{tr('เปิดแท็บ 📊 เพื่อคำนวณ')}</span>)
+            ? <span style={{ color: 'var(--muted)' }}>{tr('ต้องมียอดผลิต + หน่วยไฟของเดือนนั้น')}</span>
             : <>{tr('ผลิต')} {Math.round(pieces).toLocaleString()} {tr('ชิ้น · เทียบเดือนก่อน')} {deltaChip(secDelta)}</>} />
-      </div>
+        <Kpi label={tr('ยังไม่ได้แยกมิเตอร์')}
+          value={cover.unmetered == null ? '—' : fmtKwh(cover.unmetered)}
+          sub={<>{cover.coverPct != null && <>{Math.round(100 - cover.coverPct)}{tr('% ของบิล')} · </>}
+            {/* ใจความคือ "ไม่ใช่ข้อผิดพลาด" (กันคนไล่หาว่ามิเตอร์พัง) ⇒ คงบนจอ */}
+            {tr('ส่วนที่ยังไม่มีมิเตอร์')} — <b>{tr('ไม่ใช่ข้อผิดพลาด')}</b>{' '}
+            <MoreMark text={tr('สำนักงาน · แสงสว่าง · ส่วนกลาง · จุดที่ยังไม่มีมิเตอร์')} /></>} />
+      </div>}
 
       {/* ⚠️ เตือนเฉพาะ "ผิดจริง" — ผลรวมมากกว่าบิลเป็นไปไม่ได้ · น้อยกว่าบิลคือเรื่องปกติที่ยังไม่ได้ติดมิเตอร์ */}
       {cover.over && (
@@ -606,24 +614,6 @@ export default function Energy() {
                 {head()}
                 <tbody>{row({ isPlant: true, label: tr('ยอดจากบิลค่าไฟ (PEA)') })}</tbody>
               </table>
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20, fontSize: 12.5 }}>
-              <div style={{ ...card, flex: '1 1 220px', padding: 10 }}>
-                <div style={{ color: 'var(--muted)', fontSize: 11.5, fontWeight: 700 }}>{tr('ผลรวมจากจุดที่มีมิเตอร์')}</div>
-                <div style={{ fontSize: 18, fontWeight: 800 }}>{fmtKwh(metered.qty)} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}>kWh</span></div>
-              </div>
-              <div style={{ ...card, flex: '1 1 220px', padding: 10 }}>
-                <div style={{ color: 'var(--muted)', fontSize: 11.5, fontWeight: 700 }}>{tr('ยังไม่ได้แยกมิเตอร์')}</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text2)' }}>
-                  {cover.unmetered == null ? '—' : fmtKwh(cover.unmetered)}
-                  {cover.coverPct != null && <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}> · {Math.round(100 - cover.coverPct)}{tr('% ของบิล')}</span>}
-                </div>
-                {/* ใจความคือ "ไม่ใช่ข้อผิดพลาด" (กันคนไล่หาว่ามิเตอร์พัง) ⇒ อยู่บนจอ · ตัวอย่างจุด → ⓘ · 19/11 */}
-                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                  {tr('ส่วนที่ยังไม่มีมิเตอร์')} — <b>{tr('ไม่ใช่ข้อผิดพลาด')}</b>{' '}
-                  <MoreMark text={tr('สำนักงาน · แสงสว่าง · ส่วนกลาง · จุดที่ยังไม่มีมิเตอร์')} />
-                </div>
-              </div>
             </div>
 
             {/* ② จุดที่มีมิเตอร์ — ที่กรอกจริง */}

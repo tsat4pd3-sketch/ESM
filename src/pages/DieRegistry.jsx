@@ -10,12 +10,14 @@ import { inSectionScope, scopedLines as scopedLinesOf } from '../utils/sectionSc
 import { getLineFamilyNames, lineNameCompare } from '../utils/lineHierarchy';
 import { dieSetKindLabel, dieSetKindOptions, dieSetKindKey } from '../utils/equipmentKinds';
 import useDieSetKinds, { invalidateDieSetKinds } from '../utils/useDieSetKinds'; // ทะเบียนรูปแบบชุด (DR die_set_kinds) — 2026-10-05
-import { OPEN_MO_STATUSES, buildOpenMoMap, openMosOf } from '../utils/dieStatus';
+import { DIE_STATUSES, OPEN_MO_STATUSES, buildOpenMoMap, countDieStatus, openMosOf } from '../utils/dieStatus';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
-import FilterBar from '../components/FilterBar';
+import StdFilterBar from '../components/StdFilterBar';
+import StdOverview from '../components/StdOverview';
+import Segmented from '../components/Segmented';
 import SearchInput from '../components/SearchInput';
-import { ALL, allOf } from '../utils/filterLabels';
+import { NO_SORT, matchesSearch, sortRows } from '../utils/tableSort';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
 import { useSearchParams } from 'react-router-dom';
 import { buildQrPayload, parseQrPayload, findDieByScan } from '../utils/qrCode';   // 📷 สแกนป้ายแม่พิมพ์ → หมุดบนผัง (2026-10-06)
@@ -39,7 +41,7 @@ import { xlsxDocName } from '../utils/csvDoc';
 
 import NoticeBar from '../components/NoticeBar';
 import RowFold from '../components/RowFold';
-import { RegStat, RegStatRow, RegTable, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
+import { RegTable, RegSortTh, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
 import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
@@ -125,7 +127,6 @@ const numOrNull = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-const KIND_NONE = '__none__';   // ตัวกรอง "ยังไม่ระบุรูปแบบชุด" (die_sets.kind = null)
 
 const emptySet = {
   id: null, set_code: '', part_no: '', part_name: '', model: '', line_name: '',
@@ -226,7 +227,7 @@ export default function DieRegistry() {
   /* ⚠️ param ชื่อ `die` ไม่ใช่ `tab` — หน้านี้ถูก embed เป็นแท็บใน `/equipment` (2026-09-22)
      ซึ่งกิน `?tab=` ไปแล้ว · แท็บซ้อนแท็บต้องคนละ param (UI-CONVENTIONS §6.8)
      ลิงก์เก่า `/die-registry?tab=layout` ยังใช้ได้ — App.jsx แปลงให้ตอน redirect */
-  const [tab, setTab] = useTabParam(['registry', 'layout', 'status'], 'registry', 'die');
+  const [tab, setTab] = useTabParam(['overview', 'registry', 'layout', 'status'], 'overview', 'die');
   // 2026-09-08: ทะเบียน die_press_lines — แหล่งหลักของชื่อ "ไลน์/กลุ่มเครื่องปั๊ม" ของแม่พิมพ์ (แยกจาก production_lines)
   const pressLines = useDiePressLines();
   // 2026-10-05: รูปแบบชุด = ทะเบียน die_set_kinds (เดิม hardcode 4 ค่า) — ทีมแม่พิมพ์เพิ่ม/ตั้งชื่อเรียกเองได้
@@ -271,8 +272,7 @@ export default function DieRegistry() {
   const dieMatHist = useColumnHistory(supabaseDR, 'die_sets', 'mat_no', { upper: true });
 
   const [search, setSearch]       = useState('');
-  const [filterLine, setFilterLine] = useState('');
-  const [filterKind, setFilterKind] = useState('');
+  const [sort, setSort]           = useState(NO_SORT);   // 🔤 เรียงจากหัวคอลัมน์
   const [todoOnly, setTodoOnly]   = useState(false);   // 🔎 ดูเฉพาะที่ต้องแก้
   const [expanded, setExpanded]   = useState(() => new Set());
 
@@ -417,21 +417,23 @@ export default function DieRegistry() {
     return out;
   }, [diesBySet]);
 
-  const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return sets
-      .filter(s => inScope(s.line_name))                                    // scope ก่อน filter อิสระเสมอ
-      .filter(s => !filterLine || s.line_name === filterLine)
-      .filter(s => !filterKind || (filterKind === KIND_NONE ? !s.kind : s.kind === filterKind))
-      .filter(s => !q || [s.part_no, s.part_name, s.model, s.set_code, s.mat_no, s.mat_no_2]
-        .some(v => (v || '').toLowerCase().includes(q))
-        || (diesBySet[s.id] || []).some(({ die: d }) => [d.machine_no, d.ext?.die_no]
-          .some(v => (v || '').toLowerCase().includes(q))))
-      .map(s => ({ ...s, members: diesBySet[s.id] || [], issues: issuesOf(s) }))
-      .filter(s => !todoOnly || s.issues.length > 0)
-      .sort((a, b) => (a.line_name || '').localeCompare(b.line_name || '')
-        || (a.part_name || '').localeCompare(b.part_name || ''));
-  }, [sets, diesBySet, search, filterLine, filterKind, todoOnly, inScope, issuesOf]);
+  /* ช่องค้นหาเดียวเทียบทุกคอลัมน์ในตาราง (ui-standard §5 · 24/12 แทน dropdown ไลน์/รูปแบบชุด) + เลขแม่พิมพ์ในชุด */
+  const kindText = useCallback((s) => (s.kind ? dieSetKindLabel(s.kind, setKinds) : tr('ยังไม่ระบุรูปแบบ')), [setKinds]);
+  const rows = useMemo(() => sets
+    .filter(s => inScope(s.line_name))                                    // scope ก่อน filter อิสระเสมอ
+    .map(s => ({ ...s, members: diesBySet[s.id] || [], issues: issuesOf(s) }))
+    .filter(s => !todoOnly || s.issues.length > 0)
+    .filter(s => matchesSearch(search, [
+      s.part_no, s.part_name, s.model, s.set_code, s.mat_no, s.mat_no_2,
+      s.line_name || tr('(ไม่ระบุไลน์)'), kindText(s),
+      `${s.members.length} ${tr('ตัว')}${s.op_total ? ` / ${s.op_total} OP` : ''}`,
+      s.pieces_per_stroke > 1 ? s.pieces_per_stroke : null,
+      s.issues.length ? `⚠ ${s.issues.length}` : null,
+      ...s.members.flatMap(({ die: d }) => [d.machine_no, d.ext?.die_no]),
+    ]))
+    .sort((a, b) => (a.line_name || '').localeCompare(b.line_name || '')
+      || (a.part_name || '').localeCompare(b.part_name || '')),
+  [sets, diesBySet, search, todoOnly, inScope, issuesOf, kindText]);
 
   const stat = useMemo(() => {
     const vis = sets.filter(s => inScope(s.line_name));
@@ -450,8 +452,15 @@ export default function DieRegistry() {
   /* ตารางเรียงตามไลน์ (เดิมจัดกลุ่มการ์ดตามไลน์ · ไลน์ว่างไปรวมท้ายแบบเดิม) — sort เสถียร ลำดับในไลน์คงเดิม (14/12) */
   const sortedSets = useMemo(() => {
     const k = (r) => r.line_name || tr('(ไม่ระบุไลน์)');
-    return [...rows].sort((a, b) => k(a).localeCompare(k(b)));
-  }, [rows]);
+    return sortRows([...rows].sort((a, b) => k(a).localeCompare(k(b))), sort, {
+      name: r => r.part_name,
+      line: r => r.line_name,
+      kind: r => (r.kind ? kindText(r) : null),
+      dies: r => r.members.length,
+      pps: r => (r.pieces_per_stroke > 1 ? r.pieces_per_stroke : null),   // จอโชว์ "—" = ถือว่าว่าง
+      todo: r => r.issues.length || null,
+    });
+  }, [rows, sort, kindText]);
 
   /* ── ข้อมูลใช้ร่วมแท็บ 🗺️ ผังจัดเก็บ / 📊 สถานะ ── */
   const scopedDies = useMemo(() => dies.filter(d => inScope(d.line_name)), [dies, inScope]);
@@ -629,6 +638,38 @@ export default function DieRegistry() {
     const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n;
   });
 
+  /* 📊 แท็บภาพรวม (ui-standard §4 · 24/12) — ดูอย่างเดียว ไม่ตามตัวกรองของแท็บทะเบียน
+     ตั้งใจโชว์จำนวนที่ "ยังไม่รู้" ตรงๆ ไม่ซ่อน ตามกฎความซื่อสัตย์ของจอ */
+  const todoTone = (n) => (n > 0 ? { tone: 'warn', note: tr('ต้องเก็บข้อมูล') } : null);
+  const tiles = [
+    { label: "ชุดแม่พิมพ์", value: stat.sets, unit: tr('ชุด') },
+    { label: "แม่พิมพ์", value: stat.dies, unit: tr('ตัว') },
+    { label: "ยังไม่ระบุตัน", value: stat.noTon, unit: tr('ตัว'), ...todoTone(stat.noTon) },
+    { label: "ยังไม่ระบุความสูง", value: stat.noHeight, unit: tr('ตัว'), ...todoTone(stat.noHeight),
+      title: tr("ความสูงแม่พิมพ์ (มม.) ใช้คำนวณเวลาเปลี่ยนรุ่นงานปั๊ม — ยังไม่กรอก = ระบบจัดลำดับให้ประหยัดเวลาไม่ได้") },
+    { label: "ยังไม่ระบุรูปแบบชุด", value: stat.noKind, unit: tr('ชุด'), ...todoTone(stat.noKind),
+      title: tr("รูปแบบชุดว่าง = ใบแจ้งซ่อมเติมชนิดอุปกรณ์ให้ไม่ได้ (ถ้าแม่พิมพ์ไม่มีประเภท OP) · พิมพ์ \"ยังไม่ระบุรูปแบบ\" ในช่องค้นหาเพื่อดูเฉพาะชุดเหล่านี้") },
+    { label: "ชุดที่ข้อมูลไม่ครบ", value: stat.todo, unit: tr('ชุด'), ...todoTone(stat.todo) },
+  ];
+  /* สถานะแม่พิมพ์ — ตัวนับที่เดิมอยู่บนแท็บสถานะ */
+  const dc = countDieStatus(scopedDies, buildOpenMoMap(openMos));
+  const statusTiles = [
+    { label: "มีใบซ่อมค้าง", value: dc.mo, unit: tr('ตัว'), ...(dc.mo ? { tone: 'bad', note: tr('ดูที่แท็บสถานะ') } : null) },
+    { label: "ยังไม่ระบุสถานะ", value: dc.unset, unit: tr('ตัว'),
+      ...(dc.unset ? { tone: 'warn', note: tr('ให้ทีม DIE MTN ตั้งจากหน้างาน'), title: tr('ระบบไม่เดาสถานะให้ — ตั้งครบแล้วตัวเลขนี้จะหายเอง') } : null) },
+    { label: "เจียรครบเกณฑ์", value: dc.regrind, unit: tr('ตัว'), ...(dc.regrind ? { tone: 'bad' } : null) },
+    ...DIE_STATUSES.map(s => ({ label: s.label, value: dc.per[s.key] || 0, unit: tr('ตัว') })),
+  ];
+  const openSet = (s) => setEditSet({ ...emptySet, ...s, op_total: s.op_total ?? '' });
+  /* รายการที่ต้องดูแล = แม่พิมพ์ที่ยังไม่อยู่ชุดไหน (ไม่ขึ้นในตารางทะเบียน ⇒ เข้าถึงได้จากตรงนี้ที่เดียว) + ชุดที่ข้อมูลไม่ครบ */
+  const attention = [
+    ...unlinked.map(d => ({ id: `d${d.id}`, name: d.machine_no, sub: [d.ext?.die_no, d.machine_name].filter(Boolean).join(' · '), line: d.line_name,
+      todo: tr('แม่พิมพ์ยังไม่ได้อยู่ชุดไหน'), go: () => openDie(d) })),
+    ...sets.filter(s => inScope(s.line_name)).map(s => ({ s, issues: issuesOf(s) })).filter(x => x.issues.length)
+      .map(({ s, issues }) => ({ id: `s${s.id}`, name: s.part_name, sub: `MAT ${dieSetMats(s).join(' + ') || '—'}`, line: s.line_name,
+        todo: issues.join(' · '), go: () => { setExpanded(prev => new Set(prev).add(s.id)); openSet(s); } })),
+  ];
+
   if (loading) return <Page><div style={{ padding: 24, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div></Page>;
 
   return (
@@ -639,11 +680,13 @@ export default function DieRegistry() {
         title={tr('ทะเบียนแม่พิมพ์')} icon="🔨"
         sub={`${tr("แม่พิมพ์ 1 ตัว = 1 OP (เลข D-xxxx) · ชุด = รวม OP เป็นพาร์ท (ยืมแม่พิมพ์ข้ามชุดได้) · ตัวตนอยู่ฐานเดียวกับเครื่องจักร (QR/ประวัติซ่อมใช้ร่วมกัน")})${scopeActive ? tr(' · เห็นเฉพาะส่วนงานของคุณ') : ''}`}
         tabs={[
+          { key: 'overview', label: tr("ภาพรวม") },
           { key: 'registry', label: tr("ทะเบียน") },
           { key: 'layout', label: tr("ผังจัดเก็บ") },
           { key: 'status', label: tr("สถานะ"), badge: moDieCount ? `${moDieCount}` : null },
         ]}
         tab={tab} onTab={setTab}
+        tools={canEdit && tab === 'registry' ? [{ key: 'add', label: 'เพิ่มชุด', onClick: () => setEditSet({ ...emptySet }) }] : []}
       />
 
       {dataWarn && (
@@ -652,7 +695,7 @@ export default function DieRegistry() {
         </NoticeBar>
       )}
 
-      {sharedErr && tab === 'registry' && (
+      {sharedErr && (tab === 'overview' || tab === 'registry') && (
         <div style={{ ...warnBox, marginBottom: 12 }}>
           ⚠️ {tr("อ่านรายการ \"แม่พิมพ์ใช้ร่วม (common die)\" ไม่ได้ — ชุดที่ยืมแม่พิมพ์ของชุดอื่นจะดูเหมือน OP ขาด และเพิ่มการใช้ร่วมไม่ได้จนกว่าจะแก้")} ({sharedErr})
         </div>
@@ -682,97 +725,62 @@ export default function DieRegistry() {
         />
       )}
 
+      {tab === 'overview' && <>
+        <StdFilterBar crumbs={[{ label: 'แม่พิมพ์ (DIE)' }, { label: 'ภาพรวม' }]} />
+        <StdOverview tiles={statusTiles} heading={tr('ข้อมูลทะเบียน')} />
+        <StdOverview tiles={tiles} heading={tr('รายการที่ต้องดูแล')}>
+          <RegTable minWidth={760}>
+            <thead><tr>
+              <th style={regTh}>{tr('รายการ')}</th>
+              <th style={regTh}>{tr('ไลน์')}</th>
+              <th style={regTh}>{tr('สิ่งที่ต้องทำ')}</th>
+              <th style={{ ...regTh, width: 60 }}></th>
+            </tr></thead>
+            <tbody>
+              <RowFold rows={attention} max={50} unit={tr('รายการ')} colSpan={4}>{x => (
+                <tr key={x.id}>
+                  <td style={regTd}>
+                    <div style={{ fontWeight: 700 }}>{x.name || tr("(ไม่มีชื่อ)")}</div>
+                    {x.sub && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{x.sub}</div>}
+                  </td>
+                  <td style={{ ...regTd, fontSize: 11.5 }}>{x.line || <span style={{ color: 'var(--muted)' }}>{tr('(ไม่ระบุไลน์)')}</span>}</td>
+                  <td style={{ ...regTd, color: 'var(--amber)', fontWeight: 600 }}>{x.todo}</td>
+                  <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
+                    {canEdit && <button type="button" className="tbtn" style={regIconBtn} onClick={() => { setTab('registry'); x.go(); }}>{tr('ไปแก้')} ›</button>}
+                  </td>
+                </tr>
+              )}</RowFold>
+              {!attention.length && (
+                <tr><td colSpan={4} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ไม่มีรายการที่ต้องดูแล')}</td></tr>
+              )}
+            </tbody>
+          </RegTable>
+        </StdOverview>
+      </>}
+
       {tab === 'registry' && <>
-      {/* filter bar — มาตรฐาน FilterBar (UI-STANDARD 2026-09-24) · ไลน์ = ชื่อเครื่องปั๊มจากแม่พิมพ์ (ไม่ใช่ production_lines) จึงไม่ใช้ LineSelect */}
-      <FilterBar>
-        <select value={filterLine} onChange={e => setFilterLine(e.target.value)}>
-          <option value="">{tr(ALL.line)}</option>
-          {dieLineNames.map(n => <option key={n} value={n}>{tr(n)}</option>)}
-        </select>
-        <select value={filterKind} onChange={e => setFilterKind(e.target.value)}>
-          <option value="">{allOf('รูปแบบชุด')}</option>
-          <option value={KIND_NONE}>{tr('— ยังไม่ระบุ (')}{stat.noKind}) —</option>
-          {setKinds.map(k => <option key={k.key} value={k.key}>{tr(k.label)}{k.is_active ? '' : tr(" (ปิดใช้)")}</option>)}
-        </select>
-        <SearchInput value={search} onChange={setSearch} fields={tr("พาร์ท / ชื่อชุด / MAT / เลขแม่พิมพ์")} />
-        <span className="spacer" />
-        <span className="filter-count">{tr('แสดง')} {rows.length} {tr('ชุด')}</span>
+      {/* แถวเดียวตาม ui-standard §5 — breadcrumb ซ้าย · ปุ่มของหน้า + สถานะ ขวา (นำร่อง 24/12) */}
+      <StdFilterBar crumbs={[{ label: 'แม่พิมพ์ (DIE)' }, { label: 'ทะเบียน' }]}>
+        <SearchInput value={search} onChange={setSearch} fields={tr('ทุกคอลัมน์ในตาราง')} />
         {/* 📥 Excel ให้ทีม DIE เอาไปไล่ข้อมูล (05/11 · คำสั่ง user) — ทั้งหมดในขอบเขต ไม่ตามตัวกรอง (worklist ต้องครบ) */}
         <BusyButton type="button" onClick={exportExcel} busy={exporting} busyLabel={tr('กำลังสร้างไฟล์…')} title={tr('แม่พิมพ์ราย OP + ชุด ทั้งหมดในขอบเขตของคุณ — ช่องว่าง = ยังไม่ได้กรอก')}>
           {tr('ส่งออก Excel')}
         </BusyButton>
-        {canEdit && (
-          <button type="button" className="pg-btn primary" onClick={() => setEditSet({ ...emptySet, line_name: filterLine || '' })}>
-            {tr('+ เพิ่มชุด')}
-          </button>
-        )}
-      </FilterBar>
-
-      {/* 🔴 การ์ดสรุป/แถบเตือน = **เนื้อหา** ต้องอยู่ใต้แถบกรอง (UI-STANDARD §2.1 ลำดับตายตัว:
-          ชื่อหน้า → แท็บ → แถบกรอง → เนื้อหา) — ย้ายลงมา 20/10 · ข้อยกเว้นมีแค่ <ReadOnlyNote>
-          และตัวเลขในการ์ดก็เปลี่ยนตามตัวกรอง ⇒ อ่านจากใต้แถบกรองตรงกว่า */}
-      {/* สรุป */}
-      <RegStatRow>
-        {[
-          { t: tr("ชุดแม่พิมพ์"), v: stat.sets },
-          { t: tr("แม่พิมพ์"), v: stat.dies },
-          { t: tr("ยังไม่ระบุตัน"), v: stat.noTon, warn: stat.noTon > 0 },
-          /* ⏱️ ความสูงแม่พิมพ์ = ตัวแปรของเวลาเปลี่ยนรุ่น — ยังไม่ครบ = จัดลำดับผลิตให้ประหยัดที่สุดไม่ได้
-             (ตั้งใจโชว์จำนวนที่ "ยังไม่รู้" ตรงๆ ไม่ซ่อน ตามกฎความซื่อสัตย์ของจอ) */
-          { t: tr("ยังไม่ระบุความสูง"), v: stat.noHeight, warn: stat.noHeight > 0,
-            hint: tr("ความสูงแม่พิมพ์ (มม.) ใช้คำนวณเวลาเปลี่ยนรุ่นงานปั๊ม — ยังไม่กรอก = ระบบจัดลำดับให้ประหยัดเวลาไม่ได้") },
-          { t: tr("ยังไม่ระบุรูปแบบชุด"), v: stat.noKind, warn: stat.noKind > 0,
-            hint: tr("รูปแบบชุดว่าง = ใบแจ้งซ่อมเติมชนิดอุปกรณ์ให้ไม่ได้ (ถ้าแม่พิมพ์ไม่มีประเภท OP) · กรองด้วยช่อง \"รูปแบบชุด\" → ยังไม่ระบุ") },
-          { t: tr("ชุดที่ข้อมูลไม่ครบ"), v: stat.todo, warn: stat.todo > 0 },
-        ].map(c => <RegStat key={c.t} label={c.t} value={c.v} title={tr(c.hint) || undefined} color={c.warn ? 'var(--amber)' : undefined} />)}
-      </RegStatRow>
-
-      {/* worklist — ห้ามซ่อนของที่ยังไม่ครบ ให้ไล่เก็บได้ */}
-      {(stat.todo > 0 || stat.unlinked > 0) && (
-        <div style={{ ...warnBox, marginBottom: 12 }}>
-          <b>{tr('⚠️ ข้อมูลที่ยังต้องเก็บให้ครบ')}</b>
-          <div style={{ marginTop: 4, lineHeight: 1.7 }}>
-            {tr("ทะเบียนชุดนี้ได้มาจากการ")} <b>{tr('แกะชื่อเครื่องเดิม')}</b> — {tr("ช่องที่แกะไม่ออกถูกปล่อยว่างไว้ (ไม่เดาให้")})
-            {stat.todo > 0 && <> {tr('· ชุดที่ข้อมูลยังไม่ครบ')} <b>{stat.todo}</b> {tr('ชุด')}</>}
-            {stat.unlinked > 0 && <> {tr('· แม่พิมพ์ที่ยังไม่ได้อยู่ชุดไหน')} <b>{stat.unlinked}</b> {tr('ตัว')}</>}
-          </div>
-          <button onClick={() => setTodoOnly(v => !v)} style={{
-            marginTop: 8, background: todoOnly ? 'var(--amber)' : 'var(--bg2)', color: todoOnly ? '#111' : 'var(--text)',
-            border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '5px 12px',
-            fontSize: 12, fontWeight: 700, cursor: 'pointer',
-          }}>
-            {todoOnly ? tr('กำลังดูเฉพาะที่ต้องแก้') : tr('ดูเฉพาะที่ต้องแก้')}
-          </button>
-        </div>
-      )}
-
-      {/* แม่พิมพ์ที่ยังไม่ผูกชุด */}
-      {unlinked.length > 0 && (
-        <div style={{ ...warnBox, marginBottom: 12 }}>
-          <b>{tr('ยังไม่ได้อยู่ชุดไหน (')}{unlinked.length})</b>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-            {unlinked.map(d => (
-              <button type="button" className="pg-btn sm" key={d.id} onClick={() => canEdit && openDie(d)} disabled={!canEdit} title={d.machine_name || ''}
-                style={{ maxWidth: 460, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {d.ext?.die_no ? <b style={{ fontFamily: 'monospace', marginRight: 6 }}>{d.ext.die_no}</b> : null}{d.machine_no}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
+        <Segmented value={todoOnly ? 'todo' : ''} onChange={v => setTodoOnly(v === 'todo')} label={tr('สถานะข้อมูล')}
+          options={[{ value: '', label: 'ทั้งหมด' }, { value: 'todo', label: `${tr('ต้องแก้')} (${stat.todo})` }]} />
+      </StdFilterBar>
 
       {/* ── ตาราง ── เดิมเป็นการ์ดพับแยกกลุ่มไลน์ ⇒ ตารางแบบแท็บคลังอะไหล่ (14/12 · คำสั่ง user)
           กดแถว = กางดูแม่พิมพ์ราย OP ในชุด (เนื้อในเหมือนเดิม) · ไลน์เป็นคอลัมน์ เรียงตามไลน์ */}
       <RegTable minWidth={980}>
         <thead><tr>
           <th style={{ ...regTh, width: 28 }}></th>
-          <th style={regTh}>{tr('ชุด / พาร์ท')}</th>
-          <th style={regTh}>{tr('ไลน์')}</th>
-          <th style={regTh}>{tr('รูปแบบชุด')}</th>
-          <th style={{ ...regTh, textAlign: 'right' }}>{tr('แม่พิมพ์')}</th>
-          <th style={{ ...regTh, textAlign: 'right' }} title={tr('ค่าสำรองระดับชุด — OP ที่ยังไม่กรอกชิ้นออก/shot จะใช้ค่านี้')}>{tr('ชิ้น/shot (ชุด)')}</th>
-          <th style={{ ...regTh, textAlign: 'center' }}>{tr('ต้องแก้')}</th>
+          <RegSortTh k="name" sort={sort} onSort={setSort}>{tr('ชุด / พาร์ท')}</RegSortTh>
+          <RegSortTh k="line" sort={sort} onSort={setSort}>{tr('ไลน์')}</RegSortTh>
+          <RegSortTh k="kind" sort={sort} onSort={setSort}>{tr('รูปแบบชุด')}</RegSortTh>
+          <RegSortTh k="dies" sort={sort} onSort={setSort} align="right">{tr('แม่พิมพ์')}</RegSortTh>
+          <RegSortTh k="pps" sort={sort} onSort={setSort} align="right" tip={tr('ค่าสำรองระดับชุด — OP ที่ยังไม่กรอกชิ้นออก/shot จะใช้ค่านี้')}>{tr('ชิ้น/shot (ชุด)')}</RegSortTh>
+          <RegSortTh k="todo" sort={sort} onSort={setSort} align="center">{tr('ต้องแก้')}</RegSortTh>
           <th style={{ ...regTh, width: 60 }}></th>
         </tr></thead>
         <tbody>
@@ -793,7 +801,7 @@ export default function DieRegistry() {
                   <td style={{ ...regTd, fontSize: 11.5 }}>{s.line_name || <span style={{ color: 'var(--muted)' }}>{tr('(ไม่ระบุไลน์)')}</span>}</td>
                   <td style={regTd}>
                     <span style={{ fontSize: 11.5, padding: '1px 7px', borderRadius: 'var(--r-xs)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', fontWeight: 700, whiteSpace: 'nowrap', color: s.kind ? 'var(--text2)' : 'var(--amber)' }}>
-                      {s.kind ? dieSetKindLabel(s.kind, setKinds) : tr('ยังไม่ระบุรูปแบบ')}
+                      {kindText(s)}
                     </span>
                   </td>
                   <td style={{ ...regTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -808,7 +816,7 @@ export default function DieRegistry() {
                   </td>
                   <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
                     {canEdit && (
-                      <button className="tbtn" title={tr('แก้ไขชุด')} onClick={(e) => { e.stopPropagation(); setEditSet({ ...emptySet, ...s, op_total: s.op_total ?? '' }); }}
+                      <button className="tbtn" title={tr('แก้ไขชุด')} onClick={(e) => { e.stopPropagation(); openSet(s); }}
                         style={regIconBtn}><Icon glyph="✏️" size="1em" /></button>
                     )}
                   </td>

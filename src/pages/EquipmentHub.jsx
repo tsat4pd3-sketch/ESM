@@ -28,8 +28,8 @@ import { tr } from '../utils/i18n';
 
    ⚠️ **แท็บซ้อนแท็บต้องคนละ param** (UI-CONVENTIONS §6.8) — หน้าแม่ใช้ `?tab=`
       ⇒ หน้าลูกที่เคยใช้ `?tab=` ถูกเปลี่ยนเป็น param ของตัวเอง:
-        `DieRegistry` → `?die=` (registry|layout|status)
-        `FixtureRegistry` → `?fx=` (points|shim|status|classify)
+        `DieRegistry` → `?die=` (overview|registry|layout|status)
+        `FixtureRegistry` → `?fx=` (status=ภาพรวม|points|shim|classify)
       **หน้าลูกที่จะเพิ่มทีหลัง ห้ามใช้ `?tab=`**
 
    ⚠️ สิทธิ์: piggyback หน้าเดิมทั้งหมด — ไม่ต้อง seed `page:/equipment`
@@ -49,9 +49,9 @@ const TABS = [
   { key: 'machine', label: 'เครื่องจักร', page: '/machine-database',
     hint: 'ทะเบียนเครื่อง + ชนิดอุปกรณ์ (equipment_kind) ที่เป็นตัวแยกกลุ่มให้ทุกจอในระบบ' },
   { key: 'die',     label: 'แม่พิมพ์ (DIE)', page: '/die-registry',
-    hint: 'ทะเบียน + ผังจัดเก็บ + สถานะแม่พิมพ์' },
+    hint: 'ภาพรวม + ทะเบียน + ผังจัดเก็บ + สถานะแม่พิมพ์' },
   { key: 'jig',     label: 'JIG / Fixture', page: '/fixture',
-    hint: 'ทะเบียนจุดชิม + บันทึกชิม + สถานะ + จัดชนิดอุปกรณ์' },
+    hint: 'ภาพรวม + ทะเบียนจุดชิม + บันทึกชิม + จัดชนิดอุปกรณ์' },
   { key: 'spare',   label: 'คลังอะไหล่', page: '/mtn-repair',
     hint: 'ค้นอะไหล่/ชั้นวาง · ยอดคงเหลือ · Rank A/B/C' },
   { key: 'rack',    label: 'ผังคลังอะไหล่', page: '/mtn-repair',

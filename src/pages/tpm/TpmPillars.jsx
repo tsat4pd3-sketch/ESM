@@ -98,7 +98,6 @@ export function TpmOverview({ data: t, onPillar }) {
           tone={d ? (stepsMissing ? 'bad' : stepsEmpty ? 'warn' : 'ok') : undefined} />
         <KpiTile label={tr('AM ตรวจแล้ว กะนี้')} value={am?.pct == null ? null : Math.round(am.pct)} unit="%"
           note={am == null ? tr('อ่านบอร์ด AM ไม่ได้') : am.total ? `${am.checked}/${am.total} ${tr('เครื่อง')}` : tr('ยังไม่มีไลน์ที่เปิดกะ')} />
-        <KpiTile label={tr('F-Tag ค้าง')} value={d?.head?.ftagOpen ?? null} unit={tr('ใบ')} note={tr('แท็กที่ยังไม่ปิด (รวมที่อยู่ในใบซ่อม)')} />
         <KpiTile label={tr('ใบซ่อมค้าง')} value={d?.head?.moOpen ?? null} unit={tr('ใบ')} note={tr('ใบ MO ที่ยังไม่ปิด')} />
         <KpiTile label={tr('แผน PM เลยกำหนด')} value={d?.head?.pm?.overdue ?? null} unit={tr('แผน')}
           note={d?.head?.pm ? `${tr('ไม่เคยตรวจ')} ${d.head.pm.never} · ${tr('ไม่รู้รอบ')} ${d.head.pm.no_cycle}` : ''}

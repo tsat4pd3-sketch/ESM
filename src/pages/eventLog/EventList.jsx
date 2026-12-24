@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { toast } from '../../components/Toast';
 import { fmtDate } from '../../utils/dateFormat';
-import { toneOf, statusColor, toneInk } from '../../utils/statusTone';
-import FilterBar from '../../components/FilterBar';
+import StdFilterBar from '../../components/StdFilterBar';
+import { RegSortTh } from '../../components/RegistryTable';
+import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
 import SearchInput from '../../components/SearchInput';
 import Segmented from '../../components/Segmented';
 import { ALL } from '../../utils/filterLabels';
@@ -13,102 +14,53 @@ import { exportExcel, exportPDF } from './exportEventLog';
 import { CAT_META, ROLE_META, STATUS_META, calcDuration, getApprovedAt } from './shared';
 import Icon from '../../components/Icon';
 
+/* ค่าที่ใช้เรียงของแต่ละคอลัมน์ (UI §6.69) */
+const statusText = (l) => tr((STATUS_META[l.overall_status] || STATUS_META.pending).label);
+const eventText = (l) => l.cqi15_event_definitions?.name_th || l.cqi15_event_definitions?.name_en;
+const GETTERS = {
+  date: l => `${l.work_date || ''} ${l.event_time || ''}`.trim(),
+  line: l => l.line_name,
+  station: l => l.station_number,
+  event: eventText,
+  issue: l => l.issue_description,
+  qty: l => (l.qty_ng == null ? null : Number(l.qty_ng)),
+  approval: l => (l.cqi15_event_approvals || []).filter(a => a.status === 'pending').length,
+  status: statusText,
+  by: l => l.profiles?.full_name,
+};
+
 /* ─── Event List ─────────────────────────────────────────────── */
 export function EventList({ logs, loading, onSelect, role, eventDefs }) {
   const [filterCat, setFilterCat] = useState('all');
-  const [filterStatus, setFilterStatus] = useState('all');
+  const [sort, setSort] = useState(NO_SORT);
   const [q, setQ] = useState('');   // 🔍 21/12 ค้นไลน์ / Station / Event / Issue / ผู้บันทึก
 
   /* ช่วงวันที่อยู่ที่ `<TimeRangeBar>` ของหน้าแม่ (11/12) — `logs` ที่ส่งมาถูกตัดช่วงฝั่ง DB แล้ว
      ห้ามกลับไปมีช่องวันที่ชุดที่ 2 ในการ์ด (2 ตัวกรองวันที่ = คนงงว่าตัวไหนคุม) */
-  const filtered = logs.filter(l => {
+  const filtered = sortRows(logs.filter(l => {
     const cat = l.cqi15_event_definitions?.category;
     if (filterCat !== 'all' && cat !== filterCat) return false;
-    if (filterStatus !== 'all' && l.overall_status !== filterStatus) return false;
-    const k = q.trim().toLowerCase();
-    if (k && ![l.line_name, l.station_number, l.cqi15_event_definitions?.name_th, l.cqi15_event_definitions?.name_en, l.issue_description, l.profiles?.full_name]
-      .some(v => String(v ?? '').toLowerCase().includes(k))) return false;
-    return true;
-  });
-
-  /* ── Stats ── 20/10: ย้ายมาอยู่ "ใต้แถบกรอง" ตาม UI-STANDARD §2.1 — และนับจาก `filtered`
-     เดิมแถวนี้อยู่เหนือแถบกรองบนหน้าแม่ แล้วนับจาก `logs` ทั้งก้อน ⇒ ป้าย "ในช่วงที่กรองอยู่"
-     ไม่จริง (กรองหมวด C เหลือ 1 ใบ การ์ด "ทั้งหมด" ยังขึ้น 15) = จอโกหก */
-  const stats = {
-    total: filtered.length,
-    pending: filtered.filter(l => l.overall_status === 'pending' || l.overall_status === 'in_progress').length,
-    approved: filtered.filter(l => l.overall_status === 'approved').length,
-    catC: filtered.filter(l => l.cqi15_event_definitions?.category === 'C').length,
-  };
+    return matchesSearch(q, [fmtDate(l.work_date), l.event_time, l.line_name, l.station_number, cat && `Cat ${cat}`, eventText(l), l.cqi15_event_definitions?.name_en,
+      l.issue_description, statusText(l), l.profiles?.full_name, ...(l.cqi15_event_approvals || []).map(a => a.role_key)]);
+  }), sort, GETTERS);
 
   return (
-    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-      {/* Filters — UI-STANDARD 2026-09-24: FilterBar (bare ในหัวการ์ด) · หมวด 4 ตัวเลือก = Segmented */}
-      <FilterBar bare style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-        <span className="filter-label">{tr('กรอง:')}</span>
-        {/* Category */}
+    <>
+      {/* แถวเดียวตาม ui-standard §5 (24/12) · การ์ดสรุปอยู่แท็บภาพรวม · ไม่มี dropdown สถานะ — พิมพ์ชื่อสถานะในช่องค้นหา หรือเรียงที่หัวคอลัมน์ */}
+      <StdFilterBar crumbs={[{ label: 'รายการ Event' }]}>
+        <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
+        <span className="filter-count">{filtered.length} {tr('รายการ')}</span>
+        {filtered.length > 0 && <>
+          <button type="button" className="pg-btn"
+            onClick={() => { exportExcel(filtered).catch(e => toast.error((tr('ทำไฟล์ Excel ไม่สำเร็จ') + ': ') + (e?.message || e))); }}>
+            {tr('ส่งออก Excel')}
+          </button>
+          <button type="button" className="pg-btn" title={tr('ส่งออก PDF / พิมพ์')} onClick={() => exportPDF(filtered)}>{tr('ส่งออก PDF')}</button>
+        </>}
         <Segmented value={filterCat} onChange={setFilterCat} label={tr('หมวด')}
           options={[{ value: 'all', label: ALL.category }, ...['A', 'B', 'C'].map(c => ({ value: c, label: `Cat ${c}` }))]} />
-        {/* Status */}
-        <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-          <option value="all">{tr(ALL.status)}</option>
-          <option value="pending">{tr('รอดำเนินการ')}</option>
-          <option value="in_progress">{tr('กำลังดำเนินการ')}</option>
-          <option value="approved">{tr('อนุมัติแล้ว')}</option>
-          <option value="rejected">{tr('ปฏิเสธ')}</option>
-        </select>
-        <SearchInput value={q} onChange={setQ} fields={tr('ไลน์ / Station / Event / Issue / ผู้บันทึก')} grow={false} />
-        <span className="spacer" />
-        <span className="filter-count">{filtered.length} {tr('รายการ')}</span>
-        {filtered.length > 0 && (
-          <>
-            <button
-              onClick={() => { exportExcel(filtered).catch(e => toast.error((tr('ทำไฟล์ Excel ไม่สำเร็จ') + ': ') + (e?.message || e))); }}
-              title={tr('ส่งออก Excel')}
-              style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--green)40', background: 'var(--green-dim)', color: 'var(--green)', fontSize: 11, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              {tr('ส่งออก Excel')}
-            </button>
-            <button
-              onClick={() => exportPDF(filtered)}
-              title={tr('ส่งออก PDF / พิมพ์')}
-              style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--blue)40', background: 'var(--blue-dim)', color: 'var(--blue)', fontSize: 11, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              {tr('ส่งออก PDF')}
-            </button>
-          </>
-        )}
-      </FilterBar>
-
-      {/* KPI row — 24/09 (ก้อน E ของ De-AI UI · UI §6.17 + §6.18)
-          🚦 เดิม 4 ใบทาสีประจำใบ: น้ำเงิน/ส้ม/เขียว/แดง ⇒ ปนกัน 2 ความหมายในแถวเดียว
-             ที่แย่ที่สุดคือ "อนุมัติแล้ว" **เขียวตายตัว** — 0 จาก 14 ใบก็ยังเขียว ทั้งที่แปลว่ายังไม่มีใครอนุมัติเลย
-             และ "Cat C (ฉุกเฉิน)" แดงตายตัวทั้งที่ 0 ใบ = ข่าวดี
-          📏 3 ใบหลังเป็น **ส่วนหนึ่งของ "ทั้งหมด"** ไม่ใช่ KPI คนละตัว ⇒ ต้องบอกสัดส่วนของยอดรวม
-             และ "ทั้งหมด" เป็นตัวหาร จึงเป็นใบพระเอกของแถว */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px,1fr))', gap: 12, padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-        {[
-          { label: tr("ทั้งหมด"), value: stats.total, tone: 'none', primary: true,
-            sub: `${tr("ใบ CQI-15 ในช่วงที่กรองอยู่")}` },
-          // คิวรออนุมัติ = เหลือง ไม่ใช่แดง (งานยังเดินอยู่) — ให้ตรงกับการ์ด 4M บนหน้าแรก
-          { label: tr("รออนุมัติ"), value: stats.pending, tone: toneOf({ value: stats.pending, zeroIsGood: true, over: 'warn' }) },
-          // จำนวนที่อนุมัติแล้ว = ข้อเท็จจริง ไม่มีเป้า ⇒ เทา (ห้ามเขียวตายตัว)
-          { label: tr("อนุมัติแล้ว"), value: stats.approved, tone: 'none' },
-          // Cat C = เหตุฉุกเฉิน · 0 = ดีจริง · มีเมื่อไหร่ = แดงจริง
-          { label: tr("Cat C (ฉุกเฉิน)"), value: stats.catC, tone: toneOf({ value: stats.catC, zeroIsGood: true }) },
-        ].map(k => (
-          <div key={k.label} className="card"
-            style={{ borderTop: `3px solid ${statusColor(k.tone)}`, padding: '14px 18px',
-              gridColumn: k.primary ? 'span 2' : 'auto' }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{tr(k.label)}</div>
-            <div style={{ fontSize: k.primary ? 44 : 30, fontWeight: 800, fontFamily: 'var(--font-display)', color: toneInk(k.tone), lineHeight: 1.2, marginTop: 4 }}>
-              {k.value}<span style={{ fontSize: k.primary ? 17 : 13, fontWeight: 500, color: 'var(--text2)', marginLeft: 4 }}>{tr('ใบ')}</span>
-            </div>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>
-              {k.sub ?? (stats.total > 0 ? `${Math.round(k.value / stats.total * 100)}% ${tr("ของ")} ${stats.total} ${tr("ใบ")}` : tr("ยังไม่มีใบในช่วงนี้"))}
-            </div>
-          </div>
-        ))}
-      </div>
-
+      </StdFilterBar>
+    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
       {loading ? (
         <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
       ) : filtered.length === 0 ? (
@@ -122,15 +74,15 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
           <table className="rec-list">{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
             <thead>
               <tr>
-                <th>{tr('วันที่ / เวลา')}</th>
-                <th>{tr('ไลน์')}</th>
-                <th>Station</th>
-                <th>Event</th>
-                <th>Issue</th>
-                <th style={{ textAlign: 'center' }}>Qty OK/NG</th>
-                <th>Approval</th>
-                <th>{tr('สถานะ')}</th>
-                <th>{tr('ผู้บันทึก')}</th>
+                <RegSortTh k="date" sort={sort} onSort={setSort}>{tr('วันที่ / เวลา')}</RegSortTh>
+                <RegSortTh k="line" sort={sort} onSort={setSort}>{tr('ไลน์')}</RegSortTh>
+                <RegSortTh k="station" sort={sort} onSort={setSort}>Station</RegSortTh>
+                <RegSortTh k="event" sort={sort} onSort={setSort}>Event</RegSortTh>
+                <RegSortTh k="issue" sort={sort} onSort={setSort}>Issue</RegSortTh>
+                <RegSortTh k="qty" sort={sort} onSort={setSort} align="center" tip={tr('เรียงตามจำนวน NG')}>Qty OK/NG</RegSortTh>
+                <RegSortTh k="approval" sort={sort} onSort={setSort}>Approval</RegSortTh>
+                <RegSortTh k="status" sort={sort} onSort={setSort}>{tr('สถานะ')}</RegSortTh>
+                <RegSortTh k="by" sort={sort} onSort={setSort}>{tr('ผู้บันทึก')}</RegSortTh>
               </tr>
             </thead>
             <tbody>
@@ -211,5 +163,6 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
         </div>
       )}
     </div>
+    </>
   );
 }

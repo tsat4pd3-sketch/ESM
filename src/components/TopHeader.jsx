@@ -58,7 +58,7 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
           {navItem && (
-            <div style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div data-top-crumbs="1" style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               <button type="button" onClick={() => navigate('/')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--muted)', fontSize: 'inherit' }}>{tr('หน้าหลัก')}</button>
               {' › '}{tr(navItem.group)}{' › '}<span style={{ color: 'var(--text2)' }}>{title}</span>
             </div>

@@ -10,6 +10,7 @@ import { toast } from '../components/Toast';
 import { can } from '../utils/permissions';
 import { lineScope } from '../utils/sectionScope';
 import { loadDocForms } from '../utils/docForms';
+import StdFilterBar from '../components/StdFilterBar';
 import PageHeader from '../components/PageHeader';
 import useTabParam from '../utils/useTabParam';
 import Page from '../components/Page';
@@ -17,6 +18,7 @@ import { tr } from '../utils/i18n';
 import { ROLE_META } from './eventLog/shared';
 import { CreateEventForm } from './eventLog/CreateEventForm';
 import { EventList } from './eventLog/EventList';
+import { EventOverview } from './eventLog/EventOverview';
 import { EventDetailModal } from './eventLog/EventDetailModal';
 loadDocForms(); // ทะเบียนเอกสาร — ใบพิมพ์/Excel CQI-15 อ่านเลขฟอร์มผ่าน docFormSync (2026-07-30)
 
@@ -25,7 +27,7 @@ export default function EventLog() {
   const { role, fullName, lineId: userLineId, sections: scopeSecs = [], scopeIdx } = useContext(UserContext);
   // คีย์เนื้อหาแทน array ใน deps ของตัวโหลด (กฎข้อ 9) — เหตุผลเต็ม: ด่าน no-unstable-ref-in-db-effect-deps
   const scopeKey = useMemo(() => [...scopeSecs].sort().join('|'), [scopeSecs]);
-  const [tab, setTab] = useTabParam(['list', 'create'], 'list');   // โหมดหน้า (list ⇄ ฟอร์มบันทึก) ผูก ?tab=
+  const [tab, setTab] = useTabParam(['overview', 'list', 'create'], 'overview');   // ภาพรวม · รายการ (⇄ ฟอร์มบันทึก) ผูก ?tab=
   const [logs, setLogs]           = useState([]);
   const [eventDefs, setEventDefs] = useState([]);
   const [checkItems, setCheckItems] = useState([]);
@@ -231,32 +233,31 @@ export default function EventLog() {
       <PageHeader
         title="CQI-15 Event Log" icon="⚡"
         sub={tr('งานเชื่อม · บันทึกเหตุการณ์ตาม Welding Event Matrix')}
-        actions={canCreate && (
-          <button type="button" className="pg-btn"
-            onClick={() => setTab(tab === 'create' ? 'list' : 'create')}
-            style={{ padding: '10px 20px', borderRadius: 8, border: 'none', background: tab === 'create' ? 'var(--bg3)' : 'var(--accent)', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
-            {tab === 'create' ? tr('กลับรายการ') : tr('+ บันทึก Event ใหม่')}
-          </button>
-        )}
+        tabs={[
+          { key: 'overview', label: tr("ภาพรวม") },
+          { key: 'list', label: tr("รายการ Event") },
+        ]}
+        tab={tab === 'create' ? 'list' : tab} onTab={setTab}
+        tools={canCreate && tab === 'list' ? [{ key: 'add', label: 'บันทึก Event', onClick: () => setTab('create') }] : []}
       />
 
-      {tab === 'create' && canCreate ? (
+      {tab === 'create' && canCreate ? (<>
+        <StdFilterBar crumbs={[{ label: 'รายการ Event', onClick: () => setTab('list') }, { label: 'บันทึก Event ใหม่' }]}>
+          <button type="button" className="pg-btn" onClick={() => setTab('list')}>{tr('กลับรายการ')}</button>
+        </StdFilterBar>
         <CreateEventForm
           form={form} setForm={setForm}
           groupedEvents={groupedEvents} lines={lines}
           matrix={matrix} checkItems={checkItems} eventDefs={eventDefs}
           onSubmit={handleSubmit} submitting={submitting}
         />
-      ) : (<>
+      </>) : (<>
         <TimeRangeBar scale={trg.scale} from={trg.from} to={trg.to} today={trg.today} scales={null}
           onFrom={trg.setFrom} onTo={trg.setTo} onView={trg.setView} onReload={fetchAll} loading={loading}
           style={{ marginBottom: 12 }} />
-        <EventList
-          logs={logs} loading={loading}
-          onSelect={setSelectedLog}
-          role={role}
-          eventDefs={eventDefs}
-        />
+        {tab === 'overview'
+          ? <EventOverview logs={logs} loading={loading} onOpen={setSelectedLog} />
+          : <EventList logs={logs} loading={loading} onSelect={setSelectedLog} role={role} eventDefs={eventDefs} />}
       </>)}
 
       {selectedLog && (
