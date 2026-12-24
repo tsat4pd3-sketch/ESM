@@ -29,7 +29,12 @@ import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import SearchSelect from '../components/SearchSelect';
 import { ALL } from '../utils/filterLabels';
-import { DeleteButton } from '../components/IconButton';
+import { DeleteButton, IconButton } from '../components/IconButton';
+import Modal from '../components/Modal';
+import EmptyState from '../components/EmptyState';
+import ReadOnlyNote from '../components/ReadOnlyNote';
+import { emptyKindOf } from '../utils/emptyState';
+import { monthsShort, yearDisplay } from '../utils/dateFormat';
 /* 🔴 ห้ามถอด — ด่านก่อนลบข้อในทะเบียน + ตัวกู้ข้อที่ถูกถอดออกจากเช็คลิสต์ให้ใบย้อนหลัง
    (เคส 12/10: ลบข้อ common 2 ข้อ = หายจากใบตรวจทุกไลน์ · ดู src/utils/lpaQuestionRefs.js) */
 import { loadLpaQuestionRefs, lpaQuestionBlockMessage, lpaDeleteConfirmText, savedOnlyAnswers } from '../utils/lpaQuestionRefs';
@@ -88,6 +93,8 @@ const SHIFT_META = { day: 'กะเช้า (Shift 01)', night: 'กะดึ�
 const pad2 = (n) => String(n).padStart(2, '0');
 const thDate = (dstr) => { if (!dstr) return ''; const [y, m, d] = dstr.split('-').map(Number); return `${d}/${m}/${y + 543}`; };
 const monthLabel = (mk) => { const [y, m] = mk.split('-').map(Number); const en = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return `${en[m - 1]}-${String(y).slice(2)}`; };
+/* ป้ายเดือนบนจอ = ตามภาษา (ไทย = พ.ศ.) · ใบพิมพ์ยังใช้ monthLabel (Dec-26 ตามฟอร์มกระดาษ) */
+const monthText = (mk) => { const [y, m] = mk.split('-').map(Number); return `${monthsShort()[m - 1]} ${yearDisplay(y)}`; };
 // ไตรมาสของเดือน (Q1 ม.ค-มี.ค / Q2 เม.ย-มิ.ย / Q3 ก.ค-ก.ย / Q4 ต.ค-ธ.ค) + 3 เดือนของไตรมาสนั้น
 const quarterOf = (mk) => Math.floor((Number(mk.split('-')[1]) - 1) / 3) + 1;
 /* P6 (24/11 · คำสั่ง user "จัดเรียงตามตำแหน่ง"): ช่องผู้ตรวจ 4 ชั้น ดันคนที่ตำแหน่งตรงขึ้นก่อน — **ไม่ตัดคนอื่น**
@@ -239,6 +246,9 @@ export default function LayerProcessAudit() {
 
   /* questions master */
   const [qEditing, setQEditing] = useState(null);
+  const [qEditSnap, setQEditSnap] = useState('');
+  const [qSaving, setQSaving] = useState(false);
+  const [qLoad, setQLoad] = useState({ loading: true, error: null });
   const [qScope, setQScope] = useState(''); // หน้า ⚙️ คำถาม: '' = ทะเบียนกลาง (common) · ชื่อไลน์ = จัดการเฉพาะไลน์นั้น
   /* 🔴 เปิดแท็บ ⚙️ มา ต้องลงที่ "ไลน์ของตัวเอง" ก่อนเสมอ ไม่ใช่ทะเบียนกลาง (2026-10-12 · คำสั่ง user)
      เคสจริง 02/10: คนตั้งใจเอาข้อออกจากไลน์ตัวเอง แต่จอเปิดมาที่ทะเบียนกลาง เลยกดลบของส่วนรวมทิ้ง
@@ -259,7 +269,7 @@ export default function LayerProcessAudit() {
 
   useEffect(() => {
     (async () => {
-      const [lnRes, { data: qs }, { data: profs }, { data: { user } }] = await Promise.all([
+      const [lnRes, { data: qs, error: qsErr }, { data: profs }, { data: { user } }] = await Promise.all([
         loadLinesRes(),   // ครบ is_active ให้ <LineSelect> (2026-09-07)
         supabase.from('lpa_questions').select('*').order('seq'),
         supabase.from('profiles').select('id, full_name, signature_url').order('full_name'),
@@ -267,6 +277,7 @@ export default function LayerProcessAudit() {
       ]);
       setLines((lnRes?.data || []));
       setQuestions(qs || []);
+      setQLoad({ loading: false, error: qsErr });
       setProfiles(profs || []);
       setMyProfile((profs || []).find(p => p.id === user?.id) || null);
       calMapRef.current = await loadCompanyCalendar();
@@ -806,6 +817,7 @@ export default function LayerProcessAudit() {
   };
 
   /* ═════════ TAB: คำถาม master ═════════ */
+  const openQuestion = (q) => { setQEditSnap(JSON.stringify(q)); setQEditing(q); };
   const saveQuestion = async () => {
     if (!qGuard(qEditing, 'คำถามของไลน์นี้')) return;
     if (!qEditing.question?.trim()) { toast.error(tr("กรอกคำถาม")); return; }
@@ -817,7 +829,9 @@ export default function LayerProcessAudit() {
       issue_end: qEditing.category === 'special' ? (qEditing.issue_end || null) : null,
       is_active: qEditing.is_active !== false,
     };
+    setQSaving(true);
     const { error } = await supabase.from('lpa_questions').upsert(row, { onConflict: 'id' });
+    setQSaving(false);
     if (error) { toast.error((tr('บันทึกไม่สำเร็จ') + ': ') + error.message); return; }
     toast.success(tr("บันทึกคำถามแล้ว"));
     setQEditing(null);
@@ -1134,21 +1148,19 @@ ${issuesHtml}
           {/* หัวไตรมาส + ปุ่มเลื่อนไตรมาส */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
             <button onClick={() => changeMonth(shiftMonth(qMonths[0], -3))} style={btnGhost}>{tr('ไตรมาสก่อน')}</button>
-            <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)' }}>{tr('ไตรมาส Q')}{quarterOf(selMonth)} · {monthLabel(qMonths[0])} – {monthLabel(qMonths[2])}</div>
+            <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)' }}>{tr('ไตรมาส Q')}{quarterOf(selMonth)} · {monthText(qMonths[0])} – {monthText(qMonths[2])}</div>
             <button onClick={() => changeMonth(shiftMonth(qMonths[0], 3))} style={btnGhost}>{tr('ไตรมาสถัดไป ▶')}</button>
           </div>
           {qErr && (
-            <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 'var(--r-md)', fontSize: 12.5,
-              background: 'var(--card-surf)', border: '1px solid var(--red)', color: 'var(--red)' }}>
-              ⚠ {qErr} {tr('— ช่องที่วางแผนไว้แสดงเป็น')} <b>?</b> {tr('(ยังบอกไม่ได้ว่าตรวจแล้วหรือยัง)')} <b>{tr('อย่าเพิ่งพิมพ์ใบนี้ไปเซ็น')}</b>
-              {qPlanErr && <> · <b>{tr('ปิดปุ่มบันทึกแผนไว้ (กันแผนเดิมถูกลบ)')}</b> <button onClick={loadQuarter} style={{ ...btnGhost, padding: '2px 8px', fontSize: 11 }}>{tr('โหลดใหม่')}</button></>}
-            </div>
+            <NoticeBar tone="bad" style={{ marginBottom: 12 }} action={qPlanErr ? { label: tr('โหลดใหม่'), onClick: loadQuarter } : undefined}>
+              {qErr} {tr('— ช่องที่วางแผนไว้แสดงเป็น')} <b>?</b> {tr('(ยังบอกไม่ได้ว่าตรวจแล้วหรือยัง)')} <b>{tr('อย่าเพิ่งพิมพ์ใบนี้ไปเซ็น')}</b>
+              {qPlanErr && <> · <b>{tr('ปิดปุ่มบันทึกแผนไว้ (กันแผนเดิมถูกลบ)')}</b></>}
+            </NoticeBar>
           )}
           {qDirty && (
-            <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 'var(--r-md)', fontSize: 12.5,
-              background: 'var(--card-surf)', border: '1px solid var(--amber)', color: 'var(--amber)' }}>
-              ✎ {tr('มีการแก้แผนไตรมาสที่ยังไม่ได้บันทึก — กด')} <b>{tr('บันทึกแผนไตรมาส')}</b> {tr('ก่อนพิมพ์หรือเปลี่ยนไลน์/กะ/ไตรมาส')}
-            </div>
+            <NoticeBar tone="warn" icon="✎" style={{ marginBottom: 12 }}>
+              {tr('มีการแก้แผนไตรมาสที่ยังไม่ได้บันทึก — กด')} <b>{tr('บันทึกแผนไตรมาส')}</b> {tr('ก่อนพิมพ์หรือเปลี่ยนไลน์/กะ/ไตรมาส')}
+            </NoticeBar>
           )}
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 10, marginBottom: 12 }}>
             {[['leader_name', 'Leader'], ['supervisor_name', 'Supervisor'], ['manager_name', 'Manager'], ['gm_name', 'GM Plant']].map(([k, label]) => (
@@ -1170,10 +1182,10 @@ ${issuesHtml}
                 <button type="button" onClick={fillStationsFromWorkstations} style={btnTeal} data-tip={tr('ดึงรายชื่อจุดงานทั้งหมดในไลน์นี้ (รวมไลน์ย่อย) มาเป็นสถานีตรวจตั้งต้น — LPA ตรวจกระบวนการที่จุดงาน ไม่ใช่ทุกเครื่องจักร')}>{tr('ดึงจุดงานในไลน์')}</button>
                 <button type="button" onClick={autoFillQuarter} style={btnAmber} data-tip={tr('เติมตั้งแต่วันนี้เป็นต้นไป (วันที่ผ่านแล้วคงเดิม) — กระจายจุดงานให้ครบในวันที่เหลือของแต่ละเดือน (Leader ทุกวัน · SV ต้นสัปดาห์ · MGR รายเดือน · GM รายไตรมาส)')}>{tr('เติมแผนทั้งไตรมาส')}</button>
                 <BusyButton bare onClick={saveQuarter} busy={savingPlan} disabled={!!qPlanErr} data-tip={qPlanErr ? tr('อ่านแผนเดิมไม่สำเร็จ — โหลดใหม่ก่อนบันทึก') : undefined} style={btnAccent}>{tr('บันทึกแผนไตรมาส')}</BusyButton>
-                <button type="button" onClick={printPlan} disabled={printing} style={btnBlue} data-tip={`${tr("พิมพ์ใบแผนของเดือน")} ${monthLabel(selMonth)} (${tr("บันทึกก่อนพิมพ์")})`}>{tr('พิมพ์ (')}{monthLabel(selMonth)})</button>
+                <button type="button" onClick={printPlan} disabled={printing} style={btnBlue} data-tip={`${tr("พิมพ์ใบแผนของเดือน")} ${monthText(selMonth)} (${tr("บันทึกก่อนพิมพ์")})`}>{tr('พิมพ์ (')}{monthText(selMonth)})</button>
               </div>
             )}
-            {!canManage && <button onClick={printPlan} disabled={printing} style={btnBlue}>{tr('พิมพ์ (')}{monthLabel(selMonth)})</button>}
+            {!canManage && <button onClick={printPlan} disabled={printing} style={btnBlue}>{tr('พิมพ์ (')}{monthText(selMonth)})</button>}
           </div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
             <span style={{ color: 'var(--text2)' }}>{tr('○ วางแผน')}</span> · <span style={{ color: 'var(--green)' }}>{tr('● ตรวจแล้ว')}</span> · <span style={{ color: 'var(--red)' }}>{tr('⊗ เลยกำหนดยังไม่ตรวจ')}</span> · <span style={{ color: 'var(--amber)' }}>{tr('◐ ตรวจแล้วรอเซ็น')}</span> · <span style={{ color: 'var(--muted)' }}>{tr('– ไลน์ไม่ได้ผลิต')}</span> · <span style={{ color: 'var(--amber)' }}>{tr('? ยังบอกไม่ได้')}</span> · {tr('SV/MGR/GM นับตรวจในสัปดาห์/เดือน/ไตรมาสเดียวกัน')} · {tr("แถวเขียว = วันหยุด · หลายสถานี/วัน = คั่นด้วย")} ,
@@ -1186,7 +1198,7 @@ ${issuesHtml}
             return (
               <div key={mk} style={{ marginTop: 12, border: isFocus ? '1px solid var(--accent)' : '1px solid var(--border2)', borderRadius: 'var(--r-md)', overflow: 'hidden' }}>
                 <div style={{ padding: '7px 12px', background: isFocus ? 'var(--green-dim)' : 'var(--bg3)', fontWeight: 800, fontSize: 14, color: isFocus ? 'var(--accent)' : 'var(--text)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  {monthLabel(mk)}
+                  {monthText(mk)}
                   {isFocus ? <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--muted)' }}>{tr('(เดือนที่เลือก — ใช้พิมพ์/รายงาน)')}</span>
                     : <button onClick={() => setSelMonth(mk)} style={{ ...btnGhost, padding: '2px 8px', fontSize: 11 }}>{tr('เลือกเดือนนี้')}</button>}
                 </div>
@@ -1250,11 +1262,11 @@ ${issuesHtml}
         <div className="card" style={{ padding: 16 }}>
           {/* 🔴 โหลดใบเดิมไม่ได้ = บอกตรงๆ + ห้ามให้ฟอร์มเปล่าเดินต่อ (ห้ามเงียบ · กฎความซื่อสัตย์ของจอ) */}
           {draftErr && (
-            <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 'var(--r-md)', fontSize: 12.5,
-              background: 'var(--card-surf)', border: '1px solid var(--red)', color: 'var(--red)' }}>
-              ⚠ {draftErr} — <b>{tr('ยังบันทึกไม่ได้')}</b> ({tr("ถ้าบันทึกทับตอนนี้ คำตอบที่เคยตรวจไว้จะหาย) · ลองเปลี่ยนวัน/ไลน์แล้วกลับมาใหม่")}
-            </div>
+            <NoticeBar tone="bad" style={{ marginBottom: 12 }}>
+              {draftErr} — <b>{tr('ยังบันทึกไม่ได้')}</b> ({tr("ถ้าบันทึกทับตอนนี้ คำตอบที่เคยตรวจไว้จะหาย) · ลองเปลี่ยนวัน/ไลน์แล้วกลับมาใหม่")}
+            </NoticeBar>
           )}
+          <ReadOnlyNote show={!canRecord} role={role} what={tr('บันทึกผลตรวจ LPA')} permKey="lpa:record" />
           <DraftRestoreBar draft={pendingDraft} what={tr("ใบตรวจ LPA ชุดนี้")} onRestore={restoreLpaDraft}
             onDiscard={() => { if (lpaDraftKey) clearDraft(lpaDraftKey); setPendingDraft(null); }} />
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
@@ -1337,6 +1349,7 @@ ${issuesHtml}
             </div>
           )}
 
+          {!auditQuestions.length && <EmptyState kind={emptyKindOf({ ...qLoad, total: 0, shown: 0 })} error={qLoad.error} unit="ข้อ" noneText="ยังไม่มีคำถามที่ใช้กับไลน์นี้ในวันที่เลือก" />}
           {CATEGORIES.map(cat => {
             const catQs = auditQuestions.filter(q => q.category === cat.key);
             if (!catQs.length) return null;
@@ -1420,7 +1433,6 @@ ${issuesHtml}
               <BusyButton bare type="button" onClick={saveAudit} busy={savingAudit} busyLabel={tr('กำลังบันทึก...')} disabled={!auditGate.ok}>{tr('บันทึกผลตรวจ')}</BusyButton>
             </div>
           )}
-          {!canRecord && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('คุณมีสิทธิ์ดูอย่างเดียว (บันทึกผลได้เฉพาะ role ที่มีสิทธิ์ lpa:record)')}</div>}
         </div>
       )}
 
@@ -1559,6 +1571,7 @@ ${issuesHtml}
                   </tr>
                 </thead>
                 <tbody>
+                  {!qs.length && <EmptyState row cols={2 + nDays + 6} kind={emptyKindOf({ ...qLoad, total: 0, shown: 0 })} error={qLoad.error} unit="ข้อ" noneText="ยังไม่มีคำถามที่ใช้กับไลน์นี้ในเดือนที่เลือก" />}
                   {CATEGORIES.map(cat => {
                     const catQs = qs.filter(q => q.category === cat.key);
                     if (!catQs.length) return null;
@@ -1607,7 +1620,7 @@ ${issuesHtml}
                 placeholder={tr('ทะเบียนกลาง (ใช้ร่วมทุกไลน์)')} />
             </div>
             <button
-              onClick={() => setQEditing({ category: 'safety', seq: (Math.max(0, ...questions.map(q => q.seq)) + 1), question: '', line_name: qScope || '', issue_start: '', issue_end: '', is_active: true })}
+              onClick={() => openQuestion({ category: 'safety', seq: (Math.max(0, ...questions.map(q => q.seq)) + 1), question: '', line_name: qScope || '', issue_start: '', issue_end: '', is_active: true })}
               style={btnAccent}>{tr('เพิ่มคำถาม')}{qScope ? ` (${tr("เฉพาะไลน์")} ${qScope})` : tr(" (เข้าทะเบียนกลาง — ทุกไลน์เห็น)")}</button>
           </div>
           {/* 🔴 ป้าย "ตอนนี้คุณกำลังแก้ของใคร" — ห้ามถอด (2026-10-12 · feedback user)
@@ -1642,6 +1655,7 @@ ${issuesHtml}
               </>
             )}
           </div>
+          {!questions.some(q => !q.line_name || q.line_name === qScope) && <EmptyState kind={emptyKindOf({ ...qLoad, total: 0, shown: 0 })} error={qLoad.error} unit="ข้อ" noneText="ยังไม่มีคำถามในทะเบียน — กด “เพิ่มคำถาม” ด้านบน" />}
           {CATEGORIES.map(cat => {
             // ทุกไลน์: เฉพาะ common (null) · รายไลน์: common (null) + ของไลน์นั้น
             const catQs = questions.filter(q => q.category === cat.key && (qScope ? (!q.line_name || q.line_name === qScope) : !q.line_name)).sort((a, b) => a.seq - b.seq);
@@ -1677,8 +1691,8 @@ ${issuesHtml}
                       ) : (
                         // ข้อ common (มุมมองทุกไลน์) หรือข้อเฉพาะไลน์ → แก้/ปิด/ลบเต็มที่
                         <>
-                          <button className="tbtn" onClick={() => setQEditing({ ...q })} style={{ ...btnGray, padding: '4px 10px', fontSize: 12 }}><Icon glyph="✏️" size="1em" /></button>
-                          <button className="tbtn" onClick={() => toggleQuestion(q)} style={{ ...btnGray, padding: '4px 10px', fontSize: 12 }}>{q.is_active ? '⏸' : '▶'}</button>
+                          <IconButton title={tr('แก้ไขคำถาม')} onClick={() => openQuestion({ ...q })}><Icon glyph="✏️" size="1em" /></IconButton>
+                          <IconButton title={q.is_active ? tr('ปิดใช้งานคำถาม') : tr('เปิดใช้งานคำถาม')} onClick={() => toggleQuestion(q)}>{q.is_active ? '⏸' : '▶'}</IconButton>
                           <DeleteButton onClick={() => deleteQuestion(q)} disabled={qBusy} title={q.line_name ? `${tr("ลบข้อเฉพาะไลน์")} ${q.line_name}` : tr("ลบข้อของส่วนรวม (ทุกไลน์)")} />
                         </>
                       )}
@@ -1691,14 +1705,14 @@ ${issuesHtml}
         </div>
       )}
 
-      {/* modal แก้คำถาม (มีฟอร์ม — ไม่ปิดจาก backdrop) */}
+      {/* ฟอร์มคำถาม — <Modal> กลาง (UI §6.51): หัว/ท้ายตรึง · Esc/✕ ถามก่อนทิ้งเมื่อแก้แล้ว · ไม่ปิดจาก backdrop */}
       {qEditing && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 35rem)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{qEditing.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่ม")}</>}{tr('คำถาม')}</div>
-              <button onClick={() => setQEditing(null)} style={{ background: 'none', border: 'none', fontSize: 20, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
-            </div>
+        <Modal title={qEditing.id ? tr('แก้ไขคำถาม') : tr('เพิ่มคำถาม')} width={560} busy={qSaving}
+          dirty={JSON.stringify(qEditing) !== qEditSnap} onClose={() => setQEditing(null)}
+          footer={<>
+            <button type="button" className="pg-btn" onClick={() => setQEditing(null)} disabled={qSaving}>{tr('ยกเลิก')}</button>
+            <BusyButton variant="primary" onClick={saveQuestion} busy={qSaving}>{tr('บันทึก')}</BusyButton>
+          </>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 10 }}>
                 <div>
@@ -1724,13 +1738,8 @@ ${issuesHtml}
                   <div><div style={lb}>{tr('ถึงวันที่')}</div><input type="date" value={qEditing.issue_end || ''} onChange={e => setQEditing(p => ({ ...p, issue_end: e.target.value }))} style={{ width: '100%' }} /></div>
                 </div>
               )}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <button onClick={() => setQEditing(null)} style={btnGray}>{tr('ยกเลิก')}</button>
-                <button onClick={saveQuestion} style={btnAccent}>{tr('บันทึก')}</button>
-              </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
     </Page>
