@@ -265,9 +265,9 @@ export default function RundownStock({ actions = null }) {
                           background: i === 0 ? periodTone({ isToday: true }).bg : undefined,
                           borderLeft: i === 0 ? periodTone({ isToday: true }).edge : undefined,
                           borderRight: i === 0 ? periodTone({ isToday: true }).edge : undefined }}>
-                          <div style={{ fontSize: 11, color: c.dq > 0 ? 'var(--text2)' : 'var(--border2)', fontWeight: 600 }}>{c.dq > 0 ? `−${fmt(c.dq)}` : '·'}</div>
+                          <div style={{ fontSize: 11, color: c.dq > 0 ? 'var(--text2)' : 'var(--muted)', fontWeight: 600 }}>{c.dq > 0 ? `−${fmt(c.dq)}` : '·'}</div>
                           {/* แถวที่ยังจับคู่เลขไม่ได้ = ไม่รู้ยอดตั้งต้น → ห้ามโชว์ balance (จะอ่านเป็น "จะขาด" ทั้งที่ยังไม่รู้) */}
-                          <div style={{ fontSize: 12, fontWeight: !r.tracked || r.unrec ? 400 : c.bal < 0 ? 800 : 600, color: !r.tracked ? 'var(--border2)' : r.unrec ? UNRECONCILED.color : c.bal < 0 ? 'var(--red)' : 'var(--text)' }}>
+                          <div style={{ fontSize: 12, fontWeight: !r.tracked || r.unrec ? 400 : c.bal < 0 ? 800 : 600, color: !r.tracked ? 'var(--muted)' : r.unrec ? UNRECONCILED.color : c.bal < 0 ? 'var(--red)' : 'var(--text)' }}>
                             {r.tracked ? fmt(c.bal) : '·'}
                           </div>
                         </td>
