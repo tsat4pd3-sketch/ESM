@@ -14,10 +14,10 @@ import StdFilterBar from '../../components/StdFilterBar';
 import SearchInput from '../../components/SearchInput';
 import { RegSortTh } from '../../components/RegistryTable';
 import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
-import Segmented from '../../components/Segmented';
-import { calState, isCalOverdue, isCalSoon, nextCalDue } from '../../utils/qaBacklog';
+import OpenCloseFilter from '../../components/OpenCloseFilter';
+import { nextCalDue } from '../../utils/qaBacklog';
 import { tr as trI18n } from '../../utils/i18n';
-import { Chip, Field, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
+import { Field, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
 import Icon from '../../components/Icon';
 import { useFieldCheck } from '../../components/Field';
 
@@ -42,7 +42,7 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
   const [modal, setModal] = useState(null);
   const fc = useFieldCheck(modal, INST_RULES);
   const [search, setSearch] = useState('');
-  const [show, setShow] = useState('');   // '' | 'soon' | 'overdue'
+  const [closed, setClosed] = useState(false);   // ปิด = ยกเลิกใช้ (retired) · ใกล้ครบ/เกินกำหนดดูที่ Dashboard คุณภาพ (UI §6.73)
   const [sort, setSort] = useState(NO_SORT);
   /* ปุ่ม "เพิ่ม" อยู่บน Tool Bar ของหน้าแม่ (UI §6.69) — หน้าแม่เรียก `newRef.current.open()` */
   useImperativeHandle(newRef, () => ({ open: () => setModal({ ...EMPTY_INST }) }), []);
@@ -77,40 +77,32 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
     load();
   };
 
-  const soonN = list.filter(isCalSoon).length, overN = list.filter(isCalOverdue).length;
   const rangeText = (i) => `${i.range_spec || ''}${i.resolution ? ` / ${i.resolution}` : ''}`;
   const placeText = (i) => [i.location, i.line_name].filter(Boolean).join(' · ');
-  const statusText = (i) => trI18n(calState(i).label);
   const shown = sortRows(
-    list.filter(i => (show === 'soon' ? isCalSoon(i) : show === 'overdue' ? isCalOverdue(i) : true)
-      && matchesSearch(search, [i.code, i.name, i.serial_no, i.inst_type, rangeText(i), placeText(i), i.last_calibrated && fmtD(i.last_calibrated), nextCalDue(i) && fmtD(nextCalDue(i)), statusText(i)])),
+    list.filter(i => (i.status === 'retired') === closed
+      && matchesSearch(search, [i.code, i.name, i.serial_no, i.inst_type, rangeText(i), placeText(i), i.last_calibrated && fmtD(i.last_calibrated), nextCalDue(i) && fmtD(nextCalDue(i))])),
     sort,
     { code: i => i.code, name: i => i.name, type: i => i.inst_type, range: rangeText, place: placeText,
-      last: i => i.last_calibrated, due: nextCalDue, status: statusText });
+      last: i => i.last_calibrated, due: nextCalDue });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* แถวเดียวตาม ui-standard §5 (24/12) · การ์ดตัวนับอยู่ที่ Dashboard คุณภาพ (`QaBacklog`) สูตรเดียวกัน */}
       <StdFilterBar crumbs={[{ label: 'เครื่องมือวัด' }]}>
         <SearchInput value={search} onChange={setSearch} fields={trI18n('ทุกคอลัมน์ในตาราง')} />
-        <span className="filter-count">{shown.length} {trI18n('ตัว')}</span>
-        <Segmented label={trI18n('สถานะสอบเทียบ')} value={show} onChange={setShow} options={[
-          { value: '', label: 'ทั้งหมด' },
-          { value: 'soon', label: `${trI18n('ใกล้ครบกำหนด')} (${soonN})` },
-          { value: 'overdue', label: `${trI18n('เกินกำหนด')} (${overN})` },
-        ]} />
+        <OpenCloseFilter closed={closed} onChange={setClosed} />
       </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
         <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 820 }}>
           <thead><tr>
             <RegSortTh k="code" sort={sort} onSort={setSort}>{trI18n('รหัส')}</RegSortTh><RegSortTh k="name" sort={sort} onSort={setSort}>{trI18n('ชื่อเครื่องมือ')}</RegSortTh><RegSortTh k="type" sort={sort} onSort={setSort}>{trI18n('ชนิด')}</RegSortTh><RegSortTh k="range" sort={sort} onSort={setSort}>Range / Res.</RegSortTh>
-            <RegSortTh k="place" sort={sort} onSort={setSort}>{trI18n('ตำแหน่ง')}</RegSortTh><RegSortTh k="last" sort={sort} onSort={setSort}>{trI18n('สอบเทียบล่าสุด')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('ครบกำหนด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>
+            <RegSortTh k="place" sort={sort} onSort={setSort}>{trI18n('ตำแหน่ง')}</RegSortTh><RegSortTh k="last" sort={sort} onSort={setSort}>{trI18n('สอบเทียบล่าสุด')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('ครบกำหนด')}</RegSortTh>
             {canManage && <th style={thSt}></th>}
           </tr></thead>
           <tbody>
             {shown.map(i => {
-              const s = calState(i);
               return (
                 <tr key={i.id}>
                   <td style={{ ...tdSt, fontWeight: 700 }}>{i.code}</td>
@@ -119,8 +111,7 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
                   <td style={tdSt}>{i.range_spec || '—'}{i.resolution ? ` / ${i.resolution}` : ''}</td>
                   <td style={tdSt}>{[i.location, i.line_name].filter(Boolean).join(' · ') || '—'}</td>
                   <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{fmtD(i.last_calibrated)}</td>
-                  <td style={{ ...tdSt, whiteSpace: 'nowrap', fontWeight: 700, color: s.color }}>{fmtD(nextCalDue(i))}</td>
-                  <td style={tdSt}><Chip label={trI18n(s.label)} color={s.color} /></td>
+                  <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{fmtD(nextCalDue(i))}</td>
                   {canManage && <td style={tdSt}>
                     <button className="tbtn" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }} onClick={() => setModal({
                       ...EMPTY_INST, ...i,
@@ -133,13 +124,13 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
                 </tr>
               );
             })}
-            {shown.length === 0 && <tr><td style={tdSt} colSpan={9}><span style={{ color: 'var(--muted)' }}>{list.length ? `${trI18n('ไม่พบเครื่องมือที่ตรงกับที่เลือก')} (${trI18n('จากทั้งหมด')} ${list.length} ${trI18n('ตัว')})` : trI18n('ไม่มีเครื่องมือวัดในทะเบียน')}</span></td></tr>}
+            {shown.length === 0 && <tr><td style={tdSt} colSpan={canManage ? 8 : 7}><span style={{ color: 'var(--muted)' }}>{list.length ? `${trI18n('ไม่พบเครื่องมือที่ตรงกับที่เลือก')} (${trI18n('จากทั้งหมด')} ${list.length} ${trI18n('ตัว')})` : trI18n('ไม่มีเครื่องมือวัดในทะเบียน')}</span></td></tr>}
           </tbody>
         </table>
       </div>
 
       {modal && (
-        <Modal title={modal.id ? `${modal.code}` : trI18n("เพิ่มเครื่องมือวัด")} onClose={() => setModal(null)} width={620}>
+        <Modal title={modal.id ? `${modal.code}` : trI18n("เพิ่มเครื่องมือวัด")} onClose={() => setModal(null)} width={560}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
             <Field label={trI18n('รหัส')} fc={fc} name="code"><input style={inputSt} value={modal.code} onChange={e => setModal(f => ({ ...f, code: e.target.value }))} /></Field>
             <Field label={trI18n('ชื่อเครื่องมือ')} fc={fc} name="name"><input style={inputSt} value={modal.name} onChange={e => setModal(f => ({ ...f, name: e.target.value }))} /></Field>
