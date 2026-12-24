@@ -282,11 +282,11 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
       </div>
 
       {detail && (
-        <Modal title={detail.id ? `${detail.capa_no}` : trI18n("เปิด CAPA / 8D ใหม่")} onClose={() => setDetail(null)} width={1400}>
+        <Modal title={detail.id ? `${detail.capa_no}` : trI18n("เปิด CAPA / 8D ใหม่")} onClose={() => setDetail(null)} width={560}>
           {/* 🪜 ถึงขั้นไหน — กฎ capaFlow() (utils/qaDocStatus.js) · UI §6.30 · ใบใหม่ยังไม่มีสถานะ = ไม่วาด */}
           {detail.id && (() => { const f = capaFlow(detail); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
-          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12, marginBottom: 12 }}>
-            <Field label={trI18n('หัวข้อ')} fc={fc} name="title"><input style={inputSt} value={detail.title} onChange={e => setDetail(f => ({ ...f, title: e.target.value }))} disabled={!canRecord} /></Field>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+            <Field label={trI18n('หัวข้อ')} fc={fc} name="title" span><input style={inputSt} value={detail.title} onChange={e => setDetail(f => ({ ...f, title: e.target.value }))} disabled={!canRecord} /></Field>
             {/* ผู้รับผิดชอบ = user ระบบ (profiles) — เลือกจากทะเบียนคน เผื่อแจ้งเตือนรายคนภายหลัง (2026-09-07) */}
             <Field label={trI18n('ผู้รับผิดชอบ')}>
               <PersonSelect value={detail.owner_name || ''} history={ownerHist} onChange={r => setDetail(f => ({ ...f, owner_name: r.name }))} disabled={!canRecord} />
@@ -307,7 +307,7 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
           </div>
           {detail.ncr_no && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{trI18n('อ้างอิง NCR:')} <b>{detail.ncr_no}</b></div>}
 
-          {/* D1-D8 เรียง 2 คอลัมน์บนจอกว้าง (UI-CONVENTIONS §5 — เดิมคอลัมน์เดียวสูงยืดต้อง scroll) */}
+          {/* D1-D8 เรียงคอลัมน์เดียว — ป๊อปอัปทุกใบกว้าง 560px ตามที่ user เลือก (2026-12-24) */}
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 10 }}>
             {D_FIELDS.map(([key, label]) => (
               <Field key={key} label={label} fc={fc} name={key}>

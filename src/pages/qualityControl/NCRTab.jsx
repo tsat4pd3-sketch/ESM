@@ -222,7 +222,7 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
       </div>
 
       {createModal && (
-        <Modal title={createModal.id ? `${trI18n("แก้ข้อมูล")} ${createModal.ncr_no}` : trI18n("เปิด NCR ใหม่")} onClose={() => setCreateModal(null)} width={960}>
+        <Modal title={createModal.id ? `${trI18n("แก้ข้อมูล")} ${createModal.ncr_no}` : trI18n("เปิด NCR ใหม่")} onClose={() => setCreateModal(null)} width={560}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <Field label={trI18n('วันที่พบ')}><input type="date" style={inputSt} value={createModal.report_date} onChange={e => setCreateModal(f => ({ ...f, report_date: e.target.value }))} /></Field>
             <Field label={trI18n('ไลน์ผลิต')}>
@@ -261,7 +261,7 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
       )}
 
       {detail && (
-        <Modal title={`${detail.ncr_no}`} onClose={() => setDetail(null)} width={640}>
+        <Modal title={`${detail.ncr_no}`} onClose={() => setDetail(null)} width={560}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
             <Chip label={trI18n(NCR_STATUS[detail.status]?.label) || detail.status} color={NCR_STATUS[detail.status]?.color || '#6b7280'} />
             <Chip label={trI18n(NCR_SEV[detail.severity]?.label) || detail.severity} color={NCR_SEV[detail.severity]?.color || '#6b7280'} />
