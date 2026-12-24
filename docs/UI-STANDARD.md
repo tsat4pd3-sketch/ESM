@@ -351,7 +351,7 @@ EquipmentHub แท็บ 3 = **คลังอะไหล่** ไม่ใช
 | 2 | โครงเมนู | **คง ESM** — จัดตาม "เข้าไปทำอะไร" + แผงเมนู §4.6 (ไม่เปลี่ยนเป็นแผนกตาม Cost Center) |
 | 3 | ช่องค้นหา | **คง ESM** — `<SearchInput>` ในหน้า (§4) + CommandPalette (Ctrl+K) |
 | 4 | แถบปุ่ม 6 ตัว | **ใช้ STD เฉพาะหน้าตาราง/ทะเบียน** — บอร์ด TV · หน้าสแกน · ฟอร์ม ไม่ใส่ |
-| 5 | ฟอนต์ | **คง ESM** — Sarabun |
+| 5 | ฟอนต์ | **ใช้ STD** (user เปลี่ยนมติ 2026-12-24) — จอ = Inter + Noto Sans Thai จาก `src/styles/fonts.css` · เอกสารพิมพ์/PDF คง Sarabun |
 
 ส่วนที่เหลือของ STD (token สี · กราฟ · Modal 35rem · Toast/Confirm · ตารางกลาง · ห้าม hex/select ดิบ/`title=`) = เป้าหมาย ทำเป็นเฟส
 · ของเก่าล็อกเพดานไว้ที่ `src/utils/__tests__/uiStdRatchet.test.mjs` (hex 2,007 · `<select>` 571 · `title=` 2,057 วัด 20/12) — **เพดานลงอย่างเดียว**

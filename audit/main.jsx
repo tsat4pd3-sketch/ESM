@@ -29,6 +29,7 @@ import ScanWedgeGuard from '../src/components/ScanWedgeGuard'
 import { ToastContainer } from '../src/components/Toast'
 import TipHost from '../src/components/TipHost'
 import ConfirmHost from '../src/components/ConfirmHost'   // ❓ กล่องยืนยันกลาง (18/11) — ไม่มี = askConfirm ถอยไป window.confirm แล้ว sweep วัดกล่องในแอปไม่ได้
+import '../src/styles/fonts.css'
 import '../src/index.css'
 import '../src/styles/stdBridge.css'
 
