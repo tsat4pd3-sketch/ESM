@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { UserContext, Sidebar, NAV_ITEMS, NAV_GROUP_ORDER, NAV_GROUP_META, NotificationBell } from '../src/App'
 import TopHeader from '../src/components/TopHeader'
 import { CORE_SHELL } from '../src/utils/coreShell'
+import { DEFAULT_THEME } from '../src/utils/theme'
 import { motion } from 'framer-motion'
 import { railPill } from '../src/utils/motion'
 import Icon from '../src/components/Icon'
@@ -14,6 +15,10 @@ import Skeleton from '../src/components/Skeleton'
 markView()
 /* 24/11: แอปจริง App.jsx เรียก markView() ทุกครั้งที่ pathname/search เปลี่ยน (สลับแท็บ = ?tab= เปลี่ยน) — harness ใช้ MemoryRouter
    ⇒ ต้องเรียกเองตอน location เปลี่ยน ไม่งั้นเลขวิ่ง/กราฟเล่นเฉพาะตอนโหลดหน้าครั้งแรก (ตรวจ/ถ่ายคลิปแล้วไม่เหมือนแอปจริง) */
+/* `?theme=light|dark|hmi` — เลือกธีมของ harness (24/12 · ธีมกลาง STD)
+   เดิมไม่ตั้ง data-theme เลย = เปิดธีมมืดเสมอ ⇒ สวีปทุกตัวไม่เคยเห็นธีมสว่าง (ค่าตั้งต้นของ STD) สักครั้ง
+   ไม่ใส่ = ธีมเดียวกับค่าตั้งต้นของแอป (`DEFAULT_THEME` ใน `src/utils/theme.js`) */
+document.documentElement.setAttribute('data-theme', new URLSearchParams(location.search).get('theme') || DEFAULT_THEME)
 function ViewMarker() { const loc = useLocation(); useEffect(() => { markView() }, [loc.pathname, loc.search]); return null }
 /* เปิดทะเบียนเมนูให้ `audit/stdsweep.mjs` อ่าน — ตรวจว่า "คุณอยู่ตรงนี้" บนรางตรงกับหมวดจริงไหม
    (`alsoIn` = หน้าที่อยู่ 2 หมวดจริงๆ ต้องถูกไฮไลต์ทั้งคู่) */
