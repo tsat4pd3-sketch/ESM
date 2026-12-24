@@ -94,7 +94,7 @@ const getEmpGrade = (code = '') => {
 // ชื่อแท็บใน URL (?tab=) — index ต้องตรงกับที่เนื้อหาอ้าง tab === n
 /* 🔴 ต่อท้ายเท่านั้น — เนื้อหาอ้าง `tab === n` ตรงๆ แทรกกลางคือสลับแท็บทั้งหน้า (QC audit 03/08)
    'add' = แท็บ ➕ เพิ่มพนักงาน (ยุบหน้า /register เข้ามา 13/11) */
-const TAB_KEYS = ['employees', 'skills', 'levelup', 'add', 'review'];
+const TAB_KEYS = ['employees', 'skills', 'levelup', 'review', 'add'];
 
 export default function Operator() {
   const { role, lineId: userLineId, section: userSection, sections: scopeSecs = [], fullName,
@@ -186,15 +186,15 @@ export default function Operator() {
     true,
     can('skills', 'edit', role),
     can('skills', 'approve_levelup', role) || can('skills', 'approve_levelup_100', role),
-    hasPermission('page:/register', role) && can('employees', 'register', role),
     true,   // ตรวจสอบข้อมูล = รายชื่อชุดเดียวกับแท็บแรก (สิทธิ์เดียวกัน)
+    hasPermission('page:/register', role) && can('employees', 'register', role),
   ];
   const tabIdx = TAB_KEYS.indexOf(tabKey);
   const tab = tabAllowed[tabIdx] ? tabIdx : 0;
   const setTab = (i) => setTabKey(TAB_KEYS[i] || TAB_KEYS[0]);
   /* 🔀 24/12 (UI §6.73): แท็บ "พนักงาน" = จัดการข้อมูล (ค้นหา + เปิด/ปิด เท่านั้น)
      ตัวกรองละเอียด + งานค้าง (ไม่มีรูป · ไม่ตรงผัง) อยู่แท็บ "ตรวจสอบข้อมูล" · ตัวกรองของแท็บนั้นไม่มีผลที่แท็บแรก */
-  const review = tab === 4;
+  const review = tab === 3;
   const [skillDefs, setSkillDefs] = useState([]);
   const [employees, setEmployees] = useState([]);
   const tableWrapRef = useRef(null);
@@ -1084,8 +1084,8 @@ export default function Operator() {
           /* ➕ โผล่ตามสิทธิ์หน้าเดิม `page:/register` **และ** ต้องกดบันทึกได้จริง (`employees:register`)
              — เดิม role `qa` เห็นเมนู "เพิ่มพนักงาน" แต่กดบันทึกไม่ได้ (ฟอร์มบล็อก) = เมนูหลอก
              คนที่ไม่มีสิทธิ์ย่อยไม่เห็นแท็บ ⇒ ไม่มีข้อมูลใหม่หลุดให้ใคร (เหมือน EquipmentHub) */
-          [4, tr("ตรวจสอบข้อมูล"), true],
-          [3, tr("เพิ่มพนักงาน"), hasPermission('page:/register', role) && can('employees', 'register', role)],
+          [3, tr("ตรวจสอบข้อมูล"), true],
+          [4, tr("เพิ่มพนักงาน"), hasPermission('page:/register', role) && can('employees', 'register', role)],
         ].filter(([, , show]) => show).map(([i, t]) => ({
           key: TAB_KEYS[i], label: t,
           badge: i === 2 && levelUpRequests.length > 0 ? levelUpRequests.length : undefined,
@@ -1973,7 +1973,7 @@ export default function Operator() {
           แท็บนี้โผล่เฉพาะคนที่มีสิทธิ์หน้าเดิม + กดบันทึกได้จริง (เช็คที่แถวแท็บด้านบน)
           ⚠️ ด่านจริงของการเขียน DB อยู่ในฟอร์มเอง (`can('employees','register')` + ขอบเขตส่วนงาน)
              แท็บเป็นแค่ทางเข้า ห้ามถือว่าเห็นแท็บ = เขียนได้ */}
-      {tab === 3 && <Hub><RegisterEmployeeForm embedded onSaved={fetchEmployees} /></Hub>}
+      {tab === 4 && <Hub><RegisterEmployeeForm embedded onSaved={fetchEmployees} /></Hub>}
 
       {/* การ์ดสรุปทักษะรายบุคคล — component เดียวกับหน้า Skill Matrix (radar + พิมพ์ใบ F-PRS-P1-119) */}
       {radarEmp && (

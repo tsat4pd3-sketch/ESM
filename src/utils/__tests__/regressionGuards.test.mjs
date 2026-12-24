@@ -9682,7 +9682,8 @@ test('🛡️ ความครบของสินค้า: BOM ต้อง
   assert.ok(/bomElsewhere:\s*bomAwayOf\(/.test(page),
     '\n\n❌ /products ไม่ได้ส่ง `bomElsewhere` เข้า productReadiness แล้ว\n');
   // แถบเตือน "ขั้นตอน (OP) ที่ยังไม่ผูก component" ต้องใช้กติกาเดียวกัน ไม่งั้นเตือนผิดแบบเดิม
-  assert.ok(/opNoBom[\s\S]{0,160}bomAwayOf\(/.test(page),
+  // (24/12 แถบนี้ย้ายไปแท็บ "ภาพรวมสินค้า" — หน้าแม่ส่งกติกาผ่าน `hasComponent`)
+  assert.ok(/hasComponent=\{\(i\) => bomCounts\[i\.id\] > 0 \|\| bomAwayOf\(i\) > 0\}/.test(page),
     '\n\n❌ แถบ OP ที่ยังไม่ผูก component ไม่ได้นับลูกที่ใบอื่นกรอกไว้ — จะเตือนผิดแบบเดิม\n');
 });
 
