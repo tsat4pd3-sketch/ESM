@@ -24,7 +24,7 @@ spec:
           image: docker.io/curlimages/curl:8.11.1
           env:
             - name: REF
-              value: "14864928cfa4fc33a072868b68b9de5b11632f59"
+              value: "06b8f3645511fb747e85fa3c5b3144ce85c2d607"
           command: ["sh", "-c"]
           args:
             - |
@@ -34,7 +34,7 @@ spec:
               curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/openshift/db-setup-job/8-group-files.sha256" -o /tmp/list
               {
                 echo "f71650d35fd9c92193ebd5d5269e2d817f131a429ee239e7b07528c5473c83bf  fetch_verified.sh"
-                echo "aabb44231212669de89292ffe905135a8a6f484ade88a8ea8c56d92608456839  /tmp/list"
+                echo "135c9eaa8543a8e49ce80389592496e63b34fefce91d9703781c21f1658a49a2  /tmp/list"
               } > /tmp/sums
               sha256sum -c /tmp/sums
               sh fetch_verified.sh /tmp/list
