@@ -406,7 +406,7 @@ function ProductionView({ d, ctx, onRetry }) {
 
     <Section title={tr('ไลน์ที่ต้องเข้าไปช่วยก่อน')} sub={`${tr("เรียงจาก % ทำได้น้อยสุด · วันงาน")} ${fmtDate(workDate)}`}>
       <div style={{ overflowX: 'auto' }}>
-        <table className="rec-list table-sticky" style={{ ...tableSt, minWidth: 620 }}>
+        <table className="table-sticky" style={{ ...tableSt, minWidth: 620 }}>
           <thead><tr><th style={TH}>{tr('ไลน์')}</th><th style={THR}>{tr('เป้า')}</th><th style={THR}>{tr('ผลิตได้')}</th><th style={THR}>%</th><th style={THR}>OEE</th><th style={THR}>{tr('DT (น.)')}</th><th style={THR}>NG</th></tr></thead>
           <tbody>
             {lineRows.map(l => (
@@ -572,7 +572,7 @@ function MaintenanceView({ d, ctx, onRetry }) {
     <Section title={tr('⚠️ เครื่องที่หยุดซ้ำ แต่ยังไม่มีใบแจ้งซ่อม')} tone="warn"
       sub={tr('ฝ่ายผลิตลง downtime ไว้แต่ไม่ได้เปิดใบซ่อม → ช่างไม่เห็นงาน · เรียงตามนาทีที่เสียไปมากสุด (30 วัน)')}>
       <div style={{ overflowX: 'auto' }}>
-        <table className="rec-list table-sticky" style={{ ...tableSt, minWidth: 640 }}>
+        <table className="table-sticky" style={{ ...tableSt, minWidth: 640 }}>
           <thead><tr><th style={TH}>{tr('เครื่อง')}</th><th style={TH}>{tr('ไลน์')}</th><th style={THR}>{tr('ครั้ง')}</th><th style={THR}>{tr('รวม (นาที)')}</th><th style={TH}>{tr('สาเหตุที่พบบ่อย')}</th><th style={TH}></th></tr></thead>
           <tbody>
             {gap.slice(0, 12).map(m => (
@@ -595,7 +595,7 @@ function MaintenanceView({ d, ctx, onRetry }) {
 
     <Section title={tr('PM ที่ใกล้ครบกำหนด (14 วันข้างหน้า)')}>
       <div style={{ overflowX: 'auto' }}>
-        <table className="rec-list table-sticky" style={{ ...tableSt, minWidth: 520 }}>
+        <table className="table-sticky" style={{ ...tableSt, minWidth: 520 }}>
           <thead><tr><th style={TH}>{tr('อุปกรณ์')}</th><th style={TH}>{tr('ไลน์')}</th><th style={TH}>{tr('ครบกำหนด')}</th><th style={THR}>{tr('เหลือ (วัน)')}</th></tr></thead>
           <tbody>
             {[...overdue, ...dueSoon].slice(0, 12).map(p => (
@@ -715,7 +715,7 @@ function StoreView({ d, ctx, onRetry }) {
 
     <Section title={tr('พาร์ทที่ต้องเติมก่อน')} sub={tr('เรียงจากขาดมากสุดเทียบ Min')}>
       <div style={{ overflowX: 'auto' }}>
-        <table className="rec-list table-sticky" style={{ ...tableSt, minWidth: 600 }}>
+        <table className="table-sticky" style={{ ...tableSt, minWidth: 600 }}>
           <thead><tr><th style={TH}>MAT</th><th style={TH}>{tr('ชื่อ')}</th><th style={THR}>{tr('คงเหลือ')}</th><th style={THR}>Min</th><th style={THR}>{tr('ขาด')}</th></tr></thead>
           <tbody>
             {under.slice(0, 12).map(r => (

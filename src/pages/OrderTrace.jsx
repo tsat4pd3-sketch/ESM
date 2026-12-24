@@ -1059,7 +1059,8 @@ export default function OrderTrace() {
           { key: 'symptom', label: trI18n("จากอาการที่แจ้ง") },
         ]}
         tab={tab} onTab={setTab}
-        tools={[{ key: 'refresh', onClick: () => doSearch(search) }]}
+        /* รีเฟรช = ค้นใบผลิตซ้ำ ⇒ มีเฉพาะแท็บเลขใบผลิต (แท็บอาการมีปุ่มค้นของตัวเอง) */
+        tools={tab === 'order' ? [{ key: 'refresh', onClick: () => doSearch(search), disabled: searching }] : []}
       />
 
       {/* ── ค้นด้วยอาการ: ไม่รู้เลขใบก็เริ่มสอบกลับได้ (2026-08-26) ──
@@ -1526,7 +1527,7 @@ export default function OrderTrace() {
                         {ppeN > 0 && <span style={chip('var(--amber-dim)', 'var(--amber)')}>{trI18n('⚠️ PPE ไม่ครบ')} {ppeN}</span>}
                       </div>
                       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                        <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                        <table className="table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                           <thead><tr style={{ background: 'var(--core-head)' }}>
                             <th style={thCore}>{trI18n('พนักงาน')}</th>
                             <th style={thCore}>{trI18n('จุดที่เข้าวันนั้น')}</th>
