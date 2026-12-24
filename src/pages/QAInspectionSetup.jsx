@@ -467,7 +467,7 @@ export default function QAInspectionSetup() {
             {/* drawings + หมุด — อ่านอย่างเดียว (แก้ในโมดัล 🎯 ตั้งค่าจุดตรวจ — ตัวปักหมุดตัวเดียวกับ PM) */}
             <div style={cardSt}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <div style={{ fontWeight: 800, fontSize: 13.5 }}>Drawings ({drawings.length} {tr("แผ่น")}){sel.drawing_rev ? ` · Rev ${sel.drawing_rev}` : ''}</div>
+                <div style={{ fontWeight: 800, fontSize: 13.5 }}>Drawings{sel.drawing_rev ? ` · Rev ${sel.drawing_rev}` : ''}</div>
                 {canEdit && drawings.length > 0 && <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr("แตะหมุด = ไปแก้จุดนั้น")}</div>}
               </div>
               {drawings.length === 0 ? (
@@ -496,8 +496,7 @@ export default function QAInspectionSetup() {
             <div style={{ ...cardSt, padding: 0 }}>
               <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <div style={{ fontWeight: 800, fontSize: 13.5 }}>
-                  {tr("มาตรฐานการตรวจ")} ({items.length} {tr("จุด")}
-                  {items.some(i => i.rank) ? ` · Rank M ${items.filter(i => i.rank === 'M').length} / SC ${items.filter(i => i.rank === 'SC').length}` : ''})
+                  {tr("มาตรฐานการตรวจ")}
                 </div>
                 {(canEdit || (canManage && items.length > 0)) && (
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
