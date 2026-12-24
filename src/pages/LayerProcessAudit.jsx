@@ -27,6 +27,7 @@ import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
+import SearchSelect from '../components/SearchSelect';
 import { ALL } from '../utils/filterLabels';
 import { DeleteButton } from '../components/IconButton';
 /* 🔴 ห้ามถอด — ด่านก่อนลบข้อในทะเบียน + ตัวกู้ข้อที่ถูกถอดออกจากเช็คลิสต์ให้ใบย้อนหลัง
@@ -1109,7 +1110,7 @@ ${issuesHtml}
 
   return (
     <Page>
-      <PageHeader title="Layer Process Audit (LPA)" icon="📋"
+      <PageHeader title="Layer Process Audit (LPA)"
         tabs={[
           { key: 'audit', label: tr("ลงผล") },
           { key: 'report', label: tr("ตารางรายเดือน") },
@@ -1149,7 +1150,7 @@ ${issuesHtml}
               ✎ {tr('มีการแก้แผนไตรมาสที่ยังไม่ได้บันทึก — กด')} <b>{tr('บันทึกแผนไตรมาส')}</b> {tr('ก่อนพิมพ์หรือเปลี่ยนไลน์/กะ/ไตรมาส')}
             </div>
           )}
-          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 12 }}>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 10, marginBottom: 12 }}>
             {[['leader_name', 'Leader'], ['supervisor_name', 'Supervisor'], ['manager_name', 'Manager'], ['gm_name', 'GM Plant']].map(([k, label]) => (
               <div key={k}>
                 <div style={lb}>{label}</div>
@@ -1269,9 +1270,14 @@ ${issuesHtml}
             </div>
             <div>
               <div style={lb}>{tr('ชั้นผู้ตรวจ (Layer)')}</div>
-              <select value={auditLayer} onChange={e => { const v = e.target.value; setAuditLayer(v); if (v === 'leader') setAuditDate(getWorkDate()); }} style={{ width: 190, padding: '7px 10px', borderRadius: 'var(--ctl-r)', fontSize: 13 }}>
-                {LAYERS.map(l => <option key={l.key} value={l.key}>{tr(l.label)} · {tr(l.freq)}</option>)}
-              </select>
+              <div style={{ width: 210 }}>
+                <SearchSelect
+                  value={auditLayer}
+                  options={LAYERS.map(l => ({ id: l.key, label: `${tr(l.label)} · ${tr(l.freq)}` }))}
+                  onChange={({ id, opt }) => { if (opt) { setAuditLayer(id); if (id === 'leader') setAuditDate(getWorkDate()); } }}
+                  placeholder={tr('เลือกชั้นผู้ตรวจ')}
+                />
+              </div>
             </div>
             <div>
               <div style={lb}>{tr('Station ที่ตรวจ')}</div>
@@ -1697,9 +1703,12 @@ ${issuesHtml}
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: 10 }}>
                 <div>
                   <div style={lb}>{tr('หมวด')}</div>
-                  <select value={qEditing.category} onChange={e => setQEditing(p => ({ ...p, category: e.target.value }))} style={{ width: '100%' }}>
-                    {CATEGORIES.map(c => <option key={c.key} value={c.key}>{tr(c.full)}</option>)}
-                  </select>
+                  <SearchSelect
+                    value={qEditing.category || ''}
+                    options={CATEGORIES.map(c => ({ id: c.key, label: tr(c.full) }))}
+                    onChange={({ id, opt }) => { if (opt) setQEditing(p => ({ ...p, category: id })); }}
+                    placeholder={tr('เลือกหมวด')}
+                  />
                 </div>
                 <div><div style={lb}>{tr('ลำดับ')}</div><input type="number" value={qEditing.seq} onChange={e => setQEditing(p => ({ ...p, seq: e.target.value }))} style={{ width: '100%' }} /></div>
               </div>
