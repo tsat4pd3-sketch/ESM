@@ -82,7 +82,7 @@ const SHIFT_LABEL = { day: 'กะเช้า', night: 'กะดึก' };
 /* ประเภทพาร์ทจากเลขตัวแรกของ MAT — นิยามกลางที่ src/utils/matPrefix.js
    ⚠️ เดิมเทียบ 3 ตัวแรก ('200'/'300'/'500') ซึ่งพังเมื่อเลขรันทะลุช่วง
       (FG เจอจริงแล้ว: 100xxxxx → 101xxxxx) — ห้ามกลับไปเทียบหลายหลักอีก */
-const MAT_PREFIXES = MAT_CLASSES.filter(c => c.digit !== '1').map(c => ({ prefix: c.digit, label: c.short, color: c.color }));
+const MAT_PREFIXES = MAT_CLASSES.filter(c => c.digit !== '1').map(c => ({ prefix: c.digit, label: c.short, get color() { return c.color; } }));
 
 /* ─── helpers ───────────────────────────────────────────────────────────────
    addMinutes/timeStrToMs/dayFrameMs/roundDeliveryMin/getRoundStatus ย้ายไป

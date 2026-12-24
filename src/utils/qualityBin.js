@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { themed } from './statusTone.js';
 /**
  * qualityBin — กติกาของถังเหลือง/ถังแดง ที่ถอดจาก WI จริง (ที่เดียวทั้งระบบ)
  *   WI-PD3-069 Rev.02 "Control of Non-Conforming product" + WI-PD3-087 "การใช้งาน Tag Green/Yellow/Red"
@@ -46,7 +47,7 @@ export function binTagAge(row, today) {
  * WI เขียนไว้ 3 ทาง (ซ่อม | ทำลาย | ขอใช้) + กรณี "งานดี" ที่ตรวจแล้วใช้ได้
  * ⚠️ null = "ยังไม่พิจารณา" ไม่ใช่ "ไม่มีผล" — จอห้ามเดาผลให้
  */
-export const QA_DECISIONS = [
+export const QA_DECISIONS = themed([
   { value: 'good',      label: '✅ งานดี',  color: '#22c55e',
     hint: 'ตรวจแล้วใช้ได้ → ติดแท็กเขียว FM-QA-098 → กลับเข้ากระบวนการ' },
   { value: 'repair',    label: 'ซ่อม',   color: '#0ea5e9',
@@ -55,7 +56,7 @@ export const QA_DECISIONS = [
     hint: 'ใช้ชิ้นส่วนเป็นกรณีพิเศษ — ต้องมีใบ FM-QA-042 อนุมัติ' },
   { value: 'scrap',     label: '🔴 ทำลาย',  color: '#e05252',
     hint: 'ติดแท็กแดง → ลงถังแดง → ใบรายงานของเสีย FM-PD2-002 → อนุมัติตาม DOA' },
-];
+]);
 export const decisionOf = (v) => QA_DECISIONS.find(d => d.value === v) || null;
 
 /** ทาง "ขอใช้" ต้องมีเลขใบ FM-QA-042 — ไม่มี = ยังปิดไม่ได้ (WI §5.4) */

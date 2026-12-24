@@ -18,6 +18,7 @@
    · ตัดสต็อกตอนสโตร์ยืนยันเตรียม = มุม SAP คือ S401 → P411 · มุม WIP ของเราคือ STORE → Line 60 — รายการเดียว 2 มุมมอง
    · ไลน์ที่ยังไม่ผูก = null **ไม่เดา** (จอต้องขึ้น worklist)                                       */
 import { getAncestorNames } from './lineHierarchy.js';   // .js เพื่อให้ node:test resolve ได้ (bundler ไม่สน)
+import { themed } from './statusTone.js';
 
 const norm = (s) => (s ?? '').toString().trim();
 
@@ -35,13 +36,13 @@ export const slocValid = (s) => {
 };
 
 /** ชนิดพื้นที่ (ป้าย/สี) — ตัวเดียวทั้งระบบ ห้ามพิมพ์ชื่อชนิดซ้ำในหน้า */
-export const SLOC_KINDS = {
+export const SLOC_KINDS = themed({
   store_part: { label: 'สโตร์ชิ้นส่วน',  icon: '📦', color: '#3b82f6' },
   production: { label: 'พื้นที่ผลิต',     icon: '🏭', color: '#22c55e' },
   warehouse:  { label: 'Warehouse (FG)', icon: '🏢', color: '#f59e0b' },
   raw:        { label: 'สโตร์วัตถุดิบ',   icon: '🪨', color: '#a855f7' },
   other:      { label: 'อื่นๆ',           icon: '🏬', color: '#6b7280' },
-};
+});
 
 /** ตัวอักษรนำหน้า → ชนิด (ธรรมเนียมที่ user วางไว้)
  *  **คืน null เมื่อเดาไม่ได้ ห้ามยัดเป็น 'other' ให้เอง** — ต่างกัน:

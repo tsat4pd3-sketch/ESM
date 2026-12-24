@@ -138,3 +138,70 @@ export const tint = (c, lvl = 'dim') => {
   if (!c) return lvl === 'line' ? 'var(--border2)' : 'var(--bg3)';
   return `${c}${lvl === 'line' ? '55' : '22'}`;
 };
+
+/* ══ 🎨 สีของ "ตารางป้าย" ใน `src/utils/*` ตามธีม (24/12 · ธีมกลางขั้น 2) ══════════════════════════
+   ตารางป้าย (สถานะ/ประเภท/role) เขียน hex เฉดธีมมืดไว้ ⇒ ธีมสว่างซึ่งเป็นค่าตั้งต้นอ่านไม่ออก
+   `themed({ … })` ครอบตารางตอนประกาศ — hex ในโค้ดคงเดิม แต่ค่าที่อ่านได้เปลี่ยนตามธีมที่เปิดอยู่:
+     · เฉดหลักของ 5 สี (`CORE_HEX`) = ค่าของ token (`--green` `--amber` `--red` `--blue` `--muted`)
+     · เฉดอื่น (ม่วง/ส้ม/ฟ้าอมเขียว … ที่ใช้แยกหมวด) = โทนเดิม แต่ปรับเข้ม/อ่อนจนอ่านออกบนพื้นของธีม (4.5:1)
+   · คืน **hex** เสมอ (ผู้ใช้ต่อ alpha/วาด canvas ได้เหมือนเดิม) · ไม่มี DOM (เทส) = ค่าเดิมเป๊ะ
+   🔴 ห้ามครอบ: สีที่บันทึกลง DB (seed/ค่าตั้งต้นของทะเบียน) · สีใบพิมพ์/PPTX · สีเส้นกราฟ — พวกนี้ต้องไม่ขึ้นกับธีมคนเปิดจอ
+   ⚠️ ค่าเป็น getter ⇒ `const c = X.a.color` ระดับโมดูลจะค้างธีมตอนโหลด — อ่านตอนวาดเสมอ */
+const CORE_HEX = {
+  '#22c55e': '--green', '#3dd65c': '--green',
+  '#f59e0b': '--amber',
+  '#ef4444': '--red', '#dc2626': '--red', '#e05252': '--red',
+  '#3b82f6': '--blue', '#4d9fff': '--blue',
+  '#94a3b8': '--muted', '#6b7280': '--muted', '#64748b': '--muted', '#8b8b96': '--muted', '#9ca3af': '--muted',
+};
+const HEX6 = /^#[0-9a-f]{6}$/i;
+const toRgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const toHex = (c) => `#${c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+const mix = (a, b, t) => a.map((v, i) => v * (1 - t) + b[i] * t);
+const lumOf = (c) => {
+  const [r, g, b] = c.map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrastOf = (a, b) => { const [x, y] = [lumOf(a), lumOf(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+/** ปรับ `hex` ให้อ่านออกบนพื้น `bgHex` และบนชิปพื้นจางของสีตัวเอง (`${c}22`) — โทนเดิม แค่เข้ม/อ่อนขึ้น */
+export function readableOn(hex, bgHex) {
+  const src = toRgb(hex), bg = toRgb(bgHex);
+  const goal = lumOf(bg) > 0.18 ? [0, 0, 0] : [255, 255, 255];
+  for (let t = 0; t < 1; t += 0.04) {
+    const c = mix(src, goal, t);
+    if (contrastOf(c, mix(bg, c, 0x22 / 255)) >= 4.5) return toHex(c);
+  }
+  return toHex(goal);
+}
+
+let hexCacheKey = null;
+let hexCache = new Map();
+/** สีของป้ายในธีมที่เปิดอยู่ จาก hex ที่เขียนในโค้ด (ค่าที่ไม่ใช่ hex 6 หลัก = คืนตามเดิม) */
+export function themeHex(raw) {
+  if (!HEX6.test(raw || '') || typeof document === 'undefined' || typeof getComputedStyle !== 'function' || !document.documentElement) return raw;
+  const root = document.documentElement;
+  const key = root.getAttribute('data-theme') || '';
+  if (key !== hexCacheKey) { hexCacheKey = key; hexCache = new Map(); }
+  const k = raw.toLowerCase();
+  if (hexCache.has(k)) return hexCache.get(k);
+  const cs = getComputedStyle(root);
+  const token = (name) => String(cs.getPropertyValue(name) || '').trim().toLowerCase();
+  const bg = token('--bg3');
+  if (!HEX6.test(bg)) return raw;                      // CSS ยังไม่โหลด ⇒ ไม่จำ รอบหน้าอ่านใหม่
+  const core = CORE_HEX[k] && token(CORE_HEX[k]);
+  const out = HEX6.test(core || '') ? core : readableOn(k, bg);
+  hexCache.set(k, out);
+  return out;
+}
+
+/** ครอบตารางป้าย — ช่อง `color`/`c`/`top` (หรือค่าตรงของแผนที่สี) ที่เป็น hex กลายเป็น getter ตามธีม · คืนตัวเดิม */
+export function themed(table) {
+  for (const k of Object.keys(table)) {
+    const v = table[k];
+    if (typeof v === 'string' && HEX6.test(v)) {
+      Object.defineProperty(table, k, { enumerable: true, configurable: true, get: () => themeHex(v), set: (n) => { Object.defineProperty(table, k, { value: n, writable: true, enumerable: true, configurable: true }); } });
+    } else if (v && typeof v === 'object') themed(v);
+  }
+  return table;
+}

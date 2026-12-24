@@ -11,14 +11,16 @@
    ⚠️ "ตรวจไม่ครบ" เป็นสัญญาณของตัวเอง — คนละเรื่องกับ "พบของเสีย" ห้ามยุบรวม
    ══════════════════════════════════════════════════════════════════════════ */
 
+import { themed } from './statusTone.js';
+
 /** สถานะที่แปลว่า "ตรวจแล้วเจอปัญหา" */
 export const INSP_NG = new Set(['fail', 'warning', 'ng']);
 
-export const INSP_META = {
+export const INSP_META = themed({
   pass:    { key: 'pass',    icon: '✅', label: 'ปกติ',            color: '#22c55e' },
   ng:      { key: 'ng',      icon: '⚠️', label: 'พบผิดปกติ',       color: '#ef4444' },
   pending: { key: 'pending', icon: '⏳', label: 'ตรวจไม่ครบทุกจุด', color: '#9ca3af' },
-};
+});
 
 /** status ดิบ → meta (ไม่รู้จัก/ว่าง = ถือว่าตรวจไม่ครบ ไม่ใช่ผ่าน) */
 export function inspMeta(raw) {

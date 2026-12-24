@@ -12,7 +12,9 @@
   · route_buy_parts ใช้ like '3%'/'5%') — ทั้งสองฝั่งเป็นเลขตัวเดียวอยู่แล้ว
 */
 
-export const MAT_CLASSES = [
+import { themed } from './statusTone.js';
+
+export const MAT_CLASSES = themed([
   { digit: '1', key: 'fg',       label: 'FG (ส่งลูกค้า)',                short: 'FG',           color: '#22c55e' },
   { digit: '2', key: 'child',    label: 'Child Part (ผลิตเอง)',          short: 'Child (ผลิต)', color: '#3b82f6' },
   { digit: '3', key: 'buy',      label: 'Child Part (ซื้อนอก)',          short: 'Child (ซื้อ)', color: '#f59e0b' },
@@ -20,7 +22,7 @@ export const MAT_CLASSES = [
   // เบอร์ 9 = เลขภายในที่ทีมงานตั้งเอง (พาร์ทพิเศษที่ยังไม่มี routing ใน SAP)
   // ไม่ใช่เลขผิด/เลขรอแก้ — ดู CLAUDE.md ตาราง MAT SAP (user ยืนยัน 2026-08-10)
   { digit: '9', key: 'internal', label: 'เลขภายใน (ยังไม่มี routing SAP)', short: 'ภายใน',      color: '#94a3b8' },
-];
+]);
 
 /** เลขตัวแรกของ mat (string ว่างถ้าไม่มีค่า) */
 export const matDigit = (mat) => String(mat ?? '').trim().charAt(0);

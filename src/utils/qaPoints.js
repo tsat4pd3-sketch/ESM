@@ -1,11 +1,13 @@
 /* กติกาจุดตรวจชิ้นงาน (QA) ที่ใช้ร่วมระหว่างหน้า /qa-setup กับโมดัลตั้งค่าจุดตรวจ (`QaPointsEditor`)
    pure — ไม่แตะ DB/UI · 📄 docs/modules/inspection-point-setup.md */
 
+import { themed } from './statusTone.js';
+
 /* สีหมุด/ป้ายตาม Rank ของจุด (ตามฟอร์ม FM-QA-112) */
-export const QA_RANK = {
+export const QA_RANK = themed({
   M:  { label: 'M',  color: '#f59e0b' },
   SC: { label: 'SC', color: '#ef4444' },
-};
+});
 /* เรียง balloon แบบ natural: A1 < A2 < B < D1 < H2 < H10 < 1 < 2 */
 export const balloonSort = (a, b) =>
   String(a.balloon_no || '').localeCompare(String(b.balloon_no || ''), undefined, { numeric: true, sensitivity: 'base' });

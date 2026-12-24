@@ -19,6 +19,7 @@
    3. **ระบบไม่ตัดสินแทนคน** — คืน verdict + ตัวเลขให้คนอ่าน ไม่ auto-reopen ใบ
    ═══════════════════════════════════════════════════════════════════════════ */
 import { addDaysStr as addDays, localDateStr } from './workDate.js';
+import { themed } from './statusTone.js';
 export { addDays };
 
 /** วันผลิตขั้นต่ำต่อฝั่ง ที่ยอมให้ตัดสิน — น้อยกว่านี้ = ยังวัดไม่ได้
@@ -32,7 +33,7 @@ export const DROP_PARTIAL = 0.2; // 20-50% = ดีขึ้นแต่ยั�
 /** หน้าต่างวัดผลเริ่มต้น (วันปฏิทิน) */
 export const DEFAULT_WINDOW = 30;
 
-export const VERDICTS = {
+export const VERDICTS = themed({
   effective:     { label: 'ได้ผล',                 short: '✅ ได้ผล',        color: '#22c55e', ok: true },
   partial:       { label: 'ดีขึ้น แต่ยังไม่พอ',      short: '🟡 ดีขึ้นบางส่วน', color: '#f59e0b', ok: false },
   not_effective: { label: 'ยังไม่ได้ผล',            short: '🔴 ยังไม่ลด',     color: '#ef4444', ok: false },
@@ -41,7 +42,7 @@ export const VERDICTS = {
   no_baseline:   { label: 'ไม่มีฐานเทียบก่อนแก้',    short: '❔ ไม่มีฐานเทียบ', color: '#6b7280', ok: null },
   no_data:       { label: 'ไม่มีข้อมูลการผลิตในช่วงนี้', short: '❔ ไม่มีข้อมูล',  color: '#6b7280', ok: null },
   no_pivot:      { label: 'ยังไม่ได้ระบุวันที่มาตรการมีผล', short: 'ยังไม่ตั้งค่า', color: '#6b7280', ok: null },
-};
+});
 
 /* ── date helpers (local time — ห้าม toISOString ตามกฎโปรเจค) ───────────── */
 export const ymd = (d) => localDateStr(d instanceof Date ? d : new Date(d));   // ของกลาง workDate.js (04/12 รวมสำเนา)

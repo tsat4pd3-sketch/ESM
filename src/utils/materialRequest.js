@@ -8,6 +8,7 @@
  * ตัวเลขในวงเล็บคือ movement type ของ SAP ที่พิมพ์อยู่บนใบจริง (311/261/201/907/202/908)
  */
 import { linearFlow } from './stepFlow.js';
+import { themeHex, themed } from './statusTone.js';
 
 /** ประเภทของการเบิก (บล็อกบนของใบ) */
 export const WITHDRAW_MOVES = [
@@ -41,14 +42,14 @@ export const KIND_LABEL = { withdraw: 'เบิก', return: 'คืน' };
  * ⚠️ ดึงเข้าใบ scrap ได้ตั้งแต่ approved ขึ้นไป — ใบที่ยังไม่อนุมัติ = ยังไม่ได้ของ
  *    จะเอาไปรายงานว่าทำลายไปแล้วไม่ได้
  */
-export const STATUS_META = {
+export const STATUS_META = themed({
   draft: { label: 'ร่าง', color: '#6b7280' },
   submitted: { label: 'รออนุมัติ', color: '#f59e0b' },
   approved: { label: 'อนุมัติแล้ว', color: '#3b82f6' },
   issued: { label: 'จ่ายของแล้ว', color: '#22c55e' },
   cancelled: { label: 'ยกเลิก', color: '#ef4444' },
-};
-export const statusMeta = (s) => STATUS_META[s] || { label: s || '—', color: '#6b7280' };
+});
+export const statusMeta = (s) => STATUS_META[s] || { label: s || '—', color: themeHex('#6b7280') };
 
 /** ใบที่ถือว่า "ได้ของไปแล้ว" — เกณฑ์เดียวที่ ScrapReport ใช้กรอง ห้ามเขียนซ้ำ */
 export const PULLABLE = ['approved', 'issued'];

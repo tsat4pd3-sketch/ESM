@@ -9,6 +9,8 @@
      · ประกอบชุดเอกสารใหม่จากกระบวนการมาตรฐานที่เลือก
    ⚠️ RPN ต่ำกว่า ≠ ดีกว่าเสมอ — เสนอเฉพาะแถวที่มี action_taken + new S/O/D ครบ (มี "ของจริง" รองรับ) */
 
+import { themed } from './statusTone.js';
+
 /** normalize เหมือน SQL pe_master_norm(): lower · ตัดเครื่องหมาย · ยุบช่องว่าง (a-z 0-9 ไทย) */
 export const normText = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9ก-๙]+/g, ' ').trim();
 /** key ของ master process จากชื่อ+ชนิด — ต้องตรงกับ seed ฝั่ง SQL */
@@ -20,13 +22,13 @@ export const rpnNewOf = (it) => (it?.new_severity && it?.new_occurrence && it?.n
 export const effectiveRpn = (it) => rpnNewOf(it) ?? rpnOf(it);
 export const hasAction = (it) => !!(it?.action_taken && String(it.action_taken).trim()) && rpnNewOf(it) != null;
 
-export const CMP_META = {
+export const CMP_META = themed({
   unlinked: { label: 'ยังไม่ผูก master', color: '#94a3b8', icon: '○' },
   same:     { label: 'ตรงกับ master',    color: '#22c55e', icon: '📚' },
   behind:   { label: 'master ใหม่กว่า',  color: '#f59e0b', icon: '⬆️' },
   better:   { label: 'ดีกว่า master',    color: '#a855f7', icon: '⭐' },
   diverged: { label: 'ต่างจาก master',   color: '#3b82f6', icon: '↔️' },
-};
+});
 
 /** เทียบแถวพาร์ทกับ master item ที่มันผูกอยู่ */
 export function compareToMaster(item, m) {

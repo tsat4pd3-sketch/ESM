@@ -1,4 +1,5 @@
 import { supabaseDR } from '../supabaseClient';
+import { themeHex, themed } from './statusTone.js';
 
 /* ═══ dieStatus — source of truth "สถานะแม่พิมพ์" (DIE MAINTENANCE) ═══════════════════════
    ใช้กับ /die-registry (แท็บ 🗺️ ผังจัดเก็บ + 📊 สถานะ) — 2026-08-19
@@ -13,25 +14,25 @@ import { supabaseDR } from '../supabaseClient';
    key ใน DB ที่โค้ดไม่รู้จัก → dieStatusMeta คืนก้อนสีเทาพร้อม key ดิบ (fail-visible ไม่หายเงียบ)
 ═══════════════════════════════════════════════════════════════════════════════════════════ */
 
-export const DIE_STATUSES = [
+export const DIE_STATUSES = themed([
   { key: 'ready',       icon: '✅', label: 'พร้อมใช้ (จัดเก็บ)',      color: '#22c55e', bg: 'rgba(34,197,94,0.14)',   desc: 'อยู่ในคลัง พร้อมขึ้นเครื่องผลิต' },
   { key: 'in_use',      icon: '🏭', label: 'ติดตั้งบนเครื่องปั๊ม',      color: '#3b82f6', bg: 'rgba(59,130,246,0.14)',  desc: 'ขึ้นเครื่องใช้งานผลิตอยู่ — ช่องจัดเก็บบนผังว่างชั่วคราว' },
   { key: 'maintenance', icon: '🔧', label: 'ซ่อม/เจียร/PM ภายใน',     color: '#f59e0b', bg: 'rgba(245,158,11,0.14)',  desc: 'อยู่ระหว่างซ่อม เจียรคมตัด หรือ PM โดยทีม DIE MTN' },
   { key: 'external',    icon: '🚚', label: 'ส่งซ่อม/ปรับปรุงภายนอก',   color: '#a855f7', bg: 'rgba(168,85,247,0.14)',  desc: 'ส่งออกไปซ่อม/modify ที่ผู้รับจ้างภายนอก' },
   { key: 'trial',       icon: '🧪', label: 'รอ Try-out / ปรับแต่ง',    color: '#eab308', bg: 'rgba(234,179,8,0.14)',   desc: 'ซ่อม/แก้เสร็จแล้ว รอลองปั๊มยืนยันคุณภาพก่อนปล่อยใช้จริง' },
   { key: 'retired',     icon: '⛔', label: 'เลิกใช้ / รอจำหน่าย',      color: '#8b8b96', bg: 'rgba(139,139,150,0.14)', desc: 'พาร์ทเลิกผลิต/แม่พิมพ์หมดสภาพ — เก็บรอตัดจำหน่าย' },
-];
+]);
 
-export const DIE_STATUS_UNSET = {
+export const DIE_STATUS_UNSET = themed({
   key: null, icon: '❔', label: 'ยังไม่ระบุสถานะ', color: '#6b7280', bg: 'rgba(107,114,128,0.16)',
   desc: 'ยังไม่มีใครบันทึกสถานะ — เป็นงานที่ต้องไล่เก็บ ไม่ใช่ค่าปกติ',
-};
+});
 
 export function dieStatusMeta(key) {
   if (!key) return DIE_STATUS_UNSET;
   return DIE_STATUSES.find(s => s.key === key)
     // key ที่โค้ดไม่รู้จัก (เช่นเพิ่มจากที่อื่นในอนาคต) — โชว์ key ดิบสีเทา ห้ามแสดงเป็น "ยังไม่ระบุ"
-    || { key, icon: '❓', label: key, color: '#6b7280', bg: 'rgba(107,114,128,0.16)', desc: 'สถานะที่โค้ดเวอร์ชันนี้ไม่รู้จัก' };
+    || { key, icon: '❓', label: key, color: themeHex('#6b7280'), bg: 'rgba(107,114,128,0.16)', desc: 'สถานะที่โค้ดเวอร์ชันนี้ไม่รู้จัก' };
 }
 
 /* สถานะ MO ที่ถือว่า "ยังค้างอยู่" — allowlist (ตรงข้ามกับ MO_DONE_STATUSES ใน mtnStepPerm.js)
@@ -81,7 +82,7 @@ export function dieMarkerState(die, moMap) {
   const mos = openMosOf(die, moMap);
   if (mos.length) {
     return {
-      color: '#ef4444', blink: mos.some(o => o.status === 'pending'),
+      color: themeHex('#ef4444'), blink: mos.some(o => o.status === 'pending'),
       label: mos.some(o => o.status === 'pending') ? 'ใบซ่อมรอรับงาน' : 'มีใบซ่อมค้าง',
       mos,
     };

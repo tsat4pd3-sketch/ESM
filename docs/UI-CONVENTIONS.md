@@ -1947,6 +1947,12 @@ npx vite --config audit/vite.audit.mjs &        # เปิดค้างที
 > · 🔴 **ของที่รับ `color` แล้วต่อ alpha (`${c}55`) ต้องผ่านตัวแปลง** — ต้นแบบ `tint()` ใน `components/FactoryMiniMap.jsx` (token → `-dim`/`-line` · hex เดิมยังต่อได้) · **SVG `fill` ที่ค่าผิด = ดำทั้งกล่อง** (เจอจริง 05/11 บน Andon)
 > · ยังเป็น hex โดยตั้งใจ (อยู่ใน `utils` ไม่ถูกนับ · รอรอบถัดไป): สเกลสกิล `utils/skillLevels.js` (5 ขั้น = สเกล ไม่ใช่สถานะ) · `ROUTINE_MAP_COLOR` ฟ้าอมเขียวบนผัง (ห้ามชนสีสถานะ — ดูเหตุผลใน `utils/prodRoutine.js`)
 
+> · 🎨 **ตารางป้ายสีใน `src/utils/*` ต้องครอบ `themed({ … })` (24/12 · ธีมกลางขั้น 2)** — เขียน hex ได้ตามเดิม แต่ค่าที่อ่านได้เปลี่ยนตามธีม
+>   (เฉดหลัก 5 สี → ค่า token · เฉดแยกหมวด → โทนเดิมที่อ่านออก 4.5:1) · คืน hex เสมอ ต่อ alpha ได้ · สีเดี่ยวในฟังก์ชัน = `themeHex('#…')`
+>   · 🔴 **ห้ามครอบ** สีที่บันทึกลง DB (seed/ค่าตั้งต้นทะเบียน) · ใบพิมพ์/PPTX · เส้นกราฟ
+>   · 🔴 ค่าเป็น getter ⇒ **ห้ามคัดลอกระดับโมดูล** (`{ ...m }` / `color: m.color`) = สีค้างธีมตอนโหลดไฟล์ — ใช้ `get color() { return m.color; }`
+>     (เจอจริง: `ROLE_OPTIONS` โชว์สีธีมมืดบนพื้นขาว)
+
 ```js
 import { toneOf, toneInk, statusColor } from '../utils/statusTone';
 tone = toneOf({ value, target, better })              // มีเป้า → good/warn/bad

@@ -1,4 +1,5 @@
 import { tr, unitDays } from './i18n.js';
+import { themed } from './statusTone.js';
 /* ═══ 📥 คิวรับเข้าคลังจากการปิดใบผลิต — กฎกลาง (2026-10-02 · คำสั่ง user)
 
    user: *"ระบบรับอัตโนมัติถ้าปิด คนรับจะต้องคอนเฟิมใช่มั้ย เช็คหน้างานจริงก่อนถ้าตรงค่อยกดรับ"*
@@ -17,7 +18,7 @@ import { tr, unitDays } from './i18n.js';
 export const DEFAULT_STALE_MIN = 240;
 
 /** โหมดของกฎรับเข้า — 3 ทาง (ตัดสินจาก is_active + mode ของแถวกฎ) */
-export const INFLOW_MODES = {
+export const INFLOW_MODES = themed({
   auto:    { key: 'auto',    label: '🟢 รับอัตโนมัติ', color: '#22c55e',
              hint: 'ปิดใบผลิตปุ๊บ สต็อกเข้าทันที ไม่มีคนนับ' },
   confirm: { key: 'confirm', label: '🟡 ต้องยืนยันรับ', color: '#f59e0b',
@@ -29,7 +30,7 @@ export const INFLOW_MODES = {
      ใช้ได้กับกฎ **MAT ตรงตัว** เท่านั้น (prefix = ทั้งตระกูล 2xx หายเงียบ) · คลังปลายทางของโหมดนี้ไม่ถูกใช้ */
   lot:     { key: 'lot',     label: 'ปิดล็อตที่สโตร์', color: '#a855f7', matOnly: true,
              hint: 'ปิดใบผลิตไม่ลงสต็อก · ยอดเข้าตอนสโตร์ปิดล็อตที่บอร์ดสโตร์ (ลงที่ไลน์ผลิตของล็อต)' },
-};
+});
 
 /** โหมดปัจจุบันของแถวกฎ */
 export const inflowModeOf = (rule) =>

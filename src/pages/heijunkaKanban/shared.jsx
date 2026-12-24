@@ -281,7 +281,7 @@ export const WIP_STATUS = {
 /* 🗂️ โซนตามสถานะของคิวสโตร์ (2026-10-02 · feedback หน้างาน "แถบสี/ป้ายสถานะไม่สะดุดตา อยากแยกโซน")
    ลำดับ = **งานในมือก่อนงานใหม่** (ของที่สแกนหยิบ/ตัดสต็อกแล้วต้องไปถึงไลน์ก่อน ค่อยเริ่มใบใหม่)
    โซน "เสร็จแล้ว" ใส่เฉพาะตอนกด "รวมที่เสร็จแล้ว" — ป้าย/สีอ่านจาก *_STATUS ตัวเดิม ห้ามประกาศซ้ำ */
-const zoneOf = (meta, statuses, hint) => ({ key: statuses[0], statuses, label: meta.label, color: meta.color, hint });
+const zoneOf = (meta, statuses, hint) => ({ key: statuses[0], statuses, label: meta.label, get color() { return meta.color; }, hint });
 export const WIP_ZONES = (withDone) => [
   zoneOf(WIP_STATUS.preparing, ['preparing'], 'หยิบแล้ว · ตัดสต็อกแล้ว → ถึงไลน์แล้วสแกนจุดส่ง'),
   zoneOf(WIP_STATUS.pending, ['pending'], 'ไลน์/แผนเรียกแล้ว → กดเริ่มเตรียม สแกนพาร์ท'),

@@ -17,6 +17,7 @@
    ห้ามปล่อยให้คนอ่านว่าเป็นยอดที่วัดรายเครื่องจริง (ไลน์ที่มีเครื่องขนานกันจะเกินจริงตามจำนวนเครื่อง)
    ═══════════════════════════════════════════════════════════════════════════ */
 import { addDaysStr as addDays } from './workDate.js';
+import { themed } from './statusTone.js';
 export { addDays };
 
 /* ── คอลัมน์ที่ใช้เป็น "จำนวนชิ้นที่ผ่านเครื่อง" ────────────────────────────────
@@ -91,7 +92,7 @@ export function ppsOf(die, set) {
 
 /* ระดับสัญญาณ — ล้อ Andon ของทั้งระบบ (เขียว/เหลือง/แดง · ดู docs/UI-CONVENTIONS.md)
    over = เลยเกณฑ์แล้ว (แดงกระพริบได้) · due = ใกล้มาก · warn = เริ่มเตรียม · ok = ยังไกล */
-export const USAGE_LEVELS = { ok: '#22c55e', warn: '#f59e0b', due: '#f97316', over: '#ef4444' };
+export const USAGE_LEVELS = themed({ ok: '#22c55e', warn: '#f59e0b', due: '#f97316', over: '#ef4444' });
 export const usageLevel = (pct) => {
   if (!Number.isFinite(pct)) return 'ok';
   if (pct >= 100) return 'over';

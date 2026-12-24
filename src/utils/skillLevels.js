@@ -8,14 +8,16 @@
    ห้ามนิยาม SKILL_LEVELS / getLevel / หมวดสกิล ซ้ำในหน้าใดๆ อีก
    ══════════════════════════════════════════════════════════════════════ */
 
+import { themed } from './statusTone.js';
+
 /* 5 ระดับมาตรฐานตามฟอร์มกระดาษของโรงงาน (band/desc ใช้ในหน้าตั้งค่าสกิล) */
-export const SKILL_LEVELS = [
+export const SKILL_LEVELS = themed([
   { min: 100, label: 'ผู้เชี่ยวชาญ',   color: '#a855f7', bg: 'rgba(168,85,247,0.15)',  band: 4, desc: 'ผ่านอบรมเฉพาะทาง + สอบ' },
   { min: 75,  label: 'แก้ปัญหาได้',    color: '#22c55e', bg: 'rgba(34,197,94,0.15)',   band: 3, desc: 'ทำงานได้ + แก้ไขปัญหา' },
   { min: 50,  label: 'มาตรฐาน',        color: '#84cc16', bg: 'rgba(132,204,18,0.15)',  band: 2, desc: 'ทำงานตามมาตรฐานอิสระ' },
   { min: 25,  label: 'ต้องดูแล',       color: '#f59e0b', bg: 'rgba(245,158,11,0.15)',  band: 1, desc: 'OJT แล้ว ยังต้องดูแล' },
   { min: 0,   label: 'ยังไม่ผ่าน OJT', color: '#ef4444', bg: 'rgba(239,68,68,0.15)',   band: 0, desc: 'ต้องผ่านการ OJT ก่อน' },
-];
+]);
 
 /* ระดับที่ต้องขออนุมัติข้ามขั้น (ดู "Employee Skills & EXP Farming" ใน CLAUDE.md) */
 export const SKILL_GATES = [25, 50, 75, 100];
@@ -38,14 +40,14 @@ export const getBandCeiling = (score) => (score < 25 ? 24 : score < 50 ? 49 : sc
    SKILL_CAT_META      = 4 หมวดที่นับเป็น "ทักษะการทำงาน" (Skill Matrix / radar / ใบประเมินรายบุคคล)
    SKILL_CAT_META_FULL = + allowance_skill (ใบเซอร์ค่าฝีมือ — มี/ไม่มี ใช้ตัดสินสิทธิ์ค่าฝีมือ
                            ไม่ใช่ระดับทักษะ จึงไม่เข้า matrix/radar โดยตั้งใจ) */
-export const SKILL_CAT_META = {
+export const SKILL_CAT_META = themed({
   hard_skill:    { label: 'Hard Skill',    color: '#ef4444', icon: '🔧', desc: 'ทักษะการทำงานรูปแบบต่างๆ' },
   machine_skill: { label: 'Machine Skill', color: '#f97316', icon: '⚙️', desc: 'ใช้ ปรับตั้ง ควบคุมเครื่องจักร' },
   product_skill: { label: 'Product Skill', color: '#3b82f6', icon: '📦', desc: 'คุณภาพกระบวนการผลิต' },
   soft_skill:    { label: 'Soft Skill',    color: '#a855f7', icon: '🧠', desc: 'หลักการคิด ระบบการทำงาน' },
-};
+});
 
-export const ALLOWANCE_CAT_META = { label: 'ใบเซอร์ค่าฝีมือ', color: '#22c55e', icon: '🎫', desc: 'มี/ไม่มี — ใช้ตัดสินสิทธิ์ค่าฝีมือ' };
+export const ALLOWANCE_CAT_META = themed({ label: 'ใบเซอร์ค่าฝีมือ', color: '#22c55e', icon: '🎫', desc: 'มี/ไม่มี — ใช้ตัดสินสิทธิ์ค่าฝีมือ' });
 
 export const SKILL_CAT_META_FULL = { ...SKILL_CAT_META, allowance_skill: ALLOWANCE_CAT_META };
 

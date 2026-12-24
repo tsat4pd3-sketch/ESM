@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { themed } from './statusTone.js';
 // ── ชื่อชุดสิทธิ์ (role) ที่แสดงผลทั้งแอป — source of truth จุดเดียว (2026-07-13) ──
 // หลักตั้งชื่อ: บอก "ขอบเขตสิทธิ์ในระบบ" ห้ามใช้คำตำแหน่งงานบริษัท (ผู้จัดการ/หัวหน้าส่วน/หัวหน้าไลน์ ฯลฯ)
 // เพื่อไม่ชนกับตำแหน่งจริงใน profiles.position — role คือ "ชุดสิทธิ์" ไม่ใช่ตำแหน่ง (ดู CLAUDE.md "Role System")
@@ -14,7 +15,7 @@ import { tr } from './i18n.js';
  *     (ช่อง ④ ใน /add-user) ⇒ แคบลงเหลือแผนก + ใต้ลงไป โดยไม่ต้องเพิ่ม role ใหม่ */
 export const ORG_LEVELS = { 3: 'ฝ่าย / ผู้บริหาร', 4: 'ส่วนงาน', 5: 'แผนก', 6: 'กลุ่ม / ไลน์' };
 
-export const ROLE_META = {
+export const ROLE_META = themed({
   admin:            { icon: '🛡️', label: 'ผู้ดูแลระบบ',     en: 'System Admin',     color: 'var(--accent)', desc: 'ทุกอย่าง + จัดการผู้ใช้และสิทธิ์', axis: 'scope' },
   manager:          { icon: '🏭', label: 'สิทธิ์ทั้งฝ่าย',   en: 'Full Access',      color: '#f59e0b', desc: 'ชุดปุ่มครบทุกโมดูล — แต่ "แก้ของหน่วยไหนได้" มาจากขอบเขตรายคน (ส่วนงาน/Cost Center/มอบหมาย/ใบผ่าน) ไม่ใช่จาก role นี้', axis: 'scope', orgLevel: 3 },
   supervisor:       { icon: '🏢', label: 'สิทธิ์ระดับส่วน',  en: 'Section Scope',    color: '#4d9fff', desc: 'จัดการข้อมูลภายใน Section ที่รับผิดชอบ', axis: 'scope', orgLevel: 4 },
@@ -57,7 +58,7 @@ export const ROLE_META = {
   //   ใช้เป็นคอลัมน์ใน /permissions ตั้งว่าแอดมินหน่วยงานทำ action อะไรได้ · ห้ามเลือกเป็น role ของ user
   //   (bucket:true → AddUser/ตัวเลือก role กรองออก) · ดู migration 20260803_dept_admin.sql
   dept_admin:       { icon: '🛡️', label: 'แอดมินหน่วยงาน',   en: 'Dept Admin (flag)', color: '#eab308', desc: 'ชุดสิทธิ์เพิ่มของ flag "เป็นแอดมินหน่วยงาน" — แก้/ตั้งค่า/อนุมัติ เฉพาะหน่วยงานตัวเอง', bucket: true, axis: 'tier' },
-};
+});
 
 // ── แกนของ role (2026-08-06) ────────────────────────────────────────────────
 // ⚠️ `user_role` คอลัมน์เดียวถือ 3 เรื่องปนกัน ทำให้คนเข้าใจผิดซ้ำๆ ว่า role = ตำแหน่งงาน
@@ -97,9 +98,11 @@ export function groupRolesByAxis(roles) {
 const isLive = ([, m]) => !m.retired;
 
 // รายการสำหรับ dropdown/radio เลือก base role ของ user — ตัด bucket (dept_admin) + role ที่ปลดระวางออก
-export const ROLE_OPTIONS = Object.entries(ROLE_META).filter(isLive).filter(([, m]) => !m.bucket).map(([value, m]) => ({ value, ...m }));
+/* 🎨 สีเป็น getter ตามธีม (`themed`) — คัดลอกด้วย `...m` = ค้างสีของธีมตอนโหลดไฟล์ ต้องคัดลอกทั้ง getter */
+const optionOf = ([value, m]) => Object.defineProperties({ value }, Object.getOwnPropertyDescriptors(m));
+export const ROLE_OPTIONS = Object.entries(ROLE_META).filter(isLive).filter(([, m]) => !m.bucket).map(optionOf);
 // คอลัมน์ในหน้าจัดการสิทธิ์ (/permissions) — รวม bucket · ตัด role ที่ปลดระวางออก
-export const PERMISSION_COLUMN_ROLES = Object.entries(ROLE_META).filter(isLive).map(([value, m]) => ({ value, ...m }));
+export const PERMISSION_COLUMN_ROLES = Object.entries(ROLE_META).filter(isLive).map(optionOf);
 
 // ป้ายสั้นสำหรับชิป/หัวคอลัมน์ เช่น "🏭 สิทธิ์ทั้งฝ่าย" — role แปลกที่ไม่รู้จักคืน key เดิม
 export const roleLabel = (role) => {

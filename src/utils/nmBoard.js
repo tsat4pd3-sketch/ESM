@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { themed } from './statusTone.js';
 /* ══ 🧭 New Model Board (IEC) — กฎ/สูตรกลาง (pure ทั้งไฟล์ มีเทส) ═══════════════════════
    ถอดจากบอร์ด OBEYA จริงของ IEC (MODEL 737D MLM) — ดู docs/IEC-NEW-MODEL-OBEYA-DESIGN.md
 
@@ -12,12 +13,12 @@ import { tr } from './i18n.js';
    ═════════════════════════════════════════════════════════════════════════════════════ */
 
 /** สถานะประเมิน — ค่าเดียวที่ใช้ทั้งระบบ */
-export const EVA = {
+export const EVA = themed({
   G:    { key: 'G',    label: 'ตามแผน',      short: 'G', color: '#22c55e' },
   Y:    { key: 'Y',    label: 'เฝ้าระวัง',    short: 'Y', color: '#eab308' },
   R:    { key: 'R',    label: 'ช้า/ไม่ผ่าน',  short: 'R', color: '#ef4444' },
   none: { key: 'none', label: 'ยังไม่ถึง/ไม่มีข้อมูล', short: '–', color: '#64748b' },
-};
+});
 export const evaMeta = (k) => EVA[k] || EVA.none;
 
 /** ลำดับความแย่ — ใช้หาตัวที่แย่สุดในกลุ่ม (none ไม่นับว่าแย่ ดูกฎข้อ 2) */

@@ -18,6 +18,8 @@
  * และ **มีวันหมดอายุ** ซึ่ง fail-open ไม่มี
  */
 
+import { themed } from './statusTone.js';
+
 /* 🔴 **ห้ามประดิษฐ์คำเรียกตำแหน่งเอง** (2026-10-21 · คำสั่ง user "ไม่เอาคำว่า หัวหน้าหน่วย
    คือทุกคำ ควรจะอ้างอิงจากตำแหน่งในองค์กรได้")
    เดิม `head` ถูกเขียนป้ายว่า "หัวหน้าหน่วย" ซึ่ง**ไม่มีในผังองค์กรจริง** — ของจริงคือ
@@ -46,12 +48,12 @@ export function todayLocal(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export const STATUS = {
+export const STATUS = themed({
   active:     { label: 'มีผลอยู่',           color: '#22c55e' },
   future:     { label: 'ยังไม่เริ่ม',         color: '#94a3b8' },
   expired:    { label: 'หมดอายุแล้ว',        color: '#ef4444' },
   open_ended: { label: 'ไม่กำหนดวันสิ้นสุด',  color: '#f59e0b' },
-};
+});
 
 /**
  * สถานะของรายการหนึ่ง ณ วันที่ `today`

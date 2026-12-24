@@ -16,12 +16,14 @@
  * ⚠️ pure function ล้วน ไม่แตะ DB/UI (เทส `__tests__/orderIntakeLog.test.mjs`)
  */
 
+import { themed } from './statusTone.js';
+
 /** ป้าย/สีต่อทางเข้า — สีสื่อความหมายเดียวกับปุ่มบนหัวหน้า Delivery */
-export const INTAKE_KINDS = {
+export const INTAKE_KINDS = themed({
   esmart: { label: 'e-SMART (ลูกค้ายืนยัน)', short: 'e-SMART', color: '#0ea5e9' },
   manual: { label: 'คีย์มือ (order ด่วน)',    short: 'คีย์มือ',  color: '#22c55e' },
   edi:    { label: 'EDI (แผนจากลูกค้า)',      short: 'EDI',     color: '#a855f7' },
-};
+});
 
 const ts = (v) => {
   const t = v ? new Date(v).getTime() : NaN;

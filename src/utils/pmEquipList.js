@@ -6,14 +6,15 @@
       ไม่กรองตามไลน์ = ต่อท้ายเป็นกลุ่มของตัวเอง (known:false) · เลือกกรองไลน์อยู่ = หลุดจากผลกรอง
       ⇒ จอต้องเขียนว่าหลุดกี่ตัว แล้วมีตัวเลือกสถานะ `no_line` ให้เปิดดู */
 import { sortLineNames, lineNameCompare } from './lineHierarchy.js';
+import { themed } from './statusTone.js';
 
 /** สถานะที่ "ยังต้องทำอะไรต่อ" — null = พร้อมใช้ · ไม่มีจุดตรวจ ชนะ ยังไม่ลงทะเบียน AM
     ⚠️ ไม่มีสถานะ "ยังไม่ปักหมุด" โดยตั้งใจ — `layout_type` (รูป+หมุด / รายการ) ไม่ได้ถูกเก็บลงฐาน
     แยกไม่ได้ว่าไม่ปักเพราะลืม หรือเพราะเป็นแบบรายการ ⇒ ธงนี้จะเตือนผิด (จอแค่โชว์ 📍 ตัวที่ปักแล้ว) */
-export const EQUIP_STATUS_META = {
+export const EQUIP_STATUS_META = themed({
   no_cp:      { icon: '⚪', label: 'ยังไม่มีจุดตรวจ', color: 'var(--muted)' },
   am_pending: { icon: '⚠', label: 'ยังไม่ลงทะเบียน AM', color: '#f59e0b' },
-};
+});
 
 export function equipStatusOf({ cpCount = 0, amPending = false } = {}) {
   if (!cpCount) return 'no_cp'

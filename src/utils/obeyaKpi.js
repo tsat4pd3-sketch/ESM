@@ -11,16 +11,17 @@
       พร้อม `note` ที่อ่านรู้เรื่อง · จอที่ยืนยันสิ่งที่ไม่จริง แย่กว่าจอที่ว่าง (OBEYA-DESIGN §4)
    ════════════════════════════════════════════════════════════════════════════════════ */
 import { wavg, wLoad, wRun, wProd, DEFAULT_OEE_TARGET } from './oee.js';
+import { themed } from './statusTone.js';
 
 /* ── แกน SQDCM — ลำดับนี้คือลำดับบนจอ (ซ้าย→ขวา) ห้ามสลับ ──────────────────────────
    สีถูกเลือกให้ต่างกันชัดบนจอ TV ระยะ 3-4 เมตร (ไม่ใช่สีสถานะ — สถานะใช้ statusColor) */
-export const OBEYA_AXES = [
+export const OBEYA_AXES = themed([
   { key: 'S', icon: '🦺', label: 'ความปลอดภัย', en: 'SAFETY',   color: '#ef4444' },
   { key: 'Q', icon: '🎯', label: 'คุณภาพ',      en: 'QUALITY',  color: '#a78bfa' },
   { key: 'D', icon: '🚚', label: 'ส่งมอบ',      en: 'DELIVERY', color: '#38bdf8' },
   { key: 'C', icon: '💰', label: 'ต้นทุน',      en: 'COST',     color: '#f59e0b' },
   { key: 'M', icon: '🧑‍🏭', label: 'กำลังคน',    en: 'MANPOWER', color: '#22c55e' },
-];
+]);
 
 /* ── สถานะเทียบเป้า ────────────────────────────────────────────────────────────────
    🔴 **นิยามจริงย้ายไป `src/utils/statusTone.js` แล้ว (23/09)** — ไฟล์นี้ re-export ต่อเฉยๆ

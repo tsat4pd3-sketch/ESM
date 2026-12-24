@@ -32,6 +32,7 @@ import {
 } from './mtnMoForm.js';
 import { MANAGER_SIGN_MIN_RANK } from './signRank.js';
 import { tr } from './i18n.js';
+import { themed } from './statusTone.js';
 
 /* 🤝 ขั้นรับมอบ/ติดตามผล (ช่องของหัวหน้าแผนกผู้แจ้ง) — ระดับขั้นต่ำ = **วิศวกร (30)** (2026-11-13 · คำสั่ง user)
    เดิม 40 (หัวหน้าไลน์) แต่ผู้เปิดใบข้ามด่านตำแหน่งได้เสมอ (`isReporterSelf`) ⇒ QC/พนักงานที่เปิดใบรับมอบเองได้
@@ -858,12 +859,12 @@ const rgba14 = (hex) => {
   const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
   return Number.isFinite(n) ? `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},0.14)` : 'transparent';
 };
-export const MO_STATUS_META = Object.fromEntries(
+export const MO_STATUS_META = themed(Object.fromEntries(   // สีตามธีม (utils/statusTone.js)
   Object.entries(MO_STATUS_LABEL).map(([k, label]) => {
     const st = MO_STATUS_STYLE[k] || MO_STATUS_FALLBACK;
     return [k, { label, step: st.step, color: st.color, bg: rgba14(st.color) }];
   })
-);
+));
 /** meta ของใบ (สี/ขั้นจากตาราง + ป้ายจาก moStatusLabel เสมอ) — จอที่โชว์ชิปสถานะ MO ใช้ตัวนี้ */
 export const moStatusMeta = (order) => {
   const m = MO_STATUS_META[String(order?.status || '').trim()] || MO_STATUS_META.pending;

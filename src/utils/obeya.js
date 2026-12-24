@@ -15,16 +15,17 @@
    ④ **แกนวันต่อเนื่อง** — วันที่ไม่มีข้อมูลต้องเว้นช่อง ห้ามข้ามวัน (กฎกราฟเทรนด์ทั้งระบบ)
    ═══════════════════════════════════════════════════════════════════════════ */
 import { localDateStr } from './workDate.js';
+import { themeHex, themed } from './statusTone.js';
 
 /* ── สถานะ Andon ของการ์ด ─────────────────────────────────────────────── */
 export const ST = { good: 'good', warn: 'warn', bad: 'bad', unknown: 'unknown' };
 
-export const ST_META = {
+export const ST_META = themed({
   good:    { color: '#22c55e', label: 'ปกติ',          dot: '🟢', rank: 0 },
   warn:    { color: '#f59e0b', label: 'เฝ้าระวัง',      dot: '🟡', rank: 1 },
   bad:     { color: '#ef4444', label: 'หลุดเป้า',       dot: '🔴', rank: 2 },
   unknown: { color: '#6b7280', label: 'ยังไม่มีข้อมูล', dot: '⚪', rank: -1 },
-};
+});
 export const stMeta = s => ST_META[s] || ST_META.unknown;
 
 /** สถานะที่แย่ที่สุดในชุด — ใช้สรุปไฟรวมของบอร์ด
@@ -74,19 +75,19 @@ export function statusVsBaseline(value, baseline, dir = 'up', band = 0.1) {
    พีระมิดความปลอดภัยสากล — เรียงจากหนักไปเบา
    ⚠️ source of truth ของลิสต์อยู่ที่นี่ (ตาราง safety_events ไม่มี check constraint โดยตั้งใจ
       เผื่อโรงงานอื่นตอน rollout แบ่งชั้นไม่เหมือนกัน) · key ที่ไม่รู้จักต้องโชว์ดิบ ห้ามหายเงียบ */
-export const SAFETY_KINDS = [
+export const SAFETY_KINDS = themed([
   { key: 'lti',        label: 'อุบัติเหตุถึงขั้นหยุดงาน (LTI)', short: 'หยุดงาน',   icon: '🚑', color: '#ef4444', severity: 5, resetsStreak: true },
   { key: 'restricted', label: 'บาดเจ็บ — จำกัดหน้าที่งาน',      short: 'จำกัดงาน',  icon: '🩹', color: '#f97316', severity: 4, resetsStreak: false },
   { key: 'medical',    label: 'บาดเจ็บ — ต้องรักษาพยาบาล',      short: 'รักษา',     icon: '🏥', color: '#f59e0b', severity: 3, resetsStreak: false },
   { key: 'first_aid',  label: 'ปฐมพยาบาลเบื้องต้น',            short: 'ปฐมพยาบาล', icon: '🩺', color: '#eab308', severity: 2, resetsStreak: false },
   { key: 'property',   label: 'ทรัพย์สินเสียหาย',              short: 'ทรัพย์สิน', icon: '🔧', color: '#94a3b8', severity: 1, resetsStreak: false },
   { key: 'near_miss',  label: 'เกือบเกิดเหตุ (Near miss)',      short: 'Near miss', icon: '⚠️', color: '#3b82f6', severity: 0, resetsStreak: false },
-];
+]);
 const KIND_BY = Object.fromEntries(SAFETY_KINDS.map(k => [k.key, k]));
 
 /** meta ของชนิดเหตุการณ์ — ไม่รู้จัก = คืน key ดิบสีเทา (ห้ามซ่อน ห้าม throw) */
 export const safetyKind = key =>
-  KIND_BY[key] || { key, label: key || '(ไม่ระบุชนิด)', short: key || '?', icon: '❔', color: '#94a3b8', severity: 0, resetsStreak: false, unknown: true };
+  KIND_BY[key] || { key, label: key || '(ไม่ระบุชนิด)', short: key || '?', icon: '❔', color: themeHex('#94a3b8'), severity: 0, resetsStreak: false, unknown: true };
 
 /** เหตุการณ์นี้เป็นการบาดเจ็บของคนมั้ย (ใช้แยก "อุบัติเหตุ" ออกจาก near miss / ทรัพย์สิน) */
 export const isInjury = ev => safetyKind(ev?.kind).severity >= 2;

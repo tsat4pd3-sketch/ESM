@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { themeHex } from './statusTone.js';
 /* 🕵️ accountActivity.js — "บัญชีนี้มีคนใช้อยู่จริงไหม" กฎเดียวทั้งระบบ (2026-10-29)
  *
  * คำถาม user: "บัญชีของคน คนไหนไม่มีการเข้าใช้เลยบ้าง · admin ดู last login ได้มั้ย
@@ -57,8 +58,8 @@ export function activityOf(lastSignInAt, { now, dormantDays = DORMANT_DAYS } = {
 /** สีของชิป — เทา = ยังไม่รู้ (ห้ามใช้สีเตือนกับสิ่งที่ยังไม่รู้) */
 export function activityTone(state) {
   switch (state) {
-    case ACT_NEVER:   return '#ef4444';
-    case ACT_DORMANT: return '#f59e0b';
+    case ACT_NEVER:   return themeHex('#ef4444');
+    case ACT_DORMANT: return themeHex('#f59e0b');
     case ACT_ACTIVE:  return 'var(--text2)';
     default:          return 'var(--muted)';
   }

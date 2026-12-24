@@ -40,6 +40,7 @@
   ต่อยอดบน src/utils/matPrefix.js — แยกด้วย **เลขตัวแรกตัวเดียว** ห้ามเทียบ 3 ตัวแรก
 */
 import { matDigit, MAT_CLASSES } from './matPrefix.js';   // .js เพื่อให้ node:test resolve ได้ (bundler ไม่สน)
+import { themed } from './statusTone.js';
 
 /** เลขตัวแรก → ฝั่ง · ไม่มีในตารางนี้ = จัดฝั่งไม่ได้ (null) */
 const DIGIT_SIDE = {
@@ -61,7 +62,7 @@ export const LOGISTIC_GROUPS = {
   outbound: 'Logistic - Warehouse & Delivery (ส่งลูกค้า)',
 };
 
-export const SIDES = [
+export const SIDES = themed([
   {
     key: 'inbound', icon: '🏬', label: 'Store · ป้อนของเข้าไลน์', short: 'สโตร์', color: '#38bdf8',
     owner: 'Store',
@@ -74,14 +75,14 @@ export const SIDES = [
   },
   /* 'control' (แผนงาน & ข้อมูล) ถูกยุบเข้าหมวด Planning & Store แล้ว (30/09) — ฝั่งงานนี้ไม่ได้ถือของ
      จึงไม่เคยเป็นฝั่งของ MAT อยู่แล้ว (SideFilterChips กรองทิ้งมาตลอด) · SIDES เหลือแค่ฝั่งที่ถือของจริง */
-];
+]);
 
 /** ฝั่งของรายการที่จัดฝั่งไม่ได้ — เป็นสถานะของตัวเอง ห้ามนับรวมเข้าฝั่งใดฝั่งหนึ่ง */
-export const UNKNOWN_SIDE = {
+export const UNKNOWN_SIDE = themed({
   key: 'unknown', icon: '❔', label: 'ไม่ระบุฝั่ง', short: 'ไม่ระบุ', color: '#94a3b8',
   owner: '—',
   desc: 'เลขภายใน 9xx หรือเลขพาร์ทลูกค้าที่ยังไม่จับคู่ MAT SAP — ตัดสินฝั่งไม่ได้',
-};
+});
 
 
 /**

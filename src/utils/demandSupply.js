@@ -13,6 +13,7 @@
    4. ทุกวันในช่วงต้องมีแถว (แกนวันต่อเนื่อง) — วันไม่ผลิต/ไม่มีส่ง = 0 ไม่ใช่ข้ามวัน */
 
 import { localDateStr as ymd } from './workDate.js';
+import { themed } from './statusTone.js';
 
 export const addDay = (s, n) => { const [y, m, d] = s.split('-').map(Number); const t = new Date(y, m - 1, d); t.setDate(t.getDate() + n); return ymd(t); };
 const norm = (s) => String(s ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -141,13 +142,13 @@ export function prodRate(prodByDay) {
   return vals.reduce((a, b) => a + b, 0) / vals.length;
 }
 
-export const VERDICT = {
+export const VERDICT = themed({
   short:  { label: 'ของจะขาด — ต้องเร่งผลิต',        color: '#ef4444', icon: '🔴' },
   tight:  { label: 'พอดีตัว — เฝ้าระวัง',            color: '#f59e0b', icon: '🟡' },
   ok:     { label: 'เพียงพอ',                       color: '#22c55e', icon: '🟢' },
   excess: { label: 'ของเกินความต้องการ — ชะลอได้',   color: '#4d9fff', icon: '🔵' },
   unknown:{ label: 'ยังเทียบไม่ได้',                 color: '#6b7280', icon: '❔' },
-};
+});
 
 /**
  * สรุปว่าเร่งหรือชะลอ

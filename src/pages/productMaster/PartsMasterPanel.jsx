@@ -43,7 +43,7 @@ const EMPTY_PART = {
   material_cost: '', standard_cost: '',
 };
 
-const MAT_PREFIXES = MAT_CLASSES.map(c => ({ prefix: c.digit, label: `${c.digit}xxxxxxx — ${c.label}`, color: c.color }));
+const MAT_PREFIXES = MAT_CLASSES.map(c => ({ prefix: c.digit, label: `${c.digit}xxxxxxx — ${c.label}`, get color() { return c.color; } }));
 
 export function PartsMasterPanel({ canCreate, canEdit, fullName, setCsvPreview, reloadKey }) {
   /* 📏 ทะเบียนหน่วยนับ — ทุกจุดที่เขียนหน่วยลงฐานผ่าน normUom (EA/pcs → PC · utils/uom.js) */
