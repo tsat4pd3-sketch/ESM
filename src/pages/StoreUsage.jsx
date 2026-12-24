@@ -204,7 +204,7 @@ export default function StoreUsage() {
 
   return (
     <Page top="flush">
-      <PageHeader layout="std" icon="📦" title="Store Usage" tabs={STORE_USAGE_TABS} tab={tab} onTab={setTab} tools={tools} />
+      <PageHeader layout="std" title="Store Usage" tabs={STORE_USAGE_TABS} tab={tab} onTab={setTab} tools={tools} />
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
       <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : pageCard}>
         {controls}
