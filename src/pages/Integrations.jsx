@@ -114,12 +114,14 @@ export default function Integrations() {
   const hourlyOf = useCallback((sid) => hourly.filter(r => r.source_id === sid), [hourly]);
 
   const header = (
-    <PageHeader icon="🔌" title={tr('การเชื่อมต่อ Node-RED / เครื่องจักร')}
-      sub={tr('ที่เดียวสำหรับทุกระบบที่ส่งข้อมูลเข้า ESM · ต้นทางส่งข้อเท็จจริง สูตรและการตัดสินอยู่ที่ ESM')}
+    <PageHeader title={tr('การเชื่อมต่อ Node-RED / เครื่องจักร')}
       tabs={[{ key: 'sources', label: tr("แหล่งต้นทาง") }, { key: 'kinds', label: tr("ชนิดข้อมูล") }, { key: 'guide', label: tr("คู่มือ (WI)") }]}
       tab={tab} onTab={(k) => { openSrc(null); setTab(k); }}
-      actions={canManage && !srcCode && tab === 'sources'
-        ? <button type="button" className="pg-btn primary" onClick={() => setCreating(true)}>{tr('+ เพิ่มการเชื่อมต่อ')}</button> : null} />
+      tools={[
+        { key: 'refresh', onClick: load },
+        ...(canManage && !srcCode && tab === 'sources'
+          ? [{ key: 'add', label: 'เพิ่มการเชื่อมต่อ', onClick: () => setCreating(true) }] : []),
+      ]} />
   );
 
   return (
@@ -160,7 +162,7 @@ function SourceList({ sources, kinds, hourly, nowMs, onOpen, canManage }) {
   const kindsUsed = new Set(sources.flatMap(s => s.kinds || []));
   return (
     <div style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10, alignContent: 'start' }}>
         <Kpi label={tr('แหล่งต้นทาง')} value={sources.length} unit={tr("ระบบ")}
           sub={`${tr("ออนไลน์")} ${st.filter(x => x === 'online').length} · ${tr("ขาด")} ${st.filter(x => x === 'stale').length} · ${tr("ยังไม่เคยได้รับ")} ${st.filter(x => x === 'never').length} · ${tr("พัก")} ${st.filter(x => x === 'paused').length}`} />
         <Kpi label={tr('ชนิดข้อมูลที่ใช้อยู่')} value={kindsUsed.size} unit={`/ ${kinds.length} ${tr("ชนิด")}`}
@@ -335,7 +337,7 @@ function SourceDetail({ src, kinds, hours, nowMs, canManage, canMap, onBack, onC
           <div style={{ display: 'flex', gap: 2, height: 40, alignItems: 'flex-end', marginTop: 10 }} role="img"
             aria-label={`24 ${tr("ชั่วโมงล่าสุด รับสำเร็จ")} ${okSum} ${tr("ครั้ง ล้ม")} ${failSum} ${tr("ครั้ง")}`}>
             {bars.map(b => (
-              <div key={b.hourMs} title={`${new Date(b.hourMs).toLocaleTimeString(dateLocale(), { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' })} · ${tr("สำเร็จ")} ${b.ok}/${b.expect}${b.fail ? ` · ${tr("ล้ม")} ${b.fail}` : ''}`}
+              <div key={b.hourMs} data-tip={`${new Date(b.hourMs).toLocaleTimeString(dateLocale(), { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' })} · ${tr("สำเร็จ")} ${b.ok}/${b.expect}${b.fail ? ` · ${tr("ล้ม")} ${b.fail}` : ''}`}
                 style={{ flex: 1, height: `${Math.max(6, b.ratio * 100)}%`, borderRadius: 2,
                   background: b.fail ? 'var(--red)' : b.ratio >= 0.95 ? 'var(--green)' : b.ok ? 'var(--amber)' : 'var(--border)' }} />
             ))}
@@ -411,7 +413,7 @@ function KindsTab({ sources, kinds, canManage, onChanged }) {
       {canManage && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button type="button" className="pg-btn primary" onClick={() => setModal({ mode: 'create' })}>{tr('+ เพิ่มชนิดข้อมูล')}</button>
       </div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 10, alignContent: 'start' }}>
         {kinds.map(k => {
           const users = sources.filter(s => (s.kinds || []).includes(k.key));
           return (
@@ -422,13 +424,13 @@ function KindsTab({ sources, kinds, canManage, onChanged }) {
                 {canManage && k.custom && <BusyButton type="button" onClick={() => remove(k)}>{tr('ลบ')}</BusyButton>}
               </div>
               {/* 11/12 คำสั่ง user "ไม่เอา text เยอะ" — หน้าการ์ดเหลือ สถานะ + จำนวนต้นทาง + คำอธิบาย 1 บรรทัด
-                  รายละเอียด (คีย์ · ปลายทาง · ชื่อต้นทางทุกตัว) ย้ายไปอยู่ใน title ชี้แล้วเห็น */}
-              <div title={`${k.builtin ? tr('ชนิดในตัว') : tr('เพิ่มเอง')} · ${k.key}\n${tr('ปลายทาง:')} ${k.dest}`}
+                  รายละเอียด (คีย์ · ปลายทาง · ชื่อต้นทางทุกตัว) ย้ายไปอยู่ใน data-tip ชี้แล้วเห็น */}
+              <div data-tip={`${k.builtin ? tr('ชนิดในตัว') : tr('เพิ่มเอง')} · ${k.key}\n${tr('ปลายทาง:')} ${k.dest}`}
                 style={{ fontSize: 12, fontWeight: 700, color: k.status === 'live' ? 'var(--green)' : 'var(--amber)' }}>
                 {k.status === 'live' ? tr("● ESM รับได้แล้ว") : tr("○ ออกแบบไว้ — ยังไม่มีปลายทางรับ")}
-                <span title={users.map(s => s.name).join('\n') || undefined} style={{ fontWeight: 400, color: 'var(--muted)' }}> · {tr('ต้นทางที่ส่ง:')} {users.length ? `${users.length} ${tr('ระบบ')}` : '—'}</span>
+                <span data-tip={users.map(s => s.name).join('\n') || undefined} style={{ fontWeight: 400, color: 'var(--muted)' }}> · {tr('ต้นทางที่ส่ง:')} {users.length ? `${users.length} ${tr('ระบบ')}` : '—'}</span>
               </div>
-              {k.help && <div title={tr(k.help)} style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(k.help)}</div>}
+              {k.help && <div data-tip={tr(k.help)} style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(k.help)}</div>}
             </div>
           );
         })}
@@ -472,8 +474,8 @@ function SensorLatest({ kinds, sources }) {
     }).sort((a, b) => a.kind.localeCompare(b.kind) || a.point.localeCompare(b.point, 'th', { numeric: true }));
   }, [data]);
   const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }));
-  const th = { textAlign: 'left', padding: '6px 8px', fontSize: 12, color: 'var(--muted)', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
-  const td = { padding: '6px 8px', fontSize: 12.5, borderBottom: '1px solid var(--border)' };
+  const th = { textAlign: 'left', padding: '8px 10px', fontSize: 12, color: 'var(--muted)', background: 'var(--core-head)', boxShadow: 'inset 0 -1px 0 var(--border2)', whiteSpace: 'nowrap' };
+  const td = { padding: '6px 10px', fontSize: 12.5, borderBottom: '1px solid var(--border)' };
   return (
     <div style={{ ...card, minWidth: 0 }}>
       <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('ค่าล่าสุดของชนิดที่เพิ่มเอง')}</div>
@@ -483,7 +485,7 @@ function SensorLatest({ kinds, sources }) {
         : !rows.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ยังไม่มีข้อมูลเข้า — ติ๊กชนิดนี้ที่ต้นทาง แล้วดาวน์โหลด flow ไปเติมค่าในโหนด function')}</div>
         : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+            <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
               <thead><tr><th style={th}>{tr('ชนิด')}</th><th style={th}>{tr('จุดวัด')}</th><th style={th}>{tr('ต้นทาง')}</th><th style={th}>{tr('ค่าล่าสุด')}</th><th style={th}>{tr('เวลา')}</th><th style={th}>{tr('ต่ำสุด / เฉลี่ย / สูงสุด วันนี้')}</th></tr></thead>
               <tbody>
                 {rows.map(r => {
@@ -529,7 +531,7 @@ function KindModal({ mode, kind, onClose, onSaved }) {
     finally { setBusy(false); }
   };
   return (
-    <Modal title={isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')} width={520} busy={busy} onClose={onClose}
+    <Modal title={isEdit ? `${tr('แก้ชนิดข้อมูล')} ${kind.key}` : tr('เพิ่มชนิดข้อมูล (เซนเซอร์)')} width={560} busy={busy} onClose={onClose}
       footer={<>
           <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
           <BusyButton type="button" variant="primary" busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={(!isEdit && !keyOk) || !f.label.trim()} onClick={submit}>
