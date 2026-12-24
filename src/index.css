@@ -1600,3 +1600,33 @@ html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }
 @media (hover: hover) { .sw:not(:disabled):hover { color: var(--text); } .sw:not(:disabled):hover .sw-track:not(.on) { border-color: var(--text2); } }
 @media (pointer: coarse) { button.sw.sw { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .sw-track, .sw-track > i { transition: none; } }
+
+/* 🧭 แถวเดียวเหนือตาราง + ปุ่มเรียงที่หัวคอลัมน์ (ui-standard §5 · 24/12 · `StdFilterBar` / `RegSortTh`)
+   จอคอม = แถวเดียวเสมอ breadcrumb ย่อก่อน · มือถือยอมให้ตกบรรทัด */
+.ui-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-bottom: 12px; }
+.ui-crumbs {
+  display: flex; align-items: center; gap: 5px; flex: 1 999 auto; min-width: 0; overflow: hidden;
+  padding: 3px; margin: -3px; white-space: nowrap; font-size: 12.5px; color: var(--muted);
+}
+.ui-crumbs > :not(.ui-crumb-sep) { min-width: 0; max-width: 208px; overflow: hidden; text-overflow: ellipsis; padding: 2px 4px; }
+.ui-crumbs > button { border: 0; background: none; color: var(--text2); font: inherit; font-weight: 600; border-radius: var(--r-xs); cursor: pointer; }
+.ui-crumbs > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ui-crumbs > [aria-current=page] { flex-shrink: 0; max-width: 480px; color: var(--text); font-weight: 700; }
+.ui-filter-group { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.ui-filter-group > button { min-height: var(--ctl-h); white-space: nowrap; }
+.has-std-crumbs [data-top-crumbs] { display: none; }
+.ui-sort-btn {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 5px; width: 100%;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; white-space: nowrap; cursor: pointer;
+}
+.ui-sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+.ui-az { font-size: 11px; font-weight: 800; padding: 1px 4px; border-radius: var(--r-xs); }
+.ui-sort-btn.sorted .ui-az { color: var(--accent); background: var(--card); }
+@media (hover: hover) { .ui-crumbs > button:hover, .ui-sort-btn:hover { color: var(--accent); } }
+@media (max-width: 768px) {
+  .ui-filter-bar, .ui-filter-group { flex-wrap: wrap; }
+  .ui-filter-group { flex: 1 1 100%; }
+  .ui-crumbs > :not(.ui-crumb-keep) { display: none; }
+  .ui-crumbs { flex: 0 1 auto; padding: 0; margin: 0; }
+  .ui-crumbs > .ui-crumb-keep { flex-shrink: 1; max-width: 100%; }
+}

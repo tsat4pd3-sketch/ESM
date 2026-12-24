@@ -13,9 +13,11 @@ import { todayLocal } from '../utils/dateFormat';
 import cachedMaster from '../utils/masterCache';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
-import FilterBar from '../components/FilterBar';
+import StdFilterBar from '../components/StdFilterBar';
+import Segmented from '../components/Segmented';
+import { NO_SORT, matchesSearch, sortRows } from '../utils/tableSort';
 import RowFold from '../components/RowFold';
-import { RegStat, RegStatRow, RegTable, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
+import { RegStat, RegStatRow, RegTable, RegSortTh, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
 import SearchInput from '../components/SearchInput';
 import SearchSelect from '../components/SearchSelect';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -35,7 +37,6 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import Field, { useFieldCheck } from '../components/Field';
-import Switch from '../components/Switch';
 
 /* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) — เดิมพิมพ์ตัวหนังสือในช่องเลข = เก็บเป็นว่างเงียบๆ */
 const POINT_RULES = { point_no: { required: true }, baseline_shim_mm: { num: true }, max_shim_mm: { num: true, min: 0 },
@@ -102,7 +103,8 @@ export default function FixtureRegistry() {
   const [machines, setMachines] = useState([]);   // ทุกชนิด (ใช้แท็บจัดชนิด)
   const [jigsShadow, setJigsShadow] = useState([]);
   const [imgJigIds, setImgJigIds] = useState(() => new Set());   // jigs.id ที่มีรูปเครื่อง (ปักหมุดได้)
-  const [onlyWithImg, setOnlyWithImg] = useState(false);
+  const [show, setShow] = useState('');        // ปุ่มสถานะ: '' ทั้งหมด · 'pts' ลงจุดแล้ว · 'img' มีรูป
+  const [sort, setSort] = useState(NO_SORT);   // 🔤 เรียงจากหัวคอลัมน์
   const [mapKeys, setMapKeys] = useState(() => new Set());
   const [products, setProducts] = useState([]);
   const [kinds, setKinds] = useState(DEFAULT_POINT_KINDS);
@@ -190,16 +192,21 @@ export default function FixtureRegistry() {
   const ptsCountOf = useCallback((f) => allPoints.filter(p => p.machine_id === f.id).length, [allPoints]);
   const hasPts = useCallback((f) => ptsCountOf(f) > 0, [ptsCountOf]);
   const withPtsCount = useMemo(() => fixtures.filter(hasPts).length, [fixtures, hasPts]);
-  const [onlyWithPts, setOnlyWithPts] = useState(false);   // 📍 กรองเฉพาะตัวที่ลงจุดชิมแล้ว (20/11)
   const shownFixtures = useMemo(() => {
-    const kw = q.trim().toLowerCase();
-    let out = kw ? fixtures.filter(f => `${f.machine_no} ${f.machine_name} ${f.line_name || ''}`.toLowerCase().includes(kw)) : fixtures;
-    if (onlyWithImg) out = out.filter(hasImg);
-    if (onlyWithPts) out = out.filter(hasPts);
-    /* ตัวที่ลงจุดแล้วขึ้นก่อน → แล้วตัวที่มีรูป (ปักหมุดได้ทันที) — ไม่ตัดตัวอื่นทิ้ง */
-    return [...out].sort((a, b) => (hasPts(b) - hasPts(a)) || (hasImg(b) - hasImg(a))
+    /* ช่องค้นหาเดียวเทียบทุกคอลัมน์ในตาราง (ui-standard §5 · 24/12) */
+    let out = fixtures.filter(f => matchesSearch(q, [f.machine_no, f.machine_name, f.line_name,
+      ptsCountOf(f) || tr('ยังไม่ลง'), hasImg(f) ? tr('มีรูป') : null]));
+    if (show === 'img') out = out.filter(hasImg);
+    if (show === 'pts') out = out.filter(hasPts);
+    /* ลำดับเดิมของหน้า: ตัวที่ลงจุดแล้วขึ้นก่อน → แล้วตัวที่มีรูป (ปักหมุดได้ทันที) — ไม่ตัดตัวอื่นทิ้ง */
+    const base = [...out].sort((a, b) => (hasPts(b) - hasPts(a)) || (hasImg(b) - hasImg(a))
       || String(a.machine_no).localeCompare(String(b.machine_no)));
-  }, [fixtures, q, onlyWithImg, onlyWithPts, hasImg, hasPts]);
+    return sortRows(base, sort, {
+      no: f => f.machine_no, name: f => f.machine_name, line: f => f.line_name,
+      pts: f => ptsCountOf(f) || null,           // จอโชว์ "ยังไม่ลง" = ถือว่าว่าง
+      img: f => (hasImg(f) ? 1 : null),
+    });
+  }, [fixtures, q, show, sort, hasImg, hasPts, ptsCountOf]);
   const withImgCount = useMemo(() => fixtures.filter(hasImg).length, [fixtures, hasImg]);
 
   const fx = useMemo(() => fixtures.find(f => f.id === fxId) || null, [fixtures, fxId]);
@@ -438,27 +445,25 @@ export default function FixtureRegistry() {
         <>
           {/* 🗂️ 14/12 (คำสั่ง user "jig list ควรขึ้นตารางแบบ spare part") — เลิก dropdown เลือกทีละตัว
               ยังไม่เลือก = ตารางรายชื่อ JIG (ข้างล่าง) · เลือกแล้ว = แถบบอกตัวที่เปิดอยู่ + ปุ่มกลับไปรายการ */}
-          <FilterBar>
+          <StdFilterBar crumbs={[
+            { label: 'JIG / Fixture' },
+            { label: TABS.find(t => t.k === tab)?.label, onClick: () => setFxId('') },
+            ...(fx ? [{ label: [fx.machine_no, fx.machine_name, fx.line_name && `(${fx.line_name})`].filter(Boolean).join(' '), keep: true }] : []),
+          ]}>
             {fx ? (
-              <>
-                <button type="button" className="pg-btn" onClick={() => setFxId('')}>{tr('‹ รายการ JIG')}</button>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>
-                  <span style={{ fontFamily: 'monospace' }}>{fx.machine_no}</span> · {fx.machine_name || '—'}
-                  {fx.line_name && <span style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 400 }}> ({fx.line_name})</span>}
-                </span>
-              </>
+              <button type="button" className="pg-btn" onClick={() => setFxId('')}>{tr('‹ รายการ JIG')}</button>
             ) : (
               <>
-                <Switch checked={onlyWithImg} onChange={setOnlyWithImg} data-tip={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{<><Icon glyph="📷" size="1em" /> {tr('เฉพาะที่มีรูป (')}</>}{withImgCount})</Switch>
-                {/* 📍 20/11 — กรอง + บอกความครบทั้งระบบ ไม่ต้องไล่เลือกทีละตัวว่าตัวไหนมีข้อมูล */}
-                <Switch checked={onlyWithPts} onChange={setOnlyWithPts} data-tip={tr('ลงจุดชิมในทะเบียนแล้ว')}>{<><Icon glyph="📍" size="1em" /> {tr('เฉพาะที่ลงจุดแล้ว')}</>} ({withPtsCount})</Switch>
-                <SearchInput value={q} onChange={setQ} fields={tr("เลข / ชื่อ / ไลน์")} />
-                <span className="spacer" />
+                <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
                 {scopeOn && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('เห็นเฉพาะส่วนงานของคุณ')}</span>}
-                <span className="filter-count">{shownFixtures.length} {tr('รายการ')}</span>
+                <Segmented value={show} onChange={setShow} label={tr('สถานะข้อมูล')} options={[
+                  { value: '', label: 'ทั้งหมด' },
+                  { value: 'pts', label: `${tr('ลงจุดแล้ว')} (${withPtsCount})` },
+                  { value: 'img', label: `${tr('มีรูป')} (${withImgCount})` },
+                ]} />
               </>
             )}
-          </FilterBar>
+          </StdFilterBar>
 
           {!fx && !loading && fixtures.length > 0 && (
             <>
@@ -469,11 +474,11 @@ export default function FixtureRegistry() {
               </RegStatRow>
               <RegTable minWidth={760}>
                 <thead><tr>
-                  <th style={regTh}>{tr('หมายเลข')}</th>
-                  <th style={regTh}>{tr('ชื่อ')}</th>
-                  <th style={regTh}>{tr('ไลน์')}</th>
-                  <th style={{ ...regTh, textAlign: 'right' }}>{tr('จุดชิม')}</th>
-                  <th style={{ ...regTh, textAlign: 'center' }} data-tip={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{tr('รูปเครื่อง')}</th>
+                  <RegSortTh k="no" sort={sort} onSort={setSort}>{tr('หมายเลข')}</RegSortTh>
+                  <RegSortTh k="name" sort={sort} onSort={setSort}>{tr('ชื่อ')}</RegSortTh>
+                  <RegSortTh k="line" sort={sort} onSort={setSort}>{tr('ไลน์')}</RegSortTh>
+                  <RegSortTh k="pts" sort={sort} onSort={setSort} align="right">{tr('จุดชิม')}</RegSortTh>
+                  <RegSortTh k="img" sort={sort} onSort={setSort} align="center" tip={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{tr('รูปเครื่อง')}</RegSortTh>
                   <th style={{ ...regTh, width: 60 }}></th>
                 </tr></thead>
                 <tbody>
