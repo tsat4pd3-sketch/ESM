@@ -3,6 +3,7 @@ import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
+import SearchSelect from '../components/SearchSelect';
 import { allOf } from '../utils/filterLabels';
 import ParetoAbcChart from '../components/ParetoAbcChart';
 import { splitUnclassified, unclassifiedNote } from '../utils/unclassified';
@@ -470,9 +471,9 @@ export default function MtnAnalysis() {
   return (
     <Page style={{ paddingBottom: 40 }}>
       <PageHeader
-        title={trI18n('วิเคราะห์ปัญหา (ซ่อมบำรุง)')} icon="🔍"
+        title={trI18n('วิเคราะห์ปัญหา (ซ่อมบำรุง)')}
         tabs={MAIN_TABS} tab={tab} onTab={setTab}
-        tools={[{ key: 'refresh', label: trI18n('รีเฟรช'), onClick: load, disabled: loading }]}
+        tools={[{ key: 'refresh', onClick: load, disabled: loading }]}
         actions={
           /* ตัวกรองแหล่งข้อมูล/ช่วงเวลา เป็นของแท็บ QC7 เท่านั้น (อยู่ใน TimeRangeBar ข้างล่าง) — แผง KPI มีตัวกรองของตัวเอง
              โชว์ทั้งคู่พร้อมกัน = คนกดแล้วไม่เห็นอะไรเปลี่ยน แล้วคิดว่าจอค้าง */
@@ -480,7 +481,7 @@ export default function MtnAnalysis() {
             {/* รวมป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เรื่องเดียวกัน (17/12 · แถวหน้าคู่กับพยากรณ์ 21/12 · user สั่ง) — ตัวรวม/ด่านสิทธิ์รายทีม/ประวัติย้อน อยู่ที่ /ai-assist ที่เดียว */}
             {canAi && canAccessPage('/ai-assist', role) && (
               <button type="button" className="pg-btn" onClick={() => navigate('/ai-assist?tab=duplicates')}
-                title={trI18n('ให้ AI ชี้ป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เป็นเรื่องเดียวกัน แล้วรวมให้พาเรโตไม่แตกแท่ง')}>
+                data-tip={trI18n('ให้ AI ชี้ป้ายลักษณะ/กลุ่มปัญหาที่เขียนต่างกันแต่เป็นเรื่องเดียวกัน แล้วรวมให้พาเรโตไม่แตกแท่ง')}>
                 {trI18n('รวมป้ายซ้ำ (AI)')}
               </button>
             )}
@@ -506,12 +507,17 @@ export default function MtnAnalysis() {
           {/* dropdown = **แผนกช่าง** (เดิมเป็นเลือกแหล่งข้อมูล MO/Downtime — user เปลี่ยน 23/09)
               แท็บด้านล่าง = ชนิดอุปกรณ์ · 2 แกนนี้ตัดกันได้ ไม่ซ้อนกัน
               · UI-STANDARD 2026-09-24: ย้ายจากหัวเพจเข้าแถบเวลา ให้เป็นแถบกรองแถบเดียว */}
-          <select value={team} onChange={e => setTeam(e.target.value)} data-tip={trI18n('แผนกช่างที่รับงาน')}>
-            <option value="all">{allOf('แผนกช่าง')}</option>
-            {teamOpts.map(([t, n]) => (
-              <option key={t} value={t}>{deptNameOf(t) || t} ({n})</option>
-            ))}
-          </select>
+          <div style={{ minWidth: 160, maxWidth: 240 }} data-tip={trI18n('แผนกช่างที่รับงาน')}>
+            <SearchSelect
+              value={team}
+              options={[
+                { id: 'all', label: allOf('แผนกช่าง') },
+                ...teamOpts.map(([t, n]) => ({ id: t, label: `${deptNameOf(t) || t} (${n})` })),
+              ]}
+              onChange={({ id, opt }) => { if (opt) setTeam(id); }}
+              placeholder={allOf('แผนกช่าง')}
+            />
+          </div>
         </TimeRangeBar>
       )}
 
@@ -549,7 +555,7 @@ export default function MtnAnalysis() {
           )}
 
           {/* ── สรุปปัญหา ─────────────────────────────────────────────── */}
-          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, alignContent: 'start' }}>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8, alignContent: 'start' }}>
             <KPI label={`${trI18n("เหตุการณ์")} (${days} ${trI18n("วัน")})`} value={sum.n ? fmt(sum.n) : null} unit={unit} sub={`${sum.assets} ${trI18n("อุปกรณ์")}`} />
             <KPI label={trI18n('เวลาสูญเสียรวม')} value={sum.totalMin == null ? null : fmt(sum.totalMin)} unit={trI18n("นาที")}
               sub={sum.noMin ? `⚠️ ${sum.noMin} ${trI18n("รายการยังไม่มีเวลา — ไม่ถูกนับ")}` : trI18n("ครบทุกรายการ")} warn={!!sum.noMin} />
