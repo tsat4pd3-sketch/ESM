@@ -8,7 +8,11 @@ import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { fmtDate } from '../utils/dateFormat';
 import { rpnOf, applyProposal } from '../utils/peMaster';
-import { inp, card, btn, ghost, thSt, tdSt, Field, Pill, Modal, WarnBar } from './NpiUi';
+import { inp, card, btn, ghost, thSt, tdSt, Field, Pill, Modal } from './NpiUi';
+import Segmented from './Segmented';
+import OpenCloseFilter from './OpenCloseFilter';
+import { CheckPlus, CheckState } from './StdCheck';
+import { RegTable, regTd, regTh } from './RegistryTable';
 import SearchInput from './SearchInput';
 import { DeleteButton } from './IconButton';
 
@@ -27,7 +31,9 @@ const rpnColor = (v) => (v == null ? 'var(--muted)' : v >= 100 ? '#ef4444' : v >
 export default function PeMasterLibrary({ masters, masterItems, proposals, usage, sets, canApprove, fullName, onChanged, onOpenSet }) {
   const [sel, setSel] = useState('');
   const [q, setQ] = useState('');
-  const [onlyUnconfirmed, setOnlyUnconfirmed] = useState(false);
+  const [closed, setClosed] = useState(false);     // หน้าจัดการ: เปิด/ปิด อย่างเดียว (UI §6.73)
+  const [view, setView] = useState('manage');      // manage = ทะเบียน · review = รอยืนยัน + ข้อเสนอ
+  const [reviewKey, setReviewKey] = useState('');  // แถวที่กด +
   const [mpModal, setMpModal] = useState(null);
   const [itemModal, setItemModal] = useState(null);
   const [rejectModal, setRejectModal] = useState(null);
@@ -36,15 +42,23 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
   const rejectFc = useFieldCheck(rejectModal, REJECT_RULES);
   const [saving, setSaving] = useState(false);
 
-  const list = useMemo(() => (masters || []).filter(m => (!onlyUnconfirmed || !m.confirmed_at) && (!q.trim() || (m.name + ' ' + (m.family_tags || []).join(' ')).toLowerCase().includes(q.trim().toLowerCase())))
-    .sort((a, b) => (usage[b.id]?.sets || 0) - (usage[a.id]?.sets || 0) || a.name.localeCompare(b.name)), [masters, q, onlyUnconfirmed, usage]);
+  const list = useMemo(() => (masters || []).filter(m => (m.is_active === false) === closed && (!q.trim() || (m.name + ' ' + (m.family_tags || []).join(' ')).toLowerCase().includes(q.trim().toLowerCase())))
+    .sort((a, b) => (usage[b.id]?.sets || 0) - (usage[a.id]?.sets || 0) || a.name.localeCompare(b.name)), [masters, q, closed, usage]);
   const cur = (masters || []).find(m => m.id === sel) || null;
   const items = useMemo(() => (masterItems || []).filter(i => i.master_process_id === sel).sort((a, b) => (a.seq || 0) - (b.seq || 0)), [masterItems, sel]);
   const pending = useMemo(() => (proposals || []).filter(p => p.status === 'proposed'), [proposals]);
-  const curPending = pending.filter(p => p.master_process_id === sel);
-  const unconfirmed = (masters || []).filter(m => !m.confirmed_at).length;
   const itemById = useMemo(() => Object.fromEntries((masterItems || []).map(i => [i.id, i])), [masterItems]);
   const setById = useMemo(() => Object.fromEntries((sets || []).map(s => [s.id, s])), [sets]);
+
+  /* แถวของหน้าตรวจ: กระบวนการที่ยังไม่ยืนยัน + ข้อเสนออัพเดทที่ค้าง */
+  const nameOf = (id) => (masters || []).find(m => m.id === id)?.name || '—';
+  const reviewRows = [
+    ...(masters || []).filter(m => !m.confirmed_at && m.is_active !== false).map(m => ({ key: `m${m.id}`, m, title: m.name, detail: m.description || '', from: KIND_LABEL[m.kind] || m.kind, label: tr('รอยืนยัน'), tone: 'warn' })),
+    ...pending.map(p => ({ key: `p${p.id}`, p, title: nameOf(p.master_process_id),
+      detail: p.kind === 'improve' ? (itemById[p.master_item_id]?.failure_mode || tr('(master item หาย)')) : (p.after?.failure_mode || ''),
+      from: setById[p.source_set_id]?.part_no || '—', label: p.kind === 'improve' ? tr('เสนอปรับปรุง') : tr('เสนอเพิ่มรายการ'), tone: 'warn' })),
+  ].filter(x => !q.trim() || `${x.title} ${x.detail} ${x.from}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const reviewing = reviewKey ? reviewRows.find(x => x.key === reviewKey) : null;
 
   const write = async (label, fn) => {
     setSaving(true); const { error } = await fn(); setSaving(false);
@@ -52,6 +66,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
     toast.success(`${label}${tr("แล้ว")}`); onChanged(); return true;
   };
   const confirmMaster = (m) => write('ยืนยันกระบวนการ', () => supabase.from('pe_master_processes').update({ confirmed_by: fullName || tr('ไม่ระบุชื่อ'), confirmed_at: new Date().toISOString() }).eq('id', m.id));
+  const editMaster = (m) => setMpModal({ ...m, tags: (m.family_tags || []).join(', '), process_type: m.process_type || '', description: m.description || '' });
   const saveMp = async () => {
     const m = mpModal; if (!mpFc.attempt()) return;
     const row = { name: m.name.trim(), kind: m.kind, process_type: m.process_type?.trim() || null, description: m.description?.trim() || null, is_active: m.is_active !== false,
@@ -97,7 +112,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
       err = error || (!data?.length ? { message: 'ไม่มีแถว master ถูกแก้ (ถูกลบ/ไม่มีสิทธิ์)' } : null);
     } else {
       const a = p.after || {};
-      ({ error: err } = await supabase.from('pe_master_items').insert({ master_process_id: p.master_process_id, seq: items.length + 1, requirement: a.requirement || null, failure_mode: a.failure_mode, effects: a.effects || null,
+      ({ error: err } = await supabase.from('pe_master_items').insert({ master_process_id: p.master_process_id, seq: (masterItems || []).filter(i => i.master_process_id === p.master_process_id).length + 1, requirement: a.requirement || null, failure_mode: a.failure_mode, effects: a.effects || null,
         severity: a.severity ?? null, classification: a.classification || null, causes: a.causes || null, prevention: a.prevention || null, occurrence: a.occurrence ?? null, detection_ctrl: a.detection_ctrl || null, detection: a.detection ?? null,
         best_practice: a.best_practice || null, origin_set_id: p.source_set_id || null, origin_item_id: p.source_item_id || null, created_by_name: fullName || null }));
     }
@@ -129,32 +144,41 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
 
   return (
     <div>
-      {unconfirmed > 0 && <WarnBar color="#f59e0b">{tr('ระบบจับกลุ่ม OP ชื่อเดียวกันข้ามพาร์ทให้')} {unconfirmed} {tr('กระบวนการ ยังรอ PE ยืนยันว่าเป็นกระบวนการเดียวกันจริง — กระบวนการที่ยังไม่ยืนยันดึงไปใช้ได้แต่จะติดป้ายเตือน')}</WarnBar>}
-      {pending.length > 0 && <WarnBar color="#a855f7">{<><Icon glyph="📬" size="1em" /> {tr('มีข้อเสนออัพเดท master ค้าง')}</>} {pending.length} {tr('รายการ')}{canApprove ? '' : tr(" (ต้องมี pe:approve จึงตัดสินได้)")}</WarnBar>}
-      <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1fr) minmax(0, 2fr)', gap: 12, alignItems: 'start' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+        <Segmented label={tr('มุมมอง')} value={view} onChange={setView} options={[{ value: 'manage', label: tr('ทะเบียน') }, { value: 'review', label: tr('ตรวจสอบ') }]} />
+        <SearchInput value={q} onChange={setQ} fields={tr("กระบวนการ / tag")} style={{ minWidth: 200 }} />
+        {view === 'manage' && <OpenCloseFilter closed={closed} onChange={setClosed} />}
+        {view === 'manage' && canApprove && <button style={{ ...btn(), marginLeft: 'auto' }} onClick={() => setMpModal({ name: '', kind: 'process', process_type: '', tags: '', description: '', is_active: true })}>{tr('+ กระบวนการ')}</button>}
+      </div>
+      {view === 'review' && (!reviewRows.length ? <div style={{ ...card, color: 'var(--muted)', fontSize: 12.5 }}>{tr('ไม่มีรายการรอตรวจ')}</div> : (
+        <RegTable minWidth={760}>
+          <thead><tr><th style={regTh}>{tr('กระบวนการ')}</th><th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('ที่มา')}</th><th style={regTh}>{tr('สถานะ')}</th><th style={regTh} /></tr></thead>
+          <tbody>
+            {reviewRows.map(x => (
+              <tr key={x.key}>
+                <td className="tbl-grow" style={{ ...regTd, width: '30%', fontWeight: 700 }}>{x.title}</td>
+                <td className="tbl-grow" style={{ ...regTd, width: '36%' }}>{x.detail || '—'}</td>
+                <td style={regTd}>{x.from}</td>
+                <td style={regTd}><CheckState tone={x.tone}>{x.label}</CheckState></td>
+                <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus name={x.title} onClick={() => setReviewKey(x.key)} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </RegTable>
+      ))}
+      {view === 'manage' && <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1fr) minmax(0, 2fr)', gap: 12, alignItems: 'start' }}>
         {/* ── รายการกระบวนการมาตรฐาน ── */}
         <div style={card}>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-            <SearchInput value={q} onChange={setQ} fields={tr("กระบวนการ / tag")} style={{ minWidth: 140 }} />
-            <label style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}><input type="checkbox" checked={onlyUnconfirmed} onChange={e => setOnlyUnconfirmed(e.target.checked)} /> {tr('รอยืนยัน')}</label>
-            {canApprove && <button style={btn()} onClick={() => setMpModal({ name: '', kind: 'process', process_type: '', tags: '', description: '', is_active: true })}>{tr('+ กระบวนการ')}</button>}
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>{list.length} {tr('กระบวนการ · เรียงตามจำนวนพาร์ทที่ใช้')}</div>
-          {!list.length && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{(masters || []).length ? tr('ไม่มีกระบวนการที่ตรงกับตัวกรอง — ลองล้างคำค้น / เอาติ๊ก "รอยืนยัน" ออก') : tr('ทะเบียนยังว่าง — กด "+ กระบวนการ" เพื่อสร้างตัวแรก (seed จากชุดเอกสารที่มีอยู่ทำไปแล้วตอน apply migration)')}</div>}
+          {!list.length && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{(masters || []).length ? tr('ไม่มีรายการ') : tr('ทะเบียนยังว่าง — กด "+ กระบวนการ" เพื่อสร้างตัวแรก')}</div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {list.map(m => {
-              const u = usage[m.id] || { sets: 0, ops: 0 };
-              const n = (masterItems || []).filter(i => i.master_process_id === m.id).length;
-              const pend = pending.filter(p => p.master_process_id === m.id).length;
               return (
-                <div key={m.id} onClick={() => setSel(m.id)} style={{ padding: '7px 9px', borderRadius: 'var(--r-md)', cursor: 'pointer', border: `1px solid ${sel === m.id ? '#4d9fff' : 'var(--border)'}`, background: sel === m.id ? 'rgba(77,159,255,0.08)' : 'var(--bg2)', opacity: m.is_active ? 1 : 0.55 }}>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 800, fontSize: 12.5 }}>{m.name}</span>
+                <div key={m.id} onClick={() => setSel(m.id)} style={{ padding: '7px 9px', borderRadius: 'var(--r-md)', cursor: 'pointer', border: `1px solid ${sel === m.id ? '#4d9fff' : 'var(--border)'}`, background: sel === m.id ? 'rgba(77,159,255,0.08)' : 'var(--bg2)', }}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span data-tip={m.name} style={{ fontWeight: 800, fontSize: 12.5, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
                     <Pill label={KIND_LABEL[m.kind] || m.kind} color="#64748b" small />
-                    {!m.confirmed_at && <Pill label={tr('รอยืนยัน')} color="#f59e0b" small />}
-                    {pend > 0 && <Pill label={`${pend}`} color="#a855f7" small />}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>v{m.version} · {n} {tr('failure mode · ใช้ใน')} {u.sets} {tr('พาร์ท /')} {u.ops} OP{m.family_tags?.length ? ` · ${m.family_tags.join(', ')}` : ''}</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>v{m.version}{m.family_tags?.length ? ` · ${m.family_tags.join(', ')}` : ''}</div>
                 </div>
               );
             })}
@@ -163,7 +187,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
 
         {/* ── รายละเอียดกระบวนการที่เลือก ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-          {!cur ? <div style={{ ...card, color: 'var(--muted)', fontSize: 12.5 }}>{tr('เลือกกระบวนการทางซ้ายเพื่อดู failure mode มาตรฐาน · ข้อเสนอ · พาร์ทที่ใช้')}</div> : (
+          {!cur ? <div style={{ ...card, color: 'var(--muted)', fontSize: 12.5 }}>{tr('เลือกกระบวนการทางซ้ายเพื่อดู failure mode มาตรฐาน และพาร์ทที่ใช้')}</div> : (
             <>
               <div style={card}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -171,13 +195,11 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
                     <div style={{ fontSize: 15, fontWeight: 900 }}>{cur.name} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>v{cur.version} · {cur.key}</span></div>
                     <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>
                       {KIND_LABEL[cur.kind]}{cur.process_type ? ` · ${cur.process_type}` : ''}{cur.family_tags?.length ? ` · ${tr("ตระกูล")}: ${cur.family_tags.join(', ')}` : ''}
-                      {cur.confirmed_at ? ` · ${tr("ยืนยันโดย")} ${cur.confirmed_by} ${fmtDate(cur.confirmed_at)}` : tr(" · ⚠️ ยังไม่ยืนยัน")}
                     </div>
                     {cur.description && <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>{cur.description}</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {canApprove && !cur.confirmed_at && <BusyButton bare style={btn('#22c55e')} disabled={saving} onClick={() => confirmMaster(cur)}>{tr('✅ ยืนยันกระบวนการนี้')}</BusyButton>}
-                    {canApprove && <button style={ghost} onClick={() => setMpModal({ ...cur, tags: (cur.family_tags || []).join(', '), process_type: cur.process_type || '', description: cur.description || '' })}><Icon glyph="✏️" size="1em" /></button>}
+                    {canApprove && <button style={ghost} onClick={() => editMaster(cur)}><Icon glyph="✏️" size="1em" /></button>}
                   </div>
                 </div>
                 {/* พาร์ทที่ใช้ */}
@@ -188,40 +210,9 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
                 </div>
               </div>
 
-              {curPending.length > 0 && (
-                <div style={{ ...card, borderColor: '#a855f766' }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 6 }}>{tr('ข้อเสนออัพเดท master (')}{curPending.length})</div>
-                  {curPending.map(p => (
-                    <div key={p.id} style={{ borderTop: '1px solid var(--border)', padding: '8px 0', display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                      <div style={{ flex: 1, minWidth: 240 }}>
-                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <Pill label={p.kind === 'improve' ? tr('ปรับปรุง') : tr('รายการใหม่')} color={p.kind === 'improve' ? '#a855f7' : '#3b82f6'} small />
-                          <b style={{ fontSize: 12.5 }}>{p.kind === 'improve' ? (itemById[p.master_item_id]?.failure_mode || tr('(master item หาย)')) : p.after?.failure_mode}</b>
-                          <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('จาก')} {setById[p.source_set_id]?.part_no || '—'} · {fmtDate(p.created_at)} · {p.created_by_name || tr("ระบบ")}</span>
-                        </div>
-                        <div style={{ fontSize: 12, marginTop: 3 }}>
-                          RPN <b style={{ color: rpnColor(p.rpn_before) }}>{p.rpn_before ?? '—'}</b> → <b style={{ color: rpnColor(p.rpn_after) }}>{p.rpn_after ?? '—'}</b>
-                          {p.kind === 'improve' && <span style={{ color: 'var(--muted)' }}> · {ctlDiff(p)}</span>}
-                        </div>
-                        {p.after?.best_practice && <div style={{ fontSize: 11.5, color: 'var(--green)', marginTop: 2 }}>✔ {p.after.best_practice}</div>}
-                        {p.after?.prevention && p.before?.prevention !== p.after?.prevention && <div style={{ fontSize: 11, color: 'var(--text2)' }}>Prevention: {p.after.prevention}</div>}
-                        {p.after?.detection_ctrl && p.before?.detection_ctrl !== p.after?.detection_ctrl && <div style={{ fontSize: 11, color: 'var(--text2)' }}>Detection: {p.after.detection_ctrl}</div>}
-                        {p.note && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{p.note}</div>}
-                      </div>
-                      {canApprove && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                          <BusyButton bare style={btn('#22c55e')} disabled={saving} onClick={() => accept(p)}>{tr('✅ รับเข้า master')}</BusyButton>
-                          <button style={ghost} onClick={() => setRejectModal({ id: p.id, reason: '' })}>{tr('ไม่รับ')}</button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
               <div style={card}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800 }}>{tr('Failure mode มาตรฐาน (')}{items.length})</div>
+                  <div style={{ fontSize: 13, fontWeight: 800 }}>{tr('Failure mode มาตรฐาน')}</div>
                   {canApprove && <button style={ghost} onClick={() => setItemModal({ seq: items.length + 1, failure_mode: '', requirement: '', effects: '', severity: '', classification: '', causes: '', prevention: '', occurrence: '', detection_ctrl: '', detection: '', best_practice: '', is_active: true })}>{tr('+ รายการ')}</button>}
                 </div>
                 {!items.length && <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ยังไม่มี — เพิ่มเอง หรือรอข้อเสนอจากพาร์ท')}</div>}
@@ -246,7 +237,38 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
             </>
           )}
         </div>
-      </div>
+      </div>}
+
+      {reviewing && (
+        <Modal title={reviewing.title} sub={reviewing.label} width={560} busy={saving} onClose={() => setReviewKey('')}
+          footer={!canApprove ? undefined : reviewing.m ? <>
+            <button style={ghost} onClick={() => { setReviewKey(''); editMaster(reviewing.m); }}>{tr('แก้ไข')}</button>
+            <BusyButton bare style={btn('#22c55e')} disabled={saving} onClick={async () => { if (await confirmMaster(reviewing.m)) setReviewKey(''); }}>{tr('ยืนยันกระบวนการนี้')}</BusyButton>
+          </> : <>
+            <button style={ghost} onClick={() => { setReviewKey(''); setRejectModal({ id: reviewing.p.id, reason: '' }); }}>{tr('ไม่รับ')}</button>
+            <BusyButton bare style={btn('#22c55e')} disabled={saving} onClick={async () => { await accept(reviewing.p); setReviewKey(''); }}>{tr('รับเข้า master')}</BusyButton>
+          </>}>
+          {reviewing.m ? (
+            <div style={{ display: 'grid', gap: 8, fontSize: 13 }}>
+              <div>{KIND_LABEL[reviewing.m.kind] || reviewing.m.kind}{reviewing.m.process_type ? ` · ${reviewing.m.process_type}` : ''}{reviewing.m.family_tags?.length ? ` · ${reviewing.m.family_tags.join(', ')}` : ''}</div>
+              {reviewing.m.description && <div style={{ color: 'var(--text2)' }}>{reviewing.m.description}</div>}
+              <div style={{ color: 'var(--muted)' }}>{tr('ระบบจับกลุ่ม OP ชื่อเดียวกันข้ามพาร์ทให้ ตรวจว่าเป็นกระบวนการเดียวกันจริงก่อนยืนยัน')}</div>
+              <div>{tr('ใช้ใน:')} {(usage[reviewing.m.id]?.setIds || []).map(sid => setById[sid]?.part_no || sid.slice(0, 8)).join(', ') || tr('ยังไม่มีพาร์ทผูก')}</div>
+              {(masterItems || []).filter(i => i.master_process_id === reviewing.m.id).map(i => <div key={i.id}>{i.seq}. {i.failure_mode}</div>)}
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 8, fontSize: 13 }}>
+              <b>{reviewing.detail}</b>
+              <div style={{ color: 'var(--muted)' }}>{tr('จาก')} {reviewing.from} · {fmtDate(reviewing.p.created_at)} · {reviewing.p.created_by_name || tr("ระบบ")}</div>
+              <div>RPN <b style={{ color: rpnColor(reviewing.p.rpn_before) }}>{reviewing.p.rpn_before ?? '—'}</b> → <b style={{ color: rpnColor(reviewing.p.rpn_after) }}>{reviewing.p.rpn_after ?? '—'}</b>{reviewing.p.kind === 'improve' && <span style={{ color: 'var(--muted)' }}> · {ctlDiff(reviewing.p)}</span>}</div>
+              {reviewing.p.after?.best_practice && <div style={{ color: 'var(--green)' }}>✔ {reviewing.p.after.best_practice}</div>}
+              {reviewing.p.after?.prevention && reviewing.p.before?.prevention !== reviewing.p.after?.prevention && <div>Prevention: {reviewing.p.after.prevention}</div>}
+              {reviewing.p.after?.detection_ctrl && reviewing.p.before?.detection_ctrl !== reviewing.p.after?.detection_ctrl && <div>Detection: {reviewing.p.after.detection_ctrl}</div>}
+              {reviewing.p.note && <div style={{ color: 'var(--muted)' }}>{reviewing.p.note}</div>}
+            </div>
+          )}
+        </Modal>
+      )}
 
       {mpModal && (
         <Modal title={mpModal.id ? tr('แก้กระบวนการมาตรฐาน') : tr('เพิ่มกระบวนการมาตรฐาน')} onClose={() => setMpModal(null)} width={560}
@@ -262,7 +284,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
         </Modal>
       )}
       {itemModal && (
-        <Modal title={itemModal.id ? `${tr("แก้")} master: ${itemModal.failure_mode}` : tr("เพิ่ม failure mode มาตรฐาน")} onClose={() => setItemModal(null)} width={760}
+        <Modal title={itemModal.id ? `${tr("แก้")} master: ${itemModal.failure_mode}` : tr("เพิ่ม failure mode มาตรฐาน")} onClose={() => setItemModal(null)} width={560}
           footer={<><button style={ghost} onClick={() => setItemModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveItem}>{tr('บันทึก')}{itemModal.id ? ` (→ v${(itemModal.version || 1) + 1})` : ''}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, alignItems: 'start' }}>
             <Field label={tr('ลำดับ')}><input type="number" style={inp} value={itemModal.seq} onChange={e => setItemModal({ ...itemModal, seq: e.target.value })} /></Field>
@@ -282,7 +304,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
         </Modal>
       )}
       {rejectModal && (
-        <Modal title={tr('ไม่รับข้อเสนอ')} onClose={() => setRejectModal(null)} width={480}
+        <Modal title={tr('ไม่รับข้อเสนอ')} onClose={() => setRejectModal(null)} width={560}
           footer={<><button style={ghost} onClick={() => setRejectModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn('#ef4444', '#fff')} busy={saving} onClick={reject}>{tr('ปฏิเสธ')}</BusyButton></>}>
           <Field label={tr('เหตุผล')} hint={tr('auditor ถามว่าทำไมไม่รับ')} fc={rejectFc} name="reason"><textarea style={{ ...inp, minHeight: 60 }} value={rejectModal.reason} onChange={e => setRejectModal({ ...rejectModal, reason: e.target.value })} /></Field>
         </Modal>
