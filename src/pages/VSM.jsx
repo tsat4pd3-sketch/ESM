@@ -860,8 +860,8 @@ export default function VSM({ embedTab = null } = {}) {
                   style={{
                     fontSize: 12, fontWeight: 700, padding: '5px 12px', borderRadius: 'var(--r-pill)',
                     background: 'var(--bg3-surf)', border: '1px solid var(--border)',
-                    // dt-alarm-blink ทาพื้นแดง — ตัวอักษรต้องขาว ไม่งั้นแดงบนแดงอ่านไม่ออก
-                    color: k === 'down' && nn > 0 ? 'var(--accent-ink)' : nn > 0 ? LIVE_STATUS[k].color : 'var(--muted)',
+                    // dt-alarm-blink ทาพื้นแดง — ตัวอักษรต้องขาว ไม่งั้นแดงบนแดงอ่านไม่ออก · --scrim-ink = ขาวทุกธีม (--accent-ink ธีมมืดเป็นเขียวเข้ม)
+                    color: k === 'down' && nn > 0 ? 'var(--scrim-ink)' : nn > 0 ? LIVE_STATUS[k].color : 'var(--muted)',
                   }}>
                   {tr(LIVE_STATUS[k].label)} · {nn} {tr("ไลน์")}
                 </span>
@@ -929,7 +929,7 @@ export default function VSM({ embedTab = null } = {}) {
                         <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {b.line || '—'}</span>
                       </div>
                       <span className={lv?.status === 'down' ? 'dt-alarm-blink' : undefined}
-                        style={{ fontSize: 11.5, fontWeight: 700, color: lv?.status === 'down' ? 'var(--accent-ink)' : meta.color, whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)' }}>{tr(meta.label)}</span>
+                        style={{ fontSize: 11.5, fontWeight: 700, color: lv?.status === 'down' ? 'var(--scrim-ink)' : meta.color, whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 'var(--r-pill)', background: 'var(--bg2)' }}>{tr(meta.label)}</span>
                     </div>
                     <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text)' }}>
                       <span>OEE {lv?.status === 'closed' ? tr("วันนี้") : tr("กะนี้ (สด)")}:{' '}
