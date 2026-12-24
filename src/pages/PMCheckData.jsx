@@ -28,7 +28,7 @@ import { canWriteLine } from '../utils/writeScope';
 import { pmTeamsForUser, canWriteTeam, teamForEquipmentKind, teamKeyOf, deptNameOf, teamBlockText, MTN_TEAMS } from '../utils/mtnTeams';
 import { checkWriteRows } from '../utils/dbWrite';
 import EquipSpcModal from '../components/EquipSpcModal';   // 📈 SPC อุปกรณ์ (26/11)
-import { tr } from '../utils/i18n';
+import { tr, dateLocale } from '../utils/i18n';
 import { amShiftInfo, loadAmTechState, AM_MO_COLS, loadAmCpLastDone } from '../lib/dailyAmBoard';
 import { lookbackStart, splitDueCps } from '../utils/amCheckFreq';
 import { splitByChecker, isTechInsp, techPendingAt } from '../utils/amChecker';
@@ -55,6 +55,10 @@ import { JigSpinCheck } from './pmCheckData/JigSpinCheck';
 import { AttrRow, MeasureRow, VariableRow } from './pmCheckData/CheckRows';
 import { ShimRecordSection } from './pmCheckData/ShimRecordSection';
 import { HistoryModal } from './pmCheckData/HistoryModal';
+import Modal from '../components/Modal';
+import { CheckListTable } from './pmCheckData/CheckListTable';
+import { loadPmDueByJig } from '../lib/pmDueByJig';
+import { STATUS_META } from '../lib/pmSchedule';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
 import { edgeFnUrl } from '../utils/edgeFnUrl';
@@ -73,6 +77,16 @@ const DEPT_COLORS = {
    'pm' (ค่าเริ่ม · /pm?tab=check) = เฉพาะทีมช่าง — เปิดด้วยทีม AM จะถูกพาไป /daily-checker?tab=amcheck
    'am' (/daily-checker?tab=amcheck) = เฉพาะทีม AM — ?dept= ที่ไม่ใช่ทีม AM ถูกแทนด้วยทีม AM ตัวแรก
    แยกด้วย `isAmTeam()` (mtn_teams.kind) เท่านั้น ห้าม hardcode 'production' */
+/* 🪟 ใบตรวจ: จอกว้าง = popup 560 (หน้าหลักเหลือแต่ตารางสถานะ · UI §6.73) · จอแคบ = เต็มหน้าเหมือนเดิม
+   ⚠️ ต้องอยู่นอก component หลัก — นิยามข้างในแล้วฟอร์มจะถูกสร้างใหม่ทุกครั้งที่พิมพ์ */
+function CheckShell({ popup, children, ...modal }) {
+  return popup ? <Modal {...modal}>{children}</Modal> : children
+}
+/** 'YYYY-MM-DD' → วันที่อ่านง่าย (สตริงล้วน ไม่ผ่าน timezone) */
+const dayOf = (ymd) => { const [y, m, d] = String(ymd).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) }
+/** สถานะรอบ PM → โทนป้าย (คำจาก STATUS_META ตัวกลาง) */
+const DUE_TONE = { overdue: 'bad', due_soon: 'warn', deferred: 'info', never: 'warn', ok: 'ok' }
+
 export default function PMCheckData({ mode = 'pm' }) {
   /* 🔧 'amtech' (01/12 · คำสั่ง user "ใบตรวจ base on job") = ใบงานช่าง AM — รายการเครื่องที่มีข้อช่างตรวจ ·
      ช่างติ๊กเลือกได้หลายเครื่อง → ใบเดียว (AmStationSheet part='tech') · กติกา src/utils/amChecker.js */
@@ -296,6 +310,8 @@ export default function PMCheckData({ mode = 'pm' }) {
   const [techInfo, setTechInfo] = useState(null)               // 🔧 ใบงานช่าง: { cpsByJig: Map, pendingByJig, error, unknown } · null = กำลังโหลด
   const [techSel, setTechSel] = useState(() => new Set())      // 🔧 เครื่องที่ช่างติ๊กเลือกจะไปตรวจ
   const [techReload, setTechReload] = useState(0)
+  const [pmDue, setPmDue] = useState({ dept: '', byJig: {} })   // 📅 สถานะรอบ PM ต่อเครื่อง (ทีมช่าง) — dept ไม่ตรง = กำลังโหลด
+  const [stSheetDirty, setStSheetDirty] = useState(false)      // ใบสถานี/งานช่างกรอกค้างอยู่ ⇒ ถามก่อนปิด popup
   const [techGo, setTechGo] = useState(false)                  // จอแคบ: กด "ตรวจเครื่องที่เลือก" แล้วไปหน้าใบ
   useEffect(() => {
     // 🔗 ทีม AM = `isAmTeam` (ห้าม hardcode 'production') · กะ/เวลาเริ่มกะ = `amShiftInfo` ชุดเดียวกับจอ AM/ผังรวมโรงงาน (08/10)
@@ -337,6 +353,17 @@ export default function PMCheckData({ mode = 'pm' }) {
     })()
     return () => { cancelled = true }
   }, [department, techMode, techReload])
+
+  useEffect(() => {
+    if (isAmTeam(department)) return
+    let alive = true
+    loadPmDueByJig(department).then(({ byJig, error }) => {
+      if (!alive) return
+      if (error) setListErr(e => e || `${tr('สถานะรอบ PM')}: ${error}`)
+      setPmDue({ dept: department, byJig, error })
+    })
+    return () => { alive = false }
+  }, [department, techReload])
 
   useEffect(() => {
     if (!equipParam || jigs.length === 0) { setSelectedJig(null); return }
@@ -865,6 +892,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       handleDailyPmSave({ jig: selectedJig, department, overall, ngTopics }).catch(() => {})
       // อัปเดตป้าย "ตรวจแล้ว/รอตรวจ" ในรายการซ้ายทันที ไม่ต้องรอโหลดใหม่
       if (isAmTeam(department)) setCheckedThisShift(prev => ({ ...prev, [selectedJig.id]: overall }))
+      else setTechReload(n => n + 1)   // รอบ PM เลื่อนแล้ว ⇒ สถานะในตารางโหลดใหม่
 
       if (onSite?.approve) {
         toast.success(`${tr("บันทึกแล้ว — ผู้ตรวจ")} ${badgeEmp?.name || inspectorCode.trim()} · ${fullName || tr('คุณ')} ${tr("ทวนสอบ/รับทราบแล้ว")}`)
@@ -927,9 +955,11 @@ export default function PMCheckData({ mode = 'pm' }) {
   const jigGroups = amTab ? [] : groupEquipRowsByLine(deptJigs.map(j => ({ jig: j })), scopeLines)
 
   // จอแคบ: โชว์ทีละคอลัมน์ (ยังไม่เลือก=ลิสต์ · เลือกแล้ว=ฟอร์ม) · desktop โชว์ทั้งคู่เหมือนเดิม
-  const showSidebar = techMode ? (!isNarrow || !techGo) : (!isNarrow || !selectedJig)
-  const showMain = !techMode && (!isNarrow || !!selectedJig)
-  const showTechMain = techMode && (!isNarrow || techGo)
+  // 24/12 (UI §6.73): จอกว้าง = ตารางสถานะเต็มจอ · ใบตรวจเปิดเป็น popup เมื่อกด +
+  const popup = !isNarrow
+  const showSidebar = popup || (techMode ? !techGo : !selectedJig)
+  const showMain = !techMode && !!selectedJig
+  const showTechMain = techMode && techGo
   // 🔧 ใบงานช่าง: เครื่องที่ติ๊ก เรียงตามรายการ (เฉพาะที่ยังอยู่ในรายการ — ตัวกรอง/ขอบเขตเปลี่ยนแล้วไม่ลากของที่มองไม่เห็นไปบันทึก)
   const techJigs = techMode ? jigs.filter(j => techSel.has(j.id) && techInfo?.cpsByJig?.has(j.id) && dailyLineByJig?.[j.id]
     && (!amScopeSet || dailyLineByJig[j.id].some(ln => amScopeSet.has(ln)))) : []
@@ -958,10 +988,11 @@ export default function PMCheckData({ mode = 'pm' }) {
     <div style={S.page}>
       {/* Sidebar (จอแคบ = เต็มความกว้าง) */}
       {showSidebar && (
-      <div style={{ ...S.sidebar, ...(isNarrow ? { width: '100%', borderRight: 'none', position: 'static', height: 'auto' } : null) }}>
+      <div style={{ ...S.sidebar, width: '100%', borderRight: 'none', position: 'static', height: 'auto' }}>
         {modeTeams.length > 1 && <div style={{ ...S.deptBar, paddingTop: 12 }}>
           {modeTeams.map(d => <button key={d.key} onClick={() => setDept(d.key)} style={S.deptBtn(department === d.key, d.color || DEPT_COLORS[d.key] || 'var(--accent)')}>{d.icon ? `` : ''}{tr(d.label)}</button>)}
         </div>}
+        <div style={popup ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center' } : undefined}>
         {/* AM (ผลิตตรวจเอง) กับ PM (ช่าง) เป็นคนละงาน — บอกให้ชัดว่าแท็บที่เลือกอยู่คืออะไร */}
         <div style={{ padding: modeTeams.length > 1 ? '0 16px 10px' : '12px 16px 10px', fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
           {/* ชื่อแท็บที่เลือกอยู่ต้องเห็นเสมอ · คำอธิบายว่าต่างจาก AM ยังไง → ⓘ (อ่านรอบเดียวพอ) · 19/11 */}
@@ -990,6 +1021,7 @@ export default function PMCheckData({ mode = 'pm' }) {
             {jigDropped > 0 && <span style={{ color: 'var(--amber)' }}> {tr('· อีก')} {jigDropped} {tr('เครื่องไลน์ไม่ตรงทะเบียน (กรองตามไลน์ไม่ได้)')}</span>}
           </div>
         )}
+        </div>
         {listErr && (
           <div role="alert" style={{ margin: '0 16px 8px', padding: '8px 10px', borderRadius: 'var(--r-md)', fontSize: 12, lineHeight: 1.5,
             background: 'rgba(224,92,74,0.12)', border: '1px solid rgba(224,92,74,0.4)', color: 'var(--text)' }}>
@@ -1001,11 +1033,11 @@ export default function PMCheckData({ mode = 'pm' }) {
         {techMode && techSel.size > 0 && (
           <div style={{ padding: '0 16px 8px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('เลือกแล้ว')} {techSel.size} {tr('เครื่อง')}</span>
-            {isNarrow && <button type="button" className="tbtn" onClick={() => setTechGo(true)} style={{ padding: '4px 12px', fontSize: 12.5, fontWeight: 800 }}><Icon glyph="🔧" size="1em" /> {tr('ตรวจเครื่องที่เลือก')}</button>}
+            {<button type="button" className="tbtn" onClick={() => setTechGo(true)} style={{ padding: '4px 12px', fontSize: 12.5, fontWeight: 800 }}><Icon glyph="🔧" size="1em" /> {tr('ตรวจเครื่องที่เลือก')}</button>}
             <button type="button" className="tbtn" onClick={() => setTechSel(new Set())} style={{ padding: '4px 10px', fontSize: 12 }}>{tr('ล้าง')}</button>
           </div>
         )}
-        <div style={S.jigList}>
+        <div style={{ ...S.jigList, overflowY: 'visible', ...(popup ? { padding: '0 16px 16px' } : null) }}>
           {isAmTeam(department) ? (() => {
             // แท็บฝ่ายผลิต: เฉพาะเครื่องที่ลงทะเบียน Daily PM จัดกลุ่มตามไลน์ + สถานะกะนี้
             if (dailyLineByJig == null || (techMode && !techInfo)) return <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20 }}>{tr('กำลังโหลด...')}</p>
@@ -1079,7 +1111,23 @@ export default function PMCheckData({ mode = 'pm' }) {
                   {tr("กรองเฉพาะไลน์")} {lineParam} · <span onClick={() => setParams({ line: null })} style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 700 }}>{tr('ดูทุกไลน์')}</span>
                 </div>
               )}
-              {lineNames.map(ln => (
+              {popup && (
+                <CheckListTable infoHead={techMode ? tr('ข้อที่ค้าง') : tr('สถานี')}
+                  onOpen={jig => { if (techMode) { setTechSel(new Set([jig.id])); setTechGo(true) } else selectJig(jig) }}
+                  select={techMode ? { has: id => techSel.has(id), toggle: id => setTechSel(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n }) } : null}
+                  groups={lineNames.map(ln => ({ key: ln, label: ln,
+                    sub: techMode ? `${tr('· ช่างตรวจครบรอบ')} ${byLine[ln].filter(j => !techPendOf(j.id).length).length}/${byLine[ln].length}`
+                      : `${tr('· ตรวจแล้ว')} ${byLine[ln].filter(j => checkedThisShift[j.id]).length}/${byLine[ln].length}`,
+                    rows: byLine[ln].map(jig => {
+                      const st = checkedThisShift[jig.id]; const pend = techMode ? techPendOf(jig.id) : []
+                      return { key: `${ln}-${jig.id}`, jig, done: techMode ? !pend.length : !!st,
+                        info: techMode ? pend.map(c => c.name).join(' · ') : stationIx.byJig.get(jig.id)?.name,
+                        status: techMode ? (pend.length ? { tone: 'warn', text: `${tr('ค้าง')} ${pend.length} ${tr('ข้อ')}` } : { tone: 'ok', text: tr('ครบรอบ') })
+                          : st === 'fail' ? { tone: 'bad', text: 'NG' } : st ? { tone: 'ok', text: tr('ตรวจแล้ว') }
+                            : !hasAmChecklist(jig.id) ? { tone: 'none', text: tr('ยังไม่มีจุดตรวจ AM') } : { tone: 'warn', text: tr('รอตรวจ') } }
+                    }) }))} />
+              )}
+              {!popup && lineNames.map(ln => (
                 <div key={ln} style={{ marginBottom: 10 }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: deptColor, padding: '2px 4px 4px' }}>{ln} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>{techMode
                     ? <>{tr('· ช่างตรวจครบรอบ')} {byLine[ln].filter(j => !techPendOf(j.id).length).length}/{byLine[ln].length}</>
@@ -1141,7 +1189,18 @@ export default function PMCheckData({ mode = 'pm' }) {
               ? <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20, lineHeight: 1.6 }}>{tr('ไม่พบเครื่องที่ตรงกับ')}{jigQuery.trim() ? ` “${jigQuery.trim()}”` : tr("ตัวกรอง")}<br /><span onClick={() => { setJigQuery(''); setJigScope({ section: '', line: '', names: null }) }} style={{ fontSize: 11, color: 'var(--accent)', cursor: 'pointer', fontWeight: 700 }}>{tr('ล้างตัวกรอง')}</span></p>
               : <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20, lineHeight: 1.6 }}>{tr('ยังไม่มีอุปกรณ์ในทีมนี้')}<br /><span style={{ fontSize: 11 }}>({(teams.find(d => d.key === department) || {}).label})</span></p>)}
             {/* จัดกลุ่มตามไลน์ (ทะเบียน ส่วนงาน→แม่→ลูก · ไม่ระบุไลน์ท้ายสุด) — เดิมเรียงตามชื่อยาวเหยียดเป็นแถวเดียว */}
-            {jigGroups.map(g => (
+            {popup && deptJigs.length > 0 && (
+              <CheckListTable infoHead={tr('กำหนดตรวจ')} onOpen={selectJig}
+                groups={jigGroups.map(g => ({ key: g.key, label: tr(g.label), rows: g.rows.map(({ jig }) => {
+                  const d = pmDue.dept === department ? pmDue.byJig[jig.id] : null
+                  return { key: jig.id, jig, done: d?.status === 'ok', info: d?.dueYmd ? dayOf(d.dueYmd) : '',
+                    status: pmDue.dept !== department ? { tone: 'none', text: tr('กำลังโหลด...') }
+                      : pmDue.error ? { tone: 'none', text: tr('อ่านสถานะไม่ได้') }
+                        : d ? { tone: DUE_TONE[d.status] || 'none', text: d.status === 'run_day' ? tr('ตามวันเดินเครื่อง') : tr(STATUS_META[d.status]?.label || d.status) }
+                          : { tone: 'none', text: tr('ยังไม่มีรายการตรวจ') } }
+                }) }))} />
+            )}
+            {!popup && jigGroups.map(g => (
               <div key={g.key}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: g.known ? 'var(--text2)' : 'var(--amber)', margin: '8px 2px 5px', lineHeight: 1.4 }}>
                   {tr(g.label)} <span style={{ fontWeight: 600, color: 'var(--muted)' }}>· {g.rows.length}</span>
@@ -1161,8 +1220,10 @@ export default function PMCheckData({ mode = 'pm' }) {
 
       {/* 🔧 ใบงานช่าง (01/12) — ใบเดียวของเครื่องที่ติ๊ก · ตัวบันทึกเดียวกับใบสถานี (part='tech') */}
       {showTechMain && (
+        <CheckShell popup={popup} title={tr('งานช่าง AM')} sub={techJigs.map(j => j.name).join(' · ')} dirty={stSheetDirty}
+          onClose={() => { setTechGo(false); setTechSel(new Set()); setStSheetDirty(false) }}>
         <div style={S.main}>
-          <div style={{ ...S.body, ...(isNarrow ? { padding: 12 } : null) }}>
+          <div style={{ ...S.body, padding: popup ? 0 : 12 }}>
             {isNarrow && (
               <button type="button" onClick={() => setTechGo(false)} style={{ marginBottom: 10, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '6px 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{tr('← เลือกเครื่อง')}</button>
             )}
@@ -1180,29 +1241,28 @@ export default function PMCheckData({ mode = 'pm' }) {
                 ownerTeamOf={ownerTeamOf} isMobileView={isMobileView}
                 onSavedJig={() => setTechReload(n => n + 1)}
                 onQueueMo={(items) => setMoQueue(prev => [...prev, ...items])}
-                onOpenSingle={null} />
+                onOpenSingle={null} popup={popup} onDirty={setStSheetDirty} />
             )}
           </div>
         </div>
+        </CheckShell>
       )}
 
       {/* Main */}
       {showMain && (
+      <CheckShell popup={popup} title={selectedJig.name} sub={[selectedJig.machine_no || selectedJig.jig_no, selectedJig.process].filter(Boolean).join(' · ')}
+        busy={saving} dirty={tab === 'record' && (station ? stSheetDirty : pmHasInput(rawResults, notes))}
+        onClose={() => { setStSheetDirty(false); clearJig() }}>
       <div style={S.main}>
-        {!selectedJig ? (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <p style={{ color: 'var(--muted)', fontSize: 14 }}>{tr('เลือกอุปกรณ์จากรายการด้านซ้าย')}</p>
-          </div>
-        ) : (
           <>
-            <div style={{ ...S.header, ...(isNarrow ? { padding: '10px 12px', flexWrap: 'wrap' } : null) }}>
+            <div style={{ ...S.header, ...(isNarrow ? { padding: '10px 12px', flexWrap: 'wrap' } : { padding: '0 0 10px' }) }}>
               {isNarrow && (
                 <button onClick={clearJig} data-tip={tr('กลับไปเลือกอุปกรณ์')} style={{ flexShrink: 0, background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '6px 10px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{tr('อุปกรณ์')}</button>
               )}
               {jigImg && <img loading="lazy" src={jigImg} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'contain', background: 'var(--bg2-surf)', border: '1px solid var(--border)' }} />}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <h1 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', margin: 0 }}>{selectedJig.name}</h1>
-                <p style={{ fontSize: 11, color: 'var(--muted)', margin: '2px 0 0' }}>{selectedJig.jig_no && `No: ${selectedJig.jig_no}`}{selectedJig.process && ` · ${selectedJig.process}`}</p>
+                {!popup && <h1 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', margin: 0 }}>{selectedJig.name}</h1>}
+                {!popup && <p style={{ fontSize: 11, color: 'var(--muted)', margin: '2px 0 0' }}>{selectedJig.jig_no && `No: ${selectedJig.jig_no}`}{selectedJig.process && ` · ${selectedJig.process}`}</p>}
               </div>
               <div style={S.tabBar}>
                 <button onClick={() => setTab('record')} style={S.tabBtn(tab === 'record')}>{tr('บันทึก')}</button>
@@ -1213,7 +1273,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               </div>
             </div>
 
-            <div style={{ ...S.body, ...(isNarrow ? { padding: 12 } : null) }}>
+            <div style={{ ...S.body, padding: popup ? 0 : 12 }}>
               {/* 🧩 สถานี AM — อุปกรณ์นี้อยู่ในสถานี ⇒ ใบรวมทั้งชุด (23/11) */}
               {tab === 'record' && station && (
                 <AmStationSheet station={station} memberJigs={stationJigs} amDept={department} methodIndex={methodIndex}
@@ -1223,7 +1283,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                   ownerTeamOf={ownerTeamOf} isMobileView={isMobileView}
                   onSavedJig={(id, overall) => setCheckedThisShift(prev => ({ ...prev, [id]: overall }))}
                   onQueueMo={(items) => setMoQueue(prev => [...prev, ...items])}
-                  onOpenSingle={(id) => { setSingleJigId(id); setParams({ equip: id }); setTab('history') }} />
+                  onOpenSingle={(id) => { setSingleJigId(id); setParams({ equip: id }); setTab('history') }} popup={popup} onDirty={setStSheetDirty} />
               )}
               {/* ดูใบเดี่ยวของเครื่องในสถานีอยู่ — บอกทางกลับ */}
               {amMode && selectedJig && singleJigId === selectedJig.id && stationIx.byJig.get(selectedJig.id) && (
@@ -1246,7 +1306,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                    (ตัวเครื่องยืนยันได้จาก thumbnail บนหัวเรื่องอยู่แล้ว) */
                 const showPhoto = frames.length > 0 && selectedJig.layout_type !== 'list' && checkpoints.length > 0
                 // จอกว้าง (≥1180px) + มีรูป → 2 คอลัมน์ (รูปซ้ายค้างไว้ · รายการเช็คขวา) ใช้พื้นที่เต็ม
-                const twoCol = isWide && showPhoto
+                const twoCol = !popup && isWide && showPhoto
                 /* จอแคบ = รูปอยู่ "บนหัว" ของรายการ → ต้องเตี้ยพอให้เหลือที่กรอกจริง
                    (480px บนมือถือ = กินเกือบทั้งจอ ตอบ feedback "ในมือถือก็เหมือนยังไม่เหมาะ") */
                 const stackCompact = showPhoto && !twoCol
@@ -1279,7 +1339,7 @@ export default function PMCheckData({ mode = 'pm' }) {
                          cap 190px: รูปแนวนอน 4:3 ได้แค่ 253px เหลือที่ว่างข้าง 137px · 16:9 เหลือ 52px
                          cap 300px: 4:3 และ 16:9 **เต็มความกว้างพอดี** (390px)
                          (รูปแนวตั้งไม่มีทางเต็มความกว้าง เว้นแต่จะครอป ซึ่งทำไม่ได้ — หมุดจะเพี้ยน) */
-                      maxH={twoCol ? 560 : (isNarrow ? 300 : 320)} compact={stackCompact} />
+                      maxH={twoCol ? 560 : (isNarrow ? 300 : 220)} compact={stackCompact} />
                   : null
 
                 const notDueN = freqInfo.key === `${selectedJig.id}|${department}` ? freqInfo.notDue.size : 0
@@ -1643,8 +1703,8 @@ export default function PMCheckData({ mode = 'pm' }) {
               })()}
             </div>
           </>
-        )}
       </div>
+      </CheckShell>
       )}
 
       {spcCp && <EquipSpcModal cp={spcCp.cp} jigName={spcCp.jigName} onClose={() => setSpcCp(null)} />}
