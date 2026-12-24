@@ -398,7 +398,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
     const relevant = dept === 'all' ? checklists.filter(c => !c.am) : checklists.filter(c => c.dept === dept)
     const responsible = relevant.length > 0
     const worst = responsible ? worstStatus(relevant.map(c => c.status)) : null
-    return { color: responsible ? (STATUS_META[worst]?.color ?? '#556') : '#3a4a3d', dim: dept !== 'all' && !responsible, worst }
+    return { color: responsible ? (STATUS_META[worst]?.color ?? 'var(--muted)') : 'var(--border2)', dim: dept !== 'all' && !responsible, worst }
   }
   const enrichedPoints = useMemo(() => {
     if (view === 'production') {
@@ -443,15 +443,15 @@ export default function MtnMachineLayout({ setupMode = false }) {
       <DowntimeSiren mode="call_mtn" team={sirenTeams}
                      lineNames={view === "facility" || viewScope.unlimited ? null : viewScope.names} />
       {/* หัวเพจ + แท็บมุมมองมาตรฐาน (UI-STANDARD 2026-09-24) — param ยังเป็น ?view= เหมือนเดิม */}
-      <PageHeader title={tr('ผังเครื่องจักร (ซ่อมบำรุง)')} icon="🗺️"
-        sub={tr('ดูสถานะ PM บนผังจริง · กรองตามผู้รับผิดชอบ')}
+      <PageHeader title={tr('ผังเครื่องจักร (ซ่อมบำรุง)')}
+        tools={[{ key: 'refresh', onClick: () => { if (view === 'production' && selectedLine) loadProduction(); else if (view === 'facility' && areaId) loadFacilityArea(); } }]}
         actions={cameFrom === 'factory-map' && (
           /* มาจากผังรวมโรงงาน (คลิกโซน facility) → ปุ่มกลับไปที่เดิม */
           <button type="button" className="pg-btn" onClick={() => navigate('/factory-map')} style={S.viewBtn(false)}>{tr('กลับผังรวมโรงงาน')}</button>
         )}
         tabs={[
-          !setupMode && { key: 'overview', label: tr("ภาพรวมทั้งโรงงาน") },
-          { key: 'production', label: tr("ไลน์ผลิต") },
+          !setupMode && { key: 'overview', label: 'ภาพรวมทั้งโรงงาน' },
+          { key: 'production', label: 'ไลน์ผลิต' },
           { key: 'facility', label: 'Facility / Utility' },
         ]}
         tab={view} onTab={k => { setView(k); setSelId(null) }} />
@@ -465,14 +465,14 @@ export default function MtnMachineLayout({ setupMode = false }) {
         {teams.map(t => <button key={t.key} onClick={() => setDept(t.key)} style={S.chip(dept === t.key, t.color || 'var(--blue)')}>{t.icon || DEPT_ICON[t.key] || ''} {tr(t.label) || DEPT_LABEL[t.key]}</button>)}
         {view === 'facility' && canEdit && (
           <button onClick={() => setFacEdit(v => { if (v) { setArmedJig(null); setArmedMachine(null) } return !v })}
-            style={S.viewBtn(facEdit)} title={facEdit ? tr('กลับสู่โหมดดูสถานะ') : tr('เปิดเครื่องมือจัดผัง (เพิ่มโซน/อัปรูป/วางจุด)')}>
+            style={S.viewBtn(facEdit)} data-tip={facEdit ? tr('กลับสู่โหมดดูสถานะ') : tr('เปิดเครื่องมือจัดผัง (เพิ่มโซน/อัปรูป/วางจุด)')}>
             {facEdit ? tr("เสร็จสิ้นการแก้ผัง") : tr("แก้ผังโซน")}
           </button>
         )}
         {view === 'facility' && editMode && (
           <>
-            <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} title={tr('ย้อนกลับ — จุดบนผังโซนนี้ (Ctrl+Z)')}>Undo</button>
-            <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} title={tr('ทำซ้ำ (Ctrl+Y)')}>Redo</button>
+            <button onClick={hist.undo} disabled={!hist.canUndo || hist.busy} style={undoBtnStyle(hist.canUndo && !hist.busy)} data-tip={tr('ย้อนกลับ — จุดบนผังโซนนี้ (Ctrl+Z)')}>Undo</button>
+            <button onClick={hist.redo} disabled={!hist.canRedo || hist.busy} style={undoBtnStyle(hist.canRedo && !hist.busy)} data-tip={tr('ทำซ้ำ (Ctrl+Y)')}>Redo</button>
           </>
         )}
         <div style={{ flex: 1 }} />
@@ -540,7 +540,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
           <div style={S.side}>
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: (scopeHidden > 0 || viewScope.unsure) ? 6 : 10 }}>{tr('ไลน์ผลิต (')}{viewLines.length})</div>
             {(scopeHidden > 0 || viewScope.unsure) && (
-              <div title={viewScope.unsure ? tr("ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง/หาไลน์ของบัญชีไม่เจอ)") : `${tr("ขอบเขตของบัญชีนี้")}: ${scopeLabel}`}
+              <div data-tip={viewScope.unsure ? tr("ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง/หาไลน์ของบัญชีไม่เจอ)") : `${tr("ขอบเขตของบัญชีนี้")}: ${scopeLabel}`}
                 style={{ fontSize: 11, fontWeight: 700, marginBottom: 10, padding: '3px 8px', borderRadius: 'var(--r-md)',
                   color: viewScope.unsure ? 'var(--amber)' : 'var(--accent)',
                   background: viewScope.unsure ? 'var(--amber-dim)' : 'var(--accent-dim)',
@@ -565,7 +565,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
               {areas.map(a => (
                 <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <div onClick={() => setAreaId(a.id)} style={{ ...S.rowBtn(areaId === a.id, false), flex: 1 }}>{a.image_path ? '🗺️' : '▫️'} {a.name}</div>
-                  {editMode && <button className="tbtn" onClick={() => deleteArea(a.id)} title={tr('ลบโซน')} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 12 }}>✕</button>}
+                  {editMode && <button className="tbtn" onClick={() => deleteArea(a.id)} data-tip={tr('ลบโซน')} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 12 }}>✕</button>}
                 </div>
               ))}
               {!areas.length && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{canEdit ? tr('ยังไม่มีโซน — กด “✏️ แก้ผังโซน” แล้ว “+ โซน” เพื่อเริ่ม') : tr('ยังไม่มีโซน — ให้ทีมช่างตั้งค่าก่อน')}</div>}
@@ -608,7 +608,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
                                 const dd = r.nextDue ? daysUntilDue(r.nextDue) : null
                                 return (
                                   <div key={`${r.jigId}-${i}`} onClick={() => { const p = facPoints.find(p => p.jig_id === r.jigId); if (p) setSelId(p.id) }}
-                                    title={r.clName || ''} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, cursor: r.placed ? 'pointer' : 'default' }}>
+                                    data-tip={r.clName || undefined} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, cursor: r.placed ? 'pointer' : 'default' }}>
                                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: m.color, flexShrink: 0 }} />
                                     <span style={{ fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
                                     <span style={{ marginLeft: 'auto', flexShrink: 0, color: m.color, fontWeight: 700 }}>
@@ -616,7 +616,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
                                     </span>
                                     {/* ปิดลูป: เห็นว่าถึงคิวแล้วกดไปตรวจได้เลย ไม่ต้องไปไล่หาเองในหน้า PM */}
                                     <Link to={`/pm?tab=check&dept=${r.dept || 'maintenance'}&equip=${r.jigId}`}
-                                      onClick={e => e.stopPropagation()} title={tr('ไปบันทึกผลตรวจของเครื่องนี้')}
+                                      onClick={e => e.stopPropagation()} data-tip={tr('ไปบันทึกผลตรวจของเครื่องนี้')}
                                       style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: 'var(--accent)', textDecoration: 'none' }}>{tr('✓ ตรวจ')}</Link>
                                   </div>
                                 )
@@ -699,7 +699,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
                     const c = colorFor(info.checklists)
                     return (
                       <div key={id} onClick={() => { if (!canEdit) return; facImage ? (setArmedJig(id), setArmedMachine(null)) : toast.error(tr("อัปโหลดรูปผังโซนก่อน")) }}
-                        title={!canEdit ? tr('ไม่มีสิทธิ์แก้ผัง') : facImage ? tr('คลิกแล้วไปคลิกบนผังเพื่อวาง') : tr('อัปโหลดรูปผังก่อน')}
+                        data-tip={!canEdit ? tr('ไม่มีสิทธิ์แก้ผัง') : facImage ? tr('คลิกแล้วไปคลิกบนผังเพื่อวาง') : tr('อัปโหลดรูปผังก่อน')}
                         style={{ ...S.unplacedRow, border: `1px solid ${armedJig === id ? 'var(--accent)' : 'var(--border)'}`, background: armedJig === id ? 'var(--accent-dim)' : 'var(--bg3)' }}>
                         <div style={S.unplacedTop}>
                           <span style={{ width: 9, height: 9, borderRadius: '50%', background: c.color, flexShrink: 0 }} />
@@ -713,7 +713,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
                   {/* bridge: facility/utility จากฐานเครื่องจักร — คลิกแล้ววาง = สร้าง shadow jig อัตโนมัติ */}
                   {facMachines.map(m => (
                     <div key={`m-${m.id}`} onClick={() => { if (!canEdit) return; facImage ? (setArmedMachine(m.id), setArmedJig(null)) : toast.error(tr("อัปโหลดรูปผังโซนก่อน")) }}
-                      title={!canEdit ? tr('ไม่มีสิทธิ์แก้ผัง') : facImage ? tr('ดึงจากฐานเครื่องจักร — คลิกแล้ววางบนผัง') : tr('อัปโหลดรูปผังก่อน')}
+                      data-tip={!canEdit ? tr('ไม่มีสิทธิ์แก้ผัง') : facImage ? tr('ดึงจากฐานเครื่องจักร — คลิกแล้ววางบนผัง') : tr('อัปโหลดรูปผังก่อน')}
                       style={{ ...S.unplacedRow, border: `1px dashed ${armedMachine === m.id ? 'var(--accent)' : 'var(--border2)'}`, background: armedMachine === m.id ? 'var(--accent-dim)' : 'var(--bg2)' }}>
                       <div style={S.unplacedTop}>
                         <span style={{ fontSize: 11, flexShrink: 0 }}>{m.equipment_category === 'utility' ? '⚡' : '🔧'}</span>
