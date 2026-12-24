@@ -36,6 +36,8 @@ import Page, { Hub } from '../components/Page';
    13/11 · คำสั่ง user "ยุบละย้ายเพิ่มพนักงานเข้าไปในหน้าฐานข้อมูล" */
 import RegisterEmployeeForm from './Register';
 import FilterBar from '../components/FilterBar';
+import StdFilterBar from '../components/StdFilterBar';
+import OpenCloseFilter from '../components/OpenCloseFilter';
 import FilterMore from '../components/FilterMore';
 import SearchInput from '../components/SearchInput';
 import { ALL, allOf } from '../utils/filterLabels';
@@ -92,7 +94,7 @@ const getEmpGrade = (code = '') => {
 // ชื่อแท็บใน URL (?tab=) — index ต้องตรงกับที่เนื้อหาอ้าง tab === n
 /* 🔴 ต่อท้ายเท่านั้น — เนื้อหาอ้าง `tab === n` ตรงๆ แทรกกลางคือสลับแท็บทั้งหน้า (QC audit 03/08)
    'add' = แท็บ ➕ เพิ่มพนักงาน (ยุบหน้า /register เข้ามา 13/11) */
-const TAB_KEYS = ['employees', 'skills', 'levelup', 'add'];
+const TAB_KEYS = ['employees', 'skills', 'levelup', 'add', 'review'];
 
 export default function Operator() {
   const { role, lineId: userLineId, section: userSection, sections: scopeSecs = [], fullName,
@@ -185,10 +187,14 @@ export default function Operator() {
     can('skills', 'edit', role),
     can('skills', 'approve_levelup', role) || can('skills', 'approve_levelup_100', role),
     hasPermission('page:/register', role) && can('employees', 'register', role),
+    true,   // ตรวจสอบข้อมูล = รายชื่อชุดเดียวกับแท็บแรก (สิทธิ์เดียวกัน)
   ];
   const tabIdx = TAB_KEYS.indexOf(tabKey);
   const tab = tabAllowed[tabIdx] ? tabIdx : 0;
   const setTab = (i) => setTabKey(TAB_KEYS[i] || TAB_KEYS[0]);
+  /* 🔀 24/12 (UI §6.73): แท็บ "พนักงาน" = จัดการข้อมูล (ค้นหา + เปิด/ปิด เท่านั้น)
+     ตัวกรองละเอียด + งานค้าง (ไม่มีรูป · ไม่ตรงผัง) อยู่แท็บ "ตรวจสอบข้อมูล" · ตัวกรองของแท็บนั้นไม่มีผลที่แท็บแรก */
+  const review = tab === 4;
   const [skillDefs, setSkillDefs] = useState([]);
   const [employees, setEmployees] = useState([]);
   const tableWrapRef = useRef(null);
@@ -1003,15 +1009,15 @@ export default function Operator() {
   }, [employees, inactiveEmployees, showInactive, offOrgReasons, secWithoutDept, sectionOpts]);
 
   const displayed = useMemo(() => (showInactive ? inactiveEmployees : employees)
-    .filter(emp => !filterSection || emp.section    === filterSection)
-    .filter(emp => !filterDept    || emp.department === filterDept)
-    .filter(emp => !filterGroup   || emp.group_name === filterGroup)
-    .filter(emp => !filterTeam    || emp.team       === filterTeam)
-    .filter(emp => !filterGrade   || getEmpGrade(emp.employee_id_code) === EMP_GRADES[filterGrade])
-    .filter(emp => !filterLabor   || empLabor(emp) === filterLabor)
-    .filter(emp => !filterOffOrg  || offOrgReasons(emp).length > 0)
-    .filter(emp => !filterNoPhoto || !emp.image_url)
-    .filter(emp => !filterStaffKind || staffGroupOf(emp) === filterStaffKind)   // 3 กลุ่ม (14/10) — ห้ามกลับไปเทียบ 2 ขั้ว
+    .filter(emp => !review || !filterSection || emp.section    === filterSection)
+    .filter(emp => !review || !filterDept    || emp.department === filterDept)
+    .filter(emp => !review || !filterGroup   || emp.group_name === filterGroup)
+    .filter(emp => !review || !filterTeam    || emp.team       === filterTeam)
+    .filter(emp => !review || !filterGrade   || getEmpGrade(emp.employee_id_code) === EMP_GRADES[filterGrade])
+    .filter(emp => !review || !filterLabor   || empLabor(emp) === filterLabor)
+    .filter(emp => !review || !filterOffOrg  || offOrgReasons(emp).length > 0)
+    .filter(emp => !review || !filterNoPhoto || !emp.image_url)
+    .filter(emp => !review || !filterStaffKind || staffGroupOf(emp) === filterStaffKind)   // 3 กลุ่ม (14/10) — ห้ามกลับไปเทียบ 2 ขั้ว
     /* 🔎 ค้นท้ายสุด (หลังตัวกรองอื่น) — ใช้ normSearch ของกลาง: ทนช่องว่างซ้อน/ขีด และ
        **ทนการสะกดไทย** (ชื่อในฐานพิมพ์มือ ต่างกัน 1 ตัวเสมอ เช่น เจริญพันธ/เจริญพันธ์) */
     .filter(emp => {
@@ -1019,9 +1025,10 @@ export default function Operator() {
       if (!q) return true;
       return normSearch(emp.name).includes(q)
           || normSearch(emp.employee_id_code).includes(q)
-          || normSearch(emp.position).includes(q);
+          || normSearch(emp.position).includes(q)
+          || [emp.section, emp.department, emp.group_name, emp.team && `Team ${emp.team}`].some(v => normSearch(v).includes(q));
     }),
-  [employees, inactiveEmployees, showInactive, filterSection, filterDept, filterGroup, filterTeam, filterGrade, filterLabor, filterOffOrg, filterNoPhoto, filterStaffKind, empSearch, offOrgReasons, laborMap]);
+  [employees, inactiveEmployees, showInactive, review, filterSection, filterDept, filterGroup, filterTeam, filterGrade, filterLabor, filterOffOrg, filterNoPhoto, filterStaffKind, empSearch, offOrgReasons, laborMap]);
 
   // worklist "ยังไม่มีรูป" — นับจากคนที่ยังทำงานอยู่เท่านั้น (คนลาออกไม่ต้องตามถ่าย)
   // ที่มา 2026-09-11: ล้างรูปที่ใหญ่ผิดกติกาออก 18 ไฟล์ (GIF/รูปไม่ได้บีบ) หัวหน้าต้องไล่ถ่ายใหม่
@@ -1077,6 +1084,7 @@ export default function Operator() {
           /* ➕ โผล่ตามสิทธิ์หน้าเดิม `page:/register` **และ** ต้องกดบันทึกได้จริง (`employees:register`)
              — เดิม role `qa` เห็นเมนู "เพิ่มพนักงาน" แต่กดบันทึกไม่ได้ (ฟอร์มบล็อก) = เมนูหลอก
              คนที่ไม่มีสิทธิ์ย่อยไม่เห็นแท็บ ⇒ ไม่มีข้อมูลใหม่หลุดให้ใคร (เหมือน EquipmentHub) */
+          [4, tr("ตรวจสอบข้อมูล"), true],
           [3, tr("เพิ่มพนักงาน"), hasPermission('page:/register', role) && can('employees', 'register', role)],
         ].filter(([, , show]) => show).map(([i, t]) => ({
           key: TAB_KEYS[i], label: t,
@@ -1106,8 +1114,15 @@ export default function Operator() {
         </>) : null}
       />
 
-      {tab === 0 && (
+      {(tab === 0 || review) && (
         <>
+          {!review && (
+            <StdFilterBar>
+              <SearchInput value={empSearch} onChange={setEmpSearch} fields={tr('ชื่อ / รหัส / ตำแหน่ง / สังกัด')} />
+              <OpenCloseFilter closed={showInactive} onChange={setShowInactive} />
+            </StdFilterBar>
+          )}
+          {review && (<>
           {/* Section / Group / Team / Grade filters — UI-STANDARD 2026-09-24: FilterBar คุมขนาด/ความกว้าง select ให้แล้ว
               (เดิมต้องใส่ width:'auto' เองกัน `select{width:100%}` ของธีม) · ลำดับ ขอบเขต → ตัวกรองอื่น → ค้นหา → จำนวน/ล้าง */}
           <FilterBar style={{ marginBottom: 12 }}>
@@ -1232,18 +1247,7 @@ export default function Operator() {
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ใช้งาน')} {employees.length} {tr('คน')}</span>
-            <button onClick={() => setShowInactive(s => !s)}
-              style={{
-                position: 'relative',
-                padding: '6px 12px', borderRadius: 'var(--r-md)', border: 'none', fontSize: 12, cursor: 'pointer',
-                background: showInactive ? 'var(--red-dim)' : 'var(--bg3)',
-                color: showInactive ? 'var(--red)' : 'var(--text2)',
-              }}>
-              {showInactive
-                ? `${tr("ดูพนักงานใช้งาน")} (${employees.length})`
-                : `${tr("ปิดใช้งาน")} (${inactiveEmployees.length})`}
-              <ToggleDot on={showInactive} />
-            </button>
+            <OpenCloseFilter closed={showInactive} onChange={setShowInactive} />
             <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('· คลิกที่พนักงานเพื่อดูสรุปทักษะ (Radar Chart)')}</span>
           </div>
 
@@ -1307,6 +1311,8 @@ export default function Operator() {
             </div>
           )}
 
+          </>)}
+
           {/* Table + fade overlays */}
           <div style={{ position: 'relative' }}>
             {/* Left fade */}
@@ -1357,7 +1363,7 @@ export default function Operator() {
               <tbody>
                 {displayed.map(emp => {
                   const grade = getEmpGrade(emp.employee_id_code);
-                  const offOrg = offOrgReasons(emp);   // เหตุผลที่ข้อมูลไม่ตรงผัง ([] = ตรงผัง)
+                  const offOrg = review ? offOrgReasons(emp) : [];   // เหตุผลที่ข้อมูลไม่ตรงผัง ([] = ตรงผัง)
                   return (
                   // คลิกทั้งแถว = เปิดการ์ดสรุปทักษะ (pattern เดียวกับตาราง Skill Matrix)
                   // — คอลัมน์จัดการ stopPropagation ไว้ ปุ่ม ✏️/🚫 จึงทำงานเหมือนเดิม
