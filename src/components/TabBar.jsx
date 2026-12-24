@@ -58,10 +58,20 @@ export default function TabBar({ tabs, value, onChange, size, audit = false, cla
 
   // มือถือ: แท็บที่เลือกอาจอยู่นอกจอ — เลื่อน "เฉพาะกล่องแท็บ" (ห้าม scrollIntoView = เลื่อนทั้งหน้า)
   useEffect(() => {
-    const sc = scrollRef.current; const el = btnRefs.current[String(value)];
-    if (!sc || !el || sc.scrollWidth <= sc.clientWidth + 1) return;
-    const want = Math.max(0, Math.min(el.offsetLeft - (sc.clientWidth - el.offsetWidth) / 2, sc.scrollWidth - sc.clientWidth));
-    if (Math.abs(sc.scrollLeft - want) > 2) sc.scrollTo({ left: want, behavior: animOn && !prefersReduced() ? 'smooth' : 'auto' });
+    const sc = scrollRef.current;
+    const reveal = (smooth) => {
+      const el = btnRefs.current[String(value)];
+      if (!sc || !el || sc.scrollWidth <= sc.clientWidth + 1) return;
+      const want = Math.max(0, Math.min(el.offsetLeft - (sc.clientWidth - el.offsetWidth) / 2, sc.scrollWidth - sc.clientWidth));
+      if (Math.abs(sc.scrollLeft - want) > 2) sc.scrollTo({ left: want, behavior: smooth && animOn && !prefersReduced() ? 'smooth' : 'auto' });
+    };
+    reveal(true);
+    // กล่อง/ป้ายเปลี่ยนกว้างทีหลัง (ปุ่ม Tool Bar ขึ้นช้า · ฟอนต์เพิ่งมา) ⇒ แท็บที่เลือกอยู่ถูกบังครึ่ง ต้องจัดใหม่
+    if (!sc || typeof ResizeObserver === 'undefined') return undefined;
+    let first = true;   // observe() ยิงครั้งแรกทันที — ข้าม (เพิ่งจัดไปแล้ว)
+    const ro = new ResizeObserver(() => { if (first) { first = false; return; } reveal(false); });
+    ro.observe(sc); if (rowRef.current) ro.observe(rowRef.current);
+    return () => ro.disconnect();
   }, [value, sig, animOn]);
 
   const hscroll = isMobile || scroller;   // กล่องเลื่อนแนวนอน: มือถือเสมอ · จอคอมเฉพาะ `scroller`
