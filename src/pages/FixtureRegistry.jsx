@@ -764,9 +764,9 @@ export default function FixtureRegistry() {
             <div style={{ display: 'grid', gap: 10 }}>
               <Field label={tr('ชนิดจุด')} fc={tplFc} name="kind">
                 <SearchSelect
-                  items={kinds.map(k => ({ id: k.code, label: tr(k.label) }))}
+                  options={kinds.map(k => ({ id: k.code, label: tr(k.label) }))}
                   value={tpl.kind}
-                  onChange={id => { if (id) setTpl(t => ({ ...t, kind: id, prefix: id === 'locator_pin' ? 'L' : 'P' })); }}
+                  onChange={({ id }) => { if (id) setTpl(t => ({ ...t, kind: id, prefix: id === 'locator_pin' ? 'L' : 'P' })); }}
                   placeholder={tr('เลือกชนิดจุด')}
                 />
               </Field>
@@ -801,9 +801,9 @@ export default function FixtureRegistry() {
               </Field>
               <Field label={tr('ชนิดจุด')}>
                 <SearchSelect
-                  items={kinds.map(k => ({ id: k.code, label: tr(k.label) }))}
+                  options={kinds.map(k => ({ id: k.code, label: tr(k.label) }))}
                   value={editing.kind_code || ''}
-                  onChange={id => {
+                  onChange={({ id }) => {
                     if (!id) return;
                     const k = kinds.find(x => x.code === id);
                     setEditing(p => ({

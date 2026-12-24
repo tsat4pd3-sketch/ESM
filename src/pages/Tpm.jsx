@@ -545,8 +545,8 @@ function NewTagModal({ form, setForm, types, machines, lines, saving, onClose, o
         {form.machine_no && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไลน์')}: {form.line_name || tr('(เครื่องนี้ไม่ได้ผูกไลน์ในทะเบียน)')}</div>}
         <div><span style={lbl}>{tr('ประเภทความผิดปกติ')}</span>
           <SearchSelect value={form.type_key} placeholder={tr('— ไม่ระบุ —')} inputStyle={inp}
-            options={types.filter(t => t.is_active !== false).map(t => ({ id: t.key, label: t.label }))}
-            onChange={({ id, text }) => { if (!id && String(text || '').trim()) return; set('type_key', id || ''); }} /></div>
+            options={[{ id: '', label: tr('— ไม่ระบุ —') }, ...types.filter(t => t.is_active !== false).map(t => ({ id: t.key, label: tr(t.label) }))]}
+            onChange={({ id, opt }) => { if (opt) set('type_key', id); }} /></div>
         <label><span style={lbl}>{tr('สิ่งที่พบ')} *</span>
           <textarea value={form.detail} onChange={e => set('detail', e.target.value)} style={{ ...inp, minHeight: 80 }}
             placeholder={tr('เช่น น้ำมันรั่วที่ข้อต่อสายไฮดรอลิกด้านซ้าย')} /></label>

@@ -398,7 +398,8 @@ export default function MtnMachineLayout({ setupMode = false }) {
     const relevant = dept === 'all' ? checklists.filter(c => !c.am) : checklists.filter(c => c.dept === dept)
     const responsible = relevant.length > 0
     const worst = responsible ? worstStatus(relevant.map(c => c.status)) : null
-    return { color: responsible ? (STATUS_META[worst]?.color ?? 'var(--muted)') : 'var(--border2)', dim: dept !== 'all' && !responsible, worst }
+    // 🔴 ต้องเป็น hex — MachineFloorMap ต่อ alpha (`${color}66`) · var() ต่อ alpha = CSS ทิ้งทั้งบรรทัด
+    return { color: responsible ? (STATUS_META[worst]?.color ?? '#556') : '#3a4a3d', dim: dept !== 'all' && !responsible, worst }
   }
   const enrichedPoints = useMemo(() => {
     if (view === 'production') {
@@ -444,7 +445,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
                      lineNames={view === "facility" || viewScope.unlimited ? null : viewScope.names} />
       {/* หัวเพจ + แท็บมุมมองมาตรฐาน (UI-STANDARD 2026-09-24) — param ยังเป็น ?view= เหมือนเดิม */}
       <PageHeader title={tr('ผังเครื่องจักร (ซ่อมบำรุง)')}
-        tools={[{ key: 'refresh', onClick: () => { if (view === 'production' && selectedLine) loadProduction(); else if (view === 'facility' && areaId) loadFacilityArea(); } }]}
+        tools={view === 'overview' ? [] : [{ key: 'refresh', onClick: () => { if (view === 'production' && selectedLine) loadProduction(); else if (view === 'facility' && areaId) loadFacilityArea(); } }]}
         actions={cameFrom === 'factory-map' && (
           /* มาจากผังรวมโรงงาน (คลิกโซน facility) → ปุ่มกลับไปที่เดิม */
           <button type="button" className="pg-btn" onClick={() => navigate('/factory-map')} style={S.viewBtn(false)}>{tr('กลับผังรวมโรงงาน')}</button>

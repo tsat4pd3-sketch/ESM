@@ -744,12 +744,12 @@ export default function Monitoring() {
               <span style={{ flexShrink: 0 }}>{tr('บอร์ด')}</span>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <SearchSelect
-                  items={tabBoards.map(b => ({
+                  options={tabBoards.map(b => ({
                     id: b.id,
                     label: `${BOARD_STAGE_LABEL[b.kind] && subDef.kinds.length > 1 ? `${BOARD_STAGE_LABEL[b.kind]} · ` : ''}${b.name}${b.line_name ? ` — ${b.line_name}` : ''}${b.customer ? ` — ${b.customer}` : ''}`,
                   }))}
                   value={board?.id || ''}
-                  onChange={id => { if (id && id !== board?.id) setBoardId(id); }}
+                  onChange={({ id }) => { if (id && id !== board?.id) setBoardId(id); }}
                   placeholder={tr('เลือกบอร์ด')}
                 />
               </div>

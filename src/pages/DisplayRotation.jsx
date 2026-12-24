@@ -593,10 +593,11 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
             {defs.filter(d => paramVisible(d, params)).map(d => (
               <label key={d.key} style={{ display: 'grid', gap: 2, fontSize: 11, color: 'var(--muted)', minWidth: 0, alignContent: 'start' }}>
                 <span style={{ fontWeight: 700 }}>{tr(d.label)}</span>
+                {/* 🔴 ช่องเลือกในแถวนี้รับเฉพาะที่เลือกจากลิสต์ (opt) — พิมพ์ค้นเฉยๆ ห้ามล้างค่าเดิม · ล้าง = เลือกแถวแรก */}
                 {d.kind === 'select' && (
                   <SearchSelect value={params[d.key] || ''} disabled={!canEdit} placeholder={tr('— ค่าเริ่มต้นของหน้า —')}
-                    options={d.options.map(o => ({ id: o.value, label: o.label }))}
-                    onChange={({ id }) => setParam(d.key, id || '')} />
+                    options={[{ id: '', label: tr('— ค่าเริ่มต้นของหน้า —') }, ...d.options.map(o => ({ id: o.value, label: tr(o.label) }))]}
+                    onChange={({ id, opt }) => { if (opt) setParam(d.key, id); }} />
                 )}
                 {d.kind === 'section' && (
                   <SectionScopeSelect index={scopeIndex} failed={scopeFail} value={params[d.key] || ''} disabled={!canEdit}
@@ -649,31 +650,34 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
                   <SearchSelect value={params[d.key] || ''} disabled={!canEdit || orgNodes == null}
                     placeholder={orgNodes == null ? tr("กำลังโหลดผังองค์กร…") : orgFail ? `⚠️ ${orgFail}` : ALL.dept}
                     options={[
+                      { id: '', label: orgNodes == null ? tr("กำลังโหลดผังองค์กร…") : orgFail ? `⚠️ ${orgFail}` : ALL.dept },
                       ...(params[d.key] && !deptOptions.some(o => (d.valueAs === 'name' ? o.name : o.id) === params[d.key])
                         ? [{ id: params[d.key], label: `(${tr("ไม่พบในผังปัจจุบัน")}) ${params[d.key]}` }] : []),
                       ...deptOptions.map(o => ({ id: d.valueAs === 'name' ? o.name : o.id, label: tvSections.length === 1 ? o.name : `${o.sec} · ${o.name}` })),
                     ]}
-                    onChange={({ id }) => setParam(d.key, id || '')} />
+                    onChange={({ id, opt }) => { if (opt) setParam(d.key, id); }} />
                 )}
                 {d.kind === 'station' && (
                   <SearchSelect value={params[d.key] || ''} disabled={!canEdit || srcOpts.station == null}
                     placeholder={srcState('station') || tr('— ค่าเริ่มต้นของหน้า (จุดงานแรก) —')}
                     options={[
+                      { id: '', label: srcState('station') || tr('— ค่าเริ่มต้นของหน้า (จุดงานแรก) —') },
                       ...(params[d.key] && !stationOpts.some(w => String(w.id) === params[d.key])
                         ? [{ id: params[d.key], label: `(${tr("ไม่พบในรายการ")}) ${params[d.key]}` }] : []),
                       ...stationOpts.map(w => ({ id: String(w.id), label: `${w.line_name || '—'} · ${w.station_name || w.id}` })),
                     ]}
-                    onChange={({ id }) => setParam(d.key, id || '')} />
+                    onChange={({ id, opt }) => { if (opt) setParam(d.key, id); }} />
                 )}
                 {d.kind === 'wtype' && (
                   <SearchSelect value={params[d.key] || ''} disabled={!canEdit || srcOpts.wtype == null}
                     placeholder={srcState('wtype') || tr('— ยังไม่เลือก —')}
                     options={[
+                      { id: '', label: srcState('wtype') || tr('— ยังไม่เลือก —') },
                       ...(params[d.key] && Array.isArray(srcOpts.wtype) && !srcOpts.wtype.includes(params[d.key])
                         ? [{ id: params[d.key], label: `(${tr("ไม่พบในทะเบียน")}) ${params[d.key]}` }] : []),
-                      ...(Array.isArray(srcOpts.wtype) ? srcOpts.wtype : []).map(t => ({ id: t, label: t })),
+                      ...(Array.isArray(srcOpts.wtype) ? srcOpts.wtype : []).map(t => ({ id: t, label: tr(t) })),
                     ]}
-                    onChange={({ id }) => setParam(d.key, id || '')} />
+                    onChange={({ id, opt }) => { if (opt) setParam(d.key, id); }} />
                 )}
                 {d.kind === 'storeline' && (
                   <span style={{ display: 'grid', gap: 2 }}>

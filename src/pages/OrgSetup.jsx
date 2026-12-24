@@ -713,8 +713,13 @@ export default function OrgSetup() {
                   <label style={labelSt}>{tr(PARENT_LABEL[modal.kind])}</label>
                   <SearchSelect value={modal.parentId ?? ''}
                     placeholder={UPPER_PARENT_KINDS[modal.kind] ? (modal.kind === 'section' ? tr('ยังไม่ผูกโรงงาน') : tr('— เลือก —')) : (isAdmin && modal.kind === 'department' ? tr('ขึ้นตรงฝ่าย — ไม่อยู่ใต้ Section ใด') : tr('— เลือก —'))}
-                    options={parentChoices.rows.map(o => ({ id: o.id, label: o.label }))}
-                    onChange={({ id }) => setModal(m => ({ ...m, parentId: id || null }))} />
+                    options={[
+                      ...(UPPER_PARENT_KINDS[modal.kind] ? [{ id: '', label: modal.kind === 'section' ? tr('ยังไม่ผูกโรงงาน') : tr('— เลือก —') }] : []),
+                      ...(isAdmin && modal.kind === 'department' ? [{ id: '', label: tr('ขึ้นตรงฝ่าย — ไม่อยู่ใต้ Section ใด') }] : []),
+                      ...parentChoices.rows.map(o => ({ id: o.id, label: tr(o.label) })),
+                    ]}
+                    /* 🔴 รับเฉพาะที่เลือกจากลิสต์ (opt) — พิมพ์ค้นแล้วกดบันทึก ช่องส่ง id ว่าง = โหนดหลุดจากแม่เงียบๆ */
+                    onChange={({ id, opt }) => { if (opt) setModal(m => ({ ...m, parentId: id || null })); }} />
                   {/* 🔴 กรองแถวออกแล้วต้องเขียนบนจอว่าซ่อนกี่รายการ — ไม่งั้นดูเหมือนผังมีแค่นี้ */}
                   {parentChoices.hidden > 0 && (
                     <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.45 }}>
@@ -773,10 +778,11 @@ export default function OrgSetup() {
               {['section', 'department'].includes(modal.kind) && (
                 <div>
                   <label style={labelSt}>{tr('ฝ่าย (Division)')}</label>
+                  {/* gate ด้วย org:manage_divisions — คีย์เดียวกับ RLS ของตาราง org_divisions (ห้ามลงทะเบียน key ที่โค้ดไม่ใช้) */}
                   <SearchSelect value={formDivision} disabled={!canDivisions}
                     placeholder={tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —')}
-                    options={divisionsSync().map(d => ({ id: d.code, label: d.label }))}
-                    onChange={({ id }) => setFormDivision(id || '')} />
+                    options={[{ id: '', label: tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —') }, ...divisionsSync().map(d => ({ id: d.code, label: tr(d.label) }))]}
+                    onChange={({ id, opt }) => { if (opt) setFormDivision(id); }} />
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                     {tr("ใช้แยก “สกิลของฝ่ายไหน” — ติดที่ตัวบนสุดพอ ตัวลูกตกทอดเอง")}
                     {/* ส่วนงานมีแม่เป็น Plant แล้ว (20/11) แต่ชั้นบนไม่มีป้ายฝ่ายให้ตกทอด ⇒ ไม่ใช่ "ปล่อยว่างได้" */}
