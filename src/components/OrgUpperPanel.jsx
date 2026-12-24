@@ -3,6 +3,7 @@
  * ที่มา (user 22/12): แท็บนี้เคยเริ่มที่ส่วนงาน ⇒ admin เห็นแค่ส่วนลงไป ทั้งที่มีสิทธิ์ org:manage และ RLS เปิดให้ครบ
  *   · กดแถว = กรองส่วนงานในคอลัมน์ถัดไป (จำนวนที่ซ่อนเขียนไว้ที่คอลัมน์นั้น) · กดซ้ำ = เลิกกรอง
  *   · แถว "ยังไม่ลงผัง" มาจากทะเบียนบริษัท/Cost Center (orgUpper.registryGaps) — ➕ เปิดโมดัลเดิมพร้อมเติมชื่อ/รหัสให้
+ *   · iNet: ชั้นบนเพิ่ม/แก้ได้เฉพาะ super user ของกลุ่ม (ฐานตัดสินซ้ำ · 20261225a) ⇒ คนอื่นไม่เห็นปุ่ม (`registry.seesAll`)
  *   · เพิ่ม/แก้/ปิด/ลบ ใช้ตัวจัดการชุดเดียวกับชั้นหน่วย (ส่งเข้ามาเป็น props) ห้ามเขียน DB เองในไฟล์นี้
  */
 import { useMemo, useState } from 'react';
@@ -30,9 +31,10 @@ export function GapTag() {
   return <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--amber)', whiteSpace: 'nowrap' }}>{tr('ยังไม่ลงผัง')}</span>;
 }
 
-export default function OrgUpperPanel({ nodes, registry, selected, onSelect, canManage, sectionCountOf, onAdd, renderActions }) {
+export default function OrgUpperPanel({ nodes, registry, selected, onSelect, canManage: canOrg, sectionCountOf, onAdd, renderActions }) {
   const [showGaps, setShowGaps] = useState(true);
-  const { gaps, failed, reload } = registry;
+  const { gaps, failed, reload, seesAll } = registry;
+  const canManage = canOrg && seesAll;
   const rows = useMemo(() => upperRows(showGaps ? [...nodes, ...gaps] : nodes), [nodes, gaps, showGaps]);
   const realCount = rows.filter(r => !isRegistryGap(r.node)).length;
 
@@ -48,6 +50,9 @@ export default function OrgUpperPanel({ nodes, registry, selected, onSelect, can
         )}
         <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto' }}>{tr('กดแถวเพื่อดูเฉพาะส่วนงานใต้หน่วยนั้น')}</span>
       </div>
+      {!seesAll && (
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{tr('เห็นเฉพาะสายโรงงานของคุณ · ชั้นบนเพิ่ม/แก้ได้โดย super user ของกลุ่ม')}</div>
+      )}
       {failed && (
         <NoticeBar tone="warn" style={{ marginBottom: 8 }} action={{ label: 'โหลดใหม่', onClick: reload }}>
           {tr(registryFailText('ทะเบียนบริษัท/โรงงาน'))}

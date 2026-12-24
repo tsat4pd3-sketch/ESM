@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ORG_LEVEL_META, upperChildKinds, isRegistryGap, upperPath, isUnderUpper, upperRows, upperShapeBlockReason,
+  ORG_LEVEL_META, UPPER_PARENT_KINDS, upperChildKinds, isRegistryGap, upperPath, isUnderUpper, upperRows, upperShapeBlockReason,
   activeChildrenOfUpper, plantsOfCostCenters, registryGaps, companyTreeStatus,
 } from '../orgUpper.js';
 import { orgSaveBlockReason } from '../orgNodeEdit.js';
@@ -125,4 +125,22 @@ test('ด่านหน้า: 4 แท็บใช้ทะเบียน/ก
   assert.match(page, /teamGroups\.map/);
   assert.match(tree, /printOrgChart\(\{ \.\.\.opts, nodes \}\)/);
   assert.ok(Object.keys(ORG_LEVEL_META).filter(isUpperKind).every(k => new RegExp(`\\b${k}: '`).test(page)), 'KIND_LABEL/PARENT_LABEL ต้องมีชั้นบนครบ');
+});
+
+test('🏛️ iNet: ชั้นบนเป็นของ super user — จอซ่อนปุ่มตรงกับด่านในฐาน (20261225a)', () => {
+  const read = (p) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
+  const hook = read('src/utils/useOrgRegistry.js');
+  assert.match(hook, /const seesAll = !IS_GROUP \|\| isSuper;/, 'ระบบเดิมต้องเห็น/จัดการได้เหมือนเดิม');
+  assert.match(hook, /!seesAll \? \[\]/, 'คนที่เห็นผังไม่ครบ ห้ามโชว์แถว "ยังไม่ลงผัง"');
+  assert.match(read('src/components/OrgUpperPanel.jsx'), /const canManage = canOrg && seesAll;/);
+  // แม่ของแต่ละชั้นใน SQL ต้องตรงกับ UPPER_PARENT_KINDS
+  const sql = read('inet/migrations/group/20261225a_grp_org_upper_manage_main.sql');
+  const shape = sql.slice(sql.indexOf('function grp.upper_shape_ok'), sql.indexOf('function grp.tree_plants'));
+  for (const [kind, parents] of Object.entries(UPPER_PARENT_KINDS)) {
+    if (!isUpperKind(kind)) continue;
+    const line = shape.split('\n').find(l => l.includes(`when '${kind}'`));
+    assert.ok(line, `SQL ไม่มีกฎของ ${kind}`);
+    const inSql = [...line.slice(line.indexOf('then')).matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort();
+    assert.deepEqual(inSql, [...parents].filter(Boolean).sort(), `แม่ของ ${kind} ไม่ตรงกัน`);
+  }
 });

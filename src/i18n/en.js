@@ -22090,6 +22090,7 @@ const EN = {
   "เพิ่มชั้นที่อยู่เหนือก่อน": "Add the level above first",
   "เพิ่มเข้าผัง": "Add to chart",
   "ยังไม่มีชั้นบนในผัง": "No upper levels in the chart yet",
+  "เห็นเฉพาะสายโรงงานของคุณ · ชั้นบนเพิ่ม/แก้ได้โดย super user ของกลุ่ม": "Showing only your plant's branch · upper levels can be added or edited by the group's super user",
   "กลุ่มบริษัท": "Company group",
   "กลุ่มธุรกิจ (SPG)": "Business group (SPG)",
   "อยู่ภายใต้ กลุ่มบริษัท": "Under company group",

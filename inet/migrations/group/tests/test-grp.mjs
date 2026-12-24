@@ -819,6 +819,57 @@ await db.exec(`insert into public.org_nodes values
   ok((await q(`select grp.site_of(id) s from public.org_nodes where id = 'b0000000-0000-4000-8000-000000000041'`))[0].s === P4, 'E7: ส่วนงานใต้ P4 ยังเป็นไซต์ P4');
   ok((await q(`select '${sid(3, '3140')}' = any(grp.plants_under('${TSG}')) and '${P4}' = any(grp.plants_under('${AMF}')) x`))[0].x === true, 'E7: TSG/AMF ไล่ลงถึงโรงงาน (TSPT-P4 · P4)');
   ok(JSON.stringify((await card('A')).see) === seeA, 'E7: บัตรคนเดิมไม่เปลี่ยน');
+  // ── ขั้น E9 (20261225a): super user เห็น/จัดการชั้นบนจากจอ · เพิ่มหน่วยแล้วอ่านแถวกลับได้ ──
+  {
+    const E9 = '20261225a_grp_org_upper_manage_main.sql';
+    const E9RB = '20261225_grp_org_upper_manage.rollback_main.sql';
+    const asG = async (k, fn) => {
+      const claims = { sub: ids[k], role: 'authenticated', grp: await card(k) };
+      await db.exec(`set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify(claims)}', false);`);
+      try { return await fn(); } finally { await db.exec(`reset role; select set_config('request.jwt.claims', '', false);`); }
+    };
+    const NEW = 'e9000000-0000-4000-8000-000000000001';
+    const vis = async (k) => (await asG(k, () => q(`select id from public.org_nodes order by id`))).map((r) => r.id).join();
+    const addNode = (k, kind, parent, id = NEW) => asG(k, () => err(`insert into public.org_nodes (id, kind, name, code, parent_id) values ('${id}', '${kind}', 'X', '9999', ${parent ? `'${parent}'` : 'null'}) returning id`));
+    const wipe = () => db.exec(`delete from public.org_nodes where id::text like 'e9000000%'`);
+    const touch = (k, id) => asG(k, async () => { try { return (await q(`update public.org_nodes set name = name where id = '${id}' returning id`)).length; } catch { return -1; } });
+    const pols = async () => JSON.stringify(await q(`select policyname, cmd, permissive, qual, with_check from pg_policies where tablename = 'org_nodes' order by 1`));
+    const fnDef = async () => (await q(`select pg_get_functiondef('grp.visible_nodes()'::regprocedure) d`))[0].d;
+    const all = (await q(`select id from public.org_nodes order by id`)).map((r) => r.id).join();
+    const v0 = { A: await vis('A'), D: await vis('D'), N: await vis('N') };
+    const [p0, f0] = [await pols(), await fnDef()];
+    ok((await vis('B')) !== all && (await addNode('A', 'section', P4)) !== null, 'E9 ก่อนแก้: super เห็นผังไม่ครบ + เพิ่มส่วนงานแบบหน้าจอถูกตีกลับ (ยืนยันปัญหา)');
+    for (let i = 0; i < 2; i++) await db.exec(load(E9, 'thai_summit_esm'));
+    ok((await vis('B')) === all, 'E9: super เห็นผังครบทุกโหนด รวม SPG/บริษัทที่ยังไม่มีโรงงาน (รัน 2 รอบ)');
+    for (const k of ['A', 'D', 'N']) ok((await vis(k)) === v0[k], `E9: ${k} (ไม่ใช่ super) เห็นผังเท่าเดิมทุกโหนด`);
+    ok((await addNode('A', 'section', P4)) === null, 'E9: admin P4 เพิ่มส่วนงานใต้ P4 แล้วอ่านแถวกลับได้'); await wipe();
+    ok((await addNode('A', 'section', sid(3, '2110'))) !== null, 'E9: admin P4 เพิ่มส่วนงานใต้ TSAT-P1 ไม่ได้');
+    for (const [kind, parent] of [['spg', TSG], ['company', AMF], ['plant', AMF], ['plant', sid(2, '1100')]]) {
+      ok((await addNode('B', kind, parent)) === null, `E9: super เพิ่ม ${kind} ได้`); await wipe();
+      for (const k of ['A', 'D', 'N']) ok((await addNode(k, kind, parent)) !== null, `E9: ${k} เพิ่ม ${kind} ไม่ได้`);
+    }
+    for (const [kind, parent] of [['spg', AMF], ['company', TSG], ['plant', TSG], ['plant', P4], ['spg', null], ['company_group', TSG]])
+      ok((await addNode('B', kind, parent)) !== null, `E9: super วาง ${kind} ผิดชั้น = ถูกปฏิเสธ`);
+    ok((await touch('B', AMF)) === 1 && (await touch('B', TSG)) === 1 && (await touch('B', sid(3, '2110'))) === 1, 'E9: super แก้ชื่อ กลุ่ม/SPG/โรงงานได้');
+    for (const k of ['A', 'D', 'N']) ok((await touch(k, AMF)) < 1 && (await touch(k, P4)) < 1 && (await touch(k, sid(3, '2110'))) < 1, `E9: ${k} แก้ชั้นบนไม่ได้`);
+    // ย้ายโรงงาน + ปิด/เปิด + โรงงานใหม่ใช้ได้ทันทีโดยบัตรเดิม
+    ok((await asG('B', () => q(`update public.org_nodes set is_active = false where id = '${sid(3, '3210')}' returning id`))).length === 1
+      && (await asG('B', () => q(`update public.org_nodes set is_active = true where id = '${sid(3, '3210')}' returning id`))).length === 1, 'E9: super ปิดโรงงานแล้วเปิดกลับได้');
+    ok((await asG('B', async () => { const a = await err(`insert into public.org_nodes (id, kind, name, code, parent_id) values ('${NEW}', 'plant', 'X', '9999', '${AMF}') returning id`);
+      const b = await err(`insert into public.org_nodes (id, kind, name, parent_id) values ('e9000000-0000-4000-8000-000000000002', 'section', 'S', '${NEW}') returning id`);
+      const c = (await q(`delete from public.org_nodes where id::text like 'e9000000%' returning id`)).length; return a === null && b === null && c === 2; })),
+      'E9: super เพิ่มโรงงานใหม่ → เพิ่มส่วนงานใต้โรงงานนั้น → ลบ ได้ในบัตรใบเดิม');
+    ok((await asG('A', async () => (await q(`delete from public.org_nodes where id = '${P4}' returning id`)).length)) === 0, 'E9: admin P4 ลบโหนดโรงงานตัวเองไม่ได้');
+    ok((await asG('A', () => err(`update public.org_nodes set kind = 'spg', parent_id = '${TSG}' where id = 'b0000000-0000-4000-8000-000000000041'`))) !== null, 'E9: admin P4 เปลี่ยนส่วนงานเป็น SPG ไม่ได้');
+    await db.exec(`delete from grp.super_users where profile_id = '${ids.B}'`);
+    ok((await addNode('B', 'spg', TSG)) !== null && (await touch('B', AMF)) < 1, 'E9: ถอด super แล้วแก้ชั้นบนไม่ได้ทันที'); await wipe();
+    await db.exec(`insert into grp.super_users (profile_id, note) values ('${ids.B}', 'เทส')`);
+    ok((await fail(load(E9, 'thai_summit_2'))) !== null && (await fail(load(E9, 'postgres'))) !== null, 'E9: รันนอกฐาน INET = ถูกปฏิเสธ');
+    await db.exec(load(E9RB, 'thai_summit_esm'));
+    ok((await pols()) === p0 && (await fnDef()) === f0, 'E9 rollback: policy + ฟังก์ชันกลับเป็นของเดิมเป๊ะ');
+    ok((await vis('A')) === v0.A && (await q(`select to_regprocedure('grp.me_is_super()') x`))[0].x === null, 'E9 rollback: ฟังก์ชันใหม่ถูกถอดหมด');
+    ok((await q(`select id from public.org_nodes order by id`)).map((r) => r.id).join() === all, 'E9: จบแล้วผังเท่าเดิม');
+  }
   // ใช้ร่วมกับ E6
   await db.exec(load('20261220a_grp_overview_main.sql', 'thai_summit_esm'));
   const ut = async (k, node) => { try { return (await q(`select public.grp_user_target('${ids[k]}', '${node}') t`))[0].t; } catch (e) { return e.message; } };
