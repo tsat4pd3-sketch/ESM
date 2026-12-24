@@ -27,6 +27,7 @@ import { auditPrefix, auditWindow, dueByNextPlan, issueState, nextAuditNo, planE
 import { ISSUE_COLS, IssueModal, StateChip, useIssueRights } from './issues5s';
 import { getWorkDate } from '../../utils/workDate';
 import Icon from '../../components/Icon';
+import { DeleteButton } from '../../components/IconButton';
 import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
@@ -44,15 +45,15 @@ const photoOf = (iss) => iss?.preview || iss?.photo_before?.[0] || null;
 /**
  * @param {{ year: number, edit: any|null, ctx: { areas: any[], checklist: any[], team: any[], plans: any[], pass: any, scoresOf: (id:string)=>Record<string,number>, issuesOf?: ()=>Record<string,any> }, onClose: ()=>void, onSaved: ()=>void }} p
  */
-export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ctx, onClose, onSaved }) {
+export function AuditForm({ year, edit, initialArea = '', onDelete = undefined, kind = null, rights: rightsIn = null, ctx, onClose, onSaved }) {
   const { role: appRole } = useContext(UserContext) || {};
   const [type, setType] = useState(edit?.audit_type || kind || 'SELF');
-  const [area, setArea] = useState(edit?.act_area || ctx.areas[0]?.act_area || '');
+  const [area, setArea] = useState(edit?.act_area || initialArea || ctx.areas[0]?.act_area || '');
   const [at, setAt] = useState(edit ? toLocal(edit.audited_at) : nowLocal());
   const [team, setTeam] = useState(() => {
     if (edit?.team) return edit.team;
     const d = (edit ? toLocal(edit.audited_at) : nowLocal()).slice(0, 10);
-    const a = edit?.act_area || ctx.areas[0]?.act_area || '';
+    const a = edit?.act_area || initialArea || ctx.areas[0]?.act_area || '';
     const p = (ctx.plans || []).find(x => x.act_area === a && planStart(x) <= d && d <= planEnd(x));
     return p?.team || 'A';
   });
@@ -246,7 +247,7 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
   return (
     /* 05/12 (user "เลื่อนแล้วฉากหลังทะลุ"): หัว · เนื้อหา (เลื่อนได้ส่วนเดียว) · แถบล่าง — <Modal> ตรึงหัว/ท้ายให้แล้ว
        busy || cropFor: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบตรวจทิ้ง */
-    <Modal width={760} busy={busy || !!cropFor} onClose={onClose}
+    <Modal width={560} busy={busy || !!cropFor} onClose={onClose}
       title={<>{tr(edit ? 'แก้ไขใบตรวจ' : 'บันทึกใบตรวจ 5ส')} {edit ? <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--muted)' }}>{edit.audit_no}</span> : null}</>}
       footer={<>
         {/* แถบล่าง (footer ของ <Modal>) — ความคืบหน้า · ผลรวม · เหตุที่ยังบันทึกไม่ได้ · 05/12 user: "ต้องประเมินครบก่อนค่อยบันทึกได้" */}
@@ -274,6 +275,7 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
               )}
             </div>
             <span style={{ display: 'flex', gap: 8 }}>
+              {onDelete && <DeleteButton onClick={onDelete} disabled={busy} title={tr('ลบใบตรวจ')} />}
               <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
               <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={blockers.length > 0}
                 title={blockers.length ? blockers.join(' · ') : undefined}>{tr('บันทึกผลตรวจ')}</BusyButton>

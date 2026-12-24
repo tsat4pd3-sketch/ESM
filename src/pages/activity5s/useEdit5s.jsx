@@ -1,5 +1,5 @@
 /* ══ ♻️ 5S → Edit Data → ใบตรวจ (29/11 · loop smf01) — คืน { tools, body } ให้หน้าวาง ═══════════════════════════════
-   · รายการใบตรวจของปี (กรอง ประเภท · พื้นที่ · เดือน) · คลิกแถว = เลือก · ดับเบิลคลิก/แก้ไข = ฟอร์ม (`auditForm.jsx`)
+   · 24/12 หน้าตรวจสอบ (UI §6.73): แถว = พื้นที่ + สถานะ · กด + (หรือดับเบิลคลิก) = popup ตรวจ/แก้ไข/ลบ (`auditForm.jsx`)
    · เพิ่ม = ใบใหม่ · ลบ = ลบคะแนนก่อนแล้วลบหัวใบ (นับแถวจริง — RLS ปฏิเสธ = 0 แถว) · เขียน = สิทธิ์ act_5s:manage
    · 05/12 รอบ 2: แยกเป็น 2 ส่วน "ตรวจประเมิน: Self" / "ตรวจประเมิน: Committee" (`kind`) — ใบใหม่ได้ประเภทของส่วนนั้น
      · ช่วงวันที่ตามแผน: Self ก่อนวันเริ่มรอบ · Committee อยู่ในช่วง (`auditWindow` ใน dash.js · ตรวจในฟอร์ม)
@@ -14,6 +14,7 @@ import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { Table5s } from './setting';
 import { AuditForm } from './auditForm';
+import { CheckPlus, CheckState } from '../../components/StdCheck';
 import { passOf } from './dash.js';
 
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -50,8 +51,7 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
   const [typePick, setTypeF] = useState('');
   const typeF = kind || typePick;
   const [areaF, setAreaF] = useState('');
-  const [monthF, setMonthF] = useState(0);
-  const [pick, setPick] = useState(null);
+  const [monthF, setMonthF] = useState(() => (year === new Date().getFullYear() ? new Date().getMonth() + 1 : 0));   // หน้าตรวจสอบ = เปิดมาเห็นเดือนนี้ (UI §6.73)
   const [form, setForm] = useState(null);
   const areaOf = useMemo(() => new Map(areas.map(a => [a.act_area, a])), [areas]);
   const nameOf = useMemo(() => new Map((data?.team || []).map(m => [m.employee_code, m.employee_name || m.employee_code])), [data]);
@@ -60,20 +60,31 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
     .filter(a => (!typeF || a.audit_type === typeF) && (!areaF || a.act_area === areaF) && (!monthF || new Date(a.audited_at).getMonth() + 1 === monthF)
       && (!needle || `${a.audit_no} ${areaOf.get(a.act_area)?.act_area_name || ''} ${(a.auditors || []).map(c => nameOf.get(c) || c).join(' ')}`.toLowerCase().includes(needle)))
     .sort((a, b) => String(b.audited_at).localeCompare(String(a.audited_at)));
-  const current = rows.find(r => r.act_audit === pick) || null;
+  /* ➕ หน้าตรวจสอบ (24/12 · UI §6.73): แถว = พื้นที่ที่ต้องตรวจ + สถานะ · ตรวจหลายใบ = หลายแถว ·
+     พื้นที่ที่ยังไม่มีใบในช่วงที่ดู = 1 แถว "ยังไม่ตรวจ" (Committee ที่เดือนนั้นไม่มีแผน = "ไม่มีแผนเดือนนี้" ไม่นับว่าค้าง) */
+  const audited = new Set((data?.audits || []).filter(a => (!typeF || a.audit_type === typeF) && (!monthF || new Date(a.audited_at).getMonth() + 1 === monthF)).map(a => a.act_area));
+  const planned = new Set((data?.plans || []).filter(p => !monthF || p.month === monthF).map(p => p.act_area));
+  const todo = !data || data.err ? [] : areas
+    .filter(a => a.status !== 'Inactive' && !audited.has(a.act_area) && (!areaF || a.act_area === areaF)
+      && (!needle || `${a.area_code} ${a.act_area_name}`.toLowerCase().includes(needle)))
+    .map(a => ({ act_audit: `todo-${a.act_area}`, act_area: a.act_area, todo: true, noPlan: typeF === 'COMMITTEE' && !planned.has(a.act_area) }));
+  const list = [...todo.filter(t => !t.noPlan), ...rows, ...todo.filter(t => t.noPlan)];
 
   const cfg = {
     key: 'act_audit',
     columns: [
-      { key: 'audit_no', label: 'เลขที่', mono: true, width: 150 },
-      { key: 'audited_at', label: 'วันที่ตรวจ', width: 100, render: (r) => fmtAt(r.audited_at) },
-      ...(kind ? [] : [{ key: 'audit_type', label: 'ประเภท', width: 100, render: (r) => (r.audit_type === 'COMMITTEE' ? 'Committee' : 'Self') }]),
       { key: 'act_area', label: 'พื้นที่', render: (r) => { const a = areaOf.get(r.act_area); return a ? `${a.area_code} ${a.act_area_name}` : '-'; } },
+      { key: 'result', label: 'สถานะ', width: 130, render: (r) => (r.todo
+        ? <CheckState tone={r.noPlan ? 'none' : 'warn'}>{tr(r.noPlan ? 'ไม่มีแผนเดือนนี้' : 'ยังไม่ตรวจ')}</CheckState>
+        : <CheckState tone={r.result === 'PASS' ? 'ok' : r.result ? 'bad' : 'none'}>{r.result === 'PASS' ? tr('ผ่าน') : r.result ? tr('ต้องปรับปรุง') : '-'}</CheckState>) },
+      { key: 'percent_score', label: '%', align: 'right', width: 70, render: (r) => (r.todo ? '-' : Number(r.percent_score).toFixed(2)) },
+      { key: 'audited_at', label: 'วันที่ตรวจ', width: 100, render: (r) => (r.todo ? '-' : fmtAt(r.audited_at)) },
+      ...(kind ? [] : [{ key: 'audit_type', label: 'ประเภท', width: 100, render: (r) => (r.todo ? '-' : r.audit_type === 'COMMITTEE' ? 'Committee' : 'Self') }]),
       ...(kind === 'SELF' ? [] : [{ key: 'team', label: 'ทีม', width: 56, render: (r) => r.team || '-' }]),
       { key: 'auditors', label: 'ผู้ตรวจ', render: (r) => (r.auditors || []).map(c => nameOf.get(c) || c).join(', ') || '-' },
-      { key: 'total_score', label: 'คะแนน', align: 'right', width: 70, render: (r) => Number(r.total_score).toFixed(2) },
-      { key: 'percent_score', label: '%', align: 'right', width: 70, render: (r) => Number(r.percent_score).toFixed(2) },
-      { key: 'result', label: 'ผล', width: 100, render: (r) => (r.result === 'PASS' ? tr('ผ่าน') : r.result ? tr('ต้องปรับปรุง') : '-') },
+      { key: 'audit_no', label: 'เลขที่', mono: true, width: 150, render: (r) => r.audit_no || '-' },
+      { key: 'plus', label: '', width: 48, align: 'right', render: (r) => canEdit && (
+        <CheckPlus done={!r.todo} name={areaOf.get(r.act_area)?.act_area_name || ''} onClick={(e) => { e.stopPropagation(); openRow(r); }} />) },
     ],
   };
 
@@ -89,22 +100,20 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
     const issues = Object.fromEntries((is.data || []).map(i => [i.act_checklist, i]));
     setForm({ edit: r, scores: map, issues });
   };
-  const remove = async () => {
-    if (!current) return;
+  const openRow = (r) => (r.todo ? setForm({ edit: null, area: r.act_area, scores: {}, issues: {} }) : openEdit(r));
+  const remove = async (current) => {
     if (!await askConfirm(`${tr('ลบใบตรวจ')} ${current.audit_no} ?`)) return;
     const del = await supabase.from('act02_audit_score').delete().eq('act_audit', current.act_audit);
     if (!checkWrite(del, tr('ลบคะแนน'))) return;
     const res = await supabase.from('act02_audit').delete().eq('act_audit', current.act_audit).select('act_audit');
     if (!checkWriteRows(res, tr('ลบใบตรวจ'))) return;
     toast.success(`${tr('ลบใบตรวจ')} ${current.audit_no} ${tr('แล้ว')}`);
-    setPick(null); reload();
+    setForm(null); reload();
   };
 
-  const why = !canEdit ? 'ไม่มีสิทธิ์แก้ 5S' : 'คลิกเลือกใบตรวจในตารางก่อน';
+  const why = 'ไม่มีสิทธิ์แก้ 5S';
   const tools = active ? [
     { key: 'add', label: 'เพิ่ม', onClick: () => setForm({ edit: null, scores: {}, issues: {} }), disabled: !canEdit || !data, why },
-    { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(canEdit && current), why },
-    { key: 'delete', label: 'ลบ', onClick: remove, disabled: !(canEdit && current), why },
   ] : [];
 
   const mS = monthsShort();
@@ -125,14 +134,13 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
           <option value={0}>{tr('ทุกเดือน')}</option>
           {mS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{data ? `${rows.length} ${tr('ใบ')}` : tr('กำลังโหลด…')}</span>
       </div>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล 5S')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
-      <Table5s cfg={cfg} rows={rows} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => canEdit && openEdit(r)}
-        empty={data ? tr(canEdit ? 'ยังไม่มีใบตรวจตามตัวกรอง — กด เพิ่ม' : 'ยังไม่มีใบตรวจตามตัวกรอง') : tr('กำลังโหลด…')} />
+      <Table5s cfg={cfg} rows={list} ctx={{}} selected={null} onSelect={() => {}} onOpen={(r) => canEdit && openRow(r)}
+        empty={data ? tr('ไม่มีรายการ') : tr('กำลังโหลด…')} />
       {form && data && (
-        <AuditForm year={year} edit={form.edit} kind={kind} rights={rights}
+        <AuditForm year={year} edit={form.edit} initialArea={form.area} onDelete={form.edit ? () => remove(form.edit) : undefined} kind={kind} rights={rights}
           ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, duePlans: data.duePlans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}
           onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />
       )}
