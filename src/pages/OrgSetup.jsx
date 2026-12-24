@@ -22,6 +22,8 @@ import OrgAssignmentsPanel from '../components/OrgAssignmentsPanel';   // 👔 �
 import LineSelect from '../components/LineSelect';
 import PersonSelect from '../components/PersonSelect';
 import CostCenterSelect from '../components/CostCenterSelect';
+import SearchSelect from '../components/SearchSelect';
+import Segmented from '../components/Segmented';
 import SimpleMasterPanel from '../components/SimpleMasterPanel';   // 🏢 ทะเบียนบริษัทในกลุ่ม (25/11)
 import { masterDeleteGuard } from '../utils/masterRefs';
 import { invalidateCompanies } from '../utils/useCompanies';
@@ -418,11 +420,11 @@ export default function OrgSetup() {
 
   return (
     <Page>
-      <PageHeader title={tr('แผนผังองค์กร')} icon="🏢"
-        sub={tr('จัดการโครงสร้าง กลุ่มบริษัท → SPG → บริษัท → โรงงาน → Section/ส่วน → Department/แผนก → Group/กลุ่ม พร้อม Cost Center (master data ที่หน้าอื่นใช้อ้างอิง)')}
-        tabs={[{ key: 'tree', label: tr("มุมมองผัง") }, { key: 'manage', label: tr("จัดการหน่วยงาน") },
-               { key: 'teams', label: tr("ทีม (จัดกะ)") }, { key: 'companies', label: tr("บริษัทในกลุ่ม") }]}
-        tab={tab} onTab={setTab} />
+      <PageHeader title={tr('แผนผังองค์กร')}
+        tabs={[{ key: 'tree', label: 'มุมมองผัง' }, { key: 'manage', label: 'จัดการหน่วยงาน' },
+               { key: 'teams', label: 'ทีม (จัดกะ)' }, { key: 'companies', label: 'บริษัทในกลุ่ม' }]}
+        tab={tab} onTab={setTab}
+        tools={[{ key: 'refresh', onClick: fetchAll }]} />
 
       {/* ซ่อนปุ่มได้ ห้ามซ่อนเหตุผล (UI-CONVENTIONS §6.9) — ต้องรู้ว่าแก้อะไรได้/ไม่ได้ และต้องไปขอใคร */}
       {!isAdmin && (
@@ -653,7 +655,7 @@ export default function OrgSetup() {
                   <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{<><Icon glyph="✍️" size="1em" /> {tr('ผู้เซ็น/อนุมัติใบค่าฝีมือ — ส่วน')}</>} {node.name}{key ? ` (${key})` : ''}</strong>
                   {sgEdit && (
                     <BusyButton bare onClick={saveSigners} busy={sgSaving} busyLabel={tr('กำลังบันทึก...')} disabled={!key}
-                      style={{ padding: '7px 18px', background: sgSaving || !key ? 'var(--muted)' : 'var(--accent)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: sgSaving || !key ? 'default' : 'pointer' }}>
+                      style={{ padding: '7px 18px', background: sgSaving || !key ? 'var(--muted)' : 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: sgSaving || !key ? 'default' : 'pointer' }}>
                       {tr('บันทึก')}
                     </BusyButton>
                   )}
@@ -667,7 +669,7 @@ export default function OrgSetup() {
                   {tr("ตั้งครั้งเดียวต่อส่วนงาน ใช้ร่วมทุกไลน์ในส่วนนี้ (หัวหน้างานรายไลน์ตั้งที่หน้าจัดการไลน์")})
                 </InfoMore>
                 {!key && <div style={{ fontSize: 11, color: 'var(--amber)', marginBottom: 8 }}>{tr('⚠ ส่วนนี้ยังไม่มี Code/ชื่อที่ตรงกับ production_lines.section — ใบค่าฝีมืออาจดึงไม่เจอ')}</div>}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
                   {/* 2026-09-07: ผู้เซ็นเลือกจากทะเบียนผู้ใช้ผ่าน <PersonSelect> (allowFree — HR/TA อาจไม่มีบัญชี ESM · เก็บ snapshot ชื่อเหมือนเดิม) */}
                   <div><label style={labelSt}>{tr('ผู้จัดการต้นสังกัด')}</label><PersonSelect value={sgManager} onChange={({ name }) => setSgManager(name)} disabled={!sgEdit} style={{ marginTop: 4 }} inputStyle={sgEdit ? undefined : { opacity: 0.6 }} /></div>
                   <div><label style={labelSt}>{tr('เจ้าหน้าที่ TA')}</label><PersonSelect value={sgTA} onChange={({ name }) => setSgTA(name)} disabled={!sgEdit} style={{ marginTop: 4 }} inputStyle={sgEdit ? undefined : { opacity: 0.6 }} /></div>
@@ -692,9 +694,9 @@ export default function OrgSetup() {
 
       {modal && (
         <Modal title={modal.editing ? `${tr("แก้ไข")} ${tr(KIND_LABEL[modal.kind])}` : `${tr("เพิ่ม")} ${tr(KIND_LABEL[modal.kind])}`}
-          width={420} busy={saving} onClose={() => setModal(null)}
+          width={560} busy={saving} onClose={() => setModal(null)}
           footer={<>
-                <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
+                <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
                   {tr('บันทึก')}
                 </BusyButton>
                 <button type="button" className="pg-btn sm" onClick={() => setModal(null)} style={{ flex: 1 }}>
@@ -709,11 +711,10 @@ export default function OrgSetup() {
               {modal.kind !== 'company_group' && (
                 <div>
                   <label style={labelSt}>{tr(PARENT_LABEL[modal.kind])}</label>
-                  <select value={modal.parentId ?? ''} onChange={e => setModal(m => ({ ...m, parentId: e.target.value || null }))}>
-                    {UPPER_PARENT_KINDS[modal.kind] && <option value="">{modal.kind === 'section' ? tr('ยังไม่ผูกโรงงาน') : tr('— เลือก —')}</option>}
-                    {isAdmin && modal.kind === 'department' && <option value="">{tr('ขึ้นตรงฝ่าย — ไม่อยู่ใต้ Section ใด')}</option>}
-                    {parentChoices.rows.map(o => <option key={o.id} value={o.id}>{tr(o.label)}</option>)}
-                  </select>
+                  <SearchSelect value={modal.parentId ?? ''}
+                    placeholder={UPPER_PARENT_KINDS[modal.kind] ? (modal.kind === 'section' ? tr('ยังไม่ผูกโรงงาน') : tr('— เลือก —')) : (isAdmin && modal.kind === 'department' ? tr('ขึ้นตรงฝ่าย — ไม่อยู่ใต้ Section ใด') : tr('— เลือก —'))}
+                    options={parentChoices.rows.map(o => ({ id: o.id, label: o.label }))}
+                    onChange={({ id }) => setModal(m => ({ ...m, parentId: id || null }))} />
                   {/* 🔴 กรองแถวออกแล้วต้องเขียนบนจอว่าซ่อนกี่รายการ — ไม่งั้นดูเหมือนผังมีแค่นี้ */}
                   {parentChoices.hidden > 0 && (
                     <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.45 }}>
@@ -759,10 +760,11 @@ export default function OrgSetup() {
               {['section', 'department'].includes(modal.kind) && (
                 <div>
                   <label style={labelSt}>{tr('ประเภทแรงงาน (Direct/Indirect)')}</label>
-                  <select value={formLaborType} onChange={e => setFormLaborType(e.target.value)}>
-                    <option value="direct">{tr('Direct — ฝ่ายผลิต (operator ทำงานผลิตโดยตรง)')}</option>
-                    <option value="indirect">{tr('Indirect — สนับสนุน (ช่างซ่อมบำรุง/QA/ธุรการ/ขาย)')}</option>
-                  </select>
+                  <Segmented size="sm" value={formLaborType} onChange={setFormLaborType}
+                    options={[
+                      { value: 'direct', label: 'Direct — ฝ่ายผลิต' },
+                      { value: 'indirect', label: 'Indirect — สนับสนุน' },
+                    ]} />
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                     {tr("พนักงานใน")}{modal.kind === 'section' ? tr("ส่วน") : tr("แผนก")}{tr('นี้จะถูกจัดเป็นประเภทนี้อัตโนมัติ')}{modal.kind === 'section' ? tr(" (แผนกตั้งทับได้)") : tr(" (ช่างส่วนใหญ่อยู่ระดับแผนก)")}
                   </div>
@@ -771,14 +773,10 @@ export default function OrgSetup() {
               {['section', 'department'].includes(modal.kind) && (
                 <div>
                   <label style={labelSt}>{tr('ฝ่าย (Division)')}</label>
-                  {/* gate ด้วย org:manage_divisions — คีย์นี้ถูกลงทะเบียนใน permission_catalog
-                      + ใช้เป็น RLS ของตาราง org_divisions อยู่แล้ว แต่ไม่เคยมีโค้ดฝั่ง UI เรียก
-                      = ติ๊กใน /permissions แล้วไม่มีผล (กฎ: ห้ามลงทะเบียน key ที่โค้ดไม่ใช้) */}
-                  <select value={formDivision} disabled={!canDivisions}
-                    onChange={e => setFormDivision(e.target.value)}>
-                    <option value="">{tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —')}</option>
-                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{tr(d.label)}</option>)}
-                  </select>
+                  <SearchSelect value={formDivision} disabled={!canDivisions}
+                    placeholder={tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —')}
+                    options={divisionsSync().map(d => ({ id: d.code, label: d.label }))}
+                    onChange={({ id }) => setFormDivision(id || '')} />
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                     {tr("ใช้แยก “สกิลของฝ่ายไหน” — ติดที่ตัวบนสุดพอ ตัวลูกตกทอดเอง")}
                     {/* ส่วนงานมีแม่เป็น Plant แล้ว (20/11) แต่ชั้นบนไม่มีป้ายฝ่ายให้ตกทอด ⇒ ไม่ใช่ "ปล่อยว่างได้" */}
@@ -878,10 +876,10 @@ function DivBadge({ node, nodes }) {
   if (!eff) return null;
   const m = divisionsSync().find(d => d.code === eff);
   return (
-    <span title={own ? tr('ติดป้ายที่ตัวนี้เอง') : tr('ตกทอดจากตัวแม่')}
+    <span data-tip={own ? tr('ติดป้ายที่ตัวนี้เอง') : tr('ตกทอดจากตัวแม่')}
       style={{
         fontSize: 11, padding: '1px 6px', borderRadius: 'var(--r-pill)', whiteSpace: 'nowrap',
-        border: `1px solid ${(m?.color || 'var(--border)')}${own ? '' : '55'}`,
+        border: `1px solid ${m?.color ? tint(m.color, own ? 'line' : 'dim') : 'var(--border)'}`,
         color: m?.color || 'var(--muted)', opacity: own ? 1 : 0.6,
       }}>
       <Icon glyph={m?.icon} size="1em" /> {tr(m?.label) || eff}{own ? '' : tr(" (ตกทอด)")}
