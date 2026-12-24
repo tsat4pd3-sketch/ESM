@@ -18,12 +18,12 @@ import { checkWrite } from '../utils/dbWrite';
 import { orphanImagePaths } from '../utils/jigImageRefs';   // 🖼️ นับผู้อ้างรูปก่อนลบ (รูปจุดตรวจถูกแชร์ตอนคัดลอกแผน PM)
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
 import SearchInput from '../components/SearchInput';   // ช่องกรองลิสต์ = ของกลาง (UI-STANDARD §4)
-import { lineKnownSet, equipStatusOf, filterEquipRows, groupEquipRowsByLine } from '../utils/pmEquipList';
+import { lineKnownSet, filterEquipRows, groupEquipRowsByLine } from '../utils/pmEquipList';
 import LineScopeSelect from '../components/LineScopeSelect';
 import Segmented from '../components/Segmented';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
-import SearchSelect from '../components/SearchSelect';
+import OpenCloseFilter from '../components/OpenCloseFilter';
 import OverflowMenu from '../components/OverflowMenu';
 import { tr } from '../utils/i18n';
 import InfoMore from '../components/InfoMore';   // ⋯ ปุ่มตายตัว ≤2 (UI §6.35)
@@ -59,7 +59,6 @@ export default function PMSetup() {
   const [jigs, setJigs] = useState([])
   const [cpCounts, setCpCounts] = useState({})
   const [pinFlags, setPinFlags] = useState({})
-  const [amRegistered, setAmRegistered] = useState(null) // Set(jig_id) ที่ลงทะเบียน AM แล้ว (null = ไม่ใช่แท็บ AM)
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editJig, setEditJig] = useState(null)
@@ -101,7 +100,7 @@ export default function PMSetup() {
      ⇒ คิวรีล้ม = จอบอก "ยังไม่มีอุปกรณ์" (จอโกหก) · ตอนนี้: เลือกคอลัมน์ · แบ่งหน้า/ก้อน · ล้ม = เขียนบนจอ
      · reqRef กันคำตอบเก่ามาทับ (สลับแท็บทีมเร็วๆ — กฎข้อ 4) */
   const [loadErr, setLoadErr] = useState('')
-  const [retiredN, setRetiredN] = useState(0)
+  const [retiredJigs, setRetiredJigs] = useState([])   // ปลดระวางแล้ว = ตัวกรอง "ปิด" (ดูอย่างเดียว · ประวัติตรวจยังเก็บไว้)
   const reqRef = useRef(0)
   const fetchData = async () => {
     const req = ++reqRef.current
@@ -128,22 +127,13 @@ export default function PMSetup() {
       if (c.x_pos != null) pins[eqId] = true
     })
 
-    // แท็บ AM (ฝ่ายผลิต): เครื่องต้อง "ลงทะเบียน AM" (pm_daily_line_targets) ด้วย ถึงจะโผล่ให้ตรวจ
-    // ที่หน้า PM ตรวจสอบ — ลงจุดตรวจอย่างเดียวไม่พอ · ดึงมาเพื่อเตือนบนแถว ไม่ให้ 2 หน้าดูขัดกัน
-    let reg = null
-    if (isAmTeam(department)) {   // ทีม AM ผ่าน mtn_teams.kind — ห้าม hardcode 'production' (08/10)
-      const tg = await fetchAllPages(() => supabaseDR.from('pm_daily_line_targets').select('id, jig_id').eq('is_active', true))
-      if (tg.error) errs.push(`${tr("ทะเบียน")} AM: ${tg.error} — ${tr("สถานะ \"ยังไม่ลงทะเบียน AM\" ไม่ได้ตรวจ")}`)
-      else reg = new Set(tg.rows.map(t => t.jig_id))
-    }
     if (req !== reqRef.current) return
-    setAmRegistered(reg)
 
     // show only equipment that has a checklist in the selected department
     // (each dept tab = its own responsibility; equipment "belongs" via its checklist)
-    // 🗄️ ปลดระวางแล้ว = ซ่อน แต่เขียนบอกจำนวนบนจอ (utils/jigRetire.js · 20/12)
+    // 🗄️ ปลดระวางแล้ว = อยู่ใต้ตัวกรอง "ปิด" (utils/jigRetire.js · UI §6.73)
     setJigs(jr.rows.filter(j => clMap[j.id] && !isRetiredJig(j)))
-    setRetiredN(jr.rows.filter(j => clMap[j.id] && isRetiredJig(j)).length)
+    setRetiredJigs(jr.rows.filter(j => clMap[j.id] && isRetiredJig(j)))
     setCpCounts(counts)
     setPinFlags(pins)
     setLoadErr(errs.join(' · '))
@@ -161,35 +151,21 @@ export default function PMSetup() {
     return (lineRows || []).filter(l => l?.name && !seen.has(l.name) && seen.add(l.name))
   }, [lineRows])
   const [fScope, setFScope] = useState({ section: '', line: '', names: null })
-  const [fStatus, setFStatus] = useState('')
+  const [closed, setClosed] = useState(false)
   const [fQ, setFQ] = useState('')
   const allRows = useMemo(() => {
     const known = lineKnownSet(lines)
-    return jigs.map(j => {
+    return (closed ? retiredJigs : jigs).map(j => {
       const cpCount = cpCounts[j.id] ?? 0, hasPins = !!pinFlags[j.id]
-      return { jig: j, cpCount, hasPins, lineKnown: known.has(String(j.line_name ?? '').trim().toLowerCase()),
-        status: equipStatusOf({ cpCount, amPending: amRegistered ? !amRegistered.has(j.id) : false }) }
+      return { jig: j, cpCount, hasPins, lineKnown: known.has(String(j.line_name ?? '').trim().toLowerCase()) }
     })
-  }, [jigs, cpCounts, pinFlags, amRegistered, lines])
-  const statusCount = useMemo(() => {
-    const c = { no_cp: 0, am_pending: 0, ready: 0, no_line: 0 }
-    allRows.forEach(r => { c[r.status || 'ready']++; if (!r.lineKnown) c.no_line++ })
-    return c
-  }, [allRows])
+  }, [jigs, retiredJigs, closed, cpCounts, pinFlags, lines])
   const { rows: shownRows, droppedNoLine } = useMemo(
-    () => filterEquipRows(allRows, { q: fQ, scopeNames: fScope.names, status: fStatus }),
-    [allRows, fQ, fScope, fStatus])
+    () => filterEquipRows(allRows, { q: fQ, scopeNames: fScope.names }),
+    [allRows, fQ, fScope])
   const shownGroups = useMemo(() => groupEquipRowsByLine(shownRows, lines), [shownRows, lines])
-  const filtered = !!(fQ.trim() || fScope.names?.length || fStatus)
-  const clearFilters = () => { setFQ(''); setFScope({ section: '', line: '', names: null }); setFStatus('') }
-  const statusOptions = [
-    { value: '', label: `${tr('ทั้งหมด')} (${allRows.length})` },
-    { value: 'ready', label: `✓ ${tr('พร้อม')} (${statusCount.ready})` },
-    { value: 'no_cp', label: `⚪ ${tr('ไม่มีจุดตรวจ')} (${statusCount.no_cp})` },
-    amRegistered ? { value: 'am_pending', label: `⚠ ${tr('ยังไม่ลงทะเบียน AM')} (${statusCount.am_pending})` } : null,
-    statusCount.no_line ? { value: 'no_line', label: `${tr('ไลน์นอกทะเบียน')} (${statusCount.no_line})`, title: 'ช่องไลน์ว่าง หรือชื่อไม่ตรงทะเบียนไลน์ผลิต — กรองตามไลน์ไม่ได้' } : null,
-  ].filter(Boolean)
-
+  const filtered = !!(fQ.trim() || fScope.names?.length)
+  const clearFilters = () => { setFQ(''); setFScope({ section: '', line: '', names: null }) }
   const handleDelete = async (jig) => {
     if (!deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("อุปกรณ์ของทีมนี้"))); return }
     /* 🔗 ตัวตนใช้ร่วม · มุมมองแยก (26/11 · utils/sharedEquipment.js) — แผนกอื่นยังใช้เครื่องนี้ = ถอดแค่ใบตรวจของแผนกนี้
@@ -328,18 +304,8 @@ export default function PMSetup() {
             options={teams.map(d => ({ value: d.key, label: `${d.icon ? `` : ''}${d.label}` }))} />
           <LineScopeSelect lines={lines} section={fScope.section} line={fScope.line}
             onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
-          <div style={{ width: 170 }}>
-            <SearchSelect
-              value={fStatus}
-              options={statusOptions.map(o => ({ id: o.value, label: tr(o.label) }))}
-              onChange={({ id, opt }) => { if (opt) setFStatus(id); }}
-              placeholder={tr('สถานะ')}
-            />
-          </div>
+          <OpenCloseFilter closed={closed} onChange={setClosed} />
           <SearchInput value={fQ} onChange={setFQ} fields={tr("ชื่อ / No. / เลขเครื่อง / ไลน์")} />
-          <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-            {tr("แสดง")} <b style={{ color: 'var(--text)' }}>{shownRows.length}</b> {tr('จาก')} {allRows.length}
-          </span>
           {filtered && <button type="button" onClick={clearFilters} style={S.jumpBtn}>{tr('ล้างตัวกรอง')}</button>}
         </>}
         actions={canSetup && (
@@ -356,15 +322,11 @@ export default function PMSetup() {
           <button type="button" onClick={fetchData} style={{ ...S.jumpBtn, marginLeft: 8 }}>{tr('ลองใหม่')}</button>
         </div>
       )}
-      {retiredN > 0 && (
+      {/* ไลน์ว่าง/ไม่ตรงทะเบียน = หลุดจากผลกรองไลน์ — ต้องบอก (ห้ามหายเงียบ) แต่ไม่ขึ้นจำนวน (UI §6.73) */}
+      {droppedNoLine > 0 && (
         <div style={{ marginBottom: 10, fontSize: 12, color: 'var(--muted)' }}>
-          <Icon glyph="🗄️" size="1em" /> {tr("ซ่อนอุปกรณ์ที่ปลดระวางแล้ว")} <b>{retiredN}</b> {tr("รายการ (ประวัติตรวจยังเก็บไว้)")}
-        </div>
-      )}
-      {droppedNoLine > 0 && fStatus !== 'no_line' && (
-        <div style={{ marginBottom: 10, fontSize: 12, color: 'var(--muted)' }}>
-          <Icon glyph="ℹ️" size="1em" /> {tr("มีอีก")} <b>{droppedNoLine}</b> {tr("อุปกรณ์ที่ตรงคำค้น/สถานะ แต่ช่องไลน์ว่างหรือชื่อไม่ตรงทะเบียน จึงไม่อยู่ในผลกรองไลน์")} —
-          <button type="button" onClick={() => setFStatus('no_line')} style={{ ...S.jumpBtn, marginLeft: 6 }}>{tr('ดูรายการนี้')}</button>
+          <Icon glyph="ℹ️" size="1em" /> {tr("อุปกรณ์ที่ช่องไลน์ว่างหรือชื่อไม่ตรงทะเบียน ไม่อยู่ในผลกรองไลน์")} —
+          <button type="button" onClick={() => setFScope({ section: '', line: '', names: null })} style={{ ...S.jumpBtn, marginLeft: 6 }}>{tr('ดูทุกไลน์')}</button>
         </div>
       )}
 
@@ -372,7 +334,7 @@ export default function PMSetup() {
         <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 60 }}>
           <div style={{ width: 32, height: 32, border: '2px solid var(--accent)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
         </div>
-      ) : jigs.length === 0 && !loadErr ? (
+      ) : jigs.length === 0 && !closed && !loadErr ? (
         <div style={S.empty}>
           <div style={{ fontSize: 40, marginBottom: 12 }}><Icon glyph="🔩" size="1em" /></div>
           <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tr('ยังไม่มีอุปกรณ์')}</p>
@@ -383,11 +345,10 @@ export default function PMSetup() {
         shownRows.length === 0 ? (
           <div style={S.empty}>
             <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tr('ไม่พบอุปกรณ์ตามตัวกรอง')}</p>
-            <p style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 14 }}>{tr('ทีมนี้มีทั้งหมด')} {allRows.length} {tr('อุปกรณ์')}</p>
             {filtered && <button type="button" onClick={clearFilters} style={S.jumpBtn}>{tr('ล้างตัวกรอง')}</button>}
           </div>
         ) : (
-          <EquipmentTable groups={shownGroups} canSetup={canSetup} onEdit={openEdit} onDelete={handleDelete} />
+          <EquipmentTable groups={shownGroups} canSetup={canSetup && !closed} onEdit={openEdit} onDelete={handleDelete} />
         )
       )}
 
