@@ -35,6 +35,7 @@ import OpenCloseFilter from '../components/OpenCloseFilter';
 import OrgUpperPanel from '../components/OrgUpperPanel';   // 🌐 จัดการชั้นบน กลุ่มบริษัท→โรงงาน (22/12)
 import OrgTreeView from '../components/OrgTreeView';   // 🌳 มุมมองผังต้นไม้ (22/10 · คำสั่ง user "อยากมีหน้าวาดผัง")
 import Page from '../components/Page';
+import useRowPick from '../components/RowPick';
 import { IconButton, DeleteButton } from '../components/IconButton';
 import NoticeBar from '../components/NoticeBar';
 import Modal from '../components/Modal';
@@ -419,6 +420,11 @@ export default function OrgSetup() {
     fetchAll();
   };
 
+  /* ☑️ คลิกหน่วย = ไล่ลง + เลือก · แก้ไข/ลบ/ปิดใช้ อยู่บน Tool Bar (UI §6.75) · มือถือ = ปุ่มท้ายแถวแบบเดิม */
+  const pick = useRowPick(tab === 'teams' ? nodes.filter(n => n.kind === 'team' && n.parent_id === selLine) : closedView ? closedNodes : nodes.filter(n => n.kind !== 'team' && isOpenNode(n)));
+  const pickCls = (n) => (pick.picked?.id === n.id ? 'row-pick picked' : undefined);
+  const pickLock = { disabled: !!pick.picked && !canEditNode(pick.picked), why: 'ไม่มีสิทธิ์แก้หน่วยงานนี้' };
+
   const colStyle = { flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column' };
   const itemStyle = (active) => ({
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
@@ -433,7 +439,11 @@ export default function OrgSetup() {
         tabs={[{ key: 'tree', label: 'มุมมองผัง' }, { key: 'manage', label: 'จัดการหน่วยงาน' },
                { key: 'teams', label: 'ทีม (จัดกะ)' }, { key: 'companies', label: 'บริษัทในกลุ่ม' }]}
         tab={tab} onTab={setTab}
-        tools={[{ key: 'refresh', onClick: fetchAll }]} />
+        tools={[{ key: 'refresh', onClick: fetchAll },
+          ...(['manage', 'teams'].includes(tab) && (isAdmin || canOwn) ? [
+            pick.tool('edit', openEdit, pickLock), pick.tool('delete', handleDelete, pickLock),
+            pick.tool('toggle', toggleActive, { ...pickLock, label: pick.picked?.is_active === false ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }),
+          ].filter(Boolean) : [])]} />
 
       {/* ซ่อนปุ่มได้ ห้ามซ่อนเหตุผล (UI-CONVENTIONS §6.9) — ต้องรู้ว่าแก้อะไรได้/ไม่ได้ และต้องไปขอใคร */}
       {!isAdmin && (
@@ -515,7 +525,7 @@ export default function OrgSetup() {
                   const dept = nodes.find(n => n.id === l.parent_id);
                   const sec = dept ? nodes.find(n => n.id === dept.parent_id) : null;
                   return (
-                    <div key={l.id} style={itemStyle(selLine === l.id)} onClick={() => setSelLine(l.id)}>
+                    <div key={l.id} className={tab === 'manage' ? pickCls(l) : undefined} style={itemStyle(selLine === l.id)} onClick={() => { setSelLine(l.id); pick.set(l.id); }}>
                       <NodeLabel node={l} meta={
                         <span style={{ fontSize: 11, color: 'var(--muted)' }}>
                           {' '}· {[sec?.name, dept?.name].filter(Boolean).join(' › ') || tr("ไม่มีหน่วยแม่")}
@@ -536,9 +546,9 @@ export default function OrgSetup() {
                 )}
               </div>
               {!selLine ? <Empty text={tr("เลือกกลุ่มก่อน")} /> : currentTeams.map(t => (
-                <div key={t.id} style={itemStyle(false)}>
+                <div key={t.id} {...pick.row(t)} style={itemStyle(false)}>
                   <NodeLabel node={t} meta={t.code && t.code !== t.name && <span style={{ fontSize: 11, color: 'var(--muted)' }}> ({t.code})</span>} />
-                  {canEditNode(t) && <RowActions node={t} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                  {canEditNode(t) && !pick.on && <RowActions node={t} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
                 </div>
               ))}
               {selLine && !currentTeams.length && <Empty text={tr("ยังไม่มีทีมในกลุ่มนี้")} />}
@@ -551,21 +561,21 @@ export default function OrgSetup() {
         {closedView ? (
           <div className="card" style={{ padding: 16 }}>
             {!closedNodes.length ? <Empty text={tr('ไม่มีหน่วยงานที่ปิดใช้งาน')} /> : closedNodes.map(n => (
-              <div key={n.id} style={{ ...itemStyle(false), cursor: 'default' }}>
+              <div key={n.id} {...pick.row(n)} style={{ ...itemStyle(false), cursor: pick.on ? 'pointer' : 'default' }}>
                 <NodeLabel node={n}>
                   <span key="k" style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(ORG_LEVEL_META[n.kind]?.th || n.kind)}{nodes.find(x => x.id === n.parent_id)?.name ? ` · ${tr('ใต้')} ${nodes.find(x => x.id === n.parent_id).name}` : ''}</span>
                 </NodeLabel>
-                {canEditNode(n) && <RowActions node={n} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                {canEditNode(n) && !pick.on && <RowActions node={n} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
               </div>
             ))}
           </div>
         ) : (
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           {/* 🌐 ชั้นบน เลเวล 0–3 — เพิ่ม/แก้ได้เฉพาะ org:manage (กฎเดียวกับส่วนงาน) · คนอื่นใช้กรองดูได้ */}
-          <OrgUpperPanel nodes={nodes} registry={registry} selected={selUpper} onSelect={setSelUpper} canManage={isAdmin}
+          <OrgUpperPanel nodes={nodes} registry={registry} selected={selUpper} onSelect={id => { setSelUpper(id); pick.set(id); }} canManage={isAdmin}
             sectionCountOf={id => sections.filter(x => isUnderUpper(x.id, id, nodes)).length}
             onAdd={openCreate}
-            renderActions={n => <RowActions node={n} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />} />
+            renderActions={n => !pick.on && <RowActions node={n} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />} />
 
           {scope.mode === 'upper' ? (
             <div className="card" style={{ flexBasis: '100%', width: '100%', padding: 16 }}>
@@ -603,18 +613,18 @@ export default function OrgSetup() {
               </div>
             )}
             {shownSections.filter(isOpenNode).map(s => (
-              <div key={s.id} style={itemStyle(selSection === s.id)} onClick={() => setSelSection(s.id)}>
+              <div key={s.id} className={pickCls(s)} style={itemStyle(selSection === s.id)} onClick={() => { setSelSection(s.id); pick.set(s.id); }}>
                 <NodeLabel node={s} meta={<span style={{ fontSize: 11, color: 'var(--muted)' }}> ({deptsOf(s.id).length} {tr("แผนก")})</span>}>
                   {s.cost_center && <CostBadge key="cc" code={s.cost_center} />}
                   {s.labor_type && <LaborBadge key="lb" type={s.labor_type} />}
                   {(s.division || divisionOfNode(s.id, nodes)) && <DivBadge key="dv" node={s} nodes={nodes} />}
                   {!upperPath(s.id, nodes).length && <span key="np" style={{ fontSize: 11, color: 'var(--amber)', whiteSpace: 'nowrap' }}>{tr('ยังไม่ผูกโรงงาน')}</span>}
                 </NodeLabel>
-                {canEditNode(s) && <RowActions node={s} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                {canEditNode(s) && !pick.on && <RowActions node={s} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
               </div>
             ))}
             {!shownSections.length && <Empty text={tr("ยังไม่มี Section")} />}
-            <div style={itemStyle(selSection === ORPHAN)} onClick={() => setSelSection(ORPHAN)}>
+            <div style={itemStyle(selSection === ORPHAN)} onClick={() => { setSelSection(ORPHAN); pick.set(null); }}>
               <span style={{ fontSize: 13, color: 'var(--text2)' }}>
                 {tr("ขึ้นตรงฝ่าย (ไม่มี")} Section)
                 <span style={{ fontSize: 11, color: 'var(--muted)' }}> ({orphanDepts.length} {tr("แผนก")})</span>
@@ -632,13 +642,13 @@ export default function OrgSetup() {
               )}
             </div>
             {!selSection ? <Empty text={tr("เลือก Section ก่อน")} /> : currentDepts.filter(isOpenNode).map(d => (
-              <div key={d.id} style={itemStyle(selDept === d.id)} onClick={() => setSelDept(d.id)}>
+              <div key={d.id} className={pickCls(d)} style={itemStyle(selDept === d.id)} onClick={() => { setSelDept(d.id); pick.set(d.id); }}>
                 <NodeLabel node={d} meta={<span style={{ fontSize: 11, color: 'var(--muted)' }}> ({linesOf(d.id).length} {tr("กลุ่ม")})</span>}>
                   {d.cost_center && <CostBadge key="cc" code={d.cost_center} />}
                   {d.labor_type && <LaborBadge key="lb" type={d.labor_type} />}
                   {(d.division || divisionOfNode(d.id, nodes)) && <DivBadge key="dv" node={d} nodes={nodes} />}
                 </NodeLabel>
-                {canEditNode(d) && <RowActions node={d} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                {canEditNode(d) && !pick.on && <RowActions node={d} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
               </div>
             ))}
             {selSection && !currentDepts.length && <Empty text={tr("ยังไม่มีแผนกในนี้")} />}
@@ -653,13 +663,13 @@ export default function OrgSetup() {
               )}
             </div>
             {!selDept ? <Empty text={tr("เลือกแผนกก่อน")} /> : currentLines.filter(isOpenNode).map(l => (
-              <div key={l.id} style={itemStyle(selLine === l.id)} onClick={() => setSelLine(l.id)}>
+              <div key={l.id} className={tab === 'manage' ? pickCls(l) : undefined} style={itemStyle(selLine === l.id)} onClick={() => { setSelLine(l.id); pick.set(l.id); }}>
                 {/* จำนวนทีมใต้กลุ่ม — เห็นตั้งแต่ก่อนกด จะได้รู้ว่าทำไมลบไม่ได้ */}
                 <NodeLabel node={l} meta={teamsOf(l.id).length > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}> ({teamsOf(l.id).length} {tr("ทีม")})</span>}>
                   {!l.ref_line_id && <span key="nr" style={{ fontSize: 11, color: 'var(--amber)', whiteSpace: 'nowrap' }}>{tr('(ไม่ผูก production_lines)')}</span>}
                   {lineCostCenter(l) && <CostBadge key="cc" code={lineCostCenter(l)} />}
                 </NodeLabel>
-                {canEditNode(l) && <RowActions node={l} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                {canEditNode(l) && !pick.on && <RowActions node={l} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
               </div>
             ))}
             {selDept && !currentLines.length && <Empty text={tr("ยังไม่มีกลุ่มในแผนกนี้")} />}

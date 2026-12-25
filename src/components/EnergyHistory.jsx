@@ -21,6 +21,7 @@ import { loadDocForms } from '../utils/docForms';
 import { tooltipProps, axisTick, fmtAxis, CHART_MARGIN, alignedYWidth } from '../utils/chartAxis';
 import TimeRangeBar from './TimeRangeBar';
 import NoticeBar from './NoticeBar';
+import { usePageTools } from './Page';
 import { toast } from './Toast';
 import { tr, dateLocale } from '../utils/i18n';
 import useIsMobile from '../utils/useIsMobile';
@@ -243,6 +244,8 @@ export default function EnergyHistory() {
     </div>
   );
 
+  const hosted = usePageTools([{ key: 'export', label: 'Excel (CSV)', disabled: !h, why: 'ยังไม่มีข้อมูลในช่วงนี้', onClick: () => exportCsv() }]);
+
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       <TimeRangeBar scale={scale} from={from} to={to} today={today} finest="hour"
@@ -257,7 +260,7 @@ export default function EnergyHistory() {
           )}
         </div>
         {winOk && <Segmented value={hw} onChange={pickHw} options={HOUR_WINDOWS} label={tr('ช่วงชั่วโมงล่าสุด')} />}
-        <button type="button" className="pg-btn" onClick={exportCsv} disabled={!h}>⬇ {tr('Excel (CSV)')}</button>
+        {!hosted && <button type="button" className="pg-btn" onClick={exportCsv} disabled={!h}>⬇ {tr('Excel (CSV)')}</button>}
       </TimeRangeBar>
       {data?.win && (
         <div style={{ fontSize: 12, color: 'var(--muted)' }}>

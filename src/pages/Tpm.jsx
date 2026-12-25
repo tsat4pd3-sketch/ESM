@@ -464,6 +464,8 @@ function CritBoard({ machines, critByMachine, factors, th, inScope, match, canAs
   const shown = scoped.filter(r => !gradeF || (gradeF === 'none' ? !r.res.grade : r.res.grade === gradeF));
   const count = (g) => scoped.filter(r => (g === 'none' ? !r.res.grade : r.res.grade === g)).length;
   const kinds = ['machine', 'facility', 'die', 'jig'];
+  const pick = useRowPick(shown, r => r.m.id);
+  usePageTools(canAssess ? [pick.tool('edit', r => onAssess(r.m), { label: tr('ประเมิน') })].filter(Boolean) : null);
   const LIMIT = 300;
 
   return (
@@ -483,17 +485,17 @@ function CritBoard({ machines, critByMachine, factors, th, inScope, match, canAs
       <div className="table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
         <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead><tr style={{ background: 'var(--core-head, var(--bg3))', textAlign: 'left' }}>
-            {[tr('เครื่อง'), tr('ไลน์'), tr('เกรด'), tr('ที่มา'), tr('ประเมินโดย'), ''].map((h, i) => <th key={i} style={{ padding: '8px 10px', fontSize: 12 }}>{h}</th>)}
+            {[tr('เครื่อง'), tr('ไลน์'), tr('เกรด'), tr('ที่มา'), tr('ประเมินโดย'), ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={{ padding: '8px 10px', fontSize: 12 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {shown.slice(0, LIMIT).map(({ m, row, res }) => (
-              <tr key={m.id} style={{ borderTop: '1px solid var(--border)' }}>
+              <tr key={m.id} {...(canAssess ? pick.row({ m }, r => onAssess(r.m)) : null)} style={{ borderTop: '1px solid var(--border)' }}>
                 <td style={{ padding: '6px 10px' }}><b>{m.machine_no}</b><div style={{ fontSize: 12, color: 'var(--muted)' }}>{m.machine_name || ''}</div></td>
                 <td style={{ padding: '6px 10px' }}>{m.line_name || '—'}</td>
                 <td style={{ padding: '6px 10px' }}><GradeChip res={res} /></td>
                 <td style={{ padding: '6px 10px', fontSize: 12, color: 'var(--text2)' }}>{tr(critReasonText(res, factors))}</td>
                 <td style={{ padding: '6px 10px', fontSize: 12, color: 'var(--muted)' }}>{row?.assessed_by_name || '—'}{row?.assessed_at ? ` · ${fmtDate(row.assessed_at)}` : ''}</td>
-                <td style={{ padding: '6px 10px' }}>{canAssess && <button type="button" className="pg-btn" onClick={() => onAssess(m)}>{row ? tr('แก้คะแนน') : tr('ประเมิน')}</button>}</td>
+                {!pick.on && <td style={{ padding: '6px 10px' }}>{canAssess && <button type="button" className="pg-btn" onClick={() => onAssess(m)}>{row ? tr('แก้คะแนน') : tr('ประเมิน')}</button>}</td>}
               </tr>
             ))}
           </tbody>

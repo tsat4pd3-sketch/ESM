@@ -7,8 +7,9 @@ import { can } from '../utils/permissions';
 import { inflowDestOf } from '../utils/partRefStock';   // 19/11 คลังที่ติดลบเมื่อส่งเกินยอดในระบบ
 import { FRAME_START, frameMin, breaksToFrame } from '../utils/timeFrame';
 import { mergeById } from '../utils/mergeRows';
+import useRowPick from '../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader';
-import Page, { usePageTools } from '../components/Page';
+import Page, { useAddTool, usePageTools } from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import SearchSelect from '../components/SearchSelect';
@@ -313,8 +314,10 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     } else { setFgStock({}); setMatMap({}); }
   }, [day]);
   useEffect(() => { load(); }, [load, refreshKey]);
-  /* 🧰 09/12 Tool Bar ขวาบน (หมวดจัดส่ง · UI §6.8.1): 🔄 รีเฟรช + 📥 e-SMART ขึ้นหัวเพจ · "เพิ่ม order ด่วน" = ปุ่มคำสั่งหลัก คงไว้ในแถบ */
-  const toolsHosted = usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }, canAdd && importTool('esmart', () => setShowPull(true))]);
+  /* 🧰 09/12 Tool Bar ขวาบน (หมวดจัดส่ง · UI §6.8.1): 🔄 รีเฟรช + 📥 e-SMART ขึ้นหัวเพจ · "เพิ่ม order ด่วน" = ปุ่ม "เพิ่ม" (25/12) */
+  const openAdd = () => { setAddForm({ ...emptyAdd, due_date: day >= workDateStr() ? day : workDateStr() }); setShowAdd(true); };
+  const toolsHosted = usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }, canAdd && importTool('esmart', () => setShowPull(true)),
+    canAdd && { key: 'add', label: 'เพิ่ม order ด่วน', onClick: () => openAdd() }]);
 
   const shiftDay = (n) => {
     const d = new Date(`${day}T12:00:00`);
@@ -687,8 +690,8 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
             title={tr('ลูกค้าส่งไฟล์ยอดเรียกงานจริง (e-SMART) มาเป็นช่วงเวลา — อัพเข้าระบบเพื่อยืนยัน/แก้ยอดของรอบนั้น · พาร์ทที่ไม่อยู่ในไฟล์ถือว่าตรงกับ 862')}
             style={{ padding: '4px 12px', fontSize: 12, flexShrink: 0, marginLeft: 'auto' }} />
         )}
-        {canAdd && (
-          <button type="button" onClick={() => { setAddForm({ ...emptyAdd, due_date: day >= workDateStr() ? day : workDateStr() }); setShowAdd(true); }}
+        {canAdd && !toolsHosted && (
+          <button type="button" onClick={openAdd}
             data-tip={tr('ลูกค้าสั่งเพิ่มนอกไฟล์ EDI (สั่งด่วน/โทรสั่ง) — คีย์เข้าระบบได้ทันที ไม่ต้องรออัพโหลด 862')}
             style={{ padding: '4px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', flexShrink: 0, ...(toolsHosted ? { marginLeft: 'auto' } : null) }}>
             {tr("เพิ่ม order ด่วน")}
@@ -1344,7 +1347,9 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
     setDraft({});
   }, []);
   useEffect(() => { load(); }, [load]);
-  usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]);   // 🧰 09/12 🔄 ขวาบน
+  const pick = useRowPick(rows, r => r.code);
+  const adder = useAddTool(canEdit, 'เพิ่ม code ใหม่');
+  usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }, canEdit && pick.tool('delete', r => removeCode(r), { disabled: !!busy })]);   // 🧰 09/12 🔄 ขวาบน
 
   const save = async (code) => {
     const d = draft[code];
@@ -1364,6 +1369,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
     const { error } = await supabaseDR.from('ship_to_plants').insert({ code, customer_name: code });
     if (error) { toast.error(error.message); return; }
     setNewCode('');
+    adder.close();
     await load();
   };
   const removeCode = async (r) => {
@@ -1406,7 +1412,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
           </tr></thead>
           <tbody>
             {rows.map(r => (
-              <tr key={r.code}>
+              <tr key={r.code} {...(canEdit ? pick.row(r) : null)}>
                 {/* 🔒 ลำดับแถวบน Shipping Time Chart (น้อยอยู่บน · ว่าง = ต่อท้าย) — ไม่ขึ้นกับยอดของวันนั้น */}
                 <td style={{ ...cell, width: 90, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit
                   ? <input type="number" step={10} value={val(r, 'sort_order')} onChange={e => setVal(r, 'sort_order', e.target.value)} style={{ ...edSt, width: 70 }} />
@@ -1425,7 +1431,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
                       {tr('บันทึก')}
                     </BusyButton>
                   )}
-                  {canEdit && (
+                  {canEdit && !pick.on && (
                     <BusyButton bare className="tbtn" onClick={() => removeCode(r)} disabled={busy === r.code}
                       style={{ padding: '5px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                       {tr('ลบ')}
@@ -1437,10 +1443,11 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
           </tbody>
         </table>
       </div>
-      {canEdit && (
+      {canEdit && adder.show && (
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <input value={newCode} onChange={e => setNewCode(e.target.value)} placeholder={tr('เพิ่ม code ใหม่')} style={{ ...inputSt, width: 160 }} />
-          <button onClick={addCode} style={btn(false)}>{tr('เพิ่ม')}</button>
+          <input autoFocus={adder.inBar} value={newCode} onChange={e => setNewCode(e.target.value)} placeholder={tr('เพิ่ม code ใหม่')} style={{ ...inputSt, width: 160 }} />
+          <button onClick={addCode} style={btn(false)}>{adder.inBar ? tr('บันทึก') : tr('เพิ่ม')}</button>
+          {adder.inBar && <button onClick={() => { setNewCode(''); adder.close(); }} style={btn(false)}>{tr('ยกเลิก')}</button>}
         </div>
       )}
     </div>

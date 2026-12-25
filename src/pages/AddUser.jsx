@@ -42,10 +42,12 @@ import { renderIssueSummary } from './addUser/IssueSummary';
 import { renderIdentityQueue } from './addUser/IdentityQueue';
 import { renderScopeReview } from './addUser/ScopeReviewQueue';
 import { renderTableIssueBanner, renderUserTable } from './addUser/UserTable';
+import useRowPick from '../components/RowPick';
 import { renderRoleReference } from './addUser/RoleReference';
 import { renderUserModal } from './addUser/UserModal';
 import UserImportPanel from './addUser/UserImportPanel';   // 📥 24/12 นำเข้าบัญชีจาก CSV (ระบบกรุ๊ป)
 import { ImportButton } from '../components/ImportKit';
+import { matchesSearch } from '../utils/tableSort';
 
 export default function AddUser() {
   const [users,         setUsers]         = useState([]);
@@ -827,9 +829,8 @@ export default function AddUser() {
     let rows = plantUsers.filter(u => {
       if (review && tableIssue === 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.sev === SEV_FIX)) return false;
       if (review && tableIssue && tableIssue !== 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.key === tableIssue)) return false;
-      if (!kw) return true;
-      return [u.full_name, u.email, u.position, positionLabel(u.position), u.role && roleLabel(u.role), u.section, ...(u.sections || []),
-        lines.find(l => l.id === u.line_id)?.name, u.team && `Team ${u.team}`].some(v => norm(v).includes(kw));
+      return matchesSearch(kw, [u.full_name, u.email, u.position, positionLabel(u.position), u.role && roleLabel(u.role), u.section, ...(u.sections || []),
+        lines.find(l => l.id === u.line_id)?.name, u.team && `Team ${u.team}`]);
     });
     const val = (u) => {
       switch (sort.key) {
@@ -856,6 +857,8 @@ export default function AddUser() {
     return rows;
   })();
 
+  const pick = useRowPick(view);
+
   // หัวตารางกดเรียงได้ — ลูกศรบอกคอลัมน์+ทิศทางที่ใช้อยู่
   const Th = ({ label, sortKey, style }) => (
     <th onClick={() => toggleSort(sortKey)} title={tr('คลิกเพื่อเรียง')}
@@ -870,13 +873,15 @@ export default function AddUser() {
     <Page>
       {/* 🔀 24/12 (UI §6.73): แท็บ "ผู้ใช้" = จัดการข้อมูลอย่างเดียว · งานค้าง/สถานะบัญชี/เข้าใช้ล่าสุด อยู่แท็บ "ตรวจสอบบัญชี" */}
       <PageHeader title={tr('จัดการผู้ใช้งาน')} icon="🔑"
-        tabs={[{ key: 'users', label: tr('ผู้ใช้') }, { key: 'review', label: tr('ตรวจสอบบัญชี') }]} tab={tab} onTab={setTab} sub={tr('กำหนดสิทธิ์และสังกัด Section / Group / Team ของแต่ละ user')}
+        tabs={[{ key: 'users', label: tr('ผู้ใช้') }, { key: 'review', label: tr('ตรวจสอบบัญชี') }]} tab={tab} onTab={setTab}
+        tools={pick.on ? [{ key: 'add', label: 'เพิ่มผู้ใช้ใหม่', onClick: openCreate }, pick.tool('edit', openEdit)] : undefined}
+        sub={tr('กำหนดสิทธิ์และสังกัด Section / Group / Team ของแต่ละ user')}
         actions={<>
           {IS_GROUP && <ImportButton k="user_accounts" tone="quiet" onClick={() => setShowImport(true)} />}
-          <button type="button" className="pg-btn"
+          {!pick.on && <button type="button" className="pg-btn"
             onClick={openCreate} style={{ cursor: 'pointer' }}>
             {tr('เพิ่มผู้ใช้ใหม่')}
-          </button>
+          </button>}
         </>} />
 
       {message && (
@@ -954,7 +959,7 @@ export default function AddUser() {
       {/* User Table */}
       <div id="user-table-anchor" style={{ scrollMarginTop: 12 }} />
       {review && tableIssue && renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue })}
-      {renderUserTable({ Th, fetchingUsers, users, tableIssue: review ? tableIssue : null, q, review, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf: (u => orgChainOf(u, orgAllNodes)), showUpper: multiPlant })}
+      {renderUserTable({ Th, fetchingUsers, users, tableIssue: review ? tableIssue : null, q, review, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf: (u => orgChainOf(u, orgAllNodes)), showUpper: multiPlant, pick })}
 
       {/* 📚 ตารางอ้างอิงชุดสิทธิ์ — หมวดที่เข้าได้ดึงจากตารางสิทธิ์จริง (role_permissions) ไม่ hardcode
           🔴 **พับเป็นค่าเริ่มต้น** (21/10 · user "มันรก ถ้าคนอยากดูค่อยกด show") — เป็นเอกสารอ้างอิง

@@ -9,7 +9,8 @@ import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import { can } from '../utils/permissions';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';
+import useRowPick from '../components/RowPick';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import InfoMore from '../components/InfoMore';
 import LineSelect from '../components/LineSelect';
@@ -336,6 +337,9 @@ export default function NPI() {
 
   const openPartIn = (pid, t = 'parts') => { setPartId(pid); setTab(t); };
 
+  /* แท็บที่มีตารางให้เลือกแถว (UI §6.75) = ปุ่ม เพิ่ม/แก้ไข/ลบ เป็นของแถว · แก้โปรเจคย้ายไปปุ่มเฉพาะหน้าแถว 2 */
+  const { on: byBar } = useRowPick([]);
+  const rowTab = byBar && (tab === 'templates' || (!!project && ['parts', 'drawings', 'tooling', 'tasks'].includes(tab)));
   const tabs = TABS_BASE.filter(t => t.key !== 'templates' || canTemplates);
   const sopLeft = project?.sop_date ? daysBetween(today, project.sop_date) : null;
   const sub = project
@@ -360,8 +364,8 @@ export default function NPI() {
         filters={<><span className="filter-label">{tr('โปรเจค')}</span>{projectSelect}</>}
         tools={[
           { key: 'refresh', onClick: reload },
-          ...(canEdit ? [{ key: 'add', label: 'เพิ่มโปรเจค', onClick: () => setProjModal({ ...emptyProject, project_code: nextProjectCode(projects.map(p => p.project_code), today), template_id: templates[0]?.id || '' }) }] : []),
-          ...(project && canEdit ? [{ key: 'edit', label: 'แก้ไขโปรเจค', onClick: () => setProjModal({ ...emptyProject, ...project }) }] : []),
+          ...(canEdit && !rowTab ? [{ key: 'add', label: 'เพิ่มโปรเจค', onClick: () => setProjModal({ ...emptyProject, project_code: nextProjectCode(projects.map(p => p.project_code), today), template_id: templates[0]?.id || '' }) }] : []),
+          ...(project && canEdit ? [{ key: rowTab ? 'project' : 'edit', label: rowTab ? 'แก้โปรเจค' : 'แก้ไขโปรเจค', onClick: () => setProjModal({ ...emptyProject, ...project }) }] : []),
         ]}
         actions={nmBoardHref && (
           <a href={nmBoardHref} style={{ ...ghost, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
@@ -528,25 +532,33 @@ function NeedProject() {
 
 /* ── ตารางพาร์ทของโปรเจค ── */
 function PartsTable({ parts, rollByPart, partId, onPick, canEdit, onAdd, onEdit, onDel, peSets }) {
+  /* แถวที่เลือก = พาร์ทที่เปิดดูอยู่ด้านล่าง (ตัวเดียวกัน) ⇒ ปุ่มแก้ไข/ลบด้านบนทำกับพาร์ทนั้น (UI §6.75) */
+  const { on: byBar } = useRowPick(parts);
+  const cur = parts.find(p => p.id === partId) || null;
+  usePageTools(byBar && canEdit ? [
+    { key: 'add', label: 'เพิ่มพาร์ท', onClick: onAdd },
+    { key: 'edit', disabled: !cur, why: 'เลือกแถวในตารางก่อน', onClick: () => cur && onEdit(cur) },
+    { key: 'delete', disabled: !cur, why: 'เลือกแถวในตารางก่อน', onClick: () => cur && onDel(cur) },
+  ] : null);
   return (
     <div style={{ ...card, marginBottom: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
         <div style={{ fontSize: 14, fontWeight: 800 }}>{tr('พาร์ทในโปรเจค (')}{parts.length})</div>
-        {canEdit && <button style={btn()} onClick={onAdd}>{tr('+ พาร์ท')}</button>}
+        {canEdit && !byBar && <button style={btn()} onClick={onAdd}>{tr('+ พาร์ท')}</button>}
       </div>
       {!parts.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มีพาร์ท — กด + พาร์ท (เลือกจากชุด PFC/FMEA/CP ที่มีอยู่ได้เลย เช่น 060/061)')}</div> : (
         <div className="table-sticky" style={{ overflowX: 'auto' }}>
           <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               <th style={thSt}></th><th style={thSt}>Part No.</th><th style={thSt}>{tr('ชื่อ')}</th><th style={thSt}>{tr('ไลน์')}</th>
-              <th style={thSt}>{tr('เฟสปัจจุบัน')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('เอกสาร')}</th><th style={thSt}>PPAP</th><th style={thSt}>PE docs</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}></th>
+              <th style={thSt}>{tr('เฟสปัจจุบัน')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('เอกสาร')}</th><th style={thSt}>PPAP</th><th style={thSt}>PE docs</th><th style={thSt}>{tr('สถานะ')}</th>{!byBar && <th style={thSt}></th>}
             </tr></thead>
             <tbody>
               {parts.map(p => {
                 const r = rollByPart[p.id] || {};
                 const on = p.id === partId;
                 return (
-                  <tr key={p.id} onClick={() => onPick(p.id)} style={{ cursor: 'pointer', background: on ? 'var(--blue-dim)' : undefined }}>
+                  <tr key={p.id} onClick={() => onPick(p.id)} className={byBar ? `row-pick${on ? ' picked' : ''}` : undefined} aria-selected={on} onDoubleClick={byBar && canEdit ? () => onEdit(p) : undefined} style={{ cursor: 'pointer', background: on ? 'var(--blue-dim)' : undefined }}>
                     <td style={tdSt}><LightDot light={r.light} /></td>
                     <td style={{ ...tdSt, fontFamily: 'monospace', fontWeight: 800, color: 'var(--text)' }}>{p.part_no}</td>
                     <td style={tdSt}>{p.part_name || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
@@ -558,9 +570,9 @@ function PartsTable({ parts, rollByPart, partId, onPick, canEdit, onAdd, onEdit,
                       {p.pe_set_id ? <Link to={`/pe-docs?set=${p.pe_set_id}`} style={{ color: 'var(--blue)', fontSize: 12 }}><Icon glyph="📐" size="1em" /> {peSets.find(s => s.id === p.pe_set_id)?.part_no || tr("เปิด")}</Link> : <span style={{ color: 'var(--amber)', fontSize: 11.5 }} data-tip={tr('ยังไม่ผูกชุด PFC/FMEA/CP')}>{tr('ยังไม่ผูก')}</span>}
                     </td>
                     <td style={tdSt}><Pill label={tr(PART_STATUS[p.status]?.label) || p.status} color={PART_STATUS[p.status]?.color} /></td>
-                    <td style={{ ...tdSt, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
+                    {!byBar && <td style={{ ...tdSt, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                       {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => onEdit(p)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => onDel(p)} title={tr('ลบ')} /></>}
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}

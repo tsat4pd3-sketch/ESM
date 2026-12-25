@@ -12,6 +12,7 @@
      ตาราง `am_monthly_signoffs` (Main) ผ่าน `lib/amMonthlySignoff.js` · ด่าน: `canSeeded('am','monthly_signoff')` ②
      + `canWriteLine()` ③ + ตำแหน่ง/เดือนจบ `amMonthlySignoffVerdict()` — **คิดใหม่ตอนกด** ไม่ใช่แค่ซ่อนปุ่ม
      + ด่าน stale (`viewKey(month, shift)`) · snapshot ตอนลงนาม ≠ ตัวเลขสด = เขียนบนจอ (`amSignoffDrift`) */
+import { usePageTools } from './Page'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { UserContext } from '../App'
 import { supabase } from '../supabaseClient'
@@ -241,6 +242,8 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
   const ngN = shown.reduce((a, r) => a + r.ngN, 0)
   const unknownN = shown.reduce((a, r) => a + r.sum.unknown, 0)
 
+  const hosted = usePageTools([{ key: 'export', label: 'ส่งออก Excel', disabled: !rep || !shown.length || exporting, why: 'ยังไม่มีข้อมูลให้ส่งออก', onClick: () => exportXlsx() }])
+
   return (
     <div>
       <FilterBar style={{ marginBottom: 12 }}>
@@ -253,10 +256,10 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
         <Segmented label={tr('แสดง')} value={view} onChange={setView} options={VIEW_OPTIONS} />
         <span className="spacer" />
         {rep && <span className="filter-count">{shown.length} {tr('ไลน์ ·')} {shown.reduce((a, r) => a + r.machines.length, 0)} {tr('เครื่อง')}</span>}
-        <BusyButton bare type="button" onClick={exportXlsx} disabled={!rep || !shown.length} busy={exporting} busyLabel={tr('⏳ กำลังส่งออก…')}
+        {!hosted && <BusyButton bare type="button" onClick={exportXlsx} disabled={!rep || !shown.length} busy={exporting} busyLabel={tr('⏳ กำลังส่งออก…')}
           style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '5px 12px', fontSize: 12, fontWeight: 700 }}>
           {'📥 Excel'}
-        </BusyButton>
+        </BusyButton>}
       </FilterBar>
 
       {err && (

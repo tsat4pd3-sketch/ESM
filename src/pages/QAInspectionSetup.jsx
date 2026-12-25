@@ -36,6 +36,7 @@ import SpinAnnotator from '../components/SpinAnnotator';
 import QaPointsEditor from '../components/QaPointsEditor';
 import QaCopyPointsModal from '../components/QaCopyPointsModal';
 import { QA_RANK, balloonSort } from '../utils/qaPoints';
+import useRowPick from '../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader';
 import useTabParam from '../utils/useTabParam';
 /* 🔬 แท็บ "QC ประจำไลน์" — แยก QA ออกจากผลิต (27/10 · คำสั่ง user · กฎใน qa_fme_recipients (RPC ฝั่ง MAIN)) */
@@ -372,6 +373,8 @@ export default function QAInspectionSetup() {
     toast.success(`${tr("สร้างจุดควบคุม")} SPC "${it.characteristic}" ${tr("แล้ว — บันทึกค่าวัดที่")} Quality Control Center ✓`);
   };
 
+  const pick = useRowPick(items);
+
   return (
     <Page>
       <PageHeader title={tr('มาตรฐานการตรวจ & Drawing')}
@@ -379,6 +382,8 @@ export default function QAInspectionSetup() {
         tools={[
           { key: 'refresh', onClick: () => { loadParts(); if (selId) { loadItems(selId); loadDrawings(selId); } } },
           ...(canManage ? [{ key: 'add', label: 'เพิ่ม Part', onClick: () => setPartModal({ ...EMPTY_PART }) }] : []),
+          ...(pick.on && tab === 'std' && canEdit ? [pick.tool('edit', it => setEditor({ focusItemId: it.id }), { label: 'แก้ไขจุดตรวจที่เลือก' })] : []),
+          ...(pick.on && tab === 'std' && canManage ? [pick.tool('spc', it => sendToSPC(it), { label: 'ส่งไป SPC', disabled: !!pick.picked && pick.picked.item_type !== 'variable', why: 'ใช้ได้กับจุดตรวจชนิด Variable' })] : []),
         ]} />
 
       {tab === 'inspectors' && <QaInspectorScopes canManage={canManage} />}
@@ -389,7 +394,6 @@ export default function QAInspectionSetup() {
         <div style={{ ...cardSt, padding: 12, ...(isMobile ? null : { position: 'sticky', top: 70 }) }}>
           <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
             <SearchInput value={search} onChange={setSearch} fields="part" />
-            {canManage && <button style={{ ...btnSt(), padding: '8px 12px' }} data-tip={tr('เพิ่ม Part')} onClick={() => setPartModal({ ...EMPTY_PART })}>＋</button>}
           </div>
           <div style={{ maxHeight: '65vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {shownParts.map(p => (
@@ -408,7 +412,7 @@ export default function QAInspectionSetup() {
                 </div>
               </button>
             ))}
-            {shownParts.length === 0 && <div style={{ color: 'var(--muted)', fontSize: 12, padding: 16, textAlign: 'center' }}>{tr('ยังไม่มี part')}{canManage ? tr(" — กด ＋ เพื่อเพิ่ม") : ''}</div>}
+            {shownParts.length === 0 && <div style={{ color: 'var(--muted)', fontSize: 12, padding: 16, textAlign: 'center' }}>{tr('ยังไม่มี part')}{canManage ? tr(" — กดปุ่มเพิ่มด้านบน") : ''}</div>}
           </div>
         </div>
 
@@ -514,11 +518,11 @@ export default function QAInspectionSetup() {
                     <th style={thSt}>No.</th><th style={thSt}>Inspection item</th><th style={thSt}>{tr('ชนิด')}</th>
                     <th style={thSt}>Quality standard</th><th style={thSt}>Inspection equipment</th>
                     <th style={thSt}>Rank</th><th style={thSt}>Stage</th><th style={thSt}>{tr('ความถี่ / n')}</th>
-                    {canManage && <th style={thSt}></th>}
+                    {canManage && !pick.on && <th style={thSt}></th>}
                   </tr></thead>
                   <tbody>
                     {items.map(it => (
-                      <tr key={it.id} style={{ opacity: it.is_active ? 1 : 0.45 }}>
+                      <tr key={it.id} {...(canManage ? pick.row(it, canEdit ? x => setEditor({ focusItemId: x.id }) : undefined) : null)} style={{ opacity: it.is_active ? 1 : 0.45 }}>
                         <td style={{ ...tdSt, fontWeight: 900, whiteSpace: 'nowrap' }}>
                           <span style={{ color: it.rank ? QA_RANK[it.rank]?.color : 'var(--blue)' }}>{it.rank ? '◆' : '●'} {it.balloon_no}</span>
                           {it.pos_x == null && <span data-tip={tr('ยังไม่วางบน drawing')} style={{ marginLeft: 4, fontSize: 11, color: 'var(--muted)' }}>∅</span>}
@@ -539,7 +543,7 @@ export default function QAInspectionSetup() {
                         <td style={tdSt}>{it.rank ? <Chip label={it.rank} color={QA_RANK[it.rank]?.color || 'var(--muted)'} /> : '—'}</td>
                         <td style={tdSt}><Chip label={tr(STAGE[it.stage]?.label) || it.stage} color={STAGE[it.stage]?.color || 'var(--muted)'} /></td>
                         <td style={tdSt}>{[tr(FREQ_TH[it.frequency] || it.frequency), it.sample_size != null ? `n=${it.sample_size}` : null].filter(Boolean).join(' · ') || '—'}</td>
-                        {canManage && (
+                        {canManage && !pick.on && (
                           <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                             {canEdit && <button className="tbtn" data-tip={tr('แก้ไขจุดนี้ (เปิดตั้งค่าจุดตรวจที่การ์ดของจุดนี้)')} onClick={() => setEditor({ focusItemId: it.id })} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }}><Icon glyph="✏️" size="1em" /></button>}
                             {it.item_type === 'variable' && (

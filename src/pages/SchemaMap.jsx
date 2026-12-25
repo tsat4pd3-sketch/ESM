@@ -240,7 +240,7 @@ export default function SchemaMap() {
         title={tr('โครงสร้างฐานข้อมูล')} icon="🗄️"
         sub={loading ? tr("กำลังอ่านโครงสร้างจากฐานข้อมูล…")
           : `${total} ${tr("ตาราง/วิว")} · ${totalFk} ${tr("เส้นความสัมพันธ์")} (FK) · ${USAGE.pages?.length || 0} ${tr("หน้าในระบบ")}`}
-        actions={<button type="button" className="pg-btn" onClick={reload}>{tr('อ่านใหม่')}</button>}
+        tools={[{ key: 'refresh', label: 'อ่านใหม่', onClick: () => reload() }]}
         tabs={[
           { key: 'tables', label: tr("ตาราง / คีย์ / ความสัมพันธ์") },
           { key: 'pages', label: tr("หน้าไหนใช้ตารางไหน") },
@@ -259,7 +259,7 @@ export default function SchemaMap() {
             {tr("และ")} {tr(PROJ.dr.label)} (“{PROJ.dr.screen}”) · {tr("ชื่อตารางคล้ายกันหลายตัว เวลาแจ้งให้บอกฝั่งด้วยเสมอ")}
             <br />• {tr("ตัวเลขแถว")} = <b>{tr('ค่าประมาณจากสถิติของฐาน')}</b> ({tr("ไม่ได้นับจริงทุกครั้ง) ใช้ดูขนาดคร่าวๆ เท่านั้น")}
             <br />{tr('• “หน้าไหนใช้ตารางไหน” มาจาก')}<b>{tr('การสแกนซอร์สตอน build')}</b> — {tr("จับเฉพาะที่โค้ดเขียนชื่อตารางตรงๆ ถ้าหน้าไหนเรียกผ่านฟังก์ชันกลางที่ส่งชื่อตารางเป็นตัวแปร จะไม่ขึ้นในลิสต์นี้")}
-            <br />{tr('• ข้อมูลโครงสร้าง cache ไว้ 12 ชม. — เพิ่ง apply migration ให้กด')} <b>{tr('อ่านใหม่')}</b>
+            <br />{tr('• ข้อมูลโครงสร้าง cache ไว้ 12 ชม. — เพิ่ง apply migration ให้กด')} <b>{tr('รีเฟรช')}</b>
           </div>
         </InfoMore>
       </div>

@@ -22,6 +22,8 @@ import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 import { useFieldCheck } from './Field';
+import useRowPick from './RowPick';
+import { usePageTools } from './Page';
 
 /* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) — reject_reason บังคับเฉพาะตอนกด "ปฏิเสธ" (step) */
 const DW_RULES = { rev: { required: true } };
@@ -159,6 +161,14 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
   const eciPartTooling = useMemo(() => tooling.filter(t => t.part_id === eciModal?.part_id), [tooling, eciModal?.part_id]);
   const eciPeCrs = useMemo(() => { const set = parts.find(p => p.id === eciModal?.part_id)?.pe_set_id; return peCrs.filter(c => !set || c.set_id === set); }, [peCrs, parts, eciModal?.part_id]);
 
+  const editDrawing = (dw) => setDwModal({ ...dw, rev_date: dw.rev_date || '', eci_no: dw.eci_no || '', description: dw.description || '', external_url: dw.external_url || '' });
+  const editEci = (e) => setEciModal({ ...blankEci(), ...e, _orig_status: e.status, requested_date: e.requested_date || '', target_date: e.target_date || '', effective_date: e.effective_date || '', drawing_revision_id: e.drawing_revision_id || '', pe_change_request_id: e.pe_change_request_id || '', four_m_log_id: e.four_m_log_id || '', tooling_plan_id: e.tooling_plan_id || '', reject_reason: e.reject_reason || '', part_id: e.part_id || '' });
+  /* 2 ตารางในแท็บเดียว = เลือกได้ทีละแถว ปุ่มแก้ไข/ลบด้านบนทำกับแถวที่เลือก (UI §6.75) */
+  const pick = useRowPick([...partDrawings, ...ecis], r => `${ecis.includes(r) ? 'e' : 'd'}${r.id}`);
+  const newRev = () => setDwModal({ part_id: part.id, kind: '2d', rev: '', rev_date: today, eci_no: '', description: '', external_url: '' });
+  usePageTools(canEdit && pick.on ? [{ key: 'add', label: 'เพิ่ม Rev แบบ', disabled: !part, why: 'เลือกพาร์ทก่อน', onClick: newRev }, { key: 'eci', label: 'เพิ่ม ECI', glyph: '➕', onClick: () => setEciModal(blankEci()) },
+    pick.tool('edit', r => (ecis.includes(r) ? editEci(r) : editDrawing(r))), pick.tool('delete', r => (ecis.includes(r) ? delEci(r) : delDrawing(r)))].filter(Boolean) : null);
+
   return (
     <div>
       <WarnBar color="#f59e0b">{linkWarn}</WarnBar>
@@ -172,7 +182,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
               {parts.map(p => <option key={p.id} value={p.id}>{p.part_no} · {p.part_name || ''}</option>)}
             </select>
           </div>
-          {canEdit && part && <button style={btn()} onClick={() => setDwModal({ part_id: part.id, kind: '2d', rev: '', rev_date: today, eci_no: '', description: '', external_url: '' })}>{tr('+ Rev แบบ')}</button>}
+          {canEdit && !pick.on && part && <button style={btn()} onClick={newRev}>{tr('+ Rev แบบ')}</button>}
         </div>
         {!part ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('เลือกพาร์ทเพื่อดู/เพิ่ม revision แบบ · rev ปัจจุบันของแต่ละชนิดมีได้ตัวเดียว')}</div>
           : !partDrawings.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มี revision แบบของ')} {part.part_no}</div> : (
@@ -181,7 +191,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
               <thead><tr><th style={thSt}>{tr('ชนิด')}</th><th style={thSt}>Rev</th><th style={thSt}>{tr('วันที่')}</th><th style={thSt}>ECI</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('รายละเอียด')}</th><th style={thSt}>{tr('ไฟล์/ลิงก์')}</th><th style={thSt}>{tr('ปล่อยโดย')}</th><th style={thSt}></th></tr></thead>
               <tbody>
                 {partDrawings.map(dw => (
-                  <tr key={dw.id} style={{ opacity: dw.status === 'obsolete' ? 0.55 : 1 }}>
+                  <tr key={dw.id} {...pick.row(dw, canEdit ? editDrawing : undefined)} style={{ opacity: dw.status === 'obsolete' ? 0.55 : 1 }}>
                     <td style={tdSt}>{DWG_KIND[dw.kind] || dw.kind}</td>
                     <td style={{ ...tdSt, fontFamily: 'monospace', fontWeight: 800, color: 'var(--text)' }}>{dw.rev} {dw.is_current && <Pill label={tr('ปัจจุบัน')} color="#22c55e" small />}</td>
                     <td style={tdSt}>{dw.rev_date ? fmtDate(dw.rev_date) : '—'}</td>
@@ -196,7 +206,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                     <td style={tdSt}>{dw.released_by ? `${dw.released_by} · ${fmtDate(dw.released_at)}` : '—'}</td>
                     <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                       {canApprove && dw.status !== 'released' && <BusyButton bare style={{ ...btn('#22c55e'), padding: '3px 8px', fontSize: 11 }} disabled={saving} onClick={() => releaseDrawing(dw)}>{tr('✅ ปล่อย')}</BusyButton>}{' '}
-                      {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setDwModal({ ...dw, rev_date: dw.rev_date || '', eci_no: dw.eci_no || '', description: dw.description || '', external_url: dw.external_url || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => delDrawing(dw)} title={tr('ลบ')} /></>}
+                      {canEdit && !pick.on && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => editDrawing(dw)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => delDrawing(dw)} title={tr('ลบ')} /></>}
                     </td>
                   </tr>
                 ))}
@@ -210,7 +220,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
       <div style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
           <div style={{ fontSize: 14, fontWeight: 800 }}>ECI / Engineering Change ({ecis.length})</div>
-          {canEdit && <button style={btn()} onClick={() => setEciModal(blankEci())}>+ ECI</button>}
+          {canEdit && !pick.on && <button style={btn()} onClick={() => setEciModal(blankEci())}>+ ECI</button>}
         </div>
         {!ecis.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มี ECI ในโปรเจคนี้')}</div> : (
           <div style={{ overflowX: 'auto' }}>
@@ -223,7 +233,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                   const linked = legs.filter(l => e[l.link]).length;
                   const late = e.target_date && e.status !== 'implemented' && e.status !== 'rejected' && e.target_date < today;
                   return (
-                    <tr key={e.id}>
+                    <tr key={e.id} {...pick.row(e, canEdit ? editEci : undefined)}>
                       <td style={{ ...tdSt, fontFamily: 'monospace', fontWeight: 800, color: 'var(--text)' }}>{e.eci_no}</td>
                       <td style={tdSt}>{p?.part_no || <span style={{ color: 'var(--muted)' }}>{tr('ทั้งโปรเจค')}</span>}</td>
                       <td style={{ ...tdSt, maxWidth: 280 }}>{e.title}</td>
@@ -235,7 +245,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                       </td>
                       <td style={{ ...tdSt, color: late ? '#ef4444' : undefined, fontWeight: late ? 800 : 400 }}>{e.target_date ? fmtDate(e.target_date) : '—'}{e.effective_date ? <div style={{ fontSize: 11, color: 'var(--green)' }}>{tr('มีผล')} {fmtDate(e.effective_date)}</div> : null}</td>
                       <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                        {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setEciModal({ ...blankEci(), ...e, _orig_status: e.status, requested_date: e.requested_date || '', target_date: e.target_date || '', effective_date: e.effective_date || '', drawing_revision_id: e.drawing_revision_id || '', pe_change_request_id: e.pe_change_request_id || '', four_m_log_id: e.four_m_log_id || '', tooling_plan_id: e.tooling_plan_id || '', reject_reason: e.reject_reason || '', part_id: e.part_id || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => delEci(e)} title={tr('ลบ')} /></>}
+                        {canEdit && !pick.on && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => editEci(e)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => delEci(e)} title={tr('ลบ')} /></>}
                       </td>
                     </tr>
                   );

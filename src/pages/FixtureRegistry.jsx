@@ -19,6 +19,7 @@ import StdOverview from '../components/StdOverview';
 import OpenCloseFilter from '../components/OpenCloseFilter';
 import { NO_SORT, matchesSearch, sortRows } from '../utils/tableSort';
 import RowFold from '../components/RowFold';
+import Switch from '../components/Switch';
 import { RegTable, RegSortTh, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
 import SearchInput from '../components/SearchInput';
 import SearchSelect from '../components/SearchSelect';
@@ -222,6 +223,13 @@ export default function FixtureRegistry() {
     });
   }, [fixtures, closedFixtures, closed, tab, q, sort, hasImg, hasPts, ptsCountOf]);
   const withImgCount = useMemo(() => fixtures.filter(hasImg).length, [fixtures, hasImg]);
+  /* 📷📍 ตัวกรอง "เฉพาะที่มีรูป / ลงจุดแล้ว" อยู่แท็บภาพรวม (25/12) — แท็บทะเบียนกรองแค่ เปิด/ปิด (UI §6.73) */
+  const openPoints = (f) => { setFxId(f.id); setTab('points'); };
+  const [onlyWithImg, setOnlyWithImg] = useState(false);
+  const [onlyWithPts, setOnlyWithPts] = useState(false);
+  const readyFixtures = useMemo(() => fixtures.filter(f => (!onlyWithImg || hasImg(f)) && (!onlyWithPts || hasPts(f)))
+    .sort((a, b) => (hasPts(b) - hasPts(a)) || (hasImg(b) - hasImg(a)) || String(a.machine_no).localeCompare(String(b.machine_no))),
+  [fixtures, onlyWithImg, onlyWithPts, hasImg, hasPts]);
 
   const fx = useMemo(() => fixtures.find(f => f.id === fxId) || closedFixtures.find(f => f.id === fxId) || null, [fixtures, closedFixtures, fxId]);
   const shadow = useMemo(() => jigsShadow.find(j => j.machine_id === fxId) || null, [jigsShadow, fxId]);
@@ -604,6 +612,33 @@ export default function FixtureRegistry() {
               </table>
             </div>
           )}
+          {fixtures.length > 0 && <>
+            <h2 className="std-overview-h" style={{ marginTop: 24 }}>{tr('ความครบของทะเบียน JIG / Fixture')}</h2>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+              <Switch checked={onlyWithImg} onChange={setOnlyWithImg} data-tip={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{tr('เฉพาะที่มีรูป')} ({withImgCount})</Switch>
+              <Switch checked={onlyWithPts} onChange={setOnlyWithPts} data-tip={tr('ลงจุดชิมในทะเบียนแล้ว')}>{tr('เฉพาะที่ลงจุดแล้ว')} ({withPtsCount})</Switch>
+              <span className="filter-count">{readyFixtures.length} {tr('รายการ')}</span>
+            </div>
+            <RegTable minWidth={680}>
+              <thead><tr>
+                <th style={regTh}>{tr('หมายเลข')}</th><th style={regTh}>{tr('ชื่อ')}</th><th style={regTh}>{tr('ไลน์')}</th>
+                <th style={regTh}>{tr('จุดชิม')}</th><th style={regTh}>{tr('รูปเครื่อง')}</th>
+              </tr></thead>
+              <tbody>
+                <RowFold rows={readyFixtures} max={50} unit={tr('รายการ')} colSpan={5}>{f => (
+                  <tr key={f.id} tabIndex={0} style={{ cursor: 'pointer' }} data-tip={tr('เปิดจุดชิมของตัวนี้')}
+                    onClick={() => openPoints(f)} onKeyDown={e => { if (e.key === 'Enter') openPoints(f); }}>
+                    <td style={{ ...regTd, fontWeight: 700, fontFamily: 'monospace' }}>{f.machine_no || '—'}</td>
+                    <td className="tbl-grow" style={regTd}>{f.machine_name || '—'}</td>
+                    <td style={regTd}>{f.line_name || '—'}</td>
+                    <td style={{ ...regTd, textAlign: 'right' }}>{ptsCountOf(f) || <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ลง')}</span>}</td>
+                    <td style={{ ...regTd, textAlign: 'center' }}>{hasImg(f) ? tr('มี') : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+                  </tr>
+                )}</RowFold>
+                {!readyFixtures.length && <tr><td colSpan={5} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ไม่พบ JIG ตามเงื่อนไขที่กรอง')}</td></tr>}
+              </tbody>
+            </RegTable>
+          </>}
           </StdOverview>
         </>
       ) : !fx ? (

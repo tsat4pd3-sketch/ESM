@@ -18,6 +18,8 @@ import { appendHistoryOptions } from '../utils/pickerOptions';
 import { ALL } from '../utils/filterLabels';
 import PlanGantt from './PlanGantt';
 import OverflowMenu from './OverflowMenu';
+import useRowPick from './RowPick';
+import { usePageTools } from './Page';
 import { monthRange } from '../utils/planGantt.js';
 
 import { tr } from '../utils/i18n';
@@ -167,6 +169,17 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
   const curPlan = cur ? (cur._plan || tooling.find(t => t.id === cur._step.tooling_id)) : null;
   const curDie = curPlan?.die_set_code ? dieSets.find(d => d.set_code === curPlan.die_set_code) : null;
   const edit = (g) => { if (!canEdit || !g) return; if (g._plan) openPlan(g._plan); else openStep(g._step); };
+  const del = () => cur && (cur._plan ? delPlan(cur._plan) : delStep(cur._step));
+  const newPlan = () => setPlanModal({ part_id: filterPart || parts[0]?.id || '', tool_name: '', tool_kind: 'die', maker_name: '', maker_kind: 'external', po_no: '', die_set_code: '', plan_start: today, plan_end: '', actual_start: '', actual_end: '', status: 'planned', owner_name: '', note: '', _seedSteps: true });
+  /* 🧰 25/12 เลือกแท่งในกราฟแล้วสั่งจาก Tool Bar (UI §6.75) · มือถือ = ปุ่มในการ์ดแบบเดิม */
+  const { on: rowBar } = useRowPick([]);
+  const noRow = { disabled: !cur, why: 'เลือกแถวก่อน' };
+  const byBar = usePageTools(canEdit && rowBar ? [
+    { key: 'add', label: 'เพิ่มแผน tooling', onClick: newPlan },
+    { key: 'edit', ...noRow, onClick: () => edit(cur) },
+    { key: 'delete', label: cur?._step ? 'ลบขั้นงานที่เลือก' : 'ลบแผนที่เลือก (พร้อมขั้นงาน)', ...noRow, onClick: del },
+    { key: 'step', label: 'เพิ่มขั้นงาน', glyph: '➕', disabled: !curPlan, why: 'เลือกแผนก่อน', onClick: () => newStep(curPlan) },
+  ] : null) && rowBar;
 
   return (
     <div style={card}>
@@ -180,13 +193,12 @@ export default function NpiTooling({ parts, tooling, steps, stepTemplates, dieSe
         </div>
         {/* §6.35 ปุ่มตายตัว ≤ 2 + ⋯ · แก้ไข/ลบ ทำกับแถวที่เลือก (ดับเบิลคลิก = แก้ไข) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {canEdit && <button type="button" className="pg-btn primary" onClick={() => setPlanModal({ part_id: filterPart || parts[0]?.id || '', tool_name: '', tool_kind: 'die', maker_name: '', maker_kind: 'external', po_no: '', die_set_code: '', plan_start: today, plan_end: '', actual_start: '', actual_end: '', status: 'planned', owner_name: '', note: '', _seedSteps: true })}>{tr('+ แผน tooling')}</button>}
-          {canEdit && <button type="button" className="pg-btn" disabled={!cur} title={cur ? undefined : tr('เลือกแถวก่อน')} onClick={() => edit(cur)}>{tr('แก้ไข')}</button>}
+          {canEdit && !byBar && <button type="button" className="pg-btn primary" onClick={newPlan}>{tr('+ แผน tooling')}</button>}
+          {canEdit && !byBar && <button type="button" className="pg-btn" disabled={!cur} title={cur ? undefined : tr('เลือกแถวก่อน')} onClick={() => edit(cur)}>{tr('แก้ไข')}</button>}
           <OverflowMenu items={[
-            { key: 'step', label: '+ ขั้นงาน (ในแผนที่เลือก)', onClick: () => curPlan && newStep(curPlan), hidden: !canEdit, disabled: !curPlan, title: curPlan ? undefined : tr('เลือกแผนก่อน') },
+            { key: 'step', label: '+ ขั้นงาน (ในแผนที่เลือก)', onClick: () => curPlan && newStep(curPlan), hidden: !canEdit || byBar, disabled: !curPlan, title: curPlan ? undefined : tr('เลือกแผนก่อน') },
             { key: 'die', label: 'เปิดทะเบียนแม่พิมพ์', badge: curPlan?.die_set_code || null, onClick: () => navigate('/equipment?tab=die&die=registry'), hidden: !curDie },
-            { key: 'del', label: cur?._step ? 'ลบขั้นงานที่เลือก' : 'ลบแผนที่เลือก (พร้อมขั้นงาน)', danger: true, hidden: !canEdit, disabled: !cur,
-              onClick: () => cur && (cur._plan ? delPlan(cur._plan) : delStep(cur._step)) },
+            { key: 'del', label: cur?._step ? 'ลบขั้นงานที่เลือก' : 'ลบแผนที่เลือก (พร้อมขั้นงาน)', danger: true, hidden: !canEdit || byBar, disabled: !cur, onClick: del },
           ]} />
         </div>
       </div>

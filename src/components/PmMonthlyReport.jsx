@@ -3,6 +3,7 @@
    📄 docs/modules/pm-hub-check-setup.md §ใบ PM สายอนุมัติ 4 ขั้น — รอบ 2
    🔴 ด่านเซ็นคิดใหม่ตอนกด (ไม่ใช้ค่าตอน render) · ข้อมูลเดือนต้องตรงเดือนที่เลือก (`isStale`) ก่อนเขียน
    🔴 อ่านอะไรไม่ได้ต้องเขียนบนจอ — ห้ามโชว์ "ยังไม่มีใครลงนาม" ตอนอ่านทะเบียนลงนามไม่ได้ */
+import { usePageTools } from './Page'
 import { Fragment, useContext, useEffect, useMemo, useState } from 'react'
 import { UserContext } from '../App'
 import { supabase } from '../supabaseClient'
@@ -210,6 +211,8 @@ export default function PmMonthlyReport() {
 
   const teamList = [...sum.values()]
   const unmapped = teams.filter(t => !t.org_node_id)
+  const hosted = usePageTools([{ key: 'export', label: 'ส่งออก Excel', disabled: !data?.ok, why: 'ยังไม่มีข้อมูลให้ส่งออก', onClick: () => exportXlsx() }])
+
   return (
     <div>
       <FilterBar style={{ marginBottom: 12 }}>
@@ -217,7 +220,7 @@ export default function PmMonthlyReport() {
           {tr('เดือน')} <input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} />
         </label>
         <span className="spacer" />
-        <button type="button" className="pg-btn" onClick={exportXlsx} disabled={!data?.ok}>{tr('Excel')}</button>
+        {!hosted && <button type="button" className="pg-btn" onClick={exportXlsx} disabled={!data?.ok}>{tr('Excel')}</button>}
       </FilterBar>
 
       <NoticeBar tone="info" style={{ marginBottom: 10 }}>

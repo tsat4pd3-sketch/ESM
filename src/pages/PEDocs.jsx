@@ -1,4 +1,4 @@
-import { ImportButton } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import { ImportButton, importTool } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import { MoreMark } from '../components/InfoMore';
 import { useObjectUrl } from '../utils/useObjectUrl';
@@ -13,6 +13,7 @@ import { can } from '../utils/permissions';
 import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
 import Page from '../components/Page';
+import useRowPick from '../components/RowPick';
 import FilterBar from '../components/FilterBar';
 import { allOf } from '../utils/filterLabels';
 import useTabParam from '../utils/useTabParam';
@@ -347,6 +348,34 @@ export default function PEDocs() {
     if (n) toast.info(`${tr("ระบบเสนออัพเดทคลัง")} PFMEA ${n} ${tr("รายการจาก revision นี้ — PE ตัดสินที่แท็บ")}`);
   };
 
+  /* ☑️ เลือกแถวแล้วใช้ปุ่มด้านบน (UI §6.75) — ยกเว้นแท็บ Flow: ตารางอยู่ใต้ผัง เลื่อนถึงแถวแล้วไม่เห็นปุ่มด้านบน ⇒ ปุ่มอยู่ท้ายแถว */
+  const addRow = {
+    flow: () => { setProcImgFile(null); setProcModal({ set_id: curSet.id, op_no: '', seq: (procs.length ? Math.max(...procs.map(p => Number(p.seq) || 0)) + 10 : 10), name: '', kind: 'process', machine_no: '', line_name: curSet.line_name || '', child_parts: '', connector: '', special_class: '', sccaf_no: '', remark: '' }); },
+    fmea: () => setFmeaModal({ process_id: procFilter || procs[0]?.id, seq: 0, requirement: '', failure_mode: '', effects: '', severity: '', classification: '', causes: '', prevention: '', occurrence: '', detection_ctrl: '', detection: '', recommended_action: '', responsibility: '', target_date: '', action_taken: '', new_severity: '', new_occurrence: '', new_detection: '' }),
+    cp: () => setCpModal({ process_id: procFilter || procs[0]?.id, char_no: (cpView.length ? Math.max(...cpView.map(c => c.char_no || 0)) + 1 : 1), seq: 0, product_char: '', process_char: '', special_class: '', person: '', spec: '', method: '', sample_size: '', frequency: '', control_method: '', reaction_plan: '' }),
+    rev: () => setRevModal({ set_id: curSet.id, doc_type: 'fmea', rev_no: (Math.max(0, ...revs.filter(r => r.doc_type === 'fmea').map(r => r.rev_no || 0)) + 1), rev_date: localToday(), suffix: curSet.part_no, ecn_no: '', content: '', ref_kind: '', ref_id: '', issued_by: fullName || '', checked_by: '', approved_by: '' }),
+  };
+  const editRow = {
+    flow: (p) => { setProcImgFile(null); setProcModal({ ...p }); },
+    fmea: (it) => setFmeaModal({ ...it, target_date: it.target_date || '' }),
+    cp: (it) => setCpModal({ ...it }),
+    rev: (r) => setRevModal({ ...r, rev_date: r.rev_date || '' }),
+  };
+  const delRow = {
+    flow: (p) => deleteRow('pe_processes', p.id, ` OP ${p.op_no} (FMEA/CP ${tr("ของ OP นี้จะถูกลบด้วย")})`, () => loadDetail(setId), p.image_url),
+    fmea: (it) => deleteRow('pe_fmea_items', it.id, 'แถว FMEA นี้', () => loadDetail(setId)),
+    cp: (it) => deleteRow('pe_cp_items', it.id, 'จุดควบคุมนี้', () => loadDetail(setId)),
+    rev: (r) => deleteRow('pe_doc_revisions', r.id, `revision ${r.rev_no ?? ''}`, () => loadDetail(setId)),
+  };
+  const docTab = !!curSet && ['fmea', 'cp', 'rev'].includes(tab);
+  const pick = useRowPick(!docTab ? [] : { fmea: fmeaView, cp: cpView, rev: revs }[tab]);
+  const mayRow = tab === 'rev' ? canApprove : canEdit;
+  const rowBtn = mayRow && !(pick.on && docTab);
+  const rowTools = docTab && mayRow && pick.on ? [
+    { key: 'add', label: { fmea: 'เพิ่ม Failure Mode', cp: 'เพิ่มจุดควบคุม', rev: 'ออก Revision ใหม่' }[tab], disabled: (tab === 'fmea' || tab === 'cp') && !procs.length, why: 'เพิ่ม OP ก่อน', onClick: addRow[tab] },
+    pick.tool('edit', editRow[tab]), pick.tool('delete', delRow[tab]),
+  ] : [];
+
   if (loading) return <Page><div style={{ color: 'var(--muted)', textAlign: 'center', padding: 40 }}>{tr('กำลังโหลด...')}</div></Page>;
 
   const lineOpts = lines.filter(l => l.parent_line_name || !lines.some(x => x.parent_line_name === l.name));
@@ -367,7 +396,11 @@ export default function PEDocs() {
           ] : []),
           { key: 'master', label: `${tr("คลัง")} PFMEA${pendingCount ? ` ·${pendingCount}` : ''}` },
         ]}
-        tab={tab} onTab={setTab} />
+        tab={tab} onTab={setTab} tools={[
+          ...(pick.on && docTab && tab !== 'rev' ? [{ key: 'export', label: `Excel (${tab === 'fmea' ? 'PFMEA' : 'Control Plan'})`, disabled: exporting, onClick: doExport }] : []),
+          ...(pick.on && canEdit ? [importTool('pe_form', () => setImportOpen(true))] : []),
+          ...rowTools,
+        ]} />
 
       <ReadOnlyNote show={!canEdit} role={role} what={tr("แก้เอกสาร PE")}
         permKey="pe:edit"
@@ -397,13 +430,13 @@ export default function PEDocs() {
           </span>
         )}
         <span className="spacer" />
-        {curSet && (tab === 'fmea' || tab === 'cp') && (
+        {!pick.on && curSet && (tab === 'fmea' || tab === 'cp') && (
           <button style={btnSm} onClick={doExport} disabled={exporting}
             title={`${tr("สร้างไฟล์ .xlsx ตามฟอร์ม")} ${tab === 'fmea' ? 'FM-PE1-018 (PFMEA)' : 'FM-PE1-019 (Control Plan)'} — 1 ${tr("ชีทต่อ OP พร้อมตั้งค่าพิมพ์ A4 แนวนอน")}`}>
             {exporting ? tr("กำลังสร้างไฟล์...") : `${tr("ดาวน์โหลด")} Excel (${tab === 'fmea' ? 'PFMEA' : 'Control Plan'})`}
           </button>
         )}
-        {canEdit && <ImportButton k="pe_form" tone="quiet" onClick={() => setImportOpen(true)} title={tr('อัพโหลดไฟล์ Excel ฟอร์ม TSAT ที่มีอยู่แล้ว ไม่ต้องพิมพ์ใหม่')}
+        {canEdit && !pick.on && <ImportButton k="pe_form" tone="quiet" onClick={() => setImportOpen(true)} title={tr('อัพโหลดไฟล์ Excel ฟอร์ม TSAT ที่มีอยู่แล้ว ไม่ต้องพิมพ์ใหม่')}
           style={{ padding: '3px 9px', borderRadius: 6, fontSize: 11 }} />}
         {canEdit && curSet && <button style={btnSm} onClick={() => { setSetImgFile(null); setSetModal({ ...curSet }); }}>{tr('แก้ข้อมูลชุด')}</button>}
         {canEdit && <button style={btnSm} onClick={() => setFromMasterOpen(true)} title={tr('เลือกกระบวนการมาตรฐานตามลำดับผลิต → ได้ OP + PFMEA ร่างทันที')}>{tr('ชุดใหม่จาก master')}</button>}
@@ -519,8 +552,8 @@ export default function PEDocs() {
                 <div data-legend><FlowLegend procs={procs} mode="light" /></div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-                {canEdit && (
-                  <button style={btnPrim} onClick={() => { setProcImgFile(null); setProcModal({ set_id: curSet.id, op_no: '', seq: (procs.length ? Math.max(...procs.map(p => Number(p.seq) || 0)) + 10 : 10), name: '', kind: 'process', machine_no: '', line_name: curSet.line_name || '', child_parts: '', connector: '', special_class: '', sccaf_no: '', remark: '' }); }}>{tr('เพิ่ม Process (OP)')}</button>
+                {rowBtn && (
+                  <button style={btnPrim} onClick={() => addRow.flow()}>{tr('เพิ่ม Process (OP)')}</button>
                 )}
                 {/* (ข) PFC → routing ของ VSM — ระบบเสนอ คนยืนยันก่อน insert (utils/peRouting.js) */}
                 {canRouting && procs.length > 0 && (
@@ -557,9 +590,9 @@ export default function PEDocs() {
                           <td style={tdSt}><button style={{ ...btnSm, color: nf ? 'var(--accent)' : 'var(--muted)' }} onClick={() => { setProcFilter(p.id); setTab('fmea'); }}>{nf} {tr('แถว')}</button></td>
                           <td style={tdSt}><button style={{ ...btnSm, color: nc ? 'var(--accent)' : 'var(--muted)' }} onClick={() => { setProcFilter(p.id); setTab('cp'); }}>{nc} {tr('จุด')}</button></td>
                           <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                            {canEdit && <>
-                              <button style={btnSm} onClick={() => { setProcImgFile(null); setProcModal({ ...p }); }}><Icon glyph="✏️" size="1em" /></button>{' '}
-                              <DeleteButton onClick={() => deleteRow('pe_processes', p.id, ` OP ${p.op_no} (FMEA/CP ${tr("ของ OP นี้จะถูกลบด้วย")})`, () => loadDetail(setId), p.image_url)} title={tr('ลบ')} />
+                            {rowBtn && <>
+                              <button style={btnSm} onClick={() => editRow.flow(p)}><Icon glyph="✏️" size="1em" /></button>{' '}
+                              <DeleteButton onClick={() => delRow.flow(p)} title={tr('ลบ')} />
                             </>}
                           </td>
                         </tr>
@@ -574,9 +607,9 @@ export default function PEDocs() {
           {/* ══ แท็บ PFMEA ══ */}
           {tab === 'fmea' && (
             <div>
-              {canEdit && (
+              {rowBtn && (
                 <button style={{ ...btnPrim, marginBottom: 10 }} disabled={!procs.length}
-                  onClick={() => setFmeaModal({ process_id: procFilter || procs[0]?.id, seq: 0, requirement: '', failure_mode: '', effects: '', severity: '', classification: '', causes: '', prevention: '', occurrence: '', detection_ctrl: '', detection: '', recommended_action: '', responsibility: '', target_date: '', action_taken: '', new_severity: '', new_occurrence: '', new_detection: '' })}>
+                  onClick={() => addRow.fmea()}>
                   {tr('เพิ่ม Failure Mode')}
                 </button>
               )}
@@ -585,7 +618,7 @@ export default function PEDocs() {
                 {fmeaView.map(it => {
                   const p = procById[it.process_id];
                   return (
-                    <div key={it.id} style={{ background: 'var(--card-surf)', border: `1px solid ${(it.rpn || 0) >= 100 ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: 12 }}>
+                    <div key={it.id} {...pick.row(it, mayRow ? editRow.fmea : undefined)} style={{ background: 'var(--card-surf)', border: `1px solid ${(it.rpn || 0) >= 100 ? 'var(--red-line)' : 'var(--border)'}`, borderRadius: 'var(--r-md)', padding: 12 }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 11, fontWeight: 800, background: 'var(--blue-dim)', color: 'var(--blue)', borderRadius: 'var(--r-xs)', padding: '2px 7px' }}>OP {p?.op_no} {p?.name}</span>
                         {it.item_function && <span style={{ fontSize: 11, fontWeight: 700, background: 'var(--bg3)', color: 'var(--text2)', borderRadius: 'var(--r-xs)', padding: '2px 7px' }}>{it.item_function}</span>}
@@ -608,9 +641,9 @@ export default function PEDocs() {
                               : canEdit && (c.state === 'better' || c.state === 'unlinked') && <button style={btnSm} onClick={() => proposeOne(it)}>{c.state === 'better' ? tr('เสนอเข้า master') : tr('เสนอเป็นรายการใหม่')}</button>}
                           </>;
                         })()}
-                        {canEdit && <>
-                          <button style={btnSm} onClick={() => setFmeaModal({ ...it, target_date: it.target_date || '' })}><Icon glyph="✏️" size="1em" /></button>
-                          <DeleteButton onClick={() => deleteRow('pe_fmea_items', it.id, 'แถว FMEA นี้', () => loadDetail(setId))} title={tr('ลบ')} />
+                        {rowBtn && <>
+                          <button style={btnSm} onClick={() => editRow.fmea(it)}><Icon glyph="✏️" size="1em" /></button>
+                          <DeleteButton onClick={() => delRow.fmea(it)} title={tr('ลบ')} />
                         </>}
                       </div>
                       <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px,100%), 1fr))', gap: 10, marginTop: 8, fontSize: 11, color: 'var(--text2)' }}>
@@ -637,23 +670,23 @@ export default function PEDocs() {
           {/* ══ แท็บ Control Plan ══ */}
           {tab === 'cp' && (
             <div>
-              {canEdit && (
+              {rowBtn && (
                 <button style={{ ...btnPrim, marginBottom: 10 }} disabled={!procs.length}
-                  onClick={() => setCpModal({ process_id: procFilter || procs[0]?.id, char_no: (cpView.length ? Math.max(...cpView.map(c => c.char_no || 0)) + 1 : 1), seq: 0, product_char: '', process_char: '', special_class: '', person: '', spec: '', method: '', sample_size: '', frequency: '', control_method: '', reaction_plan: '' })}>
+                  onClick={() => addRow.cp()}>
                   {tr('เพิ่มจุดควบคุม')}
                 </button>
               )}
               <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
                 <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
                   <thead style={{ background: 'var(--bg2)' }}>
-                    <tr>{['OP', 'No.', 'Characteristics (Product / Process)', 'CC/SC', tr("ผู้คุม"), 'Spec/Tolerance', tr("วิธีวัด"), 'Sample', tr("ความถี่"), 'Control method', 'Reaction plan', ''].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
+                    <tr>{['OP', 'No.', 'Characteristics (Product / Process)', 'CC/SC', tr("ผู้คุม"), 'Spec/Tolerance', tr("วิธีวัด"), 'Sample', tr("ความถี่"), 'Control method', 'Reaction plan', ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
                   </thead>
                   <tbody>
                     {cpView.length === 0 && <tr><td colSpan={12} style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีจุดควบคุม')}</td></tr>}
                     {cpView.map(it => {
                       const p = procById[it.process_id];
                       return (
-                        <tr key={it.id}>
+                        <tr key={it.id} {...pick.row(it, mayRow ? editRow.cp : undefined)}>
                           <td style={{ ...tdSt, fontFamily: 'monospace', fontWeight: 800, color: 'var(--text)' }}>
                             {p?.op_no}
                             {it.sub_op && <div style={{ fontFamily: 'inherit', fontSize: 11, fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{it.sub_op}</div>}
@@ -671,12 +704,12 @@ export default function PEDocs() {
                           <td style={tdSt}>{it.frequency || '—'}</td>
                           <td style={{ ...tdSt, fontSize: 11 }}>{multiline(it.control_method)}</td>
                           <td style={{ ...tdSt, fontSize: 11 }}>{multiline(it.reaction_plan)}</td>
-                          <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                            {canEdit && <>
-                              <button style={btnSm} onClick={() => setCpModal({ ...it })}><Icon glyph="✏️" size="1em" /></button>{' '}
-                              <DeleteButton onClick={() => deleteRow('pe_cp_items', it.id, 'จุดควบคุมนี้', () => loadDetail(setId))} title={tr('ลบ')} />
+                          {!pick.on && <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
+                            {rowBtn && <>
+                              <button style={btnSm} onClick={() => editRow.cp(it)}><Icon glyph="✏️" size="1em" /></button>{' '}
+                              <DeleteButton onClick={() => delRow.cp(it)} title={tr('ลบ')} />
                             </>}
-                          </td>
+                          </td>}
                         </tr>
                       );
                     })}
@@ -689,21 +722,21 @@ export default function PEDocs() {
           {/* ══ แท็บ Revisions ══ */}
           {tab === 'rev' && (
             <div>
-              {canApprove && (
+              {rowBtn && (
                 <button style={{ ...btnPrim, marginBottom: 10 }}
-                  onClick={() => setRevModal({ set_id: curSet.id, doc_type: 'fmea', rev_no: (Math.max(0, ...revs.filter(r => r.doc_type === 'fmea').map(r => r.rev_no || 0)) + 1), rev_date: localToday(), suffix: curSet.part_no, ecn_no: '', content: '', ref_kind: '', ref_id: '', issued_by: fullName || '', checked_by: '', approved_by: '' })}>
+                  onClick={() => addRow.rev()}>
                   {tr('ออก Revision ใหม่')}
                 </button>
               )}
               <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
                 <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
                   <thead style={{ background: 'var(--bg2)' }}>
-                    <tr>{[tr("เอกสาร"), 'Rev', tr("วันที่"), 'Suffix (Part no.)', 'ECN', tr("เนื้อหาการแก้ไข"), tr("ต้นเหตุ"), tr("ออก/ตรวจ/รับรอง"), ''].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
+                    <tr>{[tr("เอกสาร"), 'Rev', tr("วันที่"), 'Suffix (Part no.)', 'ECN', tr("เนื้อหาการแก้ไข"), tr("ต้นเหตุ"), tr("ออก/ตรวจ/รับรอง"), ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
                   </thead>
                   <tbody>
                     {revs.length === 0 && <tr><td colSpan={9} style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีประวัติ revision')}</td></tr>}
                     {revs.map(r => (
-                      <tr key={r.id}>
+                      <tr key={r.id} {...pick.row(r, mayRow ? editRow.rev : undefined)}>
                         <td style={{ ...tdSt, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap' }}>{DOC_TYPES.find(d => d.key === r.doc_type)?.label || r.doc_type}</td>
                         <td style={{ ...tdSt, fontWeight: 800 }}>{r.rev_no ?? '—'}</td>
                         <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{r.rev_date ? fmtDate(r.rev_date) : '—'}</td>
@@ -712,12 +745,12 @@ export default function PEDocs() {
                         <td style={tdSt}>{multiline(r.content)}</td>
                         <td style={{ ...tdSt, fontSize: 11 }}>{r.ref_kind ? `${r.ref_kind}${r.ref_id ? ` · ${r.ref_id}` : ''}` : '—'}</td>
                         <td style={{ ...tdSt, fontSize: 11 }}>{[r.issued_by, r.checked_by, r.approved_by].filter(Boolean).join(' / ') || '—'}</td>
-                        <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                          {canApprove && <>
-                            <button style={btnSm} onClick={() => setRevModal({ ...r, rev_date: r.rev_date || '' })}><Icon glyph="✏️" size="1em" /></button>{' '}
-                            <DeleteButton onClick={() => deleteRow('pe_doc_revisions', r.id, `revision ${r.rev_no ?? ''}`, () => loadDetail(setId))} title={tr('ลบ')} />
+                        {!pick.on && <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
+                          {rowBtn && <>
+                            <button style={btnSm} onClick={() => editRow.rev(r)}><Icon glyph="✏️" size="1em" /></button>{' '}
+                            <DeleteButton onClick={() => delRow.rev(r)} title={tr('ลบ')} />
                           </>}
-                        </td>
+                        </td>}
                       </tr>
                     ))}
                   </tbody>

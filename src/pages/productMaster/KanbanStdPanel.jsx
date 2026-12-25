@@ -7,6 +7,9 @@ import MatLabel from '../../components/MatLabel';
 import { tr, dateLocale } from '../../utils/i18n';
 import { btnPrimary, btnSecondary, inputSt } from './shared';
 import BusyButton from '../../components/BusyButton';
+import useRowPick from '../../components/RowPick';
+import { usePageTools } from '../../components/Page';
+import SearchInput from '../../components/SearchInput';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    PANEL: KANBAN STD
@@ -57,6 +60,10 @@ export function KanbanStdPanel({ canEdit, fullName }) {
     setShowModal(true);
   };
 
+  const pick = useRowPick(filtered, r => r.mat_no);
+  usePageTools(canEdit ? [pick.tool('edit', openEdit)].filter(Boolean) : null);
+  const rowBtn = canEdit && !pick.on;
+
   const handleSave = async () => {
     if (!form.mat_no.trim()) { toast.error(tr("กรอก Mat No.")); return; }
     const qty = parseFloat(form.qty_per_kanban);
@@ -93,12 +100,7 @@ export function KanbanStdPanel({ canEdit, fullName }) {
             UOM {tr("และข้อมูลพาร์ทดึงจาก Material Master โดยตรง (ไม่เก็บซ้ำ) · Qty/Kanban ตั้งต้นจาก Qty/Pkg (1 ใบ")} Kanban = 1 packaging)
           </p>
         </div>
-        <input
-          style={{ ...inputSt, width: 220 }}
-          placeholder={tr('ค้นหา Mat No. / Part Name...')}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+        <SearchInput value={search} onChange={setSearch} fields="Mat No. / Part Name" grow={false} style={{ width: 220 }} />
       </div>
 
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 0, overflow: 'hidden' }}>
@@ -110,19 +112,19 @@ export function KanbanStdPanel({ canEdit, fullName }) {
                 {[tr("ชิ้นงาน"), 'Supplier', 'UOM', 'Qty/Pkg', 'Qty/Kanban', 'Min', 'Max', 'Lot size', tr("อัปเดต")].map(h => (
                   <th key={h} style={{ padding: '9px 14px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{tr(h)}</th>
                 ))}
-                {canEdit && <th style={{ padding: '9px 14px', width: 80 }}></th>}
+                {rowBtn && <th style={{ padding: '9px 14px', width: 80 }}></th>}
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 && (
-                <tr><td colSpan={canEdit ? 10 : 9} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่พบข้อมูล — เพิ่มพาร์ทใน Material Master ก่อน')}</td></tr>
+                <tr><td colSpan={rowBtn ? 10 : 9} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่พบข้อมูล — เพิ่มพาร์ทใน Material Master ก่อน')}</td></tr>
               )}
               {filtered.map(row => {
                 // ⚠️ ต้องเช็ค qty_per_kanban ด้วย — แถวที่ค่าว่างเทียบไม่ได้ (Number(undefined)=NaN ขึ้น ⚠️ มั่ว)
                 const mismatch = row.ks && row.ks.qty_per_kanban != null && row.qty_per_pkg != null
                   && Number(row.ks.qty_per_kanban) !== Number(row.qty_per_pkg);
                 return (
-                  <tr key={row.mat_no} style={{ opacity: row.ks ? 1 : 0.55 }}>
+                  <tr key={row.mat_no} {...pick.row(row, canEdit ? openEdit : undefined)} style={{ opacity: row.ks ? 1 : 0.55 }}>
                     <td style={{ padding: '9px 14px', borderTop: '1px solid var(--border)', maxWidth: 340 }}>
                       <MatLabel mat={row.mat_no} name={row.part_name} size={13} />
                     </td>
@@ -146,7 +148,7 @@ export function KanbanStdPanel({ canEdit, fullName }) {
                         </span>
                       ) : '—'}
                     </td>
-                    {canEdit && (
+                    {rowBtn && (
                       <td style={{ padding: '8px 14px', borderTop: '1px solid var(--border)' }}>
                         <button type="button" className="pg-btn sm" onClick={() => openEdit(row)}
                          >

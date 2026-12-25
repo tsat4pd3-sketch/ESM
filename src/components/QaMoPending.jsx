@@ -10,6 +10,7 @@
    🔴 ไม่กรองขอบเขตส่วนงาน — QA ตรวจทั้งโรงงาน · แต่โชว์ส่วนงานในแถวให้แยกเองได้
    🔴 อ่านไม่ได้ = เขียนบนจอ **ห้ามโชว์ 0** · ชนเพดานคิวรี = บอกว่า "อย่างน้อย"
       (ลิสต์ว่าง 2 ความหมาย · กฎเหล็กข้อ 12) */
+import { usePageTools } from './Page';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
@@ -74,16 +75,18 @@ export default function QaMoPending() {
     return { list: withAge, oldest, noSection, over: withAge.filter(r => (r.age ?? 0) >= OLD_DAYS).length };
   }, [rows, q]);
 
+  const hosted = usePageTools([{ key: 'refresh', disabled: busy, onClick: () => load() }]);
+
   return (
     <div>
       <div style={card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 14, fontWeight: 800 }}>{tr('ใบซ่อมที่รอ QA ตรวจหลังซ่อม')}</span>
-          <button onClick={load} disabled={busy}
+          {!hosted && <button onClick={load} disabled={busy}
             style={{ fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none',
                      cursor: busy ? 'default' : 'pointer', padding: 0, textDecoration: 'underline' }}>
             {busy ? tr('กำลังโหลด…') : tr('โหลดใหม่')}
-          </button>
+          </button>}
           <div style={{ marginLeft: 'auto', minWidth: 190 }}>
             <SearchInput value={q} onChange={setQ} fields={tr("เลข MO / ไลน์ / เครื่อง / อุปกรณ์")} />
           </div>

@@ -1278,11 +1278,11 @@ const HANDOFF_CAP = 2000;
               ที่เกิดขึ้นในแต่ละช่วงเดือน" — เดิมมีแต่พิมพ์ใบทีละใบ)
               ส่ง `shown` = ใบที่เห็นบนจอจริง ⇒ ไฟล์ตรงกับที่คนกรองไว้ ไม่ใช่ทั้งฐาน */}
           {/* ปุ่มตายตัว 2 ปุ่มของหน้า (UI §6.35): Excel · แจ้งซ่อมใหม่ */}
-          <button type="button" className="pg-btn" onClick={doExport} disabled={exporting || !shown.length}
+          <PageTool tools={[{ key: 'export', label: 'ส่งออก Excel', disabled: exporting || !shown.length, why: exporting ? 'กำลังทำไฟล์…' : 'ไม่มีใบในช่วง/ตัวกรองที่เลือก', onClick: () => doExport() }]}><button type="button" className="pg-btn" onClick={doExport} disabled={exporting || !shown.length}
             title={shown.length ? `${trI18n("ออกไฟล์")} Excel ${shown.length} ${trI18n("ใบ ตามช่วง/ตัวกรองที่เลือกอยู่")}` : trI18n("ไม่มีใบในช่วง/ตัวกรองที่เลือก")}
             style={{ height: 'var(--ctl-h)', opacity: (exporting || !shown.length) ? 0.5 : 1, cursor: (exporting || !shown.length) ? 'not-allowed' : 'pointer' }}>
             {exporting ? trI18n('กำลังทำไฟล์…') : 'Excel'}
-          </button>
+          </button></PageTool>
           {can('mtn_repair', 'report', role) && <PageTool tools={[{ key: 'add', label: 'แจ้งซ่อมใหม่', onClick: () => setShowReport(true) }]}><button type="button" className="pg-btn primary" onClick={() => setShowReport(true)} style={{ height: 'var(--ctl-h)' }}>{trI18n('+ แจ้งซ่อมใหม่')}</button></PageTool>}
         </TimeRangeBar>
         {ordersErr && (

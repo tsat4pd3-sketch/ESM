@@ -52,6 +52,8 @@ import { pickSignerPatch, isSelfName } from '../utils/selfSign';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import Field, { useFieldCheck } from './Field';
+import useRowPick from './RowPick';
+import { usePageTools } from './Page';
 
 const REQ_RULES = { request_date: { required: true } };
 const today = () => {
@@ -373,6 +375,14 @@ export default function MaterialRequests() {
     toast.success(tr("ลบ template แล้ว")); loadTpls();
   };
 
+  const pick = useRowPick(shown);
+  usePageTools(pick.on ? [
+    canRecord && { key: 'add', label: 'ออกใบเบิกใหม่', onClick: () => openNew() },
+    pick.tool('edit', openEdit, { label: canRecord ? 'แก้ไข' : 'ดูใบ' }),
+    canManage && pick.tool('delete', remove),
+    pick.tool('print', doPrint, { label: 'พิมพ์' }),
+  ].filter(Boolean) : null);
+
   // ไม่มี padding บน — ระยะแท็บ→แถบกรองเป็นของ PageHeader (16px มาตรฐาน · stdsweep 05/10 เดิมเกิน 4px = 20px)
   const wrap = { padding: '0 2px 4px' };
 
@@ -400,7 +410,7 @@ export default function MaterialRequests() {
         <span className="spacer" />
         {canRecord && <button onClick={() => setTplOpen(true)} style={btnSt()}
           title={tr('ออกใบใหม่จาก template งานประจำ')}><Icon glyph="📋" size="1em" /> {tr('จาก template')}{tpls.rows.length ? ` (${tpls.rows.length})` : ''}</button>}
-        {canRecord && <button onClick={() => openNew()} style={btnSt('var(--accent)')}>{tr('＋ ออกใบเบิกใหม่')}</button>}
+        {canRecord && !pick.on && <button onClick={() => openNew()} style={btnSt('var(--accent)')}>{tr('＋ ออกใบเบิกใหม่')}</button>}
       </FilterBar>
 
       <InfoMore style={{ marginBottom: 10 }} id="mr_help"
@@ -431,7 +441,7 @@ export default function MaterialRequests() {
               {shown.map(r => {
                 const st = statusMeta(r.status);
                 return (
-                  <tr key={r.id}>
+                  <tr key={r.id} {...pick.row(r, openEdit)}>
                     <td style={tdSt}><b>{r.doc_no || '—'}</b></td>
                     <td style={tdSt}>{r.request_date}</td>
                     <td style={tdSt}>{KIND_LABEL[r.kind] || r.kind}
@@ -444,12 +454,12 @@ export default function MaterialRequests() {
                       {isPullable(r) && <span title={tr('ดึงเข้าใบรายงานของเสียได้')} style={{ marginLeft: 4 }}>⤵</span>}
                     </td>
                     <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
-                      <button onClick={() => openEdit(r)} style={miniBtn}>{canRecord ? <><Icon glyph="✏️" size="1em" /></> : <><Icon glyph="👁" size="1em" /></>}</button>
-                      <button onClick={() => doPrint(r)} style={miniBtn} title={tr('พิมพ์ / PDF')}><Icon glyph="🖨️" size="1em" /></button>
+                      {!pick.on && <button onClick={() => openEdit(r)} style={miniBtn}>{canRecord ? <><Icon glyph="✏️" size="1em" /></> : <><Icon glyph="👁" size="1em" /></>}</button>}
+                      {!pick.on && <button onClick={() => doPrint(r)} style={miniBtn} title={tr('พิมพ์ / PDF')}><Icon glyph="🖨️" size="1em" /></button>}
                       {canRecord && r.status === 'draft' && <button onClick={() => setStatus(r, 'submitted')} style={miniBtn} title={tr('ส่งขออนุมัติ')}><Icon glyph="📤" size="1em" /></button>}
                       {canManage && r.status === 'submitted' && <button onClick={() => setStatus(r, 'approved')} style={miniBtn} title={tr('อนุมัติ')}>✅</button>}
                       {canRecord && r.status === 'approved' && <button onClick={() => setStatus(r, 'issued')} style={miniBtn} title={tr('สโตร์จ่ายของแล้ว')}><Icon glyph="📦" size="1em" /></button>}
-                      {canManage && <DeleteButton onClick={() => remove(r)} title={tr('ลบ')} />}
+                      {canManage && !pick.on && <DeleteButton onClick={() => remove(r)} title={tr('ลบ')} />}
                     </td>
                   </tr>
                 );

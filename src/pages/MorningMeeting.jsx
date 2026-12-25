@@ -834,7 +834,7 @@ export default function MorningMeeting() {
   );
 
   const DtDefectPanel = () => (
-    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1fr 1fr', gap: 10 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
       <div style={{ ...card, height: '100%' }}>
         <h2 style={h2St}>{tr('Top Downtime นอกแผน')} <span style={chip(sum.dtMin ? 'var(--red)' : 'var(--green)')}>{sum.dtMin} {tr('นาที')}</span></h2>
         {topDowntime.unplanned.length === 0 ? <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ไม่มี Downtime นอกแผน')}</div> : (
@@ -989,9 +989,9 @@ export default function MorningMeeting() {
           <div key={d.id} className="dt-alarm-blink" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, padding: '6px 10px', borderRadius: 'var(--r-md)', background: 'var(--red-dim)', border: '1px solid var(--red-line)', flexWrap: isMobile ? 'wrap' : 'nowrap', minWidth: 0 }}>
             <span style={{ fontSize: 14 }}>🚨</span>
             <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{d._line}</b>
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{d.machine_no || ''}</span>
-            <span style={{ color: 'var(--red)', flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}>{d.dr_downtime_types?.name_th || 'Downtime'}{d.description ? ` — ${d.description}` : ''}</span>
-            <span style={{ ...chip('var(--red)'), overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{tr('ยังซ่อมไม่เสร็จ')}</span>
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', flexShrink: isMobile ? 1 : 0 }}>{d.machine_no || ''}</span>
+            <span style={{ color: 'var(--red)', flex: isMobile ? '1 1 auto' : '1 1 40%', minWidth: 0, ...(isMobile ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{d.dr_downtime_types?.name_th || 'Downtime'}{d.description ? ` — ${d.description}` : ''}</span>
+            <span style={{ ...chip('var(--red)'), overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', flexShrink: isMobile ? 1 : 0 }}>{tr('ยังซ่อมไม่เสร็จ')}</span>
             {canRecord && (
               <button type="button" className="pg-btn sm" onClick={() => openActModal({
                 problem: `${tr("เครื่อง")} ${d.machine_no || ''} ${d._line}: ${d.dr_downtime_types?.name_th || 'Downtime'} ${tr("ยังซ่อมไม่เสร็จ")}`,
@@ -1025,7 +1025,8 @@ export default function MorningMeeting() {
     <div style={card}>
       <h2 style={h2St}>
         Action Items <span style={chip(openActions.length ? 'var(--amber)' : 'var(--green)')}>{openActions.length} {tr('ค้าง')}</span>
-        {canRecord && (
+        {/* ในหน้า = ปุ่ม "เพิ่ม" บน Tool Bar · โหมดประชุมเต็มจอไม่มี Tool Bar จึงมีปุ่มในแผง */}
+        {canRecord && !bounded && (
           <button type="button" className="pg-btn sm" onClick={() => openActModal()} style={{ marginLeft: 'auto' }}>
             {tr('เพิ่ม Action')}
           </button>
@@ -1123,6 +1124,7 @@ export default function MorningMeeting() {
     <Page style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* หัวเพจ + ปุ่ม (UI-STANDARD 2026-09-24) — โหมดประชุม (tvMode) เป็น overlay เต็มจอแยกต่างหาก ไม่ใช้หัวนี้ */}
       <PageHeader title={tr('ประชุมแถวเช้า')} icon="🌅" sub={`${tr("สรุปวันงาน")} ${fmtDate(meetingDate)}`}
+        tools={canRecord ? [{ key: 'add', label: 'เพิ่ม Action', onClick: () => openActModal() }] : undefined}
         actions={<>
           {/* ปุ่มตายตัว ≤2 (UI §6.35): [โหมดประชุม] [ส่งสรุป Telegram] · พิมพ์ → ⋯ */}
           <OverflowMenu items={[{ key: 'print', icon: '📄', label: tr("พิมพ์"), onClick: handlePrint, title: tr("พิมพ์สรุปเป็นเอกสาร") }]} />
@@ -1155,7 +1157,7 @@ export default function MorningMeeting() {
           <SectionHead icon="🔎" title={tr('เจาะปัญหาเมื่อวาน')} />
           <MissedPanel bounded />
           <DtDefectPanel />
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '1fr 1fr', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))', gap: 10 }}>
             <FourMPanel bounded />
             <ReadinessPanel bounded />
           </div>

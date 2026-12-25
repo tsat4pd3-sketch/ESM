@@ -18,8 +18,9 @@ import { can, hasPermission } from '../utils/permissions';
 import InternalTimeBoard from '../components/InternalTimeBoard';
 import { frameMin, breaksToFrame } from '../utils/timeFrame';
 import { getRoundStatus } from '../utils/deliveryRounds';
+import useRowPick from '../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader';
-import Page, { Hub } from '../components/Page';
+import Page, { Hub, usePageTools } from '../components/Page';
 import { storeOfMat } from '../utils/storeOps';
 import { STORE_UNITS, STORE_UNIT_KEYS, UNIT_BOARD, OTHER_SECTIONS, OTHER_BOARD, SAP_SECTIONS, legacyLineStockTarget, storeUnitHref } from '../utils/storeUnits';
 import EdpInventory from '../components/EdpInventory';
@@ -1389,6 +1390,12 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
     setForm(f => ({ ...f, round_no: String(nextRoundNo(form.line_name, form.shift)) }));
   }, [nextRoundNo, form.line_name, form.shift]);
 
+  const pick = useRowPick(Object.values(grouped).flat());
+  const hosted = usePageTools(canEdit ? [
+    { key: 'add', label: 'เพิ่มรอบจัดส่ง', onClick: () => openNew() },
+    pick.tool('edit', r => openEdit(r)), pick.tool('delete', r => handleDelete(r.id)),
+  ].filter(Boolean) : null);
+
   return (
     <>
       {/* UI-STANDARD §2.1: แถบกรองใต้แท็บทันที (ชื่อแท็บบอกหัวเรื่องแล้ว ไม่วาด h3 ซ้ำ) → คำอธิบาย → เนื้อหา */}
@@ -1396,7 +1403,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
         <LineSelect lines={lines} value={lineFilter} onChange={(v) => pageScope.setLineName(v, lines)} {...scope}
           placeholder={ALL.line} />
         <span className="spacer" />
-        {canEdit && (
+        {canEdit && !hosted && (
           <button type="button" onClick={openNew} style={btn('var(--accent)')}>{tr('+ เพิ่มรอบจัดส่ง')}</button>
         )}
       </FilterBar>
@@ -1421,12 +1428,12 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                       {[tr("กะ"),tr("รอบที่"),tr("ตัดยอด"),tr("เตรียม"),tr("ส่ง"),tr("จุด"),tr("เสร็จ~"),tr("หมายเหตุ")].map((h, idx, arr) => (
                         <th key={h} style={thCore(idx === 5 ? 'center' : 'left', !canEdit && idx === arr.length - 1)}>{tr(h)}</th>
                       ))}
-                      {canEdit && <th style={{ ...thCore('center', true), width:100 }}></th>}
+                      {canEdit && !pick.on && <th style={{ ...thCore('center', true), width:100 }}></th>}
                     </tr>
                   </thead>
                   <tbody>
                     {rndList.map(r => (
-                      <tr key={r.id}>
+                      <tr key={r.id} {...(canEdit ? pick.row(r, openEdit) : null)}>
                         <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)' }}>
                           <span style={{ fontSize:11, padding:'2px 9px', borderRadius: 'var(--r-md)', fontWeight:700,
                             background: r.shift==='day' ? 'var(--amber-dim)' : r.shift==='night' ? 'var(--blue-dim)' : 'var(--green-dim)',
@@ -1455,7 +1462,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                         <td style={{ ...(canEdit ? tdGrid : null), padding:'9px 14px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)' }}>
                           {r.note || '—'}
                         </td>
-                        {canEdit && (
+                        {canEdit && !pick.on && (
                           <td style={{ padding:'8px 14px', borderTop:'1px solid var(--border)' }}>
                             <div style={{ display:'flex', gap:6 }}>
                               <IconButton onClick={() => openEdit(r)} title={tr('แก้ไข')}>✏️</IconButton>
@@ -1828,6 +1835,9 @@ function InflowRulesTab({ canEdit }) {
     load();
   };
 
+  const pick = useRowPick(rules);
+  usePageTools(canEdit ? [pick.tool('delete', r => deleteRule(r))].filter(Boolean) : null);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 720 }}>
       <div style={card}>
@@ -1847,7 +1857,7 @@ function InflowRulesTab({ canEdit }) {
        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table className="tbl-line" style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse' }}>
           <thead><tr style={{ background: 'var(--core-head)' }}>
-            {[tr("เงื่อนไข MAT No."), tr("ปลายทาง (line_name)"), tr("วิธีรับเข้า"), ''].map((h, idx, arr) => (
+            {[tr("เงื่อนไข MAT No."), tr("ปลายทาง (line_name)"), tr("วิธีรับเข้า"), ...(pick.on ? [] : [''])].map((h, idx, arr) => (
               <th key={h || idx} style={thCore('left', idx === arr.length - 1)}>{tr(h)}</th>
             ))}
           </tr></thead>
@@ -1856,7 +1866,7 @@ function InflowRulesTab({ canEdit }) {
               <tr><td colSpan={4} style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีกฎ — งานที่ปิดออเดอร์จะไม่ถูก post เข้า stock อัตโนมัติ')}</td></tr>
             )}
             {rules.map(r => (
-              <tr key={r.id} style={{ borderTop: '1px solid var(--border)' }}>
+              <tr key={r.id} {...(canEdit ? pick.row(r) : null)} style={{ borderTop: '1px solid var(--border)' }}>
                 <td style={{ padding: '8px 14px', fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
                   {r.match_type === 'prefix'
                     ? <>{tr('ขึ้นต้นด้วย')} <span style={{ fontFamily: 'monospace', color: 'var(--blue)', fontSize: 14 }}>{r.match_value}</span></>
@@ -1874,14 +1884,14 @@ function InflowRulesTab({ canEdit }) {
                         options={inflowModesFor(r).map(m => ({ value: m.key, label: m.label }))} />
                     : <span style={{ fontSize: 12, fontWeight: 800, color: INFLOW_MODES[inflowModeOf(r)].color }}>{tr(INFLOW_MODES[inflowModeOf(r)].label)}</span>}
                 </td>
-                <td style={{ padding: '8px 14px', textAlign: 'right' }}>
+                {!pick.on && <td style={{ padding: '8px 14px', textAlign: 'right' }}>
                   {canEdit && (
                     <button onClick={() => deleteRule(r)}
                       style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                       {tr('ลบ')}
                     </button>
                   )}
-                </td>
+                </td>}
               </tr>
             ))}
           </tbody>

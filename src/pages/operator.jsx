@@ -38,6 +38,7 @@ import RegisterEmployeeForm from './Register';
 import FilterBar from '../components/FilterBar';
 import StdFilterBar from '../components/StdFilterBar';
 import OpenCloseFilter from '../components/OpenCloseFilter';
+import useRowPick from '../components/RowPick';
 import FilterMore from '../components/FilterMore';
 import SearchInput from '../components/SearchInput';
 import { ALL, allOf } from '../utils/filterLabels';
@@ -790,7 +791,7 @@ export default function Operator() {
       sort_order: skillDefs.length + 1,
     }]);
     if (error) toast.error((tr('เกิดข้อผิดพลาด') + ': ') + error.message);
-    else { skillColorTouched.current = false; setNewSkill({ label: '', color: pickUnusedColor([...skillDefs.map(d => d.color), newSkill.color]), category: 'hard_skill', scope_division: '', scope_section: '', allowance_type: '' }); fetchSkillDefs(); }
+    else { skillColorTouched.current = false; setNewSkill({ label: '', color: pickUnusedColor([...skillDefs.map(d => d.color), newSkill.color]), category: 'hard_skill', scope_division: '', scope_section: '', allowance_type: '' }); setSdAdding(false); fetchSkillDefs(); }
     setIsAddingSkill(false);
   };
 
@@ -1029,6 +1030,13 @@ export default function Operator() {
           || [emp.section, emp.department, emp.group_name, emp.team && `Team ${emp.team}`].some(v => normSearch(v).includes(q));
     }),
   [employees, inactiveEmployees, showInactive, review, filterSection, filterDept, filterGroup, filterTeam, filterGrade, filterLabor, filterOffOrg, filterNoPhoto, filterStaffKind, empSearch, offOrgReasons, laborMap]);
+  const pick = useRowPick(tab === 0 || review ? displayed : []);
+  const pickEmp = pick.picked;
+  /* แท็บกำหนดสกิล: เลือกการ์ดสกิลแล้วสั่งจาก Tool Bar · ฟอร์มเพิ่มเปิดจากปุ่ม "เพิ่ม" */
+  const sdPick = useRowPick(tab === 1 ? skillDefs : []);
+  const [sdAdding, setSdAdding] = useState(false);
+  const openSkill = (sd) => setEditingSkill({ ...sd, scope_division: sd.scope_division || '', scope_section: sd.scope_section || '' });
+  const sdLock = { disabled: !!sdPick.picked && !sdWrite(sdPick.picked.scope_section).ok, why: 'สกิลของส่วนงานอื่น แก้ไม่ได้' };
 
   // worklist "ยังไม่มีรูป" — นับจากคนที่ยังทำงานอยู่เท่านั้น (คนลาออกไม่ต้องตามถ่าย)
   // ที่มา 2026-09-11: ล้างรูปที่ใหญ่ผิดกติกาออก 18 ไฟล์ (GIF/รูปไม่ได้บีบ) หัวหน้าต้องไล่ถ่ายใหม่
@@ -1091,7 +1099,18 @@ export default function Operator() {
           badge: i === 2 && levelUpRequests.length > 0 ? levelUpRequests.length : undefined,
         }))}
         tab={TAB_KEYS[tab]} onTab={(k) => setTab(TAB_KEYS.indexOf(k))}
-        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => { fetchEmployees(); fetchLevelUpRequests(); } }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => { fetchEmployees(); fetchLevelUpRequests(); } },
+          ...(pick.on && (tab === 0 || review) ? [
+            pick.tool('edit', openEdit, { disabled: !!pickEmp && !(pickEmp.is_active && canEditEmp(pickEmp)), why: !pickEmp?.is_active ? 'พนักงานนี้ปิดใช้งานอยู่' : `แก้ไขได้เฉพาะพนักงานในส่วนงาน ${homeSection || 'ของตัวเอง'}` }),
+            ...(can('employees', 'deactivate', role) ? [pick.tool('toggle', e => (e.is_active ? handleDeactivate(e.id, e.name) : handleReactivate(e.id)), { label: pickEmp && !pickEmp.is_active ? 'เปิดใช้' : 'ปิดใช้', disabled: !!pickEmp && !canEditEmp(pickEmp), why: `แก้ไขได้เฉพาะพนักงานในส่วนงาน ${homeSection || 'ของตัวเอง'}` })] : []),
+            pick.tool('skill', setRadarEmp, { label: 'ดูทักษะ' }),
+          ] : []),
+          ...(sdPick.on && tab === 1 ? [
+            canEditSkills && { key: 'add', label: 'เพิ่มสกิล', disabled: sdAdding, why: 'กำลังเพิ่มอยู่', onClick: () => setSdAdding(true) },
+            can('skills', 'edit', role) && sdPick.tool('edit', openSkill, sdLock),
+            can('skills', 'delete', role) && sdPick.tool('delete', handleDeleteSkill, sdLock),
+            can('skills', 'edit', role) && sdPick.tool('subitems', setSubItemsSkill, { label: 'หัวข้อการพิจารณา' }),
+          ].filter(Boolean) : [])]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
         actions={(scopeSecs.length > 0 || (isLeader && myLineName)) ? (<>
         {scopeSecs.length > 0 && (
           <div style={{
@@ -1357,7 +1376,7 @@ export default function Operator() {
                       {(sd.scope_division || sd.scope_section) && <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{skillScopeLabel(sd)}</div>}
                     </th>
                   ))}
-                  <th style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 12, boxShadow: '-2px 0 6px rgba(0,0,0,0.15)' }}>{tr('จัดการ')}</th>
+                  {!pick.on && <th style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 12, boxShadow: '-2px 0 6px rgba(0,0,0,0.15)' }}>{tr('จัดการ')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -1367,8 +1386,8 @@ export default function Operator() {
                   return (
                   // คลิกทั้งแถว = เปิดการ์ดสรุปทักษะ (pattern เดียวกับตาราง Skill Matrix)
                   // — คอลัมน์จัดการ stopPropagation ไว้ ปุ่ม ✏️/🚫 จึงทำงานเหมือนเดิม
-                  <tr key={emp.id} onClick={() => setRadarEmp(emp)}
-                    data-tip={`${tr("ดูสรุปทักษะของ")} ${emp.name}`}
+                  <tr key={emp.id} {...(pick.on ? pick.row(emp, setRadarEmp) : { onClick: () => setRadarEmp(emp) })}
+                    data-tip={pick.on ? undefined : `${tr("ดูสรุปทักษะของ")} ${emp.name}`}
                     style={{ cursor: 'pointer', transition: 'background 0.15s', ...(!emp.is_active ? { opacity: 0.5 } : {}) }}
                     onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
                     onMouseLeave={e => e.currentTarget.style.background = ''}>
@@ -1478,7 +1497,7 @@ export default function Operator() {
                       );
                     })}
                     {/* กันคลิกปุ่มไปเปิดการ์ดสรุปทักษะของแถว (row click ด้านบน) */}
-                    <td onClick={e => e.stopPropagation()} data-tip=""
+                    {!pick.on && <td onClick={e => e.stopPropagation()} data-tip=""
                       style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 1, boxShadow: '-2px 0 8px rgba(0,0,0,0.18)', padding: '0 8px', cursor: 'default' }}>
                       {emp.is_active ? (
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -1524,7 +1543,7 @@ export default function Operator() {
                           ↩
                         </button>
                       ) : null}
-                    </td>
+                    </td>}
                   </tr>
                   );
                 })}
@@ -1540,76 +1559,8 @@ export default function Operator() {
         const grouped = Object.entries(CAT_META).map(([k, m]) => ({
           key: k, ...m, skills: skillDefs.filter(sd => (sd.category || 'hard_skill') === k),
         })).filter(g => g.skills.length > 0 || true);
-
-        return (
-          <div>
-            {/* Skill list grouped by category */}
-            {grouped.map(g => g.skills.length === 0 ? null : (
-              <div key={g.key} style={{ marginBottom: 20 }}>
-                <div style={{ marginBottom: 8, display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: g.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}><Icon glyph={g.icon} size="1em" /> {tr(g.label)}</span>
-                  {g.desc && <span style={{ fontSize: 11, color: g.color, opacity: 0.7 }}>{tr(g.desc)}</span>}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
-                  {g.skills.map(sd => {
-                    /* 🔐 ชั้นที่ 3 — ซ่อนปุ่มของสกิลส่วนงานอื่น (ด่านจริงอยู่ใน handler ซ่อนปุ่มไม่ใช่ด่าน) */
-                    const sdOk = sdWrite(sd.scope_section).ok;
-                    return (
-                    <div key={sd.id} className="card" style={{ padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                        <div style={{ width: 10, height: 10, borderRadius: '50%', background: sd.color, flexShrink: 0 }} />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 13 }}>{tr(sd.label)}</div>
-                          <div style={{ display: 'flex', gap: 4, marginTop: 2, flexWrap: 'wrap' }}>
-                            {(sd.scope_division || sd.scope_section) && (
-                              <span style={{ fontSize: 11, background: 'rgba(77,159,255,0.12)', color: 'var(--blue)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
-                                {skillScopeLabel(sd)}
-                              </span>
-                            )}
-                            {!sd.scope_division && !sd.scope_section && (
-                              /* สกิลกลาง = แก้แล้วกระทบทุกส่วนงาน — ต้องเขียนบนจอ ไม่ใช่ปล่อยให้เดาจากช่องว่าง */
-                              <span data-tip={tr('ไม่ได้ผูกส่วนงาน — ใช้กับพนักงานทุกส่วนงาน แก้/ลบแล้วกระทบทั้งโรงงาน')}
-                                style={{ fontSize: 11, background: 'rgba(245,158,11,0.12)', color: 'var(--amber)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
-                                {tr("สกิลกลาง (ทุกส่วนงาน")})
-                              </span>
-                            )}
-                            {!sdOk && (
-                              <span data-tip={writeBlockText(sdWrite(sd.scope_section), { what: tr("สกิลนี้"), unit: sd.scope_section || '' })}
-                                style={{ fontSize: 11, background: 'rgba(148,163,184,0.15)', color: 'var(--muted)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
-                                {tr("ดูได้ แก้ไม่ได้")}
-                              </span>
-                            )}
-                            {sd.allowance_type && (
-                              <span style={{ fontSize: 11, background: 'rgba(34,197,94,0.12)', color: 'var(--green)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
-                                {sd.allowance_type}
-                              </span>
-                            )}
-                            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{sd.name}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                        {can('skills', 'edit', role) && (
-                          <button onClick={() => setSubItemsSkill(sd)} data-tip={tr('หัวข้อการพิจารณา (ใบประเมินรายบุคคล)')}
-                            className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}><Icon glyph="📝" size="1em" /></button>
-                        )}
-                        {can('skills', 'edit', role) && sdOk && (
-                          <button onClick={() => setEditingSkill({ ...sd, scope_division: sd.scope_division || '', scope_section: sd.scope_section || '' })}
-                            className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}><Icon glyph="✏️" size="1em" /></button>
-                        )}
-                        {can('skills', 'delete', role) && sdOk && (
-                          <DeleteButton onClick={() => handleDeleteSkill(sd)} title={tr('ลบทักษะนี้')} />
-                        )}
-                      </div>
-                    </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-
-            {/* Add skill form */}
-            <div className="card" style={{ padding: 16 }}>
+        const addSkillForm = () => (
+            <div className="card" style={{ padding: 16, marginBottom: 20 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 12 }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มสกิลใหม่')}</>}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10, marginBottom: 10 }}>
                 <div>
@@ -1666,12 +1617,85 @@ export default function Operator() {
               </div>
               <BusyButton bare onClick={handleAddSkill} busy={isAddingSkill} busyLabel={tr('กำลังบันทึก...')} disabled={!newSkill.label.trim()}
                 style={{ padding: '9px 24px', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: (!newSkill.label.trim() || isAddingSkill) ? 0.5 : 1 }}>
-                {tr('เพิ่มสกิล')}
+                {sdPick.on ? tr('บันทึก') : tr('เพิ่มสกิล')}
               </BusyButton>
+              {sdPick.on && <button type="button" className="pg-btn" onClick={() => setSdAdding(false)} style={{ marginLeft: 8 }}>{tr('ยกเลิก')}</button>}
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
                 Key {tr("สร้างอัตโนมัติแบบ UUID — ชื่อไทยหรืออักขระพิเศษใช้ได้ทั้งหมด ไม่มีการชนกัน")}
               </div>
             </div>
+        );
+
+        return (
+          <div>
+            {sdPick.on && sdAdding && addSkillForm()}
+            {/* Skill list grouped by category */}
+            {grouped.map(g => g.skills.length === 0 ? null : (
+              <div key={g.key} style={{ marginBottom: 20 }}>
+                <div style={{ marginBottom: 8, display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: g.color, textTransform: 'uppercase', letterSpacing: '0.07em' }}><Icon glyph={g.icon} size="1em" /> {tr(g.label)}</span>
+                  {g.desc && <span style={{ fontSize: 11, color: g.color, opacity: 0.7 }}>{tr(g.desc)}</span>}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
+                  {g.skills.map(sd => {
+                    /* 🔐 ชั้นที่ 3 — ซ่อนปุ่มของสกิลส่วนงานอื่น (ด่านจริงอยู่ใน handler ซ่อนปุ่มไม่ใช่ด่าน) */
+                    const sdOk = sdWrite(sd.scope_section).ok;
+                    const { className: pickCls, ...pickProps } = sdPick.row(sd, can('skills', 'edit', role) && sdOk ? openSkill : undefined);
+                    return (
+                    <div key={sd.id} {...pickProps} className={`card${pickCls ? ` ${pickCls}` : ''}`} style={{ padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                        <div style={{ width: 10, height: 10, borderRadius: '50%', background: sd.color, flexShrink: 0 }} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 13 }}>{tr(sd.label)}</div>
+                          <div style={{ display: 'flex', gap: 4, marginTop: 2, flexWrap: 'wrap' }}>
+                            {(sd.scope_division || sd.scope_section) && (
+                              <span style={{ fontSize: 11, background: 'rgba(77,159,255,0.12)', color: 'var(--blue)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
+                                {skillScopeLabel(sd)}
+                              </span>
+                            )}
+                            {!sd.scope_division && !sd.scope_section && (
+                              /* สกิลกลาง = แก้แล้วกระทบทุกส่วนงาน — ต้องเขียนบนจอ ไม่ใช่ปล่อยให้เดาจากช่องว่าง */
+                              <span data-tip={tr('ไม่ได้ผูกส่วนงาน — ใช้กับพนักงานทุกส่วนงาน แก้/ลบแล้วกระทบทั้งโรงงาน')}
+                                style={{ fontSize: 11, background: 'rgba(245,158,11,0.12)', color: 'var(--amber)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
+                                {tr("สกิลกลาง (ทุกส่วนงาน")})
+                              </span>
+                            )}
+                            {!sdOk && (
+                              <span data-tip={writeBlockText(sdWrite(sd.scope_section), { what: tr("สกิลนี้"), unit: sd.scope_section || '' })}
+                                style={{ fontSize: 11, background: 'rgba(148,163,184,0.15)', color: 'var(--muted)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
+                                {tr("ดูได้ แก้ไม่ได้")}
+                              </span>
+                            )}
+                            {sd.allowance_type && (
+                              <span style={{ fontSize: 11, background: 'rgba(34,197,94,0.12)', color: 'var(--green)', borderRadius: 'var(--r-xs)', padding: '0 5px', fontWeight: 600 }}>
+                                {sd.allowance_type}
+                              </span>
+                            )}
+                            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{sd.name}</span>
+                          </div>
+                        </div>
+                      </div>
+                      {!sdPick.on && <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                        {can('skills', 'edit', role) && (
+                          <button onClick={() => setSubItemsSkill(sd)} data-tip={tr('หัวข้อการพิจารณา (ใบประเมินรายบุคคล)')}
+                            className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}><Icon glyph="📝" size="1em" /></button>
+                        )}
+                        {can('skills', 'edit', role) && sdOk && (
+                          <button onClick={() => openSkill(sd)}
+                            className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 4px' }}><Icon glyph="✏️" size="1em" /></button>
+                        )}
+                        {can('skills', 'delete', role) && sdOk && (
+                          <DeleteButton onClick={() => handleDeleteSkill(sd)} title={tr('ลบทักษะนี้')} />
+                        )}
+                      </div>}
+                    </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            {!sdPick.on && addSkillForm()}
 
             {/* Level reference */}
             <div className="card" style={{ padding: 14, marginTop: 16 }}>

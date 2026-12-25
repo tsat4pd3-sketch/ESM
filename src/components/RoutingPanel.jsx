@@ -25,6 +25,9 @@ import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 import ReorderButtons from './ReorderButtons';
+import useRowPick from './RowPick';
+import { usePageTools } from './Page';
+import SearchInput from './SearchInput';
 import useBusyAction from '../utils/useBusyAction';
 
 const BLANK = {
@@ -178,6 +181,9 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
     loadSteps(sel.mat_no); loadAll();
   };
 
+  const pick = useRowPick(steps);
+  usePageTools(canEdit && pick.on ? [{ key: 'add', label: 'เพิ่มขั้น', disabled: !sel, why: 'เลือกพาร์ททางซ้ายก่อน', onClick: () => openNew() }, pick.tool('edit', r => openEdit(r)), pick.tool('delete', r => remove(r))] : null);
+
   // ทะเบียนไลน์สำหรับ <LineSelect> — dedupe ด้วยชื่อ (กันข้อมูลซ้ำ) · parent ต้องส่ง LINE_COLUMNS ครบ (ลำดับชั้น/ปลดระวาง) 2026-09-07
   const uniqLines = useMemo(() => {
     const seen = new Set();
@@ -190,7 +196,7 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
     <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(260px, 340px) 1fr', gap: 16, alignItems: 'start' }}>
       {/* ── ซ้าย: เลือกพาร์ท ── */}
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 12 }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={tr('ค้นหา MAT / ชื่อ / P/N…')} style={{ ...inp, marginBottom: 10 }} />
+        <SearchInput value={search} onChange={setSearch} fields="MAT / ชื่อ / P/N" style={{ marginBottom: 10 }} />
         <div style={{ maxHeight: isMobile ? 260 : 560, overflowY: 'auto' }}>
           {byLine.map(([ln, ps]) => (
             <div key={ln}>
@@ -227,7 +233,7 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
                   {<><Icon glyph="⚡" size="1em" /> {tr('สร้างขั้นตั้งต้นจากไลน์')}</>}
                 </button>
               )}
-              <button onClick={openNew} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{tr('+ เพิ่มขั้น')}</button>
+              {!pick.on && <button onClick={openNew} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{tr('+ เพิ่มขั้น')}</button>}
             </div>}
           </div>
 
@@ -248,7 +254,7 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
                 </tr></thead>
                 <tbody>
                   {steps.map((r, i) => (
-                    <tr key={r.id}>
+                    <tr key={r.id} {...pick.row(r, canEdit ? openEdit : undefined)}>
                       <td style={{ padding: '7px 8px', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)' }}>{r.seq}</td>
                       <td style={{ padding: '7px 8px', fontSize: 12.5, fontWeight: 700, color: 'var(--text)', borderTop: '1px solid var(--border)' }}>
                         {r.step_name}
@@ -272,8 +278,8 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
                           {/* ↕️ ของกลาง (UI §6.62) — ล็อกทั้งตาราง (disabled={moving}) กันสลับ 2 แถวพร้อมกันจนเลข seq ชน */}
                           <ReorderButtons index={i} total={steps.length} label={r.step_name}
                             onMove={(d) => runMove(i, d)} disabled={moving} />
-                          <IconButton onClick={() => openEdit(r)} title={tr('แก้ไขขั้น')}><Icon glyph="✏️" size={15} /></IconButton>
-                          <DeleteButton onClick={() => remove(r)} title={tr('ลบขั้น')} />
+                          {!pick.on && <IconButton onClick={() => openEdit(r)} title={tr('แก้ไขขั้น')}><Icon glyph="✏️" size={15} /></IconButton>}
+                          {!pick.on && <DeleteButton onClick={() => remove(r)} title={tr('ลบขั้น')} />}
                         </span>}
                       </td>
                     </tr>

@@ -11,6 +11,7 @@ import { getLineFamilyNames, lineNameCompare } from '../utils/lineHierarchy';
 import { dieSetKindLabel, dieSetKindOptions, dieSetKindKey } from '../utils/equipmentKinds';
 import useDieSetKinds, { invalidateDieSetKinds } from '../utils/useDieSetKinds'; // ทะเบียนรูปแบบชุด (DR die_set_kinds) — 2026-10-05
 import { DIE_STATUSES, OPEN_MO_STATUSES, buildOpenMoMap, countDieStatus, openMosOf } from '../utils/dieStatus';
+import useRowPick from '../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
 import StdFilterBar from '../components/StdFilterBar';
@@ -668,6 +669,16 @@ export default function DieRegistry() {
         todo: issues.join(' · '), go: () => { setExpanded(prev => new Set(prev).add(s.id)); openSet(s); } })),
   ];
 
+  const goFix = (x) => { setTab('registry'); x.go(); };
+  const pickTodo = useRowPick(attention);
+  const pick = useRowPick(sortedSets);
+  /* คลิกแถวชุด = เลือก + กาง OP ในคลิกเดียว (ของเดิม = กาง) */
+  const setRowProps = (s) => {
+    if (!canEdit || !pick.on) return { onClick: () => toggle(s.id) };
+    const p = pick.row(s);
+    return { ...p, onClick: (e) => { p.onClick(e); toggle(s.id); } };
+  };
+
   if (loading) return <Page><div style={{ padding: 24, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div></Page>;
 
   return (
@@ -684,7 +695,8 @@ export default function DieRegistry() {
           { key: 'status', label: tr("สถานะ"), badge: moDieCount ? `${moDieCount}` : null },
         ]}
         tab={tab} onTab={setTab}
-        tools={canEdit && tab === 'registry' ? [{ key: 'add', label: 'เพิ่มชุด', onClick: () => setEditSet({ ...emptySet }) }] : []}
+        tools={canEdit && tab === 'registry' ? [{ key: 'add', label: 'เพิ่มชุด', onClick: () => setEditSet({ ...emptySet }) }, ...(pick.on ? [pick.tool('edit', openSet, { label: 'แก้ไขชุดที่เลือก' })] : [])]
+          : canEdit && tab === 'overview' && pickTodo.on ? [pickTodo.tool('edit', goFix, { label: 'ไปแก้รายการที่เลือก' })] : []}
       />
 
       {dataWarn && (
@@ -732,20 +744,20 @@ export default function DieRegistry() {
               <th style={regTh}>{tr('รายการ')}</th>
               <th style={regTh}>{tr('ไลน์')}</th>
               <th style={regTh}>{tr('สิ่งที่ต้องทำ')}</th>
-              <th style={{ ...regTh, width: 60 }}></th>
+              {!pickTodo.on && <th style={{ ...regTh, width: 60 }}></th>}
             </tr></thead>
             <tbody>
               <RowFold rows={attention} max={50} unit={tr('รายการ')} colSpan={4}>{x => (
-                <tr key={x.id}>
+                <tr key={x.id} {...(canEdit ? pickTodo.row(x, goFix) : null)}>
                   <td style={regTd}>
                     <div style={{ fontWeight: 700 }}>{x.name || tr("(ไม่มีชื่อ)")}</div>
                     {x.sub && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{x.sub}</div>}
                   </td>
                   <td style={{ ...regTd, fontSize: 11.5 }}>{x.line || <span style={{ color: 'var(--muted)' }}>{tr('(ไม่ระบุไลน์)')}</span>}</td>
                   <td style={{ ...regTd, color: 'var(--amber)', fontWeight: 600 }}>{x.todo}</td>
-                  <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
-                    {canEdit && <button type="button" className="tbtn" style={regIconBtn} onClick={() => { setTab('registry'); x.go(); }}>{tr('ไปแก้')} ›</button>}
-                  </td>
+                  {!pickTodo.on && <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
+                    {canEdit && <button type="button" className="tbtn" style={regIconBtn} onClick={() => goFix(x)}>{tr('ไปแก้')} ›</button>}
+                  </td>}
                 </tr>
               )}</RowFold>
               {!attention.length && (
@@ -777,14 +789,14 @@ export default function DieRegistry() {
           <RegSortTh k="kind" sort={sort} onSort={setSort}>{tr('รูปแบบชุด')}</RegSortTh>
           <RegSortTh k="dies" sort={sort} onSort={setSort} align="right">{tr('แม่พิมพ์')}</RegSortTh>
           <RegSortTh k="pps" sort={sort} onSort={setSort} align="right" tip={tr('ค่าสำรองระดับชุด — OP ที่ยังไม่กรอกชิ้นออก/shot จะใช้ค่านี้')}>{tr('ชิ้น/shot (ชุด)')}</RegSortTh>
-          <th style={{ ...regTh, width: 60 }}></th>
+          {!pick.on && <th style={{ ...regTh, width: 60 }}></th>}
         </tr></thead>
         <tbody>
           <RowFold rows={sortedSets} max={50} unit={tr('ชุด')} colSpan={7}>{s => {
             const open = expanded.has(s.id);
             return (
               <Fragment key={s.id}>
-                <tr onClick={() => toggle(s.id)} style={{ cursor: 'pointer' }}>
+                <tr {...setRowProps(s)} style={{ cursor: 'pointer' }}>
                   <td style={{ ...regTd, color: 'var(--muted)', fontSize: 11 }}>{open ? '▼' : '▶'}</td>
                   <td style={regTd}>
                     <div style={{ fontWeight: 700 }}>{s.part_name || tr("(ไม่มีชื่อ)")}</div>
@@ -807,12 +819,12 @@ export default function DieRegistry() {
                   <td style={{ ...regTd, textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {s.pieces_per_stroke > 1 ? <span style={{ fontWeight: 700, color: 'var(--green)' }}>{s.pieces_per_stroke}</span> : <span style={{ color: 'var(--muted)' }}>—</span>}
                   </td>
-                  <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
+                  {!pick.on && <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
                     {canEdit && (
                       <button className="tbtn" title={tr('แก้ไขชุด')} onClick={(e) => { e.stopPropagation(); openSet(s); }}
                         style={regIconBtn}><Icon glyph="✏️" size="1em" /></button>
                     )}
-                  </td>
+                  </td>}
                 </tr>
                 {open && (
                   <tr><td colSpan={7} style={{ ...regTd, background: 'var(--bg3-surf)' }}>

@@ -917,7 +917,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
       {tab === 'settings' ? (
         /* 🧪 ทะเบียนเหตุผลจองเครื่องทดลอง — ใช้ในหน้าต่าง "จองเครื่องทดลอง" ของแท็บแผนสั่งงาน
            ปลายทาง production_plan_lots.trial_reason เก็บ label (text) · สิทธิ์เดียวกับคนวางแผน */
-        <SimpleMasterPanel client={supabaseDR} table="trial_reasons" keyCol="code"
+        <SimpleMasterPanel client={supabaseDR} toolbar table="trial_reasons" keyCol="code"
           canManage={canSeeded('production_plan', 'write', role)}
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'trial_reasons')}
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateTrialReasons}

@@ -18,7 +18,7 @@ import { checkWrite } from '../utils/dbWrite';
 import { orphanImagePaths } from '../utils/jigImageRefs';   // 🖼️ นับผู้อ้างรูปก่อนลบ (รูปจุดตรวจถูกแชร์ตอนคัดลอกแผน PM)
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
 import SearchInput from '../components/SearchInput';   // ช่องกรองลิสต์ = ของกลาง (UI-STANDARD §4)
-import { lineKnownSet, filterEquipRows, groupEquipRowsByLine } from '../utils/pmEquipList';
+import { equipStatusOf, lineKnownSet, filterEquipRows, groupEquipRowsByLine } from '../utils/pmEquipList';
 import LineScopeSelect from '../components/LineScopeSelect';
 import Segmented from '../components/Segmented';
 import Page from '../components/Page';
@@ -33,6 +33,7 @@ import { deleteMode } from '../utils/sharedEquipment';
 import { isRetiredJig, jigDeleteDecision, countJigInspections, retireJig } from '../utils/jigRetire';   // 🗄️ เคยตรวจแล้ว = ปลดระวาง ห้ามลบ (20/12)
 import { S } from './pmSetup/shared';
 import { EquipmentTable } from './pmSetup/EquipmentTable';
+import { EquipmentTodo } from './pmSetup/EquipmentTodo';
 import { EquipmentModal } from './pmSetup/EquipmentModal';
 import Icon from '../components/Icon';
 // picker กลาง (single-source audit 2026-09-07) — ไลน์/เครื่อง/พาร์ท/กระบวนการ อ่านจากทะเบียน ไม่พิมพ์เอง
@@ -59,6 +60,8 @@ export default function PMSetup() {
   const [jigs, setJigs] = useState([])
   const [cpCounts, setCpCounts] = useState({})
   const [pinFlags, setPinFlags] = useState({})
+  const [amRegistered, setAmRegistered] = useState(null) // Set(jig_id) ที่ลงทะเบียน AM แล้ว (null = ทีมนี้ไม่ใช่ AM หรืออ่านไม่ได้)
+  const [todoOpen, setTodoOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editJig, setEditJig] = useState(null)
@@ -127,7 +130,14 @@ export default function PMSetup() {
       if (c.x_pos != null) pins[eqId] = true
     })
 
+    let reg = null
+    if (isAmTeam(department)) {   // ทีม AM ผ่าน mtn_teams.kind — ห้าม hardcode 'production' (08/10)
+      const tg = await fetchAllPages(() => supabaseDR.from('pm_daily_line_targets').select('id, jig_id').eq('is_active', true))
+      if (tg.error || tg.truncated) errs.push(`${tr("ทะเบียน")} AM: ${tg.error || tr('เกินเพดาน โหลดไม่ครบ')} — ${tr("สถานะ \"ยังไม่ลงทะเบียน AM\" ไม่ได้ตรวจ")}`)
+      else reg = new Set(tg.rows.map(t => t.jig_id))
+    }
     if (req !== reqRef.current) return
+    setAmRegistered(reg)
 
     // show only equipment that has a checklist in the selected department
     // (each dept tab = its own responsibility; equipment "belongs" via its checklist)
@@ -157,9 +167,10 @@ export default function PMSetup() {
     const known = lineKnownSet(lines)
     return (closed ? retiredJigs : jigs).map(j => {
       const cpCount = cpCounts[j.id] ?? 0, hasPins = !!pinFlags[j.id]
-      return { jig: j, cpCount, hasPins, lineKnown: known.has(String(j.line_name ?? '').trim().toLowerCase()) }
+      return { jig: j, cpCount, hasPins, lineKnown: known.has(String(j.line_name ?? '').trim().toLowerCase()),
+        status: equipStatusOf({ cpCount, amPending: amRegistered ? !amRegistered.has(j.id) : false }) }
     })
-  }, [jigs, retiredJigs, closed, cpCounts, pinFlags, lines])
+  }, [jigs, retiredJigs, closed, cpCounts, pinFlags, amRegistered, lines])
   const { rows: shownRows, droppedNoLine } = useMemo(
     () => filterEquipRows(allRows, { q: fQ, scopeNames: fScope.names }),
     [allRows, fQ, fScope])
@@ -307,10 +318,11 @@ export default function PMSetup() {
           <OpenCloseFilter closed={closed} onChange={setClosed} />
           <SearchInput value={fQ} onChange={setFQ} fields={tr("ชื่อ / No. / เลขเครื่อง / ไลน์")} />
         </>}
-        actions={canSetup && (
+        actions={(
           <OverflowMenu items={[
-            { key: 'cat', icon: '⚙️', label: tr("ทะเบียนประเภท"), onClick: () => setTaxModal('category') },
-            { key: 'method', icon: '📋', label: tr("ทะเบียนวิธีตรวจ"), onClick: () => setTaxModal('method') },
+            { key: 'todo', icon: '📋', label: tr("อุปกรณ์ที่ยังตั้งค่าไม่ครบ"), onClick: () => setTodoOpen(true), disabled: loading, hidden: closed },
+            { key: 'cat', icon: '⚙️', label: tr("ทะเบียนประเภท"), onClick: () => setTaxModal('category'), hidden: !canSetup },
+            { key: 'method', icon: '📋', label: tr("ทะเบียนวิธีตรวจ"), onClick: () => setTaxModal('method'), hidden: !canSetup },
           ]} />
         )} />
 
@@ -350,6 +362,9 @@ export default function PMSetup() {
           <EquipmentTable groups={shownGroups} canSetup={canSetup && !closed} onEdit={openEdit} onDelete={handleDelete} />
         )
       )}
+
+      {todoOpen && <EquipmentTodo rows={allRows} checksAm={!!amRegistered} onClose={() => setTodoOpen(false)}
+        onOpen={canSetup ? j => { setTodoOpen(false); openEdit(j) } : undefined} />}
 
       <AnimatePresence>
         {showModal && <EquipmentModal onClose={() => setShowModal(false)} onSaved={handleSaved} editJig={editJig} department={department} categories={categories} methods={methods} deptWrite={deptWrite} teamWriteOf={teamWriteOf} />}
