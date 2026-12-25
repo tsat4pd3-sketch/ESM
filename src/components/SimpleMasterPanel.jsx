@@ -33,6 +33,7 @@ import Icon from './Icon';
 import { usePageTools } from './Page';
 import BusyButton from './BusyButton';
 import OpenCloseFilter from './OpenCloseFilter';
+import SearchInput from './SearchInput';
 const inp = { padding: '5px 8px', borderRadius: 6, fontSize: 12, border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', width: '100%' };
 const btn = (bg, color = '#fff') => ({ padding: '5px 10px', borderRadius: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', background: bg, color, border: '1px solid var(--border)', whiteSpace: 'nowrap' });
 
@@ -162,7 +163,10 @@ export default function SimpleMasterPanel({
       ) : (
         <>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-            <input placeholder={tr('ค้นหา…')} value={q} onChange={e => setQ(e.target.value)} style={{ ...inp, width: 220 }} />
+            {/* 🔍 แผงหลักของหน้า = ค้นหาจากช่องบนข้างวันเวลาช่องเดียว · แผงฝัง = ช่องในแผง (กรองเฉพาะตารางนี้) */}
+            {toolbar
+              ? <SearchInput value={q} onChange={setQ} grow={false} style={{ width: 220 }} />
+              : <input placeholder={tr('ค้นหา…')} value={q} onChange={e => setQ(e.target.value)} style={{ ...inp, width: 220 }} />}
             <OpenCloseFilter closed={closed} onChange={setClosed} />
             <div style={{ flex: 1 }} />
             {canManage && !adding && !hosted && <button onClick={() => setAdding({})} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('+ เพิ่ม')}</button>}
