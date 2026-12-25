@@ -1643,3 +1643,8 @@ table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([c
 .std-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .std-overview-h { font-size: 14px; font-weight: 700; margin: 0 0 8px; color: var(--text); }
 @media (max-width: 768px) { .std-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 25/12 (คำสั่ง user "แถวมันห่างต้องขยับขึ้นอีก") จอคอมที่มีแถบบน: หน้าไม่เว้นขอบบนซ้ำ — เหลือระยะจากแถบบน (TopHeader) ที่เดียวทุกความกว้างจอ */
+@media (min-width: 769px) {
+  [data-core-topbar] ~ .page-content, [data-core-topbar] ~ * .page-content { padding-top: 0 !important; }
+}
