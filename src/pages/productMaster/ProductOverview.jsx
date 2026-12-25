@@ -77,7 +77,7 @@ export default function ProductOverview({ items, bomRows, readyOf, hasComponent,
                 <td style={regTd}>{renderReady(i, ready)}</td>
                 <td style={{ ...regTd, color: toneVar(q.tone) }}>{q.text}</td>
                 <td style={{ ...regTd, color: 'var(--amber)', fontWeight: 600 }}>{noComp && todo ? (
-                  <button type="button" className="pg-btn" style={{ minHeight: 0, padding: '2px 8px', fontSize: 11.5 }}
+                  <button type="button" className="pg-btn" style={{ minHeight: 0, height: 22, padding: '0 8px', fontSize: 11.5 }}
                     data-tip={`${tr('ตั้ง component ของ')} ${i.mat_no}`} onClick={() => onOpenBom(i)}>{todo} →</button>
                 ) : todo || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}</td>
               </tr>
