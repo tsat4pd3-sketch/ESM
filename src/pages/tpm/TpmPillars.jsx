@@ -90,7 +90,7 @@ export function TpmOverview({ data: t, onPillar }) {
   const stepsEmpty = sums.reduce((a, x) => a + x.sum.count.empty + x.sum.count.thin, 0);
   const am = d?.head?.am;
   return (
-    <div style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14, alignContent: 'start' }}>
       <LoadNotice t={t} />
       <div style={grid(190)}>
         <KpiTile hero label={tr('ขั้นที่ระบบรองรับแล้ว')} value={d ? `${stepsOk} / ${stepsTotal}` : null}
@@ -161,7 +161,7 @@ export function TpmPillar({ data: t, pillarKey, onPillar }) {
   const head = pillarHead(p.key, d || {});
   const gaps = sum.steps.filter(s => s.state === 'missing' || s.state === 'empty' || s.state === 'thin');
   return (
-    <div style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14, alignContent: 'start' }}>
       <LoadNotice t={t} />
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(220px, 260px) minmax(0, 1fr)', gap: 14, alignItems: 'start' }}>
         {/* รายชื่อเสา — "คุณอยู่ตรงนี้" แบบเดียวกับเมนู (พื้น accent-dim + แถบซ้าย + aria-current) */}

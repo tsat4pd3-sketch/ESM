@@ -118,7 +118,7 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
   };
 
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       {machinesFailed && <NoticeBar tone="bad">{tr('อ่านทะเบียนเครื่องไม่สำเร็จ — ลองรีเฟรช')}</NoticeBar>}
       <NoticeBar tone="info">
         <b>{tr('ขั้น AM')}</b> = {tr('กรรมการ TPM ประเมินรับรองว่าเครื่องผ่าน Jishu Hozen ขั้นไหน (1–7) — ไม่ใช่การตรวจ AM รายวัน')}

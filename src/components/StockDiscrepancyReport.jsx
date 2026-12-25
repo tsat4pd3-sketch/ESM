@@ -160,6 +160,7 @@ export default function StockDiscrepancyReport() {
       {months.length > 0 && (
         <div style={card}>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{tr('สรุปรายเดือน')}</div>
+          <div style={{ overflowX: 'auto' }}>
           <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('เคส')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาดรวม')}</th>
@@ -179,6 +180,7 @@ export default function StockDiscrepancyReport() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
