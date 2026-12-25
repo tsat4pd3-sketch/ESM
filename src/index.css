@@ -530,7 +530,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 }
 .filter-bar.bare { background: none; border: 0; padding: 0; }
 /* TimeRangeBar = filter-bar หลายแถว — ตัวกรองของหน้าส่งเข้าเป็น children (แถวแรก) */
-.filter-bar.trb { flex-direction: column; align-items: stretch; }
+.filter-bar.trb { flex-flow: column nowrap; align-items: stretch; }   /* nowrap: wrap ในแนวตั้ง = ปุ่มล้างตัวกรองไปขึ้นคอลัมน์ใหม่นอกจอมือถือ (25/12) */
 .trb-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; min-width: 0; }
 /* 🔴 `max-width` จำเป็นจริง ห้ามถอด (25/09) — `min-width:0` **ไม่พอ** กับ flex column
    `.filter-bar.trb` เป็น column + `align-items: stretch` ⇒ ขนาดของ "เส้น" = ขนาด max-content

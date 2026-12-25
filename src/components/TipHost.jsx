@@ -22,7 +22,13 @@ const LINE_TD = 'table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody
 /* ช่องตาราง `.tbl-line` ที่ข้อความถูกตัดด้วย … ⇒ ป้าย = ข้อความเต็มของช่อง (UI §6.71) · ไม่ถูกตัด = ไม่มีป้าย */
 export const clippedTextOf = td =>
   [td, ...td.querySelectorAll('*')].some(n => n.scrollWidth > n.clientWidth + 1 && n.clientWidth > 0) ? td.innerText.trim() : '';
-const tipOf = el => tipTextOf(el.getAttribute('data-tip')) || (el.matches(LINE_TD) ? clippedTextOf(el) : '');
+/* ข้อความที่ถูกตัดด้วย … นอกตาราง (ชื่อในการ์ด ฯลฯ) ⇒ กติกาเดียวกับตาราง (25/12 · UI §6.71) */
+const cutOf = t => {
+  for (let n = t, i = 0; n?.nodeType === 1 && i < 4; n = n.parentElement, i++)
+    if (n.scrollWidth > n.clientWidth + 1 && n.clientWidth > 0 && !/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) && getComputedStyle(n).textOverflow === 'ellipsis') return n;
+  return null;
+};
+const tipOf = el => tipTextOf(el.getAttribute('data-tip')) || (el.matches(LINE_TD) ? clippedTextOf(el) : cutOf(el) === el ? el.innerText.trim() : '');
 
 /* ใต้ของที่ชี้ · ที่ไม่พอ = พลิกขึ้นบน · ไม่ให้ล้นขอบจอทั้ง 4 ด้าน */
 export function placeTip(rect, tip, view, pointerX = null) {
@@ -46,7 +52,7 @@ export default function TipHost() {
     let timer = 0, cur = null, viaKeyboard = false, touch = false;
     const hide = () => { clearTimeout(timer); cur = null; setTip(null); };
     const target = e => {
-      const el = e.target?.closest?.(`[data-tip], ${LINE_TD}`);
+      const el = e.target?.closest?.(`[data-tip], ${LINE_TD}`) || (e.target?.closest?.('[title]') ? null : cutOf(e.target));
       if (el?.tagName === 'TD' && e.target.closest('[title]')) return null;   // ของในช่องมีป้ายเบราว์เซอร์แล้ว กันขึ้น 2 ใบ
       return el && !el.classList.contains('tool-tip-host') && tipOf(el) ? el : null;
     };
@@ -63,8 +69,8 @@ export default function TipHost() {
     const over = e => { if (e.pointerType === 'mouse') arm(target(e), e.clientX); };
     const leave = e => { if (!e.relatedTarget) hide(); };   // เมาส์ออกนอกหน้าต่าง
     const down = e => { viaKeyboard = false; touch = e.pointerType !== 'mouse'; hide(); };
-    /* จอสัมผัสชี้ไม่ได้ ⇒ แตะช่องที่ถูกตัด = เห็นเต็ม (แตะที่อื่น = หาย) · เฉพาะช่องตาราง ป้ายอื่นยังไม่ขึ้นบนจอสัมผัส */
-    const tap = e => { const td = touch && !e.target.closest?.('button, a, input, select') && e.target.closest?.(LINE_TD); if (td && tipOf(td)) arm(td, e.clientX); };
+    /* จอสัมผัสชี้ไม่ได้ ⇒ แตะข้อความที่ถูกตัด = เห็นเต็ม (แตะที่อื่น = หาย) · ป้ายคำอธิบาย data-tip ยังไม่ขึ้นบนจอสัมผัส */
+    const tap = e => { const td = touch && !e.target.closest?.('button, a, input, select') && (e.target.closest?.(LINE_TD) || cutOf(e.target)); if (td && (td.matches(LINE_TD) ? tipOf(td) : true)) arm(td, e.clientX); };
     const key = e => { viaKeyboard = e.key === 'Tab'; hide(); };
     const focus = e => { if (viaKeyboard) arm(target(e), null); };
     const on = [['pointerover', over], ['pointerout', leave], ['pointerdown', down], ['click', tap], ['keydown', key],

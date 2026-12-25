@@ -38,7 +38,7 @@ export default function MinDemandPanel({
   return (
     <div style={{
       border: `1px solid ${toneLine('warn')}`, background: toneDim('warn'),
-      borderRadius: 'var(--r-md)', padding: '10px 12px', display: 'grid', gap: 8,
+      borderRadius: 'var(--r-md)', padding: '10px 12px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8,
     }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
         <b style={{ fontSize: 12.5, color: toneVar('warn') }}><Icon glyph="🔔" size="1em" /> {tr(title)}</b>
@@ -74,11 +74,11 @@ export default function MinDemandPanel({
                 + (r.line_name !== r.ownerLine ? `\n${tr('ของกองอยู่ที่')}: ${r.line_name}` : '')
                 + (r.refillPcs == null ? `\n${tr('ยังไม่ตั้ง max — บอกไม่ได้ว่าต้องผลิตเท่าไหร่')}` : '')}
               style={{
-                display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px',
+                display: 'flex', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, alignItems: 'center', gap: 6, padding: '4px 8px',
                 border: '1px solid var(--border2)', borderRadius: 'var(--r-md)',
                 background: 'var(--card-surf)', fontSize: 11.5,
               }}>
-              <MatLabel mat={r.mat_no} name={r.part_name} size={11.5} style={{ flexWrap: 'nowrap' }} />
+              <MatLabel mat={r.mat_no} name={r.part_name} size={11.5} style={{ minWidth: 0 }} />
               <span style={{ color: toneVar('warn'), fontWeight: 800, whiteSpace: 'nowrap' }}>
                 {fmt(r.onHand)}/{fmt(r.min)}
               </span>
@@ -105,7 +105,7 @@ export default function MinDemandPanel({
 
       {/* 🔎 ตอบไม่ได้เพราะ "ทะเบียนตั้งผิดที่" — **แก้ได้** จึงต้องแยกออกมา ไม่ยุบรวมกับกองตอบไม่ได้ */}
       {!loading && wrong.length > 0 && (
-        <div style={{ display: 'grid', gap: 4, paddingTop: 2, borderTop: '1px solid var(--border2)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4, paddingTop: 2, borderTop: '1px solid var(--border2)' }}>
           {/* 🔴 ตัวเลข "กี่พาร์ท" ห้ามพับ (กฎความซื่อสัตย์) · คำอธิบาย/วิธีแก้ยาวเกิน 1 บรรทัด → InfoMore (UI §6.10)
               เดิมเป็นข้อความ 123 ตัวอักษรวางนิ่ง — `audit/textsweep.mjs` จับได้ 23/11 */}
           <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>
@@ -119,12 +119,12 @@ export default function MinDemandPanel({
             {wrong.slice(0, max).map(r => (
               <div key={`w|${r.line_name}|${r.mat_no}`} title={r.why || ''}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 5, padding: '3px 7px',
+                  display: 'flex', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, alignItems: 'center', gap: 5, padding: '3px 7px',
                   border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)',
                   background: 'var(--card)', fontSize: 11,
                 }}>
-                <MatLabel mat={r.mat_no} name={r.part_name} size={11} style={{ flexWrap: 'nowrap' }} />
-                <span style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                <MatLabel mat={r.mat_no} name={r.part_name} size={11} style={{ minWidth: 0 }} />
+                <span style={{ color: 'var(--muted)', minWidth: 0 }}>
                   {r.line_name} → <b style={{ color: 'var(--text2)' }}>{r.elsewhere.line_name}</b>
                 </span>
               </div>
