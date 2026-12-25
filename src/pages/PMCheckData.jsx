@@ -36,6 +36,10 @@ import { amSlotOf } from '../lib/amMonthly';
 import { DEFAULT_POINT_KINDS, deriveShimAction, pointPin } from '../utils/fixturePoints';
 import { recordShimEvent } from '../utils/fixtureShimApi';
 import Page from '../components/Page';
+import StdFilterBar from '../components/StdFilterBar';
+import Segmented from '../components/Segmented';
+import ScrollRow from '../components/ScrollRow';
+import { CORE_SHELL } from '../utils/coreShell';
 import PageHeader from '../components/PageHeader';
 import SearchInput from '../components/SearchInput';
 import ScanModal from '../components/ScanModal';
@@ -64,7 +68,6 @@ import BusyButton from '../components/BusyButton';
 import { edgeFnUrl } from '../utils/edgeFnUrl';
 // ✍️ B2 (02/11) — สายอนุมัติ AM ตามลำดับชั้น · B3 — ป้าย MO / เหตุผลที่ไม่เปิดใบ
 // ชิปข้อที่ยังไม่ตรวจในแถบความคืบหน้า — เกินนี้พับไว้หลังปุ่ม "+N ▾" (แถบติดบน ห้ามกินจอมือถือ)
-const CHIP_CAP = 20
 // คอลัมน์ jigs ที่หน้านี้ใช้จริง (ลิสต์ · หัวฟอร์ม · resolveJig · ใบซ่อม · Daily PM) — เพิ่มฟิลด์ใหม่ต้องเติมที่นี่
 const JIG_COLS = 'id, name, jig_no, machine_no, machine_id, line_name, equipment_type, image_path, process, retired_at'
 
@@ -215,6 +218,7 @@ export default function PMCheckData({ mode = 'pm' }) {
     return () => { mqN.removeEventListener('change', on); mqW.removeEventListener('change', on) }
   }, [])
   const [tab, setTab] = useState('record')
+  const openHistRef = useRef(false)   // กด "แก้ไข" บน Tool Bar = เปิดใบที่แท็บประวัติ (25/12)
   // 🔩 จุดชิมของ fixture ตัวที่เลือก (machines.id = jigs.machine_id) + ค่าที่กรอกในใบนี้ {pointId: {mm, note}}
   const [shimPoints, setShimPoints] = useState([])
   const [shimVals, setShimVals] = useState({})
@@ -242,7 +246,6 @@ export default function PMCheckData({ mode = 'pm' }) {
   const amScope = useMemo(() => lineScope({ role: userRole, lineId: myLineId, sections: mySections, lines: scopeLines, scopeIdx }),
     [userRole, myLineId, mySections, scopeLines, scopeIdx])
   const amScopeSet = useMemo(() => (amScope.unlimited ? null : new Set(amScope.names)), [amScope])
-  const [chipsAll, setChipsAll] = useState(false)   // ชิปข้อที่ยังไม่ตรวจ: เกิน CHIP_CAP พับไว้ กดขยายได้
   const [scanOpen, setScanOpen] = useState(false)   // 📷 สแกนป้ายเครื่อง → เลือกอุปกรณ์
   const [rawResults, setResults] = useState({})   // ที่คนกรอก
   /* 🧮 จุดคำนวณ (A − B) เติมค่า ①②③ จากจุด A/B ให้เอง — ทุกที่ที่อ่าน `results` (ตัดสิน/นับครบ/บันทึก) เห็นค่าชุดเดียวกัน */
@@ -645,7 +648,7 @@ export default function PMCheckData({ mode = 'pm' }) {
     const req = ++loadReqRef.current
     const live = () => req === loadReqRef.current
     const key = `${selectedJig.id}|${department}`
-    setResults({}); setNotes(''); setTab('record'); setActiveCpId(null); setPendingDraft(null)
+    setResults({}); setNotes(''); setTab(openHistRef.current ? 'history' : 'record'); openHistRef.current = false; setActiveCpId(null); setPendingDraft(null)
     setShimVals({})
     // ล้างของเครื่องก่อนทันที — ระหว่างโหลดห้ามโชว์/บันทึกด้วยจุดตรวจของเครื่องเก่า
     setChecklistId(null); setCheckpoints([]); setFrames([]); setOtherDepts([]); setInspections([]); setMoByInsp({})
@@ -736,7 +739,6 @@ export default function PMCheckData({ mode = 'pm' }) {
     if (focusOnNow) return
     if (activeCpId && rowRefs.current[activeCpId]) rowRefs.current[activeCpId].scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [activeCpId, focusOnNow])
-  useEffect(() => { setChipsAll(false) }, [selectedJig?.id])
 
   /* ข้อนี้กรอกครบหรือยัง — เกณฑ์เดียวกับที่ปุ่มบันทึกใช้นับ "ยังไม่ครบกี่จุด"
      ⚠️ แก้ที่นี่ต้องแก้ปุ่มบันทึกด้วย ไม่งั้นแถบความคืบหน้ากับปุ่มตอบคนละเลข */
@@ -957,6 +959,7 @@ export default function PMCheckData({ mode = 'pm' }) {
   // จอแคบ: โชว์ทีละคอลัมน์ (ยังไม่เลือก=ลิสต์ · เลือกแล้ว=ฟอร์ม) · desktop โชว์ทั้งคู่เหมือนเดิม
   // 24/12 (UI §6.73): จอกว้าง = ตารางสถานะเต็มจอ · ใบตรวจเปิดเป็น popup เมื่อกด +
   const popup = !isNarrow
+  const stdRow = popup && CORE_SHELL && !isMobileView   // 25/12 (UI §6.74): แถวที่ 2 แบบมาตรฐาน แทนแถวทีม + แถวตัวกรองเดิม
   const showSidebar = popup || (techMode ? !techGo : !selectedJig)
   const showMain = !techMode && !!selectedJig
   const showTechMain = techMode && techGo
@@ -989,10 +992,20 @@ export default function PMCheckData({ mode = 'pm' }) {
       {/* Sidebar (จอแคบ = เต็มความกว้าง) */}
       {showSidebar && (
       <div style={{ ...S.sidebar, width: '100%', borderRight: 'none', position: 'static', height: 'auto' }}>
-        {modeTeams.length > 1 && <div style={{ ...S.deptBar, paddingTop: 12 }}>
+        {stdRow && (
+          <StdFilterBar crumbs={[{ label: techMode ? 'งานช่าง AM' : amMode ? 'บันทึกผลตรวจ AM' : 'ตรวจอุปกรณ์' }]}>
+            <SearchInput value={jigQuery} onChange={setJigQuery} fields={tr("เลขเครื่อง / ชื่อ / ไลน์")} ariaLabel={tr("ค้นหาเครื่อง")} />
+            {modeTeams.length > 1 && <Segmented label={tr('ทีม')} value={department} onChange={setDept} options={modeTeams.map(d => ({ value: d.key, label: tr(d.label) }))} />}
+            {!amTab && <LineScopeSelect lines={scopeLines} section={jigScope.section} line={jigScope.line}
+              onChange={(section, line, info) => setJigScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />}
+            <button type="button" className="tbtn ctl-btn" style={{ minWidth: 40, minHeight: 34, padding: '0 10px', flexShrink: 0, border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', background: 'var(--card)' }} onClick={() => setScanOpen(true)} data-tip={tr('สแกน QR ที่ติดเครื่อง')} aria-label={tr('สแกน QR ที่ติดเครื่อง')}><Icon glyph="📷" size="1em" /></button>
+          </StdFilterBar>
+        )}
+        {stdRow && jigDropped > 0 && <div style={{ fontSize: 11.5, color: 'var(--amber)', marginBottom: 8 }}>{tr('อีก')} {jigDropped} {tr('เครื่องไลน์ไม่ตรงทะเบียน (กรองตามไลน์ไม่ได้)')}</div>}
+        {!stdRow && modeTeams.length > 1 && <div style={{ ...S.deptBar, paddingTop: 12 }}>
           {modeTeams.map(d => <button key={d.key} onClick={() => setDept(d.key)} style={S.deptBtn(department === d.key, d.color || DEPT_COLORS[d.key] || 'var(--accent)')}>{d.icon ? `` : ''}{tr(d.label)}</button>)}
         </div>}
-        <div style={popup ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center' } : undefined}>
+        {!stdRow && <div style={popup ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center' } : undefined}>
         {/* AM (ผลิตตรวจเอง) กับ PM (ช่าง) เป็นคนละงาน — บอกให้ชัดว่าแท็บที่เลือกอยู่คืออะไร */}
         <div style={{ padding: modeTeams.length > 1 ? '0 16px 10px' : '12px 16px 10px', fontSize: 11, color: 'var(--muted)', lineHeight: 1.5 }}>
           {/* ชื่อแท็บที่เลือกอยู่ต้องเห็นเสมอ · คำอธิบายว่าต่างจาก AM ยังไง → ⓘ (อ่านรอบเดียวพอ) · 19/11 */}
@@ -1021,7 +1034,7 @@ export default function PMCheckData({ mode = 'pm' }) {
             {jigDropped > 0 && <span style={{ color: 'var(--amber)' }}> {tr('· อีก')} {jigDropped} {tr('เครื่องไลน์ไม่ตรงทะเบียน (กรองตามไลน์ไม่ได้)')}</span>}
           </div>
         )}
-        </div>
+        </div>}
         {listErr && (
           <div role="alert" style={{ margin: '0 16px 8px', padding: '8px 10px', borderRadius: 'var(--r-md)', fontSize: 12, lineHeight: 1.5,
             background: 'rgba(224,92,74,0.12)', border: '1px solid rgba(224,92,74,0.4)', color: 'var(--text)' }}>
@@ -1030,14 +1043,14 @@ export default function PMCheckData({ mode = 'pm' }) {
             <span onClick={() => window.location.reload()} style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 700 }}>{tr('โหลดใหม่')}</span>
           </div>
         )}
-        {techMode && techSel.size > 0 && (
+        {techMode && techSel.size > 0 && !stdRow && (
           <div style={{ padding: '0 16px 8px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('เลือกแล้ว')} {techSel.size} {tr('เครื่อง')}</span>
             {<button type="button" className="tbtn" onClick={() => setTechGo(true)} style={{ padding: '4px 12px', fontSize: 12.5, fontWeight: 800 }}><Icon glyph="🔧" size="1em" /> {tr('ตรวจเครื่องที่เลือก')}</button>}
             <button type="button" className="tbtn" onClick={() => setTechSel(new Set())} style={{ padding: '4px 10px', fontSize: 12 }}>{tr('ล้าง')}</button>
           </div>
         )}
-        <div style={{ ...S.jigList, overflowY: 'visible', ...(popup ? { padding: '0 16px 16px' } : null) }}>
+        <div style={{ ...S.jigList, overflowY: 'visible', ...(stdRow ? { padding: 0 } : popup ? { padding: '0 16px 16px' } : null) }}>
           {isAmTeam(department) ? (() => {
             // แท็บฝ่ายผลิต: เฉพาะเครื่องที่ลงทะเบียน Daily PM จัดกลุ่มตามไลน์ + สถานะกะนี้
             if (dailyLineByJig == null || (techMode && !techInfo)) return <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20 }}>{tr('กำลังโหลด...')}</p>
@@ -1114,6 +1127,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               {popup && (
                 <CheckListTable infoHead={techMode ? tr('ข้อที่ค้าง') : tr('สถานี')}
                   onOpen={jig => { if (techMode) { setTechSel(new Set([jig.id])); setTechGo(true) } else selectJig(jig) }}
+                  onEdit={techMode ? undefined : jig => { openHistRef.current = true; selectJig(jig) }} onGoSelected={() => setTechGo(true)}
                   select={techMode ? { has: id => techSel.has(id), toggle: id => setTechSel(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n }) } : null}
                   groups={lineNames.map(ln => ({ key: ln, label: ln,
                     sub: techMode ? `${tr('· ช่างตรวจครบรอบ')} ${byLine[ln].filter(j => !techPendOf(j.id).length).length}/${byLine[ln].length}`
@@ -1190,7 +1204,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               : <p style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', marginTop: 20, lineHeight: 1.6 }}>{tr('ยังไม่มีอุปกรณ์ในทีมนี้')}<br /><span style={{ fontSize: 11 }}>({(teams.find(d => d.key === department) || {}).label})</span></p>)}
             {/* จัดกลุ่มตามไลน์ (ทะเบียน ส่วนงาน→แม่→ลูก · ไม่ระบุไลน์ท้ายสุด) — เดิมเรียงตามชื่อยาวเหยียดเป็นแถวเดียว */}
             {popup && deptJigs.length > 0 && (
-              <CheckListTable infoHead={tr('กำหนดตรวจ')} onOpen={selectJig}
+              <CheckListTable infoHead={tr('กำหนดตรวจ')} onOpen={selectJig} onEdit={jig => { openHistRef.current = true; selectJig(jig) }}
                 groups={jigGroups.map(g => ({ key: g.key, label: tr(g.label), rows: g.rows.map(({ jig }) => {
                   const d = pmDue.dept === department ? pmDue.byJig[jig.id] : null
                   return { key: jig.id, jig, done: d?.status === 'ok', info: d?.dueYmd ? dayOf(d.dueYmd) : '',
@@ -1437,27 +1451,22 @@ export default function PMCheckData({ mode = 'pm' }) {
                               )}
                             </>
                           )}
+                          {/* 25/12 (คำสั่ง user "ต้องแถวเดียว ถ้ายาวก็เพิ่มลูกศร กดเลื่อน ซ้าย ขวา") */}
                           {(
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginLeft: 'auto' }}>
-                              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{todo.length ? tr('ยังไม่ตรวจ:') : tr('ครบแล้ว')}</span>
-                              {(chipsAll ? todo : todo.slice(0, CHIP_CAP)).map(c => (
+                            <div style={{ display: 'flex', gap: 4, alignItems: 'center', minWidth: 0, flex: '1 1 100%' }}>
+                              <span style={{ fontSize: 11, color: 'var(--muted)', flexShrink: 0 }}>{todo.length ? tr('ยังไม่ตรวจ:') : tr('ครบแล้ว')}</span>
+                              <ScrollRow>
+                              {todo.map(c => (
                                 <button key={c.id} onClick={() => { setActiveShimId(null); setActiveCpId(c.id) }}
                                   data-tip={c.name}
-                                  style={{ minWidth: 22, height: 22, borderRadius: 11, cursor: 'pointer', fontSize: 11, fontWeight: 700,
+                                  style={{ minWidth: 22, height: 22, flexShrink: 0, borderRadius: 11, cursor: 'pointer', fontSize: 11, fontWeight: 700,
                                     border: `1px solid ${activeCpId === c.id ? 'var(--accent)' : 'var(--border2)'}`,
                                     background: activeCpId === c.id ? 'var(--accent)' : 'var(--bg3)',
                                     color: activeCpId === c.id ? 'var(--accent-ink)' : 'var(--text2)' }}>
                                   {checkpoints.indexOf(c) + 1}
                                 </button>
                               ))}
-                              {/* เกินเพดาน = ปุ่มขยาย (เดิมเขียนแค่ "+N" แล้วกดไปข้อที่ 13+ ไม่ได้เลย) */}
-                              {todo.length > CHIP_CAP && (
-                                <button onClick={() => setChipsAll(v => !v)}
-                                  style={{ height: 22, padding: '0 8px', borderRadius: 11, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-                                    border: '1px dashed var(--border2)', background: 'transparent', color: 'var(--text2)' }}>
-                                  {chipsAll ? tr("ย่อ ▴") : `+${todo.length - CHIP_CAP} `}
-                                </button>
-                              )}
+                              </ScrollRow>
                             </div>
                           )}
                         </div>

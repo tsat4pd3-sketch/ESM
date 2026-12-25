@@ -19,6 +19,6 @@ export function CheckPlus({ done = false, name = '', ...rest }) {
 export function CheckState({ tone = 'none', children }) {
   const c = toneVar(tone);
   return (
-    <span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 9px', borderRadius: 'var(--r-pill)', color: c, background: tint(c, 'dim'), whiteSpace: 'nowrap' }}>{children}</span>
+    <span className="st-badge" style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 700, padding: '2px 9px', borderRadius: 'var(--r-pill)', color: c, background: tint(c, 'dim'), whiteSpace: 'nowrap' }}>{children}</span>
   );
 }

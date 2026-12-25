@@ -993,11 +993,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
           ฝังใน Kaizen (embed) = ไม่วาดหัวเพจ (Kaizen มีหัวเพจมาตรฐาน + ➕ บนแถบปุ่มแล้ว) */}
       {!embed && <PageHeader title={tr('Improvements — โปรเจคปรับปรุง')} icon="💡"
         sub={tr('เลือกปัญหาจากพาเรโต้ → บันทึกการแก้ไข → ระบบเทียบผลก่อน/หลังให้อัตโนมัติ')}
-        actions={canManage && (
-          <button type="button" className="pg-btn primary" onClick={openCreate} style={{ cursor: 'pointer' }}>
-            {tr('เพิ่มโปรเจคปรับปรุง')}
-          </button>
-        )} />}
+        tools={canManage ? [{ key: 'add', label: tr('เพิ่มโปรเจคปรับปรุง'), onClick: openCreate }] : undefined} />}
       <FilterBar style={{ marginBottom: 8 }}>
         <Segmented value={statusFilter} onChange={setStatusFilter} label={tr('สถานะ')} options={[
           { value: 'all', label: ALL.status },

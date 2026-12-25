@@ -306,7 +306,6 @@ export default function PMSetup() {
             onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
           <OpenCloseFilter closed={closed} onChange={setClosed} />
           <SearchInput value={fQ} onChange={setFQ} fields={tr("ชื่อ / No. / เลขเครื่อง / ไลน์")} />
-          {filtered && <button type="button" onClick={clearFilters} style={S.jumpBtn}>{tr('ล้างตัวกรอง')}</button>}
         </>}
         actions={canSetup && (
           <OverflowMenu items={[

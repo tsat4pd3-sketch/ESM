@@ -5,6 +5,8 @@
      · ช่วงวันที่ตามแผน: Self ก่อนวันเริ่มรอบ · Committee อยู่ในช่วง (`auditWindow` ใน dash.js · ตรวจในฟอร์ม)
    · Dashboard อ่านใบตรวจชุดเดียวกัน (act02_audit / act02_audit_score) ⇒ บันทึกแล้วภาพรวม/อันดับ/ผู้ตรวจ อัปเดตทันที */
 import { useEffect, useMemo, useState } from 'react';
+import useRowPick from '../../components/RowPick';
+import StdFilterBar from '../../components/StdFilterBar';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { tr } from '../../utils/i18n';
@@ -70,6 +72,7 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
     .map(a => ({ act_audit: `todo-${a.act_area}`, act_area: a.act_area, todo: true, noPlan: typeF === 'COMMITTEE' && !planned.has(a.act_area) }));
   const list = [...todo.filter(t => !t.noPlan), ...rows, ...todo.filter(t => t.noPlan)];
 
+  const pick = useRowPick(list, r => r.act_audit);
   const cfg = {
     key: 'act_audit',
     columns: [
@@ -83,8 +86,8 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
       ...(kind === 'SELF' ? [] : [{ key: 'team', label: 'ทีม', width: 56, render: (r) => r.team || '-' }]),
       { key: 'auditors', label: 'ผู้ตรวจ', render: (r) => (r.auditors || []).map(c => nameOf.get(c) || c).join(', ') || '-' },
       { key: 'audit_no', label: 'เลขที่', mono: true, width: 150, render: (r) => r.audit_no || '-' },
-      { key: 'plus', label: '', width: 48, align: 'right', render: (r) => canEdit && (
-        <CheckPlus done={!r.todo} name={areaOf.get(r.act_area)?.act_area_name || ''} onClick={(e) => { e.stopPropagation(); openRow(r); }} />) },
+      ...(pick.on ? [] : [{ key: 'plus', label: '', width: 48, align: 'right', render: (r) => canEdit && (
+        <CheckPlus done={!r.todo} name={areaOf.get(r.act_area)?.act_area_name || ''} onClick={(e) => { e.stopPropagation(); openRow(r); }} />) }]),
     ],
   };
 
@@ -113,13 +116,18 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
 
   const why = 'ไม่มีสิทธิ์แก้ 5S';
   const tools = active ? [
-    { key: 'add', label: 'เพิ่ม', onClick: () => setForm({ edit: null, scores: {}, issues: {} }), disabled: !canEdit || !data, why },
+    /* เลือกพื้นที่ที่ยังไม่ตรวจ = เปิดใบของพื้นที่นั้น · ไม่ได้เลือก / เลือกแถวที่ตรวจแล้ว = ใบเปล่า */
+    { key: 'add', label: 'เพิ่ม', onClick: () => (pick.picked?.todo ? openRow(pick.picked) : setForm({ edit: null, scores: {}, issues: {} })), disabled: !canEdit || !data, why },
+    ...(pick.on ? [
+      { key: 'edit', label: 'แก้ไข', onClick: () => openEdit(pick.picked), disabled: !canEdit || !pick.picked || pick.picked.todo, why: !canEdit ? why : !pick.picked ? 'เลือกแถวในตารางก่อน' : 'แถวนี้ยังไม่ตรวจ กดเพิ่ม' },
+      { key: 'delete', label: 'ลบ', onClick: () => remove(pick.picked), disabled: !canEdit || !pick.picked || pick.picked.todo, why: !canEdit ? why : !pick.picked ? 'เลือกแถวในตารางก่อน' : 'แถวนี้ยังไม่ตรวจ' },
+    ] : []),
   ] : [];
 
   const mS = monthsShort();
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <StdFilterBar crumbs={[{ label: kind === 'SELF' ? 'ตรวจประเมิน: Self' : kind ? 'ตรวจประเมิน: Committee' : 'ตรวจประเมิน' }]}>
         {yearPick}
         {!kind && (
           <select style={sel} value={typeF} onChange={e => setTypeF(e.target.value)} aria-label={tr('ประเภทการตรวจ')}>
@@ -134,10 +142,10 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
           <option value={0}>{tr('ทุกเดือน')}</option>
           {mS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-      </div>
+      </StdFilterBar>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล 5S')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
-      <Table5s cfg={cfg} rows={list} ctx={{}} selected={null} onSelect={() => {}} onOpen={(r) => canEdit && openRow(r)}
+      <Table5s cfg={cfg} rows={list} ctx={{}} selected={pick.picked?.act_audit ?? null} onSelect={pick.set} onOpen={(r) => canEdit && openRow(r)}
         empty={data ? tr('ไม่มีรายการ') : tr('กำลังโหลด…')} />
       {form && data && (
         <AuditForm year={year} edit={form.edit} initialArea={form.area} onDelete={form.edit ? () => remove(form.edit) : undefined} kind={kind} rights={rights}

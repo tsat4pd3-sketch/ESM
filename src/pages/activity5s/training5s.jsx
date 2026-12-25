@@ -6,6 +6,7 @@
      เขียนผ่าน RPC `act02_training_mark` / `act02_training_unmark` (ตรวจสิทธิ์ในฟังก์ชัน) · ตาราง `act02_training` (1 แถวต่อพนักงาน)
    · วันเริ่มนับ: แก้ได้เฉพาะ act_5s:manage (ตาราง act02_setting เดิม) */
 import { useEffect, useMemo, useState } from 'react';
+import StdFilterBar from '../../components/StdFilterBar';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import Modal from '../../components/Modal';
@@ -157,7 +158,7 @@ export default function useTraining5s({ active, rights, canEdit, tick, q, onLoad
   ] : [];
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <StdFilterBar crumbs={[{ label: 'อบรมพนักงานใหม่' }]}>
         <select style={sel} value={show} onChange={e => { setShow(e.target.value); setChecked(new Set()); }} aria-label={tr('สถานะ')}>
           <option value="todo">{tr('รออบรม')}</option><option value="done">{tr('อบรมแล้ว')}</option><option value="">{tr('ทั้งหมด')}</option>
         </select>
@@ -171,7 +172,7 @@ export default function useTraining5s({ active, rights, canEdit, tick, q, onLoad
           </span>
         )}
         {marked.length > 0 && <span style={{ fontSize: 12, color: 'var(--accent)' }}>{tr('เลือกแล้ว')} {marked.length} {tr('คน')}</span>}
-      </div>
+      </StdFilterBar>
       {data?.noDate > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{`${tr('พนักงานที่ยังไม่มีวันเริ่มงานในทะเบียน')} ${data.noDate} ${tr('คน — ไม่ขึ้นรายชื่อ (เติมวันเริ่มงานที่ทะเบียนพนักงาน)')}`}</div>}
       {!rights.academic && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บันทึกการอบรมได้เฉพาะทีมวิชาการ 5ส')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{tr('อ่านข้อมูลไม่ได้')}: {String(data.err.message || data.err)}</div>}

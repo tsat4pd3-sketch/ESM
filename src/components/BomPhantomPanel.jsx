@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import { usePageTools } from './Page';
+import useRowPick from './RowPick';
 import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { can } from '../utils/permissions';
@@ -159,6 +161,9 @@ export default function BomPhantomPanel({ onOpenSheet }) {
 
   const sth = (k, label, align) => <RegSortTh k={k} sort={sort} onSort={setSort} align={align}>{label}</RegSortTh>;
 
+  const pick = useRowPick(shown, r => r.mat_no);
+  usePageTools(pick.check(r => r.verdict !== 'seeded', r => setOpenMat(r.mat_no)));
+
   return (
     <div>
       {/* 09/11: ลำดับมาตรฐาน แท็บ → แถบกรอง → เนื้อหา (stdsweep เคยฟ้อง "ของแทรก ~733px") —
@@ -217,14 +222,14 @@ export default function BomPhantomPanel({ onOpenSheet }) {
               <tr>
                 {sth('part', tr('ชิ้นงาน'))}{sth('status', tr('สถานะ'))}{sth('orders', tr('ใบผลิตเอง'), 'right')}
                 {sth('hand', tr('คงเหลือ'), 'right')}{sth('used', tr('ถูกอ้างในใบ'), 'right')}{sth('kids', tr('ลูก (แถว)'), 'right')}
-                <th style={th} />
+                {!pick.on && <th style={th} />}
               </tr>
             </thead>
             <tbody>
               {shown.map(r => {
                 const meta = PHANTOM_VERDICTS[r.verdict] || {};
                 return (
-                  <tr key={r.mat_no}>
+                  <tr key={r.mat_no} {...pick.row(r, x => setOpenMat(x.mat_no))}>
                     <td className="tbl-grow" style={{ ...td, width: '45%' }}>
                       <MatLabel mat={r.mat_no} name={r.part_name} size={12} />
                       <span title={matLabel(r.mat_no)} style={{ color: matColor(r.mat_no), fontSize: 11 }}>
@@ -238,8 +243,8 @@ export default function BomPhantomPanel({ onOpenSheet }) {
                       )}
                     </td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>
-                      <span title={tr(meta.hint) || ''}
-                        style={{ fontSize: 11, fontWeight: 700, color: toneOf(r.verdict),
+                      <span className="st-badge" title={tr(meta.hint) || ''}
+                        style={{ display: 'inline-block', fontSize: 11, fontWeight: 700, color: toneOf(r.verdict),
                                  border: `1px solid ${toneOf(r.verdict)}`, borderRadius: 'var(--r-pill)', padding: '1px 7px' }}>
                         {tr(meta.label) || r.verdict}
                       </span>
@@ -248,9 +253,9 @@ export default function BomPhantomPanel({ onOpenSheet }) {
                     <td style={{ ...td, textAlign: 'right' }}>{fmtQty(r.on_hand)}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{fmtQty(r.used_in)}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{fmtQty(r.kid_rows)}</td>
-                    <td className="tbl-free" style={{ ...td, textAlign: 'right' }}>
+                    {!pick.on && <td className="tbl-free" style={{ ...td, textAlign: 'right' }}>
                       <CheckPlus done={r.verdict !== 'seeded'} name={r.mat_no} onClick={() => setOpenMat(r.mat_no)} />
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}

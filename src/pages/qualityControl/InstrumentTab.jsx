@@ -1,6 +1,8 @@
 /* 📦 InstrumentTab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useContext, useMemo, useState, useCallback, useEffect, useImperativeHandle } from 'react';
+import { usePageTools } from '../../components/Page';
+import useRowPick from '../../components/RowPick';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { UserContext } from '../../App';
@@ -85,6 +87,15 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
     sort,
     { code: i => i.code, name: i => i.name, type: i => i.inst_type, range: rangeText, place: placeText,
       last: i => i.last_calibrated, due: nextCalDue });
+  const openEdit = (i) => setModal({
+    ...EMPTY_INST, ...i,
+    inst_type: i.inst_type || '', brand: i.brand || '', serial_no: i.serial_no || '',
+    range_spec: i.range_spec || '', resolution: i.resolution || '', location: i.location || '',
+    line_name: i.line_name || '', last_calibrated: i.last_calibrated || '', cal_by: i.cal_by || '',
+    cert_no: i.cert_no || '', remark: i.remark || '',
+  });
+  const pick = useRowPick(shown);
+  usePageTools([canManage && pick.tool('edit', i => openEdit(i))].filter(Boolean));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -99,12 +110,12 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
           <thead><tr>
             <RegSortTh k="code" sort={sort} onSort={setSort}>{trI18n('รหัส')}</RegSortTh><RegSortTh k="name" sort={sort} onSort={setSort}>{trI18n('ชื่อเครื่องมือ')}</RegSortTh><RegSortTh k="type" sort={sort} onSort={setSort}>{trI18n('ชนิด')}</RegSortTh><RegSortTh k="range" sort={sort} onSort={setSort}>Range / Res.</RegSortTh>
             <RegSortTh k="place" sort={sort} onSort={setSort}>{trI18n('ตำแหน่ง')}</RegSortTh><RegSortTh k="last" sort={sort} onSort={setSort}>{trI18n('สอบเทียบล่าสุด')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('ครบกำหนด')}</RegSortTh>
-            {canManage && <th style={thSt}></th>}
+            {canManage && !pick.on && <th style={thSt}></th>}
           </tr></thead>
           <tbody>
             {shown.map(i => {
               return (
-                <tr key={i.id}>
+                <tr key={i.id} {...(canManage ? pick.row(i, openEdit) : null)}>
                   <td style={{ ...tdSt, fontWeight: 700 }}>{i.code}</td>
                   <td className="tbl-grow" style={tdSt}>{i.name}{i.serial_no ? <span style={{ color: 'var(--muted)', fontSize: 11 }}> · S/N {i.serial_no}</span> : ''}</td>
                   <td style={tdSt}>{i.inst_type || '—'}</td>
@@ -112,14 +123,8 @@ export function InstrumentTab({ newRef, lineObjs, canManage }) {
                   <td style={tdSt}>{[i.location, i.line_name].filter(Boolean).join(' · ') || '—'}</td>
                   <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{fmtD(i.last_calibrated)}</td>
                   <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{fmtD(nextCalDue(i))}</td>
-                  {canManage && <td style={tdSt}>
-                    <button className="tbtn" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }} onClick={() => setModal({
-                      ...EMPTY_INST, ...i,
-                      inst_type: i.inst_type || '', brand: i.brand || '', serial_no: i.serial_no || '',
-                      range_spec: i.range_spec || '', resolution: i.resolution || '', location: i.location || '',
-                      line_name: i.line_name || '', last_calibrated: i.last_calibrated || '', cal_by: i.cal_by || '',
-                      cert_no: i.cert_no || '', remark: i.remark || '',
-                    })}><Icon glyph="✏️" size="1em" /></button>
+                  {canManage && !pick.on && <td style={tdSt}>
+                    <button className="tbtn" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13 }} onClick={() => openEdit(i)}><Icon glyph="✏️" size="1em" /></button>
                   </td>}
                 </tr>
               );

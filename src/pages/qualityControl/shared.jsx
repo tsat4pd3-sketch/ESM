@@ -36,7 +36,7 @@ export const tdSt = { padding: '7px 10px', fontSize: 12.5, color: 'var(--text)',
 
 export function Chip({ label, color }) {
   return (
-    <span style={{
+    <span className="st-badge" style={{
       display: 'inline-block', padding: '2px 9px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 700,
       color, background: `${tint(color, 'dim')}`, border: `1px solid ${tint(color, 'line')}`, whiteSpace: 'nowrap',
     }}>{label}</span>

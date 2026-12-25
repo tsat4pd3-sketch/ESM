@@ -269,7 +269,7 @@ body.esm-tv-shell .page-content { max-width: none; }
    ค่าที่เลือกมาจาก /display-rotation และแถบบนของกรอบจอโชว์ไว้แล้ว (barChips) ⇒ ซ่อนทั้งแถบ */
 body.esm-tv-shell .filter-bar { display: none !important; }
 /* 🔍 09/12 ช่องค้นหาย้ายไปปุ่ม 🔍 ขวาบน ⇒ แถบกรองที่เหลือแต่ช่องซ่อน = ไม่วาดกล่องเปล่า (:has ไม่มีบน Cr94 = เห็นกล่องเปล่า ไม่พัง) */
-.filter-bar:not(:has(> :not([hidden]))) { display: none; }
+.filter-bar:not(:has(> :not([hidden]):not(.extra-slot:empty))) { display: none; }
 
 /* ─── Splash Screen ──────────────────────────────────────────── */
 #splash {
@@ -1621,7 +1621,8 @@ table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([c
 .ui-crumbs > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .ui-crumbs > [aria-current=page] { flex-shrink: 0; max-width: 480px; color: var(--text); font-weight: 700; }
 .ui-filter-group { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.ui-filter-group > button { min-height: var(--ctl-h); white-space: nowrap; }
+.ui-filter-group > button { min-height: var(--ctl-h); }
+.ui-filter-group > :is(button, span, label) { white-space: nowrap; }
 .has-std-crumbs [data-top-crumbs] { display: none; }
 .ui-sort-btn {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 5px; width: 100%;
@@ -1643,3 +1644,48 @@ table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([c
 .std-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .std-overview-h { font-size: 14px; font-weight: 700; margin: 0 0 8px; color: var(--text); }
 @media (max-width: 768px) { .std-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 25/12 (คำสั่ง user "แถวมันห่างต้องขยับขึ้นอีก") จอคอมที่มีแถบบน: หน้าไม่เว้นขอบบนซ้ำ — เหลือระยะจากแถบบน (TopHeader) ที่เดียวทุกความกว้างจอ */
+@media (min-width: 769px) {
+  [data-core-topbar] ~ .page-content, [data-core-topbar] ~ * .page-content { padding-top: 0 !important; }
+}
+/* 25/12 (คำสั่ง user "มันต้องไม่มีพื้นหลัง" · UI §6.74) จอคอม: แถวตัวกรองวางบนพื้นหน้า ไม่มีกล่อง — แบบเดียวกับ `.ui-filter-bar` */
+@media (min-width: 769px) {
+  [data-core-topbar] ~ * .filter-bar, [data-core-topbar] ~ .page-content .filter-bar { background: none; border: 0; padding: 0; border-radius: 0; }
+}
+/* 25/12 ปุ่มเฉพาะหน้าที่หัวเพจส่งมาต่อท้ายแถวตัวกรอง (UI §6.74) */
+.extra-slot { display: inline-flex; margin-left: auto; }
+.extra-slot:empty { display: none; }
+.ui-filter-group .extra-slot { margin-left: 0; }
+/* 25/12 เลือกแถวแล้วสั่งจาก Tool Bar (`useRowPick` · UI §6.74) */
+tr.row-pick { cursor: pointer; }
+tr.row-pick.picked > td { background: var(--accent-dim) !important; box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent) !important; }
+tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ══ 📋 ตารางมาตรฐานเดียวทุกหน้า บนจอคอมที่มีแถบบน (25/12 · user "ตรวจสอบแล้วทำ Std ให้เหมือนกัน" · ui-standard §5 · UI §6.75) ══
+   หัว = พื้น --core-head ชื่อคอลัมน์อยู่กลางทุกคอลัมน์ (AZ ชิดขวา) · เส้นแบ่งคอลัมน์ --core-grid · ตัวเลขในแถวชิดขวาเหมือนเดิม
+   ยกเว้น: ตารางที่สีหัวมีความหมาย / แบบฟอร์มกระดาษ = `data-own-head` */
+@media (min-width: 769px) {
+  :is([data-core-topbar] ~ *) table:not([data-own-head]) > thead > tr > th {
+    text-align: center !important; text-transform: none !important; letter-spacing: normal !important;
+    background-color: var(--card) !important; background-image: linear-gradient(var(--core-head), var(--core-head)) !important; color: var(--text2) !important;
+    border-right: 1px solid var(--core-head-line) !important; border-bottom: 1px solid var(--core-head-line) !important;
+  }
+  :is([data-core-topbar] ~ *) table:not([data-own-head]) > tbody > tr > td { border-right: 1px solid var(--core-grid) !important; border-top-color: var(--core-grid) !important; border-bottom-color: var(--core-grid) !important; }
+  :is([data-core-topbar] ~ *) table:not([data-own-head]) > :is(thead, tbody) > tr > :is(th, td):last-child { border-right: none !important; }
+  :is([data-core-topbar] ~ *) th > .ui-sort-btn { position: relative; justify-content: center; padding: 0 26px 0 4px; }
+  :is([data-core-topbar] ~ *) th > .ui-sort-btn > .ui-az { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+  /* กล่องขาวหุ้มหน้ากิจกรรม — ตาราง/แถวตัวกรองวางบนพื้นหน้าเหมือนหน้าอื่น */
+  :is([data-core-topbar] ~ *) [data-activity-card] { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+}
+/* 25/12 ป้ายสถานะในตาราง = กว้างเท่ากันทั้งคอลัมน์ อยู่กลางช่อง (user "กรอบสี เท่ากัน ไม่ทำสั้น ทำยาว" · ui-standard §5 `td.ui-status` 6.5rem) */
+td > .st-badge:only-child { width: 100%; min-width: 6.5rem; max-width: 8.5rem; text-align: center; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+td:has(> .st-badge:only-child) { text-align: center !important; }
+@media (min-width: 769px) {
+  .filter-bar.has-trail { justify-content: flex-end; }
+  .filter-bar.has-trail > .ui-crumbs { flex: 1 1 160px; margin-right: auto; }
+  .filter-bar.trb.has-trail { flex-flow: row wrap; align-items: center; }
+  .filter-bar.trb.has-trail > .trb-row { flex: 0 1 auto; justify-content: flex-end; }
+  .filter-bar.has-trail > .spacer { display: none; }
+  .filter-bar.has-trail > .extra-slot { margin-left: 0; }
+}

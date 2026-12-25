@@ -1,4 +1,4 @@
-import { wrongFileText, ImportButton } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import { wrongFileText, ImportButton, importTool } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { whichImport, rowsFromText } from '../utils/importRegistry';
 import { useState, useRef, useEffect, useMemo, useContext, useCallback, Fragment } from 'react';
 import { useObjectUrl } from '../utils/useObjectUrl';
@@ -36,7 +36,7 @@ import { opLinkIssues } from '../utils/opLink';
 import { READINESS_COLOR, productReadiness } from '../utils/productReadiness';
 import { checkWriteRows, checkWrite } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
-import Page from '../components/Page';
+import Page, { PageTool } from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import StdFilterBar from '../components/StdFilterBar';
 import OpenCloseFilter from '../components/OpenCloseFilter';
@@ -866,7 +866,9 @@ export default function ProductMaster() {
         <OpenCloseFilter closed={closed} onChange={setClosed} />
         {canCreate && <>
           <button onClick={downloadProductTemplate} style={{ ...btnSecondary, fontSize: 12 }}>CSV Template</button>
-          <ImportButton k="product_csv" tone="quiet" busy={csvImporting} onClick={() => csvInputRef.current?.click()} style={{ fontSize: 12 }} />
+          <PageTool tools={[{ ...importTool('product_csv', () => csvInputRef.current?.click()), disabled: csvImporting }]}>
+            <ImportButton k="product_csv" tone="quiet" busy={csvImporting} onClick={() => csvInputRef.current?.click()} style={{ fontSize: 12 }} />
+          </PageTool>
           <input ref={csvInputRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={handleProductCsvUpload} />
         </>}
       </StdFilterBar>
@@ -1474,7 +1476,7 @@ export default function ProductMaster() {
       {/* ทะเบียนลูกค้า/Supplier (2026-09-08): คอลัมน์ปลายทาง (dr_products.customer · parts_master.supplier ฯลฯ) ยังเก็บ name เป็น text
           — ทะเบียนนี้เป็นเจ้าของ "สะกดหลัก" ให้ picker กลาง (CustomerSelect/SupplierSelect) · code สร้างจากชื่อ normalize อัตโนมัติ */}
       {mainTab === 'customers' && (
-        <SimpleMasterPanel client={supabaseDR} table="customers" keyCol="code" canManage={canEdit}
+        <SimpleMasterPanel client={supabaseDR} toolbar table="customers" keyCol="code" canManage={canEdit}
           /* ด่านนับปลายทางก่อนลบ (fail-closed) — ใบผลิต/ใบซ่อม/สินค้า/คัมบัง ฯลฯ เก็บชื่อนี้เป็น text ไม่ผูก FK */
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'customers')}
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateCustomers}
@@ -1490,7 +1492,7 @@ export default function ProductMaster() {
           ]} />
       )}
       {mainTab === 'suppliers' && (
-        <SimpleMasterPanel client={supabaseDR} table="suppliers" keyCol="code" canManage={canEdit}
+        <SimpleMasterPanel client={supabaseDR} toolbar table="suppliers" keyCol="code" canManage={canEdit}
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'suppliers')}
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateSuppliers}
           title={tr('ทะเบียน Supplier / ผู้รับจ้าง')}
@@ -1508,7 +1510,7 @@ export default function ProductMaster() {
       {/* 📏 ทะเบียนหน่วยนับ (05/11 · คำสั่ง user) — parts_master.uom / bom_items.uom / material_request_items.unit
           เก็บ code (text ไม่ผูก FK) · alias = สะกดอื่นที่ import แม็ปเข้ารหัสนี้ (EA/pcs → PC) · กฎ `utils/uom.js` */}
       {mainTab === 'uom' && (
-        <SimpleMasterPanel client={supabaseDR} table="uom_units" keyCol="code" canManage={canEdit}
+        <SimpleMasterPanel client={supabaseDR} toolbar table="uom_units" keyCol="code" canManage={canEdit}
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'uom_units')}
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateUomUnits}
           title={tr('ทะเบียนหน่วยนับ (UOM)')}

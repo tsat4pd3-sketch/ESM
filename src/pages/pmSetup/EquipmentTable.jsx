@@ -1,6 +1,8 @@
 /* 📦 EquipmentTable ของหน้า /pm-setup (แยกจาก `src/pages/PMSetup.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลักอยู่ที่ไฟล์เดิม */
 import { Fragment } from 'react';
+import { usePageTools } from '../../components/Page';
+import useRowPick from '../../components/RowPick';
 import { EQUIP_TYPE_LABEL } from '../../lib/pmSchedule';
 import { tr } from '../../utils/i18n';
 import { S, getPublicUrl } from './shared';
@@ -11,13 +13,17 @@ import Icon from '../../components/Icon';
    แถวกดได้ = เปิดแก้ไข (เฉพาะคนมีสิทธิ์ตั้งค่า) · รูปเล็กโหลดแบบ lazy */
 export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
   const typeColor = { jig: '#3dd65c', die: '#4d9fff', machine: '#f59a3f', fixture: '#9b8de8', tool: 'var(--red)' }
-  const cols = canSetup ? 7 : 6   // ต้องเท่าจำนวน <th> — ขาด 1 = แถบหัวกลุ่มไลน์ไม่เต็มแถว
+  /* 25/12 (user "ใช้แก้ไขด้านบน · แก้ไข ลบ" · UI §6.74): จอคอม = เลือกแถวแล้วกดปุ่มบน Tool Bar · มือถือ = ปุ่มท้ายแถวเดิม */
+  const pick = useRowPick(canSetup ? groups.flatMap(g => g.rows) : [], r => r.jig.id)
+  usePageTools([canSetup && pick.tool('edit', r => onEdit(r.jig)), canSetup && pick.tool('delete', r => onDelete(r.jig))].filter(Boolean))
+  const rowBtns = canSetup && !pick.on
+  const cols = rowBtns ? 7 : 6   // ต้องเท่าจำนวน <th> — ขาด 1 = แถบหัวกลุ่มไลน์ไม่เต็มแถว
   return (
     <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 230px)' }}>
-      <table className="rec-list" style={{ minWidth: 760 }}>
+      <table className="rec-list tbl-line" style={{ minWidth: 760 }}>
         <thead><tr>
           <th style={{ width: 44 }} aria-label={tr('รูป')}></th><th>{tr('อุปกรณ์')}</th><th>No.</th><th>{tr('ชนิด')}</th><th>{tr('เครื่อง')}</th>
-          <th style={{ textAlign: 'right' }}>{tr('จุดตรวจ')}</th>{canSetup && <th aria-label={tr('คำสั่ง')}></th>}
+          <th style={{ textAlign: 'right' }}>{tr('จุดตรวจ')}</th>{rowBtns && <th aria-label={tr('คำสั่ง')}></th>}
         </tr></thead>
         <tbody>
           {groups.map(g => (
@@ -32,9 +38,8 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
                 const j = r.jig
                 const img = getPublicUrl(j.image_path)
                 return (
-                  <tr key={j.id} tabIndex={canSetup ? 0 : undefined} style={canSetup ? undefined : { cursor: 'default' }}
-                    onClick={canSetup ? () => onEdit(j) : undefined}
-                    onKeyDown={canSetup ? e => { if (e.key === 'Enter') onEdit(j) } : undefined}>
+                  <tr key={j.id} style={canSetup ? undefined : { cursor: 'default' }}
+                    {...(!canSetup ? null : pick.on ? pick.row(r, x => onEdit(x.jig)) : { tabIndex: 0, onClick: () => onEdit(j), onKeyDown: e => { if (e.key === 'Enter') onEdit(j) } })}>
                     <td style={{ padding: '4px 8px' }}>
                       <div style={{ width: 36, height: 36, borderRadius: 'var(--r-md)', background: 'var(--bg2)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, opacity: img ? 1 : 0.4 }}>
                         {img ? <img src={img} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <><Icon glyph="🔩" size="1em" /></>}
@@ -43,7 +48,7 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
                     <td style={{ fontWeight: 700, color: 'var(--text)', maxWidth: 340, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={j.name}>{j.name}</td>
                     <td style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{j.jig_no || '–'}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      <span style={S.tag(typeColor[j.equipment_type] ?? '#527855')}>{EQUIP_TYPE_LABEL[j.equipment_type] ?? j.equipment_type ?? '–'}</span>
+                      <span className="st-badge" style={S.tag(typeColor[j.equipment_type] ?? '#527855')}>{EQUIP_TYPE_LABEL[j.equipment_type] ?? j.equipment_type ?? '–'}</span>
                     </td>
                     <td style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>
                       {j.machine_no || '–'}{j.machine_id && <span title={tr('เชื่อมกับ Machine Master')} style={{ color: 'var(--accent)', marginLeft: 4 }}><Icon glyph="🔗" size="1em" /></span>}
@@ -51,7 +56,7 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 700, color: r.cpCount ? 'var(--accent)' : 'var(--muted)' }}>
                       {r.cpCount}{r.hasPins && <span title={tr('ปักหมุดบนรูปแล้ว')} style={{ marginLeft: 4 }}><Icon glyph="📍" size="1em" /></span>}
                     </td>
-                    {canSetup && (
+                    {rowBtns && (
                       <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                         <button onClick={e => { e.stopPropagation(); onEdit(j) }} style={S.btnSm('var(--accent)')}>{tr('แก้ไข')}</button>
                         <button className="tbtn" onClick={e => { e.stopPropagation(); onDelete(j) }} style={{ ...S.btnSm('var(--red)'), marginLeft: 6 }}>{tr('ลบ')}</button>

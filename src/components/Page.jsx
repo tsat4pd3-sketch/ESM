@@ -55,6 +55,26 @@ export function usePageTools(tools) {
  *  🔴 คนละคำถามกับ `usePageTools` (มี Tool Bar) — หัวเพจที่มี `filters=` มี Tool Bar แต่ไม่มี 🔍 ⇒ ซ่อนช่อง = ค้นไม่ได้เลย */
 export const useToolBarHosted = () => !!useContext(PageToolsContext)?.searchHosted;
 
+/** ปุ่มที่อยู่ในเนื้อหน้า แต่จอคอมให้ขึ้น Tool Bar แทน — ขึ้นได้ = ไม่วาด `children` */
+export function PageTool({ tools, children }) {
+  return usePageTools(tools) ? null : children;
+}
+
+/** ช่องท้ายแถวตัวกรองที่รับปุ่มเฉพาะหน้าจากหัวเพจ — `StdFilterBar` / `FilterBar` วาดให้แล้ว หน้าไม่ต้องใส่ */
+export function ExtraToolSlot({ onOwner, header = false }) {
+  const ctx = useContext(PageToolsContext);
+  const add = ctx?.addExtraSlot;
+  const ref = useRef(null);
+  const own = !!ctx?.extraSlot && ctx.extraSlot === ref.current;
+  useEffect(() => { onOwner?.(own); }, [own, onOwner]);
+  useEffect(() => {
+    /* แถบกรองที่หน้าวางไว้ใน `filters=` ของหัวเพจ = แถวเดียวกับหัวเพจ ⇒ หัวเพจเป็นเจ้าของช่อง (กันเส้นทางหน้าขึ้นสองที่) */
+    if (!add || !ref.current || ref.current.closest('[role="dialog"], .modal, .modal-overlay') || (!header && ref.current.closest('[data-ph="filters"]'))) return undefined;
+    return add(ref.current);
+  }, [add, header]);
+  return <span ref={ref} className="extra-slot" />;
+}
+
 function usePageToolsHost() {
   const [reg, setReg] = useState({});
   const [hosts, setHosts] = useState(0);
@@ -69,6 +89,9 @@ function usePageToolsHost() {
      (ซ่อนตัวเองแล้วให้ 🔍 พิมพ์ลง) · ตัวถัดไปในแท็บเดียวกันยังวาดในหน้า (🔍 พิมพ์ได้ช่องเดียว — ซ่อนหมด = ช่องที่ 2 ค้นไม่ได้) */
   const [searchBoxes, setSearchBoxes] = useState([]);
   const addSearchBox = useCallback((id) => { setSearchBoxes(a => (a.includes(id) ? a : [...a, id])); return () => setSearchBoxes(a => a.filter(x => x !== id)); }, []);
+  /* 🧰 25/12 ที่วางปุ่มเฉพาะหน้าในแถวตัวกรอง (UI §6.74) — แถวแรกของหน้าได้ก่อน */
+  const [slots, setSlots] = useState([]);
+  const addExtraSlot = useCallback((el) => { setSlots(a => [...a, el]); return () => setSlots(a => a.filter(x => x !== el)); }, []);
   const [hubTabsReg, setHubTabsReg] = useState({});
   const [tabHosts, setTabHosts] = useState(0);
   const setHubTabs = useCallback((id, v) => setHubTabsReg(r => ({ ...r, [id]: v })), []);
@@ -76,8 +99,8 @@ function usePageToolsHost() {
   const addTabHost = useCallback(() => { setTabHosts(n => n + 1); return () => setTabHosts(n => Math.max(0, n - 1)); }, []);
   const hubTabs = useMemo(() => { const ks = Object.keys(hubTabsReg); const k = ks.find(x => hubTabsReg[x].explicit) || ks[0]; return k ? { id: k, ...hubTabsReg[k] } : null; }, [hubTabsReg]);
   return useMemo(() => ({ setTools, dropTools, addHost, addSearchHost, list: Object.values(reg).flat(), hosted: hosts > 0, searchHosted: searchHosts > 0,
-    setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosted: tabHosts > 0, addSearchBox, searchBoxOwner: searchBoxes[0] ?? null }),
-    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosts, addSearchBox, searchBoxes]);
+    setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosted: tabHosts > 0, addSearchBox, searchBoxOwner: searchBoxes[0] ?? null, addExtraSlot, extraSlot: slots[0] ?? null }),
+    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosts, addSearchBox, searchBoxes, addExtraSlot, slots]);
 }
 
 const WIDTHS = { wide: '', form: ' page-form', narrow: ' page-narrow', full: ' page-full' };

@@ -88,7 +88,7 @@ const PART_KIND = {
 const STAGE = QA_STAGES;
 function Chip({ label, color }) {
   return (
-    <span style={{
+    <span className="st-badge" style={{
       display: 'inline-block', padding: '2px 9px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 700,
       color, background: `${tint(color, 'dim')}`, border: `1px solid ${tint(color, 'line')}`, whiteSpace: 'nowrap',
     }}>{label}</span>

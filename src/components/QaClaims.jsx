@@ -10,6 +10,8 @@
       และเป็นสิ่งที่คนมองไม่เห็นเองเพราะเคลมแต่ละใบมาคนละเดือน */
 
 import { useState, useEffect, useMemo, useCallback, useContext, useImperativeHandle } from 'react';
+import { usePageTools } from './Page';
+import useRowPick from './RowPick';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { UserContext } from '../App';
@@ -58,7 +60,7 @@ const btnSt = (bg = 'var(--accent)', fg = 'var(--accent-ink)') => ({ padding: '7
 const ghostBtn = { padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' };
 
 const Chip = ({ label, color }) => (
-  <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 800, color, background: `${color}22`, border: `1px solid ${color}66`, whiteSpace: 'nowrap' }}>{label}</span>
+  <span className="st-badge" style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 800, color, background: `${color}22`, border: `1px solid ${color}66`, whiteSpace: 'nowrap' }}>{label}</span>
 );
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayAdd = (s, n) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return localDate(d); };
@@ -109,6 +111,9 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
       qty: (c) => (c.qty_claim == null ? null : Number(c.qty_claim)), due: (c) => c.due_reply_date, status: statusText, fix: (c) => c.qa_capa?.capa_no,
     });
   }, [byStatus, q, sort]);
+  const openRow = (c) => setDetail({ ...c, cost_impact: c.cost_impact ?? '' });
+  const pick = useRowPick(shown);
+  usePageTools([pick.tool('edit', openRow)].filter(Boolean));
 
   // ใบยกเลิก (เปิดผิด/ใบซ้ำ) ไม่ใช่งานค้าง และไม่นับเป็นเคลมซ้ำ (utils/qaDocStatus · utils/qaBacklog)
   const live = useMemo(() => list.filter((c) => c.status !== QA_CANCELLED), [list]);
@@ -244,7 +249,7 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
               <RegSortTh k="due" sort={sort} onSort={setSort}>{tr("กำหนดตอบ")}</RegSortTh>
               <RegSortTh k="status" sort={sort} onSort={setSort}>{tr("สถานะ")}</RegSortTh>
               <RegSortTh k="fix" sort={sort} onSort={setSort}>{tr("งานแก้ไข")}</RegSortTh>
-              <th style={{ width: 52 }} aria-label={tr('ตรวจสอบ')} />
+              {!pick.on && <th style={{ width: 52 }} aria-label={tr('ตรวจสอบ')} />}
             </tr>
           </thead>
           <tbody>
@@ -253,8 +258,8 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
               const late = c.due_reply_date && c.due_reply_date < today && !c.replied_at && isOpenQaDoc(c);
               const sure = sureIds.has(c.id), maybe = maybeIds.has(c.id);
               return (
-                <tr key={c.id} tabIndex={0} onClick={() => setDetail({ ...c, cost_impact: c.cost_impact ?? '' })} style={{ cursor: 'pointer' }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetail({ ...c, cost_impact: c.cost_impact ?? '' }); } }}
+                <tr key={c.id} style={{ cursor: 'pointer' }}
+                  {...(pick.on ? pick.row(c, openRow) : { tabIndex: 0, onClick: () => openRow(c), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(c); } } })}
                   onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg3)'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
                   <td style={{ ...tdSt, fontWeight: 800, whiteSpace: 'nowrap' }}>
@@ -276,7 +281,7 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
                       : <span style={{ fontSize: 11, color: '#ef4444' }}>{tr('ยังไม่มี 8D')}</span>}
                     {c.qa_ncr && <div style={{ marginTop: 3 }}><Chip label={`${c.qa_ncr.ncr_no}`} color="#4d9fff" /></div>}
                   </td>
-                  <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={c.claim_no || ''} onClick={e => { e.stopPropagation(); setDetail({ ...c, cost_impact: c.cost_impact ?? '' }); }} /></td>
+                  {!pick.on && <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={c.claim_no || ''} onClick={e => { e.stopPropagation(); openRow(c); }} /></td>}
                 </tr>
               );
             })}

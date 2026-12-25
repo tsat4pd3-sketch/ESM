@@ -6,6 +6,7 @@
    · "เกินกำหนด" คิดสดจาก due_date (`issueState`) ไม่เก็บในฐาน
    · รูปหลังแก้ → `act-public/5s/action/<ปี>/` (policy อัปให้เจ้าของพื้นที่/คณะกรรมการ · migration 20261205_act02_issue_followup_main) */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import StdFilterBar from '../../components/StdFilterBar';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
@@ -269,7 +270,7 @@ export default function useIssues5s({ active, year, yearPick, areas, tick, q, on
   ] : [];
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <StdFilterBar crumbs={[{ label: 'Issue' }]}>
         {yearPick}
         <select style={sel} value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
           {STATE_FILTERS.map(s => <option key={s.value} value={s.value}>{tr(s.label)}</option>)}
@@ -286,7 +287,7 @@ export default function useIssues5s({ active, year, yearPick, areas, tick, q, on
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>
           {data ? <>{rows.length} {tr('รายการ')} · <span style={{ color: 'var(--red)' }}>{tr('เกินกำหนด')} {count('OVERDUE')}</span> · {tr('รอแก้ไข')} {count('OPEN')} · {tr('รอยืนยัน')} {count('WAIT_VERIFY')}</> : tr('กำลังโหลด…')}
         </span>
-      </div>
+      </StdFilterBar>
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{tr('อ่าน Issue ไม่ได้')}: {data.err}</div>}
       <Table5s cfg={cfg} rows={rows} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => setOpen(r)}
         empty={data ? tr(all.length ? 'ไม่มี Issue ตามตัวกรอง' : 'ยังไม่มี Issue ของปีนี้ (ใบตรวจที่มีข้อได้ ≤ 3 จะสร้างให้เอง)') : tr('กำลังโหลด…')} />

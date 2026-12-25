@@ -47,7 +47,7 @@ export function RegStatRow({ children }) {
 
 export function RegTable({ minWidth = 1080, oneLine = true, children }) {
   return (
-    <div className="table-sticky card" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+    <div className="table-sticky" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
       <table className={oneLine ? 'tbl-line' : undefined} style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>{children}</table>
     </div>
   );
