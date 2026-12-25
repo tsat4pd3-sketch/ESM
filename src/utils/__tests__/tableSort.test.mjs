@@ -28,3 +28,9 @@ test('ค้นหา: ไม่สนตัวพิมพ์ · ข้าม�
   assert.ok(!matchesSearch('null', [null, undefined, '']));
   assert.ok(matchesSearch('12', [12]));
 });
+
+test('ค้นหา: หลายคำ = ต้องเจอทุกคำ คนละคอลัมน์ก็ได้', () => {
+  assert.ok(matchesSearch('line a รอซ่อม', ['LINE A ( 800 Ton )', 'รอซ่อม']));
+  assert.ok(matchesSearch('รอซ่อม  800', ['LINE A ( 800 Ton )', 'รอซ่อม']));
+  assert.ok(!matchesSearch('line a รอซ่อม', ['LINE A ( 800 Ton )', 'พร้อมใช้']));
+});

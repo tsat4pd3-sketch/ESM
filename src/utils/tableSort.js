@@ -29,8 +29,11 @@ export function sortRows(rows, sort, getters) {
     .map(x => x.row);
 }
 
-/** คำค้นว่าง = ผ่าน · ไม่สนตัวพิมพ์ */
+/** คำค้นว่าง = ผ่าน · ไม่สนตัวพิมพ์ · หลายคำคั่นด้วยเว้นวรรค = ต้องเจอทุกคำ คนละคอลัมน์ก็ได้
+    (แทนการกรอง 2 ช่องพร้อมกันของเดิม เช่น "LINE A รอซ่อม" · 25/12) */
 export function matchesSearch(q, values) {
   const kw = String(q ?? '').trim().toLowerCase();
-  return !kw || values.some(v => !isEmpty(v) && String(v).toLowerCase().includes(kw));
+  if (!kw) return true;
+  const texts = values.filter(v => !isEmpty(v)).map(v => String(v).toLowerCase());
+  return kw.split(/\s+/).every(w => texts.some(t => t.includes(w)));
 }

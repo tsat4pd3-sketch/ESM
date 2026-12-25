@@ -52,6 +52,7 @@ import { localDateStr } from '../utils/workDate';
 import { PartsPickModal, btnPrimary, btnSecondary, inputSt } from './productMaster/shared';
 import { BOMPanel } from './productMaster/BomPanel';
 import { PackagingPanel } from './productMaster/PackagingPanel';
+import { matchesSearch } from '../utils/tableSort';
 import ProductOverview from './productMaster/ProductOverview';
 import { PartsMasterPanel } from './productMaster/PartsMasterPanel';
 import { KanbanStdPanel } from './productMaster/KanbanStdPanel';
@@ -671,14 +672,9 @@ export default function ProductMaster() {
   /* แถวที่ใช้ตัวแทน family: เปิด = revision ที่ใช้อยู่ · ปิด = ตัวที่ปิด/ถูกแทนแล้ว */
   const isLive = (m) => m.is_active && !m.superseded_by;
   const visibleFamilies = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return families
       .filter(f => f.members.some(m => isLive(m) !== closed))
-      .filter(f => {
-        if (!q) return true;
-        return f.members.some(m => [m.name, m.mat_no, m.p_no, m.customer, m.code, m.line_name]
-          .some(v => (v || '').toLowerCase().includes(q)));
-      });
+      .filter(f => f.members.some(m => matchesSearch(search, [m.name, m.mat_no, m.p_no, m.customer, m.code, m.line_name])));
   }, [families, search, closed]);
 
   /* ── group visibleFamilies by part name to collapse same-name/diff-customer ── */
@@ -842,7 +838,7 @@ export default function ProductMaster() {
         <ProductOverview items={items} bomRows={bomRows} readyOf={readyOf}
           hasComponent={(i) => bomCounts[i.id] > 0 || bomAwayOf(i) > 0}
           qtyOf={(i) => familyQtyChip(familyTotals, i.family_id || i.id, famTotalsFail)}
-          renderReady={(i, ready) => <ReadyChips ready={ready} onGo={goFixStep(i)} compact />} />
+          renderReady={(i, ready) => <ReadyChips ready={ready} onGo={goFixStep(i)} compact />} onOpenBom={(i) => openBomFor(i.mat_no)} />
       )}
 
       {mainTab === 'products' && (<>

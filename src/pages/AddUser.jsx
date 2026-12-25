@@ -47,6 +47,7 @@ import { renderRoleReference } from './addUser/RoleReference';
 import { renderUserModal } from './addUser/UserModal';
 import UserImportPanel from './addUser/UserImportPanel';   // 📥 24/12 นำเข้าบัญชีจาก CSV (ระบบกรุ๊ป)
 import { ImportButton } from '../components/ImportKit';
+import { matchesSearch } from '../utils/tableSort';
 
 export default function AddUser() {
   const [users,         setUsers]         = useState([]);
@@ -828,9 +829,8 @@ export default function AddUser() {
     let rows = plantUsers.filter(u => {
       if (review && tableIssue === 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.sev === SEV_FIX)) return false;
       if (review && tableIssue && tableIssue !== 'fix' && !(issueIdx.byUser[u.id] || []).some(i => i.key === tableIssue)) return false;
-      if (!kw) return true;
-      return [u.full_name, u.email, u.position, positionLabel(u.position), u.role && roleLabel(u.role), u.section, ...(u.sections || []),
-        lines.find(l => l.id === u.line_id)?.name, u.team && `Team ${u.team}`].some(v => norm(v).includes(kw));
+      return matchesSearch(kw, [u.full_name, u.email, u.position, positionLabel(u.position), u.role && roleLabel(u.role), u.section, ...(u.sections || []),
+        lines.find(l => l.id === u.line_id)?.name, u.team && `Team ${u.team}`]);
     });
     const val = (u) => {
       switch (sort.key) {

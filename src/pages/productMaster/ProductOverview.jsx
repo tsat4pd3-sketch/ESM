@@ -18,8 +18,9 @@ const key = (m) => String(m || '').trim().toUpperCase();
  * @param hasComponent (item) => ขั้นนี้มีสูตรของตัวเอง หรือมีสูตรในชื่ออื่น
  * @param qtyOf        (item) => { text, tone } ป้ายยอดผลิตสะสม
  * @param renderReady  (item, ready) => ชิปความครบ
+ * @param onOpenBom    (item) => เปิดสูตรของขั้นที่ยังไม่ผูก component
  */
-export default function ProductOverview({ items, bomRows, readyOf, hasComponent, qtyOf, renderReady }) {
+export default function ProductOverview({ items, bomRows, readyOf, hasComponent, qtyOf, renderReady, onOpenBom }) {
   /* 🔩 OP ที่ยอดถูกนับซ้ำจริง = ในสูตรของขั้นมีของที่มีใบผลิตของตัวเอง (เกณฑ์ 2026-09-16) */
   const riskOf = useMemo(() => {
     const counted = new Set(items.filter(i => i.is_active && !i.is_operation && i.mat_no).map(i => key(i.mat_no)));
@@ -66,7 +67,7 @@ export default function ProductOverview({ items, bomRows, readyOf, hasComponent,
           <th style={regTh}>{tr('ความครบ')}</th><th style={regTh}>{tr('ยอดผลิต')}</th><th style={regTh}>{tr('สิ่งที่ต้องทำ')}</th>
         </tr></thead>
         <tbody>
-          <RowFold rows={rows} max={50} unit={unit} colSpan={6}>{({ i, ready, todo }) => {
+          <RowFold rows={rows} max={50} unit={unit} colSpan={6}>{({ i, ready, noComp, todo }) => {
             const q = qtyOf(i);
             return (
               <tr key={i.id}>
@@ -75,7 +76,10 @@ export default function ProductOverview({ items, bomRows, readyOf, hasComponent,
                 <td style={regTd}>{i.line_name || '—'}</td>
                 <td style={regTd}>{renderReady(i, ready)}</td>
                 <td style={{ ...regTd, color: toneVar(q.tone) }}>{q.text}</td>
-                <td style={{ ...regTd, color: 'var(--amber)', fontWeight: 600 }}>{todo || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}</td>
+                <td style={{ ...regTd, color: 'var(--amber)', fontWeight: 600 }}>{noComp && todo ? (
+                  <button type="button" className="pg-btn" style={{ minHeight: 0, padding: '2px 8px', fontSize: 11.5 }}
+                    data-tip={`${tr('ตั้ง component ของ')} ${i.mat_no}`} onClick={() => onOpenBom(i)}>{todo} →</button>
+                ) : todo || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}</td>
               </tr>
             );
           }}</RowFold>
