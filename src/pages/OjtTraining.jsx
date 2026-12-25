@@ -26,6 +26,7 @@ import SelectOrFree from '../components/SelectOrFree';
 import { uploadOpts } from '../utils/storageUpload';
 import { uploadAttachmentInfo, removeAttachment, attachFileName, isImageAttachment, ATTACH_MAX_MB } from '../utils/fileAttach';
 import FilePick from '../components/FilePick';
+import useRowPick from '../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader';
 import SearchInput from '../components/SearchInput';
 import SearchSelect from '../components/SearchSelect';
@@ -958,6 +959,8 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
     return attendeePool.filter(e => (e.name || '').toLowerCase().includes(q) || (e.employee_id_code || '').toLowerCase().includes(q)).slice(0, 8);
   }, [empSearch, attendeePool]);
 
+  const pick = useRowPick(visibleTrainings);
+
   return (
     <Page>
       <ReadOnlyNote show={!canRecord} role={role} what={tr("สร้าง/แก้ใบอบรม OJT")}
@@ -969,6 +972,11 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
         tools={[
           { key: 'refresh', onClick: () => load(), disabled: loading },
           ...(canRecord ? [{ key: 'add', label: 'สร้างใบอบรม', onClick: () => setEditing(emptyDraft()) }] : []),
+          ...(pick.on ? [
+            pick.tool('export', t => handlePrint(t), { label: 'ดาวน์โหลด PDF ใบที่เลือก', disabled: !!printing, why: 'กำลังสร้าง PDF' }),
+            ...(canRecord ? [pick.tool('edit', t => openEdit(t))] : []),
+            pick.tool('delete', t => handleDelete(t), { disabled: !!pick.picked && !canRemoveSheet(pick.picked), why: 'ลบได้เฉพาะใบที่คุณสร้างเอง และยังไม่มีใครเซ็น' }),
+          ] : []),
         ]} />
 
       {filesOff && (
@@ -988,12 +996,12 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 <th style={{ ...thStd, textAlign: 'left' }}>{tr('ส่วน/แผนก')}</th>
                 <th style={{ ...thStd, textAlign: 'left' }}>{tr('ผู้สอน')}</th>
                 <th style={{ ...thStd, textAlign: 'center' }}>{tr('ผู้เข้าอบรม')}</th>
-                <th style={{ ...thStdLast, textAlign: 'center', minWidth: 150 }}></th>
+                {!pick.on && <th style={{ ...thStdLast, textAlign: 'center', minWidth: 150 }}></th>}
               </tr>
             </thead>
             <tbody>
               {visibleTrainings.map(t => (
-                <tr key={t.id}>
+                <tr key={t.id} {...pick.row(t, canRecord ? openEdit : undefined)}>
                   <td style={{ ...tdStd, whiteSpace: 'nowrap', fontWeight: 600, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{fmtDate(t.train_date) || thDate(t.train_date)}</td>
                   <td style={{ ...tdStd, fontSize: 13 }}>
                     {(t.topic || '—').split('\n')[0]}
@@ -1007,7 +1015,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   <td style={{ ...tdStd, whiteSpace: 'nowrap', fontSize: 12 }}>{[t.section, t.department].filter(Boolean).join(' / ') || '—'}</td>
                   <td style={{ ...tdStd, fontSize: 12 }}>{t.trainer_name || '—'}</td>
                   <td style={{ ...tdStd, textAlign: 'center', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{t.ojt_training_attendees?.length ?? 0}</td>
-                  <td style={{ ...tdStdLast, textAlign: 'center', whiteSpace: 'nowrap' }}>
+                  {!pick.on && <td style={{ ...tdStdLast, textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <button type="button" onClick={() => handlePrint(t)} disabled={printing === t.id}
                       style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', marginRight: 6 }}>
                       {printing === t.id ? '...' : 'PDF'}
@@ -1020,7 +1028,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                       <DeleteButton onClick={() => handleDelete(t)}
                         title={mayDelete ? tr('ลบ') : tr('ลบใบที่คุณสร้างเอง (ยังไม่มีใครเซ็น)')} />
                     )}
-                  </td>
+                  </td>}
                 </tr>
               ))}
               {visibleTrainings.length === 0 && (

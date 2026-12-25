@@ -7,6 +7,7 @@ import { can } from '../utils/permissions';
 import { inflowDestOf } from '../utils/partRefStock';   // 19/11 คลังที่ติดลบเมื่อส่งเกินยอดในระบบ
 import { FRAME_START, frameMin, breaksToFrame } from '../utils/timeFrame';
 import { mergeById } from '../utils/mergeRows';
+import useRowPick from '../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader';
 import Page, { usePageTools } from '../components/Page';
 import FilterBar from '../components/FilterBar';
@@ -1344,7 +1345,8 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
     setDraft({});
   }, []);
   useEffect(() => { load(); }, [load]);
-  usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]);   // 🧰 09/12 🔄 ขวาบน
+  const pick = useRowPick(rows, r => r.code);
+  usePageTools([{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }, canEdit && pick.tool('delete', r => removeCode(r), { disabled: !!busy })]);   // 🧰 09/12 🔄 ขวาบน
 
   const save = async (code) => {
     const d = draft[code];
@@ -1406,7 +1408,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
           </tr></thead>
           <tbody>
             {rows.map(r => (
-              <tr key={r.code}>
+              <tr key={r.code} {...(canEdit ? pick.row(r) : null)}>
                 {/* 🔒 ลำดับแถวบน Shipping Time Chart (น้อยอยู่บน · ว่าง = ต่อท้าย) — ไม่ขึ้นกับยอดของวันนั้น */}
                 <td style={{ ...cell, width: 90, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{canEdit
                   ? <input type="number" step={10} value={val(r, 'sort_order')} onChange={e => setVal(r, 'sort_order', e.target.value)} style={{ ...edSt, width: 70 }} />
@@ -1425,7 +1427,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
                       {tr('บันทึก')}
                     </BusyButton>
                   )}
-                  {canEdit && (
+                  {canEdit && !pick.on && (
                     <BusyButton bare className="tbtn" onClick={() => removeCode(r)} disabled={busy === r.code}
                       style={{ padding: '5px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                       {tr('ลบ')}

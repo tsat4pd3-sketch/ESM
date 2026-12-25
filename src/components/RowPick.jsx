@@ -22,6 +22,8 @@ export default function useRowPick(rows, keyOf = r => r.id) {
     return {
       className: `row-pick${sel ? ' picked' : ''}`, 'aria-selected': sel, tabIndex: 0,
       onClick: (e) => { if (!e.target.closest('button, a, input, select, label')) toggle(); },
+      /* แถวที่แก้ค่าในช่องได้เลย: กำลังพิมพ์แถวไหน = เลือกแถวนั้น */
+      onFocus: (e) => { if (e.target.closest('input, select, textarea')) setKey(k); },
       onDoubleClick: onDouble ? (e) => { if (!e.target.closest('button, a, input, select, label')) { setKey(k); onDouble(r); } } : undefined,
       onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } },
     };

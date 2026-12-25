@@ -12,6 +12,7 @@ import { computePlanForecast } from '../lib/pmPredictive'
 import { loadCompanyCalendar, countWorkingDaysInMonth, isCompanyWorkingDay } from '../utils/companyCalendar'
 import { sumUsage, dailyRate, monthForecastByMat, forecastDailyRate } from '../utils/pmUsage'
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds'   // 🔴 เพดาน 1000 แถว + URL ยาว (กฎเหล็ก DB ข้อ 5)
+import useRowPick from '../components/RowPick'   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader'
 import Page from '../components/Page'
 import LineScopeSelect from '../components/LineScopeSelect'
@@ -217,6 +218,8 @@ export default function PmForecast() {
 
   const inp = { width: 64, padding: '4px 6px', borderRadius: 6, border: '1px solid var(--border2)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12, textAlign: 'center' }
 
+  const pick = useRowPick(shown, r => r.plan.id)
+
   return (
     <Page style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* หัวเพจมาตรฐาน + แท็บผูก URL (UI-CONVENTIONS §6.8 — ห้ามวาดหัวเรื่อง/แถบแท็บเอง) */}
@@ -224,7 +227,7 @@ export default function PmForecast() {
         title={tr('PM ล่วงหน้า (Planner)')}
         tabs={[{ key: 'due', label: 'PM ที่จะครบกำหนด' }, { key: 'usage', label: 'ยอดผลิตสะสมรายอุปกรณ์' }]}
         tab={tab} onTab={setTab}
-        tools={[{ key: 'refresh', onClick: load }]}
+        tools={[{ key: 'refresh', onClick: load }, ...(pick.on && canCoord && tab !== 'usage' ? [pick.tool('add', toCoordination, { label: 'สร้างแผนประสานงาน PM (แจ้ง Production)' })] : [])]}
         filters={tab === 'usage' ? (<>
         <LineScopeSelect lines={scopeLines} section={fScope.section} line={fScope.line}
           onChange={(section, line, info) => setFScope({ section, line, names: info?.lines?.length ? info.lines : (section || line ? [line || section] : null) })} />
@@ -281,7 +284,7 @@ export default function PmForecast() {
             <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 860 }}>
               <thead>
                 <tr style={{ background: 'var(--core-head, var(--bg3))', color: 'var(--muted)', textAlign: 'left' }}>
-                  {[tr("ไลน์ / อุปกรณ์"), tr("ชนิด"), tr("ความคืบหน้า"), tr("คาดวัน PM"), tr("อีก"), tr("ระยะ PM (ชม.)"), tr("lead (วัน)"), tr("เผื่อ %"), tr("buffer (ชิ้น)"), ...(canCoord ? [tr("ประสานงาน")] : [])].map(h => <th key={h} style={{ padding: '9px 10px', fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(h)}</th>)}
+                  {[tr("ไลน์ / อุปกรณ์"), tr("ชนิด"), tr("ความคืบหน้า"), tr("คาดวัน PM"), tr("อีก"), tr("ระยะ PM (ชม.)"), tr("lead (วัน)"), tr("เผื่อ %"), tr("buffer (ชิ้น)"), ...(canCoord && !pick.on ? [tr("ประสานงาน")] : [])].map(h => <th key={h} style={{ padding: '9px 10px', fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(h)}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -289,7 +292,7 @@ export default function PmForecast() {
                   const p = r.plan
                   const rowBg = r.overdue ? 'var(--red-dim)' : r.inWindow ? 'var(--amber-dim)' : 'transparent'
                   return (
-                    <tr key={p.id} style={{ borderTop: '1px solid var(--border)', background: rowBg }}>
+                    <tr key={p.id} {...(canCoord ? pick.row(r) : null)} style={{ borderTop: '1px solid var(--border)', background: rowBg }}>
                       <td style={{ padding: '8px 10px' }}><b style={{ color: 'var(--text)' }}>{r.line}</b><div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.eqName}</div></td>
                       <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{r.isUsage ? `${p.usage_metric || 'shot'}` : <><Icon glyph="🗓" size="1em" /> {tr("เวลา")}</>}</td>
                       <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
@@ -303,7 +306,7 @@ export default function PmForecast() {
                       <td style={{ padding: '8px 10px' }}>{canManage ? <input type="number" defaultValue={p.lead_time_days ?? 10} onBlur={e => { const v = Number(e.target.value) || 0; if (v !== (p.lead_time_days ?? 10)) saveCfg(p.id, { lead_time_days: v }) }} style={inp} /> : (p.lead_time_days ?? 10)}</td>
                       <td style={{ padding: '8px 10px' }}>{canManage ? <input type="number" defaultValue={p.buffer_margin_pct ?? 15} onBlur={e => { const v = Number(e.target.value) || 0; if (v !== (p.buffer_margin_pct ?? 15)) saveCfg(p.id, { buffer_margin_pct: v }) }} style={inp} /> : (p.buffer_margin_pct ?? 15)}</td>
                       <td style={{ padding: '8px 10px', fontWeight: 800, color: r.inWindow && r.buffer ? 'var(--accent2)' : 'var(--muted)', whiteSpace: 'nowrap' }}>{r.buffer ? r.buffer.toLocaleString() : (p.pm_duration_hours ? '0' : tr('ตั้งระยะ PM'))}</td>
-                      {canCoord && <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}><button onClick={() => toCoordination(r)} data-tip={tr('สร้างแผนประสานงาน PM (แจ้ง Production)')} style={{ background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '5px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>{tr('แผนประสานงาน')}</button></td>}
+                      {canCoord && !pick.on && <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}><button onClick={() => toCoordination(r)} data-tip={tr('สร้างแผนประสานงาน PM (แจ้ง Production)')} style={{ background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '5px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>{tr('แผนประสานงาน')}</button></td>}
                     </tr>
                   )
                 })}
