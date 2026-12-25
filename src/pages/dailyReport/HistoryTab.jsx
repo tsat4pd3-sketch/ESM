@@ -326,8 +326,9 @@ export function HistoryTab({ role }) {
           const oeeColor = toneVar(oeeTone);
           return (
             <div key={s.id} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden' }}>
-              <div onClick={() => handleExpand(s.id)} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 16px', cursor: 'pointer' }}>
-                <div style={{ flex: 1 }}>
+              {/* มือถือ: ชื่อกะบรรทัดบน · ตัวเลข+ปุ่มลงบรรทัดล่างและตัดขึ้นแถวใหม่ได้ (แถวเดียว = ปุ่มท้ายแถวหลุดจอ กดไม่ได้) */}
+              <div onClick={() => handleExpand(s.id)} style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 10 : 16, padding: '12px 16px', cursor: 'pointer', flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
+                <div style={{ flex: isMobile ? '1 1 100%' : 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{s.line_name}</span>
                     <span style={{ fontSize: 11, color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -337,7 +338,7 @@ export function HistoryTab({ role }) {
                     {s.dr_products?.name && <span style={{ fontSize: 11, color: 'var(--blue)' }}>· {s.dr_products.name}</span>}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexShrink: 0, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexShrink: isMobile ? 1 : 0, minWidth: 0, flexWrap: 'wrap' }}>
                   <Stat label={tr('ผลิต')}  value={s.actual_qty || 0}    color="var(--blue)" />
                   <Stat label="NG%"   value={`${defRate}%`}         color={parseFloat(defRate) > 1 ? 'var(--red)' : 'var(--green)'} />
                   <Stat label="DT"    value={fmtMin(totalDT)}       color="var(--blue)" small />

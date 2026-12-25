@@ -3650,7 +3650,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     /* ◀ พับแผงรายการกะ (desktop · 09/11 feedback user "เพิ่มพื้นที่หน้าจอหลัก") — เหลือแถบ 36px กดกางคืน
        จำค่าที่ผู้ใช้เลือกไว้ (localStorage `dr_live_collapse_session_list`) · มือถือไม่เกี่ยว (มีปุ่ม "เปลี่ยนกะ" ของตัวเอง)
        🔴 พับแล้ว **ต้องบอกจำนวนกะบนแถบเสมอ** (ห้ามซ่อนเงียบ — กะค้างมีป้าย ⏰ แยก) */
-    <div style={{ display: 'grid', gridTemplateColumns: (sessions.length > 1 && !isMobile) ? (sessListHidden ? '36px minmax(0, 1fr)' : '220px 1fr') : 'minmax(0, 1fr)', gap: 16 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: (sessions.length > 1 && !isMobile) ? (sessListHidden ? '36px minmax(0, 1fr)' : '220px minmax(0, 1fr)') : 'minmax(0, 1fr)', gap: 16 }}>
       {sessions.length > 1 && (
         /* §137: sidebar sticky ค้างในจอ + list เลื่อนในตัว — ขอบล่างชิดขอบจอเสมอ (ไม่ตัดกลางอากาศตอนเลื่อนหน้า)
            🔴 **sticky ต้องถอดบนมือถือ** (feedback หน้างาน 2026-09-16 · วิดีโอจากมือถือ):
@@ -4204,11 +4204,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   {!isMobile && overviewTitle}
                   <div style={isMobile ? undefined : { display: 'flex', flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'stretch', gap: 16, marginBottom: 10 }}>
                   {!isMobile && <div style={{ flex: '1 1 420px', minWidth: 0 }}>{sessionHeaderEl}</div>}
-                  <div style={isMobile ? undefined : { flex: '0 0 auto', display: 'flex', flexDirection: 'column' }}>
+                  <div style={isMobile ? undefined : { flex: '0 1 670px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                   {isMobile && overviewTitle}
                   {/* 📊 การ์ดโครงเดียว (KpiTile · UI §6.35) — เดิม 7 ใบ 5 สี ⇒ 5 ใบ ตัวเลขสีเดียว ข้อมูลเดิมครบ
                       (เป้ารวม+ของดี+รอพิจารณา → บรรทัดใต้ "ยอดผลิต" · เปิด/ปิดแล้ว → "ใบผลิต" · นอกแผน → ใต้ "Downtime") */}
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(auto-fit,minmax(150px,1fr))' : 'repeat(4, 160px)', gap: 10, marginBottom: isMobile ? 16 : 0,
+                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(auto-fit,minmax(150px,1fr))' : 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: isMobile ? 16 : 0,
                     ...(isMobile ? null : { flex: 1, alignContent: 'stretch' }) }}>
                     {/* 🔴 "ยอดผลิต" = ทุกชิ้นที่เครื่องทำออกมา ไม่ใช่ยอดสแกน (oee.js §7.2.2 · คำสั่ง user 25/11)
                         เดิมโชว์ `totalConfirmed` (ของดีล้วน) ⇒ Line 61 กะเช้า 11/11 โชว์ 445 ทั้งที่
