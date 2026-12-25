@@ -373,7 +373,7 @@ function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, 
 
   if (tags == null) return <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>;
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       {moErr && <NoticeBar tone="warn">{tr('อ่านสถานะใบซ่อมของแท็กแดงบางใบไม่ได้')}: {moErr} — {tr('แท็กพวกนั้นขึ้นว่า "อ่านใบซ่อมไม่ได้"')}</NoticeBar>}
       <StdFilterBar crumbs={[{ label: 'F-Tag' }]}>
         <SearchInput value={q} onChange={setQ} fields={tr('เลขแท็ก / เครื่อง / ไลน์ / รายละเอียด')} />
@@ -467,7 +467,7 @@ function CritBoard({ machines, critByMachine, factors, th, inScope, match, canAs
   const LIMIT = 300;
 
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       {!th && <NoticeBar tone="warn">{tr('ยังไม่ได้ตั้ง % ตัดเกรด A/B — เครื่องจะยังไม่มีเกรด (ยกเว้นข้อที่บังคับเป็น A) · ตั้งที่แท็บ "เกณฑ์"')}</NoticeBar>}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <Segmented label={tr('ชนิด')} value={kind} onChange={setKind} options={kinds.map(k => ({ value: k, label: kindLabel(k) }))} />
@@ -548,7 +548,7 @@ function CritSetup({ factors, settings, canEdit, onSaved }) {
   };
   const dis = !canEdit || saving;
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       {!canEdit && <NoticeBar tone="info">{tr('ดูอย่างเดียว — แก้เกณฑ์ต้องมีสิทธิ์ "TPM: ให้คะแนนระดับความสำคัญเครื่อง"')}</NoticeBar>}
       <div style={{ ...card, display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label><span style={lbl}>{tr('เกรด A เมื่อคะแนน ≥ (% ของเต็ม)')}</span>
