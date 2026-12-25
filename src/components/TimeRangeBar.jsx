@@ -1,4 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { CORE_SHELL } from '../utils/coreShell';
+import { CrumbTrail } from './StdFilterBar';
+import { ExtraToolSlot } from './Page';
 import ClearFiltersBtn from './ClearFiltersBtn';
 import useIsMobile from '../utils/useIsMobile';
 import MobileFilterFold, { splitFilterChildren } from './MobileFilterFold';
@@ -99,6 +102,7 @@ export default function TimeRangeBar({
      ช่องค้นหา + ของหลัง spacer (จำนวน/ปุ่มหลัก) โชว์เสมอ · คำเตือนสเกลไม่พับ (กฎ: เตือนต้องเห็น)
      จอคอม: `rows` ได้ children ครบ แล้ว render เหมือนเดิมเป๊ะ (docs/MOBILE-UX-STANDARD.md §2 ข้อ 3) */
   const isMobile = useIsMobile();
+  const [first, setFirst] = useState(false);
   const { tr } = useLang();
   const split = isMobile ? splitFilterChildren(children) : null;
   const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—');
@@ -204,10 +208,14 @@ export default function TimeRangeBar({
       </div>
     );
   }
+  /* 🧭 แถวตัวกรองแรกของหน้า = ถือเส้นทางหน้า (UI §6.74 · แบบเดียวกับ FilterBar) */
+  const trail = CORE_SHELL && !isMobile && first;
   return (
-    <div className="filter-bar trb" style={style}>
+    <div className={`filter-bar trb${trail ? ' has-trail' : ''}`} style={style}>
+      {trail && <CrumbTrail />}
       {rows(children)}
       {!noClear && <ClearFiltersBtn keep={clearKeep} onClear={onClear} />}
+      {!isMobile && <ExtraToolSlot onOwner={setFirst} />}
     </div>
   );
 }

@@ -68,7 +68,7 @@ import { isDie, dieItemTypeOf } from '../utils/equipmentKinds';
 import { useDieItemTypeMap } from '../utils/useDieSetKinds'; // เลขแม่พิมพ์ → ชนิดอุปกรณ์ จากทะเบียน (2026-10-05)
 import MoStalePanel from '../components/MoStalePanel';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { PageTool } from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import TimeRangeBar from '../components/TimeRangeBar';
 import Segmented from '../components/Segmented';
@@ -1283,7 +1283,7 @@ const HANDOFF_CAP = 2000;
             style={{ height: 'var(--ctl-h)', opacity: (exporting || !shown.length) ? 0.5 : 1, cursor: (exporting || !shown.length) ? 'not-allowed' : 'pointer' }}>
             {exporting ? trI18n('กำลังทำไฟล์…') : 'Excel'}
           </button>
-          {can('mtn_repair', 'report', role) && <button type="button" className="pg-btn primary" onClick={() => setShowReport(true)} style={{ height: 'var(--ctl-h)' }}>{trI18n('+ แจ้งซ่อมใหม่')}</button>}
+          {can('mtn_repair', 'report', role) && <PageTool tools={[{ key: 'add', label: 'แจ้งซ่อมใหม่', onClick: () => setShowReport(true) }]}><button type="button" className="pg-btn primary" onClick={() => setShowReport(true)} style={{ height: 'var(--ctl-h)' }}>{trI18n('+ แจ้งซ่อมใหม่')}</button></PageTool>}
         </TimeRangeBar>
         {ordersErr && (
           <NoticeBar tone="bad" style={{ marginBottom: 10 }}><b>{trI18n('โหลดรายการใบซ่อมไม่สำเร็จ:')}</b> {ordersErr} {trI18n('— รายการด้านล่างอาจไม่ใช่ข้อมูลล่าสุด')}</NoticeBar>

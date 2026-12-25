@@ -7,6 +7,7 @@
    · 🔒 05/12 (คำสั่ง user) ไม่เปิดเผยผู้แจ้งต่อทีม — ฐานถอดสิทธิ์อ่านคอลัมน์ reported_* / updated_by (`20261205g_act02_std_anonymous_main.sql`)
      ⇒ COLS ห้ามมีคอลัมน์ผู้แจ้ง (ขอ = 42501 ทั้งคิวรี) · "เฉพาะที่ฉันแจ้ง" = rpc `act02_std_mine` · ผู้พัฒนา (`act_5s:reporter_view`) = rpc `act02_std_reporters` */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import StdFilterBar from '../../components/StdFilterBar';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
@@ -282,7 +283,7 @@ export default function useStd5s({ active, year, yearPick, areas, rights, seeRep
   ] : [];
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <StdFilterBar crumbs={[{ label: 'แจ้งปัญหามาตรฐาน' }]}>
         {yearPick}
         <select style={sel} value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
           {STATE_FILTERS.map(s => <option key={s.value} value={s.value}>{tr(s.label)}</option>)}
@@ -295,7 +296,7 @@ export default function useStd5s({ active, year, yearPick, areas, rights, seeRep
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>
           {data ? <>{rows.length} {tr('รายการ')} · {tr('เปิด')} {count('OPEN')} · {tr('กำลังแก้')} {count('IN_PROGRESS')} · {tr('ปิดแล้ว')} {count('CLOSED')}</> : tr('กำลังโหลด…')}
         </span>
-      </div>
+      </StdFilterBar>
       <div style={{ fontSize: 12, color: data?.who ? 'var(--amber)' : 'var(--muted)' }}>
         {data?.who ? `${tr('คุณเห็นชื่อผู้แจ้งเพราะมีสิทธิ์ผู้พัฒนา — ห้ามเปิดเผยให้ทีม')}` : `${tr('ไม่เปิดเผยชื่อผู้แจ้ง — ผู้แจ้งเห็นเฉพาะเรื่องของตัวเอง (คอลัมน์ "ของฉัน")')}`}
       </div>

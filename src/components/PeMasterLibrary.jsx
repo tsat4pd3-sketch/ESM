@@ -4,6 +4,7 @@
    · master ที่ seed ให้ = confirmed_at null → แถบเหลือง "รอ PE ยืนยันว่าเป็นกระบวนการเดียวกันจริง"
    · รับข้อเสนอ = ค่าใหม่ทับ master + version+1 (applyProposal) · พาร์ทอื่นที่ถือ version เก่าจะเห็นป้าย ⬆️ เอง */
 import { useState, useMemo } from 'react';
+import useRowPick from './RowPick';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { fmtDate } from '../utils/dateFormat';
@@ -140,6 +141,8 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
 
   const openNewMp = () => setMpModal({ name: '', kind: 'process', process_type: '', tags: '', description: '', is_active: true });
   const hosted = usePageTools(view === 'manage' && canApprove ? [{ key: 'add', label: tr('เพิ่มกระบวนการ'), onClick: openNewMp }] : null);
+  const pick = useRowPick(view === 'review' ? reviewRows : [], x => x.key);
+  usePageTools(view === 'review' ? [pick.tool('edit', x => setReviewKey(x.key))].filter(Boolean) : null);
   const ctlDiff = (p) => {
     const b = p.before || {}, a = p.after || {};
     return ['severity', 'occurrence', 'detection'].map(k => `${k[0].toUpperCase()} ${b[k] ?? '—'}→${a[k] ?? '—'}`).join(' · ');
@@ -155,15 +158,15 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
       </div>
       {view === 'review' && (!reviewRows.length ? <div style={{ ...card, color: 'var(--muted)', fontSize: 12.5 }}>{tr('ไม่มีรายการรอตรวจ')}</div> : (
         <RegTable minWidth={760}>
-          <thead><tr><th style={regTh}>{tr('กระบวนการ')}</th><th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('ที่มา')}</th><th style={regTh}>{tr('สถานะ')}</th><th style={regTh} /></tr></thead>
+          <thead><tr><th style={regTh}>{tr('กระบวนการ')}</th><th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('ที่มา')}</th><th style={regTh}>{tr('สถานะ')}</th>{!pick.on && <th style={regTh} />}</tr></thead>
           <tbody>
             {reviewRows.map(x => (
-              <tr key={x.key}>
+              <tr key={x.key} {...pick.row(x, y => setReviewKey(y.key))}>
                 <td className="tbl-grow" style={{ ...regTd, width: '30%', fontWeight: 700 }}>{x.title}</td>
                 <td className="tbl-grow" style={{ ...regTd, width: '36%' }}>{x.detail || '—'}</td>
                 <td style={regTd}>{x.from}</td>
                 <td style={regTd}><CheckState tone={x.tone}>{x.label}</CheckState></td>
-                <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus name={x.title} onClick={() => setReviewKey(x.key)} /></td>
+                {!pick.on && <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus name={x.title} onClick={() => setReviewKey(x.key)} /></td>}
               </tr>
             ))}
           </tbody>

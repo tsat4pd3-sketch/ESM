@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import useRowPick from '../components/RowPick';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
@@ -12,7 +13,7 @@ import { fetchByIds } from '../utils/fetchByIds';
 import { todayLocal } from '../utils/dateFormat';
 import cachedMaster from '../utils/masterCache';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';
 import StdFilterBar from '../components/StdFilterBar';
 import StdOverview from '../components/StdOverview';
 import OpenCloseFilter from '../components/OpenCloseFilter';
@@ -435,6 +436,9 @@ export default function FixtureRegistry() {
   }, [allPoints, fixtures]);
   const overCount = statusRows.filter(r => r.st.level === 'over').length;
 
+  const pick = useRowPick(shownFixtures);
+  usePageTools(!fx && (tab === 'points' || tab === 'shim') ? [pick.tool('edit', f => setFxId(f.id))].filter(Boolean) : null);
+
   const kindMeta = useCallback((c) => kinds.find(k => k.code === c) || { label: c || '—', icon: '•' }, [kinds]);
 
   return (
@@ -483,21 +487,21 @@ export default function FixtureRegistry() {
                   <RegSortTh k="name" sort={sort} onSort={setSort}>{tr('ชื่อ')}</RegSortTh>
                   <RegSortTh k="line" sort={sort} onSort={setSort}>{tr('ไลน์')}</RegSortTh>
                   <RegSortTh k="pts" sort={sort} onSort={setSort} align="right">{tr('จุดชิม')}</RegSortTh>
-                  <th style={{ ...regTh, width: 60 }}></th>
+                  {!pick.on && <th style={{ ...regTh, width: 60 }}></th>}
                 </tr></thead>
                 <tbody>
                   {/* เรียง: ลงจุดแล้วขึ้นก่อน → มีรูป → เลข (ลำดับเดิมของ dropdown) · กดแถว = เปิดจุดชิมของตัวนั้น */}
                   <RowFold rows={shownFixtures} max={50} unit={tr('รายการ')} colSpan={5}>{f => {
                     const n = ptsCountOf(f);
                     return (
-                      <tr key={f.id} onClick={() => setFxId(f.id)} style={{ cursor: 'pointer' }}>
+                      <tr key={f.id} {...(pick.on ? pick.row(f, x => setFxId(x.id)) : { onClick: () => setFxId(f.id) })} style={{ cursor: 'pointer' }}>
                         <td style={{ ...regTd, fontWeight: 800, fontFamily: 'monospace', fontSize: 13.5, whiteSpace: 'nowrap' }}>{f.machine_no || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}</td>
                         <td style={regTd}>{f.machine_name || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
                         <td style={{ ...regTd, fontSize: 11.5 }}>{f.line_name || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
                         <td style={{ ...regTd, textAlign: 'right' }}>{n}</td>
-                        <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
+                        {!pick.on && <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
                           <button className="tbtn" data-tip={tr('เปิดจุดชิมของตัวนี้')} onClick={(e) => { e.stopPropagation(); setFxId(f.id); }} style={regIconBtn}>{tr('เปิด ›')}</button>
-                        </td>
+                        </td>}
                       </tr>
                     );
                   }}</RowFold>

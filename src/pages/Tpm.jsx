@@ -11,9 +11,10 @@
    🔴 ตาราง DR (anon) · ทุกการเขียนเช็คผลด้วย checkWrite/checkWriteRows · ไม่มีการลบ (ยกเลิก = สถานะ + เหตุผล)
    ⚠️ egress: เลือกคอลัมน์ · แท็กที่ปิด/ยกเลิกแล้วดึงแค่ 90 วันล่าสุด (บอกบนจอ) */
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import useRowPick from '../components/RowPick';
 import { Link } from 'react-router-dom';
 import { UserContext } from '../App';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import StdFilterBar from '../components/StdFilterBar';
 import StdOverview from '../components/StdOverview';
@@ -366,6 +367,8 @@ function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, 
   const scoped = rows.filter(r => matchesSearch(q, [r.t.tag_no, r.t.machine_no, r.t.detail, r.t.line_name, tr(typeLabel(r.t.type_key)), r.t.found_by_name, r.mo?.mo_no]));
   const shown = scoped.filter(r => (view === 'open' ? isOpenTag(r) : view === 'done' ? !isOpenTag(r) : true));
   const hidden = rows.length - scoped.length;
+  const pick = useRowPick(shown, r => r.t.id);
+  usePageTools([pick.tool('edit', r => setOpenId(r.t.id))].filter(Boolean));
   const opened = openId ? rows.find(r => r.t.id === openId) : null;
 
   if (tags == null) return <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>;
@@ -385,7 +388,7 @@ function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, 
         <RegTable minWidth={900}>
           <thead><tr>
             <th style={regTh}>{tr('เลขแท็ก')}</th><th style={regTh}>{tr('เครื่อง')}</th><th style={regTh}>{tr('ไลน์')}</th>
-            <th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('อายุ')}</th><th style={regTh}>{tr('สถานะ')}</th><th style={regTh} />
+            <th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('อายุ')}</th><th style={regTh}>{tr('สถานะ')}</th>{!pick.on && <th style={regTh} />}
           </tr></thead>
           <tbody>
             {shown.map(r => {
@@ -393,14 +396,14 @@ function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, 
               const c = FTAG_COLORS[t.color] || FTAG_COLORS.white;
               const s = FTAG_STATE_META[state] || FTAG_STATE_META.open;
               return (
-                <tr key={t.id}>
+                <tr key={t.id} {...pick.row(r, x => setOpenId(x.t.id))}>
                   <td style={{ ...regTd, fontWeight: 700 }}>{t.tag_no} <span style={chip(c.color)}>{tr(c.label)}</span></td>
                   <td style={regTd}>{t.machine_no || '—'}</td>
                   <td style={regTd}>{t.line_name || '—'}</td>
                   <td className="tbl-grow" style={{ ...regTd, width: '34%' }}>{t.detail || '—'}</td>
                   <td style={{ ...regTd, color: (age ?? 0) > 14 && isOpenTag(r) ? 'var(--red)' : undefined }}>{age != null ? `${age} ${tr('วัน')}` : '—'}</td>
-                  <td style={regTd}><span style={chip(s.color)}>{tr(s.label)}</span></td>
-                  <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus done={!isOpenTag(r)} name={t.tag_no} onClick={() => setOpenId(t.id)} /></td>
+                  <td style={regTd}><span className="st-badge" style={chip(s.color)}>{tr(s.label)}</span></td>
+                  {!pick.on && <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus done={!isOpenTag(r)} name={t.tag_no} onClick={() => setOpenId(t.id)} /></td>}
                 </tr>
               );
             })}

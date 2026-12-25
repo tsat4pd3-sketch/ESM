@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { CORE_SHELL } from '../utils/coreShell';
+import { CrumbTrail } from './StdFilterBar';
 import useIsMobile from '../utils/useIsMobile';
 import ClearFiltersBtn from './ClearFiltersBtn';
 import { ExtraToolSlot } from './Page';
@@ -17,6 +20,7 @@ import MobileFilterFold, { splitFilterChildren } from './MobileFilterFold';
    `noClear` = หน้าที่ไม่ควรมีปุ่มนี้จริงๆ (ต้องมีเหตุผลกำกับ) */
 export default function FilterBar({ bare, className = '', style, clearKeep, onClear, noClear = false, children }) {
   const isMobile = useIsMobile();
+  const [first, setFirst] = useState(false);
   const cls = `filter-bar${bare ? ' bare' : ''}${className ? ` ${className}` : ''}`;
   /* 📱 มือถือ: ตัวกรอง ≥2 ตัว ⇒ พับเป็นแถบเดียว (ค้นหา + ของหลัง spacer โชว์เสมอ) · จอคอม = เดิมเป๊ะ
      (docs/MOBILE-UX-STANDARD.md §2 ข้อ 3 · components/MobileFilterFold.jsx) */
@@ -31,11 +35,14 @@ export default function FilterBar({ bare, className = '', style, clearKeep, onCl
       );
     }
   }
+  /* 🧭 25/12 (user "จุดนี้จะเป็น xxx/xxxx/xxx" · UI §6.74): แถวตัวกรองแรกของหน้าบนจอคอม = เส้นทางหน้าอยู่ซ้าย ตัวกรองชิดขวา */
+  const trail = CORE_SHELL && !isMobile && !bare && first;
   return (
-    <div className={cls} style={style}>
+    <div className={trail ? `${cls} has-trail` : cls} style={style}>
+      {trail && <CrumbTrail />}
       {children}
       {!noClear && <ClearFiltersBtn keep={clearKeep} onClear={onClear} />}
-      {!isMobile && <ExtraToolSlot />}
+      {!isMobile && <ExtraToolSlot onOwner={setFirst} />}
     </div>
   );
 }

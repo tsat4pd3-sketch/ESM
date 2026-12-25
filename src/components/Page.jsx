@@ -55,14 +55,23 @@ export function usePageTools(tools) {
  *  🔴 คนละคำถามกับ `usePageTools` (มี Tool Bar) — หัวเพจที่มี `filters=` มี Tool Bar แต่ไม่มี 🔍 ⇒ ซ่อนช่อง = ค้นไม่ได้เลย */
 export const useToolBarHosted = () => !!useContext(PageToolsContext)?.searchHosted;
 
+/** ปุ่มที่อยู่ในเนื้อหน้า แต่จอคอมให้ขึ้น Tool Bar แทน — ขึ้นได้ = ไม่วาด `children` */
+export function PageTool({ tools, children }) {
+  return usePageTools(tools) ? null : children;
+}
+
 /** ช่องท้ายแถวตัวกรองที่รับปุ่มเฉพาะหน้าจากหัวเพจ — `StdFilterBar` / `FilterBar` วาดให้แล้ว หน้าไม่ต้องใส่ */
-export function ExtraToolSlot() {
-  const add = useContext(PageToolsContext)?.addExtraSlot;
+export function ExtraToolSlot({ onOwner, header = false }) {
+  const ctx = useContext(PageToolsContext);
+  const add = ctx?.addExtraSlot;
   const ref = useRef(null);
+  const own = !!ctx?.extraSlot && ctx.extraSlot === ref.current;
+  useEffect(() => { onOwner?.(own); }, [own, onOwner]);
   useEffect(() => {
-    if (!add || !ref.current || ref.current.closest('[role="dialog"], .modal, .modal-overlay')) return undefined;
+    /* แถบกรองที่หน้าวางไว้ใน `filters=` ของหัวเพจ = แถวเดียวกับหัวเพจ ⇒ หัวเพจเป็นเจ้าของช่อง (กันเส้นทางหน้าขึ้นสองที่) */
+    if (!add || !ref.current || ref.current.closest('[role="dialog"], .modal, .modal-overlay') || (!header && ref.current.closest('[data-ph="filters"]'))) return undefined;
     return add(ref.current);
-  }, [add]);
+  }, [add, header]);
   return <span ref={ref} className="extra-slot" />;
 }
 

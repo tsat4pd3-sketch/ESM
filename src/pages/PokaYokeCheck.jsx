@@ -16,7 +16,6 @@ import PageHeader from '../components/PageHeader';
 import StdFilterBar from '../components/StdFilterBar';
 import useRowPick from '../components/RowPick';
 import Page from '../components/Page';
-import FilterBar from '../components/FilterBar';
 import { DeleteButton, IconButton } from '../components/IconButton';
 /* 🔴 "ยังไม่ได้ทดสอบ" ต้องแยกจาก "กะนี้ไม่ได้ผลิต" (13/10 · คำสั่ง user) */
 import { loadRunDays, ranOn } from '../utils/runDays';
@@ -305,6 +304,8 @@ export default function PokaYokeCheck() {
   const shiftChip = `${selDate} · ${tr(SHIFT_LABEL[selShift])}`;
 
   const pick = useRowPick(devShown);
+  const cpick = useRowPick(activeDevs);
+  const checkTools = cpick.check(d => !!checks[d.id], d => setOpenId(d.id));
 
   return (
     <Page>
@@ -312,7 +313,7 @@ export default function PokaYokeCheck() {
         sub={tr("ทดสอบ error-proofing ด้วยชิ้น master NG ทุกกะ — จับ NG ได้ = ผ่าน")}
         tabs={SUB_TABS.filter(t => !t.manage || canManage).map(t => ({ key: t.key, label: tr(t.label) }))}
         tab={tab} onTab={setTab}
-        tools={tab === 'devices' && canManage ? [pick.tool('edit', d => setDEditing({ ...d })), pick.tool('delete', d => deleteDevice(d)), { key: 'add', label: tr('เพิ่มอุปกรณ์'), onClick: () => setDEditing({ line_name: selLine, name: '', is_active: true, sort: (Math.max(0, ...devices.map(d => d.sort || 0)) + 1) }) }].filter(Boolean) : undefined} />
+        tools={tab === 'devices' && canManage ? [pick.tool('edit', d => setDEditing({ ...d })), pick.tool('delete', d => deleteDevice(d)), { key: 'add', label: tr('เพิ่มอุปกรณ์'), onClick: () => setDEditing({ line_name: selLine, name: '', is_active: true, sort: (Math.max(0, ...devices.map(d => d.sort || 0)) + 1) }) }].filter(Boolean) : tab === 'devices' ? undefined : tab === 'today' ? checkTools || undefined : undefined} />
 
       {tab === 'monthly' && <PokaYokeMonthly visibleLines={visibleLines} selLine={selLine} onLine={setSelLine} />}
 
@@ -360,13 +361,12 @@ export default function PokaYokeCheck() {
       {tab === 'today' && (
         <>
           {/* วัน+กะ ไม่มีช่องเลือก — ลงผลได้เฉพาะกะปัจจุบัน (user 01/12 · ด่านซ้ำฝั่ง DB) */}
-          <FilterBar style={{ marginBottom: 12 }}>
-            <span className="filter-label">{tr('ไลน์ / พื้นที่')}</span>
+          <StdFilterBar crumbs={[{ label: 'Poka-Yoke Check' }, { label: 'ลงผลกะนี้' }]}>
             <LineSelect lines={visibleLines} value={selLine} onChange={setSelLine} placeholder={null} />
             <span style={{ ...chip('var(--accent)'), fontSize: 12.5, fontWeight: 800 }} title={tr('ลงผลได้เฉพาะกะปัจจุบัน — ย้อนหลัง/ล่วงหน้าไม่ได้ · ดูวันก่อนหน้าที่แท็บ "ตารางรายเดือน"')}>
               {shiftChip} · {tr('กะปัจจุบัน')}
             </span>
-          </FilterBar>
+          </StdFilterBar>
 
           {(canRecord || canManage) && selLine && !lineWrite.ok && (
             <NoticeBar tone="warn" style={{ marginBottom: 10 }}><Icon glyph="🔒" size="1em" /> {writeBlockText(lineWrite, { what: `${tr("ใบ Poka-Yoke ของไลน์")} ${selLine}`, unit: lines.find(l => l.name === selLine)?.section || '' })}</NoticeBar>
@@ -408,13 +408,13 @@ export default function PokaYokeCheck() {
             <RegTable minWidth={760}>
               <thead><tr>
                 <th style={regTh}>{tr('อุปกรณ์')}</th><th style={regTh}>{tr('จุดงาน/ตำแหน่ง')}</th>
-                <th style={regTh}>{tr('สถานะ')}</th><th style={regTh}>{tr('ผู้ตรวจ')}</th><th style={regTh}>{tr('หมายเหตุ')}</th><th style={regTh} />
+                <th style={regTh}>{tr('สถานะ')}</th><th style={regTh}>{tr('ผู้ตรวจ')}</th><th style={regTh}>{tr('หมายเหตุ')}</th>{!cpick.on && <th style={regTh} />}
               </tr></thead>
               <tbody>
                 {activeDevs.map(d => {
                   const c = checks[d.id];
                   return (
-                    <tr key={d.id}>
+                    <tr key={d.id} {...cpick.row(d, x => setOpenId(x.id))}>
                       <td className="tbl-grow" style={{ ...regTd, width: '34%', fontWeight: 700 }}>{d.code ? `${d.code} · ` : ''}{d.name}</td>
                       <td style={regTd}>{d.station || '—'}</td>
                       <td style={regTd}>
@@ -424,7 +424,7 @@ export default function PokaYokeCheck() {
                       </td>
                       <td style={regTd}>{c?.checker_name || '—'}</td>
                       <td className="tbl-grow" style={{ ...regTd, color: 'var(--text2)' }}>{c?.note || '—'}</td>
-                      <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus done={!!c} name={d.name} onClick={() => setOpenId(d.id)} /></td>
+                      {!cpick.on && <td className="tbl-free" style={{ ...regTd, textAlign: 'right' }}><CheckPlus done={!!c} name={d.name} onClick={() => setOpenId(d.id)} /></td>}
                     </tr>
                   );
                 })}

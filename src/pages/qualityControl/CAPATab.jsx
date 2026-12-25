@@ -1,6 +1,8 @@
 /* 📦 CAPATab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useContext, useMemo, useCallback, useState, useRef, useEffect, useImperativeHandle } from 'react';
+import { usePageTools } from '../../components/Page';
+import useRowPick from '../../components/RowPick';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { UserContext } from '../../App';
@@ -218,6 +220,15 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
     sort,
     { no: c => c.capa_no, title: c => c.title, ncr: c => c.qa_ncr?.ncr_no, owner: c => c.owner_name, due: c => c.due_date, status: statusText });
 
+  const openRow = (c) => setDetail({
+      ...c, ncr_no: c.qa_ncr?.ncr_no, ncr_source: c.qa_ncr?.source,
+      /* CAPA เก่าที่ยังไม่มีพาร์ท/ไลน์ของตัวเอง — ยืมจาก NCR ต้นเรื่องให้หาเอกสารได้ */
+      part_no: c.part_no || c.qa_ncr?.part_no || '',
+      line_name: c.line_name || c.qa_ncr?.line_name || '',
+    });
+  const pick = useRowPick(shown);
+  usePageTools([pick.tool('edit', c => openRow(c))].filter(Boolean));
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* แถวเดียวตาม ui-standard §5 (24/12) · ค้นหา/เรียงทำกับใบที่โหลดมา (ล่าสุด 300) ⇒ ชนเพดานต้องบอกบนจอ */}
@@ -238,19 +249,13 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
         <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
           <thead><tr>
             <RegSortTh k="no" sort={sort} onSort={setSort}>{trI18n('เลขที่')}</RegSortTh><RegSortTh k="title" sort={sort} onSort={setSort}>{trI18n('หัวข้อ')}</RegSortTh><RegSortTh k="ncr" sort={sort} onSort={setSort}>{trI18n('NCR อ้างอิง')}</RegSortTh>
-            <RegSortTh k="owner" sort={sort} onSort={setSort}>{trI18n('ผู้รับผิดชอบ')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('กำหนดปิด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh><th style={{ width: 52 }} aria-label={trI18n('ตรวจสอบ')} />
+            <RegSortTh k="owner" sort={sort} onSort={setSort}>{trI18n('ผู้รับผิดชอบ')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('กำหนดปิด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>{!pick.on && <th style={{ width: 52 }} aria-label={trI18n('ตรวจสอบ')} />}
           </tr></thead>
           <tbody>
             {shown.map(c => {
               const overdue = c.status !== 'closed' && c.due_date && c.due_date < today;
-              const openRow = () => setDetail({
-                ...c, ncr_no: c.qa_ncr?.ncr_no, ncr_source: c.qa_ncr?.source,
-                /* CAPA เก่าที่ยังไม่มีพาร์ท/ไลน์ของตัวเอง — ยืมจาก NCR ต้นเรื่องให้หาเอกสารได้ */
-                part_no: c.part_no || c.qa_ncr?.part_no || '',
-                line_name: c.line_name || c.qa_ncr?.line_name || '',
-              });
               return (
-                <tr key={c.id} onClick={openRow} style={{ cursor: 'pointer' }}
+                <tr key={c.id} {...(pick.on ? pick.row(c, openRow) : { onClick: () => openRow(c) })} style={{ cursor: 'pointer' }}
                   onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                   <td style={{ ...tdSt, fontWeight: 700, whiteSpace: 'nowrap' }}>{c.capa_no}</td>
@@ -267,7 +272,7 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
                       <span style={{ marginLeft: 5 }}><Chip label={trI18n(EFF_V[c.eff_verdict].short)} color={EFF_V[c.eff_verdict].color} /></span>
                     )}
                   </td>
-                  <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={c.capa_no || ''} onClick={e => { e.stopPropagation(); openRow(); }} /></td>
+                  {!pick.on && <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={c.capa_no || ''} onClick={e => { e.stopPropagation(); openRow(c); }} /></td>}
                 </tr>
               );
             })}

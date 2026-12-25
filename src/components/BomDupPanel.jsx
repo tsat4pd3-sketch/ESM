@@ -1,4 +1,6 @@
 import { Fragment, useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import { usePageTools } from './Page';
+import useRowPick from './RowPick';
 import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { can } from '../utils/permissions';
@@ -188,6 +190,10 @@ export default function BomDupPanel({ onOpenSheet }) {
     await load();
   };
 
+  const openNote = (p) => { setNoteFor(p.dupKey); setNoteText(p.review?.note || ''); };
+  const pick = useRowPick(shown, p => p.dupKey);
+  usePageTools(pick.check(p => p.cleared, openNote));
+
   if (loading) return <div style={{ padding: 16, fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>;
 
   return (
@@ -249,17 +255,17 @@ export default function BomDupPanel({ onOpenSheet }) {
               <tr style={{ background: 'var(--bg3)' }}>
                 {sth('sheet', tr('ใบ'))}{sth('part', tr('พาร์ทที่ถูกนิยาม 2 ที่'))}{sth('verdict', tr('ผลตรวจระบบ'))}{sth('same', tr('ตรงกัน'), 'right')}
                 {sth('diff', tr('จำนวนไม่ตรง'), 'right')}{sth('here', tr('มีแต่ใบนี้'), 'right')}
-                {sth('own', tr('มีแต่ใบนั้น'), 'right')}{sth('decided', tr('การตัดสิน'))}<th style={td} />
+                {sth('own', tr('มีแต่ใบนั้น'), 'right')}{sth('decided', tr('การตัดสิน'))}{!pick.on && <th style={td} />}
               </tr>
             </thead>
             <tbody>
               {shown.map(p => {
                 const meta = DUP_VERDICTS[p.verdict] || DUP_VERDICTS.other;
                 return (
-                  <tr key={p.dupKey}>
+                  <tr key={p.dupKey} {...pick.row(p, openNote)}>
                     <td className="tbl-grow" style={{ ...td, width: '22%' }}><b style={{ fontFamily: 'monospace' }}>{p.sheetMat}</b> {p.sheetName || ''}</td>
                     <td className="tbl-grow" style={{ ...td, width: '22%' }}><b style={{ fontFamily: 'monospace' }}>{p.mat}</b> {p.matName || ''}</td>
-                    <td style={td}><span style={chip(toneOf(p.verdict))}>{tr(meta.label)}</span></td>
+                    <td style={td}><span className="st-badge" style={chip(toneOf(p.verdict))}>{tr(meta.label)}</span></td>
                     <td style={{ ...td, textAlign: 'right' }}>{p.same}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{p.qtyDiff?.length || '—'}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{p.onlyHere.length || '—'}</td>
@@ -267,9 +273,9 @@ export default function BomDupPanel({ onOpenSheet }) {
                     <td style={td}>
                       <CheckState tone={p.cleared ? 'ok' : 'warn'}>{p.cleared ? tr('ตรวจแล้ว') : p.staleReview ? tr('ต้องตรวจซ้ำ') : tr('ยังไม่ตรวจ')}</CheckState>
                     </td>
-                    <td className="tbl-free" style={{ ...td, textAlign: 'right' }}>
-                      <CheckPlus done={p.cleared} name={`${p.sheetMat} ${p.mat}`} onClick={() => { setNoteFor(p.dupKey); setNoteText(p.review?.note || ''); }} />
-                    </td>
+                    {!pick.on && <td className="tbl-free" style={{ ...td, textAlign: 'right' }}>
+                      <CheckPlus done={p.cleared} name={`${p.sheetMat} ${p.mat}`} onClick={() => openNote(p)} />
+                    </td>}
                   </tr>
                 );
               })}

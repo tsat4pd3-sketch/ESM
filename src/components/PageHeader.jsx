@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { CrumbTrail } from './StdFilterBar';
 import { findSearchInput, pushValue } from '../utils/pageSearch';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { MoreMark } from './InfoMore';
@@ -9,7 +10,7 @@ import { publishNavTabs } from '../utils/navTabsLive';   // 🗂️ 27/11 แท
 import { useMergeParams } from '../utils/useTabParam';
 import { NAV_SUB_TABS } from '../utils/navSubTabs';   // 🗂️ 24/11 หน้าที่แท็บย้ายไปเป็นข้อย่อยในแผงเมนู
 import useIsMobile from '../utils/useIsMobile';
-import { HubContext, PageToolsContext, usePageTools } from './Page';
+import { ExtraToolSlot, HubContext, PageToolsContext, usePageTools } from './Page';
 import MobileFilterFold, { splitFilterChildren } from './MobileFilterFold';
 import useLang from '../utils/useLang';   // 🌐 ชื่อหน้า/คำอธิบาย/แท็บ/breadcrumb แปลที่จุดวาด (utils/i18n.js)
 import Icon, { stripIcon } from './Icon';   // ✒️ ไอคอนเส้นแทน emoji · แท็บตัด emoji นำหน้า (UI §6.36)
@@ -342,8 +343,11 @@ export default function PageHeader({
   const allTools = core ? fillCoreTools([...(tools || []), ...childTools]) : [...(tools || []), ...childTools];
   /* 25/12 (UI §6.74): แถวแท็บถือเฉพาะ 7 ปุ่มคงที่ · ปุ่มเฉพาะหน้า (`extra` + `actions`) ลงแถวเพิ่มใต้แท็บชิดขวา · หน้าไม่มีแท็บ = อยู่แถวเดียวกันได้ */
   const extraRow = core && compactSticky && tabsInPage;
+  /* 🧭 หัวเพจที่ส่ง `filters` = แถวที่ 2 ของหน้า ⇒ เส้นทางหน้าอยู่ซ้ายเหมือน `StdFilterBar` · หน้าฝังใน hub ต่อท้ายด้วยชื่อหน้าตัวเอง */
+  const trail = CORE_SHELL && !isMobile && !!filters;
+  const trailTail = (tabs || []).find(t => t.key === tab)?.label || (inHub && typeof title === 'string' ? title : '');
   const extraTools = extraRow ? allTools.filter(t => !CORE_TOOL_KEYS.includes(t.key)) : [];
-  const toolBar = compactSticky && allTools.length ? <ToolBar tools={extraRow ? allTools.filter(t => CORE_TOOL_KEYS.includes(t.key)) : allTools} iconOnly={isMobile || std} oneWord={core} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
+  const toolBar = compactSticky && allTools.length ? <ToolBar tools={extraRow ? allTools.filter(t => CORE_TOOL_KEYS.includes(t.key)) : allTools} iconOnly={isMobile || (std && !core)} oneWord={core} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
   /* 🧰 21/12 `tools` ห้ามหายเงียบเมื่อหัวเพจไม่ได้วาดแถว 2 เอง (ด่าน `tools-never-dropped`)
      · หน้าลูกใน hub = ส่งขึ้น Tool Bar ของหัวเพจแม่ (ทะเบียนเดียวกับ `usePageTools`) · แม่ไม่มี Tool Bar = วาดท้ายแถบกรองของตัวเอง
      · หน้าเดี่ยวบนมือถือนอกหมวดกะทัดรัด = วาดที่แถวชื่อหน้า · เดิม 2 กรณีนี้ไม่วาดเลย ⇒ ปุ่มเพิ่ม/รีเฟรชหายทั้งหน้า */
@@ -367,8 +371,8 @@ export default function PageHeader({
   /* ปุ่มเฉพาะหน้า: หน้ามีแถวตัวกรอง (`StdFilterBar` / `FilterBar`) = ไปต่อท้ายแถวนั้น ใต้ปุ่มเพิ่ม/แก้ไข/ลบ · ไม่มี = แถวของตัวเอง — ห้ามเกิดแถวที่ 3 (user 25/12) */
   const extraSlot = pageTools?.extraSlot || null;
   const extraBox = extraRow && (extraTools.length || actionsBox)
-    ? <span data-ph="extra" className="ph-chrome" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>{!!extraTools.length && <ToolBar tools={extraTools} iconOnly={std} />}{actionsBox}</span> : null;
-  const extraHere = extraBox && !extraSlot ? <div data-ph="extra-row" className="ph-chrome" style={{ display: 'flex' }}>{extraBox}</div> : null;
+    ? <span data-ph="extra" className="ph-chrome" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>{!!extraTools.length && <ToolBar tools={extraTools} />}{actionsBox}</span> : null;
+  const extraHere = extraBox && !extraSlot && !filters ? <div data-ph="extra-row" className="ph-chrome" style={{ display: 'flex' }}>{extraBox}</div> : null;
   /* 📍 25/11 ("บางหน้าไม่มี") — หน้าที่ไม่มีแท็บและไม่มีรายการ Detail Bar ก็ยังมีแถว 2 ที่ถือ 🔍/เครื่องมือ/ปุ่มคำสั่งชิดขวา
      (ห้ามเดารายการให้หน้า) ⇒ ปุ่มค้นหาอยู่ใกล้มือเสมอตอนเลื่อนจอ · 08/12 ทุกหน้าเดี่ยว ไม่ผูกหมวดแล้ว · กลุ่มขวาว่าง = ไม่มีแถว */
   /* 🐞 05/12 แท็บย้ายไปเมนู (`tabsViaMenu`) = ในหน้าไม่มีแถบแท็บ ⇒ นับเป็น "ไม่มีแท็บ" ด้วย — เดิมเช็คแค่ `!topTabs.length`
@@ -471,7 +475,9 @@ export default function PageHeader({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 'var(--ph-mb, 12px)' }}>
         {!!tabList.length && !lifted && renderTabs()}
         {(filters || hubActs) && (
-          <div className="filter-bar ph-chrome" data-ph="filters" style={{ marginBottom: 0 }}>
+          <div className={`filter-bar ph-chrome${trail ? ' has-trail' : ''}`} data-ph="filters" style={{ marginBottom: 0 }}>
+            {trail && <CrumbTrail crumbs={trailTail ? [{ label: trailTail }] : []} />}
+            {trail && <ExtraToolSlot header />}
             {mobileFold(filters, hubActs && <span key="hub-actions" data-ph="hub-actions" style={{ display: 'contents' }}>{hubActs}</span>) || <>
             {filters}
             {hubActs && <><span className="spacer" /><span data-ph="hub-actions" style={{ display: 'contents' }}>{hubActs}</span></>}
@@ -587,7 +593,7 @@ export default function PageHeader({
           (user 24/09: "ลำดับยังโดดไปมา เดี๋ยวแท็บมาก่อนช่องค้นหา บางหน้าค้นหาอยู่บนสุดก่อนแท็บ") */}
       {extraHere}
       {extraBox && extraSlot && createPortal(extraBox, extraSlot)}
-      {filters && <div className="filter-bar ph-chrome" data-ph="filters" style={{ marginTop: 2, marginBottom: 0 }}>{mobileFold(filters) || filters}</div>}
+      {filters && <div className={`filter-bar ph-chrome${trail ? ' has-trail' : ''}`} data-ph="filters" style={{ marginTop: 2, marginBottom: 0 }}>{trail && <CrumbTrail crumbs={trailTail ? [{ label: trailTail }] : []} />}{mobileFold(filters) || filters}{trail && <ExtraToolSlot header />}</div>}
       {children}
     </div>
   );

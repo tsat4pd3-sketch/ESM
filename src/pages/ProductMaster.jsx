@@ -1,4 +1,4 @@
-import { wrongFileText, ImportButton } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import { wrongFileText, ImportButton, importTool } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { whichImport, rowsFromText } from '../utils/importRegistry';
 import { useState, useRef, useEffect, useMemo, useContext, useCallback, Fragment } from 'react';
 import { useObjectUrl } from '../utils/useObjectUrl';
@@ -36,7 +36,7 @@ import { opLinkIssues } from '../utils/opLink';
 import { READINESS_COLOR, productReadiness } from '../utils/productReadiness';
 import { checkWriteRows, checkWrite } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
-import Page from '../components/Page';
+import Page, { PageTool } from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import StdFilterBar from '../components/StdFilterBar';
 import OpenCloseFilter from '../components/OpenCloseFilter';
@@ -866,7 +866,9 @@ export default function ProductMaster() {
         <OpenCloseFilter closed={closed} onChange={setClosed} />
         {canCreate && <>
           <button onClick={downloadProductTemplate} style={{ ...btnSecondary, fontSize: 12 }}>CSV Template</button>
-          <ImportButton k="product_csv" tone="quiet" busy={csvImporting} onClick={() => csvInputRef.current?.click()} style={{ fontSize: 12 }} />
+          <PageTool tools={[{ ...importTool('product_csv', () => csvInputRef.current?.click()), disabled: csvImporting }]}>
+            <ImportButton k="product_csv" tone="quiet" busy={csvImporting} onClick={() => csvInputRef.current?.click()} style={{ fontSize: 12 }} />
+          </PageTool>
           <input ref={csvInputRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={handleProductCsvUpload} />
         </>}
       </StdFilterBar>

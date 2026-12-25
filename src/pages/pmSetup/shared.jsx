@@ -23,7 +23,7 @@ export const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', margin: 0 },
   sub: { fontSize: 13, color: 'var(--muted)', marginTop: 4 },
   tag: (color) => ({
-    display: 'inline-flex', alignItems: 'center',
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 700,
     background: tintOf(color), color, border: `1px solid ${tintOf(color, 'line')}`,
   }),

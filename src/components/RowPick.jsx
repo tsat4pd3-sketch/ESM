@@ -30,5 +30,10 @@ export default function useRowPick(rows, keyOf = r => r.id) {
   const tool = (toolKey, run, { label, disabled = false, why } = {}) => (on ? {
     key: toolKey, label, disabled: !picked || disabled, why: !picked ? 'เลือกแถวในตารางก่อน' : why, onClick: () => picked && run(picked),
   } : null);
-  return { on, picked, row, tool, clear: () => setKey(null) };
+  /** หน้าตรวจสอบ: ยังไม่ตรวจ = ปุ่ม "เพิ่ม" · ตรวจแล้ว = ปุ่ม "แก้ไข" (เปิด popup ตัวเดียวกัน) */
+  const check = (isDone, open) => (on ? [
+    tool('add', open, { disabled: !!picked && isDone(picked), why: 'แถวนี้ตรวจแล้ว กดแก้ไข' }),
+    tool('edit', open, { disabled: !!picked && !isDone(picked), why: 'แถวนี้ยังไม่ตรวจ กดเพิ่ม' }),
+  ] : null);
+  return { on, picked, row, tool, check, set: setKey };
 }

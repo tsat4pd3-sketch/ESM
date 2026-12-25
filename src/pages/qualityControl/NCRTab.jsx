@@ -1,6 +1,8 @@
 /* 📦 NCRTab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useContext, useState, useMemo, useEffect, useCallback, useRef, useImperativeHandle } from 'react';
+import { usePageTools } from '../../components/Page';
+import useRowPick from '../../components/RowPick';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { UserContext } from '../../App';
@@ -184,6 +186,9 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
     { no: n => n.ncr_no, date: n => n.report_date, line: n => n.line_name, part: n => n.part_no, defect: n => n.defect_desc,
       ng: n => (n.qty_ng == null ? null : Number(n.qty_ng)), source: srcText, sev: n => SEV_ORDER.indexOf(n.severity), status: statusText });
 
+  const pick = useRowPick(shown);
+  usePageTools([pick.tool('edit', n => openDetail(n))].filter(Boolean));
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* แถวเดียวตาม ui-standard §5 (24/12) · ค้นหา/เรียงทำกับใบที่โหลดมา (ล่าสุด 300) ⇒ ชนเพดานต้องบอกบนจอ */}
@@ -197,11 +202,11 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
         <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
           <thead><tr>
             <RegSortTh k="no" sort={sort} onSort={setSort}>{trI18n('เลขที่')}</RegSortTh><RegSortTh k="date" sort={sort} onSort={setSort}>{trI18n('วันที่')}</RegSortTh><RegSortTh k="line" sort={sort} onSort={setSort}>{trI18n('ไลน์')}</RegSortTh><RegSortTh k="part" sort={sort} onSort={setSort}>Part</RegSortTh>
-            <RegSortTh k="defect" sort={sort} onSort={setSort}>{trI18n('ปัญหา')}</RegSortTh><RegSortTh k="ng" sort={sort} onSort={setSort}>NG</RegSortTh><RegSortTh k="source" sort={sort} onSort={setSort}>{trI18n('ที่มา')}</RegSortTh><RegSortTh k="sev" sort={sort} onSort={setSort}>{trI18n('ระดับ')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh><th style={{ width: 52 }} aria-label={trI18n('ตรวจสอบ')} />
+            <RegSortTh k="defect" sort={sort} onSort={setSort}>{trI18n('ปัญหา')}</RegSortTh><RegSortTh k="ng" sort={sort} onSort={setSort}>NG</RegSortTh><RegSortTh k="source" sort={sort} onSort={setSort}>{trI18n('ที่มา')}</RegSortTh><RegSortTh k="sev" sort={sort} onSort={setSort}>{trI18n('ระดับ')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>{!pick.on && <th style={{ width: 52 }} aria-label={trI18n('ตรวจสอบ')} />}
           </tr></thead>
           <tbody>
             {shown.map(n => (
-              <tr key={n.id} onClick={() => openDetail(n)} style={{ cursor: 'pointer' }}
+              <tr key={n.id} {...(pick.on ? pick.row(n, openDetail) : { onClick: () => openDetail(n) })} style={{ cursor: 'pointer' }}
                 onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                 onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                 <td style={{ ...tdSt, fontWeight: 700, whiteSpace: 'nowrap' }}>{n.ncr_no}</td>
@@ -213,7 +218,7 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
                 <td style={tdSt}>{NCR_SOURCE[n.source] || n.source}</td>
                 <td style={tdSt}><Chip label={trI18n(NCR_SEV[n.severity]?.label) || n.severity} color={NCR_SEV[n.severity]?.color || '#6b7280'} /></td>
                 <td style={tdSt}><Chip label={trI18n(NCR_STATUS[n.status]?.label) || n.status} color={NCR_STATUS[n.status]?.color || '#6b7280'} /></td>
-                <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={n.ncr_no || ''} onClick={e => { e.stopPropagation(); openDetail(n); }} /></td>
+                {!pick.on && <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={n.ncr_no || ''} onClick={e => { e.stopPropagation(); openDetail(n); }} /></td>}
               </tr>
             ))}
             {shown.length === 0 && <tr><td style={tdSt} colSpan={10}><span style={{ color: 'var(--muted)' }}>{list.length ? `${trI18n('ไม่พบใบที่ตรงกับคำค้น')} (${trI18n('จากทั้งหมด')} ${list.length} ${trI18n('ใบ')})` : trI18n('ไม่มีรายการ')}</span></td></tr>}
