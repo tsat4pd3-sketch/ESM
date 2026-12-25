@@ -470,7 +470,7 @@ export default function OrgSetup() {
               · {tr('ชื่อย่อ (code) ต้องตรงกับช่อง company ในทะเบียน Cost Center · รหัส SAP ต้องตรงกับ code ของโหนดบริษัทในผัง')}
             </div>
           </div>
-          <SimpleMasterPanel client={supabase} table="companies" keyCol="code" canManage={canDivisions}
+          <SimpleMasterPanel client={supabase} toolbar table="companies" keyCol="code" canManage={canDivisions}
             onBeforeDelete={masterDeleteGuard(supabase, 'companies', r => r?.name || r?.code)}
             onChanged={() => { invalidateCompanies(); registry.reload(); }}
             extraCols={[{ key: 'tree', label: tr('ในผัง'), render: c => <TreeStatus company={c} nodes={nodes} registry={registry} /> }]}

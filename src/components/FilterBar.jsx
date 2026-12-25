@@ -1,5 +1,6 @@
 import useIsMobile from '../utils/useIsMobile';
 import ClearFiltersBtn from './ClearFiltersBtn';
+import { ExtraToolSlot } from './Page';
 import MobileFilterFold, { splitFilterChildren } from './MobileFilterFold';
 /* ══ 🎛️ FilterBar — แถบกรองมาตรฐาน (2026-09-24 · UI-STANDARD.md §2) ═════════════════════
    ลำดับซ้าย→ขวา (ตามลำดับที่คนคิด): ขอบเขต (ส่วนงาน/ไลน์) → ช่วงเวลา → ตัวกรองอื่น → ค้นหา
@@ -34,6 +35,7 @@ export default function FilterBar({ bare, className = '', style, clearKeep, onCl
     <div className={cls} style={style}>
       {children}
       {!noClear && <ClearFiltersBtn keep={clearKeep} onClear={onClear} />}
+      {!isMobile && <ExtraToolSlot />}
     </div>
   );
 }

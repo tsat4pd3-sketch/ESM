@@ -1,6 +1,6 @@
 /* 📦 แผง Material Master (`PartsMasterPanel`) ของหน้า /products (แยกจาก `src/pages/ProductMaster.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · แท็บสินค้า + สลับแท็บอยู่ที่ ProductMaster.jsx */
-import { wrongFileText, ImportButton } from '../../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import { wrongFileText, ImportButton, importTool } from '../../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { whichImport, rowsFromText } from '../../utils/importRegistry';
 import { useMemo, useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useObjectUrl } from '../../utils/useObjectUrl';
@@ -19,6 +19,8 @@ import StorageLocSelect from '../../components/StorageLocSelect';   // 🏠 ท�
 import { checkWriteRows } from '../../utils/dbWrite';
 import { uploadOpts } from '../../utils/storageUpload';
 import StdFilterBar from '../../components/StdFilterBar';
+import useRowPick from '../../components/RowPick';
+import { usePageTools } from '../../components/Page';
 import OpenCloseFilter from '../../components/OpenCloseFilter';
 import { RegSortTh } from '../../components/RegistryTable';
 import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
@@ -234,6 +236,13 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
 
   const th = (k, label, align = 'left', tip) => <RegSortTh k={k} sort={sort} onSort={setSort} align={align} tip={tip}>{label}</RegSortTh>;
 
+  const pick = useRowPick(filtered);
+  const hosted = usePageTools([
+    canCreate && importTool('parts_csv', () => csvRef.current?.click()),
+    canEdit && pick.tool('edit', p => openEdit(p)),
+    canEdit && pick.tool('delete', p => toggleActive(p), { label: pick.picked && !pick.picked.is_active ? tr('เปิดใช้งาน') : tr('ปิดใช้งาน') }),
+  ].filter(Boolean)) && pick.on;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <StdFilterBar>
@@ -241,7 +250,7 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
         <OpenCloseFilter closed={closed} onChange={setClosed} />
         {canCreate && <>
           <button onClick={downloadPartsTemplate} style={{ ...btnSecondary, fontSize: 12 }}>CSV Template</button>
-          <ImportButton k="parts_csv" tone="quiet" busy={csvImporting} onClick={() => csvRef.current?.click()} style={{ fontSize: 12 }} />
+          {!hosted && <ImportButton k="parts_csv" tone="quiet" busy={csvImporting} onClick={() => csvRef.current?.click()} style={{ fontSize: 12 }} />}
           <input ref={csvRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={handlePartsCsvUpload} />
         </>}
       </StdFilterBar>
@@ -260,7 +269,7 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
                 {th('matCost', tr('Mat ฿'), 'right', tr('Material Cost บาท/ชิ้น (raw mat)'))}
                 {th('stdCost', tr('Std ฿'), 'right', tr('Standard Cost บาท/ชิ้น จากบัญชี (รวม mat+DL+OH+DP) — ใช้คิด cost saving'))}
                 {th('supplier', 'Supplier')}
-                {canEdit && <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)' }}></th>}
+                {canEdit && !pick.on && <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)' }}></th>}
               </tr>
             </thead>
             <tbody>
@@ -270,7 +279,7 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
                 </td></tr>
               )}
               {filtered.map(p => (
-                <tr key={p.id} style={{ background: 'var(--card)' }}>
+                <tr key={p.id} {...(canEdit ? pick.row(p, openEdit) : null)} style={{ background: 'var(--card)' }}>
                   <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)' }}>
                     {p.image_url
                       ? <img src={p.image_url} alt="" loading="lazy" style={{ width: 32, height: 32, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }} />
@@ -313,7 +322,7 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
                   <td style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text2)', textAlign: 'right', fontFamily: 'monospace', borderTop: '1px solid var(--border)' }}>{p.material_cost != null ? Number(p.material_cost).toLocaleString() : '-'}</td>
                   <td style={{ padding: '8px 12px', fontSize: 12, color: p.standard_cost != null ? 'var(--accent)' : 'var(--text2)', fontWeight: p.standard_cost != null ? 700 : 400, textAlign: 'right', fontFamily: 'monospace', borderTop: '1px solid var(--border)' }}>{p.standard_cost != null ? Number(p.standard_cost).toLocaleString() : '-'}</td>
                   <td style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text2)', borderTop: '1px solid var(--border)' }}>{p.supplier || '-'}</td>
-                  {canEdit && (
+                  {canEdit && !pick.on && (
                     <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: 6 }}>
                         <button className="tbtn" onClick={() => openEdit(p)} style={{ ...btnSecondary, padding: '4px 10px', fontSize: 12 }}><Icon glyph="✏️" size="1em" /></button>

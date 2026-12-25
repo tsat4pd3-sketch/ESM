@@ -29,6 +29,7 @@ import { checkWrite } from '../utils/dbWrite';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import { usePageTools } from './Page';
 import BusyButton from './BusyButton';
 import OpenCloseFilter from './OpenCloseFilter';
 const inp = { padding: '5px 8px', borderRadius: 6, fontSize: 12, border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', width: '100%' };
@@ -59,7 +60,7 @@ function FieldInput({ f, value, onChange, disabled }) {
 export default function SimpleMasterPanel({
   client, table, keyCol = 'code', keyFrom, fields = [], extraCols = [], stampCol, stampName,
   canManage = false, onChanged, onBeforeDelete, title, help, emptyText = 'ยังไม่มีรายการ', offNote = 'รายการนี้จะไม่โผล่ในตัวเลือกให้เลือกใหม่ (ข้อมูลเก่าที่ใช้อยู่ไม่กระทบ)',
-  maxHeight = 360,
+  maxHeight = 360, toolbar = false,
 }) {
   const [rows, setRows] = useState([]);
   const [missing, setMissing] = useState(false);
@@ -141,6 +142,10 @@ export default function SimpleMasterPanel({
       .filter(r => !nq || [r[keyCol], ...fields.map(f => toInput(f, r[f.key]))].some(v => String(v || '').toLowerCase().includes(nq)));
   }, [rows, q, closed, fields, keyCol]);
 
+  /* `toolbar` = แผงนี้เป็นเนื้อหาหลักของหน้า ⇒ ปุ่มเพิ่มอยู่บน Tool Bar (UI §6.74) · ฝังในการ์ด/ป๊อปอัป = ปุ่มในแผงเหมือนเดิม */
+  const barHosted = usePageTools(toolbar && canManage && !adding && !missing ? [{ key: 'add', label: tr('เพิ่ม'), onClick: () => setAdding({}) }] : null);
+  const hosted = toolbar && barHosted;
+
   return (
     <div>
       {title && <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 4 }}>{title}</div>}
@@ -153,7 +158,7 @@ export default function SimpleMasterPanel({
             <input placeholder={tr('ค้นหา…')} value={q} onChange={e => setQ(e.target.value)} style={{ ...inp, width: 220 }} />
             <OpenCloseFilter closed={closed} onChange={setClosed} />
             <div style={{ flex: 1 }} />
-            {canManage && !adding && <button onClick={() => setAdding({})} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('+ เพิ่ม')}</button>}
+            {canManage && !adding && !hosted && <button onClick={() => setAdding({})} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('+ เพิ่ม')}</button>}
           </div>
 
           {adding && (

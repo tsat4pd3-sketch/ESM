@@ -269,7 +269,7 @@ body.esm-tv-shell .page-content { max-width: none; }
    ค่าที่เลือกมาจาก /display-rotation และแถบบนของกรอบจอโชว์ไว้แล้ว (barChips) ⇒ ซ่อนทั้งแถบ */
 body.esm-tv-shell .filter-bar { display: none !important; }
 /* 🔍 09/12 ช่องค้นหาย้ายไปปุ่ม 🔍 ขวาบน ⇒ แถบกรองที่เหลือแต่ช่องซ่อน = ไม่วาดกล่องเปล่า (:has ไม่มีบน Cr94 = เห็นกล่องเปล่า ไม่พัง) */
-.filter-bar:not(:has(> :not([hidden]))) { display: none; }
+.filter-bar:not(:has(> :not([hidden]):not(.extra-slot:empty))) { display: none; }
 
 /* ─── Splash Screen ──────────────────────────────────────────── */
 #splash {
@@ -1648,3 +1648,15 @@ table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([c
 @media (min-width: 769px) {
   [data-core-topbar] ~ .page-content, [data-core-topbar] ~ * .page-content { padding-top: 0 !important; }
 }
+/* 25/12 (คำสั่ง user "มันต้องไม่มีพื้นหลัง" · UI §6.74) จอคอม: แถวตัวกรองวางบนพื้นหน้า ไม่มีกล่อง — แบบเดียวกับ `.ui-filter-bar` */
+@media (min-width: 769px) {
+  [data-core-topbar] ~ * .filter-bar, [data-core-topbar] ~ .page-content .filter-bar { background: none; border: 0; padding: 0; border-radius: 0; }
+}
+/* 25/12 ปุ่มเฉพาะหน้าที่หัวเพจส่งมาต่อท้ายแถวตัวกรอง (UI §6.74) */
+.extra-slot { display: inline-flex; margin-left: auto; }
+.extra-slot:empty { display: none; }
+.ui-filter-group .extra-slot { margin-left: 0; }
+/* 25/12 เลือกแถวแล้วสั่งจาก Tool Bar (`useRowPick` · UI §6.74) */
+tr.row-pick { cursor: pointer; }
+tr.row-pick.picked > td { background: var(--accent-dim) !important; box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent) !important; }
+tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

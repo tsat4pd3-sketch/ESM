@@ -11,6 +11,7 @@ import { tr } from '../utils/i18n';
 import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import { usePageTools } from './Page';
 import OpenCloseFilter from './OpenCloseFilter';
 import BusyButton from './BusyButton';
 import Field, { useFieldCheck } from './Field';
@@ -83,11 +84,12 @@ export default function ProcessTypeSetup({ role }) {
     toast.success(tr("ลบแล้ว")); load();
   };
 
+  const hosted = usePageTools(canEdit ? [{ key: 'add', label: tr('เพิ่มกระบวนการ'), onClick: () => openEdit() }] : null);
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <OpenCloseFilter closed={closed} onChange={setClosed} />
-        {canEdit && <button onClick={() => openEdit()} style={saveBtnStyle}>{tr('+ เพิ่มกระบวนการ')}</button>}
+        {canEdit && !hosted && <button onClick={() => openEdit()} style={saveBtnStyle}>{tr('+ เพิ่มกระบวนการ')}</button>}
       </div>
       <InfoMore label={tr('กระบวนการที่ตั้งไว้ที่นี่ใช้ที่ไหนบ้าง')} id="pts-usage" size={12} style={{ marginBottom: 16 }}>
         {tr("กระบวนการที่ตั้งไว้ที่นี่ถูกใช้ร่วมกันทั้งระบบ: tag เครื่องจักร (ตั้งค่าผังไลน์) · สินค้า (Product Master) · ประเภท Downtime/งานเสีย/นโยบายพัก — ไลน์เห็นประเภทตามกระบวนการของเครื่อง/สินค้าที่มีจริงในไลน์")}

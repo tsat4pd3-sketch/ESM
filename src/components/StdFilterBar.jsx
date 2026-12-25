@@ -7,6 +7,7 @@
 import { Fragment, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NAV_ITEMS } from '../App';
+import { ExtraToolSlot } from './Page';
 import useLang from '../utils/useLang';
 
 export default function StdFilterBar({ crumbs = [], children }) {
@@ -38,7 +39,7 @@ export default function StdFilterBar({ crumbs = [], children }) {
           );
         })}
       </nav>
-      <div className="ui-filter-group">{children}</div>
+      <div className="ui-filter-group">{children}<ExtraToolSlot /></div>
     </div>
   );
 }

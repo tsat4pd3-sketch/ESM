@@ -7699,7 +7699,8 @@ test('🧹 ปุ่มล้างตัวกรองอยู่ในแถ
   const bad = [];
   for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
     const rel = relative(ROOT, f);
-    if (rel === 'src/components/ClearFiltersBtn.jsx' || LEGACY_OWN_BTN.includes(rel)) continue;
+    // PageHeader = คำบนปุ่ม Tool Bar ที่ ClearFiltersBtn ส่งขึ้นไปเอง (25/12 · UI §6.74) ไม่ใช่ปุ่มที่หน้าวาด
+    if (rel === 'src/components/PageHeader.jsx' || rel === 'src/components/ClearFiltersBtn.jsx' || LEGACY_OWN_BTN.includes(rel)) continue;
     if (rel.startsWith('src/i18n/')) continue;   // 🌐 พจนานุกรม ไทย→English ถือคำนี้เป็นคีย์แปล ไม่ใช่ปุ่ม (02/11)
     const src = stripComments(readFileSync(f, 'utf8'));
     // ปุ่มที่มีข้อความ "ล้างตัวกรอง" ของตัวเอง = วาดเอง
