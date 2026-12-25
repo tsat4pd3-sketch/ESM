@@ -14,6 +14,8 @@ import { can } from '../utils/permissions';
 import { askConfirm } from '../utils/askConfirm';
 import { tr } from '../utils/i18n';
 import BusyButton from './BusyButton';
+import useRowPick from './RowPick';
+import { useAddTool, usePageTools } from './Page';
 
 const COLS = 'scope_kind, scope_name, display_name, panel, parent_name, subtitle, limit_kw, limit_a, gauge_max_kw, idle_kw, sort_order, is_active, updated_at, updated_by';
 const FIELDS = ['display_name', 'panel', 'parent_name', 'subtitle', 'limit_kw', 'limit_a', 'gauge_max_kw', 'idle_kw', 'sort_order', 'is_active'];
@@ -127,9 +129,16 @@ export default function EnergyMeterSetup() {
       await callAdmin('save', { create: true, scope_kind: s.scope_kind, scope_name: s.scope_name, panel: add.panel, parent_name: add.parent_name || null, display_name: add.display_name || null, sort_order: (rows || []).length });
       toast.success(`${tr('เพิ่มตู้')} ${add.display_name || s.scope_name}`);
       setAdd({ scope: '', panel: add.panel, parent_name: '', display_name: '' });
+      adder.close();
       await load();
     } catch (e) { toast.error(`${tr('เพิ่มไม่สำเร็จ')}: ${e.message}`); } finally { setBusy(''); }
   };
+
+  const pick = useRowPick(rows || [], r => keyOf(r));
+  const pickKids = pick.picked ? kidsOf(pick.picked) : [];
+  const hosted = usePageTools(canEdit && rows ? [pick.tool('delete', r => remove(r), { disabled: !!busy || pickKids.length > 0, why: pickKids.length ? 'มีตู้ลูก ย้ายแม่ของตู้ลูกก่อน' : undefined })].filter(Boolean) : null);
+  const byPick = hosted && pick.on;
+  const adder = useAddTool(canEdit && !!rows, 'เพิ่มตู้');
 
   if (err && rows == null) return <NoticeBar tone="bad">{tr('อ่านทะเบียนตู้ไม่ได้')}: {err}</NoticeBar>;
   if (rows == null) return <div style={{ color: 'var(--muted)', padding: 20 }}>{tr('กำลังโหลด…')}</div>;
@@ -158,7 +167,7 @@ export default function EnergyMeterSetup() {
                 const k = keyOf(r), d = drafts[k] || toDraft(r), dirty = !same(d, toDraft(r)), kids = kidsOf(r);
                 const dis = !canEdit || busy === k;
                 return (
-                  <tr key={k} style={{ background: dirty ? 'var(--accent-dim)' : undefined }}>
+                  <tr key={k} {...(canEdit && byPick ? pick.row(r) : null)} style={{ background: dirty ? 'var(--accent-dim)' : undefined }}>
                     <td style={{ ...td, fontSize: 12.5, color: 'var(--text2)', whiteSpace: 'nowrap' }} title={r.updated_by ? `${tr('แก้ล่าสุดโดย')} ${r.updated_by}` : undefined}>{r.scope_name}</td>
                     <td style={td}><input style={inp} value={d.display_name} placeholder={r.scope_name} disabled={dis} onChange={e => setD(k, 'display_name', e.target.value)} /></td>
                     <td style={td}><PanelPick panels={panels} value={d.panel} disabled={dis} onChange={v => setD(k, 'panel', v)} /></td>
@@ -179,8 +188,8 @@ export default function EnergyMeterSetup() {
                       {canEdit && <>
                         <BusyButton type="button" variant="primary" disabled={!dirty || busy === k} onClick={() => save(r)}>{tr('บันทึก')}</BusyButton>{' '}
                         {dirty && <button type="button" className="pg-btn" disabled={busy === k} onClick={() => setDrafts(x => ({ ...x, [k]: toDraft(r) }))}>{tr('ยกเลิก')}</button>}{' '}
-                        <BusyButton type="button" disabled={busy === k || kids.length > 0} onClick={() => remove(r)}
-                          title={kids.length ? `${tr('มีตู้ลูก')} ${kids.length} ${tr('ตู้ — ย้ายแม่ของตู้ลูกก่อน')}` : tr('เอาออกจากบอร์ด')}>{tr('ลบ')}</BusyButton>
+                        {!byPick && <BusyButton type="button" disabled={busy === k || kids.length > 0} onClick={() => remove(r)}
+                          title={kids.length ? `${tr('มีตู้ลูก')} ${kids.length} ${tr('ตู้ — ย้ายแม่ของตู้ลูกก่อน')}` : tr('เอาออกจากบอร์ด')}>{tr('ลบ')}</BusyButton>}
                       </>}
                     </td>
                   </tr>
@@ -229,8 +238,8 @@ export default function EnergyMeterSetup() {
         )}
       </div>
 
-      {canEdit && (
-        <div style={card}>
+      {canEdit && adder.show && (
+        <div style={{ ...card, order: adder.inBar ? -1 : 0 }}>
           <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{tr('เพิ่มตู้เข้าบอร์ด')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8 }}>
             {tr('เลือกได้เฉพาะมิเตอร์ที่ผูก topic แล้ว (หน้าการเชื่อมต่อ) และยังไม่อยู่บนบอร์ด')} · {freeScopes.length
@@ -256,7 +265,8 @@ export default function EnergyMeterSetup() {
                 {parentOpts(null).map(x => <option key={keyOf(x)} value={x.scope_name}>{labelOf(x)}</option>)}
               </select>
             </label>
-            <BusyButton type="button" variant="primary" disabled={!add.scope} busy={busy === 'add'} onClick={create}>{tr('เพิ่มตู้')}</BusyButton>
+            <BusyButton type="button" variant="primary" disabled={!add.scope} busy={busy === 'add'} onClick={create}>{adder.inBar ? tr('บันทึก') : tr('เพิ่มตู้')}</BusyButton>
+            {adder.inBar && <button type="button" className="pg-btn" onClick={adder.close}>{tr('ยกเลิก')}</button>}
           </div>
         </div>
       )}

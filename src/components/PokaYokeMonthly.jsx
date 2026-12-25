@@ -6,6 +6,7 @@
    · ✍️ การเซ็นรอบ (e-Workflow) ย้ายมาเลือกวันได้ที่นี่ — หน้าลงผลล็อกวันเป็นวันนี้ ⇒ รอบรายสัปดาห์ที่จบแล้ว
      ต้องมีทางเข้าไปเซ็น (เซ็นย้อนหลัง ≠ ลงผลย้อนหลัง) · กดหัวคอลัมน์วัน = เลือกวันของแผงเซ็น
    · Excel = ทะเบียน `/doc-forms` คีย์ `xlsx_pokayoke_monthly` (เลขฟอร์มอยู่ที่ชื่อไฟล์ · ห้ามแทรกแถวบนสุด) */
+import { usePageTools } from './Page';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
@@ -127,6 +128,8 @@ export default function PokaYokeMonthly({ visibleLines = [], selLine, onLine }) 
     } finally { setExporting(false); }
   };
 
+  const hosted = usePageTools([{ key: 'export', label: 'ส่งออก Excel', disabled: !rep || exporting || !rep.rows.length, why: 'ยังไม่มีข้อมูลให้ส่งออก', onClick: () => exportXlsx() }]);
+
   return (
     <div>
       <FilterBar style={{ marginBottom: 12 }}>
@@ -138,10 +141,10 @@ export default function PokaYokeMonthly({ visibleLines = [], selLine, onLine }) 
         <Segmented label={tr('กะ')} value={shift} onChange={setShift} options={SHIFT_OPTIONS.map(o => ({ ...o, label: tr(o.label) }))} />
         <span className="spacer" />
         {rep && <span className="filter-count">{rep.rows.length} {tr('อุปกรณ์')}</span>}
-        <button type="button" onClick={exportXlsx} disabled={!rep || exporting || !rep.rows.length}
+        {!hosted && <button type="button" onClick={exportXlsx} disabled={!rep || exporting || !rep.rows.length}
           style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '5px 12px', fontSize: 12, fontWeight: 700 }}>
           {exporting ? tr('⏳ กำลังส่งออก…') : <><Icon glyph="📥" size="1em" /> {'Excel'}</>}
-        </button>
+        </button>}
       </FilterBar>
 
       {err && <NoticeBar tone="bad" style={{ marginBottom: 12 }}>{tr('โหลดตาราง Poka-Yoke ไม่สำเร็จ')}: {err} — {tr('ตารางไม่แสดง (ไม่ได้แปลว่าไม่มีใครตรวจ) · ลองรีเฟรช')}</NoticeBar>}

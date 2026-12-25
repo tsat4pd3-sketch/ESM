@@ -339,7 +339,7 @@ export default function NPI() {
 
   /* แท็บที่มีตารางให้เลือกแถว (UI §6.75) = ปุ่ม เพิ่ม/แก้ไข/ลบ เป็นของแถว · แก้โปรเจคย้ายไปปุ่มเฉพาะหน้าแถว 2 */
   const { on: byBar } = useRowPick([]);
-  const rowTab = byBar && (tab === 'templates' || (!!project && ['parts', 'drawings', 'tasks'].includes(tab)));
+  const rowTab = byBar && (tab === 'templates' || (!!project && ['parts', 'drawings', 'tooling', 'tasks'].includes(tab)));
   const tabs = TABS_BASE.filter(t => t.key !== 'templates' || canTemplates);
   const sopLeft = project?.sop_date ? daysBetween(today, project.sop_date) : null;
   const sub = project

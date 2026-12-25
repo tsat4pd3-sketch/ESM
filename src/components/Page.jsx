@@ -51,6 +51,14 @@ export function usePageTools(tools) {
   return !!ctx?.hosted;
 }
 
+/** ➕ ฟอร์มเพิ่มในหน้า เปิดจากปุ่ม "เพิ่ม" บน Tool Bar (UI §6.75) — ไม่มี Tool Bar = ฟอร์มเปิดค้างแบบเดิม
+ *  ฟอร์มที่เปิดจากปุ่มบน: ปุ่มส่งใช้คำว่า "บันทึก" + มีปุ่ม "ยกเลิก" (`inBar`) ห้ามใช้คำว่า "เพิ่ม" ซ้ำ */
+export function useAddTool(enabled, label) {
+  const [open, setOpen] = useState(false);
+  const inBar = usePageTools(enabled ? [{ key: 'add', label, disabled: open, why: 'กำลังเพิ่มอยู่', onClick: () => setOpen(true) }] : null);
+  return { inBar, show: open || !inBar, close: () => setOpen(false) };
+}
+
 /** ถาม "หัวเพจมีปุ่ม 🔍 ขวาบนไหม" — ใช้ตัดสินซ่อนช่องค้นหาในหน้า (`<SearchInput toToolBar>`)
  *  🔴 คนละคำถามกับ `usePageTools` (มี Tool Bar) — หัวเพจที่มี `filters=` มี Tool Bar แต่ไม่มี 🔍 ⇒ ซ่อนช่อง = ค้นไม่ได้เลย */
 export const useToolBarHosted = () => !!useContext(PageToolsContext)?.searchHosted;

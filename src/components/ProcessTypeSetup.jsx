@@ -12,6 +12,7 @@ import InfoMore from './InfoMore';   // ⓘ คำอธิบายพับ (U
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import { usePageTools } from './Page';
+import useRowPick from './RowPick';
 import OpenCloseFilter from './OpenCloseFilter';
 import BusyButton from './BusyButton';
 import Field, { useFieldCheck } from './Field';
@@ -84,7 +85,14 @@ export default function ProcessTypeSetup({ role }) {
     toast.success(tr("ลบแล้ว")); load();
   };
 
-  const hosted = usePageTools(canEdit ? [{ key: 'add', label: tr('เพิ่มกระบวนการ'), onClick: () => openEdit() }] : null);
+  const shown = items.filter(it => (it.is_active === false) === closed);
+  const pick = useRowPick(shown, it => it.key);
+  const hosted = usePageTools(canEdit ? [
+    { key: 'add', label: 'เพิ่มกระบวนการ', onClick: () => openEdit() },
+    pick.tool('edit', it => openEdit(it)),
+    pick.tool('delete', it => handleDelete(it), { disabled: busyKey != null, why: 'กำลังตรวจว่ามีอะไรใช้กระบวนการนี้อยู่…' }),
+  ].filter(Boolean) : null);
+  const byPick = hosted && pick.on;
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -95,14 +103,14 @@ export default function ProcessTypeSetup({ role }) {
         {tr("กระบวนการที่ตั้งไว้ที่นี่ถูกใช้ร่วมกันทั้งระบบ: tag เครื่องจักร (ตั้งค่าผังไลน์) · สินค้า (Product Master) · ประเภท Downtime/งานเสีย/นโยบายพัก — ไลน์เห็นประเภทตามกระบวนการของเครื่อง/สินค้าที่มีจริงในไลน์")}
       </InfoMore>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {items.filter(it => (it.is_active === false) === closed).map(it => (
-          <div key={it.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+        {shown.map(it => (
+          <div key={it.key} {...(canEdit && byPick ? pick.row(it, openEdit) : null)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
             <span style={{ fontSize: 20 }}>{it.icon || <><Icon glyph="🏭" size="1em" /></>}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 700, color: it.color || 'var(--text)' }}>{tr(it.label)}</span>
               <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 8, fontFamily: 'monospace' }}>{it.key}</span>
             </div>
-            {canEdit && <>
+            {canEdit && !byPick && <>
               <button onClick={() => openEdit(it)} className="tbtn" style={{ ...cancelBtnStyle, padding: '5px 12px' }}><Icon glyph="✏️" size="1em" /></button>
               {/* ตรวจปลายทางก่อนลบเสมอ (fail-closed) — ระหว่างนับ ปิดปุ่มไว้ไม่ให้กดซ้ำ */}
               <DeleteButton onClick={() => handleDelete(it)} disabled={busyKey === it.key}

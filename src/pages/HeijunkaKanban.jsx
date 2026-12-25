@@ -35,7 +35,7 @@ import { releaseDueRows, openLotMats } from '../utils/kanbanReleaseDue';   // �
 import { loadProductsMaster } from '../utils/useProducts';
 import { notifyEvent } from '../utils/notifyEvent';
 import PageHeader from '../components/PageHeader';
-import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 Export → Tool Bar ขวาบนของหน้าที่ฝัง
+import Page, { PageToolsContext, usePageTools } from '../components/Page';   // 🧰 09/12 Export → Tool Bar ขวาบนของหน้าที่ฝัง
 import FilterBar from '../components/FilterBar';
 import FilterMore from '../components/FilterMore';
 import LineScopeSelect from '../components/LineScopeSelect';
@@ -1696,6 +1696,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   };
 
   /* 🧰 09/12 ฝังใน Store Dashboard (Hub) ⇒ หัวเพจตัวเองไม่วาด Tool Bar — ส่ง Export ขึ้นหัวเพจจริง · ปุ่ม CSV ในแถบกรองซ่อนเมื่อขึ้นแล้ว */
+  const inHub = !!useContext(PageToolsContext);   // เปิดเดี่ยว = ปุ่มอยู่ที่ `tools=` ของหัวเพจเองแล้ว
   const csvHosted = usePageTools(isOps ? [] : [{ key: 'export', label: 'Export CSV', onClick: () => exportCSV() }]);
   return (
     <Page width="full" top="flush">
@@ -1710,7 +1711,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       {/* Header — UI-STANDARD 2026-09-24: คำอธิบาย+ป้ายดูวันย้อนหลังอยู่ใน sub · ตัวกรองรวมเป็นแถบเดียว */}
       <PageHeader title={tr('บอร์ดคัมบัง (ทุกสโตร์) — Heijunka')} icon="🎴"
         tabs={isOps ? undefined : viewTabs} tab={viewMode} onTab={setViewMode}
-        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) — ปุ่ม CSV เดิมในแถบกรองยังอยู่ */
+        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) */
         sub={isBackDate ? (
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 8, padding: '4px 10px',
@@ -1764,7 +1765,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         ))}
         </FilterMore>
         <span className="spacer" />
-        {!csvHosted && <button onClick={exportCSV} style={{
+        {inHub && !csvHosted && <button onClick={exportCSV} style={{
           padding: '8px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700,
           background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'var(--font-body)',
         }}>CSV</button>}

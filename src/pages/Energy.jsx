@@ -33,7 +33,7 @@ import { getLineFamilyNames, visibleDepths } from '../utils/lineHierarchy';
 import PageHeader from '../components/PageHeader';
 import InfoMore from '../components/InfoMore';
 import NoticeBar from '../components/NoticeBar';
-import Page from '../components/Page';
+import Page, { useAddTool } from '../components/Page';
 import StdFilterBar from '../components/StdFilterBar';
 import useTabParam from '../utils/useTabParam';
 import useIsMobile from '../utils/useIsMobile';
@@ -861,6 +861,7 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
   const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const cur = efFor('electric', month, factors);
+  const adder = useAddTool(canEdit && !cfgMissing, 'เพิ่มค่า');
 
   const add = async () => {
     const v = Number(kg);
@@ -873,7 +874,7 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
     setBusy(false);
     if (error) return toast.error(error.code === '42P01'
       ? tr("ยังไม่ได้ apply migration 20260819_energy_carbon_c1 (แจ้ง admin)") : error.message);
-    setKg(''); setRef(''); onSaved();
+    setKg(''); setRef(''); adder.close(); onSaved();
   };
 
   return (
@@ -897,7 +898,7 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
         ) : <div style={{ fontSize: 13, color: 'var(--amber)', marginTop: 3 }}>{tr('ยังไม่มีค่าที่ครอบเดือนนี้ — tCO2e จะขึ้นเป็น “—” จนกว่าจะกรอก')}</div>}
       </div>
 
-      {canEdit && !cfgMissing && (
+      {canEdit && !cfgMissing && adder.show && (
         <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 8, flexWrap: 'wrap', alignItems: isMobile ? 'stretch' : 'flex-end', marginBottom: 14 }}>
           <label style={{ fontSize: 11.5, color: 'var(--muted)' }}>kgCO2e / kWh<br />
             <input type="number" step="0.0001" value={kg} onChange={e => setKg(e.target.value)} placeholder={tr('เช่น 0.4999')} style={{ ...inp, width: isMobile ? '100%' : 130 }} /></label>
@@ -907,8 +908,9 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
             <input value={ref} onChange={e => setRef(e.target.value)} placeholder={tr('เช่น TGO Emission Factor ฉบับ … 25xx')} style={inp} /></label>
           <BusyButton bare onClick={add} busy={busy}
             style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: 'pointer', width: isMobile ? '100%' : undefined }}>
-            {tr('+ เพิ่มค่า')}
+            {adder.inBar ? tr('บันทึก') : tr('+ เพิ่มค่า')}
           </BusyButton>
+          {adder.inBar && <button type="button" className="pg-btn" onClick={adder.close}>{tr('ยกเลิก')}</button>}
         </div>
       )}
 

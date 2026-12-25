@@ -78,7 +78,14 @@ export default function NpiTemplates({ templates, onChanged }) {
   const editDeliv = (d) => setDvModal({ ...d, owner_role: d.owner_role || '' });
   /* 2 ตาราง (เฟส · รายการเอกสาร) = เลือกได้ทีละแถว ปุ่มแก้ไข/ลบด้านบนทำกับแถวที่เลือก (UI §6.75) */
   const pick = useRowPick([...phases, ...delivs], r => `${phases.includes(r) ? 'p' : 'd'}${r.id}`);
-  usePageTools([pick.tool('edit', r => (phases.includes(r) ? editPhase(r) : editDeliv(r))), pick.tool('delete', r => (phases.includes(r) ? delPhase(r) : delDeliv(r)))].filter(Boolean));
+  const newTpl = () => setTplModal({ code: '', label: '', customer: '', description: '', is_active: true, sort: (templates.length + 1) * 10 });
+  const newPhase = () => setPhModal({ code: '', label: '', seq: (phases[phases.length - 1]?.seq || 0) + 1, color: '', description: '' });
+  const newDeliv = () => setDvModal({ code: '', label: '', phase_code: phases[0]?.code || '', seq: 10, doc_kind: 'other', required: true, ppap_element: false, owner_role: '', is_active: true });
+  usePageTools([
+    pick.on && { key: 'add', label: 'เพิ่มแม่แบบ', onClick: newTpl },
+    pick.on && tpl && { key: 'phase', label: 'เพิ่มเฟส', glyph: '➕', onClick: newPhase },
+    pick.on && tpl && { key: 'deliv', label: 'เพิ่มรายการ', glyph: '➕', disabled: !phases.length, why: 'เพิ่มเฟสก่อน', onClick: newDeliv },
+    pick.tool('edit', r => (phases.includes(r) ? editPhase(r) : editDeliv(r))), pick.tool('delete', r => (phases.includes(r) ? delPhase(r) : delDeliv(r)))].filter(Boolean));
 
   return (
     <div style={card}>
@@ -90,7 +97,7 @@ export default function NpiTemplates({ templates, onChanged }) {
           </select>
           {tpl && <button style={ghost} onClick={() => setTplModal({ ...tpl })}>{<><Icon glyph="✏️" size="1em" /> {tr('แม่แบบ')}</>}</button>}
         </div>
-        <button style={btn()} onClick={() => setTplModal({ code: '', label: '', customer: '', description: '', is_active: true, sort: (templates.length + 1) * 10 })}>{tr('+ แม่แบบ')}</button>
+        {!pick.on && <button style={btn()} onClick={newTpl}>{tr('+ แม่แบบ')}</button>}
       </div>
       <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>{tr('แก้แม่แบบไม่ย้อนแก้พาร์ทที่สร้างไปแล้ว — พาร์ทกด sync แม่แบบ เพื่อเติมรายการที่ขาด · code ใช้จับคู่ตอน sync (สร้างแล้วไม่ควรเปลี่ยน)')}</div>
 
@@ -99,7 +106,7 @@ export default function NpiTemplates({ templates, onChanged }) {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <div style={{ fontSize: 13, fontWeight: 800 }}>{tr('เฟส (')}{phases.length})</div>
-              <button style={{ ...ghost, padding: '3px 9px' }} onClick={() => setPhModal({ code: '', label: '', seq: (phases[phases.length - 1]?.seq || 0) + 1, color: '', description: '' })}>{tr('+ เฟส')}</button>
+              {!pick.on && <button style={{ ...ghost, padding: '3px 9px' }} onClick={newPhase}>{tr('+ เฟส')}</button>}
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={thSt}>#</th><th style={thSt}>{tr('เฟส')}</th><th style={thSt}>code</th>{!pick.on && <th style={thSt}></th>}</tr></thead>
@@ -117,7 +124,7 @@ export default function NpiTemplates({ templates, onChanged }) {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <div style={{ fontSize: 13, fontWeight: 800 }}>{tr('รายการเอกสารส่งมอบ (')}{delivs.length} · PPAP {delivs.filter(d => d.ppap_element).length})</div>
-              <button style={{ ...ghost, padding: '3px 9px' }} onClick={() => setDvModal({ code: '', label: '', phase_code: phases[0]?.code || '', seq: 10, doc_kind: 'other', required: true, ppap_element: false, owner_role: '', is_active: true })} disabled={!phases.length}>{tr('+ รายการ')}</button>
+              {!pick.on && <button style={{ ...ghost, padding: '3px 9px' }} onClick={newDeliv} disabled={!phases.length}>{tr('+ รายการ')}</button>}
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>

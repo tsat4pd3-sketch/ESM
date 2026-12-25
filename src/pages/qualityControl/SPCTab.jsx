@@ -18,6 +18,7 @@ import SearchSelect from '../../components/SearchSelect';
 import FilterBar from '../../components/FilterBar';
 import Segmented from '../../components/Segmented';
 import SearchInput from '../../components/SearchInput';
+import { usePageTools } from '../../components/Page';
 import { ALL } from '../../utils/filterLabels';
 import { fmtAxis, CELL_BAR_FILL } from '../../utils/chartAxis';
 import { DeleteButton } from '../../components/IconButton';
@@ -346,6 +347,11 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
     toast.success(`${trI18n("ส่งออกสรุป")} ${stats.length} ${trI18n("จุด")} ✓`);
   };
 
+  const hosted = usePageTools(canExport ? [
+    { key: 'export', label: 'CSV ค่าวัด', onClick: () => exportSpcValues() },
+    isSheet && { key: 'cpk', label: 'CSV สรุป Cpk', glyph: '⬇️', onClick: () => exportSpcSummary() },
+  ].filter(Boolean) : null);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* 🎛️ แถบกรอง (13/11) — แหล่งค่าวัด → ชิ้นงาน → แสดงจุดแบบไหน → ค้นจุด · ตารางสรุปจุดอยู่ข้างล่าง */}
@@ -388,7 +394,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
         </select>
         <span className="spacer" />
         {/* 📥 ปุ่ม export อยู่หลัง spacer ตามลำดับมาตรฐานของแถบกรอง (UI-STANDARD §3 ข้อ 1) */}
-        {canExport && (
+        {canExport && !hosted && (
           <>
             <button style={ghostBtn} onClick={exportSpcValues}
               title={trI18n('ค่าวัดทุกค่า 1 แถว = 1 ค่า (วันงาน/กะ/รอบ/ชิ้น + LSL-USL) — เอาไปทำกราฟควบคุมใน Excel ได้ตรงๆ')}>

@@ -24,6 +24,7 @@ import { qaHoldState, DT_QA_COLS } from '../utils/dtQaPolicy';
 import { fmtDateTime } from '../utils/dateFormat';
 import { toast } from './Toast';
 import SearchInput from './SearchInput';
+import { usePageTools } from './Page';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
@@ -182,15 +183,17 @@ export default function QaDtRelease() {
     </div>
   );
 
+  const hosted = usePageTools([{ key: 'refresh', disabled: busy, onClick: () => reload() }]);
+
   return (
     <div>
       <div style={card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 14, fontWeight: 800 }}>{tr('ดาวไทม์รอ QA ปล่อย')}</span>
-          <button onClick={reload} disabled={busy}
+          {!hosted && <button onClick={reload} disabled={busy}
             style={{ fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: busy ? 'default' : 'pointer', padding: 0, textDecoration: 'underline' }}>
             {busy ? tr('กำลังโหลด…') : tr('โหลดใหม่')}
-          </button>
+          </button>}
           <div style={{ marginLeft: 'auto', minWidth: 190 }}>
             <SearchInput value={q} onChange={setQ} fields={tr('ไลน์ / เครื่อง / ชิ้นงาน / ประเภท')} />
           </div>

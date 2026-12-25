@@ -10,7 +10,8 @@
 import { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { UserContext } from '../App';
-import Page from '../components/Page';
+import Page, { usePageTools } from '../components/Page';
+import useRowPick from '../components/RowPick';
 import PageHeader from '../components/PageHeader';
 import NoticeBar from '../components/NoticeBar';
 import Modal from '../components/Modal';
@@ -407,21 +408,28 @@ function KindsTab({ sources, kinds, canManage, onChanged }) {
     catch (e) { toast.error(`${tr('ลบไม่สำเร็จ')}: ${e.message}`); }
   };
   const custom = kinds.filter(k => k.custom);
+  const pick = useRowPick(kinds, k => k.key);
+  const hosted = usePageTools(canManage ? [
+    { key: 'add', label: 'เพิ่มชนิดข้อมูล', onClick: () => setModal({ mode: 'create' }) },
+    pick.tool('edit', k => setModal({ mode: 'edit', kind: k })),
+    pick.tool('delete', k => remove(k), { disabled: !!pick.picked && !pick.picked.custom, why: 'ชนิดในตัวลบไม่ได้' }),
+  ].filter(Boolean) : null);
+  const byPick = hosted && pick.on;
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
       {/* 11/12 คำสั่ง user ตัดบรรทัดอธิบายด้านบนออก */}
-      {canManage && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      {canManage && !hosted && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button type="button" className="pg-btn primary" onClick={() => setModal({ mode: 'create' })}>{tr('+ เพิ่มชนิดข้อมูล')}</button>
       </div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 10, alignContent: 'start' }}>
         {kinds.map(k => {
           const users = sources.filter(s => (s.kinds || []).includes(k.key));
           return (
-            <div key={k.key} style={{ ...card, display: 'grid', gap: 4, alignContent: 'start' }}>
+            <div key={k.key} {...(canManage && byPick ? pick.row(k, x => setModal({ mode: 'edit', kind: x })) : null)} style={{ ...card, display: 'grid', gap: 4, alignContent: 'start' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', flex: 1, minWidth: 0 }}><Icon glyph={k.icon} size="1em" /> {tr(k.label)}{k.unit ? <span style={{ fontSize: 12, color: 'var(--muted)' }}> ({k.unit})</span> : null}</div>
-                {canManage && <button type="button" className="pg-btn" onClick={() => setModal({ mode: 'edit', kind: k })}><Icon glyph="✏️" size="1em" /> {tr('แก้')}</button>}
-                {canManage && k.custom && <BusyButton type="button" onClick={() => remove(k)}>{tr('ลบ')}</BusyButton>}
+                {canManage && !byPick && <button type="button" className="pg-btn" onClick={() => setModal({ mode: 'edit', kind: k })}><Icon glyph="✏️" size="1em" /> {tr('แก้')}</button>}
+                {canManage && !byPick && k.custom && <BusyButton type="button" onClick={() => remove(k)}>{tr('ลบ')}</BusyButton>}
               </div>
               {/* 11/12 คำสั่ง user "ไม่เอา text เยอะ" — หน้าการ์ดเหลือ สถานะ + จำนวนต้นทาง + คำอธิบาย 1 บรรทัด
                   รายละเอียด (คีย์ · ปลายทาง · ชื่อต้นทางทุกตัว) ย้ายไปอยู่ใน data-tip ชี้แล้วเห็น */}

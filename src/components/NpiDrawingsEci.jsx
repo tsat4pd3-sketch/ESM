@@ -165,7 +165,9 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
   const editEci = (e) => setEciModal({ ...blankEci(), ...e, _orig_status: e.status, requested_date: e.requested_date || '', target_date: e.target_date || '', effective_date: e.effective_date || '', drawing_revision_id: e.drawing_revision_id || '', pe_change_request_id: e.pe_change_request_id || '', four_m_log_id: e.four_m_log_id || '', tooling_plan_id: e.tooling_plan_id || '', reject_reason: e.reject_reason || '', part_id: e.part_id || '' });
   /* 2 ตารางในแท็บเดียว = เลือกได้ทีละแถว ปุ่มแก้ไข/ลบด้านบนทำกับแถวที่เลือก (UI §6.75) */
   const pick = useRowPick([...partDrawings, ...ecis], r => `${ecis.includes(r) ? 'e' : 'd'}${r.id}`);
-  usePageTools(canEdit ? [pick.tool('edit', r => (ecis.includes(r) ? editEci(r) : editDrawing(r))), pick.tool('delete', r => (ecis.includes(r) ? delEci(r) : delDrawing(r)))].filter(Boolean) : null);
+  const newRev = () => setDwModal({ part_id: part.id, kind: '2d', rev: '', rev_date: today, eci_no: '', description: '', external_url: '' });
+  usePageTools(canEdit && pick.on ? [{ key: 'add', label: 'เพิ่ม Rev แบบ', disabled: !part, why: 'เลือกพาร์ทก่อน', onClick: newRev }, { key: 'eci', label: 'เพิ่ม ECI', glyph: '➕', onClick: () => setEciModal(blankEci()) },
+    pick.tool('edit', r => (ecis.includes(r) ? editEci(r) : editDrawing(r))), pick.tool('delete', r => (ecis.includes(r) ? delEci(r) : delDrawing(r)))].filter(Boolean) : null);
 
   return (
     <div>
@@ -180,7 +182,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
               {parts.map(p => <option key={p.id} value={p.id}>{p.part_no} · {p.part_name || ''}</option>)}
             </select>
           </div>
-          {canEdit && part && <button style={btn()} onClick={() => setDwModal({ part_id: part.id, kind: '2d', rev: '', rev_date: today, eci_no: '', description: '', external_url: '' })}>{tr('+ Rev แบบ')}</button>}
+          {canEdit && !pick.on && part && <button style={btn()} onClick={newRev}>{tr('+ Rev แบบ')}</button>}
         </div>
         {!part ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('เลือกพาร์ทเพื่อดู/เพิ่ม revision แบบ · rev ปัจจุบันของแต่ละชนิดมีได้ตัวเดียว')}</div>
           : !partDrawings.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มี revision แบบของ')} {part.part_no}</div> : (
@@ -218,7 +220,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
       <div style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
           <div style={{ fontSize: 14, fontWeight: 800 }}>ECI / Engineering Change ({ecis.length})</div>
-          {canEdit && <button style={btn()} onClick={() => setEciModal(blankEci())}>+ ECI</button>}
+          {canEdit && !pick.on && <button style={btn()} onClick={() => setEciModal(blankEci())}>+ ECI</button>}
         </div>
         {!ecis.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มี ECI ในโปรเจคนี้')}</div> : (
           <div style={{ overflowX: 'auto' }}>

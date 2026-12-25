@@ -7,6 +7,7 @@ import StdFilterBar from '../../components/StdFilterBar';
 import { RegSortTh } from '../../components/RegistryTable';
 import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
 import SearchInput from '../../components/SearchInput';
+import { usePageTools } from '../../components/Page';
 import Segmented from '../../components/Segmented';
 import { ALL } from '../../utils/filterLabels';
 import { tr } from '../../utils/i18n';
@@ -43,6 +44,8 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
     return matchesSearch(q, [fmtDate(l.work_date), l.event_time, l.line_name, l.station_number, cat && `Cat ${cat}`, eventText(l), l.cqi15_event_definitions?.name_en,
       l.issue_description, statusText(l), l.profiles?.full_name, ...(l.cqi15_event_approvals || []).map(a => a.role_key)]);
   }), sort, GETTERS);
+  const doExcel = () => exportExcel(filtered).catch(e => toast.error((tr('ทำไฟล์ Excel ไม่สำเร็จ') + ': ') + (e?.message || e)));
+  const hosted = usePageTools([{ key: 'export', label: 'ส่งออก Excel', disabled: !filtered.length, why: 'ไม่มีรายการ', onClick: doExcel }]);
 
   return (
     <>
@@ -51,10 +54,7 @@ export function EventList({ logs, loading, onSelect, role, eventDefs }) {
         <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
         <span className="filter-count">{filtered.length} {tr('รายการ')}</span>
         {filtered.length > 0 && <>
-          <button type="button" className="pg-btn"
-            onClick={() => { exportExcel(filtered).catch(e => toast.error((tr('ทำไฟล์ Excel ไม่สำเร็จ') + ': ') + (e?.message || e))); }}>
-            {tr('ส่งออก Excel')}
-          </button>
+          {!hosted && <button type="button" className="pg-btn" onClick={doExcel}>{tr('ส่งออก Excel')}</button>}
           <button type="button" className="pg-btn" title={tr('ส่งออก PDF / พิมพ์')} onClick={() => exportPDF(filtered)}>{tr('ส่งออก PDF')}</button>
         </>}
         <Segmented value={filterCat} onChange={setFilterCat} label={tr('หมวด')}

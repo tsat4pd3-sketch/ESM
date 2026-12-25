@@ -1649,6 +1649,8 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
        { t: 'Lot', u: 'ใบ', tip: 'ขนาดล็อตเป็นจำนวนใบคัมบัง — 1 ใบ = 1 กล่อง = Pkg ชิ้น · Total(K/B) = Max + Lot\nตอน Apply ระบบคูณ Pkg ให้เองก่อนบันทึก (ขนาดล็อตในระบบดึงเก็บเป็น "ชิ้น") — ดูตัวเลขจริงใต้ช่อง' },
        { t: 'Safety', u: 'วัน' }];
 
+  const csvHosted = usePageTools([{ key: 'export', label: 'ดาวน์โหลด CSV', disabled: !rows.length, why: 'ยังไม่มีรายการ', onClick: () => exportCSV() }]);
+
   return (
     <div>
       {/* เลือกชนิด Kanban — ทำหน้าที่ "แท็บย่อย" (data-subtab · UI-STANDARD §2.1) */}
@@ -1701,7 +1703,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
           <button onClick={() => setPreview(changedRows)} disabled={changedRows.length === 0}
             style={{ ...btn(changedRows.length > 0), opacity: changedRows.length ? 1 : 0.5 }}>Preview &amp; Apply</button>
         )}
-        <button onClick={exportCSV} disabled={rows.length === 0} style={{ ...btn(false), opacity: rows.length ? 1 : 0.5 }}>CSV</button>
+        {!csvHosted && <button onClick={exportCSV} disabled={rows.length === 0} style={{ ...btn(false), opacity: rows.length ? 1 : 0.5 }}>CSV</button>}
       </FilterBar>
       <SiteConfigNote client={supabaseDR} table="kanban_calc_settings" id="default" version={settingsVer} onReset={load} canEdit={canApply} style={{ marginBottom: 10 }} />
 

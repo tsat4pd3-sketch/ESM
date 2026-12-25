@@ -27,6 +27,7 @@ import BusyButton from './BusyButton';
 import ReorderButtons from './ReorderButtons';
 import useRowPick from './RowPick';
 import { usePageTools } from './Page';
+import SearchInput from './SearchInput';
 import useBusyAction from '../utils/useBusyAction';
 
 const BLANK = {
@@ -195,7 +196,7 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
     <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(260px, 340px) 1fr', gap: 16, alignItems: 'start' }}>
       {/* ── ซ้าย: เลือกพาร์ท ── */}
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 12 }}>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={tr('ค้นหา MAT / ชื่อ / P/N…')} style={{ ...inp, marginBottom: 10 }} />
+        <SearchInput value={search} onChange={setSearch} fields="MAT / ชื่อ / P/N" style={{ marginBottom: 10 }} />
         <div style={{ maxHeight: isMobile ? 260 : 560, overflowY: 'auto' }}>
           {byLine.map(([ln, ps]) => (
             <div key={ln}>

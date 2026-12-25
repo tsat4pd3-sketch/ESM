@@ -1025,7 +1025,8 @@ export default function MorningMeeting() {
     <div style={card}>
       <h2 style={h2St}>
         Action Items <span style={chip(openActions.length ? 'var(--amber)' : 'var(--green)')}>{openActions.length} {tr('ค้าง')}</span>
-        {canRecord && (
+        {/* ในหน้า = ปุ่ม "เพิ่ม" บน Tool Bar · โหมดประชุมเต็มจอไม่มี Tool Bar จึงมีปุ่มในแผง */}
+        {canRecord && !bounded && (
           <button type="button" className="pg-btn sm" onClick={() => openActModal()} style={{ marginLeft: 'auto' }}>
             {tr('เพิ่ม Action')}
           </button>
@@ -1123,6 +1124,7 @@ export default function MorningMeeting() {
     <Page style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* หัวเพจ + ปุ่ม (UI-STANDARD 2026-09-24) — โหมดประชุม (tvMode) เป็น overlay เต็มจอแยกต่างหาก ไม่ใช้หัวนี้ */}
       <PageHeader title={tr('ประชุมแถวเช้า')} icon="🌅" sub={`${tr("สรุปวันงาน")} ${fmtDate(meetingDate)}`}
+        tools={canRecord ? [{ key: 'add', label: 'เพิ่ม Action', onClick: () => openActModal() }] : undefined}
         actions={<>
           {/* ปุ่มตายตัว ≤2 (UI §6.35): [โหมดประชุม] [ส่งสรุป Telegram] · พิมพ์ → ⋯ */}
           <OverflowMenu items={[{ key: 'print', icon: '📄', label: tr("พิมพ์"), onClick: handlePrint, title: tr("พิมพ์สรุปเป็นเอกสาร") }]} />

@@ -34,6 +34,7 @@ import PlanGantt from '../components/PlanGantt';
 import { monthRange } from '../utils/planGantt.js';
 import InfoMore, { Why } from '../components/InfoMore';
 import Page from '../components/Page';
+import useRowPick from '../components/RowPick';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
@@ -382,6 +383,9 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
       .some(v => String(v ?? '').toLowerCase().includes(qs)));
     return list;
   }, [items, visibleLineNames, statusFilter, qs, projNo]);
+  /* ☑️ หน้าเดี่ยว = เลือกการ์ดแล้วกดแก้ไข/ลบบน Tool Bar (UI §6.75) · ฝังใน Kaizen/มือถือ = ปุ่มในการ์ดแบบเดิม */
+  const pick = useRowPick(visibleItems);
+  const byPick = !embed && pick.on && (canManage || canDel);
 
   /* 🔴 ลิสต์ของ picker ต้อง "ไม่ตาย" — ส่วนงานที่ไม่มีไลน์ผลิตสังกัด (QA · Planning&Store · ฝั่งช่าง)
      กรองแล้วเหลือ 0 ⇒ dropdown ว่าง = ใช้ฟีเจอร์ไม่ได้ทั้งหน้า (เคสจริง 26/10 · ด่าน line-picker-never-dead)
@@ -993,7 +997,8 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
           ฝังใน Kaizen (embed) = ไม่วาดหัวเพจ (Kaizen มีหัวเพจมาตรฐาน + ➕ บนแถบปุ่มแล้ว) */}
       {!embed && <PageHeader title={tr('Improvements — โปรเจคปรับปรุง')} icon="💡"
         sub={tr('เลือกปัญหาจากพาเรโต้ → บันทึกการแก้ไข → ระบบเทียบผลก่อน/หลังให้อัตโนมัติ')}
-        tools={canManage ? [{ key: 'add', label: tr('เพิ่มโปรเจคปรับปรุง'), onClick: openCreate }] : undefined} />}
+        tools={[canManage && { key: 'add', label: tr('เพิ่มโปรเจคปรับปรุง'), onClick: openCreate },
+          canManage && pick.tool('edit', openEdit), canDel && pick.tool('delete', handleDelete)].filter(Boolean)} />}
       <FilterBar style={{ marginBottom: 8 }}>
         <Segmented value={statusFilter} onChange={setStatusFilter} label={tr('สถานะ')} options={[
           { value: 'all', label: ALL.status },
@@ -1091,7 +1096,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
             const started = doStarted(imp);
             const tgt = started ? null : targetSavingOf(imp, r);
             return (
-              <div key={imp.id} style={{ display: 'flex', flexDirection: 'column', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 16, height: '100%' }}>
+              <div key={imp.id} {...(byPick ? pick.row(imp, canManage ? openEdit : undefined) : {})} style={{ display: 'flex', flexDirection: 'column', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 16, height: '100%' }}>
                 {/* title + status */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', lineHeight: 1.3, minWidth: 0 }}>
@@ -1459,8 +1464,8 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                   <button type="button" className="pg-btn sm" onClick={() => setPeModal(imp)} title={tr('เสนอ/ดูคำขอแก้ PFMEA · Control Plan จากโปรเจคนี้')}>PE</button>
                   {/* 📋 ใบ A3 — พิมพ์ได้ทุก role (อ่านอย่างเดียวก็ต้องเอาใบไปประชุมได้) แก้เนื้อหาเฉพาะคนมีสิทธิ์ */}
                   <button type="button" className="pg-btn sm" onClick={() => openA3(imp)} title={tr('ออกใบ A3 Report (PDCA / DMAIC) จากข้อมูลจริงของโปรเจคนี้')}>A3</button>
-                  {canManage && <button type="button" className="pg-btn sm" onClick={() => openEdit(imp)}>{tr('แก้ไข')}</button>}
-                  {canDel && <DeleteButton onClick={() => handleDelete(imp)} title={tr('ลบ')} />}
+                  {canManage && !byPick && <button type="button" className="pg-btn sm" onClick={() => openEdit(imp)}>{tr('แก้ไข')}</button>}
+                  {canDel && !byPick && <DeleteButton onClick={() => handleDelete(imp)} title={tr('ลบ')} />}
                 </div>
               </div>
             );

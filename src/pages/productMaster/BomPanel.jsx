@@ -1,6 +1,6 @@
 /* 📦 แผง BOM (`BOMPanel` + `OpStepsPanel`) ของหน้า /products (แยกจาก `src/pages/ProductMaster.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · แท็บสินค้า + สลับแท็บอยู่ที่ ProductMaster.jsx */
-import { wrongFileText, ImportButton } from '../../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import { wrongFileText, ImportButton, importTool } from '../../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { rowsFromText, whichImport, importLabel } from '../../utils/importRegistry';
 import { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -24,6 +24,7 @@ import { opInputsOf, isFirstOpInChain, opDriftAgainstSap } from '../../utils/opI
 import { opFamilyKey } from '../../utils/partGroup';
 import { bomKidsOf } from '../../lib/lineDemandSync';
 import SearchInput from '../../components/SearchInput';
+import { usePageTools } from '../../components/Page';
 import Segmented from '../../components/Segmented';
 import { ALL } from '../../utils/filterLabels';
 import { DeleteButton } from '../../components/IconButton';
@@ -1005,6 +1006,8 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
     return out.slice(0, 20);
   }, [search, filtered.length, partsMaster, products, bomIx]);
 
+  const hosted = usePageTools(canCreate ? [{ ...importTool('sap_bom'), onClick: () => sapFileRef.current?.click(), disabled: sapBusy, why: 'กำลังอ่านไฟล์…' }] : null);
+
   return (
     <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(240px, 300px) 1fr', gap: 16, alignItems: 'start' }}>
       {/* left: product list */}
@@ -1020,7 +1023,7 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
         {/* 📥 นำเข้าจาก SAP — **อยู่แผงซ้าย ไม่ใช่ในหัวใบที่เลือก** (user 01/10: "ควรมีตั้งแต่ยังไม่กดที่พาร์ท")
             ใบปลายทางมาจากเลข Material ในไฟล์อยู่แล้ว ⇒ ไม่ต้องเลือกพาร์ทก่อน
             ไฟล์ที่ SAP คายมาเป็น .xls แต่เนื้อเป็น TSV UTF-16LE (รับ .txt/.tsv/.csv ด้วย) */}
-        {canCreate && (
+        {canCreate && !hosted && (
           <ImportButton k="sap_bom" onClick={() => sapFileRef.current?.click()} busy={sapBusy} tone="quiet"
             title={tr('Display Multilevel BOM (CS12 · .xls หรือ .XLSX) หรือ BOM & Routing Report ที่ export จาก SAP — แตกลงใบละชั้นแบบ SAP · ไฟล์ .XLSX ไม่มีเลขหัวใบ ให้เลือกใบจากลิสต์ซ้ายก่อน')}
             style={{ marginTop: 6, width: '100%', justifyContent: 'center', fontSize: 12, padding: '5px 10px' }} />

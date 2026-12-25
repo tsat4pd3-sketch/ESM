@@ -9,6 +9,7 @@ import { btnPrimary, btnSecondary, inputSt } from './shared';
 import BusyButton from '../../components/BusyButton';
 import useRowPick from '../../components/RowPick';
 import { usePageTools } from '../../components/Page';
+import SearchInput from '../../components/SearchInput';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    PANEL: KANBAN STD
@@ -99,12 +100,7 @@ export function KanbanStdPanel({ canEdit, fullName }) {
             UOM {tr("และข้อมูลพาร์ทดึงจาก Material Master โดยตรง (ไม่เก็บซ้ำ) · Qty/Kanban ตั้งต้นจาก Qty/Pkg (1 ใบ")} Kanban = 1 packaging)
           </p>
         </div>
-        <input
-          style={{ ...inputSt, width: 220 }}
-          placeholder={tr('ค้นหา Mat No. / Part Name...')}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+        <SearchInput value={search} onChange={setSearch} fields="Mat No. / Part Name" grow={false} style={{ width: 220 }} />
       </div>
 
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 0, overflow: 'hidden' }}>

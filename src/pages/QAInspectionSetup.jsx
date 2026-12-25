@@ -394,7 +394,6 @@ export default function QAInspectionSetup() {
         <div style={{ ...cardSt, padding: 12, ...(isMobile ? null : { position: 'sticky', top: 70 }) }}>
           <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
             <SearchInput value={search} onChange={setSearch} fields="part" />
-            {canManage && <button style={{ ...btnSt(), padding: '8px 12px' }} data-tip={tr('เพิ่ม Part')} onClick={() => setPartModal({ ...EMPTY_PART })}>＋</button>}
           </div>
           <div style={{ maxHeight: '65vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {shownParts.map(p => (
@@ -413,7 +412,7 @@ export default function QAInspectionSetup() {
                 </div>
               </button>
             ))}
-            {shownParts.length === 0 && <div style={{ color: 'var(--muted)', fontSize: 12, padding: 16, textAlign: 'center' }}>{tr('ยังไม่มี part')}{canManage ? tr(" — กด ＋ เพื่อเพิ่ม") : ''}</div>}
+            {shownParts.length === 0 && <div style={{ color: 'var(--muted)', fontSize: 12, padding: 16, textAlign: 'center' }}>{tr('ยังไม่มี part')}{canManage ? tr(" — กดปุ่มเพิ่มด้านบน") : ''}</div>}
           </div>
         </div>
 
