@@ -21,6 +21,7 @@ import { getWorkDate, localDateStr as todayStr } from '../utils/workDate';
 import SearchSelect from '../components/SearchSelect';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import useRowPick from '../components/RowPick';
 import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
 import { DeleteButton } from '../components/IconButton';
@@ -63,7 +64,7 @@ const TASK_COLS = 'id, plan_id, task_date, team, description, time_from, time_to
 const teamLabelOf = (key) => (pmTeamsSync().find(t => t.key === key) || {}).label || key || '';
 
 export default function PmCoordination() {
-  const { role, lineId, sections: scopeSecs, fullName, scopeIdx } = useContext(UserContext);
+  const { role, lineId, section: homeSection, sections: scopeSecs, allUnits, respCostCenters, fullName, scopeIdx } = useContext(UserContext);
   const canManage = can('pm_coord', 'manage', role);
 
   const [lines, setLines] = useState([]);
@@ -203,6 +204,24 @@ export default function PmCoordination() {
     return out.sort((a, b) => String(a.task_date).localeCompare(String(b.task_date)));
   }, [tasksByPlan, plans, scopeLines]);
 
+  /* ☑️ แถวที่กางอยู่ = แถวที่เลือก ⇒ แก้ไข/ลบ/พิมพ์ ใช้ปุ่มด้านบน (UI §6.75) */
+  const { on: byBar } = useRowPick(shown);
+  const cur = shown.find(x => x.p.id === openId)?.p || null;
+  const noRow = { disabled: !cur, why: 'เลือกแถวในตารางก่อน' };
+  const editPlan = (p) => setEditing({ ...p, tasks: tasksByPlan[p.id] || [] });
+  const delPlan = async (p) => {
+    const w = canWriteLine({ role, section: homeSection, sections: scopeSecs, allUnits, respCostCenters, scopeIdx }, p.line_name, lines);
+    if (!w.ok) { toast.info(writeBlockText(w, { what: tr("แผน PM ของไลน์นี้") })); return; }
+    if (!await askConfirm(tr("ลบแผนนี้?"))) return;
+    // RLS DELETE ปฏิเสธ = 0 แถวไม่มี error ⇒ นับแถวก่อนขึ้น "ลบแล้ว" (กฎเขียน DB ข้อ 2)
+    const res = await supabaseDR.from('pm_coordination_plans').delete().eq('id', p.id).select('id');
+    if (checkWrite(res, tr("ลบแผน"))) {
+      if (res.data?.length) toast.success(tr("ลบแล้ว"));
+      else toast.error(tr("ลบแผนไม่สำเร็จ — ไม่มีสิทธิ์หรือแผนถูกลบไปแล้ว"));
+    }
+    load();
+  };
+
   if (loading) return <Page><div style={{ color: 'var(--muted)', textAlign: 'center', padding: 40 }}>{tr('กำลังโหลด…')}</div></Page>;
 
   const cp = { lines, machines, teams, pmPlans, scopeLines, fullName, role, onClose: () => setEditing(null), onSaved: () => { setEditing(null); load(); } };
@@ -215,6 +234,8 @@ export default function PmCoordination() {
         tools={[
           { key: 'refresh', onClick: load },
           ...(canManage ? [{ key: 'add', label: 'สร้างแผนใหม่', onClick: () => setEditing({ _new: true, title: '', tasks: [] }) }] : []),
+          ...(byBar && canManage ? [{ key: 'edit', ...noRow, onClick: () => cur && editPlan(cur) }, { key: 'delete', ...noRow, onClick: () => cur && delPlan(cur) }] : []),
+          ...(byBar ? [{ key: 'print', label: 'พิมพ์', ...noRow, onClick: () => cur && printPlan(cur, tasksByPlan[cur.id] || []) }] : []),
         ]}
         filters={<>
         <Segmented value={fStatus} onChange={setFStatus} label={tr('สถานะแผน')} options={[
@@ -267,7 +288,7 @@ export default function PmCoordination() {
                 <PlanRow key={p.id} plan={p} sum={sum} tasks={tasksByPlan[p.id] || []} canManage={canManage} teams={teams}
                   open={openId === p.id} onToggle={() => setOpenId(v => (v === p.id ? null : p.id))}
                   pmPlan={p.pm_plan_id ? pmPlanById[p.pm_plan_id] : null}
-                  fullName={fullName} lines={lines} onEdit={() => setEditing({ ...p, tasks: tasksByPlan[p.id] || [] })} onReload={load} />
+                  fullName={fullName} lines={lines} onEdit={() => editPlan(p)} onDelete={() => delPlan(p)} onReload={load} byBar={byBar} />
               ))}
             </tbody>
           </table>
@@ -280,7 +301,7 @@ export default function PmCoordination() {
 }
 
 /* ── แถวแผน (ตาราง) + แถวกาง ─────────────────── */
-function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullName, onEdit, onReload, lines = [] }) {
+function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullName, onEdit, onDelete, onReload, lines = [], byBar = false }) {
   /* 🔐 ชั้นที่ 3 — แผนผูกไลน์ ⇒ เปลี่ยนสถานะ/ลบ/stamp แผน PM ได้เฉพาะไลน์ส่วนงานตัวเอง (audit 15/10)
      แผนที่ไม่ระบุไลน์ = ตัดสินไม่ได้ ⇒ ไม่บล็อก (แผนระดับโรงงานมีจริง) */
   const { role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
@@ -338,17 +359,6 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
     checkWriteRows(await supabaseDR.from('pm_coordination_tasks').update({ done: !t.done }).eq('id', t.id).select('id'), tr("ติ๊กงาน"));
     onReload();
   };
-  const del = async () => {
-    if (!planWrite.ok) { toast.info(writeBlockText(planWrite, { what: tr("แผน PM ของไลน์นี้") })); return; }
-    if (!await askConfirm(tr("ลบแผนนี้?"))) return;
-    // RLS DELETE ปฏิเสธ = 0 แถวไม่มี error ⇒ นับแถวก่อนขึ้น "ลบแล้ว" (กฎเขียน DB ข้อ 2)
-    const res = await supabaseDR.from('pm_coordination_plans').delete().eq('id', p.id).select('id');
-    if (checkWrite(res, tr("ลบแผน"))) {
-      if (res.data?.length) toast.success(tr("ลบแล้ว"));
-      else toast.error(tr("ลบแผนไม่สำเร็จ — ไม่มีสิทธิ์หรือแผนถูกลบไปแล้ว"));
-    }
-    onReload();
-  };
 
   const active = !['done', 'cancelled'].includes(p.status);
   const nx = sum.next;
@@ -359,7 +369,7 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
   return (
     <>
       <tr onClick={onToggle} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') onToggle() }} aria-expanded={open}
-        className={active && sum.overdue > 0 ? 'rec-row-alert' : undefined}>
+        className={[byBar && `row-pick${open ? ' picked' : ''}`, active && sum.overdue > 0 && 'rec-row-alert'].filter(Boolean).join(' ') || undefined}>
         <td style={{ maxWidth: 280 }}>
           <div style={{ fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-tip={p.title}>{p.title}</div>
           {p.pm_plan_id && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--blue)' }}>{tr('ผูกแผน PM')}</span>}
@@ -401,12 +411,13 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
             {p.remark && <div style={{ fontSize: 12, color: 'var(--red)', margin: '4px 0 8px', padding: '5px 8px', borderRadius: 'var(--r-md)', background: 'var(--red-dim)', whiteSpace: 'normal' }}><Icon glyph="📌" size="1em" /> <b>Remark:</b> {p.remark}</div>}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('สร้างโดย')} {p.created_by || '—'}</span>
-              <button onClick={() => printPlan(p, tasks)} style={{ ...btnGhost, padding: '5px 11px', fontSize: 11.5, marginLeft: 'auto' }}>{tr('พิมพ์')}</button>
+              <span style={{ marginLeft: 'auto' }} />
+              {!byBar && <button onClick={() => printPlan(p, tasks)} style={{ ...btnGhost, padding: '5px 11px', fontSize: 11.5 }}>{tr('พิมพ์')}</button>}
               {canManage && <>
                 <button onClick={notify} style={{ ...btnGhost, padding: '5px 11px', fontSize: 11.5 }}>{tr('แจ้ง Production')}</button>
-                <button onClick={onEdit} style={{ ...btnGhost, padding: '5px 11px', fontSize: 11.5 }}>{tr('แก้ไข')}</button>
+                {!byBar && <button onClick={onEdit} style={{ ...btnGhost, padding: '5px 11px', fontSize: 11.5 }}>{tr('แก้ไข')}</button>}
                 {p.status !== 'done' && <button onClick={() => setStatus('done')} style={{ ...btnGhost, padding: '5px 11px', fontSize: 11.5, color: 'var(--green)' }}>{tr('เสร็จ')}</button>}
-                <DeleteButton onClick={del} title={tr('ลบ')} />
+                {!byBar && <DeleteButton onClick={onDelete} title={tr('ลบ')} />}
               </>}
             </div>
            </div>

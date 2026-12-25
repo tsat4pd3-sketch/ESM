@@ -24,6 +24,8 @@ import { getWorkDate } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
 import { card, inp, th, td, num, fmt, muted, mono, Notice as Note } from './suUi';
 import BusyButton from '../../components/BusyButton';
+import useRowPick from '../../components/RowPick';
+import { usePageTools } from '../../components/Page';
 
 export const SU_BUCKET = 'su-public';
 export const suImageUrl = (path) => (path ? supabase.storage.from(SU_BUCKET).getPublicUrl(path).data.publicUrl : null);
@@ -428,6 +430,9 @@ export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
     toast.success(`${tr('เอา')} ${name} ${tr('ออกแล้ว')}`);
     onChanged();
   };
+  /* มุมมอง "ตาม CC" = 1 แถว 1 สิทธิ์ ⇒ เลือกแถวแล้วกดลบด้านบน (UI §6.75) · "ตามคน" 1 แถวมีหลายสิทธิ์ ⇒ ปุ่มอยู่ที่แต่ละสิทธิ์ */
+  const rowPick = useRowPick(view === 'cc' ? shown : []);
+  usePageTools(view === 'cc' && canAddAny ? [rowPick.tool('delete', remove, { label: 'เอาออกจากรายชื่อ', disabled: busy || (!!rowPick.picked && !canSet(rowPick.picked.cost_center, rowPick.picked.role)), why: 'คุณไม่มีสิทธิ์แก้รายชื่อของ CC นี้' })].filter(Boolean) : null);
   const flagBoxes = (r) => {
     if (isCcAdminRow(r)) return <span style={muted}>{rightsText(r)}</span>;
     const ok = canSet(r.cost_center, r.role);
@@ -484,15 +489,15 @@ export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
       {!all.loading && !shown.length ? <div style={muted}>{cc ? tr('CC นี้ยังไม่ตั้งรายชื่อ') : tr('ยังไม่มีรายชื่อเลย')}</div> : view === 'cc' ? (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={th}>Cost Center</th><th style={th}>{tr('บทบาท')}</th><th style={th}>{tr('ชื่อ')}</th><th style={th}>{tr('สิทธิ์')}</th><th style={th}>{tr('ส่วนงาน')}</th><th style={th} /></tr></thead>
+            <thead><tr><th style={th}>Cost Center</th><th style={th}>{tr('บทบาท')}</th><th style={th}>{tr('ชื่อ')}</th><th style={th}>{tr('สิทธิ์')}</th><th style={th}>{tr('ส่วนงาน')}</th>{!rowPick.on && <th style={th} />}</tr></thead>
             <tbody>{shown.map(r => (
-              <tr key={r.id}>
+              <tr key={r.id} {...rowPick.row(r)}>
                 <td style={{ ...td, fontWeight: 600 }}>{r.cost_center}</td>
                 <td style={{ ...td, fontWeight: 700, color: isCcAdminRow(r) ? 'var(--accent)' : 'var(--text)' }}>{tr(ROLE_META[r.role]?.label || r.role)}</td>
                 <td style={td}>{r.profiles?.full_name || <span style={muted}>{tr('ไม่พบชื่อในทะเบียน')}</span>}</td>
                 <td style={td}>{flagBoxes(r)}</td>
                 <td style={td}>{r.profiles?.section || '—'}</td>
-                <td style={{ ...td, textAlign: 'right' }}>{canSet(r.cost_center, r.role) && <BusyButton disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</BusyButton>}</td>
+                {!rowPick.on && <td style={{ ...td, textAlign: 'right' }}>{canSet(r.cost_center, r.role) && <BusyButton disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</BusyButton>}</td>}
               </tr>))}</tbody>
           </table>
         </div>
@@ -536,6 +541,9 @@ export function BudgetSetting({ cc, canBudget, block, tick, onLoaded }) {
     });
     return () => { alive = false; };
   }, [cc, tick, my, onLoaded]);
+  const editRow = (r) => setForm({ month: r.month, amount: String(r.amount ?? '') });
+  const pick = useRowPick(state.cc === cc ? state.rows : [], r => r.month);
+  usePageTools(canBudget ? [pick.tool('edit', editRow)].filter(Boolean) : null);
   if (!cc) return <Note>{tr('เลือก Cost Center ด้านบนก่อน')}</Note>;
   const loading = state.cc !== cc;
   const save = async () => {
@@ -565,11 +573,11 @@ export function BudgetSetting({ cc, canBudget, block, tick, onLoaded }) {
       <div style={muted}>{loading ? tr('กำลังโหลด…') : `${state.rows.length} ${tr('เดือน')}`}</div>
       {!loading && !state.rows.length ? <div style={muted}>{tr('ยังไม่มีงบของ CC นี้')}</div> : (
         <table style={{ width: '100%', maxWidth: 520, borderCollapse: 'collapse' }}>
-          <thead><tr><th style={th}>{tr('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('งบ (บาท)')}</th><th style={th} /></tr></thead>
+          <thead><tr><th style={th}>{tr('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('งบ (บาท)')}</th>{!pick.on && <th style={th} />}</tr></thead>
           <tbody>{(loading ? [] : state.rows).map(r => (
-            <tr key={r.month}>
+            <tr key={r.month} {...pick.row(r, canBudget ? editRow : undefined)}>
               <td style={td}>{r.month}</td><td style={num}>{fmt(r.amount, 0)}</td>
-              <td style={{ ...td, textAlign: 'right' }}>{canBudget && <button className="pg-btn" onClick={() => setForm({ month: r.month, amount: String(r.amount ?? '') })}>{tr('แก้')}</button>}</td>
+              {!pick.on && <td style={{ ...td, textAlign: 'right' }}>{canBudget && <button className="pg-btn" onClick={() => editRow(r)}>{tr('แก้')}</button>}</td>}
             </tr>))}</tbody>
         </table>
       )}

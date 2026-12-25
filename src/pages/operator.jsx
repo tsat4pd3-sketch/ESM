@@ -38,6 +38,7 @@ import RegisterEmployeeForm from './Register';
 import FilterBar from '../components/FilterBar';
 import StdFilterBar from '../components/StdFilterBar';
 import OpenCloseFilter from '../components/OpenCloseFilter';
+import useRowPick from '../components/RowPick';
 import FilterMore from '../components/FilterMore';
 import SearchInput from '../components/SearchInput';
 import { ALL, allOf } from '../utils/filterLabels';
@@ -1029,6 +1030,8 @@ export default function Operator() {
           || [emp.section, emp.department, emp.group_name, emp.team && `Team ${emp.team}`].some(v => normSearch(v).includes(q));
     }),
   [employees, inactiveEmployees, showInactive, review, filterSection, filterDept, filterGroup, filterTeam, filterGrade, filterLabor, filterOffOrg, filterNoPhoto, filterStaffKind, empSearch, offOrgReasons, laborMap]);
+  const pick = useRowPick(tab === 0 || review ? displayed : []);
+  const pickEmp = pick.picked;
 
   // worklist "ยังไม่มีรูป" — นับจากคนที่ยังทำงานอยู่เท่านั้น (คนลาออกไม่ต้องตามถ่าย)
   // ที่มา 2026-09-11: ล้างรูปที่ใหญ่ผิดกติกาออก 18 ไฟล์ (GIF/รูปไม่ได้บีบ) หัวหน้าต้องไล่ถ่ายใหม่
@@ -1091,7 +1094,12 @@ export default function Operator() {
           badge: i === 2 && levelUpRequests.length > 0 ? levelUpRequests.length : undefined,
         }))}
         tab={TAB_KEYS[tab]} onTab={(k) => setTab(TAB_KEYS.indexOf(k))}
-        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => { fetchEmployees(); fetchLevelUpRequests(); } }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => { fetchEmployees(); fetchLevelUpRequests(); } },
+          ...(pick.on && (tab === 0 || review) ? [
+            pick.tool('edit', openEdit, { disabled: !!pickEmp && !(pickEmp.is_active && canEditEmp(pickEmp)), why: !pickEmp?.is_active ? 'พนักงานนี้ปิดใช้งานอยู่' : `แก้ไขได้เฉพาะพนักงานในส่วนงาน ${homeSection || 'ของตัวเอง'}` }),
+            ...(can('employees', 'deactivate', role) ? [pick.tool('toggle', e => (e.is_active ? handleDeactivate(e.id, e.name) : handleReactivate(e.id)), { label: pickEmp && !pickEmp.is_active ? 'เปิดใช้' : 'ปิดใช้', disabled: !!pickEmp && !canEditEmp(pickEmp), why: `แก้ไขได้เฉพาะพนักงานในส่วนงาน ${homeSection || 'ของตัวเอง'}` })] : []),
+            pick.tool('skill', setRadarEmp, { label: 'ดูทักษะ' }),
+          ] : [])]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
         actions={(scopeSecs.length > 0 || (isLeader && myLineName)) ? (<>
         {scopeSecs.length > 0 && (
           <div style={{
@@ -1357,7 +1365,7 @@ export default function Operator() {
                       {(sd.scope_division || sd.scope_section) && <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{skillScopeLabel(sd)}</div>}
                     </th>
                   ))}
-                  <th style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 12, boxShadow: '-2px 0 6px rgba(0,0,0,0.15)' }}>{tr('จัดการ')}</th>
+                  {!pick.on && <th style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 12, boxShadow: '-2px 0 6px rgba(0,0,0,0.15)' }}>{tr('จัดการ')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -1367,8 +1375,8 @@ export default function Operator() {
                   return (
                   // คลิกทั้งแถว = เปิดการ์ดสรุปทักษะ (pattern เดียวกับตาราง Skill Matrix)
                   // — คอลัมน์จัดการ stopPropagation ไว้ ปุ่ม ✏️/🚫 จึงทำงานเหมือนเดิม
-                  <tr key={emp.id} onClick={() => setRadarEmp(emp)}
-                    data-tip={`${tr("ดูสรุปทักษะของ")} ${emp.name}`}
+                  <tr key={emp.id} {...(pick.on ? pick.row(emp, setRadarEmp) : { onClick: () => setRadarEmp(emp) })}
+                    data-tip={pick.on ? undefined : `${tr("ดูสรุปทักษะของ")} ${emp.name}`}
                     style={{ cursor: 'pointer', transition: 'background 0.15s', ...(!emp.is_active ? { opacity: 0.5 } : {}) }}
                     onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
                     onMouseLeave={e => e.currentTarget.style.background = ''}>
@@ -1478,7 +1486,7 @@ export default function Operator() {
                       );
                     })}
                     {/* กันคลิกปุ่มไปเปิดการ์ดสรุปทักษะของแถว (row click ด้านบน) */}
-                    <td onClick={e => e.stopPropagation()} data-tip=""
+                    {!pick.on && <td onClick={e => e.stopPropagation()} data-tip=""
                       style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 1, boxShadow: '-2px 0 8px rgba(0,0,0,0.18)', padding: '0 8px', cursor: 'default' }}>
                       {emp.is_active ? (
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -1524,7 +1532,7 @@ export default function Operator() {
                           ↩
                         </button>
                       ) : null}
-                    </td>
+                    </td>}
                   </tr>
                   );
                 })}

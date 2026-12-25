@@ -17,6 +17,8 @@ import Icon from './Icon';
 import BusyButton from './BusyButton';
 import { useFieldCheck } from './Field';
 import Switch from './Switch';
+import useRowPick from './RowPick';
+import { usePageTools } from './Page';
 
 const TASK_RULES = { title: { required: true } };
 
@@ -81,6 +83,11 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
     onChanged();
   };
 
+  const editTask = (t) => setModal({ ...t, _orig_uid: t.assignee_uid, part_id: t.part_id || '', phase_code: t.phase_code || '', deliverable_id: t.deliverable_id || '', assignee_name: t.assignee_name || '', assignee_uid: t.assignee_uid || '', due_date: t.due_date || '', detail: t.detail || '' });
+  const newTask = () => setModal({ title: '', detail: '', part_id: '', phase_code: '', deliverable_id: '', assignee_name: '', assignee_uid: '', due_date: '', status: 'open' });
+  const pick = useRowPick(rows);
+  usePageTools(canEdit && pick.on ? [{ key: 'add', label: 'เพิ่มงาน', onClick: newTask }, pick.tool('edit', editTask), pick.tool('delete', del)] : null);
+
   const partDelivs = useMemo(() => delivs.filter(d => d.part_id === modal?.part_id), [delivs, modal?.part_id]);
 
   return (
@@ -91,7 +98,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
           <Switch checked={showDone} onChange={setShowDone}>{tr('แสดงที่เสร็จ/ยกเลิก')}</Switch>
           <Switch checked={mine} onChange={setMine}>{tr('เฉพาะของฉัน')}</Switch>
         </div>
-        {canEdit && <button style={btn()} onClick={() => setModal({ title: '', detail: '', part_id: '', phase_code: '', deliverable_id: '', assignee_name: '', assignee_uid: '', due_date: '', status: 'open' })}>{tr('+ งาน')}</button>}
+        {canEdit && !pick.on && <button style={btn()} onClick={newTask}>{tr('+ งาน')}</button>}
       </div>
       {!rows.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tasks.length ? tr('ไม่มีงานตามตัวกรอง') : tr('ยังไม่มีงาน')}</div> : (
         <div style={{ overflowX: 'auto' }}>
@@ -103,7 +110,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
                 const dv = delivs.find(d => d.id === t.deliverable_id);
                 const lt = light(t);
                 return (
-                  <tr key={t.id}>
+                  <tr key={t.id} {...pick.row(t, canEdit ? editTask : undefined)}>
                     <td style={tdSt}><LightDot light={lt} /></td>
                     <td style={{ ...tdSt, minWidth: 220 }}><div style={{ fontWeight: 700, color: 'var(--text)' }}>{t.title}</div>{t.detail && <div style={{ fontSize: 11.5, color: 'var(--muted)', whiteSpace: 'pre-wrap' }}>{t.detail}</div>}{dv && <div style={{ fontSize: 11, color: 'var(--blue)' }}>{tr(dv.label)}</div>}</td>
                     <td style={tdSt}>{p?.part_no || <span style={{ color: 'var(--muted)' }}>{tr('ทั้งโปรเจค')}</span>}{t.phase_code && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tplPhases.find(x => x.code === t.phase_code)?.label || t.phase_code}</div>}</td>
@@ -115,7 +122,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
                         {t.status === 'open' && <button style={{ ...ghost, padding: '2px 8px', fontSize: 11 }} onClick={() => quick(t, 'doing')}>{tr('▶ เริ่ม')}</button>}{' '}
                         <button style={{ ...btn('#22c55e'), padding: '2px 8px', fontSize: 11 }} onClick={() => quick(t, 'done')}>{tr('✓ เสร็จ')}</button>{' '}
                       </>}
-                      {canEdit && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setModal({ ...t, _orig_uid: t.assignee_uid, part_id: t.part_id || '', phase_code: t.phase_code || '', deliverable_id: t.deliverable_id || '', assignee_name: t.assignee_name || '', assignee_uid: t.assignee_uid || '', due_date: t.due_date || '', detail: t.detail || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => del(t)} title={tr('ลบ')} /></>}
+                      {canEdit && !pick.on && <><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => editTask(t)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={() => del(t)} title={tr('ลบ')} /></>}
                     </td>
                   </tr>
                 );

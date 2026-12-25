@@ -31,10 +31,11 @@ export function renderTableIssueBanner({ issueIdx, tableIssue, setTableIssue }) 
         );
       }
 
-export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, review, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf = null, showUpper = false }) {
+export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, review, view, lines, issueIdx, ccOfUnitName, nowMs, openEdit, chainOf = null, showUpper = false, pick = null }) {
   /* 🏭 ชั้นผังแตกคอลัมน์ตามชื่อในระบบ (24/12 · คำสั่ง user) — SPG + บริษัท/โรงงาน (ชั้นเดียวกันตามกฎ 17/12 = คอลัมน์เดียว) เฉพาะตอนเห็นหลายโรงงาน
      (โรงงานเดียว = ค่าซ้ำทั้งคอลัมน์) · แผนกขึ้นเสมอ · ทีม = ทีมกะ A/B/C */
-  const nCols = (review ? 10 : 9) + (showUpper ? 2 : 0);
+  const byBar = !!pick?.on;   // จอคอม = เลือกแถวแล้วกดแก้ไขด้านบน (UI §6.75) · มือถือ = ปุ่มท้ายแถวเดิม
+  const nCols = (review ? 10 : 9) + (showUpper ? 2 : 0) - (byBar ? 1 : 0);
   return (
     <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16, maxHeight: '65vh' }}>
         <table className="tbl-line" style={{ minWidth: 1080 }}>
@@ -51,7 +52,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, revie
               <Th label={tr('ทีม')} sortKey="team" style={{ textAlign: 'center', minWidth: 70 }} />
               <Th label={tr('สร้างเมื่อ')} sortKey="created_at" style={{ textAlign: 'center', minWidth: 96 }} />
               {review && <Th label={tr('เข้าใช้ล่าสุด')} sortKey="last_login" style={{ textAlign: 'center', minWidth: 104 }} />}
-              <th style={{ textAlign: 'center', minWidth: 80 }}>{tr('แก้ไข')}</th>
+              {!byBar && <th style={{ textAlign: 'center', minWidth: 80 }}>{tr('แก้ไข')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -68,7 +69,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, revie
               const ch = chainOf ? chainOf(u) : { spg: null, company: null, plant: null, department: null };
               const cell = (v) => <span style={{ color: v ? 'var(--text)' : 'var(--muted)' }}>{v || '—'}</span>;
               return (
-                <tr key={u.id}>
+                <tr key={u.id} {...(pick ? pick.row(u, openEdit) : {})}>
                   <td className="tbl-grow">
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{u.full_name || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{tr('ไม่ระบุชื่อ')}</span>}</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>{u.email}</div>
@@ -168,14 +169,14 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, revie
                       </td>
                     );
                   })()}
-                  <td style={{ textAlign: 'center' }}>
+                  {!byBar && <td style={{ textAlign: 'center' }}>
                     <button
                       onClick={() => openEdit(u)}
                       style={{ padding: '5px 12px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 600, border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}
                     >
                       {tr('แก้ไข')}
                     </button>
-                  </td>
+                  </td>}
                 </tr>
               );
             })}

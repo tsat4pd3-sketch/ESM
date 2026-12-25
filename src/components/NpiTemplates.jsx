@@ -14,6 +14,8 @@ import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 import { useFieldCheck } from './Field';
+import useRowPick from './RowPick';
+import { usePageTools } from './Page';
 
 const LABEL_RULES = { label: { required: true } };
 const DV_RULES = { label: { required: true }, phase_code: { required: true } };
@@ -72,6 +74,12 @@ export default function NpiTemplates({ templates, onChanged }) {
   };
   const delDeliv = async (d) => { if (await askConfirm(`${tr("ลบรายการ")} "${d.label}" ${tr("ออกจากแม่แบบ? (พาร์ทที่สร้างไปแล้วไม่ถูกแตะ")})`)) run('ลบรายการ', () => supabase.from('npi_template_deliverables').delete().eq('id', d.id)); };
 
+  const editPhase = (p) => setPhModal({ ...p, color: p.color || '', description: p.description || '' });
+  const editDeliv = (d) => setDvModal({ ...d, owner_role: d.owner_role || '' });
+  /* 2 ตาราง (เฟส · รายการเอกสาร) = เลือกได้ทีละแถว ปุ่มแก้ไข/ลบด้านบนทำกับแถวที่เลือก (UI §6.75) */
+  const pick = useRowPick([...phases, ...delivs], r => `${phases.includes(r) ? 'p' : 'd'}${r.id}`);
+  usePageTools([pick.tool('edit', r => (phases.includes(r) ? editPhase(r) : editDeliv(r))), pick.tool('delete', r => (phases.includes(r) ? delPhase(r) : delDeliv(r)))].filter(Boolean));
+
   return (
     <div style={card}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
@@ -94,13 +102,13 @@ export default function NpiTemplates({ templates, onChanged }) {
               <button style={{ ...ghost, padding: '3px 9px' }} onClick={() => setPhModal({ code: '', label: '', seq: (phases[phases.length - 1]?.seq || 0) + 1, color: '', description: '' })}>{tr('+ เฟส')}</button>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr><th style={thSt}>#</th><th style={thSt}>{tr('เฟส')}</th><th style={thSt}>code</th><th style={thSt}></th></tr></thead>
+              <thead><tr><th style={thSt}>#</th><th style={thSt}>{tr('เฟส')}</th><th style={thSt}>code</th>{!pick.on && <th style={thSt}></th>}</tr></thead>
               <tbody>{phases.map(p => (
-                <tr key={p.id}>
+                <tr key={p.id} {...pick.row(p, editPhase)}>
                   <td style={tdSt}>{p.seq}</td>
                   <td style={tdSt}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 'var(--r-xs)', background: p.color || 'var(--border)', marginRight: 6 }} /><b>{tr(p.label)}</b>{p.description && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{p.description}</div>}</td>
                   <td style={{ ...tdSt, fontFamily: 'monospace', fontSize: 11 }}>{p.code}</td>
-                  <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setPhModal({ ...p, color: p.color || '', description: p.description || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delPhase(p)} title={tr('ลบ')} /></td>
+                  {!pick.on && <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => editPhase(p)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delPhase(p)} title={tr('ลบ')} /></td>}
                 </tr>
               ))}</tbody>
             </table>
@@ -113,9 +121,9 @@ export default function NpiTemplates({ templates, onChanged }) {
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr><th style={thSt}>{tr('เฟส')}</th><th style={thSt}>#</th><th style={thSt}>{tr('รายการ')}</th><th style={thSt}>{tr('ชนิด')}</th><th style={thSt}>{tr('เจ้าของ')}</th><th style={thSt}>{tr('บังคับ')}</th><th style={thSt}>PPAP</th><th style={thSt}></th></tr></thead>
+                <thead><tr><th style={thSt}>{tr('เฟส')}</th><th style={thSt}>#</th><th style={thSt}>{tr('รายการ')}</th><th style={thSt}>{tr('ชนิด')}</th><th style={thSt}>{tr('เจ้าของ')}</th><th style={thSt}>{tr('บังคับ')}</th><th style={thSt}>PPAP</th>{!pick.on && <th style={thSt}></th>}</tr></thead>
                 <tbody>{delivs.map(d => (
-                  <tr key={d.id} style={{ opacity: d.is_active === false ? 0.5 : 1 }}>
+                  <tr key={d.id} {...pick.row(d, editDeliv)} style={{ opacity: d.is_active === false ? 0.5 : 1 }}>
                     <td style={tdSt}>{phases.find(p => p.code === d.phase_code)?.label || <span style={{ color: 'var(--amber)' }}>{d.phase_code} {tr('(ไม่มีเฟส)')}</span>}</td>
                     <td style={tdSt}>{d.seq}</td>
                     <td style={tdSt}><b style={{ color: 'var(--text)' }}>{tr(d.label)}</b><div style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--muted)' }}>{d.code}</div></td>
@@ -123,7 +131,7 @@ export default function NpiTemplates({ templates, onChanged }) {
                     <td style={tdSt}>{OWNER_ROLE[d.owner_role] || d.owner_role || '—'}</td>
                     <td style={tdSt}>{d.required ? '✓' : '—'}</td>
                     <td style={tdSt}>{d.ppap_element && <Pill label="PPAP" color="#a855f7" small />}</td>
-                    <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => setDvModal({ ...d, owner_role: d.owner_role || '' })}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delDeliv(d)} title={tr('ลบ')} /></td>
+                    {!pick.on && <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => editDeliv(d)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delDeliv(d)} title={tr('ลบ')} /></td>}
                   </tr>
                 ))}</tbody>
               </table>
