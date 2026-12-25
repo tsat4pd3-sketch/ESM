@@ -53,6 +53,7 @@ NAMES.push(...Object.keys(VARIANTS))
    🔴 เพิ่มมุมมอง/แท็บใหม่ที่มีโค้ดเป็นของตัวเอง = เติมที่นี่ในคอมมิทเดียวกัน */
 NAMES.push(
   'ProductionPlan&tab=lots',              // 🧲 แผนสั่งงานล็อต + ไทม์ไลน์ราง (PlanTimeline)
+  ...['shop&cc=214101&month=2027-02', 'shop&cc=214102&mode=urgent', 'mine', 'combine&month=2027-01', 'receive', 'issue', 'setting&sec=keepers'].map(x => `StoreUsage&fx=su&tab=${x}`),   // 🛒 Store Usage แบบตะกร้า (mockSu.js)
 )
 
 class EB extends React.Component {

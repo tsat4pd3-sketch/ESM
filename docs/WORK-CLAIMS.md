@@ -26,6 +26,7 @@ ESM มีคนทำงาน 2 loop พร้อมกัน → **ต้อ�
 
 
 - หลัก · เริ่ม 2026-12-11 · 🏭 **ธง "ประเภทนี้เป็นเครื่องจักรจริงไหม" ที่ทะเบียนประเภท** (คำสั่ง user) — วันนี้แยกได้แค่รายเครื่อง (`machines.equipment_kind`) ⇒ ตั้งผิดทีเดียวหลุดเข้าสูตร MTTR/MTBF/MTTA/TPM ทันที · เพิ่ม `machine_types.counts_as_machine` (DR · default true = พฤติกรรมเดิมเป๊ะ) + ด่านตอนตั้งชนิดเป็น `machine` + จอเขียนว่าตัดออกกี่ตัว · แตะ: `supabase/migrations/20261211_*` `src/utils/machineAssets.js` `src/utils/useMachines.js` `src/pages/MachineDatabase.jsx` (เฉพาะ `MachineTypeManager` + `handleSave` — **ไม่แตะ markup ของ `<Modal>`**) · ⚠️ ทักไว้ใน §ต้องคุยกัน ถึง loop ที่จอง `<Modal>` กลาง
+- หลัก (Store Usage ตะกร้า) · เริ่ม 2026-12-25 21:40 · 🛒 จอง/เบิก Store Usage แบบตะกร้า + ลำดับขั้น · แตะ: `/store-usage` · `pages/StoreUsage.jsx` · `pages/storeUsage/*` · `utils/suFlow.js` · ตาราง `su_*` (branch `claude/store-usage-cart`)
 
 <!-- - <loop> · เริ่ม YYYY-MM-DD HH:MM · <งาน> · แตะ: <ไฟล์ / หน้า / ตาราง> -->
 - หลัก (claude/lpa-ui-standard) · เริ่ม 2026-12-24 17:01 · 🎨 **หน้า LPA ตามมาตรฐาน UI 6 ข้อ** (user อนุมัติ · `<Modal>` · `<EmptyState>` · `<NoticeBar>` · `<IconButton>` · ป้ายเดือนไทย · `<ReadOnlyNote>`) · ส่งเป็น PR รอ user merge · แตะ: `src/pages/LayerProcessAudit.jsx`

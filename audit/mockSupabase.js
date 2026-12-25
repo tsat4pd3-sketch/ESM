@@ -1,3 +1,4 @@
+import { SU_FX, suQuery, suRpc, suTable } from './mockSu.js'   // 🛒 ฉาก Store Usage (?fx=su · 25/12)
 /* mock client สำหรับ audit layout เท่านั้น — คืนข้อมูลว่าง ให้หน้า render โครงออกมาได้ */
 import LEAN_FX from '../src/lib/__tests__/fixtures/leanToolsSample.json'   // 🎯 Lean Tools (10/12)
 
@@ -1768,6 +1769,7 @@ const q = (table) => {
     const empty = (() => { try { return (new URLSearchParams(window.location.search).get('mockempty') || '').split(',').filter(Boolean); } catch { return []; } })();
     if (empty.includes(table)) return thenable([]);
   }
+  if (suTable(table)) return suQuery(table);
   return thenable(rowsFor(typeof table === 'string' ? table : undefined));
 };
 
@@ -1967,7 +1969,7 @@ const RPC_RESULT = {
     }
   },
 }
-const rpc = (name, args) => (RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
+const rpc = (name, args) => (SU_FX && String(name).startsWith('su_') ? suRpc(name, args) : RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
 
 const chan = () => { const c = { on: () => c, subscribe: () => c, unsubscribe: () => c, send: () => c }; return c }
 export const supabase = {

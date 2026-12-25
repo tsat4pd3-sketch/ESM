@@ -115,7 +115,7 @@ export const IMPORTS = {
   store_usage: {
     name: 'Stock Usage', file: "Stock Usage <เดือน>'<ปี>.xlsx หรือไฟล์ทะเบียน Store_usage (ชีต ms_usage)", from: 'สโตร์ (ไฟล์คุม Usage & Stationery)',
     cols: 'Department · Material · BUN · Val. Price · MAX · MIN · รอบ "จองผ่านระบบ 01 - 07" (Cost Center · สั่งซื้อ · ยอดเบิก · คงเหลือ) · หรือ ms_usage: section · costcenter · material · min · max (+ ms_ordermin)',
-    where: 'Store Usage › Receiving', to: '/store-usage?tab=in',
+    where: 'Store Usage › ตั้งค่า › นำเข้าจาก SAP', to: '/store-usage?tab=setting&sec=sap',
   },
   /* ⚡ 05/12 — บิลค่าไฟรายเดือน CFO Scope 2 · ตัวแกะ parseImport (src/pages/activityCfo/elecBill.js) · คอลัมน์เดียวกับไฟล์ Export ของหน้านั้น */
   cfo_elec_bill: {

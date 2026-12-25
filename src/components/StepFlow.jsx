@@ -38,7 +38,7 @@ export default function StepFlow({ steps = [], waiting = null, unknown = false, 
                 <div style={{ position: 'absolute', top: DOT / 2 - 1, left: '-50%', width: '100%', height: compact ? 2 : 3,
                   background: i <= lastDone ? statusColor('good') : 'var(--border)' }} />
               )}
-              <div title={titleOf(s)} style={{ position: 'relative', width: DOT, height: DOT, borderRadius: '50%', margin: '0 auto',
+              <div title={titleOf(s)} style={{ position: 'relative', zIndex: 1 /* เส้นของขั้นถัดไปวาดทีหลัง — ไม่ยกขึ้น = เส้นทับเลข */, width: DOT, height: DOT, borderRadius: '50%', margin: '0 auto',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: compact ? 11 : 12, fontWeight: 800, boxSizing: 'border-box', ...dotStyle(s) }}>
                 {MARK[s.state] || s.n}
               </div>

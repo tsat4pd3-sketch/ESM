@@ -1,11 +1,7 @@
 /* ══ 📦 Store Usage — วัสดุสิ้นเปลือง + PPE ราย Cost Center (`/store-usage` · เฟส ① · 2026-12-04 คำสั่ง user) ══
    แผนกถือของเองตาม MAX/MIN · ยอดคงเหลือ = ระบบคิด (รับจากสโตร์ − บันทึกใช้ ± ตรวจนับ) · ตัดค่าใช้จ่ายตาม CC
-   ส่วน Edit Data (?tab=edit&sec=) — โครงแบบหน้ากิจกรรม Dashboard · Edit Data · History · Setting (06/12 · ดูหัวคอมเมนต์ของ StoreUsage())
-     stock    เบิกสินค้า 🛒 (07/12) — ตารางสินค้าของ CC แบบชีต ms_usage → หยิบใส่ตะกร้า → ยืนยัน = ใบขอเบิก (`storeUsage/shop.jsx`)
-              · กดชื่อรายการ = บันทึกใช้ · ตรวจนับ (ของเดิม) · ไม่มีการ์ดตัวเลข (user: หน้าเบิกจ่าย ไม่ใช่ Dashboard)
-     booking  ใบจอง Asset Usage รายเดือน (จอง 1–7 ของเดือน → ของเข้าเดือนหน้า) → เซ็น 3 ขั้นผ่าน e-Workflow `su_booking`
-     request  ใบขอเบิกรายครั้ง (นอกใบจอง) → หัวหน้าอนุมัติ (`su_request`) → สโตร์จ่าย
-     store    ฝั่งสโตร์ — 📥 นำเข้าไฟล์ "Stock Usage" · 📤 ส่งออก · เลข SAP Reserv. · จ่ายของตามใบ · รวมยอดจองทั้งเดือน
+   ลำดับงาน (25/12): เลือกของใส่ตะกร้า → หัวหน้าอนุมัติ (e-Workflow `su_booking` / `su_request`) → ผู้ดูแลตรวจ MAX → รวมยอดสั่งซื้อ → รับเข้า → จ่ายของ → หน่วยงานยืนยันรับ
+     ขั้น/กฎ = src/utils/suFlow.js · หน้าย่อย = pages/storeUsage/{shop,mine,combine,receive,issue,keepers,setting,dashboard}.jsx
    🔒 ด่านจริงอยู่ฝั่ง DB (RLS `su_can_write_cc` + RPC `su_move`/`su_submit_*`/`su_issue_*`/`su_import`) — จอแค่ซ่อนปุ่ม + บอกเหตุผล
    สูตร: src/utils/storeUsage.js · ตัวแกะไฟล์: src/utils/storeUsageImport.js · 📄 docs/modules/store-usage.md
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -16,7 +12,6 @@ import { UserContext } from '../App';
 import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 usePageTools = ปุ่มนำเข้า/ส่งออก → Tool Bar ขวาบน
 import PageHeader from '../components/PageHeader';
 import CostCenterSelect from '../components/CostCenterSelect';
-import KpiTile from '../components/KpiTile';
 import { toast } from '../components/Toast';
 import useTabParam from '../utils/useTabParam';
 import { can } from '../utils/permissions';
@@ -31,7 +26,7 @@ import { xlsxDocName } from '../utils/csvDoc';
 import { getWorkDate } from '../utils/workDate';
 import { tr } from '../utils/i18n';
 import {
-  DOC_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus, parseUsagePaste,
+  STOCK_STATUS_META, bookingWindow, isLateBooking, addMonthsKey, topUpQty, usageLineState, budgetState, lineValue, stockStatus, parseUsagePaste,
 } from '../utils/storeUsage';
 import { buildStoreUsageImport, chunkRows, stockUsageAoa } from '../utils/storeUsageImport';
 import { ImportButton, ImportInfo, WrongFileNote, importTool } from '../components/ImportKit';
@@ -42,7 +37,14 @@ import useSuMembers, { memberRights, useAllSuMembers, useMyUid } from './storeUs
 import { BudgetSetting, ItemsSetting, MembersSetting, MinMaxSetting } from './storeUsage/setting';
 import StoreDashboard from './storeUsage/dashboard';
 import ShopTab, { ShopCcPicker } from './storeUsage/shop';
-import ConfirmTab from './storeUsage/confirm';
+import MineTab from './storeUsage/mine';
+import CombineTab from './storeUsage/combine';
+import ReceiveTab from './storeUsage/receive';
+import IssueTab from './storeUsage/issue';
+import KeepersSetting from './storeUsage/keepers';
+import { useSuKeepers } from './storeUsage/suData';
+import { isKeeper } from '../utils/suFlow';
+import Segmented from '../components/Segmented';
 import { card, inp, th, td as suTd, fmt, fmtTs, linkStyle, Chip, DocChip, Notice, ItemLabel } from './storeUsage/suUi';
 import FilterBar from '../components/FilterBar';
 import BusyButton from '../components/BusyButton';
@@ -55,7 +57,6 @@ const AVG_MONTHS = 6;
 /* ชิป/ป้ายสถานะ/สไตล์ตาราง/ตัวจัดรูป = ของร่วมของโมดูล `./storeUsage/suUi.jsx` (08/12 · ห้ามประกาศซ้ำในหน้า) · ตารางในหน้านี้จัดชิดบน */
 const td = { ...suTd, verticalAlign: 'top' };
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
-const KpiRow = ({ children }) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 152px), 1fr))', gap: 10 }}>{children}</div>;
 const byName = (a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), 'th');
 
 /** ส่งแจ้งเตือนตามที่ RPC คืน (ผู้รับแคบ = คนที่ต้องเซ็นขั้นนั้น) */
@@ -67,18 +68,18 @@ function fireNotify(data) {
 }
 
 /* ═════════════ หน้า ═════════════
-   06/12 (คำสั่ง user "มันจะต้องคล้ายกิจกรรม"): ส่วน Dashboard · Edit Data · History · Setting สลับที่ Sub Bar (`?tab=` · ทะเบียน
-   `STORE_USAGE_TABS` ใน utils/navSubTabs.js) · Detail Bar = ส่วนย่อย (`?sec=`) · Tool Bar = รีเฟรช · ค้นหา (🔍 พิมพ์ลงช่องซ่อน data-tool-search)
-   · ลิงก์เดิม `?tab=stock|booking|request|store` = เด้งเข้า Edit Data ส่วนนั้น (replace) */
-const SECTIONS = {
-  dashboard: [],   // 07/12 หน้าเดียว (storeUsage/dashboard.jsx) — รวม History เดิมเข้ามาแล้ว
-  in: [{ key: 'booking', label: 'ใบจอง' }, { key: 'confirm', label: 'ยืนยันยอด · รวมสั่งซื้อ', store: true }, { key: 'sap', label: 'นำเข้าจาก SAP', store: true }],   // 09/12 ค่ำ (user: Receiving = หน่วยงานจองตาม CC → สโตร์ยืนยันจำนวน → รวมยอดสั่งซื้อ) · ใบจองย้ายมาจาก Issuing
-  edit: [{ key: 'stock', label: 'เบิกสินค้า' }, { key: 'request', label: 'ใบขอเบิก' }, { key: 'store', label: 'สโตร์', store: true }],
-  inv: [],         // 09/12 เย็น (user: "หน้านี้ต้องอยู่ใน Setting เพื่อเพิ่ม แก้ไข ลบ เพิ่มรูป") — Inventory = รายการวัสดุ + คงเหลือ **ดูอย่างเดียว** · งานแก้ทั้งหมดอยู่แท็บตั้งค่า
-  setting: [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'สมาชิก' }, { key: 'budget', label: 'งบ CC' }],
+   25/12 (คำสั่ง user "มีลำดับขั้น UI หลักการ MO แต่เหมือนซื้อของออนไลน์"): แท็บเรียงตามขั้นงาน (`STORE_USAGE_TABS` ใน utils/navSubTabs.js)
+     shop เลือกของ (จองรอบเดือน / เบิกด่วน) · mine ใบของฉัน · combine รวมยอดจอง · receive รับเข้า · issue จ่ายของ (3 แท็บหลัง = สโตร์) · setting
+   · Tool Bar = รีเฟรช · ค้นหา (🔍 พิมพ์ลงช่องซ่อน data-tool-search) · ลิงก์เดิมทุกแบบเด้งเข้าแท็บใหม่ (`OLD_LINK`) */
+const SETTING_SECS = [{ key: 'items', label: 'วัสดุ + รูป' }, { key: 'minmax', label: 'MAX/MIN' }, { key: 'members', label: 'ผู้จอง-ผู้เบิก' }, { key: 'keepers', label: 'ผู้ดูแล' }, { key: 'budget', label: 'งบ CC' }, { key: 'sap', label: 'นำเข้าจาก SAP', store: true }];
+/* ลิงก์เดิม `tab` หรือ `tab/sec` → แท็บใหม่ [tab, sec] (แจ้งเตือน/บุ๊กมาร์กเก่ายังใช้ได้) */
+const OLD_LINK = {
+  history: ['dashboard'], inv: ['setting', 'items'], 'inv/minmax': ['setting', 'minmax'],
+  in: ['shop'], 'in/booking': ['shop'], 'in/confirm': ['combine'], 'in/sap': ['setting', 'sap'],
+  edit: ['shop'], 'edit/stock': ['shop'], 'edit/booking': ['shop'], 'edit/request': ['mine'], 'edit/store': ['issue'],
+  stock: ['shop'], booking: ['mine'], request: ['mine'], store: ['issue'],
 };
-const INV_SECS = ['items', 'minmax'];   // ลิงก์ช่วงเช้า 09/12 ?tab=inv&sec=items|minmax → ตั้งค่า (ย้ายกลับ 09/12 เย็น)
-const OLD_TABS = ['stock', 'booking', 'request', 'store'];
+const STORE_TABS = ['combine', 'receive', 'issue'];
 const pageCard = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
 
 export default function StoreUsage() {
@@ -87,38 +88,29 @@ export default function StoreUsage() {
   const { role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx, writeUnits, fullName } = useContext(UserContext);
   const ctx = useMemo(() => ({ role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx, writeUnits }),
     [role, homeSection, mySections, allUnits, respCostCenters, scopeIdx, writeUnits]);
-  const [tab, setTab] = useTabParam(STORE_USAGE_TABS.map(t => t.key), STORE_USAGE_TABS[0].key);
   const isStore = can('su', 'store', role);
+  const tabs = useMemo(() => STORE_USAGE_TABS.filter(t => !t.perm || isStore), [isStore]);
+  const [tab, setTab] = useTabParam(STORE_USAGE_TABS.map(t => t.key), STORE_USAGE_TABS[0].key);
   const canBook = can('su', 'book', role);
   const canBudget = can('su', 'budget', role);
   const canSetting = can('su', 'setting', role);
   const respKey = (respCostCenters || []).join(',');
   const [cc, setCc] = useState(() => sp.get('cc') || (respCostCenters || [])[0] || '');   // ?cc= = ลิงก์ตรงไป CC (07/12)
 
-  /* ลิงก์เดิม (?tab=stock …) → Edit Data ส่วนเดิม */
+  /* ลิงก์เดิม → แท็บใหม่ */
   const rawTab = sp.get('tab');
   useEffect(() => {
-    const rawSec = sp.get('sec');
-    const oldInv = rawTab === 'inv' && INV_SECS.includes(rawSec);
-    const oldBook = rawTab === 'edit' && rawSec === 'booking';   // ใบจองย้ายไป Receiving (09/12 ค่ำ)
-    if (!OLD_TABS.includes(rawTab) && rawTab !== 'history' && !oldInv && !oldBook) return;
+    const to = OLD_LINK[`${rawTab}/${sp.get('sec')}`] || OLD_LINK[rawTab];
+    if (!to) return;
     const next = new URLSearchParams(sp);
-    if (oldInv) next.set('tab', 'setting');
-    else if (oldBook || rawTab === 'booking') { next.set('tab', 'in'); next.set('sec', 'booking'); }
-    else if (rawTab === 'history') { next.set('tab', 'dashboard'); next.delete('sec'); }   // แท็บ History ยุบเข้า Dashboard (07/12)
-    else { next.set('tab', 'edit'); next.set('sec', rawTab); }
+    next.set('tab', to[0]);
+    if (to[1]) next.set('sec', to[1]); else next.delete('sec');
     setSp(next, { replace: true });
   }, [rawTab, sp, setSp]);
 
-  const sections = useMemo(() => (SECTIONS[tab] || []).filter(s => !s.store || isStore).map(s => ({ key: s.key, label: tr(s.label) })), [tab, isStore]);
+  const sections = useMemo(() => (tab === 'setting' ? SETTING_SECS : []).filter(s => !s.store || isStore).map(s => ({ key: s.key, label: tr(s.label) })), [tab, isStore]);
   useNavSubItems(pathname, tab, 'sec', sections, { all: false });
   const sec = sections.find(s => s.key === sp.get('sec'))?.key || sections[0]?.key || null;
-  const goSec = (t, s, nextCc) => {
-    const next = new URLSearchParams(sp);
-    next.set('tab', t); next.set('sec', s);
-    setSp(next);
-    if (nextCc !== undefined) setCc(nextCc);
-  };
 
   /* ตั้ง CC เริ่มต้นเมื่อรายการ CC ที่ดูแลโหลดเสร็จ — ไม่ผูก cc ใน deps (ผูกแล้วกด "ดูทุก CC" จะเด้งกลับเอง) */
   useEffect(() => { if (respKey) setCc(c => c || respKey.split(',')[0]); }, [respKey]);
@@ -166,7 +158,7 @@ export default function StoreUsage() {
     askedRefresh.current = false;
     if (err) toast.error(`${tr('รีเฟรชไม่สำเร็จ')}: ${err}`); else toast.success(tr('รีเฟรชข้อมูลแล้ว'));
   }, []);
-  const reports = tab === 'inv' || (tab === 'setting' && sec !== 'members');
+  const reports = tab === 'setting' && !['members', 'keepers', 'sap'].includes(sec);
   const refresh = () => {
     askedRefresh.current = reports;
     setTick(t => t + 1);
@@ -178,60 +170,89 @@ export default function StoreUsage() {
   /* ?month=YYYY-MM = ลิงก์จากแจ้งเตือน (สโตร์ยืนยันใบจอง · 10/12) · รูปแบบผิด = ค่าเดิม */
   const [month, setMonth] = useState(() => (/^\d{4}-\d{2}$/.test(sp.get('month') || '') ? sp.get('month') : null) || bookingWindow(getWorkDate())?.month || getWorkDate().slice(0, 7));
 
-  /* 08/12 user: Dashboard ไม่มีแถบเลือก CC แล้ว (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วยจากตาราง CC ในหน้า Dashboard เอง */
-  const needCc = tab === 'edit' ? (sec !== 'store' && sec !== 'stock') :   // เบิกสินค้า (09/12) = เลือก CC ในร้านเอง (การ์ด CC ก่อนเข้าร้าน)
-    tab === 'in' ? sec === 'booking' : (tab === 'setting' && sec !== 'items');
-  const ccRequired = tab === 'setting' && sec === 'budget';
-  const showMonth = (tab === 'edit' && sec === 'store') || (tab === 'in' && (sec === 'booking' || sec === 'confirm'));
-  const controls = (needCc || showMonth) && (
-    <FilterBar style={{ marginBottom: 0 }} clearKeep={['sec', 'cc']}>
+  /* 🧑‍🔧 ผู้ดูแล (ตัดสิน MAX · สั่งซื้อ · รับเข้า · จ่าย) — อ่านรายชื่อไม่ได้ = ให้ DB ตัดสิน (จอแจ้งเตือนไว้) */
+  const [keepTick, setKeepTick] = useState(0);
+  const keepers = useSuKeepers(`${tick}|${keepTick}`, STORE_TABS.includes(tab) || (tab === 'setting' && sec === 'keepers'));
+  const keeper = isKeeper({ isStore, keepers: keepers.rows, uid });
+
+  /* 🛒 เลือกของ: จองรอบเดือน (ค่าเริ่ม) / เบิกด่วน (`?mode=urgent`) · `?req=` = แก้ใบเบิกด่วนที่ร่าง/ตีกลับ · `?view=table` + จอง = ใบจองแบบตารางเดิม */
+  const urgent = sp.get('mode') === 'urgent';
+  const reqId = urgent ? sp.get('req') || '' : '';
+  const tableView = sp.get('view') === 'table';
+  const patchSp = (o) => { const n = new URLSearchParams(sp); Object.entries(o).forEach(([k, v]) => { if (v) n.set(k, v); else n.delete(k); }); setSp(n, { replace: true }); };
+  const [stF, setStF] = useState('');
+  const [mineMonth, setMineMonth] = useState('');          // ใบของฉัน: ว่าง = ทุกรอบ
+  const pickCc = (c) => { setCc(c); if (reqId) patchSp({ req: '' }); };
+  const openDoc = (d) => {
+    setCc(d.cost_center);
+    const n = new URLSearchParams(sp);
+    n.set('tab', 'shop'); n.delete('req'); n.delete('view');
+    if (d.kind === 'booking') { setMonth(d.month); n.delete('mode'); } else { n.set('mode', 'urgent'); n.set('req', d.id); }
+    setSp(n);
+  };
+  /* แก้ใบได้ไหม (หน้าใบของฉัน) — เลือก CC อยู่ = ตัดสินตามขอบเขตของ CC นั้น · ดูทุก CC = มีสิทธิ์จองแล้วให้ DB ตัดสินราย CC */
+  const canDoc = useCallback((d) => canBook && (role === 'admin' || allUnits === true
+    || (!!scopeIdx && !scopeIdx.failed && !!canWriteScope(scopeIdx, ctx, { kind: 'cost_center', value: d.cost_center }).ok)), [canBook, role, allUnits, scopeIdx, ctx]);
+
+  const needCc = (tab === 'shop' && !!cc) || tab === 'mine' || (tab === 'setting' && ['minmax', 'members', 'budget'].includes(sec));
+  const ccRequired = tab === 'shop' || (tab === 'setting' && sec === 'budget');
+  const monthOf = tab === 'combine' || (tab === 'shop' && !!cc && !urgent) ? [month, setMonth] : tab === 'mine' ? [mineMonth, setMineMonth] : null;
+  const controls = (needCc || monthOf) && (
+    <FilterBar style={{ marginBottom: 0 }} clearKeep={['sec', 'cc', 'mode', 'req', 'view']}>
       {needCc && (
         <>
-          <span className="filter-label">{tr('Cost Center')}</span>
-          <div style={{ minWidth: 280 }}><CostCenterSelect value={cc} onChange={({ code }) => setCc(code || '')} placeholder={ccRequired ? tr('เลือก Cost Center') : tr('ทุก Cost Center — พิมพ์รหัส/ชื่อเพื่อเลือก')} /></div>
-          {cc && !ccRequired && <button type="button" className="pg-btn" onClick={() => setCc('')}>{tr('ดูทุก Cost Center')}</button>}
+          <span className="filter-label">{tr('หน่วยงาน')}</span>
+          <div style={{ minWidth: 240 }}><CostCenterSelect value={cc} onChange={({ code }) => pickCc(code || '')} placeholder={ccRequired ? tr('เลือก Cost Center') : tr('ทุก Cost Center')} /></div>
+          {cc && (tab === 'shop' || !ccRequired) && <button type="button" className="pg-btn" onClick={() => pickCc('')}>{tab === 'shop' ? tr('เลือกใหม่') : tr('ทุกหน่วยงาน')}</button>}
         </>
       )}
-      {showMonth && (
+      {tab === 'shop' && !!cc && <Segmented label={tr('แบบ')} value={urgent ? 'urgent' : ''} onChange={v => patchSp({ mode: v, req: '' })} options={[{ value: '', label: 'จองรอบเดือน' }, { value: 'urgent', label: 'เบิกด่วน' }]} />}
+      {monthOf && (
         <>
-          <span className="filter-label">{sec === 'booking' ? tr('จองของเดือน') : tr('ใบจองของเดือน')}</span>
-          <input type="month" value={month} onChange={e => setMonth(e.target.value)} aria-label={tr('เดือน')} />
+          <span className="filter-label">{tr('รอบ')}</span>
+          <input type="month" value={monthOf[0]} onChange={e => monthOf[1](e.target.value || (tab === 'mine' ? '' : month))} aria-label={tr('รอบเดือน')} />
+        </>
+      )}
+      {tab === 'shop' && !!cc && (
+        <>
+          {(urgent || !tableView) && <select value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะสต็อก')}>
+            <option value="">{tr('ทุกสถานะ')}</option>{Object.entries(STOCK_STATUS_META).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</select>}
+          <Segmented label={tr('มุมมอง')} value={tableView ? 'table' : ''} onChange={v => patchSp({ view: v })} options={[{ value: '', label: 'การ์ด' }, { value: 'table', label: 'ตาราง' }]} />
         </>
       )}
       {cc && needCc && members.err && <span style={{ fontSize: 12, color: toneVar('warn') }}>{tr('อ่านรายชื่อผู้เบิกไม่ได้ — ระบบฝั่งฐานข้อมูลยังตัดสินสิทธิ์ตามปกติ')}</span>}
     </FilterBar>
   );
+  const shopCan = urgent ? canReq : canBookCc;
+  const shopBlock = urgent ? reqBlockText(tr('เบิก')) : reqBlockText(tr('จอง'), 'book');
 
   return (
     <Page top="flush">
-      <PageHeader layout="std" title="Store Usage" tabs={STORE_USAGE_TABS} tab={tab} onTab={setTab} tools={tools} />
+      <PageHeader title="Store Usage" tabs={tabs} tab={tab} onTab={setTab} tools={tools} />
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
       <div data-activity-card="1" style={tab === 'dashboard' ? { display: 'flex', flexDirection: 'column', gap: 12 } : pageCard}>
         {controls}
         <div key={tick} style={{ display: 'contents' }}>
           {tab === 'dashboard' && <StoreDashboard cc={cc} setCc={setCc} tick={tick} q={q} />}
 
-          {tab === 'edit' && sec === 'stock' && (cc
-            ? <ShopTab key={cc} cc={cc} q={q} onChangeCc={() => setCc('')} canReq={canReq} reqBlock={reqBlockText(tr('เบิก'))}
-              canMove={canBook && ccRes.ok} moveBlock={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์บันทึกของแผนก (su:book)')}
-              homeSection={homeSection} fullName={fullName} onNotify={fireNotify} onSent={() => setTick(t => t + 1)} />
-            : <ShopCcPicker uid={uid} respCostCenters={respCostCenters} onPick={setCc} />)}
-          {tab === 'in' && sec === 'booking' && (cc
-            ? <BookingTab cc={cc} month={month} canWrite={canBookCc} canBudget={canBudget && ccRes.ok}
-              block={reqBlockText(tr('จอง'), 'book')} homeSection={homeSection} fullName={fullName} />
-            : <DocOverview kind="booking" month={month} onPick={setCc} />)}
-          {tab === 'edit' && sec === 'request' && (cc
-            ? <RequestTab cc={cc} canWrite={canReq} block={reqBlockText(tr('ขอเบิก'))} onShop={() => goSec('edit', 'stock')} />
-            : <DocOverview kind="request" onPick={setCc} />)}
-          {tab === 'edit' && sec === 'store' && (isStore ? <StoreTab month={month} /> : <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>)}
+          {tab === 'shop' && (!cc ? <ShopCcPicker uid={uid} respCostCenters={respCostCenters} onPick={pickCc} />
+            : !urgent && tableView
+              ? <BookingTab cc={cc} month={month} canWrite={canBookCc} canBudget={canBudget && ccRes.ok} block={shopBlock} homeSection={homeSection} fullName={fullName} />
+              : <ShopTab key={`${cc}|${urgent ? `u${reqId}` : month}`} cc={cc} mode={urgent ? 'urgent' : 'book'} month={month} reqId={reqId} q={q} stF={stF} view={tableView ? 'table' : 'card'}
+                canReq={shopCan} reqBlock={shopBlock} canMove={canBook && ccRes.ok} moveBlock={canBook ? ccBlock : tr('คุณไม่มีสิทธิ์บันทึกของแผนก (su:book)')}
+                homeSection={homeSection} fullName={fullName} onNotify={fireNotify} onSent={() => { const n = new URLSearchParams(sp); n.set('tab', 'mine'); n.delete('req'); setSp(n); }} />)}
+          {tab === 'mine' && <MineTab cc={cc} month={mineMonth} q={q} tick={tick} canWrite={canDoc} block={canBook ? tr('ใบนี้เป็นของหน่วยงานที่คุณไม่ได้ดูแล') : tr('คุณไม่มีสิทธิ์จอง/เบิก (su:book)')} onEditDoc={openDoc} />}
+          {STORE_TABS.includes(tab) && !isStore && <Notice tone="bad">{tr('ส่วนนี้สำหรับสโตร์ (สิทธิ์ su:store)')}</Notice>}
+          {STORE_TABS.includes(tab) && isStore && keepers.err && <Notice tone="warn">{tr('อ่านรายชื่อผู้ดูแลไม่ได้ — ฐานข้อมูลยังตัดสินสิทธิ์ตามปกติ')}</Notice>}
+          {tab === 'combine' && isStore && <CombineTab month={month} q={q} tick={tick} uid={uid} fullName={fullName} keeper={keeper} />}
+          {tab === 'receive' && isStore && <ReceiveTab q={q} tick={tick} keeper={keeper} />}
+          {tab === 'issue' && isStore && <IssueTab q={q} tick={tick} keeper={keeper} />}
 
-          {tab === 'in' && sec === 'confirm' && isStore && <ConfirmTab month={month} q={q} fullName={fullName} />}
-          {tab === 'in' && sec === 'sap' && isStore && <ImportExport fullName={fullName} onDone={() => setTick(x => x + 1)} />}
-
-          {tab === 'inv' && <ItemsSetting viewOnly isStore={false} tick={tick} q={q} onLoaded={doneRefresh} />}
           {tab === 'setting' && sec === 'items' && <ItemsSetting isStore={isStore} tick={tick} q={q} onLoaded={doneRefresh} />}
           {tab === 'setting' && sec === 'minmax' && <MinMaxSetting cc={cc} canRow={canRow} tick={tick} q={q} onLoaded={doneRefresh} />}
           {tab === 'setting' && sec === 'members' && <MembersSetting cc={cc} all={allMembers} canSetting={canSetting} uid={uid} onChanged={() => setMemTick(x => x + 1)} />}
+          {tab === 'setting' && sec === 'keepers' && <KeepersSetting keepers={keepers} canSetting={canSetting} q={q} onChanged={() => setKeepTick(x => x + 1)} />}
+          {tab === 'setting' && sec === 'sap' && isStore && <ImportExport fullName={fullName} onDone={() => setTick(x => x + 1)} />}
           {tab === 'setting' && sec === 'budget' && <BudgetSetting cc={cc} canBudget={canBudget && ccRes.ok} block={canBudget ? ccBlock : tr('คุณไม่มีสิทธิ์ตั้งงบ (su:budget)')} tick={tick} onLoaded={doneRefresh} />}
         </div>
       </div>
@@ -263,54 +284,6 @@ function useCcStock(cc, tick) {
   return state;
 }
 
-/* ใบจอง/ใบขอเบิก ของทุก CC — เดือนนี้ (ใบจอง) / 50 ใบล่าสุด (ใบขอเบิก) */
-function DocOverview({ kind, month, onPick }) {
-  const [state, setState] = useState({ rows: null, err: '' });
-  useEffect(() => {
-    let alive = true;
-    setState({ rows: null, err: '' });
-    const qy = kind === 'booking'
-      ? supabase.from('su_bookings').select('id, cost_center, month, status, created_by_name, updated_at').eq('month', month).order('cost_center').limit(1000)
-      : supabase.from('su_requests').select('id, cost_center, status, reason, created_by_name, created_at').order('created_at', { ascending: false }).limit(50);
-    qy.then(({ data, error }) => { if (alive) setState({ rows: data || [], err: error ? error.message : '' }); });
-    return () => { alive = false; };
-  }, [kind, month]);
-  const rows = state.rows || [];
-  const cnt = (s) => rows.filter(r => r.status === s).length;
-  const loading = state.rows === null;
-  return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      {state.err && <Notice tone="bad">{tr('โหลดใบไม่สำเร็จ:')} {state.err}</Notice>}
-      <KpiRow>
-        <KpiTile label={kind === 'booking' ? tr('ใบจองเดือนนี้') : tr('ใบขอเบิกล่าสุด')} value={loading ? null : rows.length} unit={tr('ใบ')} note={kind === 'booking' ? `${tr('ยังเป็นร่าง')} ${cnt('draft')}` : tr('50 ใบล่าสุด')} />
-        <KpiTile label={tr('รอเซ็น')} value={loading ? null : cnt('in_review')} unit={tr('ใบ')} note=" " tone={cnt('in_review') ? 'warn' : undefined} />
-        <KpiTile label={tr('อนุมัติแล้ว รอสโตร์จ่าย')} value={loading ? null : cnt('approved')} unit={tr('ใบ')} note=" " tone={cnt('approved') ? 'warn' : undefined} />
-        <KpiTile label={tr('ตีกลับ')} value={loading ? null : cnt('rejected')} unit={tr('ใบ')} note=" " tone={cnt('rejected') ? 'bad' : undefined} />
-      </KpiRow>
-      {loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-        : !rows.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{kind === 'booking' ? tr('ยังไม่มีใบจองของเดือนนี้ — เลือก Cost Center ด้านบนเพื่อสร้างใบจอง') : tr('ยังไม่มีใบขอเบิก — เลือก Cost Center ด้านบนเพื่อขอเบิก')}</div>
-        : (
-          <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>
-                <th style={th}>Cost Center</th><th style={th}>{kind === 'booking' ? tr('ผู้จอง') : tr('ผู้ขอ')}</th>
-                {kind === 'request' && <th style={th}>{tr('เหตุผล')}</th>}
-                <th style={th}>{tr('สถานะ')}</th><th style={th}>{tr('อัปเดตล่าสุด')}</th>
-              </tr></thead>
-              <tbody>{rows.map(r => (
-                <tr key={r.id} onClick={() => onPick(r.cost_center)} style={{ cursor: 'pointer' }}>
-                  <td style={{ ...td, fontWeight: 600 }}>{r.cost_center || '—'}</td><td style={td}>{r.created_by_name || '—'}</td>
-                  {kind === 'request' && <td style={td}>{r.reason || '—'}</td>}
-                  <td style={td}><DocChip st={r.status} /></td><td style={td}>{fmtTs(r.updated_at || r.created_at)}</td>
-                </tr>))}</tbody>
-            </table>
-          </div>
-        )}
-    </div>
-  );
-}
-
-/* ═════════════ 📦 สต็อกแผนก ═════════════ */
 /* ═════════════ 📝 ใบจองรายเดือน (ถอดแบบใบ "รายการสั่งซื้อ Asset Usage") ═════════════ */
 function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullName }) {
   const workDate = getWorkDate();
@@ -456,15 +429,6 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
           ? <Chip tone="good">{tr('สโตร์ยืนยันจำนวนแล้ว')} · {fmtTs(bk.confirmed_at)}</Chip>
           : <Chip tone="warn">{tr('รอสโตร์ยืนยันจำนวน')}</Chip>)}
       </div>
-      <KpiRow>
-        <KpiTile label={tr('สถานะใบ')} value={bk === undefined ? null : bk ? tr(DOC_STATUS_META[bk.status]?.label || 'สถานะไม่รู้จัก') : tr('ยังไม่มีใบ')}
-          note={bk?.updated_at ? `${tr('แก้ล่าสุด')} ${fmtTs(bk.updated_at)}` : ' '} tone={bk ? (DOC_STATUS_META[bk.status]?.tone === 'none' ? undefined : DOC_STATUS_META[bk.status]?.tone) : undefined} />
-        <KpiTile label={tr('ยอดรวมใบนี้')} value={bk ? fmt(total, 0) : null} unit={tr('บาท')} note={noPrice ? `${noPrice} ${tr('รายการยังไม่มีราคา (ไม่นับ)')}` : `${view.filter(v => Number(v.qty) > 0).length} ${tr('รายการที่สั่ง')}`} tone={noPrice ? 'warn' : undefined} />
-        <KpiTile label={tr('งบเดือน')} value={budget === undefined || budget == null ? null : fmt(budget, 0)} unit={tr('บาท')}
-          note={budget === undefined ? tr('อ่านงบไม่สำเร็จ') : bs.state === 'no_budget' ? tr('ยังไม่ได้ตั้งงบเดือนนี้') : `${tr('ใช้')} ${Math.round(bs.pct * 100)}%`}
-          tone={budget === undefined ? 'bad' : bs.state === 'over' ? 'bad' : bs.state === 'near' ? 'warn' : bs.state === 'no_budget' ? undefined : 'ok'} />
-        <KpiTile label={tr('ปิดรับรอบจอง')} value={win ? win.daysLeft : null} unit={tr('วัน')} note={win ? `${win.month} · ${tr('ปิดรับ')} ${win.deadline}` : tr('นอกรอบจอง (วันที่ 1–7)')} tone={late ? 'warn' : undefined} />
-      </KpiRow>
       {!canWrite && block && <Notice tone="none">{block}</Notice>}
       {(err || stockErr) && <Notice tone="bad">{tr('โหลดใบจองไม่สำเร็จ:')} {err || stockErr}</Notice>}
       {late && <Notice tone="warn">{tr('เลยรอบจองของเดือนนี้แล้ว (จองวันที่ 1–7 ของเดือนก่อนหน้า) — ยังส่งได้ แต่สโตร์อาจสั่งของไม่ทัน')}</Notice>}
@@ -570,154 +534,6 @@ function BookingTab({ cc, month, canWrite, canBudget, block, homeSection, fullNa
             </div>
           </>
         )}
-    </div>
-  );
-}
-
-/* ═════════════ 🧾 ใบขอเบิกรายครั้ง ═════════════ */
-function RequestTab({ cc, canWrite, block, onShop }) {
-  const [list, setList] = useState(null);
-  const [err, setErr] = useState('');
-
-  useEffect(() => {
-    let alive = true;
-    setList(null);
-    if (!cc) { setList([]); return () => { alive = false; }; }
-    supabase.from('su_requests').select('id, status, reason, reject_reason, created_at, created_by_name, issued_at, su_request_lines(qty, su_items(mat_no, name, uom))')
-      .eq('cost_center', cc).order('created_at', { ascending: false }).limit(50)
-      .then(({ data, error }) => { if (!alive) return; setErr(error ? error.message : ''); setList(data || []); });
-    return () => { alive = false; };
-  }, [cc]);
-
-  const rc = (st) => (list || []).filter(r => r.status === st).length;
-  return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      <KpiRow>
-        <KpiTile label={tr('ใบขอเบิกของ CC นี้')} value={list === null ? null : list.length} unit={tr('ใบ')} note={tr('50 ใบล่าสุด')} />
-        <KpiTile label={tr('รอหัวหน้าอนุมัติ')} value={list === null ? null : rc('in_review')} unit={tr('ใบ')} note=" " tone={rc('in_review') ? 'warn' : undefined} />
-        <KpiTile label={tr('อนุมัติแล้ว รอสโตร์จ่าย')} value={list === null ? null : rc('approved')} unit={tr('ใบ')} note=" " tone={rc('approved') ? 'warn' : undefined} />
-        <KpiTile label={tr('ตีกลับ')} value={list === null ? null : rc('rejected')} unit={tr('ใบ')} note=" " tone={rc('rejected') ? 'bad' : undefined} />
-      </KpiRow>
-      {!canWrite && block && <Notice tone="none">{block}</Notice>}
-      {/* 07/12 ขอเบิกใหม่ย้ายไปหน้า "เบิกสินค้า" (ตะกร้า) — ทางเดียว ไม่มีฟอร์มซ้ำ */}
-      <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13 }}>{tr('ขอเบิกใหม่ = หยิบสินค้าใส่ตะกร้าที่หน้า เบิกสินค้า')}</span>
-        <button type="button" className="pg-btn primary" onClick={onShop} disabled={!canWrite} data-tip={canWrite ? undefined : block}>{tr('ไปหน้าเบิกสินค้า')}</button>
-      </div>
-      {err && <Notice tone="bad">{tr('โหลดใบขอเบิกไม่สำเร็จ:')} {err}</Notice>}
-      {list === null ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-        : !list.length ? <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบขอเบิกของ CC นี้')}</div>
-        : (
-          <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr><th style={th}>{tr('วันที่')}</th><th style={th}>{tr('ผู้ขอ')}</th><th style={th}>{tr('รายการ')}</th><th style={th}>{tr('เหตุผล')}</th><th style={th}>{tr('สถานะ')}</th></tr></thead>
-              <tbody>{list.map(r => (
-                <tr key={r.id}>
-                  <td style={td}>{fmtTs(r.created_at)}</td><td style={td}>{r.created_by_name || '—'}</td>
-                  <td style={td}>{(r.su_request_lines || []).map((l, i) => <div key={i}>{l.su_items?.name} · <span style={{ fontFamily: 'var(--font-mono, monospace)', color: 'var(--muted)' }}>MAT {l.su_items?.mat_no}</span> × {fmt(l.qty)} {l.su_items?.uom}</div>)}</td>
-                  <td style={td}>{r.reason}{r.reject_reason && <div style={{ color: toneVar('bad'), fontSize: 12 }}>{tr('ตีกลับ:')} {r.reject_reason}</div>}</td>
-                  <td style={td}><DocChip st={r.status} /></td>
-                </tr>))}</tbody>
-            </table>
-          </div>
-        )}
-    </div>
-  );
-}
-
-/* ═════════════ 🏬 สโตร์ — ใบที่อนุมัติแล้ว (นำเข้า/ส่งออกย้ายไปแท็บ Receiving 09/12) · รวมยอดจองทั้งเดือน ═════════════ */
-function StoreTab({ month }) {
-  const [tick, setTick] = useState(0);
-  const [docs, setDocs] = useState(null);
-  const [reqs, setReqs] = useState([]);
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [reserv, setReserv] = useState({});
-
-  useEffect(() => {
-    let alive = true;
-    setDocs(null);
-    (async () => {
-      const b = await supabase.from('su_bookings').select('id, cost_center, month, status, sap_reserv_no, created_by_name, approved_at, confirmed_at, issued_at').eq('month', month).limit(1000);
-      const r = await supabase.from('su_requests').select('id, cost_center, reason, created_by_name, approved_at, su_request_lines(qty, su_items(mat_no, name, uom))').eq('status', 'approved').limit(200);
-      if (!alive) return;
-      const e = b.error || r.error;
-      setErr(e ? e.message : '');
-      setDocs(b.data || []); setReqs(r.data || []);
-    })();
-    return () => { alive = false; };
-  }, [month, tick]);
-
-  const setNo = async (b) => {
-    const no = (reserv[b.id] ?? b.sap_reserv_no ?? '').trim();
-    const res = await supabase.rpc('su_set_reserv', { p_id: b.id, p_no: no });
-    if (!checkWrite(res, tr('บันทึกเลข Reserv.'))) return;
-    toast.success(tr('บันทึกเลข Reserv. แล้ว')); setTick(x => x + 1);
-  };
-  const issue = async (kind, row) => {
-    if (!await askConfirm({ title: `${tr('จ่ายของให้')} CC ${row.cost_center}`,
-      message: kind === 'booking' ? `${tr('ตามใบจองเดือน')} ${row.month} · ${tr('จ่ายตามจำนวนที่สโตร์ยืนยัน')} · ${tr('ตัดสต็อกสโตร์และเพิ่มสต็อกแผนกทั้งใบ (ขาดตัวไหน = ไม่จ่ายเลยทั้งใบ)')}`
-        : tr('ตามใบขอเบิก · ตัดสต็อกสโตร์และเพิ่มสต็อกแผนกทั้งใบ'), okLabel: tr('จ่ายของ') })) return;
-    setBusy(true);
-    const res = await supabase.rpc(kind === 'booking' ? 'su_issue_booking' : 'su_issue_request', { p_id: row.id });
-    setBusy(false);
-    if (!checkWrite(res, tr('จ่ายของ'))) return;
-    toast.success(`${tr('จ่ายแล้ว')} ${res.data?.lines} ${tr('รายการ')}`); setTick(x => x + 1);
-  };
-
-  const notBooked = (docs || []).filter(d => d.status === 'draft').length;
-  const sent = (docs || []).filter(d => d.status !== 'draft');
-  const waitIssue = sent.filter(d => d.status === 'approved').length;
-  const waitConfirm = sent.filter(d => d.status === 'approved' && !d.confirmed_at).length;
-  return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      <KpiRow>
-        <KpiTile label={tr('ใบจองที่ส่งแล้ว')} value={docs === null ? null : sent.length} unit={tr('ใบ')} note={docs === null ? ' ' : `${tr('ยังเป็นร่าง')} ${notBooked}`} />
-        <KpiTile label={tr('อนุมัติแล้ว รอจ่าย')} value={docs === null ? null : waitIssue} unit={tr('ใบ')} note={tr('ใบจอง')} tone={waitIssue ? 'warn' : undefined} />
-        <KpiTile label={tr('ใบขอเบิกรอจ่าย')} value={docs === null ? null : reqs.length} unit={tr('ใบ')} note={tr('หัวหน้าอนุมัติแล้ว')} tone={reqs.length ? 'warn' : undefined} />
-        <KpiTile label={tr('รอยืนยันจำนวนก่อนจ่าย')} value={docs === null ? null : waitConfirm} unit={tr('ใบ')} note={tr('ยืนยันที่ Receiving › ยืนยันยอด')} tone={waitConfirm ? 'warn' : undefined} />
-      </KpiRow>
-      {err && <Notice tone="bad">{tr('โหลดข้อมูลสโตร์ไม่สำเร็จ:')} {err}</Notice>}
-
-      <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-        <div style={{ padding: '8px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{tr('ใบจองที่ส่งแล้ว')}</div>
-        {docs === null ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-          : !docs.filter(d => d.status !== 'draft').length ? <div style={{ padding: 12, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบจองที่ส่งของเดือนนี้')}</div>
-          : (
-            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr><th style={th}>CC</th><th style={th}>{tr('ผู้จอง')}</th><th style={th}>{tr('สถานะ')}</th><th style={th}>SAP Reserv.No.</th><th style={th}></th></tr></thead>
-              <tbody>{docs.filter(d => d.status !== 'draft').map(b => (
-                <tr key={b.id}>
-                  <td style={td}>{b.cost_center}</td><td style={td}>{b.created_by_name || '—'}</td><td style={td}><DocChip st={b.status} /></td>
-                  <td style={td}>{['approved', 'issued'].includes(b.status) ? (
-                    <span style={{ display: 'inline-flex', gap: 6 }}>
-                      <input style={{ ...inp, width: 130 }} value={reserv[b.id] ?? b.sap_reserv_no ?? ''} onChange={e => setReserv(x => ({ ...x, [b.id]: e.target.value }))} />
-                      <button className="pg-btn" onClick={() => setNo(b)}>{tr('บันทึก')}</button>
-                    </span>) : '—'}</td>
-                  <td style={td}>{b.status === 'approved' && (b.confirmed_at
-                    ? <BusyButton size="sm" disabled={busy} onClick={() => issue('booking', b)}>{tr('จ่ายของตามใบ')}</BusyButton>
-                    : <span style={{ fontSize: 12, color: toneVar('warn') }}>{tr('รอสโตร์ยืนยันจำนวนก่อน (Receiving › ยืนยันยอด)')}</span>)}
-                    {b.status === 'issued' && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{fmtTs(b.issued_at)}</span>}</td>
-                </tr>))}</tbody>
-            </table>
-          )}
-      </div>
-
-      {reqs.length > 0 && (
-        <div className="card table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-          <div style={{ padding: '8px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{tr('ใบขอเบิกที่หัวหน้าอนุมัติแล้ว — รอจ่าย')}</div>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <tbody>{reqs.map(r => (
-              <tr key={r.id}>
-                <td style={td}>{r.cost_center}</td><td style={td}>{r.created_by_name || '—'}</td>
-                <td style={td}>{(r.su_request_lines || []).map((l, i) => <div key={i}>{l.su_items?.name} · <span style={{ fontFamily: 'var(--font-mono, monospace)', color: 'var(--muted)' }}>MAT {l.su_items?.mat_no}</span> × {fmt(l.qty)} {l.su_items?.uom}</div>)}</td>
-                <td style={td}>{r.reason}</td>
-                <td style={td}><BusyButton size="sm" disabled={busy} onClick={() => issue('request', r)}>{tr('จ่ายของ')}</BusyButton></td>
-              </tr>))}</tbody>
-          </table>
-        </div>
-      )}
-
     </div>
   );
 }
