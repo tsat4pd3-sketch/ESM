@@ -22800,6 +22800,11 @@ const EN = {
   "ยังไม่มีทีม KYT ของปีนี้ — ตั้งทีมที่หัวข้อ ทีม KYT รายแผนก": "No KYT teams this year — set them under KYT teams by department",
   "ยังไม่มีทีม KYT ในส่วนงานของบัญชีนี้ (ตั้งทีมที่ ทีม KYT รายแผนก)": "No KYT team in this account's section (set teams under KYT teams by department)",
   "ยังไม่มีทีม KYT ที่ใช้งานในส่วนงานของบัญชีนี้ปีนี้ — ให้ผู้ดูแลตั้งทีมที่หัวข้อ ทีม KYT รายแผนก": "No active KYT team in this account's section this year — ask the admin to set one under KYT teams by department",
+  "แก้ได้เฉพาะแผนของทีมที่คุณเป็นหัวหน้า": "You can edit only the plan of teams you lead",
+  "คัดลอกได้เฉพาะคณะกรรมการ": "Only the committee can copy",
+  "แก้ได้เฉพาะใบที่คุณเป็นผู้ตรวจ": "You can edit only audits where you are an auditor",
+  "ลบใบตรวจได้เฉพาะคณะกรรมการ 5S": "Only the 5S committee can delete audits",
+  "ต้องมีชื่อคุณเป็นผู้ตรวจในใบนี้": "You must be listed as an auditor on this sheet",
 };
 
 export default EN;

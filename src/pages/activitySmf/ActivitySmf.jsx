@@ -17,7 +17,7 @@ import useTabParam from '../../utils/useTabParam';
 import useStrategySetting from '../../utils/useStrategySetting';
 import { useNavSubItems } from '../../utils/navSubItems';
 import { ACTIVITY_TABS } from '../../utils/activityPages';
-import { canSeeded } from '../../utils/permissions';
+import { canActShared, canSeeded, myAppointment } from '../../utils/permissions';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
@@ -46,7 +46,8 @@ export default function ActivitySmf() {
   const { role } = useContext(UserContext);
   const canEdit = canSeeded(PERM[0], PERM[1], role);
   /* กลยุทธ์ใช้สิทธิ์เดียวกับ RLS ของ act_strategy (act_5s:manage ชั่วคราวทุกกิจกรรม) */
-  const st = useStrategySetting(ACT_CODE, 'Smart Factory', canSeeded('act_5s', 'manage', role));
+  const leads = myAppointment(ACT_CODE).lead;   // โครงการที่ฉันเป็นหัวหน้า/รอง (แต่งตั้งปีนี้)
+  const st = useStrategySetting(ACT_CODE, 'Smart Factory', canActShared(ACT_CODE, role));
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
 
@@ -188,11 +189,11 @@ export default function ActivitySmf() {
   );
 
   const unitOptions = useMemo(() => opts.projects.filter(p => p.status === 'Active').map(p => ({ value: p.code, label: p.name })), [opts.projects]);
-  const plan = usePlanSetting({ dbTable: 'act03_task', year, yearPick, canEdit, tick, q, reload, onLoaded: planSec ? doneRefresh : undefined,
+  const plan = usePlanSetting({ dbTable: 'act03_task', year, yearPick, canEdit, leadUnits: leads, tick, q, reload, onLoaded: planSec ? doneRefresh : undefined,
     active: planSec, noPermText: 'ไม่มีสิทธิ์แก้ Smart Factory', view: tab === 'dashboard' ? 'gantt' : 'table', unitOptions });
 
   /* Edit Data (รอบ 2): ผลงานรายเดือน + Work Flow Automation */
-  const ed = useEditSmf({ sec, year, yearPick, canEdit, tick, q, onLoaded: tab === 'edit' ? doneRefresh : undefined, reload });
+  const ed = useEditSmf({ sec, year, yearPick, canEdit, leads, tick, q, onLoaded: tab === 'edit' ? doneRefresh : undefined, reload });
 
   const tableSec = !!cfg;
   const strategySec = tab === 'setting' && sec === 'strategy';

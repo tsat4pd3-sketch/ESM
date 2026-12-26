@@ -13,7 +13,7 @@ import { defaultStrategyYear, pagesOf, strategyErrText, useStrategies } from '..
 import { yearDisplay } from '../utils/dateFormat';
 import useFitHeight from '../utils/useFitHeight';
 import { UserContext } from '../App';
-import { canSeeded } from '../utils/permissions';
+import { canActShared } from '../utils/permissions';
 
 const ctl = { width: 34, height: 34, borderRadius: 'var(--r-md)', border: 'none', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 20, lineHeight: 1, display: 'grid', placeItems: 'center' };
 
@@ -26,7 +26,7 @@ const ctl = { width: 34, height: 34, borderRadius: 'var(--r-md)', border: 'none'
 export function Book({ row, title }) {
   const url = row.url;
   const { role } = useContext(UserContext) || {};
-  const heal = canSeeded('act_5s', 'manage', role);   // ตรงกับ RLS storage act-public (เขียน = act_5s:manage)
+  const heal = canActShared(row.activity, role);   // ตรงกับ RLS storage act-public (ตำแหน่งงาน act_5s:manage · คณะกรรมการของกิจกรรมนั้น)
   const [got, setGot] = useState({ url: null, list: [], err: '' });
   const [at, setAt] = useState({ url: null, n: 0, dir: 0, from: 0, turning: false });
   const [isFull, setFull] = useState(false);

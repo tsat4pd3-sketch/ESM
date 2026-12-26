@@ -7,7 +7,7 @@ import { UserContext } from '../App';
 import { ACTIVITY_TABS } from './activityPages';
 import { yearDisplay } from './dateFormat';
 import { useNavSubItems } from './navSubItems';
-import { canSeeded } from './permissions';
+import { canActShared } from './permissions';
 import useLang from './useLang';
 import usePlanSetting from './usePlanSetting';
 import useStrategySetting from './useStrategySetting';
@@ -23,7 +23,7 @@ export default function useActivityPage({ code, title, setting, dashboard, edit 
   const { tr } = useLang();
   const { pathname } = useLocation();
   const { role } = useContext(UserContext);
-  const canShared = canSeeded('act_5s', 'manage', role);
+  const canShared = canActShared(code, role);
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
 

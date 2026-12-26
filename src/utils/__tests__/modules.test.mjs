@@ -59,7 +59,7 @@ test('modules: ด่านอยู่ก่อน admin bypass · ตั้ง
   const src = read('src', 'utils', 'permissions.js');
   const body = (name) => src.slice(src.indexOf(`export function ${name}(`), src.indexOf('\n}', src.indexOf(`export function ${name}(`)));
   const hp = body('hasPermission');
-  assert.ok(hp.indexOf('permModuleOn(permissionKey)') > 0 && hp.indexOf('permModuleOn(permissionKey)') < hp.indexOf("role === 'admin'"), 'hasPermission: ด่านโมดูลต้องอยู่ก่อน admin');
+  assert.ok(hp.indexOf('permModuleOn(permissionKey)') > 0 && hp.indexOf('permModuleOn(permissionKey)') < hp.indexOf('roleHas('), 'hasPermission: ด่านโมดูลต้องอยู่ก่อนสิทธิ์ตำแหน่งงาน (admin) และการแต่งตั้ง');
   const cap = body('canAccessPage');
   assert.ok(cap.indexOf('moduleOn(path)') > cap.indexOf('inEdition(path)') && cap.indexOf('moduleOn(path)') < cap.indexOf('split('), 'canAccessPage: ด่านโมดูลต้องต่อจาก edition (ก่อนทางลัดใดๆ)');
   for (const fn of ['canSeeded', 'canDelete']) {

@@ -45,7 +45,7 @@ const photoOf = (iss) => iss?.preview || iss?.photo_before?.[0] || null;
 /**
  * @param {{ year: number, edit: any|null, ctx: { areas: any[], checklist: any[], team: any[], plans: any[], pass: any, scoresOf: (id:string)=>Record<string,number>, issuesOf?: ()=>Record<string,any> }, onClose: ()=>void, onSaved: ()=>void }} p
  */
-export function AuditForm({ year, edit, initialArea = '', onDelete = undefined, kind = null, rights: rightsIn = null, ctx, onClose, onSaved }) {
+export function AuditForm({ year, edit, initialArea = '', onDelete = undefined, kind = null, rights: rightsIn = null, mustInclude = null, ctx, onClose, onSaved }) {
   const { role: appRole } = useContext(UserContext) || {};
   const [type, setType] = useState(edit?.audit_type || kind || 'SELF');
   const [area, setArea] = useState(edit?.act_area || initialArea || ctx.areas[0]?.act_area || '');
@@ -58,6 +58,8 @@ export function AuditForm({ year, edit, initialArea = '', onDelete = undefined, 
     return p?.team || 'A';
   });
   const [auditors, setAuditors] = useState(() => new Set(edit?.auditors || []));
+  /* ผู้ตรวจที่ได้รับแต่งตั้ง (ไม่ใช่คณะกรรมการ) ลงได้เฉพาะใบที่มีชื่อตัวเอง — ฐานปฏิเสธใบอื่น */
+  const notMe = !!mustInclude && ![...auditors].some(c => String(c).trim().toUpperCase() === mustInclude);
   const [scores, setScores] = useState(() => (edit ? ctx.scoresOf(edit.act_audit) : {}));
   /* { [act_checklist]: { act_issue?, status?, description, photo_before?: string[], file?: File, preview?: string } } */
   const [issues, setIssues] = useState(() => ({ ...(ctx.issuesOf?.() || {}) }));
@@ -125,6 +127,7 @@ export function AuditForm({ year, edit, initialArea = '', onDelete = undefined, 
     !area && tr('เลือกพื้นที่'),
     winBlock,
     !auditors.size && tr('เลือกผู้ตรวจอย่างน้อย 1 คน'),
+    notMe && tr('ต้องมีชื่อคุณเป็นผู้ตรวจในใบนี้'),
     unscored.length > 0 && `${tr('ยังไม่ได้ประเมิน')} ${unscored.length} ${tr('ข้อ')}`,
     missing.length > 0 && `${tr('ยังขาดรูป/คำอธิบาย')} ${tr('ข้อ')} ${missing.map(i => i.item_no).join(', ')}`,
   ].filter(Boolean);
@@ -195,6 +198,7 @@ export function AuditForm({ year, edit, initialArea = '', onDelete = undefined, 
   const save = async () => {
     if (!area) { toast.error(tr('เลือกพื้นที่')); return; }
     if (!auditors.size) { toast.error(tr('เลือกผู้ตรวจอย่างน้อย 1 คน')); return; }
+    if (notMe) { toast.error(tr('ต้องมีชื่อคุณเป็นผู้ตรวจในใบนี้')); return; }
     if (sum.done < sum.count) { toast.error(`${tr('ให้คะแนนยังไม่ครบ')} ${sum.done}/${sum.count} ${tr('ข้อ')}`); return; }
     if (missing.length) {
       toast.error(`${tr('ข้อที่ได้ ≤ 3 ต้องแนบรูปปัญหา 16:9 และพิมพ์อธิบาย')} — ${tr('ยังขาด')} ${tr('ข้อ')} ${missing.map(i => i.item_no).join(', ')}`);

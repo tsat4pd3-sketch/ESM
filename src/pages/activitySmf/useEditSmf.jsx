@@ -54,7 +54,7 @@ const blankIdea = (year, code) => ({
 });
 
 /* ── hook หลัก ─────────────────────────────────────────────────────────────────────── */
-export default function useEditSmf({ sec, year, yearPick, canEdit, tick, q, onLoaded, reload }) {
+export default function useEditSmf({ sec, year, yearPick, canEdit, leads = [], tick, q, onLoaded, reload }) {
   const data = useEditData(year, tick);
   useEffect(() => { if (data) onLoaded?.(data.err || ''); }, [data, onLoaded]);
   const [fProj, setFProj] = useState('');
@@ -127,7 +127,7 @@ export default function useEditSmf({ sec, year, yearPick, canEdit, tick, q, onLo
 
   let body;
   if (!data) body = <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>;
-  else if (sec === 'month') body = <MonthEditor key={year} data={data} canEdit={canEdit} reload={reload} yearPick={yearPick} />;
+  else if (sec === 'month') body = <MonthEditor key={year} data={data} canEdit={canEdit} leads={year === new Date().getFullYear() ? leads : []} reload={reload} yearPick={yearPick} />;
   else body = (
     <>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

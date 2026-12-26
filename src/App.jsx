@@ -23,7 +23,7 @@ import SignatureModal from './components/SignatureModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
 const NotifyPrefsModal = lazy(() => import('./components/NotifyPrefsModal'));  // 🔕 ตั้งค่าแจ้งเตือนของฉัน
-import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasPermission } from './utils/permissions';
+import { loadPermissions, loadAppointments, clearAppointments, setAppointmentsOff, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasPermission } from './utils/permissions';
 import { NAV_SUB_TABS } from './utils/navSubTabs';
 import { useNavTabsLive, clearNavTabsLive } from './utils/navTabsLive';   // 🗂️ 27/11 แท็บสดของทุกหน้า (PageHeader ประกาศ) → ข้อย่อยในแผงเมนู            // 🗂️ 24/11 แท็บของหน้า = ข้อย่อยในแผงเมนู
 /* 🏷️ รุ่นของเว็บ (full / nm) — สลับตอน build ด้วย alias ใน vite.nm.config.js · 📄 src/appEdition.js */
@@ -2138,6 +2138,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     // เครื่องใดเครื่องหนึ่ง logout/auto-logout (สาเหตุหลักของ "เด้ง login บ่อย" 2026-07-14)
     setActor(null, null);   // ล้างตัวตนผู้ใช้ (ชื่อ+uid) ตอน logout
     setDeptAdmin(false);
+    clearAppointments();
     setSharedAccount(false);
     setHomeSection(null);
     /* 🧹 ล้าง cache ทะเบียนกลางของเครื่องนี้ด้วย (28/10)
@@ -2813,6 +2814,7 @@ export default function App() {
   // bucket dept_admin ของ hasPermission เป็น module-flag — ต้องตามโหมดจำลองด้วย
   useEffect(() => {
     if (!profileLoaded) return;
+    setAppointmentsOff(impersonating);   // 👥 จำลองบทบาท = ไม่นับการแต่งตั้งของตัวเอง
     setDeptAdmin(impersonating ? !!viewAs?.deptAdmin : userIsDeptAdmin);
     // คีย์ ai:assist_mtn · โหมดจำลองไม่มีตำแหน่งให้เลือก ⇒ จำลองเป็นหัวหน้าแผนก
     setHomeSection(impersonating ? ((viewAs?.sections || [])[0] ?? null) : userSection, impersonating ? 'dept_head' : userPosition);
@@ -3035,7 +3037,7 @@ export default function App() {
       setSession(session);
       if (session?.user) {
         fetchProfile(session.user);
-        loadPermissions().then(() => setPermsLoaded(true));
+        Promise.all([loadPermissions(), loadAppointments()]).then(() => setPermsLoaded(true));
       }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((evt, s) => {
@@ -3048,7 +3050,7 @@ export default function App() {
       }
       if (s?.user) {
         fetchProfile(s.user);
-        loadPermissions().then(() => setPermsLoaded(true));
+        Promise.all([loadPermissions(), loadAppointments()]).then(() => setPermsLoaded(true));
       } else {
         try { localStorage.removeItem(SESSION_START_KEY); } catch { /* private mode */ }
         setUserRole(null); setUserLineId(null); setUserTeam(null); setUserSection(null); setUserSections([]); setUserRespCcs(EMPTY_ARR); setUserAllUnits(false); setUserWriteUnits(EMPTY_ARR); setUserScopeIdx(null); setUserAssignOverlay(null); setUserPosition(null); setUserEmail(null); setUserFullName(null); setUserNotifyEmail(null); setUserSignatureUrl(null); setUserAvatarUrl(null);
@@ -3066,7 +3068,7 @@ export default function App() {
      📄 src/utils/permFreshness.js · docs/modules/role-system.md §สิทธิ์มีผลกับเครื่องที่เปิดค้าง */
   const { rebasePerms } = usePermFreshness(session?.user?.id ?? null, {
     onPerms: async () => {
-      await loadPermissions(true);
+      await Promise.all([loadPermissions(true), loadAppointments()]);
       setPermsVersion(v => v + 1);
     },
     onProfile: async () => {

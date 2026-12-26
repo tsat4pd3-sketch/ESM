@@ -18,7 +18,7 @@ import usePlanSetting from '../utils/usePlanSetting';
 import useTeamSetting from '../utils/useTeamSetting';
 import { yearDisplay } from '../utils/dateFormat';
 import { useNavSubItems } from '../utils/navSubItems';
-import { canSeeded } from '../utils/permissions';
+import { canActShared } from '../utils/permissions';
 import { ACTIVITY_TABS, activityByPath, activitySections } from '../utils/activityPages';
 import useLang from '../utils/useLang';
 import useYearSetting from './activityAudit/useYearSetting';
@@ -42,7 +42,7 @@ export default function Activity({ tabs = ACTIVITY_TABS } = {}) {
      · 5S เปิดที่ภาพรวม (มีข้อมูลใบตรวจ) — หน้าของ 5S แยกไฟล์ */
   const sec = sections.find(s => s.key === sp.get('sec')) || sections[0];
   const tabMeta = ACTIVITY_TABS.find(t => t.key === tab) || ACTIVITY_TABS[0];
-  const canEdit = canSeeded('act_5s', 'manage', role);
+  const canEdit = canActShared(code, role);
   const strategySetting = tab === 'setting' && sec.key === 'strategy';
   const st = useYearSetting({ code, name: title }, canEdit, !!act?.audit);   // กลยุทธ์ (PDF) · กิจกรรมที่ตรวจพื้นที่ = มีเกณฑ์ของปีในแถวเดียวกัน
   const [bookTick, setBookTick] = useState(0);   // รีเฟรชกลยุทธ์ฝั่ง Dashboard = วาดใหม่ (อ่านแถวใหม่)

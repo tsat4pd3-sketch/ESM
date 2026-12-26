@@ -18,7 +18,7 @@ import useStrategySetting from '../../utils/useStrategySetting';
 import usePlanSetting from '../../utils/usePlanSetting';
 import { useNavSubItems } from '../../utils/navSubItems';
 import { ACTIVITY_TABS } from '../../utils/activityPages';
-import { canSeeded } from '../../utils/permissions';
+import { canActShared, canSeeded } from '../../utils/permissions';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
@@ -43,7 +43,7 @@ export default function ActivityCfo() {
   const { role } = useContext(UserContext);
   const canEdit = canSeeded(PERM[0], PERM[1], role);
   /* กลยุทธ์ใช้สิทธิ์เดียวกับ RLS ของ act_strategy (act_5s:manage ชั่วคราวทุกกิจกรรม) */
-  const st = useStrategySetting(ACT_CODE, 'CFO', canSeeded('act_5s', 'manage', role));
+  const st = useStrategySetting(ACT_CODE, 'CFO', canActShared(ACT_CODE, role));
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
 
@@ -195,7 +195,7 @@ export default function ActivityCfo() {
   );
 
   /* แผนงาน = ของกลาง (act_task · activity act08) · Setting = ตาราง · Dashboard = Gantt แก้ได้ */
-  const plan = usePlanSetting({ dbTable: 'act_task', activity: ACT_CODE, year, yearPick, canEdit: canSeeded('act_5s', 'manage', role), tick, q, reload,
+  const plan = usePlanSetting({ dbTable: 'act_task', activity: ACT_CODE, year, yearPick, canEdit: canActShared(ACT_CODE, role), tick, q, reload,
     onLoaded: planSec ? doneRefresh : undefined, active: planSec, noPermText: 'ไม่มีสิทธิ์แก้แผนงาน', view: tab === 'dashboard' ? 'gantt' : 'table' });
 
   /* Edit Data → บันทึกรายเดือน (29/11) */

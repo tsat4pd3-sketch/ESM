@@ -10,7 +10,7 @@ import { StrategyBook } from '../components/StrategyBook';
 import { UserContext } from '../App';
 import useTabParam from '../utils/useTabParam';
 import useStrategySetting from '../utils/useStrategySetting';
-import { canSeeded } from '../utils/permissions';
+import { canActShared } from '../utils/permissions';
 import useLang from '../utils/useLang';
 
 const CODE = 'act90';
@@ -21,7 +21,7 @@ export default function LogisticStrategy() {
   const { role } = useContext(UserContext);
   const [tab, setTab] = useTabParam(TABS.map(t => t.key), TABS[0].key);
   const title = tr('กลยุทธ์ แผน-สโตร์');
-  const canEdit = canSeeded('act_5s', 'manage', role);
+  const canEdit = canActShared(CODE, role);
   const st = useStrategySetting(CODE, title, canEdit);
   const [tick, setTick] = useState(0);
   const tools = tab === 'setting'

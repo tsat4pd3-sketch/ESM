@@ -54,3 +54,8 @@ CHK_ROWS.act04_kyt = G.flatMap(g => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filt
 const R = P.get('chkrole') || 'manage'
 const RPC = { chk_rights: () => ({ code: { manage: '1000001', audit: '1000002', owner: '1000005' }[R] || null, manage: R === 'manage', audit: R === 'manage' || R === 'audit', owner_areas: R === 'owner' ? ['ar-A02'] : [] }), chk_save_audit: () => ({ audit_no: 'ตัวอย่าง-001' }), chk_copy_year: () => ({ topics: 3, items: 9 }) }
 export const chkRpc = (name, args) => { if (name !== 'chk_rights') (window.__su ||= []).push({ rpc: name, args }); return Promise.resolve({ data: RPC[name]?.() ?? {}, error: null }) }
+/* 📅 แผนงาน 5S แยกทีม (26/12) — ใช้ตรวจสิทธิ์หัวหน้าทีมย่อย (?appoint=act02:lead=standard) */
+CHK_ROWS.act02_task = [['standard', 'ด้านมาตรฐาน', 'ทบทวนมาตรฐานพื้นที่'], ['pr', 'ด้านประชาสัมพันธ์', 'บอร์ดประกาศผลคะแนน']].flatMap(([unit, title, kid], i) => {
+  const row = (o) => ({ act_task: `t5-${unit}-${o.parent_id ? 1 : 0}`, year: Y, parent_id: null, unit: null, owner_code: null, owner_name: 'ตัวอย่าง 1', start_date: `${Y}-0${3 + i}-02`, end_date: `${Y}-1${i}-30`, progress: 60, done_on: null, note: null, ...o })
+  return [row({ title, unit, sort_no: i + 1 }), row({ title: kid, parent_id: `t5-${unit}-0`, sort_no: 1 })]
+})
