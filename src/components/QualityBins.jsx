@@ -17,6 +17,7 @@
  * (ไม่เพิ่ม permission key ใหม่ เลี่ยงกับดัก seed enum_range ที่ทำให้ role ใหม่ fail-closed)
  */
 import { useState, useEffect, useCallback, useMemo, useContext, useRef } from 'react';
+import SortTable from './SortTable';
 import { Link } from 'react-router-dom';
 import ReadOnlyNote from './ReadOnlyNote';
 import TimeRangeBar from './TimeRangeBar';
@@ -67,6 +68,7 @@ import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr as ymd } from '../utils/workDate';
 import BusyButton from './BusyButton';
+import { fmtDate } from '../utils/dateFormat';
 const BINS = [
   { key: 'yellow', label: '🟡 ถังเหลือง — ชิ้นงานต้องสงสัย', short: 'ถังเหลือง', color: '#f5b942' },
   { key: 'red',    label: '🔴 ถังแดง — ชิ้นงานเสีย',        short: 'ถังแดง',   color: '#e05252' },
@@ -834,7 +836,7 @@ export default function QualityBins({ mode = 'full' }) {
   const renderTable = (list, emptyMsg) => (<>
       {/* ── ตาราง ── B2/B4 (16/11): 2 ถังมีคอลัมน์ไลน์เหมือนกัน · รายละเอียดการซ่อม/QA/DOA ย้ายเข้าโมดัล (แตะแถว) */}
       <div style={{ overflowX: 'auto', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
-        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
+        <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
           <thead><tr style={{ background: 'var(--bg2)' }}>
             {(isY
               ? [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวน"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ขั้น / ผล QA"), trI18n("ดำเนินการ")]
@@ -853,7 +855,7 @@ export default function QualityBins({ mode = 'full' }) {
               <tr key={r.id} tabIndex={0} onClick={() => openDetail(r)} className="qb-row" title={trI18n('แตะเพื่อดูรายละเอียด')}
                 onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(r); } }}
                 style={{ cursor: 'pointer', background: isOpen ? 'var(--amber-dim)' : undefined }}>
-                <td style={{ ...td, whiteSpace: 'nowrap' }}>{r.work_date}</td>
+                <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtDate(r.work_date)}</td>
                 {/* ⏱️ อายุแท็ก (WI-PD3-087 §5.6 · เหลือง 5 วัน · แดง 1 วัน) นับจากวันที่ลงถัง
                     ปิดสายงานแล้ว = เทา "จบแล้ว" · เกินอายุ = แดง **ไม่กระพริบ** (งานค้าง ไม่ใช่ alarm — Andon convention)
                     คำนวณไม่ได้ = "—" ห้ามโชว์ 0 วัน (กฎความซื่อสัตย์ของจอ) */}
@@ -863,7 +865,7 @@ export default function QualityBins({ mode = 'full' }) {
                   if (closed) return <span style={{ fontSize: 11.5, color: 'var(--muted)' }} title={trI18n('ออกจากถังแล้ว — หยุดนับอายุแท็ก')}>{trI18n('✓ จบแล้ว')}</span>;
                   return (
                     <span style={{ fontSize: 11.5, fontWeight: age.over ? 800 : 600, color: age.over ? 'var(--red)' : 'var(--text2)' }}
-                      title={`${trI18n("ลงถัง")} ${r.work_date} · ${trI18n("อายุแท็กสูงสุด")} ${age.limit} ${trI18n("วันตาม")} WI-PD3-087 §5.6`}>
+                      title={`${trI18n("ลงถัง")} ${fmtDate(r.work_date)} · ${trI18n("อายุแท็กสูงสุด")} ${age.limit} ${trI18n("วันตาม")} WI-PD3-087 §5.6`}>
                       {age.over ? '⏱ ' : ''}{age.days} / {age.limit} {trI18n("วัน")}
                       {age.over && <span style={{ display: 'block', fontSize: 11, fontWeight: 700 }}>{trI18n('เกิน')} {age.overBy} {trI18n('วัน')}</span>}
                     </span>
@@ -955,7 +957,7 @@ export default function QualityBins({ mode = 'full' }) {
               );
             })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
   </>);
 
@@ -1077,7 +1079,7 @@ export default function QualityBins({ mode = 'full' }) {
                       </div>
                       <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
                         <span style={{ color: age?.over ? 'var(--red)' : 'var(--muted)', fontWeight: age?.over ? 800 : 400 }}>
-                          {r.work_date}{age ? ` · ${trI18n("ค้าง")} ${age.days} ${trI18n("วัน")}` : ''}
+                          {fmtDate(r.work_date)}{age ? ` · ${trI18n("ค้าง")} ${age.days} ${trI18n("วัน")}` : ''}
                         </span>
                         {r.line_name ? ` · ${r.line_name}` : ''}{r.reported_by ? ` · ${trI18n('ผู้แจ้ง')} ${r.reported_by}` : ''}
                       </div>

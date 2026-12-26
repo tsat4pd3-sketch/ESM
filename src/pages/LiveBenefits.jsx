@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import SortTable from '../components/SortTable';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { IS_GROUP } from '../appPlatform';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -169,7 +170,7 @@ function PaperTab({ model }) {
 
       <div style={{ ...card, overflowX: 'auto' }}>
         <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 8 }}>{tr('รายฟอร์ม — แผ่นต่อเดือน (ในวงเล็บ = ครั้งที่บันทึก)')}</div>
-        <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse' }}>
+        <SortTable style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse' }}>
           <thead>
             <tr>
               <th style={{ ...th, textAlign: 'left' }}>{tr('ฟอร์ม')}</th>
@@ -209,7 +210,7 @@ function PaperTab({ model }) {
               ))}
             </tr>
           </tbody>
-        </table>
+        </SortTable>
         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
           {model.partialMonth && <>* {tr('เดือนนี้ยังไม่จบ: ใบรายกะ/รายเรื่อง คาดการณ์เต็มเดือนตามวันที่ผ่านมา · ใบรายเดือนนับแผ่นจริง (เปิดครบตั้งแต่ต้นเดือน)')} · </>}
           {tr('"—" = ยังไม่มีการใช้งานในเดือนนั้น')}

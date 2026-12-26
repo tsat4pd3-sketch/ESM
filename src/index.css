@@ -1629,6 +1629,7 @@ table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([c
   padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; white-space: nowrap; cursor: pointer;
 }
 .ui-sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+.ui-sort-btn.tight, :is([data-core-topbar] ~ *) th > .ui-sort-btn.tight { flex-direction: column; justify-content: center; align-items: center; gap: 0; padding: 0; line-height: 1.25; }
 .ui-az { font-size: 11px; font-weight: 800; padding: 1px 4px; border-radius: var(--r-xs); }
 .ui-sort-btn.sorted .ui-az { color: var(--accent); background: var(--card); }
 @media (hover: hover) { .ui-crumbs > button:hover, .ui-sort-btn:hover { color: var(--accent); } }
@@ -1639,6 +1640,16 @@ table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([c
   .ui-crumbs { flex: 0 1 auto; padding: 0; margin: 0; }
   .ui-crumbs > .ui-crumb-keep { flex-shrink: 1; max-width: 100%; }
 }
+
+/* 📅 ช่องวันที่แบบไทย — ข้อความจาก `utils/thaiDateField.js` · ปฏิทินของเบราว์เซอร์เปิดได้ทั้งช่อง (ui-standard `.ui-date`) */
+/* ช่องพิมพ์เดิมยังอยู่ที่เดิม (โปร่งใส) ⇒ ความกว้างช่องไม่เปลี่ยน พิมพ์/Tab ได้เหมือนเดิม */
+:where(input[data-th]) { position: relative; }
+input[data-th]:not([data-typing])::before {
+  content: attr(data-th); position: absolute; inset: 0; padding: inherit; display: flex; align-items: center;
+  overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+input[data-th="-"]:not([data-typing])::before { color: var(--muted); }
+input[data-th]:not([data-typing])::-webkit-datetime-edit { opacity: 0; }
 
 /* 📊 หน้า "ภาพรวม" ของแต่ละหน่วย (ui-standard §4 · `StdOverview`) */
 .std-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
@@ -1676,7 +1687,7 @@ tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2
   :is([data-core-topbar] ~ *) table:not([data-own-head]) > tbody > tr > td { border-right: 1px solid var(--core-grid) !important; border-top-color: var(--core-grid) !important; border-bottom-color: var(--core-grid) !important; }
   :is([data-core-topbar] ~ *) table:not([data-own-head]) > :is(thead, tbody) > tr > :is(th, td):last-child { border-right: none !important; }
   :is([data-core-topbar] ~ *) th > .ui-sort-btn { position: relative; justify-content: center; padding: 0 26px 0 4px; }
-  :is([data-core-topbar] ~ *) th > .ui-sort-btn > .ui-az { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+  :is([data-core-topbar] ~ *) th > .ui-sort-btn:not(.tight) > .ui-az { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
   /* กล่องขาวหุ้มหน้ากิจกรรม — ตาราง/แถวตัวกรองวางบนพื้นหน้าเหมือนหน้าอื่น */
   :is([data-core-topbar] ~ *) [data-activity-card] { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 }

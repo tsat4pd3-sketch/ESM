@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import SortTable from '../components/SortTable';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -499,7 +500,7 @@ export default function WiBuilder() {
             : (
               <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <SortTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                     <thead>
                       <tr style={{ background: 'var(--core-head)' }}>
                         {[
@@ -553,7 +554,7 @@ export default function WiBuilder() {
                         );
                       })}
                     </tbody>
-                  </table>
+                  </SortTable>
                 </div>
                 <div style={{ padding: '8px 14px', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>
                   {tr('แสดง')} {shown.length} {tr('จาก')} {list.length} {tr('รายการ')}

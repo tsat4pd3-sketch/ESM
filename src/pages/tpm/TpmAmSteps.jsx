@@ -7,6 +7,7 @@
    🔴 "ขั้น AM" (ประเมินรับรอง) ≠ "ตรวจ AM รายวัน" (`inspections`) — 10/12 user ทัก "ตรวจทุกวัน ทำไมขึ้นไม่ตรวจ"
       ⇒ โชว์คอลัมน์ AM รายวัน 30 วันคู่กัน + ป้ายใช้คำว่า "ประเมินขั้น" ห้ามใช้ "ตรวจ" ลอยๆ */
 import useRowPick from '../../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
+import SortTable from '../../components/SortTable';
 import { usePageTools } from '../../components/Page';
 import { useMemo, useState } from 'react';
 import NoticeBar from '../../components/NoticeBar';
@@ -143,12 +144,12 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
         </span>
       </div>
       <div style={{ ...panel, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+        <SortTable limit={LIMIT} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
           <thead><tr>
             {[tr('เครื่อง'), tr('ไลน์'), tr('AM รายวัน 30 วัน'), tr('ขั้น AM'), '', tr('ประเมินขั้นล่าสุด'), ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={th}>{h}</th>)}
           </tr></thead>
           <tbody>
-            {shown.slice(0, LIMIT).map(({ m, list, res, day }) => (
+            {shown.map(({ m, list, res, day }) => (
               <tr key={m.id} {...pick.row({ m, list, res }, canOpen({ list }) ? openForm : undefined)}>
                 <td style={td}><b>{m.machine_no}</b><div style={muted}>{m.machine_name || ''}</div></td>
                 <td style={td}>{m.line_name || '—'}</td>
@@ -171,7 +172,7 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
         {!shown.length && <div style={{ padding: 14, ...muted }}>{tr('ไม่มีรายการ')}</div>}
       </div>
 

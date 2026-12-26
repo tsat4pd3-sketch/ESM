@@ -1,6 +1,7 @@
 /* 📦 แผง Kanban Std ของหน้า /products (แยกจาก `src/pages/ProductMaster.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · แท็บสินค้า + สลับแท็บอยู่ที่ ProductMaster.jsx */
 import { useState, useCallback, useEffect, useMemo } from 'react';
+import SortTable from '../../components/SortTable';
 import { supabaseDR } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import MatLabel from '../../components/MatLabel';
@@ -105,7 +106,7 @@ export function KanbanStdPanel({ canEdit, fullName }) {
 
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 0, overflow: 'hidden' }}>
         <div className="table-sticky" style={{ overflowX: 'auto' }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'var(--bg2)' }}>
                 {/* ยุบ "Part Name + Mat No." เป็นคอลัมน์เดียว — <MatLabel> ให้ครบ Part No./ชื่อ/MAT (30/09) */}
@@ -160,7 +161,7 @@ export function KanbanStdPanel({ canEdit, fullName }) {
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       </div>
 

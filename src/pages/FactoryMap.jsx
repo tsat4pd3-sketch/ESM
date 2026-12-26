@@ -3005,7 +3005,6 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             <input type="date" value={reviewDate} max={getWorkDate()} onChange={e => e.target.value && setReviewDate(e.target.value)}
               style={{ width: 150, padding: '6px 8px', borderRadius: 'var(--ctl-r)', fontSize: 13, textAlign: 'center' }} />
             <button onClick={() => setReviewDate(d => (d < getWorkDate() ? shiftDate(d, 1) : d))} disabled={reviewDate >= getWorkDate()} style={{ ...navBtn, opacity: reviewDate >= getWorkDate() ? 0.4 : 1 }}>▶</button>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{fmtThaiDate(reviewDate)}</span>
             {reviewLoading && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
             {reviewError && <span style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 700 }}>⚠ {tr("โหลดยอดของวันนี้ไม่สำเร็จ — ผังเป็น 0 ไม่ใช่ \"ไม่มีการผลิต")}"</span>}
           </>)}

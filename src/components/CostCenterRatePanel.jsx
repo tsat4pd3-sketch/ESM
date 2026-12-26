@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import SortTable from './SortTable';
 import { supabase } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import CollapseCard from './CollapseCard';
@@ -19,6 +20,7 @@ import { localDateStr as todayStr } from '../utils/workDate';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 import PlantScopeNote from './PlantScopeNote';
+import { fmtDate } from '../utils/dateFormat';
 /* ═══ 💰 Activity Rate ต่อ Cost Center — แผงใน /org-setup (2026-08-11) ═══
    rate ที่บัญชีคำนวณ ต่อ cost center (ก้อนตาม RATE_COMPONENTS) — ใช้แปลงผล Improvement เป็น cost saving
    ลิสต์ cost center = union จากผังองค์กร (org_nodes.cost_center) + ไลน์ผลิต (production_lines.cost_center)
@@ -185,7 +187,7 @@ export default function CostCenterRatePanel({ nodes, lines, scope = null }) {
         <PlantScopeNote scope={scope} hidden={hiddenByPlant} />
         {!(scope && (scope.mode === 'pick' || scope.mode === 'upper')) && (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', maxHeight: 420 }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
             <thead style={{ background: 'var(--bg2)' }}>
               <tr>
                 {/* ⚠️ หัวตารางต้อง generate จาก RATE_COMPONENTS เหมือน body —
@@ -237,7 +239,7 @@ export default function CostCenterRatePanel({ nodes, lines, scope = null }) {
                       ))}
                       <td style={{ padding: '7px 10px', fontSize: 12, textAlign: 'right', fontFamily: 'monospace', fontWeight: 800, color: cur ? 'var(--accent)' : 'var(--muted)' }}>{total != null ? fmtBaht(total) : '—'}</td>
                       <td style={{ padding: '7px 10px', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-                        {cur ? cur.effective_from : '—'}
+                        {cur ? fmtDate(cur.effective_from) : '—'}
                         {hist.length > 1 && (
                           <button onClick={() => setHistOpen(p => ({ ...p, [cc]: !open }))} style={{ marginLeft: 6, background: 'none', border: 'none', color: 'var(--accent)', fontSize: 11, cursor: 'pointer', fontWeight: 700 }}>
                             {tr('ประวัติ')} {hist.length} {open ? '▲' : '▼'}
@@ -259,7 +261,7 @@ export default function CostCenterRatePanel({ nodes, lines, scope = null }) {
                     </tr>
                     {open && hist.map(r => (
                       <tr key={r.id} style={{ background: 'var(--bg3)' }}>
-                        <td style={{ padding: '4px 10px 4px 24px', fontSize: 11, color: 'var(--muted)', fontFamily: 'monospace' }}>↳ {r.effective_from}</td>
+                        <td style={{ padding: '4px 10px 4px 24px', fontSize: 11, color: 'var(--muted)', fontFamily: 'monospace' }}>↳ {fmtDate(r.effective_from)}</td>
                         <td style={{ padding: '4px 10px', fontSize: 11, color: 'var(--muted)' }}>{r.note || ''}</td>
                         {RATE_COMPONENTS.map(c => (
                           <td key={c.key} style={{ padding: '4px 10px', fontSize: 11, textAlign: 'right', fontFamily: 'monospace', color: 'var(--muted)' }}>{fmtBaht(Number(r[c.field]) || 0)}</td>
@@ -278,7 +280,7 @@ export default function CostCenterRatePanel({ nodes, lines, scope = null }) {
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
         </div>
         )}
         {canEdit ? (

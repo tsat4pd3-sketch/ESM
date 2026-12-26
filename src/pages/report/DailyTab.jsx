@@ -1,6 +1,7 @@
 /* 📋 แท็บ `DailyTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
 import { useContext, useState, useEffect, useMemo, useRef } from 'react';
+import SortTable from '../../components/SortTable';
 import { logSectionOf, logTeamOf, logLineIdOf } from '../../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้ (`select('*')` ได้คอลัมน์ตรึงมาแล้ว)
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
@@ -204,7 +205,7 @@ table{border-collapse:collapse;width:100%}
       </FilterBar>
       {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-          <table style={{ minWidth: 500 }}>
+          <SortTable style={{ minWidth: 500 }}>
             <thead><tr><th>{trI18n('โปรไฟล์')}</th><th>ID</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('แผนก')}</th><th>PPE</th><th>{trI18n('จุดงาน')}</th></tr></thead>
             <tbody>
               {emptyKind ? (
@@ -226,7 +227,7 @@ table{border-collapse:collapse;width:100%}
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

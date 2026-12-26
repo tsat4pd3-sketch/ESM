@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useContext, useCallback, useRef } from 'react';
+import SortTable from '../components/SortTable';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -279,7 +280,7 @@ export default function PmCoordination() {
         </div>
       ) : (
         <div className="table-sticky" style={{ overflowX: 'auto', maxHeight: 'calc(100vh - 260px)', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-          <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+          <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
             <thead>
               <tr>{[tr("แผน"), tr("เครื่อง"), tr("ไลน์"), tr("ช่วงวันที่"), tr("งานถัดไป"), tr("ความคืบหน้า"), tr("สถานะ"), ''].map((h, i) => <th key={i} style={{ textAlign: 'left' }}>{tr(h)}</th>)}</tr>
             </thead>
@@ -291,7 +292,7 @@ export default function PmCoordination() {
                   fullName={fullName} lines={lines} onEdit={() => editPlan(p)} onDelete={() => delPlan(p)} onReload={load} byBar={byBar} />
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
 
@@ -387,7 +388,7 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
         <td style={{ color: 'var(--muted)', width: 24 }}>{open ? '▾' : '▸'}</td>
       </tr>
       {open && (
-        <tr style={{ cursor: 'default' }}>
+        <tr data-detail="" style={{ cursor: 'default' }}>
           <td colSpan={8} style={{ background: 'var(--bg2)', padding: '10px 14px' }} onClick={e => e.stopPropagation()}>
            <div style={detailBox}>
             {/* 🪜 ถึงขั้นไหน — กฎ pmCoordinationFlow() (utils/stepFlow.js) · UI §6.30 */}

@@ -15,6 +15,7 @@
    ⚠️ แท็บย่อยใช้ `?view=` ไม่ใช่ `?tab=` (หน้าแม่ /pm ใช้ ?tab= อยู่ — UI §6.8 ข้อ 2.4)
    ═══════════════════════════════════════════════════════════════════════════ */
 import { useState, useEffect, useMemo, useContext, useCallback } from 'react';
+import SortTable from '../components/SortTable';
 import { useNavigate } from 'react-router-dom';
 import { fmtBaht } from '../utils/costSaving';
 import { UserContext } from '../App';
@@ -263,12 +264,12 @@ export default function MaintenanceLevels() {
         </div>
       ) : view === 'todo' ? (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+          <SortTable limit={limit} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               {[trI18n("ความด่วน"), trI18n("อุปกรณ์"), trI18n("ควรทำ"), trI18n("เพราะอะไร (ข้อมูลจริง)"), trI18n("ภายใน"), ''].map(h => <th key={h} style={th}>{trI18n(h)}</th>)}
             </tr></thead>
             <tbody>
-              {acts.slice(0, limit).map(a => (
+              {acts.map(a => (
                 <tr key={a.key}>
                   <td style={td}><Chip color={PRIORITY[a.priority].color} title={trI18n(PRIORITY[a.priority].hint)}>{trI18n(PRIORITY[a.priority].label)}</Chip></td>
                   <td style={td}><EquipCell it={a.item} /></td>
@@ -283,16 +284,16 @@ export default function MaintenanceLevels() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       ) : (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1080 }}>
+          <SortTable limit={limit} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1080 }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               {[trI18n("อุปกรณ์"), trI18n("① แผน PM"), trI18n("② เสีย 30 วัน"), trI18n("ต่อ 100 ชม.เดิน"), trI18n("แนวโน้ม"), 'MTBF', trI18n("คาดเสียครั้งถัดไป"), trI18n("เวลาหยุดที่คาด 30 วัน"), trI18n("≈ มูลค่า"), trI18n("③ คำแนะนำ")].map(h => <th key={h} style={th}>{trI18n(h)}</th>)}
             </tr></thead>
             <tbody>
-              {scoped.slice(0, limit).map(it => {
+              {scoped.map(it => {
                 const pm = pvMeta(it.pv.status);
                 const tr = TREND_META[it.pd.trend];
                 const top = it.actions.length ? Math.min(...it.actions.map(a => a.priority)) : null;
@@ -331,7 +332,7 @@ export default function MaintenanceLevels() {
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
       {shownRows.length > limit && (

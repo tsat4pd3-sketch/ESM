@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useMemo } from 'react';
+import SortTable from './SortTable';
 import { Link } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
@@ -169,7 +170,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
       {!rows.length ? <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('ยังไม่มียอดผลิตในช่วง 120 วันล่าสุด')}</div>
         : !shown.length ? <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('ไม่มีไลน์ที่ตรงกับตัวกรอง')}{droppedNoLine ? ` · ${tr("อีก")} ${droppedNoLine} ${tr("ไลน์ไม่ตรงทะเบียน กรองตามไลน์ไม่ได้")}` : ''}</div> : (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-          <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780 }}>
+          <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780 }}>
             <thead>
               <tr style={{ color: 'var(--muted)' }}>
                 {[[tr("ไลน์"), 'left'], [tr("อุปกรณ์"), 'left'], [tr("30 วัน (ชิ้น)"), 'right'], [tr("90 วัน"), 'right'], [tr("ทั้งช่วง"), 'right'], [tr("อัตรา/วันเดินงาน"), 'right'], [tr("วันเดินงาน 30 วัน"), 'right'], [tr("ผลิตล่าสุด"), 'left']].map(([h, al]) => <th key={h} style={{ textAlign: al }}>{h}</th>)}
@@ -198,7 +199,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                     <tr style={{ background: 'var(--bg2)', cursor: 'default' }}>
                       <td colSpan={8} style={{ padding: '6px 10px 10px 26px' }}>
                         {!r.eq.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไลน์นี้ยังไม่มีอุปกรณ์ลงทะเบียนในระบบ (ตั้งได้ที่ ทะเบียนเครื่องจักร)')}</div> : (
-                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                          <SortTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                             <thead>
                               <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
                                 {[tr("อุปกรณ์"), tr("ชนิด"), tr("ยอดตั้งแต่ PM ล่าสุด"), tr("เกณฑ์ PM"), tr("ความคืบหน้า"), tr("คาดถึงเกณฑ์")].map(h => <th key={h} style={{ padding: '4px 8px', fontWeight: 700 }}>{tr(h)}</th>)}
@@ -258,7 +259,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                                 );
                               })}
                             </tbody>
-                          </table>
+                          </SortTable>
                         )}
                       </td>
                     </tr>
@@ -266,7 +267,7 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                 </Fragment>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
 

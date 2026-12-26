@@ -1,4 +1,5 @@
 import { urlToDataUrl } from '../lib/printHelpers.js';
+import SortTable from '../components/SortTable';
 import { AttachImage } from '../components/ImageLightbox';
 import { useState, useEffect, useContext, useMemo, useRef, forwardRef, useImperativeHandle } from 'react';
 import { orgValues, orgNodeCompare } from '../utils/listOrder';
@@ -988,7 +989,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
       )}
       {loading ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div> : (
         <div className="card table-sticky" style={{ overflowX: 'auto', padding: 0 }}>
-          <table className="tbl-line" style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
+          <SortTable className="tbl-line" style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
             <thead>
               <tr>
                 <th style={{ ...thStd, minWidth: 100, textAlign: 'center' }}>{tr('วันที่')}</th>
@@ -1039,7 +1040,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 </td></tr>
               )}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
 
@@ -1233,7 +1234,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   );
                 })()}
                 <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                  <table className="tbl-line" style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse' }}>
+                  <SortTable className="tbl-line" style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ fontSize: 12 }}>
                         <th style={{ ...thStd, textAlign: 'left' }}>{tr('พนักงาน')}</th>
@@ -1279,7 +1280,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                         <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)', padding: 16, fontSize: 12 }}>{tr('ยังไม่มีพนักงาน — ค้นหาด้านบนเพื่อเพิ่ม')}</td></tr>
                       )}
                     </tbody>
-                  </table>
+                  </SortTable>
                 </div>
               </div>
 

@@ -859,13 +859,13 @@ export default function AddUser() {
 
   const pick = useRowPick(view);
 
-  // หัวตารางกดเรียงได้ — ลูกศรบอกคอลัมน์+ทิศทางที่ใช้อยู่
+  // หัวตารางกดเรียงได้ — AZ/ZA บอกคอลัมน์+ทิศทางที่ใช้อยู่ (ui-standard §5)
   const Th = ({ label, sortKey, style }) => (
-    <th onClick={() => toggleSort(sortKey)} title={tr('คลิกเพื่อเรียง')}
-      style={{ ...style, cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}>
-      {label} <span style={{ fontSize: 11, opacity: sort.key === sortKey ? 1 : 0.35 }}>
-        {sort.key === sortKey ? (sort.dir === 'asc' ? '▲' : '▼') : '⇅'}
-      </span>
+    <th style={{ ...style, whiteSpace: 'nowrap' }} aria-sort={sort.key !== sortKey ? 'none' : sort.dir === 'asc' ? 'ascending' : 'descending'}>
+      <button type="button" className={`ui-sort-btn${sort.key === sortKey ? ' sorted' : ''}`} onClick={() => toggleSort(sortKey)}>
+        <span>{label}</span>
+        <span className="ui-az" aria-label={tr('เรียงลำดับ')}>{sort.key === sortKey && sort.dir !== 'asc' ? 'ZA' : 'AZ'}</span>
+      </button>
     </th>
   );
 

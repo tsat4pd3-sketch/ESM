@@ -15,6 +15,7 @@
    ⚠️ downtime 90 วัน > 8,000 แถว → ต้องดึงผ่าน `fetchAllRows` (กับดัก 1000 แถวของ PostgREST)
    ═══════════════════════════════════════════════════════════════════════════ */
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
 import LineSelect from './LineSelect';
@@ -337,7 +338,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
         </div>
       ) : (
         <div className="table-sticky" style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
             <thead style={{ background: 'var(--bg2)', position: 'sticky', top: 0, zIndex: 1 }}>
               <tr>
                 <th style={th}>{trI18n('อุปกรณ์')}</th>
@@ -402,7 +403,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

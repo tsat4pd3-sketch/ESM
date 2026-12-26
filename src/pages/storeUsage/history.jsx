@@ -4,6 +4,7 @@
      docs  ใบที่จบแล้ว   — ใบจอง + ใบขอเบิก สถานะ จ่ายของแล้ว / ตีกลับ ของเดือนนั้น
    อ่านอย่างเดียว · เพดาน 1000 แถว/คิวรี ⇒ บอกบนจอเมื่อชนเพดาน (ห้ามตัดเงียบ) */
 import { useEffect, useMemo, useState } from 'react';
+import SortTable from '../../components/SortTable';
 import { supabase } from '../../supabaseClient';
 import KpiTile from '../../components/KpiTile';
 import FilterBar from '../../components/FilterBar';
@@ -71,7 +72,7 @@ export function TxnHistory({ cc, month, tick, q, onLoaded, plain }) {
       </FilterBar>
       {!loading && !rows.length ? <div style={muted}>{tr('ไม่มีความเคลื่อนไหวในเดือนนี้')}</div> : (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เวลา')}</th><th style={th}>{tr('ชนิด')}</th><th style={th}>{tr('วัสดุ')}</th><th style={th}>Cost Center</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('สโตร์ ±')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('แผนก ±')}</th>
@@ -89,7 +90,7 @@ export function TxnHistory({ cc, month, tick, q, onLoaded, plain }) {
                 <td style={td}>{r.by_name || '—'}</td>
                 <td style={{ ...td, ...muted }}>{r.note || ''}</td>
               </tr>))}</tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>
@@ -128,7 +129,7 @@ export function DocHistory({ cc, month, tick, q, onLoaded }) {
       <div style={muted}>{loading ? tr('กำลังโหลด…') : `${rows.length} ${tr('ใบ')} · ${tr('ใบจอง = ของเดือนที่เลือก · ใบขอเบิก = ที่จบในเดือนที่เลือก')}`}</div>
       {!loading && !rows.length ? <div style={muted}>{tr('ยังไม่มีใบที่จบแล้วในเดือนนี้')}</div> : (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('ใบ')}</th><th style={th}>Cost Center</th><th style={th}>{tr('ผู้เปิดใบ')}</th>
               <th style={th}>{tr('สถานะ')}</th><th style={th}>{tr('เหตุผล / ตีกลับเพราะ')}</th><th style={th}>{tr('อัปเดตล่าสุด')}</th>
@@ -142,7 +143,7 @@ export function DocHistory({ cc, month, tick, q, onLoaded }) {
                 <td style={{ ...td, ...muted }}>{r.status === 'rejected' ? (r.reject_reason || '—') : (r.reason || '—')}</td>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtTs(r.updated_at)}</td>
               </tr>))}</tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

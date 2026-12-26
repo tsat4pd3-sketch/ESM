@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import SortTable from './SortTable';
 import {
   histogram, controlChartXmR, scatter, fishbone, checkSheet, stratify, runChart, BONES,
 } from '../utils/qc7';
@@ -231,7 +232,7 @@ export function CheckSheet({ records, rowOf, colOf, rowLabel = 'อุปกร�
   return (
     <>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ borderCollapse: 'collapse', fontSize: 11.5, width: '100%' }}>
+        <SortTable style={{ borderCollapse: 'collapse', fontSize: 11.5, width: '100%' }}>
           <thead>
             <tr>
               <th style={{ textAlign: 'left', padding: '4px 6px', color: 'var(--muted)', fontWeight: 700, position: 'sticky', left: 0, background: 'var(--card)' }}>{rowLabel} \ {colLabel}</th>
@@ -263,7 +264,7 @@ export function CheckSheet({ records, rowOf, colOf, rowLabel = 'อุปกร�
               <td style={{ padding: '4px 6px', textAlign: 'center', fontWeight: 800, color: 'var(--accent)' }}>{cs.total}</td>
             </tr>
           </tbody>
-        </table>
+        </SortTable>
       </div>
       {/* ตัดหางเงียบ = ตารางโกหกยอดรวม — ต้องบอกเสมอว่าซ่อนไปเท่าไหร่ */}
       {(cs.hiddenRows > 0 || cs.hiddenCols > 0) && (

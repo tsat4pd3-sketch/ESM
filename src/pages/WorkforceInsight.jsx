@@ -1,4 +1,5 @@
 import { fmtAxis } from '../utils/chartAxis';
+import SortTable from '../components/SortTable';
 import { sortLike } from '../utils/listOrder';
 import { useState, useEffect, useMemo, useContext, Fragment } from 'react';
 import { supabase } from '../supabaseClient';
@@ -37,7 +38,7 @@ import { chartAnim } from '../utils/motion';
 import SectionScopeSelect from '../components/SectionScopeSelect';
 import useOrgScope from '../utils/useOrgScope';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
-import { monthsShort, yearDisplay } from '../utils/dateFormat';
+import { monthsShort, yearDisplay, fmtDate } from '../utils/dateFormat';
 import { getWorkDate, bkkDateStr } from '../utils/workDate';
 import { ALL_FROM, bucketKey, bucketAxis, bucketLabel, rangeDays } from '../utils/timeRange';
 import Switch from '../components/Switch';
@@ -305,13 +306,13 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
       )}
 
       <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-        <table style={{ minWidth: 480 }}>
+        <SortTable style={{ minWidth: 480 }}>
           <thead><tr><th>{trI18n('วันที่')}</th><th>{trI18n('มาทำงาน')}</th><th>{trI18n('ลา')}</th><th>{trI18n('ขาด')}</th><th>OT</th><th>{trI18n('รวมเช็คชื่อ')}</th></tr></thead>
           <tbody>
             {daily.length === 0 ? <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 20 }}>{trI18n('ไม่มีข้อมูล')}</td></tr>
               : [...daily].reverse().map(d => (
                 <tr key={d.date}>
-                  <td style={{ fontWeight: 600 }}>{d.date}</td>
+                  <td style={{ fontWeight: 600 }}>{fmtDate(d.date)}</td>
                   <td style={{ color: 'var(--accent)', fontWeight: 700 }}>{d.present}</td>
                   <td style={{ color: 'var(--amber)' }}>{d.leave}</td>
                   <td style={{ color: d.absent > 0 ? 'var(--red)' : 'var(--muted)' }}>{d.absent}</td>
@@ -320,7 +321,7 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
                 </tr>
               ))}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );
@@ -462,15 +463,15 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
       )}
 
       <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-        <table style={{ minWidth: 640 }}>
+        <SortTable limit={300} style={{ minWidth: 640 }}>
           <thead><tr><th>{trI18n('วันที่')}</th><th>{trI18n('กะ')}</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('ไลน์')}</th><th>{trI18n('จุดเดิม → จุดใหม่')}</th><th>{trI18n('เวลา')}</th><th>{trI18n('ผู้มอบหมาย')}</th></tr></thead>
           <tbody>
             {moves.length === 0 ? <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)', padding: 20 }}>{trI18n('ไม่มีการย้ายจุดงานในช่วงนี้')}</td></tr>
-              : moves.slice(0, 300).map((mv, i) => {
+              : moves.map((mv, i) => {
                 const emp = empById[mv.employee_id];
                 return (
                   <tr key={i}>
-                    <td style={{ fontWeight: 600, fontSize: 12 }}>{mv.work_date}</td>
+                    <td style={{ fontWeight: 600, fontSize: 12 }}>{fmtDate(mv.work_date)}</td>
                     <td style={{ fontSize: 12 }}>{mv.shift === 'night' ? '🌙' : '☀️'}</td>
                     <td>{emp?.name || '—'} <span style={{ color: 'var(--muted)', fontSize: 11 }}>{emp?.employee_id_code}</span></td>
                     <td style={{ fontSize: 12, color: 'var(--text2)' }}>{mv.line_name}</td>
@@ -481,7 +482,7 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
                 );
               })}
           </tbody>
-        </table>
+        </SortTable>
         {moves.length > 300 && <div style={{ padding: 10, textAlign: 'center', fontSize: 12, color: 'var(--muted)' }}>{trI18n('แสดง 300 รายการล่าสุด จากทั้งหมด')} {moves.length} {trI18n('รายการ — ดาวน์โหลด CSV เพื่อดูครบ')}</div>}
       </div>
     </div>
@@ -666,7 +667,7 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
 
       <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16 }}>
         <div style={{ padding: '10px 14px', fontWeight: 700, fontSize: 13, borderBottom: '1px solid var(--border)' }}>{trI18n('รายชื่อที่ inactive — รู้วันที่ออก (ออกในช่วงที่เลือก)')} · {knownExits.length} {trI18n("คน")}</div>
-        <table style={{ minWidth: 640 }}>
+        <SortTable style={{ minWidth: 640 }}>
           <thead><tr><th>{trI18n('รหัส')}</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('ส่วนงาน')}</th><th>{trI18n('แผนก')}</th><th>{trI18n('ตำแหน่ง')}</th><th>{trI18n('เริ่มงาน')}</th><th>{trI18n('ออกงาน')}</th><th>{trI18n('อายุงาน')}</th></tr></thead>
           <tbody>
             {knownExits.length === 0 ? <tr><td colSpan={8} style={{ textAlign: 'center', color: 'var(--muted)', padding: 20 }}>{trI18n('ไม่มีข้อมูล')}</td></tr>
@@ -679,14 +680,14 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
                     <td>{x.emp.section || '—'}</td>
                     <td style={{ color: 'var(--muted)', fontSize: 12 }}>{x.emp.department || '—'}</td>
                     <td style={{ fontSize: 12 }}>{positionLabel(x.emp.position)}</td>
-                    <td style={{ fontSize: 12 }}>{isValidStartDate(x.emp.start_date, today) ? x.emp.start_date : (x.emp.start_date ? trI18n('⚠ ผิดปกติ') : '—')}</td>
-                    <td style={{ fontSize: 12, color: 'var(--red)' }}>{bkkDateStr(x.exitAt)}</td>
+                    <td style={{ fontSize: 12 }}>{isValidStartDate(x.emp.start_date, today) ? fmtDate(x.emp.start_date) : (x.emp.start_date ? trI18n('⚠ ผิดปกติ') : '—')}</td>
+                    <td style={{ fontSize: 12, color: 'var(--red)' }}>{fmtDate(bkkDateStr(x.exitAt))}</td>
                     <td style={{ fontSize: 12 }}>{tenure != null ? `${tenure.toLocaleString()} ${trI18n("วัน")}` : '—'}</td>
                   </tr>
                 );
               })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
 
       {unknownExits.length > 0 && (
@@ -937,7 +938,7 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
           {onlyOver ? `${trI18n("คนที่ทำ OT ตั้งแต่")} ${threshold} ${trI18n("วันขึ้นไป")}` : trI18n("คนที่ทำ OT ทั้งหมด")} — {monthLabel(month)} ({shown.length} {trI18n("คน")})
           <span style={{ fontWeight: 400, color: 'var(--muted)', marginLeft: 8, fontSize: 11.5 }}>{trI18n('คลิกแถวเพื่อดูรายวัน')}</span>
         </div>
-        <table style={{ minWidth: 980 }}>
+        <SortTable style={{ minWidth: 980 }}>
           <thead>
             <tr>
               <th style={{ width: 40 }}>#</th><th>{trI18n('รหัส')}</th><th>{trI18n('ชื่อ - นามสกุล')}</th><th>{trI18n('ตำแหน่ง')}</th><th>{trI18n('ส่วน')}</th><th>{trI18n('ฝ่าย')}</th>
@@ -1003,7 +1004,7 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
               );
             })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
 
       {topReasons.length > 0 && (

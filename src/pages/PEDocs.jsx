@@ -1,4 +1,5 @@
 import { ImportButton, importTool } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import SortTable from '../components/SortTable';
 import { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import { MoreMark } from '../components/InfoMore';
 import { useObjectUrl } from '../utils/useObjectUrl';
@@ -564,7 +565,7 @@ export default function PEDocs() {
                 )}
               </div>
               <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+                <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
                   <thead style={{ background: 'var(--bg2)' }}>
                     <tr>{['OP', tr("ชนิด"), tr("ชื่อกระบวนการ"), tr("รูป"), tr("เครื่อง"), tr("ไลน์/พื้นที่"), 'Child part / Nut', 'CC/SC', tr("เชื่อม"), 'FMEA', 'CP', ''].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
                   </thead>
@@ -599,7 +600,7 @@ export default function PEDocs() {
                       );
                     })}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             </div>
           )}
@@ -677,7 +678,7 @@ export default function PEDocs() {
                 </button>
               )}
               <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
+                <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
                   <thead style={{ background: 'var(--bg2)' }}>
                     <tr>{['OP', 'No.', 'Characteristics (Product / Process)', 'CC/SC', tr("ผู้คุม"), 'Spec/Tolerance', tr("วิธีวัด"), 'Sample', tr("ความถี่"), 'Control method', 'Reaction plan', ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
                   </thead>
@@ -714,7 +715,7 @@ export default function PEDocs() {
                       );
                     })}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             </div>
           )}
@@ -729,7 +730,7 @@ export default function PEDocs() {
                 </button>
               )}
               <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+                <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
                   <thead style={{ background: 'var(--bg2)' }}>
                     <tr>{[tr("เอกสาร"), 'Rev', tr("วันที่"), 'Suffix (Part no.)', 'ECN', tr("เนื้อหาการแก้ไข"), tr("ต้นเหตุ"), tr("ออก/ตรวจ/รับรอง"), ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={thSt}>{tr(h)}</th>)}</tr>
                   </thead>
@@ -754,7 +755,7 @@ export default function PEDocs() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             </div>
           )}

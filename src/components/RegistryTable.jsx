@@ -12,6 +12,7 @@
 
 import useLang from '../utils/useLang';
 import { nextSort } from '../utils/tableSort';
+import SortTable from './SortTable';
 
 export const regTh = { textAlign: 'left', padding: '8px 8px', fontSize: 11.5, fontWeight: 800, color: 'var(--text2)', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
 export const regTd = { padding: '7px 8px', fontSize: 12.5, borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
@@ -45,10 +46,12 @@ export function RegStatRow({ children }) {
   return <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>{children}</div>;
 }
 
-export function RegTable({ minWidth = 1080, oneLine = true, children }) {
+/** `sortable` = ทุกหัวคอลัมน์กดเรียงได้เอง (`<SortTable>`) — ตารางที่ใช้ `RegSortTh` อยู่แล้วไม่ต้องใส่ */
+export function RegTable({ minWidth = 1080, oneLine = true, sortable = false, children }) {
+  const Table = sortable ? SortTable : 'table';
   return (
     <div className="table-sticky" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-      <table className={oneLine ? 'tbl-line' : undefined} style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>{children}</table>
+      <Table className={oneLine ? 'tbl-line' : undefined} style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>{children}</Table>
     </div>
   );
 }

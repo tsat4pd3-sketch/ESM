@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useContext } from 'react';
+import SortTable from '../components/SortTable';
 import { useNavigate } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -354,7 +355,7 @@ export default function FlowTower() {
           : S.blocks.length === 0 ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ทุกพาร์ทตั้งขนาดล็อตครบแล้ว')}</div>
             : (
               <div style={{ overflowX: 'auto' }}>
-                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <SortTable limit={12} className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead><tr style={{ background: 'var(--bg2)' }}>
                     {/* ยุบ "ชื่อพาร์ท + MAT" เป็นคอลัมน์เดียว — <MatLabel> ให้ครบ Part No./ชื่อ/MAT (30/09) */}
                     {[tr("ชิ้นงาน"), tr("ค้างสะสม"), tr("ปลายทาง"), tr("ค่าที่เสนอ"), ''].map((h, i) => (
@@ -362,7 +363,7 @@ export default function FlowTower() {
                     ))}
                   </tr></thead>
                   <tbody>
-                    {S.blocks.slice(0, 12).map(b => (
+                    {S.blocks.map(b => (
                       <tr key={b.mat_no} style={{ borderTop: '1px solid var(--border)' }}>
                         <td style={{ padding: '7px 12px', maxWidth: 340 }}><MatLabel mat={b.mat_no} name={b.part_name} /></td>
                         <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 800, color: 'var(--red)' }}>{fmt(b.pending_qty)}</td>
@@ -385,7 +386,7 @@ export default function FlowTower() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortTable>
                 {S.blocks.length > 12 && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>{tr('…และอีก')} {S.blocks.length - 12} {tr('พาร์ท')}</div>}
                 {!canFix && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>{tr('ดูอย่างเดียว — การตั้งขนาดล็อตต้องมีสิทธิ์แก้ข้อมูลสินค้า')}</div>}
               </div>
@@ -396,7 +397,7 @@ export default function FlowTower() {
       <div style={{ ...card, padding: '14px 16px' }}>
         <div style={{ fontSize: 14, fontWeight: 900, marginBottom: 10, fontFamily: 'var(--font-display)' }}>{tr('ข้อต่อของสายข้อมูล — ใครส่งให้ใคร ด้วยกลไกอะไร')}</div>
         <div style={{ overflowX: 'auto' }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr style={{ background: 'var(--bg2)' }}>
               {[tr("ช่วง"), tr("กลไก"), tr("สถานะ"), tr("หลักฐานจากข้อมูลจริง")].map(h => (
                 <th key={h} style={{ padding: '7px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{tr(h)}</th>
@@ -423,7 +424,7 @@ export default function FlowTower() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
         <div style={{ marginTop: 10, fontSize: 11, color: 'var(--muted)', lineHeight: 1.6 }}>
           <b>{tr('⚪ ยังไม่ใช้')}</b> = {tr("แผนกนั้นยังไม่เริ่มทดลองใช้ (โปรเจคทยอยขยายผลรายแผนก")}) — <b>{tr('ไม่ใช่ระบบพัง')}</b> ·

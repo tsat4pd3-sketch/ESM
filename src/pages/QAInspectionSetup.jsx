@@ -10,6 +10,7 @@
  * ตาราง: qa_parts, qa_part_drawings, qa_inspection_items (MAIN project) — เขียนได้เฉพาะ qa:manage
  */
 import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import SortTable from '../components/SortTable';
 import { AnimatePresence } from 'framer-motion';
 import { canWriteLine, writeBlockText } from '../utils/writeScope';
 import { qaWriteCtx } from '../utils/qaViewScope';
@@ -513,7 +514,7 @@ export default function QAInspectionSetup() {
                 )}
               </div>
               <div className="table-sticky" style={{ overflowX: 'auto' }}>
-                <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+                <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
                   <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
                     <th style={thSt}>No.</th><th style={thSt}>Inspection item</th><th style={thSt}>{tr('ชนิด')}</th>
                     <th style={thSt}>Quality standard</th><th style={thSt}>Inspection equipment</th>
@@ -560,7 +561,7 @@ export default function QAInspectionSetup() {
                       </td></tr>
                     )}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             </div>
           </div>

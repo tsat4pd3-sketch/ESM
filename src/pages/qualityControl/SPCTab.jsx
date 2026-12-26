@@ -1,6 +1,7 @@
 /* 📦 SPCTab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useContext, useMemo, useState, useRef, useEffect, useCallback } from 'react';
+import SortTable from '../../components/SortTable';
 import { ResponsiveContainer, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Line, BarChart, Bar, Cell } from 'recharts';
 import { chartAnim } from '../../utils/motion';
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
@@ -438,7 +439,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
           </div>
           {partRes.err && <div style={{ fontSize: 12, color: 'var(--red)', padding: '0 14px 8px' }}>⚠️ {partRes.err}</div>}
           <div className="table-sticky" style={{ maxHeight: 320, overflow: 'auto' }}>
-            <table style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
+            <SortTable style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={thSt}>#</th><th style={thSt}>{trI18n('จุดวัด')}</th><th style={thSt}>Spec (LSL – USL)</th>
                 <th style={{ ...thSt, textAlign: 'right' }}>n</th><th style={{ ...thSt, textAlign: 'right' }}>Mean</th>
@@ -469,7 +470,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                   </span></td></tr>
                 )}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </div>
       )}
@@ -596,7 +597,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                   <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 4 }}><Icon glyph="📋" size="1em" /> {trI18n('ค่าจากใบตรวจ')} ({sheetRows.length} {trI18n('ค่าล่าสุด')})</div>
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{trI18n('อ่านอย่างเดียว — แก้/เพิ่มค่าที่แท็บใบตรวจ (Check Sheet)')}</div>
                   <div style={{ maxHeight: 290, overflowY: 'auto', overflowX: 'auto' }}>
-                    <table style={{ width: '100%', minWidth: 420, borderCollapse: 'collapse' }}>
+                    <SortTable style={{ width: '100%', minWidth: 420, borderCollapse: 'collapse' }}>
                       <thead><tr>
                         <th style={thSt}>{trI18n('วันที่')}</th><th style={thSt}>{trI18n('กะ')}</th><th style={thSt}>{trI18n('รอบ/ชิ้น')}</th>
                         <th style={thSt}>{trI18n('ค่าวัด')}</th><th style={thSt}>{trI18n('ผู้ตรวจ')}</th>
@@ -608,7 +609,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                           return (
                             <tr key={r.id}>
                               <td style={tdSt}>{fmtD(r.work_date)}</td>
-                              <td style={tdSt}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
+                              <td style={tdSt} data-sort={r.shift === 'night' ? 2 : 1}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
                               <td style={tdSt}>{r.round_no ?? '—'}/{r.piece_no}</td>
                               <td style={{ ...tdSt, fontFamily: 'monospace', fontWeight: 700, color: out ? 'var(--red)' : undefined }}>{v}</td>
                               <td style={tdSt}>{r.operator_name || '—'}</td>
@@ -617,7 +618,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                         })}
                         {sheetRows.length === 0 && <tr><td style={tdSt} colSpan={5}><span style={{ color: 'var(--muted)' }}>{partRes.loading ? trI18n('กำลังโหลด…') : trI18n('จุดนี้ยังไม่มีค่าในใบตรวจ')}</span></td></tr>}
                       </tbody>
-                    </table>
+                    </SortTable>
                   </div>
                 </>
               ) : (<>
@@ -634,7 +635,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
               ) : <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{trI18n('คุณไม่มีสิทธิ์บันทึกผลวัด (qa:record)')}</div>}
 
               <div style={{ maxHeight: 250, overflowY: 'auto', overflowX: 'auto' }}>
-                <table style={{ width: '100%', minWidth: 460, borderCollapse: 'collapse' }}>
+                <SortTable style={{ width: '100%', minWidth: 460, borderCollapse: 'collapse' }}>
                   <thead><tr>
                     <th style={thSt}>{trI18n('วันที่')}</th><th style={thSt}>{trI18n('กะ')}</th><th style={thSt}>{trI18n('ค่าวัด')}</th>
                     <th style={thSt}>X̄</th><th style={thSt}>{trI18n('ผู้วัด')}</th>{canManage && <th style={thSt}></th>}
@@ -645,7 +646,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                       return (
                         <tr key={r.id}>
                           <td style={tdSt}>{fmtD(r.work_date)}</td>
-                          <td style={tdSt}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
+                          <td style={tdSt} data-sort={r.shift === 'night' ? 2 : 1}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
                           <td style={{ ...tdSt, fontFamily: 'monospace', fontSize: 11.5 }}>{vals.join(', ')}</td>
                           <td style={{ ...tdSt, fontWeight: 700 }}>{fmtNum(mean(vals))}</td>
                           <td style={tdSt}>{r.operator_name || '—'}</td>
@@ -657,7 +658,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                     })}
                     {rows.length === 0 && <tr><td style={tdSt} colSpan={6}><span style={{ color: 'var(--muted)' }}>{trI18n('ยังไม่มีผลวัด')}</span></td></tr>}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
               </>)}
             </div>

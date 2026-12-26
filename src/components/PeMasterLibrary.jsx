@@ -157,7 +157,7 @@ export default function PeMasterLibrary({ masters, masterItems, proposals, usage
         {view === 'manage' && canApprove && !hosted && <button style={{ ...btn(), marginLeft: 'auto' }} onClick={openNewMp}>{tr('+ กระบวนการ')}</button>}
       </div>
       {view === 'review' && (!reviewRows.length ? <div style={{ ...card, color: 'var(--muted)', fontSize: 12.5 }}>{tr('ไม่มีรายการรอตรวจ')}</div> : (
-        <RegTable minWidth={760}>
+        <RegTable sortable minWidth={760}>
           <thead><tr><th style={regTh}>{tr('กระบวนการ')}</th><th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('ที่มา')}</th><th style={regTh}>{tr('สถานะ')}</th>{!pick.on && <th style={regTh} />}</tr></thead>
           <tbody>
             {reviewRows.map(x => (

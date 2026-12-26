@@ -6,6 +6,7 @@
    🔴 ตู้ที่มีตู้ลูกชี้มาอยู่ ลบไม่ได้ (edge ตรวจซ้ำ) · ตั้งแม่วน/ชี้ตัวเอง = edge ปฏิเสธ
    📄 docs/ENERGY_MONITORING_DESIGN.md */
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import SortTable from './SortTable';
 import { UserContext } from '../App';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
@@ -156,7 +157,7 @@ export default function EnergyMeterSetup() {
           {tr('มิเตอร์ = ชื่อที่ข้อมูลเข้ามา (แก้ไม่ได้ ประวัติผูกอยู่) · ชื่อที่โชว์ = ชื่อบนบอร์ด (ว่าง = ใช้ชื่อมิเตอร์) · ต่อจาก = ตู้แม่ในผังจ่ายไฟ (ว่าง = ชั้นบนสุดของตู้) · ลิมิตว่าง = ไม่เตือน · เกณฑ์รอ = kW ต่ำกว่านี้ถือว่า "รอ" (ว่าง = ไม่ตัดสิน ทำงาน/รอ)')}
         </div>
         <div style={{ overflowX: 'auto' }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1100 }}>
             <thead><tr>
               <th style={th}>{tr('มิเตอร์')}</th><th style={th}>{tr('ชื่อที่โชว์')}</th><th style={th}>{tr('ตู้')}</th><th style={th}>{tr('ต่อจาก')}</th>
               <th style={th}>{tr('คำอธิบาย')}</th><th style={th}>{tr('ลิมิต kW')}</th><th style={th}>{tr('ลิมิต A')}</th><th style={th}>{tr('สเกลเกจ kW')}</th><th style={th} title={tr('kW ต่ำกว่านี้ = รอ · ว่าง = ยังไม่ตั้ง (บอร์ดไม่ตัดสินทำงาน/รอ)')}>{tr('เกณฑ์รอ (kW)')}</th>
@@ -197,7 +198,7 @@ export default function EnergyMeterSetup() {
               })}
               {!rows.length && <tr><td style={{ ...td, color: 'var(--muted)' }} colSpan={12}>{tr('ยังไม่มีตู้บนบอร์ด')}</td></tr>}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       </div>
 

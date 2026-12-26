@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo, useRef, Fragment, lazy, Suspense } from 'react';
+import SortTable from '../components/SortTable';
 import { orgValues, sortLike } from '../utils/listOrder';
 import { canWriteUnit, writeBlockText } from '../utils/writeScope';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -784,7 +785,7 @@ export default function MorningMeeting() {
         <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 700 }}>{tr('✅ ทุกใบงานได้ตามเป้า')}</div>
       ) : (
         <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', ...(bounded ? { maxHeight: 'calc(100vh - 340px)', overflowY: 'auto' } : null) }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ textAlign: 'left' }}>
                 {[tr("ไลน์"), tr("พาร์ท / ใบงาน"), tr("เป้า"), tr("ได้จริง"), tr("ขาด"), tr("สาเหตุ (อัตโนมัติจากข้อมูลที่บันทึก)"), canRecord ? '' : null].filter(v => v !== null).map((h, hi, arr) => (
@@ -827,7 +828,7 @@ export default function MorningMeeting() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

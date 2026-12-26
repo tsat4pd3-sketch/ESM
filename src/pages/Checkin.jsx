@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useMemo, useRef, Fragment } from 'react';
+import SortTable from '../components/SortTable';
 import { otHoursOfLog } from '../utils/otCost';
 import { orgValues, sortLike } from '../utils/listOrder';
 import { supabase } from '../supabaseClient';
@@ -1910,7 +1911,7 @@ export default function Checkin() {
                 ) : (
                   /* 📱 ปัดได้ทั้ง 2 แกน — 4 คอลัมน์บนจอ 390px ต้องไม่ "ล้นแล้วปัดไม่ได้" */
                   <div style={{ flex: 1, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', background: 'var(--bg2-surf)' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 420 }}>
+                    <SortTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 420 }}>
                       <thead>
                         <tr style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
                           <th style={{ textAlign: 'left',   padding: '6px 10px', fontSize: 11.5, fontWeight: 700 }}>{tr('พนักงาน')}</th>
@@ -1937,7 +1938,7 @@ export default function Checkin() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </SortTable>
                   </div>
                 )}
                 <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--muted)', display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -2277,7 +2278,7 @@ export default function Checkin() {
         </div>
       ) : (
       <div className="card table-sticky">
-        <table style={{ minWidth: 820 }}>
+        <SortTable style={{ minWidth: 820 }}>
           <thead>
             <tr>
               <th style={{ minWidth: 160 }}>{tr('พนักงาน')}</th>
@@ -2304,7 +2305,7 @@ export default function Checkin() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
       )}
 

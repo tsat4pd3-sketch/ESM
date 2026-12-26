@@ -22,11 +22,13 @@ document.documentElement.setAttribute('data-theme', new URLSearchParams(location
 function ViewMarker() { const loc = useLocation(); useEffect(() => { markView() }, [loc.pathname, loc.search]); return null }
 /* เปิดทะเบียนเมนูให้ `audit/stdsweep.mjs` อ่าน — ตรวจว่า "คุณอยู่ตรงนี้" บนรางตรงกับหมวดจริงไหม
    (`alsoIn` = หน้าที่อยู่ 2 หมวดจริงๆ ต้องถูกไฮไลต์ทั้งคู่) */
+installThaiDateFields()   // แอปจริงติดตั้งที่ src/main.jsx
 window.__NAV = NAV_ITEMS.map(i => ({ to: i.to, group: i.group, alsoIn: i.alsoIn || null }))
 import ScrollHint from '../src/components/ScrollHint'
 import MobileNavBar from '../src/components/MobileNavBar'
 import ScanWedgeGuard from '../src/components/ScanWedgeGuard'
 import { ToastContainer } from '../src/components/Toast'
+import { installThaiDateFields } from '../src/utils/thaiDateField'
 import TipHost from '../src/components/TipHost'
 import ConfirmHost from '../src/components/ConfirmHost'   // ❓ กล่องยืนยันกลาง (18/11) — ไม่มี = askConfirm ถอยไป window.confirm แล้ว sweep วัดกล่องในแอปไม่ได้
 import '../src/styles/fonts.css'

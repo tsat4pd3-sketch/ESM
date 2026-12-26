@@ -1,6 +1,7 @@
 /* 📦 EquipmentTable ของหน้า /pm-setup (แยกจาก `src/pages/PMSetup.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลักอยู่ที่ไฟล์เดิม */
 import { Fragment } from 'react';
+import SortTable from '../../components/SortTable';
 import { usePageTools } from '../../components/Page';
 import useRowPick from '../../components/RowPick';
 import { EQUIP_TYPE_LABEL } from '../../lib/pmSchedule';
@@ -20,7 +21,7 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
   const cols = rowBtns ? 7 : 6   // ต้องเท่าจำนวน <th> — ขาด 1 = แถบหัวกลุ่มไลน์ไม่เต็มแถว
   return (
     <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 230px)' }}>
-      <table className="rec-list tbl-line" style={{ minWidth: 760 }}>
+      <SortTable className="rec-list tbl-line" style={{ minWidth: 760 }}>
         <thead><tr>
           <th style={{ width: 44 }} aria-label={tr('รูป')}></th><th>{tr('อุปกรณ์')}</th><th>No.</th><th>{tr('ชนิด')}</th><th>{tr('เครื่อง')}</th>
           <th style={{ textAlign: 'right' }}>{tr('จุดตรวจ')}</th>{rowBtns && <th aria-label={tr('คำสั่ง')}></th>}
@@ -28,7 +29,7 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
         <tbody>
           {groups.map(g => (
             <Fragment key={g.key}>
-              <tr style={{ cursor: 'default' }}>
+              <tr data-group="" style={{ cursor: 'default' }}>
                 <td colSpan={cols} style={{ background: 'var(--bg3)', fontWeight: 800, fontSize: 12.5, color: g.known ? 'var(--accent)' : 'var(--muted)' }}>
                   {tr(g.label)}{g.section ? <span style={{ color: 'var(--muted)', fontWeight: 600 }}> · {g.section}</span> : null}
                   {!g.known && <span style={{ color: 'var(--muted)', fontWeight: 500 }}> {tr('— ไม่อยู่ในทะเบียนไลน์ (กรองตามไลน์ไม่ได้)')}</span>}
@@ -68,7 +69,7 @@ export function EquipmentTable({ groups, canSetup, onEdit, onDelete }) {
             </Fragment>
           ))}
         </tbody>
-      </table>
+      </SortTable>
     </div>
   )
 }

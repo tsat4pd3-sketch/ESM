@@ -5,6 +5,7 @@
    🔴 คะแนนเสี่ยง (ML) ยังไม่เปิด — ช่องนี้บอก "ยังไม่เปิด" + แท็บ ML บอกเหตุผล (ห้ามโชว์ตัวเลขปลอม)
    🔴 ข้อมูลไม่พอ/อ่านไม่ได้ = เขียนบนจอ ห้าม 0 · กรองขอบเขตแล้วต้องบอกว่าซ่อนกี่รายการ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import SortTable from '../../components/SortTable';
 import { Link, useNavigate } from 'react-router-dom';
 import KpiTile from '../../components/KpiTile';
 import NoticeBar from '../../components/NoticeBar';
@@ -57,10 +58,10 @@ function PanelHead({ title, cap }) {
 function Table({ head, children, minWidth = 860 }) {
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>
+      <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>
         <thead><tr>{head.map((h, i) => (typeof h === 'string' ? <th key={i} style={th}>{h}</th> : <th key={i} style={h.r ? thR : th}>{h.t}</th>))}</tr></thead>
         <tbody>{children}</tbody>
-      </table>
+      </SortTable>
     </div>
   );
 }

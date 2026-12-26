@@ -61,7 +61,7 @@ export default function ProductOverview({ items, bomRows, readyOf, hasComponent,
       { label: 'OP ที่ยอดถูกนับซ้ำ', value: riskOf.size, unit, ...(riskOf.size ? { tone: 'bad', note: tr('ใส่พาร์ทจริงของขั้นนี้') } : null) },
       { label: 'OP ที่ยังไม่ผูก component', value: noComp, unit, ...(noComp ? { tone: 'warn', note: tr('ตัดสต๊อกของเสียไม่ได้') } : null) },
     ]}>
-      <RegTable minWidth={980}>
+      <RegTable sortable minWidth={980}>
         <thead><tr>
           <th style={regTh}>MAT</th><th style={regTh}>{tr('ชื่อพาร์ท')}</th><th style={regTh}>{tr('ไลน์')}</th>
           <th style={regTh}>{tr('ความครบ')}</th><th style={regTh}>{tr('ยอดผลิต')}</th><th style={regTh}>{tr('สิ่งที่ต้องทำ')}</th>

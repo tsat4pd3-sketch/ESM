@@ -23,6 +23,7 @@
      title · help · emptyText · offNote (ข้อความเตือนตอนปิดใช้)
    ══════════════════════════════════════════════════════════════════════════ */
 import useRowPick from './RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
+import SortTable from './SortTable';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from './Toast';
 import { checkWrite } from '../utils/dbWrite';
@@ -184,7 +185,7 @@ export default function SimpleMasterPanel({
           )}
 
           <div style={{ maxHeight, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ background: 'var(--bg3)' }}>
                 <th style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)' }}>{tr(keyCol)}</th>
                 {fields.map(f => <th key={f.key} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)', width: f.width }}>{tr(f.label)}</th>)}
@@ -217,7 +218,7 @@ export default function SimpleMasterPanel({
                 })}
                 {shown.length === 0 && <tr><td colSpan={fields.length + extraCols.length + 2} style={{ padding: 10, color: 'var(--muted)' }}>{emptyText}</td></tr>}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </>
       )}

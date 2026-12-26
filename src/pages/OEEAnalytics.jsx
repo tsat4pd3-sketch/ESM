@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useContext, useRef } from 'react';
+import SortTable from '../components/SortTable';
 import { MoreMark } from '../components/InfoMore';
 import { naturalCompare } from '../utils/listOrder';
 import {
@@ -42,7 +43,7 @@ import useTimeRange from '../utils/useTimeRange';
 import { bucketKey, bucketLabel } from '../utils/timeRange';
 import useTabParam from '../utils/useTabParam';
 import { urlBool } from '../utils/urlInit';
-import {fmtTime, monthsShort, yearDisplay } from '../utils/dateFormat';
+import { fmtDate, fmtTime, monthsShort, yearDisplay } from '../utils/dateFormat';
 import { visibleInterval } from '../utils/usePolling';
 import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { spanDays } from '../utils/borrowDays';
@@ -1863,7 +1864,6 @@ export default function OEEAnalytics() {
             </select>
 
             <input type="date" value={tdDate} onChange={e => setTdDate(e.target.value)} />
-            <span className="filter-label">{fmtThaiDate(tdDate)}</span>
 
             <Segmented value={tdShift} onChange={setTdShift} options={SHIFT_OPTIONS} label={trI18n('กะ')} />
 
@@ -2430,7 +2430,7 @@ export default function OEEAnalytics() {
                     {tdDrillRows.length === 0 ? (
                       <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)', fontSize: 13 }}>{trI18n('ไม่มีรายการ')}</div>
                     ) : (
-                      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
+                      <SortTable style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
                         <thead><tr style={{ background: 'var(--core-head)' }}>
                           {[trI18n("ไลน์"), trI18n("กะ"), trI18n("เวลา"), trI18n("เครื่อง"), trI18n("ชิ้นงาน"), trI18n("นาที"), trI18n("หมายเหตุ / ผู้บันทึก")].map((h, i, arr) => (
                             <th key={i} style={{
@@ -2465,7 +2465,7 @@ export default function OEEAnalytics() {
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </SortTable>
                     )}
                   </div>
                 </div>
@@ -2942,7 +2942,7 @@ export default function OEEAnalytics() {
       <div style={s.section}>
         <div style={s.title}>{trI18n('ตารางสรุป')}</div>
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <SortTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ background: 'var(--core-head)', color: 'var(--text)' }}>
                 {[
@@ -2967,7 +2967,7 @@ export default function OEEAnalytics() {
               {/* ตารางโชว์เฉพาะวันที่มีข้อมูลจริง — วันตอว่างที่เติมให้แกนกราฟต่อเนื่อง (empty) ไม่ต้องขึ้นเป็นแถว */}
               {grouped.filter(g => !g.empty).map((g, i) => (
                 <tr key={g.key} style={{ borderBottom: '1px solid var(--border)', background: i % 2 ? 'var(--bg2)' : 'transparent' }}>
-                  <td style={{ padding: '7px 10px', fontWeight: 700, color: 'var(--text)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{period === 'day' ? g.key : trI18n(g.label)}</td>
+                  <td style={{ padding: '7px 10px', fontWeight: 700, color: 'var(--text)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{period === 'day' ? fmtDate(g.key) : trI18n(g.label)}</td>
                   <td style={{ padding: '7px 10px', textAlign: 'right', color: 'var(--muted)', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.count}</td>
                   <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.totalQty.toLocaleString()}</td>
                   <td style={{ padding: '7px 10px', textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: g.unplannedMin > 60 ? 'var(--red)' : 'var(--text)', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>{g.unplannedMin.toLocaleString()}</td>
@@ -2981,7 +2981,7 @@ export default function OEEAnalytics() {
                 <EmptyState row cols={8} kind={trErr.sess ? 'error' : loading ? 'loading' : 'none'} error={trErr.sess} onRetry={loadData} noneText={trI18n('ไม่มีกะปิดในช่วง/ขอบเขตที่เลือก')} />
               )}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       </div>
         </>
@@ -3027,7 +3027,7 @@ export default function OEEAnalytics() {
                 : trI18n('ไม่มีพาร์ทที่คิด OEE ได้ในช่วงที่เลือก')} />
           ) : (
             <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <SortTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: 'var(--core-head)', color: 'var(--text)' }}>
                     {[
@@ -3086,7 +3086,7 @@ export default function OEEAnalytics() {
                     );
                   })}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
           )}
         </div>

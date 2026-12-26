@@ -26,7 +26,7 @@ export function EventOverview({ logs, loading, onOpen }) {
     <>
       <StdFilterBar crumbs={[{ label: 'ภาพรวม' }]} />
       <StdOverview tiles={tiles} heading={tr('ใบที่รออนุมัติ')}>
-        <RegTable minWidth={760}>
+        <RegTable sortable minWidth={760}>
           <thead><tr>
             <th style={regTh}>{tr('วันที่')}</th>
             <th style={regTh}>{tr('ไลน์')}</th>
