@@ -7,7 +7,7 @@
      `statusOf(row)` → { tone, text } = โมดูลที่มีเจ้าของกฎไฟสีเอง (NPI `stepLight`/`toolingRollup`) **ห้ามแทนด้วย planStatus**
      `derive={false}` = ข้อหลักใช้ค่าของตัวเอง · `defaultClosed` = เริ่มแบบพับ · `legend`/`legendNote` · `tipRows(row)` = แถวเพิ่มใน PlanTip */
 import useIsMobile from '../utils/useIsMobile';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import useFitHeight from '../utils/useFitHeight';
 import { tr } from '../utils/i18n';
 import { fmtDate, monthsShort, yearDisplay } from '../utils/dateFormat';
@@ -114,6 +114,12 @@ export default function PlanGantt({ rows, year, axis: axisProp, today, ownerOf =
     if (!closed.has(row.act_task)) (needle ? kidsShown : kids).forEach(k => flat.push({ r: k, head: false, no: `${row.sort_no}.${k.sort_no}`, gi }));
   });
   const tc = todayCol(today, axis);
+  /* มือถือเห็นทีละ ~2–3 เดือน → เปิดมา/บันทึกแล้วกลับมา = เลื่อนไปที่ช่วงวันนี้ให้เลย */
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    const el = fitRef.current;
+    if (slim && el && tc != null) el.scrollLeft = (tc / WEEKS) * (el.scrollWidth - LEFT) - (el.clientWidth - LEFT) / 2;
+  }, [slim, tc, hasRows, fitRef, WEEKS, LEFT]);
   const toggle = (id) => setClosed(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const cell = { borderTop: '1px solid var(--border)', height: ROW_H, display: 'flex', alignItems: 'center', fontSize: 13, padding: '0 8px', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' };
   /* 29/11 หัวตาราง = ธีม Core เดียวกับ th ทุกตาราง (การ์ด + เขียวแบรนด์จาง --core-head · ตัวอักษรเข้ม) — user "ทำไมยังมีกลุ่มที่ยังไม่เหมือน" */

@@ -25,6 +25,8 @@ export function updateMarks(list, year) {
 }
 /** อัพเดทใหม่สุดก่อน (วันที่ แล้วเวลาบันทึก) — กติกาเดียวกับ act_task_report */
 export const newestFirst = (list) => [...list].sort((a, b) => String(b.on_date).localeCompare(String(a.on_date)) || String(b.created_at).localeCompare(String(a.created_at)));
+/** ฉันเป็นผู้รับผิดชอบข้อนี้ = อัพเดทได้ แต่แก้/ลบแผนไม่ได้ (คู่กับ act_is_task_owner) */
+export const ownsTask = (row, myCode) => !!myCode && String(row?.owner_code || '').trim().toUpperCase() === myCode;
 /** สถานะที่เลือก → % ที่บันทึก · คืนข้อความ (ภาษาไทย) ถ้ายังบันทึกไม่ได้ */
 export const progressOf = (status, pct) => (status === 'done' ? 100 : status === 'wait' ? 0 : Math.round(Number(pct)));
 export function updateBlock({ on, status, pct, detail }, today) {

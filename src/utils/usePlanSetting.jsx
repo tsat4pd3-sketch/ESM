@@ -14,7 +14,8 @@ import Segmented from '../components/Segmented';
 import useTabParam from './useTabParam';
 import PlanGantt from '../components/PlanGantt';
 import PlanUpdateModal from '../components/PlanUpdateModal';
-import { dateOfWeek, planActivity, updateMarks } from './planUpdates.js';
+import { dateOfWeek, ownsTask, planActivity, updateMarks } from './planUpdates.js';
+import { myEmployeeCode } from './permissions';
 import { getWorkDate } from './workDate';
 import { yearDisplay } from './dateFormat';
 import { supabase } from '../supabaseClient';
@@ -117,7 +118,7 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
   useEffect(() => {
     let alive = true;
     if (!active || !actCode) return undefined;
-    supabase.from('act_task_update').select('act_task_update, act_task, on_date, progress, detail, photos, created_at, created_by_name').eq('activity', actCode).eq('year', year)
+    supabase.from('act_task_update').select('act_task_update, act_task, on_date, progress, detail, photos, created_at, created_by, created_by_name').eq('activity', actCode).eq('year', year)
       .order('on_date', { ascending: false }).limit(1000)
       .then(({ data, error }) => { if (alive) setUpd({ key, list: error ? null : (data || []) }); });
     return () => { alive = false; };
@@ -230,7 +231,7 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
             options={[{ value: 'all', label: planTabs }, ...teamOpts.map(o => ({ value: o.value, label: o.label }))]} />
         )}
         <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-          {loading ? tr('กำลังโหลด…') : ro ? `${shown.length} ${tr('รายการ')}` : `${shown.length} ${tr('รายการ')} · ${tr('คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข · เลือกข้อหลักแล้วกดเพิ่ม = เพิ่มข้อย่อย')}${updates && canAny ? ` · ${tr('คลิกช่วงเวลา = อัพเดทสถานะ')}` : ''}`}
+          {loading ? tr('กำลังโหลด…') : ro ? `${shown.length} ${tr('รายการ')}` : `${shown.length} ${tr('รายการ')} · ${tr('คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข · เลือกข้อหลักแล้วกดเพิ่ม = เพิ่มข้อย่อย')}${updates && (canAny || raw.some(r => ownsTask(r, myEmployeeCode()))) ? ` · ${tr('คลิกช่วงเวลา = อัพเดทสถานะ')}` : ''}`}
         </span>
       </div>
       {myUnits && !ro && <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('แก้ได้เฉพาะแผนของทีมที่คุณเป็นหัวหน้า')}: {myUnits.map(u => tr(unitOptions?.find(o => o.value === u)?.label || u)).join(', ')}</div>}
@@ -243,7 +244,7 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
               selected={pick} onSelect={setPick} onOpen={(r) => rowEdit(r) && openEdit(r)} />}
       {week && updates && (
         <PlanUpdateModal key={`${week.row.act_task}|${week.date}`} activity={actCode} year={year} row={week.row} date={week.date} today={today} isHead={kidsOf(week.row).length > 0}
-          updates={updates.filter(u => u.act_task === week.row.act_task || kidsOf(week.row).some(k => k.act_task === u.act_task))} canWrite={!ro && rowEdit(week.row)}
+          updates={updates.filter(u => u.act_task === week.row.act_task || kidsOf(week.row).some(k => k.act_task === u.act_task))} canWrite={!ro && (rowEdit(week.row) || ownsTask(week.row, myEmployeeCode()))} canDeleteAny={rowEdit(week.row)}
           titleOf={(id) => raw.find(r => r.act_task === id)?.title || '-'} onClose={() => setWeek(null)} onSaved={() => { setWeek(null); reload(); }} />
       )}
       {form && !ro && (

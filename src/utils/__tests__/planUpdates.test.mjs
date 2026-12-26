@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateOfWeek, newestFirst, planActivity, progressOf, updateBlock, updateMarks } from '../planUpdates.js';
+import { dateOfWeek, newestFirst, ownsTask, planActivity, progressOf, updateBlock, updateMarks } from '../planUpdates.js';
 
 test('คลิกสัปดาห์ → วันที่ตั้งต้น: ที่ผ่านมา = วันแรกของสัปดาห์ · สัปดาห์นี้/อนาคต = วันนี้', () => {
   assert.equal(dateOfWeek(0, 2026, '2026-12-26'), '2026-01-01');
@@ -22,6 +22,9 @@ test('ด่านก่อนบันทึก + % ตามสถานะ', 
   assert.match(updateBlock({ ...v, detail: ' ' }, '2026-06-03'), /รายละเอียด/);
   assert.equal(updateBlock({ ...v, status: 'done', pct: '' }, '2026-06-03'), null);
   assert.deepEqual([progressOf('wait', '40'), progressOf('doing', '40'), progressOf('done', '')], [0, 40, 100]);
+});
+test('ผู้รับผิดชอบ = รหัสตรงกันเท่านั้น · ไม่มีรหัส = ไม่ใช่', () => {
+  assert.deepEqual([ownsTask({ owner_code: ' 1000002 ' }, '1000002'), ownsTask({ owner_code: null }, ''), ownsTask({ owner_code: '1000003' }, '1000002')], [true, false, false]);
 });
 test('เรียงใหม่สุดก่อน · รหัสกิจกรรมของตารางแผน', () => {
   assert.deepEqual(newestFirst([{ on_date: '2026-01-02', created_at: 'a' }, { on_date: '2026-01-03', created_at: 'a' }, { on_date: '2026-01-03', created_at: 'b' }]).map(x => x.on_date + x.created_at), ['2026-01-03b', '2026-01-03a', '2026-01-02a']);

@@ -57,7 +57,7 @@ export const chkRpc = (name, args) => { if (name !== 'chk_rights') (window.__su 
 /* 📅 แผนงาน 5S แยกทีม (26/12) — ใช้ตรวจสิทธิ์หัวหน้าทีมย่อย (?appoint=act02:lead=standard) */
 CHK_ROWS.act02_task = [['standard', 'ด้านมาตรฐาน', 'ทบทวนมาตรฐานพื้นที่'], ['pr', 'ด้านประชาสัมพันธ์', 'บอร์ดประกาศผลคะแนน']].flatMap(([unit, title, kid], i) => {
   const row = (o) => ({ act_task: `t5-${unit}-${o.parent_id ? 1 : 0}`, year: Y, parent_id: null, unit: null, owner_code: null, owner_name: 'ตัวอย่าง 1', start_date: `${Y}-0${3 + i}-02`, end_date: `${Y}-1${i}-30`, progress: 60, done_on: null, note: null, ...o })
-  return [row({ title, unit, sort_no: i + 1 }), row({ title: kid, parent_id: `t5-${unit}-0`, sort_no: 1 })]
+  return [row({ title, unit, sort_no: i + 1 }), row({ title: kid, parent_id: `t5-${unit}-0`, sort_no: 1, owner_code: unit === 'pr' ? '1000002' : null })]
 })
 /* 📝 อัพเดทแผนงานเป็นช่วงเวลา (26/12) */
 CHK_ROWS.act_task_update = [

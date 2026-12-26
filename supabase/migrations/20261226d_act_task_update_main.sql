@@ -36,6 +36,11 @@ returns boolean language sql stable security definer set search_path = public as
               else public.has_role_perm('act_5s:manage') or public.act_is_committee(p_activity) end
       or (p_activity in ('act02', 'act03') and public.act_can_unit_task(p_activity, p_year, p_unit, p_parent))
 $$;
+/* ผู้รับผิดชอบของข้อนั้นเอง (26/12 user เลือก "ได้ เฉพาะข้อของตัวเอง") = อัพเดทได้ แต่แก้/ลบแผนไม่ได้ · ลบได้เฉพาะอัพเดทที่ตัวเองลง */
+create or replace function public.act_is_task_owner(p_owner text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(upper(btrim(p_owner)) = upper(btrim(public.act02_my_code())), false)
+$$;
 /* เขียน % และวันเสร็จของข้อในแผน */
 create or replace function public.act_task_set(p_activity text, p_task uuid, p_progress int, p_done date, p_by_name text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -50,7 +55,7 @@ declare v_id uuid; u text; j jsonb; b record; v_name text := nullif(btrim(p_by_n
 begin
   execute format('select to_jsonb(x) from public.%I x where act_task = $1 for update', public.act_task_table(p_activity)) into j using p_task;
   if j is null or (public.act_task_table(p_activity) = 'act_task' and j->>'activity' <> p_activity) then raise exception 'ไม่พบข้อนี้ในแผน' using errcode = 'P0002'; end if;
-  if not public.act_can_report(p_activity, (j->>'year')::int, j->>'unit', (j->>'parent_id')::uuid) then
+  if not (coalesce(public.act_can_report(p_activity, (j->>'year')::int, j->>'unit', (j->>'parent_id')::uuid), false) or public.act_is_task_owner(j->>'owner_code')) then
     raise exception 'ไม่มีสิทธิ์อัพเดทแผนข้อนี้' using errcode = '42501';
   end if;
   execute format('select exists (select 1 from public.%I where parent_id = $1)::text', public.act_task_table(p_activity)) into u using p_task;
@@ -71,7 +76,7 @@ begin
   return v_id;
 end $$;
 
-/* ลบอัพเดทที่ลงผิด — คนที่แก้แผนข้อนั้นได้ · ลบตัวล่าสุด = % กลับไปเป็นของอัพเดทก่อนหน้า (ไม่มีแล้ว = ค่าก่อนเริ่มอัพเดท) */
+/* ลบอัพเดทที่ลงผิด — คนที่แก้แผนข้อนั้นได้ หรือผู้รับผิดชอบที่ลงเอง · ลบตัวล่าสุด = % กลับไปเป็นของอัพเดทก่อนหน้า (ไม่มีแล้ว = ค่าก่อนเริ่มอัพเดท) */
 create or replace function public.act_task_report_delete(p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare r public.act_task_update; n public.act_task_update; j jsonb;
@@ -79,7 +84,8 @@ begin
   select * into r from public.act_task_update where act_task_update = p_id for update;
   if not found then raise exception 'ไม่พบอัพเดทนี้' using errcode = 'P0002'; end if;
   execute format('select to_jsonb(x) from public.%I x where act_task = $1', public.act_task_table(r.activity)) into j using r.act_task;
-  if not coalesce(public.act_can_report(r.activity, r.year, j->>'unit', (j->>'parent_id')::uuid), false) then
+  if not (coalesce(public.act_can_report(r.activity, r.year, j->>'unit', (j->>'parent_id')::uuid), false)
+          or (public.act_is_task_owner(j->>'owner_code') and r.created_by = auth.uid())) then
     raise exception 'ไม่มีสิทธิ์ลบอัพเดทนี้' using errcode = '42501';
   end if;
   delete from public.act_task_update where act_task_update = p_id;
@@ -102,22 +108,26 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- รูป: act-public/plan/<กิจกรรม>/<ปี>/… — คณะกรรมการ/หัวหน้าทีมของกิจกรรมนั้น (ตำแหน่งงาน act_5s:manage เขียนได้ทั้งถังอยู่แล้ว)
+-- รูป: act-public/plan/<กิจกรรม>/<ปี>/… — คณะกรรมการ/หัวหน้าทีม/ผู้รับผิดชอบข้อในแผนของกิจกรรมนั้น (ตำแหน่งงาน act_5s:manage เขียนได้ทั้งถังอยู่แล้ว)
 create or replace function public.act_can_plan_photo(p_name text)
 returns boolean language sql stable security definer set search_path = public as $$
   select p_name like 'plan/%' and (
     public.act_is_committee(split_part(p_name, '/', 2))
     or (split_part(p_name, '/', 2) = 'act03' and public.has_role_perm('act_smf:manage'))
     or exists (select 1 from public.act_all_teams() t where t.activity = split_part(p_name, '/', 2) and t.year = public.act_year()
-                 and t.unit is not null and t.role in ('chairman', 'vice') and t.code = public.act02_my_code()))
+                 and t.unit is not null and t.role in ('chairman', 'vice') and t.code = public.act02_my_code())
+    or case split_part(p_name, '/', 2)
+         when 'act02' then exists (select 1 from public.act02_task k where public.act_is_task_owner(k.owner_code))
+         when 'act03' then exists (select 1 from public.act03_task k where public.act_is_task_owner(k.owner_code))
+         else exists (select 1 from public.act_task k where k.activity = split_part(p_name, '/', 2) and public.act_is_task_owner(k.owner_code)) end)
 $$;
 drop policy if exists act_public_plan_insert on storage.objects;
 create policy act_public_plan_insert on storage.objects for insert to authenticated
   with check (bucket_id = 'act-public' and public.act_can_plan_photo(name));
 
-revoke all on function public.act_can_report(text, int, text, uuid), public.act_task_set(text, uuid, int, date, text), public.act_task_update_cleanup(), public.act_can_plan_photo(text),
+revoke all on function public.act_can_report(text, int, text, uuid), public.act_is_task_owner(text), public.act_task_set(text, uuid, int, date, text), public.act_task_update_cleanup(), public.act_can_plan_photo(text),
   public.act_task_report(text, uuid, date, int, text, text[], text), public.act_task_report_delete(uuid) from public, anon;
 grant execute on function public.act_can_plan_photo(text), public.act_task_report(text, uuid, date, int, text, text[], text), public.act_task_report_delete(uuid) to authenticated;
 
 -- ย้อนกลับ: drop table public.act_task_update; drop trigger act_task_update_cleanup on act_task/act02_task/act03_task;
---   drop policy act_public_plan_insert on storage.objects; drop function act_task_report, act_task_report_delete, act_task_set, act_can_report, act_task_table, act_can_plan_photo, act_task_update_cleanup
+--   drop policy act_public_plan_insert on storage.objects; drop function act_task_report, act_task_report_delete, act_task_set, act_can_report, act_is_task_owner, act_task_table, act_can_plan_photo, act_task_update_cleanup

@@ -17,7 +17,7 @@ import { askConfirm } from '../utils/askConfirm';
 import { acceptImageFile } from '../utils/acceptImageFile';
 import resizeImage from '../utils/resizeImage';
 import { extOfBlob, uploadOpts } from '../utils/storageUpload';
-import { actorFields } from '../utils/actorStamp';
+import { actorFields, getActor } from '../utils/actorStamp';
 import { UPDATE_PHOTO_MAX, newestFirst, progressOf, updateBlock } from '../utils/planUpdates.js';
 
 const BUCKET = 'act-public';
@@ -26,8 +26,8 @@ const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', b
 const photoPath = (activity, year, task, i, file) => `plan/${activity}/${year}/${task}-${Date.now()}-${i}.${extOfBlob(file)}`;
 const thumb = { width: 112, height: 63, objectFit: 'cover', borderRadius: 'var(--r-sm)' };
 
-/** @param {{ activity: string, year: number, row: any, date: string, today: string, updates: any[], canWrite: boolean, isHead: boolean, titleOf: (id: string) => string, onClose: () => void, onSaved: () => void }} p */
-export default function PlanUpdateModal({ activity, year, row, date, today, updates, canWrite, isHead, titleOf, onClose, onSaved }) {
+/** @param {{ activity: string, year: number, row: any, date: string, today: string, updates: any[], canWrite: boolean, canDeleteAny: boolean, isHead: boolean, titleOf: (id: string) => string, onClose: () => void, onSaved: () => void }} p */
+export default function PlanUpdateModal({ activity, year, row, date, today, updates, canWrite, canDeleteAny, isHead, titleOf, onClose, onSaved }) {
   const p0 = Number(row.progress) || 0;
   const [on, setOn] = useState(date);
   const [status, setStatus] = useState(p0 >= 100 ? 'done' : 'doing');
@@ -131,7 +131,7 @@ export default function PlanUpdateModal({ activity, year, row, date, today, upda
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--text2)' }}>
                 <b style={{ color: 'var(--text)' }}>{fmtDate(u.on_date)}</b><span>{u.progress}%</span>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{isHead ? `${titleOf(u.act_task)} · ` : ''}{u.created_by_name || '-'}</span>
-                {canWrite && !isHead && <DeleteButton label={`${tr('ลบอัพเดทวันที่')} ${fmtDate(u.on_date)}`} onClick={() => remove(u)} disabled={busy} />}
+                {canWrite && !isHead && (canDeleteAny || (u.created_by && u.created_by === getActor().uid)) && <DeleteButton title={`${tr('ลบอัพเดทวันที่')} ${fmtDate(u.on_date)}`} onClick={() => remove(u)} disabled={busy} />}
               </div>
               <div style={{ fontSize: 13, color: 'var(--text)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{u.detail}</div>
               {u.photos?.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

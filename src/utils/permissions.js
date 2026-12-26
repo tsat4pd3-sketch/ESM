@@ -70,6 +70,8 @@ const appoint = () => (_appointOff ? NO_APPOINT : _appoint);
 const NOT_APPOINTED = { committee: false, lead: [], auditor: false };   // ตัวเดิมเสมอ — ใช้เป็น deps ของ hook ได้
 /** การแต่งตั้งของฉันในกิจกรรมนี้ → { committee, lead: [ทีม/โครงการที่เป็นหัวหน้า], auditor } */
 export function myAppointment(code) { return appoint().acts?.[code] || NOT_APPOINTED; }
+/** รหัสพนักงานของฉัน (จากฐาน) — ใช้ดูว่าเป็นผู้รับผิดชอบข้อในแผนไหม · ไม่ได้ผูกพนักงาน = '' */
+export function myEmployeeCode() { return String(appoint().code || '').trim().toUpperCase(); }
 /** ทีม KYT ที่ฉันเป็นหัวหน้า (id ของ act04_group) */
 export function myKytGroups() { return appoint().kyt_lead || NO_APPOINT.kyt_lead; }
 /** ของที่ใช้ร่วมทุกกิจกรรม (กลยุทธ์ · แผนงาน act_task · ทีม act_team) = ตำแหน่งงานที่ถือ act_5s:manage หรือคณะกรรมการของกิจกรรมนั้น
