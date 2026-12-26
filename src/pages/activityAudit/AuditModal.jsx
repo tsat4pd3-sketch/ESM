@@ -13,9 +13,7 @@ import { localDateStr } from '../../utils/workDate';
 import { yearDisplay } from '../../utils/dateFormat';
 import { tr } from '../../utils/i18n';
 import { auditSummary, itemsToCheck } from './chk.js';
-import { PhotoBox, areaLabel, inp, uploadPhoto } from './parts';
-
-const chip = (on) => ({ padding: '5px 12px', borderRadius: 'var(--r-pill)', fontSize: 12, cursor: 'pointer', border: `1px solid ${on ? 'var(--green)' : 'var(--border2)'}`, background: on ? 'var(--green-dim)' : 'var(--card)', color: on ? 'var(--green)' : 'var(--text2)', fontWeight: on ? 700 : 400 });
+import { PhotoBox, areaLabel, inp, pickChip as chip, uploadPhoto } from './parts';
 
 /** @param {{ activity: any, year: number, base: any, edit?: any, detail?: any, area?: string, topic?: string, onClose: () => void, onSaved: () => void }} p */
 export default function AuditModal({ activity, year, base, edit = null, detail = null, area: area0 = '', topic = '', onClose, onSaved }) {

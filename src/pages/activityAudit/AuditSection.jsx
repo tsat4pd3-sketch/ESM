@@ -9,10 +9,11 @@ import { Blank } from '../storeUsage/suUi';
 import { loadBase, useLoad } from './useChk.js';
 import { CheckTab, IssueTab, PeopleTab, ResultTab } from './tabs';
 import FormTab from './FormTab';
+import PlanTab from './PlanTab';
 
-const PARTS = { check: CheckTab, issue: IssueTab, result: ResultTab, form: FormTab };
+const PARTS = { check: CheckTab, issue: IssueTab, result: ResultTab, form: FormTab, plan: PlanTab };
 
-/** @param {{ code: string, name: string, part: 'check'|'issue'|'result'|'form'|'people', year: number, yearPick: any, tick: number, reload: () => void }} p */
+/** @param {{ code: string, name: string, part: 'check'|'issue'|'result'|'form'|'plan'|'people', year: number, yearPick: any, tick: number, reload: () => void }} p */
 export default function AuditSection({ code, name, part, year, yearPick, tick, reload }) {
   const [q, setQ] = useState('');
   const scope = `${code}|${year}`;

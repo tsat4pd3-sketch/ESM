@@ -1,6 +1,8 @@
 /* ══ ✅ ตรวจประเมินกลาง — ตรรกะล้วน (มีเทส `__tests__/chk.test.mjs`) ══
    กฎชุดเดียวกับฟังก์ชันในฐาน (`chk_save_audit`) — จอใช้ปิดปุ่ม/บอกเหตุผลก่อนส่ง ด่านจริงอยู่ในฐาน */
 
+import { addDays, isoWeek, weekMonday } from '../../utils/timeRange.js';
+
 export const NO_RIGHTS = { code: null, manage: false, audit: false, owner_areas: [] };
 
 export const ISSUE_STATE = {
@@ -38,10 +40,20 @@ export function auditSummary(groups, scores, cfg) {
     todo: items.filter(i => !scores[i.chk_item]), pass: complete ? percent >= Number(cfg.pass_percent) : null };
 }
 
+/* ── 📅 แผนรายสัปดาห์ (จันทร์ถึงอาทิตย์) ── */
+/** ทุกสัปดาห์ที่มีวันอยู่ในปีนั้น → [{ no: เลขสัปดาห์ ISO, start, end }] (สัปดาห์คาบเกี่ยวปีใหม่อยู่ในทั้ง 2 ปี) */
+export function yearWeeks(year) {
+  const out = [];
+  for (let d = weekMonday(`${year}-01-01`); d <= `${year}-12-31`; d = addDays(d, 7)) out.push({ no: isoWeek(d).week, start: d, end: addDays(d, 6) });
+  return out;
+}
+/** วนหัวข้อตามลำดับที่เลือก ใส่สัปดาห์ from ถึง to */
+export const rotateWeeks = (weeks, picked, from, to) => (picked.length ? weeks.filter(w => w.start >= from && w.start <= to).map((w, i) => ({ week_start: w.start, chk_topic: picked[i % picked.length] })) : []);
+
 const monthOf = (d) => Number(String(d).slice(5, 7));
 /** แถวแท็บตรวจตามพื้นที่: พื้นที่ที่ยังไม่ตรวจ (ของเดือน/หัวข้อที่เลือก) ขึ้นก่อน แล้วตามด้วยใบตรวจ */
-export function areaRows({ areas, audits, month, topic = '' }) {
-  const hit = audits.filter(a => (!month || monthOf(a.audited_on) === month) && (!topic || a.topics.includes(topic)));
+export function areaRows({ areas, audits, month, week = null, topic = '' }) {
+  const hit = audits.filter(a => (week ? a.audited_on >= week.start && a.audited_on <= week.end : !month || monthOf(a.audited_on) === month) && (!topic || a.topics.includes(topic)));
   const seen = new Set(hit.map(a => a.act_area));
   const todo = areas.filter(a => a.status !== 'Inactive' && !seen.has(a.act_area)).map(a => ({ key: `todo-${a.act_area}`, act_area: a.act_area, todo: true }));
   return [...todo, ...hit.map(a => ({ ...a, key: a.chk_audit })).sort((a, b) => String(b.audited_on).localeCompare(String(a.audited_on)) || String(b.audit_no).localeCompare(String(a.audit_no)))];

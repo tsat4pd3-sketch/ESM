@@ -5,17 +5,18 @@ export const CHK_FX = P.get('fx') === 'chk'
 const Y = new Date().getFullYear()
 const A = [['A01', 'HDF'], ['A02', 'SHOP DIE'], ['A03', 'SHOP MTN'], ['A04', 'SHOP JIG'], ['A05', 'WH,DEL'], ['A06', 'RACK'], ['A08', 'QA IQA'], ['A11', 'LINE C,D,E PD1'], ['A14', 'ASSY PD2'], ['A15', 'ASSY PD3'], ['B02', 'HRM'], ['B04', 'PE']]
   .map(([area_code, act_area_name]) => ({ act_area: `ar-${area_code}`, area_code, act_area_name, area_type: area_code[0] === 'A' ? 'factory' : 'office', status: 'Active' }))
-const TOPICS = { act11: [['อุปกรณ์ป้องกัน (PPE)', ['สวม PPE ครบตามจุดงาน', 'PPE สภาพดี ไม่ชำรุด', 'มีป้ายบอก PPE ที่ต้องใช้หน้างาน']],
-  ['ดับเพลิงและทางหนีไฟ', ['ถังดับเพลิงอยู่ตามจุดและไม่มีของวางขวาง', 'ถังดับเพลิงมีบันทึกตรวจของเดือนนี้', 'ทางหนีไฟโล่ง เปิดออกได้', 'ป้ายทางออกมองเห็นชัดจากทุกจุดยืนทำงานในพื้นที่ รวมถึงตอนไฟดับ และไม่มีชั้นวางหรือพาเลทบัง']],
-  ['ไฟฟ้า', ['ตู้ไฟปิดสนิทและมีป้ายเตือน', 'สายไฟไม่ชำรุด']]],
-act07: [['ความสูญเปล่า 7 ประการ', ['ไม่มีของรอระหว่างขั้นตอนเกินมาตรฐาน', 'ไม่มีการเคลื่อนย้ายซ้ำ']], ['งานมาตรฐาน', ['มีใบงานมาตรฐานที่จุดงาน', 'ทำตามลำดับในใบงาน']]] }
+/* 26/12 user: Safety = 6 Hazard · Lean = 8 Waste — ชื่อหัวข้อ/ข้อตรวจในนี้ = ตัวอย่าง */
+const TOPICS = { act11: [['A ถูกหนีบ ถูกดึง', ['เครื่องจักรมีการ์ดป้องกันครบ', 'ปุ่มหยุดฉุกเฉินใช้งานได้', 'หยุดเครื่องก่อนเอามือเข้าทุกครั้ง']],
+  ['B ของหนักทับ', ['ของหนักวางไม่เกินความสูงที่กำหนด', 'สลิงและโซ่มีบันทึกตรวจของเดือนนี้', 'ไม่มีคนอยู่ใต้ของที่ยก', 'พื้นที่ยกของกั้นเขตชัดเจน มองเห็นได้จากทุกทางเดินรอบจุดยก และไม่มีพาเลทหรือชั้นวางบังแนวสายตาของผู้บังคับเครน']],
+  ['C รถชน', ['ทางเดินคนแยกจากทางรถยก', 'รถยกหยุดและบีบแตรที่ทางแยก']], ['D ตกจากที่สูง', ['งานสูงเกิน 2 เมตรใช้สายรัดนิรภัย']], ['E ไฟฟ้าดูด', ['ตู้ไฟปิดสนิทและมีป้ายเตือน', 'สายไฟไม่ชำรุด']], ['F ความร้อน ไฟไหม้', ['ถังดับเพลิงอยู่ตามจุดและไม่มีของวางขวาง']]],
+act07: [['ของเสีย', ['ของเสียแยกและติดป้าย', 'มีการวิเคราะห์สาเหตุ']], ['ผลิตเกิน', ['ผลิตตามคัมบัง', 'ไม่มีของเกินมาตรฐาน']], ...['รอคอย', 'ใช้คนไม่เต็มความสามารถ', 'ขนย้าย', 'สต็อกเกิน', 'เคลื่อนไหวเกินจำเป็น', 'ขั้นตอนเกินจำเป็น'].map(t => [t, [`ตัวอย่างข้อตรวจเรื่อง ${t}`]])] }
 const topics = [], items = []
 Object.entries(TOPICS).forEach(([activity, ts]) => ts.forEach(([topic_name, list], t) => {
   const chk_topic = `${activity}-t${t + 1}`; const chk_topic_row = { activity, year: Y }
   topics.push({ chk_topic, activity, year: Y, topic_no: t + 1, topic_name, is_open: true })
   list.forEach((item_name, i) => items.push({ chk_item: `${chk_topic}-i${i + 1}`, chk_topic, chk_topic_row, item_no: i + 1, item_name, score_max: 5, is_open: true }))
 }))
-const T = (activity, employee_code, role, unit = null, act_area = null, n = employee_code.slice(-1)) => ({ act_team: `${activity}-${employee_code}-${role}-${act_area || ''}`, activity, year: Y, employee_code, employee_name: `ตัวอย่าง ${n}`, role, unit, act_area, department: null, status: 'Active', team_key: `${activity}${employee_code}${role}${act_area}` })
+const T = (activity, employee_code, role, unit = null, act_area = null, n = employee_code.slice(-1)) => ({ team_key: [activity, Y, employee_code, role, unit || '-', ...(act_area ? [act_area] : [])].join('|'), act_team: `${activity}-${employee_code}-${role}-${act_area || ''}`, activity, year: Y, employee_code, employee_name: `ตัวอย่าง ${n}`, role, unit, act_area, department: null, status: 'Active' })
 const U = 'ทีมตรวจประเมิน'
 const mo = String(new Date().getMonth() + 1).padStart(2, '0')
 const audits = [], scores = [], parts = []
@@ -32,8 +33,11 @@ if (mo !== '01') ['09', '10', '11'].filter(m => m < mo).forEach((m, i) => { audi
 const px = (c, t) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="${c}"/><text x="160" y="96" text-anchor="middle" font-size="20" fill="#333">${t}</text></svg>`)
 const day = (n) => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOString().slice(0, 10)
 const iss = (n, au, item, area, score, description, due, status, o = {}) => ({ chk_issue: `is${n}`, issue_no: `SAFETY-${String(Y).slice(2)}${mo}-00${au}-1.${n}`, chk_audit: `au${au}`, chk_item: item, activity: 'act11', year: Y, act_area: area, item_name: items.find(i => i.chk_item === item).item_name, score, description, photo_before: px('#e9d5d5', 'รูปปัญหา (ตัวอย่าง)'), owners: [{ code: '1000005', name: 'ตัวอย่าง 5' }], due_date: due, status, action_description: null, photo_after: null, action_date: null, verify_note: null, verified_at: null, ...o })
+const MON = (n) => { const d = new Date(Date.now() + 7 * 3600e3); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + n * 7); return d.toISOString().slice(0, 10) }
 export const CHK_ROWS = {
+  chk_plan: P.get('noplan') ? [] : ['act07', 'act11'].flatMap(activity => { const n = TOPICS[activity].length; return [-7, -6, -5, -4, -3, -2, -1, 0].map((w, i) => ({ activity, year: Y, week_start: MON(w), chk_topic: `${activity}-t${((i + 3) % n) + 1}` })) }),
   act_activity: [['act01', '100P'], ['act02', '5S'], ['act03', 'Smart Factory'], ['act04', 'KYT'], ['act05', 'Kaizen'], ['act06', 'QCC'], ['act07', 'Lean'], ['act08', 'CFO'], ['act09', 'CFP'], ['act10', 'Energy'], ['act11', 'Safety'], ['act90', 'แผน-สโตร์']].map(([code, name], i) => ({ code, name, sort_order: i + 1, is_active: true })),
+  employees: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, employee_id_code: String(1000001 + i), name: `ตัวอย่าง ${i + 1}`, is_active: true, staff_kind: 'production' })),
   act02_area: A, chk_topic: topics, chk_item: items, chk_audit: audits, chk_score: scores, chk_audit_topic: parts,
   chk_config: ['act07', 'act11'].map(activity => ({ activity, year: Y, pass_percent: 80, issue_score: 3, due_days: 14 })),
   chk_issue: [iss(2, 2, 'act11-t1-i2', 'ar-A02', 2, 'แว่นตานิรภัยเลนส์เป็นรอย 2 อัน และถุงมือกันบาดขาดที่ปลายนิ้วเกือบทุกคู่ในตู้เบิกของพื้นที่', day(-2), 'OPEN'),
