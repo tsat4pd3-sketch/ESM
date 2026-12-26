@@ -331,6 +331,7 @@ export const NAV_ITEMS = [
   { to: '/activity-cfo',    icon: '💼', label: 'CFO',           group: 'กิจกรรม' },
   { to: '/activity-cfp',    icon: '📈', label: 'CFP',           group: 'กิจกรรม' },
   { to: '/activity-energy', icon: '🔋', label: 'Energy',        group: 'กิจกรรม' },   // 29/11 คำสั่ง user
+  { to: '/activity-safety', icon: '🦺', label: 'Safety',        group: 'กิจกรรม' },   // 26/12
 
   { to: '/report',        icon: '📋', label: 'รายงาน',            group: 'วิเคราะห์ & รายงาน' },
 

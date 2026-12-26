@@ -18,9 +18,10 @@ export const ACTIVITIES = [
   { key: 'kyt',      path: '/activity-kyt',      code: 'act04', label: 'KYT' },
   { key: 'kaizen',   path: '/activity-kaizen',   code: 'act05', label: 'Kaizen' },   // คนละหน้ากับ /improvements เดิม (user เลือก 25/11 "หน้าใหม่ว่างแบบเดียวกัน")
   { key: 'qcc',      path: '/activity-qcc',      code: 'act06', label: 'QCC' },
-  { key: 'lean',     path: '/activity-lean',     code: 'act07', label: 'Lean' },
+  { key: 'lean',     path: '/activity-lean',     code: 'act07', label: 'Lean', audit: true },
   { key: 'cfo',      path: '/activity-cfo',      code: 'act08', label: 'CFO' },
   { key: 'cfp',      path: '/activity-cfp',      code: 'act09', label: 'CFP' },
+  { key: 'safety',   path: '/activity-safety',   code: 'act11', label: 'Safety', audit: true },   // 26/12
   { key: 'energy',   path: '/activity-energy',   code: 'act10', label: 'Energy' },   // 29/11 คำสั่ง user "กิจกรรมสร้างเพิ่ม Energy" (คนละหน้ากับ /energy พลังงานไฟฟ้าของ MTN)
 ];
 
@@ -51,6 +52,18 @@ export const ACTIVITY_SAMPLE_SECTIONS = [
   { key: 'yyy', label: 'YYY' },
   { key: 'zzz', label: 'ZZZ' },
 ];
+
+/* ✅ ตรวจประเมินตามพื้นที่ (26/12 · คำสั่ง user "ตารางกลางใช้ร่วม แต่ไปแสดงบนกิจกรรมนั้นๆ ไม่ใช่ไปรวม")
+   กิจกรรมที่ `audit: true` = ใบตรวจอยู่ในหน้าของตัวเอง (ตาราง chk_* ชุดเดียวกัน กรองด้วยรหัสกิจกรรม) — เปิดให้กิจกรรมอื่น = เติมธงนี้
+   Dashboard › ภาพรวม = ผลตรวจ · Edit Data = ใบตรวจ + Issue (แทนตัวอย่าง XXX) · Setting › แบบตรวจ · `audit` = ส่วนที่ `activityAudit/AuditSection.jsx` วาด */
+const AUDIT_SECTIONS = {
+  dashboard: [...ACTIVITY_DASH_SECTIONS.map(s => (s.key === 'summary' ? { ...s, audit: 'result' } : s)), { key: 'people', label: 'คนกับกิจกรรม', audit: 'people' }],
+  edit: [{ key: 'check', label: 'ตรวจตามพื้นที่', audit: 'check' }, { key: 'issue', label: 'Issue', audit: 'issue' }],
+  setting: [...ACTIVITY_SETTING_SECTIONS, { key: 'form', label: 'แบบตรวจ', audit: 'form' }],
+};
+const PLAIN_SECTIONS = { dashboard: ACTIVITY_DASH_SECTIONS, edit: ACTIVITY_SAMPLE_SECTIONS, setting: ACTIVITY_SETTING_SECTIONS };
+/** หัวข้อใน Detail Bar ของกิจกรรม × ส่วน (หน้ากิจกรรมของกลาง) */
+export const activitySections = (act, tab) => (act?.audit ? AUDIT_SECTIONS : PLAIN_SECTIONS)[tab] || ACTIVITY_SAMPLE_SECTIONS;
 
 export const activityByPath = (path) => ACTIVITIES.find(a => a.path === path) || null;
 

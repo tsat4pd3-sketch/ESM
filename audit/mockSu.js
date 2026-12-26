@@ -62,12 +62,12 @@ export const suTable = (t) => ((SU_FX && t in SU_ROWS) || NEW.includes(t))
 const log = (x) => { if (typeof window !== 'undefined') (window.__su ||= []).push(x) }
 const RPC = { su_open_order: { order_no: 'SUO-2612-002', lines: 1 }, su_receive_order: { lines: 1, left: 1 }, su_issue_lines: { lines: 1, done: false }, su_submit_booking: { id: 'b9', doc_no: 'SUB-2612-019' }, su_submit_request: { id: 'r9', doc_no: 'SUR-2612-019' }, su_deliver: { lines: 1 }, su_confirm_receipt: { lines: 2, short: 0, done: true }, su_count: { ok: true, lines: 1 }, su_decide_lines: { ok: true, lines: 1 }, su_resubmit_line: { ok: true } }
 export const suRpc = (name, args) => { log({ rpc: name, args }); return Promise.resolve({ data: RPC[name] ?? null, error: null }) }
-export function suQuery(table) {
+export function suQuery(table, src = SU_ROWS) {
   const f = [], ord = []; let write = null, one = false, must = false, lim = Infinity
   const val = (r, c) => c.split('.').reduce((o, k) => o?.[k], r)
   const run = () => {
     if (write) { log({ table, ...write }); const d = write.op === 'insert' && one ? { id: 'new-1' } : [{ id: 'new-1', user_id: 'x' }]; return { data: d, error: null } }
-    const rows = SU_ROWS[table].filter(r => f.every(g => g(r)))
+    const rows = src[table].filter(r => f.every(g => g(r)))
       .sort((x, y) => { for (const [c, asc] of ord) { const d = String(val(x, c) ?? '').localeCompare(String(val(y, c) ?? '')); if (d) return asc ? d : -d } return 0 }).slice(0, lim)
     return { data: one ? rows[0] || (must ? { id: 'new-1', updated_at: '2026-12-26T00:00:00Z' } : null) : rows, error: null, count: rows.length }
   }

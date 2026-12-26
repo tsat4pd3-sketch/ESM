@@ -12247,6 +12247,7 @@ const UPLOAD_SITES = {
   'src/pages/storeUsage/setting.jsx': { n: 1, via: 'ImageCropModal 1:1 640px webp (รูปวัสดุ Store Usage › Setting · bucket su-public · 06/12)', tokens: ['ImageCropModal'] },
   'src/pages/activityCfo/elecBillParts.jsx': { n: 1, via: 'compressScreenshotImage 1920px webp สัดส่วนเดิม (รูปบิลค่าไฟ CFO Scope 2 · ไม่ครอป · bucket ส่วนตัว act-cfo · 05/12)', tokens: ['compressScreenshotImage'] },
   'src/pages/activity5s/auditForm.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหาใบตรวจ 5ส ข้อ ≤ 3 · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activityAudit/parts.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหา/รูปหลังแก้ ตรวจประเมินกลาง · act-public/chk/ · 26/12)', tokens: ['ImageCropModal'] },
   'src/pages/activityKyt/useEditKyt.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปแสดงการทำงาน KYT) + วิดีโอ KYT บีบไม่ได้ ⇒ assertKytVideo ตรวจชนิด + ≤ 10 MB ก่อนอัป (bucket ส่วนตัว act-kyt ตั้งเพดานเดียวกัน · user เคาะ 06/12 · smf01)', tokens: ['ImageCropModal', 'assertKytVideo'] },
   'src/pages/activityKaizen/KaizenModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปก่อน/หลังปรับปรุง Kaizen · bucket ส่วนตัว act-kaizen · 06/12 · smf01)', tokens: ['ImageCropModal'] },
   'src/pages/activityQcc/QccModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูป 4 ช่องของโครงการ QCC · bucket ส่วนตัว act-qcc · 06/12 · smf01)', tokens: ['ImageCropModal'] },

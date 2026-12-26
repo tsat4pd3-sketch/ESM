@@ -2,14 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACTIVITIES, ACTIVITY_TABS, ACTIVITY_GROUP } from '../activityPages.js';
+import { ACTIVITIES, ACTIVITY_TABS, ACTIVITY_GROUP, activitySections } from '../activityPages.js';
 import { NAV_SUB_TABS } from '../navSubTabs.js';
 
 const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8');
 const perm = readFileSync(new URL('../../pages/PermissionsManagement.jsx', import.meta.url), 'utf8');
 
 test('กิจกรรมทุกตัวอยู่ใน NAV_ITEMS หมวดกิจกรรม + PAGE_GROUPS + มีข้อย่อย 3 ส่วน', () => {
-  assert.equal(ACTIVITIES.length, 10);   // 29/11 + Energy
+  assert.equal(ACTIVITIES.length, 11);   // 29/11 + Energy · 26/12 + Safety
   for (const a of ACTIVITIES) {
     assert.match(app, new RegExp(`to: '${a.path}'[^\\n]*group: '${ACTIVITY_GROUP}'`), `${a.path} ไม่อยู่ใน NAV_ITEMS หมวด ${ACTIVITY_GROUP}`);
     assert.ok(perm.includes(`'page:${a.path}'`), `${a.path} ไม่มีแถวใน PAGE_GROUPS (/permissions)`);
@@ -42,4 +42,12 @@ test('🛡️ tools-never-dropped — ปุ่มที่หน้าส่ง
   assert.match(ph, /const looseBar = !compactSticky && /, 'ไม่มีแถว 2 ⇒ ต้องมี Tool Bar สำรอง (looseBar)');
   assert.match(ph, /\{!compactSticky && looseBar\}/, 'หน้าเดี่ยวนอกโหมดกะทัดรัดต้องวาด looseBar');
   assert.match(ph, /const hubActs = looseBar \|\| actions/, 'หัวเพจใน hub ต้องวาด looseBar เมื่อแม่ไม่มี Tool Bar');
+});
+
+test('✅ ใบตรวจตามพื้นที่อยู่ในหน้าของกิจกรรมที่เปิดใช้ ไม่มีหน้ารวม (26/12 คำสั่ง user)', () => {
+  assert.deepEqual(ACTIVITIES.filter(a => a.audit).map(a => a.key), ['lean', 'safety']);
+  const parts = (key) => { const act = ACTIVITIES.find(a => a.key === key); return ACTIVITY_TABS.flatMap(t => activitySections(act, t.key)).map(s => s.audit).filter(Boolean).sort(); };
+  for (const k of ['lean', 'safety']) assert.deepEqual(parts(k), ['check', 'form', 'issue', 'people', 'result']);
+  assert.deepEqual(parts('energy'), []);
+  assert.ok(!app.includes('/activity-audit'), 'ห้ามมีหน้ารวม');
 });
