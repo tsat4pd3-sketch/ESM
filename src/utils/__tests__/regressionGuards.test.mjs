@@ -721,7 +721,7 @@ const RULES = [
       'src/pages/PermissionsManagement.jsx': 'ตาข่ายกันตาย — admin เสมอ true และแก้ไม่ได้ในจอสิทธิ์',
       'src/pages/MtnRepair.jsx': 'isBoss = admin || allUnits = แกนขอบเขต (ใบผ่านรายคน) ไม่ใช่สิทธิ์',
       'src/components/TaxonomyManagerModal.jsx': 'isBoss = admin || allUnits (แกนขอบเขต เหมือน MtnRepair)',
-      'src/pages/StoreUsage.jsx': 'ccRes: admin || allUnits = แกนขอบเขต CC (ใบผ่านรายคน) ไม่ใช่สิทธิ์ · ด่านจริง = RLS su_can_write_cc',
+      'src/pages/StoreUsage.jsx': 'scopeOf: admin || allUnits = แกนขอบเขต CC (ใบผ่านรายคน) ไม่ใช่สิทธิ์ · ด่านจริง = RLS su_can_write_cc',
     },
   },
   {
@@ -14636,7 +14636,7 @@ test('⏳ busy-button-sweep-1 — ไฟล์ที่กวาดแล้ว�
     'src/pages/PEDocs.jsx': /\{saving \? tr\('กำลังบันทึก\.\.\.'\)/,
     'src/pages/Rfq.jsx': /<button style=\{btn\(\)\} disabled=\{saving\}/,
     // รอบ 2 (15/12)
-    'src/pages/StoreUsage.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:create|submit|run|exportXlsx|\(\) => (?:save|issue)\()/,
+    'src/pages/storeUsage/booking.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:create|submit|run|exportXlsx|\(\) => (?:save|issue)\()/,
     'src/pages/storeUsage/setting.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:save|add|\(\) => (?:remove|removeImg)\()/,
     'src/components/MtnPurchase.jsx': /\{busy \? tr\('กำลัง/,
     'src/components/LinePartCallPanel.jsx': /<button disabled=\{busy[^}]*\} onClick=\{\(\) => (?:unhold|cancel|receive|onPlace|onHold)\(|\{saving \? tr\('กำลังบันทึก…'\)/,

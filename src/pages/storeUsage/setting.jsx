@@ -1,95 +1,65 @@
-/* ══ ⚙️ Store Usage › Setting (06/12 คำสั่ง user "การตั้งค่าระบบ เช่น ปรับ Max Min สิทธิ์ ผู้เบิก") ══
-   ส่วน (?sec=):
-     items    วัสดุ + รูป       — ทะเบียน su_items · รูปอยู่ bucket `su-public` (su_items.image_path) · อัป/ลบรูป = su:store
-     minmax   MAX/MIN ราย CC   — เจ้าหน้าที่ดูแลของ CC (แต่งตั้งที่ส่วน "สมาชิก") + สโตร์ · CC ที่ยังไม่แต่งตั้ง = ผู้มี su:book ที่ CC อยู่ในขอบเขต
-     members  สมาชิก           — เจ้าหน้าที่ดูแล / ผู้เบิก (เบิก·จอง) ราย CC (`su_members`) · แต่งตั้งเจ้าหน้าที่ดูแล = su:setting · เจ้าหน้าที่ดูแลของ CC ตั้งผู้เบิกได้
-     budget   งบ CC            — su_budgets รายเดือน · su:budget + ขอบเขต CC
-   🔒 ด่านจริง = RLS/ฟังก์ชันฝั่ง DB (migration 20261206k_su_members_setting_main.sql) — จอแค่ซ่อนปุ่ม + บอกเหตุผล */
+/* ══ ⚙️ Store Usage › คลัง › วัสดุ + MAX/MIN + งบ (26/12 · ปรับจากแท็บ "ตั้งค่า" เดิม) ══
+   · วัสดุ      = ทะเบียน su_items (1 แถว = 1 MAT) เพิ่ม/แก้ในป๊อปอัป · ลบ = ปิดใช้ (`is_active=false`) เปิดคืนได้ · รูปอยู่ bucket `su-public`
+   · MAX/MIN    = su_cc_items ราย หน่วยงาน × รายการ แก้ในตาราง · ปุ่มแถวบน: งบเดือน · ผู้ดูแล (ป๊อปอัป)
+   หน้าจัดการข้อมูล = ไม่แสดงคงเหลือ/สถานะ (UI §6.73 — ดูที่ ภาพรวม / ปรับสต๊อก)
+   🔒 ด่านจริง = RLS ฝั่ง DB — จอแค่ปิดปุ่ม + บอกเหตุผล */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
-import PersonSelect from '../../components/PersonSelect';
-import CostCenterSelect from '../../components/CostCenterSelect';
+import Modal from '../../components/Modal';
 import ImageCropModal from '../../components/ImageCropModal';
+import OpenCloseFilter from '../../components/OpenCloseFilter';
+import CostCenterSelect from '../../components/CostCenterSelect';
 import { cropStd } from '../../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { AttachImage } from '../../components/ImageLightbox';
 import { acceptImageFile } from '../../utils/acceptImageFile';
 import { uploadOpts, extOfBlob, withMime } from '../../utils/storageUpload';
-import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
+import { checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { fetchAllPages } from '../../utils/fetchByIds';
-import { stockStatus, STOCK_STATUS_META } from '../../utils/storeUsage';
-import { toneVar } from '../../utils/statusTone';
 import { getWorkDate } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
-import { card, inp, th, td, num, fmt, muted, mono, Notice as Note } from './suUi';
 import BusyButton from '../../components/BusyButton';
-import useRowPick from '../../components/RowPick';
-import { usePageTools } from '../../components/Page';
+import { inp, td, num, fmt, muted, Notice, ItemLabel, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
+import Field from '../../components/Field';
+import { SU_BUCKET, suImageUrl, ccLabel, hit } from './suData';
+import { AddDeptItem } from './itemPick';
+import KeepersSetting from './keepers';
+import SapImport, { exportStockUsage } from './sap';
 
-export const SU_BUCKET = 'su-public';
-export const suImageUrl = (path) => (path ? supabase.storage.from(SU_BUCKET).getPublicUrl(path).data.publicUrl : null);
+const thumb = { width: 40, height: 40, borderRadius: 'var(--r-md)', objectFit: 'cover', border: '1px solid var(--border)' };
+const SHOWN = 300;
+const limitText = (n) => (n > SHOWN ? `${tr('แสดง')} ${SHOWN} ${tr('จาก')} ${n} ${tr('รายการ — ใช้ช่องค้นหา')}` : `${n} ${tr('รายการ')}`);
 
-/* สไตล์/ตัวจัดรูป/แถบแจ้ง = ./suUi.jsx · ป้ายสถานะ = STOCK_STATUS_META (08/12 · ห้ามประกาศซ้ำ) */
-const thumb = { width: 44, height: 44, borderRadius: 'var(--r-md)', objectFit: 'cover', border: '1px solid var(--border)' };
-const NoImg = () => <div style={{ ...thumb, display: 'grid', placeItems: 'center', fontSize: 11, color: 'var(--muted)', background: 'var(--bg2)' }}>{tr('ไม่มีรูป')}</div>;
-const imgCell = { ...td, width: 64, textAlign: 'center' };
-const imgBox = { display: 'flex', justifyContent: 'center' };
-const MAX_SHOWN = 300;
-
-/* ═════════════ วัสดุ + รูป ═════════════
-   รูป 1:1 (ครอปสี่เหลี่ยม 640px webp) · รูปผูกกับ "รายการวัสดุ" (MAT) ⇒ ทุก CC ที่ใช้ MAT เดียวกันเห็นรูปเดียวกันเอง
-   06/12 (user "มีแบบเลือกหลายรายการ แล้วอัปรูปได้ไหม เช่น ถุงมือ"): ติ๊กหลายแถว / "เลือกทั้งหมดที่ค้นเจอ" → อัปรูปเดียวใช้ร่วมกัน
+/* ═════════════ วัสดุ ═════════════
+   รูป 1:1 (ครอปสี่เหลี่ยม 640px webp) ผูกกับ MAT ⇒ ทุกหน่วยงานเห็นรูปเดียวกัน · ติ๊กหลายแถวแล้วใส่รูปเดียวพร้อมกันได้ (เช่น ถุงมือ)
    · ไฟล์เดียวหลายแถวชี้ path เดียวกัน ⇒ ลบไฟล์เก่าได้เฉพาะที่ไม่มีแถวอื่นชี้อยู่แล้ว และหลังอัปเดตแถวครบ */
 const IMG_CHUNK = 100;
-export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {   // `viewOnly` (09/12) = แท็บ Inventory: ดูอย่างเดียว · งานแก้อยู่ ตั้งค่า › วัสดุ + รูป
+const EMPTY = { mat_no: '', name: '', uom: 'PC', unit_price: '', pack_qty: '1', location: '', order_rule: '' };
+export function ItemsSetting({ lead, isStore, tick, q }) {
   const [state, setState] = useState({ rows: null, err: '' });
-  const [use, setUse] = useState({ map: null, err: '' });   // item_id → { ccs, onHand } จาก su_cc_items
   const [my, setMy] = useState(0);
-  const [sel, setSel] = useState(null);
+  const [closed, setClosed] = useState(false);
   const [picked, setPicked] = useState(() => new Set());
   const [target, setTarget] = useState([]);      // id ที่จะได้รูปจากไฟล์ที่กำลังครอป
   const [crop, setCrop] = useState(null);
+  const [form, setForm] = useState(null);        // { id?, ...EMPTY }
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
   useEffect(() => {
     let alive = true;
-    fetchAllPages(() => supabase.from('su_items').select('id, mat_no, name, uom, unit_price, location, image_path, is_active')).then(res => {
-      if (!alive) return;
-      setState({ rows: res.error ? [] : res.rows, err: res.error || '' });
-      onLoaded?.(res.error);
-    });
+    fetchAllPages(() => supabase.from('su_items').select('id, mat_no, name, uom, unit_price, pack_qty, location, order_rule, store_qty, image_path, is_active'))
+      .then(res => { if (alive) setState({ rows: res.error ? [] : res.rows, err: String(res.error || '') }); });
     return () => { alive = false; };
-  }, [tick, my, onLoaded]);
-  // 07/12 (user "ชนิด" ซ้ำทุกแถว — เอาคอลัมน์ที่มีประโยชน์มาแทน): ทะเบียน = รายการวัสดุไม่ซ้ำ (1 แถว = 1 MAT) · การใช้ราย CC อยู่ su_cc_items
-  useEffect(() => {
-    let alive = true;
-    fetchAllPages(() => supabase.from('su_cc_items').select('id, item_id, cost_center, on_hand')).then(res => {
-      if (!alive) return;
-      if (res.error) { setUse({ map: null, err: String(res.error) }); return; }
-      const m = new Map();
-      for (const r of res.rows || []) {
-        const u = m.get(r.item_id) || { ccs: [], onHand: null };
-        u.ccs.push(r.cost_center);
-        if (r.on_hand != null && Number.isFinite(Number(r.on_hand))) u.onHand = (u.onHand || 0) + Number(r.on_hand);
-        m.set(r.item_id, u);
-      }
-      setUse({ map: m, err: '' });
-    });
-    return () => { alive = false; };
-  }, [tick]);
-  const rows = state.rows || [];
-  const n = q.trim().toLowerCase();
-  const hit = useMemo(() => (n ? rows.filter(r => `${r.name} ${r.mat_no} ${r.location || ''}`.toLowerCase().includes(n)) : rows)
-    .slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'th')), [rows, n]);
-  const shown = hit.slice(0, MAX_SHOWN);
-  const withImg = rows.filter(r => r.image_path).length;
-  const ccCount = use.map ? new Set([...use.map.values()].flatMap(u => u.ccs)).size : null;
-  const noCc = use.map ? rows.filter(r => !use.map.has(r.id)).length : null;
-  const cur = sel ? rows.find(r => r.id === sel) : null;
-  const pickedRows = rows.filter(r => picked.has(r.id));
+  }, [tick, my]);
+  const rows = useMemo(() => state.rows || [], [state.rows]);
+  const list = useMemo(() => rows.filter(r => (r.is_active === false) === closed && hit(q, r.name, r.mat_no, r.location)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'th')), [rows, closed, q]);
+  const shown = list.slice(0, SHOWN);
+  const pick = useSuPick(shown);
+  const cur = pick.cur;
   const togglePick = (id) => setPicked(s => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x; });
-  const allShownPicked = shown.length > 0 && shown.every(r => picked.has(r.id));
+  const allPicked = list.length > 0 && list.every(r => picked.has(r.id));
+  const ids = picked.size ? [...picked] : cur ? [cur.id] : [];
 
   /** ลบไฟล์เก่าที่ไม่มีแถวไหนชี้แล้ว (หลังอัปเดตแถวสำเร็จเท่านั้น) */
   const dropOrphans = async (ids, oldPaths) => {
@@ -148,12 +118,42 @@ export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {
     setMy(x => x + 1);
   };
 
-  const loading = state.rows === null;
+  const num0 = (v) => (String(v).trim() === '' ? null : Number(v));
+  const badForm = form && (!form.mat_no.trim() || !form.name.trim() || !form.uom.trim() || (num0(form.unit_price) != null && !(num0(form.unit_price) >= 0)) || !(num0(form.pack_qty) > 0));
+  const saveItem = async () => {
+    const v = { mat_no: form.mat_no.trim(), name: form.name.trim(), uom: form.uom.trim(), unit_price: num0(form.unit_price), pack_qty: num0(form.pack_qty), location: form.location.trim() || null, order_rule: form.order_rule.trim() || null };
+    if (rows.some(r => r.id !== form.id && String(r.mat_no).trim() === v.mat_no)) { toast.error(`${tr('มีเลข MAT นี้ในทะเบียนแล้ว')} (${v.mat_no})`); return; }
+    setBusy(true);
+    const res = form.id ? await supabase.from('su_items').update(v).eq('id', form.id).select('id') : await supabase.from('su_items').insert(v).select('id');
+    setBusy(false);
+    if (!checkWriteRows(res, tr('บันทึกวัสดุ'))) return;
+    toast.success(tr('บันทึกแล้ว')); setForm(null); setMy(x => x + 1);
+  };
+  const setActive = async (r, on) => {
+    if (!on && !await askConfirm({ title: tr('ปิดใช้วัสดุนี้'), message: `${r.name} (MAT ${r.mat_no}) · ${tr('ทุกหน่วยงานจะเบิกและจองไม่ได้ ประวัติยังอยู่ เปิดคืนได้')}`, okLabel: tr('ปิดใช้'), danger: true })) return;
+    setBusy(true);
+    const res = await supabase.from('su_items').update({ is_active: on }).eq('id', r.id).select('id');
+    setBusy(false);
+    if (checkWriteRows(res, tr('เปลี่ยนสถานะวัสดุ'))) { toast.success(on ? tr('เปิดใช้แล้ว') : tr('ปิดใช้แล้ว')); setMy(x => x + 1); }
+  };
+  const openForm = (r) => setForm({ id: r.id, ...Object.fromEntries(Object.keys(EMPTY).map(k => [k, String(r[k] ?? '')])) });
+  const NO = 'แก้ทะเบียนวัสดุได้เฉพาะสโตร์ (สิทธิ์ su:store)';
+  const toolRow = useSuTools([
+    { key: 'add', label: 'เพิ่ม', disabled: busy || !isStore || !!state.err, why: NO, onClick: () => setForm({ ...EMPTY }) },
+    { key: 'edit', label: 'แก้ไข', disabled: busy || !isStore || !cur, why: isStore ? PICK_FIRST : NO, onClick: () => openForm(cur) },
+    !closed && { key: 'delete', label: 'ลบ', disabled: busy || !isStore || !cur || Number(cur?.store_qty) > 0, why: !isStore ? NO : !cur ? PICK_FIRST : 'สโตร์ยังมีของรายการนี้อยู่ — ปรับยอดเป็น 0 ก่อน', onClick: () => setActive(cur, false) },
+    closed && { key: 'su-open', label: 'เปิดใช้', disabled: busy || !isStore || !cur, why: isStore ? PICK_FIRST : NO, onClick: () => setActive(cur, true) },
+    { key: 'su-img', label: picked.size > 1 ? `${tr('ใส่รูป')} (${picked.size})` : 'ใส่รูป', disabled: busy || !isStore || !ids.length, why: isStore ? 'เลือกแถว หรือติ๊กหลายแถวก่อน' : NO, onClick: () => startUpload(ids) },
+    { key: 'su-img-del', label: 'ลบรูป', disabled: busy || !isStore || !rows.some(r => ids.includes(r.id) && r.image_path), why: isStore ? 'รายการที่เลือกยังไม่มีรูป' : NO, onClick: () => removeImg(ids) },
+  ]);
+  const F = (k, p) => <input style={inp} value={form[k]} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))} {...p} />;
+
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      {state.err && <Note tone="bad">{tr('โหลดทะเบียนวัสดุไม่สำเร็จ:')} {state.err}</Note>}
-      {use.err && <Note tone="bad">{tr('โหลดการใช้ราย CC ไม่สำเร็จ — คอลัมน์ "ใช้ใน CC / คงเหลือรวม" ขึ้น ?:')} {use.err}</Note>}
-      {!isStore && <Note>{viewOnly ? tr('ดูอย่างเดียว — เพิ่ม/เปลี่ยน/ลบรูปวัสดุ และตั้ง MAX/MIN ที่แท็บ ตั้งค่า') : tr('ดูอย่างเดียว — อัป/ลบรูปวัสดุได้เฉพาะสโตร์ (สิทธิ์ su:store)')}</Note>}
+    <Body>
+      <SuBar lead={lead} onClear={closed ? () => setClosed(false) : undefined}><OpenCloseFilter closed={closed} onChange={v => { setClosed(v); setPicked(new Set()); }} /></SuBar>
+      {toolRow}
+      {state.err && <Notice tone="bad">{tr('โหลดทะเบียนวัสดุไม่สำเร็จ:')} {state.err}</Notice>}
+      {!isStore && <Notice tone="info">{tr(NO)}</Notice>}
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={async (e) => { const p = e.target.files?.[0]; e.target.value = ''; const f = await acceptImageFile(p); if (f) setCrop(f); else setTarget([]); }} />
       {crop && (
@@ -161,126 +161,66 @@ export function ItemsSetting({ isStore, tick, q, onLoaded, viewOnly = false }) {
           title={target.length > 1 ? `${tr('จัดรูปให้อยู่ในกรอบ 1:1 — ใช้กับ')} ${target.length} ${tr('รายการ')}` : tr('จัดรูปวัสดุให้อยู่ในกรอบ 1:1')}
           onCancel={() => { setCrop(null); setTarget([]); }} onConfirm={(f) => { setCrop(null); if (f) upload(f); else setTarget([]); }} />
       )}
-      {isStore && (
-        <div style={{ ...card, padding: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 13 }}>{tr('เลือกแล้ว')} {picked.size} {tr('รายการ')}</b>
-          <button className="pg-btn primary" disabled={busy || !picked.size} onClick={() => startUpload([...picked])}>{tr('อัปรูปให้ที่เลือก (1:1)')}</button>
-          <BusyButton disabled={busy || !pickedRows.some(r => r.image_path)} onClick={() => removeImg([...picked])}>{tr('ลบรูปที่เลือก')}</BusyButton>
-          <button className="pg-btn" disabled={busy || !hit.length} onClick={() => setPicked(s => new Set([...s, ...hit.map(r => r.id)]))}>
-            {n ? `${tr('เลือกทั้งหมดที่ค้นเจอ')} (${hit.length})` : tr('เลือกทั้งหมด')}
-          </button>
-          {picked.size > 0 && <button className="pg-btn" disabled={busy} onClick={() => setPicked(new Set())}>{tr('ล้างที่เลือก')}</button>}
-          <span style={muted}>{tr('เช่น ค้นคำว่า "ถุงมือ" ด้วยปุ่ม → เลือกทั้งหมดที่ค้นเจอ → อัปรูปครั้งเดียว · รูปผูกกับรายการวัสดุ ทุก CC ที่ใช้รายการนั้นเห็นรูปเดียวกัน')}</span>
-        </div>
-      )}
-      {cur && (
-        <div style={{ ...card, padding: 12, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-          {cur.image_path ? <AttachImage url={suImageUrl(cur.image_path)} title={cur.name} alt={cur.name} maxHeight={140} lazy={false} /> : <div style={{ ...thumb, width: 140, height: 140, display: 'grid', placeItems: 'center', ...muted }}>{tr('ไม่มีรูป')}</div>}
-          <div style={{ display: 'grid', gap: 6 }}>
-            <div style={{ fontWeight: 800 }}>{cur.name}</div>
-            <div style={muted}><span style={{ ...mono }}>MAT {cur.mat_no}</span> · {cur.uom} · {tr('ราคา')} {fmt(cur.unit_price)}</div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {isStore && <button className="pg-btn primary" disabled={busy} onClick={() => startUpload([cur.id])}>{cur.image_path ? tr('เปลี่ยนรูป') : tr('เพิ่มรูป')}</button>}
-              {isStore && cur.image_path && <BusyButton disabled={busy} onClick={() => removeImg([cur.id])}>{tr('ลบรูป')}</BusyButton>}
-              <button className="pg-btn" onClick={() => setSel(null)}>{tr('ปิด')}</button>
-            </div>
-          </div>
-        </div>
-      )}
-      <div style={muted}>
-        {loading ? tr('กำลังโหลด…') : `${hit.length} ${tr('รายการวัสดุ (ไม่ซ้ำ · 1 แถว = 1 MAT)')}${ccCount != null ? ` · ${tr('ใช้อยู่ใน')} ${ccCount} Cost Center${noCc ? ` · ${tr('ยังไม่ผูก CC')} ${noCc}` : ''}` : ''} · ${tr('มีรูปแล้ว')} ${withImg}${hit.length > MAX_SHOWN ? ` · ${tr('แสดง')} ${MAX_SHOWN} ${tr('แรก — ใช้ปุ่มค้นหา เพื่อหาที่เหลือ')}` : ''}`}
-        {isStore ? ` · ${tr('ติ๊กช่องหน้าแถวเพื่อเลือกหลายรายการ · กดแถวเพื่อดู/เปลี่ยนรูปทีละรายการ')}` : ''}
-      </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr>
-            {isStore && (
-              <th style={{ ...th, width: 36 }}>
-                <input type="checkbox" checked={allShownPicked} aria-label={tr('เลือกทุกแถวที่แสดง')}
-                  onChange={() => setPicked(s => { const x = new Set(s); shown.forEach(r => (allShownPicked ? x.delete(r.id) : x.add(r.id))); return x; })} />
-              </th>
-            )}
-            <th style={{ ...th, textAlign: 'center' }}>{tr('รูป')}</th><th style={th}>{tr('วัสดุ')}</th><th style={th}>{tr('หน่วย')}</th>
-            <th style={{ ...th, textAlign: 'right' }}>{tr('ราคา/หน่วย')}</th>
-            <th style={{ ...th, textAlign: 'right' }} title={tr('จำนวน Cost Center ที่มีรายการนี้ในทะเบียน MAX/MIN')}>{tr('ใช้ใน CC')}</th>
-            <th style={{ ...th, textAlign: 'right' }} title={tr('ยอดคงเหลือรวมทุก CC (ตามทะเบียน MAX/MIN)')}>{tr('คงเหลือรวม')}</th>
-          </tr></thead>
-          <tbody>{shown.map(r => (
-            <tr key={r.id} onClick={() => setSel(r.id)} aria-selected={sel === r.id}
-              style={{ cursor: 'pointer', background: sel === r.id ? 'var(--accent-dim)' : picked.has(r.id) ? 'var(--bg2)' : undefined }}>
-              {isStore && (
-                <td style={td} onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`${tr('เลือก')} ${r.name}`} />
-                </td>
-              )}
-              <td style={imgCell}><div style={imgBox}>{r.image_path ? <img src={suImageUrl(r.image_path)} alt={r.name} loading="lazy" style={thumb} /> : <NoImg />}</div></td>
-              <td style={td}><div style={{ fontWeight: 600 }}>{r.name}</div><div style={{ ...muted, fontSize: 11, ...mono }}>MAT {r.mat_no}{r.location ? ` · ${tr('ที่เก็บ')} ${r.location}` : ''}</div></td>
-              <td style={td}>{r.uom}</td>
-              <td style={num}>{r.unit_price == null ? <span style={{ color: toneVar('warn') }}>{tr('ยังไม่มีราคา')}</span> : fmt(r.unit_price)}</td>
-              {(() => {
-                if (!use.map) return <><td style={{ ...num, color: 'var(--muted)' }}>{use.err ? '?' : '…'}</td><td style={{ ...num, color: 'var(--muted)' }}>{use.err ? '?' : '…'}</td></>;
-                const u = use.map.get(r.id);
-                return <>
-                  <td style={num} title={u ? u.ccs.join(', ') : ''}>{u ? u.ccs.length : <span style={{ color: toneVar('warn') }}>{tr('ยังไม่ผูก')}</span>}</td>
-                  <td style={num}>{u?.onHand == null ? '—' : `${fmt(u.onHand)} ${r.uom || ''}`}</td>
-                </>;
-              })()}
-            </tr>))}</tbody>
-        </table>
-      </div>
-    </div>
+      {!state.rows ? <Blank>{tr('กำลังโหลด…')}</Blank> : !shown.length ? !state.err && <Blank>{closed && !q ? tr('ไม่มีวัสดุที่ปิดใช้') : tr('ไม่พบรายการ')}</Blank> : <>
+        <Table cols={[isStore && 'เลือก', 'รูป', 'วัสดุ', 'หน่วย', 'ราคา', 'สั่งทีละ', 'ที่เก็บ', 'เงื่อนไขสั่ง'].filter(Boolean)}>
+          {shown.map(r => (
+            <tr key={r.id} {...pick.row(r, isStore ? openForm : undefined)}>
+              {isStore && <td style={{ ...td, textAlign: 'center' }}><input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`${tr('เลือก')} ${r.name}`} /></td>}
+              <td style={{ ...td, textAlign: 'center' }}>{r.image_path ? <AttachImage url={suImageUrl(r.image_path)} title={r.name} alt={r.name} maxHeight={40} imgStyle={thumb} /> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่มีรูป')}</span>}</td>
+              <td style={td}><ItemLabel it={r} /></td><td style={td}>{r.uom}</td><td style={num}>{r.unit_price == null ? tr('ยังไม่มีราคา') : fmt(r.unit_price)}</td><td style={num}>{fmt(r.pack_qty)}</td><td style={td}>{r.location || '—'}</td><td style={td}>{r.order_rule || '—'}</td>
+            </tr>))}
+        </Table>
+        <span style={{ ...muted, display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>{limitText(list.length)}
+          {isStore && <button type="button" className="pg-btn sm" onClick={() => setPicked(allPicked ? new Set() : new Set(list.map(r => r.id)))}>{allPicked ? tr('เลิกเลือกทั้งหมด') : `${tr('ติ๊กทั้งหมดที่ค้นเจอ')} (${list.length})`}</button>}</span>
+      </>}
+      {form && (
+        <Modal title={form.id ? tr('แก้ไขวัสดุ') : tr('เพิ่มวัสดุ')} sub={form.id ? `MAT ${form.mat_no}` : undefined} busy={busy} onClose={() => setForm(null)}
+          footer={<><button type="button" className="pg-btn" disabled={busy} onClick={() => setForm(null)}>{tr('ยกเลิก')}</button><BusyButton variant="primary" disabled={busy || badForm} onClick={saveItem}>{tr('บันทึก')}</BusyButton></>}>
+          <Body>
+            <Field label={tr('เลข MAT (ต้องใส่)')}>{F('mat_no', { disabled: !!form.id })}</Field>
+            <Field label={tr('ชื่อวัสดุ (ต้องใส่)')}>{F('name')}</Field>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+              <Field label={tr('หน่วย (ต้องใส่)')}>{F('uom')}</Field><Field label={tr('ราคาต่อหน่วย (บาท)')}>{F('unit_price', { type: 'number', min: 0 })}</Field><Field label={tr('สั่งทีละ')}>{F('pack_qty', { type: 'number', min: 1 })}</Field></div>
+            <Field label={tr('ที่เก็บ')}>{F('location')}</Field>
+            <Field label={tr('เงื่อนไขสั่ง เช่น ห้ามมีเศษ')}>{F('order_rule')}</Field>
+          </Body>
+        </Modal>)}
+    </Body>
   );
 }
 
-/* ═════════════ MAX/MIN (06/12 รอบ 3 · user ส่งรูปชีต ms_usage "ตารางต้องจัดแบบนี้ จัดแบบ costcenter ไม่ได้งง") ═════════════
-   ไม่ต้องเลือก CC ก่อน — 1 แถว = CC × รายการ เรียงตาม Cost Center แล้วชื่อรายการ · คอลัมน์ตามชีต: section · costcenter · material ·
-   รายละเอียด · หน่วย · ราคา · MIN · คงเหลือ · MAX · สถานะ · เลือก CC ด้านบน = กรองเหลือ CC นั้น
-   สิทธิ์ตัดสินรายแถว (CC ของแถว) — `canRow(cc)` จากหน้าแม่ ตรรกะเดียวกับ su_can_minmax() */
-const MM_SHOWN = 300;
-export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
+/* ═════════════ MAX/MIN ราย หน่วยงาน × รายการ ═════════════
+   ไม่เลือกหน่วยงาน = ทุกหน่วยงานเรียงตาม Cost Center · สิทธิ์ตัดสินรายแถว `canRow(cc)` ตรรกะเดียวกับ su_can_minmax() */
+export function MinMaxSetting({ lead, cc, ccRows, canRow, canBudget, budgetBlock, canSetting, isStore, keepers, onKeepers, fullName, tick, q }) {
   const [state, setState] = useState({ key: null, rows: [], err: '', truncated: false });
   const [my, setMy] = useState(0);
   const [edit, setEdit] = useState({});        // id → { max, min }
+  const [pop, setPop] = useState('');          // add | budget | keepers | import
   const [busy, setBusy] = useState(false);
   const key = cc || '*';
   useEffect(() => {
     let alive = true;
-    fetchAllPages(() => {
-      let qy = supabase.from('su_cc_items').select('id, cost_center, dept_label, item_id, max_qty, min_qty, on_hand, su_items(mat_no, name, uom, unit_price)');
-      if (cc) qy = qy.eq('cost_center', cc);
-      return qy;
-    }).then(res => {
-      if (!alive) return;
-      setState({ key, rows: res.error ? [] : res.rows, err: res.error || '', truncated: !!res.truncated });
-      setEdit({});
-      onLoaded?.(res.error);
-    });
+    fetchAllPages(() => { const x = supabase.from('su_cc_items').select('id, cost_center, dept_label, item_id, max_qty, min_qty, on_hand, su_items(mat_no, name, uom, unit_price)'); return cc ? x.eq('cost_center', cc) : x; })
+      .then(res => { if (alive) { setState({ key: cc || '*', rows: res.error ? [] : res.rows, err: String(res.error || ''), truncated: !!res.truncated }); setEdit({}); } });
     return () => { alive = false; };
-  }, [key, cc, tick, my, onLoaded]);
-  const loading = state.key !== key;
-  const n = q.trim().toLowerCase();
-  const all = useMemo(() => (loading ? [] : state.rows)
-    .filter(r => !n || `${r.su_items?.name} ${r.su_items?.mat_no} ${r.cost_center} ${r.dept_label || ''}`.toLowerCase().includes(n))
-    .sort((a, b) => String(a.cost_center).localeCompare(String(b.cost_center)) || String(a.su_items?.name || '').localeCompare(String(b.su_items?.name || ''), 'th')),
-  [state.rows, loading, n]);
-  const rows = all.slice(0, MM_SHOWN);
+  }, [cc, tick, my]);
+  const ready = state.key === key;
+  const all = useMemo(() => (ready ? state.rows : []).filter(r => hit(q, r.su_items?.name, r.su_items?.mat_no, r.cost_center, ccLabel(ccRows, r.cost_center), r.dept_label))
+    .sort((a, b) => String(a.cost_center).localeCompare(String(b.cost_center)) || String(a.su_items?.name || '').localeCompare(String(b.su_items?.name || ''), 'th')), [state.rows, ready, q, ccRows]);
+  const rows = all.slice(0, SHOWN);
+  const pick = useSuPick(rows);
+  const row = pick.cur;
   const dirty = Object.keys(edit);
-  const anyEdit = rows.some(r => canRow(r.cost_center));
+  const val = (r, k) => (edit[r.id] ? edit[r.id][k] : String(r[k === 'max' ? 'max_qty' : 'min_qty'] ?? ''));
+  const setVal = (r, k, v) => setEdit(m => ({ ...m, [r.id]: { max: val(r, 'max'), min: val(r, 'min'), [k]: v } }));
+  const n = (v) => (v === '' ? null : Number(v));
+  const isBad = (e) => [e.max, e.min].some(v => v !== '' && !(Number(v) >= 0)) || (e.max !== '' && e.min !== '' && Number(e.min) > Number(e.max));
 
   const save = async () => {
-    const bad = [];
-    const jobs = dirty.map(id => {
-      const r = state.rows.find(x => x.id === id);
-      const e = edit[id];
-      const mx = e.max === '' ? null : Number(e.max), mn = e.min === '' ? null : Number(e.min);
-      if ((mx != null && (!Number.isFinite(mx) || mx < 0)) || (mn != null && (!Number.isFinite(mn) || mn < 0)) || (mx != null && mn != null && mn > mx)) bad.push(`${r?.su_items?.mat_no} · CC ${r?.cost_center}`);
-      return { id, mx, mn };
-    });
-    if (bad.length) { toast.error(`${tr('MAX/MIN ไม่ถูกต้อง (ต้องเป็นตัวเลขไม่ติดลบ · MIN ไม่เกิน MAX):')} ${bad.join(', ')}`); return; }
     setBusy(true);
     let ok = 0;
-    for (const j of jobs) {
-      const res = await supabase.from('su_cc_items').update({ max_qty: j.mx, min_qty: j.mn }).eq('id', j.id).select('id');
+    for (const id of dirty) {
+      const res = await supabase.from('su_cc_items').update({ max_qty: n(edit[id].max), min_qty: n(edit[id].min) }).eq('id', id).select('id');
       if (!checkWriteRows(res, tr('บันทึก MAX/MIN'))) break;
       ok += 1;
     }
@@ -288,245 +228,53 @@ export function MinMaxSetting({ cc, canRow, tick, q, onLoaded }) {
     if (ok) toast.success(`${tr('บันทึก MAX/MIN แล้ว')} ${ok} ${tr('รายการ')}`);
     setMy(x => x + 1);
   };
+  const remove = async () => {
+    if (!await askConfirm({ title: tr('เอารายการออกจากหน่วยงาน'), message: `${row.su_items?.name} · ${ccLabel(ccRows, row.cost_center)}`, okLabel: tr('เอาออก'), danger: true })) return;
+    setBusy(true);
+    const res = await supabase.from('su_cc_items').delete().eq('id', row.id).select('id');
+    setBusy(false);
+    if (checkWriteRows(res, tr('เอารายการออก'))) { toast.success(tr('เอาออกแล้ว')); setMy(x => x + 1); }
+  };
+  const NO = 'หน่วยงานนี้อยู่นอกความดูแลของคุณ', canCc = !!cc && canRow(cc), badEdit = dirty.some(id => isBad(edit[id]));
+  const toolRow = useSuTools([
+    { key: 'add', label: 'เพิ่ม', disabled: busy || !ready || !canCc, why: cc ? NO : 'เลือกหน่วยงานก่อน', onClick: () => setPop('add') },
+    { key: 'delete', label: 'ลบ', disabled: busy || !row || !canRow(row.cost_center) || Number(row.on_hand) > 0, why: !row ? PICK_FIRST : !canRow(row.cost_center) ? NO : 'หน่วยงานยังมีของรายการนี้อยู่ — ปรับสต๊อกเป็น 0 ก่อน', onClick: remove },
+    { key: 'import', label: 'อัพโหลด', disabled: busy || !isStore, why: 'นำเข้าไฟล์ได้เฉพาะสโตร์ (สิทธิ์ su:store)', onClick: () => setPop('import') },
+    { key: 'export', label: 'ดาวน์โหลด', disabled: busy, onClick: async () => { setBusy(true); await exportStockUsage(fullName); setBusy(false); } },
+    { key: 'su-budget', label: 'งบเดือน', onClick: () => setPop('budget') },
+    { key: 'su-keepers', label: 'ผู้ดูแล', onClick: () => setPop('keepers') },
+    { key: 'su-save', label: 'บันทึก', primary: true, disabled: busy || !dirty.length || badEdit, why: badEdit ? 'MIN ต้องไม่เกิน MAX และไม่ติดลบ' : 'ยังไม่มีการแก้ไข', onClick: save },
+  ]);
+  const close = () => setPop('');
 
-  const val = (r, k) => (edit[r.id] ? edit[r.id][k] : (r[k === 'max' ? 'max_qty' : 'min_qty'] ?? ''));
-  const setVal = (r, k, v) => setEdit(m => ({ ...m, [r.id]: { max: val(r, 'max'), min: val(r, 'min'), ...m[r.id], [k]: v } }));
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      {state.err && <Note tone="bad">{tr('โหลดรายการไม่สำเร็จ:')} {state.err}</Note>}
-      {state.truncated && <Note tone="warn">{tr('ข้อมูลเยอะเกินเพดานการโหลด — เลือก Cost Center ด้านบนเพื่อดูให้ครบ')}</Note>}
-      {!loading && !anyEdit && rows.length > 0 && <Note>{tr('ดูอย่างเดียว — แก้ MAX/MIN ได้: สโตร์ · เจ้าหน้าที่ดูแลของ CC (ตั้งค่า › สมาชิก) · CC ที่ยังไม่แต่งตั้งเจ้าหน้าที่ดูแล = ผู้มีสิทธิ์ su:book ที่ CC อยู่ในขอบเขต')}</Note>}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={muted}>
-          {loading ? tr('กำลังโหลด…') : `${all.length} ${tr('แถว (CC × รายการ)')}${all.length > MM_SHOWN ? ` · ${tr('แสดง')} ${MM_SHOWN} ${tr('แรก — ค้นด้วย (ชื่อ / MAT / CC) หรือเลือก CC')}` : ''}`}
-          {dirty.length ? ` · ${tr('แก้ค้าง')} ${dirty.length}` : ''}
-        </span>
-        {anyEdit && <BusyButton variant="primary" disabled={busy || !dirty.length} onClick={save}>{tr('บันทึก MAX/MIN')}</BusyButton>}
-        {dirty.length > 0 && <button className="pg-btn" disabled={busy} onClick={() => setEdit({})}>{tr('ยกเลิกที่แก้')}</button>}
-      </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr>
-            <th style={th}>Section</th><th style={th}>Cost Center</th><th style={th}>Material</th><th style={th}>{tr('รายละเอียด')}</th>
-            <th style={th}>{tr('หน่วย')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ราคา')}</th>
-            <th style={{ ...th, textAlign: 'right' }}>MIN</th><th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือ')}</th>
-            <th style={{ ...th, textAlign: 'right' }}>MAX</th><th style={th}>{tr('สถานะ')}</th>
-          </tr></thead>
-          <tbody>{rows.map((r, i) => {
-            const newCc = i === 0 || rows[i - 1].cost_center !== r.cost_center;
-            const can = canRow(r.cost_center);
-            const mx = val(r, 'max'), mn = val(r, 'min');
-            const st = stockStatus({ onHand: r.on_hand, max: mx === '' ? null : Number(mx), min: mn === '' ? null : Number(mn) });
-            const cell = newCc ? { ...td, borderTop: '2px solid var(--border2)' } : td;
+    <Body>
+      <SuBar lead={lead} />
+      {toolRow}
+      {state.err && ready && <Notice tone="bad">{tr('โหลดรายการไม่สำเร็จ:')} {state.err}</Notice>}
+      {state.truncated && <Notice tone="warn">{tr('ข้อมูลเยอะเกินเพดานการโหลด — เลือกหน่วยงานเพื่อดูให้ครบ')}</Notice>}
+      {!ready ? <Blank>{tr('กำลังโหลด…')}</Blank> : !rows.length ? !state.err && <Blank>{q ? tr('ไม่พบรายการ') : tr('หน่วยงานนี้ยังไม่มีรายการ — กดเพิ่มที่แถบเครื่องมือ')}</Blank> : <>
+        <Table cols={['หน่วยงาน', 'รายการ', 'หน่วย', 'ราคา', 'MIN', 'MAX']}>
+          {rows.map(r => {
+            const can = canRow(r.cost_center), bad = edit[r.id] && isBad(edit[r.id]);
             return (
-              <tr key={r.id} style={{ background: edit[r.id] ? 'var(--amber-dim)' : undefined }}>
-                <td style={{ ...cell, ...muted }}>{r.dept_label || '—'}</td>
-                <td style={{ ...cell, fontWeight: 600, ...mono }}>{r.cost_center}</td>
-                <td style={{ ...cell, ...mono }}>{r.su_items?.mat_no || '—'}</td>
-                <td style={cell}>{r.su_items?.name || '—'}</td>
-                <td style={cell}>{r.su_items?.uom || '—'}</td>
-                <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{r.su_items?.unit_price == null ? '—' : fmt(r.su_items.unit_price)}</td>
-                <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{can ? <input style={{ ...inp, width: 72, textAlign: 'right' }} type="number" min="0" value={mn} onChange={e => setVal(r, 'min', e.target.value)} aria-label="MIN" /> : fmt(r.min_qty)}</td>
-                <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{fmt(r.on_hand)}</td>
-                <td style={{ ...num, ...(newCc ? { borderTop: '2px solid var(--border2)' } : null) }}>{can ? <input style={{ ...inp, width: 72, textAlign: 'right' }} type="number" min="0" value={mx} onChange={e => setVal(r, 'max', e.target.value)} aria-label="MAX" /> : fmt(r.max_qty)}</td>
-                <td style={{ ...cell, ...muted }}>{st ? `${STOCK_STATUS_META[st].file} · ${tr(STOCK_STATUS_META[st].label)}` : '—'}</td>
-              </tr>
-            );
-          })}</tbody>
-        </table>
-      </div>
-    </div>
+              <tr key={r.id} {...pick.row(r)}><td style={td}>{ccLabel(ccRows, r.cost_center)}</td><td style={td}><ItemLabel it={r.su_items} /></td><td style={td}>{r.su_items?.uom || '—'}</td><td style={num}>{fmt(r.su_items?.unit_price)}</td>
+                {['min', 'max'].map(k => <td key={k} style={num}>{can ? <QtyInput bad={bad} value={val(r, k)} onChange={e => setVal(r, k, e.target.value)} aria-label={`${k.toUpperCase()} ${r.su_items?.name}`} style={edit[r.id] && !bad ? { borderColor: 'var(--accent)' } : null} /> : fmt(r[`${k}_qty`])}</td>)}</tr>);
+          })}
+        </Table>
+        <span style={muted}>{limitText(all.length)}{dirty.length ? ` · ${tr('แก้ค้างยังไม่บันทึก')} ${dirty.length}` : ''}</span>
+      </>}
+      {pop === 'add' && <AddDeptItem cc={cc} dept={ccLabel(ccRows, cc)} have={new Set(state.rows.map(r => r.item_id))} onClose={close} onDone={() => { close(); setMy(x => x + 1); }} />}
+      {pop === 'budget' && <BudgetPopup cc={cc} canBudget={canBudget} block={budgetBlock} onClose={close} />}
+      {pop === 'keepers' && <KeepersSetting keepers={keepers} canSetting={canSetting} onChanged={onKeepers} onClose={close} />}
+      {pop === 'import' && <Modal title={tr('อัพโหลดไฟล์ Stock Usage')} onClose={close}><SapImport onDone={() => setMy(x => x + 1)} /></Modal>}
+    </Body>
   );
 }
 
-/* ═════════════ สมาชิก — เจ้าหน้าที่ดูแล · ผู้เบิก (06/12 · 09/12 รอบ 2) ═════════════
-   09/12 user: "usage จะต้องเพิ่ม เจ้าหน้าที่ดูแล, สมาชิก ผู้เบิก · รายการสมาชิกผู้เบิกอาจตั้งสิทธิ์ให้ เบิก จอง หลาย Costcenter ได้"
-   เคาะ: "เจ้าหน้าที่ดูแล" = ชื่อใหม่ของ Admin งาน (ค่าในฐาน `role='admin'` เดิม) · ผู้เบิกแยกติ๊ก เบิก/จอง ราย CC
-         (`can_request`/`can_book` · ด่านจริง `su_can_request`/`su_can_book`) · เพิ่มหลาย CC ทีเดียว = หลายแถว
-   ตั้งได้: su:setting ทุกสิทธิ์ทุก CC · เจ้าหน้าที่ดูแลของ CC ตั้ง "ผู้เบิก" ของ CC ตัวเองได้ (ด่าน RLS su_members_*)
-   มุมมอง: ตาม CC (เดิม) · ตามคน (คนนี้ถือ CC ไหนบ้าง) */
-const ROLE_ADMIN = 'admin';
-const isCcAdminRow = (r) => r.role === ROLE_ADMIN;
-const ROLE_META = {
-  requester: { label: 'ผู้เบิก', hint: 'ติ๊ก เบิก (ตะกร้า/ใบขอเบิก) และ/หรือ จอง (ใบจองรายเดือน) ของ CC ที่เลือก' },
-  admin: { label: 'เจ้าหน้าที่ดูแล', hint: 'ดูแล CC นั้น: แก้ MAX/MIN + ตั้งรายชื่อผู้เบิก + เบิก/จองได้' },
-};
-const chip = { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 4px 2px 9px', borderRadius: 'var(--r-pill)', background: 'var(--bg3)', border: '1px solid var(--border)', fontSize: 12, fontWeight: 600 };
-const chipX = { border: 'none', background: 'none', color: 'var(--muted)', cursor: 'pointer', padding: '0 4px', fontSize: 13, lineHeight: 1 };
-/** ป้ายสิทธิ์ของแถว — เจ้าหน้าที่ดูแล = ป้ายเดียว · ผู้เบิก = เบิก / จอง ตามที่ติ๊ก */
-const rightsText = (r) => (isCcAdminRow(r) ? tr('เบิก + จอง (ในฐานะผู้ดูแล)')
-  : [r.can_request !== false && tr('เบิก'), r.can_book !== false && tr('จอง')].filter(Boolean).join(' · ') || tr('ไม่มีสิทธิ์ (ติ๊กอย่างน้อย 1)'));
-
-export function MembersSetting({ cc, all, canSetting, uid, onChanged }) {
-  const [form, setForm] = useState({ ccs: cc ? [cc] : [], person: null, mk: 'requester', req: true, book: true });
-  const [pick, setPick] = useState('');
-  const [view, setView] = useState('cc');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { if (cc) setForm(f => (f.ccs.includes(cc) ? f : { ...f, ccs: [...f.ccs, cc] })); }, [cc]);
-  const rows = all.rows;
-  const adminOf = (c) => !!uid && rows.some(r => r.cost_center === c && isCcAdminRow(r) && r.user_id === uid);
-  const canSet = (c, mk) => canSetting || (mk === 'requester' && adminOf(c));
-  const canAddAny = canSetting || rows.some(r => isCcAdminRow(r) && r.user_id === uid);
-  const shown = rows.filter(r => !cc || r.cost_center === cc)
-    .sort((a, b) => String(a.cost_center).localeCompare(String(b.cost_center), 'en', { numeric: true }) || (a.role === b.role ? 0 : isCcAdminRow(a) ? -1 : 1)
-      || String(a.profiles?.full_name || '').localeCompare(String(b.profiles?.full_name || ''), 'th'));
-  const people = useMemo(() => {
-    const m = new Map();
-    for (const r of shown) {
-      const p = m.get(r.user_id) || { uid: r.user_id, name: r.profiles?.full_name || '', section: r.profiles?.section || '', rows: [] };
-      p.rows.push(r); m.set(r.user_id, p);
-    }
-    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'th'));
-  }, [shown]);
-  const ccsWithReq = new Set(rows.filter(r => r.role === 'requester').map(r => r.cost_center));
-
-  const addCc = (code) => { const c = String(code || '').trim(); if (c) setForm(f => (f.ccs.includes(c) ? f : { ...f, ccs: [...f.ccs, c] })); setPick(''); };
-  const add = async () => {
-    const p = form.person, mk = form.mk;
-    if (!form.ccs.length) { toast.error(tr('เลือก Cost Center อย่างน้อย 1 รหัส')); return; }
-    if (!p?.uid) { toast.error(tr('เลือกชื่อจากทะเบียนผู้ใช้ก่อน (ต้องมีบัญชีเข้าระบบ)')); return; }
-    if (mk === 'requester' && !form.req && !form.book) { toast.error(tr('ติ๊ก เบิก หรือ จอง อย่างน้อย 1 อย่าง')); return; }
-    const denied = form.ccs.filter(c => !canSet(c, mk));
-    if (denied.length) { toast.error(mk === 'admin' ? tr('แต่งตั้งเจ้าหน้าที่ดูแลได้เฉพาะผู้มีสิทธิ์ su:setting') : `${tr('คุณไม่ใช่เจ้าหน้าที่ดูแลของ CC')} ${denied.join(', ')}`); return; }
-    const already = form.ccs.filter(c => rows.some(r => r.cost_center === c && r.role === mk && r.user_id === p.uid));
-    const todo = form.ccs.filter(c => !already.includes(c));
-    if (!todo.length) { toast.error(`${p.name} ${tr('มีสิทธิ์นี้ครบทุก CC ที่เลือกแล้ว — แก้ติ๊กในตารางแทน')}`); return; }
-    const firstReq = mk === 'requester' ? todo.filter(c => !ccsWithReq.has(c)) : [];
-    if (!await askConfirm({
-      title: `${tr('เพิ่ม')} ${p.name} ${tr('เป็น')} ${tr(ROLE_META[mk].label)} · ${todo.length} CC`,
-      message: [
-        `CC: ${todo.join(', ')}`,
-        mk === 'requester' ? `${tr('สิทธิ์')}: ${rightsText({ role: mk, can_request: form.req, can_book: form.book })}` : tr('ดูแล CC: แก้ MAX/MIN + ตั้งผู้เบิก + เบิก/จอง'),
-        already.length ? `${tr('ข้าม (มีอยู่แล้ว)')}: ${already.join(', ')}` : '',
-        firstReq.length ? `⚠ ${tr('CC เหล่านี้ยังไม่มีผู้เบิก — หลังบันทึกจะเบิก/จองได้เฉพาะคนในรายชื่อ')}: ${firstReq.join(', ')}` : '',
-      ].filter(Boolean).join('\n'),
-      okLabel: tr('เพิ่ม'),
-    })) return;
-    setBusy(true);
-    const res = await supabase.from('su_members').insert(todo.map(c => ({ cost_center: c, user_id: p.uid, role: mk,
-      ...(mk === 'requester' ? { can_request: form.req, can_book: form.book } : {}) }))).select('id');
-    setBusy(false);
-    if (!checkWrite(res, tr('เพิ่มรายชื่อ'))) return;
-    toast.success(`${tr('เพิ่ม')} ${p.name} ${tr('เป็น')} ${tr(ROLE_META[mk].label)} ${res.data?.length ?? todo.length} CC ${tr('แล้ว')}`);
-    setForm(f => ({ ...f, person: null }));
-    onChanged();
-  };
-  const setFlag = async (r, k, v) => {
-    const other = k === 'can_request' ? 'can_book' : 'can_request';
-    if (!v && r[other] === false) { toast.error(tr('ต้องเหลืออย่างน้อย 1 สิทธิ์ — ถ้าไม่ให้ทั้งคู่ ให้กด เอาออก')); return; }
-    setBusy(true);
-    const res = await supabase.from('su_members').update({ [k]: v }).eq('id', r.id).select('id');
-    setBusy(false);
-    if (!checkWriteRows(res, tr('แก้สิทธิ์ผู้เบิก'))) return;
-    onChanged();
-  };
-  const remove = async (r) => {
-    const name = r.profiles?.full_name || r.user_id;
-    if (!await askConfirm({ title: `${tr('เอาออกจาก')} ${tr(ROLE_META[r.role]?.label || r.role)}`, message: `${name} · CC ${r.cost_center}`, okLabel: tr('เอาออก'), danger: true })) return;
-    setBusy(true);
-    const res = await supabase.from('su_members').delete().eq('id', r.id).select('id');
-    setBusy(false);
-    if (!checkWriteRows(res, tr('เอาออกจากรายชื่อ'))) return;
-    toast.success(`${tr('เอา')} ${name} ${tr('ออกแล้ว')}`);
-    onChanged();
-  };
-  /* มุมมอง "ตาม CC" = 1 แถว 1 สิทธิ์ ⇒ เลือกแถวแล้วกดลบด้านบน (UI §6.75) · "ตามคน" 1 แถวมีหลายสิทธิ์ ⇒ ปุ่มอยู่ที่แต่ละสิทธิ์ */
-  const rowPick = useRowPick(view === 'cc' ? shown : []);
-  usePageTools(view === 'cc' && canAddAny ? [rowPick.tool('delete', remove, { label: 'เอาออกจากรายชื่อ', disabled: busy || (!!rowPick.picked && !canSet(rowPick.picked.cost_center, rowPick.picked.role)), why: 'คุณไม่มีสิทธิ์แก้รายชื่อของ CC นี้' })].filter(Boolean) : null);
-  const flagBoxes = (r) => {
-    if (isCcAdminRow(r)) return <span style={muted}>{rightsText(r)}</span>;
-    const ok = canSet(r.cost_center, r.role);
-    return (
-      <span style={{ display: 'inline-flex', gap: 12 }}>
-        {[['can_request', 'เบิก'], ['can_book', 'จอง']].map(([k, l]) => (
-          <label key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 13 }}>
-            <input type="checkbox" checked={r[k] !== false} disabled={!ok || busy} onChange={e => setFlag(r, k, e.target.checked)} />{tr(l)}
-          </label>))}
-      </span>
-    );
-  };
-  return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      {all.err && <Note tone="bad">{tr('อ่านรายชื่อไม่สำเร็จ:')} {all.err}</Note>}
-      <Note tone="info">{tr('CC ที่ยังไม่มีผู้เบิกในรายชื่อ = ทุกคนที่มีสิทธิ์ su:book และ CC อยู่ในขอบเขต เบิก/จองได้ (ตามเดิม) · เพิ่มผู้เบิกคนแรกของ CC = เริ่มจำกัดเฉพาะคนในรายชื่อ (ผู้เบิก + เจ้าหน้าที่ดูแล) · ผู้เบิกแยกติ๊กได้ว่า เบิก / จอง')}</Note>
-      {canAddAny ? (
-        <div style={{ ...card, padding: 12, display: 'grid', gap: 10 }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span className="filter-label">{tr('ชื่อ')}</span>
-            <div style={{ minWidth: 260, flex: '0 1 320px' }}>
-              <PersonSelect source="profiles" allowFree={false} value={form.person?.name || ''} onChange={(p) => setForm(f => ({ ...f, person: p?.uid ? p : null }))} />
-            </div>
-            <span className="filter-label">{tr('บทบาท')}</span>
-            <select style={{ width: 'auto' }} value={form.mk} onChange={e => setForm(f => ({ ...f, mk: e.target.value }))} aria-label={tr('บทบาท')}>
-              {Object.entries(ROLE_META).map(([k, m]) => <option key={k} value={k} disabled={k === 'admin' && !canSetting}>{tr(m.label)}</option>)}
-            </select>
-            {form.mk === 'requester' && [['req', 'เบิก'], ['book', 'จอง']].map(([k, l]) => (
-              <label key={k} style={{ display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 13 }}>
-                <input type="checkbox" checked={form[k]} onChange={e => setForm(f => ({ ...f, [k]: e.target.checked }))} />{tr(l)}
-              </label>))}
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span className="filter-label">{tr('Cost Center')}</span>
-            <div style={{ minWidth: 240 }}><CostCenterSelect value={pick} onChange={({ code }) => addCc(code)} placeholder={tr('เพิ่ม CC — เลือกได้หลายรหัส')} /></div>
-            {form.ccs.map(c => (
-              <span key={c} style={chip}>{c}<button type="button" style={chipX} onClick={() => setForm(f => ({ ...f, ccs: f.ccs.filter(x => x !== c) }))} aria-label={`${tr('เอาออก')} ${c}`}>✕</button></span>))}
-            {!form.ccs.length && <span style={muted}>{tr('ยังไม่ได้เลือก CC')}</span>}
-            <span style={{ flex: 1 }} />
-            <BusyButton variant="primary" disabled={busy || !form.ccs.length || !form.person?.uid} onClick={add}>
-              {form.ccs.length > 1 ? `${tr('เพิ่ม')} ${form.ccs.length} CC` : tr('เพิ่ม')}</BusyButton>
-          </div>
-          <span style={muted}>{tr(ROLE_META[form.mk].hint)}</span>
-        </div>
-      ) : <Note>{tr('ดูอย่างเดียว — แต่งตั้งเจ้าหน้าที่ดูแลได้เฉพาะผู้มีสิทธิ์ su:setting · เจ้าหน้าที่ดูแลของ CC ตั้งผู้เบิกของ CC ตัวเองได้')}</Note>}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={muted}>{all.loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('สิทธิ์')} · ${people.length} ${tr('คน')}${cc ? ` · CC ${cc}` : ` · ${tr('ทุก Cost Center')}`}`}</span>
-        <span style={{ flex: 1 }} />
-        <span className="seg" role="group" aria-label={tr('มุมมอง')} style={{ display: 'inline-flex', gap: 4 }}>
-          {[['cc', 'ตาม CC'], ['person', 'ตามคน']].map(([k, l]) => (
-            <button key={k} type="button" className={`pg-btn sm${view === k ? ' primary' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>{tr(l)}</button>))}
-        </span>
-      </div>
-      {!all.loading && !shown.length ? <div style={muted}>{cc ? tr('CC นี้ยังไม่ตั้งรายชื่อ') : tr('ยังไม่มีรายชื่อเลย')}</div> : view === 'cc' ? (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={th}>Cost Center</th><th style={th}>{tr('บทบาท')}</th><th style={th}>{tr('ชื่อ')}</th><th style={th}>{tr('สิทธิ์')}</th><th style={th}>{tr('ส่วนงาน')}</th>{!rowPick.on && <th style={th} />}</tr></thead>
-            <tbody>{shown.map(r => (
-              <tr key={r.id} {...rowPick.row(r)}>
-                <td style={{ ...td, fontWeight: 600 }}>{r.cost_center}</td>
-                <td style={{ ...td, fontWeight: 700, color: isCcAdminRow(r) ? 'var(--accent)' : 'var(--text)' }}>{tr(ROLE_META[r.role]?.label || r.role)}</td>
-                <td style={td}>{r.profiles?.full_name || <span style={muted}>{tr('ไม่พบชื่อในทะเบียน')}</span>}</td>
-                <td style={td}>{flagBoxes(r)}</td>
-                <td style={td}>{r.profiles?.section || '—'}</td>
-                {!rowPick.on && <td style={{ ...td, textAlign: 'right' }}>{canSet(r.cost_center, r.role) && <BusyButton disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</BusyButton>}</td>}
-              </tr>))}</tbody>
-          </table>
-        </div>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={th}>{tr('ชื่อ')}</th><th style={th}>{tr('ส่วนงาน')}</th><th style={th}>{tr('Cost Center · บทบาท · สิทธิ์')}</th></tr></thead>
-            <tbody>{people.map(p => (
-              <tr key={p.uid}>
-                <td style={{ ...td, fontWeight: 600, verticalAlign: 'top' }}>{p.name || <span style={muted}>{tr('ไม่พบชื่อในทะเบียน')}</span>}
-                  <div style={muted}>{p.rows.length} CC</div></td>
-                <td style={{ ...td, verticalAlign: 'top' }}>{p.section || '—'}</td>
-                <td style={td}><div style={{ display: 'grid', gap: 6 }}>{p.rows.map(r => (
-                  <div key={r.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <b style={{ minWidth: 70 }}>{r.cost_center}</b>
-                    <span style={{ fontWeight: 700, color: isCcAdminRow(r) ? 'var(--accent)' : 'var(--text2)', minWidth: 110 }}>{tr(ROLE_META[r.role]?.label || r.role)}</span>
-                    {flagBoxes(r)}
-                    {canSet(r.cost_center, r.role) && <BusyButton size="sm" disabled={busy} onClick={() => remove(r)}>{tr('เอาออก')}</BusyButton>}
-                  </div>))}</div></td>
-              </tr>))}</tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ═════════════ งบ CC รายเดือน ═════════════ */
-export function BudgetSetting({ cc, canBudget, block, tick, onLoaded }) {
+/* ═════════════ งบเดือนของหน่วยงาน ═════════════ */
+function BudgetPopup({ cc: cc0, canBudget, block, onClose }) {
+  const [cc, setCc] = useState(cc0);
   const [state, setState] = useState({ cc: null, rows: [], err: '' });
   const [my, setMy] = useState(0);
   const [form, setForm] = useState({ month: getWorkDate().slice(0, 7), amount: '' });
@@ -534,53 +282,30 @@ export function BudgetSetting({ cc, canBudget, block, tick, onLoaded }) {
   useEffect(() => {
     let alive = true;
     if (!cc) return () => { alive = false; };
-    supabase.from('su_budgets').select('cost_center, month, amount').eq('cost_center', cc).order('month', { ascending: false }).limit(120).then(({ data, error }) => {
-      if (!alive) return;
-      setState({ cc, rows: error ? [] : (data || []), err: error ? error.message : '' });
-      onLoaded?.(error?.message);
-    });
+    supabase.from('su_budgets').select('cost_center, month, amount').eq('cost_center', cc).order('month', { ascending: false }).limit(24).then(({ data, error }) => { if (alive) setState({ cc, rows: error ? [] : data || [], err: error?.message || '' }); });
     return () => { alive = false; };
-  }, [cc, tick, my, onLoaded]);
-  const editRow = (r) => setForm({ month: r.month, amount: String(r.amount ?? '') });
-  const pick = useRowPick(state.cc === cc ? state.rows : [], r => r.month);
-  usePageTools(canBudget ? [pick.tool('edit', editRow)].filter(Boolean) : null);
-  if (!cc) return <Note>{tr('เลือก Cost Center ด้านบนก่อน')}</Note>;
-  const loading = state.cc !== cc;
+  }, [cc, my]);
+  const can = !!cc && canBudget(cc), a = Number(form.amount), bad = !/^\d{4}-\d{2}$/.test(form.month) || form.amount === '' || !(a >= 0);
   const save = async () => {
-    const a = Number(form.amount);
-    if (!/^\d{4}-\d{2}$/.test(form.month) || form.amount === '' || !Number.isFinite(a) || a < 0) { toast.error(tr('ใส่เดือนและงบ (บาท) ให้ถูกต้องก่อน')); return; }
     setBusy(true);
     const res = await supabase.from('su_budgets').upsert({ cost_center: cc, month: form.month, amount: a }, { onConflict: 'cost_center,month' }).select('cost_center');
     setBusy(false);
     if (!checkWriteRows(res, tr('บันทึกงบ'))) return;
-    toast.success(`${tr('บันทึกงบ')} ${form.month} CC ${cc} ${tr('แล้ว')}`);
-    setForm(f => ({ ...f, amount: '' }));
-    setMy(x => x + 1);
+    toast.success(tr('บันทึกงบแล้ว')); setForm(f => ({ ...f, amount: '' })); setMy(x => x + 1);
   };
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      {state.err && <Note tone="bad">{tr('โหลดงบไม่สำเร็จ:')} {state.err}</Note>}
-      {canBudget ? (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={muted}>{tr('เดือน')}</span>
-          <input type="month" value={form.month} onChange={e => setForm(f => ({ ...f, month: e.target.value }))} aria-label={tr('เดือน')} />
-          <span style={muted}>{tr('งบ (บาท)')}</span>
-          <input style={{ ...inp, width: 140 }} type="number" min="0" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
-          <BusyButton variant="primary" disabled={busy} onClick={save}>{tr('บันทึกงบ')}</BusyButton>
-          <span style={muted}>{tr('เดือนที่มีงบแล้ว = ทับค่าเดิม')}</span>
-        </div>
-      ) : <Note>{block}</Note>}
-      <div style={muted}>{loading ? tr('กำลังโหลด…') : `${state.rows.length} ${tr('เดือน')}`}</div>
-      {!loading && !state.rows.length ? <div style={muted}>{tr('ยังไม่มีงบของ CC นี้')}</div> : (
-        <table style={{ width: '100%', maxWidth: 520, borderCollapse: 'collapse' }}>
-          <thead><tr><th style={th}>{tr('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('งบ (บาท)')}</th>{!pick.on && <th style={th} />}</tr></thead>
-          <tbody>{(loading ? [] : state.rows).map(r => (
-            <tr key={r.month} {...pick.row(r, canBudget ? editRow : undefined)}>
-              <td style={td}>{r.month}</td><td style={num}>{fmt(r.amount, 0)}</td>
-              {!pick.on && <td style={{ ...td, textAlign: 'right' }}>{canBudget && <button className="pg-btn" onClick={() => editRow(r)}>{tr('แก้')}</button>}</td>}
-            </tr>))}</tbody>
-        </table>
-      )}
-    </div>
+    <Modal title={tr('งบเดือน')} busy={busy} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" disabled={busy} onClick={onClose}>{tr('ปิด')}</button><BusyButton variant="primary" disabled={busy || !can || bad} onClick={save}>{tr('บันทึก')}</BusyButton></>}>
+      <Body>
+        <Field label={tr('หน่วยงาน')}><CostCenterSelect value={cc} onChange={({ code }) => setCc(code || '')} placeholder={tr('เลือกหน่วยงาน')} /></Field>
+        {cc && !can && <Notice tone="info">{block}</Notice>}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+          <Field label={tr('เดือน')}><input type="month" style={inp} value={form.month} onChange={e => setForm(f => ({ ...f, month: e.target.value }))} /></Field>
+          <Field label={tr('งบ (บาท)')}><QtyInput style={{ width: '100%' }} value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></Field></div>
+        {state.err && <Notice tone="bad">{tr('โหลดงบไม่สำเร็จ:')} {state.err}</Notice>}
+        {cc && state.cc === cc && (state.rows.length ? <Table cols={['เดือน', 'งบ (บาท)']}>{state.rows.map(r => <tr key={r.month} style={{ cursor: 'pointer' }} onClick={() => setForm({ month: r.month, amount: String(r.amount ?? '') })}><td style={{ ...td, textAlign: 'center' }}>{r.month}</td><td style={num}>{fmt(r.amount, 0)}</td></tr>)}</Table>
+          : <span style={muted}>{tr('ยังไม่มีงบของหน่วยงานนี้')}</span>)}
+      </Body>
+    </Modal>
   );
 }

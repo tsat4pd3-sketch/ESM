@@ -79,39 +79,3 @@ test('stockStatus — ตรงสูตร Status ในไฟล์ Stock Usag
   assert.equal(stockStatus({ onHand: 0, max: 0, min: 0 }), 'short');        // =0 มาก่อน =MIN
   assert.equal(stockStatus({ onHand: '', max: 5, min: 1 }), null);
 });
-
-/* 👥 ผู้เบิก / Admin ราย CC (06/12) — ต้องตรงกับ su_can_request() / su_can_minmax() ฝั่ง DB */
-import { memberRights, canEditMinMax } from '../storeUsage.js';
-test('memberRights: ผู้เบิกแยกสิทธิ์ เบิก/จอง (09/12) · เจ้าหน้าที่ดูแล = ได้ทั้งคู่ · ไม่มีคอลัมน์ = true', () => {
-  const rows = [
-    { role: 'requester', user_id: 'r1', can_request: true, can_book: false },
-    { role: 'requester', user_id: 'b1', can_request: false, can_book: true },
-    { role: 'requester', user_id: 'old' },
-    { role: 'admin', user_id: 'a1', can_request: false, can_book: false },
-  ];
-  assert.deepEqual([memberRights(rows, 'r1').canRequest, memberRights(rows, 'r1').canBook], [true, false]);
-  assert.deepEqual([memberRights(rows, 'b1').canRequest, memberRights(rows, 'b1').canBook], [false, true]);
-  assert.deepEqual([memberRights(rows, 'old').canRequest, memberRights(rows, 'old').canBook], [true, true], 'แถวเดิมไม่มีคอลัมน์ = ได้ทั้งคู่');
-  assert.deepEqual([memberRights(rows, 'a1').canRequest, memberRights(rows, 'a1').canBook], [true, true], 'เจ้าหน้าที่ดูแลได้ทั้งคู่เสมอ');
-  assert.deepEqual([memberRights(rows, 'x').canRequest, memberRights(rows, 'x').canBook], [false, false]);
-  assert.equal(memberRights([], 'x').canBook, true, 'ยังไม่ตั้งผู้เบิก = จองได้ตามเดิม');
-});
-
-test('memberRights: CC ยังไม่ตั้งผู้เบิก = เบิกได้ตามเดิม · ตั้งแล้ว = ต้องมีชื่อ (ผู้เบิก หรือ Admin)', () => {
-  assert.equal(memberRights([], 'u1').canRequest, true);
-  const rows = [{ role: 'requester', user_id: 'u1' }, { role: 'admin', user_id: 'u2' }];
-  assert.equal(memberRights(rows, 'u1').canRequest, true);
-  assert.equal(memberRights(rows, 'u2').canRequest, true, 'Admin ของ CC เบิกได้');
-  assert.equal(memberRights(rows, 'u3').canRequest, false, 'ไม่อยู่ในรายชื่อ = เบิกไม่ได้');
-  assert.equal(memberRights(rows, null).canRequest, false);
-  /* มีแต่ Admin ไม่มีผู้เบิก = ยังไม่เริ่มจำกัดผู้เบิก */
-  assert.equal(memberRights([{ role: 'admin', user_id: 'u2' }], 'u9').canRequest, true);
-});
-test('canEditMinMax: สโตร์ผ่านเสมอ · แต่งตั้ง Admin แล้ว = เฉพาะ Admin · ยังไม่แต่งตั้ง = ตามเดิม', () => {
-  const admins = memberRights([{ role: 'admin', user_id: 'u2' }], 'u1');
-  assert.equal(canEditMinMax({ isStore: true, rights: admins, legacyOk: false }), true);
-  assert.equal(canEditMinMax({ isStore: false, rights: admins, legacyOk: true }), false);
-  assert.equal(canEditMinMax({ isStore: false, rights: memberRights([{ role: 'admin', user_id: 'u1' }], 'u1'), legacyOk: false }), true);
-  assert.equal(canEditMinMax({ isStore: false, rights: memberRights([], 'u1'), legacyOk: true }), true);
-  assert.equal(canEditMinMax({ isStore: false, rights: memberRights([], 'u1'), legacyOk: false }), false);
-});

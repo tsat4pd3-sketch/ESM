@@ -121,9 +121,9 @@ export const STOCK_STATUS_META = Object.freeze({
  *  🔴 `approved` = ยังไม่ได้ของ ⇒ เหลือง "อนุมัติแล้ว รอจ่าย" (เดิมหน้า Edit เขียว · Dashboard เหลือง — ยุบเป็นชุดเดียว 08/12) */
 export const DOC_STATUS_META = Object.freeze({
   draft: { label: 'ร่าง', tone: 'none' },
-  in_review: { label: 'รอเซ็น', tone: 'warn' },
-  approved: { label: 'อนุมัติแล้ว รอจ่าย', tone: 'warn' },
-  issued: { label: 'จ่ายของแล้ว', tone: 'good' },
+  in_review: { label: 'ส่งแล้ว', tone: 'warn' },
+  approved: { label: 'ส่งแล้ว รอจ่ายของ', tone: 'warn' },
+  issued: { label: 'สโตร์เตรียมแล้ว', tone: 'good' },
   rejected: { label: 'ตีกลับ', tone: 'bad' },
 });
 export function stockStatus({ onHand, max, min } = {}) {
@@ -141,34 +141,6 @@ export function stockStatus({ onHand, max, min } = {}) {
 export function lineValue(qty, unitPrice) {
   if (unitPrice == null || !Number.isFinite(Number(unitPrice))) return null;
   return (Number(qty) || 0) * Number(unitPrice);
-}
-
-/* ══ 👥 สิทธิ์ราย CC จาก su_members (06/12) — ตรรกะต้องตรงกับ su_can_request()/su_can_minmax() ฝั่ง DB (migration 20261206k) ══ */
-/** แถว su_members นี้เป็น "เจ้าหน้าที่ดูแล" ของ CC ไหม (บทบาทในทะเบียนสมาชิก — ไม่ใช่ role ผู้ใช้ระบบ) */
-export const isSuCcAdmin = (r) => r?.role === 'admin';
-/** สรุปสิทธิ์ของ "ฉัน" ใน CC จากแถว su_members (ฟังก์ชันล้วน — เทสได้) */
-export function memberRights(rows, uid) {
-  const list = Array.isArray(rows) ? rows : [];
-  const hasRequesters = list.some(r => r.role === 'requester');
-  const hasAdmins = list.some(r => r.role === 'admin');
-  const meAdmin = !!uid && list.some(r => r.role === 'admin' && r.user_id === uid);
-  const mine = uid ? list.filter(r => r.user_id === uid) : [];
-  /* 09/12 ผู้เบิกแยกติ๊ก เบิก/จอง (`can_request`/`can_book` · ไม่มีคอลัมน์ = true = พฤติกรรมเดิม) · เจ้าหน้าที่ดูแล (admin) = ได้ทั้งคู่ */
-  const has = (k) => mine.some(r => r.role === 'admin' || r[k] !== false);
-  return {
-    hasRequesters, hasAdmins, meAdmin,
-    /* ตรงกับ su_can_request() / su_can_book(): ยังไม่ตั้งรายชื่อผู้เบิก = ผ่าน · ตั้งแล้ว = ต้องเป็นเจ้าหน้าที่ดูแล หรือผู้เบิกที่ติ๊กสิทธิ์นั้น */
-    canRequest: !hasRequesters || has('can_request'),
-    canBook: !hasRequesters || has('can_book'),
-  };
-}
-
-/** ตรงกับ su_can_minmax(): สโตร์ · Admin ของ CC · CC ที่ยังไม่แต่งตั้ง Admin = su:book + ขอบเขต CC */
-export function canEditMinMax({ isStore, rights, legacyOk }) {
-  if (isStore) return true;
-  if (rights?.meAdmin) return true;
-  if (rights?.hasAdmins) return false;
-  return !!legacyOk;
 }
 
 /* ══ 📋 วางรายการจาก Excel ลงใบจอง (08/12 · user: "เจ้าหน้าที่แต่ละแผนกมี Excel ก๊อปมาวางเลย" — แบบหน้า Create Reservation ของ SAP) ══

@@ -18,13 +18,14 @@ const td = { ...suTd, verticalAlign: 'top' };
 const num = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 const signed = (n) => (Number(n) > 0 ? `+${fmt(n)}` : fmt(n));
 
-export const TXN_KIND = {
-  receive: 'สโตร์รับเข้า', issue: 'สโตร์จ่ายเข้าแผนก', use: 'แผนกบันทึกใช้', count_store: 'ตรวจนับสโตร์', count_cc: 'ตรวจนับแผนก',
+const TXN_KIND = {
+  receive: 'สโตร์รับเข้า', issue: 'สโตร์จ่ายเข้าแผนก', use: 'แผนกบันทึกใช้', count_store: 'ปรับสต๊อกสโตร์', count_cc: 'ปรับสต๊อกหน่วยงาน',
+  short: 'รับขาด (หักออกจากหน่วยงาน)', short_back: 'ของที่ขาดคืนสโตร์',
 };
 /** ช่วงเวลาของเดือน (ไทย) เป็น timestamptz — ขอบเขตเดือนตามเวลาไทย ไม่ใช่ UTC */
 const monthRange = (m) => [`${m}-01T00:00:00+07:00`, `${addMonthsKey(m, 1)}-01T00:00:00+07:00`];
 
-export function TxnHistory({ cc, month, tick, q, onLoaded }) {
+export function TxnHistory({ cc, month, tick, q, onLoaded, plain }) {
   const [state, setState] = useState({ key: null, rows: [], err: '' });
   const [kind, setKind] = useState('');
   const key = `${cc}|${month}`;
@@ -51,15 +52,15 @@ export function TxnHistory({ cc, month, tick, q, onLoaded }) {
   const issueValue = issued.reduce((t, r) => t + (Number(r.value) || 0), 0);
   const noPrice = issued.filter(r => r.value == null).length;
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       {state.err && <Note tone="bad">{tr('โหลดประวัติไม่สำเร็จ:')} {state.err}</Note>}
       {!loading && all.length >= LIMIT && <Note tone="warn">{`${tr('แสดง')} ${LIMIT} ${tr('รายการล่าสุดของเดือน — เลือก Cost Center เพื่อดูให้ครบ')}`}</Note>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+      {!plain && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
         <KpiTile label={tr('ความเคลื่อนไหว')} value={loading ? null : all.length} unit={tr('รายการ')} note={cc ? `CC ${cc}` : tr('ทุก Cost Center')} />
         <KpiTile label={tr('สโตร์จ่ายเข้าแผนก')} value={loading ? null : issued.length} unit={tr('ครั้ง')} note=" " />
         <KpiTile label={tr('มูลค่าที่จ่าย (ตัดเข้า CC)')} value={loading ? null : fmt(issueValue, 0)} unit={tr('บาท')} note={noPrice ? `${noPrice} ${tr('ครั้งไม่มีราคา (ไม่นับ)')}` : ' '} tone={noPrice ? 'warn' : undefined} />
         <KpiTile label={tr('บันทึกใช้')} value={loading ? null : all.filter(r => r.kind === 'use').length} unit={tr('ครั้ง')} note=" " />
-      </div>
+      </div>}
       {/* ตัวกรองชนิด = <FilterBar bare> (08/12 · เดิม select ใน div เปล่ายืดเต็มแถว 1514px) */}
       <FilterBar bare style={{ marginBottom: 0 }} onClear={kind ? () => setKind('') : undefined}>
         <select value={kind} onChange={e => setKind(e.target.value)} aria-label={tr('ชนิด')}>
@@ -122,7 +123,7 @@ export function DocHistory({ cc, month, tick, q, onLoaded }) {
   const n = q.trim().toLowerCase();
   const rows = (loading ? [] : state.rows).filter(r => !n || `${r.cost_center} ${r.created_by_name || ''} ${r.reason || ''}`.toLowerCase().includes(n));
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       {state.err && <Note tone="bad">{tr('โหลดใบไม่สำเร็จ:')} {state.err}</Note>}
       <div style={muted}>{loading ? tr('กำลังโหลด…') : `${rows.length} ${tr('ใบ')} · ${tr('ใบจอง = ของเดือนที่เลือก · ใบขอเบิก = ที่จบในเดือนที่เลือก')}`}</div>
       {!loading && !rows.length ? <div style={muted}>{tr('ยังไม่มีใบที่จบแล้วในเดือนนี้')}</div> : (

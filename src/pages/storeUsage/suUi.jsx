@@ -6,7 +6,11 @@
    · ทั้งระบบยังไม่มีชิปกลาง (UI §0.1 ของใหม่ต้องให้ user เคาะก่อนกวาดทั้งระบบ) ⇒ ชิปอยู่ระดับโมดูลไปก่อน
    · วันที่-เวลา = `fmtDateTime` ของกลาง (ปี พ.ศ./ค.ศ. ตามภาษา) · ปี = `yearDisplay()` · ห้าม `toLocaleString` เอง
    📄 docs/modules/store-usage.md §ของกลาง */
+import { useState } from 'react';
 import NoticeBar from '../../components/NoticeBar';
+import FilterBar from '../../components/FilterBar';
+import { usePageTools } from '../../components/Page';
+import useRowPick from '../../components/RowPick';
 import { toneDim, toneVar } from '../../utils/statusTone';
 import { fmtDateTime } from '../../utils/dateFormat';
 import { STOCK_STATUS_META, DOC_STATUS_META } from '../../utils/storeUsage';
@@ -36,7 +40,7 @@ export const fmtTs = (ts) => (ts ? fmtDateTime(ts) || '—' : '—');
 /* ── ชิ้นส่วน ── */
 /** ชิปสถานะ = พื้น -dim + ตัวสี (หน้าตาเดียวกับชิปสถานะใน /line-stock) */
 export function Chip({ tone = 'none', children, title }) {
-  return <span title={title} style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: toneDim(tone), color: toneVar(tone), whiteSpace: 'nowrap' }}>{children}</span>;
+  return <span className="st-badge" title={title} style={{ display: 'inline-block', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: toneDim(tone), color: toneVar(tone), whiteSpace: 'nowrap' }}>{children}</span>;
 }
 /** ชิปสถานะสต็อก (`stockStatus()`) · ไม่มีสถานะ = "—" */
 export function StockChip({ st }) {
@@ -59,3 +63,44 @@ export const ItemLabel = ({ it, sub }) => (
     <div style={{ fontSize: 11, color: 'var(--muted)' }}><span style={mono}>MAT {it?.mat_no || '—'}</span>{sub ? <> · {sub}</> : null}</div>
   </div>
 );
+/** ตารางของโมดูล (หน้าตาเดียวกันทุกหน้าย่อย) — cols = ป้ายหัวคอลัมน์ · children = <tr> */
+export const Table = ({ cols, children, maxHeight }) => (
+  <div className="card" style={{ ...card, padding: 0, overflow: 'auto', maxHeight }}>
+    <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <thead><tr>{cols.map((h, i) => <th key={h || i} style={{ ...th, textAlign: 'center' }}>{tr(h)}</th>)}</tr></thead>
+      <tbody>{children}</tbody>
+    </table>
+  </div>
+);
+/** ช่องตัวเลขในตาราง */
+export const QtyInput = ({ bad, style, ...p }) => <input type="number" min="0" {...p} style={{ ...inp, width: 84, padding: '4px 6px', textAlign: 'right', ...(bad ? { borderColor: 'var(--red)' } : null), ...style }} />;
+/** กรอบหน้าย่อย */
+export const Body = ({ children }) => <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>{children}</div>;
+export const Blank = ({ children }) => <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{children}</div>;
+/** แถบกรองแถวเดียวของทุกหน้าย่อย — `lead` = ตัวเลือกหน้าย่อย/หน่วยงาน จากหน้าแม่ · children = ตัวกรองของหน้านั้น */
+export const SuBar = ({ lead, children, onClear }) => (
+  <FilterBar style={{ marginBottom: 0 }} clearKeep={['sec', 'cc', 'month', 'req', 'at']} onClear={onClear}>{lead}{children}</FilterBar>
+);
+/** เลือกแถว: จอคอม = useRowPick ของกลาง · มือถือ (ไม่มี Tool Bar) = แตะแถวเพื่อเลือก แล้วใช้ปุ่มจาก `useSuTools` */
+export function useSuPick(rows, keyOf = r => r.id) {
+  const pick = useRowPick(rows, keyOf);
+  const [tap, setTap] = useState(null);
+  if (pick.on) return { cur: pick.picked, row: pick.row, set: pick.set };
+  const cur = tap == null ? null : (rows || []).find(r => keyOf(r) === tap) || null;
+  return { cur, set: setTap, row: (r) => ({
+    className: `row-pick${cur && keyOf(cur) === keyOf(r) ? ' picked' : ''}`, 'aria-selected': !!cur && keyOf(cur) === keyOf(r),
+    onClick: (e) => { if (!e.target.closest('button, a, input, select, label')) setTap(t => (t === keyOf(r) ? null : keyOf(r))); },
+  }) };
+}
+/** ปุ่มของหน้าย่อย → Tool Bar ขวาบน · ไม่มี Tool Bar (มือถือ) = คืนแถวปุ่มให้วาดในหน้า */
+export function useSuTools(tools) {
+  const list = tools.filter(Boolean);
+  const hosted = usePageTools(list);
+  if (hosted || !list.length) return null;
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      {list.map(t => <button key={t.key} type="button" className={`pg-btn${t.primary ? ' primary' : ''}`} disabled={t.disabled} title={t.disabled && t.why ? tr(t.why) : undefined} onClick={t.onClick}>{tr(t.label)}</button>)}
+    </div>
+  );
+}
+export const PICK_FIRST = 'เลือกแถวในตารางก่อน';
