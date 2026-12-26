@@ -59,3 +59,8 @@ CHK_ROWS.act02_task = [['standard', 'ด้านมาตรฐาน', 'ทบ
   const row = (o) => ({ act_task: `t5-${unit}-${o.parent_id ? 1 : 0}`, year: Y, parent_id: null, unit: null, owner_code: null, owner_name: 'ตัวอย่าง 1', start_date: `${Y}-0${3 + i}-02`, end_date: `${Y}-1${i}-30`, progress: 60, done_on: null, note: null, ...o })
   return [row({ title, unit, sort_no: i + 1 }), row({ title: kid, parent_id: `t5-${unit}-0`, sort_no: 1 })]
 })
+/* 📝 อัพเดทแผนงานเป็นช่วงเวลา (26/12) */
+CHK_ROWS.act_task_update = [
+  { act_task_update: 'u1', activity: 'act02', year: Y, act_task: 't5-standard-1', on_date: `${Y}-06-03`, progress: 30, detail: 'ทบทวนมาตรฐานพื้นที่ผลิตแล้ว 4 จาก 12 พื้นที่', photos: [px('#d5e9da', 'รูปตัวอย่าง 1')], created_at: `${Y}-06-03T03:00:00Z`, created_by_name: 'ตัวอย่าง 1' },
+  { act_task_update: 'u2', activity: 'act02', year: Y, act_task: 't5-standard-1', on_date: `${Y}-09-10`, progress: 60, detail: 'ครบ 8 พื้นที่ เหลือคลังสินค้าและสำนักงาน รออนุมัติป้ายแบบใหม่', photos: [px('#d8e4f3', 'รูปตัวอย่าง 2'), px('#f3ead2', 'รูปตัวอย่าง 3')], created_at: `${Y}-09-10T03:00:00Z`, created_by_name: 'ตัวอย่าง 2' },
+]

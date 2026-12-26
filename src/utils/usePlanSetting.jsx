@@ -13,6 +13,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Segmented from '../components/Segmented';
 import useTabParam from './useTabParam';
 import PlanGantt from '../components/PlanGantt';
+import PlanUpdateModal from '../components/PlanUpdateModal';
+import { dateOfWeek, planActivity, updateMarks } from './planUpdates.js';
 import { getWorkDate } from './workDate';
 import { yearDisplay } from './dateFormat';
 import { supabase } from '../supabaseClient';
@@ -108,6 +110,21 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
     return () => { alive = false; };
   }, [dbTable, activity, year, key, active, onLoaded]);
 
+  /* 📝 อัพเดทเป็นช่วงเวลา (26/12): คลิกช่วงเวลาบน Gantt → หน้าต่างอัพเดท · อ่านไม่ได้ (ฐานยังไม่มีตาราง) = ปิดฟีเจอร์ Gantt เหมือนเดิม */
+  const actCode = planActivity(dbTable, activity);
+  const [upd, setUpd] = useState({ key: null, list: null });
+  const [week, setWeek] = useState(null);   // { row, date }
+  useEffect(() => {
+    let alive = true;
+    if (!active || !actCode) return undefined;
+    supabase.from('act_task_update').select('act_task_update, act_task, on_date, progress, detail, photos, created_at, created_by_name').eq('activity', actCode).eq('year', year)
+      .order('on_date', { ascending: false }).limit(1000)
+      .then(({ data, error }) => { if (alive) setUpd({ key, list: error ? null : (data || []) }); });
+    return () => { alive = false; };
+  }, [actCode, year, key, active]);
+  const updates = upd.key === key ? upd.list : null;
+  const marks = useMemo(() => (updates ? updateMarks(updates, year) : undefined), [updates, year]);
+
   const raw = useMemo(() => (got.key === key ? got.rows : []), [got, key]);
   const loading = active && got.key !== key;
   const heads = useMemo(() => raw.filter(r => !r.parent_id).sort((a, b) => a.sort_no - b.sort_no), [raw]);
@@ -189,9 +206,12 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
   };
 
   const canAny = canEdit || !!myUnits;
+  const ro = view === 'gantt';
+  const kidsOf = (r) => raw.filter(x => x.parent_id === r.act_task);
+  const today = getWorkDate();
+  const gantt = updates ? { marks, onWeek: (r, col) => { if (!ro) setPick(r.act_task); setWeek({ row: r, date: dateOfWeek(col, year, today) }); } } : {};
   const why = !canAny ? (noPermText || 'ไม่มีสิทธิ์แก้แผนงาน') : myUnits && current ? 'แก้ได้เฉพาะแผนของทีมที่คุณเป็นหัวหน้า' : 'คลิกเลือกแถวก่อน';
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด */
-  const ro = view === 'gantt';
   const tools = ro ? [] : [
     { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !canAny, why },
     { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !rowEdit(current), why },
@@ -210,7 +230,7 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
             options={[{ value: 'all', label: planTabs }, ...teamOpts.map(o => ({ value: o.value, label: o.label }))]} />
         )}
         <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-          {loading ? tr('กำลังโหลด…') : ro ? `${shown.length} ${tr('รายการ')}` : `${shown.length} ${tr('รายการ')} · ${tr('คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข · เลือกข้อหลักแล้วกดเพิ่ม = เพิ่มข้อย่อย')}`}
+          {loading ? tr('กำลังโหลด…') : ro ? `${shown.length} ${tr('รายการ')}` : `${shown.length} ${tr('รายการ')} · ${tr('คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข · เลือกข้อหลักแล้วกดเพิ่ม = เพิ่มข้อย่อย')}${updates && canAny ? ` · ${tr('คลิกช่วงเวลา = อัพเดทสถานะ')}` : ''}`}
         </span>
       </div>
       {myUnits && !ro && <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('แก้ได้เฉพาะแผนของทีมที่คุณเป็นหัวหน้า')}: {myUnits.map(u => tr(unitOptions?.find(o => o.value === u)?.label || u)).join(', ')}</div>}
@@ -218,9 +238,14 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
       {got.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{got.err}</div>}
       {/* 30/11 (user "แผนงานหน้า Setting ต้องเหมือน Dashboard"): ทั้ง 2 ที่ = Gantt ตัวเดียวกัน · Setting เลือกแถว/ดับเบิลคลิกแก้ได้ · Dashboard ดูอย่างเดียว */}
       {loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-        : ro ? <PlanGantt rows={viewRaw} year={year} today={getWorkDate()} query={q} empty={emptyText} />
-          : <PlanGantt rows={viewRaw} year={year} today={getWorkDate()} query={q} empty={emptyText}
+        : ro ? <PlanGantt {...gantt} rows={viewRaw} year={year} today={getWorkDate()} query={q} empty={emptyText} />
+          : <PlanGantt {...gantt} rows={viewRaw} year={year} today={getWorkDate()} query={q} empty={emptyText}
               selected={pick} onSelect={setPick} onOpen={(r) => rowEdit(r) && openEdit(r)} />}
+      {week && updates && (
+        <PlanUpdateModal key={`${week.row.act_task}|${week.date}`} activity={actCode} year={year} row={week.row} date={week.date} today={today} isHead={kidsOf(week.row).length > 0}
+          updates={updates.filter(u => u.act_task === week.row.act_task || kidsOf(week.row).some(k => k.act_task === u.act_task))} canWrite={!ro && rowEdit(week.row)}
+          titleOf={(id) => raw.find(r => r.act_task === id)?.title || '-'} onClose={() => setWeek(null)} onSaved={() => { setWeek(null); reload(); }} />
+      )}
       {form && !ro && (
         <FormModal cfg={formCfg} mode={form.mode} value={form.value} busy={busy}
           onChange={(next) => setForm(f => ({ ...f, value: typeof next === 'function' ? next(f.value) : next }))}

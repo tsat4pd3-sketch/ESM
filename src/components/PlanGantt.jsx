@@ -6,6 +6,7 @@
    · 08/12 ของกลาง "กราฟแผนงาน" ทั้งระบบ: `axis={{ start, end }}` = แกนช่วงวันข้ามปี (NPI Tooling) · ไม่ส่ง = ปี 48 สัปดาห์แบบเดิมเป๊ะ
      `statusOf(row)` → { tone, text } = โมดูลที่มีเจ้าของกฎไฟสีเอง (NPI `stepLight`/`toolingRollup`) **ห้ามแทนด้วย planStatus**
      `derive={false}` = ข้อหลักใช้ค่าของตัวเอง · `defaultClosed` = เริ่มแบบพับ · `legend`/`legendNote` · `tipRows(row)` = แถวเพิ่มใน PlanTip */
+import useIsMobile from '../utils/useIsMobile';
 import { useMemo, useState } from 'react';
 import useFitHeight from '../utils/useFitHeight';
 import { tr } from '../utils/i18n';
@@ -16,7 +17,7 @@ import PlanTip from './PlanTip';
 
 /* 08/12 user เคาะ "สีแถบเป็นสีกลาง" — แท่งแผน/ทำจริง = สีกลางสีเดียว (เดิมสลับสีตามข้อหลัก ⇒ อ่านเป็นสถานะได้) · สีมีความหมายเหลือแค่ แดง = เลยกำหนด (UI §6.17) */
 const BAR = 'text2';
-const LEFT = 470;      // กว้างฝั่งรายการ (px)
+const LEFT_W = 470;      // กว้างฝั่งรายการ (px)
 const ROW_H = 40;
 const HEAD_H = 52;
 const toneVar = (t) => (t === 'muted' ? 'var(--border2)' : `var(--${t})`);
@@ -86,7 +87,7 @@ function Bars({ row, axis, today, color, statusText, noDateText }) {
 /* `selected` / `onSelect(id)` / `onOpen(row)` (29/11 · คำสั่ง user "แผนงานต้องเพิ่ม แก้ไข ลบได้"): คลิกแถว = เลือก (ไฮไลต์) · ดับเบิลคลิก = แก้ไข
    ไม่ส่ง = ดูอย่างเดียว */
 export default function PlanGantt({ rows, year, axis: axisProp, today, ownerOf = (r) => r.owner_name || r.owner_code || '-', empty, query = '', selected = null, onSelect, onOpen,
-  statusOf, derive = true, defaultClosed = false, legend = STATUS_LEGEND, legendNote, tipRows, noDateText }) {
+  statusOf, derive = true, defaultClosed = false, legend = STATUS_LEGEND, legendNote, tipRows, noDateText, onWeek, marks }) {
   const axis = axisProp ?? year;
   const ranged = axis != null && typeof axis === 'object';
   const WEEKS = axisCols(axis);
@@ -95,6 +96,10 @@ export default function PlanGantt({ rows, year, axis: axisProp, today, ownerOf =
   /* ช่องที่ถูกกดสลับจากค่าเริ่ม (defaultClosed = กดแล้วกาง · ปกติ = กดแล้วพับ) */
   const [flipped, setClosed] = useState(() => new Set());
   const closed = { has: (id) => (defaultClosed ? !flipped.has(id) : flipped.has(id)) };
+  /* 📝 26/12 มือถือ: ฝั่งรายการ 470px กว้างกว่าจอ = เลื่อนไปไม่ถึงช่วงเวลา → หน้าที่คลิกช่วงเวลาได้ย่อฝั่งรายการ (ผู้รับผิดชอบดูในการ์ดลอย) */
+  const slim = useIsMobile() && !!onWeek;
+  const LEFT = slim ? 196 : LEFT_W;
+  const leftCols = slim ? '34px 1fr 50px' : '56px 1fr 130px 54px';
   const [tip, setTip] = useState(null);   // 💬 ชี้แถว = การ์ดลอย (PlanTip) แทน title เบราว์เซอร์
   const [fitRef, fitH] = useFitHeight(0, 300);
   const months = monthsShort();
@@ -123,8 +128,8 @@ export default function PlanGantt({ rows, year, axis: axisProp, today, ownerOf =
         <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', minWidth: LEFT + 820 }}>
         <div style={{ display: 'grid', gridTemplateColumns: `${LEFT}px minmax(820px, 1fr)`, minWidth: LEFT + 820 }}>
           {/* หัวฝั่งซ้าย */}
-          <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', alignItems: 'center', borderRight: '1px solid var(--core-head-line)', borderBottom: '1px solid var(--core-head-line)' }}>
-            <span style={{ padding: '0 8px' }}>{tr('ลำดับ')}</span><span style={{ padding: '0 8px' }}>{tr('รายการ')}</span><span style={{ padding: '0 8px' }}>{tr('ผู้รับผิดชอบ')}</span><span style={{ padding: '0 8px', textAlign: 'right' }}>%</span>
+          <div style={{ ...headCell, left: 0, zIndex: 4, height: HEAD_H, display: 'grid', gridTemplateColumns: leftCols, alignItems: 'center', borderRight: '1px solid var(--core-head-line)', borderBottom: '1px solid var(--core-head-line)' }}>
+            <span style={{ padding: '0 8px' }}>{tr('ลำดับ')}</span><span style={{ padding: '0 8px' }}>{tr('รายการ')}</span>{!slim && <span style={{ padding: '0 8px' }}>{tr('ผู้รับผิดชอบ')}</span>}<span style={{ padding: '0 8px', textAlign: 'right' }}>%</span>
           </div>
           {/* หัวฝั่งขวา: เดือน + สัปดาห์ */}
           <div style={{ ...headCell, height: HEAD_H, borderBottom: '1px solid var(--core-head-line)' }}>
@@ -161,7 +166,7 @@ export default function PlanGantt({ rows, year, axis: axisProp, today, ownerOf =
                 onDoubleClick={onOpen ? () => onOpen(r) : undefined}
                 onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, row: r, owner: ownerOf(r), no, tone, status: stText, color, rows: tipRows ? tipRows(r) : null })}
                 onMouseLeave={() => setTip(null)}>
-                <div style={{ position: 'sticky', left: 0, zIndex: 2, background: selected === r.act_task ? 'var(--accent-dim)' : 'var(--card)', display: 'grid', gridTemplateColumns: '56px 1fr 130px 54px', borderRight: '1px solid var(--core-grid)',
+                <div style={{ position: 'sticky', left: 0, zIndex: 2, backgroundColor: 'var(--card)', backgroundImage: selected === r.act_task ? 'linear-gradient(var(--accent-dim), var(--accent-dim))' : undefined, display: 'grid', gridTemplateColumns: leftCols, borderRight: '1px solid var(--core-grid)',
                   boxShadow: selected === r.act_task ? 'inset 3px 0 0 var(--accent)' : undefined, cursor: onSelect ? 'pointer' : undefined }}>
                   <div style={cell}>{no}</div>
                   <div style={{ ...cell, fontWeight: head ? 700 : 400, paddingLeft: head ? 8 : 22 }}>
@@ -171,17 +176,24 @@ export default function PlanGantt({ rows, year, axis: axisProp, today, ownerOf =
                     )}
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.title}</span>
                   </div>
-                  <div style={{ ...cell, color: 'var(--text2)' }}>{ownerOf(r)}</div>
+                  {!slim && <div style={{ ...cell, color: 'var(--text2)' }}>{ownerOf(r)}</div>}
                   <div style={{ ...cell, justifyContent: 'flex-end', gap: 5, fontWeight: 700, color: tone === 'red' ? 'var(--red)' : 'var(--text)' }}>
                     <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: toneVar(tone), flexShrink: 0 }} />{Number(r.progress) || 0}
                   </div>
                 </div>
-                <div style={{ position: 'relative', height: ROW_H, borderTop: '1px solid var(--border)', cursor: onSelect ? 'pointer' : undefined,
+                {/* 📝 26/12 `onWeek(row, ช่องสัปดาห์)` = คลิกช่วงเวลา (อัพเดทสถานะ) · `marks` = จุดของสัปดาห์ที่อัพเดทแล้ว · ไม่ส่ง = เหมือนเดิม */}
+                <div data-plan-lane={r.act_task} onClick={onWeek ? (e) => { e.stopPropagation(); setTip(null); const b = e.currentTarget.getBoundingClientRect(); onWeek(r, Math.max(0, Math.min(WEEKS - 1, Math.floor(((e.clientX - b.left) / b.width) * WEEKS)))); } : undefined}
+                  onDoubleClick={onWeek ? (e) => e.stopPropagation() : undefined}
+                  style={{ position: 'relative', isolation: 'isolate', height: ROW_H, borderTop: '1px solid var(--border)', cursor: onSelect || onWeek ? 'pointer' : undefined,
                   ...(selected === r.act_task ? { backgroundColor: 'var(--accent-dim)' } : null),
                   ...gridBg(ranged) }}>
                   {ranged && <MonthLines list={mList} pct={pct} />}
                   {tc != null && <div aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: pct(tc + 0.5), width: 2, background: 'var(--red)', zIndex: 1, opacity: 0.85 }} />}
                   <Bars row={r} axis={axis} today={today} color={color} statusText={stText} noDateText={noDateText} />
+                  {(marks?.get(r.act_task) || []).map(k => (
+                    <span key={k.col} aria-label={`${tr('อัพเดท')} ${k.n} ${tr('ครั้ง')}`} style={{ position: 'absolute', top: 21, left: pct(k.col + 0.5), width: 14, height: 14, marginLeft: -7, borderRadius: '50%', zIndex: 2,
+                      background: 'var(--blue)', border: '3px solid var(--card)', boxShadow: '0 0 0 1px var(--border2)', boxSizing: 'border-box', pointerEvents: 'none' }} />
+                  ))}
                 </div>
               </div>
             );
@@ -199,6 +211,7 @@ export default function PlanGantt({ rows, year, axis: axisProp, today, ownerOf =
       <PlanTip tip={tip} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: 'var(--text2)', alignItems: 'center' }}>
         {legend.map(l => <span key={l.tone} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: toneVar(l.tone) }} />{tr(l.label)}</span>)}
+        {marks && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', boxSizing: 'border-box', background: 'var(--blue)', border: '3px solid var(--card)', boxShadow: '0 0 0 1px var(--border2)' }} />{tr('มีการอัพเดท')}</span>}
         <span style={{ color: 'var(--muted)' }}>{legendNote || tr('แท่งบน (อ่อน) = แผน · แท่งล่าง (เข้ม) = ทำจริงถึงวันเสร็จ/วันนี้ · แดง = เลยกำหนด · เส้นแดง = วันนี้')}</span>
       </div>
     </div>
