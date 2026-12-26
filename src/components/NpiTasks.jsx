@@ -2,6 +2,7 @@
    มอบหมายให้ user ในระบบ → แจ้งเข้ากระดิ่ง 🔔 ของคนนั้นตรง (pattern เดียวกับ mention ใน EventComments)
    ผู้รับที่ไม่ใช่ user ระบบ (ชื่อพิมพ์เอง) = บันทึกได้ แต่ไม่มีแจ้งเตือน — บอกบนจอ */
 import { useState, useMemo } from 'react';
+import SortTable from './SortTable';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { npiBlockForPart } from '../utils/npiScope';
@@ -102,7 +103,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
       </div>
       {!rows.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tasks.length ? tr('ไม่มีงานตามตัวกรอง') : tr('ยังไม่มีงาน')}</div> : (
         <div style={{ overflowX: 'auto' }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={thSt}></th><th style={thSt}>{tr('งาน')}</th><th style={thSt}>{tr('พาร์ท/เฟส')}</th><th style={thSt}>{tr('ผู้รับ')}</th><th style={thSt}>{tr('กำหนด')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}></th></tr></thead>
             <tbody>
               {rows.map(t => {
@@ -128,7 +129,7 @@ export default function NpiTasks({ project, parts, tplPhases, delivs, tasks, use
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
 

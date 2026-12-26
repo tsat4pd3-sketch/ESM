@@ -35,7 +35,7 @@ export function EquipmentTodo({ rows, checksAm, onOpen, onClose }) {
         {view === 'am_pending' && <Link to="/daily-checker?tab=pm" style={{ color: 'var(--accent)', fontSize: 12.5 }}>{tr('ไปลงทะเบียน')}</Link>}
       </div>
       {!shown.length ? <div style={{ fontSize: 13, color: 'var(--muted)', padding: 12 }}>{tr('ไม่มีรายการ')}</div> : (
-        <RegTable minWidth={0}>
+        <RegTable sortable minWidth={0}>
           <thead><tr><th style={regTh}>No.</th><th style={regTh}>{tr('อุปกรณ์')}</th><th style={regTh}>{tr('ไลน์')}</th></tr></thead>
           <tbody>
             <RowFold rows={shown} max={50} unit={tr('รายการ')} colSpan={3}>{({ jig, status }) => {

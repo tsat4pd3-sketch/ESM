@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import SortTable from '../components/SortTable';
 import { useSearchParams, Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -715,7 +716,7 @@ function ReportTab({ rfqs, awards, onOpen }) {
       {s.unknownSales > 0 && <WarnBar color="var(--amber)">{s.unknownSales} {tr('ใบคิดยอดขายไม่ได้ (ขาด volume หรือราคา) — ยอดรวมข้างบนไม่รวมใบเหล่านี้')}</WarnBar>}
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
         <div className="table-sticky" style={{ maxHeight: '60vh', overflow: 'auto' }}>
-          <table className="rec-list tbl-line" style={{ width: '100%' }}>
+          <SortTable className="rec-list tbl-line" style={{ width: '100%' }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}><th style={thSt}>{tr('ผล')}</th><th style={thSt}>{tr('เลข RFQ')}</th><th style={thSt}>{tr('ลูกค้า · รุ่น')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('Volume/ปี')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('ราคาชิ้น')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('ยอดขาย/ปี')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('แม่พิมพ์')}</th><th style={thSt}>{tr('ตัดสิน')}</th><th style={thSt}>{tr('ใบแจ้งจัดทำ / เหตุผล')}</th></tr></thead>
             <tbody>
               {rows.map(a => { const r = rfqOf[a.rfq_id]; const sales = a.annual_sales ?? annualSales(a.annual_volume, a.unit_price); return (
@@ -732,7 +733,7 @@ function ReportTab({ rfqs, awards, onOpen }) {
                 </tr>); })}
               {!rows.length && <tr><td colSpan={9} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ยังไม่มี RFQ ที่ตัดสินผล')}</td></tr>}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 /* 📋 แท็บ `StationLogTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
 import { useContext, useState, useRef, useEffect, useMemo } from 'react';
+import SortTable from '../../components/SortTable';
 import { CHECKIN_UNIT_COLS, logTeamOf, logSectionOf } from '../../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
@@ -228,7 +229,7 @@ table{border-collapse:collapse;width:100%}
 
       {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-          <table style={{ minWidth: 520 }}>
+          <SortTable style={{ minWidth: 520 }}>
             <thead>
               <tr>
                 <th>{trI18n('วันที่')}</th>
@@ -267,7 +268,7 @@ table{border-collapse:collapse;width:100%}
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

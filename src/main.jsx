@@ -8,9 +8,12 @@ import { LangProvider } from './utils/useLang.js'   // 🌐 ปุ่มสล�
 import { onMasterLoadFail } from './utils/masterCache.js'
 import { hasPendingInput } from './utils/pendingInput.js'
 import { toast } from './components/Toast'
+import { installThaiDateFields } from './utils/thaiDateField.js'
 import { tr, getLang, enLoadFailed } from './utils/i18n';
 import Icon from './components/Icon';
 import CopyButton from './components/CopyButton';
+
+installThaiDateFields();   // 📅 ช่องวันที่เห็นเป็น "2 ก.พ. 2569" ทุกหน้า
 
 /* 🔴 โหลดทะเบียน (master) ไม่สำเร็จ = ต้องเห็นบนจอ ห้ามเงียบ (2026-10-04)
    เคส 30/09: คิวรีล้มเงียบ → ลิสต์ว่างถูก cache ทับ 4 ชม. → หน้างานนึกว่าข้อมูลหาย

@@ -7,6 +7,7 @@
       สูตร `ปลายช่วง + lead_min` เดาช่วง 10:00-12:00 เป็น 13:00 = **ผิดเงียบ** จนเอาไปเทียบใบกระดาษถึงรู้
    ⇒ ที่นี่คือ single source of truth ของ "รอบไหนรับกี่โมง" · `pickPullRound` ใน pullSignal.js อ่านตัวนี้ */
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
 import { checkWrite } from '../utils/dbWrite';
@@ -198,7 +199,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
             <span style={{ color: 'var(--muted)', fontWeight: 600 }}> · {patLabel(g.pattern)}</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720 }}>
+            <SortTable className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720 }}>
               <thead><tr>
                 <th style={th}>{tr('ช่วงดึง')}</th><th style={th}>{tr('เตรียมของ')}</th>
                 <th style={th}>{<><Icon glyph="⭐" size="1em" /> {tr('รถมารับ')}</>}</th><th style={th}>{tr('ถึงลูกค้า')}</th>
@@ -245,7 +246,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </div>
       ))}

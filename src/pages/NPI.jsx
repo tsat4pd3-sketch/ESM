@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import SortTable from '../components/SortTable';
 import { useSearchParams, Link } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
@@ -548,7 +549,7 @@ function PartsTable({ parts, rollByPart, partId, onPick, canEdit, onAdd, onEdit,
       </div>
       {!parts.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มีพาร์ท — กด + พาร์ท (เลือกจากชุด PFC/FMEA/CP ที่มีอยู่ได้เลย เช่น 060/061)')}</div> : (
         <div className="table-sticky" style={{ overflowX: 'auto' }}>
-          <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               <th style={thSt}></th><th style={thSt}>Part No.</th><th style={thSt}>{tr('ชื่อ')}</th><th style={thSt}>{tr('ไลน์')}</th>
               <th style={thSt}>{tr('เฟสปัจจุบัน')}</th><th style={{ ...thSt, textAlign: 'right' }}>{tr('เอกสาร')}</th><th style={thSt}>PPAP</th><th style={thSt}>PE docs</th><th style={thSt}>{tr('สถานะ')}</th>{!byBar && <th style={thSt}></th>}
@@ -577,7 +578,7 @@ function PartsTable({ parts, rollByPart, partId, onPick, canEdit, onAdd, onEdit,
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>
@@ -648,7 +649,7 @@ function Board({ projects, rollByProject, templates, project, tplPhases, parts, 
             {!parts.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr("ยังไม่มีพาร์ท — เพิ่มที่แท็บ พาร์ท")} & PPAP</div>
               : !tplPhases.length ? <div style={{ color: 'var(--amber)', fontSize: 12.5, fontWeight: 700 }}>{tr('แม่แบบของโปรเจคนี้ยังไม่มีเฟส — ตั้งที่แท็บ แม่แบบ')}</div> : (
               <div className="table-sticky" style={{ overflowX: 'auto' }}>
-                <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
                     <th style={thSt}>Part</th>
                     {tplPhases.map(ph => <th key={ph.code} style={{ ...thSt, textAlign: 'center', color: ph.color || 'var(--muted)' }}>{tr(ph.label)}</th>)}
@@ -688,7 +689,7 @@ function Board({ projects, rollByProject, templates, project, tplPhases, parts, 
                       );
                     })}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             )}
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>

@@ -331,7 +331,7 @@ export default function PokaYokeCheck() {
           ) : devices.length === 0 ? (
             <div style={emptyBox}>{tr("ยังไม่มีอุปกรณ์ poka-yoke ของไลน์")} {selLine} — {tr("กด \"เพิ่มอุปกรณ์\"")}</div>
           ) : (
-            <RegTable minWidth={820}>
+            <RegTable sortable minWidth={820}>
               <thead><tr>
                 <th style={regTh}>{tr('อุปกรณ์')}</th><th style={regTh}>{tr('จุดงาน/ตำแหน่ง')}</th>
                 <th style={regTh}>{tr('วิธีทดสอบ')}</th><th style={regTh}>master NG</th>{!pick.on && <th style={regTh} />}
@@ -405,7 +405,7 @@ export default function PokaYokeCheck() {
               {tr("ยังไม่มีอุปกรณ์ poka-yoke ของไลน์")} {selLine} — {canManage ? tr("เพิ่มได้ที่แท็บ \"อุปกรณ์\"") : tr("ให้หัวหน้าลงทะเบียนอุปกรณ์ก่อน")}
             </div>
           ) : (
-            <RegTable minWidth={760}>
+            <RegTable sortable minWidth={760}>
               <thead><tr>
                 <th style={regTh}>{tr('อุปกรณ์')}</th><th style={regTh}>{tr('จุดงาน/ตำแหน่ง')}</th>
                 <th style={regTh}>{tr('สถานะ')}</th><th style={regTh}>{tr('ผู้ตรวจ')}</th><th style={regTh}>{tr('หมายเหตุ')}</th>{!cpick.on && <th style={regTh} />}

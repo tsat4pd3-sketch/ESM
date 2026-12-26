@@ -5,6 +5,7 @@
              → 6 รับมอบ/ติดตาม → 7 อนุมัติปิด (Close MO)
    สิทธิ์ (role_permissions): mtn_repair:report/service/qa/approve/manage_master · ดู docs/PERMISSIONS-DESIGN.md */
 import { esc } from '../lib/printHelpers.js';
+import SortTable from '../components/SortTable';
 import { fmtHourMin as fmtMin } from '../utils/duration';
 import { sortLike } from '../utils/listOrder';
 import { useState, useEffect, useContext, useMemo, useRef, useCallback } from 'react';
@@ -1354,7 +1355,7 @@ const HANDOFF_CAP = 2000;
         ) : (
         <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 170px)' }}>
           {/* กรอบเลื่อนเอง (สูงไม่เกินจอ) ⇒ หัวตาราง sticky ค้างอยู่ตอนเลื่อนลง 300 ใบ */}
-          <table className="mo-list">
+          <SortTable className="mo-list">
             <thead><tr>
               <th>{trI18n('เลข MO')}</th><th>{trI18n('สถานะ')}</th><th>{trI18n('ขั้น')}</th><th>{trI18n('แจ้งเมื่อ')}</th><th>{trI18n('ทีมช่าง')}</th>
               <th>{trI18n('ไลน์')}</th><th>{trI18n('ชนิด · เครื่อง')}</th><th>{trI18n('ปัญหา')}</th><th>{trI18n('รายละเอียด')}</th><th>{trI18n('ชื่อผู้แจ้ง')}</th>
@@ -1363,7 +1364,7 @@ const HANDOFF_CAP = 2000;
               {shown.map(o => <MoRow key={o.id} o={o} onOpen={() => openDetail(o)} prs={prsForLabel(o)} />)}
               {!shown.length && !emptyWhy && <EmptyState row cols={10} kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />}
             </tbody>
-          </table>
+          </SortTable>
         </div>
         )}
       </>}

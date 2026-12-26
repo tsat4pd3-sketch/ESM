@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import SortTable from './SortTable';
 import useIsMobile from '../utils/useIsMobile';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -25,6 +26,7 @@ import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 import Switch from './Switch';
+import { fmtDate } from '../utils/dateFormat';
 /* ─── 📋 ตรวจนับ / เฟิร์มยอด — แท็บใน /line-stock (2026-09-23) ─────────────────
    เกิดจาก feedback หน้างาน (แพลนนิ่ง): "Stock บางตัวไม่ตรง" + "ให้ PD คีย์ผลิต
    แล้วเฟิร์มยอดให้เลยได้มั้ย"
@@ -366,7 +368,7 @@ export default function StockCountSheet({ role, scope }) {
 
             {roundOpen && (
               <div style={{ overflowX:'auto', maxHeight:'48vh', overflowY:'auto', marginTop:10 }}>
-                <table style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
+                <SortTable style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
                   <thead><tr>
                     {[tr('ไลน์/คลัง'), tr('ต้องนับ'), tr('ติดลบ'), tr('นับล่าสุด'), tr('ปรับยอดหลังนับ'), tr('สถานะ')].map((h, i) => (
                       <th key={h} style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1,
@@ -401,7 +403,7 @@ export default function StockCountSheet({ role, scope }) {
                       );
                     })}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             )}
           </>
@@ -478,7 +480,7 @@ export default function StockCountSheet({ role, scope }) {
               </div>
             ) : (
             <div style={{ overflowX:'auto', maxHeight:'60vh', overflowY:'auto' }}>
-              <table style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
+              <SortTable style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
                 <thead><tr>
                   {/* ยุบ "ชื่อชิ้นงาน + MAT" เป็นคอลัมน์เดียว — <MatLabel> ให้ครบ Part No./ชื่อ/MAT ในที่เท่าเดิม (30/09) */}
                   <th style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1 }}>{tr('ชิ้นงาน')}</th>
@@ -515,7 +517,7 @@ export default function StockCountSheet({ role, scope }) {
                     );
                   })}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
             )}
 
@@ -615,7 +617,7 @@ export default function StockCountSheet({ role, scope }) {
           <>
             {showGap && !!shipGap.open.length && (
               <div style={{ overflowX:'auto', overflowY:'auto', maxHeight:'42vh', marginBottom:10, border:'1px solid var(--border2)', borderRadius: 'var(--r-md)' }}>
-                <table style={{ width:'100%', borderCollapse:'collapse', minWidth:640 }}>
+                <SortTable limit={200} style={{ width:'100%', borderCollapse:'collapse', minWidth:640 }}>
                   <thead><tr>
                     {[tr("วันส่ง"), tr("ลูกค้า"), 'MAT', tr("จำนวน"), tr("คงเหลือหลังหัก")].map((h, i) => (
                       <th key={h} style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1,
@@ -623,12 +625,12 @@ export default function StockCountSheet({ role, scope }) {
                     ))}
                   </tr></thead>
                   <tbody>
-                    {shipGap.open.slice(0, 200).map(o => {
+                    {shipGap.open.map(o => {
                       const cur = stock.find(s => s.line_name === fgDest && s.mat_no === o.sap);
                       const after = (parseFloat(cur?.qty_on_hand) || 0) - (Number(o.qty) || 0);
                       return (
                         <tr key={o.id}>
-                          <td style={td}>{o.due_date} {o.ship_time?.slice(0, 5) || ''}</td>
+                          <td style={td}>{fmtDate(o.due_date)} {o.ship_time?.slice(0, 5) || ''}</td>
                           <td style={td}>{o.customer || '—'}</td>
                           <td style={{ ...td, fontFamily:'monospace' }}>
                             {o.sap}
@@ -642,7 +644,7 @@ export default function StockCountSheet({ role, scope }) {
                       );
                     })}
                   </tbody>
-                </table>
+                </SortTable>
                 {shipGap.open.length > 200 && (
                   <div style={{ fontSize:12, color:'var(--muted)', padding:'6px 10px' }}>
                     …{tr("แสดง 200 จาก")} {shipGap.open.length} {tr("ใบ (ปุ่มหักทำครบทุกใบ")})

@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo } from 'react';
+import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
 import { loadProductionLines } from '../utils/useProductionLines';
 import { lineScope } from '../utils/sectionScope';   // ขอบเขตไลน์ = ของกลางตัวเดียว (09/11)
@@ -216,7 +217,7 @@ export default function WipBetweenSteps() {
               </div>
             )}
             <div style={{ overflowX: 'auto' }}>
-              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead>
                   <tr style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'left' }}>
                     <th style={{ padding: '4px 8px' }}>{tr('ขั้น (OP)')}</th>
@@ -289,7 +290,7 @@ export default function WipBetweenSteps() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
           </div>
         );

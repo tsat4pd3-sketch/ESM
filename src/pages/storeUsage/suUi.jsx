@@ -7,6 +7,7 @@
    · วันที่-เวลา = `fmtDateTime` ของกลาง (ปี พ.ศ./ค.ศ. ตามภาษา) · ปี = `yearDisplay()` · ห้าม `toLocaleString` เอง
    📄 docs/modules/store-usage.md §ของกลาง */
 import { useState } from 'react';
+import SortTable from '../../components/SortTable';
 import NoticeBar from '../../components/NoticeBar';
 import FilterBar from '../../components/FilterBar';
 import { usePageTools } from '../../components/Page';
@@ -66,10 +67,10 @@ export const ItemLabel = ({ it, sub }) => (
 /** ตารางของโมดูล (หน้าตาเดียวกันทุกหน้าย่อย) — cols = ป้ายหัวคอลัมน์ · children = <tr> */
 export const Table = ({ cols, children, maxHeight }) => (
   <div className="card" style={{ ...card, padding: 0, overflow: 'auto', maxHeight }}>
-    <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+    <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
       <thead><tr>{cols.map((h, i) => <th key={h || i} style={{ ...th, textAlign: 'center' }}>{tr(h)}</th>)}</tr></thead>
       <tbody>{children}</tbody>
-    </table>
+    </SortTable>
   </div>
 );
 /** ช่องตัวเลขในตาราง */

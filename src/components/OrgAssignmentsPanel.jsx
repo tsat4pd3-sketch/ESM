@@ -8,6 +8,7 @@
  *    การต่อสายทำพร้อม `scope_depth` ครั้งเดียว (ORG-AXES-DECISION §7.6)
  */
 import { DeleteButton } from './IconButton';
+import SortTable from './SortTable';
 import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -200,7 +201,7 @@ export default function OrgAssignmentsPanel({ nodes = [], scope = null }) {
         </div>
       ) : (
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ minWidth: 640, fontSize: 12 }}>
+          <SortTable style={{ minWidth: 640, fontSize: 12 }}>
             <thead><tr>
               <th style={{ textAlign: 'left' }}>{tr('หน่วยงาน')}</th>
               <th style={{ textAlign: 'left' }}>{tr('ผู้รับผิดชอบ')}</th>
@@ -250,7 +251,7 @@ export default function OrgAssignmentsPanel({ nodes = [], scope = null }) {
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

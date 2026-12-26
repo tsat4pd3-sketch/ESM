@@ -1,4 +1,5 @@
 import { wrongFileText, ImportButton, importTool } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import SortTable from '../components/SortTable';
 import { whichImport, rowsFromText } from '../utils/importRegistry';
 import { useState, useRef, useEffect, useMemo, useContext, useCallback, Fragment } from 'react';
 import { useObjectUrl } from '../utils/useObjectUrl';
@@ -871,7 +872,7 @@ export default function ProductMaster() {
 
       {/* ── Name Groups → Family cards ── */}
       <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
+        <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
           <thead style={{ background: 'var(--bg2)' }}>
             <tr>
               <th style={{ width: 28 }} />
@@ -1180,7 +1181,7 @@ export default function ProductMaster() {
           );
         })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
 
       {/* ════ Add / Edit / EC modal ════ */}

@@ -11,6 +11,7 @@
      โหลดเต็มครั้งแรก แล้วดึง "เฉพาะแถวใหม่" ทุก RATE.METER (กัน egress — ห้ามโหลดทั้งหน้าต่างซ้ำทุกนาที)
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import SortTable from './SortTable';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -1871,7 +1872,7 @@ const shareTextOf = (d) => [d.share_roles?.length ? `${tr('role')}: ${d.share_ro
 function DashListTable({ rows, onOpen }) {
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead>
           <tr>
             <th style={{ textAlign: 'left' }}>{tr('แดชบอร์ด')}</th>
@@ -1902,7 +1903,7 @@ function DashListTable({ rows, onOpen }) {
             );
           })}
         </tbody>
-      </table>
+      </SortTable>
     </div>
   );
 }

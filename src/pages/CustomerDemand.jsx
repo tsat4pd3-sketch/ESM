@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, useContext, lazy, Suspense } from 'react';
+import SortTable from '../components/SortTable';
 import { supabase, supabaseDR } from '../supabaseClient';
 import useIsMobile from '../utils/useIsMobile';
 import { UserContext } from '../App';
@@ -1400,7 +1401,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
         </div>
       </div>
       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
+        <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
           <thead><tr style={{ background: 'var(--core-head)' }}>
             {[tr("ลำดับในชาร์ต"), 'Code', tr("ชื่อลูกค้า *"), tr("โรงงาน/ท่า"), tr("หมายเหตุ"), ''].map((h, idx, arr) => (
               <th key={h || idx} style={{
@@ -1441,7 +1442,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       </div>
       {canEdit && adder.show && (
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>

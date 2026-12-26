@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import SortTable from '../components/SortTable';
 import { isOpenQaDoc } from '../utils/qaDocStatus';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -406,7 +407,7 @@ function ProductionView({ d, ctx, onRetry }) {
 
     <Section title={tr('ไลน์ที่ต้องเข้าไปช่วยก่อน')} sub={`${tr("เรียงจาก % ทำได้น้อยสุด · วันงาน")} ${fmtDate(workDate)}`}>
       <div style={{ overflowX: 'auto' }}>
-        <table className="table-sticky" style={{ ...tableSt, minWidth: 620 }}>
+        <SortTable className="table-sticky" style={{ ...tableSt, minWidth: 620 }}>
           <thead><tr><th style={TH}>{tr('ไลน์')}</th><th style={THR}>{tr('เป้า')}</th><th style={THR}>{tr('ผลิตได้')}</th><th style={THR}>%</th><th style={THR}>OEE</th><th style={THR}>{tr('DT (น.)')}</th><th style={THR}>NG</th></tr></thead>
           <tbody>
             {lineRows.map(l => (
@@ -423,7 +424,7 @@ function ProductionView({ d, ctx, onRetry }) {
               ? <EmptyState row cols={7} kind="error" error={E.sess} onRetry={onRetry} />
               : <tr><td style={TD} colSpan={7}>{tr('ยังไม่มีกะที่เปิดในวันนี้')}</td></tr>)}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </Section>
 
@@ -572,10 +573,10 @@ function MaintenanceView({ d, ctx, onRetry }) {
     <Section title={tr('⚠️ เครื่องที่หยุดซ้ำ แต่ยังไม่มีใบแจ้งซ่อม')} tone="warn"
       sub={tr('ฝ่ายผลิตลง downtime ไว้แต่ไม่ได้เปิดใบซ่อม → ช่างไม่เห็นงาน · เรียงตามนาทีที่เสียไปมากสุด (30 วัน)')}>
       <div style={{ overflowX: 'auto' }}>
-        <table className="table-sticky" style={{ ...tableSt, minWidth: 640 }}>
+        <SortTable limit={12} className="table-sticky" style={{ ...tableSt, minWidth: 640 }}>
           <thead><tr><th style={TH}>{tr('เครื่อง')}</th><th style={TH}>{tr('ไลน์')}</th><th style={THR}>{tr('ครั้ง')}</th><th style={THR}>{tr('รวม (นาที)')}</th><th style={TH}>{tr('สาเหตุที่พบบ่อย')}</th><th style={TH}></th></tr></thead>
           <tbody>
-            {gap.slice(0, 12).map(m => (
+            {gap.map(m => (
               <tr key={m.machine}>
                 <td style={{ ...TD, fontWeight: 700 }}>{m.machine}</td>
                 <td style={TD}>{m.line || '-'}</td>
@@ -589,16 +590,16 @@ function MaintenanceView({ d, ctx, onRetry }) {
               ? <EmptyState row cols={6} kind="error" error={E.dt30 || E.mo} onRetry={onRetry} />
               : <tr><td style={TD} colSpan={6}>{tr('✅ ไม่มี — เครื่องที่หยุดซ้ำมีใบซ่อมครบแล้ว')}</td></tr>)}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </Section>
 
     <Section title={tr('PM ที่ใกล้ครบกำหนด (14 วันข้างหน้า)')}>
       <div style={{ overflowX: 'auto' }}>
-        <table className="table-sticky" style={{ ...tableSt, minWidth: 520 }}>
+        <SortTable limit={12} className="table-sticky" style={{ ...tableSt, minWidth: 520 }}>
           <thead><tr><th style={TH}>{tr('อุปกรณ์')}</th><th style={TH}>{tr('ไลน์')}</th><th style={TH}>{tr('ครบกำหนด')}</th><th style={THR}>{tr('เหลือ (วัน)')}</th></tr></thead>
           <tbody>
-            {[...overdue, ...dueSoon].slice(0, 12).map(p => (
+            {[...overdue, ...dueSoon].map(p => (
               <tr key={p.id}>
                 <td style={{ ...TD, fontWeight: 700 }}>{p.name}</td>
                 <td style={TD}>{p.line || '-'}</td>
@@ -612,7 +613,7 @@ function MaintenanceView({ d, ctx, onRetry }) {
               ? <EmptyState row cols={4} kind="error" error={E.plans} onRetry={onRetry} />
               : <tr><td style={TD} colSpan={4}>{tr('ไม่มีแผนที่ครบกำหนดใน 14 วัน')}</td></tr>)}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </Section>
 
@@ -715,10 +716,10 @@ function StoreView({ d, ctx, onRetry }) {
 
     <Section title={tr('พาร์ทที่ต้องเติมก่อน')} sub={tr('เรียงจากขาดมากสุดเทียบ Min')}>
       <div style={{ overflowX: 'auto' }}>
-        <table className="table-sticky" style={{ ...tableSt, minWidth: 600 }}>
+        <SortTable limit={12} className="table-sticky" style={{ ...tableSt, minWidth: 600 }}>
           <thead><tr><th style={TH}>MAT</th><th style={TH}>{tr('ชื่อ')}</th><th style={THR}>{tr('คงเหลือ')}</th><th style={THR}>Min</th><th style={THR}>{tr('ขาด')}</th></tr></thead>
           <tbody>
-            {under.slice(0, 12).map(r => (
+            {under.map(r => (
               <tr key={r.mat_no}>
                 <td style={{ ...TD, fontWeight: 700 }}>{r.mat_no}</td>
                 <td style={{ ...TD, fontSize: 12 }}>{r.name}</td>
@@ -730,7 +731,7 @@ function StoreView({ d, ctx, onRetry }) {
               ? <EmptyState row cols={5} kind="error" error={E.stk} onRetry={onRetry} />
               : <tr><td style={TD} colSpan={5}>{tr('✅ ไม่มีพาร์ทต่ำกว่า Min')}</td></tr>)}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </Section>
 

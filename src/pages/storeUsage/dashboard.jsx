@@ -7,6 +7,7 @@
      🔴 ระบบยังไม่เก็บ MAX/MIN ย้อนหลัง ⇒ เทียบกับ MAX/MIN ปัจจุบัน (เขียนบอกบนจอ)
    · อ่านอย่างเดียว */
 import { useEffect, useMemo, useState } from 'react';
+import SortTable from '../../components/SortTable';
 import { supabase } from '../../supabaseClient';
 import KpiTile from '../../components/KpiTile';
 import NoticeBar from '../../components/NoticeBar';
@@ -127,7 +128,6 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
   }, [hist.rows, pairOf, months, sortBy, year, mon]);
   const qs = q.trim().toLowerCase();
   const mmHit = qs ? mm.rows.filter(a => `${a.p.it.name} ${a.p.it.mat_no} ${a.p.cost_center}`.toLowerCase().includes(qs)) : mm.rows;
-  const mmShown = mmHit.slice(0, 50);
 
   // ⑤ หน่วยงาน
   const byCc = useMemo(() => {
@@ -185,12 +185,12 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
             </div>
           ))}
           {docs.req.length > 0 && (
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable limit={6} style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={th}>{tr('ขอเมื่อ')}</th><th style={th}>CC</th><th style={th}>{tr('ผู้ขอ')}</th><th style={th}>{tr('สถานะ')}</th></tr></thead>
-              <tbody>{docs.req.slice(0, 6).map(r => (
+              <tbody>{docs.req.map(r => (
                 <tr key={r.id}><td style={td}>{fmtTs(r.created_at)}</td><td style={td}>{r.cost_center}</td><td style={td}>{r.created_by_name || '—'}</td>
                   <td style={td}><DocChip st={r.status} /></td></tr>))}</tbody>
-            </table>
+            </SortTable>
           )}
           {docs.key === hKey && !docs.req.length && !docs.bk.length && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีใบในปีนี้')}</span>}
         </Sec>
@@ -233,13 +233,13 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
           : !mm.rows.length ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีรายการที่')}{tr(ST[sortBy].label)}{tr('ในช่วงนี้')}</span>
           : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <SortTable limit={50} style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={th}>{tr('รายการ')}</th>{!cc && <th style={th}>CC</th>}
                   {SORTS.map(s => <th key={s} style={{ ...th, textAlign: 'right', color: s === sortBy ? 'var(--text)' : th.color }}>{tr(ST[s].label)} ({tr('ครั้ง')})</th>)}
                   <th style={th}>{tr('รายเดือน')} {yDisp}</th>
                 </tr></thead>
-                <tbody>{mmShown.map(a => (
+                <tbody>{mmHit.map(a => (
                   <tr key={a.k}>
                     <td style={td}><div style={{ fontWeight: 600 }}>{a.p.it.name || '—'}</div><div style={{ ...mono, fontSize: 11, color: 'var(--muted)' }}>MAT {a.p.it.mat_no}</div></td>
                     {!cc && <td style={td}><button type="button" style={linkBtn} onClick={() => setCc(a.p.cost_center)}>{a.p.cost_center}</button></td>}
@@ -250,11 +250,11 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
                         style={{ width: 12, height: 12, borderRadius: 'var(--r-xs)', background: st ? toneVar(ST[st].tone) : 'var(--bg3)', opacity: st === 'normal' || st === 'wait_pr' ? 0.45 : 1 }} />;
                     })}</div></td>
                   </tr>))}</tbody>
-              </table>
+              </SortTable>
             </div>
           )}
         <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-          {tr('สถานะรายเดือน = คงเหลือปลายเดือน เทียบ MAX/MIN ปัจจุบัน (ระบบยังไม่เก็บ MAX/MIN ย้อนหลัง)')} · {mm.rows.length > mmShown.length ? `${tr('แสดง')} ${mmShown.length} ${tr('จาก')} ${mm.rows.length} ${tr('รายการ — ใช้ ค้นหา')}` : ''}
+          {tr('สถานะรายเดือน = คงเหลือปลายเดือน เทียบ MAX/MIN ปัจจุบัน (ระบบยังไม่เก็บ MAX/MIN ย้อนหลัง)')} · {mm.rows.length > Math.min(mmHit.length, 50) ? `${tr('แสดง')} ${Math.min(mmHit.length, 50)} ${tr('จาก')} ${mm.rows.length} ${tr('รายการ — ใช้ ค้นหา')}` : ''}
         </span>
       </Sec>
 
@@ -262,7 +262,7 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
       <Sec title={tr('หน่วยงาน (Cost Center) — กดแถวเพื่อดูเฉพาะหน่วยนั้น')}>
         {loadingItems ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span> : (
           <div style={{ overflowX: 'auto', maxHeight: 420, overflowY: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>Cost Center</th><th style={{ ...th, textAlign: 'right' }}>{tr('รายการ')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{tr('หมด')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ต่ำกว่า MIN')}</th>
@@ -278,7 +278,7 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
                   <td style={num}>{a.st.over ? <Chip tone="warn">{a.st.over}</Chip> : '—'}</td>
                   <td style={num}>{fmt(a.value, 0)}</td>
                 </tr>))}</tbody>
-            </table>
+            </SortTable>
           </div>
         )}
       </Sec>

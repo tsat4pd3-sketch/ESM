@@ -2,6 +2,7 @@
    ⚠️ แก้แม่แบบไม่ย้อนแก้พาร์ทที่สร้างไปแล้ว (snapshot) — พาร์ทกด 🔄 sync เพื่อเติมรายการที่ขาด
    ⚠️ code ของเฟส/รายการ = คีย์จับคู่ตอน sync · เปลี่ยน code แล้วรายการเดิมในพาร์ทจะถูกมองว่า "คนละรายการ" */
 import { useState } from 'react';
+import SortTable from './SortTable';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { DOC_KIND, OWNER_ROLE } from '../utils/npi';
@@ -108,7 +109,7 @@ export default function NpiTemplates({ templates, onChanged }) {
               <div style={{ fontSize: 13, fontWeight: 800 }}>{tr('เฟส (')}{phases.length})</div>
               {!pick.on && <button style={{ ...ghost, padding: '3px 9px' }} onClick={newPhase}>{tr('+ เฟส')}</button>}
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={thSt}>#</th><th style={thSt}>{tr('เฟส')}</th><th style={thSt}>code</th>{!pick.on && <th style={thSt}></th>}</tr></thead>
               <tbody>{phases.map(p => (
                 <tr key={p.id} {...pick.row(p, editPhase)}>
@@ -118,7 +119,7 @@ export default function NpiTemplates({ templates, onChanged }) {
                   {!pick.on && <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => editPhase(p)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delPhase(p)} title={tr('ลบ')} /></td>}
                 </tr>
               ))}</tbody>
-            </table>
+            </SortTable>
             {!phases.length && <div style={{ fontSize: 12, color: 'var(--amber)', fontWeight: 700 }}>{tr('ยังไม่มีเฟส — พาร์ทที่ใช้แม่แบบนี้จะไม่มีเฟส/รายการ')}</div>}
           </div>
           <div>
@@ -127,7 +128,7 @@ export default function NpiTemplates({ templates, onChanged }) {
               {!pick.on && <button style={{ ...ghost, padding: '3px 9px' }} onClick={newDeliv} disabled={!phases.length}>{tr('+ รายการ')}</button>}
             </div>
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr><th style={thSt}>{tr('เฟส')}</th><th style={thSt}>#</th><th style={thSt}>{tr('รายการ')}</th><th style={thSt}>{tr('ชนิด')}</th><th style={thSt}>{tr('เจ้าของ')}</th><th style={thSt}>{tr('บังคับ')}</th><th style={thSt}>PPAP</th>{!pick.on && <th style={thSt}></th>}</tr></thead>
                 <tbody>{delivs.map(d => (
                   <tr key={d.id} {...pick.row(d, editDeliv)} style={{ opacity: d.is_active === false ? 0.5 : 1 }}>
@@ -141,7 +142,7 @@ export default function NpiTemplates({ templates, onChanged }) {
                     {!pick.on && <td style={{ ...tdSt, whiteSpace: 'nowrap' }}><button className="tbtn" style={{ ...ghost, padding: '2px 7px' }} onClick={() => editDeliv(d)}><Icon glyph="✏️" size="1em" /></button> <DeleteButton onClick={async () => await delDeliv(d)} title={tr('ลบ')} /></td>}
                   </tr>
                 ))}</tbody>
-              </table>
+              </SortTable>
             </div>
           </div>
         </div>

@@ -8,6 +8,7 @@
  * เอกสารพิมพ์ผ่านทะเบียนเอกสารกลาง (doc_key `qr_label`) ตามกฎ CLAUDE.md — ห้าม hardcode เลขฟอร์ม
  */
 import { esc } from '../lib/printHelpers.js';
+import SortTable from '../components/SortTable';
 import { useState, useEffect, useMemo, useContext } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -366,7 +367,7 @@ export default function QrLabels() {
       )}
 
       <div className="table-sticky" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflowX: 'auto' }}>
-        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
+        <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
           <thead>
             <tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               <th style={{ ...th, width: 44 }}>
@@ -395,7 +396,7 @@ export default function QrLabels() {
               );
             })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </Page>
   );

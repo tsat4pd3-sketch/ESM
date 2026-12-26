@@ -14,6 +14,7 @@
    ⚠️ ไฟฟ้าอย่างเดียว · ค่ากรอกมือต้องติดป้ายที่มาเสมอ
    ⚠️ สูตรทั้งหมดอยู่ src/utils/energy.js — ห้ามคำนวณเองในไฟล์นี้ */
 import { useState, useEffect, useMemo, useContext, useCallback } from 'react';
+import SortTable from '../components/SortTable';
 import { MoreMark } from '../components/InfoMore';
 import {
   ResponsiveContainer, ComposedChart, BarChart, LineChart, Bar, Line, XAxis, YAxis,
@@ -54,6 +55,7 @@ import { shortTick, fmtAxis, alignedYWidth, CELL_BAR_FILL } from '../utils/chart
 import { useLatestRequest } from '../utils/useLatestRequest';
 import { tr } from '../utils/i18n';
 import BusyButton from '../components/BusyButton';
+import { fmtDate } from '../utils/dateFormat';
 /* ⚠️ ยอดชิ้นย่อ "k" เฉพาะเลขใหญ่จริง — หลักพันย่อแล้วได้ "2k 1k 1k" ปัดชนกัน = อ่านค่าไม่ได้ (23/09) */
 const fmtPieces = v => (v >= 10000 ? Math.round(v / 1000) + 'k' : Math.round(v || 0).toLocaleString());
 
@@ -610,10 +612,10 @@ export default function Energy() {
             {/* ① ทั้งโรงงาน — บิล vs ผลรวมที่วัดได้ vs ส่วนที่ยังไม่ได้แยกมิเตอร์ */}
             <h3 style={secTitle}>{tr('ทั้งโรงงาน')}</h3>
             <div style={{ ...card, padding: 0, overflowX: 'auto', marginBottom: 8 }}>
-              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
                 {head()}
                 <tbody>{row({ isPlant: true, label: tr('ยอดจากบิลค่าไฟ (PEA)') })}</tbody>
-              </table>
+              </SortTable>
             </div>
 
             {/* ② จุดที่มีมิเตอร์ — ที่กรอกจริง */}
@@ -630,10 +632,10 @@ export default function Energy() {
                   {tr("ยังไม่ได้ระบุว่าจุดไหนมีมิเตอร์ — กดปุ่ม")} <b>{tr('+ มีมิเตอร์')}</b> {tr("ที่แถวของจุดนั้นในตารางด้านล่าง")}
                 </div>
               ) : (
-                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
+                <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
                   {head(true)}
                   <tbody>{meteredRows.map(p => row({ p, label: ptLabel(p) }))}</tbody>
-                </table>
+                </SortTable>
               )}
             </div>
 
@@ -648,10 +650,10 @@ export default function Energy() {
             </h3>
             {showUnmetered && (
               <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
+                <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
                   {head(true)}
                   <tbody>{otherRows.map(p => row({ p, label: ptLabel(p) }))}</tbody>
-                </table>
+                </SortTable>
               </div>
             )}
             {!canEdit && <div style={{ padding: 10, fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีสิทธิ์กรอก — ดูอย่างเดียว')}</div>}
@@ -803,7 +805,7 @@ export default function Energy() {
             {/* ⑤ ตารางรายจุด 6 เดือน — จับจุดที่ค่อยๆ ไต่ขึ้นทีละนิด */}
             <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
               <div style={{ ...secTitle, padding: '12px 14px 0' }}>{tr('รายจุด · 6 เดือนล่าสุด (kWh)')}</div>
-              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
                 <thead><tr>
                   <th style={th}>{tr('จุด')}</th>
                   {months6.map(mk => <th key={mk} style={{ ...th, textAlign: 'right' }}>{monthLabel(mk).replace(/ 25/, ' ')}</th>)}
@@ -836,7 +838,7 @@ export default function Energy() {
                       </tr>);
                   })}
                 </tbody>
-              </table>
+              </SortTable>
               <div style={{ fontSize: 11.5, color: 'var(--muted)', padding: '8px 14px 12px' }}>
                 * = {tr("ค่าที่ไลน์แม่กรอกครอบไว้แล้ว (แสดงเป็นรายละเอียด")} <b>{tr("ไม่ถูกบวกซ้ำ")}</b> {tr("เข้ายอดรวม/กราฟด้านบน")})
               </div>
@@ -892,7 +894,7 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
           <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>
             {cur.kg_co2e} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}>kgCO2e/kWh</span>
             <div style={{ fontSize: 11.5, fontWeight: 400, color: 'var(--muted)', marginTop: 2 }}>
-              {tr("มีผลตั้งแต่")} {cur.effective_from} {tr('· ที่มา:')} {cur.source_ref}
+              {tr("มีผลตั้งแต่")} {fmtDate(cur.effective_from)} {tr('· ที่มา:')} {cur.source_ref}
             </div>
           </div>
         ) : <div style={{ fontSize: 13, color: 'var(--amber)', marginTop: 3 }}>{tr('ยังไม่มีค่าที่ครอบเดือนนี้ — tCO2e จะขึ้นเป็น “—” จนกว่าจะกรอก')}</div>}
@@ -915,19 +917,19 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
       )}
 
       <div style={{ overflowX: 'auto' }}>
-        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr><th style={th}>{tr('มีผลตั้งแต่')}</th><th style={th}>kgCO2e/kWh</th><th style={thLast}>{tr('ที่มา')}</th></tr></thead>
           <tbody>
             {factors.length === 0 && <tr><td style={{ ...tdLast, color: 'var(--muted)' }} colSpan={3}>{tr('ยังไม่มีค่าที่ตั้งไว้')}</td></tr>}
             {[...factors].sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from))).map(f => (
               <tr key={f.id}>
-                <td style={{ ...td, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{f.effective_from}</td>
+                <td style={{ ...td, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtDate(f.effective_from)}</td>
                 <td style={{ ...td, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{f.kg_co2e}</td>
                 <td style={{ ...tdLast, color: 'var(--text2)' }}>{f.source_ref}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       </div>
 
       <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 14, lineHeight: 1.6 }}>

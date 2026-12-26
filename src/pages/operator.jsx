@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useRef, useMemo, startTransition, lazy, Suspense } from 'react';
+import SortTable from '../components/SortTable';
 import { MoreMark } from '../components/InfoMore';
 import { orgNodeCompare, naturalCompare, sortLike } from '../utils/listOrder';
 import { Link } from 'react-router-dom';
@@ -1359,7 +1360,7 @@ export default function Operator() {
           </div>
           <div ref={tableWrapRef} className="card skill-table-wrap table-sticky"
             style={{ overflowX: 'auto', borderRadius: '0 0 8px 8px', marginTop: 0 }}>
-            <table style={{ minWidth: 560, borderCollapse: 'collapse' }}>
+            <SortTable style={{ minWidth: 560, borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
                   <th style={{ position: 'sticky', left: 0, background: 'var(--core-head)', zIndex: 12 }}>{tr('โปรไฟล์')}</th>
@@ -1548,7 +1549,7 @@ export default function Operator() {
                   );
                 })}
               </tbody>
-            </table>
+            </SortTable>
           </div>
           </div> {/* end position:relative wrapper */}
         </>

@@ -739,7 +739,7 @@ export default function DieRegistry() {
         <StdFilterBar crumbs={[{ label: 'แม่พิมพ์ (DIE)' }, { label: 'ภาพรวม' }]} />
         <StdOverview tiles={statusTiles} heading={tr('ข้อมูลทะเบียน')} />
         <StdOverview tiles={tiles} heading={tr('รายการที่ต้องดูแล')}>
-          <RegTable minWidth={760}>
+          <RegTable sortable minWidth={760}>
             <thead><tr>
               <th style={regTh}>{tr('รายการ')}</th>
               <th style={regTh}>{tr('ไลน์')}</th>

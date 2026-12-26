@@ -7,6 +7,7 @@
  * · กฎทั้งหมด `utils/stockDiscrepancy.js` · ลบเคสไม่ได้ (ไม่มี GRANT delete)
  */
 import { useState, useEffect, useCallback, useContext, useMemo, useRef } from 'react';
+import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { can } from '../utils/permissions';
@@ -28,6 +29,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import { fmtDate, monthsShort, yearDisplay } from '../utils/dateFormat';
 const COLS = 'id, created_at, source, ref_id, line_name, mat_no, part_name, sent_qty, received_qty, short_qty, work_date, reported_by, note, status, proposed_outcome, proposed_by, proposed_side, proposed_at, confirmed_by, confirmed_side, resolved_at, resolved_by, resolve_note, sap_doc';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
 const dt = (iso) => (iso ? new Date(iso).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -161,7 +163,7 @@ export default function StockDiscrepancyReport() {
         <div style={card}>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{tr('สรุปรายเดือน')}</div>
           <div style={{ overflowX: 'auto' }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('เคส')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาดรวม')}</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('ยังค้าง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('คืน STORE')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ตัดหาย')}</th><th style={th} />
@@ -169,7 +171,7 @@ export default function StockDiscrepancyReport() {
             <tbody>
               {months.map(m => (
                 <tr key={m.month}>
-                  <td style={{ ...td, fontWeight: 800 }}>{m.month}</td>
+                  <td style={{ ...td, fontWeight: 800 }}>{monthsShort()[m.month.slice(5) - 1]} {yearDisplay(m.month.slice(0, 4))}</td>
                   <td style={{ ...td, textAlign: 'right' }}>{fmt(m.cases)}</td>
                   <td style={{ ...td, textAlign: 'right' }}>{fmt(m.qty)}</td>
                   <td style={{ ...td, textAlign: 'right', fontWeight: 900, color: m.openQty ? 'var(--amber)' : 'var(--muted)' }}>{fmt(m.openQty)} ({fmt(m.openCases)} {tr("เคส")})</td>
@@ -179,7 +181,7 @@ export default function StockDiscrepancyReport() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
           </div>
         </div>
       )}
@@ -198,7 +200,7 @@ export default function StockDiscrepancyReport() {
           : !list.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{view === 'open' ? tr("ไม่มีเคสค้างในคลังพัก") : tr("ไม่มีรายการ")}{base.length > list.length ? ` · ${tr("ซ่อนอยู่")} ${base.length - list.length} ${tr("เคส (ไม่ตรงคำค้น")})` : ''}</div>
           : (
             <div style={{ overflowX: 'auto' }}>
-              <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={th}>{tr('วันที่')}</th><th style={th}>{tr('พาร์ท')}</th><th style={th}>{tr('ไลน์')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{tr('ส่ง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('รับจริง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาด')}</th>
@@ -210,7 +212,7 @@ export default function StockDiscrepancyReport() {
                     const canConfirm = r.status === 'proposed' && sides.some(s => s !== r.proposed_side);
                     return (
                       <tr key={r.id}>
-                        <td style={td}>{r.work_date}</td>
+                        <td style={td}>{fmtDate(r.work_date)}</td>
                         <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} /></td>
                         <td style={td}>{r.line_name}</td>
                         <td style={{ ...td, textAlign: 'right' }}>{fmt(r.sent_qty)}</td>
@@ -241,7 +243,7 @@ export default function StockDiscrepancyReport() {
                     );
                   })}
                 </tbody>
-              </table>
+              </SortTable>
               {base.length > list.length && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>{tr('ซ่อนอยู่')} {base.length - list.length} {tr('เคส (ไม่ตรงคำค้น)')}</div>}
             </div>
           )}

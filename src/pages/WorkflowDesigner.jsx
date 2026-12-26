@@ -10,6 +10,7 @@
       · `embedded` ไม่มีผู้เรียกแล้ว (คงไว้ไม่ให้พังลิงก์/ของเก่า)
    ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { useContext, useEffect, useMemo, useState } from 'react';
+import SortTable from '../components/SortTable';
 import WfDashboardTab from '../components/WfDashboardTab';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -128,7 +129,7 @@ export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
       {tab === 'list' && (
         <div className="table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
           {!defs.length ? <div style={{ padding: 14, fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีใบงาน — กด "+ ใบงานใหม่"')}</div> : (
-            <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+            <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
               <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}><th style={thSt}>{tr('ใบงาน')}</th><th style={thSt}>{tr('รหัส')}</th><th style={thSt}>{tr('เจ้าของ')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('เวอร์ชันล่าสุด')}</th></tr></thead>
               <tbody>{defs.map(d => {
                 const lv = latestOf[d.id];
@@ -141,7 +142,7 @@ export default function WorkflowDesigner({ embedded = false, onPending } = {}) {
                   </tr>
                 );
               })}</tbody>
-            </table>
+            </SortTable>
           )}
         </div>
       )}

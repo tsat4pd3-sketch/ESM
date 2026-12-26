@@ -25,7 +25,7 @@ export function CheckListTable({ groups, infoHead, onOpen, onEdit, onGoSelected,
   const pickOn = pick.on;   // จอคอม: เลือกแถวแล้วกดปุ่มบน Tool Bar (UI §6.74) — ไม่มี + ท้ายแถว
   const cols = (select ? 6 : 5) - (pickOn ? 1 : 0);
   return (
-    <RegTable minWidth={760}>
+    <RegTable sortable minWidth={760}>
       <thead><tr>
         {select && <th style={{ ...regTh, width: 36 }} />}
         <th style={regTh}>{tr('อุปกรณ์')}</th><th style={regTh}>{tr('เลขเครื่อง')}</th>
@@ -34,7 +34,7 @@ export function CheckListTable({ groups, infoHead, onOpen, onEdit, onGoSelected,
       <tbody>
         {groups.map(g => (
           <Fragment key={g.key}>
-            <tr><td colSpan={cols} style={{ ...regTd, fontWeight: 800, background: 'var(--bg2-surf)' }}>
+            <tr data-group=""><td colSpan={cols} style={{ ...regTd, fontWeight: 800, background: 'var(--bg2-surf)' }}>
               {g.label}{g.sub && <span style={{ fontWeight: 600, color: 'var(--muted)' }}> {g.sub}</span>}
             </td></tr>
             {g.rows.map(r => (

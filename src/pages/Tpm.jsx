@@ -11,6 +11,7 @@
    🔴 ตาราง DR (anon) · ทุกการเขียนเช็คผลด้วย checkWrite/checkWriteRows · ไม่มีการลบ (ยกเลิก = สถานะ + เหตุผล)
    ⚠️ egress: เลือกคอลัมน์ · แท็กที่ปิด/ยกเลิกแล้วดึงแค่ 90 วันล่าสุด (บอกบนจอ) */
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import SortTable from '../components/SortTable';
 import useRowPick from '../components/RowPick';
 import { Link } from 'react-router-dom';
 import { UserContext } from '../App';
@@ -385,7 +386,7 @@ function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, 
       </StdFilterBar>
       {!shown.length && <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{view === 'open' ? tr('ไม่มีแท็กค้าง') : tr('ไม่มีรายการ')}</div>}
       {shown.length > 0 && (
-        <RegTable minWidth={900}>
+        <RegTable sortable minWidth={900}>
           <thead><tr>
             <th style={regTh}>{tr('เลขแท็ก')}</th><th style={regTh}>{tr('เครื่อง')}</th><th style={regTh}>{tr('ไลน์')}</th>
             <th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('อายุ')}</th><th style={regTh}>{tr('สถานะ')}</th>{!pick.on && <th style={regTh} />}
@@ -483,12 +484,12 @@ function CritBoard({ machines, critByMachine, factors, th, inScope, match, canAs
         {shown.length > LIMIT ? ` · ${tr('แสดง')} ${LIMIT} ${tr('แรก จาก')} ${shown.length} — ${tr('เลือกไลน์หรือค้นหาเพื่อแคบลง')}` : ''}
       </div>
       <div className="table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <SortTable limit={LIMIT} className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead><tr style={{ background: 'var(--core-head, var(--bg3))', textAlign: 'left' }}>
             {[tr('เครื่อง'), tr('ไลน์'), tr('เกรด'), tr('ที่มา'), tr('ประเมินโดย'), ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={{ padding: '8px 10px', fontSize: 12 }}>{h}</th>)}
           </tr></thead>
           <tbody>
-            {shown.slice(0, LIMIT).map(({ m, row, res }) => (
+            {shown.map(({ m, row, res }) => (
               <tr key={m.id} {...(canAssess ? pick.row({ m }, r => onAssess(r.m)) : null)} style={{ borderTop: '1px solid var(--border)' }}>
                 <td style={{ padding: '6px 10px' }}><b>{m.machine_no}</b><div style={{ fontSize: 12, color: 'var(--muted)' }}>{m.machine_name || ''}</div></td>
                 <td style={{ padding: '6px 10px' }}>{m.line_name || '—'}</td>
@@ -499,7 +500,7 @@ function CritBoard({ machines, critByMachine, factors, th, inScope, match, canAs
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
         {!shown.length && <div style={{ padding: 14, color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีรายการ')}</div>}
       </div>
     </div>

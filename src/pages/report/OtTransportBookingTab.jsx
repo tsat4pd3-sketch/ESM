@@ -1,6 +1,7 @@
 /* 📋 แท็บ `OtTransportBookingTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
 import { useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import SortTable from '../../components/SortTable';
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
 import { UserContext } from '../../App';
@@ -203,7 +204,7 @@ table{border-collapse:collapse;width:100%}
       </div>
 
       <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th style={{ minWidth: 40 }}>#</th>
@@ -235,7 +236,7 @@ table{border-collapse:collapse;width:100%}
               <tr><td colSpan={8} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24, fontSize: 13 }}>{trI18n('ไม่มีพนักงานจอง OT สำหรับวันนี้')}</td></tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

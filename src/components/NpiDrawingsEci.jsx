@@ -3,6 +3,7 @@
    · ECI ปิด implemented ได้ต่อเมื่อทุกขาที่ติ๊กว่ากระทบผูกของจริง (utils/npi.eciMissingLinks + DB check)
    · ขา "กระบวนการ" = ใบ 4M Method ใน /report (ไม่สร้างใบ 4M ให้เอง — คนเปิดใบเองแล้วมาผูก) */
 import { useState, useEffect, useMemo } from 'react';
+import SortTable from './SortTable';
 import { AttachFileLink } from './ImageLightbox';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
@@ -187,7 +188,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
         {!part ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('เลือกพาร์ทเพื่อดู/เพิ่ม revision แบบ · rev ปัจจุบันของแต่ละชนิดมีได้ตัวเดียว')}</div>
           : !partDrawings.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มี revision แบบของ')} {part.part_no}</div> : (
           <div style={{ overflowX: 'auto' }}>
-            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={thSt}>{tr('ชนิด')}</th><th style={thSt}>Rev</th><th style={thSt}>{tr('วันที่')}</th><th style={thSt}>ECI</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('รายละเอียด')}</th><th style={thSt}>{tr('ไฟล์/ลิงก์')}</th><th style={thSt}>{tr('ปล่อยโดย')}</th><th style={thSt}></th></tr></thead>
               <tbody>
                 {partDrawings.map(dw => (
@@ -211,7 +212,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         )}
       </div>
@@ -224,7 +225,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
         </div>
         {!ecis.length ? <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{tr('ยังไม่มี ECI ในโปรเจคนี้')}</div> : (
           <div style={{ overflowX: 'auto' }}>
-            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={thSt}>ECI</th><th style={thSt}>{tr('พาร์ท')}</th><th style={thSt}>{tr('หัวข้อ')}</th><th style={thSt}>{tr('ที่มา')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('กระทบ (ผูกแล้ว/ทั้งหมด)')}</th><th style={thSt}>{tr('ต้องมีผล')}</th><th style={thSt}></th></tr></thead>
               <tbody>
                 {ecis.map(e => {
@@ -251,7 +252,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
                   );
                 })}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         )}
       </div>

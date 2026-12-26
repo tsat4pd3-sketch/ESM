@@ -6,6 +6,7 @@
    · ตรวจไฟล์เดิม: PDF · ≤ 20 MB · 1–5 หน้า · 16:9 · ไฟล์เก่าของปีเดียวกันลบหลังแถวใหม่บันทึกสำเร็จเท่านั้น
    · ✂️ 06/12 ไฟล์เกิน 5 หน้า / มีหน้าไม่ใช่ 16:9 ⇒ เปิด `PdfPagePicker` ให้เลือก ≤ 5 หน้า แล้วอัป PDF ที่ประกอบใหม่ (`buildPdfFromPages`) */
 import { useRef, useState } from 'react';
+import SortTable from '../components/SortTable';
 import { supabase } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import { Book } from '../components/StrategyBook';
@@ -131,7 +132,7 @@ function useStrategySetting(code, title, canEdit) {
       {/* ประวัติรายปี (คลิกแถว/Enter = เลือกปี · ดับเบิลคลิก = ดาวน์โหลด) · ตาราง `.rec-list` ใช้ร่วมทุกหน้ากิจกรรม
           ไม่มีช่องค้นหาโดยตั้งใจ: 1 แถวต่อปี (เลือกปีได้ 9 ปี) — ค้นหาในลิสต์ขนาดนี้ไม่ช่วยอะไร */}
       <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden', flexShrink: 0 }}>
-        <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
             <th style={{ ...th, width: 90 }}>{tr('ปี')}</th><th style={th}>{tr('ไฟล์')}</th><th style={{ ...th, width: 70, textAlign: 'right' }}>{tr('หน้า')}</th>
             <th style={{ ...th, width: 150 }}>{tr('อัปเดตล่าสุด')}</th><th style={{ ...th, width: 200 }}>{tr('โดย')}</th>
@@ -154,7 +155,7 @@ function useStrategySetting(code, title, canEdit) {
                 );
               })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
       {row && <Book key={row.url} row={row} title={`${title} ${yearDisplay(row.year)}`} />}
       {ask && (

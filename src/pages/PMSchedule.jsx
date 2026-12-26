@@ -842,7 +842,6 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{tr('เลื่อนไปวันที่')}
             <input type="date" value={toDue} onChange={e => setToDue(e.target.value)} style={{ ...inp, marginTop: 4 }} />
-            {toDue && <span style={{ fontSize: 11, color: 'var(--muted)' }}>= {new Date(toDue).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
           </label>
           <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{tr('เหตุผลการเลื่อน *')}
             <textarea value={reason} onChange={e => setReason(e.target.value)} placeholder={tr('เช่น คิวผลิตแน่น ผลิตไม่หยุด / ตัดไฟไม่ได้ช่วงนี้')} style={{ ...inp, marginTop: 4, minHeight: 54 }} />

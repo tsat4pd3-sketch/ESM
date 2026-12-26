@@ -32,7 +32,7 @@ export const todayLocal = (d = new Date()) =>
 
 /** DD MMM  e.g. 05 มิ.ย.  — compact label for charts / axis */
 const MONTHS_SHORT = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-const MONTHS_SHORT_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+export const MONTHS_SHORT_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 /* 🌐 ชื่อเดือนตามภาษา — ไทย = ตัวย่อไทย + ปี พ.ศ. · อังกฤษ = ตัวย่ออังกฤษ + ปี ค.ศ. (คำสั่ง user 24/11) */
 /** ตัวย่อเดือนตามภาษาปัจจุบัน (index 0-11) — 🔴 ห้ามประกาศอาร์เรย์ 'ม.ค.' ซ้ำในหน้า ใช้ตัวนี้ (มีด่าน) */
 export const monthsShort = () => (getLang() === 'th' ? MONTHS_SHORT : MONTHS_SHORT_EN);

@@ -8,6 +8,7 @@
    🔴 รหัสลับแสดงครั้งเดียวหลังสร้าง/เปลี่ยน · ไม่เก็บใน state ถาวร ไม่ใส่ในไฟล์ flow
    ⚠️ egress: เลือกคอลัมน์ · สถิติดึงแค่ 25 ชม. · poll ทุก 1 นาที (RATE.METER) */
 import { useCallback, useContext, useMemo, useRef, useState } from 'react';
+import SortTable from '../components/SortTable';
 import { Link, useSearchParams } from 'react-router-dom';
 import { UserContext } from '../App';
 import Page, { usePageTools } from '../components/Page';
@@ -493,7 +494,7 @@ function SensorLatest({ kinds, sources }) {
         : !rows.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ยังไม่มีข้อมูลเข้า — ติ๊กชนิดนี้ที่ต้นทาง แล้วดาวน์โหลด flow ไปเติมค่าในโหนด function')}</div>
         : (
           <div style={{ overflowX: 'auto' }}>
-            <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+            <SortTable className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
               <thead><tr><th style={th}>{tr('ชนิด')}</th><th style={th}>{tr('จุดวัด')}</th><th style={th}>{tr('ต้นทาง')}</th><th style={th}>{tr('ค่าล่าสุด')}</th><th style={th}>{tr('เวลา')}</th><th style={th}>{tr('ต่ำสุด / เฉลี่ย / สูงสุด วันนี้')}</th></tr></thead>
               <tbody>
                 {rows.map(r => {
@@ -510,7 +511,7 @@ function SensorLatest({ kinds, sources }) {
                   );
                 })}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         )}
     </div>
