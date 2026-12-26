@@ -171,6 +171,8 @@ const PAGE_GROUPS = [
       { key: 'page:/activity-cfo',    label: 'CFO' },
       { key: 'page:/activity-cfp',    label: 'CFP' },
       { key: 'page:/activity-energy', label: 'Energy' },
+      { key: 'page:/activity-safety', label: 'Safety' },
+      { key: 'page:/activity-audit',  label: 'ตรวจประเมิน' },
     ],
   },
   {

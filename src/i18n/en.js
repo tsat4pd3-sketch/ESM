@@ -22709,6 +22709,7 @@ const EN = {
   "ส่งแล้ว รอจ่ายของ": "Sent, waiting for issue",
   "สโตร์เตรียมแล้ว": "Prepared by store",
   "ของที่ขาดอยู่ที่ไหน": "Where are the missing goods",
+  'ตรวจประเมิน': 'Audit',
 };
 
 export default EN;

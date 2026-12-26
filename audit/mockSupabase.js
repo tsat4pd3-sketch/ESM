@@ -1,4 +1,5 @@
 import { SU_FX, suQuery, suRpc, suTable } from './mockSu.js'   // 🛒 ฉาก Store Usage (?fx=su · 25/12)
+import { CHK_FX, CHK_ROWS, chkRpc } from './mockChk.js'   // ✅ ฉากตรวจประเมินกลาง (?fx=chk · 26/12)
 /* mock client สำหรับ audit layout เท่านั้น — คืนข้อมูลว่าง ให้หน้า render โครงออกมาได้ */
 import LEAN_FX from '../src/lib/__tests__/fixtures/leanToolsSample.json'   // 🎯 Lean Tools (10/12)
 
@@ -1749,6 +1750,7 @@ if (typeof window !== 'undefined') {
   };
 }
 const q = (table) => {
+  if (CHK_FX && table in CHK_ROWS) return suQuery(table, CHK_ROWS)
   if (typeof table === 'string') {
     QLOG.push({ table, at: Math.round(typeof performance !== 'undefined' ? performance.now() : 0), from: callerOf() });
   }
@@ -1963,7 +1965,7 @@ const RPC_RESULT = {
     }
   },
 }
-const rpc = (name, args) => (SU_FX && String(name).startsWith('su_') ? suRpc(name, args) : RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
+const rpc = (name, args) => (CHK_FX && String(name).startsWith('chk_') ? chkRpc(name, args) : SU_FX && String(name).startsWith('su_') ? suRpc(name, args) : RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
 
 const chan = () => { const c = { on: () => c, subscribe: () => c, unsubscribe: () => c, send: () => c }; return c }
 export const supabase = {
