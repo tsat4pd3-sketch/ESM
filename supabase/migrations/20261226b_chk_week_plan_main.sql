@@ -47,4 +47,4 @@ select v.k, v.t, '/activity-safety', true
  where not exists (select 1 from public.doc_forms d where d.doc_key = v.k);
 
 notify pgrst, 'reload schema';
--- ⏳ ยังไม่ลงฐานจริง (รอ user เคาะ)
+-- ✅ ลงฐานจริงแล้ว 2026-12-26 18:17 (user ตอบ "จัดการ")
