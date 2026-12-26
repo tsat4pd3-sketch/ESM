@@ -143,7 +143,7 @@ export const IMPORTS = {
   /* ✅ 26/12 — แบบตรวจ (หัวข้อย่อย + ข้อตรวจ) และทีมของกิจกรรมที่ตรวจตามพื้นที่ · ตัวแกะ src/pages/activityAudit/auditSheets.js */
   chk_form: {
     name: 'แบบตรวจ', file: '<กิจกรรม>_แบบตรวจ_<ปี>.xlsx', from: 'ปุ่มดาวน์โหลดของหน้านี้',
-    cols: 'ลำดับหัวข้อ · หัวข้อย่อย · ลำดับข้อ · ข้อตรวจ', where: 'Lean หรือ Safety › Setting › แบบตรวจ', to: '/activity-safety?tab=setting&sec=form',
+    cols: 'ลำดับหัวข้อ · หัวข้อย่อย · ลำดับข้อ · ข้อตรวจ · สัปดาห์ที่ตรวจ (ไม่บังคับ)', where: 'Lean หรือ Safety › Setting › แบบตรวจ', to: '/activity-safety?tab=setting&sec=form',
   },
   act_team: {
     name: 'ทีมกิจกรรม', file: '<กิจกรรม>_ทีม_<ปี>.xlsx', from: 'ปุ่มดาวน์โหลดของหน้านี้',

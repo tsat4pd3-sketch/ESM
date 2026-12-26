@@ -47,7 +47,7 @@ test('🛡️ tools-never-dropped — ปุ่มที่หน้าส่ง
 test('✅ ใบตรวจตามพื้นที่อยู่ในหน้าของกิจกรรมที่เปิดใช้ ไม่มีหน้ารวม (26/12 คำสั่ง user)', () => {
   assert.deepEqual(ACTIVITIES.filter(a => a.audit).map(a => a.key), ['lean', 'safety']);
   const parts = (key) => { const act = ACTIVITIES.find(a => a.key === key); return ACTIVITY_TABS.flatMap(t => activitySections(act, t.key)).map(s => s.audit).filter(Boolean).sort(); };
-  for (const k of ['lean', 'safety']) assert.deepEqual(parts(k), ['check', 'form', 'issue', 'people', 'plan', 'result']);
+  for (const k of ['lean', 'safety']) assert.deepEqual(parts(k), ['check', 'form', 'issue', 'people', 'result']);
   assert.deepEqual(parts('energy'), []);
   assert.ok(!app.includes('/activity-audit'), 'ห้ามมีหน้ารวม');
 });

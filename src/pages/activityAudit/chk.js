@@ -45,6 +45,9 @@ export function auditSummary(groups, scores, cfg) {
 export function yearWeeks(year) {
   const out = [];
   for (let d = weekMonday(`${year}-01-01`); d <= `${year}-12-31`; d = addDays(d, 7)) out.push({ no: isoWeek(d).week, start: d, end: addDays(d, 6) });
+  /* เลขสัปดาห์ใช้จับคู่ใน Excel ต้องไม่ซ้ำในปีเดียวกัน: สัปดาห์คาบปีที่เลขชนกับอีกปลาย = 53 (หรือ 54) */
+  if (out[0].no === 52) out[0].no = 53;
+  if (out[out.length - 1].no === 1) out[out.length - 1].no = Math.max(...out.map(w => w.no)) + 1;
   return out;
 }
 /** วนหัวข้อตามลำดับที่เลือก ใส่สัปดาห์ from ถึง to */

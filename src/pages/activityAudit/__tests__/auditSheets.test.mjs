@@ -1,7 +1,8 @@
 /* 📄 แบบตรวจ/ทีม ⇄ Excel — ดาวน์โหลดแล้วอัพโหลดกลับต้องไม่มีอะไรเปลี่ยน · แถวผิดต้องบอกเลขแถว ไม่เดา */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FORM_HEAD, TEAM_HEAD, formAoa, planForm, planTeam, sheetOrigin, teamAoa, teamCodes } from '../auditSheets.js';
+import { FORM_HEAD, TEAM_HEAD, formAoa, planForm, planTeam, sheetOrigin, teamAoa, teamCodes, weekNos } from '../auditSheets.js';
+import { yearWeeks } from '../chk.js';
 import { teamKeyOf } from '../../../utils/teamRoles.js';
 
 const topics = [{ chk_topic: 't1', topic_no: 1, topic_name: 'PPE', is_open: true }, { chk_topic: 't2', topic_no: 2, topic_name: 'ไฟฟ้า', is_open: false }];
@@ -10,8 +11,29 @@ const sh = (rows) => [{ name: 'x', rows }];
 const form = (...r) => planForm(sh([FORM_HEAD, ...r]), { topics, items });
 
 test('แบบตรวจ: ดาวน์โหลดแล้วอัพโหลดกลับ = ไม่มีอะไรเปลี่ยน', () => {
-  assert.deepEqual(planForm(sh(formAoa(topics, items)), { topics, items }), { rows: [], errors: [], topics: [], items: [], keep: 0 });
+  assert.deepEqual(planForm(sh(formAoa(topics, items)), { topics, items }), { rows: [], errors: [], topics: [], items: [], plan: [], keep: 0 });
 });
+const weeks = yearWeeks(2026);
+const wk = (no) => weeks.find(w => w.no === no).start;
+const plan0 = [{ week_start: wk(1), chk_topic: 't1' }, { week_start: wk(2), chk_topic: 't2' }];
+const formW = (...r) => planForm(sh([FORM_HEAD, ...r]), { topics, items, plan: plan0, weeks });
+test('สัปดาห์: ดาวน์โหลดแล้วอัพโหลดกลับ = ไม่มีอะไรเปลี่ยน · ไฟล์เก่าไม่มีคอลัมน์สัปดาห์ก็ใช้ได้', () => {
+  const aoa = formAoa(topics, items, plan0, weeks);
+  assert.deepEqual(aoa.map(r => r[6]), ['สัปดาห์ที่ตรวจ', '1', '', '2']);
+  assert.deepEqual(planForm(sh(aoa), { topics, items, plan: plan0, weeks }).rows, []);
+  assert.deepEqual(planForm(sh(aoa.map(r => r.slice(0, 6))), { topics, items, plan: plan0, weeks }).rows, []);
+});
+test('สัปดาห์: ใส่ใหม่/ย้ายหัวข้อ เก็บเฉพาะที่เปลี่ยน', () => {
+  const p = formW([1, 'PPE', '', '', '', '', '1, 2, 7-8'], [3, 'ใหม่', '', '', '', '', 9]);
+  assert.deepEqual(p.errors, []);
+  assert.deepEqual(p.plan, [2, 7, 8].map(n => ({ topic_no: 1, week_start: wk(n) })).concat({ topic_no: 3, week_start: wk(9) }));
+});
+test('สัปดาห์: เลขผิด · ซ้ำ 2 หัวข้อ · หัวข้อเดียวใส่ไม่เหมือนกัน = บอกแถว', () => {
+  const p = formW([1, 'PPE', 1, 'สวมครบ', 5, 'เปิด', '54'], [2, 'ไฟฟ้า', 1, 'x', 5, 'เปิด', '3'], [2, 'ไฟฟ้า', 2, 'y', 5, 'เปิด', '4'], [3, 'ใหม่', 1, 'z', 5, 'เปิด', '3']);
+  assert.deepEqual(p.errors.map(e => [e.n, e.ref]), [[2, undefined], [4, 3], [5, 3]]);
+  assert.equal(weekNos('1/7', weeks), null); assert.equal(weekNos('5-3', weeks), null);
+});
+test('เลขสัปดาห์ไม่ซ้ำในปีเดียวกัน', () => { for (let y = 2024; y < 2045; y++) { const n = yearWeeks(y).map(w => w.no); assert.equal(new Set(n).size, n.length, String(y)); } });
 test('แบบตรวจ: เพิ่ม/แก้ + เว้นหัวข้อ = หัวข้อแถวบน · ค่าว่าง = 5 และเปิด · ไม่อยู่ในไฟล์ = นับ ไม่ลบ', () => {
   const p = form([1, 'PPE ใหม่', 1, 'สวมครบ', 5, 'เปิด'], [3, 'ดับเพลิง', 1, 'ถังไม่ถูกขวาง', '', ''], ['', '', 2, 'มีบันทึก', 4, 'ปิด'], []);
   assert.deepEqual(p.errors, []);
