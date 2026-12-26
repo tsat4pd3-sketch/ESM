@@ -164,7 +164,7 @@ const PAGE_GROUPS = [
       { key: 'page:/activity-100p',   label: '100P' },
       { key: 'page:/activity-5s',     label: '5S' },
       { key: 'page:/activity-smart',  label: 'Smart Factory' },
-      { key: 'page:/activity-kyt',    label: 'KYT' },
+      { key: 'page:/activity-kyt',    label: 'Safety › KYT' },
       { key: 'page:/activity-kaizen', label: 'Kaizen' },
       { key: 'page:/activity-qcc',    label: 'QCC' },
       { key: 'page:/activity-lean',   label: 'Lean' },

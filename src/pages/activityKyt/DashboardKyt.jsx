@@ -79,7 +79,7 @@ function Summary({ data, year, now }) {
                   <td style={{ ...td, fontWeight: 700, color: tone(r.due ? (r.done / r.due) * 100 : null) }}>{pctTxt(r.due ? (r.done / r.due) * 100 : null)}</td>
                 </tr>
               ))}
-              {!m.rows.length && <tr><td colSpan={15} style={{ ...tdl, color: 'var(--muted)' }}>{tr('ยังไม่มีทีม KYT ของปีนี้ — ตั้งทีมที่ Setting › ทีม KYT รายแผนก')}</td></tr>}
+              {!m.rows.length && <tr><td colSpan={15} style={{ ...tdl, color: 'var(--muted)' }}>{tr('ยังไม่มีทีม KYT ของปีนี้ — ตั้งทีมที่หัวข้อ ทีม KYT รายแผนก')}</td></tr>}
             </tbody>
           </table>
         </div>

@@ -14,22 +14,4 @@ export const MEMBER_ROLE = [
   { value: 'member', label: 'สมาชิก' },
 ];
 
-/* ลำดับมาตรฐานหน้ากิจกรรม (UI-CONVENTIONS 06/12): กลยุทธ์ → ของกิจกรรมเอง → แผนงาน → ทีม */
-export const DASH_SECTIONS = [
-  { key: 'strategy', label: 'กลยุทธ์' },
-  { key: 'summary',  label: 'ภาพรวม' },
-  { key: 'works',    label: 'ผลงาน KYT' },
-  { key: 'plan',     label: 'แผนงาน' },
-  { key: 'team',     label: 'ทีม' },
-];
-export const SETTING_SECTIONS = [
-  { key: 'strategy', label: 'กลยุทธ์' },
-  { key: 'groups',   label: 'ทีม KYT รายแผนก' },
-  { key: 'plan',     label: 'แผนงาน' },
-  { key: 'team',     label: 'ทีม' },
-];
-export const EDIT_SECTIONS = [
-  { key: 'kyt', label: 'บันทึก KYT รายเดือน' },
-];
-
 export const labelOf = (list, v) => list.find(x => x.value === v)?.label ?? v ?? '';

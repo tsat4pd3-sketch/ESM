@@ -168,7 +168,7 @@ const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻
 const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const Activity100p = lazy(() => import('./pages/activity100p/Activity100p'));   // 💰 100P & CR ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
-const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      // 🛡️ KYT ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivitySafety = lazy(() => import('./pages/activitySafety/ActivitySafety'));   // 🦺 Safety + กิจกรรมย่อย KYT … (26/12)
 const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'));   // 💡 Kaizen ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));
@@ -324,14 +324,13 @@ export const NAV_ITEMS = [
   { to: '/activity-100p',   icon: '🏅', label: '100P',          group: 'กิจกรรม' },
   { to: '/activity-5s',     icon: '♻️', label: '5S',            group: 'กิจกรรม' },
   { to: '/activity-smart',  icon: '🏭', label: 'Smart Factory', group: 'กิจกรรม' },
-  { to: '/activity-kyt',    icon: '🛡️', label: 'KYT',           group: 'กิจกรรม' },
   { to: '/activity-kaizen', icon: '💡', label: 'Kaizen',        group: 'กิจกรรม' },
   { to: '/activity-qcc',    icon: '👥', label: 'QCC',           group: 'กิจกรรม' },
   { to: '/activity-lean',   icon: '📉', label: 'Lean',          group: 'กิจกรรม' },
   { to: '/activity-cfo',    icon: '💼', label: 'CFO',           group: 'กิจกรรม' },
   { to: '/activity-cfp',    icon: '📈', label: 'CFP',           group: 'กิจกรรม' },
   { to: '/activity-energy', icon: '🔋', label: 'Energy',        group: 'กิจกรรม' },   // 29/11 คำสั่ง user
-  { to: '/activity-safety', icon: '🦺', label: 'Safety',        group: 'กิจกรรม' },   // 26/12
+  { to: '/activity-safety', icon: '🦺', label: 'Safety',        group: 'กิจกรรม' },   // 26/12 · KYT ย้ายมาเป็นเมนูย่อยในนี้ (SAFETY_SUBS)
 
   { to: '/report',        icon: '📋', label: 'รายงาน',            group: 'วิเคราะห์ & รายงาน' },
 
@@ -2629,9 +2628,11 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
                 <RoleRoute path="/nm-board" userRole={role}><NewModelBoard /></RoleRoute>
               } />
               {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
+              {/* 🦺 หน้าเดิมที่ย้ายเป็นกิจกรรมย่อยใน Safety (26/12 · `from` ใน SAFETY_SUBS) */}
+              <Route path="/activity-kyt" element={<LegacyTabRedirect to="/activity-safety" tab="kyt" />} />
               {ACTIVITIES.map(a => (
                 <Route key={a.path} path={a.path} element={
-                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'safety' ? <ActivitySafety key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>

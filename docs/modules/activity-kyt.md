@@ -1,4 +1,7 @@
-# 🛡️ กิจกรรม KYT (`/activity-kyt` · act04)
+# 🛡️ KYT (`/activity-safety?tab=kyt` · act04)
+
+> 🦺 26/12 ย้ายเป็นกิจกรรมย่อยใน Safety (คำสั่ง user "KYT คือหนึ่งในกิจกรรม Safety") — ลิงก์เดิม `/activity-kyt` เด้งมาที่ใหม่ · กลยุทธ์/แผนงาน/คณะกรรมการใช้ของ Safety · สิทธิ์เห็นเมนูยังเป็น `page:/activity-kyt`
+> เพิ่มกิจกรรมย่อยอื่น: 1 แถวใน `SAFETY_SUBS` (`utils/activityPages.js`) + 1 บรรทัดใน `BODY` (`pages/activitySafety/ActivitySafety.jsx`) + คีย์สิทธิ์ใน PAGE_GROUPS
 
 > 2026-12-06 · loop smf01 · คำสั่ง user: *"ฟอร์ม KYT ออกแบบฟอร์ม แต่ละแผนกจะแต่งตั้งทีม ทำ KYT เดือนละครั้ง"*
 > แทน Google Form "KYT Form Online" (แผนก · ชื่อกลุ่ม · รายชื่อสมาชิก · รูปแสดงการทำงาน · R1 รายละเอียดของปัญหา · R2 รายละเอียดการแก้ไข · R3 KYT Keyword · วิดีโอ ≤ 10 MB)
@@ -10,12 +13,12 @@
 - **ไม่มีขั้นตรวจ/ให้คะแนน** — ส่ง = นับ
 - **ไม่นำเข้าคำตอบเก่า** จาก Google Form — เริ่มในระบบ (ปีหน้าจะขยายพื้นที่)
 
-## โครงหน้า (ลำดับมาตรฐานกิจกรรม: กลยุทธ์ → ของกิจกรรม → แผนงาน → ทีม)
-| แท็บ | ส่วน | ไฟล์ |
-|---|---|---|
-| Setting | กลยุทธ์ · **ทีม KYT รายแผนก** · แผนงาน · ทีม (คณะกรรมการ) | `useGroupSetting.jsx` |
-| Edit Data | **บันทึก KYT รายเดือน** | `useEditKyt.jsx` |
-| Dashboard | กลยุทธ์ · **ภาพรวม** · **ผลงาน KYT** · แผนงาน · ทีม | `DashboardKyt.jsx` |
+## โครงหน้า (Safety › KYT)
+| หัวข้อ (`?sec=`) | ไฟล์ |
+|---|---|
+| ภาพรวม (`summary`) · ผลงาน KYT (`works`) | `DashboardKyt.jsx` |
+| บันทึก KYT รายเดือน (`record`) | `useEditKyt.jsx` |
+| ทีม KYT รายแผนก (`groups`) | `useGroupSetting.jsx` |
 
 ตรรกะล้วน (มีเทส) = `src/pages/activityKyt/kyt.js` · ตัวโหลด = `useKyt.js` · หน้าหลัก = `ActivityKyt.jsx`
 
@@ -32,7 +35,6 @@
 - `act_kyt:submit` (manager · supervisor · leader · dept_admin) = ส่ง KYT ของ **ทีมในส่วนงานที่แก้ได้**
   · จอ: `useKytWriteGate` → `canWriteUnit(ctx, group.section, { unknownTarget: 'block' })`
   · DB: `act04_can_write_group()` = `has_perm` + `app_all_units()` / `app_write_units()` (แหล่งเดียวกับ `UserContext.writeUnits`)
-- กลยุทธ์/แผนงาน/ทีม = ของกลาง ใช้ `act_5s:manage` เหมือนหน้ากิจกรรมอื่น
 
 ## กฎของโมดูล
 - **% ส่ง = ครั้งที่ส่ง ÷ ครั้งที่ถึงกำหนด** (ทีมใช้งาน × เดือนที่ผ่านมาถึงเดือนนี้ · `kytMatrix`) · เดือนอนาคตไม่นับ · ทีมปิดไม่นับแต่ผลงานเดิมยังโชว์ · ไม่มีตัวหาร = "-" ห้าม 0%

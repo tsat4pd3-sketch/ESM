@@ -22796,6 +22796,10 @@ const EN = {
   "เลือกไฟล์ PDF": "Choose PDF",
   "ไม่มีสิทธิ์แก้กลยุทธ์": "No permission to edit strategy",
   "มีเอกสารกลยุทธ์แล้ว — อัปโหลดไฟล์ใหม่ทับ?": "already has a strategy document — replace it?",
+  "Safety › KYT": "Safety › KYT",
+  "ยังไม่มีทีม KYT ของปีนี้ — ตั้งทีมที่หัวข้อ ทีม KYT รายแผนก": "No KYT teams this year — set them under KYT teams by department",
+  "ยังไม่มีทีม KYT ในส่วนงานของบัญชีนี้ (ตั้งทีมที่ ทีม KYT รายแผนก)": "No KYT team in this account's section (set teams under KYT teams by department)",
+  "ยังไม่มีทีม KYT ที่ใช้งานในส่วนงานของบัญชีนี้ปีนี้ — ให้ผู้ดูแลตั้งทีมที่หัวข้อ ทีม KYT รายแผนก": "No active KYT team in this account's section this year — ask the admin to set one under KYT teams by department",
 };
 
 export default EN;

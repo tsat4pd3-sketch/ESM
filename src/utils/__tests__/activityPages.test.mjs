@@ -2,19 +2,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACTIVITIES, ACTIVITY_TABS, ACTIVITY_GROUP, activitySections } from '../activityPages.js';
+import { ACTIVITIES, ACTIVITY_TABS, ACTIVITY_GROUP, SAFETY_SUBS, activitySections } from '../activityPages.js';
 import { NAV_SUB_TABS } from '../navSubTabs.js';
 
 const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8');
 const perm = readFileSync(new URL('../../pages/PermissionsManagement.jsx', import.meta.url), 'utf8');
 
 test('กิจกรรมทุกตัวอยู่ใน NAV_ITEMS หมวดกิจกรรม + PAGE_GROUPS + มีข้อย่อย 3 ส่วน', () => {
-  assert.equal(ACTIVITIES.length, 11);   // 29/11 + Energy · 26/12 + Safety
+  assert.equal(ACTIVITIES.length, 10);   // 29/11 + Energy · 26/12 + Safety (KYT ย้ายเข้าไปเป็นเมนูย่อย)
   for (const a of ACTIVITIES) {
     assert.match(app, new RegExp(`to: '${a.path}'[^\\n]*group: '${ACTIVITY_GROUP}'`), `${a.path} ไม่อยู่ใน NAV_ITEMS หมวด ${ACTIVITY_GROUP}`);
     assert.ok(perm.includes(`'page:${a.path}'`), `${a.path} ไม่มีแถวใน PAGE_GROUPS (/permissions)`);
     // Lean (10/12) = 3 ส่วนเดิม + เมนูย่อย VSM ต่อท้าย (`LEAN_TABS`)
-    const want = [...ACTIVITY_TABS.map(t => t.key), ...(a.key === 'lean' ? ['vsm'] : [])];
+    const want = [...ACTIVITY_TABS.map(t => t.key), ...(a.key === 'lean' ? ['vsm'] : a.key === 'safety' ? SAFETY_SUBS.map(s => s.key) : [])];
     assert.deepEqual(NAV_SUB_TABS[a.path]?.tabs.map(t => t.key), want, `${a.path} ข้อย่อยไม่ครบ`);
   }
   assert.deepEqual(ACTIVITY_TABS.map(t => t.label), ['Dashboard', 'Edit Data', 'Setting']);
@@ -50,4 +50,18 @@ test('✅ ใบตรวจตามพื้นที่อยู่ในห�
   for (const k of ['lean', 'safety']) assert.deepEqual(parts(k), ['check', 'form', 'issue', 'people', 'result']);
   assert.deepEqual(parts('energy'), []);
   assert.ok(!app.includes('/activity-audit'), 'ห้ามมีหน้ารวม');
+});
+
+test('🦺 กิจกรรมย่อยใน Safety (26/12 คำสั่ง user): มีหน้าวาด · มีคีย์สิทธิ์ · ลิงก์เดิมเด้งได้ · ไม่มีเมนูซ้ำ', () => {
+  const page = readFileSync(new URL('../../pages/activitySafety/ActivitySafety.jsx', import.meta.url), 'utf8');
+  const keys = ACTIVITY_TABS.map(t => t.key);
+  for (const s of SAFETY_SUBS) {
+    assert.ok(!keys.includes(s.key), `${s.key} ชนกับ 3 ส่วนมาตรฐาน`);
+    assert.match(page, new RegExp(`const BODY = \\{[^}]*\\b${s.key}:`), `${s.key} ไม่มีหน้าใน BODY`);
+    assert.ok(perm.includes(`'${s.perm}'`), `${s.perm} ไม่มีแถวใน /permissions`);
+    assert.ok(s.sections.length, `${s.key} ไม่มีหัวข้อ`);
+    if (!s.from) continue;
+    assert.ok(!app.includes(`to: '${s.from}'`), `${s.from} ยังเป็นเมนูแยก`);
+    assert.ok(app.includes(`<Route path="${s.from}" element={<LegacyTabRedirect to="/activity-safety" tab="${s.key}" />}`), `ลิงก์เดิม ${s.from} ต้องเด้งเข้า Safety`);
+  }
 });

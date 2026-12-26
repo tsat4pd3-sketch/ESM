@@ -12,6 +12,7 @@ import { supabase } from '../supabaseClient';
 import { inEdition } from '../appEdition';
 import { IS_GROUP } from '../appPlatform';
 import { RP_CONFLICT_GROUP } from './sitePerms.js';
+import { SAFETY_PATH, SAFETY_TABS } from './activityPages.js';
 import { moduleOn, permModuleOn, setModulesOff } from './modules.js';
 
 /** คีย์ upsert ของ role_permissions — ระบบกรุ๊ป (INET) มีชั้นไซต์ (ขั้น E2) ⇒ unique คนละชุด
@@ -147,6 +148,8 @@ export function canAccessPage(path, role) {
   if (path === '/activity-lean') {
     return hasPermission('page:/activity-lean', role) || hasPermission('page:/vsm', role);
   }
+  // 🦺 Safety (26/12) มีกิจกรรมย่อยในหน้าเดียว — มีสิทธิ์กิจกรรมย่อยอันใดอันหนึ่งก็เข้าได้ (เห็นเฉพาะเมนูที่มีสิทธิ์ · SAFETY_TABS.perm)
+  if (path === SAFETY_PATH) return SAFETY_TABS.some(t => hasPermission(t.perm, role));
   if (path === '/production-plan') {
     return hasPermission('page:/production-plan', role) || hasPermission('page:/planner-sales', role);
   }

@@ -18,7 +18,7 @@
 | 🏭 กิจกรรม Smart Factory (`/activity-smart` · act03) — Layout โรงงาน: หมุดจุดโปรเจค OEE/TPM/VISION → Dashboard ย่อย Monitor + Action | `docs/modules/activity-smf.md` |
 | 🌍 กิจกรรม CFO — Carbon Footprint for Organization (`/activity-cfo` · act08 · ยกจากเว็บ TSAT4 Activity 2026-11-29) | `docs/modules/activity-cfo.md` |
 | 💰 กิจกรรม 100P & CR (`/activity-100p` · act01 · 2026-12-06) — โปรเจค TSAT-P4 / CR ภายใน · ยอดลดรายเดือน · Import/Export ไฟล์สรุป 3 ชีท · Dashboard สรุป | `docs/modules/activity-100p.md` |
-| 🛡️ กิจกรรม KYT (`/activity-kyt` · act04 · 2026-12-06) — ทีม KYT รายแผนก · ส่ง KYT เดือนละครั้ง (รูป + R1-R3 + วิดีโอ ≤10 MB) · Dashboard ส่งแล้ว/ยังไม่ส่ง · ผลงาน | `docs/modules/activity-kyt.md` |
+| 🛡️ กิจกรรม KYT (Safety › KYT · `/activity-safety?tab=kyt` · act04 · 2026-12-06) — ทีม KYT รายแผนก · ส่ง KYT เดือนละครั้ง (รูป + R1-R3 + วิดีโอ ≤10 MB) · Dashboard ส่งแล้ว/ยังไม่ส่ง · ผลงาน | `docs/modules/activity-kyt.md` |
 | 💡 กิจกรรม Kaizen (`/activity-kaizen` · act05 · 2026-12-06) — ฟอร์ม FM-QSM-039 (รูปก่อน/หลัง 16:9) · พนักงานประจำ 1 เรื่อง/คน/ปี · ผจก.ต้นสังกัดประเมิน (เกรด ก1/ก2/ข + รางวัล · เลขทะเบียนอัตโนมัติ) · Dashboard % ร่วมรายแผนก | `docs/modules/activity-kaizen.md` |
 | 👥 กิจกรรม QCC (`/activity-qcc` · act06 · 2026-12-06) — โครงการกลุ่ม 1 กลุ่ม 1 เรื่อง · ฟอร์ม FM-QMR-022…031 (แผน PDCA 11 ขั้น · หัวข้อปัญหา · สำรวจ+พาเรโต · ก้างปลา · 5W1H · ก่อน/หลัง · มาตรฐาน · ค่าใช้จ่าย/คืนทุน · สรุปผล) · ร่าง → ส่ง → คณะกรรมการ QCC พิจารณา | `docs/modules/activity-qcc.md` |
 | ✅ ตรวจประเมินตามพื้นที่ (ในหน้า Lean · Safety · ตาราง chk_* ใช้ร่วม · 2026-12-26) · หัวข้อย่อยและข้อตรวจตั้งเอง · Issue · สิทธิ์ตามทีม · คนกับกิจกรรม | `docs/modules/activity-audit.md` |
