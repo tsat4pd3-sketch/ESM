@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { maxCheck, docStage, docFlow, docActs, lineStage, lineSteps, orderStage, orderSteps, itemFlow, monthStock, combineBookings, leftQty, issueNow, isKeeper } from '../suFlow.js';
+import { maxCheck, docStage, docFlow, docActs, lineStage, lineSteps, orderStage, orderSteps, LINE_META, ORDER_META, itemFlow, monthStock, combineBookings, leftQty, issueNow, isKeeper } from '../suFlow.js';
 
 test('เกิน MAX = ที่มีอยู่ + ที่จอง (user เคาะ 25/12)', () => {
   assert.deepEqual(maxCheck({ onHand: 58, max: 60, qty: 20 }), { after: 78, over: 18, room: 2 });
@@ -48,6 +48,7 @@ test('สถานะรายรายการของใบจอง + แ�
   assert.equal(lineStage('booking', { status: 'in_review' }, L()), null);
   assert.deepEqual(lineSteps('incoming').map(s => s.state), ['done', 'done', 'done', 'current', 'todo', 'todo']);
   assert.equal(lineSteps('returned')[1].tone, 'bad');
+  for (const [k, m] of [...Object.entries(LINE_META), ...Object.entries(ORDER_META)]) assert.equal(!!m.wait, !['done', 'dropped', 'enough'].includes(k), `${k}: แถบขั้นต้องบอกว่ารอใคร (ไม่บอก = จอเขียนว่าไม่มีใครต้องทำต่อ)`);
   assert.equal(lineSteps('done').every(s => s.state === 'done'), true);
 });
 test('ของที่ขอไว้รายรายการ: รวมหลายใบ · ยึดขั้นที่ช้าที่สุด · ร่าง/ตีกลับไม่นับค้าง', () => {

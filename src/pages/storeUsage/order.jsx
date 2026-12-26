@@ -162,7 +162,7 @@ export default function OrderTab({ lead, month, ccRows, q, tick, uid, fullName, 
         <div style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' }}><b>{cur.it.name}</b>
             <span style={muted}>{[cur.otherLeft > 0 && `${tr('รวมค้างจ่ายรอบอื่น/ใบเบิก')} ${fmt(cur.otherLeft)}`, cur.need == null && tr('ไม่รู้ยอดในสโตร์ — นับที่ คลัง › ปรับสต๊อก ก่อน'), cur.it.order_rule, ...cur.orders.map(l => `${l.su_orders.order_no} · ${l.su_orders.created_by_name || ''} ${fmtTs(l.su_orders.created_at)}${l.close_reason ? ` · ${tr('เลิกรอ:')} ${l.close_reason}` : ''}`)].filter(Boolean).join(' · ')}</span></div>
-          <StepFlow steps={orderSteps(cur.stage)} />
+          <StepFlow steps={orderSteps(cur.stage)} waiting={ORDER_META[cur.stage]?.wait && tr(ORDER_META[cur.stage].wait)} />
           {cur.lines.length > 0 && (
             <Table cols={['หน่วยงาน', 'ยกมา', 'จอง', 'MAX', 'จำนวนที่ให้', 'ผลตัดสิน', 'เหตุผล']}>
               {cur.lines.map(l => {

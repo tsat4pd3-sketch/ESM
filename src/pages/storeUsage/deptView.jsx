@@ -77,7 +77,7 @@ export default function DeptView({ lead, cc, q, tick }) {
           {!cur.fl ? <span style={muted}>{tr('ยังไม่มีใบเบิกหรือใบจองของรายการนี้')}</span> : cur.fl.rows.map(x => (
             <div key={x.l.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
               <span style={{ fontSize: 13 }}><b>{x.d.doc_no}</b> · {x.d.kind === 'booking' ? `${tr('จองรอบ')} ${x.d.month}` : tr('ใบเบิก')} · {tr('ขอ')} {fmt(x.l.qty)}{x.l.decision === 'reduced' ? ` · ${tr('ได้')} ${fmt(dueQty('booking', x.l))}` : ''} · {tr('รับแล้ว')} {fmt(x.l.received_qty)}{x.l.confirm_note ? ` · ${x.l.confirm_note}` : ''}</span>
-              <StepFlow steps={steps(x)} />
+              <StepFlow steps={steps(x)} waiting={LINE_META[x.key]?.wait && tr(LINE_META[x.key].wait)} />
             </div>))}
         </div>)}
       <div style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>

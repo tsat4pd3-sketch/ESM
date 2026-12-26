@@ -94,14 +94,14 @@ export function docFlow(kind, doc, lines, storeOf) {
 /* ── สถานะรายรายการ (ภาพรวมหน่วยงาน + จองรอบเดือน) ───────────────────────── */
 const LINE_STEPS = Object.freeze(['ส่งจองแล้ว', 'ผ่าน MAX', 'สั่งซื้อแล้ว', 'ของเข้าสโตร์', 'สโตร์จ่ายของ', 'รับของ']);
 export const LINE_META = Object.freeze({
-  draft: { i: 0, label: 'ยังไม่ส่ง', tone: 'none' },
-  check: { i: 1, label: 'รอตรวจ MAX', tone: 'warn' },
-  returned: { i: 1, label: 'ตีกลับ', tone: 'bad' },
-  buy: { i: 2, label: 'รอสั่งซื้อ', tone: 'warn' },
-  incoming: { i: 3, label: 'รอของเข้า', tone: 'info' },
-  ready: { i: 4, label: 'รอสโตร์จ่าย', tone: 'warn' },
-  receive: { i: 5, label: 'รอกดรับของ', tone: 'info' },
-  part: { i: 4, label: 'ได้รับบางส่วน', tone: 'warn' },
+  draft: { i: 0, label: 'ยังไม่ส่ง', tone: 'none', wait: 'หน่วยงาน — กดส่ง' },
+  check: { i: 1, label: 'รอตรวจ MAX', tone: 'warn', wait: 'ผู้ดูแล — ตัดสินรายการที่เกิน MAX' },
+  returned: { i: 1, label: 'ตีกลับ', tone: 'bad', wait: 'หน่วยงาน — แก้หรือยกเลิกรายการที่ตีกลับ' },
+  buy: { i: 2, label: 'รอสั่งซื้อ', tone: 'warn', wait: 'ผู้ดูแล — สั่งซื้อ' },
+  incoming: { i: 3, label: 'รอของเข้า', tone: 'info', wait: 'ของเข้าสโตร์' },
+  ready: { i: 4, label: 'รอสโตร์จ่าย', tone: 'warn', wait: 'สโตร์ — เตรียมและส่งของ' },
+  receive: { i: 5, label: 'รอกดรับของ', tone: 'info', wait: 'ผู้รับ — กดรับของ' },
+  part: { i: 4, label: 'ได้รับบางส่วน', tone: 'warn', wait: 'สโตร์ — จ่ายส่วนที่เหลือ' },
   done: { i: 6, label: 'ได้รับครบแล้ว', tone: 'good' },
   dropped: { i: -1, label: 'ยกเลิกแล้ว', tone: 'none' },
 });
@@ -127,7 +127,7 @@ export function lineSteps(key, notes = []) {
   const m = LINE_META[key];
   return LINE_STEPS.map((label, i) => ({ n: i + 1, label, note: notes[i] || null,
     state: !m || m.i < 0 ? 'todo' : i < m.i ? 'done' : i === m.i ? 'current' : 'todo',
-    ...(key === 'returned' && i === 1 ? { state: 'done', tone: 'bad', label: 'ตีกลับ' } : null) }));
+    ...(key === 'returned' && i === 1 ? { state: 'current', tone: 'bad', label: 'ตีกลับ' } : null) }));
 }
 
 /** รวม "ของที่ขอไว้" รายรายการ (หน่วยงานเดียว · ใบจอง + ใบเบิก ที่ส่งแล้ว) — ภาพรวม / เลือกของ
@@ -193,14 +193,14 @@ export function combineBookings({ month, docs = [], lines = [], requests = [], o
 
 /** สถานะสั่งซื้อรายรายการของหน้า รวมสั่งซื้อ (เดิน 5 ขั้น) · plan = จำนวนที่ผู้ดูแลจะสั่งเพิ่ม (ร่างในจอ) */
 export const ORDER_META = Object.freeze({
-  check: { i: 1, label: 'รอตัดสิน', tone: 'warn' },
-  buy: { i: 2, label: 'รอสั่งซื้อ', tone: 'warn' },
-  incoming: { i: 3, label: 'รอของเข้า', tone: 'info' },
-  part: { i: 3, label: 'ได้รับบางส่วน', tone: 'warn' },
+  check: { i: 1, label: 'รอตัดสิน', tone: 'warn', wait: 'ผู้ดูแล — ตัดสินรายการที่เกิน MAX' },
+  buy: { i: 2, label: 'รอสั่งซื้อ', tone: 'warn', wait: 'ผู้ดูแล — สั่งซื้อ' },
+  incoming: { i: 3, label: 'รอของเข้า', tone: 'info', wait: 'ของเข้าสโตร์' },
+  part: { i: 3, label: 'ได้รับบางส่วน', tone: 'warn', wait: 'ของเข้าสโตร์ส่วนที่เหลือ' },
   done: { i: 5, label: 'ได้รับของแล้ว', tone: 'good' },
-  back: { i: 1, label: 'ตีกลับแล้ว', tone: 'bad' },
+  back: { i: 1, label: 'ตีกลับแล้ว', tone: 'bad', wait: 'หน่วยงาน — แก้หรือยกเลิกรายการที่ตีกลับ' },
   enough: { i: 5, label: 'สโตร์มีพอ', tone: 'good' },
-  unknown: { i: 1, label: 'ไม่รู้ยอดในสโตร์', tone: 'warn' },
+  unknown: { i: 1, label: 'ไม่รู้ยอดในสโตร์', tone: 'warn', wait: 'ผู้ดูแล — นับยอดสโตร์กลาง' },
 });
 export function orderStage(a, plan = a?.need) {
   if (n0(plan) > 0) return 'buy';
