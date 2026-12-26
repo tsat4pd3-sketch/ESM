@@ -7,7 +7,7 @@ const rows = [{ n: 'D-10', q: 10 }, { n: '', q: null }, { n: 'D-9', q: 9 }, { n:
 const get = { n: r => r.n, q: r => r.q };
 const ns = (key, dir) => sortRows(rows, { key, dir }, get).map(r => r.n);
 
-test('กดซ้ำ: AZ → ZA → ลำดับเดิม · กดคอลัมน์อื่น = เริ่ม AZ ใหม่', () => {
+test('กดซ้ำ: ขึ้น → ลง → ลำดับเดิม · กดคอลัมน์อื่น = เริ่มขึ้นใหม่', () => {
   const a = nextSort(NO_SORT, 'n'); assert.deepEqual(a, { key: 'n', dir: 1 });
   const z = nextSort(a, 'n'); assert.deepEqual(z, { key: 'n', dir: -1 });
   assert.deepEqual(nextSort(z, 'n'), NO_SORT);

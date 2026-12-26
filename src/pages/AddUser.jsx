@@ -48,6 +48,7 @@ import { renderUserModal } from './addUser/UserModal';
 import UserImportPanel from './addUser/UserImportPanel';   // 📥 24/12 นำเข้าบัญชีจาก CSV (ระบบกรุ๊ป)
 import { ImportButton } from '../components/ImportKit';
 import { matchesSearch } from '../utils/tableSort';
+import SortArrows from '../components/SortArrows';
 
 export default function AddUser() {
   const [users,         setUsers]         = useState([]);
@@ -859,12 +860,12 @@ export default function AddUser() {
 
   const pick = useRowPick(view);
 
-  // หัวตารางกดเรียงได้ — AZ/ZA บอกคอลัมน์+ทิศทางที่ใช้อยู่ (ui-standard §5)
+  // หัวตารางกดเรียงได้ — ลูกศรบอกคอลัมน์+ทิศทางที่ใช้อยู่ (ui-standard §5)
   const Th = ({ label, sortKey, style }) => (
     <th style={{ ...style, whiteSpace: 'nowrap' }} aria-sort={sort.key !== sortKey ? 'none' : sort.dir === 'asc' ? 'ascending' : 'descending'}>
       <button type="button" className={`ui-sort-btn${sort.key === sortKey ? ' sorted' : ''}`} onClick={() => toggleSort(sortKey)}>
         <span>{label}</span>
-        <span className="ui-az" aria-label={tr('เรียงลำดับ')}>{sort.key === sortKey && sort.dir !== 'asc' ? 'ZA' : 'AZ'}</span>
+        <SortArrows dir={sort.key !== sortKey ? 0 : sort.dir === 'asc' ? 1 : -1} />
       </button>
     </th>
   );

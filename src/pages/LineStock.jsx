@@ -881,7 +881,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                   {/* 🧾 คอลัมน์ตามใบ Monitor Stock ของทีมวางแผน (13/10): ลำดับ · รูป · ชิ้นงาน · STD/กล่อง · MAX · MIN · คงเหลือ
                       ชื่อชิ้นงานต้องผ่าน <MatLabel> (Part No. → ชื่อ → MAT SAP) — ห้ามเรียงเอง (ด่าน matOrderSweep) */}
                   <div style={{ overflowX:'auto', display: folded ? 'none' : undefined }}>
-                    <SortTable stacked className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
                       <thead>
                         <tr style={{ background:'var(--core-head)' }}>
                           {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al], idx, arr) => (

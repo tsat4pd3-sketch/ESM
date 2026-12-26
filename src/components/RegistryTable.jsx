@@ -7,12 +7,13 @@
 
    · `RegStat`  ชิปตัวเลขสรุป (ป้ายเล็ก + ตัวเลข) · `color` = ขอบ+ตัวเลข ใช้เฉพาะเมื่อมีความหมาย (หมด/ค้าง)
    · `RegTable` กรอบตาราง หัวตารางติดจอ (`.table-sticky`) · `minWidth` กันคอลัมน์บีบจนอ่านไม่ออก · `oneLine` = ข้อความยาวแถวเดียว ตัด … (UI §6.71)
-   · `RegSortTh` หัวคอลัมน์ที่กดเรียงได้ (AZ → ZA → ลำดับเดิม · ui-standard §5 · คู่กับ `utils/tableSort.js`)
+   · `RegSortTh` หัวคอลัมน์ที่กดเรียงได้ (ลูกศรขึ้น → ลง → ลำดับเดิม · ui-standard §5 · คู่กับ `utils/tableSort.js`)
    · `regTh` / `regTd` สไตล์ช่อง — ห้ามตั้งค่าใหม่ในหน้า (แก้ที่นี่ = เปลี่ยนทั้ง 4 แท็บ) */
 
 import useLang from '../utils/useLang';
 import { nextSort } from '../utils/tableSort';
 import SortTable from './SortTable';
+import SortArrows from './SortArrows';
 
 export const regTh = { textAlign: 'left', padding: '8px 8px', fontSize: 11.5, fontWeight: 800, color: 'var(--text2)', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
 export const regTd = { padding: '7px 8px', fontSize: 12.5, borderBottom: '1px solid var(--border)', verticalAlign: 'middle' };
@@ -36,7 +37,7 @@ export function RegSortTh({ k, sort, onSort, align = 'left', tip, children }) {
     <th style={{ ...regTh, textAlign: align }} data-tip={tip} aria-sort={dir === 1 ? 'ascending' : dir === -1 ? 'descending' : 'none'}>
       <button type="button" className={`ui-sort-btn${dir ? ' sorted' : ''}`} onClick={() => onSort(nextSort(sort, k))}>
         <span>{children}</span>
-        <span className="ui-az" aria-label={tr('เรียงลำดับ')}>{dir === -1 ? 'ZA' : 'AZ'}</span>
+        <SortArrows dir={dir} />
       </button>
     </th>
   );

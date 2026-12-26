@@ -3,16 +3,16 @@ import useLang from '../utils/useLang';
 import { NO_SORT, nextSort } from '../utils/tableSort';
 import RowFold, { FoldButton, ROW_FOLD_MAX } from './RowFold';
 import { parseCell, compareCells } from '../utils/cellValue';
+import SortArrows from './SortArrows';
 
 /* 🔤 ตารางที่กดเรียงได้ทุกหัวคอลัมน์ (ui-standard §5 · 2026-12-26 · user เลือก "แก้ตารางให้ตรง UI STD")
    ใช้แทน `<table>` ตรงๆ: `<SortTable className style>` + `<thead>` แถวเดียว + `<tbody>` 1 ตัว เหมือนเดิมทุกอย่าง
-   · AZ → ZA → ลำดับเดิมของหน้า · เรียงด้วยค่าจริงของช่อง (`utils/cellValue.js`) · ช่องว่างอยู่ท้าย
+   · ลูกศรขึ้น (น้อย→มาก) → ลง (มาก→น้อย) → ลำดับเดิมของหน้า · เรียงด้วยค่าจริงของช่อง (`utils/cellValue.js`) · ช่องว่างอยู่ท้าย
    · ค่าที่เห็นไม่ใช่ค่าที่ควรเรียง ⇒ ใส่ `data-sort={ค่า}` ที่ `<td>` · คอลัมน์ที่ไม่ต้องเรียง ⇒ `data-no-sort` ที่ `<th>`
    · แถวรวมท้ายตารางอยู่ท้ายเสมอ · แถวรายละเอียดใน `<Fragment>` เดียวกันเลื่อนไปกับแถวแม่ (component ที่คืน 2 แถว ⇒ ใส่ `data-detail=""` ที่ `<tr>` รายละเอียด)
    · แถวหัวกลุ่ม ⇒ `<Fragment key><tr data-group="">…</tr>{แถวของกลุ่ม}</Fragment>` — ตอนเรียงหัวกลุ่มหายไป เลิกเรียงแล้วกลับมา
    · `<RowFold>` ใน `<tbody>` ใช้ได้ตามเดิม — เรียงจากทุกแถวก่อนแล้วค่อยพับ
    · โครงที่เรียงไม่ได้ (หัว 2 ชั้น · หัวกลุ่มที่ไม่ได้ติด `data-group` · rowSpan) = เป็นตารางธรรมดาเอง ไม่ขึ้นปุ่ม
-   · `stacked` = AZ อยู่ใต้ชื่อคอลัมน์เสมอ (ตารางที่คอลัมน์ข้อความยาวต้องการที่)
    · หน้าที่โชว์แค่ N แถวแรก ⇒ ส่งแถวมาครบแล้วใส่ `limit={N}` ห้าม `slice` เอง (เรียงจากทั้งหมดก่อน แล้วค่อยตัด)
    · กำลังพิมพ์ในช่องของตาราง = แถวไม่ขยับ จนกว่าจะออกจากช่อง */
 
@@ -68,7 +68,7 @@ function inspect(table, shown) {
   return { cols, lead, tail };
 }
 
-export default function SortTable({ limit = Infinity, stacked = false, children, ...props }) {
+export default function SortTable({ limit = Infinity, children, ...props }) {
   const { tr } = useLang();
   const ref = useRef(null);
   const [sort, setSort] = useState(NO_SORT);
@@ -76,8 +76,7 @@ export default function SortTable({ limit = Infinity, stacked = false, children,
   const [order, setOrder] = useState(null);  // { sig, keys } คีย์แถวตามลำดับที่เรียงแล้ว
 
   const [all, setAll] = useState(false);     // กาง RowFold แล้ว
-  const [over, setTight] = useState(false); // ใส่ AZ ข้างชื่อแล้วตารางล้นกรอบ ⇒ AZ ลงใต้ชื่อคอลัมน์
-  const tight = stacked || over;
+  const [tight, setTight] = useState(false); // ใส่ลูกศรข้างชื่อแล้วตารางล้นกรอบ ⇒ ลูกศรลงใต้ชื่อคอลัมน์
   useEffect(() => {
     const again = () => setTight(false);
     window.addEventListener('resize', again);
@@ -133,7 +132,7 @@ export default function SortTable({ limit = Infinity, stacked = false, children,
     return cloneElement(el, { 'aria-sort': dir === 1 ? 'ascending' : dir === -1 ? 'descending' : 'none' },
       <button type="button" data-auto-sort="" className={`ui-sort-btn${tight ? ' tight' : ''}${dir ? ' sorted' : ''}`} onClick={() => setSort(nextSort(sort, i))}>
         <span>{el.props.children}</span>
-        <span className="ui-az" aria-label={tr('เรียงลำดับ')}>{dir === -1 ? 'ZA' : 'AZ'}</span>
+        <SortArrows dir={dir} />
       </button>);
   };
   const headRow = (el) => (el.type === 'tr' ? cloneElement(el, {}, Children.toArray(el.props.children).map(headCell)) : el);
