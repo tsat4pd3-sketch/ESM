@@ -1,15 +1,23 @@
-# ✅ ตรวจประเมินกลาง (`/activity-audit`)
+# ✅ ตรวจประเมินตามพื้นที่ (ในหน้าของแต่ละกิจกรรม)
 
-ใบตรวจตามพื้นที่ที่ทุกกิจกรรมใช้ร่วมกัน (Lean · Safety · กิจกรรมอื่นในทะเบียน `act_activity`) — คำสั่ง user 26/12
+ตารางชุดเดียว (`chk_*`) ใช้ร่วมทุกกิจกรรม แต่ **แสดงในหน้าของกิจกรรมนั้น ไม่มีหน้ารวม** (คำสั่ง user 26/12 16:09)
+เปิดแล้ว: Lean · Safety — เปิดให้กิจกรรมอื่นที่ใช้ `pages/Activity.jsx` = เติม `audit: true` ใน `utils/activityPages.js`
+
+| ส่วน | หัวข้อ |
+|---|---|
+| Dashboard | ภาพรวม = ผลตรวจ · คนกับกิจกรรม (คนในทีมนี้อยู่กิจกรรมไหนอีก) |
+| Edit Data | ตรวจตามพื้นที่ · Issue |
+| Setting | แบบตรวจ (หัวข้อย่อย ข้อตรวจ เกณฑ์) · ทีม |
+
 5S **ไม่ย้าย** (`act02_*` คะแนน 1–5 · 25 ข้อ เหมือนเดิม) · BBS และ LPA แยกของใครของมัน
 
 > ⏳ migration `20261226_chk_central_audit_main.sql` ยังไม่ลงฐานจริง · **ต้องลง migration ก่อนโค้ดขึ้นระบบ**
 > เพราะหน้าตั้งทีมของทุกกิจกรรม (`useTeamSetting`) อ่าน/เขียน `act_team.act_area` ด้วย
 
 ## ไฟล์
-- `src/pages/activityAudit/` — `ActivityAudit.jsx` (หน้า) · `tabs.jsx` · `FormTab.jsx` · `AuditModal.jsx` · `IssueModal.jsx` · `useChk.js` (อ่านฐาน) · `chk.js` (ตรรกะล้วน + เทส)
+- `src/pages/activityAudit/` — `AuditSection.jsx` (ตัวครอบที่ `Activity.jsx` เรียก) · `tabs.jsx` · `FormTab.jsx` · `AuditModal.jsx` · `IssueModal.jsx` · `useChk.js` (อ่านฐาน) · `chk.js` (ตรรกะล้วน + เทส)
 - `src/utils/useTeamSetting.jsx` — บทบาท ผู้ตรวจ (`auditor`) / ผู้รับผิดชอบพื้นที่ (`owner` ต้องมีพื้นที่)
-- ลองหน้าจอ: `audit/mockChk.js` → `?p=ActivityAudit&path=/activity-audit&fx=chk&chkrole=manage|audit|owner|none`
+- ลองหน้าจอ: `audit/mockChk.js` → `?p=Activity&path=/activity-safety&tab=edit&fx=chk&chkrole=manage|audit|owner|none`
 
 ## ตาราง
 `chk_config` (เกณฑ์ผ่าน · คะแนนที่เปิด Issue · วันให้แก้ ต่อกิจกรรม+ปี) → `chk_topic` → `chk_item` (จำนวนข้อไม่จำกัด) → `chk_audit` → `chk_score` (เก็บข้อความข้อ ณ วันตรวจ) → `chk_issue` · view `chk_audit_topic` (ผลแยกหัวข้อย่อย)
@@ -30,5 +38,5 @@
 ไม่มีใครปิด Issue ของพื้นที่ที่ตัวเองรับผิดชอบ หรือที่ตัวเองส่งผลแก้ได้ (ฐานกันอีกชั้น)
 
 ## ค้าง
-- ทะเบียนโมดูลต่อไซต์ (`src/utils/modules.js` ↔ 16a ใน `inet/**`) ยังไม่มี `/activity-safety` `/activity-audit` `chk` — `inet/**` ติดจอง ต้องเพิ่มสองฝั่งพร้อมกัน
+- ทะเบียนโมดูลต่อไซต์ (`src/utils/modules.js` ↔ 16a ใน `inet/**`) ยังไม่มี `/activity-safety` `chk` — `inet/**` ติดจอง ต้องเพิ่มสองฝั่งพร้อมกัน
 - INET ยังไม่ได้ยก migration นี้ไป

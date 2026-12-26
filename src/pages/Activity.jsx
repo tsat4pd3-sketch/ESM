@@ -20,10 +20,10 @@ import useTeamSetting from '../utils/useTeamSetting';
 import { yearDisplay } from '../utils/dateFormat';
 import { useNavSubItems } from '../utils/navSubItems';
 import { canSeeded } from '../utils/permissions';
-import { ACTIVITY_TABS, ACTIVITY_DASH_SECTIONS, ACTIVITY_SETTING_SECTIONS, ACTIVITY_SAMPLE_SECTIONS, activityByPath } from '../utils/activityPages';
+import { ACTIVITY_TABS, activityByPath, activitySections } from '../utils/activityPages';
 import useLang from '../utils/useLang';
+import AuditSection from './activityAudit/AuditSection';   // ✅ ใบตรวจตามพื้นที่ (26/12 · กิจกรรมที่ `audit: true`)
 
-const SECTIONS_BY_TAB = { dashboard: ACTIVITY_DASH_SECTIONS, edit: ACTIVITY_SAMPLE_SECTIONS, setting: ACTIVITY_SETTING_SECTIONS };
 const TOOL_TH = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
 
 export default function Activity() {
@@ -35,7 +35,7 @@ export default function Activity() {
   const title = act ? act.label : tr('กิจกรรม');
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
-  const sections = useMemo(() => (SECTIONS_BY_TAB[tab] || ACTIVITY_SAMPLE_SECTIONS).map(s => ({ key: s.key, label: tr(s.label) })), [tab, tr]);
+  const sections = useMemo(() => activitySections(act, tab).map(s => ({ key: s.key, label: tr(s.label), audit: s.audit })), [act, tab, tr]);
   useNavSubItems(pathname, tab, 'sec', sections, { all: false });
   /* Dashboard เปิดมาที่ "กลยุทธ์" (28/11: user อัป PDF แล้วเปิด Dashboard ไม่เห็น — ภาพรวมของกิจกรรมพวกนี้ยังไม่มีข้อมูล ⇒ หน้าแรกต้องเป็นของที่มีจริง)
      · 5S เปิดที่ภาพรวม (มีข้อมูลใบตรวจ) — หน้าของ 5S แยกไฟล์ */
@@ -68,7 +68,10 @@ export default function Activity() {
   /* 🧰 Tool Bar ตามหน้าที่ของแต่ละส่วน (27/11 · คำสั่ง user): Dashboard = รีเฟรช · ค้นหา · Export · Edit Data = ครบ 7 ปุ่ม (ยังเป็นโครง)
      · Setting → กลยุทธ์ = รีเฟรช + เพิ่ม (อัปโหลด) · แก้ไข (เปลี่ยนไฟล์) · ลบ ของจริง */
   const planTools = [{ key: 'refresh', label: TOOL_TH.refresh, onClick: () => setPlanTick(t => t + 1) }];
-  const tools = teamSec ? [{ key: 'refresh', label: TOOL_TH.refresh, onClick: () => setTeamTick(t => t + 1) }, ...team.tools]
+  const [auditTick, setAuditTick] = useState(0);
+  const auditReload = () => setAuditTick(t => t + 1);
+  const tools = sec.audit ? [{ key: 'refresh', label: TOOL_TH.refresh, onClick: auditReload }]   /* ปุ่มอื่นส่งขึ้นมาจาก AuditSection */
+    : teamSec ? [{ key: 'refresh', label: TOOL_TH.refresh, onClick: () => setTeamTick(t => t + 1) }, ...team.tools]
     : planSec ? [...planTools, ...plan.tools]
     : strategySetting
     ? [{ key: 'refresh', label: TOOL_TH.refresh, onClick: st.reload }, ...st.tools]
@@ -82,7 +85,9 @@ export default function Activity() {
   return (
     <Page top="flush">
       <PageHeader layout="std" icon="🎯" title={title} tabs={ACTIVITY_TABS} tab={tab} onTab={setTab} tools={tools} />
-      {teamSec ? (
+      {sec.audit ? (
+        <AuditSection key={sec.audit} code={code} name={title} part={sec.audit} year={year} yearPick={yearPick} tick={auditTick} reload={auditReload} />
+      ) : teamSec ? (
         tab === 'setting'
           ? <div data-activity-card="1" style={card}>{team.body}</div>
           : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{team.body}</div>

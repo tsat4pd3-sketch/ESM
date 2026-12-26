@@ -47,7 +47,7 @@ export const loadAuditDetail = async (id) => {
 export const loadPeople = async (year) => {
   const q = (t, cols) => all(() => supabase.from(t).select(cols).eq('year', year).eq('status', 'Active'), 'act_team');
   const base = 'employee_code, employee_name, role';
-  const [a, b, c, d] = await Promise.all([q('act_team', `activity, unit, ${base}`), q('act02_team', `unit, ${base}`), q('act03_team', `unit, ${base}`), q('act08_team', base)]);
+  const [acts, a, b, c, d] = await Promise.all([supabase.from('act_activity').select('code, name').order('sort_order'), q('act_team', `activity, unit, ${base}`), q('act02_team', `unit, ${base}`), q('act03_team', `unit, ${base}`), q('act08_team', base)]);
   const tag = (rows, activity) => rows.map(r => ({ ...r, activity }));
-  return [...a, ...tag(b, 'act02'), ...tag(c, 'act03'), ...tag(d, 'act08')];
+  return { acts: ok(acts), team: [...a, ...tag(b, 'act02'), ...tag(c, 'act03'), ...tag(d, 'act08')] };
 };

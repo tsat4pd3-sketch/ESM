@@ -1,16 +1,7 @@
 /* ══ ✅ ตรวจประเมินกลาง — ตรรกะล้วน (มีเทส `__tests__/chk.test.mjs`) ══
    กฎชุดเดียวกับฟังก์ชันในฐาน (`chk_save_audit`) — จอใช้ปิดปุ่ม/บอกเหตุผลก่อนส่ง ด่านจริงอยู่ในฐาน */
 
-export const PAGE_TABS = [
-  { key: 'check',  label: 'ตรวจตามพื้นที่' },
-  { key: 'issue',  label: 'Issue' },
-  { key: 'result', label: 'ผลตรวจ' },
-  { key: 'form',   label: 'แบบตรวจ' },
-  { key: 'people', label: 'คนกับกิจกรรม' },
-];
 export const NO_RIGHTS = { code: null, manage: false, audit: false, owner_areas: [] };
-/* 5S มีแบบตรวจของตัวเอง (act02_*) · act90 = เอกสารแผน-สโตร์ ไม่ใช่กิจกรรม */
-export const NOT_CENTRAL = ['act02', 'act90'];
 
 export const ISSUE_STATE = {
   OPEN:        { label: 'รอแก้ไข',   tone: 'warn' },

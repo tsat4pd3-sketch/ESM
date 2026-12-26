@@ -171,7 +171,6 @@ const Activity100p = lazy(() => import('./pages/activity100p/Activity100p'));   
 const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      // 🛡️ KYT ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'));   // 💡 Kaizen ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
-const ActivityAudit = lazy(() => import('./pages/activityAudit/ActivityAudit'));      // ✅ ตรวจประเมินกลางทุกกิจกรรม (26/12)
 const Workflows = lazy(() => import('./pages/Workflows'));
 const WorkflowDesigner = lazy(() => import('./pages/WorkflowDesigner')); // 🧩 ออกแบบใบงาน + แดชบอร์ด (08/12 แยกกลับเป็นเมนูตั้งค่า)
 const WiBuilder = lazy(() => import('./pages/WiBuilder'));                // 📘 WI การใช้โปรแกรม · ช่องเซ็นผ่าน e-Workflow (01/12)             // 🧩 e-Workflow ใบงานที่ user สร้างเอง (13/11)
@@ -333,7 +332,6 @@ export const NAV_ITEMS = [
   { to: '/activity-cfp',    icon: '📈', label: 'CFP',           group: 'กิจกรรม' },
   { to: '/activity-energy', icon: '🔋', label: 'Energy',        group: 'กิจกรรม' },   // 29/11 คำสั่ง user
   { to: '/activity-safety', icon: '🦺', label: 'Safety',        group: 'กิจกรรม' },   // 26/12
-  { to: '/activity-audit',  icon: '✅', label: 'ตรวจประเมิน',    group: 'กิจกรรม' },   // 26/12 แบบตรวจกลาง Lean · Safety · กิจกรรมอื่น
 
   { to: '/report',        icon: '📋', label: 'รายงาน',            group: 'วิเคราะห์ & รายงาน' },
 
@@ -2635,9 +2633,6 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
                 <Route key={a.path} path={a.path} element={
                   <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
-              <Route path="/activity-audit" element={
-                <RoleRoute path="/activity-audit" userRole={role}><ActivityAudit /></RoleRoute>
-              } />
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>
               } />

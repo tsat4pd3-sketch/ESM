@@ -16,7 +16,7 @@ import { yearDisplay } from '../../utils/dateFormat';
 import { tr } from '../../utils/i18n';
 import { Blank, Body, PICK_FIRST, Table, num, td, useSuPick, useSuTools } from '../storeUsage/suUi';
 import { stamp } from '../activity5s/sections';
-import { inp } from './parts';
+import { KEEP, inp } from './parts';
 
 const NO = 'แก้แบบตรวจได้เฉพาะคณะกรรมการของกิจกรรมนี้';
 const nextNo = (rows, k) => Math.max(0, ...rows.map(r => r[k])) + 1;
@@ -86,8 +86,6 @@ export default function FormTab({ activity, year, base, lead, q, reload }) {
     { key: 'add', label: 'เพิ่ม', disabled: off, why: NO, onClick: () => setForm(blank(topic ? 'item' : 'topic')) },
     { key: 'edit', label: 'แก้ไข', disabled: off || !cur, why: rights.manage ? PICK_FIRST : NO, onClick: () => openEdit(cur.kind, cur.r) },
     { key: 'delete', label: 'ลบ', disabled: off || !cur, why: rights.manage ? PICK_FIRST : NO, onClick: remove },
-    { key: 'chk-cfg', label: 'เกณฑ์', disabled: off, why: NO, onClick: openCfg },
-    !topics.length && { key: 'chk-copy', label: 'คัดลอกปีก่อน', disabled: off, why: NO, onClick: copyPrev },
   ]);
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
   const int = (v, a, b) => v !== '' && Number.isInteger(Number(v)) && Number(v) >= a && Number(v) <= b;
@@ -96,7 +94,10 @@ export default function FormTab({ activity, year, base, lead, q, reload }) {
 
   return (
     <Body>
-      <StdFilterBar crumbs={[{ label: 'แบบตรวจ' }]}>{lead}<OpenCloseFilter closed={closed} onChange={setClosed} /><ClearFiltersBtn onClear={closed ? () => setClosed(false) : undefined} /></StdFilterBar>
+      <StdFilterBar crumbs={[{ label: 'แบบตรวจ' }]}>{lead}<OpenCloseFilter closed={closed} onChange={setClosed} /><ClearFiltersBtn keep={KEEP} onClear={closed ? () => setClosed(false) : undefined} />
+        {!topics.length && <button type="button" className="pg-btn" disabled={off} title={rights.manage ? undefined : tr(NO)} onClick={copyPrev}>{tr('คัดลอกปีก่อน')}</button>}
+        <button type="button" className="pg-btn" disabled={off} title={rights.manage ? undefined : tr(NO)} onClick={openCfg}>{tr('เกณฑ์')}</button>
+      </StdFilterBar>
       {fallback}
       {!rights.manage && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr(NO)}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 16, alignItems: 'start' }}>

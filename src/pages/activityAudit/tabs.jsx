@@ -15,7 +15,7 @@ import { tr } from '../../utils/i18n';
 import { Blank, Body, PICK_FIRST, Table, num, td, useSuPick, useSuTools } from '../storeUsage/suUi';
 import { ISSUE_STATE, areaRows, issueState, monthPercents, peopleRows, percentBy } from './chk.js';
 import { loadAuditDetail, loadAudits, loadIssues, loadParts, loadPeople, useLoad } from './useChk.js';
-import { areaLabel, names, sel } from './parts';
+import { KEEP, areaLabel, names, sel } from './parts';
 import AuditModal from './AuditModal';
 import IssueModal from './IssueModal';
 
@@ -64,10 +64,10 @@ export function CheckTab({ activity, year, base, lead, q, tick, reload }) {
         <select style={sel} value={month} onChange={e => setMonth(Number(e.target.value))} aria-label={tr('เดือน')}>
           <option value={0}>{tr('ทุกเดือน')}</option>{monthsShort().map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-        <ClearFiltersBtn onClear={(topic || month !== thisMonth(year)) ? () => { setTopic(''); setMonth(thisMonth(year)); } : undefined} />
+        <ClearFiltersBtn keep={KEEP} onClear={(topic || month !== thisMonth(year)) ? () => { setTopic(''); setMonth(thisMonth(year)); } : undefined} />
       </StdFilterBar>
       {fallback}
-      {!ready && <NoticeBar tone="warn">{tr('ยังตรวจไม่ได้ ต้องตั้งเกณฑ์และข้อตรวจที่แท็บ แบบตรวจ ก่อน')}</NoticeBar>}
+      {!ready && <NoticeBar tone="warn">{tr('ยังตรวจไม่ได้ ต้องตั้งเกณฑ์และข้อตรวจที่ Setting หัวข้อ แบบตรวจ ก่อน')}</NoticeBar>}
       {!l.data ? <Wait l={l} /> : !rows.length ? <Blank>{tr('ไม่พบพื้นที่')}</Blank> : (
         <Table cols={['พื้นที่', 'สถานะ', '%', 'วันที่ตรวจ', 'หัวข้อย่อย', 'ผู้ตรวจ', 'เลขที่']}>
           {rows.map(r => (
@@ -110,7 +110,7 @@ export function IssueTab({ activity, year, base, lead, q, tick, reload }) {
           <option value="todo">{tr('ยังไม่ปิด')}</option><option value="">{tr('ทุกสถานะ')}</option>
           {Object.entries(ISSUE_STATE).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}
         </select>
-        <ClearFiltersBtn onClear={(st !== 'todo' || area) ? () => { setSt('todo'); setArea(''); } : undefined} />
+        <ClearFiltersBtn keep={KEEP} onClear={(st !== 'todo' || area) ? () => { setSt('todo'); setArea(''); } : undefined} />
       </StdFilterBar>
       {fallback}
       {!l.data ? <Wait l={l} /> : !rows.length ? <Blank>{tr('ไม่มี Issue ตามตัวกรอง')}</Blank> : (
@@ -147,7 +147,7 @@ export function ResultTab({ activity, year, base, lead, q, tick }) {
     </div>);
   return (
     <Body>
-      <StdFilterBar crumbs={[{ label: 'ผลตรวจ' }]}>{lead}</StdFilterBar>
+      <StdFilterBar crumbs={[{ label: 'ภาพรวม' }]}>{lead}</StdFilterBar>
       {!l.data ? <Wait l={l} /> : !parts.length ? <Blank>{tr('ปีนี้ยังไม่มีใบตรวจ')}</Blank> : <>
         <StdBarChart title={`${tr('คะแนนตรวจรายเดือน')} ${activity.name} ${yearDisplay(year)}`} data={chart} color="var(--accent)" seriesLabel={tr('% คะแนน')} unit="%" digits={1}
           yMax={100} yTicks={[0, 25, 50, 75, 100]} yTitle={tr('% คะแนน')} tooltipName={tr('คะแนน')} targets={pass == null ? [] : [{ value: pass, label: ' ' /* บอกเกณฑ์ที่คำอธิบายสีแล้ว ป้ายในกราฟทับแท่งเดือนท้าย */, legend: `${tr('เกณฑ์ผ่าน')} ${pass}%` }]} />
@@ -159,17 +159,18 @@ export function ResultTab({ activity, year, base, lead, q, tick }) {
   );
 }
 
-/** ทุกกิจกรรม (รวม 5S) — ไม่ขึ้นกับกิจกรรมที่เลือก · ไม่รวมทีม KYT รายแผนก (คนละชุดกับทีมรับผิดชอบกิจกรรม) */
-export function PeopleTab({ year, yearPick, acts, q, tick }) {
+/** คนในทีมของกิจกรรมนี้ อยู่กิจกรรมไหนอีกบ้าง (นับทุกกิจกรรม รวม 5S) · ไม่รวมทีม KYT รายแผนก (คนละชุดกับทีมรับผิดชอบกิจกรรม) */
+export function PeopleTab({ code, year, yearPick, q, tick }) {
   const l = useLoad(`people|${year}`, tick, () => loadPeople(year));
+  const acts = l.data?.acts || [];
   const nameOf = new Map(acts.map(a => [a.code, a.name]));
   const say = (a) => `${nameOf.get(a.activity) || a.activity} (${a.roles.map(r => tr(r)).join(', ')})`;
   const needle = q.trim().toLowerCase();
-  const rows = peopleRows(l.data || [], acts.map(a => a.code)).map(p => ({ ...p, text: p.acts.map(say).join(' · ') })).filter(p => !needle || `${p.code} ${p.name} ${p.text}`.toLowerCase().includes(needle));
+  const rows = peopleRows(l.data?.team || [], acts.map(a => a.code)).filter(p => p.acts.some(a => a.activity === code)).map(p => ({ ...p, text: p.acts.map(say).join(' · ') })).filter(p => !needle || `${p.code} ${p.name} ${p.text}`.toLowerCase().includes(needle));
   return (
     <Body>
       <StdFilterBar crumbs={[{ label: 'คนกับกิจกรรม' }]}>{yearPick}</StdFilterBar>
-      {!l.data ? <Wait l={l} /> : !rows.length ? <Blank>{tr(needle ? 'ไม่พบคนที่ค้นหา' : 'ปีนี้ยังไม่มีกิจกรรมไหนตั้งทีม')}</Blank> : (
+      {!l.data ? <Wait l={l} /> : !rows.length ? <Blank>{tr(needle ? 'ไม่พบคนที่ค้นหา' : 'กิจกรรมนี้ยังไม่ได้ตั้งทีมของปีนี้')}</Blank> : (
         <Table cols={['รหัส', 'ชื่อ', 'จำนวนกิจกรรม', 'กิจกรรมและตำแหน่ง']}>
           {rows.map(p => <tr key={p.code}><td style={{ ...mid, width: 90 }}>{p.code}</td><td style={{ ...td, width: 220 }}>{p.name || '-'}</td><td style={{ ...num, width: 120 }}>{p.acts.length}</td><td style={{ ...td, width: '60%' }} className="tbl-grow">{p.text}</td></tr>)}
         </Table>)}
