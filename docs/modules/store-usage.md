@@ -24,7 +24,7 @@ user: *"ขั้นตอน มันแค่ ผู้เบิก ผู้
 - `decision` / `issued_qty` / `delivered_qty` / `received_qty` เขียนผ่าน RPC เท่านั้น (trigger กัน client) · RPC เดิมยังอยู่เป็นตัวห่อ ⇒ **ลง migration ก่อน deploy โค้ดได้ จอเดิมไม่พัง**
 - หน้าจัดการ (วัสดุ · MAX/MIN) **ไม่มีสถานะ/ยอดคงเหลือ** — ดูที่ ภาพรวม
 - ตรวจจอ: `?p=StoreUsage&path=/store-usage&fx=su` (`audit/mockSu.js` กรองจริง + จด RPC ที่ `window.__su`)
-- สถานะ: branch `claude/store-usage-cart` · migration **ยังไม่ลง MAIN** · ยอดหน่วยงานบน MAIN = ไฟล์ 04/12 ⇒ **ต้องนับใหม่ก่อนเริ่มใช้**
+- สถานะ: user กดขึ้นระบบ 26/12 · migration **ลง MAIN แล้ว 26/12** (3 ช่วง `su_cart_flow_main_p1..p3` · ของเดิมเก็บที่ `archive.bk_fn_20261225_su`) · ยอดหน่วยงานบน MAIN = ไฟล์ 04/12 ⇒ **ต้องนับใหม่ก่อนเริ่มใช้**
 
 ## การตัดสินใจของ user (04/12)
 - ตัดตาม **Cost Center** · PPE ตัดตาม CC เท่านั้น (**ไม่เก็บรายคน** — ชีต "ทรัพย์สินส่วนบุคคล" ไม่นำเข้า)
