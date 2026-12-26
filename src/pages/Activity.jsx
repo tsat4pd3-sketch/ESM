@@ -14,7 +14,6 @@ import { StrategyBook } from '../components/StrategyBook';
 import { toast } from '../components/Toast';
 import { UserContext } from '../App';
 import useTabParam from '../utils/useTabParam';
-import useStrategySetting from '../utils/useStrategySetting';
 import usePlanSetting from '../utils/usePlanSetting';
 import useTeamSetting from '../utils/useTeamSetting';
 import { yearDisplay } from '../utils/dateFormat';
@@ -22,6 +21,7 @@ import { useNavSubItems } from '../utils/navSubItems';
 import { canSeeded } from '../utils/permissions';
 import { ACTIVITY_TABS, activityByPath, activitySections } from '../utils/activityPages';
 import useLang from '../utils/useLang';
+import useYearSetting from './activityAudit/useYearSetting';
 import AuditSection from './activityAudit/AuditSection';   // ✅ ใบตรวจตามพื้นที่ (26/12 · กิจกรรมที่ `audit: true`)
 
 const TOOL_TH = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
@@ -43,7 +43,7 @@ export default function Activity() {
   const tabMeta = ACTIVITY_TABS.find(t => t.key === tab) || ACTIVITY_TABS[0];
   const canEdit = canSeeded('act_5s', 'manage', role);
   const strategySetting = tab === 'setting' && sec.key === 'strategy';
-  const st = useStrategySetting(code, title, canEdit);
+  const st = useYearSetting({ code, name: title }, canEdit, !!act?.audit);   // กลยุทธ์ (PDF) · กิจกรรมที่ตรวจพื้นที่ = มีเกณฑ์ของปีในแถวเดียวกัน
   const [bookTick, setBookTick] = useState(0);   // รีเฟรชกลยุทธ์ฝั่ง Dashboard = วาดใหม่ (อ่านแถวใหม่)
 
   /* แผนงาน (28/11): Setting = ตาราง + ฟอร์ม · Dashboard = Gantt · ตาราง act_task กรองด้วยรหัสกิจกรรม */

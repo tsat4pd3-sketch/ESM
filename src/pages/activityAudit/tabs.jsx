@@ -74,7 +74,7 @@ export function CheckTab({ activity, year, base, lead, q, tick, reload }) {
         <ClearFiltersBtn keep={KEEP} onClear={(topic !== first.topic || month !== first.month) ? () => { setTopic(first.topic); setMonth(first.month); } : undefined} />
       </StdFilterBar>
       {fallback}
-      {!ready && <NoticeBar tone="warn">{tr('ยังตรวจไม่ได้ ต้องตั้งเกณฑ์และข้อตรวจที่ Setting หัวข้อ แบบตรวจ ก่อน')}</NoticeBar>}
+      {!ready && <NoticeBar tone="warn">{tr('ยังตรวจไม่ได้ ต้องตั้งเกณฑ์ผ่านที่ Setting หัวข้อ ตั้งค่ารายปี และข้อตรวจที่หัวข้อ แบบตรวจ ก่อน')}</NoticeBar>}
       {!l.data ? <Wait l={l} /> : !rows.length ? <Blank>{tr('ไม่พบพื้นที่')}</Blank> : (
         <Table cols={['พื้นที่', 'สถานะ', '%', 'วันที่ตรวจ', 'หัวข้อย่อย', 'ผู้ตรวจ', 'เลขที่']}>
           {rows.map(r => (

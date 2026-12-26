@@ -51,9 +51,9 @@ async function writeBook({ docKey, file, sheet, aoa, widths, textCols = [], list
   } catch (e) { toast.error(`${tr('ดาวน์โหลดไม่สำเร็จ')}: ${e?.message || e}`); }
 }
 
-export const downloadForm = ({ activity, year, topics, items }) => writeBook({
+export const downloadForm = ({ activity, year, topics, items, plan, weeks }) => writeBook({
   docKey: 'xlsx_chk_form', file: `${activity.name}_แบบตรวจ_${year + 543}`, sheet: 'แบบตรวจ', activity, year,
-  aoa: formAoa(topics, items), widths: [14, 32, 10, 60, 12, 12], lists: [[5, [5, 4, 3, 2, 1]], [6, ['เปิด', 'ปิด']]],
+  aoa: formAoa(topics, items, plan, weeks), widths: [14, 32, 10, 60, 12, 12, 34], textCols: [7], lists: [[5, [5, 4, 3, 2, 1]], [6, ['เปิด', 'ปิด']]],
   guide: [
     ['คอลัมน์', 'วิธีใส่'],
     [FORM_HEAD[0], 'เลข 1 ถึง 99 · หัวข้อเดียวกันใช้เลขเดียวกันทุกแถว'],
@@ -62,7 +62,8 @@ export const downloadForm = ({ activity, year, topics, items }) => writeBook({
     [FORM_HEAD[3], 'ข้อความที่ผู้ตรวจจะเห็น ไม่เกิน 300 ตัวอักษร · กี่ข้อก็ได้'],
     [FORM_HEAD[4], '1 ถึง 5 · เว้นว่าง = 5'],
     [FORM_HEAD[5], 'เปิด หรือ ปิด · เว้นว่าง = เปิด'],
-    [], ['ตัวอย่าง', '1 | อุปกรณ์ป้องกัน | 1 | สวมอุปกรณ์ป้องกันครบตามจุดงาน | 5 | เปิด'],
+    [FORM_HEAD[6], 'เลขสัปดาห์คั่นด้วยจุลภาค ใส่ที่แถวแรกของหัวข้อ · 1 สัปดาห์ = 1 หัวข้อ · เว้นว่าง = ไม่เปลี่ยน'],
+    [], ['ตัวอย่าง', '1 | อุปกรณ์ป้องกัน | 1 | สวมอุปกรณ์ป้องกันครบตามจุดงาน | 5 | เปิด | 1, 7, 13'],
     ['การอัพโหลด', 'เลขเดิม = แก้ · เลขใหม่ = เพิ่ม · แถวที่ไม่อยู่ในไฟล์ไม่ถูกลบ'],
   ],
 });
@@ -103,6 +104,10 @@ const saveForm = ({ activity, year, topics }) => async (plan) => {
   for (let i = 0; i < plan.items.length; i += 500) {
     const rows = plan.items.slice(i, i + 500).map(({ topic_no, ...x }) => ({ ...x, chk_topic: id.get(topic_no), ...stamp() }));
     if (!checkWriteRows(await supabase.from('chk_item').upsert(rows, { onConflict: 'chk_topic,item_no' }).select('chk_item'), tr('บันทึกข้อตรวจ'))) return false;
+  }
+  if (plan.plan.length) {
+    const rows = plan.plan.map(p => ({ week_start: p.week_start, chk_topic: id.get(p.topic_no), activity: activity.code, year, ...stamp() }));
+    if (!checkWriteRows(await supabase.from('chk_plan').upsert(rows, { onConflict: 'activity,year,week_start' }).select('week_start'), tr('บันทึกแผน'))) return false;
   }
   return true;
 };

@@ -59,7 +59,7 @@ export const ACTIVITY_SAMPLE_SECTIONS = [
 const AUDIT_SECTIONS = {
   dashboard: [...ACTIVITY_DASH_SECTIONS.map(s => (s.key === 'summary' ? { ...s, audit: 'result' } : s)), { key: 'people', label: 'คนกับกิจกรรม', audit: 'people' }],
   edit: [{ key: 'check', label: 'ตรวจตามพื้นที่', audit: 'check' }, { key: 'issue', label: 'Issue', audit: 'issue' }],
-  setting: [...ACTIVITY_SETTING_SECTIONS, { key: 'form', label: 'แบบตรวจ', audit: 'form' }, { key: 'week', label: 'แผนตรวจ', audit: 'plan' }],
+  setting: [...ACTIVITY_SETTING_SECTIONS.map(s => (s.key === 'strategy' ? { ...s, label: 'ตั้งค่ารายปี' } : s)), { key: 'form', label: 'แบบตรวจ', audit: 'form' }],   // กลยุทธ์ + เกณฑ์ของปี = แถวเดียว · สัปดาห์ที่ตรวจอยู่ในแบบตรวจ
 };
 const PLAIN_SECTIONS = { dashboard: ACTIVITY_DASH_SECTIONS, edit: ACTIVITY_SAMPLE_SECTIONS, setting: ACTIVITY_SETTING_SECTIONS };
 /** หัวข้อใน Detail Bar ของกิจกรรม × ส่วน (หน้ากิจกรรมของกลาง) */

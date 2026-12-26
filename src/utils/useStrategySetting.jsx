@@ -26,7 +26,9 @@ const td = { borderTop: '1px solid var(--border)' };
 const sel = { width: 'auto', padding: '6px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 
 export default /** Setting → กลยุทธ์ · คืน { tools, body, reload } — หน้าเอา tools ไปวางที่ Tool Bar */
-function useStrategySetting(code, title, canEdit) {
+function useStrategySetting(code, title, canEdit, extra) {
+  /* `extra` (26/12 · ตั้งค่ารายปีของกิจกรรมที่ตรวจพื้นที่) = { rows: [{ year, … }], cols: [{ label, width, get }], open(year|null) }
+     ⇒ 1 ตารางต่อปี: ปีที่มีไฟล์หรือมีค่าอย่างใดอย่างหนึ่ง · เพิ่ม/แก้ไข เปิด popup ของผู้เรียก */
   const s = useStrategies(code);
   const file = useRef(null);
   const target = useRef(null);            // ปีที่กำลังจะอัปโหลด (ตั้งก่อนเปิดหน้าต่างเลือกไฟล์)
@@ -35,7 +37,9 @@ function useStrategySetting(code, title, canEdit) {
   const [ask, setAsk] = useState(null);   // { year, label } = หน้าต่างเลือกปีก่อนอัปโหลด
   const [picker, setPicker] = useState(null);   // { file, year, pdf, pages } = หน้าต่างเลือกหน้า
   const thisYear = new Date().getFullYear();
-  const year = s.rows.some(r => r.year === pick) ? pick : defaultStrategyYear(s.rows);
+  const list = extra ? [...new Set([...s.rows, ...extra.rows].map(r => r.year))].sort((a, b) => b - a)
+    .map(y => s.rows.find(r => r.year === y) || { year: y }) : s.rows;
+  const year = list.some(r => r.year === pick) ? pick : defaultStrategyYear(list);
   const row = s.rows.find(r => r.year === year) || null;
 
   const remove = async () => {
@@ -104,7 +108,7 @@ function useStrategySetting(code, title, canEdit) {
     target.current = y;
     file.current?.click();
   };
-  const nextYear = s.rows.some(r => r.year === thisYear) ? Math.max(...s.rows.map(r => r.year)) + 1 : thisYear;
+  const nextYear = list.some(r => r.year === thisYear) ? Math.max(...list.map(r => r.year)) + 1 : thisYear;
   const download = async () => {
     if (!row) return;
     try { await downloadStrategy(row); } catch (e) { toast.error(`${tr('ดาวน์โหลดไม่สำเร็จ')}: ${e.message}`); }
@@ -113,8 +117,13 @@ function useStrategySetting(code, title, canEdit) {
   const why = !canEdit ? 'ไม่มีสิทธิ์แก้กลยุทธ์' : busy ? 'กำลังอัปโหลด…' : null;
   /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด */
   const tools = [
+    ...(extra ? [
+      { key: 'add', label: 'เพิ่ม', onClick: () => extra.open(nextYear, true), disabled: busy, why: why || '' },
+      { key: 'edit', label: 'แก้ไข', onClick: () => extra.open(year, false), disabled: busy || !year, why: why || 'ยังไม่มีรายการ กดเพิ่ม' },
+    ] : [
     { key: 'add', label: 'เพิ่มกลยุทธ์ปีใหม่', onClick: () => setAsk({ year: nextYear, label: 'เพิ่มกลยุทธ์ปีใหม่' }), disabled: !canEdit || busy, why: why || '' },
     { key: 'edit', label: 'เปลี่ยนไฟล์ของปีที่เลือก', onClick: () => row && chooseFile(row.year, false), disabled: !canEdit || busy || !row, why: why || 'ยังไม่มีเอกสาร — ใช้ปุ่มเพิ่ม' },
+    ]),
     { key: 'delete', label: 'ลบกลยุทธ์ปีที่เลือก', onClick: remove, disabled: !canEdit || busy || !row, why: why || 'ยังไม่มีเอกสาร' },
     { key: 'export', label: 'ดาวน์โหลด PDF ปีที่เลือก', onClick: download, disabled: !row, why: 'ยังไม่มีเอกสาร' },
     { key: 'import', label: 'อัปโหลด PDF', onClick: () => setAsk({ year: row?.year ?? thisYear, label: 'อัปโหลด PDF' }), disabled: !canEdit || busy, why: why || '' },
@@ -131,26 +140,26 @@ function useStrategySetting(code, title, canEdit) {
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้กลยุทธ์')}</div>}
       {/* ประวัติรายปี (คลิกแถว/Enter = เลือกปี · ดับเบิลคลิก = ดาวน์โหลด) · ตาราง `.rec-list` ใช้ร่วมทุกหน้ากิจกรรม
           ไม่มีช่องค้นหาโดยตั้งใจ: 1 แถวต่อปี (เลือกปีได้ 9 ปี) — ค้นหาในลิสต์ขนาดนี้ไม่ช่วยอะไร */}
-      <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden', flexShrink: 0 }}>
+      <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: extra ? 'auto' : 'hidden', flexShrink: 0 }}>
         <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>
             <th style={{ ...th, width: 90 }}>{tr('ปี')}</th><th style={th}>{tr('ไฟล์')}</th><th style={{ ...th, width: 70, textAlign: 'right' }}>{tr('หน้า')}</th>
-            <th style={{ ...th, width: 150 }}>{tr('อัปเดตล่าสุด')}</th><th style={{ ...th, width: 200 }}>{tr('โดย')}</th>
+            {extra ? extra.cols.map(c => <th key={c.label} style={{ ...th, width: c.width }}>{tr(c.label)}</th>) : <><th style={{ ...th, width: 150 }}>{tr('อัปเดตล่าสุด')}</th><th style={{ ...th, width: 200 }}>{tr('โดย')}</th></>}
           </tr></thead>
           <tbody>
-            {s.loading ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</td></tr>
-              : !s.rows.length ? <tr><td colSpan={5} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้าเลือกหน้าได้)')}</td></tr>
-              : s.rows.map(r => {
+            {s.loading ? <tr><td colSpan={3 + (extra ? extra.cols.length : 2)} style={{ ...td, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</td></tr>
+              : !list.length ? <tr><td colSpan={3 + (extra ? extra.cols.length : 2)} style={{ ...td, color: 'var(--muted)' }}>{tr('ยังไม่มีเอกสารกลยุทธ์ — กด เพิ่ม บน Tool Bar เพื่ออัปโหลด PDF (16:9 · ไม่เกิน 10 หน้า · ไม่เกิน 20 MB · เกิน 5 หน้าเลือกหน้าได้)')}</td></tr>
+              : list.map(r => {
                 const on = r.year === year;
                 return (
-                  <tr key={r.year} onClick={() => setPick(r.year)} onDoubleClick={download} aria-selected={on} tabIndex={0}
+                  <tr key={r.year} onClick={() => setPick(r.year)} onDoubleClick={extra ? () => extra.open(r.year, false) : download} aria-selected={on} tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPick(r.year); } }}
                     style={{ cursor: 'pointer', background: on ? 'var(--accent-dim)' : undefined, boxShadow: on ? 'inset 3px 0 0 var(--accent)' : undefined }}>
                     <td style={{ ...td, fontWeight: 700 }}>{yearDisplay(r.year)}</td>
-                    <td style={td}>{r.file_name || tr("กลยุทธ์.pdf")}</td>
+                    <td style={td}>{r.url ? r.file_name || tr("กลยุทธ์.pdf") : '-'}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{r.pages}</td>
-                    <td style={td}>{fmtDateTime(r.updated_at)}</td>
-                    <td style={td}>{r.updated_by_name || '-'}</td>
+                    {extra ? extra.cols.map(c => <td key={c.label} style={{ ...td, textAlign: 'center' }}>{c.get(extra.rows.find(x => x.year === r.year))}</td>)
+                      : <><td style={td}>{fmtDateTime(r.updated_at)}</td><td style={td}>{r.updated_by_name || '-'}</td></>}
                   </tr>
                 );
               })}
@@ -175,5 +184,5 @@ function useStrategySetting(code, title, canEdit) {
       )}
     </>
   );
-  return { tools, body, reload: s.reload };
+  return { tools, body, reload: s.reload, rows: s.rows, prepare };
 }
