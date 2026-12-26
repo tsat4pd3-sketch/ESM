@@ -77,16 +77,13 @@ import { STORE_UNITS, storeUnitTabs } from './storeUnits.js';
 /* 07/12 แท็บ History ยุบเข้า Dashboard (คำสั่ง user "History ก็ต้องไปอยู่ Dashboard · อย่ากระจายหลายหน้า") — ?tab=history เด้งเข้า Dashboard */
 /* 🧰 Store Usage (09/12 · ผัง Std ของ user) — Dashboard · Receiving (นำเข้าไฟล์ Export จาก SAP) · Issuing (เบิก/จอง/ขอเบิก/จ่ายตามใบ)
    · Inventory (วัสดุ · MAX/MIN) · ตั้งค่า (ผู้เบิก · งบ CC) — key `edit`/`setting` คงเดิมให้ลิงก์เก่าใช้ได้ */
-/* 25/12 (คำสั่ง user "หลักการ MO แต่เหมือนซื้อของออนไลน์"): แท็บเรียงตามขั้นงาน — เลือกของ → ใบของฉัน → รวมยอดจอง → รับเข้า → จ่ายของ
-   ลิงก์เดิม (in/edit/inv/booking/request/…) เด้งไปแท็บใหม่ในหน้า (`OLD_LINK` ใน pages/StoreUsage.jsx) */
+/* 26/12 (คำสั่ง user "ภาพรวม เบิก รับเข้า คลัง ซึ่งก็จะมีหน้าย่อยๆ"): 4 แท็บตามลูป ผู้เบิก > ผู้จ่าย > ผู้รับ > ตัดยอด
+   หน้าย่อย (`?sec=`) = STORE_USAGE_SECS ใน pages/StoreUsage.jsx · ลิงก์เดิมเด้งไปที่ใหม่ (`OLD_LINK`) */
 export const STORE_USAGE_TABS = [
   { key: 'dashboard', label: 'ภาพรวม' },
-  { key: 'shop',      label: 'เลือกของ' },
-  { key: 'mine',      label: 'ใบของฉัน' },
-  { key: 'combine',   label: 'รวมยอดจอง', perm: 'su:store' },
-  { key: 'receive',   label: 'รับเข้า',    perm: 'su:store' },
-  { key: 'issue',     label: 'จ่ายของ',    perm: 'su:store' },
-  { key: 'setting',   label: 'ตั้งค่า' },
+  { key: 'issue',     label: 'เบิก' },
+  { key: 'receive',   label: 'รับเข้า' },
+  { key: 'stock',     label: 'คลัง' },
 ];
 
 /* path → { param, tabs } · แท็บแรก = ค่าตั้งต้นของหน้า (ตรงกับ default ของ useTabParam ในหน้า) */

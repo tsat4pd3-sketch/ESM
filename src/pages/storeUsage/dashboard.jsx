@@ -37,7 +37,7 @@ const TOPS = [
 const SORTS = ['over', 'short', 'risk'];
 
 /** @param {{ cc:string, setCc:(c:string)=>void, tick:number, q:string }} p */
-export default function StoreDashboard({ cc, setCc, tick, q }) {
+export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
   const today = getWorkDate();
   const [year, setYear] = useState(today.slice(0, 4));
   const [mon, setMon] = useState('');            // '' = ทั้งปี · '01'..'12'
@@ -139,7 +139,6 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
     }
     return Object.values(m).sort((x, y) => ((y.st.short || 0) + (y.st.risk || 0)) - ((x.st.short || 0) + (x.st.risk || 0)) || String(x.cc).localeCompare(String(y.cc)));
   }, [all]);
-  const ccName = byCc.find(a => a.cc === cc)?.dept || '';
 
   const cnt = (list, s) => list.filter(r => r.status === s).length;
   const years = useMemo(() => { const y = Number(today.slice(0, 4)); return [y, y - 1, y - 2].map(String); }, [today]);
@@ -152,13 +151,9 @@ export default function StoreDashboard({ cc, setCc, tick, q }) {
 
   return (
     <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      {/* แถบกรอง = <FilterBar> ของกลาง (08/12 · เดิมวาด div เอง + select ใส่ style inline) · หน่วยงานที่เลือก → ช่วงเวลา */}
-      <FilterBar style={{ marginBottom: 0 }} onClear={cc || mon || year !== thisYear ? () => { setCc(''); setMon(''); setYear(thisYear); } : undefined}>
-        {/* 08/12 user ตัดแถบเลือก CC (ซ้ำกับ 🔍 หัวเพจ) — เลือกหน่วย = กดแถวในตาราง Cost Center ด้านล่าง · ✕ = กลับทั้งโรงงาน */}
-        <b style={{ fontSize: 14 }}>{cc ? `CC ${cc}${ccName ? ` · ${ccName}` : ''}` : tr('ทั้งโรงงาน')}</b>
-        {cc ? <button type="button" className="pg-btn sm" onClick={() => setCc('')}>✕ {tr('ดูทั้งโรงงาน')}</button>
-          : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('เลือกหน่วย = กดแถวในตาราง Cost Center ด้านล่าง · ค้นหาบนหัวเพจ')}</span>}
-        <span className="spacer" />
+      {/* แถบกรอง = <FilterBar> ของกลาง (08/12 · เดิมวาด div เอง + select ใส่ style inline) · `lead` = หน่วยงาน/มุมมองจากหน้าแม่ → ช่วงเวลา */}
+      <FilterBar style={{ marginBottom: 0 }} clearKeep={['cc', 'view']} onClear={mon || year !== thisYear ? () => { setMon(''); setYear(thisYear); } : undefined}>
+        {lead}
         <span className="filter-label">{tr('ช่วง')}</span>
         <select value={year} onChange={e => setYear(e.target.value)} aria-label={tr('ปี')}>{years.map(y => <option key={y} value={y}>{yearDisplay(y)}</option>)}</select>
         <select value={mon} onChange={e => setMon(e.target.value)} aria-label={tr('เดือน')}>

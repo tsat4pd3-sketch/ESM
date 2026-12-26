@@ -968,12 +968,6 @@ const TABLE_FIXED = {
     { id: 'ci-4', cost_center: '214102', item_id: 'it-e', max_qty: 50, min_qty: 10, on_hand: 30, dept_label: null, su_items: { mat_no: '30001004', name: 'ที่อุดหูโฟม (mock)', uom: 'PR', unit_price: 4.5, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
     { id: 'ci-5', cost_center: '214102', item_id: 'it-c', max_qty: 20, min_qty: 5, on_hand: 35, dept_label: null, su_items: { mat_no: '30001005', name: 'ผ้าเช็ดมือ (mock)', uom: 'KG', unit_price: 60, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
   ],
-  su_members: [
-    { id: 'sm-1', cost_center: '214102', user_id: 'x', role: 'admin', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
-    { id: 'sm-2', cost_center: '214102', user_id: 'u-r1', role: 'requester', can_request: true, can_book: false, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
-    { id: 'sm-3', cost_center: '214103', user_id: 'u-r1', role: 'requester', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
-    { id: 'sm-4', cost_center: '214103', user_id: 'x', role: 'requester', can_request: false, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
-  ],
   su_bookings: [
     { id: 'bk-a', cost_center: '214101', month: '2026-12', status: 'approved', sap_reserv_no: null, created_by: 'u-bk-a', created_by_name: 'mock ผู้จอง A', approved_at: '2026-12-05T03:00:00Z', confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-05T03:00:00Z' },
     { id: 'bk-b', cost_center: '214102', month: '2026-12', status: 'approved', sap_reserv_no: '0012345678', created_by: 'u-bk-b', created_by_name: 'mock ผู้จอง B', approved_at: '2026-12-04T03:00:00Z', confirmed_at: '2026-12-06T02:00:00Z', confirmed_by_name: 'mock สโตร์', issued_at: null, updated_at: '2026-12-06T02:00:00Z' },

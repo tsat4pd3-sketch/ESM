@@ -33,6 +33,7 @@
 | ขอปิดกะ (leader → SV) | `shiftCloseFlow()` `utils/stepFlow.js` | `pages/DailyReport.jsx` การ์ดกะใน sidebar | ย่อ |
 | ใบ OJT FM-HRM-004 (ผู้สอน → ระดับจัดการ → HR) | `ojtFlow()` `utils/stepFlow.js` (ตัดสินจากช่องเซ็นจริง) | `pages/OjtTraining.jsx` โมดัล | เต็ม |
 | แผนประสานงาน PM (MTN → ผลิต) | `pmCoordinationFlow()` `utils/stepFlow.js` | `pages/PmCoordination.jsx` แถวที่กาง | เต็ม |
+| 🛒 ใบเบิก/ใบจอง Store Usage (เบิก → เตรียม → ส่ง → รับ) | `docFlow()` · `orderSteps()` · `lineSteps()` `utils/suFlow.js` | `pages/storeUsage/docs.jsx` (เต็ม + ย่อ) · `deptView.jsx` · `order.jsx` | เต็ม+ย่อ |
 
 ## เช็คแล้ว **ไม่ใส่** (เหตุผลรายตัว — อย่ารื้อกลับโดยไม่อ่าน)
 

@@ -386,7 +386,7 @@ function InstanceModal({ id, me, defById, onClose, onChanged }) {
       {/* 📦 ใบจอง/ใบขอเบิก Store Usage (04/12) — ตัวใบอยู่ที่ /store-usage */}
       {(inst.subject_kind === 'su_booking' || inst.subject_kind === 'su_request') && (
         <div style={{ marginBottom: 10 }}>
-          <Link to="/store-usage?tab=mine" style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}><Icon glyph="📦" size="1em" /> {tr('เปิดดูใบ Store Usage ก่อนเซ็น')} ↗</Link>
+          <Link to="/store-usage?tab=issue&sec=docs" style={{ ...ghost, display: 'inline-block', textDecoration: 'none' }}><Icon glyph="📦" size="1em" /> {tr('เปิดดูใบ Store Usage ก่อนเซ็น')} ↗</Link>
           {inst.data?.cost_center && <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 8 }}>CC {inst.data.cost_center}{inst.data.month ? ` · ${inst.data.month}` : ''}</span>}
         </div>
       )}

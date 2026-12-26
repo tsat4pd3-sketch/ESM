@@ -12,7 +12,7 @@
 --   ① su_keepers = ผู้ดูแล Store Usage (หลัก/สำรอง) · ยังไม่ตั้งใครเลย = ทุกคนที่มี su:store (พฤติกรรมเดิม) · ตั้งแล้ว = เฉพาะคนในรายชื่อที่มี su:store
 --   ② su_booking_lines.decision (pass|reduced|over_ok|returned|dropped) + issued_qty · su_request_lines.issued_qty · หัวใบ received_*
 --   ③ su_orders / su_order_lines = ใบสั่งซื้อจากยอดรวม (เขียนทาง RPC เท่านั้น)
---   ④ RPC: su_decide_lines · su_resubmit_line · su_open_order · su_receive_order · su_close_order · su_issue_lines · su_confirm_receipt
+--   ④ RPC: su_decide_lines · su_resubmit_line · su_open_order · su_receive_order · su_close_order_line · su_count · su_issue_lines · su_confirm_receipt
 --       su_return_request · su_deliver · su_short_propose · su_short_confirm · su_submit_booking / su_submit_request เขียนใหม่ (ไม่สร้างใบงาน e-Workflow)
 --   ⑤ su_issue_booking / su_issue_request / su_confirm_booking (จอรุ่นเดิม) ยังเรียกได้ — วิ่งเข้าทางใหม่ ไม่มีสูตรชุดที่ 2
 --   ⑥ แจ้งเตือนในแอป 5 เรื่อง + cron เตือนใกล้ปิดรอบจอง
@@ -82,7 +82,7 @@ begin
   if d is null then raise exception 'ไม่พบฟังก์ชัน su_move'; end if;
   if position('su_is_keeper()' in d) > 0 then return; end if;
   if (length(d) - length(replace(d, anchor, ''))) / length(anchor) <> 1 then raise exception 'anchor ใน su_move ไม่ตรง 1 ครั้ง — หยุด'; end if;
-  execute replace(d, anchor, $b$if p_kind in ('receive', 'issue', 'count_store') and not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ ตั้งค่า › ผู้ดูแล)'; end if;$b$);
+  execute replace(d, anchor, $b$if p_kind in ('receive', 'issue', 'count_store') and not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ คลัง › MAX/MIN + งบ › ผู้ดูแล)'; end if;$b$);
 end $patch$;
 
 -- ── ② คอลัมน์ใหม่ ─────────────────────────────────────────────────────────────────────────────────
@@ -190,23 +190,27 @@ returns uuid[] language sql stable security definer set search_path = public as 
 $$;
 revoke all on function public.su_keeper_ids() from public, anon, authenticated;
 
--- ส่ง (ร่าง/ตีกลับ → approved = "รอสโตร์") = ล้างผลตัดสินรอบก่อน + บอกผู้ดูแล
+-- ส่ง (ร่าง/ตีกลับ → approved = "รอสโตร์") = ล้างผลตัดสินรอบก่อน + ผ่านเองเมื่อไม่เกิน MAX + บอกผู้ดูแล
 create or replace function public.su_flow_after()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare prev text := current_setting('esm.wf_sync', true);
+declare prev text := current_setting('esm.wf_sync', true); nover int := 0;
 begin
   if new.status is not distinct from old.status then return null; end if;
   if new.status <> 'approved' then return null; end if;
   if old.status in ('draft', 'rejected') and tg_table_name = 'su_bookings' then
     perform set_config('esm.wf_sync', 'on', true);
     update su_booking_lines set decision = null, decided_at = null, decided_by_name = null, qty_confirmed = null, confirm_note = null where booking_id = new.id and (decision is not null or qty_confirmed is not null);
+    -- ไม่เกิน MAX (หรือไม่ได้ตั้ง MAX) = ผ่านเอง · เกิน = รอผู้ดูแลตัดสิน (ผลที่ผ่านเองผู้ดูแลยังแก้ได้จนกว่าจะเตรียมของ)
+    update su_booking_lines set decision = 'pass', qty_confirmed = qty, decided_at = now(), decided_by_name = 'ไม่เกิน MAX'
+     where booking_id = new.id and qty > 0 and not (coalesce(max_snap, 0) > 0 and coalesce(on_hand_snap, 0) + qty > max_snap);
+    select count(*) into nover from su_booking_lines where booking_id = new.id and qty > 0 and decision is null;
     update su_bookings set confirmed_at = null, confirmed_by = null, confirmed_by_name = null where id = new.id and confirmed_at is not null;
     perform set_config('esm.wf_sync', coalesce(prev, 'off'), true);
   end if;
   perform su_notify('su_flow_approved',
-      case when tg_table_name = 'su_bookings' then '📦 ใบจอง CC ' || new.cost_center || ' ส่งแล้ว รอตรวจ MAX' else '📦 ใบเบิกด่วน CC ' || new.cost_center || ' ส่งแล้ว รอสโตร์เตรียมของ' end,
+      case when tg_table_name = 'su_bookings' then '📦 ใบจอง CC ' || new.cost_center || ' ส่งแล้ว' || case when nover > 0 then ' · เกิน MAX ' || nover || ' รายการ รอตัดสิน' else ' รอรวมสั่งซื้อ' end else '📦 ใบเบิกด่วน CC ' || new.cost_center || ' ส่งแล้ว รอสโตร์เตรียมของ' end,
       array['ผู้ขอ: ' || coalesce(new.created_by_name, '-')], su_keeper_ids(),
-      case when tg_table_name = 'su_bookings' then '/store-usage?tab=combine' else '/store-usage?tab=issue' end, tg_table_name::text, new.id);
+      case when tg_table_name = 'su_bookings' then '/store-usage?tab=receive&sec=order' else '/store-usage?tab=issue&sec=docs' end, tg_table_name::text, new.id);
   return null;
 end $$;
 drop trigger if exists trg_su_bookings_flow_after on public.su_bookings;
@@ -291,6 +295,8 @@ create table if not exists public.su_order_lines (
   need_qty     numeric,                                   -- ยอดที่ผ่านและยังไม่จ่าย ณ ตอนเปิด (อ้างอิง)
   qty          numeric not null check (qty > 0),
   received_qty numeric not null default 0 check (received_qty >= 0),
+  closed_qty   numeric not null default 0 check (closed_qty >= 0),      -- เลิกรอ (ผู้ขายส่งไม่ได้ ฯลฯ) — ค้างรับ = qty − received_qty − closed_qty
+  close_reason text,
   price_snap   numeric,
   unique (order_id, item_id)
 );
@@ -346,7 +352,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare e jsonb; l su_booking_lines%rowtype; bk su_bookings%rowtype; ci su_cc_items%rowtype; it su_items%rowtype;
         act text; q numeric; note text; nm text; dec text; bid uuid; ids uuid[] := '{}'; n int := 0; back text[];
 begin
-  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ ตั้งค่า › ผู้ดูแล)'; end if;
+  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ คลัง › MAX/MIN + งบ › ผู้ดูแล)'; end if;
   if jsonb_array_length(coalesce(p_lines, '[]')) = 0 then raise exception 'ยังไม่ได้เลือกรายการ'; end if;
   select full_name into nm from profiles where id = auth.uid();
   -- ล็อกหัวใบตามลำดับ id ก่อน (กันผู้ดูแล 2 คนตัดสินพร้อมกันแล้วติดกันเอง)
@@ -391,7 +397,7 @@ begin
      where x.booking_id = bid and x.decision in ('returned', 'reduced') and x.id in (select (y->>'id')::uuid from jsonb_array_elements(p_lines) y);
     if back is not null then
       perform su_notify('su_flow_returned', '↩ ใบจอง CC ' || bk.cost_center || ' ' || bk.month || ' — ผู้ดูแลตีกลับ/ลดจำนวน ' || array_length(back, 1) || ' รายการ',
-        back[1:10], array[bk.created_by], '/store-usage?tab=mine&cc=' || bk.cost_center, 'su_bookings', bid);
+        back[1:10], array[bk.created_by], '/store-usage?tab=issue&sec=docs&cc=' || bk.cost_center, 'su_bookings', bid);
     end if;
   end loop;
   perform set_config('esm.wf_sync', 'off', true);
@@ -403,7 +409,7 @@ grant execute on function public.su_decide_lines(jsonb) to authenticated;
 -- หน่วยงานแก้รายการที่ถูกตีกลับ: qty > 0 = ส่งให้ผู้ดูแลใหม่ (ห้ามเกินจำนวนที่ส่งจองไว้) · 0 = ยกเลิกรายการ
 create or replace function public.su_resubmit_line(p_line uuid, p_qty numeric, p_reason text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare l su_booking_lines%rowtype; bk su_bookings%rowtype; bid uuid; nm text;
+declare l su_booking_lines%rowtype; bk su_bookings%rowtype; bid uuid; nm text; fits boolean := false;
 begin
   select booking_id into bid from su_booking_lines where id = p_line;
   if bid is null then raise exception 'ไม่พบรายการนี้'; end if;
@@ -418,11 +424,13 @@ begin
     update su_booking_lines set decision = 'dropped', qty_confirmed = 0, confirm_note = coalesce(nullif(trim(p_reason), ''), 'หน่วยงานยกเลิกรายการที่ถูกตีกลับ'), decided_at = now(), decided_by_name = nm where id = l.id;
   else
     update su_booking_lines set qty = p_qty, over_reason = coalesce(nullif(trim(p_reason), ''), over_reason), decision = null, qty_confirmed = null, confirm_note = null, decided_at = null, decided_by_name = null where id = l.id;
+    select coalesce(c.max_qty, 0) <= 0 or c.on_hand + p_qty <= c.max_qty into fits from su_cc_items c where c.cost_center = bk.cost_center and c.item_id = l.item_id;
+    if fits then update su_booking_lines set decision = 'pass', qty_confirmed = qty, decided_at = now(), decided_by_name = 'ไม่เกิน MAX' where id = l.id; end if;
   end if;
   perform su_settle_booking(bid);
   perform set_config('esm.wf_sync', 'off', true);
-  if p_qty > 0 then
-    perform su_notify('su_flow_approved', '📦 CC ' || bk.cost_center || ' แก้รายการที่ตีกลับแล้ว รอตรวจ MAX', array['ผู้แก้: ' || coalesce(nm, '-')], su_keeper_ids(), '/store-usage?tab=combine', 'su_bookings', bid);
+  if p_qty > 0 and fits is not true then
+    perform su_notify('su_flow_approved', '📦 CC ' || bk.cost_center || ' แก้รายการที่ตีกลับแล้ว รอตรวจ MAX', array['ผู้แก้: ' || coalesce(nm, '-')], su_keeper_ids(), '/store-usage?tab=receive&sec=order', 'su_bookings', bid);
   end if;
   return jsonb_build_object('ok', true);
 end $$;
@@ -434,7 +442,7 @@ create or replace function public.su_open_order(p_month text, p_lines jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare e jsonb; oid uuid; no text; nm text; oo numeric; it su_items%rowtype; k int := 0; ym text := to_char(now() at time zone 'Asia/Bangkok', 'YYMM');
 begin
-  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ ตั้งค่า › ผู้ดูแล)'; end if;
+  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ คลัง › MAX/MIN + งบ › ผู้ดูแล)'; end if;
   if jsonb_array_length(coalesce(p_lines, '[]')) = 0 then raise exception 'ไม่มีรายการที่ต้องสั่งซื้อ'; end if;
   perform pg_advisory_xact_lock(hashtext('su_open_order'));
   select full_name into nm from profiles where id = auth.uid();
@@ -443,7 +451,7 @@ begin
   for e in select * from jsonb_array_elements(p_lines) loop
     select * into it from su_items where id = (e->>'item_id')::uuid;
     if not found then raise exception 'ไม่พบรายการในทะเบียน'; end if;
-    select coalesce(sum(ol.qty - ol.received_qty), 0) into oo from su_order_lines ol join su_orders o on o.id = ol.order_id where o.status = 'open' and ol.item_id = it.id;
+    select coalesce(sum(ol.qty - ol.received_qty - ol.closed_qty), 0) into oo from su_order_lines ol join su_orders o on o.id = ol.order_id where o.status = 'open' and ol.item_id = it.id;
     if oo <> coalesce((e->>'seen_on_order')::numeric, 0) then raise exception '% มีใบสั่งซื้อค้างรับเปลี่ยนไปแล้ว (%) — โหลดใหม่ก่อนสั่ง', it.name, oo; end if;
     insert into su_order_lines (order_id, item_id, need_qty, qty, price_snap) values (oid, it.id, (e->>'need')::numeric, (e->>'qty')::numeric, it.unit_price);
     k := k + 1;
@@ -458,7 +466,7 @@ create or replace function public.su_receive_order(p_id uuid, p_lines jsonb, p_n
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare o su_orders%rowtype; e jsonb; l su_order_lines%rowtype; q numeric; k int := 0; got uuid[] := '{}'; r record; left_n int;
 begin
-  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ ตั้งค่า › ผู้ดูแล)'; end if;
+  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ คลัง › MAX/MIN + งบ › ผู้ดูแล)'; end if;
   select * into o from su_orders where id = p_id for update;
   if not found or o.status <> 'open' then raise exception 'ใบสั่งซื้อนี้รับครบหรือปิดไปแล้ว'; end if;
   for e in select x from jsonb_array_elements(coalesce(p_lines, '[]')) x order by x->>'id' loop
@@ -467,45 +475,73 @@ begin
     continue when q = 0;
     select * into l from su_order_lines where id = (e->>'id')::uuid and order_id = o.id for update;
     if not found then raise exception 'ไม่พบรายการนี้ในใบสั่งซื้อ'; end if;
-    if q > l.qty - l.received_qty then raise exception 'รับเกินที่ค้างรับ (ค้าง %)', l.qty - l.received_qty; end if;
+    if q > l.qty - l.received_qty - l.closed_qty then raise exception 'รับเกินที่ค้างรับ (ค้าง %)', l.qty - l.received_qty - l.closed_qty; end if;
     perform su_move('receive', l.item_id, q, null, 'order', o.id, concat_ws(' · ', 'รับตามใบสั่ง ' || o.order_no, nullif(trim(p_note), '')));
     update su_order_lines set received_qty = received_qty + q where id = l.id;
     got := got || l.item_id; k := k + 1;
   end loop;
   if k = 0 then raise exception 'ใส่จำนวนที่รับอย่างน้อย 1 รายการ'; end if;
-  select count(*) into left_n from su_order_lines where order_id = o.id and received_qty < qty;
+  select count(*) into left_n from su_order_lines where order_id = o.id and received_qty + closed_qty < qty;
   update su_orders set status = case when left_n = 0 then 'received' else 'open' end, updated_at = now() where id = o.id;
   -- บอกหน่วยงานที่รอของที่เพิ่งเข้า
   for r in select b.id, b.cost_center, b.created_by, array_agg(i.name || ' ค้างจ่าย ' || (l2.qty_confirmed - l2.issued_qty) || ' ' || i.uom) t
              from su_booking_lines l2 join su_bookings b on b.id = l2.booking_id join su_items i on i.id = l2.item_id
             where b.status = 'approved' and l2.decision in ('pass', 'reduced', 'over_ok') and l2.issued_qty < l2.qty_confirmed and l2.item_id = any(got)
             group by b.id, b.cost_center, b.created_by loop
-    perform su_notify('su_flow_arrived', '🚚 ของเข้าสโตร์แล้ว — CC ' || r.cost_center, r.t[1:10], array[r.created_by], '/store-usage?tab=mine&cc=' || r.cost_center, 'su_bookings', r.id);
+    perform su_notify('su_flow_arrived', '🚚 ของเข้าสโตร์แล้ว — CC ' || r.cost_center, r.t[1:10], array[r.created_by], '/store-usage?tab=issue&sec=docs&cc=' || r.cost_center, 'su_bookings', r.id);
   end loop;
   return jsonb_build_object('ok', true, 'lines', k, 'left', left_n);
 end $$;
 revoke all on function public.su_receive_order(uuid, jsonb, text) from public, anon;
 grant execute on function public.su_receive_order(uuid, jsonb, text) to authenticated;
 
-create or replace function public.su_close_order(p_id uuid, p_reason text)
+-- เลิกรอของที่ค้างรับ 1 รายการ (ผู้ขายส่งไม่ได้ ฯลฯ) — ยอดที่เลิกรอกลับไปนับเป็น "ต้องสั่งซื้อ" เอง
+create or replace function public.su_close_order_line(p_id uuid, p_reason text)
 returns void language plpgsql security definer set search_path = public as $$
-declare n int;
+declare oid uuid; n int;
 begin
-  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ ตั้งค่า › ผู้ดูแล)'; end if;
-  if nullif(trim(p_reason), '') is null then raise exception 'ปิดใบสั่งซื้อที่ของไม่ครบต้องใส่เหตุผล'; end if;
-  update su_orders set status = 'closed', close_reason = trim(p_reason), updated_at = now() where id = p_id and status = 'open';
+  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ คลัง › MAX/MIN + งบ › ผู้ดูแล)'; end if;
+  if nullif(trim(p_reason), '') is null then raise exception 'เลิกรอของต้องใส่เหตุผล'; end if;
+  select order_id into oid from su_order_lines where id = p_id;
+  perform 1 from su_orders where id = oid and status = 'open' for update;
+  if not found then raise exception 'รายการนี้รับครบหรือเลิกรอไปแล้ว — โหลดใหม่'; end if;
+  update su_order_lines set closed_qty = qty - received_qty, close_reason = trim(p_reason) where id = p_id and received_qty + closed_qty < qty;
   get diagnostics n = row_count;
-  if n = 0 then raise exception 'ใบสั่งซื้อนี้รับครบหรือปิดไปแล้ว'; end if;
+  if n = 0 then raise exception 'รายการนี้รับครบหรือเลิกรอไปแล้ว — โหลดใหม่'; end if;
+  if not exists (select 1 from su_order_lines where order_id = oid and received_qty + closed_qty < qty) then
+    update su_orders set status = 'closed', close_reason = trim(p_reason), updated_at = now() where id = oid;
+  end if;
 end $$;
-revoke all on function public.su_close_order(uuid, text) from public, anon;
-grant execute on function public.su_close_order(uuid, text) to authenticated;
+revoke all on function public.su_close_order_line(uuid, text) from public, anon;
+grant execute on function public.su_close_order_line(uuid, text) to authenticated;
+
+-- ปรับสต๊อก: บันทึกยอดนับจริงทั้งชุดครั้งเดียว (ล้มรายการเดียว = ไม่บันทึกทั้งชุด) — p_cc ว่าง = สโตร์กลาง
+--   p_lines = [{ item_id, qty, seen }] · seen = ยอดในระบบที่จอเห็นตอนนับ (ไม่ตรง = มีของเข้าออกระหว่างนับ → หยุดให้นับใหม่)
+create or replace function public.su_count(p_cc text, p_lines jsonb, p_note text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e record; cc text := nullif(trim(p_cc), ''); now_qty numeric; nm text; k int := 0;
+begin
+  for e in select (x->>'item_id')::uuid as item, (x->>'qty')::numeric as qty, (x->>'seen')::numeric as seen from jsonb_array_elements(coalesce(p_lines, '[]')) x order by 1 loop
+    select name into nm from su_items where id = e.item for update;
+    if not found then raise exception 'ไม่พบรายการนี้ในทะเบียน'; end if;
+    if cc is null then select store_qty into now_qty from su_items where id = e.item;
+    else select on_hand into now_qty from su_cc_items where cost_center = cc and item_id = e.item for update; end if;
+    if e.seen is not null and coalesce(now_qty, 0) <> e.seen then raise exception '% ยอดในระบบเปลี่ยนจาก % เป็น % ระหว่างนับ — โหลดใหม่แล้วตรวจอีกครั้ง', nm, e.seen, coalesce(now_qty, 0); end if;
+    perform su_move(case when cc is null then 'count_store' else 'count_cc' end, e.item, e.qty, cc, null, null, coalesce(nullif(trim(p_note), ''), 'ปรับสต๊อก'));
+    k := k + 1;
+  end loop;
+  if k = 0 then raise exception 'ยังไม่ได้ใส่ยอดนับ'; end if;
+  return jsonb_build_object('ok', true, 'lines', k);
+end $$;
+revoke all on function public.su_count(text, jsonb, text) from public, anon;
+grant execute on function public.su_count(text, jsonb, text) to authenticated;
 
 -- สโตร์ยืนยันเตรียมของ = ตัดยอดทันที (สโตร์ − · หน่วยงาน + · เหมือนเบิกชิ้นงาน) · บางส่วนได้ — p_kind booking|request · p_lines = [{ id, qty }] · null = จ่ายที่ค้างทั้งหมด
 create or replace function public.su_issue_lines(p_kind text, p_id uuid, p_lines jsonb default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare st text; cc text; mon text; r record; q numeric; k int := 0; left_n int; nm text; done boolean := false;
 begin
-  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ ตั้งค่า › ผู้ดูแล)'; end if;
+  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ คลัง › MAX/MIN + งบ › ผู้ดูแล)'; end if;
   if p_kind = 'booking' then select status, cost_center, month into st, cc, mon from su_bookings where id = p_id for update;
   elsif p_kind = 'request' then select status, cost_center, null into st, cc, mon from su_requests where id = p_id for update;
   else raise exception 'ชนิดใบไม่รู้จัก: %', p_kind; end if;
@@ -559,7 +595,7 @@ create or replace function public.su_return_request(p_id uuid, p_reason text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare rq su_requests%rowtype;
 begin
-  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ ตั้งค่า › ผู้ดูแล)'; end if;
+  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ คลัง › MAX/MIN + งบ › ผู้ดูแล)'; end if;
   if nullif(trim(p_reason), '') is null then raise exception 'ตีกลับต้องใส่เหตุผล'; end if;
   select * into rq from su_requests where id = p_id for update;
   if not found or rq.status <> 'approved' then raise exception 'ตีกลับได้เฉพาะใบเบิกที่รอสโตร์เตรียมของ'; end if;
@@ -567,7 +603,7 @@ begin
   perform set_config('esm.wf_sync', 'on', true);
   update su_requests set status = 'rejected', reject_reason = trim(p_reason) where id = p_id;
   perform set_config('esm.wf_sync', 'off', true);
-  perform su_notify('su_flow_returned', '↩ ใบเบิกด่วน ' || coalesce(rq.doc_no, '') || ' CC ' || rq.cost_center || ' ถูกตีกลับ', array[trim(p_reason)], array[rq.created_by], '/store-usage?tab=mine&cc=' || rq.cost_center, 'su_requests', p_id);
+  perform su_notify('su_flow_returned', '↩ ใบเบิกด่วน ' || coalesce(rq.doc_no, '') || ' CC ' || rq.cost_center || ' ถูกตีกลับ', array[trim(p_reason)], array[rq.created_by], '/store-usage?tab=issue&sec=docs&cc=' || rq.cost_center, 'su_requests', p_id);
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.su_return_request(uuid, text) from public, anon;
@@ -578,7 +614,7 @@ create or replace function public.su_deliver(p_kind text, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare cc text; maker uuid; no text; nm text; sent text[];
 begin
-  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ ตั้งค่า › ผู้ดูแล)'; end if;
+  if not su_is_keeper() then raise exception 'เฉพาะผู้ดูแล Store Usage (ตั้งรายชื่อที่ คลัง › MAX/MIN + งบ › ผู้ดูแล)'; end if;
   if p_kind = 'booking' then select cost_center, created_by, doc_no into cc, maker, no from su_bookings where id = p_id for update;
   elsif p_kind = 'request' then select cost_center, created_by, doc_no into cc, maker, no from su_requests where id = p_id for update;
   else raise exception 'ชนิดใบไม่รู้จัก: %', p_kind; end if;
@@ -599,7 +635,7 @@ begin
   end if;
   perform set_config('esm.wf_sync', 'off', true);
   perform su_notify('su_flow_issued', '🚚 สโตร์ส่งของแล้ว ' || coalesce(no, '') || ' — CC ' || cc || ' กดรับของ', sent[1:10], array[maker],
-    '/store-usage?tab=mine&cc=' || cc, case when p_kind = 'booking' then 'su_bookings' else 'su_requests' end, p_id);
+    '/store-usage?tab=issue&sec=docs&cc=' || cc, case when p_kind = 'booking' then 'su_bookings' else 'su_requests' end, p_id);
   return jsonb_build_object('ok', true, 'lines', array_length(sent, 1));
 end $$;
 revoke all on function public.su_deliver(text, uuid) from public, anon;
@@ -708,7 +744,7 @@ begin
     perform set_config('esm.wf_sync', 'off', true);
   end if;
   if nshort > 0 then
-    perform su_notify('su_flow_short', '⚠️ CC ' || cc || ' รับของไม่ครบ ' || coalesce(no, '') || ' · ' || nshort || ' รายการ', lst[1:10], su_keeper_ids(), '/store-usage?tab=issue', case when p_kind = 'booking' then 'su_bookings' else 'su_requests' end, p_id);
+    perform su_notify('su_flow_short', '⚠️ CC ' || cc || ' รับของไม่ครบ ' || coalesce(no, '') || ' · ' || nshort || ' รายการ', lst[1:10], su_keeper_ids(), '/store-usage?tab=issue&sec=docs', case when p_kind = 'booking' then 'su_bookings' else 'su_requests' end, p_id);
   end if;
   return jsonb_build_object('ok', true, 'lines', k, 'short', nshort, 'done', done);
 end $$;
@@ -765,12 +801,12 @@ grant execute on function public.su_short_confirm(uuid, boolean) to authenticate
 insert into public.notification_rules
   (event_key, label, category, is_enabled, sort_order, channel_ids, inapp_roles, inapp_sections, inapp_depts, inapp_match_section, link, inapp_cast, can_mute)
 values
-  ('su_flow_approved', '📦 Store Usage: มีใบส่งมารอผู้ดูแล', 'stock', true, 366, '{}', array['planner_store'], '{}', '{}', false, '/store-usage?tab=combine', 'fallback', false),
-  ('su_flow_returned', '📦 Store Usage: ผู้ดูแลตีกลับ/ลดจำนวน (แจ้งผู้จอง)', 'stock', true, 367, '{}', '{}', '{}', '{}', false, '/store-usage?tab=mine', 'fallback', false),
-  ('su_flow_arrived',  '📦 Store Usage: ของที่จองเข้าสโตร์แล้ว (แจ้งผู้จอง)', 'stock', true, 368, '{}', '{}', '{}', '{}', false, '/store-usage?tab=mine', 'fallback', true),
-  ('su_flow_issued',   '📦 Store Usage: สโตร์ส่งของแล้ว รอกดรับ (แจ้งผู้ขอ)', 'stock', true, 369, '{}', '{}', '{}', '{}', false, '/store-usage?tab=mine', 'fallback', true),
-  ('su_flow_short',    '📦 Store Usage: รับของไม่ครบ รอเคลียร์ (แจ้งผู้ดูแล)', 'stock', true, 371, '{}', array['planner_store'], '{}', '{}', false, '/store-usage?tab=issue', 'fallback', false),
-  ('su_flow_cutoff',   '📦 Store Usage: ใกล้ปิดรอบจอง (แจ้งผู้จองของหน่วยงาน)', 'stock', true, 370, '{}', '{}', '{}', '{}', false, '/store-usage?tab=shop', 'fallback', true)
+  ('su_flow_approved', '📦 Store Usage: มีใบส่งมารอผู้ดูแล', 'stock', true, 366, '{}', array['planner_store'], '{}', '{}', false, '/store-usage?tab=receive&sec=order', 'fallback', false),
+  ('su_flow_returned', '📦 Store Usage: ผู้ดูแลตีกลับ/ลดจำนวน (แจ้งผู้จอง)', 'stock', true, 367, '{}', '{}', '{}', '{}', false, '/store-usage?tab=issue&sec=docs', 'fallback', false),
+  ('su_flow_arrived',  '📦 Store Usage: ของที่จองเข้าสโตร์แล้ว (แจ้งผู้จอง)', 'stock', true, 368, '{}', '{}', '{}', '{}', false, '/store-usage?tab=issue&sec=docs', 'fallback', true),
+  ('su_flow_issued',   '📦 Store Usage: สโตร์ส่งของแล้ว รอกดรับ (แจ้งผู้ขอ)', 'stock', true, 369, '{}', '{}', '{}', '{}', false, '/store-usage?tab=issue&sec=docs', 'fallback', true),
+  ('su_flow_short',    '📦 Store Usage: รับของไม่ครบ รอเคลียร์ (แจ้งผู้ดูแล)', 'stock', true, 371, '{}', array['planner_store'], '{}', '{}', false, '/store-usage?tab=issue&sec=docs', 'fallback', false),
+  ('su_flow_cutoff',   '📦 Store Usage: ใกล้ปิดรอบจอง (แจ้งผู้จองของหน่วยงาน)', 'stock', true, 370, '{}', '{}', '{}', '{}', false, '/store-usage?tab=receive&sec=booking', 'fallback', true)
 on conflict (event_key) do nothing;
 
 create or replace function public.su_cutoff_scan(p_today date default (now() at time zone 'Asia/Bangkok')::date)
@@ -793,7 +829,7 @@ begin
       join role_permissions rp on rp.role = p.role and rp.permission_key = 'su:book' and rp.allowed
      group by nd.code
   loop
-    perform su_notify('su_flow_cutoff', '⏰ CC ' || r.cc || ' ยังไม่ส่งใบจองรอบ ' || mon, array['ปิดรับจองวันที่ 7'], r.uids, '/store-usage?tab=shop&cc=' || r.cc, 'su_bookings', null);
+    perform su_notify('su_flow_cutoff', '⏰ CC ' || r.cc || ' ยังไม่ส่งใบจองรอบ ' || mon, array['ปิดรับจองวันที่ 7'], r.uids, '/store-usage?tab=receive&sec=booking&cc=' || r.cc, 'su_bookings', null);
     n := n + 1;
   end loop;
   return n;
@@ -809,7 +845,7 @@ on conflict (doc_key) do nothing;
 notify pgrst, 'reload schema';
 
 -- ตรวจผล:
---   select proname from pg_proc where proname in ('su_is_keeper','su_decide_lines','su_resubmit_line','su_open_order','su_receive_order','su_close_order','su_issue_lines','su_confirm_receipt','su_return_request','su_deliver','su_short_propose','su_short_confirm');  -- 12
+--   select proname from pg_proc where proname in ('su_is_keeper','su_decide_lines','su_resubmit_line','su_open_order','su_receive_order','su_close_order_line','su_count','su_issue_lines','su_confirm_receipt','su_return_request','su_deliver','su_short_propose','su_short_confirm');  -- 13
 --   select position('su_is_keeper()' in prosrc) > 0 from pg_proc where proname = 'su_move';   -- t
 --   select count(*) from notification_rules where event_key like 'su\_flow\_%';                -- 6
 --   select jobname, schedule from cron.job where jobname = 'su-booking-cutoff';                -- 1

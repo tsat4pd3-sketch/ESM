@@ -3,8 +3,9 @@
    ใช้กับใบงานที่เดินเป็นขั้นตายตัว (RFQ · ต่อไป: ใบขอเดินทาง/ใบอนุมัติหลายชั้น) — UI-CONVENTIONS §6.30
 
    props:
-     steps   = [{ n, label, state: 'done'|'current'|'todo'|'skipped', tone?, who? }]  ← กฎการตัดสินขั้นอยู่ที่ utils ของโมดูล
+     steps   = [{ n, label, state: 'done'|'current'|'todo'|'skipped', tone?, who?, note? }]  ← กฎการตัดสินขั้นอยู่ที่ utils ของโมดูล
                skipped = ขั้นนี้ "ไม่ต้องทำ" อย่างเป็นทางการ (เช่น ข้าม QA) → ⏭ เหลือง **ห้ามวาด ✓ เขียว** (= โกหกว่ามีคนตรวจ)
+     note    = ข้อความใต้ป้ายของขั้นนั้น เช่น วันที่ทำ (26/12 · ไม่ส่ง = หน้าตาเดิม)
      compact = วงเล็ก ไม่มีป้ายใต้ (ป้ายอยู่ใน title) — ใช้ในแถวตาราง/การ์ดเล็ก · บรรทัด "รอ" ยังวาดเมื่อส่ง waiting
      waiting = 'ใคร — ทำอะไร' (null = ไม่มีคนต้องทำต่อ)                 ← ข้อความจาก utils เช่นกัน ห้ามแต่งในหน้า
      unknown = true เมื่อสถานะอ่านไม่ออก → เขียนบอก ไม่เดา
@@ -47,6 +48,7 @@ export default function StepFlow({ steps = [], waiting = null, unknown = false, 
                   color: s.state === 'current' ? 'var(--text)' : s.state === 'done' ? (s.tone ? statusColor(s.tone) : 'var(--text2)') : s.state === 'skipped' ? statusColor('warn') : 'var(--muted)',
                   fontWeight: s.state === 'current' ? 800 : 600 }}>
                   {tr(s.label)}{s.state === 'skipped' ? tr(" (ข้าม)") : ''}
+                  {s.note && <div style={{ fontWeight: 600, color: 'var(--muted)' }}>{s.note}</div>}
                   {s.who && s.state === 'current' && <div style={{ fontWeight: 600, color: 'var(--muted)' }}>{s.who}</div>}
                 </div>
               )}
