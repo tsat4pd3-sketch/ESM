@@ -1629,11 +1629,15 @@ table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([c
   padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; white-space: nowrap; cursor: pointer;
 }
 .ui-sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
-.ui-sort-btn.tight, :is([data-core-topbar] ~ *) th > .ui-sort-btn.tight { flex-direction: column; justify-content: center; align-items: center; gap: 0; padding: 0; line-height: 1.25; }
-.ui-sort-arrows { width: 11px; height: 15px; flex: none; fill: currentColor; }
-.ui-sort-arrows path { opacity: .45; }
-.ui-sort-arrows path.on { opacity: 1; fill: var(--accent); }
-.ui-sort-btn.sorted .ui-sort-arrows path:not(.on) { opacity: .2; }
+.ui-sort-btn[data-auto-sort] { white-space: inherit; }
+/* ลูกศรซ่อนไว้ ไม่กินที่ในคอลัมน์ (26/12 คำสั่ง user) — โผล่ตอนเมาส์ชี้ (คู่) และตอนคอลัมน์นั้นถูกเรียงอยู่ (อันเดียวตามทิศ) */
+.ui-sort-btn { position: relative; }
+.ui-sort-arrows { position: absolute; right: -9px; top: 50%; width: 9px; height: 13px; transform: translateY(-50%); fill: currentColor; opacity: 0; pointer-events: none; }
+th:last-child > .ui-sort-btn > .ui-sort-arrows { right: -3px; }   /* คอลัมน์ท้าย ไม่ยื่นพ้นตาราง */
+.ui-sort-btn:focus-visible .ui-sort-arrows, .ui-sort-btn.sorted .ui-sort-arrows { opacity: 1; }
+.ui-sort-btn.sorted { color: var(--accent); }
+.ui-sort-btn.sorted .ui-sort-arrows path:not(.on) { opacity: 0; }
+@media (hover: hover) { .ui-sort-btn:hover .ui-sort-arrows { opacity: 1; } }
 @media (hover: hover) { .ui-crumbs > button:hover, .ui-sort-btn:hover { color: var(--accent); } }
 @media (max-width: 768px) {
   .ui-filter-bar, .ui-filter-group { flex-wrap: wrap; }
@@ -1678,7 +1682,7 @@ tr.row-pick.picked > td { background: var(--accent-dim) !important; box-shadow: 
 tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* ══ 📋 ตารางมาตรฐานเดียวทุกหน้า บนจอคอมที่มีแถบบน (25/12 · user "ตรวจสอบแล้วทำ Std ให้เหมือนกัน" · ui-standard §5 · UI §6.75) ══
-   หัว = พื้น --core-head ชื่อคอลัมน์อยู่กลางทุกคอลัมน์ (ลูกศรเรียงชิดขวา) · เส้นแบ่งคอลัมน์ --core-grid · ตัวเลขในแถวชิดขวาเหมือนเดิม
+   หัว = พื้น --core-head ชื่อคอลัมน์อยู่กลางทุกคอลัมน์ (ลูกศรเรียงซ่อนไว้ โผล่ตอนชี้/กด) · เส้นแบ่งคอลัมน์ --core-grid · ตัวเลขในแถวชิดขวาเหมือนเดิม
    ยกเว้น: ตารางที่สีหัวมีความหมาย / แบบฟอร์มกระดาษ = `data-own-head` */
 @media (min-width: 769px) {
   :is([data-core-topbar] ~ *) table:not([data-own-head]) > thead > tr > th {
@@ -1688,8 +1692,7 @@ tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2
   }
   :is([data-core-topbar] ~ *) table:not([data-own-head]) > tbody > tr > td { border-right: 1px solid var(--core-grid) !important; border-top-color: var(--core-grid) !important; border-bottom-color: var(--core-grid) !important; }
   :is([data-core-topbar] ~ *) table:not([data-own-head]) > :is(thead, tbody) > tr > :is(th, td):last-child { border-right: none !important; }
-  :is([data-core-topbar] ~ *) th > .ui-sort-btn { position: relative; justify-content: center; padding: 0 15px 0 2px; }
-  :is([data-core-topbar] ~ *) th > .ui-sort-btn:not(.tight) > .ui-sort-arrows { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+  :is([data-core-topbar] ~ *) th > .ui-sort-btn { justify-content: center; }
   /* กล่องขาวหุ้มหน้ากิจกรรม — ตาราง/แถวตัวกรองวางบนพื้นหน้าเหมือนหน้าอื่น */
   :is([data-core-topbar] ~ *) [data-activity-card] { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
 }

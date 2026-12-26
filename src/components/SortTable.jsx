@@ -1,4 +1,4 @@
-import { Children, Fragment, cloneElement, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Children, Fragment, cloneElement, isValidElement, useLayoutEffect, useRef, useState } from 'react';
 import useLang from '../utils/useLang';
 import { NO_SORT, nextSort } from '../utils/tableSort';
 import RowFold, { FoldButton, ROW_FOLD_MAX } from './RowFold';
@@ -76,12 +76,6 @@ export default function SortTable({ limit = Infinity, children, ...props }) {
   const [order, setOrder] = useState(null);  // { sig, keys } คีย์แถวตามลำดับที่เรียงแล้ว
 
   const [all, setAll] = useState(false);     // กาง RowFold แล้ว
-  const [tight, setTight] = useState(false); // ใส่ลูกศรข้างชื่อแล้วตารางล้นกรอบ ⇒ ลูกศรลงใต้ชื่อคอลัมน์
-  useEffect(() => {
-    const again = () => setTight(false);
-    window.addEventListener('resize', again);
-    return () => window.removeEventListener('resize', again);
-  }, []);
 
   const kids = Children.toArray(children);
   const body = kids.find((k) => k.type === 'tbody');
@@ -103,7 +97,6 @@ export default function SortTable({ limit = Infinity, children, ...props }) {
     const info = ref.current && base.every((r) => isValidElement(r)) ? inspect(ref.current, shown) : null;
     const next = info ? info.cols.map((c) => (c ? '1' : '0')).join('') : '';
     if (next !== cols) setCols(next);
-    else if (next && !tight && ref.current.scrollWidth > ref.current.parentElement.clientWidth + 1) setTight(true);
     if (!sort.dir) { if (order) setOrder(null); return; }
     if (!info) { setSort(NO_SORT); return; }
     if (cut && !measuring) return;
@@ -130,7 +123,7 @@ export default function SortTable({ limit = Infinity, children, ...props }) {
     if (cols[i] !== '1' || el.props.onClick || el.props.children == null) return el;
     const dir = sort.key === i ? sort.dir : 0;
     return cloneElement(el, { 'aria-sort': dir === 1 ? 'ascending' : dir === -1 ? 'descending' : 'none' },
-      <button type="button" data-auto-sort="" className={`ui-sort-btn${tight ? ' tight' : ''}${dir ? ' sorted' : ''}`} onClick={() => setSort(nextSort(sort, i))}>
+      <button type="button" data-auto-sort="" className={`ui-sort-btn${dir ? ' sorted' : ''}`} onClick={() => setSort(nextSort(sort, i))}>
         <span>{el.props.children}</span>
         <SortArrows dir={dir} />
       </button>);
