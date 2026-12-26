@@ -406,4 +406,4 @@ grant execute on function public.chk_rights(text, int), public.chk_can_manage(te
   public.chk_issue_fix(uuid, text, text, text), public.chk_issue_verify(uuid, boolean, text, text), public.chk_copy_year(text, int) to authenticated;
 
 notify pgrst, 'reload schema';
--- ⏳ ยังไม่ลงฐานจริง (รอ user เคาะ)
+-- ✅ ลงฐานจริงแล้ว 2026-12-26 17:30 (user กด "ขึ้นระบบเลย")
