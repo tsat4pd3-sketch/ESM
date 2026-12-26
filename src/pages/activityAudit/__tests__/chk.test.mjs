@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { areaRows, auditSummary, issueState, itemsToCheck, monthPercents, peopleRows, percentBy } from '../chk.js';
+import { areaRows, auditSummary, issueState, itemsToCheck, monthPercents, peopleRows, percentBy, rotateWeeks, yearWeeks } from '../chk.js';
 
 const topics = [{ chk_topic: 't2', topic_no: 2 }, { chk_topic: 't1', topic_no: 1 }];
 const it = (chk_item, chk_topic, item_no, is_open = true) => ({ chk_item, chk_topic, item_no, item_name: chk_item, score_max: 5, is_open });
@@ -51,4 +51,19 @@ test('1 คนหลายกิจกรรม = 1 แถว · คนที่
   assert.deepEqual(r.map(p => p.code), ['2', '1']);
   assert.deepEqual(r[0].acts, [{ activity: 'act02', roles: ['ประธาน'] }, { activity: 'act07', roles: ['ผู้ตรวจ'] }]);
   assert.deepEqual(r[1].acts[0].roles, ['หัวหน้าทีม']);
+});
+
+test('📅 สัปดาห์ของปี = จันทร์ถึงอาทิตย์ ครบทุกวัน · คาบเกี่ยวปีใหม่อยู่ทั้ง 2 ปี', () => {
+  const w = yearWeeks(2026);
+  assert.deepEqual([w[0], w[w.length - 1]], [{ no: 1, start: '2025-12-29', end: '2026-01-04' }, { no: 53, start: '2026-12-28', end: '2027-01-03' }]);
+  assert.equal(yearWeeks(2027)[0].start, '2026-12-28');
+});
+test('📅 วนหัวข้อตามลำดับที่เลือก เฉพาะช่วงที่กำหนด', () => {
+  const w = yearWeeks(2026);
+  assert.deepEqual(rotateWeeks(w, ['b', 'a'], '2026-12-14', '2026-12-28').map(x => [x.week_start, x.chk_topic]), [['2026-12-14', 'b'], ['2026-12-21', 'a'], ['2026-12-28', 'b']]);
+  assert.deepEqual(rotateWeeks(w, [], '2026-12-14', '2026-12-28'), []);
+});
+test('📅 กรองสัปดาห์ = เฉพาะใบในสัปดาห์นั้น', () => {
+  const audits = [{ chk_audit: '1', act_area: 'x', topics: ['t'], audited_on: '2026-12-20' }, { chk_audit: '2', act_area: 'x', topics: ['t'], audited_on: '2026-12-21' }];
+  assert.deepEqual(areaRows({ areas: [{ act_area: 'x' }], audits, month: 'week', week: { start: '2026-12-21', end: '2026-12-27' } }).map(r => r.key), ['2']);
 });

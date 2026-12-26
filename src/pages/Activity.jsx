@@ -61,7 +61,7 @@ export default function Activity() {
   const [teamTick, setTeamTick] = useState(0);
   const teamSec = sec.key === 'team' && (tab === 'setting' || tab === 'dashboard');
   const team = useTeamSetting({ activity: code, year, yearPick, canEdit, tick: teamTick, q: '', reload: () => setTeamTick(t => t + 1), active: teamSec && !!code,
-    view: tab === 'dashboard' ? 'chart' : 'table', committeeTitle: `${tr('คณะกรรมการ')} ${title}` });
+    view: tab === 'dashboard' ? 'chart' : 'table', committeeTitle: `${tr('คณะกรรมการ')} ${title}`, sheetName: act?.audit ? title : undefined });
   const plan = usePlanSetting({ dbTable: 'act_task', activity: code, year, yearPick, canEdit, tick: planTick, q: '', reload: () => setPlanTick(t => t + 1), active: planSec && !!code, view: tab === 'dashboard' ? 'gantt' : 'table' });
 
   const notYet = (what) => () => toast.info(`${tr(what)} — ${tr('ยังไม่เชื่อมฐานข้อมูล (หน้ากิจกรรมยังเป็นโครง)')}`);

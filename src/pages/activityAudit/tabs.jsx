@@ -10,10 +10,11 @@ import { CheckState } from '../../components/StdCheck';
 import { askConfirm } from '../../utils/askConfirm';
 import { checkWrite } from '../../utils/dbWrite';
 import { fmtDate, monthsShort, yearDisplay } from '../../utils/dateFormat';
+import { weekMonday } from '../../utils/timeRange';
 import { localDateStr } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
 import { Blank, Body, PICK_FIRST, Table, num, td, useSuPick, useSuTools } from '../storeUsage/suUi';
-import { ISSUE_STATE, areaRows, issueState, monthPercents, peopleRows, percentBy } from './chk.js';
+import { ISSUE_STATE, areaRows, issueState, monthPercents, peopleRows, percentBy, yearWeeks } from './chk.js';
 import { loadAuditDetail, loadAudits, loadIssues, loadParts, loadPeople, useLoad } from './useChk.js';
 import { KEEP, areaLabel, names, sel } from './parts';
 import AuditModal from './AuditModal';
@@ -29,14 +30,19 @@ const AreaSelect = ({ areas, value, onChange }) => (
 
 export function CheckTab({ activity, year, base, lead, q, tick, reload }) {
   const l = useLoad(`audit|${activity.code}|${year}`, tick, () => loadAudits(activity.code, year));
-  const [month, setMonth] = useState(() => thisMonth(year));
-  const [topic, setTopic] = useState('');
+  /* 📅 มีแผนของสัปดาห์นี้ = เปิดมาที่สัปดาห์นี้ + หัวข้อตามแผน · ไม่มีแผน = เดือนนี้ ทุกหัวข้อ */
+  const today = localDateStr();
+  const week = today.startsWith(String(year)) ? yearWeeks(year).find(w => w.start === weekMonday(today)) : null;
+  const planned = (week && base.plan.find(p => p.week_start === week.start)?.chk_topic) || '';
+  const first = { month: planned ? 'week' : thisMonth(year), topic: planned };
+  const [month, setMonth] = useState(first.month);
+  const [topic, setTopic] = useState(first.topic);
   const [open, setOpen] = useState(null);   // { edit?, detail?, area? }
   const { cfg, topics, items, areas, rights } = base;
   const areaOf = new Map(areas.map(a => [a.act_area, a]));
   const topicName = (ids) => topics.filter(t => ids.includes(t.chk_topic)).map(t => t.topic_name).join(', ');
   const needle = q.trim().toLowerCase();
-  const rows = areaRows({ areas, audits: l.data || [], month, topic })
+  const rows = areaRows({ areas, audits: l.data || [], month, week: month === 'week' ? week : null, topic })
     .filter(r => !needle || `${areaLabel(areaOf.get(r.act_area))} ${r.audit_no || ''} ${names(r.auditors)}`.toLowerCase().includes(needle));
   const pick = useSuPick(rows, r => r.key);
   const cur = pick.cur;
@@ -59,12 +65,13 @@ export function CheckTab({ activity, year, base, lead, q, tick, reload }) {
     <Body>
       <StdFilterBar crumbs={[{ label: 'ตรวจตามพื้นที่' }]}>{lead}
         <select style={sel} value={topic} onChange={e => setTopic(e.target.value)} aria-label={tr('หัวข้อย่อย')}>
-          <option value="">{tr('ทุกหัวข้อย่อย')}</option>{topics.filter(t => t.is_open).map(t => <option key={t.chk_topic} value={t.chk_topic}>{t.topic_name}</option>)}
+          <option value="">{tr('ทุกหัวข้อย่อย')}</option>{topics.filter(t => t.is_open || t.chk_topic === topic).map(t => <option key={t.chk_topic} value={t.chk_topic}>{t.topic_name}</option>)}
         </select>
-        <select style={sel} value={month} onChange={e => setMonth(Number(e.target.value))} aria-label={tr('เดือน')}>
+        <select style={sel} value={month} onChange={e => { const v = e.target.value; setMonth(v === 'week' ? v : Number(v)); if (v === 'week' && planned) setTopic(planned); }} aria-label={tr('ช่วงเวลา')}>
+          {week && <option value="week">{`${tr('สัปดาห์นี้')} ${fmtDate(week.start)} - ${fmtDate(week.end)}`}</option>}
           <option value={0}>{tr('ทุกเดือน')}</option>{monthsShort().map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-        <ClearFiltersBtn keep={KEEP} onClear={(topic || month !== thisMonth(year)) ? () => { setTopic(''); setMonth(thisMonth(year)); } : undefined} />
+        <ClearFiltersBtn keep={KEEP} onClear={(topic !== first.topic || month !== first.month) ? () => { setTopic(first.topic); setMonth(first.month); } : undefined} />
       </StdFilterBar>
       {fallback}
       {!ready && <NoticeBar tone="warn">{tr('ยังตรวจไม่ได้ ต้องตั้งเกณฑ์และข้อตรวจที่ Setting หัวข้อ แบบตรวจ ก่อน')}</NoticeBar>}

@@ -66,7 +66,7 @@ export function suQuery(table, src = SU_ROWS) {
   const f = [], ord = []; let write = null, one = false, must = false, lim = Infinity
   const val = (r, c) => c.split('.').reduce((o, k) => o?.[k], r)
   const run = () => {
-    if (write) { log({ table, ...write }); const d = write.op === 'insert' && one ? { id: 'new-1' } : [{ id: 'new-1', user_id: 'x' }]; return { data: d, error: null } }
+    if (write) { log({ table, ...write }); if (write.op === 'upsert' && Array.isArray(write.v)) return { data: write.v.map((r, i) => ({ id: `new-${i}`, [table]: `new-${i}`, ...r })), error: null }; const d = write.op === 'insert' && one ? { id: 'new-1' } : [{ id: 'new-1', user_id: 'x' }]; return { data: d, error: null } }
     const rows = src[table].filter(r => f.every(g => g(r)))
       .sort((x, y) => { for (const [c, asc] of ord) { const d = String(val(x, c) ?? '').localeCompare(String(val(y, c) ?? '')); if (d) return asc ? d : -d } return 0 }).slice(0, lim)
     return { data: one ? rows[0] || (must ? { id: 'new-1', updated_at: '2026-12-26T00:00:00Z' } : null) : rows, error: null, count: rows.length }

@@ -10,6 +10,7 @@ import { tr } from '../../utils/i18n';
 const BUCKET = 'act-public';
 export const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 export const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
+export const pickChip = (on) => ({ padding: '5px 12px', borderRadius: 'var(--r-pill)', fontSize: 12, cursor: 'pointer', border: `1px solid ${on ? 'var(--green)' : 'var(--border2)'}`, background: on ? 'var(--green-dim)' : 'var(--card)', color: on ? 'var(--green)' : 'var(--text2)', fontWeight: on ? 700 : 400 });
 export const KEEP = ['sec'];   // หัวข้อที่เปิดอยู่ ไม่ใช่ตัวกรอง — ปุ่มล้างตัวกรองห้ามพาออกจากหัวข้อ
 export const areaLabel = (a) => (a ? `${a.area_code} ${a.act_area_name}` : '-');
 export const names = (list) => (list || []).map(p => p.name || p.code).join(', ') || '-';

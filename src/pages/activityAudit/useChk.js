@@ -20,15 +20,16 @@ const all = async (run, orderBy) => ok(await fetchAllPages(run, { orderBy }));
 
 /** แบบตรวจ + พื้นที่ + ทีม + สิทธิ์ ของกิจกรรม × ปี (ใช้ทุกแท็บ) */
 export const loadBase = async (activity, year) => {
-  const [cfg, topics, items, areas, team, rights] = await Promise.all([
+  const [cfg, topics, items, areas, team, rights, plan] = await Promise.all([
     supabase.from('chk_config').select('pass_percent, issue_score, due_days').eq('activity', activity).eq('year', year).maybeSingle(),
     supabase.from('chk_topic').select('chk_topic, topic_no, topic_name, is_open').eq('activity', activity).eq('year', year).order('topic_no'),
     fetchAllPages(() => supabase.from('chk_item').select('chk_item, chk_topic, item_no, item_name, score_max, is_open, chk_topic_row:chk_topic!inner(activity, year)').eq('chk_topic_row.activity', activity).eq('chk_topic_row.year', year), { orderBy: 'chk_item' }),
     supabase.from('act02_area').select('act_area, area_code, act_area_name, status').order('area_code'),
     supabase.from('act_team').select('employee_code, employee_name, role, unit, act_area').eq('activity', activity).eq('year', year).eq('status', 'Active').order('employee_code'),
     supabase.rpc('chk_rights', { p_activity: activity, p_year: year }),
+    supabase.from('chk_plan').select('week_start, chk_topic').eq('activity', activity).eq('year', year),
   ]);
-  return { cfg: cfg.error ? ok(cfg) : cfg.data, topics: ok(topics), items: ok(items), areas: ok(areas), team: ok(team), rights: { ...NO_RIGHTS, ...ok(rights) } };
+  return { cfg: cfg.error ? ok(cfg) : cfg.data, topics: ok(topics), items: ok(items), areas: ok(areas), team: ok(team), rights: { ...NO_RIGHTS, ...ok(rights) }, plan: ok(plan) };
 };
 export const loadAudits = (activity, year) => all(() => supabase.from('chk_audit')
   .select('chk_audit, audit_no, act_area, topics, audited_on, auditors, percent_score, pass_percent, result').eq('activity', activity).eq('year', year), 'chk_audit');
