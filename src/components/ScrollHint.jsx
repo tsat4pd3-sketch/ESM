@@ -18,6 +18,8 @@ import { tr } from '../utils/i18n';
      · **ห้ามกระพริบ** — ตาม Andon ของโปรเจค การกระพริบสงวนไว้ให้สัญญาณเตือนสีแดงเท่านั้น
      · **ไม่ใช้แถบเงาคลุมขอบล่าง** — ลองแล้วมันบังเนื้อหาแถวล่างสุด และสีเงาไปผูกกับธีม
        (ดำบนธีมสว่างดูผิด) · ชิปข้อความไทยชัดกว่าและไม่บังอะไร
+     · 26/12 (คำสั่ง user "มือถือ แท็บเล็ต ยังลอย") ชิปติดขอบบนของแถบล่าง ไม่ลอยกลางเนื้อหา ·
+       หน้าที่พอดีจอไม่ขึ้นชิป (index.css `body.has-mnav` หักความสูงแถบล่างแล้ว)
 ────────────────────────────────────────────────────────────────────────── */
 
 const NEAR_BOTTOM = 24;   // เหลือไม่ถึงเท่านี้ = ถือว่าถึงล่างสุดแล้ว
@@ -31,7 +33,7 @@ const LEARNED_PX  = 80;
 export default function ScrollHint() {
   const isMobile = useIsMobile();
   const [show, setShow] = useState(false);
-  const [lift, setLift] = useState(0);   // หน้ามีแถบบันทึกเกาะล่าง (.m-savebar) ⇒ ยกชิปขึ้นพ้นแถบ ไม่ทับปุ่มบันทึก (15/10)
+  const [lift, setLift] = useState(null);   // ระยะจากก้นจอ (px) ถึงของที่ชิปเกาะ · null = เกาะแถบล่างของแอป
   const targetRef = useRef(null);
   const learnedRef = useRef(new WeakSet());
   const { pathname } = useLocation();
@@ -61,8 +63,11 @@ export default function ScrollHint() {
 
     const check = () => {
       const el = pickTarget();
-      const bar = document.querySelector('.m-savebar, .m-stickfoot');
-      setLift(bar ? Math.round(bar.getBoundingClientRect().height) + 8 : 0);
+      /* ชิปเกาะขอบบนของ: แถบบันทึก (ตัวบนสุด = ของโมดัลที่เปิดอยู่) → ก้นกล่องเลื่อนของโมดัล → แถบล่างของแอป (null) */
+      const bar = [...document.querySelectorAll('.m-savebar, .m-stickfoot')].pop();
+      const inModal = el?.matches('.overlay, .modal-scroll, .m-scroll-host');
+      const edge = bar ? bar.getBoundingClientRect().top : inModal ? el.getBoundingClientRect().bottom : window.innerHeight;
+      setLift(edge < window.innerHeight ? Math.round(window.innerHeight - edge) : inModal ? 0 : null);
       targetRef.current = el;
       if (!el) return setShow(false);
       if (el.scrollTop > LEARNED_PX) learnedRef.current.add(el);
@@ -98,12 +103,12 @@ export default function ScrollHint() {
 
   return (
     <button onClick={jump} aria-label={tr('เลื่อนลงดูเนื้อหาต่อ')} style={{
-        position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: `calc(${10 + lift}px + var(--mnav-h, 0px))`, zIndex: 10001,
+        position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: lift ?? 'var(--mnav-h, 0px)', zIndex: 10001,
         display: 'flex', alignItems: 'center', gap: 6,
-        padding: '7px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer',
+        padding: '5px 16px', borderRadius: 'var(--r-md) var(--r-md) 0 0', cursor: 'pointer',
         fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
         color: 'var(--text)', background: 'var(--bg3-surf)',
-        border: '1px solid var(--border2)', boxShadow: 'var(--shadow-float)',
+        border: '1px solid var(--border2)', borderBottom: 0,
       }}>
       {tr("เลื่อนลงดูต่อ")} <span style={{ fontSize: 14, lineHeight: 1 }}>▾</span>
     </button>

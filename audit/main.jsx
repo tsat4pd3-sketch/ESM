@@ -234,10 +234,10 @@ function App(){
       <UserContext.Provider value={CTX}>
         {/* จำลองโครงเดียวกับ App จริง: main เลื่อนแนวตั้งอย่างเดียว */}
         {/* 📺 ?tvshell=1: main ไม่เลื่อนเอง (ทั้งเอกสารเลื่อน) เหมือน App จริง — ตัววนจอแบ่งส่วนด้วย window.scrollTo */}
-        <main id="mainbox" style={{ flex:1, minHeight:'100vh', paddingTop:14, background:'var(--bg)',
+        <main id="mainbox" style={{ flex:1, minHeight: matchMedia('(max-width:768px)').matches ? 0 : '100vh', paddingTop:14, background:'var(--bg)',
           ...(TV_SHELL ? { overflowX:'clip' } : { overflowY:'auto', overflowX:'hidden' }), minWidth:0 }}>
           {/* 🧭 20/12 ต้นแบบแถบบน Core — เฉพาะ localStorage esm_shell=core (uishot LS=) · ปิด = harness เดิมเป๊ะ */}
-          {CORE_SHELL && <TopHeader navItem={NAV_ITEMS.find(n => n.to === String(ENTRY).split('?')[0])} pathname={String(ENTRY).split('?')[0]} userName="2102899 ตัวอย่าง ผู้ใช้" />}
+          {CORE_SHELL && !matchMedia('(max-width:768px)').matches /* มือถือไม่มีแถบบน เหมือน App จริง */ && <TopHeader navItem={NAV_ITEMS.find(n => n.to === String(ENTRY).split('?')[0])} pathname={String(ENTRY).split('?')[0]} userName="2102899 ตัวอย่าง ผู้ใช้" />}
           <ScrollHint/><EB><Suspense fallback={<div>loading</div>}>{C ? <C {...(VARIANTS[name] || {})}/> : null}</Suspense></EB>
           {/* ToastContainer ต้องมีในหน้าปกติด้วย (05/10) — เดิมมีแค่ใน FeedbackLab ⇒ toast จากหน้าอื่น (เช่น "ขอบเขตนอกสังกัด" ของบอร์ด KPI) ไม่โผล่ ตรวจอัตโนมัติไม่ได้ */}
           <ToastContainer/><ConfirmHost/><TipHost/>

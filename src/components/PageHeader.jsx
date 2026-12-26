@@ -366,7 +366,7 @@ export default function PageHeader({
   ) : null;
   const row2After = isMobile ? headerSearch : row2Right;   // ของท้ายแถบแท็บ/Detail Bar
   const row2Below = compactSticky && isMobile && (toolBar || actionsBox) ? (
-    <div data-ph="toolbar-row" className="ph-chrome" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6, marginTop: -4 }}>{toolBar}{actionsBox}</div>
+    <div data-ph="toolbar-row" className="ph-chrome" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6, marginTop: tabsInPage ? -4 : 8 }}>{toolBar}{actionsBox}</div>
   ) : null;
   /* ปุ่มเฉพาะหน้า: หน้ามีแถวตัวกรอง (`StdFilterBar` / `FilterBar`) = ไปต่อท้ายแถวนั้น ใต้ปุ่มเพิ่ม/แก้ไข/ลบ · ไม่มี = แถวของตัวเอง — ห้ามเกิดแถวที่ 3 (user 25/12) */
   const extraSlot = pageTools?.extraSlot || null;
@@ -533,8 +533,7 @@ export default function PageHeader({
       /* 📌 sticky: พื้นทึบกันเนื้อหาทะลุ · z ต่ำกว่าแผงเมนู (997+) / กระดิ่ง (1200) · เว้นขวาพ้น 🔔 ให้แถบแท็บ (ชื่อหน้าย้ายมาเว้นที่นี่แทน) */
       ...(sticky ? { position: 'sticky', top: stickTop, zIndex: 50, background: 'var(--bg)',
         /* 28/11: ค้างทั้งก้อน (กิจกรรม) จอคอม = Tool Bar ชิดขวาสุด — 🔔 ลอยอยู่ระดับแถวชื่อหน้า ไม่ทับแถว Tool Bar · 09/12: เว้นเฉพาะตอนค้าง (`bellInset`) */
-        paddingRight: bellInset ? 52 : 0,
-        ...(isMobile ? { paddingLeft: 50 } : null) } : null) }}>
+        paddingRight: bellInset ? 52 : 0 } : null) }}>
       {!compact && !core && crumbs}
 
       {(!inHub || sub || actions) && !(core && compactSticky) && (

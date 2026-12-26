@@ -1144,6 +1144,10 @@ table.rec-list tr.rec-row-alert td:first-child, table.mo-list tr.mo-row-alert td
    class `has-mnav` ถูกใส่ที่ <body> เฉพาะตอนแถบโชว์ (มือถือ + คีย์บอร์ดปิด) ⇒ จอคอมไม่มี rule ไหนในบล็อกนี้ทำงาน
    ของที่ลอยชิดล่างจอต้องบวก `var(--mnav-h, 0px)` (toast/ไซเรน/ชิปเลื่อน/ปุ่มลอย/sticky bottom) */
 body.has-mnav { --mnav-h: calc(56px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--mnav-h); }
+/* 26/12 หน้าที่พอดีจอต้องไม่เลื่อนเปล่า (เดิมสูงเกินเท่าแถบล่างพอดี ⇒ ชิป "เลื่อนลงดูต่อ" ขึ้นทั้งที่ไม่มีอะไรข้างล่าง)
+   100% = body หักแถบล่างแล้ว และเป็นความสูงที่เห็นจริงเมื่อเบราว์เซอร์มีแถบที่อยู่ (100vh สูงเกิน) */
+body.has-mnav #root { min-height: 100%; }
+body.has-mnav :is(.app-frame, .app-sheet) { min-height: 0 !important; }
 .mnav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
   height: var(--mnav-h, 56px); padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -1641,6 +1645,9 @@ th:last-child > .ui-sort-btn > .ui-sort-arrows { right: -3px; }   /* คอล�
 @media (hover: hover) { .ui-crumbs > button:hover, .ui-sort-btn:hover { color: var(--accent); } }
 @media (max-width: 768px) {
   .ui-filter-bar, .ui-filter-group { flex-wrap: wrap; }
+  /* 26/12 (คำสั่ง user "มือถือ แท็บเล็ต ยังลอย") ชิดซ้ายตรงกับตาราง · มีหลายช่องเลือก = ยืดเต็มแถว */
+  .ui-filter-group { justify-content: flex-start; }
+  .ui-filter-group > select:not(:only-of-type) { flex: 1 1 auto; min-width: 0; }
   .ui-filter-group { flex: 1 1 100%; }
   .ui-crumbs > :not(.ui-crumb-keep) { display: none; }
   .ui-crumbs { flex: 0 1 auto; padding: 0; margin: 0; }
