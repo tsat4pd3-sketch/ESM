@@ -24,6 +24,8 @@ import {
   oeeOf, demandCalc, vsmBoxes, jobFromVsm, fmtSec, fmtPct, grade, LEAN_THRESHOLDS,
 } from '../../lib/leanTools';
 import Icon from '../../components/Icon';
+import { autoCols } from '../../utils/cardGrid';
+import useIsMobile from '../../utils/useIsMobile';
 
 export const CLS_COLOR = { VA: 'var(--green)', NNVA: 'var(--amber)', NVA: 'var(--red)', '': 'var(--muted)' };
 const SEV = { 3: { c: 'var(--red)', bg: 'var(--red-dim)', t: 'ปัญหา' }, 2: { c: 'var(--amber)', bg: 'var(--amber-dim)', t: 'เฝ้าระวัง' }, 1: { c: 'var(--green)', bg: 'var(--green-dim)', t: 'ดี' }, 0: { c: 'var(--blue)', bg: 'var(--blue-dim)', t: 'ข้อมูล' } };
@@ -73,6 +75,7 @@ function Missing({ children }) {
 export function TaktSection({ s }) {
   const { data, update, canEdit, title, setTitle } = s;
   const lines = useProductionLines();
+  const isMobile = useIsMobile();
   const d = data.demand;
   const dc = demandCalc(d);
   const a = analyze(data);
@@ -111,7 +114,7 @@ export function TaktSection({ s }) {
   const ocTone = { ok: 'var(--green)', ot: 'var(--amber)', late: 'var(--red)', wait: 'var(--muted)' }[oc.state];
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: autoCols(380), gap: 12, alignContent: 'start' }}>
       <Card title={tr('ข้อมูลงาน (Job Info)')} sub={tr('กรอกครั้งเดียว ใช้ทุกเครื่องมือ · เลือกพาร์ทจาก Product Master')}>
         <label style={muted}>{tr('ชื่องานศึกษา')}
           <input value={title} onChange={e => setTitle(e.target.value)} disabled={!canEdit} maxLength={120} style={{ width: '100%', marginTop: 4 }} /></label>
@@ -158,7 +161,7 @@ export function TaktSection({ s }) {
           <label>{tr('วันทำงาน/สัปดาห์')} <Num value={d.daysPerWeek} onChange={v => setDem({ daysPerWeek: v })} disabled={!canEdit} width={60} min={1} /></label>
           <label>{tr('วันทำงาน/เดือน')} <Num value={d.workDaysMonth} onChange={v => setDem({ workDaysMonth: v })} disabled={!canEdit} width={60} min={0} /></label>
         </div>
-        <div style={{ ...kpiGrid, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+        <div style={{ ...kpiGrid, gridTemplateColumns: `repeat(${isMobile ? 2 : 4}, minmax(0, 1fr))` }}>
           <Kpi label={tr('ต่อปี')} value={n0(dc.perYear)} /><Kpi label={tr('ต่อสัปดาห์')} value={n0(dc.perWeek)} />
           <Kpi label={tr('ต่อวัน')} value={n1(dc.perDay)} /><Kpi label={tr('ต่อกะ')} value={n1(dc.perShift)} />
         </div>

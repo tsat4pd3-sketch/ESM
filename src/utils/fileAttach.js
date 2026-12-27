@@ -16,7 +16,7 @@ import { supabase } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import { toDecodableImage, isHeicFile } from './heicToJpeg';
 import { looksLikeImage, isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from './imageFileKind';
-import { uploadOpts } from './storageUpload';
+import { uploadOpts, withMime, bucketReject } from './storageUpload';
 import { tr } from './i18n.js';
 
 export const ATTACH_MAX_MB = 20;
@@ -57,6 +57,11 @@ export async function uploadAttachmentInfo(bucket, folder, file) {
     } catch { /* บีบไม่ได้ — ส่งไฟล์เดิมภายใต้เพดาน */ }
   }
   const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  /* 🔴 เทียบกับเพดาน/ชนิดของถังก่อนส่ง (23/12) — เดิม GIF เข้า npi-files (ไม่รับ gif) และ Office ที่ type ว่าง
+     ถูกปฏิเสธฝั่ง server ด้วยข้อความอังกฤษดิบ · `withMime` ใส่ MIME ตามนามสกุลให้ (supabase-js ส่ง MIME จาก blob.type เท่านั้น) */
+  toUpload = withMime(toUpload, path);
+  const reject = bucketReject(bucket, toUpload, path);
+  if (reject) { toast.error(tr(reject)); return null; }
   const { error } = await supabase.storage.from(bucket).upload(path, toUpload, uploadOpts({ upsert: true }));
   if (error) { toast.error(`${tr("อัพโหลดไม่สำเร็จ:")} ${error.message}`); return null; }
   return {

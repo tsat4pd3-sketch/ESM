@@ -1,0 +1,80 @@
+# ══ ย้ายรูปจาก Supabase (22/12/2026) ขั้น 3/3: เปลี่ยนลิงก์รูปในฐานให้ชี้ INET (Job 17) ══
+# ต้องมีก่อน: Job 12 merge ผ่านแล้ว (ฐานรวม thai_summit_esm) · ย้ายไฟล์ (ขั้น 2/3) จบด้วย 🎉
+# ลิงก์ใหม่ = PUBLIC_URL ใน ConfigMap esm-stack-config (gateway หลัก) · ตรรกะ plainpg/17_storage_urls.sql
+# รอบ 1: Create ตามนี้ = ซ้อม (ACTION=check · แก้ในทรานแซกชัน นับ แล้วคืนทั้งหมด)
+# รอบ 2: ลบ Job → Import ใหม่ แก้ ACTION เป็น apply และ CONFIRM เป็น REWRITE_STORAGE_URLS
+# 🔴 dump + Job 16 รอบใหม่ (วันย้ายจริง) = ลิงก์กลับเป็น Supabase ⇒ ต้องรัน Job นี้ซ้ำ · รันซ้ำได้
+# ผล: Jobs → esm-storage-urls → Pods → Logs (บรรทัดท้าย DONE) · 📄 docs/modules/inet-migration.md §18
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-storage-urls
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - name: REF
+              value: "c96bff2315e17b83143a9cb5dc786c9d362a03e1"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              cd /sql
+              for p in inet/stack/plainpg/17_storage_urls.sql inet/stack/plainpg/17_storage_urls_run.sh; do
+                curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/$p" -O
+              done
+              {
+                echo "e2162826a53a4df14542f47c992c365cf3ca703f2ce6ef16f92027febc845975  17_storage_urls.sql"
+                echo "6cea167a8919d4ed0516e454ba6b4fd3a7dd0ece39269f6847e6465914e705a6  17_storage_urls_run.sh"
+              } > /tmp/sums
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: run
+          image: docker.io/library/postgres:18
+          terminationMessagePolicy: FallbackToLogsOnError
+          envFrom:
+            - secretRef:
+                name: esm-db-admin
+          env:
+            - name: ACTION
+              value: "check"
+            - name: CONFIRM
+              value: ""
+            - name: PUBLIC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: esm-stack-config
+                  key: PUBLIC_URL
+            - name: HOME
+              value: /tmp
+            - name: PGPORT
+              value: "5002"
+          command: ["bash", "/sql/17_storage_urls_run.sh"]
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: sql
+          emptyDir: {}

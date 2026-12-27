@@ -18,7 +18,7 @@ import useStrategySetting from '../../utils/useStrategySetting';
 import usePlanSetting from '../../utils/usePlanSetting';
 import { useNavSubItems } from '../../utils/navSubItems';
 import { ACTIVITY_TABS } from '../../utils/activityPages';
-import { canSeeded } from '../../utils/permissions';
+import { canActShared, canSeeded } from '../../utils/permissions';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
@@ -32,6 +32,7 @@ import useEditCfo from './useEditCfo';
 import useElecBill from './elecBillUi';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -43,7 +44,7 @@ export default function ActivityCfo() {
   const { role } = useContext(UserContext);
   const canEdit = canSeeded(PERM[0], PERM[1], role);
   /* กลยุทธ์ใช้สิทธิ์เดียวกับ RLS ของ act_strategy (act_5s:manage ชั่วคราวทุกกิจกรรม) */
-  const st = useStrategySetting(ACT_CODE, 'CFO', canSeeded('act_5s', 'manage', role));
+  const st = useStrategySetting(ACT_CODE, 'CFO', canActShared(ACT_CODE, role));
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
 
@@ -195,7 +196,7 @@ export default function ActivityCfo() {
   );
 
   /* แผนงาน = ของกลาง (act_task · activity act08) · Setting = ตาราง · Dashboard = Gantt แก้ได้ */
-  const plan = usePlanSetting({ dbTable: 'act_task', activity: ACT_CODE, year, yearPick, canEdit: canSeeded('act_5s', 'manage', role), tick, q, reload,
+  const plan = usePlanSetting({ activity: ACT_CODE, year, yearPick, canEdit: canActShared(ACT_CODE, role), tick, q, reload,
     onLoaded: planSec ? doneRefresh : undefined, active: planSec, noPermText: 'ไม่มีสิทธิ์แก้แผนงาน', view: tab === 'dashboard' ? 'gantt' : 'table' });
 
   /* Edit Data → บันทึกรายเดือน (29/11) */
@@ -233,16 +234,14 @@ export default function ActivityCfo() {
 
         {cfg && (
           <>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <ActFilterBar>
               {cfg.yearly && yearPick}
               {sec === 'team' && canEdit && (
                 <BusyButton onClick={copyPrevTeam} disabled={busy || loading} title={tr('คัดลอกคนที่ใช้งานของปีก่อนมาปีนี้ (ที่มีแล้วข้าม)')}>
                   <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
                 </BusyButton>
               )}
-              <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
-              {sec === 'activity' && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('EF เลือกจากที่มีอยู่ · เพิ่ม EF ใหม่จากตาราง TGO / CFP = หน้า Emission Factor (รอบถัดไป)')}</span>}
-            </div>
+            </ActFilterBar>
             {!canEdit && (
               <div style={{ fontSize: 12, color: 'var(--amber)' }}>
                 {tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล CFO (สิทธิ์ "act_cfo:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}

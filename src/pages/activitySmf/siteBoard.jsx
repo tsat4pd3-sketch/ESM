@@ -31,9 +31,9 @@ const ACTION_CFG = {
   columns: [
     { key: 'title', label: 'Action', render: (r) => r.title },
     { key: 'owner_name', label: 'ผู้รับผิดชอบ', render: (r) => r.owner_name || r.owner_code || '-' },
-    { key: 'due_date', label: 'กำหนดเสร็จ', width: 110, render: (r) => (r.due_date ? fmtDate(r.due_date) : '-') },
-    { key: 'status', label: 'สถานะ', width: 120, render: (r, c) => `${tr(labelOf(ACTION_STATUS, r.status))}${isOverdue(r, c.today) ? ` · ⚠ ${tr('เกินกำหนด')}` : ''}` },
-    { key: 'done_on', label: 'เสร็จเมื่อ', width: 110, render: (r) => (r.done_on ? fmtDate(r.done_on) : '-') },
+    { key: 'due_date', label: 'กำหนดเสร็จ', render: (r) => (r.due_date ? fmtDate(r.due_date) : '-') },
+    { key: 'status', label: 'สถานะ', render: (r, c) => `${tr(labelOf(ACTION_STATUS, r.status))}${isOverdue(r, c.today) ? ` · ⚠ ${tr('เกินกำหนด')}` : ''}` },
+    { key: 'done_on', label: 'เสร็จเมื่อ', render: (r) => (r.done_on ? fmtDate(r.done_on) : '-') },
   ],
   fields: [
     { key: 'title', label: 'หัวข้อ Action', required: true, wide: true },

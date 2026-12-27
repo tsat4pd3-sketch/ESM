@@ -2,10 +2,10 @@
    ทะเบียนเอกสาร = doc_key `scan_sheet` (อ่านเลขฟอร์ม/Rev จาก /doc-forms · ห้าม hardcode)
    QR = รูปแบบข้อความของระบบ (`ESM:<ชนิด>:<id>`) ไม่ใช่ลิงก์ — แผ่นนี้ใช้ยิงในแอป (ช่องที่มีปุ่ม 📷)
    รหัสสั้นกว่าลิงก์ ⇒ QR โปร่งกว่า ยิงติดเร็วจากระยะ ๓๐–๕๐ ซม. */
+import { esc } from './printHelpers.js';
 import { buildQrPayload } from '../utils/qrCode.js';
 import { tr } from '../utils/i18n.js';
 
-const esc = (s) => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 
 /**
  * @param {{ line: {id,name}, downtime: Array<{id,name_th,category}>, defects: Array<{id,name_th}>,

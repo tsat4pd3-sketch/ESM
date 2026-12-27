@@ -12,6 +12,7 @@
  *   4. เลขฟอร์ม/Rev/ช่องเซ็น/footer อ่านจาก doc_forms (`mkt_production_order` · `mkt_production_parts`)
  *      ห้าม hardcode · ทะเบียนล่ม = fallback ค่าที่ seed ไว้ (ใบยังพิมพ์ได้)
  */
+import { esc } from './printHelpers.js';
 import { supabase } from '../supabaseClient';
 import { docFormSync, withDocFoot, sigAt, fullCode } from '../utils/docForms';
 import { checkWriteRows } from '../utils/dbWrite';
@@ -19,7 +20,6 @@ import { fmtDateFull, todayLocal } from '../utils/dateFormat';
 import { nextProductionOrderNo, buildProductionOrderSnapshot, PROCESS_TYPES } from '../utils/mktRfq';
 import { tr } from '../utils/i18n.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n0 = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('th-TH'));
 const n2 = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 

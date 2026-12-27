@@ -27,6 +27,7 @@
   --green:  #2fbf63;
   --amber:  #e3a23a;
   --red:    #e2574b;
+  --red-solid: #dc2626;   /* พื้นทึบใต้ตัวเลขขาว (ป้าย <CountBadge>) — ใช้ค่าเดียวทั้ง 2 ธีม ตัวขาวต้องอ่านชัด (--red ธีมมืดอ่อนเกิน) */
   --blue:   #4f8fe8;
   --purple: #8e86d8;   /* ⛔ เลิกใช้ (04/11 · พาเลต ≤5 สี) — ของเก่าที่ยังอ้างคงไว้ ของใหม่ห้าม · ใช้ --blue แทน */
   /* 🎨 พาเลตสถานะ 5 สี (UI-CONVENTIONS §6.17 · 04/11): ระดับ -dim = พื้นจาง · -line = เส้นขอบ · ห้ามเขียน rgba/hex ดิบในหน้าอีก */
@@ -56,8 +57,8 @@
   --pd4-bg:     rgba(245, 154, 63, 0.08);
   --pd4-border: rgba(245, 154, 63, 0.22);
 
-  --font-body:    'Sarabun', 'Tahoma', sans-serif;
-  --font-display: 'Sarabun', 'Tahoma', sans-serif;   /* 04/11: หัวเรื่องใช้ฟอนต์เดียวกับเนื้อ (เดิม Tahoma = ฟอนต์ระบบ Windows ดูเก่า) */
+  --font-body:    'Inter', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;   /* 24/12 ตาม ui-standard · ไฟล์ฟอนต์ = styles/fonts.css */
+  --font-display: 'Inter', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;   /* 04/11: หัวเรื่องใช้ฟอนต์เดียวกับเนื้อ (เดิม Tahoma = ฟอนต์ระบบ Windows ดูเก่า) */
 
   --sidebar-w:        252px;   /* ความกว้าง "แผงเมนู" (drawer มือถือ + แผงหมวดของ rail) */
   --sidebar-w-tablet: 210px;
@@ -268,7 +269,7 @@ body.esm-tv-shell .page-content { max-width: none; }
    ค่าที่เลือกมาจาก /display-rotation และแถบบนของกรอบจอโชว์ไว้แล้ว (barChips) ⇒ ซ่อนทั้งแถบ */
 body.esm-tv-shell .filter-bar { display: none !important; }
 /* 🔍 09/12 ช่องค้นหาย้ายไปปุ่ม 🔍 ขวาบน ⇒ แถบกรองที่เหลือแต่ช่องซ่อน = ไม่วาดกล่องเปล่า (:has ไม่มีบน Cr94 = เห็นกล่องเปล่า ไม่พัง) */
-.filter-bar:not(:has(> :not([hidden]))) { display: none; }
+.filter-bar:not(:has(> :not([hidden]):not(.extra-slot:empty))) { display: none; }
 
 /* ─── Splash Screen ──────────────────────────────────────────── */
 #splash {
@@ -356,7 +357,7 @@ th {
   font-weight: 700;
   letter-spacing: 0.10em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text);   /* 24/12 STD: หัวตาราง = ตัวหนังสือหลัก (เดิม --muted บนพื้น --core-head = 3.78 มืด / 4.18 สว่าง ต่ำกว่า 4.5) */
   padding: 11px 14px;
   text-align: left;
   border-bottom: 1px solid var(--border);
@@ -423,6 +424,22 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   outline-offset: 2px;
 }
 :is(input, select, textarea):focus-visible:not(.no-focus-ring) { outline-offset: 1px; }
+/* ═══ ✍️ <Field> — ป้าย + ข้อความใต้ช่อง (2026-12-17 · UI §6.63 · `src/components/Field.jsx`) ═══
+   · ขอบแดง/เหลืองต้อง `!important` — ช่องในหน้าตั้ง `border` inline เกือบทุกจุด (inline ชนะ class)
+   · `:is()` = Chromium 88 (TV 94 ผ่าน) · ห้าม `:has()`/`color-mix()` */
+.field { min-width: 0; }
+.field-label { display: block; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.field-req { color: var(--red); font-weight: 800; margin-left: 2px; }
+/* 🔢 ตัวนับตัวอักษร (UI §6.66) — ลอยขวาในบรรทัดป้าย ⇒ โผล่แล้วช่องไม่ขยับ */
+.field-count { float: right; margin-left: 8px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.field-count.full { color: var(--amber); }
+.field-hint { font-weight: 400; opacity: 0.75; }
+.field-help { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+.field-invalid :is(input, select, textarea) { border-color: var(--red) !important; }
+.field-warn :is(input, select, textarea) { border-color: var(--amber) !important; }
+.field-msg { display: flex; gap: 4px; align-items: flex-start; margin-top: 4px; font-size: 11.5px; line-height: 1.35; font-weight: 600; }
+.field-msg.err { color: var(--red); }
+.field-msg.warn { color: var(--amber); }
 input::placeholder, textarea::placeholder { color: var(--muted); }
 select { cursor: pointer; }
 
@@ -513,7 +530,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 }
 .filter-bar.bare { background: none; border: 0; padding: 0; }
 /* TimeRangeBar = filter-bar หลายแถว — ตัวกรองของหน้าส่งเข้าเป็น children (แถวแรก) */
-.filter-bar.trb { flex-direction: column; align-items: stretch; }
+.filter-bar.trb { flex-flow: column nowrap; align-items: stretch; }   /* nowrap: wrap ในแนวตั้ง = ปุ่มล้างตัวกรองไปขึ้นคอลัมน์ใหม่นอกจอมือถือ (25/12) */
 .trb-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; min-width: 0; }
 /* 🔴 `max-width` จำเป็นจริง ห้ามถอด (25/09) — `min-width:0` **ไม่พอ** กับ flex column
    `.filter-bar.trb` เป็น column + `align-items: stretch` ⇒ ขนาดของ "เส้น" = ขนาด max-content
@@ -593,6 +610,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
      ⚠️ เดสก์ท็อปไม่แตะ (จอกว้างพอเสมอ · Material 3 segmented button ไม่ wrap) */
   .seg { flex-wrap: wrap; height: auto; flex-shrink: 1; max-width: 100%; }
   .seg > button { min-height: var(--ctl-h); }
+  .seg.seg-sm { height: auto; }   /* 21/12 `.seg.seg-sm{height:28px}` ชนะ height:auto ข้างบน ⇒ ปุ่มที่ตกแถว 2 ถูกตัดหาย */
   .seg.seg-sm > button { min-height: 28px; }
   /* ▦ ตอน wrap ให้ "เต็มแถว" เป็นตาราง (15/10 · handheld 360px) — เดิมแถวบนเหลือช่องว่างท้ายแถว
      แถวล่างลอยตัวเดียว เส้นแบ่งหาย (Improvements / ถังเหลือง-แดง) · ปุ่มยืดเต็มแถว + เส้นล่างทุกปุ่ม
@@ -601,6 +619,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
   .seg > button { flex: 1 1 auto; border-bottom: 1px solid var(--border2); margin: 0 -1px -1px 0; }
   .seg > button:last-child { border-right: 1px solid var(--border2); }
 }
+
+/* 🔘 แผงแคบบนเดสก์ท็อป (22/12 · แผงตั้งค่าการ์ดแดชบอร์ด กว้าง ~250px) — ใส่ class `seg-wrap` ที่กรอบแผง
+   ให้ <Segmented> ข้างในขึ้นบรรทัดใหม่แบบเดียวกับมือถือข้างบน · เจอจริง: "เรียงลำดับ" 4 ปุ่มกว้าง 329px ล้นขอบแผง 74px
+   opt-in เฉพาะกรอบที่ใส่ class — หน้าอื่นบนเดสก์ท็อปไม่เปลี่ยน */
+.seg-wrap .seg { flex-wrap: wrap; height: auto; flex-shrink: 1; max-width: 100%; }
+.seg-wrap .seg > button { min-height: var(--ctl-h); flex: 1 1 auto; border-bottom: 1px solid var(--border2); margin: 0 -1px -1px 0; }
+.seg-wrap .seg > button:last-child { border-right: 1px solid var(--border2); }
+.seg-wrap .seg.seg-sm { height: auto; }
+.seg-wrap .seg.seg-sm > button { min-height: 28px; }
 
 /* ─── Overlay / Modal ────────────────────────────────────────────────────── */
 /* ⚠️ กฎเหล็ก (2026-08-04) — modal ต้องเลื่อนได้เสมอเมื่อเนื้อหาสูงกว่าจอ
@@ -725,6 +752,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
    (!important ใน media ชนะ inline style เฉพาะจอแคบ — desktop ใช้ grid inline เดิมเป๊ะ) */
 @media (max-width: 600px) {
   .mgrid { grid-template-columns: minmax(0, 1fr) !important; }   /* minmax(0,…) = ยอมหด · 1fr เฉยๆ มีพื้น min-content ดันล้นจอ */
+  .mgrid > [style*="grid-column: span"] { grid-column: 1 / -1 !important; }   /* 21/12 ช่อง `span 2` บนกริดคอลัมน์เดียว = เบราว์เซอร์แถมคอลัมน์ที่ 2 ⇒ ช่องอื่นถูกบีบแคบ */
 }
 
 /* ─── 🔘 ปุ่มไอคอนในแถวรายการ — <IconButton> / <DeleteButton> (2026-10-06 · feedback user) ───
@@ -855,6 +883,11 @@ html[data-perf="lite"] .neon-bar { box-shadow: none; }
   animation: dtAlarmBlink 0.9s ease-in-out infinite;
   border-color: #ef4444 !important;
 }
+/* 24/12 พื้นกระพริบเป็นแดงทึบทุกธีม ⇒ ตัวหนังสือในแถวต้องขาวทุกธีม (ธีมสว่าง --text เข้มบนแดง = 2.05 · ข้อความ var(--red) บนแดง = 1.49 อ่านไม่ออก
+   · colorsweep THEME=light "จาง" MorningMeeting 30 จุด) · --scrim-ink = ขาวทุกธีม */
+.dt-alarm-blink, .dt-alarm-blink :not(button):not(button *) { color: var(--scrim-ink) !important; }
+/* ชิปในแถว (พื้นจาง --red-dim · ธีมสว่างเป็นสีทึบอ่อน) ⇒ โปร่งให้เห็นพื้นแดงกระพริบ ตัวหนังสือขาวถึงอ่านออก · ปุ่มคงสีของปุ่มเอง */
+.dt-alarm-blink > span { background-color: transparent !important; }
 /* ── 🚨 แถบ Andon ลอย (DowntimeSiren · StoreCallSiren) — มือถือต้องอ่านข้อความออก (2026-11-05)
    เคสจริง (mobilesweep @390px): แถบ "ไลน์เรียกของ" เป็น flex แถวเดียว `nowrap` ที่มีของตายตัว
    ไอคอน 27 + ชิปเปิดเสียง 99 + ปุ่ม 118 + ปุ่ม 133 = 377px > กล่อง 374px
@@ -1111,6 +1144,10 @@ table.rec-list tr.rec-row-alert td:first-child, table.mo-list tr.mo-row-alert td
    class `has-mnav` ถูกใส่ที่ <body> เฉพาะตอนแถบโชว์ (มือถือ + คีย์บอร์ดปิด) ⇒ จอคอมไม่มี rule ไหนในบล็อกนี้ทำงาน
    ของที่ลอยชิดล่างจอต้องบวก `var(--mnav-h, 0px)` (toast/ไซเรน/ชิปเลื่อน/ปุ่มลอย/sticky bottom) */
 body.has-mnav { --mnav-h: calc(56px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--mnav-h); }
+/* 26/12 หน้าที่พอดีจอต้องไม่เลื่อนเปล่า (เดิมสูงเกินเท่าแถบล่างพอดี ⇒ ชิป "เลื่อนลงดูต่อ" ขึ้นทั้งที่ไม่มีอะไรข้างล่าง)
+   100% = body หักแถบล่างแล้ว และเป็นความสูงที่เห็นจริงเมื่อเบราว์เซอร์มีแถบที่อยู่ (100vh สูงเกิน) */
+body.has-mnav #root { min-height: 100%; }
+body.has-mnav :is(.app-frame, .app-sheet) { min-height: 0 !important; }
 .mnav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
   height: var(--mnav-h, 56px); padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -1369,6 +1406,23 @@ body.esm-tv-shell .tv-hide { display: none !important; }
 .icon-btn.busy-btn[aria-busy="true"] .busy-spin { margin-right: 0; }
 .icon-btn.busy-btn[aria-busy="true"] > span:not(.busy-spin) { display: none; }
 @media (prefers-reduced-motion: reduce) { .busy-spin { animation-duration: 2s; } }
+/* 📋 ปุ่มคัดลอก (<CopyButton> · UI §6.65) — 3 ป้ายซ้อนช่องเดียวกัน ⇒ ปุ่มกว้างเท่าป้ายยาวสุดเสมอ เปลี่ยนป้ายแล้วปุ่มข้างๆ ไม่ขยับ */
+.copy-faces { display: inline-grid; justify-items: center; align-items: center; }
+.copy-faces > span { grid-area: 1 / 1; visibility: hidden; }
+.copy-faces > span.on { visibility: visible; }
+.copy-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* 🔴 ป้ายตัวเลขมุมปุ่ม (<CountBadge> · UI §6.64) — เด้ง 1 ครั้งตอนเลขเพิ่ม ห้ามวนซ้ำ (กระพริบวน = ของ Andon แดงเท่านั้น) */
+.count-badge { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--red-solid); color: #fff;
+  font-size: 11px; font-weight: 800; line-height: 1; white-space: nowrap; box-shadow: 0 0 0 2px var(--badge-ring, transparent); }
+.count-badge.bump { animation: badgeBump 0.55s ease-out; }
+.count-badge.bump::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--red-solid);
+  pointer-events: none; opacity: 0; animation: badgeWave 0.9s ease-out; }
+.bell-ring { transform-origin: 50% 10%; animation: bellRing 0.8s ease-in-out; }
+@keyframes badgeBump { 0% { transform: scale(1); } 35% { transform: scale(1.45); } 65% { transform: scale(0.92); } 100% { transform: scale(1); } }
+@keyframes badgeWave { 0% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(2.1); } }
+@keyframes bellRing { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 35% { transform: rotate(-13deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } }
+@media (prefers-reduced-motion: reduce) { .count-badge.bump, .count-badge.bump::after, .bell-ring { animation: none; } }
 /* 👁 ช่องรหัสผ่าน + ปุ่มแสดง/ซ่อน (<PasswordInput> · UI §6.60) */
 .pw-wrap { position: relative; }
 /* Edge วาดตาของตัวเองในช่อง password อยู่แล้ว (โผล่ตอนพิมพ์) — ซ่อนในช่องของเรา ไม่งั้นมี 2 ตา */
@@ -1514,4 +1568,149 @@ html[data-perf="lite"] .book-turn { animation-duration: 1ms !important; }
   }
   .tool-tip-host:hover::after,
   .tool-tip-host:focus-visible::after { opacity: 1; visibility: visible; transform: translateY(0); }
+}
+
+/* 💬 tooltip กลางของ `data-tip` ทุกจุดที่ไม่ใช่ปุ่ม Tool Bar — วาดโดย components/TipHost.jsx (24/12 · UI §6.68) */
+.app-tip {
+  position: fixed; z-index: 10050; pointer-events: none;
+  max-width: min(360px, calc(100vw - 16px)); width: max-content;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border2); border-radius: var(--r-md);
+  box-shadow: var(--shadow-float); padding: 5px 9px;
+  font-size: 12px; font-weight: 600; line-height: 1.45;
+  white-space: pre-line; overflow-wrap: anywhere;
+}
+@media print { .app-tip { display: none; } }
+
+/* 🎚️ <Switch> เปิด/ปิดการแสดงผล (21/12 · UI §6.67) — ขนาดคงที่ทั้ง 2 สถานะ ของข้างๆ ไม่ขยับ */
+.sw {
+  display: inline-flex; align-items: center; gap: 8px; min-height: var(--ctl-h); padding: 0 6px 0 0;
+  background: transparent; border: 0; border-radius: var(--r-md); cursor: pointer;
+  color: var(--text2); font: inherit; font-size: var(--ctl-fs); text-align: left;
+}
+.sw[aria-checked="true"] { color: var(--text); }
+.sw:disabled { opacity: .5; cursor: not-allowed; }
+.sw-txt { min-width: 0; line-height: 1.3; }
+.sw-track {
+  position: relative; flex-shrink: 0; width: 34px; height: 20px; margin: -2px 0; border-radius: 10px;   /* margin ลบ = แถวเมนูสูงเท่าแถวที่ไม่มีสวิตช์ */
+  background: transparent; border: 1.5px solid var(--muted); transition: background .18s ease, border-color .18s ease;
+}
+.sw-track > i {
+  position: absolute; top: 2.5px; left: 3px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--muted); transition: transform .18s ease, background .18s ease;
+}
+.sw-track.on { background: var(--accent); border-color: var(--accent); }
+.sw-track.on > i { transform: translateX(13px); background: var(--accent-ink); }
+@media (hover: hover) { .sw:not(:disabled):hover { color: var(--text); } .sw:not(:disabled):hover .sw-track:not(.on) { border-color: var(--text2); } }
+@media (pointer: coarse) { button.sw.sw { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .sw-track, .sw-track > i { transition: none; } }
+
+/* ✂️ ข้อความยาวในตาราง = แถวเดียว ตัดด้วย … · ชี้แล้ว TipHost แสดงเต็ม (24/12 คำสั่ง user · UI §6.71)
+   ครอบตารางมาตรฐาน `.rec-list` / `.mo-list` / `RegTable` ทุกหน้า · ตารางที่ต้องอ่านเต็มจริง = `.tbl-wrap`
+   ช่อง colspan (กางรายละเอียด/ว่าง) กับช่องปุ่ม/ฟอร์ม `.tbl-free` ไม่ตัด
+   `.tbl-grow` = ช่องชื่อ/คำอธิบายที่ยอมหดตามที่ว่าง (ตารางไม่ดันปุ่มท้ายแถวออกนอกจอ) — ตารางต้องมี minWidth */
+table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([colspan]):not(.tbl-free) { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td.tbl-grow:not([colspan]):not(.tbl-free) { max-width: 0; width: 24%; }
+table:is(.tbl-line, .rec-list, .mo-list):not(.tbl-wrap) > tbody > tr > td:not([colspan]):not(.tbl-free) > div { overflow: hidden; text-overflow: ellipsis; }
+
+/* 🧭 แถวเดียวเหนือตาราง + ปุ่มเรียงที่หัวคอลัมน์ (ui-standard §5 · 24/12 · `StdFilterBar` / `RegSortTh`)
+   จอคอม = แถวเดียวเสมอ breadcrumb ย่อก่อน · มือถือยอมให้ตกบรรทัด */
+.ui-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; margin-bottom: 12px; }
+.ui-crumbs {
+  display: flex; align-items: center; gap: 5px; flex: 1 999 auto; min-width: 0; overflow: hidden;
+  padding: 3px; margin: -3px; white-space: nowrap; font-size: 12.5px; color: var(--muted);
+}
+.ui-crumbs > :not(.ui-crumb-sep) { min-width: 0; max-width: 208px; overflow: hidden; text-overflow: ellipsis; padding: 2px 4px; }
+.ui-crumbs > button { border: 0; background: none; color: var(--text2); font: inherit; font-weight: 600; border-radius: var(--r-xs); cursor: pointer; }
+.ui-crumbs > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ui-crumbs > [aria-current=page] { flex-shrink: 0; max-width: 480px; color: var(--text); font-weight: 700; }
+.ui-filter-group { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.ui-filter-group > button { min-height: var(--ctl-h); }
+.ui-filter-group > :is(button, span, label) { white-space: nowrap; }
+.has-std-crumbs [data-top-crumbs] { display: none; }
+.ui-sort-btn {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 5px; width: 100%;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; white-space: nowrap; cursor: pointer;
+}
+.ui-sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+.ui-sort-btn[data-auto-sort] { white-space: inherit; }
+/* ลูกศรซ่อนไว้ ไม่กินที่ในคอลัมน์ (26/12 คำสั่ง user) — โผล่ตอนเมาส์ชี้ (คู่) และตอนคอลัมน์นั้นถูกเรียงอยู่ (อันเดียวตามทิศ) */
+.ui-sort-btn { position: relative; }
+.ui-sort-arrows { position: absolute; right: -9px; top: 50%; width: 9px; height: 13px; transform: translateY(-50%); fill: currentColor; opacity: 0; pointer-events: none; }
+th:last-child > .ui-sort-btn > .ui-sort-arrows { right: -3px; }   /* คอลัมน์ท้าย ไม่ยื่นพ้นตาราง */
+.ui-sort-btn:focus-visible .ui-sort-arrows, .ui-sort-btn.sorted .ui-sort-arrows { opacity: 1; }
+.ui-sort-btn.sorted { color: var(--accent); }
+.ui-sort-btn.sorted .ui-sort-arrows path:not(.on) { opacity: 0; }
+@media (hover: hover) { .ui-sort-btn:hover .ui-sort-arrows { opacity: 1; } }
+@media (hover: hover) { .ui-crumbs > button:hover, .ui-sort-btn:hover { color: var(--accent); } }
+@media (max-width: 768px) {
+  .ui-filter-bar, .ui-filter-group { flex-wrap: wrap; }
+  /* 26/12 (คำสั่ง user "มือถือ แท็บเล็ต ยังลอย") ชิดซ้ายตรงกับตาราง · มีหลายช่องเลือก = ยืดเต็มแถว */
+  .ui-filter-group { justify-content: flex-start; }
+  .ui-filter-group > select:not(:only-of-type) { flex: 1 1 auto; min-width: 0; }
+  .ui-filter-group { flex: 1 1 100%; }
+  .ui-crumbs > :not(.ui-crumb-keep) { display: none; }
+  .ui-crumbs { flex: 0 1 auto; padding: 0; margin: 0; }
+  .ui-crumbs > .ui-crumb-keep { flex-shrink: 1; max-width: 100%; }
+}
+
+/* 📅 ช่องวันที่แบบไทย — ข้อความจาก `utils/thaiDateField.js` · ปฏิทินของเบราว์เซอร์เปิดได้ทั้งช่อง (ui-standard `.ui-date`) */
+/* ช่องพิมพ์เดิมยังอยู่ที่เดิม (โปร่งใส) ⇒ ความกว้างช่องไม่เปลี่ยน พิมพ์/Tab ได้เหมือนเดิม */
+:where(input[data-th]) { position: relative; }
+input[data-th]:not([data-typing])::before {
+  content: attr(data-th); position: absolute; inset: 0; padding: inherit; display: flex; align-items: center;
+  overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+input[data-th="-"]:not([data-typing])::before { color: var(--muted); }
+input[data-th]:not([data-typing])::-webkit-datetime-edit { opacity: 0; }
+
+/* 📊 หน้า "ภาพรวม" ของแต่ละหน่วย (ui-standard §4 · `StdOverview`) */
+.std-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.std-overview-h { font-size: 14px; font-weight: 700; margin: 0 0 8px; color: var(--text); }
+@media (max-width: 768px) { .std-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 25/12 (คำสั่ง user "แถวมันห่างต้องขยับขึ้นอีก") จอคอมที่มีแถบบน: หน้าไม่เว้นขอบบนซ้ำ — เหลือระยะจากแถบบน (TopHeader) ที่เดียวทุกความกว้างจอ */
+@media (min-width: 769px) {
+  [data-core-topbar] ~ .page-content, [data-core-topbar] ~ * .page-content { padding-top: 0 !important; }
+}
+/* 25/12 (คำสั่ง user "มันต้องไม่มีพื้นหลัง" · UI §6.74) จอคอม: แถวตัวกรองวางบนพื้นหน้า ไม่มีกล่อง — แบบเดียวกับ `.ui-filter-bar` */
+@media (min-width: 769px) {
+  [data-core-topbar] ~ * .filter-bar, [data-core-topbar] ~ .page-content .filter-bar { background: none; border: 0; padding: 0; border-radius: 0; }
+}
+/* 25/12 ปุ่มเฉพาะหน้าที่หัวเพจส่งมาต่อท้ายแถวตัวกรอง (UI §6.74) */
+.extra-slot { display: inline-flex; margin-left: auto; }
+.extra-slot:empty { display: none; }
+.ui-filter-group .extra-slot { margin-left: 0; }
+/* 25/12 เลือกแถวแล้วสั่งจาก Tool Bar (`useRowPick` · UI §6.74) */
+tr.row-pick { cursor: pointer; }
+div.row-pick { cursor: pointer; }
+div.row-pick.picked { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--accent-dim) !important; }
+tr.row-pick.picked > td { background: var(--accent-dim) !important; box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent) !important; }
+tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ══ 📋 ตารางมาตรฐานเดียวทุกหน้า บนจอคอมที่มีแถบบน (25/12 · user "ตรวจสอบแล้วทำ Std ให้เหมือนกัน" · ui-standard §5 · UI §6.75) ══
+   หัว = พื้น --core-head ชื่อคอลัมน์อยู่กลางทุกคอลัมน์ (ลูกศรเรียงซ่อนไว้ โผล่ตอนชี้/กด) · เส้นแบ่งคอลัมน์ --core-grid · ตัวเลขในแถวชิดขวาเหมือนเดิม
+   ยกเว้น: ตารางที่สีหัวมีความหมาย / แบบฟอร์มกระดาษ = `data-own-head` */
+@media (min-width: 769px) {
+  :is([data-core-topbar] ~ *) table:not([data-own-head]) > thead > tr > th {
+    text-align: center !important; text-transform: none !important; letter-spacing: normal !important;
+    background-color: var(--card) !important; background-image: linear-gradient(var(--core-head), var(--core-head)) !important; color: var(--text2) !important;
+    border-right: 1px solid var(--core-head-line) !important; border-bottom: 1px solid var(--core-head-line) !important;
+  }
+  :is([data-core-topbar] ~ *) table:not([data-own-head]) > tbody > tr > td { border-right: 1px solid var(--core-grid) !important; border-top-color: var(--core-grid) !important; border-bottom-color: var(--core-grid) !important; }
+  :is([data-core-topbar] ~ *) table:not([data-own-head]) > :is(thead, tbody) > tr > :is(th, td):last-child { border-right: none !important; }
+  :is([data-core-topbar] ~ *) th > .ui-sort-btn { justify-content: center; }
+  /* กล่องขาวหุ้มหน้ากิจกรรม — ตาราง/แถวตัวกรองวางบนพื้นหน้าเหมือนหน้าอื่น */
+  :is([data-core-topbar] ~ *) [data-activity-card] { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+}
+/* 25/12 ป้ายสถานะในตาราง = กว้างเท่ากันทั้งคอลัมน์ อยู่กลางช่อง (user "กรอบสี เท่ากัน ไม่ทำสั้น ทำยาว" · ui-standard §5 `td.ui-status` 6.5rem) */
+td > .st-badge:only-child { width: 100%; min-width: 6.5rem; max-width: 8.5rem; text-align: center; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+td:has(> .st-badge:only-child) { text-align: center !important; }
+@media (min-width: 769px) {
+  .filter-bar.has-trail { justify-content: flex-end; }
+  .filter-bar.has-trail > .ui-crumbs { flex: 1 1 160px; margin-right: auto; }
+  .filter-bar.trb.has-trail { flex-flow: row wrap; align-items: center; }
+  .filter-bar.trb.has-trail > .trb-row { flex: 0 1 auto; justify-content: flex-end; }
+  .filter-bar.has-trail > .spacer { display: none; }
+  .filter-bar.has-trail > .extra-slot { margin-left: 0; }
 }

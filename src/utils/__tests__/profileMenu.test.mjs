@@ -54,13 +54,13 @@ test('รายการรีโมทจอบอกสถานะรับ�
   assert.match(recv.label, /482913/);
 });
 
-test('สวิตช์ธีมสะท้อนธีมปัจจุบัน (dark = เสนอสลับเป็น Light)', () => {
+test('สวิตช์ธีม: ป้ายคงที่ "โหมดมืด" · เปิด = จอมืดอยู่ (ห้ามกลับไปสลับป้าย — อ่านกลับด้าน)', () => {
   const dark = buildProfileMenu({ realRole: 'leader', theme: 'dark', on: ALL }).find(i => i.key === 'theme');
   const light = buildProfileMenu({ realRole: 'leader', theme: 'light', on: ALL }).find(i => i.key === 'theme');
   assert.equal(dark.kind, 'toggle');
-  assert.match(dark.label, /Light/);
+  assert.equal(dark.label, 'โหมดมืด');
   assert.equal(dark.on, true);
-  assert.match(light.label, /Dark/);
+  assert.equal(light.label, dark.label);
   assert.equal(light.on, false);
 });
 

@@ -3,7 +3,7 @@
 do $$
 declare r record; n_body int := 0; n_move int := 0;
 begin
-  if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
+  if current_database() <> 'thai_summit_esm' then
     raise exception 'ไฟล์นี้สำหรับฐาน INET เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
   if to_regclass('grp.fn_backup') is null then

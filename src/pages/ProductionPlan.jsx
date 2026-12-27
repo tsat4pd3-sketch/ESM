@@ -1,3 +1,4 @@
+import { addDaysStr as addDays } from '../utils/workDate';
 import Icon from '../components/Icon';
 import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
 import { PRODUCTION_PLAN_TABS } from '../utils/navSubTabs';
@@ -64,9 +65,10 @@ import CapacityLoadChart from './../components/CapacityLoadChart';
 import ProdLotPlanner from '../components/ProdLotPlanner';
 import { openOnly } from '../utils/shipStatus';
 import {
-  estimateCapacity, planCapacity, median, HISTORY_DAYS, DEFAULT_SHIFT_MIN, DEFAULT_OEE,
+  estimateCapacity, planCapacity, HISTORY_DAYS, DEFAULT_SHIFT_MIN, DEFAULT_OEE,
   netShiftMin, FALLBACK_SHIFT_BREAK_MIN, buildDayPlan,
 } from '../utils/capacityModel';
+import { median } from '../utils/median';
 import { policyBreakForShift } from '../utils/oee';
 import { pairLoadTotal } from '../utils/pairTotals';
 import { buildBomIndex, explodeBom } from '../utils/bomTree';
@@ -78,6 +80,7 @@ import SectionScopeSelect from '../components/SectionScopeSelect';
 import { tr } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { getWorkDate } from '../utils/workDate';
+import Switch from '../components/Switch';
 
 /* ═══ วางแผนการผลิต (Active Planner) — 🗓️ /production-plan ══════════════════
    จากยอดลูกค้า (order รายวัน + forecast รายเดือน) เทียบกับกำลังผลิต "ที่ทำได้จริง"
@@ -86,7 +89,6 @@ import { getWorkDate } from '../utils/workDate';
    ══════════════════════════════════════════════════════════════════════════ */
 
 const dstr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const addDays = (s, n) => { const d = new Date(`${s}T12:00:00`); d.setDate(d.getDate() + n); return dstr(d); };
 const monthKey = (s) => String(s).slice(0, 7);
 const normMat = (s) => String(s || '').replace(/[\s-]/g, '').toUpperCase();
 
@@ -720,16 +722,8 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
             {' '}<button type="button" className="tbtn" onClick={() => setArea('')}>{tr('ดูทุกพื้นที่')}</button>
           </span>
         )}
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}
-          data-tip={tr('ระเบิด BOM ของพาร์ทที่ลูกค้าสั่ง เพื่อให้ไลน์ที่ทำพาร์ทลูกเห็นงานของตัวเองในแผนด้วย')}>
-          <input type="checkbox" checked={useBom} onChange={e => setUseBom(e.target.checked)} style={{ width: 'auto' }} />
-          {<><Icon glyph="🌳" size="1em" /> {tr('รวมงานจาก BOM')}</>}
-        </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}
-          data-tip={tr('หักของที่มีอยู่แล้วใน STORE ออกจากความต้องการก่อน (ของกองเดียวใช้ได้ครั้งเดียว เรียงตามวัน)')}>
-          <input type="checkbox" checked={useBuffer} onChange={e => setUseBuffer(e.target.checked)} style={{ width: 'auto' }} />
-          {<><Icon glyph="📦" size="1em" /> {tr('หักสต็อก STORE')}</>}
-        </label>
+        <Switch checked={useBom} onChange={setUseBom} data-tip={tr('ระเบิด BOM ของพาร์ทที่ลูกค้าสั่ง เพื่อให้ไลน์ที่ทำพาร์ทลูกเห็นงานของตัวเองในแผนด้วย')}>{<><Icon glyph="🌳" size="1em" /> {tr('รวมงานจาก BOM')}</>}</Switch>
+        <Switch checked={useBuffer} onChange={setUseBuffer} data-tip={tr('หักของที่มีอยู่แล้วใน STORE ออกจากความต้องการก่อน (ของกองเดียวใช้ได้ครั้งเดียว เรียงตามวัน)')}>{<><Icon glyph="📦" size="1em" /> {tr('หักสต็อก STORE')}</>}</Switch>
         <span className="spacer" />
         <span className="filter-label">{tr('วางแผนที่กำลัง:')}</span>
         <Segmented value={capMode} onChange={setCapMode} label={tr('วางแผนที่กำลัง')} options={[
@@ -923,7 +917,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
       {tab === 'settings' ? (
         /* 🧪 ทะเบียนเหตุผลจองเครื่องทดลอง — ใช้ในหน้าต่าง "จองเครื่องทดลอง" ของแท็บแผนสั่งงาน
            ปลายทาง production_plan_lots.trial_reason เก็บ label (text) · สิทธิ์เดียวกับคนวางแผน */
-        <SimpleMasterPanel client={supabaseDR} table="trial_reasons" keyCol="code"
+        <SimpleMasterPanel client={supabaseDR} toolbar table="trial_reasons" keyCol="code"
           canManage={canSeeded('production_plan', 'write', role)}
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'trial_reasons')}
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateTrialReasons}

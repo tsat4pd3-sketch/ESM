@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th" data-theme="dark">
+<html lang="th" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/ts-logo.png" />
@@ -21,7 +21,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <script>(function(){var t=localStorage.getItem('4m-theme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+    <!-- 🎨 ธีมก่อนวาดจอ = ที่ตัดสินเดียวกับ src/utils/theme.js (ตั้งต้นสว่างตาม STD · กดสลับเองแล้วจำ · จอ TV ใช้ค่าที่ระบบจำไว้รอบก่อน) -->
+    <script>(function(){var t;try{var c=localStorage.getItem('4m-theme-chosen')==='1';t=c?localStorage.getItem('4m-theme'):localStorage.getItem('4m-theme-auto');}catch(e){}if(t!=='light'&&t!=='dark')t='light';document.documentElement.setAttribute('data-theme',t);})();</script>
     <div id="root"></div>
     <!-- 🔴 ตาข่ายกัน "จอขาวสนิท" (2026-10-26 · หน้างานแจ้ง จอขาวทั้งคอมและมือถือ)
          ถ้าไฟล์โปรแกรม (chunk) โหลดไม่ได้ หรือพังตั้งแต่ตอน import — React ไม่เคยขึ้น

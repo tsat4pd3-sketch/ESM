@@ -51,6 +51,15 @@ node audit/crashsweep.mjs   # เปิดทุกหน้าที่ 1500px 
 | noise ของหน้าเอง | จับ 2 ครั้งติดโดยไม่แตะอะไร — หน้าที่มีอนิเมชัน/เวลา (Dashboard, OEEAnalytics) ขยับเองตลอด |
 | ปุ่มกดยาก | `elementFromPoint(cx, cy-17)` ยังโดนปุ่มไหม (จำลองนิ้วกว้าง ~34px) |
 
+## 🕒 ถ่ายจอไทม์ไลน์ Heijunka ด้วยเวลาปลอม (22/12)
+
+`?p=Dashboard&fx=heijunka` / `?p=Management&fx=heijunka` = ฉากไลน์เดียว วันงาน 2026-12-22 (กะเช้าปิดแล้ว + กะดึกเปิดอยู่ ·
+นโยบายพักชุดจริง) ครบทุกสีแท่ง/กรอบ · ไม่ใส่ `fx` = mock เดิมเป๊ะ
+· ตั้งเวลาด้วย `addInitScript` เลื่อน `Date` อย่างเดียว + `timezoneId: 'Asia/Bangkok'` —
+  🔴 **ห้ามใช้ `page.clock.install/setFixedTime`** (หยุด `performance.now` ⇒ framer-motion ค้างที่ opacity 0 = จอดำทั้งหน้า)
+  · ไม่ตั้ง timezone = เครื่อง UTC วาดเวลาเพี้ยน 7 ชม.
+· ฉากเดียวกันดูได้หลายเวลา (21:45 = เห็นฟ้า/เขียว/แดง · 23:30 = เห็นส้ม)
+
 ## กับดักที่ต้องรู้
 
 - **ห้ามปิด vite ด้วย `pkill -f "vite --config audit"` จาก shell เดียวกับที่รันสคริปต์** (2026-09-08 เจอจริง):

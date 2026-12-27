@@ -2,6 +2,7 @@
    สถานะเอกสาร "approved" ต้องมี npi:approve (บันทึกชื่อผู้อนุมัติ — DB check บังคับ)
    ไฟสี/สรุปมาจาก utils/npi.js เท่านั้น */
 import { useState, useMemo } from 'react';
+import { AttachFileLink } from './ImageLightbox';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
@@ -25,6 +26,9 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import { useFieldCheck } from './Field';
+
+const DV_RULES = { label: { required: true } };
 export default function NpiPartPanel({ part, project, template, phases, delivs, drawings, tooling, peSets, qaParts, canEdit, canApprove, fullName, today, onChanged, partWriteOf }) {
   /* 🔐 ชั้นที่ 3 — ทุกแถวในแผงนี้เป็นของ `part` ตัวเดียว ⇒ ถามกฎครั้งเดียว (src/utils/npiScope.js)
      ไม่ได้รับ `partWriteOf` / พาร์ทไม่ระบุไลน์ = ตัดสินไม่ได้ ⇒ ไม่บล็อก (คงพฤติกรรมเดิม) */
@@ -33,6 +37,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
   const blocked = () => { if (scopeMsg) { toast.info(scopeMsg); return true; } return false; };
   const [phaseModal, setPhaseModal] = useState(null);
   const [dvModal, setDvModal] = useState(null);
+  const dvFc = useFieldCheck(dvModal, DV_RULES);
   // 📜 ชื่อผู้รับผิดชอบที่เคยบันทึกไว้ (Main) — คนนอก profiles (เช่น ฝั่งลูกค้า) ยังเลือกซ้ำได้ (2026-09-07)
   const phaseOwnerHist = useColumnHistory(supabase, 'npi_part_phases', 'owner_name');
   const dvOwnerHist = useColumnHistory(supabase, 'npi_deliverables', 'owner_name');
@@ -102,7 +107,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
   const saveDeliv = async () => {
     if (blocked()) return;
     const m = dvModal;
-    if (!m.label?.trim()) return toast.error(tr("กรอกชื่อรายการ"));
+    if (!dvFc.attempt()) return;
     setSaving(true);
     const row = {
       label: m.label.trim(), phase_code: m.phase_code, doc_kind: m.doc_kind || 'other', required: m.required !== false, ppap_element: !!m.ppap_element,
@@ -263,7 +268,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
               </div>
               {!collapsed && rows.length > 0 && (
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead><tr>
                       <th style={thSt}></th><th style={thSt}>{tr('รายการ')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('กำหนด')}</th><th style={thSt}>{tr('เสร็จ')}</th><th style={thSt}>{tr('เจ้าของ')}</th><th style={thSt}>{tr('หลักฐาน/อ้างอิง')}</th><th style={thSt}>{tr('หมายเหตุ')}</th><th style={thSt}></th>
                     </tr></thead>
@@ -294,7 +299,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
                             <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>
                               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                                 {refLink(d)}
-                                {d.file_url && <a href={d.file_url} target="_blank" rel="noreferrer" style={{ color: 'var(--blue)', fontSize: 11.5 }}>{fileName(d.file_url).slice(0, 22)}</a>}
+                                {d.file_url && <AttachFileLink url={d.file_url} label={fileName(d.file_url).slice(0, 22)} title={fileName(d.file_url)} style={{ fontSize: 11.5 }} />}
                                 {mayEdit && <FilePick onFile={f => attach(d, f)} label={d.file_url ? '↻' : ''} />}
                               </div>
                             </td>
@@ -335,7 +340,7 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
         <Modal title={dvModal.id ? tr('แก้ไขรายการเอกสาร') : tr('เพิ่มรายการเอกสาร (เฉพาะพาร์ทนี้)')} onClose={() => setDvModal(null)} width={640}
           footer={<><button style={ghost} onClick={() => setDvModal(null)}>{tr('ยกเลิก')}</button><BusyButton bare style={btn()} busy={saving} onClick={saveDeliv}>{tr('บันทึก')}</BusyButton></>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
-            <Field label={tr('ชื่อรายการ *')} span={2}><input style={inp} value={dvModal.label} onChange={e => setDvModal({ ...dvModal, label: e.target.value })} /></Field>
+            <Field label={tr('ชื่อรายการ')} fc={dvFc} name="label" span={2}><input style={inp} value={dvModal.label} onChange={e => setDvModal({ ...dvModal, label: e.target.value })} /></Field>
             <Field label={tr('เฟส')}><select style={inp} value={dvModal.phase_code} onChange={e => setDvModal({ ...dvModal, phase_code: e.target.value })}>{[...phases].sort((a, b) => a.seq - b.seq).map(p => <option key={p.phase_code} value={p.phase_code}>{tr(p.label)}</option>)}</select></Field>
             <Field label={tr('ชนิดเอกสาร')}><select style={inp} value={dvModal.doc_kind} onChange={e => setDvModal({ ...dvModal, doc_kind: e.target.value })}>{Object.entries(DOC_KIND).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</select></Field>
             <Field label={tr('กำหนดส่ง')}><input type="date" style={inp} value={dvModal.due_date || ''} onChange={e => setDvModal({ ...dvModal, due_date: e.target.value })} /></Field>

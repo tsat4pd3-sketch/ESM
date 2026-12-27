@@ -15,6 +15,7 @@ import { periodHead, periodTone } from '../utils/periodHead';   // 🗓️ ห�
 import InfoMore from '../components/InfoMore';   // ⓘ คำอธิบายพับ (UI §6.10)
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
+import Switch from '../components/Switch';
 
 /* ─── RUNDOWN STOCK — Balance FG รายวัน (แบบไฟล์ rundown stock ของหน้างาน) ────
    หน้าคู่กับ 📈 Sale & Marketing: sale อัพโหลด order (EDI 862) → หน้านี้จำลองว่า
@@ -161,7 +162,7 @@ export default function RundownStock({ actions = null }) {
 
   return (
     <Page>
-      <PageHeader title={tr('คาดการณ์ของจะขาด — Balance FG รายวัน')} icon="📉"
+      <PageHeader title={tr('คาดการณ์ของจะขาด — Balance FG รายวัน')}
         sub={<>{tr('stock พร้อมส่ง')}{fgDest ? ` (${tr("คลัง")} ${fgDest})` : ''} {tr('− order ค้างส่งสะสม')} {HORIZON} {tr('วันข้างหน้า · เดินอัตโนมัติจากการปิดออเดอร์/การส่งจริง')}</>}
         actions={actions}
         filters={view.length > 0 ? (<>
@@ -171,11 +172,8 @@ export default function RundownStock({ actions = null }) {
                 placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / ลูกค้า')} aria-label={tr('ค้นหาพาร์ท')} style={{ paddingLeft: 30 }} />
               {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => setQ('')}>✕</button> : null}
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontSize: 12 }}>
-              <input type="checkbox" checked={onlyShort} onChange={(e) => setOnlyShort(e.target.checked)} />
-              {tr('เฉพาะพาร์ทที่ของจะขาด')}
-              {shortCount ? <b style={{ color: 'var(--red)' }}>({shortCount})</b> : null}
-            </label>
+            <Switch checked={onlyShort} onChange={setOnlyShort}>{tr('เฉพาะพาร์ทที่ของจะขาด')}{' '}
+              {shortCount ? <b style={{ color: 'var(--red)' }}>({shortCount})</b> : null}</Switch>
           </>) : null} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -212,7 +210,7 @@ export default function RundownStock({ actions = null }) {
               <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr("ตัวบน = ยอดต้องส่งวันนั้น · ตัวล่าง = Balance สะสม (แดง = จะขาด ต้องผลิตเพิ่ม/เปิด")} OT)</span>
             </div>
             <div className="table-sticky" style={{ overflowX: 'auto' }}>
-              <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 900 }}>
+              <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 900 }}>
                 <thead>
                   <tr style={{ background: 'var(--bg2)' }}>
                     <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1, minWidth: 170 }}>
@@ -249,17 +247,17 @@ export default function RundownStock({ actions = null }) {
                       <td style={{ padding: '7px 12px', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace', color: 'var(--blue)' }}>
                           {r.mat_no}
-                          {r.aliases?.length > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }} title={tr('order อ้างหลายเลขที่ชี้สต็อกก้อนเดียวกัน — รวม demand แล้วกันนับสต็อกซ้ำ')}> (+{r.aliases.join(', ')})</span>}
+                          {r.aliases?.length > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }} data-tip={tr('order อ้างหลายเลขที่ชี้สต็อกก้อนเดียวกัน — รวม demand แล้วกันนับสต็อกซ้ำ')}> (+{r.aliases.join(', ')})</span>}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.part_name || ''}{r.customers.size ? ` · ${[...r.customers].map(custLabel).join(', ')}` : ''}
                         </div>
                         {r.overdue > 0 && <div style={{ fontSize: 11, color: 'var(--red)', fontWeight: 700 }}>{<><Icon glyph="⏰" size="1em" /> {tr('ค้างส่ง')}</>} {fmt(r.overdue)} {tr('ชิ้น (รวมในวันนี้แล้ว)')}</div>}
                       </td>
-                      <td title={r.issue || ''} style={{ padding: '7px 10px', textAlign: 'right', fontSize: 13, fontWeight: 900, color: r.tracked ? 'var(--text)' : 'var(--amber)',
+                      <td data-tip={r.issue || undefined} style={{ padding: '7px 10px', textAlign: 'right', fontSize: 13, fontWeight: 900, color: r.tracked ? 'var(--text)' : 'var(--amber)',
                         background: periodTone({ seed: true }).bg, borderLeft: periodTone({ seed: true }).edge, borderRight: periodTone({ seed: true }).edge }}>
                         {r.tracked ? fmt(r.start) : '❔'}
-                        {r.unrec && <div title={tr(UNRECONCILED.hint)} style={{ fontSize: 11, fontWeight: 700, color: UNRECONCILED.color }}>{UNRECONCILED.icon} {tr(UNRECONCILED.short)}</div>}
+                        {r.unrec && <div data-tip={tr(UNRECONCILED.hint)} style={{ fontSize: 11, fontWeight: 700, color: UNRECONCILED.color }}>{UNRECONCILED.icon} {tr(UNRECONCILED.short)}</div>}
                       </td>
                       {r.cells.map((c, i) => (
                         /* วันนี้ = พื้น/ขอบชุดเดียวกับบอร์ด · ของขาด = ตัวแดงหนา (เหมือนแถวคงเหลือของบอร์ด) */
@@ -267,9 +265,9 @@ export default function RundownStock({ actions = null }) {
                           background: i === 0 ? periodTone({ isToday: true }).bg : undefined,
                           borderLeft: i === 0 ? periodTone({ isToday: true }).edge : undefined,
                           borderRight: i === 0 ? periodTone({ isToday: true }).edge : undefined }}>
-                          <div style={{ fontSize: 11, color: c.dq > 0 ? 'var(--text2)' : 'var(--border2)', fontWeight: 600 }}>{c.dq > 0 ? `−${fmt(c.dq)}` : '·'}</div>
+                          <div style={{ fontSize: 11, color: c.dq > 0 ? 'var(--text2)' : 'var(--muted)', fontWeight: 600 }}>{c.dq > 0 ? `−${fmt(c.dq)}` : '·'}</div>
                           {/* แถวที่ยังจับคู่เลขไม่ได้ = ไม่รู้ยอดตั้งต้น → ห้ามโชว์ balance (จะอ่านเป็น "จะขาด" ทั้งที่ยังไม่รู้) */}
-                          <div style={{ fontSize: 12, fontWeight: !r.tracked || r.unrec ? 400 : c.bal < 0 ? 800 : 600, color: !r.tracked ? 'var(--border2)' : r.unrec ? UNRECONCILED.color : c.bal < 0 ? '#f87171' : 'var(--text)' }}>
+                          <div style={{ fontSize: 12, fontWeight: !r.tracked || r.unrec ? 400 : c.bal < 0 ? 800 : 600, color: !r.tracked ? 'var(--muted)' : r.unrec ? UNRECONCILED.color : c.bal < 0 ? 'var(--red)' : 'var(--text)' }}>
                             {r.tracked ? fmt(c.bal) : '·'}
                           </div>
                         </td>

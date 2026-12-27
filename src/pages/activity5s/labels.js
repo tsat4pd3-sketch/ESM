@@ -52,7 +52,7 @@ export const DASH_SECTIONS = [
   { key: 'team',     label: 'ทีม' },
 ];
 /* 28/11 (คำสั่ง user "เกณฑ์ผ่าน เปลี่ยนเป็น กลยุทธ์"): กลยุทธ์ = อัปโหลด PDF 16:9 ≤ 5 หน้า (ของกลาง useStrategySetting) · อยู่หน้าแรกแบบ Dashboard
-   · เกณฑ์ผ่าน (act02_setting pass_self/pass_committee) ยังอยู่ในฐาน — Dashboard อ่านค่าเดิม แต่ไม่มีหน้าแก้แล้ว */
+   · 27/12 เกณฑ์ผ่านรายปี (act02_setting pass_self/pass_committee) กลับมาแก้ได้ที่ Setting › ตั้งค่ารายปี แถวเดียวกับไฟล์กลยุทธ์ */
 /* 05/12 Edit Data: ตรวจประเมิน Self | Committee (ใบตรวจแยกประเภท) · Issue (ติดตามแก้ไข) · แจ้งปัญหามาตรฐาน (ทีมมาตรฐาน) · อบรมพนักงานใหม่ (ทีมวิชาการ) */
 export const EDIT_SECTIONS = [
   { key: 'self',      label: 'ตรวจประเมิน: Self' },
@@ -63,11 +63,11 @@ export const EDIT_SECTIONS = [
 ];
 export const AUDIT_SEC_TYPE = { self: 'SELF', committee: 'COMMITTEE' };
 export const SETTING_SECTIONS = [
-  { key: 'strategy',  label: 'กลยุทธ์' },
+  { key: 'strategy',  label: 'ตั้งค่ารายปี' },   // 27/12 กลยุทธ์ + เกณฑ์ผ่านของปี (`useYear5s.jsx`)
   { key: 'area',      label: 'พื้นที่' },
   { key: 'checklist', label: 'หัวข้อตรวจ' },
   { key: 'plan',      label: 'แผนตรวจ' },
-  { key: 'task',      label: 'แผนงาน' },     // 28/11 แผนงานกิจกรรม (act02_task · Gantt ที่ Dashboard) — คนละอันกับแผนตรวจ
+  { key: 'task',      label: 'แผนงาน' },     // 28/11 แผนงานกิจกรรม (act_task · Gantt ที่ Dashboard) — คนละอันกับแผนตรวจ
   { key: 'team',      label: 'ทีม' },
 ];
 

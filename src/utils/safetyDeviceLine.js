@@ -11,16 +11,17 @@
    · มีผลตรวจซ้ำ (`final_status`) = ใช้ผลตรวจซ้ำแทนผลแรก (กติกาเดียวกับใบพิมพ์ FM-JIG-003)
    · ข้อที่ไม่รู้ไลน์ = ห้ามทิ้งเงียบ → นับใน `orphan` ให้จอเขียนบอก */
 
-export const SAFETY_LINE_STATES = ['ng', 'attention', 'ok', 'none']
+
+import { themed } from './statusTone.js';
 
 /* สี hex ชุดเดียวกับ DT_COLOR/NO_DATA_COLOR ใน utils/lineLens.js (marker บนผังเป็น SVG) · tone = token สำหรับชิป/ข้อความ
    Andon: กระพริบเฉพาะแดง เหลืองนิ่ง (UI-CONVENTIONS) */
-export const SAFETY_LINE_META = {
+export const SAFETY_LINE_META = themed({
   ng:        { label: 'Safety device NG',              color: '#ef4444', tone: 'var(--red)',   blink: true },
   attention: { label: 'ยังไม่ตรวจ / เลยรอบ',            color: '#f59e0b', tone: 'var(--amber)', blink: false },
   ok:        { label: 'Safety device ปกติ',            color: '#22c55e', tone: 'var(--green)', blink: false },
   none:      { label: 'ไม่มีหัวข้อ Safety device',       color: '#6b7280', tone: 'var(--muted)', blink: false },
-}
+})
 
 const NUMERIC = new Set(['variable', 'measure'])
 

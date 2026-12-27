@@ -12,6 +12,7 @@
    🔴 อ่านไม่ได้ = เขียนบนจอ ห้ามโชว์ 0 · ชนเพดาน = "อย่างน้อย" · ซ่อนตามขอบเขต = บอกจำนวน
    ด่านจริงฝั่ง DB = trigger `trg_dt_qa_hold` (DR) · migration 20261207b_dt_qa_release_dr.sql */
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import SortTable from './SortTable';
 import { Link } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -21,9 +22,10 @@ import { canWriteLine, writeBlockText } from '../utils/writeScope';
 import { qaViewScope, qaWriteCtx } from '../utils/qaViewScope';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { qaHoldState, DT_QA_COLS } from '../utils/dtQaPolicy';
-import { fmtDateTime } from '../utils/dateFormat';
+import { fmtDateTime, fmtDate } from '../utils/dateFormat';
 import { toast } from './Toast';
 import SearchInput from './SearchInput';
+import { usePageTools } from './Page';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
@@ -142,7 +144,7 @@ export default function QaDtRelease() {
       {list.length === 0 ? (
         <div style={{ padding: '0 12px 12px', fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีรายการ')}</div>
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+        <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr style={{ background: 'var(--bg2)', textAlign: 'left' }}>
               {[tr('ไลน์ / กะ'), tr('ประเภท'), tr('เครื่อง / ชิ้นงาน'), tr('เวลา'), tr('รายละเอียด'), tr('ผู้ลง'), ''].map((h, i) => (
@@ -155,7 +157,7 @@ export default function QaDtRelease() {
               <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
                 <td style={{ padding: '6px 9px', whiteSpace: 'nowrap' }}>
                   <Link to="/daily-report" style={{ color: 'var(--accent)', fontWeight: 700, textDecoration: 'none' }}>{r.production_sessions?.line_name || '—'}</Link>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.production_sessions?.work_date || ''} · {r.production_sessions?.shift === 'night' ? tr('กะดึก') : tr('กะเช้า')}</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{fmtDate(r.production_sessions?.work_date)} · {r.production_sessions?.shift === 'night' ? tr('กะดึก') : tr('กะเช้า')}</div>
                 </td>
                 <td style={{ padding: '6px 9px' }}>{r.dr_downtime_types?.name_th || '—'}</td>
                 <td style={{ padding: '6px 9px' }}>{[r.machine_no, r.mat_no].filter(Boolean).join(' / ') || '—'}</td>
@@ -177,20 +179,22 @@ export default function QaDtRelease() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       )}
     </div>
   );
+
+  const hosted = usePageTools([{ key: 'refresh', disabled: busy, onClick: () => reload() }]);
 
   return (
     <div>
       <div style={card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 14, fontWeight: 800 }}>{tr('ดาวไทม์รอ QA ปล่อย')}</span>
-          <button onClick={reload} disabled={busy}
+          {!hosted && <button onClick={reload} disabled={busy}
             style={{ fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: busy ? 'default' : 'pointer', padding: 0, textDecoration: 'underline' }}>
             {busy ? tr('กำลังโหลด…') : tr('โหลดใหม่')}
-          </button>
+          </button>}
           <div style={{ marginLeft: 'auto', minWidth: 190 }}>
             <SearchInput value={q} onChange={setQ} fields={tr('ไลน์ / เครื่อง / ชิ้นงาน / ประเภท')} />
           </div>

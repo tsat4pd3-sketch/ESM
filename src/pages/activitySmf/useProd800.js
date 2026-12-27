@@ -12,7 +12,7 @@ import { loadBreakPolicies, loadCtKanban, loadCtProducts } from '../../utils/oee
 import { loadAffectsLanes } from '../../utils/affectsLanes';
 import { loadLinesRes } from '../../utils/useProductionLines';
 import { loadProductsMaster } from '../../utils/useProducts';
-import { computeSessionOee, QBIN_EMBED } from '../../utils/oee';
+import { computeSessionOee, QBIN_EMBED, readCtSnapshot } from '../../utils/oee';
 import { resolveSetupRule } from '../../utils/pressSetup';
 import { useLiveBoard } from '../../utils/useLiveBoard';
 import { useLatestRequest } from '../../utils/useLatestRequest';
@@ -109,8 +109,11 @@ export default function useProd800({ lineName, from, to }) {
     const breakdownOee = breakdown.filter(r => oeeIds.has(r.sessionId));
     const skipped = breakdown.filter(r => closedIds.has(r.sessionId) && !oeeIds.has(r.sessionId));
     const dtSkipped = { n: skipped.length, min: Math.round(skipped.reduce((a, r) => a + (r.min || 0), 0)) };
+    /* 22/12 (user ตัดสินข้อ 9 แบบ ก) — OEE รายพาร์ทคิดสดจากข้อมูลกะ · กะเก่าที่ไม่มี CT ตรึงตอนปิดกะ (`ct_snapshot`)
+       ใช้ CT ในทะเบียนวันนี้ ⇒ นับให้จอเขียนบอก (ไม่ซ่อนกะ ไม่ดัดค่า) */
+    const ctLiveN = results.filter(r => !readCtSnapshot(r.session)).length;
     setGot({ key: k, range: rg, rows: summaryRows(results, products), unknownQty, dies, rule, notes, sessionsN: sessions.length, openN, nowMs,
-      breakdown, breakdownOee, dtSkipped, time: timeSummary(results) });
+      breakdown, breakdownOee, dtSkipped, time: timeSummary(results), oeeSessN: results.length, ctLiveN });
   }, [lineName, from, to, begin]);
 
   useLiveBoard(load, { tables: ['production_sessions', 'prod_orders', 'downtime_logs', 'defect_logs'], topic: 'smf-prod800' });

@@ -15,6 +15,7 @@
  *   - บันทึกทีละแถวทันที (หน้างานปิดจอ/แบตหมดแล้วต้องไม่หายทั้งใบ)
  *   - วันงานใช้ getWorkDate (ก่อน 08:00 = วันก่อนหน้า) ห้าม toISOString
  */
+import { usePageTools } from './Page';
 import { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'react';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadProductionLines } from '../utils/useProductionLines';
@@ -832,6 +833,9 @@ export default function QaCheckSheet({ canRecord }) {
     } finally { setCsvBusy(false); }
   };
 
+  /* ⬇️ ดาวน์โหลด = ผลตรวจย้อนหลังของพาร์ทนี้ (จำนวนวันเลือกที่ช่อง "ย้อนหลัง") */
+  const hosted = usePageTools(canExport ? [{ key: 'export', label: 'CSV ผลตรวจ', disabled: csvBusy || !partId, why: csvBusy ? 'กำลังรวบรวม…' : 'เลือกพาร์ทก่อน', onClick: () => exportResultsCsv() }] : null);
+
   /* ── UI ─────────────────────────────────────────────────────────────── */
   return (
     <div>
@@ -962,11 +966,11 @@ export default function QaCheckSheet({ canRecord }) {
                 style={{ width: 'auto', height: 28, fontSize: 12, borderRadius: 8, padding: '0 6px', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text)' }}>   {/* width:auto กัน trap index.css select{width:100%} ใน flex row — stdsweep 18/11 ยืด 1,510px */}
                 {[7, 30, 60, 90, 180].map(d => <option key={d} value={d}>{d} {tr('วัน')}</option>)}
               </select>
-              <button type="button" className="tbtn" disabled={csvBusy || !partId} onClick={exportResultsCsv}
+              {!hosted && <button type="button" className="tbtn" disabled={csvBusy || !partId} onClick={exportResultsCsv}
                 title={tr('ผลตรวจทุกจุด ทุกรอบ ของพาร์ทนี้ในช่วงที่เลือก — เปิดใน Excel ได้ (ช่องว่าง = ไม่มีค่า ไม่ใช่ 0)')}
                 style={{ padding: '5px 12px', fontSize: 12, fontWeight: 700 }}>
                 {csvBusy ? tr('กำลังรวบรวม…') : <><Icon glyph="📥" size="1em" /> {tr('CSV ผลตรวจ')}</>}
-              </button>
+              </button>}
             </>
           )}
         </div>

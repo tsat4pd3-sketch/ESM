@@ -1371,14 +1371,10 @@ export default function ObeyaKpiBoard({ tabs, tab, onTab }) {
           title={OBEYA_TITLE} icon={OBEYA_ICON}
           sub={`KPI ${tr("ที่ตั้งไว้ของ")} ${scopeText}${members.ccs.length && members.ccs.length <= 3 ? ` (cost ${members.ccs.join(' · ')})` : ''} · ${monthText} · ${tr("ประเมินได้")} ${overall.known}/${overall.total} ${tr("ช่อง")}`}
           filters={controls}
+          tools={canRecord ? [{ key: 'add', label: 'บันทึกเหตุการณ์ความปลอดภัย', onClick: () => setShowSafety({}) }] : undefined}
           actions={(
             <>
-              {/* ปุ่มตายตัว ≤2 (UI §6.35 · 04/11): หลัก = บันทึกเหตุการณ์ · รอง = โหมดจอ TV · จัดเรียงแผ่น → ⋯ */}
-              {canRecord && (
-                <button type="button" className="pg-btn primary" onClick={() => setShowSafety({})}>
-                  {tr('+ บันทึกเหตุการณ์ความปลอดภัย')}
-                </button>
-              )}
+              {/* ปุ่มตายตัว ≤2 (UI §6.35 · 04/11): หลัก = บันทึกเหตุการณ์ (ปุ่ม "เพิ่ม" บน Tool Bar) · รอง = โหมดจอ TV · จัดเรียงแผ่น → ⋯ */}
               {arrange && canNote && (
                 <button type="button" className="pg-btn" onClick={() => setArrange(false)} aria-pressed={arrange}
                   title={arrange ? tr('ปิดโหมดจัดเรียง') : tr('จัดลำดับแผ่น KPI ของขอบเขตนี้เอง — กด ◀ ▶ บนแผ่น · บันทึกทันที · มีผลกับทุกคนที่ดูขอบเขตนี้')}>

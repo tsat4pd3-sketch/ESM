@@ -18,6 +18,7 @@ import OrgScopePicker from './OrgScopePicker';
 import OverflowMenu from './OverflowMenu';   // 25/11: ปุ่มตายตัว ≤2 ที่เหลือเข้า ⋯ (UI §6.35)
 import NoticeBar from './NoticeBar';         // 25/11: หนึ่งเรื่องหนึ่งแถบ + ทางไปทำ (UI §6.35 ข้อ 2)
 import FilterBar from './FilterBar';
+import { usePageTools } from './Page';
 import { PLANT, isPlant, parseScopeKey, scopeKey, scopeOfDef, scopeCovers, sameScope, defScopeColumns, scopeUnder, scopePathText, canonicalScope } from '../utils/orgScope';
 import { canWriteUnit, writeBlockText } from '../utils/writeScope';
 import { groupChildDefs, rollupChildDefs, rollupGroupKey, childGroupKeyFor } from '../utils/kpiRollup';
@@ -1418,6 +1419,12 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
                       );
   };
 
+  const docReady = !!months && !loading;
+  const hosted = usePageTools([
+    { key: 'export', label: 'Excel 3 ชีท', disabled: !docReady, why: 'กำลังโหลด…', onClick: () => handleExcel() },
+    canManage && !kpiMissing && allDefs && { key: 'add', label: 'เพิ่ม KPI', onClick: () => setEditDef({}) },
+  ].filter(Boolean));
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* UI-STANDARD 2026-09-24: แถบกรองมาตรฐาน — ขอบเขต → ปี → spacer → export (หัวเรื่อง "KPI รายเดือน" อยู่ที่ PageHeader ของ /obeya แล้ว) */}
@@ -1432,7 +1439,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
         {months && !loading && (
           <>
             <span className="spacer" />
-            <button type="button" className="pg-btn" onClick={handleExcel}>{tr('Excel 3 ชีท')}</button>
+            {!hosted && <button type="button" className="pg-btn" onClick={handleExcel}>{tr('Excel 3 ชีท')}</button>}
             <button type="button" className="pg-btn" onClick={handlePrint}>{tr('พิมพ์ / PDF')}</button>
           </>
         )}
@@ -1678,7 +1685,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
-              {canManage && <button type="button" className="pg-btn primary" onClick={() => setEditDef({})}>＋ {tr('เพิ่ม KPI')}</button>}
+              {canManage && !hosted && <button type="button" className="pg-btn primary" onClick={() => setEditDef({})}>＋ {tr('เพิ่ม KPI')}</button>}
               <button type="button" className="pg-btn" onClick={() => setShowStd(true)}
                 title={tr('ดูข้อ KPI มาตรฐานของกลุ่มสำหรับหน่วยงานนี้ — ข้อไหนบังคับ ข้อไหนเลือกได้ และใบนี้หยิบครบหรือยัง')}>{tr('มาตรฐานกลุ่ม')}</button>
               {/* label ภาษาไทยดิบ — OverflowMenu แปลเองตอนวาด (ด่าน i18n-map-label-at-declaration) · title แปลไว้ก่อนในตัวแปรของรอบวาด */}

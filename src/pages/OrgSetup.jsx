@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo, useContext } from 'react';
-import { isOrphanDept } from '../utils/orgLayers.js';   // 🏢 แผนกขึ้นตรง = ไม่มีแม่เป็นหน่วย (04/11)
+import { isOrphanDept, isUpperKind } from '../utils/orgLayers.js';   // 🏢 แผนกขึ้นตรง = ไม่มีแม่เป็นหน่วย (04/11)
+import { UPPER_PARENT_KINDS, upperPath, isUnderUpper, activeChildrenOfUpper, companyTreeStatus, ORG_LEVEL_META, plantScope, upperChildren } from '../utils/orgUpper.js';   // 🌐 ชั้นบน กฎเดียวทุกแท็บ (22/12)
+import { orgNodeCompare } from '../utils/listOrder';
+import useOrgRegistry from '../utils/useOrgRegistry';
 import { supabase } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
@@ -19,6 +22,8 @@ import OrgAssignmentsPanel from '../components/OrgAssignmentsPanel';   // 👔 �
 import LineSelect from '../components/LineSelect';
 import PersonSelect from '../components/PersonSelect';
 import CostCenterSelect from '../components/CostCenterSelect';
+import SearchSelect from '../components/SearchSelect';
+import Segmented from '../components/Segmented';
 import SimpleMasterPanel from '../components/SimpleMasterPanel';   // 🏢 ทะเบียนบริษัทในกลุ่ม (25/11)
 import { masterDeleteGuard } from '../utils/masterRefs';
 import { invalidateCompanies } from '../utils/useCompanies';
@@ -26,8 +31,11 @@ import { invalidateCompanies } from '../utils/useCompanies';
 import InfoMore from '../components/InfoMore';
 import PageHeader from '../components/PageHeader';
 import useTabParam from '../utils/useTabParam';
+import OpenCloseFilter from '../components/OpenCloseFilter';
+import OrgUpperPanel from '../components/OrgUpperPanel';   // 🌐 จัดการชั้นบน กลุ่มบริษัท→โรงงาน (22/12)
 import OrgTreeView from '../components/OrgTreeView';   // 🌳 มุมมองผังต้นไม้ (22/10 · คำสั่ง user "อยากมีหน้าวาดผัง")
 import Page from '../components/Page';
+import useRowPick from '../components/RowPick';
 import { IconButton, DeleteButton } from '../components/IconButton';
 import NoticeBar from '../components/NoticeBar';
 import Modal from '../components/Modal';
@@ -39,7 +47,8 @@ import EmptyState from '../components/EmptyState';
 import BusyButton from '../components/BusyButton';
 /* 🔴 ชั้นไหนมีพาเนล/ปุ่มเพิ่มบนจอ ต้องมีป้ายครบทุกชั้น — ขาดตัวไหน หัวโมดัลขึ้น "เพิ่ม undefined"
    (เกิดจริง 05/10 ตอนเพิ่มชั้นทีมแล้วลืมเติมที่นี่ · มีด่าน regressionGuards) */
-const KIND_LABEL = { section: 'Section / ส่วน', department: 'Department / แผนก', line: 'Group / กลุ่ม', team: 'Team / ทีม' };
+const KIND_LABEL = { section: 'Section / ส่วน', department: 'Department / แผนก', line: 'Group / กลุ่ม', team: 'Team / ทีม',
+  company_group: 'กลุ่มบริษัท', spg: 'กลุ่มธุรกิจ (SPG)', company: 'บริษัท', plant: 'โรงงาน (Plant)' };
 const COST_CENTER_REQUIRED = ['section', 'department', 'line'];
 
 export default function OrgSetup() {
@@ -62,6 +71,7 @@ export default function OrgSetup() {
   /* 🕳️ 15/12 อ่านผัง/ทะเบียนไลน์/ผู้เซ็นไม่ได้ = อ่านไม่ได้ ไม่ใช่ "ยังไม่มี Section" (UI §6.55)
      เดิมกลืน error ⇒ จอบอกผังว่าง แล้วคนกดเพิ่มโหนดซ้ำ/ตรวจ CC ซ้ำกับลิสต์ว่าง ⇒ fail-closed ทั้งหน้า */
   const [loadErr, setLoadErr] = useState(null);
+  const [selUpper, setSelUpper] = useState(null);     // โหนดชั้นบนที่เลือก → กรองส่วนงาน · null = ทุกโรงงาน
   const [selSection, setSelSection] = useState(null);
   const [selDept, setSelDept] = useState(null);
   const [selLine, setSelLine] = useState(null);   // กลุ่มที่เลือก → ไล่ลงชั้น "ทีม"
@@ -111,6 +121,23 @@ export default function OrgSetup() {
     return ps.length === 1 ? ps[0].id : null;
   }, [nodes]);
   const sections = useMemo(() => nodes.filter(n => n.kind === 'section'), [nodes]);
+  /* 🌐 ชั้นบน (22/12) — ทะเบียนบริษัท/โรงงานเทียบผัง ใช้ร่วมทุกแท็บ · ส่วนงานที่โชว์ = ใต้โหนดชั้นบนที่เลือก */
+  const registry = useOrgRegistry(nodes);
+  const shownSections = useMemo(() => sections.filter(x => isUnderUpper(x.id, selUpper, nodes)), [sections, selUpper, nodes]);
+  /* 🏭 23/12 คำสั่ง user — แผงที่มีแถวผูกหน่วย (รักษาการ · activity rate) เห็นเฉพาะโรงงานที่คลิก ·
+     คลิกชั้นเหนือโรงงาน (กลุ่ม/SPG/บริษัท) = ไม่โชว์ช่อง ส่วน/แผนก/กลุ่ม ให้เห็นแค่ลูกของตัวเอง */
+  const scope = useMemo(() => plantScope(selUpper, nodes), [selUpper, nodes]);
+  const upperKids = useMemo(() => (scope.mode === 'upper' ? upperChildren(scope.node.id, nodes) : []), [scope, nodes]);
+  /* 🔀 แท็บจัดการหน่วยงาน: กรองแค่ เปิด/ปิด (UI §6.73) · หน่วยที่ปิดแต่ยังมีลูกเปิดอยู่ต้องยังเห็นในฝั่ง "เปิด" ไม่งั้นไล่ลงไปหาลูกไม่ได้ */
+  const [closedView, setClosedView] = useState(false);
+  const isOpenNode = useMemo(() => {
+    const keep = new Set(), byId = new Map(nodes.map(n => [n.id, n]));
+    nodes.filter(n => n.is_active !== false).forEach(n => { for (let x = n; x && !keep.has(x.id); x = byId.get(x.parent_id)) keep.add(x.id); });
+    return (n) => keep.has(n.id);
+  }, [nodes]);
+  const closedNodes = useMemo(() => nodes.filter(n => n.is_active === false && n.kind !== 'team'), [nodes]);
+  const upperLabel = (id) => upperPath(id, nodes).map(n => n.name).join(' › ');
+  const selPlantId = nodes.find(n => n.id === selUpper)?.kind === 'plant' ? selUpper : null;
   const allDepts = useMemo(() => nodes.filter(n => n.kind === 'department'), [nodes]);
   const orphanDepts = useMemo(() => nodes.filter(n => isOrphanDept(n, nodes)), [nodes]);
   const deptsOf = (sectionId) => sectionId === ORPHAN
@@ -123,6 +150,12 @@ export default function OrgSetup() {
      (เคสจริง 05/10 · user ถามว่า "ลูกอยู่ไหน" — Assembly Line A1 / Spare Part มีทีม A/B/C อยู่ใต้)
      **ห้ามถอดพาเนลทีมออก** ถ้าไม่ย้ายการจัดการทีมไปไว้ที่อื่นก่อน ไม่งั้นกลับไปเป็นทางตันเหมือนเดิม */
   const allLines = useMemo(() => nodes.filter(n => n.kind === 'line'), [nodes]);
+  /* แท็บทีม: จัดกลุ่มตามสายชั้นบนของแต่ละกลุ่ม (กลุ่มบริษัท › SPG › … › โรงงาน) */
+  const teamGroups = useMemo(() => {
+    const m = new Map();
+    allLines.forEach(l => { const p = upperPath(l.id, nodes).map(n => n.name).join(' › '); if (!m.has(p)) m.set(p, []); m.get(p).push(l); });
+    return [...m].map(([path, lines]) => ({ path, lines })).sort((a, b) => (a.path ? 0 : 1) - (b.path ? 0 : 1));
+  }, [allLines, nodes]);
   const teamsOf = (lineId) => nodes.filter(n => n.kind === 'team' && n.parent_id === lineId);
 
   /* id ของ section ที่ผู้ใช้สังกัด — เทียบทั้ง code และ name (บาง section ไม่มี code) */
@@ -165,6 +198,10 @@ export default function OrgSetup() {
   const isLinkedLine = (node) => node?.kind === 'line' && !!node?.ref_line_id;
 
   const parentOptionsFor = (kind) => {
+    /* 🌐 ชั้นบน + โรงงานของส่วนงาน — เฉพาะที่เปิดใช้ + แม่เดิมของแถวที่กำลังแก้ (ปิดไปแล้วก็ต้องเห็นว่าอยู่ไหน) */
+    if (UPPER_PARENT_KINDS[kind]) return nodes
+      .filter(n => UPPER_PARENT_KINDS[kind].includes(n.kind) && (n.is_active !== false || n.id === modal?.editing?.parent_id))
+      .sort(orgNodeCompare).map(n => ({ id: n.id, label: upperLabel(n.id) }));
     if (kind === 'department') return sections.map(s => ({ id: s.id, label: s.name }));
     if (kind === 'line') return allDepts.map(d => {
       const sec = sections.find(s => s.id === d.parent_id);
@@ -176,16 +213,19 @@ export default function OrgSetup() {
     });
     return [];
   };
-  const PARENT_LABEL = { department: 'อยู่ภายใต้ Section', line: 'อยู่ภายใต้ Department', team: 'อยู่ภายใต้ Group' };
+  const PARENT_LABEL = { department: 'อยู่ภายใต้ Section', line: 'อยู่ภายใต้ Department', team: 'อยู่ภายใต้ Group',
+    spg: 'อยู่ภายใต้ กลุ่มบริษัท', company: 'อยู่ภายใต้ SPG', plant: 'อยู่ภายใต้ บริษัท หรือ SPG', section: 'อยู่ภายใต้ โรงงาน' };
   /* ลิสต์ "อยู่ภายใต้" = ตัวกรองการดู (ด่านจริง = orgSaveBlockReason ตอนกดบันทึก) — กฎเดียวกันทั้งสองชั้น */
   const parentChoices = useMemo(
     () => filterParentOptions(modal?.kind, modal ? parentOptionsFor(modal.kind) : [], scopeCtx),
-    [modal?.kind, scopeCtx],  // eslint-disable-line react-hooks/exhaustive-deps
+    [modal?.kind, modal?.editing, scopeCtx],  // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   useEffect(() => {
-    if (!selSection && sections.length) setSelSection(sections[0].id);
-  }, [sections]); // eslint-disable-line
+    /* ส่วนงานที่เลือกไว้หลุดจากตัวกรองชั้นบน = เลื่อนไปตัวแรกที่เห็น (ห้ามค้างหน่วยที่มองไม่เห็นในลิสต์) */
+    if (selSection === ORPHAN || shownSections.some(x => x.id === selSection)) return;
+    setSelSection(shownSections[0]?.id || null);
+  }, [shownSections]); // eslint-disable-line
 
   const currentDepts = selSection ? deptsOf(selSection) : [];
   useEffect(() => {
@@ -232,8 +272,9 @@ export default function OrgSetup() {
 
   useEffect(() => { loadDivisions().then(() => setDivReady(v => v + 1)); }, []);
 
-  const openCreate = (kind, parentId) => {
-    setFormName(''); setFormCode(''); setFormCostCenter(''); setFormRefLineId('');
+  /* prefill = แถวจากทะเบียนที่ยังไม่ลงผัง (ชั้นบน) — เติมชื่อ/รหัสให้ แก้ได้ก่อนบันทึก */
+  const openCreate = (kind, parentId, prefill = null) => {
+    setFormName(prefill?.name || ''); setFormCode(prefill?.code || ''); setFormCostCenter(''); setFormRefLineId('');
     setFormLaborType('direct'); setFormDivision('');
     setModal({ kind, parentId, editing: null });
   };
@@ -248,7 +289,7 @@ export default function OrgSetup() {
     if (!formName.trim()) return toast.error(tr("กรุณากรอกชื่อ"));
     /* guard ชั้นสอง — ซ่อนปุ่ม/กรองลิสต์อย่างเดียวไม่พอ (โมดัลอาจเปิดค้างไว้ตอนสิทธิ์เปลี่ยน)
        🔴 รวม "ปลายทาง" ด้วย — payload เขียน parent_id ตัวใหม่ เช็คแต่แถวเดิม = ย้ายออกนอกส่วนงานได้ */
-    const block = orgSaveBlockReason({ kind: modal.kind, parentId: modal.parentId, editing: modal.editing }, scopeCtx);
+    const block = orgSaveBlockReason({ kind: modal.kind, parentId: modal.parentId, editing: modal.editing, code: formCode }, scopeCtx);
     if (block) return toast.error(block);
     // group/line node ที่ผูก production_lines → cost center มาจาก production_lines (single source) ไม่บังคับ/ไม่เช็คซ้ำ
     const linkedLine = modal.kind === 'line' && !!formRefLineId;
@@ -324,6 +365,11 @@ export default function OrgSetup() {
     /* 🔴 บอกจำนวนคน/บัญชีที่ผูกอยู่ก่อนปิด — เดิมถามลอยๆ คนกดไม่รู้ว่ากระทบใคร
        (เคสจริง 05/10: กลุ่มที่คนผูกอยู่ 35 คนหายจาก dropdown แล้วหน้าเช็คชื่อว่างเปล่า) */
     if (node.is_active) {
+      const kidsOn = activeChildrenOfUpper(node, nodes);   // 🌐 ปิดชั้นบนทั้งที่ยังมีลูก = ลูกหลุดสาย
+      if (kidsOn.length) {
+        return toast.error(`${tr("ปิดไม่ได้")}: "${node.name}" ${tr("ยังมีหน่วยที่เปิดใช้อยู่ข้างใต้")} ${kidsOn.length} ${tr("รายการ")} — ${kidsOn.slice(0, 6).map(c => c.name).join(', ')}`
+          + tr(" · ย้ายไปไว้ใต้หน่วยอื่นก่อน"));
+      }
       const refs = await loadOrgNodeRefs(supabase, node, nodes);
       if (!await askConfirm(`${tr("ปิดใช้งาน")} "${node.name}" ?\n\n${tr("จะหายจาก dropdown/การเลือกในหน้าอื่น (ข้อมูลเดิมยังอยู่ เปิดกลับได้")})`
         + orgRefDeactivateNote(refs))) return;
@@ -367,11 +413,17 @@ export default function OrgSetup() {
       : (tr('ลบไม่สำเร็จ') + ': ') + error.message);
     if (!gone?.length) return toast.error(tr("ลบไม่สำเร็จ — ไม่มีสิทธิ์ลบ หรือรายการนี้ถูกลบไปแล้ว"));
     toast.success(tr("ลบสำเร็จ"));
+    if (selUpper === node.id) setSelUpper(null);
     if (node.kind === 'section' && selSection === node.id) setSelSection(null);
     if (node.kind === 'department' && selDept === node.id) setSelDept(null);
     if (node.kind === 'line' && selLine === node.id) setSelLine(null);
     fetchAll();
   };
+
+  /* ☑️ คลิกหน่วย = ไล่ลง + เลือก · แก้ไข/ลบ/ปิดใช้ อยู่บน Tool Bar (UI §6.75) · มือถือ = ปุ่มท้ายแถวแบบเดิม */
+  const pick = useRowPick(tab === 'teams' ? nodes.filter(n => n.kind === 'team' && n.parent_id === selLine) : closedView ? closedNodes : nodes.filter(n => n.kind !== 'team' && isOpenNode(n)));
+  const pickCls = (n) => (pick.picked?.id === n.id ? 'row-pick picked' : undefined);
+  const pickLock = { disabled: !!pick.picked && !canEditNode(pick.picked), why: 'ไม่มีสิทธิ์แก้หน่วยงานนี้' };
 
   const colStyle = { flex: 1, minWidth: 240, display: 'flex', flexDirection: 'column' };
   const itemStyle = (active) => ({
@@ -383,11 +435,15 @@ export default function OrgSetup() {
 
   return (
     <Page>
-      <PageHeader title={tr('แผนผังองค์กร')} icon="🏢"
-        sub={tr('จัดการโครงสร้าง Section/ส่วน → Department/แผนก → Group/กลุ่ม พร้อม Cost Center (master data ที่หน้าอื่นใช้อ้างอิง)')}
-        tabs={[{ key: 'tree', label: tr("มุมมองผัง") }, { key: 'manage', label: tr("จัดการหน่วยงาน") },
-               { key: 'teams', label: tr("ทีม (จัดกะ)") }, { key: 'companies', label: tr("บริษัทในกลุ่ม") }]}
-        tab={tab} onTab={setTab} />
+      <PageHeader title={tr('แผนผังองค์กร')}
+        tabs={[{ key: 'tree', label: 'มุมมองผัง' }, { key: 'manage', label: 'จัดการหน่วยงาน' },
+               { key: 'teams', label: 'ทีม (จัดกะ)' }, { key: 'companies', label: 'บริษัทในกลุ่ม' }]}
+        tab={tab} onTab={setTab}
+        tools={[{ key: 'refresh', onClick: fetchAll },
+          ...(['manage', 'teams'].includes(tab) && (isAdmin || canOwn) ? [
+            pick.tool('edit', openEdit, pickLock), pick.tool('delete', handleDelete, pickLock),
+            pick.tool('toggle', toggleActive, { ...pickLock, label: pick.picked?.is_active === false ? 'เปิดใช้งาน' : 'ปิดใช้งาน' }),
+          ].filter(Boolean) : [])]} />
 
       {/* ซ่อนปุ่มได้ ห้ามซ่อนเหตุผล (UI-CONVENTIONS §6.9) — ต้องรู้ว่าแก้อะไรได้/ไม่ได้ และต้องไปขอใคร */}
       {!isAdmin && (
@@ -410,11 +466,11 @@ export default function OrgSetup() {
       ) : loadErr ? (
         <EmptyState kind="error" error={loadErr} onRetry={fetchAll} />
       ) : tab === 'tree' ? (
-        <OrgTreeView nodes={nodes} scopeCtx={scopeCtx} canEdit={isAdmin || canOwn} onChanged={fetchAll} />
+        <OrgTreeView nodes={nodes} registry={registry} scopeCtx={scopeCtx} canEdit={isAdmin || canOwn} onChanged={fetchAll} />
       ) : tab === 'companies' ? (
         /* 🏢 ทะเบียนบริษัทในกลุ่ม (25/11 · template Com Code) — ตาราง Main `companies` ไม่มี FK
            · org_nodes(company).code / cost_centers.company / รหัสพนักงาน 3 หลักแรก อ้างด้วยข้อความ ⇒ ด่านนับปลายทางก่อนลบ
-           · สิทธิ์เขียน = org:manage_divisions (คีย์เดียวกับ RLS) · ยังไม่ลงโหนดผังของบริษัทอื่น (ผังเรา = สาย P4) */
+           · สิทธิ์เขียน = org:manage_divisions (คีย์เดียวกับ RLS) · คอลัมน์ "ในผัง" = เทียบกับ org_nodes จริง (22/12) */
         <>
           <div style={{ marginBottom: 12, padding: '9px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
                         background: 'var(--bg3-surf)', fontSize: 12, color: 'var(--text2)', lineHeight: 1.7 }}>
@@ -424,9 +480,10 @@ export default function OrgSetup() {
               · {tr('ชื่อย่อ (code) ต้องตรงกับช่อง company ในทะเบียน Cost Center · รหัส SAP ต้องตรงกับ code ของโหนดบริษัทในผัง')}
             </div>
           </div>
-          <SimpleMasterPanel client={supabase} table="companies" keyCol="code" canManage={canDivisions}
+          <SimpleMasterPanel client={supabase} toolbar table="companies" keyCol="code" canManage={canDivisions}
             onBeforeDelete={masterDeleteGuard(supabase, 'companies', r => r?.name || r?.code)}
-            onChanged={invalidateCompanies}
+            onChanged={() => { invalidateCompanies(); registry.reload(); }}
+            extraCols={[{ key: 'tree', label: tr('ในผัง'), render: c => <TreeStatus company={c} nodes={nodes} registry={registry} /> }]}
             emptyText={tr('ยังไม่มีบริษัทในทะเบียน — รัน migration 20261125_companies_registry_main.sql (MAIN) ก่อน')}
             help={tr('แก้รหัส/ชื่อย่อแล้วต้องไล่แก้ cost_centers.company และโหนดบริษัทในผังด้วย (ไม่ผูก FK) · ปิดใช้ = ไม่โผล่ให้เลือกใหม่')}
             fields={[
@@ -456,14 +513,19 @@ export default function OrgSetup() {
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
             <div style={colStyle} className="card">
               <strong style={{ fontSize: 13, color: 'var(--text2)', display: 'block', marginBottom: 10 }}>
-                {tr("เลือกกลุ่ม")} ({allLines.length})
+                {tr("เลือกกลุ่ม")}
               </strong>
               <div style={{ maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' }}>
-                {allLines.map(l => {
+                {teamGroups.map(g => (<div key={g.path}>
+                  {/* 🌐 หัวสายชั้นบน (22/12) — เดิมบอกแค่ ส่วน › แผนก ไม่รู้ว่าเป็นของโรงงานไหน */}
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)', margin: '6px 0' }}>
+                    {g.path || tr('ยังไม่ผูกโรงงาน')} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>({g.lines.length} {tr('กลุ่ม')})</span>
+                  </div>
+                  {g.lines.map(l => {
                   const dept = nodes.find(n => n.id === l.parent_id);
                   const sec = dept ? nodes.find(n => n.id === dept.parent_id) : null;
                   return (
-                    <div key={l.id} style={itemStyle(selLine === l.id)} onClick={() => setSelLine(l.id)}>
+                    <div key={l.id} className={tab === 'manage' ? pickCls(l) : undefined} style={itemStyle(selLine === l.id)} onClick={() => { setSelLine(l.id); pick.set(l.id); }}>
                       <NodeLabel node={l} meta={
                         <span style={{ fontSize: 11, color: 'var(--muted)' }}>
                           {' '}· {[sec?.name, dept?.name].filter(Boolean).join(' › ') || tr("ไม่มีหน่วยแม่")}
@@ -471,21 +533,22 @@ export default function OrgSetup() {
                         </span>} />
                     </div>
                   );
-                })}
+                  })}
+                </div>))}
                 {!allLines.length && <Empty text={tr("ยังไม่มีกลุ่มในผัง")} />}
               </div>
             </div>
             <div style={colStyle} className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('TEAM / ทีม (')}{currentTeams.length})</strong>
+                <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('TEAM / ทีม')}</strong>
                 {canAddTeamHere(selLine) && (
                   <button className="tbtn" onClick={() => selLine && openCreate('team', selLine)} disabled={!selLine} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
                 )}
               </div>
               {!selLine ? <Empty text={tr("เลือกกลุ่มก่อน")} /> : currentTeams.map(t => (
-                <div key={t.id} style={itemStyle(false)}>
+                <div key={t.id} {...pick.row(t)} style={itemStyle(false)}>
                   <NodeLabel node={t} meta={t.code && t.code !== t.name && <span style={{ fontSize: 11, color: 'var(--muted)' }}> ({t.code})</span>} />
-                  {canEditNode(t) && <RowActions node={t} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                  {canEditNode(t) && !pick.on && <RowActions node={t} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
                 </div>
               ))}
               {selLine && !currentTeams.length && <Empty text={tr("ยังไม่มีทีมในกลุ่มนี้")} />}
@@ -493,26 +556,75 @@ export default function OrgSetup() {
           </div>
         </>
       ) : (
+        <>
+        <div style={{ marginBottom: 10 }}><OpenCloseFilter closed={closedView} onChange={setClosedView} /></div>
+        {closedView ? (
+          <div className="card" style={{ padding: 16 }}>
+            {!closedNodes.length ? <Empty text={tr('ไม่มีหน่วยงานที่ปิดใช้งาน')} /> : closedNodes.map(n => (
+              <div key={n.id} {...pick.row(n)} style={{ ...itemStyle(false), cursor: pick.on ? 'pointer' : 'default' }}>
+                <NodeLabel node={n}>
+                  <span key="k" style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(ORG_LEVEL_META[n.kind]?.th || n.kind)}{nodes.find(x => x.id === n.parent_id)?.name ? ` · ${tr('ใต้')} ${nodes.find(x => x.id === n.parent_id).name}` : ''}</span>
+                </NodeLabel>
+                {canEditNode(n) && !pick.on && <RowActions node={n} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+              </div>
+            ))}
+          </div>
+        ) : (
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+          {/* 🌐 ชั้นบน เลเวล 0–3 — เพิ่ม/แก้ได้เฉพาะ org:manage (กฎเดียวกับส่วนงาน) · คนอื่นใช้กรองดูได้ */}
+          <OrgUpperPanel nodes={nodes} registry={registry} selected={selUpper} onSelect={id => { setSelUpper(id); pick.set(id); }} canManage={isAdmin}
+            sectionCountOf={id => sections.filter(x => isUnderUpper(x.id, id, nodes)).length}
+            onAdd={openCreate}
+            renderActions={n => !pick.on && <RowActions node={n} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />} />
+
+          {scope.mode === 'upper' ? (
+            <div className="card" style={{ flexBasis: '100%', width: '100%', padding: 16 }}>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>
+                {scope.node.name} · {tr(ORG_LEVEL_META[scope.node.kind]?.th || scope.node.kind)} <LevelNo kind={scope.node.kind} /> — {tr('ลูกโดยตรง')}
+              </strong>
+              <div style={{ fontSize: 11, color: 'var(--muted)', margin: '4px 0 10px' }}>
+                {tr('ชั้นนี้ไม่มีส่วน/แผนก/กลุ่มของตัวเอง — คลิกลูกเพื่อไล่ลง · ส่วนงานจัดที่ชั้นโรงงาน')}
+              </div>
+              {upperKids.length === 0
+                ? <Empty text={tr('ยังไม่มีลูกในผัง — เพิ่มจากปุ่ม + ในแถวด้านบน')} />
+                : <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {upperKids.map(k => (
+                      <button key={k.id} className="tbtn" onClick={() => setSelUpper(k.id)}
+                        style={{ padding: '8px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)',
+                          background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                        <Icon glyph={ORG_LEVEL_META[k.kind]?.icon || '•'} size="1em" /> {k.name}
+                        <span style={{ fontWeight: 600, color: 'var(--muted)', marginLeft: 6 }}>{tr(ORG_LEVEL_META[k.kind]?.th || k.kind)} · {tr('เลเวล')} {ORG_LEVEL_META[k.kind]?.level}</span>
+                      </button>
+                    ))}
+                  </div>}
+            </div>
+          ) : (<>
           {/* Sections */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('SECTION / ส่วน (')}{sections.length})</strong>
-              {isAdmin && <button className="tbtn" onClick={() => openCreate('section', soloPlantId)} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>}
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('SECTION / ส่วน')} <LevelNo kind="section" /></strong>
+              {isAdmin && <button className="tbtn" onClick={() => openCreate('section', selPlantId || soloPlantId)} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>}
             </div>
             <div style={{ maxHeight: 'calc(100vh - 280px)', overflowY: 'auto' }}>
-            {sections.map(s => (
-              <div key={s.id} style={itemStyle(selSection === s.id)} onClick={() => setSelSection(s.id)}>
+            {/* กรองแล้วต้องบอกว่าซ่อนกี่รายการ */}
+            {shownSections.length < sections.length && (
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>
+                {tr('ใต้')} {upperLabel(selUpper)} · {tr('ซ่อนส่วนงานของหน่วยอื่น')} {sections.length - shownSections.length} {tr('รายการ')}
+              </div>
+            )}
+            {shownSections.filter(isOpenNode).map(s => (
+              <div key={s.id} className={pickCls(s)} style={itemStyle(selSection === s.id)} onClick={() => { setSelSection(s.id); pick.set(s.id); }}>
                 <NodeLabel node={s} meta={<span style={{ fontSize: 11, color: 'var(--muted)' }}> ({deptsOf(s.id).length} {tr("แผนก")})</span>}>
                   {s.cost_center && <CostBadge key="cc" code={s.cost_center} />}
                   {s.labor_type && <LaborBadge key="lb" type={s.labor_type} />}
                   {(s.division || divisionOfNode(s.id, nodes)) && <DivBadge key="dv" node={s} nodes={nodes} />}
+                  {!upperPath(s.id, nodes).length && <span key="np" style={{ fontSize: 11, color: 'var(--amber)', whiteSpace: 'nowrap' }}>{tr('ยังไม่ผูกโรงงาน')}</span>}
                 </NodeLabel>
-                {canEditNode(s) && <RowActions node={s} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                {canEditNode(s) && !pick.on && <RowActions node={s} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
               </div>
             ))}
-            {!sections.length && <Empty text={tr("ยังไม่มี Section")} />}
-            <div style={itemStyle(selSection === ORPHAN)} onClick={() => setSelSection(ORPHAN)}>
+            {!shownSections.length && <Empty text={tr("ยังไม่มี Section")} />}
+            <div style={itemStyle(selSection === ORPHAN)} onClick={() => { setSelSection(ORPHAN); pick.set(null); }}>
               <span style={{ fontSize: 13, color: 'var(--text2)' }}>
                 {tr("ขึ้นตรงฝ่าย (ไม่มี")} Section)
                 <span style={{ fontSize: 11, color: 'var(--muted)' }}> ({orphanDepts.length} {tr("แผนก")})</span>
@@ -524,19 +636,19 @@ export default function OrgSetup() {
           {/* Departments */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('DEPARTMENT / แผนก (')}{currentDepts.length})</strong>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('DEPARTMENT / แผนก')} <LevelNo kind="department" /></strong>
               {(selSection === ORPHAN ? isAdmin : canAddDeptHere(selSection)) && (
                 <button className="tbtn" onClick={() => selSection && openCreate('department', selSection === ORPHAN ? null : selSection)} disabled={!selSection} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
               )}
             </div>
-            {!selSection ? <Empty text={tr("เลือก Section ก่อน")} /> : currentDepts.map(d => (
-              <div key={d.id} style={itemStyle(selDept === d.id)} onClick={() => setSelDept(d.id)}>
+            {!selSection ? <Empty text={tr("เลือก Section ก่อน")} /> : currentDepts.filter(isOpenNode).map(d => (
+              <div key={d.id} className={pickCls(d)} style={itemStyle(selDept === d.id)} onClick={() => { setSelDept(d.id); pick.set(d.id); }}>
                 <NodeLabel node={d} meta={<span style={{ fontSize: 11, color: 'var(--muted)' }}> ({linesOf(d.id).length} {tr("กลุ่ม")})</span>}>
                   {d.cost_center && <CostBadge key="cc" code={d.cost_center} />}
                   {d.labor_type && <LaborBadge key="lb" type={d.labor_type} />}
                   {(d.division || divisionOfNode(d.id, nodes)) && <DivBadge key="dv" node={d} nodes={nodes} />}
                 </NodeLabel>
-                {canEditNode(d) && <RowActions node={d} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                {canEditNode(d) && !pick.on && <RowActions node={d} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
               </div>
             ))}
             {selSection && !currentDepts.length && <Empty text={tr("ยังไม่มีแผนกในนี้")} />}
@@ -545,19 +657,19 @@ export default function OrgSetup() {
           {/* Lines */}
           <div style={colStyle} className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('GROUP / กลุ่ม (')}{currentLines.length})</strong>
+              <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{tr('GROUP / กลุ่ม')} <LevelNo kind="line" /></strong>
               {canAddLineHere(selDept) && (
                 <button className="tbtn" onClick={() => selDept && openCreate('line', selDept)} disabled={!selDept} style={addBtnSt}><Icon glyph="➕" size="1em" /></button>
               )}
             </div>
-            {!selDept ? <Empty text={tr("เลือกแผนกก่อน")} /> : currentLines.map(l => (
-              <div key={l.id} style={itemStyle(selLine === l.id)} onClick={() => setSelLine(l.id)}>
+            {!selDept ? <Empty text={tr("เลือกแผนกก่อน")} /> : currentLines.filter(isOpenNode).map(l => (
+              <div key={l.id} className={tab === 'manage' ? pickCls(l) : undefined} style={itemStyle(selLine === l.id)} onClick={() => { setSelLine(l.id); pick.set(l.id); }}>
                 {/* จำนวนทีมใต้กลุ่ม — เห็นตั้งแต่ก่อนกด จะได้รู้ว่าทำไมลบไม่ได้ */}
                 <NodeLabel node={l} meta={teamsOf(l.id).length > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}> ({teamsOf(l.id).length} {tr("ทีม")})</span>}>
                   {!l.ref_line_id && <span key="nr" style={{ fontSize: 11, color: 'var(--amber)', whiteSpace: 'nowrap' }}>{tr('(ไม่ผูก production_lines)')}</span>}
                   {lineCostCenter(l) && <CostBadge key="cc" code={lineCostCenter(l)} />}
                 </NodeLabel>
-                {canEditNode(l) && <RowActions node={l} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
+                {canEditNode(l) && !pick.on && <RowActions node={l} onEdit={openEdit} onToggle={toggleActive} onDelete={handleDelete} />}
               </div>
             ))}
             {selDept && !currentLines.length && <Empty text={tr("ยังไม่มีกลุ่มในแผนกนี้")} />}
@@ -576,7 +688,7 @@ export default function OrgSetup() {
                   <strong style={{ fontSize: 13, color: 'var(--text2)' }}>{<><Icon glyph="✍️" size="1em" /> {tr('ผู้เซ็น/อนุมัติใบค่าฝีมือ — ส่วน')}</>} {node.name}{key ? ` (${key})` : ''}</strong>
                   {sgEdit && (
                     <BusyButton bare onClick={saveSigners} busy={sgSaving} busyLabel={tr('กำลังบันทึก...')} disabled={!key}
-                      style={{ padding: '7px 18px', background: sgSaving || !key ? 'var(--muted)' : 'var(--accent)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: sgSaving || !key ? 'default' : 'pointer' }}>
+                      style={{ padding: '7px 18px', background: sgSaving || !key ? 'var(--muted)' : 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontSize: 13, cursor: sgSaving || !key ? 'default' : 'pointer' }}>
                       {tr('บันทึก')}
                     </BusyButton>
                   )}
@@ -590,7 +702,7 @@ export default function OrgSetup() {
                   {tr("ตั้งครั้งเดียวต่อส่วนงาน ใช้ร่วมทุกไลน์ในส่วนนี้ (หัวหน้างานรายไลน์ตั้งที่หน้าจัดการไลน์")})
                 </InfoMore>
                 {!key && <div style={{ fontSize: 11, color: 'var(--amber)', marginBottom: 8 }}>{tr('⚠ ส่วนนี้ยังไม่มี Code/ชื่อที่ตรงกับ production_lines.section — ใบค่าฝีมืออาจดึงไม่เจอ')}</div>}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
                   {/* 2026-09-07: ผู้เซ็นเลือกจากทะเบียนผู้ใช้ผ่าน <PersonSelect> (allowFree — HR/TA อาจไม่มีบัญชี ESM · เก็บ snapshot ชื่อเหมือนเดิม) */}
                   <div><label style={labelSt}>{tr('ผู้จัดการต้นสังกัด')}</label><PersonSelect value={sgManager} onChange={({ name }) => setSgManager(name)} disabled={!sgEdit} style={{ marginTop: 4 }} inputStyle={sgEdit ? undefined : { opacity: 0.6 }} /></div>
                   <div><label style={labelSt}>{tr('เจ้าหน้าที่ TA')}</label><PersonSelect value={sgTA} onChange={({ name }) => setSgTA(name)} disabled={!sgEdit} style={{ marginTop: 4 }} inputStyle={sgEdit ? undefined : { opacity: 0.6 }} /></div>
@@ -599,24 +711,27 @@ export default function OrgSetup() {
               </div>
             );
           })()}
+          </>)}
 
           {/* 👔 ใครคุมหน่วยไหน + รักษาการ (2026-09-24) — ผังจริงพบว่า 7/14 ส่วนหัวหน้าเป็นรักษาการ */}
           <div style={{ flexBasis: '100%', width: '100%' }}>
-            <OrgAssignmentsPanel nodes={nodes} />
+            <OrgAssignmentsPanel nodes={nodes} scope={scope} />
           </div>
 
           {/* 💰 Activity Rate ต่อ Cost Center (DL/OH/DP บาท/ชม.) — ใช้คิด cost saving ในโปรเจคปรับปรุง (2026-08-11) */}
           <div style={{ flexBasis: '100%', width: '100%' }}>
-            <CostCenterRatePanel nodes={nodes} lines={lines} />
+            <CostCenterRatePanel nodes={nodes} lines={lines} scope={scope} />
           </div>
         </div>
+        )}
+        </>
       )}
 
       {modal && (
-        <Modal title={modal.editing ? `${tr("แก้ไข")} ${KIND_LABEL[modal.kind]}` : `${tr("เพิ่ม")} ${KIND_LABEL[modal.kind]}`}
-          width={420} busy={saving} onClose={() => setModal(null)}
+        <Modal title={modal.editing ? `${tr("แก้ไข")} ${tr(KIND_LABEL[modal.kind])}` : `${tr("เพิ่ม")} ${tr(KIND_LABEL[modal.kind])}`}
+          width={560} busy={saving} onClose={() => setModal(null)}
           footer={<>
-                <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
+                <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 2, padding: 11, background: saving ? 'var(--muted)' : 'var(--amber)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'default' : 'pointer' }}>
                   {tr('บันทึก')}
                 </BusyButton>
                 <button type="button" className="pg-btn sm" onClick={() => setModal(null)} style={{ flex: 1 }}>
@@ -628,13 +743,18 @@ export default function OrgSetup() {
                 <label style={labelSt}>{tr('ชื่อ')}</label>
                 <input type="text" value={formName} onChange={e => setFormName(e.target.value)} placeholder={tr('เช่น PD5 / HYDROFORM LASERCUT / LINE E / Team D')} />
               </div>
-              {modal.kind !== 'section' && (
+              {modal.kind !== 'company_group' && (
                 <div>
-                  <label style={labelSt}>{PARENT_LABEL[modal.kind]}</label>
-                  <select value={modal.parentId ?? ''} onChange={e => setModal(m => ({ ...m, parentId: e.target.value || null }))}>
-                    {isAdmin && modal.kind === 'department' && <option value="">{tr('ขึ้นตรงฝ่าย — ไม่อยู่ใต้ Section ใด')}</option>}
-                    {parentChoices.rows.map(o => <option key={o.id} value={o.id}>{tr(o.label)}</option>)}
-                  </select>
+                  <label style={labelSt}>{tr(PARENT_LABEL[modal.kind])}</label>
+                  <SearchSelect value={modal.parentId ?? ''}
+                    placeholder={UPPER_PARENT_KINDS[modal.kind] ? (modal.kind === 'section' ? tr('ยังไม่ผูกโรงงาน') : tr('— เลือก —')) : (isAdmin && modal.kind === 'department' ? tr('ขึ้นตรงฝ่าย — ไม่อยู่ใต้ Section ใด') : tr('— เลือก —'))}
+                    options={[
+                      ...(UPPER_PARENT_KINDS[modal.kind] ? [{ id: '', label: modal.kind === 'section' ? tr('ยังไม่ผูกโรงงาน') : tr('— เลือก —') }] : []),
+                      ...(isAdmin && modal.kind === 'department' ? [{ id: '', label: tr('ขึ้นตรงฝ่าย — ไม่อยู่ใต้ Section ใด') }] : []),
+                      ...parentChoices.rows.map(o => ({ id: o.id, label: tr(o.label) })),
+                    ]}
+                    /* 🔴 รับเฉพาะที่เลือกจากลิสต์ (opt) — พิมพ์ค้นแล้วกดบันทึก ช่องส่ง id ว่าง = โหนดหลุดจากแม่เงียบๆ */
+                    onChange={({ id, opt }) => { if (opt) setModal(m => ({ ...m, parentId: id || null })); }} />
                   {/* 🔴 กรองแถวออกแล้วต้องเขียนบนจอว่าซ่อนกี่รายการ — ไม่งั้นดูเหมือนผังมีแค่นี้ */}
                   {parentChoices.hidden > 0 && (
                     <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.45 }}>
@@ -647,10 +767,10 @@ export default function OrgSetup() {
                 {/* 🔴 ชั้น "ทีม" ใช้ `code` เป็นคีย์จับคู่จริง — ทะเบียนพนักงานเก็บ 'A'/'B'/'C' ไม่ใช่ "Team A"
                     (ดู src/utils/orgNodeRefs.js) ⇒ เว้นว่าง = dropdown ทีมได้ชื่อเต็มมา แล้วไม่ตรงกับคนที่มีอยู่ */}
                 <label style={labelSt}>
-                  Code {modal.kind === 'team' ? tr("(ค่าที่บันทึกในทะเบียนพนักงาน เช่น A / B / C)") : tr("(ใช้อ้างอิงค่าเดิมในระบบ — ไม่บังคับ)")}
+                  Code {isUpperKind(modal.kind) ? tr("(ต้องตรงกับทะเบียน — SPG 4 หลัก / SAP บริษัท / รหัสโรงงานใน Cost Center)") : modal.kind === 'team' ? tr("(ค่าที่บันทึกในทะเบียนพนักงาน เช่น A / B / C)") : tr("(ใช้อ้างอิงค่าเดิมในระบบ — ไม่บังคับ)")}
                 </label>
                 <input type="text" value={formCode} onChange={e => setFormCode(e.target.value)}
-                  placeholder={modal.kind === 'team' ? tr('เช่น A') : tr('เช่น PD5 / A')} />
+                  placeholder={isUpperKind(modal.kind) ? '' : modal.kind === 'team' ? tr('เช่น A') : tr('เช่น PD5 / A')} />
                 {modal.kind === 'team' && !formCode.trim() && (
                   <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4, lineHeight: 1.45 }}>
                     ⚠️ {tr("ไม่ใส่ Code = ตัวเลือกทีมจะใช้ชื่อเต็ม")} <b>"{formName.trim() || tr("ชื่อทีม")}"</b> {tr("ซึ่ง")}
@@ -658,7 +778,8 @@ export default function OrgSetup() {
                   </div>
                 )}
               </div>
-              <div>
+              {/* ชั้นบนห้ามมี Cost Center — การตกทอดทุกชนิดหยุดที่ชั้นบน (orgLayers.js) */}
+              {!isUpperKind(modal.kind) && <div>
                 <label style={labelSt}>
                   Cost Center {modal.kind === 'line' && formRefLineId ? tr("(จากไลน์ที่ผูก)") : COST_CENTER_REQUIRED.includes(modal.kind) ? tr("(บังคับ)") : tr("(ไม่บังคับ)")}
                 </label>
@@ -675,14 +796,15 @@ export default function OrgSetup() {
                     <CostCenterSelect value={formCostCenter} history={ccCodes} onChange={r => setFormCostCenter(r.code)} />
                   </>
                 )}
-              </div>
+              </div>}
               {['section', 'department'].includes(modal.kind) && (
                 <div>
                   <label style={labelSt}>{tr('ประเภทแรงงาน (Direct/Indirect)')}</label>
-                  <select value={formLaborType} onChange={e => setFormLaborType(e.target.value)}>
-                    <option value="direct">{tr('Direct — ฝ่ายผลิต (operator ทำงานผลิตโดยตรง)')}</option>
-                    <option value="indirect">{tr('Indirect — สนับสนุน (ช่างซ่อมบำรุง/QA/ธุรการ/ขาย)')}</option>
-                  </select>
+                  <Segmented size="sm" value={formLaborType} onChange={setFormLaborType}
+                    options={[
+                      { value: 'direct', label: 'Direct — ฝ่ายผลิต' },
+                      { value: 'indirect', label: 'Indirect — สนับสนุน' },
+                    ]} />
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                     {tr("พนักงานใน")}{modal.kind === 'section' ? tr("ส่วน") : tr("แผนก")}{tr('นี้จะถูกจัดเป็นประเภทนี้อัตโนมัติ')}{modal.kind === 'section' ? tr(" (แผนกตั้งทับได้)") : tr(" (ช่างส่วนใหญ่อยู่ระดับแผนก)")}
                   </div>
@@ -691,14 +813,11 @@ export default function OrgSetup() {
               {['section', 'department'].includes(modal.kind) && (
                 <div>
                   <label style={labelSt}>{tr('ฝ่าย (Division)')}</label>
-                  {/* gate ด้วย org:manage_divisions — คีย์นี้ถูกลงทะเบียนใน permission_catalog
-                      + ใช้เป็น RLS ของตาราง org_divisions อยู่แล้ว แต่ไม่เคยมีโค้ดฝั่ง UI เรียก
-                      = ติ๊กใน /permissions แล้วไม่มีผล (กฎ: ห้ามลงทะเบียน key ที่โค้ดไม่ใช้) */}
-                  <select value={formDivision} disabled={!canDivisions}
-                    onChange={e => setFormDivision(e.target.value)}>
-                    <option value="">{tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —')}</option>
-                    {divisionsSync().map(d => <option key={d.code} value={d.code}>{tr(d.label)}</option>)}
-                  </select>
+                  {/* gate ด้วย org:manage_divisions — คีย์เดียวกับ RLS ของตาราง org_divisions (ห้ามลงทะเบียน key ที่โค้ดไม่ใช้) */}
+                  <SearchSelect value={formDivision} disabled={!canDivisions}
+                    placeholder={tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —')}
+                    options={[{ id: '', label: tr('— ตกทอดจากตัวแม่ / ยังไม่ระบุ —') }, ...divisionsSync().map(d => ({ id: d.code, label: tr(d.label) }))]}
+                    onChange={({ id, opt }) => { if (opt) setFormDivision(id); }} />
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                     {tr("ใช้แยก “สกิลของฝ่ายไหน” — ติดที่ตัวบนสุดพอ ตัวลูกตกทอดเอง")}
                     {/* ส่วนงานมีแม่เป็น Plant แล้ว (20/11) แต่ชั้นบนไม่มีป้ายฝ่ายให้ตกทอด ⇒ ไม่ใช่ "ปล่อยว่างได้" */}
@@ -739,6 +858,25 @@ export default function OrgSetup() {
   );
 }
 
+/** เลเวลข้างหัวคอลัมน์ — เลขเดียวกับแท็บมุมมองผัง (orgUpper.ORG_LEVEL_META) */
+function LevelNo({ kind }) {
+  return <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }}>{tr('เลเวล')} {ORG_LEVEL_META[kind].level}</span>;
+}
+
+/** แท็บบริษัทในกลุ่ม: บริษัทนี้อยู่ในผังหรือยัง — นับโรงงานจากทะเบียน Cost Center */
+function TreeStatus({ company, nodes, registry }) {
+  if (registry.failed) return <span style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('อ่านทะเบียนไม่ได้')}</span>;
+  if (registry.loading) return <span style={{ fontSize: 11, color: 'var(--muted)' }}>…</span>;
+  const st = companyTreeStatus(company, nodes, registry.plants);
+  const color = { in: 'var(--green)', part: 'var(--amber)', out: 'var(--muted)' }[st.state];
+  return (
+    <span style={{ fontSize: 11, fontWeight: 700, color, whiteSpace: 'nowrap' }}>
+      {st.state === 'out' ? tr('ยังไม่ลงผัง') : st.state === 'in' ? tr('อยู่ในผัง') : tr('ลงผังบางส่วน')}
+      {st.total > 0 && ` · ${tr('โรงงาน')} ${st.inTree}/${st.total}`}
+    </span>
+  );
+}
+
 function RowActions({ node, onEdit, onToggle, onDelete }) {
   // ปุ่มกล่อง 30×30 ชุดเดียวกัน (IconButton) — เดิมเป็นอีโมจิเปล่า 13px ถังขยะเล็กจนดูไม่ออก (user 06/10)
   return (
@@ -756,8 +894,8 @@ function NodeLabel({ node, meta, children }) {
   const badges = [children].flat().filter(Boolean);
   return (
     <div style={{ minWidth: 0, flex: 1, color: node.is_active ? 'var(--text)' : 'var(--muted)' }}>
-      <div style={{ fontSize: 13, textDecoration: node.is_active ? 'none' : 'line-through', overflowWrap: 'anywhere' }}>
-        {node.name}{meta}
+      <div style={{ fontSize: 13, textDecoration: node.is_active ? 'none' : 'line-through', display: 'flex', gap: 4 }}>
+        <span data-tip={node.name} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span><span style={{ flexShrink: 0 }}>{meta}</span>
       </div>
       {badges.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>{badges}</div>}
     </div>
@@ -779,10 +917,10 @@ function DivBadge({ node, nodes }) {
   if (!eff) return null;
   const m = divisionsSync().find(d => d.code === eff);
   return (
-    <span title={own ? tr('ติดป้ายที่ตัวนี้เอง') : tr('ตกทอดจากตัวแม่')}
+    <span data-tip={own ? tr('ติดป้ายที่ตัวนี้เอง') : tr('ตกทอดจากตัวแม่')}
       style={{
         fontSize: 11, padding: '1px 6px', borderRadius: 'var(--r-pill)', whiteSpace: 'nowrap',
-        border: `1px solid ${(m?.color || 'var(--border)')}${own ? '' : '55'}`,
+        border: `1px solid ${m?.color ? tint(m.color, own ? 'line' : 'dim') : 'var(--border)'}`,
         color: m?.color || 'var(--muted)', opacity: own ? 1 : 0.6,
       }}>
       <Icon glyph={m?.icon} size="1em" /> {tr(m?.label) || eff}{own ? '' : tr(" (ตกทอด)")}

@@ -1,6 +1,7 @@
 /* 📦 StaffingTab ของหน้า /manpower-board (แยกจาก `src/pages/ManpowerBoard.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useMemo, useState, useRef, useEffect } from 'react';
+import SortTable from '../../components/SortTable';
 import { supabase, supabaseDR } from '../../supabaseClient';
 import { SESSION_STATUSES_DONE } from '../../utils/sessionStatus';
 import TimeRangeBar from '../../components/TimeRangeBar';
@@ -129,7 +130,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
         <>
           <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('สรุปต่อแผนก')}</div>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('แผนก')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('กะที่เช็คแล้ว')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('กะที่ขาดคน')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{trI18n(lineName ? 'ยืนจริง / std' : 'ยืนจริง / ในทะเบียน')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n(lineName ? 'ขาดจาก std (คน-กะ)' : 'ขาดคน (คน-กะ)')}</th>
@@ -165,7 +166,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
             <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--muted)' }}>
               🧑 <b>{trI18n('ขาดคน')}</b> = {trI18n("ลา + ขาดงาน + ยังไม่เช็ค + ถูกยืมออก − ยืมเข้า (นับเฉพาะกะที่ขาด")}) · <b>"{trI18n("กะที่ขาดคน\" นับจากช่องนี้เท่านั้น")}</b> ·
               🪑 <b>{trI18n('ช่องว่างอัตรากำลัง')}</b> {trI18n("คนละเรื่องกัน — ไม่ใช่ \"วันนี้มีคนไม่มา\" แต่คือตำแหน่งที่ยังไม่มีคนประจำ · \"คิดไม่ได้ N กะ\" = ยืนยันไม่ได้ว่าไลน์เดินกะนั้น (ไม่มีกะผลิตที่ปิดแล้ว) จึงไม่นับช่องว่าง")} — <b>{trI18n('ไม่รู้ ≠ ไม่ขาด')}</b> ·
@@ -175,7 +176,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
 
           <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('คนมาน้อยแล้ว OEE เป็นอย่างไร')} <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>{trI18n('(เทียบกะที่คนมาตามปกติ กับกะที่คนมาน้อยกว่าปกติ ของแผนกเดียวกัน)')}</span></div>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('แผนก')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{trI18n('ปกติ (คนยืนจริง/กะ)')}</th>
@@ -201,7 +202,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
                   );
                 })}
               </tbody>
-            </table>
+            </SortTable>
             <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
               <b>{trI18n('ปกติ')}</b> = {trI18n("มัธยฐานของคนยืนจริงต่อกะของแผนกนั้นเอง (ไม่ใช่ที่นั่งตาม std — std บางไลน์ยังตั้งสูงกว่าคนในทะเบียน จนเกือบทุกกะดู \"ขาด\") · นับเฉพาะกะที่เช็คชื่อแล้วและมีกะผลิตปิดแล้ว · OEE/%P = ค่าที่ระบบบันทึกตอนปิดกะของทุกไลน์ในแผนก (ถ่วงด้วยเวลา) · ไม่รวมยอดชิ้นข้ามไลน์เพราะไลน์ย่อยป้อนงานต่อกัน บวกกันจะนับซ้ำ · ⚠️ เป็น")}<b>{trI18n('ความสัมพันธ์')}</b> {trI18n("ไม่ใช่ข้อพิสูจน์ว่าคนน้อยเป็นสาเหตุ — กะนั้นอาจมีเครื่องเสีย/ของขาดด้วย ดูต้นเหตุที่ Daily Report ของกะนั้น")}
             </div>
@@ -209,7 +210,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
 
           <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('รายวัน — คนขาดกี่คน')} <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>({trI18n("ตัวเลข = คนขาด (ลา/ขาดงาน/ยังไม่เช็ค/ถูกยืมออก) · +n = คนเกิน · ✓ = มากันครบ · · = ไม่ได้เช็คชื่อ · ชี้ที่ช่องเพื่อดูสาเหตุ + ช่องว่างอัตรากำลัง")})</span></div>
-            <table style={{ borderCollapse: 'collapse' }}>
+            <SortTable style={{ borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={{ ...th, position: 'sticky', left: 0, zIndex: 3 }}>{trI18n('แผนก · กะ')}</th>
                 {days.map(d => <th key={d.date} style={{ ...th, textAlign: 'center', padding: '8px 4px' }}>{dShort(d.date)}</th>)}
@@ -234,7 +235,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </>
       )}

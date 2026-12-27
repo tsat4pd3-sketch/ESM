@@ -23,6 +23,7 @@ import { lineNameCompare } from '../utils/lineHierarchy';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { loadJigShift, loadJigReport, combineJigRows } from '../lib/jigOeeData';
 import { JigOeeCard, JigDrilldown, JigKpiRow, KindLegend, StopParetoChart, ShiftTrendChart, LossWaterfall, DailyCapacityChart, StopDrillPanel } from './JigOee';
+import { autoCols } from '../utils/cardGrid';
 
 const TARGET = 0.85;
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 14, boxShadow: 'var(--shadow-sm)', minWidth: 0 };
@@ -124,7 +125,7 @@ function ShiftView({ sp, setParam }) {
           {byLine.map(([line, jigs]) => (
             <div key={line} style={{ display: 'grid', gap: 8 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{line}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 10, alignContent: 'start' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: autoCols(300, 'fill'), gap: 10, alignContent: 'start' }}>
                 {jigs.map(j => (
                   <div key={`${j.sourceId}|${j.tag}`} style={{ outline: `${j.sourceId}|${j.tag}` === jigKey ? '2px solid var(--accent)' : 'none', borderRadius: 'var(--r-md)' }}>
                     <JigOeeCard j={j} target={TARGET} onOpen={() => setParam('jig', `${j.sourceId}|${j.tag}` === jigKey ? '' : `${j.sourceId}|${j.tag}`)} />
@@ -237,7 +238,7 @@ function ReportView({ setSp }) {
           { label: trI18n("ชิ้นจากเครื่อง"), value: all.pieces.toLocaleString(), sub: `NG ${trI18n("หน้าเครื่อง")} ${all.ngMachine}` },
           { label: 'MTTR / MTBF', value: all.mttrMin == null ? '–' : `${all.mttrMin.toFixed(1)} ${trI18n("น.")}`, sub: all.mtbfMin == null ? trI18n("ไม่มี Alarm") : `MTBF ${all.mtbfMin.toFixed(1)} ${trI18n("น.")} · Alarm ${all.faultN} ${trI18n("ครั้ง")}` },
         ]} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 12, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: autoCols(380), gap: 12, alignItems: 'start' }}>
           <div style={card}>
             <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>Pareto {trI18n("สาเหตุการหยุด")}</div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{trI18n("นาทีที่เสีย (Alarm / Idle / หยุดนอกแผน ≥ 2 นาที + หยุดสั้นรวม")})</div>

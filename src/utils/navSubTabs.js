@@ -70,19 +70,20 @@ export const PRODUCTION_PLAN_TABS = [
   { key: 'settings',   label: 'ตั้งค่า',                perm: 'page:/production-plan' },
 ];
 
-import { ACTIVITIES, ACTIVITY_TABS, LEAN_PATH, LEAN_TABS } from './activityPages.js';
+import { ACTIVITIES, ACTIVITY_TABS, LEAN_PATH, LEAN_TABS, SAFETY_PATH, SAFETY_TABS } from './activityPages.js';
 import { STORE_UNITS, storeUnitTabs } from './storeUnits.js';
 
 /* 🧰 /store-usage (06/12 · คำสั่ง user "มันจะต้องคล้ายกิจกรรม") — ส่วนเดียวกับกิจกรรม + History · ส่วนย่อย ?sec= อยู่ในหน้า (pages/StoreUsage.jsx SECTIONS) */
 /* 07/12 แท็บ History ยุบเข้า Dashboard (คำสั่ง user "History ก็ต้องไปอยู่ Dashboard · อย่ากระจายหลายหน้า") — ?tab=history เด้งเข้า Dashboard */
 /* 🧰 Store Usage (09/12 · ผัง Std ของ user) — Dashboard · Receiving (นำเข้าไฟล์ Export จาก SAP) · Issuing (เบิก/จอง/ขอเบิก/จ่ายตามใบ)
    · Inventory (วัสดุ · MAX/MIN) · ตั้งค่า (ผู้เบิก · งบ CC) — key `edit`/`setting` คงเดิมให้ลิงก์เก่าใช้ได้ */
+/* 26/12 (คำสั่ง user "ภาพรวม เบิก รับเข้า คลัง ซึ่งก็จะมีหน้าย่อยๆ"): 4 แท็บตามลูป ผู้เบิก > ผู้จ่าย > ผู้รับ > ตัดยอด
+   หน้าย่อย (`?sec=`) = STORE_USAGE_SECS ใน pages/StoreUsage.jsx · ลิงก์เดิมเด้งไปที่ใหม่ (`OLD_LINK`) */
 export const STORE_USAGE_TABS = [
-  { key: 'dashboard', label: 'Dashboard' },
-  { key: 'in',        label: 'Receiving' },
-  { key: 'edit',      label: 'Issuing' },
-  { key: 'inv',       label: 'Inventory' },
-  { key: 'setting',   label: 'ตั้งค่า' },
+  { key: 'dashboard', label: 'ภาพรวม' },
+  { key: 'issue',     label: 'เบิก' },
+  { key: 'receive',   label: 'รับเข้า' },
+  { key: 'stock',     label: 'คลัง' },
 ];
 
 /* path → { param, tabs } · แท็บแรก = ค่าตั้งต้นของหน้า (ตรงกับ default ของ useTabParam ในหน้า) */
@@ -94,6 +95,7 @@ export const NAV_SUB_TABS = {
   /* 🎯 หมวดกิจกรรม (25/11) — 9 กิจกรรม × Dashboard · Edit Data · Setting (`src/utils/activityPages.js`) */
   ...Object.fromEntries(ACTIVITIES.map(a => [a.path, { param: 'tab', tabs: ACTIVITY_TABS }])),
   [LEAN_PATH]: { param: 'tab', tabs: LEAN_TABS },   // 🧰 10/12 Lean มีเมนูย่อย VSM (ทับแถวบน · perm รายแท็บ)
+  [SAFETY_PATH]: { param: 'tab', tabs: SAFETY_TABS },   // 🦺 26/12 Safety + กิจกรรมย่อย (KYT …)
   '/store-usage':    { param: 'tab',  tabs: STORE_USAGE_TABS },
   /* 🏬 หน้าสโตร์รายหน่วย (09/12) — Dashboard · Receiving · Issuing · Inventory */
   ...Object.fromEntries(STORE_UNITS.map(u => [u.path, { param: 'tab', tabs: storeUnitTabs(u) }])),

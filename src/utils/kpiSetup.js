@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { themed } from './statusTone.js';
 /* ══ 🎯 kpiSetup — ทะเบียนกลางของ "การตั้งค่า KPI" (pure · ห้าม import supabase/DOM) ══════════
    2026-09-16 · ถอดจากใบจริง 3 แผนก (PD3 · PD4 · JIG MTN) + คู่มือ KPI Online ของกลุ่ม
    ที่มา/หลักฐานทุกตัวเลขในนี้ → docs/OBEYA-KPI-SOURCES.md §8-12  **อ่านก่อนแก้ไฟล์นี้เสมอ**
@@ -194,13 +195,13 @@ export function evalFormula(formulaKey, vars = {}) {
    ยืนยันกับตัวเลขจริงในคู่มือ KPI Online 6 แถว (§8.3) + Symbol EVA บนกระดาษหน้างาน
    (○ Achieve · △ Improvement · ✗ Miss goal) ที่พิมพ์ท้ายทุกแผ่น (§9.1)
    **ห้ามคิดเกณฑ์สี/band เองอีก** — ของจริงมีเอกสารแล้ว                                     */
-export const KPI_LEVELS = {
+export const KPI_LEVELS = themed({
   1:   { level: 1,   symbol: '○', label: 'ผ่านเป้า',        color: '#22c55e' },
   0.5: { level: 0.5, symbol: '△', label: 'ถึง Commitment', color: '#f59e0b' },
   0:   { level: 0,   symbol: '✗', label: 'ไม่ถึง',          color: '#ef4444' },
-};
+});
 /** ยังไม่มีข้อมูล ≠ ไม่ผ่าน — เด็คทบทวนของจริงก็แยก `— Pending —` ออกจาก `✘ Below` (§12.4) */
-export const KPI_PENDING = { level: null, symbol: '—', label: 'ยังไม่มีข้อมูล', color: '#64748b' };
+export const KPI_PENDING = themed({ level: null, symbol: '—', label: 'ยังไม่มีข้อมูล', color: '#64748b' });
 
 const passes = (value, compare, bar) => {
   if (bar == null || compare == null) return null;
@@ -718,10 +719,10 @@ export const KPI_PERSPECTIVES = [
 ];
 export const perspectiveLabel = (k) => KPI_PERSPECTIVES.find(c => c.key === k)?.label || k || '';
 
-export const KPI_REQUIREMENTS = [
+export const KPI_REQUIREMENTS = themed([
   { key: 'fixed',  label: 'บังคับ',  short: 'F', color: '#ef4444', hint: 'ต้องมีในใบ ตัดทิ้งไม่ได้' },
   { key: 'choice', label: 'เลือกได้', short: 'C', color: '#3b82f6', hint: 'เลือกตามภาระงานจริงของหน่วยงาน' },
-];
+]);
 export const requirementOf = (key) => KPI_REQUIREMENTS.find(r => r.key === key) || null;
 
 /** แถวหัวข้อแม่ (มีข้อย่อย) ไม่ใช่ KPI ที่ให้คะแนนเอง — `requirement` ว่าง */

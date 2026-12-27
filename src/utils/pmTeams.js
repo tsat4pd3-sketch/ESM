@@ -2,13 +2,14 @@
 // key = checklists.department · label = ชื่อแสดงผล · equip_type = ประเภท default (fallback หน้า Check)
 // โหลดครั้งเดียว cache ใน memory · มี DEFAULT_TEAMS เป็น fallback (migration ยังไม่ apply / โหลดพลาด)
 import { supabaseDR } from '../supabaseClient'
+import { themed } from './statusTone.js'
 
-export const DEFAULT_TEAMS = [
+export const DEFAULT_TEAMS = themed([
   { key: 'maintenance',     label: 'MTN (ซ่อมบำรุง)',   icon: '🔧', equip_type: 'machine', dept_name: 'MTN',        color: '#fb923c', sort_order: 1, kind: 'pm' },
   { key: 'jig_maintenance', label: 'JIG MTN',           icon: '🧩', equip_type: 'jig',     dept_name: 'JIG MTN',    color: '#34d399', sort_order: 2, kind: 'pm' },
   { key: 'die_maintenance', label: 'DIE MTN',           icon: '🗜️', equip_type: 'die',     dept_name: 'DIE MTN',    color: '#4d9fff', sort_order: 3, kind: 'pm' },
   { key: 'production',      label: 'AM (ผลิตตรวจเอง)',   icon: '🏭', equip_type: null,      dept_name: 'PRODUCTION', color: '#3dd65c', sort_order: 4, kind: 'am' },
-]
+])
 
 /**
  * AM vs PM — คนละเรื่องกันตามศัพท์ TPM (คำสั่ง user 2026-08-05 · เป็นข้อมูลจริง 2026-08-06)
@@ -111,7 +112,7 @@ export async function loadPmTeams() {
     try {
       const { data, error } = await supabaseDR.from('mtn_teams').select('*').eq('is_active', true).order('sort_order')
       _loadFail = !!error
-      _cache = (data && data.length) ? data : DEFAULT_TEAMS
+      _cache = (data && data.length) ? themed(data) : DEFAULT_TEAMS   // สีทีมตามธีม — อ่านอย่างเดียว ไม่มีจอไหนบันทึก color กลับ
     } catch { _loadFail = true; _cache = DEFAULT_TEAMS }
     _inflight = null
     return _cache

@@ -8,6 +8,7 @@ import { tr } from '../../utils/i18n';
 import { AccumulatorGroups, LOT_STATUS, ReleaseDueSection } from './shared';
 import BusyButton from '../../components/BusyButton';
 import ReorderButtons from '../../components/ReorderButtons';
+import { fmtDate } from '../../utils/dateFormat';
 
 export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, releaseDue, busy, onAdvanceLot, onIssueRaw, onReorder, fmt, canOperate }) {
   const accGroups = useMemo(() => groupAccumulator(accumulator, lotSizeMap), [accumulator, lotSizeMap]);
@@ -96,7 +97,7 @@ export function PullBoard({ lotRequests, rawRequests, accumulator, lotSizeMap, r
                           )}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-                          {lot.work_date || ''}{lot.source_prod_no ? ` · ${tr("จาก")} FG ${lot.source_prod_no}` : ''}
+                          {fmtDate(lot.work_date)}{lot.source_prod_no ? ` · ${tr("จาก")} FG ${lot.source_prod_no}` : ''}
                         </div>
                         {canOperate && st.next && (
                           <BusyButton bare onClick={() => onAdvanceLot(lot, st.next)} disabled={busy === lot.id}

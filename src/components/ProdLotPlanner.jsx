@@ -22,6 +22,7 @@
        · 🔴 **ล็อตที่เวลาเชื่อไม่ได้ (ไม่มี CT / มีใบไม่มี CT อยู่ก่อน) ห้ามย้ายกะให้** (`sure=false`)
          เดาแทนคนแล้วงานจะไปโผล่ผิดกะบนจอหน้างาน — คงกะเดิมไว้แล้วเขียนบนจอว่าจัดให้ไม่ได้
    ══════════════════════════════════════════════════════════════════════════════════════════ */
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useState, useEffect, useMemo, useCallback, useContext, useRef } from 'react';
 import { MoreMark } from './InfoMore';
 import NoticeBar from './NoticeBar';
@@ -62,7 +63,6 @@ import { IconButton } from './IconButton';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, padding: 12, boxShadow: 'var(--shadow-sm)' };
 const th = { padding: '5px 8px', borderBottom: '1px solid var(--border)', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' };
 const td = { padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' };
-const fmtMin = (m) => m == null ? '—' : m < 60 ? `${Math.round(m)} ${tr("น.")}` : `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')} ${tr("ชม.")}`;
 /* ข้ามวัน = เวลาเปล่าๆ ไม่พอ ("22:34" ของวันไหน?) */
 const fmtDayTime = (ms) => {
   const d = new Date(ms);

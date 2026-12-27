@@ -69,13 +69,13 @@ export default function AdoptionOutlook() {
 
   if (err) return (
     <Page>
-      <PageHeader title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')} icon="🔮" />
+      <PageHeader title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')} />
       <div style={{ ...cardSt, borderLeft: '4px solid var(--red)', fontSize: 13 }}>{tr('โหลดข้อมูลไม่สำเร็จ:')} {err}</div>
     </Page>
   );
   if (!d) return (
     <Page>
-      <PageHeader title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')} icon="🔮" />
+      <PageHeader title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')} />
       <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังนับข้อมูลจากฐานจริง…')}</div>
     </Page>
   );
@@ -83,7 +83,7 @@ export default function AdoptionOutlook() {
   return (
     <Page>
       <PageHeader
-        title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')} icon="🔮"
+        title={tr('ภาพเมื่อข้อมูลเชื่อมกันทั้งองค์กร')}
         sub={`${tr("ข้อมูล ณ")} ${d.loss.to} · ${tr("ฝั่ง \"วันนี้\" นับสดจากฐานจริงทั้งหมด ไม่มีตัวเลขสมมติ")}`}
         tabs={[
           { key: 'dim', label: tr("มิติที่มองเห็นได้") },
@@ -94,9 +94,9 @@ export default function AdoptionOutlook() {
         ]}
         tab={tab} onTab={setTab}
         actions={
-          <button type="button" className="pg-btn" onClick={() => setDemoRaw(demoOn ? 'off' : 'on')} title={tr('เติมข้อมูลที่ยังไม่มีด้วยตัวเลขจำลอง เพื่อสาธิตให้เห็นหน้าตาคำตอบ')} style={{
+          <button type="button" className="pg-btn" onClick={() => setDemoRaw(demoOn ? 'off' : 'on')} data-tip={tr('เติมข้อมูลที่ยังไม่มีด้วยตัวเลขจำลอง เพื่อสาธิตให้เห็นหน้าตาคำตอบ')} style={{
             fontSize: 13, fontWeight: 700, padding: '7px 14px', borderRadius: 999, cursor: 'pointer',
-            background: demoOn ? 'var(--blue)' : 'var(--bg3)', color: demoOn ? '#12081f' : 'var(--text)',
+            background: demoOn ? 'var(--blue)' : 'var(--bg3)', color: demoOn ? 'var(--accent-ink)' : 'var(--text)',
             border: `1px ${demoOn ? 'solid' : 'dashed'} ${demoOn ? 'var(--blue)' : 'var(--border2)'}`,
           }}>{tr('โหมดสาธิต')} {demoOn ? tr("เปิดอยู่") : tr("ปิด")}</button>
         }

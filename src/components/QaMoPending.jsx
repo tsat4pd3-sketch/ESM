@@ -10,6 +10,8 @@
    🔴 ไม่กรองขอบเขตส่วนงาน — QA ตรวจทั้งโรงงาน · แต่โชว์ส่วนงานในแถวให้แยกเองได้
    🔴 อ่านไม่ได้ = เขียนบนจอ **ห้ามโชว์ 0** · ชนเพดานคิวรี = บอกว่า "อย่างน้อย"
       (ลิสต์ว่าง 2 ความหมาย · กฎเหล็กข้อ 12) */
+import { usePageTools } from './Page';
+import SortTable from './SortTable';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
@@ -18,6 +20,7 @@ import { ageDays, OLD_DAYS } from '../utils/myQueue';
 import SearchInput from './SearchInput';
 
 import { tr } from '../utils/i18n';
+import { fmtDate } from '../utils/dateFormat';
 /* เพดานต่อคิวรีของ PostgREST (กฎเหล็กข้อ 5) — ได้ครบพอดี = อาจมีมากกว่านี้ ⇒ ต้องเขียนบอก */
 const LIMIT = 1000;
 const COLS = [
@@ -74,16 +77,18 @@ export default function QaMoPending() {
     return { list: withAge, oldest, noSection, over: withAge.filter(r => (r.age ?? 0) >= OLD_DAYS).length };
   }, [rows, q]);
 
+  const hosted = usePageTools([{ key: 'refresh', disabled: busy, onClick: () => load() }]);
+
   return (
     <div>
       <div style={card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 14, fontWeight: 800 }}>{tr('ใบซ่อมที่รอ QA ตรวจหลังซ่อม')}</span>
-          <button onClick={load} disabled={busy}
+          {!hosted && <button onClick={load} disabled={busy}
             style={{ fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none',
                      cursor: busy ? 'default' : 'pointer', padding: 0, textDecoration: 'underline' }}>
             {busy ? tr('กำลังโหลด…') : tr('โหลดใหม่')}
-          </button>
+          </button>}
           <div style={{ marginLeft: 'auto', minWidth: 190 }}>
             <SearchInput value={q} onChange={setQ} fields={tr("เลข MO / ไลน์ / เครื่อง / อุปกรณ์")} />
           </div>
@@ -122,7 +127,7 @@ export default function QaMoPending() {
 
       {!busy && !fail && view && view.list.length > 0 && (
         <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ background: 'var(--bg2)', textAlign: 'left' }}>
                 {[tr("เลข MO"), tr("วันที่แจ้ง"), tr("ค้าง"), tr("ส่วนงาน"), tr("ไลน์ / เครื่อง"), tr("อุปกรณ์"), tr("อาการ")].map(h => (
@@ -140,7 +145,7 @@ export default function QaMoPending() {
                       {r.mo_no || tr("(ยังไม่มีเลข)")}
                     </Link>
                   </td>
-                  <td style={{ padding: '6px 9px', whiteSpace: 'nowrap' }}>{r.work_date || '—'}</td>
+                  <td style={{ padding: '6px 9px', whiteSpace: 'nowrap' }}>{fmtDate(r.work_date) || '—'}</td>
                   <td style={{ padding: '6px 9px', whiteSpace: 'nowrap',
                                color: (r.age ?? 0) >= OLD_DAYS ? 'var(--accent2)' : 'inherit',
                                fontWeight: (r.age ?? 0) >= OLD_DAYS ? 800 : 400 }}>
@@ -155,7 +160,7 @@ export default function QaMoPending() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

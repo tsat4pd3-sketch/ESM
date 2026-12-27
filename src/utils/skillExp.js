@@ -12,6 +12,8 @@
    ที่มาของสูตร + งานวิจัยอ้างอิง → docs/modules/employee-skills-exp.md §v2
    ══════════════════════════════════════════════════════════════════════ */
 
+import { themeHex } from './statusTone.js';
+
 export const BAND_CEILING = [24, 49, 74, 99, 100];
 
 export const bandOf = (score) => {
@@ -69,8 +71,8 @@ export function daysToNextBand(cumRatio, daysWorked, band, cfg) {
 export function evidenceState(ev) {
   if (!ev)                          return { key: 'none',      label: 'ยังไม่มีข้อมูลหลักฐาน', color: 'var(--muted)' };
   if (ev.shadow_score == null)      return { key: 'unknown',   label: 'ประเมินไม่ได้',          color: 'var(--muted)' };
-  if (ev.verified === false)        return { key: 'unverified',label: 'ยังไม่มีหลักฐานรองรับ',  color: '#f59e0b' };
-  if (ev.next_level != null)        return { key: 'ready',     label: 'พร้อมเลื่อนขั้น',        color: '#22c55e' };
+  if (ev.verified === false)        return { key: 'unverified',label: 'ยังไม่มีหลักฐานรองรับ',  color: themeHex('#f59e0b') };
+  if (ev.next_level != null)        return { key: 'ready',     label: 'พร้อมเลื่อนขั้น',        color: themeHex('#22c55e') };
   return { key: 'ok', label: 'กำลังสะสม', color: 'var(--accent)' };
 }
 

@@ -153,7 +153,7 @@ export default function PartLevelCoveragePanel() {
                   </div>
                 </div>
                 <div style={{ display: folded ? 'none' : undefined, overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ background: 'var(--bg2)' }}>
                         {[['#', 'left'], [tr("ชิ้นงาน"), 'left'], [tr("คงเหลือหน้าไลน์"), 'right'], [tr("จุดเรียกเติม"), 'left']].map(([h, al]) => (

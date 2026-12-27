@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import SortTable from './SortTable';
 import { useSearchParams } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
 import { fetchAllPages } from '../utils/fetchByIds';
@@ -137,7 +138,7 @@ export default function SalesGroupDashboard() {
           </div>
 
           <div className="card" style={{ background: 'var(--bg2-surf)', overflowX: 'auto' }}>
-            <table className="rec-list" style={{ width: '100%', fontSize: 12, minWidth: 720 }}>
+            <SortTable className="rec-list" style={{ width: '100%', fontSize: 12, minWidth: 720 }}>
               <thead>
                 <tr>
                   <th>{grp ? tr('ลูกค้า / Ship-to') : tr('กลุ่มลูกค้า')}</th>
@@ -165,7 +166,7 @@ export default function SalesGroupDashboard() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </>
       )}

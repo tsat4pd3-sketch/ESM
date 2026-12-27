@@ -16,8 +16,9 @@
  */
 
 import { supabase } from '../supabaseClient';
+import { edgeFnUrl } from './edgeFnUrl';
 
-const FN_URL = 'https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-event-notification';
+const FN_URL = edgeFnUrl('send-event-notification');
 
 /**
  * @param {object} p

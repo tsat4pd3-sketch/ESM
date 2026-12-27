@@ -24,8 +24,10 @@ export const isMinuteWin = (card) => winOf(card).min != null;
 /** การ์ดชุดนี้ต้องโหลดอะไร — `kinds` ที่ใช้ · นาทีย้อนหลังสูงสุด (null = ไม่ต้องโหลดรายนาที) · ต้องโหลดรายวันไหม */
 export function sensorPlan(cards = []) {
   const sc = cards.filter(c => c?.type === 'sensor_trend' && c.kind);
-  const kinds = [...new Set(sc.map(c => c.kind))].sort();
-  const mins = sc.filter(isMinuteWin).map(c => winOf(c).min);
+  /* 🧩 22/12 การ์ด BI แหล่ง "เซนเซอร์สด" (wfDashCustom `sensor_live`) = รายนาทีเสมอ · หน้าต่าง 1/8/24 ชม. (ค่าอื่น = 8 ชม.) */
+  const live = cards.filter(c => c?.type === 'custom' && c.src === 'sensor_live' && c.kind).map(c => ({ ...c, win: isMinuteWin(c) ? c.win : DEFAULT_SENSOR_WIN }));
+  const kinds = [...new Set([...sc, ...live].map(c => c.kind))].sort();
+  const mins = [...sc.filter(isMinuteWin), ...live].map(c => winOf(c).min);
   const daily = sc.some(c => !isMinuteWin(c));
   return { kinds, minuteMin: mins.length ? Math.min(Math.max(...mins), SENSOR_KEEP_DAYS * 1440) : null, daily };
 }

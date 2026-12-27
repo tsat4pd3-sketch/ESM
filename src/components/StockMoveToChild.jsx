@@ -165,7 +165,7 @@ export default function StockMoveToChild({ lines, stock, products, productBom, c
             )}
           </div>
           <div style={{ overflowX: 'auto', maxHeight: 340, overflowY: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
               <thead><tr style={{ background: 'var(--bg2)', position: 'sticky', top: 0 }}>
                 {/* ยุบ "ชื่อพาร์ท + MAT" เป็นคอลัมน์เดียว — <MatLabel> ให้ครบ Part No./ชื่อ/MAT (30/09) */}
                 <th style={th}>{tr('ชิ้นงาน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('คงเหลือ')}</th>

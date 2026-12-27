@@ -5,6 +5,7 @@
    🔴 คะแนนเสี่ยง (ML) ยังไม่เปิด — ช่องนี้บอก "ยังไม่เปิด" + แท็บ ML บอกเหตุผล (ห้ามโชว์ตัวเลขปลอม)
    🔴 ข้อมูลไม่พอ/อ่านไม่ได้ = เขียนบนจอ ห้าม 0 · กรองขอบเขตแล้วต้องบอกว่าซ่อนกี่รายการ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import SortTable from '../../components/SortTable';
 import { Link, useNavigate } from 'react-router-dom';
 import KpiTile from '../../components/KpiTile';
 import NoticeBar from '../../components/NoticeBar';
@@ -57,10 +58,10 @@ function PanelHead({ title, cap }) {
 function Table({ head, children, minWidth = 860 }) {
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>
+      <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>
         <thead><tr>{head.map((h, i) => (typeof h === 'string' ? <th key={i} style={th}>{h}</th> : <th key={i} style={h.r ? thR : th}>{h.t}</th>))}</tr></thead>
         <tbody>{children}</tbody>
-      </table>
+      </SortTable>
     </div>
   );
 }
@@ -127,7 +128,7 @@ export function TpmTeamBoard({ tabKey, data, inScope, match }) {
   if (!built) return <div style={muted}>{data.loading ? tr('กำลังโหลด… (downtime 90 วัน · แผน PM · ใบซ่อม)') : tr('ยังไม่มีข้อมูล')}</div>;
 
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       <LoadState data={data} />
       {cls?.now > 0 && cls.noFailureNow / cls.now >= 0.5 && (
         <NoticeBar tone="warn" action={{ label: tr('ไปหน้าใบแจ้งซ่อม →'), onClick: () => navigate('/mtn-repair') }}>
@@ -208,7 +209,7 @@ export function TpmCondBoard({ data, inScope, match, scoped }) {
   const k = condKpis(rows);
 
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       <LoadState data={data} />
       {!scoped && <NoticeBar tone="info">{tr('กำลังดูทั้งโรงงาน — เลือกไลน์ที่ช่องด้านบน เพื่อดูเฉพาะเครื่องในไลน์ของคุณ')}</NoticeBar>}
       {team.openMos == null && <NoticeBar tone="bad">{tr('อ่านใบซ่อมที่ยังไม่ปิดไม่ได้ — สภาพเครื่องที่ช่างยังไม่ประกาศ อาจขึ้น "ใช้ได้" ทั้งที่มีใบซ่อมค้าง')}</NoticeBar>}
@@ -293,7 +294,7 @@ export function TpmMlBoard({ data }) {
   const failing = ready.rules.filter(r => r.pass === false);
 
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       <LoadState data={data} />
       <NoticeBar tone={failing.length ? 'bad' : ready.known < ready.rules.length ? 'warn' : 'ok'}>
         {failing.length

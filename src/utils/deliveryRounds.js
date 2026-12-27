@@ -6,6 +6,8 @@
 
    กรอบวันงาน = 08:00 → 08:00 ของวันถัดไป (รอบที่ delivery < 08:00 = กะดึกข้ามวัน) */
 
+import { themeHex, themed } from './statusTone.js';
+
 export function addMinutes(timeStr, mins) {
   if (!timeStr) return '—';
   const [h, m] = timeStr.slice(0, 5).split(':').map(Number);
@@ -36,8 +38,8 @@ export function dayFrameMs(workDate) {
 export const roundDeliveryMin = (r) => (r.points_count || 1) * (r.time_per_point_min || 10);
 
 export const ST_WAIT    = { label: '⬜ รอ', color: 'var(--muted)', bg: 'var(--bg2)', border: 'var(--border)', top: 'var(--border2)' };
-export const ST_OVERDUE = { label: '🔴 ค้างส่ง', color: '#ef4444', bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.3)', top: '#ef4444' };
-export const ST_PREPARE = { label: '⏳ กำลังเตรียม', color: '#0ea5e9', bg: 'rgba(14,165,233,0.08)', border: 'rgba(14,165,233,0.3)', top: '#0ea5e9' };
+export const ST_OVERDUE = themed({ label: '🔴 ค้างส่ง', color: '#ef4444', bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.3)', top: '#ef4444' });
+export const ST_PREPARE = themed({ label: '⏳ กำลังเตรียม', color: '#0ea5e9', bg: 'rgba(14,165,233,0.08)', border: 'rgba(14,165,233,0.3)', top: '#0ea5e9' });
 
 /* สถานะรอบจัดส่ง — เทียบเวลาจริงบนกรอบ 08:00→08:00 ของ workDate จึงไม่เพี้ยนตอนรอบข้ามเที่ยงคืน
    วันย้อนหลัง: รอบที่ยังไม่ยืนยัน = ค้างส่ง · วันล่วงหน้า: ทุกรอบ = รอ
@@ -47,10 +49,10 @@ export function getRoundStatus(r, confirmedSet, receivedMap, workDate, nowMs) {
   if (confirmedSet.has(key)) {
     const recv = receivedMap?.[key];
     if (recv?.received_status === 'full')
-      return { label: '✔️ รับครบแล้ว', color: '#22c55e', bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.3)', top: '#22c55e', d: recv };
+      return { label: '✔️ รับครบแล้ว', color: themeHex('#22c55e'), bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.3)', top: themeHex('#22c55e'), d: recv };
     if (recv?.received_status === 'partial')
-      return { label: '⚠️ รับไม่ครบ', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', border: 'rgba(245,158,11,0.3)', top: '#f59e0b', d: recv };
-    return { label: 'ส่งแล้ว · รอรับ', color: '#0ea5e9', bg: 'rgba(14,165,233,0.1)', border: 'rgba(14,165,233,0.3)', top: '#0ea5e9', d: recv };
+      return { label: '⚠️ รับไม่ครบ', color: themeHex('#f59e0b'), bg: 'rgba(245,158,11,0.1)', border: 'rgba(245,158,11,0.3)', top: themeHex('#f59e0b'), d: recv };
+    return { label: 'ส่งแล้ว · รอรับ', color: themeHex('#0ea5e9'), bg: 'rgba(14,165,233,0.1)', border: 'rgba(14,165,233,0.3)', top: themeHex('#0ea5e9'), d: recv };
   }
   const { startMs, endMs } = dayFrameMs(workDate);
   if (nowMs < startMs) return { ...ST_WAIT, d: null };      // วันงานยังไม่เริ่ม

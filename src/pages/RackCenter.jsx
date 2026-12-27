@@ -4,8 +4,10 @@ import ReadOnlyNote from '../components/ReadOnlyNote';
 import { useSearchParams } from 'react-router-dom';
 import { urlParam, urlBool } from '../utils/urlInit';
 import useTabParam, { useMergeParams } from '../utils/useTabParam';
+import Switch from '../components/Switch';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
+import SearchSelect from '../components/SearchSelect';
 import OverflowMenu from '../components/OverflowMenu';   // ⋯ ปุ่มตายตัว ≤2 (UI §6.35)
 import FilterBar from '../components/FilterBar';
 import { ALL } from '../utils/filterLabels';
@@ -45,7 +47,7 @@ import BusyButton from '../components/BusyButton';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 16 };
 const VIEW_TABS = [{ key: 'board', label: 'บอร์ดสถานะ' }, { key: 'time', label: 'บอร์ดเวลา' }, { key: 'sla', label: 'SLA' }];
 const inputSt = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box', fontFamily: 'var(--font-body)' };
-const btn = (bg, color = '#fff') => ({ padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, background: bg, color, fontFamily: 'var(--font-body)' });
+const btn = (bg, color = 'var(--accent-ink)') => ({ padding: '8px 16px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, background: bg, color, fontFamily: 'var(--font-body)' });
 
 const STATUS_COLS = [
   { key: 'requested', label: 'เรียกแล้ว',     color: 'var(--amber)' },
@@ -335,28 +337,24 @@ export default function RackCenter() {
       <ReadOnlyNote show={!canOperate} role={role} what={tr("เรียกภาชนะ/รับงาน")}
         permKey="rack_center:operate" />
       {/* UI-STANDARD 2026-09-24: หัวเพจ + แท็บ ผ่าน PageHeader (เดิมวาด h1/แถบปุ่มเอง) · แท็บผูก ?tab= */}
-      <PageHeader title={tr('ภาชนะ & Packaging — เรียกภาชนะ')} icon="🗃️"
-        sub={tr('ไลน์ผลิตเรียกภาชนะ/แร็คเปล่าคืน · Rack Center เตรียม-จัดส่ง · ไลน์ยืนยันรับ')}
+      <PageHeader title={tr('ภาชนะ & Packaging — เรียกภาชนะ')}
         actions={canOperate ? (
           <>
             {/* ปุ่มตายตัว ≤2 (UI §6.35): [สแกน] [เรียกภาชนะ] · ป้าย QR → ⋯ */}
             <OverflowMenu items={[{ key: 'qr', icon: '🏷️', label: tr("ป้าย QR"), onClick: () => setQrOpen(true), title: tr("พิมพ์แผ่นป้าย QR ไปแปะหน้างาน") }]} />
-            <button type="button" className="pg-btn" onClick={() => setScanOpen(true)} title={tr('สแกน QR ที่แปะหน้างาน — กล้องในแอป หรือปืนยิงสแกน')}>{tr('สแกน')}</button>
+            <button type="button" className="pg-btn" onClick={() => setScanOpen(true)} data-tip={tr('สแกน QR ที่แปะหน้างาน — กล้องในแอป หรือปืนยิงสแกน')}>{tr('สแกน')}</button>
             <button type="button" className="pg-btn primary" onClick={() => { setForm({ ...EMPTY_FORM, line_name: lineFilter }); setShowForm(true); }}>{tr('เรียกภาชนะ')}</button>
           </>
         ) : null}
-        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => load() }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
+        tools={[{ key: 'refresh', onClick: () => load() }]}   /* 🧰 09/12 Tool Bar มาตรฐาน */
         tabs={VIEW_TABS} tab={view} onTab={setView} />
       <FilterBar>
         <LineSelect lines={scopedLineList} value={lineFilter} onChange={setLineFilter} {...scope}
           placeholder={ALL.line} />
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--muted)', cursor: 'pointer' }}>
-          <input type="checkbox" checked={showDone} onChange={e => setShowDone(e.target.checked)} />
-          {tr('แสดงที่รับแล้ว')}
-        </label>
+        <Switch checked={showDone} onChange={setShowDone}>{tr('แสดงที่รับแล้ว')}</Switch>
       </FilterBar>
       {(scopedNames || viewScope.unsure) && (reqScoped.hidden + pkgScoped.hidden > 0 || viewScope.unsure) && (
-        <div title={viewScope.unsure ? tr("ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง)") : `${tr("ขอบเขตของบัญชีนี้")}: ${scopeLabel}`}
+        <div data-tip={viewScope.unsure ? tr("ตัดขอบเขตของบัญชีนี้ไม่ได้ (ทะเบียนไลน์ยังไม่โหลด/ส่วนงานไม่ตรงผัง)") : `${tr("ขอบเขตของบัญชีนี้")}: ${scopeLabel}`}
           style={{ display: 'inline-block', margin: '0 0 12px', padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700,
             color: viewScope.unsure ? 'var(--amber)' : 'var(--accent)',
             background: viewScope.unsure ? 'var(--amber-dim)' : 'var(--accent-dim)',
@@ -576,7 +574,7 @@ export default function RackCenter() {
       {/* Request modal */}
       {showForm && (
         <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(420px,100%)' }} onClick={e => e.stopPropagation()}>
+          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(560px,100%)' }} onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 16, fontFamily: 'var(--font-display)' }}>
               {tr("เรียกภาชนะ")}
             </div>
@@ -588,10 +586,12 @@ export default function RackCenter() {
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('ชนิดภาชนะ *')}</label>
-                <select value={form.container_type_id} onChange={e => setForm(f => ({ ...f, container_type_id: e.target.value }))} style={inputSt}>
-                  <option value="">{tr('เลือกภาชนะ...')}</option>
-                  {containerTypes.map(c => <option key={c.id} value={c.id}>{c.name}{c.capacity ? ` (${tr("จุ")} ${c.capacity})` : ''}</option>)}
-                </select>
+                <SearchSelect
+                  value={String(form.container_type_id || '')}
+                  options={containerTypes.map(c => ({ id: String(c.id), label: `${c.name}${c.capacity ? ` (${tr("จุ")} ${c.capacity})` : ''}` }))}
+                  onChange={({ id, opt }) => { if (opt) setForm(f => ({ ...f, container_type_id: id })); }}
+                  placeholder={tr('เลือกภาชนะ...')}
+                />
               </div>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('จำนวน (ใบ/ใบ) *')}</label>
@@ -657,7 +657,7 @@ function QrScanModal({ onClose, onResult }) {
         </div>
         {camErr
           ? <div style={{ fontSize: 12.5, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '8px 11px', marginBottom: 10 }}>{camErr}</div>
-          : <video ref={videoRef} playsInline muted style={{ width: '100%', borderRadius: 10, background: '#000', marginBottom: 10 }} />}
+          : <video ref={videoRef} playsInline muted style={{ width: '100%', borderRadius: 10, background: 'var(--bg)', marginBottom: 10 }} />}
         <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{tr('ปืนยิงสแกน / วางข้อความ QR แล้วกด Enter')}</div>
         <input autoFocus value={manual} onChange={e => setManual(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && manual.trim()) onResult(manual); }}

@@ -1,6 +1,7 @@
 /* 📦 SPCTab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useContext, useMemo, useState, useRef, useEffect, useCallback } from 'react';
+import SortTable from '../../components/SortTable';
 import { ResponsiveContainer, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Line, BarChart, Bar, Cell } from 'recharts';
 import { chartAnim } from '../../utils/motion';
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
@@ -18,6 +19,7 @@ import SearchSelect from '../../components/SearchSelect';
 import FilterBar from '../../components/FilterBar';
 import Segmented from '../../components/Segmented';
 import SearchInput from '../../components/SearchInput';
+import { usePageTools } from '../../components/Page';
 import { ALL } from '../../utils/filterLabels';
 import { fmtAxis, CELL_BAR_FILL } from '../../utils/chartAxis';
 import { DeleteButton } from '../../components/IconButton';
@@ -32,6 +34,12 @@ import { computeSPC, mean } from '../../utils/spcCalc';   // สูตร SPC �
 import { getWorkDate, getCurrentShift } from '../../utils/workDate';
 import { Field, KpiCard, Modal, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
 import Icon from '../../components/Icon';
+import { useFieldCheck } from '../../components/Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) */
+const CHAR_RULES = { part_no: { required: true }, characteristic: { required: true } };
+const charCross = (f) => (f.usl !== '' && f.lsl !== '' && Number(f.usl) <= Number(f.lsl)
+  ? { usl: { level: 'error', msg: trI18n("USL ต้องมากกว่า LSL") } } : {});
 
 /* ── SPC — สูตรย้ายไป src/utils/spcCalc.js (26/11 · ใช้ร่วมกับ SPC อุปกรณ์ AM/PM · ห้ามก๊อปสูตรกลับมา) ── */
 
@@ -65,6 +73,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
   const [rows, setRows] = useState([]);          // measurements ของ characteristic ที่เลือก
   const [limitN, setLimitN] = useState(25);      // จำนวน subgroup ล่าสุดที่ใช้คำนวณ
   const [charModal, setCharModal] = useState(null); // null | { ...form }
+  const charFc = useFieldCheck(charModal, CHAR_RULES, charCross);
   const [readings, setReadings] = useState([]);  // ค่าที่กำลังกรอก
   const measBusyRef = useRef(false);              // กันแตะบันทึกเบิ้ล = subgroup ซ้ำ ⇒ Cp/Cpk เพี้ยน (audit handheld 2026-10-20)
   const [loading, setLoading] = useState(false);
@@ -235,11 +244,10 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
 
   const saveChar = async () => {
     const f = charModal;
-    if (!f.part_no.trim() || !f.characteristic.trim()) { toast.error(trI18n("กรอก Part No. และชื่อจุดควบคุม")); return; }
+    if (!charFc.attempt()) return;
     /* 🔐 ด่านซ้ำตอนเขียนจริง — ไลน์ปลายทางมาจากฟอร์ม (เปลี่ยนได้) */
     const wc = canWriteLine(wctx, f.line_name, lineObjs);
     if (!wc.ok) { toast.info(writeBlockText(wc, { what: trI18n("จุดควบคุมของไลน์นี้") })); return; }
-    if (f.usl !== '' && f.lsl !== '' && Number(f.usl) <= Number(f.lsl)) { toast.error(trI18n("USL ต้องมากกว่า LSL")); return; }
     const payload = {
       part_no: f.part_no.trim(), part_name: f.part_name.trim() || null, line_name: f.line_name || null,
       characteristic: f.characteristic.trim(), unit: f.unit.trim() || null,
@@ -340,6 +348,11 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
     toast.success(`${trI18n("ส่งออกสรุป")} ${stats.length} ${trI18n("จุด")} ✓`);
   };
 
+  const hosted = usePageTools(canExport ? [
+    { key: 'export', label: 'CSV ค่าวัด', onClick: () => exportSpcValues() },
+    isSheet && { key: 'cpk', label: 'CSV สรุป Cpk', glyph: '⬇️', onClick: () => exportSpcSummary() },
+  ].filter(Boolean) : null);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* 🎛️ แถบกรอง (13/11) — แหล่งค่าวัด → ชิ้นงาน → แสดงจุดแบบไหน → ค้นจุด · ตารางสรุปจุดอยู่ข้างล่าง */}
@@ -382,7 +395,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
         </select>
         <span className="spacer" />
         {/* 📥 ปุ่ม export อยู่หลัง spacer ตามลำดับมาตรฐานของแถบกรอง (UI-STANDARD §3 ข้อ 1) */}
-        {canExport && (
+        {canExport && !hosted && (
           <>
             <button style={ghostBtn} onClick={exportSpcValues}
               title={trI18n('ค่าวัดทุกค่า 1 แถว = 1 ค่า (วันงาน/กะ/รอบ/ชิ้น + LSL-USL) — เอาไปทำกราฟควบคุมใน Excel ได้ตรงๆ')}>
@@ -426,7 +439,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
           </div>
           {partRes.err && <div style={{ fontSize: 12, color: 'var(--red)', padding: '0 14px 8px' }}>⚠️ {partRes.err}</div>}
           <div className="table-sticky" style={{ maxHeight: 320, overflow: 'auto' }}>
-            <table style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
+            <SortTable style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={thSt}>#</th><th style={thSt}>{trI18n('จุดวัด')}</th><th style={thSt}>Spec (LSL – USL)</th>
                 <th style={{ ...thSt, textAlign: 'right' }}>n</th><th style={{ ...thSt, textAlign: 'right' }}>Mean</th>
@@ -457,7 +470,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                   </span></td></tr>
                 )}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </div>
       )}
@@ -584,7 +597,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                   <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 4 }}><Icon glyph="📋" size="1em" /> {trI18n('ค่าจากใบตรวจ')} ({sheetRows.length} {trI18n('ค่าล่าสุด')})</div>
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{trI18n('อ่านอย่างเดียว — แก้/เพิ่มค่าที่แท็บใบตรวจ (Check Sheet)')}</div>
                   <div style={{ maxHeight: 290, overflowY: 'auto', overflowX: 'auto' }}>
-                    <table style={{ width: '100%', minWidth: 420, borderCollapse: 'collapse' }}>
+                    <SortTable style={{ width: '100%', minWidth: 420, borderCollapse: 'collapse' }}>
                       <thead><tr>
                         <th style={thSt}>{trI18n('วันที่')}</th><th style={thSt}>{trI18n('กะ')}</th><th style={thSt}>{trI18n('รอบ/ชิ้น')}</th>
                         <th style={thSt}>{trI18n('ค่าวัด')}</th><th style={thSt}>{trI18n('ผู้ตรวจ')}</th>
@@ -596,7 +609,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                           return (
                             <tr key={r.id}>
                               <td style={tdSt}>{fmtD(r.work_date)}</td>
-                              <td style={tdSt}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
+                              <td style={tdSt} data-sort={r.shift === 'night' ? 2 : 1}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
                               <td style={tdSt}>{r.round_no ?? '—'}/{r.piece_no}</td>
                               <td style={{ ...tdSt, fontFamily: 'monospace', fontWeight: 700, color: out ? 'var(--red)' : undefined }}>{v}</td>
                               <td style={tdSt}>{r.operator_name || '—'}</td>
@@ -605,7 +618,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                         })}
                         {sheetRows.length === 0 && <tr><td style={tdSt} colSpan={5}><span style={{ color: 'var(--muted)' }}>{partRes.loading ? trI18n('กำลังโหลด…') : trI18n('จุดนี้ยังไม่มีค่าในใบตรวจ')}</span></td></tr>}
                       </tbody>
-                    </table>
+                    </SortTable>
                   </div>
                 </>
               ) : (<>
@@ -622,7 +635,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
               ) : <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{trI18n('คุณไม่มีสิทธิ์บันทึกผลวัด (qa:record)')}</div>}
 
               <div style={{ maxHeight: 250, overflowY: 'auto', overflowX: 'auto' }}>
-                <table style={{ width: '100%', minWidth: 460, borderCollapse: 'collapse' }}>
+                <SortTable style={{ width: '100%', minWidth: 460, borderCollapse: 'collapse' }}>
                   <thead><tr>
                     <th style={thSt}>{trI18n('วันที่')}</th><th style={thSt}>{trI18n('กะ')}</th><th style={thSt}>{trI18n('ค่าวัด')}</th>
                     <th style={thSt}>X̄</th><th style={thSt}>{trI18n('ผู้วัด')}</th>{canManage && <th style={thSt}></th>}
@@ -633,7 +646,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                       return (
                         <tr key={r.id}>
                           <td style={tdSt}>{fmtD(r.work_date)}</td>
-                          <td style={tdSt}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
+                          <td style={tdSt} data-sort={r.shift === 'night' ? 2 : 1}>{r.shift === 'night' ? <><Icon glyph="🌙" size="1em" /></> : <><Icon glyph="☀️" size="1em" /></>}</td>
                           <td style={{ ...tdSt, fontFamily: 'monospace', fontSize: 11.5 }}>{vals.join(', ')}</td>
                           <td style={{ ...tdSt, fontWeight: 700 }}>{fmtNum(mean(vals))}</td>
                           <td style={tdSt}>{r.operator_name || '—'}</td>
@@ -645,7 +658,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
                     })}
                     {rows.length === 0 && <tr><td style={tdSt} colSpan={6}><span style={{ color: 'var(--muted)' }}>{trI18n('ยังไม่มีผลวัด')}</span></td></tr>}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
               </>)}
             </div>
@@ -657,12 +670,12 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
         <Modal title={charModal.id ? trI18n('แก้ไขจุดควบคุม') : trI18n('เพิ่มจุดควบคุม SPC')} onClose={() => setCharModal(null)}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             {/* part_no = คีย์จัดกลุ่มลิสต์ SPC — อ่านจากทะเบียนพาร์ท (<PartSelect>) แทนพิมพ์เอง (2026-09-07) */}
-            <Field label="Part No. *">
+            <Field label="Part No." fc={charFc} name="part_no">
               <PartSelect value={charModal.part_no} options={partOpts} history={partHist}
                 onChange={({ part_no, part_name }) => setCharModal(f => ({ ...f, part_no, ...(part_name != null ? { part_name } : {}) }))} />
             </Field>
             <Field label="Part Name"><input style={inputSt} value={charModal.part_name} onChange={e => setCharModal(f => ({ ...f, part_name: e.target.value }))} /></Field>
-            <Field label={trI18n('จุดควบคุม / Characteristic *')} span><input style={inputSt} placeholder={trI18n('เช่น ความกว้างร่อง A หลังตัด')} value={charModal.characteristic} onChange={e => setCharModal(f => ({ ...f, characteristic: e.target.value }))} /></Field>
+            <Field label={trI18n('จุดควบคุม / Characteristic')} fc={charFc} name="characteristic" span><input style={inputSt} placeholder={trI18n('เช่น ความกว้างร่อง A หลังตัด')} value={charModal.characteristic} onChange={e => setCharModal(f => ({ ...f, characteristic: e.target.value }))} /></Field>
             <Field label={trI18n('ไลน์ผลิต')}>
               {/* dropdown ไลน์ = <LineSelect> เท่านั้น (ปลดระวาง/scope/ลำดับชั้นเหมือนทุกหน้า · 2026-09-07) */}
               <LineSelect lines={lineObjs} value={charModal.line_name || ''} placeholder={trI18n('— ไม่ระบุ —')} style={inputSt}
@@ -671,7 +684,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
             <Field label={trI18n('หน่วย')}><input style={inputSt} value={charModal.unit} onChange={e => setCharModal(f => ({ ...f, unit: e.target.value }))} /></Field>
             <Field label="LSL"><input style={inputSt} type="number" step="any" value={charModal.lsl} onChange={e => setCharModal(f => ({ ...f, lsl: e.target.value }))} /></Field>
             <Field label="Nominal"><input style={inputSt} type="number" step="any" value={charModal.nominal} onChange={e => setCharModal(f => ({ ...f, nominal: e.target.value }))} /></Field>
-            <Field label="USL"><input style={inputSt} type="number" step="any" value={charModal.usl} onChange={e => setCharModal(f => ({ ...f, usl: e.target.value }))} /></Field>
+            <Field label="USL" fc={charFc} name="usl"><input style={inputSt} type="number" step="any" value={charModal.usl} onChange={e => setCharModal(f => ({ ...f, usl: e.target.value }))} /></Field>
             <Field label={trI18n('ขนาด subgroup (n)')}>
               <select style={inputSt} value={charModal.subgroup_size} onChange={e => setCharModal(f => ({ ...f, subgroup_size: e.target.value }))}>
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n} value={n}>{n}{n === 1 ? ' (I-MR)' : ''}</option>)}

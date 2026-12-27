@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import FilterBar from './FilterBar';
 import SearchInput from './SearchInput';
+import { usePageTools } from './Page';
 import { ALL } from '../utils/filterLabels';
 import { AUDIT_ACTIONS, AUDIT_SKIP_FIELDS, tableLabel, fieldLabel, rowLabel } from '../utils/auditLabels';
 
@@ -59,6 +60,8 @@ export default function AuditLogViewer({ client, tables, limit = 300, intro, fmt
     });
   }, [rows, fTable, fActor, q]);
 
+  const hosted = usePageTools([{ key: 'refresh', disabled: loading, onClick: () => load() }]);
+
   const val = (f, v) => {
     const custom = fmtValue?.(f, v);
     if (custom !== undefined) return custom;
@@ -94,7 +97,7 @@ export default function AuditLogViewer({ client, tables, limit = 300, intro, fmt
         <span className="filter-count">
           {shown.length} {tr('รายการ')}{rows.length >= limit ? ` (${tr("แสดง")} ${limit} ${tr("ล่าสุด — เก่ากว่านี้ยังมีอีก")})` : ''}
         </span>
-        <button onClick={load} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '0 12px', cursor: 'pointer', fontWeight: 700 }}>{tr('↻ รีเฟรช')}</button>
+        {!hosted && <button onClick={load} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 'var(--r-md)', padding: '0 12px', cursor: 'pointer', fontWeight: 700 }}>{tr('↻ รีเฟรช')}</button>}
       </FilterBar>
 
       {loading && <div style={{ color: 'var(--muted)', padding: 16, fontSize: 13 }}>{tr('กำลังโหลด…')}</div>}

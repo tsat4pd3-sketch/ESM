@@ -107,6 +107,7 @@ import { SetupTab } from './dailyReport/SetupTab';
 import { CAT_META, CHIP_N, Field, TimeInput24, cancelBtnStyle, fmtMin, inputStyle, nowTime, saveBtnStyle, workDate } from './dailyReport/shared';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 /* 📷 รูปหลักฐานของเสีย — ของกลางเดียวกับถังเหลือง/แดง (ด่าน quality-photo-via-helper · 2026-10-12) */
 /* 📝 ทะเบียนใบรายงานปัญหาการผลิต FM-PD1-019 — ออกใบ = บันทึกก่อนแล้วค่อยพิมพ์ · พิมพ์ซ้ำ = ใบเดิมจาก snapshot
    (2026-09-25 · user: "ใบบันทึกปัญหา ก็ไม่ได้เก็บข้อมูลหรอ เห็นหัวหน้าต้องปริ้นออกมาเก็บเป็นกระดาษทุกวัน") */
@@ -128,7 +129,7 @@ loadProcessTypes(); // master กระบวนการ (data-driven) — drop
 loadDocForms();
 
 function notifyProdClose(payload) {
-  fetch(`https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification`, {
+  fetch(edgeFnUrl('send-notification'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
     body: JSON.stringify({ event: 'prod_close', session: payload }),
@@ -138,7 +139,7 @@ function notifyProdClose(payload) {
 // แจ้งเตือน Telegram ทันทีที่พนักงานบันทึก Downtime — fire-and-forget ไม่บล็อกการบันทึก
 // event: 'downtime' (เครื่องหยุดใหม่) | 'downtime_recovered' (ปิดรายการที่เปิดค้าง = เครื่องกลับมารันได้)
 function notifyDowntime(payload, event = 'downtime') {
-  fetch(`https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification`, {
+  fetch(edgeFnUrl('send-notification'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
     body: JSON.stringify({ event, downtime: payload }),
@@ -3649,7 +3650,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     /* ◀ พับแผงรายการกะ (desktop · 09/11 feedback user "เพิ่มพื้นที่หน้าจอหลัก") — เหลือแถบ 36px กดกางคืน
        จำค่าที่ผู้ใช้เลือกไว้ (localStorage `dr_live_collapse_session_list`) · มือถือไม่เกี่ยว (มีปุ่ม "เปลี่ยนกะ" ของตัวเอง)
        🔴 พับแล้ว **ต้องบอกจำนวนกะบนแถบเสมอ** (ห้ามซ่อนเงียบ — กะค้างมีป้าย ⏰ แยก) */
-    <div style={{ display: 'grid', gridTemplateColumns: (sessions.length > 1 && !isMobile) ? (sessListHidden ? '36px minmax(0, 1fr)' : '220px 1fr') : 'minmax(0, 1fr)', gap: 16 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: (sessions.length > 1 && !isMobile) ? (sessListHidden ? '36px minmax(0, 1fr)' : '220px minmax(0, 1fr)') : 'minmax(0, 1fr)', gap: 16 }}>
       {sessions.length > 1 && (
         /* §137: sidebar sticky ค้างในจอ + list เลื่อนในตัว — ขอบล่างชิดขอบจอเสมอ (ไม่ตัดกลางอากาศตอนเลื่อนหน้า)
            🔴 **sticky ต้องถอดบนมือถือ** (feedback หน้างาน 2026-09-16 · วิดีโอจากมือถือ):
@@ -4203,11 +4204,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   {!isMobile && overviewTitle}
                   <div style={isMobile ? undefined : { display: 'flex', flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'stretch', gap: 16, marginBottom: 10 }}>
                   {!isMobile && <div style={{ flex: '1 1 420px', minWidth: 0 }}>{sessionHeaderEl}</div>}
-                  <div style={isMobile ? undefined : { flex: '0 0 auto', display: 'flex', flexDirection: 'column' }}>
+                  <div style={isMobile ? undefined : { flex: '0 1 670px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                   {isMobile && overviewTitle}
                   {/* 📊 การ์ดโครงเดียว (KpiTile · UI §6.35) — เดิม 7 ใบ 5 สี ⇒ 5 ใบ ตัวเลขสีเดียว ข้อมูลเดิมครบ
                       (เป้ารวม+ของดี+รอพิจารณา → บรรทัดใต้ "ยอดผลิต" · เปิด/ปิดแล้ว → "ใบผลิต" · นอกแผน → ใต้ "Downtime") */}
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(auto-fit,minmax(150px,1fr))' : 'repeat(4, 160px)', gap: 10, marginBottom: isMobile ? 16 : 0,
+                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(auto-fit,minmax(150px,1fr))' : 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: isMobile ? 16 : 0,
                     ...(isMobile ? null : { flex: 1, alignContent: 'stretch' }) }}>
                     {/* 🔴 "ยอดผลิต" = ทุกชิ้นที่เครื่องทำออกมา ไม่ใช่ยอดสแกน (oee.js §7.2.2 · คำสั่ง user 25/11)
                         เดิมโชว์ `totalConfirmed` (ของดีล้วน) ⇒ Line 61 กะเช้า 11/11 โชว์ 445 ทั้งที่

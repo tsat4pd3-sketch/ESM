@@ -23,6 +23,7 @@ import { ZONE_KINDS, zoneKindMeta, zoneFill, zoneHealth, zoneHealthText, WAREHOU
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import { autoCols } from '../utils/cardGrid';
 const CAT_COLOR = { good: 'var(--accent)', ok: 'var(--accent2)', bad: '#e5484d', idle: 'var(--muted)' };
 
 export default function StorageZonePanel() {
@@ -164,7 +165,7 @@ export default function StorageZonePanel() {
       )}
 
       {/* การ์ดรายโซน */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 10, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: autoCols(340, 'fill'), gap: 10, alignContent: 'start' }}>
         {zones.map(z => {
           const f = zoneFill(z, stockByMat, pkgOf, stdOf);
           const cat = z.is_active ? zoneHealth(f) : 'idle';

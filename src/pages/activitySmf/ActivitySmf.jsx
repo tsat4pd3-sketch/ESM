@@ -17,7 +17,7 @@ import useTabParam from '../../utils/useTabParam';
 import useStrategySetting from '../../utils/useStrategySetting';
 import { useNavSubItems } from '../../utils/navSubItems';
 import { ACTIVITY_TABS } from '../../utils/activityPages';
-import { canSeeded } from '../../utils/permissions';
+import { canActShared, canSeeded, myAppointment } from '../../utils/permissions';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
@@ -35,6 +35,7 @@ import useEditSmf from './useEditSmf';
 import { SmfToolsCtx } from './smfTools';
 import usePlanSetting from '../../utils/usePlanSetting';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -46,7 +47,8 @@ export default function ActivitySmf() {
   const { role } = useContext(UserContext);
   const canEdit = canSeeded(PERM[0], PERM[1], role);
   /* กลยุทธ์ใช้สิทธิ์เดียวกับ RLS ของ act_strategy (act_5s:manage ชั่วคราวทุกกิจกรรม) */
-  const st = useStrategySetting(ACT_CODE, 'Smart Factory', canSeeded('act_5s', 'manage', role));
+  const leads = myAppointment(ACT_CODE).lead;   // โครงการที่ฉันเป็นหัวหน้า/รอง (แต่งตั้งปีนี้)
+  const st = useStrategySetting(ACT_CODE, 'Smart Factory', canActShared(ACT_CODE, role));
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
 
@@ -71,20 +73,17 @@ export default function ActivitySmf() {
     if (err) toast.error(`${tr('รีเฟรชไม่สำเร็จ')}: ${err}`); else toast.success(tr('รีเฟรชข้อมูลแล้ว'));
   }, [tr]);
 
-  /* ตัวเลือกในฟอร์มที่ขึ้นกับปี: โครงการ (ทีม · แผนงาน) + ข้อหลัก (แผนงาน) */
-  const [opts, setOpts] = useState({ key: null, projects: [], heads: [], err: '' });
+  /* ตัวเลือกในฟอร์มที่ขึ้นกับปี: โครงการ (ทีม · แผนงาน) */
+  const [opts, setOpts] = useState({ key: null, projects: [], err: '' });
   const optKey = `${year}|${tick}`;
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      supabase.from('act03_project').select('code, name, status').eq('year', year).order('sort_no'),
-      supabase.from('act03_task').select('act_task, sort_no, title').eq('year', year).is('parent_id', null).order('sort_no'),
-    ]).then(([p, h]) => {
-      if (alive) setOpts({ key: optKey, projects: p.data || [], heads: h.data || [], err: p.error?.message || h.error?.message || '' });
+    supabase.from('act03_project').select('code, name, status').eq('year', year).order('sort_no').then((p) => {
+      if (alive) setOpts({ key: optKey, projects: p.data || [], err: p.error?.message || '' });
     });
     return () => { alive = false; };
   }, [year, optKey]);
-  const SECTIONS = useMemo(() => sectionsFor({ projects: opts.projects, heads: opts.heads }), [opts.projects, opts.heads]);
+  const SECTIONS = useMemo(() => sectionsFor({ projects: opts.projects }), [opts.projects]);
   /* แผนงาน (29/11) = ของกลาง usePlanSetting ทั้ง Setting (ตาราง) และ Dashboard (Gantt) — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน */
   const planSec = sec === 'plan' && (tab === 'setting' || tab === 'dashboard');
   const layoutSetSec = tab === 'setting' && sec === 'layout';   // 06/12 Setting › Layout (ไม่ใช่ตาราง)
@@ -111,18 +110,12 @@ export default function ActivitySmf() {
     return () => { alive = false; };
   }, [cfg, year, tick, scope, doneRefresh]);
   const loading = !!cfg && got.scope !== scope;
-  const rows = useMemo(() => {
-    const list = got.scope === scope ? got.rows : [];
-    return cfg?.arrange ? cfg.arrange(list) : list;
-  }, [got, scope, cfg]);
+  const rows = useMemo(() => (got.scope === scope ? got.rows : []), [got, scope]);
   const err = opts.err || (got.scope === scope ? got.err : '');
   const picked = pick.scope === scope ? pick.id : null;
   const setPicked = (id) => setPick({ scope, id });
 
-  const ctx = useMemo(() => {
-    const no = new Map(opts.heads.map(h => [h.act_task, h.sort_no]));
-    return { headNo: (id) => no.get(id) ?? '?', areaName: () => '-' };
-  }, [opts.heads]);
+  const ctx = useMemo(() => ({ areaName: () => '-' }), []);
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
     if (!cfg || !n) return rows;
@@ -188,11 +181,11 @@ export default function ActivitySmf() {
   );
 
   const unitOptions = useMemo(() => opts.projects.filter(p => p.status === 'Active').map(p => ({ value: p.code, label: p.name })), [opts.projects]);
-  const plan = usePlanSetting({ dbTable: 'act03_task', year, yearPick, canEdit, tick, q, reload, onLoaded: planSec ? doneRefresh : undefined,
+  const plan = usePlanSetting({ activity: ACT_CODE, year, yearPick, canEdit, leadUnits: leads, tick, q, reload, onLoaded: planSec ? doneRefresh : undefined,
     active: planSec, noPermText: 'ไม่มีสิทธิ์แก้ Smart Factory', view: tab === 'dashboard' ? 'gantt' : 'table', unitOptions });
 
   /* Edit Data (รอบ 2): ผลงานรายเดือน + Work Flow Automation */
-  const ed = useEditSmf({ sec, year, yearPick, canEdit, tick, q, onLoaded: tab === 'edit' ? doneRefresh : undefined, reload });
+  const ed = useEditSmf({ sec, year, yearPick, canEdit, leads, tick, q, onLoaded: tab === 'edit' ? doneRefresh : undefined, reload });
 
   const tableSec = !!cfg;
   const strategySec = tab === 'setting' && sec === 'strategy';
@@ -229,15 +222,14 @@ export default function ActivitySmf() {
 
         {cfg && (
           <>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <ActFilterBar>
               {yearPick}
               {(sec === 'team' || sec === 'project') && canEdit && (
                 <BusyButton onClick={copyPrev} disabled={busy || loading} title={tr('คัดลอกรายการที่ใช้งานของปีก่อนมาปีนี้ (ที่มีแล้วข้าม)')}>
                   📋 {tr('คัดลอกจากปีที่แล้ว')}
                 </BusyButton>
               )}
-              <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
-            </div>
+            </ActFilterBar>
             {!canEdit && (
               <div style={{ fontSize: 12, color: 'var(--amber)' }}>
                 {tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล Smart Factory (สิทธิ์ "act_smf:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}

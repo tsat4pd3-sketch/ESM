@@ -1,0 +1,74 @@
+# ══ Job 18 — ถังรูป/สิทธิ์ฝั่ง Main ให้ตรง Supabase ปัจจุบัน (ฐานรวม thai_summit_esm) · 23/12/2026 ══
+# เหตุ: Job 16 ดึงใหม่แค่ตาราง ⇒ storage บน INET ยังเป็นชุด 03/12 · ย้ายรูปล้ม "ปลายทางไม่มีถัง" act-cfo/act-kyt/act-kaizen/act-qcc/su-public
+# ต้องมีก่อน: Job 16 restore + Job 12 merge · ก่อนย้ายรูป (storage-job/4-copy-from-git.yaml) · รันซ้ำได้
+# รอบ 1: Create ตามนี้ = ซ้อม (ACTION=check · ทำในทรานแซกชัน ตรวจ แล้วคืนทั้งหมด)
+# รอบ 2: ลบ Job → Import ใหม่ แก้ ACTION เป็น apply และ CONFIRM เป็น SYNC_MAIN_STORAGE
+# ไม่แตะ policy DR 20 ตัว + ด่านกรุ๊ป grp_* · ไม่ลบ bucket · ไม่แตะไฟล์ · ผล: Logs บรรทัดท้าย DONE · 📄 docs/modules/inet-migration.md §18
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-storage-main
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - name: REF
+              value: "bd4821cd5059474b4bc93316aa9c1cad16eb90fe"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              cd /sql
+              for f in 18_storage_main_sync.sql 18_storage_main_run.sh; do
+                curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/$f" -o "$f"
+              done
+              {
+                echo "256b8d293ecaed638abdd9788538a82e66bdea7795c758c8a9035c5e0ff6aca0  18_storage_main_sync.sql"
+                echo "96378534f58d86494cddca3fe0251f5e127142fad314cf688d696d9a61803381  18_storage_main_run.sh"
+              } > /tmp/sums
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: run
+          image: docker.io/library/postgres:18
+          terminationMessagePolicy: FallbackToLogsOnError
+          envFrom:
+            - secretRef:
+                name: esm-db-admin
+          env:
+            - name: ACTION
+              value: "check"
+            - name: CONFIRM
+              value: ""
+            - name: HOME
+              value: /tmp
+            - name: PGPORT
+              value: "5002"
+          command: ["bash", "/sql/18_storage_main_run.sh"]
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: sql
+          emptyDir: {}

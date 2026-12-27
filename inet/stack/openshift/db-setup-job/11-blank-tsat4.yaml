@@ -1,0 +1,76 @@
+# ══ Job 11 — ล้าง INET ให้เป็นโปรแกรมเปล่า (ฐานรวม thai_summit_esm) · 23/12/2026 ══
+# user 22/12: "ล้างทุกอย่างเลย ยกเว้น user ที่เป็น admin (ปรับเป็น admin ระบบ) และเก็บแค่เรื่องจัดการสิทธิ์"
+# รูปแบบเดียวกับ Job 12/13 (หน้า INET รับ) · ตรรกะอยู่ inet/stack/plainpg/11_blank_run.sh · ไฟล์ตรึง REF + sha256
+# ก่อนรัน: Job 8 ผ่านแล้ว + ใส่ SUPER_EMAIL แล้ว (ไม่มี super = หยุด)
+# รอบ 1: Create ตามนี้เลย = ซ้อม (ACTION=check · ล้างในทรานแซกชัน ตรวจ แล้วคืนทั้งหมด)
+# รอบ 2: ลบ Job เดิม → Import ใหม่ แก้ ACTION เป็น wipe และ CONFIRM เป็น CLEAR_TSAT4_ON_INET (ซ้อมซ้ำอัตโนมัติก่อนล้างจริง)
+# 🔴 wipe ย้อนไม่ได้ (ข้อมูลจริงยังอยู่ที่ Supabase เดิม) · หลังล้าง: Restart rollout esm-rest
+# เก็บ: บัญชี super (admin ทุกหน่วย) · ชุดสิทธิ์ · กฎแจ้งเตือน · ทะเบียนฟอร์ม · ผังกลุ่ม (บริษัท/โรงงาน/Cost Center) · กุญแจ push · ตั้งค่า grp
+# 📄 inet/stack/plainpg/10_blank_plant.sql · docs/modules/inet-migration.md §14
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-blank-tsat4
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - name: REF
+              value: "fc5786e4d96c9669fbc60e75dc25e96cde6d53b8"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              cd /sql
+              for f in 11_blank_run.sh 10_blank_plant.sql; do
+                curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/plainpg/$f" -o "$f"
+              done
+              {
+                echo "5f88df7f1b69e9ab51ee2de672e85809e211c408b005b83754fdbc30347c299d  11_blank_run.sh"
+                echo "7445b450a23a045c1c516781b353cbc1f2cf26746b04bc382fa546cab695c31a  10_blank_plant.sql"
+              } > /tmp/sums
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: run
+          image: docker.io/library/postgres:18
+          terminationMessagePolicy: FallbackToLogsOnError
+          envFrom:
+            - secretRef:
+                name: esm-db-admin
+          env:
+            - name: ACTION
+              value: "check"
+            - name: CONFIRM
+              value: ""
+            - name: HOME
+              value: /tmp
+            - name: PGPORT
+              value: "5002"
+          command: ["bash", "/sql/11_blank_run.sh"]
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: sql
+          emptyDir: {}

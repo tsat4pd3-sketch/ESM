@@ -629,35 +629,52 @@ test('🎯 lot_ref: แกะวัน+เลขใบได้ · เลขเ�
   const a = claimLotMatch(C('LOT 0124061840 1/12'), ctx);
   assert.equal(a.rank, 0); assert.match(a.tag, /แกะจาก lot_ref/);
   // มีคำนำ prod → ได้เลขใบแม้ไม่ใช่ใบที่สอบกลับ
-  assert.deepEqual(lotRefParse('prod 98881680 วันที่ 1/12/2026', { claimDate: '2026-12-10', prodNos: [] }), { date: '2026-12-01', prodNo: '98881680', yearGuessed: false, yearShifted: false });
+  assert.deepEqual(lotRefParse('prod 98881680 วันที่ 1/12/2026', { claimDate: '2026-12-10', prodNos: [] }), { date: '2026-12-01', prodNo: '98881680', yearGuessed: false, yearShifted: false, afterClaim: false, needYear: false });
   // เลขเปล่า (invoice?) ไม่ตรงใบ → ไม่เดาเป็นเลขใบ
   assert.equal(lotRefParse('INV 55512345', { claimDate: '2026-12-10', prodNos: ['0124061840'] }).prodNo, null);
   // เลขใบตรงแต่ไม่มีวัน → ⚠️ ยืนยันไม่ได้
   assert.equal(claimLotMatch(C('0124061840'), ctx).rank, 2);
   // 2 วัน → ไม่ใช้วัน
   assert.equal(lotRefParse('1/12 - 3/12', { claimDate: '2026-12-10' }).date, null);
-  // วันหลังวันเคลม (เขียนปีมา) → ลบ 1 ปี
-  assert.equal(lotRefParse('20/12/2026', { claimDate: '2026-12-10' }).date, '2025-12-20');   // เขียนปีแล้วหลังวันเคลม → ปีก่อน (17/12)
+  // วันหลังวันเคลม (เขียนปีมา) นอกช่วงข้ามปีใหม่ → ไม่ใช้
+  // 21/12 คำสั่ง user: เดาปีก่อนเฉพาะข้ามปีใหม่ ≤ 2 เดือน ⇒ เคลม 10/12 อ้าง 20/12 (หลัง 10 วัน · ปีก่อนห่าง ~1 ปี) = ไม่ใช้ + afterClaim
+  assert.deepEqual(lotRefParse('20/12/2026', { claimDate: '2026-12-10' }), { date: null, prodNo: null, yearGuessed: false, yearShifted: false, afterClaim: true, needYear: false });
   // ไม่มีปี แล้วตกหลังวันเคลม (เคลม ม.ค. อ้าง 28/12) → เดาปีก่อน (17/12 คำสั่ง user) + ป้ายบอก
-  assert.deepEqual(lotRefParse('28/12', { claimDate: '2027-01-05' }), { date: '2026-12-28', prodNo: null, yearGuessed: true, yearShifted: false });
+  assert.deepEqual(lotRefParse('28/12', { claimDate: '2027-01-05' }), { date: '2026-12-28', prodNo: null, yearGuessed: true, yearShifted: false, afterClaim: false, needYear: false });
   const g = claimLotMatch({ claim_date: '2027-01-05', lot_ref: '0124061840 28/12' }, { d: '2026-12-28', prodNos: ['0124061840'] });
   assert.equal(g.rank, 0); assert.match(g.tag, /เดาเป็นปีก่อนวันเคลม/);
   // เขียนปีมาเอง แล้วตกหลังวันเคลม → ลบ 1 ปีจากปีที่เขียน (17/12 คำสั่ง user) + ป้ายบอก
-  assert.deepEqual(lotRefParse('28/12/2027', { claimDate: '2027-01-05' }), { date: '2026-12-28', prodNo: null, yearGuessed: false, yearShifted: true });
+  assert.deepEqual(lotRefParse('28/12/2027', { claimDate: '2027-01-05' }), { date: '2026-12-28', prodNo: null, yearGuessed: false, yearShifted: true, afterClaim: false, needYear: false });
   assert.equal(lotRefParse('28/12/27', { claimDate: '2027-01-05' }).date, '2026-12-28');
   assert.equal(lotRefParse('28/12/2570', { claimDate: '2027-01-05' }).date, '2026-12-28');     // พ.ศ.
   assert.equal(lotRefParse('2027-12-28', { claimDate: '2027-01-05' }).date, '2026-12-28');
   const h = claimLotMatch({ claim_date: '2027-01-05', lot_ref: '0124061840 28/12/2027' }, { d: '2026-12-28', prodNos: ['0124061840'] });
   assert.equal(h.rank, 0); assert.match(h.tag, /ปีที่เขียนตกหลังวันเคลม = เดาเป็นปีก่อน/);
-  // ลบ 1 ปีแล้วยังหลังวันเคลม → ไม่ใช้ (ห้ามกระโดดหลายปี)
-  assert.equal(lotRefParse('1/6/2028', { claimDate: '2026-12-10' }).date, null);
+  // ลบ 1 ปีแล้วยังหลังวันเคลม / ปีไกล → ไม่ใช้ + afterClaim
+  assert.equal(lotRefParse('1/6/2028', { claimDate: '2026-12-10' }).afterClaim, true);
   assert.equal(lotRefParse('1/1/2030', { claimDate: '2027-01-05' }).date, null);
+  assert.equal(lotRefParse('1/1/2030', { claimDate: '2027-01-05' }).afterClaim, true);
+  // ช่วงข้ามปีใหม่ 2 เดือน (21/12): เคลม 28/2/27 อ้าง 28/12 = 28/12/26 (2 เดือนพอดี ✅) · 27/12 = เกิน 2 เดือน ❌
+  assert.equal(lotRefParse('28/12', { claimDate: '2027-02-28' }).date, '2026-12-28');
+  assert.equal(lotRefParse('27/12', { claimDate: '2027-02-28' }).date, null);
+  assert.equal(lotRefParse('27/12', { claimDate: '2027-02-28' }).needYear, true);        // ไม่เขียนปี = ขอปี ไม่ใช่ "หลังวันเคลม"
+  // ไม่เขียนปี เคลม พ.ค. อ้าง 28/12 → ห่าง ~5 เดือน = ไม่ใช้ (เดิมเดา)
+  assert.equal(lotRefParse('28/12', { claimDate: '2027-05-01' }).date, null);
+  assert.match(claimLotMatch({ claim_date: '2027-05-01', lot_ref: '28/12' }, { d: '2026-12-28', prodNos: [] }).tag, /ไม่ระบุปี .* ใส่ปีในใบเคลม/);
+  // ไม่เขียนปี ไม่ข้ามปี: เคลม 20/12/26 อ้าง 21/12 → ปีก่อนห่าง 1 ปี = ไม่ใช้ (เคสที่ user ทัก 17/12)
+  assert.equal(lotRefParse('21/12', { claimDate: '2026-12-20' }).date, null);
+  assert.equal(lotRefParse('21/12/26', { claimDate: '2026-12-20' }).date, null);
+  // จอบอกตรวจใบเคลม
+  const late = claimLotMatch({ claim_date: '2026-12-20', lot_ref: '21/12/26' }, { d: '2026-12-17', prodNos: [] });
+  assert.equal(late.rank, 3); assert.match(late.tag, /วันผลิตที่อ้างอยู่หลังวันเคลม — ตรวจใบเคลม/);
+  // ปกติ: ผลิต 17/12 เคลม 20/12 → ตามที่เขียน ไม่ afterClaim
+  assert.deepEqual(lotRefParse('17/12/26', { claimDate: '2026-12-20' }), { date: '2026-12-17', prodNo: null, yearGuessed: false, yearShifted: false, afterClaim: false, needYear: false });
   // ปีก่อนไม่มี 29/2 → ไม่ใช้
   assert.equal(lotRefParse('29/2/2028', { claimDate: '2028-01-10' }).date, null);
   // เขียนปีแล้วไม่หลังวันเคลม → ตามที่เขียน ไม่ติดป้าย
-  assert.deepEqual(lotRefParse('1/12/2026', { claimDate: '2027-01-05' }), { date: '2026-12-01', prodNo: null, yearGuessed: false, yearShifted: false });
+  assert.deepEqual(lotRefParse('1/12/2026', { claimDate: '2027-01-05' }), { date: '2026-12-01', prodNo: null, yearGuessed: false, yearShifted: false, afterClaim: false, needYear: false });
   // ไม่มีปี + อยู่ก่อนวันเคลมอยู่แล้ว → ปีเดียวกับวันเคลม ไม่ติดป้ายเดา
-  assert.deepEqual(lotRefParse('3/1', { claimDate: '2027-01-05' }), { date: '2027-01-03', prodNo: null, yearGuessed: false, yearShifted: false });
+  assert.deepEqual(lotRefParse('3/1', { claimDate: '2027-01-05' }), { date: '2027-01-03', prodNo: null, yearGuessed: false, yearShifted: false, afterClaim: false, needYear: false });
   // 29/2 ไม่มีในปีก่อน → ไม่ใช้
   assert.equal(lotRefParse('29/2', { claimDate: '2028-01-10' }).date, null);       // 2028-02-29 หลังวันเคลม · 2027 ไม่มี 29/2
   // ช่องเฉพาะชนะ lot_ref
@@ -674,4 +691,76 @@ test('⌨️ "สัปดา" (ตก ห์) = สัปดาห์ — ค�
   assert.equal(parseQuestion('สัปดาที่แล้ว', '2026-12-21').subject, '');     // ไม่ถูกอ่านเป็นชื่อไลน์
   assert.ok(periodOnlyHints('สัปดาที่แล้ว', '2026-12-21').length > 0);         // ถามกลับว่าเรื่องไหน
   assert.equal(periodFromText('สัปดาห์ที่แล้ว', '2026-12-21').from, '2026-12-14');   // ของเดิมไม่เปลี่ยน
+});
+
+/* 📊 21/12 คำสั่ง user — ค้นปัญหา downtime ขอกราฟ = แท่งละเดือนทั้งปี (ครั้ง + นาที) */
+import { chartFromText, dtMonthly, chartYearPeriod, searchTerms as _st, defaultPeriod as _dp, dtMatchesTerms } from '../askBot.js';
+test('ค้นปัญหา + กราฟรายเดือน: คำสั่งทำกราฟไม่ใช่คำค้น · ไม่บอกช่วง = ทั้งปี (ไม่ก่อนระบบเริ่มเก็บ)', () => {
+  const q = parseQuestion('ปัญหา รางconveyor ช่วยทำเป็น กราฟ รายเดือน ไห้ได้มั้ย', '2026-12-21');
+  assert.equal(q.intent, 'dt_search'); assert.equal(q.keyword, 'รางconveyor'); assert.equal(q.chart, 'month');
+  assert.equal(q.period, null); assert.equal(q.periodDefault, 'year');
+  assert.deepEqual([_dp('year', '2026-12-21').from, _dp('year', '2026-12-21').to], ['2026-06-01', '2026-12-21']);
+  assert.equal(chartYearPeriod('2027-03-05').from, '2027-01-01');
+  const y = parseQuestion('ปัญหา conveyor กราฟรายเดือน ปีนี้', '2026-12-21');
+  assert.equal(y.keyword, 'conveyor'); assert.equal(y.period.explicit, true);
+  assert.equal(parseQuestion('ปัญหา conveyor กราฟ เดือนที่แล้ว', '2026-12-21').period.from, '2026-11-01');
+  // ไม่ขอกราฟ = เดิมเป๊ะ
+  const n = parseQuestion('ปัญหา nut feed', '2026-12-21');
+  assert.equal(n.chart, null); assert.equal(n.keyword, 'nut feed'); assert.equal(n.periodDefault, 'month');
+  assert.equal(chartFromText('oee HDF1 วันนี้'), null);
+});
+test('คำค้นแยกตรงรอยต่อไทย↔อังกฤษ — "รางconveyor" เจอทั้งแบบเว้นวรรคและติดกัน', () => {
+  const t = _st('รางconveyor');
+  assert.deepEqual(t, [['ราง'], ['conveyor']]);
+  assert.ok(dtMatchesTerms({ description: 'ราง conveyor ติด' }, t));
+  assert.ok(dtMatchesTerms({ description: 'รางconveyor หลุด' }, t));
+  assert.ok(!dtMatchesTerms({ description: 'conveyor ขาด' }, t));
+});
+test('dtMonthly: ครบทุกเดือน (เดือนว่าง = 0) · ยังไม่ปิด = นับครั้ง ไม่นับนาที · นอกช่วงไม่นับ', () => {
+  const r = dtMonthly([
+    { s: { work_date: '2026-07-03' }, duration_min: 10 },
+    { s: { work_date: '2026-07-31' }, duration_min: null },
+    { s: { work_date: '2026-09-01' }, duration_min: 5 },
+    { s: { work_date: '2026-05-31' }, duration_min: 99 },
+  ], '2026-06-01', '2026-09-30');
+  assert.deepEqual(r.map(b => [b.key, b.count, b.min, b.open]),
+    [['2026-06', 0, 0, 0], ['2026-07', 2, 10, 1], ['2026-08', 0, 0, 0], ['2026-09', 1, 5, 0]]);
+});
+
+test('OEE ขอกราฟรายเดือน → ลิงก์แท็บแนวโน้ม (22/12) · ชื่อไลน์ไม่ติดคำว่ากราฟ', async () => {
+  const { parseQuestion: pq, oeeTrendLink, CHART_INTENTS } = await import('../askBot.js');
+  assert.deepEqual(CHART_INTENTS, ['dt_search', 'oee', 'production', 'defect_top', 'downtime_top']);
+  const a = pq('ช่วยทำกราฟ oee รายเดือน hdf1 ได้มั้ย', '2026-12-22');
+  assert.equal(a.intent, 'oee'); assert.equal(a.subject, 'hdf1'); assert.equal(a.chart, 'month'); assert.equal(a.periodDefault, 'year');
+  const b = pq('oee HDF1 วันนี้', '2026-12-22');
+  assert.equal(b.chart, null); assert.equal(b.subject, 'hdf1');                 // ไม่ขอกราฟ = เหมือนเดิม
+  assert.equal(oeeTrendLink({ lineName: 'HDF1', hasKids: true, period: { from: '2026-06-01', to: '2026-12-22' } }),
+    '/oee-analytics?tab=trend&scale=month&from=2026-06-01&to=2026-12-22&dept=HDF1');
+  assert.equal(oeeTrendLink({ lineName: 'PD3-01', period: { from: '2026-11-01', to: '2026-11-30' } }),
+    '/oee-analytics?tab=trend&scale=month&from=2026-11-01&to=2026-11-30&line=PD3-01');
+});
+
+test('ยอดผลิต/ของเสีย ขอกราฟรายเดือน (22/12) · "รายเดือน 060" ไม่ถูกอ่านเป็นเดือน 6 · เดือนไม่มีข้อมูล = null', async () => {
+  const { parseQuestion: pq, qtyMonthly, groupByMonth } = await import('../askBot.js');
+  const a = pq('ขอกราฟยอดผลิต รายเดือน 060 หน่อย', '2026-12-22');
+  assert.equal(a.intent, 'production'); assert.equal(a.subject, '060'); assert.equal(a.chart, 'month');
+  assert.equal(a.period, null); assert.equal(a.periodDefault, 'year');
+  const b = pq('ของเสีย HDF1 กราฟ เดือนที่แล้ว', '2026-12-22');
+  assert.equal(b.intent, 'defect_top'); assert.equal(b.subject, 'hdf1'); assert.equal(b.period.from, '2026-11-01');
+  assert.equal(pq('ยอดผลิต HDF1 เดือนนี้', '2026-12-22').chart, null);
+  assert.equal(pq('ยอดผลิต MONTHLY-A', '2026-12-22').chart, null);   // ชื่อไลน์ ไม่ใช่คำสั่งกราฟ
+  assert.equal(pq('production monthly chart', '2026-12-22').chart, 'month');
+  const bars = qtyMonthly('2026-10-01', '2026-12-22', k => (k === '2026-11' ? null : k === '2026-10' ? 0 : 7));
+  assert.deepEqual(bars.map(x => x.qty), [0, null, 7]);
+  const g = groupByMonth([{ d: '2026-10-03' }, { d: '2026-10-30' }, { d: '2026-12-01' }, { d: null }], x => x.d);
+  assert.deepEqual([...g.keys()], ['2026-10', '2026-12']); assert.equal(g.get('2026-10').length, 2);
+});
+
+test('downtime สูงสุด ขอกราฟ (22/12) → chart + ชื่อไลน์ไม่ติดคำว่ากราฟ · ไม่ขอ = เดิม', async () => {
+  const { parseQuestion: pq } = await import('../askBot.js');
+  const a = pq('ขอกราฟ downtime สูงสุด HDF1 เดือนที่แล้ว', '2026-12-22');
+  assert.equal(a.intent, 'downtime_top'); assert.equal(a.subject, 'hdf1'); assert.equal(a.chart, 'month'); assert.equal(a.period.from, '2026-11-01');
+  const b = pq('downtime สูงสุด กราฟรายเดือน', '2026-12-22');
+  assert.equal(b.subject, ''); assert.equal(b.periodDefault, 'year');
+  assert.equal(pq('downtime สูงสุด สัปดาห์นี้', '2026-12-22').chart, null);
 });

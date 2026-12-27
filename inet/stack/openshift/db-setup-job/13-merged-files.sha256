@@ -1,0 +1,8 @@
+# Job 13 (13-merged-services.yaml) — ไฟล์ที่ดึงจาก GitHub + sha256 (เนื้อ LF ตามที่ GitHub ส่ง) · 23/12/2026
+# แก้ไฟล์ไหน = คำนวณ sha ใหม่ + ตรึง REF/sha ของไฟล์นี้ใน YAML ใหม่
+8a91150f619109d385a3ed6a2fcce19c69b8ea27a556bcfafed040aac40b3b6d  inet/stack/plainpg/14_merged_run.sh
+735bc3fdea738c53b0fa23ed542712cc8bc24a60843c4cf6dce53ebc066f4e26  inet/stack/plainpg/14_cron_merged_check.sql
+67e88429a400d47d58a0571f609ebdc8bddbf0f06129d495db5ae420618b8a02  inet/stack/plainpg/14_cron_merged.sql
+a35e50d611e0e15b62139d74770a78f1c3183da9c64d88064c5da19a101a3a61  inet/stack/plainpg/14_cron_merged.rollback.sql
+d466e3021bd56b0a3c56c25462e0579e68a6a4a5364c31c16be5ac3bd9cbb17b  inet/stack/plainpg/15_storage_dr_merged.sql
+fe5727437f2d1d96c90fcbf2ad46c6f62835a1583aeff8202d6defb0e84eb49a  inet/stack/plainpg/15_storage_dr_merged.rollback.sql

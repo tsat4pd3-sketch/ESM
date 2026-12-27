@@ -166,3 +166,18 @@ test('📅 วันเดียว (14/12 · user ทัก "7/12/26" ตอบ
   assert.equal(toolCallToQuestion(firstToolCall(ol('production', { date: '2026-11-07', period: 'month', month: 11 })), { today: T }), null);
   assert.equal(toolCallToQuestion(firstToolCall(ol('production', { date: '7/11/26' })), { today: T }), null);
 });
+
+test('AI ขอกราฟรายเดือนของค้นปัญหาได้ · เครื่องมืออื่นส่ง chart = ไม่ผ่านด่าน (21/12)', () => {
+  assert.deepEqual(toolCallToQuestion({ name: 'dt_search', args: { subject: 'รางconveyor', chart: 'month' } }, { today: '2026-12-21' }),
+    { text: 'ปัญหา รางconveyor กราฟรายเดือน', intent: 'dt_search' });
+  assert.equal(toolCallToQuestion({ name: 'dt_search', args: { subject: 'conveyor', chart: 'week' } }, { today: '2026-12-21' }), null);
+  assert.equal(toolCallToQuestion({ name: 'oee', args: { chart: 'month' } }, { today: '2026-12-21' }), null);
+  const t = llmTools().find(x => x.function.name === 'dt_search');
+  assert.deepEqual(t.function.parameters.properties.chart.enum, ['month']);
+});
+
+test('AI: oee รับ chart=month → คำถามมาตรฐานที่ parse กลับได้ intent เดิม', async () => {
+  const { toolCallToQuestion: tq } = await import('../askBotLlm.js');
+  const r = tq({ name: 'oee', args: { subject: 'HDF1', chart: 'month' } }, { today: '2026-12-22' });
+  assert.equal(r.intent, 'oee'); assert.match(r.text, /กราฟรายเดือน/);
+});

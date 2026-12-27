@@ -16,6 +16,9 @@
    **กติกาที่ตกลง: ทุกอุปกรณ์ในไลน์เดียวกันใช้ยอดของไลน์นั้นร่วมกัน** — จอต้องเขียนกำกับให้ชัด
    ห้ามปล่อยให้คนอ่านว่าเป็นยอดที่วัดรายเครื่องจริง (ไลน์ที่มีเครื่องขนานกันจะเกินจริงตามจำนวนเครื่อง)
    ═══════════════════════════════════════════════════════════════════════════ */
+import { addDaysStr as addDays } from './workDate.js';
+import { themed } from './statusTone.js';
+export { addDays };
 
 /* ── คอลัมน์ที่ใช้เป็น "จำนวนชิ้นที่ผ่านเครื่อง" ────────────────────────────────
    ใช้ `qty` เท่านั้น **ห้ามใช้ qty_ok / qty_actual** (วัดฐานจริง 15/09 · 13,073 ใบ confirmed):
@@ -89,7 +92,7 @@ export function ppsOf(die, set) {
 
 /* ระดับสัญญาณ — ล้อ Andon ของทั้งระบบ (เขียว/เหลือง/แดง · ดู docs/UI-CONVENTIONS.md)
    over = เลยเกณฑ์แล้ว (แดงกระพริบได้) · due = ใกล้มาก · warn = เริ่มเตรียม · ok = ยังไกล */
-export const USAGE_LEVELS = { ok: '#22c55e', warn: '#f59e0b', due: '#f97316', over: '#ef4444' };
+export const USAGE_LEVELS = themed({ ok: '#22c55e', warn: '#f59e0b', due: '#f97316', over: '#ef4444' });
 export const usageLevel = (pct) => {
   if (!Number.isFinite(pct)) return 'ok';
   if (pct >= 100) return 'over';
@@ -122,12 +125,6 @@ export function dailyRate(rows = [], { lines = null, days = 30, todayStr } = {})
 }
 
 /** บวกวัน (ทำงานบนสตริง YYYY-MM-DD ตรงๆ — ไม่แตะ timezone ห้ามใช้ toISOString) */
-export function addDays(ymd, n) {
-  const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  dt.setDate(dt.getDate() + Number(n || 0));
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-}
 
 /**
  * คาดวันที่จะถึงเกณฑ์ — คืน { etaDate, daysLeft } · null = คำนวณไม่ได้ (ไม่มีเกณฑ์/ไม่เดินงาน)

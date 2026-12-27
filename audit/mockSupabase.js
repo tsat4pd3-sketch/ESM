@@ -1,3 +1,5 @@
+import { SU_FX, suQuery, suRpc, suTable } from './mockSu.js'   // 🛒 ฉาก Store Usage (?fx=su · 25/12)
+import { CHK_FX, CHK_ROWS, chkRpc } from './mockChk.js'   // ✅ ฉากตรวจประเมินกลาง (?fx=chk · 26/12)
 /* mock client สำหรับ audit layout เท่านั้น — คืนข้อมูลว่าง ให้หน้า render โครงออกมาได้ */
 import LEAN_FX from '../src/lib/__tests__/fixtures/leanToolsSample.json'   // 🎯 Lean Tools (10/12)
 
@@ -272,6 +274,16 @@ const AM_TARGET = {
 const AM_INSP = { 2: 'fail', 5: 'pending', 8: 'pending', 12: 'pending', 13: 'pending', 14: 'pending' }
 
 const TABLE_ROWS = {
+  /* ⏰ e-Workflow SLA (23/12 · ห้ามถอด) — เดิมไม่มี `due_at` เลย ⇒ คอลัมน์ "กำหนดเสร็จ" + แถบกำหนดในใบเดินแต่สาขา "—"
+     assignee = ผู้ใช้ mock ('x') ⇒ ขึ้นแท็บ "รอฉัน" · แถว i%3: 0 = เกินกำหนด (แจ้งหัวหน้าแล้ว/ไม่พบหัวหน้าสลับกัน) · 1 = ใกล้ครบ · 2 = ทันเวลา · แถว NULLISH = ไม่มี SLA */
+  wf_tasks: (r, i) => {
+    if (isNullish(r)) return r;
+    const H = 3600e3; const now = Date.now();
+    const k = i % 3;
+    const due = k === 0 ? now - 2 * H : k === 1 ? now + H : now + 6 * H;
+    return { ...r, assignee_id: 'x', instance_id: r.id, due_at: new Date(due).toISOString(), warn_at: new Date(due - 2 * H).toISOString(),
+      escalated_at: k === 0 ? new Date(now - H).toISOString() : null, escalated_to: k === 0 ? (i % 2 ? ['h1', 'h2'] : []) : null };
+  },
   /* ↕️ 17/12 สกิล + หัวข้อการพิจารณา — เดิม category ของ ROW ไม่ตรงหมวดจริง ⇒ แท็บ "กำหนดสกิล" ว่างทั้งแท็บ
      (ปุ่ม 📝 → SkillSubItemsModal ที่มี <ReorderButtons> ไม่เคยถูกเปิดใน harness) · หัวข้อทั้งหมดผูก SK4 ⇒ เปิดแล้วมีหลายแถว · ห้ามถอด */
   skill_definitions: (r, i) => ({ ...r, name: `SK${i}`, category: ['hard_skill', 'machine_skill', 'product_skill', 'soft_skill'][i % 4], color: ['#3b82f6', '#22c55e', '#f59e0b', '#a855f7'][i % 4], sort_order: i, scope_division: null, scope_section: null }),
@@ -598,6 +610,18 @@ const TABLE_ROWS = {
   /* 💡 ใบ Kaizen กิจกรรม (MAIN act05) — ผูก "ส่วนงาน" ไม่ผูกไลน์ · สถานะครบทั้ง 5 */
   act05_kaizen: (r, i) => ({ ...r, reg_no: `PD1-26-${String(i).padStart(3, '0')}`, title: `ลดการเดินหยิบของ จุดที่ ${i}`, section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD',
     status: ['submitted', 'checked', 'approved', 'rejected', 'returned'][i % 5], kaizen_date: _recentDay(i % 20), employee_name: `พนักงาน ${i}`, kind: i % 2 ? 'person' : 'team' }),
+  /* 👥 กลุ่ม QCC (MAIN act06 · 22/12) — ตารางจริงบังคับ not null: group_name/section/topic/leader_* · ไม่มีแถวนี้ = section ว่าง
+     ⇒ แท็บภาพรวมพังตอนเรียงชื่อส่วนงาน (localeCompare) ทั้งที่ข้อมูลจริงไม่มีวันว่าง · สถานะครบทั้ง 4 */
+  /* 🧾 CQI-15 เมทริกซ์ข้อตรวจ × เหตุการณ์ (MAIN · 22/12) — ตารางจริง responsible/is_critical เป็น NOT NULL · ไม่มีแถวนี้ = responsible
+     undefined ⇒ กดแถว Event Log แล้วป๊อปอัปพัง (`responsible.split('/')`) ทั้งที่ข้อมูลจริงว่างไม่ได้ · มีทั้งผู้รับผิดชอบคนเดียว/หลายคน/ดอกจัน */
+  cqi15_event_check_matrix: (r, i) => ({ ...r, event_no: ((i - 1) % 5) + 1, check_no: i,
+    responsible: ['Supervisor', 'QA*', 'Supervisor/QA*', 'Leader/Supervisor'][i % 4], is_critical: i % 3 === 0 }),
+  /* 🧾 CQI-15 ผู้อนุมัติรายบทบาท (MAIN) — role_key NOT NULL ในตารางจริง (O/QT/JME/ME ตาม ROLE_META) · ไม่มี = ป๊อปอัปพังที่
+     `cqiRole.toLowerCase()` · สถานะผสม pending/approved/rejected */
+  cqi15_event_approvals: (r, i) => ({ ...r, role_key: ['O', 'QT', 'JME', 'ME'][i % 4], status: ['pending', 'approved', 'pending', 'rejected'][i % 4], notes: null }),
+  act06_qcc: (r, i) => ({ ...r, year: new Date().getFullYear(), reg_no: `QCC-PD1-${String(i).padStart(3, '0')}`, group_name: `กลุ่ม QCC ${i}`,
+    section: i % 4 === 3 ? 'PD2' : 'PD1', department: 'PD', topic: `ลดของเสียงานเชื่อม จุดที่ ${i}`, leader_code: String(2100000 + i), leader_name: `หัวหน้ากลุ่ม ${i}`,
+    status: ['draft', 'submitted', 'approved', 'rejected'][i % 4], start_month: `${new Date().getFullYear()}-01-01`, members: [], progress_pct: (i * 13) % 101 }),
   mtn_orders: (r, i) => ({
     ...r,
     mo_no: `MO-2610-${String(i).padStart(3, '0')}`,
@@ -944,12 +968,6 @@ const TABLE_FIXED = {
     { id: 'ci-3', cost_center: '214102', item_id: 'it-t', max_qty: 24, min_qty: 6, on_hand: 6, dept_label: null, su_items: { mat_no: '30001003', name: 'เทปกาวผ้า 2 นิ้ว สีเงิน ม้วนใหญ่สำหรับงานซ่อมบำรุงทั่วไป (mock)', uom: 'ROL', unit_price: null, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
     { id: 'ci-4', cost_center: '214102', item_id: 'it-e', max_qty: 50, min_qty: 10, on_hand: 30, dept_label: null, su_items: { mat_no: '30001004', name: 'ที่อุดหูโฟม (mock)', uom: 'PR', unit_price: 4.5, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
     { id: 'ci-5', cost_center: '214102', item_id: 'it-c', max_qty: 20, min_qty: 5, on_hand: 35, dept_label: null, su_items: { mat_no: '30001005', name: 'ผ้าเช็ดมือ (mock)', uom: 'KG', unit_price: 60, kind: 'consumable', pack_qty: 1, order_rule: null, image_path: null } },
-  ],
-  su_members: [
-    { id: 'sm-1', cost_center: '214102', user_id: 'x', role: 'admin', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
-    { id: 'sm-2', cost_center: '214102', user_id: 'u-r1', role: 'requester', can_request: true, can_book: false, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
-    { id: 'sm-3', cost_center: '214103', user_id: 'u-r1', role: 'requester', can_request: true, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock ผู้เบิก B', section: 'PD1', role: 'leader' } },
-    { id: 'sm-4', cost_center: '214103', user_id: 'x', role: 'requester', can_request: false, can_book: true, note: null, created_at: '2026-12-06T03:00:00Z', profiles: { full_name: 'mock เจ้าหน้าที่ A', section: 'PD1', role: 'supervisor' } },
   ],
   su_bookings: [
     { id: 'bk-a', cost_center: '214101', month: '2026-12', status: 'approved', sap_reserv_no: null, created_by: 'u-bk-a', created_by_name: 'mock ผู้จอง A', approved_at: '2026-12-05T03:00:00Z', confirmed_at: null, confirmed_by_name: null, issued_at: null, updated_at: '2026-12-05T03:00:00Z' },
@@ -1614,11 +1632,75 @@ const WF_DASH = typeof location !== 'undefined' && new URLSearchParams(location.
       }
     })()
   : null
+/* 🕒 `?fx=heijunka` — ฉากบอร์ด Heijunka ครบทุกสีแท่ง/กรอบ (22/12 · งานไทม์ไลน์) ─────────────
+   ไลน์เดียว · วันงาน 2026-12-22 · กะเช้า (ปิดแล้ว) + กะดึก (เปิดอยู่) · นโยบายพักชุดจริงของโรงงาน
+   ถ่ายจอด้วยเวลาปลอม 22/12 21:45 (audit/README §ถ่ายจอไทม์ไลน์) · ไม่ใส่พารามิเตอร์ = mock เดิมเป๊ะ */
+const FX_HJ = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fx') === 'heijunka'
+  ? (() => {
+      const D = '2026-12-22', L = LINE_NAME(1)
+      const at = (d, hm) => `${d}T${hm}:00+07:00`
+      const bp = (id, shift, st, min, name, ot = 'always') => ({ id, shift, start_time: st, duration_min: min, name, process_type: 'common', ot_scope: ot, anchor: 'clock', offset_min: null, is_active: true, sort_order: id })
+      const ord = (n, sid, mat, qty, open, conf = null, o = {}) => ({ id: `fx-${n}`, session_id: sid, prod_no: `P${String(n).padStart(3, '0')}`, mat_no: mat, part_name: mat, qty,
+        status: conf ? 'confirmed' : 'open', opened_at: open, confirmed_at: conf, qty_ok: conf ? qty : null, qty_actual: conf ? qty : Math.round(qty * 0.4), qty_target: null, is_manual: false, machine_no: null, ...o })
+      return {
+        production_sessions: [
+          { id: 'fx-day', line_name: L, shift: 'day', status: 'closed', work_date: D, start_time: '08:00', created_at: at(D, '08:00'), dr_products: null },
+          { id: 'fx-night', line_name: L, shift: 'night', status: 'open', work_date: D, start_time: '20:00', created_at: at(D, '20:00'), dr_products: null },
+        ],
+        prod_orders: [
+          ord(1, 'fx-day', 'FX-A', 60, at(D, '08:00'), at(D, '09:30')),   // คร่อมพักประชุม 08:00–08:40 · ปิดทัน
+          ord(2, 'fx-day', 'FX-A', 60, at(D, '10:00'), at(D, '11:45')),   // ปิดช้า
+          ord(3, 'fx-day', 'FX-B', 80, at(D, '10:05'), at(D, '13:00')),
+          ord(4, 'fx-day', 'FX-A', 120, at(D, '14:00'), at(D, '17:10')),  // ปิดช้า
+          ord(5, 'fx-night', 'FX-A', 40, at(D, '20:00'), at(D, '21:15')), // ปิดทัน
+          ord(6, 'fx-night', 'FX-B', 80, at(D, '20:05')),                 // ยังไม่ปิด · ในกรอบ
+          ord(7, 'fx-night', 'FX-A', 150, at(D, '21:00')),                // ยังไม่ปิด · คาดว่าเลยกรอบ? (ตามคิว)
+        ],
+        dr_products: [
+          { mat_no: 'FX-A', name: 'BRKT FX-A', cycle_time_sec: 60, image_url: '', line_name: L, pair_mat_no: null },
+          { mat_no: 'FX-B', name: 'PNL FX-B', cycle_time_sec: 45, image_url: '', line_name: L, pair_mat_no: null },
+        ],
+        break_policies: [
+          bp(1, 'day', '08:00', 40, 'ประชุม/QA'), bp(2, 'day', '10:00', 10, 'พักเช้า'), bp(3, 'day', '11:50', 50, 'พักกลางวัน'),
+          bp(4, 'day', '15:00', 10, 'พักบ่าย'), bp(5, 'day', '17:30', 30, 'พักก่อน OT', 'ot'), bp(6, 'day', '19:40', 20, '5ส. ท้ายกะ OT', 'ot'),
+          bp(7, 'night', '20:00', 40, 'ประชุม/QA'), bp(8, 'night', '22:00', 30, 'พักดึก'), bp(9, 'night', '00:30', 10, 'พัก'),
+          bp(10, 'night', '02:30', 50, 'พักทานข้าว'), bp(11, 'night', '05:30', 10, 'พัก'), bp(12, 'night', '07:40', 20, '5ส. ท้ายกะ'),
+        ],
+        break_line_rules: [], downtime_logs: [], defect_logs: [], customer_shipping_orders: [], line_stock_summary: [],
+        production_plan_lots: [], quality_bin_records: [],
+      }
+    })()
+  : null
+/* 📊 `?askdt=1` (21/12) — AskBot ค้นปัญหา + กราฟแท่งรายเดือน: กะกระจาย มิ.ย.–ธ.ค. 2026 + downtime ที่มีคำ "ราง conveyor"
+   (mock ไม่กรองวันที่/คำค้นฝั่งคิวรี — ตัวกรองฝั่งเบราว์เซอร์ของ toolDtSearch ทำงานจริง) · แถวสุดท้ายยังไม่ปิด = สาขา "ยังไม่มีนาที" */
+const ASK_DT = typeof location !== 'undefined' && new URLSearchParams(location.search).get('askdt') === '1'
+  ? (() => {
+      const per = { '2026-07': 6, '2026-08': 12, '2026-09': 9, '2026-10': 22, '2026-11': 41, '2026-12': 8 }
+      const sess = [], dt = []
+      Object.entries(per).forEach(([m, n]) => {
+        for (let k = 0; k < n; k++) {
+          const id = `as-${m}-${k}`, day = String((k % 27) + 1).padStart(2, '0')
+          sess.push({ id, line_name: LINE_NAME(1 + (k % 2)), work_date: `${m}-${day}`, shift: k % 2 ? 'night' : 'day', status: 'closed' })
+          dt.push({ id: `ad-${m}-${k}`, session_id: id, machine_no: `CV-0${(k % 3) + 1}`,
+            description: k % 4 ? 'ราง conveyor ติด ชิ้นงานค้าง' : 'รางconveyor หลุด', started_at: `${m}-${day}T10:00:00+07:00`,
+            duration_min: m === '2026-12' && k === n - 1 ? null : 8 + (k * 7) % 35 })
+        }
+      })
+      /* 22/12 · ยอดผลิต/ของเสีย กราฟรายเดือน — ใบผลิต 1 ใบ/กะ + ของเสียบางกะ (mock ไม่กรอง ⇒ ยอดอาจนับซ้ำ เป็นของ harness เท่านั้น) */
+      const po = sess.map((x, i) => ({ id: `ap-${i}`, session_id: x.id, mat_no: i % 3 ? '060-MAT-A' : '061-MAT-B', status: 'confirmed',
+        qty: 400, qty_ok: 300 + (i * 37) % 180, qty_actual: null }))
+      const dl = sess.filter((_, i) => i % 3 === 0).map((x, i) => ({ id: `an-${i}`, session_id: x.id, qty_ng: 2 + (i * 5) % 9, qty_suspect: 0,
+        is_trial: false, excl_from_q: false, dr_defect_types: { name_th: i % 2 ? 'รอยบุบ' : 'ครีบคม', excl_from_q: false } }))
+      return { production_sessions: sess, downtime_logs: dt, prod_orders: po, defect_logs: dl }
+    })()
+  : null
 const ROT_PATHS = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('rot') || '') : ''
 const rowsFor = (table) => {
   if (table === 'display_rotations' && ROT_PATHS) {
     return [{ enabled: true, items: ROT_PATHS.split(',').map(path => ({ path, sec: 20 })), default_sec: 20, pause_sec: 120, reload_min: 0 }]
   }
+  if (FX_HJ && FX_HJ[table]) return FX_HJ[table]
+  if (ASK_DT && ASK_DT[table]) return ASK_DT[table]
   if (WF_DASH && WF_DASH[table]) return WF_DASH[table]
   if (table === 'wf_defs' && WF_GRID_FIXTURE) return WF_GRID_FIXTURE
   if (table === 'wf_defs' && WF_GRID_DUTY) return WF_GRID_DUTY
@@ -1668,6 +1750,7 @@ if (typeof window !== 'undefined') {
   };
 }
 const q = (table) => {
+  if (CHK_FX && table in CHK_ROWS) return suQuery(table, CHK_ROWS)
   if (typeof table === 'string') {
     QLOG.push({ table, at: Math.round(typeof performance !== 'undefined' ? performance.now() : 0), from: callerOf() });
   }
@@ -1682,6 +1765,7 @@ const q = (table) => {
     const empty = (() => { try { return (new URLSearchParams(window.location.search).get('mockempty') || '').split(',').filter(Boolean); } catch { return []; } })();
     if (empty.includes(table)) return thenable([]);
   }
+  if (suTable(table)) return suQuery(table);
   return thenable(rowsFor(typeof table === 'string' ? table : undefined));
 };
 
@@ -1881,7 +1965,18 @@ const RPC_RESULT = {
     }
   },
 }
-const rpc = (name, args) => (RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
+/* 👥 ?appoint=<กิจกรรม>:<committee|auditor|member|lead=ทีม> (คั่น |) · kyt=<id ทีมที่เป็นหัวหน้า> — คู่กับ act_my_access() (26/12) */
+const appointMock = () => {
+  const out = { code: '1000002', acts: {}, kyt: false, kyt_lead: [] }
+  for (const s of (new URLSearchParams(window.location.search).get('appoint') || '').split('|').filter(Boolean)) {
+    if (s.startsWith('kyt=')) { out.kyt = true; out.kyt_lead = [Number(s.slice(4))]; continue }
+    const [a, lv] = s.split(':'); const x = (out.acts[a] ||= { committee: false, lead: [], auditor: false })
+    if (lv.startsWith('lead=')) x.lead.push(lv.slice(5)); else if (lv !== 'member') x[lv] = true
+  }
+  return out
+}
+const appointRights = () => { const a = appointMock().acts.act02 || {}; return { code: '1000002', admin: !!a.committee, committee: !!a.committee, auditor: !!a.auditor, owner_areas: a.owner ? ['ar-A02'] : [], roles: [], plan_all: !!a.committee, plan_teams: [], std: !!a.committee, academic: !!a.committee, member: true } }
+const rpc = (name, args) => (name === 'act_my_access' ? thenable(appointMock()) : name === 'act02_issue_rights' && new URLSearchParams(window.location.search).has('appoint') ? thenable(appointRights()) : CHK_FX && String(name).startsWith('chk_') ? chkRpc(name, args) : SU_FX && String(name).startsWith('su_') ? suRpc(name, args) : RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
 
 const chan = () => { const c = { on: () => c, subscribe: () => c, unsubscribe: () => c, send: () => c }; return c }
 export const supabase = {

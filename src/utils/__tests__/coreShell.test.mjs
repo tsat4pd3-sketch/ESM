@@ -18,14 +18,14 @@ test('สวิตช์ต้นแบบ: อ่าน storage ไม่ได
   assert.equal(readCoreShell('?shell=core', bad), false);
 });
 
-test('Tool Bar 6 ปุ่มคงที่ เรียงตายตัว · ที่หน้าไม่ส่ง = หรี่ ไม่ซ่อน · ปุ่มเกินต่อท้าย · ค้นหาย้ายไปแถบบน', () => {
+test('Tool Bar 7 ปุ่มคงที่ เรียงตายตัว · ที่หน้าไม่ส่ง = หรี่ ไม่ซ่อน · ปุ่มเกินต่อท้าย · ค้นหาย้ายไปแถบบน', () => {
   const add = { key: 'add', onClick() {} };
   const out = fillCoreTools([{ key: 'print', label: 'พิมพ์' }, add, { key: 'search' }, { key: 'refresh' }]);
   assert.deepEqual(out.map(t => t.key), [...CORE_TOOL_KEYS, 'print']);
-  assert.equal(out[3], add);
+  assert.equal(out[4], add);
   assert.equal(out.find(t => t.key === 'delete').disabled, true);
   assert.equal(out.find(t => t.key === 'refresh').disabled, undefined);
-  assert.equal(fillCoreTools([]).length, 6);
+  assert.equal(fillCoreTools([]).length, 7);
 });
 
 test('นาฬิกาใช้เวลาไทยไม่ขึ้นกับเครื่อง', () => {

@@ -14,26 +14,14 @@
  *
  * เลขฟอร์ม/Rev/ช่องเซ็น/โลโก้ อ่านจากทะเบียนกลาง doc_key 'vsm' — ห้าม hardcode
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot, sigAt, pageCss } from '../utils/docForms';
 import { fmtMct, fmtMinSec } from './vsmModel';
 import tsLogoUrl from '../assets/TS logo.png';
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nl2br = s => esc(s).replace(/\n/g, '<br>');
 const fmt = (v, d = 0) => (v == null ? '—' : Number(v).toLocaleString('th-TH', { maximumFractionDigits: d }));
 
-async function urlToDataUrl(url) {
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 /**
  * ข้อเท็จจริงของสภาพปัจจุบัน — ดึงจากโมเดลล้วน ไม่ตีความ ไม่เดา

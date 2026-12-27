@@ -15,12 +15,12 @@ export const ACTIVITIES = [
   { key: '100p',     path: '/activity-100p',     code: 'act01', label: '100P' },
   { key: '5s',       path: '/activity-5s',       code: 'act02', label: '5S' },
   { key: 'smart',    path: '/activity-smart',    code: 'act03', label: 'Smart Factory' },
-  { key: 'kyt',      path: '/activity-kyt',      code: 'act04', label: 'KYT' },
   { key: 'kaizen',   path: '/activity-kaizen',   code: 'act05', label: 'Kaizen' },   // คนละหน้ากับ /improvements เดิม (user เลือก 25/11 "หน้าใหม่ว่างแบบเดียวกัน")
   { key: 'qcc',      path: '/activity-qcc',      code: 'act06', label: 'QCC' },
-  { key: 'lean',     path: '/activity-lean',     code: 'act07', label: 'Lean' },
+  { key: 'lean',     path: '/activity-lean',     code: 'act07', label: 'Lean', audit: true },
   { key: 'cfo',      path: '/activity-cfo',      code: 'act08', label: 'CFO' },
   { key: 'cfp',      path: '/activity-cfp',      code: 'act09', label: 'CFP' },
+  { key: 'safety',   path: '/activity-safety',   code: 'act11', label: 'Safety', audit: true },   // 26/12
   { key: 'energy',   path: '/activity-energy',   code: 'act10', label: 'Energy' },   // 29/11 คำสั่ง user "กิจกรรมสร้างเพิ่ม Energy" (คนละหน้ากับ /energy พลังงานไฟฟ้าของ MTN)
 ];
 
@@ -52,6 +52,18 @@ export const ACTIVITY_SAMPLE_SECTIONS = [
   { key: 'zzz', label: 'ZZZ' },
 ];
 
+/* ✅ ตรวจประเมินตามพื้นที่ (26/12 · คำสั่ง user "ตารางกลางใช้ร่วม แต่ไปแสดงบนกิจกรรมนั้นๆ ไม่ใช่ไปรวม")
+   กิจกรรมที่ `audit: true` = ใบตรวจอยู่ในหน้าของตัวเอง (ตาราง chk_* ชุดเดียวกัน กรองด้วยรหัสกิจกรรม) — เปิดให้กิจกรรมอื่น = เติมธงนี้
+   Dashboard › ภาพรวม = ผลตรวจ · Edit Data = ใบตรวจ + Issue (แทนตัวอย่าง XXX) · Setting › แบบตรวจ · `audit` = ส่วนที่ `activityAudit/AuditSection.jsx` วาด */
+const AUDIT_SECTIONS = {
+  dashboard: [...ACTIVITY_DASH_SECTIONS.map(s => (s.key === 'summary' ? { ...s, audit: 'result' } : s)), { key: 'people', label: 'คนกับกิจกรรม', audit: 'people' }],
+  edit: [{ key: 'check', label: 'ตรวจตามพื้นที่', audit: 'check' }, { key: 'issue', label: 'Issue', audit: 'issue' }],
+  setting: [...ACTIVITY_SETTING_SECTIONS.map(s => (s.key === 'strategy' ? { ...s, label: 'ตั้งค่ารายปี' } : s)), { key: 'form', label: 'แบบตรวจ', audit: 'form' }],   // กลยุทธ์ + เกณฑ์ของปี = แถวเดียว · สัปดาห์ที่ตรวจอยู่ในแบบตรวจ
+};
+const PLAIN_SECTIONS = { dashboard: ACTIVITY_DASH_SECTIONS, edit: ACTIVITY_SAMPLE_SECTIONS, setting: ACTIVITY_SETTING_SECTIONS };
+/** หัวข้อใน Detail Bar ของกิจกรรม × ส่วน (หน้ากิจกรรมของกลาง) */
+export const activitySections = (act, tab) => (act?.audit ? AUDIT_SECTIONS : PLAIN_SECTIONS)[tab] || ACTIVITY_SAMPLE_SECTIONS;
+
 export const activityByPath = (path) => ACTIVITIES.find(a => a.path === path) || null;
 
 /* 🧰 Lean (act07) มีเมนูย่อยที่ 4 = VSM (10/12 · คำสั่ง user "ย้ายหน้า VSM เข้าไปอยู่ใน activity lean ·
@@ -63,6 +75,23 @@ export const LEAN_PATH = '/activity-lean';
 export const LEAN_TABS = [
   ...ACTIVITY_TABS.map(t => ({ ...t, perm: 'page:/activity-lean' })),
   { key: 'vsm', label: 'VSM', perm: 'page:/vsm' },
+];
+/* 🦺 Safety (act11) — กิจกรรมย่อยอยู่ในหน้าเดียว (26/12 · คำสั่ง user "KYT คือหนึ่งในกิจกรรม Safety" · "มันจะมีกิจกรรมอื่นๆ ใน Safety อีก")
+   3 ส่วนแรก = Safety เอง (ตรวจตามพื้นที่ + ทีม/แผนงาน/กลยุทธ์ชุดเดียว) · ต่อท้าย = กิจกรรมย่อยละ 1 เมนู
+   ➕ เพิ่มกิจกรรมย่อย = 1 แถวใน SAFETY_SUBS + 1 บรรทัดใน `BODY` ของ `pages/activitySafety/ActivitySafety.jsx` + คีย์สิทธิ์ใน PAGE_GROUPS
+   · `perm` = สิทธิ์ของกิจกรรมย่อยเอง (คนที่มีแค่ KYT เข้า Safety ได้ เห็นเฉพาะ KYT) · `from` = ลิงก์หน้าเดิม เด้งมาที่นี่ */
+export const SAFETY_PATH = '/activity-safety';
+export const SAFETY_SUBS = [
+  { key: 'kyt', label: 'KYT', perm: 'page:/activity-kyt', from: '/activity-kyt', sections: [
+    { key: 'summary', label: 'ภาพรวม' },
+    { key: 'works',   label: 'ผลงาน KYT' },
+    { key: 'record',  label: 'บันทึก KYT รายเดือน' },
+    { key: 'groups',  label: 'ทีม KYT รายแผนก' },
+  ] },
+];
+export const SAFETY_TABS = [
+  ...ACTIVITY_TABS.map(t => ({ ...t, perm: 'page:/activity-safety' })),
+  ...SAFETY_SUBS.map(({ key, label, perm }) => ({ key, label, perm })),
 ];
 export const LEAN_VSM_SECTIONS = [
   { key: 'doc',      label: 'เอกสาร VSM' },

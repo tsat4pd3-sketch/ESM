@@ -19,7 +19,6 @@ import Icon from './Icon';   // 🌐 ป้ายแถบล่างแปล�
    3. คีย์บอร์ดเปิด (visualViewport หดเกิน 25%) = ซ่อนแถบ — ไม่งั้นแถบดันขึ้นมาเกาะเหนือคีย์บอร์ด กินจอที่เหลือ ~300px
    4. z-index ต่ำกว่าโมดัล (.overlay = 1000) ⇒ เปิดโมดัลแล้วแถบอยู่ใต้ฉาก ไม่แย่งปุ่มบันทึกของโมดัล
    ═══════════════════════════════════════════════════════════════════════════════════════════════ */
-export const MNAV_H = 56;
 
 export default function MobileNavBar({ role, onOpenMenu, onOpenSearch }) {
   const isMobile = useIsMobile();

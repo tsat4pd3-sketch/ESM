@@ -10,6 +10,7 @@ import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
 import { CRITERIA, FISH, STEPS, SURVEY_DAYS, costTotal, daySum, monthsBetween, paretoRows, paybackMonths, targetMet, topicScore } from './qcc.js';
 import Icon from '../../components/Icon';
+import Field from '../../components/Field';
 
 const inp = { width: '100%', padding: '6px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const area = { ...inp, minHeight: 64, resize: 'vertical' };
@@ -22,10 +23,6 @@ const wrap = { overflowX: 'auto', border: '1px solid var(--border)', borderRadiu
 const grid = (min) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, gap: 12, alignContent: 'start' });
 const money = (n) => (n == null ? '-' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }));
 const empty = (cols, msg) => <tr><td colSpan={cols} style={{ ...tdc, color: 'var(--muted)', padding: 14 }}>{tr(msg)}</td></tr>;
-
-function Field({ label, children, style }) {
-  return <div style={style}><label style={lab}>{tr(label)}</label>{children}</div>;
-}
 
 /** ช่องรูป 16:9 */
 export function PhotoSlot({ label, url, ro, onPick }) {
@@ -80,8 +77,8 @@ export default function QccFormBody({ code, forms, onSet, ro, start, end, photoU
     return (
       <>
         <div style={grid(280)}>
-          <Field label="เป้าหมาย">{T(['022', 'goal'], 2, 'เช่น ลดเวลาเปลี่ยนแม่พิมพ์ จาก 40 เหลือ 25 นาที')}</Field>
-          <Field label="เหตุผลที่เลือกเรื่องนี้">{T(['022', 'reason'], 2)}</Field>
+          <Field label={tr('เป้าหมาย')}>{T(['022', 'goal'], 2, 'เช่น ลดเวลาเปลี่ยนแม่พิมพ์ จาก 40 เหลือ 25 นาที')}</Field>
+          <Field label={tr('เหตุผลที่เลือกเรื่องนี้')}>{T(['022', 'reason'], 2)}</Field>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text2)' }}>
           {tr('คลิกช่องสัปดาห์เพื่อทำเครื่องหมาย · แถวบน = แผน (ฟ้า) · แถวล่าง = ทำจริง (เขียว) · ความคืบหน้านับจากขั้นที่มีช่อง "ทำจริง"')}
@@ -181,9 +178,9 @@ export default function QccFormBody({ code, forms, onSet, ro, start, end, photoU
     return (
       <>
         <div style={grid(220)}>
-          <Field label="สำรวจปัญหาเดือน">{I(['024', 'month'], 'เช่น มีนาคม 2026')}</Field>
-          <Field label="หน่วย">{I(['024', 'unit'], 'เช่น นาที/เดือน')}</Field>
-          <Field label="อ้างอิงแหล่งที่มาของข้อมูล">{I(['024', 'source'], 'เช่น ใบรายงานการผลิตประจำวัน')}</Field>
+          <Field label={tr('สำรวจปัญหาเดือน')}>{I(['024', 'month'], 'เช่น มีนาคม 2026')}</Field>
+          <Field label={tr('หน่วย')}>{I(['024', 'unit'], 'เช่น นาที/เดือน')}</Field>
+          <Field label={tr('อ้างอิงแหล่งที่มาของข้อมูล')}>{I(['024', 'source'], 'เช่น ใบรายงานการผลิตประจำวัน')}</Field>
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text)', cursor: ro ? 'default' : 'pointer', width: 'fit-content' }}>
           <input type="checkbox" checked={daily} disabled={ro} onChange={e => onSet(['024', 'daily'], e.target.checked)} />
@@ -255,9 +252,9 @@ export default function QccFormBody({ code, forms, onSet, ro, start, end, photoU
   if (code === '026') {
     return (
       <>
-        <Field label="ปัญหา (หัวปลา)">{I(['026', 'problem'], '', { maxLength: 300 })}</Field>
+        <Field label={tr('ปัญหา (หัวปลา)')}>{I(['026', 'problem'], '', { maxLength: 300 })}</Field>
         <div style={grid(220)}>
-          {FISH.map(([k, label]) => <Field key={k} label={label}>{T(['026', 'causes', k], 4, 'สาเหตุทีละบรรทัด')}</Field>)}
+          {FISH.map(([k, label]) => <Field key={k} label={tr(label)}>{T(['026', 'causes', k], 4, 'สาเหตุทีละบรรทัด')}</Field>)}
         </div>
         <div style={{ maxWidth: 520 }}><PhotoSlot label="รูปผังก้างปลา (ถ้ามี)" url={photoUrl('fishbone')} ro={ro} onPick={() => onPhoto('fishbone')} /></div>
       </>
@@ -296,26 +293,26 @@ export default function QccFormBody({ code, forms, onSet, ro, start, end, photoU
     const met = targetMet(x);
     return (
       <>
-        <Field label="หัวข้อที่ปรับปรุง">{I(['028', 'topic'], '', { maxLength: 300 })}</Field>
+        <Field label={tr('หัวข้อที่ปรับปรุง')}>{I(['028', 'topic'], '', { maxLength: 300 })}</Field>
         <div style={grid(300)}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <PhotoSlot label="รูปก่อนการแก้ไข (16:9)" url={photoUrl('before')} ro={ro} onPick={() => onPhoto('before')} />
-            <Field label="ก่อนการแก้ไข">{T(['028', 'before'], 3)}</Field>
+            <Field label={tr('ก่อนการแก้ไข')}>{T(['028', 'before'], 3)}</Field>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <PhotoSlot label="รูปหลังการแก้ไข (16:9)" url={photoUrl('after')} ro={ro} onPick={() => onPhoto('after')} />
-            <Field label="หลังการแก้ไข">{T(['028', 'after'], 3)}</Field>
+            <Field label={tr('หลังการแก้ไข')}>{T(['028', 'after'], 3)}</Field>
           </div>
         </div>
         <div style={grid(160)}>
-          <Field label="เป้าหมาย">
+          <Field label={tr('เป้าหมาย')}>
             <select style={inp} value={x.direction || 'up'} disabled={ro} onChange={e => onSet(['028', 'direction'], e.target.value)}>
               <option value="up">{tr('ให้เพิ่มขึ้น')}</option><option value="down">{tr('ให้ลดลง')}</option>
             </select>
           </Field>
-          <Field label="หน่วย">{I(['028', 'unit'], 'เช่น นาที')}</Field>
-          <Field label="ค่าเป้าหมาย">{I(['028', 'target'], '', { inputMode: 'decimal' })}</Field>
-          <Field label="ผลจริง (หลังการแก้ไข)">{I(['028', 'actual'], '', { inputMode: 'decimal' })}</Field>
+          <Field label={tr('หน่วย')}>{I(['028', 'unit'], 'เช่น นาที')}</Field>
+          <Field label={tr('ค่าเป้าหมาย')}>{I(['028', 'target'], '', { inputMode: 'decimal' })}</Field>
+          <Field label={tr('ผลจริง (หลังการแก้ไข)')}>{I(['028', 'actual'], '', { inputMode: 'decimal' })}</Field>
         </div>
         {met != null && (
           <div style={{ fontSize: 14, fontWeight: 700, color: met ? 'var(--green)' : 'var(--red)' }}>
@@ -380,11 +377,11 @@ export default function QccFormBody({ code, forms, onSet, ro, start, end, photoU
         <Add path={['030', 'costs']} blank={{ item: '', qty: '', labor: '', other: '' }} label="เพิ่มค่าใช้จ่าย" />
         <div style={grid(300)}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <Field label="ผลที่คิดเป็นเงินได้">{T(['030', 'money'], 3)}</Field>
-            <Field label="ผลตอบแทน (บาท/เดือน)">{N(['030', 'perMonth'])}</Field>
+            <Field label={tr('ผลที่คิดเป็นเงินได้')}>{T(['030', 'money'], 3)}</Field>
+            <Field label={tr('ผลตอบแทน (บาท/เดือน)')}>{N(['030', 'perMonth'])}</Field>
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{tr('ระยะเวลาคืนทุน')}: {pb == null ? <span style={{ color: 'var(--muted)', fontWeight: 400 }}>{tr('ยังคิดไม่ได้ (ไม่มีผลตอบแทน/เดือน)')}</span> : `${pb} ${tr('เดือน')}`}</div>
           </div>
-          <Field label="ผลที่คิดเป็นเงินไม่ได้">{T(['030', 'nonMoney'], 6)}</Field>
+          <Field label={tr('ผลที่คิดเป็นเงินไม่ได้')}>{T(['030', 'nonMoney'], 6)}</Field>
         </div>
       </>
     );
@@ -394,11 +391,11 @@ export default function QccFormBody({ code, forms, onSet, ro, start, end, photoU
     return (
       <>
         <div style={grid(260)}>
-          <Field label="ผลทางตรง">{T(['031', 'direct'], 5)}</Field>
-          <Field label="ผลทางอ้อม">{T(['031', 'indirect'], 5)}</Field>
-          <Field label="อุปสรรค">{T(['031', 'obstacles'], 5)}</Field>
+          <Field label={tr('ผลทางตรง')}>{T(['031', 'direct'], 5)}</Field>
+          <Field label={tr('ผลทางอ้อม')}>{T(['031', 'indirect'], 5)}</Field>
+          <Field label={tr('อุปสรรค')}>{T(['031', 'obstacles'], 5)}</Field>
         </div>
-        <Field label="แผนงานในอนาคต (หัวข้อกิจกรรมต่อไป)">{T(['031', 'future'], 3)}</Field>
+        <Field label={tr('แผนงานในอนาคต (หัวข้อกิจกรรมต่อไป)')}>{T(['031', 'future'], 3)}</Field>
       </>
     );
   }

@@ -99,6 +99,14 @@ const isBlank = (v) => v == null || String(v).trim() === '';
 /** ตรวจคำตอบตามฟอร์ม — คืนข้อความผิดข้อแรก หรือ null (ตรรกะเดียวกับ `wf_check_data`) */
 export function checkData(form, data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return 'ข้อมูลฟอร์มไม่ถูกต้อง';
+  const [first] = dataIssues(form, data);
+  return first ? `${ISSUE_TEXT[first.kind]}: ${first.name}` : null;
+}
+const ISSUE_TEXT = { required: 'กรุณากรอก', number: 'ต้องเป็นตัวเลข', option: 'ค่าที่เลือกไม่อยู่ในตัวเลือก' };
+
+/** ช่องที่ผิดทั้งหมด (จอใช้ขึ้นข้อความใต้ช่อง · UI §6.63) → [{ key, name, kind: 'required'|'number'|'option' }] */
+export function dataIssues(form, data) {
+  const out = [];
   for (const f of form?.fields || []) {
     if (FIELD_TYPE_MAP[f.type]?.display) continue;
     const raw = data[f.key];
@@ -107,11 +115,11 @@ export function checkData(form, data) {
       ? (raw.filter(x => !isBlank(x)).map(x => String(x).trim()).join(',') || null)
       : (isBlank(raw) ? null : String(raw).trim());
     const name = f.label || f.key;
-    if (f.required && v == null) return `กรุณากรอก: ${name}`;
-    if (v != null && f.type === 'number' && !/^-?[0-9]+(\.[0-9]+)?$/.test(v)) return `ต้องเป็นตัวเลข: ${name}`;
-    if (v != null && f.type === 'select' && !(f.options || []).includes(v)) return `ค่าที่เลือกไม่อยู่ในตัวเลือก: ${name}`;
+    if (f.required && v == null) out.push({ key: f.key, name, kind: 'required' });
+    if (v != null && f.type === 'number' && !/^-?[0-9]+(\.[0-9]+)?$/.test(v)) out.push({ key: f.key, name, kind: 'number' });
+    if (v != null && f.type === 'select' && !(f.options || []).includes(v)) out.push({ key: f.key, name, kind: 'option' });
   }
-  return null;
+  return out;
 }
 
 /** ตรวจนิยามก่อนส่งขอเผยแพร่ — คืน [ข้อความ] (ว่าง = ผ่าน) · ตรงกับด่านใน `wf_request_publish` + เพิ่มด่านที่จอเห็นก่อน */

@@ -12,7 +12,7 @@
  * ข้อมูลผลิต/ของเสียรายกะ อยู่ DR project (client `supabaseDR`, อ่านอย่างเดียว)
  * สิทธิ์: qa:record = บันทึกผลวัด/เปิด NCR/CAPA, qa:manage = master + disposition + ปิดรายการ
  */
-import { useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import { useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import { usePerms } from '../utils/usePerms';
@@ -118,12 +118,18 @@ export default function QualityControl() {
     setTab('capa');
   }, [setTab]);
 
+  /* ปุ่มเพิ่มของแท็บอยู่บน Tool Bar (UI §6.69) — แท็บลูกถือฟอร์มเอง หน้าแม่แค่สั่งเปิด */
+  const newRef = useRef(null);
+  const newLabel = (canRecord && { ncr: 'เปิด NCR', claims: 'รับเคลม', capa: 'เปิด CAPA' }[tab])
+    || (canManage && tab === 'instruments' && 'เพิ่ม') || '';
+
   return (
     <Page>
       <PageHeader
         title="Quality Control Center" icon="🔍"
         sub={trI18n('ใบตรวจตามมาตรฐาน · SPC · Process Capability · NCR · 8D CAPA · เครื่องมือวัด — งานประกันคุณภาพตามแนวทาง IATF 16949')}
         tabs={QC_TAB_GROUPS} tab={tab} onTab={setTab}
+        tools={newLabel ? [{ key: 'add', label: newLabel, onClick: () => newRef.current?.open() }] : []}
       />
 
       {tab === 'dashboard' && <QualityDashboard />}
@@ -132,15 +138,15 @@ export default function QualityControl() {
       {tab === 'fme' && <QaFmeQueue scopedLineNames={fmeLineNames} onOpen={(ob) => setParams({ tab: 'sheet', fme: ob.id })} />}
       {tab === 'sheet' && <QaCheckSheet canRecord={canRecord} />}
       {tab === 'spc' && <SPCTab lineObjs={lineObjs} canRecord={canRecord} canManage={canManage} canExport={canExport} partOpts={partOpts} instruments={instruments} />}
-      {tab === 'ncr' && <NCRTab lineObjs={lineObjs} canRecord={canRecord} canManage={canManage} onOpenCapa={openCapaFromNcr} partOpts={partOpts} />}
-      {tab === 'capa' && <CAPATab canRecord={canRecord} canManage={canManage} prefill={capaPrefill} onPrefillDone={() => setCapaPrefill(null)} lineObjs={lineObjs} partOpts={partOpts} />}
+      {tab === 'ncr' && <NCRTab newRef={newRef} lineObjs={lineObjs} canRecord={canRecord} canManage={canManage} onOpenCapa={openCapaFromNcr} partOpts={partOpts} />}
+      {tab === 'capa' && <CAPATab newRef={newRef} canRecord={canRecord} canManage={canManage} prefill={capaPrefill} onPrefillDone={() => setCapaPrefill(null)} lineObjs={lineObjs} partOpts={partOpts} />}
       {/* 🗑️ ชิ้นเดียวกับแท็บถังเหลือง/แดงใน /scrap-report (ฝ่ายผลิต) — ข้อมูลชุดเดียว ไม่ได้ก๊อป
           user 19/10: ผลิตเป็นคนลงบันทึก (ไหลมาจาก Daily Report) · QA เป็นคนพิจารณาผล */}
       {/* 🏭 บ้านของเอกสาร = ฝ่ายผลิต ⇒ ที่นี่เห็นแค่คิวรอพิจารณา (ด่าน `qa-bins-queue-only`) */}
       {tab === 'bins' && <QualityBins mode="queue" />}
       {tab === 'matreq' && <MaterialRequests />}
-      {tab === 'claims' && <QaClaims lines={lineObjs} scopeNames={viewScope.names} role={role} lineId={lineId} sections={sections} partOpts={partOpts} canRecord={canRecord} canManage={canManage} onOpenCapa={openCapaFromNcr} />}
-      {tab === 'instruments' && <InstrumentTab lineObjs={lineObjs} canManage={canManage} />}
+      {tab === 'claims' && <QaClaims newRef={newRef} lines={lineObjs} scopeNames={viewScope.names} role={role} lineId={lineId} sections={sections} partOpts={partOpts} canRecord={canRecord} canManage={canManage} onOpenCapa={openCapaFromNcr} />}
+      {tab === 'instruments' && <InstrumentTab newRef={newRef} lineObjs={lineObjs} canManage={canManage} />}
     </Page>
   );
 }

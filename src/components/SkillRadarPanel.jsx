@@ -15,6 +15,7 @@
 
    เป็น popup แสดงผลอย่างเดียว (ไม่มีช่องกรอก) → ปิดด้วยคลิกนอกกรอบได้ตาม UI-CONVENTIONS §5
    ══════════════════════════════════════════════════════════════════════ */
+import { urlToDataUrl } from '../lib/printHelpers.js';
 import { useState } from 'react';
 import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
@@ -33,20 +34,6 @@ import tsLogoUrl from '../assets/TS logo.png';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 /* แปลงรูป/ลายเซ็นเป็น dataURL ก่อนฝังในหน้าพิมพ์ (หน้าต่างใหม่โหลด URL เดิมไม่ทัน) */
-async function urlToDataUrl(url) {
-  if (!url) return null;
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-}
 
 /* ── Radar tooltip ── */
 function RadarTooltipContent({ active, payload }) {

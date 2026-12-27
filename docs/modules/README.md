@@ -18,9 +18,10 @@
 | 🏭 กิจกรรม Smart Factory (`/activity-smart` · act03) — Layout โรงงาน: หมุดจุดโปรเจค OEE/TPM/VISION → Dashboard ย่อย Monitor + Action | `docs/modules/activity-smf.md` |
 | 🌍 กิจกรรม CFO — Carbon Footprint for Organization (`/activity-cfo` · act08 · ยกจากเว็บ TSAT4 Activity 2026-11-29) | `docs/modules/activity-cfo.md` |
 | 💰 กิจกรรม 100P & CR (`/activity-100p` · act01 · 2026-12-06) — โปรเจค TSAT-P4 / CR ภายใน · ยอดลดรายเดือน · Import/Export ไฟล์สรุป 3 ชีท · Dashboard สรุป | `docs/modules/activity-100p.md` |
-| 🛡️ กิจกรรม KYT (`/activity-kyt` · act04 · 2026-12-06) — ทีม KYT รายแผนก · ส่ง KYT เดือนละครั้ง (รูป + R1-R3 + วิดีโอ ≤10 MB) · Dashboard ส่งแล้ว/ยังไม่ส่ง · ผลงาน | `docs/modules/activity-kyt.md` |
+| 🛡️ กิจกรรม KYT (Safety › KYT · `/activity-safety?tab=kyt` · act04 · 2026-12-06) — ทีม KYT รายแผนก · ส่ง KYT เดือนละครั้ง (รูป + R1-R3 + วิดีโอ ≤10 MB) · Dashboard ส่งแล้ว/ยังไม่ส่ง · ผลงาน | `docs/modules/activity-kyt.md` |
 | 💡 กิจกรรม Kaizen (`/activity-kaizen` · act05 · 2026-12-06) — ฟอร์ม FM-QSM-039 (รูปก่อน/หลัง 16:9) · พนักงานประจำ 1 เรื่อง/คน/ปี · ผจก.ต้นสังกัดประเมิน (เกรด ก1/ก2/ข + รางวัล · เลขทะเบียนอัตโนมัติ) · Dashboard % ร่วมรายแผนก | `docs/modules/activity-kaizen.md` |
 | 👥 กิจกรรม QCC (`/activity-qcc` · act06 · 2026-12-06) — โครงการกลุ่ม 1 กลุ่ม 1 เรื่อง · ฟอร์ม FM-QMR-022…031 (แผน PDCA 11 ขั้น · หัวข้อปัญหา · สำรวจ+พาเรโต · ก้างปลา · 5W1H · ก่อน/หลัง · มาตรฐาน · ค่าใช้จ่าย/คืนทุน · สรุปผล) · ร่าง → ส่ง → คณะกรรมการ QCC พิจารณา | `docs/modules/activity-qcc.md` |
+| ✅ ตรวจประเมินตามพื้นที่ (ในหน้า Lean · Safety · ตาราง chk_* ใช้ร่วม · 2026-12-26) · หัวข้อย่อยและข้อตรวจตั้งเอง · Issue · สิทธิ์ตามทีม · คนกับกิจกรรม | `docs/modules/activity-audit.md` |
 | 🤖 ผู้ช่วย AI ฟรี (Gemini) — เดาหมวดใบชี้เป้าไม่ได้ · ร่าง 8D/Why-Why · แปลคำ EN · ชี้ป้ายซ้ำ (ข้อเสนอเท่านั้น · 2026-12-15) | `docs/modules/ai-assist.md` |
 | 💬 AskBot — แชทถามข้อมูลในระบบ (ปุ่มลอยขวาล่าง · ขั้นที่ 1 ยังไม่มี AI · 2026-11-19) | `docs/modules/askbot.md` |
 | 🔗 Audit AM↔PM ทั้งโปรเจค — 2 ระบบ AM ไม่ sync · null due = "ปกติ" · ลำดับแก้ 3 รอบ (2026-10-08 · ยังไม่แก้) | `docs/modules/am-pm-linkage-audit.md` |
@@ -132,7 +133,7 @@
 - `build-gates.md` — ที่มาของทุกด่านใน `npm run build` + เคสจริงที่ทำให้ต้องมี
 - `doc-forms.md` — ขั้นตอน register เอกสาร export เข้าทะเบียน `/doc-forms`
 - `employee-identity.md` — สร้างตัวตนพนักงานเข้าฐาน (`/register` + โมดัลใน `/add-user`) · กฎ `newEmployeeRow()` · กับดัก `staff_kind` default เงียบ
-- `qa-inspector-scopes.md` — QC ประจำไลน์ (`qa_inspector_scopes`) · แยก 3 แกน สังกัด/เห็น/ตรวจให้หน่วยไหน · กฎ `src/utils/qaScope.js`
+- `qa-inspector-scopes.md` — QC ประจำไลน์ (`qa_inspector_scopes`) · แยก 3 แกน สังกัด/เห็น/ตรวจให้หน่วยไหน · กฎ `qa_fme_recipients (RPC ฝั่ง MAIN)`
 - `ux-laws-audit.md` — ผล audit กฎ UX 6 ข้อ (Closure · Figure-ground · Banner blindness · Parkinson · Connectedness · Choice overload) + ผลวัด modal ของจริง 225 ตัว (13/11/2026)
 - `equipment-spc.md` — 📈 SPC อุปกรณ์: ค่าตัวเลขจากใบ AM/PM + ค่าชิม · สูตรกลาง `utils/spcCalc.js` (26/11)
 - `safety-device-check.md` — 🛡️ ธง Safety device รายหัวข้อตรวจ AM/PM (`jig_checkpoints.is_safety_device`) · ติ๊กที่ PM Setup · ป้ายในใบตรวจ/ประวัติ (08/12)

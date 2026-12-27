@@ -20,6 +20,7 @@
       ห้ามนับ `none` เป็นเขียว** และไฟรวมต้องบอกเสมอว่าตัดสินจากกี่หัวข้อ
    ════════════════════════════════════════════════════════════════════════════════════ */
 import { OBEYA_AXES, statusOf, SAFETY_PROXY_NOTE } from './obeyaKpi.js';
+import { themed } from './statusTone.js';
 
 /* ── แปลง cat ของผังรวมโรงงาน → สถานะไฟของบอร์ด OBEYA ────────────────────────────────
    ผังมี 7 cat (ดู CAT ใน FactoryMap.jsx) บอร์ดมี 4 สถานะ — การแปลงเป็น "ตารางเดียว" แบบนี้
@@ -58,7 +59,7 @@ export function ppeStatus({ present = 0, ppeBad = 0 } = {}) {
 /* ── ลำดับหัวข้อบนบอร์ด ──────────────────────────────────────────────────────────────
    OEE มาก่อนเพราะเป็นแกนกลางที่อธิบาย D กับ C (ตามที่ obeyaKpi.js เขียนไว้) แล้วตามด้วย
    SQDCM **ตามลำดับเดิมห้ามสลับ** (กฎใน obeyaKpi.js) */
-export const LIVE_AXIS_OEE = { key: 'OEE', icon: '⚙️', label: 'ประสิทธิผล', en: 'OEE', color: '#60a5fa' };
+export const LIVE_AXIS_OEE = themed({ key: 'OEE', icon: '⚙️', label: 'ประสิทธิผล', en: 'OEE', color: '#60a5fa' });
 export const LIVE_AXES = [LIVE_AXIS_OEE, ...OBEYA_AXES];
 
 /** ข้อความของหัวข้อที่ "ไม่มีไลน์ไหนตัดสินได้เลยตอนนี้" — ห้ามปล่อยให้เป็นเขียวหรือ 0 */

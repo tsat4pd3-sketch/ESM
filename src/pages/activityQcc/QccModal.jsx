@@ -25,6 +25,7 @@ import { FORMS, PHOTO_SLOTS, STATUS, checkHeader, checkReview, checkSubmit, cost
 import { notifyQccResult, notifyQccSubmitted } from './qccNotify.js';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import { tint } from '../../utils/statusTone';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -34,7 +35,7 @@ const rnd = () => Math.random().toString(36).slice(2, 8);
 
 export function StatusChip({ status }) {
   const s = STATUS[status] || { label: status, color: 'var(--muted)' };
-  return <span style={{ display: 'inline-block', padding: '1px 8px', borderRadius: 999, border: `1px solid ${s.color}`, color: s.color, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(s.label)}</span>;
+  return <span className="st-badge" style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 'var(--r-pill)', background: tint(s.color, 'dim'), color: s.color, fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(s.label)}</span>;
 }
 
 async function empOf(code) {

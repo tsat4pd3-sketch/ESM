@@ -7,6 +7,8 @@
  * ทำไม QR เก็บ uuid ไม่ใช่เลขเครื่อง: ดูเหตุผลเต็มใน src/utils/qrCode.js
  * เอกสารพิมพ์ผ่านทะเบียนเอกสารกลาง (doc_key `qr_label`) ตามกฎ CLAUDE.md — ห้าม hardcode เลขฟอร์ม
  */
+import { esc } from '../lib/printHelpers.js';
+import SortTable from '../components/SortTable';
 import { useState, useEffect, useMemo, useContext } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ReadOnlyNote from '../components/ReadOnlyNote';
@@ -205,7 +207,6 @@ export default function QrLabels() {
     // ป้ายจุดส่งไม่มี "เลข" เป็นหลัก — ตัวใหญ่บนป้ายคือชื่อจุด (สโตร์ต้องอ่านออกจากระยะแร็ค) รหัสสั้นเป็นบรรทัดรอง
     const isDp = kind === 'delivery';
 
-    const esc = s => String(s ?? '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
     const cells = [];
     for (const r of picked) {
       /* 🔗 ป้ายแบบ "ลิงก์" (2026-10-02 · คำสั่ง user) — ส่องด้วยกล้องมือถือปกติแล้วเปิดแอป
@@ -263,7 +264,7 @@ export default function QrLabels() {
     return (
       <Page style={{ background: 'var(--bg)', minHeight: '100%' }}>
         <ReadOnlyNote show={!canPrint} role={role} what={tr("พิมพ์ป้าย QR")} permKey="qr_labels:print" />
-        <PageHeader title={tr('พิมพ์ป้าย QR อุปกรณ์')} icon="🏷️" sub={tr('พิมพ์ป้าย QR ติดอุปกรณ์ แล้วส่องด้วยมือถือเพื่อเปิดเมนูของอุปกรณ์นั้น')} />
+        <PageHeader title={tr('พิมพ์ป้าย QR อุปกรณ์')} />
         <FilterBar>
           <Segmented value={kind} onChange={setKind} label={tr('ชนิดป้าย')} options={KIND_OPTIONS} />
         </FilterBar>
@@ -275,7 +276,7 @@ export default function QrLabels() {
   return (
     <Page style={{ background: 'var(--bg)', minHeight: '100%' }}>
       <ReadOnlyNote show={!canPrint} role={role} what={tr("พิมพ์ป้าย QR")} permKey="qr_labels:print" />
-      <PageHeader title={tr('พิมพ์ป้าย QR อุปกรณ์')} icon="🏷️" sub={tr('พิมพ์ป้าย QR ติดอุปกรณ์ แล้วส่องด้วยมือถือเพื่อเปิดเมนูของอุปกรณ์นั้น')} />
+      <PageHeader title={tr('พิมพ์ป้าย QR อุปกรณ์')} />
 
       {/* บอกตรงๆ ว่าป้ายที่กำลังจะพิมพ์เป็นแบบไหน — ป้ายอยู่หน้างานเป็นปี พิมพ์ผิดแบบแล้วต้องรื้อใหม่ทั้งโรงงาน */}
       <div data-page-note="1" style={{
@@ -307,9 +308,8 @@ export default function QrLabels() {
         <span className="spacer" />
         <span className="filter-count">{tr('เลือก')} {sel.size} / {visible.length}</span>
         <span className="filter-label">{tr('ขนาดป้าย')}</span>
-        <select value={size} onChange={e => setSize(e.target.value)}>
-          {Object.values(SIZES).map(s => <option key={s.key} value={s.key}>{tr(s.label)}</option>)}
-        </select>
+        <Segmented size="sm" value={size} onChange={setSize} label={tr('ขนาดป้าย')}
+          options={Object.values(SIZES).map(s => ({ value: s.key, label: tr(s.label) }))} />
         {canPrint && (
           <button onClick={handlePrint} disabled={!sel.size}
             style={{ padding: '0 18px', borderRadius: 'var(--r-md)', border: 'none', fontSize: 13.5, fontWeight: 800, cursor: sel.size ? 'pointer' : 'not-allowed', background: sel.size ? 'var(--accent)' : 'var(--bg3)', color: sel.size ? 'var(--accent-ink)' : 'var(--muted)' }}>
@@ -366,10 +366,10 @@ export default function QrLabels() {
         </NoticeBar>
       )}
 
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div className="table-sticky" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflowX: 'auto' }}>
+        <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
           <thead>
-            <tr>
+            <tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               <th style={{ ...th, width: 44 }}>
                 <input type="checkbox" checked={visible.length > 0 && sel.size === visible.length} onChange={toggleAll} style={{ width: 'auto', cursor: 'pointer' }} />
               </th>
@@ -396,7 +396,7 @@ export default function QrLabels() {
               );
             })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </Page>
   );

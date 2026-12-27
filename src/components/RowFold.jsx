@@ -22,17 +22,15 @@ export const ROW_FOLD_MAX = 10;
 
 /** @param colSpan  ตั้งเมื่อลูกเป็น <tr> — ปุ่มจะถูกห่อใน <tr><td colSpan> (ปุ่มเปล่าใน <tbody> = HTML ผิด
   *                 เบราว์เซอร์ย้ายออกนอกตารางให้เอง = ปุ่มไปโผล่เหนือตาราง) */
-export default function RowFold({ rows = [], max = ROW_FOLD_MAX, unit = tr("รายการ"), colSpan = 0, children }) {
-  const [all, setAll] = useState(false);
-  const list = Array.isArray(rows) ? rows : [];
-  const hidden = Math.max(0, list.length - max);
-  const shown = all ? list : list.slice(0, max);
-  const btn = hidden <= 0 ? null : (
+/** ปุ่ม "ดูทั้งหมด/ย่อกลับ" — `<SortTable>` ใช้ตัวเดียวกัน (มันอ่าน `<RowFold>` ใน `<tbody>` เอง เพื่อเรียงจากทุกแถวก่อนพับ) */
+export function FoldButton({ all, total, max, unit, inTable, onToggle }) {
+  const hidden = Math.max(0, total - max);
+  return (
     <button
       type="button"
-      onClick={() => setAll(v => !v)}
+      onClick={onToggle}
       style={{
-        display: 'block', width: '100%', marginTop: colSpan ? 0 : 4, padding: '5px 10px',
+        display: 'block', width: '100%', marginTop: inTable ? 0 : 4, padding: '5px 10px',
         fontSize: 11.5, fontWeight: 600, textAlign: 'center', cursor: 'pointer',
         color: 'var(--text2)', background: 'var(--bg3-surf)',
         border: '1px dashed var(--border2)', borderRadius: 'var(--r-md)',
@@ -40,8 +38,18 @@ export default function RowFold({ rows = [], max = ROW_FOLD_MAX, unit = tr("ร�
     >
       {all
         ? `▴ ${tr("ย่อกลับเหลือ")} ${max} ${unit}${tr("แรก")}`
-        : `▾ ${tr("ดูทั้งหมด")} ${list.length} ${unit} — ${tr("ซ่อนอยู่")} ${hidden}`}
+        : `▾ ${tr("ดูทั้งหมด")} ${total} ${unit} — ${tr("ซ่อนอยู่")} ${hidden}`}
     </button>
+  );
+}
+
+export default function RowFold({ rows = [], max = ROW_FOLD_MAX, unit = tr("รายการ"), colSpan = 0, children }) {
+  const [all, setAll] = useState(false);
+  const list = Array.isArray(rows) ? rows : [];
+  const hidden = Math.max(0, list.length - max);
+  const shown = all ? list : list.slice(0, max);
+  const btn = hidden <= 0 ? null : (
+    <FoldButton all={all} total={list.length} max={max} unit={unit} inTable={!!colSpan} onToggle={() => setAll(v => !v)} />
   );
   return (
     <>

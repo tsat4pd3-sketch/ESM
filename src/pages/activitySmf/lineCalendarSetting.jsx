@@ -17,6 +17,7 @@ import { getWorkDate } from '../../utils/workDate';
 import { weekdaysShort } from '../../utils/dateFormat';
 import { stamp } from '../activity5s/sections';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const pad = (n) => String(n).padStart(2, '0');
 const sel = { width: 'auto', padding: '5px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
@@ -73,13 +74,12 @@ export default function LineCalendarSetting({ canEdit, defaultLine = '' }) {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 14 }}>🗓️ {tr('ปฏิทินวันหยุดรายไลน์')}</b>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <ActFilterBar>
         <LineSelect lines={lines} value={lineName} onChange={setLineName} placeholder={tr('— เลือกไลน์ —')} style={sel} />
         <input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} aria-label={tr('เดือน')} style={sel} />
         <Link className="pg-btn" to="/company-calendar">{tr('ปฏิทินบริษัท')} ↗</Link>
-      </div>
+      </ActFilterBar>
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
         {tr('กดวัน = ไลน์นี้ต่างจากบริษัท (บริษัททำงาน → ไลน์หยุด · บริษัทหยุด → ไลน์ทำงาน) · กดซ้ำ = กลับไปตามบริษัท · ไลน์ลูกที่ไม่ได้ตั้ง = ตามไลน์แม่')}
         {' · '}{tr('ใช้กับจอผลิต / Smart OEE · ค่าแรง OT / เช็คชื่อ ยังใช้ปฏิทินบริษัท')}

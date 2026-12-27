@@ -5,12 +5,14 @@
 // พิกัดเป็น % ของรูปผัง (0-100) เหมือน factory_line_regions → ระยะทางเป็น "หน่วยผัง"
 // (relative) ไม่ใช่เมตรจริง จนกว่าจะมี scale calibration — ให้ label ว่า relative เสมอ
 
-export const NODE_KINDS = [
+import { themed } from './statusTone.js';
+
+export const NODE_KINDS = themed([
   { key: 'junction', label: 'แยก/ทางผ่าน', icon: '⚬', color: '#94a3b8' },
   { key: 'stop',     label: 'จุดจอด/ส่ง',   icon: '📍', color: '#f59e0b' },
   { key: 'dock',     label: 'ท่าโหลด/สโตร์', icon: '🏬', color: '#38bdf8' },
   { key: 'charge',   label: 'จุดชาร์จ AMR',  icon: '🔌', color: '#4ade80' },
-]
+])
 export const nodeKind = (k) => NODE_KINDS.find(n => n.key === k) || NODE_KINDS[0]
 
 // ระยะทาง euclidean ในหน่วย %coord

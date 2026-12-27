@@ -8,6 +8,7 @@
  *
  * 🔴 ความซื่อสัตย์ของใบ: ไม่มี Takt = เขียนว่าไม่มี (ไม่วาดเส้น) · ทะเบียนยังไม่ตั้งเลขฟอร์ม = บอกท้ายใบ
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot, sigAt, pageCss } from '../utils/docForms';
 import { analyze, standardWork, swPages } from './leanTools';
 import tsLogoUrl from '../assets/TS logo.png';
@@ -26,23 +27,9 @@ const KIND = {
 };
 const ORDER = ['man', 'auto', 'walk', 'move'];
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n1 = v => (v == null || !Number.isFinite(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const n0 = v => (v == null || !Number.isFinite(v) ? '—' : Math.round(v).toLocaleString('en-US'));
 
-async function urlToDataUrl(url) {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return '';
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 /** สเกลแกนเวลา ตามกติกา Excel: เพดาน = max(TT, CT)×1.05 (อย่างน้อย 10) · ระยะขีดตัวแรกที่ได้ ≤14 ช่อง */
 export function swScale(tt, cycle) {

@@ -15,7 +15,7 @@ import { supabase } from '../../supabaseClient';
 import useTabParam from '../../utils/useTabParam';
 import { useNavSubItems } from '../../utils/navSubItems';
 import { ACTIVITY_TABS } from '../../utils/activityPages';
-import { canSeeded } from '../../utils/permissions';
+import { canSeeded, myAppointment } from '../../utils/permissions';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
@@ -23,7 +23,7 @@ import useLang from '../../utils/useLang';
 import { ACT_CODE, AUDIT_SEC_TYPE, AUDIT_TEAMS, DASH_SECTIONS, EDIT_SECTIONS, PERM, SETTING_SECTIONS, TEAM_UNITS, teamKey } from './labels';
 import Dashboard5s from './Dashboard';
 import { FormModal, Table5s } from './setting';
-import useStrategySetting from '../../utils/useStrategySetting';
+import useYear5s from './useYear5s';
 import usePlanSetting from '../../utils/usePlanSetting';
 import useEdit5s from './useEdit5s';
 import { exportCommitteeSummary } from './committeeExport';
@@ -34,6 +34,7 @@ import { shiftYear, weekOfDate } from './dash.js';
 import { SECTIONS, missingField, stamp } from './sections';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -44,7 +45,6 @@ export default function Activity5s() {
   const { pathname } = useLocation();
   const { role } = useContext(UserContext);
   const canEdit = canSeeded(PERM[0], PERM[1], role);
-  const st = useStrategySetting(ACT_CODE, '5S', canEdit);   // Setting → กลยุทธ์ (PDF) · ของกลางเดียวกับกิจกรรมอื่น
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
 
@@ -56,6 +56,7 @@ export default function Activity5s() {
   /* Dashboard เปิดมาที่ "ภาพรวม" (กลยุทธ์อยู่ซ้ายสุดแต่ไม่ใช่หน้าแรก — แบบเดียวกับ Core) */
   const sec = sections.find(s => s.key === sp.get('sec'))?.key || (tab === 'dashboard' ? 'summary' : sections[0]?.key) || null;
   const cfg = tab === 'setting' && sec ? SECTIONS[sec] : null;
+  const st = useYear5s(canEdit, tab === 'setting' && sec === 'strategy');   // Setting → ตั้งค่ารายปี (กลยุทธ์ PDF + เกณฑ์ผ่าน)
 
   const [year, setYear] = useState(THIS_YEAR);
   const [q, setQ] = useState('');
@@ -205,11 +206,11 @@ export default function Activity5s() {
       {years.map(y => <option key={y} value={y}>{yearDisplay(y)}</option>)}
     </select>
   );
-  /* Setting → แผนงาน (act02_task) — ของกลาง usePlanSetting (ตาราง + ฟอร์ม) */
+  /* Setting → แผนงาน (act_task) — ของกลาง usePlanSetting (ตาราง + ฟอร์ม) */
   /* 29/11: Dashboard → แผนงาน = Gantt ที่ เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน ได้เลย (ตารางเดียวกับ Setting) */
   const ganttSec = tab === 'dashboard' && sec === 'schedule';
   const taskSec = (tab === 'setting' && sec === 'task') || ganttSec;
-  const plan = usePlanSetting({ dbTable: 'act02_task', year, yearPick, canEdit, tick, q, reload, onLoaded: taskSec ? doneRefresh : undefined, active: taskSec, noPermText: 'ไม่มีสิทธิ์แก้ 5S', view: ganttSec ? 'gantt' : 'table',
+  const plan = usePlanSetting({ activity: ACT_CODE, year, yearPick, canEdit, leadUnits: myAppointment(ACT_CODE).lead, tick, q, reload, onLoaded: taskSec ? doneRefresh : undefined, active: taskSec, noPermText: 'ไม่มีสิทธิ์แก้ 5S', view: ganttSec ? 'gantt' : 'table',
     /* 03/12 (คำสั่ง user): แผนงาน 5 ส่วน = Master Plan + แผนรายทีม (มาตรฐาน · วิชาการ · ประชาสัมพันธ์ · ตรวจประเมิน) · ข้อหลักผูกทีมด้วยคอลัมน์ unit */
     unitOptions: TEAM_UNITS, unitLabel: 'ทีม', planTabs: 'Master Plan' });
 
@@ -271,7 +272,7 @@ export default function Activity5s() {
 
         {cfg && (
           <>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <ActFilterBar>
               {cfg.yearly && yearPick}
               {copyDef && canEdit && (
                 <BusyButton onClick={copyPrev} disabled={busy || loading || !!err}
@@ -279,8 +280,7 @@ export default function Activity5s() {
                   <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
                 </BusyButton>
               )}
-              <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
-            </div>
+            </ActFilterBar>
             {!canEdit && (secEdit ? (
               <div style={{ fontSize: 12, color: 'var(--text2)' }}>
                 {`${tr('วางแผนตรวจได้เฉพาะทีม')} ${planTeams.join(', ')} (${tr('หัวหน้า/รองหัวหน้าทีมตรวจ')})`}

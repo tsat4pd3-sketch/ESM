@@ -4,6 +4,9 @@
    Workflow: 1 แจ้งซ่อม → 2 รับ/จ่ายงาน(ออกเลข MO) → 3 ซ่อม → 4 ตรวจ → 5 คุณภาพ(เฉพาะงานคุณภาพ)
              → 6 รับมอบ/ติดตาม → 7 อนุมัติปิด (Close MO)
    สิทธิ์ (role_permissions): mtn_repair:report/service/qa/approve/manage_master · ดู docs/PERMISSIONS-DESIGN.md */
+import { esc } from '../lib/printHelpers.js';
+import SortTable from '../components/SortTable';
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { sortLike } from '../utils/listOrder';
 import { useState, useEffect, useContext, useMemo, useRef, useCallback } from 'react';
 import { imgExt } from '../utils/resizeImage';
@@ -46,7 +49,7 @@ import useTpmGrade from '../utils/useTpmGrade';
 import { closeGate, whyList, preventLabel } from '../utils/tpm';
 import { failureRequired, failureGate, failureLabel } from '../utils/failureModes';
 import { useFailureModes } from '../lib/failureModesData';
-import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf } from '../utils/mtnTeams';
+import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf, isMoTeam, moTeamsOnly } from '../utils/mtnTeams';
 import { VENDOR_STATUS, canSendVendor, canReceiveVendor, techRepairMin, grossRepairMin, mttrHoldMin, vendorHoldLabel } from '../utils/mtnVendor';
 import { isAmTeam, loadPmTeams, pmTeamsSync, DEFAULT_TEAMS } from '../utils/pmTeams';
 import { loadDocForms, docFormSync, siteCompanyName } from '../utils/docForms';
@@ -66,7 +69,7 @@ import { isDie, dieItemTypeOf } from '../utils/equipmentKinds';
 import { useDieItemTypeMap } from '../utils/useDieSetKinds'; // เลขแม่พิมพ์ → ชนิดอุปกรณ์ จากทะเบียน (2026-10-05)
 import MoStalePanel from '../components/MoStalePanel';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
+import Page, { PageTool } from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import TimeRangeBar from '../components/TimeRangeBar';
 import Segmented from '../components/Segmented';
@@ -119,12 +122,14 @@ import { MtnPrPanel, MtnGlMaster } from '../components/MtnPurchase';
 import FailureModeMaster from '../components/FailureModeMaster';
 import MtnOutsourcePanel from '../components/MtnOutsource';
 import MachineRepairHistory from '../components/MachineRepairHistory';
+import MoPastFixes from '../components/MoPastFixes';   // 🔧 เคสเดิมเครื่องนี้ + เตือนเสียซ้ำ 7 วัน (17/12)
 import { prPlacement, assignedTechsOf, joinTechs, prQueueStateOf, PR_QUEUE_META, PR_QUEUE_COLS , prCostSummary } from '../utils/mtnPurchase';
 import { ioNoOf, buildIoIndex } from '../utils/moIoNo';   // 💳 "ใบนี้ลง I/O ไหน" ตอบที่เดียว (18/11)
 import { purgeMoQuotes } from '../lib/moQuotes';          // 🧾 ปิดใบสมบูรณ์ = ลบไฟล์ใบเสนอราคา (18/11)
 import { MACHINE_USABILITY, machineUsability, usabilityNeedsNote, usabilityNeedsAsk, usabilityPatch } from '../utils/machineUsability';   // 🔌 ปุ่มเปิด-ปิดเครื่อง (19/11)
 import { tr as trI18n } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 /* ตัวเลือกตัวกรองงาน PR — ลำดับตามขั้นงานจริงที่ทีม MTN เขียนมา (02/11):
      ① รอเปิด PR → ② เปิด PR (กรอก IO/GL แล้วได้เลขจาก SAP) → ③ รอสั่ง/รอของ
    🔴 `waiting` = ผลรวมของ ①+② — **ซ่อนจาก dropdown แต่ห้ามถอดออกจากลิสต์**
@@ -177,7 +182,6 @@ const localDtValue = (iso) => {
 };
 
 const minutesBetween = (a, b) => (a && b ? Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000)) : null);
-const fmtMin = (m) => (m == null ? '—' : m < 60 ? `${m} ${trI18n("นาที")}` : `${Math.floor(m / 60)} ${trI18n("ชม.")} ${m % 60} ${trI18n("นาที")}`);
 // echo วันที่ (input ISO YYYY-MM-DD ค.ศ.) → DD/MM/พ.ศ.
 const beEcho = (ymd) => { if (!ymd) return ''; const [y, m, d] = ymd.split('-'); return `${d}/${m}/${Number(y) + 543}`; };
 
@@ -346,7 +350,7 @@ const notifyMtn = (payload, event) => {
   //    ถูกต้องทั้งกับ edge เวอร์ชันที่ deploy อยู่ (แสดงค่าที่ส่งไปตรงๆ) และเวอร์ชันใหม่ (normalize ก่อนเสมอ)
   //    routing ไม่กระทบ — edge แปลงเป็น key ด้วย teamKey() ทั้งสองเวอร์ชัน
   const mo = payload?.mtn_dept ? { ...payload, mtn_dept: deptNameOf(payload.mtn_dept) } : payload;
-  fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-mtn-notification', {
+  fetch(edgeFnUrl('send-mtn-notification'), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ event, mo }),
   }).catch(() => {});
@@ -522,7 +526,7 @@ export default function MtnRepair() {
   const [itemTypes, setItemTypes] = useState([]);
   const [laborRates, setLaborRates] = useState([]); // ราคามาตรฐานค่าแรงซ่อม (master)
   const [improvements, setImprovements] = useState([]); // โปรเจคปรับปรุงที่กำลังทำ (cross-ref D)
-  const [mtnDepts, setMtnDepts] = useState(() => pmTeamsSync().map(t => t.key)); // ทีมช่าง data-driven (mtn_teams) — เก็บ key ไม่ใช่ชื่อ
+  const [mtnDepts, setMtnDepts] = useState(() => pmTeamsSync().map(t => t.key).filter(isMoTeam)); // ทีมช่าง data-driven (mtn_teams) — เก็บ key ไม่ใช่ชื่อ · ตัดทีม PM อย่างเดียว (PD TECH ไม่รับ MO · 22/12)
   const [mtnTeamRows, setMtnTeamRows] = useState(() => pmTeamsSync()); // แถวทีมเต็ม (key/label/icon) — ใช้ตั้ง 'ทีมของ master แต่ละแถว'
   const [supplyByMachineNo, setSupplyByMachineNo] = useState({}); // machine_no → [line_name] (utility/facility จ่ายไลน์ไหน → ผลกระทบเวลาซ่อม/ตัดไฟ)
   const [loading, setLoading] = useState(true);
@@ -848,7 +852,7 @@ const HANDOFF_CAP = 2000;
   }, [loadOrders, loadHandoffs, fetchFullOrder]);
 
   useEffect(() => {
-    loadPmTeams().then(ts => { setMtnDepts(ts.map(t => t.key)); setMtnTeamRows(ts); }); // ทีมช่างจากตาราง mtn_teams (fallback DEFAULT_TEAMS)
+    loadPmTeams().then(ts => { setMtnDepts(ts.map(t => t.key).filter(isMoTeam)); setMtnTeamRows(ts); }); // ทีมช่างจากตาราง mtn_teams (fallback DEFAULT_TEAMS)
     (async () => { setLoading(true); await loadMasters(); await Promise.all([loadOrders(), loadHandoffs()]); setLoading(false); })();
     /* 🔴 2026-09-15 — เดิมผูก loadOrders เข้า handler ตรงๆ **ไม่มีเพดานเลย**
        loadOrders = `select('*').limit(1000)` ทั้งตาราง ⇒ ทุกครั้งที่ช่างคนไหนก็ตามขยับใบ
@@ -942,7 +946,7 @@ const HANDOFF_CAP = 2000;
         (ไม่รู้ฝั่ง/ตำแหน่ง = ไม่นับ โดยตั้งใจ) ⇒ ตัวกรองจะว่างเปล่าโดยไม่มีอะไรบอก */
   const signMe = useMemo(() => ({
     ...ackMe,
-    actorSide: actorSideOf({ mtnTeams: userMtnTeams, role, sections: scopeSecs, isAm: isAmTeam }),
+    actorSide: actorSideOf({ mtnTeams: moTeamsOnly(userMtnTeams), role, sections: scopeSecs, isAm: isAmTeam }),   // ทีม PM อย่างเดียว (PD TECH) ไม่นับเป็นฝั่งช่าง · 22/12
     posRank: positionRank(myPosition),
   }), [ackMe, userMtnTeams, role, scopeSecs, myPosition]);
   /* ชั้น "คิว" — ดูลิสต์ตัวกรองด้านบนว่าทำไมต้องเขียนเป็นลิสต์ */
@@ -1275,12 +1279,12 @@ const HANDOFF_CAP = 2000;
               ที่เกิดขึ้นในแต่ละช่วงเดือน" — เดิมมีแต่พิมพ์ใบทีละใบ)
               ส่ง `shown` = ใบที่เห็นบนจอจริง ⇒ ไฟล์ตรงกับที่คนกรองไว้ ไม่ใช่ทั้งฐาน */}
           {/* ปุ่มตายตัว 2 ปุ่มของหน้า (UI §6.35): Excel · แจ้งซ่อมใหม่ */}
-          <button type="button" className="pg-btn" onClick={doExport} disabled={exporting || !shown.length}
+          <PageTool tools={[{ key: 'export', label: 'ส่งออก Excel', disabled: exporting || !shown.length, why: exporting ? 'กำลังทำไฟล์…' : 'ไม่มีใบในช่วง/ตัวกรองที่เลือก', onClick: () => doExport() }]}><button type="button" className="pg-btn" onClick={doExport} disabled={exporting || !shown.length}
             title={shown.length ? `${trI18n("ออกไฟล์")} Excel ${shown.length} ${trI18n("ใบ ตามช่วง/ตัวกรองที่เลือกอยู่")}` : trI18n("ไม่มีใบในช่วง/ตัวกรองที่เลือก")}
             style={{ height: 'var(--ctl-h)', opacity: (exporting || !shown.length) ? 0.5 : 1, cursor: (exporting || !shown.length) ? 'not-allowed' : 'pointer' }}>
             {exporting ? trI18n('กำลังทำไฟล์…') : 'Excel'}
-          </button>
-          {can('mtn_repair', 'report', role) && <button type="button" className="pg-btn primary" onClick={() => setShowReport(true)} style={{ height: 'var(--ctl-h)' }}>{trI18n('+ แจ้งซ่อมใหม่')}</button>}
+          </button></PageTool>
+          {can('mtn_repair', 'report', role) && <PageTool tools={[{ key: 'add', label: 'แจ้งซ่อมใหม่', onClick: () => setShowReport(true) }]}><button type="button" className="pg-btn primary" onClick={() => setShowReport(true)} style={{ height: 'var(--ctl-h)' }}>{trI18n('+ แจ้งซ่อมใหม่')}</button></PageTool>}
         </TimeRangeBar>
         {ordersErr && (
           <NoticeBar tone="bad" style={{ marginBottom: 10 }}><b>{trI18n('โหลดรายการใบซ่อมไม่สำเร็จ:')}</b> {ordersErr} {trI18n('— รายการด้านล่างอาจไม่ใช่ข้อมูลล่าสุด')}</NoticeBar>
@@ -1351,7 +1355,7 @@ const HANDOFF_CAP = 2000;
         ) : (
         <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 170px)' }}>
           {/* กรอบเลื่อนเอง (สูงไม่เกินจอ) ⇒ หัวตาราง sticky ค้างอยู่ตอนเลื่อนลง 300 ใบ */}
-          <table className="mo-list">
+          <SortTable className="mo-list">
             <thead><tr>
               <th>{trI18n('เลข MO')}</th><th>{trI18n('สถานะ')}</th><th>{trI18n('ขั้น')}</th><th>{trI18n('แจ้งเมื่อ')}</th><th>{trI18n('ทีมช่าง')}</th>
               <th>{trI18n('ไลน์')}</th><th>{trI18n('ชนิด · เครื่อง')}</th><th>{trI18n('ปัญหา')}</th><th>{trI18n('รายละเอียด')}</th><th>{trI18n('ชื่อผู้แจ้ง')}</th>
@@ -1360,7 +1364,7 @@ const HANDOFF_CAP = 2000;
               {shown.map(o => <MoRow key={o.id} o={o} onOpen={() => openDetail(o)} prs={prsForLabel(o)} />)}
               {!shown.length && !emptyWhy && <EmptyState row cols={10} kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />}
             </tbody>
-          </table>
+          </SortTable>
         </div>
         )}
       </>}
@@ -2159,6 +2163,8 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
             </div>
           )}
         </div>
+        {/* 🔧 เครื่องนี้ อาการนี้ เคยแก้ยังไง + เสียซ้ำภายใน 7 วัน (17/12) · ตรรกะ `utils/moPastFixes.js` · เตือนเท่านั้น */}
+        <MoPastFixes machineNo={f.machine_no} characteristic={f.problem_characteristic} refAt={openedAt} lineNames={lineFam} />
         {/* 📝 ช่องนี้คือสิ่งเดียวที่ช่างใช้เตรียมตัวก่อนออกหน้างาน — โครงคำถามอยู่ใน placeholder
             + เตือนเมื่อสั้นเกิน (ส่งได้) · บล็อกเฉพาะ "อื่นๆ แล้วไม่เขียนอะไรเลย" */}
         <Field label={trI18n('ระบุรายละเอียดปัญหา (พิมพ์เอง)')} required={noteCheck.level === 'required'}>
@@ -2289,7 +2295,6 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
   const moSig = dfMo.sig_blocks || ['JIG APPROVE', 'QA APPROVE', 'PD APPROVE', 'MGR APPROVE'];
   const beDT = (v) => { if (!v) return ''; const d = new Date(v); const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(d); const g = {}; p.forEach(x => g[x.type] = x.value); return `${+g.day}/${+g.month}/${+g.year + 543} ${g.hour === '24' ? '00' : g.hour}:${g.minute}:${g.second}`; };
   const beD = (v) => { if (!v) return ''; const d = new Date(v); const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d); const g = {}; p.forEach(x => g[x.type] = x.value); return `${+g.day}/${+g.month}/${+g.year + 543}`; };
-  const esc = (s) => String(s ?? '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
   const L = (k, v) => `<div class="f"><span class="fk">${k}</span> <span class="fv">${esc(v)}</span></div>`;
   const statusTh = statusMetaOf(o).label?.replace(/^[^฀-๿]+/, '').trim() || o.status;
   const logo = logo0 || BUILTIN_LOGO;
@@ -2323,7 +2328,7 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
     .ft{display:flex;justify-content:space-between;font-size:7.5pt;margin-top:9pt}
     @media print{body{padding:0}}
   </style></head><body>
-  <table>
+  <table className="tbl-line">
     <tr class="hdr">
       <td rowspan="2" style="width:9.85%;vertical-align:middle;text-align:center"><img src="${esc(logo)}" style="max-width:100%;max-height:40pt"/></td>
       <td style="width:25.09%" class="co">${esc(siteCompanyName(trI18n('บริษัท ไทยซัมมิท โอโตโมทีฟ จำกัด สาขา 1')))}</td>
@@ -2335,7 +2340,7 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
       <td colspan="2"><span class="fk">${trI18n('สถานะดำเนินการ:')}</span> ${esc(statusTh)}</td>
     </tr>
   </table>
-  <table>
+  <table className="tbl-line">
     <tr><td class="sech" style="width:50.2%"><b>1 [OPEN MO]</b> <span class="en">${trI18n('ส่วนผู้แจ้ง')}</span></td>
         <td class="sech" style="width:49.8%"><b>2 [ACCEPT/ASSIGN]</b> <span class="en">${trI18n('ส่วนผู้รับงาน')}</span></td></tr>
     <tr>
@@ -2357,12 +2362,12 @@ function printMoReport(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, costErr
         ${P(L('ผู้ซ่อมหลัก:', o.tech_main), L('ผู้ซ่อมรอง:', o.tech_secondary))}
         ${L('สาเหตุปัญหา:', o.root_cause)}${L('วิธีการแก้ไข:', o.solution)}${dparts.length ? L('อะไหล่:', dparts.map(p => `${p.part_name} ×${p.qty}${p.unit || ''}`).join(', ')) : ''}${costErr ? `<div style="font-size:7.2pt;margin-top:3pt">⚠ รายการอะไหล่/ค่าแรงโหลดไม่สำเร็จ — ใบนี้อาจแสดงไม่ครบ</div>` : ''}</td></tr>
   </table>
-  <table>
+  <table className="tbl-line">
     <tr><td class="sech" style="width:50.2%;height:21pt"><b>[BEFORE IMPROVEMENT]</b> <span class="en">${trI18n('ภาพปัญหาก่อนปรับปรุง')}</span></td>
         <td class="sech" style="width:49.8%;height:21pt"><b>[AFTER IMPROVEMENT]</b> <span class="en">${trI18n('ภาพปัญหาหลังปรับปรุง')}</span></td></tr>
     <tr><td class="imgcell">${o.before_img ? `<img src="${esc(o.before_img)}"/>` : ''}</td><td class="imgcell">${o.after_img ? `<img src="${esc(o.after_img)}"/>` : ''}</td></tr>
   </table>
-  <table>
+  <table className="tbl-line">
     <tr><td class="sech" style="width:50.2%;height:25pt"><b>4&5 [CONFIRM QUALITY]</b> <span class="en">${trI18n('ยืนยันคุณภาพ')}</span></td>
         <td class="sech" style="width:49.8%;height:25pt"><b>6 [ACCEPT]</b> <span class="en">${trI18n('รับมอบหลังซ่อม')}</span></td></tr>
     <tr class="q"><td>${L('4.ผลงานหลังแก้ไข:', o.check_result)}${L(isToolTeamOrder(o) ? '4.ผู้ตรวจรับ (หัวหน้าแผนกช่าง):' : '4.ผู้ตรวจรับ (ฝ่ายที่แจ้ง):', o.checker_name)}${L('4.รายละเอียด:', o.check_note)}${L('5.คุณภาพหลังการแก้ไข:', o.qa_result || (qaSkippedPrint(o) ? 'ไม่เกี่ยวกับคุณภาพ (ไม่ต้องตรวจ QA)' : ''))}${L('5.รายละเอียด', o.qa_note || (qaSkippedPrint(o) ? `${o.qa_skip_reason || QA_SKIP_REASON_STEP4}${o.qa_skipped_by ? ` — ${o.qa_skipped_by}` : ''}` : ''))}</td>
@@ -2405,7 +2410,6 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   const beDT = (v) => { if (!v) return ''; const d = new Date(v); const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d); const g = {}; p.forEach(x => g[x.type] = x.value); return `${+g.day}/${+g.month}/${(+g.year + 543) % 100} ${g.hour === '24' ? '00' : g.hour}:${g.minute}`; };
   const beD = (v) => { if (!v) return ''; const d = new Date(v); const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d); const g = {}; p.forEach(x => g[x.type] = x.value); return `${+g.day} / ${+g.month} / ${(+g.year + 543) % 100}`; };
   const beTime = (v) => { if (!v) return ''; const d = new Date(v); const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d); const g = {}; p.forEach(x => g[x.type] = x.value); return `${g.hour === '24' ? '00' : g.hour}.${g.minute}`; };
-  const esc = (s) => String(s ?? '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
   const money = (v) => (v == null ? '' : Number(v).toLocaleString('en-US'));
   const dept = deptNameOf(o.mtn_dept || deptForItem(o.item_type));
   const logo = logo0 || BUILTIN_LOGO;
@@ -2521,7 +2525,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   </style></head><body>
 
   <!-- ══ หัวใบ ══ -->
-  <table>
+  <table className="tbl-line">
     <tr>
       <td style="width:62%;padding:3px 5px">
         <table class="nob"><tr>
@@ -2532,7 +2536,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
       <td style="width:38%;padding:3px 5px" class="mono">MO.No. <span class="dot" style="min-width:150px">${esc(o.mo_no || '')}</span></td>
     </tr>
   </table>
-  <table>
+  <table className="tbl-line">
     <tr>
       <td style="width:78%;padding:3px 5px">
         <div>เรียน &nbsp;ผู้จัดการส่วนซ่อมบำรุง</div>
@@ -2549,7 +2553,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   </table>
 
   <!-- ══ ส่วนผู้แจ้ง + อนุมัติต้นสังกัด ══ -->
-  <table>
+  <table className="tbl-line">
     <tr>
       <!-- 🔴 ความสูงขั้นต่ำต้องเท่ากับช่องเซ็น (.sgsp 82px) — ตัวเลขนี้คือสิ่งที่กำหนดความสูงช่องเซ็น 2 ช่องขวา
            เดิม 118px ⇒ 2 ช่องบนได้ที่เซ็น 73-75px ส่วนครึ่งล่างได้ 18px (30/11 · user แจ้งว่าไม่เท่ากัน)
@@ -2579,7 +2583,7 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   </table>
 
   <!-- ══ ขั้นตอนการดำเนินการและแก้ไข ══ -->
-  <table>
+  <table className="tbl-line">
     <tr><td class="sec" colspan="2">${trI18n('ขั้นตอนการดำเนินการและแก้ไข (ซ่อมบำรุง)')}</td></tr>
     <tr>
       <td style="width:62%">
@@ -2610,8 +2614,8 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
   </table>
 
   <!-- ══ ค่าใช้จ่าย ══ -->
-  <table><tr><td class="sec">ค่าใช้จ่ายในการดำเนินการ${costErr ? ' &nbsp;<span style="font-weight:400;font-size:9px">⚠ รายการอะไหล่/ค่าแรงโหลดไม่สำเร็จ — ตัวเลขด้านล่างอาจไม่ครบ</span>' : ''}</td></tr></table>
-  <table style="table-layout:fixed"><tr>
+  <table className="tbl-line"><tr><td class="sec">ค่าใช้จ่ายในการดำเนินการ${costErr ? ' &nbsp;<span style="font-weight:400;font-size:9px">⚠ รายการอะไหล่/ค่าแรงโหลดไม่สำเร็จ — ตัวเลขด้านล่างอาจไม่ครบ</span>' : ''}</td></tr></table>
+  <table className="tbl-line" style="table-layout:fixed"><tr>
     <td style="width:50%;padding:0;border-right:none">
       <table class="tb">
         <tr><th colspan="4">${trI18n('ค่าแรงในการปฏิบัติงาน')}</th></tr>
@@ -2629,10 +2633,10 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
       </table>
     </td>
   </tr></table>
-  <table><tr><td style="text-align:right;padding:2px 6px"><b>รวมค่าแรงและค่าอะไหล่ &nbsp;(1) + (2) &nbsp;=&nbsp; <span class="dot" style="min-width:90px">${money(sumAll)}</span></b></td></tr></table>
+  <table className="tbl-line"><tr><td style="text-align:right;padding:2px 6px"><b>รวมค่าแรงและค่าอะไหล่ &nbsp;(1) + (2) &nbsp;=&nbsp; <span class="dot" style="min-width:90px">${money(sumAll)}</span></b></td></tr></table>
 
   <!-- ══ ความพึงพอใจ + ลายเซ็นท้ายใบ ══ -->
-  <table style="table-layout:fixed"><tr>
+  <table className="tbl-line" style="table-layout:fixed"><tr>
     <td style="width:50%">
       <div style="font-weight:700">${trI18n('แบบสำรวจความพึงพอใจหลังการปฏิบัติงานของหน่วยงานซ่อมบำรุง')}</div>
       <div style="font-size:9px">${trI18n('กรุณาใส่เครื่องหมาย x ลงในช่องคะแนน')}</div>
@@ -2660,11 +2664,11 @@ function printMoReportMtn(o, dparts = [], logo0, dlabor = [], cmt = NO_CMT, cost
     </td>
   </tr></table>
 
-  <table><tr><td class="note">${line('ความคิดเห็นเพิ่มเติม', '', '0')}<span style="white-space:pre-wrap">${esc(o.extra_comment || '')}</span></td></tr></table>
+  <table className="tbl-line"><tr><td class="note">${line('ความคิดเห็นเพิ่มเติม', '', '0')}<span style="white-space:pre-wrap">${esc(o.extra_comment || '')}</span></td></tr></table>
   ${note ? `<div style="font-size:7pt;margin:2pt 0 1pt;color:#333">&#9432; ${esc(note)}</div>` : ''}
   <div class="ft"><span>${[df.form_code, df.rev].filter(Boolean).join('-')}</span><span>${df.footer_note || ''}</span><span>${df.effective_date ? 'Effective : ' + df.effective_date : ''}</span></div>
 
-  ${(o.before_img || o.after_img) ? `<div class="ph"><table>
+  ${(o.before_img || o.after_img) ? `<div class="ph"><table className="tbl-line">
     <tr><td class="sec" style="width:50%">${trI18n('ภาพก่อนซ่อม/ปรับปรุง')}</td><td class="sec" style="width:50%">${trI18n('ภาพหลังซ่อม/ปรับปรุง')}</td></tr>
     <tr><td class="phc">${o.before_img ? `<img src="${esc(o.before_img)}"/>` : ''}</td><td class="phc">${o.after_img ? `<img src="${esc(o.after_img)}"/>` : ''}</td></tr>
     <tr><td colspan="2" style="font-size:9px">แนบท้ายใบ MO ${esc(o.mo_no || '')} — ${esc(dept)}</td></tr>
@@ -2777,7 +2781,7 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
      🔴 ตัดสินจากข้อมูลที่บันทึกไว้จริงเท่านั้น (mtn_teams / role / sections / position)
         ไม่รู้ = ไม่บล็อก แต่จอต้องเขียนบอก (stepAssumptions) — ห้ามเดาแทนคน */
   const { mtnTeams: myTeams, sections: mySections, position: myPosition } = useContext(UserContext);   // allUnits มาจาก prop แล้ว
-  const actorSide = actorSideOf({ mtnTeams: myTeams, role, sections: mySections, isAm: isAmTeam });
+  const actorSide = actorSideOf({ mtnTeams: moTeamsOnly(myTeams), role, sections: mySections, isAm: isAmTeam });   // ทีม PM อย่างเดียว (PD TECH) ไม่นับเป็นฝั่งช่าง · 22/12
   /* 🪪 23/11 (คำสั่ง user) — ทุกข้อความ "เซ็นช่องนี้ไม่ได้" ต้องบอกชื่อบัญชีที่กำลังใช้อยู่
      เคสจริงวันนั้น: ผจก.กดไม่ได้ ไล่ตรวจสิทธิ์/ตำแหน่ง/ขอบเขตกันทั้งวัน สุดท้าย **เข้าผิดบัญชี**
      🔴 ไม่รู้ชื่อ = ไม่ขึ้นบรรทัดนี้ (ห้ามขึ้น "บัญชี —") */
@@ -3684,6 +3688,8 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
             <Row k={trI18n("ส่วนงาน")} v={o.work_area} /><Row k="Cost Center" v={o.cost_center} />
             <Row k={trI18n("อุปกรณ์")} v={`${o.item_type || '—'} ${o.machine_no || ''}`} />
             <Row k={trI18n("ลักษณะปัญหา")} v={o.problem_characteristic} /><Row k={trI18n("รายละเอียด")} v={o.problem_detail} /><Row k={trI18n("ระบุเพิ่มเติม")} v={o.report_note} />
+            {/* 🔧 เคสเดิม + เสียซ้ำ (17/12) — ใบนี้เทียบกับใบก่อนหน้าของเครื่องเดียวกัน */}
+            <MoPastFixes machineNo={o.machine_no} characteristic={o.problem_characteristic} refAt={o.report_at} excludeId={o.id} />
             <Row k={trI18n("ต้องการเสร็จ")} v={o.want_at && beEcho(String(o.want_at).slice(0, 10))} />
             <Row k={trI18n("ผู้แจ้ง (ผลิต/QA)")} v={[o.reporter_prod, o.reporter_qa].filter(Boolean).join(' / ')} />
             {canEditStep(1) && <div style={{ marginTop: 4 }}><button onClick={() => onStep(1, true)} className="tbtn" style={{ ...btnGhost, padding: '3px 9px', fontSize: 11 }}>{trI18n('แก้ไขข้อมูลแจ้งซ่อม')}</button></div>}
@@ -3947,7 +3953,7 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         ไม่รู้ = ไม่บล็อก แต่จอต้องเขียนบอก (stepAssumptions) — ห้ามเดาแทนคน */
   const { mtnTeams: myTeams, sections: mySections, position: myPosition, allUnits } = useContext(UserContext);
   const isMobile = useIsMobile();   // 📱 ปุ่มบันทึกเกาะล่างของฟอร์มขั้น (15/10)
-  const actorSide = actorSideOf({ mtnTeams: myTeams, role, sections: mySections, isAm: isAmTeam });
+  const actorSide = actorSideOf({ mtnTeams: moTeamsOnly(myTeams), role, sections: mySections, isAm: isAmTeam });   // ทีม PM อย่างเดียว (PD TECH) ไม่นับเป็นฝั่งช่าง · 22/12
   const posRank = positionRank(myPosition);
 
   // ประเภทงานซ่อม = มุมมองทีม → กรองตามทีมของใบ (แถวไม่ตั้งทีม = 🌐 ใช้ร่วม ติดมาเสมอ)

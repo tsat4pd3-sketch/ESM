@@ -1048,12 +1048,10 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
               )}
             </>
           )}
+          tools={canRecord ? [{ key: 'add', label: 'ตั้ง Action', onClick: () => openModal() }] : undefined}
           actions={(
             <>
-              {/* ปุ่มตายตัว ≤2 (UI §6.35 · 04/11): หลัก = ตั้ง Action · รอง = โหมดจอ TV */}
-              {canRecord && (
-                <button type="button" className="pg-btn primary tv-hide" onClick={() => openModal()}>{tr('+ ตั้ง Action')}</button>
-              )}
+              {/* ปุ่มตายตัว ≤2 (UI §6.35 · 04/11): หลัก = ตั้ง Action (ปุ่ม "เพิ่ม" บน Tool Bar) · รอง = โหมดจอ TV */}
               <button type="button" className="pg-btn" onClick={() => goBoard(true)}>{tr('โหมดจอ TV')}</button>
             </>
           )}

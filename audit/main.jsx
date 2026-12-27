@@ -1,9 +1,11 @@
 import React, { Suspense, useState, useEffect } from 'react'
+import { loadAppointments } from '../src/utils/permissions'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { UserContext, Sidebar, NAV_ITEMS, NAV_GROUP_ORDER, NAV_GROUP_META, NotificationBell } from '../src/App'
 import TopHeader from '../src/components/TopHeader'
 import { CORE_SHELL } from '../src/utils/coreShell'
+import { DEFAULT_THEME } from '../src/utils/theme'
 import { motion } from 'framer-motion'
 import { railPill } from '../src/utils/motion'
 import Icon from '../src/components/Icon'
@@ -14,15 +16,23 @@ import Skeleton from '../src/components/Skeleton'
 markView()
 /* 24/11: แอปจริง App.jsx เรียก markView() ทุกครั้งที่ pathname/search เปลี่ยน (สลับแท็บ = ?tab= เปลี่ยน) — harness ใช้ MemoryRouter
    ⇒ ต้องเรียกเองตอน location เปลี่ยน ไม่งั้นเลขวิ่ง/กราฟเล่นเฉพาะตอนโหลดหน้าครั้งแรก (ตรวจ/ถ่ายคลิปแล้วไม่เหมือนแอปจริง) */
+/* `?theme=light|dark|hmi` — เลือกธีมของ harness (24/12 · ธีมกลาง STD)
+   เดิมไม่ตั้ง data-theme เลย = เปิดธีมมืดเสมอ ⇒ สวีปทุกตัวไม่เคยเห็นธีมสว่าง (ค่าตั้งต้นของ STD) สักครั้ง
+   ไม่ใส่ = ธีมเดียวกับค่าตั้งต้นของแอป (`DEFAULT_THEME` ใน `src/utils/theme.js`) */
+document.documentElement.setAttribute('data-theme', new URLSearchParams(location.search).get('theme') || DEFAULT_THEME)
 function ViewMarker() { const loc = useLocation(); useEffect(() => { markView() }, [loc.pathname, loc.search]); return null }
 /* เปิดทะเบียนเมนูให้ `audit/stdsweep.mjs` อ่าน — ตรวจว่า "คุณอยู่ตรงนี้" บนรางตรงกับหมวดจริงไหม
    (`alsoIn` = หน้าที่อยู่ 2 หมวดจริงๆ ต้องถูกไฮไลต์ทั้งคู่) */
+installThaiDateFields()   // แอปจริงติดตั้งที่ src/main.jsx
 window.__NAV = NAV_ITEMS.map(i => ({ to: i.to, group: i.group, alsoIn: i.alsoIn || null }))
 import ScrollHint from '../src/components/ScrollHint'
 import MobileNavBar from '../src/components/MobileNavBar'
 import ScanWedgeGuard from '../src/components/ScanWedgeGuard'
 import { ToastContainer } from '../src/components/Toast'
+import { installThaiDateFields } from '../src/utils/thaiDateField'
+import TipHost from '../src/components/TipHost'
 import ConfirmHost from '../src/components/ConfirmHost'   // ❓ กล่องยืนยันกลาง (18/11) — ไม่มี = askConfirm ถอยไป window.confirm แล้ว sweep วัดกล่องในแอปไม่ได้
+import '../src/styles/fonts.css'
 import '../src/index.css'
 import '../src/styles/stdBridge.css'
 
@@ -46,6 +56,7 @@ NAMES.push(...Object.keys(VARIANTS))
    🔴 เพิ่มมุมมอง/แท็บใหม่ที่มีโค้ดเป็นของตัวเอง = เติมที่นี่ในคอมมิทเดียวกัน */
 NAMES.push(
   'ProductionPlan&tab=lots',              // 🧲 แผนสั่งงานล็อต + ไทม์ไลน์ราง (PlanTimeline)
+  ...['dashboard&cc=214101', 'dashboard', 'issue&cc=214101', 'issue&sec=docs', 'receive&cc=214101&month=2027-02', 'receive&sec=order&month=2027-01', 'stock&cc=214101', 'stock&at=store', 'stock&sec=items', 'stock&sec=minmax'].map(x => `StoreUsage&fx=su&tab=${x}`),   // 🛒 Store Usage ครบ 8 หน้าย่อย (mockSu.js)
 )
 
 class EB extends React.Component {
@@ -182,6 +193,8 @@ function SidebarLab(){
   const [pinned, setPinned] = useState(false)
   const [open, setOpen] = useState(true)
   window.__setPin = setPinned
+  const [slot, setSlot] = useState(null)   // 👤 24/12 เมนูส่วนตัวใต้ชื่อที่แถบบน (เฉพาะโครง Core จอคอม)
+  const phone = window.innerWidth < 768
   const marginLeft = open ? (pinned ? 'calc(var(--rail-w) + var(--sidebar-w))' : 'var(--rail-w)') : 0
   return (
     <MemoryRouter initialEntries={[ENTRY]}><ViewMarker />
@@ -190,10 +203,11 @@ function SidebarLab(){
           <Sidebar isOpen={open} onClose={()=>setOpen(false)} onLogout={()=>{}} theme="dark" onToggleTheme={()=>{}}
             userRole="admin" userLineId={null} userEmail="a@b.c" userFullName="ทดสอบ ระบบ" userSignatureUrl={null}
             userPosition="operator" userAvatarUrl={null} remoteCode={null} onToggleRemote={()=>{}}
-            onOpenPalette={()=>{ window.__palette = (window.__palette||0)+1 }} pinned={pinned} onTogglePin={()=>setPinned(v=>!v)} />
+            onOpenPalette={()=>{ window.__palette = (window.__palette||0)+1 }} pinned={pinned} onTogglePin={()=>setPinned(v=>!v)} profileSlot={slot} realRole="admin" onOpenViewAs={()=>{}} />
           {!open && <button id="reopen" onClick={()=>setOpen(true)} style={{position:'fixed',top:10,left:14,zIndex:1100}}>☰</button>}
           <main id="mainbox" className="app-sheet" style={{ flex:1, marginLeft, minHeight:'100vh', paddingTop:14, background:'var(--bg)',
             overflowY:'auto', overflowX:'hidden', minWidth:0, transition:'margin-left 0.3s' }}>
+            {CORE_SHELL && !phone && <TopHeader navItem={NAV_ITEMS.find(n => n.to === String(ENTRY).split('?')[0])} pathname={String(ENTRY).split('?')[0]} userName="ทดสอบ ระบบ" profileRef={setSlot} />}
             <ShellPage />
           </main>
         </div>
@@ -221,13 +235,13 @@ function App(){
       <UserContext.Provider value={CTX}>
         {/* จำลองโครงเดียวกับ App จริง: main เลื่อนแนวตั้งอย่างเดียว */}
         {/* 📺 ?tvshell=1: main ไม่เลื่อนเอง (ทั้งเอกสารเลื่อน) เหมือน App จริง — ตัววนจอแบ่งส่วนด้วย window.scrollTo */}
-        <main id="mainbox" style={{ flex:1, minHeight:'100vh', paddingTop:14, background:'var(--bg)',
+        <main id="mainbox" style={{ flex:1, minHeight: matchMedia('(max-width:768px)').matches ? 0 : '100vh', paddingTop:14, background:'var(--bg)',
           ...(TV_SHELL ? { overflowX:'clip' } : { overflowY:'auto', overflowX:'hidden' }), minWidth:0 }}>
           {/* 🧭 20/12 ต้นแบบแถบบน Core — เฉพาะ localStorage esm_shell=core (uishot LS=) · ปิด = harness เดิมเป๊ะ */}
-          {CORE_SHELL && <TopHeader navItem={NAV_ITEMS.find(n => n.to === String(ENTRY).split('?')[0])} pathname={String(ENTRY).split('?')[0]} userName="2102899 ตัวอย่าง ผู้ใช้" />}
+          {CORE_SHELL && !matchMedia('(max-width:768px)').matches /* มือถือไม่มีแถบบน เหมือน App จริง */ && <TopHeader navItem={NAV_ITEMS.find(n => n.to === String(ENTRY).split('?')[0])} pathname={String(ENTRY).split('?')[0]} userName="2102899 ตัวอย่าง ผู้ใช้" />}
           <ScrollHint/><EB><Suspense fallback={<div>loading</div>}>{C ? <C {...(VARIANTS[name] || {})}/> : null}</Suspense></EB>
           {/* ToastContainer ต้องมีในหน้าปกติด้วย (05/10) — เดิมมีแค่ใน FeedbackLab ⇒ toast จากหน้าอื่น (เช่น "ขอบเขตนอกสังกัด" ของบอร์ด KPI) ไม่โผล่ ตรวจอัตโนมัติไม่ได้ */}
-          <ToastContainer/><ConfirmHost/>
+          <ToastContainer/><ConfirmHost/><TipHost/>
         </main>
         {/* 📺 ?tvshell=1 — กรอบจอ TV (16/10) · แถบบน + body.esm-tv-shell เหมือนบัญชี display ในแอปจริง */}
         {TV_SHELL && <Suspense fallback={null}><TvShellHarness/></Suspense>}
@@ -272,7 +286,22 @@ function BellLab(){
   )
 }
 
+/* ?p=__askbot — 💬 แชทถามข้อมูล (21/12) อยู่ใน App shell เหมือนกระดิ่ง ⇒ crashsweep รายหน้ามองไม่เห็น
+   ?p=__askbot&askdt=1 = ข้อมูลค้นปัญหา + กราฟรายเดือน (mockSupabase ASK_DT) */
+const AskBotLazy = React.lazy(() => import('../src/components/AskBot'))
+const AskBotLab = () => (
+  <MemoryRouter initialEntries={[ENTRY]}><ViewMarker />
+    <UserContext.Provider value={{ ...CTX, role:'admin' }}>
+      <EB><Suspense fallback={null}><AskBotLazy /></Suspense></EB>
+      <ToastContainer/><ConfirmHost/>
+    </UserContext.Provider>
+  </MemoryRouter>
+)
+
 window.__PAGES = NAMES
 const only = new URLSearchParams(location.search).get('p')
+/* 👥 ?appoint=act02:committee|act02:lead=pr|act02:auditor|act02:member|kyt=1 — จำลองการแต่งตั้งทีม (26/12 · `act_my_access` ใน mockSupabase)
+   โหลดก่อนวาดหน้าแรก แบบเดียวกับ App จริง (permsLoaded รอ loadAppointments) */
+if (new URLSearchParams(location.search).get('appoint')) await loadAppointments()
 createRoot(document.getElementById('root')).render(
-  only === '__sidebar' ? <SidebarLab/> : only === '__sidebar2' ? <WideSidebarLab/> : only === '__sidebar3' ? <WideSidebarLab panel /> : only === '__feedback' ? <FeedbackLab/> : only === '__bell' ? <BellLab/> : <App/>)
+  only === '__sidebar' ? <SidebarLab/> : only === '__sidebar2' ? <WideSidebarLab/> : only === '__sidebar3' ? <WideSidebarLab panel /> : only === '__feedback' ? <FeedbackLab/> : only === '__bell' ? <BellLab/> : only === '__askbot' ? <AskBotLab/> : <App/>)

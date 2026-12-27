@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import SortTable from '../components/SortTable';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -450,16 +451,15 @@ export default function WiBuilder() {
   const selectedRow = useMemo(() => (list || []).find(r => r.id === selectedId) || null, [list, selectedId]);
 
   const needDoc = tab !== 'list';
-  const actions = (
+  /* 25/12 (UI §6.74): เพิ่ม/แก้ไข = ปุ่มมาตรฐานบน Tool Bar · ใบที่ส่งเซ็นแล้วแก้ไม่ได้ ⇒ ปุ่ม "เปิดดู" แยก */
+  const canOpenEdit = !!selectedRow && wiEditable(selectedRow.status);
+  const listTools = tab !== 'list' ? [] : [
+    canEditPerm && { key: 'add', label: tr('เพิ่ม'), disabled: busy || !me, onClick: createNew },
+    { key: 'edit', disabled: !canOpenEdit, onClick: () => openDoc(selectedRow.id, 'edit') },
+    selectedRow && !canOpenEdit && { key: 'view', glyph: '👁️', label: tr('เปิดดู'), onClick: () => openDoc(selectedRow.id, 'preview') },
+  ].filter(Boolean);
+  const actions = !needDoc || !doc ? null : (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-      {tab === 'list' && canEditPerm && <BusyButton bare type="button" style={btnPrimary} disabled={busy || !me} onClick={createNew}>{tr('+ เพิ่ม')}</BusyButton>}
-      {tab === 'list' && (
-        <button type="button" style={{ ...btn, opacity: selectedRow ? 1 : 0.45, cursor: selectedRow ? 'pointer' : 'not-allowed' }}
-          disabled={!selectedRow}
-          onClick={() => selectedRow && openDoc(selectedRow.id, wiEditable(selectedRow.status) ? 'edit' : 'preview')}>
-          {selectedRow && !wiEditable(selectedRow.status) ? tr('เปิดดู') : tr('แก้ไข')}
-        </button>
-      )}
       {needDoc && doc && !ro && <BusyButton bare type="button" style={dirty ? btnPrimary : btn} disabled={busy || !dirty} onClick={() => save()}>{dirty ? <><Icon glyph="💾" size="1em" /> {tr("บันทึก")}</> : tr("บันทึกแล้ว")}</BusyButton>}
       {needDoc && doc && !ro && <BusyButton bare type="button" style={btnPrimary} disabled={busy} onClick={submit}>{<><Icon glyph="✍️" size="1em" /> {tr('ส่งเซ็น')}</>}</BusyButton>}
       {needDoc && doc && doc.status === 'approved' && canEditPerm && <BusyButton bare type="button" style={btn} disabled={busy} onClick={newRev}>{tr('ออก Rev ใหม่')}</BusyButton>}
@@ -472,7 +472,7 @@ export default function WiBuilder() {
     <Page>
       <PageHeader icon="📘" title={tr("WI การใช้โปรแกรม")}
         tabs={TABS} tab={tab} onTab={setTab} actions={actions}
-        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => setTick(x => x + 1) }]} />
+        tools={[{ key: 'refresh', label: tr('รีเฟรช'), onClick: () => setTick(x => x + 1) }, ...listTools]} />
 
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onFile} />
 
@@ -500,7 +500,7 @@ export default function WiBuilder() {
             : (
               <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <SortTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                     <thead>
                       <tr style={{ background: 'var(--core-head)' }}>
                         {[
@@ -554,7 +554,7 @@ export default function WiBuilder() {
                         );
                       })}
                     </tbody>
-                  </table>
+                  </SortTable>
                 </div>
                 <div style={{ padding: '8px 14px', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>
                   {tr('แสดง')} {shown.length} {tr('จาก')} {list.length} {tr('รายการ')}

@@ -54,18 +54,18 @@ export const THRESH = {
 export const SUGGEST_CYCLES = [7, 14, 30, 60, 90];
 
 export const PRIORITY = {
-  1: { key: 1, label: 'ด่วน',          color: '#ef4444', hint: 'ทำภายในวันนี้-พรุ่งนี้' },
-  2: { key: 2, label: 'ภายในสัปดาห์', color: '#f59a3f', hint: 'ก่อนเสี่ยงเสียครั้งถัดไป' },
-  3: { key: 3, label: 'ปรับปรุง',      color: '#4a90e0', hint: 'ลดการเสียระยะยาว / ลดงานที่ไม่จำเป็น' },
+  1: { key: 1, label: 'ด่วน',          color: 'var(--red)', hint: 'ทำภายในวันนี้-พรุ่งนี้' },
+  2: { key: 2, label: 'ภายในสัปดาห์', color: 'var(--amber)', hint: 'ก่อนเสี่ยงเสียครั้งถัดไป' },
+  3: { key: 3, label: 'ปรับปรุง',      color: 'var(--blue)', hint: 'ลดการเสียระยะยาว / ลดงานที่ไม่จำเป็น' },
 };
 
 export const TREND_META = {
-  worse:  { label: 'แย่ลง',        icon: '▲', color: '#ef4444' },
-  new:    { label: 'เริ่มเสียใหม่', icon: '▲', color: '#ef4444' },
-  stable: { label: 'ทรงตัว',       icon: '■', color: '#9aa3a0' },
-  better: { label: 'ดีขึ้น',        icon: '▼', color: '#3dd65c' },
-  quiet:  { label: 'ไม่เสียเลย',    icon: '●', color: '#3dd65c' },
-  nodata: { label: 'ไม่รู้ชั่วโมงเดิน', icon: '?', color: '#9aa3a0' },
+  worse:  { label: 'แย่ลง',        icon: '▲', color: 'var(--red)' },
+  new:    { label: 'เริ่มเสียใหม่', icon: '▲', color: 'var(--red)' },
+  stable: { label: 'ทรงตัว',       icon: '■', color: 'var(--muted)' },
+  better: { label: 'ดีขึ้น',        icon: '▼', color: 'var(--green)' },
+  quiet:  { label: 'ไม่เสียเลย',    icon: '●', color: 'var(--green)' },
+  nodata: { label: 'ไม่รู้ชั่วโมงเดิน', icon: '?', color: 'var(--muted)' },
 };
 
 const DAY_MS = 86400000;

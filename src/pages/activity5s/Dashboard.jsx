@@ -19,6 +19,8 @@ import { buildTeamChart } from '../../utils/teamChart';
 import { ACT_CODE, S_GROUPS, S_GROUP_LABEL, isAuditorRole } from './labels.js';
 import Follow5s from './follow5s';
 import { auditorState, auditorStats, marksOf, passOf, ranking, summarize } from './dash.js';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const sel = { width: 'auto', maxWidth: 240, padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14 };
@@ -38,7 +40,7 @@ function useDashData(year, tick) {
         fetchAllPages(() => supabase.from('act02_audit').select('act_audit, audit_no, audit_type, act_area, team, auditors, audited_at, percent_score, result, status').eq('year', year), { orderBy: 'act_audit' }),
         fetchAllPages(() => supabase.from('act02_team').select('act_team, employee_code, employee_name, role, unit, team, act_area, status').eq('year', year), { orderBy: 'act_team' }),
         fetchAllPages(() => supabase.from('act02_audit_plan').select('act_audit_plan, month, round, team').eq('year', year), { orderBy: 'act_audit_plan' }),
-        fetchAllPages(() => supabase.from('act02_task').select('act_task, parent_id, sort_no, title, start_date, end_date, progress, owner_code, owner_name, unit, done_on, note').eq('year', year), { orderBy: 'act_task' }),
+        fetchAllPages(() => supabase.from('act_task').select('act_task, parent_id, sort_no, title, start_date, end_date, progress, owner_code, owner_name, unit, done_on, note').eq('activity', 'act02').eq('year', year), { orderBy: 'act_task' }),
         supabase.from('act02_setting').select('setting_key, setting_value'),
       ]);
       const ids = aud.rows.filter(a => a.status === 'COMPLETED').map(a => a.act_audit);
@@ -134,8 +136,8 @@ function SimpleTable({ cols, rows, rowKey, empty, onRow, fill = false }) {
   const lastBorder = (i) => (i === cols.length - 1 ? 'none' : td.borderRight);
   return (
     <div ref={fill ? ref : undefined} style={{ ...panel, padding: 0, overflow: 'auto', ...(fit ? { height: fitH } : { maxHeight: fill ? '62vh' : '50vh' }) }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', ...(fit ? { height: '100%' } : null) }}>
-        <thead><tr>{cols.map((c, i) => <th key={c.key} style={{ ...th, textAlign: c.align || 'left', width: c.width, borderRight: i === cols.length - 1 ? 'none' : th.borderRight }}>{tr(c.label)}</th>)}</tr></thead>
+      <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', ...(fit ? { height: '100%' } : null) }}>
+        <thead><tr>{cols.map((c, i) => <th key={c.key} style={{ ...th, textAlign: c.align || 'left', borderRight: i === cols.length - 1 ? 'none' : th.borderRight }}>{tr(c.label)}</th>)}</tr></thead>
         <tbody>
           {rows.map((r, ri) => (
             <tr key={rowKey(r)} onClick={onRow ? () => onRow(r) : undefined} style={{ cursor: onRow ? 'pointer' : undefined, height: 1 }}>
@@ -147,7 +149,7 @@ function SimpleTable({ cols, rows, rowKey, empty, onRow, fill = false }) {
             <tr aria-hidden="true">{cols.map((c, i) => <td key={c.key} style={{ ...td, padding: 0, borderRight: lastBorder(i) }} />)}</tr>
           )}
         </tbody>
-      </table>
+      </SortTable>
     </div>
   );
 }
@@ -181,7 +183,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
   const needle = q.trim().toLowerCase();
 
   const filters = (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <ActFilterBar>
       {yearPick}
       {sec === 'summary' && (
         <>
@@ -215,7 +217,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
         </>
       )}
       {!data && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
-    </div>
+    </ActFilterBar>
   );
 
   const noAudit = data && !data.audits.length && (
@@ -260,7 +262,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{kind === 'factory' ? tr('โรงงาน') : tr('สำนักงาน')}</div>
               <SimpleTable fill rows={rank[kind]} rowKey={r => r.id} empty={tr('ยังไม่มีผลตรวจ')}
                 cols={[
-                  { key: 'no', label: tr("ลำดับ"), width: 56, align: 'right', render: (_r, i) => i + 1 },
+                  { key: 'no', label: tr("ลำดับ"), align: 'right', render: (_r, i) => i + 1 },
                   { key: 'name', label: tr("พื้นที่"), render: r => `${r.code} ${r.name}` },
                   ...S_GROUPS.map((g, i) => ({ key: g, label: `${tr("ส")}${i + 1}`, align: 'right', render: r => f2(r.groups[i]) })),
                   { key: 'avg', label: tr("เฉลี่ย"), align: 'right', render: r => <b>{f2(r.average)}</b> },
@@ -288,7 +290,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
         </div>
         <SimpleTable fill rows={rows} rowKey={r => r.code} empty={aud.total ? tr('ไม่พบผู้ตรวจตามตัวกรอง') : tr('ยังไม่มีผู้ตรวจของปีนี้ (ตั้งที่ Setting → ทีม บทบาท "ทีมตรวจ")')} onRow={setPicked}
           cols={[
-            { key: 'code', label: tr("รหัส"), render: r => <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{r.code}</span> },
+            { key: 'code', label: tr("รหัส"), render: r => r.code },
             { key: 'name', label: tr("ชื่อ - นามสกุล"), render: r => r.name || '-' },
             { key: 'team', label: tr("ทีม"), render: r => `${tr('ทีม')} ${r.team}` },
             { key: 'planned', label: tr("แผนรวม"), align: 'right' },
@@ -328,7 +330,7 @@ export default function Dashboard5s({ sec, year, yearPick, areas, tick, q, onLoa
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       {body}
       {picked && (
-        <Modal title={<>{picked.code} {picked.name}</>} width={620} onClose={() => setPicked(null)}
+        <Modal title={<>{picked.code} {picked.name}</>} onClose={() => setPicked(null)}
           sub={<>{tr('ทีม')} {picked.team} · {tr('แผน')} {picked.planned} · {tr('ตรวจจริง')} {picked.actual} · {f2(picked.percent)}%</>}
           footer={<button className="pg-btn" onClick={() => setPicked(null)}>{tr('ปิด')}</button>}>
             <SimpleTable rows={picked.audits} rowKey={r => r.act_audit} empty={tr('ยังไม่มีประวัติการเข้าตรวจ')}

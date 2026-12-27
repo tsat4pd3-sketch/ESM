@@ -18,7 +18,8 @@ const sets = {
 for (const [name, [dash, setting]] of Object.entries(sets)) {
   test(`${name}: เมนูที่ชื่อตรงกันเรียงลำดับเดียวกัน Dashboard ↔ Setting`, () => {
     const dl = dash.map(s => s.label);
-    const sl = setting.map(s => s.label);
+    /* 27/12 หัวข้อ strategy ฝั่ง Setting ที่รวมเกณฑ์ผ่านไว้แถวเดียว ใช้ชื่อ "ตั้งค่ารายปี" = คู่ของ "กลยุทธ์" ฝั่ง Dashboard */
+    const sl = setting.map(s => (s.key === 'strategy' && s.label === 'ตั้งค่ารายปี' ? 'กลยุทธ์' : s.label));
     const shared = dl.filter(l => sl.includes(l));
     assert.ok(shared.length >= 3, `${name}: ควรมีอย่างน้อย กลยุทธ์ · แผนงาน · ทีม`);
     assert.deepEqual(sl.filter(l => shared.includes(l)), shared, `${name}: ลำดับ Setting ไม่ตรง Dashboard`);

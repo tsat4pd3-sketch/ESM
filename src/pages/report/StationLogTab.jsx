@@ -1,6 +1,7 @@
 /* 📋 แท็บ `StationLogTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
 import { useContext, useState, useRef, useEffect, useMemo } from 'react';
+import SortTable from '../../components/SortTable';
 import { CHECKIN_UNIT_COLS, logTeamOf, logSectionOf } from '../../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
@@ -13,6 +14,7 @@ import { loadCompanyCalendar, DAY_TYPE_META, getDayType } from '../../utils/comp
 import { useOrgTeams, useOrgSections } from '../../utils/useOrgSections';
 import { loadLinesRes } from '../../utils/useProductionLines';
 import TimeRangeBar from '../../components/TimeRangeBar';
+import SearchInput from '../../components/SearchInput';
 import Segmented from '../../components/Segmented';
 import { ALL, SHIFT_OPTIONS } from '../../utils/filterLabels';
 import useTimeRange from '../../utils/useTimeRange';
@@ -45,6 +47,7 @@ export function StationLogTab() {
   const [stationSection, setStationSection] = useState(() => urlParam('sec') ?? '');
   const [stationTeam, setStationTeam] = useState(urlTeam);
   const [stationShift, setStationShift] = useState(() => urlPick('shift', ['day', 'night'], ''));
+  const [q, setQ] = useState('');   // 🔍 ค้นรหัส/ชื่อ (21/12 · ตารางคน/เช็คชื่อ)
   const stationSeedRef = useRef(urlParam('station'));   // ?station=<id> — ใช้ครั้งแรกที่ลิสต์จุดงานมีของ
   const [calLoaded, setCalLoaded] = useState(false);
 
@@ -129,7 +132,8 @@ export function StationLogTab() {
     // แถว legacy ไม่มี shift: Team C = กะเช้าตลอด (ห้ามโผล่กะดึก) · A/B ไม่รู้รอบหมุนจริง แสดงทั้งสองกะ
     { key: 'shift', label: 'กะ', value: stationShift === 'day' ? trI18n('เช้า') : stationShift === 'night' ? trI18n('ดึก') : '', on: !!stationShift,
       test: r => (r.shift ? r.shift === stationShift : !(stationShift === 'night' && r._team === 'C')) },
-  ], [stationTeam, stationShift]);
+    { key: 'q', label: 'คำค้น', value: q.trim(), on: !!q.trim(), test: r => [r.employees?.employee_id_code, r.employees?.name].some(v => String(v ?? '').toLowerCase().includes(q.trim().toLowerCase())) },
+  ], [stationTeam, stationShift, q]);
 
   const filteredRows = useMemo(() => {
     const on = stationFilters.filter(f => f.on !== false);
@@ -138,7 +142,7 @@ export function StationLogTab() {
 
   const emptyKind = emptyKindOf({ loading, error: loadErr, total: rows.length, shown: filteredRows.length });
   const emptyWhy = useMemo(() => (emptyKind === 'filtered' ? blameEmpty(rows, stationFilters) : null), [emptyKind, rows, stationFilters]);
-  const clearStationFilter = (key) => { if (key === 'team') setStationTeam(''); else if (key === 'shift') setStationShift(''); };
+  const clearStationFilter = (key) => { if (key === 'team') setStationTeam(''); else if (key === 'shift') setStationShift(''); else if (key === 'q') setQ(''); };
 
   const handlePrintStation = () => {
     const todayStr = new Date().toLocaleDateString(dateLocale(), { dateStyle: 'long' });
@@ -202,6 +206,7 @@ table{border-collapse:collapse;width:100%}
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
         </select>
         <Segmented value={stationShift} onChange={setStationShift} options={SHIFT_OPTIONS} label={trI18n('กะ')} />
+        <SearchInput value={q} onChange={setQ} fields={trI18n('รหัส / ชื่อ')} grow={false} />
         <span className="spacer" />
         <span className="filter-count">{loadErr ? '—' : filteredRows.length} {trI18n('รายการ')}</span>
         {canExport && (
@@ -224,7 +229,7 @@ table{border-collapse:collapse;width:100%}
 
       {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-          <table style={{ minWidth: 520 }}>
+          <SortTable style={{ minWidth: 520 }}>
             <thead>
               <tr>
                 <th>{trI18n('วันที่')}</th>
@@ -263,7 +268,7 @@ table{border-collapse:collapse;width:100%}
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

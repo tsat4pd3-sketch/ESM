@@ -15,3 +15,12 @@ export function fmtDur(min) {
   const dd = Math.floor(h / 24), hh = h % 24;
   return hh ? `${dd} ${unitDays(dd)} ${hh} ${tr('ชม.')}` : `${dd} ${unitDays(dd)}`;
 }
+
+/** นาที → "30 ชม. 15 น." — เหมือน `fmtDur` แต่ไม่ปัดเป็น "วัน" (ยอดรวมหลายเครื่อง/หลายใบ 30 ชม. ไม่ใช่ "1 วัน") */
+export function fmtHourMin(min) {
+  if (min == null || !Number.isFinite(min)) return '—';
+  const m = Math.round(min);
+  if (m < 60) return `${m} ${tr('น.')}`;
+  const rest = m % 60;
+  return rest ? `${Math.floor(m / 60)} ${tr('ชม.')} ${rest} ${tr('น.')}` : `${Math.floor(m / 60)} ${tr('ชม.')}`;
+}

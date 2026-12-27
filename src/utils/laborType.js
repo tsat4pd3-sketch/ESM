@@ -5,14 +5,16 @@
 //   ⚠️ ช่างส่วนใหญ่อยู่ระดับแผนก (department) ไม่ใช่ section → ต้องเช็คแผนกก่อนเสมอ
 // ช่าง = พนักงานแผนก/ส่วน MTN/JIG/DIE (indirect) มี employee_skills เหมือน operator แค่คนละชุด
 
+import { themed } from './statusTone.js';
+
 // heuristic fallback เมื่อ node ยังไม่ตั้ง labor_type ในผังองค์กร
 const PROD_RE = /PD\s?\d|GOR|HYDRO|ASSY|ASSEMBLY|WELD|PRESS|LASER|BEND|LINE|FENDER|APRON|STAMP|SPOT/i;
 const INDIRECT_RE = /MTN|MAINT|ซ่อม|JIG|DIE|\bQA\b|QC|STORE|สโตร์|คลัง|WAREHOUSE|RACK|LOGISTIC|โลจิสติก|PLAN|วางแผน|ADMIN|ธุรการ|SALE|ขาย|HR|บุคคล|ENG|วิศว/i;
 
-export const LABOR_META = {
+export const LABOR_META = themed({
   direct:   { label: 'Direct (ผลิต)',      short: 'Direct',   icon: '🔧', color: '#22c55e' },
   indirect: { label: 'Indirect (สนับสนุน)', short: 'Indirect', icon: '🗂️', color: '#4d9fff' },
-};
+});
 
 /** สร้าง Map<CODE/NAME_UPPER, 'direct'|'indirect'> จาก org_nodes (ทั้ง section + department) ที่ตั้งไว้ */
 export function buildLaborMap(orgNodes) {

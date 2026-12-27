@@ -7,6 +7,7 @@
    · ค่าแรง/อะไหล่รายแถว + เลข PR โหลดเป็นก้อน (fetchByIds chunk) · โหลดล้ม = เขียนบนจอ ห้ามโชว์ 0
    · สรุปตัวเลขทั้งหมดอยู่ `summarizeMachineHistory()` ห้ามคิดในไฟล์นี้
    ══════════════════════════════════════════════════════════════════════════════════════ */
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { fetchByIds } from '../utils/fetchByIds';
@@ -21,7 +22,6 @@ import { toast } from './Toast';
 
 import { tr, dateLocale } from '../utils/i18n';
 import Icon from './Icon';
-const fmtMin = (m) => (m == null ? '—' : m >= 60 ? `${(m / 60).toFixed(1)} ${tr("ชม.")}` : `${Math.round(m)} ${tr("นาที")}`);
 const fmtBaht = (v) => (v == null ? '—' : `${Number(v).toLocaleString(dateLocale(), { maximumFractionDigits: 0 })} ${tr("บาท")}`);
 
 function Card({ t, v, h }) {
@@ -186,7 +186,7 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
                 ⏱ {tr("เวลาซ่อมของช่าง ≠ เวลาเครื่องหยุด (downtime ของไลน์อยู่ที่ /mtn-analysis — นับเต็มแม้ส่งภายนอก")})
               </div>
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead><tr>
                     <th style={th}>{tr('แจ้งเมื่อ')}</th><th style={th}>{tr('เลข MO')}</th><th style={th}>{tr('สถานะ')}</th><th style={th}>{tr('ประเภท')}</th>
                     <th style={th}>{tr('ปัญหา / วิธีแก้')}</th><th style={th}>{tr('ช่าง')}</th><th style={th}>PR</th>

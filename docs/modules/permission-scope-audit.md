@@ -642,6 +642,10 @@ migration `supabase/migrations/20261020_rls_scope_net_fn_main.sql` · **apply �
 
 ---
 
+## 🔐 ปิดรู `position` ที่ `protect_profile_role()` (2026-12-21 · คำสั่ง user · ด่าน `cc-scope-trigger-columns`)
+`profiles.position` (ตำแหน่งที่ปฏิบัติงาน) ใช้ตัดสินการเซ็นใบ MO · อนุมัติใบตรวจ · `can_ai_assist()` แต่เจ้าของบัญชียิง API แก้เองได้ ⇒ แก้ได้เฉพาะ admin (`/add-user`)
+migration `20261221_protect_profile_position_main.sql`
+
 ## 🔐 ปิดรู `resp_cost_centers` ที่ `protect_profile_role()` (2026-10-20 · QC audit · ด่าน `cc-scope-trigger-columns`)
 
 คอลัมน์ `profiles.resp_cost_centers` (เพิ่ม 16/10 · แกนที่ 2 ของชั้น ③) **ไม่ได้อยู่ในรายการที่ trigger กัน**

@@ -28,6 +28,25 @@ export function passOf(settings, year) {
   return { self, committee, factory: place('factory'), office: place('office') };
 }
 
+/* ⚙️ ตั้งค่ารายปี (27/12): เกณฑ์ 4 ค่าต่อปี · คีย์ใน act02_setting = `pass_<self|committee>:<ปี>:<factory|office>` (ชุดเดียวกับ passOf) */
+export const PASS_FIELDS = [
+  { key: 'self:factory', label: 'Self โรงงาน' }, { key: 'self:office', label: 'Self สำนักงาน' },
+  { key: 'committee:factory', label: 'Committee โรงงาน' }, { key: 'committee:office', label: 'Committee สำนักงาน' },
+];
+export const passKey = (field, year) => { const [kind, place] = field.split(':'); return `pass_${kind}:${year}:${place}`; };
+/** แถวต่อปีของเกณฑ์ที่ตั้งไว้ (ปีที่ยังไม่ตั้งรายที่ = ไม่มีช่องนั้น ไม่เดาค่า) */
+export function passRows(settings) {
+  const by = new Map();
+  for (const r of settings || []) {
+    const m = /^pass_(self|committee):(\d{4}):(factory|office)$/.exec(r.setting_key);
+    if (!m) continue;
+    const y = Number(m[2]);
+    if (!by.has(y)) by.set(y, { year: y });
+    by.get(y)[`${m[1]}:${m[3]}`] = num(r.setting_value);
+  }
+  return [...by.values()].sort((a, b) => b.year - a.year);
+}
+
 /** เส้นเป้าบนกราฟ: เลือกที่แล้ว = เส้นของที่นั้น · ทั้งหมดและ 2 ที่เท่ากัน = เส้นเดียว · ต่างกัน = 2 เส้น */
 export function marksOf(pass, kind, areaType) {
   const f = pass.factory[kind];

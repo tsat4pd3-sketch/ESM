@@ -6,21 +6,13 @@
  * · สัญลักษณ์/หัวข้อ = จากช่อง `checkgrid` ของฟอร์ม · สีบนกระดาษ = `GRID_COLORS[].print`
  * · ⚠️ ข้อความบังคับเมื่อมีตัวเติมอัตโนมัติ: บอกว่าระบบเติมได้กี่ข้อจากทั้งหมด (กันใบอ้างเกินจริง — กติกาเดิมของ BBS)
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot } from '../utils/docForms';
 import tsLogoUrl from '../assets/TS logo.png';
 import { cellGlyph, markOf, colorOf, isItemGrid, groupNoteKey, itemAutoOf, itemRows } from '../utils/checkGrid';
 import { monthsShort, yearDisplay } from '../utils/dateFormat';
 import { dateLocale } from '../utils/i18n';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-async function urlToDataUrl(url) {
-  if (!url) return '';
-  try {
-    const blob = await (await fetch(url)).blob();
-    return await new Promise((resolve) => { const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = () => resolve(''); fr.readAsDataURL(blob); });
-  } catch { return ''; }
-}
 
 export async function printGridSheet({ defName, cfg, sheet, month, days, employees = [], cells = {}, notes = {}, signoff = null, autoSourceLabel = '' }) {
   const docKey = cfg?.docKey || null;

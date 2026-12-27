@@ -2,12 +2,12 @@
    รายงานภายใน (ยังไม่มีเลขฟอร์มทางการ) → ห่อด้วย withDocFoot(html, 'npi_ppap_checklist')
    doc_control ตั้งเลขฟอร์ม/Rev/ช่องลายเซ็นเองที่ /doc-forms — ห้าม hardcode ที่นี่ (UI §6.6)
    ⚠️ ฝั่งเอกสาร: ห้ามใช้ InfoMore/พับข้อความ — ทุกอย่างต้องอยู่บนกระดาษ */
+import { esc } from './printHelpers.js';
 import { docFormSync, withDocFoot, sigAt } from '../utils/docForms';
 import { DELIV_STATUS, PPAP_STATUS, ppapProgress } from '../utils/npi';
 import { fmtDateFull } from '../utils/dateFormat';
 import { tr } from '../utils/i18n.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function buildPpapChecklistHtml({ project, part, delivs, phases, today }) {
   const df = docFormSync('npi_ppap_checklist', { title: 'PPAP Submission Checklist', sig_blocks: ['Prepared By', 'Checked By', 'Approved By'] });

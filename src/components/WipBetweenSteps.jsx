@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo } from 'react';
+import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
 import { loadProductionLines } from '../utils/useProductionLines';
 import { lineScope } from '../utils/sectionScope';   // ขอบเขตไลน์ = ของกลางตัวเดียว (09/11)
@@ -11,6 +12,8 @@ import { fetchAllPages } from '../utils/fetchByIds';
 import { openOnly } from '../utils/shipStatus';
 
 import { tr, dateLocale } from '../utils/i18n';
+import useRowPick from './RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
+import { usePageTools } from './Page';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 /* ═══ 📦 WIP ระหว่างขั้น (เฟส 1 · 2026-08-18) — แท็บใน /line-stock ═══
@@ -150,6 +153,11 @@ export default function WipBetweenSteps() {
     } finally { setSaving(false); }
   };
 
+  const startCount = (mat) => { setCounting({ bufferKey: mat, label: `${mat}` }); setCountQty(''); setCountNote(''); };
+  /* หลายตารางต่อหน้า ⇒ คีย์ = สาย + พาร์ท (พาร์ทเดียวอยู่ได้หลายสาย) */
+  const pick = useRowPick(scopedChains.flatMap(c => c.steps.map(s => ({ k: `${c.parentMat}|${s.mat}`, mat: s.mat }))), r => r.k);
+  usePageTools(canAdjust ? [pick.tool('count', r => startCount(r.mat), { label: tr('นับจริง') })].filter(Boolean) : null);
+
   if (loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังคำนวณ WIP จากใบผลิต…')}</div>;
 
   return (
@@ -209,19 +217,19 @@ export default function WipBetweenSteps() {
               </div>
             )}
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                 <thead>
                   <tr style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'left' }}>
                     <th style={{ padding: '4px 8px' }}>{tr('ขั้น (OP)')}</th>
                     <th style={{ padding: '4px 8px' }}>{tr('สถานี · สะสม')}</th>
                     <th style={{ padding: '4px 8px', textAlign: 'right' }}>{tr('ผ่านขั้นนี้แล้ว ยังไม่ถึงปลายทาง')}</th>
                     {net && <th style={{ padding: '4px 8px', textAlign: 'right' }}>{tr('ต้องทำเพิ่ม')}</th>}
-                    <th style={{ padding: '4px 8px' }}></th>
+                    {!pick.on && <th style={{ padding: '4px 8px' }}></th>}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(r => (
-                    <tr key={r.mat} style={{ borderTop: '1px solid var(--border)' }}>
+                    <tr key={r.mat} {...(canAdjust ? pick.row({ k: `${pm}|${r.mat}`, mat: r.mat }, x => startCount(x.mat)) : null)} style={{ borderTop: '1px solid var(--border)' }}>
                       <td style={{ padding: '7px 8px' }}>
                         <b style={{ fontFamily: 'monospace' }}>{r.mat}</b>
                         {r.seq != null && <span style={{ ...chip('rgba(14,165,233,0.1)', '#0ea5e9'), marginLeft: 6 }}>OP {r.seq}</span>}
@@ -271,18 +279,18 @@ export default function WipBetweenSteps() {
                             : <span style={chip('rgba(61,214,92,0.12)', 'var(--accent)')}>{tr('พอแล้ว ✓')}</span>}
                         </td>
                       )}
-                      <td style={{ padding: '7px 8px', textAlign: 'right' }}>
+                      {!pick.on && <td style={{ padding: '7px 8px', textAlign: 'right' }}>
                         {canAdjust && (
-                          <button onClick={() => { setCounting({ bufferKey: r.mat, label: `${r.mat}` }); setCountQty(''); setCountNote(''); }}
+                          <button onClick={() => startCount(r.mat)}
                             style={{ fontSize: 11, padding: '4px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer' }}>
                             <Icon glyph="📋" size="1em" /> {tr("นับจริง")}
                           </button>
                         )}
-                      </td>
+                      </td>}
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
           </div>
         );

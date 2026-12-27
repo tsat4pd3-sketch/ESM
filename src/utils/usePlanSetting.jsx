@@ -1,5 +1,6 @@
 /* ══ 📅 Setting → แผนงาน (ทุกกิจกรรม · 28/11) — ตาราง + ฟอร์ม เพิ่ม/แก้ไข/ลบ แผนงาน 2 ชั้น · คืน { tools, body, rows } ══
-   ใช้กับ: 5S (`act02_task`) · กิจกรรมอื่น (`act_task` + `activity`) · Smart Factory มีของตัวเอง (ผูกโครงการ)
+   ทุกกิจกรรมใช้ตารางเดียว `act_task` แยกด้วย `activity` (27/12 รวม 4 ตาราง) · แถวที่มี `chk_topic` = แผนตรวจรายสัปดาห์ (Lean/Safety)
+     แผนตรวจโชว์บน Gantt อย่างเดียว แก้ที่ Setting → แบบตรวจ (คอลัมน์สัปดาห์ที่ตรวจ)
    · คลิกแถว = เลือก (แก้ไข/ลบ) · ดับเบิลคลิก = แก้ไข · ลบข้อหลัก = ข้อย่อยหายด้วย (บอกก่อนลบ)
    · ผู้รับผิดชอบเลือกจากทะเบียนพนักงาน (PersonSelect ผ่าน FormModal type person) · ตาราง/ฟอร์มของกลางจาก 5S
    · 29/11 (คำสั่ง user "แผนงานต้องเพิ่ม แก้ไข ลบได้ · แต่ละปีสร้างแผนตามกลยุทธ์ของทีม · ทุกกิจกรรม"):
@@ -13,6 +14,11 @@ import { useEffect, useMemo, useState } from 'react';
 import Segmented from '../components/Segmented';
 import useTabParam from './useTabParam';
 import PlanGantt from '../components/PlanGantt';
+import PlanUpdateModal from '../components/PlanUpdateModal';
+import { dateOfWeek, ownsTask, updateMarks } from './planUpdates.js';
+import { myEmployeeCode } from './permissions';
+import { weekPlanRows } from './planTasks.js';
+import { fetchAllPages } from './fetchByIds';
 import { getWorkDate } from './workDate';
 import { yearDisplay } from './dateFormat';
 import { supabase } from '../supabaseClient';
@@ -23,6 +29,7 @@ import { checkWrite, checkWriteRows } from './dbWrite';
 import { askConfirm } from './askConfirm';
 import { FormModal } from '../pages/activity5s/setting';
 import { missingField, stamp } from '../pages/activity5s/sections';
+import ActFilterBar from '../components/ActFilterBar';
 
 /* วันที่ +1 ปี (สตริงล้วน ไม่ผ่าน Date ท้องถิ่น) · 29 ก.พ. → 28 ก.พ. */
 const shiftYear = (d) => {
@@ -31,13 +38,15 @@ const shiftYear = (d) => {
   const last = new Date(Date.UTC(y + 1, m, 0)).getUTCDate();
   return `${y + 1}-${String(m).padStart(2, '0')}-${String(Math.min(dd, last)).padStart(2, '0')}`;
 };
+const TABLE = 'act_task';
 const num = (v) => (v === '' || v == null ? null : Number(v));
 const txt = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
 
-function planCfg(dbTable, heads, rows, unitOptions, unitLabel = 'โครงการ', unitDefault = null) {
+const WEEK_WHY = 'แผนตรวจแก้ที่ Setting → แบบตรวจ (สัปดาห์ที่ตรวจ)';
+function planCfg(heads, rows, unitOptions, unitLabel = 'โครงการ', unitDefault = null) {
   const headNo = new Map(heads.map(h => [h.act_task, h.sort_no]));
   return {
-    dbTable, key: 'act_task',
+    dbTable: TABLE, key: 'act_task',
     columns: [
       { key: 'sort_no', label: 'ข้อ', width: 64, render: (r) => (r.parent_id ? `${headNo.get(r.parent_id) ?? '?'}.${r.sort_no}` : String(r.sort_no)) },
       { key: 'title', label: 'รายการ', render: (r) => (r.parent_id ? `↳ ${r.title}` : r.title) },
@@ -83,13 +92,13 @@ function planCfg(dbTable, heads, rows, unitOptions, unitLabel = 'โครงก
 }
 
 /**
- * @param {{ dbTable: string, activity?: string, year: number, yearPick: any, canEdit: boolean, tick: number, q: string,
+ * @param {{ activity: string, year: number, yearPick: any, canEdit: boolean, tick: number, q: string,
  *   reload: () => void, onLoaded?: (err:string) => void, active: boolean, noPermText?: string }} p
  */
-export default function usePlanSetting({ dbTable, activity, year, yearPick, canEdit, tick, q, reload, onLoaded, active, noPermText, view = 'table', unitOptions = null, unitLabel, planTabs = null }) {
+export default function usePlanSetting({ activity, year, yearPick, canEdit, tick, q, reload, onLoaded, active, noPermText, view = 'table', unitOptions = null, unitLabel, planTabs = null, leadUnits = null }) {
   const teamOpts = useMemo(() => (planTabs && unitOptions ? unitOptions.filter(o => o.value) : []), [planTabs, unitOptions]);
   const [planTab, setPlanTab] = useTabParam(['all', ...teamOpts.map(o => o.value)], 'all', 'plan');
-  const key = `${dbTable}|${activity || ''}|${year}|${tick}`;
+  const key = `${activity || ''}|${year}|${tick}`;
   const [got, setGot] = useState({ key: null, rows: [], err: '' });
   const [pick, setPick] = useState(null);
   const [form, setForm] = useState(null);
@@ -97,45 +106,80 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
 
   useEffect(() => {
     let alive = true;
-    if (!active) return undefined;
-    let qy = supabase.from(dbTable).select('*').eq('year', year).order('sort_no');
-    if (activity) qy = qy.eq('activity', activity);
-    qy.then(({ data, error }) => {
+    if (!active || !activity) return undefined;
+    supabase.from(TABLE).select('*').eq('activity', activity).eq('year', year).order('sort_no').then(({ data, error }) => {
       if (!alive) return;
       setGot({ key, rows: error ? [] : (data || []), err: error ? error.message : '' });
       onLoaded?.(error?.message || '');
     });
     return () => { alive = false; };
-  }, [dbTable, activity, year, key, active, onLoaded]);
+  }, [activity, year, key, active, onLoaded]);
 
-  const raw = useMemo(() => (got.key === key ? got.rows : []), [got, key]);
+  /* 📝 อัพเดทเป็นช่วงเวลา (26/12): คลิกช่วงเวลาบน Gantt → หน้าต่างอัพเดท · อ่านไม่ได้ (ฐานยังไม่มีตาราง) = ปิดฟีเจอร์ Gantt เหมือนเดิม */
+  const [upd, setUpd] = useState({ key: null, list: null });
+  const [week, setWeek] = useState(null);   // { row, date }
+  useEffect(() => {
+    let alive = true;
+    if (!active || !activity) return undefined;
+    supabase.from('act_task_update').select('act_task_update, act_task, on_date, progress, detail, photos, created_at, created_by, created_by_name').eq('activity', activity).eq('year', year)
+      .order('on_date', { ascending: false }).limit(1000)
+      .then(({ data, error }) => { if (alive) setUpd({ key, list: error ? null : (data || []) }); });
+    return () => { alive = false; };
+  }, [activity, year, key, active]);
+  const updates = upd.key === key ? upd.list : null;
+  const marks = useMemo(() => (updates ? updateMarks(updates, year) : undefined), [updates, year]);
+
+  const all = useMemo(() => (got.key === key ? got.rows : []), [got, key]);
+  const raw = useMemo(() => all.filter(r => !r.chk_topic), [all]);
+  /* 📅 แผนตรวจรายสัปดาห์ (27/12): ชื่อหัวข้อ + พื้นที่ที่ตรวจแล้ว โหลดเฉพาะปีที่มีแผนตรวจ · อ่านไม่ได้ = บอกบนจอ */
+  const weeks = useMemo(() => all.filter(r => r.chk_topic), [all]);
+  const [wk, setWk] = useState({ key: null });
+  useEffect(() => {
+    let alive = true;
+    if (!weeks.length) return undefined;
+    Promise.all([
+      supabase.from('chk_topic').select('chk_topic, topic_name').eq('activity', activity).eq('year', year),
+      fetchAllPages(() => supabase.from('chk_audit_topic').select('audited_on, act_area, chk_audit, chk_topic').eq('activity', activity).eq('year', year), { orderBy: ['chk_audit', 'chk_topic'] }),
+      supabase.from('act02_area').select('act_area').eq('status', 'Active'),
+    ]).then(([t, p, a]) => {
+      const e = t.error || p.error || a.error;
+      if (alive) setWk({ key, err: e ? e.message || String(e) : '', topics: new Map((t.data || []).map(x => [x.chk_topic, x.topic_name])), parts: p.rows || [], areas: new Set((a.data || []).map(x => x.act_area)) });
+    });
+    return () => { alive = false; };
+  }, [weeks, activity, year, key]);
+  const [kind, setKind] = useState('all');   // all · task · week
   const loading = active && got.key !== key;
   const heads = useMemo(() => raw.filter(r => !r.parent_id).sort((a, b) => a.sort_no - b.sort_no), [raw]);
   const rows = useMemo(() => heads.flatMap(h => [h, ...raw.filter(r => r.parent_id === h.act_task).sort((a, b) => a.sort_no - b.sort_no)]), [heads, raw]);
-  const cfg = useMemo(() => planCfg(dbTable, heads, raw, unitOptions, unitLabel, planTab !== 'all' ? planTab : null), [dbTable, heads, raw, unitOptions, unitLabel, planTab]);
+  const cfg = useMemo(() => planCfg(heads, raw, unitOptions, unitLabel, planTab !== 'all' ? planTab : null), [heads, raw, unitOptions, unitLabel, planTab]);
+  /* หัวหน้า/รองหัวหน้าทีมย่อย (แต่งตั้งปีนี้ · 26/12) = แก้ได้เฉพาะข้อหลักของทีมตัวเอง + ข้อย่อยของมัน · ตั้งแต่ปีนี้ไป (ตรงกับ act_can_unit_task ฝั่งฐาน) */
+  const myUnits = useMemo(() => (!canEdit && leadUnits?.length && year >= new Date().getFullYear() ? leadUnits : null), [canEdit, leadUnits, year]);
+  const mine = (r) => !!r && !!myUnits && myUnits.includes((r.parent_id ? heads.find(h => h.act_task === r.parent_id) : r)?.unit);
+  const rowEdit = (r) => !!r && (canEdit || mine(r));
+  const formCfg = useMemo(() => (myUnits ? planCfg(heads.filter(h => myUnits.includes(h.unit)), raw, (unitOptions || []).filter(o => myUnits.includes(o.value)), unitLabel) : cfg), [myUnits, cfg, heads, raw, unitOptions, unitLabel]);
   /* แผนที่โชว์ = แผนรวม (ทุกข้อ) หรือแผนทีม (ข้อหลักของทีม + ข้อย่อย) */
   const viewRaw = useMemo(() => {
     if (planTab === 'all') return raw;
     const ids = new Set(heads.filter(h => (h.unit || '') === planTab).map(h => h.act_task));
     return raw.filter(r => ids.has(r.act_task) || ids.has(r.parent_id));
   }, [raw, heads, planTab]);
-  const needle = q.trim().toLowerCase();
-  const viewRows = planTab === 'all' ? rows : rows.filter(r => viewRaw.includes(r));
-  const shown = needle ? viewRows.filter(r => cfg.search(r).toLowerCase().includes(needle)) : viewRows;
+  const weekRows = useMemo(() => (weeks.length && wk.key === key && !wk.err
+    ? weekPlanRows({ weeks, topics: wk.topics, parts: wk.parts.filter(p => wk.areas.has(p.act_area)), areaCount: wk.areas.size, sortNo: Math.max(0, ...heads.map(h => Number(h.sort_no) || 0)) + 1, title: tr('ตรวจตามพื้นที่') }) : []), [weeks, wk, key, heads]);
+  const shown = !weekRows.length || kind === 'task' ? viewRaw : kind === 'week' ? weekRows : [...viewRaw, ...weekRows];
   const current = rows.find(r => r.act_task === pick) || null;
 
-  const openAdd = () => setForm({ mode: 'add', value: cfg.blank(year, current && !current.parent_id ? current.act_task : '') });
+  const openAdd = () => setForm({ mode: 'add', value: formCfg.blank(year, current && !current.parent_id && rowEdit(current) ? current.act_task : '') });
   const openEdit = (r) => setForm({ mode: 'edit', id: r.act_task, value: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? '' : String(v)])) });
 
   const save = async () => {
     const v = form.value;
-    const miss = missingField(cfg, v) || (cfg.check(v) ? tr(cfg.check(v)) : null);
+    const miss = missingField(formCfg, v) || (formCfg.check(v) ? tr(formCfg.check(v)) : null);
     if (miss) { toast.error(miss); return; }
-    const row = { ...cfg.toRow(v), ...(activity ? { activity } : {}), ...stamp() };
+    const row = { ...formCfg.toRow(v), activity, ...stamp() };
     setBusy(true);
     const res = form.mode === 'add'
-      ? await supabase.from(dbTable).insert([row]).select('act_task')
-      : await supabase.from(dbTable).update(row).eq('act_task', form.id).select('act_task');
+      ? await supabase.from(TABLE).insert([row]).select('act_task')
+      : await supabase.from(TABLE).update(row).eq('act_task', form.id).select('act_task');
     setBusy(false);
     const label = form.mode === 'add' ? tr('เพิ่ม') : tr('บันทึก');
     if (form.mode === 'add' ? !checkWrite(res, label) : !checkWriteRows(res, label)) return;
@@ -147,7 +191,7 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
     if (!current) return;
     const extra = !current.parent_id && raw.some(r => r.parent_id === current.act_task) ? ` ${tr('(ข้อย่อยทั้งหมดของข้อนี้จะถูกลบด้วย)')}` : '';
     if (!await askConfirm(`${tr('ลบ')} "${current.title}" ?${extra}`)) return;
-    const res = await supabase.from(dbTable).delete().eq('act_task', current.act_task).select('act_task');
+    const res = await supabase.from(TABLE).delete().eq('act_task', current.act_task).select('act_task');
     if (!checkWriteRows(res, tr('ลบ'))) return;
     toast.success(`${tr('ลบ')} ${current.title} ${tr('แล้ว')}`);
     setPick(null); reload();
@@ -156,9 +200,7 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
   /* ตั้งแผนปีใหม่: คัดลอกโครงแผนของปีก่อน (ข้อหลัก → ข้อย่อย) · วันที่ +1 ปี · % = 0 · ยังไม่เสร็จ · ถามยืนยันพร้อมจำนวน */
   const copyPrev = async () => {
     const prev = year - 1;
-    let qy = supabase.from(dbTable).select('*').eq('year', prev).order('sort_no');
-    if (activity) qy = qy.eq('activity', activity);
-    const { data, error } = await qy;
+    const { data, error } = await supabase.from(TABLE).select('*').eq('activity', activity).eq('year', prev).is('chk_topic', null).order('sort_no');
     if (error) { toast.error(`${tr('อ่านแผนปีก่อนไม่ได้')}: ${error.message}`); return; }
     if (!data?.length) { toast.info(`${tr('ปี')} ${yearDisplay(prev)} ${tr('ยังไม่มีแผนงาน')}`); return; }
     const already = raw.length ? ` ${tr('(ปีนี้มีแผนอยู่แล้ว')} ${raw.length} ${tr('ข้อ — จะเพิ่มต่อท้าย ไม่ลบของเดิม)')}` : '';
@@ -170,52 +212,64 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
       sort_no: r.parent_id ? r.sort_no : base + r.sort_no, title: r.title,
       start_date: shiftYear(r.start_date), end_date: shiftYear(r.end_date),
       progress: 0, done_on: null, owner_code: r.owner_code || null, owner_name: r.owner_name || null, note: r.note || null,
-      ...(activity ? { activity } : {}), ...('unit' in r ? { unit: r.unit ?? null } : {}), ...stamp(),
+      activity, unit: r.unit ?? null, ...stamp(),
     });
     const headRows = data.filter(r => !r.parent_id).map(make);
     const kidRows = data.filter(r => r.parent_id && ids.has(r.parent_id)).map(make);
     setBusy(true);
-    const a = await supabase.from(dbTable).insert(headRows).select('act_task');
+    const a = await supabase.from(TABLE).insert(headRows).select('act_task');
     let ok = checkWrite(a, tr('คัดลอกข้อหลัก'));
-    if (ok && kidRows.length) ok = checkWrite(await supabase.from(dbTable).insert(kidRows).select('act_task'), tr('คัดลอกข้อย่อย'));
+    if (ok && kidRows.length) ok = checkWrite(await supabase.from(TABLE).insert(kidRows).select('act_task'), tr('คัดลอกข้อย่อย'));
     setBusy(false);
     if (ok) toast.success(`${tr('คัดลอกแผนงานแล้ว')} ${headRows.length + kidRows.length} ${tr('ข้อ')} — ${tr('ปรับวันที่/ผู้รับผิดชอบให้ตรงกลยุทธ์ปีนี้ได้เลย')}`);
     reload();
   };
 
-  const why = !canEdit ? (noPermText || 'ไม่มีสิทธิ์แก้แผนงาน') : 'คลิกเลือกแถวก่อน';
-  /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด */
+  const canAny = canEdit || !!myUnits;
   const ro = view === 'gantt';
+  const kidsOf = (r) => raw.filter(x => x.parent_id === r.act_task);
+  const today = getWorkDate();
+  const gantt = updates ? { marks, onWeek: (r, col) => { if (r.chk_topic) { toast.info(tr(WEEK_WHY)); return; } if (!ro) setPick(r.act_task); setWeek({ row: r, date: dateOfWeek(col, year, today) }); } } : {};
+  const why = !canAny ? (noPermText || 'ไม่มีสิทธิ์แก้แผนงาน') : myUnits && current ? 'แก้ได้เฉพาะแผนของทีมที่คุณเป็นหัวหน้า' : weekRows.some(r => r.act_task === pick) ? WEEK_WHY : 'คลิกเลือกแถวก่อน';
+  /* ป้ายเป็นไทยล้วน — ToolBar แปลตอนวาด */
   const tools = ro ? [] : [
-    { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !canEdit, why },
-    { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !(canEdit && current), why },
-    { key: 'delete', label: 'ลบ', onClick: remove, disabled: !(canEdit && current), why },
-    { key: 'import', label: 'คัดลอกแผนจากปีที่แล้ว', onClick: copyPrev, disabled: !canEdit || busy, why: !canEdit ? why : 'กำลังทำงาน…' },
+    { key: 'add', label: 'เพิ่ม', onClick: openAdd, disabled: !canAny, why },
+    { key: 'edit', label: 'แก้ไข', onClick: () => current && openEdit(current), disabled: !rowEdit(current), why },
+    { key: 'delete', label: 'ลบ', onClick: remove, disabled: !rowEdit(current), why },
+    { key: 'import', label: 'คัดลอกแผนจากปีที่แล้ว', onClick: copyPrev, disabled: !canEdit || busy, why: !canEdit ? 'คัดลอกได้เฉพาะคณะกรรมการ' : 'กำลังทำงาน…' },
   ];
 
   const teamEmpty = planTab !== 'all' && raw.length > 0 && !viewRaw.length;
   const emptyText = teamEmpty ? tr('ทีมนี้ยังไม่มีข้อหลักที่ผูกทีม — ตั้งช่อง "ทีม" ของข้อหลักที่ Setting → แผนงาน') : ro ? tr('ยังไม่มีแผนงานของปีนี้ — สร้างที่ Setting → แผนงาน') : canEdit ? tr('ยังไม่มีแผนงานของปีนี้ — กด เพิ่ม หรือ คัดลอกแผนจากปีที่แล้ว') : tr('ยังไม่มีแผนงานของปีนี้');
   const body = (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
         {teamOpts.length > 0 && (
           <Segmented size="sm" label={tr('เลือกแผน')} value={planTab} onChange={(v) => { setPlanTab(v); setPick(null); }}
             options={[{ value: 'all', label: planTabs }, ...teamOpts.map(o => ({ value: o.value, label: o.label }))]} />
         )}
-        <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-          {loading ? tr('กำลังโหลด…') : ro ? `${shown.length} ${tr('รายการ')}` : `${shown.length} ${tr('รายการ')} · ${tr('คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข · เลือกข้อหลักแล้วกดเพิ่ม = เพิ่มข้อย่อย')}`}
-        </span>
-      </div>
-      {!canEdit && !ro && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้แผนงาน')}</div>}
+        {weekRows.length > 0 && (
+          <Segmented size="sm" label={tr('ชนิดแผน')} value={kind} onChange={(v) => { setKind(v); setPick(null); }}
+            options={[{ value: 'all', label: 'ทั้งหมด' }, { value: 'task', label: 'แผนงาน' }, { value: 'week', label: 'แผนตรวจ' }]} />
+        )}
+      </ActFilterBar>
+      {myUnits && !ro && <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('แก้ได้เฉพาะแผนของทีมที่คุณเป็นหัวหน้า')}: {myUnits.map(u => tr(unitOptions?.find(o => o.value === u)?.label || u)).join(', ')}</div>}
+      {!canAny && !ro && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้แผนงาน')}</div>}
       {got.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{got.err}</div>}
+      {wk.key === key && wk.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{tr('อ่านแผนตรวจไม่ได้')}: {wk.err}</div>}
       {/* 30/11 (user "แผนงานหน้า Setting ต้องเหมือน Dashboard"): ทั้ง 2 ที่ = Gantt ตัวเดียวกัน · Setting เลือกแถว/ดับเบิลคลิกแก้ได้ · Dashboard ดูอย่างเดียว */}
       {loading ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
-        : ro ? <PlanGantt rows={viewRaw} year={year} today={getWorkDate()} query={q} empty={emptyText} />
-          : <PlanGantt rows={viewRaw} year={year} today={getWorkDate()} query={q} empty={emptyText}
-              selected={pick} onSelect={setPick} onOpen={(r) => canEdit && openEdit(r)} />}
+        : ro ? <PlanGantt {...gantt} rows={shown} year={year} today={getWorkDate()} query={q} empty={emptyText} />
+          : <PlanGantt {...gantt} rows={shown} year={year} today={getWorkDate()} query={q} empty={emptyText}
+              selected={pick} onSelect={setPick} onOpen={(r) => (r.chk_topic ? toast.info(tr(WEEK_WHY)) : rowEdit(r) && openEdit(r))} />}
+      {week && updates && (
+        <PlanUpdateModal key={`${week.row.act_task}|${week.date}`} activity={activity} year={year} row={week.row} date={week.date} today={today} isHead={kidsOf(week.row).length > 0}
+          updates={updates.filter(u => u.act_task === week.row.act_task || kidsOf(week.row).some(k => k.act_task === u.act_task))} canWrite={!ro && (rowEdit(week.row) || ownsTask(week.row, myEmployeeCode()))} canDeleteAny={rowEdit(week.row)}
+          titleOf={(id) => raw.find(r => r.act_task === id)?.title || '-'} onClose={() => setWeek(null)} onSaved={() => { setWeek(null); reload(); }} />
+      )}
       {form && !ro && (
-        <FormModal cfg={cfg} mode={form.mode} value={form.value} busy={busy}
+        <FormModal cfg={formCfg} mode={form.mode} value={form.value} busy={busy}
           onChange={(next) => setForm(f => ({ ...f, value: typeof next === 'function' ? next(f.value) : next }))}
           onSave={save} onClose={() => setForm(null)} />
       )}

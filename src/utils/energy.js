@@ -4,6 +4,8 @@
    เฟส 1 = ไฟฟ้าอย่างเดียว กรอกรายเดือน (คำสั่ง user 2026-08-11)
    โครงเต็ม (มิเตอร์/TOU/demand/SEC) อยู่ docs/ENERGY_MONITORING_DESIGN.md */
 
+import { themed } from './statusTone.js';
+
 import { monthsShort, yearDisplay } from './dateFormat.js';
 
 /** 'YYYY-MM' ของวันที่ (local time — ห้ามใช้ toISOString ตามกฎ Date/Time ของโปรเจค) */
@@ -50,11 +52,11 @@ export function bahtPerUnit(cost, qty) {
 export const RATE_SANE_MIN = 2, RATE_SANE_MAX = 12   // นอกช่วงนี้ = น่าจะกรอกผิดหลัก ให้เตือน (ไม่บล็อก)
 
 /** ที่มาของตัวเลข — ทุกจอต้องติดป้าย ห้ามแสดงค่ากรอกมือให้ดูเหมือนค่าที่วัดจริง */
-export const SOURCE_META = {
+export const SOURCE_META = themed({
   manual:    { label: 'กรอกมือ',    icon: '✍️', color: '#f59e0b' },
   meter:     { label: 'จากมิเตอร์', icon: '🔌', color: '#22c55e' },
   estimated: { label: 'ประมาณการ',  icon: '≈',  color: '#9b8de8' },
-}
+})
 
 /** เกณฑ์สีบนผัง — เทียบเดือนก่อน (ลดลง = ดี) · ไม่มีฐานเทียบ = เทา ไม่ใช่เขียว
  *  ⚠️ "ยังไม่มีข้อมูลให้เทียบ" ≠ "ปกติ" (หลักเดียวกับ OEE null ห้ามแปลงเป็น 0) */

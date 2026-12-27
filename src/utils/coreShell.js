@@ -19,14 +19,14 @@ export function readCoreShell(search = typeof window !== 'undefined' ? window.lo
 
 export const CORE_SHELL = readCoreShell();
 
-/* 🧰 Tool Bar 6 ปุ่มคงที่ (UI_STANDARD §4) — ลำดับตายตัว · ปุ่มที่หน้าไม่ได้ส่งมา = หรี่ไว้ ไม่ซ่อน */
-export const CORE_TOOL_KEYS = ['refresh', 'export', 'import', 'add', 'edit', 'delete'];
+/* 🧰 Tool Bar 7 ปุ่มคงที่ (UI_STANDARD §4 + `clear` ล้างตัวกรอง ติดปุ่มเพิ่ม · user 25/12) — ลำดับตายตัว · ปุ่มที่หน้าไม่ได้ส่งมา = หรี่ไว้ ไม่ซ่อน */
+export const CORE_TOOL_KEYS = ['refresh', 'export', 'import', 'clear', 'add', 'edit', 'delete'];
 
-/** เติมช่องที่ขาดให้ครบ 6 ปุ่ม (ช่องที่ขาด = disabled) · ปุ่มนอก 6 ตัว (พิมพ์/โหมด TV ฯลฯ) ต่อท้ายตามลำดับที่หน้าส่ง
+/** เติมช่องที่ขาดให้ครบ 7 ปุ่ม (ช่องที่ขาด = disabled) · ปุ่มนอก 7 ตัว (พิมพ์/โหมด TV ฯลฯ) ต่อท้ายตามลำดับที่หน้าส่ง
  *  `search` ถูกตัดออก — ค้นหาอยู่ที่แถบบนช่องเดียว */
 export function fillCoreTools(tools = []) {
   const byKey = new Map(tools.map(t => [t.key, t]));
-  const fixed = CORE_TOOL_KEYS.map(k => byKey.get(k) || { key: k, disabled: true, why: 'หน้านี้ไม่มีคำสั่งนี้' });
+  const fixed = CORE_TOOL_KEYS.map(k => byKey.get(k) || { key: k, disabled: true, why: k === 'clear' ? 'ไม่มีตัวกรองค้าง' : 'หน้านี้ไม่มีคำสั่งนี้' });
   const extra = tools.filter(t => !CORE_TOOL_KEYS.includes(t.key) && t.key !== 'search');
   return [...fixed, ...extra];
 }

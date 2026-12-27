@@ -5,6 +5,7 @@
    Doc Control (UI §6.6): `xlsx_wf_dash_card` · `wf_dash_print` — ทะเบียนยังไม่มีแถว = ชื่อไฟล์/หัวเดิม ไม่พัง
    (seed: supabase/migrations/20261215_doc_forms_wf_dash_main.sql) · รูป PNG ไม่ใช่เอกสาร (ไม่มีเลขฟอร์ม)
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════ */
+import { esc } from './printHelpers.js';
 import { loadDocForms, withDocFoot } from '../utils/docForms';
 import { xlsxDocName } from '../utils/csvDoc';
 
@@ -121,7 +122,6 @@ export async function printDashboard({ title, meta = [], el }) {
   const width = Math.ceil(el.getBoundingClientRect().width);
   const zoom = Math.min(1, 1040 / width);
   const body = cloneStyled(el).outerHTML;
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>@page{size:A4 landscape;margin:10mm}body{font-family:'Sarabun',sans-serif;margin:0;color:#111}
 .wrap{width:${width}px;zoom:${zoom}}h1{font-size:18px;margin:0 0 2px}.meta{font-size:12px;color:#555;margin-bottom:8px}

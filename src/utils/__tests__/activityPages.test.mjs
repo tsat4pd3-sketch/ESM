@@ -2,19 +2,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACTIVITIES, ACTIVITY_TABS, ACTIVITY_GROUP } from '../activityPages.js';
+import { ACTIVITIES, ACTIVITY_TABS, ACTIVITY_GROUP, SAFETY_SUBS, activitySections } from '../activityPages.js';
 import { NAV_SUB_TABS } from '../navSubTabs.js';
 
 const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8');
 const perm = readFileSync(new URL('../../pages/PermissionsManagement.jsx', import.meta.url), 'utf8');
 
 test('กิจกรรมทุกตัวอยู่ใน NAV_ITEMS หมวดกิจกรรม + PAGE_GROUPS + มีข้อย่อย 3 ส่วน', () => {
-  assert.equal(ACTIVITIES.length, 10);   // 29/11 + Energy
+  assert.equal(ACTIVITIES.length, 10);   // 29/11 + Energy · 26/12 + Safety (KYT ย้ายเข้าไปเป็นเมนูย่อย)
   for (const a of ACTIVITIES) {
     assert.match(app, new RegExp(`to: '${a.path}'[^\\n]*group: '${ACTIVITY_GROUP}'`), `${a.path} ไม่อยู่ใน NAV_ITEMS หมวด ${ACTIVITY_GROUP}`);
     assert.ok(perm.includes(`'page:${a.path}'`), `${a.path} ไม่มีแถวใน PAGE_GROUPS (/permissions)`);
     // Lean (10/12) = 3 ส่วนเดิม + เมนูย่อย VSM ต่อท้าย (`LEAN_TABS`)
-    const want = [...ACTIVITY_TABS.map(t => t.key), ...(a.key === 'lean' ? ['vsm'] : [])];
+    const want = [...ACTIVITY_TABS.map(t => t.key), ...(a.key === 'lean' ? ['vsm'] : a.key === 'safety' ? SAFETY_SUBS.map(s => s.key) : [])];
     assert.deepEqual(NAV_SUB_TABS[a.path]?.tabs.map(t => t.key), want, `${a.path} ข้อย่อยไม่ครบ`);
   }
   assert.deepEqual(ACTIVITY_TABS.map(t => t.label), ['Dashboard', 'Edit Data', 'Setting']);
@@ -32,4 +32,36 @@ test('แท็บย้ายไปเมนู (tabsViaMenu) แล้ว Tool
   const m = ph.match(/const emptyDetailRow = ([^;]+);/);
   assert.ok(m, 'หา emptyDetailRow ใน PageHeader.jsx ไม่เจอ');
   assert.match(m[1], /tabsViaMenu/, 'id tools-not-orphaned-when-tabs-via-menu: emptyDetailRow ต้องนับ tabsViaMenu เป็น "ไม่มีแท็บในหน้า"');
+});
+
+test('🛡️ tools-never-dropped — ปุ่มที่หน้าส่ง `tools=` ต้องมีที่วาดเสมอ: มือถือนอกหมวดกะทัดรัด + หน้าลูกใน hub (21/12)', () => {
+  /* เดิม Tool Bar วาดเฉพาะหัวเพจกะทัดรัด ⇒ ย้ายปุ่มจาก actions ไป tools แล้วปุ่มเพิ่ม/รีเฟรชหายทั้งหน้าบนมือถือ (12 หน้า)
+     และ /pm แท็บประสานงานสร้างแผนใหม่ไม่ได้ทุกอุปกรณ์ */
+  const ph = readFileSync(new URL('../../components/PageHeader.jsx', import.meta.url), 'utf8');
+  assert.match(ph, /usePageTools\(inHub \? tools : null\)/, 'หน้าลูกใน hub ต้องส่ง tools ขึ้นหัวเพจแม่');
+  assert.match(ph, /const looseBar = !compactSticky && /, 'ไม่มีแถว 2 ⇒ ต้องมี Tool Bar สำรอง (looseBar)');
+  assert.match(ph, /\{!compactSticky && looseBar\}/, 'หน้าเดี่ยวนอกโหมดกะทัดรัดต้องวาด looseBar');
+  assert.match(ph, /const hubActs = looseBar \|\| actions/, 'หัวเพจใน hub ต้องวาด looseBar เมื่อแม่ไม่มี Tool Bar');
+});
+
+test('✅ ใบตรวจตามพื้นที่อยู่ในหน้าของกิจกรรมที่เปิดใช้ ไม่มีหน้ารวม (26/12 คำสั่ง user)', () => {
+  assert.deepEqual(ACTIVITIES.filter(a => a.audit).map(a => a.key), ['lean', 'safety']);
+  const parts = (key) => { const act = ACTIVITIES.find(a => a.key === key); return ACTIVITY_TABS.flatMap(t => activitySections(act, t.key)).map(s => s.audit).filter(Boolean).sort(); };
+  for (const k of ['lean', 'safety']) assert.deepEqual(parts(k), ['check', 'form', 'issue', 'people', 'result']);
+  assert.deepEqual(parts('energy'), []);
+  assert.ok(!app.includes('/activity-audit'), 'ห้ามมีหน้ารวม');
+});
+
+test('🦺 กิจกรรมย่อยใน Safety (26/12 คำสั่ง user): มีหน้าวาด · มีคีย์สิทธิ์ · ลิงก์เดิมเด้งได้ · ไม่มีเมนูซ้ำ', () => {
+  const page = readFileSync(new URL('../../pages/activitySafety/ActivitySafety.jsx', import.meta.url), 'utf8');
+  const keys = ACTIVITY_TABS.map(t => t.key);
+  for (const s of SAFETY_SUBS) {
+    assert.ok(!keys.includes(s.key), `${s.key} ชนกับ 3 ส่วนมาตรฐาน`);
+    assert.match(page, new RegExp(`const BODY = \\{[^}]*\\b${s.key}:`), `${s.key} ไม่มีหน้าใน BODY`);
+    assert.ok(perm.includes(`'${s.perm}'`), `${s.perm} ไม่มีแถวใน /permissions`);
+    assert.ok(s.sections.length, `${s.key} ไม่มีหัวข้อ`);
+    if (!s.from) continue;
+    assert.ok(!app.includes(`to: '${s.from}'`), `${s.from} ยังเป็นเมนูแยก`);
+    assert.ok(app.includes(`<Route path="${s.from}" element={<LegacyTabRedirect to="/activity-safety" tab="${s.key}" />}`), `ลิงก์เดิม ${s.from} ต้องเด้งเข้า Safety`);
+  }
 });

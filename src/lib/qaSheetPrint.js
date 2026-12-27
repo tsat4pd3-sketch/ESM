@@ -17,6 +17,7 @@
  *   · ผู้ตรวจ = รหัสที่บันทึกไว้ชนะบัญชีที่ login (`inspectorForExport` · ผู้เรียกเตรียมให้) · หาลายเซ็นไม่ได้ = เว้นช่อง + บอกเหตุผล
  *   · แบบที่เป็น PDF แปะลงใบไม่ได้ = เขียนบอกในกรอบ sketch (ห้ามปล่อยกรอบว่างเฉยๆ)
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, sigAt } from '../utils/docForms';
 import tsLogoUrl from '../assets/TS logo.png';
 import { buildDataSheet, pieceText } from '../utils/qaDataSheet.js';
@@ -26,24 +27,8 @@ export { buildQaPrintRows, pieceCell };
 export const QA_SHEET_DOC_KEY = 'qa_inspection_sheet';
 const FALLBACK = { title: 'Inspection Data', sig_blocks: ['Approved', 'Checked', 'Prepared'], orientation: 'landscape' };
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const box = (on) => `<span class="cb">${on ? '✓' : ''}</span>`;
 
-async function urlToDataUrl(url) {
-  if (!url) return '';
-  if (String(url).startsWith('data:')) return url;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return '';
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 const isPdfUrl = (u) => /\.pdf(\?|$)/i.test(String(u || ''));
 

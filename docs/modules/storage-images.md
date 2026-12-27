@@ -590,3 +590,26 @@ const blob = await compressToWebp(file);   // ❌ คืน { blob, ext } ไม
   ยกเว้นให้เมื่อรับทั้งก้อนแล้วใช้ `<ชื่อ>.blob` ต่อ (เช่น `elecBillParts.jsx`)
 - 🚫 **รูปที่โหลดไม่ขึ้นต้องเขียนบอก ห้ามปล่อยไอคอนรูปแตก** — `<AttachImage>` มี `onError`
   ขึ้น "เปิดรูปไม่ได้ — ไฟล์เสียหรือถูกลบ ต้องแนบใหม่" (ทั้งระบบได้อานิสงส์ ไม่ใช่แค่ใบเสนอราคา)
+
+## 📷 กวาดจุดอัปโหลดทั้งระบบ รอบ 2 — 8 ข้อ (2026-12-23 · คำสั่ง user)
+
+ตรวจทุกจุด `.upload()` ด้วย agent แยก แล้วแก้ครบในคอมมิทเดียว:
+
+| # | ปัญหา | แก้ |
+|---|---|---|
+| 1 | เอกสารอบรม skill 100 (`operator.jsx`) อัปเองไม่เช็คชนิด/เพดาน | ย้ายไป `uploadAttachmentInfo('ojt-files', 'skill-docs', …)` |
+| 2 | `recompressLayouts.js` ลบไฟล์เดิมหลัง update ที่ไม่นับแถว (RLS ปฏิเสธ = 0 แถว) | ทุก saveRows ต่อ `.select()` · 0 แถว = ลบไฟล์ใหม่ทิ้ง คงไฟล์เดิม |
+| 3 | KYT / Strategy ส่ง Blob ที่ `type` ว่าง → ถังที่จำกัดชนิดปฏิเสธ | `withMime(file, path)` |
+| 4 | ตัวแนบไฟล์กลางไม่เช็คเพดานถัง → ผู้ใช้เห็น 413/400 ดิบ | `bucketReject()` ก่อนอัป → toast ภาษาคน |
+| 5 | รูปแนบเปิดแท็บใหม่ (อะไหล่ · OJT · NPI · RFQ) | `<AttachImage>` / `<AttachFileLink>` (UI §6.39) |
+| 6 | ช่องรับผังใน LineSetup ไม่มี `accept` · FactoryMap/MtnMachineLayout รับ PDF ได้เงียบ | `accept="image/*"` + `acceptImageFile()` |
+| 7 | นามสกุล path ตายตัว (`.jpg`/`.webp`) ไม่ตรงชนิดจริง | `extOfBlob(blob, fallback)` |
+| 8 | ครอปรูปของ (อะไหล่/พาร์ท/สินค้า/ของเสีย/PM) ปล่อย GIF ทั้งไฟล์ · ถัง `pm-images` ไม่รับ GIF | `allowGif={false}` + compressToWebp คงเพดาน GIF |
+
+### 🔴 เพดานถัง = ทะเบียน `BUCKET_RULES` (`src/utils/storageUpload.js`)
+- **supabase-js ห่อ Blob/File เป็น FormData แล้วทิ้ง option `contentType`** ⇒ ชนิดที่ server เห็น = `blob.type` เท่านั้น
+  ว่าง = `application/octet-stream` ⇒ ถังที่มี `allowed_mime_types` ปฏิเสธ · แก้ด้วย `withMime()` (ห้ามพึ่ง `contentType`)
+- ถังใหม่/เปลี่ยนเพดาน = แก้ทะเบียนให้ตรงค่าจริง (ด่าน `storage-bucket-rules-complete`) · คิวรีเทียบ (รันทั้ง **MAIN** `ewhdfqwfwofivojtsizn` และ **Product DB** `eyhclzkifitbhbljgoav`):
+  `select id, file_size_limit, allowed_mime_types from storage.buckets order by id;`
+- ด่านเพิ่ม: `file-attach-checks-bucket` · `layout-gif-cap` · `attach-image-zoomable` (+5 จอ) · `STORAGE_REMOVERS` (+`removeImpImage` `removeAttachment` — ทำให้เจอ `Improvements` ลบรูปหลัง update/delete ที่ไม่นับแถว แก้แล้ว)
+

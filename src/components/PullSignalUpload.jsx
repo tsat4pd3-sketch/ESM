@@ -32,6 +32,7 @@ import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import Field from './Field';
 const SOURCE = 'esmart';
 const inputSt = {
   padding: '8px 10px', borderRadius: 8, fontSize: 13, background: 'var(--bg2)',
@@ -760,11 +761,3 @@ const noteBox = (color) => ({
   background: `${color}14`, border: `1px solid ${color}55`, color: 'var(--text)',
 });
 
-function Field({ label, children }) {
-  return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text2)' }}>{label}</span>
-      {children}
-    </label>
-  );
-}

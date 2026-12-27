@@ -18,6 +18,8 @@
    ⇒ กฎ: ใบที่ **"ทำไปแล้ว" (ไม่ใช่ pending)** = ความจริงของเที่ยวนั้น — 862 ห้ามสร้างซ้ำ
       เทียบด้วย **MAT (หรือเลขพาร์ท normalize) + dock + เที่ยวที่ใกล้กัน** ไม่ใช่สตริงตรงตัว
    ═══════════════════════════════════════════════════════════════════════════════════ */
+import { addDaysStr as addDays } from './workDate.js';
+export { addDays };
 
 /** normalize เลขพาร์ท/MAT ให้เทียบข้ามแหล่งได้ (ตัดขีด/ช่องว่าง/ตัวพิมพ์) */
 export const normKey = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -166,13 +168,6 @@ export function pullCoverBatches(batches = [], signals = [], formats = []) {
 export const FIRM_HORIZON_DAYS = 14;
 
 /** บวกวันแบบปฏิทินท้องถิ่น (ห้ามใช้ toISOString — คลาดวันเพราะ UTC) */
-export const addDays = (ymd, n) => {
-  const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return null;
-  const d = new Date(+m[1], +m[2] - 1, +m[3]);
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 /**
  * แยกแถว 862 เป็น "ใบส่งของจริง" กับ "แผนระยะยาว"

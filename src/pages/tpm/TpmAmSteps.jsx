@@ -6,6 +6,9 @@
    🔴 ตารางยังไม่ลงฐาน = บอกบนจอ (ไม่ใช่ "ยังไม่มีเครื่องที่ตรวจ")
    🔴 "ขั้น AM" (ประเมินรับรอง) ≠ "ตรวจ AM รายวัน" (`inspections`) — 10/12 user ทัก "ตรวจทุกวัน ทำไมขึ้นไม่ตรวจ"
       ⇒ โชว์คอลัมน์ AM รายวัน 30 วันคู่กัน + ป้ายใช้คำว่า "ประเมินขั้น" ห้ามใช้ "ตรวจ" ลอยๆ */
+import useRowPick from '../../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
+import SortTable from '../../components/SortTable';
+import { usePageTools } from '../../components/Page';
 import { useMemo, useState } from 'react';
 import NoticeBar from '../../components/NoticeBar';
 import Segmented from '../../components/Segmented';
@@ -64,6 +67,10 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
   const hidden = rows.length - scoped.length;
   const audited = scoped.filter(r => r.list.length).length;
 
+  const canOpen = (r) => canAudit || r.list.length > 0;
+  const pick = useRowPick(shown, r => r.m.id);
+  usePageTools(byMachine ? [pick.tool('edit', r => openForm(r), { label: canAudit ? tr('ประเมินขั้น') : tr('ดูประวัติ'), disabled: !!pick.picked && !canOpen(pick.picked), why: 'เครื่องนี้ยังไม่มีประวัติ' })].filter(Boolean) : null);
+
   if (!d) return <div style={muted}>{t.error ? `${tr('โหลดไม่สำเร็จ')}: ${t.error}` : tr('กำลังโหลด…')}</div>;
   if (!byMachine) {
     return (
@@ -75,8 +82,8 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
     );
   }
 
-  const openForm = (r) => setForm({ m: r.m, rows: r.list, step: String(Math.min(AM_STEP_MAX, r.res.step + 1)), result: 'pass',
-    audited_on: getWorkDate(), note: '', cancelId: null, cancelReason: '' });
+  function openForm(r) { setForm({ m: r.m, rows: r.list, step: String(Math.min(AM_STEP_MAX, r.res.step + 1)), result: 'pass',
+    audited_on: getWorkDate(), note: '', cancelId: null, cancelReason: '' }); }
 
   const save = async () => {
     const f = form;
@@ -118,7 +125,7 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
   };
 
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       {machinesFailed && <NoticeBar tone="bad">{tr('อ่านทะเบียนเครื่องไม่สำเร็จ — ลองรีเฟรช')}</NoticeBar>}
       <NoticeBar tone="info">
         <b>{tr('ขั้น AM')}</b> = {tr('กรรมการ TPM ประเมินรับรองว่าเครื่องผ่าน Jishu Hozen ขั้นไหน (1–7) — ไม่ใช่การตรวจ AM รายวัน')}
@@ -137,13 +144,13 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
         </span>
       </div>
       <div style={{ ...panel, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+        <SortTable limit={LIMIT} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
           <thead><tr>
-            {[tr('เครื่อง'), tr('ไลน์'), tr('AM รายวัน 30 วัน'), tr('ขั้น AM'), '', tr('ประเมินขั้นล่าสุด'), ''].map((h, i) => <th key={i} style={th}>{h}</th>)}
+            {[tr('เครื่อง'), tr('ไลน์'), tr('AM รายวัน 30 วัน'), tr('ขั้น AM'), '', tr('ประเมินขั้นล่าสุด'), ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={th}>{h}</th>)}
           </tr></thead>
           <tbody>
-            {shown.slice(0, LIMIT).map(({ m, list, res, day }) => (
-              <tr key={m.id}>
+            {shown.map(({ m, list, res, day }) => (
+              <tr key={m.id} {...pick.row({ m, list, res }, canOpen({ list }) ? openForm : undefined)}>
                 <td style={td}><b>{m.machine_no}</b><div style={muted}>{m.machine_name || ''}</div></td>
                 <td style={td}>{m.line_name || '—'}</td>
                 <td style={{ ...td, whiteSpace: 'nowrap', fontSize: 12.5 }}>
@@ -158,14 +165,14 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
                   {res.last ? <>{tr('ขั้น')} {res.last.step} · {res.last.result === 'pass' ? tr('ผ่าน') : <span style={{ color: 'var(--red)' }}>{tr('ไม่ผ่าน')}</span>} · {fmtDate(res.last.audited_on)}{res.last.auditor_name ? ` · ${res.last.auditor_name}` : ''}</>
                     : <span style={muted}>{list.length ? '—' : tr('ยังไม่เคยประเมินขั้น')}</span>}
                 </td>
-                <td style={{ ...td, textAlign: 'right' }}>
+                {!pick.on && <td style={{ ...td, textAlign: 'right' }}>
                   {(canAudit || list.length > 0) && <button type="button" className="pg-btn sm" onClick={() => openForm({ m, list, res })}>
                     {canAudit ? tr('ประเมินขั้น') : tr('ดูประวัติ')}</button>}
-                </td>
+                </td>}
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
         {!shown.length && <div style={{ padding: 14, ...muted }}>{tr('ไม่มีรายการ')}</div>}
       </div>
 

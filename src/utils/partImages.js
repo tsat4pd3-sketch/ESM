@@ -14,7 +14,7 @@
    3. รูปมาจาก Supabase Storage ที่ upload ผ่าน `uploadOpts()` อยู่แล้ว (cacheControl ยาว) —
       **ห้ามเติม query string กันแคชท้าย URL** จะทำให้โหลดใหม่ทุกครั้ง = egress บาน */
 
-import { cachedMaster, invalidateMaster } from './masterCache.js';   // ใส่ .js ให้ครบ — เทส (node ESM) import ไฟล์นี้ตรงๆ
+import { cachedMaster } from './masterCache.js';   // ใส่ .js ให้ครบ — เทส (node ESM) import ไฟล์นี้ตรงๆ
 
 const IMG_KEY = 'part_images:v1';
 
@@ -70,7 +70,5 @@ export async function loadPartImages(client) {
   }
 }
 
-/** เรียกหลังแก้รูปในทะเบียนสินค้า/พาร์ท ไม่งั้นรูปใหม่ไม่ขึ้นจนกว่า TTL หมด (4 ชม.) */
-export const invalidatePartImages = () => invalidateMaster(IMG_KEY);
 
 export default partImageMap;

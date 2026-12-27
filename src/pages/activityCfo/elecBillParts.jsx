@@ -98,7 +98,7 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
   const col = (k) => BILL_COLS.find(c => c.key === k);
   const opts = meters.filter(m => m.status === 'Active' || m.id === init?.meter_id);
   return (
-    <Modal title={tr(edit ? 'แก้ไขบิลค่าไฟ' : 'เพิ่มบิลค่าไฟ')} width={760} busy={busy === 'save'} onClose={onClose}
+    <Modal title={tr(edit ? 'แก้ไขบิลค่าไฟ' : 'เพิ่มบิลค่าไฟ')} busy={busy === 'save'} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy === 'save'}>{tr('ยกเลิก')}</button>
           <BusyButton variant="primary" onClick={save} busy={busy === 'save'} busyLabel={tr('กำลังบันทึก…')} disabled={!!busy || !meter || !!chk.error} title={chk.error ? tr(chk.error) : undefined}>
@@ -111,7 +111,7 @@ export function BillForm({ init, meters, defMonth, onClose, onSaved }) {
             <Icon glyph="📎" size="1em" /> {tr(busy === 'photo' ? 'กำลังเตรียมรูป…' : preview ? 'เปลี่ยนรูปบิล' : 'แนบรูปบิล')}
           </button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: preview ? 'minmax(0, 1fr) 240px' : '1fr', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, alignContent: 'start' }}>
             <label style={{ gridColumn: '1 / -1' }}><span style={lab}>{tr('มิเตอร์ / บัญชีผู้ใช้ไฟ')}</span>
               <select style={inp} value={v.meter_id} onChange={set('meter_id')}>

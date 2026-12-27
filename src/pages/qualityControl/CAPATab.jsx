@@ -1,6 +1,8 @@
 /* 📦 CAPATab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
-import { useContext, useMemo, useCallback, useState, useRef, useEffect } from 'react';
+import { useContext, useMemo, useCallback, useState, useRef, useEffect, useImperativeHandle } from 'react';
+import { usePageTools } from '../../components/Page';
+import useRowPick from '../../components/RowPick';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { UserContext } from '../../App';
@@ -17,13 +19,32 @@ import PeChangeRequests from '../../components/PeChangeRequests';
 import CapaEffectiveness from '../../components/CapaEffectiveness';
 import { VERDICTS as EFF_V } from '../../utils/capaEffect';
 import { notifyEvent } from '../../utils/notifyEvent';
-import FilterBar from '../../components/FilterBar';
+import StdFilterBar from '../../components/StdFilterBar';
+import SearchInput from '../../components/SearchInput';
+import { RegSortTh } from '../../components/RegistryTable';
+import { NO_SORT, sortRows, matchesSearch } from '../../utils/tableSort';
+import { CheckPlus } from '../../components/StdCheck';
 import Segmented from '../../components/Segmented';
 import { tr as trI18n } from '../../utils/i18n';
 import { askConfirm } from '../../utils/askConfirm';
 import { getWorkDate } from '../../utils/workDate';
-import { Chip, Field, Modal, STATUS_SEG, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt, thSt } from './shared';
+import { Chip, Field, Modal, STATUS_SEG, btnSt, cardSt, fmtD, ghostBtn, inputSt, tdSt } from './shared';
 import AiDraft8D from '../../components/AiDraft8D';
+import { useFieldCheck } from '../../components/Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) — step = บังคับเฉพาะปุ่มของขั้นนั้น (ส่งตรวจ / ปิดใบ) บันทึกระหว่างทางได้ตามเดิม */
+const CAPA_RULES = {
+  title: { required: true },
+  d5_corrective: { required: true, step: true, msg: 'กรอก D5 มาตรการแก้ไขถาวรก่อนส่งตรวจ' },
+  effectiveness: { required: true, step: true, msg: 'กรอกผลตรวจประสิทธิผลก่อนปิด' },
+  pe_review_status: { step: true }, pe_review_note: { step: true },
+};
+const capaCross = (d) => {
+  const pe = d.pe_review_status || 'pending';
+  if (pe === 'pending') return { pe_review_status: { level: 'error', msg: trI18n("ก่อนปิด ต้องสรุปเรื่องเอกสาร PE ก่อน — เลือกว่า \"แก้แล้ว\" หรือ \"ไม่ต้องแก้ (พร้อมเหตุผล)\"") } };
+  if (pe === 'na' && !d.pe_review_note?.trim()) return { pe_review_note: { level: 'error', msg: trI18n("เลือก \"ไม่ต้องแก้\" ต้องระบุเหตุผล — auditor จะถามข้อนี้") } };
+  return {};
+};
 
 /* ════════════════════════════════════════════════════════════════════════
    TAB 4 — CAPA / 8D
@@ -45,7 +66,9 @@ const D_FIELDS = [
   ['d8_closure',     'D8 — สรุปปิดและขอบคุณทีม (Closure)'],
 ];
 
-export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs = [], partOpts = [] }) {
+const CAPA_LIMIT = 300;
+
+export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, lineObjs = [], partOpts = [] }) {
   const { fullName, role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
   /* 🔐 ใบ 8D ผูกกับไลน์ ⇒ แก้/ปิดได้เฉพาะไลน์ในส่วนงานตัวเอง (audit 15/10 — เดิมลิสต์ทั้งโรงงาน)
      ขา QA จริงถือคีย์ `scope:all_units` จึงไม่กระทบ · ที่ปิดคือคนนอกสายคุณภาพที่ถือ qa:record */
@@ -58,14 +81,24 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
   const ownerHist = useColumnHistory(supabase, 'qa_capa', 'owner_name');
   const [list, setList] = useState([]);
   const [filter, setFilter] = useState('active');
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState(NO_SORT);
   const [detail, setDetail] = useState(null); // { ...capa } (id=null = สร้างใหม่)
+  /* ปุ่ม "เพิ่ม" อยู่บน Tool Bar ของหน้าแม่ (UI §6.69) — หน้าแม่เรียก `newRef.current.open()` */
+  useImperativeHandle(newRef, () => ({ open: () => setDetail({
+      id: null, capa_no: '', ncr_id: null, title: '', owner_name: fullName || '', due_date: '',
+      part_no: '', line_name: '',
+      d1_team: '', d2_problem: '', d3_containment: '', d4_root_cause: '', d5_corrective: '',
+      d6_implement: '', d7_prevent: '', d8_closure: '', effectiveness: '', status: 'open',
+  }) }), [fullName]);
+  const fc = useFieldCheck(detail, CAPA_RULES, capaCross);
   /* ผลวัดประสิทธิผลล่าสุดจากแผง CapaEffectiveness — เก็บใน ref ไม่ใช่ state
      (ใช้ตอนกดปิดใบเท่านั้น ถ้าเป็น state จะ re-render โมดัลทุกครั้งที่คำนวณเสร็จ) */
   const effRef = useRef(null);
   useEffect(() => { effRef.current = null; }, [detail?.id]);
 
   const load = useCallback(async () => {
-    let q = supabase.from('qa_capa').select('*, qa_ncr(ncr_no, source, part_no, line_name)').order('created_at', { ascending: false }).limit(300);
+    let q = supabase.from('qa_capa').select('*, qa_ncr(ncr_no, source, part_no, line_name)').order('created_at', { ascending: false }).limit(CAPA_LIMIT);
     if (filter === 'active') q = q.neq('status', 'closed');
     if (filter === 'closed') q = q.eq('status', 'closed');
     const { data, error } = await q;
@@ -123,7 +156,7 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
   };
   const saveInner = async (extra = {}, msg = 'บันทึกแล้ว ✓') => {
     const f = { ...detail, ...extra };
-    if (!f.title?.trim()) { toast.error(trI18n("กรอกหัวข้อ CAPA")); return; }
+    if (!fc.attempt(['title'])) return;
     /* 🔐 ด่านซ้ำตอนกดจริง (ซ่อนปุ่มอย่างเดียวไม่พอ — เปิดใบตรงจาก NCR/เคลมได้) */
     const w = canWriteLine(wctx, capaLineOf(f), lineObjs);
     if (!w.ok) { toast.info(writeBlockText(w, { what: trI18n("ใบ 8D ของไลน์นี้") })); return; }
@@ -180,12 +213,27 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
 
   const today = getWorkDate();
 
+  const statusText = (c) => trI18n(CAPA_STATUS[c.status]?.label) || c.status;
+  const shown = sortRows(
+    visible.filter(c => matchesSearch(q, [c.capa_no, c.title, c.qa_ncr?.ncr_no, c.owner_name, fmtD(c.due_date), statusText(c),
+      c.eff_verdict && trI18n(EFF_V[c.eff_verdict]?.short), c.part_no || c.qa_ncr?.part_no, capaLineOf(c)])),
+    sort,
+    { no: c => c.capa_no, title: c => c.title, ncr: c => c.qa_ncr?.ncr_no, owner: c => c.owner_name, due: c => c.due_date, status: statusText });
+
+  const openRow = (c) => setDetail({
+      ...c, ncr_no: c.qa_ncr?.ncr_no, ncr_source: c.qa_ncr?.source,
+      /* CAPA เก่าที่ยังไม่มีพาร์ท/ไลน์ของตัวเอง — ยืมจาก NCR ต้นเรื่องให้หาเอกสารได้ */
+      part_no: c.part_no || c.qa_ncr?.part_no || '',
+      line_name: c.line_name || c.qa_ncr?.line_name || '',
+    });
+  const pick = useRowPick(shown);
+  usePageTools([pick.tool('edit', c => openRow(c))].filter(Boolean));
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <FilterBar>
-        {/* UI-STANDARD 2026-09-24: 3 ตัวเลือกเท่ากัน → Segmented · "ทุก…" ซ้ายสุด (state 'all' เดิม) */}
-        <Segmented label={trI18n('สถานะ')} value={filter} onChange={setFilter} options={STATUS_SEG} />
-        <span className="spacer" />
+      {/* แถวเดียวตาม ui-standard §5 (24/12) · ค้นหา/เรียงทำกับใบที่โหลดมา (ล่าสุด 300) ⇒ ชนเพดานต้องบอกบนจอ */}
+      <StdFilterBar crumbs={[{ label: 'ของเสีย / ปัญหา' }, { label: 'CAPA / 8D' }]}>
+        <SearchInput value={q} onChange={setQ} fields={trI18n('ทุกคอลัมน์ในตาราง')} />
         {/* 🔒 ตัวนับที่ถูกกรองออก — ต้องอยู่เหนือ fold (UI-STANDARD §3.1) ไม่ใช่ท้ายตาราง
             และต้องบอกปลายทางที่ "ดูได้จริง" (ที่นี่กางกลับไม่ได้ ⇒ ชี้ไปบอร์ดคุณภาพ) */}
         {hiddenCount > 0 && (
@@ -193,30 +241,21 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
             {trI18n("ไม่แสดง")} {hiddenCount} {trI18n("ใบของส่วนงานอื่น")}
           </span>
         )}
-        {canRecord && <button style={btnSt()} onClick={() => setDetail({
-          id: null, capa_no: '', ncr_id: null, title: '', owner_name: fullName || '', due_date: '',
-          part_no: '', line_name: '',
-          d1_team: '', d2_problem: '', d3_containment: '', d4_root_cause: '', d5_corrective: '',
-          d6_implement: '', d7_prevent: '', d8_closure: '', effectiveness: '', status: 'open',
-        })}>{trI18n('เปิด CAPA ใหม่')}</button>}
-      </FilterBar>
+        <span className="filter-count">{shown.length} {trI18n('ใบ')}{list.length >= CAPA_LIMIT ? ` · ${trI18n('จากใบล่าสุด')} ${CAPA_LIMIT} ${trI18n('ใบ')}` : ''}</span>
+        <Segmented label={trI18n('สถานะ')} value={filter} onChange={setFilter} options={STATUS_SEG} />
+      </StdFilterBar>
 
       <div className="table-sticky" style={{ ...cardSt, padding: 0, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
           <thead><tr>
-            <th style={thSt}>{trI18n('เลขที่')}</th><th style={thSt}>{trI18n('หัวข้อ')}</th><th style={thSt}>{trI18n('NCR อ้างอิง')}</th>
-            <th style={thSt}>{trI18n('ผู้รับผิดชอบ')}</th><th style={thSt}>{trI18n('กำหนดปิด')}</th><th style={thSt}>{trI18n('สถานะ')}</th>
+            <RegSortTh k="no" sort={sort} onSort={setSort}>{trI18n('เลขที่')}</RegSortTh><RegSortTh k="title" sort={sort} onSort={setSort}>{trI18n('หัวข้อ')}</RegSortTh><RegSortTh k="ncr" sort={sort} onSort={setSort}>{trI18n('NCR อ้างอิง')}</RegSortTh>
+            <RegSortTh k="owner" sort={sort} onSort={setSort}>{trI18n('ผู้รับผิดชอบ')}</RegSortTh><RegSortTh k="due" sort={sort} onSort={setSort}>{trI18n('กำหนดปิด')}</RegSortTh><RegSortTh k="status" sort={sort} onSort={setSort}>{trI18n('สถานะ')}</RegSortTh>{!pick.on && <th style={{ width: 52 }} aria-label={trI18n('ตรวจสอบ')} />}
           </tr></thead>
           <tbody>
-            {visible.map(c => {
+            {shown.map(c => {
               const overdue = c.status !== 'closed' && c.due_date && c.due_date < today;
               return (
-                <tr key={c.id} onClick={() => setDetail({
-                  ...c, ncr_no: c.qa_ncr?.ncr_no, ncr_source: c.qa_ncr?.source,
-                  /* CAPA เก่าที่ยังไม่มีพาร์ท/ไลน์ของตัวเอง — ยืมจาก NCR ต้นเรื่องให้หาเอกสารได้ */
-                  part_no: c.part_no || c.qa_ncr?.part_no || '',
-                  line_name: c.line_name || c.qa_ncr?.line_name || '',
-                })} style={{ cursor: 'pointer' }}
+                <tr key={c.id} {...(pick.on ? pick.row(c, openRow) : { onClick: () => openRow(c) })} style={{ cursor: 'pointer' }}
                   onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                   onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                   <td style={{ ...tdSt, fontWeight: 700, whiteSpace: 'nowrap' }}>{c.capa_no}</td>
@@ -233,10 +272,13 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
                       <span style={{ marginLeft: 5 }}><Chip label={trI18n(EFF_V[c.eff_verdict].short)} color={EFF_V[c.eff_verdict].color} /></span>
                     )}
                   </td>
+                  {!pick.on && <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={c.capa_no || ''} onClick={e => { e.stopPropagation(); openRow(c); }} /></td>}
                 </tr>
               );
             })}
-            {visible.length === 0 && <tr><td style={tdSt} colSpan={6}><span style={{ color: 'var(--muted)' }}>
+            {visible.length > 0 && shown.length === 0 && <tr><td style={tdSt} colSpan={7}><span style={{ color: 'var(--muted)' }}>
+              {trI18n('ไม่พบใบที่ตรงกับคำค้น')} ({trI18n('จากทั้งหมด')} {visible.length} {trI18n('ใบ')})</span></td></tr>}
+            {visible.length === 0 && <tr><td style={tdSt} colSpan={7}><span style={{ color: 'var(--muted)' }}>
               {hiddenCount > 0 ? `${trI18n("ไม่มีใบ 8D ของส่วนงานคุณ (มี")} ${hiddenCount} ${trI18n("ใบของส่วนงานอื่น — ดูได้ที่บอร์ดคุณภาพ")})` : trI18n("ไม่มีรายการ")}
             </span></td></tr>}
 
@@ -245,11 +287,11 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
       </div>
 
       {detail && (
-        <Modal title={detail.id ? `${detail.capa_no}` : trI18n("เปิด CAPA / 8D ใหม่")} onClose={() => setDetail(null)} width={1400}>
+        <Modal title={detail.id ? `${detail.capa_no}` : trI18n("เปิด CAPA / 8D ใหม่")} onClose={() => setDetail(null)} width={560}>
           {/* 🪜 ถึงขั้นไหน — กฎ capaFlow() (utils/qaDocStatus.js) · UI §6.30 · ใบใหม่ยังไม่มีสถานะ = ไม่วาด */}
           {detail.id && (() => { const f = capaFlow(detail); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
-          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12, marginBottom: 12 }}>
-            <Field label={trI18n('หัวข้อ *')}><input style={inputSt} value={detail.title} onChange={e => setDetail(f => ({ ...f, title: e.target.value }))} disabled={!canRecord} /></Field>
+          <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+            <Field label={trI18n('หัวข้อ')} fc={fc} name="title" span><input style={inputSt} value={detail.title} onChange={e => setDetail(f => ({ ...f, title: e.target.value }))} disabled={!canRecord} /></Field>
             {/* ผู้รับผิดชอบ = user ระบบ (profiles) — เลือกจากทะเบียนคน เผื่อแจ้งเตือนรายคนภายหลัง (2026-09-07) */}
             <Field label={trI18n('ผู้รับผิดชอบ')}>
               <PersonSelect value={detail.owner_name || ''} history={ownerHist} onChange={r => setDetail(f => ({ ...f, owner_name: r.name }))} disabled={!canRecord} />
@@ -270,17 +312,17 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
           </div>
           {detail.ncr_no && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{trI18n('อ้างอิง NCR:')} <b>{detail.ncr_no}</b></div>}
 
-          {/* D1-D8 เรียง 2 คอลัมน์บนจอกว้าง (UI-CONVENTIONS §5 — เดิมคอลัมน์เดียวสูงยืดต้อง scroll) */}
+          {/* D1-D8 เรียงคอลัมน์เดียว — ป๊อปอัปทุกใบกว้าง 560px ตามที่ user เลือก (2026-12-24) */}
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 10 }}>
             {D_FIELDS.map(([key, label]) => (
-              <Field key={key} label={label}>
+              <Field key={key} label={label} fc={fc} name={key}>
                 <textarea rows={3} style={{ ...inputSt, resize: 'vertical' }} value={detail[key] || ''}
                   onChange={e => setDetail(f => ({ ...f, [key]: e.target.value }))} disabled={!canRecord || detail.status === 'closed'} />
               </Field>
             ))}
             {/* 🤖 AI ช่วยร่าง D3-D5 จาก D2 (ข้อเสนอ · คนกดใช้เอง · 15/12) — โชว์เฉพาะสิทธิ์ ai:assist */}
             {canRecord && detail.status !== 'closed' && <AiDraft8D detail={detail} setDetail={setDetail} />}
-            <Field label={trI18n('ผลตรวจติดตามประสิทธิผล (Effectiveness Verification)')}>
+            <Field label={trI18n('ผลตรวจติดตามประสิทธิผล (Effectiveness Verification)')} fc={fc} name="effectiveness">
               <textarea rows={2} style={{ ...inputSt, resize: 'vertical' }} value={detail.effectiveness || ''}
                 onChange={e => setDetail(f => ({ ...f, effectiveness: e.target.value }))} disabled={!canManage || detail.status === 'closed'} />
             </Field>
@@ -318,7 +360,7 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
               />
               {detail.status !== 'closed' && (
                 <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10, marginTop: 10 }}>
-                  <Field label={trI18n('สรุปเรื่องเอกสาร PE (ตอบก่อนปิด)')}>
+                  <Field label={trI18n('สรุปเรื่องเอกสาร PE (ตอบก่อนปิด)')} fc={fc} name="pe_review_status">
                     <select style={inputSt} value={detail.pe_review_status || 'pending'} disabled={!canRecord}
                       onChange={e => setDetail(f => ({ ...f, pe_review_status: e.target.value }))}>
                       <option value="pending">{trI18n('ยังไม่ได้ตรวจสอบ')}</option>
@@ -326,7 +368,7 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
                       <option value="na">{trI18n('พิจารณาแล้วว่าไม่ต้องแก้')}</option>
                     </select>
                   </Field>
-                  <Field label={trI18n('หมายเหตุ (บังคับเมื่อเลือก \'ไม่ต้องแก้\')')}>
+                  <Field label={trI18n('หมายเหตุ (บังคับเมื่อเลือก \'ไม่ต้องแก้\')')} fc={fc} name="pe_review_note">
                     <input style={inputSt} value={detail.pe_review_note || ''} disabled={!canRecord}
                       placeholder={trI18n('เช่น อาการนี้เป็น special cause ครั้งเดียว ไม่กระทบการควบคุมประจำ')}
                       onChange={e => setDetail(f => ({ ...f, pe_review_note: e.target.value }))} />
@@ -347,7 +389,7 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
               {canRecord && <button style={btnSt('var(--amber)')} onClick={() => save({ status: detail.id ? (detail.status === 'open' ? 'in_progress' : detail.status) : 'open' })}>{trI18n('บันทึก')}</button>}
               {canRecord && detail.id && detail.status !== 'verify' && (
                 <button style={btnSt('var(--blue)')} onClick={() => {
-                  if (!detail.d5_corrective?.trim()) { toast.error(trI18n("กรอก D5 มาตรการแก้ไขถาวรก่อนส่งตรวจ")); return; }
+                  if (!fc.attempt(['title', 'd5_corrective'])) return;
                   /* ไม่ตั้งวันที่มาตรการมีผล = ระบบวัดผลไม่ได้ และจะไม่มีวันเตือนว่าถึงเวลาสรุป
                      → เตือนแบบไม่บล็อก (ยังไม่ apply migration ก็ต้องส่งตรวจได้ตามปกติ) */
                   if (!detail.d6_effective_from) toast.info(trI18n("แนะนำ: กรอก \"วันที่มาตรการมีผลจริง\" ในแผง ประสิทธิผล ไม่งั้นระบบวัดผลให้ไม่ได้"));
@@ -356,13 +398,10 @@ export function CAPATab({ canRecord, canManage, prefill, onPrefillDone, lineObjs
               )}
               {canManage && detail.id && (
                 <button style={btnSt('var(--green)')} onClick={async () => {
-                  if (!detail.effectiveness?.trim()) { toast.error(trI18n("กรอกผลตรวจประสิทธิผลก่อนปิด")); return; }
+                  if (!fc.attempt(['title', 'effectiveness', 'pe_review_status', 'pe_review_note'])) return;
                   /* ด่านเรื่องเอกสาร PE — IATF §10.2.3/10.2.4 บังคับให้ทบทวน PFMEA/Control Plan
                      ⚠️ soft gate โดยตั้งใจ: บังคับให้ "ตอบ" ไม่ได้บังคับให้ "แก้เสร็จ"
                         (แข็งเกินไปคนจะเลี่ยงด้วยการไม่เปิด CAPA เลย ซึ่งแย่กว่า) */
-                  const pe = detail.pe_review_status || 'pending';
-                  if (pe === 'pending') { toast.error(trI18n("ก่อนปิด ต้องสรุปเรื่องเอกสาร PE ก่อน — เลือกว่า \"แก้แล้ว\" หรือ \"ไม่ต้องแก้ (พร้อมเหตุผล)\"")); return; }
-                  if (pe === 'na' && !detail.pe_review_note?.trim()) { toast.error(trI18n("เลือก \"ไม่ต้องแก้\" ต้องระบุเหตุผล — auditor จะถามข้อนี้")); return; }
 
                   /* ── ด่านประสิทธิผล (IATF §10.2.4) — เตือนดัง แต่ไม่บล็อก ──
                      ตัวเลขบอกว่ายังไม่ลด = ปิดได้ถ้าคนยืนยัน แต่ต้อง stamp ไว้ให้เห็นตลอดไป

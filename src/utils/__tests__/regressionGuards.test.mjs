@@ -721,7 +721,7 @@ const RULES = [
       'src/pages/PermissionsManagement.jsx': 'ตาข่ายกันตาย — admin เสมอ true และแก้ไม่ได้ในจอสิทธิ์',
       'src/pages/MtnRepair.jsx': 'isBoss = admin || allUnits = แกนขอบเขต (ใบผ่านรายคน) ไม่ใช่สิทธิ์',
       'src/components/TaxonomyManagerModal.jsx': 'isBoss = admin || allUnits (แกนขอบเขต เหมือน MtnRepair)',
-      'src/pages/StoreUsage.jsx': 'ccRes: admin || allUnits = แกนขอบเขต CC (ใบผ่านรายคน) ไม่ใช่สิทธิ์ · ด่านจริง = RLS su_can_write_cc',
+      'src/pages/StoreUsage.jsx': 'scopeOf: admin || allUnits = แกนขอบเขต CC (ใบผ่านรายคน) ไม่ใช่สิทธิ์ · ด่านจริง = RLS su_can_write_cc',
     },
   },
   {
@@ -2917,7 +2917,9 @@ test('🛡️ mtn-status-no-neq — คิวรี mtn_orders ห้ามก�
        RLS ปฏิเสธ UPDATE ก็ "0 แถว ไม่มี error" เหมือนกัน ⇒ **แถวยังชี้ไฟล์เก่า แต่ไฟล์หายแล้ว**
        = รูปเสียถาวร กู้ไม่ได้ (เจอจริง 3 จุด: `PEDocs.attachImage` · `operator` รูปพนักงาน
        · `Report` Reset ใบ 4M · `Management` แนบเอกสาร 4M) */
-const STORAGE_REMOVERS = ['removeMtnImg', 'removeActionImg', 'removeQualityImg', 'removePeImage', 'removeImg', 'removeRackImg'];
+const STORAGE_REMOVERS = ['removeMtnImg', 'removeActionImg', 'removeQualityImg', 'removePeImage', 'removeImg', 'removeRackImg',
+  /* 23/12 ผลตรวจจุดอัปโหลด — 2 ตัวนี้หลุดด่าน list-complete (บรรทัด .remove() ห่างจากชื่อฟังก์ชันเกินหน้าต่าง) */
+  'removeImpImage', 'removeAttachment'];
 /* 🔑 ลายเซ็นต้องเป็นข้อความที่อยู่ **บรรทัดเดียวกับ `.delete()`** (ด่านนี้ไล่ทีละบรรทัด)
    — chain ที่ขึ้นบรรทัดใหม่ `from(…)` จะอยู่คนละบรรทัดกับ `.delete()` ⇒ ใส่ชื่อตารางไม่ติด */
 const STORAGE_DEL_ALLOW = {
@@ -2934,6 +2936,9 @@ const STORAGE_DEL_ALLOW = {
      (`eq('image_url', …)`) จะเจอ **แถวของไลน์นี้เอง** ถ้า delete นั้นถูก RLS ปฏิเสธเงียบ
      ⇒ shared.data มี 1 แถว ⇒ ไม่ลบไฟล์ · fail-closed ครบทั้ง 2 ทางอยู่แล้ว */
   'src/pages/LineSetup.jsx': ["from('production_lines').delete()"],
+  /* 23/12 — removeAttachment ที่อยู่ "ก่อน" delete คือของฟังก์ชัน add คนละตัว:
+     ลบไฟล์ที่เพิ่งอัปแต่ insert แถวไม่สำเร็จ (ไม่มีแถวไหนชี้ไฟล์นั้น) · ตัว del เองนับแถวด้วย checkWriteRows ก่อนลบไฟล์ */
+  'src/components/RfqAssessPanel.jsx': ["from('mkt_rfq_files').delete()"],
 };
 /** ตำแหน่งแรกในข้อความที่ "ลบไฟล์ใน storage" — ทั้งเรียกตรงและผ่าน helper */
 const removeAt = (txt) => {
@@ -7060,7 +7065,7 @@ test('🛡️ cc-scope-trigger-columns — คอลัมน์ให้สิ�
   if (!defs.length) bad.push('ไม่พบ migration ที่นิยาม protect_profile_role()');
   /* ดูนิยาม "ล่าสุด" ตามลำดับชื่อไฟล์ — create or replace ตัวหลังชนะตัวหน้า */
   const latest = defs[defs.length - 1] || '';
-  for (const col of ['role', 'sections', 'section', 'scope_depth', 'resp_cost_centers']) {
+  for (const col of ['role', 'sections', 'section', 'scope_depth', 'resp_cost_centers', 'all_units', 'position']) {
     if (!new RegExp(`new\\.${col}\\s+is distinct from\\s+old\\.${col}`).test(latest))
       bad.push(`protect_profile_role() ไม่ได้กันคอลัมน์ ${col}`);
   }
@@ -7694,7 +7699,8 @@ test('🧹 ปุ่มล้างตัวกรองอยู่ในแถ
   const bad = [];
   for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
     const rel = relative(ROOT, f);
-    if (rel === 'src/components/ClearFiltersBtn.jsx' || LEGACY_OWN_BTN.includes(rel)) continue;
+    // PageHeader = คำบนปุ่ม Tool Bar ที่ ClearFiltersBtn ส่งขึ้นไปเอง (25/12 · UI §6.74) ไม่ใช่ปุ่มที่หน้าวาด
+    if (rel === 'src/components/PageHeader.jsx' || rel === 'src/components/ClearFiltersBtn.jsx' || LEGACY_OWN_BTN.includes(rel)) continue;
     if (rel.startsWith('src/i18n/')) continue;   // 🌐 พจนานุกรม ไทย→English ถือคำนี้เป็นคีย์แปล ไม่ใช่ปุ่ม (02/11)
     const src = stripComments(readFileSync(f, 'utf8'));
     // ปุ่มที่มีข้อความ "ล้างตัวกรอง" ของตัวเอง = วาดเอง
@@ -7840,7 +7846,7 @@ test('🧯 RootErrorBoundary ต้องเก็บ stack + มีปุ่ม
   const bad = [];
   if (!/componentStack/.test(src)) bad.push('ไม่ได้เก็บ componentStack จาก componentDidCatch');
   if (!/error\?\.stack|error\.stack/.test(src)) bad.push('ไม่ได้เก็บ error.stack');
-  if (!/clipboard\.writeText/.test(src)) bad.push('ไม่มีปุ่มคัดลอกรายละเอียด');
+  if (!/<CopyButton [^>]*text=\{\(\) => this\.details\(\)\}/.test(src)) bad.push('ไม่มีปุ่มคัดลอกรายละเอียด');
   if (!/location\.pathname/.test(src)) bad.push('รายละเอียดไม่ได้บอกว่าพังที่หน้าไหน');
   assert.deepEqual(bad, [], '\n\n❌ src/main.jsx: ' + bad.join(' · ') + '\n'
     + '   ทำไม: error ที่เกิดเฉพาะเครื่องหน้างาน (ข้อมูลจริง/role จริง) จำลองซ้ำไม่ได้\n'
@@ -9677,7 +9683,8 @@ test('🛡️ ความครบของสินค้า: BOM ต้อง
   assert.ok(/bomElsewhere:\s*bomAwayOf\(/.test(page),
     '\n\n❌ /products ไม่ได้ส่ง `bomElsewhere` เข้า productReadiness แล้ว\n');
   // แถบเตือน "ขั้นตอน (OP) ที่ยังไม่ผูก component" ต้องใช้กติกาเดียวกัน ไม่งั้นเตือนผิดแบบเดิม
-  assert.ok(/opNoBom[\s\S]{0,160}bomAwayOf\(/.test(page),
+  // (24/12 แถบนี้ย้ายไปแท็บ "ภาพรวมสินค้า" — หน้าแม่ส่งกติกาผ่าน `hasComponent`)
+  assert.ok(/hasComponent=\{\(i\) => bomCounts\[i\.id\] > 0 \|\| bomAwayOf\(i\) > 0\}/.test(page),
     '\n\n❌ แถบ OP ที่ยังไม่ผูก component ไม่ได้นับลูกที่ใบอื่นกรอกไว้ — จะเตือนผิดแบบเดิม\n');
 });
 
@@ -11537,8 +11544,8 @@ test('🖼️ plan-slip-frame-single-entry — กรอบ "คิวตาม�
      = สัญญาณกับสิ่งรบกวนสลับที่กัน (เจอจากภาพหน้าจอ user 13/11) */
   if (/#[0-9a-fA-F]{3,8}\b/.test(frame))
     bad.push('src/components/PlanSlipFrame.jsx (มีสีดิบ — ต้องใช้ var(--text)/var(--muted) เท่านั้น)');
-  if (!/var\(--text\)/.test(frame) || !/var\(--muted\)/.test(frame))
-    bad.push('src/components/PlanSlipFrame.jsx (ไม่ได้ใช้ token สีของธีม)');
+  if (!/var\(--text\)/.test(frame) || !/var\(--muted\)/.test(frame) || !/var\(--red\)/.test(frame))
+    bad.push('src/components/PlanSlipFrame.jsx (ไม่ได้ใช้ token สีของธีม — กรอบขาว --text · กรอบแดง --red · ไม่รู้กรอบ --muted)');
   /* 🔴 ไม่รู้กรอบ = ไม่วาด (ห้ามวาดกล่องกว้าง 0 ทิ้งไว้) */
   if (!/planWidthPct > 0/.test(frame))
     bad.push('src/components/PlanSlipFrame.jsx (ไม่ได้กันกรณีไม่มีกรอบให้วาด)');
@@ -11552,6 +11559,29 @@ test('🖼️ plan-slip-frame-single-entry — กรอบ "คิวตาม�
     + ' ⇒ บนจอธีมสว่างที่หน้างานใช้ กรอบของใบที่หลุดแผนแทบมองไม่เห็น แต่ใบที่ตรงแผนเห็นชัด'
     + '\nfix: พิกัดจาก planFramePct() (utils/heijunkaQueue.js) · วาดด้วย <PlanSlipFrame> เท่านั้น'
     + '\n     📄 docs/modules/production-plan.md §กรอบคิวตามอุดมคติ');
+});
+
+test('🎨 heijunka-bar-state-single-entry — สีแท่งไทม์ไลน์ Heijunka มาจาก barState ชุดเดียว (22/12)', () => {
+  const bad = [];
+  const read = (rel) => stripComments(readSrc(rel));
+  for (const rel of ['src/pages/Management.jsx', 'src/pages/Dashboard.jsx']) {
+    const src = read(rel);
+    if (!/BAR_STATE_META\[barState\]/.test(src))
+      bad.push(`${rel} (ไม่ได้อ่านสีแท่งจาก BAR_STATE_META[barState])`);
+    /* ลายเซ็นสูตรสีเดิมในหน้า: ตัดสินสีจาก isLateDone/isDelayed เอง */
+    if (/(?:isLateDone|isDelayed)\s*\?\s*(?:'#|'bad'|'good'|'warn')/.test(src) || /o\.isDone \? 'good' : isDelayed/.test(src))
+      bad.push(`${rel} (ตั้งสีแท่งเองจาก isLateDone/isDelayed)`);
+    if (!/<ShiftHalfTag\b/.test(src))
+      bad.push(`${rel} (ไม่ได้ใช้ <ShiftHalfTag> — ไฮไลต์กะปัจจุบันต้องมาจากของกลาง)`);
+  }
+  const q = read('src/utils/heijunkaQueue.js');
+  if (!/export function barStateOf/.test(q) || !/it\.barState = barStateOf\(it\)/.test(q))
+    bad.push('src/utils/heijunkaQueue.js (คิวกลางไม่ได้เติม barState ให้ทุกใบ)');
+  assert.deepEqual(bad, [], 'สีแท่ง Heijunka ผิดกติกา:\n' + bad.join('\n')
+    + '\nwhy: 22/12 user กำหนดความหมายสีใหม่ (ฟ้า ในกรอบ · เขียว ปิดทัน · ส้ม ยังไม่ปิดแต่เลยกรอบ · แดง ปิดเลยกรอบ)'
+    + ' และสั่งว่า "ต้องเป็นของกลาง ไม่ควรแยกระบบ" — เดิม 2 จอตั้งสีเอง (Management ใช้ hex · เสร็จช้าคนละสี) = บอร์ดเดียวกันอ่านคนละความหมาย'
+    + '\nfix: ใช้ item.barState + BAR_STATE_META (utils/heijunkaQueue.js) · ไฮไลต์กะใช้ components/ShiftNowMark.jsx'
+    + '\n     📄 docs/modules/production-plan.md §สีแท่ง/กรอบประ');
 });
 
 test('⏱️ stretch-over-breaks-single-entry — "ยืดคร่อมเวลาพัก" ห้ามเขียนลูปเองในหน้า', () => {
@@ -12207,16 +12237,18 @@ const UPLOAD_SITES = {
   'src/pages/report/FourMTab.jsx': { n: 1, via: 'resizeImage 1280px (รูปยืนยันคุณภาพ QA)',    tokens: ['resizeImage'] },
   'src/pages/Improvements.jsx': { n: 1, via: 'resizeImage 1280px (รูปก่อน/หลังไคเซ็น)',    tokens: ['resizeImage'] },
   'src/pages/PEDocs.jsx':       { n: 1, via: 'resizeImage 2560px/q0.9 (รูปในเอกสาร PE)',   tokens: ['resizeImage'] },
-  'src/pages/operator.jsx':     { n: 2, via: 'resizeImage (เอกสารอบรม · PDF ส่งดิบ ≤20MB) + ImageCropModal (รูปพนักงาน)', tokens: ['resizeImage', 'ImageCropModal'] },
+  'src/pages/operator.jsx':     { n: 1, via: 'ImageCropModal (รูปพนักงาน) · เอกสารอบรม skill 100 ย้ายไป uploadAttachmentInfo(ojt-files) 23/12', tokens: ['ImageCropModal', 'uploadAttachmentInfo'] },
   'src/pages/Register.jsx':     { n: 1, via: 'ImageCropModal 480px webp (รูปพนักงานใหม่)', tokens: ['ImageCropModal'] },
   'src/pages/ProductMaster.jsx':        { n: 1, via: 'ImageCropModal 480px (รูปสินค้า)', tokens: ['ImageCropModal'] },
   'src/pages/productMaster/PartsMasterPanel.jsx': { n: 1, via: 'ImageCropModal 480px (รูปพาร์ท · แยกจาก ProductMaster 04/12)', tokens: ['ImageCropModal'] },
   'src/components/SparePartMaster.jsx': { n: 1, via: "ImageCropModal cropStd('item') 640px (รูปอะไหล่)", tokens: ['ImageCropModal'] },
   'src/pages/activity5s/std5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (แจ้งปัญหามาตรฐาน 5ส · รูปปัญหา/รูปหลังแก้ · 05/12)', tokens: ['ImageCropModal'] },
   'src/pages/activity5s/issues5s.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปหลังแก้ Issue 5ส · เจ้าของพื้นที่ · 05/12)', tokens: ['ImageCropModal'] },
+  'src/components/PlanUpdateModal.jsx': { n: 1, via: 'resizeImage 1280px webp (รูปความคืบหน้าแผนงานกิจกรรม · 26/12)', tokens: ['resizeImage'] },
   'src/pages/storeUsage/setting.jsx': { n: 1, via: 'ImageCropModal 1:1 640px webp (รูปวัสดุ Store Usage › Setting · bucket su-public · 06/12)', tokens: ['ImageCropModal'] },
   'src/pages/activityCfo/elecBillParts.jsx': { n: 1, via: 'compressScreenshotImage 1920px webp สัดส่วนเดิม (รูปบิลค่าไฟ CFO Scope 2 · ไม่ครอป · bucket ส่วนตัว act-cfo · 05/12)', tokens: ['compressScreenshotImage'] },
   'src/pages/activity5s/auditForm.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหาใบตรวจ 5ส ข้อ ≤ 3 · 05/12)', tokens: ['ImageCropModal'] },
+  'src/pages/activityAudit/parts.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปปัญหา/รูปหลังแก้ ตรวจประเมินกลาง · act-public/chk/ · 26/12)', tokens: ['ImageCropModal'] },
   'src/pages/activityKyt/useEditKyt.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปแสดงการทำงาน KYT) + วิดีโอ KYT บีบไม่ได้ ⇒ assertKytVideo ตรวจชนิด + ≤ 10 MB ก่อนอัป (bucket ส่วนตัว act-kyt ตั้งเพดานเดียวกัน · user เคาะ 06/12 · smf01)', tokens: ['ImageCropModal', 'assertKytVideo'] },
   'src/pages/activityKaizen/KaizenModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูปก่อน/หลังปรับปรุง Kaizen · bucket ส่วนตัว act-kaizen · 06/12 · smf01)', tokens: ['ImageCropModal'] },
   'src/pages/activityQcc/QccModal.jsx': { n: 1, via: 'ImageCropModal 16:9 1280px webp (รูป 4 ช่องของโครงการ QCC · bucket ส่วนตัว act-qcc · 06/12 · smf01)', tokens: ['ImageCropModal'] },
@@ -12332,6 +12364,12 @@ const ATTACH_IMG_PAGES = {
   'src/pages/Improvements.jsx':           'รูปก่อน/หลังของโปรเจคไคเซ็น',
   'src/pages/report/FourMTab.jsx':        'รูปจากผู้แจ้งในโมดัล QA Approve',
   'src/components/inspect/PointZoom.jsx': 'รูปโคลสอัพของจุดตรวจ (PM/QA) — เปลือกบางบน ImageLightbox',
+  /* 23/12 ผลตรวจจุดอัปโหลด — 5 จอที่ยังเปิดรูปแนบด้วยแท็บใหม่ */
+  'src/components/SparePartMaster.jsx':   'รูปอะไหล่ในทะเบียน (เดิม window.open)',
+  'src/pages/OjtTraining.jsx':            'รูปแนบในใบอบรม OJT (เดิม <a target=_blank>)',
+  'src/components/NpiPartPanel.jsx':      'ไฟล์ Deliverable ของ NPI — รูปเปิดในหน้าผ่าน AttachFileLink',
+  'src/components/NpiDrawingsEci.jsx':    'ไฟล์ Drawing/ECI — รูปเปิดในหน้าผ่าน AttachFileLink',
+  'src/components/RfqAssessPanel.jsx':    'เอกสารแนบ RFQ — รูปเปิดในหน้าผ่าน AttachFileLink',
 };
 
 test('🛡️ attach-image-zoomable — จอที่โชว์รูปแนบต้องใช้ ImageLightbox ของกลาง (ห้ามเปิดแท็บใหม่)', () => {
@@ -12983,7 +13021,7 @@ test('🚩 fail-needs-reason-all-checks — ทุกใบตรวจ: ตอ�
     ['src/pages/PokaYokeCheck.jsx', [
       [/import \{ ngReasonCheck \}/, 'ต้องใช้กฎกลาง ngReasonCheck()'],
       [/ngReasonCheck\(\{ attr: willResult === 'fail' \? 'ng' : 'ok'/, 'ด่านตอนเขียนจริงใน saveCheck (ไม่ใช่แค่ซ่อนปุ่ม)'],
-      [/onClick=\{\(\) => askFail\(d\)\}/, 'ปุ่ม "ไม่ผ่าน" ต้องเปิดช่องเหตุผล ไม่ใช่เขียนฐานทันที'],
+      [/onClick=\{\(\) => askFail\((d|openDev)\)\}/, 'ปุ่ม "ไม่ผ่าน" ต้องเปิดช่องเหตุผล ไม่ใช่เขียนฐานทันที'],
     ]],
     ['src/pages/LayerProcessAudit.jsx', [
       [/import \{ ngReasonCheck \}/, 'ต้องใช้กฎกลาง ngReasonCheck()'],
@@ -14600,7 +14638,7 @@ test('⏳ busy-button-sweep-1 — ไฟล์ที่กวาดแล้ว�
     'src/pages/PEDocs.jsx': /\{saving \? tr\('กำลังบันทึก\.\.\.'\)/,
     'src/pages/Rfq.jsx': /<button style=\{btn\(\)\} disabled=\{saving\}/,
     // รอบ 2 (15/12)
-    'src/pages/StoreUsage.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:create|submit|run|exportXlsx|\(\) => (?:save|issue)\()/,
+    'src/pages/storeUsage/booking.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:create|submit|run|exportXlsx|\(\) => (?:save|issue)\()/,
     'src/pages/storeUsage/setting.jsx': /<button className="pg-btn[^"]*" disabled=\{busy[^}]*\} onClick=\{(?:save|add|\(\) => (?:remove|removeImg)\()/,
     'src/components/MtnPurchase.jsx': /\{busy \? tr\('กำลัง/,
     'src/components/LinePartCallPanel.jsx': /<button disabled=\{busy[^}]*\} onClick=\{\(\) => (?:unhold|cancel|receive|onPlace|onHold)\(|\{saving \? tr\('กำลังบันทึก…'\)/,
@@ -14767,6 +14805,45 @@ test('↕️ reorder-lock-db-lists — FactoryTour/หัวข้อสกิ�
   const pb = readFileSync(join(ROOT, 'src/pages/heijunkaKanban/PullBoard.jsx'), 'utf8');
   assert.match(pb, /<ReorderButtons[^]*?disabled=\{!!busy\}/, '\n❌ คิวล็อต: reorderLot เขียน seq ทั้งคิว ⇒ ต้องล็อกทั้งบอร์ด disabled={!!busy}\n');
 });
+
+/* ═══ ✍️ field-shared — ป้ายช่องกรอก + ข้อความผิดใต้ช่อง ใช้ <Field> กลาง (2026-12-17 · UI-CONVENTIONS §6.63) ═══
+   กวาดทั้งระบบแล้ว 21/12 · ALLOW = ไฟล์ที่ยังประกาศเอง (ลดได้ ห้ามเพิ่ม) */
+test('✍️ field-shared — ห้ามประกาศ function Field เองในไฟล์ใหม่ + ต้นแบบ DieRegistry ตรวจก่อนบันทึก', () => {
+  // เหลือเฉพาะไฟล์ที่ session อื่นจองอยู่ตอนกวาด (21/12) — ปลดจองแล้วให้กวาดตาม แล้วลบออกจากลิสต์
+  const ALLOW = new Set([
+    'src/pages/MachineDatabase.jsx', 'src/pages/ScrapReport.jsx', 'src/pages/MtnRepair.jsx',   // ระบบกรุ๊ป (group-platform)
+    'src/components/TransportMapEditor.jsx',                                                 // group-platform E4
+    'src/pages/QAInspectionSetup.jsx',                                                       // gemini เฟส 2
+  ]);
+  // จับทั้ง `function Field(` และ `const Field = ({ label …` (รอบแรกจับแค่แบบแรก หลุดไป 5 ไฟล์)
+  const RE = /^(?:export )?(?:function (?:Field|FormField|FieldLbl|LabeledField)\(|const (?:Field|FormField|FieldLbl|LabeledField|F) = \(\{[^}]*\blabel\b)/m;
+  const bad = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel.includes('__tests__') || rel === 'src/components/Field.jsx' || ALLOW.has(rel)) continue;
+    if (RE.test(readFileSync(file, 'utf8'))) bad.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ ประกาศ Field เอง — ใช้ <Field label hint fc name> (src/components/Field.jsx · UI §6.63):\n  ${bad.join('\n  ')}\n`);
+  const fd = readFileSync(join(ROOT, 'src/components/Field.jsx'), 'utf8');
+  assert.match(fd, /aria-invalid/, '\n❌ Field ต้องตั้ง aria-invalid ให้ช่องที่ผิด\n');
+  assert.match(fd, /addEventListener\('mousedown'/, '\n❌ Field ต้องรอปล่อยกด (mousedown/mouseup) ก่อนโชว์ข้อความตอนออกจากช่อง — ไม่งั้นปุ่มบันทึกเลื่อนหนีนิ้ว กดครั้งแรกหาย (UI §6.63 ข้อ 7)\n');
+  assert.match(fd, /role=\{invalid \? 'alert'/, '\n❌ ข้อความผิดต้องเป็น role=alert (โปรแกรมอ่านหน้าจออ่านให้)\n');
+  // 🔴 ใช้ fc แล้วต้องเช็คตอนบันทึกจริง — มีแค่ข้อความใต้ช่องแต่ไม่ attempt() = บันทึกค่าผิดได้เหมือนเดิม
+  const noAttempt = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const src = stripComments(readFileSync(file, 'utf8'));
+    if (file.endsWith('Field.jsx')) continue;
+    for (const [, v] of src.matchAll(/const (\w+) = use(?:Wf)?FieldCheck\(/g)) {
+      if (!new RegExp(`\\b${v}\\.attempt\\(`).test(src)) noAttempt.push(`${relative(ROOT, file)} → ${v}`);
+    }
+  }
+  assert.deepEqual(noAttempt, [], `\n❌ useFieldCheck แล้วไม่เรียก .attempt() ในฟังก์ชันบันทึก:\n  ${noAttempt.join('\n  ')}\n`);
+  const dr = readFileSync(join(ROOT, 'src/pages/DieRegistry.jsx'), 'utf8');
+  assert.match(dr, /if \(!setCheck\.attempt\(\)\) return;/, '\n❌ DieRegistry: บันทึกชุดต้องผ่าน setCheck.attempt()\n');
+  assert.match(dr, /if \(!dieCheck\.attempt\(\)\) return;/, '\n❌ DieRegistry: บันทึกแม่พิมพ์ต้องผ่าน dieCheck.attempt()\n');
+  assert.doesNotMatch(dr, /กรอกชื่อพาร์ท\/ชื่อชุดก่อน/, '\n❌ DieRegistry: ห้ามกลับไปใช้ toast "กรอกชื่อก่อน" (ไม่ชี้ช่อง)\n');
+});
+
 /* 🔗 20/12 (smf01 · คำสั่ง user "การไหลของข้อมูลให้ต่อเนื่อง") — ลบไลน์ที่ /line-setup เดิมเช็คแค่ทะเบียน AM ตารางเดียว
    ⇒ FK cascade ลบตารางกะ/ช่างประจำไลน์/ปฏิทินไลน์ตามไปเงียบ · profiles/org_nodes หลุด (SET NULL) · ชื่อไลน์กำพร้า ~70 ตาราง
    ⇒ ต้องนับปลายทางครบ 2 ฐานผ่าน `countLineRefs()` + บล็อกด้วย `lineDeleteBlockText()` **ก่อน** `production_lines.delete()` */
@@ -14807,4 +14884,181 @@ test('🗄️ jig-delete-needs-history-check — PMSetup ต้องเรี�
   const iDel = body.search(/from\(['"]jigs['"]\)\.delete\(\)/);
   assert.ok(iCnt >= 0 && iDec >= 0, 'handleDelete ต้องนับประวัติตรวจผ่าน jigRetire.js');
   assert.ok(iDel > iCnt && iDel > iDec, 'ต้องนับก่อน jigs.delete()');
+});
+
+/* ═══ 🔴 count-badge-shared — ป้ายตัวเลขคิวงาน/กระดิ่ง = <CountBadge> ตัวเดียว (2026-12-21 · UI-CONVENTIONS §6.64) ═══ */
+test('🔴 count-badge-shared — ห้ามวาดป้าย 99+ เองบนปุ่มไอคอน · ห้ามครอบ n > 0 && <CountBadge>', () => {
+  const app = readFileSync(join(ROOT, 'src/App.jsx'), 'utf8');
+  assert.equal((app.match(/<CountBadge /g) || []).length >= 3, true, '\n❌ ราง · เมนูมือถือ · กระดิ่ง ต้องใช้ <CountBadge>\n');
+  for (const tag of app.match(/<CountBadge [^>]*/g) || []) assert.match(tag, /known=\{myQueue\.known\}/, '\n❌ ไม่ส่ง known = โหลดไม่ครบ (0) แล้วกลับมาเท่าเดิม จะเด้งหลอกว่ามีงานใหม่\n');
+  const drawn = []; const wrapped = [];
+  for (const file of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    const src = readFileSync(file, 'utf8');
+    if (/position: 'absolute'[^}]{0,400}\}\}>\s*\{[^}]*> 99 \? '99\+'/.test(src)) drawn.push(rel);
+    if (rel !== 'src/components/CountBadge.jsx' && /> 0 && \(?\s*<CountBadge/.test(src)) wrapped.push(rel);
+  }
+  assert.deepEqual(drawn, [], `\n❌ วาดป้ายตัวเลขเอง — ใช้ <CountBadge> (src/components/CountBadge.jsx):\n  ${drawn.join('\n  ')}\n`);
+  assert.deepEqual(wrapped, [], `\n❌ ครอบเงื่อนไขทำให้ป้ายถูกถอดตอน 0 ⇒ งานแรกที่เข้ามาไม่เด้ง (ตัวมันไม่วาดเมื่อ 0 อยู่แล้ว):\n  ${wrapped.join('\n  ')}\n`);
+  const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
+  assert.doesNotMatch(css, /animation: (badgeBump|badgeWave|bellRing)[^;]*infinite/, '\n❌ ป้ายเด้งครั้งเดียว ห้ามวน — กระพริบวนเป็นของ Andon แดงเท่านั้น\n');
+});
+
+/* ═══ 🔴 copy-via-copytext — คัดลอกผ่าน copyText()/<CopyButton> เท่านั้น (2026-12-21 · UI-CONVENTIONS §6.65) ═══ */
+test('🔴 copy-via-copytext — ห้ามเรียก navigator.clipboard / execCommand(copy) ตรงในหน้า', () => {
+  const bad = []; const called = [];
+  for (const file of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, file).replace(/\\/g, '/');
+    if (rel === 'src/utils/copyText.js' || rel.includes('__tests__')) continue;
+    const src = readFileSync(file, 'utf8');
+    if (/navigator\??\.clipboard\??\.write|execCommand\??\.?\(\s*['"]copy/.test(src)) bad.push(rel);
+    if (/import \{[^}]*\btoast\b[^}]*\} from/.test(src) && /(?<![\w.])toast\(/.test(src)) called.push(rel);
+  }
+  assert.deepEqual(bad, [], `\n❌ บน http:// ในวงโรงงาน/จอ TV ไม่มี navigator.clipboard = กดแล้วเงียบ — ใช้ <CopyButton> (src/components/CopyButton.jsx):\n  ${bad.join('\n  ')}\n`);
+  assert.deepEqual(called, [], `\n❌ toast เป็น object ไม่ใช่ฟังก์ชัน — เรียก toast(…) = throw หลังเขียนฐานเสร็จ คนไม่เห็นผลเลย (AiAssist 21/12) ใช้ toast.success/error/info:\n  ${called.join('\n  ')}\n`);
+});
+
+/* ═══ 🔢 field-char-count — ช่องที่จำกัดความยาว = <Field> นับให้ · server ที่ตัดข้อความ ต้องมี maxLength บนจอ (2026-12-21 · UI-CONVENTIONS §6.66) ═══ */
+test('🔢 field-char-count — <Field> ต้องนับ + บอกเมื่อวางเกิน · /integrations ต้องจำกัดความยาวเท่าที่ server ตัด', () => {
+  const fd = readFileSync(join(ROOT, 'src/components/Field.jsx'), 'utf8');
+  assert.match(fd, /limitState\(/); assert.match(fd, /pasteLoss\(/); assert.match(fd, /onPaste=\{onPaste\}/);
+  const page = readFileSync(join(ROOT, 'src/pages/Integrations.jsx'), 'utf8');
+  const edge = readFileSync(join(ROOT, 'supabase/functions/integration-admin/index.ts'), 'utf8');
+  const cap = (k) => Number(edge.match(new RegExp(`str\\(body\\.${k}, (\\d+)\\)`))[1]);
+  for (const k of ['name', 'note']) {
+    const tags = page.match(new RegExp(`<input value=\\{(edit\\.)?${k}\\}[^>]*`, 'g')) || [];
+    assert.equal(tags.length, 2, `ต้องเจอช่อง ${k} 2 จุด (เพิ่ม/แก้)`);
+    for (const t of tags) assert.match(t, new RegExp(`maxLength=\\{${cap(k)}\\}`), `\n❌ ช่อง ${k}: server ตัดที่ ${cap(k)} ตัวเงียบๆ จอต้องหยุดที่เลขเดียวกัน\n`);
+  }
+});
+
+/* ═══ 🔲 grid-min-must-shrink — ขั้นต่ำคอลัมน์ ≥ 300px ต้องยอมหดเท่ากรอบ ไม่งั้นการ์ดโดนตัดขอบขวาบนมือถือ (2026-12-21 · UI-CONVENTIONS §6.14.2) ═══ */
+test('🔲 grid-min-must-shrink — กริด auto-fit/fill ที่ขั้นต่ำ ≥ 300px ต้องผ่าน autoCols()/cardGrid()', () => {
+  // กำลังถูกแก้โดยงาน <Modal> กลาง (จองใน WORK-CLAIMS) — ปิดจองแล้วให้ย้ายมาใช้ autoCols แล้วลบบรรทัดนี้
+  const ALLOW = new Set(['src/components/QualityBinDetailModal.jsx']);
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx', '.js'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (ALLOW.has(rel)) continue;
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/repeat\(\s*auto-fi(t|ll)\s*,\s*minmax\(\s*([3-9]\d\d|\d{4,})px/.test(l)) bad.push(`${rel}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ autoCols(N) จาก src/utils/cardGrid.js — px ดิบล้นจอมือถือ 360px\n${bad.join('\n')}\n`);
+});
+
+/* ═══ 🎚️ switch-single-entry — สวิตช์มีแบบเดียว · ป้ายไม่สลับตามสถานะ · แถบกรองที่พับต้องบอกว่าเปิดอะไรอยู่ (2026-12-21 · UI-CONVENTIONS §6.67) ═══ */
+test('🎚️ switch-single-entry — ห้ามวาดรางสวิตช์เอง · activeLabels() ต้องนับสวิตช์/ช่องติ๊ก', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    if (f.endsWith('Switch.jsx')) continue;
+    // ลูกบิดที่เลื่อนซ้าย-ขวาตามสถานะ (left: on ? 18 : 2) = สวิตช์วาดเอง
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/\bleft:\s*[\w.!]+\s*\?\s*\d{2}\s*:\s*\d\s*,/.test(l)) bad.push(`${relative(ROOT, f)}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ <Switch>/<SwitchTrack> จาก components/Switch.jsx\n${bad.join('\n')}\n`);
+  const fold = readFileSync(join(ROOT, 'src/components/MobileFilterFold.jsx'), 'utf8');
+  assert.match(fold, /\[role="switch"\]\[aria-checked="true"\]/);
+  assert.match(fold, /input\[type=checkbox\]:checked/);
+});
+
+/* ═══ 🎚️ switch-display-checkbox — "แสดง/ซ่อน/เฉพาะ…" ที่มีผลทันที = <Switch> (2026-12-21 · UI-CONVENTIONS §6.67) ═══ */
+test('🎚️ switch-display-checkbox — ห้ามใช้ช่องติ๊กคุม state การแสดงผล (show/hide/only)', () => {
+  // ไฟล์ที่งานอื่นจองอยู่ (WORK-CLAIMS 21/12) — เจ้าของเปลี่ยนแล้วลบชื่อออก
+  const ALLOW = new Set(['src/pages/PEDocs.jsx', 'src/pages/MachineDatabase.jsx', 'src/pages/activity5s/issues5s.jsx',
+    'src/pages/activity5s/std5s.jsx', 'src/components/PeMasterLibrary.jsx']);
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const rel = relative(ROOT, f).replace(/\\/g, '/');
+    if (ALLOW.has(rel)) continue;
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/type="checkbox"/.test(l) && /checked=\{(show|hide|only)[A-Z]\w*\}|checked=\{\w+Only\}/.test(l)) bad.push(`${rel}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], `\n❌ ใช้ <Switch> จาก components/Switch.jsx\n${bad.join('\n')}\n`);
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   📷 กวาดจุดอัปโหลดทั้งระบบ (23/12 · ผลตรวจ 8 ข้อ) — 3 ด่าน
+   ① storage-bucket-rules-complete — ทุกถังที่โค้ดอัปขึ้น ต้องมีเพดานใน `BUCKET_RULES`
+      (`src/utils/storageUpload.js`) ⇒ `bucketReject()` เตือนเป็นภาษาคนก่อนอัป แทน 413/400 ดิบจาก server
+      ถังใหม่ = เติมแถวในทะเบียน (ค่าจริงจาก `select id, file_size_limit, allowed_mime_types from storage.buckets`)
+   ② file-attach-checks-bucket — ตัวแนบไฟล์กลางต้องผ่าน withMime + bucketReject
+      (supabase-js ห่อ Blob เป็น FormData แล้ว **ทิ้ง contentType** ⇒ MIME มาจาก blob.type เท่านั้น
+       ว่าง = octet-stream ⇒ ถังที่จำกัดชนิดปฏิเสธ)
+   ③ layout-gif-cap — compressToWebp ต้องคงเพดาน GIF (ส่งต้นฉบับทั้งไฟล์ = กิน egress)
+   📄 docs/modules/storage-images.md §เพดานถัง
+   ═══════════════════════════════════════════════════════════════════════════════ */
+test('🛡️ storage-bucket-rules-complete — ทุกถังที่อัปโหลดต้องอยู่ใน BUCKET_RULES', async () => {
+  const { BUCKET_RULES } = await import('../storageUpload.js');
+  const known = new Set(Object.keys(BUCKET_RULES));
+  const consts = {};
+  const missing = new Set();
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, f);
+    if (rel.startsWith('src/utils/__tests__')) continue;
+    const src = stripComments(readFileSync(f, 'utf8'));
+    for (const m of src.matchAll(/(?:const|let)\s+(\w*BUCKET\w*)\s*=\s*'([a-z0-9-]+)'/g)) consts[m[1]] = m[2];
+    for (const m of src.matchAll(/storage\s*\.from\(\s*'([a-z0-9-]+)'\s*\)\s*\.upload\(/g)) {
+      if (!known.has(m[1])) missing.add(`${rel} → '${m[1]}'`);
+    }
+  }
+  for (const [k, v] of Object.entries(consts)) if (/BUCKET$/.test(k) && !known.has(v)) missing.add(`ค่าคงที่ ${k} = '${v}'`);
+  assert.deepEqual([...missing], [], '\n\n❌ อัปโหลดเข้าถังที่ไม่มีใน BUCKET_RULES (src/utils/storageUpload.js):\n   • '
+    + [...missing].join('\n   • ') + '\n   แก้: เติมแถว { maxMB, mimes } ตามค่าจริงของ storage.buckets ทั้ง Main/DR\n');
+});
+
+test('🛡️ file-attach-checks-bucket — uploadAttachmentInfo ต้อง withMime + bucketReject ก่อนอัป', () => {
+  const src = stripComments(readSrc('src/utils/fileAttach.js'));
+  const up = src.indexOf('.upload(');
+  assert.ok(up > 0, 'ไม่เจอ .upload( ใน fileAttach.js');
+  const before = src.slice(0, up);
+  assert.ok(/withMime\(/.test(before), '❌ fileAttach.js ต้องเรียก withMime() ก่อน .upload() — ไฟล์ MIME ว่างจะถูกถังปฏิเสธ');
+  assert.ok(/bucketReject\(/.test(before), '❌ fileAttach.js ต้องเรียก bucketReject() ก่อน .upload() — เตือนเพดานเป็นภาษาคน');
+});
+
+test('🛡️ layout-gif-cap — compressToWebp ต้องคงเพดานขนาด GIF', () => {
+  const src = stripComments(readSrc('src/utils/layoutImage.js'));
+  const i = src.indexOf('compressToWebp');
+  assert.ok(i >= 0, 'ไม่เจอ compressToWebp');
+  assert.ok(/GIF_MAX_BYTES/.test(src) && /isGifFile\(/.test(src),
+    '❌ layoutImage.js ต้องเช็ค isGifFile + GIF_MAX_BYTES — GIF ส่งต้นฉบับทั้งไฟล์ ไม่มีเพดาน = egress บาน');
+});
+
+/* ═══ 🏭 plant-col-only-group — คอลัมน์ `plant_node_id` มีเฉพาะฐาน INET (23/12) ═══
+   ระบบเดิม (Supabase) ไม่มีคอลัมน์นี้ ⇒ ขอใน select ลอยๆ = PostgREST 400 ทั้งคิวรี = ลิสต์ว่างทั้งจอบน Render
+   ⇒ สตริงคอลัมน์ที่มี plant_node_id ต้องอยู่บรรทัดเดียวกับ IS_GROUP (ต่อท้ายแบบมีเงื่อนไข) */
+test('🛡️ plant-col-only-group — ขอ plant_node_id ใน select ต้องอยู่หลัง IS_GROUP', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.js', '.jsx'])) {
+    const rel = relative(ROOT, f);
+    if (rel.startsWith('src/utils/__tests__')) continue;
+    stripComments(readFileSync(f, 'utf8')).split('\n').forEach((ln, i) => {
+      if (/['"`][^'"`]*\bplant_node_id\b[^'"`]*['"`]/.test(ln) && /select|, plant_node_id/.test(ln) && !/IS_GROUP/.test(ln)) {
+        bad.push(`${rel}:${i + 1}  ${ln.trim().slice(0, 90)}`);
+      }
+    });
+  }
+  assert.deepEqual(bad, [], '\n\n❌ ขอคอลัมน์ plant_node_id โดยไม่ผ่าน IS_GROUP (ระบบเดิมไม่มีคอลัมน์นี้ = คิวรีล้มทั้งก้อน):\n   '
+    + bad.join('\n   ') + "\n   แก้: COLS + (IS_GROUP ? ', plant_node_id' : '')\n");
+});
+
+/* ═══ 🔐 grp-authorization-single-source — Authorization ของระบบกรุ๊ปอยู่ grp.user_access ที่เดียว (24/12) ═══
+   user 23/12 "ต้องแยกไห้ชัด role / position / authorization / responsible · ตอนนี้ปนมั่ว"
+   ⇒ ผู้ดูแลไซต์ (site_admins) + ผูกดูภาพรวม (overview_nodes) ถูกรวมเข้า grp.user_access (view ⊂ edit ⊂ admin)
+   ไฟล์ migration กรุ๊ปที่ใหม่กว่า 20261224a ห้ามกลับไปเขียน 2 ตารางเดิม (= Authorization 2 แหล่ง เถียงกันว่าเชื่ออันไหน)
+   ยกเว้นไฟล์ rollback (คัดข้อมูลกลับตอนย้อน) */
+test('🛡️ grp-authorization-single-source — migration กรุ๊ปใหม่ห้ามเขียน grp.site_admins / grp.overview_nodes', () => {
+  const dir = join(ROOT, 'inet', 'migrations', 'group');
+  const bad = [];
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.sql') || f.includes('rollback')) continue;
+    const stamp = f.slice(0, 9);   // 20261224a
+    if (stamp <= '20261224a') continue;
+    const sql = readFileSync(join(dir, f), 'utf8');
+    if (/(insert\s+into|update|delete\s+from)\s+grp\.(site_admins|overview_nodes)\b/i.test(sql)) bad.push(f);
+  }
+  assert.deepEqual(bad, [], '\n\n❌ เขียนตาราง Authorization เดิม (เลิกใช้ 24/12):\n   ' + bad.join('\n   ')
+    + '\n   แก้: เขียน grp.user_access (level view/edit/admin) แทน · 📄 docs/modules/group-platform.md §4 แกน\n');
 });

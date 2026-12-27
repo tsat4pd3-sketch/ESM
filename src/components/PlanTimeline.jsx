@@ -16,6 +16,7 @@
    ♿ ลากด้วยเมาส์ไม่ได้ (จอสัมผัส/คีย์บอร์ด) → ปุ่ม ↑↓ ในตารางด้านล่างยังทำงานเหมือนเดิม
       (HTML5 drag ไม่รองรับ touch — ห้ามถอดปุ่มทิ้ง)
    ══════════════════════════════════════════════════════════════════════════════════════════ */
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useState, useMemo } from 'react';
 import { layoutLots, layoutActual, reorderTo, UNKNOWN_BOX_MIN_PCT, lotTone, PLAN_SURFACE,
   makePinBase, dropToOffsetMin, pinLotToSeg, pinLotStart } from '../utils/planTimeline';
@@ -30,7 +31,6 @@ import Icon from './Icon';
 const fmtHm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 /* ข้ามวัน = บอกเวลาเปล่าๆ ไม่พอ ("22:34" ของวันไหน?) */
 const fmtDayHm = (ms) => { const d = new Date(ms); return `${d.getDate()}/${d.getMonth() + 1} ${fmtHm(ms)}`; };
-const fmtMin = (m) => m == null ? '—' : m < 60 ? `${Math.round(m)} ${tr("น.")}` : `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')} ${tr("ชม.")}`;
 const dm = (d) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const ROW_H = 44;
 const LABEL_W = 116;

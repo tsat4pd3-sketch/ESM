@@ -190,10 +190,11 @@ export default function DowntimeSiren({ mode = 'open_15min', team = null, lineNa
       )
     }
     return (
-      <div onClick={unlockNow} title={tr('เบราว์เซอร์บล็อกเสียงจนกว่าจะมีคนแตะจอ 1 ครั้ง — จอที่เปิดทิ้งไว้ต้องแตะทุกครั้งที่หน้าโหลดใหม่')}
+      /* 24/12 ธีมกลาง: เดิมพื้นดำตายตัว rgba(20,16,6) ⇒ ธีมสว่าง --amber (เข้ม) บนดำ = 3.3 · ใช้พื้นการ์ดทึบ + ขอบส้มของธีม */
+      <div onClick={unlockNow} data-tip={tr('เบราว์เซอร์บล็อกเสียงจนกว่าจะมีคนแตะจอ 1 ครั้ง — จอที่เปิดทิ้งไว้ต้องแตะทุกครั้งที่หน้าโหลดใหม่')}
         style={{ position: 'fixed', bottom: 'calc(12px + var(--mnav-h, 0px))', right: 12, zIndex: 4000, cursor: 'pointer',
-                 display: 'flex', alignItems: 'center', gap: 7, background: 'rgba(20,16,6,0.94)',
-                 border: '1px solid rgba(251,191,36,0.5)', borderRadius: 'var(--r-md)', padding: '7px 11px',
+                 display: 'flex', alignItems: 'center', gap: 7, background: 'var(--card)',
+                 border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '7px 11px',
                  fontSize: 11.5, fontWeight: 800, color: 'var(--amber)', boxShadow: 'var(--shadow-lg)' }}>
         {tr("เสียงเตือนยังไม่พร้อม — แตะที่นี่ 1 ครั้ง")}
       </div>

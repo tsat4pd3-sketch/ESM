@@ -5,31 +5,17 @@
  * ⚠️ เกรด/รางวัล = ค่าที่ใบเก็บไว้ (ผจก.ประเมินแล้ว) — ห้ามคิดใหม่ในไฟล์นี้ · ตารางเกณฑ์อ้าง `kaizen.js` ที่เดียว
  * เลขฟอร์ม/Rev/Effective/ช่องเซ็น/โลโก้ อ่านจากทะเบียนกลาง doc_key 'kaizen_form' — ห้าม hardcode
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot, sigAt } from '../utils/docForms';
 import { CATEGORIES, EVAL_METHODS, INELIGIBLE, KINDS, SCORE_CRITERIA, STATUS, unitLabel } from '../pages/activityKaizen/kaizen.js';
 import tsLogoUrl from '../assets/TS logo.png';
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nl2br = s => esc(s).replace(/\n/g, '<br>');
 const money = v => (v == null || v === '' ? '—' : Number(v).toLocaleString('th-TH', { maximumFractionDigits: 2 }));
 const d = v => (v ? String(v).slice(0, 10).split('-').reverse().join('/') : '');
 const box = on => `<span class="cb">${on ? '✔' : ''}</span>`;
 
 /** รูปฝังเป็น data URL ก่อนพิมพ์ (ไม่งั้นหน้าต่างพิมพ์อาจสั่ง print ก่อนรูปโหลด) · โหลดไม่ได้ = '' แล้วใบเขียน "ไม่มีรูป" */
-async function urlToDataUrl(url) {
-  if (!url) return '';
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return '';
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 /**
  * @param {object} p.k          แถว act05_kaizen (คอลัมน์ KAIZEN_COLS)

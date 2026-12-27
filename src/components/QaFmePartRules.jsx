@@ -85,7 +85,7 @@ export default function QaFmePartRules({ canEdit, fullName, centralMode }) {
       </div>
       {fail && <div style={{ fontSize: 12, color: 'var(--amber)', marginBottom: 6 }}>⚠️ {fail}</div>}
       <div style={{ maxHeight: 360, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 720 }}>
+        <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: 720 }}>
           <thead><tr>
             {[tr("ไลน์"), tr("พาร์ท"), 'Middle', tr("ทุกกี่ชิ้น"), tr("ทุกกี่นาที"), tr("ตรวจต่อรอบ (ชิ้น)")].map(h => (
               <th key={h} style={th}>{tr(h)}</th>

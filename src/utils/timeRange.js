@@ -48,6 +48,8 @@
  *    (กฎ CLAUDE.md: ห้าม `new Date().toISOString()` หาวันที่งาน)
  */
 
+import { addDaysStr as addDays } from './workDate.js';
+export { addDays };
 import { WORK_DAY_START_HOUR } from './workDate.js';
 import { monthsShort, yearDisplay } from './dateFormat.js';
 
@@ -216,11 +218,6 @@ const fromDay = (n) => {
   return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
 };
 
-/** บวก/ลบวันจากสตริงวันที่ — `addDays('2026-03-01', -1)` = `'2026-02-28'` */
-export const addDays = (dateStr, n) => {
-  const d = toDay(dateStr);
-  return d == null ? null : fromDay(d + n);
-};
 
 /** จำนวนวันในช่วง **นับหัวนับท้าย** (`from` = `to` ⇒ 1 วัน ไม่ใช่ 0) */
 export function rangeDays(from, to) {

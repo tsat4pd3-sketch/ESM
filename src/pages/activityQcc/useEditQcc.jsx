@@ -17,8 +17,9 @@ import { BUCKET } from './labels.js';
 import { PHOTO_SLOTS, STATUS, unitLabel } from './qcc.js';
 import { loadQccFull } from './useQcc.js';
 import QccModal, { StatusChip } from './QccModal';
+import ActFilterBar from '../../components/ActFilterBar';
+import Segmented from '../../components/Segmented';
 
-const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const OPEN = new Set(['draft', 'rejected']);
 const mon = (d) => String(d || '').slice(0, 7);
 const baht = (n) => (n ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '-');
@@ -32,7 +33,8 @@ export function useQccGate(canManage, canSubmit, canApprove, committee, myCode) 
     const reviewer = canManage || canApprove || committee;
     return {
       canWriteSec, reviewer,
-      editable: (r) => !!r && canWriteSec(r.section) && (OPEN.has(r.status) || canManage),
+      editable: (r) => !!r && (canWriteSec(r.section) || (!!myCode && r.leader_code === myCode)) &&   // หัวหน้ากลุ่ม = แก้โครงการของกลุ่มตัวเอง (26/12)
+        (OPEN.has(r.status) || canManage),
       deletable: (r) => !!r && canWriteSec(r.section) && (r.status === 'draft' || canManage),
       reviewable: (r) => !!r && reviewer && r.status !== 'draft' && (canManage || !myCode || r.leader_code !== myCode),
     };
@@ -42,15 +44,15 @@ export function useQccGate(canManage, canSubmit, canApprove, committee, myCode) 
 const CFG = {
   key: 'id',
   columns: [
-    { key: 'reg_no', label: 'เลขทะเบียน', width: 120, mono: true, render: (r) => r.reg_no || '-' },
+    { key: 'reg_no', label: 'เลขทะเบียน', mono: true, render: (r) => r.reg_no || '-' },
     { key: 'group_name', label: 'ชื่อกลุ่ม', render: (r) => r.group_name },
     { key: 'topic', label: 'เรื่อง', render: (r) => r.topic },
     { key: 'unit', label: 'ส่วนงาน › แผนก', render: (r) => unitLabel(r) },
     { key: 'leader', label: 'หัวหน้ากลุ่ม', render: (r) => `${r.leader_name} · ${1 + (r.members || []).length} ${tr('คน')}` },
-    { key: 'period', label: 'ระยะเวลา', width: 130, render: (r) => `${mon(r.start_month)} → ${mon(r.end_month)}` },
-    { key: 'progress', label: 'คืบหน้า', width: 70, render: (r) => `${r.progress_pct || 0}%` },
-    { key: 'money', label: 'ลงทุน / ผลตอบแทน·เดือน', width: 150, render: (r) => `${baht(r.cost_total)} / ${baht(r.return_month)}` },
-    { key: 'status', label: 'สถานะ', width: 150, render: (r) => <StatusChip status={r.status} /> },
+    { key: 'period', label: 'ระยะเวลา', render: (r) => `${mon(r.start_month)} → ${mon(r.end_month)}` },
+    { key: 'progress', label: 'คืบหน้า', render: (r) => `${r.progress_pct || 0}%` },
+    { key: 'money', label: 'ลงทุน / ผลตอบแทน·เดือน', render: (r) => `${baht(r.cost_total)} / ${baht(r.return_month)}` },
+    { key: 'status', label: 'สถานะ', render: (r) => <StatusChip status={r.status} /> },
   ],
 };
 
@@ -64,8 +66,8 @@ export default function useEditQcc({ sec, tab, year, yearPick, canManage, canSub
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();
     return (data?.rows || [])
-      .filter(r => !status || (status === 'mine' ? r.status === 'submitted' && gate.reviewable(r) : r.status === status))
-      .filter(r => !n || `${r.reg_no || ''} ${r.ref_code || ''} ${r.group_name} ${r.topic} ${r.leader_name} ${r.leader_code} ${unitLabel(r)}`.toLowerCase().includes(n))
+      .filter(r => !status || (r.status === 'submitted' && gate.reviewable(r)))
+      .filter(r => !n || `${r.reg_no || ''} ${r.ref_code || ''} ${r.group_name} ${r.topic} ${r.leader_name} ${r.leader_code} ${unitLabel(r)} ${tr(STATUS[r.status]?.label || '')}`.toLowerCase().includes(n))
       .sort((a, b) => b.id - a.id);
   }, [data, status, q, gate]);
   const current = rows.find(r => r.id === pick) || null;
@@ -103,15 +105,13 @@ export default function useEditQcc({ sec, tab, year, yearPick, canManage, canSub
 
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar onClear={status ? () => { setStatus(''); setPick(null); } : undefined}>
         {yearPick}
-        <select style={sel} value={status} onChange={e => { setStatus(e.target.value); setPick(null); }} aria-label={tr('สถานะ')}>
-          <option value="">{tr('ทุกสถานะ')}</option>
-          {gate.reviewer && <option value="mine">{tr('รอฉันพิจารณา')} ({pendingMine})</option>}
-          {Object.entries(STATUS).map(([v, s]) => <option key={v} value={v}>{tr(s.label)}</option>)}
-        </select>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${rows.length} ${tr('โครงการ')} · ${tr('ดับเบิลคลิกแถว = เปิด')}`}</span>
-      </div>
+        {gate.reviewer && (
+          <Segmented size="sm" label={tr('สถานะ')} value={status} onChange={(v) => { setStatus(v); setPick(null); }}
+            options={[{ value: '', label: 'ทั้งหมด' }, { value: 'mine', label: `${tr('รอฉันพิจารณา')} (${pendingMine})` }]} />
+        )}
+      </ActFilterBar>
       {data && !(canManage || canSubmit) && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์สร้างโครงการ QCC (สิทธิ์ "act_qcc:submit")')}</div>}
       {data && pendingMine > 0 && status !== 'mine' && <div style={{ fontSize: 12, color: 'var(--amber)' }}>⏳ {tr('มีโครงการรอคุณพิจารณา')} {pendingMine} {tr('โครงการ — เลือกสถานะ "รอฉันพิจารณา"')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
@@ -122,6 +122,6 @@ export default function useEditQcc({ sec, tab, year, yearPick, canManage, canSub
   );
   const done = (id) => { setModal(null); setPick(id); reload(); };
   const modalEl = !modal ? null
-    : <QccModal mode={modal.mode} init={modal.init} year={modal.init.year || year} canWriteSec={gate.canWriteSec} onClose={() => setModal(null)} onSaved={done} />;
+    : <QccModal mode={modal.mode} init={modal.init} year={modal.init.year || year} canWriteSec={(s) => gate.canWriteSec(s) || (s === modal.init.section && gate.editable(modal.init))} onClose={() => setModal(null)} onSaved={done} />;
   return { tools, body, modal: modalEl };
 }

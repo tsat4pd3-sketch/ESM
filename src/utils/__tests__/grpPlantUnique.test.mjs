@@ -12,9 +12,9 @@ const SQLS = ['inet/migrations/group/20261210c_grp_plant_unique_both.sql', 'inet
 
 test('grp-plant-unique: ทะเบียนเว็บ = VALUES ใน migration (ทุกตัว ไม่ขาดไม่เกิน)', () => {
   const sql = SQLS.map((f) => readFileSync(join(root, f), 'utf8')).join('\n');
-  const fromSql = [...sql.matchAll(/\('(thai_summit_esm|thai_summit_2)', '([a-z0-9_]+)', '([a-z0-9_]+)'\)/g)]
-    .map((m) => `${m[1] === 'thai_summit_esm' ? 'main' : 'dr'}|${m[2]}|${m[3]}`).sort();
-  const fromJs = PLANT_UNIQUE.map((r) => r.split('|').slice(0, 3).join('|')).sort();
+  // 22/12: ฐาน DR รวมเข้า thai_summit_esm ⇒ SQL ไม่แยกฐานแล้ว · ช่อง main/dr ฝั่งเว็บ = client ที่ยิง (supabase / supabaseDR) ⇒ เทียบแค่ ตาราง|index
+  const fromSql = [...sql.matchAll(/\('thai_summit_esm', '([a-z0-9_]+)', '([a-z0-9_]+)'\)/g)].map((m) => `${m[1]}|${m[2]}`).sort();
+  const fromJs = PLANT_UNIQUE.map((r) => r.split('|').slice(1, 3).join('|')).sort();
   assert.deepEqual(fromSql, fromJs, `${SQLS.join(' + ')} กับ src/utils/grpPlantUnique.js ต้องมีรายการเดียวกัน`);
 });
 

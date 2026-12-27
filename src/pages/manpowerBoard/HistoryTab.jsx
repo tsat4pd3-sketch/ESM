@@ -1,6 +1,7 @@
 /* 📦 HistoryTab ของหน้า /manpower-board (แยกจาก `src/pages/ManpowerBoard.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useState, useEffect, useMemo } from 'react';
+import SortTable from '../../components/SortTable';
 import { supabase } from '../../supabaseClient';
 import TimeRangeBar from '../../components/TimeRangeBar';
 import useTimeRange from '../../utils/useTimeRange';
@@ -114,7 +115,7 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
         <>
           <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('สรุปรายเดือน')}</div>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('แก้ (ครั้ง)')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{trI18n('ช่องต่อทีม สุทธิ')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('คน/กะของจุด สุทธิ')}</th>
@@ -132,13 +133,13 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
             <div style={{ padding: '6px 12px 10px', fontSize: 12, color: 'var(--muted)' }}>
               {trI18n("สุทธิ = ผลรวมของ (ค่าใหม่ − ค่าเดิม) · ล้างค่า = ลดเท่าค่าเดิม (บอร์ดกลับไปใช้ค่าถัดไปในลำดับ: ช่องต่อทีม → จุดงาน")} → std)
             </div>
           </div>
           <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('เวลา')}</th><th style={th}>{trI18n('คนแก้')}</th><th style={th}>{trI18n('เรื่อง')}</th><th style={th}>{trI18n('ที่ไหน')}</th>
                 <th style={th}>{trI18n('ทีม')}</th><th style={th}>{trI18n('เปลี่ยนเป็น')}</th>
@@ -156,7 +157,7 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </>
       )}

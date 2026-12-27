@@ -19,7 +19,7 @@ import { addDaysStr } from './workDate.js';
 import { dtBucketName, buildDtIndex, dtTrashStats } from './downtimeCategory.js';
 import { collapseOps } from './pairTotals.js';
 import { partCoreOf } from './partGroup.js';
-import { weekMonday } from './timeRange.js';
+import { weekMonday, bucketAxis, bucketKey, bucketLabel, ALL_FROM } from './timeRange.js';
 import { tr } from './i18n.js';
 
 /* ── 1) ช่วงเวลา ─────────────────────────────────────────────────────────── */
@@ -253,13 +253,19 @@ export function parseQuestion(text, today, { shiftNow = null } = {}) {
   const t = raw.toLowerCase();
   const it = INTENTS.find(i => i.re.test(t)) || null;
   const sh = shiftFromText(t, shiftNow, today);
-  let p = periodFromText(t, today);
+  /* "กราฟรายเดือน 060" — คำสั่งทำกราฟห้ามถูกอ่านเป็นช่วงเวลา ("เดือน 06" = มิ.ย.) ⇒ ตัดทิ้งก่อนอ่านช่วง (22/12) */
+  let p = periodFromText(chartFromText(t) ? t.replace(/ราย\s*เดือน/g, ' ') : t, today);
   if (!p && sh?.isNow) p = periodFromText(tr("วันนี้"), today);     // กะนี้ = วันนี้
   if (!p && sh?.prevDate) p = { from: sh.prevDate, to: sh.prevDate, label: sh.prevDate, explicit: true };   // เมื่อกี้ = วันของกะก่อนหน้า
   const subject = subjectOf(t);
   if (!it) return { intent: null, period: null, periodDefault: null, subject, shift: null };
+  /* 📊 กราฟรายเดือน (21/12 · ต้นแบบ = ค้นปัญหาเท่านั้น) — ไม่บอกช่วง = ทั้งปีนี้ · พิมพ์ "ปีนี้/ทั้งปี" = นับว่าระบุแล้ว */
+  const chart = CHART_INTENTS.includes(it.key) ? chartFromText(t) : null;
+  if (chart && !p && !sh) p = /ปีนี้|ทั้ง\s*ปี/.test(t) ? chartYearPeriod(today, { explicit: true }) : null;
   if (p?.error || sh?.error) return { intent: it.key, period: null, periodDefault: null, subject, shift: null, error: p?.error || sh.error };
-  return { intent: it.key, period: p, periodDefault: p ? null : it.defaultPeriod, subject,
+  /* ขอกราฟ = คำสั่งทำกราฟไม่ใช่ชื่อไลน์ ("oee HDF1 กราฟรายเดือน" → HDF1) · ค้นปัญหาใช้ keyword แยกอยู่แล้ว */
+  const subj = chart && it.key !== 'dt_search' ? subjectOf(t.replace(CHART_WORDS, ' ').replace(CHART_TAIL, ' ')) : subject;
+  return { intent: it.key, period: p, periodDefault: p ? null : (chart ? 'year' : it.defaultPeriod), subject: subj, chart,
     shift: sh ? { key: sh.shift, label: sh.label } : null,
     stockKind: it.key === 'stock_min' ? stockKindOf(t) : null,
     keyword: it.key === 'dt_search' ? keywordOf(t) : null,
@@ -295,13 +301,72 @@ export const STOCK_KIND_HINTS = Object.values(STOCK_KINDS).map(k => `ต่ำ�
 
 /* ── 🔎 คำค้นปัญหา (10/12) — เอาจากข้อความดิบ (ห้ามผ่าน THAI_FILLER: "ติด"/"เครื่อง" เป็นคำค้นได้) ── */
 function keywordOf(t) {
-  return stripPeriodWords(t).replace(/^\s*(ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ)\s*(เรื่อง|ของ)?/, ' ')
-    .replace(/[?？!\u0022\u0027]/g, ' ').replace(/\s*(มี)?(อะไร)?(บ้าง|ไหม|มั้ย|ครับ|ค่ะ|คะ)\s*$/, ' ')
+  let s = stripPeriodWords(t).replace(/^\s*(ประวัติปัญหา|ค้นปัญหา|ปัญหา|อาการ)\s*(เรื่อง|ของ)?/, ' ')
+    .replace(/[?？!\u0022\u0027]/g, ' ');
+  /* 📊 ขอกราฟ (21/12) — คำสั่งทำกราฟไม่ใช่คำค้น ("ช่วยทำเป็น กราฟ รายเดือน ให้ได้มั้ย") · ไม่ขอกราฟ = ตัดแบบเดิมเป๊ะ */
+  if (chartFromText(s)) s = s.replace(CHART_WORDS, ' ').replace(CHART_TAIL, ' ');
+  return s.replace(/\s*(มี)?(อะไร)?(บ้าง|ไหม|มั้ย|ครับ|ค่ะ|คะ)\s*$/, ' ')
     .replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+
+/* ── 📊 กราฟแท่งรายเดือน (21/12 · คำสั่ง user "แท่งละเดือนทั้งปี นับทั้งครั้งและนาที ทำ downtime ก่อน") ──
+   ต้นแบบเฉพาะ "ค้นปัญหา" · ตัวเลขทุกแท่งมาจากแถวที่ค้นเจอ (AI ไม่สร้างตัวเลข) · ถัง/ป้ายแกนจาก `timeRange.js` */
+/* คำอังกฤษต้องเป็น "ทั้งคำ" — ชื่อไลน์ MONTHLY-A ห้ามถูกอ่านเป็นคำสั่งกราฟ (22/12) */
+const CHART_WORDS = /(ช่วย)?\s*(ทำ|สร้าง|วาด|ขอ|ดู|แสดง|โชว์)?\s*(ออกมา)?\s*(เป็น)?\s*(กราฟ(แท่ง)?|(?<![a-z0-9-])chart(?![a-z0-9-])|แผนภูมิ)|ราย\s*เดือน|ทั้ง\s*ปี|ปีนี้|(?<![a-z0-9-])monthly(?![a-z0-9-])/gi;
+const CHART_TAIL = /\s*(ให้|ไห้)?\s*(หน่อย|ด้วย)?\s*(ได้)?\s*(ไหม|มั้ย|มั๊ย|มั๊ยครับ|ครับ|ค่ะ|คะ)?\s*$/;
+/** เจตนาที่รับคำขอกราฟรายเดือน (22/12) — ค้นปัญหา = วาดในแชท (ไม่มีหน้าไหนมีกราฟนี้) ·
+ *  OEE = **ลิงก์ไปแท็บแนวโน้มที่มีกราฟอยู่แล้ว** (คำสั่ง user "มีกราฟอยู่แล้ว แค่ขึ้นลิงก์ให้กดไปหน้านั้น") */
+export const CHART_INTENTS = ['dt_search', 'oee', 'production', 'defect_top', 'downtime_top'];
+/** แท่งรายเดือนของ "ชิ้น" (22/12 · ยอดผลิต/ของเสีย — ไม่มีหน้าไหนมีกราฟนี้ ⇒ วาดในแชท)
+ *  `valueOf(monthKey)` คืนจำนวนชิ้น หรือ `null` = เดือนนั้นไม่มีข้อมูล (ไม่มีแท่ง · ห้ามเป็น 0) */
+export function qtyMonthly(from, to, valueOf) {
+  return bucketAxis(from, to, 'month').map(key => {
+    const v = valueOf(key);
+    return { key, label: bucketLabel(key, 'month'), qty: v == null ? null : Number(v) || 0 };
+  });
+}
+/** แยกรายการตามกลุ่มเดือน — `dateOf(item)` = วันทำงาน 'YYYY-MM-DD' · คืน Map 'YYYY-MM' → [items] */
+export function groupByMonth(items = [], dateOf) {
+  const out = new Map();
+  for (const it of items) { const k = bucketKey(dateOf(it), 'month'); if (!k) continue; (out.get(k) || out.set(k, []).get(k)).push(it); }
+  return out;
+}
+/** ลิงก์ `/oee-analytics` แท็บแนวโน้ม แท่งละเดือน + ช่วง + ไลน์ ตามคำถาม
+ *  ไลน์ที่มีไลน์ลูก = `?dept=` (หน้านั้นรวมลูกให้ — ตรงกับคำตอบแชทที่ "รวมไลน์ลูก") · ไลน์เดี่ยว = `?line=` */
+export function oeeTrendLink({ lineName = null, hasKids = false, period } = {}) {
+  const q = new URLSearchParams({ tab: 'trend', scale: 'month' });
+  if (period?.from) q.set('from', period.from);
+  if (period?.to) q.set('to', period.to);
+  if (lineName) q.set(hasKids ? 'dept' : 'line', lineName);
+  return `/oee-analytics?${q.toString()}`;
+}
+/** ขอกราฟไหม — วันนี้มีแบบเดียว = `'month'` (แท่งละ 1 เดือน) · ไม่ขอ = `null` */
+export const chartFromText = (t) => (/กราฟ|(?<![a-z0-9-])chart(?![a-z0-9-])|แผนภูมิ|ราย\s*เดือน|(?<![a-z0-9-])monthly(?![a-z0-9-])/i.test(String(t || '')) ? 'month' : null);
+/** ช่วง "ปีนี้" ของกราฟรายเดือน — ไม่ก่อนวันที่ระบบเริ่มเก็บข้อมูล (`ALL_FROM`) */
+export function chartYearPeriod(today, { explicit = false } = {}) {
+  const y = today.slice(0, 4);
+  const from = `${y}-01-01` < ALL_FROM ? ALL_FROM : `${y}-01-01`;
+  return { from, to: today, label: `ปีนี้ (${bucketLabel(from.slice(0, 7), 'month')} – ${bucketLabel(today.slice(0, 7), 'month')})`, explicit };
+}
+/** แถว downtime → แท่งรายเดือน `{ key, label, count, min, open }` ครบทุกเดือนในช่วง (เดือนว่าง = 0)
+ *  เดือนของแถว = `work_date` ของกะ (วันทำงาน ไม่ใช่วันตามนาฬิกา) · ยังไม่ปิด (`duration_min` ว่าง) = นับครั้ง ไม่นับนาที + บอก `open` */
+export function dtMonthly(rows = [], from, to, dateOf = (d) => d?.s?.work_date) {
+  const out = bucketAxis(from, to, 'month').map(key => ({ key, label: bucketLabel(key, 'month'), count: 0, min: 0, open: 0 }));
+  const at = new Map(out.map(b => [b.key, b]));
+  for (const d of rows) {
+    const b = at.get(bucketKey(dateOf(d), 'month'));
+    if (!b) continue;
+    b.count += 1;
+    if (d.duration_min == null) b.open += 1; else b.min += Number(d.duration_min) || 0;
+  }
+  return out;
 }
 /** คำค้น → ชุดคำ (ทุกคำต้องเจอ) · แต่ละคำยอมรากศัพท์อังกฤษ ("feeder" เจอ "Feed") */
 export function searchTerms(keyword) {
-  return String(keyword || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 4).map(w => {
+  /* 21/12: แยกตรงรอยต่อไทย↔อังกฤษ — "รางconveyor" ต้องเจอทั้ง "ราง conveyor" (ของจริง 96 แถว) และแบบติดกัน (15 แถว) */
+  return String(keyword || '').toLowerCase().split(/\s+/)
+    .flatMap(w => w.split(/(?<=[\u0E00-\u0E7F])(?=[a-z0-9])|(?<=[a-z0-9])(?=[\u0E00-\u0E7F])/))
+    .filter(Boolean).slice(0, 4).map(w => {
     const v = new Set([w]);
     const stem = w.replace(/(ers|er|ing|es|s)$/, '');
     if (/^[a-z0-9-]+$/.test(w) && stem.length >= 3) v.add(stem);
@@ -346,6 +411,7 @@ export function periodOnlyHints(text, today, { shiftNow = null, allowSubject = f
 
 /** ค่าตั้งต้นของช่วง (เมื่อคำถามไม่ได้บอก) — จอต้องเขียนว่า "ไม่ได้ระบุช่วง ใช้…" */
 export function defaultPeriod(key, today) {
+  if (key === 'year') return chartYearPeriod(today);
   const p = periodFromText(key === 'today' ? tr("วันนี้") : key === 'week' ? 'สัปดาห์นี้' : 'เดือนนี้', today);
   return { ...p, explicit: false };
 }
@@ -848,34 +914,40 @@ export function claimsForPart(rows, { cores = [], mats = [] } = {}) {
  *    🔴 เลขเปล่าๆ ที่ไม่ตรงใบที่สอบกลับ ห้ามเดาว่าเป็นเลขใบ (อาจเป็น invoice/ล็อตลูกค้า)
  *  · วัน = `dayFromText` เทียบกับวันเคลม (วันผลิตต้องไม่หลังวันเคลม · ไม่ระบุปี = ปีของวันเคลม)
  *    เจอหลายวัน/อ่านไม่ออก = ไม่ใช้ (ห้ามเลือกวันแรกเงียบๆ) */
+/** 'YYYY-MM-DD' ย้อนหลัง n เดือน (วันเกินเดือนปลายทาง = วันสุดท้ายของเดือนนั้น) */
+function monthsBeforeStr(ds, n) {
+  const [y, m, d] = ds.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 - n, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(Math.min(d, last))}`;
+}
 export function lotRefParse(lotRef, { claimDate, prodNos = [] } = {}) {
   const t = String(lotRef || '').trim();
-  if (!t) return { date: null, prodNo: null };
+  if (!t) return { date: null, prodNo: null, yearGuessed: false, yearShifted: false, afterClaim: false, needYear: false };
   const toks = new Set(t.toUpperCase().split(/[^A-Z0-9-]+/).filter(Boolean));
   const tokHit = prodNos.filter(Boolean).map(x => String(x).toUpperCase()).find(x => toks.has(x)) || null;
   const ref = /^\d{4}-\d{2}-\d{2}/.test(String(claimDate || '')) ? String(claimDate).slice(0, 10) : null;
   let dd = ref ? dayFromText(t, ref) : null;
-  /* 17/12 คำสั่ง user "ไห้ระบบเดาปีก่อนถ้าวันที่ตกหลังวันเคลม" — เฉพาะตอน "ไม่ได้เขียนปี" เท่านั้น
-     (เคลม ม.ค. อ้าง 28/12 = ธ.ค. ปีก่อน) · เขียนปีมาเอง = เชื่อตามที่เขียน ห้ามดัด · ป้ายบอกว่าเดาปี */
-  let yearGuessed = false, yearShifted = false;
-  if (dd?.error) {
-    const prev = dayFromText(t, `${+ref.slice(0, 4) - 1}-12-31`);
-    if (prev && !prev.error && prev.guessed) { dd = prev; yearGuessed = true; }
-    else {
-      /* 17/12 คำสั่ง user "ไห้เดาปีก่อนด้วยถ้าเขียนปีมาแล้วตกหลังวันเคลม" — เขียนปีมาเอง ⇒ ลบ 1 ปีจากปีที่เขียน
-         ใช้ได้เฉพาะตอนลบแล้วไม่หลังวันเคลม (เขียนปีไกลเกิน = ไม่ใช้ · ห้ามกระโดดหลายปี) · ไม่มีวันนั้นในปีก่อน (29/2) = ไม่ใช้ */
-      const w = dayFromText(t, `${+ref.slice(0, 4) + 1}-12-31`);
-      if (w && !w.error && !w.guessed) {
-        const [y, m, dd2] = w.from.split('-').map(Number);
-        const py = y - 1;
-        if (dd2 <= new Date(Date.UTC(py, m, 0)).getUTCDate()) {
-          const ds = `${py}-${String(m).padStart(2, '0')}-${String(dd2).padStart(2, '0')}`;
-          if (ds <= ref) { dd = { from: ds }; yearShifted = true; }
-        }
-      }
-    }
+  /* วันที่ตกหลังวันเคลม — เดาเป็นปีก่อน (17/12 คำสั่ง user · ทั้ง "ไม่เขียนปี" และ "เขียนปีมาแล้วตกหลัง" = ลบ 1 ปีจากปีที่เขียน)
+     🔴 21/12 คำสั่ง user "เดาปีก่อนเฉพาะข้ามปีใหม่ 2 เดือน" ⇒ ผลที่เดาต้อง (1) อยู่ปีก่อนวันเคลม และ (2) ไม่เกิน 2 เดือนก่อนวันเคลม
+     (เคลม 5/1/27 อ้าง 28/12 = 28/12/26 ✅ · เคลม 20/12/26 อ้าง 21/12/26 = ไม่ใช้ — น่าจะพิมพ์ผิด ⇒ `afterClaim` ให้จอบอกตรวจใบเคลม)
+     · ไม่มีวันนั้นในปีก่อน (29/2) = ไม่ใช้ */
+  let yearGuessed = false, yearShifted = false, afterClaim = false, needYear = false;
+  if (dd?.error && ref) {
+    const cy = +ref.slice(0, 4);
+    const okGuess = ds => ds <= ref && +ds.slice(0, 4) === cy - 1 && ds >= monthsBeforeStr(ref, 2);
+    const prev = dayFromText(t, `${cy - 1}-12-31`);
+    const w = dayFromText(t, `${cy + 1}-12-31`);
+    const far = dayFromText(t, '2999-12-31');                         // ปี 4 หลักไกลกว่า cy+1 — แค่รู้ว่า "หลังวันเคลม"
+    if (prev && !prev.error && prev.guessed) {
+      if (okGuess(prev.from)) { dd = prev; yearGuessed = true; } else needYear = true;   // ไม่เขียนปี = ไม่รู้ว่าหลังวันเคลมจริงไหม ⇒ ขอปี
+    } else if (w && !w.error && !w.guessed) {
+      const [y, m, d2] = w.from.split('-').map(Number);
+      const ds = d2 <= new Date(Date.UTC(y - 1, m, 0)).getUTCDate() ? `${y - 1}-${pad2(m)}-${pad2(d2)}` : null;
+      if (ds && okGuess(ds)) { dd = { from: ds }; yearShifted = true; } else afterClaim = w.from > ref;
+    } else if (far && !far.error && !far.guessed && far.from > ref) afterClaim = true;
   }
-  return { date: dd && !dd.error ? dd.from : null, prodNo: prodNoFromText(t) || tokHit, yearGuessed, yearShifted };
+  return { date: dd && !dd.error ? dd.from : null, prodNo: prodNoFromText(t) || tokHit, yearGuessed, yearShifted, afterClaim, needYear };
 }
 
 export function claimLotMatch(c, { d, prodNos = [] } = {}) {
@@ -889,13 +961,16 @@ export function claimLotMatch(c, { d, prodNos = [] } = {}) {
     : lr.yearShifted ? ' · ปีที่เขียนตกหลังวันเคลม = เดาเป็นปีก่อน' : '';
   const src = fromLot ? ` (แกะจาก lot_ref${yNote})` : '';
   const hitNo = !!pn && new Set(prodNos.filter(Boolean).map(x => String(x).toUpperCase())).has(pn);
+  const lateNote = pd ? '' : lr.afterClaim ? ' · ⚠️ วันผลิตที่อ้างอยู่หลังวันเคลม — ตรวจใบเคลม'
+    : lr.needYear ? ' · ⚠️ วันผลิตที่อ้างไม่ระบุปี (เดาปีไม่ได้) — ใส่ปีในใบเคลม' : '';
   if (pd && pd === d) {
     if (hitNo) return { rank: 0, tag: `🎯 ตรงวันผลิต + ใบผลิตนี้${src}` };
     if (pn) return { rank: 1, tag: `🎯 ตรงวันผลิต (อ้างใบ ${pn} — ไม่ใช่ใบที่สอบกลับ)${src}` };
     return { rank: 1, tag: `🎯 ตรงวันผลิต${src}` };
   }
-  if (!pd && hitNo) return { rank: 2, tag: `⚠️ เลขใบตรงแต่ไม่ระบุวัน (ใบวนใช้หลายวัน — ยืนยันไม่ได้)${src}` };
+  if (!pd && hitNo) return { rank: 2, tag: `⚠️ เลขใบตรงแต่ไม่ระบุวัน (ใบวนใช้หลายวัน — ยืนยันไม่ได้)${src}${lateNote}` };
   if (pd) return { rank: 3, tag: `อ้างวันผลิต ${pd}${pn ? ` ใบ ${pn}` : ''} (คนละวัน)${src}` };
-  if (pn) return { rank: 3, tag: `อ้างใบ ${pn} (ไม่ระบุวัน · ไม่ใช่ใบที่สอบกลับ)${src}` };
+  if (pn) return { rank: 3, tag: `อ้างใบ ${pn} (ไม่ระบุวัน · ไม่ใช่ใบที่สอบกลับ)${src}${lateNote}` };
+  if (lateNote) return { rank: 3, tag: lateNote.slice(3) };
   return { rank: 4, tag: null };
 }

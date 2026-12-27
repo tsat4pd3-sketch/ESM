@@ -1,6 +1,7 @@
 /* 📋 แท็บ `DailyTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
 import { useContext, useState, useEffect, useMemo, useRef } from 'react';
+import SortTable from '../../components/SortTable';
 import { logSectionOf, logTeamOf, logLineIdOf } from '../../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้ (`select('*')` ได้คอลัมน์ตรึงมาแล้ว)
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
@@ -13,6 +14,7 @@ import LineScopeSelect from '../../components/LineScopeSelect';
 import { useOrgTeams, useOrgSections, useOrgDepts } from '../../utils/useOrgSections';
 import { loadLinesRes } from '../../utils/useProductionLines';
 import FilterBar from '../../components/FilterBar';
+import SearchInput from '../../components/SearchInput';
 import Segmented from '../../components/Segmented';
 import { ALL } from '../../utils/filterLabels';
 import { urlPick } from '../../utils/urlInit';
@@ -46,6 +48,7 @@ export function DailyTab() {
   const [dailyLine, setDailyLine] = useState('');
   const [dailyTeam, setDailyTeam] = useState(urlTeam);
   const [dailyDept, setDailyDept] = useState(scopeSeed?.dept ?? '');
+  const [q, setQ] = useState('');   // 🔍 ค้นรหัส/ชื่อ (21/12 · ตารางคน/เช็คชื่อ)
   const [calLoaded, setCalLoaded] = useState(false);
 
   useEffect(() => {
@@ -109,8 +112,9 @@ export function DailyTab() {
         if (l.shift) return l.shift === shift;
         return shift === 'night' ? l._team !== 'C' : true;
       } },
+      { key: 'q', label: 'คำค้น', value: q.trim(), on: !!q.trim(), test: l => [l.employees?.employee_id_code, l.employees?.name].some(v => String(v ?? '').toLowerCase().includes(q.trim().toLowerCase())) },
     ];
-  }, [scope, dailySection, dailyDept, dailyLine, dailyTeam, shift, lines]);
+  }, [scope, dailySection, dailyDept, dailyLine, dailyTeam, shift, lines, q]);
 
   const filteredLogs = useMemo(() => {
     const on = dailyFilters.filter(f => f.on !== false);
@@ -123,6 +127,7 @@ export function DailyTab() {
     if (key === 'section' || key === 'dept' || key === 'line') { setDailySection(''); setDailyDept(''); setDailyLine(''); pageScope.clear(); }
     else if (key === 'team') setDailyTeam('');
     else if (key === 'shift') setShift('all');
+    else if (key === 'q') setQ('');
   };
 
   const handlePrintDaily = () => {
@@ -184,6 +189,7 @@ table{border-collapse:collapse;width:100%}
           <span style={{ fontSize: 12, fontWeight: 700, color: DAY_TYPE_META[getDayType(date)].color }}>{trI18n(DAY_TYPE_META[getDayType(date)].label)}</span>
         )}
         <Segmented value={shift} onChange={setShift} options={SHIFT_SEG_ALL} label={trI18n('กะ')} />
+        <SearchInput value={q} onChange={setQ} fields={trI18n('รหัส / ชื่อ')} grow={false} />
         <span className="spacer" />
         <span className="filter-count">{trI18n('รวม')} {loadErr ? '—' : filteredLogs.length} {trI18n('คน')}</span>
         {canExport && (
@@ -199,7 +205,7 @@ table{border-collapse:collapse;width:100%}
       </FilterBar>
       {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
         <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-          <table style={{ minWidth: 500 }}>
+          <SortTable style={{ minWidth: 500 }}>
             <thead><tr><th>{trI18n('โปรไฟล์')}</th><th>ID</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('แผนก')}</th><th>PPE</th><th>{trI18n('จุดงาน')}</th></tr></thead>
             <tbody>
               {emptyKind ? (
@@ -221,7 +227,7 @@ table{border-collapse:collapse;width:100%}
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

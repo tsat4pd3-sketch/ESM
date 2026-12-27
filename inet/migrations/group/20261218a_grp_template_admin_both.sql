@@ -12,8 +12,8 @@
 -- ย้อน = 20261218_grp_template_admin.rollback_both.sql (ถอด RPC · ประวัติ grp.template_log คงไว้) · 🔴 ต้องย้อน 18 ก่อน 17 และก่อน 14
 do $$
 begin
-  if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
-    raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
+  if current_database() <> 'thai_summit_esm' then
+    raise exception 'ไฟล์นี้สำหรับฐานรวม INET (thai_summit_esm) เท่านั้น — ฐาน DR รวมเข้ามาแล้ว 22/12 · ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
   if to_regprocedure('grp.rpc_cfg_save_group(text,text,jsonb)') is null then
     raise exception 'ยังไม่ได้รัน 20261214a (ค่าตั้งต่อไซต์)';

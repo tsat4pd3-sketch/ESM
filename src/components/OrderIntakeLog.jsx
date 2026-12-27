@@ -315,7 +315,7 @@ function PullBatchDetail({ batchId }) {
   const tdR = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
   return (
     <div style={{ overflowX: 'auto', marginTop: 10, border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
+      <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
         <thead><tr style={{ background: 'var(--bg2)' }}>
           <th style={th}>{trI18n('เลขพาร์ทลูกค้า')}</th><th style={th}>MAT</th><th style={th}>{trI18n('เวลาที่ลูกค้าดึง')}</th>
           <th style={{ ...th, textAlign: 'right' }}>{trI18n('ภาชนะ')}</th>

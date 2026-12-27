@@ -21,6 +21,7 @@ import { importLabel, whichImport, rowsFromText } from '../utils/importRegistry'
 import { decodeSapExport } from '../utils/sapBomImport';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
+import Switch from './Switch';
 
 /* ═══ 📊 เทียบยอดคงคลัง SAP (MB52) กับระบบ — รายสัปดาห์ (2026-11-20 · คำสั่ง user)
    user: *"หน้างานจริงกับ SAP ไม่ตรงกัน … แต่ละส่วนงานจดสมุดลง Excel เอาไว้เทียบกับ SAP ปลายสัปดาห์/สิ้นเดือน
@@ -163,9 +164,7 @@ export default function SapStockCompare() {
           <option value="">{tr('ทุกรหัสคลังในรอบนี้')}</option>
           {slocOpts.map(x => <option key={x} value={x}>{x}</option>)}
         </select>
-        <label style={{ fontSize: 13, display: 'flex', gap: 4, alignItems: 'center' }}>
-          <input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> {tr('เฉพาะที่ต่าง')}
-        </label>
+        <Switch checked={onlyDiff} onChange={setOnlyDiff}>{tr('เฉพาะที่ต่าง')}</Switch>
         <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / ชื่อพาร์ท')} toToolBar={searchHosted} />
         <span className="spacer" />
         <InfoMore label={tr('วิธีใช้')}>
@@ -189,7 +188,7 @@ export default function SapStockCompare() {
         {!loadingRows && !rowErr && <>
           {/* ตัวเลขสรุปรายคลัง — กดแถว = กรองคลังนั้น (ช่องเดียวกับ dropdown รหัสคลังในแถบกรอง) */}
           <div style={{ ...card, marginBottom: 0, padding: 0, overflowX: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 520 }}>
+            <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 520 }}>
               <thead><tr>
                 <th style={th}>{tr('รหัสคลัง')}</th><th style={thR}>SAP</th><th style={thR}>{tr('ระบบเรา')}</th>
                 <th style={thR}>MAT</th><th style={thR}>{tr('ตรง')}</th><th style={thR}>{tr('ต่าง')}</th><th style={thR}>{tr('ผลรวมส่วนต่าง')}</th>
@@ -208,7 +207,7 @@ export default function SapStockCompare() {
             {sloc ? `${tr('รหัสคลัง')} ${sloc} · ` : ''}{tr('แสดง')} {shown.length.toLocaleString()} / {rows.length.toLocaleString()} {tr('แถว')} · {tr('เรียงส่วนต่างมาก→น้อย · ต่าง = ระบบเรา − SAP')}
           </div>
           <div style={{ ...card, marginBottom: 0, padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{tr('รหัสคลัง')}</th><th style={th}>{tr('พาร์ท')}</th>
                 <th style={thR}>SAP Unrestr.</th><th style={thR}>{tr('ระบบเรา')}</th><th style={thR}>{tr('ต่าง')}</th><th style={th}>{tr('คำใบ้')}</th>

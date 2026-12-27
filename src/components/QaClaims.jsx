@@ -9,16 +9,22 @@
       = 8D ครั้งก่อน "ไม่ได้ผลจริง" · เป็นการวัด effectiveness ที่ IATF §10.2.3 ต้องการ
       และเป็นสิ่งที่คนมองไม่เห็นเองเพราะเคลมแต่ละใบมาคนละเดือน */
 
-import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import { useState, useEffect, useMemo, useCallback, useContext, useImperativeHandle } from 'react';
+import { usePageTools } from './Page';
+import useRowPick from './RowPick';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { UserContext } from '../App';
 import { nextDocNo } from '../utils/qaDocNo';
-import { findRepeats, sureRepeats, REPEAT_MONTHS } from '../utils/peLink';
+import { findRepeats } from '../utils/peLink';
 import { notifyEvent } from '../utils/notifyEvent';
 import { checkWriteRows } from '../utils/dbWrite';
 import LineSelect from './LineSelect';
-import FilterBar from './FilterBar';
+import StdFilterBar from './StdFilterBar';
+import { RegSortTh } from './RegistryTable';
+import { NO_SORT, sortRows, matchesSearch } from '../utils/tableSort';
+import { claimRepeatSets } from '../utils/qaBacklog';
+import SearchInput from './SearchInput';
 import Segmented from './Segmented';
 import { ALL } from '../utils/filterLabels';
 import PartSelect from './PartSelect';
@@ -29,8 +35,15 @@ import StepFlow from './StepFlow';
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import { CheckPlus } from './StdCheck';
 import { CLAIM_STATUS_LABEL, CLAIM_CATEGORY_LABEL, CLAIM_SEVERITY_LABEL } from '../utils/claimLabels';
 import BusyButton from './BusyButton';
+import Field, { useFieldCheck } from './Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) — reply_note บังคับเฉพาะปุ่ม "บันทึกว่าตอบลูกค้าแล้ว" (step) */
+const CLAIM_RULES = { claim_date: { required: true }, customer: { required: true }, defect_desc: { required: true },
+  qty_claim: { num: true, min: 0 }, qty_returned: { num: true, min: 0 }, cost_impact: { num: true, min: 0 },
+  reply_note: { required: true, step: true, msg: 'กรอกสรุปที่ตอบลูกค้าก่อน' } };
 const STATUS = {
   open: { label: CLAIM_STATUS_LABEL.open, color: '#ef4444' },
   investigating: { label: CLAIM_STATUS_LABEL.investigating, color: '#f59e0b' },
@@ -42,24 +55,15 @@ const CATEGORY = CLAIM_CATEGORY_LABEL;
 const SEVERITY = { minor: { label: CLAIM_SEVERITY_LABEL.minor, color: '#6b7280' }, major: { label: CLAIM_SEVERITY_LABEL.major, color: '#f59e0b' }, critical: { label: CLAIM_SEVERITY_LABEL.critical, color: '#ef4444' } };
 
 const inputSt = { width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 };
-const thSt = { padding: '8px 10px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' };
 const tdSt = { padding: '8px 10px', fontSize: 12.5, color: 'var(--text2)', borderTop: '1px solid var(--border)', verticalAlign: 'top' };
 const btnSt = (bg = 'var(--accent)', fg = 'var(--accent-ink)') => ({ padding: '7px 14px', borderRadius: 8, border: 'none', background: bg, color: fg, fontWeight: 800, fontSize: 12.5, cursor: 'pointer' });
 const ghostBtn = { padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 12, fontWeight: 700, cursor: 'pointer' };
 
 const Chip = ({ label, color }) => (
-  <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 800, color, background: `${color}22`, border: `1px solid ${color}66`, whiteSpace: 'nowrap' }}>{label}</span>
+  <span className="st-badge" style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 'var(--r-pill)', fontSize: 11, fontWeight: 800, color, background: `${color}22`, border: `1px solid ${color}66`, whiteSpace: 'nowrap' }}>{label}</span>
 );
-const Field = ({ label, children, span }) => (
-  <label style={{ display: 'block', gridColumn: span ? `span ${span}` : undefined }}>
-    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 4 }}>{label}</div>
-    {children}
-  </label>
-);
-
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayAdd = (s, n) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return localDate(d); };
-const monthsAgo = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); return localDate(d); };
 
 const EMPTY = () => ({
   id: null, claim_no: '', claim_date: localDate(), customer: '', customer_ref: '',
@@ -69,11 +73,16 @@ const EMPTY = () => ({
 });
 
 // lines = แถว production_lines เต็ม (LINE_COLUMNS) จากหน้าหลัก — ไม่ใช่ชื่ออย่างเดียวแล้ว (2026-09-07)
-export default function QaClaims({ lines = [], scopeNames = null, role, lineId, sections, partOpts = [], canRecord, canManage, onOpenCapa }) {
+export default function QaClaims({ newRef, lines = [], scopeNames = null, role, lineId, sections, partOpts = [], canRecord, canManage, onOpenCapa }) {
   const { fullName } = useContext(UserContext);
   const [list, setList] = useState([]);
   const [filter, setFilter] = useState('active');
+  const [q, setQ] = useState('');   // 🔍 21/12 ค้นเลขเคลม / ลูกค้า / พาร์ท / ไลน์ / อาการ
+  const [sort, setSort] = useState(NO_SORT);
   const [detail, setDetail] = useState(null);
+  /* ปุ่ม "เพิ่ม" อยู่บน Tool Bar ของหน้าแม่ (UI §6.69) — หน้าแม่เรียก `newRef.current.open()` */
+  useImperativeHandle(newRef, () => ({ open: () => setDetail(EMPTY()) }), []);
+  const fc = useFieldCheck(detail, CLAIM_RULES);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);   // ยังไม่ apply migration
 
@@ -93,26 +102,26 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
      🔴 บั๊ก 19/10: เดิม `lines.includes(ชื่อไลน์)` ทั้งที่ `lines` เป็นแถว object = ไม่ตรงเลย ⇒ เคลมที่ระบุไลน์หายทุกใบ */
   const scoped = useMemo(() => list.filter((c) => !scopeNames || !c.line_name || scopeNames.has(c.line_name)), [list, scopeNames]);
   const hiddenN = list.length - scoped.length;
-  const shown = useMemo(() => scoped.filter((c) => qaDocInFilter(c, filter)), [scoped, filter]);
+  const byStatus = useMemo(() => scoped.filter((c) => qaDocInFilter(c, filter)), [scoped, filter]);
+  const shown = useMemo(() => {
+    const statusText = (c) => tr((STATUS[c.status] || STATUS.open).label);
+    return sortRows(byStatus.filter((c) => matchesSearch(q, [c.claim_no, c.claim_date, c.customer, c.customer_ref, c.part_no, c.line_name, c.defect_desc,
+      c.qty_claim, c.due_reply_date, statusText(c), tr(SEVERITY[c.severity]?.label), tr(CATEGORY[c.category]), c.qa_capa?.capa_no, c.qa_ncr?.ncr_no])), sort, {
+      no: (c) => c.claim_no, date: (c) => c.claim_date, customer: (c) => c.customer, part: (c) => c.part_no, defect: (c) => c.defect_desc,
+      qty: (c) => (c.qty_claim == null ? null : Number(c.qty_claim)), due: (c) => c.due_reply_date, status: statusText, fix: (c) => c.qa_capa?.capa_no,
+    });
+  }, [byStatus, q, sort]);
+  const openRow = (c) => setDetail({ ...c, cost_impact: c.cost_impact ?? '' });
+  const pick = useRowPick(shown);
+  usePageTools([pick.tool('edit', openRow)].filter(Boolean));
 
-  // ใบยกเลิก (เปิดผิด/ใบซ้ำ) ไม่ใช่งานค้าง และไม่นับเป็นเคลมซ้ำ (utils/qaDocStatus)
-  const openList = scoped.filter(isOpenQaDoc);
+  // ใบยกเลิก (เปิดผิด/ใบซ้ำ) ไม่ใช่งานค้าง และไม่นับเป็นเคลมซ้ำ (utils/qaDocStatus · utils/qaBacklog)
   const live = useMemo(() => list.filter((c) => c.status !== QA_CANCELLED), [list]);
-  const overdue = openList.filter((c) => c.due_reply_date && c.due_reply_date < today && !c.replied_at);
-  /* เคลมซ้ำ — นับเป็นจำนวน "ใบที่มีของเก่าซ้ำ" ไม่ใช่จำนวนคู่ */
-  /* แยก 2 ระดับ — ซ้ำแน่ (ข้อความตรง) vs อาจซ้ำ (ตรงแค่กลุ่มคำ) · ห้ามยุบรวม ดู findRepeats */
-  const repMap = useMemo(() => {
-    const m = new Map();
-    for (const c of scoped) { if (c.status === QA_CANCELLED) continue; const r = findRepeats(c, live); if (r.length) m.set(c.id, r); }
-    return m;
-  }, [scoped, live]);
-  const sureIds = useMemo(() => new Set([...repMap].filter(([, r]) => sureRepeats(r).length).map(([id]) => id)), [repMap]);
-  const maybeIds = useMemo(() => new Set([...repMap.keys()].filter((id) => !sureIds.has(id))), [repMap, sureIds]);
+  const { sure: sureIds, maybe: maybeIds } = useMemo(() => claimRepeatSets(scoped, list), [scoped, list]);
 
   const save = async (extra = {}, msg = 'บันทึกแล้ว ✓') => {
     const f = { ...detail, ...extra };
-    if (!f.customer?.trim()) { toast.error(tr("กรอกชื่อลูกค้า")); return null; }
-    if (!f.defect_desc?.trim()) { toast.error(tr("กรอกอาการที่ลูกค้าแจ้ง")); return null; }
+    if (!fc.attempt()) return null;
     setBusy(true);
     const payload = {
       claim_date: f.claim_date, customer: f.customer.trim(), customer_ref: f.customer_ref?.trim() || null,
@@ -213,43 +222,14 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* UI-STANDARD 2026-09-24: 3 ตัวเลือกเท่ากัน → Segmented · "ทุก…" ซ้ายสุด (state 'all' เดิม) */}
-      <FilterBar>
+      {/* แถวเดียวตาม ui-standard §5 (24/12) · การ์ดสรุปอยู่ที่ Dashboard คุณภาพ (`QaBacklog`) · ป้าย "ซ้ำ" อยู่ในแถว */}
+      <StdFilterBar crumbs={[{ label: 'ของเสีย / ปัญหา' }, { label: 'เคลมลูกค้า' }]}>
+        <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
+        <span className="filter-count">{shown.length} {tr('ใบ')}</span>
         <Segmented label={tr('สถานะ')} value={filter} onChange={setFilter} options={[
           { value: 'all', label: ALL.status }, { value: 'active', label: tr("ยังไม่ปิด") }, { value: 'closed', label: tr("ปิดแล้ว") }, { value: 'cancelled', label: tr("ยกเลิก") },
         ]} />
-        <span className="spacer" />
-        {canRecord && <button style={btnSt()} onClick={() => setDetail(EMPTY())}>{tr('รับเคลมใหม่')}</button>}
-      </FilterBar>
-
-      {/* ── สรุปสั้น: ตัวเลขที่ผู้จัดการถามก่อนเสมอ ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-        {[
-          [tr("เคลมที่ยังไม่ปิด"), openList.length, openList.length ? '#f59e0b' : '#22c55e', tr("ทั้งหมดในทะเบียน")],
-          [tr("เลยกำหนดตอบ"), overdue.length, overdue.length ? '#ef4444' : '#22c55e', tr("ยังไม่ได้ตอบลูกค้า")],
-          [tr("เคลมซ้ำ"), sureIds.size, sureIds.size ? '#ef4444' : '#22c55e', maybeIds.size ? `+ ${tr("อาจซ้ำอีก")} ${maybeIds.size} ${tr("ใบ (ใน")} ${REPEAT_MONTHS} ${tr("เดือน")})` : `${tr("พาร์ท+อาการเดิมใน")} ${REPEAT_MONTHS} ${tr("เดือน")}`],
-          [tr("ผูก 8D แล้ว"), scoped.filter((c) => c.capa_id).length, undefined, `${tr("จากทั้งหมด")} ${scoped.length} ${tr("ใบ")}`],
-        ].map(([label, val, color, sub]) => (
-          <div key={label} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '10px 13px' }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: color || 'var(--text)' }}>{val}</div>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>{sub}</div>
-          </div>
-        ))}
-      </div>
-
-      {(sureIds.size > 0 || maybeIds.size > 0) && (
-        <div style={{ padding: '9px 13px', borderRadius: 'var(--r-md)', border: `1px solid ${sureIds.size ? '#ef444466' : '#f59e0b66'}`, background: sureIds.size ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.10)', fontSize: 12.5, lineHeight: 1.6 }}>
-          {sureIds.size > 0 && <div style={{ color: '#ef4444' }}>
-            <Icon glyph="🔁" size="1em" /> <b>{tr('เคลมซ้ำ')} {sureIds.size} {tr('ใบ')}</b> {tr('— พาร์ทเดิม อาการเดิม กลับมาภายใน')} {REPEAT_MONTHS} {tr("เดือน")}
-            <span style={{ color: 'var(--text2)' }}> {tr('· มาตรการจาก 8D ครั้งก่อน')}<b>{tr('ยังไม่ได้ผลจริง')}</b> {tr('— ทบทวนของเดิม อย่าเปิด 8D ใบใหม่ด้วยวิธีเดิม (IATF §10.2.3)')}</span>
-          </div>}
-          {maybeIds.size > 0 && <div style={{ color: '#f59e0b', marginTop: sureIds.size ? 5 : 0 }}>
-            ❓ <b>{tr('อาจซ้ำอีก')} {maybeIds.size} {tr('ใบ')}</b>
-            <span style={{ color: 'var(--text2)' }}> — {tr("พาร์ทเดิมและพูดถึงชิ้นส่วนเดียวกัน แต่ข้อความไม่ตรงพอจะฟันธง (เช่น \"นัทไม่มี\" กับ \"นัทเชื่อมเยื้องศูนย์\" คนละอาการ")}) <b>{tr('ต้องเปิดดูเอง')}</b></span>
-          </div>}
-        </div>
-      )}
+      </StdFilterBar>
 
       {/* กรองตามขอบเขตแล้วต้องบอกว่าซ่อนกี่ใบ — "ไม่มีรายการ" ทั้งที่มี = จอโกหก (CLAUDE.md §สิทธิ์ 3 ชั้น) */}
       {hiddenN > 0 && (
@@ -257,9 +237,20 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
       )}
 
       <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
+        <table className="rec-list tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
           <thead style={{ background: 'var(--bg2)' }}>
-            <tr>{[tr("เลขเคลม"), tr("วันที่"), tr("ลูกค้า"), tr("พาร์ท"), tr("อาการ"), tr("จำนวน"), tr("กำหนดตอบ"), tr("สถานะ"), tr("งานแก้ไข")].map((h) => <th key={h} style={thSt}>{tr(h)}</th>)}</tr>
+            <tr>
+              <RegSortTh k="no" sort={sort} onSort={setSort}>{tr("เลขเคลม")}</RegSortTh>
+              <RegSortTh k="date" sort={sort} onSort={setSort}>{tr("วันที่")}</RegSortTh>
+              <RegSortTh k="customer" sort={sort} onSort={setSort}>{tr("ลูกค้า")}</RegSortTh>
+              <RegSortTh k="part" sort={sort} onSort={setSort}>{tr("พาร์ท")}</RegSortTh>
+              <RegSortTh k="defect" sort={sort} onSort={setSort}>{tr("อาการ")}</RegSortTh>
+              <RegSortTh k="qty" sort={sort} onSort={setSort}>{tr("จำนวน")}</RegSortTh>
+              <RegSortTh k="due" sort={sort} onSort={setSort}>{tr("กำหนดตอบ")}</RegSortTh>
+              <RegSortTh k="status" sort={sort} onSort={setSort}>{tr("สถานะ")}</RegSortTh>
+              <RegSortTh k="fix" sort={sort} onSort={setSort}>{tr("งานแก้ไข")}</RegSortTh>
+              {!pick.on && <th style={{ width: 52 }} aria-label={tr('ตรวจสอบ')} />}
+            </tr>
           </thead>
           <tbody>
             {shown.map((c) => {
@@ -267,7 +258,8 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
               const late = c.due_reply_date && c.due_reply_date < today && !c.replied_at && isOpenQaDoc(c);
               const sure = sureIds.has(c.id), maybe = maybeIds.has(c.id);
               return (
-                <tr key={c.id} onClick={() => setDetail({ ...c, cost_impact: c.cost_impact ?? '' })} style={{ cursor: 'pointer' }}
+                <tr key={c.id} style={{ cursor: 'pointer' }}
+                  {...(pick.on ? pick.row(c, openRow) : { tabIndex: 0, onClick: () => openRow(c), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(c); } } })}
                   onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--bg3)'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
                   <td style={{ ...tdSt, fontWeight: 800, whiteSpace: 'nowrap' }}>
@@ -278,7 +270,7 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
                   <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{c.claim_date}</td>
                   <td style={tdSt}>{c.customer}{c.customer_ref && <div style={{ fontSize: 11, color: 'var(--muted)' }}>ref {c.customer_ref}</div>}</td>
                   <td style={tdSt}>{c.part_no || '—'}{c.line_name && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{c.line_name}</div>}</td>
-                  <td style={{ ...tdSt, maxWidth: 260 }}>{(c.defect_desc || '').slice(0, 70)}<div><Chip label={tr(SEVERITY[c.severity]?.label)} color={SEVERITY[c.severity]?.color} /> <span style={{ fontSize: 11, color: 'var(--muted)' }}>{CATEGORY[c.category]}</span></div></td>
+                  <td style={{ ...tdSt, maxWidth: 260 }}><div>{c.defect_desc}</div><div><Chip label={tr(SEVERITY[c.severity]?.label)} color={SEVERITY[c.severity]?.color} /> <span style={{ fontSize: 11, color: 'var(--muted)' }}>{CATEGORY[c.category]}</span></div></td>
                   <td style={{ ...tdSt, whiteSpace: 'nowrap' }}>{c.qty_claim}{c.qty_returned ? ` / ${tr("คืน")} ${c.qty_returned}` : ''}</td>
                   <td style={{ ...tdSt, whiteSpace: 'nowrap', color: late ? '#ef4444' : undefined, fontWeight: late ? 800 : undefined }}>
                     {c.due_reply_date || '—'}{late && <div style={{ fontSize: 11 }}>{tr('เลยกำหนด')}</div>}
@@ -289,20 +281,23 @@ export default function QaClaims({ lines = [], scopeNames = null, role, lineId, 
                       : <span style={{ fontSize: 11, color: '#ef4444' }}>{tr('ยังไม่มี 8D')}</span>}
                     {c.qa_ncr && <div style={{ marginTop: 3 }}><Chip label={`${c.qa_ncr.ncr_no}`} color="#4d9fff" /></div>}
                   </td>
+                  {!pick.on && <td style={{ ...tdSt, textAlign: 'center' }}><CheckPlus done name={c.claim_no || ''} onClick={e => { e.stopPropagation(); openRow(c); }} /></td>}
                 </tr>
               );
             })}
-            {!shown.length && <tr><td colSpan={9} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 26 }}>{tr('ยังไม่มีเคลมในช่วงนี้')}{hiddenN > 0 ? ` (${tr("ซ่อน")} ${hiddenN} ${tr("ใบของไลน์นอกขอบเขตคุณ")})` : ''}</td></tr>}
+            {!shown.length && <tr><td colSpan={10} style={{ ...tdSt, textAlign: 'center', color: 'var(--muted)', padding: 26 }}>{q.trim() && byStatus.length > 0
+              ? <>{tr('ไม่พบเคลมที่ตรงกับ')} "{q.trim()}" ({tr('จากทั้งหมด')} {byStatus.length} {tr('ใบ')}) · <button type="button" className="pg-btn sm" onClick={() => setQ('')}>{tr('ล้างคำค้น')}</button></>
+              : tr('ยังไม่มีเคลมในช่วงนี้')}{hiddenN > 0 ? ` (${tr("ซ่อน")} ${hiddenN} ${tr("ใบของไลน์นอกขอบเขตคุณ")})` : ''}</td></tr>}
           </tbody>
         </table>
       </div>
 
-      {detail && <ClaimModal {...{ detail, setDetail, lines, role, lineId, sections, partOpts, canRecord, canManage, busy, save, openCapa, repeats: detail.status === QA_CANCELLED ? [] : findRepeats(detail, live), cancel }} />}
+      {detail && <ClaimModal fc={fc} {...{ detail, setDetail, lines, role, lineId, sections, partOpts, canRecord, canManage, busy, save, openCapa, repeats: detail.status === QA_CANCELLED ? [] : findRepeats(detail, live), cancel }} />}
     </div>
   );
 }
 
-function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts = [], canRecord, canManage, busy, save, openCapa, repeats, cancel }) {
+function ClaimModal({ fc, detail, setDetail, lines, role, lineId, sections, partOpts = [], canRecord, canManage, busy, save, openCapa, repeats, cancel }) {
   // 📜 ค่าที่เคยบันทึกใน qa_claims (Main) — พาร์ท/ลูกค้าที่ทะเบียนยังไม่มี ยังเลือกซ้ำได้ (สะกดเดิม = ไม่แตกกลุ่มเคลมซ้ำ) (2026-09-07)
   const partHist = useColumnHistory(supabase, 'qa_customer_claims', 'part_no', { upper: true });
   const custHist = useColumnHistory(supabase, 'qa_customer_claims', 'customer');
@@ -338,9 +333,9 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
         })()}
 
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 11, marginBottom: 12 }}>
-          <Field label={tr('วันที่รับเคลม *')}><input type="date" style={inputSt} value={detail.claim_date} onChange={set('claim_date')} disabled={ro} /></Field>
+          <Field label={tr('วันที่รับเคลม')} fc={fc} name="claim_date"><input type="date" style={inputSt} value={detail.claim_date} onChange={set('claim_date')} disabled={ro} /></Field>
           {/* ลูกค้า = ชื่อกลุ่มทะเบียนเคลม — เลือกจากรายชื่อลูกค้าใน Product Master (CustomerSelect) กันสะกดต่างแล้วแตกกลุ่ม (2026-09-07) */}
-          <Field label={tr('ลูกค้า *')}><CustomerSelect value={detail.customer || ''} history={custHist} onChange={({ customer }) => setDetail((f) => ({ ...f, customer }))} disabled={ro} /></Field>
+          <Field label={tr('ลูกค้า')} fc={fc} name="customer"><CustomerSelect value={detail.customer || ''} history={custHist} onChange={({ customer }) => setDetail((f) => ({ ...f, customer }))} disabled={ro} /></Field>
           <Field label={tr('เลขเคลมฝั่งลูกค้า')}><input style={inputSt} value={detail.customer_ref || ''} onChange={set('customer_ref')} placeholder={tr('เช่น WLS6033')} disabled={ro} /></Field>
           <Field label={tr('กำหนดตอบกลับ')}><input type="date" style={inputSt} value={detail.due_reply_date || ''} onChange={set('due_reply_date')} disabled={ro} /></Field>
           <Field label={tr('เลขพาร์ท (กุญแจหาเอกสาร PFMEA)')}>
@@ -363,20 +358,20 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
               {Object.entries(SEVERITY).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
             </select>
           </Field>
-          <Field label={tr('จำนวนที่เคลม (ชิ้น)')}><input type="number" style={inputSt} value={detail.qty_claim} onChange={set('qty_claim')} disabled={ro} /></Field>
-          <Field label={tr('จำนวนที่ส่งคืน')}><input type="number" style={inputSt} value={detail.qty_returned} onChange={set('qty_returned')} disabled={ro} /></Field>
+          <Field label={tr('จำนวนที่เคลม (ชิ้น)')} fc={fc} name="qty_claim"><input type="number" style={inputSt} value={detail.qty_claim} onChange={set('qty_claim')} disabled={ro} /></Field>
+          <Field label={tr('จำนวนที่ส่งคืน')} fc={fc} name="qty_returned"><input type="number" style={inputSt} value={detail.qty_returned} onChange={set('qty_returned')} disabled={ro} /></Field>
           <Field label={tr('Lot / Invoice ที่อ้าง')}><input style={inputSt} value={detail.lot_ref || ''} onChange={set('lot_ref')} disabled={ro} /></Field>
           <Field label={tr('วันผลิตที่อ้าง')}><input type="date" style={inputSt} value={detail.prod_date || ''} max={localDate()} onChange={set('prod_date')} disabled={ro} /></Field>
           <Field label={tr('เลขใบผลิต (prod no.) ที่อ้าง')}><input style={inputSt} value={detail.prod_no || ''} onChange={set('prod_no')} placeholder={tr('เลขบนคัมบัง เช่น 98881680')} disabled={ro} /></Field>
-          <Field label={tr('ค่าใช้จ่ายที่เกิด (บาท)')}><input type="number" style={inputSt} value={detail.cost_impact} onChange={set('cost_impact')} placeholder={tr('คัดแยก/ขนส่ง/ชดเชย')} disabled={ro} /></Field>
+          <Field label={tr('ค่าใช้จ่ายที่เกิด (บาท)')} fc={fc} name="cost_impact"><input type="number" style={inputSt} value={detail.cost_impact} onChange={set('cost_impact')} placeholder={tr('คัดแยก/ขนส่ง/ชดเชย')} disabled={ro} /></Field>
         </div>
 
-        <Field label={tr('อาการที่ลูกค้าแจ้ง * (ข้อความนี้คือต้นทางที่ระบบใช้ค้น PFMEA/Control Plan)')} span={2}>
+        <Field label={tr('อาการที่ลูกค้าแจ้ง')} hint={tr('ข้อความนี้คือต้นทางที่ระบบใช้ค้น PFMEA/Control Plan')} fc={fc} name="defect_desc">
           <textarea rows={3} style={{ ...inputSt, resize: 'vertical' }} value={detail.defect_desc} onChange={set('defect_desc')} disabled={ro} />
         </Field>
         <div style={{ height: 10 }} />
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 11 }}>
-          <Field label={tr('สรุปที่ตอบลูกค้า')}>
+          <Field label={tr('สรุปที่ตอบลูกค้า')} fc={fc} name="reply_note">
             <textarea rows={2} style={{ ...inputSt, resize: 'vertical' }} value={detail.reply_note || ''} onChange={set('reply_note')} disabled={ro} />
           </Field>
           <Field label={tr('หมายเหตุ')}>
@@ -407,7 +402,7 @@ function ClaimModal({ detail, setDetail, lines, role, lineId, sections, partOpts
           {!ro && <BusyButton bare style={btnSt('#f59e0b')} disabled={busy} onClick={() => save()}>{tr('บันทึก')}</BusyButton>}
           {!ro && detail.id && detail.status !== 'replied' && (
             <BusyButton bare style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
-              if (!detail.reply_note?.trim()) { toast.error(tr("กรอกสรุปที่ตอบลูกค้าก่อน")); return; }
+              if (!fc.attempt(['reply_note'])) return;
               return save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
             }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</BusyButton>
           )}

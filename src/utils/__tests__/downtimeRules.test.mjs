@@ -50,7 +50,7 @@ test('ไม่รู้เวลาเริ่ม = "ไม่รู้" ห�
 test('รูปแบบเวลาเดียวกันทุกจอ', () => {
   assert.equal(fmtDtElapsed(0), '0 น.');
   assert.equal(fmtDtElapsed(52), '52 น.');
-  assert.equal(fmtDtElapsed(60), '1 ชม. 0 น.');
+  assert.equal(fmtDtElapsed(60), '1 ชม.');
   assert.equal(fmtDtElapsed(194), '3 ชม. 14 น.', 'เลขจากเคสจริงที่ 3 จอเคยตอบไม่ตรงกัน');
 });
 

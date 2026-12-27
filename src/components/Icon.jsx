@@ -98,7 +98,6 @@ const lookup = (g) => { const k = String(g).trim(); return ICON_MAP[k] || EMOJI_
 // emoji นำหน้าป้าย (ชุดเดียวกับ LEAD_RE ใน utils/i18n.js — รวม variation selector / ZWJ / ช่องว่าง)
 const LEAD_RE = /^(?:[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{25A0}-\u{25FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{1F1E6}-\u{1F1FF}]|\s)+/u;
 export const stripIcon = (label) => (typeof label === 'string' ? label.replace(LEAD_RE, '') : label);
-export const hasIcon = (glyph) => !!(glyph && lookup(glyph));
 
 export default function Icon({ glyph, name, size = 16, strokeWidth = 1.75, style, className, title }) {
   // glyph ที่ไม่ใช่ข้อความ (element/ตัวเลข) = ส่งผ่านตามเดิม — ให้จุดวาดห่อ <Icon glyph={x.icon}> ได้ทุกกรณี (10/12)

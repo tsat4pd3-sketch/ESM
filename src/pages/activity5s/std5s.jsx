@@ -23,14 +23,16 @@ import { getWorkDate } from '../../utils/workDate';
 import { DUE_STATE, bkkDay, judgeDue } from './kpiCut.js';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
+import { fmtDate } from '../../utils/dateFormat';
+import Segmented from '../../components/Segmented';
 
 const BUCKET = 'act-public';
-const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
 const box = { border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 };
 const img16 = { width: 256, height: 144, objectFit: 'cover', borderRadius: 'var(--r-sm)' };
-const fmtAt = (iso) => { if (!iso) return '-'; const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear() + 543}`; };
+const fmtAt = (iso) => fmtDate(iso) || '-';
 const COLS = 'act_std_issue, issue_no, year, title, description, photo, act_area, status, reported_at, progress_note, progress_at, fix_note, fix_photo, closed_at, handled_name';   // 🔒 ห้ามเติม reported_* / updated_by
 
 function DueCell({ start, done, year, today }) {
@@ -46,7 +48,7 @@ export const STD_STATE = {
 };
 function Chip({ st }) {
   const m = STD_STATE[st] || STD_STATE.OPEN;
-  return <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', color: `var(--${m.tone})`, background: `var(--${m.tone}-dim)`, border: `1px solid var(--${m.tone})` }}>{tr(m.label)}</span>;
+  return <span className="st-badge" style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 'var(--r-pill)', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', color: `var(--${m.tone})`, background: `var(--${m.tone}-dim)` }}>{tr(m.label)}</span>;
 }
 const ph = (text, tone) => (
   <div style={{ width: 256, height: 144, border: `1px dashed var(--${tone})`, borderRadius: 'var(--r-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: `var(--${tone})`, background: 'var(--card)', textAlign: 'center', padding: 8 }}>{text}</div>
@@ -121,7 +123,7 @@ function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDo
   const block = isNew ? newBlock : canHandle ? closeBlock : '';
   return (
     /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
-    <Modal width={760} busy={busy || !!crop} onClose={onClose}
+    <Modal busy={busy || !!crop} onClose={onClose}
       title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span>{tr(isNew ? 'แจ้งปัญหามาตรฐาน' : 'ปัญหามาตรฐาน')} {!isNew && <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{item.issue_no}</span>}</span>
         {!isNew && <Chip st={item.status} />}
@@ -208,13 +210,6 @@ function StdModal({ item, year, areas, areaName, rights, reporter, onClose, onDo
   );
 }
 
-const STATE_FILTERS = [
-  { value: 'todo', label: 'ยังไม่ปิด' },
-  { value: '', label: 'ทุกสถานะ' },
-  { value: 'OPEN', label: 'เปิด' },
-  { value: 'IN_PROGRESS', label: 'กำลังแก้' },
-  { value: 'CLOSED', label: 'ปิดแล้ว' },
-];
 
 /** Edit Data → แจ้งปัญหามาตรฐาน — คืน { tools, body }
  * @param {{ active: boolean, year: number, yearPick: any, areas: any[], rights: any, tick: number, q: string, onLoaded?: (e:string)=>void }} p */
@@ -255,24 +250,23 @@ export default function useStd5s({ active, year, yearPick, areas, rights, seeRep
   const whoOf = (r) => data?.who?.get(r.act_std_issue) || null;   // ผู้พัฒนาเท่านั้น · คนอื่น = null เสมอ
   const all = data?.rows || [];
   const rows = all
-    .filter(r => (!stF || (stF === 'todo' ? r.status !== 'CLOSED' : r.status === stF)) && (!mineOnly || !!data?.mine?.has(r.act_std_issue))
-      && (!needle || `${r.issue_no} ${r.title} ${r.description} ${whoOf(r) || ''}`.toLowerCase().includes(needle)))
+    .filter(r => (!stF || (stF === 'CLOSED') === (r.status === 'CLOSED')) && (!mineOnly || !!data?.mine?.has(r.act_std_issue))
+      && (!needle || `${r.issue_no} ${r.title} ${r.description} ${whoOf(r) || ''} ${r.act_area ? areaName(r.act_area) : ''} ${tr(STD_STATE[r.status]?.label || '')}`.toLowerCase().includes(needle)))
     .sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at)));
-  const count = (st) => all.filter(r => r.status === st).length;
   const current = rows.find(r => r.act_std_issue === pick) || null;
 
   const cfg = {
     key: 'act_std_issue',
     columns: [
-      { key: 'issue_no', label: 'เลขที่', mono: true, width: 130 },
-      { key: 'reported_at', label: 'วันที่แจ้ง', width: 100, render: (r) => fmtAt(r.reported_at) },
+      { key: 'issue_no', label: 'เลขที่', mono: true },
+      { key: 'reported_at', label: 'วันที่แจ้ง', render: (r) => fmtAt(r.reported_at) },
       { key: 'title', label: 'เรื่อง / รายการเอกสาร' },
       { key: 'act_area', label: 'พื้นที่', render: (r) => (r.act_area ? areaName(r.act_area) : '-') },
       ...(data?.who ? [{ key: '_who', label: 'ผู้แจ้ง (เฉพาะผู้พัฒนา)', render: (r) => whoOf(r) || '-' }] : []),
-      ...(data?.mine ? [{ key: '_mine', label: 'ของฉัน', width: 70, render: (r) => (data.mine.has(r.act_std_issue) ? '✓' : '') }] : []),
-      { key: 'status', label: 'สถานะ', width: 100, render: (r) => <Chip st={r.status} /> },
-      { key: 'closed_at', label: 'ปิดเมื่อ', width: 100, render: (r) => fmtAt(r.closed_at) },
-      { key: '_due', label: 'กำหนด KPI (10 ธ.ค.)', width: 170, render: (r) => <DueCell start={bkkDay(r.reported_at)} done={r.status === 'CLOSED' ? bkkDay(r.closed_at) : null} year={r.year} today={today} /> },
+      ...(data?.mine ? [{ key: '_mine', label: 'ของฉัน', render: (r) => (data.mine.has(r.act_std_issue) ? '✓' : '') }] : []),
+      { key: 'status', label: 'สถานะ', render: (r) => <Chip st={r.status} /> },
+      { key: 'closed_at', label: 'ปิดเมื่อ', render: (r) => fmtAt(r.closed_at) },
+      { key: '_due', label: 'กำหนด KPI (10 ธ.ค.)', render: (r) => <DueCell start={bkkDay(r.reported_at)} done={r.status === 'CLOSED' ? bkkDay(r.closed_at) : null} year={r.year} today={today} /> },
     ],
   };
 
@@ -282,20 +276,15 @@ export default function useStd5s({ active, year, yearPick, areas, rights, seeRep
   ] : [];
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar onClear={stF !== 'todo' || mineOnly ? () => { setStF('todo'); setMineOnly(false); } : undefined}>
         {yearPick}
-        <select style={sel} value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
-          {STATE_FILTERS.map(s => <option key={s.value} value={s.value}>{tr(s.label)}</option>)}
-        </select>
         {rights.code && data?.mine && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
             <input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} /> {tr('เฉพาะที่ฉันแจ้ง')}
           </label>
         )}
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-          {data ? <>{rows.length} {tr('รายการ')} · {tr('เปิด')} {count('OPEN')} · {tr('กำลังแก้')} {count('IN_PROGRESS')} · {tr('ปิดแล้ว')} {count('CLOSED')}</> : tr('กำลังโหลด…')}
-        </span>
-      </div>
+        <Segmented size="sm" label={tr('สถานะ')} value={stF} onChange={setStF} options={[{ value: 'todo', label: 'ยังไม่ปิด' }, { value: 'CLOSED', label: 'ปิดแล้ว' }, { value: '', label: 'ทั้งหมด' }]} />
+      </ActFilterBar>
       <div style={{ fontSize: 12, color: data?.who ? 'var(--amber)' : 'var(--muted)' }}>
         {data?.who ? `${tr('คุณเห็นชื่อผู้แจ้งเพราะมีสิทธิ์ผู้พัฒนา — ห้ามเปิดเผยให้ทีม')}` : `${tr('ไม่เปิดเผยชื่อผู้แจ้ง — ผู้แจ้งเห็นเฉพาะเรื่องของตัวเอง (คอลัมน์ "ของฉัน")')}`}
       </div>

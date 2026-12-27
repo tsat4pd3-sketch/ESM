@@ -18,9 +18,10 @@ import { monthsShort, fmtDate } from '../../utils/dateFormat';
 import { getWorkDate } from '../../utils/workDate';
 import { canWriteUnit } from '../../utils/writeScope';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
+import { myKytGroups } from '../../utils/permissions';
 import { askConfirm } from '../../utils/askConfirm';
 import { acceptImageFile } from '../../utils/acceptImageFile';
-import { uploadOpts } from '../../utils/storageUpload';
+import { uploadOpts, withMime } from '../../utils/storageUpload';
 import { Table5s } from '../activity5s/setting';
 import { stamp } from '../activity5s/sections';
 import { BUCKET } from './labels.js';
@@ -28,6 +29,7 @@ import { assertKytVideo, checkKyt, defaultAttendees, unitLabel, videoExt } from 
 import { useSignedUrls } from './useKyt.js';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -38,11 +40,12 @@ const mb = (b) => (b == null ? '' : `${(b / 1048576).toFixed(1)} MB`);
 /** สิทธิ์เขียนรายทีม — ใช้ทั้งปุ่ม แก้/ลบ และลิสต์ทีมในฟอร์ม (ห้ามถือแค่การซ่อนปุ่มเป็นด่าน · DB เช็คซ้ำ) */
 export function useKytWriteGate(canManage, canSubmit) {
   const { role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits } = useContext(UserContext) || {};
+  const leads = myKytGroups();   // ทีมที่ฉันเป็นหัวหน้า (แต่งตั้งปีนี้)
   return useMemo(() => {
     const wctx = { role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits };
     return (group) => !!group && group.status !== 'Inactive'
-      && (canManage || (canSubmit && canWriteUnit(wctx, group.section, { unknownTarget: 'block' }).ok));
-  }, [canManage, canSubmit, role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits]);
+      && (canManage || leads.includes(group.id) || (canSubmit && canWriteUnit(wctx, group.section, { unknownTarget: 'block' }).ok));
+  }, [canManage, canSubmit, leads, role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits]);
 }
 
 function KytModal({ mode, init, groups, members, writable, existing, onClose, onSaved }) {
@@ -84,7 +87,9 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
     const uploaded = [];
     const put = async (folder, file, ext) => {
       const path = `${folder}/${y}/${group.id}-${m}-${Date.now()}-${rnd()}.${ext}`;
-      const up = await supabase.storage.from(BUCKET).upload(path, file, uploadOpts({ contentType: file.type || undefined }));
+      /* MIME ต้องอยู่ที่ blob.type (supabase-js ทิ้ง contentType เมื่อส่ง File) — วิดีโอที่ type ว่างจาก Android
+         เดิมผ่านด่าน assertKytVideo (ดูนามสกุล) แต่ถังเห็น octet-stream แล้วปฏิเสธ (ตรวจ 23/12) */
+      const up = await supabase.storage.from(BUCKET).upload(path, withMime(file, path), uploadOpts());
       if (up.error) throw new Error(`${tr(folder === 'photo' ? 'อัปโหลดรูปไม่สำเร็จ' : 'อัปโหลดวิดีโอไม่สำเร็จ')}: ${up.error.message}`);
       uploaded.push(path);
       return path;
@@ -118,7 +123,7 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
   const photoUrl = preview || (init.photo_path ? urls[init.photo_path] : null);
   return (
     /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
-    <Modal title={<><Icon glyph="🛡️" size="1em" /> {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</>} sub={tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')} width={680} busy={busy || !!crop} onClose={onClose}
+    <Modal title={<><Icon glyph="🛡️" size="1em" /> {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</>} sub={tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')} busy={busy || !!crop} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
           <BusyButton bare className="pg-btn" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr(mode === 'add' ? 'ส่ง KYT' : 'บันทึก')}</BusyButton>
@@ -193,20 +198,19 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
 const CFG = {
   key: 'id',
   columns: [
-    { key: 'month', label: 'เดือน', width: 60, render: (r) => monthsShort()[r.month - 1] },
-    { key: 'kyt_date', label: 'วันที่', width: 96, render: (r) => fmtDate(r.kyt_date) },
+    { key: 'month', label: 'เดือน', render: (r) => monthsShort()[r.month - 1] },
+    { key: 'kyt_date', label: 'วันที่', render: (r) => fmtDate(r.kyt_date) },
     { key: 'unit', label: 'แผนก', render: (r, c) => unitLabel(c.group.get(r.group_id)) || '-' },
     { key: 'group', label: 'ชื่อกลุ่ม', render: (r, c) => c.group.get(r.group_id)?.name || '-' },
     { key: 'r3', label: 'R3 KYT Keyword', render: (r) => r.r3_keyword },
-    { key: 'n', label: 'ผู้เข้าร่วม', align: 'right', width: 80, render: (r) => (r.attendees || []).length },
-    { key: 'files', label: 'รูป / วิดีโอ', width: 90, render: (r) => `${r.photo_path ? '' : '-'} ${r.video_path ? '' : '-'}` },
+    { key: 'n', label: 'ผู้เข้าร่วม', align: 'right', render: (r) => (r.attendees || []).length },
+    { key: 'files', label: 'รูป / วิดีโอ', render: (r) => `${r.photo_path ? '' : '-'} ${r.video_path ? '' : '-'}` },
     { key: 'by', label: 'แก้ล่าสุด', render: (r) => r.updated_by_name || '-' },
   ],
 };
 
-/** @param {{ sec: string, tab: string, year: number, yearPick: any, canManage: boolean, canSubmit: boolean, data: any, q: string, reload: () => void }} p */
-export default function useEditKyt({ sec, tab, year, yearPick, canManage, canSubmit, data, q, reload }) {
-  const active = tab === 'edit' && sec === 'kyt';
+/** @param {{ active: boolean, year: number, yearPick: any, canManage: boolean, canSubmit: boolean, data: any, q: string, reload: () => void }} p */
+export default function useEditKyt({ active, year, yearPick, canManage, canSubmit, data, q, reload }) {
   const writable = useKytWriteGate(canManage, canSubmit);
   const [month, setMonth] = useState(0);        // 0 = ทุกเดือน
   const [pick, setPick] = useState(null);
@@ -244,7 +248,7 @@ export default function useEditKyt({ sec, tab, year, yearPick, canManage, canSub
     setPick(null); reload();
   };
 
-  const whyAdd = !(canManage || canSubmit) ? 'ไม่มีสิทธิ์ส่ง KYT' : 'ยังไม่มีทีม KYT ในส่วนงานของบัญชีนี้ (ตั้งทีมที่ Setting)';
+  const whyAdd = !(canManage || canSubmit) ? 'ไม่มีสิทธิ์ส่ง KYT' : 'ยังไม่มีทีม KYT ในส่วนงานของบัญชีนี้ (ตั้งทีมที่ ทีม KYT รายแผนก)';
   const whyRow = !current ? 'คลิกเลือกแถวในตารางก่อน' : 'KYT นี้เป็นของทีมนอกส่วนงานของบัญชีนี้';
   const tools = !active ? [] : [
     { key: 'add', label: 'ส่ง KYT', onClick: openAdd, disabled: !(data && myGroups.length), why: whyAdd },
@@ -254,16 +258,15 @@ export default function useEditKyt({ sec, tab, year, yearPick, canManage, canSub
 
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar onClear={month ? () => setMonth(0) : undefined}>
         {yearPick}
         <select style={sel} value={month} onChange={e => setMonth(Number(e.target.value))} aria-label={tr('เดือน')}>
           <option value={0}>{tr('ทุกเดือน')}</option>
           {monthsShort().map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${rows.length} ${tr('รายการ')} · ${tr('ดับเบิลคลิกแถว = แก้ไข')}`}</span>
-      </div>
-      {data && !(canManage || canSubmit) && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ส่ง KYT (สิทธิ์ "act_kyt:submit")')}</div>}
-      {data && (canManage || canSubmit) && !myGroups.length && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ยังไม่มีทีม KYT ที่ใช้งานในส่วนงานของบัญชีนี้ปีนี้ — ให้ผู้ดูแลตั้งทีมที่ Setting › ทีม KYT รายแผนก')}</div>}
+      </ActFilterBar>
+      {data && !(canManage || canSubmit || myGroups.length) && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ส่ง KYT (สิทธิ์ "act_kyt:submit")')}</div>}
+      {data && (canManage || canSubmit) && !myGroups.length && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ยังไม่มีทีม KYT ที่ใช้งานในส่วนงานของบัญชีนี้ปีนี้ — ให้ผู้ดูแลตั้งทีมที่หัวข้อ ทีม KYT รายแผนก')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={CFG} rows={rows} ctx={ctx} selected={pick} onSelect={setPick}
         onOpen={(k) => writable(ctx.group.get(k.group_id)) && openEdit(k)} empty={!data ? tr('กำลังโหลด…') : tr('ยังไม่มี KYT ในช่วงนี้')} />

@@ -10,7 +10,7 @@
       (`drillNext` · `drillView`) ชั้นเวลา = แคบช่วง + แท่งละเอียดขึ้น (แกนเติมถังว่างตามช่วงใหม่)
    ⚠️ pure — ห้าม import supabase · เทส `__tests__/wfDashFilter.test.mjs`
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════ */
-import { CUSTOM_DIMS, sourceOf, normalizeCustom, dimKeyOf, sectionIndex } from './wfDashCustom.js';
+import { CUSTOM_DIMS, sourceOf, normalizeCustom, dimKeyOf, sectionIndex, dimSig } from './wfDashCustom.js';
 import { isProdCard } from './wfDash.js';
 import { addDays } from './timeRange.js';
 
@@ -49,14 +49,14 @@ const PROD_SESSION_DIMS = ['line', 'section', 'shift', 'time'];
 export function crossApplies(card, sel) {
   if (!sel || !card) return false;
   if (card.id === sel.cardId) return 'self';
-  if (card.type === 'custom') return !!sourceOf(card.src)?.dims.includes(sel.dim);
+  if (card.type === 'custom') return !!sourceOf(card.src)?.dims.includes(sel.dim) && (sel.sig ?? '') === dimSig(card, sel.dim);
   if (isProdCard(card)) return PROD_SESSION_DIMS.includes(sel.dim);
   return false;
 }
 
 /** ตัวกรองที่ส่งเข้าสูตรการ์ดสร้างเอง (`data.keep`)
  *  `sel.extra` = ชั้นที่การ์ดต้นทางเจาะลงมาก่อนกด (ส่วนงาน A › ไลน์ L1 › กดเครื่อง M1 ⇒ การ์ดอื่นเหลือ A+L1+M1 ไม่ใช่ M1 ทุกไลน์) */
-export const keepOfSel = (sel) => (sel ? [...(sel.extra || []), { dim: sel.dim, key: sel.key, scale: sel.scale }] : []);
+export const keepOfSel = (sel) => (sel ? [...(sel.extra || []), { dim: sel.dim, key: sel.key, scale: sel.scale, sig: sel.sig }] : []);
 
 /** การ์ดสำเร็จรูปแหล่งผลิต: เหลือเฉพาะกะในกลุ่มที่เลือก (+ ใบ downtime/ของเสียของกะนั้น) */
 export function applySelToProd(data = {}, sel, lines = []) {
@@ -135,7 +135,7 @@ export const drillCrumb = (lv) => `${CUSTOM_DIMS[lv.dim]?.label || lv.dim}: ${lv
 
 /** ตัวกรองข้ามการ์ดตามเวลา: แท่งที่กดคือถังของสเกลไหน (เก็บไว้กับตัวเลือก — สลับสเกลหน้าแล้วตัวเลือกยังหมายถึงช่วงเดิม) */
 export const selOf = (card, row, scale, extra = []) => (row && row.key != null
-  ? { cardId: card.id, dim: card.dim, key: row.key, label: row.label, scale: card.dim === 'time' ? scale : undefined, extra }
+  ? { cardId: card.id, dim: card.dim, key: row.key, label: row.label, scale: card.dim === 'time' ? scale : undefined, extra, sig: dimSig(card, card.dim) || undefined }
   : null);
 
 /** ชั้นที่เจาะลงมา → ตัวกรองแนบไปกับตัวเลือก (`sel.extra`) — ชั้นเวลาแนบ scale ของตอนที่กด */

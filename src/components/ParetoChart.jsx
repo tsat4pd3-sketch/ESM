@@ -4,6 +4,7 @@ import {
   PARETO_CUTOFF, labelWidthPx, pctLabelY,
 } from '../utils/pareto';
 
+import { fitTickLabel } from './StdBarChart';
 import { tr } from '../utils/i18n';
 /* ══ 📊 Pareto มาตรฐานสากล — แท่งตั้ง + เส้น % สะสม 2 แกน (2026-09-22 · คำสั่ง user) ════════
    *"ลองดู pareto ที่เป็นระดับสากล เทียบกับ pareto ในเว็บเรา ยังเทียบกันไม่ติดเลย …
@@ -29,6 +30,17 @@ import { tr } from '../utils/i18n';
 
 const ABC_COLOR = { A: 'var(--red, #ef4444)', B: 'var(--amber, #f59e0b)', C: 'var(--muted, #9ca3af)' };
 const LINE_COLOR = 'var(--blue, #2563eb)';
+/* 🎨 `look="std"` = หน้าตาตาม ui-standard §12.3 (24/12): แท่งสีเดียว ABC = เข้ม→จาง + ขอบทึบ · % สะสม = สีหมวดที่ 2 หมุดกลม
+   · ป้ายแกน X แนวนอนเสมอ ยาวเกินช่อง = "…" ชี้เมาส์เห็นชื่อเต็ม (`data-tip`) */
+const STD_OP = { A: 0.28, B: 0.15, C: 0.06 };
+const barH = (b) => (b ? Math.max(b.h, b.value > 0 ? 2 : 0) : 0);
+/** แท่งแบบ STD: มุมบนโค้ง 2.5 เฉพาะด้านที่สูงกว่าแท่งข้างๆ (แท่งชิดกัน ⇒ มุมที่ชนเพื่อนต้องเหลี่ยม ไม่งั้นเห็นร่อง) */
+const stdBarPath = (b, prev, next, base) => {
+  const h = barH(b), top = base - h, x2 = b.x + b.w;
+  const r = (n) => Math.max(0, Math.min(2.5, h - barH(n)));
+  const l = r(prev), q = r(next);
+  return `M${b.x},${base}V${top + l}Q${b.x},${top} ${b.x + l},${top}H${x2 - q}Q${x2},${top} ${x2},${top + q}V${base}Z`;
+};
 const fmtV = (n) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString('en-US') : String(Math.round(n * 10) / 10));
 /** ย่อป้ายแกน X เฉพาะตอนวาด: ตัดคำซ้ำ "(นอกแผน)" และเปลี่ยนชื่อแท่งหางยาวเป็นภาษาหน้างาน (tooltip ยังโชว์ชื่อเต็ม) */
 const axisLabel = (row) => {
@@ -46,7 +58,10 @@ export default function ParetoChart({
   onPick,                    // คลิกแท่ง → เจาะลึก
   cutoff = PARETO_CUTOFF,
   showTailToggle = true,
+  look = 'std',              // หน้าตาตาม ui-standard ทุกหน้า (24/12 · user "สีกราฟ มาตรฐาน ใช้เหมือน UI STD") · 'abc' = แบบเดิม แดง/ส้ม/เทา
 }) {
+  const std = look === 'std';
+  const barC = 'var(--chart-1)', lineC = std ? 'var(--chart-2)' : LINE_COLOR, tgtC = std ? 'var(--red)' : '#ef4444';
   const [showAll, setShowAll] = useState(false);
   const [angOverride, setAngOverride] = useState(null);
 
@@ -58,7 +73,7 @@ export default function ParetoChart({
   const FONT = 11.5;
   const labels = shown.map(axisLabel);
   const geo0 = paretoGeometry(shown, { width, height, padBottom: 40 });
-  const ang = angOverride ?? angle ?? pickLabelAngle(labels, geo0.barW, FONT);
+  const ang = std ? 0 : angOverride ?? angle ?? pickLabelAngle(labels, geo0.barW, FONT);
   /* ⚠️ ป้ายเอียงกินที่ด้านล่างเยอะ — **ขยายความสูง viewBox แทนการบีบพื้นที่กราฟ**
      (บีบพื้นที่ = แท่งเตี้ยจนเทียบกันไม่ออก + ป้ายยังโดนตัดอยู่ดี — เจอจริงรอบแรก 22/09) */
   /* ⚠️ ป้าย -45° ของ **แท่งแรก** ยื่นไปทางซ้ายเกินขอบกราฟ แล้วโดนกล่องแม่ตัดหัวทิ้ง
@@ -70,7 +85,7 @@ export default function ParetoChart({
   const ang2 = autoTo90 ? -90 : ang;
   const padLeft = ang2 === -45 ? Math.min(Math.max(56, leftNeed), 150) : 56;
 
-  const band = labelBandHeight(labels, ang2, FONT);
+  const band = std ? 18 : labelBandHeight(labels, ang2, FONT);
   const padBottom = band + 12;
   const vbH = Math.max(height, 26 + 190 + padBottom);
   const g = paretoGeometry(shown, { width, height: vbH, padBottom, padLeft, cutoff });
@@ -95,7 +110,7 @@ export default function ParetoChart({
         {g.rightTicks.map(t => (
           <g key={`r${t.pct}`}>
             <line x1={g.padLeft} x2={g.padLeft + g.plotW} y1={t.y} y2={t.y} stroke={axis} strokeWidth="1" opacity="0.5" />
-            <text x={g.padLeft + g.plotW + 7} y={t.y + 4} fontSize={FONT} fill={LINE_COLOR}>{t.pct}%</text>
+            <text x={g.padLeft + g.plotW + 7} y={t.y + 4} fontSize={FONT} fill={std ? mut : lineC}>{t.pct}%</text>
           </g>
         ))}
         {/* แกนซ้าย (ค่า) — เริ่ม 0 เสมอ ห้ามตัดฐาน */}
@@ -103,14 +118,14 @@ export default function ParetoChart({
           <text key={`l${t.value}`} x={g.padLeft - 7} y={t.y + 4} fontSize={FONT} fill={txt} textAnchor="end">{fmtV(t.value)}</text>
         ))}
         <line x1={g.padLeft} x2={g.padLeft} y1={g.padTop} y2={g.base} stroke={axis} strokeWidth="1.5" />
-        <line x1={g.padLeft + g.plotW} x2={g.padLeft + g.plotW} y1={g.padTop} y2={g.base} stroke={LINE_COLOR} strokeWidth="1.5" opacity="0.55" />
+        <line x1={g.padLeft + g.plotW} x2={g.padLeft + g.plotW} y1={g.padTop} y2={g.base} stroke={lineC} strokeWidth="1.5" opacity="0.55" />
         <line x1={g.padLeft} x2={g.padLeft + g.plotW} y1={g.base} y2={g.base} stroke={axis} strokeWidth="1.5" />
 
         {/* เส้นประ 80% = vital few / trivial many */}
         <line x1={g.padLeft} x2={g.padLeft + g.plotW} y1={g.cutoffY} y2={g.cutoffY}
-          stroke="#ef4444" strokeWidth="1.3" strokeDasharray="6 4" opacity="0.8" />
+          stroke={tgtC} strokeWidth="1.3" strokeDasharray="6 4" opacity="0.8" />
         {/* วางขวา+ใต้เส้น: ฝั่งซ้ายเป็นแท่งสูง (แดงทับแดงอ่านไม่ออก) และชนเลขบนหัวแท่งที่ 1 */}
-        <text x={g.padLeft + g.plotW - 6} y={g.cutoffY + 14} fontSize={FONT} fill="#ef4444"
+        <text x={g.padLeft + g.plotW - 6} y={g.cutoffY + 14} fontSize={FONT} fill={tgtC}
           fontWeight="700" textAnchor="end">{tr('เส้น')} {cutoff}%</text>
 
         {/* แท่ง — ชิดกันสนิทตามมาตรฐาน (เส้นขอบขาวบางคั่นให้แยกแท่งออก ไม่ใช่ช่องว่าง) */}
@@ -131,9 +146,13 @@ export default function ParetoChart({
                 <title>{`${b.row.name} — ${fmtV(b.value)} ${unit} · ${tr("คลิกเพื่อเจาะลึก")}`}</title>
               </rect>
             )}
-            <rect x={b.x} y={b.y} width={b.w} height={Math.max(b.h, b.value > 0 ? 2 : 0)}
-              fill={ABC_COLOR[b.cls] || ABC_COLOR.C} stroke="var(--card)" strokeWidth="1"
-              style={{ pointerEvents: 'none' }} />
+            {std ? (
+              <path d={stdBarPath(b, g.bars[b.i - 1], g.bars[b.i + 1], g.base)} style={{ pointerEvents: 'none' }}
+                fill={barC} fillOpacity={STD_OP[b.cls] ?? STD_OP.C} stroke={barC} strokeWidth="1.35" strokeLinejoin="round" />
+            ) : (
+              <rect x={b.x} y={b.y} width={b.w} height={barH(b)}
+                fill={ABC_COLOR[b.cls] || ABC_COLOR.C} stroke="var(--card)" strokeWidth="1" style={{ pointerEvents: 'none' }} />
+            )}
           </g>
           );
         })}
@@ -143,16 +162,17 @@ export default function ParetoChart({
         <polyline points={g.line.map(p => `${p.x},${p.y}`).join(' ')}
           fill="none" stroke="var(--card)" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" />
         <polyline points={g.line.map(p => `${p.x},${p.y}`).join(' ')}
-          fill="none" stroke={LINE_COLOR} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+          fill="none" stroke={lineC} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
         {g.line.filter(p => !p.origin).map(p => (
           <g key={`p${p.i}`}>
-            <rect x={p.x - 3.5} y={p.y - 3.5} width="7" height="7" fill={LINE_COLOR} stroke="var(--card)" strokeWidth="1.2" />
+            {std ? <circle cx={p.x} cy={p.y} r="4" fill={lineC} stroke="var(--card)" strokeWidth="2" />
+              : <rect x={p.x - 3.5} y={p.y - 3.5} width="7" height="7" fill={lineC} stroke="var(--card)" strokeWidth="1.2" />}
             {/* หมุด i อยู่ระดับ "ยอดสะสมถึงแท่ง i" ⇒ หมุดแรก = หัวแท่งแรกพอดี (ดู pareto.js)
                 ป้าย % จึงชนเลขค่าของแท่งนั้นแน่นอน — ยกป้ายแรกขึ้นอีกขั้น
                 🔴 ตำแหน่งคิดที่ `pctLabelY()` ที่เดียว (ยกไม่พอที่ = ห้อยใต้หมุด ห้ามให้ขอบบนตัด) */}
             {(roomy || p.row?._cls === 'A' || p.i === g.line.length - 2) && (
               <text x={p.x} y={pctLabelY(p.y, { first: p.i === 0, font: FONT, cutoffY: g.cutoffY })} fontSize={FONT} textAnchor="middle" fontWeight="700"
-                fill={LINE_COLOR} stroke="var(--card)" strokeWidth="4" paintOrder="stroke">
+                fill={std ? txt : lineC} stroke="var(--card)" strokeWidth="4" paintOrder="stroke">
                 {p.pct.toFixed(1)}%
               </text>
             )}
@@ -173,6 +193,11 @@ export default function ParetoChart({
         {g.bars.map(b => {
           const cx = b.x + b.w / 2, cy = g.base + 12;
           const anchor = ang2 === 0 ? 'middle' : 'end';
+          if (std) {
+            const full = String(b.row.name || ''), lab = fitTickLabel(axisLabel(b.row), b.w, FONT);
+            return <text key={`x${b.i}`} x={cx} y={cy + 4} fontSize={FONT} fill={b.row._tail ? mut : txt} textAnchor="middle"
+              data-tip={lab !== full ? full : undefined}>{lab}</text>;
+          }
           const x = ang2 === 0 ? cx : cx + (ang2 === -90 ? 4 : 2);
           return (
             <text key={`x${b.i}`} x={x} y={cy} fontSize={FONT} fill={b.row._tail ? mut : txt}
@@ -186,17 +211,17 @@ export default function ParetoChart({
         {/* ชื่อแกน */}
         <text x={14} y={g.padTop + g.plotH / 2} fontSize={FONT} fill={mut} textAnchor="middle"
           transform={`rotate(-90, 14, ${g.padTop + g.plotH / 2})`}>{unit || tr('จำนวน')}</text>
-        <text x={width - 12} y={g.padTop + g.plotH / 2} fontSize={FONT} fill={LINE_COLOR} textAnchor="middle"
+        <text x={width - 12} y={g.padTop + g.plotH / 2} fontSize={FONT} fill={std ? mut : lineC} textAnchor="middle"
           transform={`rotate(90, ${width - 12}, ${g.padTop + g.plotH / 2})`}>{tr('% สะสม')}</text>
       </svg>
 
       {/* คำอธิบาย + ปุ่มปรับมุมป้าย (จอ TV ไม่มีเมาส์ → ต้องกดได้ ไม่ใช่ hover) */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 11.5, color: mut, marginTop: 6 }}>
-        {shown.some(r => r._cls === 'A') && <Key c={ABC_COLOR.A} t={tr("A — ต้องแก้ก่อน (≤80%)")} />}
-        {shown.some(r => r._cls === 'B') && <Key c={ABC_COLOR.B} t={tr("B — รอง (80–95%)")} />}
-        {shown.some(r => r._cls === 'C') && <Key c={ABC_COLOR.C} t={tr("C — อื่นๆ")} />}
+        {shown.some(r => r._cls === 'A') && <Key c={std ? barC : ABC_COLOR.A} op={std ? STD_OP.A : null} t={tr("A — ต้องแก้ก่อน (≤80%)")} />}
+        {shown.some(r => r._cls === 'B') && <Key c={std ? barC : ABC_COLOR.B} op={std ? STD_OP.B : null} t={tr("B — รอง (80–95%)")} />}
+        {shown.some(r => r._cls === 'C') && <Key c={std ? barC : ABC_COLOR.C} op={std ? STD_OP.C : null} t={tr("C — อื่นๆ")} />}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke={LINE_COLOR} strokeWidth="2" /></svg>
+          <svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke={lineC} strokeWidth="2" /></svg>
           % {tr("สะสม")}
         </span>
         <span style={{ color: txt, fontWeight: 700 }}>
@@ -227,6 +252,7 @@ export default function ParetoChart({
           {showAll && rows.length > maxBars && (
             <button type="button" onClick={() => setShowAll(false)} style={miniBtn}>{tr('◂ ย่อหางยาว')}</button>
           )}
+          {!std && <>
           <span style={{ opacity: 0.8 }}>{tr('ป้าย:')}</span>
           {[0, -45, -90].map(a => (
             <button key={a} type="button" onClick={() => setAngOverride(a)} style={{
@@ -235,15 +261,17 @@ export default function ParetoChart({
               color: ang2 === a ? 'var(--text)' : 'var(--muted)',
             }}>{a === 0 ? tr("นอน") : `${Math.abs(a)}°`}</button>
           ))}
+          </>}
         </span>
       </div>
     </div>
   );
 }
 
-const Key = ({ c, t }) => (
+const Key = ({ c, t, op }) => (
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-    <span style={{ width: 11, height: 11, background: c, borderRadius: 'var(--r-xs)', display: 'inline-block' }} />{t}
+    {op == null ? <span style={{ width: 11, height: 11, background: c, borderRadius: 'var(--r-xs)', display: 'inline-block' }} />
+      : <svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="2" fill={c} fillOpacity={op} stroke={c} strokeWidth="1.35" /></svg>}{t}
   </span>
 );
 

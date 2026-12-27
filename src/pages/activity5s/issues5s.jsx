@@ -5,7 +5,9 @@
      จอซ่อน/โชว์ปุ่มตาม `act02_issue_rights(ปี)` เพื่อความสะดวก ไม่ใช่ด่าน
    · "เกินกำหนด" คิดสดจาก due_date (`issueState`) ไม่เก็บในฐาน
    · รูปหลังแก้ → `act-public/5s/action/<ปี>/` (policy อัปให้เจ้าของพื้นที่/คณะกรรมการ · migration 20261205_act02_issue_followup_main) */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { UserContext } from '../../App';
+import { roleHas } from '../../utils/permissions';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import ImageCropModal from '../../components/ImageCropModal';
@@ -22,13 +24,15 @@ import { Table5s } from './setting';
 import { ISSUE_STATE, issueState } from './dash.js';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
+import { fmtDate } from '../../utils/dateFormat';
+import Segmented from '../../components/Segmented';
 
 const BUCKET = 'act-public';
-const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
 const box = { border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 };
-const fmtD = (d) => { if (!d) return '-'; const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}/${m}/${Number(y) + 543}`; };
+const fmtD = (d) => fmtDate(d) || '-';
 export const ISSUE_COLS = 'act_issue, issue_no, act_audit, act_area, act_checklist, score, description, photo_before, photo_after, issue_date, due_date, responsible_code, action_description, action_date, status, verify_note, verified_at, verified_by_name, verify_audit_no, act02_audit!inner(audit_no, year, audit_type, audited_at), act02_checklist(item_no, act_checklist_name)';
 const NO_RIGHTS = { admin: false, committee: false, auditor: false, owner_areas: [],
   /* 05/12 รอบ 2 (migration 20261205b): ผู้ประสานงาน · วางแผนทุกทีม/ทีมตัวเอง · ทีมมาตรฐาน · ทีมวิชาการ · สมาชิกทีม 5ส */
@@ -51,7 +55,7 @@ export const canVerifyAny = (rights) => !!(rights.admin || rights.committee || r
 
 export function StateChip({ st }) {
   const m = ISSUE_STATE[st] || ISSUE_STATE.OPEN;
-  return <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', color: `var(--${m.tone})`, background: `var(--${m.tone}-dim)`, border: `1px solid var(--${m.tone})` }}>{tr(m.label)}</span>;
+  return <span className="st-badge" style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 'var(--r-pill)', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', color: `var(--${m.tone})`, background: `var(--${m.tone}-dim)` }}>{tr(m.label)}</span>;
 }
 
 /** หน้าต่าง Issue: ปัญหา (อ่านอย่างเดียว) · ส่งผลแก้ไข (เจ้าของพื้นที่ขึ้นไป) · ยืนยัน (ผู้ตรวจ)
@@ -60,7 +64,10 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
   const today = getWorkDate();
   const st = issueState(issue, today);
   const canAct = canActionOn(rights, issue) && ['OPEN', 'OVERDUE', 'WAIT_VERIFY', 'ON_PLAN'].includes(issue.status || 'OPEN');
-  const canVerify = canVerifyAny(rights) && issue.status === 'WAIT_VERIFY';
+  const { role } = useContext(UserContext) || {};
+  /* ปิด Issue ของพื้นที่ตัวเองไม่ได้ (26/12 · ฐานกันซ้ำใน act02_issue_verify) — ยกเว้นสิทธิ์ตามตำแหน่งงาน */
+  const ownArea = (rights.owner_areas || []).includes(issue.act_area) && !roleHas('act_5s:manage', role);
+  const canVerify = canVerifyAny(rights) && !ownArea && issue.status === 'WAIT_VERIFY';
   const [desc, setDesc] = useState(issue.action_description || '');
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -108,7 +115,7 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
   );
   return (
     /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
-    <Modal width={760} busy={busy || !!crop} onClose={onClose}
+    <Modal busy={busy || !!crop} onClose={onClose}
       title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span>Issue <span style={{ fontFamily: 'monospace', fontSize: 14 }}>{issue.issue_no}</span></span>
         <StateChip st={st} />
@@ -206,14 +213,6 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
   );
 }
 
-const STATE_FILTERS = [
-  { value: '', label: 'ทุกสถานะ' },
-  { value: 'todo', label: 'ยังไม่ปิด' },
-  { value: 'OPEN', label: 'รอแก้ไข' },
-  { value: 'OVERDUE', label: 'เกินกำหนด' },
-  { value: 'WAIT_VERIFY', label: 'รอยืนยัน' },
-  { value: 'CLOSED', label: 'ปิดแล้ว' },
-];
 
 /** Edit Data → Issue — คืน { tools, body } ให้หน้าวาง (แบบเดียวกับ useEdit5s)
  * @param {{ active: boolean, year: number, yearPick: any, areas: any[], tick: number, q: string, onLoaded?: (e:string)=>void }} p */
@@ -234,7 +233,6 @@ export default function useIssues5s({ active, year, yearPick, areas, tick, q, on
 
   const mine = rights.owner_areas || [];
   const [stF, setStF] = useState('todo');
-  const [areaF, setAreaF] = useState('');
   const [onlyMine, setOnlyMine] = useState(null);   // null = ค่าเริ่ม: เจ้าของพื้นที่ (ที่ไม่ใช่คณะกรรมการ) เห็นเฉพาะของตัวเอง
   const mineOn = onlyMine ?? (mine.length > 0 && !rights.admin && !rights.committee && !rights.auditor);
   const [pick, setPick] = useState(null);
@@ -245,22 +243,21 @@ export default function useIssues5s({ active, year, yearPick, areas, tick, q, on
   const needle = q.trim().toLowerCase();
   const all = (data?.rows || []).map(r => ({ ...r, _st: issueState(r, today) }));
   const rows = all
-    .filter(r => (!stF || (stF === 'todo' ? r._st !== 'CLOSED' : r._st === stF)) && (!areaF || r.act_area === areaF) && (!mineOn || mine.includes(r.act_area))
-      && (!needle || `${r.issue_no} ${areaName(r.act_area)} ${r.description || ''} ${r.act02_checklist?.act_checklist_name || ''}`.toLowerCase().includes(needle)))
+    .filter(r => (!stF || (stF === 'CLOSED') === (r._st === 'CLOSED')) && (!mineOn || mine.includes(r.act_area))
+      && (!needle || `${r.issue_no} ${areaName(r.act_area)} ${r.description || ''} ${r.act02_checklist?.act_checklist_name || ''} ${tr(ISSUE_STATE[r._st]?.label || '')}`.toLowerCase().includes(needle)))
     .sort((a, b) => String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')) || String(a.issue_no).localeCompare(String(b.issue_no)));
-  const count = (st) => all.filter(r => r._st === st && (!mineOn || mine.includes(r.act_area))).length;
   const current = rows.find(r => r.act_issue === pick) || null;
 
   const cfg = {
     key: 'act_issue',
     columns: [
-      { key: 'issue_no', label: 'เลขที่ Issue', mono: true, width: 170 },
+      { key: 'issue_no', label: 'เลขที่ Issue', mono: true },
       { key: 'act_area', label: 'พื้นที่', render: (r) => areaName(r.act_area) },
       { key: 'item', label: 'ข้อ', render: (r) => `${r.act02_checklist?.item_no ?? ''} ${r.act02_checklist?.act_checklist_name || ''}` },
-      { key: 'score', label: 'คะแนน', align: 'right', width: 60, render: (r) => Number(r.score) },
-      { key: 'due_date', label: 'กำหนดเสร็จ', width: 110, render: (r) => <span style={{ color: r._st === 'OVERDUE' ? 'var(--red)' : undefined, fontWeight: r._st === 'OVERDUE' ? 700 : undefined }}>{r.due_date ? fmtD(r.due_date) : tr('ไม่มีแผน')}</span> },
-      { key: 'status', label: 'สถานะ', width: 110, render: (r) => <StateChip st={r._st} /> },
-      { key: 'action_date', label: 'ส่งแก้เมื่อ', width: 100, render: (r) => fmtD(r.action_date) },
+      { key: 'score', label: 'คะแนน', align: 'right', render: (r) => Number(r.score) },
+      { key: 'due_date', label: 'กำหนดเสร็จ', render: (r) => <span style={{ color: r._st === 'OVERDUE' ? 'var(--red)' : undefined, fontWeight: r._st === 'OVERDUE' ? 700 : undefined }}>{r.due_date ? fmtD(r.due_date) : tr('ไม่มีแผน')}</span> },
+      { key: 'status', label: 'สถานะ', render: (r) => <StateChip st={r._st} /> },
+      { key: 'action_date', label: 'ส่งแก้เมื่อ', render: (r) => fmtD(r.action_date) },
     ],
   };
 
@@ -269,24 +266,15 @@ export default function useIssues5s({ active, year, yearPick, areas, tick, q, on
   ] : [];
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar onClear={stF !== 'todo' ? () => setStF('todo') : undefined}>
         {yearPick}
-        <select style={sel} value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะ')}>
-          {STATE_FILTERS.map(s => <option key={s.value} value={s.value}>{tr(s.label)}</option>)}
-        </select>
-        <select style={sel} value={areaF} onChange={e => setAreaF(e.target.value)} aria-label={tr('พื้นที่')}>
-          <option value="">{tr('ทุกพื้นที่')}</option>
-          {areas.map(a => <option key={a.act_area} value={a.act_area}>{a.area_code} {a.act_area_name}</option>)}
-        </select>
         {mine.length > 0 && (
           <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--text2)', cursor: 'pointer' }}>
             <input type="checkbox" checked={mineOn} onChange={e => setOnlyMine(e.target.checked)} /> {tr('เฉพาะพื้นที่ของฉัน')} ({mine.length})
           </label>
         )}
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-          {data ? <>{rows.length} {tr('รายการ')} · <span style={{ color: 'var(--red)' }}>{tr('เกินกำหนด')} {count('OVERDUE')}</span> · {tr('รอแก้ไข')} {count('OPEN')} · {tr('รอยืนยัน')} {count('WAIT_VERIFY')}</> : tr('กำลังโหลด…')}
-        </span>
-      </div>
+        <Segmented size="sm" label={tr('สถานะ')} value={stF} onChange={setStF} options={[{ value: 'todo', label: 'ยังไม่ปิด' }, { value: 'CLOSED', label: 'ปิดแล้ว' }, { value: '', label: 'ทั้งหมด' }]} />
+      </ActFilterBar>
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{tr('อ่าน Issue ไม่ได้')}: {data.err}</div>}
       <Table5s cfg={cfg} rows={rows} ctx={{}} selected={pick} onSelect={setPick} onOpen={(r) => setOpen(r)}
         empty={data ? tr(all.length ? 'ไม่มี Issue ตามตัวกรอง' : 'ยังไม่มี Issue ของปีนี้ (ใบตรวจที่มีข้อได้ ≤ 3 จะสร้างให้เอง)') : tr('กำลังโหลด…')} />

@@ -1,6 +1,7 @@
 /* 🧭 แถบบน (Top Header) แบบ Core — ต้นแบบ 20/12 · เปิดเฉพาะ `CORE_SHELL` (utils/coreShell.js) · จอคอมเท่านั้น
    ซ้าย = ชื่อหน้า + ทางมา · ขวา = ค้นหา (ช่องเดียวของแอป · Ctrl+K) · นาฬิกา 2 บรรทัด (พ.ศ. / เวลาไทย) · ผู้ใช้
    ค้นหา = พิมพ์ส่งต่อให้ช่องค้นหาของตารางในหน้า (กลไกเดียวกับปุ่ม 🔍 ใน PageHeader) · หน้าไม่มีช่อง = ช่องหรี่ + บอกเหตุ */
+import { TOP_SEARCH_ID, findSearchInput, pushValue } from '../utils/pageSearch';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useLang from '../utils/useLang';
@@ -8,19 +9,7 @@ import Icon from './Icon';
 import { bangkokParts } from '../utils/coreShell';
 import { monthsShort, weekdaysShort, yearDisplay } from '../utils/dateFormat';
 
-export const TOP_SEARCH_ID = 'core-top-search';
-
-function findPageSearch() {
-  const scope = document.querySelector('main.app-sheet') || document.querySelector('main');
-  if (!scope) return null;
-  const all = [...scope.querySelectorAll('input[type="search"]')].filter(el => el.id !== TOP_SEARCH_ID && !el.closest('[role="dialog"], .modal, .modal-overlay'));
-  return all.find(el => el.hasAttribute('data-tool-search')) || all.find(el => el.offsetParent !== null) || null;
-}
-function pushValue(el, v) {
-  const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-  if (set) set.call(el, v); else el.value = v;
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-}
+const pageScope = () => document.querySelector('main.app-sheet') || document.querySelector('main');
 
 function Clock() {
   const [now, setNow] = useState(() => new Date());
@@ -36,7 +25,7 @@ function Clock() {
   );
 }
 
-export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
+export default function TopHeader({ navItem, pathname, userName, avatarUrl, profileRef }) {
   const { tr } = useLang();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -46,12 +35,14 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
   /* เปลี่ยนหน้า = ล้างคำค้น (UI_STANDARD §4 "changing page clears it") · เฝ้าดูว่าหน้ามีช่องค้นหาจริงไหม (ช่องอาจมาทีหลัง) */
   useEffect(() => {
     setQ(''); target.current = null;
-    const scope = document.querySelector('main.app-sheet') || document.querySelector('main');
-    const check = () => { const el = findPageSearch(); target.current = el; setHas(!!el); setPh(el?.placeholder || ''); };
+    const scope = pageScope();
+    const check = () => { const el = findSearchInput(scope || pageScope()); target.current = el; setHas(!!el); setPh(el?.placeholder || '');
+      /* ช่องที่หน้าซ่อนไว้ = คนเห็นคำค้นที่นี่ที่เดียว ⇒ หน้าล้าง/ตั้งคำค้นเอง (เปลี่ยนแท็บ · ล้างตัวกรอง) ต้องเห็นตรงกัน */
+      if (el?.hasAttribute('data-tool-search')) setQ(el.value); };
     check();
     if (!scope) return undefined;
     const mo = new MutationObserver(check);
-    mo.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-tool-search', 'style', 'class'] });
+    mo.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-tool-search', 'style', 'class', 'value'] });
     return () => mo.disconnect();
   }, [pathname]);
   const onChange = (v) => {
@@ -69,7 +60,7 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
           {navItem && (
-            <div style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div data-top-crumbs="1" style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               <button type="button" onClick={() => navigate('/')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--muted)', fontSize: 'inherit' }}>{tr('หน้าหลัก')}</button>
               {' › '}{tr(navItem.group)}{' › '}<span style={{ color: 'var(--text2)' }}>{title}</span>
             </div>
@@ -90,13 +81,16 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl }) {
             border: '1px solid var(--border2)', borderRadius: 'var(--r-xs)', padding: '0 4px', pointerEvents: 'none' }}>Ctrl K</kbd>
         </span>
         <Clock />
-        <span data-tip={userName || ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px 3px 3px', borderRadius: 'var(--r-pill)',
-          border: '1px solid var(--border)', background: 'var(--bg2)', maxWidth: '12rem' }}>
-          {avatarUrl
-            ? <img src={avatarUrl} alt="" loading="lazy" style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }} />
-            : <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--accent-dim)', color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 12 }}>{(userName || '?').slice(0, 1)}</span>}
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{userName || ''}</span>
-        </span>
+        {/* 👤 ช่องของ <ProfileMenu> — Sidebar วาดลงมาผ่าน portal (เมนู/โมดัลอยู่ที่นั่นที่เดียว) */}
+        {profileRef ? <div ref={profileRef} /> : (
+          <span data-tip={userName || ''} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px 3px 3px', borderRadius: 'var(--r-pill)',
+            border: '1px solid var(--border)', background: 'var(--bg2)', maxWidth: '12rem' }}>
+            {avatarUrl
+              ? <img src={avatarUrl} alt="" loading="lazy" style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }} />
+              : <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--accent-dim)', color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 12 }}>{(userName || '?').slice(0, 1)}</span>}
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{userName || ''}</span>
+          </span>
+        )}
       </div>
     </header>
   );

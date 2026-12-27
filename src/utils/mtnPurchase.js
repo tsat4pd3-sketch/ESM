@@ -22,16 +22,17 @@
      · ไฟล์นี้ pure (ไม่ import supabase) ⇒ เทสเรียกตรงได้
    ═══════════════════════════════════════════════════════════════════════════════════════ */
 import { linearFlow } from './stepFlow.js';
+import { themeHex, themed } from './statusTone.js';
 
 /** สถานะใบขอซื้อ — สีตาม Andon (เหลือง = รอ · ฟ้า = กำลังมา · เขียว = จบ · เทา = ยกเลิก) */
-export const PR_STATUS_META = {
+export const PR_STATUS_META = themed({
   requested: { label: 'ขอซื้อแล้ว (รอสั่ง)', short: 'รอสั่ง', color: '#f59e0b' },
   ordered:   { label: 'สั่งแล้ว (รอของเข้า)', short: 'รอของ', color: '#0ea5e9' },
   received:  { label: '✅ รับของแล้ว',          short: 'รับแล้ว', color: '#22c55e' },
   cancelled: { label: '✖ ยกเลิก',              short: 'ยกเลิก', color: '#94a3b8' },
-};
+});
 export const PR_OPEN_STATUSES = ['requested', 'ordered'];
-export const prStatusMeta = (s) => PR_STATUS_META[s] || { label: s || '—', short: s || '—', color: '#94a3b8' };
+export const prStatusMeta = (s) => PR_STATUS_META[s] || { label: s || '—', short: s || '—', color: themeHex('#94a3b8') };
 export const isPrOpen = (pr) => PR_OPEN_STATUSES.includes(pr?.status);
 
 /** ที่มาของใบขอซื้อ */
@@ -228,11 +229,11 @@ export function prQueueStateOf(order, prs = []) {
       ⇒ ไม่ใช่ "รอ" เป็นขั้นที่มีคนต้องลงมือ · ป้ายเดิม "รอเลข PR (SAP)" ทำให้เข้าใจว่าต้องนั่งรอระบบ
       🔑 เลข PR มาทันที = เหตุผลที่ขั้นนี้ต้องจบที่ **เลข PO** ไม่ใช่เลข PR (04/11) ไม่งั้นขั้นนี้ว่างตลอด
    ③ ป้ายเดิม "PR รอสั่ง/รอของ" = ยัด 2 ขั้นรวมกัน ⇒ แก้เป็น "สั่งแล้ว" ให้ตรงกับเงื่อนไขจริง (04/11) */
-export const PR_QUEUE_META = {
+export const PR_QUEUE_META = themed({
   need:  { label: 'รอเปิด PR', color: '#ef4444' },
   no_no: { label: 'เปิด PR (กรอกเลข PR → รอสั่ง)', color: '#f59e0b' },
   open:  { label: 'สั่งแล้ว (มี PO) · รอของเข้า', color: '#0ea5e9' },
-};
+});
 
 /* ── เลข PR บนใบ MO (ใบพิมพ์ FM-MTN-006) ─────────────────────────────────────────── */
 /** รวมเลข PR ของใบ — ใบขอซื้อที่ผูกใบนี้ (ไม่นับที่ยกเลิก) + ช่อง `pr_no` ที่กรอกมือเดิม · ตัดซ้ำ คงลำดับ */

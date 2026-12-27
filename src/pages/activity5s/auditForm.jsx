@@ -27,6 +27,7 @@ import { auditPrefix, auditWindow, dueByNextPlan, issueState, nextAuditNo, planE
 import { ISSUE_COLS, IssueModal, StateChip, useIssueRights } from './issues5s';
 import { getWorkDate } from '../../utils/workDate';
 import Icon from '../../components/Icon';
+import { DeleteButton } from '../../components/IconButton';
 import BusyButton from '../../components/BusyButton';
 
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
@@ -44,19 +45,21 @@ const photoOf = (iss) => iss?.preview || iss?.photo_before?.[0] || null;
 /**
  * @param {{ year: number, edit: any|null, ctx: { areas: any[], checklist: any[], team: any[], plans: any[], pass: any, scoresOf: (id:string)=>Record<string,number>, issuesOf?: ()=>Record<string,any> }, onClose: ()=>void, onSaved: ()=>void }} p
  */
-export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ctx, onClose, onSaved }) {
+export function AuditForm({ year, edit, initialArea = '', onDelete = undefined, kind = null, rights: rightsIn = null, mustInclude = null, ctx, onClose, onSaved }) {
   const { role: appRole } = useContext(UserContext) || {};
   const [type, setType] = useState(edit?.audit_type || kind || 'SELF');
-  const [area, setArea] = useState(edit?.act_area || ctx.areas[0]?.act_area || '');
+  const [area, setArea] = useState(edit?.act_area || initialArea || ctx.areas[0]?.act_area || '');
   const [at, setAt] = useState(edit ? toLocal(edit.audited_at) : nowLocal());
   const [team, setTeam] = useState(() => {
     if (edit?.team) return edit.team;
     const d = (edit ? toLocal(edit.audited_at) : nowLocal()).slice(0, 10);
-    const a = edit?.act_area || ctx.areas[0]?.act_area || '';
+    const a = edit?.act_area || initialArea || ctx.areas[0]?.act_area || '';
     const p = (ctx.plans || []).find(x => x.act_area === a && planStart(x) <= d && d <= planEnd(x));
     return p?.team || 'A';
   });
   const [auditors, setAuditors] = useState(() => new Set(edit?.auditors || []));
+  /* ผู้ตรวจที่ได้รับแต่งตั้ง (ไม่ใช่คณะกรรมการ) ลงได้เฉพาะใบที่มีชื่อตัวเอง — ฐานปฏิเสธใบอื่น */
+  const notMe = !!mustInclude && ![...auditors].some(c => String(c).trim().toUpperCase() === mustInclude);
   const [scores, setScores] = useState(() => (edit ? ctx.scoresOf(edit.act_audit) : {}));
   /* { [act_checklist]: { act_issue?, status?, description, photo_before?: string[], file?: File, preview?: string } } */
   const [issues, setIssues] = useState(() => ({ ...(ctx.issuesOf?.() || {}) }));
@@ -124,6 +127,7 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
     !area && tr('เลือกพื้นที่'),
     winBlock,
     !auditors.size && tr('เลือกผู้ตรวจอย่างน้อย 1 คน'),
+    notMe && tr('ต้องมีชื่อคุณเป็นผู้ตรวจในใบนี้'),
     unscored.length > 0 && `${tr('ยังไม่ได้ประเมิน')} ${unscored.length} ${tr('ข้อ')}`,
     missing.length > 0 && `${tr('ยังขาดรูป/คำอธิบาย')} ${tr('ข้อ')} ${missing.map(i => i.item_no).join(', ')}`,
   ].filter(Boolean);
@@ -194,6 +198,7 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
   const save = async () => {
     if (!area) { toast.error(tr('เลือกพื้นที่')); return; }
     if (!auditors.size) { toast.error(tr('เลือกผู้ตรวจอย่างน้อย 1 คน')); return; }
+    if (notMe) { toast.error(tr('ต้องมีชื่อคุณเป็นผู้ตรวจในใบนี้')); return; }
     if (sum.done < sum.count) { toast.error(`${tr('ให้คะแนนยังไม่ครบ')} ${sum.done}/${sum.count} ${tr('ข้อ')}`); return; }
     if (missing.length) {
       toast.error(`${tr('ข้อที่ได้ ≤ 3 ต้องแนบรูปปัญหา 16:9 และพิมพ์อธิบาย')} — ${tr('ยังขาด')} ${tr('ข้อ')} ${missing.map(i => i.item_no).join(', ')}`);
@@ -246,7 +251,7 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
   return (
     /* 05/12 (user "เลื่อนแล้วฉากหลังทะลุ"): หัว · เนื้อหา (เลื่อนได้ส่วนเดียว) · แถบล่าง — <Modal> ตรึงหัว/ท้ายให้แล้ว
        busy || cropFor: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบตรวจทิ้ง */
-    <Modal width={760} busy={busy || !!cropFor} onClose={onClose}
+    <Modal width={560} busy={busy || !!cropFor} onClose={onClose}
       title={<>{tr(edit ? 'แก้ไขใบตรวจ' : 'บันทึกใบตรวจ 5ส')} {edit ? <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--muted)' }}>{edit.audit_no}</span> : null}</>}
       footer={<>
         {/* แถบล่าง (footer ของ <Modal>) — ความคืบหน้า · ผลรวม · เหตุที่ยังบันทึกไม่ได้ · 05/12 user: "ต้องประเมินครบก่อนค่อยบันทึกได้" */}
@@ -274,6 +279,7 @@ export function AuditForm({ year, edit, kind = null, rights: rightsIn = null, ct
               )}
             </div>
             <span style={{ display: 'flex', gap: 8 }}>
+              {onDelete && <DeleteButton onClick={onDelete} disabled={busy} title={tr('ลบใบตรวจ')} />}
               <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
               <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={blockers.length > 0}
                 title={blockers.length ? blockers.join(' · ') : undefined}>{tr('บันทึกผลตรวจ')}</BusyButton>

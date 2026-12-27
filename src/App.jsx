@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef, useMemo, lazy, Suspense, useCallback } from 'react';
 import { cropStd } from './utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { fmtDateTime } from './utils/dateFormat';
+import { readTheme, saveChosenTheme, rememberAutoTheme, nextTheme } from './utils/theme';   // 🎨 ธีมกลาง STD (24/12)
 import { motion } from 'framer-motion';
 import TabBody from './components/TabBody';   // 24/11: เปลี่ยนหน้าแบบมีจังหวะ (รีล CRM V10)
 import Skeleton from './components/Skeleton';
@@ -12,7 +13,9 @@ import { setActor } from './utils/actorStamp';
 import { loadProfilesPeople } from './utils/usePeople';
 import MyQueuePanel, { useMyQueue } from './components/MyQueuePanel';
 import { OLD_DAYS } from './utils/myQueue';
+import CountBadge from './components/CountBadge';
 import { ToastContainer, toast } from './components/Toast';
+import TipHost from './components/TipHost';
 import ConfirmHost from './components/ConfirmHost';
 import ConnBanner from './components/ConnBanner';
 import Login from './pages/Login';
@@ -20,7 +23,7 @@ import SignatureModal from './components/SignatureModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
 const NotifyPrefsModal = lazy(() => import('./components/NotifyPrefsModal'));  // 🔕 ตั้งค่าแจ้งเตือนของฉัน
-import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, can, canSeeded, hasPermission } from './utils/permissions';
+import { loadPermissions, loadAppointments, clearAppointments, setAppointmentsOff, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasPermission } from './utils/permissions';
 import { NAV_SUB_TABS } from './utils/navSubTabs';
 import { useNavTabsLive, clearNavTabsLive } from './utils/navTabsLive';   // 🗂️ 27/11 แท็บสดของทุกหน้า (PageHeader ประกาศ) → ข้อย่อยในแผงเมนู            // 🗂️ 24/11 แท็บของหน้า = ข้อย่อยในแผงเมนู
 /* 🏷️ รุ่นของเว็บ (full / nm) — สลับตอน build ด้วย alias ใน vite.nm.config.js · 📄 src/appEdition.js */
@@ -47,7 +50,10 @@ primeBreakRuleIndex();
 import useIsMobile from './utils/useIsMobile';
 import ScrollHint from './components/ScrollHint';
 import MobileNavBar from './components/MobileNavBar';
-import TopHeader, { TOP_SEARCH_ID } from './components/TopHeader';   // 🧭 20/12 แถบบน Core (เปิดทั้งระบบ · ถอยเฉพาะเครื่อง ?shell=off)
+import { TOP_SEARCH_ID } from './utils/pageSearch';
+import { createPortal } from 'react-dom';
+import ProfileMenu from './components/ProfileMenu';
+import TopHeader from './components/TopHeader';   // 🧭 20/12 แถบบน Core (เปิดทั้งระบบ · ถอยเฉพาะเครื่อง ?shell=off)
 import { CORE_SHELL } from './utils/coreShell';
 import MobilePushPrompt from './components/MobilePushPrompt'; // 📲 แถบชวนเปิด push (มือถือเท่านั้น) — 2026-10-20
 import LineRegistryAlert from './components/LineRegistryAlert';
@@ -59,6 +65,7 @@ import { pushSupported, getPushState, subscribePush, unsubscribePush, onPushResu
 import { loadPositions, positionLabel } from './utils/positions';   // ตำแหน่งเก็บเป็น key — แสดงต้องแปลงเป็นชื่อ
 import { roleLabel } from './utils/roleMeta';                       // ป้ายชื่อ role (โหมดจำลองมุมมอง 🎭)
 import { buildProfileMenu } from './utils/profileMenu';
+import { SwitchTrack } from './components/Switch';
 import { IS_GROUP } from './appPlatform';
 import { moduleOn, moduleInfo, moduleKeyOfPath } from './utils/modules';
 import Page from './components/Page';
@@ -161,7 +168,7 @@ const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻
 const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const Activity100p = lazy(() => import('./pages/activity100p/Activity100p'));   // 💰 100P & CR ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
-const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      // 🛡️ KYT ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivitySafety = lazy(() => import('./pages/activitySafety/ActivitySafety'));   // 🦺 Safety + กิจกรรมย่อย KYT … (26/12)
 const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'));   // 💡 Kaizen ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));
@@ -317,13 +324,13 @@ export const NAV_ITEMS = [
   { to: '/activity-100p',   icon: '🏅', label: '100P',          group: 'กิจกรรม' },
   { to: '/activity-5s',     icon: '♻️', label: '5S',            group: 'กิจกรรม' },
   { to: '/activity-smart',  icon: '🏭', label: 'Smart Factory', group: 'กิจกรรม' },
-  { to: '/activity-kyt',    icon: '🛡️', label: 'KYT',           group: 'กิจกรรม' },
   { to: '/activity-kaizen', icon: '💡', label: 'Kaizen',        group: 'กิจกรรม' },
   { to: '/activity-qcc',    icon: '👥', label: 'QCC',           group: 'กิจกรรม' },
   { to: '/activity-lean',   icon: '📉', label: 'Lean',          group: 'กิจกรรม' },
   { to: '/activity-cfo',    icon: '💼', label: 'CFO',           group: 'กิจกรรม' },
   { to: '/activity-cfp',    icon: '📈', label: 'CFP',           group: 'กิจกรรม' },
   { to: '/activity-energy', icon: '🔋', label: 'Energy',        group: 'กิจกรรม' },   // 29/11 คำสั่ง user
+  { to: '/activity-safety', icon: '🦺', label: 'Safety',        group: 'กิจกรรม' },   // 26/12 · KYT ย้ายมาเป็นเมนูย่อยในนี้ (SAFETY_SUBS)
 
   { to: '/report',        icon: '📋', label: 'รายงาน',            group: 'วิเคราะห์ & รายงาน' },
 
@@ -613,7 +620,7 @@ function SidebarBrand({ onGo }) {
   </>);
 }
 
-export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userRole, userLineId, userEmail, userFullName, userSignatureUrl, userPosition, userAvatarUrl, remoteCode, onToggleRemote, onOpenPalette, pinned, onTogglePin, realRole, onOpenViewAs, onAvatarSaved }) {
+export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userRole, userLineId, userEmail, userFullName, userSignatureUrl, userPosition, userAvatarUrl, remoteCode, onToggleRemote, onOpenPalette, pinned, onTogglePin, realRole, onOpenViewAs, onAvatarSaved, profileSlot }) {
   const { lang, toggleLang, tr } = useLang();   // 🌐 ป้ายเมนู/หมวดแปลที่จุดวาด — ข้อมูล NAV_ITEMS ยังเป็นไทย (คีย์)
   // 🔄 ผลการทับขอบเขตด้วย org_assignments — มาจาก UserContext (ProtectedLayout) ไม่เพิ่ม prop
   const { assignOverlay } = useContext(UserContext);
@@ -831,23 +838,13 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
       }
       if (it.kind === 'toggle') {
         return (
-          <button key={it.key} onClick={it.onClick} className="nav-link"
+          <button key={it.key} type="button" role="switch" aria-checked={!!it.on} onClick={it.onClick} className="nav-link"
             style={{ ...style, justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon glyph={it.icon} size={15} />
               <span style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{tr(it.label)}</span>
             </div>
-            <div style={{
-              width: 36, height: 20, borderRadius: 10, flexShrink: 0,
-              background: it.on ? 'var(--accent)' : 'var(--border2)',
-              position: 'relative', transition: 'background 0.25s',
-            }}>
-              <div style={{
-                position: 'absolute', top: 2, left: it.on ? 18 : 2,
-                width: 16, height: 16, borderRadius: '50%', background: '#fff',
-                transition: 'left 0.25s', boxShadow: 'var(--shadow-float)',
-              }} />
-            </div>
+            <SwitchTrack on={it.on} />
           </button>
         );
       }
@@ -862,6 +859,10 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   </>);
 
   const modals = (<>
+    {/* 👤 24/12 จอคอม: เมนูส่วนตัวอยู่ใต้ชื่อที่แถบบน — ไม่มีแถบบน (?shell=off) = อยู่ในแผงโปรไฟล์เหมือนเดิม */}
+    {profileSlot && createPortal(
+      <ProfileMenu name={displayName} sub={[positionLabel(userPosition), userEmail].filter(Boolean).join(' · ')}
+        avatarUrl={userAvatarUrl} items={profileItems} remoteCode={remoteCode} />, profileSlot)}
     {/* 📷 input ไฟล์ของ "เปลี่ยนรูปโปรไฟล์" — ต้องอยู่ใน `modals` (วาดทุกสถานะ) **ห้ามย้ายกลับเข้า
         `profileActions`** (26/10 feedback: *"เปลี่ยนรูปโปรไฟล์จากแถบซ้ายมือไม่ได้ ต้องออกมาหน้าโฮม"*)
         เมนูโปรไฟล์กด 📷 แล้วสั่ง `.click()` → **แล้วปิดแผงทันที** (`closeNav`) ⇒ input ถูก unmount
@@ -1019,7 +1020,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   if (!isMobile) {
     const panelOpen = !!panel;
     const panelMeta = panel === '__star' ? { icon: '⭐', title: tr('ใช้บ่อย') }
-      : panel === '__me' ? { icon: '👤', title: tr('โปรไฟล์ & อุปกรณ์') }
+      : panel === '__me' ? { icon: '👤', title: profileSlot ? tr('งานของฉัน') : tr('โปรไฟล์ & อุปกรณ์') }
       : { icon: NAV_GROUP_META[panel]?.icon || '📁', title: tr(panel) };
     const panelItems = panel && panel !== '__star' && panel !== '__me'
       ? (groupedItems.find(g => g.group === panel)?.items || [])
@@ -1120,7 +1121,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
             {/* โปรไฟล์ user — รายละเอียด/ลายเซ็น/รหัสผ่าน/รีโมท/ธีม/ออกจากระบบ อยู่ในแผงนี้ (ไม่หายไปไหน) */}
             <button
               onClick={() => setPanel(p => (p === '__me' && !pinned) ? null : '__me')}
-              title={`${displayName} · ${tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`}
+              title={`${displayName} · ${profileSlot ? tr('งานของฉัน') : tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`}
               aria-hidden={panelOpen ? 'true' : undefined} tabIndex={panelOpen ? -1 : undefined}
               style={{
                 visibility: panelOpen ? 'hidden' : 'visible',   // 🪪 20/11: แผงเปิด = การ์ดผู้ใช้อยู่ท้ายแผงแทน (คงที่ว่างกันรางกระโดด)
@@ -1140,14 +1141,8 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
               )}
               {/* เลข "รอคุณโดยตรง" — **นับเฉพาะชั้นนั้น** (badgeCount ใน myQueue.js)
                   0 = ไม่วาดเลย · โหลดไม่ครบก็ไม่วาด (เลขที่อาจผิดแย่กว่าไม่มีเลข) */}
-              {myQueue.badge > 0 && (
-                <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
-                  position: 'absolute', right: -4, bottom: -2, minWidth: 17, height: 17, padding: '0 4px',
-                  borderRadius: 999, background: '#ef4444', color: '#fff',
-                  fontSize: 11, fontWeight: 800, lineHeight: '17px', textAlign: 'center',
-                  border: '2px solid var(--bg2)', boxShadow: 'var(--shadow-float)',
-                }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
-              )}
+              <CountBadge n={myQueue.badge} known={myQueue.known} title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`}
+                ring="var(--bg2)" style={{ right: -4, bottom: -2 }} />
             </button>
             <button onClick={onClose} title={tr("ซ่อนเมนู (เต็มจอ — เหมาะจอ TV)")} style={{
               width: 32, height: 26, borderRadius: 8, flexShrink: 0, marginTop: 4,
@@ -1246,13 +1241,13 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                 {userCard(false)}
                 <MyQueuePanel q={myQueue.q} busy={myQueue.busy}
                   onGo={() => { if (!pinned) setPanel(null); }} />
-                {profileActions(() => { if (!pinned) setPanel(null); })}
+                {!profileSlot && profileActions(() => { if (!pinned) setPanel(null); })}
               </>)}
             </div>
             {/* 🪪 การ์ดผู้ใช้ท้ายแผง (20/11 · sidebar ทาง ข) — แทนวงกลมบนรางตอนแผงเปิด · กด = แผงโปรไฟล์ (ที่เดิม)
                 แผงโปรไฟล์มีการ์ดของมันเองอยู่แล้ว ⇒ ไม่วาดซ้ำ · อักษรย่อไล่เฉดเขียวสีเดียว (20/11 user) — ห้ามไล่ข้ามสีสถานะ (กฎ 23/09) */}
             {panel !== '__me' && (
-              <button onClick={() => setPanel('__me')} title={`${displayName} · ${tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`} style={{
+              <button onClick={() => setPanel('__me')} title={`${displayName} · ${profileSlot ? tr('งานของฉัน') : tr('โปรไฟล์/ลายเซ็น/ธีม/ออกจากระบบ')}`} style={{
                 marginTop: 8, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
                 padding: '9px 10px', borderRadius: 10, cursor: 'pointer', outline: 'none',
                 background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text)',
@@ -1264,18 +1259,13 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
                     <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'linear-gradient(135deg, var(--avatar-from) 0%, var(--avatar-to) 100%)',
                       display: 'block', overflow: 'hidden', color: 'var(--accent-ink)' }}><AvatarSilhouette /></span>
                   )}
-                  {myQueue.badge > 0 && (
-                    <span title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`} style={{
-                      position: 'absolute', right: -5, top: -4, minWidth: 17, height: 17, padding: '0 4px',
-                      borderRadius: 999, background: 'var(--red)', color: '#fff',
-                      fontSize: 11, fontWeight: 800, lineHeight: '13px', textAlign: 'center', border: '2px solid var(--bg3)',
-                    }}>{myQueue.badge > 99 ? '99+' : myQueue.badge}</span>
-                  )}
+                  <CountBadge n={myQueue.badge} known={myQueue.known} title={`${tr("มีงานรอคุณโดยตรง")} ${myQueue.badge} ${tr("รายการ")}`}
+                    ring="var(--bg3)" style={{ right: -5, top: -4 }} />
                 </span>
                 <span style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
                   <span style={{ display: 'block', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName || 'Unknown'}</span>
                   <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {positionLabel(userPosition) || tr('โปรไฟล์ & อุปกรณ์')}{remoteCode ? ' ·' : ''}
+                    {positionLabel(userPosition) || (profileSlot ? tr('งานของฉัน') : tr('โปรไฟล์ & อุปกรณ์'))}{remoteCode ? ' ·' : ''}
                   </span>
                 </span>
                 <span aria-hidden="true" style={{ color: 'var(--muted)', fontSize: 15, flexShrink: 0 }}>⋯</span>
@@ -1521,6 +1511,7 @@ export function NotificationBell({ userId, role }) {
   const [notifs, setNotifs]     = useState([]);
   const [open,   setOpen]       = useState(false);
   const [muted,  setMuted]      = useState(() => localStorage.getItem('esm-notif-sound') === 'off');
+  const [ringN,  setRingN]      = useState(0);      // แจ้งเตือนใหม่เข้า = เล่นแอนิเมชันกระดิ่ง (key)
   const dropRef                 = useRef(null);
   const navigate                = useNavigate();
   /* 🎯 แท็บ "รอคุณ" (13/10 · user "ไม่ได้แยกของ user เองหรือของส่วนงาน … คนเปิด MO หาเรื่องด่วนของตัวเองไม่เจอ")
@@ -1565,9 +1556,12 @@ export function NotificationBell({ userId, role }) {
     // เพดานด้วย coalesce (กฎเขียน DB ข้อ 7 · QC 05/10) — edge ยิงแจ้งเตือนเป็นชุด (หลายแถว/วินาที)
     // เดิม load() ทุก INSERT = โหลดกระดิ่งซ้ำเท่าจำนวนแถว · เสียงยังเล่นทันทีทุกครั้งเหมือนเดิม
     const bump = coalesce(load, LIVE.PAGE);
+    /* 🔔 สั่น 1 ครั้งต่อชุด — edge ยิงเป็นชุดหลายแถว/วินาที ห้ามสั่นซ้ำรัวๆ (UI §6.64) */
+    let lastRing = 0;
+    const ringOnce = () => { const t = Date.now(); if (t - lastRing < 3000) return; lastRing = t; setRingN(x => x + 1); };
     const ch = liveChannel(supabase, `notif-${userId}`)
       // INSERT = มี notification ใหม่จริง (initial load ไม่เข้าตรงนี้) → รีโหลด + เล่นเสียง
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => { bump(); playNotifChime(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => { bump(); playNotifChime(); ringOnce(); })
       .subscribe();
     return () => { bump.cancel(); supabase.removeChannel(ch); };
   }, [userId, load]);
@@ -1686,20 +1680,10 @@ export function NotificationBell({ userId, role }) {
         }}
         title={mineN > 0 ? `${tr("มีงานรอคุณ")} ${mineN} ${tr("รายการ")}` : unread > 0 ? `${tr("แจ้งเตือนทั่วไปยังไม่อ่าน")} ${unread}` : tr("แจ้งเตือน")}
       >
-        <Icon glyph="🔔" size="1em" />
+        <span key={ringN} className={ringN ? 'bell-ring' : undefined} style={{ display: 'inline-flex' }}><Icon glyph="🔔" size="1em" /></span>
         {/* เลขแดง = งานที่รอคุณโดยตรงเท่านั้น · แจ้งเตือนทั่วไปที่ยังไม่อ่าน = จุดเล็กสีเทา (ไม่แย่งความสนใจ) */}
-        {mineN > 0 ? (
-          <span style={{
-            position: 'absolute', top: -4, right: -4,
-            background: '#ef4444', color: '#fff',
-            fontSize: 11, fontWeight: 800,
-            minWidth: 18, height: 18, borderRadius: 9,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: '0 3px', lineHeight: 1,
-          }}>
-            {mineN > 99 ? '99+' : mineN}
-          </span>
-        ) : unread > 0 && (
+        <CountBadge n={mineN} known={myQueue.known} ring="var(--bg3)" style={{ top: -4, right: -4 }} />
+        {mineN === 0 && unread > 0 && (
           <span aria-hidden style={{ position: 'absolute', top: -2, right: -2, width: 9, height: 9, borderRadius: '50%', background: 'var(--muted)', border: '2px solid var(--bg3)' }} />
         )}
       </button>
@@ -2154,7 +2138,9 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     // เครื่องใดเครื่องหนึ่ง logout/auto-logout (สาเหตุหลักของ "เด้ง login บ่อย" 2026-07-14)
     setActor(null, null);   // ล้างตัวตนผู้ใช้ (ชื่อ+uid) ตอน logout
     setDeptAdmin(false);
+    clearAppointments();
     setSharedAccount(false);
+    setHomeSection(null);
     /* 🧹 ล้าง cache ทะเบียนกลางของเครื่องนี้ด้วย (28/10)
        เดิม logout ไม่ล้างอะไรเลย ⇒ ของพิษ (เช่นลิสต์ไลน์ว่างที่ถูกจดไว้ 4 ชม.) ยังค้าง
        ⇒ ต้องบอกหน้างานให้ "เปิด incognito" ซึ่งเขาไม่เข้าใจและทำไม่ถูก
@@ -2225,6 +2211,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
   // 📌 ปักหมุดแผงหมวดของ rail (desktop) — pinned = แผงค้าง + เนื้อหาแคบลง (opt-in เท่านั้น)
   // state อยู่ที่ layout เพราะ marginLeft ของ <main> ต้องรู้ด้วย
   const [railPinned, setRailPinned] = useState(() => { try { return localStorage.getItem('esm_rail_pin') === '1'; } catch { return false; } });
+  const [profileSlot, setProfileSlot] = useState(null);   // 👤 ช่องเมนูส่วนตัวในแถบบน (null = ไม่มีแถบบน)
   const toggleRailPin = useCallback(() => {
     setRailPinned(v => { try { localStorage.setItem('esm_rail_pin', v ? '0' : '1'); } catch { /* private mode */ } return !v; });
   }, []);
@@ -2412,6 +2399,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
             onOpenPalette={() => setPaletteOpen(true)}
             pinned={railPinned}
             onTogglePin={toggleRailPin}
+            profileSlot={profileSlot}
             realRole={realRole}
             onOpenViewAs={realRole === 'admin' ? () => setViewAsOpen(true) : undefined}
             onAvatarSaved={onAvatarSaved}
@@ -2442,7 +2430,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
           {/* 📲 "เครื่องนี้ยังไม่เปิดแจ้งเตือน" — มือถือเท่านั้น (คอมไม่เปลี่ยนแม้แต่พิกเซลเดียว)
               เดิมปุ่มเปิดซ่อนในกระดิ่ง ⇒ 74 จาก 102 คนที่ได้รับแจ้งเตือนไม่มีเครื่องผูกไว้เลย (วัด 20/10) */}
           {CORE_SHELL && !isMobile && !tvShell && (
-            <TopHeader navItem={NAV_ITEMS.find(n => n.to === location.pathname)} pathname={location.pathname} userName={userFullName} avatarUrl={userAvatarUrl} />
+            <TopHeader navItem={NAV_ITEMS.find(n => n.to === location.pathname)} pathname={location.pathname} userName={userFullName} avatarUrl={userAvatarUrl} profileRef={setProfileSlot} />
           )}
           <MobilePushPrompt userId={userId} />
           {/* 🏭 ทะเบียนไลน์โหลดไม่สำเร็จ = dropdown ไลน์ว่างทั้งแอป — ต้องบอก ห้ามปล่อยให้เดาเอง
@@ -2641,9 +2629,11 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
                 <RoleRoute path="/nm-board" userRole={role}><NewModelBoard /></RoleRoute>
               } />
               {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
+              {/* 🦺 หน้าเดิมที่ย้ายเป็นกิจกรรมย่อยใน Safety (26/12 · `from` ใน SAFETY_SUBS) */}
+              <Route path="/activity-kyt" element={<LegacyTabRedirect to="/activity-safety" tab="kyt" />} />
               {ACTIVITIES.map(a => (
                 <Route key={a.path} path={a.path} element={
-                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'safety' ? <ActivitySafety key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>
@@ -2792,7 +2782,7 @@ export default function App() {
   const [userIsDeptAdmin,  setUserIsDeptAdmin]  = useState(false); // แอดมินหน่วยงาน (profiles.is_dept_admin — 2026-08-03) ซ้อนบน role เดิม
   const [userAccountKind,  setUserAccountKind]  = useState(null);  // 'person' | 'shared' (บัญชีกลาง = จอ TV/ประจำเครื่อง · ลบไม่ได้)
   const [showSplash,   setShowSplash]   = useState(() => !skipSplash());   // จอวนรีโหลดตามรอบ / กรอบตัวอย่าง = ไม่ขึ้น splash
-  const [theme, setTheme] = useState(() => localStorage.getItem('4m-theme') || 'dark');
+  const [theme, setTheme] = useState(() => readTheme(localStorage));   // 🎨 ตั้งต้นสว่างตาม STD · กดสลับเองแล้วจำ (utils/theme.js)
   const { lang } = useLang();   // 🌐 สลับภาษา = mount <Router> ใหม่ (key) — ป้ายที่ useMemo ไว้จะได้สลับพร้อมกันทั้งแอป
   // ต้อง resolve ทั้ง profile (role จริง) และ permissions ก่อนค่อย render route tree —
   // ป้องกัน fail-open: ห้าม fallback เป็น 'admin' ระหว่างรอโหลด (เคยเป็นช่องโหว่)
@@ -2824,8 +2814,11 @@ export default function App() {
   // bucket dept_admin ของ hasPermission เป็น module-flag — ต้องตามโหมดจำลองด้วย
   useEffect(() => {
     if (!profileLoaded) return;
+    setAppointmentsOff(impersonating);   // 👥 จำลองบทบาท = ไม่นับการแต่งตั้งของตัวเอง
     setDeptAdmin(impersonating ? !!viewAs?.deptAdmin : userIsDeptAdmin);
-  }, [profileLoaded, impersonating, viewAs, userIsDeptAdmin]);
+    // คีย์ ai:assist_mtn · โหมดจำลองไม่มีตำแหน่งให้เลือก ⇒ จำลองเป็นหัวหน้าแผนก
+    setHomeSection(impersonating ? ((viewAs?.sections || [])[0] ?? null) : userSection, impersonating ? 'dept_head' : userPosition);
+  }, [profileLoaded, impersonating, viewAs, userIsDeptAdmin, userSection, userPosition]);
   // ค่า effective ที่ส่งเข้า layout ทั้งต้น (จำลอง = ทับด้วยค่าที่เลือกในโหมด)
   const effRole     = impersonating ? viewAs.role : userRole;
   const effLineId   = impersonating ? (viewAs.lineId ?? null) : userLineId;
@@ -2844,8 +2837,10 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('4m-theme', theme);
+    rememberAutoTheme(localStorage, theme);   // ไม่เขียน 4m-theme ทุกรอบแล้ว (เดิมแยกไม่ออกว่าใครเลือกเอง) — จำแค่ "ระบบเลือกให้" ไว้ใช้ก่อนวาดจอ
   }, [theme]);
+  /* รู้ role แล้วค่อยตัดสินซ้ำ — จอ TV (display) ที่ไม่เคยเลือกเองตั้งต้นมืด */
+  useEffect(() => { if (userRole) setTheme(readTheme(localStorage, userRole)); }, [userRole]);
 
   // โหมดเบาสำหรับจอ TV/บอร์ด (role display) — ปิด animation box-shadow ที่หนักบน GPU จอ (ดู index.css [data-perf="lite"])
   // จอ display คือบัญชีที่รันบนจอลอย GPU อ่อน · role อื่นบน PC ปกติไม่ต้องล็อกโหมดเบา
@@ -2854,7 +2849,7 @@ export default function App() {
     else document.documentElement.removeAttribute('data-perf');
   }, [userRole]);
 
-  const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark');
+  const toggleTheme = () => { const n = nextTheme(theme); saveChosenTheme(localStorage, n); setTheme(n); };
 
   const fetchProfile = async (user) => {
     setUserEmail(user.email ?? null);
@@ -3027,6 +3022,7 @@ export default function App() {
           = ไม่บล็อก (พฤติกรรมเดิม) · ฝั่ง DB ของ Main มีด่าน has_perm ซ้อนอีกชั้น */
     setUserAccountKind(data?.account_kind ?? null);
     setSharedAccount(data?.account_kind === 'shared');
+    setHomeSection(ident.section, data?.position);
     scopeKeyRef.current = profileScopeKey({
       role: data?.role, lineId: ident.line_id, team: ident.team, section: ident.section,
       sections: finalSections, respCcs: ccList, isDeptAdmin: data?.is_dept_admin === true,
@@ -3041,7 +3037,7 @@ export default function App() {
       setSession(session);
       if (session?.user) {
         fetchProfile(session.user);
-        loadPermissions().then(() => setPermsLoaded(true));
+        Promise.all([loadPermissions(), loadAppointments()]).then(() => setPermsLoaded(true));
       }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((evt, s) => {
@@ -3054,7 +3050,7 @@ export default function App() {
       }
       if (s?.user) {
         fetchProfile(s.user);
-        loadPermissions().then(() => setPermsLoaded(true));
+        Promise.all([loadPermissions(), loadAppointments()]).then(() => setPermsLoaded(true));
       } else {
         try { localStorage.removeItem(SESSION_START_KEY); } catch { /* private mode */ }
         setUserRole(null); setUserLineId(null); setUserTeam(null); setUserSection(null); setUserSections([]); setUserRespCcs(EMPTY_ARR); setUserAllUnits(false); setUserWriteUnits(EMPTY_ARR); setUserScopeIdx(null); setUserAssignOverlay(null); setUserPosition(null); setUserEmail(null); setUserFullName(null); setUserNotifyEmail(null); setUserSignatureUrl(null); setUserAvatarUrl(null);
@@ -3072,7 +3068,7 @@ export default function App() {
      📄 src/utils/permFreshness.js · docs/modules/role-system.md §สิทธิ์มีผลกับเครื่องที่เปิดค้าง */
   const { rebasePerms } = usePermFreshness(session?.user?.id ?? null, {
     onPerms: async () => {
-      await loadPermissions(true);
+      await Promise.all([loadPermissions(true), loadAppointments()]);
       setPermsVersion(v => v + 1);
     },
     onProfile: async () => {
@@ -3104,6 +3100,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rebasePerms คงที่ (useCallback [])
   }, [session?.user?.id]);
 
+  // 🏭 INET เท่านั้น: ธงบังคับเปลี่ยนรหัสผ่านครั้งแรก (create-user ตั้งใน user_metadata · เปลี่ยนรหัสแล้วล้างธง)
+  const mustChangePw = IS_GROUP && session?.user?.user_metadata?.must_change_password === true;
+
   return (
     <>
       <div id="noise-overlay" />
@@ -3120,6 +3119,10 @@ export default function App() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--muted)', fontFamily: 'var(--font-display)', fontSize: 14 }}>
           {tr("กำลังโหลด...")}
         </div>
+      ) : mustChangePw ? (
+        /* 🏭 INET: บัญชีที่ admin สร้าง ต้องเปลี่ยนรหัสก่อนเข้าหน้าอื่น (user 17/12) · ธงจาก create-user (GRP_MODE)
+           Render/Supabase: IS_GROUP = false = ไม่เข้าเงื่อนไขนี้เลย · 📄 docs/modules/group-platform.md §ขั้น E6 */
+        <ChangePasswordModal open forced userEmail={session.user.email} onClose={() => {}} />
       ) : (
         <Router key={lang}>
           <Routes>
@@ -3160,6 +3163,7 @@ export default function App() {
         </Router>
       )}
       <ToastContainer />
+      <TipHost />   {/* 💬 tooltip กลางของ data-tip ทั้งแอป (24/12) */}
       <ConfirmHost />   {/* ❓ กล่องยืนยันกลาง (แทน window.confirm ทั้งระบบ · 18/11) */}
       {/* ⚠️ ต่อฐานข้อมูลไม่ได้ต้องเขียนบนจอ ห้ามปล่อยให้หมุนค้างเงียบ (21/10 · utils/connGuard.js) */}
       <ConnBanner />

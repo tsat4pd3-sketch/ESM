@@ -59,5 +59,3 @@ export async function loadOpInfo(force = false) {
 /** map ล่าสุดจาก cache ({} จนกว่าจะมีใครเรียก loadOpInfo) — ใช้ในจุดคำนวณ/useMemo */
 export const opInfoSync = () => _cache || {}
 
-/** mat นี้เป็นรายการขั้นตอน (OP) ไหม */
-export const isOpMat = (mat) => !!(_cache && _cache[mat])

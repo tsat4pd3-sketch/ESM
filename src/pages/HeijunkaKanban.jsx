@@ -35,7 +35,7 @@ import { releaseDueRows, openLotMats } from '../utils/kanbanReleaseDue';   // �
 import { loadProductsMaster } from '../utils/useProducts';
 import { notifyEvent } from '../utils/notifyEvent';
 import PageHeader from '../components/PageHeader';
-import Page, { usePageTools } from '../components/Page';   // 🧰 09/12 Export → Tool Bar ขวาบนของหน้าที่ฝัง
+import Page, { PageToolsContext, usePageTools } from '../components/Page';   // 🧰 09/12 Export → Tool Bar ขวาบนของหน้าที่ฝัง
 import FilterBar from '../components/FilterBar';
 import FilterMore from '../components/FilterMore';
 import LineScopeSelect from '../components/LineScopeSelect';
@@ -82,7 +82,7 @@ const SHIFT_LABEL = { day: 'กะเช้า', night: 'กะดึก' };
 /* ประเภทพาร์ทจากเลขตัวแรกของ MAT — นิยามกลางที่ src/utils/matPrefix.js
    ⚠️ เดิมเทียบ 3 ตัวแรก ('200'/'300'/'500') ซึ่งพังเมื่อเลขรันทะลุช่วง
       (FG เจอจริงแล้ว: 100xxxxx → 101xxxxx) — ห้ามกลับไปเทียบหลายหลักอีก */
-const MAT_PREFIXES = MAT_CLASSES.filter(c => c.digit !== '1').map(c => ({ prefix: c.digit, label: c.short, color: c.color }));
+const MAT_PREFIXES = MAT_CLASSES.filter(c => c.digit !== '1').map(c => ({ prefix: c.digit, label: c.short, get color() { return c.color; } }));
 
 /* ─── helpers ───────────────────────────────────────────────────────────────
    addMinutes/timeStrToMs/dayFrameMs/roundDeliveryMin/getRoundStatus ย้ายไป
@@ -237,15 +237,18 @@ function PlannerStrip({ rounds, deliveries, roundAlloc, workDate, breakPolicies,
 /* ─── Kanban Card Grid ──────────────────────────────────────────────────── */
 /* การ์ดความต้องการรายพาร์ท — `<PartCard>` ตัวเดียวกับคิวสโตร์ (2026-09-25)
    หน้าเดียวกันมีการ์ด 2 ภาษา = ตัวบอก "ประกอบกันมา" ที่ชัดที่สุด ⇒ ใช้ของกลางตัวเดียว */
-function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf }) {
+function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf, hideStock = false }) {
   if (!rowList.length) return null;
   return (
     <TvCardGrid style={{ padding: 16 }} dataKey={`kb|${rowList.length}`}>
       {rowList.map(r => {
         const per = kanbanStd[r.mat_no];
-        const covered = r.netTotal === 0;
+        /* 22/12 (user ตัดสินข้อ 8 แบบ ข) ดูย้อนวัน = ไม่มีสต็อก ณ วันนั้น ⇒ ไม่โชว์สต็อก/NET/คัมบัง (เลขจากสต็อกวันนี้ = ผิด) */
+        const covered = !hideStock && r.netTotal === 0;
         /* 3 สถานะของแถว: สต็อกพอแล้ว · ต้องเบิกและรู้ว่ากี่ใบ · ไม่มี std คิดใบไม่ได้ */
-        const tone = covered
+        const tone = hideStock
+          ? { c: 'var(--muted)', bg: 'var(--bg3)', bd: 'var(--border)', label: tr("ดูย้อนวัน") }
+          : covered
           ? { c: 'var(--green)', bg: 'var(--green-dim)',  bd: 'var(--green-line)',  label: tr("สต็อกพอ") }
           : per
             ? { c: 'var(--amber)', bg: 'var(--amber-dim)', bd: 'var(--amber-line)', label: tr("ต้องเบิก") }
@@ -254,12 +257,13 @@ function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf }) {
           <PartCard key={r.mat_no}
             code={r.mat_no} name={r.part_name} sub={r.supplier} img={imgOf?.(r.mat_no)} matTone={matColor(r.mat_no)}
             status={{ label: tone.label, color: tone.c, bg: tone.bg, border: tone.bd }}
-            metric={{ label: covered ? tr("ต้องเบิกเพิ่ม") : tr("ต้องเบิก (NET)"), value: covered ? '0' : fmt(r.netTotal), unit: r.uom }}
-            aside={!covered && per ? { label: tr("คัมบัง"), value: `${Math.ceil(r.netTotal / per)} ${tr("ใบ ×")} ${fmt(per)}` } : null}
+            metric={hideStock ? { label: tr("ใช้ทั้งวัน"), value: fmt(r.grossTotal), unit: r.uom }
+              : { label: covered ? tr("ต้องเบิกเพิ่ม") : tr("ต้องเบิก (NET)"), value: covered ? '0' : fmt(r.netTotal), unit: r.uom }}
+            aside={!hideStock && !covered && per ? { label: tr("คัมบัง"), value: `${Math.ceil(r.netTotal / per)} ${tr("ใบ ×")} ${fmt(per)}` } : null}
             rows={[
               { k: tr("ใช้ทั้งวัน"), v: `${fmt(r.grossTotal)} ${r.uom || ''}`.trim() },
               // 🔴 "ไม่มีข้อมูล" ≠ "0" — พาร์ทที่ยังไม่เคยตั้งยอดที่คลัง ห้ามแสดงเป็นศูนย์
-              { k: tr("มีในสต็อก"), v: r.totalStock > 0 ? fmt(r.totalStock) : tr("ยังไม่มีข้อมูล") },
+              { k: tr("มีในสต็อก"), v: hideStock ? '—' : r.totalStock > 0 ? fmt(r.totalStock) : tr("ยังไม่มีข้อมูล") },
             ]}
             dim={covered} />
         );
@@ -1683,7 +1687,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     const head = ['Mat No.', 'Part Name', 'UOM', 'Supplier', ...view.cols.map(c => `${c.line} (${c.shift})`), 'Gross', 'Stock in Line', 'Net', 'Qty/Kanban', 'Kanban'];
     const lines = view.rowList.map(r => {
       const per = kanbanStd[r.mat_no];
-      return [r.mat_no, `"${r.part_name}"`, r.uom, r.supplier || '', ...view.cols.map(c => r.perCol[c.id] || 0), r.grossTotal, r.totalStock, r.netTotal, per || '', per ? Math.ceil(r.netTotal / per) : ''].join(',');
+      return [r.mat_no, `"${r.part_name}"`, r.uom, r.supplier || '', ...view.cols.map(c => r.perCol[c.id] || 0), r.grossTotal, ...(isBackDate ? ['', '', per || '', ''] : [r.totalStock, r.netTotal, per || '', per ? Math.ceil(r.netTotal / per) : ''])].join(',');   // ดูย้อนวัน = ไม่มีสต็อก ณ วันนั้น
     });
     // CSV = เอกสาร ⇒ ชื่อไฟล์ผ่านทะเบียน /doc-forms (06/10) · ยังไม่ตั้งเลขฟอร์ม = ชื่อเดิมเป๊ะ
     downloadCsvDoc('csv_heijunka_kanban',
@@ -1692,6 +1696,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   };
 
   /* 🧰 09/12 ฝังใน Store Dashboard (Hub) ⇒ หัวเพจตัวเองไม่วาด Tool Bar — ส่ง Export ขึ้นหัวเพจจริง · ปุ่ม CSV ในแถบกรองซ่อนเมื่อขึ้นแล้ว */
+  const inHub = !!useContext(PageToolsContext);   // เปิดเดี่ยว = ปุ่มอยู่ที่ `tools=` ของหัวเพจเองแล้ว
   const csvHosted = usePageTools(isOps ? [] : [{ key: 'export', label: 'Export CSV', onClick: () => exportCSV() }]);
   return (
     <Page width="full" top="flush">
@@ -1706,7 +1711,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       {/* Header — UI-STANDARD 2026-09-24: คำอธิบาย+ป้ายดูวันย้อนหลังอยู่ใน sub · ตัวกรองรวมเป็นแถบเดียว */}
       <PageHeader title={tr('บอร์ดคัมบัง (ทุกสโตร์) — Heijunka')} icon="🎴"
         tabs={isOps ? undefined : viewTabs} tab={viewMode} onTab={setViewMode}
-        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) — ปุ่ม CSV เดิมในแถบกรองยังอยู่ */
+        tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) */
         sub={isBackDate ? (
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 8, padding: '4px 10px',
@@ -1714,7 +1719,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)',
           }}>
             {tr("กำลังดูวันที่")} {workDate} ({tr("ไม่ใช่วันงานปัจจุบัน")})
-            <span style={{ fontWeight: 600 }}>· {tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}</span>
+            <span style={{ fontWeight: 600 }}>· {tr("ดูย้อนวัน: ไม่แสดงสต็อก/ต้องเบิก (NET) — ไม่มียอดสต็อก ณ วันนั้น")}</span>
             <button type="button" onClick={() => setWorkDate(liveWorkDate)} style={{
               padding: '2px 8px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700,
               fontFamily: 'var(--font-body)', background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text2)',
@@ -1760,7 +1765,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         ))}
         </FilterMore>
         <span className="spacer" />
-        {!csvHosted && <button onClick={exportCSV} style={{
+        {inHub && !csvHosted && <button onClick={exportCSV} style={{
           padding: '8px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700,
           background: 'var(--bg2-surf)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'var(--font-body)',
         }}>CSV</button>}
@@ -1772,7 +1777,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         {[
           { label: tr("ไลน์ที่มีแผนผลิต"), value: view.cols.length, icon: '🏭' },
           { label: tr("พาร์ทย่อยที่ต้องใช้"), value: view.rowList.length, icon: '🔩' },
-          { label: 'Kanban NET', value: view.totalKanban, icon: '🎴' },
+          { label: 'Kanban NET', value: isBackDate ? '—' : view.totalKanban, icon: '🎴' },
         ].map(c => (
           <span key={c.label} style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>
             <Icon glyph={c.icon} size="1em" /> {tr(c.label)} <b style={{ fontSize: 17, fontFamily: 'var(--font-display)', color: 'var(--text)', marginLeft: 2 }}>{c.value}</b>
@@ -1867,10 +1872,10 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               <Segmented value={shiftFilter} onChange={setShiftFilter} label={tr('กะ')}
                 options={[{ value: 'all', label: ALL.shift }, { value: 'day', label: tr(SHIFT_LABEL.day) }, { value: 'night', label: tr(SHIFT_LABEL.night) }]} />
               {isBackDate && (
-                <button type="button" onClick={() => setWorkDate(liveWorkDate)} data-tip={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("สต็อก/ต้องเบิก (NET) คิดจากสต็อกปัจจุบัน ไม่ใช่ ณ วันนั้น")}`}
+                <button type="button" onClick={() => setWorkDate(liveWorkDate)} data-tip={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("ดูย้อนวัน: ไม่แสดงสต็อก/ต้องเบิก (NET) — ไม่มียอดสต็อก ณ วันนั้น")}`}
                   style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)',
                     borderRadius: 999, padding: '4px 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  ⚠ {tr("ดูวันที่")} {workDate} · {tr("สต็อก = ปัจจุบัน")} · ⟳ {tr("กลับวันนี้")}
+                  ⚠ {tr("ดูวันที่")} {workDate} · {tr("ไม่แสดงสต็อก")} · ⟳ {tr("กลับวันนี้")}
                 </button>
               )}
             </>) : null}
@@ -1922,7 +1927,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             {tr("ยังไม่มี demand พาร์ทย่อย — ตรวจว่าไลน์เปิด order แล้ว และ product มี")} BOM
           </div>
         ) : demandFmt === 'cards' ? (
-          <KanbanCardGrid rowList={view.rowList} kanbanStd={kanbanStd} fmt={fmt} imgOf={imgOf} />
+          <KanbanCardGrid rowList={view.rowList} kanbanStd={kanbanStd} fmt={fmt} imgOf={imgOf} hideStock={isBackDate} />
         ) : (
           <div className="table-sticky" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
@@ -1944,7 +1949,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               <tbody>
                 {view.rowList.map(r => {
                   const per = kanbanStd[r.mat_no];
-                  const stockCovered = r.netTotal === 0;
+                  const stockCovered = !isBackDate && r.netTotal === 0;   // ดูย้อนวัน = ไม่ตัดสิน "พอ" จากสต็อกวันนี้
                   return (
                     <tr key={r.mat_no} style={{ opacity: stockCovered ? 0.55 : 1 }}>
                       <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', position: 'sticky', left: 0, background: 'var(--card)', zIndex: 1, boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>
@@ -1966,13 +1971,14 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
                         {fmt(r.grossTotal)}
                       </td>
                       <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 13, fontWeight: 700, color: 'var(--green)', fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)' }}>
-                        {r.totalStock > 0 ? fmt(r.totalStock) : '—'}
+                        {!isBackDate && r.totalStock > 0 ? fmt(r.totalStock) : '—'}
                       </td>
                       <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 15, fontWeight: 900, fontVariantNumeric: 'tabular-nums', boxShadow: 'inset -1px 0 0 var(--core-grid)', color: stockCovered ? 'var(--green)' : 'var(--accent)' }}>
-                        {stockCovered ? tr("✓ พอ") : fmt(r.netTotal)} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{r.uom}</span>
+                        {isBackDate ? '—' : stockCovered ? tr("✓ พอ") : fmt(r.netTotal)} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{r.uom}</span>
                       </td>
                       <td style={{ padding: '8px 12px', borderTop: '1px solid var(--border)', textAlign: 'right' }}>
-                        {stockCovered
+                        {isBackDate ? <span style={{ fontSize: 11, color: 'var(--muted)' }}>—</span>
+                          : stockCovered
                           ? <span style={chip('var(--green-dim)', 'var(--green)')}>{tr('ไม่ต้องเบิก')}</span>
                           : per
                             ? <span style={chip('var(--amber-dim)', 'var(--amber)')}>{Math.ceil(r.netTotal / per)} {tr('ใบ ×')} {per}</span>

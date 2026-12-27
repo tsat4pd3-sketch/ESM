@@ -31,6 +31,9 @@
       ซึ่งตรงกับที่ `ProdLotPlanner`/`PlanTimeline` ใช้แสดงผลอยู่แล้ว (เครื่องหน้างาน = ไทย)
       **จงใจให้เป็นชุดเดียวกันทั้งสาย** — ประกอบด้วยวิธีหนึ่งแล้วอ่านด้วยอีกวิธีคือที่มาของบั๊กเวลา
    ══════════════════════════════════════════════════════════════════════════════════════════ */
+import { addDaysStr } from './workDate.js';
+/** แกะวันที่ไม่ออก = คืนค่าเดิม (จอวางแผนไล่กะต่อได้) · สูตรจริง = `addDaysStr` */
+export const addDays = (dateStr, n = 1) => addDaysStr(dateStr, n) ?? dateStr;
 
 /** ชั่วโมงเริ่มของแต่ละกะ · ความยาวกะ = 12 ชม. (ครอบ OT — กรอบเดียวกับที่ ProdLotPlanner ใช้เดิม) */
 export const SHIFT_START_H = { day: 8, night: 20 };
@@ -38,12 +41,6 @@ export const SEG_HOURS = 12;
 export const SHIFT_LABEL = { day: 'กะเช้า', night: 'กะดึก' };
 
 /** 'YYYY-MM-DD' + n วัน — คิดที่ตัวเลขวันที่ ไม่พึ่ง timezone เครื่อง */
-export function addDays(dateStr, n = 1) {
-  const [y, m, d] = String(dateStr || '').split('-').map(Number);
-  if (!y || !m || !d) return dateStr;
-  const t = new Date(y, m - 1, d + n);
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-}
 
 const msAt = (dateStr, hour) => new Date(`${dateStr}T${String(hour).padStart(2, '0')}:00:00`).getTime();
 

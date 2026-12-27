@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import useRowPick from '../components/RowPick';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { UserContext } from '../App';
@@ -12,11 +13,16 @@ import { fetchByIds } from '../utils/fetchByIds';
 import { todayLocal } from '../utils/dateFormat';
 import cachedMaster from '../utils/masterCache';
 import PageHeader from '../components/PageHeader';
-import Page from '../components/Page';
-import FilterBar from '../components/FilterBar';
+import Page, { usePageTools } from '../components/Page';
+import StdFilterBar from '../components/StdFilterBar';
+import StdOverview from '../components/StdOverview';
+import OpenCloseFilter from '../components/OpenCloseFilter';
+import { NO_SORT, matchesSearch, sortRows } from '../utils/tableSort';
 import RowFold from '../components/RowFold';
-import { RegStat, RegStatRow, RegTable, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
+import Switch from '../components/Switch';
+import { RegTable, RegSortTh, regTh, regTd, regIconBtn } from '../components/RegistryTable';   // 🗂️ ตารางทะเบียนชุดเดียวกับแท็บคลังอะไหล่ (14/12)
 import SearchInput from '../components/SearchInput';
+import SearchSelect from '../components/SearchSelect';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import useTabParam from '../utils/useTabParam';
 import FixtureClassify from '../components/FixtureClassify';
@@ -33,6 +39,12 @@ import NoticeBar from '../components/NoticeBar';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
+import Field, { useFieldCheck } from '../components/Field';
+
+/* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) — เดิมพิมพ์ตัวหนังสือในช่องเลข = เก็บเป็นว่างเงียบๆ */
+const POINT_RULES = { point_no: { required: true }, baseline_shim_mm: { num: true }, max_shim_mm: { num: true, min: 0 },
+  interval_days: { int: true, min: 0 }, interval_cycles: { int: true, min: 0 }, expected_life_cycles: { int: true, min: 0 } };
+const TPL_RULES = { kind: { required: true }, n: { required: true, int: true, min: 1, max: 60 } };
 const jigImgUrl = (path) => supabaseDR.storage.from('jig-images').getPublicUrl(path).data.publicUrl;
 
 /* ═══════════════════════════════════════════════════════════════
@@ -53,9 +65,9 @@ const jigImgUrl = (path) => supabaseDR.storage.from('jig-images').getPublicUrl(p
 ═══════════════════════════════════════════════════════════════ */
 
 const TABS = [
+  { k: 'status',   icon: '📊', label: 'ภาพรวม' },   // 24/12 ui-standard §4 — รวมแท็บ "สถานะ" เดิม (คีย์เดิม ลิงก์เก่าใช้ได้)
   { k: 'points',   icon: '📋', label: 'ทะเบียนจุด' },
   { k: 'shim',     icon: '🔧', label: 'บันทึกชิม' },
-  { k: 'status',   icon: '📊', label: 'สถานะ' },
   { k: 'classify', icon: '⚙️', label: 'จัดชนิดอุปกรณ์' },
 ];
 
@@ -64,18 +76,7 @@ const inp = {
   background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box',
 };
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 };
-const Blank = () => <span style={{ color: 'var(--amber)', fontWeight: 700 }} title={tr('ยังไม่ได้กรอก')}>—</span>;
-
-function Field({ label, hint, children }) {
-  return (
-    <div>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>
-        {label}{hint && <span style={{ fontWeight: 400, opacity: 0.75 }}> · {hint}</span>}
-      </label>
-      {children}
-    </div>
-  );
-}
+const Blank = () => <span style={{ color: 'var(--amber)', fontWeight: 700 }} data-tip={tr('ยังไม่ได้กรอก')}>—</span>;
 
 const emptyPoint = {
   id: null, point_no: '', kind_code: 'locator_pin', name: '',
@@ -99,13 +100,15 @@ export default function FixtureRegistry() {
   /* ⚠️ param ชื่อ `fx` ไม่ใช่ `tab` — หน้านี้ถูก embed เป็นแท็บใน `/equipment` (2026-09-22)
      ซึ่งกิน `?tab=` ไปแล้ว · แท็บซ้อนแท็บต้องคนละ param (UI-CONVENTIONS §6.8)
      ลิงก์เก่า `/fixture?tab=shim` ยังใช้ได้ — App.jsx แปลงให้ตอน redirect */
-  const [tab, setTab] = useTabParam(TABS.map(t => t.k), 'points', 'fx');
+  const [tab, setTab] = useTabParam(TABS.map(t => t.k), 'status', 'fx');
 
   const [lines, setLines] = useState([]);
   const [machines, setMachines] = useState([]);   // ทุกชนิด (ใช้แท็บจัดชนิด)
   const [jigsShadow, setJigsShadow] = useState([]);
   const [imgJigIds, setImgJigIds] = useState(() => new Set());   // jigs.id ที่มีรูปเครื่อง (ปักหมุดได้)
-  const [onlyWithImg, setOnlyWithImg] = useState(false);
+  const [closed, setClosed] = useState(false);   // 🔀 ทะเบียนกรองแค่ เปิด/ปิด (UI §6.73) · ความครบของข้อมูลอยู่แท็บสถานะ
+  const [closedMc, setClosedMc] = useState([]);  // JIG ที่ปิดใช้งาน — โหลดเมื่อกด "ปิด" เท่านั้น
+  const [sort, setSort] = useState(NO_SORT);   // 🔤 เรียงจากหัวคอลัมน์
   const [mapKeys, setMapKeys] = useState(() => new Set());
   const [products, setProducts] = useState([]);
   const [kinds, setKinds] = useState(DEFAULT_POINT_KINDS);
@@ -119,6 +122,8 @@ export default function FixtureRegistry() {
   const [pointId, setPointId] = useState('');
   const [shot, setShot] = useState({ shots: null, assumed: false, note: '' });
   const [editing, setEditing] = useState(null);
+  const ptFc = useFieldCheck(editing, POINT_RULES);
+  const tplFc = useFieldCheck(tpl, TPL_RULES);
   const [q, setQ] = useState('');
   /* 📍 หมุดจุดชิมบนรูปเครื่อง (2026-09-08) — รูปเป็นของ PM Setup (jig_images ผูกกับแถวเงา jigs.id)
      ที่นี่แค่ "ปักหมุด" ลง fixture_points.x_pos/y_pos/image_id · จุดที่ผูก checkpoint_id ไว้ยืมหมุดของจุดตรวจ PM ได้ (pointPin) */
@@ -161,6 +166,19 @@ export default function FixtureRegistry() {
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!closed) return undefined;
+    let alive = true;
+    supabaseDR.from('machines')
+      .select('id, machine_no, machine_name, line_name, equipment_kind, equipment_category, is_active, pieces_per_cycle')
+      .eq('is_active', false).eq('equipment_kind', 'jig').order('machine_no')
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) { toast.error(`${tr('โหลดไม่สำเร็จ')}: ${error.message}`); return; }
+        setClosedMc(data || []);
+      });
+    return () => { alive = false; };
+  }, [closed]);
 
   // ── scope (pattern มาตรฐาน) ──────────────────────────────────────────────
   /* 🔴 ชื่อ const ห้ามชนกับฟังก์ชันที่ import มา แล้วเรียกตัวนั้นข้างใน = **TDZ จอขาวทั้งหน้า**
@@ -181,6 +199,7 @@ export default function FixtureRegistry() {
     () => machines.filter(m => m.equipment_kind === 'jig' && inScope(m.line_name)),
     [machines, inScope],
   );
+  const closedFixtures = useMemo(() => closedMc.filter(m => inScope(m.line_name)), [closedMc, inScope]);
   const shadowByMachine = useMemo(() => Object.fromEntries(jigsShadow.map(j => [j.machine_id, j])), [jigsShadow]);
   const hasImg = useCallback((f) => { const sh = shadowByMachine[f.id]; return !!(sh && imgJigIds.has(sh.id)); }, [shadowByMachine, imgJigIds]);
   /* 📍 "ฟิกเจอร์ตัวไหนลงจุดชิมแล้ว" (20/11 · user ทัก "ทำไม jig/fixture ข้อมูลไม่ขึ้นเลย")
@@ -191,19 +210,28 @@ export default function FixtureRegistry() {
   const ptsCountOf = useCallback((f) => allPoints.filter(p => p.machine_id === f.id).length, [allPoints]);
   const hasPts = useCallback((f) => ptsCountOf(f) > 0, [ptsCountOf]);
   const withPtsCount = useMemo(() => fixtures.filter(hasPts).length, [fixtures, hasPts]);
-  const [onlyWithPts, setOnlyWithPts] = useState(false);   // 📍 กรองเฉพาะตัวที่ลงจุดชิมแล้ว (20/11)
   const shownFixtures = useMemo(() => {
-    const kw = q.trim().toLowerCase();
-    let out = kw ? fixtures.filter(f => `${f.machine_no} ${f.machine_name} ${f.line_name || ''}`.toLowerCase().includes(kw)) : fixtures;
-    if (onlyWithImg) out = out.filter(hasImg);
-    if (onlyWithPts) out = out.filter(hasPts);
-    /* ตัวที่ลงจุดแล้วขึ้นก่อน → แล้วตัวที่มีรูป (ปักหมุดได้ทันที) — ไม่ตัดตัวอื่นทิ้ง */
-    return [...out].sort((a, b) => (hasPts(b) - hasPts(a)) || (hasImg(b) - hasImg(a))
+    /* ช่องค้นหาเดียวเทียบทุกคอลัมน์ในตาราง (ui-standard §5 · 24/12) */
+    const out = (closed && tab === 'points' ? closedFixtures : fixtures)
+      .filter(f => matchesSearch(q, [f.machine_no, f.machine_name, f.line_name, ptsCountOf(f)]));
+    /* ลำดับเดิมของหน้า: ตัวที่ลงจุดแล้วขึ้นก่อน → แล้วตัวที่มีรูป (ปักหมุดได้ทันที) — ไม่ตัดตัวอื่นทิ้ง */
+    const base = [...out].sort((a, b) => (hasPts(b) - hasPts(a)) || (hasImg(b) - hasImg(a))
       || String(a.machine_no).localeCompare(String(b.machine_no)));
-  }, [fixtures, q, onlyWithImg, onlyWithPts, hasImg, hasPts]);
+    return sortRows(base, sort, {
+      no: f => f.machine_no, name: f => f.machine_name, line: f => f.line_name,
+      pts: ptsCountOf,
+    });
+  }, [fixtures, closedFixtures, closed, tab, q, sort, hasImg, hasPts, ptsCountOf]);
   const withImgCount = useMemo(() => fixtures.filter(hasImg).length, [fixtures, hasImg]);
+  /* 📷📍 ตัวกรอง "เฉพาะที่มีรูป / ลงจุดแล้ว" อยู่แท็บภาพรวม (25/12) — แท็บทะเบียนกรองแค่ เปิด/ปิด (UI §6.73) */
+  const openPoints = (f) => { setFxId(f.id); setTab('points'); };
+  const [onlyWithImg, setOnlyWithImg] = useState(false);
+  const [onlyWithPts, setOnlyWithPts] = useState(false);
+  const readyFixtures = useMemo(() => fixtures.filter(f => (!onlyWithImg || hasImg(f)) && (!onlyWithPts || hasPts(f)))
+    .sort((a, b) => (hasPts(b) - hasPts(a)) || (hasImg(b) - hasImg(a)) || String(a.machine_no).localeCompare(String(b.machine_no))),
+  [fixtures, onlyWithImg, onlyWithPts, hasImg, hasPts]);
 
-  const fx = useMemo(() => fixtures.find(f => f.id === fxId) || null, [fixtures, fxId]);
+  const fx = useMemo(() => fixtures.find(f => f.id === fxId) || closedFixtures.find(f => f.id === fxId) || null, [fixtures, closedFixtures, fxId]);
   const shadow = useMemo(() => jigsShadow.find(j => j.machine_id === fxId) || null, [jigsShadow, fxId]);
   const partInfo = useMemo(
     () => resolveFixtureParts(shadow?.part_no, products, { normMat, baseOfPart }),
@@ -293,7 +321,7 @@ export default function FixtureRegistry() {
   const savePoint = async () => {
     if (!editing || !fx) return;
     const no = editing.point_no.trim();
-    if (!no) return toast.error(tr("ต้องมีเลขจุด (ตาม drawing)"));
+    if (!ptFc.attempt()) return;
     const payload = {
       machine_id: fx.id, point_no: no, kind_code: editing.kind_code || null,
       name: editing.name.trim() || null,
@@ -334,11 +362,11 @@ export default function FixtureRegistry() {
   };
   const runTemplate = async () => {
     if (!fx || !tpl) return;
+    if (!tplFc.attempt()) return;
     const kind = tpl.kind;
     const k = kinds.find(x => x.code === kind);
     if (!k) return toast.error(tr("เลือกชนิดจุด"));
     const n = Number(tpl.n);
-    if (!Number.isFinite(n) || n < 1 || n > 60) return toast.error(tr("จำนวนต้องอยู่ระหว่าง 1–60"));
     const prefix = String(tpl.prefix || '').trim() || 'P';
 
     const exist = new Set(points.map(p => p.point_no));
@@ -414,6 +442,10 @@ export default function FixtureRegistry() {
         return rank(a) - rank(b);
       });
   }, [allPoints, fixtures]);
+  const overCount = statusRows.filter(r => r.st.level === 'over').length;
+
+  const pick = useRowPick(shownFixtures);
+  usePageTools(!fx && (tab === 'points' || tab === 'shim') ? [pick.tool('edit', f => setFxId(f.id))].filter(Boolean) : null);
 
   const kindMeta = useCallback((c) => kinds.find(k => k.code === c) || { label: c || '—', icon: '•' }, [kinds]);
 
@@ -422,9 +454,13 @@ export default function FixtureRegistry() {
       {/* 🧩 embedded — เป็นแท็บของ `/equipment` · อยู่ใน <Hub> ⇒ PageHeader ไม่วาดชื่อหน้าซ้ำ เหลือแถบแท็บย่อย `?fx=`
           🔴 prop ชื่อ `tab` ไม่ใช่ `activeTab` — เดิมส่งผิดชื่อ ⇒ **แท็บไม่เคยไฮไลต์เลยสักอัน**
              (PageHeader ไม่มี `activeTab` มันเลยอ่าน `tab` ได้ undefined เงียบๆ · แก้ 22/09) */}
-      <PageHeader title="JIG / Fixture" icon="📐"
+      <PageHeader title="JIG / Fixture"
         tabs={TABS.map(t => ({ key: tr(t.k), label: `${tr(t.label)}` }))}
         tab={tab} onTab={setTab}
+        tools={[
+          { key: 'refresh', onClick: load },
+          ...(canManage && fx && tab === 'points' ? [{ key: 'add', label: 'เพิ่มจุด', onClick: () => setEditing({ ...emptyPoint }) }] : []),
+        ]}
       />
 
       {/* เลือกฟิกเจอร์ — ใช้ร่วม 2 แท็บแรก
@@ -435,69 +471,50 @@ export default function FixtureRegistry() {
         <>
           {/* 🗂️ 14/12 (คำสั่ง user "jig list ควรขึ้นตารางแบบ spare part") — เลิก dropdown เลือกทีละตัว
               ยังไม่เลือก = ตารางรายชื่อ JIG (ข้างล่าง) · เลือกแล้ว = แถบบอกตัวที่เปิดอยู่ + ปุ่มกลับไปรายการ */}
-          <FilterBar>
+          <StdFilterBar crumbs={[
+            { label: 'JIG / Fixture' },
+            { label: TABS.find(t => t.k === tab)?.label, onClick: () => setFxId('') },
+            ...(fx ? [{ label: [fx.machine_no, fx.machine_name, fx.line_name && `(${fx.line_name})`].filter(Boolean).join(' '), keep: true }] : []),
+          ]}>
             {fx ? (
-              <>
-                <button type="button" className="pg-btn" onClick={() => setFxId('')}>{tr('‹ รายการ JIG')}</button>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>
-                  <span style={{ fontFamily: 'monospace' }}>{fx.machine_no}</span> · {fx.machine_name || '—'}
-                  {fx.line_name && <span style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 400 }}> ({fx.line_name})</span>}
-                </span>
-              </>
+              <button type="button" className="pg-btn" onClick={() => setFxId('')}>{tr('‹ รายการ JIG')}</button>
             ) : (
               <>
-                <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }} title={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>
-                  <input type="checkbox" checked={onlyWithImg} onChange={e => setOnlyWithImg(e.target.checked)} />
-                  {<><Icon glyph="📷" size="1em" /> {tr('เฉพาะที่มีรูป (')}</>}{withImgCount})
-                </label>
-                {/* 📍 20/11 — กรอง + บอกความครบทั้งระบบ ไม่ต้องไล่เลือกทีละตัวว่าตัวไหนมีข้อมูล */}
-                <label style={{ fontSize: 12, color: 'var(--text2)', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }} title={tr('ลงจุดชิมในทะเบียนแล้ว')}>
-                  <input type="checkbox" checked={onlyWithPts} onChange={e => setOnlyWithPts(e.target.checked)} />
-                  {<><Icon glyph="📍" size="1em" /> {tr('เฉพาะที่ลงจุดแล้ว')}</>} ({withPtsCount})
-                </label>
-                <SearchInput value={q} onChange={setQ} fields={tr("เลข / ชื่อ / ไลน์")} />
-                <span className="spacer" />
+                <SearchInput value={q} onChange={setQ} fields={tr('ทุกคอลัมน์ในตาราง')} />
                 {scopeOn && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('เห็นเฉพาะส่วนงานของคุณ')}</span>}
-                <span className="filter-count">{shownFixtures.length} {tr('รายการ')}</span>
+                {tab === 'points' && <OpenCloseFilter closed={closed} onChange={setClosed} />}
               </>
             )}
-          </FilterBar>
+          </StdFilterBar>
 
-          {!fx && !loading && fixtures.length > 0 && (
+          {!fx && !loading && (fixtures.length > 0 || closed) && (
             <>
-              <RegStatRow>
-                <RegStat label={tr('JIG / Fixture')} value={fixtures.length} />
-                <RegStat label={tr('ลงจุดชิมแล้ว')} value={withPtsCount} color={withPtsCount ? undefined : 'var(--amber)'} />
-                <RegStat label={tr('มีรูปเครื่อง')} value={withImgCount} />
-              </RegStatRow>
-              <RegTable minWidth={760}>
+              <RegTable sortable minWidth={760}>
                 <thead><tr>
-                  <th style={regTh}>{tr('หมายเลข')}</th>
-                  <th style={regTh}>{tr('ชื่อ')}</th>
-                  <th style={regTh}>{tr('ไลน์')}</th>
-                  <th style={{ ...regTh, textAlign: 'right' }}>{tr('จุดชิม')}</th>
-                  <th style={{ ...regTh, textAlign: 'center' }} title={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{tr('รูปเครื่อง')}</th>
-                  <th style={{ ...regTh, width: 60 }}></th>
+                  <RegSortTh k="no" sort={sort} onSort={setSort}>{tr('หมายเลข')}</RegSortTh>
+                  <RegSortTh k="name" sort={sort} onSort={setSort}>{tr('ชื่อ')}</RegSortTh>
+                  <RegSortTh k="line" sort={sort} onSort={setSort}>{tr('ไลน์')}</RegSortTh>
+                  <RegSortTh k="pts" sort={sort} onSort={setSort} align="right">{tr('จุดชิม')}</RegSortTh>
+                  {!pick.on && <th style={{ ...regTh, width: 60 }}></th>}
                 </tr></thead>
                 <tbody>
                   {/* เรียง: ลงจุดแล้วขึ้นก่อน → มีรูป → เลข (ลำดับเดิมของ dropdown) · กดแถว = เปิดจุดชิมของตัวนั้น */}
-                  <RowFold rows={shownFixtures} max={50} unit={tr('รายการ')} colSpan={6}>{f => {
+                  <RowFold rows={shownFixtures} max={50} unit={tr('รายการ')} colSpan={5}>{f => {
                     const n = ptsCountOf(f);
                     return (
-                      <tr key={f.id} onClick={() => setFxId(f.id)} style={{ cursor: 'pointer' }}>
+                      <tr key={f.id} {...(pick.on ? pick.row(f, x => setFxId(x.id)) : { onClick: () => setFxId(f.id) })} style={{ cursor: 'pointer' }}>
                         <td style={{ ...regTd, fontWeight: 800, fontFamily: 'monospace', fontSize: 13.5, whiteSpace: 'nowrap' }}>{f.machine_no || <span style={{ color: 'var(--muted)', fontWeight: 400 }}>—</span>}</td>
                         <td style={regTd}>{f.machine_name || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
                         <td style={{ ...regTd, fontSize: 11.5 }}>{f.line_name || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
-                        <td style={{ ...regTd, textAlign: 'right' }}>{n ? <b>{n}</b> : <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ลง')}</span>}</td>
-                        <td style={{ ...regTd, textAlign: 'center' }}>{hasImg(f) ? <Icon glyph="📷" size="1em" /> : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
-                        <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
-                          <button className="tbtn" title={tr('เปิดจุดชิมของตัวนี้')} onClick={(e) => { e.stopPropagation(); setFxId(f.id); }} style={regIconBtn}>{tr('เปิด ›')}</button>
-                        </td>
+                        <td style={{ ...regTd, textAlign: 'right' }}>{n}</td>
+                        {!pick.on && <td style={{ ...regTd, whiteSpace: 'nowrap' }}>
+                          <button className="tbtn" data-tip={tr('เปิดจุดชิมของตัวนี้')} onClick={(e) => { e.stopPropagation(); setFxId(f.id); }} style={regIconBtn}>{tr('เปิด ›')}</button>
+                        </td>}
                       </tr>
                     );
                   }}</RowFold>
                   {!shownFixtures.length && (
-                    <tr><td colSpan={6} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ไม่พบ JIG ตามเงื่อนไขที่กรอง')}</td></tr>
+                    <tr><td colSpan={5} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ไม่พบ JIG ตามเงื่อนไขที่กรอง')}</td></tr>
                   )}
                 </tbody>
               </RegTable>
@@ -539,10 +556,16 @@ export default function FixtureRegistry() {
                            lines={lines} onSaved={load} />
         </>
       ) : tab === 'status' ? (
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-            {tr("จุดที่ต้องดูแล — เกินเพดานชิม · ถึงกำหนดตรวจ · ใกล้ครบ · จากทุกฟิกเจอร์ในขอบเขตของคุณ")}
-          </div>
+        <>
+          <StdFilterBar crumbs={[{ label: 'JIG / Fixture' }, { label: 'ภาพรวม' }]} />
+          <StdOverview heading={tr("จุดที่ต้องดูแล — เกินเพดานชิม · ถึงกำหนดตรวจ · ใกล้ครบ · จากทุกฟิกเจอร์ในขอบเขตของคุณ")} tiles={[
+            { label: 'JIG / Fixture', value: fixtures.length, unit: tr('ตัว') },
+            { label: 'ลงจุดชิมแล้ว', value: withPtsCount, unit: tr('ตัว'),
+              ...(fixtures.length ? { note: `${Math.floor(withPtsCount / fixtures.length * 100)}% ${tr('ของทั้งหมด')}`, tone: withPtsCount < fixtures.length ? 'warn' : 'ok' } : null) },
+            { label: 'มีรูปเครื่อง', value: withImgCount, unit: tr('ตัว') },
+            { label: 'จุดที่ต้องดูแล', value: statusRows.length, unit: tr('จุด'),
+              ...(overCount ? { note: `${tr('เกินเพดาน')} ${overCount} ${tr('จุด')}`, tone: 'bad' } : null) },
+          ]}>
           {!statusRows.length ? (
             <div style={{ background: 'var(--green-dim)', border: '1px solid var(--green-line)',
                           borderRadius: 'var(--r-md)', padding: '14px 16px', fontSize: 13 }}>
@@ -555,11 +578,11 @@ export default function FixtureRegistry() {
             </div>
           ) : (
             <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                <thead style={{ background: 'var(--bg2)' }}>
+              <table className="rec-list table-sticky tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <thead>
                   <tr style={{ textAlign: 'left' }}>
                     {[tr("ฟิกเจอร์"), tr("จุด"), tr("ชิม (รวม/เพดาน)"), tr("กำหนดตรวจ"), tr("สิ่งที่ต้องทำ")].map(h =>
-                      <th key={h} style={{ padding: '8px 10px' }}>{tr(h)}</th>)}
+                      <th key={h} style={{ padding: '8px 10px', background: 'var(--core-head)', boxShadow: 'inset 0 -1px 0 var(--border2)' }}>{tr(h)}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -589,7 +612,35 @@ export default function FixtureRegistry() {
               </table>
             </div>
           )}
-        </div>
+          {fixtures.length > 0 && <>
+            <h2 className="std-overview-h" style={{ marginTop: 24 }}>{tr('ความครบของทะเบียน JIG / Fixture')}</h2>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+              <Switch checked={onlyWithImg} onChange={setOnlyWithImg} data-tip={tr('มีรูปเครื่องจาก PM Setup แล้ว = ปักตำแหน่งจุดบนรูปได้ทันที')}>{tr('เฉพาะที่มีรูป')} ({withImgCount})</Switch>
+              <Switch checked={onlyWithPts} onChange={setOnlyWithPts} data-tip={tr('ลงจุดชิมในทะเบียนแล้ว')}>{tr('เฉพาะที่ลงจุดแล้ว')} ({withPtsCount})</Switch>
+              <span className="filter-count">{readyFixtures.length} {tr('รายการ')}</span>
+            </div>
+            <RegTable minWidth={680}>
+              <thead><tr>
+                <th style={regTh}>{tr('หมายเลข')}</th><th style={regTh}>{tr('ชื่อ')}</th><th style={regTh}>{tr('ไลน์')}</th>
+                <th style={regTh}>{tr('จุดชิม')}</th><th style={regTh}>{tr('รูปเครื่อง')}</th>
+              </tr></thead>
+              <tbody>
+                <RowFold rows={readyFixtures} max={50} unit={tr('รายการ')} colSpan={5}>{f => (
+                  <tr key={f.id} tabIndex={0} style={{ cursor: 'pointer' }} data-tip={tr('เปิดจุดชิมของตัวนี้')}
+                    onClick={() => openPoints(f)} onKeyDown={e => { if (e.key === 'Enter') openPoints(f); }}>
+                    <td style={{ ...regTd, fontWeight: 700, fontFamily: 'monospace' }}>{f.machine_no || '—'}</td>
+                    <td className="tbl-grow" style={regTd}>{f.machine_name || '—'}</td>
+                    <td style={regTd}>{f.line_name || '—'}</td>
+                    <td style={{ ...regTd, textAlign: 'right' }}>{ptsCountOf(f) || <span style={{ color: 'var(--muted)' }}>{tr('ยังไม่ลง')}</span>}</td>
+                    <td style={{ ...regTd, textAlign: 'center' }}>{hasImg(f) ? tr('มี') : <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+                  </tr>
+                )}</RowFold>
+                {!readyFixtures.length && <tr><td colSpan={5} style={{ ...regTd, textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('ไม่พบ JIG ตามเงื่อนไขที่กรอง')}</td></tr>}
+              </tbody>
+            </RegTable>
+          </>}
+          </StdOverview>
+        </>
       ) : !fx ? (
         <div style={{ fontSize: 13, color: 'var(--muted)' }}>
           {!fixtures.length && (
@@ -673,11 +724,11 @@ export default function FixtureRegistry() {
             </div>
           ) : (
             <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                <thead style={{ background: 'var(--bg2)' }}>
+              <table className="rec-list table-sticky tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <thead>
                   <tr style={{ textAlign: 'left' }}>
                     {[tr("จุด"), tr("ชนิด"), tr("บนรูป"), 'baseline', tr("ปัจจุบัน"), tr("เพดาน"), tr("ความถี่ตรวจ"), tr("อายุชิ้นส่วน"), ''].map(h =>
-                      <th key={h} style={{ padding: '8px 10px' }}>{tr(h)}</th>)}
+                      <th key={h} style={{ padding: '8px 10px', background: 'var(--core-head)', boxShadow: 'inset 0 -1px 0 var(--border2)' }}>{tr(h)}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -694,10 +745,10 @@ export default function FixtureRegistry() {
                         <td style={{ padding: '7px 10px' }}><Icon glyph={kindMeta(p.kind_code).icon} size="1em" /> {kindMeta(p.kind_code).label}</td>
                         <td style={{ padding: '7px 10px', whiteSpace: 'nowrap', fontSize: 11.5 }}>
                           {(() => { const pin = pointPin(p, cpById); return pin
-                            ? <span style={{ color: 'var(--blue)', fontWeight: 700 }} title={pin.source === 'checkpoint' ? tr('ยืมหมุดจากจุดตรวจ PM') : tr('หมุดของจุดนี้เอง')}>{pin.source === 'checkpoint' ? tr("จาก PM") : `${tr("เฟรม")} ${Math.max(1, frames.findIndex(f => f._key === (pin.imageId ?? frames[0]?._key)) + 1)}`}</span>
+                            ? <span style={{ color: 'var(--blue)', fontWeight: 700 }} data-tip={pin.source === 'checkpoint' ? tr('ยืมหมุดจากจุดตรวจ PM') : tr('หมุดของจุดนี้เอง')}>{pin.source === 'checkpoint' ? tr("จาก PM") : `${tr("เฟรม")} ${Math.max(1, frames.findIndex(f => f._key === (pin.imageId ?? frames[0]?._key)) + 1)}`}</span>
                             : <span style={{ color: 'var(--muted)' }}>—</span>; })()}
                           {canManage && frames.length > 0 && (
-                            <button onClick={() => setArmPoint(a => a === p.id ? '' : p.id)} title={tr('วางตำแหน่งบนรูป')}
+                            <button onClick={() => setArmPoint(a => a === p.id ? '' : p.id)} data-tip={tr('วางตำแหน่งบนรูป')}
                               style={{ marginLeft: 6, background: armPoint === p.id ? 'var(--accent)' : 'var(--bg2)', color: armPoint === p.id ? 'var(--accent-ink)' : 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '2px 7px', fontSize: 11, cursor: 'pointer' }}>
                               {armPoint === p.id ? tr('คลิกรูป…') : (pointPin(p, cpById)?.source === 'own' ? tr('ย้าย') : tr('วาง'))}
                             </button>
@@ -710,7 +761,7 @@ export default function FixtureRegistry() {
                           {st.current ?? <Blank />}
                         </td>
                         <td style={{ padding: '7px 10px' }}>
-                          {p.max_shim_mm ?? <span style={{ color: 'var(--muted)' }} title={tr('ไม่ตั้ง = ไม่เตือน')}>{tr('ไม่ตั้ง')}</span>}
+                          {p.max_shim_mm ?? <span style={{ color: 'var(--muted)' }} data-tip={tr('ไม่ตั้ง = ไม่เตือน')}>{tr('ไม่ตั้ง')}</span>}
                         </td>
                         <td style={{ padding: '7px 10px', fontSize: 11.5,
                                      color: due.due ? 'var(--red)' : due.level === 'soon' ? 'var(--amber)' : 'var(--muted)' }}>
@@ -762,16 +813,18 @@ export default function FixtureRegistry() {
         <div className="modal-scroll" /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3100,
                       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
-                        padding: 18, width: 'min(420px,100%)' }}>
+                        padding: 18, width: 'min(560px,100%)' }}>
             <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>{<><Icon glyph="✨" size="1em" /> {tr('สร้างจุดจากแม่แบบ ·')}</>} {fx?.machine_no}</div>
             <div style={{ display: 'grid', gap: 10 }}>
-              <Field label={tr('ชนิดจุด')}>
-                <select value={tpl.kind} style={inp}
-                        onChange={e => setTpl(t => ({ ...t, kind: e.target.value, prefix: e.target.value === 'locator_pin' ? 'L' : 'P' }))}>
-                  {kinds.map(k => <option key={k.code} value={k.code}>{tr(k.label)}</option>)}
-                </select>
+              <Field label={tr('ชนิดจุด')} fc={tplFc} name="kind">
+                <SearchSelect
+                  options={kinds.map(k => ({ id: k.code, label: tr(k.label) }))}
+                  value={tpl.kind}
+                  onChange={({ id }) => { if (id) setTpl(t => ({ ...t, kind: id, prefix: id === 'locator_pin' ? 'L' : 'P' })); }}
+                  placeholder={tr('เลือกชนิดจุด')}
+                />
               </Field>
-              <Field label={tr('สร้างกี่จุด')} hint="1–60">
+              <Field label={tr('สร้างกี่จุด')} fc={tplFc} name="n" hint="1–60">
                 <input type="number" min="1" max="60" value={tpl.n} onChange={e => setTpl(t => ({ ...t, n: e.target.value }))} style={inp} />
               </Field>
               <Field label={tr('ตัวนำหน้าเลขจุด')} hint={`${tpl.prefix || 'P'}1, ${tpl.prefix || 'P'}2, …`}>
@@ -791,33 +844,37 @@ export default function FixtureRegistry() {
         <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000,
                       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
-                        padding: 18, width: 'min(620px,100%)', maxHeight: '90vh', overflow: 'auto' }}>
+                        padding: 18, width: 'min(560px,100%)', maxHeight: '90vh', overflow: 'auto' }}>
             <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>
               {editing.id ? `${tr("แก้ไขจุด")} ${editing.point_no}` : tr("เพิ่มจุดใหม่")} · {fx?.machine_no}
             </div>
             <div className="mgrid" style={{ display: 'grid', gap: 10,
-                                            gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
-              <Field label={tr('เลขจุด (ตาม drawing)')} hint="L1, C3, RP2">
+                                            gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))' }}>
+              <Field label={tr('เลขจุด (ตาม drawing)')} fc={ptFc} name="point_no" hint="L1, C3, RP2">
                 <input value={editing.point_no} onChange={e => setEditing(p => ({ ...p, point_no: e.target.value }))} style={inp} />
               </Field>
               <Field label={tr('ชนิดจุด')}>
-                <select value={editing.kind_code || ''} onChange={e => {
-                  const k = kinds.find(x => x.code === e.target.value);
-                  setEditing(p => ({
-                    ...p, kind_code: e.target.value,
-                    // เติมค่าเริ่มต้นของชนิดให้เฉพาะจุดใหม่ที่ยังไม่กรอก (เสนอ — แก้ทับได้)
-                    interval_days: p.id || p.interval_days !== '' ? p.interval_days : (k?.default_interval_days ?? ''),
-                    interval_cycles: p.id || p.interval_cycles !== '' ? p.interval_cycles : (k?.default_interval_cycles ?? ''),
-                    expected_life_cycles: p.id || p.expected_life_cycles !== '' ? p.expected_life_cycles : (k?.default_life_cycles ?? ''),
-                  }));
-                }} style={inp}>
-                  {kinds.map(k => <option key={k.code} value={k.code}>{tr(k.label)}</option>)}
-                </select>
+                <SearchSelect
+                  options={kinds.map(k => ({ id: k.code, label: tr(k.label) }))}
+                  value={editing.kind_code || ''}
+                  onChange={({ id }) => {
+                    if (!id) return;
+                    const k = kinds.find(x => x.code === id);
+                    setEditing(p => ({
+                      ...p, kind_code: id,
+                      // เติมค่าเริ่มต้นของชนิดให้เฉพาะจุดใหม่ที่ยังไม่กรอก (เสนอ — แก้ทับได้)
+                      interval_days: p.id || p.interval_days !== '' ? p.interval_days : (k?.default_interval_days ?? ''),
+                      interval_cycles: p.id || p.interval_cycles !== '' ? p.interval_cycles : (k?.default_interval_cycles ?? ''),
+                      expected_life_cycles: p.id || p.expected_life_cycles !== '' ? p.expected_life_cycles : (k?.default_life_cycles ?? ''),
+                    }));
+                  }}
+                  placeholder={tr('เลือกชนิดจุด')}
+                />
               </Field>
               <Field label={tr('คำอธิบายจุด')} hint={tr('ถ้ามี')}>
                 <input value={editing.name} onChange={e => setEditing(p => ({ ...p, name: e.target.value }))} style={inp} />
               </Field>
-              <Field label="baseline (mm)" hint={editing.id ? tr('⚠️ แก้ = เปลี่ยนจุดอ้างอิง') : tr('ค่า ณ วันรับมอบ')}>
+              <Field label="baseline (mm)" fc={ptFc} name="baseline_shim_mm" hint={editing.id ? tr('⚠️ แก้ = เปลี่ยนจุดอ้างอิง') : tr('ค่า ณ วันรับมอบ')}>
                 <input value={editing.baseline_shim_mm} inputMode="decimal"
                        onChange={e => setEditing(p => ({ ...p, baseline_shim_mm: e.target.value }))} style={inp} />
               </Field>
@@ -825,19 +882,19 @@ export default function FixtureRegistry() {
                 <input type="date" value={editing.baseline_at || ''}
                        onChange={e => setEditing(p => ({ ...p, baseline_at: e.target.value }))} style={inp} />
               </Field>
-              <Field label={tr('เพดานชิม (mm)')} hint={tr('เว้นว่าง = ไม่เตือน')}>
+              <Field label={tr('เพดานชิม (mm)')} fc={ptFc} name="max_shim_mm" hint={tr('เว้นว่าง = ไม่เตือน')}>
                 <input value={editing.max_shim_mm} inputMode="decimal"
                        onChange={e => setEditing(p => ({ ...p, max_shim_mm: e.target.value }))} style={inp} />
               </Field>
-              <Field label={tr('ตรวจทุกกี่วัน')} hint={tr('เว้นว่าง = ตามเช็คลิสต์')}>
+              <Field label={tr('ตรวจทุกกี่วัน')} fc={ptFc} name="interval_days" hint={tr('เว้นว่าง = ตามเช็คลิสต์')}>
                 <input value={editing.interval_days} inputMode="numeric"
                        onChange={e => setEditing(p => ({ ...p, interval_days: e.target.value }))} style={inp} />
               </Field>
-              <Field label={tr('ตรวจทุกกี่ shot')} hint={tr('เว้นว่าง = ไม่ใช้แกนนี้')}>
+              <Field label={tr('ตรวจทุกกี่ shot')} fc={ptFc} name="interval_cycles" hint={tr('เว้นว่าง = ไม่ใช้แกนนี้')}>
                 <input value={editing.interval_cycles} inputMode="numeric"
                        onChange={e => setEditing(p => ({ ...p, interval_cycles: e.target.value }))} style={inp} />
               </Field>
-              <Field label={tr('อายุชิ้นส่วน (shot)')} hint={tr('tool life — ปรับได้เมื่อมีประวัติจริง')}>
+              <Field label={tr('อายุชิ้นส่วน (shot)')} fc={ptFc} name="expected_life_cycles" hint={tr('tool life — ปรับได้เมื่อมีประวัติจริง')}>
                 <input value={editing.expected_life_cycles} inputMode="numeric"
                        onChange={e => setEditing(p => ({ ...p, expected_life_cycles: e.target.value }))} style={inp} />
               </Field>

@@ -12,70 +12,71 @@
 import { addDaysStr } from './workDate.js';
 import { linearFlow } from './stepFlow.js';
 import { tr } from './i18n.js';
+import { themed } from './statusTone.js';
 
 export const DUE_SOON_DAYS = 7;   // เหลือ ≤ 7 วัน = เหลือง (1 สัปดาห์พอให้ตามงานทัน — เกณฑ์เดียวกับ PM forecast)
 
 /* ── สถานะ ─────────────────────────────────────────────────────────────── */
-export const DELIV_STATUS = {
+export const DELIV_STATUS = themed({
   not_required: { label: 'ไม่ต้องใช้',   color: '#94a3b8', order: 0 },
   not_started:  { label: 'ยังไม่เริ่ม',  color: '#94a3b8', order: 1 },
   in_progress:  { label: 'กำลังทำ',      color: '#f59e0b', order: 2 },
   submitted:    { label: 'ส่งแล้ว/รออนุมัติ', color: '#3b82f6', order: 3 },
   approved:     { label: 'อนุมัติแล้ว',  color: '#22c55e', order: 4 },
   rejected:     { label: 'ถูกตีกลับ',    color: '#ef4444', order: 5 },
-};
-export const PHASE_STATUS = {
+});
+export const PHASE_STATUS = themed({
   not_started: { label: 'ยังไม่เริ่ม', color: '#94a3b8' },
   in_progress: { label: 'กำลังทำ',     color: '#f59e0b' },
   completed:   { label: 'เสร็จ',       color: '#22c55e' },
   skipped:     { label: 'ข้าม',        color: '#64748b' },
-};
-export const PPAP_STATUS = {
+});
+export const PPAP_STATUS = themed({
   not_started: { label: 'ยังไม่เริ่ม',     color: '#94a3b8' },
   in_progress: { label: 'กำลังรวบรวม',    color: '#f59e0b' },
   submitted:   { label: 'ส่งลูกค้าแล้ว',  color: '#3b82f6' },
   approved:    { label: 'ลูกค้าอนุมัติ',  color: '#22c55e' },
   interim:     { label: 'Interim approval', color: '#a855f7' },
   rejected:    { label: 'ลูกค้าตีกลับ',   color: '#ef4444' },
-};
-export const PROJECT_STATUS = {
+});
+export const PROJECT_STATUS = themed({
   planning:  { label: 'วางแผน',   color: '#3b82f6' },
   active:    { label: 'กำลังทำ',  color: '#f59e0b' },
   on_hold:   { label: 'พัก',      color: '#94a3b8' },
   completed: { label: 'SOP แล้ว', color: '#22c55e' },
   cancelled: { label: 'ยกเลิก',   color: '#64748b' },
-};
-export const PART_STATUS = {
+});
+export const PART_STATUS = themed({
   active:    { label: 'กำลังทำ', color: '#f59e0b' },
   on_hold:   { label: 'พัก',     color: '#94a3b8' },
   completed: { label: 'เสร็จ',   color: '#22c55e' },
   cancelled: { label: 'ยกเลิก',  color: '#64748b' },
-};
-export const ECI_STATUS = {
+});
+export const ECI_STATUS = themed({
   open:        { label: 'รับเรื่อง',    color: '#3b82f6' },
   evaluating:  { label: 'ประเมินผลกระทบ', color: '#f59e0b' },
   approved:    { label: 'อนุมัติ',      color: '#a855f7' },
   implemented: { label: 'ทำแล้ว (ปิด)', color: '#22c55e' },
   rejected:    { label: 'ปฏิเสธ',       color: '#ef4444' },
-};
-export const TOOL_STATUS = {
+});
+export const TOOL_STATUS = themed({
   planned:     { label: 'วางแผน',    color: '#94a3b8' },
   in_progress: { label: 'กำลังทำ',   color: '#f59e0b' },
   tryout:      { label: 'Tryout',    color: '#3b82f6' },
   completed:   { label: 'ส่งมอบแล้ว', color: '#22c55e' },
   cancelled:   { label: 'ยกเลิก',    color: '#64748b' },
-};
-export const STEP_STATUS = {
+});
+export const STEP_STATUS = themed({
   not_started: { label: 'ยังไม่เริ่ม', color: '#94a3b8' },
   in_progress: { label: 'กำลังทำ',     color: '#f59e0b' },
   completed:   { label: 'เสร็จ',       color: '#22c55e' },
-};
-export const TASK_STATUS = {
+});
+export const TASK_STATUS = themed({
   open:      { label: 'เปิด',    color: '#3b82f6' },
   doing:     { label: 'กำลังทำ', color: '#f59e0b' },
   done:      { label: 'เสร็จ',   color: '#22c55e' },
   cancelled: { label: 'ยกเลิก',  color: '#64748b' },
-};
+});
 export const DOC_KIND = {
   pfc:        { icon: '🗺️', label: 'Process Flow' },
   fmea:       { icon: '⚠️', label: 'PFMEA' },
@@ -117,12 +118,12 @@ export const REF_KIND = {
 };
 
 /* ── ไฟสี (Andon) — ห้ามคิดสูตรใหม่ที่หน้า ─────────────────────────────── */
-export const LIGHT = {
+export const LIGHT = themed({
   green: { label: 'ตามแผน/เสร็จ', color: '#22c55e' },
   amber: { label: 'ใกล้กำหนด/รอ', color: '#f59e0b' },
   red:   { label: 'เลยกำหนด/ตีกลับ', color: '#ef4444' },
   grey:  { label: 'ยังไม่เริ่ม',    color: '#94a3b8' },
-};
+});
 /** ไฟ NPI → tone ของกราฟแผนงานกลาง `<PlanGantt statusOf>` (08/12) — ไฟยังตัดสินที่ stepLight/toolingRollup ในไฟล์นี้ที่เดียว */
 export const LIGHT_TONE = { green: 'green', amber: 'amber', red: 'red', grey: 'muted' };
 

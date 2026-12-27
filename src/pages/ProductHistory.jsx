@@ -20,8 +20,8 @@ import { bucketAxis } from '../utils/timeRange';
 import NoticeBar from '../components/NoticeBar';
 import { tr as trI18n, dateLocale } from '../utils/i18n';
 import { getWorkDate as todayStr, addDaysStr } from '../utils/workDate';
-/* 📦 แผง "ผลิตเทียบความต้องการ" ย้อนคำนวณสต็อกตั้งต้นจากยอดผลิต N วันล่าสุด (DemandVsProduction · today-30)
-   ⇒ ต้องมียอดผลิตช่วงนั้นครบเสมอ ไม่ว่าแถบเวลาจะเลือกช่วงไหน (11/12 · กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน")
+/* 📦 แผง "ผลิตเทียบความต้องการ" ย้อนคำนวณสต็อกตั้งต้นจากยอดผลิต [วันเริ่มของแถบ … วันนี้] (22/12 · user ตัดสินข้อ 7 แบบ ข)
+   ⇒ ต้องมียอดผลิตถึงวันนี้ครบเสมอ แม้แถบจะจบก่อนวันนี้ (กฎ "ตัวกรองเดียวกัน ข้อมูลชุดเดียวกัน")
    · คิวรีเดียวดึง [min(from, วันนี้−N) … max(to, วันนี้)] แล้ว **ตาราง/กราฟ/สรุปของหน้า ตัดกลับเป็นช่วงของแถบ** (`inBar`) */
 // ประวัติผลิตราย Product — ดูย้อนหลังว่าสินค้าตัวหนึ่งผลิตที่ไลน์ไหน/กะไหน เท่าไหร่ เสียเท่าไหร่ (2026-07-24)
 // + ประวัติการแก้ master data ของสินค้านั้น (audit_log — ใครแก้ line_name/CT เมื่อไหร่)
@@ -68,10 +68,12 @@ export default function ProductHistory() {
   const [loadWarn, setLoadWarn] = useState('');   // โหลดไม่ครบ → แถบเตือน (ห้ามเงียบ)
 
   // master lists
-  useEffect(() => {
-    supabaseDR.from('dr_products').select('id, mat_no, name, p_no, line_name, cycle_time_sec, is_active')
-      .not('mat_no', 'is', null).order('name').then(({ data }) => setProducts(data || []));
+  const loadProducts = useCallback(async () => {
+    const { data } = await supabaseDR.from('dr_products').select('id, mat_no, name, p_no, line_name, cycle_time_sec, is_active')
+      .not('mat_no', 'is', null).order('name');
+    setProducts(data || []);
   }, []);
+  useEffect(() => { loadProducts(); }, [loadProducts]);
 
   // ไลน์ที่อยู่ใน scope ของผู้ใช้ (leader = family ตัวเอง · role อื่น = ตาม sections · ไม่มี scope = ทั้งหมด)
   /* 🔭 ของกลาง `lineScope()` (QC audit 09/11 · กวาดรอบ 2) — สูตรที่เคยก๊อปไว้ในหน้าให้ leader
@@ -105,8 +107,8 @@ export default function ProductHistory() {
     const stale = () => myReq !== reqRef.current;
     setLoading(true);
     const today = todayStr();
-    const back = addDaysStr(today, -DEMAND_BACK_DAYS) || from;
-    const qFrom = from && from < back ? from : back;
+    /* 22/12 (user ตัดสินข้อ 7 แบบ ข) แผงความต้องการผูกกับแถบ ⇒ ย้อนเริ่มที่ `from` · ต้องมียอดผลิตถึงวันนี้เสมอ (qTo) */
+    const qFrom = from || addDaysStr(today, -DEMAND_BACK_DAYS);
     const qTo = to && to > today ? to : today;
     // ใบผลิตของ mat ที่เลือก (เดี่ยวหรือทั้งกลุ่ม) + join session (line/date/shift/oee)
     /* ⚠️ ต้องแบ่งหน้า — `.limit(2000)` ใช้ไม่ได้จริง PostgREST clamp ที่ 1000 เสมอ (audit 2026-09-02)
@@ -234,11 +236,11 @@ export default function ProductHistory() {
   /* ผลิตต่อวัน **แยกราย MAT** — ป้อนให้แผงเทียบความต้องการลูกค้า
      ⚠️ ห้ามยุบรวมข้าม mat: product เดียวกันที่แยกเลข SAP ตามปลายทางลูกค้า แลกของกันไม่ได้จริง
         (ยอดใน SAP จะเพี้ยน — คำสั่ง user 2026-08-19) การตัดสินพอ/ขาดต้องคิดทีละเลข */
-  /* 11/12: ป้อน "N วันล่าสุดถึงวันนี้" เสมอ (ไม่ใช่ช่วงของแถบ) — แผงย้อนคิดสต็อกตั้งต้นจากช่วงนี้
+  /* 22/12: ป้อน "วันเริ่มของแถบ → วันนี้" (user ตัดสินข้อ 7 แบบ ข · เดิม 11/12 = 30 วันล่าสุดเสมอ) — แผงย้อนคิดสต็อกตั้งต้นจากช่วงนี้
      เดิมใช้ `rows` (ช่วงแถบ) ⇒ เลือกเดือนก่อน = 30 วันล่าสุดเป็น "ผลิต 0" ⇒ สต็อกตั้งต้น/คำตัดสินผิดเงียบ */
   const prodByDay = useMemo(() => {
     const today = todayStr();
-    const back = addDaysStr(today, -DEMAND_BACK_DAYS) || '';
+    const back = from || addDaysStr(today, -DEMAND_BACK_DAYS) || '';   // ตามแถบ (22/12 ข้อ 7 แบบ ข)
     const m = {};
     allRows.forEach(r => {
       if (!r.work_date || !r.mat_no || r.work_date < back || r.work_date > today) return;
@@ -246,7 +248,7 @@ export default function ProductHistory() {
       m[r.mat_no][r.work_date] = (m[r.mat_no][r.work_date] || 0) + (r.produced || 0);
     });
     return m;
-  }, [allRows]);
+  }, [allRows, from]);
 
   // ตัวเลือกสินค้าต้อง scope ด้วย (กฎ dropdown-scope 2026-07-23) — สินค้าไลน์นอก scope ไม่โชว์ให้เลือก
   // สินค้าที่ยังไม่ระบุไลน์คงโชว์ไว้ (fail-open เฉพาะ null — ไม่ใช่ข้ามส่วนงาน)
@@ -282,14 +284,14 @@ export default function ProductHistory() {
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'th'));
   }, [filteredProducts]);
 
-  const th = { textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, padding: '6px 8px', borderBottom: '1px solid var(--border2)', whiteSpace: 'nowrap' };
-  const td = { fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
+  const th = { textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, padding: '8px 10px', background: 'var(--core-head)', boxShadow: 'inset 0 -1px 0 var(--border2)', whiteSpace: 'nowrap' };
+  const td = { fontSize: 12, padding: '6px 10px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
 
   return (
     <Page>
       <PageHeader
-        title={trI18n('ประวัติผลิต (by Product)')} icon="📜"
-        sub={trI18n('เลือกสินค้าเพื่อดูว่าเคยผลิตที่ไลน์ไหน/กะไหน เท่าไหร่ เสียเท่าไหร่ + ประวัติการแก้ไขข้อมูลสินค้า (ใครแก้เมื่อไหร่)')}
+        title={trI18n('ประวัติผลิต (by Product)')}
+        tools={[{ key: 'refresh', onClick: () => { loadProducts(); if (activeMats.length) loadHistory(activeMats); } }]}
       />
 
       {/* ⚠️ โหลดไม่ครบ = ทุกตัวเลขในหน้านี้ต่ำกว่าจริง (รวมทั้งแผงเทียบความต้องการลูกค้าที่บอก "ขาด/พอ")
@@ -342,7 +344,7 @@ export default function ProductHistory() {
                       {/* ลำดับ Part No. → ชื่องาน → MAT (UI §6.21 · 2026-09-30) */}
                       {p.p_no && <span style={{ fontWeight: 800, fontSize: 12, fontFamily: 'ui-monospace, monospace', whiteSpace: 'nowrap', minWidth: 90 }}>{p.p_no}</span>}
                       <span style={{ fontSize: 12, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: p.p_no ? 400 : 800 }}>{p.name}{!p.is_active && ' ⛔'}</span>
-                      <span style={{ fontSize: 11, fontFamily: 'ui-monospace, monospace', color: sel ? '#08131f' : 'var(--muted)', whiteSpace: 'nowrap' }}>MAT {p.mat_no}</span>
+                      <span style={{ fontSize: 11, fontFamily: 'ui-monospace, monospace', color: sel ? 'var(--accent-ink)' : 'var(--muted)', whiteSpace: 'nowrap' }}>MAT {p.mat_no}</span>
                     </div>
                   );
                 })}
@@ -374,9 +376,9 @@ export default function ProductHistory() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {canGroup && (
                   <button onClick={() => setGroupMode(g => !g)}
-                    title={`${trI18n("สินค้าที่ใช้เลขลูกค้า")} ${selMat.p_no} ${trI18n("เหมือนกัน — ต่างกันที่ปลายทางส่งลูกค้า")}`}
+                    data-tip={`${trI18n("สินค้าที่ใช้เลขลูกค้า")} ${selMat.p_no} ${trI18n("เหมือนกัน — ต่างกันที่ปลายทางส่งลูกค้า")}`}
                     style={{ fontSize: 12, fontWeight: 700, padding: '7px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                      background: groupMode ? 'var(--blue)' : 'var(--bg2)', color: groupMode ? '#fff' : 'var(--text)',
+                      background: groupMode ? 'var(--blue)' : 'var(--bg2)', color: groupMode ? 'var(--accent-ink)' : 'var(--text)',
                       border: `1px solid ${groupMode ? 'var(--blue)' : 'var(--border2)'}` }}>
                     {groupMode ? `${trI18n("ดูรวมทั้งกลุ่ม")} (${groupMats.length}) — ${trI18n("กดเพื่อดูเฉพาะตัวนี้")}` : `${trI18n("ดูรวมทั้งกลุ่ม")} (${groupMats.length} MAT SAP)`}
                   </button>
@@ -399,7 +401,7 @@ export default function ProductHistory() {
                   return (
                     <div key={r.mat} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <div style={{ width: 190, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-                        title={meta?.name || ''}>{r.mat}
+                        data-tip={meta?.name || undefined}>{r.mat}
                         <span style={{ fontWeight: 400, color: 'var(--muted)' }}> · {meta?.name || '—'}</span>
                       </div>
                       <div style={{ flex: 1, background: 'var(--bg2)', borderRadius: 'var(--r-md)', height: 18, overflow: 'hidden' }}>
@@ -418,7 +420,7 @@ export default function ProductHistory() {
           {/* ⚠️ มีพี่น้องในกลุ่มแต่ยังดูตัวเดียว = ตัวเลขอาจไม่ใช่ภาพจริง ต้องบอก ห้ามเงียบ
               (ออเดอร์มักถูกบันทึกใต้ mat ตัวเดียวของกลุ่ม → ดูเดี่ยวเห็น "ขาด/เกิน" ที่ไม่จริง) */}
           {canGroup && !groupMode && (
-            <div style={{ ...card, marginBottom: 16, borderColor: 'var(--blue)66', background: 'var(--blue)14', padding: '10px 14px' }}>
+            <div style={{ ...card, marginBottom: 16, borderColor: 'var(--blue-line)', background: 'var(--blue-dim)', padding: '10px 14px' }}>
               <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--blue)' }}>
                 {trI18n("สินค้านี้มีอีก")} {groupMats.length - 1} {trI18n('MAT SAP ที่เป็น product เดียวกัน (P/N')} {selMat.p_no})
               </div>
@@ -430,7 +432,7 @@ export default function ProductHistory() {
           )}
 
           {/* สรุป */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 10, marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(120px,100%),1fr))', gap: 10, marginBottom: 16 }}>
             {[
               { label: trI18n("จำนวนใบ"), value: summary.orders, color: 'var(--text)' },
               { label: trI18n("ผลิตได้รวม"), value: summary.produced.toLocaleString(), color: 'var(--green)' },
@@ -466,7 +468,7 @@ export default function ProductHistory() {
               ตอบ "ผลิตพอกับที่ลูกค้าสั่งไหม · ต้องเร่งหรือชะลอ" ซึ่งเดิมดูไม่ได้เลย
               ⚠️ ไม่ผูกกับ daily.length — ไม่มีการผลิตเลย ยิ่งต้องเห็นว่าลูกค้าสั่งอยู่เท่าไหร่ */}
           <CollapseCard id="demand" title={trI18n('ผลิตเทียบกับความต้องการลูกค้า')} count={trI18n("ออเดอร์ + forecast")}>
-            <DemandVsProduction products={activeMats} prodByDay={prodByDay} today={todayStr()} />
+            <DemandVsProduction products={activeMats} prodByDay={prodByDay} today={todayStr()} from={from} />
           </CollapseCard>
 
           {/* trend รายวัน */}
@@ -490,7 +492,7 @@ export default function ProductHistory() {
             {loading ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{trI18n('กำลังโหลด...')}</div> : rows.length === 0 ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{trI18n('ไม่มีการผลิตในช่วงนี้')}</div> : (
             <div style={{ overflowX: 'auto' }}>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>{trI18n("คลิกวันเพื่อแตกราย \"ไลน์·กะ\" · คลิกกะเพื่อแตกรายใบ")}</div>
-              <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
+              <table className="rec-list table-sticky" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
                 <thead><tr>
                   <th style={th}>{trI18n('วัน → ไลน์·กะ → ใบ')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{trI18n('ใบ')}</th>

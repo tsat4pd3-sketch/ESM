@@ -11,13 +11,15 @@
    ⚠️ ตัวเดียวกันนี้มีสำเนาใน edge function `qa-fme-scan` (คนละ runtime แชร์ไฟล์ไม่ได้)
       แก้ที่นี่ต้องไปแก้ที่นั่นด้วย — มีคอมเมนต์กำกับไว้ทั้ง 2 ฝั่ง
    ═════════════════════════════════════════════════════════════════════════════════════════ */
-export const QA_STAGES = {
+import { themed } from './statusTone.js';
+
+export const QA_STAGES = themed({
   incoming:    { label: 'รับเข้า (Incoming)',     color: '#a78bfa' },
   setup_first: { label: 'ชิ้นแรกหลังตั้งเครื่อง',   color: '#f59e0b' },
   inprocess:   { label: 'ในกระบวนการ',            color: '#4d9fff' },
   final:       { label: 'ตรวจสุดท้าย (Final)',     color: '#22c55e' },
   patrol:      { label: 'Patrol / รายกะ',         color: '#fb923c' },
-};
+});
 
 export const stageLabel = (k) => QA_STAGES[k]?.label || k || '';
 

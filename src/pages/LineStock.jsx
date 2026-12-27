@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
+import SortTable from '../components/SortTable';
 import { stockLevel, UNRECONCILED } from '../utils/stockTrust';
 import { MoreMark } from '../components/InfoMore';
 import { lineNameCompare } from '../utils/lineHierarchy';
@@ -18,8 +19,9 @@ import { can, hasPermission } from '../utils/permissions';
 import InternalTimeBoard from '../components/InternalTimeBoard';
 import { frameMin, breaksToFrame } from '../utils/timeFrame';
 import { getRoundStatus } from '../utils/deliveryRounds';
+import useRowPick from '../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader';
-import Page, { Hub } from '../components/Page';
+import Page, { Hub, usePageTools } from '../components/Page';
 import { storeOfMat } from '../utils/storeOps';
 import { STORE_UNITS, STORE_UNIT_KEYS, UNIT_BOARD, OTHER_SECTIONS, OTHER_BOARD, SAP_SECTIONS, legacyLineStockTarget, storeUnitHref } from '../utils/storeUnits';
 import EdpInventory from '../components/EdpInventory';
@@ -634,10 +636,17 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
         <SideFilterChips value={sideFilter} onChange={setSideFilter} counts={sideCounts} unit={tr("รายการ")}
           labels={{ inbound: 'ของป้อนไลน์ (2xx·3xx·5xx)', outbound: 'FG รอส่ง (1xx)' }} />
         {!showTxn && groupMode === 'sloc' && !areaInBar && (
-          <select value={areaActive} onChange={e => setAreaFilter(e.target.value)} aria-label={tr('เลือกพื้นที่ SAP')}>
-            <option value="">{allOf('พื้นที่ SAP')}</option>
-            {groups.map(g => <option key={g.key} value={g.key}>{g.title} ({g.parts.length})</option>)}
-          </select>
+          <div style={{ width: 200 }}>
+            <SearchSelect
+              value={areaActive || ''}
+              options={[
+                { id: '', label: allOf('พื้นที่ SAP') },
+                ...groups.map(g => ({ id: g.key, label: `${g.title} (${g.parts.length})` })),
+              ]}
+              onChange={({ id, opt }) => { if (opt) setAreaFilter(id); }}
+              placeholder={allOf('พื้นที่ SAP')}
+            />
+          </div>
         )}
         {!showTxn && (
           <input type="search" hidden data-tool-search="1" value={stockQ} onChange={e => setStockQ(e.target.value)}   /* 09/12 user: ซ้ำกับ 🔍 ขวาบน ⇒ ซ่อน · ปุ่ม 🔍 พิมพ์ลงช่องนี้ */
@@ -685,7 +694,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             </div>
           </div>
           <div style={{ overflowX:'auto' }}>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
+            <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--core-head)' }}>
                   {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย"), canApprove ? tr("จัดการ") : tr("สถานะ")].map((h, idx, arr) => (
@@ -726,7 +735,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </div>
       )}
@@ -742,7 +751,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           ตัวนับนับหลังกรองไลน์แล้ว → เลขบนชิปตรงกับที่เห็นในตารางเสมอ */}
 
       {/* Summary chips */}
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))', gap:10, marginBottom:16 }}>
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(min(140px,100%),1fr))', gap:10, marginBottom:16 }}>
         {/* 📏 ตัวเลขต้องมีหน่วย + ฐานเทียบ (UI §6.18 ข้อ 4) — "1" เฉยๆ ตอบไม่ได้ว่ามากหรือน้อย
             "Stock หมด" เป็นส่วนหนึ่งของ "รายการพาร์ท" จึงบอกสัดส่วนของยอดรวมกำกับ */}
         {[
@@ -872,7 +881,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                   {/* 🧾 คอลัมน์ตามใบ Monitor Stock ของทีมวางแผน (13/10): ลำดับ · รูป · ชิ้นงาน · STD/กล่อง · MAX · MIN · คงเหลือ
                       ชื่อชิ้นงานต้องผ่าน <MatLabel> (Part No. → ชื่อ → MAT SAP) — ห้ามเรียงเอง (ด่าน matOrderSweep) */}
                   <div style={{ overflowX:'auto', display: folded ? 'none' : undefined }}>
-                    <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
                       <thead>
                         <tr style={{ background:'var(--core-head)' }}>
                           {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al], idx, arr) => (
@@ -938,7 +947,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                           );
                         })}
                       </tbody>
-                    </table>
+                    </SortTable>
                   </div>
                   {/* 🔩 มุม SAP — โชว์เฉพาะพื้นที่ที่มีชิ้นผ่านขั้น OP */}
                   {!folded && groupMode === 'sloc' && (() => {
@@ -954,7 +963,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                           {tr("ชิ้นผ่านขั้นในพื้นที่")}: {sv.ops.map(o => `${o.mat_no} ${Number(o.qty).toLocaleString()}${o.unmapped ? tr(' (ขั้นยังไม่ผูกว่ากินอะไร — แปลงไม่ได้)') : ''}`).join(' · ')}
                         </div>
                         {sv.rows.length > 0 && (
-                          <table style={{ marginTop:6, borderCollapse:'collapse', fontSize:12 }}>
+                          <SortTable className="tbl-line" style={{ marginTop:6, borderCollapse:'collapse', fontSize:12 }}>
                             <thead><tr>{[tr("ของที่ขั้นกิน"),tr("ในระบบ (ของดิบ)"),tr("+ ชิ้นผ่านขั้น"),tr("= SAP เห็น")].map(h => (
                               <th key={h} style={{ padding:'4px 12px', textAlign: h === 'ของที่ขั้นกิน' ? 'left' : 'right', fontSize:11, color:'var(--muted)', fontWeight:800 }}>{tr(h)}</th>))}</tr></thead>
                             <tbody>{sv.rows.map(r => (
@@ -964,7 +973,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                                 <td style={{ padding:'4px 12px', textAlign:'right', color:'var(--blue)' }}>+{r.fromOps.toLocaleString()}</td>
                                 <td style={{ padding:'4px 12px', textAlign:'right', fontWeight:900 }}>{r.sap.toLocaleString()}</td>
                               </tr>))}</tbody>
-                          </table>
+                          </SortTable>
                         )}
                       </div>
                     );
@@ -1005,7 +1014,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             {txnErr && <div style={{ marginTop:8, fontSize:12.5, color:'var(--red)', fontWeight:700 }}>{txnErr}</div>}
           </div>
           <div className="table-sticky" style={{ overflowX:'auto' }}>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
+            <SortTable limit={txnShow} className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--core-head)' }}>
                   {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย")].map((h, idx, arr) => (
@@ -1017,7 +1026,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                 {!txnLoading && txnRows.length === 0 && (
                   <tr><td colSpan={7} style={{ padding:30, textAlign:'center', color:'var(--muted)', fontSize:13 }}>{txnErr ? tr('โหลดไม่สำเร็จ — ดูข้อความด้านบน') : tr('ไม่มีรายการในช่วง/คำค้นนี้')}</td></tr>
                 )}
-                {txnRows.slice(0, txnShow).map(t => (
+                {txnRows.map(t => (
                   <tr key={t.id}>
                     <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>{t.work_date}</td>
                     <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:13, fontWeight:600 }}>{t.line_name}</td>
@@ -1038,7 +1047,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
           {txnRows.length > txnShow && (
             <div style={{ padding:'10px 16px', borderTop:'1px solid var(--border)', display:'flex', gap:10, alignItems:'center', fontSize:12.5, color:'var(--muted)' }}>
@@ -1382,6 +1391,12 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
     setForm(f => ({ ...f, round_no: String(nextRoundNo(form.line_name, form.shift)) }));
   }, [nextRoundNo, form.line_name, form.shift]);
 
+  const pick = useRowPick(Object.values(grouped).flat());
+  const hosted = usePageTools(canEdit ? [
+    { key: 'add', label: 'เพิ่มรอบจัดส่ง', onClick: () => openNew() },
+    pick.tool('edit', r => openEdit(r)), pick.tool('delete', r => handleDelete(r.id)),
+  ].filter(Boolean) : null);
+
   return (
     <>
       {/* UI-STANDARD §2.1: แถบกรองใต้แท็บทันที (ชื่อแท็บบอกหัวเรื่องแล้ว ไม่วาด h3 ซ้ำ) → คำอธิบาย → เนื้อหา */}
@@ -1389,7 +1404,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
         <LineSelect lines={lines} value={lineFilter} onChange={(v) => pageScope.setLineName(v, lines)} {...scope}
           placeholder={ALL.line} />
         <span className="spacer" />
-        {canEdit && (
+        {canEdit && !hosted && (
           <button type="button" onClick={openNew} style={btn('var(--accent)')}>{tr('+ เพิ่มรอบจัดส่ง')}</button>
         )}
       </FilterBar>
@@ -1408,18 +1423,18 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                 <span style={{ fontSize:11, color:'var(--muted)' }}>{rndList.length} {tr('รอบ')}</span>
               </div>
               <div style={{ overflowX:'auto' }}>
-                <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
                   <thead>
                     <tr style={{ background:'var(--core-head)' }}>
                       {[tr("กะ"),tr("รอบที่"),tr("ตัดยอด"),tr("เตรียม"),tr("ส่ง"),tr("จุด"),tr("เสร็จ~"),tr("หมายเหตุ")].map((h, idx, arr) => (
                         <th key={h} style={thCore(idx === 5 ? 'center' : 'left', !canEdit && idx === arr.length - 1)}>{tr(h)}</th>
                       ))}
-                      {canEdit && <th style={{ ...thCore('center', true), width:100 }}></th>}
+                      {canEdit && !pick.on && <th style={{ ...thCore('center', true), width:100 }}></th>}
                     </tr>
                   </thead>
                   <tbody>
                     {rndList.map(r => (
-                      <tr key={r.id}>
+                      <tr key={r.id} {...(canEdit ? pick.row(r, openEdit) : null)}>
                         <td style={{ ...tdGrid, padding:'9px 14px', borderTop:'1px solid var(--border)' }}>
                           <span style={{ fontSize:11, padding:'2px 9px', borderRadius: 'var(--r-md)', fontWeight:700,
                             background: r.shift==='day' ? 'var(--amber-dim)' : r.shift==='night' ? 'var(--blue-dim)' : 'var(--green-dim)',
@@ -1448,7 +1463,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                         <td style={{ ...(canEdit ? tdGrid : null), padding:'9px 14px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)' }}>
                           {r.note || '—'}
                         </td>
-                        {canEdit && (
+                        {canEdit && !pick.on && (
                           <td style={{ padding:'8px 14px', borderTop:'1px solid var(--border)' }}>
                             <div style={{ display:'flex', gap:6 }}>
                               <IconButton onClick={() => openEdit(r)} title={tr('แก้ไข')}>✏️</IconButton>
@@ -1459,7 +1474,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             </div>
           ))}
@@ -1493,10 +1508,9 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                       ⇒ รอบที่ตั้ง 'all' ไม่มีวัน match → ขึ้นบนบอร์ดแต่ได้ 0 พาร์ทตลอดกาล
                       (ตรวจแล้วไม่มีแถวไหนใช้ 'all' เลย — ถอดได้ไม่กระทบใคร)
                       จะรองรับจริงต้องแก้ `roundWindows`/`roundAlloc` ให้แยกคีย์ตามกะด้วย ไม่ใช่แค่ปล่อยตัวเลือกไว้ */}
-                  <select value={form.shift} onChange={e => setForm(f => ({ ...f, shift: e.target.value, round_no: editId ? f.round_no : String(nextRoundNo(f.line_name, e.target.value)) }))} style={inputSt}>
-                    <option value="day">{tr('กะเช้า (day)')}</option>
-                    <option value="night">{tr('กะดึก (night)')}</option>
-                  </select>
+                  <Segmented size="sm" value={form.shift}
+                    onChange={v => setForm(f => ({ ...f, shift: v, round_no: editId ? f.round_no : String(nextRoundNo(f.line_name, v)) }))}
+                    options={[{ value: 'day', label: 'กะเช้า (day)' }, { value: 'night', label: 'กะดึก (night)' }]} />
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3, lineHeight: 1.5 }}>
                     {tr("กะดึกต้องตั้งรอบของตัวเองแยก — รอบกะเช้าไม่ครอบกะดึกให้")}
                   </div>
@@ -1822,6 +1836,9 @@ function InflowRulesTab({ canEdit }) {
     load();
   };
 
+  const pick = useRowPick(rules);
+  usePageTools(canEdit ? [pick.tool('delete', r => deleteRule(r))].filter(Boolean) : null);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 720 }}>
       <div style={card}>
@@ -1839,9 +1856,9 @@ function InflowRulesTab({ canEdit }) {
 
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <table style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse' }}>
+        <SortTable className="tbl-line" style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse' }}>
           <thead><tr style={{ background: 'var(--core-head)' }}>
-            {[tr("เงื่อนไข MAT No."), tr("ปลายทาง (line_name)"), tr("วิธีรับเข้า"), ''].map((h, idx, arr) => (
+            {[tr("เงื่อนไข MAT No."), tr("ปลายทาง (line_name)"), tr("วิธีรับเข้า"), ...(pick.on ? [] : [''])].map((h, idx, arr) => (
               <th key={h || idx} style={thCore('left', idx === arr.length - 1)}>{tr(h)}</th>
             ))}
           </tr></thead>
@@ -1850,7 +1867,7 @@ function InflowRulesTab({ canEdit }) {
               <tr><td colSpan={4} style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr('ยังไม่มีกฎ — งานที่ปิดออเดอร์จะไม่ถูก post เข้า stock อัตโนมัติ')}</td></tr>
             )}
             {rules.map(r => (
-              <tr key={r.id} style={{ borderTop: '1px solid var(--border)' }}>
+              <tr key={r.id} {...(canEdit ? pick.row(r) : null)} style={{ borderTop: '1px solid var(--border)' }}>
                 <td style={{ padding: '8px 14px', fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
                   {r.match_type === 'prefix'
                     ? <>{tr('ขึ้นต้นด้วย')} <span style={{ fontFamily: 'monospace', color: 'var(--blue)', fontSize: 14 }}>{r.match_value}</span></>
@@ -1868,18 +1885,18 @@ function InflowRulesTab({ canEdit }) {
                         options={inflowModesFor(r).map(m => ({ value: m.key, label: m.label }))} />
                     : <span style={{ fontSize: 12, fontWeight: 800, color: INFLOW_MODES[inflowModeOf(r)].color }}>{tr(INFLOW_MODES[inflowModeOf(r)].label)}</span>}
                 </td>
-                <td style={{ padding: '8px 14px', textAlign: 'right' }}>
+                {!pick.on && <td style={{ padding: '8px 14px', textAlign: 'right' }}>
                   {canEdit && (
                     <button onClick={() => deleteRule(r)}
                       style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: 'pointer', background: 'var(--red-dim)', color: 'var(--red)', border: '1px solid var(--red-line)', fontFamily: 'var(--font-body)' }}>
                       {tr('ลบ')}
                     </button>
                   )}
-                </td>
+                </td>}
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
        </div>
       </div>
 
@@ -1889,10 +1906,9 @@ function InflowRulesTab({ canEdit }) {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{tr('ชนิดเงื่อนไข')}</span>
-              <select value={form.match_type} onChange={e => setForm(f => ({ ...f, match_type: e.target.value }))} style={{ ...inputSt, width: 150 }}>
-                <option value="prefix">{tr('MAT ขึ้นต้นด้วย…')}</option>
-                <option value="mat">{tr('MAT ตรงตัว')}</option>
-              </select>
+              <Segmented size="sm" value={form.match_type}
+                onChange={v => setForm(f => ({ ...f, match_type: v }))}
+                options={[{ value: 'prefix', label: 'MAT ขึ้นต้นด้วย…' }, { value: 'mat', label: 'MAT ตรงตัว' }]} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{form.match_type === 'prefix' ? tr('เลขขึ้นต้น (เช่น 1, 2)') : 'MAT No.'}</span>
@@ -2063,7 +2079,7 @@ export default function LineStock() {
   return (
     <Page top="flush">
       <PageHeader layout="std"
-        title={tr('Store ส่วนกลาง')} icon="📦"
+        title={tr('Store ส่วนกลาง')}
         tabs={tabs} tab={activeTab} onTab={setActiveTab} tools={tools}
       />
 

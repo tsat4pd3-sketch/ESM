@@ -1,3 +1,4 @@
+import { fmtHourMin as fmtMin } from '../utils/duration';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import CollapseCard from './CollapseCard';
 import { supabaseDR } from '../supabaseClient';
@@ -17,7 +18,6 @@ import BusyButton from './BusyButton';
    ⚠️ buffer ระหว่างกลางคือหัวใจ — ต้นน้ำหยุด ไม่ได้แปลว่าปลายน้ำหยุดทันที
       ไม่กรอก buffer = ระบบบอกแค่ "เชื่อมกัน" ไม่เดาเวลา (ห้ามเดาเป็น 0) */
 
-const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} ${tr("ชม.")} ${Math.round(m % 60)} ${tr("น.")}` : `${Math.round(m)} ${tr("นาที")}`);
 
 export default function LineFlowPanel({ lineName, lines = [], canEdit = false }) {
   const [open, setOpen] = useState(false);     // กระจกสถานะของ CollapseCard — ใช้กันโหลดข้อมูลก่อนมีคนกาง

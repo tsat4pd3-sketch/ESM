@@ -12,6 +12,7 @@ import TeamOrgChart from '../../components/TeamOrgChart';
 import { buildTeamChart } from '../../utils/teamChart';
 import { ACT_CODE, TARGET_TYPES, TEAM_TYPES, labelOf } from './labels.js';
 import { progressTone, projectSummary } from './dash.js';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
 const Note = ({ children }) => <div style={{ ...panel, color: 'var(--muted)', fontSize: 13 }}>{children}</div>;
@@ -28,7 +29,7 @@ function useSmfData(year, tick) {
       const [proj, team, tasks] = await Promise.all([
         supabase.from('act03_project').select('*').eq('year', year).order('sort_no'),
         fetchAllPages(() => supabase.from('act03_team').select('act_team, employee_code, employee_name, role, unit, department, status').eq('year', year), { orderBy: 'act_team' }),
-        fetchAllPages(() => supabase.from('act03_task').select('act_task, parent_id, sort_no, title, start_date, end_date, progress, owner_code, owner_name, unit, done_on').eq('year', year), { orderBy: 'act_task' }),
+        fetchAllPages(() => supabase.from('act_task').select('act_task, parent_id, sort_no, title, start_date, end_date, progress, owner_code, owner_name, unit, done_on').eq('activity', 'act03').eq('year', year), { orderBy: 'act_task' }),
       ]);
       if (!alive) return;
       setGot({ key, projects: proj.data || [], team: team.rows, tasks: tasks.rows, err: proj.error?.message || team.error || tasks.error || '' });
@@ -56,11 +57,11 @@ export default function DashboardSmf({ sec, year, yearPick, tick, q, onLoaded })
 
   if (sec === 'strategy') return <StrategyBook key={tick} code={ACT_CODE} title="Smart Factory" />;
   const head = (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <ActFilterBar>
       {yearPick}
       {!data && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
       {data?.err && <span style={{ fontSize: 13, color: 'var(--red)' }}>{data.err}</span>}
-    </div>
+    </ActFilterBar>
   );
   if (!data) return head;
 

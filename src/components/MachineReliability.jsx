@@ -15,6 +15,7 @@
    ⚠️ downtime 90 วัน > 8,000 แถว → ต้องดึงผ่าน `fetchAllRows` (กับดัก 1000 แถวของ PostgREST)
    ═══════════════════════════════════════════════════════════════════════════ */
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
 import LineSelect from './LineSelect';
@@ -276,7 +277,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <div style={{ fontSize: 13, fontWeight: 800 }}>{trI18n('เวลาหายไปกับอะไร (ตั้งแต่เครื่องหยุด → กลับมารัน)')}</div>
           <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-            {trI18n("วัดแยกช่วงได้")} <b style={{ color: ph.n > 0 ? '#22c55e' : 'var(--amber)' }}>{ph.n}</b> {trI18n("ครั้ง")}
+            {trI18n("วัดแยกช่วงได้")} <b style={{ color: ph.n > 0 ? 'var(--green)' : 'var(--amber)' }}>{ph.n}</b> {trI18n("ครั้ง")}
             {ph.oneShot > 0 && <> {trI18n('· ตัดใบที่กดรวดเดียว')} {ph.oneShot} {trI18n('ครั้ง')}</>}
           </div>
         </div>
@@ -337,7 +338,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
         </div>
       ) : (
         <div className="table-sticky" style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
             <thead style={{ background: 'var(--bg2)', position: 'sticky', top: 0, zIndex: 1 }}>
               <tr>
                 <th style={th}>{trI18n('อุปกรณ์')}</th>
@@ -393,7 +394,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
                         title={v.mtbfMin == null ? trI18n('ไม่รู้เวลาเดินเครื่อง (ไม่รู้ไลน์ หรือไม่มีกะในช่วงนี้)') : trI18n('ประมาณจากชั่วโมงกะของไลน์ (หักเวลาพักแล้ว)')}>
                       {fmtDur(v.mtbfMin)}
                     </td>
-                    <td style={{ ...tdNum, color: v.availPct == null ? 'var(--muted)' : v.availPct >= 95 ? '#22c55e' : v.availPct >= 90 ? 'var(--amber)' : 'var(--red)' }}>
+                    <td style={{ ...tdNum, color: v.availPct == null ? 'var(--muted)' : v.availPct >= 95 ? 'var(--green)' : v.availPct >= 90 ? 'var(--amber)' : 'var(--red)' }}>
                       {v.availPct == null ? '—' : `${v.availPct}%`}
                     </td>
                     <td style={{ ...td, fontSize: 11.5, color: 'var(--text2)' }}>{r.topCause || '—'}</td>
@@ -402,7 +403,7 @@ export default function MachineReliability({ machines = [], lineObjs = [], scope
                 );
               })}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
     </div>

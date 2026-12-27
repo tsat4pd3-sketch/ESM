@@ -6,7 +6,9 @@ import Modal from './Modal';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 import PasswordInput from './PasswordInput';
-export default function ChangePasswordModal({ open, onClose, userEmail }) {
+/* forced = บัญชีที่ admin สร้างบน INET ต้องเปลี่ยนรหัสก่อนใช้ (user 17/12) · ไม่มี ✕/ยกเลิก · ปุ่มรองคือออกจากระบบ
+   บันทึกแล้วล้างธง must_change_password ใน user_metadata · 📄 docs/modules/group-platform.md §ขั้น E6 */
+export default function ChangePasswordModal({ open, onClose, userEmail, forced = false }) {
   const [current,  setCurrent]  = useState('');
   const [next,     setNext]     = useState('');
   const [confirm,  setConfirm]  = useState('');
@@ -46,7 +48,7 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
     }
 
     // Step 2: update to new password
-    const { error: updErr } = await supabase.auth.updateUser({ password: next });
+    const { error: updErr } = await supabase.auth.updateUser(forced ? { password: next, data: { must_change_password: false } } : { password: next });
     if (updErr) {
       toast.error((tr('เปลี่ยนรหัสผ่านไม่สำเร็จ') + ': ') + updErr.message);
       setLoading(false);
@@ -65,11 +67,17 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
     <Modal
       title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span style={{ fontSize: 20 }}><Icon glyph="🔐" size="1em" /></span>{tr("เปลี่ยนรหัสผ่าน")}</span>}
       sub={userEmail}
-      onClose={handleClose}
+      onClose={forced ? () => {} : handleClose}
       busy={loading}
       width={440}
+      hideClose={forced}
     >
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {forced && (
+            <div style={{ fontSize: 13, color: 'var(--text2)', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 12px' }}>
+              {tr('บัญชีนี้สร้างโดยผู้ดูแลระบบ กรุณาตั้งรหัสผ่านใหม่ของคุณเองก่อนเริ่มใช้งาน')}
+            </div>
+          )}
 
           {/* Current password */}
           <div>
@@ -149,14 +157,14 @@ export default function ChangePasswordModal({ open, onClose, userEmail }) {
           <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
             <button
               type="button"
-              onClick={handleClose}
+              onClick={forced ? () => { reset(); supabase.auth.signOut(); } : handleClose}
               disabled={loading}
               style={{
                 flex: 1, padding: '10px 0', borderRadius: 'var(--r-md)',
                 border: '1px solid var(--border2)', background: 'var(--bg3-surf)',
                 color: 'var(--text2)', fontWeight: 600, fontSize: 13,
               }}
-            >{tr('ยกเลิก')}</button>
+            >{forced ? tr('ออกจากระบบ') : tr('ยกเลิก')}</button>
             <button
               type="submit"
               disabled={loading || !current || next.length < 6 || next !== confirm}

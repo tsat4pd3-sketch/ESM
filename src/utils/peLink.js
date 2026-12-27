@@ -8,6 +8,7 @@
 import { linearFlow } from './stepFlow.js';
 
 import { noteSimilarity, normalizeNote, CLUSTER_THRESHOLD } from './textCluster.js'; // .js เพื่อให้ node:test resolve ได้ (bundler ไม่สน)
+import { themed } from './statusTone.js';
 
 /* ── กลุ่มคำของชิ้นส่วน/อาการ ที่คนเขียนต่างกันได้ (ไทย/อังกฤษ) ──────────────
    จำเป็นเพราะ FMEA เขียน "Missing nut" แต่ลูกค้า/หน้างานเขียน "นัทไม่มี"
@@ -256,18 +257,18 @@ export function suggestChanges(src = {}, pe = {}, otherFmea = []) {
 }
 
 /** ป้ายกำกับของแต่ละขา (ใช้ทั้งจอ QA และจอ PE — ห้ามนิยามซ้ำ) */
-export const LEG_META = {
+export const LEG_META = themed({
   occurrence: { label: 'ทำไมถึงเกิด', short: 'Occurrence', color: '#f59e0b', hint: 'แก้ที่สาเหตุ → PFMEA / ผังกระบวนการ' },
   detection: { label: 'ทำไมหลุดออกไป', short: 'Detection', color: '#0891b2', hint: 'แก้ที่ด่านตรวจ → Control Plan / ใบตรวจ' },
   systemic: { label: 'พาร์ทอื่นเป็นด้วยไหม', short: 'Systemic', color: '#7c3aed', hint: 'ขยายผลข้ามพาร์ท (yokoten)' },
-};
+});
 
-export const CR_STATUS = {
+export const CR_STATUS = themed({
   proposed: { label: 'รอพิจารณา', color: '#f59e0b' },
   accepted: { label: 'รับเรื่องแล้ว', color: '#4d9fff' },
   applied: { label: 'แก้เอกสารแล้ว', color: '#22c55e' },
   rejected: { label: 'ไม่แก้', color: '#6b7280' },
-};
+});
 
 export const DOC_LABEL = { fmea: 'PFMEA', cp: 'Control Plan', pfc: 'ผังกระบวนการ (PFC)' };
 

@@ -31,7 +31,7 @@ INET copy ไว้แล้วที่ `192.168.200.1`: Main → `thai_summit_
 | 4 | INET/ผู้ดูแล | กรอก `openshift/esm-secret.template.yaml` จาก .env → ⊕ Import YAML | Secret `esm-stack` ครบ 7 ค่า |
 | 5 | INET/ผู้ดูแล | ⊕ Import YAML `openshift/esm-stack.yaml` → ดู host ของ Route `esm-gateway` / `esm-gateway-dr` → แก้ ① ② ใน ConfigMap + ③ buildArgs ของ BuildConfig `esm-web` → Start build `esm-web` | pod ทุกตัว Running |
 | 6 | ผู้ดูแล (ผ่านเว็บ INET) | หลัง `esm-storage` / `esm-dr-storage` ขึ้นครั้งแรก: ลบ Job `esm-db-setup` → Import `db-setup-job/2-run.yaml` ใหม่โดยแก้ `STEP=storage` | bucket 15/6 · policy 55/20 |
-| 7 | ผู้ดูแล (ทำเองผ่านเว็บ INET) | ย้ายไฟล์ storage (Main 1,051 ไฟล์ ~131 MB · DR 11,026 ไฟล์ ~611 MB) ด้วย Job `openshift/storage-job/`: Import `1-setup.yaml` → กรอก Secret `esm-storage-source` (secret key ใหม่ของ Supabase ใช้ครั้งเดียว) → **หลัง 17:30** Import `2-run.yaml` → ดู Logs · เสร็จแล้วลบ Secret + revoke key | Logs จบด้วย 🎉 · รันซ้ำได้ (ข้ามไฟล์ที่มีแล้ว) |
+| 7 | ผู้ดูแล (ทำเองผ่านเว็บ INET) | ย้ายไฟล์ storage (Main 1,051 ไฟล์ ~131 MB · DR 11,026 ไฟล์ ~611 MB) ด้วย Job `openshift/storage-job/` (22/12 ฐานรวม): Import `3-secret.yaml` → กรอก Secret `esm-storage-source` (secret key ใหม่ของ Supabase ใช้ครั้งเดียว) → Import `4-copy-from-git.yaml` (DRY_RUN 1 → 0) → ดู Logs → Job 17 `db-setup-job/17-storage-urls.yaml` เปลี่ยนลิงก์ในฐาน · เสร็จแล้วลบ Secret + revoke key | Logs จบด้วย 🎉 · รันซ้ำได้ (ข้ามไฟล์ที่มีแล้ว) |
 | 8 | ผู้ใช้ | เปิดลิงก์หลัก login ด้วยบัญชีเดิม · ลอง Daily Report (DR) + 4M (Main) | เห็นข้อมูล ณ วันที่ copy |
 
 - 🔴 **ห้ามปิด RLS · ห้ามให้ API ต่อฐานด้วย superuser** — API ต่อด้วย `authenticator` แล้วสลับ role ตาม JWT (`01_roles.sql`)
@@ -50,7 +50,7 @@ INET copy ไว้แล้วที่ `192.168.200.1`: Main → `thai_summit_
   ✅ 17/12 ตรวจของจริง: **pg_cron อยู่ฐาน `postgres` · pg_net อยู่ `thai_summit_esm`** · INET ตั้งงาน SQL ล้วน 15 ตัวไว้เองแล้ว ·
   Job 10 (`10_cron_inet.sql` รันที่ฐาน postgres) เติมแค่งาน HTTP 14 ตัว ด้วย `cron.schedule_in_database` ให้ไปรันใน thai_summit_esm
 - 📦 **Job ย้ายไฟล์** `openshift/storage-job/`: ต้นทางอ่านอย่างเดียว (ตัวยิงยอมแค่ list/download) · ไม่ทับไฟล์ปลายทาง · ชื่อซ้ำขนาดต่าง = รายงานให้คนตัดสิน ·
-  แก้ `copy-storage.mjs` แล้วต้อง `node selftest.mjs` + `node gen.mjs` ใหม่ (ConfigMap = สำเนา)
+  แก้ `copy-storage.mjs` แล้วต้อง `node selftest.mjs` + commit แล้วแก้ REF/sha ใน `4-copy-from-git.yaml` (ไม่ใช้ ConfigMap แล้ว)
 
 ## แบบเดิม (20/11 · ฐานรวมบน image supabase/postgres) — เก็บไว้อ้างอิง ไม่ได้ใช้
 

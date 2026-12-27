@@ -1,7 +1,7 @@
-import { wrongFileText, ImportButton } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import { wrongFileText, ImportButton, importTool } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
+import SortTable from '../components/SortTable';
 import { whichImport, rowsFromText } from '../utils/importRegistry';
-import { useState, useRef, useEffect, useMemo, useContext, useCallback } from 'react';
-import { lineNameCompare } from '../utils/lineHierarchy';
+import { useState, useRef, useEffect, useMemo, useContext, useCallback, Fragment } from 'react';
 import { useObjectUrl } from '../utils/useObjectUrl';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -33,32 +33,42 @@ import { buildUomIndex, normUom, DEFAULT_UOM } from '../utils/uom';
 import InfoMore from '../components/InfoMore';
 import BomDupPanel from '../components/BomDupPanel';
 import BomPhantomPanel from '../components/BomPhantomPanel';
-import { opDoubleCountRisk, opLinkIssues } from '../utils/opLink';
+import { opLinkIssues } from '../utils/opLink';
 import { READINESS_COLOR, productReadiness } from '../utils/productReadiness';
 import { checkWriteRows, checkWrite } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
-import Page from '../components/Page';
+import Page, { PageTool } from '../components/Page';
 import PageHeader from '../components/PageHeader';
-import FilterBar from '../components/FilterBar';
+import StdFilterBar from '../components/StdFilterBar';
+import OpenCloseFilter from '../components/OpenCloseFilter';
 import SearchInput from '../components/SearchInput';
-import { ALL } from '../utils/filterLabels';
 import { loadDocForms } from '../utils/docForms';
 import { downloadCsvDoc } from '../utils/csvDoc';
 import { loadFamilyQtyTotals, familyQtyChip } from '../utils/familyTotals';
 import { tr } from '../utils/i18n';
-import { tint, toneVar } from '../utils/statusTone';
+import { tint } from '../utils/statusTone';
 import { fetchAllRows } from '../utils/fetchAllRows';          // ทะเบียนที่โตได้ ห้าม select() เปล่า (เพดาน 1000 แถว)
-import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
 import { PartsPickModal, btnPrimary, btnSecondary, inputSt } from './productMaster/shared';
 import { BOMPanel } from './productMaster/BomPanel';
 import { PackagingPanel } from './productMaster/PackagingPanel';
+import { matchesSearch } from '../utils/tableSort';
+import ProductOverview from './productMaster/ProductOverview';
 import { PartsMasterPanel } from './productMaster/PartsMasterPanel';
 import { KanbanStdPanel } from './productMaster/KanbanStdPanel';
 import { ExportPanel } from './productMaster/ExportPanel';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import Field, { useFieldCheck } from '../components/Field';
+
+/* กฎค่าผิด/ถูกของฟอร์ม (UI §6.63) · EC = ช่องที่ติดดาวเดิมแต่ไม่เคยเช็คจริง (MAT ใหม่ว่าง = ได้พาร์ทไม่มีเลข) */
+const PRODUCT_RULES = { name: { required: true }, cycle_time_sec: { num: true, min: 0 }, target_per_shift: { int: true, min: 0 },
+  lot_accumulate_threshold: { int: true, min: 1 } };
+const EC_RULES = { ...PRODUCT_RULES, mat_no: { required: true }, p_no: { required: true }, effective_from: { required: true } };
+const lotCross = (f) => (f.posting_mode === 'lot_accumulate' && !(Number(f.lot_accumulate_threshold) > 0)
+  ? { lot_accumulate_threshold: { level: 'error', msg: tr("กรอกจำนวนสะสมขั้นต่ำ (เช่น 800, 1000) สำหรับโหมดสะสม lot") } } : {});
+const KANBAN_RULES = { mat_no: { required: true }, qty_per_kanban: { required: true, int: true, min: 1 } };
 // ทะเบียนลูกค้า/Supplier (DR customers · suppliers — 2026-09-08 single-source audit): แผง CRUD กลาง + picker กลาง
 loadProcessTypes(); // master กระบวนการ data-driven
 
@@ -81,15 +91,6 @@ const friendlySaveError = (error, matNo, isOperation) => {
    - OEE Analytics → ดึง cycle_time_sec, target_per_shift
    - Dashboard     → KPI target vs actual
    ─────────────────────────────────────────────────────────────────────────── */
-
-function Field({ label, children }) {
-  return (
-    <div>
-      <label style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 4 }}>{label}</label>
-      {children}
-    </div>
-  );
-}
 
 const BLANK = () => ({ name: '', code: '', mat_no: '', p_no: '', customer: '', line_name: '', cycle_time_sec: '', target_per_shift: '', process_type: 'welding_assembly', posting_mode: 'immediate', lot_accumulate_threshold: '', is_active: true, effective_from: '', image_url: '', pair_mat_no: '', is_operation: false, op_parent_mat: '', op_seq: '' });
 
@@ -221,7 +222,7 @@ export default function ProductMaster() {
      ⚠️ ห้ามตั้งชื่อตัวแปรท้องถิ่นว่า `canDelete` อีก — มีด่าน `no-shadow-candelete` */
   const mayDelete = canDeleteUtil('products', 'create', role);
   // ผูกแท็บกับ URL ตาม UI-CONVENTIONS §6.8 (2026-08-20 — worklist ใน /vsm ต้อง deep-link มาที่ ?tab=routing ได้)
-  const [mainTab, setMainTab] = useTabParam(['products', 'bom', 'bomdup', 'phantom', 'packaging', 'parts', 'kanban', 'routing', 'ct', 'customers', 'suppliers', 'uom', 'export'], 'products');
+  const [mainTab, setMainTab] = useTabParam(['products', 'prodview', 'bom', 'bomdup', 'phantom', 'packaging', 'parts', 'kanban', 'routing', 'ct', 'customers', 'suppliers', 'uom', 'export'], 'products');
   /* 🧩 เด้งไปแท็บ BOM แล้วเลือกแถวนั้นให้เลย (?tab=bom&mat=…) — ลิสต์ BOM ยาว 100+ แถว
      บอกให้ "ไปหาเอง" = คนไม่ไป (บทเรียนเดียวกับ worklist ที่ต้องกดได้ ไม่ใช่แค่บอกว่ามีปัญหา) */
   const [searchParams, setSearchParams] = useSearchParams();
@@ -277,6 +278,8 @@ export default function ProductMaster() {
 
   const [kanbanEditing, setKanbanEditing] = useState(null);
   const [kanbanForm,    setKanbanForm]    = useState({ product_id: '', mat_no: '', qty_per_kanban: 1, is_active: true });
+  const fc = useFieldCheck(editing ? form : null, ecSource ? EC_RULES : PRODUCT_RULES, lotCross);
+  const kbFc = useFieldCheck(kanbanEditing ? kanbanForm : null, KANBAN_RULES);
   const [kanbanSaving,  setKanbanSaving]  = useState(false);
 
   // ทะเบียนกลาง Material Master — โมเดล material master: ตัวตนสินค้า (mat_no/ชื่อ/UOM) อยู่ parts_master ที่เดียว
@@ -285,15 +288,16 @@ export default function ProductMaster() {
   const [partsPickFor, setPartsPickFor] = useState(null); // 'product' | 'kanban' | null
 
   const [search,      setSearch]      = useState('');
-  const [lineFilter,  setLineFilter]  = useState('');
-  const [showHistory, setShowHistory] = useState(false);
-  const [readyFilter, setReadyFilter] = useState('');   // '' ทั้งหมด · 'req' ขาดของบังคับ · 'any' ขาดอะไรก็ได้ (รวมที่อนาคตบังคับ)
+  const [closed, setClosed] = useState(false);   // 🔀 เปิด/ปิด (UI §6.73)
   const [expandedFamilies, setExpandedFamilies] = useState({});
   const [expandedNameGroups, setExpandedNameGroups] = useState({});
+  /* 🗂️ 22/12 รายการสินค้าเป็นตารางมาตรฐาน (UI §6.25) — กดแถว/Enter กางการ์ดรายละเอียดเดิมใต้แถว */
+  const [openProdRows, setOpenProdRows] = useState({});
   const [csvImporting, setCsvImporting] = useState(false);
   const csvInputRef = useRef(null);
   const [csvPreview, setCsvPreview] = useState(null);
   const [partsReloadKey, setPartsReloadKey] = useState(0);
+  const newPartRef = useRef(null);   // ปุ่ม "เพิ่มพาร์ท" บน Tool Bar → เปิดฟอร์มในแผง Material Master
   // { type: 'products'|'parts', newRows: [], dupRows: [{row, existing, include}], invalidRows: [], overwriteAll: false }
 
   /* ── load ── */
@@ -395,7 +399,7 @@ export default function ProductMaster() {
   };
 
   const handleSave = async () => {
-    if (!form.name) { toast.error(tr("กรอกชื่อสินค้า")); return; }
+    if (!fc.attempt()) return;
     /* 🔐 ชั้นที่ 3 — เช็ค **2 ฝั่ง** (กฎ "ย้ายของ" 19/10): แถวเดิม/ต้นฉบับ EC + ไลน์ที่กำลังจะเขียนลง
        เช็คฝั่งเดียว = ย้ายสินค้าของไลน์เราไปให้ส่วนงานอื่น หรือดึงสินค้าเขามาเป็นของเรา ยังทำได้ */
     {
@@ -403,9 +407,6 @@ export default function ProductMaster() {
       if (orig && !pGuard(orig.line_name, `${tr("สินค้า")} ${orig.mat_no || orig.name}`)) return;
       if (ecSource && !pGuard(ecSource.line_name, `${tr("สินค้าต้นฉบับ")} ${ecSource.mat_no || ecSource.name}`)) return;
       if (!pGuard(form.line_name, 'สินค้าของไลน์นี้')) return;
-    }
-    if (form.posting_mode === 'lot_accumulate' && !(Number(form.lot_accumulate_threshold) > 0)) {
-      toast.error(tr("กรอกจำนวนสะสมขั้นต่ำ (เช่น 800, 1000) สำหรับโหมดสะสม lot")); return;
     }
     // 🚫 คู่ RH/LH ต้องอยู่ไลน์เดียวกัน (เคสจริง 13/10 GOR 297 ก่อนชุบ↔หลังชุบ → Daily Report สลับ MAT ทั้งกะ · utils/pairOrder.js)
     //    เช็คก่อนอัปโหลดรูป — ไม่งั้นบล็อกแล้วรูปค้างใน storage
@@ -604,8 +605,7 @@ export default function ProductMaster() {
       : { product_id: defaultProductId, mat_no: defaultMatNo || '', qty_per_kanban: 1, is_active: true });
   };
   const handleKanbanSave = async () => {
-    if (!kanbanForm.mat_no.trim()) { toast.error(tr("กรอก MAT.NO ก่อน")); return; }
-    if (Number(kanbanForm.qty_per_kanban) < 1) { toast.error(tr("Qty ต้องมากกว่า 0")); return; }
+    if (!kbFc.attempt()) return;
     setKanbanSaving(true);
     const payload = { product_id: kanbanForm.product_id || null, mat_no: kanbanForm.mat_no.trim().toUpperCase(), qty_per_kanban: parseInt(kanbanForm.qty_per_kanban), is_active: kanbanForm.is_active };
     // upsert on mat_no (unique key) แทน insert ตรงๆ — MAT.NO อาจมีแถวค้างอยู่แล้วจาก
@@ -670,47 +670,25 @@ export default function ProductMaster() {
   }), [bomCounts, bomAwayOf, routingMats, packagedIds, kanbanByProduct]);
 
   /* ── filtered ── */
+  /* แถวที่ใช้ตัวแทน family: เปิด = revision ที่ใช้อยู่ · ปิด = ตัวที่ปิด/ถูกแทนแล้ว */
+  const isLive = (m) => m.is_active && !m.superseded_by;
   const visibleFamilies = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return families
-      .filter(f => showHistory || f.members.some(m => m.is_active))
-      .filter(f => !lineFilter || f.members.some(m => m.line_name === lineFilter))
-      .filter(f => {
-        if (!readyFilter) return true;
-        // ดูเฉพาะ revision ที่ยังใช้งาน — rev เก่าที่ถูก EC แทนที่ไปแล้ว ไม่ต้องไล่เติมข้อมูล
-        return f.members.some(m => {
-          if (!m.is_active || m.superseded_by) return false;
-          const r = readyOf(m);
-          return readyFilter === 'req' ? r.missingRequired.length > 0 : r.missing.length > 0;
-        });
-      })
-      .filter(f => {
-        if (!q) return true;
-        return f.members.some(m =>
-          (m.name || '').toLowerCase().includes(q) ||
-          (m.mat_no || '').toLowerCase().includes(q) ||
-          (m.p_no || '').toLowerCase().includes(q) ||
-          (m.customer || '').toLowerCase().includes(q) ||
-          (m.code || '').toLowerCase().includes(q));
-      });
-  }, [families, search, lineFilter, showHistory, readyFilter, readyOf]);
-
-  const activeCount = items.filter(i => i.is_active).length;
-  const uniqueLines = [...new Set(items.map(i => i.line_name).filter(Boolean))].sort(lineNameCompare);
-  // ชื่อไลน์ที่สินค้าใช้อยู่แต่ไม่มีในทะเบียนไลน์ — ต้องยังกรองได้ (ห้ามหายเงียบ) แยกกลุ่ม ⚠ ใน <LineSelect> (2026-09-07)
-  const orphanLineOpts = uniqueLines.filter(n => !lines.some(l => l.name === n)).map(n => ({ value: n, label: n }));
+      .filter(f => f.members.some(m => isLive(m) !== closed))
+      .filter(f => f.members.some(m => matchesSearch(search, [m.name, m.mat_no, m.p_no, m.customer, m.code, m.line_name])));
+  }, [families, search, closed]);
 
   /* ── group visibleFamilies by part name to collapse same-name/diff-customer ── */
   const visibleGroups = useMemo(() => {
     const map = new Map();
     visibleFamilies.forEach(fam => {
-      const rep = fam.members.find(m => m.is_active && !m.superseded_by) || fam.members[0];
+      const rep = fam.members.find(m => isLive(m) !== closed) || fam.members[0];
       const key = rep?.name?.trim().toUpperCase() || fam.family_id;
       if (!map.has(key)) map.set(key, { key, name: rep?.name || '', families: [] });
       map.get(key).families.push(fam);
     });
     return [...map.values()];
-  }, [visibleFamilies]);
+  }, [visibleFamilies, closed]);
 
   /* ── CSV helpers ── */
   const PRODUCT_CSV_COLS = ['name','code','mat_no','p_no','customer','line_name','cycle_time_sec','target_per_shift','process_type','qty_per_kanban'];
@@ -848,10 +826,21 @@ export default function ProductMaster() {
           { key:'parts', label:'Material Master' },
           { key:'bomgrp', label:'BOM', children: [{ key:'bom', label:'BOM' }, { key:'bomdup', label: tr("BOM ซ้ำ 2 ใบ") }, { key:'phantom', label: tr("ของลม (phantom)") }] },
           { key:'routing', label: 'Routing' },
-          { key:'prodgrp', label:'Production', children: [{ key:'products', label:'Production Data' }, { key:'packaging', label: 'Packaging' }, { key:'kanban', label: 'Kanban Std' }, { key:'ct', label: tr("ทบทวน CT") }] },
+          { key:'prodgrp', label:'Production', children: [{ key:'prodview', label: tr('ภาพรวมสินค้า') }, { key:'products', label:'Production Data' }, { key:'packaging', label: 'Packaging' }, { key:'kanban', label: 'Kanban Std' }, { key:'ct', label: tr("ทบทวน CT") }] },
           { key:'refgrp', label:'Reference', children: [{ key:'customers', label: tr("ลูกค้า") }, { key:'suppliers', label: 'Supplier' }, { key:'uom', label: tr("หน่วยนับ") }] },
           { key:'export', label: tr("ส่งออก") }]}
-        tab={mainTab} onTab={setMainTab} />
+        tab={mainTab} onTab={setMainTab}
+        tools={!canCreate ? undefined
+          : mainTab === 'parts' ? [{ key: 'add', label: 'เพิ่มพาร์ท', onClick: () => newPartRef.current?.open() }]
+          : mainTab === 'products' ? [{ key: 'add', label: 'เพิ่มสินค้า', onClick: () => openEdit() }] : undefined} />
+
+      {/* 📊 หน้าแสดงผล (UI §6.73) — ความครบ/ยอดผลิต/OP ที่ต้องแก้ ย้ายมาจากหน้าทะเบียน */}
+      {mainTab === 'prodview' && (
+        <ProductOverview items={items} bomRows={bomRows} readyOf={readyOf}
+          hasComponent={(i) => bomCounts[i.id] > 0 || bomAwayOf(i) > 0}
+          qtyOf={(i) => familyQtyChip(familyTotals, i.family_id || i.id, famTotalsFail)}
+          renderReady={(i, ready) => <ReadyChips ready={ready} onGo={goFixStep(i)} compact />} onOpenBom={(i) => openBomFor(i.mat_no)} />
+      )}
 
       {mainTab === 'products' && (<>
       {/* ── Callout: แนะนำ Material Master สำหรับ 300/500 ── */}
@@ -867,144 +856,49 @@ export default function ProductMaster() {
         </button>
       </div>
 
-      {/* ── Toolbar ── (UI-STANDARD 2026-09-24: FilterBar — ขอบเขต → ตัวกรอง → ค้นหา → จำนวน/ปุ่ม) */}
-      <FilterBar style={{ marginBottom: 16 }}>
-        {/* 2026-09-07: กรองไลน์ผ่าน <LineSelect> (ลำดับชั้น/ตัดปลดระวาง) แทนลิสต์แบนจากแถวสินค้า */}
-        <LineSelect lines={lines} value={lineFilter} onChange={setLineFilter} placeholder={ALL.line}
-          extraGroups={[{ label: tr("ไม่มีในทะเบียนไลน์"), options: orphanLineOpts }]} />
-        {/* ✅ ตัวกรองความครบ (2026-09-22) — แยก "บังคับแล้ว" กับ "อนาคตบังคับ" คนละตัวเลือก
-            ถ้ารวมเป็นตัวเดียว = เกือบทั้งฐานเด้งขึ้นมา (101 ตัวยังไม่มี routing · 106 ยังไม่มี packaging)
-            ⇒ ตัวกรองที่ไม่เคยกรองอะไรออก = คนเลิกใช้ */}
-        <span className="filter-label">{tr('ความครบ')}</span>
-        <select value={readyFilter} onChange={e => setReadyFilter(e.target.value)}
-          data-tip={tr('กรองตามความครบของข้อมูล — Routing/Packaging ยังไม่บังคับวันนี้ (อนาคตบังคับ)')}>
-          <option value="">{tr(ALL.status)}</option>
-          <option value="req">{tr('ยังไม่ครบ (ที่บังคับแล้ว)')}</option>
-          <option value="any">{tr('… ยังไม่ครบ (รวมที่อนาคตบังคับ)')}</option>
-        </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12, color: 'var(--muted)' }}>
-          <input type="checkbox" checked={showHistory} onChange={e => setShowHistory(e.target.checked)} />
-          {tr('แสดงประวัติ EC')}
-        </label>
-        <SearchInput value={search} onChange={setSearch} fields={tr("ชื่อ / MAT.NO / P.NO / ลูกค้า")} />
-        <span className="spacer" />
-        <span className="filter-count">{visibleGroups.length} part · {visibleFamilies.length} variant · {activeCount} {tr('ใช้งาน')}</span>
+      {/* 🔀 หน้าจัดการข้อมูล (UI §6.73 · 24/12): ค้นหา + เปิด/ปิด เท่านั้น — ความครบ/ยอดผลิต/OP ที่ต้องแก้ อยู่แท็บ "ภาพรวม"
+          ปิด = สินค้าที่ปิดใช้งาน + revision เก่าที่ถูก EC แทน (เดิมสวิตช์ "แสดงประวัติ EC") */}
+      <StdFilterBar>
+        <SearchInput value={search} onChange={setSearch} fields={tr('ทุกคอลัมน์ในตาราง')} />
+        <OpenCloseFilter closed={closed} onChange={setClosed} />
         {canCreate && <>
           <button onClick={downloadProductTemplate} style={{ ...btnSecondary, fontSize: 12 }}>CSV Template</button>
-          <ImportButton k="product_csv" tone="quiet" busy={csvImporting} onClick={() => csvInputRef.current?.click()} style={{ fontSize: 12 }} />
+          <PageTool tools={[{ ...importTool('product_csv', () => csvInputRef.current?.click()), disabled: csvImporting }]}>
+            <ImportButton k="product_csv" tone="quiet" busy={csvImporting} onClick={() => csvInputRef.current?.click()} style={{ fontSize: 12 }} />
+          </PageTool>
           <input ref={csvInputRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={handleProductCsvUpload} />
         </>}
-        {canCreate && <button onClick={() => openEdit()} style={btnPrimary}>{tr('+ เพิ่มสินค้า')}</button>}
-      </FilterBar>
-
-      {/* 🔩 worklist — ขั้นตอน (OP) ที่ "เสี่ยงนับซ้ำจริง" (2026-09-16 · เปลี่ยนเกณฑ์ตามคำสั่ง user)
-          เดิมเตือนทุกขั้นที่ช่อง parent ว่าง ⇒ ขั้นที่ประกอบจากหลายชิ้น (291+088) ถูกไล่ให้หาอะไรมาใส่
-          จนได้ค่าผิด · ตอนนี้เตือนเฉพาะเมื่อ **ในสูตรของขั้นมีของที่มีใบผลิตของตัวเอง**
-          = ชิ้นเดียวกันถูกนับ 2 รอบจริง · ไม่เข้าข่าย = เงียบ (ห้ามซ่อน แต่ก็ห้ามเตือนพร่ำเพรื่อ —
-          แถบที่ไม่มีวันหาย = คนเลิกอ่านแถบเตือนทั้งหมด) */}
-      {(() => {
-        const key = (m) => (m || '').trim().toUpperCase();
-        const counted = new Set(items.filter(i => i.is_active && !i.is_operation && i.mat_no).map(i => key(i.mat_no)));
-        const risky = items.filter(i => i.is_active).map(i => {
-          const own = bomRows.filter(b => b.product_id === i.id).map(b => b.mat_no);
-          const r = opDoubleCountRisk(i, own, (m) => counted.has(key(m)));
-          return r ? { item: i, ...r } : null;
-        }).filter(Boolean);
-        if (!risky.length) return null;
-        return (
-          <div data-page-note="1" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', marginBottom: 12, background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)' }}>
-            <span style={{ fontSize: 13, color: 'var(--amber)', fontWeight: 700 }}>
-              {tr("ขั้นตอน (OP) ที่ยอดกำลังถูกนับซ้ำ")} {risky.length} {tr("รายการ")}
-            </span>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-              {tr("ของที่ขั้นพวกนี้รับมา")} <b>{tr('มีใบผลิตของตัวเองอยู่แล้ว')}</b> ⇒ {tr("ชิ้นเดียวกันถูกนับ 2 รอบในยอดรวม — กด \"แก้ไข\" แล้วใส่ช่อง")} <b>"{tr("ยอดของขั้นนี้ไปรวมกับพาร์ทจริงตัวไหน")}"</b>
-            </span>
-            <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'monospace' }}>
-              ({risky.map(r => `${r.item.mat_no} → ${r.candidates.join('/')}`).join(' · ')})
-            </span>
-          </div>
-        );
-      })()}
-
-      {/* 🧩 worklist — ขั้นตอน (OP) ที่ยังไม่ผูก component = ใบของเสียของขั้นนั้นตัดสต๊อก SAP ไม่ได้ (2026-09-15)
-          pattern เดียวกับแถบ 🔩 ด้านบน · ห้ามซ่อน (UI-CONVENTIONS §5.5 ข้อ 3 — ข้อมูลผิดที่ต้องมีคนไปแก้) */}
-      {(() => {
-        const opNoBom = items.filter(i => i.is_active && i.is_operation
-          && !(bomCounts[i.id] > 0) && !(bomAwayOf(i) > 0));
-        if (!opNoBom.length) return null;
-        return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', marginBottom: 12, background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)' }}>
-            <span style={{ fontSize: 13, color: 'var(--amber)', fontWeight: 700 }}>
-              {tr("ขั้นตอน (OP) ที่ยังไม่ผูก")} component {opNoBom.length} {tr("รายการ")}
-            </span>
-            <InfoMore label={tr('ทำไมต้องผูก')} size={11.5}>
-              {tr("เลขของขั้นไม่มีใน SAP ⇒ ของเสียที่หลุดขั้นนี้")} <b>{tr('ตัดสต๊อกไม่ได้')}</b> {tr("จนกว่าจะบอกว่า \"ขั้นนี้กินอะไรเข้าไป")}"
-              {' '}{tr('· ผูกเฉพาะของที่')}<b>{tr('ขั้นนั้น')}</b>{tr("ใส่เข้าไป (ขั้นก่อนหน้าระบบไล่ให้เอง")})
-            </InfoMore>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {opNoBom.map(i => (
-                <button key={i.id} onClick={() => openBomFor(i.mat_no)}
-                  data-tip={`${tr("ตั้ง component ของ")} ${i.mat_no}${i.line_name ? ` · ${i.line_name}` : ''}`}
-                  style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                    background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', color: 'var(--amber)' }}>
-                  {i.mat_no} →
-                </button>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ✅ สรุปความครบทั้งฐาน + ความหมายของชิป (2026-09-22)
-          กฎความซื่อสัตย์ของจอ: บอกว่านับจากกี่ตัว และแยกให้ชัดว่าอะไร "ขาด" อะไร "รอ(อนาคตบังคับ)" */}
-      {(() => {
-        const act = items.filter(i => i.is_active && !i.superseded_by);
-        if (!act.length) return null;
-        const rs = act.map(readyOf);
-        const need = rs.filter(r => r.missingRequired.length > 0).length;
-        const wait = rs.filter(r => r.missingRequired.length === 0 && r.missing.length > 0).length;
-        const full = rs.length - need - wait;
-        const pill = (bg, fg, txt, val, onClick) => (
-          <button type="button" onClick={onClick} disabled={!onClick}
-            style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-md)', background: bg, color: fg,
-              border: `1px solid ${tint(fg, 'dim')}`, cursor: onClick ? 'pointer' : 'default', fontFamily: 'var(--font-body)' }}>
-            {txt} {val}
-          </button>
-        );
-        return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 14px', marginBottom: 12,
-            background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('✅ ความครบข้อมูล (')}{rs.length} {tr("สินค้าที่ใช้งาน")})</span>
-            <TabBar size="sm" value={readyFilter || ''} onChange={k => setReadyFilter(k)} style={{ flex: 1, minWidth: 260 }}
-              tabs={[{ key: '', label: tr("ทั้งหมด") }, { key: 'req', label: tr("ยังขาด (บังคับแล้ว)"), badge: need }, { key: 'any', label: tr("รอ Routing/Packaging"), badge: wait }]} />
-            <span style={{ fontSize: 12, color: 'var(--green)', fontWeight: 700 }}>{tr('ครบ')} {full}</span>
-            <InfoMore label={tr('ลำดับที่ต้องทำ')} size={11.5}>
-              {tr("ลำดับที่ต้องทำ")}: Material Master → BOM → Production → Routing → Packaging → Kanban
-              {' '}· <b>{tr('Routing / Packaging ยังไม่บังคับวันนี้')}</b> ({tr("อนาคตบังคับ) · กดชิปบนการ์ดเพื่อไปเติมได้เลย")}
-            </InfoMore>
-          </div>
-        );
-      })()}
+      </StdFilterBar>
 
       {/* ── Name Groups → Family cards ── */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
+        <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
+          <thead style={{ background: 'var(--bg2)' }}>
+            <tr>
+              <th style={{ width: 28 }} />
+              {['Part No.', tr('ชื่อพาร์ท'), 'MAT', tr('ลูกค้า'), tr('ไลน์'), 'CT', 'Kanban'].map(h => (
+                <th key={h} style={{ textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
         {visibleGroups.length === 0 && (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 14, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
+          <tr><td colSpan={8} style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>
             {tr("ไม่พบ product ที่ตรงเงื่อนไข")}
-          </div>
+          </td></tr>
         )}
         {visibleGroups.map(({ key: nameKey, name: partName, families: nameFamilies }) => {
           const isMulti   = nameFamilies.length > 1;
           const isExpGroupExpanded = expandedNameGroups[nameKey] !== false;
-          const repItem   = (nameFamilies[0].members.find(m => m.is_active && !m.superseded_by) || nameFamilies[0].members[0]);
+          const repItem   = (nameFamilies[0].members.find(m => isLive(m) !== closed) || nameFamilies[0].members[0]);
           const totalBomAll = isMulti ? nameFamilies.reduce((s, fam) => s + fam.members.reduce((ss, m) => ss + (bomCounts[m.id] || 0), 0), 0) : 0;
+          let detail;
 
           /* helper — renders one family's detail card */
           const FamilyCard = ({ family_id, members, indented }) => {
             const active   = members.find(m => m.is_active && !m.superseded_by);
             const archived = members.filter(m => !m.is_active || m.superseded_by);
             const item     = active || members[0];
-            const qtyChip  = familyQtyChip(familyTotals, family_id, famTotalsFail);
             const isExpandedKanban = expandedFamilies[family_id] !== false;
             const familyProductIds = new Set(members.map(m => m.id));
             const stds = kanbanStds.filter(s => s.product_id && familyProductIds.has(s.product_id));
@@ -1053,10 +947,6 @@ export default function ProductMaster() {
                       {[item.line_name && `${item.line_name}`, item.cycle_time_sec && `CT ${item.cycle_time_sec}s`, item.target_per_shift && `Target ${item.target_per_shift}${tr("/กะ")}`, !indented && item.effective_from && `${tr("ใช้ตั้งแต่")} ${item.effective_from}`].filter(Boolean).join(' · ')}
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                      {/* 3 สถานะ ห้ามยุบ: ผลิตแล้ว N / ยังไม่เคยผลิต / อ่านไม่ได้ (เดิม `totalQty > 0 &&` ซ่อน 2 อันหลัง) */}
-                      <span style={{ fontSize: 11, color: toneVar(qtyChip.tone), fontWeight: qtyChip.tone === 'good' ? 700 : 600 }}>{qtyChip.text}</span>
-                      {/* ✅ แถบความครบ — แทนชิป BOM/Kanban เดิม (เดิมบอกแค่ 2 ขั้น คนยังต้องไล่เปิดแท็บอื่นเอง) */}
-                      <ReadyChips ready={readyOf(item)} onGo={goFixStep(item)} />
                       {totalBom > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>({totalBom} {tr("พาร์ทใน")} BOM)</span>}
                     </div>
                     <RelatedLinks matNo={item.mat_no} productId={item.id} />
@@ -1071,7 +961,7 @@ export default function ProductMaster() {
                     </div>
                   )}
                 </div>
-                {showHistory && archived.length > 0 && (
+                {closed && archived.length > 0 && (
                   <div style={{ borderTop: '1px solid var(--border)', background: 'var(--bg2)', padding: '8px 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 2 }}>{tr('ประวัติ Revision')}</div>
                     {archived.map(rev => (
@@ -1146,8 +1036,8 @@ export default function ProductMaster() {
             const stds = kanbanStds.filter(s => s.product_id && familyProductIds.has(s.product_id));
             const isExpandedKanban = expandedFamilies[nameKey] !== false;
             const heroImage = repItem.image_url || allVariants.find(v => v.image_url)?.image_url;
-            return (
-              <div key={nameKey} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
+            detail = (
+              <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}>
                 {/* Compact group header */}
                 <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                   {heroImage && (
@@ -1192,8 +1082,6 @@ export default function ProductMaster() {
                         <span style={{ fontSize: v.p_no ? 11 : 13, fontWeight: v.p_no ? 400 : 800, fontFamily: 'monospace', color: v.p_no ? 'var(--text2)' : 'var(--blue)' }}>MAT {v.mat_no}</span>
                         {v.line_name && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{v.line_name}</span>}
                         {v.revCount > 1 && <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', color: 'var(--blue)', fontWeight: 700 }}>{v.revCount} rev</span>}
-                        {/* ✅ แถบความครบแบบย่อ (ไอคอน+เครื่องหมาย) — แถวตัวแปรมีของเยอะแล้ว ใส่ชื่อขั้นเต็มจะล้น */}
-                        <ReadyChips ready={readyOf(v)} onGo={goFixStep(v)} compact />
                         {(canEdit || mayDelete) && (
                           <div style={{ display: 'flex', gap: 4, marginLeft: 'auto', flexShrink: 0 }}>
                             {canEdit && <button type="button" className="pg-btn sm" onClick={() => openEC(v)} data-tip="Engineering Change">EC</button>}
@@ -1251,10 +1139,49 @@ export default function ProductMaster() {
             );
           }
 
-          /* ── single customer — render full card directly ── */
-          const { family_id, members } = nameFamilies[0];
-          return <FamilyCard key={family_id} family_id={family_id} members={members} indented={false} />;
+          /* ── single customer — การ์ดเต็มเดิม ── */
+          if (!isMulti) {
+            const { family_id, members } = nameFamilies[0];
+            detail = <FamilyCard family_id={family_id} members={members} indented={false} />;
+          }
+
+          /* ── แถวสรุปในตาราง — กด/Enter กางการ์ดรายละเอียดเดิม ── */
+          const isOpen = !!openProdRows[nameKey];
+          const toggle = () => setOpenProdRows(p => ({ ...p, [nameKey]: !p[nameKey] }));
+          const groupIds = new Set(nameFamilies.flatMap(fam => fam.members.map(m => m.id)));
+          const stdCount = kanbanStds.filter(s => s.product_id && groupIds.has(s.product_id) && s.is_active).length;
+          const custs = [...new Set(nameFamilies.map(fam => (fam.members.find(m => m.is_active && !m.superseded_by) || fam.members[0]).customer).filter(Boolean))];
+          const muted = { color: 'var(--muted)' };
+          return (
+            <Fragment key={nameKey}>
+              <tr tabIndex={0} aria-expanded={isOpen} onClick={toggle}
+                onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } }}>
+                <td style={{ ...muted, width: 28 }}>{isOpen ? '▼' : '▶'}</td>
+                <td style={{ fontFamily: 'monospace', whiteSpace: 'nowrap', color: 'var(--text2)' }}>
+                  {isMulti ? <span style={muted}>{nameFamilies.length} {tr('แบบ')}</span> : (repItem.p_no || <span style={muted}>—</span>)}
+                </td>
+                <td className="tbl-grow" style={{ fontWeight: 700 }}>
+                  {partName}
+                </td>
+                <td style={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                  {isMulti ? <span style={muted}>{nameFamilies.length} MAT</span>
+                    : <span style={{ color: 'var(--blue)', fontWeight: 700 }}>{repItem.mat_no || '—'}</span>}
+                </td>
+                <td>{custs.length ? custs.join(', ') : <span style={muted}>—</span>}</td>
+                <td style={{ color: 'var(--text2)' }}>{repItem.line_name || <span style={muted}>—</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{repItem.cycle_time_sec ? `${repItem.cycle_time_sec}s` : <span style={muted}>—</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{stdCount ? `${stdCount} ${tr('ใบ')}` : <span style={muted}>—</span>}</td>
+              </tr>
+              {isOpen && (
+                <tr className="rec-detail" style={{ cursor: 'default' }}>
+                  <td colSpan={8} style={{ padding: 10, background: 'var(--bg)' }}>{detail}</td>
+                </tr>
+              )}
+            </Fragment>
+          );
         })}
+          </tbody>
+        </SortTable>
       </div>
 
       {/* ════ Add / Edit / EC modal ════ */}
@@ -1271,11 +1198,11 @@ export default function ProductMaster() {
               </div>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Field label={tr('ชื่อสินค้า / Model *')}>
+              <Field label={tr('ชื่อสินค้า / Model')} fc={fc} name="name">
                 <input autoFocus value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={inputSt} />
               </Field>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label={ecSource ? tr('MAT.NO ใหม่ (SAP) *') : form.is_operation ? tr('เลข/ชื่อของขั้น (ตั้งเอง — ไม่ใช่เลข SAP)') : 'MAT.NO (SAP)'}>
+                <Field label={ecSource ? tr('MAT.NO ใหม่ (SAP)') : form.is_operation ? tr('เลข/ชื่อของขั้น (ตั้งเอง — ไม่ใช่เลข SAP)') : 'MAT.NO (SAP)'} fc={fc} name="mat_no">
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input value={form.mat_no} onChange={e => setForm(f => ({ ...f, mat_no: e.target.value.toUpperCase() }))} placeholder={form.is_operation ? tr('เช่น 332 ขับนัท M6') : tr('เช่น 10100399')} style={{ ...inputSt, flex: 1, minWidth: 0, fontFamily: 'monospace', fontWeight: 700, borderColor: ecSource ? 'var(--blue-line)' : undefined }} />
                     <button type="button" onClick={() => setPartsPickFor('product')} data-tip={tr('เลือกจากทะเบียนกลาง Material Master')}
@@ -1305,12 +1232,12 @@ export default function ProductMaster() {
                     )
                   )}
                 </Field>
-                <Field label={ecSource ? tr('P.NO ใหม่ *') : 'P.NO'}>
+                <Field label={ecSource ? tr('P.NO ใหม่') : 'P.NO'} fc={fc} name="p_no">
                   <input value={form.p_no} onChange={e => setForm(f => ({ ...f, p_no: e.target.value }))} placeholder={tr('เช่น RC3B16E061BB')} style={{ ...inputSt, borderColor: ecSource ? 'var(--blue-line)' : undefined }} />
                 </Field>
               </div>
               {ecSource && (
-                <Field label={tr('วันที่มีผล (effective_from) *')}>
+                <Field label={tr('วันที่มีผล (effective_from)')} fc={fc} name="effective_from">
                   <input type="date" value={form.effective_from} onChange={e => setForm(f => ({ ...f, effective_from: e.target.value }))} style={inputSt} />
                 </Field>
               )}
@@ -1323,19 +1250,19 @@ export default function ProductMaster() {
                 </Field>
                 <Field label={tr('รหัสสินค้า (Code)')}><input value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} placeholder={tr('เช่น HDF-001')} style={inputSt} /></Field>
               </div>
-              <Field label={tr('ประเภทกระบวนการ *')}>
+              <Field label={tr('ประเภทกระบวนการ')} required>
                 <select value={form.process_type} onChange={e => setForm(f => ({ ...f, process_type: e.target.value }))} style={inputSt}>
                   {activeProcessTypes().map(pt => <option key={pt.key} value={pt.key}>{`${pt.label}`.trim()}</option>)}
                 </select>
               </Field>
-              <Field label={tr('รูปแบบขึ้นกัมบัง *')}>
+              <Field label={tr('รูปแบบขึ้นกัมบัง')} required>
                 <select value={form.posting_mode} onChange={e => setForm(f => ({ ...f, posting_mode: e.target.value }))} style={inputSt}>
                   <option value="immediate">{tr('มีกัมบังก็ผลิต (ขึ้น Order ทุกครั้งที่ scan)')}</option>
                   <option value="lot_accumulate">{tr('สะสม Lot ก่อนขึ้น Order (Lot Post)')}</option>
                 </select>
               </Field>
               {form.posting_mode === 'lot_accumulate' && (
-                <Field label={tr('จำนวนสะสมขั้นต่ำก่อนขึ้น Order (ชิ้น) *')}>
+                <Field label={tr('จำนวนสะสมขั้นต่ำก่อนขึ้น Order (ชิ้น)')} required fc={fc} name="lot_accumulate_threshold">
                   <input type="number" min="1" value={form.lot_accumulate_threshold}
                     onChange={e => setForm(f => ({ ...f, lot_accumulate_threshold: e.target.value }))}
                     placeholder={tr('เช่น 800, 1000')} style={inputSt} />
@@ -1445,8 +1372,8 @@ export default function ProductMaster() {
                 )}
               </div>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label={tr('Cycle Time (วินาที)')}><input type="number" min="0" step="0.1" value={form.cycle_time_sec} onChange={e => setForm(f => ({ ...f, cycle_time_sec: e.target.value }))} placeholder={tr('เช่น 45.5')} style={inputSt} /></Field>
-                <Field label={tr('Target ต่อกะ (ชิ้น)')}><input type="number" min="0" value={form.target_per_shift} onChange={e => setForm(f => ({ ...f, target_per_shift: e.target.value }))} placeholder={tr('เช่น 500')} style={inputSt} /></Field>
+                <Field label={tr('Cycle Time (วินาที)')} fc={fc} name="cycle_time_sec"><input type="number" min="0" step="0.1" value={form.cycle_time_sec} onChange={e => setForm(f => ({ ...f, cycle_time_sec: e.target.value }))} placeholder={tr('เช่น 45.5')} style={inputSt} /></Field>
+                <Field label={tr('Target ต่อกะ (ชิ้น)')} fc={fc} name="target_per_shift"><input type="number" min="0" value={form.target_per_shift} onChange={e => setForm(f => ({ ...f, target_per_shift: e.target.value }))} placeholder={tr('เช่น 500')} style={inputSt} /></Field>
               </div>
               <Field label={tr('รูปภาพ Product (แสดงที่ตู้ Kanban)')}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1461,7 +1388,7 @@ export default function ProductMaster() {
                 </div>
               </Field>
               {cropFile && (
-                <ImageCropModal file={cropFile} {...cropStd('item')}
+                <ImageCropModal file={cropFile} {...cropStd('item')} allowGif={false}
                   title={tr('จัดตำแหน่งรูป Product ให้ตรงกรอบ')}
                   onCancel={() => setCropFile(null)}
                   onConfirm={f => { setImageFile(f); setCropFile(null); }} />
@@ -1492,7 +1419,7 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <Field label="MAT.NO *">
+                <Field label="MAT.NO" fc={kbFc} name="mat_no">
                   {/* 2026-09-07: เลือกจาก Product Master ผ่าน <ProductSelect> (ไม่ allowFree — Kanban Std ของสินค้าที่ไม่มีจริงไม่มีความหมาย)
                       เดิมพิมพ์เอง + ปุ่ม 🗂 parts_master · เลือกแล้วเติม qty ตั้งต้นจาก qty_per_pkg ของ Material Master เหมือนเดิม */}
                   <ProductSelect value={kanbanForm.mat_no} products={items} placeholder={tr('ค้น MAT / ชื่อ / P/N…')} history={kanbanMatHist}
@@ -1507,7 +1434,7 @@ export default function ProductMaster() {
                     <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{tr('⚠ ยังไม่มีในทะเบียนกลาง Material Master')}</div>
                   )}
                 </Field>
-                <Field label="Qty / Kanban Card *">
+                <Field label="Qty / Kanban Card" fc={kbFc} name="qty_per_kanban">
                   <input type="number" min="1" value={kanbanForm.qty_per_kanban} onChange={e => setKanbanForm(f => ({ ...f, qty_per_kanban: e.target.value }))} style={{ ...inputSt, fontSize: 18, fontWeight: 800, textAlign: 'center' }} />
                 </Field>
               </div>
@@ -1518,7 +1445,7 @@ export default function ProductMaster() {
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
               <button onClick={() => setKanbanEditing(null)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleKanbanSave} busy={kanbanSaving} disabled={!kanbanForm.mat_no} style={{ ...btnPrimary, opacity: (kanbanSaving || !kanbanForm.mat_no) ? 0.5 : 1 }}>
+              <BusyButton bare onClick={handleKanbanSave} busy={kanbanSaving} style={{ ...btnPrimary, opacity: kanbanSaving ? 0.5 : 1 }}>
                 {tr('บันทึก')}
               </BusyButton>
             </div>
@@ -1538,7 +1465,7 @@ export default function ProductMaster() {
       {mainTab === 'bomdup' && <BomDupPanel onOpenSheet={openBomFor} />}
       {mainTab === 'phantom' && <BomPhantomPanel onOpenSheet={openBomFor} />}
       {mainTab === 'packaging' && <PackagingPanel canCreate={canCreate} canEdit={canEdit} mayDelete={mayDelete} fullName={fullName} />}
-      {mainTab === 'parts' && <PartsMasterPanel canCreate={canCreate} canEdit={canEdit} fullName={fullName} setCsvPreview={setCsvPreview} reloadKey={partsReloadKey} />}
+      {mainTab === 'parts' && <PartsMasterPanel newRef={newPartRef} canCreate={canCreate} canEdit={canEdit} fullName={fullName} setCsvPreview={setCsvPreview} reloadKey={partsReloadKey} />}
       {mainTab === 'kanban' && <KanbanStdPanel canEdit={canEdit} fullName={fullName} />}
       {mainTab === 'routing' && <RoutingPanel canEdit={can('routing','manage',role) || canEdit} lines={lines} />}
       {/* ⏱ ทบทวน CT — ระบบเสนอจาก actual วิศวกรตัดสิน · %P ยังหารด้วย CT มาตรฐานเสมอ (2026-09-18) */}
@@ -1546,7 +1473,7 @@ export default function ProductMaster() {
       {/* ทะเบียนลูกค้า/Supplier (2026-09-08): คอลัมน์ปลายทาง (dr_products.customer · parts_master.supplier ฯลฯ) ยังเก็บ name เป็น text
           — ทะเบียนนี้เป็นเจ้าของ "สะกดหลัก" ให้ picker กลาง (CustomerSelect/SupplierSelect) · code สร้างจากชื่อ normalize อัตโนมัติ */}
       {mainTab === 'customers' && (
-        <SimpleMasterPanel client={supabaseDR} table="customers" keyCol="code" canManage={canEdit}
+        <SimpleMasterPanel client={supabaseDR} toolbar table="customers" keyCol="code" canManage={canEdit}
           /* ด่านนับปลายทางก่อนลบ (fail-closed) — ใบผลิต/ใบซ่อม/สินค้า/คัมบัง ฯลฯ เก็บชื่อนี้เป็น text ไม่ผูก FK */
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'customers')}
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateCustomers}
@@ -1562,7 +1489,7 @@ export default function ProductMaster() {
           ]} />
       )}
       {mainTab === 'suppliers' && (
-        <SimpleMasterPanel client={supabaseDR} table="suppliers" keyCol="code" canManage={canEdit}
+        <SimpleMasterPanel client={supabaseDR} toolbar table="suppliers" keyCol="code" canManage={canEdit}
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'suppliers')}
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateSuppliers}
           title={tr('ทะเบียน Supplier / ผู้รับจ้าง')}
@@ -1580,7 +1507,7 @@ export default function ProductMaster() {
       {/* 📏 ทะเบียนหน่วยนับ (05/11 · คำสั่ง user) — parts_master.uom / bom_items.uom / material_request_items.unit
           เก็บ code (text ไม่ผูก FK) · alias = สะกดอื่นที่ import แม็ปเข้ารหัสนี้ (EA/pcs → PC) · กฎ `utils/uom.js` */}
       {mainTab === 'uom' && (
-        <SimpleMasterPanel client={supabaseDR} table="uom_units" keyCol="code" canManage={canEdit}
+        <SimpleMasterPanel client={supabaseDR} toolbar table="uom_units" keyCol="code" canManage={canEdit}
           onBeforeDelete={masterDeleteGuard(supabaseDR, 'uom_units')}
           stampCol="updated_by_name" stampName={fullName} onChanged={invalidateUomUnits}
           title={tr('ทะเบียนหน่วยนับ (UOM)')}

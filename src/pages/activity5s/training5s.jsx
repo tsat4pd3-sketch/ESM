@@ -19,11 +19,14 @@ import { Table5s } from './setting';
 import { stamp } from './sections';
 import { DUE_STATE, bkkDay, judgeDue } from './kpiCut.js';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
+import { fmtDate } from '../../utils/dateFormat';
+import Segmented from '../../components/Segmented';
 
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const inp = { width: '100%', padding: '7px 9px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13 };
 const lab = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, display: 'block' };
-const fmtD = (d) => { if (!d) return '-'; const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}/${m}/${Number(y) + 543}`; };
+const fmtD = (d) => fmtDate(d) || '-';
 function DueCell({ start, done, year, today }) {
   const j = judgeDue({ start, done, year, today });
   const m = DUE_STATE[j.state] || DUE_STATE.unknown;
@@ -109,7 +112,6 @@ export default function useTraining5s({ active, rights, canEdit, tick, q, onLoad
     .filter(e => (show === 'todo' ? !e._t : show === 'done' ? !!e._t : true)
       && (!needle || `${e.employee_id_code} ${e.name || ''} ${e.section || ''} ${e.department || ''}`.toLowerCase().includes(needle)))
     .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)) || String(a.employee_id_code).localeCompare(String(b.employee_id_code)));
-  const todo = all.filter(e => !e._t).length;
   const current = rows.find(r => r.id === pick) || null;
   const marked = all.filter(e => checked.has(e.id) && !e._t);
   const toMark = marked.length ? marked : current && !current._t ? [current] : [];
@@ -135,18 +137,18 @@ export default function useTraining5s({ active, rights, canEdit, tick, q, onLoad
   const cfg = {
     key: 'id',
     columns: [
-      { key: '_c', label: '', width: 34, render: (r) => (r._t ? '✓' : (
+      { key: '_c', label: '', render: (r) => (r._t ? '✓' : (
         <input type="checkbox" checked={checked.has(r.id)} disabled={!rights.academic} onClick={e => e.stopPropagation()} onChange={() => toggle(r.id)} aria-label={tr('เลือก')} />
       )) },
-      { key: 'employee_id_code', label: 'รหัส', mono: true, width: 90 },
+      { key: 'employee_id_code', label: 'รหัส', mono: true },
       { key: 'name', label: 'ชื่อ', render: (r) => r.name || '-' },
       { key: 'section', label: 'หน่วยงาน', render: (r) => [r.section, r.department].filter(Boolean).join(' · ') || '-' },
       { key: 'position', label: 'ตำแหน่ง', render: (r) => r.position || '-' },
-      { key: 'start_date', label: 'เริ่มงาน', width: 100, render: (r) => fmtD(r.start_date) },
-      { key: '_t', label: 'อบรม 5ส', width: 160, render: (r) => (r._t
+      { key: 'start_date', label: 'เริ่มงาน', render: (r) => fmtD(r.start_date) },
+      { key: '_t', label: 'อบรม 5ส', render: (r) => (r._t
         ? <span style={{ color: 'var(--green)' }}>✓ {fmtD(r._t.trained_on)}{r._t.note ? ` · ${r._t.note}` : ''}</span>
         : <span style={{ color: 'var(--amber)', fontWeight: 700 }}>{tr('รออบรม')}</span>) },
-      { key: '_due', label: 'กำหนด KPI (10 ธ.ค.)', width: 170, render: (r) => <DueCell start={r.start_date} done={bkkDay(r._t?.trained_on)} year={Number(String(r.start_date).slice(0, 4))} today={today} /> },
+      { key: '_due', label: 'กำหนด KPI (10 ธ.ค.)', render: (r) => <DueCell start={r.start_date} done={bkkDay(r._t?.trained_on)} year={Number(String(r.start_date).slice(0, 4))} today={today} /> },
     ],
   };
   const noRight = 'บันทึกได้เฉพาะทีมวิชาการ 5ส (ตั้งที่ Setting → ทีม)';
@@ -157,13 +159,10 @@ export default function useTraining5s({ active, rights, canEdit, tick, q, onLoad
   ] : [];
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <select style={sel} value={show} onChange={e => { setShow(e.target.value); setChecked(new Set()); }} aria-label={tr('สถานะ')}>
-          <option value="todo">{tr('รออบรม')}</option><option value="done">{tr('อบรมแล้ว')}</option><option value="">{tr('ทั้งหมด')}</option>
-        </select>
-        <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-          {data ? <>{tr('พนักงานเริ่มงานตั้งแต่')} <b>{fmtD(data.since)}</b> · {all.length} {tr('คน')} · <span style={{ color: 'var(--amber)' }}>{tr('รออบรม')} {todo}</span></> : tr('กำลังโหลด…')}
-        </span>
+      <ActFilterBar onClear={show !== 'todo' ? () => { setShow('todo'); setChecked(new Set()); } : undefined}>
+        <Segmented size="sm" label={tr('สถานะ')} value={show} onChange={(v) => { setShow(v); setChecked(new Set()); }}
+          options={[{ value: 'todo', label: 'รออบรม' }, { value: 'done', label: 'อบรมแล้ว' }, { value: '', label: 'ทั้งหมด' }]} />
+        <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('พนักงานเริ่มงานตั้งแต่')}{!canEdit && data ? <b> {fmtD(data.since)}</b> : ''}</span>
         {canEdit && data && (
           <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <input type="date" style={sel} value={sinceEdit || data.since} onChange={e => setSinceEdit(e.target.value)} aria-label={tr('วันเริ่มนับพนักงานใหม่')} />
@@ -171,7 +170,7 @@ export default function useTraining5s({ active, rights, canEdit, tick, q, onLoad
           </span>
         )}
         {marked.length > 0 && <span style={{ fontSize: 12, color: 'var(--accent)' }}>{tr('เลือกแล้ว')} {marked.length} {tr('คน')}</span>}
-      </div>
+      </ActFilterBar>
       {data?.noDate > 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{`${tr('พนักงานที่ยังไม่มีวันเริ่มงานในทะเบียน')} ${data.noDate} ${tr('คน — ไม่ขึ้นรายชื่อ (เติมวันเริ่มงานที่ทะเบียนพนักงาน)')}`}</div>}
       {!rights.academic && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บันทึกการอบรมได้เฉพาะทีมวิชาการ 5ส')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{tr('อ่านข้อมูลไม่ได้')}: {String(data.err.message || data.err)}</div>}

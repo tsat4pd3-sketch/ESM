@@ -117,6 +117,13 @@ async function recompressOne({ storage, url, newPathOf, saveRows, oldName, minBy
     await storage.remove([newPath]).catch(() => {});
     return { status: 'error', before, after, msg: 'อัปเดตฐานข้อมูลไม่สำเร็จ: ' + saved.error.message };
   }
+  /* 🔴 นับแถวก่อนลบไฟล์เดิม (กฎเขียน DB ข้อ 2 · ผลตรวจ 23/12) — RLS ปฏิเสธ UPDATE หรือ URL ไม่ตรง
+     = "สำเร็จ 0 แถว ไม่มี error" ⇒ เดิมลบไฟล์เก่าต่อ ⇒ ฐานยังชี้ไฟล์ที่ถูกลบ = รูปผัง/รูปพนักงานหายถาวร
+     ⇒ `saveRows` ทุกตัวต้องต่อ `.select(...)` · 0 แถว = เก็บไฟล์ใหม่ทิ้ง คงของเดิมไว้ครบ */
+  if (!Array.isArray(saved?.data) || saved.data.length === 0) {
+    if (newPath !== oldName) await storage.remove([newPath]).catch(() => {});
+    return { status: 'error', before, after, msg: 'ไม่มีแถวในฐานถูกอัปเดต (ไม่มีสิทธิ์แก้ หรือรูปถูกเปลี่ยนไปแล้ว) — คงไฟล์เดิมไว้' };
+  }
 
   if (oldName && oldName !== newPath) await storage.remove([oldName]).catch(() => {});
   return { status: 'done', before, after };
@@ -165,7 +172,7 @@ export async function recompressLayouts({ supabase, supabaseDR, onProgress = () 
       saveRows: async (newPath) => {
         const { data: pub } = mainStore.getPublicUrl(newPath);
         // อัปเดต **ทุกไลน์ที่ใช้รูปนี้ร่วมกัน** (กฎข้อ 2) ด้วยการชี้จาก url เดิม
-        return supabase.from('line_layouts').update({ image_url: pub.publicUrl }).eq('image_url', url);
+        return supabase.from('line_layouts').update({ image_url: pub.publicUrl }).eq('image_url', url).select('image_url');
       },
     });
   });
@@ -182,7 +189,7 @@ export async function recompressLayouts({ supabase, supabaseDR, onProgress = () 
       newPathOf: ext => `factory/${oldName.replace(/^factory\//, '').replace(/\.[^.]+$/, '')}_c.${ext}`,
       saveRows: async (newPath) => {
         const { data: pub } = mainStore.getPublicUrl(newPath);
-        return supabase.from('factory_map').update({ image_url: pub.publicUrl }).in('id', rows.map(r => r.id));
+        return supabase.from('factory_map').update({ image_url: pub.publicUrl }).in('id', rows.map(r => r.id)).select('id');
       },
     });
   });
@@ -196,7 +203,7 @@ export async function recompressLayouts({ supabase, supabaseDR, onProgress = () 
       group: 'ผังเครื่องจักร', label: `ผังเครื่องจักรโซน ${a.id}`,
       url: pub.publicUrl, oldName: a.image_path, storage: drStore, bucket: 'jig-images',
       newPathOf: ext => `facility/${a.id}.${ext}`,
-      saveRows: async (newPath) => supabaseDR.from('pm_facility_areas').update({ image_path: newPath }).eq('id', a.id),
+      saveRows: async (newPath) => supabaseDR.from('pm_facility_areas').update({ image_path: newPath }).eq('id', a.id).select('id'),
     });
   });
 
@@ -220,11 +227,14 @@ export async function recompressLayouts({ supabase, supabaseDR, onProgress = () 
       newPathOf: ext => `${p.replace(/\.[^./]+$/, '')}.${ext}`,
       saveRows: async (newPath) => {
         // อัปเดตทั้ง 3 ตารางที่อาจชี้ path นี้ — ตัวไหนล้มถือว่าล้มทั้งงาน (ผู้เรียกจะลบไฟล์ใหม่ทิ้ง)
+        // นับแถวรวม 3 ตาราง — ผู้เรียกลบไฟล์เก่าได้เมื่อ > 0 เท่านั้น (ทุกตารางที่อ้าง path นี้ถูกชี้ใหม่แล้ว)
+        const all = [];
         for (const t of ['jig_images', 'jigs', 'jig_checkpoints']) {
-          const r = await supabaseDR.from(t).update({ image_path: newPath }).eq('image_path', p);
+          const r = await supabaseDR.from(t).update({ image_path: newPath }).eq('image_path', p).select('image_path');
           if (r.error) return r;
+          all.push(...(r.data || []));
         }
-        return { error: null };
+        return { error: null, data: all };
       },
     });
   });
@@ -249,7 +259,7 @@ export async function recompressLayouts({ supabase, supabaseDR, onProgress = () 
         newPathOf: ext => `${oldName.replace(/\.[^./]+$/, '')}.${ext}`,
         saveRows: async (newPath) => {
           const { data: pub } = mtnStore.getPublicUrl(newPath);
-          return supabaseDR.from('mtn_orders').update({ [col]: pub.publicUrl }).eq('id', o.id);
+          return supabaseDR.from('mtn_orders').update({ [col]: pub.publicUrl }).eq('id', o.id).select('id');
         },
       });
     });
@@ -273,7 +283,7 @@ export async function recompressLayouts({ supabase, supabaseDR, onProgress = () 
       saveRows: async (newPath) => {
         const { data: pub } = mainStore.getPublicUrl(newPath);
         // อัปเดตทุกคนที่ใช้รูปนี้ร่วมกัน (กฎข้อ 2) — ชี้จาก url เดิม
-        return supabase.from('employees').update({ image_url: pub.publicUrl }).eq('image_url', url);
+        return supabase.from('employees').update({ image_url: pub.publicUrl }).eq('image_url', url).select('id');
       },
     });
   });

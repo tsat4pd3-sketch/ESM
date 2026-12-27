@@ -19,8 +19,11 @@
                  คืนข้อความ = ไม่ลบ + ขึ้น toast เหตุผล · คืน null = ลบได้ · โยน/ล้ม = ไม่ลบ
                  🔴 ทะเบียนที่ปลายทางเก็บเป็น "ข้อความ" (ไม่ผูก FK) ต้องส่งตัวนี้ทุกตัว —
                  ตัวอย่าง `utils/costCenterRefs.js` (เคส 06/10 ลบ 29 รหัสที่บัญชีตั้ง rate ไว้แล้ว)
+     extraCols   [{ key, label, render(row) }] คอลัมน์อ่านอย่างเดียวต่อท้ายฟิลด์ (เช่นสถานะเทียบกับผัง) — ไม่ส่ง = ไม่มี
      title · help · emptyText · offNote (ข้อความเตือนตอนปิดใช้)
    ══════════════════════════════════════════════════════════════════════════ */
+import useRowPick from './RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
+import SortTable from './SortTable';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from './Toast';
 import { checkWrite } from '../utils/dbWrite';
@@ -28,7 +31,10 @@ import { checkWrite } from '../utils/dbWrite';
 import { tr } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from './Icon';
+import { usePageTools } from './Page';
 import BusyButton from './BusyButton';
+import OpenCloseFilter from './OpenCloseFilter';
+import SearchInput from './SearchInput';
 const inp = { padding: '5px 8px', borderRadius: 6, fontSize: 12, border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', width: '100%' };
 const btn = (bg, color = '#fff') => ({ padding: '5px 10px', borderRadius: 6, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', background: bg, color, border: '1px solid var(--border)', whiteSpace: 'nowrap' });
 
@@ -55,14 +61,14 @@ function FieldInput({ f, value, onChange, disabled }) {
 }
 
 export default function SimpleMasterPanel({
-  client, table, keyCol = 'code', keyFrom, fields = [], stampCol, stampName,
+  client, table, keyCol = 'code', keyFrom, fields = [], extraCols = [], stampCol, stampName,
   canManage = false, onChanged, onBeforeDelete, title, help, emptyText = 'ยังไม่มีรายการ', offNote = 'รายการนี้จะไม่โผล่ในตัวเลือกให้เลือกใหม่ (ข้อมูลเก่าที่ใช้อยู่ไม่กระทบ)',
-  maxHeight = 360,
+  maxHeight = 360, toolbar = false,
 }) {
   const [rows, setRows] = useState([]);
   const [missing, setMissing] = useState(false);
   const [q, setQ] = useState('');
-  const [showOff, setShowOff] = useState(false);
+  const [closed, setClosed] = useState(false);   // 🔀 หน้าจัดการข้อมูลกรองแค่ เปิด/ปิด (UI §6.73)
   const [draft, setDraft] = useState({});     // key → { field: inputValue }
   const [adding, setAdding] = useState(null); // { [keyCol], ...fields } | null
   const [busy, setBusy] = useState(false);
@@ -135,24 +141,36 @@ export default function SimpleMasterPanel({
 
   const shown = useMemo(() => {
     const nq = q.trim().toLowerCase();
-    return rows.filter(r => showOff || r.is_active !== false)
+    return rows.filter(r => (r.is_active === false) === closed)
       .filter(r => !nq || [r[keyCol], ...fields.map(f => toInput(f, r[f.key]))].some(v => String(v || '').toLowerCase().includes(nq)));
-  }, [rows, q, showOff, fields, keyCol]);
-  const offCount = rows.filter(r => r.is_active === false).length;
+  }, [rows, q, closed, fields, keyCol]);
+
+  /* `toolbar` = แผงนี้เป็นเนื้อหาหลักของหน้า ⇒ ปุ่มเพิ่มอยู่บน Tool Bar (UI §6.74) · ฝังในการ์ด/ป๊อปอัป = ปุ่มในแผงเหมือนเดิม */
+  const pick = useRowPick(shown, r => r[keyCol]);
+  const barHosted = usePageTools(toolbar && canManage && !missing ? [
+    { key: 'add', label: 'เพิ่ม', disabled: !!adding, why: 'กำลังเพิ่มอยู่', onClick: () => setAdding({}) },
+    pick.tool('delete', r => remove(r)),
+    pick.tool('toggle', r => toggle(r), { label: closed ? tr('เปิดใช้') : tr('ปิดใช้') }),
+  ].filter(Boolean) : null);
+  const hosted = toolbar && barHosted;
+  const byPick = hosted && pick.on;
 
   return (
     <div>
-      {title && <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 4 }}>{title} <span style={{ color: 'var(--muted)', fontWeight: 600 }}>({rows.length})</span></div>}
+      {title && <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 4 }}>{title}</div>}
       {help && <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>{help}</div>}
       {missing ? (
         <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('⚠ ยังไม่ได้ apply migration ของตาราง')} {table} {tr('(แจ้ง admin) — ระหว่างนี้ช่องเลือกยังพิมพ์เองได้พร้อมป้ายเตือน')}</div>
       ) : (
         <>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-            <input placeholder={tr('ค้นหา…')} value={q} onChange={e => setQ(e.target.value)} style={{ ...inp, width: 220 }} />
-            {offCount > 0 && <label style={{ fontSize: 11.5, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4 }}><input type="checkbox" checked={showOff} onChange={e => setShowOff(e.target.checked)} /> {tr('แสดงที่ปิดใช้ (')}{offCount})</label>}
+            {/* 🔍 แผงหลักของหน้า = ค้นหาจากช่องบนข้างวันเวลาช่องเดียว · แผงฝัง = ช่องในแผง (กรองเฉพาะตารางนี้) */}
+            {toolbar
+              ? <SearchInput value={q} onChange={setQ} grow={false} style={{ width: 220 }} />
+              : <input placeholder={tr('ค้นหา…')} value={q} onChange={e => setQ(e.target.value)} style={{ ...inp, width: 220 }} />}
+            <OpenCloseFilter closed={closed} onChange={setClosed} />
             <div style={{ flex: 1 }} />
-            {canManage && !adding && <button onClick={() => setAdding({})} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('+ เพิ่ม')}</button>}
+            {canManage && !adding && !hosted && <button onClick={() => setAdding({})} style={btn('var(--accent)', 'var(--accent-ink)')}>{tr('+ เพิ่ม')}</button>}
           </div>
 
           {adding && (
@@ -167,18 +185,19 @@ export default function SimpleMasterPanel({
           )}
 
           <div style={{ maxHeight, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ background: 'var(--bg3)' }}>
                 <th style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)' }}>{tr(keyCol)}</th>
                 {fields.map(f => <th key={f.key} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)', width: f.width }}>{tr(f.label)}</th>)}
-                {canManage && <th style={{ width: 150 }} />}
+                {extraCols.map(c => <th key={c.key} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, color: 'var(--muted)' }}>{tr(c.label)}</th>)}
+                {canManage && <th style={{ width: byPick ? 48 : 150 }} />}
               </tr></thead>
               <tbody>
                 {shown.map(r => {
                   const k = r[keyCol]; const d = draft[k];
                   return (
-                    <tr key={k} style={{ borderTop: '1px solid var(--border)', opacity: r.is_active === false ? 0.55 : 1 }}>
-                      <td style={{ padding: '5px 8px', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>{k}{r.is_active === false && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--muted)' }}>⏸</span>}</td>
+                    <tr key={k} {...(byPick && canManage ? pick.row(r) : null)} style={{ borderTop: '1px solid var(--border)' }}>
+                      <td style={{ padding: '5px 8px', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>{k}</td>
                       {fields.map(f => (
                         <td key={f.key} style={{ padding: '4px 6px' }}>
                           {canManage
@@ -186,19 +205,20 @@ export default function SimpleMasterPanel({
                             : <span>{f.type === 'select' ? (f.options?.find(o => o.value === r[f.key])?.label ?? r[f.key] ?? '') : toInput(f, r[f.key])}</span>}
                         </td>
                       ))}
+                      {extraCols.map(c => <td key={c.key} style={{ padding: '4px 8px' }}>{c.render(r)}</td>)}
                       {canManage && (
                         <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
                           {d && <BusyButton bare onClick={() => saveRow(r)} disabled={busy} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), marginRight: 4 }}><Icon glyph="💾" size="1em" /></BusyButton>}
-                          <button onClick={() => toggle(r)} style={{ ...btn('transparent', 'var(--text2)'), marginRight: 4 }}>{r.is_active === false ? tr('เปิดใช้') : tr('ปิดใช้')}</button>
-                          <button onClick={() => remove(r)} style={btn('transparent', '#ef4444')}>{tr('ลบ')}</button>
+                          {!byPick && <><button onClick={() => toggle(r)} style={{ ...btn('transparent', 'var(--text2)'), marginRight: 4 }}>{r.is_active === false ? tr('เปิดใช้') : tr('ปิดใช้')}</button>
+                          <button onClick={() => remove(r)} style={btn('transparent', '#ef4444')}>{tr('ลบ')}</button></>}
                         </td>
                       )}
                     </tr>
                   );
                 })}
-                {shown.length === 0 && <tr><td colSpan={fields.length + 2} style={{ padding: 10, color: 'var(--muted)' }}>{emptyText}</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={fields.length + extraCols.length + 2} style={{ padding: 10, color: 'var(--muted)' }}>{emptyText}</td></tr>}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </>
       )}

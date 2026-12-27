@@ -20,6 +20,7 @@
 import { machineKey } from './machineNo.js';
 import { fmtDtElapsed as fmtElapsed } from './downtimeRules.js';
 import { tr } from './i18n.js';
+import { themed } from './statusTone.js';
 
 /** หัวข้อของกล่องรายละเอียดไลน์ (key ตรงกับบล็อกใน FactoryMap story modal) */
 export const STORY_SECTIONS = ['summary', 'shifts', 'parts', 'flow', 'dt', 'ng', 'fourm', 'pm', 'mo', 'people', 'energy', 'supply'];
@@ -62,7 +63,7 @@ export const LENS_LABEL = {
 };
 
 /* 👷 สีจุดงาน — ตอบ "จุดนี้มีคนที่ทำได้ยืนอยู่ไหม" · ตัดสินจากคนที่มาแล้วตัวที่อ่อนที่สุด */
-export const STATION_META = {
+export const STATION_META = themed({
   empty: { label: 'ว่าง (ไม่มีคนมา)', color: '#ef4444' },
   low: { label: 'ทักษะไม่ถึง (<50%)', color: '#f97316' },
   partial: { label: 'ทักษะผ่านบางข้อ', color: '#f59e0b' },
@@ -70,7 +71,7 @@ export const STATION_META = {
   no_req: { label: 'มีคน · จุดยังไม่ตั้งทักษะ', color: '#3b82f6' },
   not_checked: { label: 'ยังไม่เช็คชื่อ', color: '#6b7280' },   // = NO_DATA_COLOR (ประกาศทีหลัง)
   no_one: { label: 'ยังไม่กำหนดคนประจำ', color: '#374151' },
-};
+});
 
 /**
  * สถานะจุดงาน 1 จุดจากคนที่ประจำ ({ is_present: true|false|null, fit: {score}|null })
@@ -91,7 +92,7 @@ export function stationMarker(people = []) {
   return { state: st, ...STATION_META[st], worst };
 }
 
-export const DT_COLOR = { open: '#ef4444', had: '#f59e0b', none: '#22c55e' };
+export const DT_COLOR = themed({ open: '#ef4444', had: '#f59e0b', none: '#22c55e' });
 export const NO_DATA_COLOR = '#6b7280';
 
 /** downtime นอกแผนของวัน → Map(machineKey → { mins, open, count }) */

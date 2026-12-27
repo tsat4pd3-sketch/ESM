@@ -15,6 +15,7 @@
  *            P/8 RADIATOR GRL   → 82.65 × 56,400 + 53,100 = 4,714,560 → 1.13% ตรงใบ
  *   (ถ้าใช้ 86,400 จะได้ตัวหาร 7 ล้าน = %VA ต่ำกว่าใบจริงเกือบเท่าตัว)
  */
+import { median } from '../utils/median.js';
 import { matDigit } from '../utils/matPrefix.js';
 import { wavg, wLoad, ctForMat, policyBreakForShift } from '../utils/oee.js';
 import { stdCapacityOf } from '../utils/stdManpower.js';
@@ -41,12 +42,6 @@ export function fmtMct(pltDays, ptSec) {
 }
 
 /** ค่ากลาง (median) — ทนค่าโดดกว่าค่าเฉลี่ย ใช้กับเวลา setup ที่มีทั้งเคสปกติและเคสพัง */
-export function median(arr) {
-  const a = arr.filter(x => Number.isFinite(x)).sort((x, y) => x - y);
-  if (!a.length) return null;
-  const m = a.length >> 1;
-  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-}
 
 /** เวลาที่มีให้ผลิตต่อวัน (วินาที) = Σ ต่อกะ (เวลากะ − พักตามนโยบาย) */
 export function availableTimeSec({ sessions = [], breakPolicies = [], processType = null, lineRules = null, lineName = null }) {

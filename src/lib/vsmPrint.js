@@ -8,24 +8,11 @@
  * ⚠️ ตัวผังไม่ได้วาดใหม่ที่นี่ — รับ `svgHtml` ที่ clone มาจาก <VsmCanvas> ตัวจริงบนจอ
  *    (กฎ CLAUDE.md: ห้ามจำลอง layout ใบจริงมาไว้ในตัวพิมพ์ จะกลายเป็น layout ชุดที่ 2 ที่ต้องตามแก้)
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot, sigAt, pageCss } from '../utils/docForms';
 import { fmtMct, fmtMinSec } from './vsmModel';
 import tsLogoUrl from '../assets/TS logo.png';
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-async function urlToDataUrl(url) {
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 const STATE_LABEL = { current: 'Current state', future: 'Future state', ideal: 'Ideal state' };
 

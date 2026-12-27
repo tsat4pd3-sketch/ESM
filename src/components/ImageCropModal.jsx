@@ -95,7 +95,7 @@ export default function ImageCropModal({
         return;
       }
       if (!allowGif && isGifFile(f)) {
-        toast.error(tr("รูปพนักงานใช้ไฟล์ GIF (ภาพขยับ) ไม่ได้ — ไฟล์ใหญ่กว่ารูปนิ่งหลายสิบเท่าจนเปลืองพื้นที่ระบบ · กรุณาใช้รูปนิ่ง JPG หรือ PNG แทน"));
+        toast.error(tr("ช่องนี้ใช้ไฟล์ GIF (ภาพขยับ) ไม่ได้ — ไฟล์ใหญ่กว่ารูปนิ่งหลายสิบเท่าจนเปลืองพื้นที่ระบบ · กรุณาใช้รูปนิ่ง JPG หรือ PNG แทน"));
         onCancel?.();
         return;
       }

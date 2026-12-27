@@ -1,5 +1,5 @@
 import { supabase } from '../supabaseClient';
-import { uploadOpts } from './storageUpload';
+import { uploadOpts, extOfBlob, withMime } from './storageUpload.js';
 
 /* ═══ บันทึก "ลายเซ็น / รูปโปรไฟล์" ของตัวเอง (2026-08-17) ═══
    ⚠️ กับดักที่ทำให้ลายเซ็นหายหลัง logout:
@@ -58,8 +58,9 @@ export async function uploadMyAvatar(file, currentUrl) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { ok: false, message: 'ยังไม่ได้เข้าสู่ระบบ' };
 
-    const path = `${user.id}/avatar_${Date.now()}.jpg`;
-    const { error: upErr } = await supabase.storage.from('avatars').upload(path, file, uploadOpts({ contentType: 'image/jpeg' }));
+    // 🔴 นามสกุล + ชนิดจากเนื้อไฟล์จริง (23/12) — เดิม '.jpg' ตายตัวทั้งที่ตัวครอปคืน webp ได้
+    const path = `${user.id}/avatar_${Date.now()}.${extOfBlob(file)}`;
+    const { error: upErr } = await supabase.storage.from('avatars').upload(path, withMime(file, path), uploadOpts());
     if (upErr) throw upErr;
 
     const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path);

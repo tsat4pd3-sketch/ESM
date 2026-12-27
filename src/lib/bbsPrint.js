@@ -8,26 +8,12 @@
  * ⚠️ ข้อความบังคับบนใบ: "ช่องที่เติมอัตโนมัติมาจากผลตรวจ PPE ครอบ N ข้อจากทั้งหมด M ข้อ"
  *    ห้ามถอด — ไม่งั้นใบอ้างเกินจริงว่าสังเกตครบทุกข้อทั้งที่ระบบเติมให้แค่เรื่อง PPE
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot, sigAt } from '../utils/docForms';
 import tsLogoUrl from '../assets/TS logo.png';
 import { MARKS, markGlyph } from '../utils/bbsMarks';
 import { dateLocale } from '../utils/i18n';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-async function urlToDataUrl(url) {
-  if (!url) return '';
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 /**
  * @param {object} p

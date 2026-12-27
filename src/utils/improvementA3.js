@@ -16,6 +16,8 @@
  * ไม่ใช่ข้อมูลคนละชุด (ห้ามเขียน phase แบบ DMAIC ลง DB) ดู milestonePhaseLabel()
  */
 
+import { themeHex, themed } from './statusTone.js';
+
 /* หลังแก้ต้องมี "วันผลิตจริง" อย่างน้อยเท่านี้ ถึงสรุปผล/เงินที่ประหยัดได้
    (เกณฑ์เดียวกับ capaEffect — หลังแก้ 1 วัน 0 นาที = ▼100% ที่ยังพิสูจน์ไม่ได้)
    นิยามอยู่ที่นี่ที่เดียว · หน้า /improvements import ไปใช้ ห้ามพิมพ์เลข 5 ซ้ำในหน้า */
@@ -29,7 +31,7 @@ export const A3_FRAMEWORKS = {
 /** ค่ากรอบที่ใช้ได้จริง — ค่าแปลก/ว่าง = pdca (กรอบเดียวกับที่แผนงานเก็บ) */
 export const normFramework = (f) => (f === 'dmaic' ? 'dmaic' : 'pdca');
 
-export const PHASE_META = {
+export const PHASE_META = themed({
   // PDCA — ตรงกับ PHASES ใน Improvements.jsx (สีเดียวกัน)
   plan:    { s: 'P', label: 'Plan',    color: '#4d9fff' },
   do:      { s: 'D', label: 'Do',      color: '#f59e0b' },
@@ -41,7 +43,7 @@ export const PHASE_META = {
   analyze: { s: 'A', label: 'Analyze', color: '#f59e0b' },
   improve: { s: 'I', label: 'Improve', color: '#22c55e' },
   control: { s: 'C', label: 'Control', color: '#a855f7' },
-};
+});
 
 /* ช่องของใบ A3 — **ช่องเดียวกันทั้ง 2 กรอบ** เปลี่ยนแค่ป้ายขั้นตอน
    (ข้อมูลชุดเดียว เล่าคนละภาษา — ไม่ใช่ใบคนละใบ)
@@ -78,12 +80,12 @@ const DMAIC_OF_PDCA = {
 
 /** ป้ายขั้นของ milestone ตามกรอบที่เลือก — ไม่ได้ระบุ phase = '–' (ห้ามเดาจากชื่อขั้น) */
 export function milestonePhaseLabel(phase, framework) {
-  if (!phase) return { s: '–', label: 'ยังไม่ระบุขั้น', color: '#8b8b96' };
+  if (!phase) return { s: '–', label: 'ยังไม่ระบุขั้น', color: themeHex('#8b8b96') };
   if (normFramework(framework) === 'dmaic') {
-    return DMAIC_OF_PDCA[phase] || { s: '–', label: 'ยังไม่ระบุขั้น', color: '#8b8b96' };
+    return DMAIC_OF_PDCA[phase] || { s: '–', label: 'ยังไม่ระบุขั้น', color: themeHex('#8b8b96') };
   }
   const m = PHASE_META[phase];
-  return m ? { s: m.s, label: m.label, color: m.color } : { s: '–', label: 'ยังไม่ระบุขั้น', color: '#8b8b96' };
+  return m ? { s: m.s, label: m.label, color: m.color } : { s: '–', label: 'ยังไม่ระบุขั้น', color: themeHex('#8b8b96') };
 }
 
 /**

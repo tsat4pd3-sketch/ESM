@@ -1,3 +1,4 @@
+-- ⛔ 22/12/2026 เลิกใช้ — ฐาน DR รวมเข้า thai_summit_esm แล้ว · ใช้ 20261223a_dr_close_anon_merged.sql (+ .rollback) แทน · ห้ามรัน
 -- ══ ระบบกรุ๊ป ขั้น "ปิด DR anon" — ฐาน DR ของ INET (thai_summit_2) เท่านั้น · 2026-12-07 ══════════════
 -- 🔴 ห้ามรันกับ Supabase (Product DB) — Render ยังใช้ anon กับ DR อยู่ · ไฟล์นี้อยู่ inet/migrations/group/ ด้วยเหตุนี้
 -- 📄 docs/modules/group-platform.md §ขั้น A

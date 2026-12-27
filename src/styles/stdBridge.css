@@ -29,6 +29,7 @@
 
   --green: #3ecf8e;
   --amber: #f5a524;
+  --chart-1: #338ced;  --chart-2: #e76624;   /* สีหมวดกราฟ STD `--c-cat-1/2` */
   --red:   #f06565;
   --blue:  #5ea6ff;
   --green-dim: rgba(62, 207, 142, 0.12);  --green-line: rgba(62, 207, 142, 0.40);
@@ -51,7 +52,7 @@
   --avatar-from: #4ad598;  --avatar-to:   #3ecf8e;
   --card-top:    #1c211d;  --card-bot:    #171b18;
   --hero-top:    rgba(62,207,142,0.16);  --hero-bot: rgba(62,207,142,0.10);
-  --modal-top:   #232924;  --modal-bot:   #1c211d;
+  --modal-top:   #171b18;  --modal-bot:   #171b18;  --panel-2: #1c211d;   /* 27/12 popup = STD `--c-panel` สีเดียว · `--panel-2` = `--c-panel-2` */
   --accent-top:  #3ecf8e;  --accent-bot:  #36c283;
   --bg2-top:     #1b201c;  --bg2-bot:     #171b18;
   --bg3-top:     #212721;  --bg3-bot:     #1c211d;
@@ -65,10 +66,13 @@
 
   --green: #1a5c38;
   --amber: #b45309;
+  --chart-1: #257de0;  --chart-2: #f47230;   /* สีหมวดกราฟ STD `--c-cat-1/2` */
   --red:   #c53030;
   --blue:  #1758ab;
-  --amber-dim: rgba(180, 83, 9, 0.10);   --amber-line: rgba(180, 83, 9, 0.40);
-  --red-dim:   rgba(197, 48, 48, 0.10);  --red-line:   rgba(197, 48, 48, 0.40);
+  /* 24/12 พื้นจางเตือน/อันตราย = ค่าทึบของ STD (`--c-warning-bg` · `--c-danger-bg` จาก build-tints.mjs ที่คำนวณให้ตัวหนังสือสีเดียวกันผ่าน 4.5)
+     เดิม rgba 10% ⇒ ซ้อนบนพื้นหน้า/การ์ดเทาแล้วตัวหนังสือส้ม/แดงเหลือ 3.9–4.4 (colorsweep THEME=light "จาง" 11 หน้า) */
+  --amber-dim: #faf3ee;                  --amber-line: rgba(180, 83, 9, 0.40);
+  --red-dim:   #f9eaea;                  --red-line:   rgba(197, 48, 48, 0.40);
   --blue-dim:  rgba(23, 88, 171, 0.10);  --blue-line:  rgba(23, 88, 171, 0.40);
 
   --core-head: #d6e2db;
@@ -80,15 +84,18 @@
   --muted:  #5f6b63;
 
   --bg3-top:     #f3f6f4;  --bg3-bot:     #eef2ef;
+  --modal-top:   #ffffff;  --modal-bot:   #ffffff;  --panel-2: #f7f9f7;
 }
 
 /* ─── Factory HMI ─── */
 [data-theme="hmi"] {
   --border:   #243552;
   --border2:  #364e75;
+  --modal-top: #111a2b;  --modal-bot: #111a2b;  --panel-2: #172338;
 
   --green: #22c55e;
   --amber: #f59e0b;
+  --chart-1: #338ced;  --chart-2: #e76624;   /* สีหมวดกราฟ STD `--c-cat-1/2` */
   --red:   #f06565;
   --blue:  #38bdf8;
   --green-dim: rgba(34, 197, 94, 0.14);   --green-line: rgba(34, 197, 94, 0.48);
@@ -114,7 +121,7 @@
 .card {
   border-radius: 12px;
   border-color: var(--border);
-  background: var(--card);
+  background-color: var(--card);   /* 22/12 เดิม `background:` ล้าง background-image ⇒ การ์ดทุกใบเสียพื้นไล่เฉด --card-surf (CLAUDE.md §ไล่เฉด) · ตั้งแค่สีพื้น */
 }
 
 /* ── 2. ตารางมาตรฐาน Core ทั้งระบบ (หัวทึบ --core-head · เส้นคอลัมน์ --core-grid · hover --core-pick) ── */
@@ -150,22 +157,30 @@
   box-shadow: none;
 }
 
-.card table tbody tr:hover td,
-.table-sticky table tbody tr:hover td {
-  background: var(--core-pick);
+/* 24/12 หัวตาราง = ตัวหนังสือหลัก (STD `table.ui-table thead th { color: var(--c-fg) }`)
+   หน้า/ชิ้นส่วนเก่าหลายสิบไฟล์ใส่ inline `color: var(--muted)` ที่ th ⇒ บนพื้น --core-head ธีมสว่างเหลือ 4.18 (ต่ำกว่า 4.5)
+   ⇒ ทับเฉพาะ th ที่ตั้งสีจาง (th ที่ตั้งสีสถานะเอง เช่นแดง/เขียว ไม่โดน) */
+table thead th[style*="color: var(--muted)"] {
+  color: var(--text) !important;
+}
+/* ตัวหนังสือรองในหัวตาราง (เช่น "15 คน" ใต้ชื่อคอลัมน์) ที่ตั้ง --muted = 4.18 บน --core-head ⇒ --text2 */
+table thead th [style*="color: var(--muted)"] {
+  color: var(--text2) !important;
+}
+
+/* 22/12 hover เฉพาะอุปกรณ์มีเมาส์ (UI-CONVENTIONS) — จอสัมผัสแตะแถวแล้วสีค้าง */
+@media (hover: hover) and (pointer: fine) {
+  .card table tbody tr:hover td,
+  .table-sticky table tbody tr:hover td {
+    background: var(--core-pick);
+  }
 }
 
 .table-sticky {
   -webkit-overflow-scrolling: touch;
 }
 
-/* ── 3. เมนูย่อยด้านซ้ายสไตล์ Core (เส้นเขียวซ้าย + พื้น --core-pick เมื่อเลือก) ── */
-.nav-link.active {
-  background: var(--core-pick);
-  color: var(--text);
-  font-weight: 700;
-  box-shadow: inset 3px 0 0 var(--accent);
-}
+/* ── 3. (22/12 ถอด .nav-link.active — ไม่มีลิงก์เมนูไหนใส่ class active · เมนูที่เลือกอยู่ใช้ navRow()/aria-current ใน App.jsx) ── */
 
 /* ── 4. แถบกรอง 1 แถว + รองรับมือถือ/แท็บเล็ต ── */
 .filter-bar {
@@ -177,10 +192,24 @@
   border-radius: 14px;
   border: 1px solid var(--border2);
 }
+/* 27/12 (user "สุ่มดูสีของ Popup สีก็ไม่ตรง") สีป๊อปอัปตาม STD `.ui-modal`: ตัวกล่อง = พื้นการ์ดสีเดียว (เดิมไล่เฉดเทาเขียว) ·
+   แถบปุ่มล่าง และช่องกรอก = `--panel-2` · ขอบช่องกรอก = เส้นเข้ม
+   ช่องกรอกของแต่ละหน้าเขียน `background: var(--bg3)` ไว้ในตัว ⇒ เปลี่ยนค่าตัวแปรที่ตัวช่องเอง ไม่ต้องแก้ทีละหน้า */
+.modal-foot { background: var(--panel-2); }
+.modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  --bg3: var(--panel-2);
+  --border: var(--border2);
+}
 
 @media (max-width: 640px) {
   .modal {
     border-radius: 16px 16px 0 0;
     max-width: 100vw;
+  }
+  /* 26/12 (คำสั่ง user "มือถือ ยังลอย") popup กลาง <Modal>: ชิดขอบล่างและเต็มความกว้างจริง — เดิมมุมล่างเหลี่ยมแบบแผ่นแล้ว แต่ตัวกล่องยังลอยกลางจอ */
+  .overlay > .modal[role="dialog"] {
+    width: 100% !important; max-height: 94% !important; margin: auto -12px -12px;   /* -12px = หักขอบของ .overlay */
+    flex-shrink: 0; min-width: calc(100% + 24px); border-width: 1px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
   }
 }

@@ -5,6 +5,7 @@ import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import SearchSelect from '../components/SearchSelect';
 import SearchInput from '../components/SearchInput';
+import Segmented from '../components/Segmented';
 import LineSelect from '../components/LineSelect';
 import ProductSelect from '../components/ProductSelect';
 import OrgScopePicker from '../components/OrgScopePicker';
@@ -31,6 +32,10 @@ import { askConfirm } from '../utils/askConfirm';
 import BusyButton from '../components/BusyButton';
 import ReorderButtons from '../components/ReorderButtons';
 import { IconButton } from '../components/IconButton';
+import Field, { useFieldCheck } from '../components/Field';
+
+/* กฎค่าผิด/ถูก (UI §6.63) — เดิมเลขนอกช่วงถูกดัดเป็นค่าใกล้สุดเงียบๆ ตอนบันทึก */
+const ROT_RULES = { default_sec: { int: true, min: ROT_LIMITS.minSec, max: ROT_LIMITS.maxSec }, pause_sec: { int: true, min: ROT_LIMITS.minPauseSec, max: ROT_LIMITS.maxPauseSec } };
 /* ══ 🔁 ตั้งค่าจอวนหน้า — /display-rotation ══════════════════════════════════════════
    2026-10-09 · คำสั่ง user: "แบบมีหน้า config ได้ ว่าจอ user นี้จะเปิดอะไรวนบ้าง"
    2026-10-14 · รอบ 2 (feedback หลังติดทีวี 13 จอ):
@@ -89,6 +94,7 @@ export default function DisplayRotation() {
   const [q, setQ] = useState('');
   const [selId, setSelId] = useState('');
   const [form, setForm] = useState(EMPTY);
+  const fc = useFieldCheck(form, ROT_RULES);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -217,6 +223,7 @@ export default function DisplayRotation() {
   const save = async () => {
     if (!selId || !canEdit) return;
     if (!canManageDisplay(mySections || [], tvSections, { allUnits })) { toast.error(tr("จอนี้อยู่นอกส่วนงานที่คุณดูแล")); return; }
+    if (!fc.attempt()) return;
     const items = cleanItemsForSave(form.items);
     const bad = items.find(it => !isValidRotationPath(it.path));
     if (bad) { toast.error(`${tr("ที่อยู่หน้าไม่ถูกต้อง")}: "${bad.path}" — ${tr("ต้องขึ้นต้นด้วย / และอยู่ในระบบนี้")}`); return; }
@@ -270,8 +277,8 @@ export default function DisplayRotation() {
 
   return (
     <Page>
-      <PageHeader title={tr('ตั้งค่าจอวนหน้า')} icon="🔁"
-        sub={tr('เลือกจอ → ตั้งหน้าที่วน หน้าละกี่วินาที (+ แท็บ/ไลน์ของแต่ละหน้า) · สั่งจอเปลี่ยนหน้าได้จากที่นี่')}
+      <PageHeader title={tr('ตั้งค่าจอวนหน้า')}
+        tools={[{ key: 'refresh', onClick: () => setReloadKey(k => k + 1) }]}
         actions={actions} />
 
       {loadErr && <div style={warnBox}>{tr('⚠ โหลดข้อมูลไม่ครบ:')} {loadErr} {tr('— รายการด้านล่างอาจไม่ครบ')}</div>}
@@ -292,7 +299,7 @@ export default function DisplayRotation() {
             {tr("ยังไม่มีบัญชีจอ (role จอแสดงผล) ในส่วนงานของคุณ — สร้าง/ตั้งส่วนงานบัญชีจอที่")} /add-user
           </div>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, alignContent: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 1fr))', gap: 6, alignContent: 'start' }}>
           {shown.map(a => {
             const plan = plans[a.id];
             const n = Array.isArray(plan?.items) ? plan.items.length : 0;
@@ -342,18 +349,18 @@ export default function DisplayRotation() {
                 <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>({tr("ปิด = เก็บรอบไว้ แต่จอค้างหน้าเดิม")})</span>
               </label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                <Field label={tr('ค่าตั้งต้น วินาที/หน้า')}>
+                <Field label={tr('ค่าตั้งต้น วินาที/หน้า')} fc={fc} name="default_sec">
                   <input type="number" min={ROT_LIMITS.minSec} max={ROT_LIMITS.maxSec} value={form.default_sec ?? ''} disabled={!canEdit}
                     onChange={e => setF('default_sec', e.target.value)} style={{ width: 110 }} />
                 </Field>
-                <Field label={tr('มีคนแตะจอ = หยุดวน (วินาที)')}>
+                <Field label={tr('มีคนแตะจอ = หยุดวน (วินาที)')} fc={fc} name="pause_sec">
                   <input type="number" min={ROT_LIMITS.minPauseSec} max={ROT_LIMITS.maxPauseSec} value={form.pause_sec ?? ''} disabled={!canEdit}
                     onChange={e => setF('pause_sec', e.target.value)} style={{ width: 110 }} />
                 </Field>
                 <Field label={tr('รีโหลดเต็มหน้า (ล้างหน่วยความจำทีวี)')}>
-                  <select value={form.reload_min ?? ''} disabled={!canEdit} onChange={e => setF('reload_min', e.target.value === '' ? '' : Number(e.target.value))}>
-                    {RELOAD_OPTS.map(o => <option key={tr(o.label)} value={o.v}>{tr(o.label)}</option>)}
-                  </select>
+                  <Segmented size="sm" value={String(form.reload_min ?? '')}
+                    onChange={v => { if (canEdit) setF('reload_min', v === '' ? '' : Number(v)); }}
+                    options={RELOAD_OPTS.map(o => ({ value: String(o.v), label: o.label, disabled: !canEdit }))} />
                 </Field>
               </div>
               <Field label={tr('ตำแหน่งที่ติดจอ / หมายเหตุ')}>
@@ -445,7 +452,7 @@ export default function DisplayRotation() {
                   ? <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'resume' })}>{tr('วนต่อ')}</button>
                   : <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'hold' })}>{tr('หยุดค้าง')}</button>}
                 <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'next' })}>{tr('ถัดไป ▶▶')}</button>
-                <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'reload' })} title={tr('ให้จอโหลดใหม่ — ใช้หลังบันทึกรอบใหม่')}>{tr('รีโหลดจอ')}</button>
+                <button type="button" style={btnGhost} disabled={!online || !canEdit} onClick={() => send({ type: 'reload' })} data-tip={tr('ให้จอโหลดใหม่ — ใช้หลังบันทึกรอบใหม่')}>{tr('รีโหลดจอ')}</button>
               </div>
               {savedPlayable.length > 0 && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -586,11 +593,11 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
             {defs.filter(d => paramVisible(d, params)).map(d => (
               <label key={d.key} style={{ display: 'grid', gap: 2, fontSize: 11, color: 'var(--muted)', minWidth: 0, alignContent: 'start' }}>
                 <span style={{ fontWeight: 700 }}>{tr(d.label)}</span>
+                {/* 🔴 ช่องเลือกในแถวนี้รับเฉพาะที่เลือกจากลิสต์ (opt) — พิมพ์ค้นเฉยๆ ห้ามล้างค่าเดิม · ล้าง = เลือกแถวแรก */}
                 {d.kind === 'select' && (
-                  <select value={params[d.key] || ''} disabled={!canEdit} onChange={e => setParam(d.key, e.target.value)}>
-                    <option value="">{tr('— ค่าเริ่มต้นของหน้า —')}</option>
-                    {d.options.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
-                  </select>
+                  <SearchSelect value={params[d.key] || ''} disabled={!canEdit} placeholder={tr('— ค่าเริ่มต้นของหน้า —')}
+                    options={[{ id: '', label: tr('— ค่าเริ่มต้นของหน้า —') }, ...d.options.map(o => ({ id: o.value, label: tr(o.label) }))]}
+                    onChange={({ id, opt }) => { if (opt) setParam(d.key, id); }} />
                 )}
                 {d.kind === 'section' && (
                   <SectionScopeSelect index={scopeIndex} failed={scopeFail} value={params[d.key] || ''} disabled={!canEdit}
@@ -640,27 +647,37 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
                     onChange={e => setParam(d.key, e.target.value)} style={{ width: 180 }} />
                 )}
                 {d.kind === 'orgdept' && (
-                  <select value={params[d.key] || ''} disabled={!canEdit || orgNodes == null} onChange={e => setParam(d.key, e.target.value)}>
-                    <option value="">{orgNodes == null ? tr("กำลังโหลดผังองค์กร…") : orgFail ? `⚠️ ${orgFail}` : ALL.dept}</option>
-                    {params[d.key] && !deptOptions.some(o => (d.valueAs === 'name' ? o.name : o.id) === params[d.key]) && (
-                      <option value={params[d.key]}>{`(${tr("ไม่พบในผังปัจจุบัน")}) ${params[d.key]}`}</option>
-                    )}
-                    {deptOptions.map(o => <option key={o.id} value={d.valueAs === 'name' ? o.name : o.id}>{tvSections.length === 1 ? o.name : `${o.sec} · ${o.name}`}</option>)}
-                  </select>
+                  <SearchSelect value={params[d.key] || ''} disabled={!canEdit || orgNodes == null}
+                    placeholder={orgNodes == null ? tr("กำลังโหลดผังองค์กร…") : orgFail ? `⚠️ ${orgFail}` : ALL.dept}
+                    options={[
+                      { id: '', label: orgNodes == null ? tr("กำลังโหลดผังองค์กร…") : orgFail ? `⚠️ ${orgFail}` : ALL.dept },
+                      ...(params[d.key] && !deptOptions.some(o => (d.valueAs === 'name' ? o.name : o.id) === params[d.key])
+                        ? [{ id: params[d.key], label: `(${tr("ไม่พบในผังปัจจุบัน")}) ${params[d.key]}` }] : []),
+                      ...deptOptions.map(o => ({ id: d.valueAs === 'name' ? o.name : o.id, label: tvSections.length === 1 ? o.name : `${o.sec} · ${o.name}` })),
+                    ]}
+                    onChange={({ id, opt }) => { if (opt) setParam(d.key, id); }} />
                 )}
                 {d.kind === 'station' && (
-                  <select value={params[d.key] || ''} disabled={!canEdit || srcOpts.station == null} onChange={e => setParam(d.key, e.target.value)}>
-                    <option value="">{srcState('station') || tr('— ค่าเริ่มต้นของหน้า (จุดงานแรก) —')}</option>
-                    {params[d.key] && !stationOpts.some(w => String(w.id) === params[d.key]) && <option value={params[d.key]}>{`(${tr("ไม่พบในรายการ")}) ${params[d.key]}`}</option>}
-                    {stationOpts.map(w => <option key={w.id} value={String(w.id)}>{`${w.line_name || '—'} · ${w.station_name || w.id}`}</option>)}
-                  </select>
+                  <SearchSelect value={params[d.key] || ''} disabled={!canEdit || srcOpts.station == null}
+                    placeholder={srcState('station') || tr('— ค่าเริ่มต้นของหน้า (จุดงานแรก) —')}
+                    options={[
+                      { id: '', label: srcState('station') || tr('— ค่าเริ่มต้นของหน้า (จุดงานแรก) —') },
+                      ...(params[d.key] && !stationOpts.some(w => String(w.id) === params[d.key])
+                        ? [{ id: params[d.key], label: `(${tr("ไม่พบในรายการ")}) ${params[d.key]}` }] : []),
+                      ...stationOpts.map(w => ({ id: String(w.id), label: `${w.line_name || '—'} · ${w.station_name || w.id}` })),
+                    ]}
+                    onChange={({ id, opt }) => { if (opt) setParam(d.key, id); }} />
                 )}
                 {d.kind === 'wtype' && (
-                  <select value={params[d.key] || ''} disabled={!canEdit || srcOpts.wtype == null} onChange={e => setParam(d.key, e.target.value)}>
-                    <option value="">{srcState('wtype') || tr('— ยังไม่เลือก —')}</option>
-                    {params[d.key] && Array.isArray(srcOpts.wtype) && !srcOpts.wtype.includes(params[d.key]) && <option value={params[d.key]}>{`(${tr("ไม่พบในทะเบียน")}) ${params[d.key]}`}</option>}
-                    {(Array.isArray(srcOpts.wtype) ? srcOpts.wtype : []).map(t => <option key={t} value={t}>{tr(t)}</option>)}
-                  </select>
+                  <SearchSelect value={params[d.key] || ''} disabled={!canEdit || srcOpts.wtype == null}
+                    placeholder={srcState('wtype') || tr('— ยังไม่เลือก —')}
+                    options={[
+                      { id: '', label: srcState('wtype') || tr('— ยังไม่เลือก —') },
+                      ...(params[d.key] && Array.isArray(srcOpts.wtype) && !srcOpts.wtype.includes(params[d.key])
+                        ? [{ id: params[d.key], label: `(${tr("ไม่พบในทะเบียน")}) ${params[d.key]}` }] : []),
+                      ...(Array.isArray(srcOpts.wtype) ? srcOpts.wtype : []).map(t => ({ id: t, label: tr(t) })),
+                    ]}
+                    onChange={({ id, opt }) => { if (opt) setParam(d.key, id); }} />
                 )}
                 {d.kind === 'storeline' && (
                   <span style={{ display: 'grid', gap: 2 }}>
@@ -692,7 +709,7 @@ function ItemRow({ i, it, n, canEdit, focused, onFocus, pageOptions, defaultSec,
           )}
           {defs && <div style={{ flex: 1 }} />}
           <input type="number" min={ROT_LIMITS.minSec} max={ROT_LIMITS.maxSec} value={it.sec ?? ''} disabled={!canEdit}
-            placeholder={`${Math.max(secOf({}, defaultSec), minSecForPath(it.path))} ${tr("วิ")}`} title={tr('วินาทีของหน้านี้ (ว่าง = ค่าตั้งต้น)')}
+            placeholder={`${Math.max(secOf({}, defaultSec), minSecForPath(it.path))} ${tr("วิ")}`} data-tip={tr('วินาทีของหน้านี้ (ว่าง = ค่าตั้งต้น)')}
             onChange={e => onChange({ sec: e.target.value === '' ? null : e.target.value })} style={{ width: 96 }} />
           {canEdit && (
             <span className="row-actions">
@@ -764,15 +781,6 @@ function PagePreview({ path }) {
         </div>
       )}
     </div>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--text2)', minWidth: 0 }}>
-      <span style={{ fontWeight: 700 }}>{label}</span>
-      {children}
-    </label>
   );
 }
 

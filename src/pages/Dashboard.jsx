@@ -1,3 +1,4 @@
+import { plannerChipsOf } from '../utils/plannerChips';
 import { useState, useEffect, useCallback, useMemo, useRef, useContext, Fragment } from 'react';
 import { CHECKIN_UNIT_COLS, logLineIdOf } from '../utils/checkinUnit';   // 📸 สังกัด ณ วันนั้นชนะทะเบียนวันนี้
 import { MoreMark } from '../components/InfoMore';
@@ -33,8 +34,9 @@ import { SKILL_LEVELS, getLevel } from '../utils/skillLevels';
 import { RATE, LIVE } from '../utils/refreshRates';
 import { coalesce } from '../utils/liveRefresh';
 import { visibleInterval } from '../utils/usePolling';
-import { positionAllCards, delayedCountOf, orderKeyOf, projectedFinishMs, planStatusOf, pushChainOf, dayDelaySummaryOf, planFramePct, stretchOverBreaks } from '../utils/heijunkaQueue';
+import { positionAllCards, delayedCountOf, orderKeyOf, projectedFinishMs, planStatusOf, pushChainOf, dayDelaySummaryOf, planFramePct, stretchOverBreaks, BAR_STATE_META, BAR_STATE_ORDER, barTipText } from '../utils/heijunkaQueue';
 import PlanSlipFrame from '../components/PlanSlipFrame';
+import { isCurrentHalf, shiftRowNowStyle, ShiftHalfTag } from '../components/ShiftNowMark';
 import { buildBoardCards } from '../utils/boardCards';
 import PlanSlipBar from '../components/PlanSlipBar';   // 📋 แถบ "หลุดแผนไปแค่ไหน" (เวลา+ยอด · 2026-09-30)
 import DowntimeBand from '../components/DowntimeBand';   // ⛔ แถบเครื่องหยุดเต็มความสูงแถว (2026-11-04)
@@ -55,6 +57,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { getWorkDate as getWorkDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
+import { autoCols } from '../utils/cardGrid';
 
 /* เกณฑ์ "อัตราการมาทำงาน" ของจอนี้ — การ์ดบนสุดกับการ์ดรายไลน์ต้องใช้ชุดเดียวกัน (2026-10-19)
    เดิมการ์ดไลน์ตัดที่ 80% และเอา 4M มาปนสีมาทำงาน ⇒ ไลน์มา 91% ขึ้น "⚠ Risk" · มา 82% ขึ้น "✓ Normal" */
@@ -1293,7 +1296,7 @@ export default function Dashboard({ view = 'timeline' }) {
             <div style={{ fontSize: T(14, 22), fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>
               {tr("สถานะไลน์ผลิต")}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: tv ? 'repeat(auto-fill, minmax(360px, 1fr))' : isUltra ? 'repeat(auto-fill, minmax(250px, 1fr))' : isWide ? 'repeat(auto-fill, minmax(230px, 1fr))' : 'repeat(auto-fill, minmax(200px, 1fr))', gap: isMobile ? 10 : 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: tv ? autoCols(360, 'fill') : isUltra ? 'repeat(auto-fill, minmax(250px, 1fr))' : isWide ? 'repeat(auto-fill, minmax(230px, 1fr))' : 'repeat(auto-fill, minmax(200px, 1fr))', gap: isMobile ? 10 : 14 }}>
               {renderOrder.flatMap((line, i) => {
                 /* สี = อัตรามาทำงานเทียบเกณฑ์เดียวกับการ์ดบนสุด เท่านั้น · 4M มีป้ายของมันเอง (มุมขวาบน) ห้ามปนสี
                    ไม่มีกำลังคนมาตรฐาน / ยังไม่มีใครเช็คชื่อ = เทา (ตัดสินไม่ได้ — ห้ามขึ้น 0% เหมือนไม่มีใครมา) */
@@ -1559,13 +1562,9 @@ export default function Dashboard({ view = 'timeline' }) {
             </div>
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 12, padding: '6px 10px', background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)' }}>
               {[
-                /* 🎨 พาเลต 5 สี (05/11): "เสร็จช้า" = เขียวเหมือนเสร็จ แยกด้วยไอคอน ✓! (เดิมส้ม — เฉดที่ 6) */
-                { t: 'info', icon: '▶', label: tr("กำลังผลิต") },
-                { t: 'good', icon: '✓', label: tr("เสร็จแล้ว") },
-                { t: 'good', icon: '✓!', label: tr("เสร็จ (ปิดช้ากว่ากำหนด)") },
-                { t: 'bad', icon: '!', label: tr("ล่าช้า") },
-                { t: 'warn', icon: '↷', label: tr("ยกยอดข้ามกะ") },
-                { t: 'none', icon: '⏪', label: tr("ยิงย้อนหลัง (backfill)") },
+                /* 🎨 สีแท่ง = `BAR_STATE_META` (utils/heijunkaQueue.js) ชุดเดียวกับ /management (22/12)
+                   ฟ้า ในกรอบ · เขียว ปิดทันกรอบ · ส้ม ยังไม่ปิดแต่เลยกรอบ · แดง ปิดเลยกรอบ */
+                ...BAR_STATE_ORDER.map(k => ({ t: BAR_STATE_META[k].tone, icon: BAR_STATE_META[k].icon, label: BAR_STATE_META[k].label })),
                 { t: 'bad', icon: '⛔', label: tr("Downtime (แถบบนแถว)") },
               ].map(item => (
                 <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -1577,13 +1576,13 @@ export default function Dashboard({ view = 'timeline' }) {
                   ⇒ คนอ่านว่าเป็น "แผนจากทีมวางแผน" ทั้งที่เป็นคิวที่ระบบไล่ให้เอง */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
                 data-tip={tr('กรอบเส้นประ = คิวตามอุดมคติที่ระบบไล่ให้จากใบที่เปิดไว้แล้ว — ไม่ใช่แผนของทีมวางแผน')}>
-                <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '2px dashed var(--text)', flexShrink: 0 }} />
-                <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('หลุดกรอบคิว')}</span>
+                <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '1.5px dashed var(--text)', opacity: 0.8, flexShrink: 0 }} />
+                <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('กรอบประขาว = อยู่ในแผน')}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-                data-tip={tr('ใบนี้อยู่ในกรอบคิวที่ระบบไล่ให้ — กรอบทับแท่งพอดี')}>
-                <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '1px dashed var(--muted)', opacity: 0.35, flexShrink: 0 }} />
-                <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('อยู่ในกรอบคิว')}</span>
+                data-tip={tr('ใบนี้หลุดกรอบคิว — แท่งที่ยื่นพ้นกรอบ = เวลาที่หลุด')}>
+                <span style={{ width: T(16, 24), height: T(16, 24), borderRadius: 'var(--r-xs)', border: '2px dashed var(--red)', flexShrink: 0 }} />
+                <span style={{ fontSize: T(12, 18), color: 'var(--muted)', fontWeight: 600 }}>{tr('กรอบประแดง = หลุดแผน')}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}
                 data-tip={tr('ยังไม่รู้ cycle time ⇒ คำนวณกรอบคิวให้ไม่ได้ — ไม่ใช่ "อยู่ในกรอบ"')}>
@@ -1822,7 +1821,7 @@ export default function Dashboard({ view = 'timeline' }) {
                             "ล้นออกขวาเท่าไหร่ = หลุดเท่านั้น" (ใบที่ตรงแผน กรอบจะทับแท่งพอดี = เหมือนเส้นขอบ ไม่รก)
                          · `slipped` ใช้เน้นเฉพาะใบที่หลุดจริง (กรอบเข้ม + เส้นปิดท้ายกรอบให้เห็นจุดที่แผนจบ) */
                       const { planLeftPct, planWidthPct, planSlipped, planUnknown } = planFramePct(item, hs, pctPerMs);
-                      return { o: item.o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs: item.endMs, isDelayed: item.isDelayed, isLateDone: item.isLateDone, startMs: item.startMs, occupiedEndMs: item.occupiedEndMs, planLeftPct, planWidthPct, planStartMs: item.planStartMs, plannedEndMs: item.plannedEndMs, planSlipped, planUnknown };
+                      return { o: item.o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs: item.endMs, isDelayed: item.isDelayed, isLateDone: item.isLateDone, startMs: item.startMs, occupiedEndMs: item.occupiedEndMs, planLeftPct, planWidthPct, planStartMs: item.planStartMs, plannedEndMs: item.plannedEndMs, planSlipped, planUnknown, barState: item.barState, barTip: barTipText(item, fmtMs) };
                     };
 
                     // เรียงตามเวลาเริ่มจริง แล้วต่อคิวในแถวเดียวกัน (ไม่สร้างแถวใหม่) — แต่ละการ์ดเริ่มได้ไม่ก่อนการ์ดก่อนหน้าสิ้นสุด
@@ -1899,11 +1898,14 @@ export default function Dashboard({ view = 'timeline' }) {
                             const room = (i + 1 < positioned.length ? positioned[i + 1].leftPct : 100) - positioned[i].leftPct;
                             positioned[i].widthPct = Math.max(0, Math.min(Math.max(positioned[i].widthPct, Math.min(minPct, room)), room));
                           }
-                          return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped, planUnknown }, oi) => {
+                          return positioned.map(({ o, leftPct, widthPct, tailLeftPct, tailWidthPct, realEndMs, isDelayed, isLateDone, startMs, occupiedEndMs, planLeftPct, planWidthPct, planStartMs, plannedEndMs, planSlipped, planUnknown, barState, barTip }, oi) => {
                           if (leftPct >= 100) return null;
-                          const statusTone  = o.isDone ? 'good' : isDelayed ? 'bad' : o.isCarry ? 'warn' : 'info';   // เสร็จช้า = เขียว + ป้าย (พาเลต 5 สี)
+                          /* 🎨 สีแท่ง = `barState` จากคิวกลาง (ฟ้า/เขียว/ส้ม/แดง เทียบกรอบ · 22/12) — **ห้ามตั้งสีเองในหน้า** */
+                          const barMeta = BAR_STATE_META[barState] || BAR_STATE_META.unknown;
+                          const statusTone  = barMeta.tone;
                           const statusColor = toneVar(statusTone);
-                          const icon = o.isDone ? (isLateDone ? '✓!' : '✓') : isDelayed ? '!' : o.isCarry ? '↷' : o.is_manual ? '' : '▶';
+                          const barAlert = barState === 'at_risk' || barState === 'done_late';
+                          const icon = barState === 'on_plan' && o.is_manual ? '' : barMeta.icon;
                           const doneQty  = o.isDone ? (o.qty_ok ?? o.qty ?? 0) : (o.qty_actual ?? 0);
                           // fill ต่อเนื่องตามแกนเวลาทั้งใบ — ใบที่คร่อม 2 กะถูกตัดเป็น 2 ท่อน ถ้าคิด % แยกต่อท่อน
                           // จะเห็น "กะดึกเข้มทั้งที่กะเช้ายังไม่เต็ม" (เคยพัง user ทัก 2026-07-13): ท่อนเช้าต้องเต็มก่อน แล้วค่อยไหลเข้าท่อนดึก
@@ -1928,14 +1930,14 @@ export default function Dashboard({ view = 'timeline' }) {
                             : '';
                           return (
                             <Fragment key={o.prod_no || oi}>
-                            <div data-tip={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")}${isLateDone ? ` ✓${tr("เสร็จ (ช้ากว่ากำหนด")}${Math.round((new Date(o.confirmed_at).getTime()-realEndMs)/60000)}${tr("นาที")})` : isDelayed ? ` ⚠️${tr("ช้า")}${Math.round((nowMs-realEndMs)/60000)}${tr("นาที ยังไม่ปิด — ใบถัดไปถูกดันไปต่อท้าย")}` : o.isDone ? tr(' ✓เสร็จ') : ` →${fmtMs(realEndMs)}`}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
+                            <div data-tip={`${o.prod_no || ''} ${o.mat_no || ''} — ${o.qty}${tr("ชิ้น")} · ${barTip}${isOverCap ? ` 🔴 ${tr("เป้าล้นกรอบวันงาน")} +${(overMs / 3600000).toFixed(1)} ${tr("ชม. — ต้องยกยอดข้ามกะ/เพิ่มกำลังผลิต")}` : ''}${blameText}${causeText}`}
                               style={{
                                 position: 'absolute', top: 4, bottom: 4,
                                 left: `${leftPct}%`, width: `${widthPct}%`, minWidth: 2,
                                 background: toneDim(statusTone),
-                                border: `1.5px solid ${(o.isDone || isDelayed || isLateDone) ? statusColor : toneLine(statusTone)}`,
+                                border: `1.5px solid ${(o.isDone || barAlert) ? statusColor : toneLine(statusTone)}`,
                                 borderRadius: 'var(--r-xs)', overflow: 'hidden',
-                                boxShadow: (isDelayed || isLateDone) ? `0 0 6px ${toneLine(statusTone)}` : 'none',
+                                boxShadow: barAlert ? `0 0 6px ${toneLine(statusTone)}` : 'none',
                                 cursor: 'default', zIndex: 1,
                               }}>
                               {/* ใบ manual: fill เข้มขึ้นตามสัดส่วนยอดสะสม (alpha 0.30→0.75) ครบเป้า = เขียว — เห็นชัดว่าเหลืออีกเท่าไหร่จบ
@@ -1974,8 +1976,9 @@ export default function Dashboard({ view = 'timeline' }) {
                                 style={{
                                   position: 'absolute', top: 4, bottom: 4,
                                   left: `${tailLeftPct}%`, width: `${tailWidthPct}%`,
-                                  background: 'repeating-linear-gradient(45deg, var(--red)33 0px, var(--red)33 4px, var(--red)12 4px, var(--red)12 8px)',
-                                  border: '1.5px dashed var(--red)aa', borderLeft: 'none',
+                                  /* ส้ม = "ยังไม่ปิด แต่เลยกรอบ" (แดงสงวนให้ "ปิดแล้วแต่ช้า" · 22/12) */
+                                  background: 'repeating-linear-gradient(45deg, var(--amber-line) 0px, var(--amber-line) 4px, var(--amber-dim) 4px, var(--amber-dim) 8px)',
+                                  border: '1.5px dashed var(--amber)', borderLeft: 'none',
                                   borderRadius: '0 4px 4px 0', zIndex: 1, pointerEvents: 'none',
                                 }} />
                             )}
@@ -1994,134 +1997,16 @@ export default function Dashboard({ view = 'timeline' }) {
                     // กะเช้า: OT ต่อท้ายกะ — เลิกปกติ 17:30, OT ได้ถึง 20:00
                     // กะดึก: OT อยู่หัวกะ — เข้าปกติ 22:30–08:00 แต่ถ้าเปิด OT จะเข้า 20:00 แทน
                     //   คำถามที่ต้องตอบก่อนกะดึกเริ่ม: งานที่เห็นทั้งหมด เข้า 22:30 ทันก่อน 08:00 มั้ย ถ้าไม่ทันต้องเรียกเข้า 20:00
-                    const plannerChips = (() => {
-                      const DAY_REG_END   = gridStartMs + 9.5  * 3600000;  // 17:30
-                      const DAY_OT_END    = gridStartMs + 12   * 3600000;  // 20:00
-                      const NIGHT_OT_IN   = gridStartMs + 12   * 3600000;  // 20:00 (เข้าแบบเปิด OT)
-                      const NIGHT_REG_IN  = gridStartMs + 14.5 * 3600000;  // 22:30 (เข้าปกติ)
-                      const FRAME_END     = gridEndMs;                     // 08:00
-                      // จำลองเวลาเสร็จ: เริ่มจาก startMs ใส่เนื้องาน workMs แล้วยืดคร่อมช่วงพักที่ทับ
-                      /* 🔴 ยืดคร่อมเวลาพัก = `stretchOverBreaks()` (utils/heijunkaQueue.js) เท่านั้น
-                         คอมเมนต์ของมันเขียนไว้เองว่า "ต้องเป็นฟังก์ชันเดียว · ก๊อป 2 ที่แล้วดริฟท์แน่"
-                         แต่ 13/11 เจอ **ก๊อปซ้ำ 3 ชุด**ในหน้า (MG 1 · DB 2) — ยุบแล้ว ห้าม inline กลับมา */
-                      const finishFrom = (startMs, workMs) =>
-                        stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(lineName));
-                      const chips = [];
-                      ['day', 'night'].forEach(shift => {
-                        let remainCards = 0, remainQty = 0, projEndMs = null, noCt = 0, workMs = 0, started = false;
-                        productRows.forEach(row => {
-                          positionedForCards(row.cards).forEach(item => {
-                            if (item.o.shift !== shift) return;
-                            if (item.o.isDone || (item.o.qty_actual || 0) > 0) started = true;
-                            if (item.o.isDone || item.o.isCarry) return;
-                            remainCards++;
-                            const rq = Math.max(0, (item.o.qty || 0) - (item.o.qty_actual || 0));
-                            remainQty += rq;
-                            const ct = ctByMatNo[item.o.mat_no] || 0;
-                            if (ct > 0) workMs += rq * ct * 1000; else noCt++;
-                            const end = Math.max(item.endMs, item.occupiedEndMs);
-                            projEndMs = projEndMs == null ? end : Math.max(projEndMs, end);
-                          });
-                        });
-                        // 📡 EDI fallback: กะดึกยังไม่เปิดใบผลิตเลย — ใช้รอบส่งลูกค้าของพรุ่งนี้ตอบว่าต้องเรียกเข้า 20:00 มั้ย
-                        if (shift === 'night' && !remainCards && !isHistorical && !isFutureDay && nowMs < gridStartMs + 14.5 * 3600000) {
-                          const ediForLine = ediOrders.filter(o => {
-                            const ln = lineByMat[o.mat_no];
-                            return ln && (childParentMap[ln] || ln) === lineName && o.due_date > boardDate;
-                          });
-                          // หัก stock FG พร้อมส่งใน warehouse ออกก่อน — ต้องผลิตคืนนี้เฉพาะส่วนที่ขาดจริง
-                          const demandByMat = {};
-                          ediForLine.forEach(o => { demandByMat[o.mat_no] = (demandByMat[o.mat_no] || 0) + Number(o.qty); });
-                          let ediQty = 0, w = 0, noCtQty = 0, stockUsed = 0;
-                          Object.entries(demandByMat).forEach(([mat, q]) => {
-                            const used = Math.min(fgStockByMat[mat] || 0, q);
-                            stockUsed += used;
-                            const net = q - used;
-                            if (net <= 0) return;
-                            ediQty += net;
-                            const ct = ctByMatNo[mat] || 0;
-                            if (ct > 0) w += net * ct * 1000; else noCtQty += net;
-                          });
-                          const grossQty = Object.values(demandByMat).reduce((a, q) => a + q, 0);
-                          if (ediQty <= 0 && stockUsed > 0) {
-                            chips.push({ color: 'var(--green)', text: `EDI ${tr("ส่งพรุ่งนี้")} ${grossQty.toLocaleString()} ${tr("ชิ้น — stock พร้อมส่งครอบทั้งหมด ไม่ต้องผลิตเพิ่มคืนนี้")}` });
-                          }
-                          if (ediQty > 0) {
-                            const NIGHT_OT_IN2 = gridStartMs + 12 * 3600000, NIGHT_REG_IN2 = gridStartMs + 14.5 * 3600000;
-                            const stockNote = stockUsed > 0 ? ` · ${tr("หัก")} stock ${stockUsed.toLocaleString()} ${tr("แล้ว")}` : '';
-                            /* 🔴 ยืดคร่อมเวลาพัก = `stretchOverBreaks()` (utils/heijunkaQueue.js) เท่านั้น
-                               คอมเมนต์ของมันเขียนไว้เองว่า "ต้องเป็นฟังก์ชันเดียว · ก๊อป 2 ที่แล้วดริฟท์แน่"
-                               แต่ 13/11 เจอ **ก๊อปซ้ำ 3 ชุด**ในหน้า (MG 1 · DB 2) — ยุบแล้ว ห้าม inline กลับมา */
-                            const finishFrom2 = (startMs, workMs) =>
-                              stretchOverBreaks(startMs, startMs + workMs, allBreaksOnce(lineName));
-                            if (w <= 0) {
-                              chips.push({ color: 'var(--muted)', text: `EDI: ${tr("งานส่งพรุ่งนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น แต่ไม่มี cycle time — คาดการณ์ไม่ได้")}${stockNote}` });
-                            } else {
-                              const nf = finishFrom2(Math.max(NIGHT_REG_IN2, nowMs), w);
-                              const tail = noCtQty > 0 ? ` (+${noCtQty.toLocaleString()} ${tr("ชิ้นไม่มี")} CT)` : '';
-                              if (nf <= gridEndMs) {
-                                chips.push({ color: 'var(--green)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เข้าปกติ 22:30 ทัน คาดเสร็จ")} ~${fmtMs(nf)}${tail}` });
-                              } else {
-                                const of2 = finishFrom2(Math.max(NIGHT_OT_IN2, nowMs), w);
-                                if (of2 <= gridEndMs) {
-                                  chips.push({ color: 'var(--amber)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("ควรเรียกเข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)} · ${tr("ถ้าเข้า 22:30 จบ")} ~${fmtMs(nf)})${tail}` });
-                                } else {
-                                  chips.push({ color: 'var(--red)', text: `EDI ${tr("ต้องผลิตคืนนี้")} ${ediQty.toLocaleString()} ${tr("ชิ้น")}${stockNote} — ${tr("เกินกำลังแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(of2)}) ${tr("วางแผนล่วงหน้า")}${tail}` });
-                                }
-                              }
-                            }
-                          }
-                          return;
-                        }
-                        if (!remainCards) return;
-                        const sLabel = shift === 'day' ? '' : '';
-                        if (isHistorical) {
-                          chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("งานไม่จบในกะ")} ${remainCards} ${tr("ใบ")} (~${remainQty.toLocaleString()} ${tr("ชิ้น")})` });
-                          return;
-                        }
-                        if (isFutureDay || projEndMs == null) return;
-                        if (noCt === remainCards) {
-                          chips.push({ color: 'var(--muted)', text: `${sLabel} ${tr("คาดการณ์ไม่ได้ — งานค้าง")} ${remainCards} ${tr("ใบไม่มี")} cycle time` });
-                          return;
-                        }
-                        if (shift === 'day') {
-                          const projLabel = `~${fmtMs(projEndMs)}`;
-                          const otMin = Math.ceil((projEndMs - DAY_REG_END) / 60000);
-                          if (projEndMs <= DAY_REG_END) {
-                            chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบในเวลาปกติ (ก่อน 17:30) ไม่ต้องเปิด")} OT` });
-                          } else if (projEndMs <= DAY_OT_END) {
-                            chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("ต้องเปิด")} OT ~${otMin} ${tr("นาที (เลิก 17:30 → ผลิตถึง")} ${projLabel})` });
-                          } else {
-                            chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกินกรอบ OT (20:00) ควรวางแผนยกยอด/เพิ่มกำลังผลิต")}` });
-                          }
-                          return;
-                        }
-                        // ── กะดึก ──
-                        if (nowMs < NIGHT_REG_IN && !started) {
-                          // ยังไม่เริ่มกะดึก → โหมดตัดสินใจ: เข้า 22:30 ทันมั้ย หรือต้องเรียกเข้า 20:00 (เปิด OT หัวกะ)
-                          const normalFinish = finishFrom(Math.max(NIGHT_REG_IN, nowMs), workMs);
-                          if (normalFinish <= FRAME_END) {
-                            chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("เข้างานปกติ 22:30 ทัน — คาดเสร็จ")} ~${fmtMs(normalFinish)} (${tr("ก่อน 08:00) ไม่ต้องเปิด")} OT` });
-                          } else {
-                            const otFinish = finishFrom(Math.max(NIGHT_OT_IN, nowMs), workMs);
-                            if (otFinish <= FRAME_END) {
-                              chips.push({ color: 'var(--amber)', text: `${sLabel} ${tr("ต้องเปิด OT เข้า 20:00 — คาดเสร็จ")} ~${fmtMs(otFinish)} (${tr("ถ้าเข้า 22:30 จะจบ")} ~${fmtMs(normalFinish)} ${tr("เกิน")} 08:00)` });
-                            } else {
-                              chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("เกินกำลังกะดึกแม้เข้า 20:00 (คาดเสร็จ")} ~${fmtMs(otFinish)}) — ${tr("ควรวางแผนยกยอด/เพิ่มกำลัง")}` });
-                            }
-                          }
-                          return;
-                        }
-                        // กะดึกเริ่มผลิตแล้ว → ใช้คิวจริงเทียบขอบกะ 08:00
-                        const projLabel = `~${fmtMs(projEndMs)}`;
-                        if (projEndMs <= FRAME_END) {
-                          chips.push({ color: 'var(--green)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("จบภายในกะ (ก่อน")} 08:00)` });
-                        } else {
-                          chips.push({ color: 'var(--red)', text: `${sLabel} ${tr("คาดเสร็จ")} ${projLabel} — ${tr("เกิน 08:00 ควรวางแผนยกยอดไปกะถัดไป")}` });
-                        }
-                      });
-                      return chips;
-                    })();
+                    // 📡 รอบส่งลูกค้าหลังวันบนบอร์ด ของไลน์นี้ — ใช้ตอบกะดึกที่ยังไม่เปิดใบเลย
+                    const ediDemand = {};
+                    ediOrders.forEach(o => {
+                      const ln = lineByMat[o.mat_no];
+                      if (ln && (childParentMap[ln] || ln) === lineName && o.due_date > boardDate) ediDemand[o.mat_no] = (ediDemand[o.mat_no] || 0) + Number(o.qty);
+                    });
+                    const plannerChips = plannerChipsOf({
+                      items: productRows.flatMap(row => positionedForCards(row.cards)), ctByMatNo, breaks: allBreaksOnce(lineName),
+                      gridStartMs, gridEndMs, nowMs, isHistorical, isFutureDay, fmtMs, edi: { demandByMat: ediDemand, stockByMat: fgStockByMat },
+                    });
 
                     const plannerStrip = plannerChips.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--border2)', background: 'var(--bg2)' }}>
@@ -2252,12 +2137,16 @@ export default function Dashboard({ view = 'timeline' }) {
                                 </div>
                               </div>
                               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                                {HALVES.map(half => (
-                                  <div key={half.key} style={{ height: T(36, 48), display: 'flex', position: 'relative', borderTop: half.key === 'pm' ? '1px dashed var(--border)' : 'none' }}>
+                                {HALVES.map(half => {
+                                  /* ▶ กะที่กำลังเดินอยู่ = พื้นฟ้าจาง + แถบซ้าย + ป้าย (ของกลาง ShiftNowMark · 22/12) */
+                                  const nowHalf = isCurrentHalf(half, nowMs);
+                                  return (
+                                  <div key={half.key} style={{ height: T(36, 48), display: 'flex', position: 'relative', borderTop: half.key === 'pm' ? '1px dashed var(--border)' : 'none', ...shiftRowNowStyle(nowHalf) }}>
                                     {renderTimeline(row.cards, half, `${half.key}-${ri}`, row.line || lineName)}
-                                    <span style={{ position: 'absolute', left: 3, bottom: 1, fontSize: T(11, 17), opacity: 0.55, zIndex: 2, pointerEvents: 'none' }}>{half.key === 'am' ? <><Icon glyph="☀️" size="1em" /></> : <><Icon glyph="🌙" size="1em" /></>}</span>
+                                    <ShiftHalfTag half={half} active={nowHalf} fontSize={T(11, 17)} />
                                   </div>
-                                ))}
+                                  );
+                                })}
                               </div>
                             </div>
                           );

@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { readFileSync, readdirSync } from 'node:fs';
-import { median, percentile, observedCtOfOrder, summarizeObservedCt, SAMPLE_RULES } from '../ctReview.js';
+import { median } from '../median.js';
+import { percentile, observedCtOfOrder, summarizeObservedCt, SAMPLE_RULES } from '../ctReview.js';
 
 const SESSION = { work_date: '2026-09-15', shift: 'day', start_time: '08:00:00', end_time: '20:00:00' };
 const ord = (from, to, qty) => ({ opened_at: `2026-09-15T${from}:00`, confirmed_at: `2026-09-15T${to}:00`, qty_ok: qty });

@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { themeHex, themed } from './statusTone.js';
 // Rank อะไหล่ A/B/C ตาม WI-JIG-010 "การแบ่งหมวดหมู่ตามความสำคัญ Spare part" (Rev.00 · Effective 07/04/2026)
 // ── ตารางที่ 1 (แกนตั้ง = จำนวนการใช้เฉลี่ยต่อเดือน · แกนนอน = Leadtime) ────────────
 //                    │ <15 วัน │ <45 วัน │ >45 วัน
@@ -13,11 +14,11 @@ import { tr } from './i18n.js';
 // ไฟล์นี้เป็น pure function ทั้งหมด (ไม่แตะ DB/DOM) — แก้เกณฑ์ที่นี่ที่เดียว
 // ⚠️ ห้าม hardcode เกณฑ์ Rank ซ้ำในหน้าใดๆ ให้เรียกผ่าน util นี้เสมอ
 
-export const RANK_META = {
+export const RANK_META = themed({
   A: { key: 'A', label: 'A', color: '#ef4444', bg: 'rgba(239,68,68,0.12)',  desc: 'ต้องมีมากกว่าค่า Safety Stock เสมอ', short: 'สำคัญสูง — ห้ามขาด' },
   B: { key: 'B', label: 'B', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)', desc: 'มี Safety Stock',                    short: 'สำคัญปานกลาง — มีสำรอง' },
   C: { key: 'C', label: 'C', color: '#22c55e', bg: 'rgba(34,197,94,0.12)',  desc: 'ไม่มี Safety Stock',                 short: 'สำคัญต่ำ — สั่งเมื่อใช้' },
-}
+})
 
 // เกณฑ์ตาม WI-JIG-010 = **ค่าตั้งต้นของทุกทีม** (แก้ที่นี่ที่เดียวถ้า WI ออก Rev. ใหม่)
 // 🔴 2026-12-08 · คำสั่ง user: "spare part แยกตั้ง rank เอง เกณฑ์ไม่เท่ากัน
@@ -214,8 +215,8 @@ export function stockState(part = {}) {
   const qty = Number(part.stock_qty) || 0
   const min = Number(part.min_qty) || 0
   const max = Number(part.max_qty) || 0
-  if (qty <= 0) return { key: 'out', label: 'หมด', color: '#ef4444' }
-  if (min > 0 && qty <= min) return { key: 'low', label: 'ต่ำกว่าขั้นต่ำ', color: '#f59e0b' }
-  if (max > 0 && qty > max) return { key: 'over', label: 'เกินสูงสุด', color: '#38bdf8' }
-  return { key: 'ok', label: tr("ปกติ"), color: '#22c55e' }
+  if (qty <= 0) return { key: 'out', label: 'หมด', color: themeHex('#ef4444') }
+  if (min > 0 && qty <= min) return { key: 'low', label: 'ต่ำกว่าขั้นต่ำ', color: themeHex('#f59e0b') }
+  if (max > 0 && qty > max) return { key: 'over', label: 'เกินสูงสุด', color: themeHex('#38bdf8') }
+  return { key: 'ok', label: tr("ปกติ"), color: themeHex('#22c55e') }
 }

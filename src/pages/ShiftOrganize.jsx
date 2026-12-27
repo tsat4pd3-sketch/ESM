@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useMemo } from 'react';
+import SortTable from '../components/SortTable';
 import { orgValues, sortLike } from '../utils/listOrder';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { supabase } from '../supabaseClient';
@@ -29,6 +30,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { askConfirm } from '../utils/askConfirm';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { fmtDate as fmtDateDMY } from '../utils/dateFormat';
 function getWeekDates(refDate) {
   const d = new Date(refDate);
   const day = d.getDay();
@@ -579,7 +581,7 @@ export default function ShiftOrganize() {
 
       {/* Weekly Shift Table — overflowX: ตารางกว้าง ~610px ให้เลื่อนแนวนอนบนมือถือ (desktop ไม่มี scrollbar เพราะพื้นที่พอ) */}
       <div className="card table-sticky" style={{ marginBottom: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <table>
+        <SortTable>
           <thead>
             <tr>
               <th style={{ ...coreTh, minWidth: 180 }}>{tr('ไลน์ผลิต')}</th>
@@ -670,7 +672,7 @@ export default function ShiftOrganize() {
               );
             })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
 
       {canEdit && (
@@ -694,7 +696,7 @@ export default function ShiftOrganize() {
             {!canEdit && canEditDept && myUnit && <> · <b style={{ color: 'var(--green)' }}>{tr('บัญชีนี้แก้ได้เฉพาะ')} {mySection}</b> {tr('หน่วยงานอื่นดูได้อย่างเดียว')}</>}
           </div>
           <div className="card table-sticky" style={{ marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-            <table>
+            <SortTable>
               <thead>
                 <tr>
                   <th style={{ ...coreTh, minWidth: 180 }}>{tr('หน่วยงาน')}</th>
@@ -770,7 +772,7 @@ export default function ShiftOrganize() {
                   );
                 })}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </>
       )}
@@ -806,7 +808,7 @@ export default function ShiftOrganize() {
       </div>
 
       <div className="card table-sticky" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <table style={{ minWidth: 500 }}>
+        <SortTable style={{ minWidth: 500 }}>
           <thead>
             <tr>
               <th style={coreTh}>{tr('วันที่')}</th>
@@ -827,7 +829,7 @@ export default function ShiftOrganize() {
             )}
             {overrides.map(o => (
               <tr key={o.id}>
-                <td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{o.work_date}</td>
+                <td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{fmtDateDMY(o.work_date)}</td>
                 <td style={{ fontSize: 12, color: 'var(--blue)', fontFamily: 'var(--font-display)' }}>{o.employees?.employee_id_code}</td>
                 <td style={{ fontSize: 13 }}>{o.employees?.name}</td>
                 <td style={{ textAlign: 'center' }}>
@@ -848,7 +850,7 @@ export default function ShiftOrganize() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortTable>
       </div>
 
       {/* Shift Merge Events */}
@@ -866,7 +868,7 @@ export default function ShiftOrganize() {
         )}
       </div>
       <div className="card table-sticky" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginBottom: 8 }}>
-        <table style={{ minWidth: 560 }}>
+        <SortTable style={{ minWidth: 560 }}>
           <thead>
             <tr>
               <th style={coreTh}>{tr('ขอบเขต')}</th>
@@ -898,8 +900,8 @@ export default function ShiftOrganize() {
                     {cnt !== null && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--muted)' }}>({cnt} {tr("คน")})</span>}
                     {isActive && <span style={{ marginLeft: 6, fontSize: 11, padding: '2px 6px', borderRadius: 'var(--r-xs)', background: 'var(--red-dim)', color: 'var(--red)', fontWeight: 700 }}>{tr('กำลังใช้งาน')}</span>}
                   </td>
-                  <td style={{ textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{evt.start_date}</td>
-                  <td style={{ textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{evt.end_date}</td>
+                  <td style={{ textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{fmtDateDMY(evt.start_date)}</td>
+                  <td style={{ textAlign: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>{fmtDateDMY(evt.end_date)}</td>
                   <td style={{ textAlign: 'center' }}>
                     <span style={{
                       padding: '3px 10px', borderRadius: 'var(--r-xs)', fontSize: 12, fontWeight: 700,
@@ -919,7 +921,7 @@ export default function ShiftOrganize() {
               );
             })}
           </tbody>
-        </table>
+        </SortTable>
       </div>
       <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 24, padding: '0 4px' }}>
         {tr("เหตุการณ์ยุบกะจะ override ตาราง A/B ปกติ แต่ shift override รายบุคคลจะยังมีสิทธิ์สูงสุด")}

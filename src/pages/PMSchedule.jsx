@@ -1,7 +1,7 @@
 import { useState, useEffect, useContext, useMemo, useRef } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useMergeParams } from '../utils/useTabParam'
-import { canWriteTeam, teamBlockText, teamsForUser } from '../utils/mtnTeams'
+import { canWriteTeam, teamBlockText, pmTeamsForUser } from '../utils/mtnTeams'
 import { supabaseDR } from '../supabaseClient'
 import { DEPT_LABEL, dueStatusDefer, deferActive, STATUS_META, computeNextDue, daysUntilDue, cycleLabel, cycleDaysOf, CYCLE_PRESETS, freqForCycle, ymdBangkok } from '../lib/pmSchedule'
 import { setChecklistFrequency } from '../lib/pmChecklists'
@@ -39,6 +39,7 @@ import { askConfirm } from '../utils/askConfirm';
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
+import { edgeFnUrl } from '../utils/edgeFnUrl';
 // role ที่ควรขึ้นก่อนตอนเลือก "ผู้ที่ตกลงเลื่อนด้วย" (prefer ไม่ restrict — ตกลงทางโทรศัพท์กับใครก็พิมพ์ได้)
 const AGREE_ROLES = ['planner_store', 'supervisor', 'manager']
 
@@ -156,7 +157,7 @@ export default function PMSchedule() {
   const { role, fullName, uid, mtnTeams: userMtnTeams, sections: scopeSecs, allUnits } = useContext(UserContext)
   /* 🔐 ชั้นที่ 3 ฝั่งช่าง — หน้านี้เขียน `pm_plans` (ตารางเดียวกับ PMCheckData/PMSetup ที่ปิดไปแล้ว)
      ด้วย `?dept=` ตรงๆ ⇒ เป็น "ประตูที่สาม" ของการเลื่อนรอบ PM ข้ามทีม (QC audit 15/10) */
-  const myTeams = useMemo(() => teamsForUser(userMtnTeams, scopeSecs), [userMtnTeams, scopeSecs])
+  const myTeams = useMemo(() => pmTeamsForUser(userMtnTeams, scopeSecs), [userMtnTeams, scopeSecs])   // + ทีม PM อย่างเดียว (PD TECH · 22/12)
   const deptWrite = useMemo(() => canWriteTeam(myTeams, department, { allUnits, role }),
     [myTeams, department, allUnits, role])
   const deptGuard = (what) => {
@@ -820,7 +821,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
     }), tr("บันทึกประวัติเลื่อน PM"));
     // แจ้ง Telegram (best-effort ไม่บล็อก)
     try {
-      await fetch('https://ewhdfqwfwofivojtsizn.supabase.co/functions/v1/send-notification', {
+      await fetch(edgeFnUrl('send-notification'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event: 'pm_deferred', pm: {
           equip: `${row.eq?.machine_no ? row.eq.machine_no + ' ' : ''}${eqName}`.trim(),
@@ -841,7 +842,6 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{tr('เลื่อนไปวันที่')}
             <input type="date" value={toDue} onChange={e => setToDue(e.target.value)} style={{ ...inp, marginTop: 4 }} />
-            {toDue && <span style={{ fontSize: 11, color: 'var(--muted)' }}>= {new Date(toDue).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
           </label>
           <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{tr('เหตุผลการเลื่อน *')}
             <textarea value={reason} onChange={e => setReason(e.target.value)} placeholder={tr('เช่น คิวผลิตแน่น ผลิตไม่หยุด / ตัดไฟไม่ได้ช่วงนี้')} style={{ ...inp, marginTop: 4, minHeight: 54 }} />

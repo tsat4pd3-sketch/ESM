@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useContext, useRef, useCallback, useMemo, Fragment } from 'react';
 import { sortLineNames } from '../utils/lineHierarchy';
 import { useNavigate, Link } from 'react-router-dom';
-import { toDecodableImage } from '../utils/heicToJpeg';
+import { acceptImageFile } from '../utils/acceptImageFile';
 import { compressLayoutImage } from '../utils/layoutImage';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes, invalidateProductionLines } from '../utils/useProductionLines';
@@ -2558,7 +2558,8 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
     try {
       setUploading(true);
       // HEIC/HEIF จากกล้องมือถือ → แปลงเป็น JPEG ก่อน derive ext/ชนิด (ไฟล์อื่นคืนตัวเดิม)
-      file = await toDecodableImage(file);
+      file = await acceptImageFile(file);   // 📷 23/12 ไม่ใช่รูป = toast บอกเหตุผล (ด่านกลาง)
+      if (!file) return;
       const srcExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
       // 🔴 ตัวเช็ค GIF + เพดานขนาด = utils/imageFileKind.js จุดเดียว (08/10)
       const isGif = isGifFile(file);
@@ -3004,7 +3005,6 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
             <input type="date" value={reviewDate} max={getWorkDate()} onChange={e => e.target.value && setReviewDate(e.target.value)}
               style={{ width: 150, padding: '6px 8px', borderRadius: 'var(--ctl-r)', fontSize: 13, textAlign: 'center' }} />
             <button onClick={() => setReviewDate(d => (d < getWorkDate() ? shiftDate(d, 1) : d))} disabled={reviewDate >= getWorkDate()} style={{ ...navBtn, opacity: reviewDate >= getWorkDate() ? 0.4 : 1 }}>▶</button>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{fmtThaiDate(reviewDate)}</span>
             {reviewLoading && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
             {reviewError && <span style={{ fontSize: 11.5, color: 'var(--red)', fontWeight: 700 }}>⚠ {tr("โหลดยอดของวันนี้ไม่สำเร็จ — ผังเป็น 0 ไม่ใช่ \"ไม่มีการผลิต")}"</span>}
           </>)}

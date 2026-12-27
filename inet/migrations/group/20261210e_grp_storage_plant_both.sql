@@ -12,8 +12,8 @@
 --   · service_role (edge) ข้าม RLS · ไม่มี storage.objects (ยังไม่เปิด container storage) = ข้ามทั้งไฟล์ + แจ้ง (รันซ้ำทีหลังได้)
 do $$
 begin
-  if current_database() not in ('thai_summit_esm', 'thai_summit_2') then
-    raise exception 'ไฟล์นี้สำหรับฐาน INET (thai_summit_esm / thai_summit_2) เท่านั้น — ตอนนี้ต่ออยู่ที่ %', current_database();
+  if current_database() <> 'thai_summit_esm' then
+    raise exception 'ไฟล์นี้สำหรับฐานรวม INET (thai_summit_esm) เท่านั้น — ฐาน DR รวมเข้ามาแล้ว 22/12 · ตอนนี้ต่ออยู่ที่ %', current_database();
   end if;
   if to_regprocedure('grp.default_plant()') is null then raise exception 'ต้องรัน 20261208a ก่อน'; end if;
 end $$;

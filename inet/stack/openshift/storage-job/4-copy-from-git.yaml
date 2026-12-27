@@ -1,0 +1,79 @@
+# ══ ย้ายรูปจาก Supabase (22/12/2026) ขั้น 2/3: ย้ายไฟล์ (~12,800 ไฟล์ · ~830 MB) ══
+# ต้องมีก่อน: Job 13 ผ่านแล้ว (ถัง DR อยู่ในฐานรวม) · esm-storage Running · Secret esm-storage-source กรอกแล้ว
+# รูปแบบเดียวกับ Job 12/13 (หน้า INET รับ) · สคริปต์ดึงจาก GitHub ตรึง REF + sha256
+# 🔴 ต้นทางอ่านอย่างเดียว (ตัวยิงยอมแค่ list/download) · ปลายทางไม่ทับไฟล์ · รันซ้ำได้ (ข้ามไฟล์ที่มีแล้ว ไม่ดาวน์โหลดซ้ำ)
+# รอบ 1: DRY_RUN "1" = นับอย่างเดียว · รอบ 2: ลบ Job → Import ใหม่ แก้ DRY_RUN เป็น "0"
+# ด่านเวลา 08:00–17:30 = หยุดเอง · ย้ายในเวลางานต้องตั้ง FORCE_DAYTIME เป็น "yes"
+# ผล: Jobs → esm-storage-copy → Pods → Logs (จบด้วย 🎉) · 📄 docs/modules/inet-migration.md §18
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: esm-storage-copy
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 14400
+  template:
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: fetch
+          image: docker.io/curlimages/curl:8.11.1
+          env:
+            - name: REF
+              value: "c96bff2315e17b83143a9cb5dc786c9d362a03e1"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              cd /scripts
+              curl -fsSL "https://raw.githubusercontent.com/tsat4pd3-sketch/ESM/$REF/inet/stack/openshift/storage-job/copy-storage.mjs" -o copy-storage.mjs
+              echo "e13937469c99de9ed92a76f4fb1238487d038670e59dab7c4f66deb95df3c1bc  copy-storage.mjs" > /tmp/sums
+              sha256sum -c /tmp/sums
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: copy
+          image: docker.io/library/node:22-alpine
+          terminationMessagePolicy: FallbackToLogsOnError
+          command: ["node", "/scripts/copy-storage.mjs"]
+          envFrom:
+            - secretRef:
+                name: esm-storage-source
+          env:
+            - name: DST_MAIN_URL
+              value: "http://esm-storage:5000"
+            - name: DST_DR_URL
+              value: "http://esm-storage:5000"
+            - name: DST_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: esm-stack
+                  key: SERVICE_ROLE_KEY
+            - name: DRY_RUN
+              value: "1"
+            - name: FORCE_DAYTIME
+              value: ""
+            - name: CONCURRENCY
+              value: "4"
+            - name: ONLY
+              value: ""
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: scripts
+          emptyDir: {}

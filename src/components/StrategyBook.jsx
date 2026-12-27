@@ -7,13 +7,14 @@
    · สิทธิ์เขียน = RLS `has_perm('act_5s:manage')` ของ act_strategy + storage (ชั่วคราวทุกกิจกรรม จนกว่ากิจกรรมนั้นมีคีย์ของตัวเอง)
    · pdfjs โหลดเฉพาะตอนเปิดกลยุทธ์ (import แบบ lazy) — หน้าอื่น/จอ TV ไม่โหลด
    · 📺 05/12 แสดง "รูปหน้าสำเร็จ" ที่เตรียมตอนอัปก่อน (จอ TV Cr94 รัน pdfjs ไม่ได้) · ไม่มีรูป = pdfjs + ผู้มีสิทธิ์เขียนเปิดดู = อัปรูปให้ (`pagesOf` ใน strategyPdf.js) */
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { tr } from '../utils/i18n';
 import { defaultStrategyYear, pagesOf, strategyErrText, useStrategies } from '../utils/strategyPdf';
 import { yearDisplay } from '../utils/dateFormat';
 import useFitHeight from '../utils/useFitHeight';
 import { UserContext } from '../App';
-import { canSeeded } from '../utils/permissions';
+import { canActShared } from '../utils/permissions';
+import ActFilterBar from './ActFilterBar';
 
 const ctl = { width: 34, height: 34, borderRadius: 'var(--r-md)', border: 'none', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 20, lineHeight: 1, display: 'grid', placeItems: 'center' };
 
@@ -26,7 +27,7 @@ const ctl = { width: 34, height: 34, borderRadius: 'var(--r-md)', border: 'none'
 export function Book({ row, title }) {
   const url = row.url;
   const { role } = useContext(UserContext) || {};
-  const heal = canSeeded('act_5s', 'manage', role);   // ตรงกับ RLS storage act-public (เขียน = act_5s:manage)
+  const heal = canActShared(row.activity, role);   // ตรงกับ RLS storage act-public (ตำแหน่งงาน act_5s:manage · คณะกรรมการของกิจกรรมนั้น)
   const [got, setGot] = useState({ url: null, list: [], err: '' });
   const [at, setAt] = useState({ url: null, n: 0, dir: 0, from: 0, turning: false });
   const [isFull, setFull] = useState(false);
@@ -113,22 +114,19 @@ export function YearSelect({ rows, year, onChange }) {
 }
 
 /** Dashboard → กลยุทธ์: เลือกปีดูย้อนหลังได้ (ค่าเริ่ม = ปีนี้ / ปีล่าสุด) */
-export function StrategyBook({ code, title }) {
+/** `row2={false}` = หน้าที่ไม่ใช่กิจกรรม (วาดแถวเส้นทางเอง) */
+export function StrategyBook({ code, title, row2 = true }) {
   const s = useStrategies(code);
   const [pick, setPick] = useState(null);
-  if (s.loading) return <div style={note}>{tr('กำลังโหลด…')}</div>;
-  if (s.err) return <div style={{ ...note, color: 'var(--red)' }}>{s.err}</div>;
-  if (!s.rows.length) return <div style={note}>{tr('ยังไม่มีเอกสารกลยุทธ์ — ผู้ดูแลกิจกรรมอัปโหลด PDF (16:9 ไม่เกิน 5 หน้า) ที่ Setting → กลยุทธ์')}</div>;
+  const Row2 = row2 ? ActFilterBar : Fragment;
+  if (s.loading) return <><Row2 /><div style={note}>{tr('กำลังโหลด…')}</div></>;
+  if (s.err) return <><Row2 /><div style={{ ...note, color: 'var(--red)' }}>{s.err}</div></>;
+  if (!s.rows.length) return <><Row2 /><div style={note}>{tr('ยังไม่มีเอกสารกลยุทธ์ — ผู้ดูแลกิจกรรมอัปโหลด PDF (16:9 ไม่เกิน 5 หน้า) ที่ Setting → กลยุทธ์')}</div></>;
   const year = s.rows.some(r => r.year === pick) ? pick : defaultStrategyYear(s.rows);
   const row = s.rows.find(r => r.year === year);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {s.rows.length > 1 && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <YearSelect rows={s.rows} year={year} onChange={setPick} />
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{s.rows.length} {tr('ปีในประวัติ')}</span>
-        </div>
-      )}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Row2>{s.rows.length > 1 && <YearSelect rows={s.rows} year={year} onChange={setPick} />}</Row2>
       <Book key={row.url} row={row} title={`${title} ${yearDisplay(row.year)}`} />
     </div>
   );

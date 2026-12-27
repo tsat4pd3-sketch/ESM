@@ -15,31 +15,17 @@
  *
  * เลขฟอร์ม/Rev/ช่องเซ็น/โลโก้ อ่านจากทะเบียนกลาง doc_key 'improvement_a3' — ห้าม hardcode
  */
+import { esc, urlToDataUrl } from './printHelpers.js';
 import { getDocForm, fullCode, withDocFoot, sigAt, pageCss } from '../utils/docForms';
 import { a3Sections, a3Data, resultMode, resultPct, moneyHeadline, modeNote, milestonePhaseLabel, planProgress, A3_FRAMEWORKS, normFramework } from '../utils/improvementA3';
 import { RATE_COMPONENTS, fmtBaht } from '../utils/costSaving';
 import tsLogoUrl from '../assets/TS logo.png';
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nl2br = s => esc(s).replace(/\n/g, '<br>');
 const fmt = (v, d = 0) => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toLocaleString('th-TH', { maximumFractionDigits: d }));
 
 /** รูป/โลโก้ฝังเป็น data URL ก่อนพิมพ์ — ปล่อยเป็น URL แล้วหน้าต่างพิมพ์อาจสั่ง print ก่อนรูปโหลดเสร็จ
  *  = ใบออกมาช่องรูปว่างโดยไม่มีใครรู้ (โหลดไม่ได้ = คืน '' แล้วใบเขียนว่า "ไม่มีรูป" ตามจริง) */
-async function urlToDataUrl(url) {
-  if (!url) return '';
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return '';
-    const blob = await res.blob();
-    return await new Promise(resolve => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(fr.result);
-      fr.onerror = () => resolve('');
-      fr.readAsDataURL(blob);
-    });
-  } catch { return ''; }
-}
 
 const SRC_LABEL = { downtime: '🛑 Downtime', defect: '🔍 ของเสีย/คุณภาพ', mtn: '🛠️ ใบซ่อม MTN' };
 const ST_LABEL = { monitoring: 'กำลังติดตามผล', done: 'ปิดจ๊อบ — สำเร็จ', cancelled: 'ยกเลิก' };

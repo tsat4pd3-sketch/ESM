@@ -12,7 +12,9 @@ import { supabase } from '../supabaseClient';
 import { inEdition } from '../appEdition';
 import { IS_GROUP } from '../appPlatform';
 import { RP_CONFLICT_GROUP } from './sitePerms.js';
+import { SAFETY_PATH, SAFETY_TABS } from './activityPages.js';
 import { moduleOn, permModuleOn, setModulesOff } from './modules.js';
+import { NO_APPOINT, appointedFor } from './appointments.js';
 
 /** คีย์ upsert ของ role_permissions — ระบบกรุ๊ป (INET) มีชั้นไซต์ (ขั้น E2) ⇒ unique คนละชุด
  *  🔴 ทุกจุดที่ upsert role_permissions ต้องใช้ค่านี้ (ไม่งั้นบน INET = 42P10 ไม่เขียนเลยทั้งก้อน) */
@@ -39,6 +41,44 @@ export function setDeptAdmin(v) { _deptAdmin = !!v; }
 let _sharedAccount = false;
 export function setSharedAccount(v) { _sharedAccount = !!v; }
 export function isSharedAccount() { return _sharedAccount; }
+
+/* 🔧 เป็นหัวหน้า/วิศวกรของหน่วยช่างไหม — ใช้กับคีย์ `ai:assist_mtn` เท่านั้น (21/12)
+   ตำแหน่ง = `profiles.position` (ที่ปฏิบัติงานจริง ไม่ใช่ตำแหน่ง HR) · ว่าง = ไม่ได้ (ธุรการ/ช่างที่เป็นแอดมินหน่วยงานไม่ได้)
+   regex + ลิสต์ตำแหน่งต้องตรงกับ `can_ai_assist()` ฝั่ง Main (migration 20261221_ai_assist_mtn_heads_position_main.sql · มีเทส) */
+const MTN_HOME = /(mtn|maint|ซ่อม)/i;
+const MTN_HEAD_POS = ['engineer', 'line_leader', 'dept_head', 'section_head', 'manager'];
+let _mtnHome = false;
+export function setHomeSection(section, position) {
+  _mtnHome = MTN_HOME.test(String(section ?? '')) && MTN_HEAD_POS.includes(position);
+}
+
+/* 👥 สิทธิ์กิจกรรมจากการแต่งตั้งประจำปี (26/12) — โหลดคู่กับ loadPermissions · กติกา `appointments.js`
+   อ่านไม่ได้/ฐานยังไม่มีฟังก์ชัน = ไม่มีใครได้สิทธิ์เพิ่ม (สิทธิ์ตามตำแหน่งงานเหมือนเดิม จอไม่พัง)
+   โหมดจำลองบทบาท (ViewAs) = ปิด (ไม่งั้นการแต่งตั้งของแอดมินเองปนเข้าไป) */
+let _appoint = NO_APPOINT;
+let _appointOff = false;
+export function setAppointmentsOff(v) { _appointOff = !!v; }
+export async function loadAppointments() {
+  try {
+    const { data, error } = await supabase.rpc('act_my_access');
+    if (!error) _appoint = data?.acts ? data : NO_APPOINT;
+  } catch { /* เน็ตหลุด — คงของเดิม */ }
+  return _appoint;
+}
+export function clearAppointments() { _appoint = NO_APPOINT; }
+const appoint = () => (_appointOff ? NO_APPOINT : _appoint);
+const NOT_APPOINTED = { committee: false, lead: [], auditor: false };   // ตัวเดิมเสมอ — ใช้เป็น deps ของ hook ได้
+/** การแต่งตั้งของฉันในกิจกรรมนี้ → { committee, lead: [ทีม/โครงการที่เป็นหัวหน้า], auditor } */
+export function myAppointment(code) { return appoint().acts?.[code] || NOT_APPOINTED; }
+/** รหัสพนักงานของฉัน (จากฐาน) — ใช้ดูว่าเป็นผู้รับผิดชอบข้อในแผนไหม · ไม่ได้ผูกพนักงาน = '' */
+export function myEmployeeCode() { return String(appoint().code || '').trim().toUpperCase(); }
+/** ทีม KYT ที่ฉันเป็นหัวหน้า (id ของ act04_group) */
+export function myKytGroups() { return appoint().kyt_lead || NO_APPOINT.kyt_lead; }
+/** ของที่ใช้ร่วมทุกกิจกรรม (กลยุทธ์ · แผนงาน act_task · ทีม act_team) = ตำแหน่งงานที่ถือ act_5s:manage หรือคณะกรรมการของกิจกรรมนั้น
+    🔴 ห้ามใช้ canSeeded('act_5s','manage') กับกิจกรรมอื่น — คณะกรรมการ 5S จะเห็นปุ่มของกิจกรรมอื่นที่ฐานไม่ให้เขียน */
+export function canActShared(code, role) {
+  return (permModuleOn('act_5s:manage') && roleHas('act_5s:manage', role)) || myAppointment(code).committee;
+}
 
 export async function loadPermissions(forceRefresh = false) {
   if (cache && !forceRefresh) return cache;
@@ -95,6 +135,10 @@ export function hasPermission(permissionKey, role) {
   /* 🧩 โมดูลที่ไซต์ปิด (ระบบกรุ๊ป · E3) — อยู่ก่อน admin bypass โดยตั้งใจ (ไม่มีใครข้าม · ตรงกับ has_perm ฝั่งฐาน)
      ระบบเดิม (ไม่ใช่ IS_GROUP) ไม่มีใครตั้งชุดปิด ⇒ คืน true เสมอ = พฤติกรรมเดิม · 📄 src/utils/modules.js */
   if (!permModuleOn(permissionKey)) return false;
+  return roleHas(permissionKey, role) || appointedFor(appoint(), permissionKey);
+}
+/** สิทธิ์ตามตำแหน่งงานล้วน (ไม่นับการแต่งตั้ง) — คู่กับ has_role_perm ฝั่งฐาน */
+export function roleHas(permissionKey, role) {
   if (role === 'admin') return true;
   if (!cache) return false; // ยังไม่โหลด → ปิดกั้นไว้ก่อน (fail closed)
   if (cache.get(`${role}:${permissionKey}`) === true) return true;
@@ -137,6 +181,8 @@ export function canAccessPage(path, role) {
   if (path === '/activity-lean') {
     return hasPermission('page:/activity-lean', role) || hasPermission('page:/vsm', role);
   }
+  // 🦺 Safety (26/12) มีกิจกรรมย่อยในหน้าเดียว — มีสิทธิ์กิจกรรมย่อยอันใดอันหนึ่งก็เข้าได้ (เห็นเฉพาะเมนูที่มีสิทธิ์ · SAFETY_TABS.perm)
+  if (path === SAFETY_PATH) return SAFETY_TABS.some(t => hasPermission(t.perm, role));
   if (path === '/production-plan') {
     return hasPermission('page:/production-plan', role) || hasPermission('page:/planner-sales', role);
   }
@@ -227,6 +273,10 @@ export function canAccessPage(path, role) {
   if (path === '/line-stock') {
     return hasPermission('page:/line-stock', role) || hasPermission('page:/monitoring', role);
   }
+  /* 🤖 หัวหน้าช่าง (21/12) — เข้าหน้าได้ด้วยคีย์ action (มีผลเฉพาะบัญชีที่สังกัดหน่วยช่าง) · แท็บ/ทะเบียนที่เห็นกรองในหน้า */
+  if (path === '/ai-assist') {
+    return hasPermission('page:/ai-assist', role) || mtnHeadAi(role);
+  }
   if (path === '/display-rotation') {
     return hasPermission('page:/display-rotation', role) || hasPermission('display_rotation:manage', role);
   }
@@ -276,8 +326,17 @@ export function isActionSeeded(resource, action) {
 export function canSeeded(resource, action, role) {
   if (!permModuleOn(`${resource}:${action}`)) return false;   // 🧩 E3 · ก่อน admin เหมือน hasPermission
   if (role === 'admin') return true;
+  if (appointedFor(appoint(), `${resource}:${action}`)) return true;
   return isActionSeeded(resource, action) && can(resource, action, role);
 }
+
+/* 🤖 ผู้ช่วย AI มี 2 ระดับ (21/12 · คำสั่ง user "เปิดให้หัวหน้าช่าง" แบบเฉพาะหัวหน้า) · 📄 docs/modules/ai-assist.md §สิทธิ์
+   · เต็ม `ai:assist` = ทุกอย่าง (admin) · จำกัด `ai:assist_mtn` = หัวหน้าช่าง ไม่รวมคำแปล EN + ประเภท Downtime */
+function mtnHeadAi(role) {
+  return _mtnHome && !_sharedAccount && canSeeded('ai', 'assist_mtn', role);
+}
+export function canAiFull(role) { return canSeeded('ai', 'assist', role); }
+export function canAiAssist(role) { return canAiFull(role) || mtnHeadAi(role); }
 
 /**
  * สิทธิ์ "ลบ" แบบแยก — deploy-safe:

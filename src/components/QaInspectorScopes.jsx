@@ -5,7 +5,7 @@
  *
  * เดิม "ตรวจให้ไลน์ไหน" ถูกยัดไว้ใน `profiles.sections` (ช่อง**ขอบเขตที่เห็น**) และ
  * `profiles.section` ของ QC 13 คนถูกตั้งเป็น `PD3` (ฝ่ายผลิต) ทั้งที่สังกัดจริงคือ QA
- * ⇒ แยกออกมาเป็นแกนที่ 3 ที่ `qa_inspector_scopes` — กฎอยู่ที่ `src/utils/qaScope.js`
+ * ⇒ แยกออกมาเป็นแกนที่ 3 ที่ `qa_inspector_scopes` — กฎอยู่ที่ `qa_fme_recipients (RPC ฝั่ง MAIN)`
  *
  * 🔴 **อ้างอิงเท่านั้น** — ไม่ย้ายสังกัด · ไม่แตะ cost center · **ไม่นับเป็นกำลังคนของไลน์**
  * 🔴 **ไม่ใช่ด่านสิทธิ์** — role `qa` ถือ `scope:all_units` อยู่แล้ว (ตั้งใจ ตามคำสั่ง user)
@@ -18,6 +18,7 @@ import { checkWriteRows } from '../utils/dbWrite';
 import { orgNodeCompare } from '../utils/listOrder';
 import { isUpperKind } from '../utils/orgLayers.js';   // 🏢 ชั้นบน (20/11)
 import { positionLabel } from '../utils/positions';
+import useIsMobile from '../utils/useIsMobile';
 import PersonSelect from './PersonSelect';
 import { DeleteButton } from './IconButton';
 
@@ -90,8 +91,10 @@ export default function QaInspectorScopes({ canManage = false }) {
     return emps.filter(e => (e.section || '').trim().toUpperCase() === 'QA' && !has.has(e.id)).length;
   }, [emps, rows]);
 
+  const isMobile = useIsMobile();
+
   return (
-    <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '12px 14px', boxShadow: 'var(--shadow-sm)' }}>
         <div style={{ fontWeight: 800, marginBottom: 4 }}>{tr('QC หน้างานคนนี้ตรวจคุณภาพให้หน่วยไหน')}</div>
         <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
@@ -104,7 +107,7 @@ export default function QaInspectorScopes({ canManage = false }) {
         </div>
         {loadFail && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--amber)' }}>⚠️ {loadFail}</div>}
         {!canManage && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>{tr('ดูได้อย่างเดียว — แก้ได้เฉพาะบัญชีที่มีสิทธิ์จัดการ QA')}</div>}
-        {/* 🔴 "ยังไม่ได้ตั้ง" ≠ "ไม่รับผิดชอบอะไรเลย" — ต้องเขียนบนจอ (qaScope.js §UNSET) */}
+        {/* 🔴 "ยังไม่ได้ตั้ง" ≠ "ไม่รับผิดชอบอะไรเลย" — ต้องเขียนบนจอ (qa-inspector-scopes.md) */}
         {unsetCount > 0 && (
           <div style={{ marginTop: 8, fontSize: 12, color: 'var(--amber)' }}>
             ⚠️ {tr("มีคนในส่วน QA อีก")} <b>{unsetCount}</b> {tr("คนที่ยังไม่ได้ตั้งว่ารับตรวจหน่วยไหน")}
@@ -117,7 +120,7 @@ export default function QaInspectorScopes({ canManage = false }) {
         {units.map(u => {
           const mine = rows.filter(r => r.org_node_id === u.id);
           return (
-            <div key={u.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, 240px) 1fr', gap: 8, alignItems: 'start', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+            <div key={u.id} style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(150px, 240px) minmax(0, 1fr)', gap: 8, alignItems: 'start', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
               <div style={{ fontWeight: 700, overflowWrap: 'anywhere', fontSize: 13 }}>
                 {u.code || u.name}
                 <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>
@@ -136,7 +139,7 @@ export default function QaInspectorScopes({ canManage = false }) {
                   );
                 })}
                 {canManage && (
-                  <div style={{ minWidth: 220, flex: '1 1 220px', maxWidth: 360 }}>
+                  <div style={{ minWidth: isMobile ? 0 : 220, flex: '1 1 220px', maxWidth: 360 }}>
                     <PersonSelect source="employees" allowFree={false} value="" disabled={busy}
                       placeholder={tr('+ เพิ่ม QC ที่รับตรวจหน่วยนี้: ค้นชื่อ / รหัส…')} onChange={(p) => add(u.id, p)} />
                   </div>

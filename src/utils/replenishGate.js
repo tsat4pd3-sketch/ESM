@@ -19,6 +19,7 @@
    ไฟล์นี้ pure — ห้าม import supabase/react                                                    */
 import { isCoilUom, qtyUnit } from './coilUom.js';
 import { getWorkDate, workDateOfTime } from './workDate.js';
+import { themed } from './statusTone.js';
 
 
 /* ═══ 🏷️ "ใบนี้มาจากไหน" — `wip_replenish_requests.source` (2026-10-21) ════════════════════
@@ -41,11 +42,11 @@ export const REQ_SOURCES = {
 export const reqSourceMeta = (s) => REQ_SOURCES[String(s ?? '').trim()] || REQ_SOURCES.line;
 
 /** ทางที่ใบ "จากไลน์" ถูกมาร์กว่าส่งถึงแล้วได้ — เก็บที่ `wip_replenish_requests.delivered_gate` */
-export const DELIVER_GATES = {
+export const DELIVER_GATES = themed({
   scanned:  { label: 'สแกนจุดส่งแล้ว',           icon: '📍', color: '#22c55e' },
   no_point: { label: 'ไลน์ยังไม่ตั้งจุดส่ง (ตรวจไม่ได้)', icon: '⚪', color: '#f59e0b' },
   override: { label: 'ปลดบล็อกโดยหัวหน้า',         icon: '🔓', color: '#ef4444' },
-};
+});
 
 /** เหตุผล override — เป็นหมวดสำหรับสรุปสถิติ ("เดือนนี้ override 40 · 32 ครั้งเพราะป้ายหาย" = worklist)
  *  ⚠️ เพิ่มหมวดที่นี่ที่เดียว · `other` ต้องมีข้อความประกอบเสมอ (ไม่งั้นสถิติเป็น "อื่นๆ" ทั้งก้อน อ่านไม่ออก) */
@@ -200,10 +201,10 @@ export function overrideReasonOk(reasonKey, reasonNote) {
    ⚠️ บัตร TAG CARD ของจริงยังไม่ยืนยันว่าบาร์โค้ดเส้นไหนคือ MAT.NO. (§7 ข้อ 1) → เลขเปล่าที่ "ขึ้นต้นด้วย mat_no"
      (มี check digit/running ต่อท้าย) ถือว่าตรงแบบ `loose` ไปก่อน — บันทึกดิบไว้เสมอ พอรู้รูปแบบจริงค่อยล็อกให้เป๊ะ */
 
-export const PICK_GATES = {
+export const PICK_GATES = themed({
   scanned:  { label: 'สแกนพาร์ทแล้ว',      icon: '🔍', color: '#22c55e' },
   override: { label: 'ปลดบล็อกโดยหัวหน้า', icon: '🔓', color: '#ef4444' },
-};
+});
 
 const normMat = (s) => String(s ?? '').trim().toUpperCase().replace(/[\s-]/g, '');
 

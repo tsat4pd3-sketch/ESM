@@ -20,7 +20,8 @@ import ImageCropModal from '../components/ImageCropModal';
 import { cropStd } from '../utils/imageStd';   // 🖼️ มาตรฐานขนาดรูปกลาง (08/12)
 import { toast } from '../components/Toast';
 import { filterLinesByDept } from '../utils/lineHierarchy';
-import { lineOptions, lineOptionLabel, groupLineOptions } from '../components/LineSelect';
+import LineSelect from '../components/LineSelect';
+import SearchSelect from '../components/SearchSelect';
 import { uploadOpts } from '../utils/storageUpload';
 import PageHeader from '../components/PageHeader';
 import Page from '../components/Page';
@@ -211,21 +212,21 @@ export default function Register({ embedded = false, onSaved }) {
             <div>
               <label style={labelSt}>{tr('ตำแหน่งงาน')}</label>
               {/* ตำแหน่งงาน — master list กลาง (src/utils/positions.js) ใช้ร่วมทุกหน้า */}
-              <select value={position} onChange={e => setPosition(e.target.value)}>
-                <option value="">{tr('— เลือก —')}</option>
-                {positionOptionsWith(position).map(p => <option key={p.value} value={p.value}>{tr(p.label)}</option>)}
-              </select>
+              <SearchSelect value={position} placeholder={tr('— เลือก —')}
+                options={positionOptionsWith(position).map(p => ({ id: p.value, label: tr(p.label) }))}
+                onChange={({ id }) => { if (id && id !== position) setPosition(id); }} />
             </div>
             <div>
               <label style={labelSt}>{tr('Section / ส่วน')}</label>
               {lockedSection ? (
                 <input type="text" value={lockedSection} disabled style={{ opacity: 0.6, cursor: 'not-allowed' }} />
               ) : (
-                <select value={section} onChange={e => { setSection(e.target.value); setDepartment(''); setGroupName(''); setLineId(null); }}>
-                  <option value="">{tr('— เลือก —')}</option>
-                  {sectionOptsInScope.map(s => <option key={s.id} value={s.code || s.name}>{tr(s.name)}</option>)}
-                  {showOrphanOpt && <option value={ORPHAN_SECTION}>{tr(ORPHAN_SECTION_LABEL)}</option>}
-                </select>
+                <SearchSelect value={section} placeholder={tr('— เลือก —')}
+                  options={[
+                    ...sectionOptsInScope.map(s => ({ id: s.code || s.name, label: tr(s.name) })),
+                    ...(showOrphanOpt ? [{ id: ORPHAN_SECTION, label: tr(ORPHAN_SECTION_LABEL) }] : []),
+                  ]}
+                  onChange={({ id }) => { if (!id || id === section) return; setSection(id); setDepartment(''); setGroupName(''); setLineId(null); }} />
               )}
             </div>
           </div>
@@ -233,10 +234,9 @@ export default function Register({ embedded = false, onSaved }) {
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
               <label style={labelSt}>{tr('Department / แผนก')}</label>
-              <select value={department} onChange={e => { setDepartment(e.target.value); setGroupName(''); setLineId(null); }} disabled={!section}>
-                <option value="">{section ? tr('— เลือก —') : tr('เลือก Section ก่อน')}</option>
-                {deptOpts.map(d => <option key={d.id} value={d.code || d.name}>{tr(d.name)}</option>)}
-              </select>
+              <SearchSelect value={department} disabled={!section} placeholder={section ? tr('— เลือก —') : tr('เลือก Section ก่อน')}
+                options={deptOpts.map(d => ({ id: d.code || d.name, label: tr(d.name) }))}
+                onChange={({ id }) => { if (!id || id === department) return; setDepartment(id); setGroupName(''); setLineId(null); }} />
               {isOrphanSec && (
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4, lineHeight: 1.4 }}>
                   {tr("หน่วยงานขึ้นตรงฝ่าย — ไม่มี Section · Group/Line เว้นว่างได้")}
@@ -255,13 +255,13 @@ export default function Register({ embedded = false, onSaved }) {
             <div>
               <label style={labelSt}>{tr('Team / กะ')}</label>
               {/* 🔴 สายสนับสนุน = ไม่ผูกไลน์/ทีม — `newEmployeeRow()` ตัดเป็น null ให้อยู่แล้ว
-                  ช่องจึงต้องปิดด้วย ไม่งั้นจอสัญญาอย่าง ฐานเก็บอีกอย่าง */}
-              <select value={isSupportKind ? '' : team} disabled={isSupportKind}
-                onChange={e => setTeam(e.target.value)}
-                style={isSupportKind ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}>
-                <option value="">{isSupportKind ? tr('— สายสนับสนุนไม่ผูกทีม —') : tr('— เลือก —')}</option>
-                {teamOpts.map(t => <option key={t} value={t}>Team {t}</option>)}
-              </select>
+                  ช่องจึงต้องปิดด้วย ไม่งั้นจอสัญญาอย่าง ฐานเก็บอีกอย่าง
+                  🔴 SearchSelect ส่ง id ว่างทุกครั้งที่พิมพ์ (ตอนค้น) ⇒ ช่องในฟอร์มนี้รับเฉพาะ id ที่เลือกจริง
+                  ไม่งั้นแค่พิมพ์ค้นก็ล้างค่าเดิม + ล้างช่องลูก (แผนก/กลุ่ม/ไลน์) ทิ้ง (smf01 → gemini 21/12) */}
+              <SearchSelect value={isSupportKind ? '' : team} disabled={isSupportKind}
+                placeholder={isSupportKind ? tr('— สายสนับสนุนไม่ผูกทีม —') : tr('— เลือก —')}
+                options={teamOpts.map(t => ({ id: t, label: `Team ${t}` }))}
+                onChange={({ id }) => { if (id && id !== team) setTeam(id); }} />
             </div>
           </div>
 
@@ -291,17 +291,15 @@ export default function Register({ embedded = false, onSaved }) {
                 const noRef = orgGroupOpts.filter(g => !g.ref_line_id);
                 return (
                   <>
-                  <select value={curNode ? curNode.name : groupName} disabled={!department} onChange={e => {
-                    const val = e.target.value;
-                    setGroupName(val);
-                    const g = orgGroupOpts.find(x => x.name === val || x.code === val);
-                    setLineId(g?.ref_line_id || null);
-                  }}>
-                    <option value="">{department ? tr('— เลือกกลุ่ม —') : tr('เลือกแผนกก่อน')}</option>
-                    {orgGroupOpts.map(g => (
-                      <option key={g.id} value={g.name}>{g.name}{g.ref_line_id ? '' : tr("  ⚠ ยังไม่ผูกไลน์")}</option>
-                    ))}
-                  </select>
+                  <SearchSelect value={curNode ? curNode.name : groupName} disabled={!department}
+                    placeholder={department ? tr('— เลือกกลุ่ม —') : tr('เลือกแผนกก่อน')}
+                    options={orgGroupOpts.map(g => ({ id: g.name, label: `${g.name}${g.ref_line_id ? '' : tr('  ⚠ ยังไม่ผูกไลน์')}` }))}
+                    onChange={({ id }) => {
+                      if (!id || id === groupName) return;
+                      setGroupName(id);
+                      const g = orgGroupOpts.find(x => x.name === id || x.code === id);
+                      setLineId(g?.ref_line_id || null);
+                    }} />
                   {curNode && !curNode.ref_line_id && (
                     <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4, lineHeight: 1.45 }}>
                       ⚠️ {tr("กลุ่ม")} <b>{curNode.name}</b> {tr("ยังไม่ได้ผูกกับไลน์ผลิตจริง — บันทึกได้ แต่พนักงานคนนี้")}
@@ -322,32 +320,22 @@ export default function Register({ embedded = false, onSaved }) {
               let lineOpts = secFilter ? lines.filter(l => l.section === secFilter) : lines;
               lineOpts = filterLinesByDept(lineOpts, department);
               return (
-                <select value={groupName} disabled={!department} onChange={e => {
-                  const val = e.target.value;
-                  setGroupName(val);
-                  const line = lines.find(l => l.name === val);
-                  setLineId(line?.id || null);
-                }}>
-                  <option value="">{department ? tr('— เลือก Line —') : tr('เลือกแผนกก่อน')}</option>
-                  {(() => {
-                    // ลำดับ+หัวกลุ่มส่วนงานชุดเดียวกับ <LineSelect> (2026-10-01)
-                    const { pinned, groups } = groupLineOptions(lineOptions(lineOpts, { current: groupName }));
-                    const opt = o => <option key={o.value} value={o.value}>{lineOptionLabel(o)}</option>;
-                    return [...pinned.map(opt), ...groups.map(g => g.label
-                      ? <optgroup key={g.label} label={`${g.label}`}>{g.options.map(opt)}</optgroup>
-                      : g.options.map(opt))];
-                  })()}
-                </select>
+                <LineSelect lines={lineOpts} value={groupName} disabled={!department}
+                  placeholder={department ? tr('— เลือก Line —') : tr('เลือกแผนกก่อน')}
+                  onChange={val => {
+                    setGroupName(val);
+                    const line = lines.find(l => l.name === val);
+                    setLineId(line?.id || null);
+                  }} />
               );
             })()}
           </div>
 
           <div>
             <label style={labelSt}>{tr('สายรถรับส่ง (สำหรับจองรถ OT)')}</label>
-            <select value={busRouteId} onChange={e => setBusRouteId(e.target.value)}>
-              <option value="">{tr('— ไม่ระบุ —')}</option>
-              {busRoutes.map(r => <option key={r.id} value={r.id}>{r.code} {r.name}</option>)}
-            </select>
+            <SearchSelect value={String(busRouteId || '')} placeholder={tr('— ไม่ระบุ —')}
+              options={busRoutes.map(r => ({ id: String(r.id), label: `${r.code} ${r.name}` }))}
+              onChange={({ id }) => setBusRouteId(id)} />
           </div>
           </div>
 
@@ -372,11 +360,11 @@ export default function Register({ embedded = false, onSaved }) {
           <button
             type="submit"
             disabled={isUploading || !canRegister}
-            title={canRegister ? undefined : tr('บัญชีของคุณไม่มีสิทธิ์ลงทะเบียนพนักงาน')}
+            data-tip={canRegister ? undefined : tr('บัญชีของคุณไม่มีสิทธิ์ลงทะเบียนพนักงาน')}
             style={{
               marginTop: 4, padding: '13px',
               background: (isUploading || !canRegister) ? 'var(--muted)' : 'var(--accent)',
-              color: '#fff', border: 'none', borderRadius: 'var(--r-md)',
+              color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)',
               fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15,
             }}
           >
@@ -401,7 +389,7 @@ export default function Register({ embedded = false, onSaved }) {
      คงไว้ให้กลับมาได้ถ้า user สั่ง · ชิดซ้าย-บนเหมือนหน้าอื่น (UI-STANDARD §1) */
   return (
     <Page width="form">
-      <PageHeader title={tr('เพิ่มพนักงานใหม่')} icon="📸" sub={tr('บันทึกข้อมูลพนักงานเข้าระบบ')} />
+      <PageHeader title={tr('เพิ่มพนักงานใหม่')} />
       {formCard}
     </Page>
   );

@@ -21,6 +21,7 @@
    ═════════════════════════════════════════════════════════════════════════════════════════ */
 
 const BATCH_GAP_MS = 5 * 60000;
+const SHIFT_MS = 12 * 3600000;   // กรอบวันงาน 24 ชม. = กะเช้า 08:00 + กะดึก 20:00
 
 /* 🔴 "ตอนนี้" ต้องไม่หลุดกรอบวันงานที่กำลังดู (2026-09-30 · เจอจาก harness)
    ดูบอร์ดของ **วันย้อนหลัง** ที่มีใบไม่เคยถูกปิด: ของเดิมเอา `Date.now()` จริงไปดันคิว
@@ -113,26 +114,52 @@ export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs:
   const pace = rowPace(cards, { breaks, ctByMat, nowMs });   // nowMs clamp แล้ว
   const rowBehindPace = pace.doneStdSec < pace.expectedStdSec;
 
-  let queueEndMs = -Infinity;
-  /* 🅿️ cursor ที่ 2 = คิว "ตามแผน" — เดินด้วยเวลาทฤษฎีล้วน **ไม่ถูกดันด้วยของค้าง/ปิดช้า**
+  /* 🅿️ cursor ที่ 2 = คิว "ตามแผน" (กรอบประ) — เดินด้วยเวลาทฤษฎีล้วน **ไม่ถูกดันด้วยของค้าง/ปิดช้า**
      มีไว้เพื่อตอบ "ช้ากว่าแผนกี่นาที" = (คาดจบจริง − ควรจบตามแผน) ⇒ ตัวเลขที่หน้างานถามหา
-     (บอร์ดที่การ์ดต่อกันไปเรื่อยๆ ทำให้ดูไม่ออกว่าส่วนไหนคือ "หลุดแผน" — เลขนี้ตอบแทนตา) */
-  let planEndMs = -Infinity;
+     🔴 22/12 (คำสั่ง user ผ่านคุยโทร 16–21/12) — **กรอบเรียงตามเวลาเปิดใบ (`orderStartMs`)
+        ไม่ใช่ "ใบที่ปิดแล้วก่อน"** ⇒ เดินแยกจากคิวจริงอีกรอบ (คิวจริงยังเรียง "ปิดแล้วก่อน" เหมือนเดิม)
+        เดิมกรอบเดินตามลำดับคิวจริง ⇒ ใบที่ปิดช้าถูกยกขึ้นหน้า กรอบของใบอื่นเลยขยับตามการปิดจริง
+        = กรอบไม่ใช่ "แผน" อีกต่อไป
+     🔴 **ใบแรกของกะ = กรอบเริ่มที่ต้นกะเอง** (08:00 / 20:00) แล้วยืดข้ามช่วงพักตามนโยบาย
+        (`stretchOverBreaks`) — เช่น ใบแรกคร่อมพักประชุม 08:00–08:40 ⇒ กรอบ 08:00–09:25
+        · ใช้เฉพาะใบที่เปิดใน **รอบแรกของกะ** (ไลน์ที่เริ่มงานสาย ห้ามถูกตีว่าช้าตั้งแต่ 08:00) */
+  const planOf = new Map();
+  {
+    const byOpen = [...filtered].sort((a, b) => a.orderStartMs - b.orderStartMs);
+    const gridT0 = roundStartOf(0);   // ต้นกรอบวันงาน (08:00) — กะละ 12 ชม. นับจากจุดนี้
+    let planEndMs = -Infinity, curRound = null, curShift = null;
+    for (const o of byOpen) {
+      const roundIdx = roundIndexOf(o.orderStartMs);
+      const shiftStartMs = gridT0 + Math.floor((o.orderStartMs - gridT0) / SHIFT_MS) * SHIFT_MS;
+      if (curRound === null || roundIdx !== curRound) {
+        curRound = roundIdx;
+        planEndMs = Math.max(planEndMs, roundStartOf(roundIdx));
+      }
+      let startFloor = o.orderStartMs;
+      if (shiftStartMs !== curShift) {
+        curShift = shiftStartMs;
+        if (roundIdx === roundIndexOf(shiftStartMs)) startFloor = shiftStartMs;   // ใบแรกของกะ ในรอบแรก
+      }
+      const durationMs = Math.max(o.orderEndMs - o.orderStartMs, 0);
+      const planStartMs = Math.max(startFloor, planEndMs);
+      const plannedEndMs = stretchOverBreaks(planStartMs, planStartMs + durationMs, breaks);
+      planEndMs = plannedEndMs;
+      planOf.set(o, { planStartMs, plannedEndMs });
+    }
+  }
+
+  let queueEndMs = -Infinity;
   let curRoundIdx = null;
-  return sorted.map(o => {
+  const out = sorted.map(o => {
     const roundIdx = roundIndexOf(o.orderStartMs);
     // ห้ามให้ queueEndMs ถอยหลัง — ถ้าการ์ดก่อนหน้ายาวคร่อมเข้ารอบถัดไป (duration ยาวจาก qty×ct)
     // ต้องเดินคิวต่อจากที่มันจบจริง ไม่ใช่กระโดดกลับไปที่จุดเริ่มรอบใหม่ (จะทำให้ทับกัน)
     if (curRoundIdx === null || roundIdx !== curRoundIdx) {
       curRoundIdx = roundIdx;
       queueEndMs = Math.max(queueEndMs, roundStartOf(roundIdx));
-      planEndMs = Math.max(planEndMs, roundStartOf(roundIdx));
     }
     const durationMs = Math.max(o.orderEndMs - o.orderStartMs, 0);
-    /* คิวตามแผน: เริ่มได้ไม่ก่อนใบก่อนหน้า "ควร" จบ (ไม่นับเวลาที่เสียไปจริง) */
-    const planStartMs = Math.max(o.orderStartMs, planEndMs);
-    const plannedEndMs = stretchOverBreaks(planStartMs, planStartMs + durationMs, breaks);
-    planEndMs = plannedEndMs;
+    const { planStartMs, plannedEndMs } = planOf.get(o);
     const startMs = Math.max(o.orderStartMs, queueEndMs);
     let endMs = startMs + durationMs;
     // ถ้าช่วงเวลาผลิตของการ์ดนี้ทับเวลาพักเบรค ไม่เลื่อน startMs ไปหลังเบรค (เพราะจะทำให้
@@ -171,6 +198,24 @@ export function computeQueuedPositionsFull(cards, { breaks, ctByMat = {}, nowMs:
     const isDelayed = !o.isDone && !o.isCarry && !o.is_backfill && endMs < nowMs && rowBehindPace;
     return { o, startMs, endMs, occupiedEndMs, isDelayed, isLateDone, planStartMs, plannedEndMs };
   });
+  /* 🎨 สีแท่ง (`barState`) — ใบที่สแกนปิดรวดเป็นชุดเดียว ตัดสิน "ปิดทันไหม" ทั้งชุดจากใบสุดท้าย
+     เทียบกับกรอบที่จบช้าสุดของชุด (เหตุผลเดียวกับ `isLateDone` ด้านบน — ห้ามตีแดงใบแรกๆ ของชุดเกินจริง) */
+  const batchLate = new Map();
+  for (const it of out) {
+    if (!(it.o.isDone && it.o.confirmed_at)) continue;
+    const bid = batchIdOf.get(it.o);
+    const e = batchLate.get(bid) || { conf: 0, plan: -Infinity, size: 0 };
+    e.conf = Math.max(e.conf, new Date(it.o.confirmed_at).getTime());
+    e.plan = Math.max(e.plan, it.plannedEndMs);
+    e.size += 1;
+    batchLate.set(bid, e);
+  }
+  for (const it of out) {
+    const e = it.o.isDone && it.o.confirmed_at ? batchLate.get(batchIdOf.get(it.o)) : null;
+    it.doneLate = e ? e.conf > e.plan + (e.size > 1 ? BATCH_GAP_MS : 0) + PLAN_SLIP_TOLERANCE_MS : false;
+    it.barState = barStateOf(it);
+  }
+  return out;
   /* หมายเหตุ: เดิมมี pass ที่ 2 คอยตัดหางแดงไม่ให้ทับใบถัดไป — ไม่ต้องแล้วตั้งแต่เดินคิวด้วย
      `occupiedEndMs` เพราะใบถัดไปเริ่มที่จุดนั้นพอดี (pass นั้นคือตัวที่ "ซ่อน" ดีเลย์ไว้) */
 }
@@ -476,6 +521,57 @@ export function dayDelaySummaryOf(positioned, { frameEndMs = null, nowMs = null 
 /** เผื่อให้ ±2 นาที ถึงจะนับว่า "หลุดกรอบ" (กันเศษวินาทีจากการปัดเวลา) */
 export const PLAN_SLIP_TOLERANCE_MS = 2 * 60000;
 
+/* ═══ 🎨 สีแท่งบนไทม์ไลน์ Heijunka — กติกาเดียวทั้งระบบ (22/12 · คำสั่ง user ผ่านคุยโทร 16–21/12) ═══
+   ใช้ที่ /dashboard + /management (บอร์ดเดียวกัน 2 จอ) · **ห้ามตั้งสีแท่งเองในหน้า** (มีด่าน)
+   "กรอบ" = กรอบประของใบนั้น (`planStartMs`→`plannedEndMs` · cursor ที่ 2)
+     ฟ้า   `on_plan`      ยังไม่ปิด และยังอยู่ในกรอบ (กำลังทำ/รอคิว · คาดว่าจบทันกรอบ)
+     เขียว `done_on_time` ปิดแล้ว ทันกรอบ
+     ส้ม   `at_risk`      ยังไม่ปิด แต่เลยกรอบแล้ว **หรือ** คาดว่าจะจบเลยกรอบ (เลยกรอบแล้วยังไม่ปิด = ส้มต่อ ไม่แดง)
+     แดง   `done_late`    ปิดแล้ว แต่ปิดเลยกรอบ
+     เทา   `unknown`      ไม่มีกรอบให้เทียบ (ไม่รู้ CT/เวลาเริ่ม) — **ห้ามเดาสี**
+     เทา   `backfill`     ใบยิงย้อนหลัง — เวลาเปิดคนกรอกเอง ตัดสินช้า/ทันไม่ได้
+   🔴 ไลน์ "ทัน/ช้า" = เทียบกับกรอบ (เผื่อ `PLAN_SLIP_TOLERANCE_MS`) ไม่ใช่เทียบเวลาทฤษฎีของคิวจริง */
+export const BAR_STATE_META = {
+  on_plan:      { tone: 'info', icon: '▶',  label: 'กำลังทำ/รอคิว — ยังอยู่ในกรอบ' },
+  done_on_time: { tone: 'good', icon: '✓',  label: 'ปิดแล้ว ทันกรอบ' },
+  at_risk:      { tone: 'warn', icon: '!',  label: 'ยังไม่ปิด — เลยกรอบ/คาดว่าเลยกรอบ' },
+  done_late:    { tone: 'bad',  icon: '✓!', label: 'ปิดแล้ว แต่เลยกรอบ' },
+  unknown:      { tone: 'none', icon: '?',  label: 'ไม่มีกรอบให้เทียบ (ไม่รู้ CT)' },
+  backfill:     { tone: 'none', icon: '⏪', label: 'ยิงย้อนหลัง (backfill)' },
+};
+/** ลำดับที่ใช้วาดคำอธิบายสี (legend) — 2 จอต้องเหมือนกัน */
+export const BAR_STATE_ORDER = ['on_plan', 'done_on_time', 'at_risk', 'done_late', 'unknown', 'backfill'];
+
+/** ข้อความสถานะใน tooltip ของแท่ง — เขียนเวลาเทียบกับกรอบให้เห็นว่าทำไมได้สีนี้ (2 จอใช้ตัวเดียว) */
+export function barTipText(item, fmtMs = (v) => v) {
+  const st = item?.barState || barStateOf(item);
+  const meta = BAR_STATE_META[st] || BAR_STATE_META.unknown;
+  const o = item?.o || {};
+  const frame = item?.planStartMs != null && item?.plannedEndMs != null
+    ? `กรอบ ${fmtMs(item.planStartMs)}–${fmtMs(item.plannedEndMs)}` : 'ไม่มีกรอบ';
+  const conf = o.isDone && o.confirmed_at ? new Date(o.confirmed_at).getTime() : null;
+  const when = conf != null ? `ปิด ${fmtMs(conf)}`
+    : o.isDone ? 'ปิดแล้ว'
+      : `คาดจบ ${fmtMs(Math.max(item?.endMs || 0, item?.occupiedEndMs || 0))}`;
+  return `${meta.label} · ${when} · ${frame}`;
+}
+
+/** สีแท่งของ 1 รายการจาก `computeQueuedPositionsFull` (ตัวคิวเติม `barState` ให้แล้ว — เรียกเองเฉพาะเทส) */
+export function barStateOf(item) {
+  const o = item?.o;
+  if (!o) return 'unknown';
+  if (o.is_backfill) return 'backfill';
+  if (item.planStartMs == null || item.plannedEndMs == null) return 'unknown';
+  if (o.isDone) {
+    if (item.doneLate != null) return item.doneLate ? 'done_late' : 'done_on_time';
+    const conf = o.confirmed_at ? new Date(o.confirmed_at).getTime() : null;
+    if (conf == null) return 'done_on_time';
+    return conf > item.plannedEndMs + PLAN_SLIP_TOLERANCE_MS ? 'done_late' : 'done_on_time';
+  }
+  const projEnd = Math.max(item.endMs || 0, item.occupiedEndMs || 0);
+  return projEnd > item.plannedEndMs + PLAN_SLIP_TOLERANCE_MS ? 'at_risk' : 'on_plan';
+}
+
 /**
  * พิกัดกรอบคิวตามอุดมคติของใบนี้บนราง
  * @param item   หนึ่งรายการจาก `computeQueuedPositionsFull`
@@ -494,9 +590,13 @@ export function planFramePct(item, hs, pctPerMs) {
   if (item.planStartMs == null || item.plannedEndMs == null) return { ...none, planUnknown: true };
   const pl = Math.max(0, Math.min(100, (item.planStartMs - hs) * pctPerMs));
   const pr = Math.max(0, Math.min(100, (item.plannedEndMs - hs) * pctPerMs));
-  /* หลุดกรอบ = เริ่มช้ากว่าที่ควร **หรือ** กินรางยาวกว่าที่ควร (ครองไลน์ถึง occupiedEndMs) */
-  const planSlipped = (item.startMs - item.planStartMs) > PLAN_SLIP_TOLERANCE_MS
-    || (Math.max(item.endMs, item.occupiedEndMs) - item.plannedEndMs) > PLAN_SLIP_TOLERANCE_MS;
+  /* หลุดกรอบ (กรอบประแดง) — 22/12: ตัดสินตามสีแท่ง (`barState`) ให้กรอบกับแท่งพูดเรื่องเดียวกัน
+     (เดิม "เริ่มช้า" ก็นับหลุด ⇒ ใบที่ปิดทันกรอบได้แท่งเขียวแต่กรอบแดง = 2 สัญญาณขัดกัน)
+     ไม่มี `barState` (ผู้เรียกเก่า/เทส) = กติกาเดิม: เริ่มช้า **หรือ** กินรางยาวกว่าที่ควร */
+  const planSlipped = item.barState
+    ? (item.barState === 'at_risk' || item.barState === 'done_late')
+    : ((item.startMs - item.planStartMs) > PLAN_SLIP_TOLERANCE_MS
+      || (Math.max(item.endMs, item.occupiedEndMs) - item.plannedEndMs) > PLAN_SLIP_TOLERANCE_MS);
   return pr > pl
     ? { planLeftPct: pl, planWidthPct: pr - pl, planSlipped, planUnknown: false }
     : { ...none, planSlipped };

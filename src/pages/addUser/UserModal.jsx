@@ -17,12 +17,15 @@ import { SCOPE_KIND_META } from '../../utils/orgScope';
 import { deptNameOf, teamKeyOf } from '../../utils/mtnTeams';
 import Modal from '../../components/Modal';
 import Icon from '../../components/Icon';
+import { IS_GROUP } from '../../appPlatform';   // 🏭 ช่องเลือกโรงงานตอนสร้างบัญชี (ระบบกรุ๊ป · ขั้น E6)
 import LineSelect from '../../components/LineSelect';
 import SearchInput from '../../components/SearchInput';
+import SearchSelect from '../../components/SearchSelect';
 import InfoMore from '../../components/InfoMore';
+import UserAccessPanel from './UserAccessPanel';   // 🔐 4 แกน: Authorization + Responsible (ระบบกรุ๊ป · 24/12)
 import { labelSt, isMtnTeamRole, DEPT_ADMIN_ELIGIBLE, posOpts, TEAM_DESC, nzThai, REF_LABEL, RoleOptGroups } from './shared';
 
-export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading }) {
+export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setResetPw, handleResetPassword, resetPw, resetPwBusy, setEmpSearch, emps, setForm, empMatches, empSearchMissed, empSearch, newEmp, orgNodes, addEmployee, newEmpSaving, setNewEmp, newPos, setNewPos, addPosition, newPosSaving, sectionOpts, orphanDeptOpts, empById, teamOpts, lines, linkedEmp, orgAllNodes, myAssignments, nodesById, legacyUnmapped, homeSectionForSave, ccFromEmp, ccReady, ccSearch, setCcSearch, ccCov, ccRows, effSections, ccUnknown, toggleCc, form, setF, error, modalMode, users, editingId, deleteBlock, setReassignTo, handleDelete, reassignTo, loading, grpSites, grpSite, setGrpSite, editPlantName = null }) {
   /* จอ desktop: ขยายกว้าง 2 คอลัมน์ ห้ามทรงแคบสูงจนล้นจอ (UI-CONVENTIONS "ขยายกว้างก่อนยอมสูงเกินจอ") */
   return (
     <Modal title={modalMode === 'create' ? tr("เพิ่มผู้ใช้ใหม่") : tr("แก้ไขข้อมูลผู้ใช้")}
@@ -65,12 +68,39 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                     <label style={labelSt}>{tr('รหัสผ่าน (อย่างน้อย 6 ตัว)')}</label>
                     <input type="password" placeholder="••••••" value={form.password} onChange={e => setF('password', e.target.value)} />
                   </div>
+                  {IS_GROUP && grpSites?.list?.length > 0 && (
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={labelSt}>{tr('โรงงานของบัญชีนี้')}</label>
+                      {/* 📐 UI STD: ใช้ SearchSelect แทนช่องเลือกดิบ · ไม่เลือก/ล้างช่อง = โรงงานของฉัน (ค่าเดิม) */}
+                      <SearchSelect value={grpSite}
+                        options={grpSites.list.map(x => ({ id: x.id, label: `${x.name}${x.code ? ` (${x.code})` : ''}`, keywords: x.code || '' }))}
+                        placeholder={tr('โรงงานของฉัน (ค่าเดิม) · พิมพ์ค้นโรงงานอื่น…')}
+                        onChange={({ id }) => {
+                          /* เปลี่ยนบริษัท = ล้างพนักงาน/CC/ส่วนงาน/ไลน์ของบริษัทเดิม (ไม่ให้ค่าข้ามบริษัทค้างไปบันทึก) */
+                          if ((id || '') !== grpSite) setForm(f => ({ ...f, employeeId: '', fullName: '', respCcs: [], sections: [], homeSection: '', lineId: '', team: '' }));
+                          setGrpSite(id || '');
+                        }} />
+                      {grpSite && (
+                        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+                          {tr('สร้างให้โรงงานอื่น: รายชื่อพนักงานและ Cost Center ด้านล่างกรองเป็นของโรงงานที่เลือกแล้ว · ช่องไลน์ไม่บันทึก (ตามทะเบียนพนักงาน)')}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
                   <div style={{ padding: '8px 12px', background: 'var(--bg3)', borderRadius: 'var(--r-md)', fontSize: 12, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Icon glyph="📧" size="1em" /> <span style={{ color: 'var(--text)' }}>{form.email}</span>
                   </div>
+                  {/* 🏭 ระบบกรุ๊ป — โรงงานของบัญชี (อ่านอย่างเดียว · 24/12 user "ไม่ควรมีให้เลือกย้ายโรงงานแบบนี้")
+                      โรงงาน = ตามสังกัดในผัง (`org_node_id` → trigger grp_stamp_plant) ⇒ ย้ายที่ทะเบียนพนักงาน/ผังองค์กร ห้ามมีช่องลัดที่นี่ */}
+                  {IS_GROUP && (
+                    <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--muted)' }}>
+                      {tr('โรงงานของบัญชีนี้')}: <b style={{ color: editPlantName ? 'var(--text)' : 'var(--amber)' }}>{editPlantName || tr('ไม่รู้โรงงาน')}</b>
+                      {' · '}{tr('ตามสังกัดในทะเบียนพนักงาน/ผังองค์กร')}
+                    </div>
+                  )}
                   {form.role !== 'admin' && (
                     <div>
                       <label style={labelSt}>{tr('ตั้งรหัสผ่านใหม่ (กรณีลืมรหัส / login ไม่ได้)')}</label>
@@ -811,6 +841,9 @@ export function renderUserModal({ handleCreate, handleUpdate, setShowModal, setR
                   แอดมินที่กรอกจะเชื่อว่าคนนั้นได้เมล ทั้งที่ไม่มีอะไรถูกส่ง (ตอนถอด: กรอกไว้ 0 จาก 64 คน)
                   คอลัมน์ `profiles.notify_email` **ยังอยู่** (ไม่ drop — ไม่มีข้อมูล ไม่รีบ และเผื่อวันหน้าทำระบบเมลจริง)
                   ถ้าจะเปิดใช้ ต้องมีตัวส่งเมลจริงก่อน แล้วค่อยเอาช่องนี้กลับมา */}
+
+              {/* 🔐 4 แกนของผู้ใช้ (24/12 · user "ต้องแยกไห้ชัด role / position / authorization / responsible") — ระบบกรุ๊ปเท่านั้น */}
+              {IS_GROUP && modalMode === 'edit' && editingId && <UserAccessPanel profileId={editingId} />}
 
               {error && (
                 <div style={{ gridColumn: '1 / -1', padding: '8px 12px', background: 'var(--red-dim)', border: '1px solid var(--red-dim)', borderRadius: 'var(--r-md)', color: 'var(--red)', fontSize: 13 }}>

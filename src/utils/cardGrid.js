@@ -22,9 +22,14 @@
    @param {number} minPx ความกว้างต่ำสุดต่อคอลัมน์ — เลือกจาก "บรรทัดที่ยาวที่สุดของแถวนั้น
      ยังอ่านครบโดยไม่ต้อง ellipsis" ไม่ใช่เลขกลมๆ (ดูค่าที่ใช้จริงในหน้าที่เรียก)
    @param {number} gap ระยะห่างระหว่างการ์ด (px)                                            */
+/* autoCols — เฉพาะค่า `gridTemplateColumns` (21/12) สำหรับกริดที่มี gap/การจัดแถวของตัวเองอยู่แล้ว
+   mode 'fit' = การ์ดน้อยแล้วยืดเต็มแถว · 'fill' = เว้นช่องว่างไว้ การ์ดกว้างเท่าเดิม
+   จอที่กว้างกว่า minPx ได้ผลเท่ากับเขียน `minmax(Npx, 1fr)` ทุกพิกเซล — ต่างเฉพาะตอนกรอบแคบกว่า */
+export const autoCols = (minPx, mode = 'fit') => `repeat(auto-${mode}, minmax(min(100%, ${minPx}px), 1fr))`;
+
 export const cardGrid = (minPx = 520, gap = 6) => ({
   display: 'grid',
-  gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minPx}px), 1fr))`,
+  gridTemplateColumns: autoCols(minPx),
   gap,
   alignItems: 'start',
 });
