@@ -42,12 +42,12 @@ export function CrumbTrail({ crumbs = [] }) {
   );
 }
 
-export default function StdFilterBar({ crumbs = [], children }) {
+export default function StdFilterBar({ crumbs = [], flush = false, children }) {
   /* มีแถวตัวกรองอื่นอยู่เหนือแถวนี้แล้ว (เช่น แถบช่วงเวลา) = แถวนั้นถือเส้นทางหน้า แถวนี้เหลือปุ่มของตัวเอง + crumb ที่ใส่ `keep` */
   const [first, setFirst] = useState(true);
   const kept = crumbs.some(c => c.keep);
   return (
-    <div className="ui-filter-bar">
+    <div className="ui-filter-bar" style={flush ? { marginBottom: 0 } : undefined}>
       {first || kept ? <CrumbTrail crumbs={crumbs} /> : <span />}
       <div className="ui-filter-group">{children}<ExtraToolSlot onOwner={setFirst} /></div>
     </div>

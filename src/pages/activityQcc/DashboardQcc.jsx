@@ -7,6 +7,8 @@ import StdBarChart from '../../components/StdBarChart';
 import { tr } from '../../utils/i18n';
 import { yearDisplay } from '../../utils/dateFormat';
 import { STATUS, STEPS, unitLabel } from './qcc.js';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '7px 8px', textAlign: 'center', whiteSpace: 'nowrap' };
@@ -47,7 +49,7 @@ export default function DashboardQcc({ sec, year, yearPick, data, q }) {
 
   return (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{yearPick}</div>
+      <ActFilterBar>{yearPick}</ActFilterBar>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
         <Tile title={`${tr('กลุ่ม QCC')} ${yearDisplay(year)}`} value={rows.length} sub={`${tr('ร่าง')} ${rows.filter(r => r.status === 'draft').length} · ${tr('รอพิจารณา')} ${rows.filter(r => r.status === 'submitted').length}`} color="var(--blue)" />
         <Tile title={tr('อนุมัติแล้ว')} value={approved.length} sub={`${tr('ไม่ผ่าน (รอแก้)')} ${rows.filter(r => r.status === 'rejected').length}`} color="var(--green)" />
@@ -61,7 +63,7 @@ export default function DashboardQcc({ sec, year, yearPick, data, q }) {
             <StdBarChart title={tr('จำนวนกลุ่ม QCC รายส่วนงาน')} data={bySection} color="var(--blue)" seriesLabel={tr('กลุ่ม')} digits={0} />
           </div>
           <div style={{ ...card, padding: 0, overflow: 'auto', maxHeight: '60vh' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>{['ชื่อกลุ่ม', 'เรื่อง', 'ส่วนงาน › แผนก', 'หัวหน้ากลุ่ม', 'สมาชิก', 'คืบหน้า', 'ลงทุน (บาท)', 'ผลตอบแทน/เดือน', 'สถานะ'].map(h => <th key={h} style={th}>{tr(h)}</th>)}</tr></thead>
               <tbody>
                 {rows.map(r => (
@@ -78,7 +80,7 @@ export default function DashboardQcc({ sec, year, yearPick, data, q }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         </>
       )}

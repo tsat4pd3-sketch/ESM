@@ -34,6 +34,7 @@ import { shiftYear, weekOfDate } from './dash.js';
 import { SECTIONS, missingField, stamp } from './sections';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -271,7 +272,7 @@ export default function Activity5s() {
 
         {cfg && (
           <>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <ActFilterBar>
               {cfg.yearly && yearPick}
               {copyDef && canEdit && (
                 <BusyButton onClick={copyPrev} disabled={busy || loading || !!err}
@@ -279,8 +280,7 @@ export default function Activity5s() {
                   <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
                 </BusyButton>
               )}
-              <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
-            </div>
+            </ActFilterBar>
             {!canEdit && (secEdit ? (
               <div style={{ fontSize: 12, color: 'var(--text2)' }}>
                 {`${tr('วางแผนตรวจได้เฉพาะทีม')} ${planTeams.join(', ')} (${tr('หัวหน้า/รองหัวหน้าทีมตรวจ')})`}

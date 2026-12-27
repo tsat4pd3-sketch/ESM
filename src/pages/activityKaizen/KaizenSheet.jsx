@@ -4,6 +4,7 @@ import { AttachImage } from '../../components/ImageLightbox';
 import { tr } from '../../utils/i18n';
 import { fmtDate } from '../../utils/dateFormat';
 import { CATEGORIES, EVAL_METHODS, INELIGIBLE, KINDS, STATUS, unitLabel } from './kaizen.js';
+import { tint } from '../../utils/statusTone';
 
 const box = { border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 10, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 };
 const cap = { fontSize: 12, fontWeight: 700, color: 'var(--text2)' };
@@ -13,7 +14,7 @@ const labelOf = (list, v) => list.find(x => x.value === v)?.label ?? v ?? '';
 
 export function StatusChip({ status }) {
   const s = STATUS[status] || { label: status, color: 'var(--muted)' };
-  return <span style={{ display: 'inline-block', padding: '1px 8px', borderRadius: 999, border: `1px solid ${s.color}`, color: s.color, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(s.label)}</span>;
+  return <span className="st-badge" style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 'var(--r-pill)', background: tint(s.color, 'dim'), color: s.color, fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(s.label)}</span>;
 }
 
 function Photo({ url, path, title }) {

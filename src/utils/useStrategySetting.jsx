@@ -19,6 +19,7 @@ import { askConfirm } from './askConfirm';
 import { actorFields } from './actorStamp';
 import { fmtDateTime, yearDisplay } from './dateFormat';
 import { STRATEGY_BUCKET as BUCKET, STRATEGY_MAX_PAGES, assertStrategyPdf, buildPdfFromPages, closePdf, inspectPdf, needsPagePick, defaultStrategyYear, downloadStrategy, pageImagePaths, uploadStrategyPages, useStrategies } from './strategyPdf';
+import ActFilterBar from '../components/ActFilterBar';
 
 /* ขนาด/ระยะ/หัว sticky ของเซลล์มาจาก `table.rec-list` (UI-CONVENTIONS §6.25 · 17/12) — ที่นี่เหลือแค่เส้นคั่นกับการจัดชิด */
 const th = { textAlign: 'left', borderBottom: '1px solid var(--border)' };
@@ -132,6 +133,7 @@ function useStrategySetting(code, title, canEdit, extra) {
   const years = Array.from({ length: 9 }, (_, i) => thisYear + 2 - i);   // ปีหน้า 2 ปี → ย้อนหลัง 6 ปี
   const body = (
     <>
+      <ActFilterBar />
       <input ref={file} type="file" accept="application/pdf,.pdf" hidden aria-label={tr('ไฟล์ PDF กลยุทธ์')}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && target.current) prepare(f, target.current); }} />
       {s.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{s.err}</div>}

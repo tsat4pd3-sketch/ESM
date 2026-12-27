@@ -21,6 +21,8 @@ import { baht } from './sections.js';
 import { exportCsv, exportXlsx } from './io.js';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '8px 10px', textAlign: 'left', whiteSpace: 'nowrap', zIndex: 1 };
@@ -58,13 +60,13 @@ function SavingModal({ project, savings, onClose, onDone }) {
   };
   const tgt = project.kind === 'CR' && Number(project.target) > 0 ? Number(project.target) : null;
   return (
-    <Modal title={tr('ยอดลดรายเดือน (บาท)')} width={620} dirty={dirty} busy={busy} onClose={onClose}
+    <Modal title={tr('ยอดลดรายเดือน (บาท)')} dirty={dirty} busy={busy} onClose={onClose}
       sub={<>{project.kind === 'CR' ? tr('CR ภายใน') : 'TSAT-P4'} · {project.item_no ? `${project.item_no} · ` : ''}{project.name}{project.material ? ` · ${project.material}` : ''}</>}
       footer={<>
         <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
         <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')}>{tr('บันทึก')}</BusyButton>
       </>}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
         {monthsShort().map((m, i) => (
           <div key={m}>
             <label style={lab}>{m}</label>
@@ -207,7 +209,7 @@ function ImportModal({ year, data, onClose, onDone, onSample }) {
   const nCr = res?.projects.filter(p => p.kind === 'CR').length || 0;
   /* พรีวิวผลอ่านไฟล์แล้ว = นับเป็นฟอร์ม (UI §5 "เลือกไว้เยอะ") ⇒ ✕/Esc ถามก่อนทิ้ง */
   return (
-    <Modal title={`${tr('นำเข้าไฟล์สรุป 100P & CR')} · ${yearDisplay(year)}`} width={620} dirty={!!res} busy={busy} onClose={onClose}
+    <Modal title={`${tr('นำเข้าไฟล์สรุป 100P & CR')} · ${yearDisplay(year)}`} dirty={!!res} busy={busy} onClose={onClose}
       footer={<>
         <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ปิด')}</button>
         <BusyButton variant="primary" onClick={run} busy={busy} busyLabel={tr('กำลังนำเข้า…')} disabled={!res}>{tr('นำเข้า')}</BusyButton>
@@ -277,11 +279,11 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
   ];
 
   const tbl = (head, rows) => (
-    <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', maxHeight: '66vh' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+    <div style={{ overflow: 'auto', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', maxHeight: '66vh' }}>
+      <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr>{head}</tr></thead>
         <tbody>{rows}</tbody>
-      </table>
+      </SortTable>
     </div>
   );
   const rowStyle = (on) => ({ cursor: 'pointer', background: on ? 'var(--accent-dim)' : undefined });
@@ -304,7 +306,7 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
             <tr key={p.id} style={rowStyle(pick === p.id)} onClick={() => setPick(p.id)} onDoubleClick={() => canEdit && setModal({ type: 'saving', project: p })}>
               <td style={{ ...td, whiteSpace: 'nowrap' }}>{p.item_no || '-'}</td>
               <td style={{ ...td, minWidth: 220 }}>{p.name}{p.status === 'Inactive' ? <span style={{ color: 'var(--muted)' }}> ({tr('ปิด')})</span> : null}</td>
-              {kind === '100P' ? <td style={{ ...td, fontFamily: 'monospace' }}>{p.material || '-'}</td> : <td style={{ ...td, ...num }}>{baht(p.target)}</td>}
+              {kind === '100P' ? <td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{p.material || '-'}</td> : <td style={{ ...td, ...num }}>{baht(p.target)}</td>}
               {ms.map((v, i) => <td key={i} style={{ ...td, ...num, color: v == null ? 'var(--muted)' : undefined }}>{v == null ? '·' : baht(v)}</td>)}
               <td style={{ ...td, ...num, fontWeight: 700 }}>{baht(t)}</td>
             </tr>
@@ -345,7 +347,7 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
 
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
         {sec === 'saving' && (
           <select style={sel} value={kind} onChange={e => { setKind(e.target.value); setPick(null); }} aria-label={tr('ชนิดโปรเจค')}>
@@ -353,10 +355,7 @@ export default function useEdit100p({ sec, tab, year, yearPick, canEdit, data, q
             <option value="CR">{tr('CR ภายใน')}</option>
           </select>
         )}
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-          {!data ? tr('กำลังโหลด…') : sec === 'saving' ? `${list.length} ${tr('โปรเจค')} · ${tr('ดับเบิลคลิกแถว = กรอกยอดลด 12 เดือน')}` : tr('ดับเบิลคลิกเดือน = กรอก CR PUR · ยอดขายแก้ที่ KPI → ตัวเลขฐาน (ทั้งโรงงาน)')}
-        </span>
-      </div>
+      </ActFilterBar>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ 100P & CR (สิทธิ์ "act_100p:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       {content}

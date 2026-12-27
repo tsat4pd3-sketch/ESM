@@ -14,10 +14,12 @@ import { fetchByIds } from '../../utils/fetchByIds';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { actorFields } from '../../utils/actorStamp';
-import { WF_FREQUENCY, WF_STATUS } from './labels.js';
+import { WF_FREQUENCY } from './labels.js';
 import { stamp } from './sections.js';
-import { Chip, fmtNum, num, sel, statusOf, td, th } from './editStyles.js';
+import { Chip, fmtNum, num, statusOf, td, th } from './editStyles.js';
 import { IdeaForm, IdeaView, MonthEditor } from './editParts';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 /* ── โหลดข้อมูลรายปี ─────────────────────────────────────────────────────────────── */
 function useEditData(year, tick) {
@@ -57,8 +59,6 @@ const blankIdea = (year, code) => ({
 export default function useEditSmf({ sec, year, yearPick, canEdit, leads = [], tick, q, onLoaded, reload }) {
   const data = useEditData(year, tick);
   useEffect(() => { if (data) onLoaded?.(data.err || ''); }, [data, onLoaded]);
-  const [fProj, setFProj] = useState('');
-  const [fStatus, setFStatus] = useState('');
   const [pick, setPick] = useState(null);
   const [view, setView] = useState(null);
   const [form, setForm] = useState(null);
@@ -67,11 +67,10 @@ export default function useEditSmf({ sec, year, yearPick, canEdit, leads = [], t
   const ideas = data?.ideas || [];
   const projName = (code) => data?.projects.find(p => p.code === code)?.name || code || '-';
   const needle = q.trim().toLowerCase();
-  const shown = ideas.filter(i => (!fProj || i.project_code === fProj) && (!fStatus || i.project_status === fStatus)
-    && (!needle || `${i.project_name} ${i.process_name} ${i.full_name} ${i.department || ''} ${i.team_name || ''}`.toLowerCase().includes(needle)));
+  const shown = ideas.filter(i => (!needle || `${i.project_name} ${i.process_name} ${i.full_name} ${i.department || ''} ${i.team_name || ''} ${projName(i.project_code)} ${i.proposed_technology || ''} ${tr(statusOf(i.project_status).label)}`.toLowerCase().includes(needle)));
   const current = ideas.find(i => i.act_idea === pick) || null;
 
-  const openAdd = () => setForm({ mode: 'add', value: blankIdea(year, fProj || data?.projects.find(p => p.code === 'workflow')?.code || data?.projects[0]?.code) });
+  const openAdd = () => setForm({ mode: 'add', value: blankIdea(year, data?.projects.find(p => p.code === 'workflow')?.code || data?.projects[0]?.code) });
   const openEdit = (i) => setForm({ mode: 'edit', id: i.act_idea, oldStatus: i.project_status, value: {
     ...blankIdea(year, i.project_code), ...Object.fromEntries(Object.entries(i).map(([k, v]) => [k, v == null ? '' : v])),
     members: (i.members || []).join(', '), improvement_benefits: Array.isArray(i.improvement_benefits) ? i.improvement_benefits : [],
@@ -130,21 +129,12 @@ export default function useEditSmf({ sec, year, yearPick, canEdit, leads = [], t
   else if (sec === 'month') body = <MonthEditor key={year} data={data} canEdit={canEdit} leads={year === new Date().getFullYear() ? leads : []} reload={reload} yearPick={yearPick} />;
   else body = (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
-        <select style={sel} value={fProj} onChange={e => setFProj(e.target.value)} aria-label={tr('โครงการ')}>
-          <option value="">{tr('ทุกโครงการ')}</option>
-          {data.projects.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
-        </select>
-        <select style={sel} value={fStatus} onChange={e => setFStatus(e.target.value)} aria-label={tr('สถานะ')}>
-          <option value="">{tr('ทุกสถานะ')}</option>
-          {WF_STATUS.map(s => <option key={s.value} value={s.value}>{tr(s.label)}</option>)}
-        </select>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{shown.length} {tr('รายการ')} · {tr('ดับเบิลคลิกเพื่อดูรายละเอียด')}</span>
-      </div>
+      </ActFilterBar>
       {data.err && <div style={{ fontSize: 13, color: 'var(--red)' }}>{data.err}</div>}
-      <div style={{ overflow: 'auto', maxHeight: '66vh', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div style={{ overflow: 'auto', maxHeight: '66vh', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+        <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>{[tr("วันที่ส่ง"), tr("ชื่อโครงการ (After)"), tr("กระบวนการเดิม (Before)"), tr("ผู้เสนอ"), tr("โครงการ"), tr("เทคโนโลยี"), tr("เวลา ก่อน→หลัง (นาที)"), tr("สถานะ")].map(h => <th key={h} style={th}>{tr(h)}</th>)}</tr></thead>
           <tbody>
             {shown.map(i => {
@@ -166,7 +156,7 @@ export default function useEditSmf({ sec, year, yearPick, canEdit, leads = [], t
             })}
             {!shown.length && <tr><td colSpan={8} style={{ ...td, color: 'var(--muted)', padding: 16 }}>{tr('ยังไม่มีข้อเสนอของปีนี้')}</td></tr>}
           </tbody>
-        </table>
+        </SortTable>
       </div>
       {view && <IdeaView idea={view} images={data.images.filter(m => m.act_idea === view.act_idea)} evals={data.evals.filter(e => e.act_idea === view.act_idea)} projName={projName} onClose={() => setView(null)} />}
       {form && <IdeaForm mode={form.mode} value={form.value} onChange={(v) => setForm(f => ({ ...f, value: v }))} projects={data.projects} busy={busy} onSave={save} onClose={() => setForm(null)} />}

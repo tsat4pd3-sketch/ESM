@@ -7,6 +7,7 @@ import { UserContext } from '../../App';
 import { tr } from '../../utils/i18n';
 import { can } from '../../utils/permissions';
 import { DefectTypeSetup, DowntimeTypeSetup } from '../dailyReport/SetupTab';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const note = { fontSize: 12, color: 'var(--muted)' };
 const groupCard = (tone) => ({ flex: '1 1 220px', padding: '8px 10px', borderRadius: 'var(--r-md)', border: `1px solid var(--${tone}-line)`, background: `var(--${tone}-dim)` });
@@ -19,7 +20,8 @@ function EditNote({ role }) {
 export function SmfDefectSetting() {
   const { role } = useContext(UserContext);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <ActFilterBar />
       <div style={note}>{tr('ทะเบียนเดียวกับ Daily Report › ตั้งค่า › ประเภทงานเสีย — แก้ที่นี่หรือที่นั่นก็เห็นเหมือนกัน · ใช้ทั้งการลงของเสีย, %Q และพาเรโต NG ของ Smart OEE')}</div>
       <EditNote role={role} />
       <DefectTypeSetup role={role} />
@@ -32,7 +34,8 @@ export const BREAK_GROUPS = { planned: 'Break on plan · ในแผน', unpla
 export function SmfBreakdownSetting() {
   const { role } = useContext(UserContext);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <ActFilterBar />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <div style={groupCard('blue')}><b style={{ color: 'var(--blue)' }}>Break on plan</b><div style={note}>{tr('ประเภท downtime หมวด "ในแผน" (พัก · ประชุม · Set up ตามแผน)')}</div></div>
         <div style={groupCard('red')}><b style={{ color: 'var(--red)' }}>Break unplan</b><div style={note}>{tr('ประเภท downtime หมวด "นอกแผน" (เครื่องเสีย · แม่พิมพ์ · รอของ)')}</div></div>

@@ -21,6 +21,8 @@ import { BUCKET, BillForm, ImportModal } from './elecBillParts';
 import { FillBox } from './editParts';
 import { monthKey, monthsLong, num, sel, td, th } from './editUtil.js';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const BILL_SEL = 'id, meter_id, month, period_start, period_end, kwh, kwh_on_peak, kwh_off_peak, kw_demand, ft_rate, amount, invoice_no, photo, source, ocr, remark, posted_at, updated_at, updated_by_name';
 const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -141,7 +143,7 @@ export default function useElecBill({ sec, tab, year, yearPick, canEdit, tick, q
 
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
         <select style={sel} value={month} onChange={e => { setMonth(Number(e.target.value)); setPick(null); }} aria-label={tr('เดือน')}>
           {mL.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
@@ -149,7 +151,7 @@ export default function useElecBill({ sec, tab, year, yearPick, canEdit, tick, q
         <span style={{ fontSize: 12, color: 'var(--text2)' }}>
           {data ? `${tr('มีบิลแล้ว')} ${done}/${rows.length} ${tr('มิเตอร์')}` : tr('กำลังโหลด…')}
         </span>
-      </div>
+      </ActFilterBar>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์บันทึกข้อมูล CFO (สิทธิ์ "act_cfo:manage")')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       {data && !data.meters.length && <div style={{ fontSize: 13, color: 'var(--amber)' }}>{tr('ยังไม่มีทะเบียนมิเตอร์ — เพิ่มที่ Setting → มิเตอร์ไฟฟ้า (เลขผู้ใช้ไฟ CA + กิจกรรม Scope 2 ที่จะลง kWh)')}</div>}
@@ -179,7 +181,7 @@ export default function useElecBill({ sec, tab, year, yearPick, canEdit, tick, q
       {unlinked > 0 && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{unlinked} {tr('บิลเป็นของมิเตอร์ที่ยังไม่ผูกกิจกรรม — kWh ยังไม่ถูกนับ (ตั้งที่ Setting → มิเตอร์ไฟฟ้า)')}</div>}
 
       <FillBox>{(fit) => (
-        <table style={{ width: '100%', borderCollapse: 'collapse', height: fit ? '100%' : undefined }}>
+        <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', height: fit ? '100%' : undefined }}>
           <thead><tr>
             <th style={th}>CA</th><th style={th}>{tr('มิเตอร์')}</th>
             <th style={{ ...th, ...num }}>kWh</th><th style={{ ...th, ...num }}>On / Off Peak</th><th style={{ ...th, ...num }}>Demand (kW)</th>
@@ -211,7 +213,7 @@ export default function useElecBill({ sec, tab, year, yearPick, canEdit, tick, q
             {!shown.length && <tr style={{ height: 1 }}><td colSpan={10} style={{ ...td, color: 'var(--muted)', padding: 16 }}>{data ? tr('ไม่มีมิเตอร์ตามตัวกรอง') : tr('กำลังโหลด…')}</td></tr>}
             {fit && shown.length > 0 && <tr aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <td key={i} />)}</tr>}
           </tbody>
-        </table>
+        </SortTable>
       )}</FillBox>
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
         {tr('คลิกแถว = เลือก · ดับเบิลคลิก = เพิ่ม/แก้บิล · แนบรูปบิล ในฟอร์ม = เก็บรูปบิลทั้งใบไว้อ้างอิง · Export/Import = บิลทั้งปี คอลัมน์เดียวกัน')}

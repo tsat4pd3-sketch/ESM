@@ -15,6 +15,7 @@ import { FormModal, Table5s } from '../pages/activity5s/setting';
 import { COMMITTEE, SUB, TEAM_STATUS, roleLabel, teamKeyOf } from './teamRoles.js';
 import SheetUpload, { downloadTeam } from '../pages/activityAudit/SheetIO';
 import { missingField, stamp } from '../pages/activity5s/sections';
+import ActFilterBar from '../components/ActFilterBar';
 
 const txt = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
 const areaName = (areas, id) => { const a = areas.find(x => x.act_area === id); return a ? `${a.area_code} ${a.act_area_name}` : ''; };
@@ -23,7 +24,7 @@ function teamCfg(activity, units, areas) {
   return {
     dbTable: 'act_team', key: 'act_team',
     columns: [
-      { key: 'employee_code', label: 'รหัส', mono: true, width: 90 },
+      { key: 'employee_code', label: 'รหัส', mono: true },
       { key: 'employee_name', label: 'ชื่อ', render: (r) => r.employee_name || '-' },
       { key: 'unit', label: 'ทีม', render: (r) => r.unit || tr('คณะกรรมการ') },
       { key: 'role', label: 'บทบาท', render: (r) => tr(roleLabel(r.role, r.unit)) },
@@ -156,11 +157,10 @@ export default function useTeamSetting({ activity, year, yearPick, canEdit: canA
 
   const body = (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('คน')}`}</span>
-        {sheetName && view !== 'chart' && <button type="button" className="pg-btn" style={{ marginLeft: 'auto' }} disabled={!canEdit || busy || loading} onClick={copyPrev}>{tr('คัดลอกปีก่อน')}</button>}
-      </div>
+        {sheetName && view !== 'chart' && <button type="button" className="pg-btn" disabled={!canEdit || busy || loading} onClick={copyPrev}>{tr('คัดลอกปีก่อน')}</button>}
+      </ActFilterBar>
       {got.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{got.err}</div>}
       {view === 'chart'
         ? (loading ? null : <TeamOrgChart committee={chart.committee} teams={chart.teams} committeeTitle={committeeTitle} />)

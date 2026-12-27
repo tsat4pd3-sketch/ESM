@@ -69,3 +69,10 @@ test('📐 std-bridge: คู่ไล่เฉด --x-top/--x-bot ΔL ≤ 5%', 
   }
   assert.ok(pairs >= 9, `เจอคู่แค่ ${pairs}`);
 });
+
+test('ป๊อปอัปสีเดียวกับ STD ทั้ง 3 ธีม: ตัวกล่องสีเดียว + แถบล่าง/ช่องกรอก = --panel-2 (27/12)', () => {
+  const css = readFileSync(join(here, '../../styles/stdBridge.css'), 'utf8');
+  const got = [...css.matchAll(/--modal-top:\s*(#\w+);\s*--modal-bot:\s*(#\w+);\s*--panel-2:\s*(#\w+);/g)].map(m => m.slice(1));
+  assert.deepEqual(got, [['#171b18', '#171b18', '#1c211d'], ['#ffffff', '#ffffff', '#f7f9f7'], ['#111a2b', '#111a2b', '#172338']]);
+  assert.match(css, /\.modal-foot \{ background: var\(--panel-2\); \}/);
+});

@@ -26,6 +26,7 @@ import { checkWrite, checkWriteRows } from './dbWrite';
 import { askConfirm } from './askConfirm';
 import { FormModal } from '../pages/activity5s/setting';
 import { missingField, stamp } from '../pages/activity5s/sections';
+import ActFilterBar from '../components/ActFilterBar';
 
 /* วันที่ +1 ปี (สตริงล้วน ไม่ผ่าน Date ท้องถิ่น) · 29 ก.พ. → 28 ก.พ. */
 const shiftYear = (d) => {
@@ -142,9 +143,6 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
     const ids = new Set(heads.filter(h => (h.unit || '') === planTab).map(h => h.act_task));
     return raw.filter(r => ids.has(r.act_task) || ids.has(r.parent_id));
   }, [raw, heads, planTab]);
-  const needle = q.trim().toLowerCase();
-  const viewRows = planTab === 'all' ? rows : rows.filter(r => viewRaw.includes(r));
-  const shown = needle ? viewRows.filter(r => cfg.search(r).toLowerCase().includes(needle)) : viewRows;
   const current = rows.find(r => r.act_task === pick) || null;
 
   const openAdd = () => setForm({ mode: 'add', value: formCfg.blank(year, current && !current.parent_id && rowEdit(current) ? current.act_task : '') });
@@ -224,16 +222,13 @@ export default function usePlanSetting({ dbTable, activity, year, yearPick, canE
   const emptyText = teamEmpty ? tr('ทีมนี้ยังไม่มีข้อหลักที่ผูกทีม — ตั้งช่อง "ทีม" ของข้อหลักที่ Setting → แผนงาน') : ro ? tr('ยังไม่มีแผนงานของปีนี้ — สร้างที่ Setting → แผนงาน') : canEdit ? tr('ยังไม่มีแผนงานของปีนี้ — กด เพิ่ม หรือ คัดลอกแผนจากปีที่แล้ว') : tr('ยังไม่มีแผนงานของปีนี้');
   const body = (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
         {teamOpts.length > 0 && (
           <Segmented size="sm" label={tr('เลือกแผน')} value={planTab} onChange={(v) => { setPlanTab(v); setPick(null); }}
             options={[{ value: 'all', label: planTabs }, ...teamOpts.map(o => ({ value: o.value, label: o.label }))]} />
         )}
-        <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-          {loading ? tr('กำลังโหลด…') : ro ? `${shown.length} ${tr('รายการ')}` : `${shown.length} ${tr('รายการ')} · ${tr('คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข · เลือกข้อหลักแล้วกดเพิ่ม = เพิ่มข้อย่อย')}${updates && (canAny || raw.some(r => ownsTask(r, myEmployeeCode()))) ? ` · ${tr('คลิกช่วงเวลา = อัพเดทสถานะ')}` : ''}`}
-        </span>
-      </div>
+      </ActFilterBar>
       {myUnits && !ro && <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('แก้ได้เฉพาะแผนของทีมที่คุณเป็นหัวหน้า')}: {myUnits.map(u => tr(unitOptions?.find(o => o.value === u)?.label || u)).join(', ')}</div>}
       {!canAny && !ro && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้แผนงาน')}</div>}
       {got.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{got.err}</div>}

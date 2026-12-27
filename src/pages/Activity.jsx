@@ -23,6 +23,7 @@ import { ACTIVITY_TABS, activityByPath, activitySections } from '../utils/activi
 import useLang from '../utils/useLang';
 import useYearSetting from './activityAudit/useYearSetting';
 import AuditSection from './activityAudit/AuditSection';   // ✅ ใบตรวจตามพื้นที่ (26/12 · กิจกรรมที่ `audit: true`)
+import ActFilterBar from '../components/ActFilterBar';
 
 const TOOL_TH = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
 
@@ -81,7 +82,7 @@ export default function Activity({ tabs = ACTIVITY_TABS } = {}) {
       : (tab === 'dashboard' ? ['refresh', 'search', 'export'] : ['refresh', 'search', 'export', 'import', 'add', 'edit', 'delete'])
         .map(k => ({ key: k, label: TOOL_TH[k], onClick: notYet(TOOL_TH[k]) }));
 
-  const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg, 12px)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 };
+  const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg, 12px)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 };
 
   return (
     <Page top="flush">
@@ -91,10 +92,10 @@ export default function Activity({ tabs = ACTIVITY_TABS } = {}) {
       ) : teamSec ? (
         tab === 'setting'
           ? <div data-activity-card="1" style={card}>{team.body}</div>
-          : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{team.body}</div>
+          : <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{team.body}</div>
       ) : planSec ? (
         /* แผนงาน (29/11): Setting = ตาราง · Dashboard = Gantt — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน ได้ทั้ง 2 ที่ */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{plan.body}</div>   /* 30/11 Setting = หน้าตาเดียวกับ Dashboard (Gantt ไม่มีการ์ด) */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{plan.body}</div>   /* 30/11 Setting = หน้าตาเดียวกับ Dashboard (Gantt ไม่มีการ์ด) */
       ) : tab === 'dashboard' && sec.key === 'strategy' ? (
         <StrategyBook key={bookTick} code={code} title={title} />
       ) : strategySetting ? (
@@ -102,6 +103,7 @@ export default function Activity({ tabs = ACTIVITY_TABS } = {}) {
       ) : (
         /* ③ ยังไม่มีข้อมูล: เขียนบนจอตรงๆ (กฎความซื่อสัตย์ของจอ · ห้ามโชว์ 0) */
         <div data-activity-card="1" style={{ ...card, minHeight: '60vh', padding: 24 }}>
+          <ActFilterBar />
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>
             {title} · {tr(tabMeta.label)} · {sec.label}
           </div>

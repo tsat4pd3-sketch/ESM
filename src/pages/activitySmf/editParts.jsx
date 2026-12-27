@@ -12,6 +12,7 @@ import { WF_BENEFITS, WF_BUDGET, WF_DIFFICULTY, WF_FREQUENCY, WF_STATUS, wfTechO
 import { stamp } from './sections.js';
 import { Chip, fmtNum, inp, lab, num, sel, statusOf, td, th } from './editStyles.js';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 /* ── ผลงานรายเดือน ───────────────────────────────────────────────────────────────── */
 export function MonthEditor({ data, canEdit: canAll, leads = [], reload, yearPick }) {
@@ -49,17 +50,16 @@ export function MonthEditor({ data, canEdit: canAll, leads = [], reload, yearPic
   const totals = Object.values(rows).reduce((s, r) => ({ t: s.t + (num(r.target) || 0), a: s.a + (num(r.actual) || 0) }), { t: 0, a: 0 });
   return (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
         <select style={sel} value={proj.code} onChange={e => { setCode(e.target.value); setDraft({ key: null, rows: {} }); }} aria-label={tr('โครงการ')}>
           {projects.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
         </select>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>KPI: {proj.target_name || '-'}{proj.unit ? ` (${proj.unit})` : ''}</span>
-        <span style={{ flex: 1 }} />
         {canEdit && <BusyButton bare className="pg-btn" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} disabled={!dirty} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก')}</BusyButton>}
-      </div>
+      </ActFilterBar>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล Smart Factory')}</div>}
-      <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
+      <div style={{ overflow: 'auto', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>{[tr("เดือน"), tr("เป้าหมาย"), tr("ผลงาน"), tr("ผลต่าง"), tr("% บรรลุ"), tr("หมายเหตุ")].map((h, i) => <th key={h} style={{ ...th, textAlign: i > 0 && i < 5 ? 'right' : 'left' }}>{tr(h)}</th>)}</tr></thead>
           <tbody>
@@ -178,7 +178,7 @@ export function IdeaForm({ value, onChange, projects, busy, onSave, onClose, mod
   const head = (t) => <div style={{ gridColumn: '1 / -1', fontWeight: 800, color: 'var(--accent)', marginTop: 6 }}>{tr(t)}</div>;
   const techs = wfTechOptions(value.project_code);
   return (
-    <Modal title={tr(mode === 'add' ? 'เพิ่มข้อเสนอ Work Flow Automation' : 'แก้ไขข้อเสนอ')} width={760} busy={busy} onClose={onClose}
+    <Modal title={tr(mode === 'add' ? 'เพิ่มข้อเสนอ Work Flow Automation' : 'แก้ไขข้อเสนอ')} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
           <BusyButton bare className="pg-btn" onClick={onSave} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก')}</BusyButton>

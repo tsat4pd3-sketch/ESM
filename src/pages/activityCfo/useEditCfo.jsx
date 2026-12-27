@@ -14,11 +14,16 @@ import { askConfirm } from '../../utils/askConfirm';
 import { actorFields } from '../../utils/actorStamp';
 import { getWorkDate } from '../../utils/workDate';
 import { stamp } from '../activity5s/sections';
-import { SCOPES, SCOPE_COLOR } from './labels.js';
+import { SCOPE_COLOR } from './labels.js';
 import { groupLabel, tco2eOf } from './dash.js';
 import { EntryForm, FillBox } from './editParts';
 import { f4, monthKey, monthsLong, num, sel, td, th } from './editUtil.js';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
+
+/** คำสถานะของเดือนที่เลือก — ช่องสถานะกับช่องค้นหาใช้คำเดียวกัน */
+const stateOf = (r) => (r.entry?.status === 'CONFIRMED' ? 'ยืนยันแล้ว' : r.entry ? 'ร่าง' : 'ยังไม่บันทึก');
 
 function useCfoEdit(year, month, tick, active) {
   const [got, setGot] = useState({ key: null });
@@ -52,8 +57,6 @@ export default function useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q,
   const active = tab === 'edit' && sec === 'entry';
   const today = getWorkDate();
   const [month, setMonth] = useState(() => (Number(today.slice(0, 4)) === year ? Number(today.slice(5, 7)) : 12));
-  const [scopeF, setScopeF] = useState(0);
-  const [dept, setDept] = useState('');
   const [pick, setPick] = useState(null);
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -77,10 +80,8 @@ export default function useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q,
       return { ...r, t: entry ? tco2eOf({ qty: Number(entry.qty), calc: a.calc, kgco2e: r.kgco2e, gwpCh4: r.gwpCh4, kg3: r.kg3 }) : null };
     });
   }, [data]);
-  const depts = useMemo(() => [...new Set(rows.map(r => r.department || ''))].sort((a, b) => a.localeCompare(b)), [rows]);
   const needle = q.trim().toLowerCase();
-  const shown = rows.filter(r => (!scopeF || r.scope === scopeF) && (!dept || r.department === dept)
-    && (!needle || `${r.department} ${r.name} ${r.detail || ''} ${r.source}`.toLowerCase().includes(needle)))
+  const shown = rows.filter(r => (!needle || `${r.department} ${r.name} ${r.detail || ''} ${r.source} ${groupLabel(r)} Scope ${r.scope ?? ''} ${tr(stateOf(r))}`.toLowerCase().includes(needle)))
     .sort((a, b) => (a.scope ?? 9) - (b.scope ?? 9) || String(a.scope_code ?? '').localeCompare(String(b.scope_code ?? ''), 'en', { numeric: true }) || String(a.kind ?? '').localeCompare(String(b.kind ?? '')) || String(a.department ?? '').localeCompare(String(b.department ?? '')) || a.id - b.id);
   const current = rows.find(r => r.id === pick) || null;
   const done = data ? data.entries.length : 0;
@@ -129,31 +130,20 @@ export default function useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q,
   }
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
         <select style={sel} value={month} onChange={e => { setMonth(Number(e.target.value)); setPick(null); }} aria-label={tr('เดือน')}>
           {mL.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
         </select>
-        <select style={sel} value={scopeF} onChange={e => setScopeF(Number(e.target.value))} aria-label="Scope">
-          <option value={0}>{tr('ทุก Scope')}</option>
-          {SCOPES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
-        <select style={sel} value={dept} onChange={e => setDept(e.target.value)} aria-label={tr('หน่วยงาน')}>
-          <option value="">{tr('ทุกหน่วยงาน')}</option>
-          {depts.map(d => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-          {data ? `${tr('บันทึกแล้ว')} ${done}/${rows.length} · ${tr('ยืนยันแล้ว')} ${confirmed}` : tr('กำลังโหลด…')}
-        </span>
         {canEdit && data && <>
           <BusyButton disabled={busy || done === confirmed} onClick={() => setMonthStatus('CONFIRMED')} title={tr('ยืนยันข้อมูลทั้งเดือน (ทุก Scope) — แก้/ลบไม่ได้จนกว่าจะเปิด')}>✔ {tr('ยืนยันเดือนนี้')}</BusyButton>
           <BusyButton disabled={busy || !confirmed} onClick={() => setMonthStatus('DRAFT')}>↺ {tr('เปิดให้แก้')}</BusyButton>
         </>}
-      </div>
+      </ActFilterBar>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์บันทึกข้อมูล CFO (สิทธิ์ "act_cfo:manage")')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <FillBox>{(fit) => (
-        <table style={{ width: '100%', borderCollapse: 'collapse', height: fit ? '100%' : undefined }}>
+        <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', height: fit ? '100%' : undefined }}>
           <thead><tr>
             <th style={th}>{tr('หน่วยงาน')}</th><th style={th}>{tr('กิจกรรม')}</th><th style={th}>{tr('รายละเอียด')}</th>
             <th style={{ ...th, ...num }}>EF <span style={{ fontWeight: 400, color: 'var(--muted)' }}>(kgCO₂e/{tr('หน่วย')})</span></th>
@@ -163,7 +153,7 @@ export default function useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q,
           <tbody>
             {groups.map(g => (
               <Fragment key={g.label}>
-                <tr style={{ height: 1 }}><td colSpan={8} style={{ ...td, fontWeight: 700, background: 'var(--bg3)', color: SCOPE_COLOR[(g.rows[0].scope || 1) - 1] }}>
+                <tr data-group="" style={{ height: 1 }}><td colSpan={8} style={{ ...td, fontWeight: 700, background: 'var(--bg3)', color: SCOPE_COLOR[(g.rows[0].scope || 1) - 1] }}>
                   {g.label} <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>· {g.rows.filter(r => r.entry).length}/{g.rows.length} {tr('บันทึกแล้ว')}</span>
                 </td></tr>
                 {g.rows.map(r => {
@@ -180,7 +170,7 @@ export default function useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q,
                       <td style={{ ...td, color: 'var(--text2)' }}>{r.unit}</td>
                       <td style={{ ...td, ...num, fontWeight: 700 }}>{r.t ? f4(r.t.total) : '-'}</td>
                       <td style={{ ...td, whiteSpace: 'nowrap', fontWeight: 600, color: st === 'CONFIRMED' ? 'var(--green)' : st ? 'var(--blue)' : 'var(--muted)' }}>
-                        {tr(st === 'CONFIRMED' ? 'ยืนยันแล้ว' : st ? 'ร่าง' : 'ยังไม่บันทึก')}
+                        {tr(stateOf(r))}
                       </td>
                     </tr>
                   );
@@ -190,11 +180,8 @@ export default function useEditCfo({ sec, tab, year, yearPick, canEdit, tick, q,
             {!shown.length && <tr style={{ height: 1 }}><td colSpan={8} style={{ ...td, color: 'var(--muted)', padding: 16 }}>{data ? tr('ไม่มีกิจกรรมตามตัวกรอง') : tr('กำลังโหลด…')}</td></tr>}
             {fit && shown.length > 0 && <tr aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <td key={i} />)}</tr>}
           </tbody>
-        </table>
+        </SortTable>
       )}</FillBox>
-      <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-        {tr('คลิกแถว = เลือก · ดับเบิลคลิก = บันทึก/แก้ไขเดือนนี้ · tCO₂e รวมบรรทัด 3-3 (การได้มาของเชื้อเพลิง/ไฟฟ้า) แล้ว · Import SAP = รอบถัดไป')}
-      </div>
       {form && data && (
         <EntryForm key={`${form.id}|${month}`} row={form} ctx={data} year={year} month={month} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />
       )}

@@ -12,6 +12,7 @@ import TeamOrgChart from '../../components/TeamOrgChart';
 import { buildTeamChart } from '../../utils/teamChart';
 import { ACT_CODE, TARGET_TYPES, TEAM_TYPES, labelOf } from './labels.js';
 import { progressTone, projectSummary } from './dash.js';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
 const Note = ({ children }) => <div style={{ ...panel, color: 'var(--muted)', fontSize: 13 }}>{children}</div>;
@@ -56,11 +57,11 @@ export default function DashboardSmf({ sec, year, yearPick, tick, q, onLoaded })
 
   if (sec === 'strategy') return <StrategyBook key={tick} code={ACT_CODE} title="Smart Factory" />;
   const head = (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <ActFilterBar>
       {yearPick}
       {!data && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
       {data?.err && <span style={{ fontSize: 13, color: 'var(--red)' }}>{data.err}</span>}
-    </div>
+    </ActFilterBar>
   );
   if (!data) return head;
 
