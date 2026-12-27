@@ -21,7 +21,7 @@ import useTabParam from '../utils/useTabParam';
 import MonitorBoardGrid from '../components/MonitorBoardGrid';
 import { BOARD_TABS, BOARD_GROUPS, MON_SUBS, subOfKind, BOARD_STAGE_LABEL, boardPeriods, rowDefs, isStoreBoard, STORE_LEDGER_LINE } from '../utils/monitorBoards';
 import {
-  sumByMatDate, firstByMat, makeSystemLookup, OUT_TXN_TYPES, IN_TXN_TYPES,
+  sumByMatDate, firstByMat, makeSystemLookup, carriedSeed, OUT_TXN_TYPES, IN_TXN_TYPES,
   DEMAND_SKIP_STATUS, onHandAtRef, outAtRef, inAtRef, fgAnchorBalance, makeAnchorLookup, rackOrderSyncPlan,
   rebucketToWeeks, lockFromByMat, makeLockLookup,
 } from '../utils/monitorSystem';
@@ -125,6 +125,8 @@ export default function Monitoring() {
   const [sysMin, setSysMin] = useState(() => new Map());
   /* 🏬 บอร์ดสโตร์: MAT → { min, max } จาก kanban_standards (ทะเบียนเดียวกับหน้า Stock · 16/11) */
   const [sysLevels, setSysLevels] = useState(() => new Map());
+  /* 🏬 MAT ที่อ่านคลังครบแล้วและไม่มียอดที่ STORE จริง (อ่านไม่ครบ = ว่าง ⇒ ไม่เอายอดเก่ามาแทน · 27/12) */
+  const [sysNoStock, setSysNoStock] = useState(() => new Set());
   const [registry, setRegistry] = useState(null);
   const [loading, setLoading] = useState(true);
   const [warn, setWarn] = useState('');
@@ -374,6 +376,7 @@ export default function Monitoring() {
         seedBal.set(m, v);
       }
       setSysIn(inIdx); setSysOut(outIdx); setSysAnchor(onHand); setSysSeedBal(seedBal);
+      setSysNoStock(new Set(refErr ? [] : mats.filter(m => !onHand.has(m))));
       setSysMin(new Map()); setSysOrder(new Map());
       const kbErr = loadErr(kbR);
       setSysLevels(kbErr ? new Map() : new Map((kbR.rows || []).map(r => [String(r.mat_no || '').trim(),
@@ -561,13 +564,20 @@ export default function Monitoring() {
   }, [cells]);
 
   const partMat = useMemo(() => new Map(parts.map(p => [p.id, String(p.mat_no || '').trim()])), [parts]);
-  const systemMap = useMemo(
-    () => makeSystemLookup({
+  const systemMap = useMemo(() => {
+    const seedKey = periods[0]?.key;
+    const base = makeSystemLookup({
       partMat, inIdx: sysIn, outIdx: sysOut, orderIdx: sysOrder, minByMat: sysMin,
-      seedBalance: sysSeedBal, seedKey: periods[0]?.key,
-    }),
-    [partMat, sysIn, sysOut, sysOrder, sysMin, sysSeedBal, periods],
-  );
+      seedBalance: sysSeedBal, seedKey,
+    });
+    if (!isStore) return base;
+    /* 🏬 พาร์ทที่คลังไม่มียอด: ยอดยกมาที่คนกรอกไว้วันก่อนๆ เดินต่อมาถึงคอลัมน์แรก (หน้าต่างเลื่อนทุกวัน · 27/12) */
+    const carried = carriedSeed(cells, seedKey);
+    return (pid, rk, pk) => {
+      const v = base(pid, rk, pk);
+      return v === undefined && rk === 'balance' && pk === seedKey && sysNoStock.has(partMat.get(pid)) ? carried.get(pid) : v;
+    };
+  }, [partMat, sysIn, sysOut, sysOrder, sysMin, sysSeedBal, sysNoStock, periods, isStore, cells]);
 
   /* คอลัมน์ "วันนี้" (ไม่ใช่ช่องยอดยกมา) — จุดยึดยอดจริงจาก ledger · วันนี้อยู่นอกช่วงบอร์ด = ไม่ยึด */
   const anchorKey = useMemo(() => {

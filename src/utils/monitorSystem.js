@@ -202,6 +202,37 @@ export function makeAnchorLookup({ partMat, balByMat, anchorKey, rowKey = 'balan
   };
 }
 
+/**
+ * 🏬 ยอดยกมาของบอร์ดที่หน้าต่างเลื่อนทุกวัน (บอร์ดสโตร์ · 27/12) — ยอดที่คนกรอกไว้ในคอลัมน์ที่เลื่อนพ้นจอแล้ว เดินต่อมาถึงคอลัมน์แรก
+ * เดิมคอลัมน์แรกอ่านเฉพาะช่องของวันนั้น ⇒ กรอกยอดยกมาวันนี้ พรุ่งนี้หายทั้งแถว
+ *   = ยอดยกมาล่าสุดที่กรอก (ก่อน `seedKey`) + Σ(รับ − จ่าย ที่กรอก) ของวันถัดจากนั้นถึง `seedKey`
+ * ⚠️ ใช้เฉพาะพาร์ทที่คลังไม่มียอด (ผู้เรียกให้ค่าจากคลังชนะ) — พาร์ทที่มียอดคลังยึด ledger เสมอ
+ * @param {Array<{board_part_id,row_key,period_key,qty}>} cells
+ * @returns {Map<string, number>} partId → ยอดยกมา · ไม่เคยกรอก = ไม่ใส่ (ไม่รู้ ≠ 0)
+ */
+export function carriedSeed(cells = [], seedKey = '') {
+  const base = new Map();   // partId → { d, q }
+  const day = (c) => String(c?.period_key ?? '').slice(0, 10);
+  if (!seedKey) return new Map();
+  for (const c of cells || []) {
+    const q = num(c?.qty);
+    const d = day(c);
+    if (c?.row_key !== 'balance' || q === null || !d || d >= seedKey) continue;
+    const b = base.get(c.board_part_id);
+    if (!b || d > b.d) base.set(c.board_part_id, { d, q });
+  }
+  const out = new Map([...base].map(([id, b]) => [id, b.q]));
+  for (const c of cells || []) {
+    const b = base.get(c?.board_part_id);
+    const q = num(c?.qty);
+    const d = day(c);
+    if (!b || q === null || d <= b.d || d > seedKey) continue;
+    if (c.row_key === 'in') out.set(c.board_part_id, out.get(c.board_part_id) + q);
+    else if (c.row_key === 'out') out.set(c.board_part_id, out.get(c.board_part_id) - q);
+  }
+  return out;
+}
+
 /** ใบผลิตที่ถือว่า "ผลิตเข้าแล้ว" — ต้องคอนเฟิร์มยอดแล้วเท่านั้น
  *  🔴 วัดจริงจาก DR 01/10 — ระบบ**ไม่มีสถานะ `closed`** (เคยเขียนไว้ตอนแรก = กรองไม่ติดเงียบๆ):
  *     confirmed 16,217 (มี qty_ok 15,999) · imported 912 · open 93 · cancelled 53 · carry_over 5

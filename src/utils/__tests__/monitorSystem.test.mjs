@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sumByMatDate, firstByMat, makeSystemLookup,
+  sumByMatDate, firstByMat, makeSystemLookup, carriedSeed,
   onHandAtRef, outAtRef, fgAnchorBalance, makeAnchorLookup,
   OUT_TXN_TYPES, IN_ORDER_STATUS, orderInQty, DEMAND_SKIP_STATUS,
 } from '../monitorSystem.js';
@@ -275,4 +275,20 @@ test('makeLockLookup — ล็อกเฉพาะแถว IN ของพา
   assert.equal(look('p1', 'in', '2026-10-06'), true);
   assert.equal(look('p1', 'send', '2026-10-06'), false);
   assert.equal(look('p2', 'in', '2026-10-06'), false);
+});
+
+test('carriedSeed — ยอดยกมาที่กรอกไว้วันก่อน เดินต่อมาถึงคอลัมน์แรก (บอร์ดสโตร์เลื่อนทุกวัน)', () => {
+  const c = (p, k, d, qty) => ({ board_part_id: p, row_key: k, period_key: d, qty });
+  const m = carriedSeed([
+    c('a', 'balance', '2026-12-10', 500), c('a', 'balance', '2026-12-20', 1000),   // ตัวล่าสุดชนะ
+    c('a', 'out', '2026-12-20', 999),                                              // วันเดียวกับยอดยกมา = รวมอยู่แล้ว
+    c('a', 'in', '2026-12-21', 200), c('a', 'out', '2026-12-22', 50),
+    c('a', 'out', '2026-12-23', 70),                                               // หลังคอลัมน์แรก = สูตรของตารางหักเอง
+    c('b', 'in', '2026-12-21', 10),                                                // ไม่เคยกรอกยอดยกมา = ไม่รู้
+    c('z', 'balance', '2026-12-20', 0),
+  ], '2026-12-22');
+  assert.equal(m.get('a'), 1150);
+  assert.equal(m.has('b'), false);
+  assert.equal(m.get('z'), 0);
+  assert.equal(carriedSeed([c('a', 'balance', '2026-12-22', 5)], '2026-12-22').size, 0);   // กรอกตรงคอลัมน์แรก = ตารางอ่านเอง
 });
