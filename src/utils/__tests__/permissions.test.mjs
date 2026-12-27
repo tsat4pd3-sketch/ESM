@@ -181,3 +181,11 @@ test('🖥️ บัญชีกลาง + แอดมินหน่วยง
   assert.equal(mod.canDelete('shift_schedule', 'edit', 'mtn'), false);
   mod.setSharedAccount(false); mod.setDeptAdmin(false);
 });
+
+test('🔔 ลิงก์แจ้งเตือนเมนูสโตร์เดิมยังกดได้ตามสิทธิ์เดิม (27/12)', () => {
+  assert.equal(mod.canAccessPage('/store-raw?tab=in', 'no_such_role'), false);
+  for (const r of ['admin', 'supervisor', 'store', 'manager']) {
+    for (const p of ['/store-raw', '/store-semi', '/store-purchase', '/store-edp']) assert.equal(mod.canAccessPage(p, r), mod.hasPermission('page:/line-stock', r), `${p} ${r}`);
+    assert.equal(mod.canAccessPage('/store-dashboard', r), mod.hasAnyPermission(['page:/heijunka', 'page:/store-monitor'], r));
+  }
+});

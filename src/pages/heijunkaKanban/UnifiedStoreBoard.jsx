@@ -34,13 +34,12 @@ import { rawStage, rawStoreOpen } from '../../utils/rawWithdrawStage';
 import Icon from '../../components/Icon';
 import EmptyState from '../../components/EmptyState';
 import BusyButton from '../../components/BusyButton';
-import { stripIcon } from '../../components/Icon';
 import Modal from '../../components/Modal';
 import useRowPick from '../../components/RowPick';
 import { usePageTools } from '../../components/Page';
 import StoreSlipTable, { SlipSteps } from '../../components/StoreSlipTable';
 import useOpenSlipExtras from '../../utils/useOpenSlipExtras';
-import { SLIP_KIND, SLIP_STEPS, bySlipOrder, inSlips, inUnit, outSlips, slipDone } from '../../utils/storeSlips';
+import { SLIP_KIND, SLIP_STEPS, bySlipOrder, inSlips, inUnit, outSlips, roundRows, slipDone } from '../../utils/storeSlips';
 
 /** ตารางยาวเกินนี้ = ตัดที่ใบเร่งด่วนสุด (เขียนบนจอว่าตัด) */
 const SLIP_LIMIT = 300;
@@ -408,13 +407,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
   const [openKey, setOpenKey] = useState(null);
   const allSlips = !wantAll ? [] : (direction === 'out'
     ? outSlips({ wips: wipRequests, raws: rawRequests, lots: lotRequests, plating: extras.plating,
-      rounds: rounds.map(rd => {
-        const key = `${rd.line_name}|${rd.shift}|${rd.round_no}`;
-        const st = getRoundStatus(rd, confirmedSet, receivedMap, workDate, nowMs);
-        return { id: rd.id, src: rd, name: `${tr('รอบ')} ${rd.round_no}`, line: rd.line_name, qty: roundAlloc[rd.id]?.totalKanban || 0,
-          sent: confirmedSet.has(key), received: !!receivedMap[key]?.received_status, status: stripIcon(st.label), late: st.label === '🔴 ค้างส่ง',
-          tone: confirmedSet.has(key) ? 'green' : st.label === '🔴 ค้างส่ง' ? 'red' : 'amber' };
-      }) }, nowMs)
+      rounds: roundRows(rounds, deliveries, workDate, nowMs, rd => roundAlloc[rd.id]?.totalKanban || 0, tr('รอบ')) }, nowMs)
     : inSlips({ receipts: extras.receipts, lots: lotRequests, buys: purchaseRequests, plating: extras.plating }, nowMs, { staleOf: extras.staleOf })
   ).filter(x => inUnit(x, storeUnit)).sort(bySlipOrder);
   const openSlips = allSlips.filter(x => !slipDone(x));
@@ -681,8 +674,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
         </FilterBar>
       )}
       {!ownBar && <StoreCallSiren variant="inline" here={direction === 'out'} />}
-      {/* "ทุกใบ" = ตารางล้วนตามแบบที่ user เลือก (27/12) — สรุปรอบส่ง/ยอดผลิตดูที่ ภาพรวม › บอร์ดคัมบัง */}
-      {!ownBar && store !== 'all' && kpiSlot}
+      {/* ตัดยอดถัดไป · รอบค้างส่ง · คำเตือนตารางรอบ = การแจ้งเตือนของจอจ่ายออก ห้ามซ่อนในแท็บ "ทุกใบ" (27/12 user "แจ้งเตือนอย่าให้หาย") */}
+      {!ownBar && kpiSlot}
       {body}
     </div>
   );

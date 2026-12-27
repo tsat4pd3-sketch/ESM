@@ -46,7 +46,7 @@ const card = { background: 'var(--card)', border: '1px solid var(--border)', bor
 /* 🏬 09/12 (คำสั่ง user "Dashboard รายสโตร์ ใส่ไว้ก่อน") — ฝังเป็นแท็บ Dashboard ของหน่วยใน /line-stock
    `mat` = ตู้ตามเลขพาร์ทของหน่วย (`STORE_UNITS[].mat`) · หน้าแม่ครอบ <Hub> (กรอบ/หัวเพจย่อเอง)
    เรื่องที่ไม่มีเลขพาร์ท (เช่น รอบส่งเลยเวลา) ชี้หน่วยไม่ได้ ⇒ ไม่นับในหน่วย แต่ **เขียนบนจอว่ากันออกกี่เรื่อง** */
-export default function StoreMonitor({ mat = null }) {
+export default function StoreMonitor({ mat = null, banner = null }) {
   const { role, lineId, sections: scopeSecs, scopeIdx } = useContext(UserContext);
   const imgOf = usePartImages();   // 🖼️ รูปชิ้นงาน — การ์ดพาร์ททุกจอต้องมีเหมือนกัน (UI §6.23)
   const [prodLines, setProdLines] = useState([]); // production_lines (id/name/section/parent) — ใช้คิด scope
@@ -168,6 +168,7 @@ export default function StoreMonitor({ mat = null }) {
         <Segmented value={kindFilter} onChange={setKindFilter} label={tr('ชนิดความผิดปกติ')}
           options={[{ value: 'all', label: ALL.type }, { value: 'shortage', label: tr("จะขาด") }, { value: 'over', label: tr("ล้น") }]} />
       </FilterBar>
+      {banner}
 
       {/* 🔴 การ์ดนับ = **เนื้อหา** ต้องอยู่ใต้แถบกรอง (UI-STANDARD §2.1) — ย้ายลงมา 20/10
           และตัวเลขพวกนี้นับจาก `scoped` ที่ผ่านตัวกรองแล้ว ⇒ อยู่ใต้แถบกรองอ่านตรงกว่า */}

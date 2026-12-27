@@ -2034,21 +2034,35 @@ export default function LineStock() {
     ...(tab === 'out' && can('line_stock', 'issue', role) ? [{ key: 'add', label: 'จ่ายพาร์ทเข้าไลน์', onClick: () => mergeParams({ tab: 'stock', fn: null, un: un === 'edp' ? null : un, add: 1 }) }] : []),
     ...childTools,
   ];
-  const subTabs = subs.map(({ key, label }) => ({ key, label }));
+  /* 🧾 ใช้แล้วยังไม่ลงจ่าย = เตือนด้วยเลขบนแท็บ ตรวจสอบ ทุกหน้า (เดิมอยู่แท็บย่อยข้าง รับเข้า/จ่ายออก) · อ่านไม่ได้ = ไม่ขึ้นเลข (ไม่รู้ ≠ 0) */
+  const seeGap = tabs.some(t => t.key === 'check') && STORE_SUBS.check.some(x => x.key === 'gap' && hasAnyPermission(x.perm, role));
+  const [gap, setGap] = useState(null);   // { n, overdue } | null
+  const loadGap = useCallback(async () => {
+    if (!seeGap) return;
+    const { data, error } = await supabaseDR.from('v_line_issue_gaps').select('overdue').limit(1000);
+    setGap(error ? null : { n: (data || []).length, overdue: (data || []).filter(r => r.overdue).length });
+  }, [seeGap]);
+  useLiveBoard(loadGap, { tables: ['line_stock_transactions'], topic: 'store-gap-count', enabled: seeGap });
+  const gapBadge = gap?.overdue ? `${gap.overdue} · ${gap.n}` : gap?.n ? String(gap.n) : undefined;
+  const topTabs = tabs.map(t => (t.key === 'check' && gapBadge ? { ...t, badge: gapBadge, title: tr('ใช้แล้วยังไม่ลงจ่าย — ตัวแรก = เกิน 1 กะ') } : t));
+  const subTabs = subs.map(({ key, label }) => ({ key, label, badge: tab === 'check' && key === 'gap' ? gapBadge : undefined }));
   const boardI = subTabs.findIndex(x => x.key === 'board');
 
+  const siren = <StoreCallSiren variant="inline" here />;
   return (
     <Page top="flush">
-      <PageHeader title={tr('Store')} tabs={tabs} tab={tab} onTab={goTab} tools={tools} />
+      <PageHeader title={tr('Store')} tabs={topTabs} tab={tab} onTab={goTab} tools={tools} />
       <Hub>
         {/* บอร์ดคัมบังมีมุมมองของตัวเอง ⇒ ให้บอร์ดวาดแถบแท็บย่อยรวมกับพี่น้อง (แถวเดียว ไม่ซ้อนชั้น) */}
         {subs.length > 0 && !(tab === 'home' && sub === 'board') && <PageHeader tabs={subTabs} tab={sub} onTab={setSub} liftTabs />}
         {hasUnit && <UnitPicker value={un} compact={tab === 'stock' && sub === 'balance' && un !== 'edp'} onChange={(v) => mergeParams({ un: v, store: null })} />}
         <Suspense key={`${tick}|${tab}|${sub}|${hasUnit ? un : ''}`} fallback={loadingBox}>
-          {tab === 'home' && sub === 'today' && <StoreTodayBoard unit={un} />}
+          {/* 🔊 ไลน์เรียกของ — ต้องดังตั้งแต่หน้าแรกของ Store (เดิมดังที่ Store Dashboard) · บอร์ดคัมบังวาดของตัวเอง ห้าม mount ซ้อน */}
+          {tab === 'home' && sub === 'time' && siren}
+          {tab === 'home' && sub === 'today' && <StoreTodayBoard unit={un} banner={siren} />}
           {tab === 'home' && sub === 'short' && (unit && !unit.mat.length
-            ? <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{tr('หน่วยนี้ยังไม่มีเคสเฝ้าระวังสต๊อก (ไม่มีเลขพาร์ทของตัวเอง) — ยอดที่อยู่ร้านชุบดูที่ สต๊อก · งานที่ส่งออกไปแล้วรอรับกลับ ดูที่ รับเข้า')}</div>
-            : <StoreMonitor mat={unit?.mat || null} />)}
+            ? <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{siren}{tr('หน่วยนี้ยังไม่มีเคสเฝ้าระวังสต๊อก (ไม่มีเลขพาร์ทของตัวเอง) — ยอดที่อยู่ร้านชุบดูที่ สต๊อก · งานที่ส่งออกไปแล้วรอรับกลับ ดูที่ รับเข้า')}</div>
+            : <StoreMonitor mat={unit?.mat || null} banner={siren} />)}
           {tab === 'home' && sub === 'board' && <HeijunkaKanban sideTabs={{ before: subTabs.slice(0, boardI), after: subTabs.slice(boardI + 1), onTab: (k) => mergeParams({ fn: k === subs[0]?.key ? null : k, view: null }) }} />}
           {tab === 'home' && sub === 'time' && <DeliveryTimeBoardTab />}
           {isBoard && <HeijunkaKanban mode="ops" direction={tab} opsStores={UNIT_BOARD[un][tab]} storeUnit={un} />}
@@ -2059,7 +2073,7 @@ export default function LineStock() {
           {tab === 'stock' && sub === 'move' && <StoreTransfer unit={un} />}
           {tab === 'check' && sub === 'diff' && <StockDiscrepancyReport />}
           {tab === 'check' && sub === 'wip' && <WipBetweenSteps />}
-          {tab === 'check' && sub === 'gap' && <LineIssueGapQueue embedded banner={<StoreCallSiren variant="inline" here />} />}
+          {tab === 'check' && sub === 'gap' && <LineIssueGapQueue embedded banner={siren} />}
           {tab === 'check' && sub === 'pending' && <SapPendingReport />}
           {tab === 'check' && sub === 'view' && <SapViewConsumption />}
           {tab === 'check' && sub === 'mb52' && <SapStockCompare />}

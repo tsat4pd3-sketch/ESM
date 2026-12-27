@@ -8703,6 +8703,7 @@ const EN = {
   'กลาง 60×40mm': 'Medium 60×40mm',
   'เล็ก 40×25mm': 'Small 40×25mm',
   'ใหญ่ 90×60mm': 'Large 90×60mm',
+  'ใช้แล้วยังไม่ลงจ่าย — ตัวแรก = เกิน 1 กะ': 'Used but not issued — first number = over 1 shift',
   'กำลังเตรียม': 'Preparing',
   'จัดส่งแล้ว': 'Delivered',
   'จำนวนที่ต้องจ่าย': 'Qty to issue',

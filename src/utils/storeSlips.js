@@ -8,6 +8,7 @@ import { storeOfMat } from './storeOps.js';
 import { rawStage } from './rawWithdrawStage.js';
 import { callTone } from './storeTvBoard.js';
 import { DEFAULT_STALE_MIN, groupReceipts } from './stockReceipts.js';
+import { getRoundStatus } from './deliveryRounds.js';
 
 /** ตู้ตามเลขพาร์ท → สโตร์ในช่องเลือก · FG/เลขอื่นไม่มีสโตร์ของตัวเอง ⇒ เห็นเฉพาะ "ทุกสโตร์" */
 const UNIT_OF_CABINET = { raw: 'raw', child: 'semi', ext: 'pur' };
@@ -38,18 +39,33 @@ const CALL_TONE = { pending: 'amber', preparing: 'blue', delivered: 'green', don
 /* เริ่มนับเวลารอเฉพาะช่วงที่สโตร์ยังต้องลงมือ — ส่งแล้วรอไลน์รับ = งานฝั่งไลน์ */
 const callLate = (s) => ({ ...s, late: s.step < 2 && callTone(s.min) === 'bad' });
 
+/* ใบที่เดิมอยู่ตู้ FG/รอบส่ง ของ Store Semi ⇒ เลือก SEMI แล้วต้องยังเห็น */
+const outUnit = (mat) => (storeOfMat(mat) === 'fg' ? 'semi' : unitOfMat(mat));
+const LATE_ROUND = '🔴 ค้างส่ง';
+/** รอบส่งตามเวลา → แถวสำหรับ `outSlips({ rounds })` · สถานะจาก `getRoundStatus` ที่เดียวกับบอร์ดคัมบัง */
+export function roundRows(rounds, deliveries, workDate, now, qtyOf = () => null, word = 'รอบ') {
+  const keyOf = (r) => `${r.line_name}|${r.shift}|${r.round_no}`;
+  const done = Object.fromEntries((deliveries || []).map(d => [keyOf(d), d]));
+  const sent = new Set(Object.keys(done));
+  return (rounds || []).map(r => {
+    const st = getRoundStatus(r, sent, done, workDate, now), late = st.label === LATE_ROUND, ok = sent.has(keyOf(r));
+    return { id: r.id, src: r, name: `${word} ${r.round_no}`, line: r.line_name, qty: qtyOf(r), sent: ok, received: !!done[keyOf(r)]?.received_status,
+      status: st.label.replace(/^[^\u0E00-\u0E7F]+/, ''), late, tone: ok ? 'green' : late ? 'red' : 'amber' };
+  });
+}
+
 export function outSlips({ wips = [], raws = [], lots = [], rounds = [], plating = [] } = {}, now = 0) {
   const lotById = new Map((lots || []).map(l => [l.id, l]));
   return [
     ...(wips || []).filter(w => CALL_STEP[w.status] !== undefined).map(w => callLate(slip('wip', w, {
-      mat: w.mat_no, name: w.part_name || w.point_name || '', qty: w.request_qty, uom: w.uom, place: w.line_name, at: w.requested_at,
+      mat: w.mat_no, name: w.part_name || w.point_name || '', qty: w.request_qty, uom: w.uom, place: w.line_name, at: w.requested_at, unit: outUnit(w.mat_no),
       step: CALL_STEP[w.status], status: CALL_LABEL[w.status], tone: CALL_TONE[w.status] }, now))),
     ...(raws || []).filter(r => CALL_STEP[rawStage(r)] !== undefined).map(r => { const st = rawStage(r); return callLate(slip('raw', r, {
       mat: r.raw_mat_no, name: r.part_name || '', qty: r.qty, place: lotById.get(r.lot_request_id)?.source_line || '', at: r.created_at,
       step: CALL_STEP[st], status: CALL_LABEL[st], tone: CALL_TONE[st] }, now)); }),
-    /* รอบส่ง: หน้าส่งสถานะที่คิดแล้วมา (`getRoundStatus` · ตัดรอบ/เวลาส่ง) */
+    /* รอบส่ง: แถวจาก `roundRows()` */
     ...(rounds || []).map(r => slip('round', r.src, { id: r.id, mat: '', name: r.name, qty: r.qty, uom: 'การ์ด', place: r.line, at: null,
-      step: r.received ? 2 : r.sent ? 1 : 0, status: r.status, tone: r.tone, late: !!r.late, unit: null }, now)),
+      step: r.received ? 2 : r.sent ? 1 : 0, status: r.status, tone: r.tone, late: !!r.late, unit: 'semi' }, now)),
     ...(plating || []).map(p => slip('plating', p, { mat: p.before_mat, name: p.part_name || '', qty: p.qty_sent, place: p.vendor, at: p.sent_at,
       step: 1, status: 'อยู่ที่ร้านชุบ', tone: 'blue', unit: 'edp' }, now)),
   ];

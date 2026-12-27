@@ -1813,7 +1813,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
 
       {/* Smart Scheduling Planner */}
       {/* ในหน้า Store = แถบในเนื้อหน้า ไม่ลอยทับแท็บ (แบบเดียวกับ รับเข้า/จ่ายออก) */}
-      {!isOps && sideTabs && <StoreCallSiren variant="inline" />}
+      {!isOps && sideTabs && <StoreCallSiren variant="inline" here />}
       {!isOps && (<>
       <PlannerStrip rounds={rounds} deliveries={deliveries} roundAlloc={view.roundAlloc} workDate={workDate} breakPolicies={breakPolicies} nowMs={nowMs} />
       {/* ไม่มีรอบ = แถบสถานการณ์ของโหมดส่งตามคำขอ (PlannerStrip ซ่อนตัวเอง) — งานค้างตามสถานะ + ใบที่รอนานสุด · audit 2026-09-07 */}

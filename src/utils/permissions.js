@@ -266,6 +266,9 @@ export function canAccessPage(path, role) {
      document_control มีแค่สต๊อก) · แท็บใน LineStock.jsx กรองด้วย hasPermission ซ้ำอีกชั้น */
   /* 🏬 27/12 Store เหลือเมนูเดียว = รวมคนที่เคยเข้า Store Dashboard (`/heijunka` · `/store-monitor`) ด้วย
      แท็บ/หน้าย่อยกรองตามสิทธิ์หน้าเดิมทีละอัน (`LINE_STOCK_TABS` · `STORE_SUBS`) ⇒ ไม่มีใครเห็นมากกว่าเดิม · ไม่ต้อง seed */
+  /* เมนูสโตร์เดิม = ทางเข้าหน้าเดียวกัน ⇒ ลิงก์เก่าในแจ้งเตือน/จอวนหน้า/บอท ต้องยังกดได้ (ไม่มีสิทธิ์ = กระดิ่งไม่พาไป) */
+  if (path === '/store-dashboard') return hasAnyPermission(['page:/heijunka', 'page:/store-monitor'], role);
+  if (['/store-raw', '/store-semi', '/store-purchase', '/store-edp'].includes(path)) return hasPermission('page:/line-stock', role);
   if (path === '/line-stock') {
     return hasAnyPermission(['page:/line-stock', 'page:/monitoring', 'page:/heijunka', 'page:/store-monitor'], role);
   }
