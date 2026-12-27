@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGrid, valueAt, levelState, RECUR } from '../monitorGrid.js';
+import { buildGrid, valueAt, levelState, gridSummary, RECUR } from '../monitorGrid.js';
 import { rowDefs, boardPeriods, isStoreBoard, STORE_BOARD_KINDS, BOARD_TABS } from '../monitorBoards.js';
 
 test('บอร์ดสโตร์: 6 ชนิด · ชุดแถว รับ/จ่าย/คงเหลือ/SAP/Diff', () => {
@@ -56,4 +56,15 @@ test('🗂️ ทุกชนิดบอร์ดอยู่ในแท็บ
   assert.equal(subOfKind('vendor'), 'plating');
   assert.deepEqual(MON_SUBS.find(s => s.key === 'plating').kinds, ['st_before', 'vendor', 'st_after']);
   assert.ok(MON_SUBS.every(s => s.label && !s.label.includes('undefined')));
+});
+
+test('แถบเตือน "ยังไม่ใส่ยอดยกมา" นับเฉพาะคงเหลือ — ไม่กรอก SAP ไม่ใช่ขาดยอดยกมา · Diff คอลัมน์แรกคิดจาก SAP', () => {
+  const rows = rowDefs({ kind: 'st_raw' });
+  const periods = [{ key: 'd0' }, { key: 'd1' }];
+  const parts = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const manual = (pid, rk, pk) => ({ '1|balance|d0': 10, '2|balance|d0': 10, '2|sap|d0': 12 })[`${pid}|${rk}|${pk}`];
+  const grid = buildGrid({ parts, periods, rows, manual });
+  assert.deepEqual(gridSummary({ grid, parts, rows }).seedMissing.map((x) => x.partId), [3]);
+  assert.equal(valueAt(grid, 2, 'diff', 'd0'), 2);
+  assert.equal(valueAt(grid, 1, 'diff', 'd0'), null);
 });

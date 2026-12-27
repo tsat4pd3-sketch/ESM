@@ -98,6 +98,7 @@ export const RECUR = {
   sap_diff: {
     label: 'SAP − คงเหลือ',
     needs: ['sap', 'balance'],
+    sameCol: true,   // ไม่กินค่าเมื่อวาน ⇒ ไม่มี "ยอดยกมา" ให้กรอก/ให้เตือน (27/12 · เดิมทุกพาร์ทที่ไม่กรอก SAP ถูกเตือนว่าไม่มียอดยกมา)
     calc: (_prev, cur) => (cur.sap === null || cur.sap === undefined || cur.balance === null || cur.balance === undefined
       ? null : cur.sap - cur.balance),
   },
@@ -231,7 +232,7 @@ export function buildGrid({ parts = [], periods = [], rows = [], manual, system,
       for (const row of rows) {
         if (row.kind !== 'recur') continue;
         /* คอลัมน์แรก = "ยอดยกมา" ที่คนต้องใส่ — ไม่ใส่ = ไม่รู้ ⇒ null ทั้งแถว (ห้ามเดา 0) */
-        if (pk === seedKey) {
+        if (pk === seedKey && !recurDef(row.recur)?.sameCol) {
           const mv = get(manual, pid, row.key, pk);
           let v = mv !== undefined && String(mv) !== '' ? num(mv) : null;
           if (v === null && typeof system === 'function') {
@@ -342,7 +343,7 @@ export function firstShortDate({ grid, partId, balanceRow = 'balance' }) {
 /* ── สรุปความซื่อสัตย์ของบอร์ด ─────────────────────────────────────────────────────
    จอต้องเขียนบนจอว่า "คิดไม่ได้กี่พาร์ท เพราะอะไร" ห้ามโชว์ตารางเต็มเหมือนครบ */
 export function gridSummary({ grid, parts = [], rows = [] }) {
-  const recurRows = rows.filter((r) => r.kind === 'recur').map((r) => r.key);
+  const recurRows = rows.filter((r) => r.kind === 'recur' && !recurDef(r.recur)?.sameCol).map((r) => r.key);
   const seedMissing = [];
   let unknownCells = 0;
   let filledCells = 0;

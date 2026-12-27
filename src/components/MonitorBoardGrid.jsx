@@ -134,14 +134,16 @@ export default function MonitorBoardGrid({
 
   const startEdit = useCallback((partId, rowKey, periodKey, cur) => {
     if (!editable) return;
-    setEdit({ partId, rowKey, periodKey, value: cur === null || cur === undefined ? '' : String(cur) });
+    const value = cur === null || cur === undefined ? '' : String(cur);
+    setEdit({ partId, rowKey, periodKey, value, orig: value });
   }, [editable]);
 
   const commit = useCallback(async (move) => {
     if (!edit) return;
-    const { partId, rowKey, periodKey, value } = edit;
+    const { partId, rowKey, periodKey, value, orig } = edit;
     setEdit(null);
-    if (onEditCell) await onEditCell({ partId, rowKey, periodKey, value });
+    /* 🔴 27/12: กดช่องแล้วออกโดยไม่แก้ = ไม่บันทึก — เดิมเลขที่ระบบดึงมาถูกเขียนลงเป็น "ค่าที่คนกรอก" แล้วค้าง ไม่ตามของจริงอีก */
+    if (onEditCell && value.trim() !== orig) await onEditCell({ partId, rowKey, periodKey, value });
     if (!move) return;
     /* Enter = ลงแถวถัดไปที่กรอกได้ · Tab = คอลัมน์ถัดไป (พฤติกรรมแบบ Excel) */
     const pIdx = shown.findIndex((p) => p.id === partId);
@@ -396,7 +398,7 @@ export default function MonitorBoardGrid({
                           fontWeight: br || neg || lvSt || diffBad || c?.src === 'ledger' ? 700 : (c?.src === 'input' ? 600 : 400),
                         }}>
                         {editing ? (
-                          <input ref={inputRef} autoFocus
+                          <input ref={inputRef} autoFocus size={1}   /* 27/12: ความกว้างตั้งต้นของ <input> (~20 ตัวอักษร) ดันคอลัมน์บาน · size=1 = กว้างเท่าช่องเดิม */
                             value={edit.value}
                             inputMode={row.kind === 'date' ? 'text' : 'decimal'}
                             onChange={(e) => setEdit((s) => ({ ...s, value: e.target.value }))}
