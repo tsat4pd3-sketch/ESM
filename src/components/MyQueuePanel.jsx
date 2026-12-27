@@ -205,7 +205,7 @@ export async function loadMyQueue(me) {
       key: 'line_issue_gap', icon: '🧾',
       title: `${tr("ไลน์ใช้ของแล้วแต่สโตร์ยังไม่ลงจ่าย")} ${Number(gapR.count).toLocaleString()} ${tr("รายการ")}`,
       detail: od == null ? tr('นับรายการเกิน 1 กะไม่ได้') : (od ? `${tr("เกิน 1 กะ")} ${od.toLocaleString()} ${tr("รายการ — สโตร์กดยืนยันจ่าย")}` : tr('ยังอยู่ในกะนี้')),
-      count: Number(gapR.count), to: '/line-stock?tab=out',
+      count: Number(gapR.count), to: '/line-stock?tab=check&fn=gap',
     });
   }
   if (prR.error == null && Number(prR.count) > 0) {
@@ -213,7 +213,7 @@ export async function loadMyQueue(me) {
       key: 'pr_unordered', icon: '🧾',
       title: `${tr("ใบขอซื้อรอกดสั่งซื้อ")} ${Number(prR.count).toLocaleString()} ${tr("รายการ")}`,
       detail: tr('ระบบระเบิดความต้องการสร้างให้ — ยังไม่มีเจ้าภาพกดสั่ง'),
-      count: Number(prR.count), to: '/line-stock',
+      count: Number(prR.count), to: '/line-stock?tab=in&un=pur',
     });
   }
 

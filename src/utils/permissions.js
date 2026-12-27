@@ -137,6 +137,8 @@ export function hasPermission(permissionKey, role) {
   if (!permModuleOn(permissionKey)) return false;
   return roleHas(permissionKey, role) || appointedFor(appoint(), permissionKey);
 }
+/** มีข้อใดข้อหนึ่งในชุด (`perm` ของแท็บเป็นข้อความเดียวหรือเป็นชุดก็ได้) */
+export const hasAnyPermission = (keys, role) => [].concat(keys).some(k => hasPermission(k, role));
 /** สิทธิ์ตามตำแหน่งงานล้วน (ไม่นับการแต่งตั้ง) — คู่กับ has_role_perm ฝั่งฐาน */
 export function roleHas(permissionKey, role) {
   if (role === 'admin') return true;
@@ -184,7 +186,7 @@ export function canAccessPage(path, role) {
   // 🦺 Safety (26/12) มีกิจกรรมย่อยในหน้าเดียว — มีสิทธิ์กิจกรรมย่อยอันใดอันหนึ่งก็เข้าได้ (เห็นเฉพาะเมนูที่มีสิทธิ์ · SAFETY_TABS.perm)
   if (path === SAFETY_PATH) return SAFETY_TABS.some(t => hasPermission(t.perm, role));
   if (path === '/production-plan') {
-    return hasPermission('page:/production-plan', role) || hasPermission('page:/planner-sales', role);
+    return hasAnyPermission(['page:/production-plan', 'page:/planner-sales', 'page:/monitoring'], role);   // monitoring = แท็บบอร์ดแผน-สต๊อก (27/12)
   }
   // ศูนย์ PM = ศูนย์รวมแท็บงานซ่อมบำรุงตามแผน (ตรวจ/แผน/ล่วงหน้า/ประสานงาน/ตั้งค่า)
   // piggyback สิทธิ์หน้าเดิมทั้ง 5 — ไม่ต้อง seed page:/pm · แท็บใน PmHub.jsx โผล่ตามสิทธิ์ย่อย
@@ -262,16 +264,14 @@ export function canAccessPage(path, role) {
   /* 📦 Stock Management (16/11 · คำสั่ง user "รวมสต๊อกในไลน์กับ Monitoring แผน-สต๊อกเป็นหน้าเดียว")
      piggyback สิทธิ์ 2 หน้าเดิม — ไม่ seed คีย์ใหม่ ไม่มีใครได้/เสียสิทธิ์ (ทะเบียน 16/11: warehouse_delivery มีแค่ Monitoring ·
      document_control มีแค่สต๊อก) · แท็บใน LineStock.jsx กรองด้วย hasPermission ซ้ำอีกชั้น */
-  /* 📊 Dashboard แผนก Store (09/12) = บอร์ดคัมบัง + เฝ้าระวังสต๊อก — piggyback 2 หน้าเดิม ไม่ต้อง seed · แท็บกรองซ้ำใน StoreDashboard.jsx */
-  if (path === '/store-dashboard') {
-    return canAccessPage('/heijunka', role) || canAccessPage('/store-monitor', role);
-  }
-  /* 🏬 09/12 Store Raw/Semi/Purchase/EDP = หน่วยที่เคยเป็นแท็บใน /line-stock ⇒ สิทธิ์เดียวกับแท็บเดิม (page:/line-stock) · ไม่ต้อง seed */
-  if (path === '/store-raw' || path === '/store-semi' || path === '/store-purchase' || path === '/store-edp') {
-    return hasPermission('page:/line-stock', role);
-  }
+  /* 🏬 27/12 Store เหลือเมนูเดียว = รวมคนที่เคยเข้า Store Dashboard (`/heijunka` · `/store-monitor`) ด้วย
+     แท็บ/หน้าย่อยกรองตามสิทธิ์หน้าเดิมทีละอัน (`LINE_STOCK_TABS` · `STORE_SUBS`) ⇒ ไม่มีใครเห็นมากกว่าเดิม · ไม่ต้อง seed */
   if (path === '/line-stock') {
-    return hasPermission('page:/line-stock', role) || hasPermission('page:/monitoring', role);
+    return hasAnyPermission(['page:/line-stock', 'page:/monitoring', 'page:/heijunka', 'page:/store-monitor'], role);
+  }
+  /* บอร์ด FG ของ Monitoring ย้ายมาเป็นแท็บของหน้านี้ (27/12) — แท็บอื่นยังใช้สิทธิ์หน้าเดิม */
+  if (path === '/customer-demand') {
+    return hasAnyPermission(['page:/customer-demand', 'page:/monitoring'], role);
   }
   /* 🤖 หัวหน้าช่าง (21/12) — เข้าหน้าได้ด้วยคีย์ action (มีผลเฉพาะบัญชีที่สังกัดหน่วยช่าง) · แท็บ/ทะเบียนที่เห็นกรองในหน้า */
   if (path === '/ai-assist') {

@@ -39,7 +39,7 @@ const when = (iso) => {
   return isNaN(d) ? '—' : d.toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 };
 
-/* 📋 24/11 (คำสั่ง user) — `embedded` = อยู่ในแท็บย่อยของ Stock Management › ส่งของเข้าไลน์
+/* 📋 24/11 (คำสั่ง user) — `embedded` = อยู่ในแท็บย่อยของ Store › จ่ายออก
    ไม่มีกล่อง/หัวพับ · แถบกรองของคิวนี้ = แถบกรองเดียวของแท็บ · `banner` (แถบไลน์เรียกของ) ต่อท้ายแถบกรอง
    · ว่าง = เขียนบอก (ไม่ return null — เข้ามาในแท็บแล้วจอว่างเปล่า = งง) · ไม่ส่ง embedded = กล่องแบบเดิม */
 export default function LineIssueGapQueue({ embedded = false, banner = null }) {

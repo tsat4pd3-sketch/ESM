@@ -34,8 +34,20 @@ import { rawStage, rawStoreOpen } from '../../utils/rawWithdrawStage';
 import Icon from '../../components/Icon';
 import EmptyState from '../../components/EmptyState';
 import BusyButton from '../../components/BusyButton';
+import { stripIcon } from '../../components/Icon';
+import Modal from '../../components/Modal';
+import useRowPick from '../../components/RowPick';
+import { usePageTools } from '../../components/Page';
+import StoreSlipTable, { SlipSteps } from '../../components/StoreSlipTable';
+import useOpenSlipExtras from '../../utils/useOpenSlipExtras';
+import { SLIP_KIND, SLIP_STEPS, bySlipOrder, inSlips, inUnit, outSlips, slipDone } from '../../utils/storeSlips';
 
-export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false, focus = null, direction = null, areaOf = () => null, homeOf = () => null, rounds, deliveries, view, onConfirm, confirming, onReceive, imgOf,
+/** ตารางยาวเกินนี้ = ตัดที่ใบเร่งด่วนสุด (เขียนบนจอว่าตัด) */
+const SLIP_LIMIT = 300;
+/** ใบที่มีจอทำรายการของตัวเอง (นับรับเป็นกอง · รับกลับจากชุบ) ⇒ เปิดใบ = ไปหน้าย่อยนั้น */
+const SLIP_HOME = { receipt: 'receipts', plating: 'plating', plating_in: 'plating_in' };
+
+export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false, focus = null, direction = null, storeUnit = '', areaOf = () => null, homeOf = () => null, rounds, deliveries, view, onConfirm, confirming, onReceive, imgOf,
   /* pullFail = คิวที่โหลดล้มรอบล่าสุด (HeijunkaKanban) · ลิสต์ยังว่าง ⇒ เขียน "อ่านไม่ได้" ไม่ใช่ "ยังไม่มีใบ" (UI §6.55) · มีของรอบก่อน = โชว์ของเดิม + แถบแดงบนหน้า */
   lotRequests, rawRequests, rackRequests, pkgRequests, wipRequests, purchaseRequests, purchaseErr, pullFail = {}, busy, onAdvanceLot, onIssueRaw, onCancelRaw = null, onAdvanceWip, onCancelWip, onAdvancePurchase, setBulkBuy, fmt, workDate, nowMs, canOperate, lotMats = null, inflowRules = null, accumulator = null, lotSizeMap = null,
   leadFilters = null, kpiSlot = null, purpose = null }) {
@@ -172,15 +184,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
     </div>
   ) : null;
 
-  /* 🔄 ใบเบิก-ส่งเข้าไลน์ (เดิมแท็บ "คิวเติม WIP") — วาดในทุกตู้ตามเลขพาร์ท (04/11) */
-  const wipSection = (k) => {
-    const rows = vWipsBy[k] || [];
-    if (!wipAllBy[k]) return null;
-    return (
-      <div style={{ marginBottom: 18 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '0 0 8px' }}>{tr('ใบเบิก-ส่งเข้าไลน์')} <span style={{ fontWeight: 500, color: 'var(--muted)', fontSize: 12 }}>{tr('· ไลน์เรียก/เปิดใบผลิต → สโตร์หยิบ → ส่งถึงไลน์')}</span></div>
-        {rows.length === 0 ? <div style={{ padding: 18, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบเบิกที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> : (
-        <StatusZones layout={zl} rows={rows} zones={WIP_ZONES(showDone)} renderCard={w => {
+  /* 🃏 การ์ดของใบแต่ละชนิด (ปุ่ม/ด่าน/ขั้นตอนเดิมทุกตัว) — ใช้ทั้งในตู้ และในป๊อปอัปของตาราง "ทุกใบ" (27/12) */
+  const wipCard = w => {
             const st = WIP_STATUS[w.status] || tr(WIP_STATUS.pending);
             /* 🔴 2026-10-01 — ใบขอเติมมีรูปแบบเดียว: "ส่งพาร์ทเข้าไลน์" (ชั้น พื้นที่→ไลน์→พาร์ท)
                เลิกใบแบบ "เติมจุด WIP จุดใดจุดหนึ่ง" แล้ว (ไม่เคยถูกใช้จริงสักใบ — ทุกใบในฐานเป็นใบระดับไลน์)
@@ -229,36 +234,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                          ? tr("เป็น FG (ของที่ไลน์ผลิตออก) — สโตร์ตัดจ่ายไม่ได้ ให้ถามไลน์ว่าต้องการเลข 2xxx/3xxx/5xxx ตัวไหน")
                          : null }]} />
             );
-          }} />
-        )}
-      </div>
-    );
-  };
-
-  /* 🗂️ ตู้ที่โชว์ (เงื่อนไขเดิมทั้งหมด) — ใช้ทั้งแบบปุ่มการ์ด (/heijunka) และแท็บย่อย (pro) */
-  const visibleStores = STORE_TABS.filter(t => (opsStores ? opsStores.includes(t.key) : !t.inOnly && !t.outOnly)
-    && (t.key !== 'fg' || rounds.length > 0 || wipAllBy.fg > 0)
-    && (t.key !== 'other' || wipAllBy.other > 0)
-    && (t.key !== 'gap' || (gapCount?.n || 0) > 0 || store === 'gap'));
-  if (opsStores) visibleStores.sort((a, b) => opsStores.indexOf(a.key) - opsStores.indexOf(b.key));
-  /* ตัวกรองพื้นที่/สโตร์มีผลกับใบเบิก-ส่งเข้าไลน์ + ใบล็อต/ใบเบิกวัตถุดิบเท่านั้น ⇒ แท็บอื่นไม่โชว์ (ช่องที่กดแล้วไม่มีผล = จอโกหก) */
-  const areaApplies = ['child', 'ext', 'raw', 'fg', 'other', 'lots'].includes(store);
-  const ownBar = store === 'receipts' || store === 'gap';   // คิวรอรับเข้ามีแถบกรองของตัวเอง (คลังปลายทาง/ต้นทาง/รวมกอง) — แถบเดียวต่อแท็บ
-  const anyFilter = !!q || !!areaSel || !!storeSel || showDone;
-  const clearFilters = () => { setQ(''); setAreaSel(''); setStoreSel(''); setShowDone(false); };
-  const countOf = (k) => (k === 'receipts' ? receiptCount : k === 'gap' ? gapCount?.n : counts[k]);
-  const badgeOf = (k) => (k === 'gap' && gapCount?.overdue ? `${gapCount.overdue} · ${gapCount.n}` : (countOf(k) > 0 ? String(countOf(k)) : undefined));
-
-  const body = (<>
-      {store === 'fg' && (<>
-        {hiddenNote}
-        {wipSection('fg')}
-        {rounds.length === 0 && wipAllBy.fg > 0 ? null : rounds.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-          {tr("ทุกไลน์ใช้โหมด \"ส่งตามคำขอ\" (เบิกตอนไหนส่งตอนนั้น) — ไม่มีรอบให้ยืนยัน · ใบเบิก-ส่งงาน FG (1xx) อยู่ด้านบนของตู้นี้ · ชิ้นส่วนอื่นอยู่ตู้ตามเลขพาร์ท")}
-        </div> :
-        vRounds.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr("ไม่มีรอบที่ตรงกับคำค้น")} "{q}"</div> :
-        <CardsOrRows table={zl === 'table'}>
-          {vRounds.map(r => {
+          };
+  const roundCard = r => {
             const key = `${r.line_name}|${r.shift}|${r.round_no}`;
             const status = getRoundStatus(r, confirmedSet, receivedMap, workDate, nowMs);
             const isConf = confirmedSet.has(key);
@@ -278,22 +255,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                   { k: tr("พาร์ท"), v: `${alloc.parts.length} ${tr("รายการ")}` },
                 ]} />
             );
-          })}
-        </CardsOrRows>}
-      </>)}
-
-      {store === 'child' && (<>
-        {hiddenNote}
-        {wipSection('child') || (direction === 'out' && <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-          {tr('ยังไม่มีใบเบิกชิ้นส่วน Semi Part (2xx) — ใบเกิดจากไลน์กด "เบิก" ใน Daily Report')}
-        </div>)}
-        {/* ขาออก (/line-stock?tab=out) = เฉพาะใบเบิก-ส่งเข้าไลน์ · ใบล็อตย้ายไปขาเข้า (แท็บ 'lots') */}
-        {direction !== 'out' && (<>
-        {wipAllBy.child > 0 && <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '6px 0 8px' }}>{tr('ใบล็อตผลิต Semi Part')}</div>}
-        {pullFail.lots && !lotRequests.length ? <EmptyState kind="error" error={pullFail.lots} /> :
-        lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
-        vLots.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบสั่งผลิตที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
-        <StatusZones layout={zl} rows={vLots} zones={LOT_ZONES(showDone)} renderCard={lot => {
+          };
+  const lotCard = lot => {
             const st = LOT_STATUS[lot.status] || tr(LOT_STATUS.pending);
             /* 🔴 27/10 (feedback สโตร์ ข้อ A2): *"ปุ่ม รับของเข้าสโตร์ ให้เอาออก ... ถ้าสโตร์มีการกดรับงาน
                จากหน้า สต็อกในไลน์ > รอรับเข้า"* ⇒ ขั้นสุดท้ายของล็อตมี 2 ความหมาย แล้วแต่ "ของเข้าทางไหน":
@@ -312,50 +275,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
               : orphan ? tr("🔴 ใบนี้ออกก่อนเปลี่ยนวิธีรับเข้า — ไม่มีใบ \"รอรับเข้า\" รองรับ · ปิดแล้วของจะไม่เข้าคลัง แจ้งแอดมินก่อนกด")
               /* 🔴 เขียนเท่าที่รู้จริง — กฎที่ถูกปิด (⚫) ไม่โผล่ในชุดนี้ (select กรอง is_active) ⇒
                  ห้ามฟันธงว่า "ของเข้าคิวแล้ว" · บอกว่าเข้าตามกฎของพาร์ท แล้วให้ไปดูที่คิวจริง */
-              : byLot ? null : tr("ของเข้าคลังตามกฎรับเข้าของพาร์ทนี้ (ดูที่ \"Stock Management › รับของเข้าคลัง\") — ปุ่มนี้แค่ปิดใบ ไม่ลงสต็อก");
-            return (
-              <QueueCard key={lot.id} code={lot.child_mat_no} name={lot.part_name} showImg img={imgOf(lot.child_mat_no)}
-                /* 🔴 26/10 (feedback สโตร์) — ช่องนี้คือ **ไลน์ที่ผลิตล็อตนี้** ไม่ใช่ "ปลายทาง"
-                   ปลายทางจริงของของที่ผลิตเสร็จ = คลังตามกฎรับเข้า (STORE) · ป้ายเดิมอ่านแล้วเข้าใจผิดว่า
-                   ของจะไปกองที่ไลน์ ซึ่งตรงกับอาการที่สโตร์แจ้งพอดี */
-                qty={fmt(lot.lot_qty)} unit={tr("ชิ้น")} qtyLabel={tr("ขนาดล็อต")} destLabel={tr("ไลน์ผลิต")} destination={lot.source_line || tr("ของซื้อ")}
-                statusLabel={st.label} statusColor={st.color} statusBg={st.bg} statusBorder={st.border}
-                actionLabel={canOperate ? (st.next === 'done' ? doneLabel : st.nextLabel) : null}
-                busy={busy === lot.id} onAction={() => onAdvanceLot(lot, st.next)}
-                meta={inflowNote}
-                rows={[{ k: tr("มาจาก FG"), v: lot.source_prod_no || null }]} />
-            );
-          }} />}
-        </>)}
-      </>)}
-
-      {/* 📥 ขาเข้า: ใบล็อตผลิต Semi Part (พื้นที่ผลิต → สโตร์) — ปล่อยใบให้ไลน์ผลิต แล้วรับของกลับเข้าสโตร์ */}
-      {store === 'lots' && (<>
-        {hiddenNote}
-        {lotsPendingN > 0 && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>{tr('ไม่แสดงใบ "รอปล่อยเข้าไลน์"')} {lotsPendingN} {tr('ใบ (ลูปปล่อยงานเดินเอง)')}</div>}
-        {pullFail.lots && !lotRequests.length ? <EmptyState kind="error" error={pullFail.lots} /> :
-        lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
-        vLotsIn.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบสั่งผลิตที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
-        <StatusZones layout={zl} rows={vLotsIn} zones={LOT_ZONES(showDone).filter(z => !z.statuses.includes('pending'))} renderCard={lot => {
-            const st = LOT_STATUS[lot.status] || tr(LOT_STATUS.pending);
-            /* 🔴 27/10 (feedback สโตร์ ข้อ A2): *"ปุ่ม รับของเข้าสโตร์ ให้เอาออก ... ถ้าสโตร์มีการกดรับงาน
-               จากหน้า สต็อกในไลน์ > รอรับเข้า"* ⇒ ขั้นสุดท้ายของล็อตมี 2 ความหมาย แล้วแต่ "ของเข้าทางไหน":
-               · พาร์ทโหมด 🔧 ปิดล็อต = ปุ่มนี้คือที่ที่ของเข้าคลัง (ข้อความเดิม)
-               · พาร์ทโหมด 🟡 ยืนยันรับ = ของเข้าทางคิว "รอรับเข้า" แล้ว ⇒ ปุ่มนี้แค่ **ปิดใบ ไม่ลงสต็อก**
-               🔴 อ่านกฎไม่ได้ (`lotMats === null`) = **ไม่รู้** ⇒ เขียนบนการ์ดตรงๆ ห้ามเดาข้างใดข้างหนึ่ง */
-            const byLot = lotMats ? lotMats.has(String(lot.child_mat_no || '').trim()) : null;
-            const orphan = byLot === false && inflowRules ? lotOrphanRisk(lot, inflowRules) : false;
-            const doneLabel = byLot === null ? tr("✔ ปิดใบล็อต (ยังอ่านกฎรับเข้าไม่ได้)")
-              : byLot ? st.nextLabel
-              : orphan ? tr("⚠️ ปิดใบล็อต (ของจะไม่เข้าคลัง)") : tr("✔ ปิดใบล็อต · ไม่ลงสต็อกที่นี่");
-            /* 🔴 ใบที่ออกก่อนสลับโหมด = ไม่มีใบรับเข้ารองรับ ⇒ ปิดแล้วของหายจากบัญชี
-               ห้ามบอกว่า "ของเข้าคิวแล้ว" โดยไม่ดูว่าใบนี้ออกตอนไหน (`lotOrphanRisk` ข้างบน) */
-            const inflowNote = lot.status !== 'producing' ? null
-              : byLot === null ? tr("⚠️ อ่านกฎรับเข้าคลังไม่ได้ — ยังบอกไม่ได้ว่าของเข้าทางไหน")
-              : orphan ? tr("🔴 ใบนี้ออกก่อนเปลี่ยนวิธีรับเข้า — ไม่มีใบ \"รอรับเข้า\" รองรับ · ปิดแล้วของจะไม่เข้าคลัง แจ้งแอดมินก่อนกด")
-              /* 🔴 เขียนเท่าที่รู้จริง — กฎที่ถูกปิด (⚫) ไม่โผล่ในชุดนี้ (select กรอง is_active) ⇒
-                 ห้ามฟันธงว่า "ของเข้าคิวแล้ว" · บอกว่าเข้าตามกฎของพาร์ท แล้วให้ไปดูที่คิวจริง */
-              : byLot ? null : tr("ของเข้าคลังตามกฎรับเข้าของพาร์ทนี้ (ดูที่ \"Stock Management › รับของเข้าคลัง\") — ปุ่มนี้แค่ปิดใบ ไม่ลงสต็อก");
+              : byLot ? null : tr("ของเข้าคลังตามกฎรับเข้าของพาร์ทนี้ (ดูที่ \"Store › รับเข้า\") — ปุ่มนี้แค่ปิดใบ ไม่ลงสต็อก");
             return (
               <QueueCard key={lot.id} code={lot.child_mat_no} name={lot.part_name} showImg img={imgOf(lot.child_mat_no)}
                 /* 🔴 26/10 (feedback สโตร์) — ช่องนี้คือ **ไลน์ที่ผลิตล็อตนี้** ไม่ใช่ "ปลายทาง"
@@ -394,27 +314,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                 )) : null}
                 rows={[{ k: tr("มาจาก FG"), v: lot.source_prod_no || null }]} />
             );
-          }} />}
-      </>)}
-
-      {store === 'purchase' && (
-        <>
-          <FilterBar bare>
-            <Segmented value={buyFilter} onChange={setBuyFilter} label={tr('ประเภทพาร์ทจัดซื้อ')}
-              options={PURCHASE_FILTERS.map(f => ({ value: f.key, label: tr(f.label) }))} />
-          </FilterBar>
-          {purchaseErr && (
-            <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700, marginBottom: 10 }}>{tr('🔴 โหลดคิวจัดซื้อไม่ได้ —')} {purchaseErr}</div>
-          )}
-          {purGroups.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
-            {purchaseRequests.length === 0 ? tr("ยังไม่มีรายการจัดซื้อ — เกิดอัตโนมัติเมื่อของซื้อ (300/500) ในสโตร์ไม่พอต่อแผนผลิต") : `${tr("ไม่มีรายการที่ตรงกับตัวกรอง")}${q ? ` / ${tr("คำค้น")} "${q}"` : ''}`}
-          </div> : (<>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
-              {tr("รวมยอดตามพาร์ท")} · <b style={{ color: 'var(--text)' }}>{purGroups.length} {tr('พาร์ท')}</b> {tr('จาก')} {fmt(purShown)} {tr("ใบ")}
-              {purGroups.some(g => g.slips > 1) && tr(" — ใบซ้ำพาร์ทเดียวกันเกิดจากระบบออกใบละล็อต · กดปุ่มบนการ์ดเพื่อเลื่อนสถานะรวมทีเดียว")}
-            </div>
-            {hiddenNote}
-            <StatusZones layout={zl} rows={purGroups} zones={PUR_ZONES(showDone)} renderCard={g => {
+          };
+  const buyCard = g => {
                 const st = PURCHASE_STATUS[g.status] || tr(PURCHASE_STATUS.pending);
                 const many = g.slips > 1;
                 const lot = Number(g.min_lot) === Number(g.max_lot)
@@ -447,19 +348,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                       { k: tr("ซัพพลายเออร์"), v: g.supplier ? `${g.supplier}${multiSup ? ` +${tr("อีก")} ${g.supplier_count - 1}` : ''}` : null },
                     ]} />
                 );
-              }} />
-          </>)}
-        </>
-      )}
-
-      {store === 'raw' && (<>
-        {hiddenNote}
-        {wipSection('raw')}
-        {wipAllBy.raw > 0 && <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '6px 0 8px' }}>{tr('ใบเบิกวัตถุดิบของใบล็อต')}</div>}
-        {pullFail.raws && !rawRequests.length ? <EmptyState kind="error" error={pullFail.raws} /> :
-        rawRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบเบิกวัตถุดิบ')}</div> :
-        vRaws.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบเบิกที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
-        <StatusZones layout={zl} rows={vRaws} zones={RAW_ZONES(showDone)} statusOf={rawStage} renderCard={r => {
+              };
+  const rawCard = r => {
             /* 🧱 08/12 (คำสั่ง user "ฟังก์ชั่นการทำงานจะต้องเหมือนด้านบน") — 3 ขั้น + สแกน + ยกเลิก + แถวรายละเอียดชุดเดียวกับใบเบิก-ส่งเข้าไลน์
                ขั้นตัดสินที่ `rawStage()` ที่เดียว · ใบ issued เก่า (ไม่มี picked_at) = "จ่ายแล้ว" จบเลย */
             const parentLot = lotRequests.find(l => l.id === r.lot_request_id);
@@ -495,7 +385,194 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
                   { k: tr("รอไลน์รับ"), v: stage === 'delivered' ? (unreceivedAge({ ...r, status: 'delivered' })?.text || tr('รอไลน์กดรับ')) : null },
                   { k: tr("ไลน์รับ"), v: recvMeta || null }]} />
             );
+          };
+
+  /* 🔄 ใบเบิก-ส่งเข้าไลน์ (เดิมแท็บ "คิวเติม WIP") — วาดในทุกตู้ตามเลขพาร์ท (04/11) */
+  const wipSection = (k) => {
+    const rows = vWipsBy[k] || [];
+    if (!wipAllBy[k]) return null;
+    return (
+      <div style={{ marginBottom: 18 }}>
+        <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '0 0 8px' }}>{tr('ใบเบิก-ส่งเข้าไลน์')} <span style={{ fontWeight: 500, color: 'var(--muted)', fontSize: 12 }}>{tr('· ไลน์เรียก/เปิดใบผลิต → สโตร์หยิบ → ส่งถึงไลน์')}</span></div>
+        {rows.length === 0 ? <div style={{ padding: 18, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบเบิกที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> : (
+        <StatusZones layout={zl} rows={rows} zones={WIP_ZONES(showDone)} renderCard={wipCard} />
+        )}
+      </div>
+    );
+  };
+
+  /* ══ 📋 "ทุกใบ" — ใบทุกชนิดของทิศนี้ในตารางเดียว (27/12 · user "เข้าตาเลย") ══
+     เดิมสโตร์ต้องไล่เปิดทีละตู้ (Raw · Semi · Purchase · ชุบ) · ตอนนี้แถวเดียวกันหมด เลือกแถวแล้วกด "แก้ไข" = การ์ดใบเดิมในป๊อปอัป */
+  const wantAll = !!opsStores?.includes('all');
+  const extras = useOpenSlipExtras(wantAll ? direction : null);
+  const [openKey, setOpenKey] = useState(null);
+  const allSlips = !wantAll ? [] : (direction === 'out'
+    ? outSlips({ wips: wipRequests, raws: rawRequests, lots: lotRequests, plating: extras.plating,
+      rounds: rounds.map(rd => {
+        const key = `${rd.line_name}|${rd.shift}|${rd.round_no}`;
+        const st = getRoundStatus(rd, confirmedSet, receivedMap, workDate, nowMs);
+        return { id: rd.id, src: rd, name: `${tr('รอบ')} ${rd.round_no}`, line: rd.line_name, qty: roundAlloc[rd.id]?.totalKanban || 0,
+          sent: confirmedSet.has(key), received: !!receivedMap[key]?.received_status, status: stripIcon(st.label), late: st.label === '🔴 ค้างส่ง',
+          tone: confirmedSet.has(key) ? 'green' : st.label === '🔴 ค้างส่ง' ? 'red' : 'amber' };
+      }) }, nowMs)
+    : inSlips({ receipts: extras.receipts, lots: lotRequests, buys: purchaseRequests, plating: extras.plating }, nowMs, { staleOf: extras.staleOf })
+  ).filter(x => inUnit(x, storeUnit)).sort(bySlipOrder);
+  const openSlips = allSlips.filter(x => !slipDone(x));
+  const vSlips = (showDone ? allSlips : openSlips).filter(x => matchQ(q, x.mat, x.name, x.place) && areaOk(x.place) && storeOk(x.mat));
+  counts.all = openSlips.length;
+  tally.all = { done: showDone ? 0 : allSlips.length - openSlips.length, search: (showDone ? allSlips : openSlips).length - vSlips.length };
+  const openSlip = (x) => {
+    if (!SLIP_HOME[x.kind]) { setOpenKey(x.key); return; }
+    setQ(x.mat || '');
+    setStore(SLIP_HOME[x.kind]);
+  };
+  const slipOpen = openKey ? allSlips.find(x => x.key === openKey) || null : null;
+  const slipCard = (x) => (x.kind === 'wip' ? wipCard(x.src) : x.kind === 'raw' ? rawCard(x.src) : x.kind === 'round' ? roundCard(x.src)
+    : x.kind === 'lot' ? lotCard(x.src) : x.kind === 'buy' ? buyCard(x.src) : (
+      <QueueCard key={x.key} code={x.mat} name={x.name} showImg img={imgOf(x.mat)} qty={fmt(x.qty)} unit={tr('ชิ้น')} destLabel={tr(direction === 'out' ? 'ส่งไปที่' : 'มาจาก')} destination={x.place || '—'}
+        statusLabel={tr(x.status)} statusColor="var(--amber)" statusBg="var(--amber-dim)" statusBorder="var(--amber-line)"
+        actionLabel={tr('เปิดใบ')} onAction={() => openSlip(x)} rows={[{ k: tr('ประเภท'), v: tr(SLIP_KIND[x.kind]) }, { k: tr('จำนวนใบ'), v: x.slips > 1 ? fmt(x.slips) : null }]} />
+    ));
+  const pick = useRowPick(vSlips, x => x.key);
+  usePageTools(store === 'all' ? [pick.tool('edit', openSlip)].filter(Boolean) : null);
+
+  /* 🗂️ ตู้ที่โชว์ (เงื่อนไขเดิมทั้งหมด) — ใช้ทั้งแบบปุ่มการ์ด (/heijunka) และแท็บย่อย (pro) */
+  const visibleStores = STORE_TABS.filter(t => (opsStores ? opsStores.includes(t.key) || t.key === store : !t.inOnly && !t.outOnly)
+    && (t.key !== 'fg' || rounds.length > 0 || wipAllBy.fg > 0)
+    && (t.key !== 'other' || wipAllBy.other > 0)
+    && (t.key !== 'gap' || (gapCount?.n || 0) > 0 || store === 'gap'));
+  const orderOf = (k) => { const i = opsStores.indexOf(k); return i < 0 ? 99 : i; };
+  if (opsStores) visibleStores.sort((a, b) => orderOf(a.key) - orderOf(b.key));
+  /* ตัวกรองพื้นที่/สโตร์มีผลกับใบเบิก-ส่งเข้าไลน์ + ใบล็อต/ใบเบิกวัตถุดิบเท่านั้น ⇒ แท็บอื่นไม่โชว์ (ช่องที่กดแล้วไม่มีผล = จอโกหก) */
+  const areaApplies = ['all', 'child', 'ext', 'raw', 'fg', 'other', 'lots'].includes(store);
+  const ownBar = store === 'receipts' || store === 'gap';   // คิวรอรับเข้ามีแถบกรองของตัวเอง (คลังปลายทาง/ต้นทาง/รวมกอง) — แถบเดียวต่อแท็บ
+  const anyFilter = !!q || !!areaSel || !!storeSel || showDone;
+  const clearFilters = () => { setQ(''); setAreaSel(''); setStoreSel(''); setShowDone(false); };
+  const countOf = (k) => (k === 'receipts' ? receiptCount : k === 'gap' ? gapCount?.n : counts[k]);
+  const badgeOf = (k) => (k === 'gap' && gapCount?.overdue ? `${gapCount.overdue} · ${gapCount.n}` : (countOf(k) > 0 ? String(countOf(k)) : undefined));
+
+  const allBroken = [direction === 'out' ? pullFail.wips : null, direction === 'out' ? pullFail.raws : null, direction === 'in' ? pullFail.lots : null, extras.error].filter(Boolean);
+  const allView = store !== 'all' ? null : (<>
+    {direction === 'in' && purchaseErr && <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700, marginBottom: 10 }}>{tr('🔴 โหลดคิวจัดซื้อไม่ได้ —')} {purchaseErr}</div>}
+    {extras.error && <div style={{ marginBottom: 10 }}><EmptyState kind="error" error={extras.error} /></div>}
+    {hiddenNote}
+    {vSlips.length === 0
+      ? (allBroken.length ? null : <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{q || areaSel || storeSel ? tr('ไม่มีใบที่ตรงกับตัวกรอง') : tr('ไม่มีใบค้าง')}</div>)
+      : zl === 'table'
+        ? <StoreSlipTable rows={vSlips} limit={SLIP_LIMIT} place={direction === 'out' ? 'ส่งไปที่' : 'มาจาก'} rowProps={x => (pick.on ? pick.row(x, openSlip) : { onClick: () => openSlip(x), style: { cursor: 'pointer' } })} />
+        : <CardsOrRows>{vSlips.slice(0, 60).map(slipCard)}</CardsOrRows>}
+    {vSlips.length > (zl === 'table' ? SLIP_LIMIT : 60) && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('แสดงใบที่ต้องทำก่อน')} {zl === 'table' ? SLIP_LIMIT : 60} {tr('จาก')} {fmt(vSlips.length)} {tr('ใบ — ค้นหาหรือเลือกสโตร์เพื่อดูใบที่เหลือ')}</div>}
+    {direction === 'out' && (!storeUnit || storeUnit === 'raw') && accumulator && <div style={{ marginTop: 18 }}><RawForecastSection accumulator={accumulator} lotSizeMap={lotSizeMap} fmt={fmt} q={q} /></div>}
+    {slipOpen && zl === 'table' && (
+      <Modal title={`${tr(SLIP_KIND[slipOpen.kind])} · ${slipOpen.mat || slipOpen.name}`} onClose={() => { setOpenKey(null); setLotDiff(null); }} closeOnBackdrop={!lotDiff}>
+        <SlipSteps steps={SLIP_STEPS[slipOpen.kind]} at={slipOpen.step} />
+        {/* ปุ่มบนการ์ดส่วนใหญ่เปิดหน้าต่างต่อ (สแกนหยิบ/สแกนจุดส่ง/รวมใบ) ⇒ ปิดใบนี้ก่อน ไม่ซ้อน 2 ชั้น · ใบล็อตกรอกยอดในใบเลยจึงไม่ปิด */}
+        <div onClickCapture={slipOpen.kind === 'lot' ? undefined : (e) => { if (e.target.closest('button')) setOpenKey(null); }}>{slipCard(slipOpen)}</div>
+      </Modal>
+    )}
+  </>);
+
+  const body = (<>
+      {allView}
+      {store === 'fg' && (<>
+        {hiddenNote}
+        {wipSection('fg')}
+        {rounds.length === 0 && wipAllBy.fg > 0 ? null : rounds.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+          {tr("ทุกไลน์ใช้โหมด \"ส่งตามคำขอ\" (เบิกตอนไหนส่งตอนนั้น) — ไม่มีรอบให้ยืนยัน · ใบเบิก-ส่งงาน FG (1xx) อยู่ด้านบนของตู้นี้ · ชิ้นส่วนอื่นอยู่ตู้ตามเลขพาร์ท")}
+        </div> :
+        vRounds.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr("ไม่มีรอบที่ตรงกับคำค้น")} "{q}"</div> :
+        <CardsOrRows table={zl === 'table'}>
+          {vRounds.map(roundCard)}
+        </CardsOrRows>}
+      </>)}
+
+      {store === 'child' && (<>
+        {hiddenNote}
+        {wipSection('child') || (direction === 'out' && <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+          {tr('ยังไม่มีใบเบิกชิ้นส่วน Semi Part (2xx) — ใบเกิดจากไลน์กด "เบิก" ใน Daily Report')}
+        </div>)}
+        {/* ขาออก (/line-stock?tab=out) = เฉพาะใบเบิก-ส่งเข้าไลน์ · ใบล็อตย้ายไปขาเข้า (แท็บ 'lots') */}
+        {direction !== 'out' && (<>
+        {wipAllBy.child > 0 && <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '6px 0 8px' }}>{tr('ใบล็อตผลิต Semi Part')}</div>}
+        {pullFail.lots && !lotRequests.length ? <EmptyState kind="error" error={pullFail.lots} /> :
+        lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
+        vLots.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบสั่งผลิตที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
+        <StatusZones layout={zl} rows={vLots} zones={LOT_ZONES(showDone)} renderCard={lot => {
+            const st = LOT_STATUS[lot.status] || tr(LOT_STATUS.pending);
+            /* 🔴 27/10 (feedback สโตร์ ข้อ A2): *"ปุ่ม รับของเข้าสโตร์ ให้เอาออก ... ถ้าสโตร์มีการกดรับงาน
+               จากหน้า สต็อกในไลน์ > รอรับเข้า"* ⇒ ขั้นสุดท้ายของล็อตมี 2 ความหมาย แล้วแต่ "ของเข้าทางไหน":
+               · พาร์ทโหมด 🔧 ปิดล็อต = ปุ่มนี้คือที่ที่ของเข้าคลัง (ข้อความเดิม)
+               · พาร์ทโหมด 🟡 ยืนยันรับ = ของเข้าทางคิว "รอรับเข้า" แล้ว ⇒ ปุ่มนี้แค่ **ปิดใบ ไม่ลงสต็อก**
+               🔴 อ่านกฎไม่ได้ (`lotMats === null`) = **ไม่รู้** ⇒ เขียนบนการ์ดตรงๆ ห้ามเดาข้างใดข้างหนึ่ง */
+            const byLot = lotMats ? lotMats.has(String(lot.child_mat_no || '').trim()) : null;
+            const orphan = byLot === false && inflowRules ? lotOrphanRisk(lot, inflowRules) : false;
+            const doneLabel = byLot === null ? tr("✔ ปิดใบล็อต (ยังอ่านกฎรับเข้าไม่ได้)")
+              : byLot ? st.nextLabel
+              : orphan ? tr("⚠️ ปิดใบล็อต (ของจะไม่เข้าคลัง)") : tr("✔ ปิดใบล็อต · ไม่ลงสต็อกที่นี่");
+            /* 🔴 ใบที่ออกก่อนสลับโหมด = ไม่มีใบรับเข้ารองรับ ⇒ ปิดแล้วของหายจากบัญชี
+               ห้ามบอกว่า "ของเข้าคิวแล้ว" โดยไม่ดูว่าใบนี้ออกตอนไหน (`lotOrphanRisk` ข้างบน) */
+            const inflowNote = lot.status !== 'producing' ? null
+              : byLot === null ? tr("⚠️ อ่านกฎรับเข้าคลังไม่ได้ — ยังบอกไม่ได้ว่าของเข้าทางไหน")
+              : orphan ? tr("🔴 ใบนี้ออกก่อนเปลี่ยนวิธีรับเข้า — ไม่มีใบ \"รอรับเข้า\" รองรับ · ปิดแล้วของจะไม่เข้าคลัง แจ้งแอดมินก่อนกด")
+              /* 🔴 เขียนเท่าที่รู้จริง — กฎที่ถูกปิด (⚫) ไม่โผล่ในชุดนี้ (select กรอง is_active) ⇒
+                 ห้ามฟันธงว่า "ของเข้าคิวแล้ว" · บอกว่าเข้าตามกฎของพาร์ท แล้วให้ไปดูที่คิวจริง */
+              : byLot ? null : tr("ของเข้าคลังตามกฎรับเข้าของพาร์ทนี้ (ดูที่ \"Store › รับเข้า\") — ปุ่มนี้แค่ปิดใบ ไม่ลงสต็อก");
+            return (
+              <QueueCard key={lot.id} code={lot.child_mat_no} name={lot.part_name} showImg img={imgOf(lot.child_mat_no)}
+                /* 🔴 26/10 (feedback สโตร์) — ช่องนี้คือ **ไลน์ที่ผลิตล็อตนี้** ไม่ใช่ "ปลายทาง"
+                   ปลายทางจริงของของที่ผลิตเสร็จ = คลังตามกฎรับเข้า (STORE) · ป้ายเดิมอ่านแล้วเข้าใจผิดว่า
+                   ของจะไปกองที่ไลน์ ซึ่งตรงกับอาการที่สโตร์แจ้งพอดี */
+                qty={fmt(lot.lot_qty)} unit={tr("ชิ้น")} qtyLabel={tr("ขนาดล็อต")} destLabel={tr("ไลน์ผลิต")} destination={lot.source_line || tr("ของซื้อ")}
+                statusLabel={st.label} statusColor={st.color} statusBg={st.bg} statusBorder={st.border}
+                actionLabel={canOperate ? (st.next === 'done' ? doneLabel : st.nextLabel) : null}
+                busy={busy === lot.id} onAction={() => onAdvanceLot(lot, st.next)}
+                meta={inflowNote}
+                rows={[{ k: tr("มาจาก FG"), v: lot.source_prod_no || null }]} />
+            );
           }} />}
+        </>)}
+      </>)}
+
+      {/* 📥 ขาเข้า: ใบล็อตผลิต Semi Part (พื้นที่ผลิต → สโตร์) — ปล่อยใบให้ไลน์ผลิต แล้วรับของกลับเข้าสโตร์ */}
+      {store === 'lots' && (<>
+        {hiddenNote}
+        {lotsPendingN > 0 && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>{tr('ไม่แสดงใบ "รอปล่อยเข้าไลน์"')} {lotsPendingN} {tr('ใบ (ลูปปล่อยงานเดินเอง)')}</div>}
+        {pullFail.lots && !lotRequests.length ? <EmptyState kind="error" error={pullFail.lots} /> :
+        lotRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบสั่งผลิตพาร์ทย่อย')}</div> :
+        vLotsIn.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบสั่งผลิตที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
+        <StatusZones layout={zl} rows={vLotsIn} zones={LOT_ZONES(showDone).filter(z => !z.statuses.includes('pending'))} renderCard={lotCard} />}
+      </>)}
+
+      {store === 'purchase' && (
+        <>
+          <FilterBar bare>
+            <Segmented value={buyFilter} onChange={setBuyFilter} label={tr('ประเภทพาร์ทจัดซื้อ')}
+              options={PURCHASE_FILTERS.map(f => ({ value: f.key, label: tr(f.label) }))} />
+          </FilterBar>
+          {purchaseErr && (
+            <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700, marginBottom: 10 }}>{tr('🔴 โหลดคิวจัดซื้อไม่ได้ —')} {purchaseErr}</div>
+          )}
+          {purGroups.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+            {purchaseRequests.length === 0 ? tr("ยังไม่มีรายการจัดซื้อ — เกิดอัตโนมัติเมื่อของซื้อ (300/500) ในสโตร์ไม่พอต่อแผนผลิต") : `${tr("ไม่มีรายการที่ตรงกับตัวกรอง")}${q ? ` / ${tr("คำค้น")} "${q}"` : ''}`}
+          </div> : (<>
+            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
+              {tr("รวมยอดตามพาร์ท")} · <b style={{ color: 'var(--text)' }}>{purGroups.length} {tr('พาร์ท')}</b> {tr('จาก')} {fmt(purShown)} {tr("ใบ")}
+              {purGroups.some(g => g.slips > 1) && tr(" — ใบซ้ำพาร์ทเดียวกันเกิดจากระบบออกใบละล็อต · กดปุ่มบนการ์ดเพื่อเลื่อนสถานะรวมทีเดียว")}
+            </div>
+            {hiddenNote}
+            <StatusZones layout={zl} rows={purGroups} zones={PUR_ZONES(showDone)} renderCard={buyCard} />
+          </>)}
+        </>
+      )}
+
+      {store === 'raw' && (<>
+        {hiddenNote}
+        {wipSection('raw')}
+        {wipAllBy.raw > 0 && <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', margin: '6px 0 8px' }}>{tr('ใบเบิกวัตถุดิบของใบล็อต')}</div>}
+        {pullFail.raws && !rawRequests.length ? <EmptyState kind="error" error={pullFail.raws} /> :
+        rawRequests.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบเบิกวัตถุดิบ')}</div> :
+        vRaws.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีใบเบิกที่ค้างอยู่')}{q ? ` ${tr("และตรงกับคำค้น")} "${q}"` : ''}</div> :
+        <StatusZones layout={zl} rows={vRaws} zones={RAW_ZONES(showDone)} statusOf={rawStage} renderCard={rawCard} />}
         {accumulator && <RawForecastSection accumulator={accumulator} lotSizeMap={lotSizeMap} fmt={fmt} q={q} />}
       </>)}
 
@@ -549,7 +626,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
       {store === 'plating' && <PlatingBoard q={q} showDone={showDone} readOnly={readOnly} part={direction === 'out' ? 'send' : 'all'} table={zl === 'table'} />}
       {store === 'plating_in' && <PlatingBoard q={q} showDone={showDone} readOnly={readOnly} part="receive" table={zl === 'table'} />}
       {store === 'gap' && <LineIssueGapQueue embedded banner={pro ? <StoreCallSiren variant="inline" here={direction === 'out'} /> : null} />}
-      {store === 'receipts' && <StockReceiptQueue banner={pro ? <StoreCallSiren variant="inline" here={direction === 'out'} /> : null} table={zl === 'table'} />}
+      {store === 'receipts' && <StockReceiptQueue key={wantAll ? q : ''} initialQ={wantAll ? q : ''} banner={pro ? <StoreCallSiren variant="inline" here={direction === 'out'} /> : null} table={zl === 'table'} />}
 
       {store === 'open' && <OpenOrderDemandPanel q={q} />}
 
@@ -604,7 +681,8 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
         </FilterBar>
       )}
       {!ownBar && <StoreCallSiren variant="inline" here={direction === 'out'} />}
-      {!ownBar && kpiSlot}
+      {/* "ทุกใบ" = ตารางล้วนตามแบบที่ user เลือก (27/12) — สรุปรอบส่ง/ยอดผลิตดูที่ ภาพรวม › บอร์ดคัมบัง */}
+      {!ownBar && store !== 'all' && kpiSlot}
       {body}
     </div>
   );

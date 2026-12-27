@@ -1,5 +1,8 @@
 # 📉 Monitoring Boards — `/monitoring` (2026-10-02)
 
+> **27/12 — ย้ายบ้าน:** บอร์ดสโตร์ = **Store › สต๊อก › แผนรายวัน** (`/line-stock?tab=stock&fn=plan&un=`) · บอร์ดแผนผลิต = **Planning › บอร์ดแผน-สต๊อก** (`/production-plan?tab=boards`) · บอร์ด FG = **จัดส่งลูกค้า › บอร์ดแผน-สต๊อก FG** (`/customer-demand?tab=boards`)
+> หน้าเดียวกัน (`Monitoring.jsx`) เลือกบอร์ดด้วย prop `kinds` / `group` · ลิงก์เก่า `?tab=monitoring&mon=` พาไปเองด้วย `legacyStoreTarget()` · สิทธิ์ยังเป็น `page:/monitoring`
+
 ยกไฟล์ `1.Monitoring-<เดือน>.xlsx` ที่ทีมวางแผนทำมือทุกวัน เข้ามาเป็นบอร์ดในระบบ
 
 > **ที่มา (คำสั่ง user 2026-10-01)**

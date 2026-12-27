@@ -590,8 +590,8 @@ export default function QualityBins({ mode = 'full' }) {
   const checkReturnReceipt = async (binId) => {
     const { data, error } = await supabaseDR.from('stock_receipts').select('id, dest_line_name')
       .eq('quality_bin_id', binId).in('status', ['pending', 'received']).limit(1);
-    if (error) { toast.error(`${trI18n("เช็คใบรอรับเข้าคลังไม่ได้")} (${error.message}) — ${trI18n("ดูคิว \"รอรับเข้า\" ที่ Stock Management › รับของเข้าคลัง")}`); return; }
-    if (!data?.length) toast.error(trI18n("⚠ ไม่ได้ออกใบรอรับเข้าคลัง — พาร์ทนี้ยังไม่มีกฎรับเข้า (ตั้งที่ Stock Management › ตั้งค่า › กฎรับเข้า) · ของที่คืนยังไม่เข้าสต็อก"));
+    if (error) { toast.error(`${trI18n("เช็คใบรอรับเข้าคลังไม่ได้")} (${error.message}) — ${trI18n("ดูคิว \"รอรับเข้า\" ที่ Store › รับเข้า")}`); return; }
+    if (!data?.length) toast.error(trI18n("⚠ ไม่ได้ออกใบรอรับเข้าคลัง — พาร์ทนี้ยังไม่มีกฎรับเข้า (ตั้งที่ Store › ตั้งค่า › กฎรับเข้า) · ของที่คืนยังไม่เข้าสต็อก"));
     else toast.info(`📥 ${trI18n("ออกใบรอรับเข้า")} ${data[0].dest_line_name} ${trI18n("แล้ว — ไลน์ส่งของเข้าคลัง ให้คลังนับรับ")}`);
   };
 

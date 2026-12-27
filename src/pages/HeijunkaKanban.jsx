@@ -278,7 +278,8 @@ function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf, hideStock = false }) {
    · `mode='monitor'` (route /heijunka · ค่าเริ่ม) = ดูอย่างเดียว — ปุ่มที่ขยับสถานะ/ยอดสต็อกทุกตัวผูกกับ `canOperate` ⇒ บังคับ false
    · `mode='ops'` = ฝังใน `/line-stock` แท็บ 🏬 งานสโตร์ / 🛒 จัดซื้อ (ที่เดียวที่กดทำรายการได้) · สิทธิ์ปุ่มยังเป็น `heijunka:operate` เหมือนเดิม
    · `opsStores` = ตู้ที่แท็บนั้นโชว์ (`utils/storeOps.js` · จัดซื้อแยกแท็บ — ขาสั่งของ supplier + รับเข้าสโตร์) */
-export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, direction = null }) {
+/** `storeUnit` = สโตร์ที่เลือกในหน้า Store · `sideTabs` = แท็บพี่น้องของหน้าแม่ `{ before, after, onTab }` ⇒ มุมมองของบอร์ดอยู่แถวเดียวกัน ไม่ซ้อนอีกชั้น (27/12) */
+export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, direction = null, storeUnit = '', sideTabs = null }) {
   const isOps = mode === 'ops';
   // ทะเบียนเอกสาร — ชื่อไฟล์ CSV อ่านเลขฟอร์มจาก cache นี้ (lazy chunk ต้องโหลดเอง)
   useEffect(() => { loadDocForms(); }, []);
@@ -291,7 +292,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   /* ด่านชั้นเขียนจริง (ไม่พึ่งการซ่อนปุ่ม) — ทุกฟังก์ชันที่ขยับสถานะ/ยอดในหน้านี้เรียกตัวนี้ก่อน (มีด่าน heijunka-monitor-only) */
   const opsGuard = () => {
     if (isOps) return true;
-    toast.error(tr("หน้านี้ดูสัญญาณอย่างเดียว — ทำรายการที่ Stock Management › ส่งของเข้าไลน์ / รับของเข้าคลัง"));
+    toast.error(tr("หน้านี้ดูสัญญาณอย่างเดียว — ทำรายการที่ Store › จ่ายออก / รับเข้า"));
     return false;
   };   // ปลดบล็อกสแกนจุดส่ง — "ระดับหัวหน้า ไม่ใช่คนที่ถูกบล็อก" (§4.6 ข้อ 5)
   const [workDate, setWorkDate]   = useState(getWorkDate());
@@ -421,10 +422,12 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   // default = คิวเติม WIP (งานจริงของสโตร์) — เดิม 'fg' คือแท็บรอบส่งซึ่งว่างเปล่าตลอดเมื่อไม่มีรอบ (audit 2026-09-07)
   /* ?store=wip (ลิงก์เก่า ก่อน 04/11) = ตกกลับตู้แรก — แท็บ "คิวเติม WIP" ถูกแยกเข้าตู้ตามเลขพาร์ทแล้ว */
   const [unifiedStore, setUnifiedStore] = useState(() => urlPick('store', opsStores || ['child', 'ext', 'raw', 'fg', 'open', 'purchase', 'rack', 'plating', 'other'], (opsStores || ['child'])[0]));
+  /* ตู้ที่ไม่ได้อยู่ในหน้านี้ (หน้า Store รวมเป็น "ทุกใบ") = ไปตู้แรก */
+  const homeCabinet = (k) => (opsStores && !opsStores.includes(k) ? opsStores[0] : k);
   useEffect(() => {
     if (!storeFocus?.store) return;
     setViewMode('unified');
-    setUnifiedStore(storeFocus.store);
+    setUnifiedStore(homeCabinet(storeFocus.store));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- เปลี่ยนเฉพาะตอนมีการกดใหม่ (at)
   }, [storeFocus?.at]);
   const [showNoBom, setShowNoBom]       = useState(() => urlBool('nobom', false));   // ?nobom= // รายชื่อ product ที่ไม่มี BOM — พับไว้ ตัวเลขยังเห็นบนแถบสรุป
@@ -698,7 +701,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             if (lotMatsOf(rulesRows || []).has(String(lot.child_mat_no || '').trim())) {
               destLoc = inflowDestOf(lot.child_mat_no, rulesRows || []);
               if (!destLoc) {
-                throw new Error(`ยังไม่ได้ตั้งคลังปลายทางของ ${lot.child_mat_no} — ไปตั้งที่ Stock Management › ตั้งค่า › กฎรับเข้า แล้วกดรับใหม่`);
+                throw new Error(`ยังไม่ได้ตั้งคลังปลายทางของ ${lot.child_mat_no} — ไปตั้งที่ Store › ตั้งค่า › กฎรับเข้า แล้วกดรับใหม่`);
               }
               if (recvQty > 0) txns.push({ line_name: destLoc, mat_no: lot.child_mat_no, part_name: lot.part_name, qty: recvQty,
                 type: 'issue', work_date: wd, note: `auto: ${tr("รับ child เข้า")} ${destLoc} (${tr("ล็อต")} ${lot.lot_qty} · ${tr("ผลิตที่")} ${lot.source_line})${diffNote}`, created_by: fullName || 'สโตร์' });
@@ -1704,13 +1707,14 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
           ดังเฉพาะใบที่ "ไลน์เรียก" และยังไม่มีใครรับทราบ · ใบที่สโตร์สร้างเองไม่ดัง (ไม่เตือนตัวเอง)
           🔴 หน้านี้ไม่มี <DowntimeSiren> ⇒ slot=0 ได้ · ถ้าวันหลังเพิ่มไซเรนอื่นในหน้านี้ ต้องแยก slot */}
       {/* 19/11 ops (Stock Management) = แถบในเนื้อหน้า ไม่ลอยทับ — วาดใน UnifiedStoreBoard ใต้แถบกรอง */}
-      {!isOps && <StoreCallSiren />}
+      {!isOps && !sideTabs && <StoreCallSiren />}
       {/* ⚠️ heijunka:operate seed ตั้งแต่ 2026-07-08 = ทุก role ณ ตอนนั้น — mtn/dept_admin ที่เพิ่มทีหลังไม่มีแถว */}
       <ReadOnlyNote show={isOps && !canOperate} role={role} what={tr("สั่งงาน/จัดคิวบนบอร์ด")}
         permKey="heijunka:operate" />
       {/* Header — UI-STANDARD 2026-09-24: คำอธิบาย+ป้ายดูวันย้อนหลังอยู่ใน sub · ตัวกรองรวมเป็นแถบเดียว */}
       <PageHeader title={tr('บอร์ดคัมบัง (ทุกสโตร์) — Heijunka')} icon="🎴"
-        tabs={isOps ? undefined : viewTabs} tab={viewMode} onTab={setViewMode}
+        tabs={isOps ? undefined : sideTabs ? [...sideTabs.before, ...viewTabs, ...sideTabs.after] : viewTabs} tab={viewMode}
+        onTab={(k) => (VIEW_META[k] ? setViewMode(k) : sideTabs?.onTab(k))} liftTabs={!!sideTabs}
         tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) */
         sub={isBackDate ? (
           <div style={{
@@ -1808,6 +1812,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       </>)}
 
       {/* Smart Scheduling Planner */}
+      {/* ในหน้า Store = แถบในเนื้อหน้า ไม่ลอยทับแท็บ (แบบเดียวกับ รับเข้า/จ่ายออก) */}
+      {!isOps && sideTabs && <StoreCallSiren variant="inline" />}
       {!isOps && (<>
       <PlannerStrip rounds={rounds} deliveries={deliveries} roundAlloc={view.roundAlloc} workDate={workDate} breakPolicies={breakPolicies} nowMs={nowMs} />
       {/* ไม่มีรอบ = แถบสถานการณ์ของโหมดส่งตามคำขอ (PlannerStrip ซ่อนตัวเอง) — งานค้างตามสถานะ + ใบที่รอนานสุด · audit 2026-09-07 */}
@@ -1835,7 +1841,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         {/* 👁 04/11 — /heijunka ดูสัญญาณอย่างเดียว · บอกทางไปจอทำรายการทุกมุมมอง */}
         {!isOps && (
           <span style={{ fontSize: 12, color: 'var(--text2)' }}>
-            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📤" size="1em" /> {tr('ส่งของเข้าไลน์')}</>}</Link> · <Link to="/line-stock?tab=in" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📥" size="1em" /> {tr('รับของเข้าคลัง')}</>}</Link>
+            → {tr("ทำรายการที่")} <Link to="/line-stock?tab=out" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📤" size="1em" /> {tr('จ่ายออก')}</>}</Link> · <Link to="/line-stock?tab=in" style={{ color: 'var(--accent)', fontWeight: 700 }}>{<><Icon glyph="📥" size="1em" /> {tr('รับเข้า')}</>}</Link>
           </span>
         )}
         {viewMode === 'demand' && (
@@ -1859,7 +1865,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         ) : viewMode === 'unified' ? (
           <UnifiedStoreBoard
             store={unifiedStore} setStore={setUnifiedStore} opsStores={opsStores} readOnly={!isOps} focus={storeFocus}
-            direction={direction} areaOf={(ln) => slocCodeOfLine(slocs, linesArr, ln)} homeOf={(mat) => homeSlocOf(homeSloc.map, mat)}
+            direction={direction} storeUnit={storeUnit} areaOf={(ln) => slocCodeOfLine(slocs, linesArr, ln)} homeOf={(mat) => homeSlocOf(homeSloc.map, mat)}
             rounds={rounds} deliveries={deliveries} view={view}
             onConfirm={confirmRound} confirming={confirming} onReceive={openReceive}
             lotRequests={lotRequests} rawRequests={rawRequests} rackRequests={rackRequests} pkgRequests={pkgRequests} wipRequests={wipRequests} purchaseRequests={purchaseRequests} purchaseErr={purchaseErr} pullFail={pullFail} setBulkBuy={setBulkBuy}
@@ -1881,7 +1887,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
             </>) : null}
             kpiSlot={isOps && direction === 'out' ? (<>
               <PlannerStrip rounds={rounds} deliveries={deliveries} roundAlloc={view.roundAlloc} workDate={workDate} breakPolicies={breakPolicies} nowMs={nowMs} />
-              {!rounds.length && <OnDemandStrip wipRequests={wipRequests} nowMs={nowMs} onGo={() => setUnifiedStore('child')} />}
+              {!rounds.length && <OnDemandStrip wipRequests={wipRequests} nowMs={nowMs} onGo={() => setUnifiedStore(homeCabinet('child'))} />}
               <ProdProgressStrip workDate={workDate}
                 onOpenLine={(ln) => navigate(`/management?line=${encodeURIComponent(ln)}&view=heijunka`)} />
             </>) : null}

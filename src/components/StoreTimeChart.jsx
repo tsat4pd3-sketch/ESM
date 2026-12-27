@@ -887,7 +887,7 @@ export default function StoreTimeChart({
                                     {picked.lines.map(ln => { const c = slocOf(ln); return <option key={ln} value={ln}>➜ {c ? `${c} · ` : ''}{ln}</option>; })}
                                   </select>
                                 : <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }}
-                                    title={picked.sloc ? `${tr("พื้นที่")} SAP ${picked.sloc} · ${tr("ของวางที่")} ${picked.line}` : tr("ไลน์นี้ยังไม่ผูกรหัสคลัง SAP (ผูกที่ Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง)")}>
+                                    title={picked.sloc ? `${tr("พื้นที่")} SAP ${picked.sloc} · ${tr("ของวางที่")} ${picked.line}` : tr("ไลน์นี้ยังไม่ผูกรหัสคลัง SAP (ผูกที่ Store → ตั้งค่า → พื้นที่ SAP / โซนคลัง)")}>
                                     ➜ {picked.sloc ? `${picked.sloc} · ` : ''}{picked.line}
                                   </span>
                             )}

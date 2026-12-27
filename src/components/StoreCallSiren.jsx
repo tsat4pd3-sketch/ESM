@@ -61,7 +61,7 @@ const agoMin = (iso) => (iso ? Math.max(0, Math.round((Date.now() - new Date(iso
  * @param {object} p
  * @param {number} [p.slot=0]  ช่องวางแถบ/ชิป (0 = บนสุด) — ต้องต่างกันเมื่อ mount คู่กับไซเรนอื่น
  * @param {'float'|'inline'} [p.variant='float']  19/11 (mockup รับของเข้าคลัง ที่ user เคาะ) — `inline` = แถบเดียว
- *        อยู่ในเนื้อหน้า **ไม่ลอยทับ** (Stock Management › ส่ง/รับของ) · เสียงยังดังเหมือนเดิมทุกแบบ
+ *        อยู่ในเนื้อหน้า **ไม่ลอยทับ** (Store › จ่ายออก/รับเข้า) · เสียงยังดังเหมือนเดิมทุกแบบ
  * @param {boolean} [p.here=false]  inline บนแท็บ "ส่งของเข้าไลน์" เอง = มีปุ่มรับทราบ/ไปเตรียมงาน ·
  *        แท็บอื่น = ลิงก์ไปแท็บส่งของอย่างเดียว (งานของแท็บนั้น)
  */
@@ -85,7 +85,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
   const goPrep = (a, { noAck = false } = {}) => {
     if (canAck && !noAck) ack(a);
     const st = storeOfMat(a.mat_no);   // ตู้ตามเลขพาร์ท (04/11 เลิกแท็บคิวเติม WIP)
-    navigate(`/line-stock?tab=out&store=${st}`, { state: { storeFocus: { store: st, q: a.mat_no || '', at: Date.now() } } });
+    navigate('/line-stock?tab=out', { state: { storeFocus: { store: st, q: a.mat_no || '', at: Date.now() } } });
   };
   const [hushed, setHushed] = useState(() => new Set());   // id ที่ปิดเสียงเฉพาะจอนี้
   const [rows, setRows] = useState([]);
@@ -200,7 +200,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
         </>) : (
           /* แท็บอื่น = พาไปเฉยๆ ไม่ถือว่ารับทราบ (คนกดยังไม่ได้เห็นใบ) */
           <button type="button" onClick={() => goPrep(a, { noAck: true })} style={{ background: 'none', border: 'none', color: 'var(--blue)', fontSize: size || 12.5, fontWeight: 800, cursor: 'pointer' }}>
-            {tr('ไปที่ ส่งของเข้าไลน์ →')}
+            {tr('ไปที่ จ่ายออก →')}
           </button>
         )}
       </div>
@@ -237,7 +237,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
                 {tr("แตะเพื่อเปิดเสียง")}
               </span>
             )}
-            <button onClick={() => goPrep(a)} title={tr('ไปหน้าเตรียมงาน — Stock Management › ส่งของเข้าไลน์ › ตู้ตามเลขพาร์ท (กรองเฉพาะพาร์ทนี้)')}
+            <button onClick={() => goPrep(a)} title={tr('ไปหน้าเตรียมงาน — Store › จ่ายออก › ตู้ตามเลขพาร์ท (กรองเฉพาะพาร์ทนี้)')}
               style={{ flexShrink: 0, background: 'var(--blue)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)',
                 padding: '7px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}>
               {tr('ไปเตรียมงาน')}
@@ -256,7 +256,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
       {alerts.length > maxBars && (
         <div style={{ pointerEvents: 'auto', background: 'var(--card)', border: '1px solid var(--green-line)',
           borderRadius: 'var(--r-md)', padding: '7px 12px', fontSize: 11.5, fontWeight: 800, color: 'var(--green)', textAlign: 'center' }}>
-          + {tr("อีก")} {alerts.length - maxBars} {tr("ใบที่ไลน์เรียกแล้วยังไม่มีใครรับทราบ — ทำรายการที่ Stock Management → ส่งของเข้าไลน์ (ตู้ตามเลขพาร์ท")})
+          + {tr("อีก")} {alerts.length - maxBars} {tr("ใบที่ไลน์เรียกแล้วยังไม่มีใครรับทราบ — ทำรายการที่ Store → จ่ายออก (ตู้ตามเลขพาร์ท")})
         </div>
       )}
     </div>

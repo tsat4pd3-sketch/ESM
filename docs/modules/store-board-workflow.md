@@ -1,5 +1,25 @@
 # 🏬 บอร์ดสโตร์ (`/heijunka` → UnifiedStoreBoard) — ใครทำอะไร ตอนไหน ส่งให้ใคร (audit 2026-10-05)
 
+## Store เมนูเดียว (2026-12-27 · user "Store หน้าต่างมันซับซ้อน" → "เข้าตาเลย")
+
+แทนเมนู Dashboard/Raw/Semi/Purchase/EDP/ส่วนกลาง ของ 09/12 (ข้อความเรื่องเมนูรายสโตร์ข้างล่าง = ประวัติ)
+
+| แท็บ `?tab=` | หน้าย่อย `?fn=` |
+|---|---|
+| `home` ภาพรวม | `today` งานค้างวันนี้ (`StoreTodayBoard`) · `short` ของจะขาด (`StoreMonitor`) · `board` บอร์ดคัมบัง (`HeijunkaKanban`) · `time` บอร์ดเวลา |
+| `in` / `out` | ตาราง "ทุกใบ" (`store=all`) + ตู้ที่มีเครื่องมือเฉพาะ: `receipts` · `plating_in` · `open` · `plating` |
+| `stock` | `balance` · `plan` แผนรายวัน · `count` · `move` ย้ายของ (`StoreTransfer`) |
+| `check` | `diff` · `wip` · `gap` · `pending` · `view` · `mb52` · `log` |
+| `settings` | `?set=levels|zones|delivery|inflow` |
+
+- **สโตร์ = ตัวเลือก `?un=raw|semi|pur|edp`** (ว่าง = ทุกสโตร์) โชว์เฉพาะหน้าที่มีผล (`unit: true` ใน `STORE_SUBS`)
+- **แถวของทุกใบ** มาจาก `src/utils/storeSlips.js` ที่เดียว (ใช้กฎเดิม `storeOfMat` / `rawStage` / `callTone` / `groupReceipts`) · ป๊อปอัปใช้การ์ดเดิมของแต่ละใบ ⇒ ปุ่ม/สแกน/ด่านเดิมทุกตัว · มือถือ = การ์ดเหมือนเดิม
+- **ย้ายของ** = คู่แถว `issue` −qty/+qty โน้ต `ย้ายของ: A → B` (`src/utils/storeMove.js`) · สิทธิ์ `line_stock:issue` (ชุดเดียวกับจ่ายพาร์ทเข้าไลน์) · ยอดจะติดลบ = ถามยืนยันก่อน
+- **งานค้างวันนี้ไม่รวมรอบส่งตามเวลา** (ดูที่บอร์ดเวลา/บอร์ดคัมบัง) · งานที่อยู่ร้านชุบนับฝั่งรับเข้าอย่างเดียว
+- ลิงก์เก่าทุกแบบ → `legacyStoreTarget()` / `oldStorePathTarget()` · เทส `storeUnits.test.mjs` บังคับว่าทุกตู้/ทุกแท็บเดิมมีบ้าน
+- ภาชนะ → `/rack-center` · บอร์ดแผน → Planning · บอร์ด FG → จัดส่งลูกค้า (`monitoring-boards.md`)
+- `src/utils/modules.js` ยังมี path เดิม 5 ตัว เพราะต้องตรงกับ `grp.modules` ในฐานข้อมูล (path ยังเปิดได้ = redirect)
+
 
 ## ▶️ ทำต่อจากตรงนี้ — "ยอดสต็อกไม่ขยับ" (ส่งต่องาน 2026-12-10 · user ย้ายเครื่อง)
 

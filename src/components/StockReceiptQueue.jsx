@@ -58,7 +58,7 @@ const fmt = (n) => Number(n || 0).toLocaleString();
 /* 📋 19/11 (mockup รับของเข้าคลังที่ user เคาะ) — แถบกรองเดียว (คลังปลายทาง+ยอดค้างรายคลังบนปุ่ม · ต้นทาง · ค้นหา ·
    รวมกอง · ล้าง) → `banner` (แถบไลน์เรียกของ จากแม่) → ตัวเลขสรุป 4 ช่อง → ตาราง (`table`) · คำอธิบายพับหลัง ⓘ
    🔴 ห้ามพับ: คำเตือนไม่มีสิทธิ์รับ / โหลดไม่ครบ (InfoMore §ห้ามพับ) */
-export default function StockReceiptQueue({ banner = null, table = false }) {
+export default function StockReceiptQueue({ banner = null, table = false, initialQ = '' }) {
   const { role, fullName } = useContext(UserContext);
   const canReceive = can('line_stock', 'issue', role);
   const imgOf = usePartImages();
@@ -67,7 +67,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
   const [loadErr, setLoadErr] = useState('');
   const [dest, setDest] = useState('');
   const [src, setSrc] = useState('');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQ);   // initialQ = กดมาจากแถวในตาราง "ทุกใบ" (27/12)
   const [showDone, setShowDone] = useState(false);
   const [busy, setBusy] = useState(null);
   const [diffFor, setDiffFor] = useState(null);       // ใบ/กองที่กำลังกรอก "ยอดไม่ตรง"
@@ -224,7 +224,7 @@ export default function StockReceiptQueue({ banner = null, table = false }) {
             <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>{tr(c.k)}</div>
             <div style={{ fontSize: 21, fontWeight: 800, color: c.bad ? 'var(--red)' : 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{c.v}</div>
             {c.sub && <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr(c.sub)}</div>}
-            {c.link && <Link to="/line-stock?tab=diff" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--blue)' }}>{tr('ไปที่ คลังพัก/ผลต่าง →')}</Link>}
+            {c.link && <Link to="/line-stock?tab=check&fn=diff" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--blue)' }}>{tr('ไปที่ คลังพัก/ผลต่าง →')}</Link>}
           </div>
         ))}
       </div>
