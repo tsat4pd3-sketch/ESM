@@ -6,11 +6,10 @@
    · Dashboard อ่านใบตรวจชุดเดียวกัน (act02_audit / act02_audit_score) ⇒ บันทึกแล้วภาพรวม/อันดับ/ผู้ตรวจ อัปเดตทันที */
 import { useEffect, useMemo, useState } from 'react';
 import useRowPick from '../../components/RowPick';
-import StdFilterBar from '../../components/StdFilterBar';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import { tr } from '../../utils/i18n';
-import { monthsShort } from '../../utils/dateFormat';
+import { fmtDateTime, monthsShort } from '../../utils/dateFormat';
 import { fetchAllPages } from '../../utils/fetchByIds';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
@@ -18,9 +17,9 @@ import { Table5s } from './setting';
 import { AuditForm } from './auditForm';
 import { CheckPlus, CheckState } from '../../components/StdCheck';
 import { passOf } from './dash.js';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
-const fmtAt = (iso) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 function useAuditData(year, tick, active) {
   const [got, setGot] = useState({ key: null });
@@ -56,23 +55,23 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
   useEffect(() => { if (data) onLoaded?.(data.err || ''); }, [data, onLoaded]);
   const [typePick, setTypeF] = useState('');
   const typeF = kind || typePick;
-  const [areaF, setAreaF] = useState('');
-  const [monthF, setMonthF] = useState(() => (year === new Date().getFullYear() ? new Date().getMonth() + 1 : 0));   // หน้าตรวจสอบ = เปิดมาเห็นเดือนนี้ (UI §6.73)
+  const thisMonth = year === new Date().getFullYear() ? new Date().getMonth() + 1 : 0;
+  const [monthF, setMonthF] = useState(thisMonth);   // หน้าตรวจสอบ = เปิดมาเห็นเดือนนี้ (UI §6.73)
   const [form, setForm] = useState(null);
   const areaOf = useMemo(() => new Map(areas.map(a => [a.act_area, a])), [areas]);
   const nameOf = useMemo(() => new Map((data?.team || []).map(m => [m.employee_code, m.employee_name || m.employee_code])), [data]);
   const needle = q.trim().toLowerCase();
   const rows = (data?.audits || [])
-    .filter(a => (!typeF || a.audit_type === typeF) && (!areaF || a.act_area === areaF) && (!monthF || new Date(a.audited_at).getMonth() + 1 === monthF)
-      && (!needle || `${a.audit_no} ${areaOf.get(a.act_area)?.act_area_name || ''} ${(a.auditors || []).map(c => nameOf.get(c) || c).join(' ')}`.toLowerCase().includes(needle)))
+    .filter(a => (!typeF || a.audit_type === typeF) && (!monthF || new Date(a.audited_at).getMonth() + 1 === monthF)
+      && (!needle || `${a.audit_no} ${areaOf.get(a.act_area)?.area_code || ''} ${areaOf.get(a.act_area)?.act_area_name || ''} ${tr(a.result === 'PASS' ? 'ผ่าน' : 'ต้องปรับปรุง')} ${(a.auditors || []).map(c => nameOf.get(c) || c).join(' ')}`.toLowerCase().includes(needle)))
     .sort((a, b) => String(b.audited_at).localeCompare(String(a.audited_at)));
   /* ➕ หน้าตรวจสอบ (24/12 · UI §6.73): แถว = พื้นที่ที่ต้องตรวจ + สถานะ · ตรวจหลายใบ = หลายแถว ·
      พื้นที่ที่ยังไม่มีใบในช่วงที่ดู = 1 แถว "ยังไม่ตรวจ" (Committee ที่เดือนนั้นไม่มีแผน = "ไม่มีแผนเดือนนี้" ไม่นับว่าค้าง) */
   const audited = new Set((data?.audits || []).filter(a => (!typeF || a.audit_type === typeF) && (!monthF || new Date(a.audited_at).getMonth() + 1 === monthF)).map(a => a.act_area));
   const planned = new Set((data?.plans || []).filter(p => !monthF || p.month === monthF).map(p => p.act_area));
   const todo = !data || data.err ? [] : areas
-    .filter(a => a.status !== 'Inactive' && !audited.has(a.act_area) && (!areaF || a.act_area === areaF)
-      && (!needle || `${a.area_code} ${a.act_area_name}`.toLowerCase().includes(needle)))
+    .filter(a => a.status !== 'Inactive' && !audited.has(a.act_area)
+      && (!needle || `${a.area_code} ${a.act_area_name} ${tr('ยังไม่ตรวจ')}`.toLowerCase().includes(needle)))
     .map(a => ({ act_audit: `todo-${a.act_area}`, act_area: a.act_area, todo: true, noPlan: typeF === 'COMMITTEE' && !planned.has(a.act_area) }));
   const list = [...todo.filter(t => !t.noPlan), ...rows, ...todo.filter(t => t.noPlan)];
 
@@ -81,16 +80,16 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
     key: 'act_audit',
     columns: [
       { key: 'act_area', label: 'พื้นที่', render: (r) => { const a = areaOf.get(r.act_area); return a ? `${a.area_code} ${a.act_area_name}` : '-'; } },
-      { key: 'result', label: 'สถานะ', width: 130, render: (r) => (r.todo
+      { key: 'result', label: 'สถานะ', render: (r) => (r.todo
         ? <CheckState tone={r.noPlan ? 'none' : 'warn'}>{tr(r.noPlan ? 'ไม่มีแผนเดือนนี้' : 'ยังไม่ตรวจ')}</CheckState>
         : <CheckState tone={r.result === 'PASS' ? 'ok' : r.result ? 'bad' : 'none'}>{r.result === 'PASS' ? tr('ผ่าน') : r.result ? tr('ต้องปรับปรุง') : '-'}</CheckState>) },
-      { key: 'percent_score', label: '%', align: 'right', width: 70, render: (r) => (r.todo ? '-' : Number(r.percent_score).toFixed(2)) },
-      { key: 'audited_at', label: 'วันที่ตรวจ', width: 100, render: (r) => (r.todo ? '-' : fmtAt(r.audited_at)) },
-      ...(kind ? [] : [{ key: 'audit_type', label: 'ประเภท', width: 100, render: (r) => (r.todo ? '-' : r.audit_type === 'COMMITTEE' ? 'Committee' : 'Self') }]),
-      ...(kind === 'SELF' ? [] : [{ key: 'team', label: 'ทีม', width: 56, render: (r) => r.team || '-' }]),
+      { key: 'percent_score', label: '%', align: 'right', render: (r) => (r.todo ? '-' : Number(r.percent_score).toFixed(2)) },
+      { key: 'audited_at', label: 'วันที่ตรวจ', render: (r) => (r.todo ? '-' : fmtDateTime(r.audited_at)) },
+      ...(kind ? [] : [{ key: 'audit_type', label: 'ประเภท', render: (r) => (r.todo ? '-' : r.audit_type === 'COMMITTEE' ? 'Committee' : 'Self') }]),
+      ...(kind === 'SELF' ? [] : [{ key: 'team', label: 'ทีม', render: (r) => r.team || '-' }]),
       { key: 'auditors', label: 'ผู้ตรวจ', render: (r) => (r.auditors || []).map(c => nameOf.get(c) || c).join(', ') || '-' },
-      { key: 'audit_no', label: 'เลขที่', mono: true, width: 150, render: (r) => r.audit_no || '-' },
-      ...(pick.on ? [] : [{ key: 'plus', label: '', width: 48, align: 'right', render: (r) => canEdit && (
+      { key: 'audit_no', label: 'เลขที่', mono: true, render: (r) => r.audit_no || '-' },
+      ...(pick.on ? [] : [{ key: 'plus', label: '', align: 'right', render: (r) => canEdit && (
         <CheckPlus done={!r.todo} name={areaOf.get(r.act_area)?.act_area_name || ''} onClick={(e) => { e.stopPropagation(); openRow(r); }} />) }]),
     ],
   };
@@ -131,22 +130,18 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
   const mS = monthsShort();
   const body = !active ? null : (
     <>
-      <StdFilterBar crumbs={[{ label: kind === 'SELF' ? 'ตรวจประเมิน: Self' : kind ? 'ตรวจประเมิน: Committee' : 'ตรวจประเมิน' }]}>
+      <ActFilterBar onClear={monthF !== thisMonth || typePick ? () => { setMonthF(thisMonth); setTypeF(''); } : undefined}>
         {yearPick}
         {!kind && (
           <select style={sel} value={typeF} onChange={e => setTypeF(e.target.value)} aria-label={tr('ประเภทการตรวจ')}>
             <option value="">{tr('ทุกประเภทการตรวจ')}</option><option value="SELF">Self Audit</option><option value="COMMITTEE">Committee Audit</option>
           </select>
         )}
-        <select style={sel} value={areaF} onChange={e => setAreaF(e.target.value)} aria-label={tr('พื้นที่')}>
-          <option value="">{tr('ทุกพื้นที่')}</option>
-          {areas.map(a => <option key={a.act_area} value={a.act_area}>{a.area_code} {a.act_area_name}</option>)}
-        </select>
         <select style={sel} value={monthF} onChange={e => setMonthF(Number(e.target.value))} aria-label={tr('เดือน')}>
           <option value={0}>{tr('ทุกเดือน')}</option>
           {mS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-      </StdFilterBar>
+      </ActFilterBar>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล 5S')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={cfg} rows={list} ctx={{}} selected={pick.picked?.act_audit ?? null} onSelect={pick.set} onOpen={(r) => canEdit && openRow(r)}

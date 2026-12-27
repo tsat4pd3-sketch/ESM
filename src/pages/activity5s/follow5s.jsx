@@ -17,6 +17,8 @@ import { issueState, roundStats } from './dash.js';
 import { SINCE_KEY, sinceOf } from './training5s';
 import { DUE_STATE, stdKpi, trainKpi } from './kpiCut.js';
 import Icon from '../../components/Icon';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 };
 const th = { padding: '7px 9px', fontSize: 12, color: 'var(--muted)', fontWeight: 700, borderBottom: '1px solid var(--border)', background: 'var(--bg3)', textAlign: 'left' };
@@ -142,10 +144,10 @@ function KpiPanel({ head, k, year, err, unitWord, statsExtra, chartA, chartB, co
           <b style={{ fontSize: 13, color: 'var(--text)' }}>{tr('รายการที่ยังไม่เสร็จ')} ({todo.length})</b>
           {todo.length ? (
             <div style={{ overflowX: 'auto', maxHeight: 320, overflowY: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>{cols.map(h => <th key={h} style={{ ...th, position: 'sticky', top: 0 }}>{tr(h)}</th>)}</tr></thead>
                 <tbody>{todo.map(i => <tr key={i.act_std_issue || i.id}>{rowOf(i).map((c, n) => <td key={n} style={td}>{c}</td>)}</tr>)}</tbody>
-              </table>
+              </SortTable>
             </div>
           ) : <span style={{ fontSize: 13, color: k.total ? 'var(--green)' : 'var(--muted)' }}>{tr(k.total ? 'เสร็จครบทุกรายการ ✓' : emptyTodo)}</span>}
         </>
@@ -162,7 +164,7 @@ export default function Follow5s({ year, yearPick, tick, onLoaded }) {
   const row = { display: 'flex', gap: 8, flexWrap: 'wrap' };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{yearPick}{!d && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}</div>
+      <ActFilterBar>{yearPick}{!d && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}</ActFilterBar>
       {d && (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 12, alignContent: 'start' }}>
@@ -202,7 +204,7 @@ export default function Follow5s({ year, yearPick, tick, onLoaded }) {
             chartA={{ title: 'แจ้งเข้ารายเดือน', series: 'เรื่องที่แจ้ง (ตัวเลขกลางแท่ง = ปิดแล้ว)', color: 'var(--blue)' }}
             chartB={{ title: 'เวลาแก้ไขจนปิด', series: 'วันเฉลี่ย แจ้ง → ปิด (ตามเดือนที่แจ้ง)', unit: ' วัน', color: 'var(--green)', value: (m) => m.avgDays }}
             cols={['เลขที่', 'เรื่อง', 'แจ้งเมื่อ', 'ค้าง (วัน)', 'สถานะงาน', 'กำหนด KPI']}
-            rowOf={(i) => [<span key="n" style={{ fontFamily: 'monospace' }}>{i.issue_no}</span>, i.title, fmtDay(i.start), days(i.age),
+            rowOf={(i) => [i.issue_no, i.title, fmtDay(i.start), days(i.age),
               tr(i.status === 'OPEN' ? 'รอรับเรื่อง' : 'กำลังแก้'), <span key="c" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><DueChip st={i.state} />{i.daysLeft != null && i.daysLeft >= 0 ? `${tr('เหลือ')} ${i.daysLeft}` : ''}</span>]}
             emptyTodo="ยังไม่มีการแจ้งปัญหามาตรฐานของปีนี้" />
           <KpiPanel head="อบรม 5ส พนักงานใหม่ — ต้องอบรมให้ทันรอบ KPI" k={d.trainK} year={year} err={d.trainErr} unitWord="คน"
@@ -211,13 +213,13 @@ export default function Follow5s({ year, yearPick, tick, onLoaded }) {
             chartB={{ title: '% อบรมแล้ว รายเดือน', series: '% ของคนที่เริ่มงานเดือนนั้น', unit: '%', yMax: 100, target: 100, color: 'var(--green)',
               value: (m) => (m.total ? Math.round((m.done / m.total) * 100) : null) }}
             cols={['รหัส', 'ชื่อ', 'หน่วยงาน', 'เริ่มงาน', 'รออบรม (วัน)', 'กำหนด KPI']}
-            rowOf={(i) => [<span key="c" style={{ fontFamily: 'monospace' }}>{i.employee_id_code}</span>, i.name || '-', i.section || '-', fmtDay(i.start), days(i.age),
+            rowOf={(i) => [i.employee_id_code, i.name || '-', i.section || '-', fmtDay(i.start), days(i.age),
               <span key="d" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><DueChip st={i.state} />{i.daysLeft != null && i.daysLeft >= 0 ? `${tr('เหลือ')} ${i.daysLeft}` : ''}</span>]}
             emptyTodo="ไม่มีพนักงานใหม่ที่เริ่มงานในปีนี้" />
           <Card head="รอบตรวจตามแผน" err={d.roundErr}>
             {d.rounds && (d.rounds.length ? (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead><tr>
                     {['รอบ', 'ช่วงวันที่', 'สถานะรอบ', 'พื้นที่ตามแผน', 'Self ก่อนรอบ', 'Committee ตรวจแล้ว', 'ค้าง (พ้นช่วง)'].map(h => <th key={h} style={th}>{tr(h)}</th>)}
                   </tr></thead>
@@ -238,7 +240,7 @@ export default function Follow5s({ year, yearPick, tick, onLoaded }) {
                       );
                     })}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             ) : <span style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีแผนตรวจของปีนี้ — ตั้งที่ Setting → แผนตรวจ')}</span>)}
           </Card>

@@ -12,6 +12,8 @@ import { fmtDate, monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { BUCKET } from './labels.js';
 import { byDepartment, kytMatrix, unitLabel } from './kyt.js';
 import { useSignedUrls } from './useKyt.js';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '7px 8px', textAlign: 'center', whiteSpace: 'nowrap' };
@@ -87,7 +89,7 @@ function Summary({ data, year, now }) {
       {depts.length > 0 && (
         <div style={card}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('สรุปรายแผนก')}</div>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={{ ...th, textAlign: 'left' }}>{tr('แผนก')}</th><th style={th}>{tr('ทีม')}</th><th style={th}>{tr('ส่งแล้ว')}</th><th style={th}>{tr('ถึงกำหนด')}</th><th style={th}>%</th></tr></thead>
             <tbody>
               {[...depts].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)).map(d => (
@@ -98,7 +100,7 @@ function Summary({ data, year, now }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       )}
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
@@ -124,9 +126,8 @@ function VideoButton({ path, bytes }) {
   );
 }
 
-function Works({ data, year, q }) {
+function Works({ data, q, month }) {
   const mS = monthsShort();
-  const [month, setMonth] = useState(0);
   const group = useMemo(() => new Map(data.groups.map(g => [g.id, g])), [data]);
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -137,13 +138,6 @@ function Works({ data, year, q }) {
   const urls = useSignedUrls(BUCKET, list.map(k => k.photo_path));
   return (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <select style={sel} value={month} onChange={e => setMonth(Number(e.target.value))} aria-label={tr('เดือน')}>
-          <option value={0}>{tr('ทุกเดือน')}</option>
-          {mS.map((x, i) => <option key={x} value={i + 1}>{x}</option>)}
-        </select>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length} {tr('ผลงาน')} · {yearDisplay(year)}</span>
-      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
         {list.map(k => {
           const g = group.get(k.group_id);
@@ -173,16 +167,22 @@ function Works({ data, year, q }) {
 
 /** @param {{ sec: string, year: number, yearPick: any, data: any, q: string, now?: Date }} p */
 export default function DashboardKyt({ sec, year, yearPick, data, q, now = new Date() }) {
+  const [month, setMonth] = useState(0);
   if (!data) return <div style={card}>{yearPick}<div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div></div>;
   return (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar onClear={sec === 'works' && month ? () => setMonth(0) : undefined}>
         {yearPick}
-        <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('KYT = ทีมละ 1 ครั้ง/เดือน · ส่ง = นับ (ไม่มีขั้นตรวจ)')}</span>
-      </div>
+        {sec === 'works' && (
+          <select style={sel} value={month} onChange={e => setMonth(Number(e.target.value))} aria-label={tr('เดือน')}>
+            <option value={0}>{tr('ทุกเดือน')}</option>
+            {monthsShort().map((x, i) => <option key={x} value={i + 1}>{x}</option>)}
+          </select>
+        )}
+      </ActFilterBar>
       {data.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       {sec === 'summary' && <Summary data={data} year={year} now={now} />}
-      {sec === 'works' && <Works data={data} year={year} q={q} />}
+      {sec === 'works' && <Works data={data} q={q} month={month} />}
     </>
   );
 }

@@ -10,23 +10,26 @@ import useFitHeight from '../../utils/useFitHeight';
 import { tr } from '../../utils/i18n';
 import { monthsShort } from '../../utils/dateFormat';
 import BusyButton from '../../components/BusyButton';
+import SortTable from '../../components/SortTable';
 
 /* ── ตาราง (คลิกแถว = เลือก · ดับเบิลคลิก = แก้ไข) ─────────────────────────────────────────── */
 
 /* 29/11 (user "ตารางพื้นที่ด้านล่างว่าง ใช้งานไม่เต็มพื้นที่ · ทุกขนาดจอ"): กรอบตารางสูงถึงก้นจอ (useFitHeight) + แถวเติมท้าย
    ลากเส้นคอลัมน์ลงถึงก้นกรอบ (แถวข้อมูลสูง 1px = สูงตามเนื้อหา ⇒ ที่เหลือตกที่แถวเติม) · จอเตี้ยไม่พอ = ถอยไป maxHeight เดิม */
-/* ตารางมาตรฐาน: ขนาด/ระยะ/พื้นหัว มาจากคลาส rec-list — เหลือแค่เส้นแบ่ง */
-const thRec = { textAlign: 'left', borderBottom: '1px solid var(--border)' };
+/* ตารางมาตรฐาน: ขนาด/ระยะ/พื้นหัว มาจากคลาส rec-list — เหลือแค่เส้นแบ่ง
+   27/12 (ui-standard §5): กดเรียงได้ทุกหัวคอลัมน์ · ความกว้างคอลัมน์มาจากข้อมูลจริง ที่เหลือแบ่งตามสัดส่วน (ไม่ล็อก `width` รายคอลัมน์) ·
+   รหัสใช้ฟอนต์เดียวกับช่องอื่น · `c.sort(row)` = ค่าที่ใช้เรียง เมื่อข้อความในช่องเรียงตรงๆ ไม่ได้ */
+const thRec = { borderBottom: '1px solid var(--border)' };
 const tdRec = { borderTop: '1px solid var(--border)' };
 
 export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
   const [ref, fitH] = useFitHeight(0, 200);
   return (
-    <div ref={ref} className="table-sticky" style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', ...(fitH != null ? { height: fitH, maxHeight: 'none' } : { maxHeight: '66vh' }) }}>
+    <div ref={ref} className="table-sticky" style={{ overflow: 'auto', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', ...(fitH != null ? { height: fitH, maxHeight: 'none' } : { maxHeight: '66vh' }) }}>
       {/* 🗂️ 22/12 ตารางมาตรฐาน (UI §6.25 · คลาส rec-list) — คลิก = เลือก · ดับเบิลคลิก/Enter = เปิด · Space = เลือก (พฤติกรรมเมาส์เดิม) */}
-      <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', height: fitH != null ? '100%' : undefined }}>
+      <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', height: fitH != null ? '100%' : undefined }}>
         <thead>
-          <tr>{cfg.columns.map(c => <th key={c.key} style={{ ...thRec, width: c.width, textAlign: c.align || 'left' }}>{tr(c.label)}</th>)}</tr>
+          <tr>{cfg.columns.map(c => <th key={c.key} style={thRec}>{tr(c.label)}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map(r => {
@@ -40,7 +43,7 @@ export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
                 }}
                 style={{ height: 1, cursor: 'pointer', background: on ? 'var(--bg2-surf)' : undefined, outline: on ? '1px solid var(--accent)' : undefined, opacity: r.status === 'Inactive' ? 0.55 : 1 }}>
                 {cfg.columns.map(c => (
-                  <td key={c.key} style={{ ...tdRec, textAlign: c.align || 'left', fontFamily: c.mono ? 'monospace' : undefined, fontWeight: c.mono ? 700 : undefined }}>
+                  <td key={c.key} data-sort={c.sort?.(r)} style={{ ...tdRec, textAlign: c.align || 'left', fontVariantNumeric: c.mono ? 'tabular-nums' : undefined }}>
                     {c.render ? c.render(r, ctx) : (r[c.key] ?? '')}
                   </td>
                 ))}
@@ -50,7 +53,7 @@ export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
           {rows.length === 0 && <tr style={{ height: 1, cursor: 'default' }}><td colSpan={cfg.columns.length} style={{ ...tdRec, color: 'var(--muted)', padding: 16 }}>{empty}</td></tr>}
           {fitH != null && rows.length > 0 && <tr aria-hidden="true" style={{ cursor: 'default' }}>{cfg.columns.map(c => <td key={c.key} style={{ borderTop: '1px solid var(--border)' }} />)}</tr>}
         </tbody>
-      </table>
+      </SortTable>
     </div>
   );
 }

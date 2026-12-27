@@ -23,8 +23,8 @@ export function sectionsFor(ctx) {
       dbTable: 'act03_project', key: 'act_project', yearly: true,
       select: '*', order: [['sort_no', true], ['code', true]],
       columns: [
-        { key: 'sort_no', label: 'ลำดับ', width: 60, align: 'right' },
-        { key: 'code', label: 'รหัส', mono: true, width: 110 },
+        { key: 'sort_no', label: 'ลำดับ', align: 'right' },
+        { key: 'code', label: 'รหัส', mono: true },
         { key: 'name', label: 'ชื่อโครงการ' },
         { key: 'team_type', label: 'รูปแบบ', render: (r) => tr(labelOf(TEAM_TYPES, r.team_type)) },
         { key: 'target_type', label: 'วัดผล', render: (r) => `${tr(labelOf(TARGET_TYPES, r.target_type))}${r.target_type === 'count' && r.target_count != null ? ` (${r.target_count})` : ''}` },
@@ -58,12 +58,12 @@ export function sectionsFor(ctx) {
       dbTable: 'act03_site', key: 'act_site', yearly: true,
       select: '*', order: [['project_code', true], ['sort_no', true], ['name', true]],
       columns: [
-        { key: 'project_code', label: 'โครงการ', width: 150, render: (r) => projName(r.project_code) },
+        { key: 'project_code', label: 'โครงการ', render: (r) => projName(r.project_code) },
         { key: 'name', label: 'ชื่อจุด' },
         { key: 'line_name', label: 'ไลน์', render: (r) => r.line_name || '-' },
-        { key: 'status', label: 'สถานะ', width: 110, render: (r) => tr(labelOf(SITE_STATUS, r.status)) },
+        { key: 'status', label: 'สถานะ', render: (r) => tr(labelOf(SITE_STATUS, r.status)) },
         { key: 'kpi_name', label: 'KPI / เป้า', render: (r) => (r.kpi_name ? `${r.kpi_name}${r.kpi_target != null ? ` ${r.kpi_target}${r.kpi_unit ? ` ${r.kpi_unit}` : ''}` : ''}` : '-') },
-        { key: 'x', label: 'บนผัง', width: 90, render: (r) => (r.x != null ? tr('วางแล้ว') : tr('ยังไม่วาง')) },
+        { key: 'x', label: 'บนผัง', render: (r) => (r.x != null ? tr('วางแล้ว') : tr('ยังไม่วาง')) },
       ],
       fields: [
         { key: 'project_code', label: 'โครงการ', type: 'select', options: pinOpts, required: true },
@@ -95,7 +95,7 @@ export function sectionsFor(ctx) {
       dbTable: 'act03_team', key: 'act_team', yearly: true,
       select: '*', order: [['unit', true], ['role', true], ['employee_code', true]],
       columns: [
-        { key: 'employee_code', label: 'รหัส', mono: true, width: 90 },
+        { key: 'employee_code', label: 'รหัส', mono: true },
         { key: 'employee_name', label: 'ชื่อ', render: (r) => r.employee_name || '-' },
         { key: 'unit', label: 'ทีม', render: (r) => (r.unit ? projName(r.unit) : tr('คณะกรรมการ')) },
         { key: 'role', label: 'บทบาท', render: (r) => tr(roleLabel(r.role, r.unit)) },
@@ -132,12 +132,12 @@ export function sectionsFor(ctx) {
         return heads.flatMap(h => [h, ...rows.filter(r => r.parent_id === h.act_task).sort((a, b) => a.sort_no - b.sort_no)]);
       },
       columns: [
-        { key: 'sort_no', label: 'ข้อ', width: 64, render: (r, c) => (r.parent_id ? `${c.headNo(r.parent_id)}.${r.sort_no}` : String(r.sort_no)) },
+        { key: 'sort_no', label: 'ข้อ', render: (r, c) => (r.parent_id ? `${c.headNo(r.parent_id)}.${r.sort_no}` : String(r.sort_no)) },
         { key: 'title', label: 'รายการ', render: (r) => (r.parent_id ? `↳ ${r.title}` : r.title) },
         { key: 'unit', label: 'โครงการ', render: (r) => (r.parent_id ? '' : projName(r.unit) || '-') },
         { key: 'owner_name', label: 'ผู้รับผิดชอบ', render: (r) => r.owner_name || r.owner_code || '-' },
         { key: 'start_date', label: 'ช่วงเวลา', render: (r) => (r.start_date ? `${fmtDate(r.start_date)} – ${fmtDate(r.end_date)}` : '-') },
-        { key: 'progress', label: '%', align: 'right', width: 60, render: (r) => `${r.progress ?? 0}%` },
+        { key: 'progress', label: '%', align: 'right', render: (r) => `${r.progress ?? 0}%` },
       ],
       fields: [
         { key: 'title', label: 'รายการ', required: true, wide: true },

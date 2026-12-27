@@ -10,7 +10,6 @@ import BusyButton from '../../components/BusyButton';
 import OpenCloseFilter from '../../components/OpenCloseFilter';
 import Segmented from '../../components/Segmented';
 import ClearFiltersBtn from '../../components/ClearFiltersBtn';
-import StdFilterBar from '../../components/StdFilterBar';
 import { askConfirm } from '../../utils/askConfirm';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { yearDisplay } from '../../utils/dateFormat';
@@ -23,6 +22,7 @@ import { weeksOf } from './auditSheets.js';
 import WeekFill, { WeekPick } from './WeekFill';
 import { YearModal } from './useYearSetting';
 import SheetUpload, { downloadForm } from './SheetIO';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const NO = 'แก้แบบตรวจได้เฉพาะคณะกรรมการของกิจกรรมนี้';
 const nextNo = (rows, k) => Math.max(0, ...rows.map(r => r[k])) + 1;
@@ -113,10 +113,10 @@ export default function FormTab({ activity, year, base, lead, q, reload }) {
 
   return (
     <Body>
-      <StdFilterBar crumbs={[{ label: 'แบบตรวจ' }]}>{lead}<OpenCloseFilter closed={closed} onChange={setClosed} /><ClearFiltersBtn keep={KEEP} onClear={closed ? () => setClosed(false) : undefined} />
+      <ActFilterBar>{lead}<OpenCloseFilter closed={closed} onChange={setClosed} /><ClearFiltersBtn keep={KEEP} onClear={closed ? () => setClosed(false) : undefined} />
         {!topics.length && <button type="button" className="pg-btn" disabled={off} title={rights.manage ? undefined : tr(NO)} onClick={copyPrev}>{tr('คัดลอกปีก่อน')}</button>}
         <button type="button" className="pg-btn" disabled={off || !topics.some(t => t.is_open)} title={rights.manage ? undefined : tr(NO)} onClick={() => setPop('fill')}>{tr('จัดแผนทั้งปี')}</button>
-      </StdFilterBar>
+      </ActFilterBar>
       {fallback}
       {!rights.manage && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr(NO)}</div>}
       {topicRows.length ? <Table cols={['ลำดับ', 'หัวข้อและข้อตรวจ', 'คะแนนเต็ม', 'สัปดาห์ที่ตรวจ']}>

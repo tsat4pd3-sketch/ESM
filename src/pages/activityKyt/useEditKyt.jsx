@@ -29,6 +29,7 @@ import { assertKytVideo, checkKyt, defaultAttendees, unitLabel, videoExt } from 
 import { useSignedUrls } from './useKyt.js';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -122,7 +123,7 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
   const photoUrl = preview || (init.photo_path ? urls[init.photo_path] : null);
   return (
     /* busy || crop: ระหว่างครอปรูป (ImageCropModal ไม่มี Esc ของตัวเอง) ห้าม Esc/✕ ปิดใบทิ้ง */
-    <Modal title={<><Icon glyph="🛡️" size="1em" /> {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</>} sub={tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')} width={680} busy={busy || !!crop} onClose={onClose}
+    <Modal title={<><Icon glyph="🛡️" size="1em" /> {mode === 'add' ? tr('ส่ง KYT') : tr('แก้ไข KYT')}</>} sub={tr('ทีมละ 1 ครั้งต่อเดือน · ช่อง * ต้องกรอก')} busy={busy || !!crop} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
           <BusyButton bare className="pg-btn" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr(mode === 'add' ? 'ส่ง KYT' : 'บันทึก')}</BusyButton>
@@ -197,13 +198,13 @@ function KytModal({ mode, init, groups, members, writable, existing, onClose, on
 const CFG = {
   key: 'id',
   columns: [
-    { key: 'month', label: 'เดือน', width: 60, render: (r) => monthsShort()[r.month - 1] },
-    { key: 'kyt_date', label: 'วันที่', width: 96, render: (r) => fmtDate(r.kyt_date) },
+    { key: 'month', label: 'เดือน', render: (r) => monthsShort()[r.month - 1] },
+    { key: 'kyt_date', label: 'วันที่', render: (r) => fmtDate(r.kyt_date) },
     { key: 'unit', label: 'แผนก', render: (r, c) => unitLabel(c.group.get(r.group_id)) || '-' },
     { key: 'group', label: 'ชื่อกลุ่ม', render: (r, c) => c.group.get(r.group_id)?.name || '-' },
     { key: 'r3', label: 'R3 KYT Keyword', render: (r) => r.r3_keyword },
-    { key: 'n', label: 'ผู้เข้าร่วม', align: 'right', width: 80, render: (r) => (r.attendees || []).length },
-    { key: 'files', label: 'รูป / วิดีโอ', width: 90, render: (r) => `${r.photo_path ? '' : '-'} ${r.video_path ? '' : '-'}` },
+    { key: 'n', label: 'ผู้เข้าร่วม', align: 'right', render: (r) => (r.attendees || []).length },
+    { key: 'files', label: 'รูป / วิดีโอ', render: (r) => `${r.photo_path ? '' : '-'} ${r.video_path ? '' : '-'}` },
     { key: 'by', label: 'แก้ล่าสุด', render: (r) => r.updated_by_name || '-' },
   ],
 };
@@ -257,14 +258,13 @@ export default function useEditKyt({ active, year, yearPick, canManage, canSubmi
 
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar onClear={month ? () => setMonth(0) : undefined}>
         {yearPick}
         <select style={sel} value={month} onChange={e => setMonth(Number(e.target.value))} aria-label={tr('เดือน')}>
           <option value={0}>{tr('ทุกเดือน')}</option>
           {monthsShort().map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${rows.length} ${tr('รายการ')} · ${tr('ดับเบิลคลิกแถว = แก้ไข')}`}</span>
-      </div>
+      </ActFilterBar>
       {data && !(canManage || canSubmit || myGroups.length) && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ส่ง KYT (สิทธิ์ "act_kyt:submit")')}</div>}
       {data && (canManage || canSubmit) && !myGroups.length && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ยังไม่มีทีม KYT ที่ใช้งานในส่วนงานของบัญชีนี้ปีนี้ — ให้ผู้ดูแลตั้งทีมที่หัวข้อ ทีม KYT รายแผนก')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}

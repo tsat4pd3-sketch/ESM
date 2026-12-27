@@ -21,6 +21,7 @@ import { LINE_IMG_RATIO, LINE_IMG_W, isPinProject } from './stdOee.js';
 import ImageCropModal from '../../components/ImageCropModal';
 import SiteMap from './siteMap';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const BUCKET = 'act-public';
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 };
@@ -138,13 +139,13 @@ export default function LayoutSetting({ year, yearPick, tick, projects, canEdit,
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <ActFilterBar>{yearPick}</ActFilterBar>
       {!canEdit && <div style={{ ...panel, color: 'var(--amber)', fontSize: 12 }}>{tr('ดูอย่างเดียว')} — {why}</div>}
       {data.err && <div style={{ ...panel, color: 'var(--red)', fontSize: 13 }}>⚠️ {tr('โหลดจุดโปรเจคไม่สำเร็จ')}: {data.err}</div>}
 
       <div style={panel}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <b style={{ fontSize: 14 }}>📍 {tr('หมุดบนผังโรงงาน')}</b>
-          {yearPick}
           <select style={sel} value={placeId} onChange={e => setPlaceId(e.target.value)} disabled={!canEdit} title={why} aria-label={tr('วางหมุด')}>
             <option value="">{tr('เลือกจุดที่จะวาง/ย้าย…')}</option>
             {sites.map(s => <option key={s.act_site} value={s.act_site}>{projectIcon(s.project_code)} {s.name}{s.x == null ? ` — ${tr('ยังไม่วาง')}` : ''}</option>)}

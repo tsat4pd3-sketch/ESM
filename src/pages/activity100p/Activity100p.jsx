@@ -29,6 +29,7 @@ import useEdit100p from './useEdit100p';
 import Dashboard100p from './Dashboard100p';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const TITLE = '100P & CR';
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -150,16 +151,14 @@ export default function Activity100p() {
 
         {cfg && (
           <>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <ActFilterBar>
               {cfg.yearly && yearPick}
               {cfg.yearly && !cfg.readonly && canEdit && (
                 <BusyButton onClick={copyPrev} disabled={busy || !data} title={tr('คัดลอกโปรเจคที่ใช้งานของปีก่อนมาปีนี้ (ไม่รวมยอดลด · ที่มีแล้วข้าม)')}>
                   <Icon glyph="📋" size="1em" /> {tr('คัดลอกจากปีที่แล้ว')}
                 </BusyButton>
               )}
-              <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{!data ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
-              {cfg.kind && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{cfg.kind === '100P' ? tr('TSAT-P4 = โปรเจคที่ขึ้นทะเบียนในปีนี้ ลดต้นทุนต่อเดือน') : tr('CR ภายใน = ทำแล้วลดครั้งเดียว')} · {tr('ยอดลดรายเดือนกรอกที่ Edit Data')}</span>}
-            </div>
+            </ActFilterBar>
             {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ 100P & CR (สิทธิ์ "act_100p:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}</div>}
             {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
             <Table5s cfg={cfg} rows={shown} ctx={{ totals }} selected={picked} onSelect={setPicked}

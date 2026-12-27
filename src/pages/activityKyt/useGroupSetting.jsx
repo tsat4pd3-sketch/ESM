@@ -18,6 +18,7 @@ import { stamp } from '../activity5s/sections';
 import { MEMBER_ROLE, STATUS, labelOf } from './labels.js';
 import { unitLabel } from './kyt.js';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const inp = { width: '100%', padding: '7px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
 const lab = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text2)', marginBottom: 4 };
@@ -29,9 +30,9 @@ const CFG = {
     { key: 'unit', label: 'ส่วนงาน › แผนก', render: (r) => unitLabel(r) },
     { key: 'name', label: 'ชื่อกลุ่ม' },
     { key: 'leader', label: 'หัวหน้ากลุ่ม', render: (r, ctx) => (ctx.mem.get(r.id) || []).filter(m => m.role === 'leader').map(m => m.employee_name || m.employee_code).join(', ') || '-' },
-    { key: 'n', label: 'สมาชิก (คน)', align: 'right', width: 90, render: (r, ctx) => (ctx.mem.get(r.id) || []).length },
-    { key: 'sent', label: 'ส่ง KYT ปีนี้', align: 'right', width: 100, render: (r, ctx) => `${ctx.sent.get(r.id) || 0} / 12` },
-    { key: 'status', label: 'สถานะ', width: 80, render: (r) => tr(labelOf(STATUS, r.status)) },
+    { key: 'n', label: 'สมาชิก (คน)', align: 'right', render: (r, ctx) => (ctx.mem.get(r.id) || []).length },
+    { key: 'sent', label: 'ส่ง KYT ปีนี้', align: 'right', render: (r, ctx) => `${ctx.sent.get(r.id) || 0} / 12` },
+    { key: 'status', label: 'สถานะ', render: (r) => tr(labelOf(STATUS, r.status)) },
   ],
 };
 
@@ -44,7 +45,7 @@ function GroupModal({ value, onChange, onSave, onClose, busy, mode }) {
     set('members', [...members, { employee_code: p.employee_code, employee_name: p.name, role: members.length ? 'member' : 'leader' }]);
   };
   return (
-    <Modal title={mode === 'add' ? tr('เพิ่มทีม KYT') : tr('แก้ไขทีม KYT')} width={620} busy={busy} onClose={onClose}
+    <Modal title={mode === 'add' ? tr('เพิ่มทีม KYT') : tr('แก้ไขทีม KYT')} busy={busy} onClose={onClose}
       footer={<>
           <button className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
           <BusyButton bare className="pg-btn" onClick={onSave} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{tr('บันทึก')}</BusyButton>
@@ -187,11 +188,9 @@ export default function useGroupSetting({ year, yearPick, canEdit, data, q, relo
 
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${shown.length} ${tr('ทีม')}`}</span>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('แต่ละแผนกแต่งตั้งทีม · ทีมละ 1 ครั้ง/เดือน · ปีใหม่กด คัดลอกทีมจากปีที่แล้ว')}</span>
-      </div>
+      </ActFilterBar>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ตั้งทีม KYT (สิทธิ์ "act_kyt:manage")')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={CFG} rows={shown} ctx={ctx} selected={pick} onSelect={setPick} onOpen={(g) => canEdit && openEdit(g)}

@@ -14,6 +14,8 @@ import { monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { GROUPS_100P, projectTotals, summarize } from './p100.js';
 import { baht } from './sections.js';
 import { judge } from './io.js';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '7px 9px', textAlign: 'right', whiteSpace: 'nowrap' };
@@ -61,7 +63,7 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
   const def = data.kpiDef;
   const t = def?.target_value == null || def.target_value === '' ? null : Number(def.target_value);
   const head = (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <ActFilterBar>
       {yearPick}
       <span style={{ fontSize: 12, color: 'var(--text2)' }}>
         FY{year} · {tr('มียอดขาย')} {sum.total.monthsWithSales}/12 {tr('เดือน')} · {t == null
@@ -69,7 +71,7 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
           : <>{tr('เป้า 100P + CR')} {pctTxt(t)} {tr('ของยอดขาย')} ({tr('KPI ทั้งโรงงาน')})</>}
         {def?.score_by_plan && <span style={{ color: 'var(--amber)' }}> · {tr('KPI นี้ตัดสินแบบสะสมตามแผน — ดูผ่าน/ไม่ผ่านที่ KPI')}</span>}
       </span>
-    </div>
+    </ActFilterBar>
   );
   const err = data.err ? <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div> : null;
 
@@ -91,7 +93,7 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 12, alignContent: 'start' }}>
           <div style={card}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>TSAT-P4 · {tr('รวมตามหมวด')}</div>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={{ ...th, textAlign: 'left' }}>{tr('หมวด')}</th><th style={th}>{tr('โปรเจค')}</th><th style={th}>{tr('ยอดลด (บาท)')}</th><th style={th}>{tr('สัดส่วน')}</th></tr></thead>
               <tbody>
                 {grp.map(g => (
@@ -99,17 +101,17 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
                 ))}
                 <tr><td style={{ ...tdl, fontWeight: 700 }}>TOTAL</td><td style={{ ...td, fontWeight: 700 }}>{p100.length}</td><td style={{ ...td, fontWeight: 700 }}>{baht(g100)}</td><td style={td} /></tr>
               </tbody>
-            </table>
+            </SortTable>
             {!grp.length && <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีโปรเจค TSAT-P4 ปีนี้')}</div>}
           </div>
           <div style={card}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('CR ภายใน')} · {tr('เป้า vs จริง')}</div>
             <div style={{ overflow: 'auto', maxHeight: 360 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr><th style={{ ...th, textAlign: 'left' }}>Item</th><th style={{ ...th, textAlign: 'left' }}>Project</th><th style={th}>Target</th><th style={th}>Actual</th><th style={{ ...th, minWidth: 150 }}>Status</th></tr></thead>
                 <tbody>
                   {cr.map(p => (
-                    <tr key={p.id}><td style={tdl}>{p.item_no || '-'}</td><td style={{ ...tdl, whiteSpace: 'normal', minWidth: 180 }}>{p.name}</td>
+                    <tr key={p.id}><td style={tdl}>{p.item_no || '-'}</td><td style={{ ...tdl, }}>{p.name}</td>
                       <td style={td}>{baht(p.target)}</td><td style={td}>{baht(p.t)}</td><td style={td}><ProgressBar value={p.progress == null ? null : p.progress * 100} target={100} label={p.progress == null ? undefined : pctTxt(p.progress * 100)} /></td></tr>
                   ))}
                   {cr.length > 0 && (
@@ -117,7 +119,7 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
                       <td style={{ ...td, fontWeight: 700 }}>{baht(cr.reduce((a, p) => a + p.t, 0))}</td><td style={td} /></tr>
                   )}
                 </tbody>
-              </table>
+              </SortTable>
               {!cr.length && <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีโปรเจค CR ภายในปีนี้')}</div>}
             </div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('Actual = ยอดลดรวมทุกเดือนที่บันทึก (รวมเดือนที่ลงล่วงหน้า)')}</div>
@@ -126,15 +128,15 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
         <div style={card}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>TSAT-P4 · {tr('โปรเจคยอดลดสูงสุด')} 15 {tr('อันดับ')}</div>
           <div style={{ overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={{ ...th, textAlign: 'left' }}>Item</th><th style={{ ...th, textAlign: 'left' }}>Project</th><th style={{ ...th, textAlign: 'left' }}>Material</th><th style={{ ...th, textAlign: 'left' }}>Responsibility</th><th style={th}>{tr('ยอดลดปีนี้ (บาท)')}</th></tr></thead>
               <tbody>
                 {top.map(p => (
-                  <tr key={p.id}><td style={tdl}>{p.item_no || '-'}</td><td style={{ ...tdl, whiteSpace: 'normal' }}>{p.name}{p.material_name ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{p.material_name}</div> : null}</td>
-                    <td style={{ ...tdl, fontFamily: 'monospace' }}>{p.material || '-'}</td><td style={tdl}>{p.owner || '-'}</td><td style={{ ...td, fontWeight: 700 }}>{baht(p.t)}</td></tr>
+                  <tr key={p.id}><td style={tdl}>{p.item_no || '-'}</td><td style={tdl}>{p.name}{p.material_name ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{p.material_name}</div> : null}</td>
+                    <td style={{ ...tdl}}>{p.material || '-'}</td><td style={tdl}>{p.owner || '-'}</td><td style={{ ...td, fontWeight: 700 }}>{baht(p.t)}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
             {!top.length && <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีโปรเจค TSAT-P4 ปีนี้')}</div>}
           </div>
         </div>

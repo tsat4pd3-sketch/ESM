@@ -35,6 +35,7 @@ import useEditSmf from './useEditSmf';
 import { SmfToolsCtx } from './smfTools';
 import usePlanSetting from '../../utils/usePlanSetting';
 import BusyButton from '../../components/BusyButton';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const THIS_YEAR = new Date().getFullYear();
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12, minHeight: '60vh' };
@@ -230,15 +231,14 @@ export default function ActivitySmf() {
 
         {cfg && (
           <>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <ActFilterBar>
               {yearPick}
               {(sec === 'team' || sec === 'project') && canEdit && (
                 <BusyButton onClick={copyPrev} disabled={busy || loading} title={tr('คัดลอกรายการที่ใช้งานของปีก่อนมาปีนี้ (ที่มีแล้วข้าม)')}>
                   📋 {tr('คัดลอกจากปีที่แล้ว')}
                 </BusyButton>
               )}
-              <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{loading ? tr('กำลังโหลด…') : `${shown.length} ${tr('รายการ')}`}</span>
-            </div>
+            </ActFilterBar>
             {!canEdit && (
               <div style={{ fontSize: 12, color: 'var(--amber)' }}>
                 {tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล Smart Factory (สิทธิ์ "act_smf:manage" · ผู้ดูแลระบบเปิดให้ที่หน้าสิทธิ์)')}

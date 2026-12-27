@@ -14,6 +14,7 @@ import { useFactoryMapImage, useLayoutData } from './layoutData.js';
 import SiteMap from './siteMap';
 import SiteBoard from './siteBoard';
 import { isPinProject } from './stdOee.js';
+import ActFilterBar from '../../components/ActFilterBar';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
 const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
@@ -64,19 +65,18 @@ export default function SmfLayout({ year, yearPick, tick, projects, canEdit, rel
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ ...panel, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '10px 16px' }}>
+      <ActFilterBar onClear={proj ? () => setProj('') : undefined}>
         {yearPick}
         <select style={sel} value={proj} onChange={e => setProj(e.target.value)} aria-label={tr('โครงการ')}>
           <option value="">{tr('ทุกโครงการ')}</option>
           {projects.filter(p => isPinProject(p.code)).map(p => <option key={p.code} value={p.code}>{projectIcon(p.code)} {p.name}</option>)}
         </select>
-        <div style={{ flex: 1 }} />
         {LEGEND.map(l => (
           <span key={l.tone} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--text2)' }}>
             <span style={{ width: 11, height: 11, borderRadius: '50%', border: `3px solid var(--${l.tone})` }} />{tr(l.label)}
           </span>
         ))}
-      </div>
+      </ActFilterBar>
 
       {!data && <div style={{ ...panel, color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>}
       {data?.err && <div style={{ ...panel, color: 'var(--red)', fontSize: 13 }}>⚠️ {tr('โหลดจุดโปรเจคไม่สำเร็จ — ผังด้านล่างอาจไม่ครบ')}: {data.err}</div>}

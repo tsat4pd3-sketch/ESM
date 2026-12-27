@@ -16,7 +16,7 @@ import BusyButton from '../../components/BusyButton';
 
 export function FillBox({ children }) {
   const [ref, h] = useFitHeight(0, 240);
-  return <div ref={ref} style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto', ...(h != null ? { height: h } : { maxHeight: '62vh' }) }}>{children(h != null)}</div>;
+  return <div ref={ref} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto', ...(h != null ? { height: h } : { maxHeight: '62vh' }) }}>{children(h != null)}</div>;
 }
 
 /* ── ฟอร์มบันทึก 1 กิจกรรม × 1 เดือน (ไม่ปิดเมื่อคลิกพื้นหลัง — มีช่องกรอก) ── */

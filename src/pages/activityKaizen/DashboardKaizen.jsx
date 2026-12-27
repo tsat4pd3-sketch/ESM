@@ -15,6 +15,8 @@ import { BUCKET } from './labels.js';
 import KaizenSheet from './KaizenSheet';
 import { INELIGIBLE, MAN_HOUR_RATE, SCORE_CRITERIA, gradeRanges, isPermanentCode, participation, unitLabel } from './kaizen.js';
 import Icon from '../../components/Icon';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
 const th = { position: 'sticky', top: 0, background: 'var(--bg3)', color: 'var(--text2)', fontWeight: 700, fontSize: 12, padding: '7px 8px', textAlign: 'center', whiteSpace: 'nowrap' };
@@ -107,7 +109,7 @@ function Summary({ data, year }) {
       <div style={card}>
         <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('การร่วม Kaizen รายแผนก')} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)' }}>{tr('คลิกแถว = ดูรายชื่อที่ยังไม่ร่วม')}</span></div>
         <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', maxHeight: '60vh' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={{ ...th, textAlign: 'left' }}>{tr('ส่วนงาน › แผนก')}</th><th style={th}>{tr('คนประจำ')}</th><th style={th}>{tr('ร่วมแล้ว')}</th>
               <th style={th}>{tr('รอประเมิน')}</th><th style={th}>{tr('ยังไม่ส่ง')}</th><th style={th}>%</th>
@@ -122,7 +124,7 @@ function Summary({ data, year }) {
                     <td style={{ ...td, fontWeight: 700, color: tone(u.pct) }}>{pctTxt(u.pct)}</td>
                   </tr>,
                   open === k && (
-                    <tr key={`${k}-x`}><td colSpan={6} style={{ ...tdl, fontSize: 12, color: 'var(--text2)' }}>
+                    <tr key={`${k}-x`} data-detail=""><td colSpan={6} style={{ ...tdl, fontSize: 12, color: 'var(--text2)' }}>
                       {notYet(u).map(e => `${e.name || e.employee_id_code}${e.pending ? ` (${tr('รอประเมิน')})` : ''}`).join(' · ') || tr('ร่วมครบทุกคนแล้ว')}
                     </td></tr>
                   ),
@@ -130,7 +132,7 @@ function Summary({ data, year }) {
               })}
               {!units.length && <tr><td colSpan={6} style={{ ...tdl, color: 'var(--muted)' }}>{tr('ไม่พบพนักงานประจำในทะเบียน')}</td></tr>}
             </tbody>
-          </table>
+          </SortTable>
         </div>
       </div>
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
@@ -181,6 +183,7 @@ function GradeTable({ title, method, unit }) {
 export function KaizenCriteria() {
   return (
     <>
+      <ActFilterBar />
       <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('ตามฟอร์ม FM-QSM-039 Rev.01 ด้านหลัง · ผจก.ต้นสังกัดเลือก 1 วิธีต่อใบ · ระบบคิดเกรด/รางวัลให้ · แก้เกณฑ์ = แจ้งผู้ดูแลระบบ')}</div>
       <GradeTable title={`ก1. ${tr('ผลลัพธ์ที่คำนวณเป็นเงินได้ — ชั่วโมงทำงานที่ลดลง (Economical Kaizen)')}`} method="hours" unit={tr('จำนวน ชม. คิดต่อปีปฏิทิน')} />
       <div style={{ fontSize: 12, color: 'var(--muted)' }}>Man-Hour TSAT P.4 = {MAN_HOUR_RATE} {tr('บาท/คน/ชั่วโมง (แสดงมูลค่าเทียบตอนประเมิน)')}</div>
@@ -210,10 +213,9 @@ export default function DashboardKaizen({ sec, year, yearPick, data, q }) {
   if (!data) return <div style={card}>{yearPick}<div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div></div>;
   return (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar>
         {yearPick}
-        <span style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('Kaizen = พนักงานประจำ 1 เรื่อง/คน/ปี · ผ่านการประเมินของ ผจก.ต้นสังกัด')}</span>
-      </div>
+      </ActFilterBar>
       {data.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       {sec === 'summary' && <Summary data={data} year={year} />}
       {sec === 'summary' && <ProjectSummary year={year} />}

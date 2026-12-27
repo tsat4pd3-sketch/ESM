@@ -18,6 +18,8 @@ import { changePct, compareYearOf, cumulate, groupLabel, progressOf, summarize }
 import { KpiCard, MonthlyCharts } from './CfoCharts';
 import TeamOrgChart from '../../components/TeamOrgChart';
 import { buildTeamChart } from '../../utils/teamChart';
+import ActFilterBar from '../../components/ActFilterBar';
+import SortTable from '../../components/SortTable';
 
 const panel = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-sm)', padding: 16 };
 const Note = ({ children }) => <div style={{ ...panel, color: 'var(--muted)', fontSize: 13 }}>{children}</div>;
@@ -133,12 +135,12 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
     </select>
   );
   const head = (extra) => (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <ActFilterBar>
       {yearPick}
       {extra}
       {!data && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>}
       {data?.err && <span style={{ fontSize: 13, color: 'var(--red)' }}>{data.err}</span>}
-    </div>
+    </ActFilterBar>
   );
   if (!data) return head();
   const cmpLabel = `${data.cmp.isBase ? tr('ปีฐาน') : tr('ปี')} ${yearDisplay(data.cmp.year)}`;
@@ -175,7 +177,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
         </div>
         <MonthlyCharts months={sum.months} cum={cum} scopes={scopes} mLabels={mS} curLabel={curLabel} cmpLabel={cmpLabel} target={target} hasBase={sum.hasBase} />
         <div style={{ ...panel, padding: 0, overflow: 'auto', flexShrink: 0 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เดือน')}</th>
               <th style={{ ...th, ...num }}>{cmpLabel}{U}</th><th style={{ ...th, ...num }}>{curLabel}{U}</th><th style={{ ...th, ...num }}>{tr('เป้า')}{U}</th>
@@ -205,7 +207,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
                 {scopes.map(n => <td key={n} style={{ ...td, ...num, fontWeight: 800, background: 'var(--bg3)' }}>{t3(sum.scopes[n - 1])}</td>)}
               </tr>
             </tbody>
-          </table>
+          </SortTable>
         </div>
       </>
     );
@@ -232,7 +234,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
         {head(filters)}
         {!list.length ? <Note>{data.activities.length ? tr('ไม่มีกิจกรรมตามตัวกรอง') : tr('ยังไม่มีกิจกรรม — เพิ่มที่ Setting → กิจกรรม')}</Note> : (
           <FillBox>{(fit) => (
-            <table style={{ width: '100%', borderCollapse: 'collapse', height: fit ? '100%' : undefined }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', height: fit ? '100%' : undefined }}>
               <thead><tr>
                 <th style={th}>{tr('หน่วยงาน')}</th><th style={th}>{tr('กิจกรรม')}</th><th style={th}>{tr('รายละเอียด')}</th>
                 <th style={th}>{tr('รายเดือน')} <span style={{ fontWeight: 400, color: 'var(--muted)' }}>({mS[0]}–{mS[11]})</span></th>
@@ -242,7 +244,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
               <tbody>
                 {groups.map(g => (
                   <Fragment key={g.label}>
-                    <tr style={{ height: 1 }}><td colSpan={8} style={{ ...td, fontWeight: 700, background: 'var(--bg3)', color: SCOPE_COLOR[(g.rows[0].scope || 1) - 1] }}>
+                    <tr data-group="" style={{ height: 1 }}><td colSpan={8} style={{ ...td, fontWeight: 700, background: 'var(--bg3)', color: SCOPE_COLOR[(g.rows[0].scope || 1) - 1] }}>
                       {g.label} <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>· {g.rows.length} {tr('กิจกรรม')} · {t3(Math.round(g.rows.reduce((s, p) => s + p.tco2e, 0) * 10000) / 10000)} tCO₂e</span>
                     </td></tr>
                     {g.rows.map(p => (
@@ -261,7 +263,7 @@ export default function DashboardCfo({ sec, year, yearPick, tick, q, onLoaded })
                 ))}
                 {fit && <tr aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <td key={i} />)}</tr>}
               </tbody>
-            </table>
+            </SortTable>
           )}</FillBox>
         )}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 12, color: 'var(--text2)' }}>

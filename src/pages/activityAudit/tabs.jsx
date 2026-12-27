@@ -2,8 +2,6 @@
 import { useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
-import ClearFiltersBtn from '../../components/ClearFiltersBtn';
-import StdFilterBar from '../../components/StdFilterBar';
 import StdBarChart from '../../components/StdBarChart';
 import NoticeBar from '../../components/NoticeBar';
 import { CheckState } from '../../components/StdCheck';
@@ -16,17 +14,15 @@ import { tr } from '../../utils/i18n';
 import { Blank, Body, PICK_FIRST, Table, num, td, useSuPick, useSuTools } from '../storeUsage/suUi';
 import { ISSUE_STATE, areaRows, issueState, monthPercents, peopleRows, percentBy, yearWeeks } from './chk.js';
 import { loadAuditDetail, loadAudits, loadIssues, loadParts, loadPeople, useLoad } from './useChk.js';
-import { KEEP, areaLabel, names, sel } from './parts';
+import { areaLabel, names, sel } from './parts';
 import AuditModal from './AuditModal';
 import IssueModal from './IssueModal';
+import ActFilterBar from '../../components/ActFilterBar';
+import Segmented from '../../components/Segmented';
 
 const mid = { ...td, textAlign: 'center' };
 const Wait = ({ l }) => (l.err ? <NoticeBar tone="bad">{tr('อ่านข้อมูลไม่สำเร็จ')}: {l.err}</NoticeBar> : <Blank>{tr('กำลังโหลด…')}</Blank>);
 const thisMonth = (year) => { const d = localDateStr(); return d.startsWith(String(year)) ? Number(d.slice(5, 7)) : 0; };
-const AreaSelect = ({ areas, value, onChange }) => (
-  <select style={sel} value={value} onChange={e => onChange(e.target.value)} aria-label={tr('พื้นที่')}>
-    <option value="">{tr('ทุกพื้นที่')}</option>{areas.map(a => <option key={a.act_area} value={a.act_area}>{areaLabel(a)}</option>)}
-  </select>);
 
 export function CheckTab({ activity, year, base, lead, q, tick, reload }) {
   const l = useLoad(`audit|${activity.code}|${year}`, tick, () => loadAudits(activity.code, year));
@@ -63,7 +59,7 @@ export function CheckTab({ activity, year, base, lead, q, tick, reload }) {
   ]);
   return (
     <Body>
-      <StdFilterBar crumbs={[{ label: 'ตรวจตามพื้นที่' }]}>{lead}
+      <ActFilterBar onClear={(topic !== first.topic || month !== first.month) ? () => { setTopic(first.topic); setMonth(first.month); } : undefined}>{lead}
         <select style={sel} value={topic} onChange={e => setTopic(e.target.value)} aria-label={tr('หัวข้อย่อย')}>
           <option value="">{tr('ทุกหัวข้อย่อย')}</option>{topics.filter(t => t.is_open || t.chk_topic === topic).map(t => <option key={t.chk_topic} value={t.chk_topic}>{t.topic_name}</option>)}
         </select>
@@ -71,8 +67,7 @@ export function CheckTab({ activity, year, base, lead, q, tick, reload }) {
           {week && <option value="week">{`${tr('สัปดาห์นี้')} ${fmtDate(week.start)} - ${fmtDate(week.end)}`}</option>}
           <option value={0}>{tr('ทุกเดือน')}</option>{monthsShort().map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-        <ClearFiltersBtn keep={KEEP} onClear={(topic !== first.topic || month !== first.month) ? () => { setTopic(first.topic); setMonth(first.month); } : undefined} />
-      </StdFilterBar>
+      </ActFilterBar>
       {fallback}
       {!ready && <NoticeBar tone="warn">{tr('ยังตรวจไม่ได้ ต้องตั้งเกณฑ์ผ่านที่ Setting หัวข้อ ตั้งค่ารายปี และข้อตรวจที่หัวข้อ แบบตรวจ ก่อน')}</NoticeBar>}
       {!l.data ? <Wait l={l} /> : !rows.length ? <Blank>{tr('ไม่พบพื้นที่')}</Blank> : (
@@ -96,14 +91,13 @@ export function CheckTab({ activity, year, base, lead, q, tick, reload }) {
 export function IssueTab({ activity, year, base, lead, q, tick, reload }) {
   const l = useLoad(`issue|${activity.code}|${year}`, tick, () => loadIssues(activity.code, year));
   const [st, setSt] = useState('todo');
-  const [area, setArea] = useState('');
   const [open, setOpen] = useState(null);
   const today = localDateStr();
   const areaOf = new Map(base.areas.map(a => [a.act_area, a]));
   const needle = q.trim().toLowerCase();
   const rows = (l.data || []).map(r => ({ ...r, st: issueState(r, today) }))
-    .filter(r => (!st || (st === 'todo' ? r.st !== 'CLOSED' : r.st === st)) && (!area || r.act_area === area)
-      && (!needle || `${r.issue_no} ${areaLabel(areaOf.get(r.act_area))} ${r.item_name} ${r.description} ${names(r.owners)}`.toLowerCase().includes(needle)))
+    .filter(r => (!st || (st === 'CLOSED') === (r.st === 'CLOSED'))
+      && (!needle || `${r.issue_no} ${areaLabel(areaOf.get(r.act_area))} ${r.item_name} ${r.description} ${names(r.owners)} ${tr(ISSUE_STATE[r.st].label)}`.toLowerCase().includes(needle)))
     .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)) || String(a.issue_no).localeCompare(String(b.issue_no)));
   const pick = useSuPick(rows, r => r.chk_issue);
   const fallback = useSuTools([
@@ -111,14 +105,9 @@ export function IssueTab({ activity, year, base, lead, q, tick, reload }) {
   ]);
   return (
     <Body>
-      <StdFilterBar crumbs={[{ label: 'Issue' }]}>{lead}
-        <AreaSelect areas={base.areas} value={area} onChange={setArea} />
-        <select style={sel} value={st} onChange={e => setSt(e.target.value)} aria-label={tr('สถานะ')}>
-          <option value="todo">{tr('ยังไม่ปิด')}</option><option value="">{tr('ทุกสถานะ')}</option>
-          {Object.entries(ISSUE_STATE).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}
-        </select>
-        <ClearFiltersBtn keep={KEEP} onClear={(st !== 'todo' || area) ? () => { setSt('todo'); setArea(''); } : undefined} />
-      </StdFilterBar>
+      <ActFilterBar onClear={st !== 'todo' ? () => setSt('todo') : undefined}>{lead}
+        <Segmented size="sm" label={tr('สถานะ')} value={st} onChange={setSt} options={[{ value: 'todo', label: 'ยังไม่ปิด' }, { value: 'CLOSED', label: 'ปิดแล้ว' }, { value: '', label: 'ทั้งหมด' }]} />
+      </ActFilterBar>
       {fallback}
       {!l.data ? <Wait l={l} /> : !rows.length ? <Blank>{tr('ไม่มี Issue ตามตัวกรอง')}</Blank> : (
         <Table cols={['เลขที่', 'พื้นที่', 'ปัญหาที่พบ', 'คะแนน', 'ผู้รับผิดชอบ', 'กำหนดเสร็จ', 'สถานะ']}>
@@ -154,7 +143,7 @@ export function ResultTab({ activity, year, base, lead, q, tick }) {
     </div>);
   return (
     <Body>
-      <StdFilterBar crumbs={[{ label: 'ภาพรวม' }]}>{lead}</StdFilterBar>
+      <ActFilterBar>{lead}</ActFilterBar>
       {!l.data ? <Wait l={l} /> : !parts.length ? <Blank>{tr('ปีนี้ยังไม่มีใบตรวจ')}</Blank> : <>
         <StdBarChart title={`${tr('คะแนนตรวจรายเดือน')} ${activity.name} ${yearDisplay(year)}`} data={chart} color="var(--accent)" seriesLabel={tr('% คะแนน')} unit="%" digits={1}
           yMax={100} yTicks={[0, 25, 50, 75, 100]} yTitle={tr('% คะแนน')} tooltipName={tr('คะแนน')} targets={pass == null ? [] : [{ value: pass, label: ' ' /* บอกเกณฑ์ที่คำอธิบายสีแล้ว ป้ายในกราฟทับแท่งเดือนท้าย */, legend: `${tr('เกณฑ์ผ่าน')} ${pass}%` }]} />
@@ -176,7 +165,7 @@ export function PeopleTab({ code, year, yearPick, q, tick }) {
   const rows = peopleRows(l.data?.team || [], acts.map(a => a.code)).filter(p => p.acts.some(a => a.activity === code)).map(p => ({ ...p, text: p.acts.map(say).join(' · ') })).filter(p => !needle || `${p.code} ${p.name} ${p.text}`.toLowerCase().includes(needle));
   return (
     <Body>
-      <StdFilterBar crumbs={[{ label: 'คนกับกิจกรรม' }]}>{yearPick}</StdFilterBar>
+      <ActFilterBar>{yearPick}</ActFilterBar>
       {!l.data ? <Wait l={l} /> : !rows.length ? <Blank>{tr(needle ? 'ไม่พบคนที่ค้นหา' : 'กิจกรรมนี้ยังไม่ได้ตั้งทีมของปีนี้')}</Blank> : (
         <Table cols={['รหัส', 'ชื่อ', 'จำนวนกิจกรรม', 'กิจกรรมและตำแหน่ง']}>
           {rows.map(p => <tr key={p.code}><td style={{ ...mid, width: 90 }}>{p.code}</td><td style={{ ...td, width: 220 }}>{p.name || '-'}</td><td style={{ ...num, width: 120 }}>{p.acts.length}</td><td style={{ ...td, width: '60%' }} className="tbl-grow">{p.text}</td></tr>)}

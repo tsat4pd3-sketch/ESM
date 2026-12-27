@@ -33,7 +33,7 @@ export default function LogisticStrategy() {
       <PageHeader layout="std" icon="📘" title={title} tabs={TABS.map(t => ({ ...t, label: tr(t.label) }))} tab={tab} onTab={setTab} tools={tools} />
       {tab === 'setting'
         ? <div style={card}>{st.body}</div>
-        : <StrategyBook key={tick} code={CODE} title={title} />}
+        : <StrategyBook row2={false} key={tick} code={CODE} title={title} />}
     </Page>
   );
 }

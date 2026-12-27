@@ -20,8 +20,9 @@ import KaizenSheet, { StatusChip } from './KaizenSheet';
 import { useSignedUrls } from '../activityKyt/useKyt.js';
 import KaizenModal from './KaizenModal';
 import ReviewModal from './ReviewModal';
+import ActFilterBar from '../../components/ActFilterBar';
+import Segmented from '../../components/Segmented';
 
-const sel = { width: 'auto', padding: '4px 8px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: 12 };
 const OPEN = new Set(['submitted', 'returned']);
 
 /** สิทธิ์รายส่วนงาน — ใช้ทั้งปุ่มและในฟอร์ม (ห้ามถือแค่การซ่อนปุ่มเป็นด่าน · DB เช็คซ้ำ) */
@@ -60,14 +61,14 @@ function ViewBody({ k }) {
 const CFG = {
   key: 'id',
   columns: [
-    { key: 'reg_no', label: 'เลขทะเบียน', width: 110, mono: true, render: (r) => r.reg_no || '-' },
-    { key: 'kaizen_date', label: 'วันที่', width: 96, render: (r) => fmtDate(r.kaizen_date) },
+    { key: 'reg_no', label: 'เลขทะเบียน', mono: true, render: (r) => r.reg_no || '-' },
+    { key: 'kaizen_date', label: 'วันที่', render: (r) => fmtDate(r.kaizen_date) },
     { key: 'emp', label: 'ผู้เสนอ', render: (r) => `${r.employee_name} (${r.employee_code})` },
     { key: 'unit', label: 'ส่วนงาน › แผนก', render: (r) => unitLabel(r) },
     { key: 'title', label: 'เรื่อง', render: (r) => r.title },
-    { key: 'kind', label: 'ประเภท', width: 80, render: (r) => tr(KINDS.find(x => x.value === r.kind)?.label || r.kind) + (r.kind !== 'individual' ? ` +${(r.members || []).length}` : '') },
-    { key: 'status', label: 'สถานะ', width: 130, render: (r) => <StatusChip status={r.status} /> },
-    { key: 'grade', label: 'เกรด / รางวัล', width: 100, render: (r) => (r.grade ? `${r.grade} · ${r.reward_baht} ฿` : '-') },
+    { key: 'kind', label: 'ประเภท', render: (r) => tr(KINDS.find(x => x.value === r.kind)?.label || r.kind) + (r.kind !== 'individual' ? ` +${(r.members || []).length}` : '') },
+    { key: 'status', label: 'สถานะ', render: (r) => <StatusChip status={r.status} /> },
+    { key: 'grade', label: 'เกรด / รางวัล', render: (r) => (r.grade ? `${r.grade} · ${r.reward_baht} ฿` : '-') },
     { key: 'by', label: 'แก้ล่าสุด', render: (r) => r.updated_by_name || '-' },
   ],
 };
@@ -83,8 +84,8 @@ export default function useEditKaizen({ sec, tab, year, yearPick, canManage, can
     const n = q.trim().toLowerCase();
     return (data?.kaizens || [])
       .filter(k => !status || (status === 'mine_check' ? gate.checkable(k) && !gate.canEvalSec(k.section)
-        : status === 'mine' ? (k.status === 'checked' || k.status === 'submitted') && gate.evaluable(k) : k.status === status))
-      .filter(k => !n || `${k.reg_no || ''} ${k.ref_code || ''} ${k.employee_name} ${k.employee_code} ${unitLabel(k)} ${k.title} ${k.before_text} ${k.after_text}`.toLowerCase().includes(n))
+        : (k.status === 'checked' || k.status === 'submitted') && gate.evaluable(k)))
+      .filter(k => !n || `${k.reg_no || ''} ${k.ref_code || ''} ${k.employee_name} ${k.employee_code} ${unitLabel(k)} ${k.title} ${k.before_text} ${k.after_text} ${tr(STATUS[k.status]?.label || '')}`.toLowerCase().includes(n))
       .sort((a, b) => String(b.kaizen_date).localeCompare(String(a.kaizen_date)) || b.id - a.id);
   }, [data, status, q, gate]);
   const current = rows.find(r => r.id === pick) || null;
@@ -138,16 +139,13 @@ export default function useEditKaizen({ sec, tab, year, yearPick, canManage, can
 
   const body = !active ? null : (
     <>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <ActFilterBar onClear={status ? () => { setStatus(''); setPick(null); } : undefined}>
         {yearPick}
-        <select style={sel} value={status} onChange={e => { setStatus(e.target.value); setPick(null); }} aria-label={tr('สถานะ')}>
-          <option value="">{tr('ทุกสถานะ')}</option>
-          {canCheck && !canApprove && !canManage && <option value="mine_check">{tr('รอฉันตรวจ')} ({checkMine})</option>}
-          {(canApprove || canManage) && <option value="mine">{tr('รอฉันประเมิน')} ({pendingMine})</option>}
-          {Object.entries(STATUS).map(([v, s]) => <option key={v} value={v}>{tr(s.label)}</option>)}
-        </select>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${rows.length} ${tr('ใบ')} · ${tr('ดับเบิลคลิกแถว = เปิดใบ')}`}</span>
-      </div>
+        {(canCheck || canApprove || canManage) && (
+          <Segmented size="sm" label={tr('สถานะ')} value={status} onChange={(v) => { setStatus(v); setPick(null); }}
+            options={[{ value: '', label: 'ทั้งหมด' }, canApprove || canManage ? { value: 'mine', label: `${tr('รอฉันประเมิน')} (${pendingMine})` } : { value: 'mine_check', label: `${tr('รอฉันตรวจ')} (${checkMine})` }]} />
+        )}
+      </ActFilterBar>
       {data && noPerm && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ส่ง Kaizen (สิทธิ์ "act_kaizen:submit")')}</div>}
       {data && checkMine > 0 && status !== 'mine_check' && <div style={{ fontSize: 12, color: 'var(--amber)' }}>⏳ {tr('มีใบรอคุณตรวจ')} {checkMine} {tr('ใบ — เลือกสถานะ "รอฉันตรวจ"')}</div>}
       {data && pendingMine > 0 && status !== 'mine' && <div style={{ fontSize: 12, color: 'var(--amber)' }}>⏳ {tr('มีใบรอคุณประเมิน')} {pendingMine} {tr('ใบ — เลือกสถานะ "รอฉันประเมิน"')}</div>}
