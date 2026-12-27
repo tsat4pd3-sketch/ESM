@@ -15,7 +15,7 @@ import { supabase } from '../../supabaseClient';
 import useTabParam from '../../utils/useTabParam';
 import { useNavSubItems } from '../../utils/navSubItems';
 import { ACTIVITY_TABS } from '../../utils/activityPages';
-import { canSeeded } from '../../utils/permissions';
+import { canSeeded, myAppointment } from '../../utils/permissions';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
 import { askConfirm } from '../../utils/askConfirm';
 import { yearDisplay } from '../../utils/dateFormat';
@@ -209,7 +209,7 @@ export default function Activity5s() {
   /* 29/11: Dashboard → แผนงาน = Gantt ที่ เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน ได้เลย (ตารางเดียวกับ Setting) */
   const ganttSec = tab === 'dashboard' && sec === 'schedule';
   const taskSec = (tab === 'setting' && sec === 'task') || ganttSec;
-  const plan = usePlanSetting({ dbTable: 'act02_task', year, yearPick, canEdit, tick, q, reload, onLoaded: taskSec ? doneRefresh : undefined, active: taskSec, noPermText: 'ไม่มีสิทธิ์แก้ 5S', view: ganttSec ? 'gantt' : 'table',
+  const plan = usePlanSetting({ dbTable: 'act02_task', year, yearPick, canEdit, leadUnits: myAppointment(ACT_CODE).lead, tick, q, reload, onLoaded: taskSec ? doneRefresh : undefined, active: taskSec, noPermText: 'ไม่มีสิทธิ์แก้ 5S', view: ganttSec ? 'gantt' : 'table',
     /* 03/12 (คำสั่ง user): แผนงาน 5 ส่วน = Master Plan + แผนรายทีม (มาตรฐาน · วิชาการ · ประชาสัมพันธ์ · ตรวจประเมิน) · ข้อหลักผูกทีมด้วยคอลัมน์ unit */
     unitOptions: TEAM_UNITS, unitLabel: 'ทีม', planTabs: 'Master Plan' });
 

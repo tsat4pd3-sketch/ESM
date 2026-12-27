@@ -32,7 +32,8 @@ export function useQccGate(canManage, canSubmit, canApprove, committee, myCode) 
     const reviewer = canManage || canApprove || committee;
     return {
       canWriteSec, reviewer,
-      editable: (r) => !!r && canWriteSec(r.section) && (OPEN.has(r.status) || canManage),
+      editable: (r) => !!r && (canWriteSec(r.section) || (!!myCode && r.leader_code === myCode)) &&   // หัวหน้ากลุ่ม = แก้โครงการของกลุ่มตัวเอง (26/12)
+        (OPEN.has(r.status) || canManage),
       deletable: (r) => !!r && canWriteSec(r.section) && (r.status === 'draft' || canManage),
       reviewable: (r) => !!r && reviewer && r.status !== 'draft' && (canManage || !myCode || r.leader_code !== myCode),
     };
@@ -122,6 +123,6 @@ export default function useEditQcc({ sec, tab, year, yearPick, canManage, canSub
   );
   const done = (id) => { setModal(null); setPick(id); reload(); };
   const modalEl = !modal ? null
-    : <QccModal mode={modal.mode} init={modal.init} year={modal.init.year || year} canWriteSec={gate.canWriteSec} onClose={() => setModal(null)} onSaved={done} />;
+    : <QccModal mode={modal.mode} init={modal.init} year={modal.init.year || year} canWriteSec={(s) => gate.canWriteSec(s) || (s === modal.init.section && gate.editable(modal.init))} onClose={() => setModal(null)} onSaved={done} />;
   return { tools, body, modal: modalEl };
 }

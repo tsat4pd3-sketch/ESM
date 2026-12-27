@@ -1,4 +1,5 @@
 import React, { Suspense, useState, useEffect } from 'react'
+import { loadAppointments } from '../src/utils/permissions'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { UserContext, Sidebar, NAV_ITEMS, NAV_GROUP_ORDER, NAV_GROUP_META, NotificationBell } from '../src/App'
@@ -299,5 +300,8 @@ const AskBotLab = () => (
 
 window.__PAGES = NAMES
 const only = new URLSearchParams(location.search).get('p')
+/* 👥 ?appoint=act02:committee|act02:lead=pr|act02:auditor|act02:member|kyt=1 — จำลองการแต่งตั้งทีม (26/12 · `act_my_access` ใน mockSupabase)
+   โหลดก่อนวาดหน้าแรก แบบเดียวกับ App จริง (permsLoaded รอ loadAppointments) */
+if (new URLSearchParams(location.search).get('appoint')) await loadAppointments()
 createRoot(document.getElementById('root')).render(
   only === '__sidebar' ? <SidebarLab/> : only === '__sidebar2' ? <WideSidebarLab/> : only === '__sidebar3' ? <WideSidebarLab panel /> : only === '__feedback' ? <FeedbackLab/> : only === '__bell' ? <BellLab/> : only === '__askbot' ? <AskBotLab/> : <App/>)

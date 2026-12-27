@@ -1965,7 +1965,18 @@ const RPC_RESULT = {
     }
   },
 }
-const rpc = (name, args) => (CHK_FX && String(name).startsWith('chk_') ? chkRpc(name, args) : SU_FX && String(name).startsWith('su_') ? suRpc(name, args) : RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
+/* 👥 ?appoint=<กิจกรรม>:<committee|auditor|member|lead=ทีม> (คั่น |) · kyt=<id ทีมที่เป็นหัวหน้า> — คู่กับ act_my_access() (26/12) */
+const appointMock = () => {
+  const out = { code: '1000002', acts: {}, kyt: false, kyt_lead: [] }
+  for (const s of (new URLSearchParams(window.location.search).get('appoint') || '').split('|').filter(Boolean)) {
+    if (s.startsWith('kyt=')) { out.kyt = true; out.kyt_lead = [Number(s.slice(4))]; continue }
+    const [a, lv] = s.split(':'); const x = (out.acts[a] ||= { committee: false, lead: [], auditor: false })
+    if (lv.startsWith('lead=')) x.lead.push(lv.slice(5)); else if (lv !== 'member') x[lv] = true
+  }
+  return out
+}
+const appointRights = () => { const a = appointMock().acts.act02 || {}; return { code: '1000002', admin: !!a.committee, committee: !!a.committee, auditor: !!a.auditor, owner_areas: [], roles: [], plan_all: !!a.committee, plan_teams: [], std: !!a.committee, academic: !!a.committee, member: true } }
+const rpc = (name, args) => (name === 'act_my_access' ? thenable(appointMock()) : name === 'act02_issue_rights' && new URLSearchParams(window.location.search).has('appoint') ? thenable(appointRights()) : CHK_FX && String(name).startsWith('chk_') ? chkRpc(name, args) : SU_FX && String(name).startsWith('su_') ? suRpc(name, args) : RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
 
 const chan = () => { const c = { on: () => c, subscribe: () => c, unsubscribe: () => c, send: () => c }; return c }
 export const supabase = {

@@ -18,6 +18,7 @@ import { monthsShort, fmtDate } from '../../utils/dateFormat';
 import { getWorkDate } from '../../utils/workDate';
 import { canWriteUnit } from '../../utils/writeScope';
 import { checkWrite, checkWriteRows } from '../../utils/dbWrite';
+import { myKytGroups } from '../../utils/permissions';
 import { askConfirm } from '../../utils/askConfirm';
 import { acceptImageFile } from '../../utils/acceptImageFile';
 import { uploadOpts, withMime } from '../../utils/storageUpload';
@@ -38,11 +39,12 @@ const mb = (b) => (b == null ? '' : `${(b / 1048576).toFixed(1)} MB`);
 /** สิทธิ์เขียนรายทีม — ใช้ทั้งปุ่ม แก้/ลบ และลิสต์ทีมในฟอร์ม (ห้ามถือแค่การซ่อนปุ่มเป็นด่าน · DB เช็คซ้ำ) */
 export function useKytWriteGate(canManage, canSubmit) {
   const { role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits } = useContext(UserContext) || {};
+  const leads = myKytGroups();   // ทีมที่ฉันเป็นหัวหน้า (แต่งตั้งปีนี้)
   return useMemo(() => {
     const wctx = { role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits };
     return (group) => !!group && group.status !== 'Inactive'
-      && (canManage || (canSubmit && canWriteUnit(wctx, group.section, { unknownTarget: 'block' }).ok));
-  }, [canManage, canSubmit, role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits]);
+      && (canManage || leads.includes(group.id) || (canSubmit && canWriteUnit(wctx, group.section, { unknownTarget: 'block' }).ok));
+  }, [canManage, canSubmit, leads, role, section, sections, allUnits, respCostCenters, scopeIdx, writeUnits]);
 }
 
 function KytModal({ mode, init, groups, members, writable, existing, onClose, onSaved }) {
@@ -206,9 +208,8 @@ const CFG = {
   ],
 };
 
-/** @param {{ sec: string, tab: string, year: number, yearPick: any, canManage: boolean, canSubmit: boolean, data: any, q: string, reload: () => void }} p */
-export default function useEditKyt({ sec, tab, year, yearPick, canManage, canSubmit, data, q, reload }) {
-  const active = tab === 'edit' && sec === 'kyt';
+/** @param {{ active: boolean, year: number, yearPick: any, canManage: boolean, canSubmit: boolean, data: any, q: string, reload: () => void }} p */
+export default function useEditKyt({ active, year, yearPick, canManage, canSubmit, data, q, reload }) {
   const writable = useKytWriteGate(canManage, canSubmit);
   const [month, setMonth] = useState(0);        // 0 = ทุกเดือน
   const [pick, setPick] = useState(null);
@@ -246,7 +247,7 @@ export default function useEditKyt({ sec, tab, year, yearPick, canManage, canSub
     setPick(null); reload();
   };
 
-  const whyAdd = !(canManage || canSubmit) ? 'ไม่มีสิทธิ์ส่ง KYT' : 'ยังไม่มีทีม KYT ในส่วนงานของบัญชีนี้ (ตั้งทีมที่ Setting)';
+  const whyAdd = !(canManage || canSubmit) ? 'ไม่มีสิทธิ์ส่ง KYT' : 'ยังไม่มีทีม KYT ในส่วนงานของบัญชีนี้ (ตั้งทีมที่ ทีม KYT รายแผนก)';
   const whyRow = !current ? 'คลิกเลือกแถวในตารางก่อน' : 'KYT นี้เป็นของทีมนอกส่วนงานของบัญชีนี้';
   const tools = !active ? [] : [
     { key: 'add', label: 'ส่ง KYT', onClick: openAdd, disabled: !(data && myGroups.length), why: whyAdd },
@@ -264,8 +265,8 @@ export default function useEditKyt({ sec, tab, year, yearPick, canManage, canSub
         </select>
         <span style={{ fontSize: 12, color: 'var(--muted)' }}>{!data ? tr('กำลังโหลด…') : `${rows.length} ${tr('รายการ')} · ${tr('ดับเบิลคลิกแถว = แก้ไข')}`}</span>
       </div>
-      {data && !(canManage || canSubmit) && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ส่ง KYT (สิทธิ์ "act_kyt:submit")')}</div>}
-      {data && (canManage || canSubmit) && !myGroups.length && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ยังไม่มีทีม KYT ที่ใช้งานในส่วนงานของบัญชีนี้ปีนี้ — ให้ผู้ดูแลตั้งทีมที่ Setting › ทีม KYT รายแผนก')}</div>}
+      {data && !(canManage || canSubmit || myGroups.length) && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์ส่ง KYT (สิทธิ์ "act_kyt:submit")')}</div>}
+      {data && (canManage || canSubmit) && !myGroups.length && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ยังไม่มีทีม KYT ที่ใช้งานในส่วนงานของบัญชีนี้ปีนี้ — ให้ผู้ดูแลตั้งทีมที่หัวข้อ ทีม KYT รายแผนก')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={CFG} rows={rows} ctx={ctx} selected={pick} onSelect={setPick}
         onOpen={(k) => writable(ctx.group.get(k.group_id)) && openEdit(k)} empty={!data ? tr('กำลังโหลด…') : tr('ยังไม่มี KYT ในช่วงนี้')} />

@@ -1,4 +1,4 @@
-/* ══ 🎯 หน้ากิจกรรม (100P · Smart Factory · KYT · Kaizen · QCC · Lean · CFO · CFP) — 2026-11-25 ══
+/* ══ 🎯 หน้ากิจกรรม (100P · Smart Factory · Kaizen · QCC · Lean · CFO · CFP) — 2026-11-25 ══
    หน้าเดียววาดทุกกิจกรรม (ตาม path) · ทะเบียน + เหตุผลโครง → `src/utils/activityPages.js` · 5S มีหน้าของตัวเอง (`pages/activity5s`)
    · ส่วน (Dashboard/Edit Data/Setting) เปลี่ยนที่ Sub Bar (`NAV_SUB_TABS`) — หัวเพจไม่วาดแถบแท็บ
    · Detail Bar = `useNavSubItems(..., { all:false })` · Tool Bar = `tools` ของ PageHeader (ตำแหน่งตายตัว)
@@ -18,7 +18,7 @@ import usePlanSetting from '../utils/usePlanSetting';
 import useTeamSetting from '../utils/useTeamSetting';
 import { yearDisplay } from '../utils/dateFormat';
 import { useNavSubItems } from '../utils/navSubItems';
-import { canSeeded } from '../utils/permissions';
+import { canActShared } from '../utils/permissions';
 import { ACTIVITY_TABS, activityByPath, activitySections } from '../utils/activityPages';
 import useLang from '../utils/useLang';
 import useYearSetting from './activityAudit/useYearSetting';
@@ -26,14 +26,15 @@ import AuditSection from './activityAudit/AuditSection';   // ✅ ใบตร�
 
 const TOOL_TH = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'Export', import: 'Import', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
 
-export default function Activity() {
+/** `tabs` = เมนูย่อยทั้งหมดของหน้า (Safety มีกิจกรรมย่อยต่อท้าย) · ไม่ส่ง = 3 ส่วนมาตรฐาน */
+export default function Activity({ tabs = ACTIVITY_TABS } = {}) {
   const { tr } = useLang();
   const { pathname } = useLocation();
   const { role } = useContext(UserContext);
   const act = activityByPath(pathname);
   const code = act?.code || '';
   const title = act ? act.label : tr('กิจกรรม');
-  const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
+  const [tab, setTab] = useTabParam(tabs.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
   const sections = useMemo(() => activitySections(act, tab).map(s => ({ key: s.key, label: tr(s.label), audit: s.audit })), [act, tab, tr]);
   useNavSubItems(pathname, tab, 'sec', sections, { all: false });
@@ -41,7 +42,7 @@ export default function Activity() {
      · 5S เปิดที่ภาพรวม (มีข้อมูลใบตรวจ) — หน้าของ 5S แยกไฟล์ */
   const sec = sections.find(s => s.key === sp.get('sec')) || sections[0];
   const tabMeta = ACTIVITY_TABS.find(t => t.key === tab) || ACTIVITY_TABS[0];
-  const canEdit = canSeeded('act_5s', 'manage', role);
+  const canEdit = canActShared(code, role);
   const strategySetting = tab === 'setting' && sec.key === 'strategy';
   const st = useYearSetting({ code, name: title }, canEdit, !!act?.audit);   // กลยุทธ์ (PDF) · กิจกรรมที่ตรวจพื้นที่ = มีเกณฑ์ของปีในแถวเดียวกัน
   const [bookTick, setBookTick] = useState(0);   // รีเฟรชกลยุทธ์ฝั่ง Dashboard = วาดใหม่ (อ่านแถวใหม่)
@@ -84,7 +85,7 @@ export default function Activity() {
 
   return (
     <Page top="flush">
-      <PageHeader layout="std" icon="🎯" title={title} tabs={ACTIVITY_TABS} tab={tab} onTab={setTab} tools={tools} />
+      <PageHeader layout="std" icon="🎯" title={title} tabs={tabs} tab={tab} onTab={setTab} tools={tools} />
       {sec.audit ? (
         <AuditSection key={sec.audit} code={code} name={title} part={sec.audit} year={year} yearPick={yearPick} tick={auditTick} reload={auditReload} />
       ) : teamSec ? (

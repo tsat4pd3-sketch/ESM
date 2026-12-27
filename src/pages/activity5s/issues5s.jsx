@@ -5,7 +5,9 @@
      จอซ่อน/โชว์ปุ่มตาม `act02_issue_rights(ปี)` เพื่อความสะดวก ไม่ใช่ด่าน
    · "เกินกำหนด" คิดสดจาก due_date (`issueState`) ไม่เก็บในฐาน
    · รูปหลังแก้ → `act-public/5s/action/<ปี>/` (policy อัปให้เจ้าของพื้นที่/คณะกรรมการ · migration 20261205_act02_issue_followup_main) */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { UserContext } from '../../App';
+import { roleHas } from '../../utils/permissions';
 import StdFilterBar from '../../components/StdFilterBar';
 import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
@@ -61,7 +63,10 @@ export function IssueModal({ issue, areaName, rights, auditNo = null, onClose, o
   const today = getWorkDate();
   const st = issueState(issue, today);
   const canAct = canActionOn(rights, issue) && ['OPEN', 'OVERDUE', 'WAIT_VERIFY', 'ON_PLAN'].includes(issue.status || 'OPEN');
-  const canVerify = canVerifyAny(rights) && issue.status === 'WAIT_VERIFY';
+  const { role } = useContext(UserContext) || {};
+  /* ปิด Issue ของพื้นที่ตัวเองไม่ได้ (26/12 · ฐานกันซ้ำใน act02_issue_verify) — ยกเว้นสิทธิ์ตามตำแหน่งงาน */
+  const ownArea = (rights.owner_areas || []).includes(issue.act_area) && !roleHas('act_5s:manage', role);
+  const canVerify = canVerifyAny(rights) && !ownArea && issue.status === 'WAIT_VERIFY';
   const [desc, setDesc] = useState(issue.action_description || '');
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);

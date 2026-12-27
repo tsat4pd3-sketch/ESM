@@ -1,4 +1,4 @@
-/* ══ 🧩 ส่วนที่หน้ากิจกรรมทุกหน้าเหมือนกัน (100P · Kaizen · KYT · QCC) — 21/12 รวม 4 สำเนา ══
+/* ══ 🧩 ส่วนที่หน้ากิจกรรมทุกหน้าเหมือนกัน (100P · Kaizen · QCC) — 21/12 รวม 4 สำเนา ══
    แท็บ 3 ใบ · เมนูย่อย `?sec=` · ปี · คำค้น · รีเฟรช · ของกลาง 3 ส่วน (กลยุทธ์ · แผนงาน · ทีม)
    หน้าใหม่ = เรียกตัวนี้ แล้วเขียนเฉพาะข้อมูล/ฟอร์มของกิจกรรมนั้น */
 import { useCallback, useContext, useMemo, useState } from 'react';
@@ -7,7 +7,7 @@ import { UserContext } from '../App';
 import { ACTIVITY_TABS } from './activityPages';
 import { yearDisplay } from './dateFormat';
 import { useNavSubItems } from './navSubItems';
-import { canSeeded } from './permissions';
+import { canActShared } from './permissions';
 import useLang from './useLang';
 import usePlanSetting from './usePlanSetting';
 import useStrategySetting from './useStrategySetting';
@@ -23,7 +23,7 @@ export default function useActivityPage({ code, title, setting, dashboard, edit 
   const { tr } = useLang();
   const { pathname } = useLocation();
   const { role } = useContext(UserContext);
-  const canShared = canSeeded('act_5s', 'manage', role);
+  const canShared = canActShared(code, role);
   const [tab, setTab] = useTabParam(ACTIVITY_TABS.map(t => t.key), ACTIVITY_TABS[0].key);
   const [sp] = useSearchParams();
 

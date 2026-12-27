@@ -14,10 +14,11 @@ import { Chip, fmtNum, inp, lab, num, sel, statusOf, td, th } from './editStyles
 import BusyButton from '../../components/BusyButton';
 
 /* ── ผลงานรายเดือน ───────────────────────────────────────────────────────────────── */
-export function MonthEditor({ data, canEdit, reload, yearPick }) {
+export function MonthEditor({ data, canEdit: canAll, leads = [], reload, yearPick }) {
   const projects = data.projects.filter(p => p.status === 'Active');
   const [code, setCode] = useState('');
-  const proj = projects.find(p => p.code === code) || projects[0] || null;
+  const proj = projects.find(p => p.code === code) || (canAll ? null : projects.find(p => leads.includes(p.code))) || projects[0] || null;
+  const canEdit = canAll || (!!proj && leads.includes(proj.code));   // หัวหน้าโครงการ = กรอกของโครงการตัวเอง
   const saved = new Map(data.months.filter(r => proj && r.act_project === proj.act_project).map(r => [r.month, r]));
   const [draft, setDraft] = useState({ key: null, rows: {} });
   const dKey = proj ? proj.act_project : '';

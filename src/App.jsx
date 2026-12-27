@@ -23,7 +23,7 @@ import SignatureModal from './components/SignatureModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
 const NotifyPrefsModal = lazy(() => import('./components/NotifyPrefsModal'));  // 🔕 ตั้งค่าแจ้งเตือนของฉัน
-import { loadPermissions, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasPermission } from './utils/permissions';
+import { loadPermissions, loadAppointments, clearAppointments, setAppointmentsOff, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasPermission } from './utils/permissions';
 import { NAV_SUB_TABS } from './utils/navSubTabs';
 import { useNavTabsLive, clearNavTabsLive } from './utils/navTabsLive';   // 🗂️ 27/11 แท็บสดของทุกหน้า (PageHeader ประกาศ) → ข้อย่อยในแผงเมนู            // 🗂️ 24/11 แท็บของหน้า = ข้อย่อยในแผงเมนู
 /* 🏷️ รุ่นของเว็บ (full / nm) — สลับตอน build ด้วย alias ใน vite.nm.config.js · 📄 src/appEdition.js */
@@ -168,7 +168,7 @@ const Activity5s = lazy(() => import('./pages/activity5s/Activity5s'));   // ♻
 const ActivitySmf = lazy(() => import('./pages/activitySmf/ActivitySmf'));   // 🏭 Smart Factory ต่อฐานข้อมูลแล้ว (28/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const ActivityCfo = lazy(() => import('./pages/activityCfo/ActivityCfo'));   // 🌍 CFO ต่อฐานข้อมูลแล้ว (29/11 · ยกจากเว็บ TSAT4 Activity · loop smf01)
 const Activity100p = lazy(() => import('./pages/activity100p/Activity100p'));   // 💰 100P & CR ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
-const ActivityKyt = lazy(() => import('./pages/activityKyt/ActivityKyt'));      // 🛡️ KYT ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
+const ActivitySafety = lazy(() => import('./pages/activitySafety/ActivitySafety'));   // 🦺 Safety + กิจกรรมย่อย KYT … (26/12)
 const ActivityKaizen = lazy(() => import('./pages/activityKaizen/ActivityKaizen'));   // 💡 Kaizen ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const ActivityQcc = lazy(() => import('./pages/activityQcc/ActivityQcc'));            // 👥 QCC ต่อฐานข้อมูลแล้ว (06/12 · loop smf01)
 const Workflows = lazy(() => import('./pages/Workflows'));
@@ -324,14 +324,13 @@ export const NAV_ITEMS = [
   { to: '/activity-100p',   icon: '🏅', label: '100P',          group: 'กิจกรรม' },
   { to: '/activity-5s',     icon: '♻️', label: '5S',            group: 'กิจกรรม' },
   { to: '/activity-smart',  icon: '🏭', label: 'Smart Factory', group: 'กิจกรรม' },
-  { to: '/activity-kyt',    icon: '🛡️', label: 'KYT',           group: 'กิจกรรม' },
   { to: '/activity-kaizen', icon: '💡', label: 'Kaizen',        group: 'กิจกรรม' },
   { to: '/activity-qcc',    icon: '👥', label: 'QCC',           group: 'กิจกรรม' },
   { to: '/activity-lean',   icon: '📉', label: 'Lean',          group: 'กิจกรรม' },
   { to: '/activity-cfo',    icon: '💼', label: 'CFO',           group: 'กิจกรรม' },
   { to: '/activity-cfp',    icon: '📈', label: 'CFP',           group: 'กิจกรรม' },
   { to: '/activity-energy', icon: '🔋', label: 'Energy',        group: 'กิจกรรม' },   // 29/11 คำสั่ง user
-  { to: '/activity-safety', icon: '🦺', label: 'Safety',        group: 'กิจกรรม' },   // 26/12
+  { to: '/activity-safety', icon: '🦺', label: 'Safety',        group: 'กิจกรรม' },   // 26/12 · KYT ย้ายมาเป็นเมนูย่อยในนี้ (SAFETY_SUBS)
 
   { to: '/report',        icon: '📋', label: 'รายงาน',            group: 'วิเคราะห์ & รายงาน' },
 
@@ -2139,6 +2138,7 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
     // เครื่องใดเครื่องหนึ่ง logout/auto-logout (สาเหตุหลักของ "เด้ง login บ่อย" 2026-07-14)
     setActor(null, null);   // ล้างตัวตนผู้ใช้ (ชื่อ+uid) ตอน logout
     setDeptAdmin(false);
+    clearAppointments();
     setSharedAccount(false);
     setHomeSection(null);
     /* 🧹 ล้าง cache ทะเบียนกลางของเครื่องนี้ด้วย (28/10)
@@ -2629,9 +2629,11 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
                 <RoleRoute path="/nm-board" userRole={role}><NewModelBoard /></RoleRoute>
               } />
               {/* 🎯 หมวดกิจกรรม — 9 path วาดหน้าเดียว (key = path ให้ state ไม่ข้ามกิจกรรม) */}
+              {/* 🦺 หน้าเดิมที่ย้ายเป็นกิจกรรมย่อยใน Safety (26/12 · `from` ใน SAFETY_SUBS) */}
+              <Route path="/activity-kyt" element={<LegacyTabRedirect to="/activity-safety" tab="kyt" />} />
               {ACTIVITIES.map(a => (
                 <Route key={a.path} path={a.path} element={
-                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'kyt' ? <ActivityKyt key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
+                  <RoleRoute path={a.path} userRole={role}>{a.key === '5s' ? <Activity5s key={a.path} /> : a.key === 'smart' ? <ActivitySmf key={a.path} /> : a.key === 'cfo' ? <ActivityCfo key={a.path} /> : a.key === '100p' ? <Activity100p key={a.path} /> : a.key === 'safety' ? <ActivitySafety key={a.path} /> : a.key === 'kaizen' ? <ActivityKaizen key={a.path} /> : a.key === 'qcc' ? <ActivityQcc key={a.path} /> : a.key === 'lean' ? <ActivityLean key={a.path} /> : <Activity key={a.path} />}</RoleRoute>} />
               ))}
               <Route path="/rfq" element={
                 <RoleRoute path="/rfq" userRole={role}><Rfq /></RoleRoute>
@@ -2812,6 +2814,7 @@ export default function App() {
   // bucket dept_admin ของ hasPermission เป็น module-flag — ต้องตามโหมดจำลองด้วย
   useEffect(() => {
     if (!profileLoaded) return;
+    setAppointmentsOff(impersonating);   // 👥 จำลองบทบาท = ไม่นับการแต่งตั้งของตัวเอง
     setDeptAdmin(impersonating ? !!viewAs?.deptAdmin : userIsDeptAdmin);
     // คีย์ ai:assist_mtn · โหมดจำลองไม่มีตำแหน่งให้เลือก ⇒ จำลองเป็นหัวหน้าแผนก
     setHomeSection(impersonating ? ((viewAs?.sections || [])[0] ?? null) : userSection, impersonating ? 'dept_head' : userPosition);
@@ -3034,7 +3037,7 @@ export default function App() {
       setSession(session);
       if (session?.user) {
         fetchProfile(session.user);
-        loadPermissions().then(() => setPermsLoaded(true));
+        Promise.all([loadPermissions(), loadAppointments()]).then(() => setPermsLoaded(true));
       }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((evt, s) => {
@@ -3047,7 +3050,7 @@ export default function App() {
       }
       if (s?.user) {
         fetchProfile(s.user);
-        loadPermissions().then(() => setPermsLoaded(true));
+        Promise.all([loadPermissions(), loadAppointments()]).then(() => setPermsLoaded(true));
       } else {
         try { localStorage.removeItem(SESSION_START_KEY); } catch { /* private mode */ }
         setUserRole(null); setUserLineId(null); setUserTeam(null); setUserSection(null); setUserSections([]); setUserRespCcs(EMPTY_ARR); setUserAllUnits(false); setUserWriteUnits(EMPTY_ARR); setUserScopeIdx(null); setUserAssignOverlay(null); setUserPosition(null); setUserEmail(null); setUserFullName(null); setUserNotifyEmail(null); setUserSignatureUrl(null); setUserAvatarUrl(null);
@@ -3065,7 +3068,7 @@ export default function App() {
      📄 src/utils/permFreshness.js · docs/modules/role-system.md §สิทธิ์มีผลกับเครื่องที่เปิดค้าง */
   const { rebasePerms } = usePermFreshness(session?.user?.id ?? null, {
     onPerms: async () => {
-      await loadPermissions(true);
+      await Promise.all([loadPermissions(true), loadAppointments()]);
       setPermsVersion(v => v + 1);
     },
     onProfile: async () => {

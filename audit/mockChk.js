@@ -46,6 +46,21 @@ export const CHK_ROWS = {
   act_team: [...['act07', 'act11'].flatMap(a => [T(a, '1000001', 'chairman'), T(a, '1000004', 'admin'), T(a, '1000002', 'chairman', U), T(a, '1000002', 'auditor', U), T(a, '1000003', 'auditor', U), T(a, '1000005', 'owner', U, 'ar-A02'), T(a, '1000006', 'owner', U, 'ar-A03')]), T('act06', '1000004', 'vice')],
   act02_team: [T('act02', '1000005', 'owner', 'audit', 'ar-A02'), T('act02', '1000001', 'vice'), T('act02', '1000007', 'auditor', 'audit')], act03_team: [T('act03', '1000008', 'member', 'oee')], act08_team: [T('act08', '1000004', 'admin')],
 }
+/* 🛡️ KYT ใน Safety (26/12) — ทีม 3 ทีม · ส่งบางเดือน (ตัวอย่างทั้งหมด) */
+const G = [['Production 1', 'Line A', 'ทีมปลอดภัย A'], ['Production 1', 'Line B', 'ทีมระวังภัย B'], ['Maintenance', 'MTN', 'ทีมช่าง']].map(([section, department, name], i) => ({ id: i + 1, year: Y, section, department, name, sort_no: i + 1, status: 'Active', remark: '', updated_at: `${Y}-01-05T03:00:00Z`, updated_by_name: 'ตัวอย่าง 1' }))
+CHK_ROWS.act04_group = G
+CHK_ROWS.act04_member = G.flatMap(g => [1, 2, 3].map(n => ({ id: g.id * 10 + n, group_id: g.id, employee_code: String(1000000 + g.id * 3 + n - 3), employee_name: `ตัวอย่าง ${g.id * 3 + n - 3}`, role: n === 1 ? 'leader' : 'member' })))
+CHK_ROWS.act04_kyt = G.flatMap(g => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(m => (m + g.id) % 4 && m <= Number(mo)).map(m => ({ id: g.id * 100 + m, group_id: g.id, year: Y, month: m, kyt_date: `${Y}-${String(m).padStart(2, '0')}-10`, attendees: [{ code: '1000001', name: 'ตัวอย่าง 1' }], photo_path: null, r1_problem: 'มือเข้าใกล้จุดหนีบตอนหยิบชิ้นงาน', r2_fix: 'ใช้คีมหยิบชิ้นงานแทนมือ', r3_keyword: 'หยุด ดู แล้วค่อยหยิบ', video_path: null, video_bytes: null, remark: '', created_by: null, updated_at: `${Y}-01-10T03:00:00Z`, updated_by_name: 'ตัวอย่าง 1' })))
 const R = P.get('chkrole') || 'manage'
 const RPC = { chk_rights: () => ({ code: { manage: '1000001', audit: '1000002', owner: '1000005' }[R] || null, manage: R === 'manage', audit: R === 'manage' || R === 'audit', owner_areas: R === 'owner' ? ['ar-A02'] : [] }), chk_save_audit: () => ({ audit_no: 'ตัวอย่าง-001' }), chk_copy_year: () => ({ topics: 3, items: 9 }) }
 export const chkRpc = (name, args) => { if (name !== 'chk_rights') (window.__su ||= []).push({ rpc: name, args }); return Promise.resolve({ data: RPC[name]?.() ?? {}, error: null }) }
+/* 📅 แผนงาน 5S แยกทีม (26/12) — ใช้ตรวจสิทธิ์หัวหน้าทีมย่อย (?appoint=act02:lead=standard) */
+CHK_ROWS.act02_task = [['standard', 'ด้านมาตรฐาน', 'ทบทวนมาตรฐานพื้นที่'], ['pr', 'ด้านประชาสัมพันธ์', 'บอร์ดประกาศผลคะแนน']].flatMap(([unit, title, kid], i) => {
+  const row = (o) => ({ act_task: `t5-${unit}-${o.parent_id ? 1 : 0}`, year: Y, parent_id: null, unit: null, owner_code: null, owner_name: 'ตัวอย่าง 1', start_date: `${Y}-0${3 + i}-02`, end_date: `${Y}-1${i}-30`, progress: 60, done_on: null, note: null, ...o })
+  return [row({ title, unit, sort_no: i + 1 }), row({ title: kid, parent_id: `t5-${unit}-0`, sort_no: 1, owner_code: unit === 'pr' ? '1000002' : null })]
+})
+/* 📝 อัพเดทแผนงานเป็นช่วงเวลา (26/12) */
+CHK_ROWS.act_task_update = [
+  { act_task_update: 'u1', activity: 'act02', year: Y, act_task: 't5-standard-1', on_date: `${Y}-06-03`, progress: 30, detail: 'ทบทวนมาตรฐานพื้นที่ผลิตแล้ว 4 จาก 12 พื้นที่', photos: [px('#d5e9da', 'รูปตัวอย่าง 1')], created_at: `${Y}-06-03T03:00:00Z`, created_by_name: 'ตัวอย่าง 1' },
+  { act_task_update: 'u2', activity: 'act02', year: Y, act_task: 't5-standard-1', on_date: `${Y}-09-10`, progress: 60, detail: 'ครบ 8 พื้นที่ เหลือคลังสินค้าและสำนักงาน รออนุมัติป้ายแบบใหม่', photos: [px('#d8e4f3', 'รูปตัวอย่าง 2'), px('#f3ead2', 'รูปตัวอย่าง 3')], created_at: `${Y}-09-10T03:00:00Z`, created_by_name: 'ตัวอย่าง 2' },
+]

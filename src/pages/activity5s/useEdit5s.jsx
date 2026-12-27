@@ -46,7 +46,11 @@ function useAuditData(year, tick, active) {
 }
 
 /** @param {{ tab: string, kind?: 'SELF'|'COMMITTEE'|null, rights?: any, year: number, yearPick: any, areas: any[], canEdit: boolean, tick: number, q: string, reload: () => void, onLoaded?: (e:string)=>void }} p */
-export default function useEdit5s({ tab, kind = null, rights = null, year, yearPick, areas, canEdit, tick, q, reload, onLoaded }) {
+export default function useEdit5s({ tab, kind = null, rights = null, year, yearPick, areas, canEdit: canAll, tick, q, reload, onLoaded }) {
+  /* ผู้ตรวจที่ได้รับแต่งตั้งปีนี้ (26/12) = ลงใบ Committee ที่มีชื่อตัวเอง · แก้ใบตัวเอง · ลบไม่ได้ (ตรงกับ act02_auditor_row ฝั่งฐาน) */
+  const asAuditor = !canAll && kind === 'COMMITTEE' && !!rights?.auditor && year === new Date().getFullYear();
+  const canEdit = canAll || asAuditor;
+  const rowEdit = (r) => canAll || (asAuditor && (r.auditors || []).map(c => String(c).trim().toUpperCase()).includes(rights.code));
   const active = tab === 'edit';
   const data = useAuditData(year, tick, active);
   useEffect(() => { if (data) onLoaded?.(data.err || ''); }, [data, onLoaded]);
@@ -103,7 +107,7 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
     const issues = Object.fromEntries((is.data || []).map(i => [i.act_checklist, i]));
     setForm({ edit: r, scores: map, issues });
   };
-  const openRow = (r) => (r.todo ? setForm({ edit: null, area: r.act_area, scores: {}, issues: {} }) : openEdit(r));
+  const openRow = (r) => (!r.todo && !rowEdit(r) ? toast.info(tr('แก้ได้เฉพาะใบที่คุณเป็นผู้ตรวจ')) : r.todo ? setForm({ edit: null, area: r.act_area, scores: {}, issues: {} }) : openEdit(r));
   const remove = async (current) => {
     if (!await askConfirm(`${tr('ลบใบตรวจ')} ${current.audit_no} ?`)) return;
     const del = await supabase.from('act02_audit_score').delete().eq('act_audit', current.act_audit);
@@ -119,8 +123,8 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
     /* เลือกพื้นที่ที่ยังไม่ตรวจ = เปิดใบของพื้นที่นั้น · ไม่ได้เลือก / เลือกแถวที่ตรวจแล้ว = ใบเปล่า */
     { key: 'add', label: 'เพิ่ม', onClick: () => (pick.picked?.todo ? openRow(pick.picked) : setForm({ edit: null, scores: {}, issues: {} })), disabled: !canEdit || !data, why },
     ...(pick.on ? [
-      { key: 'edit', label: 'แก้ไข', onClick: () => openEdit(pick.picked), disabled: !canEdit || !pick.picked || pick.picked.todo, why: !canEdit ? why : !pick.picked ? 'เลือกแถวในตารางก่อน' : 'แถวนี้ยังไม่ตรวจ กดเพิ่ม' },
-      { key: 'delete', label: 'ลบ', onClick: () => remove(pick.picked), disabled: !canEdit || !pick.picked || pick.picked.todo, why: !canEdit ? why : !pick.picked ? 'เลือกแถวในตารางก่อน' : 'แถวนี้ยังไม่ตรวจ' },
+      { key: 'edit', label: 'แก้ไข', onClick: () => openEdit(pick.picked), disabled: !canEdit || !pick.picked || pick.picked.todo || !rowEdit(pick.picked), why: !canEdit ? why : !pick.picked ? 'เลือกแถวในตารางก่อน' : pick.picked.todo ? 'แถวนี้ยังไม่ตรวจ กดเพิ่ม' : 'แก้ได้เฉพาะใบที่คุณเป็นผู้ตรวจ' },
+      { key: 'delete', label: 'ลบ', onClick: () => remove(pick.picked), disabled: !canAll || !pick.picked || pick.picked.todo, why: !canAll ? (asAuditor ? 'ลบใบตรวจได้เฉพาะคณะกรรมการ 5S' : why) : !pick.picked ? 'เลือกแถวในตารางก่อน' : 'แถวนี้ยังไม่ตรวจ' },
     ] : []),
   ] : [];
 
@@ -148,7 +152,7 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
       <Table5s cfg={cfg} rows={list} ctx={{}} selected={pick.picked?.act_audit ?? null} onSelect={pick.set} onOpen={(r) => canEdit && openRow(r)}
         empty={data ? tr('ไม่มีรายการ') : tr('กำลังโหลด…')} />
       {form && data && (
-        <AuditForm year={year} edit={form.edit} initialArea={form.area} onDelete={form.edit ? () => remove(form.edit) : undefined} kind={kind} rights={rights}
+        <AuditForm year={year} edit={form.edit} initialArea={form.area} onDelete={form.edit && canAll ? () => remove(form.edit) : undefined} kind={kind} rights={rights} mustInclude={asAuditor ? rights.code : null}
           ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, duePlans: data.duePlans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}
           onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />
       )}
