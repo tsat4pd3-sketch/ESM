@@ -1,8 +1,10 @@
 /* ══ 📅 แผนงานกิจกรรม — สูตรกลาง (ย้ายจาก activity5s/dash.js 28/11 · ใช้ทุกกิจกรรม: 5S · Smart Factory · กิจกรรมอื่น) ══
    แถว = { act_task, parent_id, sort_no, title, start_date, end_date, progress, done_on, … } (2 ชั้น: ข้อหลัก/ข้อย่อย)
    · ฟังก์ชันที่ใช้ "วันนี้" รับ `today` (YYYY-MM-DD) เป็นพารามิเตอร์ (เทสตรึงค่าได้ · ด่านนาฬิกา +400 วัน) */
+import { addDaysStr } from './workDate.js';
+
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-/* ── แผนงาน (act02_task) ─────────────────────────────────────────────────────────── */
+/* ── แผนงาน (act_task) ─────────────────────────────────────────────────────────── */
 export const daysOf = (s, e) => Math.round((Date.parse(e) - Date.parse(s)) / 86400000) + 1;
 
 /** สถานะเทียบแผน (สูตรเดียวกับ Core): เสร็จ = วันเสร็จเทียบวันจบ · ยังเปิด = % จริงเทียบ % ที่ควรได้ถึงวันนี้ (±10) */
@@ -47,3 +49,19 @@ export function taskTree(rows, { derive: doDerive = true } = {}) {
   });
 }
 
+/* ── แผนตรวจรายสัปดาห์บน Gantt (27/12 · แถว act_task ที่มี chk_topic) ── */
+export const WEEK_HEAD = 'week-plan';
+const plus6 = (d) => addDaysStr(d, 6);
+/** แถวแผนตรวจ → ข้อหลัก "ตรวจตามพื้นที่" + 1 ข้อย่อยต่อสัปดาห์ · % = พื้นที่ที่ตรวจหัวข้อนั้นในสัปดาห์นั้น ÷ พื้นที่ที่เปิดใช้
+ *  @param {{ weeks: any[], topics: Map<string,string>, parts: any[], areaCount: number, sortNo: number, title: string }} p */
+export function weekPlanRows({ weeks, topics, parts, areaCount, sortNo, title }) {
+  if (!weeks.length) return [];
+  const kids = [...weeks].sort((a, b) => a.week_start.localeCompare(b.week_start)).map((w, i) => {
+    const end = plus6(w.week_start);
+    const hit = parts.filter(p => p.chk_topic === w.chk_topic && p.audited_on >= w.week_start && p.audited_on <= end);
+    const progress = areaCount ? Math.min(100, Math.floor(new Set(hit.map(p => p.act_area)).size / areaCount * 100)) : 0;
+    return { act_task: w.act_task, parent_id: WEEK_HEAD, sort_no: i + 1, title: topics.get(w.chk_topic) || '-', chk_topic: w.chk_topic,
+      start_date: w.week_start, end_date: end, progress, done_on: progress >= 100 ? hit.map(p => p.audited_on).sort().at(-1) : null };
+  });
+  return [{ act_task: WEEK_HEAD, parent_id: null, sort_no: sortNo, title, chk_topic: WEEK_HEAD, start_date: null, end_date: null, progress: 0, done_on: null }, ...kids];
+}

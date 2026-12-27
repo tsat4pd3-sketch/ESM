@@ -23115,6 +23115,15 @@ const EN = {
   "กิจกรรมและตำแหน่ง": "Activities and roles",
   "ยังไม่มีหัวหน้าทีม": "No team leader yet",
   "ยังไม่มีสมาชิก": "No members yet",
+  "ชนิดแผน": "Plan type",
+  "บันทึกได้เฉพาะพื้นที่ที่คุณรับผิดชอบ": "You can record only the areas you own",
+  "แก้ได้เฉพาะใบของพื้นที่คุณที่มีชื่อคุณเป็นผู้ตรวจ": "You can edit only audits of your own area that list you as auditor",
+  "Self โรงงาน": "Self, factory",
+  "Self สำนักงาน": "Self, office",
+  "Committee โรงงาน": "Committee, factory",
+  "Committee สำนักงาน": "Committee, office",
+  "อ่านแผนตรวจไม่ได้": "Could not load the audit plan",
+  "แผนตรวจแก้ที่ Setting → แบบตรวจ (สัปดาห์ที่ตรวจ)": "Edit the audit plan in Setting → Audit form (audit weeks)",
 };
 
 export default EN;

@@ -83,3 +83,6 @@ Migration: `20261205_act02_issue_followup_main.sql` · `20261205b_act02_plan_ran
   · ตั้งลายเซ็นได้ที่เมนูบัญชี (ของตัวเอง) หรือหน้าฐานพนักงาน
 - ทะเบียนเอกสาร `xlsx_5s_committee_summary` (📄 `doc-forms.md`)
 
+## 27/12 — Self Audit โดยผู้รับผิดชอบพื้นที่ + เกณฑ์ผ่านรายปี (คำสั่ง user)
+- ผู้รับผิดชอบพื้นที่ (`act02_team` role `owner` ปีนี้) ลง/แก้ใบ **Self** ของพื้นที่ตัวเองที่มีชื่อตัวเอง · ลบไม่ได้ · ฐาน `act02_self_row` + policy `act02_audit_owner_*` (`20261227c_act02_self_audit_owner_main.sql`) · จอ `ownAreas` ใน `useEdit5s.jsx`
+- Setting › **ตั้งค่ารายปี** (`useYear5s.jsx`) = ไฟล์กลยุทธ์ + เกณฑ์ผ่าน 4 ค่า (Self/Committee × โรงงาน/สำนักงาน) 1 แถวต่อปี · เขียน `act02_setting` คีย์ชุดเดียวกับ `passOf` · ตั้งได้ = ประธาน/รอง/ผู้ประสานงาน หรือ `act_5s:manage` · ปีที่ยังไม่ตั้ง = ใช้ค่ากลางเดิม

@@ -1,7 +1,6 @@
 /* ══ 🏭 Smart Factory → Setting — คอลัมน์/ช่องของแต่ละส่วน (โครงการ · ทีม · แผนงาน) · ใช้ตาราง/ฟอร์มของกลางจาก 5S (Table5s / FormModal) ══
    ไฟล์ข้อมูลล้วน — ป้ายเป็นไทยล้วน แปลตอนวาด · ตัวเลือกที่ขึ้นกับข้อมูลปีนั้น (โครงการ · ข้อหลัก) ส่งเข้ามาทาง `sectionsFor(ctx)` */
 import { tr } from '../../utils/i18n';
-import { fmtDate } from '../../utils/dateFormat';
 import { stamp } from '../activity5s/sections';
 import { KPI_BETTER, SITE_STATUS } from './sites.js';
 import { isPinProject } from './stdOee.js';
@@ -12,7 +11,7 @@ const txt = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim
 const statusCell = (r) => tr(labelOf(STATUS, r.status));
 const nextSort = (rows, pick = () => true) => Math.max(0, ...rows.filter(pick).map(r => Number(r.sort_no) || 0)) + 1;
 
-/** @param {{ projects: {code:string, name:string}[], heads: {act_task:string, sort_no:number, title:string}[] }} ctx */
+/** @param {{ projects: {code:string, name:string}[] }} ctx */
 export function sectionsFor(ctx) {
   const projName = (code) => (code ? (ctx.projects.find(p => p.code === code)?.name || code) : '');
   const projectOpts = ctx.projects.map(p => ({ value: p.code, label: p.name }));
@@ -121,54 +120,6 @@ export function sectionsFor(ctx) {
       },
       name: (r) => `${r.employee_code} ${r.employee_name || ''}`.trim(),
       search: (r) => `${r.employee_code} ${r.employee_name || ''} ${projName(r.unit)} ${tr(roleLabel(r.role, r.unit))} ${r.department || ''}`,
-    },
-
-    plan: {
-      dbTable: 'act03_task', key: 'act_task', yearly: true,
-      select: '*', order: [['sort_no', true]],
-      /* ตารางเรียงเป็นต้นไม้ (ข้อหลัก → ข้อย่อย) ที่หน้า (`arrange`) */
-      arrange: (rows) => {
-        const heads = rows.filter(r => !r.parent_id).sort((a, b) => a.sort_no - b.sort_no);
-        return heads.flatMap(h => [h, ...rows.filter(r => r.parent_id === h.act_task).sort((a, b) => a.sort_no - b.sort_no)]);
-      },
-      columns: [
-        { key: 'sort_no', label: 'ข้อ', render: (r, c) => (r.parent_id ? `${c.headNo(r.parent_id)}.${r.sort_no}` : String(r.sort_no)) },
-        { key: 'title', label: 'รายการ', render: (r) => (r.parent_id ? `↳ ${r.title}` : r.title) },
-        { key: 'unit', label: 'โครงการ', render: (r) => (r.parent_id ? '' : projName(r.unit) || '-') },
-        { key: 'owner_name', label: 'ผู้รับผิดชอบ', render: (r) => r.owner_name || r.owner_code || '-' },
-        { key: 'start_date', label: 'ช่วงเวลา', render: (r) => (r.start_date ? `${fmtDate(r.start_date)} – ${fmtDate(r.end_date)}` : '-') },
-        { key: 'progress', label: '%', align: 'right', render: (r) => `${r.progress ?? 0}%` },
-      ],
-      fields: [
-        { key: 'title', label: 'รายการ', required: true, wide: true },
-        { key: 'parent_id', label: 'อยู่ใต้ข้อหลัก', type: 'select', options: (f) => [{ value: '', label: '— เป็นข้อหลัก —' }, ...ctx.heads.filter(h => h.act_task !== f.act_task).map(h => ({ value: h.act_task, label: `${h.sort_no}. ${h.title}` }))], required: true, allowEmpty: true },   // ไม่ให้เลือกตัวเองเป็นข้อหลัก
-        { key: 'unit', label: 'โครงการ', type: 'select', options: projectOpts, showIf: (f) => !f.parent_id },
-        { key: 'sort_no', label: 'ลำดับ', type: 'number' },
-        { key: 'start_date', label: 'วันเริ่ม', type: 'date' },
-        { key: 'end_date', label: 'วันจบ', type: 'date' },
-        { key: 'progress', label: 'ความคืบหน้า (%)', type: 'number' },
-        { key: 'done_on', label: 'วันที่ทำเสร็จ', type: 'date', showIf: (f) => Number(f.progress) >= 100 },
-        { key: 'owner_code', label: 'ผู้รับผิดชอบ', type: 'person', codeKey: 'owner_code', nameKey: 'owner_name', wide: true },
-        { key: 'note', label: 'หมายเหตุ', wide: true },
-      ],
-      blank: (year, rows) => ({ year, title: '', parent_id: '', unit: '', sort_no: String(nextSort(rows, r => !r.parent_id)), start_date: '', end_date: '', progress: '0', done_on: '', owner_code: '', owner_name: '', note: '' }),
-      toRow: (f) => ({
-        year: Number(f.year), title: f.title.trim(), parent_id: f.parent_id || null, unit: f.parent_id ? null : txt(f.unit),
-        sort_no: num(f.sort_no) ?? 1, start_date: f.start_date || null, end_date: f.end_date || null,
-        progress: Math.max(0, Math.min(100, Math.round(num(f.progress) ?? 0))),
-        done_on: Number(f.progress) >= 100 ? (f.done_on || null) : null,
-        owner_code: txt(f.owner_code), owner_name: txt(f.owner_name), note: txt(f.note),
-      }),
-      check: (f) => {
-        if (Boolean(f.start_date) !== Boolean(f.end_date)) return 'ระบุวันเริ่มและวันจบให้ครบ (หรือเว้นว่างทั้งคู่)';
-        if (f.start_date && f.end_date < f.start_date) return 'วันจบต้องไม่ก่อนวันเริ่ม';
-        if (f.parent_id && !f.start_date) return 'ข้อย่อยต้องมีวันเริ่มและวันจบ';
-        const p = Number(f.progress);
-        if (!(p >= 0 && p <= 100)) return 'ความคืบหน้า 0–100%';
-        return null;
-      },
-      name: (r) => r.title,
-      search: (r) => `${r.title} ${r.owner_name || ''} ${r.owner_code || ''} ${projName(r.unit)} ${r.note || ''}`,
     },
   };
 }

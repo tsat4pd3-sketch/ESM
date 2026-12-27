@@ -29,13 +29,26 @@ const read = async (activity, year) => {
   return { cfg: c.data, manage: !!r.data?.manage };
 };
 
+/** ช่องไฟล์กลยุทธ์ใน popup ตั้งค่ารายปี (ใช้ร่วมกับ 5S) · `old` = ไฟล์เดิมของปี · `file` = ไฟล์ที่เพิ่งเลือก */
+export function StrategyFileField({ can, busy, old, file, onFile }) {
+  const pick = useRef(null);
+  return (
+    <Field label={tr('ไฟล์กลยุทธ์ (PDF 16:9)')}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <span title={file?.name || old?.file_name || ''} style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file?.name || (old ? old.file_name || 'PDF' : tr('ยังไม่มีไฟล์'))}</span>
+        <button type="button" className="pg-btn" disabled={!can || busy} title={can ? undefined : tr('ไม่มีสิทธิ์แก้กลยุทธ์')} onClick={() => pick.current?.click()}>{tr(old || file ? 'เปลี่ยนไฟล์' : 'เลือกไฟล์ PDF')}</button>
+        <input ref={pick} type="file" accept="application/pdf,.pdf" hidden aria-label={tr('ไฟล์ PDF กลยุทธ์')} onChange={e => { const x = e.target.files?.[0]; e.target.value = ''; if (x) onFile(x); }} />
+      </div>
+    </Field>
+  );
+}
+
 /** popup ของ 1 ปี · `pdf` = { can, rows, save(file, year) } — ไม่ส่ง = ตั้งเฉพาะเกณฑ์ (เปิดจาก แบบตรวจ หลังคัดลอกปีก่อน) */
 export function YearModal({ activity, year: first, isNew = false, pdf, onClose, onDone }) {
   const [year, setYear] = useState(first);
   const [typed, setTyped] = useState({});   // { pass, issue, days } เฉพาะช่องที่แก้
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
-  const pick = useRef(null);
   const l = useLoad(`${activity.code}|${year}`, 0, () => read(activity.code, year));
   const cfg = l.data?.cfg, manage = !!l.data?.manage;
   const f = l.data && { pass: cfg?.pass_percent ?? '', issue: cfg?.issue_score ?? 3, days: cfg?.due_days ?? '', ...typed };
@@ -64,13 +77,7 @@ export function YearModal({ activity, year: first, isNew = false, pdf, onClose, 
       <Body>
         {isNew && <Field label={tr('ปี')}><select style={inp} value={year} onChange={e => { setTyped({}); setFile(null); setYear(Number(e.target.value)); }}>
           {Array.from({ length: 9 }, (_, i) => now + 2 - i).map(y => <option key={y} value={y}>{yearDisplay(y)}</option>)}</select></Field>}
-        {pdf && <Field label={tr('ไฟล์กลยุทธ์ (PDF 16:9)')}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span title={file?.name || old?.file_name || ''} style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file?.name || (old ? old.file_name || 'PDF' : tr('ยังไม่มีไฟล์'))}</span>
-            <button type="button" className="pg-btn" disabled={!pdf.can || busy} title={pdf.can ? undefined : tr('ไม่มีสิทธิ์แก้กลยุทธ์')} onClick={() => pick.current?.click()}>{tr(old || file ? 'เปลี่ยนไฟล์' : 'เลือกไฟล์ PDF')}</button>
-            <input ref={pick} type="file" accept="application/pdf,.pdf" hidden aria-label={tr('ไฟล์ PDF กลยุทธ์')} onChange={e => { const x = e.target.files?.[0]; e.target.value = ''; if (x) setFile(x); }} />
-          </div>
-        </Field>}
+        {pdf && <StrategyFileField can={pdf.can} busy={busy} old={old} file={file} onFile={setFile} />}
         {l.err ? <NoticeBar tone="bad">{tr('อ่านข้อมูลไม่สำเร็จ')}: {l.err}</NoticeBar> : !f ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div> : <>
           {!manage && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('แก้เกณฑ์ได้เฉพาะคณะกรรมการของกิจกรรมนี้')}</div>}
           <Field label={tr('เกณฑ์ผ่าน (%)')}><input type="number" min="0" max="100" style={inp} disabled={!manage} value={f.pass} onChange={set('pass')} /></Field>

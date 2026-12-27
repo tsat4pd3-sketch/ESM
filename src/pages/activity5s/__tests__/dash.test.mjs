@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { monthOf, passOf, marksOf, summarize, ranking, auditorStats, planStatus, derive } from '../dash.js';
+import { monthOf, passKey, passOf, passRows, marksOf, summarize, ranking, auditorStats, planStatus, derive } from '../dash.js';
 
 test('เดือนของใบตรวจ = เวลาไทย (31 ม.ค. 20:00 UTC = 1 ก.พ. ไทย)', () => {
   assert.equal(monthOf('2026-01-31T20:00:00Z'), 2);
@@ -75,4 +75,11 @@ test('แผนงาน: สถานะเทียบวันนี้ (ต�
   assert.equal(d.end_date, '2026-01-20');
   assert.equal(d.progress, 50);
   assert.equal(d.done_on, null);
+});
+
+test('ตั้งค่ารายปี: เกณฑ์รายที่ต่อปี · คีย์ที่บันทึก = คีย์ที่ passOf อ่าน · ปีที่ไม่ตั้งไม่มีแถว', () => {
+  const s = [['pass_percent:2025', '80'], ['pass_self:2026', '85'], [passKey('self:office', 2026), '90'], [passKey('committee:factory', 2027), '88']].map(([setting_key, setting_value]) => ({ setting_key, setting_value }));
+  assert.deepEqual(passRows(s), [{ year: 2027, 'committee:factory': 88 }, { year: 2026, 'self:office': 90 }]);
+  assert.equal(passOf(s, 2026).office.self, 90);
+  assert.equal(passOf(s, 2027).factory.committee, 88);
 });

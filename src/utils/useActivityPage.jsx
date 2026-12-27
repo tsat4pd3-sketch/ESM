@@ -48,7 +48,7 @@ export default function useActivityPage({ code, title, setting, dashboard, edit 
   const planSec = sec === 'plan' && sharedSec;
   const teamSec = sec === 'team' && sharedSec;
   const st = useStrategySetting(code, title, canShared);
-  const plan = usePlanSetting({ dbTable: 'act_task', activity: code, year, yearPick, canEdit: canShared, tick, q, reload, active: planSec, view: tab === 'dashboard' ? 'gantt' : 'table' });
+  const plan = usePlanSetting({ activity: code, year, yearPick, canEdit: canShared, tick, q, reload, active: planSec, view: tab === 'dashboard' ? 'gantt' : 'table' });
   const team = useTeamSetting({ activity: code, year, yearPick, canEdit: canShared, tick, q: '', reload, active: teamSec,
     view: tab === 'dashboard' ? 'chart' : 'table', committeeTitle: `${tr('คณะกรรมการ')} ${title}` });
 

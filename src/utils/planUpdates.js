@@ -3,9 +3,6 @@ import { weekCol } from './planGantt.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 export const UPDATE_PHOTO_MAX = 4;
-/** รหัสกิจกรรมของตารางแผน (คู่กับ act_task_table ฝั่งฐาน) */
-export const planActivity = (dbTable, activity) => ({ act02_task: 'act02', act03_task: 'act03' }[dbTable] || activity || '');
-
 /** ช่องสัปดาห์ (0–47) ที่คลิก → วันที่ตั้งต้นของอัพเดท: สัปดาห์ที่มีวันนี้/หลังวันนี้ = วันนี้ · สัปดาห์ที่ผ่านมา = วันแรกของสัปดาห์นั้น */
 export function dateOfWeek(col, year, today) {
   const d = `${year}-${pad(Math.floor(col / 4) + 1)}-${pad((col % 4) * 7 + 1)}`;

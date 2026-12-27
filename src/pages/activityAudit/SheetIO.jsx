@@ -107,7 +107,7 @@ const saveForm = ({ activity, year, topics }) => async (plan) => {
   }
   if (plan.plan.length) {
     const rows = plan.plan.map(p => ({ week_start: p.week_start, chk_topic: id.get(p.topic_no), activity: activity.code, year, ...stamp() }));
-    if (!checkWriteRows(await supabase.from('chk_plan').upsert(rows, { onConflict: 'activity,year,week_start' }).select('week_start'), tr('บันทึกแผน'))) return false;
+    if (!checkWriteRows(await supabase.from('act_task').upsert(rows, { onConflict: 'activity,year,week_start' }).select('week_start'), tr('บันทึกแผน'))) return false;
   }
   return true;
 };
