@@ -27,7 +27,7 @@ export const loadBase = async (activity, year) => {
     supabase.from('act02_area').select('act_area, area_code, act_area_name, status').order('area_code'),
     supabase.from('act_team').select('employee_code, employee_name, role, unit, act_area').eq('activity', activity).eq('year', year).eq('status', 'Active').order('employee_code'),
     supabase.rpc('chk_rights', { p_activity: activity, p_year: year }),
-    supabase.from('chk_plan').select('week_start, chk_topic').eq('activity', activity).eq('year', year),
+    supabase.from('act_task').select('week_start, chk_topic').eq('activity', activity).eq('year', year).not('chk_topic', 'is', null),
   ]);
   return { cfg: cfg.error ? ok(cfg) : cfg.data, topics: ok(topics), items: ok(items), areas: ok(areas), team: ok(team), rights: { ...NO_RIGHTS, ...ok(rights) }, plan: ok(plan) };
 };

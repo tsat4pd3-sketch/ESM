@@ -1975,7 +1975,7 @@ const appointMock = () => {
   }
   return out
 }
-const appointRights = () => { const a = appointMock().acts.act02 || {}; return { code: '1000002', admin: !!a.committee, committee: !!a.committee, auditor: !!a.auditor, owner_areas: [], roles: [], plan_all: !!a.committee, plan_teams: [], std: !!a.committee, academic: !!a.committee, member: true } }
+const appointRights = () => { const a = appointMock().acts.act02 || {}; return { code: '1000002', admin: !!a.committee, committee: !!a.committee, auditor: !!a.auditor, owner_areas: a.owner ? ['ar-A02'] : [], roles: [], plan_all: !!a.committee, plan_teams: [], std: !!a.committee, academic: !!a.committee, member: true } }
 const rpc = (name, args) => (name === 'act_my_access' ? thenable(appointMock()) : name === 'act02_issue_rights' && new URLSearchParams(window.location.search).has('appoint') ? thenable(appointRights()) : CHK_FX && String(name).startsWith('chk_') ? chkRpc(name, args) : SU_FX && String(name).startsWith('su_') ? suRpc(name, args) : RPC_RESULT[name] ? thenable(RPC_RESULT[name](args)) : q(name))
 
 const chan = () => { const c = { on: () => c, subscribe: () => c, unsubscribe: () => c, send: () => c }; return c }

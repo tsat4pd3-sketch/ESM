@@ -73,20 +73,17 @@ export default function ActivitySmf() {
     if (err) toast.error(`${tr('รีเฟรชไม่สำเร็จ')}: ${err}`); else toast.success(tr('รีเฟรชข้อมูลแล้ว'));
   }, [tr]);
 
-  /* ตัวเลือกในฟอร์มที่ขึ้นกับปี: โครงการ (ทีม · แผนงาน) + ข้อหลัก (แผนงาน) */
-  const [opts, setOpts] = useState({ key: null, projects: [], heads: [], err: '' });
+  /* ตัวเลือกในฟอร์มที่ขึ้นกับปี: โครงการ (ทีม · แผนงาน) */
+  const [opts, setOpts] = useState({ key: null, projects: [], err: '' });
   const optKey = `${year}|${tick}`;
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      supabase.from('act03_project').select('code, name, status').eq('year', year).order('sort_no'),
-      supabase.from('act03_task').select('act_task, sort_no, title').eq('year', year).is('parent_id', null).order('sort_no'),
-    ]).then(([p, h]) => {
-      if (alive) setOpts({ key: optKey, projects: p.data || [], heads: h.data || [], err: p.error?.message || h.error?.message || '' });
+    supabase.from('act03_project').select('code, name, status').eq('year', year).order('sort_no').then((p) => {
+      if (alive) setOpts({ key: optKey, projects: p.data || [], err: p.error?.message || '' });
     });
     return () => { alive = false; };
   }, [year, optKey]);
-  const SECTIONS = useMemo(() => sectionsFor({ projects: opts.projects, heads: opts.heads }), [opts.projects, opts.heads]);
+  const SECTIONS = useMemo(() => sectionsFor({ projects: opts.projects }), [opts.projects]);
   /* แผนงาน (29/11) = ของกลาง usePlanSetting ทั้ง Setting (ตาราง) และ Dashboard (Gantt) — เพิ่ม/แก้ไข/ลบ/คัดลอกจากปีก่อน */
   const planSec = sec === 'plan' && (tab === 'setting' || tab === 'dashboard');
   const layoutSetSec = tab === 'setting' && sec === 'layout';   // 06/12 Setting › Layout (ไม่ใช่ตาราง)
@@ -113,18 +110,12 @@ export default function ActivitySmf() {
     return () => { alive = false; };
   }, [cfg, year, tick, scope, doneRefresh]);
   const loading = !!cfg && got.scope !== scope;
-  const rows = useMemo(() => {
-    const list = got.scope === scope ? got.rows : [];
-    return cfg?.arrange ? cfg.arrange(list) : list;
-  }, [got, scope, cfg]);
+  const rows = useMemo(() => (got.scope === scope ? got.rows : []), [got, scope]);
   const err = opts.err || (got.scope === scope ? got.err : '');
   const picked = pick.scope === scope ? pick.id : null;
   const setPicked = (id) => setPick({ scope, id });
 
-  const ctx = useMemo(() => {
-    const no = new Map(opts.heads.map(h => [h.act_task, h.sort_no]));
-    return { headNo: (id) => no.get(id) ?? '?', areaName: () => '-' };
-  }, [opts.heads]);
+  const ctx = useMemo(() => ({ areaName: () => '-' }), []);
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
     if (!cfg || !n) return rows;
@@ -190,7 +181,7 @@ export default function ActivitySmf() {
   );
 
   const unitOptions = useMemo(() => opts.projects.filter(p => p.status === 'Active').map(p => ({ value: p.code, label: p.name })), [opts.projects]);
-  const plan = usePlanSetting({ dbTable: 'act03_task', year, yearPick, canEdit, leadUnits: leads, tick, q, reload, onLoaded: planSec ? doneRefresh : undefined,
+  const plan = usePlanSetting({ activity: ACT_CODE, year, yearPick, canEdit, leadUnits: leads, tick, q, reload, onLoaded: planSec ? doneRefresh : undefined,
     active: planSec, noPermText: 'ไม่มีสิทธิ์แก้ Smart Factory', view: tab === 'dashboard' ? 'gantt' : 'table', unitOptions });
 
   /* Edit Data (รอบ 2): ผลงานรายเดือน + Work Flow Automation */

@@ -1,4 +1,4 @@
-/* ══ 📅 สัปดาห์ที่ตรวจ (`chk_plan` · 26/12) — 1 สัปดาห์ (จันทร์ถึงอาทิตย์) = 1 หัวข้อย่อย ══
+/* ══ 📅 สัปดาห์ที่ตรวจ (แถว `act_task` ที่มี `chk_topic` · 26/12 · รวมตาราง 27/12) — 1 สัปดาห์ (จันทร์ถึงอาทิตย์) = 1 หัวข้อย่อย ══
    `WeekPick` = เลือกสัปดาห์ของหัวข้อเดียว (ใน popup แก้ไขหัวข้อ) · `WeekFill` = วนหลายหัวข้อลงหลายสัปดาห์ทีเดียว
    หน้า ตรวจตามพื้นที่ เปิดมาที่หัวข้อของสัปดาห์นี้ */
 import { useState } from 'react';
@@ -50,7 +50,7 @@ export default function WeekFill({ activity, year, weeks, topics, plan, onClose,
   const flip = (id) => setF(x => ({ ...x, picked: x.picked.includes(id) ? x.picked.filter(i => i !== id) : [...x.picked, id] }));
   const save = async () => {
     setBusy(true);
-    const res = await supabase.from('chk_plan').upsert(fill.map(x => ({ ...x, activity: activity.code, year, ...stamp() })), { onConflict: 'activity,year,week_start' }).select('week_start');
+    const res = await supabase.from('act_task').upsert(fill.map(x => ({ ...x, activity: activity.code, year, ...stamp() })), { onConflict: 'activity,year,week_start' }).select('week_start');
     setBusy(false);
     if (checkWriteRows(res, tr('บันทึกแผน'))) { toast.success(`${tr('จัดแผนแล้ว')} ${fill.length} ${tr('สัปดาห์')}`); onDone(); }
   };

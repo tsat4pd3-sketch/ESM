@@ -29,7 +29,7 @@ function useSmfData(year, tick) {
       const [proj, team, tasks] = await Promise.all([
         supabase.from('act03_project').select('*').eq('year', year).order('sort_no'),
         fetchAllPages(() => supabase.from('act03_team').select('act_team, employee_code, employee_name, role, unit, department, status').eq('year', year), { orderBy: 'act_team' }),
-        fetchAllPages(() => supabase.from('act03_task').select('act_task, parent_id, sort_no, title, start_date, end_date, progress, owner_code, owner_name, unit, done_on').eq('year', year), { orderBy: 'act_task' }),
+        fetchAllPages(() => supabase.from('act_task').select('act_task, parent_id, sort_no, title, start_date, end_date, progress, owner_code, owner_name, unit, done_on').eq('activity', 'act03').eq('year', year), { orderBy: 'act_task' }),
       ]);
       if (!alive) return;
       setGot({ key, projects: proj.data || [], team: team.rows, tasks: tasks.rows, err: proj.error?.message || team.error || tasks.error || '' });

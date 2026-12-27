@@ -48,8 +48,12 @@ function useAuditData(year, tick, active) {
 export default function useEdit5s({ tab, kind = null, rights = null, year, yearPick, areas, canEdit: canAll, tick, q, reload, onLoaded }) {
   /* ผู้ตรวจที่ได้รับแต่งตั้งปีนี้ (26/12) = ลงใบ Committee ที่มีชื่อตัวเอง · แก้ใบตัวเอง · ลบไม่ได้ (ตรงกับ act02_auditor_row ฝั่งฐาน) */
   const asAuditor = !canAll && kind === 'COMMITTEE' && !!rights?.auditor && year === new Date().getFullYear();
-  const canEdit = canAll || asAuditor;
-  const rowEdit = (r) => canAll || (asAuditor && (r.auditors || []).map(c => String(c).trim().toUpperCase()).includes(rights.code));
+  /* ผู้รับผิดชอบพื้นที่ (27/12 · user "ให้ผู้รับผิดชอบพื้นที่บันทึก Self Audit ของ 5ส เอง") = ใบ Self ของพื้นที่ตัวเอง ที่มีชื่อตัวเอง (ตรงกับ act02_self_row ฝั่งฐาน) */
+  const ownAreas = !canAll && kind === 'SELF' && year === new Date().getFullYear() && rights?.owner_areas?.length ? rights.owner_areas : null;
+  const canEdit = canAll || asAuditor || !!ownAreas;
+  const inMine = (id) => !ownAreas || ownAreas.includes(id);
+  const rowEdit = (r) => canAll || ((asAuditor || ownAreas) && inMine(r.act_area) && (r.auditors || []).map(c => String(c).trim().toUpperCase()).includes(rights.code));
+  const rowWhy = ownAreas ? 'แก้ได้เฉพาะใบของพื้นที่คุณที่มีชื่อคุณเป็นผู้ตรวจ' : 'แก้ได้เฉพาะใบที่คุณเป็นผู้ตรวจ';
   const active = tab === 'edit';
   const data = useAuditData(year, tick, active);
   useEffect(() => { if (data) onLoaded?.(data.err || ''); }, [data, onLoaded]);
@@ -89,7 +93,7 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
       ...(kind === 'SELF' ? [] : [{ key: 'team', label: 'ทีม', render: (r) => r.team || '-' }]),
       { key: 'auditors', label: 'ผู้ตรวจ', render: (r) => (r.auditors || []).map(c => nameOf.get(c) || c).join(', ') || '-' },
       { key: 'audit_no', label: 'เลขที่', mono: true, render: (r) => r.audit_no || '-' },
-      ...(pick.on ? [] : [{ key: 'plus', label: '', align: 'right', render: (r) => canEdit && (
+      ...(pick.on ? [] : [{ key: 'plus', label: '', align: 'right', render: (r) => canEdit && inMine(r.act_area) && (
         <CheckPlus done={!r.todo} name={areaOf.get(r.act_area)?.act_area_name || ''} onClick={(e) => { e.stopPropagation(); openRow(r); }} />) }]),
     ],
   };
@@ -106,7 +110,7 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
     const issues = Object.fromEntries((is.data || []).map(i => [i.act_checklist, i]));
     setForm({ edit: r, scores: map, issues });
   };
-  const openRow = (r) => (!r.todo && !rowEdit(r) ? toast.info(tr('แก้ได้เฉพาะใบที่คุณเป็นผู้ตรวจ')) : r.todo ? setForm({ edit: null, area: r.act_area, scores: {}, issues: {} }) : openEdit(r));
+  const openRow = (r) => (!inMine(r.act_area) ? toast.info(tr('บันทึกได้เฉพาะพื้นที่ที่คุณรับผิดชอบ')) : !r.todo && !rowEdit(r) ? toast.info(tr(rowWhy)) : r.todo ? setForm({ edit: null, area: r.act_area, scores: {}, issues: {} }) : openEdit(r));
   const remove = async (current) => {
     if (!await askConfirm(`${tr('ลบใบตรวจ')} ${current.audit_no} ?`)) return;
     const del = await supabase.from('act02_audit_score').delete().eq('act_audit', current.act_audit);
@@ -122,8 +126,8 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
     /* เลือกพื้นที่ที่ยังไม่ตรวจ = เปิดใบของพื้นที่นั้น · ไม่ได้เลือก / เลือกแถวที่ตรวจแล้ว = ใบเปล่า */
     { key: 'add', label: 'เพิ่ม', onClick: () => (pick.picked?.todo ? openRow(pick.picked) : setForm({ edit: null, scores: {}, issues: {} })), disabled: !canEdit || !data, why },
     ...(pick.on ? [
-      { key: 'edit', label: 'แก้ไข', onClick: () => openEdit(pick.picked), disabled: !canEdit || !pick.picked || pick.picked.todo || !rowEdit(pick.picked), why: !canEdit ? why : !pick.picked ? 'เลือกแถวในตารางก่อน' : pick.picked.todo ? 'แถวนี้ยังไม่ตรวจ กดเพิ่ม' : 'แก้ได้เฉพาะใบที่คุณเป็นผู้ตรวจ' },
-      { key: 'delete', label: 'ลบ', onClick: () => remove(pick.picked), disabled: !canAll || !pick.picked || pick.picked.todo, why: !canAll ? (asAuditor ? 'ลบใบตรวจได้เฉพาะคณะกรรมการ 5S' : why) : !pick.picked ? 'เลือกแถวในตารางก่อน' : 'แถวนี้ยังไม่ตรวจ' },
+      { key: 'edit', label: 'แก้ไข', onClick: () => openEdit(pick.picked), disabled: !canEdit || !pick.picked || pick.picked.todo || !rowEdit(pick.picked), why: !canEdit ? why : !pick.picked ? 'เลือกแถวในตารางก่อน' : pick.picked.todo ? 'แถวนี้ยังไม่ตรวจ กดเพิ่ม' : rowWhy },
+      { key: 'delete', label: 'ลบ', onClick: () => remove(pick.picked), disabled: !canAll || !pick.picked || pick.picked.todo, why: !canAll ? (canEdit ? 'ลบใบตรวจได้เฉพาะคณะกรรมการ 5S' : why) : !pick.picked ? 'เลือกแถวในตารางก่อน' : 'แถวนี้ยังไม่ตรวจ' },
     ] : []),
   ] : [];
 
@@ -143,12 +147,13 @@ export default function useEdit5s({ tab, kind = null, rights = null, year, yearP
         </select>
       </ActFilterBar>
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้ข้อมูล 5S')}</div>}
+      {ownAreas && <div style={{ fontSize: 12, color: 'var(--text2)' }}>{tr('บันทึกได้เฉพาะพื้นที่ที่คุณรับผิดชอบ')}: {ownAreas.map(id => areaOf.get(id)?.area_code || '-').join(', ')}</div>}
       {data?.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{data.err}</div>}
       <Table5s cfg={cfg} rows={list} ctx={{}} selected={pick.picked?.act_audit ?? null} onSelect={pick.set} onOpen={(r) => canEdit && openRow(r)}
         empty={data ? tr('ไม่มีรายการ') : tr('กำลังโหลด…')} />
       {form && data && (
-        <AuditForm year={year} edit={form.edit} initialArea={form.area} onDelete={form.edit && canAll ? () => remove(form.edit) : undefined} kind={kind} rights={rights} mustInclude={asAuditor ? rights.code : null}
-          ctx={{ areas, checklist: data.checklist, team: data.team, plans: data.plans, duePlans: data.duePlans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}
+        <AuditForm year={year} edit={form.edit} initialArea={form.area} onDelete={form.edit && canAll ? () => remove(form.edit) : undefined} kind={kind} rights={rights} mustInclude={!canAll ? rights?.code || null : null}
+          ctx={{ areas: ownAreas ? areas.filter(a => ownAreas.includes(a.act_area)) : areas, checklist: data.checklist, team: data.team, plans: data.plans, duePlans: data.duePlans, pass: data.pass, scoresOf: () => form.scores, issuesOf: () => form.issues || {} }}
           onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />
       )}
     </>

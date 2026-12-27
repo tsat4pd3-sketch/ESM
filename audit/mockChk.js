@@ -35,7 +35,6 @@ const day = (n) => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOString().s
 const iss = (n, au, item, area, score, description, due, status, o = {}) => ({ chk_issue: `is${n}`, issue_no: `SAFETY-${String(Y).slice(2)}${mo}-00${au}-1.${n}`, chk_audit: `au${au}`, chk_item: item, activity: 'act11', year: Y, act_area: area, item_name: items.find(i => i.chk_item === item).item_name, score, description, photo_before: px('#e9d5d5', 'รูปปัญหา (ตัวอย่าง)'), owners: [{ code: '1000005', name: 'ตัวอย่าง 5' }], due_date: due, status, action_description: null, photo_after: null, action_date: null, verify_note: null, verified_at: null, ...o })
 const MON = (n) => { const d = new Date(Date.now() + 7 * 3600e3); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + n * 7); return d.toISOString().slice(0, 10) }
 export const CHK_ROWS = {
-  chk_plan: P.get('noplan') ? [] : ['act07', 'act11'].flatMap(activity => { const n = TOPICS[activity].length; return [-7, -6, -5, -4, -3, -2, -1, 0].map((w, i) => ({ activity, year: Y, week_start: MON(w), chk_topic: `${activity}-t${((i + 3) % n) + 1}` })) }),
   act_activity: [['act01', '100P'], ['act02', '5S'], ['act03', 'Smart Factory'], ['act04', 'KYT'], ['act05', 'Kaizen'], ['act06', 'QCC'], ['act07', 'Lean'], ['act08', 'CFO'], ['act09', 'CFP'], ['act10', 'Energy'], ['act11', 'Safety'], ['act90', 'แผน-สโตร์']].map(([code, name], i) => ({ code, name, sort_order: i + 1, is_active: true })),
   employees: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, employee_id_code: String(1000001 + i), name: `ตัวอย่าง ${i + 1}`, is_active: true, staff_kind: 'production' })),
   act02_area: A, chk_topic: topics, chk_item: items, chk_audit: audits, chk_score: scores, chk_audit_topic: parts,
@@ -55,8 +54,8 @@ const R = P.get('chkrole') || 'manage'
 const RPC = { chk_rights: () => ({ code: { manage: '1000001', audit: '1000002', owner: '1000005' }[R] || null, manage: R === 'manage', audit: R === 'manage' || R === 'audit', owner_areas: R === 'owner' ? ['ar-A02'] : [] }), chk_save_audit: () => ({ audit_no: 'ตัวอย่าง-001' }), chk_copy_year: () => ({ topics: 3, items: 9 }) }
 export const chkRpc = (name, args) => { if (name !== 'chk_rights') (window.__su ||= []).push({ rpc: name, args }); return Promise.resolve({ data: RPC[name]?.() ?? {}, error: null }) }
 /* 📅 แผนงาน 5S แยกทีม (26/12) — ใช้ตรวจสิทธิ์หัวหน้าทีมย่อย (?appoint=act02:lead=standard) */
-CHK_ROWS.act02_task = [['standard', 'ด้านมาตรฐาน', 'ทบทวนมาตรฐานพื้นที่'], ['pr', 'ด้านประชาสัมพันธ์', 'บอร์ดประกาศผลคะแนน']].flatMap(([unit, title, kid], i) => {
-  const row = (o) => ({ act_task: `t5-${unit}-${o.parent_id ? 1 : 0}`, year: Y, parent_id: null, unit: null, owner_code: null, owner_name: 'ตัวอย่าง 1', start_date: `${Y}-0${3 + i}-02`, end_date: `${Y}-1${i}-30`, progress: 60, done_on: null, note: null, ...o })
+const T5 = [['standard', 'ด้านมาตรฐาน', 'ทบทวนมาตรฐานพื้นที่'], ['pr', 'ด้านประชาสัมพันธ์', 'บอร์ดประกาศผลคะแนน']].flatMap(([unit, title, kid], i) => {
+  const row = (o) => ({ act_task: `t5-${unit}-${o.parent_id ? 1 : 0}`, activity: 'act02', year: Y, parent_id: null, unit: null, owner_code: null, owner_name: 'ตัวอย่าง 1', start_date: `${Y}-0${3 + i}-02`, end_date: `${Y}-1${i}-30`, progress: 60, done_on: null, note: null, ...o })
   return [row({ title, unit, sort_no: i + 1 }), row({ title: kid, parent_id: `t5-${unit}-0`, sort_no: 1, owner_code: unit === 'pr' ? '1000002' : null })]
 })
 /* 📝 อัพเดทแผนงานเป็นช่วงเวลา (26/12) */
@@ -64,3 +63,9 @@ CHK_ROWS.act_task_update = [
   { act_task_update: 'u1', activity: 'act02', year: Y, act_task: 't5-standard-1', on_date: `${Y}-06-03`, progress: 30, detail: 'ทบทวนมาตรฐานพื้นที่ผลิตแล้ว 4 จาก 12 พื้นที่', photos: [px('#d5e9da', 'รูปตัวอย่าง 1')], created_at: `${Y}-06-03T03:00:00Z`, created_by_name: 'ตัวอย่าง 1' },
   { act_task_update: 'u2', activity: 'act02', year: Y, act_task: 't5-standard-1', on_date: `${Y}-09-10`, progress: 60, detail: 'ครบ 8 พื้นที่ เหลือคลังสินค้าและสำนักงาน รออนุมัติป้ายแบบใหม่', photos: [px('#d8e4f3', 'รูปตัวอย่าง 2'), px('#f3ead2', 'รูปตัวอย่าง 3')], created_at: `${Y}-09-10T03:00:00Z`, created_by_name: 'ตัวอย่าง 2' },
 ]
+/* 27/12 รวมแผนเป็น act_task ตารางเดียว: แผน 5S + โครงการ Smart Factory + แผนงาน/แผนตรวจ Lean·Safety */
+const TK = (activity, id, title, a, b, progress, o = {}) => ({ act_task: `${activity}-${id}`, activity, year: Y, parent_id: null, unit: null, sort_no: 1, title, start_date: a && `${Y}-${a}`, end_date: b && `${Y}-${b}`, progress, done_on: progress >= 100 ? `${Y}-${b}` : null, owner_code: null, owner_name: null, note: null, ...o })
+const WK = P.get('noplan') ? [] : ['act07', 'act11'].flatMap(activity => { const n = TOPICS[activity].length; return [-7, -6, -5, -4, -3, -2, -1, 0].map((w, i) => ({ act_task: `wk-${activity}-${i}`, activity, year: Y, week_start: MON(w), chk_topic: `${activity}-t${((i + 3) % n) + 1}` })) })
+CHK_ROWS.act_task = [...T5, ...WK, ...['act07', 'act11'].flatMap(a => [TK(a, 'h1', 'อบรมและสื่อสาร', null, null, 0), TK(a, 'k1', 'อบรมพนักงานใหม่', '01-12', '02-20', 100, { parent_id: `${a}-h1`, owner_name: 'ตัวอย่าง 4' }), TK(a, 'k2', 'ปรับปรุงจุดเสี่ยง', '06-01', '12-28', 70, { parent_id: `${a}-h1`, sort_no: 2, owner_name: 'ตัวอย่าง 5' })]),
+  TK('act03', 'h1', 'ติดตั้ง Smart OEE', '02-01', '06-30', 100, { unit: 'oee' }), TK('act03', 'h2', 'ขยายไลน์ที่ 2', '07-01', '12-20', 60, { unit: 'oee', sort_no: 2 })]
+CHK_ROWS.act02_setting = [['pass_self', 'factory', 85], ['pass_self', 'office', 90], ['pass_committee', 'factory', 85], ['pass_committee', 'office', 90]].map(([k, p, v]) => ({ setting_key: `${k}:${Y}:${p}`, setting_value: String(v) }))

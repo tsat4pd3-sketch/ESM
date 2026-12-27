@@ -61,8 +61,8 @@ export default function FormTab({ activity, year, base, lead, q, reload }) {
     if (!want) return true;
     const had = plan.filter(p => p.chk_topic === id).map(p => p.week_start);
     const add = want.filter(w => !had.includes(w)), off = had.filter(w => !want.includes(w));
-    if (add.length && !checkWriteRows(await supabase.from('chk_plan').upsert(add.map(week_start => ({ week_start, chk_topic: id, activity: activity.code, year, ...stamp() })), { onConflict: 'activity,year,week_start' }).select('week_start'), tr('บันทึกแผน'))) return false;
-    return !off.length || checkWriteRows(await supabase.from('chk_plan').delete().eq('activity', activity.code).eq('year', year).eq('chk_topic', id).in('week_start', off).select('week_start'), tr('บันทึกแผน'));
+    if (add.length && !checkWriteRows(await supabase.from('act_task').upsert(add.map(week_start => ({ week_start, chk_topic: id, activity: activity.code, year, ...stamp() })), { onConflict: 'activity,year,week_start' }).select('week_start'), tr('บันทึกแผน'))) return false;
+    return !off.length || checkWriteRows(await supabase.from('act_task').delete().eq('activity', activity.code).eq('year', year).eq('chk_topic', id).in('week_start', off).select('week_start'), tr('บันทึกแผน'));
   };
   const save = async () => {
     const f = form; let res;

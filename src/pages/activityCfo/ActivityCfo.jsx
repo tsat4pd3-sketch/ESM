@@ -196,7 +196,7 @@ export default function ActivityCfo() {
   );
 
   /* แผนงาน = ของกลาง (act_task · activity act08) · Setting = ตาราง · Dashboard = Gantt แก้ได้ */
-  const plan = usePlanSetting({ dbTable: 'act_task', activity: ACT_CODE, year, yearPick, canEdit: canActShared(ACT_CODE, role), tick, q, reload,
+  const plan = usePlanSetting({ activity: ACT_CODE, year, yearPick, canEdit: canActShared(ACT_CODE, role), tick, q, reload,
     onLoaded: planSec ? doneRefresh : undefined, active: planSec, noPermText: 'ไม่มีสิทธิ์แก้แผนงาน', view: tab === 'dashboard' ? 'gantt' : 'table' });
 
   /* Edit Data → บันทึกรายเดือน (29/11) */
