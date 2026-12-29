@@ -83,8 +83,23 @@
   --text2:  #3d4a41;
   --muted:  #5f6b63;
 
-  --bg3-top:     #f3f6f4;  --bg3-bot:     #eef2ef;
+  /* 29/12 (user "ดูยาก โทนสี เส้นขอบ") แผงรอง = `--c-panel-2` ของ STD สีเดียว — เดิมไล่เฉดเทาเกือบเท่าพื้นหน้า (#f3f5f3) แถว/แผงจมหาย */
+  --bg3-top:     #f7f9f7;  --bg3-bot:     #f7f9f7;
+  --card-top:    #ffffff;  --card-bot:    #ffffff;
+  --bg2-top:     #ffffff;  --bg2-bot:     #ffffff;
   --modal-top:   #ffffff;  --modal-bot:   #ffffff;  --panel-2: #f7f9f7;
+}
+
+/* 29/12 ช่องกรอก/ปุ่มในเนื้อหน้า ธีมสว่าง = STD §ฟอร์ม/ปุ่ม: ช่อง `--c-panel-2` · ปุ่มพื้นขาว · ขอบเข้ม `--c-line-strong` ทั้งคู่
+   (เดิมใช้สีพื้นหน้า + ขอบจาง = มองไม่ออกว่าตรงไหนกรอก/กดได้) · เปลี่ยนค่าตัวแปรที่ตัวมันเองแบบเดียวกับ popup ข้างล่าง ไม่แตะโค้ดหน้า */
+[data-theme="light"] .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  --bg: var(--panel-2);
+  --bg3: var(--panel-2);
+  --border: var(--border2);
+}
+[data-theme="light"] .page-content button {
+  --bg3: var(--card);
+  --border: var(--border2);
 }
 
 /* ─── Factory HMI ─── */
