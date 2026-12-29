@@ -37,9 +37,12 @@ import BusyButton from '../../components/BusyButton';
 import Modal from '../../components/Modal';
 import useRowPick from '../../components/RowPick';
 import { usePageTools } from '../../components/Page';
-import StoreSlipTable, { SlipSteps } from '../../components/StoreSlipTable';
+import StoreStepTable from '../../components/StoreStepTable';
+import SlipSteps from '../../components/SlipSteps';
+import FilterMore from '../../components/FilterMore';
+import { STORE_UNIT_KEYS } from '../../utils/storeUnits';
 import useOpenSlipExtras from '../../utils/useOpenSlipExtras';
-import { SLIP_KIND, SLIP_STEPS, bySlipOrder, inSlips, inUnit, outSlips, roundRows, slipDone } from '../../utils/storeSlips';
+import { SLIP_KIND, SLIP_STEPS, STEP_COLS, bySlipOrder, inSlips, inUnit, outSlips, roundRows, slipOpen, stepAt } from '../../utils/storeSlips';
 
 /** ตารางยาวเกินนี้ = ตัดที่ใบเร่งด่วนสุด (เขียนบนจอว่าตัด) */
 const SLIP_LIMIT = 300;
@@ -49,7 +52,7 @@ const SLIP_HOME = { receipt: 'receipts', plating: 'plating', plating_in: 'platin
 export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly = false, focus = null, direction = null, storeUnit = '', areaOf = () => null, homeOf = () => null, rounds, deliveries, view, onConfirm, confirming, onReceive, imgOf,
   /* pullFail = คิวที่โหลดล้มรอบล่าสุด (HeijunkaKanban) · ลิสต์ยังว่าง ⇒ เขียน "อ่านไม่ได้" ไม่ใช่ "ยังไม่มีใบ" (UI §6.55) · มีของรอบก่อน = โชว์ของเดิม + แถบแดงบนหน้า */
   lotRequests, rawRequests, rackRequests, pkgRequests, wipRequests, purchaseRequests, purchaseErr, pullFail = {}, busy, onAdvanceLot, onIssueRaw, onCancelRaw = null, onAdvanceWip, onCancelWip, onAdvancePurchase, setBulkBuy, fmt, workDate, nowMs, canOperate, lotMats = null, inflowRules = null, accumulator = null, lotSizeMap = null,
-  leadFilters = null, kpiSlot = null, purpose = null }) {
+  leadFilters = null, leadNote = null, onUnitCounts = null, kpiSlot = null, purpose = null }) {
 
   const { roundAlloc } = view;
   /* 📋 19/11 (mockup รับ/ส่งของที่ user เคาะ) — ฝังใน Stock Management (`direction`) = หน้าตา "1 หน้า 1 งาน":
@@ -403,31 +406,38 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
   /* ══ 📋 "ทุกใบ" — ใบทุกชนิดของทิศนี้ในตารางเดียว (27/12 · user "เข้าตาเลย") ══
      เดิมสโตร์ต้องไล่เปิดทีละตู้ (Raw · Semi · Purchase · ชุบ) · ตอนนี้แถวเดียวกันหมด เลือกแถวแล้วกด "แก้ไข" = การ์ดใบเดิมในป๊อปอัป */
   const wantAll = !!opsStores?.includes('all');
-  const extras = useOpenSlipExtras(wantAll ? direction : null);
+  const steps = zl === 'table' && !!opsStores;   // จอคอม = ตาราง Step (30/12) · มือถือ = การ์ดเดิม
+  const extras = useOpenSlipExtras(opsStores ? direction : null);
   const [openKey, setOpenKey] = useState(null);
-  const allSlips = !wantAll ? [] : (direction === 'out'
-    ? outSlips({ wips: wipRequests, raws: rawRequests, lots: lotRequests, plating: extras.plating,
+  const [kind, setKind] = useState('');            // ประเภทใบที่กรองอยู่ในตาราง "ทุกประเภท"
+  const [step, setStep] = useState(() => focus?.step || '');
+  useEffect(() => { if (focus?.at) { setStep(focus.step || ''); setKind(''); } }, [focus?.at, focus?.step]);
+  const everySlip = !opsStores ? [] : (direction === 'out'
+    ? outSlips({ wips: wipRequests, raws: rawRequests, lots: lotRequests, plating: steps ? [] : extras.plating,   /* ของที่อยู่ร้านชุบ = รอที่ รับเข้า ใบเดียว ไม่นับซ้ำ 2 ทิศ */
       rounds: roundRows(rounds, deliveries, workDate, nowMs, rd => roundAlloc[rd.id]?.totalKanban || 0, tr('รอบ')) }, nowMs)
     : inSlips({ receipts: extras.receipts, lots: lotRequests, buys: purchaseRequests, plating: extras.plating }, nowMs, { staleOf: extras.staleOf })
-  ).filter(x => inUnit(x, storeUnit)).sort(bySlipOrder);
-  const openSlips = allSlips.filter(x => !slipDone(x));
-  const vSlips = (showDone ? allSlips : openSlips).filter(x => matchQ(q, x.mat, x.name, x.place) && areaOk(x.place) && storeOk(x.mat));
+  );
+  const allSlips = everySlip.filter(x => inUnit(x, storeUnit)).sort(bySlipOrder);
+  const openSlips = allSlips.filter(slipOpen);
+  const stepRows = (showDone ? allSlips : openSlips).filter(x => (!kind || x.kind === kind) && matchQ(q, x.mat, x.name, x.place) && areaOk(x.place) && storeOk(x.mat));
+  const stepI = steps ? STEP_COLS[direction].findIndex(c => c.key === step) : -1;
+  const vSlips = stepI < 0 ? stepRows : stepRows.filter(x => stepAt(x) === stepI);
   counts.all = openSlips.length;
   tally.all = { done: showDone ? 0 : allSlips.length - openSlips.length, search: (showDone ? allSlips : openSlips).length - vSlips.length };
-  const openSlip = (x) => {
+  const openRow = (x) => {
     if (!SLIP_HOME[x.kind]) { setOpenKey(x.key); return; }
     setQ(x.mat || '');
     setStore(SLIP_HOME[x.kind]);
   };
-  const slipOpen = openKey ? allSlips.find(x => x.key === openKey) || null : null;
+  const openedSlip = openKey ? allSlips.find(x => x.key === openKey) || null : null;
   const slipCard = (x) => (x.kind === 'wip' ? wipCard(x.src) : x.kind === 'raw' ? rawCard(x.src) : x.kind === 'round' ? roundCard(x.src)
     : x.kind === 'lot' ? lotCard(x.src) : x.kind === 'buy' ? buyCard(x.src) : (
       <QueueCard key={x.key} code={x.mat} name={x.name} showImg img={imgOf(x.mat)} qty={fmt(x.qty)} unit={tr('ชิ้น')} destLabel={tr(direction === 'out' ? 'ส่งไปที่' : 'มาจาก')} destination={x.place || '—'}
         statusLabel={tr(x.status)} statusColor="var(--amber)" statusBg="var(--amber-dim)" statusBorder="var(--amber-line)"
-        actionLabel={tr('เปิดใบ')} onAction={() => openSlip(x)} rows={[{ k: tr('ประเภท'), v: tr(SLIP_KIND[x.kind]) }, { k: tr('จำนวนใบ'), v: x.slips > 1 ? fmt(x.slips) : null }]} />
+        actionLabel={tr('เปิดใบ')} onAction={() => openRow(x)} rows={[{ k: tr('ประเภท'), v: tr(SLIP_KIND[x.kind]) }, { k: tr('จำนวนใบ'), v: x.slips > 1 ? fmt(x.slips) : null }]} />
     ));
   const pick = useRowPick(vSlips, x => x.key);
-  usePageTools(store === 'all' ? [pick.tool('edit', openSlip)].filter(Boolean) : null);
+  usePageTools(store === 'all' ? [pick.tool('edit', openRow)].filter(Boolean) : null);
 
   /* 🗂️ ตู้ที่โชว์ (เงื่อนไขเดิมทั้งหมด) — ใช้ทั้งแบบปุ่มการ์ด (/heijunka) และแท็บย่อย (pro) */
   const visibleStores = STORE_TABS.filter(t => (opsStores ? opsStores.includes(t.key) || t.key === store : !t.inOnly && !t.outOnly)
@@ -439,28 +449,38 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
   /* ตัวกรองพื้นที่/สโตร์มีผลกับใบเบิก-ส่งเข้าไลน์ + ใบล็อต/ใบเบิกวัตถุดิบเท่านั้น ⇒ แท็บอื่นไม่โชว์ (ช่องที่กดแล้วไม่มีผล = จอโกหก) */
   const areaApplies = ['all', 'child', 'ext', 'raw', 'fg', 'other', 'lots'].includes(store);
   const ownBar = store === 'receipts' || store === 'gap';   // คิวรอรับเข้ามีแถบกรองของตัวเอง (คลังปลายทาง/ต้นทาง/รวมกอง) — แถบเดียวต่อแท็บ
-  const anyFilter = !!q || !!areaSel || !!storeSel || showDone;
-  const clearFilters = () => { setQ(''); setAreaSel(''); setStoreSel(''); setShowDone(false); };
+  const anyFilter = !!q || !!areaSel || !!storeSel || showDone || !!kind || !!step;
+  const clearFilters = () => { setQ(''); setAreaSel(''); setStoreSel(''); setShowDone(false); setKind(''); setStep(''); };
   const countOf = (k) => (k === 'receipts' ? receiptCount : k === 'gap' ? gapCount?.n : counts[k]);
   const badgeOf = (k) => (k === 'gap' && gapCount?.overdue ? `${gapCount.overdue} · ${gapCount.n}` : (countOf(k) > 0 ? String(countOf(k)) : undefined));
 
-  const allBroken = [direction === 'out' ? pullFail.wips : null, direction === 'out' ? pullFail.raws : null, direction === 'in' ? pullFail.lots : null, extras.error].filter(Boolean);
+  /* 🧭 30/12 ช่อง "ประเภท" ในแถว 2 — ประเภทที่ทำในตารางได้ = กรองตาราง · ประเภทที่มีเครื่องมือของตัวเอง (นับรับ · ร้านชุบ · ไลน์กำลังจะใช้) = เปิดเครื่องมือนั้น */
+  const kindN = (k) => openSlips.filter(x => x.kind === k).length || undefined;
+  const kindTabs = !steps || !wantAll ? [] : [
+    { key: 'all', label: 'ทุกประเภท', badge: openSlips.length || undefined },   /* ตัวเลือกแปลเองตอนวาด */
+    ...(direction === 'out' ? ['wip', 'raw', ...(rounds.length ? ['round'] : [])] : ['lot', 'buy']).map(k => ({ key: `kind:${k}`, label: tr(SLIP_KIND[k]), badge: kindN(k) })),
+    ...visibleStores.filter(t => t.key !== 'all').map(t => ({ key: t.key, title: tr(t.desc), badge: badgeOf(t.key) || (t.key.startsWith('plating') && extras.plating?.length) || undefined,
+      label: tr({ receipts: SLIP_KIND.receipt, plating: SLIP_KIND.plating, plating_in: SLIP_KIND.plating_in }[t.key] || t.label) }))];
+  const slipBroken = [direction === 'out' ? pullFail.wips : null, direction === 'out' ? pullFail.raws : null, direction === 'in' ? pullFail.lots : null, direction === 'in' ? purchaseErr : null, extras.error].filter(Boolean);
+  /* จำนวนบนปุ่มเลือกสโตร์ — อ่านคิวไม่ครบ = ไม่โชว์เลข (ไม่รู้ ≠ 0) */
+  const unitN = slipBroken.length || !extras.loaded ? '' : ['', ...STORE_UNIT_KEYS].map(k => everySlip.filter(x => slipOpen(x) && inUnit(x, k)).length).join();
+  useEffect(() => { if (onUnitCounts) onUnitCounts(unitN ? Object.fromEntries(unitN.split(',').map((n, i) => [['', ...STORE_UNIT_KEYS][i], Number(n)])) : null); }, [unitN, onUnitCounts]);
   const allView = store !== 'all' ? null : (<>
     {direction === 'in' && purchaseErr && <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700, marginBottom: 10 }}>{tr('🔴 โหลดคิวจัดซื้อไม่ได้ —')} {purchaseErr}</div>}
     {extras.error && <div style={{ marginBottom: 10 }}><EmptyState kind="error" error={extras.error} /></div>}
     {hiddenNote}
-    {vSlips.length === 0
-      ? (allBroken.length ? null : <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{q || areaSel || storeSel ? tr('ไม่มีใบที่ตรงกับตัวกรอง') : tr('ไม่มีใบค้าง')}</div>)
-      : zl === 'table'
-        ? <StoreSlipTable rows={vSlips} limit={SLIP_LIMIT} place={direction === 'out' ? 'ส่งไปที่' : 'มาจาก'} rowProps={x => (pick.on ? pick.row(x, openSlip) : { onClick: () => openSlip(x), style: { cursor: 'pointer' } })} />
+    {steps && stepRows.length > 0
+      ? <StoreStepTable rows={vSlips} all={stepRows} direction={direction} step={step} onStep={setStep} limit={SLIP_LIMIT} rowProps={x => (pick.on ? pick.row(x, openRow) : { onClick: () => openRow(x), style: { cursor: 'pointer' } })} />
+      : vSlips.length === 0
+      ? (slipBroken.length ? null : <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{q || areaSel || storeSel || kind || stepI >= 0 ? tr('ไม่มีใบที่ตรงกับตัวกรอง') : tr('ไม่มีใบค้าง')}</div>)
         : <CardsOrRows>{vSlips.slice(0, 60).map(slipCard)}</CardsOrRows>}
     {vSlips.length > (zl === 'table' ? SLIP_LIMIT : 60) && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('แสดงใบที่ต้องทำก่อน')} {zl === 'table' ? SLIP_LIMIT : 60} {tr('จาก')} {fmt(vSlips.length)} {tr('ใบ — ค้นหาหรือเลือกสโตร์เพื่อดูใบที่เหลือ')}</div>}
     {direction === 'out' && (!storeUnit || storeUnit === 'raw') && accumulator && <div style={{ marginTop: 18 }}><RawForecastSection accumulator={accumulator} lotSizeMap={lotSizeMap} fmt={fmt} q={q} /></div>}
-    {slipOpen && zl === 'table' && (
-      <Modal title={`${tr(SLIP_KIND[slipOpen.kind])} · ${slipOpen.mat || slipOpen.name}`} onClose={() => { setOpenKey(null); setLotDiff(null); }} closeOnBackdrop={!lotDiff}>
-        <SlipSteps steps={SLIP_STEPS[slipOpen.kind]} at={slipOpen.step} />
+    {openedSlip && zl === 'table' && (
+      <Modal title={`${tr(SLIP_KIND[openedSlip.kind])} · ${openedSlip.mat || openedSlip.name}`} onClose={() => { setOpenKey(null); setLotDiff(null); }} closeOnBackdrop={!lotDiff}>
+        <SlipSteps steps={SLIP_STEPS[openedSlip.kind]} at={openedSlip.step} />
         {/* ปุ่มบนการ์ดส่วนใหญ่เปิดหน้าต่างต่อ (สแกนหยิบ/สแกนจุดส่ง/รวมใบ) ⇒ ปิดใบนี้ก่อน ไม่ซ้อน 2 ชั้น · ใบล็อตกรอกยอดในใบเลยจึงไม่ปิด */}
-        <div onClickCapture={slipOpen.kind === 'lot' ? undefined : (e) => { if (e.target.closest('button')) setOpenKey(null); }}>{slipCard(slipOpen)}</div>
+        <div onClickCapture={openedSlip.kind === 'lot' ? undefined : (e) => { if (e.target.closest('button')) setOpenKey(null); }}>{slipCard(openedSlip)}</div>
       </Modal>
     )}
   </>);
@@ -631,45 +651,55 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
       </>)}
   </>);
 
+  /* พื้นที่สโตร์/พื้นที่ผลิต · วันที่/กะของรอบส่ง — จอคอมพับไว้หลังปุ่ม ตัวกรอง ⇒ แถว 2 ไม่ตกเป็นแถวที่ 3 */
+  const moreFilters = (<>
+      {leadFilters}
+      {areaApplies && (() => {
+      const lines = direction === 'out'
+        ? [...wipRequests.map(r => r.line_name), ...rounds.map(r => r.line_name), ...lotRequests.map(l => l.source_line)]
+        : lotRequests.map(l => l.source_line);
+      const opts = [...new Set(lines.filter(Boolean).map(areaKey))].sort();
+      const mats = direction === 'out'
+        ? [...wipRequests.map(r => r.mat_no), ...lotRequests.map(l => l.child_mat_no)]
+        : lotRequests.map(l => l.child_mat_no);
+      const storeOpts = [...new Set(mats.filter(Boolean).map(storeKey))].sort();
+      const sideLbl = direction === 'out' ? tr("ต้นทาง") : tr("ปลายทาง");
+      return (<>
+        <select value={storeSel} onChange={e => setStoreSel(e.target.value)} aria-label={`${tr("พื้นที่สโตร์")}${sideLbl}`}>
+          <option value="">{sideLbl}{tr(': ทุกพื้นที่สโตร์')}</option>
+          {storeOpts.map(a => <option key={a} value={a}>{sideLbl}: {a === '—' ? tr("พาร์ทที่ยังไม่ตั้งที่จัดเก็บหลัก") : a}</option>)}
+        </select>
+        <select value={areaSel} onChange={e => setAreaSel(e.target.value)} aria-label={direction === 'out' ? tr('พื้นที่ปลายทาง') : tr('พื้นที่ต้นทาง')}>
+          <option value="">{direction === 'out' ? tr('ปลายทาง: ทุกพื้นที่ผลิต') : tr('ต้นทาง: ทุกพื้นที่ผลิต')}</option>
+          {opts.map(a => <option key={a} value={a}>{direction === 'out' ? tr("ปลายทาง") : tr("ต้นทาง")}: {a === '—' ? tr("ไลน์ที่ยังไม่ผูกพื้นที่ SAP") : a}</option>)}
+        </select>
+      </>);
+    })()}
+  </>);
+
   if (pro) return (
     <div>
       <PageHeader
-        tabs={visibleStores.map(t => ({ key: t.key, label: `${tr(t.label)}`, title: tr(t.desc),
+        tabs={steps && wantAll ? kindTabs : visibleStores.map(t => ({ key: t.key, label: `${tr(t.label)}`, title: tr(t.desc),
           badge: badgeOf(t.key) }))}
-        tab={store} onTab={setStore} liftTabs
+        tab={kind && store === 'all' ? `kind:${kind}` : store} liftTabs={steps && wantAll ? 'select' : true}
+        onTab={(k) => { const own = String(k).startsWith('kind:'); setKind(own ? k.slice(5) : ''); setStore(own ? 'all' : k); }}
       />
       {/* แถบกรองเดียว · ปุ่มล้างตัวกรอง = ของกลางใน FilterBar (ตัวกรองอยู่ใน state ⇒ ส่ง onClear เมื่อมีค่าค้าง) */}
       {!ownBar && (
         <FilterBar onClear={anyFilter ? clearFilters : undefined} clearKeep={['store']}>
 
-          {leadFilters}
+          {steps && (areaApplies || leadFilters) ? <FilterMore id="store-more" label="ตัวกรอง" defaultOpen={!!(areaSel || storeSel)}>{moreFilters}</FilterMore> : moreFilters}
+          {leadNote}
           <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
-          {areaApplies && (() => {
-          const lines = direction === 'out'
-            ? [...wipRequests.map(r => r.line_name), ...rounds.map(r => r.line_name), ...lotRequests.map(l => l.source_line)]
-            : lotRequests.map(l => l.source_line);
-          const opts = [...new Set(lines.filter(Boolean).map(areaKey))].sort();
-          const mats = direction === 'out'
-            ? [...wipRequests.map(r => r.mat_no), ...lotRequests.map(l => l.child_mat_no)]
-            : lotRequests.map(l => l.child_mat_no);
-          const storeOpts = [...new Set(mats.filter(Boolean).map(storeKey))].sort();
-          const sideLbl = direction === 'out' ? tr("ต้นทาง") : tr("ปลายทาง");
-          return (<>
-            <select value={storeSel} onChange={e => setStoreSel(e.target.value)} aria-label={`${tr("พื้นที่สโตร์")}${sideLbl}`}>
-              <option value="">{sideLbl}{tr(': ทุกพื้นที่สโตร์')}</option>
-              {storeOpts.map(a => <option key={a} value={a}>{sideLbl}: {a === '—' ? tr("พาร์ทที่ยังไม่ตั้งที่จัดเก็บหลัก") : a}</option>)}
-            </select>
-            <select value={areaSel} onChange={e => setAreaSel(e.target.value)} aria-label={direction === 'out' ? tr('พื้นที่ปลายทาง') : tr('พื้นที่ต้นทาง')}>
-              <option value="">{direction === 'out' ? tr('ปลายทาง: ทุกพื้นที่ผลิต') : tr('ต้นทาง: ทุกพื้นที่ผลิต')}</option>
-              {opts.map(a => <option key={a} value={a}>{direction === 'out' ? tr("ปลายทาง") : tr("ต้นทาง")}: {a === '—' ? tr("ไลน์ที่ยังไม่ผูกพื้นที่ SAP") : a}</option>)}
-            </select>
-          </>);
-        })()}
-          <button type="button" aria-pressed={!showDone} onClick={() => setShowDone(v => !v)} style={{
+          {steps && <select value={showDone ? 'all' : 'open'} onChange={e => setShowDone(e.target.value === 'all')} aria-label={tr('สถานะ')}>
+            <option value="open">{tr('ยังไม่เสร็จ')}</option><option value="all">{tr('ทั้งหมด (รวมที่เสร็จแล้ว)')}</option>
+          </select>}
+          {!steps && <button type="button" aria-pressed={!showDone} onClick={() => setShowDone(v => !v)} style={{
             padding: '7px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'var(--font-body)',
             background: showDone ? 'var(--bg2)' : 'var(--accent)', color: showDone ? 'var(--text2)' : 'var(--accent-ink)',
             border: `1px solid ${showDone ? 'var(--border)' : 'var(--accent)'}`,
-          }}>{showDone ? tr('ทั้งหมด (รวมที่เสร็จแล้ว)') : tr('เฉพาะงานค้าง')}</button>
+          }}>{showDone ? tr('ทั้งหมด (รวมที่เสร็จแล้ว)') : tr('เฉพาะงานค้าง')}</button>}
           {purpose && <><span className="spacer" /><InfoMore label={tr('หน้านี้ทำอะไร')}>{tr(purpose)}</InfoMore></>}
         </FilterBar>
       )}

@@ -272,7 +272,7 @@ export default function PageHeader({
   const phId = useId();
   const onTabRef = useRef(onTab);
   onTabRef.current = onTab;
-  /* 🧭 24/12 (คำสั่ง user "ทำไมมี 2 แถว") จอคอม: แท็บของหน้าลูกใน hub ฝากขึ้นแถวเดียวกับแท็บของ hub เสมอ (ต่อท้ายแท็บแม่ที่เปิดอยู่ · UI §6.72)
+  /* 🧭 24/12 (คำสั่ง user "ทำไมมี 2 แถว") จอคอม: แท็บของหน้าลูกใน hub ไม่วาดเป็นแถบแท็บชั้นที่ 2 — 30/12 ไปเป็นตัวเลือกหน้าย่อยในแถว 2 แท็บหลักอยู่ที่เดิมเสมอ (UI §6.80)
      `liftTabs` ที่หน้าส่งเองยังได้ที่ก่อน (`explicit`) · มือถือ/`?shell=off` = แบบเดิม */
   const inlineTabs = CORE_SHELL && !isMobile;
   const wantLift = inHub && (!!liftTabs || inlineTabs) && rawTabs.length > 0;
@@ -280,14 +280,19 @@ export default function PageHeader({
   const setHubTabs = hubCtx?.setHubTabs;
   const dropHubTabs = hubCtx?.dropHubTabs;
   const addTabHost = hubCtx?.addTabHost;
+  /* 🧭 30/12 กลุ่มแท็บ (`children`) ของหัวเพจจริงบนจอคอม: แถวแท็บ = ชื่อกลุ่ม · แท็บในกลุ่ม = ตัวเลือกหน้าย่อยในแถว 2 (UI §6.80) */
+  const ownGroup = !inHub && compact && inlineTabs && ownTabsInPage && activeGroup ? activeGroup : null;
+  const groupSig = ownGroup ? ownGroup.children.map(c => `${c.key}\u0001${c.label}\u0001${c.badge ?? ''}`).join('\u0002') + '\u0003' + String(tab ?? '') : null;
   useLayoutEffect(() => {
     if (!setHubTabs) return;
-    if (wantLift) setHubTabs(phId, { explicit: !!liftTabs, tabs: rawTabs, tab, onTab: (k) => onTabRef.current?.(k) }); else dropHubTabs?.(phId);
-  }, [setHubTabs, dropHubTabs, phId, liftSig]);   // eslint-disable-line react-hooks/exhaustive-deps
+    if (wantLift) setHubTabs(phId, { explicit: !!liftTabs, select: liftTabs === 'select', tabs: rawTabs, tab, onTab: (k) => onTabRef.current?.(k) });
+    else if (ownGroup) setHubTabs(phId, { own: true, tabs: ownGroup.children, tab, onTab: (k) => onTabRef.current?.(k) });
+    else dropHubTabs?.(phId);
+  }, [setHubTabs, dropHubTabs, phId, liftSig, groupSig]);   // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => () => dropHubTabs?.(phId), [dropHubTabs, phId]);
   const canHostTabs = !inHub && compact && (!ownTabsInPage || inlineTabs);
-  useLayoutEffect(() => (canHostTabs && addTabHost ? addTabHost() : undefined), [canHostTabs, addTabHost]);
-  const lifted = wantLift && !!hubCtx?.tabHosted && hubCtx.hubTabs?.id === phId;   // (หัวเพจใน hub) แท็บของเราไปอยู่แถว 2 ของหัวเพจจริงแล้ว
+  useLayoutEffect(() => (canHostTabs && addTabHost ? addTabHost({ own: ownTabsInPage, multi: inlineTabs }) : undefined), [canHostTabs, addTabHost, ownTabsInPage, inlineTabs]);
+  const lifted = wantLift && !!hubCtx?.tabHosted && (hubCtx.hubTabs?.id === phId || hubCtx.subSets.some(x => x.id === phId));   // (หัวเพจใน hub) แท็บของเราไปอยู่แถว 2 ของหัวเพจจริงแล้ว
   const lift = canHostTabs ? (hubCtx?.hubTabs || null) : null;                       // (หัวเพจจริง) แท็บที่รับฝากมาวาด
   const tabsInPage = ownTabsInPage || !!lift;   // แถว 2 มีแถบแท็บไหม
   /* 🧩 08/12 (คำสั่ง user "row ใต้ header หลากหลายรูปแบบมาก อยากให้มีมาตรฐานกลาง" · เลือกข้อแรกทั้ง 3 ข้อ · UI §6.8.1):
@@ -372,9 +377,25 @@ export default function PageHeader({
   ) : null;
   /* ปุ่มเฉพาะหน้า: หน้ามีแถวตัวกรอง (`StdFilterBar` / `FilterBar`) = ไปต่อท้ายแถวนั้น ใต้ปุ่มเพิ่ม/แก้ไข/ลบ · ไม่มี = แถวของตัวเอง — ห้ามเกิดแถวที่ 3 (user 25/12) */
   const extraSlot = pageTools?.extraSlot || null;
+  /* 🧭 30/12 มีหน้าย่อยแต่หน้าไม่มีแถวตัวกรองติดใต้หัวเพจ (ไม่มีเลย / อยู่ใต้การ์ด) ⇒ หัวเพจวาดแถวที่ 2 เอง ตำแหน่งเดิมทุกหน้า */
+  const subCount = canHostTabs && inlineTabs ? hubCtx?.subSets?.length || 0 : 0;
+  const pageSlot = hubCtx?.pageSlot || null;
+  const [farSlot, setFarSlot] = useState(null);   // แถวตัวกรองตัวแรกของหน้าที่อยู่ห่างหัวเพจ
+  useLayoutEffect(() => {
+    if (!subCount || !pageSlot) return undefined;
+    const check = () => {
+      const root = rootRef.current, row = pageSlot.closest('.filter-bar, .ui-filter-bar') || pageSlot;
+      if (root && !root.contains(row) && row.getBoundingClientRect().top - root.getBoundingClientRect().bottom > 40) setFarSlot(pageSlot);
+    };
+    check();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check);
+    if (rootRef.current?.parentElement) ro?.observe(rootRef.current.parentElement);
+    return () => ro?.disconnect();
+  }, [subCount, pageSlot]);
+  const headRow = subCount > 0 && (!pageSlot || farSlot === pageSlot);
   const extraBox = extraRow && (extraTools.length || actionsBox)
     ? <span data-ph="extra" className="ph-chrome" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>{!!extraTools.length && <ToolBar tools={extraTools} />}{actionsBox}</span> : null;
-  const extraHere = extraBox && !extraSlot && !filters ? <div data-ph="extra-row" className="ph-chrome" style={{ display: 'flex' }}>{extraBox}</div> : null;
+  const extraHere = extraBox && !extraSlot && !filters && !headRow ? <div data-ph="extra-row" className="ph-chrome" style={{ display: 'flex' }}>{extraBox}</div> : null;
   /* 📍 25/11 ("บางหน้าไม่มี") — หน้าที่ไม่มีแท็บและไม่มีรายการ Detail Bar ก็ยังมีแถว 2 ที่ถือ 🔍/เครื่องมือ/ปุ่มคำสั่งชิดขวา
      (ห้ามเดารายการให้หน้า) ⇒ ปุ่มค้นหาอยู่ใกล้มือเสมอตอนเลื่อนจอ · 08/12 ทุกหน้าเดี่ยว ไม่ผูกหมวดแล้ว · กลุ่มขวาว่าง = ไม่มีแถว */
   /* 🐞 05/12 แท็บย้ายไปเมนู (`tabsViaMenu`) = ในหน้าไม่มีแถบแท็บ ⇒ นับเป็น "ไม่มีแท็บ" ด้วย — เดิมเช็คแค่ `!topTabs.length`
@@ -429,20 +450,9 @@ export default function PageHeader({
   /* 🧭 24/12 (คำสั่ง user "ทำไมมี 2 แถว · ต้องมีลูกศรเลื่อน" · ui-standard §4): แท็บแถวเดียว — กลุ่มกางเป็นแท็บลูกเรียงต่อกัน
      ไม่มีแถวลูก · ◀ ▶ อยู่ท้ายแถบเสมอ (สุดทาง = จาง) · `?shell=off` = 2 ชั้นแบบเดิม */
   const oneRow = v => (CORE_SHELL && compact && v.group !== undefined
-    ? { tabs: (lift ? lift.tabs : rawTabs).filter(Boolean).flatMap(t => (Array.isArray(t.children) ? t.children : [t])), value: v.cur, onChange: v.on }
+    ? { tabs: lift.tabs.filter(Boolean).flatMap(t => (Array.isArray(t.children) ? t.children : [t])), value: v.cur, onChange: v.on }
     : v);
-  const flat = (list) => (list || []).filter(Boolean).flatMap(t => (Array.isArray(t.children) ? t.children : [t]));
-  /* hub ที่มีแท็บเองและหน้าลูกก็มีแท็บ ⇒ แถวเดียว: … แท็บแม่ (เปิดอยู่) · ลูก 1 · ลูก 2 … · แท็บแม่ตัวถัดไป */
-  const mergedView = () => {
-    const kids = flat(lift.tabs);
-    const has = kids.some(t => String(t.key) === String(lift.tab));
-    return {
-      tabs: flat(rawTabs).flatMap(t => (String(t.key) === String(tab) ? [{ ...t, open: true }, ...kids.map(k => ({ ...k, key: `sub:${k.key}`, sub: true }))] : [t])),
-      value: has ? `sub:${lift.tab}` : tab,
-      onChange: (k) => (String(k).startsWith('sub:') ? lift.onTab(String(k).slice(4)) : String(k) === String(tab) ? lift.onTab(kids[0].key) : onTab && onTab(k)),
-    };
-  };
-  const renderTabs = () => { const v = lift && ownTabsInPage ? mergedView() : oneRow(lift ? liftView() : { tabs: topTabs, value: topValue, onChange: onTop, group: activeGroup || null, cur: tab, on: onTab }); return (
+  const renderTabs = () => { const v = lift && !ownTabsInPage ? oneRow(liftView()) : { tabs: topTabs, value: topValue, onChange: onTop, group: ownGroup ? null : activeGroup || null, cur: tab, on: onTab }; return (
     <>
       {/* 24/11: โหมดกะทัดรัด = แถวเดียว + ปุ่ม ◀ ▶ เมื่อล้น · 08/12: กลุ่มขวา (🔍/เครื่องมือ/ปุ่มคำสั่ง) ท้ายแถบ */}
       <TabBar className="ph-chrome" tabs={v.tabs} value={v.value} onChange={v.onChange} audit
@@ -593,6 +603,7 @@ export default function PageHeader({
       {/* ── ลำดับแนวตั้งตายตัวทุกหน้า: breadcrumb → ชื่อหน้า|ปุ่มคำสั่ง → แท็บ → แถบกรอง → เนื้อหา ──
           (user 24/09: "ลำดับยังโดดไปมา เดี๋ยวแท็บมาก่อนช่องค้นหา บางหน้าค้นหาอยู่บนสุดก่อนแท็บ") */}
       {extraHere}
+      {headRow && <div className="ui-filter-bar ph-chrome" data-ph="subrow" style={{ margin: '6px 0 0' }}><CrumbTrail /><div className="ui-filter-group"><ExtraToolSlot head /></div></div>}
       {extraBox && extraSlot && createPortal(extraBox, extraSlot)}
       {filters && <div className={`filter-bar ph-chrome${trail ? ' has-trail' : ''}`} data-ph="filters" style={{ marginTop: 2, marginBottom: 0 }}>{trail && <CrumbTrail crumbs={trailTail ? [{ label: trailTail }] : []} />}{mobileFold(filters) || filters}{trail && <ExtraToolSlot header />}</div>}
       {children}
