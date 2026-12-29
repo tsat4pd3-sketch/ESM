@@ -143,38 +143,112 @@ export function lineValue(qty, unitPrice) {
   return (Number(qty) || 0) * Number(unitPrice);
 }
 
-/* ══ 📋 วางรายการจาก Excel ลงใบจอง (08/12 · user: "เจ้าหน้าที่แต่ละแผนกมี Excel ก๊อปมาวางเลย" — แบบหน้า Create Reservation ของ SAP) ══
-   รับข้อความที่ก๊อปจาก Excel (คั่น Tab · แถวละ 1 รายการ) — คอลัมน์ไม่ต้องตรงตำแหน่ง:
-   หา MAT ที่อยู่ในใบ (`known`) ช่องแรกของแถว · จำนวน = ช่องตัวเลขแรก *หลัง* ช่อง MAT (ข้ามคำอธิบาย · Plnt/SLoc อยู่หลังจำนวนแบบ SAP)
-   🔴 ห้ามทิ้งเงียบ: MAT ที่ไม่อยู่ในใบ → `unknown` · จำนวนอ่านไม่ได้/ติดลบ → `bad` · MAT ซ้ำในที่วาง → รวมจำนวน + `dup`
-   · แถวไม่มีตัวเลขเลย (หัวตาราง/บรรทัดว่าง) → `skipped` (นับให้จอเขียน) */
+/* ══ 📋 ตารางกรอกใบจองแบบหน้า Create Reservation ของ SAP (29/12 · user: "เขาจะก๊อปข้อมูลวางบนตาราง SAP … ออกแบบการจองให้ใกล้เคียง") ══
+   แถวในตาราง = { mat, qty } (ข้อความตามที่คนกรอก/วาง) · `parseGridPaste` = ข้อความจาก Excel → แถว · `resolveGrid` = แถว → รายการของหน่วยงาน
+   🔴 ห้ามทิ้งเงียบ: แถวที่ใช้ไม่ได้ยังอยู่ในตารางพร้อมเหตุผล · แถวที่ข้าม (หัวตาราง / ไม่มีจำนวน) นับให้จอเขียน */
 export const normMat = (v) => String(v ?? '').trim().toUpperCase().replace(/\s+/g, '').replace(/^0+(?=.)/, '');
 const numOf = (v) => {
   const t = String(v ?? '').trim().replace(/,/g, '');
   return t !== '' && /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
 };
-export function parseUsagePaste(text, known) {
-  const keyOf = new Map();
-  for (const m of known || []) { const k = normMat(m); if (k && !keyOf.has(k)) keyOf.set(k, m); }
-  const qty = new Map(); const seen = new Map();
-  const unknown = []; const bad = []; const dup = new Set(); let skipped = 0;
-  const lines = String(text ?? '').replace(/\r/g, '').split('\n');
-  lines.forEach((raw, i) => {
-    const cells = raw.split('\t').map(c => c.trim());
-    const line = i + 1;
-    if (!cells.some(Boolean)) return;
-    const mi = cells.findIndex(c => c && keyOf.has(normMat(c)));
-    if (mi < 0) {
-      if (!cells.some(c => numOf(c) != null)) { skipped += 1; return; }   // หัวตาราง/ข้อความล้วน
-      unknown.push({ line, mat: cells.find(Boolean) });
-      return;
-    }
-    const mat = keyOf.get(normMat(cells[mi]));
-    const q = cells.slice(mi + 1).map(numOf).find(n => n != null);
-    if (q == null || q < 0) { bad.push({ line, mat, raw: raw.trim() }); return; }
-    if (seen.has(mat)) dup.add(mat);
-    seen.set(mat, true);
-    qty.set(mat, (qty.get(mat) || 0) + q);
+const qtyText = (v) => { const n = numOf(v); return n == null ? String(v ?? '').trim() : String(n); };
+
+/** ข้อความจาก Excel → ตาราง (ช่องที่มีขึ้นบรรทัดใหม่ในเซลล์ถูกครอบด้วย "…") */
+function tsvRows(text) {
+  const rows = [[]]; let cell = '', quoted = false;
+  const s = String(text ?? '').replace(/\r\n?/g, '\n');
+  const push = () => { rows[rows.length - 1].push(cell.trim()); cell = ''; };
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quoted) { if (ch !== '"') cell += ch === '\n' ? ' ' : ch; else if (s[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (ch === '"' && cell === '' && s.indexOf('"', i + 1) > 0) quoted = true;
+    else if (ch === '\t') push();
+    else if (ch === '\n') { push(); rows.push([]); }
+    else cell += ch;
+  }
+  push();
+  while (rows.length && !rows[rows.length - 1].some(Boolean)) rows.pop();
+  return rows;
+}
+const QTY_HEAD = /จำนวน|สั่ง|จอง|qty|quantity|order/i;
+const MAT_HEAD = /material(?!.*desc)|^mat|รหัส/i;
+
+/** @param {string} text ที่วาง · @param {'mat'|'qty'} col ช่องที่วาง · @param {string[]} known เลข MAT ที่รู้จัก · @param {number|null} qtyCol บังคับคอลัมน์จำนวน
+ *  @returns {{ rows:{mat?:string,qty?:string}[], header:number, noQty:number, qtyCol:number|null, qtyCols:{i:number,label:string}[] }}
+ *  วางคอลัมน์เดียว = ลงช่องนั้นไล่ลงมาตรงแถว (มีแต่ key ของช่องนั้น) · หลายคอลัมน์ = หาคอลัมน์ MAT และจำนวนให้
+ *  qtyCols = คอลัมน์ตัวเลขหลัง MAT ทั้งหมด — มากกว่า 1 ให้จอเปิดให้เลือก (ไฟล์ที่มีราคา/MIN/MAX เดาผิดได้) */
+export function parseGridPaste(text, col = 'mat', known = [], qtyCol = null) {
+  const src = tsvRows(text);
+  const width = Math.max(0, ...src.map(r => r.length));
+  if (width <= 1) {
+    const isHead = (v) => (col === 'mat' ? MAT_HEAD : QTY_HEAD).test(v) && !/\d/.test(v);
+    const body = src.length > 1 && isHead(src[0][0] || '') ? src.slice(1) : src;
+    return { rows: body.map(r => ({ [col]: col === 'qty' ? qtyText(r[0]) : r[0] || '' })), header: src.length - body.length, noQty: 0, qtyCol: null, qtyCols: [] };
+  }
+  const keys = new Set(known.map(normMat).filter(Boolean));
+  const cols = [...Array(width).keys()], cells = (i) => src.map(r => r[i] || '');
+  const best = (score) => cols.reduce((b, i) => { const n = score(i); return n > b.n ? { i, n } : b; }, { i: -1, n: 0 }).i;
+  const head = src[0].some(v => numOf(v) != null || keys.has(normMat(v))) ? null : src[0];
+  let mi = best(i => cells(i).filter(v => v && keys.has(normMat(v))).length);
+  if (mi < 0 && head) mi = head.findIndex(v => MAT_HEAD.test(v));
+  if (mi < 0) mi = best(i => cells(i).filter(v => /^\S*\d\S{3,}$/.test(v)).length);   // ไม่มีเลขไหนอยู่ในทะเบียน = คอลัมน์ที่หน้าตาเป็นรหัส
+  if (mi < 0) mi = 0;
+  const body = head ? src.slice(1) : src;
+  const nums = cols.filter(i => i !== mi && i > mi && body.some(r => numOf(r[i]) != null));
+  const byHead = head ? cols.find(i => i !== mi && QTY_HEAD.test(head[i] || '')) : undefined;
+  if (byHead != null && !nums.includes(byHead)) nums.unshift(byHead);
+  const qi = qtyCol != null && nums.includes(qtyCol) ? qtyCol : byHead ?? nums[0] ?? null;
+  const rows = []; let noQty = 0;
+  for (const r of body) {
+    const mat = r[mi] || '', q = qi == null ? '' : r[qi] || '';
+    if (!r.some(Boolean)) continue;
+    if (!q || numOf(q) === 0 || !mat) { noQty += 1; continue; }   // ช่องจำนวนว่าง/0 · แถวรวมยอดที่ไม่มีเลข MAT = ไม่จอง
+    rows.push({ mat, qty: qtyText(q) });
+  }
+  return { rows, header: head ? 1 : 0, noQty, qtyCol: qi, qtyCols: nums.map(i => ({ i, label: head?.[i] || '' })) };
+}
+
+/** แถวในตาราง → รายการ · @param {{mat:string,qty:string}[]} rows · @param {{id:string,mat_no:string}[]} items รายการของหน่วยงาน · @param {{id:string,mat_no:string}[]|null} register ทะเบียนทั้งหมด (null = ยังไม่โหลด)
+ *  state: empty · ok · zero (0 = ไม่จอง) · no_qty · bad_qty · no_mat · not_dept (มีในทะเบียน แต่หน่วยงานยังไม่มี) · unknown · wait (รอทะเบียน)
+ *  qty = Map id → ข้อความจำนวน (MAT ซ้ำ = รวม) · bad = จำนวนแถวที่ต้องแก้ก่อนส่ง */
+export function resolveGrid(rows = [], items = [], register = null) {
+  const own = new Map(items.map(i => [normMat(i.mat_no), i])), reg = new Map((register || []).map(i => [normMat(i.mat_no), i]));
+  const qty = new Map(), first = new Map();
+  let bad = 0;
+  const out = rows.map((r, i) => {
+    const k = normMat(r.mat), q = String(r.qty ?? '').trim(), n = numOf(q);
+    if (!k && !q) return { state: 'empty' };
+    if (!k) { bad += 1; return { state: 'no_mat' }; }
+    const it = own.get(k);
+    if (!it) { bad += 1; return reg.has(k) ? { state: 'not_dept', it: reg.get(k) } : { state: register ? 'unknown' : 'wait' }; }
+    if (n == null || n < 0) { bad += 1; return { state: q ? 'bad_qty' : 'no_qty', id: it.id }; }
+    if (!first.has(it.id)) { first.set(it.id, i); qty.set(it.id, q); return { state: n > 0 ? 'ok' : 'zero', id: it.id }; }
+    qty.set(it.id, String(numOf(qty.get(it.id)) + n));
+    return { state: 'ok', id: it.id, dupOf: first.get(it.id) + 1 };
   });
-  return { qty, unknown, bad, dup: [...dup], skipped };
+  return { rows: out, qty, bad };
+}
+
+const MIN_ROWS = 15, SPARE = 3;   // แถวว่างของตารางกรอก
+/** เติมแถวว่างท้ายตารางให้พิมพ์/วางต่อได้เสมอ */
+export const padGrid = (rows) => {
+  let last = rows.length;
+  while (last && !rows[last - 1].mat && !rows[last - 1].qty) last -= 1;
+  const n = Math.max(MIN_ROWS, last + SPARE);
+  return [...rows.slice(0, last), ...Array.from({ length: n - last }, () => ({ mat: '', qty: '' }))];
+};
+
+/** ใส่จำนวนของรายการหนึ่งลงตาราง (จากมุมมองรายการ / ปุ่มเติม) — MAT ซ้ำยุบเหลือแถวแรก · ว่าง = เอาแถวออก */
+export function putGridQty(rows, mat, qty) {
+  const k = normMat(mat); let done = false;
+  const next = rows.flatMap(r => {
+    if (normMat(r.mat) !== k) return [r];
+    if (done || qty === '') return [];
+    done = true; return [{ ...r, qty }];
+  });
+  if (done || qty === '') return next;
+  const at = next.findIndex(r => !r.mat && !r.qty);
+  if (at < 0) return [...next, { mat, qty }];
+  next[at] = { ...next[at], mat, qty };
+  return next;
 }
