@@ -61,7 +61,7 @@
 /* ─── ธีมสว่าง ─── */
 [data-theme="light"] {
   --bg3:      #eef2ef;
-  --border:   #e2e7e3;
+  --border:   #c9d3cc;   /* 29/12 user เลือก "ข ขอบเข้มขึ้นทุกจุด" (เดิม #e2e7e3 = `--c-line` ของ STD จางเกินบนพื้นหน้า) */
   --border2:  #c9d3cc;
 
   --green: #1a5c38;
