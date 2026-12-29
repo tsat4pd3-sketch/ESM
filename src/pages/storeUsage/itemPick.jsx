@@ -26,8 +26,8 @@ export default function SuItemPick({ value, onPick, skip }) {
 }
 
 /** ป๊อปอัป "เพิ่มรายการของหน่วยงาน" → su_cc_items (คงเหลือเริ่มที่ 0 · นับจริงที่ คลัง › ปรับสต๊อก) */
-export function AddDeptItem({ cc, dept, have, onClose, onDone }) {
-  const [f, setF] = useState({ item: null, max: '', min: '' });
+export function AddDeptItem({ cc, dept, item = null, have, onClose, onDone }) {
+  const [f, setF] = useState({ item, max: '', min: '' });
   const [busy, setBusy] = useState(false);
   const n = (v) => (v === '' ? null : Number(v));
   const bad = [f.max, f.min].some(v => v !== '' && !(Number(v) >= 0)) || (f.max !== '' && f.min !== '' && Number(f.min) > Number(f.max));
