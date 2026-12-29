@@ -172,6 +172,9 @@
   box-shadow: none;
 }
 
+/* 29/12 แถวสุดท้ายชนขอบกล่อง ⇒ ไม่มีเส้นล่างของตัวเอง (user "เส้นขอบยังซ้ำทับกัน") */
+:is(.table-sticky, .card, div[style*="border: 1px solid"][style*="overflow-x: auto"]) > table > tbody:last-child > tr:last-child > td { border-bottom: none !important; }
+
 /* 24/12 หัวตาราง = ตัวหนังสือหลัก (STD `table.ui-table thead th { color: var(--c-fg) }`)
    หน้า/ชิ้นส่วนเก่าหลายสิบไฟล์ใส่ inline `color: var(--muted)` ที่ th ⇒ บนพื้น --core-head ธีมสว่างเหลือ 4.18 (ต่ำกว่า 4.5)
    ⇒ ทับเฉพาะ th ที่ตั้งสีจาง (th ที่ตั้งสีสถานะเอง เช่นแดง/เขียว ไม่โดน) */

@@ -80,31 +80,30 @@ export default function MasterTable({ rows, cols, form = [], draftOf, filter, no
         {canAdd && !hosted && <button type="button" className="pg-btn primary" onClick={() => open(null)}>{addTitle}</button>}
       </FilterBar>
       {note && <div style={{ fontSize: 12.5, color: 'var(--text2)', margin: '0 0 10px', lineHeight: 1.6 }}>{note}</div>}
-      <div className="card" style={{ padding: 14 }}>
-        <RegTable minWidth={minWidth} sortable>
-          <thead><tr>
-            {cols.map(c => <th key={c.k} style={regTh}>{tr(c.label)}</th>)}
-            {ends && <th style={regTh} aria-label={tr('คำสั่ง')} />}
-          </tr></thead>
-          <tbody>
-            {shown.map(r => {
-              const why = lockOf(r);
-              return (
-                <tr key={r.id} {...(canEdit ? pick.row(r, why ? undefined : open) : null)}>
-                  {cols.map(c => <td key={c.k} className={c.grow ? 'tbl-grow' : undefined} style={{ ...regTd, textAlign: c.align || 'left' }}>{c.render ? c.render(r) : (r[c.k] || '—')}</td>)}
-                  {ends && <td className="tbl-free" style={{ ...regTd, whiteSpace: 'nowrap' }}>
-                    {why ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ดูอย่างเดียว')}</span> : <span style={{ display: 'inline-flex', gap: 6 }}>
-                      <button type="button" className="pg-btn" onClick={() => open(r)}>{tr('แก้ไข')}</button>
-                      {rowTools.filter(t => !t.lock?.(r)).map(t => <button key={t.key} type="button" className="pg-btn" onClick={() => t.run(r)}>{tr(val(t.label, r))}</button>)}
-                      {onDelete && <button type="button" className="pg-btn" style={{ color: 'var(--red)' }} onClick={() => onDelete(r)}>{tr(deleteLabel)}</button>}
-                    </span>}
-                  </td>}
-                </tr>);
-            })}
-            {!shown.length && <tr><td colSpan={cols.length + (ends ? 1 : 0)} style={regTd}><span style={{ color: 'var(--muted)' }}>{rows.length ? `${tr('ไม่พบรายการที่ตรงกับที่เลือก')} (${tr('จากทั้งหมด')} ${rows.length} ${tr('รายการ')})` : tr(emptyText)}</span></td></tr>}
-          </tbody>
-        </RegTable>
-      </div>
+      {/* กรอบเดียว = กรอบของ RegTable (STD §5 การ์ด padded=false) — ห้ามครอบ .card ซ้ำ */}
+      <RegTable minWidth={minWidth} sortable>
+        <thead><tr>
+          {cols.map(c => <th key={c.k} style={regTh}>{tr(c.label)}</th>)}
+          {ends && <th style={regTh} aria-label={tr('คำสั่ง')} />}
+        </tr></thead>
+        <tbody>
+          {shown.map(r => {
+            const why = lockOf(r);
+            return (
+              <tr key={r.id} {...(canEdit ? pick.row(r, why ? undefined : open) : null)}>
+                {cols.map(c => <td key={c.k} className={c.grow ? 'tbl-grow' : undefined} style={{ ...regTd, textAlign: c.align || 'left' }}>{c.render ? c.render(r) : (r[c.k] || '—')}</td>)}
+                {ends && <td className="tbl-free" style={{ ...regTd, whiteSpace: 'nowrap' }}>
+                  {why ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ดูอย่างเดียว')}</span> : <span style={{ display: 'inline-flex', gap: 6 }}>
+                    <button type="button" className="pg-btn" onClick={() => open(r)}>{tr('แก้ไข')}</button>
+                    {rowTools.filter(t => !t.lock?.(r)).map(t => <button key={t.key} type="button" className="pg-btn" onClick={() => t.run(r)}>{tr(val(t.label, r))}</button>)}
+                    {onDelete && <button type="button" className="pg-btn" style={{ color: 'var(--red)' }} onClick={() => onDelete(r)}>{tr(deleteLabel)}</button>}
+                  </span>}
+                </td>}
+              </tr>);
+          })}
+          {!shown.length && <tr><td colSpan={cols.length + (ends ? 1 : 0)} style={regTd}><span style={{ color: 'var(--muted)' }}>{rows.length ? `${tr('ไม่พบรายการที่ตรงกับที่เลือก')} (${tr('จากทั้งหมด')} ${rows.length} ${tr('รายการ')})` : tr(emptyText)}</span></td></tr>}
+        </tbody>
+      </RegTable>
 
       {edit && (
         <Modal title={edit.row ? editTitle : addTitle} onClose={() => setEdit(null)} busy={busy} dirty={JSON.stringify(edit.d) !== edit.d0}
