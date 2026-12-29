@@ -184,8 +184,10 @@ function HeaderSearch({ rootRef, tabKey }) {
    09/12 (OEE รีเฟรชอัตโนมัติ): ปุ่มสลับสถานะส่ง `active:true/false` = กรอบ/พื้น accent + `aria-pressed` (ไม่ใช่สีตามชนิดปุ่ม) */
 const TOOL_ORDER = ['refresh', 'search', 'export', 'import', 'clear', 'add', 'edit', 'delete'];
 const TOOL_LABEL = { refresh: 'รีเฟรช', search: 'ค้นหา', export: 'ดาวน์โหลด', import: 'อัพโหลด', clear: 'ล้างตัวกรอง', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ' };
-const TOOL_TONE = { add: 'var(--green)', edit: 'var(--amber)', delete: 'var(--red)' };
-const TOOL_DIM  = { add: 'var(--green-dim)', edit: 'var(--amber-dim)', delete: 'var(--red-dim)' };
+/* 29/12 สีปุ่มตาม STD (`.ui-btn-brand` / `.ui-btn` / `.ui-btn-danger`): เพิ่ม = เขียวทึบ · แก้ไข = ขาวขอบเข้ม · ลบ = แดงทึบ — เปลี่ยนสีอย่างเดียว */
+const TOOL_LINE = { add: 'var(--accent)', delete: 'var(--red)' };
+const TOOL_BG   = { add: 'var(--accent)', delete: 'var(--red)' };
+const TOOL_INK  = { add: 'var(--accent-ink)', delete: 'var(--card)' };
 /* 🔼 10/12 (คำสั่ง user) — ลูกศรมองจาก "ฝั่งคนใช้" ไม่ใช่ฝั่งระบบ
    เดิม import=📥 (ถาดลง) export=📤 (ถาดขึ้น) = มุมของระบบ (ข้อมูลไหลเข้า/ออก)
    แต่คนหน้างานอ่าน 📥 ว่า "ดาวน์โหลด" ซึ่งตรงข้ามกับสิ่งที่เขากำลังทำ (เอาไฟล์ขึ้นให้ระบบ)
@@ -213,8 +215,8 @@ function ToolBar({ tools, iconOnly = false, oneWord = false }) {
           {...(typeof t.active === 'boolean' ? { 'aria-pressed': t.active } : null)}
           className={iconOnly ? 'tool-tip-host' : undefined} data-tip={iconOnly ? tr(t.label || TOOL_LABEL[t.key]) : undefined}
           style={{ height: 30, padding: iconOnly ? '0 8px' : '0 12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, cursor: t.disabled ? 'default' : 'pointer',
-            border: `1px solid ${t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--border2)')}`, background: t.active ? 'var(--accent-dim)' : (TOOL_DIM[t.key] || 'var(--card)'),
-            color: t.active ? 'var(--accent)' : (TOOL_TONE[t.key] || 'var(--text)'), opacity: t.disabled ? 0.4 : 1, whiteSpace: 'nowrap' }}>
+            border: `1px solid ${t.active ? 'var(--accent)' : (TOOL_LINE[t.key] || 'var(--border2)')}`, background: t.active ? 'var(--accent-dim)' : (TOOL_BG[t.key] || 'var(--card)'),
+            color: t.active ? 'var(--accent)' : (TOOL_INK[t.key] || 'var(--text)'), opacity: t.disabled ? 0.45 : 1, whiteSpace: 'nowrap' }}>
           {iconOnly
             ? <span key={t.key === 'refresh' ? spinAt : undefined} style={{ display: 'inline-flex', ...(t.key === 'refresh' && spinAt ? { animation: 'spin 0.7s ease-out 1' } : null) }}><Icon glyph={TOOL_GLYPH[t.key] || t.glyph || '📄'} size={16} /></span>
             : tr((oneWord && TOOL_LABEL[t.key]) || t.label || TOOL_LABEL[t.key])}</button>

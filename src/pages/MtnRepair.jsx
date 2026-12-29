@@ -15,7 +15,7 @@ import { resizeMoImage, uploadMtnImg, removeMtnImg } from '../utils/mtnImage';
 import { useObjectUrl } from '../utils/useObjectUrl';
 /* 🔍 รูปแนบทุกจุดบนจอ = กดขยายได้ · ฉากดูรูปเป็นของกลางตัวเดียว ห้ามเขียนโมดัลดูรูปในหน้า */
 import { AttachImage } from '../components/ImageLightbox';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { invalidateMyQueue } from '../components/MyQueuePanel';
@@ -69,8 +69,8 @@ import { isDie, dieItemTypeOf } from '../utils/equipmentKinds';
 import { useDieItemTypeMap } from '../utils/useDieSetKinds'; // เลขแม่พิมพ์ → ชนิดอุปกรณ์ จากทะเบียน (2026-10-05)
 import MoStalePanel from '../components/MoStalePanel';
 import PageHeader from '../components/PageHeader';
+import TabBar from '../components/TabBar';
 import Page, { PageTool } from '../components/Page';
-import FilterBar from '../components/FilterBar';
 import TimeRangeBar from '../components/TimeRangeBar';
 import Segmented from '../components/Segmented';
 import FilterMore from '../components/FilterMore';
@@ -117,8 +117,8 @@ import { coalesce } from '../utils/liveRefresh';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
 import { acceptImageFile } from '../utils/acceptImageFile';
-import { DeleteButton } from '../components/IconButton';
 import { MtnPrPanel, MtnGlMaster } from '../components/MtnPurchase';
+import MasterTable from '../components/MasterTable';   // 🗂️ ทะเบียนเล็ก: ตาราง + ปุ่มบน + popup (29/12)
 import FailureModeMaster from '../components/FailureModeMaster';
 import MtnOutsourcePanel from '../components/MtnOutsource';
 import MachineRepairHistory from '../components/MachineRepairHistory';
@@ -5069,7 +5069,7 @@ function MasterAuditLog({ teams = [] }) {
 function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], laborRates = [], mtnDepts = MTN_DEPTS, mtnTeams = [], fullName, role, allUnits = false, userTeams = [], reloadMasters }) {
   const [sub, setSub] = useState('tech');
   const reload = () => reloadMasters();
-  const addRow = async (table, payload) => { const { error } = await supabaseDR.from(table).insert(payload); if (error) return toast.error(error.message); reload(); };
+  const addRow = async (table, payload) => { const { error } = await supabaseDR.from(table).insert(payload); if (error) { toast.error(error.message); return false; } reload(); return true; };
   /* 🔐 ทะเบียน "ช่าง" กับ "ค่าแรงมาตรฐาน" มีคอลัมน์เจ้าของเป็น `dept` (ไม่ใช่ `team`) ⇒ เดิมหลุด
      จาก `canEditRow` ของ SimpleList ในไฟล์เดียวกัน (audit 15/10) ⇒ แก้ช่าง/ค่าแรงของทีมอื่นได้
      🔴 ด่านอยู่ที่ `updRow` = ทางผ่านเดียวของทุกปุ่มในแท็บนี้ (กันลืมเวลามีปุ่มใหม่) */
@@ -5128,106 +5128,68 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
     if (!await askConfirm(trI18n("ลบรายการนี้?"))) return;
     const { error } = await supabaseDR.from(table).update({ is_active: false }).eq('id', id); if (error) return toast.error(error.message); reload(); };
 
-  // ── ช่าง (มี dept) — ช่าง = พนักงานทีมช่าง (จากฐาน employees, แก้ที่หน้าพนักงาน) + ช่างเฉพาะกิจเดิม (mtn_technicians) ──
-  const [ntech, setNtech] = useState({ name: '', dept: 'maintenance' });
-  const legacyCount = techs.filter(t => !t.from_employee).length;
-  /* 📐 คอลัมน์ร่วมของลิสต์ช่าง — แถวเพิ่ม · แถวช่างจากฐานพนักงาน · แถวช่างเฉพาะกิจ ใช้ template เดียวกัน
-     (กติกาเต็ม UI-CONVENTIONS §6.28) เดิมแถวจากฐานพนักงานกับแถวเฉพาะกิจมีของท้ายแถวคนละอย่าง
-     ⇒ ช่องชื่อยืดคนละขนาด ชื่อช่างไม่ตรงเป็นคอลัมน์ · และแถว "+ เพิ่ม" ก็เยื้องจากการ์ด 11px */
-  const TECH_COLS = '260px 150px 150px 1fr 132px';
-  const techRowGrid = { display: 'grid', gridTemplateColumns: TECH_COLS, gap: 8, alignItems: 'center' };
+  /* 🗂️ 29/12 (คำสั่ง user "ดูยาก") — ทุกแท็บย่อย = `<MasterTable>` ตารางเดียว + ปุ่มบน + popup · ตัวเขียนข้อมูล/ด่านสิทธิ์ข้างบนชุดเดิมทุกตัว */
+  const teamOpts = mtnTeams.length ? mtnTeams : DEFAULT_TEAMS;
+  const deptOpts = mtnDepts.map(k => ({ value: teamKeyOf(k) || k, label: deptNameOf(k) || k }));
+  const deptFilter = { all: trI18n(ALL.team), options: deptOpts, apply: (rows, v) => rows.filter(r => sameTeam(r.dept || 'maintenance', v)) };
+  const deptLock = (r) => { const own = teamRowOwner({ team: r.dept }, { myTeams: userTeams, role, allUnits }); return own.ok ? null : teamRowLockNote({ team: r.dept }, own.code); };
+  /** เฉพาะช่องที่เปลี่ยนจริง — เขียนทับช่องที่ไม่ได้แก้ = ทับค่าที่คนอื่นเพิ่งแก้ */
+  const changed = (pairs) => Object.fromEntries(pairs.filter(([, nv, ov]) => nv !== ov).map(([k, nv]) => [k, nv]));
 
-  const TechList = () => (
-    <div>
-      <InfoMore style={{ marginBottom: 8 }} id="mtn_tech"
-        lead={<>{trI18n('💡 ช่างมาจาก')}<b>{trI18n('ฐานข้อมูลพนักงาน')}</b> {trI18n('— เพิ่ม/แก้ที่หน้านั้น')}</>}>
-        {trI18n("ช่าง = พนักงานที่ section เป็นทีมช่าง (MTN/JIG/DIE) · มีสกิลได้เหมือน")} operator
-        <br />{trI18n("ด้านล่างเพิ่มได้เฉพาะ \"ช่างเฉพาะกิจ\" ที่ไม่ได้อยู่ในฐานพนักงาน")}
-      </InfoMore>
-      <div style={{ overflowX: 'auto', paddingBottom: 2 }}>
-      <div style={{ width: 'max-content', minWidth: '100%' }}>
-      <div style={{ ...techRowGrid, marginBottom: 10, padding: '0 11px' }}>
-        <input value={ntech.name} onChange={e => setNtech(p => ({ ...p, name: e.target.value }))} placeholder={trI18n('ชื่อช่างเฉพาะกิจ (นอกฐานพนักงาน)')} style={{ ...inp, width: '100%', minWidth: 0 }} />
-        <select value={ntech.dept} onChange={e => setNtech(p => ({ ...p, dept: e.target.value }))} style={{ ...inp, width: '100%', minWidth: 0 }}><TeamOpts list={mtnDepts} /></select>
-        <div />
-        <div />
-        <button onClick={() => { if (!ntech.name) return; addRow('mtn_technicians', { name: ntech.name, dept: ntech.dept, sort_order: legacyCount + 1 }); setNtech({ name: '', dept: ntech.dept }); }} style={{ ...btnPri, width: '100%' }}>{trI18n('+ เพิ่ม')}</button>
-      </div>
-      {mtnDepts.map(dep => { const list = techs.filter(t => sameTeam(t.dept || 'maintenance', dep)); if (!list.length) return null; return (
-        <div key={dep} style={{ marginBottom: 10 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent2)', marginBottom: 4 }}>{dep} ({list.length})</div>
-          <div style={{ display: 'grid', gap: 6 }}>{list.map(it => it.from_employee ? (
-            <div key={it.id} style={{ ...techRowGrid, background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px', opacity: 0.9 }}>
-              <span style={{ fontSize: 13, minWidth: 0 }}>{it.name}{it.emp_code ? <span style={{ color: 'var(--muted)', fontSize: 11 }}> · {it.emp_code}</span> : null}</span>
-              <span />
-              <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 'var(--r-xs)', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', fontWeight: 700, justifySelf: 'start' }}>{trI18n('จากฐานพนักงาน')}</span>
-              <span />
-              <span />
-            </div>
-          ) : (
-            <div key={it.id} style={{ ...techRowGrid, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
-              <input defaultValue={it.name} onBlur={e => e.target.value !== it.name && updRow('mtn_technicians', it.id, { name: e.target.value })} style={{ ...inp, width: '100%', minWidth: 0 }} />
-              <select defaultValue={teamKeyOf(it.dept) || 'maintenance'} onChange={e => updRow('mtn_technicians', it.id, { dept: e.target.value })} style={{ ...inp, width: '100%', minWidth: 0 }}><TeamOpts list={mtnDepts} /></select>
-              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('เฉพาะกิจ')}</span>
-              <div />
-              <DeleteButton style={{ justifySelf: 'end' }} onClick={() => delRow('mtn_technicians', it.id)} title={trI18n('ลบ')} />
-            </div>))}</div>
-        </div>); })}
-      </div>
-      </div>
-    </div>
+  // ── ช่าง = พนักงานทีมช่าง (จากฐาน employees, เพิ่ม/แก้ที่หน้าพนักงาน)
+  //    29/12 user สั่งเอาช่องเพิ่ม "ช่างเฉพาะกิจ" ออก · แถวเก่าใน mtn_technicians ที่ยังเปิดอยู่ (ถ้ามี) ยังแก้/ลบได้
+  const techTable = () => (
+    <MasterTable key="tech" rows={techs} onRefresh={reload} filter={deptFilter} minWidth={640}
+      note={<>{trI18n('ช่างมาจาก')} <Link to="/operator" style={{ color: 'var(--accent)', fontWeight: 700 }}>{trI18n('ฐานข้อมูลพนักงาน')}</Link> {trI18n('(คนที่สังกัดทีมช่าง) — เพิ่ม/แก้ที่หน้านั้น')}</>}
+      addWhy="เพิ่มช่างที่หน้าฐานข้อมูลพนักงาน" editTitle={trI18n('แก้ไขช่าง')} emptyText="ยังไม่มีช่าง"
+      cols={[
+        { k: 'dept', label: 'ทีม', text: t => deptNameOf(t.dept || 'maintenance'), render: t => deptNameOf(t.dept || 'maintenance') || t.dept },
+        { k: 'emp_code', label: 'รหัสพนักงาน', align: 'center' },
+        { k: 'name', label: 'ชื่อช่าง', grow: true, render: t => <b>{t.name}</b> },
+        { k: 'src', label: 'ที่มา', align: 'center', render: t => (t.from_employee ? trI18n('ฐานพนักงาน') : trI18n('เฉพาะกิจ')), text: t => (t.from_employee ? trI18n('ฐานพนักงาน') : trI18n('เฉพาะกิจ')) },
+      ]}
+      lockOf={t => (t.from_employee ? trI18n('มาจากฐานพนักงาน — แก้ที่หน้าฐานข้อมูลพนักงาน') : deptLock(t))}
+      form={[{ k: 'name', label: 'ชื่อช่าง', required: true }, { k: 'dept', label: 'ทีม', type: 'select', options: deptOpts }]}
+      draftOf={t => ({ name: t?.name || '', dept: teamKeyOf(t?.dept) || 'maintenance' })}
+      onSave={async (d, t) => {
+        const patch = changed([['name', d.name, t.name], ['dept', d.dept, teamKeyOf(t.dept) || 'maintenance']]);
+        return !Object.keys(patch).length || await updRow('mtn_technicians', t.id, patch);
+      }}
+      onDelete={t => delRow('mtn_technicians', t.id)} />
   );
 
-  // ── อะไหล่: ย้ายไปหน้า 🧰 ทะเบียนอุปกรณ์ (/equipment?tab=spare) แล้ว — ที่นี่เหลือแค่ทางลัด
-  //    เดิมมีตัวแก้อะไหล่แบบย่อซ้ำอยู่ตรงนี้ (prompt + read-modify-write) — ลบทิ้งกันแก้กัน 2 ที่คนละกติกา
-
+  // ── อะไหล่: ย้ายไปหน้า 🧰 ทะเบียนอุปกรณ์ (/equipment?tab=spare) แล้ว
   // ── ค่าแรงมาตรฐาน (standard price ค่าแรงซ่อม) ──
-  const [nrate, setNrate] = useState({ name: '', unit: trI18n('บาท/ชม.'), price: '', dept: '' });
-  /* 📐 คอลัมน์ร่วมของลิสต์ค่าแรง (UI-CONVENTIONS §6.28) — แถวเพิ่มกับแถวข้อมูลต้องตรงกัน
-     เดิมแถวเพิ่มกว้างคงที่ 240/100/110/140 แต่แถวข้อมูลช่องชื่อ `flex: 2 1 200px` (ยืดได้) ⇒ ไม่ตรงกัน */
-  const LABOR_COLS = '240px 100px 110px 140px 1fr 132px';
-  const laborRowGrid = { display: 'grid', gridTemplateColumns: LABOR_COLS, gap: 8, alignItems: 'center' };
-
-  const LaborList = () => (
-    <div>
-      <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{trI18n('ราคามาตรฐานค่าแรงซ่อม — ช่างกรอกไว้ที่นี่ แล้วเลือกมาใส่ในใบ MO ขั้นซ่อม (พิมพ์ลงฟอร์ม FM-MTN-006 ช่องค่าซ่อม)')}</div>
-      <div style={{ overflowX: 'auto', paddingBottom: 2 }}>
-      <div style={{ width: 'max-content', minWidth: '100%' }}>
-      <div style={{ ...laborRowGrid, marginBottom: 10, padding: '0 11px' }}>
-        <input value={nrate.name} onChange={e => setNrate(p => ({ ...p, name: e.target.value }))} placeholder={trI18n('ประเภทงาน/ระดับช่าง')} style={{ ...inp, width: '100%', minWidth: 0 }} />
-        <input type="number" value={nrate.price} onChange={e => setNrate(p => ({ ...p, price: e.target.value }))} placeholder={trI18n('ราคา')} style={{ ...inp, width: '100%', minWidth: 0 }} />
-        <input value={nrate.unit} onChange={e => setNrate(p => ({ ...p, unit: e.target.value }))} placeholder={trI18n('หน่วย')} style={{ ...inp, width: '100%', minWidth: 0 }} />
-        <select value={nrate.dept} onChange={e => setNrate(p => ({ ...p, dept: e.target.value }))} style={{ ...inp, width: '100%', minWidth: 0 }}><option value="">{trI18n(ALL.team)}</option><TeamOpts list={mtnDepts} /></select>
-        <div />
-        <button onClick={() => { if (!nrate.name) return; addRow('mtn_labor_rates', { name: nrate.name, price: Number(nrate.price) || 0, unit: nrate.unit, dept: nrate.dept || null, sort_order: laborRates.length + 1 }); setNrate({ name: '', unit: nrate.unit, price: '', dept: '' }); }} style={{ ...btnPri, width: '100%' }}>{trI18n('+ เพิ่มราคา')}</button>
-      </div>
-      <div style={{ display: 'grid', gap: 6 }}>
-        {laborRates.map(r => (
-          <div key={r.id} style={{ ...laborRowGrid, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px' }}>
-            <input defaultValue={r.name} onBlur={e => e.target.value !== r.name && updRow('mtn_labor_rates', r.id, { name: e.target.value })} style={{ ...inp, width: '100%', minWidth: 0 }} />
-            <input type="number" defaultValue={r.price} onBlur={e => Number(e.target.value) !== Number(r.price) && updRow('mtn_labor_rates', r.id, { price: Number(e.target.value) || 0 })} style={{ ...inp, width: '100%', minWidth: 0 }} />
-            <input defaultValue={r.unit || ''} onBlur={e => e.target.value !== (r.unit || '') && updRow('mtn_labor_rates', r.id, { unit: e.target.value })} style={{ ...inp, width: '100%', minWidth: 0 }} />
-            <select defaultValue={teamKeyOf(r.dept) || ''} onChange={e => updRow('mtn_labor_rates', r.id, { dept: e.target.value || null })} style={{ ...inp, width: '100%', minWidth: 0 }}><option value="">{trI18n(ALL.team)}</option><TeamOpts list={mtnDepts} /></select>
-            <div />
-            <DeleteButton style={{ justifySelf: 'end' }} onClick={() => delRow('mtn_labor_rates', r.id)} title={trI18n('ลบ')} />
-          </div>))}
-        {!laborRates.length && <div style={{ color: 'var(--muted)', fontSize: 13 }}>{trI18n('ยังไม่มีราคามาตรฐาน — เพิ่มด้านบน')}</div>}
-      </div>
-      </div>
-      </div>
-    </div>
+  const laborTable = () => (
+    <MasterTable key="labor" rows={laborRates} onRefresh={reload} minWidth={640}
+      note={trI18n('ราคามาตรฐานค่าแรงซ่อม — ช่างกรอกไว้ที่นี่ แล้วเลือกมาใส่ในใบ MO ขั้นซ่อม (พิมพ์ลงฟอร์ม FM-MTN-006 ช่องค่าซ่อม)')}
+      canAdd addTitle={trI18n('เพิ่มราคา')} editTitle={trI18n('แก้ไขค่าแรงมาตรฐาน')} emptyText="ยังไม่มีราคามาตรฐาน"
+      cols={[
+        { k: 'name', label: 'ประเภทงาน/ระดับช่าง', grow: true, render: r => <b>{r.name}</b> },
+        { k: 'price', label: 'ราคา', align: 'right', render: r => Number(r.price || 0).toLocaleString() },
+        { k: 'unit', label: 'หน่วย', align: 'center' },
+        { k: 'dept', label: 'ทีม', text: r => (r.dept ? deptNameOf(r.dept) : trI18n(ALL.team)), render: r => (r.dept ? deptNameOf(r.dept) || r.dept : trI18n(ALL.team)) },
+      ]}
+      lockOf={deptLock}
+      form={[
+        { k: 'name', label: 'ประเภทงาน/ระดับช่าง', required: true, span: true },
+        { k: 'price', label: 'ราคา', type: 'number' }, { k: 'unit', label: 'หน่วย' },
+        { k: 'dept', label: 'ทีม', type: 'select', span: true, options: [{ value: '', label: ALL.team }, ...deptOpts] },
+      ]}
+      draftOf={r => ({ name: r?.name || '', price: r ? String(r.price ?? '') : '', unit: r ? r.unit || '' : trI18n('บาท/ชม.'), dept: teamKeyOf(r?.dept) || '' })}
+      onSave={async (d, r) => {
+        const price = Number(d.price) || 0;
+        if (!r) return await addRow('mtn_labor_rates', { name: d.name, price, unit: d.unit, dept: d.dept || null, sort_order: laborRates.length + 1 });
+        const patch = changed([['name', d.name, r.name], ['price', price, Number(r.price)], ['unit', d.unit, r.unit || ''], ['dept', d.dept || null, teamKeyOf(r.dept) || null]]);
+        return !Object.keys(patch).length || await updRow('mtn_labor_rates', r.id, patch);
+      }}
+      onDelete={r => delRow('mtn_labor_rates', r.id)} />
   );
 
   /* SimpleList — master list ที่ "แยกมุมมองตามทีมช่างได้"
      ทีมของแถว: null/ว่าง = 🌐 ใช้ร่วมทุกทีม · ตั้งเป็นทีมใดทีมหนึ่ง = เห็นเฉพาะทีมนั้น
      ⚠️ ที่แยกคือ "มุมมอง" เท่านั้น — ตัวตนอุปกรณ์ (machine/jig id) เป็นของกลาง ห้ามแตกตามทีม */
-  const SimpleList = ({ table, items, fields, addLabel, teamed = true, shared = false }) => {
-    const [nw, setNw] = useState({});
-    const [nwTeam, setNwTeam] = useState('');
-    const [fTeam, setFTeam] = useState('');
-    const shown = teamed ? filterByTeam(items, fTeam) : items;
-    const teamOpts = mtnTeams.length ? mtnTeams : DEFAULT_TEAMS;
-    const hiddenN = items.length - shown.length;
+  const simpleTable = ({ tbl: table, items, fields, addLabel, note, teamed = true, shared = false }) => {
 
     /* ── ล็อกตามเจ้าของ (คำสั่ง user 2026-08-11) ─────────────────────────
        เดิมใครมีสิทธิ์ manage_master ก็แก้ของทุกทีมได้ → MTN เข้าไปเปลี่ยนชื่อของ
@@ -5241,7 +5203,7 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
     const isBoss = role === 'admin' || allUnits === true;   // 13/11: บอส = ใบผ่านรายคน ไม่ใช่ชื่อ role
     const myKeys = (userTeams || []).map(teamKeyOf).filter(Boolean);
     const unscoped = myKeys.length === 0;   // ยังไม่ตั้งทีม = ไม่ล็อก (ใช้ต่อในแถวเพิ่ม/ช่องเลือกทีม)
-    const teamNameOf = (k) => (k ? (teamOpts.find(t => teamKeyOf(t.key) === teamKeyOf(k))?.dept_name || deptNameOf(k) || k) : '🌐 ใช้ร่วมทุกทีม');
+    const teamNameOf = (k) => (k ? (teamOpts.find(t => teamKeyOf(t.key) === teamKeyOf(k))?.dept_name || deptNameOf(k) || k) : trI18n('ใช้ร่วมทุกทีม'));
     /* ตรรกะย้ายไปของกลาง `utils/mtnTeamOwn.js` แล้ว (2026-10-14) — คลังอะไหล่ใช้ตัวเดียวกัน
        ห้ามก๊อปเงื่อนไขกลับมาเขียนในหน้า (กฎ "แก้กฎที่เดียว") */
     const canEditRow = (r) => !teamed || teamRowOwner(r, { myTeams: userTeams, role, allUnits }).ok;
@@ -5251,16 +5213,14 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
         : 'รายการนี้ทุกทีมใช้ร่วมกัน — แก้ได้เฉพาะหัวหน้า (แก้ทีเดียวกระทบทุกทีม)';
     };
     // เปลี่ยนทีมของแถว = ของหายจากลิสต์ทีมเดิมทันที → ต้องบอกก่อนเสมอ ห้ามเงียบ
-    const changeTeam = async (it, v) => {
+    const confirmTeam = async (it, v) => {
       const from = teamKeyOf(it.team), to = teamKeyOf(v) || null;
-      if (from === to) return;
       const msg = !from
         ? `${trI18n("ตอนนี้")} "${it[fields[0].k]}" ${trI18n("ทุกทีมใช้ร่วมกัน\\n\\nเปลี่ยนเป็นของทีม")} "${teamNameOf(to)}" ${trI18n("แล้ว\\n→ ทีมอื่นจะไม่เห็นรายการนี้ในฟอร์มแจ้งซ่อมอีก")}`
         : to
           ? `${trI18n("ย้าย")} "${it[fields[0].k]}"\n${trI18n("จากทีม")} "${teamNameOf(from)}" → "${teamNameOf(to)}"\n\n→ ${trI18n("ทีมเดิมจะไม่เห็นรายการนี้อีก")}`
           : `${trI18n("เปลี่ยน")} "${it[fields[0].k]}" ${trI18n("เป็นของกลาง (ทุกทีมใช้ร่วมกัน)\\n\\n→ ทุกทีมจะเห็นรายการนี้ และแก้ได้เฉพาะหัวหน้า")}`;
-      if (!await askConfirm(msg + trI18n("\n\nยืนยัน?"))) return;
-      updRow(table, it.id, { team: to });
+      return await askConfirm(msg + trI18n("\n\nยืนยัน?"));
     };
 
     /* 🩺 "ทะเบียนครบไหม" — กฎความซื่อสัตย์ของจอ (ชั้น 3 ของกฎอื่นๆ/ไม่ระบุ · 2026-10-06)
@@ -5278,144 +5238,81 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
       }
       return { byTeam: [...byTeam.entries()], dupN: [...seen.values()].filter(n => n > 1).length };
     })();
-    const warnBox = { fontSize: 11.5, borderRadius: 7, padding: '7px 10px', marginBottom: 10, lineHeight: 1.65 };
+    const teamOf = (t) => ({ value: t.key, label: t.dept_name || trI18n(t.label) });
+    const sharedOf = (it) => (Array.isArray(it?.shared_teams) ? it.shared_teams.map(teamKeyOf) : []);
+    const sharedOpts = (team) => teamOpts.filter(t => !seesEverything(t.key) && teamKeyOf(t.key) !== teamKeyOf(team)).map(t => ({ value: teamKeyOf(t.key), label: t.dept_name || trI18n(t.label) }));
+    const gapNote = !hasGroupCol ? null : (gaps.byTeam.length || gaps.dupN)
+      ? <div style={{ color: 'var(--amber)' }}>
+          <b>{trI18n('ทะเบียนยังไม่ครบ')}</b>
+          {!!gaps.byTeam.length && <> — {gaps.byTeam.map(([k, n]) => `${teamNameOf(k)} ${n} ${trI18n("แถว")}`).join(' · ')} {trI18n('ยังไม่ได้ตั้ง')}<b>{trI18n('กลุ่มใหญ่')}</b> {trI18n('⇒ ช่างทีมนั้นเปิดฟอร์มแจ้งซ่อมจะเจอกลุ่ม “')}{UNGROUPED_LABEL}{trI18n('” แทนกลุ่มจริง และทุกใบของทีมจะลงกลุ่มเป็นถังขยะ')}</>}
+          {!!gaps.dupN && <> {gaps.byTeam.length ? '·' : '—'} {trI18n('มี')}<b>{trI18n('หัวข้อย่อยซ้ำ')}</b>{trI18n('ในทีม+กลุ่มเดียวกัน')} {gaps.dupN} {trI18n('ชุด ⇒ คนแจ้งเห็น 2 บรรทัดเหมือนกันใน dropdown เดียว แล้วพาเรโตแตกเป็น 2 แท่ง')}</>}
+        </div>
+      : <div>{trI18n("ทุกแถวมีกลุ่มใหญ่ครบ · ไม่มีหัวข้อย่อยซ้ำในทีม+กลุ่มเดียวกัน")}</div>;
+    const ownNote = !teamed || isBoss ? null : unscoped
+      ? <div>{trI18n("⚠️ บัญชีนี้ยังไม่ได้ตั้ง \"ทีมช่างซ่อม\" ที่หน้าจัดการผู้ใช้งาน — ตอนนี้จึงยังแก้ได้ทุกรายการ · ตั้งทีมแล้วระบบจะล็อกให้แก้ได้เฉพาะของทีมตัวเอง")}</div>
+      : <div>{trI18n('แก้ได้เฉพาะรายการของทีม')} <b>{myKeys.map(teamNameOf).join(' · ')}</b> {trI18n('— ของทีมอื่นและรายการที่ใช้ร่วมทุกทีม ดูได้อย่างเดียว (แก้ทีเดียวกระทบทุกทีม ต้องให้หัวหน้าแก้)')}</div>;
 
-    /* 📐 แถวทะเบียนต้อง "ตรงเป็นคอลัมน์" (2026-10-13 · คำสั่ง user *"จัดระเบียบหน้านี้ด้วย"* เรื่อง alignment)
-       เดิมทุกแถวเป็น flex ที่ **ยืดได้** (`flex: 1 1 ${w}px`) + ของท้ายแถวกว้างไม่เท่ากัน
-       (ชิป 👁 มีจำนวนไม่เท่ากันต่อแถว เพราะตัดทีมของแถวนั้นออก) ⇒ ช่องกรอกของแต่ละแถว
-       เริ่ม-จบไม่ตรงกัน และแถว "+ เพิ่ม" (กว้างคงที่) ก็ไม่ตรงกับแถวข้อมูลเลย
-       ⇒ ใช้ **template ชุดเดียว** ที่ทั้งแถวเพิ่มและทุกแถวข้อมูลอ้างร่วมกัน
-       🔴 ต้องเป็น px คงที่ ห้ามใช้ `subgrid` (Chromium 117 · เพดานจอ TV = 94 → ดู CLAUDE.md)
-       · กว้างรวมเกินจอมือถือ = ให้ "ปัดได้" ด้วยกล่อง `overflowX:'auto'` ข้างนอก ห้ามปล่อยล้นเฉยๆ */
-    const GRID_COLS = [
-      ...fields.map(fl => `${fl.w || 200}px`),
-      ...(teamed ? ['190px'] : []),                 // ทีมเจ้าของแถว
-      ...(shared && teamed ? ['210px'] : []),       // ชิป 👁 ทีมที่เห็นด้วย (ชิปพับบรรทัดในช่องตัวเอง ไม่ดันคอลัมน์อื่น)
-      '1fr',                                        // รางยืด — ดันปุ่มท้ายแถวไปขวาสุดเมื่อจอกว้าง (แคบลงก็ยุบเป็น 0 แล้วเลื่อนแทน)
-      '132px',                                      // ปุ่มลบ / 🔒 ดูอย่างเดียว / ปุ่ม + เพิ่ม
-    ].join(' ');
-    const rowGrid = { display: 'grid', gridTemplateColumns: GRID_COLS, gap: 8, alignItems: 'center' };
+    const add = async (d) => {
+      const payload = { ...Object.fromEntries(fields.map(fl => [fl.k, d[fl.k]]).filter(([, v]) => v !== '')), sort_order: items.length + 1 };
+      if (teamed) {
+        let t = d.team || null;
+        // ไม่ใช่หัวหน้า + สังกัดทีมเดียว → บังคับเป็นของทีมตัวเอง (กันเผลอสร้างเป็นของกลาง)
+        if (!isBoss && !unscoped && !myKeys.includes(teamKeyOf(t))) t = myKeys.length === 1 ? myKeys[0] : null;
+        if (!isBoss && !unscoped && !t) { toast.error(trI18n("เลือกทีมของรายการก่อน — เพิ่มรายการ 🌐 ใช้ร่วมทุกทีม ได้เฉพาะหัวหน้า")); return false; }
+        payload.team = t;
+      }
+      if (shared && d.shared_teams.length) payload.shared_teams = d.shared_teams;
+      return await addRow(table, payload);
+    };
+    const save = async (d, it) => {
+      if (!it) return await add(d);
+      if (!canEditRow(it)) { toast.info(lockNote(it)); return false; }
+      const patch = changed(fields.map(fl => [fl.k, d[fl.k], it[fl.k] || '']));
+      if (teamed && (teamKeyOf(d.team) || null) !== (teamKeyOf(it.team) || null)) {
+        if (!await confirmTeam(it, d.team)) return false;
+        patch.team = teamKeyOf(d.team) || null;
+      }
+      if (shared && d.shared_teams.join() !== sharedOf(it).join()) patch.shared_teams = d.shared_teams;
+      if (!Object.keys(patch).length) return true;
+      /* ชื่อที่ถูกคัดลอกไปเก็บในใบซ่อม: นับใบปลายทางให้ครบทุกช่องก่อนเขียน — นับไม่ได้ = ไม่เปลี่ยนชื่อ (fail-closed) */
+      const renames = [];
+      for (const fl of fields) {
+        const col = NAME_CASCADE[table]?.[fl.k], ov = it[fl.k] || '', nv = patch[fl.k];
+        if (!col || !ov || !nv) continue;
+        const targets = await loadRenameTargets(col, ov);
+        if (targets.error) { toast.error(`${trI18n("ตรวจใบซ่อมที่ใช้ชื่อเดิมไม่สำเร็จ — ยังไม่เปลี่ยนชื่อ ลองใหม่อีกครั้ง")} (${targets.error?.message || targets.error})`); return false; }
+        renames.push([col, ov, nv, targets.rows]);
+      }
+      if (!await updRow(table, it.id, patch)) return false;
+      for (const r of renames) await cascadeRename(...r);
+      return true;
+    };
 
     return (
-      <div>
-        {teamed && (
-          <FilterBar>
-            <span className="filter-label">{trI18n('ทีมช่าง')}</span>
-            <select value={fTeam} onChange={e => setFTeam(e.target.value)}>
-              <option value="">{trI18n(ALL.team)}</option>
-              {teamOpts.map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || trI18n(t.label)}</option>)}
-            </select>
-            {!!hiddenN && <span className="filter-count">{trI18n('ซ่อน')} {hiddenN} {trI18n('รายการของทีมอื่น')}</span>}
-            <span className="spacer" />
-            <span className="filter-count">🌐 = {trI18n("ใช้ร่วมทุกทีม")}</span>
-          </FilterBar>
-        )}
-        {teamed && !isBoss && (
-          <div style={{ fontSize: 11.5, color: 'var(--muted)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '7px 10px', marginBottom: 10 }}>
-            {unscoped
-              ? trI18n("⚠️ บัญชีนี้ยังไม่ได้ตั้ง \"ทีมช่างซ่อม\" ที่หน้าจัดการผู้ใช้งาน — ตอนนี้จึงยังแก้ได้ทุกรายการ · ตั้งทีมแล้วระบบจะล็อกให้แก้ได้เฉพาะของทีมตัวเอง")
-              : <>{trI18n('🔒 แก้ได้เฉพาะรายการของทีม')} <b>{myKeys.map(teamNameOf).join(' · ')}</b> {trI18n('— ของทีมอื่นและรายการ 🌐 ใช้ร่วมทุกทีม ดูได้อย่างเดียว (แก้ทีเดียวกระทบทุกทีม ต้องให้หัวหน้าแก้)')}</>}
-          </div>
-        )}
-        {hasGroupCol && (gaps.byTeam.length || gaps.dupN
-          ? <div style={{ ...warnBox, color: 'var(--accent2)', background: 'var(--bg3)', border: '1px solid var(--accent2)' }}>
-              ⚠️ <b>{trI18n('ทะเบียนยังไม่ครบ')}</b>
-              {!!gaps.byTeam.length && <> — {gaps.byTeam.map(([k, n]) => `${teamNameOf(k)} ${n} ${trI18n("แถว")}`).join(' · ')} {trI18n('ยังไม่ได้ตั้ง')}<b>{trI18n('กลุ่มใหญ่')}</b> {trI18n('⇒ ช่างทีมนั้นเปิดฟอร์มแจ้งซ่อมจะเจอกลุ่ม “')}{UNGROUPED_LABEL}{trI18n('” แทนกลุ่มจริง และทุกใบของทีมจะลงกลุ่มเป็นถังขยะ')}</>}
-              {!!gaps.dupN && <> {gaps.byTeam.length ? '·' : '—'} {trI18n('มี')}<b>{trI18n('หัวข้อย่อยซ้ำ')}</b>{trI18n('ในทีม+กลุ่มเดียวกัน')} {gaps.dupN} {trI18n('ชุด ⇒ คนแจ้งเห็น 2 บรรทัดเหมือนกันใน dropdown เดียว แล้วพาเรโตแตกเป็น 2 แท่ง')}</>}
-            </div>
-          : <div style={{ ...warnBox, color: 'var(--muted)', background: 'var(--bg3)', border: '1px solid var(--border)' }}>
-              ✅ {trI18n("ทุกแถวมีกลุ่มใหญ่ครบ · ไม่มีหัวข้อย่อยซ้ำในทีม+กลุ่มเดียวกัน")}
-            </div>)}
-        <div style={{ overflowX: 'auto', paddingBottom: 2 }}>
-        <div style={{ width: 'max-content', minWidth: '100%' }}>
-        {/* เยื้องเท่าการ์ดแถวข้อมูล (padding 10 + ขอบ 1) ⇒ ช่องกรอกของแถวเพิ่มตรงกับแถวข้อมูลพอดี */}
-        <div style={{ ...rowGrid, marginBottom: 10, padding: '0 11px' }}>
-          {fields.map(fl => <input key={fl.k} value={nw[fl.k] || ''} onChange={e => setNw(p => ({ ...p, [fl.k]: e.target.value }))} placeholder={fl.ph} style={{ ...inp, width: '100%', minWidth: 0 }} />)}
-          {teamed && (
-            /* เพิ่มของกลาง (🌐) ได้เฉพาะหัวหน้า — คนทีมเดียวเพิ่มได้แต่ของทีมตัวเอง */
-            <select value={nwTeam || fTeam} onChange={e => setNwTeam(e.target.value)} style={{ ...inp, width: '100%', minWidth: 0 }}>
-              {(isBoss || unscoped) && <option value="">{trI18n('ใช้ร่วมทุกทีม')}</option>}
-              {teamOpts.filter(t => isBoss || unscoped || myKeys.includes(teamKeyOf(t.key)))
-                .map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || trI18n(t.label)}</option>)}
-            </select>
-          )}
-          {shared && teamed ? <div /> : null}
-          <div />
-          <button onClick={() => {
-            if (!nw[fields[0].k]) return;
-            // ทีมของแถวใหม่: ที่เลือกในช่อง หรือ default = ทีมที่กำลังกรองอยู่ (เพิ่มของทีมตัวเองได้เลย)
-            const payload = { ...nw, sort_order: items.length + 1 };
-            if (teamed) {
-              let t = (nwTeam || fTeam) || null;
-              // ไม่ใช่หัวหน้า + สังกัดทีมเดียว → บังคับเป็นของทีมตัวเอง (กันเผลอสร้างเป็นของกลาง)
-              if (!isBoss && !unscoped && !myKeys.includes(teamKeyOf(t))) t = myKeys.length === 1 ? myKeys[0] : null;
-              if (!isBoss && !unscoped && !t) return toast.error(trI18n("เลือกทีมของรายการก่อน — เพิ่มรายการ 🌐 ใช้ร่วมทุกทีม ได้เฉพาะหัวหน้า"));
-              payload.team = t;
-            }
-            addRow(table, payload); setNw({}); setNwTeam('');
-          }} style={{ ...btnPri, width: '100%' }}>+ {addLabel}</button>
-        </div>
-        <div style={{ display: 'grid', gap: 6 }}>{shown.map(it => {
-          const ok = canEditRow(it);
-          const ro = { background: 'var(--bg2-surf)', color: 'var(--text2)', cursor: 'default' };
-          return (
-          <div key={it.id} title={ok ? undefined : lockNote(it)}
-            style={{ ...rowGrid, background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 10px', opacity: ok ? 1 : 0.72 }}>
-            {fields.map(fl => <input key={fl.k} defaultValue={it[fl.k] || ''} readOnly={!ok} onBlur={ok ? async e => {
-              const el = e.target, nv = el.value, ov = it[fl.k] || '';
-              if (nv === ov) return;
-              const col = NAME_CASCADE[table]?.[fl.k];   // ชื่อนี้ถูกคัดลอกไปเก็บในใบซ่อมด้วยไหม
-              let targets = { rows: [] };
-              if (col && ov && nv) {
-                targets = await loadRenameTargets(col, ov);
-                if (targets.error) {   // นับปลายทางไม่ได้ = ห้ามเปลี่ยนชื่อ (fail-closed) · คืนค่าเดิมในช่อง
-                  toast.error(`${trI18n("ตรวจใบซ่อมที่ใช้ชื่อเดิมไม่สำเร็จ — ยังไม่เปลี่ยนชื่อ ลองใหม่อีกครั้ง")} (${targets.error})`);
-                  el.value = ov; return;
-                }
-              }
-              if (!await updRow(table, it.id, { [fl.k]: nv })) return;
-              if (col) await cascadeRename(col, ov, nv, targets.rows);
-            } : undefined} style={{ ...inp, ...(ok ? null : ro), width: '100%', minWidth: 0 }} />)}
-            {teamed && (
-              <select value={it.team || ''} disabled={!ok} onChange={async e => await changeTeam(it, e.target.value)}
-                title={ok ? trI18n('ทีมที่ใช้รายการนี้') : lockNote(it)} style={{ ...inp, ...(ok ? null : ro), width: '100%', minWidth: 0 }}>
-                <option value="">{trI18n('ใช้ร่วมทุกทีม')}</option>
-                {teamOpts.map(t => <option key={t.key} value={t.key}>{t.icon || ''} {t.dept_name || trI18n(t.label)}</option>)}
-              </select>
-            )}
-            {/* 👁 ทีมอื่นที่ "เห็น" รายการนี้ด้วย — คนละเรื่องกับเจ้าของ (ที่แก้ได้)
-                ใช้กับเคสงานทับซ้อน JIG MTN ↔ MTN · AM เห็นทุกแถวอยู่แล้วไม่ต้องติ๊ก */}
-            {shared && teamed && (() => {
-              const cur = Array.isArray(it.shared_teams) ? it.shared_teams.map(teamKeyOf) : [];
-              const pickable = teamOpts.filter(t => !seesEverything(t.key) && teamKeyOf(t.key) !== teamKeyOf(it.team));
-              return (
-                <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }} title={trI18n('ทีมอื่นที่เห็นรายการนี้ด้วย (เห็นได้ แต่แก้ไม่ได้)')}>
-                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>👁</span>
-                  {pickable.map(t => {
-                    const on = cur.includes(teamKeyOf(t.key));
-                    return (
-                      <button key={t.key} type="button" disabled={!ok}
-                        onClick={() => updRow(table, it.id, { shared_teams: on ? cur.filter(x => x !== teamKeyOf(t.key)) : [...cur, teamKeyOf(t.key)] })}
-                        style={{ padding: '3px 7px', borderRadius: 'var(--r-md)', fontSize: 11, fontWeight: 700, cursor: ok ? 'pointer' : 'not-allowed',
-                          border: `1px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent-dim)' : 'var(--bg3)',
-                          color: on ? 'var(--accent)' : 'var(--muted)', opacity: ok ? 1 : 0.6 }}>
-                        {t.icon || ''}{(t.dept_name || trI18n(t.label) || '').replace(' MTN', '')}
-                      </button>);
-                  })}
-                </div>);
-            })()}
-            <div />
-            {ok
-              ? <DeleteButton style={{ justifySelf: 'end' }} onClick={() => delRow(table, it.id)} title={trI18n('ลบ')} />
-              : <span title={lockNote(it)} style={{ justifySelf: 'end', fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{trI18n('ดูอย่างเดียว')}</span>}
-          </div>); })}
-          {!shown.length && <div style={{ color: 'var(--muted)', fontSize: 13, padding: 12 }}>
-            {trI18n("ไม่มีรายการของทีมนี้ — เพิ่มด้านบน (หรือเลือก \"ทุกทีม\" เพื่อดูของทีมอื่น")})
-          </div>}
-        </div>
-        </div>
-        </div>
-      </div>
+      <MasterTable key={table} rows={items} onRefresh={reload} minWidth={760}
+        note={(note || gapNote || ownNote) ? <>{note}{gapNote}{ownNote}</> : null}
+        filter={teamed ? { all: trI18n(ALL.team), options: teamOpts.map(teamOf), apply: filterByTeam } : undefined}
+        canAdd addTitle={addLabel} editTitle={trI18n('แก้ไขรายการ')} emptyText="ยังไม่มีรายการ"
+        cols={[
+          ...fields.map((fl, i) => ({ k: fl.k, label: fl.label, grow: i === fields.length - 1, render: i === 0 ? r => <b>{r[fl.k] || '—'}</b> : undefined })),
+          ...(teamed ? [{ k: 'team', label: 'ทีมเจ้าของ', text: r => teamNameOf(r.team), render: r => teamNameOf(r.team) }] : []),
+          ...(shared ? [{ k: 'shared_teams', label: 'ทีมที่เห็นด้วย', text: r => sharedOf(r).map(teamNameOf).join(' '), render: r => sharedOf(r).map(teamNameOf).join(', ') || '—' }] : []),
+        ]}
+        lockOf={r => (canEditRow(r) ? null : lockNote(r))}
+        form={[
+          ...fields.map((fl, i) => ({ k: fl.k, label: fl.label, required: i === 0 && 'add', placeholder: fl.ph, span: fl.span })),
+          ...(teamed ? [{ k: 'team', label: 'ทีมเจ้าของ (ทีมที่แก้ได้)', type: 'select', span: true, options: row => [
+            /* เพิ่มของกลางได้เฉพาะหัวหน้า — คนทีมเดียวเพิ่มได้แต่ของทีมตัวเอง · แก้แถวเดิม = เลือกได้ทุกทีม (มีคำเตือนก่อนย้าย) */
+            ...(row || isBoss || unscoped ? [{ value: '', label: 'ใช้ร่วมทุกทีม' }] : []),
+            ...teamOpts.filter(t => row || isBoss || unscoped || myKeys.includes(teamKeyOf(t.key))).map(teamOf)] }] : []),
+          ...(shared ? [{ k: 'shared_teams', label: 'ทีมอื่นที่เห็นรายการนี้ด้วย (เห็นได้ แต่แก้ไม่ได้)', type: 'chips', span: true, options: (row, d) => sharedOpts(d.team) }] : []),
+        ]}
+        draftOf={(r, fTeam) => ({
+          ...Object.fromEntries(fields.map(fl => [fl.k, r?.[fl.k] || ''])),
+          team: r ? (teamOpts.find(t => sameTeam(t.key, r.team))?.key || '') : (isBoss || unscoped || myKeys.includes(teamKeyOf(fTeam)) ? fTeam : teamOpts.find(t => myKeys.includes(teamKeyOf(t.key)))?.key || ''),
+          shared_teams: sharedOf(r),
+        })}
+        onSave={save} onDelete={r => delRow(table, r.id)} />
     );
   };
 
@@ -5461,8 +5358,8 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
       + `⚠️ ${trI18n("ตัวนับเลขรันผูกกับรหัส — เปลี่ยนแล้วเลขจะ**เริ่มใหม่จาก 1** (ตอนนี้อยู่ที่")} ${t.last_seq})\n`
       + (trI18n('และเลขใหม่อาจซ้ำกับใบเก่าที่ออกไปแล้ว · ยืนยันหรือไม่') + '?'))) { loadMoSeq(); return; }
     const { error } = await supabaseDR.from('mtn_teams').update({ mo_code: c }).eq('id', t.id);
-    if (error) return toast.error(error.message);
-    toast.success(trI18n("บันทึกรหัสทีมแล้ว")); loadMoSeq();
+    if (error) return void toast.error(error.message);
+    toast.success(trI18n("บันทึกรหัสทีมแล้ว")); loadMoSeq(); return true;
   };
   /* เขียนลง **คีย์จริง** (`t.seqKey`) ไม่ใช่ `mo_code` ดิบ — ไม่งั้นทีมรายเดือนกรอกแล้วไม่มีผล */
   const saveMoSeq = async (t, val) => {
@@ -5470,69 +5367,66 @@ function MasterTab({ techs, parts, problemTypes, itemTypes, repairTypes = [], la
        (audit 15/10) · ไม่ผูกทีม = ไม่บล็อก */
     const tw = canWriteTeam(userTeams, t?.key || t?.dept_name, { role, allUnits });
     if (!tw.ok) { toast.info(teamBlockText(tw, trI18n("เลขเอกสารของทีมนี้"))); return; }
-    if (!t.seqKey) return toast.error(trI18n("ยังตัดสินคีย์ตัวนับของทีมนี้ไม่ได้ (อ่านเวลาไม่ออก) — ยังไม่บันทึก"));
+    if (!t.seqKey) return void toast.error(trI18n("ยังตัดสินคีย์ตัวนับของทีมนี้ไม่ได้ (อ่านเวลาไม่ออก) — ยังไม่บันทึก"));
     const n = Math.max(0, parseInt(val, 10) || 0);
     const { error } = await supabaseDR.from('mtn_mo_seq').upsert({ team_code: t.seqKey, last_seq: n, updated_at: new Date().toISOString() }, { onConflict: 'team_code' });
-    if (error) return toast.error(error.message);
-    toast.success(trI18n("บันทึกเลขล่าสุดแล้ว")); loadMoSeq();
+    if (error) return void toast.error(error.message);
+    toast.success(trI18n("บันทึกเลขล่าสุดแล้ว")); loadMoSeq(); return true;
   };
-  const MoSeqList = () => (
-    <div>
-      <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.7 }}>
+  /* เลขถัดไปคำนวณจาก moNoOf() ตัวเดียวกับที่ mirror RPC — คืน null = ตัดสินไม่ได้ ห้ามเดา */
+  const nextMo = (t) => moNoOf(t, { seq: (t.last_seq || 0) + 1, monthSeq: t.monthKey ? (t.month_seq || 0) + 1 : null, at: t.at });
+  const moSeqTable = () => (moErr
+    ? <div style={{ color: 'var(--muted)', padding: 16, background: 'var(--bg2)', borderRadius: 'var(--r-md)' }}>{trI18n('⚠️ ยังไม่ได้ apply migration เลข MO ต่อทีม (')}<code>20260724_mtn_mo_per_team.sql</code>) — apply {trI18n("ก่อนถึงจะตั้งค่าได้")}</div>
+    : <MasterTable key="mo" rows={moRows} onRefresh={loadMoSeq} minWidth={980}
+        note={<>
         {trI18n("เลข MO ออกตอน")} <b>{trI18n('รับงาน (ขั้น 2)')}</b> {trI18n('— ระบบออกให้ที่เดียว')} <b>{trI18n('ไม่ต้องจด/จองเลขเอง')}</b><br />
         <b>{trI18n('แต่ละทีมใช้คนละรูปแบบ')}</b> {trI18n("ตามฟอร์มกระดาษของทีมนั้น (ดูเลขถัดไปจริงของแต่ละทีมด้านล่าง) · ตั้ง \"เลขล่าสุด\" เพื่อ")}<b>{trI18n('ต่อจากระบบเดิม')}</b> — {trI18n("ใส่เลขที่ออกไปแล้วล่าสุด ใบถัดไปจะนับต่อจากนั้น")}
-      </div>
-      {moErr ? <div style={{ color: 'var(--muted)', padding: 16, background: 'var(--bg2)', borderRadius: 'var(--r-md)' }}>{trI18n('⚠️ ยังไม่ได้ apply migration เลข MO ต่อทีม (')}<code>20260724_mtn_mo_per_team.sql</code>) — apply {trI18n("ก่อนถึงจะตั้งค่าได้")}</div> :
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {moRows.map(t => (
-            <div key={t.id} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 12px' }}>
-              <div style={{ flex: '1 1 150px', minWidth: 0 }}>
-                <b style={{ fontSize: 13 }}>{t.dept_name}</b>
-                {/* รูปแบบของทีมนี้มาจาก moFormatHint() — ห้ามพิมพ์รูปแบบซ้ำในหน้า */}
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n(t.hint)?.title} · {trI18n(t.hint)?.detail}</div>
-              </div>
-              <label style={{ fontSize: 11.5, color: 'var(--muted)' }}>{trI18n('รหัส')} <input defaultValue={t.mo_code || ''} onBlur={e => saveMoCode(t, e.target.value)} style={{ ...inp, width: 74, marginLeft: 4, textTransform: 'uppercase', fontWeight: 700 }} /></label>
-              <label style={{ fontSize: 11.5, color: 'var(--muted)' }}>{trI18n('เลขล่าสุด')} <input type="number" min="0" defaultValue={t.last_seq} onBlur={e => Number(e.target.value) !== t.last_seq && saveMoSeq(t, e.target.value)} style={{ ...inp, width: 96, marginLeft: 4 }} /></label>
-              {/* 🔴 เลขถัดไปคำนวณจาก moNoOf() ตัวเดียวกับที่ mirror RPC — คืน null = ตัดสินไม่ได้ ห้ามเดา */}
-              {(() => {
-                const next = moNoOf(t, { seq: (t.last_seq || 0) + 1, monthSeq: t.monthKey ? (t.month_seq || 0) + 1 : null, at: t.at });
-                return next
-                  ? <span style={{ fontSize: 11.5, color: 'var(--accent)' }}>{trI18n('ถัดไป:')} <b>{next}</b></span>
-                  : <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{trI18n('⚠️ ตัดสินเลขถัดไปไม่ได้')}</span>;
-              })()}
-              {/* ลำดับเดือน = ตัวนับคนละตัว (รีเซ็ตเองทุกเดือน) — โชว์ให้เห็นว่าเดือนนี้ออกไปแล้วกี่ใบ */}
-              {t.monthKey && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('เดือนนี้ออกแล้ว')} <b>{t.month_seq}</b> {trI18n('ใบ')}</span>}
-              {/* คีย์ตัวนับจริง — ไว้สอบกลับว่าช่องนี้ไปเขียนที่ไหน (ทีมรายเดือนคนละคีย์ทุกเดือน) */}
-              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{trI18n('ตัวนับ:')} <code>{t.seqKey || '—'}</code></span>
-            </div>
-          ))}
-          {!moRows.length && <div style={{ color: 'var(--muted)' }}>{trI18n('ยังไม่มีทีมในตาราง mtn_teams')}</div>}
-        </div>}
-    </div>
-  );
+        </>}
+        addWhy="ทีมมาจากทะเบียนทีมช่าง" editTitle={trI18n('แก้ไขเลขรัน MO')} emptyText="ยังไม่มีทีมในตาราง mtn_teams"
+        cols={[
+          { k: 'dept_name', label: 'ทีม', render: t => <b>{t.dept_name}</b> },
+          { k: 'mo_code', label: 'รหัส', align: 'center' },
+          { k: 'last_seq', label: 'เลขล่าสุด', align: 'right', render: t => t.last_seq },
+          { k: 'next', label: 'เลขถัดไป', text: t => nextMo(t) || '', render: t => nextMo(t) || <span style={{ color: 'var(--amber)' }}>{trI18n('⚠️ ตัดสินเลขถัดไปไม่ได้')}</span> },
+          /* ลำดับเดือน = ตัวนับคนละตัว (รีเซ็ตเองทุกเดือน) */
+          { k: 'month_seq', label: 'เดือนนี้ออกแล้ว (ใบ)', align: 'right', render: t => (t.monthKey ? t.month_seq : '—') },
+          /* รูปแบบของทีมนี้มาจาก moFormatHint() — ห้ามพิมพ์รูปแบบซ้ำในหน้า */
+          { k: 'hint', label: 'รูปแบบ', grow: true, text: t => t.hint?.title, render: t => `${trI18n(t.hint)?.title || ''} · ${trI18n(t.hint)?.detail || ''}` },
+          { k: 'seqKey', label: 'ตัวนับ' },
+        ]}
+        lockOf={t => { const tw = canWriteTeam(userTeams, t.key || t.dept_name, { role, allUnits }); return tw.ok ? null : teamBlockText(tw, trI18n("เลขเอกสารของทีมนี้")); }}
+        form={[
+          { k: 'mo_code', label: 'รหัส' },
+          { k: 'last_seq', label: 'เลขล่าสุด', type: 'number', help: 'เลขที่ออกไปแล้วล่าสุด ใบถัดไปนับต่อจากนี้' },
+        ]}
+        draftOf={t => ({ mo_code: t?.mo_code || '', last_seq: String(t?.last_seq ?? 0) })}
+        onSave={async (d, t) => {
+          if (!d.mo_code.trim() && t.mo_code) { toast.error(trI18n('ใส่รหัสทีมก่อน')); return false; }
+          const code = d.mo_code.trim().toUpperCase() !== (t.mo_code || ''), seq = Number(d.last_seq) !== t.last_seq;
+          /* รหัส = คีย์ของตัวนับ ⇒ เปลี่ยนรหัสแล้วเลขล่าสุดต้องลงคีย์ใหม่ — บันทึกทีละอย่างกันเขียนลงตัวนับเก่า */
+          if (code && seq) { toast.error(trI18n('แก้รหัสกับเลขล่าสุดพร้อมกันไม่ได้ — บันทึกรหัสก่อน แล้วเปิดแก้เลขอีกครั้ง')); return false; }
+          if (code) return await saveMoCode(t, d.mo_code);
+          return !seq || await saveMoSeq(t, d.last_seq);
+        }} />);
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {[['tech', trI18n("👷 ช่าง (ทุกทีม)")], ['labor', trI18n("💰 ค่าแรงมาตรฐาน")], ['mo', trI18n("🔢 เลขรัน MO")], ['gl', trI18n("💳 รหัส GL")], ['prob', trI18n("🛑 ลักษณะปัญหา")], ['item', trI18n("⚙️ ชนิดอุปกรณ์")], ['repair', trI18n("🔧 ประเภทงานซ่อม")], ['fmode', trI18n("🩺 อาการเสีย")], ['audit', trI18n("📜 ประวัติการแก้ไข")]].map(([k, t]) =>
-          <button key={k} onClick={() => setSub(k)} style={{ ...(sub === k ? btnPri : btnGhost), padding: '7px 14px', fontSize: 12.5 }}>{t}</button>)}
-      </div>
-      {sub === 'tech' && TechList()}
-      {sub === 'labor' && LaborList()}
-      {sub === 'mo' && MoSeqList()}
+      {/* แท็บชั้นใน = TabBar เฉยๆ — ใช้ PageHeader ซ้อนแล้วปุ่มบนขึ้นซ้ำ 2 แถว */}
+      <TabBar size="sm" scroller style={{ marginBottom: 10 }} value={sub} onChange={setSub} tabs={[
+        { key: 'tech', label: 'ช่าง' }, { key: 'labor', label: 'ค่าแรงมาตรฐาน' }, { key: 'mo', label: 'เลขรัน MO' }, { key: 'gl', label: 'รหัส GL' },
+        { key: 'prob', label: 'ลักษณะปัญหา' }, { key: 'item', label: 'ชนิดอุปกรณ์' }, { key: 'repair', label: 'ประเภทงานซ่อม' }, { key: 'fmode', label: 'อาการเสีย' }, { key: 'audit', label: 'ประวัติการแก้ไข' }]} />
+      {sub === 'tech' && techTable()}
+      {sub === 'labor' && laborTable()}
+      {sub === 'mo' && moSeqTable()}
       {sub === 'fmode' && <FailureModeMaster canEdit={can('mtn_repair', 'manage_master', role)} repairTypes={repairTypes} onReload={reload} />}
       {sub === 'gl' && <MtnGlMaster canEdit={can('mtn_repair', 'manage_master', role)} fullName={fullName} />}
       {sub === 'audit' && <MasterAuditLog teams={mtnTeams.length ? mtnTeams : DEFAULT_TEAMS} />}
-      {sub === 'prob' && <SimpleList table="mtn_problem_types" items={problemTypes} addLabel={trI18n("เพิ่มปัญหา")} shared
-        fields={[{ k: 'group_name', ph: 'กลุ่มใหญ่ (เช่น ระบบลม)', w: 190 }, { k: 'characteristic', ph: 'หัวข้อย่อย', w: 220 }, { k: 'detail', ph: 'คำอธิบาย', w: 260 }]} />}
-      {sub === 'item' && <SimpleList table="mtn_item_types" items={itemTypes} addLabel={trI18n("เพิ่มชนิด")} shared fields={[{ k: 'name', ph: 'ชนิดอุปกรณ์', w: 240 }]} />}
-      {sub === 'repair' && (<>
-        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8 }}>
-          ⚠️ {trI18n("รหัสย่อถูกใช้เป็นส่วนหนึ่งของเลข MO (เช่น")} <code>MTN-<b>BM</b>-060826-0001</code>) — {trI18n("เปลี่ยนแล้วมีผลกับใบที่ออกเลขใหม่เท่านั้น ใบเก่าคงเดิม")}
-        </div>
-        <SimpleList table="mtn_repair_types" items={repairTypes} addLabel={trI18n("เพิ่มประเภท")}
-          fields={[{ k: 'name', ph: 'ประเภทงานซ่อม (เช่น Breakdown)', w: 260 }, { k: 'prefix', ph: 'รหัสย่อ BM/CM/PM', w: 150 }]} />
-      </>)}
+      {sub === 'prob' && simpleTable({ tbl: 'mtn_problem_types', items: problemTypes, addLabel: trI18n("เพิ่มปัญหา"), shared: true,
+        fields: [{ k: 'group_name', label: 'กลุ่มใหญ่', ph: 'เช่น ระบบลม' }, { k: 'characteristic', label: 'หัวข้อย่อย' }, { k: 'detail', label: 'คำอธิบาย', span: true }] })}
+      {sub === 'item' && simpleTable({ tbl: 'mtn_item_types', items: itemTypes, addLabel: trI18n("เพิ่มชนิด"), shared: true, fields: [{ k: 'name', label: 'ชนิดอุปกรณ์', span: true }] })}
+      {sub === 'repair' && simpleTable({ tbl: 'mtn_repair_types', items: repairTypes, addLabel: trI18n("เพิ่มประเภท"),
+        note: <div>{trI18n("รหัสย่อถูกใช้เป็นส่วนหนึ่งของเลข MO (เช่น")} <code>MTN-<b>BM</b>-060826-0001</code>) — {trI18n("เปลี่ยนแล้วมีผลกับใบที่ออกเลขใหม่เท่านั้น ใบเก่าคงเดิม")}</div>,
+        fields: [{ k: 'name', label: 'ประเภทงานซ่อม', ph: 'เช่น Breakdown' }, { k: 'prefix', label: 'รหัสย่อ', ph: 'BM/CM/PM' }] })}
     </div>
   );
 }

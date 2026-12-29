@@ -13,6 +13,7 @@
    🔴 ยกเลิก = status 'cancelled' + เหตุผล — ไม่มีปุ่มลบ (RLS ไม่เปิด DELETE)
    สิทธิ์: เปิด/กรอกเลข/สั่ง/รับ PR = `mtn_repair:service` · ทะเบียน GL = `mtn_repair:manage_master` (ไม่มีคีย์ใหม่)
    ══════════════════════════════════════════════════════════════════════════════════════ */
+import MasterTable from './MasterTable';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { UserContext } from '../App';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -823,19 +824,24 @@ export function MtnPrBoard({ parts = [], fullName, canEdit = false, onStockChang
 export function MtnGlMaster({ canEdit = false, fullName }) {
   const [rows, setRows] = useState([]);
   const [err, setErr] = useState(null);
-  const [n, setN] = useState({ category: 'service', gl_code: '', name: '' });
   const load = useCallback(async () => {
     const r = await loadGlCodes(); setErr(r.error?.message || null); setRows(r.rows);
   }, []);
   useEffect(() => { load(); }, [load]);
-  const add = async () => {
-    if (!n.gl_code.trim()) return toast.error(tr("ใส่รหัส GL"));
-    if (checkWrite(await supabaseDR.from('mtn_gl_codes').insert({ ...n, gl_code: n.gl_code.trim(), updated_by_name: fullName || null }), tr("เพิ่มรหัส GL"))) {
-      setN(p => ({ ...p, gl_code: '', name: '' })); load();
-    }
+  const add = async (d) => {
+    if (!checkWrite(await supabaseDR.from('mtn_gl_codes').insert({ category: d.category, gl_code: d.gl_code.trim(), name: d.name, updated_by_name: fullName || null }), tr("เพิ่มรหัส GL"))) return false;
+    load(); return true;
   };
   const upd = async (id, patch) => {
-    if (checkWriteRows(await supabaseDR.from('mtn_gl_codes').update({ ...patch, updated_at: new Date().toISOString(), updated_by_name: fullName || null }).eq('id', id).select('id'), tr("แก้รหัส GL"))) load();
+    if (!checkWriteRows(await supabaseDR.from('mtn_gl_codes').update({ ...patch, updated_at: new Date().toISOString(), updated_by_name: fullName || null }).eq('id', id).select('id'), tr("แก้รหัส GL"))) return false;
+    load(); return true;
+  };
+  const save = async (d, g) => {
+    if (!g) return await add(d);
+    const patch = {};
+    if (d.gl_code.trim() !== g.gl_code) patch.gl_code = d.gl_code.trim();
+    if (d.name !== (g.name || '')) patch.name = d.name;
+    return !Object.keys(patch).length || await upd(g.id, patch);
   };
   const setDefault = async (g) => {
     // ตั้งต้นได้ตัวเดียวต่อหมวด — ปลดตัวอื่นในหมวดก่อน
@@ -843,43 +849,35 @@ export function MtnGlMaster({ canEdit = false, fullName }) {
     for (const o of others) if (!checkWrite(await supabaseDR.from('mtn_gl_codes').update({ is_default: false }).eq('id', o.id), tr("ปลดรหัสตั้งต้น"))) return;
     upd(g.id, { is_default: !g.is_default });
   };
+  const known = (r) => GL_CATEGORIES.some(c => c.key === r.category);
+  const catLabel = (k) => { const c = GL_CATEGORIES.find(x => x.key === k); return c ? tr(c.label) : k; };
+  const emptyCats = GL_CATEGORIES.filter(c => !rows.some(r => r.category === c.key));
   return (
     <div>
-      <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.7 }}>
-        {tr("รหัส GL ของงานช่าง — ใบขอซื้อ (PR) เติมรหัส")} <b>{tr('ตั้งต้นของหมวด')}</b> {tr("ให้เอง (แก้ทับในใบได้")}):
-        <b> {tr('งานบริการ')}</b> = {tr("จ้างภายนอก/ส่งซ่อม")} · <b>{tr('อะไหล่โรงงาน')}</b> = {tr("ซื้ออะไหล่เข้าคลัง · รอไฟล์ GL จากฝ่ายบัญชี/MTN มาเติม · ลบ = ปิดใช้งาน (PR เก่ายังอ่านรหัสเดิมได้")})
-      </div>
       {err && <div style={{ color: 'var(--red)', fontSize: 12, marginBottom: 8 }}>{tr('⚠ โหลดทะเบียน GL ไม่สำเร็จ:')} {err}</div>}
-      {canEdit && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-          <select value={n.category} onChange={e => setN(p => ({ ...p, category: e.target.value }))} style={{ ...inp, width: 210 }}>
-            {GL_CATEGORIES.map(c => <option key={c.key} value={c.key}>{tr(c.label)}</option>)}
-          </select>
-          <input value={n.gl_code} onChange={e => setN(p => ({ ...p, gl_code: e.target.value }))} placeholder={tr('รหัส GL')} style={{ ...inp, width: 140, fontFamily: 'monospace' }} />
-          <input value={n.name} onChange={e => setN(p => ({ ...p, name: e.target.value }))} placeholder={tr('ชื่อบัญชี')} style={{ ...inp, width: 240 }} />
-          <button onClick={add} style={btnPri}>{tr('+ เพิ่ม')}</button>
-        </div>
-      )}
-      {GL_CATEGORIES.map(c => {
-        const list = rows.filter(r => r.category === c.key);
-        return (
-          <div key={c.key} style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 4 }}>{tr(c.label)} ({list.length})</div>
-            {!list.length && <div style={{ fontSize: 11.5, color: 'var(--amber)' }}>{tr('⚠ ยังไม่มีรหัสในหมวดนี้')}</div>}
-            {list.map(g => (
-              <div key={g.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '5px 8px', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', marginBottom: 4 }}>
-                <input defaultValue={g.gl_code} disabled={!canEdit} onBlur={e => e.target.value.trim() && e.target.value.trim() !== g.gl_code && upd(g.id, { gl_code: e.target.value.trim() })} style={{ ...inp, width: 140, fontFamily: 'monospace', fontWeight: 700 }} />
-                <input defaultValue={g.name || ''} disabled={!canEdit} onBlur={e => e.target.value !== (g.name || '') && upd(g.id, { name: e.target.value })} style={{ ...inp, flex: 1, minWidth: 160 }} />
-                <button disabled={!canEdit} onClick={() => setDefault(g)} style={{ ...(g.is_default ? btnPri : btnGhost), padding: '5px 10px' }}>{g.is_default ? tr('★ ตั้งต้น') : tr('☆ ตั้งเป็นตั้งต้น')}</button>
-                {canEdit && <button onClick={async () => await askConfirm(`${tr("ปิดใช้งาน")} GL ${g.gl_code}?`) && upd(g.id, { is_active: false })} style={{ ...btnGhost, color: 'var(--muted)' }}>{tr('ปิดใช้งาน')}</button>}
-              </div>
-            ))}
-          </div>
-        );
-      })}
-      {rows.filter(r => !GL_CATEGORIES.some(c => c.key === r.category)).length > 0 && (
-        <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('หมวดอื่น:')} {rows.filter(r => !GL_CATEGORIES.some(c => c.key === r.category)).map(r => `${r.gl_code} (${r.category})`).join(' · ')}</div>
-      )}
+      <MasterTable rows={rows} onRefresh={load} canAdd={canEdit} canEdit={canEdit} addWhy="ไม่มีสิทธิ์แก้ข้อมูลหลัก"
+        addTitle={tr('เพิ่มรหัส GL')} editTitle={tr('แก้ไขรหัส GL')} emptyText={err ? 'โหลดทะเบียนไม่สำเร็จ' : 'ยังไม่มีรหัส'}
+        note={<>
+        {tr("รหัส GL ของงานช่าง — ใบขอซื้อ (PR) เติมรหัส")} <b>{tr('ตั้งต้นของหมวด')}</b> {tr("ให้เอง (แก้ทับในใบได้")}):
+        <b> {tr('งานบริการ')}</b> = {tr("จ้างภายนอก/ส่งซ่อม")} · <b>{tr('อะไหล่โรงงาน')}</b> = {tr("ซื้ออะไหล่เข้าคลัง · รอไฟล์ GL จากฝ่ายบัญชี/MTN มาเติม · ปุ่มลบ = ปิดใช้งาน (PR เก่ายังอ่านรหัสเดิมได้")})
+          {!err && !!emptyCats.length && <div style={{ color: 'var(--amber)' }}>{tr('ยังไม่มีรหัสในหมวด')}: {emptyCats.map(c => tr(c.label)).join(' · ')}</div>}
+        </>}
+        filter={{ all: tr('ทุกหมวด'), options: GL_CATEGORIES.map(c => ({ value: c.key, label: c.label })), apply: (l, v) => l.filter(r => r.category === v) }}
+        cols={[
+          { k: 'category', label: 'หมวด', text: r => catLabel(r.category), render: r => catLabel(r.category) },
+          { k: 'gl_code', label: 'รหัส GL', render: r => <b>{r.gl_code}</b> },
+          { k: 'name', label: 'ชื่อบัญชี', grow: true },
+          { k: 'is_default', label: 'ตั้งต้นของหมวด', align: 'center', text: r => (r.is_default ? tr('ตั้งต้น') : ''), render: r => (r.is_default ? tr('ตั้งต้น') : '—') },
+        ]}
+        lockOf={r => (known(r) ? null : tr('หมวดนี้ไม่ได้ใช้ในใบขอซื้อ — ดูได้อย่างเดียว'))}
+        form={[
+          { k: 'category', label: 'หมวด', type: 'select', span: true, readOnly: row => !!row, options: GL_CATEGORIES.map(c => ({ value: c.key, label: c.label })) },
+          { k: 'gl_code', label: 'รหัส GL', required: true }, { k: 'name', label: 'ชื่อบัญชี' },
+        ]}
+        draftOf={(r, f) => ({ category: r?.category || f || 'service', gl_code: r?.gl_code || '', name: r?.name || '' })}
+        onSave={save} deleteLabel="ปิดใช้งาน"
+        onDelete={async g => await askConfirm(`${tr("ปิดใช้งาน")} GL ${g.gl_code}?`) && upd(g.id, { is_active: false })}
+        rowTools={[{ key: 'default', label: g => (g?.is_default ? 'ยกเลิกตั้งต้น' : 'ตั้งเป็นตั้งต้น'), run: setDefault }]} />
     </div>
   );
 }

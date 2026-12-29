@@ -61,7 +61,7 @@
 /* ─── ธีมสว่าง ─── */
 [data-theme="light"] {
   --bg3:      #eef2ef;
-  --border:   #e2e7e3;
+  --border:   #c9d3cc;   /* 29/12 user เลือก "ข ขอบเข้มขึ้นทุกจุด" (เดิม #e2e7e3 = `--c-line` ของ STD จางเกินบนพื้นหน้า) */
   --border2:  #c9d3cc;
 
   --green: #1a5c38;
@@ -83,8 +83,23 @@
   --text2:  #3d4a41;
   --muted:  #5f6b63;
 
-  --bg3-top:     #f3f6f4;  --bg3-bot:     #eef2ef;
+  /* 29/12 (user "ดูยาก โทนสี เส้นขอบ") แผงรอง = `--c-panel-2` ของ STD สีเดียว — เดิมไล่เฉดเทาเกือบเท่าพื้นหน้า (#f3f5f3) แถว/แผงจมหาย */
+  --bg3-top:     #f7f9f7;  --bg3-bot:     #f7f9f7;
+  --card-top:    #ffffff;  --card-bot:    #ffffff;
+  --bg2-top:     #ffffff;  --bg2-bot:     #ffffff;
   --modal-top:   #ffffff;  --modal-bot:   #ffffff;  --panel-2: #f7f9f7;
+}
+
+/* 29/12 ช่องกรอก/ปุ่มในเนื้อหน้า ธีมสว่าง = STD §ฟอร์ม/ปุ่ม: ช่อง `--c-panel-2` · ปุ่มพื้นขาว · ขอบเข้ม `--c-line-strong` ทั้งคู่
+   (เดิมใช้สีพื้นหน้า + ขอบจาง = มองไม่ออกว่าตรงไหนกรอก/กดได้) · เปลี่ยนค่าตัวแปรที่ตัวมันเองแบบเดียวกับ popup ข้างล่าง ไม่แตะโค้ดหน้า */
+[data-theme="light"] .page-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  --bg: var(--panel-2);
+  --bg3: var(--panel-2);
+  --border: var(--border2);
+}
+[data-theme="light"] .page-content button {
+  --bg3: var(--card);
+  --border: var(--border2);
 }
 
 /* ─── Factory HMI ─── */
@@ -156,6 +171,9 @@
 .table-sticky table tbody td:last-child {
   box-shadow: none;
 }
+
+/* 29/12 แถวสุดท้ายชนขอบกล่อง ⇒ ไม่มีเส้นล่างของตัวเอง (user "เส้นขอบยังซ้ำทับกัน") */
+:is(.table-sticky, .card, div[style*="border: 1px solid"][style*="overflow-x: auto"]) > table > tbody:last-child > tr:last-child > td { border-bottom: none !important; }
 
 /* 24/12 หัวตาราง = ตัวหนังสือหลัก (STD `table.ui-table thead th { color: var(--c-fg) }`)
    หน้า/ชิ้นส่วนเก่าหลายสิบไฟล์ใส่ inline `color: var(--muted)` ที่ th ⇒ บนพื้น --core-head ธีมสว่างเหลือ 4.18 (ต่ำกว่า 4.5)
