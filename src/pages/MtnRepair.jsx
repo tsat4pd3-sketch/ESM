@@ -29,7 +29,9 @@ import DraftBar from '../components/DraftBar';
 import { useFormDraft } from '../utils/useFormDraft';   // 💾 ร่างที่กรอกค้าง — กู้ได้ถ้าหน้าหลุด (27/11)
 import StepFlow from '../components/StepFlow';
 import StepTable, { StepStrip } from '../components/StepTable';
-import { MO_STEPS, MO_STEP_KEYS, moStepKeyOf, moStepRow, sortByStep, countSteps, orderSection } from '../utils/moStepTable';
+import MoOverview from '../components/MoOverview';
+import { MO_STEPS, MO_STEP_KEYS, moStepKeyOf, moStepRow, sortByStep, orderSection } from '../utils/moStepTable';
+import { repairUnits } from '../utils/moOverview';
 import { can, canDelete, isActionSeeded, isSharedAccount } from '../utils/permissions';
 import { ackWaitsOnMe, signWaitsOnMe } from '../utils/myQueue';   // ✍️ กฎ "ใบนี้รอเราเซ็นไหม" ที่เดียว (23/11 · sign 27/11)
 import { confirmSign, needsSignConfirm } from '../utils/signConfirm';
@@ -503,6 +505,7 @@ export default function MtnRepair() {
   const isMobile = useIsMobile();   // 📱 รายการ = การ์ดต่อใบ (15/10 · docs/MOBILE-UX-STANDARD.md §4 ชนิด B)
   // แท็บผูก ?tab= (แชร์ลิงก์/refresh/Back อยู่แท็บเดิม) — ข้อมูลหลัก อยู่ท้ายสุดและโผล่ตามสิทธิ์
   const TAB_DEFS = [
+    { key: 'overview', label: 'ภาพรวม' },   // 30/12 (user) งานซ่อมของแต่ละหน่วย · เปิดหน้ามายังเจอ "รายการ MO" เหมือนเดิม
     { key: 'list', label: 'รายการ MO' },
     ...(can('mtn_repair', 'manage_master', role) ? [{ key: 'master', label: 'ข้อมูลหลัก' }] : []),
   ];
@@ -1032,33 +1035,25 @@ const HANDOFF_CAP = 2000;
   }, [beforeWaitDated]);
 
   const shown = useMemo(() => (dateOff ? shownNoDate : shownNoDate.filter(inRange)), [shownNoDate, inRange, dateOff]);
-  /* 🧭 ตัวเลขบนหัวขั้น / ปุ่มทีม = ใบที่เหลือหลังกรองอย่างอื่น ยกเว้นตัวมันเอง — กดแล้วได้จำนวนตามที่ปุ่มบอก */
-  const without = useCallback((...skip) => {
-    const on = [...baseFilters, ...queueFilters].filter(f => f.on && !skip.includes(f.key));
-    return orders.filter(o => on.every(f => f.test(o)) && (dateOff || inRange(o)));
-  }, [orders, baseFilters, queueFilters, dateOff, inRange]);
-  const stepCols = useMemo(() => {
-    const n = countSteps(without('step'));
-    return MO_STEPS.map(x => ({ ...x, n: n[x.key] }));
-  }, [without]);
+  /* 🔘 ปุ่มทีมซ่อม — ไม่มีจำนวนใบบนปุ่ม/หัวขั้น (30/12 · user "ตัวเลขไม่แสดงที่นี่") จำนวนอยู่ที่แท็บ "ภาพรวม" ที่เดียว
+     ฝ่ายผลิตที่ไม่ใช่ PD3/PD4 ขึ้นปุ่มเมื่อมีใบหลังกรองอย่างอื่น · กติกาอยู่ `repairUnits()` ใช้ร่วมกับภาพรวม */
+  const unitOpt = useMemo(() => ({
+    depts: mtnDepts, isLineTeam: isAmTeam, codeOf: moCodeOf, nameOf: deptNameOf, secOf,
+    teamOf: (o) => teamKeyOf(o.mtn_dept || deptForItem(o.item_type)),
+  }), [mtnDepts, secOf]);
   const teamBtns = useMemo(() => {
-    const rows = without('dept', 'psec');
-    const teamOf = (o) => teamKeyOf(o.mtn_dept || deptForItem(o.item_type));
-    const out = [{ value: '', label: 'ทั้งหมด', n: rows.length }];
-    const rank = (k) => (['JIG', 'DIE', 'MTN'].indexOf(moCodeOf(k)) + 1) || 9;   // ลำดับที่ user ขอ · ทีมใหม่ในทะเบียนต่อท้าย
-    const special = mtnDepts.filter(k => !isAmTeam(k)).sort((a, b) => rank(a) - rank(b));
-    for (const k of special) out.push({ value: k, label: moCodeOf(k) || deptNameOf(k), title: deptNameOf(k), n: rows.filter(o => teamOf(o) === k).length });
-    for (const k of mtnDepts.filter(isAmTeam)) {
-      const mine = rows.filter(o => teamOf(o) === k);
-      /* PD3 · PD4 มีช่างประจำไลน์ (user 29/12) · ฝ่ายอื่นขึ้นปุ่มเมื่อมีใบจริงเท่านั้น จะได้ไม่มีใบที่หาไม่เจอ */
-      const secs = [...new Set(['PD3', 'PD4', ...mine.map(secOf), ...(fDept === k && fProdSec ? [fProdSec] : [])])].filter(Boolean).sort();
-      for (const x of secs) out.push({ value: `${k}|${x}`, label: x, title: `${deptNameOf(k)} ${x}`, n: mine.filter(o => secOf(o) === x).length });
-      const rest = mine.filter(o => !secOf(o)).length;
-      if (rest || (fDept === k && !fProdSec)) out.push({ value: k, label: moCodeOf(k) || deptNameOf(k), title: `${deptNameOf(k)} ${trI18n('ทุกฝ่าย')}`, n: mine.length });
-    }
-    return out;
-  }, [without, mtnDepts, secOf, fDept, fProdSec]);
+    const on = [...baseFilters, ...queueFilters].filter(f => f.on && f.key !== 'dept' && f.key !== 'psec');
+    const rows = orders.filter(o => on.every(f => f.test(o)) && (dateOff || inRange(o)));
+    return [{ value: '', label: 'ทั้งหมด' }, ...repairUnits(rows, { ...unitOpt, keep: fProdSec ? `${fDept}|${fProdSec}` : fDept })
+      .map(u => ({ ...u, title: u.rest ? `${u.title} ${trI18n('ทุกฝ่าย')}` : u.title }))];
+  }, [orders, baseFilters, queueFilters, dateOff, inRange, unitOpt, fDept, fProdSec]);
   const teamVal = fProdSec ? `${fDept}|${fProdSec}` : fDept;
+  /* 📊 ภาพรวม: ขอบเขตสิทธิ์ตัวเดียวกับรายการ · กดตัวเลข = ไปรายการโดยล้างตัวกรองอื่นก่อน จำนวนแถวจึงเท่าเลขที่กด */
+  const inScope = useMemo(() => { const f = baseFilters.find(x => x.key === 'scope'); return f?.on ? f.test : () => true; }, [baseFilters]);
+  const openFromOverview = useCallback((dept, sec, step, rq) => {
+    setFStatus('open'); setFLine(''); setFShift(''); setFRepairType(''); setFText(''); setFDept(dept, sec);
+    mergeSp({ tab: null, step: step || null, rq: rq || null, from: null, to: null, last: null, wait: null, ack: null, sign: null, pr: null, doc: null, q: null });
+  }, [setFDept, mergeSp]);
   const pickTeam = useCallback((v) => { const [d, x = ''] = String(v).split('|'); setFDept(d, x); }, [setFDept]);
   const reqOpts = useMemo(() => [...new Set([...orders.map(secOf), fReq])].filter(Boolean).sort(), [orders, secOf, fReq]);
   const rowOf = useCallback((o) => moStepRow(o, { now: ordersAt || Date.now(), pr: moPrBlocked(o, prsForLabel(o)) }), [ordersAt, prsForLabel]);
@@ -1278,11 +1273,11 @@ const HANDOFF_CAP = 2000;
           {/* 🔘 ปุ่มทีมซ่อม JIG · DIE · MTN · PD3 · PD4 (29/12 · คำสั่ง user) — มือถือเป็นช่องเลือก */}
           {isMobile ? (
             <select value={teamVal} onChange={e => pickTeam(e.target.value)} aria-label={trI18n('ทีมซ่อม')}>
-              {teamBtns.map(b => <option key={b.value} value={b.value}>{b.value ? `${trI18n('ทีมซ่อม')} ${b.label}` : trI18n(ALL.unit)} ({b.n})</option>)}
+              {teamBtns.map(b => <option key={b.value} value={b.value}>{b.value ? `${trI18n('ทีมซ่อม')} ${b.label}` : trI18n(ALL.unit)}</option>)}
             </select>
           ) : (
             <Segmented value={teamVal} onChange={pickTeam} label={trI18n('ทีมซ่อม')}
-              options={teamBtns.map(b => ({ value: b.value, label: `${trI18n(b.label)} ${b.n}`, title: b.title }))} />
+              options={teamBtns.map(b => ({ value: b.value, label: trI18n(b.label), title: b.title }))} />
           )}
           <select value={fReq} onChange={e => mergeSp({ rq: e.target.value || null })} aria-label={trI18n('ฝ่ายที่แจ้ง')}>
             <option value="">{trI18n('ทุกฝ่ายที่แจ้ง')}</option>
@@ -1407,7 +1402,7 @@ const HANDOFF_CAP = 2000;
         ) : (
         <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 170px)' }}>
           {/* กรอบเลื่อนเอง (สูงไม่เกินจอ) ⇒ หัวตาราง sticky ค้างอยู่ตอนเลื่อนลง 300 ใบ */}
-          <StepTable cols={MO_COLS} steps={stepCols} active={fStep} onStep={k => mergeSp({ step: k || null })}
+          <StepTable cols={MO_COLS} steps={MO_STEPS} active={fStep} onStep={k => mergeSp({ step: k || null })}
             rows={stepRows} cells={moCells} flow={o => moFlowCell(o, rowOf(o), prsForLabel(o))} onOpen={openDetail}
             empty={!emptyWhy && <EmptyState row cols={MO_COLS.length + MO_STEPS.length} kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />} />
         </div>
@@ -1431,6 +1426,9 @@ const HANDOFF_CAP = 2000;
           onOpenId={(id) => openDetail({ id })}
         />
       </>}
+
+      {tab === 'overview' && <MoOverview orders={orders} ordersAt={ordersAt} openErr={openLoadErr || (openCapped ? 'ชนเพดานการโหลด' : '') || (!orders.length && ordersErr) || ''}
+        unitOpt={unitOpt} inScope={inScope} onOpen={openFromOverview} />}
 
       {tab === 'master' && can('mtn_repair', 'manage_master', role) && <MasterTab {...cp} fullName={fullName} />}
 
