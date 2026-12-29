@@ -1,0 +1,37 @@
+/* 🧭 ตาราง Step (`components/StepTable.jsx` · 2026-12-29) — เส้นวาดด้วย ::before ของช่อง ไม่แตะพื้นหลังแถว (hover/เลือก ยังทำงาน) */
+table.step-table { table-layout: fixed; width: 100%; }
+table.step-table th { vertical-align: middle; }
+table.step-table td { height: 39px; padding-top: 0; padding-bottom: 0; }
+table.step-table th.st-h { padding: 0; text-align: center; }
+table.step-table th.st-h > button {
+  width: 100%; border: 0; background: none; color: inherit; font: inherit; letter-spacing: 0; cursor: pointer;
+  padding: 7px 2px; display: flex; flex-direction: column; align-items: center; line-height: 1.3; min-width: 0;
+}
+.st-h > button > span { font-size: 12.5px; font-weight: 700; }
+.st-h > button > small { font-size: 11px; font-weight: 500; opacity: .8; white-space: nowrap; }
+.st-h > button > b { font-size: 18px; font-weight: 800; line-height: 1.25; }
+html table.step-table > thead > tr > th.st-h.on { background: var(--accent) !important; color: var(--accent-ink) !important; }   /* ชนะพื้นหัวตารางกลาง (stdBridge) */
+table.step-table > tbody > tr > td.st-c:not([colspan]):not(.tbl-free) { padding: 0; text-align: center; overflow: visible; max-width: none; }
+.st-c { position: relative; }
+.st-c::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px;
+  background: linear-gradient(to right, var(--st-l) 50%, var(--st-r) 50%); }
+.st-c { --st-l: transparent; --st-r: transparent; }
+.st-gg { --st-l: var(--accent); --st-r: var(--accent); }
+.st-gt { --st-l: var(--accent); --st-r: var(--border); }
+.st-tt { --st-l: var(--border); --st-r: var(--border); }
+.st-ng { --st-r: var(--accent); }
+.st-nt { --st-r: var(--border); }
+.st-gn { --st-l: var(--accent); }
+.st-tn { --st-l: var(--border); }
+.st-dot, .st-now, .st-none { position: relative; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; box-sizing: border-box; background: var(--card); white-space: nowrap; }
+.st-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border2); font-size: 11px; font-weight: 800; }
+.st-dot.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.st-now { border: 2px solid var(--accent); color: var(--accent); border-radius: 14px; padding: 1px 8px; font-size: 12.5px; font-weight: 800; }
+.st-now.st-bad, .st-dot.st-bad { border-color: var(--red); color: var(--red); }
+.st-now.st-mute { border-color: var(--border2); color: var(--muted); }
+.st-dot.now { border-width: 5px; }
+.st-dot.now.st-good { border-color: var(--accent); }
+.st-none { color: var(--muted); padding: 0 5px; font-size: 11.5px; font-weight: 600; }
+.st-strip { display: flex; }
+.st-strip > .st-c { flex: 1 1 0; text-align: center; }
+.mo-card .mo-card-prog > .mo-card-steps { flex: 1; height: auto; background: none; overflow: visible; }

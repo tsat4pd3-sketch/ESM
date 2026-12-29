@@ -63,6 +63,8 @@ export default function TimeRangeBar({
   periods, onReload, loading = false, note, children, style,
   /* 🧹 ปุ่มล้างตัวกรอง — มากับแถบเองทุกหน้า (22/10 · คำสั่ง user) · กฎอยู่ utils/filterReset.js */
   clearKeep, onClear, noClear = false,
+  /* 📅 `onOff` = หน้านี้มีโหมด "ทุกวันที่" (คิวงานที่ยังไม่ปิด · 29/12) · `off` = ตอนนี้ไม่ได้กรองวัน ⇒ ช่องวันว่าง ห้ามโชว์ช่วงที่ไม่ได้ใช้จริง */
+  off = false, onOff,
 }) {
   const days = rangeDays(from, to);
   const showBucket = scales?.length > 0 && !!onView;
@@ -76,7 +78,7 @@ export default function TimeRangeBar({
     : (!showBucket || p.bucket == null || bucketIndex(p.bucket) >= bucketIndex(finest)))), [periods, finest, showBucket]);
   /* ค่าในช่องเลือก — ช่วงที่ตรงกับตัวเลือกที่จอนี้ซ่อน (เช่น OEE ไม่มี "วัน") = "กำหนดเอง"
      ไม่งั้น <select> โชว์ตัวเลือกแรกเงียบๆ = จอบอกช่วงที่ไม่ได้ดูอยู่จริง */
-  const selPeriod = periodList.some(p => p.key === curPeriod) ? curPeriod : '';
+  const selPeriod = off ? 'off' : periodList.some(p => p.key === curPeriod) ? curPeriod : '';
 
   /** เปลี่ยนช่วง → ขนาดแท่งตามบันได (ออโต้เฉพาะตอนที่ค่าเดิมยังเป็นค่าออโต้อยู่) */
   const applyRange = (nf, nt, period = null) => {
@@ -104,24 +106,23 @@ export default function TimeRangeBar({
   const isMobile = useIsMobile();
   const [first, setFirst] = useState(false);
   const { tr } = useLang();
-  const split = isMobile ? splitFilterChildren(children) : null;
+  /* children เป็นฟังก์ชันได้ = หน้าเลือกเองว่าช่องวันที่อยู่ตรงไหน (เช่น ในตัวกรองเพิ่มเติม) · จอคอมเท่านั้น มือถือพับทั้งแถบอยู่แล้ว (29/12) */
+  const placed = typeof children === 'function';
+  const split = isMobile ? splitFilterChildren(placed ? children(null) : children) : null;
   const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—');
-  const rows = (kids) => (<>
-      <div className="trb-row">
-        {/* 11/12 (คำสั่ง user "ไม่ต้องการปุ่มเยอะๆ" · เทียบรูป ก/ข แล้วเลือก ข): ช่วงที่ดู = ช่องเลือกช่องเดียว
-            ไม่ใช่ปุ่ม 6 ปุ่ม — ปุ่มกว้างจนหน้าที่ตัวกรองเยอะตกเป็น 2 แถว · ขนาดช่องมาจาก `.filter-bar select` (token)
-            · ช่วงที่พิมพ์วันเอง (ไม่ตรงช่วงไหน) = ตัวเลือก "กำหนดเอง" ห้ามโชว์ช่วงที่ไม่ได้ดูอยู่จริง */}
+  const time = (<>
         {periodList.length > 0 && (
           <select value={selPeriod} aria-label={tr('ช่วงที่ดู')} data-period-select="1"
-            onChange={e => { const k = e.target.value; const r = k && periodRange(k, today, { allFrom }); if (r) applyRange(r.from, r.to, k); }}
+            onChange={e => { const k = e.target.value; if (k === 'off') { onOff?.(); return; } const r = k && periodRange(k, today, { allFrom }); if (r) applyRange(r.from, r.to, k); }}
             style={{ fontWeight: 700 }}>
+            {(off || onOff) && <option value="off">{tr('ทุกวันที่')}</option>}
             {!selPeriod && <option value="">{tr('กำหนดเอง')}</option>}
             {periodList.map(p => <option key={p.key} value={p.key}>{tr(p.label)}</option>)}
           </select>
         )}
 
         {/* ◀ ▶ เลื่อนทีละ 1 ช่วงของชนิดที่เลือกอยู่ (เดือนก่อน/ไตรมาสก่อน …) — ถัดไปเลยวันนี้ = ปิด */}
-        {curPeriod && curPeriod !== 'all' && (() => {
+        {!off && curPeriod && curPeriod !== 'all' && (() => {
           const prev = shiftPeriod(curPeriod, from, -1, today);
           const next = shiftPeriod(curPeriod, from, 1, today);
           const arrow = (r, label, aria) => (
@@ -143,17 +144,24 @@ export default function TimeRangeBar({
 
         {/* flexWrap: วันที่ 2 ช่อง (150px) + ป้าย + "(30 วัน)" ≈ 388px > จอ handheld 360px ⇒ ตัวนับวันโดนตัดขอบ (15/10) */}
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-          <input type="date" value={from || ''} max={to || undefined}
+          <input type="date" value={off ? '' : from || ''} max={to || undefined}
             onChange={e => applyRange(e.target.value, to)} aria-label={tr('ตั้งแต่วันที่')} />
           <span className="filter-label">{tr('ถึง')}</span>
-          <input type="date" value={to || ''} min={from || undefined}
+          <input type="date" value={off ? '' : to || ''} min={off ? undefined : from || undefined}
             onChange={e => applyRange(from, e.target.value)} aria-label={tr('ถึงวันที่')} />
-          {days != null && (
+          {days != null && !off && (
             <span className="filter-count">
               ({days.toLocaleString()} {unitDays(days)})
             </span>
           )}
         </div>
+  </>);
+  const rows = (kids) => (<>
+      <div className="trb-row">
+        {/* 11/12 (คำสั่ง user "ไม่ต้องการปุ่มเยอะๆ" · เทียบรูป ก/ข แล้วเลือก ข): ช่วงที่ดู = ช่องเลือกช่องเดียว
+            ไม่ใช่ปุ่ม 6 ปุ่ม — ปุ่มกว้างจนหน้าที่ตัวกรองเยอะตกเป็น 2 แถว · ขนาดช่องมาจาก `.filter-bar select` (token)
+            · ช่วงที่พิมพ์วันเอง (ไม่ตรงช่วงไหน) = ตัวเลือก "กำหนดเอง" ห้ามโชว์ช่วงที่ไม่ได้ดูอยู่จริง */}
+        {(!placed || isMobile) && time}
 
         {kids}
 
@@ -200,7 +208,7 @@ export default function TimeRangeBar({
     return (
       <div className="filter-bar trb" style={style}>
         <MobileFilterFold search={split.search} tail={split.tail}
-          summary={`${dm(from)}–${dm(to)}${days != null ? ` (${days.toLocaleString()} ${tr("วัน")})` : ''}`}>
+          summary={off ? tr('ทุกวันที่') : `${dm(from)}–${dm(to)}${days != null ? ` (${days.toLocaleString()} ${tr("วัน")})` : ''}`}>
           {rows(split.fold)}
         </MobileFilterFold>
         {warn && <div style={{ fontSize: 11.5, color: 'var(--amber)', lineHeight: 1.6 }}>⚠️ {warn}</div>}
@@ -213,7 +221,7 @@ export default function TimeRangeBar({
   return (
     <div className={`filter-bar trb${trail ? ' has-trail' : ''}`} style={style}>
       {trail && <CrumbTrail />}
-      {rows(children)}
+      {rows(placed ? children(time) : children)}
       {!noClear && <ClearFiltersBtn keep={clearKeep} onClear={onClear} />}
       {!isMobile && <ExtraToolSlot onOwner={setFirst} />}
     </div>

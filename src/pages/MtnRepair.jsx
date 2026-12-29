@@ -28,6 +28,8 @@ import AuditLogViewer from '../components/AuditLogViewer';
 import DraftBar from '../components/DraftBar';
 import { useFormDraft } from '../utils/useFormDraft';   // 💾 ร่างที่กรอกค้าง — กู้ได้ถ้าหน้าหลุด (27/11)
 import StepFlow from '../components/StepFlow';
+import StepTable, { StepStrip } from '../components/StepTable';
+import { MO_STEPS, MO_STEP_KEYS, moStepKeyOf, moStepRow, sortByStep, countSteps, orderSection } from '../utils/moStepTable';
 import { can, canDelete, isActionSeeded, isSharedAccount } from '../utils/permissions';
 import { ackWaitsOnMe, signWaitsOnMe } from '../utils/myQueue';   // ✍️ กฎ "ใบนี้รอเราเซ็นไหม" ที่เดียว (23/11 · sign 27/11)
 import { confirmSign, needsSignConfirm } from '../utils/signConfirm';
@@ -572,7 +574,13 @@ export default function MtnRepair() {
   const setFDoc = useCallback((v) => { inPageFilterEdit.current = true; mergeSp({ doc: v || null }); }, [mergeSp]);
   const [openPrs, setOpenPrs] = useState({ byOrder: {}, error: null });
   const [fLine, setFLine] = useState('');
-  const [fDept, setFDept] = useState('');
+  const [fDept, setFDeptRaw] = useState('');
+  /* 🔘 ทีมผลิต = ทีมเดียวในระบบ แต่ช่างประจำไลน์แยกฝ่าย (PD3/PD4) ⇒ ปุ่มแยกตามฝ่ายของใบ (29/12 · คำสั่ง user) */
+  const [fProdSec, setFProdSec] = useState('');
+  const setFDept = useCallback((dept, sec = '') => { setFDeptRaw(dept); setFProdSec(sec); }, []);
+  /* 🧭 `?step=` = ขั้นที่กดจากหัวตาราง Step · `?rq=` = ฝ่ายที่แจ้ง — อยู่ใน URL ⇒ ปุ่ม "ล้างตัวกรอง" ล้างให้ */
+  const fStep = MO_STEP_KEYS.includes(sp.get('step')) ? sp.get('step') : '';
+  const fReq = sp.get('rq') || '';
   /* 🔗 `?q=` = คำค้นตั้งต้นจากลิงก์ภายนอก (/scan → "ดูใบซ่อมของเครื่องนี้" ส่งเลขเครื่องมา)
      เดิมไม่มีใครอ่าน ⇒ สแกนป้ายเครื่องแล้วเห็นใบซ่อมทุกเครื่อง (QC 05/10) · q เปลี่ยน (สแกนป้ายใหม่) = ตามค่าใหม่ */
   const qParam = sp.get('q') || '';
@@ -713,13 +721,13 @@ export default function MtnRepair() {
     teamDefaulted.current = true;
     if (inPageFilterEdit.current) { inPageFilterEdit.current = false; return; }  // คนกดเองบนหน้า — ไม่แตะทีม
     setFDept('');
-  }, [queueLinkKey, fWait, fAck, fPr, fSign]);
+  }, [queueLinkKey, fWait, fAck, fPr, fSign, setFDept]);
   useEffect(() => {
     if (teamDefaulted.current || !lines.length) return;
     // สังกัดทีมเดียว (ไม่ใช่ admin) → เปิดหน้ามาเห็นคิวของทีมตัวเองก่อน (ปรับเป็น "ทุกหน่วยงาน" ได้)
     if (role !== 'admin' && userTeams.length === 1) setFDept(userTeams[0]);
     teamDefaulted.current = true;
-  }, [userTeams, role, lines.length]);
+  }, [userTeams, role, lines.length, setFDept]);
 
   /* โหลดใบล้ม / ชนเพดาน 1000 ใบ ต้องเขียนบนจอ (QC 05/10) — เดิม error ถูกกลืนแล้วขึ้น "ไม่มีรายการ"
      และใบเก่ากว่า 1000 ใบล่าสุดหายเงียบ (ตัวนับ "ตัวกรองวันที่ซ่อน" ก็นับไม่เห็น) */
@@ -870,6 +878,9 @@ const HANDOFF_CAP = 2000;
   /* ชื่อไลน์ที่ทะเบียนรู้จัก — ใช้แยก "ไลน์ของฝ่ายอื่น" ออกจาก "ไลน์ที่ทะเบียนไม่รู้จัก" (ดูด่าน scope ข้างล่าง) */
   const knownLineNames = useMemo(() => new Set(lines.map(l => l.name).filter(Boolean)), [lines]);
 
+  const sectionOfLine = useMemo(() => Object.fromEntries(lines.map(l => [l.name, l.section])), [lines]);
+  const secOf = useCallback((o) => orderSection(o, sectionOfLine), [sectionOfLine]);
+
   const baseFilters = useMemo(() => {
     // กางครอบครัวไลน์เสมอ — MO เก็บชื่อ "ไลน์ลูก" (HDF1/SUB APRON) แต่ dropdown เลือกระดับแม่ (HYDROFORM/LINE APRON ASSY) ได้
     // เทียบตรงตัวทำให้เลือกแม่แล้วใบของลูกหายหมด (feedback หน้างาน 2026-08-25) · fam ว่าง (ไลน์ไม่อยู่ในทะเบียน) = ถอยไปเทียบตรงตัว
@@ -900,6 +911,8 @@ const HANDOFF_CAP = 2000;
         test: fam && fam.size ? (o => fam.has(o.line_name)) : (o => o.line_name === fLine) },
       { key: 'dept', label: 'ทีมช่าง', value: deptNameOf(fDept), on: !!fDept,
         test: o => sameTeam(o.mtn_dept || deptForItem(o.item_type), fDept) },
+      { key: 'psec', label: 'ช่างฝ่าย', value: fProdSec, on: !!fProdSec, test: o => secOf(o) === fProdSec },
+      { key: 'rq', label: 'ฝ่ายที่แจ้ง', value: fReq, on: !!fReq, test: o => secOf(o) === fReq },
       { key: 'shift', label: 'กะที่แจ้ง', value: SHIFT_OPTIONS.find(x => x.value === fShift)?.label || fShift, on: !!fShift,
         test: o => shiftOfTime(o.report_at) === fShift },
       { key: 'repair', label: 'ประเภทงานซ่อม', value: fRepairType, on: !!fRepairType,
@@ -909,7 +922,7 @@ const HANDOFF_CAP = 2000;
            ถอดออก = ชิปช่างกดแล้วไม่มีอะไรเกิดขึ้น (ด่าน mo-chase-search-covers-tech) */
         test: o => [o.mo_no, o.machine_no, o.item_type, o.problem_characteristic, o.report_note, o.line_name, o.reported_by_name, o.reporter_prod, o.assigned_to].some(v => (v || '').toLowerCase().includes(t)) },
     ];
-  }, [scopeLines, scopeSecs, fStatus, fLine, fDept, fShift, fRepairType, fText, lines, knownLineNames]);
+  }, [scopeLines, scopeSecs, fStatus, fLine, fDept, fProdSec, fReq, secOf, fShift, fRepairType, fText, lines, knownLineNames]);
 
   const beforeWait = useMemo(() => {
     const on = baseFilters.filter(f => f.on);
@@ -967,7 +980,8 @@ const HANDOFF_CAP = 2000;
        (คอลัมน์ไม่ได้ select มา = null = ไม่รู้ ⇒ ต้องไม่กรองใบหายไปเงียบๆ) */
     { key: 'doc', label: 'เอกสารใบ MO', value: 'รอเพิ่มรายละเอียด', on: fDoc === 'pending',
       test: o => isDetailsPending(o) === true },
-  ], [fWait, fAck, fPr, prMatch, fDoc, fSign, signMe, prsForLabel]);
+    { key: 'step', label: 'ขั้น', value: MO_STEPS.find(x => x.key === fStep)?.label, on: !!fStep, test: o => moStepKeyOf(o) === fStep },
+  ], [fWait, fAck, fPr, prMatch, fDoc, fSign, signMe, prsForLabel, fStep]);
 
   /* วันของใบ = `work_date` ที่กรอกไว้ก่อน (คนแก้มือได้) ถอยไปคำนวณจากเวลาที่แจ้งเมื่อว่าง
      — กติกาเดียวกับ MatLabel: **ค่าที่อยู่ในแถวชนะค่าที่ระบบคำนวณ**
@@ -978,13 +992,17 @@ const HANDOFF_CAP = 2000;
   }, [tr.from, tr.to]);
   /* 🛒 กรองงาน PR = "คิว" ⇒ ไม่ตัดด้วยช่วงวันที่ (ใบที่รอเลข PR ตั้งแต่เดือนก่อนต้องยังเห็น) — จอเขียนบอกข้างตัวนับ */
   const prIgnoresDate = !!fPr && PR_FILTERS.some(x => x.v === fPr);
+  /* 📅 ใบที่ยังไม่ปิด = คิวงาน ⇒ แสดงทุกวันที่จนกว่าคนจะเลือกวันเอง (29/12 · user เลือกตาราง Step)
+     เดิมค่าเริ่ม "เดือนนี้" ซ่อนใบค้าง 117 จาก 279 ใบ · เลือกช่วงวันเองเมื่อไหร่ = กรองตามนั้นเหมือนเดิม */
+  const datePicked = !!(sp.get('from') || sp.get('to') || sp.get('last'));
+  const dateOff = prIgnoresDate || (fStatus === 'open' && !datePicked);
   /* 🔴 ตัวนับในวงเล็บของ dropdown "รอขั้น" / "รอเพิ่มรายละเอียด" ต้องผ่านช่วงวันที่ชุดเดียวกับรายการ (09/12)
      เดิมนับจาก `beforeWait` (ไม่กรองวัน) แต่เลือกแล้วรายการกรองวัน ⇒ วงเล็บบอก 12 กดแล้วเจอ 3
      · ยกเว้นตอนกรองงาน PR อยู่ (`prIgnoresDate`) — ตอนนั้นรายการเองก็ไม่กรองวัน ⇒ นับไม่กรองวันเหมือนกัน
      · ตัวนับงาน PR (`prCounts`) คงไม่กรองวันตามเดิม — เลือกตัวกรอง PR แล้วรายการไม่กรองวัน (เป็นคิว) ตรงกันอยู่แล้ว */
   const beforeWaitDated = useMemo(
-    () => (prIgnoresDate ? beforeWait : beforeWait.filter(inRange)),
-    [beforeWait, inRange, prIgnoresDate]);
+    () => (dateOff ? beforeWait : beforeWait.filter(inRange)),
+    [beforeWait, inRange, dateOff]);
 
   /* ตัวนับ "รอเพิ่มรายละเอียด" — นับหลังตัวกรองอื่น (ยกเว้นตัวเอง) แบบเดียวกับ prCounts
      🔴 นับได้เฉพาะเมื่อคิวรีส่งธงมาจริง — `known:false` ⇒ ไม่โชว์เลข (ห้ามโชว์ 0 แล้วคนคิดว่าครบ) */
@@ -1013,13 +1031,45 @@ const HANDOFF_CAP = 2000;
     return [...m.values()].sort((a, b) => b.n - a.n);
   }, [beforeWaitDated]);
 
-  const shown = useMemo(() => (prIgnoresDate ? shownNoDate : shownNoDate.filter(inRange)), [shownNoDate, inRange, prIgnoresDate]);
+  const shown = useMemo(() => (dateOff ? shownNoDate : shownNoDate.filter(inRange)), [shownNoDate, inRange, dateOff]);
+  /* 🧭 ตัวเลขบนหัวขั้น / ปุ่มทีม = ใบที่เหลือหลังกรองอย่างอื่น ยกเว้นตัวมันเอง — กดแล้วได้จำนวนตามที่ปุ่มบอก */
+  const without = useCallback((...skip) => {
+    const on = [...baseFilters, ...queueFilters].filter(f => f.on && !skip.includes(f.key));
+    return orders.filter(o => on.every(f => f.test(o)) && (dateOff || inRange(o)));
+  }, [orders, baseFilters, queueFilters, dateOff, inRange]);
+  const stepCols = useMemo(() => {
+    const n = countSteps(without('step'));
+    return MO_STEPS.map(x => ({ ...x, n: n[x.key] }));
+  }, [without]);
+  const teamBtns = useMemo(() => {
+    const rows = without('dept', 'psec');
+    const teamOf = (o) => teamKeyOf(o.mtn_dept || deptForItem(o.item_type));
+    const out = [{ value: '', label: 'ทั้งหมด', n: rows.length }];
+    const rank = (k) => (['JIG', 'DIE', 'MTN'].indexOf(moCodeOf(k)) + 1) || 9;   // ลำดับที่ user ขอ · ทีมใหม่ในทะเบียนต่อท้าย
+    const special = mtnDepts.filter(k => !isAmTeam(k)).sort((a, b) => rank(a) - rank(b));
+    for (const k of special) out.push({ value: k, label: moCodeOf(k) || deptNameOf(k), title: deptNameOf(k), n: rows.filter(o => teamOf(o) === k).length });
+    for (const k of mtnDepts.filter(isAmTeam)) {
+      const mine = rows.filter(o => teamOf(o) === k);
+      /* PD3 · PD4 มีช่างประจำไลน์ (user 29/12) · ฝ่ายอื่นขึ้นปุ่มเมื่อมีใบจริงเท่านั้น จะได้ไม่มีใบที่หาไม่เจอ */
+      const secs = [...new Set(['PD3', 'PD4', ...mine.map(secOf), ...(fDept === k && fProdSec ? [fProdSec] : [])])].filter(Boolean).sort();
+      for (const x of secs) out.push({ value: `${k}|${x}`, label: x, title: `${deptNameOf(k)} ${x}`, n: mine.filter(o => secOf(o) === x).length });
+      const rest = mine.filter(o => !secOf(o)).length;
+      if (rest || (fDept === k && !fProdSec)) out.push({ value: k, label: moCodeOf(k) || deptNameOf(k), title: `${deptNameOf(k)} ${trI18n('ทุกฝ่าย')}`, n: mine.length });
+    }
+    return out;
+  }, [without, mtnDepts, secOf, fDept, fProdSec]);
+  const teamVal = fProdSec ? `${fDept}|${fProdSec}` : fDept;
+  const pickTeam = useCallback((v) => { const [d, x = ''] = String(v).split('|'); setFDept(d, x); }, [setFDept]);
+  const reqOpts = useMemo(() => [...new Set([...orders.map(secOf), fReq])].filter(Boolean).sort(), [orders, secOf, fReq]);
+  const rowOf = useCallback((o) => moStepRow(o, { now: ordersAt || Date.now(), pr: moPrBlocked(o, prsForLabel(o)) }), [ordersAt, prsForLabel]);
+  const stepRows = useMemo(() => sortByStep(shown, rowOf), [shown, rowOf]);
   /* 🔴 กฎความซื่อสัตย์ของจอ — ตัวกรองวันที่ซ่อนใบไปกี่ใบ ต้องเขียนบนจอเสมอ
      (คิวงานที่ "ใบค้าง 29 วันหายไปเพราะ default 30 วัน" = จอโกหก · ปัจจุบันใบค้าง >7 วันมี 128 ใบ) */
   const dateHidden = useMemo(() => {
+    if (dateOff) return { n: 0, open: 0 };
     const rows = shownNoDate.filter(o => !inRange(o));
     return { n: rows.length, open: rows.filter(isMoOpen).length };
-  }, [shownNoDate, inRange]);
+  }, [shownNoDate, inRange, dateOff]);
   /* วันของใบที่เก่าที่สุด (หลังกรองอย่างอื่นแล้ว) — ปุ่ม "ดูทั้งหมด" เลื่อนขอบล่างไปถึงตรงนั้น */
   const oldestDate = useMemo(() => shownNoDate.reduce((a, o) => {
     const d = o.work_date || workDateOfTime(o.report_at);
@@ -1039,8 +1089,8 @@ const HANDOFF_CAP = 2000;
      🔴 "ไม่มีใบเลยตั้งแต่ต้น" ≠ "ตัวกรองตัดทิ้ง" — ไม่มีใบโหลดมาเลย ไม่ต้องไล่ให้คนไปล้างตัวกรอง */
   const { setRange: trSetRange, to: trTo } = tr;   // แกะเป็น primitive/fn ก่อน — ห้ามใส่ object ใน deps (CLAUDE.md กฎเขียน DB ข้อ 9)
   const dateFilter = useMemo(() => ({
-    key: 'date', label: 'ช่วงวันที่', value: `${tr.from} – ${tr.to}`, on: !prIgnoresDate, test: inRange,
-  }), [tr.from, tr.to, prIgnoresDate, inRange]);
+    key: 'date', label: 'ช่วงวันที่', value: `${tr.from} – ${tr.to}`, on: !dateOff, test: inRange,
+  }), [tr.from, tr.to, dateOff, inRange]);
   const emptyWhy = useMemo(() => {
     if (shown.length || !orders.length) return null;
     return blameEmpty(orders, [...baseFilters, ...queueFilters, dateFilter]);
@@ -1051,7 +1101,9 @@ const HANDOFF_CAP = 2000;
   const clearFilterBy = useCallback((key) => {
     if (key === 'status') setFStatus('all');
     else if (key === 'line') setFLine('');
-    else if (key === 'dept') setFDept('');
+    else if (key === 'dept' || key === 'psec') setFDept('');
+    else if (key === 'rq') mergeSp({ rq: null });
+    else if (key === 'step') mergeSp({ step: null });
     else if (key === 'shift') setFShift('');
     else if (key === 'repair') setFRepairType('');
     else if (key === 'text') setFText('');
@@ -1060,7 +1112,7 @@ const HANDOFF_CAP = 2000;
     else if (key === 'pr') setFPr('');
     else if (key === 'doc') setFDoc('');
     else if (key === 'date' && oldestLoaded) trSetRange(oldestLoaded, trTo);
-  }, [setFWait, setFPr, setFDoc, mergeSp, oldestLoaded, trSetRange, trTo]);
+  }, [setFDept, setFWait, setFPr, setFDoc, mergeSp, oldestLoaded, trSetRange, trTo]);
 
   /* ── ⬇️ Export Excel ของช่วงที่เลือก (2026-10-06 · คำขอ user) ────────────────────
      ส่ง `shown` (ใบที่เห็นบนจอหลังกรองทุกชั้น) ⇒ ไฟล์ตรงกับจอเสมอ
@@ -1075,7 +1127,9 @@ const HANDOFF_CAP = 2000;
     try {
       const { exportMoExcel } = await import('../lib/mtnMoExportExcel');
       const note = [
-        fDept && `ทีมช่าง: ${deptNameOf(fDept)}`,
+        fDept && `ทีมช่าง: ${deptNameOf(fDept)}${fProdSec ? ` ${fProdSec}` : ''}`,
+        fReq && `ฝ่ายที่แจ้ง: ${fReq}`,
+        fStep && `ขั้น: ${MO_STEPS.find(x => x.key === fStep)?.label}`,
         fLine && `ไลน์: ${fLine}`,
         fStatus !== 'all' && `สถานะ: ${fStatus === 'open' ? 'ยังไม่ปิด' : (STATUS_META[fStatus]?.label || fStatus)}`,
         fShift && `กะ: ${fShift === 'day' ? 'เช้า' : 'ดึก'}`,
@@ -1097,7 +1151,7 @@ const HANDOFF_CAP = 2000;
       const { loadRepairTechsFor } = await import('../lib/moRepairTechs');
       const tch = await loadRepairTechsFor(shown.map(o => o.id));
       const r = await exportMoExcel({
-        rows: shown, from: tr.from, to: tr.to,
+        rows: shown, from: dateOff && oldestDate && oldestDate < tr.from ? oldestDate : tr.from, to: tr.to,
         dateOf: (o) => o.work_date || workDateOfTime(o.report_at),
         isOpen: isMoOpen, teamName: deptNameOf, statusLabel: moStatusLabel, filterNote: note,
         commentsBy: cmt.byOrder, commentsError: cmt.error,
@@ -1113,7 +1167,7 @@ const HANDOFF_CAP = 2000;
     } catch (e) {
       toast.error((trI18n('ทำไฟล์ Excel ไม่สำเร็จ') + ': ') + (e?.message || e));
     } finally { setExporting(false); }   // ล้มกลางทาง ปุ่มต้องปลดเสมอ
-  }, [shown, tr.from, tr.to, fDept, fLine, fStatus, fShift, fRepairType, fText]);
+  }, [shown, tr.from, tr.to, dateOff, oldestDate, fProdSec, fReq, fStep, fDept, fLine, fStatus, fShift, fRepairType, fText]);
 
   /* ใบในขอบเขตของผู้ใช้ (ส่วนงาน/ครอบครัวไลน์) — **ไม่ผ่านตัวกรองบนจอ**
      ⇒ ตัวนับหัวเพจ + แผงใบค้าง นับจากชุดเดียวกันเสมอ (เดิม openCount กรองเองซ้ำในบรรทัดเดียว) */
@@ -1213,12 +1267,27 @@ const HANDOFF_CAP = 2000;
             ⚠️ ช่วงเวลาต้องเป็น <TimeRangeBar> ห้ามวาดปุ่ม/ช่องวันที่เอง (CLAUDE.md §ตัวกรองช่วงเวลา) */}
         <TimeRangeBar
           scale={tr.scale} from={tr.from} to={tr.to} today={tr.today}
-          onFrom={tr.setFrom} onTo={tr.setTo} onView={tr.setView}
+          onFrom={tr.setFrom} onTo={tr.setTo}
+          /* คิวงานที่ยังไม่ปิด: เลือก "เดือนนี้" ต้องเขียนวันลง URL ด้วย (useTimeRange ละค่าที่เท่าค่าตั้งต้น) ไม่งั้นแยกจาก "ทุกวันที่" ไม่ออก */
+          onView={fStatus === 'open' ? (v => mergeSp({ from: v.from, to: v.to })) : tr.setView}
+          off={dateOff && !prIgnoresDate} onOff={fStatus === 'open' ? () => mergeSp({ from: null, to: null, last: null }) : undefined}
           scales={null} finest="hour"
           note={<InfoMore id="mo-date-rule" label={trI18n('วันของใบ / กะ นับอย่างไร')}>{trI18n("วันของใบ")} = <b>{trI18n('วันทำงาน')}</b> ({trI18n("ก่อน 08:00 นับเป็นวันก่อนหน้า) · กะอนุมานจาก")}
             <b> {trI18n('เวลาที่กดแจ้ง')}</b> {trI18n('(เช้า 08:00–19:59 · ดึก 20:00–07:59) — ใบที่แจ้งย้อนหลังจะตกกะตามเวลาที่กด ไม่ใช่กะที่เครื่องเสียจริง')}</InfoMore>}
-        >
-          <select value={fDept} onChange={e => setFDept(e.target.value)}><option value="">{trI18n(ALL.unit)}</option><TeamOpts list={mtnDepts} /></select>
+        >{(timeCtl) => <>
+          {/* 🔘 ปุ่มทีมซ่อม JIG · DIE · MTN · PD3 · PD4 (29/12 · คำสั่ง user) — มือถือเป็นช่องเลือก */}
+          {isMobile ? (
+            <select value={teamVal} onChange={e => pickTeam(e.target.value)} aria-label={trI18n('ทีมซ่อม')}>
+              {teamBtns.map(b => <option key={b.value} value={b.value}>{b.value ? `${trI18n('ทีมซ่อม')} ${b.label}` : trI18n(ALL.unit)} ({b.n})</option>)}
+            </select>
+          ) : (
+            <Segmented value={teamVal} onChange={pickTeam} label={trI18n('ทีมซ่อม')}
+              options={teamBtns.map(b => ({ value: b.value, label: `${trI18n(b.label)} ${b.n}`, title: b.title }))} />
+          )}
+          <select value={fReq} onChange={e => mergeSp({ rq: e.target.value || null })} aria-label={trI18n('ฝ่ายที่แจ้ง')}>
+            <option value="">{trI18n('ทุกฝ่ายที่แจ้ง')}</option>
+            {reqOpts.map(x => <option key={x} value={x}>{trI18n('แจ้งโดย')} {x}</option>)}
+          </select>
           <select value={fStatus} onChange={e => setFStatus(e.target.value)}>
             <option value="all">{trI18n(ALL.status)}</option><option value="open">{trI18n('ยังไม่ปิด')}</option>
             {Object.entries(STATUS_META).map(([k, m]) => <option key={k} value={k}>{stripIcon(trI18n(m.label))}</option>)}
@@ -1226,8 +1295,9 @@ const HANDOFF_CAP = 2000;
           {/* 🧰 18/11 (audit Choice overload — แถบนี้เคยมี 25 control): ตัวกรองหลักที่ใช้ทุกวัน = หน่วยงาน · สถานะ · ค้นหา
               ที่เหลือ (ไลน์ · กะ · ประเภท · รอขั้น · งาน PR · เอกสาร MO) อยู่หลัง "ตัวกรองเพิ่มเติม" — กางเองเมื่อเปิดมาโดยตั้งค่าไว้แล้ว
               (ลิงก์จากกระดิ่ง/คิวงานส่ง ?pr= ?wait= ?doc=) · สัญญาณเหลืองของ PR/เอกสารค้างย้ายไปอยู่ที่ปุ่ม ไม่หายไปกับการพับ */}
-          <FilterMore id="mo-more-filters" defaultOpen={!!(fLine || fShift || fRepairType || fWait || fPr || fDoc)}
+          <FilterMore id="mo-more-filters" label="ตัวกรอง" defaultOpen={!!(datePicked || fLine || fShift || fRepairType || fWait || fPr || fDoc)}
             attention={prCounts.waiting && !fPr ? `${trI18n('งาน PR รอ')} ${prCounts.waiting}` : (docPending.known && docPending.n > 0 && !fDoc ? `${trI18n('รอเพิ่มรายละเอียด')} ${docPending.n}` : null)}>
+          {timeCtl}
           {/* dropdown ไลน์ = <LineSelect> เท่านั้น (UI-CONVENTIONS §5.3 ข้อ 9) — scopedLineObjs กรอง scope ไว้แล้ว · 2026-09-07 */}
           <LineSelect lines={scopedLineObjs} value={fLine} onChange={setFLine} placeholder={ALL.line} />
           {/* กะ = 3 ตัวเลือก ⇒ <Segmented> ไม่ใช่ dropdown (UI-STANDARD §3) */}
@@ -1285,7 +1355,7 @@ const HANDOFF_CAP = 2000;
             {exporting ? trI18n('กำลังทำไฟล์…') : 'Excel'}
           </button></PageTool>
           {can('mtn_repair', 'report', role) && <PageTool tools={[{ key: 'add', label: 'แจ้งซ่อมใหม่', onClick: () => setShowReport(true) }]}><button type="button" className="pg-btn primary" onClick={() => setShowReport(true)} style={{ height: 'var(--ctl-h)' }}>{trI18n('+ แจ้งซ่อมใหม่')}</button></PageTool>}
-        </TimeRangeBar>
+        </>}</TimeRangeBar>
         {ordersErr && (
           <NoticeBar tone="bad" style={{ marginBottom: 10 }}><b>{trI18n('โหลดรายการใบซ่อมไม่สำเร็จ:')}</b> {ordersErr} {trI18n('— รายการด้านล่างอาจไม่ใช่ข้อมูลล่าสุด')}</NoticeBar>
         )}
@@ -1320,7 +1390,29 @@ const HANDOFF_CAP = 2000;
             {dateHidden.open > 0 && <> {trI18n('— ในนั้น')} <b style={{ color: 'var(--red)' }}>{dateHidden.open} {trI18n('ใบยังไม่ปิด')}</b></>}
           </NoticeBar>
         )}
-        {/* ⏳ ใบค้างขั้นเดิมเกินเกณฑ์ — อยู่เหนือลิสต์ที่มันพูดถึง (13/10 · user อนุมัติ 12/10)
+        {/* 🕳️ กรองแล้วไม่เหลือใบเลย — ต้องบอกว่า "ตัวไหนตัดทิ้ง" + "ปลดแล้วได้คืนกี่ใบ"  (26/10 · คำถาม user)
+            กฎความซื่อสัตย์ของจอ: "ไม่มีรายการ" เฉยๆ อ่านได้ว่า "ไม่มีงานค้าง" ทั้งที่มีงานค้างอยู่
+            🔴 ปุ่มที่โผล่ = ตัวกรองที่ **ปลดตัวเดียวแล้วได้ของคืนจริง** (ตัวเลขคำนวณมา ไม่ใช่เดา) */}
+        {/* 15/12 — กล่องเหลืองวาดเองในหน้า → ของกลาง `<EmptyState kind="filtered">` (หน้าตา/ตรรกะเดิม · UI §6.55) */}
+        {emptyWhy && <div style={{ marginBottom: 10 }}><EmptyState kind="filtered" unit="ใบ" blame={emptyWhy} onClearFilter={clearFilterBy} /></div>}
+        {/* 📋 รายการ = ตาราง 1 ใบ 1 บรรทัด (05/10 · คำสั่ง user "ข้อมูล 100+ MO แล้ว การ์ดดูยากมาก")
+            สแกนตาลงทีละคอลัมน์ได้ · เดิมการ์ด 5 ใบ/แถว = เห็นแค่ ~15 ใบต่อจอ */}
+        {/* 📱 มือถือ: การ์ดต่อใบในโฟลว์ปกติ — ตาราง 10 คอลัมน์ในกล่องเลื่อนสูง (100vh-170) = ปัดข้าง + เลื่อนซ้อนเลื่อน
+            บนจอ 360×640 (MOBILE-UX-STANDARD §2 ข้อ 4–5) · จอคอมยังเป็นตาราง (คำสั่ง user 05/10 เดิม) */}
+        {isMobile ? (
+          <div className="mo-cards">
+            {stepRows.map(o => <MoCard key={o.id} o={o} onOpen={() => openDetail(o)} prs={prsForLabel(o)} row={rowOf(o)} />)}
+            {!shown.length && !emptyWhy && <EmptyState kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />}
+          </div>
+        ) : (
+        <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 170px)' }}>
+          {/* กรอบเลื่อนเอง (สูงไม่เกินจอ) ⇒ หัวตาราง sticky ค้างอยู่ตอนเลื่อนลง 300 ใบ */}
+          <StepTable cols={MO_COLS} steps={stepCols} active={fStep} onStep={k => mergeSp({ step: k || null })}
+            rows={stepRows} cells={moCells} flow={o => moFlowCell(o, rowOf(o), prsForLabel(o))} onOpen={openDetail}
+            empty={!emptyWhy && <EmptyState row cols={MO_COLS.length + MO_STEPS.length} kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />} />
+        </div>
+        )}
+        {/* ⏳ ใบค้างขั้นเดิมเกินเกณฑ์ — อยู่ใต้ตาราง (29/12 · ตาราง Step บอกขั้นกับวันค้างแล้ว แผงนี้เหลือหน้าที่ไล่ตัวคนและใบส่งต่อที่ขาด)
             🔴 **ไม่ใช่แท็บใหม่** (หน้านี้มี 2 แท็บ ห้ามเพิ่ม) และ **ไม่ยิงคิวรีเพิ่ม** — นับจาก `orders`
                ที่โหลดไว้แล้ว ⇒ egress 0 (กฎเดียวกับกล่องเตือนใบซ้ำ 30/09)
             🔴 ว่างต้องเขียนว่า "ไม่มีใบค้าง" ห้ามซ่อนแผง · โหลดไม่ครบต้องเขียนบนจอ (ส่ง loadErr/partial เข้าไป)
@@ -1338,35 +1430,6 @@ const HANDOFF_CAP = 2000;
           gaps={handoffGaps} gapsErr={handoffs.error} gapsCapped={handoffs.capped}
           onOpenId={(id) => openDetail({ id })}
         />
-        {/* 🕳️ กรองแล้วไม่เหลือใบเลย — ต้องบอกว่า "ตัวไหนตัดทิ้ง" + "ปลดแล้วได้คืนกี่ใบ"  (26/10 · คำถาม user)
-            กฎความซื่อสัตย์ของจอ: "ไม่มีรายการ" เฉยๆ อ่านได้ว่า "ไม่มีงานค้าง" ทั้งที่มีงานค้างอยู่
-            🔴 ปุ่มที่โผล่ = ตัวกรองที่ **ปลดตัวเดียวแล้วได้ของคืนจริง** (ตัวเลขคำนวณมา ไม่ใช่เดา) */}
-        {/* 15/12 — กล่องเหลืองวาดเองในหน้า → ของกลาง `<EmptyState kind="filtered">` (หน้าตา/ตรรกะเดิม · UI §6.55) */}
-        {emptyWhy && <div style={{ marginBottom: 10 }}><EmptyState kind="filtered" unit="ใบ" blame={emptyWhy} onClearFilter={clearFilterBy} /></div>}
-        {/* 📋 รายการ = ตาราง 1 ใบ 1 บรรทัด (05/10 · คำสั่ง user "ข้อมูล 100+ MO แล้ว การ์ดดูยากมาก")
-            สแกนตาลงทีละคอลัมน์ได้ · เดิมการ์ด 5 ใบ/แถว = เห็นแค่ ~15 ใบต่อจอ */}
-        {/* 📱 มือถือ: การ์ดต่อใบในโฟลว์ปกติ — ตาราง 10 คอลัมน์ในกล่องเลื่อนสูง (100vh-170) = ปัดข้าง + เลื่อนซ้อนเลื่อน
-            บนจอ 360×640 (MOBILE-UX-STANDARD §2 ข้อ 4–5) · จอคอมยังเป็นตาราง (คำสั่ง user 05/10 เดิม) */}
-        {isMobile ? (
-          <div className="mo-cards">
-            {shown.map(o => <MoCard key={o.id} o={o} onOpen={() => openDetail(o)} prs={prsForLabel(o)} />)}
-            {!shown.length && !emptyWhy && <EmptyState kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />}
-          </div>
-        ) : (
-        <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflow: 'auto', maxHeight: 'calc(100vh - 170px)' }}>
-          {/* กรอบเลื่อนเอง (สูงไม่เกินจอ) ⇒ หัวตาราง sticky ค้างอยู่ตอนเลื่อนลง 300 ใบ */}
-          <SortTable className="mo-list">
-            <thead><tr>
-              <th>{trI18n('เลข MO')}</th><th>{trI18n('สถานะ')}</th><th>{trI18n('ขั้น')}</th><th>{trI18n('แจ้งเมื่อ')}</th><th>{trI18n('ทีมช่าง')}</th>
-              <th>{trI18n('ไลน์')}</th><th>{trI18n('ชนิด · เครื่อง')}</th><th>{trI18n('ปัญหา')}</th><th>{trI18n('รายละเอียด')}</th><th>{trI18n('ชื่อผู้แจ้ง')}</th>
-            </tr></thead>
-            <tbody>
-              {shown.map(o => <MoRow key={o.id} o={o} onOpen={() => openDetail(o)} prs={prsForLabel(o)} />)}
-              {!shown.length && !emptyWhy && <EmptyState row cols={10} kind={listEmptyKind} error={ordersErr} onRetry={loadOrders} noneText={trI18n('ไม่มีใบแจ้งซ่อมในช่วงที่เลือก')} />}
-            </tbody>
-          </SortTable>
-        </div>
-        )}
       </>}
 
       {tab === 'master' && can('mtn_repair', 'manage_master', role) && <MasterTab {...cp} fullName={fullName} />}
@@ -1410,12 +1473,11 @@ const HANDOFF_CAP = 2000;
   );
 }
 
-/* 📱 การ์ด 1 ใบ (มือถือเท่านั้น) — ข้อมูลชุดเดียวกับ MoRow · ลำดับตามคำถามคนหน้างาน:
+/* 📱 การ์ด 1 ใบ (มือถือเท่านั้น) — ข้อมูลชุดเดียวกับตาราง Step · ลำดับตามคำถามคนหน้างาน:
    "ใบไหน · ถึงไหนแล้ว" → "ที่ไหน เครื่องอะไร" → "เป็นอะไร" → "ใคร/เมื่อไหร่" · ใบรอรับงาน = รางแดงซ้าย (Andon) */
-function MoCard({ o, onOpen, prs = null }) {
+function MoCard({ o, onOpen, prs = null, row }) {
   const m = statusMetaWithPr(o, prs);
-  const last = lastStep({ mtnForm: isMtnFormOrder(o) });
-  const pct = o.status === 'closed' ? 100 : Math.round((o.current_step / last) * 100);
+  const f = moFlowCell(o, row, prs);
   const dept = o.mtn_dept || deptForItem(o.item_type);
   const { main, extra } = orderReporterText(o);
   return (
@@ -1430,90 +1492,52 @@ function MoCard({ o, onOpen, prs = null }) {
         <span>{fmtDateTime(o.report_at)}</span><span>{deptNameOf(dept)}</span>
         {main && <span>{main}{extra ? ` · ${trI18n("เปิดโดย")} ${extra}` : ''}</span>}
       </div>
-      {o.status !== 'rejected' && (
-        <div className="mo-card-prog">
-          <div><div style={{ width: `${pct}%`, background: o.status === 'closed' ? 'var(--green)' : 'var(--amber)' }} /></div>
-          <span>{trI18n('ขั้น')} {o.current_step}/{last}</span>
-        </div>
-      )}
+      <div className="mo-card-prog">
+        <div className="mo-card-steps"><StepStrip steps={MO_STEPS} flow={f} /></div>
+        {row.days != null && <span style={{ color: row.bad ? 'var(--red)' : undefined, fontWeight: 700 }}>{trI18n('ค้าง')} {row.days} {trI18n('วัน')}</span>}
+      </div>
     </button>
   );
 }
 
-function MoRow({ o, onOpen, prs = null }) {
-  const m = statusMetaWithPr(o, prs);
-  const last = lastStep({ mtnForm: isMtnFormOrder(o) });
-  // ใบเก่าปิดที่ current_step 8 (flow 8 ขั้นก่อน 22/09) — ปิดแล้วต้องเต็ม 100% ห้ามค้าง 89%
-  const pct = o.status === 'closed' ? 100 : Math.round((o.current_step / last) * 100);
-  const dept = o.mtn_dept || deptForItem(o.item_type);
-  const pending = o.status === 'pending';
-  return (
-    <tr onClick={onOpen} tabIndex={0} role="button" className={pending ? 'mo-row-alert' : ''}
-      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}>
-      <td style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{o.mo_no || <span style={{ color: 'var(--muted)', fontWeight: 600 }}>{trI18n('(ยังไม่ออกเลข)')}</span>}</td>
-      <td>
-        <span style={statusChipStyle(o)}>{stripIcon(trI18n(m.label))}</span>
-        {/* ⏳ ใบที่ระบบเปิดให้ตอนกด "เรียกช่าง" แล้วยังไม่มีใครใส่รายละเอียด (13/11 · คำสั่ง user)
-            🔴 ต้องแยกให้เห็นในคิว — ใบที่ระบบสร้างเองห้ามปนกับใบที่คนกรอกครบเงียบๆ
-            🔴 ป้ายนี้ไม่ใช่สถานะงาน (ใบยัง "รอรับงาน" ปกติ) ⇒ วาดเป็นป้ายที่ 2 ตัวเล็ก ไม่ทับป้ายสถานะ
-            🔴 ตัดสินที่ detailsPendingText() — คืน null = ไม่ขึ้นป้าย (ใบปกติ หรือไม่ได้ select ธงมา) */}
-        {(() => {
-          const t = detailsPendingText(o);
-          if (!t) return null;
-          return (
-            <div title={trI18n('เปิดใบให้อัตโนมัติตอนกดเรียกช่าง — เปิดใบนี้แล้วกดเพิ่มรายละเอียดได้')}
-              style={{ marginTop: 2, fontSize: 11, fontWeight: 700, color: 'var(--amber)',
-                       background: 'var(--amber-dim)', borderRadius: 'var(--r-xs)',
-                       padding: '1px 5px', display: 'inline-block', whiteSpace: 'nowrap' }}>
-              ⏳ {trI18n('รอเพิ่มรายละเอียด')}
-            </div>
-          );
-        })()}
-        {/* ↩️ ใบที่ถูกตีกลับแล้วส่งใหม่ — `report_at` ถูกรีเซ็ตเป็นเวลาที่ส่งใหม่ ⇒ แถวดูเหมือนใบใหม่เอี่ยม
-            🔴 ต้องบอก**บนแถว** ไม่ใช่แค่ในใบที่เปิดเข้าไป (เดิมเขียนไว้ใน DetailDrawer เท่านั้น
-               ⇒ ช่างที่ไล่คิวอยู่หน้าลิสต์ไม่เคยเห็น)
-            🔴 `undefined` (ไม่ได้ select มา) ≠ "ไม่เคยถูกตีกลับ" ⇒ ไม่ขึ้นป้าย ไม่ใช่ขึ้นว่า 0 */}
-        {o.bounce_count > 0 && (
-          <div title={trI18n('ใบเก่าที่ถูกตีกลับแล้วส่งใหม่ — เวลาที่เห็นคือเวลาที่ส่งใหม่ ไม่ใช่เวลาที่เปิดใบครั้งแรก')}
-            style={{ marginTop: 2, fontSize: 11, fontWeight: 700, color: 'var(--blue)',
-                     background: 'var(--blue-dim)', borderRadius: 'var(--r-xs)',
-                     padding: '1px 5px', display: 'inline-block', whiteSpace: 'nowrap' }}>
-            ↩️ {trI18n('ส่งใหม่')} ×{o.bounce_count}
-            {o.first_report_at ? ` · ${trI18n('เปิดครั้งแรก')} ${fmtDateTime(o.first_report_at)}` : ''}
-          </div>
-        )}
-      </td>
-      <td style={{ whiteSpace: 'nowrap' }}>
-        {o.status === 'rejected' ? <span style={{ color: 'var(--muted)' }}>—</span> : <>
-          <div style={{ fontSize: 11.5, color: 'var(--text2)' }}>{o.current_step}/{last}</div>
-          <div style={{ width: 52, height: 4, background: 'var(--bg3)', borderRadius: 'var(--r-xs)', overflow: 'hidden', marginTop: 2 }}>
-            <div style={{ width: `${pct}%`, height: '100%', background: o.status === 'closed' ? 'var(--green)' : 'var(--amber)' }} />
-          </div>
-        </>}
-      </td>
-      <td style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{fmtDateTime(o.report_at)}</td>
-      <td style={{ whiteSpace: 'nowrap', color: 'var(--text2)' }}>{deptNameOf(dept)}</td>
-      <td style={{ whiteSpace: 'nowrap', fontWeight: 700 }}>{o.line_name || '—'}</td>
-      <td style={{ color: 'var(--text2)', minWidth: 120 }}>{o.item_type || '—'}{o.machine_no ? <> · <b style={{ color: 'var(--text)' }}>{o.machine_no}</b></> : ''}</td>
-      <td style={{ minWidth: 140 }}>{o.problem_characteristic || '—'}</td>
-      <td className="mo-note" title={o.report_note || ''}>{o.report_note || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
-      {/* 🧑 ชื่อผู้แจ้ง (แทนคอลัมน์ "ประเภท" เดิม · 13/10 คำสั่ง user) — เป็นเป้าสแกนสายตา
-          ⇒ ใช้สี `--text` ไม่ใช่ `--text2` (ประเภทงานซ่อมยังดูได้จากตัวกรอง "ทุกประเภท" และในใบที่เปิดดู)
-          🔴 **ต่างกันต้องโชว์ทั้งคู่** (คำสั่ง user 13/10) — ใบที่เปิดด้วยบัญชีกลางจะมีชื่อในฟอร์มคนหนึ่ง
-          แต่ระบบ stamp อีกชื่อหนึ่ง ⇒ โชว์ชื่อเดียวแล้วคนที่แจ้งหาใบตัวเองไม่เจอ
-          · ตัดสินที่ `orderReporterText()` (ของกลาง `utils/mtnStepPerm.js`) ห้ามเทียบ 2 ฟิลด์เองในหน้า */}
-      <td style={{ whiteSpace: 'nowrap', color: 'var(--text)' }}>
-        {(() => {
-          const { main, extra } = orderReporterText(o);
-          if (!main) return <span style={{ color: 'var(--muted)' }}>—</span>;
-          return <>
-            {main}
-            {extra ? <span style={{ color: 'var(--muted)', fontSize: 11 }} title={trI18n('ชื่อในฟอร์มกับบัญชีที่เปิดใบไม่ตรงกัน (ใบที่เปิดด้วยบัญชีกลาง)')}> {trI18n('· เปิดโดย')} {extra}</span> : null}
-          </>;
-        })()}
-      </td>
-    </tr>
-  );
+/* ── แถวของตาราง Step ── ข้อมูลที่ไม่มีคอลัมน์แล้ว (สถานะ · ทีมช่าง · ชนิด · ผู้แจ้ง) อยู่ในข้อความตอนชี้ และในใบที่กดเปิด */
+const MO_COLS = [
+  { label: 'เครื่อง / แม่พิมพ์', width: 136 }, { label: 'ไลน์', width: 118 }, { label: 'อาการ' },
+  { label: 'แจ้งเมื่อ', width: 74 }, { label: 'เลข MO', width: 206 },
+];
+const moReporterLine = (o) => {
+  /* ชื่อในฟอร์มกับบัญชีที่เปิดใบต่างกัน ต้องบอกทั้งคู่ (13/10) — ตัดสินที่ `orderReporterText()` */
+  const { main, extra } = orderReporterText(o);
+  return main ? `${trI18n('ผู้แจ้ง')} ${main}${extra ? ` · ${trI18n('เปิดโดย')} ${extra}` : ''}` : '';
+};
+/** ข้อความในวงของขั้นที่รอ + คำอธิบายเต็มตอนชี้ */
+function moFlowCell(o, r, prs) {
+  const d = r.days == null ? '' : `${r.days} ${trI18n('วัน')}`;
+  const head = { back: 'ตีกลับ', vendor: 'ส่งซ่อมนอก', pr: 'รอ PR' }[r.kind];
+  const text = r.kind === 'unknown' ? trI18n('ไม่รู้ขั้น')
+    : r.kind === 'stop' ? stripIcon(trI18n({ rejected: 'ไม่รับเรื่อง', cancelled: 'ยกเลิก', transferred: 'ส่งต่อแล้ว' }[o.status] || 'จบแล้ว'))
+      : [head && trI18n(head), d].filter(Boolean).join(' ') || trI18n('รออยู่');
+  return { ...r, text, tone: r.kind === 'stop' ? 'mute' : r.bad || r.kind === 'back' ? 'bad' : 'good',
+    title: [stripIcon(trI18n(statusMetaWithPr(o, prs).label)), d && `${trI18n('ค้าง')} ${d}`, `${trI18n('ทีมช่าง')} ${deptNameOf(o.mtn_dept || deptForItem(o.item_type))}`].filter(Boolean).join(' · ') };
+}
+function moCells(o) {
+  const pc = String(o.problem_characteristic || '').trim(), note = String(o.report_note || '').trim();
+  const say = note.replace(/^\[จาก Downtime\]\s*/, '').trim();
+  const vague = /^อื่นๆ/.test(pc);   // "อื่นๆ" ไม่บอกอะไร ⇒ ให้รายละเอียดที่คนพิมพ์ขึ้นแทน
+  const what = (vague && say ? say : [pc, say].filter(Boolean).join(' — ')) || '—';
+  const at = String(o.report_at || '');
+  return [
+    <td key="m" title={[o.item_type, o.machine_no].filter(Boolean).join(' · ')}>{o.machine_no ? <b>{o.machine_no}</b> : <span style={{ color: 'var(--muted)' }}>{o.item_type || trI18n('ไม่ระบุเครื่อง')}</span>}</td>,
+    <td key="l">{o.line_name || '—'}</td>,
+    <td key="p" title={[pc, note, moReporterLine(o)].filter(Boolean).join(' · ')}>
+      {/* ⏳ ใบที่ระบบเปิดให้ตอนกดเรียกช่าง ต้องแยกให้เห็นในคิว (13/11) · ↩️ ใบที่ส่งใหม่หลังถูกตีกลับ ต้องบอกบนแถว */}
+      {detailsPendingText(o) && <b style={{ color: 'var(--amber)' }}>{trI18n('รอเพิ่มรายละเอียด')} · </b>}
+      {o.bounce_count > 0 && <b style={{ color: 'var(--blue)' }} title={o.first_report_at ? `${trI18n('เปิดครั้งแรก')} ${fmtDateTime(o.first_report_at)}` : undefined}>{trI18n('ส่งใหม่')} ×{o.bounce_count} · </b>}
+      {what}
+    </td>,
+    <td key="d" data-sort={at} title={[fmtDateTime(o.report_at), moReporterLine(o)].filter(Boolean).join(' · ')} style={{ color: 'var(--text2)' }}>{at ? fmtDateTime(o.report_at).slice(0, 5) : '—'}</td>,
+    <td key="n" style={{ color: 'var(--text2)' }}>{o.mo_no || trI18n('ยังไม่มีเลข')}</td>,
+  ];
 }
 
 /* หัวขั้นของฟอร์มคอลัมน์เดียว — เลขวงกลม + ชื่อขั้น · `visible={false}` = ไม่วาด (ขั้นที่มีเฉพาะบางทีม) */
