@@ -139,9 +139,9 @@ test('Daily Checker piggyback: เข้าได้ผ่านสิทธิ�
   assert.equal(mod.canAccessPage('/daily-checker', 'mtn'), true);
 });
 
-test('Dashboard แผนก Store piggyback: admin เข้าได้ · role ที่ไม่มีทั้ง /heijunka และ /store-monitor เข้าไม่ได้ (09/12)', () => {
-  assert.equal(mod.canAccessPage('/store-dashboard', 'admin'), true);
-  assert.equal(mod.canAccessPage('/store-dashboard', 'no_such_role'), mod.canAccessPage('/heijunka', 'no_such_role') || mod.canAccessPage('/store-monitor', 'no_such_role'));
+test('Store เมนูเดียว: ใครเคยเข้าหน้าใดหน้าหนึ่งของเดิมได้ ยังเข้า /line-stock ได้ · คนที่ไม่มีเลยเข้าไม่ได้ (27/12)', () => {
+  assert.equal(mod.canAccessPage('/line-stock', 'admin'), true);
+  assert.equal(mod.canAccessPage('/line-stock', 'no_such_role'), mod.hasAnyPermission(['page:/line-stock', 'page:/monitoring', 'page:/heijunka', 'page:/store-monitor'], 'no_such_role'));
 });
 
 test('pagination: แถวที่ถูกดันไปหน้าท้ายๆ (>2000 แถว) ต้องไม่หลุดจาก cache', () => {
@@ -180,4 +180,12 @@ test('🖥️ บัญชีกลาง + แอดมินหน่วยง
   mod.setSharedAccount(true); mod.setDeptAdmin(true);
   assert.equal(mod.canDelete('shift_schedule', 'edit', 'mtn'), false);
   mod.setSharedAccount(false); mod.setDeptAdmin(false);
+});
+
+test('🔔 ลิงก์แจ้งเตือนเมนูสโตร์เดิมยังกดได้ตามสิทธิ์เดิม (27/12)', () => {
+  assert.equal(mod.canAccessPage('/store-raw?tab=in', 'no_such_role'), false);
+  for (const r of ['admin', 'supervisor', 'store', 'manager']) {
+    for (const p of ['/store-raw', '/store-semi', '/store-purchase', '/store-edp']) assert.equal(mod.canAccessPage(p, r), mod.hasPermission('page:/line-stock', r), `${p} ${r}`);
+    assert.equal(mod.canAccessPage('/store-dashboard', r), mod.hasAnyPermission(['page:/heijunka', 'page:/store-monitor'], r));
+  }
 });

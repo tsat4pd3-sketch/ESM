@@ -17,6 +17,8 @@ import { tr } from '../utils/i18n';
 const ProductionPlan = lazy(() => import('./ProductionPlan'));
 const PlannerSalesBody = lazy(() => import('./PlannerSales').then(m => ({ default: m.PlannerSalesBody })));
 
+const Monitoring = lazy(() => import('./Monitoring'));   // 📉 บอร์ดแผนผลิต (ย้ายมาจาก Store · 27/12)
+
 const wait = <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{tr('กำลังโหลด…')}</div>;
 
 export default function PlanningHub() {
@@ -30,7 +32,7 @@ export default function PlanningHub() {
       <PageHeader title={tr('Planning')} icon="🗓️" tabs={tabs} tab={tab} onTab={setTab} />
       <Hub>
         <Suspense fallback={wait}>
-          {plannerTab ? <PlannerSalesBody tab={plannerTab} /> : <ProductionPlan tabs={tabs} />}
+          {tab === 'boards' ? <Monitoring group="plan" /> : plannerTab ? <PlannerSalesBody tab={plannerTab} /> : <ProductionPlan tabs={tabs} />}
         </Suspense>
       </Hub>
     </Page>

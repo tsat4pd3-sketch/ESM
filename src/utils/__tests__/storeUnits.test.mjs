@@ -1,47 +1,59 @@
-/* 🏬 แผนก Store → หน่วย → In/Location/Out (08/12) — ลิงก์เก่าต้องพาไปที่ใหม่ · ทุกตู้ของบอร์ดต้องมีบ้าน */
+/* 🏬 Store เมนูเดียว 6 แท็บ + ตัวเลือกสโตร์ (27/12) — ลิงก์เก่าต้องพาไปที่ใหม่ · ทุกตู้/ทุกจอเดิมต้องมีบ้าน */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STORE_UNITS, UNIT_BOARD, OTHER_BOARD, OTHER_SECTIONS, legacyLineStockTarget, storeUnitByPath } from '../storeUnits.js';
+import { STORE_UNITS, STORE_SUBS, UNIT_BOARD, legacyStoreTarget, oldStorePathTarget, planKindsOf } from '../storeUnits.js';
 import { OPS_STORES_OUT, OPS_STORES_IN } from '../storeOps.js';
-import { LINE_STOCK_TABS, NAV_SUB_TABS } from '../navSubTabs.js';
+import { LINE_STOCK_TABS } from '../navSubTabs.js';
+import { BOARD_GROUPS } from '../monitorBoards.js';
 
-test('storeUnits: ทุกตู้ของบอร์ด ops (out+in) มีบ้านในหน่วยหรือ "อื่นๆ" — ห้ามมีตู้หายจากจอ', () => {
-  const homed = new Set([
-    ...Object.values(UNIT_BOARD).flatMap(b => [...(b.in || []), ...(b.out || [])]),
-    ...Object.values(OTHER_BOARD).flat(),
-  ]);
-  for (const k of [...OPS_STORES_OUT, ...OPS_STORES_IN]) assert.ok(homed.has(k), `ตู้ ${k} ไม่มีบ้าน`);
+const homes = (t) => legacyStoreTarget(t);
+const p = (t) => { const r = homes(t); return r && Object.fromEntries(Object.entries(r.params).filter(([, v]) => v)); };
+const TABS = LINE_STOCK_TABS.map(t => t.key);
+/* ปลายทางใน /line-stock ต้องเปิดได้จริง: แท็บมี · หน้าย่อยมี · ตู้อยู่ในสโตร์นั้น · พาไปแล้วไม่เด้งซ้ำ */
+const valid = (r, from) => {
+  if (r.path) return assert.match(r.path, /^\/(rack-center|production-plan|customer-demand)$/, from);
+  const q = r.params;
+  assert.ok(TABS.includes(q.tab), `${from} → แท็บ ${q.tab}`);
+  if (q.fn) assert.ok((STORE_SUBS[q.tab] || []).some(s => s.key === q.fn), `${from} → ${q.tab}/${q.fn}`);
+  if (q.un) assert.ok(STORE_UNITS.some(u => u.key === q.un), from);
+  if (q.store) assert.ok(UNIT_BOARD[q.un || ''][q.tab].includes(q.store), `${from} → ตู้ ${q.store}`);
+  assert.equal(legacyStoreTarget(q), null, `${from} เด้งวน`);
+};
+
+test('Store: 6 แท็บ และสโตร์ทุกตัวมีหน้ารับเข้า/จ่ายออก', () => {
+  assert.deepEqual(TABS, ['home', 'in', 'out', 'stock', 'check', 'settings']);
+  for (const k of ['', ...STORE_UNITS.map(u => u.key)]) for (const d of ['in', 'out']) assert.ok(UNIT_BOARD[k][d].length, `${k}.${d}`);
 });
 
-test('storeUnits: ทุกหน่วย = เมนูของตัวเอง (Store xxx) มีแท็บ ?tab= ครบทุกงาน · /line-stock เหลือ Store ส่วนกลาง · ส่วนใน "อื่นๆ" ที่เป็นบอร์ดมีตู้จริง', () => {
-  const keys = LINE_STOCK_TABS.map(t => t.key);
-  for (const u of STORE_UNITS) {
-    assert.ok(!keys.includes(u.key), `${u.key} ต้องย้ายออกจาก /line-stock แล้ว`);
-    assert.match(u.title, /^Store /, u.key);
-    const reg = NAV_SUB_TABS[u.path];
-    assert.ok(reg && reg.param === 'tab', `${u.path} ไม่มีใน NAV_SUB_TABS`);
-    assert.deepEqual(reg.tabs.map(t => t.key), u.fns, u.key);
-    assert.ok(storeUnitByPath(u.path) === u, u.path);
+test('Store: ลิงก์ของทุกตู้เดิม (ops in/out) มีบ้าน — ห้ามมีตู้หายจากจอ', () => {
+  for (const [tab, list] of [['out', OPS_STORES_OUT], ['in', OPS_STORES_IN]]) for (const store of list) {
+    const r = homes({ tab, store });
+    if (r) valid(r, `${tab}/${store}`); else assert.ok(UNIT_BOARD[''][tab].includes(store), `ตู้ ${store} ไม่มีบ้าน`);
   }
-  assert.ok(STORE_UNITS.find(u => u.key === 'edp').fns.includes('loc'), 'Store EDP ต้องมี Inventory');
-  assert.ok(keys.includes('other'));
-  for (const k of Object.keys(OTHER_BOARD)) assert.ok(OTHER_SECTIONS.some(s => s.key === k), k);
-  for (const u of STORE_UNITS) for (const f of u.fns) if (f !== 'loc' && f !== 'dash') assert.ok(UNIT_BOARD[u.key][f]?.length, `${u.key}.${f}`);
 });
 
-test('storeUnits: ลิงก์เก่า → ที่ใหม่', () => {
-  assert.deepEqual(legacyLineStockTarget('out', 'raw'), { tab: 'raw', fn: 'out', store: 'raw' });
-  assert.deepEqual(legacyLineStockTarget('out', 'ext'), { tab: 'pur', fn: 'out', store: 'ext' });
-  assert.deepEqual(legacyLineStockTarget('out', 'plating'), { tab: 'edp', fn: 'out', store: 'plating' });
-  assert.deepEqual(legacyLineStockTarget('out', 'gap'), { tab: 'other', fn: 'gap' });
-  assert.deepEqual(legacyLineStockTarget('out', ''), { tab: 'semi', fn: 'out', store: undefined });
-  assert.deepEqual(legacyLineStockTarget('in', 'receipts'), { tab: 'semi', fn: 'in', store: 'receipts' });
-  assert.deepEqual(legacyLineStockTarget('in', 'plating_in'), { tab: 'edp', fn: 'in', store: 'plating_in' });
-  assert.deepEqual(legacyLineStockTarget('purchase'), { tab: 'pur', fn: 'in', store: 'purchase' });
-  assert.deepEqual(legacyLineStockTarget('stock'), { tab: 'other', fn: 'all' });
-  assert.deepEqual(legacyLineStockTarget('monitoring'), { tab: 'other', fn: 'monitoring' });
-  assert.deepEqual(legacyLineStockTarget('sapstock'), { tab: 'sap', fn: 'mb52' });
-  assert.equal(legacyLineStockTarget('raw'), null);
-  assert.equal(legacyLineStockTarget('settings'), null);
-  assert.equal(legacyLineStockTarget('sap'), null);   // key เดิม = key ใหม่ · ห้ามทับ ?fn= ที่ผู้ใช้เลือก
+test('Store: เมนูและแท็บเดิมทุกแบบ (เมนูรายสโตร์ · ส่วนกลาง · ก่อน 08/12) พาไปที่ใหม่ได้', () => {
+  for (const u of STORE_UNITS) for (const tab of ['', 'dash', 'in', 'out', 'loc']) valid(oldStorePathTarget(u.oldPath, { tab }), `${u.oldPath}?tab=${tab}`);
+  for (const tab of ['', 'abnormal']) valid(oldStorePathTarget('/store-dashboard', { tab }), `/store-dashboard ${tab}`);
+  assert.equal(oldStorePathTarget('/line-stock'), null);
+  for (const fn of ['all', 'count', 'diff', 'wip', 'gap', 'reqlog', 'rack', 'other', 'monitoring']) valid(homes({ tab: 'other', fn }), `other/${fn}`);
+  for (const fn of ['', 'pending', 'view', 'mb52']) valid(homes({ tab: 'sap', fn }), `sap/${fn}`);
+  for (const tab of ['store', 'purchase', 'receipts', 'monitoring', 'count', 'diff', 'reqlog', 'sapview', 'sapstock', 'timeboard', 'levels', 'zones', 'delivery', 'inflow']) valid(homes({ tab }), tab);
+  assert.deepEqual(p({ tab: 'raw', fn: 'in' }), { tab: 'in', un: 'raw' });
+  assert.deepEqual(p({ tab: 'out', store: 'raw' }), { tab: 'out', un: 'raw' });
+  assert.deepEqual(p({ tab: 'in', store: 'purchase' }), { tab: 'in', un: 'pur' });
+  assert.deepEqual(p({ tab: 'out', store: 'gap' }), { tab: 'check', fn: 'gap' });
+  assert.equal(homes({ tab: 'out' }), null);
+  assert.equal(homes({ tab: 'settings' }), null);
+  assert.equal(homes({}), null);
+});
+
+test('Store: บอร์ด Monitoring ทุกแท็บมีบ้าน — สโตร์ = แผนรายวัน · แผน = Planning · FG = จัดส่งลูกค้า', () => {
+  const covered = new Set(planKindsOf(''));
+  for (const g of BOARD_GROUPS) for (const s of g.subs) {
+    const r = homes({ tab: 'monitoring', mon: s.key });
+    if (g.key === 'plan') assert.equal(r.path, '/production-plan', s.key);
+    else if (g.key === 'wh') assert.equal(r.path, '/customer-demand', s.key);
+    else { valid(r, s.key); for (const k of s.kinds) assert.ok(covered.has(k), `บอร์ดชนิด ${k} ไม่มีสโตร์ไหนเปิดได้`); }
+  }
 });

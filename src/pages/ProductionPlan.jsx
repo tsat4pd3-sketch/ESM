@@ -718,7 +718,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
         )}
         {areaUnknown && (
           <span style={{ fontSize: 12, color: 'var(--amber)' }}>
-            ⚠ {tr('พื้นที่')} {areaParam} {tr('ยังไม่ผูกไลน์ (ตั้งที่ Stock Management › ตั้งค่า › พื้นที่ SAP) — ไม่มีไลน์ให้แสดง')}
+            ⚠ {tr('พื้นที่')} {areaParam} {tr('ยังไม่ผูกไลน์ (ตั้งที่ Store › ตั้งค่า › พื้นที่ SAP) — ไม่มีไลน์ให้แสดง')}
             {' '}<button type="button" className="tbtn" onClick={() => setArea('')}>{tr('ดูทุกพื้นที่')}</button>
           </span>
         )}

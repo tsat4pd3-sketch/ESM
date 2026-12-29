@@ -107,7 +107,7 @@ const PAGE_GROUPS = [
   {
     group: LOGISTIC_GROUPS.inbound,
     pages: [
-      { key: 'page:/line-stock',   label: 'Store Raw · Semi · Purchase · EDP + Store ส่วนกลาง (สต๊อก/ส่ง/รับ/ตรวจนับ/ตั้งค่า)' },
+      { key: 'page:/line-stock',   label: 'Store (รับเข้า · จ่ายออก · สต๊อก · ตรวจสอบ · ตั้งค่า)' },
       { key: 'page:/heijunka',     label: 'บอร์ดคัมบัง (ทุกสโตร์)' },
       { key: 'page:/transport',    label: 'Store Transport' },
       // ทำงานคาบ 2 ฝั่ง (sidebar โชว์ทั้งหมวด Store และ Warehouse & Delivery ผ่าน alsoIn) แต่สิทธิ์มีชุดเดียว → ติ๊กที่นี่ที่เดียว
@@ -117,7 +117,7 @@ const PAGE_GROUPS = [
       { key: 'page:/logistic-strategy', label: 'กลยุทธ์ แผน-สโตร์' },
       { key: 'page:/planner-sales', label: 'Sale & Marketing' },
       // คาบ 2 หมวด (บ้าน = Store/แผนงาน · ทางลัดในฝ่ายผลิต ผ่าน alsoIn) — สิทธิ์ชุดเดียว (seed 20261002)
-      { key: 'page:/monitoring',    label: 'Store ส่วนกลาง › Monitoring แผน-สต๊อก' },
+      { key: 'page:/monitoring',    label: 'บอร์ดแผน-สต๊อก (Store › แผนรายวัน · Planning · จัดส่งลูกค้า)' },
     ],
   },
   {

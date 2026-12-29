@@ -12,11 +12,15 @@
    · ลิงก์เก่า `?tab=out|in|stock|count|sap…` พาไปที่ใหม่ (`legacyLineStockTarget`) */
 /* 09/12 (คำสั่ง user) `/line-stock` = **Store ส่วนกลาง** — หน่วย Raw/Semi/Purchase/EDP แยกเป็นเมนูของตัวเอง (`STORE_UNITS.path`)
    ลิงก์เก่า `?tab=raw|semi|pur|edp` พาไปหน้าสโตร์นั้นให้เอง (LineStock.jsx) */
+/* 27/12 (user "Store หน้าต่างมันซับซ้อน" → "เข้าตาเลย") รวมทุกสโตร์กลับเป็นเมนูเดียว แท็บ = งาน 6 อย่าง · สโตร์ = ตัวเลือก `?un=`
+   · หน้าย่อย `?fn=` อยู่ `STORE_SUBS` · `perm` เป็นชุด = มีข้อใดข้อหนึ่งก็เห็น */
 export const LINE_STOCK_TABS = [
-  { key:'other',      label: 'Stock & ตรวจนับ' },   // ไม่ใส่ perm = สิทธิ์หน้า (line-stock หรือ monitoring) · กรองรายส่วนข้างใน — คนที่มีแค่ Monitoring ยังเข้าได้เหมือนเดิม
-  { key:'reqlog',     label: 'ประวัติเบิก-ส่ง',          perm: 'page:/line-stock' },   // ไลน์ขออะไร · สโตร์ส่งอะไร ย้อนหลังตามช่วงวัน (27/11)
-  { key:'sap',        label: 'SAP',                     perm: 'page:/line-stock' },   // ค้างตัด · เทียบตัด · MB52 (`?fn=`)
-  { key:'settings',   label: 'ตั้งค่า',                 perm: 'page:/line-stock' },
+  { key: 'home',     label: 'ภาพรวม',   perm: ['page:/line-stock', 'page:/store-monitor', 'page:/heijunka'] },
+  { key: 'in',       label: 'รับเข้า',    perm: 'page:/line-stock' },
+  { key: 'out',      label: 'จ่ายออก',   perm: 'page:/line-stock' },
+  { key: 'stock',    label: 'สต๊อก',     perm: ['page:/line-stock', 'page:/monitoring'] },
+  { key: 'check',    label: 'ตรวจสอบ',  perm: 'page:/line-stock' },
+  { key: 'settings', label: 'ตั้งค่า',    perm: 'page:/line-stock' },
 ];
 
 /* 🎴 /heijunka — มุมมองของบอร์ดคัมบัง (`?view=`) — ย้ายมาจาก HeijunkaKanban.jsx ทั้งก้อน (24/11)
@@ -67,11 +71,12 @@ export const PRODUCTION_PLAN_TABS = [
   { key: 'forecast',   label: 'Forecast Planner',       perm: 'page:/planner-sales' },
   { key: 'kanban',     label: 'คำนวณ Kanban',           perm: 'page:/planner-sales' },
   { key: 'monitoring', label: 'Monitoring (Planning)',  perm: 'page:/planner-sales' },
+  /* 📉 27/12 บอร์ดไลน์ปั๊ม/รายสัปดาห์ ย้ายมาจาก Store › Monitoring (เป็นงานวางแผน ไม่ใช่งานสโตร์) */
+  { key: 'boards',     label: 'บอร์ดแผน-สต๊อก',         perm: 'page:/monitoring' },
   { key: 'settings',   label: 'ตั้งค่า',                perm: 'page:/production-plan' },
 ];
 
 import { ACTIVITIES, ACTIVITY_TABS, LEAN_PATH, LEAN_TABS, SAFETY_PATH, SAFETY_TABS } from './activityPages.js';
-import { STORE_UNITS, storeUnitTabs } from './storeUnits.js';
 
 /* 🧰 /store-usage (06/12 · คำสั่ง user "มันจะต้องคล้ายกิจกรรม") — ส่วนเดียวกับกิจกรรม + History · ส่วนย่อย ?sec= อยู่ในหน้า (pages/StoreUsage.jsx SECTIONS) */
 /* 07/12 แท็บ History ยุบเข้า Dashboard (คำสั่ง user "History ก็ต้องไปอยู่ Dashboard · อย่ากระจายหลายหน้า") — ?tab=history เด้งเข้า Dashboard */
@@ -97,6 +102,4 @@ export const NAV_SUB_TABS = {
   [LEAN_PATH]: { param: 'tab', tabs: LEAN_TABS },   // 🧰 10/12 Lean มีเมนูย่อย VSM (ทับแถวบน · perm รายแท็บ)
   [SAFETY_PATH]: { param: 'tab', tabs: SAFETY_TABS },   // 🦺 26/12 Safety + กิจกรรมย่อย (KYT …)
   '/store-usage':    { param: 'tab',  tabs: STORE_USAGE_TABS },
-  /* 🏬 หน้าสโตร์รายหน่วย (09/12) — Dashboard · Receiving · Issuing · Inventory */
-  ...Object.fromEntries(STORE_UNITS.map(u => [u.path, { param: 'tab', tabs: storeUnitTabs(u) }])),
 };

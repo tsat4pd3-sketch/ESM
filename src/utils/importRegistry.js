@@ -66,16 +66,16 @@ export const IMPORTS = {
   planner_monitoring: {
     name: 'Monitoring แพลนนิ่ง', file: '1.Monitoring-<เดือน>.xlsx', from: 'ทีมวางแผน (แพลนนิ่ง)',
     cols: 'MAT SAP + แถว PLAN · IN · OUT · BALANCE ต่อพาร์ท · ชีทลูกค้ามีหัว ORDER',
-    where: 'Store ส่วนกลาง › Monitoring › กลุ่มแผนผลิต', to: '/line-stock?tab=monitoring',
+    where: 'Planning › บอร์ดแผน-สต๊อก', to: '/production-plan?tab=boards',
   },
   store_stock: {
     name: 'Stock_Store', file: 'Stock_Store.xlsm', from: 'สโตร์ (ทะเบียนพาร์ทของแต่ละพื้นที่)',
     cols: "Mat'l SAP · Part Name · STD/PC · MAX · MIN · 1 ชีท = 1 พื้นที่ (R401 · S403 …)",
-    where: 'Store ส่วนกลาง › Monitoring › กลุ่มสโตร์', to: '/line-stock?tab=monitoring&mon=st_raw',
+    where: 'Store › สต๊อก › แผนรายวัน', to: '/line-stock?tab=stock&fn=plan',
   },
   sap_mb52: {
     name: 'MB52 (SAP)', file: 'MB52 export (.xls / .xlsx)', from: 'SAP (MB52)',
-    cols: 'Material · SLoc · Unrestr.', where: 'Store ส่วนกลาง › เทียบยอด SAP (MB52)', to: '/line-stock?tab=sapstock',
+    cols: 'Material · SLoc · Unrestr.', where: 'Store › ตรวจสอบ › เทียบยอด SAP (MB52)', to: '/line-stock?tab=check&fn=mb52',
   },
   edi: {
     name: 'EDI 862/830', file: 'ไฟล์ EDI 862 / 830 · Forecast / Orders ของลูกค้า', from: 'ลูกค้า (EDI / อีเมล)',

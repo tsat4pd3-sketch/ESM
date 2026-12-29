@@ -10,7 +10,8 @@
       กฎนี้ตอบได้แค่ส่วนที่อยู่ใน URL */
 
 /** พารามิเตอร์ที่บอกว่า "กำลังดูอะไร" ไม่ใช่ "กรองยังไง" — ปุ่มล้างต้องไม่แตะ */
-export const VIEW_PARAMS = ['tab', 'die', 'fx', 'asset', 'dept', 'mo'];
+/* 27/12 `fn` `set` `mon` `view` = หน้าย่อย · `un` = สโตร์ที่ดูอยู่ (หน้า Store) — ล้างทิ้ง = เด้งออกจากหน้าที่เปิด */
+export const VIEW_PARAMS = ['tab', 'die', 'fx', 'asset', 'dept', 'mo', 'fn', 'set', 'mon', 'view', 'un'];
 
 const names = (search) => {
   try { return [...new URLSearchParams(search || '').keys()]; } catch { return []; }

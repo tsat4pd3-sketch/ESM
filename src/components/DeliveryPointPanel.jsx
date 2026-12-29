@@ -227,7 +227,7 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
                     {!r.storage_location && (
                       <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3, lineHeight: 1.45 }}>
                         {tr("ด่าน \"ส่งถูกพื้นที่ไหม\" ยังไม่ทำงานกับจุดนี้ — ลงทะเบียนพื้นที่ของไลน์ที่")}
-                        <Link to="/line-stock?tab=settings&set=zones" style={{ color: 'var(--amber)', fontWeight: 800 }}> {<><Icon glyph="📦" size="1em" /> {tr('Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง → “ทะเบียนรหัสคลัง”')}</>}</Link> {tr("แล้วกด แก้ + บันทึกจุดนี้ซ้ำ")}
+                        <Link to="/line-stock?tab=settings&set=zones" style={{ color: 'var(--amber)', fontWeight: 800 }}> {<><Icon glyph="📦" size="1em" /> {tr('Store → ตั้งค่า → พื้นที่ SAP / โซนคลัง → “ทะเบียนรหัสคลัง”')}</>}</Link> {tr("แล้วกด แก้ + บันทึกจุดนี้ซ้ำ")}
                       </div>
                     )}
                     {others.length > 0 && (
@@ -297,7 +297,7 @@ export default function DeliveryPointPanel({ lineName, lines = [] }) {
                       : codes.length === 1
                         ? <>{<><Icon glyph="🏬" size="1em" /> {tr('พื้นที่ SAP:')}</>} <b style={{ fontFamily: 'monospace' }}>{codes[0]}</b>{info.find(i => i.s)?.s.via !== info.find(i => i.s)?.n ? ` (${tr("ตกทอดจาก")} ${info.find(i => i.s).s.via})` : ''}</>
                         : null}
-                    {unmapped.length > 0 && <span style={{ color: 'var(--amber)' }}>{codes.length ? ' · ' : ''}⚠ {unmapped.join(', ')} {tr('ยังไม่ผูกรหัสคลัง SAP (ผูกที่ Stock Management → ตั้งค่า → พื้นที่ SAP / โซนคลัง → “ทะเบียนรหัสคลัง” กด ที่รหัสแล้วติ๊กไลน์)')}</span>}
+                    {unmapped.length > 0 && <span style={{ color: 'var(--amber)' }}>{codes.length ? ' · ' : ''}⚠ {unmapped.join(', ')} {tr('ยังไม่ผูกรหัสคลัง SAP (ผูกที่ Store → ตั้งค่า → พื้นที่ SAP / โซนคลัง → “ทะเบียนรหัสคลัง” กด ที่รหัสแล้วติ๊กไลน์)')}</span>}
                   </div>
                 );
               })()}

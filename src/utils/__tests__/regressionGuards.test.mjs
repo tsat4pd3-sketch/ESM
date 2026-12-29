@@ -11384,7 +11384,7 @@ test('🚪 nav-route-reachable — route ที่ render หน้าจริ�
   // เข้าถึงทางอื่นโดยเจตนา — เติมได้ แต่ต้องเขียนเหตุผลว่า "หาเจอทางไหน"
   const OFF_MENU = {
     '/scan':      'ส่องป้าย QR หน้างาน (handheld) — ไม่ใช่เมนูจอคอม',
-    '/heijunka':  'แท็บ บอร์ดคัมบัง ใน /store-dashboard (09/12) — route เดิมคงไว้ให้จอ TV/ลิงก์ในแอป',
+    '/heijunka':  'Store › ภาพรวม › บอร์ดคัมบัง (27/12) — route เดิมคงไว้ให้จอ TV/ลิงก์ในแอป',
     '/remote':    'เมนูโปรไฟล์ (src/utils/profileMenu.js)',
     '/group-admin': 'เมนูโปรไฟล์ (src/utils/profileMenu.js · เฉพาะ INET IS_GROUP + ผู้ดูแลกรุ๊ป/ไซต์) — route ไม่มีบน Render',
     '/linesetup': 'ลิงก์จาก /layout-setup ตอนไม่มีสิทธิ์แก้ (ดูอย่างเดียว)',
@@ -11402,7 +11402,7 @@ test('🚪 nav-route-reachable — route ที่ render หน้าจริ�
     if (path === '*' || path === '/*' || path.includes(':')) continue;   // catch-all + param ไม่ใช่หน้า
     if (navTo.has(path) || OFF_MENU[path]) continue;
     // ของที่ redirect ไปที่อื่นอยู่แล้ว = ไม่ต้องมีในเมนู
-    if (/LegacyTabRedirect|<Navigate/.test(el)) continue;
+    if (/LegacyTabRedirect|OldStoreRedirect|<Navigate/.test(el)) continue;
     orphan.push(path);
   }
   assert.deepEqual(orphan, [], `\n\n❌ route พวกนี้เปิดด้วย URL ได้ แต่ไม่มีในเมนูและไม่ใช่ redirect\n   ⇒ สร้างแล้วไม่มีใครหาเจอ:\n   ${orphan.join('\n   ')}\n\n   แก้ทางใดทางหนึ่ง: ① เติมลง NAV_ITEMS (พร้อม group + sub)\n   ② ถ้าเข้าทางอื่นโดยเจตนา (QR / เมนูโปรไฟล์ / ลิงก์ในหน้า) เติมใน OFF_MENU ของด่านนี้พร้อมเหตุผล\n`);

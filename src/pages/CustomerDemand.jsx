@@ -4,13 +4,13 @@ import { supabase, supabaseDR } from '../supabaseClient';
 import useIsMobile from '../utils/useIsMobile';
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
-import { can } from '../utils/permissions';
+import { can, hasPermission } from '../utils/permissions';
 import { inflowDestOf } from '../utils/partRefStock';   // 19/11 คลังที่ติดลบเมื่อส่งเกินยอดในระบบ
 import { FRAME_START, frameMin, breaksToFrame } from '../utils/timeFrame';
 import { mergeById } from '../utils/mergeRows';
 import useRowPick from '../components/RowPick';   // ☑️ เลือกแถวแล้วสั่งจาก Tool Bar (UI §6.74)
 import PageHeader from '../components/PageHeader';
-import Page, { useAddTool, usePageTools } from '../components/Page';
+import Page, { Hub, useAddTool, usePageTools } from '../components/Page';
 import FilterBar from '../components/FilterBar';
 import Segmented from '../components/Segmented';
 import SearchSelect from '../components/SearchSelect';
@@ -23,6 +23,7 @@ import useProducts from '../utils/useProducts';
 import { ImportButton, importTool } from '../components/ImportKit';
 const PullSignalUpload = lazy(() => import('../components/PullSignalUpload'));   // 📥 อัพโหลด e-SMART (ตัวอ่าน xlsx โหลดตอนเปิดเท่านั้น)
 const OrderIntakeLog = lazy(() => import('../components/OrderIntakeLog'));       // 📜 ประวัติ order เข้าระบบ (3 ทางเข้า)
+const Monitoring = lazy(() => import('./Monitoring'));   // 📉 บอร์ด FG (ย้ายมาจาก Store · 27/12)
 const PullRoundsPanel = lazy(() => import('../components/PullRoundsPanel'));
 import { openOnly, isOpenOrder, isClosedOrder, isCancelled, CANCELLED } from '../utils/shipStatus';
 import useColumnHistory from '../utils/useColumnHistory'; // 📜 MAT ที่เคยบันทึกในใบส่ง — Product Master ไม่มีก็ยังเลือกซ้ำได้ (2026-09-07)
@@ -1465,7 +1466,14 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
 /* ─── Page ────────────────────────────────────────────────────────────────── */
 export default function CustomerDemand() {
   const { role, fullName } = useContext(UserContext);
-  const [tab, setTab] = useTabParam(['shipping', 'shipto', 'log'], 'shipping');
+  /* แท็บตามสิทธิ์หน้าเดิม — บอร์ด FG ย้ายมาจาก Store › Monitoring (27/12) ใช้สิทธิ์ Monitoring เดิม */
+  const tabs = [
+    { key: 'shipping', label: 'Shipping Chart' },
+    { key: 'boards', label: 'บอร์ดแผน-สต๊อก FG', perm: 'page:/monitoring' },
+    { key: 'log', label: tr("ประวัติ order เข้าระบบ") },
+    { key: 'shipto', label: 'Ship-to Config' },   // ⚠️ แท็บตั้งค่าอยู่ท้ายสุดเสมอ (UI-CONVENTIONS §6.8 ข้อ 4)
+  ].filter(t => hasPermission(t.perm || 'page:/customer-demand', role));
+  const [tab, setTab] = useTabParam(tabs.map(t => t.key), tabs[0]?.key || 'shipping');
   const [refreshKey, setRefreshKey] = useState(0);
   // Ship-to config — สิทธิ์จากตาราง role_permissions (ปรับได้ที่หน้า จัดการสิทธิ์ → สิทธิ์การทำงาน)
   const canConfig = can('shipping', 'config', role);
@@ -1489,16 +1497,13 @@ export default function CustomerDemand() {
     <Page>
       <PageHeader
         title={tr('Delivery — ติดตามการส่งงานลูกค้า')}
-        tabs={[
-          { key: 'shipping', label: 'Shipping Chart' },
-          { key: 'log', label: tr("ประวัติ order เข้าระบบ") },
-          { key: 'shipto', label: 'Ship-to Config' },   // ⚠️ แท็บตั้งค่าอยู่ท้ายสุดเสมอ (UI-CONVENTIONS §6.8 ข้อ 4)
-        ]}
+        tabs={tabs}
         tab={tab} onTab={setTab}
       />
 
       {/* ship-to ที่เลือกได้ในฟอร์มคีย์ order = เฉพาะ active (ปิดใช้แล้วยังแสดงชื่อผ่าน custLabel ได้ตามเดิม) */}
       {tab === 'shipping' && <ShippingTab fullName={fullName} refreshKey={refreshKey} custLabel={custLabel} canAdd={canConfig} shipToCodes={Object.keys(shipToMap).filter(c => shipToMap[c]?.is_active !== false).sort()} shipToMap={shipToMap} />}
+      {tab === 'boards' && <Hub><Suspense fallback={null}><Monitoring group="wh" /></Suspense></Hub>}
       {tab === 'log' && (
         <Suspense fallback={<div style={{ fontSize: 12, color: 'var(--text2)', padding: 16 }}>{tr('⏳ กำลังโหลด…')}</div>}>
           <OrderIntakeLog shipToMap={shipToMap} custLabel={custLabel} />

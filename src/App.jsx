@@ -23,8 +23,10 @@ import SignatureModal from './components/SignatureModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
 const FeedbackModal = lazy(() => import('./components/FeedbackModal'));
 const NotifyPrefsModal = lazy(() => import('./components/NotifyPrefsModal'));  // 🔕 ตั้งค่าแจ้งเตือนของฉัน
-import { loadPermissions, loadAppointments, clearAppointments, setAppointmentsOff, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasPermission } from './utils/permissions';
+import { loadPermissions, loadAppointments, clearAppointments, setAppointmentsOff, canAccessPage, setDeptAdmin, setSharedAccount, setHomeSection, can, canSeeded, hasAnyPermission } from './utils/permissions';
 import { NAV_SUB_TABS } from './utils/navSubTabs';
+import { oldStorePathTarget } from './utils/storeUnits';
+import { mergeParams } from './utils/useTabParam';
 import { useNavTabsLive, clearNavTabsLive } from './utils/navTabsLive';   // 🗂️ 27/11 แท็บสดของทุกหน้า (PageHeader ประกาศ) → ข้อย่อยในแผงเมนู            // 🗂️ 24/11 แท็บของหน้า = ข้อย่อยในแผงเมนู
 /* 🏷️ รุ่นของเว็บ (full / nm) — สลับตอน build ด้วย alias ใน vite.nm.config.js · 📄 src/appEdition.js */
 import { EDITION, EDITION_LABEL, EDITION_HOME } from './appEdition';
@@ -100,8 +102,6 @@ const CustomerDemand = lazy(() => import('./pages/CustomerDemand'));
 const PlannerSales   = lazy(() => import('./pages/PlannerSales'));
 const LogisticStrategy = lazy(() => import('./pages/LogisticStrategy'));   // 📘 กลยุทธ์ แผน-สโตร์ (29/11)
 const StoreMonitor   = lazy(() => import('./pages/StoreMonitor'));
-const StoreDashboard = lazy(() => import('./pages/StoreDashboard'));
-const StoreUnit      = lazy(() => import('./pages/StoreUnit'));   // 🏬 Store Raw/Semi/Purchase/EDP (09/12)   // 📊 Dashboard แผนก Store (09/12)
 const StoreUsage     = lazy(() => import('./pages/StoreUsage'));   // 📦 วัสดุสิ้นเปลือง + PPE ราย CC · ใบจองล่วงหน้า 1 เดือน (04/12)
 const Transport      = lazy(() => import('./pages/Transport'));
 const Report       = lazy(() => import('./pages/Report'));
@@ -262,19 +262,13 @@ export const NAV_ITEMS = [
      นิยามฝั่ง + การจัดฝั่งจากเลข MAT อยู่ที่ src/utils/logisticSide.js จุดเดียว */
   /* 📦 16/11 (คำสั่ง user) รวม "สต๊อกในไลน์" + "Monitoring แผน-สต๊อก" เป็นหน้าเดียว — /monitoring พาไปแท็บ ?tab=monitoring */
   /* 🗂️ 24/11 (คำสั่ง user): Sub Bar หมวดนี้แบ่ง 3 หัวข้อ Sale & Marketing → Planning → Store (ลำดับ = `NAV_SUB_ORDER`) */
-  /* 📊 09/12 (ผัง Std Inbound ของ user) — บอร์ดคัมบัง + เฝ้าระวังสต๊อก รวมเป็น Dashboard แผนก · route `/heijunka` `/store-monitor` ยังเปิดได้ (จอ TV/ลิงก์เดิม) */
-  /* 🏬 09/12 (คำสั่ง user "Store : Store Raw, Store Semi, Store Purchase, Store EDP, Store Usage · เติมคำว่า Store xxx ก่อน")
-     สโตร์รายหน่วย = เมนูของตัวเอง (หน้า StoreUnit.jsx · ทะเบียน STORE_UNITS) · `/line-stock` = Store ส่วนกลาง */
-  { to: '/store-dashboard', icon: '📊', label: 'Store Dashboard',          group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/store-raw',       icon: '🧱', label: 'Store Raw',                group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/store-semi',      icon: '⚙️', label: 'Store Semi',               group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/store-purchase',  icon: '🛒', label: 'Store Purchase',           group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/store-edp',       icon: '🧪', label: 'Store EDP',                group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
+  /* 🏬 27/12 (user "Store หน้าต่างมันซับซ้อน" → "เข้าตาเลย") — Store Dashboard · Raw · Semi · Purchase · EDP · ส่วนกลาง รวมเป็นเมนูเดียว
+     แท็บ = งาน (รับเข้า/จ่ายออก/สต๊อก…) · สโตร์ = ตัวเลือกในหน้า · path เดิมเด้งไปที่ใหม่ (`OldStoreRedirect`) */
+  { to: '/line-stock',      icon: '📦', label: 'Store', group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   /* 📦 04/12 (คำสั่ง user) Store Usage — วัสดุสิ้นเปลือง + PPE: สต็อกแผนกราย CC · ใบจอง Asset Usage ล่วงหน้า 1 เดือน · นำเข้าไฟล์ Stock Usage ของสโตร์
      06/12 หัวข้อย่อย Usage ของตัวเอง → 09/12 (ผัง Std ของ user: Store › RAW · SEMI · PURCHASE · EDP · Usage) ย้ายเข้าหัวข้อ Store ต่อจาก Stock Management */
   { to: '/store-usage',     icon: '🧰', label: 'Store Usage', group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   { to: '/transport',       icon: '🚚', label: 'Store Transport',          group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
-  { to: '/line-stock',      icon: '📦', label: 'Store ส่วนกลาง',            group: LOGISTIC_GROUPS.inbound, sub: 'Store' },
   // เฝ้าระวังสต๊อกจับทั้ง 2 ฝั่ง (A/B เทียบ min-max ของทุกเลข · E ใบสั่งซื้อค้าง) → โผล่ทั้งสองหมวด
   // `alsoIn` = โชว์ซ้ำเฉพาะใน sidebar/หน้า Home · ที่อื่น (สิทธิ์/ค้นหา/breadcrumb/ตัวนับ) นับครั้งเดียว
   /* 09/12 ฝั่ง Inbound เข้าทาง Dashboard แผนก Store แล้ว (แท็บ เฝ้าระวังสต๊อก) ⇒ เมนูนี้เหลือบ้านเดียวที่ Outbound (เคส E ใบสั่งซื้อค้าง/ขาออก) */
@@ -523,6 +517,14 @@ function LegacyTabRedirect({ to, tab, subParam, keepTab }) {
   else if (keepTab) next.set('tab', oldTab || keepTab);   // `keepTab` = แท็บเก่าใช้ key เดิมในหน้าใหม่ได้เลย (ไม่ชนกัน) · ไม่มีแท็บ = ค่านี้
   if (subParam && oldTab) next.set(subParam, oldTab);
   return <Navigate to={`${to}?${next.toString()}`} replace />;
+}
+
+/** เมนูสโตร์เดิม 5 path → หน้า Store เดียว (27/12) — พา filter อื่นใน URL ไปด้วย (`?view=` ของบอร์ดคัมบัง ฯลฯ) */
+function OldStoreRedirect() {
+  const { pathname } = useLocation();
+  const [sp] = useSearchParams();
+  const to = oldStorePathTarget(pathname, Object.fromEntries(sp));
+  return <Navigate to={`/line-stock?${mergeParams(sp, to.params)}`} replace />;
 }
 
 /* ─── Splash Screen ────────────────────────────────────── */
@@ -972,7 +974,7 @@ export function Sidebar({ isOpen, onClose, onLogout, theme, onToggleTheme, userR
   const subTabsOf = (item) => {
     const reg = NAV_SUB_TABS[item.to];
     if (reg) {
-      const tabs = reg.tabs.filter(t => !t.perm || hasPermission(t.perm, userRole));
+      const tabs = reg.tabs.filter(t => !t.perm || hasAnyPermission(t.perm, userRole));
       return tabs.length ? { ...reg, tabs } : null;
     }
     /* 27/11: หน้าที่ไม่อยู่ในทะเบียนตายตัว = ใช้แท็บที่ PageHeader ประกาศตอนเปิดหน้า (จำใน localStorage · กรองสิทธิ์โดยหน้าแล้ว) */
@@ -2654,21 +2656,11 @@ function ProtectedLayout({ session, theme, onToggleTheme, userRole, realRole, vi
               <Route path="/line-stock" element={
                 <RoleRoute path="/line-stock" userRole={role}><LineStock /></RoleRoute>
               } />
-              <Route path="/store-raw" element={
-                <RoleRoute path="/store-raw" userRole={role}><StoreUnit /></RoleRoute>
-              } />
-              <Route path="/store-semi" element={
-                <RoleRoute path="/store-semi" userRole={role}><StoreUnit /></RoleRoute>
-              } />
-              <Route path="/store-purchase" element={
-                <RoleRoute path="/store-purchase" userRole={role}><StoreUnit /></RoleRoute>
-              } />
-              <Route path="/store-edp" element={
-                <RoleRoute path="/store-edp" userRole={role}><StoreUnit /></RoleRoute>
-              } />
-              <Route path="/store-dashboard" element={
-                <RoleRoute path="/store-dashboard" userRole={role}><StoreDashboard /></RoleRoute>
-              } />
+              <Route path="/store-dashboard" element={<OldStoreRedirect />} />
+              <Route path="/store-raw" element={<OldStoreRedirect />} />
+              <Route path="/store-semi" element={<OldStoreRedirect />} />
+              <Route path="/store-purchase" element={<OldStoreRedirect />} />
+              <Route path="/store-edp" element={<OldStoreRedirect />} />
               <Route path="/heijunka"  element={
                 <RoleRoute path="/heijunka" userRole={role}><HeijunkaKanban /></RoleRoute>
               } />

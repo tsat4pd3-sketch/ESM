@@ -87,7 +87,8 @@ function NoteLine({ text = '', fs = 12 }) {
   );
 }
 
-export default function Monitoring() {
+/** `kinds` = เจ้าของจอเลือกชนิดบอร์ดให้ (สต๊อก › แผนรายวัน) ⇒ ไม่มีแท็บของตัวเอง · `group` = โชว์เฉพาะกลุ่มนั้น (Planning = plan · จัดส่งลูกค้า = wh) */
+export default function Monitoring({ kinds = null, group = null }) {
   const { role, fullName, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
   /* 🔐 บอร์ดผูก "ไลน์เจ้าของ" (`monitor_boards.line_name`) ⇒ กรอก/ลบช่องได้เฉพาะบอร์ดของส่วนงานตัวเอง
      (audit 15/10 — เดิมโหลดทุกบอร์ด แล้ว syncRackOrder ยิงต่อเป็นใบส่งของจริง)
@@ -98,9 +99,11 @@ export default function Monitoring() {
   const inHub = useContext(HubContext);
   /* 🗂️ 18/11 — แท็บ 2 ชั้น: กลุ่ม (BOARD_GROUPS) → แท็บย่อย (MON_SUBS) · URL เก็บคีย์แท็บย่อย
      ลิงก์เก่าที่ชี้ชนิดบอร์ด (`raw`/`vendor`/`st_before`/`st_after`) ตกเข้าแท็บย่อยที่รวมชนิดนั้นไว้ */
-  const [rawTab, setTab] = useTabParam([...MON_SUBS.map(s => s.key), ...BOARD_TABS.map(t => t.key)], MON_SUBS[0].key, inHub ? 'mon' : 'tab');
-  const tab = MON_SUBS.some(s => s.key === rawTab) ? rawTab : (subOfKind(rawTab) || MON_SUBS[0].key);
-  const subDef = MON_SUBS.find(s => s.key === tab) || MON_SUBS[0];
+  const [rawTab, setTab] = useTabParam([...MON_SUBS.map(s => s.key), ...BOARD_TABS.map(t => t.key)], '', inHub ? 'mon' : 'tab');
+  const subsHere = group ? MON_SUBS.filter(s => s.group === group) : MON_SUBS;
+  const tab = kinds ? '' : subsHere.some(s => s.key === rawTab) ? rawTab : (subsHere.find(s => s.key === subOfKind(rawTab)) || subsHere[0]).key;
+  const kindsKey = kinds ? kinds.join(',') : '';
+  const subDef = useMemo(() => (kindsKey ? { key: '', kinds: kindsKey.split(','), group: 'store' } : MON_SUBS.find(s => s.key === tab)), [kindsKey, tab]);
   const groupDef = BOARD_GROUPS.find(g => g.key === subDef.group) || BOARD_GROUPS[0];
   /* แท็บซ้อนแท็บต้องคนละ query param (UI §6.8 ข้อ 2.4) — หน้าลูกของแท็บ FG ใช้ `?fgv=` */
   const [fgView, setFgView] = useTabParam(['rundown', 'board'], 'rundown', 'fgv');
@@ -333,7 +336,7 @@ export default function Monitoring() {
         : [
           `BALANCE สัปดาห์นี้ = ยอดคงเหลือจริงในคลัง (${locs.join(' · ') || '–'}) · IN = ของที่คลังกดรับแล้ว`,
           rcpQty ? `⏳ รอคลังกดรับ ${(rcpR.rows || []).length} ใบ · ${rcpQty.toLocaleString()} ชิ้น (ยังไม่นับใน IN)` : '',
-          noRow ? `⚠️ ${noRow} พาร์ทไม่มีแถวในคลัง ⇒ ยังเช็คยอดจริงไม่ได้ — ตั้งยอดที่ /line-stock?tab=count` : '',
+          noRow ? `⚠️ ${noRow} พาร์ทไม่มีแถวในคลัง ⇒ ยังเช็คยอดจริงไม่ได้ — ตั้งยอดที่ Store › สต๊อก › ตรวจนับ` : '',
         ].filter(Boolean).join(' · '));
       setRegistry(new Set((prodR.rows || []).filter(r => r.is_active !== false).map(r => String(r.mat_no || '').trim())));
       return;
@@ -388,7 +391,7 @@ export default function Monitoring() {
         ? `⚠️ ${tr("อ่านยอดคลัง STORE ไม่ครบ")} (${refErr.message || refErr}) ⇒ ${tr("รับ/จ่าย/คงเหลือ ยังไม่ขึ้นจากระบบ")}`
         : [
           'รับ / จ่าย / คงเหลือ = รายการจริงที่ STORE · คอลัมน์วันนี้ = ยอดคงเหลือจริง · SAP = สโตร์กรอก · Diff = SAP − คงเหลือ',
-          noRow ? `⚠️ ${noRow} พาร์ทยังไม่มียอดที่ STORE ⇒ คงเหลือขึ้น – (ตั้งยอดที่ /line-stock?tab=count)` : '',
+          noRow ? `⚠️ ${noRow} พาร์ทยังไม่มียอดที่ STORE ⇒ คงเหลือขึ้น – (ตั้งยอดที่ Store › สต๊อก › ตรวจนับ)` : '',
           kbErr ? '⚠️ อ่าน MIN/MAX ไม่ได้ ⇒ ช่องคงเหลือยังไม่ตีสี'
             : (noLv ? `${noLv} พาร์ทยังไม่ตั้ง MIN/MAX ⇒ ช่องคงเหลือไม่ตีสี (ตั้งที่ /products แท็บ Kanban Std)` : ''),
         ].filter(Boolean).join(' · '));
@@ -546,7 +549,7 @@ export default function Monitoring() {
         `คอลัมน์วันนี้ = ยอดคงเหลือจริงในคลัง (${locs.join(' · ') || '–'}) · IN = คลังกดรับแล้ว · ของออก = ใช้/คืนจากคลังนั้น`,
         rcpRows.length ? `⏳ ผลิตคอนเฟิร์มแล้วรอคลังกดรับ ${rcpRows.length} ใบ · ${rcpQty.toLocaleString()} ชิ้น (ยังไม่นับใน IN — รับที่ /line-stock?tab=in&store=receipts)` : '',
         loadErr(rcpR) ? '⚠️ อ่านใบรอรับเข้าไม่ได้ — ไม่รู้ว่ามีของค้างรับเท่าไหร่' : '',
-        noRow ? `⚠️ ${noRow} พาร์ทไม่มีแถวในคลังอ้างอิง ⇒ ยังเช็คยอดจริงไม่ได้ (เดินสูตรจากยอดยกมา) — ตั้งยอดที่ /line-stock?tab=count` : '',
+        noRow ? `⚠️ ${noRow} พาร์ทไม่มีแถวในคลังอ้างอิง ⇒ ยังเช็คยอดจริงไม่ได้ (เดินสูตรจากยอดยกมา) — ตั้งยอดที่ Store › สต๊อก › ตรวจนับ` : '',
       ].filter(Boolean).join(' · '));
     setRegistry(new Set((prodR.rows || []).map(r => String(r.mat_no || '').trim())));
   }, [isFg, isGreat, isStore, bCust, bLine, dFrom, dTo, matsKey, periodsKey]);
@@ -697,9 +700,10 @@ export default function Monitoring() {
   /* 🧰 09/12 (user ชี้ปุ่ม 2 ปุ่ม + ช่องค้นหาในรูป "Std Tool ทำไมไม่ขยายผลมา แผน-สโตร์") — ฝังในหน้าที่มี Tool Bar
      ⇒ ปุ่มนำเข้า/สร้างบอร์ด FG ขึ้นขวาบน · ปุ่มในหน้าซ่อน · เปิดเดี่ยว/ไม่มี Tool Bar = ปุ่มในหน้าเหมือนเดิม */
   const fgSyncTool = { key: 'fg-sync', glyph: '📦', label: 'สร้างบอร์ด FG จากออเดอร์', onClick: () => setShowFgSync(true) };
+  const fgHere = !kinds && group !== 'plan';   // สร้างบอร์ด FG = งานของหน้าจัดส่งลูกค้า (27/12)
   const toolsHosted = usePageTools(!canEdit ? [] : groupDef.key === 'store'
-    ? [importTool('store_stock', () => setShowStoreUp(true)), importTool('planner_monitoring', () => setShowImport(true), 'import-plan', ''), fgSyncTool]
-    : [importTool('planner_monitoring', () => setShowImport(true)), fgSyncTool]);
+    ? [importTool('store_stock', () => setShowStoreUp(true)), importTool('planner_monitoring', () => setShowImport(true), 'import-plan', ''), fgHere && fgSyncTool].filter(Boolean)
+    : [importTool('planner_monitoring', () => setShowImport(true)), fgHere && fgSyncTool].filter(Boolean));
   const countOf = (kinds) => boards.filter(b => kinds.includes(b.kind)).length;
   const groupTabs = BOARD_GROUPS.map(g => ({ key: g.key, label: tr(g.label) }));
   const subTabs = groupDef.subs.map(sd => {
@@ -734,17 +738,29 @@ export default function Monitoring() {
           </div>
         ) : null;
 
+  const boardNote = (
+    <NoteLine text={isFg
+      ? (bCust
+        ? `${tr("ผูกลูกค้า")} ${bCust} ⇒ ${tr("ยอดยกมา = ของพร้อมส่งในคลัง FG · ลูกค้าสั่งจาก EDI 862/830 (รวมใบค้างส่งไว้คอลัมน์แรก) · ผลิตเข้านับจากใบผลิตทุกไลน์")}${sysNote ? ` · ${sysNote}` : ''}`
+        : tr("⚠️ บอร์ด FG ใบนี้ยังไม่ผูกลูกค้า ⇒ ระบบดึงยอดลูกค้าสั่งให้ไม่ได้ — กด \"สร้างบอร์ด FG จากออเดอร์\" ใหม่อีกครั้ง"))
+      : isGreat
+        ? `${tr("ส่งเกรท (รายสัปดาห์) ⇒ ระบบเติมของเข้าให้ · ส่งลูกค้ากรอกเอง")}${sysNote ? ` · ${sysNote}` : ''}${lockNote}`
+      : board?.line_name
+        ? `${tr("ผูกไลน์")} ${board.line_name} ⇒ ${tr("ระบบเติมของเข้า/ออก/ขั้นต่ำให้")}${sysNote ? ` · ${sysNote}` : ''}${lockNote}`
+        : tr("ยังไม่ผูกไลน์ ⇒ ทุกช่องต้องกรอกเอง")} fs={FS} />
+  );
+
   return (
     <Page>
       <PageHeader
         title={tr('Monitoring ติดตามแผน-สต๊อก')}
-        tabs={groupTabs} tab={groupDef.key} onTab={(g) => setTab(BOARD_GROUPS.find(x => x.key === g)?.subs[0]?.key || MON_SUBS[0].key)}
+        tabs={kinds || group ? undefined : groupTabs} tab={groupDef.key} onTab={(g) => setTab(BOARD_GROUPS.find(x => x.key === g)?.subs[0]?.key || MON_SUBS[0].key)}
         tools={[{ key: 'refresh', onClick: () => { loadBoards(); load(); } }]}
       />
       {/* แท็บย่อย + แถบกรอง — ครอบ <Hub> ให้ PageHeader วาดเฉพาะแท็บ/กรอง (ไม่มีชื่อหน้าซ้ำ) · ลำดับ กลุ่ม → แท็บย่อย → แถบกรอง */}
       <Hub>
       <PageHeader
-        tabs={subTabs} tab={tab} onTab={setTab}
+        tabs={kinds || (group && subTabs.length < 2) ? undefined : subTabs} tab={tab} onTab={setTab}
         actions={fgRundown ? null : monActions}
         filters={(tab !== 'fg' || fgView === 'board') && tabBoards.length ? (
           <FilterBar>
@@ -771,19 +787,12 @@ export default function Monitoring() {
                   · ประโยคแรก (บอร์ดนี้ผูกกับอะไร) = อยู่บนจอ
                   · ⚠️ ทุกท่อน = **อยู่บนจอเสมอ ห้ามพับ** (กฎ InfoMore: คำเตือนสถานะจริงซ่อนไม่ได้)
                   · ท่อนที่เหลือ (อธิบายว่าเลขมาจากไหน) = ไป title */}
-            <NoteLine text={isFg
-              ? (bCust
-                ? `${tr("ผูกลูกค้า")} ${bCust} ⇒ ${tr("ยอดยกมา = ของพร้อมส่งในคลัง FG · ลูกค้าสั่งจาก EDI 862/830 (รวมใบค้างส่งไว้คอลัมน์แรก) · ผลิตเข้านับจากใบผลิตทุกไลน์")}${sysNote ? ` · ${sysNote}` : ''}`
-                : tr("⚠️ บอร์ด FG ใบนี้ยังไม่ผูกลูกค้า ⇒ ระบบดึงยอดลูกค้าสั่งให้ไม่ได้ — กด \"สร้างบอร์ด FG จากออเดอร์\" ใหม่อีกครั้ง"))
-              : isGreat
-                ? `${tr("ส่งเกรท (รายสัปดาห์) ⇒ ระบบเติมของเข้าให้ · ส่งลูกค้ากรอกเอง")}${sysNote ? ` · ${sysNote}` : ''}${lockNote}`
-              : board?.line_name
-                ? `${tr("ผูกไลน์")} ${board.line_name} ⇒ ${tr("ระบบเติมของเข้า/ออก/ขั้นต่ำให้")}${sysNote ? ` · ${sysNote}` : ''}${lockNote}`
-                : tr("ยังไม่ผูกไลน์ ⇒ ทุกช่องต้องกรอกเอง")} fs={FS} />
           </FilterBar>
         ) : null}
       />
       </Hub>
+      {/* หมายเหตุบอร์ดอยู่ใต้แถว 2 — อยู่ในแถวแล้วดันตัวเลือกบอร์ดตกเป็นแถวที่ 3 */}
+      {(tab !== 'fg' || fgView === 'board') && tabBoards.length && board ? <div style={{ marginBottom: 8 }}>{boardNote}</div> : null}
 
       {warn ? (
         <div style={{ ...card, borderColor: 'var(--accent2)', fontSize: FS + 1, marginBottom: 10 }}>🔴 {warn}</div>
