@@ -47,5 +47,5 @@ test('✂️ ตาราง .tbl-line: ช่องที่ถูกตัด�
 test('◀ ▶ แท็บหัวเพจแถวเดียว มีลูกศรเสมอ (UI §6.72)', () => {
   const ph = rd('../../components/PageHeader.jsx');
   assert.match(ph, /arrows: CORE_SHELL \? 'always'/);
-  assert.match(ph, /oneRow\(lift \?/);
+  assert.match(ph, /oneRow\(liftView\(\)\)/);
 });

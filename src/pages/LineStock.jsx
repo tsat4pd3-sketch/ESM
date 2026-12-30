@@ -1,3 +1,5 @@
+import useIsMobile from '../utils/useIsMobile';
+import useTightRow from '../utils/useTightRow';
 import { createPortal } from 'react-dom';
 import { useState, useEffect, useContext, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
 import SortTable from '../components/SortTable';
@@ -1979,19 +1981,23 @@ const SETTING_TABS = [
 const loadingBox = <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>;
 
 /** 🏬 ตัวเลือกสโตร์ — ปลายขวาของแถว 2 (ช่องเดียวกับปุ่มเฉพาะหน้า) · จอที่ไม่มีแถวตัวกรอง/มือถือ = วาดเหนือเนื้อหา */
-function UnitPicker({ value, onChange, compact = false }) {
+function UnitPicker({ value, onChange, counts = null, page = '' }) {
+  const small = useIsMobile();
   const slot = useContext(PageToolsContext)?.extraSlot || null;
-  /* `compact` = จอที่แถว 2 มีตัวกรองเยอะ (ยอดคงเหลือ) ⇒ เป็นช่องเลือก ไม่งั้นตกเป็นแถวที่ 3 */
+  const n = (k) => (counts ? ` ${counts[k] ?? 0}` : '');   // ใบที่ยังไม่เสร็จของสโตร์นั้น · ยังไม่รู้ = ไม่มีเลข
+  /* แถว 2 มีตัวกรองเยอะจนตกบรรทัด ⇒ เป็นช่องเลือก ไม่งั้นเกิดแถวที่ 3 */
+  const ref = useRef(null);
+  const compact = useTightRow(ref, !!slot && !small, page) || (small && page === 'stock|balance' && value !== 'edp');
   const box = compact ? (
     <select className="ui-fld" value={value} onChange={e => onChange(e.target.value)} aria-label={tr('สโตร์')} style={{ minWidth: 0 }}>
-      <option value="">{tr('ทุกสโตร์')}</option>
-      {STORE_UNITS.map(u => <option key={u.key} value={u.key}>{u.label}</option>)}
+      <option value="">{tr('ทุกสโตร์')}{n('')}</option>
+      {STORE_UNITS.map(u => <option key={u.key} value={u.key}>{u.label}{n(u.key)}</option>)}
     </select>
   ) : (
     <Segmented value={value} onChange={onChange} label={tr('สโตร์')}
-      options={[{ value: '', label: tr('ทุกสโตร์') }, ...STORE_UNITS.map(u => ({ value: u.key, label: u.label, title: tr(u.hint) }))]} />
+      options={[{ value: '', label: tr('ทุกสโตร์') + n('') }, ...STORE_UNITS.map(u => ({ value: u.key, label: u.label + n(u.key), title: tr(u.hint) }))]} />
   );
-  return slot ? createPortal(<span data-store-unit="" style={{ marginLeft: 8 }}>{box}</span>, slot)
+  return slot ? createPortal(<span ref={ref} data-store-unit="" style={{ marginLeft: 8 }}>{box}</span>, slot)
     : <div data-store-unit="" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10, maxWidth: '100%', overflowX: 'auto' }}>{box}</div>;
 }
 
@@ -2045,7 +2051,12 @@ export default function LineStock() {
   useLiveBoard(loadGap, { tables: ['line_stock_transactions'], topic: 'store-gap-count', enabled: seeGap });
   const gapBadge = gap?.overdue ? `${gap.overdue} · ${gap.n}` : gap?.n ? String(gap.n) : undefined;
   const topTabs = tabs.map(t => (t.key === 'check' && gapBadge ? { ...t, badge: gapBadge, title: tr('ใช้แล้วยังไม่ลงจ่าย — ตัวแรก = เกิน 1 กะ') } : t));
-  const subTabs = subs.map(({ key, label }) => ({ key, label, badge: tab === 'check' && key === 'gap' ? gapBadge : undefined }));
+  const isMobile = useIsMobile();
+  const subTabs = subs.map(({ key, label, group }) => ({ key, label, group, badge: tab === 'check' && key === 'gap' ? gapBadge : undefined }));
+  /* จอคอม: ช่องเลือกหน้าย่อยแบ่งหัวข้อ (ตรวจสอบ) · มือถือ = แถบเรียงเดิม */
+  const groups = isMobile ? [] : [...new Set(subTabs.map(x => x.group).filter(Boolean))];
+  const pickTabs = groups.length ? groups.map(g => ({ key: g, label: g, children: subTabs.filter(x => x.group === g) })) : subTabs;
+  const [unitCounts, setUnitCounts] = useState(null);
   const boardI = subTabs.findIndex(x => x.key === 'board');
 
   const siren = <StoreCallSiren variant="inline" here />;
@@ -2053,21 +2064,21 @@ export default function LineStock() {
     <Page top="flush">
       <PageHeader title={tr('Store')} tabs={topTabs} tab={tab} onTab={goTab} tools={tools} />
       <Hub>
-        {/* บอร์ดคัมบังมีมุมมองของตัวเอง ⇒ ให้บอร์ดวาดแถบแท็บย่อยรวมกับพี่น้อง (แถวเดียว ไม่ซ้อนชั้น) */}
-        {subs.length > 0 && !(tab === 'home' && sub === 'board') && <PageHeader tabs={subTabs} tab={sub} onTab={setSub} liftTabs />}
-        {hasUnit && <UnitPicker value={un} compact={tab === 'stock' && sub === 'balance' && un !== 'edp'} onChange={(v) => mergeParams({ un: v, store: null })} />}
+        {/* มือถือ: บอร์ดคัมบังมีมุมมองของตัวเอง ⇒ ให้บอร์ดวาดแถบแท็บย่อยรวมกับพี่น้อง (แถวเดียว ไม่ซ้อนชั้น) */}
+        {subs.length > 0 && !(isMobile && tab === 'home' && sub === 'board') && <PageHeader tabs={pickTabs} tab={sub} onTab={setSub} liftTabs />}
+        {hasUnit && <UnitPicker value={un} counts={isBoard ? unitCounts : null} page={`${tab}|${sub}`} onChange={(v) => mergeParams({ un: v, store: null })} />}
         <Suspense key={`${tick}|${tab}|${sub}|${hasUnit ? un : ''}`} fallback={loadingBox}>
           {/* 🔊 ไลน์เรียกของ — ต้องดังตั้งแต่หน้าแรกของ Store (เดิมดังที่ Store Dashboard) · บอร์ดคัมบังวาดของตัวเอง ห้าม mount ซ้อน */}
           {tab === 'home' && sub === 'time' && siren}
           {tab === 'home' && sub === 'today' && <StoreTodayBoard unit={un} banner={siren} />}
-          {tab === 'home' && sub === 'short' && (unit && !unit.mat.length
-            ? <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{siren}{tr('หน่วยนี้ยังไม่มีเคสเฝ้าระวังสต๊อก (ไม่มีเลขพาร์ทของตัวเอง) — ยอดที่อยู่ร้านชุบดูที่ สต๊อก · งานที่ส่งออกไปแล้วรอรับกลับ ดูที่ รับเข้า')}</div>
-            : <StoreMonitor mat={unit?.mat || null} banner={siren} />)}
           {tab === 'home' && sub === 'board' && <HeijunkaKanban sideTabs={{ before: subTabs.slice(0, boardI), after: subTabs.slice(boardI + 1), onTab: (k) => mergeParams({ fn: k === subs[0]?.key ? null : k, view: null }) }} />}
           {tab === 'home' && sub === 'time' && <DeliveryTimeBoardTab />}
-          {isBoard && <HeijunkaKanban mode="ops" direction={tab} opsStores={UNIT_BOARD[un][tab]} storeUnit={un} />}
+          {isBoard && <HeijunkaKanban mode="ops" direction={tab} opsStores={UNIT_BOARD[un][tab]} storeUnit={un} onUnitCounts={setUnitCounts} />}
           {tab === 'stock' && sub === 'balance' && (un === 'edp' ? <EdpInventory />
             : <StockTab role={role} scope={scope} mat={unit?.mat || null} onTools={setChildTools} />)}
+          {tab === 'stock' && sub === 'short' && (unit && !unit.mat.length
+            ? <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{siren}{tr('หน่วยนี้ยังไม่มีเคสเฝ้าระวังสต๊อก (ไม่มีเลขพาร์ทของตัวเอง) — ยอดที่อยู่ร้านชุบดูที่ สต๊อก · งานที่ส่งออกไปแล้วรอรับกลับ ดูที่ รับเข้า')}</div>
+            : <StoreMonitor mat={unit?.mat || null} banner={siren} />)}
           {tab === 'stock' && sub === 'plan' && <Monitoring kinds={planKindsOf(un)} />}
           {tab === 'stock' && sub === 'count' && <StockCountSheet role={role} scope={scope} />}
           {tab === 'stock' && sub === 'move' && <StoreTransfer unit={un} />}

@@ -6,12 +6,17 @@
 
 | แท็บ `?tab=` | หน้าย่อย `?fn=` |
 |---|---|
-| `home` ภาพรวม | `today` งานค้างวันนี้ (`StoreTodayBoard`) · `short` ของจะขาด (`StoreMonitor`) · `board` บอร์ดคัมบัง (`HeijunkaKanban`) · `time` บอร์ดเวลา |
+| `home` ภาพรวม | `today` สรุป (`StoreTodayBoard`) · `board` บอร์ดคัมบัง (`HeijunkaKanban`) · `time` บอร์ดเวลา |
 | `in` / `out` | ตาราง "ทุกใบ" (`store=all`) + ตู้ที่มีเครื่องมือเฉพาะ: `receipts` · `plating_in` · `open` · `plating` |
-| `stock` | `balance` · `plan` แผนรายวัน · `count` · `move` ย้ายของ (`StoreTransfer`) |
-| `check` | `diff` · `wip` · `gap` · `pending` · `view` · `mb52` · `log` |
+| `stock` | `balance` · `short` ของจะขาด (`StoreMonitor` · ย้ายจากภาพรวม 30/12 ลิงก์เก่าเด้งให้) · `plan` แผนรายวัน · `count` · `move` ย้ายของ (`StoreTransfer`) |
+| `check` | `gap` (หน้าแรก) · `diff` · `wip` · `pending` · `view` · `mb52` · `log` |
 | `settings` | `?set=levels|zones|delivery|inflow` |
 
+- **30/12 จัดหน้าใหม่ (user "ดำเนินการ Store ก่อน")** — แท็บหลัก 6 ตัวอยู่ที่เดิม หน้าย่อยเลือกในแถวตัวกรอง (UI §6.80)
+  - **สรุป** = 3 การ์ด สโตร์ต้องทำ / รอฝ่ายอื่น / ยอดสต๊อกที่ต้องดู · ตัวเลขจาก `src/utils/storeSummary.js` (1 ใบนับแถวเดียว · คิวอ่านไม่ได้ = `null`)
+  - **รับเข้า/จ่ายออก (จอคอม)** = ตาราง Step (`StoreStepTable`) · ใบอยู่ขั้นไหน = `stepAt()` ใน `storeSlips.js` · แดง = รอนานตามเกณฑ์เดิม หรือค้างตั้งแต่ 30 วัน (`slipBad`)
+  - ใบที่ส่งถึงไลน์แล้วแต่ไลน์ยังไม่กดรับ = ยังค้าง (ขั้น "ไลน์รับ") · ของที่อยู่ร้านชุบอยู่ในรับเข้าที่เดียว
+  - มือถือ = การ์ดและแท็บแบบเดิม
 - **สโตร์ = ตัวเลือก `?un=raw|semi|pur|edp`** (ว่าง = ทุกสโตร์) โชว์เฉพาะหน้าที่มีผล (`unit: true` ใน `STORE_SUBS`)
 - **แถวของทุกใบ** มาจาก `src/utils/storeSlips.js` ที่เดียว (ใช้กฎเดิม `storeOfMat` / `rawStage` / `callTone` / `groupReceipts`) · ป๊อปอัปใช้การ์ดเดิมของแต่ละใบ ⇒ ปุ่ม/สแกน/ด่านเดิมทุกตัว · มือถือ = การ์ดเหมือนเดิม
 - **ย้ายของ** = คู่แถว `issue` −qty/+qty โน้ต `ย้ายของ: A → B` (`src/utils/storeMove.js`) · สิทธิ์ `line_stock:issue` (ชุดเดียวกับจ่ายพาร์ทเข้าไลน์) · ยอดจะติดลบ = ถามยืนยันก่อน

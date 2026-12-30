@@ -22,28 +22,28 @@ export const planKindsOf = (un) => (storeUnit(un)?.plan || STORE_UNITS.flatMap(u
 
 const LS = 'page:/line-stock';
 /** หน้าย่อยของแต่ละแท็บ · `perm` = สิทธิ์หน้าเดิมของจอนั้น (มีข้อใดข้อหนึ่ง) ⇒ ไม่มีใครเห็นมากกว่าเดิม
- *  `unit` = ตัวเลือกสโตร์มีผลกับหน้านี้ (ไม่มีผล = ไม่วาด — ช่องที่กดแล้วไม่มีผล = จอโกหก) */
+ *  `group` = หัวข้อในช่องเลือกหน้าย่อย (แท็บ ตรวจสอบ) · `unit` = ตัวเลือกสโตร์มีผลกับหน้านี้ (ไม่มีผล = ไม่วาด — ช่องที่กดแล้วไม่มีผล = จอโกหก) */
 export const STORE_SUBS = {
   home: [
-    { key: 'today', label: 'งานค้างวันนี้', perm: [LS], unit: true },
-    { key: 'short', label: 'ของจะขาด',     perm: ['page:/store-monitor', LS], unit: true },
+    { key: 'today', label: 'สรุป',         perm: [LS], unit: true },
     { key: 'board', label: 'บอร์ดคัมบัง',   perm: ['page:/heijunka'] },
     { key: 'time',  label: 'บอร์ดเวลา',     perm: [LS] },
   ],
   stock: [
     { key: 'balance', label: 'ยอดคงเหลือ', perm: [LS], unit: true },
+    { key: 'short',   label: 'ของจะขาด',   perm: ['page:/store-monitor', LS], unit: true },
     { key: 'plan',    label: 'แผนรายวัน',  perm: ['page:/monitoring'], unit: true },
     { key: 'count',   label: 'ตรวจนับ',    perm: [LS] },
     { key: 'move',    label: 'ย้ายของ',    perm: [LS], unit: true },
   ],
   check: [
-    { key: 'diff',    label: 'ผลต่าง/คลังพัก',        perm: [LS] },
-    { key: 'wip',     label: 'WIP ค้างระหว่างขั้น',     perm: [LS] },
-    { key: 'gap',     label: 'ใช้แล้วยังไม่ลงจ่าย',      perm: [LS] },
-    { key: 'pending', label: 'ค้างตัด SAP',           perm: [LS] },
-    { key: 'view',    label: 'เทียบตัดแบบ SAP',       perm: [LS] },
-    { key: 'mb52',    label: 'เทียบยอด SAP (MB52)',   perm: [LS] },
-    { key: 'log',     label: 'ประวัติเบิก-ส่ง',         perm: [LS] },
+    { key: 'gap',     label: 'ใช้แล้วยังไม่ลงจ่าย',      perm: [LS], group: 'ต้องแก้' },
+    { key: 'diff',    label: 'ผลต่าง/คลังพัก',        perm: [LS], group: 'ต้องแก้' },
+    { key: 'wip',     label: 'WIP ค้างระหว่างขั้น',     perm: [LS], group: 'ต้องแก้' },
+    { key: 'pending', label: 'ค้างตัด SAP',           perm: [LS], group: 'เทียบกับ SAP' },
+    { key: 'view',    label: 'เทียบตัดแบบ SAP',       perm: [LS], group: 'เทียบกับ SAP' },
+    { key: 'mb52',    label: 'เทียบยอด SAP (MB52)',   perm: [LS], group: 'เทียบกับ SAP' },
+    { key: 'log',     label: 'ประวัติเบิก-ส่ง',         perm: [LS], group: 'ประวัติ' },
   ],
 };
 
@@ -85,6 +85,7 @@ export function legacyStoreTarget(q = {}) {
     if (!s || KEEP_STORE[t].includes(s)) return null;
     return board(t, q.un || CABINET_UNIT[s], s);
   }
+  if (t === 'home' && fn === 'short') return at('stock', 'short', q.un);   // 30/12 ของจะขาด = เรื่องยอดสต๊อก ไม่ใช่หน้าสรุป
   if (t === 'store') return legacyStoreTarget({ ...q, tab: 'out' }) || board('out', q.un, s);   // ก่อน 05/11
   if (t === 'purchase') return at('in', null, 'pur');
   if (t === 'receipts') return board('in', null, 'receipts');
@@ -107,11 +108,11 @@ export function legacyStoreTarget(q = {}) {
 export function unitPageTarget(un, tab, store) {
   if (tab === 'in' || tab === 'out') return board(tab, un, store);
   if (tab === 'loc') return at('stock', 'balance', un);
-  return at('home', 'short', un);
+  return at('stock', 'short', un);
 }
 /** path เมนูเดิม + query → ที่ใหม่ (App.jsx เด้งให้ · บุ๊กมาร์ก/จอที่ตั้ง URL ไว้ต้องไม่ตาย) */
 export function oldStorePathTarget(path, q = {}) {
-  if (path === '/store-dashboard') return q.tab === 'abnormal' ? at('home', 'short') : at('home', 'board');
+  if (path === '/store-dashboard') return q.tab === 'abnormal' ? at('stock', 'short') : at('home', 'board');
   const u = STORE_UNITS.find(x => x.oldPath === path);
   return u ? unitPageTarget(u.key, q.tab, q.store) : null;
 }

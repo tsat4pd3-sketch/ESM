@@ -53,6 +53,7 @@ import { partImageOf, loadPartImages } from '../utils/partImages';
 import { loadDocForms } from '../utils/docForms';
 import { downloadCsvDoc } from '../utils/csvDoc';
 import { tr } from '../utils/i18n';
+import useIsMobile from '../utils/useIsMobile';
 import { directSheetRows } from '../utils/bomTree';   // 🌳 ลูกตรงแบบ SAP (19/11)
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { getWorkDate } from '../utils/workDate';
@@ -278,8 +279,10 @@ function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf, hideStock = false }) {
    · `mode='monitor'` (route /heijunka · ค่าเริ่ม) = ดูอย่างเดียว — ปุ่มที่ขยับสถานะ/ยอดสต็อกทุกตัวผูกกับ `canOperate` ⇒ บังคับ false
    · `mode='ops'` = ฝังใน `/line-stock` แท็บ 🏬 งานสโตร์ / 🛒 จัดซื้อ (ที่เดียวที่กดทำรายการได้) · สิทธิ์ปุ่มยังเป็น `heijunka:operate` เหมือนเดิม
    · `opsStores` = ตู้ที่แท็บนั้นโชว์ (`utils/storeOps.js` · จัดซื้อแยกแท็บ — ขาสั่งของ supplier + รับเข้าสโตร์) */
-/** `storeUnit` = สโตร์ที่เลือกในหน้า Store · `sideTabs` = แท็บพี่น้องของหน้าแม่ `{ before, after, onTab }` ⇒ มุมมองของบอร์ดอยู่แถวเดียวกัน ไม่ซ้อนอีกชั้น (27/12) */
-export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, direction = null, storeUnit = '', sideTabs = null }) {
+/** `storeUnit` = สโตร์ที่เลือกในหน้า Store · `sideTabs` = แท็บพี่น้องของหน้าแม่ `{ before, after, onTab }` ⇒ มือถือ: มุมมองของบอร์ดอยู่แถวเดียวกัน ไม่ซ้อนอีกชั้น (27/12) · จอคอม: เป็นช่องเลือกในแถว 2 (30/12)
+ *  `onUnitCounts` = ส่งจำนวนใบค้างต่อสโตร์ให้ปุ่มเลือกสโตร์ของหน้าแม่ */
+export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, direction = null, storeUnit = '', sideTabs = null, onUnitCounts = null }) {
+  const isMobile = useIsMobile();
   const isOps = mode === 'ops';
   // ทะเบียนเอกสาร — ชื่อไฟล์ CSV อ่านเลขฟอร์มจาก cache นี้ (lazy chunk ต้องโหลดเอง)
   useEffect(() => { loadDocForms(); }, []);
@@ -1713,7 +1716,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         permKey="heijunka:operate" />
       {/* Header — UI-STANDARD 2026-09-24: คำอธิบาย+ป้ายดูวันย้อนหลังอยู่ใน sub · ตัวกรองรวมเป็นแถบเดียว */}
       <PageHeader title={tr('บอร์ดคัมบัง (ทุกสโตร์) — Heijunka')} icon="🎴"
-        tabs={isOps ? undefined : sideTabs ? [...sideTabs.before, ...viewTabs, ...sideTabs.after] : viewTabs} tab={viewMode}
+        tabs={isOps ? undefined : sideTabs && isMobile ? [...sideTabs.before, ...viewTabs, ...sideTabs.after] : viewTabs} tab={viewMode}
         onTab={(k) => (VIEW_META[k] ? setViewMode(k) : sideTabs?.onTab(k))} liftTabs={!!sideTabs}
         tools={[{ key: 'refresh', label: tr("รีเฟรช"), onClick: () => load() }, { key: 'export', label: 'Export CSV', onClick: exportCSV }]}   /* Tool Bar มาตรฐาน (27/11) */
         sub={isBackDate ? (
@@ -1877,17 +1880,19 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
               <input type="date" value={workDate} onChange={e => setWorkDate(e.target.value)} aria-label={tr('วันที่ (รอบส่ง)')} />
               <Segmented value={shiftFilter} onChange={setShiftFilter} label={tr('กะ')}
                 options={[{ value: 'all', label: ALL.shift }, { value: 'day', label: tr(SHIFT_LABEL.day) }, { value: 'night', label: tr(SHIFT_LABEL.night) }]} />
-              {isBackDate && (
-                <button type="button" onClick={() => setWorkDate(liveWorkDate)} data-tip={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("ดูย้อนวัน: ไม่แสดงสต็อก/ต้องเบิก (NET) — ไม่มียอดสต็อก ณ วันนั้น")}`}
-                  style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)',
-                    borderRadius: 999, padding: '4px 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  ⚠ {tr("ดูวันที่")} {workDate} · {tr("ไม่แสดงสต็อก")} · ⟳ {tr("กลับวันนี้")}
-                </button>
-              )}
             </>) : null}
+            leadNote={isOps && direction === 'out' && isBackDate ? (
+              <button type="button" onClick={() => setWorkDate(liveWorkDate)} data-tip={`${tr('กำลังดูวันที่ไม่ใช่วันงานปัจจุบัน')} · ${tr("ดูย้อนวัน: ไม่แสดงสต็อก/ต้องเบิก (NET) — ไม่มียอดสต็อก ณ วันนั้น")}`}
+                style={{ fontSize: 12, fontWeight: 700, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)',
+                  borderRadius: 999, padding: '4px 10px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                ⚠ {tr("ดูวันที่")} {workDate} · {tr("ไม่แสดงสต็อก")} · ⟳ {tr("กลับวันนี้")}
+              </button>
+            ) : null}
+            onUnitCounts={onUnitCounts}
             kpiSlot={isOps && direction === 'out' ? (<>
               <PlannerStrip rounds={rounds} deliveries={deliveries} roundAlloc={view.roundAlloc} workDate={workDate} breakPolicies={breakPolicies} nowMs={nowMs} />
-              {!rounds.length && <OnDemandStrip wipRequests={wipRequests} nowMs={nowMs} onGo={() => setUnifiedStore(homeCabinet('child'))} />}
+              {/* ตาราง Step (จอคอม · ทุกประเภท) บอกจำนวนต่อขั้นและใบที่รอนานสุดอยู่แล้ว ⇒ ไม่วาดตัวเลขชุดเดิมซ้ำ */}
+              {!rounds.length && (isMobile || unifiedStore !== 'all') && <OnDemandStrip wipRequests={wipRequests} nowMs={nowMs} onGo={() => setUnifiedStore(homeCabinet('child'))} />}
               <ProdProgressStrip workDate={workDate}
                 onOpenLine={(ln) => navigate(`/management?line=${encodeURIComponent(ln)}&view=heijunka`)} />
             </>) : null}

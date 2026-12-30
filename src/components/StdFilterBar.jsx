@@ -8,6 +8,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { NAV_ITEMS } from '../App';
 import { ExtraToolSlot } from './Page';
+import SubPagePicker from './SubPagePicker';
 import useLang from '../utils/useLang';
 
 /** เส้นทางหน้า (หน้าหลัก / หมวด / หน้า) — `FilterBar` กับหัวเพจใช้ตัวเดียวกันบนจอคอม (UI §6.74) */
@@ -25,7 +26,7 @@ export function CrumbTrail({ crumbs = [] }) {
     ...(nav ? [{ label: nav.group }, { label: nav.label }] : []),
     ...crumbs,
   ];
-  return (
+  return (<>
     <nav className="ui-crumbs" aria-label={tr('ตำแหน่งหน้านี้')}>
       {path.map((c, i) => {
         const last = i === path.length - 1;
@@ -34,12 +35,13 @@ export function CrumbTrail({ crumbs = [] }) {
             {i > 0 && <span className="ui-crumb-sep" aria-hidden="true">/</span>}
             {c.onClick && !last
               ? <button type="button" onClick={c.onClick}>{tr(c.label)}</button>
-              : <span className={c.keep ? 'ui-crumb-keep' : undefined} aria-current={last ? 'page' : undefined}>{tr(c.label)}</span>}
+              : <span title={last ? undefined : tr(c.label)} className={c.keep ? 'ui-crumb-keep' : undefined} aria-current={last ? 'page' : undefined}>{tr(c.label)}</span>}
           </Fragment>
         );
       })}
     </nav>
-  );
+    <SubPagePicker />
+  </>);
 }
 
 export default function StdFilterBar({ crumbs = [], flush = false, children }) {

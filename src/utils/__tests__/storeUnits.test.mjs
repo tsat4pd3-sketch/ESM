@@ -57,3 +57,11 @@ test('Store: บอร์ด Monitoring ทุกแท็บมีบ้าน 
     else { valid(r, s.key); for (const k of s.kinds) assert.ok(covered.has(k), `บอร์ดชนิด ${k} ไม่มีสโตร์ไหนเปิดได้`); }
   }
 });
+
+test('แท็บหลักห้ามขยับ: หน้าย่อยไม่ปนในแถวแท็บหลัก (30/12 · UI §6.80)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../../components/${f}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(src('PageHeader.jsx'), /mergedView/, 'หัวเพจกลับไปรวมแท็บย่อยเข้าแถวแรก');
+  assert.match(src('StdFilterBar.jsx'), /<SubPagePicker \/>/, 'แถวตัวกรองไม่วาดตัวเลือกหน้าย่อย');
+  assert.deepEqual(p({ tab: 'home', fn: 'short' }), { tab: 'stock', fn: 'short' });
+});

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { roundRows, outSlips, inSlips, slipDone, inUnit, bySlipOrder, SLIP_KIND, SLIP_STEPS, unitOfMat } from '../storeSlips.js';
+import { roundRows, outSlips, inSlips, slipOpen, slipBad, stepAt, stepSkip, STEP_COLS, LONG_WAIT_MIN, inUnit, bySlipOrder, SLIP_KIND, SLIP_STEPS, unitOfMat } from '../storeSlips.js';
 import { moveProblem, moveRows, movePlace } from '../storeMove.js';
 
 const NOW = Date.parse('2026-12-27T10:00:00Z');
@@ -12,10 +12,10 @@ test('storeSlips: สโตร์ตามเลขพาร์ท · FG/ไม�
   assert.deepEqual(['50027079', '20066542', '30047784', '10101001', null].map(unitOfMat), ['raw', 'semi', 'pur', null, null]);
 });
 
-test('storeSlips: ใบเติมไลน์ — รอนานเตือนเฉพาะช่วงที่สโตร์ต้องทำ · ส่งแล้ว = จบฝั่งสโตร์ · ไม่รู้เวลาไม่เตือน', () => {
+test('storeSlips: ใบเติมไลน์ — รอนานเตือนเฉพาะช่วงที่สโตร์ต้องทำ · ส่งแล้วรอไลน์รับ = ยังค้าง แต่ไม่นับว่าสโตร์ช้า · ไม่รู้เวลาไม่เตือน', () => {
   const w = (id, status, at) => ({ id, status, mat_no: '20066542', request_qty: 5, line_name: 'A', requested_at: at });
   const s = outSlips({ wips: [w(1, 'pending', ago(40)), w(2, 'delivered', ago(400)), w(3, 'pending', null), w(4, 'cancelled', ago(9))] }, NOW);
-  assert.deepEqual(s.map(x => [x.src.id, x.late, slipDone(x), x.min]), [[1, true, false, 40], [2, false, true, 400], [3, false, false, null]]);
+  assert.deepEqual(s.map(x => [x.src.id, x.late, stepAt(x), slipOpen(x), x.min]), [[1, true, 0, true, 40], [2, false, 2, true, 400], [3, false, 0, true, null]]);
   assert.deepEqual([...s].sort(bySlipOrder).map(x => x.src.id), [1, 2, 3]);
   assert.ok(inUnit(s[0], 'semi') && inUnit(s[0], '') && !inUnit(s[0], 'raw'));
 });
@@ -26,12 +26,23 @@ test('storeSlips: ขารับ — ใบล็อตรอปล่อยไ
     buys: [{ mat_no: '30047784', status: 'pending', total_qty: 3 }, { mat_no: '30047784', status: 'cancelled' }, { mat_no: '30047784', status: 'received' }],
     plating: [{ id: 5, after_mat: '20066542', qty_sent: 10, qty_received: 4, qty_written_off: 1, vendor: 'ร้าน', sent_at: ago(5) }],
   }, NOW);
-  assert.deepEqual(s.map(x => [x.kind, x.qty, slipDone(x), x.unit]), [['lot', 9, false, 'semi'], ['buy', 3, false, 'pur'], ['buy', undefined, true, 'pur'], ['plating_in', 5, false, 'edp']]);
+  assert.deepEqual(s.map(x => [x.kind, x.qty, stepAt(x), x.unit]), [['lot', 9, 1, 'semi'], ['buy', 3, 0, 'pur'], ['buy', undefined, 3, 'pur'], ['plating_in', 5, 1, 'edp']]);
   assert.equal(new Set(s.map(x => x.key)).size, s.length);
 });
 
 test('storeSlips: ทุกชนิดใบมีชื่อและขั้นตอน', () => {
   assert.deepEqual(Object.keys(SLIP_KIND).sort(), Object.keys(SLIP_STEPS).sort());
+});
+
+test('ตาราง Step: ใบทุกชนิดทุกขั้นมีคอลัมน์ · ขั้นไม่ถอยหลัง · จบครบขั้น = ออกจากตาราง', () => {
+  assert.deepEqual([STEP_COLS.in.length, STEP_COLS.out.length], [3, 3]);
+  for (const [kind, steps] of Object.entries(SLIP_STEPS)) {
+    const at = [...steps, null].map((_, step) => stepAt({ kind, step }));
+    assert.ok(at.every((v, i) => v >= 0 && v <= 3 && (!i || v >= at[i - 1])), `${kind} ${at}`);
+    assert.equal(at.at(-1), 3, `${kind} จบแล้วยังค้างในตาราง`);
+    assert.ok(stepSkip({ kind }).every(i => i < at[0]), `${kind} ข้ามขั้นที่ใบนี้เดินจริง`);
+  }
+  assert.deepEqual([{ late: true, min: null }, { late: false, min: null }, { late: false, min: LONG_WAIT_MIN }, { late: false, min: LONG_WAIT_MIN - 1 }].map(slipBad), [true, false, true, false]);
 });
 
 test('ย้ายของ: ยอดรวมทั้งระบบไม่เปลี่ยน · โน้ตอ่านกลับได้ · กันข้อมูลไม่ครบ', () => {
@@ -59,7 +70,7 @@ test('🔔 การแจ้งเตือนของ Store ห้ามห�
   const page = src('pages/LineStock.jsx'), hk = src('pages/HeijunkaKanban.jsx'), un = src('pages/heijunkaKanban/UnifiedStoreBoard.jsx'), today = src('components/StoreTodayBoard.jsx');
   assert.match(page, /const siren = <StoreCallSiren variant="inline" here/);
   for (const re of [/<StoreTodayBoard unit=\{un\} banner=\{siren\}/, /<StoreMonitor mat=[^>]* banner=\{siren\}/, /sub === 'time' && siren/, /<LineIssueGapQueue embedded banner=\{siren\}/]) assert.match(page, re, 'หน้า Store ไม่มีเสียงไลน์เรียก');
-  for (const f of ['components/StoreTodayBoard.jsx', 'pages/StoreMonitor.jsx']) assert.match(src(f), /<\/FilterBar>\n\s*\{banner\}/, `${f} รับแถบเสียงมาแต่ไม่วาด`);
+  for (const f of ['components/StoreTodayBoard.jsx', 'pages/StoreMonitor.jsx']) assert.match(src(f), /(<\/FilterBar>|<FilterBar noClear \/>)\n\s*\{banner\}/, `${f} รับแถบเสียงมาแต่ไม่วาด`);
   assert.match(page, /tabs=\{topTabs\}/); assert.match(page, /t\.key === 'check' && gapBadge/, 'เลขเตือน ใช้แล้วยังไม่ลงจ่าย หายจากแท็บ');
   assert.match(hk, /!isOps && sideTabs && <StoreCallSiren variant="inline" here/, 'บอร์ดคัมบังในหน้า Store ไม่มีเสียง');
   assert.match(hk, /!isOps && !sideTabs && <StoreCallSiren \/>/, '/heijunka (จอ TV) ไม่มีเสียง');

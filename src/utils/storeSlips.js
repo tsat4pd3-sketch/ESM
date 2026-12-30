@@ -91,8 +91,21 @@ export function inSlips({ receipts = [], lots = [], buys = [], plating = [] } = 
   ];
 }
 
-/** งานที่จบแล้วฝั่งสโตร์ (ส่งถึงไลน์แล้ว = จบฝั่งสโตร์ · รับเข้าแล้ว = จบ) — ตรงกับ `isDoneRow` ของบอร์ด */
-export const slipDone = (s) => (s.kind === 'wip' || s.kind === 'raw' ? s.step >= 2 : s.kind === 'round' ? s.step >= 2 : s.step >= SLIP_STEPS[s.kind].length);
+/* 🧭 30/12 ตาราง Step ของแท็บ รับเข้า/จ่ายออก — ใบทุกชนิดเดินบน 3 ขั้นเดียวกัน (UI §6.79)
+   ขั้น 0–1 ของจ่ายออก และขั้น 2 ของรับเข้า = งานที่คนสโตร์กดได้เอง · ที่เหลือรอฝ่ายอื่น */
+export const STEP_COLS = {
+  in: [{ key: 'order', label: 'สั่งซื้อ', who: 'จัดซื้อ' }, { key: 'wait', label: 'รอของมา', who: 'ผู้ขาย / ไลน์ / ร้านชุบ' }, { key: 'count', label: 'นับและรับ', who: 'สโตร์' }],
+  out: [{ key: 'prep', label: 'เตรียมของ', who: 'สโตร์' }, { key: 'send', label: 'ส่งถึงไลน์', who: 'สโตร์' }, { key: 'take', label: 'ไลน์รับ', who: 'ไลน์' }],
+};
+const STEP_AT = { wip: [0, 1, 2, 3], raw: [0, 1, 2, 3], round: [1, 2, 3], plating: [2, 2, 3], receipt: [2, 2, 3], lot: [1, 1, 3], buy: [0, 1, 3], plating_in: [1, 1, 3] };
+/** ใบนี้อยู่คอลัมน์ไหนของตาราง Step · 3 = จบแล้ว */
+export const stepAt = (s) => STEP_AT[s.kind][s.step] ?? 3;
+export const slipOpen = (s) => stepAt(s) < 3;
+/** ขั้นที่ใบชนิดนี้ไม่มี (ไม่ได้ข้าม) — เช่น ของที่ผลิตเองไม่มีขั้นสั่งซื้อ */
+export const stepSkip = (s) => (s.kind === 'round' || s.kind === 'receipt' || s.kind === 'lot' || s.kind === 'plating_in' ? [0] : []);
+/** ค้างเกิน 30 วัน = แดงทุกชนิดใบ (นอกจากเกณฑ์รอนานเดิมของแต่ละชนิด) · ไม่รู้เวลา = ไม่แดง */
+export const LONG_WAIT_MIN = 30 * 1440;
+export const slipBad = (s) => !!s.late || (s.min != null && s.min >= LONG_WAIT_MIN);
 export const inUnit = (s, unit) => !unit || s.unit === unit;
 /** เลยกำหนดก่อน แล้วรอนานสุดก่อน · ไม่รู้เวลาต่อท้าย */
 export const bySlipOrder = (a, b) => (b.late - a.late) || (a.min == null ? (b.min == null ? 0 : 1) : b.min == null ? -1 : b.min - a.min);

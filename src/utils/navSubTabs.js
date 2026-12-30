@@ -15,10 +15,10 @@
 /* 27/12 (user "Store หน้าต่างมันซับซ้อน" → "เข้าตาเลย") รวมทุกสโตร์กลับเป็นเมนูเดียว แท็บ = งาน 6 อย่าง · สโตร์ = ตัวเลือก `?un=`
    · หน้าย่อย `?fn=` อยู่ `STORE_SUBS` · `perm` เป็นชุด = มีข้อใดข้อหนึ่งก็เห็น */
 export const LINE_STOCK_TABS = [
-  { key: 'home',     label: 'ภาพรวม',   perm: ['page:/line-stock', 'page:/store-monitor', 'page:/heijunka'] },
+  { key: 'home',     label: 'ภาพรวม',   perm: ['page:/line-stock', 'page:/heijunka'] },
   { key: 'in',       label: 'รับเข้า',    perm: 'page:/line-stock' },
   { key: 'out',      label: 'จ่ายออก',   perm: 'page:/line-stock' },
-  { key: 'stock',    label: 'สต๊อก',     perm: ['page:/line-stock', 'page:/monitoring'] },
+  { key: 'stock',    label: 'สต๊อก',     perm: ['page:/line-stock', 'page:/monitoring', 'page:/store-monitor'] },
   { key: 'check',    label: 'ตรวจสอบ',  perm: 'page:/line-stock' },
   { key: 'settings', label: 'ตั้งค่า',    perm: 'page:/line-stock' },
 ];

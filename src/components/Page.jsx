@@ -69,17 +69,18 @@ export function PageTool({ tools, children }) {
 }
 
 /** ช่องท้ายแถวตัวกรองที่รับปุ่มเฉพาะหน้าจากหัวเพจ — `StdFilterBar` / `FilterBar` วาดให้แล้ว หน้าไม่ต้องใส่ */
-export function ExtraToolSlot({ onOwner, header = false }) {
+export function ExtraToolSlot({ onOwner, header = false, head = false }) {
   const ctx = useContext(PageToolsContext);
-  const add = ctx?.addExtraSlot;
+  const add = head ? ctx?.setHeadSlot : ctx?.addExtraSlot;   // `head` = แถวที่ 2 ที่หัวเพจวาดเอง (หน้าไม่มีแถวตัวกรองติดหัวเพจ)
   const ref = useRef(null);
   const own = !!ctx?.extraSlot && ctx.extraSlot === ref.current;
   useEffect(() => { onOwner?.(own); }, [own, onOwner]);
   useEffect(() => {
     /* แถบกรองที่หน้าวางไว้ใน `filters=` ของหัวเพจ = แถวเดียวกับหัวเพจ ⇒ หัวเพจเป็นเจ้าของช่อง (กันเส้นทางหน้าขึ้นสองที่) */
-    if (!add || !ref.current || ref.current.closest('[role="dialog"], .modal, .modal-overlay') || (!header && ref.current.closest('[data-ph="filters"]'))) return undefined;
+    if (!add || !ref.current || ref.current.closest('[role="dialog"], .modal, .modal-overlay') || (!header && !head && ref.current.closest('[data-ph="filters"]'))) return undefined;
+    if (head) { add(ref.current); return () => add(null); }
     return add(ref.current);
-  }, [add, header]);
+  }, [add, header, head]);
   return <span ref={ref} className="extra-slot" />;
 }
 
@@ -101,14 +102,22 @@ function usePageToolsHost() {
   const [slots, setSlots] = useState([]);
   const addExtraSlot = useCallback((el) => { setSlots(a => [...a, el]); return () => setSlots(a => a.filter(x => x !== el)); }, []);
   const [hubTabsReg, setHubTabsReg] = useState({});
-  const [tabHosts, setTabHosts] = useState(0);
+  const [tabHosts, setTabHosts] = useState([]);
+  const [headSlot, setHeadSlot] = useState(null);
   const setHubTabs = useCallback((id, v) => setHubTabsReg(r => ({ ...r, [id]: v })), []);
   const dropHubTabs = useCallback((id) => setHubTabsReg(r => { if (!(id in r)) return r; const n = { ...r }; delete n[id]; return n; }), []);
-  const addTabHost = useCallback(() => { setTabHosts(n => n + 1); return () => setTabHosts(n => Math.max(0, n - 1)); }, []);
-  const hubTabs = useMemo(() => { const ks = Object.keys(hubTabsReg); const k = ks.find(x => hubTabsReg[x].explicit) || ks[0]; return k ? { id: k, ...hubTabsReg[k] } : null; }, [hubTabsReg]);
+  const addTabHost = useCallback((h) => { setTabHosts(a => [...a, h]); return () => setTabHosts(a => a.filter(x => x !== h)); }, []);
+  const lifts = useMemo(() => {
+    const all = Object.keys(hubTabsReg).map(id => ({ id, ...hubTabsReg[id] }));
+    const kids = all.filter(x => !x.own), explicit = kids.filter(x => x.explicit);
+    return { own: all.filter(x => x.own), kids: explicit.length ? explicit : kids.slice(0, 1) };
+  }, [hubTabsReg]);
+  const hubTabs = lifts.kids[0] || null;
+  /* 🧭 30/12 ชุด "หน้าย่อย" ที่ไปอยู่แถวที่ 2 (`SubPagePicker`) — หัวเพจมีแท็บเอง = ทุกชุดที่ฝากมา · ไม่มี = ชุดแรกเป็นแถบแท็บหลัก ที่เหลือลงแถว 2 */
+  const subSets = useMemo(() => (tabHosts.some(h => h.multi) ? [...lifts.own, ...(tabHosts.some(h => h.own) ? lifts.kids : lifts.kids.slice(1))] : []), [tabHosts, lifts]);
   return useMemo(() => ({ setTools, dropTools, addHost, addSearchHost, list: Object.values(reg).flat(), hosted: hosts > 0, searchHosted: searchHosts > 0,
-    setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosted: tabHosts > 0, addSearchBox, searchBoxOwner: searchBoxes[0] ?? null, addExtraSlot, extraSlot: slots[0] ?? null }),
-    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, tabHosts, addSearchBox, searchBoxes, addExtraSlot, slots]);
+    setHubTabs, dropHubTabs, addTabHost, hubTabs, subSets, tabHosted: tabHosts.length > 0, addSearchBox, searchBoxOwner: searchBoxes[0] ?? null, addExtraSlot, setHeadSlot, pageSlot: slots[0] ?? null, extraSlot: headSlot ?? slots[0] ?? null }),
+    [setTools, dropTools, addHost, addSearchHost, reg, hosts, searchHosts, setHubTabs, dropHubTabs, addTabHost, hubTabs, subSets, tabHosts, addSearchBox, searchBoxes, addExtraSlot, slots, headSlot]);
 }
 
 const WIDTHS = { wide: '', form: ' page-form', narrow: ' page-narrow', full: ' page-full' };
