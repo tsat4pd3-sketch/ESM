@@ -187,7 +187,7 @@ table{border-collapse:collapse;width:100%}
         }} />
       </FilterBar>
       {loading ? <EmptyState kind="loading" rows={6} /> : (
-        <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+        <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
           <SortTable style={{ minWidth: 400 }}>
             <thead><tr><th>{trI18n('วันที่')}</th><th>PPE</th><th>{trI18n('จุดงาน')}</th></tr></thead>
             <tbody>

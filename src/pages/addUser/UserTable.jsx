@@ -37,7 +37,7 @@ export function renderUserTable({ Th, fetchingUsers, users, tableIssue, q, revie
   const byBar = !!pick?.on;   // จอคอม = เลือกแถวแล้วกดแก้ไขด้านบน (UI §6.75) · มือถือ = ปุ่มท้ายแถวเดิม
   const nCols = (review ? 10 : 9) + (showUpper ? 2 : 0) - (byBar ? 1 : 0);
   return (
-    <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16, maxHeight: '65vh' }}>
+    <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto', marginBottom: 16, maxHeight: '65vh' }}>
         <table className="tbl-line" style={{ minWidth: 1080 }}>
           <thead>
             <tr>

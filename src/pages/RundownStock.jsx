@@ -213,7 +213,7 @@ export default function RundownStock({ actions = null }) {
               <table className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 900 }}>
                 <thead>
                   <tr style={{ background: 'var(--bg2)' }}>
-                    <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1, minWidth: 170 }}>
+                    <th style={{ padding: '8px 12px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 12 /* เหนือหัวคอลัมน์อื่นของ .table-sticky (z 10) */, minWidth: 170 }}>
                       {tr('พาร์ท')} <span style={{ fontWeight: 400 }}>({shown.length}/{view.length})</span>
                     </th>
                     {(() => {

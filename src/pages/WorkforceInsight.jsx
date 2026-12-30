@@ -305,7 +305,7 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
         </div>
       )}
 
-      <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+      <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
         <SortTable style={{ minWidth: 480 }}>
           <thead><tr><th>{trI18n('วันที่')}</th><th>{trI18n('มาทำงาน')}</th><th>{trI18n('ลา')}</th><th>{trI18n('ขาด')}</th><th>OT</th><th>{trI18n('รวมเช็คชื่อ')}</th></tr></thead>
           <tbody>
@@ -462,7 +462,7 @@ function MovesTab({ empById, sectionsList, secFilter, setSecFilter, inScope, org
         </div>
       )}
 
-      <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+      <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
         <SortTable limit={300} style={{ minWidth: 640 }}>
           <thead><tr><th>{trI18n('วันที่')}</th><th>{trI18n('กะ')}</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('ไลน์')}</th><th>{trI18n('จุดเดิม → จุดใหม่')}</th><th>{trI18n('เวลา')}</th><th>{trI18n('ผู้มอบหมาย')}</th></tr></thead>
           <tbody>
@@ -665,7 +665,7 @@ function TurnoverTab({ employees, sectionsList, secFilter, setSecFilter, inScope
         </div>
       )}
 
-      <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 16 }}>
+      <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto', marginBottom: 16 }}>
         <div style={{ padding: '10px 14px', fontWeight: 700, fontSize: 13, borderBottom: '1px solid var(--border)' }}>{trI18n('รายชื่อที่ inactive — รู้วันที่ออก (ออกในช่วงที่เลือก)')} · {knownExits.length} {trI18n("คน")}</div>
         <SortTable style={{ minWidth: 640 }}>
           <thead><tr><th>{trI18n('รหัส')}</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('ส่วนงาน')}</th><th>{trI18n('แผนก')}</th><th>{trI18n('ตำแหน่ง')}</th><th>{trI18n('เริ่มงาน')}</th><th>{trI18n('ออกงาน')}</th><th>{trI18n('อายุงาน')}</th></tr></thead>
@@ -933,7 +933,7 @@ function OtMonthlyTab({ empById, sectionsList, secFilter, setSecFilter, inScope,
         </div>
       )}
 
-      <div className="card table-sticky" style={{ overflowX: 'auto', marginBottom: 14 }}>
+      <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto', marginBottom: 14 }}>
         <div style={{ padding: '10px 14px', fontWeight: 700, fontSize: 13, borderBottom: '1px solid var(--border)' }}>
           {onlyOver ? `${trI18n("คนที่ทำ OT ตั้งแต่")} ${threshold} ${trI18n("วันขึ้นไป")}` : trI18n("คนที่ทำ OT ทั้งหมด")} — {monthLabel(month)} ({shown.length} {trI18n("คน")})
           <span style={{ fontWeight: 400, color: 'var(--muted)', marginLeft: 8, fontSize: 11.5 }}>{trI18n('คลิกแถวเพื่อดูรายวัน')}</span>

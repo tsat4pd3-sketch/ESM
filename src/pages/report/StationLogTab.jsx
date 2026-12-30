@@ -228,7 +228,7 @@ table{border-collapse:collapse;width:100%}
       )}
 
       {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
-        <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+        <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
           <SortTable style={{ minWidth: 520 }}>
             <thead>
               <tr>

@@ -14,6 +14,7 @@ import { loadLinesRes } from '../../utils/useProductionLines';
 import FilterBar from '../../components/FilterBar';
 import { tr as trI18n, dateLocale } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { pinCols } from '../../utils/pinCols';   // คอลัมน์ตรึงซ้ายหลายคอลัมน์ = วัดความกว้างจริง
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { localDateStr as toLocalDateStr } from '../../utils/workDate';
 import EmptyState from '../../components/EmptyState';
@@ -262,7 +263,7 @@ ${catHeaderCells}
         }
 
         return (
-          <div className="card" style={{ overflowX: 'auto', position: 'relative' }}>
+          <div className="card" ref={pinCols} style={{ padding: 0 /* sticky เกาะหลัง padding ⇒ คะแนนที่เลื่อนผ่านโผล่ซ้ายรูป */, overflowX: 'auto', position: 'relative' }}>
             <table style={{ minWidth: 220 + visibleDefs.length * 44 }}>
               <thead>
                 {/* Category group row */}
@@ -281,7 +282,7 @@ ${catHeaderCells}
                 {/* Skill name row */}
                 <tr>
                   <th style={{ minWidth: 44, textAlign: 'center', position: 'sticky', left: 0, zIndex: 3, background: 'var(--card)' }}>{trI18n('รูป')}</th>
-                  <th style={{ minWidth: 130, textAlign: 'left', position: 'sticky', left: 52, zIndex: 3, background: 'var(--card)' }}>{trI18n('พนักงาน')}</th>
+                  <th style={{ minWidth: 130, textAlign: 'left', position: 'sticky', left: 'var(--pin-1, 49px)', zIndex: 3, background: 'var(--card)' }}>{trI18n('พนักงาน')}</th>
                   {visibleGroups.map(g => g.skills.map((s, si) => (
                     <th key={s.name} style={{
                       minWidth: 56,
@@ -324,7 +325,7 @@ ${catHeaderCells}
                           : <div style={{ width: 38, height: 38, borderRadius: 'var(--r-md)', margin: '0 auto', background: `${tint(avgLv.color, 'dim')}`, border: `2px solid ${tint(avgLv.color, 'line')}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 800, color: avgLv.color }}>{(emp.name || '?')[0]}</div>
                         }
                       </td>
-                      <td style={{ position: 'sticky', left: 52, zIndex: 2, background: 'var(--bg)' }}>
+                      <td style={{ position: 'sticky', left: 'var(--pin-1, 49px)', zIndex: 2, background: 'var(--bg)' }}>
                         <div style={{ fontWeight: 600, fontSize: 13 }}>{emp.name}</div>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>{emp.employee_id_code}</div>
                         {/* 🤝 ยืมมาช่วยกะนี้ — ต้นสังกัดยังเป็นไลน์เดิม (ห้ามอ่านว่าย้ายสังกัดแล้ว) */}
