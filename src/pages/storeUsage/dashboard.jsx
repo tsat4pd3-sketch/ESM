@@ -16,7 +16,7 @@ import { fetchAllPages } from '../../utils/fetchByIds';
 import FilterBar from '../../components/FilterBar';
 import Segmented from '../../components/Segmented';
 import { lineValue, stockStatus, STOCK_STATUS_META as ST, DOC_STATUS_META } from '../../utils/storeUsage';
-import { toneVar } from '../../utils/statusTone';
+import { toneLine, toneVar } from '../../utils/statusTone';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { getWorkDate } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
@@ -246,11 +246,12 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
                     <ItemTds it={a.p.it} />
                     {!cc && <td style={td}><button type="button" style={linkBtn} onClick={() => setCc(a.p.cost_center)}>{a.p.cost_center}</button></td>}
                     {SORTS.map(s => <td key={s} style={{ ...num, fontWeight: s === sortBy ? 800 : 400 }}>{a[s] || '—'}</td>)}
-                    {/* 30/12 user: แถบสีแบบเดิม · สี่เหลี่ยมขอบเข้ม · กลางช่อง (ลองแตก 12 คอลัมน์แล้ว "ไม่เอาแบบนี้") */}
+                    {/* 30/12 user: แถบสีแบบเดิม · สี่เหลี่ยมมุมโค้ง พื้นอ่อน ขอบเข้มสีเดียวกัน · กลางช่อง (ลองแตก 12 คอลัมน์แล้ว "ไม่เอาแบบนี้") */}
                     <td style={td}><div style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>{months.map((m, i) => {
                       const st = a.by[m];
-                      return <span key={m} data-tip={`${mShort[i]} · ${st ? tr(ST[st].label) : tr('ไม่มีข้อมูล')}`} style={{ width: 14, height: 14, boxSizing: 'border-box', border: '1px solid var(--text2)', background: 'var(--card)', flexShrink: 0 }}>
-                        <span style={{ display: 'block', height: '100%', background: st ? toneVar(ST[st].tone) : 'var(--bg3)', opacity: st === 'normal' || st === 'wait_pr' ? 0.45 : 1 }} />
+                      const c = st ? toneVar(ST[st].tone) : 'var(--border2)';
+                      return <span key={m} data-tip={`${mShort[i]} · ${st ? tr(ST[st].label) : tr('ไม่มีข้อมูล')}`} style={{ width: 16, height: 16, boxSizing: 'border-box', border: `1.5px solid ${st === 'wait_pr' ? toneLine('warn') : c}`, borderRadius: 'var(--r-xs)', overflow: 'hidden', flexShrink: 0 }}>
+                        <span style={{ display: 'block', height: '100%', background: c, opacity: !st || st === 'wait_pr' ? 0.1 : 0.25 }} />
                       </span>;
                     })}</div></td>
                   </tr>))}</tbody>
