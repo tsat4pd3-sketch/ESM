@@ -1710,6 +1710,19 @@ tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2
 /* 25/12 ป้ายสถานะในตาราง = กว้างเท่ากันทั้งคอลัมน์ อยู่กลางช่อง (user "กรอบสี เท่ากัน ไม่ทำสั้น ทำยาว" · ui-standard §5 `td.ui-status` 6.5rem) */
 td > .st-badge:only-child { width: 100%; min-width: 6.5rem; max-width: 8.5rem; text-align: center; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 td:has(> .st-badge:only-child) { text-align: center !important; }
+/* 📄 30/12 แถบแบ่งหน้าท้ายตาราง (<TablePager> · UI §6.82) — เกาะขอบล่างของกล่องตาราง เห็นเสมอ */
+.tbl-pager > tr > td { position: sticky; bottom: 0; z-index: 3; padding: 0; background: var(--card); border-top: 1px solid var(--border); overflow: visible; max-width: none; }
+.tbl-pager > tr > td > div { position: sticky; left: 0; display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 7px 12px; font-size: 12.5px; color: var(--text2); }
+.tbl-pager label { display: inline-flex; align-items: center; gap: 6px; }
+.tbl-pager select { width: auto; padding: 3px 6px; font-size: 12.5px; }
+.tbl-pager nav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+/* 🔴 30/12 ปุ่มเลือกที่มีป้ายตัวเลขมุมปุ่ม (<Segmented options[].badge>) — กรอบเดิมตัดของที่ล้น ป้ายจึงหาย */
+.seg.seg-badged { overflow: visible; }
+.seg.seg-badged > button { position: relative; padding-right: 38px; }
+.seg.seg-badged > button:first-child { border-radius: calc(var(--ctl-r) - 1px) 0 0 calc(var(--ctl-r) - 1px); }
+.seg.seg-badged > button:last-child { border-radius: 0 calc(var(--ctl-r) - 1px) calc(var(--ctl-r) - 1px) 0; }
+/* 📦 30/12 กล่องสรุปต่อขั้น เหนือตาราง Step ของ Store */
+.step-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 /* 🔢 30/12 เลข MAT = คอลัมน์ของตัวเองบนจอคอม · มือถือซ้อนใต้ชื่อเหมือนเดิม (user "มันเพิ่ม คอลัมน์ก็ได้นะ ช่องว่างเยอะ" · UI §6.81)
    ใช้คู่กันเสมอ: `.mat-col` ที่ th+td · `.mat-in-name` ที่เลขในช่องชื่อ — ลำดับ/จำนวนคอลัมน์จึงเท่ากันทุกจอ */
 @media (min-width: 769px) { .mat-in-name { display: none !important; } }

@@ -1998,10 +1998,10 @@ function UnitPicker({ value, onChange, counts = null, page = '' }) {
     </select>
   ) : (
     <Segmented value={value} onChange={onChange} label={tr('สโตร์')}
-      options={[{ value: '', label: tr('ทุกสโตร์') + n('') }, ...STORE_UNITS.map(u => ({ value: u.key, label: u.label + n(u.key), title: tr(u.hint) }))]} />
+      options={[{ value: '', label: tr('ทุกสโตร์'), badge: counts?.[''] }, ...STORE_UNITS.map(u => ({ value: u.key, label: u.label, badge: counts?.[u.key], title: tr(u.hint) }))]} />
   );
   return slot ? createPortal(<span ref={ref} data-store-unit="" style={{ marginLeft: 8 }}>{box}</span>, slot)
-    : <div data-store-unit="" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10, maxWidth: '100%', overflowX: 'auto' }}>{box}</div>;
+    : <div data-store-unit="" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10, paddingTop: counts ? 8 : 0, maxWidth: '100%', overflowX: 'auto' }}>{box}</div>;
 }
 
 export default function LineStock() {

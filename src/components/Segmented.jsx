@@ -5,16 +5,18 @@
    • สูงเท่าช่องกรองอื่น (--ctl-h) → วางในแถบกรองแล้วเสมอกัน
 
    <Segmented value={shift} onChange={setShift} options={SHIFT_OPTIONS} label={tr('กะ')} />
+   • `option.badge` = จำนวนงานค้าง เป็นป้ายมุมปุ่ม (0 = ไม่มีป้าย · UI §6.82)
    • `option.color` = สีตอนถูกเลือก เฉพาะตัวเลือกที่สีมี "ความหมาย" (ถังเหลือง/ถังแดง) — ไม่ใช่ใส่เพื่อความสวย (UI §6.17)
    ═══════════════════════════════════════════════════════════════════════════════════ */
 import useLang from '../utils/useLang';
 import { tr } from '../utils/i18n';
+import CountBadge from './CountBadge';
 import { stripIcon } from './Icon';   // ✒️ ตัด emoji นำหน้าป้าย (UI §6.36) — ทะเบียน options เดิมไม่ต้องแก้   // 🌐 ป้ายตัวเลือก (เช่น SHIFT_OPTIONS) แปลที่จุดวาด
 
 export default function Segmented({ value, onChange, options, label, size, style }) {
   const { tr } = useLang();
   return (
-    <div className={`seg${size === 'sm' ? ' seg-sm' : ''}`} role="radiogroup" aria-label={label} style={style}>
+    <div className={`seg${size === 'sm' ? ' seg-sm' : ''}${options.some(o => o.badge != null) ? ' seg-badged' : ''}`} role="radiogroup" aria-label={label} style={style}>
       {options.map(o => {
         const on = String(o.value ?? '') === String(value ?? '');
         return (
@@ -23,6 +25,7 @@ export default function Segmented({ value, onChange, options, label, size, style
             style={on && o.color ? { background: o.color, color: '#1a1206' } : undefined}
             onClick={() => !on && onChange && onChange(o.value)}>
             {stripIcon(tr(o.label))}
+            {o.badge != null && <CountBadge n={o.badge} bump={false} title={String(o.badge)} ring="var(--bg)" style={{ top: -8, right: 2, zIndex: 1 }} />}
           </button>
         );
       })}

@@ -10,7 +10,7 @@
           rows, rowKey(o), cells(o) → [<td key>…]          จำนวนต้องเท่า cols
           flow(o) → { at, skip, text, title, tone }        tone: 'good' | 'bad' | 'mute' · at = steps.length คือครบแล้ว · -1 ไม่รู้
           onOpen(o), empty (แถวตอนว่าง)
-          rowProps(o) = props ของแถวแทน onOpen (หน้าที่เลือกแถวแล้วสั่งจาก Tool Bar · `useRowPick`) · limit = โชว์กี่แถวหลังเรียง */
+          rowProps(o) = props ของแถวแทน onOpen (หน้าที่เลือกแถวแล้วสั่งจาก Tool Bar · `useRowPick`) · pageSize/pageKey/onPage = แบ่งหน้า (SortTable) · limit = โชว์กี่แถวหลังเรียง */
 import SortTable from './SortTable';
 import useLang from '../utils/useLang';
 import '../styles/stepTable.css';
@@ -39,11 +39,11 @@ export function StepStrip({ steps, flow: f }) {
   );
 }
 
-export default function StepTable({ cols, steps, active = '', onStep, rows, rowKey = (o) => o.id, cells, flow, onOpen, rowProps, limit, empty = null, minWidth = 1360, stepWidth = 98 }) {
+export default function StepTable({ cols, steps, active = '', onStep, rows, rowKey = (o) => o.id, cells, flow, onOpen, rowProps, limit, pageSize, pageKey, onPage, empty = null, minWidth = 1360, stepWidth = 98 }) {
   const { tr } = useLang();
   const none = tr('ไม่มี');
   return (
-    <SortTable limit={limit} className="mo-list step-table" style={{ minWidth }}>
+    <SortTable limit={limit} pageSize={pageSize} pageKey={pageKey} onPage={onPage} className="mo-list step-table" style={{ minWidth }}>
       <colgroup>
         {cols.map((c, i) => <col key={i} style={c.width ? { width: c.width } : undefined} />)}
         {steps.map(s => <col key={s.key} style={{ width: stepWidth }} />)}

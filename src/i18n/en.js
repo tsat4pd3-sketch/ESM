@@ -8067,6 +8067,8 @@ const EN = {
   'ต่ำ': 'Low',
   'ถึง MIN': 'At MIN',
   'หมด = คงเหลือ 0 · ต่ำ = ต่ำกว่า MIN · เกิน = เกิน MAX · ถึง MIN = รอ PR · ✓ = ปกติ · – = ไม่มีข้อมูล': 'Out = 0 left · Low = below MIN · Over = above MAX · At MIN = waiting for PR · ✓ = normal · – = no data',
+  'แถวต่อหน้า': 'Rows per page',
+  'เลือกหน้า': 'Pages',
   'ไม่มีข้อมูล': 'No data',
   'ไม่มีข้อมูล 10 วันล่าสุด': 'No data in last 10 days',
   'ไม่มีข้อมูล Downtime': 'No downtime data',
