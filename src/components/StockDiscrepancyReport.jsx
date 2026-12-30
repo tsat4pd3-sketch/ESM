@@ -8,6 +8,7 @@
  */
 import { useState, useEffect, useCallback, useContext, useMemo, useRef } from 'react';
 import SortTable from './SortTable';
+import TableBox from './TableBox';
 import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { can } from '../utils/permissions';
@@ -160,9 +161,9 @@ export default function StockDiscrepancyReport() {
       {err && <div style={{ ...card, color: 'var(--red)', fontSize: 13 }}>{tr('โหลดไม่สำเร็จ —')} {err}</div>}
 
       {months.length > 0 && (
-        <div style={card}>
+        <div>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{tr('สรุปรายเดือน')}</div>
-          <div style={{ overflowX: 'auto' }}>
+          <TableBox>
           <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('เคส')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาดรวม')}</th>
@@ -182,7 +183,7 @@ export default function StockDiscrepancyReport() {
               ))}
             </tbody>
           </SortTable>
-          </div>
+          </TableBox>
         </div>
       )}
 
@@ -195,14 +196,15 @@ export default function StockDiscrepancyReport() {
         {!hosted && <button className="tbtn" onClick={exportCsv} disabled={!list.length} style={btn(false)}>⬇️ Export CSV</button>}
       </div>
 
-      <div style={card}>
+      <div style={list.length && !loading ? undefined : card}>
         {loading ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
           : !list.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{view === 'open' ? tr("ไม่มีเคสค้างในคลังพัก") : tr("ไม่มีรายการ")}{base.length > list.length ? ` · ${tr("ซ่อนอยู่")} ${base.length - list.length} ${tr("เคส (ไม่ตรงคำค้น")})` : ''}</div>
           : (
-            <div style={{ overflowX: 'auto' }}>
+            <>
+            <TableBox>
               <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
-                  <th style={th}>{tr('วันที่')}</th><th style={th}>{tr('พาร์ท')}</th><th style={th}>{tr('ไลน์')}</th>
+                  <th style={th}>{tr('วันที่')}</th><th style={th}>{tr('พาร์ท')}</th><th className="mat-col" style={th}>MAT SAP</th><th style={th}>{tr('ไลน์')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{tr('ส่ง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('รับจริง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาด')}</th>
                   <th style={th}>{tr('สถานะ')}</th><th style={th}>{tr('รายละเอียด')}</th><th style={th} />
                 </tr></thead>
@@ -213,7 +215,8 @@ export default function StockDiscrepancyReport() {
                     return (
                       <tr key={r.id}>
                         <td style={td}>{fmtDate(r.work_date)}</td>
-                        <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} /></td>
+                        <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} split /></td>
+                        <td className="mat-col" style={td}>{r.mat_no}</td>
                         <td style={td}>{r.line_name}</td>
                         <td style={{ ...td, textAlign: 'right' }}>{fmt(r.sent_qty)}</td>
                         <td style={{ ...td, textAlign: 'right' }}>{fmt(r.received_qty)}</td>
@@ -244,8 +247,9 @@ export default function StockDiscrepancyReport() {
                   })}
                 </tbody>
               </SortTable>
+            </TableBox>
               {base.length > list.length && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>{tr('ซ่อนอยู่')} {base.length - list.length} {tr('เคส (ไม่ตรงคำค้น)')}</div>}
-            </div>
+            </>
           )}
       </div>
 

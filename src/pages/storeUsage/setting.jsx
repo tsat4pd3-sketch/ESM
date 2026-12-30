@@ -20,7 +20,7 @@ import { fetchAllPages } from '../../utils/fetchByIds';
 import { getWorkDate } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
 import BusyButton from '../../components/BusyButton';
-import { inp, td, num, fmt, muted, Notice, ItemLabel, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
+import { inp, td, num, fmt, muted, Notice, ItemTds, MAT_COL, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
 import Field from '../../components/Field';
 import { SU_BUCKET, suImageUrl, ccLabel, hit } from './suData';
 import { AddDeptItem } from './itemPick';
@@ -162,12 +162,12 @@ export function ItemsSetting({ lead, isStore, tick, q }) {
           onCancel={() => { setCrop(null); setTarget([]); }} onConfirm={(f) => { setCrop(null); if (f) upload(f); else setTarget([]); }} />
       )}
       {!state.rows ? <Blank>{tr('กำลังโหลด…')}</Blank> : !shown.length ? !state.err && <Blank>{closed && !q ? tr('ไม่มีวัสดุที่ปิดใช้') : tr('ไม่พบรายการ')}</Blank> : <>
-        <Table cols={[isStore && 'เลือก', 'รูป', 'วัสดุ', 'หน่วย', 'ราคา', 'สั่งทีละ', 'ที่เก็บ', 'เงื่อนไขสั่ง'].filter(Boolean)}>
+        <Table cols={[isStore && 'เลือก', 'รูป', 'วัสดุ', MAT_COL, 'หน่วย', 'ราคา', 'สั่งทีละ', 'ที่เก็บ', 'เงื่อนไขสั่ง'].filter(Boolean)}>
           {shown.map(r => (
             <tr key={r.id} {...pick.row(r, isStore ? openForm : undefined)}>
               {isStore && <td style={{ ...td, textAlign: 'center' }}><input type="checkbox" checked={picked.has(r.id)} onChange={() => togglePick(r.id)} aria-label={`${tr('เลือก')} ${r.name}`} /></td>}
               <td style={{ ...td, textAlign: 'center' }}>{r.image_path ? <AttachImage url={suImageUrl(r.image_path)} title={r.name} alt={r.name} maxHeight={40} imgStyle={thumb} /> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่มีรูป')}</span>}</td>
-              <td style={td}><ItemLabel it={r} /></td><td style={td}>{r.uom}</td><td style={num}>{r.unit_price == null ? tr('ยังไม่มีราคา') : fmt(r.unit_price)}</td><td style={num}>{fmt(r.pack_qty)}</td><td style={td}>{r.location || '—'}</td><td style={td}>{r.order_rule || '—'}</td>
+              <ItemTds it={r} /><td style={td}>{r.uom}</td><td style={num}>{r.unit_price == null ? tr('ยังไม่มีราคา') : fmt(r.unit_price)}</td><td style={num}>{fmt(r.pack_qty)}</td><td style={td}>{r.location || '—'}</td><td style={td}>{r.order_rule || '—'}</td>
             </tr>))}
         </Table>
         <span style={{ ...muted, display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>{limitText(list.length)}
@@ -254,11 +254,11 @@ export function MinMaxSetting({ lead, cc, ccRows, canRow, canBudget, budgetBlock
       {state.err && ready && <Notice tone="bad">{tr('โหลดรายการไม่สำเร็จ:')} {state.err}</Notice>}
       {state.truncated && <Notice tone="warn">{tr('ข้อมูลเยอะเกินเพดานการโหลด — เลือกหน่วยงานเพื่อดูให้ครบ')}</Notice>}
       {!ready ? <Blank>{tr('กำลังโหลด…')}</Blank> : !rows.length ? !state.err && <Blank>{q ? tr('ไม่พบรายการ') : tr('หน่วยงานนี้ยังไม่มีรายการ — กดเพิ่มที่แถบเครื่องมือ')}</Blank> : <>
-        <Table cols={['หน่วยงาน', 'รายการ', 'หน่วย', 'ราคา', 'MIN', 'MAX']}>
+        <Table cols={['หน่วยงาน', 'รายการ', MAT_COL, 'หน่วย', 'ราคา', 'MIN', 'MAX']}>
           {rows.map(r => {
             const can = canRow(r.cost_center), bad = edit[r.id] && isBad(edit[r.id]);
             return (
-              <tr key={r.id} {...pick.row(r)}><td style={td}>{ccLabel(ccRows, r.cost_center)}</td><td style={td}><ItemLabel it={r.su_items} /></td><td style={td}>{r.su_items?.uom || '—'}</td><td style={num}>{fmt(r.su_items?.unit_price)}</td>
+              <tr key={r.id} {...pick.row(r)}><td style={td}>{ccLabel(ccRows, r.cost_center)}</td><ItemTds it={r.su_items} /><td style={td}>{r.su_items?.uom || '—'}</td><td style={num}>{fmt(r.su_items?.unit_price)}</td>
                 {['min', 'max'].map(k => <td key={k} style={num}>{can ? <QtyInput bad={bad} value={val(r, k)} onChange={e => setVal(r, k, e.target.value)} aria-label={`${k.toUpperCase()} ${r.su_items?.name}`} style={edit[r.id] && !bad ? { borderColor: 'var(--accent)' } : null} /> : fmt(r[`${k}_qty`])}</td>)}</tr>);
           })}
         </Table>

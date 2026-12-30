@@ -12,7 +12,7 @@ import { IMPORT_NOTE, itemFlow, lineSteps, LINE_META, dueQty } from '../../utils
 import { getWorkDate } from '../../utils/workDate';
 import { fmtDate } from '../../utils/dateFormat';
 import { tr } from '../../utils/i18n';
-import { card, td, num, fmt, muted, Chip, StockChip, Notice, ItemLabel, Table, SuBar, Body, Blank, useSuPick } from './suUi';
+import { card, td, num, fmt, muted, Chip, StockChip, Notice, ItemTds, ITEM_COLS, Table, SuBar, Body, Blank, useSuPick } from './suUi';
 import { loadCcItems, loadDocs, loadOnOrder, monthStart, hit } from './suData';
 import { TxnHistory } from './history';
 
@@ -65,9 +65,9 @@ export default function DeptView({ lead, cc, q, tick }) {
           note={state.budget === undefined ? tr('อ่านงบไม่สำเร็จ') : bs.state === 'no_budget' ? tr('ยังไม่ได้ตั้งงบเดือนนี้') : `${tr('งบ')} ${fmt(state.budget, 0)} · ${Math.round(bs.pct * 100)}%`} />
       </div>
       {!ready ? <Blank>{tr('กำลังโหลด…')}</Blank> : !rows.length ? !state.err && <Blank>{all.length ? tr('ไม่พบรายการ') : tr('หน่วยงานนี้ยังไม่มีรายการ — เพิ่มที่ คลัง › MAX/MIN + งบ')}</Blank> : (
-        <Table cols={['รายการ', 'Current', 'MIN', 'MAX', 'สต็อก', 'สถานะสั่งซื้อ', 'ขอไว้', 'ได้รับแล้ว', 'ค้าง']} maxHeight={cur ? 380 : undefined}>
+        <Table cols={[...ITEM_COLS, 'Current', 'MIN', 'MAX', 'สต็อก', 'สถานะสั่งซื้อ', 'ขอไว้', 'ได้รับแล้ว', 'ค้าง']} maxHeight={cur ? 380 : undefined}>
           {rows.map(r => { const m = LINE_META[r.fl?.key]; return (
-            <tr key={r.id} {...pick.row(r)}><td style={td}><ItemLabel it={r.it} sub={r.it.uom} /></td><td style={{ ...num, fontWeight: 800 }}>{fmt(r.on_hand)}</td><td style={num}>{fmt(r.min_qty)}</td><td style={num}>{fmt(r.max_qty)}</td>
+            <tr key={r.id} {...pick.row(r)}><ItemTds it={r.it} unit={r.it.uom || ''} /><td style={{ ...num, fontWeight: 800 }}>{fmt(r.on_hand)}</td><td style={num}>{fmt(r.min_qty)}</td><td style={num}>{fmt(r.max_qty)}</td>
               <td style={{ ...td, textAlign: 'center' }}><StockChip st={r.st} /></td><td style={{ ...td, textAlign: 'center' }}>{m ? <Chip tone={m.tone}>{tr(m.label)}</Chip> : <span style={muted}>—</span>}</td>
               <td style={num}>{r.fl ? fmt(r.fl.want) : '—'}</td><td style={num}>{r.fl ? fmt(r.fl.got) : '—'}</td><td style={{ ...num, fontWeight: 700 }}>{r.fl ? fmt(r.fl.left) : '—'}</td></tr>); })}
         </Table>)}
@@ -80,7 +80,7 @@ export default function DeptView({ lead, cc, q, tick }) {
               <StepFlow steps={steps(x)} waiting={LINE_META[x.key]?.wait && tr(LINE_META[x.key].wait)} />
             </div>))}
         </div>)}
-      <div style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
         <b style={{ fontSize: 14 }}>{tr('ความเคลื่อนไหวเดือนนี้')}</b>
         <TxnHistory cc={cc} month={month} tick={tick} q={q} plain />
       </div>

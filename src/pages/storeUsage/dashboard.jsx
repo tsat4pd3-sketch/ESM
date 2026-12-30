@@ -16,17 +16,19 @@ import { fetchAllPages } from '../../utils/fetchByIds';
 import FilterBar from '../../components/FilterBar';
 import Segmented from '../../components/Segmented';
 import { lineValue, stockStatus, STOCK_STATUS_META as ST, DOC_STATUS_META } from '../../utils/storeUsage';
-import { toneVar } from '../../utils/statusTone';
+import { toneVar, toneDim } from '../../utils/statusTone';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { getWorkDate } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
 import { DocHistory, TxnHistory } from './history';
-import { card, th, td, num, fmt, fmtTs, linkBtn, mono, Chip, DocChip } from './suUi';
+import { card, th, td, num, fmt, fmtTs, linkBtn, Chip, DocChip, ItemTds } from './suUi';
+import TableBox from '../../components/TableBox';
 
 /* ป้าย/โทนสถานะ = `STOCK_STATUS_META` / `DOC_STATUS_META` (utils/storeUsage.js) · สไตล์/ชิป = ./suUi.jsx — ห้ามประกาศซ้ำ (08/12) */
 const head = { fontSize: 14, fontWeight: 800, color: 'var(--text)' };
-const Sec = ({ title, right, children }) => (
-  <div style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', minWidth: 0 }}>
+/** `card` = หัวข้อที่ไม่มีตาราง · มีตาราง ⇒ ไม่มีการ์ดนอก กรอบอยู่ที่ตารางอันเดียว (UI §6.81) */
+const Sec = ({ title, right, boxed, children }) => (
+  <div style={{ ...(boxed ? card : null), display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', minWidth: 0 }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span style={head}>{title}</span><span style={{ flex: 1 }} />{right}</div>
     {children}
   </div>
@@ -36,6 +38,8 @@ const TOPS = [
   { key: 'dear', title: 'แพงสุด', note: 'ราคาต่อหน่วย' }, { key: 'cheap', title: 'ถูกสุด', note: 'ราคาต่อหน่วย' },
 ];
 const SORTS = ['over', 'short', 'risk'];
+/** คำสั้นในช่องเดือน (สถานะที่ต้องดู) — หมด กับ ต่ำกว่า MIN สีเดียวกัน ⇒ ต้องมีตัวหนังสือ */
+const MM_TXT = { over: 'เกิน', short: 'หมด', risk: 'ต่ำ', wait_pr: 'ถึง MIN' };
 
 /** @param {{ cc:string, setCc:(c:string)=>void, tick:number, q:string }} p */
 export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
@@ -185,18 +189,18 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
             </div>
           ))}
           {docs.req.length > 0 && (
-            <SortTable limit={6} style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <TableBox><SortTable limit={6} className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={th}>{tr('ขอเมื่อ')}</th><th style={th}>CC</th><th style={th}>{tr('ผู้ขอ')}</th><th style={th}>{tr('สถานะ')}</th></tr></thead>
               <tbody>{docs.req.map(r => (
                 <tr key={r.id}><td style={td}>{fmtTs(r.created_at)}</td><td style={td}>{r.cost_center}</td><td style={td}>{r.created_by_name || '—'}</td>
                   <td style={td}><DocChip st={r.status} /></td></tr>))}</tbody>
-            </SortTable>
+            </SortTable></TableBox>
           )}
           {docs.key === hKey && !docs.req.length && !docs.bk.length && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ยังไม่มีใบในปีนี้')}</span>}
         </Sec>
 
         {/* ③ Top list */}
-        <Sec title={`Top 10 · ${periodLabel}`}>
+        <Sec boxed title={`Top 10 · ${periodLabel}`}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10, minWidth: 0 }}>
             {TOPS.map(t => {
               const list = tops[t.key];
@@ -232,28 +236,32 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
         {loadingHist ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span>
           : !mm.rows.length ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีรายการที่')}{tr(ST[sortBy].label)}{tr('ในช่วงนี้')}</span>
           : (
-            <div style={{ overflowX: 'auto' }}>
-              <SortTable limit={50} style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <TableBox>
+              <SortTable limit={50} className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
-                  <th style={th}>{tr('รายการ')}</th>{!cc && <th style={th}>CC</th>}
+                  <th style={th}>{tr('รายการ')}</th><th className="mat-col" style={th}>MAT</th>{!cc && <th style={th}>CC</th>}
                   {SORTS.map(s => <th key={s} style={{ ...th, textAlign: 'right', color: s === sortBy ? 'var(--text)' : th.color }}>{tr(ST[s].label)} ({tr('ครั้ง')})</th>)}
-                  <th style={th}>{tr('รายเดือน')} {yDisp}</th>
+                  {months.map((m, i) => <th key={m} data-no-sort="" style={{ ...th, padding: '7px 3px' }}>{mShort[i]}</th>)}
                 </tr></thead>
                 <tbody>{mmHit.map(a => (
                   <tr key={a.k}>
-                    <td style={td}><div style={{ fontWeight: 600 }}>{a.p.it.name || '—'}</div><div style={{ ...mono, fontSize: 11, color: 'var(--muted)' }}>MAT {a.p.it.mat_no}</div></td>
+                    <ItemTds it={a.p.it} />
                     {!cc && <td style={td}><button type="button" style={linkBtn} onClick={() => setCc(a.p.cost_center)}>{a.p.cost_center}</button></td>}
                     {SORTS.map(s => <td key={s} style={{ ...num, fontWeight: s === sortBy ? 800 : 400 }}>{a[s] || '—'}</td>)}
-                    <td style={td}><div style={{ display: 'flex', gap: 2 }}>{months.map((m, i) => {
-                      const st = a.by[m];
-                      return <span key={m} title={`${mShort[i]} · ${st ? tr(ST[st].label) : tr('ไม่มีข้อมูล')}`}
-                        style={{ width: 12, height: 12, borderRadius: 'var(--r-xs)', background: st ? toneVar(ST[st].tone) : 'var(--bg3)', opacity: st === 'normal' || st === 'wait_pr' ? 0.45 : 1 }} />;
-                    })}</div></td>
+                    {months.map((m, i) => {
+                      const st = a.by[m], bad = MM_TXT[st];
+                      return (
+                        <td key={m} data-tip={`${mShort[i]} · ${st ? tr(ST[st].label) : tr('ไม่มีข้อมูล')}`}
+                          style={{ ...td, padding: '6px 2px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: st ? toneVar(ST[st].tone) : 'var(--muted)', background: bad ? toneDim(ST[st].tone) : undefined }}>
+                          {!st ? '–' : bad ? tr(bad) : '✓'}
+                        </td>);
+                    })}
                   </tr>))}</tbody>
               </SortTable>
-            </div>
+            </TableBox>
           )}
         <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+          {tr('หมด = คงเหลือ 0 · ต่ำ = ต่ำกว่า MIN · เกิน = เกิน MAX · ถึง MIN = รอ PR · ✓ = ปกติ · – = ไม่มีข้อมูล')}<br />
           {tr('สถานะรายเดือน = คงเหลือปลายเดือน เทียบ MAX/MIN ปัจจุบัน (ระบบยังไม่เก็บ MAX/MIN ย้อนหลัง)')} · {mm.rows.length > Math.min(mmHit.length, 50) ? `${tr('แสดง')} ${Math.min(mmHit.length, 50)} ${tr('จาก')} ${mm.rows.length} ${tr('รายการ — ใช้ ค้นหา')}` : ''}
         </span>
       </Sec>
@@ -261,8 +269,8 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
       {/* ⑤ หน่วยงาน — กดเลือก */}
       <Sec title={tr('หน่วยงาน (Cost Center) — กดแถวเพื่อดูเฉพาะหน่วยนั้น')}>
         {loadingItems ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span> : (
-          <div style={{ overflowX: 'auto', maxHeight: 420, overflowY: 'auto' }}>
-            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <TableBox maxHeight={420}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>Cost Center</th><th style={{ ...th, textAlign: 'right' }}>{tr('รายการ')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{tr('หมด')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ต่ำกว่า MIN')}</th>
@@ -279,7 +287,7 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
                   <td style={num}>{fmt(a.value, 0)}</td>
                 </tr>))}</tbody>
             </SortTable>
-          </div>
+          </TableBox>
         )}
       </Sec>
 

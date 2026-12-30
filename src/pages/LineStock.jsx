@@ -713,23 +713,24 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--core-head)' }}>
-                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย"), canApprove ? tr("จัดการ") : tr("สถานะ")].map((h, idx, arr) => (
-                    <th key={h} style={thCore(idx === 4 ? 'right' : 'left', idx === arr.length - 1)}>{tr(h)}</th>
+                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),'MAT SAP',tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย"), canApprove ? tr("จัดการ") : tr("สถานะ")].map((h, idx, arr) => (
+                    <th key={h} className={h === 'MAT SAP' ? 'mat-col' : undefined} style={thCore(idx === 5 ? 'right' : 'left', idx === arr.length - 1)}>{tr(h)}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {pendErr ? <EmptyState row cols={8} kind="error" error={pendErr} onRetry={loadPending} />
+                {pendErr ? <EmptyState row cols={9} kind="error" error={pendErr} onRetry={loadPending} />
                   : pendingMine.length === 0 && (
-                  <tr><td colSpan={8} style={{ padding:30, textAlign:'center', color:'var(--muted)', fontSize:13 }}>{tr('ไม่มีรายการรออนุมัติ')}</td></tr>
+                  <tr><td colSpan={9} style={{ padding:30, textAlign:'center', color:'var(--muted)', fontSize:13 }}>{tr('ไม่มีรายการรออนุมัติ')}</td></tr>
                 )}
                 {pendingMine.map(t => (
                   <tr key={t.id}>
                     <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap' }}>{t.work_date}</td>
                     <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:13, fontWeight:600 }}>{t.line_name}</td>
                     <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', maxWidth:320 }}>
-                      <MatLabel mat={t.mat_no} name={t.part_name} />
+                      <MatLabel mat={t.mat_no} name={t.part_name} split />
                     </td>
+                    <td className="mat-col" style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:13 }}>{t.mat_no}</td>
                     <td style={{ padding:'8px 12px', borderTop:'1px solid var(--border)' }}>
                       <span style={{ fontSize:11, padding:'2px 8px', borderRadius: 'var(--r-md)', fontWeight:700, background:`${tint(TYPE_COLOR[t.type], 'dim')}`, color:TYPE_COLOR[t.type] }}>{TYPE_LABEL[t.type]}</span>
                     </td>
@@ -900,8 +901,8 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                     <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
                       <thead>
                         <tr style={{ background:'var(--core-head)' }}>
-                          {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al], idx, arr) => (
-                            <th key={h} style={thCore(al, !canIssue && idx === arr.length - 1)}>{tr(h)}</th>
+                          {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],['MAT SAP','left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al], idx, arr) => (
+                            <th key={h} className={h === 'MAT SAP' ? 'mat-col' : undefined} style={thCore(al, !canIssue && idx === arr.length - 1)}>{tr(h)}</th>
                           ))}
                           {canIssue && <th style={{ ...thCore('center', true), width:90 }}></th>}
                         </tr>
@@ -921,7 +922,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                                 <PartThumb url={imgOf(p.mat_no)} alt={[p.mat_no, name].filter(Boolean).join(' · ')} size={40} />
                               </td>
                               <td style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', maxWidth:340 }}>
-                                <MatLabel mat={p.mat_no} name={name} size={13} />
+                                <MatLabel mat={p.mat_no} name={name} size={13} split />
                                 {/* รวมข้ามไลน์แล้วต้องกางให้เห็นว่าไลน์ไหนถืออยู่เท่าไหร่ (ยอดรวมที่ไม่มีที่มา = คนไม่เชื่อ) */}
                                 {groupMode === 'sloc' && p.lineQtys.length > 1 && (
                                   <div style={{ fontSize:11, color:'var(--muted)', marginTop:2 }}>
@@ -929,6 +930,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                                   </div>
                                 )}
                               </td>
+                              <td className="mat-col" style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', fontSize:13 }}>{p.mat_no}</td>
                               <td data-tip={tr('จำนวนต่อกล่อง/คัมบัง (ค่ามาตรฐานคัมบัง) — คนละตัวกับขนาดล็อตผลิต')}
                                   style={{ ...tdGrid, padding:'10px 14px', borderTop:'1px solid var(--border)', textAlign:'right', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>
                                 {ks?.std != null ? Number(ks.std).toLocaleString() : '—'}
@@ -1033,22 +1035,23 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             <SortTable limit={txnShow} className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--core-head)' }}>
-                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย")].map((h, idx, arr) => (
-                    <th key={h} style={thCore(idx === 4 ? 'right' : 'left', idx === arr.length - 1)}>{tr(h)}</th>
+                  {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),'MAT SAP',tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย")].map((h, idx, arr) => (
+                    <th key={h} className={h === 'MAT SAP' ? 'mat-col' : undefined} style={thCore(idx === 5 ? 'right' : 'left', idx === arr.length - 1)}>{tr(h)}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {!txnLoading && txnRows.length === 0 && (
-                  <tr><td colSpan={7} style={{ padding:30, textAlign:'center', color:'var(--muted)', fontSize:13 }}>{txnErr ? tr('โหลดไม่สำเร็จ — ดูข้อความด้านบน') : tr('ไม่มีรายการในช่วง/คำค้นนี้')}</td></tr>
+                  <tr><td colSpan={8} style={{ padding:30, textAlign:'center', color:'var(--muted)', fontSize:13 }}>{txnErr ? tr('โหลดไม่สำเร็จ — ดูข้อความด้านบน') : tr('ไม่มีรายการในช่วง/คำค้นนี้')}</td></tr>
                 )}
                 {txnRows.map(t => (
                   <tr key={t.id}>
                     <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:12, color:'var(--muted)', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>{t.work_date}</td>
                     <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:13, fontWeight:600 }}>{t.line_name}</td>
                     <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)', maxWidth:320 }}>
-                      <MatLabel mat={t.mat_no} name={t.part_name} />
+                      <MatLabel mat={t.mat_no} name={t.part_name} split />
                     </td>
+                    <td className="mat-col" style={{ padding:'8px 12px', borderTop:'1px solid var(--border)', fontSize:13 }}>{t.mat_no}</td>
                     <td style={{ ...tdGrid, padding:'8px 12px', borderTop:'1px solid var(--border)' }}>
                       <span style={{ fontSize:11, padding:'2px 8px', borderRadius: 'var(--r-md)', fontWeight:700, background:`${tint(TYPE_COLOR[t.type], 'dim')}`, color:TYPE_COLOR[t.type] }}>{TYPE_LABEL[t.type]}</span>
                       {t.status && t.status !== 'approved' && (

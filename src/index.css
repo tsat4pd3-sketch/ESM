@@ -1710,6 +1710,10 @@ tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2
 /* 25/12 ป้ายสถานะในตาราง = กว้างเท่ากันทั้งคอลัมน์ อยู่กลางช่อง (user "กรอบสี เท่ากัน ไม่ทำสั้น ทำยาว" · ui-standard §5 `td.ui-status` 6.5rem) */
 td > .st-badge:only-child { width: 100%; min-width: 6.5rem; max-width: 8.5rem; text-align: center; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 td:has(> .st-badge:only-child) { text-align: center !important; }
+/* 🔢 30/12 เลข MAT = คอลัมน์ของตัวเองบนจอคอม · มือถือซ้อนใต้ชื่อเหมือนเดิม (user "มันเพิ่ม คอลัมน์ก็ได้นะ ช่องว่างเยอะ" · UI §6.81)
+   ใช้คู่กันเสมอ: `.mat-col` ที่ th+td · `.mat-in-name` ที่เลขในช่องชื่อ — ลำดับ/จำนวนคอลัมน์จึงเท่ากันทุกจอ */
+@media (min-width: 769px) { .mat-in-name { display: none !important; } }
+@media (max-width: 768px) { .mat-col { display: none !important; } }
 /* 🧭 30/12 ตัวเลือกหน้าย่อย ถัดจากเส้นทางหน้า (`SubPagePicker` · UI §6.80) — ชิดซ้าย ตำแหน่งไม่เลื่อนตามจำนวนตัวกรอง */
 .sub-page { display: none; }
 .sub-page[data-subpage] { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; margin: 0 auto 0 4px; }

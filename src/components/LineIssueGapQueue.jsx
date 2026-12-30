@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useContext } from 'react';
 import SortTable from './SortTable';
+import TableBox from './TableBox';
 import { supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { toast } from './Toast';
@@ -158,10 +159,10 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
         )}
         {embedded && !rows.length && !loadErr && <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีรายการค้าง — ไลน์ไม่ติดลบ หรือ STORE ในระบบไม่มีของให้ย้าย')}</div>}
         {shown.length < rows.length && <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0' }}>{tr('ซ่อนตามตัวกรอง')} {rows.length - shown.length} {tr('รายการ')}</div>}
-        <div style={{ overflowX: 'auto' }}>
+        <TableBox>
           <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
-              <th style={th}>{tr('ไลน์')}</th><th style={th}>{tr('พาร์ท')}</th>
+              <th style={th}>{tr('ไลน์')}</th><th style={th}>{tr('พาร์ท')}</th><th className="mat-col" style={th}>MAT SAP</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('ไลน์ติดลบ')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('STORE ในระบบ')}</th>
               <th style={th}>{tr('ค้างตั้งแต่')}</th><th style={th} />
             </tr></thead>
@@ -171,7 +172,8 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
                 return (
                   <tr key={k}>
                     <td style={td}>{r.line_name}</td>
-                    <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} size={13} /></td>
+                    <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} size={13} split /></td>
+                    <td className="mat-col" style={td}>{r.mat_no}</td>
                     <td style={{ ...td, textAlign: 'right', color: 'var(--red)', fontWeight: 600 }}>−{fmt(r.gap)}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{fmt(r.store_qty)}{Number(r.movable) < Number(r.gap) && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('ย้ายได้')} {fmt(r.movable)}</div>}</td>
                     <td style={td}>
@@ -195,7 +197,7 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
               })}
             </tbody>
           </SortTable>
-        </div>
+        </TableBox>
       </>}
     </div>
   );

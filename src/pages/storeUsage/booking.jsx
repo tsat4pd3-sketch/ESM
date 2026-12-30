@@ -17,7 +17,7 @@ import { fetchAllPages } from '../../utils/fetchByIds';
 import { getWorkDate } from '../../utils/workDate';
 import { toneVar } from '../../utils/statusTone';
 import { tr } from '../../utils/i18n';
-import { inp, td, num, fmt, muted, Chip, Notice, ItemLabel, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
+import { inp, td, num, fmt, muted, Chip, Notice, ItemTds, ITEM_COLS, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
 import Field from '../../components/Field';
 import { BOOK_COLS, loadBookingLines, loadCcItems, loadOnOrder, hit } from './suData';
 import { AddDeptItem } from './itemPick';
@@ -206,10 +206,10 @@ export default function BookingTab({ lead, cc, dept, month, q, tick, can, block,
           <BookGrid key={key} rows={grid} info={parsed.rows} itemOf={itemOf} known={[...base.items, ...(reg.rows || [])].map(i => i.mat_no).filter(Boolean)} editable={editable && !busy} onRows={putGrid} pick={pick} statusOf={status}
             onAddDept={item => setPop({ type: 'add', item })} />
         ) : !rows.length ? !state.err && <Blank>{q ? tr('ไม่พบรายการที่ค้นหา') : tr('หน่วยงานนี้ยังไม่มีรายการ — กดเพิ่มที่แถบเครื่องมือ')}</Blank> : (
-          <Table cols={open ? ['รายการ', 'ยกมา', 'MAX', 'จองได้ไม่เกิน', 'จอง', 'ยกมา + จอง', 'สถานะ'] : ['รายการ', 'ยกมา', 'MAX', 'จอง', 'ให้', 'ได้รับแล้ว', 'สถานะ']}>
+          <Table cols={open ? [...ITEM_COLS, 'ยกมา', 'MAX', 'จองได้ไม่เกิน', 'จอง', 'ยกมา + จอง', 'สถานะ'] : [...ITEM_COLS, 'ยกมา', 'MAX', 'จอง', 'ให้', 'ได้รับแล้ว', 'สถานะ']}>
             {rows.map(r => (
               <tr key={r.id} {...pick.row(r)}>
-                <td style={td}><ItemLabel it={r.it} sub={r.it.uom} /></td><td style={{ ...num, fontWeight: 700 }}>{fmt(r.have)}</td><td style={num}>{fmt(r.max)}</td>
+                <ItemTds it={r.it} unit={r.it.uom || ''} /><td style={{ ...num, fontWeight: 700 }}>{fmt(r.have)}</td><td style={num}>{fmt(r.max)}</td>
                 {open ? <><td style={num}>{fmt(r.room)}</td>
                   <td style={num}>{editable ? <QtyInput bad={r.bad || r.chk.over > 0} value={r.qty} onChange={e => setQty(r, e.target.value)} aria-label={`${tr('จอง')} ${r.it.name}`} /> : fmt(r.qty)}</td>
                   <td style={{ ...num, color: r.chk.over > 0 ? 'var(--red)' : undefined }}>{Number(r.qty) > 0 ? fmt(r.chk.after) : '—'}</td></>

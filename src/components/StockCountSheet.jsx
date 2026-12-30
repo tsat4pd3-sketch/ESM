@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
 import SortTable from './SortTable';
+import TableBox from './TableBox';
 import useIsMobile from '../utils/useIsMobile';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -313,12 +314,13 @@ export default function StockCountSheet({ role, scope }) {
     done:    { label: 'นับครบแล้ว',   color: 'var(--green)' },
   };
 
+  const panel = isMobile ? card : undefined;   // จอคอม: กรอบอยู่ที่ตารางอันเดียว ไม่ซ้อนการ์ด (UI §6.81)
   return (
-    <div style={{ display:'grid', gridTemplateColumns:'minmax(0, 1fr)', gap:16, alignContent:'start' }}>
+    <div style={{ display:'grid', gridTemplateColumns:'minmax(0, 1fr)', gap: isMobile ? 16 : 24, alignContent:'start' }}>
 
       {/* ── 🧭 รอบนับตั้งต้น (ขั้น ② ของแผน min/max) ────────────────────────────
           พับเป็นค่าเริ่มต้น — ห้ามดันตารางนับ (งานหลัก) ตกจอ (กฎลำดับแผงของหน้านี้) */}
-      <div style={card}>
+      <div style={panel}>
         <div style={{ display:'flex', flexWrap:'wrap', gap:10, alignItems:'center', justifyContent:'space-between' }}>
           <div style={{ fontSize:15, fontWeight:800 }}><Icon glyph="🧭" size="1em" /> {tr('รอบนับตั้งต้น — นับที่ไลน์ปลายทาง')}</div>
           {!!roundRows?.length && (
@@ -367,8 +369,8 @@ export default function StockCountSheet({ role, scope }) {
             )}
 
             {roundOpen && (
-              <div style={{ overflowX:'auto', maxHeight:'48vh', overflowY:'auto', marginTop:10 }}>
-                <SortTable style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
+              <TableBox maxHeight="48vh" style={{ marginTop:10 }}>
+                <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
                   <thead><tr>
                     {[tr('ไลน์/คลัง'), tr('ต้องนับ'), tr('ติดลบ'), tr('นับล่าสุด'), tr('ปรับยอดหลังนับ'), tr('สถานะ')].map((h, i) => (
                       <th key={h} style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1,
@@ -404,14 +406,14 @@ export default function StockCountSheet({ role, scope }) {
                     })}
                   </tbody>
                 </SortTable>
-              </div>
+              </TableBox>
             )}
           </>
         )}
       </div>
 
       {/* ── 📋 ตรวจนับ / เฟิร์มยอด ─────────────────────────────────────────── */}
-      <div style={card}>
+      <div style={panel}>
         <div style={{ fontSize:15, fontWeight:800, marginBottom:6 }}>{tr('ตรวจนับ / เฟิร์มยอด')}</div>
         <div style={{ fontSize:12, color:'var(--muted)', lineHeight:1.65, marginBottom:12 }}>
           {tr("กรอก")} <b>{tr('ยอดที่นับได้จริง')}</b> ({tr("ไม่ใช่ผลต่าง) ระบบคิดส่วนต่างให้เอง แล้วบันทึกเป็นรายการ ปรับยอดทีเดียวทั้งคลัง · เว้นว่าง = ยังไม่นับ ไม่แตะยอดเดิม · กรอก 0 = นับแล้วไม่มีของ")}
@@ -479,11 +481,12 @@ export default function StockCountSheet({ role, scope }) {
                 })}
               </div>
             ) : (
-            <div style={{ overflowX:'auto', maxHeight:'60vh', overflowY:'auto' }}>
-              <SortTable style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
+            <TableBox maxHeight="60vh">
+              <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
                 <thead><tr>
                   {/* ยุบ "ชื่อชิ้นงาน + MAT" เป็นคอลัมน์เดียว — <MatLabel> ให้ครบ Part No./ชื่อ/MAT ในที่เท่าเดิม (30/09) */}
                   <th style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1 }}>{tr('ชิ้นงาน')}</th>
+                  <th className="mat-col" style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1 }}>MAT SAP</th>
                   <th style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1, textAlign:'right' }}>{tr('ยอดในระบบ')}</th>
                   <th style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1, textAlign:'right' }}>{tr('นับได้จริง')}</th>
                   <th style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1, textAlign:'right' }}>{tr('ผลต่าง')}</th>
@@ -496,12 +499,13 @@ export default function StockCountSheet({ role, scope }) {
                     return (
                       <tr key={r.mat_no}>
                         <td style={{ ...td, maxWidth:320 }}>
-                          <MatLabel mat={r.mat_no} name={r.part_name} />
+                          <MatLabel mat={r.mat_no} name={r.part_name} split />
                           {r.fromLevels && <div style={{ fontSize:11, color:'var(--muted)' }}><Icon glyph="🆕" size="1em" /> {tr('ทะเบียนตั้งไว้ที่ไลน์นี้ · ยังไม่เคยมีรายการ')}</div>}
                           {pend && <div style={{ fontSize:11, color:'var(--amber)', fontWeight:700 }}>
                             ⏳ {tr('มีใบค้างรออนุมัติ')} {pend.qty > 0 ? '+' : ''}{n0(pend.qty)}{pend.by ? ` · ${pend.by}` : ''}
                             {' · '}{tr('กรอกไม่ได้จนกว่าจะอนุมัติ/ตีกลับ')}</div>}
                         </td>
+                        <td className="mat-col" style={td}>{r.mat_no}</td>
                         <td style={{ ...td, textAlign:'right' }}>{n0(r.qty_on_hand)}</td>
                         <td style={{ ...td, textAlign:'right' }}>
                           <input type="number" inputMode="numeric" min="0" style={numIn} disabled={!!pend}
@@ -518,7 +522,7 @@ export default function StockCountSheet({ role, scope }) {
                   })}
                 </tbody>
               </SortTable>
-            </div>
+            </TableBox>
             )}
 
             {/* 🧹 ตัวช่วยกรอก — ตรวจนับทั้งคลังทีละแถวไม่ไหว (154 แถวตอนตั้งต้นใหม่ 01/10)
@@ -578,7 +582,7 @@ export default function StockCountSheet({ role, scope }) {
       {/* ── 🚚 ส่งแล้วแต่ยังไม่ถูกหัก (worklist — พับเก็บเป็นค่าเริ่มต้น) ──────
            🔴 รายการนี้ยาวได้เป็นร้อยแถว ถ้ากางทิ้งไว้จะดันงานหลักตกจอจนคนนึกว่า
               "หน้านี้มีแต่ตาราง" (feedback user 24/09) — ต้องพับ + จำกัดความสูงเสมอ */}
-      <div style={card}>
+      <div style={panel}>
         <div style={{ display:'flex', flexWrap:'wrap', gap:10, alignItems:'center', marginBottom:8 }}>
           <div style={{ fontSize:15, fontWeight:800 }}>{tr('ส่งลูกค้าแล้ว แต่ยังไม่ถูกหักออกจากคลัง')}</div>
           {!!shipGap.open.length && (
@@ -616,8 +620,8 @@ export default function StockCountSheet({ role, scope }) {
         ) : (
           <>
             {showGap && !!shipGap.open.length && (
-              <div style={{ overflowX:'auto', overflowY:'auto', maxHeight:'42vh', marginBottom:10, border:'1px solid var(--border2)', borderRadius: 'var(--r-md)' }}>
-                <SortTable limit={200} style={{ width:'100%', borderCollapse:'collapse', minWidth:640 }}>
+              <TableBox maxHeight="42vh" style={{ marginBottom:10 }}>
+                <SortTable className="tbl-line" limit={200} style={{ width:'100%', borderCollapse:'collapse', minWidth:640 }}>
                   <thead><tr>
                     {[tr("วันส่ง"), tr("ลูกค้า"), 'MAT', tr("จำนวน"), tr("คงเหลือหลังหัก")].map((h, i) => (
                       <th key={h} style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1,
@@ -650,7 +654,7 @@ export default function StockCountSheet({ role, scope }) {
                     …{tr("แสดง 200 จาก")} {shipGap.open.length} {tr("ใบ (ปุ่มหักทำครบทุกใบ")})
                   </div>
                 )}
-              </div>
+              </TableBox>
             )}
 
             {showGap && !!shipGap.unresolved.length && (

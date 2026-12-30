@@ -16,7 +16,7 @@ import { fetchAllPages } from '../../utils/fetchByIds';
 import { docActs, docFlow, dueQty, issueNow, leftQty, toReceive } from '../../utils/suFlow';
 import { printSuDoc } from '../../lib/suPrint';
 import { tr } from '../../utils/i18n';
-import { card, inp, td, num, fmt, fmtTs, muted, Chip, Notice, ItemLabel, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
+import { inp, td, num, fmt, fmtTs, muted, Chip, Notice, ItemLabel, ItemTds, ITEM_COLS, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
 import Field from '../../components/Field';
 import { loadDocs, ccLabel, hit, NOT_KEEPER } from './suData';
 
@@ -135,7 +135,7 @@ export default function DocsTab({ lead, cc, ccRows, q, tick, uid, keeper, canRow
       {state.capped && <span style={muted}>{tr('ใบที่จบแล้วแสดงล่าสุด')} {HIST} {tr('ใบต่อประเภท — เลือกหน่วยงานเพื่อดูใบเก่ากว่านี้')}</span>}
 
       {doc && (
-        <div style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <b>{doc.doc_no || tr('ร่าง')} · {ccLabel(ccRows, doc.cost_center)}</b><span style={muted}>{doc.reason || kindText(doc)}{doc.sap_reserv_no ? ` · SAP ${doc.sap_reserv_no}` : ''}</span><span style={{ flex: 1 }} />
             {doc.acts.back && keeper && <button type="button" className="pg-btn danger" disabled={busy} onClick={() => setPop({ type: 'back', d: doc, text: '' })}>{tr('ตีกลับ')}</button>}
@@ -147,9 +147,9 @@ export default function DocsTab({ lead, cc, ccRows, q, tick, uid, keeper, canRow
             steps={doc.flow.steps.map((s, i) => ({ ...s, note: [doc.approved_at, doc.issued_at, doc.delivered_at, doc.received_at][i] && s.state !== 'todo' ? fmtTs([doc.approved_at, doc.issued_at, doc.delivered_at, doc.received_at][i]) : null }))} />
           {doc.status === 'rejected' && <Notice tone="bad">{tr('ใบถูกตีกลับ:')} {doc.reject_reason || '—'}</Notice>}
           {doc.shorts.map(caseRow)}
-          <Table cols={['รายการ', 'ขอ', 'เตรียมแล้ว', 'ส่งแล้ว', 'รับแล้ว', 'ขาด', 'ค้างจ่าย', 'สโตร์มี']}>
+          <Table cols={[...ITEM_COLS, 'ขอ', 'เตรียมแล้ว', 'ส่งแล้ว', 'รับแล้ว', 'ขาด', 'ค้างจ่าย', 'สโตร์มี']}>
             {lines.map(l => (
-              <tr key={l.id}><td style={td}><ItemLabel it={l.su_items} sub={l.su_items?.uom} /></td><td style={num}>{fmt(doc.kind === 'booking' ? dueQty('booking', l) : l.qty)}</td>
+              <tr key={l.id}><ItemTds it={l.su_items} unit={l.su_items?.uom || ''} /><td style={num}>{fmt(doc.kind === 'booking' ? dueQty('booking', l) : l.qty)}</td>
                 <td style={num}>{fmt(l.issued_qty)}</td><td style={num}>{fmt(l.delivered_qty)}</td><td style={num}>{fmt(l.received_qty)}</td>
                 <td style={{ ...num, color: Number(l.short_qty) > 0 ? 'var(--red)' : undefined }}>{fmt(l.short_qty)}</td><td style={num}>{doc.acts.edit ? '—' : fmt(leftQty(doc.kind, l))}</td><td style={num}>{fmt(storeOf(l))}</td></tr>))}
           </Table>
