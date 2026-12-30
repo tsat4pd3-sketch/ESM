@@ -35,3 +35,8 @@ table.step-table > tbody > tr > td.st-c:not([colspan]):not(.tbl-free) { padding:
 .st-strip { display: flex; }
 .st-strip > .st-c { flex: 1 1 0; text-align: center; }
 .mo-card .mo-card-prog > .mo-card-steps { flex: 1; height: auto; background: none; overflow: visible; }
+/* 📊 แท็บ "ภาพรวม" (`components/MoOverview.jsx`) — ตัวเลขที่กดไปดูรายการได้ */
+.mo-ov-go { border: 0; background: none; color: var(--accent); font: inherit; font-weight: inherit; cursor: pointer; padding: 4px 10px; margin: -4px 0; min-width: 40px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border2); }
+.mo-ov-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+@media (max-width: 900px) { .mo-ov-charts { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) { .mo-ov-go { min-height: 36px; } }
