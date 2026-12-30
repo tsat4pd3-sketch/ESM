@@ -1711,7 +1711,7 @@ tr.row-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2
 td > .st-badge:only-child { width: 100%; min-width: 6.5rem; max-width: 8.5rem; text-align: center; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 td:has(> .st-badge:only-child) { text-align: center !important; }
 /* 📄 30/12 แถบแบ่งหน้าท้ายตาราง (<TablePager> · UI §6.82) — เกาะขอบล่างของกล่องตาราง เห็นเสมอ */
-.tbl-pager > tr > td { position: sticky; bottom: 0; z-index: 3; padding: 0; background: var(--card); border-top: 1px solid var(--border); overflow: visible; max-width: none; }
+.tbl-pager > tr > td { position: sticky; bottom: 0; z-index: 3; padding: 0; background: var(--panel-2); border-top: 1px solid var(--border); overflow: visible; max-width: none; }
 .tbl-pager > tr > td > div { position: sticky; left: 0; display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 7px 12px; font-size: 12.5px; color: var(--text2); }
 .tbl-pager label { display: inline-flex; align-items: center; gap: 6px; }
 .tbl-pager select { width: auto; padding: 3px 6px; font-size: 12.5px; }

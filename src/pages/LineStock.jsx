@@ -1898,7 +1898,7 @@ function InflowRulesTab({ canEdit }) {
                     ? <span style={{ color: INFLOW_MODES.lot.color, fontSize: 12 }}>{tr('ไลน์ผลิตของล็อต (ตอนปิดล็อต)')}</span>
                     : <>📍 {r.dest_line_name}</>}
                 </td>
-                <td style={{ padding: '8px 14px' }}>
+                <td style={{ padding: '8px 14px', textAlign: 'center' }}>
                   {canEdit
                     ? <Segmented value={inflowModeOf(r)} onChange={v => setRuleMode(r, v)} label={tr('วิธีรับเข้า')}
                         options={inflowModesFor(r).map(m => ({ value: m.key, label: m.label }))} />

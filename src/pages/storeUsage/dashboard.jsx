@@ -16,7 +16,7 @@ import { fetchAllPages } from '../../utils/fetchByIds';
 import FilterBar from '../../components/FilterBar';
 import Segmented from '../../components/Segmented';
 import { lineValue, stockStatus, STOCK_STATUS_META as ST, DOC_STATUS_META } from '../../utils/storeUsage';
-import { toneVar, toneDim } from '../../utils/statusTone';
+import { toneVar } from '../../utils/statusTone';
 import { monthsShort, yearDisplay } from '../../utils/dateFormat';
 import { getWorkDate } from '../../utils/workDate';
 import { tr } from '../../utils/i18n';
@@ -38,8 +38,6 @@ const TOPS = [
   { key: 'dear', title: 'แพงสุด', note: 'ราคาต่อหน่วย' }, { key: 'cheap', title: 'ถูกสุด', note: 'ราคาต่อหน่วย' },
 ];
 const SORTS = ['over', 'short', 'risk'];
-/** คำสั้นในช่องเดือน (สถานะที่ต้องดู) — หมด กับ ต่ำกว่า MIN สีเดียวกัน ⇒ ต้องมีตัวหนังสือ */
-const MM_TXT = { over: 'เกิน', short: 'หมด', risk: 'ต่ำ', wait_pr: 'ถึง MIN' };
 
 /** @param {{ cc:string, setCc:(c:string)=>void, tick:number, q:string }} p */
 export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
@@ -241,27 +239,25 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
                 <thead><tr>
                   <th style={th}>{tr('รายการ')}</th><th className="mat-col" style={th}>MAT</th>{!cc && <th style={th}>CC</th>}
                   {SORTS.map(s => <th key={s} style={{ ...th, textAlign: 'right', color: s === sortBy ? 'var(--text)' : th.color }}>{tr(ST[s].label)} ({tr('ครั้ง')})</th>)}
-                  {months.map((m, i) => <th key={m} data-no-sort="" style={{ ...th, padding: '7px 3px' }}>{mShort[i]}</th>)}
+                  <th data-no-sort="" style={th}>{tr('รายเดือน')} {yDisp}</th>
                 </tr></thead>
                 <tbody>{mmHit.map(a => (
                   <tr key={a.k}>
                     <ItemTds it={a.p.it} />
                     {!cc && <td style={td}><button type="button" style={linkBtn} onClick={() => setCc(a.p.cost_center)}>{a.p.cost_center}</button></td>}
                     {SORTS.map(s => <td key={s} style={{ ...num, fontWeight: s === sortBy ? 800 : 400 }}>{a[s] || '—'}</td>)}
-                    {months.map((m, i) => {
-                      const st = a.by[m], bad = MM_TXT[st];
-                      return (
-                        <td key={m} data-tip={`${mShort[i]} · ${st ? tr(ST[st].label) : tr('ไม่มีข้อมูล')}`}
-                          style={{ ...td, padding: '6px 2px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: st ? toneVar(ST[st].tone) : 'var(--muted)', background: bad ? toneDim(ST[st].tone) : undefined }}>
-                          {!st ? '–' : bad ? tr(bad) : '✓'}
-                        </td>);
-                    })}
+                    {/* 30/12 user: แถบสีแบบเดิม · สี่เหลี่ยมขอบเข้ม · กลางช่อง (ลองแตก 12 คอลัมน์แล้ว "ไม่เอาแบบนี้") */}
+                    <td style={td}><div style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>{months.map((m, i) => {
+                      const st = a.by[m];
+                      return <span key={m} data-tip={`${mShort[i]} · ${st ? tr(ST[st].label) : tr('ไม่มีข้อมูล')}`} style={{ width: 14, height: 14, boxSizing: 'border-box', border: '1px solid var(--text2)', background: 'var(--card)', flexShrink: 0 }}>
+                        <span style={{ display: 'block', height: '100%', background: st ? toneVar(ST[st].tone) : 'var(--bg3)', opacity: st === 'normal' || st === 'wait_pr' ? 0.45 : 1 }} />
+                      </span>;
+                    })}</div></td>
                   </tr>))}</tbody>
               </SortTable>
             </TableBox>
           )}
         <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-          {tr('หมด = คงเหลือ 0 · ต่ำ = ต่ำกว่า MIN · เกิน = เกิน MAX · ถึง MIN = รอ PR · ✓ = ปกติ · – = ไม่มีข้อมูล')}<br />
           {tr('สถานะรายเดือน = คงเหลือปลายเดือน เทียบ MAX/MIN ปัจจุบัน (ระบบยังไม่เก็บ MAX/MIN ย้อนหลัง)')} · {mm.rows.length > Math.min(mmHit.length, 50) ? `${tr('แสดง')} ${Math.min(mmHit.length, 50)} ${tr('จาก')} ${mm.rows.length} ${tr('รายการ — ใช้ ค้นหา')}` : ''}
         </span>
       </Sec>
