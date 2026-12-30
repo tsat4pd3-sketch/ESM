@@ -201,7 +201,7 @@ export default function Operator() {
   const [employees, setEmployees] = useState([]);
   const tableWrapRef = useRef(null);
   const topScrollRef = useRef(null);
-  const [scrollState, setScrollState] = useState({ left: false, right: true, hinted: false });
+  const [scrollState, setScrollState] = useState({ right: true, hinted: false });
   const [inactiveEmployees, setInactiveEmployees] = useState([]);
   const [showInactive, setShowInactive] = useState(false);
   const [editingEmp, setEditingEmp] = useState(null);
@@ -1059,12 +1059,18 @@ export default function Operator() {
     const el = tableWrapRef.current;
     if (!el) return;
     const updateScroll = () => {
-      const left = el.scrollLeft > 8;
       const right = el.scrollLeft < el.scrollWidth - el.clientWidth - 8;
-      setScrollState(s => ({ ...s, left, right, hinted: s.hinted || el.scrollLeft > 0 }));
+      setScrollState(s => ({ ...s, right, hinted: s.hinted || el.scrollLeft > 0 }));
       if (topScrollRef.current) topScrollRef.current.scrollLeft = el.scrollLeft;
     };
     const obs = new ResizeObserver(() => {
+      // ระยะตรึงของ ID/ชื่อ = ความกว้างจริงของคอลัมน์ก่อนหน้า (เลขตายตัวเพี้ยนทันทีที่รูป/ช่องไฟเปลี่ยน)
+      const [c1, c2] = el.querySelectorAll('thead th');
+      if (c2) {
+        const w1 = c1.getBoundingClientRect().width - 2;   // เริ่มที่ -1 + ซ้อนกัน 1px ไม่ให้มีร่องเห็นของข้างหลัง (คอลัมน์ซ้าย z สูงกว่า ⇒ เส้นคั่นยังอยู่)
+        el.style.setProperty('--pin-id', `${w1}px`);
+        el.style.setProperty('--pin-name', `${w1 + c2.getBoundingClientRect().width - 1}px`);
+      }
       if (topScrollRef.current) {
         const inner = topScrollRef.current.firstElementChild;
         if (inner) inner.style.width = el.scrollWidth + 'px';
@@ -1073,9 +1079,10 @@ export default function Operator() {
     });
     el.addEventListener('scroll', updateScroll, { passive: true });
     obs.observe(el);
+    if (el.firstElementChild) obs.observe(el.firstElementChild);
     updateScroll();
     return () => { el.removeEventListener('scroll', updateScroll); obs.disconnect(); };
-  }, [activeSkillDefs, displayed]);
+  }, [activeSkillDefs, displayed, tab]);
 
   return (
     <Page>
@@ -1333,17 +1340,6 @@ export default function Operator() {
 
           </>)}
 
-          {/* Table + fade overlays */}
-          <div style={{ position: 'relative' }}>
-            {/* Left fade */}
-            {/* ม่านไล่เฉดขอบซ้าย/ขวา = บอกว่า "ยังเลื่อนต่อไปทางนี้ได้" (ขึ้น-ลงตาม scrollState)
-                = affordance ไม่ใช่การตกแต่ง ⇒ ติด data-ux-ok ให้ uxsweep ข้าม (ดู audit/README.md) */}
-            <div data-ux-ok="scroll-affordance" style={{ position: 'absolute', left: 220, top: 0, bottom: 14, width: 48, pointerEvents: 'none', zIndex: 5, background: 'linear-gradient(to right, var(--bg2), transparent)', opacity: scrollState.left ? 1 : 0, transition: 'opacity 0.2s' }} />
-            {/* Right fade */}
-            <div data-ux-ok="scroll-affordance" style={{ position: 'absolute', right: 0, top: 0, bottom: 14, width: 64, pointerEvents: 'none', zIndex: 5, background: 'linear-gradient(to left, var(--bg2), transparent)', opacity: scrollState.right ? 1 : 0, transition: 'opacity 0.2s' }}>
-              {scrollState.right && <div style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', fontSize: 18, color: 'var(--accent)', opacity: 0.7, animation: 'bounceX 1.2s ease-in-out infinite' }}>›</div>}
-            </div>
-
           {/* Top mirror scrollbar */}
           <style>{`
             .skill-table-wrap::-webkit-scrollbar { height: 8px; }
@@ -1358,14 +1354,24 @@ export default function Operator() {
             className="skill-table-wrap">
             <div style={{ height: 1, width: tableWrapRef.current?.scrollWidth || 2000 }} />
           </div>
+          {/* Table + fade overlays */}
+          <div style={{ position: 'relative' }}>
+            {/* ม่านไล่เฉดขอบขวา = บอกว่า "ยังเลื่อนต่อไปทางนี้ได้" (ขึ้น-ลงตาม scrollState)
+                ฝั่งซ้ายไม่มีม่าน (30/12): เคยทับชื่อพนักงานจนอ่านไม่ออก — เส้น+เงาขอบคอลัมน์ชื่อบอกแทนแล้ว
+                มีคอลัมน์จัดการตรึงขวา (มือถือ) = ไม่วาดม่าน เพราะจะทับปุ่ม
+                = affordance ไม่ใช่การตกแต่ง ⇒ ติด data-ux-ok ให้ uxsweep ข้าม (ดู audit/README.md) */}
+            {/* Right fade */}
+            {pick.on && <div data-ux-ok="scroll-affordance" style={{ position: 'absolute', right: 0, top: 0, bottom: 14, width: 64, pointerEvents: 'none', zIndex: 5, background: 'linear-gradient(to left, var(--bg2), transparent)', opacity: scrollState.right ? 1 : 0, transition: 'opacity 0.2s' }}>
+              {scrollState.right && <div style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', fontSize: 18, color: 'var(--accent)', opacity: 0.7, animation: 'bounceX 1.2s ease-in-out infinite' }}>›</div>}
+            </div>}
           <div ref={tableWrapRef} className="card skill-table-wrap table-sticky"
-            style={{ overflowX: 'auto', borderRadius: '0 0 8px 8px', marginTop: 0 }}>
+            style={{ overflowX: 'auto', borderRadius: '0 0 8px 8px', marginTop: 0, padding: 0 /* sticky เกาะหลัง padding ⇒ มี padding = คอลัมน์ที่เลื่อนผ่านโผล่ข้างคอลัมน์ตรึง */ }}>
             <SortTable style={{ minWidth: 560, borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
-                  <th style={{ position: 'sticky', left: 0, background: 'var(--core-head)', zIndex: 12 }}>{tr('โปรไฟล์')}</th>
-                  <th style={{ position: 'sticky', left: 58, background: 'var(--core-head)', zIndex: 12 }}>ID</th>
-                  <th style={{ position: 'sticky', left: 148, background: 'var(--core-head)', zIndex: 12, boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line), 2px 0 6px rgba(0,0,0,0.08)' }}>{tr('ชื่อ')}</th>
+                  <th style={{ position: 'sticky', left: -1, background: 'var(--core-head)', zIndex: 14 }}>{tr('โปรไฟล์')}</th>
+                  <th style={{ position: 'sticky', left: 'var(--pin-id, 75px)', background: 'var(--core-head)', zIndex: 13 }}>ID</th>
+                  <th style={{ position: 'sticky', left: 'var(--pin-name, 145px)', background: 'var(--core-head)', zIndex: 12, boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line), 2px 0 6px rgba(0,0,0,0.08)' }}>{tr('ชื่อ')}</th>
                   <th style={{ fontSize: 11, whiteSpace: 'nowrap' }}>Section</th>
                   <th style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{tr('แผนก')}</th>
                   <th style={{ fontSize: 11, whiteSpace: 'nowrap' }}>Group</th>
@@ -1392,7 +1398,7 @@ export default function Operator() {
                     style={{ cursor: 'pointer', transition: 'background 0.15s', ...(!emp.is_active ? { opacity: 0.5 } : {}) }}
                     onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
                     onMouseLeave={e => e.currentTarget.style.background = ''}>
-                    <td style={{ position: 'sticky', left: 0, background: 'var(--bg2)', zIndex: 1 }}>
+                    <td style={{ position: 'sticky', left: -1, background: 'var(--bg2)', zIndex: 3 }}>
                       <div style={{
                         display: 'inline-flex', padding: 2.5, borderRadius: 'var(--r-lg)',
                         background: !emp.is_active ? 'var(--border2)' : grade.ring,
@@ -1423,7 +1429,7 @@ export default function Operator() {
                         )}
                       </div>
                     </td>
-                    <td style={{ position: 'sticky', left: 58, background: 'var(--bg2)', zIndex: 1 }}>
+                    <td style={{ position: 'sticky', left: 'var(--pin-id, 75px)', background: 'var(--bg2)', zIndex: 2 }}>
                       <div style={{ fontWeight: 700, color: grade.text, fontFamily: 'var(--font-display)', fontSize: 13 }}>
                         {emp.employee_id_code}
                       </div>
@@ -1436,7 +1442,7 @@ export default function Operator() {
                         {tr(grade.label)}
                       </div>
                     </td>
-                    <td style={{ position: 'sticky', left: 148, background: 'var(--bg2)', zIndex: 1, boxShadow: '2px 0 6px rgba(0,0,0,0.15)' }}>
+                    <td style={{ position: 'sticky', left: 'var(--pin-name, 145px)', background: 'var(--bg2)', zIndex: 1, boxShadow: 'inset -1px 0 0 var(--core-grid), 2px 0 6px rgba(0,0,0,0.15)' }}>
                       <div style={{ fontWeight: 600 }}>{emp.name}</div>
                       {/* 🤝 บอกให้ชัดว่าคนนี้ "ยืมมาช่วยกะนี้" ไม่ใช่ย้ายสังกัดมาแล้ว (employees.line_id ไม่ถูกแตะ) */}
                       {emp._isHelper && (
