@@ -2277,7 +2277,7 @@ export default function Checkin() {
           )}
         </div>
       ) : (
-      <div className="card table-sticky">
+      <div className="card table-sticky" style={{ padding: 0 }}>
         <SortTable style={{ minWidth: 820 }}>
           <thead>
             <tr>

@@ -204,7 +204,7 @@ table{border-collapse:collapse;width:100%}
         )} />
       </FilterBar>
       {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
-        <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+        <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
           <SortTable style={{ minWidth: 500 }}>
             <thead><tr><th>{trI18n('โปรไฟล์')}</th><th>ID</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('แผนก')}</th><th>PPE</th><th>{trI18n('จุดงาน')}</th></tr></thead>
             <tbody>

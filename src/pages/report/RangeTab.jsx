@@ -182,7 +182,7 @@ table{border-collapse:collapse;width:100%}
         )} />
       </TimeRangeBar>
       {emptyKind === 'loading' ? <EmptyState kind="loading" rows={6} /> : (
-        <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+        <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
           <SortTable style={{ minWidth: 420 }}>
             <thead><tr><th>ID</th><th>{trI18n('ชื่อ')}</th><th>{trI18n('มาทำงาน')}</th><th>%</th></tr></thead>
             <tbody>

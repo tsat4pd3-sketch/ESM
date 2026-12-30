@@ -21,6 +21,7 @@ import { urlBool } from '../../utils/urlInit';
 import { isSelfName } from '../../utils/selfSign';
 import { tr as trI18n, dateLocale } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
+import { pinCols } from '../../utils/pinCols';   // คอลัมน์ตรึงซ้ายหลายคอลัมน์ = วัดความกว้างจริง
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
 import { localDateStr as toLocalDateStr } from '../../utils/workDate';
 import { CsvBtn, EmpScopeFilters, ScopeUnresolvedNote, downloadCSV, scopeSeedOf, seedLineId, urlTeam, urlToDataUrl, useScopeOf, useWidth } from './shared';
@@ -568,13 +569,14 @@ export function MultiSkillFormTab() {
                 })}
               </div>
             ) : (
-            <div className="table-sticky" style={{ overflowX: 'auto', position: 'relative' }}>
+            <div ref={pinCols} className="table-sticky" style={{ overflowX: 'auto', position: 'relative' }}>
             <table style={{ minWidth: 220 + msVisibleDefs.length * 44, borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
+              {/* หัว 2 แถว: ตรึงทั้ง <thead> — ตรึงราย th ที่ top 0 เท่ากัน = แถวชื่อทักษะเลื่อนมาทับแถวกลุ่ม */}
+              <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                 <tr>
-                  <th rowSpan={2} style={{ border: '1px solid var(--border2)', padding: '4px 6px', background: 'var(--bg3)', width: 30, textAlign: 'center', position: 'sticky', left: 0, zIndex: 3 }}>#</th>
-                  <th rowSpan={2} style={{ border: '1px solid var(--border2)', padding: '4px 6px', background: 'var(--bg3)', minWidth: 120, position: 'sticky', left: 30, zIndex: 3 }}>{trI18n('ชื่อ-สกุล')}</th>
-                  <th rowSpan={2} style={{ border: '1px solid var(--border2)', padding: '4px 6px', background: 'var(--bg3)', minWidth: 80, position: 'sticky', left: 150, zIndex: 3 }}>{trI18n('ตำแหน่ง')}</th>
+                  <th rowSpan={2} style={{ border: '1px solid var(--border2)', padding: '4px 6px', background: 'var(--bg3)', width: 30, textAlign: 'center', position: 'sticky', left: 0, zIndex: 12 }}>#</th>
+                  <th rowSpan={2} style={{ border: '1px solid var(--border2)', padding: '4px 6px', background: 'var(--bg3)', minWidth: 120, position: 'sticky', left: 'var(--pin-1, 30px)', zIndex: 12 }}>{trI18n('ชื่อ-สกุล')}</th>
+                  <th rowSpan={2} style={{ border: '1px solid var(--border2)', padding: '4px 6px', background: 'var(--bg3)', minWidth: 80, position: 'sticky', left: 'var(--pin-2, 150px)', zIndex: 12 }}>{trI18n('ตำแหน่ง')}</th>
                   {msVisibleGroups.map(g => (
                     <th key={g.key} colSpan={g.skills.length} style={{ border: '1px solid var(--border2)', padding: '4px 6px', background: `${tint(g.color, 'dim')}`, color: g.color, textAlign: 'center' }}>
                       <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.04em' }}>{g.icon} {trI18n(g.label)}</div>
@@ -606,8 +608,8 @@ export function MultiSkillFormTab() {
                 {empLevelRows.map(({ emp, levels, overall }, i) => (
                   <tr key={emp.id}>
                     <td style={{ border: '1px solid var(--border2)', textAlign: 'center', color: 'var(--muted)', fontSize: 11, position: 'sticky', left: 0, zIndex: 2, background: 'var(--bg)' }}>{i+1}</td>
-                    <td style={{ border: '1px solid var(--border2)', padding: '3px 5px', fontWeight: 500, position: 'sticky', left: 30, zIndex: 2, background: 'var(--bg)' }}>{emp.name}</td>
-                    <td style={{ border: '1px solid var(--border2)', padding: '3px 5px', fontSize: 11, color: 'var(--text2)', position: 'sticky', left: 150, zIndex: 2, background: 'var(--bg)' }}>{emp.position || ''}</td>
+                    <td style={{ border: '1px solid var(--border2)', padding: '3px 5px', fontWeight: 500, position: 'sticky', left: 'var(--pin-1, 30px)', zIndex: 2, background: 'var(--bg)' }}>{emp.name}</td>
+                    <td style={{ border: '1px solid var(--border2)', padding: '3px 5px', fontSize: 11, color: 'var(--text2)', position: 'sticky', left: 'var(--pin-2, 150px)', zIndex: 2, background: 'var(--bg)' }}>{emp.position || ''}</td>
                     {levels.map((lv, si) => {
                       const s = msVisibleDefs[si];
                       const g = msVisibleGroups.find(g => g.skills.find(sk => sk.name === s.name));

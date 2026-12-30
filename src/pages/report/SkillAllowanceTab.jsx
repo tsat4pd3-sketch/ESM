@@ -557,8 +557,8 @@ export function SkillAllowanceTab() {
 
       {/* Preview table */}
       {rows.length > 0 && (
-        <div className="card table-sticky" style={{ overflowX: 'auto' }}>
-          <div style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
+          <div style={{ padding: '12px 14px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <div>
               <span style={{ fontWeight: 700, fontSize: 15 }}>{trI18n('ใบสรุปค่าฝีมือ')}</span>
               <span style={{ color: 'var(--muted)', fontSize: 12, marginLeft: 10 }}>

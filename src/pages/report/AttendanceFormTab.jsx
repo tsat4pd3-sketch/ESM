@@ -525,13 +525,13 @@ export function AttendanceFormTab() {
 
       {/* Preview */}
       {empRows.length > 0 && (
-        <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+        <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
           {calLoaded && days.every(d => getDayType(dayDateStr(d)) === 'working') && (
-            <NoticeBar tone="warn" style={{ marginBottom: 8 }}>
+            <NoticeBar tone="warn" style={{ margin: '12px 14px 0' }}>
               {trI18n("งวดนี้ไม่มีวันหยุดในปฏิทินบริษัทเลย — ถ้าเดือนนี้มีวันหยุดจริง ให้ตั้งค่าที่ \"ปฏิทินบริษัท\" ก่อนพิมพ์ ไม่งั้นชั่วโมง OT วันหยุด (8/10 ชม.) จะถูกคิดแบบวันทำงานปกติ (2/5 ชม.")})
             </NoticeBar>
           )}
-          <div style={{ marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ padding: '12px 14px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <span style={{ fontWeight: 700 }}>{trI18n('ใบบันทึกการมาทำงาน')}</span>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>

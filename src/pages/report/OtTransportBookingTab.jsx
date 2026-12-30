@@ -203,7 +203,7 @@ table{border-collapse:collapse;width:100%}
         {trI18n("รายชื่อพนักงานที่จองว่าจะมาทำ OT วันที่")} {date} {trI18n('(จากหน้าเช็คชื่อ ทั้งกะเช้า/กะดึก) — ใช้สำหรับธุรการจองรถรับส่ง · รวม')} <strong style={{ color: 'var(--text)' }}>{filteredRows.length}</strong> {trI18n("คน")}
       </div>
 
-      <div className="card table-sticky" style={{ overflowX: 'auto' }}>
+      <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto' }}>
         <SortTable>
           <thead>
             <tr>
