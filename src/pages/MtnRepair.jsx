@@ -48,6 +48,7 @@ import { buildMoStaleBoard } from '../utils/mtnStale';
 import { buildMoChaseBoard, PR_CLOSE_STAGES, moCloseGate, moCloseGateText, moPrBlocked, moPrGateApplies, MO_PR_HOLD_NOTE, MO_LABEL_WAIT_PR } from '../utils/moChase';
 import { inSectionScope, lineScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
+import { linesUnderDept, narrowEquipment } from '../utils/moFormCascade';   // กรองฟอร์มแจ้งซ่อมจากใหญ่ไปเล็ก (31/12)
 import WhyWhyFields from '../components/WhyWhyFields';
 import useTpmGrade from '../utils/useTpmGrade';
 import { closeGate, whyList, preventLabel } from '../utils/tpm';
@@ -1610,6 +1611,7 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
      พิมพ์เองผิดตัวเดียว = ใบหลุด/เข้า scope คนอื่นเงียบๆ (audit 2026-09-07) · ผังว่าง = ถอยไป section ของไลน์ */
   const orgSections = useOrgSections();
   const deptsOf = useOrgDepts();
+  const { scopeIdx } = useContext(UserContext);   // ผังองค์กร: ส่วนงาน → ไลน์ (โหลดไว้แล้วตอน login)
   /* 📜 ค่าที่เคยบันทึกใน mtn_orders (DR) — ทะเบียน machines/profiles/Product Master ไม่มี ก็ยังเลือกค่าเดิมซ้ำได้
      ห้ามล้าง/บล็อกเงียบ (คำสั่ง user 2026-09-07) · เก็บเป็น text เหมือนเดิม (known:false = id null) */
   const machineHist = useColumnHistory(supabaseDR, 'mtn_orders', 'machine_no', { upper: true });
@@ -1636,9 +1638,8 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
     return { section: l?.section || '', cc };
   };
   // แจ้งซ่อม "แม่พิมพ์" หรือ "เครื่องจักร"? — ตัดสินจากชนิดอุปกรณ์ที่เลือก แล้วค่อยดูทีมที่แจ้งถึง
-  //   ⚠️ แม่พิมพ์ผูก line_name เป็น "ชื่อกลุ่มเครื่องปั๊ม" (เช่น LINE A ( 800 Ton )) ซึ่งไม่มีใน production_lines
-  //      → กรองด้วยไลน์ที่เลือกในฟอร์มจะไม่มีวันเจอแม่พิมพ์เลย (เจอจริง: เลือก HDF1 แล้วขึ้นแต่ HDF-01)
-  //      จึงลิสต์แม่พิมพ์ "ทั้งหมด" ไม่กรองไลน์ — แม่พิมพ์ถอดย้ายเครื่องได้อยู่แล้ว
+  //   31/12: ชื่อกลุ่มเครื่องปั๊ม (LINE A ( 800 Ton ) ฯลฯ) ลงเป็นไลน์ใน production_lines ครบแล้ว
+  //          ⇒ แม่พิมพ์กรองตามไลน์ได้เหมือนเครื่อง/จิ๊ก (เดิมยกเว้นไว้เพราะชื่อไม่ตรงกัน)
   const teamRepairTypes = useMemo(() => filterByTeam(repairTypes, f.mtn_dept), [repairTypes, f.mtn_dept]);
   const wantDie = useMemo(
     () => /^DIE\b/i.test(f.item_type || '') || (!f.item_type && teamKeyOf(f.mtn_dept) === 'die_maintenance'),
@@ -1671,7 +1672,6 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
   const lineMachines = useMemo(() => {
     if (wantDie) return machines.filter(m => isDie(m.equipment_kind));
     // ไม่ใช่งานแม่พิมพ์ → ตัดแม่พิมพ์ออกจากลิสต์เครื่องจักร (262 ตัวอยู่ตารางเดียวกัน เคยปนกันมาตลอด)
-    // ไม่ตัดตามไลน์แล้ว — <MachineSelect lines={lineFam}> เรียงเครื่องของไลน์ที่เลือกขึ้นก่อน (2026-09-07)
     return machines.filter(m => !isDie(m.equipment_kind));
   }, [machines, wantDie]);
   const machineKinds = useMemo(() => (wantDie ? ['die'] : ['machine', 'jig', 'facility']), [wantDie]);
@@ -1690,30 +1690,19 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
      ⚠️ เทียบ section ต้องเผื่อ **ไลน์ลูกที่ไม่ตั้ง section เอง** (ใช้ของไลน์แม่) ไม่งั้นไลน์ลูกหายหมด */
   const sectionOfLine = (l) => (l?.section || (l?.parent_line_name
     ? lines.find(x => x.name === l.parent_line_name)?.section : '') || '');
-  const scopedLines = useMemo(() => {
+  const sectionLines = useMemo(() => {
     if (!f.dept_section) return lines;
     const hit = lines.filter(l => sectionOfLine(l) === f.dept_section);
     if (!hit.length) return lines;                       // แผนกนี้ยังไม่มีไลน์ในผัง → ห้ามตัน
     return lines.filter(l => sectionOfLine(l) === f.dept_section || !sectionOfLine(l) || l.name === f.line_name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines, f.dept_section, f.line_name]);
-
-  /* ตัดลิสต์เครื่องให้เหลือเฉพาะไลน์ที่เลือก (คำสั่ง user 24/09 — กลับมติ 07/09 ที่ "ไม่ตัดตามไลน์")
-     🔴 **แม่พิมพ์ยกเว้นเสมอ** — die ผูก line_name เป็นชื่อกลุ่มเครื่องปั๊ม ("LINE A ( 800 Ton )")
-        ซึ่งไม่มีใน production_lines ⇒ กรองด้วยไลน์ในฟอร์มแล้ว **ไม่มีวันเจอแม่พิมพ์เลย**
-        (เคยเกิดจริง: เลือก HDF1 แล้วขึ้นแต่ HDF-01) · และแม่พิมพ์ถอดย้ายเครื่องได้อยู่แล้ว
-     🔴 ไลน์ที่ยังไม่มีเครื่องลงทะเบียน = ไม่ตัด (ตัดแล้วลิสต์ว่าง = แจ้งซ่อมไม่ได้)
-     🔓 ปุ่ม "ทุกไลน์" ข้างช่อง = ทางออกเสมอ (เครื่องย้ายไลน์ / ลงทะเบียนไว้ผิดไลน์) */
-  const famSet = useMemo(() => new Set(lineFam.map(n => String(n).trim().toUpperCase())), [lineFam]);
-  const famMachineCount = useMemo(() => (wantDie || !f.line_name ? 0
-    : lineMachines.filter(m => famSet.has(String(m.line_name ?? '').trim().toUpperCase())).length),
-    [wantDie, f.line_name, lineMachines, famSet]);
-  const machineStrict = !wantDie && !!f.line_name && !allMachines && famMachineCount > 0;
-  // แม่พิมพ์ของไลน์ที่เลือก — นับเพื่อบอกบนจอเมื่อไลน์นี้ยังไม่มีแม่พิมพ์ลงทะเบียน (ไม่ใช้ตัดลิสต์)
-  const dieFamCount = useMemo(() => (!wantDie || !f.line_name ? 0
-    : lineMachines.filter(m => famSet.has(String(m.line_name ?? '').trim().toUpperCase())).length),
-    [wantDie, f.line_name, lineMachines, famSet]);
-
+  /* แผนก → ส่วนงาน → ไลน์ (31/12 · คำสั่ง user "กรองจากใหญ่ลงไปเล็ก") — กฎอยู่ `utils/moFormCascade.js` */
+  const scopedLines = useMemo(() => linesUnderDept(sectionLines, {
+    dept: f.work_area, depts: deptsOf(f.dept_section), current: f.line_name,
+    linesOfDept: (d) => scopeIdx?.lineNamesOf?.('department', d) || [],
+  }), [sectionLines, f.work_area, f.dept_section, f.line_name, deptsOf, scopeIdx]);
+  const lineScopeName = (f.work_area && scopedLines.length < sectionLines.length) ? f.work_area : f.dept_section;
 
   const onLine = (name) => {
     const { section, cc } = lineDerived(name);
@@ -1812,6 +1801,23 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [histItem?.itemType, histKey, histSug.key, regItem]);
   const histItemAuto = !!histItem?.itemType && f.item_type === histItem.itemType && autoHistRef.current === histItem.itemType;
+
+  /* ══ หมายเลขอุปกรณ์ = แคบลงตามที่เลือกไว้ด้านบน (24/09 เครื่อง · 31/12 รวมแม่พิมพ์ + ชนิดอุปกรณ์) ══
+     ไลน์ที่เลือก (ยังไม่เลือกไลน์ = ไลน์ของส่วนงาน/แผนก) → ชนิดที่ **คนเลือกเอง**
+     🔴 ชนิดที่ระบบเติมจากหมายเลข ห้ามย้อนมากรองหมายเลข (เลือกผิดตัวแล้วเปลี่ยนไม่ได้)
+     🔴 กรองแล้วเหลือ 0 = ไม่กรองชั้นนั้น + เขียนบอก · 🔓 ปุ่ม "ดูทั้งหมด" = ทางออกเสมอ (ย้ายไลน์ / ลงทะเบียนผิด) */
+  const pickLines = useMemo(() => (f.line_name ? lineFam
+    : (f.dept_section && scopedLines.length < lines.length ? scopedLines.map(l => l.name) : NO_LINES)),
+    [f.line_name, f.dept_section, lineFam, scopedLines, lines]);
+  const pickedItem = dieItemAuto || histItemAuto ? '' : f.item_type;
+  const eq = useMemo(() => narrowEquipment(lineMachines, {
+    lineNames: pickLines, itemType: pickedItem, current: f.machine_no,
+    itemOf: (m) => (wantDie ? dieItemTypeOf(dieItemMap, m.machine_no)?.itemType : machineTypesById?.[m.machine_type_id]?.mo_item_type) || '',
+  }), [lineMachines, pickLines, pickedItem, f.machine_no, wantDie, dieItemMap, machineTypesById]);
+  const canNarrow = eq.byLine || eq.byItem;
+  const narrowed = canNarrow && !allMachines;
+  const onlyMachines = useMemo(() => (narrowed ? new Set(eq.rows.map(m => m.id)) : null), [narrowed, eq]);
+  const lineWord = f.line_name || lineScopeName;
 
   /* ── ลักษณะปัญหา 2 ชั้น: กลุ่มใหญ่ → หัวข้อย่อย (feedback ทีมงาน 2026-08-11) ──
      เดิม dropdown เดียว 29 ตัว "พนักงานเลือกค่อนข้างลำบาก"
@@ -2021,7 +2027,7 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
             </select>
           </Field>
         {/* <LineSelect> = ลำดับชั้น + ปลดระวาง + ค่าเก่าไม่หายเงียบ (lines ถูก scope ไว้แล้วจากหน้าหลัก) · 2026-09-07 */}
-        <Field label={`${trI18n("ไลน์การผลิต")}${f.dept_section && scopedLines.length < lines.length ? ` (${scopedLines.length} ${trI18n("ไลน์ของ")} ${f.dept_section})` : ''}`} required>
+        <Field label={`${trI18n("ไลน์การผลิต")}${f.dept_section && scopedLines.length < lines.length ? ` (${scopedLines.length} ${trI18n("ไลน์ของ")} ${lineScopeName})` : ''}`} required>
           <LineSelect lines={scopedLines} value={f.line_name} onChange={onLine} placeholder={trI18n('— เลือก —')} style={inp} required />
           {/* 🔴 ลิสต์ว่าง 2 ความหมาย — ที่นี่ว่างได้ทางเดียวคือ "ทะเบียนไลน์โหลดไม่สำเร็จ"
               (ตัวกรองด้านบน fail-open อยู่แล้ว: กรองแล้วเหลือ 0 จะถอยไปลิสต์เต็ม)
@@ -2083,42 +2089,46 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
             <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 3 }}>{trI18n('⚠ แม่พิมพ์')} {f.machine_no} {dieDerived ? `(${[dieDerived.opLabel && `OP ${dieDerived.opLabel}`, dieDerived.kindLabel && `${trI18n("ชุดแบบ")} ${dieDerived.kindLabel}`].filter(Boolean).join(' · ')}) ${trI18n("ยังไม่ได้ตั้ง \"ชนิดอุปกรณ์ในใบแจ้งซ่อม")}"` : trI18n("ยังไม่ผูกชุด/ประเภท OP ในทะเบียน")} {trI18n('— เลือกชนิดเองไปก่อน')}</div>
           )}
         </Field>}
-        <Field label={wantDie ? `${trI18n("หมายเลขแม่พิมพ์")} (${lineMachines.length} ${trI18n("ตัว · ทุกไลน์")})` : trI18n("หมายเลขเครื่อง")}>
+        <Field label={wantDie ? `${trI18n("หมายเลขแม่พิมพ์")} (${narrowed ? `${eq.count} ${trI18n("ตัว")}` : `${lineMachines.length} ${trI18n("ตัว · ทุกไลน์")}`})` : trI18n("หมายเลขเครื่อง")}>
           <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
             {/* <MachineSelect> แทน datalist — ค้นเลข/ชื่อ/ไลน์ · เครื่องของไลน์ที่เลือกขึ้นก่อน · พิมพ์เองได้พร้อมป้าย (2026-09-07) */}
-            <MachineSelect value={f.machine_no} onChange={onMachinePick} machines={lineMachines} lines={lineFam} kinds={machineKinds} strict={machineStrict} allowFree history={machineHist}
+            <MachineSelect value={f.machine_no} onChange={onMachinePick} machines={lineMachines} lines={lineFam} kinds={machineKinds} only={onlyMachines} allowFree history={narrowed ? NO_LINES : machineHist}
               placeholder={wantDie ? trI18n('ค้นเลขแม่พิมพ์ / สแกน') : trI18n('ค้นเลขเครื่อง / ชื่อ / สแกน')} style={{ flex: 1, minWidth: 0 }} inputStyle={{ background: 'var(--bg)' }} />
             <button type="button" className="tbtn" onClick={() => setScanOpen(true)} title={trI18n('สแกน QR ที่ติดเครื่อง — เติมไลน์ให้อัตโนมัติ')}
               style={{ flexShrink: 0, padding: '0 12px', height: 36, borderRadius: 'var(--r-md)', border: '1.5px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 16, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }} aria-label={trI18n('สแกน QR')}><Icon name="QrCode" size={17} /></button>
           </div>
           {/* 🔗 บอกตรงๆ ว่ากำลังกรองอยู่ + ทางออกคลิกเดียว (ห้ามกรองเงียบ — คนหาเครื่องไม่เจอจะนึกว่าระบบพัง) */}
-          {!wantDie && f.line_name && (
+          {canNarrow && (
             <div style={{ fontSize: 11.5, marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              {famMachineCount > 0 ? (
-                <>
-                  <span style={{ color: 'var(--muted)' }}>
-                    {machineStrict ? `🎯 ${trI18n("เฉพาะเครื่องของ")} ${f.line_name} (${famMachineCount} ${trI18n("ตัว")})` : `🏭 ${trI18n("ทุกไลน์")} (${lineMachines.length} ${trI18n("ตัว")})`}
-                  </span>
-                  <button type="button" className="tbtn" onClick={() => setAllMachines(v => !v)}
-                    title={trI18n('เครื่องย้ายไลน์ / ลงทะเบียนไว้ผิดไลน์ — กดดูทั้งโรงงานได้เสมอ')}
-                    style={{ padding: '1px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 11, cursor: 'pointer' }}>
-                    {machineStrict ? trI18n('ดูทุกไลน์') : trI18n('กรองตามไลน์')}
-                  </button>
-                </>
-              ) : (
-                <span style={{ color: 'var(--amber)' }}>⚠ {f.line_name} {trI18n('ยังไม่มีเครื่องลงทะเบียน — แสดงทุกไลน์ไว้ก่อน (ลงทะเบียนได้ที่ /equipment)')}</span>
-              )}
+              <span style={{ color: 'var(--muted)' }}>
+                {narrowed
+                  ? <>{trI18n('เฉพาะของ')} {[eq.byLine && lineWord, eq.byItem && pickedItem].filter(Boolean).join(' · ')} ({eq.count} {trI18n('ตัว')}{eq.unknownItem > 0 && <> · {trI18n('ยังไม่ระบุชนิดในทะเบียน')} {eq.unknownItem}</>})</>
+                  : <>{trI18n("ทุกไลน์")} ({lineMachines.length} {trI18n("ตัว")})</>}
+              </span>
+              <button type="button" className="tbtn" onClick={() => setAllMachines(v => !v)}
+                title={trI18n('เครื่องย้ายไลน์ / ลงทะเบียนไว้ผิดไลน์ — กดดูทั้งโรงงานได้เสมอ')}
+                style={{ padding: '1px 9px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 11, cursor: 'pointer' }}>
+                {narrowed ? trI18n('ดูทั้งหมด') : trI18n('กรองตามที่เลือก')}
+              </button>
             </div>
+          )}
+          {!wantDie && f.line_name && eq.lineMiss && (
+            <div style={{ fontSize: 11.5, marginTop: 3, color: 'var(--amber)' }}>⚠ {f.line_name} {trI18n('ยังไม่มีเครื่องลงทะเบียน — แสดงทุกไลน์ไว้ก่อน (ลงทะเบียนได้ที่ /equipment)')}</div>
+          )}
+          {eq.itemMiss && narrowed && (
+            <div style={{ fontSize: 11.5, marginTop: 3, color: 'var(--muted)' }}>{trI18n('ทะเบียนไม่มีหมายเลขที่ระบุเป็น')} {pickedItem} {trI18n('— ยังไม่กรองตามชนิด')}</div>
           )}
           {wantDie && (
             <div style={{ fontSize: 11.5, color: lineMachines.length ? 'var(--muted)' : 'var(--amber)', marginTop: 3 }}>
               {!lineMachines.length
                 ? trI18n("⚠️ ยังไม่มีแม่พิมพ์ในทะเบียน — ลงข้อมูลที่ /equipment (แท็บแม่พิมพ์) ก่อน (พิมพ์เลขเองได้)")
-                : f.line_name && dieFamCount === 0
+                : f.line_name && eq.lineMiss
                   /* คอมเมนต์ทีม DIE 06/10 (BENDING E50 · GOR · LWR BAR): ลิสต์ขึ้นแม่พิมพ์ LINE A มาก่อน = ดูเหมือน "ไม่มี Part Name"
                      ที่จริงไลน์นี้ยังไม่มีแม่พิมพ์ลงทะเบียนเลย ⇒ บอกตรงๆ (ห้ามปล่อยให้คนนึกว่าระบบพัง) */
                   ? <span style={{ color: 'var(--amber)' }}>{trI18n('⚠ ไลน์')} {f.line_name} {trI18n('ยังไม่มีแม่พิมพ์ลงทะเบียน — ลิสต์ด้านบนเป็นแม่พิมพ์ไลน์อื่น · แจ้งทีม DIE ลงทะเบียนที่ /equipment (แท็บแม่พิมพ์) หรือพิมพ์เลขแม่พิมพ์เองไปก่อน')}</span>
-                  : trI18n("🔨 ลิสต์แม่พิมพ์ทั้งหมด (แม่พิมพ์ของไลน์ที่เลือกขึ้นก่อน — ถอดย้ายเครื่องได้) · พิมพ์เลขเพื่อค้น")}
+                  : narrowed
+                    ? trI18n('แม่พิมพ์ที่ย้ายมาจากไลน์อื่น กด "ดูทั้งหมด"')
+                    : trI18n("🔨 ลิสต์แม่พิมพ์ทั้งหมด (แม่พิมพ์ของไลน์ที่เลือกขึ้นก่อน — ถอดย้ายเครื่องได้) · พิมพ์เลขเพื่อค้น")}
             </div>
           )}
           {/* 🔁 เตือนใบซ้ำ — **เตือนเท่านั้น ห้ามบล็อก** (เครื่องเดียวเสีย 2 เรื่องในวันเดียวเกิดได้จริง)
