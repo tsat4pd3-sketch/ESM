@@ -203,8 +203,8 @@ export default function MoOverview({ orders, ordersAt, openErr, unitOpt, inScope
             { key: 'bad', label: '30 วันขึ้นไป', color: 'var(--red)' },
           ]} />}
           {total.reported != null && total.closed != null && <UnitChart title={tr('แจ้งซ่อม เทียบกับ ปิดใบ')} note={perLabel} data={chart} bars={[
-            { key: 'reported', label: 'แจ้งซ่อม', color: 'var(--chart-1)' },
-            { key: 'closed', label: 'ปิดใบ', color: 'var(--chart-2)' },
+            { key: 'reported', label: 'แจ้งซ่อม', color: 'var(--chart-2)' },
+            { key: 'closed', label: 'ปิดใบ', color: 'var(--green)' },
           ]} />}
         </div>
       </StdOverview>
