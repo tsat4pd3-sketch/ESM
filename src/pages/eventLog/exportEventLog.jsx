@@ -286,7 +286,7 @@ export function exportPDF(logs) {
   <script>window.onload = function(){ window.print(); }</script>
   </body></html>`;
 
-  const win = window.open('', '_blank');
+  const win = window.open('', '_blank'); if (!win) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
   win.document.write(withDocFoot(html, 'cqi15_event_log'));
   win.document.close();
 }

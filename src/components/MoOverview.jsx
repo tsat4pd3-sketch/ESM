@@ -25,7 +25,7 @@ import { STALE_HARD_DAYS } from '../utils/mtnStale';
 
 const RANGE_PARAM = { scale: 'oscale', from: 'ofrom', to: 'oto' };
 const COLS = 'id, status, mtn_dept, item_type, line_name, dept_section';
-const num = { ...regTd, textAlign: 'center', fontVariantNumeric: 'tabular-nums' };
+const num = { ...regTd, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 const numTh = { ...regTh, textAlign: 'center' };
 
 /* วันทำงานเริ่ม 08:00 ไทย — ขอบเดียวกับที่หน้ารายการโหลดใบ */

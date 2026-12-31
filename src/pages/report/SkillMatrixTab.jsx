@@ -13,6 +13,7 @@ import { mergeBorrowedEmployees } from '../../utils/lineHelpers';
 import { loadLinesRes } from '../../utils/useProductionLines';
 import FilterBar from '../../components/FilterBar';
 import { tr as trI18n, dateLocale } from '../../utils/i18n';
+import { toast } from '../../components/Toast';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { pinCols } from '../../utils/pinCols';   // คอลัมน์ตรึงซ้ายหลายคอลัมน์ = วัดความกว้างจริง
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
@@ -173,7 +174,7 @@ ${catHeaderCells}
 <tr style="background:#e5e7eb">${headerCells}</tr>
 </thead><tbody>${rowsHtml}</tbody></table>
 <script>window.onload = () => window.print();</script></body></html>`;
-          const w = window.open('', '_blank'); w.document.write(withDocFoot(html, 'skill_matrix')); w.document.close();
+          const w = window.open('', '_blank'); if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; } w.document.write(withDocFoot(html, 'skill_matrix')); w.document.close();
         }} disabled={employees.length === 0} title={trI18n('ไม่มีข้อมูล')} />
         )}
         <CsvBtn onClick={() => {

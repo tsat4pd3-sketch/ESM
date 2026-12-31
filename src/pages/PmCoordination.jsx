@@ -280,7 +280,7 @@ export default function PmCoordination() {
         </div>
       ) : (
         <div className="table-sticky" style={{ overflowX: 'auto', maxHeight: 'calc(100vh - 260px)', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-          <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+          <SortTable className="m-cards rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
             <thead>
               <tr>{[tr("แผน"), tr("เครื่อง"), tr("ไลน์"), tr("ช่วงวันที่"), tr("งานถัดไป"), tr("ความคืบหน้า"), tr("สถานะ"), ''].map((h, i) => <th key={i} style={{ textAlign: 'left' }}>{tr(h)}</th>)}</tr>
             </thead>
@@ -602,8 +602,8 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
               <input value={t.description || ''} onChange={e => setTask(i, 'description', e.target.value)} placeholder={tr('เช่น Production ถอดชุด Cutting ออกจากเครื่อง')} style={inp} />
             </div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ช่วงเวลา (ถ้ามี)')}</span>
+              <div className="row-wrap-m" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <span className="full-m" style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ช่วงเวลา (ถ้ามี)')}</span>
                 <input type="time" value={t.time_from || ''} onChange={e => setTask(i, 'time_from', e.target.value)} style={{ ...inp, width: 110 }} />
                 <span style={{ color: 'var(--muted)' }}>–</span>
                 <input type="time" value={t.time_to || ''} onChange={e => setTask(i, 'time_to', e.target.value)} style={{ ...inp, width: 110 }} />

@@ -500,7 +500,7 @@ export default function WiBuilder() {
             : (
               <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
                 <div style={{ overflowX: 'auto' }}>
-                  <SortTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                  <SortTable className="m-cards" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                     <thead>
                       <tr style={{ background: 'var(--core-head)' }}>
                         {[

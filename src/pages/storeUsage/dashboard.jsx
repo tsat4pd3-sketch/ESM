@@ -187,7 +187,7 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
             </div>
           ))}
           {docs.req.length > 0 && (
-            <TableBox><SortTable limit={6} className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <TableBox><SortTable limit={6} className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr><th style={th}>{tr('ขอเมื่อ')}</th><th style={th}>CC</th><th style={th}>{tr('ผู้ขอ')}</th><th style={th}>{tr('สถานะ')}</th></tr></thead>
               <tbody>{docs.req.map(r => (
                 <tr key={r.id}><td style={td}>{fmtTs(r.created_at)}</td><td style={td}>{r.cost_center}</td><td style={td}>{r.created_by_name || '—'}</td>
@@ -235,7 +235,7 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
           : !mm.rows.length ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีรายการที่')}{tr(ST[sortBy].label)}{tr('ในช่วงนี้')}</span>
           : (
             <TableBox>
-              <SortTable limit={50} className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <SortTable limit={50} className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={th}>{tr('รายการ')}</th><th className="mat-col" style={th}>MAT</th>{!cc && <th style={th}>CC</th>}
                   {SORTS.map(s => <th key={s} style={{ ...th, textAlign: 'right', color: s === sortBy ? 'var(--text)' : th.color }}>{tr(ST[s].label)} ({tr('ครั้ง')})</th>)}
@@ -267,7 +267,7 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
       <Sec title={tr('หน่วยงาน (Cost Center) — กดแถวเพื่อดูเฉพาะหน่วยนั้น')}>
         {loadingItems ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</span> : (
           <TableBox maxHeight={420}>
-            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>Cost Center</th><th style={{ ...th, textAlign: 'right' }}>{tr('รายการ')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{tr('หมด')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ต่ำกว่า MIN')}</th>

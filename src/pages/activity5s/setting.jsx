@@ -27,7 +27,7 @@ export function Table5s({ cfg, rows, ctx, selected, onSelect, onOpen, empty }) {
   return (
     <div ref={ref} className="table-sticky" style={{ overflow: 'auto', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', ...(fitH != null ? { height: fitH, maxHeight: 'none' } : { maxHeight: '66vh' }) }}>
       {/* 🗂️ 22/12 ตารางมาตรฐาน (UI §6.25 · คลาส rec-list) — คลิก = เลือก · ดับเบิลคลิก/Enter = เปิด · Space = เลือก (พฤติกรรมเมาส์เดิม) */}
-      <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', height: fitH != null ? '100%' : undefined }}>
+      <SortTable className="m-cards rec-list" style={{ width: '100%', borderCollapse: 'collapse', height: fitH != null ? '100%' : undefined }}>
         <thead>
           <tr>{cfg.columns.map(c => <th key={c.key} style={thRec}>{tr(c.label)}</th>)}</tr>
         </thead>

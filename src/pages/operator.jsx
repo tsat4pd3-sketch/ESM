@@ -1366,12 +1366,12 @@ export default function Operator() {
             </div>}
           <div ref={tableWrapRef} className="card skill-table-wrap table-sticky"
             style={{ overflowX: 'auto', borderRadius: '0 0 8px 8px', marginTop: 0, padding: 0 /* sticky เกาะหลัง padding ⇒ มี padding = คอลัมน์ที่เลื่อนผ่านโผล่ข้างคอลัมน์ตรึง */ }}>
-            <SortTable style={{ minWidth: 560, borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ minWidth: 560, borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
-                  <th style={{ position: 'sticky', left: -1, background: 'var(--core-head)', zIndex: 14 }}>{tr('โปรไฟล์')}</th>
-                  <th style={{ position: 'sticky', left: 'var(--pin-id, 75px)', background: 'var(--core-head)', zIndex: 13 }}>ID</th>
-                  <th style={{ position: 'sticky', left: 'var(--pin-name, 145px)', background: 'var(--core-head)', zIndex: 12, boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line), 2px 0 6px rgba(0,0,0,0.08)' }}>{tr('ชื่อ')}</th>
+                  <th className="pin-off-m" style={{ position: 'sticky', left: -1, background: 'var(--core-head)', zIndex: 14 }}>{tr('โปรไฟล์')}</th>
+                  <th className="pin-off-m" style={{ position: 'sticky', left: 'var(--pin-id, 75px)', background: 'var(--core-head)', zIndex: 13 }}>ID</th>
+                  <th className="pin-only-m" style={{ position: 'sticky', left: 'var(--pin-name, 145px)', background: 'var(--core-head)', zIndex: 12, boxShadow: 'inset -1px 0 0 var(--core-grid), inset 0 -1px 0 var(--core-head-line), 2px 0 6px rgba(0,0,0,0.08)' }}>{tr('ชื่อ')}</th>
                   <th style={{ fontSize: 11, whiteSpace: 'nowrap' }}>Section</th>
                   <th style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{tr('แผนก')}</th>
                   <th style={{ fontSize: 11, whiteSpace: 'nowrap' }}>Group</th>
@@ -1383,7 +1383,7 @@ export default function Operator() {
                       {(sd.scope_division || sd.scope_section) && <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{skillScopeLabel(sd)}</div>}
                     </th>
                   ))}
-                  {!pick.on && <th style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 12, boxShadow: '-2px 0 6px rgba(0,0,0,0.15)' }}>{tr('จัดการ')}</th>}
+                  {!pick.on && <th className="pin-off-m" style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 12, boxShadow: '-2px 0 6px rgba(0,0,0,0.15)' }}>{tr('จัดการ')}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -1398,7 +1398,7 @@ export default function Operator() {
                     style={{ cursor: 'pointer', transition: 'background 0.15s', ...(!emp.is_active ? { opacity: 0.5 } : {}) }}
                     onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
                     onMouseLeave={e => e.currentTarget.style.background = ''}>
-                    <td style={{ position: 'sticky', left: -1, background: 'var(--bg2)', zIndex: 3 }}>
+                    <td className="pin-off-m" style={{ position: 'sticky', left: -1, background: 'var(--bg2)', zIndex: 3 }}>
                       <div style={{
                         display: 'inline-flex', padding: 2.5, borderRadius: 'var(--r-lg)',
                         background: !emp.is_active ? 'var(--border2)' : grade.ring,
@@ -1429,7 +1429,7 @@ export default function Operator() {
                         )}
                       </div>
                     </td>
-                    <td style={{ position: 'sticky', left: 'var(--pin-id, 75px)', background: 'var(--bg2)', zIndex: 2 }}>
+                    <td className="pin-off-m" style={{ position: 'sticky', left: 'var(--pin-id, 75px)', background: 'var(--bg2)', zIndex: 2 }}>
                       <div style={{ fontWeight: 700, color: grade.text, fontFamily: 'var(--font-display)', fontSize: 13 }}>
                         {emp.employee_id_code}
                       </div>
@@ -1442,7 +1442,7 @@ export default function Operator() {
                         {tr(grade.label)}
                       </div>
                     </td>
-                    <td style={{ position: 'sticky', left: 'var(--pin-name, 145px)', background: 'var(--bg2)', zIndex: 1, boxShadow: 'inset -1px 0 0 var(--core-grid), 2px 0 6px rgba(0,0,0,0.15)' }}>
+                    <td className="pin-only-m" style={{ position: 'sticky', left: 'var(--pin-name, 145px)', background: 'var(--bg2)', zIndex: 1, boxShadow: 'inset -1px 0 0 var(--core-grid), 2px 0 6px rgba(0,0,0,0.15)' }}>
                       <div style={{ fontWeight: 600 }}>{emp.name}</div>
                       {/* 🤝 บอกให้ชัดว่าคนนี้ "ยืมมาช่วยกะนี้" ไม่ใช่ย้ายสังกัดมาแล้ว (employees.line_id ไม่ถูกแตะ) */}
                       {emp._isHelper && (
@@ -1504,7 +1504,7 @@ export default function Operator() {
                       );
                     })}
                     {/* กันคลิกปุ่มไปเปิดการ์ดสรุปทักษะของแถว (row click ด้านบน) */}
-                    {!pick.on && <td onClick={e => e.stopPropagation()} data-tip=""
+                    {!pick.on && <td className="pin-off-m" onClick={e => e.stopPropagation()} data-tip=""
                       style={{ textAlign: 'center', position: 'sticky', right: 0, background: 'var(--bg2)', zIndex: 1, boxShadow: '-2px 0 8px rgba(0,0,0,0.18)', padding: '0 8px', cursor: 'default' }}>
                       {emp.is_active ? (
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>

@@ -208,7 +208,7 @@ function ToolBar({ tools, iconOnly = false, oneWord = false }) {
   const extra = tools.filter(t => !TOOL_ORDER.includes(t.key));
   const list = [...tools.filter(t => TOOL_ORDER.includes(t.key)).sort((a, b) => TOOL_ORDER.indexOf(a.key) - TOOL_ORDER.indexOf(b.key)), ...extra];
   return (
-    <span data-ph="toolbar" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+    <span data-ph="toolbar" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, flexWrap: 'wrap', maxWidth: '100%' }}>{/* 31/12 แถบกว้างเกินจอ (แท็บเล็ต/มือถือ) = ตกบรรทัด เดิมปุ่มท้ายหลุดขอบ */}
       {list.map(t => (
         <button key={t.key} type="button" data-tool={t.key} onClick={t.disabled ? undefined : (e) => { if (t.key === 'refresh') setSpinAt(Date.now()); t.onClick?.(e); }} disabled={!!t.disabled}
           title={tr(t.label || TOOL_LABEL[t.key]) + (t.disabled && t.why ? ` — ${tr(t.why)}` : '')} aria-label={tr(t.label || TOOL_LABEL[t.key])}
@@ -217,9 +217,9 @@ function ToolBar({ tools, iconOnly = false, oneWord = false }) {
           style={{ height: 30, padding: iconOnly ? '0 8px' : '0 12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 600, cursor: t.disabled ? 'default' : 'pointer',
             border: `1px solid ${t.active ? 'var(--accent)' : (TOOL_LINE[t.key] || 'var(--border2)')}`, background: t.active ? 'var(--accent-dim)' : (TOOL_BG[t.key] || 'var(--card)'),
             color: t.active ? 'var(--accent)' : (TOOL_INK[t.key] || 'var(--text)'), opacity: t.disabled ? 0.45 : 1, whiteSpace: 'nowrap' }}>
-          {iconOnly
+          {iconOnly && (TOOL_GLYPH[t.key] || t.glyph)
             ? <span key={t.key === 'refresh' ? spinAt : undefined} style={{ display: 'inline-flex', ...(t.key === 'refresh' && spinAt ? { animation: 'spin 0.7s ease-out 1' } : null) }}><Icon glyph={TOOL_GLYPH[t.key] || t.glyph || '📄'} size={16} /></span>
-            : tr((oneWord && TOOL_LABEL[t.key]) || t.label || TOOL_LABEL[t.key])}</button>
+            : /* 31/12 ปุ่มเฉพาะหน้าที่ไม่มีไอคอนของตัวเอง = ชื่อปุ่ม (เดิมบนมือถือเป็นรูปเอกสารเหมือนกันทุกปุ่ม แยกไม่ออก) */ tr((oneWord && TOOL_LABEL[t.key]) || t.label || TOOL_LABEL[t.key])}</button>
       ))}
     </span>
   );

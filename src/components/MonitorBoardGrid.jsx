@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import useIsMobile from '../utils/useIsMobile';
 import { getWorkDate } from '../utils/workDate';
 import {
   buildGrid, cellAt, valueAt, slSummary, gridSummary, minBreaches, firstShortDate,
@@ -39,6 +40,7 @@ import Switch from './Switch';
 const FS = 11.5;                                  // จอ TV ขั้นต่ำ 11px (UI-CONVENTIONS)
 const COL_W = 62;
 const HEAD_W = 290;
+const HEAD_W_M = 150;                             // มือถือ: ช่องพาร์ทตรึงไม่เกินครึ่งจอ ไม่งั้นบังตัวเลขที่เลื่อนมา
 
 const fmtN = (v, dec = 0) => (v === null || v === undefined || !Number.isFinite(Number(v))
   ? '–'
@@ -57,6 +59,7 @@ export default function MonitorBoardGrid({
   /* 🏬 บอร์ดสโตร์: (part) → { min, max } จาก kanban_standards — ตีสีช่องคงเหลือ · null = ไม่ตีสี */
   levelOf = null,
 }) {
+  const headW = useIsMobile() ? HEAD_W_M : HEAD_W;
   const rows = useMemo(() => rowDefs(board), [board]);
   const [winStart, setWinStart] = useState(0);
   const [q, setQ] = useState('');
@@ -265,7 +268,7 @@ export default function MonitorBoardGrid({
         <table style={{ borderCollapse: 'separate', borderSpacing: 0, fontSize: FS, width: 'max-content', minWidth: win.length >= 6 ? '100%' : undefined }}>
           <thead>
             <tr>
-              <th style={{ ...thSticky, width: HEAD_W, minWidth: HEAD_W, textAlign: 'left' }}>
+              <th style={{ ...thSticky, width: headW, minWidth: headW, textAlign: 'left' }}>
                 {tr('พาร์ท')} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>({shown.length}/{parts.length})</span>
               </th>
               {/* 08/12 (user "ตารางแถวใช้พื้นที่เปลืองมาก"): ช่อง "แถว" กว้างเท่าข้อความ (`width:1%` + nowrap) ·
@@ -334,7 +337,7 @@ export default function MonitorBoardGrid({
                 return (
                 <tr key={`${part.id}|${row.key}`} style={{ background: rowBg }}>
                   {ri === 0 ? (
-                    <td rowSpan={rows.length} style={{ ...tdSticky, width: HEAD_W, verticalAlign: 'top', background: pi % 2 ? 'var(--bg2)' : 'var(--card)' }}>
+                    <td rowSpan={rows.length} style={{ ...tdSticky, width: headW, verticalAlign: 'top', background: pi % 2 ? 'var(--bg2)' : 'var(--card)' }}>
                       {/* 08/12 (user ชี้จอจริง): ข้อความหัวพาร์ทตัวใหญ่ขึ้น · รูปย้ายไปกลางใต้ข้อความ ขยายใหญ่ (ใช้ที่ว่างใต้หัวที่สูงเท่า 7 แถว) */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         <PartHead part={part} board={board} shortAt={shortAt} racks={racks} raw={raw} level={levelOf ? levelOf(part) : null} />
@@ -460,6 +463,7 @@ export default function MonitorBoardGrid({
 
 /* หัวแถวพาร์ท — เลขที่ยาวต้อง clamp ไม่ให้ดันตารางบาน (ไฟล์จริงมีชื่อยาว 72 ตัวอักษร) */
 function PartHead({ part, board, shortAt, racks = null, raw = null, level = null }) {
+  const headW = useIsMobile() ? HEAD_W_M : HEAD_W;
   const sub = [];
   if (part.model) sub.push(part.model);
   if (part.rack) sub.push(`${tr("แร็ค")} ${part.rack}`);
@@ -475,7 +479,7 @@ function PartHead({ part, board, shortAt, racks = null, raw = null, level = null
        ไปทับช่องตัวเลขช่องแรก (วัดจริง 13/10 @390px: กล่อง 222 เนื้อหา 242 · mobilesweep "ล้นปัดไม่ได้")
        `anywhere` เพราะเลข MAT/ชื่อพาร์ทเป็นคำยาวไม่มีช่องว่างให้เบรก */
     <div style={{
-      display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, maxWidth: HEAD_W - 16,
+      display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, maxWidth: headW - 16,
       whiteSpace: 'normal', overflowWrap: 'anywhere',
     }}>
       {/* 🔴 `matText(mat, index, row)` — อาร์กิวเมนต์แรกคือ "เลข MAT" ไม่ใช่ทั้งแถว

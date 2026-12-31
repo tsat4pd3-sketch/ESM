@@ -164,7 +164,7 @@ export default function StockDiscrepancyReport() {
         <div>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{tr('สรุปรายเดือน')}</div>
           <TableBox>
-          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('เคส')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาดรวม')}</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('ยังค้าง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('คืน STORE')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ตัดหาย')}</th><th style={th} />
@@ -202,7 +202,7 @@ export default function StockDiscrepancyReport() {
           : (
             <>
             <TableBox>
-              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
                   <th style={th}>{tr('วันที่')}</th><th style={th}>{tr('พาร์ท')}</th><th className="mat-col" style={th}>MAT SAP</th><th style={th}>{tr('ไลน์')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{tr('ส่ง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('รับจริง')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ขาด')}</th>

@@ -77,7 +77,7 @@ export const ItemTds = ({ it, unit }) => <>
 /** ตารางของโมดูล (หน้าตาเดียวกันทุกหน้าย่อย) — cols = ป้ายหัวคอลัมน์ (หรือ [ป้าย, className]) · children = <tr> */
 export const Table = ({ cols, children, maxHeight }) => (
   <div className="card" style={{ ...card, padding: 0, overflow: 'auto', maxHeight }}>
-    <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+    <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
       <thead><tr>{cols.map((c, i) => { const [h, cls] = [c].flat(); return <th key={h || i} className={cls} style={{ ...th, textAlign: 'center' }}>{tr(h)}</th>; })}</tr></thead>
       <tbody>{children}</tbody>
     </SortTable>

@@ -924,7 +924,7 @@ function EfSetup({ factors, canEdit, cfgMissing, onSaved, month, isMobile }) {
             {[...factors].sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from))).map(f => (
               <tr key={f.id}>
                 <td style={{ ...td, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtDate(f.effective_from)}</td>
-                <td style={{ ...td, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{f.kg_co2e}</td>
+                <td style={{ ...td, textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{f.kg_co2e}</td>
                 <td style={{ ...tdLast, color: 'var(--text2)' }}>{f.source_ref}</td>
               </tr>
             ))}

@@ -16,6 +16,8 @@ import { OLD_DAYS } from './utils/myQueue';
 import CountBadge from './components/CountBadge';
 import { ToastContainer, toast } from './components/Toast';
 import TipHost from './components/TipHost';
+import MobileCardsHost from './components/MobileCardsHost';
+import TableScrollHost from './components/TableScrollHost';
 import ConfirmHost from './components/ConfirmHost';
 import ConnBanner from './components/ConnBanner';
 import Login from './pages/Login';
@@ -3155,6 +3157,7 @@ export default function App() {
         </Router>
       )}
       <ToastContainer />
+      <MobileCardsHost /><TableScrollHost />   {/* 📱 ตาราง → การ์ดบนมือถือ (31/12) */}
       <TipHost />   {/* 💬 tooltip กลางของ data-tip ทั้งแอป (24/12) */}
       <ConfirmHost />   {/* ❓ กล่องยืนยันกลาง (แทน window.confirm ทั้งระบบ · 18/11) */}
       {/* ⚠️ ต่อฐานข้อมูลไม่ได้ต้องเขียนบนจอ ห้ามปล่อยให้หมุนค้างเงียบ (21/10 · utils/connGuard.js) */}

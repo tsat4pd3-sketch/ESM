@@ -73,7 +73,7 @@ export function TxnHistory({ cc, month, tick, q, onLoaded, plain }) {
       </FilterBar>
       {!loading && !rows.length ? <div style={muted}>{tr('ไม่มีความเคลื่อนไหวในเดือนนี้')}</div> : (
         <TableBox>
-          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('เวลา')}</th><th style={th}>{tr('ชนิด')}</th><th style={th}>{tr('วัสดุ')}</th><th className="mat-col" style={th}>MAT</th><th className="mat-col" style={th}>{tr('หน่วย')}</th><th style={th}>Cost Center</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('สโตร์ ±')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('แผนก ±')}</th>
@@ -130,7 +130,7 @@ export function DocHistory({ cc, month, tick, q, onLoaded }) {
       <div style={muted}>{loading ? tr('กำลังโหลด…') : `${rows.length} ${tr('ใบ')} · ${tr('ใบจอง = ของเดือนที่เลือก · ใบขอเบิก = ที่จบในเดือนที่เลือก')}`}</div>
       {!loading && !rows.length ? <div style={muted}>{tr('ยังไม่มีใบที่จบแล้วในเดือนนี้')}</div> : (
         <TableBox>
-          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('ใบ')}</th><th style={th}>Cost Center</th><th style={th}>{tr('ผู้เปิดใบ')}</th>
               <th style={th}>{tr('สถานะ')}</th><th style={th}>{tr('เหตุผล / ตีกลับเพราะ')}</th><th style={th}>{tr('อัปเดตล่าสุด')}</th>

@@ -80,7 +80,7 @@ export default function InfoMore({
   const fs = Math.max(11, size);
 
   return (
-    <span data-infomore="1" ref={wrapRef}
+    <span data-infomore={lead ? 'lead' : '1'} ref={wrapRef}
       style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: size, color: 'var(--text2)', lineHeight: 1.65, ...style }}
       onMouseEnter={() => canHover() && setHover(true)}
       onMouseLeave={() => setHover(false)}>

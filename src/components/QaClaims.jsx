@@ -237,7 +237,7 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
       )}
 
       <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-        <table className="rec-list tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
+        <table className="m-cards rec-list tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
           <thead style={{ background: 'var(--bg2)' }}>
             <tr>
               <RegSortTh k="no" sort={sort} onSort={setSort}>{tr("เลขเคลม")}</RegSortTh>

@@ -31,6 +31,8 @@ import ScanWedgeGuard from '../src/components/ScanWedgeGuard'
 import { ToastContainer } from '../src/components/Toast'
 import { installThaiDateFields } from '../src/utils/thaiDateField'
 import TipHost from '../src/components/TipHost'
+import MobileCardsHost from '../src/components/MobileCardsHost'
+import TableScrollHost from '../src/components/TableScrollHost'
 import ConfirmHost from '../src/components/ConfirmHost'   // ❓ กล่องยืนยันกลาง (18/11) — ไม่มี = askConfirm ถอยไป window.confirm แล้ว sweep วัดกล่องในแอปไม่ได้
 import '../src/styles/fonts.css'
 import '../src/index.css'
@@ -241,7 +243,7 @@ function App(){
           {CORE_SHELL && !matchMedia('(max-width:768px)').matches /* มือถือไม่มีแถบบน เหมือน App จริง */ && <TopHeader navItem={NAV_ITEMS.find(n => n.to === String(ENTRY).split('?')[0])} pathname={String(ENTRY).split('?')[0]} userName="2102899 ตัวอย่าง ผู้ใช้" />}
           <ScrollHint/><EB><Suspense fallback={<div>loading</div>}>{C ? <C {...(VARIANTS[name] || {})}/> : null}</Suspense></EB>
           {/* ToastContainer ต้องมีในหน้าปกติด้วย (05/10) — เดิมมีแค่ใน FeedbackLab ⇒ toast จากหน้าอื่น (เช่น "ขอบเขตนอกสังกัด" ของบอร์ด KPI) ไม่โผล่ ตรวจอัตโนมัติไม่ได้ */}
-          <ToastContainer/><ConfirmHost/><TipHost/>
+          <ToastContainer/><ConfirmHost/><MobileCardsHost/><TableScrollHost /><TipHost/>
         </main>
         {/* 📺 ?tvshell=1 — กรอบจอ TV (16/10) · แถบบน + body.esm-tv-shell เหมือนบัญชี display ในแอปจริง */}
         {TV_SHELL && <Suspense fallback={null}><TvShellHarness/></Suspense>}

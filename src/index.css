@@ -1387,7 +1387,7 @@ body.esm-tv-shell .tv-hide { display: none !important; }
    สูงเท่ากันทุกปุ่ม (34px) · ไม่มี emoji ในป้าย — ไอคอน (ถ้ามี) เป็น SVG/ตัวอักษรเดียวสีเดียวกับป้าย */
 .pg-btn { height: 34px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--border2);
   background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
-  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 .pg-btn.primary { background: var(--accent); background-image: linear-gradient(180deg, var(--accent-top), var(--accent-bot)); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .pg-btn.danger  { border-color: var(--red); color: var(--red); }
 /* ปุ่มคำสั่งขนาดเล็กในแถวตาราง/การ์ด/แถบเครื่องมือ (06/11 · UI §6.35) — มุมเดียวกับ .pg-btn · ห้ามเขียน borderRadius เองที่ปุ่ม */
@@ -1743,3 +1743,87 @@ td:has(> .st-badge:only-child) { text-align: center !important; }
   .filter-bar.has-trail > .spacer { display: none; }
   .filter-bar.has-trail > .extra-slot { margin-left: 0; }
 }
+/* 📱 31/12 ตาราง → การ์ดบนมือถือ (`table.m-cards` + `MobileCardsHost` · ui-standard §13 · UI §6.83) — จอคอมไม่เกี่ยว
+   `!important` เพราะหน้าตั้ง padding/minWidth/พื้นแบบ inline ที่ th/td/table */
+@media screen and (max-width: 768px) {
+  [data-mc-box] { overflow: visible !important; max-height: none !important; height: auto !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  /* width 0 + min 100% = ไม่ดันกล่องแม่ที่เป็น grid ให้กว้างเกินจอ */
+  table.m-cards[data-mc] { display: block; width: 0 !important; min-width: 100% !important; font-size: 13px; }
+  table.m-cards[data-mc] > :is(tbody, tfoot) { display: block; }
+  /* หัวตาราง = แถวปุ่มเรียงแถวเดียว ปัดข้างได้ · ไม่มีปุ่มเรียง = ซ่อน */
+  table.m-cards[data-mc] > thead { display: none; }
+  table.m-cards[data-mc="sort"] > thead { display: block; margin-bottom: 8px; }
+  table.m-cards[data-mc="sort"] > thead > tr { display: flex; gap: 6px; overflow-x: auto; background: none !important; scrollbar-width: none; }
+  table.m-cards[data-mc="sort"] > thead > tr > th { display: none; }
+  table.m-cards[data-mc="sort"] > thead > tr > th[aria-sort] { display: block; position: static !important; flex: 0 0 auto; width: auto !important; min-width: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  table.m-cards[data-mc] > thead .ui-sort-btn { min-height: 36px; padding: 0 20px 0 12px; border: 1px solid var(--border2); border-radius: 999px; background: var(--card); font-size: 12.5px; }
+  table.m-cards[data-mc] > thead .ui-sort-btn.sorted { border-color: var(--accent); background: var(--accent-dim); }
+  table.m-cards[data-mc] > thead .ui-sort-arrows { right: 7px !important; opacity: 1; }
+  table.m-cards[data-mc] > tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; grid-auto-flow: row dense; align-items: start; padding: 12px; margin-bottom: 8px;
+    border: 1px solid var(--border2) !important; border-radius: var(--r-md); background: var(--card); }
+  table.m-cards[data-mc] > tbody > tr > td { display: block; position: static !important; width: auto !important; min-width: 0 !important; max-width: none !important; padding: 0 !important;
+    border: 0 !important; background: none !important; box-shadow: none !important; text-align: left !important; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; }
+  table.m-cards[data-mc] > tbody > tr > td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 1px; font-size: 11.5px; font-weight: 700; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.m-cards[data-mc] > tbody > tr > td:is([data-mc="title"], [data-mc="title-full"], [data-mc="side"])::before { content: none; }
+  table.m-cards[data-mc] > tbody > tr > td[data-mc="hide"] { display: none; }
+  table.m-cards[data-mc] > tbody > tr > td:is([data-mc="full"], [data-mc="act"], [data-mc="title-full"]) { grid-column: 1 / -1; }
+  table.m-cards[data-mc] > tbody > tr > td:is([data-mc="title"], [data-mc="title-full"]) { order: -2; font-size: 15px; font-weight: 800; }
+  table.m-cards[data-mc] > tbody > tr > td[data-mc="side"] { order: -1; justify-self: end; max-width: 100% !important; text-align: right !important; }
+  /* ปุ่มท้ายแถว = แถวล่างของการ์ด กดด้วยนิ้วได้ */
+  table.m-cards[data-mc] > tbody > tr > td[data-mc="act"] { order: 9; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; overflow: visible; }
+  table.m-cards[data-mc] > tbody > tr > td[data-mc="act"] > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  table.m-cards[data-mc] > tbody > tr > td[data-mc="act"] :is(button, a) { min-height: 40px; min-width: 44px; }
+  table.m-cards[data-mc] > tfoot > tr { display: block; }
+  table.m-cards[data-mc] > tfoot > tr > td { display: block; position: static; }
+  table.m-cards[data-mc] > tfoot.tbl-pager > tr > td { border: 1px solid var(--border); border-radius: var(--r-md); }
+}
+/* 📊 31/12 การ์ดตัวเลข (KpiTile) บนมือถือ = 2 คอลัมน์เสมอ (ui-standard §13 แบบ D) — เดิม minmax(170px) ไม่พอดี 2 ช่องที่จอ 360 ตกเป็นคอลัมน์เดียว */
+@media screen and (max-width: 768px) {
+  :has(> .kpi-tile + .kpi-tile) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+/* 🔧 31/12 จุดที่ล้น/ถูกบีบบนมือถือและแท็บเล็ต (ตรวจทุกหน้า 360 · 800 · 1024) */
+@media screen and (max-width: 1024px) {
+  /* แถบเครื่องหยุดบน /dashboard — ข้อความยาวตกบรรทัดในกล่องของแถว ไม่ดันกล่องออกนอกจอ */
+  .dt-alarm-banner > div:last-child > div { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; box-sizing: border-box; max-width: 100%; }
+  /* ชื่อหน่วยในผังองค์กร: ชื่อเต็มแถวก่อน รายละเอียดลงบรรทัดถัดไป (เดิมรายละเอียดกินที่จนชื่อหาย) */
+  div:has(> .node-meta) { flex-wrap: wrap; }
+  .node-meta { flex-shrink: 1 !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media screen and (min-width: 769px) and (max-width: 1024px) {
+  .qa-pick { grid-template-columns: 2fr 1fr 1fr !important; }   /* แถบเลือกใบตรวจ QC 5 ช่องไม่พอดี → 2 แถว */
+  .seg { flex-wrap: wrap; height: auto; flex-shrink: 1; max-width: 100%; }
+  .seg > button { min-height: var(--ctl-h); flex: 1 1 auto; }
+  .seg.seg-sm { height: auto; }
+  .seg.seg-sm > button { min-height: 28px; }
+}
+@media screen and (max-width: 768px) {
+  :root { --hint-h: 32px; }   /* ป้ายลอยมุมล่าง หลบปุ่ม "เลื่อนลงดูต่อ" */
+  .oee-side { flex: 1 1 100% !important; }
+}
+/* 📌 31/12 ตารางเลื่อน: หัวค้างบน + ช่องแรกค้างซ้าย (`TableScrollHost` · UI §6.84) */
+[data-tbox] { max-height: calc(100vh - 210px); }
+table[data-stick] > thead { position: sticky; top: var(--pin-top, 0); z-index: 10; }
+table[data-stick] > thead > tr > :is(th, td) { background-color: var(--core-head); }
+table[data-pin] > :is(thead, tbody, tfoot) > tr > [data-pc] {
+  position: sticky !important; left: var(--pin-l, 0) !important; z-index: 2;
+  background-color: var(--card) !important; background-image: linear-gradient(var(--pin-t, transparent), var(--pin-t, transparent)) !important;
+}
+table[data-pin] > thead > tr > [data-pc] { z-index: 12 !important; background-color: var(--core-head) !important; background-image: none !important; }
+table[data-pin] > tbody > tr > [data-pc="last"] { box-shadow: inset -1px 0 0 var(--border2) !important; }
+table[data-pin] > tbody > tr.row-pick.picked > [data-pc] { background-color: var(--core-pick) !important; }
+@media (hover: hover) and (pointer: fine) { table[data-pin] > tbody > tr:hover > [data-pc] { background-color: var(--core-pick) !important; } }
+/* มือถือ: ข้อความแจ้งผลกว้างตามข้อความ (กลางจอด้วย left:50% = เดิมถูกบีบเหลือครึ่งจอ) · แถวกรอกในป๊อปอัปที่ยาวเกินจอให้ตัดลงบรรทัด */
+@media (max-width: 768px) { .toast-box { width: max-content; max-width: 92vw; } .row-wrap-m { flex-wrap: wrap; } .row-wrap-m > .full-m { flex: 1 1 100% !important; min-width: 0; } }
+/* ข้อความนำของ ⓘ ที่มีหลายชิ้น: บนมือถือไหลเป็นย่อหน้าเดียว (inline-flex บีบเป็นหลายคอลัมน์แคบ) */
+@media (max-width: 768px) { [data-infomore="lead"] { display: inline !important; } }
+@media (max-width: 768px) { table[data-pin="cap"] > tbody > tr > [data-pc] { width: 45vw !important; max-width: 45vw !important; } }
+/* ตารางที่ตรึงหลายคอลัมน์ในหน้า (พนักงาน): มือถือตรึงแค่ช่องชื่อ ไม่งั้นช่องตรึงกินเต็มจอ คอลัมน์กลางเลื่อนมาก็มองไม่เห็น */
+@media (max-width: 768px) {
+  .pin-off-m { left: auto !important; right: auto !important; box-shadow: none !important; }
+  th.pin-off-m { z-index: 10 !important; } td.pin-off-m { z-index: 0 !important; }
+  .pin-only-m { left: -1px !important; max-width: 45vw !important; }
+  th.pin-only-m { z-index: 14 !important; } td.pin-only-m { z-index: 3 !important; overflow: hidden; text-overflow: ellipsis; }
+}
+/* ช่องแรกกว้างเกินครึ่งจอ (มือถือ) = ตัดด้วย … ไม่งั้นบังข้อมูลที่เลื่อนมา */
+table[data-pin="cap"] > tbody > tr > [data-pc] { width: 45vw; max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table[data-pin="cap"] > tbody > tr > [data-pc] > * { max-width: calc(45vw - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

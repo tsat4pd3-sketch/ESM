@@ -144,7 +144,7 @@ function KpiPanel({ head, k, year, err, unitWord, statsExtra, chartA, chartB, co
           <b style={{ fontSize: 13, color: 'var(--text)' }}>{tr('รายการที่ยังไม่เสร็จ')} ({todo.length})</b>
           {todo.length ? (
             <div style={{ overflowX: 'auto', maxHeight: 320, overflowY: 'auto' }}>
-              <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>{cols.map(h => <th key={h} style={{ ...th, position: 'sticky', top: 0 }}>{tr(h)}</th>)}</tr></thead>
                 <tbody>{todo.map(i => <tr key={i.act_std_issue || i.id}>{rowOf(i).map((c, n) => <td key={n} style={td}>{c}</td>)}</tr>)}</tbody>
               </SortTable>
@@ -219,7 +219,7 @@ export default function Follow5s({ year, yearPick, tick, onLoaded }) {
           <Card head="รอบตรวจตามแผน" err={d.roundErr}>
             {d.rounds && (d.rounds.length ? (
               <div style={{ overflowX: 'auto' }}>
-                <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead><tr>
                     {['รอบ', 'ช่วงวันที่', 'สถานะรอบ', 'พื้นที่ตามแผน', 'Self ก่อนรอบ', 'Committee ตรวจแล้ว', 'ค้าง (พ้นช่วง)'].map(h => <th key={h} style={th}>{tr(h)}</th>)}
                   </tr></thead>

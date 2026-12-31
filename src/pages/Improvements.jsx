@@ -1806,7 +1806,7 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 10 }}>
               {tr("ใบพิมพ์ 8 ช่อง (A3 แนวนอน จบใน 1 หน้า")}): {secs.map(s => (
-                <span key={s.key} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
+                <span key={s.key} style={{ marginRight: 6, display: 'inline-block', maxWidth: '100%' }}>
                   <b style={{ color: s.meta.color }}>{s.no}. {s.title}</b> <span style={{ opacity: 0.7 }}>({s.meta.label})</span>
                 </span>
               ))}

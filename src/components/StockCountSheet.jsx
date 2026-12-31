@@ -370,7 +370,7 @@ export default function StockCountSheet({ role, scope }) {
 
             {roundOpen && (
               <TableBox maxHeight="48vh" style={{ marginTop:10 }}>
-                <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
+                <SortTable className="m-cards tbl-line" style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
                   <thead><tr>
                     {[tr('ไลน์/คลัง'), tr('ต้องนับ'), tr('ติดลบ'), tr('นับล่าสุด'), tr('ปรับยอดหลังนับ'), tr('สถานะ')].map((h, i) => (
                       <th key={h} style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1,
@@ -482,7 +482,7 @@ export default function StockCountSheet({ role, scope }) {
               </div>
             ) : (
             <TableBox maxHeight="60vh">
-              <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
+              <SortTable className="m-cards tbl-line" style={{ width:'100%', borderCollapse:'collapse', minWidth:620 }}>
                 <thead><tr>
                   {/* ยุบ "ชื่อชิ้นงาน + MAT" เป็นคอลัมน์เดียว — <MatLabel> ให้ครบ Part No./ชื่อ/MAT ในที่เท่าเดิม (30/09) */}
                   <th style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1 }}>{tr('ชิ้นงาน')}</th>
@@ -621,7 +621,7 @@ export default function StockCountSheet({ role, scope }) {
           <>
             {showGap && !!shipGap.open.length && (
               <TableBox maxHeight="42vh" style={{ marginBottom:10 }}>
-                <SortTable className="tbl-line" limit={200} style={{ width:'100%', borderCollapse:'collapse', minWidth:640 }}>
+                <SortTable className="m-cards tbl-line" limit={200} style={{ width:'100%', borderCollapse:'collapse', minWidth:640 }}>
                   <thead><tr>
                     {[tr("วันส่ง"), tr("ลูกค้า"), 'MAT', tr("จำนวน"), tr("คงเหลือหลังหัก")].map((h, i) => (
                       <th key={h} style={{ ...th, position:'sticky', top:0, background:'var(--card)', zIndex:1,

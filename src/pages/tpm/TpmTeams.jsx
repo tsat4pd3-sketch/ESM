@@ -58,7 +58,7 @@ function PanelHead({ title, cap }) {
 function Table({ head, children, minWidth = 860 }) {
   return (
     <div style={{ overflowX: 'auto' }}>
-      <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>
+      <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>
         <thead><tr>{head.map((h, i) => (typeof h === 'string' ? <th key={i} style={th}>{h}</th> : <th key={i} style={h.r ? thR : th}>{h.t}</th>))}</tr></thead>
         <tbody>{children}</tbody>
       </SortTable>

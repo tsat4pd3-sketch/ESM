@@ -3225,7 +3225,7 @@ function OeeTargetModal({ groups, targets, fullName, onClose, onSaved }) {
                   {' · '}<strong style={{ color: 'var(--green)' }}>OEE {secOee(list) ?? '—'}</strong>
                 </span>
               </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table className="m-cards" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ fontSize: 11.5, background: 'var(--core-head)', color: 'var(--text)' }}>
                     <th style={{ textAlign: 'left', padding: '8px 8px', boxShadow: 'inset 0 -1px 0 var(--core-head-line), inset -1px 0 0 var(--core-grid)' }}>{trI18n('กรุ๊ป / ไลน์หลัก')}</th>
