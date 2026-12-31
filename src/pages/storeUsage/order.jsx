@@ -14,7 +14,7 @@ import { xlsxDocName } from '../../utils/csvDoc';
 import { lineValue } from '../../utils/storeUsage';
 import { combineBookings, maxCheck, orderStage, orderSteps, ORDER_META, DECISION_META } from '../../utils/suFlow';
 import { tr } from '../../utils/i18n';
-import { card, inp, td, num, fmt, fmtTs, muted, Chip, Notice, ItemLabel, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
+import { inp, td, num, fmt, fmtTs, muted, Chip, Notice, ItemLabel, ItemTds, ITEM_COLS, Table, QtyInput, SuBar, Body, Blank, useSuPick, useSuTools, PICK_FIRST } from './suUi';
 import Field from '../../components/Field';
 import { BOOK_COLS, ORDER_LINE_COLS, loadBookingLines, loadRequestLines, loadOnOrder, orderLeft, ccLabel, hit, NOT_KEEPER } from './suData';
 import SuItemPick from './itemPick';
@@ -145,10 +145,10 @@ export default function OrderTab({ lead, month, ccRows, q, tick, uid, fullName, 
       {!keeper && <Notice tone="info">{tr(NOT_KEEPER)}</Notice>}
       {keeper && nWait > 0 && <Notice tone="warn">{tr('รอตัดสินเกิน MAX')} {nWait} {tr('รายการ — ยังไม่รวมในจำนวนสั่ง')}</Notice>}
       {!data ? <Blank>{tr('กำลังโหลด…')}</Blank> : !rows.length ? !failed && <Blank>{q || stF ? tr('ไม่พบรายการที่ค้นหา') : `${tr('ยังไม่มีหน่วยงานส่งจองรอบ')} ${month}`}{drafts ? ` · ${tr('ยังเป็นร่าง')} ${drafts} ${tr('ใบ')}` : ''}</Blank> : (
-        <Table cols={['รายการ', 'จากกี่หน่วยงาน', 'จองรวม', 'สโตร์มี', 'จำนวนสั่ง', 'ได้รับแล้ว', 'ค้างรับ', 'สถานะ']} maxHeight={cur ? 380 : undefined}>
+        <Table cols={[...ITEM_COLS, 'จากกี่หน่วยงาน', 'จองรวม', 'สโตร์มี', 'จำนวนสั่ง', 'ได้รับแล้ว', 'ค้างรับ', 'สถานะ']} maxHeight={cur ? 380 : undefined}>
           {rows.map(a => (
             <tr key={a.item_id} {...pick.row(a)}>
-              <td style={td}><ItemLabel it={a.it} sub={Number(a.it.pack_qty) > 1 ? `${tr('แพ็กละ')} ${fmt(a.it.pack_qty)}` : a.it.uom} /></td>
+              <ItemTds it={a.it} unit={Number(a.it.pack_qty) > 1 ? `${tr('แพ็กละ')} ${fmt(a.it.pack_qty)}` : a.it.uom || ''} />
               <td style={num}>{a.extra || !a.depts ? tr('เพิ่มเอง') : a.depts}</td><td style={num}>{fmt(a.booked)}</td><td style={num}>{fmt(a.it.store_qty)}</td>
               <td style={num}>{keeper && !failed && (a.qty > 0 || a.need > 0 || a.extra || a.text !== '')
                 ? <QtyInput bad={a.bad} value={a.text} onChange={e => setQty(a.item_id, { qty: e.target.value })} aria-label={`${tr('จำนวนสั่ง')} ${a.it.name}`} /> : a.ordered > 0 ? fmt(a.ordered) : a.need == null ? '—' : fmt(a.qty)}
@@ -159,7 +159,7 @@ export default function OrderTab({ lead, month, ccRows, q, tick, uid, fullName, 
         </Table>)}
 
       {cur && (
-        <div style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' }}><b>{cur.it.name}</b>
             <span style={muted}>{[cur.otherLeft > 0 && `${tr('รวมค้างจ่ายรอบอื่น/ใบเบิก')} ${fmt(cur.otherLeft)}`, cur.need == null && tr('ไม่รู้ยอดในสโตร์ — นับที่ คลัง › ปรับสต๊อก ก่อน'), cur.it.order_rule, ...cur.orders.map(l => `${l.su_orders.order_no} · ${l.su_orders.created_by_name || ''} ${fmtTs(l.su_orders.created_at)}${l.close_reason ? ` · ${tr('เลิกรอ:')} ${l.close_reason}` : ''}`)].filter(Boolean).join(' · ')}</span></div>
           <StepFlow steps={orderSteps(cur.stage)} waiting={ORDER_META[cur.stage]?.wait && tr(ORDER_META[cur.stage].wait)} />

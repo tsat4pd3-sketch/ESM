@@ -56,8 +56,8 @@ export default function EdpInventory() {
       {groups.length === 0 ? (
         <div style={{ padding: 24, color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มีงานค้างที่ร้านชุบ — ทุกใบรับกลับครบแล้ว')}</div>
       ) : groups.map(g => (
-        <div key={g.vendor} style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 12, overflowX: 'auto' }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 6 }}>
+        <div key={g.vendor} style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', overflowX: 'auto' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '10px 12px', borderBottom: '1px solid var(--border)' }}>
             <b style={{ fontSize: 14 }}>{g.vendor}</b>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{fmt(g.open)} {tr('ชิ้น')} · {g.orders} {tr('ใบ')}{g.leadDays != null ? ` · lead time ${g.leadDays} ${tr('วัน')}` : ''}</span>
           </div>

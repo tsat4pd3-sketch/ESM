@@ -11,7 +11,8 @@ import FilterBar from '../../components/FilterBar';
 import { ALL } from '../../utils/filterLabels';
 import { addMonthsKey } from '../../utils/storeUsage';
 import { tr } from '../../utils/i18n';
-import { th, td as suTd, muted, mono, fmt, fmtTs, Notice as Note, DocChip } from './suUi';
+import { th, td as suTd, muted, fmt, fmtTs, Notice as Note, DocChip, ItemTds } from './suUi';
+import TableBox from '../../components/TableBox';
 
 const LIMIT = 1000;
 /* สไตล์/ตัวจัดรูป/ชิป = ./suUi.jsx (08/12 · ห้ามประกาศซ้ำ) · ตารางประวัติจัดชิดบน */
@@ -71,10 +72,10 @@ export function TxnHistory({ cc, month, tick, q, onLoaded, plain }) {
         <span style={muted}>{loading ? tr('กำลังโหลด…') : `${rows.length} ${tr('รายการ')}${rows.length < all.length ? ` (${tr('ตัวกรองซ่อน')} ${all.length - rows.length})` : ''}`}</span>
       </FilterBar>
       {!loading && !rows.length ? <div style={muted}>{tr('ไม่มีความเคลื่อนไหวในเดือนนี้')}</div> : (
-        <div style={{ overflowX: 'auto' }}>
-          <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <TableBox>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
-              <th style={th}>{tr('เวลา')}</th><th style={th}>{tr('ชนิด')}</th><th style={th}>{tr('วัสดุ')}</th><th style={th}>Cost Center</th>
+              <th style={th}>{tr('เวลา')}</th><th style={th}>{tr('ชนิด')}</th><th style={th}>{tr('วัสดุ')}</th><th className="mat-col" style={th}>MAT</th><th className="mat-col" style={th}>{tr('หน่วย')}</th><th style={th}>Cost Center</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('สโตร์ ±')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('แผนก ±')}</th>
               <th style={{ ...th, textAlign: 'right' }}>{tr('มูลค่า')}</th><th style={th}>{tr('โดย')}</th><th style={th}>{tr('หมายเหตุ')}</th>
             </tr></thead>
@@ -82,7 +83,7 @@ export function TxnHistory({ cc, month, tick, q, onLoaded, plain }) {
               <tr key={r.id}>
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtTs(r.created_at)}</td>
                 <td style={td}>{tr(TXN_KIND[r.kind] || r.kind)}{r.ref_kind ? <div style={{ ...muted, fontSize: 11 }}>{r.ref_kind === 'booking' ? tr('ตามใบจอง') : tr('ตามใบขอเบิก')}</div> : null}</td>
-                <td style={td}><div style={{ fontWeight: 600 }}>{r.su_items?.name || '—'}</div><div style={{ ...muted, ...mono, fontSize: 11 }}>MAT {r.su_items?.mat_no} · {r.su_items?.uom}</div></td>
+                <ItemTds it={r.su_items} unit={r.su_items?.uom || ''} />
                 <td style={td}>{r.cost_center || '—'}</td>
                 <td style={num}>{Number(r.store_delta) ? signed(r.store_delta) : '—'}</td>
                 <td style={num}>{Number(r.cc_delta) ? signed(r.cc_delta) : '—'}</td>
@@ -91,7 +92,7 @@ export function TxnHistory({ cc, month, tick, q, onLoaded, plain }) {
                 <td style={{ ...td, ...muted }}>{r.note || ''}</td>
               </tr>))}</tbody>
           </SortTable>
-        </div>
+        </TableBox>
       )}
     </div>
   );
@@ -128,8 +129,8 @@ export function DocHistory({ cc, month, tick, q, onLoaded }) {
       {state.err && <Note tone="bad">{tr('โหลดใบไม่สำเร็จ:')} {state.err}</Note>}
       <div style={muted}>{loading ? tr('กำลังโหลด…') : `${rows.length} ${tr('ใบ')} · ${tr('ใบจอง = ของเดือนที่เลือก · ใบขอเบิก = ที่จบในเดือนที่เลือก')}`}</div>
       {!loading && !rows.length ? <div style={muted}>{tr('ยังไม่มีใบที่จบแล้วในเดือนนี้')}</div> : (
-        <div style={{ overflowX: 'auto' }}>
-          <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <TableBox>
+          <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={th}>{tr('ใบ')}</th><th style={th}>Cost Center</th><th style={th}>{tr('ผู้เปิดใบ')}</th>
               <th style={th}>{tr('สถานะ')}</th><th style={th}>{tr('เหตุผล / ตีกลับเพราะ')}</th><th style={th}>{tr('อัปเดตล่าสุด')}</th>
@@ -144,7 +145,7 @@ export function DocHistory({ cc, month, tick, q, onLoaded }) {
                 <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtTs(r.updated_at)}</td>
               </tr>))}</tbody>
           </SortTable>
-        </div>
+        </TableBox>
       )}
     </div>
   );

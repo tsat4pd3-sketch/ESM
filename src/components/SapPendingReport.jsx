@@ -14,6 +14,7 @@ import { checkWriteRows } from '../utils/dbWrite';
 import { summarizeSapPending } from '../utils/sapPending';
 import { toast } from './Toast';
 import MatLabel from './MatLabel';
+import TableBox from './TableBox';
 import SearchInput from './SearchInput';
 import { useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่องค้นหา → Tool Bar ขวาบนของหน้า
 import Segmented from './Segmented';
@@ -92,14 +93,15 @@ export default function SapPendingReport() {
       </div>
 
       {view === 'open' && parts.length > 0 && (
-        <div style={card}>
+        <div>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{tr('สรุปรายพาร์ท')}</div>
+          <TableBox>
           <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={th}>{tr('พาร์ท')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ค้างตัด')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ใบ')}</th><th style={th}>{tr('ไลน์')}</th><th style={th}>{tr('ค้างตั้งแต่')}</th></tr></thead>
+            <thead><tr><th style={th}>{tr('พาร์ท')}</th><th className="mat-col" style={th}>MAT SAP</th><th style={{ ...th, textAlign: 'right' }}>{tr('ค้างตัด')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ใบ')}</th><th style={th}>{tr('ไลน์')}</th><th style={th}>{tr('ค้างตั้งแต่')}</th></tr></thead>
             <tbody>
               {parts.map(p => (
                 <tr key={p.mat_no}>
-                  <td style={td}><MatLabel mat={p.mat_no} name={p.part_name} /></td>
+                  <td style={td}><MatLabel mat={p.mat_no} name={p.part_name} split /></td><td className="mat-col" style={td}>{p.mat_no}</td>
                   <td style={{ ...td, textAlign: 'right', fontWeight: 900, color: 'var(--amber)' }}>{fmt(p.qty)}</td>
                   <td style={{ ...td, textAlign: 'right' }}>{fmt(p.slips)}</td>
                   <td style={td}>{p.lines.join(', ')}</td>
@@ -108,24 +110,26 @@ export default function SapPendingReport() {
               ))}
             </tbody>
           </table>
+          </TableBox>
         </div>
       )}
 
-      <div style={card}>
+      <div style={list.length && !loading ? undefined : card}>
         <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{view === 'open' ? tr('รายใบที่ยังค้าง') : tr('รายใบที่เคลียร์แล้ว')}</div>
         {loading ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
           : !list.length ? <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{view === 'open' ? tr("ไม่มียอดค้างตัด SAP") : tr("ยังไม่มีใบที่เคลียร์")}{hidden > 0 ? ` · ${tr("ซ่อนอยู่")} ${hidden} ${tr("ใบ (ไม่ตรงคำค้น")})` : ''}</div>
           : (
             <>
+              <TableBox>
               <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr>
-                  <th style={th}>{tr('พาร์ท')}</th><th style={th}>{tr('ไลน์')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ส่ง')}</th>
+                  <th style={th}>{tr('พาร์ท')}</th><th className="mat-col" style={th}>MAT SAP</th><th style={th}>{tr('ไลน์')}</th><th style={{ ...th, textAlign: 'right' }}>{tr('ส่ง')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{tr('ค้างตัด')}</th><th style={th}>{tr('สาเหตุ')}</th><th style={th}>{tr('จดเมื่อ/โดย')}</th><th style={th} />
                 </tr></thead>
                 <tbody>
                   {list.map(r => (
                     <tr key={r.id}>
-                      <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} /></td>
+                      <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} split /></td><td className="mat-col" style={td}>{r.mat_no}</td>
                       <td style={td}>{r.line_name}</td>
                       <td style={{ ...td, textAlign: 'right' }}>{fmt(Number(r.picked_qty) > 0 ? r.picked_qty : r.request_qty)}</td>
                       <td style={{ ...td, textAlign: 'right', fontWeight: 900, color: r.sap_cleared_at ? 'var(--muted)' : 'var(--amber)' }}>{fmt(r.sap_pending_qty)}</td>
@@ -145,6 +149,7 @@ export default function SapPendingReport() {
                   ))}
                 </tbody>
               </table>
+              </TableBox>
               {hidden > 0 && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>{tr('ซ่อนอยู่')} {hidden} {tr('ใบ (ไม่ตรงคำค้น)')}</div>}
             </>
           )}

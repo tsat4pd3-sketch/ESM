@@ -12,7 +12,7 @@ import NoticeBar from '../../components/NoticeBar';
 import FilterBar from '../../components/FilterBar';
 import { usePageTools } from '../../components/Page';
 import useRowPick from '../../components/RowPick';
-import { toneDim, toneVar } from '../../utils/statusTone';
+import { toneDim, toneLine, toneVar } from '../../utils/statusTone';
 import { fmtDateTime } from '../../utils/dateFormat';
 import { STOCK_STATUS_META, DOC_STATUS_META } from '../../utils/storeUsage';
 import { tr } from '../../utils/i18n';
@@ -39,9 +39,9 @@ export const fmt = (n, d = 2) => (n == null || n === '' || !Number.isFinite(Numb
 export const fmtTs = (ts) => (ts ? fmtDateTime(ts) || '—' : '—');
 
 /* ── ชิ้นส่วน ── */
-/** ชิปสถานะ = พื้น -dim + ตัวสี (หน้าตาเดียวกับชิปสถานะใน /line-stock) */
+/** ชิปสถานะ = `.ui-badge` ของ UI STD: พื้นจาง + ตัวสี + เส้นขอบสีเดียวกัน ทรงเม็ดยา (30/12 · user "ชุดสีไม่ std") */
 export function Chip({ tone = 'none', children, title }) {
-  return <span className="st-badge" title={title} style={{ display: 'inline-block', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-md)', background: toneDim(tone), color: toneVar(tone), whiteSpace: 'nowrap' }}>{children}</span>;
+  return <span className="st-badge" title={title} style={{ display: 'inline-block', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--r-pill)', background: toneDim(tone), color: toneVar(tone), border: `1px solid ${toneLine(tone)}`, whiteSpace: 'nowrap' }}>{children}</span>;
 }
 /** ชิปสถานะสต็อก (`stockStatus()`) · ไม่มีสถานะ = "—" */
 export function StockChip({ st }) {
@@ -64,11 +64,21 @@ export const ItemLabel = ({ it, sub }) => (
     <div style={{ fontSize: 11, color: 'var(--muted)' }}><span style={mono}>MAT {it?.mat_no || '—'}</span>{sub ? <> · {sub}</> : null}</div>
   </div>
 );
-/** ตารางของโมดูล (หน้าตาเดียวกันทุกหน้าย่อย) — cols = ป้ายหัวคอลัมน์ · children = <tr> */
+/** ชื่อ · MAT · หน่วย เป็นคนละคอลัมน์บนจอคอม (มือถือซ้อนใต้ชื่อเหมือนเดิม) — ใช้คู่กับ `ITEM_COLS` ใน `cols` ของ <Table> (UI §6.81)
+ *  ตารางในป๊อปอัป/ข้างตะกร้า = ที่แคบ ใช้ <ItemLabel> ตามเดิม */
+export const MAT_COL = ['MAT', 'mat-col'];
+export const ITEM_COLS = ['รายการ', MAT_COL, ['หน่วย', 'mat-col']];
+export const ItemTds = ({ it, unit }) => <>
+  <td style={td}><div style={{ fontWeight: 600 }}>{it?.name || '—'}</div>
+    <div className="mat-in-name" style={{ fontSize: 11, color: 'var(--muted)' }}><span style={mono}>MAT {it?.mat_no || '—'}</span>{unit ? <> · {unit}</> : null}</div></td>
+  <td className="mat-col" style={td}>{it?.mat_no || '—'}</td>
+  {unit !== undefined && <td className="mat-col" style={td}>{unit || '—'}</td>}
+</>;
+/** ตารางของโมดูล (หน้าตาเดียวกันทุกหน้าย่อย) — cols = ป้ายหัวคอลัมน์ (หรือ [ป้าย, className]) · children = <tr> */
 export const Table = ({ cols, children, maxHeight }) => (
   <div className="card" style={{ ...card, padding: 0, overflow: 'auto', maxHeight }}>
     <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
-      <thead><tr>{cols.map((h, i) => <th key={h || i} style={{ ...th, textAlign: 'center' }}>{tr(h)}</th>)}</tr></thead>
+      <thead><tr>{cols.map((c, i) => { const [h, cls] = [c].flat(); return <th key={h || i} className={cls} style={{ ...th, textAlign: 'center' }}>{tr(h)}</th>; })}</tr></thead>
       <tbody>{children}</tbody>
     </SortTable>
   </div>

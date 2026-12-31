@@ -17,6 +17,7 @@ import { useToolBarHosted } from './Page';   // 🧰 09/12 หน้ามี �
 import Segmented from './Segmented';
 import NoticeBar from './NoticeBar';
 import MatLabel from './MatLabel';
+import TableBox from './TableBox';
 import useTimeRange from '../utils/useTimeRange';
 import { tr } from '../utils/i18n';
 
@@ -82,7 +83,7 @@ export default function SapViewConsumption() {
 
       {err && <NoticeBar tone="bad">{tr('โหลดไม่สำเร็จ')} — {err}</NoticeBar>}
 
-      <div style={card}>
+      <div style={list.length ? undefined : card}>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
           {loading ? tr('กำลังโหลด…') : <>{tr('พาร์ททั้งหมด')} {rows.length} · {tr('ต่างกัน')} {nDiff}{hidden > 0 && <> · {tr('ซ่อนจากคำค้น')} {hidden}</>}</>}
         </div>
@@ -92,10 +93,10 @@ export default function SapViewConsumption() {
           </div>
         )}
         {list.length > 0 && (
-          <div style={{ overflowX: 'auto' }}>
+          <TableBox>
             <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
-                <th style={{ ...th, textAlign: 'left' }}>{tr('พาร์ท')}</th>
+                <th style={{ ...th, textAlign: 'left' }}>{tr('พาร์ท')}</th><th className="mat-col" style={{ ...th, textAlign: 'left' }}>MAT SAP</th>
                 <th style={th}>{tr('แบบ SAP')}</th>
                 <th style={th}>{tr('ESM ตัดตอนปิดใบ')}</th>
                 <th style={th}>{tr('ESM ตัดตอนจ่ายล็อต')}</th>
@@ -106,9 +107,10 @@ export default function SapViewConsumption() {
                 {list.map(r => (
                   <tr key={r.mat_no}>
                     <td style={{ ...td, textAlign: 'left' }}>
-                      {r.op_eaten && <span title={tr('ขั้น OP เป็นคนกิน')}>🔩 </span>}<MatLabel mat={r.mat_no} name={r.part_name} />
+                      {r.op_eaten && <span title={tr('ขั้น OP เป็นคนกิน')}>🔩 </span>}<MatLabel mat={r.mat_no} name={r.part_name} split />
                       {r.ord > 0 && r.lot > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>{tr('มีล็อตเริ่มในช่วงนี้')}</span>}
                     </td>
+                    <td className="mat-col" style={{ ...td, textAlign: 'left' }}>{r.mat_no}</td>
                     <td style={td}>{fmt(r.sap)}</td>
                     <td style={td}>{fmt(r.ord)}</td>
                     <td style={td}>{r.lot ? fmt(r.lot) : '—'}</td>
@@ -120,7 +122,7 @@ export default function SapViewConsumption() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableBox>
         )}
       </div>
     </div>

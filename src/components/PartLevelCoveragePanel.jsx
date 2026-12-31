@@ -156,8 +156,8 @@ export default function PartLevelCoveragePanel() {
                   <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ background: 'var(--bg2)' }}>
-                        {[['#', 'left'], [tr("ชิ้นงาน"), 'left'], [tr("คงเหลือหน้าไลน์"), 'right'], [tr("จุดเรียกเติม"), 'left']].map(([h, al]) => (
-                          <th key={h} style={{ padding: '8px 14px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: al, whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{tr(h)}</th>
+                        {[['#', 'left'], [tr("ชิ้นงาน"), 'left'], ['MAT SAP', 'left'], [tr("คงเหลือหน้าไลน์"), 'right'], [tr("จุดเรียกเติม"), 'left']].map(([h, al]) => (
+                          <th key={h} className={h === 'MAT SAP' ? 'mat-col' : undefined} style={{ padding: '8px 14px', fontSize: 11, fontWeight: 800, color: 'var(--muted)', textAlign: al, whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{tr(h)}</th>
                         ))}
                       </tr>
                     </thead>
@@ -166,8 +166,9 @@ export default function PartLevelCoveragePanel() {
                         <tr key={p.mat_no}>
                           <td style={{ padding: '9px 14px', borderTop: '1px solid var(--border)', fontSize: 11.5, color: 'var(--muted)' }}>{i + 1}</td>
                           <td style={{ padding: '9px 14px', borderTop: '1px solid var(--border)', maxWidth: 360 }}>
-                            <MatLabel mat={p.mat_no} name={p.part_name} size={13} />
+                            <MatLabel mat={p.mat_no} name={p.part_name} size={13} split />
                           </td>
+                          <td className="mat-col" style={{ padding: '9px 14px', borderTop: '1px solid var(--border)', fontSize: 13 }}>{p.mat_no}</td>
                           <td style={{ padding: '9px 14px', borderTop: '1px solid var(--border)', textAlign: 'right', fontSize: 13, fontWeight: 700, color: p.qty > 0 ? 'var(--text)' : '#ef4444' }}>
                             {fmt(p.qty)}{p.qty <= 0 && <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}> {tr('(หมด)')}</span>}
                           </td>

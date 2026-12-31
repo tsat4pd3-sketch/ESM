@@ -44,8 +44,6 @@ import { STORE_UNIT_KEYS } from '../../utils/storeUnits';
 import useOpenSlipExtras from '../../utils/useOpenSlipExtras';
 import { SLIP_KIND, SLIP_STEPS, STEP_COLS, bySlipOrder, inSlips, inUnit, outSlips, roundRows, slipOpen, stepAt } from '../../utils/storeSlips';
 
-/** ตารางยาวเกินนี้ = ตัดที่ใบเร่งด่วนสุด (เขียนบนจอว่าตัด) */
-const SLIP_LIMIT = 300;
 /** ใบที่มีจอทำรายการของตัวเอง (นับรับเป็นกอง · รับกลับจากชุบ) ⇒ เปิดใบ = ไปหน้าย่อยนั้น */
 const SLIP_HOME = { receipt: 'receipts', plating: 'plating', plating_in: 'plating_in' };
 
@@ -470,11 +468,11 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
     {extras.error && <div style={{ marginBottom: 10 }}><EmptyState kind="error" error={extras.error} /></div>}
     {hiddenNote}
     {steps && stepRows.length > 0
-      ? <StoreStepTable rows={vSlips} all={stepRows} direction={direction} step={step} onStep={setStep} limit={SLIP_LIMIT} rowProps={x => (pick.on ? pick.row(x, openRow) : { onClick: () => openRow(x), style: { cursor: 'pointer' } })} />
+      ? <StoreStepTable rows={vSlips} all={stepRows} direction={direction} step={step} onStep={setStep} onPage={() => pick.set(null)} pageKey={[q, areaSel, storeSel, showDone, kind, step, storeUnit].join('|')} rowProps={x => (pick.on ? pick.row(x, openRow) : { onClick: () => openRow(x), style: { cursor: 'pointer' } })} />
       : vSlips.length === 0
       ? (slipBroken.length ? null : <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{q || areaSel || storeSel || kind || stepI >= 0 ? tr('ไม่มีใบที่ตรงกับตัวกรอง') : tr('ไม่มีใบค้าง')}</div>)
         : <CardsOrRows>{vSlips.slice(0, 60).map(slipCard)}</CardsOrRows>}
-    {vSlips.length > (zl === 'table' ? SLIP_LIMIT : 60) && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('แสดงใบที่ต้องทำก่อน')} {zl === 'table' ? SLIP_LIMIT : 60} {tr('จาก')} {fmt(vSlips.length)} {tr('ใบ — ค้นหาหรือเลือกสโตร์เพื่อดูใบที่เหลือ')}</div>}
+    {vSlips.length > 60 && !(steps && stepRows.length > 0) && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('แสดงใบที่ต้องทำก่อน')} 60 {tr('จาก')} {fmt(vSlips.length)} {tr('ใบ — ค้นหาหรือเลือกสโตร์เพื่อดูใบที่เหลือ')}</div>}
     {direction === 'out' && (!storeUnit || storeUnit === 'raw') && accumulator && <div style={{ marginTop: 18 }}><RawForecastSection accumulator={accumulator} lotSizeMap={lotSizeMap} fmt={fmt} q={q} /></div>}
     {openedSlip && zl === 'table' && (
       <Modal title={`${tr(SLIP_KIND[openedSlip.kind])} · ${openedSlip.mat || openedSlip.name}`} onClose={() => { setOpenKey(null); setLotDiff(null); }} closeOnBackdrop={!lotDiff}>

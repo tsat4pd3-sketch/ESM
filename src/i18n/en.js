@@ -8064,6 +8064,8 @@ const EN = {
   'ไม่มีขั้นตรวจคุณภาพ (QA) ในลูป': 'No quality check (QA) step in the loop',
   'ไม่มีขั้นที่รอใครทำต่อ': 'No step waiting for anyone',
   'ไม่มีข้อกำหนด': 'No requirements',
+  'แถวต่อหน้า': 'Rows per page',
+  'เลือกหน้า': 'Pages',
   'ไม่มีข้อมูล': 'No data',
   'ไม่มีข้อมูล 10 วันล่าสุด': 'No data in last 10 days',
   'ไม่มีข้อมูล Downtime': 'No downtime data',

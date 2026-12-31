@@ -50,10 +50,11 @@ export function useMatIndex() {
  * @param {number} [size]     ฟอนต์ของเลข MAT (default 12 · ขั้นต่ำจอ TV 11 ตาม UI §4)
  * @param {boolean} [showPartNo] ปิดได้เมื่อที่แคบจริงๆ (default true)
  * @param {object} [style]    style เพิ่มของกล่องนอก
+ * @param {boolean} [split]   ตารางมีคอลัมน์ MAT แยก (`.mat-col`) ⇒ จอคอมซ่อนเลขในช่องนี้ มือถือยังเห็น (UI §6.81)
  * @param {boolean} [oneLine] บรรทัดเดียวเสมอ — ชื่อ/คำบรรยายหดแล้วตัด … · รหัสยังไม่ตัด (default false = พฤติกรรมเดิม)
  *                            ใช้ในแถวย่อที่สูงต้องคงที่ (ใบผลิตที่ย่อใน Daily Report · 09/11)
  */
-export default function MatLabel({ mat, name, pNo, size = 12, showPartNo = true, style, oneLine = false }) {
+export default function MatLabel({ mat, name, pNo, size = 12, showPartNo = true, style, oneLine = false, split = false }) {
   const index = useMatIndex();
   const i = matInfo(mat, index, { name, pNo });
   if (!i.mat) return null;
@@ -89,8 +90,9 @@ export default function MatLabel({ mat, name, pNo, size = 12, showPartNo = true,
           {head ? `· ${sub}` : sub}
         </span>
       )}
+      {split && !head && !sub && <span className="mat-col">—</span>}
       {/* MAT SAP อยู่ท้าย แต่ **ห้ามตัดทิ้ง/ห้ามตัดครึ่ง** — เป็นเลขบนบาร์โค้ดกล่อง/บัตรคัมบังที่ด่านสแกนเทียบ */}
-      <span title={tr('เลข MAT (SAP)')}
+      <span className={split ? 'mat-in-name' : undefined} title={tr('เลข MAT (SAP)')}
         style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: small, fontFamily: 'monospace', color: 'var(--muted)', opacity: 0.85 }}>
         {(head || sub) ? '· ' : ''}MAT {i.mat}
       </span>

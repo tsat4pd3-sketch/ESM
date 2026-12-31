@@ -15,7 +15,7 @@ import { getWorkDate } from '../../utils/workDate';
 import { monthsShort } from '../../utils/dateFormat';
 import { toneVar } from '../../utils/statusTone';
 import { tr } from '../../utils/i18n';
-import { td, num, fmt, muted, Notice, ItemLabel, Table, QtyInput, SuBar, Body, Blank, useSuTools } from './suUi';
+import { num, fmt, muted, Notice, ItemTds, ITEM_COLS, Table, QtyInput, SuBar, Body, Blank, useSuTools } from './suUi';
 import { loadCcItems, monthStart, hit } from './suData';
 
 const SHOWN = 300;
@@ -78,11 +78,11 @@ export default function CountTab({ lead, cc, dept, store, q, tick, can, block })
         {ready && state.err && <Notice tone="bad">{tr('โหลดยอดไม่สำเร็จ — ยังไม่ให้ปรับสต๊อก:')} {state.err}</Notice>}
         {ready && !can && <Notice tone="info">{block}</Notice>}
         {!ready ? <Blank>{tr('กำลังโหลด…')}</Blank> : !rows.length ? !state.err && <Blank>{tr('ไม่พบรายการ')}</Blank> : (
-          <Table cols={['รายการ', 'ยกมา', 'รับเข้า', 'ยอดในระบบ', 'นับจริง', 'ใช้ไป', `${tr('ยกไป')} ${mName}`, 'MAX', 'สั่งเพิ่มได้ถึง MAX']}>
+          <Table cols={[...ITEM_COLS, 'ยกมา', 'รับเข้า', 'ยอดในระบบ', 'นับจริง', 'ใช้ไป', `${tr('ยกไป')} ${mName}`, 'MAX', 'สั่งเพิ่มได้ถึง MAX']}>
             {rows.map(r => {
               const v = vals[r.id] ?? '', on = v !== '' && !isBad(r), end = on ? Number(v) : r.system, used = r.used + (on ? r.system - Number(v) : 0);
               return (
-                <tr key={r.id}><td style={td}><ItemLabel it={r.it} sub={r.it.uom} /></td><td style={num}>{r.known ? fmt(r.opening) : '—'}</td><td style={num}>{fmt(r.received)}</td><td style={{ ...num, fontWeight: 700 }}>{r.known ? fmt(r.system) : '—'}</td>
+                <tr key={r.id}><ItemTds it={r.it} unit={r.it.uom || ''} /><td style={num}>{r.known ? fmt(r.opening) : '—'}</td><td style={num}>{fmt(r.received)}</td><td style={{ ...num, fontWeight: 700 }}>{r.known ? fmt(r.system) : '—'}</td>
                   <td style={num}>{editable ? <QtyInput bad={isBad(r)} value={v} onChange={e => setVals(x => ({ ...x, [r.id]: e.target.value }))} aria-label={`${tr('นับจริง')} ${r.it.name}`} /> : '—'}</td>
                   <td style={num}>{!r.known ? '—' : used < 0 ? <span style={{ color: toneVar('warn') }}>{tr('นับได้เกิน')} {fmt(-used)}</span> : fmt(used)}</td>
                   <td style={{ ...num, fontWeight: 700 }}>{r.known || on ? fmt(end) : '—'}</td><td style={num}>{fmt(r.max)}</td><td style={num}>{Number(r.max) > 0 && (r.known || on) ? fmt(Math.max(0, Number(r.max) - end)) : '—'}</td></tr>);

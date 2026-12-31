@@ -24,6 +24,7 @@ import Modal from './Modal';
 import SearchInput from './SearchInput';
 import SearchSelect from './SearchSelect';
 import SortTable from './SortTable';
+import TableBox from './TableBox';
 import { tr } from '../utils/i18n';
 
 /* 🔀 Store › สต๊อก › ย้ายของ (27/12 · user "เข้าตาเลย") — ย้ายพาร์ทจากที่หนึ่งไปอีกที่ ยอดรวมทั้งโรงงานไม่เปลี่ยน
@@ -110,7 +111,7 @@ export default function StoreTransfer({ unit = '' }) {
       {!log ? (err ? null : <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>)
         : rows.length === 0 ? <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{text ? tr('ไม่มีรายการที่ตรงกับตัวกรอง') : `${tr('ยังไม่มีการย้ายของใน')} ${DAYS} ${tr('วันนี้')}`}</div>
           : (
-            <div style={{ overflowX: 'auto' }}>
+            <TableBox>
               <SortTable className="tbl-line" limit={300} style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead><tr><th>{tr('วันที่')}</th><th>{tr('พาร์ท')}</th><th>MAT SAP</th><th>{tr('จำนวน')}</th><th>{tr('จาก')}</th><th>{tr('ไป')}</th><th>{tr('หมายเหตุ')}</th><th>{tr('ผู้ทำ')}</th></tr></thead>
                 <tbody>
@@ -127,7 +128,7 @@ export default function StoreTransfer({ unit = '' }) {
                   })}
                 </tbody>
               </SortTable>
-            </div>
+            </TableBox>
           )}
       {rows.length > 300 && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>{tr('แสดง 300 รายการล่าสุด จาก')} {fmt(rows.length)}</div>}
 

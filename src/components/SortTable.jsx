@@ -4,6 +4,7 @@ import { NO_SORT, nextSort } from '../utils/tableSort';
 import RowFold, { FoldButton, ROW_FOLD_MAX } from './RowFold';
 import { parseCell, compareCells } from '../utils/cellValue';
 import SortArrows from './SortArrows';
+import TablePager from './TablePager';
 
 /* 🔤 ตารางที่กดเรียงได้ทุกหัวคอลัมน์ (ui-standard §5 · 2026-12-26 · user เลือก "แก้ตารางให้ตรง UI STD")
    ใช้แทน `<table>` ตรงๆ: `<SortTable className style>` + `<thead>` แถวเดียว + `<tbody>` 1 ตัว เหมือนเดิมทุกอย่าง
@@ -14,6 +15,7 @@ import SortArrows from './SortArrows';
    · `<RowFold>` ใน `<tbody>` ใช้ได้ตามเดิม — เรียงจากทุกแถวก่อนแล้วค่อยพับ
    · โครงที่เรียงไม่ได้ (หัว 2 ชั้น · หัวกลุ่มที่ไม่ได้ติด `data-group` · rowSpan) = เป็นตารางธรรมดาเอง ไม่ขึ้นปุ่ม
    · หน้าที่โชว์แค่ N แถวแรก ⇒ ส่งแถวมาครบแล้วใส่ `limit={N}` ห้าม `slice` เอง (เรียงจากทั้งหมดก่อน แล้วค่อยตัด)
+   · `pageSize={25}` = แบ่งหน้าท้ายตาราง (UI §6.82) — เรียงจากทุกแถวก่อนแล้วค่อยตัดหน้า · `pageKey` เปลี่ยน (ตัวกรอง/คำค้น) = กลับหน้า 1 · `onPage` = เปลี่ยนหน้าแล้ว
    · กำลังพิมพ์ในช่องของตาราง = แถวไม่ขยับ จนกว่าจะออกจากช่อง */
 
 const rowsIn = (el) => (isValidElement(el) && el.type === Fragment
@@ -68,7 +70,7 @@ function inspect(table, shown) {
   return { cols, lead, tail };
 }
 
-export default function SortTable({ limit = Infinity, children, ...props }) {
+export default function SortTable({ limit = Infinity, pageSize = 0, pageKey = '', onPage, children, ...props }) {
   const { tr } = useLang();
   const ref = useRef(null);
   const [sort, setSort] = useState(NO_SORT);
@@ -76,12 +78,14 @@ export default function SortTable({ limit = Infinity, children, ...props }) {
   const [order, setOrder] = useState(null);  // { sig, keys } คีย์แถวตามลำดับที่เรียงแล้ว
 
   const [all, setAll] = useState(false);     // กาง RowFold แล้ว
+  const [size, setSize] = useState(pageSize);
+  const [at, setAt] = useState({ key: '', page: 0 });   // หน้าที่เปิดอยู่ ผูกกับตัวกรอง+การเรียงชุดนั้น
 
   const kids = Children.toArray(children);
   const body = kids.find((k) => k.type === 'tbody');
   const { rows, fold } = flatten(body ? Children.toArray(body.props.children) : []);
   const base = sort.dir ? rows.filter((el) => !isGroup(el)) : rows;
-  const max = fold ? (all ? Infinity : fold.max ?? ROW_FOLD_MAX) : limit;
+  const max = fold ? (all ? Infinity : fold.max ?? ROW_FOLD_MAX) : pageSize ? size : limit;
   const cut = base.length > max;
   const sig = cut ? `${sort.key}|${sort.dir}|${base.map((el) => el.key).join()}` : '';
   const measuring = cut && sort.dir !== 0 && order?.sig !== sig;   // วาดครบ 1 รอบเพื่ออ่านค่าทุกแถว (ก่อนขึ้นจอ)
@@ -90,7 +94,16 @@ export default function SortTable({ limit = Infinity, children, ...props }) {
     const pos = new Map(order.keys.map((k, i) => [k, i]));
     shown = base.map((el, i) => [el, pos.get(el.key) ?? Infinity, i]).sort((a, b) => (a[1] === b[1] ? a[2] - b[2] : a[1] - b[1])).map((x) => x[0]);
   }
-  if (cut && !measuring) shown = shown.slice(0, max);
+  const pKey = `${pageKey}|${sort.key}|${sort.dir}|${size}`;
+  const pages = pageSize ? Math.max(1, Math.ceil(base.length / size)) : 1;
+  const page = at.key === pKey ? Math.min(at.page, pages - 1) : 0;
+  const from = pageSize ? page * size : 0;
+  if (cut && !measuring) shown = shown.slice(from, from + max);
+  const goPage = (n) => {
+    setAt({ key: pKey, page: n });
+    if (ref.current?.parentElement) ref.current.parentElement.scrollTop = 0;
+    onPage?.(n);
+  };
 
   // ไม่มี deps: ข้อมูลในช่องเปลี่ยนได้ทุกครั้งที่หน้าวาดใหม่ · setState เฉพาะตอนค่าเปลี่ยน จึงไม่วน
   useLayoutEffect(() => {
@@ -134,6 +147,9 @@ export default function SortTable({ limit = Infinity, children, ...props }) {
     <table ref={ref} {...props}>
       {kids.map((k) => (k.type === 'thead' ? cloneElement(k, {}, Children.toArray(k.props.children).map(headRow))
         : k === body ? cloneElement(k, {}, shown, foldRow) : k))}
+      {pageSize > 0 && base.length > Math.min(pageSize, size) && (
+        <TablePager from={from} size={size} total={base.length} page={page} pages={pages} cols={cols.length || 1} onPage={goPage}
+          onSize={(n) => { setSize(n); if (ref.current?.parentElement) ref.current.parentElement.scrollTop = 0; onPage?.(0); }} />)}
     </table>
   );
 }
