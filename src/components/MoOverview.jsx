@@ -46,6 +46,9 @@ async function loadPeriod(from, to) {
   return { reported: rep.error || rep.truncated ? null : rep.rows, closed: cls.error || cls.truncated ? null : cls.rows, err };
 }
 
+/** หน้าตาแท่งตาม UI STD (UI-CONVENTIONS §6.9.0): พื้นจาง 26% + ขอบทึบ 1.35 สีเดียวกัน — ใช้ทั้งแท่งและกล่อง legend */
+const barLook = (b) => ({ fill: b.color, fillOpacity: b.alpha ?? 0.26, stroke: b.color, strokeWidth: 1.35 });
+
 function UnitChart({ title, note, data, bars: raw, stacked }) {
   const { tr } = useLang();
   const bars = raw.map(b => ({ ...b, label: tr(b.label) }));
@@ -55,7 +58,7 @@ function UnitChart({ title, note, data, bars: raw, stacked }) {
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: 'var(--text2)', marginTop: 6 }}>
         {bars.map(b => (
           <span key={b.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 3, background: b.color, opacity: b.alpha ?? 1 }} />{b.label}
+            <svg aria-hidden="true" width="12" height="12"><rect x="0.7" y="0.7" width="10.6" height="10.6" rx="2.5" {...barLook(b)} /></svg>{b.label}
           </span>
         ))}
         <span style={{ marginLeft: 'auto', color: 'var(--muted)' }}>{note}</span>
@@ -68,8 +71,7 @@ function UnitChart({ title, note, data, bars: raw, stacked }) {
           <Tooltip {...tooltipProps()} cursor={{ fill: 'var(--accent-dim)' }} formatter={(v, k) => [`${v} ${tr('ใบ')}`, k]} />
           {bars.map((b, i) => (
             <Bar key={b.key} {...chartAnim()} dataKey={b.key} name={b.label} stackId={stacked ? 'a' : undefined}
-              fill={b.color} fillOpacity={b.alpha ?? 1} stroke="var(--card)" strokeWidth={stacked ? 2 : 0}
-              radius={!stacked || i === bars.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={stacked ? 46 : 30}>
+              {...barLook(b)} radius={2.5} maxBarSize={stacked ? 46 : 30}>
               {(!stacked || i === bars.length - 1) && (
                 <LabelList dataKey={stacked ? 'total' : b.key} position="top" style={{ fill: 'var(--text)', fontSize: 12, fontWeight: 700 }} />
               )}
@@ -195,14 +197,14 @@ export default function MoOverview({ orders, ordersAt, openErr, unitOpt, inScope
 
         <div className="mo-ov-charts">
           {!openErr && <UnitChart stacked title={tr('ใบที่ค้าง แยกตามจำนวนวันที่ค้าง')} note={tr('ณ ตอนนี้')} data={chart} bars={[
-            { key: 'fresh', label: `${tr('ไม่เกิน')} ${AGE_MID_DAYS - 1} ${tr('วัน')}`, color: 'var(--muted)', alpha: 0.3 },
-            { key: 'mid', label: `${AGE_MID_DAYS}–${STALE_HARD_DAYS - 1} ${tr('วัน')}`, color: 'var(--muted)', alpha: 0.7 },
-            ...(total.noDays ? [{ key: 'noDays', label: 'ไม่ทราบวัน', color: 'var(--border2)' }] : []),
+            { key: 'fresh', label: `${tr('ไม่เกิน')} ${AGE_MID_DAYS - 1} ${tr('วัน')}`, color: 'var(--chart-1)' },
+            { key: 'mid', label: `${AGE_MID_DAYS}–${STALE_HARD_DAYS - 1} ${tr('วัน')}`, color: 'var(--chart-1)', alpha: 0.65 },
+            ...(total.noDays ? [{ key: 'noDays', label: 'ไม่ทราบวัน', color: 'var(--muted)' }] : []),
             { key: 'bad', label: '30 วันขึ้นไป', color: 'var(--red)' },
           ]} />}
           {total.reported != null && total.closed != null && <UnitChart title={tr('แจ้งซ่อม เทียบกับ ปิดใบ')} note={perLabel} data={chart} bars={[
-            { key: 'reported', label: 'แจ้งซ่อม', color: 'var(--muted)', alpha: 0.45 },
-            { key: 'closed', label: 'ปิดใบ', color: 'var(--accent)' },
+            { key: 'reported', label: 'แจ้งซ่อม', color: 'var(--chart-1)' },
+            { key: 'closed', label: 'ปิดใบ', color: 'var(--chart-2)' },
           ]} />}
         </div>
       </StdOverview>
