@@ -53,8 +53,9 @@ export function useMatIndex() {
  * @param {boolean} [split]   ตารางมีคอลัมน์ MAT แยก (`.mat-col`) ⇒ จอคอมซ่อนเลขในช่องนี้ มือถือยังเห็น (UI §6.81)
  * @param {boolean} [oneLine] บรรทัดเดียวเสมอ — ชื่อ/คำบรรยายหดแล้วตัด … · รหัสยังไม่ตัด (default false = พฤติกรรมเดิม)
  *                            ใช้ในแถวย่อที่สูงต้องคงที่ (ใบผลิตที่ย่อใน Daily Report · 09/11)
+ * @param {boolean} [stack]   รหัสแถว 1 · ชื่อแถว 2 ทุกรายการ (ไม่มี "·" นำ) · ชื่อยาวตัด … ชี้อ่านเต็ม — ใช้กับ `split` บนจอคอม (UI §6.81)
  */
-export default function MatLabel({ mat, name, pNo, size = 12, showPartNo = true, style, oneLine = false, split = false }) {
+export default function MatLabel({ mat, name, pNo, size = 12, showPartNo = true, style, oneLine = false, split = false, stack = false }) {
   const index = useMatIndex();
   const i = matInfo(mat, index, { name, pNo });
   if (!i.mat) return null;
@@ -75,7 +76,8 @@ export default function MatLabel({ mat, name, pNo, size = 12, showPartNo = true,
   const subIsText = lead !== 'pno' && !!sub;                 // คำบรรยาย ไม่ใช่ชื่อสั้นๆ
   const headIsCode = lead === 'pno';                         // หัวเป็นรหัสจริง ⇒ ห้ามตัด
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 5, flexWrap: oneLine ? 'nowrap' : 'wrap', minWidth: 0, ...style }}>
+    <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 5, flexWrap: oneLine ? 'nowrap' : 'wrap', minWidth: 0,
+      ...(stack ? { display: 'flex', flexDirection: 'column', alignItems: 'stretch', flexWrap: 'nowrap', gap: 2 } : null), ...style }}>
       {head && (
         <span title={headIsCode ? tr('Part No. ของลูกค้า') : tr('ชื่อชิ้นงาน / สเปควัตถุดิบ')}
           style={{ fontSize: size, fontWeight: 700, color: 'var(--text2)', minWidth: 0,
@@ -86,8 +88,9 @@ export default function MatLabel({ mat, name, pNo, size = 12, showPartNo = true,
       {sub && (
         <span title={sub} style={{ fontSize: small, color: 'var(--muted)', minWidth: 0,
           ...(subIsText ? { maxWidth: '24ch', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : null),
+          ...(stack ? { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : null),
           ...(oneLine ? { flex: '0 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : null) }}>
-          {head ? `· ${sub}` : sub}
+          {head && !stack ? `· ${sub}` : sub}
         </span>
       )}
       {split && !head && !sub && <span className="mat-col">—</span>}

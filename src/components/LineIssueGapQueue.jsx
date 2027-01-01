@@ -16,6 +16,7 @@ import { useToolBarHosted } from './Page';   // 🧰 09/12 ปุ่ม/ช่�
 import LineSelect from './LineSelect';
 import MatLabel from './MatLabel';
 import { tr, dateLocale } from '../utils/i18n';
+import useIsMobile from '../utils/useIsMobile';
 import { storeBtn } from '../utils/storeUi';
 import InfoMore from './InfoMore';
 import Icon from './Icon';
@@ -109,6 +110,7 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
   };
 
   const hosted = useToolBarHosted();
+  const isMobile = useIsMobile();
   if (!rows.length && !loadErr && !embedded) return null;   // ไม่มีรายการค้าง = ไม่กินพื้นที่บอร์ด
 
   const th = { padding: '6px 8px', fontSize: 12, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap', borderBottom: '1px solid var(--border)' };
@@ -172,7 +174,7 @@ export default function LineIssueGapQueue({ embedded = false, banner = null }) {
                 return (
                   <tr key={k}>
                     <td style={td}>{r.line_name}</td>
-                    <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} size={13} split /></td>
+                    <td style={td}><MatLabel mat={r.mat_no} name={r.part_name} size={13} split stack={!isMobile} /></td>
                     <td className="mat-col" style={td}>{r.mat_no}</td>
                     <td style={{ ...td, textAlign: 'right', color: 'var(--red)', fontWeight: 600 }}>−{fmt(r.gap)}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{fmt(r.store_qty)}{Number(r.movable) < Number(r.gap) && <div style={{ fontSize: 11, color: 'var(--amber)' }}>{tr('ย้ายได้')} {fmt(r.movable)}</div>}</td>
