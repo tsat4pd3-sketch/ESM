@@ -28,6 +28,7 @@ import DeptView from './storeUsage/deptView';
 import ShopTab from './storeUsage/shop';
 import DocsTab from './storeUsage/docs';
 import BookingTab from './storeUsage/booking';
+import useIsMobile from '../utils/useIsMobile';
 import OrderTab from './storeUsage/order';
 import CountTab from './storeUsage/count';
 import { ItemsSetting, MinMaxSetting } from './storeUsage/setting';
@@ -50,6 +51,7 @@ const OLD_LINK = {
 const isMonth = (m) => /^\d{4}-\d{2}$/.test(m || '');
 
 export default function StoreUsage() {
+  const isMobile = useIsMobile();
   const [sp, setSp] = useSearchParams();
   const { role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx, writeUnits, fullName } = useContext(UserContext);
   const ctx = useMemo(() => ({ role, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx, writeUnits }),
@@ -105,6 +107,7 @@ export default function StoreUsage() {
   const keeper = isKeeper({ isStore, keepers: keepers.rows, uid });
 
   const store = tab === 'stock' && sec === 'count' && sp.get('at') === 'store';
+  const shopPhone = isMobile && tab === 'issue' && sec === 'shop';   // มือถือ: รีเฟรชย้ายไปอยู่แถวเดียวกับตัวกรอง (การ์ดพอดีจอ)
   const reqId = tab === 'issue' && sec === 'shop' ? sp.get('req') || '' : '';
   const stat = tab === 'dashboard' && !!cc && sp.get('view') === 'stat';
   const pickCc = (c) => { setCc(c); if (sp.get('req') || sp.get('cc')) patchSp({ req: '', cc: '' }); };
@@ -134,13 +137,13 @@ export default function StoreUsage() {
 
   return (
     <Page top="flush">
-      <PageHeader title="Store Usage" tabs={STORE_USAGE_TABS} tab={tab} onTab={changeTab} tools={[{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }]} />
+      <PageHeader title="Store Usage" tabs={STORE_USAGE_TABS} tab={tab} onTab={changeTab} tools={shopPhone ? [] : [{ key: 'refresh', label: 'รีเฟรช', onClick: refresh }]} />
       <input type="search" hidden data-tool-search="1" value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหา…')} aria-label={tr('ค้นหา')} />
       <div data-activity-card="1" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>
         {tab !== 'dashboard' && keepers.err && <Notice tone="warn">{tr('อ่านรายชื่อผู้ดูแลไม่ได้ — ฐานข้อมูลยังตัดสินสิทธิ์ตามปกติ')}</Notice>}
         {tab === 'dashboard' && (cc && !stat ? <DeptView {...c} /> : <StoreDashboard {...c} setCc={pickCc} />)}
 
-        {tab === 'issue' && sec === 'shop' && <ShopTab {...c} cc={shopCc} dept={shopCc ? ccLabel(ccRows, shopCc) : ''} units={units} onUnit={pickCc} linkCc={sp.get('cc') || ''} ccRows={ccRows} reqId={reqId}
+        {tab === 'issue' && sec === 'shop' && <ShopTab {...c} onRefresh={shopPhone ? refresh : null} cc={shopCc} dept={shopCc ? ccLabel(ccRows, shopCc) : ''} units={units} onUnit={pickCc} linkCc={sp.get('cc') || ''} ccRows={ccRows} reqId={reqId}
           can={shopCc ? canDept(shopCc) : units.length > 0} block={shopBlock} onMade={() => { if (cc && cc !== shopCc) setCc(shopCc); }} onSent={() => patchSp({ sec: 'docs', req: '' })} />}
         {tab === 'issue' && sec === 'docs' && <DocsTab {...c} ccRows={ccRows} uid={uid} keeper={keeper} canRow={canDept} onEditDoc={editDoc} />}
 
