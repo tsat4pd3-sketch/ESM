@@ -1172,6 +1172,13 @@ body.has-mnav :is(.app-frame, .app-sheet) { min-height: 0 !important; }
 .mfold-head > div { min-width: 0; }
 .mfold-head > .search-input, .mfold-head > .seg { flex: 1 1 100%; min-width: 0; }
 .mfold-head > .search-input input { width: 100%; }
+/* `one-row` = แถบกรองมือถือแถวเดียวไม่มีกรอบ (หน้าที่ต้องพอดีจอ · UI §6.87) */
+@media (max-width: 768px) {
+  .filter-bar.one-row { padding: 0; border: 0; background: none; box-shadow: none; }
+  .filter-bar.one-row > .mfold-head { flex-wrap: nowrap; }
+  .filter-bar.one-row > .mfold-head > .seg { flex: 0 0 auto; }
+  .filter-bar.one-row > .mfold-head > .mfold-toggle { flex: 1 1 0; min-width: 0; }
+}
 .mfold-toggle {
   flex: 1 1 auto; min-width: 0; min-height: 40px; display: flex; align-items: center; gap: 8px;
   padding: 0 12px; border-radius: var(--ctl-r); cursor: pointer; text-align: left;

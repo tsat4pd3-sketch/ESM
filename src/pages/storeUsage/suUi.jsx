@@ -89,8 +89,8 @@ export const QtyInput = ({ bad, style, ...p }) => <input type="number" min="0" {
 export const Body = ({ children }) => <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, alignContent: 'start' }}>{children}</div>;
 export const Blank = ({ children }) => <div style={{ ...card, fontSize: 13, color: 'var(--muted)' }}>{children}</div>;
 /** แถบกรองแถวเดียวของทุกหน้าย่อย — `lead` = ตัวเลือกหน้าย่อย/หน่วยงาน จากหน้าแม่ · children = ตัวกรองของหน้านั้น */
-export const SuBar = ({ lead, children, onClear }) => (
-  <FilterBar style={{ marginBottom: 0 }} clearKeep={['sec', 'cc', 'month', 'req', 'at']} onClear={onClear}>{lead}{children}</FilterBar>
+export const SuBar = ({ lead, children, onClear, className }) => (
+  <FilterBar className={className} style={{ marginBottom: 0 }} clearKeep={['sec', 'cc', 'month', 'req', 'at']} onClear={onClear}>{lead}{children}</FilterBar>
 );
 /** เลือกแถว: จอคอม = useRowPick ของกลาง · มือถือ (ไม่มี Tool Bar) = แตะแถวเพื่อเลือก แล้วใช้ปุ่มจาก `useSuTools` */
 export function useSuPick(rows, keyOf = r => r.id) {

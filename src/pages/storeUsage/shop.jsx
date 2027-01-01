@@ -2,6 +2,7 @@
    ใบเบิกรายครั้ง (`su_requests` → RPC `su_submit_request`) — สโตร์เตรียมของ → ส่ง → ผู้รับกดรับ · ไม่มีขั้นหัวหน้าเซ็น
    · **01/01/2570 แบบร้านค้าออนไลน์** (user "ออกแบบให้เหมือนร้านค้าที่เราจะเลือกช๊อปออนไลน์"): เปิดมาเห็นของทั้งทะเบียนทันที ของหน่วยงานฉันขึ้นก่อน ·
      ทุกคนดูของทุกหน่วยงานได้ แต่หยิบได้เฉพาะของที่อยู่ในรายการของ "หน่วยงานที่เบิกให้" (อยู่ในตะกร้า · คนละช่องกับ "ดูหน่วยงานอื่น" ในแถบกรอง)
+   · **01/01/2570 การ์ดเล็กเต็ม 1 จอพอดี ไม่เลื่อนขึ้นลง** (user · UI §6.87): `<FitCards>` คิดจำนวนต่อหน้าเอง · จอ ≥1200 ตะกร้าอยู่ขวา · แคบกว่านั้น = แถบล่าง กด "ดูตะกร้า"
    · การ์ดบอก "มีอยู่" ของหน่วยงาน + "ขอไว้ยังไม่ได้รับ" (กันขอซ้ำ) · จองรอบเดือนอยู่ที่ รับเข้า › จองรอบเดือน
    · `?req=` = แก้ใบร่าง/ตีกลับ · ตะกร้าจำใน sessionStorage แยกตามหน่วยงาน (ปิดเบราว์เซอร์ = ล้าง)
    🔒 ด่านจริง = RLS + RPC ฝั่ง DB (จอแค่ปิดปุ่ม + บอกเหตุผล) */
@@ -10,7 +11,7 @@ import { supabase } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import Modal from '../../components/Modal';
 import CostCenterSelect from '../../components/CostCenterSelect';
-import TablePager from '../../components/TablePager';
+import FitCards from '../../components/FitCards';
 import { AttachImage } from '../../components/ImageLightbox';
 import Segmented from '../../components/Segmented';
 import Icon from '../../components/Icon';
@@ -21,6 +22,7 @@ import { lineValue, stockStatus, STOCK_STATUS_META } from '../../utils/storeUsag
 import { itemFlow } from '../../utils/suFlow';
 import { toneVar } from '../../utils/statusTone';
 import useIsMobile from '../../utils/useIsMobile';
+import useFitHeight from '../../utils/useFitHeight';
 import { tr } from '../../utils/i18n';
 import { card, inp, linkBtn, td, num, fmt, mono, muted, Chip, StockChip, Notice, Table, ItemLabel, SuBar, Body, Blank } from './suUi';
 import { ccLabel, loadCatalog, loadCcItems, loadDocs, loadItemUnits, loadOnOrder, suImageUrl, hit } from './suData';
@@ -70,10 +72,14 @@ function UnitsPopup({ r, cc, ccRows, pick, onClose }) {
     </Modal>
   );
 }
+const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 const Price = ({ it, size = 16 }) => (it.unit_price == null ? <b style={{ fontSize: 13 }}>{tr('ยังไม่มีราคา')}</b>
   : <span><b style={{ fontSize: size }}>{fmt(it.unit_price)}</b> <span style={muted}>{tr('บาท')} / {it.uom || '—'}</span></span>);
 const StoreQty = ({ it }) => (it.store_qty == null ? <span style={muted}>{tr('ไม่รู้ยอดสโตร์')}</span>
   : <span style={{ fontSize: 12, color: toneVar(Number(it.store_qty) > 0 ? 'good' : 'bad') }}>{Number(it.store_qty) > 0 ? `${tr('สโตร์มี')} ${fmt(it.store_qty)}` : tr('สโตร์หมด รอของเข้า')}</span>);
+
+/** ตัวกรองที่พับได้บนมือถือ (FilterBar โชว์ <Segmented> ตรงๆ เสมอ ⇒ ห่อไว้ให้พับรวมแถวเดียว) */
+const Fold = ({ children }) => children;
 
 /** หน้าร้าน: ทะเบียนสินค้า + ตัวกรองการดู อยู่ชั้นนี้ · ตะกร้าอยู่ <Shop> ที่ remount ตามหน่วยงาน/ใบ (ตะกร้าไม่ทับกัน · ของไม่ต้องโหลดซ้ำ) */
 export default function ShopTab({ linkCc, ...p }) {
@@ -81,7 +87,7 @@ export default function ShopTab({ linkCc, ...p }) {
   const [asked, setView] = useState(null);           // null = ยังไม่เลือก · 'all' · 'mine' · รหัสหน่วยงานอื่น
   const [stF, setStF] = useState('');
   const [mode, setMode] = useState('card');
-  const [pg, setPg] = useState({ key: '', page: 0, size: 25 });
+  const [pg, setPg] = useState({ key: '', at: 0 });
   const [other, setOther] = useState({ cc: '', rows: null, err: '' });
   /* ลิงก์ ?cc= ไปหน่วยงานที่ฉันเบิกให้ไม่ได้ = เปิดดูของหน่วยงานนั้น */
   const view = asked ?? (linkCc && linkCc !== p.cc ? linkCc : 'all');
@@ -101,10 +107,13 @@ export default function ShopTab({ linkCc, ...p }) {
     stF={stF} setStF={setStF} mode={mode} setMode={setMode} pg={pg} setPg={setPg} />;
 }
 
-function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, block, homeSection, fullName, onMade, onSent, cat, view, setView, unit, other, stF, setStF, mode, setMode, pg, setPg }) {
+function Shop({ lead, onRefresh, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, block, homeSection, fullName, onMade, onSent, cat, view, setView, unit, other, stF, setStF, mode, setMode, pg, setPg }) {
   const isMobile = useIsMobile();
   const key0 = `su_cart:${cc}${reqId ? `:req:${reqId}` : ''}`;
-  const cartRef = useRef(null), topRef = useRef(null);
+  const narrow = useIsMobile(1199);                 // ไม่มีที่ให้ตะกร้าด้านขวา ⇒ แถบล่าง + ป๊อปอัป
+  const [fitRef, fitH] = useFitHeight(0, 250);
+  const cartRef = useRef(null);
+  const [open, setOpen] = useState(false);           // ป๊อปอัปตะกร้า (จอแคบ)
   const [n, setN] = useState(0);
   const [look, setLook] = useState(null);            // ของที่เปิดดูว่าใครมีบ้าง
   const [state, setState] = useState({ rows: null, flow: {}, err: '' });
@@ -156,9 +165,7 @@ function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, bloc
   const mine = view === 'mine' || view === cc;
   const loading = (mine || (cc && !unit)) && !state.rows && !!cc ? true : unit ? !other.rows : !mine && !cat.rows;
   const viewErr = mine ? '' : unit ? other.err : cat.err;
-  const pgKey = `${view}|${stF}|${q}|${cc}`, pages = Math.max(1, Math.ceil(shown.length / pg.size));
-  const page = pg.key === pgKey ? Math.min(pg.page, pages - 1) : 0;
-  const goPage = (n, size = pg.size) => setPg({ key: pgKey, page: n, size });
+  const pgKey = `${view}|${stF}|${q}|${cc}`;
   const lines = Object.entries(cart).map(([id, qty]) => ({ r: byItem.get(id), id, qty })).filter(x => x.r);
   const gone = state.rows ? Object.keys(cart).length - lines.length : 0;   // รายการที่ไม่อยู่ในหน่วยงานแล้ว (ทะเบียนเปลี่ยน)
   const picked = lines.filter(l => Number(l.qty) > 0);
@@ -202,24 +209,18 @@ function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, bloc
     onSent();
   };
 
-  const toCart = () => { setLook(null); cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  const unitsBtn = (r) => <button type="button" style={{ ...linkBtn, fontSize: 12, textDecoration: 'underline' }} onClick={() => setLook(r)}>{nUnits.get(r.item_id) != null ? `${tr('ดู')} ${nUnits.get(r.item_id)} ${tr('หน่วยงานที่มี')}` : tr('ดูหน่วยงานที่มี')}</button>;
+  const toCart = () => { setLook(null); if (narrow) setOpen(true); else cartRef.current?.querySelector('select, input')?.focus(); };
+  const unitsBtn = (r, short) => <button type="button" style={{ ...linkBtn, fontSize: 12, textDecoration: 'underline' }} onClick={() => setLook(r)}>{nUnits.get(r.item_id) != null ? `${tr('ดู')} ${nUnits.get(r.item_id)} ${short ? tr('หน่วยงาน') : tr('หน่วยงานที่มี')}` : tr('ดูหน่วยงานที่มี')}</button>;
   const bad = (r) => !!r.st && r.st !== 'normal' && <StockChip st={r.st} />;
-  const waitText = (r) => r.wait > 0 && <span style={{ color: toneVar('info') }}>{tr('ขอไว้ยังไม่ได้รับ')} {fmt(r.wait)}</span>;
   const pickBtn = (r) => (cart[r.item_id] !== undefined && r.my ? <Stepper value={cart[r.item_id]} onChange={v => setQty(r.item_id, v)} disabled={busy || locked} />
     : can && !cc ? <button type="button" className="pg-btn sm" style={{ justifyContent: 'center' }} onClick={toCart}>{tr('เลือกหน่วยงานก่อน')}</button>
     : cc && state.rows && !r.my ? <button type="button" className="pg-btn sm" style={{ justifyContent: 'center' }} disabled title={tr('ไม่อยู่ในรายการของหน่วยงานที่เบิกให้ — ดูได้ แต่เบิกไม่ได้')}>{tr('ไม่มีในหน่วยงานฉัน')}</button>
     : <button type="button" className={`pg-btn sm${canPick ? ' primary' : ''}`} style={{ justifyContent: 'center' }} disabled={!canPick || !r.my} title={can ? undefined : block} onClick={() => setQty(r.item_id, 1)}>{tr('หยิบใส่ตะกร้า')}</button>);
-  const pic = (r, h) => (r.it.image_path ? <AttachImage url={suImageUrl(r.it.image_path)} title={r.it.name} alt={r.it.name} maxHeight={h} /> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่มีรูป')}</span>);
+  const pic = (r, h, imgStyle) => (r.it.image_path ? <AttachImage url={suImageUrl(r.it.image_path)} title={r.it.name} alt={r.it.name} maxHeight={h} imgStyle={imgStyle} /> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่มีรูป')}</span>);
 
-  const cartBox = (
-    <div ref={cartRef} style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', ...(isMobile ? null : { position: 'sticky', top: 12 }) }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <b style={{ fontSize: 15 }}><Icon glyph="🛒" size="1em" /> {tr('ตะกร้า')}</b>
-        {doc.d && <span style={muted}>{tr('แก้ใบ')} {doc.d.doc_no || tr('ร่าง')}</span>}
-        <span style={{ flex: 1 }} />
-        {lines.length > 0 && <button type="button" className="pg-btn sm" disabled={locked} onClick={() => setCart({})}>{tr('ล้างตะกร้า')}</button>}
-      </div>
+  const editing = doc.d && `${tr('แก้ใบ')} ${doc.d.doc_no || tr('ร่าง')}`;
+  const clearBtn = lines.length > 0 && <button type="button" className="pg-btn sm" disabled={locked} onClick={() => setCart({})}>{tr('ล้างตะกร้า')}</button>;
+  const cartUnit = (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4 }}>
         <span style={muted}>{tr('เบิกให้หน่วยงาน')}</span>
         {reqId || units.length < 2 ? <b style={{ fontSize: 13 }}>{cc ? dept : tr('ยังไม่ได้ตั้งหน่วยงานของคุณ')}</b>
@@ -228,8 +229,11 @@ function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, bloc
           : <CostCenterSelect value={cc} disabled={busy} onChange={({ code, opt }) => { if (opt && units.includes(code)) onUnit(code); }} placeholder={tr('เลือกหน่วยงาน')} />}
         {cc && state.rows && !rows.length && !state.err && <span style={{ fontSize: 12, color: toneVar('warn') }}>{tr('หน่วยงานนี้ยังไม่มีรายการ — เพิ่มที่ คลัง › MAX/MIN + งบ')}</span>}
       </div>
+  );
+  const cartLines = (
+    <>
       {!lines.length ? <div style={{ fontSize: 13, color: 'var(--muted)' }}>{tr('ยังไม่มีของในตะกร้า')}</div> : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, maxHeight: isMobile ? 'none' : 380, overflowY: 'auto' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, alignContent: 'start', ...(narrow ? null : fitH ? { flex: '1 1 0', minHeight: 80, overflowY: 'auto' } : { maxHeight: 380, overflowY: 'auto' }) }}>
           {lines.map(({ r, id, qty }) => (
             <div key={id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
@@ -244,73 +248,99 @@ function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, bloc
               {r.it.store_qty != null && Number(qty) > Number(r.it.store_qty) && <span style={{ fontSize: 12, color: toneVar('warn') }}>{Number(r.it.store_qty) > 0 ? <>{tr('สโตร์มี')} {fmt(r.it.store_qty)} — {tr('จ่ายได้ไม่ครบในครั้งเดียว')}</> : tr('สโตร์หมด ส่งใบได้ แต่ต้องรอของเข้า')}</span>}
             </div>))}
         </div>)}
+    </>
+  );
+  const cartFoot = (
+    <>
       {gone > 0 && <span style={{ fontSize: 12, color: toneVar('warn') }}>{gone} {tr('รายการในตะกร้าไม่อยู่ในหน่วยงานนี้แล้ว (ไม่ส่ง)')}</span>}
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{picked.length} {tr('รายการ')}</span><b>{fmt(total)} {tr('บาท')}</b></div>
       {noPrice > 0 && <span style={{ fontSize: 12, color: toneVar('warn') }}>{noPrice} {tr('รายการยังไม่มีราคา (ไม่นับในยอด)')}</span>}
       <input style={{ ...inp, width: '100%' }} value={reason} onChange={e => setReason(e.target.value)} placeholder={tr('เหตุผลการเบิก (ต้องใส่)')} aria-label={tr('เหตุผลการเบิก (ต้องใส่)')} disabled={!canPick} />
       <BusyButton type="button" variant="primary" style={{ justifyContent: 'center' }} disabled={busy || !canPick || !picked.length || !reason.trim()} onClick={confirm}>{tr('ส่งใบเบิก')}</BusyButton>
       {!can && block && <span style={muted}>{block}</span>}
-    </div>
+    </>
   );
+  /* การ์ดเล็ก: รูปซ้าย · ชื่อ/MAT/ราคา/ยอด/ปุ่ม ขวา — ทุกบรรทัดบรรทัดเดียว ยาวเกินตัด "…" ชี้แล้วเห็นเต็ม */
+  const shopCard = (r, h) => {
+    const sq = r.it.store_qty, has = Number(sq) > 0;
+    const parts = [
+      r.at && { k: 'at', t: `${tr('หน่วยงานที่ดูมี')} ${fmt(r.at.on_hand)}`, c: 'var(--text)' },
+      { k: 'store', t: sq == null ? tr('ไม่รู้ยอดสโตร์') : has ? `${tr('สโตร์มี')} ${fmt(sq)}` : tr('สโตร์หมด'), c: sq == null ? 'var(--muted)' : toneVar(has ? 'good' : 'bad') },
+      cc && r.my && { k: 'my', t: `${tr('ฉันมี')} ${fmt(r.my.on_hand)}`, c: 'var(--text)' },
+      r.wait > 0 && { k: 'wait', t: `${tr('รอรับ')} ${fmt(r.wait)}`, c: toneVar('info'), full: `${tr('ขอไว้ยังไม่ได้รับ')} ${fmt(r.wait)}` },
+    ].filter(Boolean);
+    return (
+      <div key={r.id} data-shop-card="1" style={{ ...card, padding: 10, display: 'flex', gap: 10, minWidth: 0, overflow: 'hidden', boxSizing: 'border-box', borderColor: cart[r.item_id] !== undefined && r.my ? 'var(--accent)' : 'var(--border)' }}>
+        <div style={{ width: 80, flexShrink: 0, padding: 4, boxSizing: 'border-box', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', background: 'var(--bg2)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>{pic(r, h - 32, { border: 'none', borderRadius: 4 })}</div>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ ...oneLine, fontSize: 13, fontWeight: 700, lineHeight: 1.3 }} title={r.it.name}>{r.it.name || '—'}</div>
+          <div style={{ ...oneLine, ...mono, fontSize: 11, color: 'var(--muted)' }}>MAT {r.it.mat_no}</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+            <span style={{ ...oneLine, minWidth: 0 }}><Price it={r.it} size={15} /></span>
+            <span style={{ flexShrink: 0 }} title={r.at ? tr('สถานะของหน่วยงานที่ดู') : tr('สถานะของหน่วยงานฉัน')}>{bad(r)}</span>
+          </div>
+          <div style={{ ...oneLine, fontSize: 12 }} title={parts.map(p => p.full || p.t).join(' · ')}>{parts.map((p, i) => <span key={p.k} style={{ color: p.c }}>{i > 0 && <span style={{ color: 'var(--muted)' }}> · </span>}{p.t}</span>)}</div>
+          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>{unitsBtn(r, true)}{pickBtn(r)}</div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <Body>
-      <SuBar lead={lead} onClear={stF || view !== 'all' ? () => { setStF(''); setView('all'); } : undefined}>
-        <Segmented label={tr('ของที่ดู')} value={mine ? 'mine' : view} onChange={setView} options={[{ value: 'all', label: 'ของทั้งหมด' }, { value: 'mine', label: 'ของหน่วยงานฉัน', disabled: !cc }]} />
+      <SuBar className="one-row" lead={lead} onClear={stF || view !== 'all' ? () => { setStF(''); setView('all'); } : undefined}>
+        <Fold><Segmented label={tr('ของที่ดู')} value={mine ? 'mine' : view} onChange={setView} options={[{ value: 'all', label: 'ของทั้งหมด' }, { value: 'mine', label: 'ของหน่วยงานฉัน', disabled: !cc }]} /></Fold>
         <div style={{ minWidth: 220 }}><CostCenterSelect value={unit} onChange={({ code, opt }) => { if (opt) setView(code); else if (!code && unit) setView('all'); }} placeholder={tr('ดูหน่วยงานอื่น')} /></div>
         <select value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะสต็อก')}>
           <option value="">{tr('ทุกสถานะ')}</option>{Object.entries(STOCK_STATUS_META).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}
         </select>
-        <Segmented label={tr('มุมมอง')} value={mode} onChange={setMode} options={[{ value: 'card', label: 'การ์ด' }, { value: 'table', label: 'ตาราง' }]} />
+        <Fold><Segmented label={tr('มุมมอง')} value={mode} onChange={setMode} options={[{ value: 'card', label: 'การ์ด' }, { value: 'table', label: 'ตาราง' }]} /></Fold>
+        {onRefresh && <button type="button" className="pg-btn" style={{ width: 40, height: 40, padding: 0, justifyContent: 'center' }} onClick={onRefresh} title={tr('รีเฟรช')} aria-label={tr('รีเฟรช')}><Icon glyph="🔄" size={16} /></button>}
       </SuBar>
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 320px', gap: 12, alignItems: 'start' }}>
-          {/* แถบตะกร้ามือถือต้องอยู่ในกล่อง block (ไม่ใช่ลูกตรงของ grid) — sticky ในช่อง grid ขยับไม่ได้ */}
-          <div ref={topRef} style={{ minWidth: 0, scrollMarginTop: 120 }}>
-            <Body>
-              {state.err && <Notice tone="bad">{tr('โหลดรายการของหน่วยงานไม่สำเร็จ:')} {state.err}</Notice>}
-              {viewErr && <Notice tone="bad">{tr('โหลดรายการสินค้าไม่สำเร็จ:')} {viewErr}</Notice>}
-              {doc.err && <Notice tone="bad">{tr('อ่านใบเดิมไม่สำเร็จ — ยังไม่ให้ส่ง กันใบซ้ำ:')} {doc.err}</Notice>}
-              {locked && <Notice tone="info">{tr('ใบเบิกนี้ส่งแล้ว แก้ไม่ได้')}</Notice>}
-              {doc.d?.status === 'rejected' && <Notice tone="bad">{tr('ใบถูกตีกลับ:')} {doc.d.reject_reason || '—'} — {tr('แก้ในตะกร้าแล้วส่งใหม่')}</Notice>}
-              {loading ? <Blank>{tr('กำลังโหลด…')}</Blank>
-                : !shown.length ? !state.err && !viewErr && <Blank>{list.length ? tr('ไม่พบสินค้าตามที่กรอง/ค้นหา') : tr('หน่วยงานนี้ยังไม่มีรายการ — เพิ่มที่ คลัง › MAX/MIN + งบ')}</Blank>
-                : mode === 'card' ? (<>
-                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 150 : 190}px, 1fr))`, gap: 10, alignContent: 'start' }}>
-                    {shown.slice(page * pg.size, (page + 1) * pg.size).map(r => (
-                      <div key={r.id} style={{ ...card, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderColor: cart[r.item_id] !== undefined && r.my ? 'var(--accent)' : 'var(--border)' }}>
-                        <div style={{ background: 'var(--bg2)', height: 130, display: 'grid', placeItems: 'center', overflow: 'hidden' }}>{pic(r, 130)}</div>
-                        <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 5, flex: 1 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={r.it.name}>{r.it.name || '—'}</div>
-                          <div style={{ ...mono, fontSize: 11, color: 'var(--muted)' }}>MAT {r.it.mat_no}</div>
-                          <Price it={r.it} /><StoreQty it={r.it} />
-                          {r.at && <div style={{ fontSize: 12 }}>{tr('หน่วยงานที่ดูมี')} <b>{fmt(r.at.on_hand)}</b> {bad(r)}</div>}
-                          {cc && <div style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>{r.my ? <>{tr('หน่วยงานฉันมี')} <b style={{ color: 'var(--text)' }}>{fmt(r.my.on_hand)}</b></> : tr('หน่วยงานฉันไม่มีของนี้')} {!r.at && bad(r)}</div>}
-                          {r.wait > 0 && <div style={{ fontSize: 12 }}>{waitText(r)}</div>}
-                          <div>{unitsBtn(r)}</div>
-                          <div style={{ marginTop: 'auto', paddingTop: 4, display: 'grid' }}>{pickBtn(r)}</div>
-                        </div>
-                      </div>))}
-                  </div>
-                  {shown.length > 25 && <table style={{ width: '100%', borderCollapse: 'collapse' }}><TablePager from={page * pg.size} size={pg.size} total={shown.length} page={page} pages={pages} cols={1} onPage={n => { goPage(n); topRef.current?.scrollIntoView({ block: 'start' }); }} onSize={z => goPage(0, z)} /></table>}
-                </>) : (
-                  <Table cols={['รูป', 'รายการ', 'มีอยู่', 'MIN', 'MAX', 'ขอไว้ยังไม่ได้รับ', 'ราคา', 'สโตร์', 'สต็อก', 'หน่วยงานที่มี', 'เบิก']} pageSize={25} pageKey={pgKey}>
-                    {shown.map(r => (
-                      <tr key={r.id}>
-                        <td style={{ ...td, textAlign: 'center' }}>{pic(r, 36)}</td><td style={td}><ItemLabel it={r.it} sub={r.it.uom} /></td>
-                        <td style={{ ...num, fontWeight: 800 }}>{fmt((r.at || r.my)?.on_hand)}</td><td style={num}>{fmt((r.at || r.my)?.min_qty)}</td><td style={num}>{fmt((r.at || r.my)?.max_qty)}</td>
-                        <td style={num}>{r.wait > 0 ? fmt(r.wait) : '—'}</td><td style={num}>{fmt(r.it.unit_price)}</td><td style={num}>{fmt(r.it.store_qty)}</td><td style={td}>{r.st ? <StockChip st={r.st} /> : <Chip>—</Chip>}</td>
-                        <td style={{ ...td, textAlign: 'center' }}>{unitsBtn(r)}</td><td style={{ ...td, textAlign: 'center' }}>{pickBtn(r)}</td>
-                      </tr>))}
-                  </Table>)}
-            </Body>
-            {isMobile && picked.length > 0 && (
-              <div className="m-stickfoot" style={{ position: 'sticky', bottom: 0, zIndex: 5, marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'var(--card)', border: '1px solid var(--accent)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-float)' }}>
-                <span style={{ fontSize: 14 }}><Icon glyph="🛒" size="1em" /> <b>{picked.length}</b> {tr('รายการ')}</span><b style={{ fontSize: 14 }}>{fmt(total)} {tr('บาท')}</b><span style={{ flex: 1 }} />
-                <button type="button" className="pg-btn primary" onClick={toCart}>{tr('ไปที่ตะกร้า')}</button>
-              </div>)}
-          </div>
-          {cartBox}
+      {/* สูงเท่าที่ว่างของจอพอดี — หน้าไม่เลื่อน · จอเตี้ยเกิน (fitH = null) ถอยไปเลื่อนตามปกติ */}
+      <div ref={fitRef} style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 320px', gridTemplateRows: fitH ? 'minmax(0, 1fr)' : undefined, gap: 12, alignItems: fitH ? 'stretch' : 'start', height: fitH || undefined }}>
+        <div style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: isMobile ? 8 : 10 }}>
+          {state.err && <Notice tone="bad">{tr('โหลดรายการของหน่วยงานไม่สำเร็จ:')} {state.err}</Notice>}
+          {viewErr && <Notice tone="bad">{tr('โหลดรายการสินค้าไม่สำเร็จ:')} {viewErr}</Notice>}
+          {doc.err && <Notice tone="bad">{tr('อ่านใบเดิมไม่สำเร็จ — ยังไม่ให้ส่ง กันใบซ้ำ:')} {doc.err}</Notice>}
+          {locked && <Notice tone="info">{tr('ใบเบิกนี้ส่งแล้ว แก้ไม่ได้')}</Notice>}
+          {doc.d?.status === 'rejected' && <Notice tone="bad">{tr('ใบถูกตีกลับ:')} {doc.d.reject_reason || '—'} — {tr('แก้ในตะกร้าแล้วส่งใหม่')}</Notice>}
+          {loading ? <Blank>{tr('กำลังโหลด…')}</Blank>
+            : !shown.length ? !state.err && !viewErr && <Blank>{list.length ? tr('ไม่พบสินค้าตามที่กรอง/ค้นหา') : tr('หน่วยงานนี้ยังไม่มีรายการ — เพิ่มที่ คลัง › MAX/MIN + งบ')}</Blank>
+          : mode === 'card' ? <FitCards items={shown} render={shopCard} at={pg.key === pgKey ? pg.at : 0} onAt={at => setPg({ key: pgKey, at })} rows={fitH ? 0 : 3} />
+          : (
+            /* ตารางเลื่อนในกรอบของตัวเอง หน้าไม่เลื่อน · มือถือกรอบเลื่อน = กล่องนี้ (<span> คั่นไว้ไม่ให้ MobileCardsHost ถอดการเลื่อนออก) */
+            <div style={fitH ? { flex: '1 1 0', minHeight: 130, ...(isMobile ? { overflowY: 'auto' } : { display: 'grid', alignContent: 'start', gridTemplateRows: 'minmax(0, max-content)' }) } : undefined}>
+              {isMobile && <span hidden />}
+              <Table cols={['รูป', 'รายการ', 'มีอยู่', 'MIN', 'MAX', 'ขอไว้ยังไม่ได้รับ', 'ราคา', 'สโตร์', 'สต็อก', 'หน่วยงานที่มี', 'เบิก']} pageSize={25} pageKey={pgKey} maxHeight={fitH && !isMobile ? '100%' : undefined}>
+                {shown.map(r => (
+                  <tr key={r.id}>
+                    <td style={{ ...td, textAlign: 'center' }}>{pic(r, 36)}</td><td style={td}><ItemLabel it={r.it} sub={r.it.uom} /></td>
+                    <td style={{ ...num, fontWeight: 800 }}>{fmt((r.at || r.my)?.on_hand)}</td><td style={num}>{fmt((r.at || r.my)?.min_qty)}</td><td style={num}>{fmt((r.at || r.my)?.max_qty)}</td>
+                    <td style={num}>{r.wait > 0 ? fmt(r.wait) : '—'}</td><td style={num}>{fmt(r.it.unit_price)}</td><td style={num}>{fmt(r.it.store_qty)}</td><td style={td}>{r.st ? <StockChip st={r.st} /> : <Chip>—</Chip>}</td>
+                    <td style={{ ...td, textAlign: 'center' }}>{unitsBtn(r)}</td><td style={{ ...td, textAlign: 'center' }}>{pickBtn(r)}</td>
+                  </tr>))}
+              </Table>
+            </div>)}
+          {narrow && (
+            <div data-cart-bar="1" style={{ marginTop: 'auto', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: isMobile ? '4px 10px' : '7px 12px', background: 'var(--card)', border: '1px solid var(--accent)', borderRadius: 'var(--r-lg)' }}>
+              <span style={{ ...oneLine, flex: 1, minWidth: 0, fontSize: 14 }}><Icon glyph="🛒" size="1em" /> {editing || tr('ตะกร้า')} <b>{picked.length}</b> {tr('รายการ')} · <b>{fmt(total)}</b> {tr('บาท')}</span>
+              <button type="button" className="pg-btn primary" onClick={toCart}>{tr('ดูตะกร้า')}</button>
+            </div>)}
         </div>
+        {!narrow && (
+          <div ref={cartRef} style={{ ...card, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, boxSizing: 'border-box', ...(fitH ? { overflowY: 'auto' } : { position: 'sticky', top: 12 }) }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <b style={{ fontSize: 15 }}><Icon glyph="🛒" size="1em" /> {tr('ตะกร้า')}</b>{editing && <span style={muted}>{editing}</span>}<span style={{ flex: 1 }} />{clearBtn}
+            </div>
+            {cartUnit}{cartLines}{fitH && !lines.length && <span style={{ flex: 1 }} />}{cartFoot}
+          </div>)}
+      </div>
+      {narrow && open && (
+        <Modal title={tr('ตะกร้า')} sub={editing || undefined} closeOnBackdrop busy={busy} onClose={() => setOpen(false)}
+          footer={<div style={{ flex: '1 1 100%', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>{cartFoot}</div>}>
+          <Body>{cartUnit}{cartLines}{clearBtn && <div>{clearBtn}</div>}</Body>
+        </Modal>)}
       {look && <UnitsPopup r={list.find(x => x.item_id === look.item_id) || look} cc={cc} ccRows={ccRows} onClose={() => setLook(null)} pick={pickBtn(list.find(x => x.item_id === look.item_id) || look)} />}
     </Body>
   );
