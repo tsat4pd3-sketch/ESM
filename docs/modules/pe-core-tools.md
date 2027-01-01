@@ -137,3 +137,6 @@
 หน้า `/pe-docs` (`PEDocs.jsx`, หมวด คุณภาพ & วิศวกรรม)
 · **📚 คลัง PFMEA กลาง (2026-09-15):** พาร์ทถือ*สำเนา* ของ master (ไม่ใช่ pointer) · ไหลกลับ = **ระบบเสนอ คนตัดสิน** (`pe_master_proposals` · ห้าม auto-update master) · RPN คำนวณใน `src/utils/peMaster.js` เท่านั้น · migration `20260915_pe_fmea_master_main.sql` (**apply แล้ว**)
 > 📄 รายละเอียดเต็ม → `docs/modules/pe-core-tools.md`
+
+## แก้จากการตรวจโค้ด (01/01/2027)
+- นำเข้า Excel แทนที่เฉพาะเอกสารที่ไฟล์มีรายการ · ใส่ของใหม่ครบก่อน แล้วค่อยลบของเก่าตาม id

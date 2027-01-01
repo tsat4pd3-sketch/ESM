@@ -548,7 +548,9 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
         return;
       }
       qty = c.qty;
-      note = window.prompt('หมายเหตุ / ปัญหาที่เจอ (เว้นว่างได้):', '') || null;
+      const memo = window.prompt(tr('หมายเหตุ / ปัญหาที่เจอ (เว้นว่างได้):'), '');
+      if (memo === null) return;   // กดยกเลิก = ไม่รับ (เดิมบันทึกรับไปแล้ว)
+      note = memo || null;
     }
     setBusy(r.id);
     const { data, error } = await supabase.from('wip_replenish_requests')

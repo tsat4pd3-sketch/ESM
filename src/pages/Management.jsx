@@ -1012,8 +1012,9 @@ export default function Management() {
       change_subtype = log4MForm.moveType === 'same' ? 'same_ok' : log4MForm.skillOk ? 'cross_skill_ok' : 'cross_needs_ojt';
       if (mc.needsImage && !reqImageFile) { toast.error(tr("กรุณาแนบรูปหลักฐาน OJT")); return; }
     } else {
-      requires_qa = log4MForm.subtype === 'change';
-      change_subtype = log4MForm.subtype;
+      // ไม่ได้เลือก = ถือเป็น Change (ตรงกับที่จอเขียนว่า "ต้องผ่าน QA") ห้ามปล่อยผ่านแบบไม่ต้อง QA
+      change_subtype = log4MForm.subtype === 'replace' ? 'replace' : 'change';
+      requires_qa = change_subtype === 'change';
       autoApprove = false;
       if (requires_qa && !reqImageFile) { toast.error(tr("กรุณาแนบรูปรายละเอียดการเปลี่ยนแปลง (บังคับสำหรับรายการที่ต้องผ่าน QA)")); return; }
     }
@@ -1660,7 +1661,7 @@ export default function Management() {
               </div>
             )}
             {LINE_4M_CATEGORIES.map(cat => (
-              <button key={cat} onClick={() => { setShow4MModal({ lineName: selectedLine }); setLog4MForm({ category: cat, description: '' }); }}
+              <button key={cat} onClick={() => { setShow4MModal({ lineName: selectedLine }); setLog4MForm({ category: cat, description: '', subtype: 'change' }); }}
                 style={{
                   width: '100%', marginBottom: 5, padding: isWide ? '8px 10px' : '6px 8px', fontSize: isWide ? 12 : 11, textAlign: 'left', borderRadius: 'var(--r-md)', cursor: 'pointer',
                   background: cat === 'Machine' ? 'var(--amber-dim)' : cat === 'Material' ? 'var(--green-dim)' : 'var(--blue-dim)',
@@ -2496,7 +2497,7 @@ export default function Management() {
                   })()}
                   {/* bottom-right: บันทึก 4M */}
                   {!isMobile && (
-                    <button onClick={(e) => { e.stopPropagation(); setShow4MModal({ stationId: st.id, lineName: st.line_name }); setLog4MForm({ category: 'Man', description: '' }); }}
+                    <button onClick={(e) => { e.stopPropagation(); setShow4MModal({ stationId: st.id, lineName: st.line_name }); setLog4MForm({ category: 'Man', description: '', subtype: 'change' }); }}
                       title={tr('บันทึก 4M')}
                       style={{ ...chipStyle({ bottom: -4, right: -4 }), color: 'white', fontWeight: 700, cursor: 'pointer' }}>+</button>
                   )}
@@ -2695,7 +2696,7 @@ export default function Management() {
       {/* ── Mobile FAB 4M ── */}
       {isMobile && selectedLine && (
         <button
-          onClick={() => { setShow4MModal({ lineName: selectedLine }); setLog4MForm({ category: 'Man', description: '' }); }}
+          onClick={() => { setShow4MModal({ lineName: selectedLine }); setLog4MForm({ category: 'Man', description: '', subtype: 'change' }); }}
           style={{
             position: 'fixed', bottom: 'calc(20px + var(--mnav-h, 0px))', right: 20, zIndex: 500,
             width: 54, height: 54, borderRadius: '50%',
@@ -3108,12 +3109,12 @@ export default function Management() {
       {/* ── 4M Modal ── */}
       {show4MModal && (
         <Modal title={tr('บันทึก 4M Change')} sub={<>{tr('ไลน์:')} {show4MModal.lineName}</>} width={420} busy={isSaving4M}
-          onClose={() => { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '' }); setReqImageFile(null); setReqImagePreview(null); }}
+          onClose={() => { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '', subtype: 'change' }); setReqImageFile(null); setReqImagePreview(null); }}
           footer={<>
                 <BusyButton bare onClick={handleSave4MLog} busy={isSaving4M} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, fontFamily: 'var(--font-display)', fontSize: 15, opacity: isSaving4M ? 0.6 : 1, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
                   {tr('บันทึก 4M Log')}
                 </BusyButton>
-                <button onClick={() => { if (!isSaving4M) { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '' }); setReqImageFile(null); setReqImagePreview(null); } }}
+                <button onClick={() => { if (!isSaving4M) { setShow4MModal(null); setLog4MForm({ category: 'Man', description: '', subtype: 'change' }); setReqImageFile(null); setReqImagePreview(null); } }}
                   style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 8, cursor: isSaving4M ? 'not-allowed' : 'pointer' }}>
                   {tr("ยกเลิก")}
                 </button>

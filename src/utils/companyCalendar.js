@@ -45,7 +45,9 @@ let cache = null; // Map<work_date string, day_type>
 
 export async function loadCompanyCalendar(forceRefresh = false) {
   if (cache && !forceRefresh) return cache;
-  const { data } = await supabase.from('company_calendar').select('work_date, day_type');
+  const { data, error } = await supabase.from('company_calendar').select('work_date, day_type');
+  /* 🔴 อ่านล้ม ห้ามจำเป็นค่าว่าง — เดิมวันหยุดทั้งปีกลายเป็นวันทำงานจนกว่าจะรีเฟรชหน้า · ไม่จำ = ครั้งหน้าอ่านใหม่เอง */
+  if (error) { console.warn('[companyCalendar]', error.message); return cache || new Map(); }
   cache = new Map((data || []).map(r => [r.work_date, r.day_type]));
   /* ป้อนทะเบียนให้ `utils/workingDay.js` — `utils/oee.js` อ่านจากที่นั่นเพื่อหักเวลาพักวันหยุด
      (oee.js import ไฟล์นี้ตรงๆ ไม่ได้ เพราะไฟล์นี้ import supabaseClient แล้วเทสใน node จะพัง) */

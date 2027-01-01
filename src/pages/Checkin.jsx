@@ -33,6 +33,7 @@ import { loadLinesRes } from '../utils/useProductionLines';
 import { viewKey, isStale, staleBlockText } from '../utils/staleView';
 import { useOrgTeams } from '../utils/useOrgSections';
 import { inSectionScope, scopeAnchorless, lineScope, defaultLineFilter } from '../utils/sectionScope';
+import { otBookingPlan } from '../utils/otBookingPlan';
 import { buildScheduleMaps, resolveAssignedShift, teamsVisibleToLeader } from '../utils/shiftAssign';
 import { roleLabel } from '../utils/roleMeta';
 import { getDocForm, fullCode, siteCompanyName } from '../utils/docForms';
@@ -201,6 +202,9 @@ export default function Checkin() {
      "อัพเดทกำลังคน" / "จองรถ OT" เพื่อยิงแจ้งเตือน Telegram แยกประเภท (กันหัวหน้าแผนกงง
      ว่าทำไมเช็คชื่อซ้ำ ทั้งที่จริงแค่มาแก้ข้อมูล/จองรถ OT — ดู CLAUDE.md ส่วน Checkin) */
   const [baseline, setBaseline] = useState({ logIds: new Set(), att: {}, otBook: {}, otTask: {}, otPeriod: {} });
+  /* ใบจอง OT ตามฐาน (โหลด/บันทึกล่าสุด) — ใช้ตัดสินว่าใคร "เอาติ๊กออกจริง" (utils/otBookingPlan.js)
+     err = อ่านใบจองไม่สำเร็จ ⇒ ห้ามแตะใบจองทั้งหมด · was = ติ๊กอยู่ตอนนั้น · booked = มีใบจอง · extra = { empId: { วันที่: true } } */
+  const otSavedRef = useRef({ err: '', was: {}, booked: {}, extra: {} });
 
   /* ── จองรถ OT แบบอิสระ (ไม่ผูกกับกะที่กำลังเช็คชื่ออยู่) ──
      ใช้กรณีอย่างจันทร์แรกหลังสลับกะ ที่ทีมซึ่งต้องจอง OT ไม่ใช่ทีมที่กำลังเช็คชื่ออยู่ตรงหน้า */
@@ -395,9 +399,9 @@ export default function Checkin() {
       { data: overrideData },
       { data: orgNodeData },
       { data: mergeData },
-      { data: bookingData },
+      { data: bookingData, error: bookingErr },
       { data: taskTypeData },
-      { data: extraBookingData },
+      { data: extraBookingData, error: extraBookingErr },
     ] = await Promise.all([
       empQ,
       /* cap-ok: daily_production_logs วัน*เดียว* — วัด 11/11/26 สูงสุด 279 แถว/วัน (ทั้งโรงงาน) */
@@ -568,6 +572,14 @@ export default function Checkin() {
     setOtExtraBookings(extraBookInit);
     setOtExtraTasks(extraTaskInit);
     setOtExtraPeriods(extraPeriodInit);
+
+    const otErr = bookingErr?.message || extraBookingErr?.message || '';
+    if (otErr) toast.error(`${tr("อ่านใบจองรถ OT ไม่สำเร็จ")} (${otErr}) — ${tr("บันทึกเช็คชื่อได้ แต่ใบจองจะไม่ถูกแก้ กดรีเฟรชก่อนจอง")}`);
+    otSavedRef.current = {
+      err: otErr,
+      was: shiftInfo.shift === 'night' ? { ...bookInit } : Object.fromEntries(Object.entries(init).map(([id, r]) => [id, !!r.has_ot])),
+      booked: { ...bookInit }, extra: JSON.parse(JSON.stringify(extraBookInit)),
+    };
 
     // snapshot ตั้งต้น (สำหรับเทียบตอนบันทึก — ดูคอมเมนต์ที่ประกาศ baseline)
     setBaseline({
@@ -826,15 +838,20 @@ export default function Checkin() {
     /* ── บันทึกการจอง OT (สำหรับธุรการจองรถรับส่ง) ──
        กะดึก: จองล่วงหน้าว่าจะมาทำ OT คืนวันถัดไป (checkbox 🚐 OT พรุ่งนี้) → work_date = วันถัดไป, shift='night'
        กะเช้า: OT จริงของวันนี้ (has_ot) → work_date = วันนี้, shift='day' */
-    {
+    const otSaved = otSavedRef.current;
+    if (otSaved.err) {
+      toast.error(tr("บันทึกเช็คชื่อแล้ว แต่ใบจองรถ OT ไม่ถูกแก้ (อ่านใบจองเดิมไม่สำเร็จ) — กดรีเฟรชแล้วจองใหม่"));
+    } else {
       const isNightShift = shiftInfo.shift === 'night';
       const bookDate = isNightShift ? addDaysToDateStr(workDateStr, 1) : workDateStr;
       const otShift  = isNightShift ? 'night' : 'day';
       const bookDateIsHoliday = isHolidayDate(bookDate);
       const isBooked = emp => isNightShift ? !!otBookings[emp.id] : !!attendance[emp.id]?.has_ot;
 
-      const toBook   = savable.filter(isBooked).map(emp => emp.id);
-      const toUnbook = savable.filter(emp => !isBooked(emp)).map(emp => emp.id);
+      const { toBook, toUnbook, kept } = otBookingPlan(savable.map(emp => emp.id), {
+        ticked: id => isBooked({ id }), was: id => !!otSaved.was[id], booked: id => !!otSaved.booked[id],
+      });
+      if (kept.length) toast.info(`${tr("คงใบจอง OT ล่วงหน้าไว้")} ${kept.length} ${tr("คน (วันนี้ยังไม่ได้ติ๊ก OT) — ถ้าไม่มาทำจริง ให้ยกเลิกที่ จองรถ OT")}`);
 
       if (toBook.length) {
         const { error: eBook } = await supabase.from('ot_night_bookings').upsert(
@@ -850,6 +867,7 @@ export default function Checkin() {
           { onConflict: 'employee_id,work_date,shift' }
         );
         if (eBook) toast.error((tr('จองรถ OT บางรายการไม่สำเร็จ') + ': ') + eBook.message);
+        else toBook.forEach(id => { otSaved.was[id] = true; otSaved.booked[id] = true; });
       }
       if (toUnbook.length) {
         const { error: eUnbook } = await supabase.from('ot_night_bookings')
@@ -858,19 +876,23 @@ export default function Checkin() {
           .eq('shift', otShift)
           .in('employee_id', toUnbook);
         if (eUnbook) toast.error((tr('ยกเลิกจองรถ OT บางรายการไม่สำเร็จ') + ': ') + eUnbook.message);
+        else toUnbook.forEach(id => { otSaved.was[id] = false; otSaved.booked[id] = false; });
       }
     }
 
     /* ── บันทึกการจองรถ "ล่วงหน้าเพิ่ม" สำหรับวันหยุดต่อเนื่อง (extraAdvanceDates) ── */
-    if (extraAdvanceDates.length) {
+    if (extraAdvanceDates.length && !otSaved.err) {
       const otShift = shiftInfo.shift;
       for (const d of extraAdvanceDates) {
         const isBookedExtra = emp => !!otExtraBookings[emp.id]?.[d];
-        const toBookExtra   = savable.filter(isBookedExtra).map(emp => emp.id);
-        const toUnbookExtra = savable.filter(emp => !isBookedExtra(emp)).map(emp => emp.id);
+        const hadExtra = id => !!otSaved.extra[id]?.[d];
+        const markExtra = (ids, on) => ids.forEach(id => { otSaved.extra[id] = { ...otSaved.extra[id], [d]: on }; });
+        const { toBook: toBookExtra, toUnbook: toUnbookExtra } = otBookingPlan(savable.map(emp => emp.id), {
+          ticked: id => isBookedExtra({ id }), was: hadExtra, booked: hadExtra,
+        });
 
         if (toBookExtra.length) {
-          checkWrite(await supabase.from('ot_night_bookings').upsert(
+          const okB = checkWrite(await supabase.from('ot_night_bookings').upsert(
             toBookExtra.map(empId => ({
               work_date:      d,
               shift:          otShift,
@@ -882,13 +904,15 @@ export default function Checkin() {
             })),
             { onConflict: 'employee_id,work_date,shift' }
           ), tr("จองรถ OT ล่วงหน้า"));
+          if (okB) markExtra(toBookExtra, true);
         }
         if (toUnbookExtra.length) {
-          checkWrite(await supabase.from('ot_night_bookings')
+          const okU = checkWrite(await supabase.from('ot_night_bookings')
             .delete()
             .eq('work_date', d)
             .eq('shift', otShift)
             .in('employee_id', toUnbookExtra), tr("ยกเลิกจองรถ OT ล่วงหน้า"));
+          if (okU) markExtra(toUnbookExtra, false);
         }
       }
     }

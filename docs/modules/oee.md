@@ -3618,3 +3618,7 @@ FTT = *ชิ้นที่ผ่านฉลุยรอบแรก ÷ ชิ
 `regressionGuards`: **`q-ratio-single-entry`** (ห้ามเขียน `x / (x + y)` เองนอก `oee.js`) ·
 **`produced-total-count-not-qty-ok`** (DailyReport ต้องเรียก `producedTotalCount` + การ์ดภาพรวม
 ต้องยุบคู่ RH/LH ด้วยรางเดียวกับยอดดี) · เทส `producedTotalCount.test.mjs` (10 เคส = ตัวอย่างของ user ทั้งก้อน)
+
+## แก้จากการตรวจโค้ด (01/01/2027)
+- `applyMatTimeOverride` ใช้ `shiftStartDate()` — กะดึกที่แก้เวลาเป็นหลังเที่ยงคืน = วันถัดไป
+- หน้า OEE Analytics: ของเสียอ่านจากแถว `defect_logs` · `qty_ng` ใช้เฉพาะกะที่ไม่มีแถว (บวกทั้งคู่ = นับ 2 เท่า)

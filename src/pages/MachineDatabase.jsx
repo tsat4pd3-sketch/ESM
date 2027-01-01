@@ -125,12 +125,22 @@ export default function MachineDatabase() {
   const [supplyLines, setSupplyLines] = useState([]);     // Supply route: facility/utility นี้จ่ายให้ไลน์ไหนบ้าง (ในฟอร์มแก้ไข)
   const [supplyByMachine, setSupplyByMachine] = useState({}); // machine_id → [line_name] (โชว์ในลิสต์)
 
+  const [supplyFor, setSupplyFor] = useState(null);       // id เครื่องที่อ่าน supply route สำเร็จ — ไม่ตรง = ห้ามเขียนทับ
   // โหลด supply route ของ facility/utility ที่กำลังแก้ (utility นี้จ่ายไลน์ไหน)
   useEffect(() => {
     const isFac = editing?.equipment_category && editing.equipment_category !== 'production';
+    setSupplyFor(null);
     if (!editing?.id || !isFac) { setSupplyLines([]); return; }
+    let alive = true;
+    const id = editing.id;
     supabaseDR.from('facility_supply_links').select('line_name').eq('machine_id', editing.id)
-      .then(({ data }) => setSupplyLines((data || []).map(r => r.line_name))).catch(() => setSupplyLines([]));
+      .then(({ data, error }) => {
+        if (!alive) return;
+        setSupplyLines((data || []).map(r => r.line_name));
+        if (error) toast.error(`${tr("อ่านไลน์ที่ facility นี้จ่ายไม่สำเร็จ")} (${error.message}) — ${tr("บันทึกอย่างอื่นได้ แต่ไลน์ที่จ่ายจะไม่ถูกแก้")}`);
+        else setSupplyFor(id);
+      });
+    return () => { alive = false; };
   }, [editing?.id, editing?.equipment_category]);
   const [showTypeManager, setShowTypeManager] = useState(false);
   const [showBrandReview, setShowBrandReview] = useState(false);
@@ -354,7 +364,8 @@ export default function MachineDatabase() {
       }
     }
     // Supply route: sync ไลน์ที่ facility/utility นี้จ่าย (เฉพาะเครื่องที่มี id แล้ว) — best-effort
-    if (editing.id && (editing.equipment_category || 'production') !== 'production') {
+    /* 🔴 อ่านของเดิมไม่สำเร็จ = ห้ามล้างแล้วเขียนใหม่ (เดิมลิสต์ว่างจาก error ถูกเขียนทับ ไลน์ที่จ่ายหายหมด) */
+    if (editing.id && supplyFor === editing.id && (editing.equipment_category || 'production') !== 'production') {
       try {
         const { error: wErr233 } = await supabaseDR.from('facility_supply_links').delete().eq('machine_id', editing.id);
         if (wErr233) { setSaving(false); toast.error((tr('ล้างการเชื่อม facility เดิม (ยังไม่เขียนชุดใหม่ กันซ้ำ)ไม่สำเร็จ') + ': ') + wErr233.message); return; }

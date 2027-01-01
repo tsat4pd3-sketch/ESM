@@ -626,7 +626,7 @@ export default function Monitoring({ kinds = null, group = null }) {
     const fail = (msg) => toast.error(`${tr("บันทึกบนบอร์ดแล้ว แต่ส่งเข้าใบส่งของ (Delivery) ไม่สำเร็จ")}: ${msg} — ${tr("แก้ช่องนี้อีกครั้ง")}`);
     const { data: rows, error } = await supabaseDR.from('customer_shipping_orders')
       .select('id, qty, status, source').eq('customer', cust).eq('mat_no', mat).eq('due_date', periodKey)
-      .in('status', ['pending', 'shipped']);
+      .neq('status', 'cancelled');   // ทุกใบที่ยังมีผล — ยืนยัน/เตรียม/โหลดแล้วก็ครอบยอดเหมือนกัน (เดิมนับแค่ pending/shipped = ออกใบซ้ำเต็มจำนวน)
     if (error) { fail(error.message); return; }
     const mine = (rows || []).filter(r => r.status === 'pending' && r.source === 'monitoring');
     const covered = (rows || []).filter(r => !mine.includes(r)).reduce((a, r) => a + (Number(r.qty) || 0), 0);
