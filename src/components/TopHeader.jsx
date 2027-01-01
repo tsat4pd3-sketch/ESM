@@ -36,9 +36,11 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl, prof
   useEffect(() => {
     setQ(''); target.current = null;
     const scope = pageScope();
-    const check = () => { const el = findSearchInput(scope || pageScope()); target.current = el; setHas(!!el); setPh(el?.placeholder || '');
+    const check = () => { const el = findSearchInput(scope || pageScope()); const fromPick = target.current?.getAttribute('data-tool-search') === 'pick'; target.current = el; setHas(!!el); setPh(el?.placeholder || '');
       /* ช่องที่หน้าซ่อนไว้ = คนเห็นคำค้นที่นี่ที่เดียว ⇒ หน้าล้าง/ตั้งคำค้นเอง (เปลี่ยนแท็บ · ล้างตัวกรอง) ต้องเห็นตรงกัน */
-      if (el?.hasAttribute('data-tool-search')) setQ(el.value); };
+      if (el?.hasAttribute('data-tool-search')) setQ(el.value);
+      else if (fromPick) setQ(el?.value || '');   /* ช่องเลือกคืนช่องนี้แล้ว · หน้าไม่มีช่องค้นหา = คำที่พิมพ์หาตัวเลือกต้องไม่ค้าง */
+    };
     check();
     if (!scope) return undefined;
     const mo = new MutationObserver(check);

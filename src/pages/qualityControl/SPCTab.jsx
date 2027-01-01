@@ -363,7 +363,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
           <>
             <LineSelect lines={partLineObjs} value={partLine} onChange={(v) => pageScope.setLineName(v, partLineObjs)} placeholder={ALL.line} includeSupport />
             {/* 🔽 เลือกชิ้นงาน = ดรอปดาวน์ค้นหาได้ (16/11 · user "ไม่ใช่การ์ดรกๆ เอาเป็นดรอปดาวเลือก") — กรองตามไลน์ที่เลือกข้างหน้า */}
-            <SearchSelect value={partId || ''} options={partSelOpts} style={{ minWidth: 'min(300px, 100%)' }}
+            <SearchSelect topSearch value={partId || ''} options={partSelOpts} style={{ minWidth: 'min(300px, 100%)' }}
               placeholder={trI18n('— เลือกชิ้นงาน (พิมพ์ค้นเลขพาร์ท/ชื่อ) —')}
               emptyText={partOpts2.length ? trI18n('ไม่มีพาร์ทที่ตรงตัวกรอง') : trI18n('ยังไม่มีพาร์ทที่ตั้งจุดวัดค่าไว้ (ตั้งที่ /qa-setup)')}
               onChange={({ id }) => { if (id) pickPart(id); }} />

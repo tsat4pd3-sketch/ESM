@@ -36,6 +36,7 @@ import { notifyEvent } from '../utils/notifyEvent';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
 import SearchInput from '../components/SearchInput';
+import useTopSearch from '../utils/useTopSearch';
 import { DeleteButton } from '../components/IconButton';
 import { tr } from '../utils/i18n';
 import { isGifFile, GIF_MAX_BYTES, GIF_TOO_BIG_MSG } from '../utils/imageFileKind';   // ตัวตรวจชนิดไฟล์ + เพดาน GIF = จุดเดียว
@@ -109,6 +110,7 @@ export default function LineSetup({ embedded = false } = {}) {
   // UX แถบขวา: ค้นหา + พับรายการ (ข้อมูลเยอะ เลื่อนหายาก — 2026-07-24)
   const [lineSearch, setLineSearch] = useState('');
   const [pointSearch, setPointSearch] = useState('');
+  const topBox = useTopSearch();   // 🔍 จอคอม = ช่องบนสุดช่องเดียว กรองทั้งรายชื่อไลน์และรายการจุดพร้อมกัน (UI §6.89)
   // พับ/กางไลน์ย่อยราย "ไลน์แม่" (ปุ่ม ▼/▶ หน้าไลน์แม่) — เก็บชื่อไลน์แม่ที่พับอยู่ · จำใน localStorage
   const [collapsedParents, setCollapsedParents] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('ls_collapsed_parents') || '[]')); } catch { return new Set(); } });
   const toggleParent = (name) => setCollapsedParents(s => {
@@ -264,6 +266,7 @@ export default function LineSetup({ embedded = false } = {}) {
     if (mpDirty && !await askConfirm(
       `"${tr("ตั้งค่าไลน์\" ของ")} ${selectedLine} ${tr("ยังมีการแก้ไขที่ยังไม่ได้กด บันทึก\\n\\nเปลี่ยนไปไลน์")} ${name} ${tr("ตอนนี้ = ค่าที่แก้ไว้หายไป\\n\\nเปลี่ยนไลน์ต่อไหม")}?`
     )) return;
+    if (topBox) { setLineSearch(''); setPointSearch(''); }   // คำค้นชื่อไลน์ต้องไม่ค้างไปกรองจุดของไลน์ใหม่
     setSelectedLine(name); setTempPos(null); setFormData({ id: null, name: '', requirements: {} });
   };
 
@@ -1318,8 +1321,9 @@ export default function LineSetup({ embedded = false } = {}) {
           </div>
         )}
 
+        {topBox && <SearchInput topSearch value={lineSearch} onChange={(v) => { setLineSearch(v); setPointSearch(v); }} fields={tr('ไลน์ / จุดงาน / เครื่อง')} />}
         <CollapseCard id="lineList" storePrefix="ls" title={tr('ทะเบียนไลน์ / หน่วย')} count={lines.length} defaultOpen={!selectedLine}>
-          {lines.length > 6 && (
+          {lines.length > 6 && !topBox && (
             <SearchInput value={lineSearch} onChange={setLineSearch} fields={tr("ไลน์")}
               style={{ marginBottom: 8 }} inputStyle={{ fontSize: 12.5, background: 'var(--bg3)' }} />
           )}
@@ -1605,7 +1609,7 @@ export default function LineSetup({ embedded = false } = {}) {
             )}
           </div>
           <CollapseCard id="stations" storePrefix="ls" title={tr('รายการจุดงาน')} count={stations.length} defaultOpen={stations.length > 0}>
-          {stations.length > 6 && (
+          {stations.length > 6 && !topBox && (
             <SearchInput value={pointSearch} onChange={setPointSearch} fields={tr("จุดงาน")}
               style={{ marginBottom: 8 }} inputStyle={{ fontSize: 12.5, background: 'var(--bg3)' }} />
           )}
@@ -1700,7 +1704,7 @@ export default function LineSetup({ embedded = false } = {}) {
                 </div>
               )}
               <CollapseCard id="machinePoints" storePrefix="ls" title={tr('รายการจุดเครื่องจักร')} count={machinePoints.length} defaultOpen={machinePoints.length > 0}>
-              {machinePoints.length > 6 && (
+              {machinePoints.length > 6 && !topBox && (
                 <SearchInput value={pointSearch} onChange={setPointSearch} fields={tr("เลขเครื่อง / ชื่อเครื่อง")}
                   style={{ marginBottom: 8 }} inputStyle={{ fontSize: 12.5, background: 'var(--bg3)' }} />
               )}
