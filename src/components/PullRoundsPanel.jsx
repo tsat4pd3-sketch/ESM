@@ -30,6 +30,10 @@ const BLANK = {
   pickup_time: '', pickup_day_offset: 0, delivery_time: '', note: '',
 };
 
+/* ความกว้างคอลัมน์ชุดเดียวทุก Dock/รูปแบบ — ให้ช่องตรงกันทั้งหน้า (user 1/1/2027)
+   ช่วงดึง · เตรียมของ · รถมารับ · ถึงลูกค้า · หมายเหตุ · ปุ่ม */
+const COL_W = ['20%', '20%', '11%', '10.5%', '28%', '10.5%'];
+
 const hhmm = (v) => {
   const m = String(v ?? '').match(/^(\d{1,2}):(\d{2})/);
   return m ? `${String(+m[1]).padStart(2, '0')}:${m[2]}` : '';
@@ -128,6 +132,8 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
     toast.success(tr("ลบแล้ว")); await load();
   };
 
+  // กว้างขั้นต่ำให้ช่องเวลาไม่ถูกตัด — มีรอบที่รับข้ามวันต้องเผื่อป้าย "(+1ว)" ในช่องรถมารับ
+  const minWidth = !canEdit ? 720 : shown.some(r => Number(r.pickup_day_offset)) ? 1240 : 960;
   const th = { padding: '6px 8px', textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 700, whiteSpace: 'nowrap' };
   const td = { padding: '5px 8px', borderTop: '1px solid var(--border)', fontSize: 12 };
   const inp = { background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 6, padding: '4px 6px', fontSize: 12, width: 92 };
@@ -199,7 +205,8 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
             <span style={{ color: 'var(--muted)', fontWeight: 600 }}> · {patLabel(g.pattern)}</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <SortTable className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720 }}>
+            <SortTable className="tbl-line" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed', minWidth }}>
+              <colgroup>{COL_W.slice(0, canEdit ? 6 : 5).map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
               <thead><tr>
                 <th style={th}>{tr('ช่วงดึง')}</th><th style={th}>{tr('เตรียมของ')}</th>
                 <th style={th}>{<><Icon glyph="⭐" size="1em" /> {tr('รถมารับ')}</>}</th><th style={th}>{tr('ถึงลูกค้า')}</th>
