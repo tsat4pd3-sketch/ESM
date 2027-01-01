@@ -249,7 +249,8 @@ export default function Operator() {
   const [helperIds,       setHelperIds]       = useState(new Set());
   const [busRoutes,       setBusRoutes]       = useState([]);
   const [levelUpRequests, setLevelUpRequests] = useState([]);
-  const [luDocFile,       setLuDocFile]       = useState(null);
+  /* ไฟล์ผูกกับคำขอที่แนบ — เดิมเป็นช่องเดียวทั้งหน้า ⇒ แนบให้คน A แล้วกดอนุมัติคน B ไฟล์ A ไปติดคำขอ B */
+  const [luDoc, setLuDoc] = useState(null);   // { reqId, file }
   const [luDocPreview,    setLuDocPreview]    = useState(null);
   const [isReviewing,     setIsReviewing]     = useState(false);
   const [rejectLuModal,   setRejectLuModal]   = useState(null);
@@ -413,6 +414,7 @@ export default function Operator() {
   };
 
   const handleApproveLevel = async (req) => {
+    const luDocFile = luDoc?.reqId === req.id ? luDoc.file : null;
     if (req.to_level === 100 && !luDocFile && !req.doc_url) {
       toast.error(tr("ระดับ 100 ต้องแนบเอกสารการอบรมก่อน")); return;
     }
@@ -455,7 +457,7 @@ export default function Operator() {
     }
 
     toast.success(`${tr("อนุมัติ")} Level ${req.to_level} ${tr("สำเร็จ")}`);
-    setLuDocFile(null); setLuDocPreview(null);
+    if (luDoc?.reqId === req.id) { setLuDoc(null); setLuDocPreview(null); }
     fetchLevelUpRequests();
     fetchEmployees();
     } finally {
@@ -1907,7 +1909,7 @@ export default function Operator() {
                           <div style={{ fontSize: 11, color: 'var(--purple)', fontWeight: 600, marginBottom: 4 }}>
                             {tr("แนบเอกสารการอบรมเฉพาะทาง")} <span style={{ color: 'var(--red)' }}>*</span>
                           </div>
-                          <div style={{ border: `2px dashed ${luDocFile ? 'var(--blue)' : 'var(--border2)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px', cursor: 'pointer', background: luDocFile ? 'rgba(168,85,247,0.06)' : 'var(--bg2)', textAlign: 'center' }}
+                          <div style={{ border: `2px dashed ${(luDoc?.reqId === req.id ? luDoc.file : null) ? 'var(--blue)' : 'var(--border2)'}`, borderRadius: 'var(--r-md)', padding: '8px 12px', cursor: 'pointer', background: (luDoc?.reqId === req.id ? luDoc.file : null) ? 'rgba(168,85,247,0.06)' : 'var(--bg2)', textAlign: 'center' }}
                             onClick={() => document.getElementById(`doc-${req.id}`).click()}>
                             <input id={`doc-${req.id}`} type="file" accept="image/*,application/pdf" style={{ display: 'none' }}
                               /* 🔴 ขา "ไม่ใช่ PDF" ต้องผ่าน `acceptImageFile()` (HEIC จาก iPhone / MIME ว่างจาก
@@ -1922,7 +1924,7 @@ export default function Operator() {
                                 const isPdf = picked.type === 'application/pdf' || /\.pdf$/i.test(picked.name || '');
                                 const f = isPdf ? picked : await acceptImageFile(picked);
                                 if (!f) return;        // ปฏิเสธแล้ว `acceptImageFile` ขึ้น toast บอกเหตุผลเอง
-                                setLuDocFile(f);
+                                setLuDoc({ reqId: req.id, file: f }); setLuDocPreview(null);
                                 if (!isPdf) {
                                   const reader = new FileReader();
                                   reader.onload = ev => setLuDocPreview(ev.target.result);
@@ -1931,9 +1933,9 @@ export default function Operator() {
                                   setLuDocPreview(null);
                                 }
                               }} />
-                            {luDocPreview
+                            {luDoc?.reqId === req.id && luDocPreview
                               ? <img src={luDocPreview} style={{ maxHeight: 80, maxWidth: '100%', borderRadius: 4 }} />
-                              : <span style={{ color: 'var(--muted)', fontSize: 12 }}>{luDocFile ? luDocFile.name : <><Icon glyph="📎" size="1em" /> {tr('แตะเลือกไฟล์')}</>}</span>}
+                              : <span style={{ color: 'var(--muted)', fontSize: 12 }}>{(luDoc?.reqId === req.id ? luDoc.file : null) ? (luDoc?.reqId === req.id ? luDoc.file : null).name : <><Icon glyph="📎" size="1em" /> {tr('แตะเลือกไฟล์')}</>}</span>}
                           </div>
                         </div>
                       )}

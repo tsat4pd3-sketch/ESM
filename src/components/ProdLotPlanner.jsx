@@ -32,7 +32,6 @@ import { can, canSeeded } from '../utils/permissions';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 import { toast } from '../components/Toast';
 import { fetchByIds } from '../utils/fetchByIds';
-import { snapMachineNo } from '../utils/machineNo';
 import { resolveSetupRule } from '../utils/pressSetup';
 import {
   planSummary, matchPlanToActual, sortBySeq, resequence, moveLot, suggestSequence,
@@ -721,7 +720,7 @@ export default function ProdLotPlanner({
                     <td style={td}>
                       {mayWrite && l.status === 'planned' ? (
                         <MachineSelect value={l.machine_no || ''} lines={[lineName]}
-                          onChange={(v) => patch(l.id, { machine_no: v ? snapMachineNo(v) : null })}
+                          onChange={(v) => patch(l.id, { machine_no: v?.machine_no || null })}
                           inputStyle={{ width: 150, fontSize: 12 }} />
                       ) : (l.machine_no || <span style={{ color: 'var(--muted)' }}>—</span>)}
                     </td>

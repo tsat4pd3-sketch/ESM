@@ -31,6 +31,7 @@ export default function EventLog() {
   const [logs, setLogs]           = useState([]);
   const [eventDefs, setEventDefs] = useState([]);
   const [checkItems, setCheckItems] = useState([]);
+  const [matrixErr, setMatrixErr] = useState('');
   const [matrix, setMatrix]       = useState([]);   // cqi15_event_check_matrix
   const [lines, setLines]         = useState([]);
   const [loading, setLoading]     = useState(true);
@@ -92,7 +93,7 @@ export default function EventLog() {
       { data: logData, error: logErr },
       { data: defData },
       { data: chkData },
-      { data: matData },
+      { data: matData, error: matErr },
     ] = await Promise.all([
       logQ,
       supabase.from('cqi15_event_definitions').select('*').order('event_no'),
@@ -112,6 +113,7 @@ export default function EventLog() {
     setEventDefs(defData || []);
     setCheckItems(chkData || []);
     setMatrix(matData || []);
+    setMatrixErr(matErr?.message || '');
     setLines(visibleLines);
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scopeKey (string) แทน scopeSecs
@@ -127,6 +129,11 @@ export default function EventLog() {
     }
     if (!form.line_name || !form.event_no) {
       toast.error(tr("กรุณาเลือก ไลน์ผลิต และ Event ให้ครบ"));
+      return;
+    }
+    /* 🔴 อ่านตารางผู้อนุมัติไม่ได้ ≠ ไม่ต้องอนุมัติ — เดิมใบถูกตั้ง approved ทันทีโดยไม่มีใครเซ็น */
+    if (matrixErr) {
+      toast.error(`${tr("อ่านรายการผู้อนุมัติของ Event ไม่ได้ — ยังไม่บันทึก กดรีเฟรชแล้วลองใหม่")} (${matrixErr})`);
       return;
     }
     setSubmitting(true);

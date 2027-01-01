@@ -195,7 +195,8 @@ function calcOEE(sessions, downtimes, defects, breakPols = [], lines = null, aff
     const plannedMin   = sessionDT.filter(d => dtCategoryOf(d) === 'planned').reduce((a, d) => a + dtMinOutsideBreaks(d, brkIv) * laneW(d), 0);
     const unplannedMin = sessionDT.filter(d => dtCategoryOf(d) !== 'planned').reduce((a, d) => a + dtMinOutsideBreaks(d, brkIv) * laneW(d), 0);
 
-    const ngQty = sessionDefects.reduce((a, d) => a + (d.qty_ng || 0), 0) + (s.qty_ng || 0);
+    // NG ยึด defect_logs · `s.qty_ng` = ยอดรวมของแถวเดียวกันที่ stamp ตอนปิดกะ — บวกทั้งคู่ = 2 เท่า (ใช้เฉพาะกะที่ไม่มีแถว)
+    const ngQty = sessionDefects.length ? sessionDefects.reduce((a, d) => a + (d.qty_ng || 0), 0) : (s.qty_ng || 0);
     const totalQty = s.actual_qty || 0;
     const okQty = s.qty_ok || totalQty; // การ์ดที่สแกน = ของดีล้วน → fallback ยอดดี = ยอดผลิต (ไม่หัก NG ซ้ำ)
 

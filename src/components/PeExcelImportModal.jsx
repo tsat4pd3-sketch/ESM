@@ -19,6 +19,8 @@ import { tr } from '../utils/i18n';
 import { ImportInfo, WrongFileNote } from './ImportKit';
 import { importLabel, whichImport } from '../utils/importRegistry';
 import { askConfirm } from '../utils/askConfirm';
+import { fetchAllPages } from '../utils/fetchByIds';
+import { checkWrite } from '../utils/dbWrite';
 import Icon from './Icon';
 import BusyButton from './BusyButton';
 const nz = (v) => { const s = String(v ?? '').trim(); return s || null; };
@@ -113,7 +115,7 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
     if (mode === 'new' && !meta.part_no.trim()) { toast.error(tr("กรอก Part No. ของชุดใหม่ก่อน")); return; }
     if (mode === 'fill' && !targetId) { toast.error(tr("เลือกชุดเอกสารปลายทางก่อน")); return; }
     const warn = mode === 'fill'
-      ? `${tr("จะแทนที่รายการ PFMEA / Control Plan / ประวัติแก้ไข ทั้งหมดของชุด")} "${target?.part_no}" ${tr("ด้วยข้อมูลจากไฟล์\\n(ขั้นงาน OP เดิมที่แก้ไว้จะไม่ถูกลบ)\\n\\nยืนยัน")}?`
+      ? `${tr("จะแทนที่รายการ")} ${[plan.fmea.length && 'PFMEA', plan.cp.length && 'Control Plan', plan.revisions.length && tr("ประวัติแก้ไข")].filter(Boolean).join(' / ')} ${tr("ทั้งหมดของชุด")} "${target?.part_no}" ${tr("ด้วยข้อมูลจากไฟล์\\n(ขั้นงาน OP เดิมที่แก้ไว้จะไม่ถูกลบ)\\n\\nยืนยัน")}?`
       : `${tr("จะสร้างชุดเอกสารใหม่")} "${meta.part_no}" ${tr("พร้อม")} ${plan.ops.length} OP\n\n${tr("ยืนยัน")}?`;
     if (!await askConfirm(warn)) return;
 
@@ -141,14 +143,7 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
         for (const p of data) byOp.set(p.op_no, p.id);
       }
 
-      /* ล้างรายการเดิมของชุดนี้ แล้วเติมจากไฟล์ */
       const pids = [...byOp.values()];
-      if (pids.length) {
-        for (const t of ['pe_fmea_items', 'pe_cp_items']) {
-          const { error } = await supabase.from(t).delete().in('process_id', pids);
-          if (error) throw error;
-        }
-      }
       const fRows = plan.fmea.filter((r) => byOp.has(r._op)).map((r) => ({
         process_id: byOp.get(r._op), seq: r._seq, item_function: nz(r.item_function),
         requirement: nz(r.requirement), failure_mode: r.failure_mode, effects: nz(r.effects),
@@ -165,8 +160,28 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
         person: nz(r.person), spec: nz(r.spec), method: nz(r.method), sample_size: nz(r.sample_size),
         frequency: nz(r.frequency), control_method: nz(r.control_method), reaction_plan: nz(r.reaction_plan),
       }));
+      /* 🔴 แทนที่**เฉพาะเอกสารที่ไฟล์รอบนี้มีรายการ** — เดิมล้างทั้ง PFMEA และ Control Plan เสมอ
+         ⇒ อัปโหลด Control Plan ไฟล์เดียว PFMEA ทั้งชุดหาย · และ**ใส่ของใหม่ให้ครบก่อน แล้วค่อยลบของเก่าตาม id**
+         (เดิมลบก่อน ใส่ล้มกลางทาง = ของเดิมหายหมด กู้ไม่ได้) */
       for (const [t, rows] of [['pe_fmea_items', fRows], ['pe_cp_items', cRows]]) {
-        for (const c of chunks(rows)) { const { error } = await supabase.from(t).insert(c); if (error) throw error; }
+        if (!rows.length) continue;
+        const old = await fetchAllPages(() => supabase.from(t).select('id').in('process_id', pids), { orderBy: 'id' });
+        if (old.error || old.truncated) throw new Error(old.error || tr("อ่านรายการเดิมไม่ครบ"));
+        const added = [];
+        try {
+          for (const c of chunks(rows)) {
+            const { data, error } = await supabase.from(t).insert(c).select('id');
+            if (error) throw error;
+            added.push(...data.map((r) => r.id));
+          }
+        } catch (e) {
+          for (const c of chunks(added, 100)) checkWrite(await supabase.from(t).delete().in('id', c), tr("เอารายการที่ใส่ไม่ครบออก"));
+          throw e;
+        }
+        for (const c of chunks(old.rows.map((r) => r.id), 100)) {
+          const { error } = await supabase.from(t).delete().in('id', c);
+          if (error) throw error;
+        }
       }
 
       /* ประวัติแก้ไข — แทนที่เฉพาะชนิดเอกสารที่อยู่ในไฟล์ที่อัพโหลดรอบนี้ */

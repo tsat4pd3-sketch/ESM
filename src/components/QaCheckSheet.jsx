@@ -296,6 +296,14 @@ export default function QaCheckSheet({ canRecord }) {
   sheetKeyRef.current = sheetKey;
   const matchesKey = (s) => !!s && `${s.part_id}|${s.work_date}|${s.shift}|${s.round_no}` === sheetKeyRef.current;
 
+  /* คีย์ที่ **อ่านสำเร็จแล้ว** — ไม่ตรงกับใบที่แสดง = ยังไม่รู้ว่ามีผลเดิมไหม ⇒ ห้ามบันทึก (กันทับผลเดิม) */
+  const loadedKeyRef = useRef('');
+  const readyToSave = () => {
+    if (loadedKeyRef.current === sheetKeyRef.current) return true;
+    toast.error(tr("ยังอ่านผลตรวจเดิมของใบนี้ไม่สำเร็จ — ยังบันทึกไม่ได้ กันทับผลเดิม · กดรีเฟรชแล้วลองใหม่"));
+    return false;
+  };
+
   /* ── ใบตรวจของคีย์ปัจจุบัน (พาร์ท+วัน+กะ+รอบ) + ผลในใบ ── */
   const loadSheet = useCallback(async () => {
     if (!partId) { setSheet(null); setResults([]); return; }
@@ -307,6 +315,16 @@ export default function QaCheckSheet({ canRecord }) {
     // 42P01 = ตารางยังไม่มี (ยังไม่ apply migration) — ไม่ใช่ error ของ user
     if (error?.code === '42P01') { setNeedMigration(true); setSheet(null); setResults([]); setLoading(false); return; }
     if (sheetKeyRef.current !== myKey) return;   // ผู้ใช้เปลี่ยนคีย์ระหว่างรอ → ทิ้งผลรอบนี้
+    const failLoad = (msg) => {
+      setLoading(false);
+      // ใบเดียวกับที่อ่านได้แล้ว = คงค่าบนจอ + ที่กำลังกรอกไว้ · เปลี่ยนใบแล้วอ่านไม่ได้ = ล้างของใบก่อนออก
+      if (loadedKeyRef.current !== myKey) {
+        loadedKeyRef.current = '';
+        setSheet(null); setResults([]); setPieces([]); setActions([]); setDrafts({});
+      }
+      toast.error(`${tr("อ่านใบตรวจไม่สำเร็จ")}: ${msg}`);
+    };
+    if (error) { failLoad(error.message); return; }
     setNeedMigration(false);
     let res = [], pcs = [], acts = [];
     if (sh?.id) {
@@ -315,12 +333,15 @@ export default function QaCheckSheet({ canRecord }) {
         supabase.from('qa_inspection_pieces').select('*').eq('sheet_id', sh.id).order('piece_no'),
         supabase.from('qa_inspection_actions').select('*').eq('sheet_id', sh.id).order('round_no'),
       ]);
+      const bad = [r1, r2, r3].find(r => r.error && r.error.code !== '42P01');
+      if (bad) { if (sheetKeyRef.current === myKey) failLoad(bad.error.message); return; }
       res = r1.data || []; pcs = r2.data || []; acts = r3.data || [];
       // ตาราง pieces/actions ยังไม่ apply migration → บอกชัด ไม่ปล่อยให้ตัวเดินกฎคิดว่าใบว่าง
       if (r2.error?.code === '42P01' || r3.error?.code === '42P01') { setNeedMigration(true); }
     }
     // เช็คซ้ำหลัง await ตัวที่ 2 — ห้าม setDrafts({}) ทับค่าที่ผู้ใช้เพิ่งพิมพ์ในคีย์ใหม่
     if (sheetKeyRef.current !== myKey) return;
+    loadedKeyRef.current = myKey;
     setSheet(sh || null);
     setResults(res);
     setPieces(pcs);
@@ -382,6 +403,7 @@ export default function QaCheckSheet({ canRecord }) {
   const ensureSheet = useCallback(async () => {
     // ⚠️ ด่านสุดท้ายของขาเขียน — ต้องตรวจว่าใบใน state เป็นของคีย์ที่แสดงอยู่จริง
     //    เช็คแค่ `sheet?.id` ไม่พอ: ใบของรอบก่อนก็มี id เหมือนกัน แล้วผลตรวจจะลงผิดใบ
+    if (!readyToSave()) return null;
     if (matchesKey(sheet)) return sheet;
     // ห้ามล้มเงียบ (audit 19/10): พาร์ทถูกปิดใช้งาน/อยู่นอกขอบเขต ⇒ เดิมกดบันทึกแล้วไม่เกิดอะไรเลย
     if (!part) { toast.error(tr("เปิดใบตรวจไม่ได้ — พาร์ทนี้ถูกปิดใช้งานหรืออยู่นอกขอบเขตของคุณ (ตรวจที่ /qa-setup)")); return null; }

@@ -180,7 +180,7 @@ function Shop({ lead, onRefresh, cc, units, onUnit, ccRows, dept, reqId, q, tick
       /* ใบนี้ถูกคนอื่นแก้ระหว่างที่ตะกร้าเปิดอยู่ = ไม่ทับ ให้โหลดใหม่ */
       const f = await supabase.from('su_requests').select('updated_at').eq('id', id).maybeSingle();
       if (f.error || !f.data) { toast.error(`${tr('ตรวจใบเดิมไม่สำเร็จ')}${f.error ? `: ${f.error.message}` : ''}`); return null; }
-      if (f.data.updated_at !== doc.d.updated_at) { toast.error(tr('มีคนแก้ใบนี้ระหว่างที่คุณเลือกของ — โหลดใบล่าสุดให้แล้ว ตรวจแล้วกดส่งอีกครั้ง')); setN(x => x + 1); return null; }
+      if (f.data.updated_at !== doc.d.updated_at) { toast.error(tr('มีคนแก้ใบนี้ระหว่างที่คุณเลือกของ — โหลดใบล่าสุดให้แล้ว ตรวจแล้วกดส่งอีกครั้ง')); setCart({}); setN(x => x + 1); return null; }   // ล้างตะกร้าให้เติมจากใบล่าสุด — ไม่งั้นกดส่งซ้ำ = ทับของที่คนอื่นแก้
       if (!checkWriteRows(await supabase.from('su_requests').update({ reason: reason.trim() }).eq('id', id).select('id'), tr('แก้ใบเบิก'))) return null;
       if (!checkWrite(await supabase.from('su_request_lines').upsert(picked.map(x => ({ request_id: id, item_id: x.id, qty: Number(x.qty) })), { onConflict: 'request_id,item_id' }), tr('บันทึกรายการเบิก'))) return null;
       const has = new Set(picked.map(l => l.id));

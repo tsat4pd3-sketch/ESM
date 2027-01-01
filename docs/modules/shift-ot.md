@@ -327,3 +327,7 @@ delete from production_lines where id between 75 and 88 and unit_kind = 'support
 
 ## 🗓️ ปฏิทินวันหยุดรายไลน์ (2026-12-07 · smf01)
 ตาราง `line_calendar` (Main) ทับปฏิทินบริษัท **เฉพาะคำถาม "ไลน์นี้เดินไหม" ของจอผลิต/Smart OEE** — ตัดสินที่ `src/utils/lineCalendar.js` (`lineDayState`) · **ไม่มีผลกับ OT/ค่าแรง/เช็คชื่อ** (ยังใช้ `company_calendar` ตามกติกาข้างบน) · 📄 `activity-smf.md` §Setting
+
+## แก้จากการตรวจโค้ด (01/01/2027)
+- ใบจองรถ OT ตอนบันทึกเช็คชื่อ: ยกเลิกเฉพาะคนที่**เคยติ๊กแล้วเอาติ๊กออก** (`src/utils/otBookingPlan.js`) · จองล่วงหน้าที่วันนี้ยังไม่ติ๊ก = คงไว้และบอกบนจอ · อ่านใบจองไม่สำเร็จ = ไม่แตะใบจองเลย
+- `loadCompanyCalendar()` อ่านล้ม = ไม่จำค่าว่าง รอบหน้าอ่านใหม่

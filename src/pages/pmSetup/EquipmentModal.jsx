@@ -580,9 +580,21 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
       //    (เดิม mint uuid ใหม่เสมอ = อุปกรณ์ซ้ำ 2 แถวต่อเครื่อง)
       let jigId = editJig?.id ?? null
       if (!jigId && machineId) {
-        const { data: existJig } = await supabaseDR.from('jigs')
+        const { data: existJig, error: exErr } = await supabaseDR.from('jigs')
           .select('id').eq('module', 'mtn').eq('machine_id', machineId).maybeSingle()
-        if (existJig) jigId = existJig.id
+        if (exErr) throw exErr
+        if (existJig) {
+          jigId = existJig.id
+          /* 🔴 แผนกนี้มีใบตรวจของเครื่องนี้อยู่แล้ว = ต้องไปแก้ใบเดิม · เดิมบันทึกต่อแล้วจุดตรวจ/รูป/แผนเดิมถูกแทนด้วยฟอร์มใหม่ทั้งชุด */
+          const { data: dup, error: dupErr } = await supabaseDR.from('checklists')
+            .select('id').eq('equipment_id', jigId).eq('department', department).limit(1)
+          if (dupErr) throw dupErr
+          if (dup?.length) {
+            setSaving(false)
+            setError(tr('เครื่องนี้มีใบตรวจของแผนกนี้อยู่แล้ว — ปิดหน้าต่างนี้ แล้วเลือกเครื่องในรายการเพื่อแก้ใบเดิม (ยังไม่ได้บันทึกอะไร)'))
+            return
+          }
+        }
       }
       const existing = !!jigId
       if (!jigId) jigId = crypto.randomUUID()

@@ -50,7 +50,7 @@ export function stretchOverBreaks(startMs, endMs, breaks = []) {
     again = false;
     breaks.forEach(([bs, be], i) => {
       if (used.has(i)) return;
-      if (bs < out && be > startMs) { used.add(i); out += (be - bs); again = true; }
+      if (bs < out && be > startMs) { used.add(i); out += (be - Math.max(bs, startMs)); again = true; }
     });
   }
   return out;

@@ -21,7 +21,7 @@ import { lineScope, inSectionScope } from '../utils/sectionScope';
 import { getLineFamilyNames } from '../utils/lineHierarchy';
 import { parallelUnitsOf } from '../utils/lineTypes';
 import { checkShiftCapacity, checkOtCapacity, otSpanMin } from '../utils/shiftCapacity';
-import { splitCloseOrders, autoCarryPatch, autoCarryText } from '../utils/closeShiftOrders';   // 🔁 ปิดกะ: ใบที่ยังไม่แตะ = ยกเอง (20/10)
+import { closeQtyOf, splitCloseOrders, autoCarryPatch, autoCarryText } from '../utils/closeShiftOrders';   // 🔁 ปิดกะ: ใบที่ยังไม่แตะ = ยกเอง (20/10)
 import { debtByPart, debtPcs, debtAgeDays, carryAgeOf } from '../utils/carryDebt';   // 📥 ของค้าง "ต้องไล่เก็บอีกเท่าไหร่" (20/10) · อายุใบที่วนข้ามกะ (17/11)
 import { loadCarryOffers, importCarryOrders } from '../lib/carryDebtOps';
 import { loadMinAlerts, minAlertsForLine } from '../lib/minDemandOps';
@@ -1396,6 +1396,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     // เป็นการหยุดระดับไลน์ ไม่ผูกเครื่อง/ชิ้นงานเฉพาะ · ผูกได้ถ้าต้องการ (machine_no/mat_no nullable)
     const { startedAt, endedAt, durMin } = computeDtTimes();
     if (!startedAt && !durMin) { toast.error(tr("กรอกเวลาหรือระยะเวลาอย่างน้อย 1 อย่าง")); return; }
+    /* 🔴 กรอกเวลาจบมาแต่ไม่อยู่หลังเวลาเริ่ม — เดิมทิ้งเวลาจบเงียบๆ แล้วบันทึกเป็น "ยังหยุดอยู่" */
+    if (dtForm.mode === 'start_end' && dtForm.start_time && dtForm.end_time && !endedAt) {
+      toast.error(`${tr("เวลาสิ้นสุด")} ${dtForm.end_time} ${tr("ต้องอยู่หลังเวลาเริ่ม")} ${dtForm.start_time} — ${tr("แก้เวลา หรือเว้นเวลาสิ้นสุดไว้ถ้ายังหยุดอยู่")}`);
+      return;
+    }
 
     /* ═══ 🔴 ด่านกันเวลาที่ "เป็นไปไม่ได้" (2026-09-23 · คำสั่ง user "ต้องทำ errorproof ดักไม่ให้เกิดอีก") ═══
        เคสจริง Laser GOR 23/09: downtime 04:19–04:39 บนกะเช้าที่เปิด 08:00 = **ก่อนเปิดกะ 3 ชม. 41 นาที**
@@ -3100,8 +3105,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     /* 🔁 ยกอัตโนมัติ (ใบที่ยังไม่ได้ผลิตเลย) — ⚠️ เขียนแล้วต้องเช็ค error เหมือนกองที่คนตัดสิน
        ล้มแล้วปล่อยผ่าน = กะปิดแต่ใบยัง `open` ค้างในกะที่ปิดไปแล้ว = หายจากทุกจอ */
     for (const order of autoCarryOrders) {
-      const stopAuto = closeEndTime && selSession.work_date
-        ? new Date(`${selSession.work_date}T${closeEndTime.slice(0, 5)}:00`).toISOString() : null;
+      const stopAuto = closeEndTime ? buildDT(closeEndTime)?.toISOString() ?? null : null;   // กะดึกหลังเที่ยงคืน = วันถัดไป
       const { error: acErr } = await supabaseDR.from('prod_orders')
         .update(autoCarryPatch(order, {
           shiftLabel: selSession.shift === 'day' ? 'กะเช้า' : 'กะดึก',
@@ -3112,15 +3116,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
 
     for (const order of needDecision) {
       const decision  = carryOverDecisions[order.id];
-      const qActual   = parseInt(carryQtyActual[order.id]) || 0;
+      const qActual   = closeQtyOf(order, carryQtyActual);   // ว่าง = ยอดที่บันทึกไว้ · พิมพ์ 0 = 0 (กฎเดียวกับยอดรวมกะ)
       // เวลาหยุดผลิตจริงของออเดอร์นี้ — ใช้ที่กรอกไว้ ถ้าไม่ได้แก้ก็ใช้เวลาปิดกะรวมเป็น default
       const stopTimeStr = carryStopTime[order.id] ?? closeEndTime;
-      let stoppedAt = null;
-      if (stopTimeStr && selSession.work_date) {
-        let ms = new Date(`${selSession.work_date}T${stopTimeStr.slice(0,5)}:00`).getTime();
-        if (order.opened_at && ms < new Date(order.opened_at).getTime()) ms += 86400000; // กะดึกข้ามวัน
-        stoppedAt = new Date(ms).toISOString();
-      }
+      const stoppedAt = stopTimeStr ? buildDT(stopTimeStr)?.toISOString() ?? null : null;   // กรอบกะจริง (กะดึกข้ามวัน)
       if (decision === 'carry') {
         // หมายเหตุ: ไม่เซ็ต carry_over_from_session_id ที่นี่ — field นี้ใช้บอกว่า order นี้ "ถูกรับมาจากกะก่อน"
         // (ใส่ตอน import เท่านั้น ที่ handleImportCarryOrders) ถ้าเซ็ตที่นี่จะกลายเป็น order ตัวเองชี้กลับมาตัวเอง
@@ -3177,15 +3176,14 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       if (!orders.length || orders.some(o => o.status === 'open')) continue;
       if (ov.start) {
         const firstOrder = orders.reduce((a, b) => (!a.opened_at || (b.opened_at && new Date(b.opened_at) < new Date(a.opened_at))) ? b : a);
-        const ms = new Date(`${selSession.work_date}T${ov.start.slice(0,5)}:00`).getTime();
+        const ms = buildDT(ov.start).getTime();   // กะดึกหลังเที่ยงคืน = วันถัดไป
         checkWriteRows(await supabaseDR.from('prod_orders').update({ opened_at: new Date(ms).toISOString() }).eq('id', firstOrder.id).select('id'), tr("บันทึกเวลาเริ่ม MAT"));
       }
       if (ov.end) {
         const confirmedOrders = orders.filter(o => o.status === 'confirmed' && o.confirmed_at);
         if (confirmedOrders.length) {
           const lastOrder = confirmedOrders.reduce((a, b) => (new Date(b.confirmed_at) > new Date(a.confirmed_at)) ? b : a);
-          let ms = new Date(`${selSession.work_date}T${ov.end.slice(0,5)}:00`).getTime();
-          if (lastOrder.opened_at && ms < new Date(lastOrder.opened_at).getTime()) ms += 86400000;
+          const ms = buildDT(ov.end).getTime();
           checkWriteRows(await supabaseDR.from('prod_orders').update({ confirmed_at: new Date(ms).toISOString() }).eq('id', lastOrder.id).select('id'), tr("บันทึกเวลาปิด MAT"));
         }
       }
@@ -3350,7 +3348,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         ...confirmed.map(o => ({ mat_no: o.mat_no, part_name: o.part_name, qty: o.qty })),
         ...needDecision.map(o => carryOverDecisions[o.id] === 'confirm'
           ? { mat_no: o.mat_no, part_name: o.part_name, qty: o.qty }
-          : { mat_no: o.mat_no, part_name: o.part_name, qty: parseInt(carryQtyActual[o.id]) || 0, carry: true }),
+          : { mat_no: o.mat_no, part_name: o.part_name, qty: closeQtyOf(o, carryQtyActual), carry: true }),
         /* ใบที่ยกอัตโนมัติ = ยังไม่ได้ผลิตเลย ⇒ ยอด 0 แต่ **ต้องอยู่ในสรุป** ไม่งั้นแจ้งเตือนปิดกะ
            จะเหมือนไม่มีของค้าง ทั้งที่ยกไป N ใบ */
         ...autoCarryOrders.map(o => ({ mat_no: o.mat_no, part_name: o.part_name, qty: 0, carry: true })),
@@ -3469,8 +3467,8 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const { error: wErr2263 } = await supabaseDR.from('prod_orders').update({
       status:                      'open',
       carry_over_note:             null,
-      carry_over_from_session_id:  null,
-      qty_actual:                  0,
+      /* 🔴 ห้ามล้าง `qty_actual`/`carry_over_from_session_id` — ยอดที่ทำจริงกับต้นทางใบยกยอดยังเป็นความจริง
+         (เดิมตั้ง 0/null ⇒ หัวหน้าพิมพ์ยอดใหม่ไม่ครบ = ยอดผลิตหาย · ใบยกมาดูเหมือนใบใหม่) */
     }).eq('session_id', selSession.id).in('status', ['carry_over', 'cancelled']);
     if (wErr2263) { setSavingReject(false); toast.error((tr('คืนสถานะใบยกยอดกลับเป็น open (ยังไม่ปฏิเสธการปิดกะ)ไม่สำเร็จ') + ': ') + wErr2263.message); return; }
     const { error } = await supabaseDR.from('production_sessions').update({
@@ -6129,9 +6127,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                     const editableTime = !hasOpenOrders;
                     const ov = editableTime ? (matTimeOverride[matNo] || {}) : {};
                     const overrideStartMs = (ov.start && selSession?.work_date)
-                      ? new Date(`${selSession.work_date}T${ov.start.slice(0,5)}:00`).getTime() : null;
+                      ? buildDT(ov.start)?.getTime() ?? null : null;
                     const overrideEndMs = (ov.end && selSession?.work_date) ? (() => {
-                      let ms = new Date(`${selSession.work_date}T${ov.end.slice(0,5)}:00`).getTime();
+                      let ms = buildDT(ov.end)?.getTime();
+                      if (ms == null) return null;
                       const refStart = overrideStartMs ?? baseStartMs;
                       if (refStart != null && ms < refStart) ms += 86400000;
                       return ms;

@@ -70,11 +70,19 @@ export async function loadCarryOffers({ lineName, sessionId, currentProdNos = ne
 
 /** ปิดใบต้นทางทุกใบของ prod_no นี้ที่ยังค้างอยู่นอกกะปัจจุบัน
  *  🔴 ต้อง**นับแถว** — ไม่ปิดต้นทาง = แบนเนอร์ไม่เคลียร์ แล้วใบเดิมถูกรับซ้ำรอบหน้า (เป้านับซ้ำ) */
-const closeSource = async (prodNo, sessionId) => {
+const closeSource = async (prodNo, session) => {
+  /* 🔴 01/01/2027 — ปิดเฉพาะใบของ**ไลน์นี้** · `prod_no` ซ้ำข้ามไลน์ได้ (วัดจริง 161 เลขตั้งแต่ พ.ย.)
+     เดิมกรองแค่เลขใบ ⇒ ไลน์ A รับงานค้าง แล้วใบเลขเดียวกันของไลน์ B ถูกปิดหายไปด้วย
+     (UPDATE กรองด้วยตารางที่ embed ไม่ได้ ⇒ หา id ก่อน) */
+  const src = await supabaseDR.from('prod_orders').select('id, production_sessions!inner(line_name)')
+    .eq('prod_no', prodNo).in('status', PENDING_STATUSES)
+    .eq('production_sessions.line_name', session.line_name).neq('session_id', session.id);
+  if (src.error) return checkWriteRows(src, tr("ปิดใบต้นทาง"));
+  const ids = (src.data || []).map(o => o.id);
   /* ⚠️ `checkWriteRows` รับ "ผลลัพธ์ที่ await แล้ว" — ส่ง query builder เข้าไปตรงๆ = นับแถวไม่ได้
      แล้วถอยไปโหมด checkWrite เงียบๆ (RLS ปฏิเสธ = 0 แถว ไม่มี error ⇒ กลืนหมด) */
   const res = await supabaseDR.from('prod_orders').update({ status: 'imported' })
-    .eq('prod_no', prodNo).in('status', PENDING_STATUSES).neq('session_id', sessionId).select('id');
+    .in('id', ids).in('status', PENDING_STATUSES).select('id');
   return checkWriteRows(res, tr("ปิดใบต้นทาง"), {
     zeroMsg: `${tr("ไม่ได้ปิดใบต้นทาง")} ${prodNo} ${tr("(0 แถว — อาจมีกะอื่นปิดไปแล้ว) · ถ้าแบนเนอร์ยอดค้างยังไม่หาย กดรับยอดอีกครั้ง")}`,
   });
@@ -91,7 +99,7 @@ export async function importCarryOrders({ session, offers = [], existingProdNos 
     /* มีในกะนี้แล้ว / ผลิตครบเป้าแล้ว = ไม่ต้องสร้างใบใหม่ แค่ปิดต้นทางไม่ให้เตือนค้างอีก */
     const remainQty = debtPcs(o);
     if (existingProdNos.has(o.prod_no) || remainQty <= 0) {
-      await closeSource(o.prod_no, session.id);
+      await closeSource(o.prod_no, session);
       continue;
     }
     const { error } = await supabaseDR.from('prod_orders').insert({
@@ -112,7 +120,7 @@ export async function importCarryOrders({ session, offers = [], existingProdNos 
     });
     if (error) { failed++; continue; }
     imported++; pcs += remainQty;
-    await closeSource(o.prod_no, session.id);
+    await closeSource(o.prod_no, session);
   }
   return { imported, pcs, failed };
 }

@@ -78,14 +78,17 @@ export function orderProducedQty(o) {
    (ตรวจฐานจริง 12/10: ใบ confirmed 17,584 ใบ ไม่มีสักใบที่ `qty_ok` ต่างจาก `qty` ⇒ ยุบรวมได้
     โดยตัวเลขไม่ขยับ — แต่ถ้าวันหนึ่งต่างกันเมื่อไหร่ ต้องต่างกัน "ทุกจอพร้อมกัน" ไม่ใช่บางจอ)
    🔴 จุดที่รวม "ยอดผลิตของกะ" ต้องเรียกตัวนี้ **ห้ามวน reduce ใบผลิตเองในหน้า**
-   `carryQtyActual` = ช่องยอดที่หัวหน้ากรอกตอนปิดกะ (ชนะค่าที่บันทึกไว้ · ว่าง/0 = ใช้ค่าในฐาน) */
+   `carryQtyActual` = ช่องยอดที่หัวหน้ากรอกตอนปิดกะ (ชนะค่าที่บันทึกไว้ · ว่าง = ใช้ค่าในฐาน · **พิมพ์ 0 = 0 จริง** 01/01/2027) */
+const typedCloseQty = (map, id) => {
+  const n = parseInt(map?.[id], 10);
+  return Number.isFinite(n) ? n : null;
+};
 export function sessionProducedQty(orders = [], carryQtyActual = {}) {
   return (orders || []).reduce((sum, o) => {
     if (!o) return sum;
     const base = Number(orderProducedQty(o)) || 0;
     if (o.status === 'confirmed') return sum + base;
-    const typed = parseInt(carryQtyActual?.[o.id]);
-    return sum + (typed || base);
+    return sum + (typedCloseQty(carryQtyActual, o.id) ?? base);
   }, 0);
 }
 
@@ -2082,9 +2085,11 @@ export function computeSessionOee({
     const ov = matTimeOverride[matNo];
     if (!ov || !workDate) return { startMs, endMs };
     let s = startMs, e = endMs;
-    if (ov.start) s = new Date(`${workDate}T${ov.start.slice(0, 5)}:00`).getTime();
+    /* กะดึกหลังเที่ยงคืน = วันถัดไป (`shiftStartDate`) — เดิมเวลาเริ่ม 01:00 ถูกวางก่อนเปิดกะ แล้วถูกรัดเป็น 20:00 */
+    const at = (hm) => new Date(`${shiftStartDate(workDate, hm, session?.shift)}T${hm.slice(0, 5)}:00`).getTime();
+    if (ov.start) s = at(ov.start);
     if (ov.end) {
-      e = new Date(`${workDate}T${ov.end.slice(0, 5)}:00`).getTime();
+      e = at(ov.end);
       if (s != null && e < s) e += 86400000;
     }
     return { startMs: s, endMs: e };
@@ -2150,7 +2155,7 @@ export function computeSessionOee({
     const ngThis = Number(ngPByMat[matNo]) || 0;
     const qty = ords.filter(o => o.status === 'confirmed').reduce((s, o) => s + o.qty, 0)
       + ords.filter(o => ['open', 'carry_over', 'cancelled', 'imported'].includes(o.status))
-        .reduce((s, o) => s + (parseInt(carryQtyActual[o.id]) || Number(o.qty_actual) || 0), 0)
+        .reduce((s, o) => s + (typedCloseQty(carryQtyActual, o.id) ?? (Number(o.qty_actual) || 0)), 0)
       + ngThis;
     if (!qty) return;
     const ctSec = ctForMatNo(matNo);

@@ -289,14 +289,25 @@ export default function StockCountSheet({ role, scope }) {
       + `\n${tr("เพิ่ม")} ${summary.up} ${tr("พาร์ท")} (${n0(summary.upQty)} ${tr("ชิ้น) · ลด")} ${summary.down} ${tr("พาร์ท")} (${n0(summary.downQty)} ${tr("ชิ้น")})`
       + (approved ? tr("\n\n✅ มีผลกับยอดคงเหลือทันที (คุณมีสิทธิ์อนุมัติ)") : tr("\n\n⏳ เข้าคิวรออนุมัติจากสโตร์ก่อนมีผล")))) return;
     setSaving(true);
-    let ok = true;
+    let ok = true, savedN = 0;
     const withStatus = txns.map(t => ({ ...t, status: approved ? 'approved' : 'pending' }));
     for (let i = 0; i < withStatus.length && ok; i += 300) {
       ok = checkWrite(await supabaseDR.from('line_stock_transactions').insert(withStatus.slice(i, i + 300)),
         tr("บันทึกผลตรวจนับ"));
+      if (ok) savedN = Math.min(withStatus.length, i + 300);
     }
     setSaving(false);
-    if (!ok) return;
+    if (!ok) {
+      /* 🔴 ก้อนแรกลงฐานไปแล้ว ก้อนหลังล้ม — ต้องเอาพาร์ทที่ลงแล้วออกจากช่องนับ + โหลดยอดใหม่
+         ไม่งั้นกดบันทึกซ้ำ = ปรับยอดพาร์ทก้อนแรก 2 รอบ */
+      if (savedN) {
+        const done = new Set(withStatus.slice(0, savedN).map(t => t.mat_no));
+        setCounts(c => Object.fromEntries(Object.entries(c).filter(([m]) => !done.has(m))));
+        toast.info(`${tr("บันทึกไปแล้ว")} ${savedN} ${tr("รายการ")} · ${tr("เหลืออีก")} ${withStatus.length - savedN} ${tr("รายการที่ยังไม่ลง — กดบันทึกอีกครั้งเพื่อลงส่วนที่เหลือ")}`);
+        load();
+      }
+      return;
+    }
     toast[approved ? 'success' : 'info'](approved
       ? `✅ ${tr("เฟิร์มยอดแล้ว")} ${txns.length} ${tr("รายการ")}`
       : `⏳ ${tr("ส่งผลตรวจนับ")} ${txns.length} ${tr("รายการ — รอสโตร์อนุมัติที่แท็บ")} Stock`);

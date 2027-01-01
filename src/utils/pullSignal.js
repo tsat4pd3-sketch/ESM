@@ -681,6 +681,32 @@ export const signalKey = (r, source = 'esmart') =>
   `${source}|${r.ship_to || ''}|${r.customer_part_no || ''}|${
     r.pulled_at instanceof Date ? r.pulled_at.toISOString() : String(r.pulled_at)}|${dockKey(r.dock_code)}`;
 
+/** ก้อนที่อัพมาก่อนของ **ช่วงเวลาเดียวกับไฟล์นี้** — ใช้คู่กับ rowsForOrderQty */
+export function sameWindowBatchIds(batches, { windowStart, windowEnd } = {}) {
+  const at = (v) => { const t = v ? new Date(v).getTime() : NaN; return Number.isFinite(t) ? t : null; };
+  const ws = at(windowStart), we = at(windowEnd);
+  // ชื่อไฟล์ซ้ำกันข้ามวันได้ (พอร์ทัลตั้งชื่อ "Detailed SMART (1).xlsx" ใหม่ทุกวัน) ⇒ ไฟล์ที่บอกช่วงเวลาต้องช่วงตรงกันเท่านั้น
+  return (batches || [])
+    .filter(b => b?.id && (ws === null || we === null || (at(b.window_start) === ws && at(b.window_end) === we)))
+    .map(b => b.id);
+}
+
+/**
+ * แถวที่ใช้ "คิดยอดใบส่ง" ของไฟล์นี้ (01/01/2027)
+ *   · แถวใหม่ = นับ · แถวที่เคยเข้าจาก**ไฟล์ช่วงเดียวกันชุดเดิม** (`ownBatchIds`) = **นับด้วย**
+ *     ใบของช่วงนั้นเป็นใบเดียวกัน ยอดต้องเป็นยอดเต็มของช่วง ไม่ใช่เฉพาะแถวที่เพิ่มมา
+ *     และครั้งก่อนบันทึกแถวได้แต่เขียนใบล้ม = อัพซ้ำแล้วต้องออกใบให้ได้
+ *   · แถวที่เคยเข้าจากไฟล์ช่วงอื่น = ไม่นับ (ใบอื่นนับไปแล้ว นับอีก = ยอดทบ)
+ * @param {Map<string, string|null>} dupBatch  signalKey → batch_id ของแถวที่อยู่ในฐานแล้ว
+ */
+export function rowsForOrderQty(rows, dupBatch, ownBatchIds = [], source = 'esmart') {
+  const own = new Set((ownBatchIds || []).filter(Boolean));
+  return (rows || []).filter(r => {
+    const k = signalKey(r, source);
+    return !dupBatch?.has(k) || own.has(dupBatch.get(k));
+  });
+}
+
 /**
  * รวมยอดรายพาร์ท (ต่อ ship-to) — 1 กลุ่ม = 1 ใบส่งที่จะสร้าง/อัพเดท
  * @returns {Array<{ship_to, customer_part_no, supplier_ref, part_name, dock_code, qty, containers, pulls, first_at, last_at}>}

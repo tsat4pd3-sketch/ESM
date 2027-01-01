@@ -16,7 +16,7 @@
  * ⚠️ สูตร/การตัดสินใจทั้งหมดอยู่ `src/utils/pullSignal.js` (pure · เทส 27 เคส) — ห้ามคำนวณซ้ำในไฟล์นี้
  * ⚠️ ทน migration ที่ยังไม่ apply: ตาราง/คอลัมน์ใหม่ไม่มี (42P01/42703) → บอกบนจอ **ห้ามเงียบ**
  */
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
 import Modal from './Modal';
@@ -25,7 +25,7 @@ import { importLabel, whichImport } from '../utils/importRegistry';
 import { checkWrite } from '../utils/dbWrite';
 import { buildPnIndex, resolveMatNo } from '../utils/matResolve';
 import {
-  FALLBACK_PROFILE, pickProfile, parsePullFile, aggregateSignals,
+  FALLBACK_PROFILE, pickProfile, parsePullFile, aggregateSignals, rowsForOrderQty, sameWindowBatchIds,
   planDockLegs, dockLegsOf, dockKey, signalKey, dateStr, timeStr, findDuplicateUploads, orderShipAt, pullRoundOptions, shipSlotOf, fileNameStamp, shipDueDate} from '../utils/pullSignal';
 
 import { tr } from '../utils/i18n';
@@ -65,7 +65,8 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
   const [shipTime, setShipTime] = useState('');
   const [pattern, setPattern] = useState('normal');     // ปกติ / OT กลางวัน / OT กลางคืน (ตารางรอบรับคนละชุด)
   const [orders, setOrders] = useState([]);
-  const [dupKeys, setDupKeys] = useState(new Set());     // แถวที่เคยนำเข้าแล้ว (กันยอดทบ)
+  const madeBatches = useRef([]);                        // ก้อนที่โมดัลนี้เพิ่งบันทึก — กดยืนยันซ้ำหลังเขียนใบล้ม ต้องนับเป็นไฟล์เดิม
+  const [dupKeys, setDupKeys] = useState(new Map());     // signalKey → batch_id · แถวที่เคยนำเข้าแล้ว (กันยอดทบ)
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -109,7 +110,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
 
   const reset = useCallback(() => {
     setFile(null); setParsed(null); setShipTo(''); setWorkDate(''); setShipTime(''); setPattern('normal');
-    setOrders([]); setDupKeys(new Set()); setProducts([]); setCtxError('');
+    setOrders([]); setDupKeys(new Map()); madeBatches.current = []; setProducts([]); setCtxError('');
     setDupUploads([]); setDupAck(false); setDateAck(false);
   }, []);
 
@@ -175,7 +176,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
         if (!times.length) return { data: [], error: null };
         const lo = new Date(Math.min(...times)), hi = new Date(Math.max(...times));
         return supabaseDR.from('customer_pull_signals')
-          .select('ship_to, customer_part_no, pulled_at, dock_code')   // ต้องครบทุกคอลัมน์ของ signalKey
+          .select('ship_to, customer_part_no, pulled_at, dock_code, batch_id')   // ต้องครบทุกคอลัมน์ของ signalKey
           .eq('source', SOURCE).eq('ship_to', shipTo)
           .gte('pulled_at', lo.toISOString()).lte('pulled_at', hi.toISOString());
       })(),
@@ -185,7 +186,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
          (เดิมกรอง ship_time ตรงเป๊ะที่นี่ ⇒ ใบ 862 ของรอบเดียวกันแต่คนละนาทีหลุดหมด
           แล้วระบบสร้างรอบใหม่ทับ = ยอดนับ 2 เท่า · user เคาะแก้ 2026-09-09) */
       orders: ordRes.data || [],
-      dupKeys: new Set((sigRes.data || []).map(r => signalKey({ ...r, pulled_at: new Date(r.pulled_at) }, SOURCE))),
+      dupKeys: new Map((sigRes.data || []).map(r => [signalKey({ ...r, pulled_at: new Date(r.pulled_at) }, SOURCE), r.batch_id])),
       // ตารางยังไม่ apply (42P01) = ถือว่ายังไม่เคยนำเข้า แต่ต้องบอกบนจอ ห้ามเงียบ
       err: ordRes.error?.message || (sigRes.error ? `${tr("ยังตรวจการนำเข้าซ้ำไม่ได้")}: ${sigRes.error.message}` : ''),
     };
@@ -282,11 +283,16 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
     dock: leg.dock || null,
     /* ไฟล์ชุดเดียวกันที่เคยอัพมาก่อน (dock เดียวกัน) = เคลมใบเดิมซ้ำได้ (อัพใหม่ต้องแก้ของเดิม ไม่ใช่ชนกันเอง) */
     ownBatchIds: dupUploads.filter(d => !d.batch?.dock_code || dockKey(d.batch.dock_code) === dockKey(leg.dock))
-      .map(d => d.batch?.id).filter(Boolean),
+      .map(d => d.batch?.id).filter(Boolean).concat(madeBatches.current.filter(b => dockKey(b.dock_code) === dockKey(leg.dock)).map(b => b.id)),
   }), [parsed, dupUploads]);
+  /* ยอดใบของเที่ยวนี้ = ทุกแถวของช่วงนี้ รวมแถวที่อัพไว้แล้วจากไฟล์ช่วงเดียวกัน (rowsForOrderQty) */
+  const qtyRows = useCallback((leg, dup) => rowsForOrderQty(leg.rows, dup, [
+    ...sameWindowBatchIds(dupUploads.map(d => d.batch), { windowStart: parsed?.windowStart, windowEnd: parsed?.windowEnd }),
+    ...madeBatches.current.map(b => b.id),
+  ], SOURCE), [parsed, dupUploads]);
   const legGroups = useMemo(
-    () => legs.map(l => ({ ...l, groups: aggregateSignals(l.rows.filter(r => !dupKeys.has(signalKey(r, SOURCE)))) })),
-    [legs, dupKeys]);
+    () => legs.map(l => ({ ...l, groups: aggregateSignals(qtyRows(l, dupKeys)) })),
+    [legs, dupKeys, qtyRows]);
   const plan = useMemo(
     () => planDockLegs(legGroups, orders, (p) => resolveMatNo(p, pnIndex), slotOf),
     [legGroups, orders, pnIndex, slotOf]);
@@ -317,7 +323,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
        เชื่อ plan เก่า = สร้างใบซ้ำทั้งชุด · ตัวกันซ้ำที่ DB เป็นด่านสุดท้าย ไม่ใช่ด่านเดียว */
     const live = await fetchContext();
     if (live.err) { toast.error(`${tr("ตรวจสถานะล่าสุดไม่สำเร็จ")}: ${live.err}`); setSaving(false); return; }
-    const liveLegs = legs.map(l => ({ ...l, groups: aggregateSignals(l.rows.filter(r => !live.dupKeys.has(signalKey(r, SOURCE)))) }));
+    const liveLegs = legs.map(l => ({ ...l, groups: aggregateSignals(qtyRows(l, live.dupKeys)) }));
     const plan = planDockLegs(liveLegs, live.orders, (pn) => resolveMatNo(pn, pnIndex), slotOf);
     const liveWrite = plan.filter(x => x.action === 'update' || x.action === 'create' || x.merge?.length).length;
     setOrders(live.orders); setDupKeys(live.dupKeys);
@@ -360,6 +366,7 @@ export default function PullSignalUpload({ open, onClose, onApplied, fullName, s
         if (!go) { setSaving(false); return; }   // ⚠️ เที่ยวก่อนหน้า (ถ้ามี) ลงไปแล้ว — ตัวนับด้านล่างไม่รวม
       }
       const batchId = bRes.data?.id || null;
+      if (batchId) madeBatches.current.push({ id: batchId, dock_code: leg.dock || null });
 
       // 2) แถวดิบ = หลักฐาน ห้ามแก้ · ชนคีย์กันซ้ำที่ DB → upsert ignoreDuplicates (ปลอดภัยกว่าเช็คฝั่ง client อย่างเดียว)
       //    ล้มแล้วต้องไปโผล่ในสรุปท้าย ห้ามให้ toast เขียวกลบ

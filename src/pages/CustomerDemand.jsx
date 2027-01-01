@@ -460,6 +460,14 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
           SAP ตัดออกจาก warehouse ตั้งแต่ย้ายของไปพื้นที่ shipping area (ก่อนขึ้นรถ)
        ⚠️ ผลลัพธ์ 3 แบบ (เต็ม/ขาด/ไม่ได้หักเลย) ต้องรายงานให้เห็นเสมอ — ห้ามขึ้นเขียวล้วน
           ตอนที่ยอดไม่ถูกหักจริง (เคยเงียบมาตลอด: ส่งไป 3,279 ชิ้น หักจริง 508 โดยไม่มีใครรู้) */
+    /* คืนสถานะใบกลับขั้นเดิม (compare-and-swap) — true = การกดครั้งนี้ไม่เกิดขึ้น */
+    const revertStatus = async () => {
+      const back = { status: o.status };
+      if (to === 'shipped') { back.shipped_at = o.shipped_at ?? null; back.shipped_by = o.shipped_by ?? null; }
+      const { data: rb, error: eRb } = await supabaseDR.from('customer_shipping_orders')
+        .update(back).eq('id', o.id).eq('status', to).select('id');
+      return !eRb && (rb?.length || 0) > 0;
+    };
     let shipMsg = null;   // ข้อความสรุปผลการหักสต็อก (null = หักครบตามยอดส่ง)
     let reverted = false; // ตัดสต็อกล้ม แล้วคืนสถานะใบได้ = การกดครั้งนี้ไม่เกิดขึ้น
     const cutAt = deductStatusOf(o.customer);
@@ -468,10 +476,19 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
       /* กันหักซ้ำแบบ idempotent — ผูกด้วย ref_shipment_id ที่เขียนไว้ตอนหักครั้งแรก
          จำเป็นเมื่อจุดหักอยู่ก่อนขั้นสุดท้าย (prepared → shipped ยังมีอีกคลิก)
          และตอนย้ายจุดหักจาก 'shipped' มา 'prepared' ใบที่ค้างกลางทางจะได้ไม่หลุด/ไม่ซ้ำ
-         ⚠️ query พลาด (เช่นคอลัมน์ยังไม่ apply) = ถือว่ายังไม่เคยหัก → เดินต่อแบบเดิม */
+         ⚠️ คอลัมน์ยังไม่ apply (42703) = ถือว่ายังไม่เคยหัก → เดินต่อแบบเดิม
+         🔴 error อื่น (เน็ตหลุด/timeout) = **ตอบไม่ได้ว่าเคยหักหรือยัง** ⇒ คืนสถานะใบแล้วหยุด ห้ามหักต่อ (หักซ้ำ 2 รอบ) */
       const { data: prevTxn, error: ePrev } = await supabaseDR.from('line_stock_transactions')
         .select('id').eq('ref_shipment_id', o.id).limit(1);
-      if (!ePrev && (prevTxn?.length || 0) > 0) doCut = false;
+      if (ePrev && ePrev.code !== '42703') {
+        const undone = await revertStatus();
+        toast.error(`🔴 ${o.mat_no}: ${tr("เช็คไม่ได้ว่าใบนี้เคยตัดสต็อกแล้วหรือยัง")} (${ePrev.message}) — ${undone
+          ? tr("ยังไม่ตัดสต็อก และคืนสถานะใบให้แล้ว กดใหม่อีกครั้ง") : tr("ยังไม่ตัดสต็อก แต่คืนสถานะใบไม่ได้ · แจ้งผู้ดูแล")}`);
+        await load();
+        setBusy(null);
+        return false;
+      }
+      if ((prevTxn?.length || 0) > 0) doCut = false;
     }
     if (doCut) {
       // เลข SAP ที่ของอยู่จริง — order อาจอ้างเลขลูกค้า ต้อง resolve ก่อนเสมอ
@@ -557,11 +574,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
         // ห้ามไหลเข้าข้อความวินิจฉัย master ข้างล่าง (ชี้ทางแก้ผิดเรื่อง — คนจะไปไล่ p_no ฟรี)
         /* 🔴 QC 05/10 (กฎเขียน DB ข้อ 6) — claim สถานะแล้ว ledger ล้ม ⇒ คืนสถานะเดิม
            ไม่งั้นใบเดินต่อไปขั้นถัดไป แต่ขั้นที่ "หักสต็อก" ผ่านไปแล้ว = ไม่มีวันหักอีก (ยอดคงเหลือสูงเกินจริงถาวร) */
-        const back = { status: o.status };
-        if (to === 'shipped') { back.shipped_at = o.shipped_at ?? null; back.shipped_by = o.shipped_by ?? null; }
-        const { data: rb, error: eRb } = await supabaseDR.from('customer_shipping_orders')
-          .update(back).eq('id', o.id).eq('status', to).select('id');
-        reverted = !eRb && (rb?.length || 0) > 0;
+        reverted = await revertStatus();
         shipMsg = reverted
           ? `🔴 ${tr("ตัดสต็อก")} ${o.mat_no} ${tr("ไม่สำเร็จ (ระบบ) — คืนสถานะใบเป็น")} "${SHIP_STATUS[o.status]?.label || o.status}" ${tr("แล้ว กดใหม่อีกครั้ง")} · ${insertErrMsg}`
           : `🔴 ${at} ${o.mat_no} ${tr("แล้ว — ตัดสต็อกไม่สำเร็จ (ระบบ) และคืนสถานะใบไม่ได้ ยอดคงเหลือยังไม่ถูกหัก · แจ้ง")} admin · ${insertErrMsg}`;

@@ -1014,11 +1014,13 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     if (!opsGuard()) return false;   // 🔴 /heijunka = monitor · เขียนได้เฉพาะโหมด ops (/line-stock)
     if (w.stock_txn_ids?.length) return true;
     const wd = getWorkDate();
-    const tag = `${tr("ใบ")} ${String(w.id).slice(0, 8)})`;
+    /* 🔴 ตัวค้นต้องไม่ผ่าน tr() — คนละภาษา = หาแถวเดิมไม่เจอ แล้วตัดสต็อกซ้ำ (ค้นด้วยเลขใบล้วน เจอทั้งแถวเก่า 2 ภาษา) */
+    const refKey = `${String(w.id).slice(0, 8)})`;
+    const tag = `ใบ ${refKey}`;
     const base = { mat_no: w.mat_no, part_name: w.part_name || null, status: 'approved', work_date: wd, created_by: fullName || 'สโตร์',
       note: `auto: ${tr("ใบขอเติม")} ${w.mat_no} → ${w.line_name} (${tr("ยืนยันเตรียม")} · ${tag}` };
     const { data: prior, error: priorErr } = await supabaseDR.from('line_stock_transactions')
-      .select('id').eq('mat_no', w.mat_no).like('note', `%${tag}%`);
+      .select('id').eq('mat_no', w.mat_no).like('note', `%${refKey}%`);
     if (priorErr) { toast.error(`${tr("เช็คว่าเคยตัดสต็อกใบนี้แล้วหรือยังไม่ได้ — ยังไม่ตัด (กันตัดซ้ำ")}): ${priorErr.message}`); return false; }
     if (prior?.length) {
       const { error: eb } = await supabase.from('wip_replenish_requests').update({ stock_txn_ids: prior.map(r => r.id) }).eq('id', w.id);
@@ -1508,7 +1510,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         // เก็บ stock per line (สำหรับแสดงใน tooltip / column)
         if (sess) {
           const stockKey = `${sess.line_name}|${b.mat_no}`;
-          r.stockPerLine[sess.line_name] = lineStock[stockKey] || 0;
+          // ยอดติดลบ (ตัดเกินรอรับเข้า) = ไม่มีของให้หัก · ห้ามปล่อยค่าลบไปบวกยอดที่ต้องเบิกเพิ่ม
+          r.stockPerLine[sess.line_name] = Math.max(0, lineStock[stockKey] || 0);
         }
         if (rid) {
           const g = grossByRound[rid] = grossByRound[rid] || {};
