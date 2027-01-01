@@ -117,7 +117,7 @@ export default function StoreUsage() {
     <>
       {secs.length > 0 && <Segmented label={tr('หน้าย่อย')} value={sec} onChange={v => patchSp({ sec: v, req: '', at: '' })} options={secs} />}
       {tab === 'stock' && sec === 'count' && <Segmented label={tr('คลังของ')} value={store ? 'store' : ''} onChange={v => patchSp({ at: v })} options={[{ value: '', label: 'หน่วยงาน' }, { value: 'store', label: 'สโตร์กลาง' }]} />}
-      {needCc && <div style={{ minWidth: 240 }}><CostCenterSelect value={cc} onChange={({ code }) => pickCc(code || '')} placeholder={mustCc ? tr('เลือกหน่วยงาน') : tr('ทุกหน่วยงาน')} /></div>}
+      {needCc && <div style={{ minWidth: 240 }}><CostCenterSelect value={cc} onChange={({ code, opt }) => { if (opt || !code) pickCc(code || ''); }} placeholder={mustCc ? tr('เลือกหน่วยงาน') : tr('ทุกหน่วยงาน')} /></div>}
       {needCc && !mustCc && cc && <button type="button" className="pg-btn" onClick={() => pickCc('')}>{tr('ทุกหน่วยงาน')}</button>}
       {tab === 'dashboard' && cc && <Segmented label={tr('มุมมอง')} value={stat ? 'stat' : ''} onChange={v => patchSp({ view: v })} options={[{ value: '', label: 'ของในหน่วยงาน' }, { value: 'stat', label: 'สถิติย้อนหลัง' }]} />}
       {tab === 'receive' && <input type="month" value={month} onChange={e => isMonth(e.target.value) && setMonth(e.target.value)} aria-label={tr('รอบเดือน')} />}

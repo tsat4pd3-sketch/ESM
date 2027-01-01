@@ -13,7 +13,8 @@
      1. **ค้นได้หลายคีย์** — ชื่อ + คีย์เสริม (`keywords`: รหัส/ชั้นวาง/หมวด) ตัดช่องว่าง-ขีดก่อนเทียบ
      2. **ไม่ตัดของหายเงียบ** — เกิน `maxRows` จะบอกว่าซ่อนไปกี่รายการ
      3. **พิมพ์ชื่อเองได้** (`allowFree`) — ของที่ไม่มีในทะเบียนยังบันทึกได้ พร้อมป้ายบอกว่าไม่ได้อยู่ในทะเบียน
-     4. **ลิสต์กางในบรรทัด (in-flow) ไม่ absolute** — อยู่ใน modal ที่ overflow:auto ได้โดยไม่โดน clip
+     4. **ในฟอร์ม/modal ลิสต์กางในบรรทัด (in-flow)** — อยู่ใน modal ที่ overflow:auto ได้โดยไม่โดน clip
+        **ในแถบกรอง (`.filter-bar` · จอคอม) ลิสต์ลอยทับ ไม่ดันแถว** (2027-01-01 · user "กด ทำไม มันเพิ่มขยายแบบนี้" · UI §6.86)
      5. 🔴 **รหัสห้ามถูกตัดด้วย `…`** (2026-09-30 · feedback หน้างาน "ตอนเปิด Tag ตรงนี้ขอเห็นเลข Mat ด้วย")
         เดิมยัด Part No. + ชื่อ + MAT ลงบรรทัดเดียวเป็น `label` แล้ว ellipsis กินท้ายบรรทัด
         ⇒ **MAT หายทุกแถว** เพราะอยู่ท้ายสุด · รหัสที่ถูกตัดครึ่งไม่ได้แค่ "อ่านไม่ครบ" แต่**อ่านผิดตัวได้**
@@ -24,7 +25,7 @@
 
    onChange({ id, text, opt }) — เลือกจากลิสต์ = ครบทั้ง 3 · พิมพ์เอง = id ว่าง, opt null
    ══════════════════════════════════════════════════════════════════════════ */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NO_ROW, initialActiveRow, moveActiveRow } from '../utils/pickerKeys';
 import { scanOfEvent, exactScanMatch } from '../utils/scanWedge';
 import { toast } from './Toast';
@@ -38,6 +39,8 @@ import { normSearch } from '../utils/thaiText';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
 export { normSearch };   // 🔴 ต้อง import เข้ามาด้วย — ไฟล์นี้เรียกใช้เองในตัวกรองลิสต์
+
+const FLOAT_MIN = 300;   // ความกว้างขั้นต่ำของลิสต์ลอย (px) — ช่องกรองแคบกว่าลิสต์ได้
 
 export default function SearchSelect({
   value = '',            // id ที่เลือกอยู่ ('' = ยังไม่ได้เลือกจากลิสต์)
@@ -95,6 +98,14 @@ export default function SearchSelect({
   const listRef = useRef(null);
   // ค่าล่าสุดสำหรับ handler ที่ผูกไว้ใน effect (away-click) — กัน closure ค้างค่าเก่า
   const latest = useRef({});
+
+  /* ในแถบกรองของหน้า = ลอยทับ (null = กางในบรรทัดแบบเดิม) · ชิดขวาเมื่อกางไปทางขวาแล้วเลยขอบจอ */
+  const [float, setFloat] = useState(null);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!open || isMobile || !el?.closest('.filter-bar, .ui-filter-bar') || el.closest('[role="dialog"]')) { setFloat(null); return; }
+    setFloat(el.getBoundingClientRect().left + FLOAT_MIN > document.documentElement.clientWidth - 12 ? 'right' : 'left');
+  }, [open, isMobile]);
 
   const sel = useMemo(() => options.find(o => o.id === value) || null, [options, value]);
   latest.current = { sel, text, allowFree, onChange, typing, innerText };
@@ -241,7 +252,8 @@ export default function SearchSelect({
       )}
 
       {open && (
-        <div style={{ marginTop: 4, background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', overflow: 'hidden' }}>
+        <div data-ss-list={float ? 'float' : 'flow'} style={{ marginTop: 4, background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', overflow: 'hidden',
+          ...(float ? { position: 'absolute', top: '100%', [float]: 0, width: '100%', minWidth: FLOAT_MIN, zIndex: 60, boxShadow: 'var(--shadow-float)' } : null) }}>
           {loadFail && (
             <div style={{ padding: '6px 10px', fontSize: 11.5, fontWeight: 800, color: 'var(--red)', background: 'var(--bg3)', borderBottom: '1px solid var(--border)' }}>{loadFail}</div>
           )}
