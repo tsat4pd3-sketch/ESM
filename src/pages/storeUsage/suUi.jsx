@@ -75,9 +75,9 @@ export const ItemTds = ({ it, unit }) => <>
   {unit !== undefined && <td className="mat-col" style={td}>{unit || '—'}</td>}
 </>;
 /** ตารางของโมดูล (หน้าตาเดียวกันทุกหน้าย่อย) — cols = ป้ายหัวคอลัมน์ (หรือ [ป้าย, className]) · children = <tr> */
-export const Table = ({ cols, children, maxHeight }) => (
+export const Table = ({ cols, children, maxHeight, pageSize, pageKey }) => (
   <div className="card" style={{ ...card, padding: 0, overflow: 'auto', maxHeight }}>
-    <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+    <SortTable pageSize={pageSize} pageKey={pageKey} className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
       <thead><tr>{cols.map((c, i) => { const [h, cls] = [c].flat(); return <th key={h || i} className={cls} style={{ ...th, textAlign: 'center' }}>{tr(h)}</th>; })}</tr></thead>
       <tbody>{children}</tbody>
     </SortTable>

@@ -54,6 +54,16 @@ export async function loadDocs({ cc, hist = 100 } = {}) {
 /** ของในหน่วยงาน (su_cc_items ทุกแถวของ CC) */
 export const loadCcItems = (cc) => fetchAllPages(() => supabase.from('su_cc_items').select(CC_COLS).eq('cost_center', cc));
 
+/** ทะเบียนสินค้าทั้งหมดที่ยังใช้อยู่ + จำนวนหน่วยงานที่มีของนี้ (นับฝั่ง DB — ไม่ต้องโหลด su_cc_items ทั้งตาราง)
+ *  นับไม่ได้ = ยังโชว์ของครบ แค่ไม่บอกจำนวนหน่วยงาน */
+export async function loadCatalog() {
+  const get = (more) => fetchAllPages(() => supabase.from('su_items').select(`id, mat_no, name, uom, unit_price, store_qty, image_path${more}`).eq('is_active', true));
+  const r = await get(', su_cc_items(count)');
+  return r.error ? get('') : r;
+}
+/** ของชิ้นนี้อยู่หน่วยงานไหนบ้าง */
+export const loadItemUnits = (itemId) => fetchAllPages(() => supabase.from('su_cc_items').select('id, cost_center, on_hand, max_qty').eq('item_id', itemId));
+
 /** ต้นเดือนตามเวลาไทย (วันทำงาน) — ใช้กับยอด "เดือนนี้" ของ ledger */
 export const monthStart = (month = getWorkDate().slice(0, 7)) => `${month}-01T00:00:00+07:00`;
 
