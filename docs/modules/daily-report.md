@@ -81,6 +81,7 @@
 ปุ่ม **↩️ ถอยใบ** บนใบ `confirmed` ใน DailyReport (เคสจริง: หัวหน้ากลุ่มสแกนปิดเกินยอดที่ผลิตได้/ปิดผิดใบ):
 - เงื่อนไข: **เฉพาะกะที่ยังเปิดอยู่** (`selSession.status === 'open'`) — หลังปิดกะ/ส่งขออนุมัติ ยอด+OEE ถูก stamp ลง session แล้ว ถอยไม่ได้ · สิทธิ์ = `canEditRecords` (leader ตอนกะเปิด / manager+)
 - สิ่งที่ย้อนให้: status→open, ล้าง confirmed_by/at + qty_ok, ใบ manual คืน `qty = qty_target` (ยอดสะสม qty_actual คงไว้) + **ถอนแถว stock ที่ trigger `trg_post_confirmed_output` โพสต์อัตโนมัติ** (ลบ `line_stock_transactions` ที่ `ref_order_id`+`created_by='auto'`+`type='issue'` — ตัวกันโพสต์ซ้ำของ trigger เช็คจากแถวนี้ ลบแล้วสแกนปิดใหม่จะโพสต์ให้ใหม่ถูกต้อง)
+- 🔴 **01/01/2570 ฐานเป็นคนถอน/คืนยอดเอง** (`trg_reopen_order_stock` · migration `20270101_reopen_order_undo_stock_dr.sql` DR) — เดิมหน้าจอสั่งลบแต่ `line_stock_transactions` ไม่มี DELETE policy = ลบ 0 แถว และของที่ใบตัดไปไม่เคยถูกคืน · ถอยใบ = ย้ายแถว `auto` ของใบนั้นไป `prod_order_stock_undo` · ปิดใหม่ = ลงกลับตามสัดส่วนจำนวนใหม่ · **ใบขอเติม/สั่งซื้อไม่ส่งซ้ำ** (`child_demand_explosions` คงไว้) ⇒ ปิดใหม่มากกว่าเดิม ส่วนเพิ่มไม่ส่งสัญญาณเติม · แถวที่คลังกดรับแล้วไม่แตะ · **ห้ามเปิด DELETE policy แทน**
 - Audit: `prod_orders.reopened_by/reopened_at/reopen_count` (migration `20260715_prod_orders_reopen_log.sql` DR) — การ์ดใบโชว์ชิป "↩️ เคยถอยใบ N ครั้ง · ชื่อ" เสมอ ให้หัวหน้าแผนกตรวจย้อนหลังได้ · update guard `.eq('status','confirmed')` กันถอยซ้ำสองเครื่องพร้อมกัน
 
 ### %A ไลน์เครื่องขนาน — DT ผูกเครื่องหักแค่ 1/N (2026-08-04 · แยก N ออกจาก flow_mode 2026-08-05)

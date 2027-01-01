@@ -72,9 +72,16 @@ test('🔔 การแจ้งเตือนของ Store ห้ามห�
   for (const re of [/<StoreTodayBoard unit=\{un\} banner=\{siren\}/, /<StoreMonitor mat=[^>]* banner=\{siren\}/, /sub === 'time' && siren/, /<LineIssueGapQueue embedded banner=\{siren\}/]) assert.match(page, re, 'หน้า Store ไม่มีเสียงไลน์เรียก');
   for (const f of ['components/StoreTodayBoard.jsx', 'pages/StoreMonitor.jsx']) assert.match(src(f), /(<\/FilterBar>|<FilterBar noClear \/>)\n\s*\{banner\}/, `${f} รับแถบเสียงมาแต่ไม่วาด`);
   assert.match(page, /tabs=\{topTabs\}/); assert.match(page, /t\.key === 'check' && gapBadge/, 'เลขเตือน ใช้แล้วยังไม่ลงจ่าย หายจากแท็บ');
-  assert.match(hk, /!isOps && sideTabs && <StoreCallSiren variant="inline" here/, 'บอร์ดคัมบังในหน้า Store ไม่มีเสียง');
-  assert.match(hk, /!isOps && !sideTabs && <StoreCallSiren \/>/, '/heijunka (จอ TV) ไม่มีเสียง');
+  assert.match(hk, /!isOps && <StoreCallSiren variant="inline" here/, 'บอร์ดคัมบัง (/heijunka + ในหน้า Store) ไม่มีเสียง');
+  assert.equal((hk.match(/<StoreCallSiren/g) || []).length, 1, 'แถบไลน์เรียกของต้องมีตัวเดียว ไม่ลอยทับแท็บ/ตัวกรอง (01/01)');
   assert.match(un, /!ownBar && <StoreCallSiren variant="inline"/);
   assert.match(un, /!ownBar && kpiSlot/, 'แถบตัดยอด/รอบค้างส่งหายจากจอจ่ายออก');
   assert.match(today, /mainTables: \['wip_replenish_requests'\]/, 'ใบที่ไลน์เรียกต้องขึ้นสด');
+});
+
+test('↩️ ถอยใบผลิต = ฐานคืนยอดสต็อกเอง และไม่เปิดให้หน้าจอลบสมุดสต็อก (01/01)', () => {
+  const sql = readFileSync(new URL('../../../supabase/migrations/20270101_reopen_order_undo_stock_dr.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '');
+  assert.match(sql, /t\.ref_order_id = new\.id and t\.created_by = 'auto'/, 'ถอนได้เฉพาะแถวอัตโนมัติของใบนั้น');
+  assert.match(sql, /insert into public\.prod_order_stock_undo/, 'แถวที่ถอนต้องเก็บไว้ตรวจย้อนหลัง');
+  assert.doesNotMatch(sql, /create policy/i, 'ห้ามเปิด DELETE policy ให้ anon');
 });
