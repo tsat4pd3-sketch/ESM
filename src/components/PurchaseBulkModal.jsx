@@ -264,7 +264,7 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
 
   return (
     /* ⚠️ ไม่ปิดจากการคลิกพื้นหลัง — กรอกจำนวนค้างแล้วเผลอแตะข้างนอกไม่ควรหาย */
-    <Modal title={countMode ? `${tr('ยอดไม่ตรง — รับเข้าตามที่นับได้จริง')}` : <>{nextLabel} {tr('— รวมยอดทั้งพาร์ท')}</>} width={560} z={3000} onClose={onClose}>
+    <Modal title={countMode ? `${tr('ยอดไม่ตรง — รับเข้าตามที่นับได้จริง')}` : <>{nextLabel} {tr('— รวมยอดทั้งพาร์ท')}</>} width={560} z={3000} busy={!!busy} onClose={onClose}>
         <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 12 }}>
           <b style={{ color: 'var(--text)' }}>{mat}</b> · {group.part_name || '—'}
           {group.supplier && <> · {group.supplier}</>}

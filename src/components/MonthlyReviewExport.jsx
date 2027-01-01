@@ -208,7 +208,7 @@ export default function MonthlyReviewExport({ onClose }) {
   const lb = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, fontWeight: 700 };
   const rowSt = { display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 };
   return (
-    <Modal title={'Monthly Performance Review (.pptx)'} width={640} onClose={onClose}
+    <Modal title={'Monthly Performance Review (.pptx)'} width={640} busy={!!busy} onClose={onClose}
       footer={<><button type="button" className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
             <button type="button" className="pg-btn primary" onClick={handleGenerate} disabled={busy}>
               {busy ? tr('⏳ กำลังสร้าง…') : <><Icon glyph="📽️" size="1em" /> {tr('สร้างไฟล์ .pptx')}</>}

@@ -2347,7 +2347,7 @@ export default function Checkin() {
       )}
 
       {showOtBookModal && (
-        <Modal title={tr('จองรถ OT')} width={640} onClose={() => setShowOtBookModal(false)}
+        <Modal title={tr('จองรถ OT')} width={640} busy={otBookSaving} onClose={() => setShowOtBookModal(false)}
           footer={<><button type="button" className="pg-btn" onClick={() => setShowOtBookModal(false)}>{tr('ยกเลิก')}</button>
               <button type="button" className="pg-btn primary" onClick={handleSaveOtBookModal} disabled={otBookSaving || otBookLoading || !!otBookLoadErr || !otBookLineId || !canRecord}>
                 {otBookSaving ? tr('กำลังบันทึก...') : tr('บันทึกการจอง')}
@@ -2453,7 +2453,7 @@ export default function Checkin() {
 
       {/* Export forms modal */}
       {showExport && (
-        <Modal title={tr('ส่งออกฟอร์มกระดาษ (PDF)')} width={560} onClose={() => setShowExport(false)}
+        <Modal title={tr('ส่งออกฟอร์มกระดาษ (PDF)')} width={560} busy={exporting} onClose={() => setShowExport(false)}
           footer={<><button type="button" className="pg-btn" onClick={() => setShowExport(false)}>{tr('ยกเลิก')}</button>
               <button type="button" className="pg-btn primary" onClick={handleExportForms} disabled={exporting}>
                 {exporting ? tr('กำลังสร้าง...') : tr('สร้าง PDF')}

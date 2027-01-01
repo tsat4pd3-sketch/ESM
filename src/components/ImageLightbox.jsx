@@ -54,12 +54,13 @@ export default function ImageLightbox({ items, url, index = 0, onIndex, onClose 
      (hook ต้องอยู่บนสุดก่อน early return — กฎ react-hooks/rules-of-hooks ในด่าน lint) */
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      /* capture + หยุดที่นี่ — รูปอยู่บนสุด Esc ต้องปิดแค่รูป ห้ามหลุดไปปิดฟอร์มข้างหลัง (01/01) */
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose?.(); }
       else if (e.key === 'ArrowLeft') go(i - 1);
       else if (e.key === 'ArrowRight') go(i + 1);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose, go, i]);
 
   if (!list.length) return null;

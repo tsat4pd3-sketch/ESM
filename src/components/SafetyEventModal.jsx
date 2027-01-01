@@ -133,7 +133,7 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
 
   return (
     /* ⚠️ ไม่มี onClick ที่ backdrop โดยตั้งใจ — ฟอร์มกรอกข้อมูลห้ามปิดจากการเผลอแตะ */
-    <Modal title={editing ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไขเหตุการณ์ความปลอดภัย")}</> : <><Icon glyph="🛡️" size="1em" /> {tr("บันทึกเหตุการณ์ความปลอดภัย")}</>} width={720} z={3000} onClose={close}
+    <Modal title={editing ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไขเหตุการณ์ความปลอดภัย")}</> : <><Icon glyph="🛡️" size="1em" /> {tr("บันทึกเหตุการณ์ความปลอดภัย")}</>} width={720} z={3000} busy={busy} onClose={close}
       footer={<>{editing && (
             <BusyButton variant="danger" onClick={remove} disabled={busy}>
               {tr('ซ่อนออกจากบอร์ด')}

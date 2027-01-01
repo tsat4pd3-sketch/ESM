@@ -514,7 +514,7 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
       {signing && (() => {
         const row = rep?.rows.find(r => r.line_name === signing.line)
         return (
-          <Modal title={tr('✍️ ลงนามทบทวน AM รายเดือน')} width={560} busy={!!(busy)} closeOnBackdrop onClose={() => setSigning(null)}
+          <Modal title={tr('✍️ ลงนามทบทวน AM รายเดือน')} width={560} busy={!!(busy)} dirty={!!note.trim()} closeOnBackdrop onClose={() => setSigning(null)}
             footer={<><button type="button" className="pg-btn" disabled={busy} onClick={() => setSigning(null)}>{tr('ยกเลิก')}</button>
                 <BusyButton variant="primary" disabled={!row} busy={busy} busyLabel={tr('⏳ กำลังบันทึก…')} onClick={doSign}>
                   {tr('✍️ ยืนยันลงนาม')}
@@ -543,7 +543,7 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
       })()}
 
       {revoking && (
-        <Modal title={tr('↩ เพิกถอนลายเซ็นทบทวนรายเดือน')} width={560} busy={!!(busy)} closeOnBackdrop onClose={() => setRevoking(null)}
+        <Modal title={tr('↩ เพิกถอนลายเซ็นทบทวนรายเดือน')} width={560} busy={!!(busy)} dirty={!!reason.trim()} closeOnBackdrop onClose={() => setRevoking(null)}
           footer={<><button type="button" className="pg-btn" disabled={busy} onClick={() => setRevoking(null)}>{tr('ยกเลิก')}</button>
               <BusyButton variant="danger" disabled={reason.trim().length < AM_REVOKE_REASON_MIN} busy={busy} busyLabel={tr('⏳ กำลังบันทึก…')} onClick={doRevoke}>
                 {tr('ยืนยันเพิกถอน')}

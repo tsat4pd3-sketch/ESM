@@ -726,7 +726,7 @@ function CarrierModal({ carrier, vehicles, employees = [], fullName, onClose, on
 
   return (
     // ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) · z ≥2000 กันกระดิ่งทับ (§7)
-    <Modal title={isNew ? <><Icon glyph="➕" size="1em" /> {tr('เพิ่มคนขับ')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขคนขับ')}</>} width={560} onClose={onClose}
+    <Modal title={isNew ? <><Icon glyph="➕" size="1em" /> {tr('เพิ่มคนขับ')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขคนขับ')}</>} width={560} busy={!!saving} onClose={onClose}
       footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
           <button type="button" className="pg-btn primary" onClick={save} disabled={saving}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button></>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
