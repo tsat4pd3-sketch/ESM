@@ -1820,7 +1820,7 @@ table[data-pin] > tbody > tr > [data-pc="last"] { box-shadow: inset -1px 0 0 var
 table[data-pin] > tbody > tr.row-pick.picked > [data-pc] { background-color: var(--core-pick) !important; }
 @media (hover: hover) and (pointer: fine) { table[data-pin] > tbody > tr:hover > [data-pc] { background-color: var(--core-pick) !important; } }
 /* มือถือ: ข้อความแจ้งผลกว้างตามข้อความ (กลางจอด้วย left:50% = เดิมถูกบีบเหลือครึ่งจอ) · แถวกรอกในป๊อปอัปที่ยาวเกินจอให้ตัดลงบรรทัด */
-@media (max-width: 768px) { .toast-box { width: max-content; max-width: 92vw; } .row-wrap-m { flex-wrap: wrap; } .row-wrap-m > .full-m { flex: 1 1 100% !important; min-width: 0; } }
+@media (max-width: 768px) { /* 📱 ข้อความแจ้งอยู่บนสุดของจอ — ชิดล่างแล้วบังปุ่มบันทึกนานถึง 9 วิ (01/01/2570) */ .toast-box { width: max-content; max-width: 92vw; bottom: auto !important; top: calc(env(safe-area-inset-top, 0px) + 8px); } .row-wrap-m { flex-wrap: wrap; } .row-wrap-m > .full-m { flex: 1 1 100% !important; min-width: 0; } }
 /* ข้อความนำของ ⓘ ที่มีหลายชิ้น: บนมือถือไหลเป็นย่อหน้าเดียว (inline-flex บีบเป็นหลายคอลัมน์แคบ) */
 @media (max-width: 768px) { [data-infomore="lead"] { display: inline !important; } }
 /* ตารางที่ตรึงหลายคอลัมน์ในหน้า (พนักงาน): มือถือตรึงแค่ช่องชื่อ ไม่งั้นช่องตรึงกินเต็มจอ คอลัมน์กลางเลื่อนมาก็มองไม่เห็น */

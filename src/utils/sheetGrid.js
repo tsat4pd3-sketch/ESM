@@ -3,6 +3,8 @@
    ซึ่งตัวรันเทสของโปรเจคเก็บไม่ได้ (บทเรียนเดียวกับสูตรพาเรโตที่เคยฝังใน .jsx แล้วไม่เคยถูกเทส)
    ═════════════════════════════════════════════════════════════════════════════════════ */
 
+import { rowsNeeded } from './boardPager.js';
+
 export const A4 = 1 / Math.SQRT2;          // 0.7071 — กว้าง ÷ สูง ของกระดาษ A4 แนวตั้ง
 export const GAP = 10;                     // ช่องไฟระหว่างแผ่น (px) — เหมือนเว้นขอบกระดาษที่ติดบอร์ด
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -27,6 +29,7 @@ export const MIN_SHEET_H = 150;
  * แผ่นต้องผ่าน MIN_SHEET_W/H เสมอ — ไม่มีผังไหนผ่าน = ใส่ใบเดียวเต็มกล่อง (จอจิ๋ว)
  */
 /* 📺 `opts` (20/10 · โหมดจอประชุม): `maxCols`/`maxRows` = เพดานผัง (จอ TV ประชุมใช้ 2×2 = 4 แผ่น/หน้า ⇒ แผ่นใหญ่ 2 เท่า)
+   · `items` = ลิสต์แผ่นที่มี `span` (01/01/2570) — "ใส่ครบไหม" นับแถวจริงผ่าน `rowsNeeded` ไม่ใช่จำนวนช่องรวม
    · `kMax` = เพดานสเกลตัวอักษร (ค่าเดิม 2.4) · ไม่ส่ง = พฤติกรรมเดิมเป๊ะ */
 export function chooseSheetGrid(w, h, sheets = 10, opts = {}) {
   const maxCols = Math.max(1, Math.min(6, opts.maxCols || 6));
@@ -34,12 +37,13 @@ export function chooseSheetGrid(w, h, sheets = 10, opts = {}) {
   const kMax = opts.kMax || 2.4;
   if (!w || !h) return { cols: 5, rows: 2, cw: 0, ch: 0, fit: true, k: 1, bw: 0, bh: 0 };
   const want = Math.max(1, Number(sheets) || 1);
+  const fitsAll = (cols, rows) => (opts.items?.length ? rowsNeeded(opts.items, cols) <= rows : cols * rows >= want);
   let best = null;
   const consider = (cols, rows, cw, ch, a4) => {
     if (!(cw > 0) || !(ch > 0)) return;
     if (cw < MIN_SHEET_W || ch < MIN_SHEET_H) return;
     const cells = cols * rows;
-    const cand = { cols, rows, cw, ch, cells, a4, area: cw * ch, fits: cells >= want };
+    const cand = { cols, rows, cw, ch, cells, a4, area: cw * ch, fits: fitsAll(cols, rows) };
     if (!best) { best = cand; return; }
     /* ⚠️ พอ "ใส่ครบหน้าเดียว" ได้แล้ว **จำนวนช่องไม่สำคัญอีกต่อไป** — ต้องเอาแผ่นใหญ่ที่สุด
        ถ้าเอาช่องเยอะไว้ก่อนจะได้ผัง 6×4 = 24 ช่องใส่ 10 แผ่น ⇒ แผ่นเล็กลงโดยไม่ได้อะไรเลย
@@ -67,7 +71,7 @@ export function chooseSheetGrid(w, h, sheets = 10, opts = {}) {
   if (!best) best = { cols: 1, rows: 1, cw: w, ch: h, cells: 1, fits: want <= 1 };
   return {
     cols: best.cols, rows: best.rows, cw: best.cw, ch: best.ch,
-    fit: best.cells >= want, k: clamp(best.cw / 330, 0.72, kMax), bw: w, bh: h,
+    fit: fitsAll(best.cols, best.rows), k: clamp(best.cw / 330, 0.72, kMax), bw: w, bh: h,
   };
 }
 

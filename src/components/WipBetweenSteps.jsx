@@ -2,6 +2,7 @@ import { useState, useEffect, useContext, useCallback, useMemo } from 'react';
 import EqualCols, { eqTable } from './EqualCols';
 import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
+import { countedQty } from '../utils/countedQty';
 import { loadProductionLines } from '../utils/useProductionLines';
 import { lineScope } from '../utils/sectionScope';   // ขอบเขตไลน์ = ของกลางตัวเดียว (09/11)
 import { UserContext } from '../App';
@@ -135,8 +136,8 @@ export default function WipBetweenSteps() {
   }, [chains, prodLines, role, lineId, sections]);
 
   const saveCount = async () => {
-    const qty = Number(countQty);
-    if (!(qty >= 0)) { toast.error(tr("กรอกจำนวนที่นับได้จริง (0 ขึ้นไป)")); return; }
+    const { ok, qty } = countedQty(countQty);   // ว่าง ≠ 0
+    if (!ok) { toast.error(tr("กรอกจำนวนที่นับได้จริง (0 ขึ้นไป)")); return; }
     setSaving(true);
     try {
       const { error } = await supabaseDR.from('wip_adjustments').insert({

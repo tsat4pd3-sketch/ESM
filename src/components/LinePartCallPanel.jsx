@@ -26,6 +26,7 @@
 ═══════════════════════════════════════════════════════════════════════════════ */
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase, supabaseDR } from '../supabaseClient';
+import { countedQty } from '../utils/countedQty';
 import { loadStorageLocations } from '../utils/useStorageLocations';
 import { loadDeliveryPoints, deliveryPointsOfLine } from '../utils/useDeliveryPoints';
 import { loadProductsMaster } from '../utils/useProducts';
@@ -538,8 +539,14 @@ function LinePartCallPanelBody({ lineName, lines = [], role, fullName, alwaysSho
     if (!full) {
       const a = window.prompt(`${tr("ได้รับจริงกี่")}${qtyUnit(r.uom)}? (${tr("สโตร์ส่งมา")} ${fmtQty(issued)} ${qtyUnit(r.uom)})`, '');
       if (a === null) return;
-      qty = Number(a);
-      if (!(qty >= 0)) { toast.error(tr("จำนวนไม่ถูกต้อง")); return; }
+      const c = countedQty(a, { max: issued });   // ว่าง ≠ 0 · รับเกินที่ส่งมา = พิมพ์ผิด
+      if (!c.ok) {
+        toast.error(c.reason === 'blank' ? tr("ยังไม่ได้กรอกจำนวน — ถ้าไม่ได้รับเลยให้ใส่ 0")
+          : c.reason === 'over' ? `${tr("รับเกินที่สโตร์ส่งมาไม่ได้")} (${tr("สโตร์ส่งมา")} ${fmtQty(issued)})`
+            : tr("จำนวนไม่ถูกต้อง"));
+        return;
+      }
+      qty = c.qty;
       note = window.prompt('หมายเหตุ / ปัญหาที่เจอ (เว้นว่างได้):', '') || null;
     }
     setBusy(r.id);

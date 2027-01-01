@@ -10,6 +10,7 @@
  * ตาราง: qa_parts, qa_part_drawings, qa_inspection_items (MAIN project) — เขียนได้เฉพาะ qa:manage
  */
 import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import useBusyAction from '../utils/useBusyAction';
 import SortTable from '../components/SortTable';
 import { AnimatePresence } from 'framer-motion';
 import { canWriteLine, writeBlockText } from '../utils/writeScope';
@@ -358,7 +359,7 @@ export default function QAInspectionSetup() {
   };
 
   /* สร้างจุดควบคุม SPC จาก item ชนิด variable → ไปวัด/ดู Cp-Cpk ที่หน้า /qa */
-  const sendToSPC = async (it) => {
+  const sendToSPCOnce = async (it) => {
     /* 🔐 `qa_characteristics` = ตารางเดียวกับแท็บ SPC ที่ปิดไปแล้ว ⇒ ต้องมีด่านเดียวกัน
        (QC audit 15/10 "ประตูที่สอง" — เดิมปุ่มนี้เปิดด้วย canManage ล้วน) */
     if (!partWrite.ok) { toast.info(writeBlockText(partWrite, { what: tr("จุดควบคุมของไลน์นี้") })); return; }
@@ -373,6 +374,7 @@ export default function QAInspectionSetup() {
     if (error) { toast.error(`${tr("สร้างไม่สำเร็จ")}: ${error.message}`); return; }
     toast.success(`${tr("สร้างจุดควบคุม")} SPC "${it.characteristic}" ${tr("แล้ว — บันทึกค่าวัดที่")} Quality Control Center ✓`);
   };
+  const [sendToSPC] = useBusyAction(sendToSPCOnce);   // กดเบิ้ล = จุด SPC ซ้ำ (ปุ่มในแถว + ปุ่มแถบบนใช้ตัวเดียวกัน)
 
   const pick = useRowPick(items);
 

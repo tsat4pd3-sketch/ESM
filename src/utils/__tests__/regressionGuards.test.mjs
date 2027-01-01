@@ -15078,3 +15078,15 @@ test('🛡️ no-close-on-click-capture — onClickCapture ห้ามสั่
   assert.deepEqual(bad, [], '\n\n❌ ปิดกล่องใน onClickCapture = ปุ่มข้างในไม่ทำงาน:\n   ' + bad.join('\n   ')
     + '\n   แก้: เปลี่ยนเป็น onClick\n');
 });
+
+/* ═══ 🔢 counted-qty-blank-not-zero — ช่องจำนวนว่าง ≠ 0 (01/01/2570) ═══
+   `if (!(qty >= 0))` ปล่อยช่องว่างผ่านเป็น 0 ⇒ ยอดคงเหลือถูกทับเป็น 0 เงียบๆ · ใช้ countedQty() (utils/countedQty.js) */
+test('🛡️ counted-qty-blank-not-zero — ห้ามตรวจจำนวนที่กรอกด้วย !(x >= 0) ลอยๆ', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*if \(!\((qty|n|num|amount) >= 0\)\)/.test(line)) bad.push(`${f.slice(ROOT.length + 1)}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], '\n\n❌ ช่องว่างจะถูกบันทึกเป็น 0:\n   ' + bad.join('\n   ') + '\n   แก้: countedQty() จาก utils/countedQty.js\n');
+});

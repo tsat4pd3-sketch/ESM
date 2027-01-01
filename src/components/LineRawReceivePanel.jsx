@@ -5,6 +5,7 @@
    ไม่มีใบรอรับ = ไม่วาดอะไร (ไม่รกจอผลิต) · โหลดไม่ได้ = เขียนบนจอ */
 import { useCallback, useEffect, useState } from 'react';
 import { supabaseDR } from '../supabaseClient';
+import { countedQty } from '../utils/countedQty';
 import { toast } from './Toast';
 import { tr } from '../utils/i18n';
 import { fmtDateTime } from '../utils/dateFormat';
@@ -46,8 +47,14 @@ export default function LineRawReceivePanel({ lineName, canReceive = false, full
     if (!full) {
       const a = window.prompt(`${tr("ได้รับจริงเท่าไหร่")}? (${tr("สโตร์ส่งมา")} ${fmtQty(sent)})`, '');
       if (a === null) return;
-      qty = Number(a);
-      if (!(qty >= 0)) { toast.error(tr("จำนวนไม่ถูกต้อง")); return; }
+      const c = countedQty(a, { max: sent });   // ว่าง ≠ 0 · รับเกินที่ส่งมา = พิมพ์ผิด
+      if (!c.ok) {
+        toast.error(c.reason === 'blank' ? tr("ยังไม่ได้กรอกจำนวน — ถ้าไม่ได้รับเลยให้ใส่ 0")
+          : c.reason === 'over' ? `${tr("รับเกินที่สโตร์ส่งมาไม่ได้")} (${tr("สโตร์ส่งมา")} ${fmtQty(sent)})`
+            : tr("จำนวนไม่ถูกต้อง"));
+        return;
+      }
+      qty = c.qty;
       note = window.prompt(tr('หมายเหตุ / ปัญหาที่เจอ (เว้นว่างได้):'), '') || null;
     }
     setBusy(r.id);

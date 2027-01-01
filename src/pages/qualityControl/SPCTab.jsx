@@ -1,6 +1,7 @@
 /* 📦 SPCTab ของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useContext, useMemo, useState, useRef, useEffect, useCallback } from 'react';
+import BusyButton from '../../components/BusyButton';
 import SortTable from '../../components/SortTable';
 import { ResponsiveContainer, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Line, BarChart, Bar, Cell } from 'recharts';
 import { chartAnim } from '../../utils/motion';
@@ -705,7 +706,7 @@ export function SPCTab({ lineObjs, canRecord, canManage, canExport = false, part
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
             <button style={ghostBtn} onClick={() => setCharModal(null)}>{trI18n('ยกเลิก')}</button>
-            <button style={btnSt()} onClick={saveChar}>{trI18n('บันทึก')}</button>
+            <BusyButton bare style={btnSt()} onClick={saveChar}>{trI18n('บันทึก')}</BusyButton>
           </div>
         </Modal>
       )}

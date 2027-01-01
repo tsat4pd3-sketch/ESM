@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import BusyButton from '../components/BusyButton';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import { can } from '../utils/permissions';
@@ -508,7 +509,7 @@ export default function PokaYokeCheck() {
               </label>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
                 <button onClick={() => setDEditing(null)} style={btnGray}>{tr('ยกเลิก')}</button>
-                <button onClick={saveDevice} style={btnAccent}>{tr('บันทึก')}</button>
+                <BusyButton bare onClick={saveDevice} style={btnAccent}>{tr('บันทึก')}</BusyButton>
               </div>
             </div>
           </div>

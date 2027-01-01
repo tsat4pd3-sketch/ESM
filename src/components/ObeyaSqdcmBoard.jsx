@@ -46,7 +46,7 @@ import useTvShell from '../utils/useTvShell';
 import BoardPager from './BoardPager';
 import useFitHeight from '../utils/useFitHeight';
 import useIsMobile from '../utils/useIsMobile';
-import { packPages, clampPage, pageLabels, cellsUsed } from '../utils/boardPager';
+import { packPages, clampPage, pageLabels, rowsNeeded } from '../utils/boardPager';
 import LineSelect from './LineSelect';
 import PersonSelect from './PersonSelect';
 import { toast } from './Toast';
@@ -98,6 +98,16 @@ import { getWorkDate } from '../utils/workDate';
 import SiteConfigNote from './SiteConfigNote';
 import { saveSiteConfig } from '../utils/siteConfig';
 const dayLabel = (k) => { const [, m, d] = String(k).split('-'); return `${+d}/${+m}`; };
+const SQDCM_SHEETS = [
+  { key: 'S', title: 'S ความปลอดภัย' }, { key: 'Q', title: 'Q คุณภาพ' },
+  { key: 'D', title: 'D ส่งมอบ' }, { key: 'C', title: 'C ต้นทุน' }, { key: 'M', title: 'M กำลังคน' },
+  { key: 'oee', title: 'OEE เทียบเป้า', span: 2 },
+  { key: 'why', title: 'ทำไมถึงหลุดเป้า' },
+  { key: 'action', title: 'KAIZEN / Improvement', span: 2 },   // 08/12 แทน ACTION BOARD (ใบ Action → แท็บงานค้าง)
+];
+/* ส่งลิสต์จริงให้ตัวเลือกผัง — แผ่นกว้าง 2 ช่องทำให้มีช่องว่างท้ายแถว (ค่าคงที่นอก component = ไม่คิดผังใหม่ทุก render) */
+const GRID_OPTS = { items: SQDCM_SHEETS };
+const GRID_OPTS_TV = { ...TV_SHEET_GRID, items: SQDCM_SHEETS };
 /* แผ่นบนมือถือสูงคงที่ — เท่ากับแท็บบอร์ด KPI (ObeyaKpiBoard) ให้ 2 แท็บหน้าตาเดียวกัน */
 const MOBILE_SHEET_H = 330;
 
@@ -773,19 +783,13 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
   const [board, setBoard] = useState(() => urlBool('board', false));   // โหมดจอ TV = ซ่อนหัวเพจ เต็มจอ · ?board=1
   const wrapRef = useRef(null);
   const tv = useTvShell();   // 📺 จอประชุม = 3×2 ต่อหน้า (TV_SHEET_GRID) · จอคอมเหมือนเดิม
-  const grid = useSheetGrid(wrapRef, 10, tv ? TV_SHEET_GRID : undefined);
+  const grid = useSheetGrid(wrapRef, 10, tv ? GRID_OPTS_TV : GRID_OPTS);
 
   /* ── 📖 แบ่งหน้าแทนการเลื่อน (25/09 · คำสั่ง user "ดูจบได้ในหน้าเดียว … กดเปลี่ยนหน้า") ──
      แผ่นของบอร์ดนี้ตายตัว 8 ใบ = 10 ช่อง (OEE กับ ACTION BOARD กว้าง 2 ช่อง)
      🔴 `span` ในลิสต์นี้ **ต้องตรงกับ `span=` บนแผ่นจริง** ไม่งั้นตัวแบ่งหน้านับช่องผิด
         แล้วหน้าหนึ่งจะมีแผ่นเกินกริด ⇒ กลับไปล้นอีก · แบ่งเฉพาะตอน `fit` (จอกว้าง) */
-  const SHEETS = [
-    { key: 'S', title: 'S ความปลอดภัย' }, { key: 'Q', title: 'Q คุณภาพ' },
-    { key: 'D', title: 'D ส่งมอบ' }, { key: 'C', title: 'C ต้นทุน' }, { key: 'M', title: 'M กำลังคน' },
-    { key: 'oee', title: 'OEE เทียบเป้า', span: 2 },
-    { key: 'why', title: 'ทำไมถึงหลุดเป้า' },
-    { key: 'action', title: 'KAIZEN / Improvement', span: 2 },   // 08/12 แทน ACTION BOARD (ใบ Action → แท็บงานค้าง)
-  ];
+  const SHEETS = SQDCM_SHEETS;
   /* ⛔ ความสูงกริด = **วัดจริงจนถึงก้นจอ** ห้ามเดา `78vh` (ของเดิมเดาไว้ รวมกับหัวเพจแล้วเกิน
      1 จอ ⇒ หน้าเลื่อนขึ้นลงได้ = อาการที่ user ทักมา 25/09)
      ⚠️ ต้องประกาศ **ก่อน** คำนวณจำนวนหน้า เพราะจำนวนหน้าขึ้นกับความสูงที่วัดได้
@@ -814,7 +818,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     : Math.max(1, Math.floor(((grid.bh || 0) + GAP) / ((grid.ch || 1) + GAP)));
   const perPage = Math.max(1, (grid.cols || 1) * rowsFit);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const pages = useMemo(() => (fitOn ? packPages(SHEETS, perPage) : [SHEETS]), [perPage, fitOn]);
+  const pages = useMemo(() => (fitOn ? packPages(SHEETS, perPage, grid.cols) : [SHEETS]), [perPage, fitOn, grid.cols]);
   const [pgRaw, setPg] = useState(0);
   const pg = clampPage(pgRaw, pages.length);
   const has = (key) => (pages[pg] || []).some((x) => x.key === key);
@@ -967,7 +971,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
     );
   };
 
-  const rowsUsed = Math.max(1, Math.ceil(cellsUsed((pages[pg] || [])) / (cols || 1)));
+  const rowsUsed = Math.max(1, rowsNeeded(pages[pg] || [], cols || 1));
   const sheetsBox = {
     display: 'grid', gap: GAP, alignContent: 'start', justifyContent: 'center',
     gridTemplateColumns: cw ? `repeat(${cols}, ${cw}px)` : `repeat(${cols}, 1fr)`,

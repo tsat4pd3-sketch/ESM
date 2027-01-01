@@ -114,3 +114,13 @@ test('📺 จอประชุม: เพดานผัง 2×2 ⇒ 4 แผ�
   assert.ok(tv.k <= 2.4)
   assert.deepEqual(chooseSheetGrid(1900, 900, 10, {}), chooseSheetGrid(1900, 900, 10))
 })
+
+test('จอสูง (2560×1440) มีแผ่นกว้าง 2 ช่อง — ผังที่เลือกต้องวางครบทุกแผ่นจริง ห้ามมีแถวเกิน', async () => {
+  const { rowsNeeded } = await import('../boardPager.js');
+  const items = [{}, {}, {}, {}, {}, { span: 2 }, {}, { span: 2 }];
+  for (const [w, h] of [[1744, 771], [1744, 1131], [1744, 991], [1384, 1297], [1744, 1851], [1744, 996]]) {
+    const g = chooseSheetGrid(w, h, 10, { items });
+    assert.equal(g.fit, true, `${w}x${h}`);
+    assert.ok(rowsNeeded(items, g.cols) <= g.rows, `${w}x${h} ได้ ${g.cols}×${g.rows} แต่ต้องใช้ ${rowsNeeded(items, g.cols)} แถว`);
+  }
+});

@@ -15,6 +15,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'r
 import { UserContext } from '../App';
 import ReadOnlyNote from './ReadOnlyNote';
 import { supabaseDR } from '../supabaseClient';
+import { countedQty } from '../utils/countedQty';
 import { toast } from './Toast';
 import { can, canDelete, isSharedAccount } from '../utils/permissions';
 import { pmTeamsSync, pmTeamsLoadFailed, clearPmTeamsCache, loadPmTeams } from '../utils/pmTeams';
@@ -519,7 +520,7 @@ function StockMoveModal({ part, type, fullName, onClose, onDone }) {
   const [saving, setSaving] = useState(false);
   const cur = Number(part.stock_qty) || 0;
   const n = Number(qty);
-  const valid = Number.isFinite(n) && (type === 'adjust' ? n >= 0 : n > 0);
+  const valid = countedQty(qty).ok &&   /* ว่าง ≠ 0 */ (type === 'adjust' ? n >= 0 : n > 0);
   const after = !valid ? null : type === 'in' ? cur + n : type === 'issue' ? cur - n : n;
   const notEnough = type === 'issue' && valid && after < 0;
 
@@ -1325,7 +1326,7 @@ function CategoryModal({ cats, teams = [], onClose, onSaved }) {
           <input value={n.icon} onChange={e => setN(p => ({ ...p, icon: e.target.value }))} placeholder={tr('ไอคอน')} style={{ ...inp, width: 70 }} />
           <input value={n.label} onChange={e => setN(p => ({ ...p, label: e.target.value }))} placeholder={tr('ชื่อหมวด')} style={{ ...inp, width: 200, flex: '1 1 160px' }} />
           <input type="color" value={n.color} onChange={e => setN(p => ({ ...p, color: e.target.value }))} style={{ ...inp, width: 50, padding: 3 }} />
-          <button onClick={add} style={btnPri}>{tr('+ เพิ่ม')}</button>
+          <BusyButton bare onClick={add} style={btnPri}>{tr('+ เพิ่ม')}</BusyButton>
         </div>
         <div style={{ display: 'grid', gap: 6 }}>
           {cats.map(c => (
