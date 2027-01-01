@@ -46,8 +46,8 @@ export function useSheetGrid(ref, sheets = 10, opts) {
     return () => ro.disconnect();
   }, [ref]);
 
-  const maxCols = opts?.maxCols || 0, maxRows = opts?.maxRows || 0, kMax = opts?.kMax || 0;
-  return useMemo(() => chooseSheetGrid(box.w, box.h, sheets, { maxCols, maxRows, kMax }), [box, sheets, maxCols, maxRows, kMax]);
+  const maxCols = opts?.maxCols || 0, maxRows = opts?.maxRows || 0, kMax = opts?.kMax || 0, items = opts?.items;
+  return useMemo(() => chooseSheetGrid(box.w, box.h, sheets, { maxCols, maxRows, kMax, items }), [box, sheets, maxCols, maxRows, kMax, items]);
 }
 /* ── แผ่นกระดาษ 1 ใบ ──────────────────────────────────────────────────────────────
    หัวแผ่น = ชื่อแกน + ตัวเลขใหญ่ + Δ เทียบเป้า · กลาง = กราฟ · ท้าย = หมายเหตุ/ลิงก์

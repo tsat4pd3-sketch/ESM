@@ -1589,9 +1589,9 @@ export default function LineSetup({ embedded = false } = {}) {
                   </div>
                 )}
                 <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                  <button type="button" className="pg-btn sm" onClick={handleSaveStation} style={{ flex: 1 }}>
+                  <BusyButton bare type="button" className="pg-btn sm" onClick={handleSaveStation} style={{ flex: 1 }}>
                     {formData.id ? tr('บันทึก') : tr('เพิ่ม')}
-                  </button>
+                  </BusyButton>
                   <button onClick={() => { setTempPos(null); setFormData({ id: null, name: '', requirements: {}, skill_allowance: false, skill_allowance_type: '' }); }}
                     style={{ padding: '9px 14px', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 7 }}>
                     {tr("ยกเลิก")}
@@ -1685,9 +1685,9 @@ export default function LineSetup({ embedded = false } = {}) {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                    <button type="button" className="pg-btn sm" onClick={handleSaveMachine} style={{ flex: 1 }}>
+                    <BusyButton bare type="button" className="pg-btn sm" onClick={handleSaveMachine} style={{ flex: 1 }}>
                       {machineForm.id ? tr('บันทึก') : tr('เพิ่ม')}
-                    </button>
+                    </BusyButton>
                     <button type="button" className="pg-btn sm" onClick={() => { setMachineTempPos(null); setMachineForm({ id: null, machine_no: '', redundancy_group: '' }); }}
                      >
                       {tr("ยกเลิก")}

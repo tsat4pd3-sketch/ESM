@@ -1255,7 +1255,7 @@ function WorkflowSection({ canEdit }) {
           })()}
         </div>
         {scope && steps.length === 0 && canEdit && (
-          <button onClick={copyFromDefault} style={btn(false)}>{tr('คัดลอกจากค่ามาตรฐาน')}</button>
+          <BusyButton bare onClick={copyFromDefault} style={btn(false)}>{tr('คัดลอกจากค่ามาตรฐาน')}</BusyButton>
         )}
         {scope && steps.length === 0 && (
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ลูกค้านี้ยังไม่มีชุดเฟสของตัวเอง — ตอนนี้ใช้ค่ามาตรฐานอยู่')}</span>
@@ -1314,7 +1314,7 @@ function WorkflowSection({ canEdit }) {
         </table>
       </div>
       {canEdit && (
-        <button onClick={add} style={{ ...btn(false), marginTop: 12 }}>{tr('เพิ่มเฟส')}</button>
+        <BusyButton bare onClick={add} style={{ ...btn(false), marginTop: 12 }}>{tr('เพิ่มเฟส')}</BusyButton>
       )}
       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 10, lineHeight: 1.7 }}>
         {tr("ตัวอย่าง: ส่งถึงลูกค้า 13:00 → เตรียมงานเสร็จ (120 นาที) deadline 11:00 · โหลดขึ้นรถ (60 นาที) deadline 12:00 · รถออก/ส่ง (0 นาที")}) deadline 13:00<br />
@@ -1448,7 +1448,7 @@ function ShipToTab({ canEdit, onChanged, fullName }) {
       {canEdit && adder.show && (
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <input autoFocus={adder.inBar} value={newCode} onChange={e => setNewCode(e.target.value)} placeholder={tr('เพิ่ม code ใหม่')} style={{ ...inputSt, width: 160 }} />
-          <button onClick={addCode} style={btn(false)}>{adder.inBar ? tr('บันทึก') : tr('เพิ่ม')}</button>
+          <BusyButton bare onClick={addCode} style={btn(false)}>{adder.inBar ? tr('บันทึก') : tr('เพิ่ม')}</BusyButton>
           {adder.inBar && <button onClick={() => { setNewCode(''); adder.close(); }} style={btn(false)}>{tr('ยกเลิก')}</button>}
         </div>
       )}

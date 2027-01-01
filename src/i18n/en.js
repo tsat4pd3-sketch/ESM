@@ -23295,6 +23295,9 @@ const EN = {
   'แจ้งซ่อม เทียบกับ ปิดใบ': 'Reported vs closed',
   'ค้าง 30 วันขึ้นไป': 'Open 30+ days',
   'โหลดจำนวนที่แจ้ง/ปิดในช่วงนี้ไม่สำเร็จ': 'Could not load reported/closed counts for this period',
+  'ยังไม่ได้กรอกจำนวน — ถ้าไม่ได้รับเลยให้ใส่ 0': 'Quantity is blank — enter 0 if nothing was received',
+  'รับเกินที่สโตร์ส่งมาไม่ได้': 'Cannot receive more than the store sent',
+  'ติดลบไม่ได้': 'cannot be negative',
 };
 
 export default EN;

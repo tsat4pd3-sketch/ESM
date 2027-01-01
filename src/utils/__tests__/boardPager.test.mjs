@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { packPages, cellsUsed, clampPage, pageLabels } from '../boardPager.js';
+import { packPages, rowsNeeded, cellsUsed, clampPage, pageLabels } from '../boardPager.js';
 
 const S = (title, span = 1) => ({ title, span });
 
@@ -62,4 +62,15 @@ test('pageLabels — ป้ายบอกว่าหน้านั้นม�
   const pages = packPages([S('S ความปลอดภัย'), S('Q คุณภาพ'), S('D ส่งมอบ')], 2);
   assert.deepEqual(pageLabels(pages), ['S ความปลอดภัย → Q คุณภาพ', 'D ส่งมอบ']);
   assert.deepEqual(pageLabels([[{}]]), ['หน้า 1']);   // ไม่มีชื่อ = ใช้เลขหน้า
+});
+
+test('rowsNeeded — แผ่นกว้าง 2 ช่องที่ไม่ลงท้ายแถวต้องนับแถวเพิ่ม (จอ SQDCM 2 คอลัมน์ = 6 แถว ไม่ใช่ 5)', () => {
+  const board = [S('S'), S('Q'), S('D'), S('C'), S('M'), S('oee', 2), S('why'), S('kz', 2)];
+  assert.equal(rowsNeeded(board, 2), 6);
+  assert.equal(rowsNeeded(board, 5), 2);
+  assert.equal(rowsNeeded([], 3), 0);
+});
+test('packPages — ส่ง cols แล้วหน้าหนึ่งต้องไม่เกินจำนวนแถวของหน้า', () => {
+  const pages = packPages([S('a'), S('b', 2), S('c', 2), S('d')], 6, 2);
+  for (const pg of pages) assert.ok(rowsNeeded(pg, 2) <= 3);
 });

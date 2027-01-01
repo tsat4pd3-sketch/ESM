@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useContext } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { acceptImageFile } from '../utils/acceptImageFile';
+import BusyButton from '../components/BusyButton';
 import { compressLayoutImage } from '../utils/layoutImage'
 import { supabaseDR } from '../supabaseClient'
 import { invalidateTable } from '../utils/masterInvalidate'
@@ -560,7 +561,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
           <div style={S.side}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('โซน Facility (')}{areas.length})</span>
-              {editMode && <button onClick={addArea} style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', padding: '3px 9px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('+ โซน')}</button>}
+              {editMode && <BusyButton bare onClick={addArea} style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', padding: '3px 9px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('+ โซน')}</BusyButton>}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 12 }}>
               {areas.map(a => (

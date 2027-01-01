@@ -1435,8 +1435,8 @@ export default function Improvements({ embed = false, mode = 'full', onTools = n
                               <input type="date" value={msDraft[imp.id]?.planned_end || ''}
                                 onChange={e => setMsDraft(p => ({ ...p, [imp.id]: { ...p[imp.id], planned_end: e.target.value } }))}
                                 style={{ width: 125, padding: '4px 6px', fontSize: 11, borderRadius: 'var(--ctl-r)', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)' }} />
-                              <button type="button" className="pg-btn sm" onClick={() => addMilestone(imp.id)}
-                               >{tr('เพิ่มขั้น')}</button>
+                              <BusyButton bare type="button" className="pg-btn sm" onClick={() => addMilestone(imp.id)}
+                               >{tr('เพิ่มขั้น')}</BusyButton>
                             </div>
                           )}
                           {ms.length === 0 && !canManage && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ยังไม่มีแผนงาน')}</div>}

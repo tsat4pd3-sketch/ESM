@@ -98,6 +98,9 @@ export default function CostCenterRatePanel({ nodes, lines, scope = null }) {
     const cc = form.cost_center.trim();
     if (!cc) { toast.error(tr("กรอกรหัส cost center ก่อน")); return; }
     if (!form.effective_from) { toast.error(tr("เลือกวันเริ่มใช้ rate (effective) ก่อน")); return; }
+    /* ค่าติดลบ = พิมพ์ผิดเสมอ (min="0" ของช่องไม่กันการพิมพ์) · ว่าง = 0 เหมือนเดิม */
+    const neg = RATE_COMPONENTS.find(c => Number(form[c.field]) < 0);
+    if (neg) { toast.error(`${neg.label || neg.key} ${tr("ติดลบไม่ได้")}`); return; }
     setSaving(true);
     const payload = {
       cost_center: cc, effective_from: form.effective_from,

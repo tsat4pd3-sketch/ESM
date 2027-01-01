@@ -19,7 +19,7 @@
  * @param {number} perPage               จำนวนช่องต่อหน้า (= cols × rows ของกริด)
  * @returns {Array<Array>}               อาเรย์ของหน้า · ไม่มีของ = [] (ไม่ใช่ [[]])
  */
-export function packPages(items, perPage) {
+export function packPages(items, perPage, cols = 0) {
   const list = Array.isArray(items) ? items.filter(Boolean) : [];
   if (!list.length) return [];
   const cap = Math.max(1, Math.floor(Number(perPage) || 0) || 1);
@@ -30,7 +30,8 @@ export function packPages(items, perPage) {
   for (const it of list) {
     // span ใหญ่กว่าหน้าทั้งหน้า = ยัดลงหน้าเดียวตามลำพัง (กันลูปไม่รู้จบ · จอจะบีบให้เองตอนวาด)
     const span = Math.max(1, Math.min(cap, Math.floor(Number(it?.span) || 1)));
-    if (used + span > cap && page.length) {
+    const overRows = cols > 0 && rowsNeeded([...page, it], cols) > Math.max(1, Math.floor(cap / cols));
+    if ((used + span > cap || overRows) && page.length) {
       pages.push(page);
       page = [];
       used = 0;
@@ -40,6 +41,21 @@ export function packPages(items, perPage) {
   }
   if (page.length) pages.push(page);
   return pages;
+}
+
+/** จำนวน "แถวจริง" ที่ใช้เมื่อวางแผ่นตามลำดับลงกริด `cols` คอลัมน์ (แผ่นกว้าง 2 ช่องที่ไม่ลงท้ายแถว = ปัดขึ้นแถวใหม่)
+    🔴 ห้ามคิดแถวจาก จำนวนช่อง ÷ คอลัมน์ — ช่องว่างท้ายแถวไม่ถูกนับ ⇒ แถวเกินถูกดันออกนอก `gridTemplateRows`
+       แล้วแถวอื่นยุบเหลือ 2px (01/01/2570 · จอ SQDCM สูงเกิน ~1,300px ได้กริด 2 คอลัมน์) */
+export function rowsNeeded(items, cols) {
+  const n = Math.max(1, Math.floor(Number(cols) || 0) || 1);
+  let rows = 0;
+  let left = 0;
+  for (const it of (items || []).filter(Boolean)) {
+    const span = Math.max(1, Math.min(n, Math.floor(Number(it?.span) || 1)));
+    if (span > left) { rows += 1; left = n; }
+    left -= span;
+  }
+  return rows;
 }
 
 /** จำนวนช่องที่หน้านี้ใช้จริง — ใช้เช็คว่าเหลือช่องว่างกี่ช่อง (จอจะได้ไม่ยืดแผ่นผิดสัดส่วน) */

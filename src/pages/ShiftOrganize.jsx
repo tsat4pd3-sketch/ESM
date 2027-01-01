@@ -931,12 +931,12 @@ export default function ShiftOrganize() {
       {showMergeModal && (
         <Modal title={tr('สร้างเหตุการณ์ยุบกะ')} width={560} onClose={() => setShowMergeModal(false)}
           footer={<>
-                <button type="button" className="pg-btn sm primary"
+                <BusyButton bare type="button" className="pg-btn sm primary"
                   onClick={handleAddMergeEvent}
                   disabled={!(mrgScope === 'section' ? mrgSection : mrgLineId) || !mrgStart || !mrgEnd}
                   style={{ flex: 2, opacity: !(mrgScope === 'section' ? mrgSection : mrgLineId) ? 0.5 : 1 }}>
                   {tr('ยืนยันยุบกะ')}
-                </button>
+                </BusyButton>
                 <button type="button" className="pg-btn sm" onClick={() => setShowMergeModal(false)}
                   style={{ flex: 1 }}>
                   {tr('ยกเลิก')}
