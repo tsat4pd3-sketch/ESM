@@ -4,6 +4,7 @@
    🔴 ด่านเซ็นคิดใหม่ตอนกด (ไม่ใช้ค่าตอน render) · ข้อมูลเดือนต้องตรงเดือนที่เลือก (`isStale`) ก่อนเขียน
    🔴 อ่านอะไรไม่ได้ต้องเขียนบนจอ — ห้ามโชว์ "ยังไม่มีใครลงนาม" ตอนอ่านทะเบียนลงนามไม่ได้ */
 import { usePageTools } from './Page'
+import EqualCols, { eqTable } from './EqualCols'
 import { Fragment, useContext, useEffect, useMemo, useState } from 'react'
 import { UserContext } from '../App'
 import { supabase } from '../supabaseClient'
@@ -256,7 +257,8 @@ export default function PmMonthlyReport() {
               <div style={{ minWidth: 220 }}><div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(PM_SIGN_STEPS[3].label)}</div><SignCell teamKey={t.team} step={3} /></div>
             </div>
             {isNgOpen(t.team, null) && <NgList team={t.team} section={null} />}
-            <table style={{ width: '100%', marginTop: 10, fontSize: 12 }}>
+            <table style={{ width: '100%', marginTop: 10, fontSize: 12, tableLayout: 'fixed' }}>
+              <EqualCols w={[20, 9, 10, 16, 45]} />
               <thead><tr><th style={{ textAlign: 'left' }}>{tr('ส่วนงานที่ถูกตรวจ')}</th><th>{tr('ใบ')}</th><th>NG</th><th>{tr('เครื่อง')}</th><th style={{ textAlign: 'left' }}>{tr(PM_SIGN_STEPS[4].label)}</th></tr></thead>
               <tbody>
                 {[...t.sections.values()].map(s => (

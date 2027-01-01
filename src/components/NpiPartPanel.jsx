@@ -2,6 +2,7 @@
    สถานะเอกสาร "approved" ต้องมี npi:approve (บันทึกชื่อผู้อนุมัติ — DB check บังคับ)
    ไฟสี/สรุปมาจาก utils/npi.js เท่านั้น */
 import { useState, useMemo } from 'react';
+import EqualCols, { eqTable } from './EqualCols';
 import { AttachFileLink } from './ImageLightbox';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
@@ -268,7 +269,8 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
               </div>
               {!collapsed && rows.length > 0 && (
                 <div style={{ overflowX: 'auto' }}>
-                  <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table className="tbl-line" style={eqTable(1240)}>
+                    <EqualCols w={[3, 21, 11, 11, 11, 9.5, 9.5, 15, 9]} />
                     <thead><tr>
                       <th style={thSt}></th><th style={thSt}>{tr('รายการ')}</th><th style={thSt}>{tr('สถานะ')}</th><th style={thSt}>{tr('กำหนด')}</th><th style={thSt}>{tr('เสร็จ')}</th><th style={thSt}>{tr('เจ้าของ')}</th><th style={thSt}>{tr('หลักฐาน/อ้างอิง')}</th><th style={thSt}>{tr('หมายเหตุ')}</th><th style={thSt}></th>
                     </tr></thead>

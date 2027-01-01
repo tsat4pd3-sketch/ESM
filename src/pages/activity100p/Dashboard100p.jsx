@@ -6,6 +6,7 @@
    · projects = รวมตามหมวด (100P) · โปรเจคยอดลดสูงสุด · CR ภายใน เป้า vs จริง
    · ผ่าน/ไม่ผ่าน ตัดสินด้วย scoreDef() (io.js judge) · เดือนไม่มียอดขาย = "ยังไม่กรอกยอดขาย" (ห้ามโชว์ 0%) */
 import { useMemo } from 'react';
+import EqualCols, { eqTable } from '../../components/EqualCols';
 import StdBarChart from '../../components/StdBarChart';
 import PassFace from '../../components/PassFace';
 import ProgressBar from '../../components/ProgressBar';
@@ -160,7 +161,8 @@ export default function Dashboard100p({ sec, year, yearPick, data, q }) {
     <div style={card}>
       <div style={{ fontSize: 14, fontWeight: 700 }}>{title}</div>
       <div style={{ overflow: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table style={eqTable(1400)}>
+          <EqualCols w={[14, ...mS.map(() => 6.5), 8]} />
           <thead><tr><th style={{ ...th, textAlign: 'left', position: 'sticky', left: 0, zIndex: 2 }}>Item</th>{mS.map(m => <th key={m} style={th}>{m}</th>)}<th style={th}>Total</th></tr></thead>
           <tbody>{body}</tbody>
         </table>

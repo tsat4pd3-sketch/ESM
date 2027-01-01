@@ -17,6 +17,7 @@
  * (ไม่เพิ่ม permission key ใหม่ เลี่ยงกับดัก seed enum_range ที่ทำให้ role ใหม่ fail-closed)
  */
 import { useState, useEffect, useCallback, useMemo, useContext, useRef } from 'react';
+import EqualCols, { eqTable } from './EqualCols';
 import SortTable from './SortTable';
 import { Link } from 'react-router-dom';
 import ReadOnlyNote from './ReadOnlyNote';
@@ -836,7 +837,8 @@ export default function QualityBins({ mode = 'full' }) {
   const renderTable = (list, emptyMsg) => (<>
       {/* ── ตาราง ── B2/B4 (16/11): 2 ถังมีคอลัมน์ไลน์เหมือนกัน · รายละเอียดการซ่อม/QA/DOA ย้ายเข้าโมดัล (แตะแถว) */}
       <div style={{ overflowX: 'auto', background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)' }}>
-        <SortTable className="m-cards rec-list" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
+        <SortTable className="m-cards rec-list" style={isY ? eqTable(1280) : { width: '100%', borderCollapse: 'collapse', minWidth: 1000 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
+          {isY && <EqualCols w={[6, 6.5, 20, 17.5, 5, 6.5, 6, 14.5, 18]} />}
           <thead><tr style={{ background: 'var(--bg2)' }}>
             {(isY
               ? [trI18n("วันที่ลงถัง"), trI18n("อายุแท็ก"), trI18n("ชิ้นงาน"), trI18n("ไลน์"), trI18n("จำนวน"), trI18n("สาเหตุ"), trI18n("ผู้แจ้ง"), trI18n("ขั้น / ผล QA"), trI18n("ดำเนินการ")]

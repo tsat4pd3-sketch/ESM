@@ -1,4 +1,5 @@
 import { addDaysStr as addDays } from '../utils/workDate';
+import EqualCols, { eqTable } from '../components/EqualCols';
 import Icon from '../components/Icon';
 import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
 import { PRODUCTION_PLAN_TABS } from '../utils/navSubTabs';
@@ -1042,7 +1043,8 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
               })()}
             />
             <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
+              <table style={eqTable(600)}>
+                <EqualCols w={[13.5, 21, 14, 16.5, 35]} />
                 <thead><tr>
                   <th style={{ ...th, textAlign: 'left' }}>{tr('เดือน')}</th>
                   <th style={th}>{tr('ยอดต้องการ (ชิ้น)')}</th>
