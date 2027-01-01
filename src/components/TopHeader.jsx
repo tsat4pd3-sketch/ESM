@@ -73,6 +73,13 @@ export default function TopHeader({ navItem, pathname, userName, avatarUrl, prof
           <input id={TOP_SEARCH_ID} type="search" value={q} disabled={!has} placeholder={has ? (ph || tr('ค้นหา')) : tr('ค้นหา')} aria-label={tr('ค้นหาในตารางของหน้านี้')}
             onChange={e => onChange(e.target.value)}
             onKeyDown={e => {
+              /* ช่องเลือกยืมช่องนี้อยู่ (`<SearchSelect topSearch>`) ⇒ ลูกศร/Enter/Esc เป็นของลิสต์นั้น */
+              if (target.current?.isConnected && target.current.getAttribute('data-tool-search') === 'pick') {
+                if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) return;
+                e.preventDefault();
+                target.current.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.key, bubbles: true, cancelable: true }));
+                return;
+              }
               if (e.key === 'Escape') { onChange(''); e.currentTarget.blur(); }
               if (e.key === 'Enter') { const el = target.current; if (el && el.isConnected) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })); }
             }}
