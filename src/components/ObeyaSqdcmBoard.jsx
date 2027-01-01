@@ -1460,7 +1460,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
               <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr("ผู้รับผิดชอบ")}
                 <PersonSelect value={modal.assignee || ''} source="both" history={assigneeHist}
                   placeholder={tr('ชื่อผู้รับผิดชอบ')} style={{ marginTop: 3 }}
-                  onChange={v => setModal({ ...modal, assignee: v })} />
+                  onChange={({ name }) => setModal({ ...modal, assignee: name })} />
               </div>
               <div style={{ display: 'flex', gap: 9 }}>
                 <label style={{ fontSize: 12.5, color: 'var(--muted)', flex: 1 }}>{tr('กำหนดเสร็จ')}

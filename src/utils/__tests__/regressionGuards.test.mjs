@@ -15090,3 +15090,22 @@ test('🛡️ counted-qty-blank-not-zero — ห้ามตรวจจำน�
   }
   assert.deepEqual(bad, [], '\n\n❌ ช่องว่างจะถูกบันทึกเป็น 0:\n   ' + bad.join('\n   ') + '\n   แก้: countedQty() จาก utils/countedQty.js\n');
 });
+
+/* ═══ 👤 picker-onchange-object — picker กลางส่ง "ก้อนข้อมูล" ไม่ใช่ข้อความ (01/01/2570) ═══
+   เก็บทั้งก้อนลง state แล้วส่งกลับเป็น value = "text.trim is not a function" จอพังทั้งหน้า (ตั้ง Action · จองเครื่องทดลอง)
+   ⇒ ต้องหยิบช่องที่ใช้ ({ name }) / r.machine_no / r.customer ก่อนเก็บ */
+test('🛡️ picker-onchange-object — ห้ามเก็บผลของ picker กลางทั้งก้อนลง state', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const src = readFileSync(f, 'utf8');
+    for (const m of src.matchAll(/<(PersonSelect|MachineSelect|ProductSelect|CustomerSelect|SupplierSelect|CostCenterSelect)\b/g)) {
+      const k = src.indexOf('onChange=', m.index);
+      const t = src.slice(k, k + 140);
+      if (src.slice(m.index, k).includes('/>')) continue;
+      if (/^onChange=\{(set\('|set[A-Z]\w*\}|\(?(\w+)\)? => set\w*\(\{[^}]*: \2 \}|\(?(\w+)\)? => set\w*\(\3\))/.test(t)) {
+        bad.push(`${f.slice(f.lastIndexOf('/src/') + 1)}:${src.slice(0, k).split('\n').length} ${m[1]}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [], '\n\n❌ เก็บผล picker ทั้งก้อน = จอพังตอนเลือก:\n   ' + bad.join('\n   ') + '\n   แก้: หยิบช่องที่ใช้ก่อน เช่น onChange={({ name }) => …}\n');
+});
