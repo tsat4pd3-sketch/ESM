@@ -7,6 +7,7 @@ import useIsMobile from '../utils/useIsMobile';
      ⇒ คลิกแถว · ปุ่มท้ายแถว · เรียง · แบ่งหน้า เป็นของเดิมทั้งหมด · จอคอมไม่ทำอะไรเลย
    · ชื่อการ์ด = ช่องแรกที่มีข้อความ · "สถานะ" ขึ้นมุมขวาบน · บังคับเองที่ `<th data-m="title|side|full|hide">`
    · ห้ามใช้กับตารางไขว้ (วันที่/สิทธิ์เป็นคอลัมน์) · หัว 2 ชั้น · ตารางวางแผน — พวกนั้นเลื่อนข้างตาม STD */
+const POPUP = '.m-scroll-host, .modal, [role="dialog"], .overlay, .overlay > *, .modal-scroll, .modal-scroll > *';
 const LONG = 17;   // ยาวกว่านี้ครึ่งการ์ดใส่ไม่พอ ⇒ เต็มแถว
 const set = (el, k, v) => { if (v == null) el.removeAttribute(k); else if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
 const textOf = el => el.textContent.replace(/\s+/g, ' ').trim();
@@ -33,8 +34,8 @@ function mark(table) {
   const heads = [];
   for (const th of head[head.length - 1].cells) for (let i = 0; i < th.colSpan; i++) heads.push({ label: textOf(th), hint: th.dataset.m || '' });
   set(table, 'data-mc', head[0].parentElement.querySelector('.ui-sort-btn') ? 'sort' : '');
-  // กรอบ/กล่องเลื่อนที่หุ้มตารางอยู่ = ถอดออก (การ์ดมีกรอบของตัวเองแล้ว ไม่ซ้อนกรอบ ไม่เลื่อนซ้อน)
-  for (let el = table, box = el.parentElement, i = 0; box && i < 3 && box.firstElementChild === el; el = box, box = el.parentElement, i++) {
+  // กรอบ/กล่องเลื่อนที่หุ้มตารางอยู่ = ถอดออก (การ์ดมีกรอบของตัวเองแล้ว ไม่ซ้อนกรอบ ไม่เลื่อนซ้อน) · หยุดที่ตัวเลื่อนของป๊อปอัป (ถอด = ป๊อปอัปเลื่อนไม่ได้)
+  for (let el = table, box = el.parentElement, i = 0; box && i < 3 && box.firstElementChild === el && !box.matches(POPUP); el = box, box = el.parentElement, i++) {
     const cs = getComputedStyle(box);
     if (/auto|scroll/.test(cs.overflowX + cs.overflowY) || parseFloat(cs.borderTopWidth) > 0) set(box, 'data-mc-box', '');
   }

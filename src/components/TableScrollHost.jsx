@@ -4,7 +4,7 @@ import { useEffect } from 'react';
    mount ครั้งเดียวที่ App — แปะ attribute ให้ CSS อ่าน (index.css §ตารางเลื่อน) ไม่ย้าย/ไม่สร้างอะไร
    · ทำเฉพาะตารางที่เลื่อนอยู่จริงและหน้าไม่ได้ตรึงเอง (มี sticky ซ้าย/หัว sticky อยู่แล้ว = ไม่แตะ)
    · ช่องแรกแคบ (ลำดับ/รูป) ⇒ ตรึงถึงช่องที่เป็นชื่อ แต่รวมไม่เกินครึ่งกล่อง · ไม่เอา = `<table data-no-pin>` */
-const NAMED = 70, SHARE = 0.55, MAX = 3, ROOM = 210;
+const NAMED = 70, SHARE = 0.55, CUT = 0.45, MAX = 3, ROOM = 210;
 const set = (el, k, v) => { if (v == null) { if (el.hasAttribute(k)) el.removeAttribute(k); } else if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
 
 /** กว้างของคอลัมน์ต้นๆ → ตรึงกี่คอลัมน์ (pure — มีเทส) · อย่างน้อย 1 */
@@ -44,14 +44,16 @@ function fix(t) {
   // ช่องแรกค้างซ้าย
   const row = body.find(r => r.cells.length > 1 && r.cells[0].colSpan === 1);
   const mine = t.hasAttribute('data-pin');
+  if (t.getAttribute('data-pin') === 'cap') set(t, 'data-pin', '');   // วัดความกว้างจริงก่อนตัดทุกครั้ง (งานเดียวกัน จอไม่กะพริบ) ไม่งั้นตัด/ไม่ตัดสลับกันเอง
   if (!row || box.scrollWidth <= box.clientWidth + 8 || t.querySelector('tbody [rowspan]:not([rowspan="1"])')
     || (!mine && [...row.cells].slice(0, 3).some(c => { const s = getComputedStyle(c); return s.position === 'sticky' && s.left !== 'auto'; }))) {
     const keep = t.getAttribute('data-stick'); clear(t); set(t, 'data-stick', keep); return;
   }
   const w = [...row.cells].slice(0, MAX).map(c => c.getBoundingClientRect().width);
   const n = pinCount(w, box.clientWidth);
-  // ตัดแล้วคงไว้ (แคบลงเพราะเราตัด) จนกว่ากล่องจะกว้างพอสำหรับ 45vw
-  const cap = w[0] > box.clientWidth * SHARE || (t.getAttribute('data-pin') === 'cap' && w[0] >= window.innerWidth * 0.45 - 2 && window.innerWidth <= 768);
+  const cap = w[0] > box.clientWidth * SHARE;
+  // ตัดเทียบกล่อง ไม่ใช่เทียบจอ (กล่องแคบบนจอคอม = ช่องที่ตรึงกว้างกว่ากล่อง บังช่องอื่นหมด) · มือถือกล่องเต็มจอ ใช้ 45% ของจอเท่าเดิม
+  if (cap) t.style.setProperty('--pin-cap', `${Math.round((window.innerWidth <= 768 ? window.innerWidth : box.clientWidth) * CUT)}px`);
   set(t, 'data-pin', cap ? 'cap' : '');
   const left = w.map((_, i) => `${Math.round(w.slice(0, i).reduce((a, b) => a + b, 0) - parseFloat(pad.paddingLeft)) - i}px`);
   const pin = (cell, col) => {

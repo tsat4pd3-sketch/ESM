@@ -101,7 +101,7 @@ export default function ShopTab({ linkCc, ...p }) {
     stF={stF} setStF={setStF} mode={mode} setMode={setMode} pg={pg} setPg={setPg} />;
 }
 
-function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, block, homeSection, fullName, onSent, cat, view, setView, unit, other, stF, setStF, mode, setMode, pg, setPg }) {
+function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, block, homeSection, fullName, onMade, onSent, cat, view, setView, unit, other, stF, setStF, mode, setMode, pg, setPg }) {
   const isMobile = useIsMobile();
   const key0 = `su_cart:${cc}${reqId ? `:req:${reqId}` : ''}`;
   const cartRef = useRef(null), topRef = useRef(null);
@@ -184,6 +184,7 @@ function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, bloc
       const h = await supabase.from('su_requests').insert({ cost_center: cc, section: homeSection || null, created_by: u?.user?.id, created_by_name: fullName || null, reason: reason.trim() }).select('id').single();
       if (!checkWrite(h, tr('สร้างใบ'))) return null;
       id = h.data.id;
+      onMade();   // หน้าใบเบิกต้องเปิดที่หน่วยงานของใบนี้ — ไม่งั้นค้างที่หน่วยงานที่เปิดดูไว้ หาใบ/ใบร่างไม่เจอ แล้วส่งซ้ำ
       if (!checkWrite(await supabase.from('su_request_lines').insert(picked.map(x => ({ request_id: id, item_id: x.id, qty: Number(x.qty) }))), tr('เพิ่มรายการขอเบิก'))) { toast.error(tr('ใบร่างค้างอยู่ที่ เบิก › ใบเบิก — เปิดแก้แล้วส่งต่อได้')); return null; }
     }
     const res = await supabase.rpc('su_submit_request', { p_id: id, p_expected_updated: null });

@@ -28,3 +28,10 @@ test('แถวที่รวมช่อง (แถวกาง/แถวว�
 test('data-m ที่หัวคอลัมน์ชนะการเดา', () => {
   assert.deepEqual(cardRoles([c({ label: 'วันที่', text: '1' }), c({ label: 'พาร์ท', text: 'P', hint: 'title' }), c({ label: 'ผล', text: 'ผ่าน', hint: 'side' })]), ['half', 'title', 'side']);
 });
+
+test('ไม่ถอดตัวเลื่อนของป๊อปอัป (1/1/2027: ป๊อปอัปเตรียมของ/รับของเลื่อนลงไม่ได้)', () => {
+  assert.match(src, /POPUP = '[^']*\.m-scroll-host/);
+  assert.match(src, /for \(let el = table[^\n]*!box\.matches\(POPUP\)/);
+  const modal = fs.readFileSync(new URL('../../components/Modal.jsx', import.meta.url), 'utf8');
+  assert.match(modal, /className="m-scroll-host"[^\n]*overflowY: 'auto'/);
+});

@@ -11,3 +11,12 @@ test('ช่องแรกเป็นชื่อ = ตรึงช่อง�
 test('ช่องแรกเป็นลำดับ/รูป = ตรึงถึงช่องที่เป็นชื่อ', () => assert.equal(pinCount([40, 180, 90], 800), 2));
 test('รวมแล้วเกินครึ่งกล่อง = ตรึงเท่าที่พอดี', () => assert.equal(pinCount([40, 260, 90], 340), 1));
 test('ช่องแรกกว้างเกินครึ่งก็ยังตรึง 1 (CSS ตัดด้วย …)', () => assert.equal(pinCount([300, 90], 340), 1));
+
+/* 1/1/2027: ตัดเทียบจอ = กล่องแคบบนจอคอมโดนช่องแรกบังหมด · ตัดสินจากความกว้างที่ตัดแล้ว = สลับกว้าง/แคบทุกครั้งที่หน้าเปลี่ยน */
+test('ช่องแรกที่ถูกตัด: วัดก่อนตัด แล้วค่อยตัดเทียบกล่อง', () => {
+  const undo = src.indexOf("=== 'cap') set(t, 'data-pin', '')"), measure = src.indexOf('getBoundingClientRect().width');
+  assert.ok(undo > 0 && undo < measure);
+  assert.match(src, /'--pin-cap'.*box\.clientWidth/);
+  const css = fs.readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
+  for (const rule of css.match(/table\[data-pin="cap"\][^}]*}/g)) assert.match(rule, /var\(--pin-cap/);
+});

@@ -1816,7 +1816,6 @@ table[data-pin] > tbody > tr.row-pick.picked > [data-pc] { background-color: var
 @media (max-width: 768px) { .toast-box { width: max-content; max-width: 92vw; } .row-wrap-m { flex-wrap: wrap; } .row-wrap-m > .full-m { flex: 1 1 100% !important; min-width: 0; } }
 /* ข้อความนำของ ⓘ ที่มีหลายชิ้น: บนมือถือไหลเป็นย่อหน้าเดียว (inline-flex บีบเป็นหลายคอลัมน์แคบ) */
 @media (max-width: 768px) { [data-infomore="lead"] { display: inline !important; } }
-@media (max-width: 768px) { table[data-pin="cap"] > tbody > tr > [data-pc] { width: 45vw !important; max-width: 45vw !important; } }
 /* ตารางที่ตรึงหลายคอลัมน์ในหน้า (พนักงาน): มือถือตรึงแค่ช่องชื่อ ไม่งั้นช่องตรึงกินเต็มจอ คอลัมน์กลางเลื่อนมาก็มองไม่เห็น */
 @media (max-width: 768px) {
   .pin-off-m { left: auto !important; right: auto !important; box-shadow: none !important; }
@@ -1824,6 +1823,6 @@ table[data-pin] > tbody > tr.row-pick.picked > [data-pc] { background-color: var
   .pin-only-m { left: -1px !important; max-width: 45vw !important; }
   th.pin-only-m { z-index: 14 !important; } td.pin-only-m { z-index: 3 !important; overflow: hidden; text-overflow: ellipsis; }
 }
-/* ช่องแรกกว้างเกินครึ่งจอ (มือถือ) = ตัดด้วย … ไม่งั้นบังข้อมูลที่เลื่อนมา */
-table[data-pin="cap"] > tbody > tr > [data-pc] { width: 45vw; max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-table[data-pin="cap"] > tbody > tr > [data-pc] > * { max-width: calc(45vw - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ช่องแรกกว้างเกินครึ่งกล่อง = ตัดด้วย … ไม่งั้นบังข้อมูลที่เลื่อนมา · ความกว้าง `--pin-cap` มาจาก TableScrollHost (วัดจากกล่อง) */
+table[data-pin="cap"] > tbody > tr > [data-pc] { width: var(--pin-cap, 45vw) !important; max-width: var(--pin-cap, 45vw) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table[data-pin="cap"] > tbody > tr > [data-pc] > * { max-width: calc(var(--pin-cap, 45vw) - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
