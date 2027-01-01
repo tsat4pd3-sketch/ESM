@@ -290,7 +290,7 @@ function Shop({ lead, onRefresh, cc, units, onUnit, ccRows, dept, reqId, q, tick
     <Body>
       <SuBar className="one-row" lead={lead} onClear={stF || view !== 'all' ? () => { setStF(''); setView('all'); } : undefined}>
         <Fold><Segmented label={tr('ของที่ดู')} value={mine ? 'mine' : view} onChange={setView} options={[{ value: 'all', label: 'ของทั้งหมด' }, { value: 'mine', label: 'ของหน่วยงานฉัน', disabled: !cc }]} /></Fold>
-        <div style={{ minWidth: 220 }}><CostCenterSelect value={unit} onChange={({ code, opt }) => { if (opt) setView(code); else if (!code && unit) setView('all'); }} placeholder={tr('ดูหน่วยงานอื่น')} /></div>
+        <div style={{ minWidth: 220 }}><CostCenterSelect topSearch value={unit} onChange={({ code, opt }) => { if (opt) setView(code); else if (!code && unit) setView('all'); }} placeholder={tr('ดูหน่วยงานอื่น')} /></div>
         <select value={stF} onChange={e => setStF(e.target.value)} aria-label={tr('สถานะสต็อก')}>
           <option value="">{tr('ทุกสถานะ')}</option>{Object.entries(STOCK_STATUS_META).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}
         </select>

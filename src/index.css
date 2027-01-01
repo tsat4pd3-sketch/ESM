@@ -563,6 +563,16 @@ button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 .filter-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
 /* ปุ่มในแถบกรองสูงเท่าช่อง (ไม่แตะสี — ปุ่มแต่ละชนิดยังคุมสีเอง) */
 .filter-bar > button, .filter-bar .ctl-btn { min-height: var(--ctl-h); }
+/* ช่องเลือกที่ค้นด้วยช่องบนสุด (`<SearchSelect topSearch>` · UI §6.89) — หน้าตา = select ไม่มีแว่นขยาย */
+.ss-pick {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: var(--ctl-h);
+  padding: 0 28px 0 var(--ctl-pad-x); border: 1px solid var(--border2); border-radius: var(--ctl-r); background: var(--bg3);
+  font: inherit; font-size: var(--ctl-fs); text-align: left; cursor: pointer; white-space: nowrap;
+}
+.ss-pick > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ss-pick:not(:has(+ button)) { padding-right: var(--ctl-pad-x); }
+.ss-pick[aria-expanded=true] { border-color: var(--accent); }
+.ss-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 /* 🔘 Segmented — ตัวเลือก 2–5 ตัวที่เท่ากัน ("ทั้งหมด" ซ้ายสุด) */
 .seg {

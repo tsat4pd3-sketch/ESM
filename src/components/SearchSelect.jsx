@@ -38,6 +38,8 @@ import useIsMobile from '../utils/useIsMobile';
 import { normSearch } from '../utils/thaiText';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import { CORE_SHELL } from '../utils/coreShell';
+import { TOP_SEARCH_ID } from '../utils/pageSearch';
 export { normSearch };   // 🔴 ต้อง import เข้ามาด้วย — ไฟล์นี้เรียกใช้เองในตัวกรองลิสต์
 
 const FLOAT_MIN = 300;   // ความกว้างขั้นต่ำของลิสต์ลอย (px) — ช่องกรองแคบกว่าลิสต์ได้
@@ -75,8 +77,13 @@ export default function SearchSelect({
      มือถือ = ปุ่ม 📷 ข้างช่อง เปิดกล้อง/รับปุ่มสแกนข้างเครื่อง → เลือกตัวที่รหัสตรงเป๊ะ (`exactScanMatch` · แกะป้าย ESM ให้แล้ว)
      ไม่ส่ง/จอคอม = หน้าตาเดิมเป๊ะ (DOM เดิม ไม่มีกรอบเพิ่ม) */
   scan,
+  /* 🔍 ใช้ช่องค้นหาบนสุดช่องเดียว (2027-01-01 · user "ค้นหามี 2 อันเพื่ออะไร ใช้อันบนสิ" · UI §6.89)
+     จอคอม: วาดเป็นปุ่มเลือก ไม่มีช่องพิมพ์/แว่นขยาย · กดแล้วลิสต์ลอยลงมา และช่องบนสุดพิมพ์กรองลิสต์นี้จนกว่าจะปิด
+     ค่าที่เลือกไว้ไม่หายระหว่างพิมพ์ · มือถือ (ไม่มีช่องบนสุด) / `allowFree` = แบบเดิม */
+  topSearch = false,
 }) {
   const isMobile = useIsMobile();
+  const viaTop = topSearch && CORE_SHELL && !isMobile && !allowFree;
   const showScan = !!scan && isMobile && !disabled;
   const [scanOpen, setScanOpen] = useState(false);
   const [open, setOpen] = useState(false);
@@ -115,6 +122,7 @@ export default function SearchSelect({
      ตอนนี้: ปิดลิสต์ (คลิกนอกกรอบ / Esc) โดยไม่ได้เลือก = ล้างข้อความออกทันที ค่าที่ไม่อยู่ในทะเบียน
      จึงไม่มีทางค้างอยู่ในฟอร์มได้ (พิมพ์ค้นแล้วไม่เจอ = ช่องกลับเป็นว่าง ไม่ใช่เก็บคำค้นเป็นค่า) */
   const closeList = () => {
+    if (viaTop) { setOpen(false); setTyping(false); setInnerText(''); return; }   // ไม่ได้เลือก = ค่าเดิมอยู่ครบ
     const { sel: s, text: t, allowFree: free, onChange: cb, typing: ty, innerText: it } = latest.current;
     setOpen(false);
     setTyping(false);
@@ -150,11 +158,24 @@ export default function SearchSelect({
   // ปิดเมื่อคลิกนอกกรอบ (picker — ไม่ใช่ฟอร์ม จึงปิดจากคลิกนอกได้)
   useEffect(() => {
     if (!open) return;
-    const away = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) closeList(); };
+    const away = (e) => { if (viaTop && e.target.closest?.('.search-input')?.querySelector(`#${TOP_SEARCH_ID}`)) return; if (boxRef.current && !boxRef.current.contains(e.target)) closeList(); };
     document.addEventListener('mousedown', away);
     document.addEventListener('touchstart', away);
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('touchstart', away); };
-  }, [open]);
+  }, [open, viaTop]);
+
+  /* เปิดลิสต์ = เคอร์เซอร์ไปรอที่ช่องบนสุด พิมพ์ต่อได้เลย (ช่องอาจเพิ่งหายหรี่ ⇒ ลองซ้ำไม่กี่เฟรม) */
+  useEffect(() => {
+    if (!open || !viaTop) return undefined;
+    let id = 0, left = 10;
+    const go = () => {
+      const el = document.getElementById(TOP_SEARCH_ID);
+      if (el && !el.disabled) el.focus({ preventScroll: true });
+      else if (left-- > 0) id = requestAnimationFrame(go);
+    };
+    id = requestAnimationFrame(go);
+    return () => cancelAnimationFrame(id);
+  }, [open, viaTop]);
 
   const pick = (o) => { setTyping(false); emit({ id: o.id, text: o.label, opt: o }); setOpen(false); };
   const clear = () => { setTyping(false); emit({ id: '', text: '', opt: null }); setOpen(true); };
@@ -198,7 +219,20 @@ export default function SearchSelect({
   };
 
   // ช่องพิมพ์ + ปุ่มล้าง — วาดตัวเดียวกันทั้งแบบมี/ไม่มีปุ่ม 📷 (ไม่มี = DOM เดิมเป๊ะ)
-  const inputBox = (
+  const inputBox = viaTop ? (
+      <div style={{ position: 'relative' }}>
+        <button type="button" id={inputId} className="ss-pick" disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
+          title={sel ? [sel.label, sel.sub].filter(Boolean).join(' · ') : undefined} onClick={() => (open ? closeList() : setOpen(true))}
+          style={{ color: sel ? 'var(--text)' : 'var(--text2)', ...inputStyle }}>
+          <span>{sel ? sel.label : placeholder}</span>
+          {!sel && <Icon glyph="▾" size="1em" />}
+        </button>
+        {sel && !disabled && <button type="button" title={tr('ล้าง')} aria-label={tr('ล้าง')} onClick={() => { closeList(); emit({ id: '', text: '', opt: null }); }}
+          style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 15, cursor: 'pointer', padding: '2px 6px', lineHeight: 1 }}>✕</button>}
+        {open && <input type="search" hidden data-tool-search="pick" value={typing ? innerText : ''} placeholder={`${tr('ค้นหา')}: ${placeholder}`} aria-label={placeholder}
+          onChange={e => { setTyping(true); setInnerText(e.target.value); }} onKeyDown={onKey} />}
+      </div>
+  ) : (
       <div style={{ position: 'relative' }}>
         <input
           id={inputId}
