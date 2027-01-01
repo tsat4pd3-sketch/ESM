@@ -19,6 +19,7 @@ import { dayFrameMs, getRoundStatus, timeStrToMs, roundDeliveryMin } from '../ut
 import { MAT_CLASSES, matColor, matMatches } from '../utils/matPrefix';
 import ProdProgressStrip from '../components/ProdProgressStrip';
 import StoreTimeChart from '../components/StoreTimeChart';
+import useTvShell from '../utils/useTvShell';
 import StoreCallSiren from '../components/StoreCallSiren';
 import PurchaseBulkModal from '../components/PurchaseBulkModal';
 import { isFgMat, FG_NO_LINE_REQUEST, storeOfMat } from '../utils/storeOps';
@@ -284,6 +285,7 @@ function KanbanCardGrid({ rowList, kanbanStd, fmt, imgOf, hideStock = false }) {
 export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, direction = null, storeUnit = '', sideTabs = null, onUnitCounts = null }) {
   const isMobile = useIsMobile();
   const isOps = mode === 'ops';
+  const tvShell = useTvShell();
   // ทะเบียนเอกสาร — ชื่อไฟล์ CSV อ่านเลขฟอร์มจาก cache นี้ (lazy chunk ต้องโหลดเอง)
   useEffect(() => { loadDocForms(); }, []);
   const { fullName, role, lineId: myLineId, section: homeSection, sections: mySections, allUnits, respCostCenters, scopeIdx } = useContext(UserContext);
@@ -1708,9 +1710,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     <Page width="full" top="flush">
       {/* 🔊📦 ไซเรน "ไลน์เรียกของ" — บอร์ดนี้คือจอทำงานของสโตร์ (24/10 · คำสั่ง user)
           ดังเฉพาะใบที่ "ไลน์เรียก" และยังไม่มีใครรับทราบ · ใบที่สโตร์สร้างเองไม่ดัง (ไม่เตือนตัวเอง)
-          🔴 หน้านี้ไม่มี <DowntimeSiren> ⇒ slot=0 ได้ · ถ้าวันหลังเพิ่มไซเรนอื่นในหน้านี้ ต้องแยก slot */}
-      {/* 19/11 ops (Stock Management) = แถบในเนื้อหน้า ไม่ลอยทับ — วาดใน UnifiedStoreBoard ใต้แถบกรอง */}
-      {!isOps && !sideTabs && <StoreCallSiren />}
+          01/01 (คำสั่ง user) แถบอยู่ในเนื้อหน้าเสมอ ไม่ลอยทับแท็บ/ตัวกรอง — วาดใต้แถบกรองข้างล่าง ·
+          ops (Stock Management) วาดเองใน UnifiedStoreBoard */}
       {/* ⚠️ heijunka:operate seed ตั้งแต่ 2026-07-08 = ทุก role ณ ตอนนั้น — mtn/dept_admin ที่เพิ่มทีหลังไม่มีแถว */}
       <ReadOnlyNote show={isOps && !canOperate} role={role} what={tr("สั่งงาน/จัดคิวบนบอร์ด")}
         permKey="heijunka:operate" />
@@ -1815,8 +1816,8 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       </>)}
 
       {/* Smart Scheduling Planner */}
-      {/* ในหน้า Store = แถบในเนื้อหน้า ไม่ลอยทับแท็บ (แบบเดียวกับ รับเข้า/จ่ายออก) */}
-      {!isOps && sideTabs && <StoreCallSiren variant="inline" here />}
+      {/* แถบในเนื้อหน้า ไม่ลอยทับแท็บ/ตัวกรอง (แบบเดียวกับ รับเข้า/จ่ายออก) · เปิดเดี่ยวและในหน้า Store ใช้ตัวเดียวกัน */}
+      {!isOps && <StoreCallSiren variant="inline" here size={tvShell ? 24 : undefined} />}
       {!isOps && (<>
       <PlannerStrip rounds={rounds} deliveries={deliveries} roundAlloc={view.roundAlloc} workDate={workDate} breakPolicies={breakPolicies} nowMs={nowMs} />
       {/* ไม่มีรอบ = แถบสถานการณ์ของโหมดส่งตามคำขอ (PlannerStrip ซ่อนตัวเอง) — งานค้างตามสถานะ + ใบที่รอนานสุด · audit 2026-09-07 */}
