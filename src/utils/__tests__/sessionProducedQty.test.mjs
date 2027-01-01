@@ -27,11 +27,11 @@ test('🔴 ใบ `imported` ต้องนับ — กะถัดไปร�
   assert.equal(sessionProducedQty(orders), 462);
 });
 
-test('ช่องยอดที่หัวหน้ากรอกตอนปิดกะ ชนะค่าในฐาน · ว่าง/0 = ใช้ค่าในฐาน', () => {
+test('ช่องยอดที่หัวหน้ากรอกตอนปิดกะ ชนะค่าในฐาน · ว่าง = ใช้ค่าในฐาน · พิมพ์ 0 = 0', () => {
   const orders = [o({ id: 'c1', status: 'carry_over', qty: 60, qty_actual: 12 })];
   assert.equal(sessionProducedQty(orders, { c1: '25' }), 25);
   assert.equal(sessionProducedQty(orders, { c1: '' }), 12);
-  assert.equal(sessionProducedQty(orders, { c1: '0' }), 12);   // 0 = "ยังไม่กรอก" (พฤติกรรมเดิม)
+  assert.equal(sessionProducedQty(orders, { c1: '0' }), 0);    // 01/01/2027: ตรงกับยอดรายใบที่บันทึก (closeQtyOf) — เดิมยอดรวมนับ 12 แต่ใบเก็บ 0
   assert.equal(sessionProducedQty(orders, {}), 12);
 });
 

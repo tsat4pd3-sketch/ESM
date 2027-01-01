@@ -3348,7 +3348,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         ...confirmed.map(o => ({ mat_no: o.mat_no, part_name: o.part_name, qty: o.qty })),
         ...needDecision.map(o => carryOverDecisions[o.id] === 'confirm'
           ? { mat_no: o.mat_no, part_name: o.part_name, qty: o.qty }
-          : { mat_no: o.mat_no, part_name: o.part_name, qty: parseInt(carryQtyActual[o.id]) || 0, carry: true }),
+          : { mat_no: o.mat_no, part_name: o.part_name, qty: closeQtyOf(o, carryQtyActual), carry: true }),
         /* ใบที่ยกอัตโนมัติ = ยังไม่ได้ผลิตเลย ⇒ ยอด 0 แต่ **ต้องอยู่ในสรุป** ไม่งั้นแจ้งเตือนปิดกะ
            จะเหมือนไม่มีของค้าง ทั้งที่ยกไป N ใบ */
         ...autoCarryOrders.map(o => ({ mat_no: o.mat_no, part_name: o.part_name, qty: 0, carry: true })),
