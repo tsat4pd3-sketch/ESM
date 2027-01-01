@@ -15138,3 +15138,16 @@ test('🛡️ picker-onchange-object — ห้ามเก็บผลของ
   }
   assert.deepEqual(bad, [], '\n\n❌ เก็บผล picker ทั้งก้อน = จอพังตอนเลือก:\n   ' + bad.join('\n   ') + '\n   แก้: หยิบช่องที่ใช้ก่อน เช่น onChange={({ name }) => …}\n');
 });
+
+/* ═══ 💬 inspect-editor-error-at-footer — กดบันทึกแล้วต้องเห็นเหตุผล (01/01/2570) ═══
+   ข้อความผิดพลาดเคยอยู่ท้ายเนื้อหาที่ต้องเลื่อนลงไปหา ⇒ กดบันทึกแล้วเหมือนไม่มีอะไรเกิดขึ้น */
+test('🛡️ inspect-editor-error-at-footer — ทุกหน้าที่ใช้ InspectEditorModal แล้วเก็บ error ต้องส่ง error ให้กรอบ', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const src = readFileSync(f, 'utf8');
+    const i = src.indexOf('<InspectEditorModal');
+    if (i < 0 || !/\bsetError\b/.test(src)) continue;
+    if (!/\berror=\{/.test(src.slice(i, i + 300))) bad.push(f.slice(f.lastIndexOf('/src/') + 1));
+  }
+  assert.deepEqual(bad, [], '\n\n❌ ไม่ส่ง error ให้ <InspectEditorModal>:\n   ' + bad.join('\n   ') + '\n');
+});
