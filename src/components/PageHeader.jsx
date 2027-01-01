@@ -233,6 +233,7 @@ export default function PageHeader({
      · แท็บของหน้า (Dashboard/Edit Data/Setting) เปลี่ยนที่ Sub bar ⇒ ไม่วาดแถบแท็บในหน้า (ต้องมีใน `NAV_SUB_TABS` ไม่งั้นวาดตามเดิม) */
   const stdExplicit = layout === 'std';
   const isMobile = useIsMobile();
+  const isTablet = useIsMobile(1024);   // แท็บเล็ต: Tool Bar เป็นไอคอนแบบมือถือ ⇒ แท็บได้ที่คืน (1/1/70)
   const { tr } = useLang();
   const inHub = useContext(HubContext);   // หน้าลูกใน hub → ไม่วาดชื่อหน้า/breadcrumb ซ้ำ (Page.jsx)
   const { pathname, search } = useLocation();
@@ -354,7 +355,7 @@ export default function PageHeader({
   const trail = CORE_SHELL && !isMobile && !!filters;
   const trailTail = (tabs || []).find(t => t.key === tab)?.label || (inHub && typeof title === 'string' ? title : '');
   const extraTools = extraRow ? allTools.filter(t => !CORE_TOOL_KEYS.includes(t.key)) : [];
-  const toolBar = compactSticky && allTools.length ? <ToolBar tools={extraRow ? allTools.filter(t => CORE_TOOL_KEYS.includes(t.key)) : allTools} iconOnly={isMobile || (std && !core)} oneWord={core} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
+  const toolBar = compactSticky && allTools.length ? <ToolBar tools={extraRow ? allTools.filter(t => CORE_TOOL_KEYS.includes(t.key)) : allTools} iconOnly={isTablet || (std && !core)} oneWord={core} /> : null;   // std (27/11 คำสั่ง user): ไอคอนทุกขนาดจอ · ชี้ค้าง = ชื่อปุ่ม (title)
   /* 🧰 21/12 `tools` ห้ามหายเงียบเมื่อหัวเพจไม่ได้วาดแถว 2 เอง (ด่าน `tools-never-dropped`)
      · หน้าลูกใน hub = ส่งขึ้น Tool Bar ของหัวเพจแม่ (ทะเบียนเดียวกับ `usePageTools`) · แม่ไม่มี Tool Bar = วาดท้ายแถบกรองของตัวเอง
      · หน้าเดี่ยวบนมือถือนอกหมวดกะทัดรัด = วาดที่แถวชื่อหน้า · เดิม 2 กรณีนี้ไม่วาดเลย ⇒ ปุ่มเพิ่ม/รีเฟรชหายทั้งหน้า */

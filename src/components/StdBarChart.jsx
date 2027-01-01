@@ -18,10 +18,21 @@ export function fitTickLabel(text, slotPx, fontSize) {
   const max = Math.max(3, Math.floor((slotPx - 2) / (fontSize * 0.55)));
   return s.length <= max ? s : `${s.slice(0, max - 1)}…`;
 }
+/* 📱 มือถือ/แท็บเล็ต (1/1/70): เดากว้างจากจำนวนตัวอักษรทำให้ "ม.ค." กลายเป็น "ม.…" ทั้ง 12 เดือน ⇒ วัดความกว้างจริง พอดีช่อง = โชว์เต็ม
+   จอคอมใช้กติกาเดิม */
+let ctx2d = null;
+function fitsSmallScreen(text, slotPx, fontSize) {
+  if (typeof window === 'undefined' || !window.matchMedia?.('(max-width:1024px)').matches) return false;
+  ctx2d = ctx2d || document.createElement('canvas').getContext('2d');
+  if (!ctx2d) return false;
+  ctx2d.font = `${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+  return ctx2d.measureText(text).width <= slotPx;
+}
 export function FitTick({ x, y, payload, width, visibleTicksCount, gap = 0 }) {
   const t = axisTick();
   const full = String(payload?.value ?? '');
-  const label = fitTickLabel(full, (width || 0) / Math.max(1, visibleTicksCount || 1) - gap, t.fontSize);
+  const slot = (width || 0) / Math.max(1, visibleTicksCount || 1) - gap;
+  const label = fitsSmallScreen(full, slot, t.fontSize) ? full : fitTickLabel(full, slot, t.fontSize);
   return (
     <text x={x} y={y + 12} textAnchor="middle" fill={t.fill} fontSize={t.fontSize} data-tip={label !== full ? full : undefined}>{label}</text>
   );

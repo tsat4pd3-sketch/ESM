@@ -458,7 +458,7 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
   const frameCounts = Object.fromEntries(frames.map(f => [f._key, points.filter(p => p.pos_x != null && (p._frameKey ?? frames[0]?._key) === f._key).length]));
 
   return (
-    <InspectEditorModal wide={wide} bodyRef={bodyRef} onClose={onClose} onSave={handleSave} saving={saving}
+    <InspectEditorModal wide={wide} bodyRef={bodyRef} onClose={onClose} onSave={handleSave} saving={saving} error={error}
       title={`${tr("ตั้งค่าจุดตรวจ")} — ${part.part_no || part.part_name || tr('ชิ้นงาน')}`} subtitle={[part.part_name, part.customer].filter(Boolean).join(' · ') || tr("ชิ้นงาน")}>
       {loading ? (
         <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
@@ -508,7 +508,6 @@ export default function QaPointsEditor({ part, focusItemId, methodHist, writeChe
           )}
         </PinWorkspace>
       )}
-      {error && <p style={{ color: 'var(--red)', fontSize: 13, margin: 0 }}>{error}</p>}
       {titleFor && (
         <TitlePicker current={frames.find(f => f._key === titleFor)?.title}
           used={frames.filter(f => f._key !== titleFor).map(f => f.title)}

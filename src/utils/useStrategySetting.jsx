@@ -142,8 +142,8 @@ function useStrategySetting(code, title, canEdit, extra) {
       {!canEdit && <div style={{ fontSize: 12, color: 'var(--amber)' }}>{tr('ดูอย่างเดียว — บัญชีนี้ยังไม่มีสิทธิ์แก้กลยุทธ์')}</div>}
       {/* ประวัติรายปี (คลิกแถว/Enter = เลือกปี · ดับเบิลคลิก = ดาวน์โหลด) · ตาราง `.rec-list` ใช้ร่วมทุกหน้ากิจกรรม
           ไม่มีช่องค้นหาโดยตั้งใจ: 1 แถวต่อปี (เลือกปีได้ 9 ปี) — ค้นหาในลิสต์ขนาดนี้ไม่ช่วยอะไร */}
-      <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: extra ? 'auto' : 'hidden', flexShrink: 0 }}>
-        <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'auto', flexShrink: 0 }}>
+        <SortTable className="rec-list" style={{ width: '100%', minWidth: 680, borderCollapse: 'collapse' }}>
           <thead><tr>
             <th style={{ ...th, width: 90 }}>{tr('ปี')}</th><th style={th}>{tr('ไฟล์')}</th><th style={{ ...th, width: 70, textAlign: 'right' }}>{tr('หน้า')}</th>
             {extra ? extra.cols.map(c => <th key={c.label} style={{ ...th, width: c.width }}>{tr(c.label)}</th>) : <><th style={{ ...th, width: 150 }}>{tr('อัปเดตล่าสุด')}</th><th style={{ ...th, width: 200 }}>{tr('โดย')}</th></>}

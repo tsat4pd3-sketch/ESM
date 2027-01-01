@@ -896,7 +896,7 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
   )
 
   return (
-    <InspectEditorModal wide={twoColSetup} bodyRef={bodyRef} onClose={onClose} onSave={handleSave} saving={saving}
+    <InspectEditorModal error={error} wide={twoColSetup} bodyRef={bodyRef} onClose={onClose} onSave={handleSave} saving={saving}
       title={isEdit ? tr('แก้ไขอุปกรณ์') : tr('เพิ่มอุปกรณ์ใหม่')} subtitle={deptLabel} subColor={deptColor}>
           {isEdit && (() => {
             // 1 เครื่อง = หลายรายการตรวจแยกตามแผนก — ให้เห็นภาพรวมและย้าย/คัดลอกได้โดยไม่ต้องพิมพ์ใหม่
@@ -1464,7 +1464,6 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
               })()}
           </PinWorkspace>
 
-          {error && <p style={{ color: 'var(--red)', fontSize: 13 }}>{error}</p>}
     </InspectEditorModal>
   )
 }

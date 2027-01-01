@@ -24,7 +24,7 @@ const S = {
   save: { flex: 1, padding: '9px 0', borderRadius: 'var(--radius)', fontSize: 14, fontWeight: 700, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', cursor: 'pointer' },
 }
 
-export default function InspectEditorModal({ title, subtitle, subColor, wide, bodyRef, onClose, onSave, saving, saveLabel = 'บันทึก', saveStyle, children }) {
+export default function InspectEditorModal({ title, subtitle, subColor, wide, bodyRef, onClose, onSave, saving, saveLabel = 'บันทึก', saveStyle, error, children }) {
   return (
     <div style={S.overlay}>
       <motion.div style={{ ...S.modal, maxWidth: wide ? 1340 : 1000 }} onClick={e => e.stopPropagation()}
@@ -37,7 +37,9 @@ export default function InspectEditorModal({ title, subtitle, subColor, wide, bo
           <button onClick={onClose} aria-label={tr('ปิด')} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
         <div ref={bodyRef} style={S.body}>{children}</div>
-        <div style={S.foot}>
+        {/* เหตุผลที่บันทึกไม่ได้ อยู่เหนือปุ่มเสมอ (1/1/70) — เดิมอยู่ท้ายเนื้อหาที่ต้องเลื่อนลงไปหา ⇒ กดบันทึกแล้วดูเหมือนไม่มีอะไรเกิดขึ้น */}
+        {error && <div role="alert" style={{ padding: '10px 24px 0', borderTop: '1px solid var(--border)', color: 'var(--red)', fontSize: 13, fontWeight: 600 }}>{error}</div>}
+        <div style={error ? { ...S.foot, borderTop: 'none' } : S.foot}>
           <button onClick={onClose} style={S.cancel}>{tr('ยกเลิก')}</button>
           <BusyButton bare onClick={onSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{ ...S.save, ...saveStyle, opacity: saving ? 0.6 : 1 }}>{saveLabel}</BusyButton>
         </div>

@@ -568,7 +568,7 @@ export default function MtnAndonBoard({ d, ctx, cards = 'maintenance' }) {
           → ผังกินพื้นที่มากขึ้น (1.7fr) + สูงขึ้น · ลิสต์ยังกว้างพอไม่ตัดบรรทัด (≥300px) */}
       {/* จอสโตร์: คอลัมน์ขวากว้างขึ้นให้การ์ดชิ้นงาน (รูป 84 + รหัส + จำนวน · PartCard ต่ำสุด 330px)
           ผังถูกจำกัดด้วยความสูงจออยู่แล้ว — สัดส่วน 2.8 เดิมเหลือที่ว่างเปล่าข้างผัง ~200px บนจอ 1920 (12/10) */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : showStore ? 'minmax(0,1.7fr) minmax(400px,1fr)' : 'minmax(0,2.8fr) minmax(300px,1fr)', gap: 12, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0,1fr)' : showStore ? 'minmax(0,1.7fr) minmax(400px,1fr)' : 'minmax(0,2.8fr) minmax(300px,1fr)', gap: 12, alignItems: 'start' }}>
         {/* ══ 🗺️ ผังโรงงาน — ไลน์ที่แจ้งกระพริบตรงตำแหน่งจริง · กดกรอบ = เจาะดูปัญหาของไลน์นั้น ══ */}
         <div ref={leftRef} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <FactoryMiniMap stateOf={stateOf} onPick={setZoom} bottomReserve={legH + 14} />
