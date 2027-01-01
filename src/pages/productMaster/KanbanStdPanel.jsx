@@ -1,12 +1,13 @@
 /* 📦 แผง Kanban Std ของหน้า /products (แยกจาก `src/pages/ProductMaster.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · แท็บสินค้า + สลับแท็บอยู่ที่ ProductMaster.jsx */
 import { useState, useCallback, useEffect, useMemo } from 'react';
+import Modal from '../../components/Modal';
 import SortTable from '../../components/SortTable';
 import { supabaseDR } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import MatLabel from '../../components/MatLabel';
 import { tr, dateLocale } from '../../utils/i18n';
-import { btnPrimary, btnSecondary, inputSt } from './shared';
+import { inputSt } from './shared';
 import BusyButton from '../../components/BusyButton';
 import useRowPick from '../../components/RowPick';
 import { usePageTools } from '../../components/Page';
@@ -167,11 +168,11 @@ export function KanbanStdPanel({ canEdit, fullName }) {
 
       {/* Modal */}
       {showModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(420px,100%)', maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 16, fontFamily: 'var(--font-display)' }}>
-              {tr("แก้ไข")} Kanban Std — {form.mat_no}
-            </div>
+        <Modal title={<>{tr("แก้ไข")} Kanban Std — {form.mat_no}</>} width={560} busy={!!(saving)} onClose={() => setShowModal(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowModal(false)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={handleSave} busy={saving}>
+                {tr('บันทึก')}
+              </BusyButton></>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Qty / Kanban *</label>
@@ -219,14 +220,8 @@ export function KanbanStdPanel({ canEdit, fullName }) {
                 UOM: <strong style={{ color: 'var(--text)' }}>{parts.find(p => p.mat_no === form.mat_no)?.uom || '—'}</strong> ({tr("จาก Material Master) · Min-Max คุมการเติมที่สโตร์ (ชิ้น) · Lot size = เกณฑ์ยิงใบสั่งผลิตพาร์ทย่อย (ชิ้น")})
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
-              <button onClick={() => setShowModal(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btnPrimary, background: '#7c3aed', opacity: saving ? 0.6 : 1 }}>
-                {tr('บันทึก')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </>
   );

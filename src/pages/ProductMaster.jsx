@@ -1,5 +1,6 @@
 import { wrongFileText, ImportButton, importTool } from '../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import SortTable from '../components/SortTable';
+import Modal from '../components/Modal';
 import { whichImport, rowsFromText } from '../utils/importRegistry';
 import { useState, useRef, useEffect, useMemo, useContext, useCallback, Fragment } from 'react';
 import { useObjectUrl } from '../utils/useObjectUrl';
@@ -1186,11 +1187,11 @@ export default function ProductMaster() {
 
       {/* ════ Add / Edit / EC modal ════ */}
       {editing && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: `1px solid ${ecSource ? 'var(--blue-line)' : 'var(--border2)'}`, borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,560px)', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 4, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>
-              {ecSource ? <><Icon glyph="🔄" size="1em" /> {'Engineering Change'}</> : editing === 'new' ? tr("+ เพิ่มสินค้า") : tr("แก้ไขสินค้า")}
-            </div>
+        <Modal title={ecSource ? <><Icon glyph="🔄" size="1em" /> {'Engineering Change'}</> : editing === 'new' ? tr("+ เพิ่มสินค้า") : tr("แก้ไขสินค้า")} width={560} busy={!!(saving)} onClose={() => { setEditing(null); setEcSource(null); }}
+          footer={<><button type="button" className="pg-btn" onClick={() => { setEditing(null); setEcSource(null); }}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={handleSave} busy={saving} busyLabel={imageUploading ? tr('กำลังอัปโหลดรูป...') : undefined}>
+                {ecSource ? tr('บันทึก EC') : tr('บันทึก')}
+              </BusyButton></>}>
             {ecSource && (
               <div style={{ fontSize: 12, color: 'var(--blue)', marginBottom: 16, padding: '8px 12px', background: 'var(--blue-dim)', borderRadius: 'var(--r-md)', border: '1px solid var(--blue-dim)' }}>
                 {tr("ต่อจาก")}: <strong>{ecSource.p_no || ecSource.mat_no}</strong> {ecSource.p_no && `/ MAT ${ecSource.mat_no}`}<br />
@@ -1400,23 +1401,17 @@ export default function ProductMaster() {
                 </label>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-              <button onClick={() => { setEditing(null); setEcSource(null); }} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleSave} busy={saving} busyLabel={imageUploading ? tr('กำลังอัปโหลดรูป...') : undefined} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1, background: ecSource ? 'var(--blue)' : undefined }}>
-                {ecSource ? tr('บันทึก EC') : tr('บันทึก')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* ════ Kanban Standard modal ════ */}
       {kanbanEditing && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--blue-line)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(95vw,380px)' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 20, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>
-              {kanbanEditing === 'new' ? tr("+ เพิ่ม Kanban Standard") : tr("แก้ไข Kanban Standard")}
-            </div>
+        <Modal title={kanbanEditing === 'new' ? tr("+ เพิ่ม Kanban Standard") : tr("แก้ไข Kanban Standard")} width={560} z={2100} busy={!!(kanbanSaving)} onClose={() => setKanbanEditing(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setKanbanEditing(null)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={handleKanbanSave} busy={kanbanSaving}>
+                {tr('บันทึก')}
+              </BusyButton></>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <Field label="MAT.NO" fc={kbFc} name="mat_no">
@@ -1443,14 +1438,8 @@ export default function ProductMaster() {
                 <span style={{ fontSize: 13, color: 'var(--text)' }}>{tr('ใช้งานอยู่')}</span>
               </label>
             </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-              <button onClick={() => setKanbanEditing(null)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleKanbanSave} busy={kanbanSaving} style={{ ...btnPrimary, opacity: kanbanSaving ? 0.5 : 1 }}>
-                {tr('บันทึก')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* picker ทะเบียนกลาง — ลอยเหนือ modal สินค้า/kanban (zIndex 2300) */}
@@ -1523,14 +1512,8 @@ export default function ProductMaster() {
 
       {/* ════ CSV Preview / Duplicate Detection Modal ════ */}
       {csvPreview && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(600px,100%)', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
-            {/* header */}
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 8 }}>
-                {tr("ตรวจสอบข้อมูลก่อนนำเข้า")}
-              </div>
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <Modal title={tr("ตรวจสอบข้อมูลก่อนนำเข้า")}
+          sub={<div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: 'var(--green-dim)', color: 'var(--green)' }}>
                   ✅ {tr("ใหม่")} {csvPreview.newRows.length} {tr("รายการ")}
                 </span>
@@ -1540,12 +1523,19 @@ export default function ProductMaster() {
                 <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: 'var(--red-dim)', color: 'var(--red)' }}>
                   ❌ {tr("ไม่สมบูรณ์")} {csvPreview.invalidRows.length} {tr("รายการ")}
                 </span>
-              </div>
-            </div>
+              </div>} width={600} z={3000} onClose={() => setCsvPreview(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setCsvPreview(null)}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={confirmCsvImport}>
+                {(() => {
+                  const selectedDups = csvPreview.dupRows.filter(d => csvPreview.overwriteAll || d.include).length;
+                  const total = csvPreview.newRows.length + selectedDups;
+                  return `${tr("นำเข้า")} ${total} ${tr("รายการ")}`;
+                })()}
+              </button></>}>
 
             {/* overwrite toggle */}
             {csvPreview.dupRows.length > 0 && (
-              <div style={{ padding: '10px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+              <div style={{ marginBottom: 12 }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
                   <input type="checkbox" checked={csvPreview.overwriteAll}
                     onChange={e => setCsvPreview(p => ({ ...p, overwriteAll: e.target.checked }))} />
@@ -1556,7 +1546,7 @@ export default function ProductMaster() {
             )}
 
             {/* scrollable body */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '12px 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {/* new rows */}
               {csvPreview.newRows.length > 0 && (
                 <div>
@@ -1606,18 +1596,8 @@ export default function ProductMaster() {
             </div>
 
             {/* footer */}
-            <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', flexShrink: 0, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button onClick={() => setCsvPreview(null)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={confirmCsvImport} style={btnPrimary}>
-                {(() => {
-                  const selectedDups = csvPreview.dupRows.filter(d => csvPreview.overwriteAll || d.include).length;
-                  const total = csvPreview.newRows.length + selectedDups;
-                  return `${tr("นำเข้า")} ${total} ${tr("รายการ")}`;
-                })()}
-              </button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </Page>
   );

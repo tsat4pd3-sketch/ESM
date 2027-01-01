@@ -12,6 +12,7 @@
  *   ห้ามขึ้นว่า "ไม่มีข้อมูล" (กฎความซื่อสัตย์ของจอ)
  */
 import { useEffect, useState } from 'react';
+import Modal from './Modal';
 import { supabaseDR } from '../supabaseClient';
 import StepFlow from './StepFlow';
 import { PointThumb } from './inspect/PointZoom';
@@ -105,33 +106,20 @@ export default function QualityBinDetailModal({ row, hasRedChild = false, scrapD
   return (
     /* ไม่ปิดจาก backdrop — ในโมดัลมีปุ่มตัดสิน/ตรวจรับ เผลอแตะพื้นหลังระหว่างไล่ดูรูปแล้วหลุดจากใบที่กำลังพิจารณา
        ปิดด้วย ✕ / ปิด / Esc (ด่าน modal-closes-on-backdrop) */
-    <div className="modal-scroll"
-      style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-      <div role="dialog" aria-modal="true"
-        style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-lg)',
-          width: 'min(96vw, 1100px)', maxHeight: '94vh', overflowY: 'auto', padding: 18 }}>
-        {/* ── หัว ── */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: isY ? 'var(--amber)' : 'var(--red)' }}>
-              {isY ? tr('🟡 ถังเหลือง — ชิ้นงานต้องสงสัย') : tr('🔴 ถังแดง — ชิ้นงานเสีย')}
-            </div>
-            <h3 style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 800, color: 'var(--text)' }}>
-              {row.part_name || row.part_no || row.mat_no || '—'}
-            </h3>
-            <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-              {[row.part_no, row.mat_no].filter(Boolean).join(' · ') || '—'}
-              {row.line_name ? ` · ${row.line_name}` : ''}
-            </div>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 26, fontWeight: 800, color: isY ? 'var(--amber)' : 'var(--red)', lineHeight: 1 }}>{qty.toLocaleString()}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('ชิ้น')}</div>
-          </div>
-          <button onClick={onClose} aria-label={tr('ปิด')}
-            style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', lineHeight: 1, padding: 4 }}>✕</button>
-        </div>
+    <Modal title={row.part_name || row.part_no || row.mat_no || '—'}
+      sub={<><b style={{ color: isY ? 'var(--amber)' : 'var(--red)' }}>{isY ? tr('🟡 ถังเหลือง — ชิ้นงานต้องสงสัย') : tr('🔴 ถังแดง — ชิ้นงานเสีย')} · {qty.toLocaleString()} {tr('ชิ้น')}</b><br />{[row.part_no, row.mat_no].filter(Boolean).join(' · ') || '—'}
+              {row.line_name ? ` · ${row.line_name}` : ''}</>} width={1100} onClose={onClose}
+      footer={<>{actions}
+          {actionNote && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{actionNote}</span>}
+          <span style={{ flex: 1 }} />
+          {onEdit && (
+            <button type="button" className="pg-btn" onClick={onEdit}>
+              <Icon glyph="✏️" size="1em" /> {tr('แก้ไขรายการ')}
+            </button>
+          )}
+          <button type="button" className="pg-btn" onClick={onClose}>
+            {tr('ปิด')}
+          </button></>}>
 
         {/* ── ขั้นตอน ── กฎอยู่ที่ ncFlow()/ncStep() ที่เดียว */}
         <div style={{ marginBottom: 12 }}>
@@ -224,22 +212,7 @@ export default function QualityBinDetailModal({ row, hasRedChild = false, scrapD
         </div>
 
         {/* ── ปุ่มของขั้นปัจจุบัน (หน้าแม่สร้าง · ฟังก์ชันเดิมที่มีด่านครบ) ── */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-          {actions}
-          {actionNote && <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{actionNote}</span>}
-          <span style={{ flex: 1 }} />
-          {onEdit && (
-            <button onClick={onEdit}
-              style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 12.5, fontWeight: 700 }}>
-              <Icon glyph="✏️" size="1em" /> {tr('แก้ไขรายการ')}
-            </button>
-          )}
-          <button onClick={onClose}
-            style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 12.5 }}>
-            {tr('ปิด')}
-          </button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

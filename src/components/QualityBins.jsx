@@ -1203,12 +1203,11 @@ export default function QualityBins({ mode = 'full' }) {
   /* ── modal บันทึก/แก้ไข — ใช้ทั้ง 2 โหมด (บั๊ก 13/11: โหมดคิว /qa คืนค่าก่อนถึง modal นี้ ⇒
      ปุ่ม "✏️ กรอกเลขใบ FM-QA-042" ในคิวกดแล้วไม่มีอะไรเกิดขึ้น) ── */
   const renderEditModal = () => editing && (
-        <div className="modal-scroll" /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */
-          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 20, width: 'min(96vw, 720px)', maxHeight: '92vh', overflowY: 'auto' }}>
-            <h3 style={{ margin: '0 0 14px', fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
-              {editing === 'new' ? trI18n("บันทึกรายการ") : trI18n("แก้ไขรายการ")} — {trI18n(B.short)}
-            </h3>
+        <Modal title={<>{editing === 'new' ? trI18n("บันทึกรายการ") : trI18n("แก้ไขรายการ")} — {trI18n(B.short)}</>} width={720} busy={!!(saving)} onClose={() => setEditing(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setEditing(null)}>{trI18n('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={trI18n('กำลังบันทึก…')}>
+                {trI18n('บันทึก')}
+              </BusyButton></>}>
             <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, alignContent: 'start' }}>
               <div><label style={lbl}>{trI18n('วันที่ลงถัง *')}</label>
                 <input type="date" value={form.work_date} onChange={e => setForm(f => ({ ...f, work_date: e.target.value }))} style={inp} /></div>
@@ -1327,14 +1326,8 @@ export default function QualityBins({ mode = 'full' }) {
               <div style={{ gridColumn: '1 / -1' }}><label style={lbl}>{trI18n('หมายเหตุ')}</label>
                 <input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} style={inp} /></div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-              <button onClick={() => setEditing(null)} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
-              <BusyButton bare onClick={save} busy={saving} busyLabel={trI18n('กำลังบันทึก…')} style={{ padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: saving ? 0.6 : 1 }}>
-                {trI18n('บันทึก')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
   );
 
   if (queueOnly) return (

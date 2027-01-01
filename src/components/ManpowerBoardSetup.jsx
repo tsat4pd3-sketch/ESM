@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import Modal from './Modal';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { checkWrite } from '../utils/dbWrite';
@@ -229,15 +230,7 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
   const th = { textAlign: 'center', fontSize: 12, padding: '6px 8px', color: 'var(--muted)' };
   return (
     /* ไม่ปิดจาก backdrop (UI §5) — ปิดได้จากปุ่ม ✕ / ปิด เท่านั้น */
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div className="card" onClick={e => e.stopPropagation()}
-        style={{ width: 'min(960px, 100%)', maxHeight: '92vh', overflow: 'auto', padding: 18, boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <strong style={{ fontSize: 16 }}>{tr('ตั้งค่าบอร์ด ·')} {section.name}</strong>
-          <span style={{ marginLeft: 'auto' }} />
-          <button type="button" className="tbtn" onClick={onClose} title={tr('ปิด')}
-            style={{ height: 30, padding: '0 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text)', cursor: 'pointer' }}>{tr('✕ ปิด')}</button>
-        </div>
+    <Modal title={<>{tr('ตั้งค่าบอร์ด ·')} {section.name}</>} width={960} onClose={onClose}>
         {/* 🔒 นอกขอบเขตที่แก้ได้ = เขียนบอกตั้งแต่เปิดแผง **ห้ามซ่อนเงียบ** (กฎความซื่อสัตย์ของจอ)
             ยังเปิดดูได้ตามเดิม — แค่บันทึกไม่ได้ (ทุกฟังก์ชันเขียนมีด่าน `blocked()` ซ้ำอีกชั้น) */}
         {!secWrite?.ok && (
@@ -451,7 +444,6 @@ export default function ManpowerBoardSetup({ section, nodes, lines, employees, s
             })}
           </div>
         </section>
-      </div>
-    </div>
+      </Modal>
   );
 }

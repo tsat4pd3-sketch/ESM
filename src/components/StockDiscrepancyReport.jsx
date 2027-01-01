@@ -7,6 +7,7 @@
  * · กฎทั้งหมด `utils/stockDiscrepancy.js` · ลบเคสไม่ได้ (ไม่มี GRANT delete)
  */
 import { useState, useEffect, useCallback, useContext, useMemo, useRef } from 'react';
+import Modal from './Modal';
 import SortTable from './SortTable';
 import TableBox from './TableBox';
 import { supabaseDR } from '../supabaseClient';
@@ -254,11 +255,11 @@ export default function StockDiscrepancyReport() {
       </div>
 
       {form && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(480px, 96vw)', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
-              {form.mode === 'propose' ? <><Icon glyph="🤝" size="1em" /> {tr("เสนอผลเคลียร์")}</> : tr("✔ ยืนยันผลเคลียร์")}
-            </div>
+        <Modal title={form.mode === 'propose' ? <><Icon glyph="🤝" size="1em" /> {tr("เสนอผลเคลียร์")}</> : tr("✔ ยืนยันผลเคลียร์")} width={560} z={2300} busy={!!(busy === form.d.id)} onClose={() => setForm(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setForm(null)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" busy={busy === form.d.id} onClick={form.mode === 'propose' ? propose : confirm}>
+                {form.mode === 'propose' ? tr('เสนอ (รออีกฝ่ายยืนยัน)') : tr('ยืนยัน · ย้ายยอดออกจากคลังพัก')}
+              </BusyButton></>}>
             <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>
               <MatLabel mat={form.d.mat_no} name={form.d.part_name} /> · {form.d.line_name} {tr('· ขาด')} <b>{fmt(form.d.short_qty)}</b>
               {form.mode === 'confirm' && <div style={{ marginTop: 4 }}>{tr('เสนอ')} <b>{outcomeLabel(form.d.proposed_outcome, form.d)}</b> {tr('โดย')} {form.d.proposed_by || '—'} ({SIDE_LABEL[form.d.proposed_side]})</div>}
@@ -285,14 +286,8 @@ export default function StockDiscrepancyReport() {
                 return why ? <div style={{ fontSize: 12, color: 'var(--red)', fontWeight: 700 }}>{why}</div> : null;
               })()}
             </div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-              <button className="tbtn" onClick={() => setForm(null)} style={btn(false)}>{tr('ยกเลิก')}</button>
-              <BusyButton bare className="tbtn" busy={busy === form.d.id} onClick={form.mode === 'propose' ? propose : confirm} style={btn(true)}>
-                {form.mode === 'propose' ? tr('เสนอ (รออีกฝ่ายยืนยัน)') : tr('ยืนยัน · ย้ายยอดออกจากคลังพัก')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   );

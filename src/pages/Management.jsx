@@ -2710,22 +2710,16 @@ export default function Management() {
 
       {/* ── Radar skill modal (portal → renders at body to escape stacking context) ── */}
       {radarWorker && createPortal(
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)' }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: '20px 24px', width: 'min(90vw, 380px)', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <Modal onClose={() => setRadarWorker(null)}
+          title={<span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {radarWorker.employees?.image_url
-                ? <img loading="lazy" src={radarWorker.employees.image_url} style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: '2px solid var(--border2)', flexShrink: 0 }} />
-                : <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{radarWorker.employees?.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{radarWorker.employees?.employee_id_code}</div>
-                <div style={{ display: 'flex', gap: 5, marginTop: 5, flexWrap: 'wrap' }}>
+                ? <img loading="lazy" src={radarWorker.employees.image_url} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', objectPosition: 'top', border: '2px solid var(--border2)', flexShrink: 0 }} />
+                : <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--bg3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}><Icon glyph="👤" size="1em" /></div>}
+              {radarWorker.employees?.name}</span>}
+          sub={<span style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{radarWorker.employees?.employee_id_code}
                   {radarWorker.employees?.team && <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--blue)', background: 'var(--blue-dim)', borderRadius: 'var(--r-xs)', padding: '1px 6px' }}>Team {radarWorker.employees.team}</span>}
                   {radarWorker.employees?.section && <span style={{ fontSize: 11, color: 'var(--blue)', background: 'var(--blue-dim)', borderRadius: 'var(--r-xs)', padding: '1px 6px' }}>{radarWorker.employees.section}</span>}
-                </div>
-              </div>
-              <button onClick={() => setRadarWorker(null)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', padding: '0 4px', alignSelf: 'flex-start' }}>✕</button>
-            </div>
+          </span>}>
             {skillDefs.length > 0 ? (() => {
               const workerSkills = radarWorker.employees?.employee_skills || [];
               const radarDataFiltered = dedupeByLabel(
@@ -2749,8 +2743,7 @@ export default function Management() {
             })() : (
               <div style={{ textAlign: 'center', color: 'var(--muted)', fontSize: 13, padding: '20px 0' }}>{tr('ยังไม่มีข้อมูลทักษะ')}</div>
             )}
-          </div>
-        </div>
+        </Modal>
       , document.body)}
 
       {/* ── การ์ดรายละเอียดจุดเครื่องจักร/WIP (คลิกจุดบนผัง — ปิดด้วย ✕ หรือคลิกนอกการ์ด) ── */}
@@ -3031,42 +3024,13 @@ export default function Management() {
 
       {/* ── Attach-doc modal ── */}
       {pendingDocModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--card)', borderRadius: 'var(--r-lg)', padding: 24, width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{tr('แนบเอกสาร OJT')}</div>
-            <div style={{ fontSize: 13, color: 'var(--text2)' }}>
-              <b>{pendingDocModal.log.category}</b> · {pendingDocModal.log.line_name}<br/>
-              {pendingDocModal.log.description}
-            </div>
-            {/* Image upload */}
-            <div>
-              <label style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 6 }}>
-                {tr('รูปหลักฐาน OJT')} <span style={{ color: 'var(--muted)' }}>{tr('(ไม่บังคับ)')}</span>
-              </label>
-              <div
-                style={{ border: `2px dashed ${docImageFile ? '#a855f7' : 'var(--border2)'}`, borderRadius: 'var(--r-md)', padding: '10px 12px', background: docImageFile ? 'rgba(168,85,247,0.06)' : 'var(--bg2)', cursor: 'pointer', textAlign: 'center' }}
-                onClick={() => document.getElementById('doc-img-input').click()}
-              >
-                {docImagePreview
-                  ? <img src={docImagePreview} alt="" style={{ maxHeight: 140, borderRadius: 6, objectFit: 'contain' }} />
-                  : <span style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('แตะเพื่อเลือกรูป')}</span>
-                }
-              </div>
-              <input id="doc-img-input" type="file" accept="image/*" style={{ display: 'none' }}
-                onChange={async e => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';   // เลือกไฟล์เดิมซ้ำต้องยิง change อีกครั้ง (หลังแนบล้มแล้วลองรูปเดิม)
-                  const img = await acceptImageFile(f);   // ด่านรับรูปจุดเดียว (HEIC → JPEG · ไม่ใช่รูป = toast)
-                  if (!img) return;
-                  setDocImageFile(img);
-                  const r = new FileReader();
-                  r.onload = ev => setDocImagePreview(ev.target.result);
-                  r.readAsDataURL(img);
-                }}
-              />
-            </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <BusyButton bare busy={isSavingDoc} busyLabel={tr("กำลังบันทึก...")} onClick={async () => {
+        <Modal title={tr('แนบเอกสาร OJT')}
+          sub={<><b>{pendingDocModal.log.category}</b> · {pendingDocModal.log.line_name}<br/>
+              {pendingDocModal.log.description}</>} width={560} busy={isSavingDoc} onClose={() => { setPendingDocModal(null); setDocImageFile(null); setDocImagePreview(null); }}
+          footer={<><button type="button" className="pg-btn" onClick={() => { if (!isSavingDoc) { setPendingDocModal(null); setDocImageFile(null); setDocImagePreview(null); } }}>
+                {tr("ยกเลิก")}
+              </button>
+<BusyButton variant="primary" busy={isSavingDoc} busyLabel={tr("กำลังบันทึก...")} onClick={async () => {
                 setIsSavingDoc(true);
                 try {
                   let publicUrl = null;
@@ -3104,16 +3068,41 @@ export default function Management() {
                 } finally {
                   setIsSavingDoc(false);
                 }
-              }} style={{ flex: 2, padding: 12, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, fontWeight: 700, fontSize: 14, opacity: isSavingDoc ? 0.6 : 1, cursor: isSavingDoc ? 'not-allowed' : 'pointer' }}>
+              }}>
                 {tr("ส่งอนุมัติ")}
-              </BusyButton>
-              <button onClick={() => { if (!isSavingDoc) { setPendingDocModal(null); setDocImageFile(null); setDocImagePreview(null); } }}
-                style={{ flex: 1, padding: 12, background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
-                {tr("ยกเลิก")}
-              </button>
+              </BusyButton></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+            {/* Image upload */}
+            <div>
+              <label style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, display: 'block', marginBottom: 6 }}>
+                {tr('รูปหลักฐาน OJT')} <span style={{ color: 'var(--muted)' }}>{tr('(ไม่บังคับ)')}</span>
+              </label>
+              <div
+                style={{ border: `2px dashed ${docImageFile ? '#a855f7' : 'var(--border2)'}`, borderRadius: 'var(--r-md)', padding: '10px 12px', background: docImageFile ? 'rgba(168,85,247,0.06)' : 'var(--bg2)', cursor: 'pointer', textAlign: 'center' }}
+                onClick={() => document.getElementById('doc-img-input').click()}
+              >
+                {docImagePreview
+                  ? <img src={docImagePreview} alt="" style={{ maxHeight: 140, borderRadius: 6, objectFit: 'contain' }} />
+                  : <span style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('แตะเพื่อเลือกรูป')}</span>
+                }
+              </div>
+              <input id="doc-img-input" type="file" accept="image/*" style={{ display: 'none' }}
+                onChange={async e => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';   // เลือกไฟล์เดิมซ้ำต้องยิง change อีกครั้ง (หลังแนบล้มแล้วลองรูปเดิม)
+                  const img = await acceptImageFile(f);   // ด่านรับรูปจุดเดียว (HEIC → JPEG · ไม่ใช่รูป = toast)
+                  if (!img) return;
+                  setDocImageFile(img);
+                  const r = new FileReader();
+                  r.onload = ev => setDocImagePreview(ev.target.result);
+                  r.readAsDataURL(img);
+                }}
+              />
             </div>
+
           </div>
-        </div>
+</Modal>
       )}
 
       {/* ── 4M Modal ── */}
@@ -3421,7 +3410,6 @@ function PointDetailCard({ detail, alarms, onClose }) {
   /* 🔴 2026-10-01 — การ์ดนี้เหลือชนิดเดียว: จุดเครื่องจักร
      (หมุด "จุด WIP" ถูกถอดออกจากผังแล้ว — ของหน้าไลน์คุมที่ชั้น พื้นที่→ไลน์→พาร์ท ไม่ใช่จุดย่อย) */
   const { point, machine, loading, jig, mtype } = detail;
-  const accent = alarms ? '#ef4444' : '#f59e0b';
   const imgUrl = jig?.image_path ? supabaseDR.storage.from('jig-images').getPublicUrl(jig.image_path).data.publicUrl : null;
 
   const chipSt = (color) => ({
@@ -3448,31 +3436,15 @@ function PointDetailCard({ detail, alarms, onClose }) {
   const notRegistered = !loading && !machine;
 
   return (
-    <div onClick={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--card-surf)', border: `1px solid ${tint(accent, 'line')}`, borderRadius: 'var(--r-lg)', padding: '16px 18px', width: 'min(92vw, 400px)', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', animation: 'pdIn 0.18s ease' }}>
-        <style>{`@keyframes pdIn { from { opacity:0; transform:scale(0.93) translateY(4px); } to { opacity:1; transform:scale(1) translateY(0); } }`}</style>
-
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-          <div style={{ fontSize: 26, lineHeight: 1.2, flexShrink: 0 }}>{alarms ? <><Icon glyph="🚨" size="1em" /></> : <><Icon glyph="⚙️" size="1em" /></>}</div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', lineHeight: 1.25, overflowWrap: 'anywhere' }}>
-              {point.machine_no}
-            </div>
-            {machine?.machine_name && (
-              <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>{machine.machine_name}</div>
-            )}
-            <div style={{ display: 'flex', gap: 5, marginTop: 6, flexWrap: 'wrap' }}>
-              {mtype && <span style={chipSt(mtype.color || '#4d9fff')}>{mtype.icon ? `` : ''}{tr(mtype.label)}</span>}
-              {machine?.line_name && <span style={chipSt('#a78bfa')}>{machine.line_name}</span>}
-              {machine?.process_type && <span style={chipSt('#4d9fff')}>{machine.process_type}</span>}
-            </div>
-          </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', padding: '0 4px', flexShrink: 0, lineHeight: 1 }}>✕</button>
+    <Modal title={<><Icon glyph={alarms ? '🚨' : '⚙️'} size="1em" /> {point.machine_no}</>} tone={alarms ? 'red' : undefined} closeOnBackdrop onClose={onClose}
+      sub={<>
+        {machine?.machine_name}
+        <div style={{ display: 'flex', gap: 5, marginTop: 6, flexWrap: 'wrap' }}>
+          {mtype && <span style={chipSt(mtype.color || '#4d9fff')}>{tr(mtype.label)}</span>}
+          {machine?.line_name && <span style={chipSt('#a78bfa')}>{machine.line_name}</span>}
+          {machine?.process_type && <span style={chipSt('#4d9fff')}>{machine.process_type}</span>}
         </div>
-
+      </>}>
         {/* Downtime ที่ยังเปิดค้างของเครื่องนี้ */}
         {alarms && (
           <div className="dt-alarm-blink" style={{ background: 'rgba(239,68,68,0.12)', border: '1.5px solid #ef4444', borderRadius: 'var(--r-md)', padding: '8px 10px', marginBottom: 10 }}>
@@ -3516,8 +3488,7 @@ function PointDetailCard({ detail, alarms, onClose }) {
             {tr("ยังไม่มีข้อมูล Jig/PM ผูกกับเครื่องนี้")}
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useContext, useRef } from 'react';
+import Modal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import { MoreMark } from '../components/InfoMore';
 import { naturalCompare } from '../utils/listOrder';
@@ -2355,30 +2356,17 @@ export default function OEEAnalytics() {
             const th = { padding: '6px 8px', fontSize: 11, color: 'var(--muted)', textAlign: 'left', whiteSpace: 'nowrap' };
             const td = { padding: '6px 8px', fontSize: 12, color: 'var(--text)', borderTop: '1px solid var(--border)', verticalAlign: 'top' };
             return (
-              <div className="modal-scroll" onClick={() => setTdDtDrill(null)}
-                style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-                <div onClick={e => e.stopPropagation()}
-                  style={{ background: 'var(--card-surf)', borderRadius: 'var(--r-lg)', border: '1px solid var(--border)', width: 'min(96vw, 900px)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '13px 18px', borderBottom: '1px solid var(--border)' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {tdDtDrill.kind === 'cause' ? '⏱ ' : '📦 '}{trI18n(tdDtDrill.label)}
-                      </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+              <Modal title={<>{tdDtDrill.kind === 'cause' ? '⏱ ' : '📦 '}{trI18n(tdDtDrill.label)}</>}
+                sub={<><div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
                         {tdDate} · {tdDrillRows.length} {trI18n('รายการ · รวม')} <b style={{ color: 'var(--blue)' }}>{Math.round(totMin).toLocaleString()}</b> {trI18n("นาทีที่ไลน์หยุด")}
                         {tdDtDrill.kind === 'part' && trI18n(" · เฉพาะนอกแผน")}
                       </div>
-                      {/* 🔀 ไลน์เครื่องขนาน — ต้องบอกว่าทำไมผลรวมไม่เท่ากับการบวกเลขในคอลัมน์ ไม่งั้นคนอ่านว่าจอคำนวณผิด */}
-                      {drillParallel && (
+{drillParallel && (
                         <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 3, lineHeight: 1.5 }}>
                           🔀 <b>{trI18n('ไลน์เครื่องขนาน')}</b> — {trI18n("เครื่องหยุดพร้อมกันหลายเครื่อง = ไลน์หยุดครั้งเดียว · นาทีในตารางคือ")} <b>{trI18n('นาที-เครื่อง')}</b> {trI18n('ที่พนักงานลงไว้ (รวม')} {Math.round(totRawMin).toLocaleString()} {trI18n("นาที")})
                         </div>
-                      )}
-                    </div>
-                    <button onClick={() => setTdDtDrill(null)} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: 'var(--r-md)', padding: '2px 9px', fontSize: 14, cursor: 'pointer' }}>✕</button>
-                  </div>
-                  <div style={{ flex: 1, overflow: 'auto', padding: '4px 14px 14px' }}>
-                    {/* 🔁 เกิดซ้ำแค่ไหน — ย้อนหลัง 30 วันของสาเหตุนี้ (ตอบว่าเป็นปัญหาเรื้อรังหรือเหตุการณ์เดียว) */}
+                      )}</>} width={900} closeOnBackdrop onClose={() => setTdDtDrill(null)}>
+                  {/* 🔁 เกิดซ้ำแค่ไหน — ย้อนหลัง 30 วันของสาเหตุนี้ (ตอบว่าเป็นปัญหาเรื้อรังหรือเหตุการณ์เดียว) */}
                     {tdDtDrill.kind === 'cause' && tdDrillHist && (
                       <div style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '9px 12px', margin: '10px 0 4px' }}>
                         {tdDrillHist.loading ? (
@@ -2467,9 +2455,7 @@ export default function OEEAnalytics() {
                         </tbody>
                       </SortTable>
                     )}
-                  </div>
-                </div>
-              </div>
+                </Modal>
             );
           })()}
         </>
@@ -3202,19 +3188,14 @@ function OeeTargetModal({ groups, targets, fullName, onClose, onSaved }) {
   const inSt = { width: 64, padding: '4px 6px', borderRadius: 6, fontSize: 12, textAlign: 'right', background: 'var(--bg)', border: '1px solid var(--border2)', color: 'var(--text)' };
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-      <div style={{ background: 'var(--card-surf)', borderRadius: 'var(--r-lg)', border: '1px solid var(--border)', width: 'min(96vw, 760px)', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{trI18n("ตั้ง Target A / P / Q รายกรุ๊ป")} — OEE = A×P×Q</div>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-              {trI18n("ตั้งเฉพาะ")} A / P / Q — <strong>{trI18n('เป้า OEE คำนวณจาก A×P×Q ให้อัตโนมัติ')}</strong> · {trI18n("ระดับส่วน (section) ไม่ต้องตั้ง คำนวณเป็นค่าเฉลี่ยของกรุ๊ป · ช่องว่าง = ใช้ค่ามาตรฐาน")} (A {TARGET.a} / P {TARGET.p} / Q {TARGET.q} → OEE {TARGET.oee})
-            </div>
-          </div>
-          <button onClick={onClose} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: 'var(--r-md)', padding: '2px 9px', fontSize: 14, cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal title={<>{trI18n("ตั้ง Target A / P / Q รายกรุ๊ป")} — OEE = A×P×Q</>} sub={<>{trI18n("ตั้งเฉพาะ")} A / P / Q — <strong>{trI18n('เป้า OEE คำนวณจาก A×P×Q ให้อัตโนมัติ')}</strong> · {trI18n("ระดับส่วน (section) ไม่ต้องตั้ง คำนวณเป็นค่าเฉลี่ยของกรุ๊ป · ช่องว่าง = ใช้ค่ามาตรฐาน")} (A {TARGET.a} / P {TARGET.p} / Q {TARGET.q} → OEE {TARGET.oee})</>} width={760} busy={!!(saving)} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{trI18n('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={handleSave} busy={saving} busyLabel={trI18n('กำลังบันทึก...')}>
+            {trI18n('บันทึก Target')}
+          </BusyButton></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 18px' }}>
+        <div>
           {bySection.map(([sec, list]) => (
             <div key={sec} style={{ marginBottom: 14 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', padding: '6px 0', borderBottom: '1px dashed var(--border)' }}>
@@ -3258,14 +3239,8 @@ function OeeTargetModal({ groups, targets, fullName, onClose, onSaved }) {
           {!groups.length && <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{trI18n('ยังไม่มีข้อมูลกรุ๊ปไลน์')}</div>}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', padding: '12px 18px', borderTop: '1px solid var(--border)' }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{trI18n('ยกเลิก')}</button>
-          <BusyButton bare onClick={handleSave} busy={saving} busyLabel={trI18n('กำลังบันทึก...')}
-            style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.7 : 1 }}>
-            {trI18n('บันทึก Target')}
-          </BusyButton>
-        </div>
+
       </div>
-    </div>
+</Modal>
   );
 }

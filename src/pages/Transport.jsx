@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext, useRef } from 'react';
+import Modal from '../components/Modal';
 import { TRANSPORT_TABS } from '../utils/navSubTabs';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -725,9 +726,9 @@ function CarrierModal({ carrier, vehicles, employees = [], fullName, onClose, on
 
   return (
     // ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) · z ≥2000 กันกระดิ่งทับ (§7)
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(94vw, 440px)', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h3 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 900, color: 'var(--text)' }}>{isNew ? <><Icon glyph="➕" size="1em" /> {tr('เพิ่มคนขับ')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขคนขับ')}</>}</h3>
+    <Modal title={isNew ? <><Icon glyph="➕" size="1em" /> {tr('เพิ่มคนขับ')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขคนขับ')}</>} width={560} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" onClick={save} disabled={saving}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button></>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
           <div style={{ position: 'relative' }}>
             <span style={lbl}>{tr('เลือกจากฐานพนักงาน')}</span>
@@ -781,11 +782,7 @@ function CarrierModal({ carrier, vehicles, employees = [], fullName, onClose, on
           </label>
           <div><span style={lbl}>{tr('หมายเหตุ')}</span><input value={f.note || ''} onChange={e => setF({ ...f, note: e.target.value })} style={inp} /></div>
         </div>
-        <div style={{ display: 'flex', gap: 10, marginTop: 18, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 13, background: 'var(--bg2-surf)', color: 'var(--text2)', border: '1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-          <button onClick={save} disabled={saving} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' }}>{saving ? tr('กำลังบันทึก...') : tr('บันทึก')}</button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

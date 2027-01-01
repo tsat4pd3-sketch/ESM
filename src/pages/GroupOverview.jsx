@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import Modal from '../components/Modal';
 import { useNavigate } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
@@ -886,26 +887,11 @@ export default function GroupOverview() {
       {/* ── popup เลือกทางเข้าเมื่อกดที่โรงงาน: เข้าผังโรงงาน หรือ ดูภาพรวมในหน้านี้ ──
            display-only (ไม่มีช่องกรอก) → ปิดด้วยคลิกพื้นหลัง/✕ ได้ตาม §5 · zIndex ≥ 2000 (เหนือ 🔔) */}
       {pickComp && (
-        <div onClick={() => setPickComp(null)} style={{
-          position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-        }}>
-          <div onClick={e => e.stopPropagation()} style={{
-            ...card, width: 'min(94vw, 520px)', maxHeight: '92vh', overflowY: 'auto', padding: 18,
-          }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-              <span style={{ fontSize: 26 }}>{pickComp.flag}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 19, fontWeight: 800 }}>{pickComp.code}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                  <Icon glyph={pickComp.groupMeta.icon} size="1em" /> {tr(pickComp.groupMeta.short)} · {pickComp.region}
-                </div>
-              </div>
-              {pickComp.real
+        <Modal title={<>{pickComp.flag} {pickComp.code}</>}
+          sub={<><Icon glyph={pickComp.groupMeta.icon} size="1em" /> {tr(pickComp.groupMeta.short)} · {pickComp.region} {pickComp.real
                 ? <span style={{ fontSize: 11, color: 'var(--green)', border: '1px solid var(--green)', borderRadius: 'var(--r-xs)', padding: '2px 7px' }}>{tr('ข้อมูลจริง')}</span>
-                : <span style={{ fontSize: 11, color: 'var(--amber)', border: '1px dashed var(--amber)', borderRadius: 'var(--r-xs)', padding: '2px 7px' }}>{tr('จำลอง')}</span>}
-              <button className="tbtn" onClick={() => setPickComp(null)} style={{ ...btn, padding: '3px 9px' }}>✕</button>
-            </div>
+                : <span style={{ fontSize: 11, color: 'var(--amber)', border: '1px dashed var(--amber)', borderRadius: 'var(--r-xs)', padding: '2px 7px' }}>{tr('จำลอง')}</span>}</>}
+          width={560} closeOnBackdrop onClose={() => setPickComp(null)}>
 
             {/* สรุปสั้นๆ ให้ตัดสินใจได้ก่อนเลือกทาง */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6, margin: '13px 0 15px' }}>
@@ -956,8 +942,7 @@ export default function GroupOverview() {
                 {tr('ดูตัวอย่างหน้าผังโรงงาน (ใช้ผังจริงของ TSAT4)')}
               </button>
             )}
-          </div>
-        </div>
+          </Modal>
       )}
 
       {/* ── ถ้าจะทำจริงต้องทำอะไร (ตอบคำถามผู้บริหารในหน้าเดียวกัน) ── */}

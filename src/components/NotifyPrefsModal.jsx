@@ -4,6 +4,7 @@
       (`notify_recipients` · migration 20261103) — ไฟล์นี้แค่เขียน/ลบแถว `notification_user_prefs`
    🔴 "งานที่รอเรา" ปิดไม่ได้ — ล็อก 2 ชั้น (ดูหัวไฟล์ notifyPrefs.js) · ตัวที่ล็อกยังโชว์ พร้อมเหตุผล */
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import Modal from './Modal';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
@@ -70,15 +71,10 @@ export default function NotifyPrefsModal({ role, onClose }) {
   return (
     /* `modal-scroll` = กติกากลาง (index.css) — overlay เลื่อนเอง + `> * { margin:auto }`
        ⚠️ ห้ามใส่ max-height/overflow ที่ตัวกล่อง · ไม่ปิดจากการคลิก backdrop */
-    <div className="modal-scroll"
-      style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3200, display: 'flex', padding: '4vh 3vw' }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: 'min(96vw, 560px)', boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '13px 16px', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('ตั้งค่าแจ้งเตือนของฉัน')}</div>
-          <button onClick={onClose} aria-label={tr('ปิด')} style={{ background: 'none', border: 'none', fontSize: 21, color: 'var(--muted)', cursor: 'pointer', lineHeight: 1 }}>✕</button>
-        </div>
+    <Modal title={tr('ตั้งค่าแจ้งเตือนของฉัน')} width={560} z={3200} onClose={onClose}
+      footer={<><button type="button" className="pg-btn primary" onClick={onClose}>{tr('เสร็จแล้ว')}</button></>}>
 
-        <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* 📝 เหลือบรรทัดเดียวบนจอ ที่เหลือพับหลัง ⓘ (UI §6.10 — ห้ามกำแพงข้อความ)
               🔴 ไม่พับ "คำเตือนสถานะจริง" (แถบโหลดไม่สำเร็จ · ป้าย 🔒 รายแถว) ตามกฎของ InfoMore */}
           <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.65 }}>
@@ -136,10 +132,7 @@ export default function NotifyPrefsModal({ role, onClose }) {
           </>)}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '11px 16px', borderTop: '1px solid var(--border)' }}>
-          <button onClick={onClose} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>{tr('เสร็จแล้ว')}</button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

@@ -10,6 +10,7 @@
  * (anon เสมอ) · สิทธิ์: scrap:record = สร้าง/แก้ · scrap:manage = อนุมัติ/ลบ
  */
 import { useState, useEffect, useMemo, useCallback, useContext, useRef } from 'react';
+import StdModal from '../components/Modal';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { toast } from '../components/Toast';
@@ -100,20 +101,8 @@ const EMPTY_ITEM = () => ({
   defect_img: null,
 });
 
-function Modal({ title, onClose, children, width = 560 }) {
-  const isMobile = useIsMobile();
-  return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '4vh 12px', overflowY: 'auto' }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: `min(${width}px, 96vw)`, boxShadow: 'var(--shadow-lg)', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>{title}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div className={isMobile ? 'm-scroll-host' : undefined} style={{ padding: 18, overflowY: 'auto' }}>{children}</div>
-      </div>
-    </div>
-  );
-}
+/* กรอบ = `<Modal>` กลาง (UI §6.51) — ตัวนี้แค่ตั้งค่าเริ่มของหน้านี้ */
+const Modal = (p) => <StdModal z={3000} {...p} />;
 
 /* 📋 ใบรายงานของเสีย (งานเอกสารรายวัน) · ถังเหลือง/แดง (บันทึกหน้ากล่องก่อนถึง NCR/Scrap)
    = ของเสียชุดเดียวกัน คนละขั้นของเรื่อง ⇒ อยู่หน้าเดียวกันแต่คนละแท็บ (UI §6.8) */
@@ -1265,7 +1254,7 @@ export default function ScrapReport() {
         const fromBin = !!it.src_bin_id;
         return (
           <Modal title={`${tr("รูปของเสีย")} — ${it.part_name || it.mat_no || tr('รายการที่เลือก')}`} onClose={() => setPhotoItem(null)} width={460}>
-            <div style={{ padding: 16 }}>
+            <div>
               {fromBin && (
                 <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 10 }}>
                   🔴 {tr("รายการนี้ดึงมาจากแท็กแดง — รูปที่เห็นคือรูปตอนลงถัง เปลี่ยนที่นี่จะมีผลเฉพาะใบนี้ (ไม่ย้อนกลับไปแก้ใบถัง")})

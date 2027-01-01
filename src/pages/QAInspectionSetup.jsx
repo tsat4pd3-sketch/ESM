@@ -10,6 +10,7 @@
  * ตาราง: qa_parts, qa_part_drawings, qa_inspection_items (MAIN project) — เขียนได้เฉพาะ qa:manage
  */
 import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import StdModal from '../components/Modal';
 import useBusyAction from '../utils/useBusyAction';
 import SortTable from '../components/SortTable';
 import { AnimatePresence } from 'framer-motion';
@@ -98,29 +99,8 @@ function Chip({ label, color }) {
   );
 }
 
-function Modal({ title, onClose, children, width = 560 }) {
-  return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
-        padding: '5vh 12px', overflowY: 'auto',
-      }}
-      /* ตั้งใจไม่ปิดเมื่อคลิกพื้นหลัง — กันเผลอกดแล้วข้อมูลในฟอร์มหาย ปิดได้จากปุ่ม ✕/ยกเลิกเท่านั้น */
-    >
-      <div style={{
-        background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)',
-        width: `min(${width}px, 96vw)`, boxShadow: 'var(--shadow-lg)', maxHeight: '90vh',
-        display: 'flex', flexDirection: 'column',
-      }}>
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>{title}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div style={{ padding: 18, overflowY: 'auto' }}>{children}</div>
-      </div>
-    </div>
-  );
-}
+/* กรอบ = `<Modal>` กลาง (UI §6.51) — ตัวนี้แค่ตั้งค่าเริ่มของหน้านี้ */
+const Modal = (p) => <StdModal z={3000} {...p} />;
 
 function Field({ label, children, span }) {
   return (

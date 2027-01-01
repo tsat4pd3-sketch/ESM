@@ -3,6 +3,7 @@
    · เขียนที่ `kpi_csat_scores` (ผ่าน onSave ของแผง — ด่านสิทธิ์อยู่ที่ฟังก์ชันเขียนจริง) · trigger ฝั่ง DB รวมเป็นตัวแปรฐาน csat_* ให้เอง
    · ตรวจก่อนบันทึก: ค่ารวมที่ระบบคิด vs Overall ในไฟล์ ต้องตรง — ไม่ตรง = เขียนบอกบนจอ (ยังนำเข้าได้ แต่คนต้องเห็น) */
 import { useMemo, useState } from 'react';
+import Modal from './Modal';
 import { toast } from './Toast';
 import { parseCsatBook, csatFileMeta, CSAT_KIND_LABEL } from '../utils/csatImport';
 import { importLabel, whichImport } from '../utils/importRegistry';
@@ -69,14 +70,12 @@ export default function KpiCsatImportModal({ year, onSave, onClose }) {
 
   return (
     /* ห้ามปิดจากคลิกพื้นหลัง — มีตารางตรวจก่อนบันทึก (ด่าน modal-closes-on-backdrop) */
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-lg)', width: 'min(1180px, 100%)', maxHeight: '92vh', overflow: 'auto', padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 14, color: 'var(--text)' }}><Icon glyph="📥" size="1em" /> {tr(importLabel('kpi_csat'))} — {tr('ปี')} {year + 543}</b>
-          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('คะแนนรายลูกค้า × ส่งมอบ/คุณภาพ × เดือน → ระบบรวมเป็น Customer Satisfaction (Q&D) ของทั้งโรงงานให้เอง')}</span>
-          <span style={{ flex: 1 }} />
-          <button type="button" className="pg-btn sm" onClick={onClose}>{tr('ปิด')}</button>
-        </div>
+    <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('kpi_csat'))} — {tr('ปี')} {year + 543}</>}
+      sub={tr('คะแนนรายลูกค้า × ส่งมอบ/คุณภาพ × เดือน → ระบบรวมเป็น Customer Satisfaction (Q&D) ของทั้งโรงงานให้เอง')} width={1180} busy={busy} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" disabled={!chosen.length} busy={busy} onClick={doImport}>
+            <><Icon glyph="📥" size="1em" /></> {tr('บันทึก')} {chosen.length} {tr('แถว')} ({customers.length} {tr('ลูกค้า')} · {months.length} {tr('เดือน')})
+          </BusyButton></>}>
         <div style={{ marginTop: 10 }}><ImportInfo k="kpi_csat" /></div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
           <input type="file" accept=".xlsx,.xlsm,.xls" onChange={e => pick(e.target.files?.[0] || null)} style={{ fontSize: 12 }} />
@@ -135,13 +134,7 @@ export default function KpiCsatImportModal({ year, onSave, onClose }) {
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>● {tr('เขียว = เกรด A (1) · เหลือง = B (0.5) · แดง = C (0) · ตัวเลขในช่อง = ผลดิบจากลูกค้า (คะแนน/PPM) · * = ไม่ประเมิน')}</div>
           </div>
         )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
-          <button type="button" className="pg-btn sm" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <BusyButton type="button" variant="primary" size="sm" disabled={!chosen.length} busy={busy} onClick={doImport}>
-            <><Icon glyph="📥" size="1em" /></> {tr('บันทึก')} {chosen.length} {tr('แถว')} ({customers.length} {tr('ลูกค้า')} · {months.length} {tr('เดือน')})
-          </BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

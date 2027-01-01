@@ -12,6 +12,7 @@
      · confidence ของข้อเสนอที่ระบบเดา ต้องโชว์เสมอ ห้ามซ่อน */
 
 import { useState, useEffect, useCallback, useContext } from 'react';
+import Modal from './Modal';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { UserContext } from '../App';
@@ -354,9 +355,9 @@ export default function PeChangeRequests({
 
       {/* ออก revision */}
       {applyFor && (
-        <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3000, padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 16, width: 'min(560px, 100%)' }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>{tr('✅ ออก revision —')} {DOC_LABEL[applyFor.cr.doc_type]}</h3>
+        <Modal title={<>{tr('✅ ออก revision —')} {DOC_LABEL[applyFor.cr.doc_type]}</>} width={560} z={3000} onClose={() => setApplyFor(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setApplyFor(null)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" disabled={busy} onClick={doApply}>{tr('บันทึก revision')}</BusyButton></>}>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 12, lineHeight: 1.6 }}>
               {tr("บันทึกนี้จะไปอยู่ในประวัติ revision ของชุดเอกสาร")} <b>{tr('พร้อมที่มา')}</b> ({applyFor.cr.ref_label || applyFor.cr.ref_kind}) ·
               <b> {tr('แก้เนื้อหาเอกสารจริงที่ /pe-docs เอง')}</b> — {tr("ระบบไม่แก้ให้อัตโนมัติ")}
@@ -372,12 +373,8 @@ export default function PeChangeRequests({
             <label style={{ fontSize: 11.5, color: 'var(--muted)' }}>{tr('สรุปการแก้ไข *')}
               <textarea rows={3} style={inputSt} value={applyFor.content} onChange={(e) => setApplyFor((a) => ({ ...a, content: e.target.value }))} />
             </label>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-              <button style={ghost} onClick={() => setApplyFor(null)}>{tr('ยกเลิก')}</button>
-              <BusyButton bare style={btn('#22c55e')} disabled={busy} onClick={doApply}>{tr('บันทึก revision')}</BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   );

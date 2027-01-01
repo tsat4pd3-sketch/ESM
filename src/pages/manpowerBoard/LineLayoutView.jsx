@@ -1,6 +1,7 @@
 /* 📦 LineLayoutView ของหน้า /manpower-board (แยกจาก `src/pages/ManpowerBoard.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับแท็บอยู่ที่ไฟล์เดิม */
 import { useState, useMemo, useEffect } from 'react';
+import Modal from '../../components/Modal';
 import { supabase } from '../../supabaseClient';
 import FilterBar from '../../components/FilterBar';
 import BoardPager from '../../components/BoardPager';
@@ -293,24 +294,11 @@ function StationModal({ x, lineName, skills, fit, onClose }) {
   const groups = ['day', 'night', 'none'].map(sh => ({ sh, people: x.people.filter(p => (p.shift === 'day' || p.shift === 'night' ? p.shift : 'none') === sh) }))
     .filter(g => g.people.length || (g.sh !== 'none' && x.missing?.[g.sh] > 0));
   return (
-    <div className="modal-scroll"
-      style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-      <div role="dialog" aria-modal="true"
-        style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-lg)',
-          width: 'min(96vw, 760px)', maxHeight: '94vh', overflowY: 'auto', padding: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('จุดงาน')}{lineName ? ` · ${lineName}` : ''}</div>
-            <h3 style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 800 }}>{x.station.station_name || '–'}</h3>
-            <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-              {x.need != null ? `${trI18n('ช่องประจำ')} ${x.need} ${trI18n('คน/กะ')}` : trI18n('ยังไม่ตั้งช่องประจำจุด')}
-              {x.missing?.unknown > 0 && <span style={{ color: 'var(--amber)' }}> · {trI18n('ขาด')} {x.missing.unknown} {trI18n('ช่อง (ยังไม่รู้กะ)')}</span>}
-            </div>
-          </div>
-          <button onClick={onClose} aria-label={trI18n('ปิด')}
-            style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', lineHeight: 1, padding: 4 }}>✕</button>
-        </div>
+    <Modal title={x.station.station_name || '–'}
+      sub={<>{trI18n('จุดงาน')}{lineName ? ` · ${lineName}` : ''}<br />{x.need != null ? `${trI18n('ช่องประจำ')} ${x.need} ${trI18n('คน/กะ')}` : trI18n('ยังไม่ตั้งช่องประจำจุด')}
+              {x.missing?.unknown > 0 && <span style={{ color: 'var(--amber)' }}> · {trI18n('ขาด')} {x.missing.unknown} {trI18n('ช่อง (ยังไม่รู้กะ)')}</span>}</>} width={760} onClose={onClose}
+      footer={<><span style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('ตั้ง/ยกเลิกจุดประจำที่ /management · ประเมินทักษะที่ /operator')}</span>
+          <button type="button" className="pg-btn" onClick={onClose}>{trI18n('ปิด')}</button></>}>
 
         <div style={{ fontSize: 12, marginBottom: 10 }}>
           <span style={{ color: 'var(--muted)' }}>{trI18n('ทักษะที่จุดนี้ต้องการ:')} </span>
@@ -376,13 +364,8 @@ function StationModal({ x, lineName, skills, fit, onClose }) {
             </div>
           </div>
         ))}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8 }}>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{trI18n('ตั้ง/ยกเลิกจุดประจำที่ /management · ประเมินทักษะที่ /operator')}</span>
-          <button type="button" className="pg-btn" onClick={onClose}
-            style={{ padding: '7px 14px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--text2)' }}>{trI18n('ปิด')}</button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }
 

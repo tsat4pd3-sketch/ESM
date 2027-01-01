@@ -12,6 +12,7 @@
    🔴 อ่านไม่ได้ = เขียนบนจอ ห้ามโชว์ 0 · ชนเพดาน = "อย่างน้อย" · ซ่อนตามขอบเขต = บอกจำนวน
    ด่านจริงฝั่ง DB = trigger `trg_dt_qa_hold` (DR) · migration 20261207b_dt_qa_release_dr.sql */
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import Modal from './Modal';
 import EqualCols, { eqTable } from './EqualCols';
 import SortTable from './SortTable';
 import { Link } from 'react-router-dom';
@@ -227,11 +228,13 @@ export default function QaDtRelease() {
       </>)}
 
       {target && (
-        <div role="dialog" aria-modal="true"
-          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
-          onClick={() => !saving && setTarget(null)}>
-          <div onClick={e => e.stopPropagation()} style={{ ...card, marginBottom: 0, width: 'min(460px, 100%)', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}><Icon glyph={KIND[target.kind].icon} size="1em" /> {tr(KIND[target.kind].btn)}</div>
+        <Modal title={<><Icon glyph={KIND[target.kind].icon} size="1em" /> {tr(KIND[target.kind].btn)}</>} width={560} busy={saving} onClose={() => setTarget(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setTarget(null)} disabled={saving}>
+                {tr('ยกเลิก')}
+              </button>
+              <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!note.trim()}>
+                {tr(KIND[target.kind].btn)}
+              </BusyButton></>}>
             <div style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 10 }}>
               <div>{tr('ไลน์')}: <b>{target.row.production_sessions?.line_name || '—'}</b> · {target.row.dr_downtime_types?.name_th || '—'}</div>
               {target.row.machine_no && <div>{tr('เครื่องจักร')}: {target.row.machine_no}</div>}
@@ -244,19 +247,8 @@ export default function QaDtRelease() {
             <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} autoFocus
               placeholder={tr('เช่น ตรวจชิ้นงานแล้วปกติ / ยืนยันแก้ไขแล้ว')}
               style={{ width: '100%', boxSizing: 'border-box', marginTop: 4, fontSize: 13, padding: 8, borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)' }} />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-              <button onClick={() => setTarget(null)} disabled={saving}
-                style={{ fontSize: 12, padding: '6px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', cursor: 'pointer' }}>
-                {tr('ยกเลิก')}
-              </button>
-              <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!note.trim()}
-                style={{ fontSize: 12, fontWeight: 800, padding: '6px 14px', borderRadius: 'var(--r-md)', border: 'none', color: '#fff',
-                         background: note.trim() ? KIND[target.kind].color : 'var(--muted)', cursor: saving || !note.trim() ? 'not-allowed' : 'pointer' }}>
-                {tr(KIND[target.kind].btn)}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   );

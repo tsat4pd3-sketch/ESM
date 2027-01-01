@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useMemo } from 'react';
+import Modal from '../components/Modal';
 import BusyButton from '../components/BusyButton';
 import { MoreMark } from '../components/InfoMore';
 import { supabase } from '../supabaseClient';
@@ -315,12 +316,11 @@ export default function DocFormsRegistry() {
 
       {/* modal แก้ไข (มีฟอร์ม — ไม่ปิดจาก backdrop) */}
       {editing && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 940px)', maxHeight: '92vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขทะเบียน —')}</>} <span style={{ color: 'var(--accent)' }}>{editing.doc_key}</span></div>
-              <button onClick={() => setEditing(null)} style={{ background: 'none', border: 'none', fontSize: 20, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
-            </div>
+        <Modal title={<>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขทะเบียน —')}</>} <span style={{ color: 'var(--accent)' }}>{editing.doc_key}</span></>} width={940} z={3000} onClose={() => setEditing(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setEditing(null)}>{tr('ยกเลิก')}</button>
+                <button type="button" className="pg-btn primary" onClick={save} disabled={saving}>
+                  {saving ? '...' : tr('บันทึก')}
+                </button></>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {/* 🏢 ระบบกรุ๊ป: ใบนี้มาจากแม่แบบหรือไซต์ทับไว้ + ปุ่มคืนตามแม่แบบ (ระบบเดิม = ไม่วาด) */}
               <SiteConfigNote client={supabase} table="doc_forms" id={editing.doc_key} canEdit={canManage}
@@ -486,25 +486,16 @@ export default function DocFormsRegistry() {
                   <BusyButton bare onClick={addRevision} style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer', fontSize: 12, whiteSpace: 'nowrap' }}>{tr('+ เพิ่ม')}</BusyButton>
                 </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <button onClick={() => setEditing(null)} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-                <button onClick={save} disabled={saving} style={{ padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer', fontSize: 13, opacity: saving ? 0.6 : 1 }}>
-                  {saving ? '...' : tr('บันทึก')}
-                </button>
-              </div>
+
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {/* modal ชุดช่องเซ็นของส่วนงานเดียว (ซ้อนบน modal ทะเบียน) */}
       {scopeEdit && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 700px)', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--text)' }}>{<><Icon glyph="✍️" size="1em" /> {tr('ชุดช่องลายเซ็นของส่วนงาน')}</>}</div>
-              <button onClick={() => setScopeEdit(null)} style={{ background: 'none', border: 'none', fontSize: 20, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
-            </div>
+        <Modal title={<><Icon glyph="✍️" size="1em" /> {tr('ชุดช่องลายเซ็นของส่วนงาน')}</>} width={700} z={3100} onClose={() => setScopeEdit(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setScopeEdit(null)}>{tr('ยกเลิก')}</button>
+                <button type="button" className="pg-btn primary" onClick={saveScope}>{tr('บันทึก')}</button></>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div>
                 <div style={lb}>{tr('ส่วนงาน (จากผังองค์กร)')}</div>
@@ -546,13 +537,9 @@ export default function DocFormsRegistry() {
               </div>
               <div><div style={lb}>Legend {tr("เฉพาะส่วนงาน (เว้นว่าง = ใช้ของกลาง")})</div>
                 <textarea rows={2} value={scopeEdit.legend} onChange={e => setScopeEdit(v => ({ ...v, legend: e.target.value }))} style={{ width: '100%', fontSize: 12.5 }} /></div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button onClick={() => setScopeEdit(null)} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-                <button onClick={saveScope} style={{ padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}>{tr('บันทึก')}</button>
-              </div>
+
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </Page>
   );

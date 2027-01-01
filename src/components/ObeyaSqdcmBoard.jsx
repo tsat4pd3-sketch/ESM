@@ -1,4 +1,5 @@
 import { fmtAxis, tooltipProps, CELL_BAR_FILL, focusDomain, shortTick } from '../utils/chartAxis';
+import Modal from './Modal';
 import { urlPick, urlBool } from '../utils/urlInit';
 import { ALL } from '../utils/filterLabels';
 /* ══ 🏛️ OBEYA — ห้องบัญชาการโรงงาน (SQDCM + ลูปปิด countermeasure) ═══════════════════════
@@ -1385,15 +1386,9 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
 
       {/* ── modal ปิด action (ผลที่ทำ + รูปหลักฐาน · ทั้งคู่ไม่บังคับ) ───────────── */}
       {closing && (
-        <div className="modal-scroll" style={{
-          position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14,
-        }}>
-          <div onClick={e => e.stopPropagation()} style={{
-            background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)',
-            padding: 16, width: 'min(460px, 100%)', maxHeight: '90%', overflowY: 'auto',
-          }}>
-            <h3 style={{ margin: '0 0 4px', fontSize: 17 }}>{tr('✅ ปิดงานติดตาม')}</h3>
+        <Modal title={tr('✅ ปิดงานติดตาม')} width={560} onClose={() => setClosing(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setClosing(null)} disabled={closeSaving}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={doClose} disabled={closeSaving}>{closeSaving ? tr('⏳ กำลังบันทึก...') : tr('✅ ปิดงาน')}</button></>}>
             <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>
               {(closing.a.problem || '').trim() || tr("(ไม่มีหัวข้อ)")}
             </div>
@@ -1406,18 +1401,8 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                 hint={tr('ถ่ายสิ่งที่แก้ไปจริง — เดือนหน้าปัญหาเดิมกลับมาจะได้ย้อนดูได้')}
                 onPick={(f) => setClosing({ ...closing, file: f })} />
             </div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-              <button onClick={() => setClosing(null)} disabled={closeSaving} style={{
-                fontSize: 13, padding: '7px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)',
-              }}>{tr('ยกเลิก')}</button>
-              <button onClick={doClose} disabled={closeSaving} style={{
-                fontSize: 13, fontWeight: 800, padding: '7px 18px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                background: 'var(--green)', color: 'var(--accent-ink)', border: 'none',
-              }}>{closeSaving ? tr('⏳ กำลังบันทึก...') : tr('✅ ปิดงาน')}</button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* ── modal ตั้ง action ─────────────────────────────────────────────────── */}
@@ -1427,15 +1412,9 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           onSaved={(v) => { setOtRate(v); setOtRateFail(false); setOtRateOpen(false); }} />
       )}
       {modal && (
-        <div className="modal-scroll" /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */ style={{
-          position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14,
-        }}>
-          <div onClick={e => e.stopPropagation()} style={{
-            background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)',
-            padding: 16, width: 'min(520px, 100%)', maxHeight: '90%', overflowY: 'auto',
-          }}>
-            <h3 style={{ margin: '0 0 10px', fontSize: 17 }}>{tr('➕ ตั้ง Action Item (OBEYA')} {today})</h3>
+        <Modal title={<>{tr('➕ ตั้ง Action Item (OBEYA')} {today})</>} width={560} onClose={() => setModal(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setModal(null)} disabled={saving}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={saveAction} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button></>}>
             <div style={{ display: 'grid', gap: 9 }}>
               <label style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('แกนที่จะไปแก้')}
                 <select value={modal.kpi_key} onChange={e => setModal({ ...modal, kpi_key: e.target.value })}
@@ -1460,7 +1439,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
               <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr("ผู้รับผิดชอบ")}
                 <PersonSelect value={modal.assignee || ''} source="both" history={assigneeHist}
                   placeholder={tr('ชื่อผู้รับผิดชอบ')} style={{ marginTop: 3 }}
-                  onChange={v => setModal({ ...modal, assignee: v })} />
+                  onChange={({ name }) => setModal({ ...modal, assignee: name })} />
               </div>
               <div style={{ display: 'flex', gap: 9 }}>
                 <label style={{ fontSize: 12.5, color: 'var(--muted)', flex: 1 }}>{tr('กำหนดเสร็จ')}
@@ -1474,18 +1453,8 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
                 </label>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-              <button onClick={() => setModal(null)} disabled={saving} style={{
-                fontSize: 13.5, padding: '7px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border2)',
-              }}>{tr('ยกเลิก')}</button>
-              <button onClick={saveAction} disabled={saving} style={{
-                fontSize: 13.5, fontWeight: 800, padding: '7px 16px', borderRadius: 'var(--r-md)', cursor: 'pointer',
-                background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none',
-              }}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   );
@@ -1509,10 +1478,9 @@ function OtRateModal({ value, fullName, onClose, onSaved }) {
     if (ok) { toast.success(`${tr('ตั้งค่าแรง OT')} ${n.toLocaleString('en-US')} ${tr('บาท/ชม. แล้ว')}`); onSaved(n); }
   };
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      {/* ฟอร์มกรอก ⇒ ปิดด้วยปุ่มเท่านั้น (ด่าน modal-closes-on-backdrop) */}
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(420px, 96vw)', boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('ค่าแรงมาตรฐาน OT')}</div>
+    <Modal title={tr('ค่าแรงมาตรฐาน OT')} width={560} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" disabled={busy} onClick={save}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button></>}>
         <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 12px', lineHeight: 1.6 }}>
           {tr('ตัวเลขเดียวทั้งโรงงาน ใช้คิด "ค่า OT" บนแกน C: ชม. OT จากเช็คชื่อ × ค่าแรงนี้ × ตัวคูณตามปฏิทิน (วันทำงาน 1.5 · วันหยุด 1.5/2)')}
           <br /><b style={{ color: 'var(--amber)' }}>{tr('ประมาณการเพื่อให้หน้างานเห็นภาพ ไม่ใช่ต้นทุนบัญชี')}</b>
@@ -1524,11 +1492,7 @@ function OtRateModal({ value, fullName, onClose, onSaved }) {
         <input type="number" min="0" step="any" value={v} onChange={e => setV(e.target.value)} autoFocus
           onKeyDown={e => { if (e.key === 'Enter') save(); }}
           style={{ display: 'block', width: '100%', marginTop: 4, fontSize: 16, fontWeight: 800, padding: '8px 10px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)' }} />
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button type="button" className="pg-btn primary" disabled={busy} onClick={save}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

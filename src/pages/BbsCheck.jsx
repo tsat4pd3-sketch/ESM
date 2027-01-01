@@ -17,6 +17,7 @@
  *  4. update ต้องนับแถวที่เขียนจริง (`.select('id')`) — RLS ปฏิเสธ = 0 แถว ไม่ error
  */
 import { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'react';
+import Modal from '../components/Modal';
 import { supabase } from '../supabaseClient';
 import { fetchAllPages } from '../utils/fetchByIds';
 import { UserContext } from '../App';
@@ -995,9 +996,14 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
   };
 
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: 'min(760px,96vw)', maxHeight: '88vh', overflow: 'auto', padding: 18 }}>
-        <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>{tr('ข้อตกลงด้านความปลอดภัยในการปฏิบัติงาน')}</h3>
+    <Modal title={tr('ข้อตกลงด้านความปลอดภัยในการปฏิบัติงาน')} width={760} busy={!!(saving)} onClose={onClose}
+      footer={<>{canManage && <button type="button" className="pg-btn" onClick={add}>{tr('＋ เพิ่มข้อ')}</button>}
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ปิด')}</button>
+          {canManage && (
+            <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')}>
+              {tr('บันทึก')}
+            </BusyButton>
+          )}</>}>
         <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
           {tr("เลขข้อนี้คือตัวเลขที่พิมพ์ลงช่องในใบเมื่อพบพฤติกรรมไม่เหมาะสม · ข้อที่ผูกกับ “การตรวจ PPE” ระบบจะเติมช่องให้อัตโนมัติได้")}
         </p>
@@ -1048,16 +1054,7 @@ function AgreementsModal({ agreements, canManage, role, onClose }) {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-          {canManage && <button onClick={add} style={btn()}>{tr('＋ เพิ่มข้อ')}</button>}
-          <button onClick={onClose} style={btn()}>{tr('ปิด')}</button>
-          {canManage && (
-            <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={btn('var(--accent)')}>
-              {tr('บันทึก')}
-            </BusyButton>
-          )}
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

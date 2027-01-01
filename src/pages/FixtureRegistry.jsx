@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import Modal from '../components/Modal';
 import useRowPick from '../components/RowPick';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
@@ -810,11 +811,11 @@ export default function FixtureRegistry() {
       {/* ── modal แก้ไขจุด ── */}
       {/* ฟอร์มสร้างจุดจากแม่แบบ — ชนิดจุดเลือกจาก fixture_point_kinds (แทน window.prompt ที่ต้องพิมพ์รหัสเอง) · 2026-09-07 */}
       {tpl && (
-        <div className="modal-scroll" /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3100,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
-                        padding: 18, width: 'min(560px,100%)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>{<><Icon glyph="✨" size="1em" /> {tr('สร้างจุดจากแม่แบบ ·')}</>} {fx?.machine_no}</div>
+        <Modal title={<>{<><Icon glyph="✨" size="1em" /> {tr('สร้างจุดจากแม่แบบ ·')}</>} {fx?.machine_no}</>} width={560} z={3100} onClose={() => setTpl(null)}
+          footer={<><button type="button" className="pg-btn sm" onClick={() => setTpl(null)}
+                     >{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn sm primary" onClick={runTemplate}
+                     >{tr('สร้างจุด')}</button></>}>
             <div style={{ display: 'grid', gap: 10 }}>
               <Field label={tr('ชนิดจุด')} fc={tplFc} name="kind">
                 <SearchSelect
@@ -831,23 +832,15 @@ export default function FixtureRegistry() {
                 <input value={tpl.prefix} onChange={e => setTpl(t => ({ ...t, prefix: e.target.value }))} style={inp} />
               </Field>
             </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-              <button type="button" className="pg-btn sm" onClick={() => setTpl(null)}
-                     >{tr('ยกเลิก')}</button>
-              <button type="button" className="pg-btn sm primary" onClick={runTemplate}
-                     >{tr('สร้างจุด')}</button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
       {editing && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
-                        padding: 18, width: 'min(560px,100%)', maxHeight: '90vh', overflow: 'auto' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}>
-              {editing.id ? `${tr("แก้ไขจุด")} ${editing.point_no}` : tr("เพิ่มจุดใหม่")} · {fx?.machine_no}
-            </div>
+        <Modal title={<>{editing.id ? `${tr("แก้ไขจุด")} ${editing.point_no}` : tr("เพิ่มจุดใหม่")} · {fx?.machine_no}</>} width={560} z={3000} onClose={() => setEditing(null)}
+          footer={<><button type="button" className="pg-btn sm" onClick={() => setEditing(null)}
+                     >{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn sm primary" onClick={savePoint}
+                     >{tr('บันทึก')}</button></>}>
             <div className="mgrid" style={{ display: 'grid', gap: 10,
                                             gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))' }}>
               <Field label={tr('เลขจุด (ตาม drawing)')} fc={ptFc} name="point_no" hint="L1, C3, RP2">
@@ -906,14 +899,8 @@ export default function FixtureRegistry() {
               • {tr("ไม่ตั้งเพดาน = ระบบจะไม่เตือนเรื่องชิมของจุดนี้ (ตั้งทีหลังได้เมื่อมีข้อมูลพอ")})<br />
               • {tr("ไม่ตั้งความถี่ทั้ง 2 แกน = ใช้ความถี่ของเช็คลิสต์ PM เหมือนเดิม")}
             </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
-              <button type="button" className="pg-btn sm" onClick={() => setEditing(null)}
-                     >{tr('ยกเลิก')}</button>
-              <button type="button" className="pg-btn sm primary" onClick={savePoint}
-                     >{tr('บันทึก')}</button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </Page>
   );

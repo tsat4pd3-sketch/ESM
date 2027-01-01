@@ -9,6 +9,7 @@
  *    · LOT จาก Kanban Std · คนจาก Standard Manpower) — กรอกเฉพาะตอนค่าจริงไม่ตรง
  */
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import Modal from './Modal';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import { activeProcessTypes } from '../utils/processTypes';
@@ -296,12 +297,11 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
 
       {/* ── modal เพิ่ม/แก้ขั้น ── */}
       {editing && (
-        <div className="modal-scroll" /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */
-          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: 20, width: 'min(96vw, 620px)', maxHeight: '92vh', overflowY: 'auto' }}>
-            <h3 style={{ margin: '0 0 14px', fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
-              {editing === 'new' ? tr("เพิ่มขั้นกระบวนการ") : tr("แก้ไขขั้นกระบวนการ")}
-            </h3>
+        <Modal title={editing === 'new' ? tr("เพิ่มขั้นกระบวนการ") : tr("แก้ไขขั้นกระบวนการ")} width={620} busy={!!(saving)} onClose={() => setEditing(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setEditing(null)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')}>
+                {tr('บันทึก')}
+              </BusyButton></>}>
             <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, alignContent: 'start' }}>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={lbl}>{tr('ชื่อกระบวนการ (ที่จะโชว์ในกล่อง VSM) *')}</label>
@@ -366,14 +366,8 @@ export default function RoutingPanel({ canEdit, lines = [] }) {
                 <input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} style={inp} />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-              <button onClick={() => setEditing(null)} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={{ padding: '8px 20px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700, opacity: saving ? 0.6 : 1 }}>
-                {tr('บันทึก')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   );

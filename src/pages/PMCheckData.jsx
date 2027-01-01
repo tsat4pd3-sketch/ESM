@@ -1734,12 +1734,24 @@ export default function PMCheckData({ mode = 'pm' }) {
           ⚠️ ไม่ปิดจากการคลิกพื้นหลัง (UI-CONVENTIONS §5) — เผลอแตะแล้วปิด = เสียโอกาสเปิดใบ
              ตอนที่คนยังอยู่หน้าเครื่องและรู้ว่าเสียยังไง (ยังกลับมาเปิดจากประวัติได้ แต่คนละจังหวะ) */}
       {moPrompt && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 3100, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ width: '100%', maxWidth: 460, background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--red)' }}>{tr('⚠ พบผลตรวจไม่ผ่าน')} {moPrompt.ngTopics.length} {tr('จุด')}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--text2)', marginTop: 4 }}>{(moPrompt.jig || selectedJig)?.name}{moQueue.length ? ` · ${tr('ต่อคิวอีก')} ${moQueue.length} ${tr('เครื่อง')}` : ''}</div>
-            </div>
+        <Modal title={<>{tr('⚠ พบผลตรวจไม่ผ่าน')} {moPrompt.ngTopics.length} {tr('จุด')}</>} tone="red" z={3100} busy={moSaving} hideClose onClose={() => setMoPrompt(null)}
+          sub={<>{(moPrompt.jig || selectedJig)?.name}{moQueue.length ? ` · ${tr('ต่อคิวอีก')} ${moQueue.length} ${tr('เครื่อง')}` : ''}</>}
+          footer={<>
+              {!isAmPrompt && (
+                <button type="button" className="pg-btn" onClick={() => setMoPrompt(null)} disabled={moSaving}>{tr('ไว้ก่อน')}</button>
+              )}
+              {isAmPrompt && !moWaiving && (
+                <button type="button" className="pg-btn" onClick={() => setMoWaiving(true)} disabled={moSaving}>{tr('ไม่เปิดใบ (ระบุเหตุผล)')}</button>
+              )}
+              {isAmPrompt && moWaiving && (<>
+                <button type="button" className="pg-btn" onClick={() => setMoWaiving(false)} disabled={moSaving}>{tr('กลับ')}</button>
+                <BusyButton onClick={waiveMo} busy={moSaving} disabled={!amWaiverReasonValid(moWaiveReason)}>{tr('บันทึกเหตุผล')}</BusyButton>
+              </>)}
+              {can('mtn_repair', 'report', userRole) && !moWaiving && (
+                <BusyButton variant="primary" onClick={createMoFromInspection} busy={moSaving} busyLabel={tr('กำลังเปิดใบ...')}>{tr('เปิดใบแจ้งซ่อม')}</BusyButton>
+              )}
+          </>}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '9px 12px', fontSize: 12, color: 'var(--text2)', lineHeight: 1.7, maxHeight: 130, overflowY: 'auto' }}>
               {moPrompt.ngTopics.map((n, i) => <div key={i}>• {n}</div>)}
             </div>
@@ -1769,37 +1781,6 @@ export default function PMCheckData({ mode = 'pm' }) {
                   placeholder={tr('เช่น แก้ไขเองหน้างานแล้ว / แจ้งหัวหน้าให้เปิดใบแล้ว')} style={{ width: '100%' }} />
               </div>
             )}
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-              {!isAmPrompt && (
-                <button onClick={() => setMoPrompt(null)} disabled={moSaving} style={{
-                  padding: '9px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                  border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)',
-                }}>{tr('ไว้ก่อน')}</button>
-              )}
-              {isAmPrompt && !moWaiving && (
-                <button onClick={() => setMoWaiving(true)} disabled={moSaving} style={{
-                  padding: '9px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                  border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)',
-                }}>{tr('ไม่เปิดใบ (ระบุเหตุผล)')}</button>
-              )}
-              {isAmPrompt && moWaiving && (<>
-                <button onClick={() => setMoWaiving(false)} disabled={moSaving} style={{
-                  padding: '9px 14px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                  border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--muted)',
-                }}>{tr('กลับ')}</button>
-                <BusyButton bare onClick={waiveMo} busy={moSaving} disabled={!amWaiverReasonValid(moWaiveReason)} style={{
-                  padding: '9px 18px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                  border: '1px solid var(--amber)', background: 'var(--amber-dim)', color: 'var(--amber)',
-                  opacity: moSaving || !amWaiverReasonValid(moWaiveReason) ? 0.5 : 1,
-                }}>{tr('บันทึกเหตุผล')}</BusyButton>
-              </>)}
-              {can('mtn_repair', 'report', userRole) && !moWaiving && (
-                <BusyButton bare onClick={createMoFromInspection} busy={moSaving} busyLabel={tr('กำลังเปิดใบ...')} style={{
-                  padding: '9px 20px', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 800, cursor: 'pointer',
-                  border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', opacity: moSaving ? 0.6 : 1,
-                }}>{tr('เปิดใบแจ้งซ่อม')}</BusyButton>
-              )}
-            </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center' }}>
               {isAmPrompt
                 ? (can('mtn_repair', 'report', userRole)
@@ -1815,7 +1796,7 @@ export default function PMCheckData({ mode = 'pm' }) {
               </button>
             )}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
 

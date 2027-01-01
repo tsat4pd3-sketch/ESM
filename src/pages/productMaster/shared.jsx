@@ -1,6 +1,7 @@
 /* 📦 ของกลางของหน้า /products (แยกจาก `src/pages/ProductMaster.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-04)
    สไตล์/ตัวช่วยที่ใช้ทั้งแท็บสินค้า (ใน ProductMaster.jsx) และแผงอื่น — ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ */
 import { useState, useMemo } from 'react';
+import Modal from '../../components/Modal';
 import SearchInput from '../../components/SearchInput';
 import { tr } from '../../utils/i18n';
 
@@ -33,9 +34,9 @@ export function PartsPickModal({ parts, onPick, onClose }) {
     return base.slice(0, 120);
   }, [parts, q]);
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(95vw,540px)', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 4, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{tr('เลือกจากทะเบียนกลาง Material Master')}</div>
+    <Modal title={tr('เลือกจากทะเบียนกลาง Material Master')} width={560} z={2300} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ปิด')}</button></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 10 }}>{tr("ตัวตนสินค้า (MAT/ชื่อ) มาจากทะเบียนกลางที่เดียว — ไม่มีในลิสต์ = ไปเพิ่มที่ แท็บ Material Master ก่อน")}</div>
         <SearchInput autoFocus value={q} onChange={setQ} fields={tr("MAT / ชื่อ / P.NO / supplier")}
           style={{ marginBottom: 10 }} inputStyle={inputSt} />
@@ -56,11 +57,9 @@ export function PartsPickModal({ parts, onPick, onClose }) {
             </div>
           ))}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-          <button onClick={onClose} style={btnSecondary}>{tr('ปิด')}</button>
-        </div>
+
       </div>
-    </div>
+</Modal>
   );
 }
 

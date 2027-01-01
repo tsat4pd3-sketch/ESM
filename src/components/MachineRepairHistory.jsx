@@ -8,6 +8,7 @@
    · สรุปตัวเลขทั้งหมดอยู่ `summarizeMachineHistory()` ห้ามคิดในไฟล์นี้
    ══════════════════════════════════════════════════════════════════════════════════════ */
 import { fmtHourMin as fmtMin } from '../utils/duration';
+import Modal from './Modal';
 import { useEffect, useMemo, useState } from 'react';
 import { supabaseDR } from '../supabaseClient';
 import { fetchByIds } from '../utils/fetchByIds';
@@ -107,21 +108,30 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
     prsBy: state.prsBy, laborBy: state.laborBy, partsBy: state.partsBy, now: Date.now(), canon: canonChar,
   }), [shown, state.prsBy, state.laborBy, state.partsBy, canonChar]);
 
-  const box = { background: 'var(--card)', border: '1px solid var(--border2)', borderRadius: 10, width: 'min(980px, 100%)', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', maxHeight: '92vh' };
   const th = { textAlign: 'left', padding: '6px 8px', fontSize: 11.5, color: 'var(--muted)', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--card)' };
   const td = { padding: '6px 8px', fontSize: 12, borderBottom: '1px solid var(--border)', verticalAlign: 'top' };
 
   return (
     /* อ่านอย่างเดียว ไม่มีฟอร์ม — แต่ปิดด้วยปุ่มเท่านั้นตามแนวของหน้าใบ MO (กันเผลอแตะแล้วหลุด) */
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div style={box}>
-        <div className="row-wrap-m" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--border)' }}>
-          <div className="full-m" style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('ประวัติการซ่อม —')} <span style={{ fontFamily: 'monospace' }}>{machineNo}</span></div>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-              {tr("นับจากใบแจ้งซ่อม (MO) ของเครื่องนี้ · ⬇️ Excel = ฟอร์ม FM-MTN-005 (ใบตีกลับไม่ลงประวัติ")})
-              {sum.spellings.length > 1 && <> {tr('· ⚠ เลขเครื่องถูกพิมพ์')} {sum.spellings.length} {tr('แบบ:')} {sum.spellings.join(' / ')} {tr('(รวมให้แล้ว)')}</>}
-            </div>
+    <Modal title={<>{tr('ประวัติการซ่อม —')} <span style={{ fontFamily: 'monospace' }}>{machineNo}</span></>}
+      sub={<>{tr("นับจากใบแจ้งซ่อม (MO) ของเครื่องนี้ · ⬇️ Excel = ฟอร์ม FM-MTN-005 (ใบตีกลับไม่ลงประวัติ")})
+              {sum.spellings.length > 1 && <> {tr('· ⚠ เลขเครื่องถูกพิมพ์')} {sum.spellings.length} {tr('แบบ:')} {sum.spellings.join(' / ')} {tr('(รวมให้แล้ว)')}</>}</>} width={980} z={3100} onClose={onClose}
+      footer={<>
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ปิด')}</button>
+          <button type="button" className="pg-btn primary" disabled={state.loading || !!state.err || exporting} onClick={async () => {
+            setExporting(true);
+            try {
+              const { exportMachineHistoryExcel } = await import('../lib/mtnMachineHistoryExcel');
+              // ⬇️ Excel ออกตาม "ที่เห็นบนจอ" เสมอ — ไม่งั้นใบพิมพ์กับจอตอบคนละชุด
+              const rows = machineHistoryRows(shown, { partsBy: state.partsBy || {}, prsBy: state.prsBy, now: Date.now() });
+              const r = await exportMachineHistoryExcel({ machine: state.machine, rows });
+              toast.success(`⬇️ FM-MTN-005 · ${r.rows} ${tr("รายการ")} · ${r.pages} ${tr("หน้า")}`);
+              if (state.subErr) toast.info(`⚠ ${tr("โหลด")} ${state.subErr} ${tr("ไม่ครบ — ช่องนั้นในไฟล์อาจไม่ครบ")}`);
+            } catch (e) { toast.error(`Export ${tr("ไม่สำเร็จ")}: ${e?.message || e}`); }
+            finally { setExporting(false); }
+          }} title={tr('ใบบันทึกประวัติการซ่อมและการทำ PM MACHINE (FM-MTN-005) — A4 แนวนอน หน้าละ 15 แถว')}>
+            {exporting ? tr("กำลังสร้าง…") : '⬇️ Excel (FM-MTN-005)'}</button>
+      </>}>
             {/* 🔧 ตัวเลือกทีมช่าง — ค่าเริ่มต้น "ทีม MTN" เพราะฟอร์มนี้คือ FM-MTN-005 ของทีม MTN
                    🔴 ซ่อนแล้วต้องเขียนบนจอว่าซ่อนไปกี่ใบ + สลับดูได้ ห้ามกรองเงียบ */}
             {state.orders.length > 0 && (
@@ -144,24 +154,6 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
                 )}
               </div>
             )}
-          </div>
-          <button disabled={state.loading || !!state.err || exporting} onClick={async () => {
-            setExporting(true);
-            try {
-              const { exportMachineHistoryExcel } = await import('../lib/mtnMachineHistoryExcel');
-              // ⬇️ Excel ออกตาม "ที่เห็นบนจอ" เสมอ — ไม่งั้นใบพิมพ์กับจอตอบคนละชุด
-              const rows = machineHistoryRows(shown, { partsBy: state.partsBy || {}, prsBy: state.prsBy, now: Date.now() });
-              const r = await exportMachineHistoryExcel({ machine: state.machine, rows });
-              toast.success(`⬇️ FM-MTN-005 · ${r.rows} ${tr("รายการ")} · ${r.pages} ${tr("หน้า")}`);
-              if (state.subErr) toast.info(`⚠ ${tr("โหลด")} ${state.subErr} ${tr("ไม่ครบ — ช่องนั้นในไฟล์อาจไม่ครบ")}`);
-            } catch (e) { toast.error(`Export ${tr("ไม่สำเร็จ")}: ${e?.message || e}`); }
-            finally { setExporting(false); }
-          }} title={tr('ใบบันทึกประวัติการซ่อมและการทำ PM MACHINE (FM-MTN-005) — A4 แนวนอน หน้าละ 15 แถว')}
-            style={{ background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: state.loading || state.err || exporting ? 0.6 : 1 }}>
-            {exporting ? tr("กำลังสร้าง…") : '⬇️ Excel (FM-MTN-005)'}</button>
-          <button onClick={onClose} style={{ background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '7px 14px', fontSize: 13, cursor: 'pointer' }}>{tr('✕ ปิด')}</button>
-        </div>
-        <div style={{ overflow: 'auto', padding: 14 }}>
           {state.loading && <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('⏳ กำลังโหลดประวัติ…')}</div>}
           {state.err && <div style={{ color: 'var(--red)', fontSize: 13 }}>{tr('⚠ โหลดประวัติไม่สำเร็จ:')} {state.err}</div>}
           {!state.loading && !state.err && (<>
@@ -229,8 +221,6 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
               </div>
             </>)}
           </>)}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

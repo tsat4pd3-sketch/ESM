@@ -31,6 +31,7 @@ import { tr } from '../utils/i18n'
 import { Link } from 'react-router-dom'
 import { inspLink } from '../utils/inspLink'   // 🔗 เปิดใบ NG จากสรุปรายเดือน (11/12)
 import { dateLocale } from '../utils/i18n';
+import Modal from './Modal';
 import BusyButton from './BusyButton';
 
 const fmtWhen = (ts) => (ts ? new Date(ts).toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' }) : '')
@@ -278,18 +279,14 @@ export default function PmMonthlyReport() {
         ))}
 
       {revoking && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 460px)', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>{tr('เพิกถอนลายเซ็น')} — {teamLabel(revoking.team)} {revoking.section ? `· ${revoking.section}` : ''} ({tr(PM_SIGN_STEPS[revoking.step]?.short)})</div>
+        <Modal title={<>{tr('เพิกถอนลายเซ็น')} — {teamLabel(revoking.team)} {revoking.section ? `· ${revoking.section}` : ''} ({tr(PM_SIGN_STEPS[revoking.step]?.short)})</>} width={560} z={3000} busy={!!(busy)} onClose={() => setRevoking(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setRevoking(null)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" busy={busy} disabled={reason.trim().length < PM_REVOKE_REASON_MIN} onClick={doRevoke}>{tr('เพิกถอน')}</BusyButton></>}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>{tr('ไม่ลบประวัติ — ลายเซ็นเดิมเปลี่ยนเป็น "เพิกถอน" พร้อมเหตุผล')}</div>
             <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} style={{ width: '100%' }}
               placeholder={`${tr("เหตุผล (อย่างน้อย")} ${PM_REVOKE_REASON_MIN} ${tr("ตัวอักษร")})`} />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
-              <button type="button" className="pg-btn" onClick={() => setRevoking(null)}>{tr('ยกเลิก')}</button>
-              <BusyButton type="button" variant="primary" busy={busy} disabled={reason.trim().length < PM_REVOKE_REASON_MIN} onClick={doRevoke}>{tr('เพิกถอน')}</BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   )

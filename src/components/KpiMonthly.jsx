@@ -1,4 +1,5 @@
 import { fmtAxis, CELL_BAR_FILL, focusDomain } from '../utils/chartAxis';
+import Modal from './Modal';
 import InfoMore from './InfoMore';   // ⓘ คำอธิบายยาวพับไว้ (UI §6.10)
 import { FocusAxisNote } from './ObeyaSheet';
 import { statusColor } from '../utils/statusTone';
@@ -183,12 +184,7 @@ function ChartModal({ c, curIdx, onClose }) {
     ? focusDomain([...data.map(d => d.v), ...extra.flatMap(s => data.map(d => d[`x_${s.key}`])), c.target], { max: null })
     : null;
   return (
-    <div className="modal-scroll" onClick={onClose} /* ดูกราฟอย่างเดียว ไม่ใช่ฟอร์มกรอก → ปิดจาก backdrop ได้ตามกฎ */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: '16px 18px', width: 'min(860px, 96vw)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}>
-          <b style={{ fontSize: 14.5, color: 'var(--text)' }}>{c.title}</b>
-          <button onClick={onClose} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 16, cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal title={c.title} width={860} closeOnBackdrop onClose={onClose}>
         <div style={{ position: 'relative', width: '100%', height: 300 }}>
         {focus && <FocusAxisNote k={1.2} fixed loText={Number(focus.domain[0]).toLocaleString(undefined, { maximumFractionDigits: c.dec ?? 1 })} />}
         <ResponsiveContainer width="100%" height={300}>
@@ -230,8 +226,7 @@ function ChartModal({ c, curIdx, onClose }) {
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 }
 
@@ -1984,9 +1979,9 @@ function AutoTargetModal({ row, def, year, scopeText, deep, onClose, onSave }) {
   const lbl = { fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 3 };
   const scope = `${tr("ปี")} ${year + 543} · ${scopeText}`;
   return (
-    <div className="modal-scroll" /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(560px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('ตั้งเป้า —')} {f.name}</div>
+    <Modal title={<>{tr('ตั้งเป้า —')} {f.name}</>} width={560} onClose={close}
+      footer={<><button type="button" className="pg-btn" onClick={close}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={() => onSave(f)}>{tr('บันทึก')}</BusyButton></>}>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, marginBottom: 12, lineHeight: 1.6 }}>
           {scope}<br />
           <b style={{ color: 'var(--accent)' }}>{<><Icon glyph="⚡" size="1em" /> {tr('ค่ารายเดือนระบบคำนวณให้เอง')}</>}</b> — {tr("ที่ตั้งตรงนี้คือ \"เกณฑ์ตัดสิน ○△✗\" เท่านั้น")}
@@ -2011,12 +2006,8 @@ function AutoTargetModal({ row, def, year, scopeText, deep, onClose, onSave }) {
             <input style={inp} value={f.action_owner} onChange={e => set('action_owner', e.target.value)} />
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-          <button onClick={close} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={() => onSave(f)} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}>{tr('บันทึก')}</BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }
 
@@ -2082,9 +2073,9 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
   const miniLbl = { display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 11, color: 'var(--muted)' };
   return (
     /* ⚠️ ไม่ใช่ฟอร์มที่กรอกค้าง — ปิดจาก backdrop ได้ (UI-CONVENTIONS §5) */
-    <div className="modal-scroll" /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(760px, 96vw)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('ทะเบียนชื่อ KPI')}</div>
+    <Modal title={tr('ทะเบียนชื่อ KPI')} width={760} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ปิด')}</button></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.6 }}>
           {tr("ชื่อ")} + <b>{tr('ค่าตั้งต้น')}</b> ({tr("หน่วย · ทศนิยม · ทิศทาง · วิธีรวม 12 เดือน) ของ KPI แต่ละตัว")} —
           <b>{tr('ทุกช่องที่นี่มีผลทุกปี ทุกส่วนงาน')}</b> · {tr("เพิ่มชื่อใหม่ทำตอนกด ＋ เพิ่ม KPI แล้วพิมพ์ชื่อที่ยังไม่มี")}
@@ -2211,11 +2202,9 @@ function CatalogModal({ rows, canManage, usedNames = [], onClose, onChanged, onP
             </table>
           )}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-          <button onClick={onClose} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ปิด')}</button>
-        </div>
+
       </div>
-    </div>
+</Modal>
   );
 }
 
@@ -2286,11 +2275,9 @@ function DefModal({ init, year, scope, org, orgFailed = '', scopeSet, userSectio
   const inp = { width: '100%', padding: '6px 8px', fontSize: 13, borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)' };
   const lbl = { fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', marginBottom: 3 };
   return (
-    <div className="modal-scroll" /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>
-          {f.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้นิยาม KPI")}</> : tr("＋ เพิ่ม KPI กรอกมือ")} {tr('— ปี')} {year + 543}
-        </div>
+    <Modal title={<>{f.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้นิยาม KPI")}</> : tr("＋ เพิ่ม KPI กรอกมือ")} {tr('— ปี')} {year + 543}</>} width={680} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={() => onSave(f)}>{tr('บันทึก')}</BusyButton></>}>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignContent: 'start' }}>
           <div style={{ gridColumn: '1 / -1' }}>
             <div style={lbl}>{tr('ชื่อ KPI *')} {!catMissing && <span style={{ fontWeight: 500 }}>{tr('(เลือกจากทะเบียน — พิมพ์ใหม่ได้ถ้ายังไม่มี)')}</span>}</div>
@@ -2431,11 +2418,7 @@ function DefModal({ init, year, scope, org, orgFailed = '', scopeSet, userSectio
               onChange={({ name }) => set('action_owner', name)} inputStyle={{ padding: '6px 30px 6px 8px', background: 'var(--bg2)' }} />
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-          <button onClick={onClose} style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={() => onSave(f)} style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}>{tr('บันทึก')}</BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

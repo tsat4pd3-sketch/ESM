@@ -7,6 +7,7 @@
    · ค้นหาแล้วหมุดที่ตรงไฮไลต์เหลือง · แม่พิมพ์ที่ยังไม่วาง = worklist ห้ามซ่อน
    · editor เขียน DB ทันที → มี Undo/Redo (UI-CONVENTIONS §6.7)                          */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import Modal from './Modal';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { acceptImageFile } from '../utils/acceptImageFile';   // ด่านรับไฟล์รูปจุดเดียว (HEIC + ไม่ใช่รูป + toast)
@@ -649,20 +650,16 @@ function AreaFormModal({ mode, area, onClose, onSaved }) {
 
   const lbl = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text2)', marginBottom: 4 };
   return (
-    <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(440px, 96vw)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>{mode === 'new' ? <><Icon glyph="➕" size="1em" /> {tr('สร้างผังจัดเก็บแม่พิมพ์')}</> : <><Icon glyph="⚙️" size="1em" /> {tr('แก้ไขผังจัดเก็บ')}</>}</div>
+    <Modal title={mode === 'new' ? <><Icon glyph="➕" size="1em" /> {tr('สร้างผังจัดเก็บแม่พิมพ์')}</> : <><Icon glyph="⚙️" size="1em" /> {tr('แก้ไขผังจัดเก็บ')}</>} width={560} busy={!!(saving)} onClose={onClose}
+      footer={<>{mode === 'edit' && <BusyButton variant="danger" onClick={del}>{tr('ลบผัง')}</BusyButton>}
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={saving}>{tr('บันทึก')}</BusyButton></>}>
         <div style={{ display: 'grid', gap: 10 }}>
           <div><label style={lbl}>{tr('ชื่อผัง')} <span style={{ color: 'var(--red)' }}>*</span></label>
             <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น คลังแม่พิมพ์หลัก / โซนข้าง LINE A (800 Ton)')} style={inp} /></div>
           <div><label style={lbl}>{tr('หมายเหตุ')}</label><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></div>
         </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          {mode === 'edit' && <BusyButton bare onClick={del} style={{ ...btnGhost, color: 'var(--red)', marginRight: 'auto' }}>{tr('ลบผัง')}</BusyButton>}
-          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} busy={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

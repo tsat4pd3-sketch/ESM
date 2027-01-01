@@ -1,6 +1,7 @@
 /* 📦 แผง Packaging ของหน้า /products (แยกจาก `src/pages/ProductMaster.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · แท็บสินค้า + สลับแท็บอยู่ที่ ProductMaster.jsx */
 import { useState, useCallback, useEffect, useMemo } from 'react';
+import Modal from '../../components/Modal';
 import { supabaseDR } from '../../supabaseClient';
 import { toast } from '../../components/Toast';
 import useIsMobile from '../../utils/useIsMobile';
@@ -181,9 +182,9 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
 
       {/* link modal */}
       {showLink && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(420px,100%)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 16, fontFamily: 'var(--font-display)' }}>{editLink ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("ผูก")}</>} Packaging</div>
+        <Modal title={<>{editLink ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("ผูก")}</>} Packaging</>} width={560} busy={!!(saving)} onClose={() => setShowLink(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowLink(false)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={saveLink} busy={saving}>{tr('บันทึก')}</BusyButton></>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('ภาชนะ *')}</label>
@@ -204,19 +205,14 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                 <input style={inputSt} value={linkForm.note} onChange={e => setLinkForm(f => ({ ...f, note: e.target.value }))} />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-              <button onClick={() => setShowLink(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={saveLink} busy={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* master manager modal — ภาชนะ (container_types) ฐานเดียวกับ Rack Center */}
       {showMaster && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(760px,100%)', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 4, fontFamily: 'var(--font-display)' }}>{tr('ภาชนะ (Container Types)')}</div>
+        <Modal title={tr('ภาชนะ (Container Types)')} width={760} onClose={() => { setShowMaster(false); setEditMaster(null); setMasterForm(EMPTY_PKG_MASTER); }}
+          footer={<><button type="button" className="pg-btn" onClick={() => { setShowMaster(false); setEditMaster(null); setMasterForm(EMPTY_PKG_MASTER); }}>{tr('ปิด')}</button></>}>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 12 }}>{tr('ฐานข้อมูลเดียวกับที่ Rack Center ใช้')}</div>
             {canEdit && (
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr 1fr 1fr auto', gap: 8, alignItems: 'end', marginBottom: 14 }}>
@@ -266,11 +262,8 @@ export function PackagingPanel({ canCreate, canEdit, mayDelete, fullName }) {
                   { key: 'note', label: tr("หมายเหตุ") },
                 ]} />
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
-              <button onClick={() => { setShowMaster(false); setEditMaster(null); setMasterForm(EMPTY_PKG_MASTER); }} style={btnSecondary}>{tr('ปิด')}</button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </>
   );

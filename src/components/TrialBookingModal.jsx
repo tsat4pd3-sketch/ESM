@@ -76,8 +76,8 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
               ? `${tr("จะจองเวลาเครื่อง")} ${Math.floor(estMin / 60)}:${String(estMin % 60).padStart(2, '0')} ${tr("ชม. ต่อท้ายคิว")}`
               : tr("⚠️ ยังไม่ได้ระบุเวลา — วางลงไทม์ไลน์ไม่ได้")}
           </span>
-          <button onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button onClick={submit} style={{ background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800 }}>
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" onClick={submit}>
             {tr('+ เข้าแผน')}
           </button>
       </>}
@@ -104,11 +104,11 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
         <div style={row}>
           <div>
             <label style={label}>{tr('ลูกค้า')}</label>
-            <CustomerSelect value={f.customer} onChange={set('customer')} inputStyle={{ width: '100%' }} />
+            <CustomerSelect value={f.customer} onChange={r => set('customer')(r.customer)} inputStyle={{ width: '100%' }} />
           </div>
           <div>
             <label style={label}>{tr('ผู้ขอ (PE / ผู้ประสาน)')}</label>
-            <PersonSelect value={f.requested_by} onChange={set('requested_by')} inputStyle={{ width: '100%' }} />
+            <PersonSelect value={f.requested_by} onChange={r => set('requested_by')(r.name)} inputStyle={{ width: '100%' }} />
           </div>
         </div>
 
@@ -129,7 +129,7 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
           </div>
           <div>
             <label style={label}>{tr('เครื่องที่ขอ')}</label>
-            <MachineSelect value={f.machine_no} lines={[lineName]} onChange={set('machine_no')} inputStyle={{ width: '100%' }} />
+            <MachineSelect value={f.machine_no} lines={[lineName]} onChange={r => set('machine_no')(r.machine_no)} inputStyle={{ width: '100%' }} />
           </div>
           <div>
             <label style={label}>{tr('แม่พิมพ์ / จิ๊ก')}</label>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, useContext, lazy, Suspense } from 'react';
+import Modal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import { supabase, supabaseDR } from '../supabaseClient';
 import useIsMobile from '../utils/useIsMobile';
@@ -717,13 +718,12 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
 
       {/* Modal คีย์ order ด่วน — ปิดได้จากปุ่มเท่านั้น (มีฟอร์ม ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5) */}
       {showAdd && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(94vw, 560px)', maxHeight: '92vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่ม order ด่วน (คีย์มือ)')}</>}</span>
-              <button onClick={() => setShowAdd(false)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>✕</button>
-            </div>
-            <div style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <Modal title={<><Icon glyph="➕" size="1em" /> {tr('เพิ่ม order ด่วน (คีย์มือ)')}</>} width={560} busy={!!(addSaving)} onClose={() => setShowAdd(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowAdd(false)}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={saveAddOrder} busy={addSaving} busyLabel={tr('กำลังบันทึก...')}>
+                  {tr('เพิ่ม order')}
+                </BusyButton></>}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.6 }}>
                 {tr("สำหรับ order ที่ลูกค้าสั่งเพิ่มนอกไฟล์ EDI — ใบนี้จะเข้าชาร์ต/walkback/หัก stock เหมือน order ปกติ และ")}<strong>{tr('ไม่ถูกแทนที่')}</strong>{tr("ตอนอัพโหลด 862 รอบถัดไป (แทนที่เฉพาะใบจาก")} EDI)
               </div>
@@ -777,16 +777,9 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
                   <input value={addForm.dock_code} onChange={e => setAddForm(f => ({ ...f, dock_code: e.target.value }))} style={inputSt} />
                 </label>
               </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                <BusyButton bare onClick={saveAddOrder} busy={addSaving} busyLabel={tr('กำลังบันทึก...')}
-                  style={{ flex: 1, padding: '10px 12px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-body)', opacity: addSaving ? 0.6 : 1 }}>
-                  {tr('เพิ่ม order')}
-                </BusyButton>
-                <button onClick={() => setShowAdd(false)} style={btn(false)}>{tr('ยกเลิก')}</button>
-              </div>
+
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {orders.length === 0 ? (

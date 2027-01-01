@@ -1,6 +1,7 @@
 /* 📋 แท็บ `FourMTab` ของหน้า /report (แยกจาก `src/pages/Report.jsx` · refactor รอบ D 2026-12-04)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · สลับแท็บอยู่ที่ Report.jsx */
 import { useContext, useState, useEffect, useMemo, useRef } from 'react';
+import Modal from '../../components/Modal';
 import BusyButton from '../../components/BusyButton';
 import { sortLike } from '../../utils/listOrder';
 import { supabase } from '../../supabaseClient';
@@ -542,31 +543,29 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
     <div>
       {/* Reject modal */}
       {rejectModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: 'var(--card)', borderRadius: 'var(--r-lg)', padding: '24px 24px 20px', width: 'min(420px,94vw)', boxShadow: 'var(--shadow-lg)' }}>
-            <h3 style={{ margin: '0 0 14px', color: 'var(--red)', fontFamily: 'var(--font-display)' }}>{trI18n('❌ ระบุเหตุผลที่ Reject')}</h3>
+        <Modal title={trI18n('❌ ระบุเหตุผลที่ Reject')} width={560} z={3000} onClose={() => { setRejectModal(null); setRejectReason(''); }}
+          footer={<><button type="button" className="pg-btn" onClick={() => { setRejectModal(null); setRejectReason(''); }}>
+                {trI18n('ยกเลิก')}
+              </button>
+          <button type="button" className="pg-btn danger" onClick={handleReject}>
+                {trI18n('ยืนยัน Reject')}
+              </button></>}>
             <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)}
               placeholder={trI18n('เหตุผลที่ไม่อนุมัติ...')} rows={3}
               style={{ width: '100%', borderRadius: 'var(--ctl-r)', padding: '8px 10px', fontSize: 13, resize: 'vertical', boxSizing: 'border-box' }} />
-            <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-              <button onClick={handleReject}
-                style={{ flex: 2, padding: 11, background: 'var(--red)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: 'pointer' }}>
-                {trI18n('ยืนยัน Reject')}
-              </button>
-              <button onClick={() => { setRejectModal(null); setRejectReason(''); }}
-                style={{ flex: 1, padding: 11, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
-                {trI18n('ยกเลิก')}
-              </button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* QA Approve Modal */}
       {qaApproveModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: 'var(--card)', borderRadius: 'var(--r-lg)', padding: '24px 24px 20px', width: 'min(460px,94vw)', boxShadow: 'var(--shadow-lg)' }}>
-            <h3 style={{ margin: '0 0 4px', color: 'var(--blue)', fontFamily: 'var(--font-display)' }}>{trI18n('QA ยืนยันคุณภาพงาน')}</h3>
+        <Modal title={trI18n('QA ยืนยันคุณภาพงาน')} width={560} z={3000} onClose={() => { setQaApproveModal(null); setQaImageFile(null); setQaImagePreview(null); }}
+          footer={<><button type="button" className="pg-btn" onClick={() => { setQaApproveModal(null); setQaImageFile(null); setQaImagePreview(null); }} disabled={isApprovingSaving}>
+                {trI18n('ยกเลิก')}
+              </button>
+          <button type="button" className="pg-btn primary" onClick={handleQaApproveSubmit} disabled={isApprovingSaving}>
+                {isApprovingSaving ? trI18n('กำลังบันทึก...') : 'QA Approve'}
+              </button></>}>
             <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
               {qaApproveModal.line_name} · {qaApproveModal.category} · {qaApproveModal.description}
             </p>
@@ -611,18 +610,8 @@ export function FourMTab({ focusId = '', initStatus = '', initFrom = '' }) {
                 {trI18n('ลบรูป')}
               </button>
             )}
-            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-              <button onClick={handleQaApproveSubmit} disabled={isApprovingSaving}
-                style={{ flex: 2, padding: 11, background: 'var(--blue)', color: '#fff', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: isApprovingSaving ? 'not-allowed' : 'pointer', opacity: isApprovingSaving ? 0.6 : 1 }}>
-                {isApprovingSaving ? trI18n('กำลังบันทึก...') : 'QA Approve'}
-              </button>
-              <button onClick={() => { setQaApproveModal(null); setQaImageFile(null); setQaImagePreview(null); }} disabled={isApprovingSaving}
-                style={{ flex: 1, padding: 11, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
-                {trI18n('ยกเลิก')}
-              </button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* 🔍 ฉากดูรูปขยาย = ของกลาง `components/ImageLightbox.jsx` (16/11)

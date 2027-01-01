@@ -1,4 +1,5 @@
 import useIsMobile from '../utils/useIsMobile';
+import Modal from '../components/Modal';
 import EqualCols, { eqTable } from '../components/EqualCols';
 import useTightRow from '../utils/useTightRow';
 import { createPortal } from 'react-dom';
@@ -1082,11 +1083,11 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
 
       {/* ── Issue / Adjust modal ── */}
       {showForm && (
-        <div style={{ position:'fixed', inset:0, background:'var(--scrim)', WebkitBackdropFilter:'var(--scrim-blur)', backdropFilter:'var(--scrim-blur)', zIndex:2000, display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border:'1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding:24, width:'min(900px,96vw)', maxHeight:'90vh', overflowY:'auto' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize:15, fontWeight:800, color:'var(--text)', marginBottom:16, fontFamily:'var(--font-display)' }}>
-              {TYPE_LABEL[form.type]}
-            </div>
+        <Modal title={TYPE_LABEL[form.type]} width={900} busy={!!(saving)} onClose={() => setShowForm(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowForm(false)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={handleSave} busy={saving}>
+                {tr('บันทึก')}
+              </BusyButton></>}>
             {/* จอกว้างเรียง 2 คอลัมน์ ลด scroll (UI-CONVENTIONS §5) — mgrid ยุบคอลัมน์เดียวบนมือถือ */}
             <div className="mgrid" style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, alignItems:'start' }}>
               {/* Type selector */}
@@ -1225,33 +1226,22 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
               </div>
             </div>
 
-            <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:20 }}>
-              <button onClick={() => setShowForm(false)} style={{ ...btn('var(--bg2)', 'var(--text)'), border:'1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btn(TYPE_COLOR[form.type]), opacity:saving ? 0.6 : 1 }}>
-                {tr('บันทึก')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* ── Reject reason modal ── (ฟอร์มมี input → ไม่ปิดจาก backdrop click ตาม UI-CONVENTIONS §5) */}
       {rejectTx && (
-        <div className="modal-scroll" style={{ position:'fixed', inset:0, background:'var(--scrim)', WebkitBackdropFilter:'var(--scrim-blur)', backdropFilter:'var(--scrim-blur)', zIndex:2000, display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border:'1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding:24, width:'min(420px,100%)' }}>
-            <div style={{ fontSize:15, fontWeight:800, color:'var(--text)', marginBottom:6, fontFamily:'var(--font-display)' }}>{tr('❌ ปฏิเสธคำขอ')}</div>
+        <Modal title={tr('❌ ปฏิเสธคำขอ')} width={560} onClose={() => setRejectTx(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setRejectTx(null)}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn danger" onClick={() => reviewTxn(rejectTx, 'rejected', rejectReason)} disabled={reviewing === rejectTx.id}>{tr('ยืนยันปฏิเสธ')}</button></>}>
             <div style={{ fontSize:12, color:'var(--muted)', marginBottom:14 }}>
               {TYPE_LABEL[rejectTx.type]} · <span style={{ fontFamily:'monospace', color:'var(--blue)' }}>{rejectTx.mat_no}</span> · {rejectTx.line_name} · {parseFloat(rejectTx.qty).toLocaleString()}
             </div>
             <label style={{ fontSize:11, fontWeight:700, color:'var(--muted)', display:'block', marginBottom:4 }}>{tr('เหตุผลที่ปฏิเสธ')}</label>
             <input style={inputSt} value={rejectReason} onChange={e => setRejectReason(e.target.value)} placeholder={tr('เช่น ยอดไม่ตรงกับการนับจริง')} autoFocus />
-            <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:20 }}>
-              <button onClick={() => setRejectTx(null)} style={{ ...btn('var(--bg2)', 'var(--text)'), border:'1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-              <button onClick={() => reviewTxn(rejectTx, 'rejected', rejectReason)} disabled={reviewing === rejectTx.id}
-                style={{ ...btn('var(--red)'), opacity: reviewing === rejectTx.id ? 0.6 : 1 }}>{tr('ยืนยันปฏิเสธ')}</button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </>
   );
@@ -1505,11 +1495,11 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
 
       {/* Modal */}
       {showModal && (
-        <div style={{ position:'fixed', inset:0, background:'var(--scrim)', WebkitBackdropFilter:'var(--scrim-blur)', backdropFilter:'var(--scrim-blur)', zIndex:2000, display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border:'1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding:24, width:'min(760px,96vw)', maxHeight:'90vh', overflowY:'auto' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize:15, fontWeight:800, color:'var(--text)', marginBottom:16, fontFamily:'var(--font-display)' }}>
-              ⏰ {editId ? tr("แก้ไขรอบจัดส่ง") : tr("เพิ่มรอบจัดส่งใหม่")}
-            </div>
+        <Modal title={<>⏰ {editId ? tr("แก้ไขรอบจัดส่ง") : tr("เพิ่มรอบจัดส่งใหม่")}</>} width={760} busy={!!(saving)} onClose={() => setShowModal(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowModal(false)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={handleSave} busy={saving}>
+                {tr('บันทึก')}
+              </BusyButton></>}>
             <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
               <div>
                 <label style={{ fontSize:11, fontWeight:700, color:'var(--muted)', display:'block', marginBottom:4 }}>{tr('ไลน์การผลิต *')}</label>
@@ -1624,14 +1614,8 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
               </div>
             </div>
 
-            <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:20 }}>
-              <button onClick={() => setShowModal(false)} style={{ ...btn('var(--bg2)', 'var(--text)'), border:'1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleSave} busy={saving} style={{ ...btn('var(--accent)'), opacity:saving ? 0.6 : 1 }}>
-                {tr('บันทึก')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </>
   );

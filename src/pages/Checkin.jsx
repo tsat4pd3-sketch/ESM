@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useMemo, useRef, Fragment } from 'react';
+import Modal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import { otHoursOfLog } from '../utils/otCost';
 import { orgValues, sortLike } from '../utils/listOrder';
@@ -1885,12 +1886,8 @@ export default function Checkin() {
       {/* 📊 Modal สะสม "คนของเราถูกยืมออกไปกี่วัน" (16/11) — ตัวเลขทุกตัวมาจาก utils/borrowDays.js
           🔴 ช่วงเวลาเขียนบนจอเสมอ · "ไม่รู้/ไม่ครบ" ต้องเห็น ห้ามกลายเป็น 0 เงียบ ๆ */}
       {showBorrowSum && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '20px 24px', maxWidth: 680, width: '100%', maxHeight: '86vh', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text)' }}>{tr('คนของเราที่ถูกยืมออกไปช่วยไลน์อื่น')}</div>
-              <button onClick={() => setShowBorrowSum(false)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', padding: 4 }}>✕</button>
-            </div>
+        <Modal title={tr('คนของเราที่ถูกยืมออกไปช่วยไลน์อื่น')} width={680} onClose={() => setShowBorrowSum(false)}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
               {borrowSum
                 ? <>{tr("นับจาก")}<b> {tr("วันงาน")} {borrowSum.from} → {borrowSum.to}</b> ({borrowSum.days} {tr('วัน')}) · 1 {tr("วัน = 1 วัน ไม่ว่าถูกยืมกี่กะ")} · <b>{tr('ยืมข้ามไลน์แม่-ไลน์ลูกของตัวเองไม่นับว่าออก')}</b>
@@ -1959,17 +1956,13 @@ export default function Checkin() {
               </>
             )}
           </div>
-        </div>
+</Modal>
       )}
 
       {/* 🤝 Modal ยืมพนักงานข้ามไลน์ */}
       {showBorrowModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '20px 24px', maxWidth: 520, width: '100%', maxHeight: '86vh', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text)' }}>{tr('ยืมพนักงานมาช่วยกะนี้')}</div>
-              <button onClick={() => setShowBorrowModal(false)} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', padding: 4 }}>✕</button>
-            </div>
+        <Modal title={tr('ยืมพนักงานมาช่วยกะนี้')} width={560} onClose={() => setShowBorrowModal(false)}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
               {tr(shiftInfo.label)} · {shiftInfo.workDateStr} — {tr("คนที่ยืมจะโผล่ในรายชื่อเช็คชื่อและผังจัดกำลังคนของไลน์ปลายทาง เฉพาะกะนี้ (ไม่ย้ายสังกัดถาวร) · หมดกะแล้วหลุดเอง ไม่ต้องกดคืน — กด ✕ คืน เฉพาะเมื่อจะให้ไลน์อื่นยืมต่อในกะเดียวกัน")}
             </div>
@@ -2024,7 +2017,7 @@ export default function Checkin() {
               })}
             </div>
           </div>
-        </div>
+</Modal>
       )}
 
       {/* Header — UI-STANDARD 2026-09-24: ชิปกะ/วันที่อยู่ใน sub · ปุ่มอยู่ใน actions */}
@@ -2232,23 +2225,19 @@ export default function Checkin() {
       {/* 🪪 ด่านเดียวก่อนเริ่มยิงบัตร — บอกว่า "ในนามใคร" และว่าทุกใบจะลงระบบทันที
           (ถามครั้งเดียวตอนเปิด ไม่ถามรายใบ — ยิงบัตรหน้าประตูต้องไหลต่อเนื่อง) */}
       {confirmScan && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '22px 24px', width: '100%', maxWidth: 380, textAlign: 'center' }}>
-            <div style={{ fontSize: 32, marginBottom: 6 }}>🪪</div>
-            <div style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 4 }}>{tr('สแกนบัตรเช็คชื่อในนาม')}</div>
+        <Modal title={<>🪪 {tr('สแกนบัตรเช็คชื่อในนาม')}</>} width={560} onClose={() => setConfirmScan(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setConfirmScan(false)}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={() => { setScanSaved([]); setConfirmScan(false); setBadgeScanOpen(true); }}>{tr('เริ่มสแกน')}</button></>}>
+<div style={{ textAlign: 'center' }}>
+
             <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>{fullName || tr('ไม่ทราบชื่อ')}</div>
             <div style={{ fontSize: 12.5, color: 'var(--amber)', marginTop: 10, marginBottom: 18, lineHeight: 1.5 }}>
               {tr("ยิงบัตร 1 ใบ")} = <b>{tr('บันทึก “มางาน” ลงระบบทันที')}</b> {tr('ไม่ต้องกด 💾 บันทึกอีก')}<br />
               ({shiftInfo.workDateStr} · {shiftInfo.label})
             </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button type="button" onClick={() => setConfirmScan(false)}
-                style={{ flex: 1, minHeight: 46, borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text2)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-              <button type="button" onClick={() => { setScanSaved([]); setConfirmScan(false); setBadgeScanOpen(true); }}
-                style={{ flex: 1, minHeight: 46, borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>{tr('เริ่มสแกน')}</button>
-            </div>
+
           </div>
-        </div>
+</Modal>
       )}
       {badgeScanOpen && (
         <ScanModal title={tr('สแกนบัตรพนักงาน')} closeOnHit={false}
@@ -2324,10 +2313,15 @@ export default function Checkin() {
       {/* ยืนยัน "บันทึกในนามใคร" ก่อนเซฟจริง — จุด checkpoint บังคับให้เห็นชื่อ กันเช็คผิด session
           (ไม่ปิดจากคลิกฉากหลัง ตามกฎ modal ฟอร์ม — ต้องเลือกยืนยัน/สลับผู้ใช้) */}
       {confirmSave && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '22px 24px', width: '100%', maxWidth: 380, textAlign: 'center' }}>
-            <div style={{ fontSize: 32, marginBottom: 6 }}>👤</div>
-            <div style={{ fontSize: 14, color: 'var(--text2)', marginBottom: 4 }}>{tr('บันทึกเช็คชื่อในนาม')}</div>
+        <Modal title={<>👤 {tr('บันทึกเช็คชื่อในนาม')}</>} width={560} hideClose onClose={() => setConfirmSave(false)}
+          footer={<><button type="button" className="pg-btn" onClick={handleSwitchUser}>
+                {tr('ไม่ใช่ฉัน')}
+              </button>
+              <button type="button" className="pg-btn primary" onClick={handleSave}>
+                {tr('ใช่ บันทึกเลย')}
+              </button></>}>
+<div style={{ textAlign: 'center' }}>
+
             <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)', fontFamily: 'var(--font-display)' }}>{fullName || tr('ไม่ทราบชื่อ')}</div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4, marginBottom: 18 }}>
               {roleLabel(role)} · {myScopeLabel}<br />
@@ -2347,28 +2341,18 @@ export default function Checkin() {
               ({tr("ยอดผลิต · Downtime · ของเสีย")} · OEE)<br />
               {tr("ไลน์ที่ต้องลงข้อมูลผลิต ให้ไปกด")} <b>{tr('“เปิดกะ” ที่หน้า Daily Report')}</b> {tr("ของไลน์ตัวเอง · ไลน์ที่ใช้แค่เช็คชื่อ")} <b>{tr('ไม่ต้องเปิดกะ')}</b>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                onClick={handleSwitchUser}
-                style={{ flex: 1, padding: '11px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                  background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)' }}>
-                {tr('ไม่ใช่ฉัน')}
-              </button>
-              <button
-                onClick={handleSave}
-                style={{ flex: 2, padding: '11px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 800, cursor: 'pointer',
-                  background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' }}>
-                {tr('ใช่ บันทึกเลย')}
-              </button>
-            </div>
+
           </div>
-        </div>
+</Modal>
       )}
 
       {showOtBookModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', borderRadius: 'var(--r-lg)', padding: 22, width: '100%', maxWidth: 640, maxHeight: '86vh', display: 'flex', flexDirection: 'column', border: '1px solid var(--border)' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6, color: 'var(--text)' }}>{tr('จองรถ OT')}</div>
+        <Modal title={tr('จองรถ OT')} width={640} onClose={() => setShowOtBookModal(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowOtBookModal(false)}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={handleSaveOtBookModal} disabled={otBookSaving || otBookLoading || !!otBookLoadErr || !otBookLineId || !canRecord}>
+                {otBookSaving ? tr('กำลังบันทึก...') : tr('บันทึกการจอง')}
+              </button></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 }}>
               {tr("เลือกวันที่/กะ/ไลน์/ทีมได้อิสระ ไม่ต้องรอเช็คชื่อกะนั้น — เหมาะกับกรณีทีมที่ต้องจอง OT ไม่ใช่ทีมที่กำลังเช็คชื่ออยู่ (เช่น จันทร์แรกหลังสลับกะ")})
             </div>
@@ -2462,22 +2446,18 @@ export default function Checkin() {
               ))}
             </div>
 
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button onClick={() => setShowOtBookModal(false)} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-              <button onClick={handleSaveOtBookModal} disabled={otBookSaving || otBookLoading || !!otBookLoadErr || !otBookLineId || !canRecord}
-                style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: otBookSaving || otBookLoading || otBookLoadErr || !otBookLineId ? 'not-allowed' : 'pointer', opacity: otBookSaving || otBookLoading || otBookLoadErr || !otBookLineId ? 0.6 : 1 }}>
-                {otBookSaving ? tr('กำลังบันทึก...') : tr('บันทึกการจอง')}
-              </button>
-            </div>
+
           </div>
-        </div>
+</Modal>
       )}
 
       {/* Export forms modal */}
       {showExport && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}>
-          <div style={{ background: 'var(--card-surf)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(380px, 94vw)', border: '1px solid var(--border)' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 14, color: 'var(--text)' }}>{tr('ส่งออกฟอร์มกระดาษ (PDF)')}</div>
+        <Modal title={tr('ส่งออกฟอร์มกระดาษ (PDF)')} width={560} onClose={() => setShowExport(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowExport(false)}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={handleExportForms} disabled={exporting}>
+                {exporting ? tr('กำลังสร้าง...') : tr('สร้าง PDF')}
+              </button></>}>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 }}>
               {tr("สร้างฟอร์ม 2 หน้า ตามฟอร์มกระดาษจริงที่ใช้หน้างาน")}:<br />
               {tr("1) ใบรายงานการปฏิบัติงานชดเชย/ทำ OT   2) บันทึกการมาทำงาน")}
@@ -2498,15 +2478,8 @@ export default function Checkin() {
             <SectionScopeSelect lines={lines} value={exportSection} onChange={s => setExportSection(s)} only={sections}
               width="100%" style={{ marginBottom: 18 }} />
 
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button onClick={() => setShowExport(false)} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-              <button onClick={handleExportForms} disabled={exporting}
-                style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: 'pointer' }}>
-                {exporting ? tr('กำลังสร้าง...') : tr('สร้าง PDF')}
-              </button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </Page>
   );
