@@ -210,7 +210,7 @@ function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, bloc
     : can && !cc ? <button type="button" className="pg-btn sm" style={{ justifyContent: 'center' }} onClick={toCart}>{tr('เลือกหน่วยงานก่อน')}</button>
     : cc && state.rows && !r.my ? <button type="button" className="pg-btn sm" style={{ justifyContent: 'center' }} disabled title={tr('ไม่อยู่ในรายการของหน่วยงานที่เบิกให้ — ดูได้ แต่เบิกไม่ได้')}>{tr('ไม่มีในหน่วยงานฉัน')}</button>
     : <button type="button" className={`pg-btn sm${canPick ? ' primary' : ''}`} style={{ justifyContent: 'center' }} disabled={!canPick || !r.my} title={can ? undefined : block} onClick={() => setQty(r.item_id, 1)}>{tr('หยิบใส่ตะกร้า')}</button>);
-  const pic = (r, h) => (r.it.image_path ? <AttachImage url={suImageUrl(r.it.image_path)} title={r.it.name} alt={r.it.name} maxHeight={h} /> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่มีรูป')}</span>);
+  const pic = (r, h, imgStyle) => (r.it.image_path ? <AttachImage url={suImageUrl(r.it.image_path)} title={r.it.name} alt={r.it.name} maxHeight={h} imgStyle={imgStyle} /> : <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('ไม่มีรูป')}</span>);
 
   const cartBox = (
     <div ref={cartRef} style={{ ...card, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start', ...(isMobile ? null : { position: 'sticky', top: 12 }) }}>
@@ -278,7 +278,8 @@ function Shop({ lead, cc, units, onUnit, ccRows, dept, reqId, q, tick, can, bloc
                   <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 150 : 190}px, 1fr))`, gap: 10, alignContent: 'start' }}>
                     {shown.slice(page * pg.size, (page + 1) * pg.size).map(r => (
                       <div key={r.id} style={{ ...card, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderColor: cart[r.item_id] !== undefined && r.my ? 'var(--accent)' : 'var(--border)' }}>
-                        <div style={{ background: 'var(--bg2)', height: 130, display: 'grid', placeItems: 'center', overflow: 'hidden' }}>{pic(r, 130)}</div>
+                        {/* กรอบรูปเว้นจากขอบการ์ดเท่ากับข้อความ (10) ทุกด้าน — เส้นกรอบอยู่ที่กล่อง ไม่ใช่ที่รูป (01/01 user "รูปชนขอบการ์ด ปรับให้สมดุล") */}
+                        <div style={{ margin: '10px 10px 0', height: 136, padding: 6, boxSizing: 'border-box', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', background: 'var(--bg2)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>{pic(r, 122, { border: 'none', borderRadius: 0 })}</div>
                         <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 5, flex: 1 }}>
                           <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={r.it.name}>{r.it.name || '—'}</div>
                           <div style={{ ...mono, fontSize: 11, color: 'var(--muted)' }}>MAT {r.it.mat_no}</div>
