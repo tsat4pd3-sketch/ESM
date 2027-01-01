@@ -504,7 +504,7 @@ export default function VSM({ embedTab = null } = {}) {
   const fgPicker = (
     <>
       <span className="filter-label">{tr('สินค้าสำเร็จรูป (FG · เบอร์ 1)')}</span>
-      <ProductSelect value={matNo} products={fgOptions} onChange={({ mat_no }) => setMatNo(mat_no || '')}
+      <ProductSelect topSearch value={matNo} products={fgOptions} onChange={({ mat_no }) => setMatNo(mat_no || '')}
         placeholder={tr('— ค้น MAT / ชื่อ / P/N เพื่อเลือกสินค้า —')} style={{ flex: 1, minWidth: 240 }} />
     </>
   );

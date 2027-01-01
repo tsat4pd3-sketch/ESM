@@ -12,6 +12,7 @@ import { supabaseDR } from '../supabaseClient';
 import PartThumb from './PartThumb';
 import { tr } from '../utils/i18n';
 import SearchInput from './SearchInput';
+import useTopSearch from '../utils/useTopSearch';
 import { useToolBarHosted } from './Page';   // 🧰 09/12 หน้ามี 🔍 ขวาบน ⇒ ช่องค้นหาในหน้าซ่อน
 import { loadPartImages, partImageOf } from '../utils/partImages';   // 🖼️ รูปชิ้นงาน (12/10 · user "รูปยังไม่ขึ้น")
 import { periodHead, isTodayPeriod, startIndexForToday, periodTone } from '../utils/periodHead';
@@ -64,6 +65,7 @@ export default function MonitorBoardGrid({
   const [winStart, setWinStart] = useState(0);
   const [q, setQ] = useState('');
   const toolSearch = useToolBarHosted();
+  const topBox = useTopSearch();
   const [onlyProblem, setOnlyProblem] = useState(false);
   const [edit, setEdit] = useState(null);          // { partId, rowKey, periodKey, value }
   const inputRef = useRef(null);
@@ -214,8 +216,8 @@ export default function MonitorBoardGrid({
       ) : null}
 
       {/* ── แถบกรอง ─────────────────────────────────────────────────────────────── */}
-      <div className="filter-bar" style={{ fontSize: FS + 0.5, ...(toolSearch && !balKey && !canPage ? { display: 'none' } : null) }}>   {/* 🧰 09/12 ค้นหาไป 🔍 ขวาบน + ไม่มีตัวกรองอื่น = ไม่วาดแถบเปล่า */}
-        <SearchInput value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / รุ่น')} ariaLabel={tr('ค้นหาพาร์ทในบอร์ด')} toToolBar={toolSearch} />
+      <div className="filter-bar" style={{ fontSize: FS + 0.5, ...((toolSearch || topBox) && !balKey && !canPage ? { display: 'none' } : null) }}>   {/* 🧰 09/12 ค้นหาไป 🔍 ขวาบน + ไม่มีตัวกรองอื่น = ไม่วาดแถบเปล่า */}
+        <SearchInput topSearch value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / รุ่น')} ariaLabel={tr('ค้นหาพาร์ทในบอร์ด')} toToolBar={toolSearch} />
         {balKey ? (
           <Switch checked={onlyProblem} onChange={setOnlyProblem}>{tr('เฉพาะพาร์ทที่ของจะขาด')}{' '}
             {breaches.length ? <b style={{ color: 'var(--danger, #ef4444)' }}>({breaches.length})</b> : null}</Switch>

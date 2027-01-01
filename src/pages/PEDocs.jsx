@@ -412,7 +412,7 @@ export default function PEDocs() {
         {/* 🔴 ชุดเอกสารมีทีละหลายสิบพาร์ท — `<select>` ยาวๆ เลือกยาก และรหัสพาร์ทถูกตัดท้าย
             ⇒ ใช้ <SearchSelect> (UI §5.1.2) · `lead` = เลขพาร์ท (nowrap ห้ามตัด) · `title` = ชื่อ
             · ชุด obsolete ยังเลือกได้ แต่ติดป้ายให้เห็น ห้ามซ่อน (ต้องเปิดดูของเก่าได้) */}
-        <SearchSelect value={setId} onChange={({ id }) => pickSet(id || '')} style={{ flex: 1, minWidth: 260 }}
+        <SearchSelect topSearch value={setId} onChange={({ id }) => pickSet(id || '')} style={{ flex: 1, minWidth: 260 }}
           placeholder={tr('— ค้นเลขพาร์ท / ชื่อพาร์ท เพื่อเลือกชุดเอกสาร —')}
           options={sets.map(s => ({
             id: s.id, label: `${s.part_no} · ${s.part_name || ''}`,
@@ -495,7 +495,7 @@ export default function PEDocs() {
           {/* ── ตัวกรอง OP (ใช้ร่วมแท็บ FMEA/CP) ── */}
           {(tab === 'fmea' || tab === 'cp') && (
             <FilterBar>
-              <SearchSelect value={String(procFilter || '')} placeholder={`${allOf('OP')} — ${tr("พิมพ์ค้นหา")}`} style={{ minWidth: 220 }}
+              <SearchSelect topSearch value={String(procFilter || '')} placeholder={`${allOf('OP')} — ${tr("พิมพ์ค้นหา")}`} style={{ minWidth: 220 }}
                 inputStyle={{ paddingRight: 30 }}
                 options={procs.map(p => ({ id: String(p.id), label: `OP ${p.op_no} · ${p.name}`, keywords: String(p.op_no) }))}
                 onChange={({ id }) => setProcFilter(id)} />

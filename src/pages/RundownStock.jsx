@@ -7,6 +7,7 @@ import { useLiveBoard } from '../utils/useLiveBoard';
 import { buildPnIndex, pickStockMat, matIssueText } from '../utils/matResolve';
 import { fetchAllPages } from '../utils/fetchByIds';
 import PageHeader from '../components/PageHeader';
+import SearchInput from '../components/SearchInput';
 import Page from '../components/Page';
 import { openOnly } from '../utils/shipStatus';
 import NoticeBar from '../components/NoticeBar';
@@ -166,12 +167,7 @@ export default function RundownStock({ actions = null }) {
         sub={<>{tr('stock พร้อมส่ง')}{fgDest ? ` (${tr("คลัง")} ${fgDest})` : ''} {tr('− order ค้างส่งสะสม')} {HORIZON} {tr('วันข้างหน้า · เดินอัตโนมัติจากการปิดออเดอร์/การส่งจริง')}</>}
         actions={actions}
         filters={view.length > 0 ? (<>
-            <div className="search-input grow">
-              <span className="search-ico" aria-hidden="true"><Icon glyph="🔍" size="1em" /></span>
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)}
-                placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / ลูกค้า')} aria-label={tr('ค้นหาพาร์ท')} style={{ paddingLeft: 30 }} />
-              {q ? <button type="button" className="search-clear" aria-label={tr('ล้างคำค้น')} onClick={() => setQ('')}>✕</button> : null}
-            </div>
+            <SearchInput topSearch value={q} onChange={setQ} placeholder={tr('ค้นหา MAT / PART NO. / ชื่อ / ลูกค้า')} ariaLabel={tr('ค้นหาพาร์ท')} />
             <Switch checked={onlyShort} onChange={setOnlyShort}>{tr('เฉพาะพาร์ทที่ของจะขาด')}{' '}
               {shortCount ? <b style={{ color: 'var(--red)' }}>({shortCount})</b> : null}</Switch>
           </>) : null} />

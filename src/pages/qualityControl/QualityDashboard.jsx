@@ -310,7 +310,7 @@ export function QualityDashboard() {
           value={lineFilter} onChange={(v) => pageScope.setLineName(v, allLines)} placeholder={ALL.line} extraAt="end"
           extraGroups={[{ label: trI18n("ไม่อยู่ในทะเบียนไลน์"), options: lineOptions.filter(n => !allLines.some(l => l.name === n)).map(n => ({ value: n })) }]} />
         <span className="filter-label">{trI18n('ชิ้นงาน')}</span>
-        <SearchSelect value={productFilter || ''} placeholder={allOf('ชิ้นงาน')} style={{ minWidth: 200, maxWidth: 320 }}
+        <SearchSelect topSearch value={productFilter || ''} placeholder={allOf('ชิ้นงาน')} style={{ minWidth: 200, maxWidth: 320 }}
           options={productOptions.map(p => ({ id: p.key, label: p.label, sub: p.key !== p.label ? p.key : '', keywords: p.key }))}
           onChange={({ id }) => setProductFilter(id)} />
         {loading && <span className="filter-count">{trI18n('กำลังโหลด…')}</span>}

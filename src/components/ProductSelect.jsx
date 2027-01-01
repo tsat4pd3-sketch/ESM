@@ -27,7 +27,7 @@ export default function ProductSelect({ scan,
   value = '', onChange, products: given, lines, strict = false, includeOps = false, includeInactive = false,
   extraOptions, allowFree = false, placeholder = 'ค้น MAT / ชื่อ / P/N / ลูกค้า…', freeHint = '',
   history = [],          // MAT ที่เคยบันทึกในคอลัมน์ปลายทาง (useColumnHistory) — Product Master ไม่มีก็ยังเลือกได้ (กลุ่ม 📜)
-  disabled, inputStyle, style, wrapRows = false, maxRows = 60,
+  disabled, inputStyle, style, wrapRows = false, maxRows = 60, topSearch,
 }) {
   const { products: loaded, failed } = useProducts();
   const products = given?.length ? given : loaded;
@@ -46,6 +46,6 @@ export default function ProductSelect({ scan,
       scan={scan === false ? undefined : (scan || tr("พาร์ท (MAT / Part No.)"))}   /* 📷 มือถือ: สแกนเพื่อเลือก (27/10) · scan={false} = ปิด */
       allowFree={allowFree} placeholder={placeholder} freeHint={freeHint}
       emptyText={failed ? tr('โหลด Product Master ไม่สำเร็จ') : tr('ไม่พบสินค้าที่ค้นหา — เพิ่มได้ที่ /products')}
-      disabled={disabled} inputStyle={{ fontFamily: 'monospace', ...inputStyle }} style={style} wrapRows={wrapRows} maxRows={maxRows} />
+      disabled={disabled} topSearch={topSearch} inputStyle={{ fontFamily: 'monospace', ...inputStyle }} style={style} wrapRows={wrapRows} maxRows={maxRows} />
   );
 }
