@@ -1386,7 +1386,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
 
       {/* ── modal ปิด action (ผลที่ทำ + รูปหลักฐาน · ทั้งคู่ไม่บังคับ) ───────────── */}
       {closing && (
-        <Modal title={tr('✅ ปิดงานติดตาม')} width={560} onClose={() => setClosing(null)}
+        <Modal title={tr('✅ ปิดงานติดตาม')} width={560} busy={closeSaving} onClose={() => setClosing(null)}
           footer={<><button type="button" className="pg-btn" onClick={() => setClosing(null)} disabled={closeSaving}>{tr('ยกเลิก')}</button>
               <button type="button" className="pg-btn primary" onClick={doClose} disabled={closeSaving}>{closeSaving ? tr('⏳ กำลังบันทึก...') : tr('✅ ปิดงาน')}</button></>}>
             <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 10 }}>
@@ -1412,7 +1412,7 @@ export default function ObeyaSqdcmBoard({ tabs, tab, onTab }) {
           onSaved={(v) => { setOtRate(v); setOtRateFail(false); setOtRateOpen(false); }} />
       )}
       {modal && (
-        <Modal title={<>{tr('➕ ตั้ง Action Item (OBEYA')} {today})</>} width={560} onClose={() => setModal(null)}
+        <Modal title={<>{tr('➕ ตั้ง Action Item (OBEYA')} {today})</>} width={560} busy={saving} onClose={() => setModal(null)}
           footer={<><button type="button" className="pg-btn" onClick={() => setModal(null)} disabled={saving}>{tr('ยกเลิก')}</button>
               <button type="button" className="pg-btn primary" onClick={saveAction} disabled={saving}>{saving ? tr('กำลังบันทึก…') : tr('บันทึก')}</button></>}>
             <div style={{ display: 'grid', gap: 9 }}>
@@ -1478,7 +1478,7 @@ function OtRateModal({ value, fullName, onClose, onSaved }) {
     if (ok) { toast.success(`${tr('ตั้งค่าแรง OT')} ${n.toLocaleString('en-US')} ${tr('บาท/ชม. แล้ว')}`); onSaved(n); }
   };
   return (
-    <Modal title={tr('ค่าแรงมาตรฐาน OT')} width={560} onClose={onClose}
+    <Modal title={tr('ค่าแรงมาตรฐาน OT')} width={560} busy={busy} onClose={onClose}
       footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
           <button type="button" className="pg-btn primary" disabled={busy} onClick={save}>{busy ? tr('กำลังบันทึก…') : tr('บันทึก')}</button></>}>
         <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 12px', lineHeight: 1.6 }}>

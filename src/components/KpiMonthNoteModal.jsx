@@ -81,7 +81,7 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
      โหมดจอของบอร์ดเป็น position:fixed zIndex 1010 = stacking context ⇒ zIndex 2000 ของ modal นี้ถูกขังอยู่ใต้ 1010
      ขณะที่ popup 🔍 (SheetZoom) portal ไป body ที่ 1900 ⇒ ซ้อนทับ · portal ออกมาเท่ากันแล้ว 2000 > 1900 จริง */
   return createPortal(
-    <Modal title={<><Icon glyph={icon} size="1em" /> {title} · {monthText}</>} sub={<>{tr('ค่าเดือนนี้')} {valueText || '—'} {tr('· หมายเหตุ')} {notes.length} {tr('รายการ · ขอบเขต')} {ctx.scopeText}</>} width={560} closeOnBackdrop onClose={onClose}>
+    <Modal title={<><Icon glyph={icon} size="1em" /> {title} · {monthText}</>} sub={<>{tr('ค่าเดือนนี้')} {valueText || '—'} {tr('· หมายเหตุ')} {notes.length} {tr('รายการ · ขอบเขต')} {ctx.scopeText}</>} width={560} dirty={!!text.trim() || !!file} busy={!!busy} closeOnBackdrop onClose={onClose}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 }}>
           {notes.length === 0 && (
             <div style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center', padding: '18px 8px' }}>

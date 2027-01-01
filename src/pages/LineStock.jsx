@@ -1232,7 +1232,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
 
       {/* ── Reject reason modal ── (ฟอร์มมี input → ไม่ปิดจาก backdrop click ตาม UI-CONVENTIONS §5) */}
       {rejectTx && (
-        <Modal title={tr('❌ ปฏิเสธคำขอ')} width={560} onClose={() => setRejectTx(null)}
+        <Modal title={tr('❌ ปฏิเสธคำขอ')} width={560} busy={reviewing === rejectTx.id} onClose={() => setRejectTx(null)}
           footer={<><button type="button" className="pg-btn" onClick={() => setRejectTx(null)}>{tr('ยกเลิก')}</button>
               <button type="button" className="pg-btn danger" onClick={() => reviewTxn(rejectTx, 'rejected', rejectReason)} disabled={reviewing === rejectTx.id}>{tr('ยืนยันปฏิเสธ')}</button></>}>
             <div style={{ fontSize:12, color:'var(--muted)', marginBottom:14 }}>

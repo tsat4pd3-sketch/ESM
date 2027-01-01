@@ -1,5 +1,6 @@
 import { useState, useEffect, useContext, useCallback, useRef } from 'react';
 import Modal from './Modal';
+import ImageLightbox from './ImageLightbox';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -284,7 +285,7 @@ export default function FeedbackModal({ onClose }) {
 
   return (
     <>
-<Modal title={tr('แจ้งปัญหา / ข้อเสนอแนะ')} width={620} z={3000} onClose={onClose}>
+<Modal title={tr('แจ้งปัญหา / ข้อเสนอแนะ')} width={620} z={3000} dirty={!!msg.trim() || shots.length > 0 || Object.values(noteDraft).some(Boolean)} busy={saving} onClose={onClose}>
 
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
           {tabBtn('send', tr("ส่งเรื่อง"))}
@@ -450,11 +451,7 @@ export default function FeedbackModal({ onClose }) {
       {/* ดูรูปเต็มจอ — สกรีนช็อตย่อ 96px อ่านไม่ออกแน่นอน ต้องกดขยายได้
           ⚠️ ซ้อนบนโมดัล feedback (zIndex สูงกว่า) · ปิดจาก backdrop ได้ เพราะไม่ใช่ฟอร์มกรอกข้อมูล */}
       {zoom && (
-        <div onClick={() => setZoom(null)}
-          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3100,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, cursor: 'zoom-out' }}>
-          <img src={zoom} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 6 }} />
-        </div>
+        <ImageLightbox url={zoom} onClose={() => setZoom(null)} />
       )}
     </>
   );

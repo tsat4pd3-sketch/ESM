@@ -15169,3 +15169,15 @@ test('🛡️ one-search-box-per-page — ช่องเลือกในแ�
   }
   assert.deepEqual(bad, [], '\n\n❌ ช่องค้นหาที่ 2 ในหน้า:\n   ' + bad.join('\n   ') + '\n   แก้: ใส่ topSearch ที่ช่องเลือก · ช่องค้นหาใช้ <SearchInput topSearch>\n');
 });
+
+/* ═══ 🪟 modal-keeps-input — ป็อปอัพห้ามทำที่กรอกไว้หาย (01/01/2570) ═══
+   กล่องหยุด mousedown ⇒ ลิสต์ตัวเลือกไม่ปิด คำค้นค้างกลายเป็นค่าจริง · Esc ปิดรูปขยายแล้วฟอร์มข้างหลังปิดตาม */
+test('🛡️ modal-keeps-input — กรอบ Modal/รูปขยายต้องไม่ทิ้งข้อมูลที่กรอก', () => {
+  const modal = readFileSync(join(ROOT, 'src/components/Modal.jsx'), 'utf8');
+  assert.ok(!/onMouseDown=\{e => e\.stopPropagation\(\)\}/.test(modal), 'Modal: ห้าม stopPropagation ของ mousedown ที่กล่อง');
+  assert.match(modal, /requestClose\('esc'\)/, 'Modal: Esc ต้องผ่านด่านถามก่อนทิ้ง');
+  assert.match(modal, /requestClose\('backdrop'\)/, 'Modal: แตะพื้นหลังต้องผ่านด่านที่กรอกไว้');
+  const box = readFileSync(join(ROOT, 'src/components/ImageLightbox.jsx'), 'utf8');
+  assert.match(box, /addEventListener\('keydown', onKey, true\)/, 'ImageLightbox: ต้องรับ Esc แบบ capture');
+  assert.match(box, /e\.stopPropagation\(\)/, 'ImageLightbox: Esc ต้องหยุดที่รูป');
+});

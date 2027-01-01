@@ -4,7 +4,8 @@
    · ม่าน = `.overlay` (token `--scrim` + blur · zIndex 2000 เหนือกระดิ่ง) · กล่อง = `.modal`
    · 🔴 ฟอร์ม (ค่าเริ่ม) **ไม่ปิดจาก backdrop** — ปิดได้จาก ✕ / ปุ่มใน footer / Esc · `closeOnBackdrop` เฉพาะป็อปอัพดูอย่างเดียว
    · `dirty` = กรอกไปแล้ว ⇒ ✕ / Esc ถามยืนยันก่อนทิ้ง (`askConfirm` ของกลาง) · ฟอร์มสั้น 2–3 ช่องไม่ต้องส่ง (§5 ห้ามถามพร่ำเพรื่อ)
-   · `busy` = กำลังบันทึก ⇒ ปิดไม่ได้ (กันปิดกลางคัน)
+     ไม่ส่ง `dirty` = กรอบจำเองว่ามีการพิมพ์/เลือกในช่องแล้ว (ยกเว้น `type="search"`) ⇒ **Esc ถามก่อน · แตะพื้นหลังไม่ปิด** (ปุ่ม ✕ = ตั้งใจปิด ไม่ถาม)
+   · `busy` = กำลังบันทึก ⇒ ปิดไม่ได้ (กันปิดกลางคัน) · ปุ่มในกรอบที่เป็น `<BusyButton>` กำลังทำงาน (`aria-busy`) = นับเป็น busy ให้เอง
    · หัว + ท้ายตรึงอยู่ในกรอบ เนื้อหาเลื่อนเองตรงกลาง ⇒ **ปุ่มบันทึกเห็นเสมอ** ไม่ต้องเลื่อนหา
    ใช้:
      <Modal title="ยอดลดรายเดือน" sub="CR ภายใน · C1 · ลดค่าไฟ" width={620} dirty={dirty} busy={busy} onClose={close}
@@ -31,13 +32,25 @@ const TONES = new Set(['amber', 'red', 'blue', 'green']);
  *   z = ชั้นซ้อน (ค่าเริ่ม 2000 ตาม `.overlay` · เปิดทับ modal อื่นส่ง 2100/2200) ·
  *   hideClose = ไม่มี ✕ / Esc (ต้องตอบด้วยปุ่มใน footer เท่านั้น)
  */
-export default function Modal({ title, sub, onClose, children, footer, width = 560, dirty = false, busy = false, closeOnBackdrop = false, confirmText, z, tone, hideClose = false }) {
+export default function Modal({ title, sub, onClose, children, footer, width = 560, dirty, busy = false, closeOnBackdrop = false, confirmText, z, tone, hideClose = false }) {
   const state = useRef({ dirty, busy, onClose });
   useEffect(() => { state.current = { dirty, busy, onClose }; });   // ค่าล่าสุดให้ตัวฟัง Esc (ผูกครั้งเดียว)
-  const requestClose = useCallback(async () => {
+  const boxRef = useRef(null);
+  const typed = useRef(false);   // มีการพิมพ์/เลือกในช่องแล้ว — ใช้เมื่อหน้าไม่ได้ส่ง `dirty`
+  useEffect(() => {
+    const el = boxRef.current;
+    const mark = (e) => { if (e.target?.type !== 'search') typed.current = true; };
+    el.addEventListener('input', mark); el.addEventListener('change', mark);
+    return () => { el.removeEventListener('input', mark); el.removeEventListener('change', mark); };
+  }, []);
+  /* via: undefined = ✕ · 'esc' · 'backdrop' (2 ทางหลัง = กดพลาดได้ ⇒ ห้ามทิ้งที่กรอกไว้เงียบๆ) */
+  const requestClose = useCallback(async (via) => {
     const s = state.current;
-    if (s.busy) return;
-    if (s.dirty && !await askConfirm(confirmText || tr('ปิดหน้าต่างนี้?\nข้อมูลที่กรอกไว้จะหายทั้งหมด'))) return;
+    if (s.busy || boxRef.current?.querySelector('[aria-busy="true"]')) return;
+    const slip = via === 'esc' || via === 'backdrop';
+    const unsaved = s.dirty ?? (slip && typed.current);
+    if (unsaved && via === 'backdrop') return;
+    if (unsaved && !await askConfirm(confirmText || tr('ปิดหน้าต่างนี้?\nข้อมูลที่กรอกไว้จะหายทั้งหมด'))) return;
     s.onClose();
   }, [confirmText]);
   useEffect(() => {
@@ -49,7 +62,7 @@ export default function Modal({ title, sub, onClose, children, footer, width = 5
       const t = e.target;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       e.preventDefault();
-      if (!hideClose) requestClose();
+      if (!hideClose) requestClose('esc');
     };
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); const i = STACK.indexOf(me); if (i >= 0) STACK.splice(i, 1); };
@@ -58,15 +71,16 @@ export default function Modal({ title, sub, onClose, children, footer, width = 5
   return (
     <div className="overlay" role="presentation" style={z ? { zIndex: z } : undefined}
       /* ฟอร์ม: ไม่ปิดจาก backdrop — ห้ามเติม onClick ปิดที่ชั้นนี้ (UI §5) · ป็อปอัพดูอย่างเดียวส่ง closeOnBackdrop */
-      onMouseDown={closeOnBackdrop && !hideClose ? (e) => { if (e.target === e.currentTarget) requestClose(); } : undefined}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} onMouseDown={e => e.stopPropagation()}
+      onMouseDown={closeOnBackdrop && !hideClose ? (e) => { if (e.target === e.currentTarget) requestClose('backdrop'); } : undefined}>
+      {/* ห้ามใส่ stopPropagation ของ mousedown ที่กล่อง — ลิสต์/เมนูในป็อปอัพ (SearchSelect ฯลฯ) ฟัง "คลิกนอกกรอบ" ที่ document (01/01) */}
+      <div ref={boxRef} className="modal" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}
         style={{ width: `min(${width}px, 96vw)`, maxHeight: '92vh', padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', ...(tn ? { border: `2px solid var(--${tn}-line)` } : null) }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '18px 20px 12px', borderBottom: '1px solid var(--border)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 700, color: tn ? `var(--${tn})` : 'var(--text)', lineHeight: 1.35 }}>{title}</div>
             {sub && <div style={{ fontSize: 13, color: 'var(--text2)', marginTop: 3 }}>{sub}</div>}
           </div>
-          {!hideClose && <button type="button" className="pg-btn" onClick={requestClose} disabled={busy} aria-label={tr('ปิด')} title={tr('ปิด (Esc)')}
+          {!hideClose && <button type="button" className="pg-btn" onClick={() => requestClose()} disabled={busy} aria-label={tr('ปิด')} title={tr('ปิด (Esc)')}
             style={{ width: 34, padding: 0, justifyContent: 'center', flexShrink: 0 }}>✕</button>}
         </div>
         {/* m-scroll-host / m-stickfoot = ตัวที่ชิป "เลื่อนลง" มือถือ (ScrollHint) เกาะ — ไม่มี CSS · จอคอมไม่ทำงาน */}

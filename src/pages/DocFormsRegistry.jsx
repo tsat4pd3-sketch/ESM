@@ -316,7 +316,7 @@ export default function DocFormsRegistry() {
 
       {/* modal แก้ไข (มีฟอร์ม — ไม่ปิดจาก backdrop) */}
       {editing && (
-        <Modal title={<>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขทะเบียน —')}</>} <span style={{ color: 'var(--accent)' }}>{editing.doc_key}</span></>} width={940} z={3000} onClose={() => setEditing(null)}
+        <Modal title={<>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขทะเบียน —')}</>} <span style={{ color: 'var(--accent)' }}>{editing.doc_key}</span></>} width={940} z={3000} busy={!!saving} onClose={() => setEditing(null)}
           footer={<><button type="button" className="pg-btn" onClick={() => setEditing(null)}>{tr('ยกเลิก')}</button>
                 <button type="button" className="pg-btn primary" onClick={save} disabled={saving}>
                   {saving ? '...' : tr('บันทึก')}

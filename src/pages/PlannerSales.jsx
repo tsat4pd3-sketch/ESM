@@ -1849,7 +1849,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
 
       {/* (#1) Modal จับคู่เลขพาร์ทลูกค้า → เลข SAP ภายใน — ฟอร์มกรอกหลายสิบแถว ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) */}
       {mapModal && (
-        <Modal title={tr('จับคู่เลขพาร์ทลูกค้า → เลข SAP ภายใน')} width={760} onClose={() => setMapModal(false)}
+        <Modal title={tr('จับคู่เลขพาร์ทลูกค้า → เลข SAP ภายใน')} width={760} busy={mapping} onClose={() => setMapModal(false)}
           footer={<><button type="button" className="pg-btn" onClick={() => setMapModal(false)}>{tr('ปิด')}</button>
               <button type="button" className="pg-btn primary" onClick={doMapping} disabled={mapping || Object.values(mapSel).filter(v => v && drMap[v]).length === 0}>
                 {mapping ? '...' : `${tr("จับคู่")} (${Object.values(mapSel).filter(v => v && drMap[v]).length})`}
