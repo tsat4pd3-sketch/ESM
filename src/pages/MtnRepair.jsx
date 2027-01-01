@@ -1055,6 +1055,12 @@ const HANDOFF_CAP = 2000;
     setFStatus('open'); setFLine(''); setFShift(''); setFRepairType(''); setFText(''); setFDept(dept, sec);
     mergeSp({ tab: null, step: step || null, rq: rq || null, from: null, to: null, last: null, wait: null, ack: null, sign: null, pr: null, doc: null, q: null });
   }, [setFDept, mergeSp]);
+  /* 🧹 ตัวกรองที่ไม่ได้อยู่ใน URL — ไม่ส่งให้แถบ = ปุ่ม "ล้างตัวกรอง" จางทั้งที่กรองทีม/ไลน์/กะอยู่ (01/01 · user แจ้ง)
+     ล้าง = กลับค่าเริ่มของหน้า: ทุกทีม · ยังไม่ปิด */
+  const stateFiltered = !!(fDept || fLine || fShift || fRepairType || fText) || fStatus !== 'open';
+  const clearStateFilters = useCallback(() => {
+    setFStatus('open'); setFLine(''); setFShift(''); setFRepairType(''); setFText(''); setFDept('');
+  }, [setFDept]);
   const pickTeam = useCallback((v) => { const [d, x = ''] = String(v).split('|'); setFDept(d, x); }, [setFDept]);
   const reqOpts = useMemo(() => [...new Set([...orders.map(secOf), fReq])].filter(Boolean).sort(), [orders, secOf, fReq]);
   const rowOf = useCallback((o) => moStepRow(o, { now: ordersAt || Date.now(), pr: moPrBlocked(o, prsForLabel(o)) }), [ordersAt, prsForLabel]);
@@ -1268,6 +1274,7 @@ const HANDOFF_CAP = 2000;
           onView={fStatus === 'open' ? (v => mergeSp({ from: v.from, to: v.to })) : tr.setView}
           off={dateOff && !prIgnoresDate} onOff={fStatus === 'open' ? () => mergeSp({ from: null, to: null, last: null }) : undefined}
           scales={null} finest="hour"
+          onClear={stateFiltered ? clearStateFilters : undefined}
           note={<InfoMore id="mo-date-rule" label={trI18n('วันของใบ / กะ นับอย่างไร')}>{trI18n("วันของใบ")} = <b>{trI18n('วันทำงาน')}</b> ({trI18n("ก่อน 08:00 นับเป็นวันก่อนหน้า) · กะอนุมานจาก")}
             <b> {trI18n('เวลาที่กดแจ้ง')}</b> {trI18n('(เช้า 08:00–19:59 · ดึก 20:00–07:59) — ใบที่แจ้งย้อนหลังจะตกกะตามเวลาที่กด ไม่ใช่กะที่เครื่องเสียจริง')}</InfoMore>}
         >{(timeCtl) => <>

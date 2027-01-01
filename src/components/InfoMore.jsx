@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 
 import { tr } from '../utils/i18n';
 /**
@@ -48,29 +48,31 @@ export default function InfoMore({
   /* 🖱️ 10/12 (คำสั่ง user "ไม่อยากให้มีปุ่มกดเพื่อดูในทุก bar · เป็น tooltip hover สัญลักษณ์"):
      ปุ่ม = ⓘ ตัวเดียว · เมาส์วาง = popup ขึ้น · กด = ปักค้าง (จอสัมผัส/จอ TV ไม่มีเมาส์ — §6.10 ยังต้องมีทางกดเปิด)
      · hover นับเฉพาะเครื่องที่ hover ได้จริง (`(hover: hover)`) — บนจอสัมผัส mouseenter ยิงตอนแตะแล้วไม่มี mouseleave ⇒ ค้าง
-     · popup เป็น absolute ใต้ ⓘ · ชิดขอบขวาจอ = พลิกไปชิดขวาเอง · Esc/คลิกนอก = ปิดที่ปักไว้ */
+     · popup เป็น absolute ใต้ ⓘ · เลยขอบจอ = เลื่อนเข้ามาเองให้เห็นครบ · Esc/คลิกนอก = ปิดที่ปักไว้ */
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
-  const [alignRight, setAlignRight] = useState(false);
+  const [dx, setDx] = useState(0);
   const wrapRef = useRef(null);
   const popRef = useRef(null);
   const open = pinned || hover;
   const canHover = () => { try { return window.matchMedia('(hover: hover)').matches; } catch { return false; } };
 
+  /* 🔴 วัดจากตำแหน่ง ⓘ ไม่ใช่ตำแหน่งกล่องที่เลื่อนไปแล้ว — เดิมวัดจากกล่อง ⇒ เปิดครั้งที่ 2 / กดปัก เห็นว่า "ไม่ล้น" แล้วพลิกกลับไปตกขอบจอ (01/01 user แจ้ง) */
+  useLayoutEffect(() => {
+    if (!open || !popRef.current || !wrapRef.current) return;
+    const x = wrapRef.current.getBoundingClientRect().left;
+    const max = document.documentElement.clientWidth - 8 - popRef.current.getBoundingClientRect().width;
+    setDx(Math.max(8, Math.min(x, max)) - x);
+  }, [open, pinned]);
+
   useEffect(() => {
-    if (!open) return undefined;
-    const pop = popRef.current;
-    if (pop) {
-      const r = pop.getBoundingClientRect();
-      setAlignRight(r.right > window.innerWidth - 8 && r.width < window.innerWidth - 16);
-    }
     if (!pinned) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') setPinned(false); };
     const onDown = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setPinned(false); };
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onDown);
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
-  }, [open, pinned]);
+  }, [pinned]);
 
   const box = {
     muted: { bd: 'var(--border2)' },
@@ -96,7 +98,7 @@ export default function InfoMore({
       </button>
       {open && (
         <div ref={popRef} role="tooltip" style={{
-          position: 'absolute', top: '100%', [alignRight ? 'right' : 'left']: 0, marginTop: 4, zIndex: 1200,
+          position: 'absolute', top: '100%', left: dx, marginTop: 4, zIndex: 1200,
           width: 'max-content', maxWidth: 'min(380px, calc(100vw - 32px))', padding: '8px 11px',
           borderRadius: 'var(--r-md)', background: 'var(--card-surf)', border: `1px solid ${box.bd}`,
           boxShadow: 'var(--shadow-float)', color: 'var(--text2)', fontSize: fs, lineHeight: 1.6, fontWeight: 400,
