@@ -104,10 +104,17 @@ export function yearFromFileName(name = '') {
 
 /** นำเข้า 1 ไฟล์ — ใช้ทั้ง CLI และ run_queue (GitHub Actions) · คืน { year, upTo, plan, written, failed, notes, lines }
  *  sb = client ฝั่ง MAIN (service role) · ไม่มี = dry-run จากไฟล์อย่างเดียว · write=false = ไม่เขียน */
-export async function importBook(book, { fileName = '', year = null, month = null, write = false, sb = null, includeInventory = true, log = console.log } = {}) {
-  const y = Number(year || yearFromFileName(fileName) || new Date().getFullYear());
+/** ปีของไฟล์ที่ชื่อไม่มีปี — 01/01/2027: เดือนในไฟล์ยังมาไม่ถึงในปีนี้ (เช่นไฟล์เดือน 12 นำเข้าเดือน 1) = ของปีก่อน */
+export function guessYear(month, now = new Date()) {
+  const bkk = new Date(now.getTime() + 7 * 3600000);
+  const y = bkk.getUTCFullYear();
+  return Number(month) > bkk.getUTCMonth() + 1 ? y - 1 : y;
+}
+
+export async function importBook(book, { fileName = '', year = null, now = new Date(), month = null, write = false, sb = null, includeInventory = true, log = console.log } = {}) {
   const fm = month != null ? Number(month) : monthFromFileName(fileName);
   const { values, src, upTo, closed, notes, plans = {} } = collectPlantValues(book, { maxMonth: fm, includeInventory });
+  const y = Number(year || yearFromFileName(fileName) || guessYear(fm || upTo, now));
   const lines = [];
   const say = (t) => { lines.push(t); log(t); };
   say(`ไฟล์: ${fileName} · ปี ${y} · ถึงเดือน ${upTo || '-'} (${month != null ? 'กำหนดเอง' : fm ? 'จากชื่อไฟล์' : `จากเดือนสุดท้ายที่มียอด = ${closed}`})`);
