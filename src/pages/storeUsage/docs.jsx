@@ -128,7 +128,7 @@ export default function DocsTab({ lead, cc, ccRows, q, tick, uid, keeper, canRow
             <tr key={key(d)} {...pick.row(d)}>
               <td style={{ ...td, fontWeight: 700 }}>{d.doc_no || tr('ร่าง')}</td><td style={td}>{ccLabel(ccRows, d.cost_center)}</td><td style={td}>{kindText(d)}</td>
               <td style={td}>{d.created_by_name || '—'}</td><td style={num}>{d.lines.length}</td>
-              <td style={td}><StepFlow compact steps={d.flow.steps} unknown={!d.flow.known} /></td>
+              <td style={{ ...td, textAlign: 'center' }}><StepFlow compact steps={d.flow.steps} unknown={!d.flow.known} style={{ display: 'inline-block', verticalAlign: 'middle' }} /></td>
               <td style={{ ...td, textAlign: 'center' }}><Chip tone={d.shorts.length ? 'bad' : d.flow.tone}>{d.shorts.length ? tr('ของขาด รอสรุป') : tr(d.flow.label)}</Chip></td>
             </tr>))}
         </Table>)}

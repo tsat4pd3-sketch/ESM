@@ -141,7 +141,7 @@ export default function StoreUsage() {
         {tab === 'dashboard' && (cc && !stat ? <DeptView {...c} /> : <StoreDashboard {...c} setCc={pickCc} />)}
 
         {tab === 'issue' && sec === 'shop' && <ShopTab {...c} cc={shopCc} dept={shopCc ? ccLabel(ccRows, shopCc) : ''} units={units} onUnit={pickCc} linkCc={sp.get('cc') || ''} ccRows={ccRows} reqId={reqId}
-          can={shopCc ? canDept(shopCc) : units.length > 0} block={shopBlock} onSent={() => patchSp({ sec: 'docs', req: '' })} />}
+          can={shopCc ? canDept(shopCc) : units.length > 0} block={shopBlock} onMade={() => { if (cc && cc !== shopCc) setCc(shopCc); }} onSent={() => patchSp({ sec: 'docs', req: '' })} />}
         {tab === 'issue' && sec === 'docs' && <DocsTab {...c} ccRows={ccRows} uid={uid} keeper={keeper} canRow={canDept} onEditDoc={editDoc} />}
 
         {tab === 'receive' && sec === 'booking' && <BookingTab {...c} month={month} can={canDept(cc)} block={deptBlock} />}
