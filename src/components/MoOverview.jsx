@@ -47,7 +47,7 @@ async function loadPeriod(from, to) {
 }
 
 /** หน้าตาแท่งตาม UI STD (UI-CONVENTIONS §6.9.0): พื้นจาง 26% + ขอบทึบ 1.35 สีเดียวกัน — ใช้ทั้งแท่งและกล่อง legend */
-const barLook = (b) => ({ fill: b.color, fillOpacity: b.alpha ?? 0.26, stroke: b.color, strokeWidth: 1.35 });
+const barLook = (b) => ({ fill: b.color, fillOpacity: 0.26, stroke: b.color, strokeWidth: 1.35 });
 
 function UnitChart({ title, note, data, bars: raw, stacked }) {
   const { tr } = useLang();
@@ -197,8 +197,8 @@ export default function MoOverview({ orders, ordersAt, openErr, unitOpt, inScope
 
         <div className="mo-ov-charts">
           {!openErr && <UnitChart stacked title={tr('ใบที่ค้าง แยกตามจำนวนวันที่ค้าง')} note={tr('ณ ตอนนี้')} data={chart} bars={[
-            { key: 'fresh', label: `${tr('ไม่เกิน')} ${AGE_MID_DAYS - 1} ${tr('วัน')}`, color: 'var(--chart-1)' },
-            { key: 'mid', label: `${AGE_MID_DAYS}–${STALE_HARD_DAYS - 1} ${tr('วัน')}`, color: 'var(--chart-1)', alpha: 0.65 },
+            { key: 'fresh', label: `${tr('ไม่เกิน')} ${AGE_MID_DAYS - 1} ${tr('วัน')}`, color: 'var(--green)' },
+            { key: 'mid', label: `${AGE_MID_DAYS}–${STALE_HARD_DAYS - 1} ${tr('วัน')}`, color: 'var(--chart-2)' },
             ...(total.noDays ? [{ key: 'noDays', label: 'ไม่ทราบวัน', color: 'var(--muted)' }] : []),
             { key: 'bad', label: '30 วันขึ้นไป', color: 'var(--red)' },
           ]} />}
