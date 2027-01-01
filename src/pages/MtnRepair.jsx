@@ -1297,9 +1297,8 @@ const HANDOFF_CAP = 2000;
           </select>
           {/* 🧰 18/11 (audit Choice overload — แถบนี้เคยมี 25 control): ตัวกรองหลักที่ใช้ทุกวัน = หน่วยงาน · สถานะ · ค้นหา
               ที่เหลือ (ไลน์ · กะ · ประเภท · รอขั้น · งาน PR · เอกสาร MO) อยู่หลัง "ตัวกรองเพิ่มเติม" — กางเองเมื่อเปิดมาโดยตั้งค่าไว้แล้ว
-              (ลิงก์จากกระดิ่ง/คิวงานส่ง ?pr= ?wait= ?doc=) · สัญญาณเหลืองของ PR/เอกสารค้างย้ายไปอยู่ที่ปุ่ม ไม่หายไปกับการพับ */}
-          <FilterMore id="mo-more-filters" label="ตัวกรอง" defaultOpen={!!(datePicked || fLine || fShift || fRepairType || fWait || fPr || fDoc)}
-            attention={prCounts.waiting && !fPr ? `${trI18n('งาน PR รอ')} ${prCounts.waiting}` : (docPending.known && docPending.n > 0 && !fDoc ? `${trI18n('รอเพิ่มรายละเอียด')} ${docPending.n}` : null)}>
+              (ลิงก์จากกระดิ่ง/คิวงานส่ง ?pr= ?wait= ?doc=) · 01/01 user เลือกปุ่มสีปกติไม่มี ⚠ (เตือนบนปุ่มอ่านเป็น "ระบบเสีย") — ใบรอรายละเอียดมีคำบอกในแถวตาราง ช่องด้านในยังเป็นสีเหลือง */}
+          <FilterMore id="mo-more-filters" defaultOpen={!!(datePicked || fLine || fShift || fRepairType || fWait || fPr || fDoc)}>
           {timeCtl}
           {/* dropdown ไลน์ = <LineSelect> เท่านั้น (UI-CONVENTIONS §5.3 ข้อ 9) — scopedLineObjs กรอง scope ไว้แล้ว · 2026-09-07 */}
           <LineSelect lines={scopedLineObjs} value={fLine} onChange={setFLine} placeholder={ALL.line} />
