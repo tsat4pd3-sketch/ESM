@@ -2,6 +2,7 @@
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · แท็บสินค้า + สลับแท็บอยู่ที่ ProductMaster.jsx */
 import { wrongFileText, ImportButton, importTool } from '../../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { whichImport, rowsFromText } from '../../utils/importRegistry';
+import Modal from '../../components/Modal';
 import { useMemo, useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useObjectUrl } from '../../utils/useObjectUrl';
 import { supabaseDR } from '../../supabaseClient';
@@ -29,7 +30,7 @@ import { downloadCsvDoc } from '../../utils/csvDoc';
 import { tr } from '../../utils/i18n';
 import { tint } from '../../utils/statusTone';   // สีสถานะชุดเดียวทั้งระบบ (ห้ามตั้ง hex เอง)
 import { askConfirm } from '../../utils/askConfirm';
-import { btnPrimary, btnSecondary, inputSt } from './shared';
+import { btnSecondary, inputSt } from './shared';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
 
@@ -342,11 +343,9 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
 
       {/* ══ ADD / EDIT MODAL ══ */}
       {showModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(560px,100%)', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 16 }}>
-              {editPart ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไขพาร์ท")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่มพาร์ทใหม่")}</>}
-            </div>
+        <Modal title={editPart ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไขพาร์ท")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่มพาร์ทใหม่")}</>} width={560} busy={!!(saving)} onClose={() => setShowModal(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowModal(false)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={handleSave} busy={saving} busyLabel={imageUploading ? tr('กำลังอัปโหลดรูป...') : undefined}>{tr('บันทึก')}</BusyButton></>}>
 
             {/* prefix hint */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -462,12 +461,8 @@ export function PartsMasterPanel({ newRef, canCreate, canEdit, fullName, setCsvP
                 {tr('เปิดใช้งาน')}
               </label>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
-              <button onClick={() => setShowModal(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleSave} busy={saving} busyLabel={imageUploading ? tr('กำลังอัปโหลดรูป...') : undefined} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   );

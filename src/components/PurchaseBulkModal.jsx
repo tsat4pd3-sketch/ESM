@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import Modal from './Modal';
 import { supabaseDR } from '../supabaseClient';
 import { toast } from './Toast';
 import { allocatePurchaseCount, buildReceiptRows, RECEIPT_LINE } from '../utils/stockReceipt';
@@ -263,17 +264,7 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
 
   return (
     /* ⚠️ ไม่ปิดจากการคลิกพื้นหลัง — กรอกจำนวนค้างแล้วเผลอแตะข้างนอกไม่ควรหาย */
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000,
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)',
-        width: 'min(560px, 100%)', maxHeight: '90vh', overflowY: 'auto', padding: 18 }}>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{countMode ? `${tr('ยอดไม่ตรง — รับเข้าตามที่นับได้จริง')}` : <>{nextLabel} {tr('— รวมยอดทั้งพาร์ท')}</>}</span>
-          <button onClick={onClose} disabled={busy}
-            style={{ marginLeft: 'auto', fontSize: 12, padding: '4px 10px', borderRadius: 'var(--r-md)', cursor: busy ? 'not-allowed' : 'pointer',
-              background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', fontFamily: 'var(--font-body)' }}>✕</button>
-        </div>
+    <Modal title={countMode ? `${tr('ยอดไม่ตรง — รับเข้าตามที่นับได้จริง')}` : <>{nextLabel} {tr('— รวมยอดทั้งพาร์ท')}</>} width={560} z={3000} onClose={onClose}>
         <div style={{ fontSize: 12.5, color: 'var(--text2)', marginBottom: 12 }}>
           <b style={{ color: 'var(--text)' }}>{mat}</b> · {group.part_name || '—'}
           {group.supplier && <> · {group.supplier}</>}
@@ -375,7 +366,6 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
             </BusyButton>
           </div>
         </>))}
-      </div>
-    </div>
+      </Modal>
   );
 }

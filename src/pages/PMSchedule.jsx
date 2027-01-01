@@ -20,6 +20,7 @@ import { loadPmTeams, pmTeamsSync } from '../utils/pmTeams'
 import { inspLink } from '../utils/inspLink'   // 🔗 เปิดใบตรวจจาก popup วัน (11/12)
 import { inspMeta } from '../utils/inspectionStatus'
 import { checkWrite } from '../utils/dbWrite';
+import Modal from '../components/Modal';
 import { tr, dateLocale } from '../utils/i18n';
 import PersonSelect from '../components/PersonSelect' // ชื่อคน = picker กลาง (single-source audit 2026-09-07)
 import useColumnHistory from '../utils/useColumnHistory'
@@ -704,9 +705,9 @@ function CycleModal({ rows, byName, byUid, deptWrite, onClose, onSaved }) {
   const inp = { padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 }
   const chip = (on) => ({ padding: '6px 12px', borderRadius: 16, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', border: `1.5px solid ${on ? 'var(--accent)' : 'var(--border2)'}`, background: on ? 'var(--accent-dim)' : 'var(--bg3)', color: on ? 'var(--accent)' : 'var(--text2)' })
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(520px,96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('ตั้งรอบ PM / วัน PM ครั้งถัดไป')}</div>
+    <Modal title={tr('ตั้งรอบ PM / วัน PM ครั้งถัดไป')} width={560} busy={!!(saving)} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!valid}>{tr('บันทึก')}</BusyButton></>}>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 14 }}>
           {single
             ? <>{single.eq?.name ?? '—'}{single.eq?.line_name ? ` · ${single.eq.line_name}` : ''} {tr('· รอบตอนนี้:')} <b>{single.cycleText}</b>{lastYmd ? ` · ${tr("ตรวจล่าสุด")} ${new Date(lastYmd).toLocaleDateString(dateLocale())}` : tr(" · ยังไม่เคยตรวจ")}</>
@@ -779,12 +780,8 @@ function CycleModal({ rows, byName, byUid, deptWrite, onClose, onSaved }) {
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} disabled={!valid} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: valid ? 'var(--accent)' : 'var(--bg3)', color: valid ? 'var(--accent-ink)' : 'var(--muted)', cursor: valid ? 'pointer' : 'not-allowed', fontSize: 13, fontWeight: 700 }}>{tr('บันทึก')}</BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   )
 }
 
@@ -835,9 +832,9 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
 
   const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 13 }
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(440px,96vw)' }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{<><Icon glyph="⏭" size="1em" /> {tr('เลื่อนแผน PM')}</>}</div>
+    <Modal title={<><Icon glyph="⏭" size="1em" /> {tr('เลื่อนแผน PM')}</>} width={560} busy={!!(saving)} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('บันทึก…')}>{tr('บันทึกการเลื่อน')}</BusyButton></>}>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 14 }}>{eqName}{row.eq?.line_name ? ` · ${row.eq.line_name}` : ''} {tr('· ครบกำหนดเดิม')} {curDue ? new Date(curDue).toLocaleDateString(dateLocale()) : '—'}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>{tr('เลื่อนไปวันที่')}
@@ -853,12 +850,8 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
           </div>
           <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr('* บันทึกประวัติการเลื่อนไว้ · รอบ PM ถัดไปยังนับจากวันที่ทำจริง')}</div>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('บันทึก…')} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>{tr('บันทึกการเลื่อน')}</BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   )
 }
 
@@ -1057,12 +1050,7 @@ function CalendarView({ rows, insps = [], today, onCheck, onOpenInsp }) {
 function DayModal({ sel, onClose, onCheck, onOpenInsp }) {
   return (
     /* DayModal = ดูรายการ PM ของวันนั้นอย่างเดียว ไม่มีช่องกรอก → ปิดจาก backdrop ได้ตามกฎ (UI-CONVENTIONS §5) */
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: 'min(94vw, 460px)', maxHeight: '86vh', overflowY: 'auto', padding: 18 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr(sel.label)}</div>
-          <button onClick={onClose} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: 'var(--r-md)', padding: '2px 9px', fontSize: 13, cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal title={tr(sel.label)} width={560} closeOnBackdrop onClose={onClose}>
         {/* ── ① แผนที่ครบกำหนดวันนี้ ── */}
         {sel.items.length > 0 && (
           <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', marginBottom: 6 }}>{tr('แผนที่ครบกำหนดวันนี้')}</div>
@@ -1115,8 +1103,7 @@ function DayModal({ sel, onClose, onCheck, onOpenInsp }) {
             <div style={{ color: 'var(--muted)', marginTop: 3 }}>{tr('ทำแล้วให้กด “✓ ตรวจ” เพื่อบันทึกผล · ทำไม่ได้ให้เลื่อนแผนพร้อมเหตุผล จะได้ไม่ค้างแดงไปเรื่อยๆ')}</div>
           </div>
         )}
-      </div>
-    </div>
+      </Modal>
   )
 }
 

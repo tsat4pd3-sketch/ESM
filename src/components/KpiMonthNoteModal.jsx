@@ -5,6 +5,7 @@
    · เขียนได้เมื่อ `can('kpi','manage')` (คีย์เดียวกับ RLS) · อ่านได้ทุกคน — จอนำเสนอกดดูอย่างเดียว
    · ทุก write ผ่าน checkWrite + นับแถว (กฎเหล็ก DB ข้อ 1-2) */
 import { useState } from 'react';
+import Modal from './Modal';
 import { createPortal } from 'react-dom';
 import { supabase } from '../supabaseClient';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
@@ -75,24 +76,13 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
     });
   };
 
-  const box = { background: 'var(--card)', border: '1px solid var(--border2)', borderRadius: 10, width: 'min(560px, 100%)', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', maxHeight: '90vh' };
   const chip = (active, color) => ({ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${active ? color : 'var(--border2)'}`, background: active ? `${color}22` : 'var(--bg3)', color: active ? color : 'var(--text2)' });
   /* 🔴 portal ใต้ body (16/11 · บั๊กหน้างาน "กดแท่งในกราฟที่ขยายแล้ว popup หมายเหตุไปอยู่หลังกราฟ"):
      โหมดจอของบอร์ดเป็น position:fixed zIndex 1010 = stacking context ⇒ zIndex 2000 ของ modal นี้ถูกขังอยู่ใต้ 1010
      ขณะที่ popup 🔍 (SheetZoom) portal ไป body ที่ 1900 ⇒ ซ้อนทับ · portal ออกมาเท่ากันแล้ว 2000 > 1900 จริง */
   return createPortal(
-    <div className="modal-scroll" /* ปิดจาก backdrop ได้เฉพาะตอนยังไม่พิมพ์อะไร (UI-CONVENTIONS §5) */
-      onClick={() => { if (!text.trim() && !file) onClose(); }}
-      style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div style={box} onClick={e => e.stopPropagation()}>
-        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}><Icon glyph={icon} size="1em" /> {title} · {monthText}</div>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ค่าเดือนนี้')} {valueText || '—'} {tr('· หมายเหตุ')} {notes.length} {tr('รายการ · ขอบเขต')} {ctx.scopeText}</div>
-          </div>
-          <button onClick={onClose} style={{ cursor: 'pointer', background: 'none', border: 'none', fontSize: 18, color: 'var(--muted)' }} title={tr('ปิด')}>✕</button>
-        </div>
-        <div style={{ padding: 14, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 }}>
+    <Modal title={<><Icon glyph={icon} size="1em" /> {title} · {monthText}</>} sub={<>{tr('ค่าเดือนนี้')} {valueText || '—'} {tr('· หมายเหตุ')} {notes.length} {tr('รายการ · ขอบเขต')} {ctx.scopeText}</>} width={560} closeOnBackdrop onClose={onClose}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 }}>
           {notes.length === 0 && (
             <div style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center', padding: '18px 8px' }}>
               {tr("ยังไม่มีหมายเหตุของเดือนนี้")}{canEdit ? tr(" — พิมพ์ด้านล่างเพื่อบันทึกว่าเกิดอะไรขึ้น / ทำอะไรไปแล้ว") : ''}
@@ -138,8 +128,7 @@ export default function KpiMonthNoteModal({ title, icon, monthText, valueText, n
         ) : (
           <div style={{ padding: '8px 14px', borderTop: '1px solid var(--border)', fontSize: 11.5, color: 'var(--muted)' }}>{tr('ดูอย่างเดียว — เพิ่ม/ลบหมายเหตุต้องมีสิทธิ์ kpi:manage')}</div>
         )}
-      </div>
-    </div>,
+      </Modal>,
     document.body,
   );
 }

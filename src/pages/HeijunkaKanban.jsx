@@ -1,4 +1,5 @@
 import { useMemo, useEffect, useContext, useState, useCallback, useRef } from 'react';
+import Modal from '../components/Modal';
 import { HEIJUNKA_VIEW_META } from '../utils/navSubTabs';
 import KanbanCabinet from '../components/KanbanCabinet';
 import { urlPick, urlParam, urlBool } from '../utils/urlInit';
@@ -2062,11 +2063,11 @@ function ReceiveModal({ round, parts, mode, fmt, saving, onCancel, onSubmit }) {
   const [actual, setActual] = useState(() => Object.fromEntries(netParts.map(p => [p.mat_no, p.netTotal])));
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(440px,100%)', maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 4, fontFamily: 'var(--font-display)' }}>
-          {mode === 'full' ? tr("✔️ ยืนยันรับของครบ") : tr("⚠️ บันทึกรับของไม่ครบ")}
-        </div>
+    <Modal title={mode === 'full' ? tr("✔️ ยืนยันรับของครบ") : tr("⚠️ บันทึกรับของไม่ครบ")} width={560} busy={!!(saving)} onClose={onCancel}
+      footer={<><button type="button" className="pg-btn" onClick={onCancel}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={() => onSubmit(actual)} busy={saving}>
+            {mode === 'full' ? tr('ยืนยันรับครบ') : tr('บันทึกรับไม่ครบ')}
+          </BusyButton></>}>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>{round.line_name} {tr('· รอบ')} {round.round_no}</div>
 
         {mode === 'full' ? (
@@ -2092,14 +2093,7 @@ function ReceiveModal({ round, parts, mode, fmt, saving, onCancel, onSubmit }) {
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
-          <button onClick={onCancel} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={() => onSubmit(actual)} busy={saving}
-            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: mode === 'full' ? 'var(--green)' : 'var(--amber)', color: 'var(--accent-ink)', cursor: 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: saving ? 0.6 : 1 }}>
-            {mode === 'full' ? tr('ยืนยันรับครบ') : tr('บันทึกรับไม่ครบ')}
-          </BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

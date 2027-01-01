@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext, Fragment } from 'react';
+import StdModal from '../components/Modal';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
@@ -996,7 +997,11 @@ export default function DieRegistry() {
 
       {/* ── modal: ชุดแม่พิมพ์ ── */}
       {editSet && (
-        <Modal title={editSet.id ? tr('แก้ไขชุดแม่พิมพ์') : tr('เพิ่มชุดแม่พิมพ์')} onClose={() => setEditSet(null)}>
+        <Modal title={editSet.id ? tr('แก้ไขชุดแม่พิมพ์') : tr('เพิ่มชุดแม่พิมพ์')} busy={saving} onClose={() => setEditSet(null)}
+          footer={<>
+            <button type="button" className="pg-btn" onClick={() => setEditSet(null)}>{tr('ยกเลิก')}</button>
+            <BusyButton variant="primary" busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={saveSet}>{tr('บันทึก')}</BusyButton>
+          </>}>
           <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {/* ชื่อ/เลขพาร์ท เติมอัตโนมัติจาก MAT ที่เลือก — แก้เองได้เฉพาะเมื่อ MAT ยังไม่ผูก Product Master (audit #29 · 2026-09-07) */}
             <Field fc={setCheck} name="part_name" label={tr('ชื่อพาร์ท / ชื่อชุด')} hint={editSet.mat_no && products.some(p => p.mat_no === editSet.mat_no) ? tr('จาก Product Master') : undefined}>
@@ -1082,16 +1087,16 @@ export default function DieRegistry() {
                 onChange={e => setEditSet(f => ({ ...f, note: e.target.value }))} />
             </Field>
           </div>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-            <button style={cancelBtnStyle} onClick={() => setEditSet(null)}>{tr('ยกเลิก')}</button>
-            <BusyButton bare style={saveBtnStyle} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={saveSet}>{tr('บันทึก')}</BusyButton>
-          </div>
         </Modal>
       )}
 
       {/* ── modal: แม่พิมพ์รายตัว ── */}
       {editDie && (
-        <Modal title={tr('แก้ไขแม่พิมพ์')} onClose={() => setEditDie(null)}>
+        <Modal title={tr('แก้ไขแม่พิมพ์')} busy={saving} onClose={() => setEditDie(null)}
+          footer={<>
+            <button type="button" className="pg-btn" onClick={() => setEditDie(null)}>{tr('ยกเลิก')}</button>
+            <BusyButton variant="primary" busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={saveDie}>{tr('บันทึก')}</BusyButton>
+          </>}>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10, wordBreak: 'break-word' }}>
             <b style={{ fontFamily: 'monospace', fontSize: 14, color: 'var(--text)', marginRight: 8 }}>{editDie.die_no || 'D-????'}</b>
             {editDie.machine_no}
@@ -1192,29 +1197,13 @@ export default function DieRegistry() {
           <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8 }}>
             shot {tr("สะสม")} {Number(editDie.shot_total || 0).toLocaleString()} — {tr("เป็นตัวนับจากการผลิต แก้ที่นี่ไม่ได้")}
           </div>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-            <button style={cancelBtnStyle} onClick={() => setEditDie(null)}>{tr('ยกเลิก')}</button>
-            <BusyButton bare style={saveBtnStyle} busy={saving} busyLabel={tr('กำลังบันทึก...')} onClick={saveDie}>{tr('บันทึก')}</BusyButton>
-          </div>
         </Modal>
       )}
     </Page>
   );
 }
 
-function Modal({ title, onClose, children }) {
-  return (
-    <div onClick={onClose} style={{
-      position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000,
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-    }}>
-      <div onClick={e => e.stopPropagation()} style={{
-        background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
-        padding: 18, width: 'min(720px, 100%)', maxHeight: '90vh', overflowY: 'auto',
-      }}>
-        <h3 style={{ margin: '0 0 14px', fontSize: 16, fontWeight: 800 }}>{title}</h3>
-        {children}
-      </div>
-    </div>
-  );
+/* กรอบ = <Modal> กลาง (01/01) — ฟอร์มกรอก ⇒ ไม่ปิดจากการแตะพื้นหลัง (UI §5) */
+function Modal({ title, onClose, footer, busy, children }) {
+  return <StdModal title={title} width={720} footer={footer} busy={busy} onClose={onClose}>{children}</StdModal>;
 }

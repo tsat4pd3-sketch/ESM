@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo } from 'react';
+import Modal from './Modal';
 import EqualCols, { eqTable } from './EqualCols';
 import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
@@ -301,10 +302,12 @@ export default function WipBetweenSteps() {
       })}
 
       {counting && (
-        <div className="modal-scroll" /* ไม่ปิดจาก backdrop — UI-CONVENTIONS §5: เผลอแตะพื้นหลังแล้วข้อมูลหายทั้งฟอร์ม (ปิดด้วยปุ่มยกเลิก/✕ เท่านั้น) */
-          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div onClick={e => e.stopPropagation()} style={{ ...card, width: 'min(92vw, 420px)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <b>{tr('นับจริง —')} {tr(counting.label)}</b>
+        <Modal title={<>{tr('นับจริง —')} {tr(counting.label)}</>} width={560} busy={!!(saving)} onClose={() => setCounting(null)}
+          footer={<><button type="button" className="pg-btn" disabled={saving} onClick={() => setCounting(null)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={saveCount}>
+                {<><Icon glyph="💾" size="1em" /> {tr('บันทึกยอดนับจริง')}</>}
+              </BusyButton></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}>
               {tr("กรอก")}<b>{tr('จำนวนที่นับได้จริงตอนนี้')}</b> ({tr("ของที่ผ่านขั้นนี้แล้วและยังไม่ถึงปลายทาง) — ระบบจะตั้งต้นจากเลขนี้แล้วนับใบผลิตต่อให้เอง")}
             </div>
@@ -312,16 +315,9 @@ export default function WipBetweenSteps() {
               placeholder={tr('จำนวนที่นับได้ (ชิ้น)')} style={{ padding: '8px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 14 }} />
             <input value={countNote} onChange={e => setCountNote(e.target.value)}
               placeholder={tr('หมายเหตุ (ถ้ามี)')} style={{ padding: '8px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13 }} />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button disabled={saving} onClick={() => setCounting(null)}
-                style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-              <BusyButton bare busy={saving} busyLabel={tr('กำลังบันทึก…')} onClick={saveCount}
-                style={{ padding: '7px 16px', borderRadius: 'var(--r-md)', border: 'none', background: '#16a34a', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}>
-                {<><Icon glyph="💾" size="1em" /> {tr('บันทึกยอดนับจริง')}</>}
-              </BusyButton>
-            </div>
+
           </div>
-        </div>
+</Modal>
       )}
     </div>
   );

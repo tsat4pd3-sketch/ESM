@@ -13,6 +13,7 @@
 
    ตัวจับคู่/ตัวตรวจอยู่ใน `src/utils/kpiSetup.js` (pure + มีเทส) — ห้ามคำนวณซ้ำในไฟล์นี้ */
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import Modal from './Modal';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
 import { checkWrite } from '../utils/dbWrite';
@@ -132,11 +133,9 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
 
   return (
     /* ไม่ใช่ฟอร์มที่กรอกค้าง แต่ปิดด้วยปุ่มอย่างเดียวให้เหมือนโมดัลอื่นในหน้านี้ (UI-CONVENTIONS §5) */
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(1000px, 97vw)', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
-          KPI Standard {tr("ของกลุ่ม — ปี")} {year + 543} · {scopeText || tr("ทั้งโรงงาน")}
-        </div>
+    <Modal title={<>KPI Standard {tr("ของกลุ่ม — ปี")} {year + 543} · {scopeText || tr("ทั้งโรงงาน")}</>} width={1000} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ปิด')}</button></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '4px 0 10px', lineHeight: 1.6 }}>
           {tr("ทะเบียนนี้มาจาก")} <b>{tr('KPI Guideline ของกลุ่ม')}</b> ({tr("อ่านอย่างเดียว) — ESM ไม่ได้คิดเกณฑ์เอง · หยิบข้อ")} <b style={{ color: '#ef4444' }}>{tr('บังคับ')}</b> {tr('ให้ครบ + ติ๊ก')} <b style={{ color: '#3b82f6' }}>{tr('เลือกได้')}</b> {tr("ตามภาระงานจริง แล้วถ่วงน้ำหนักรวมให้เป็น")} <b>{KPI_TOTAL_WEIGHT}</b> {tr("ที่ตาราง")} KPI
         </div>
@@ -256,10 +255,8 @@ export default function KpiStandardModal({ year, scopeCols = {}, scopeText = '',
           </>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
-          <button onClick={onClose} style={{ ...btn, padding: '6px 16px', fontSize: 12.5 }}>{tr('ปิด')}</button>
-        </div>
+
       </div>
-    </div>
+</Modal>
   );
 }

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import Modal from './Modal';
 import { supabaseDR } from '../supabaseClient';
 import { can } from '../utils/permissions';
 import { loadProcessTypes } from '../utils/processTypes';
@@ -121,9 +122,9 @@ export default function ProcessTypeSetup({ role }) {
       </div>
 
       {editing && form && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 560px)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>{editing === 'new' ? <><Icon glyph="➕" size="1em" /> {tr("เพิ่มกระบวนการ")}</> : `${tr("แก้ไข")} ${form.label}`}</div>
+        <Modal title={editing === 'new' ? <><Icon glyph="➕" size="1em" /> {tr("เพิ่มกระบวนการ")}</> : `${tr("แก้ไข")} ${form.label}`} width={560} z={3000} busy={!!(saving)} onClose={() => setEditing(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setEditing(null)}>{tr('ยกเลิก')}</button>
+                <BusyButton variant="primary" onClick={handleSave} busy={saving}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton></>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
                 <Field label={tr('ชื่อกระบวนการ')} fc={fc} name="label">
@@ -149,13 +150,9 @@ export default function ProcessTypeSetup({ role }) {
                 <input type="checkbox" checked={form.is_active !== false} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} style={{ width: 'auto' }} />
                 {tr('ใช้งานอยู่')}
               </label>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <button onClick={() => setEditing(null)} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
-                <BusyButton bare onClick={handleSave} busy={saving} style={saveBtnStyle}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton>
-              </div>
+
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   );

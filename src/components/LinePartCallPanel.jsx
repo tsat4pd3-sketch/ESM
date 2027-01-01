@@ -25,6 +25,7 @@
    ⚠️ ใบขอเติมอยู่ **Main** ส่วนสต็อกอยู่ **DR** — คนละ client อย่าสลับ
 ═══════════════════════════════════════════════════════════════════════════════ */
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import Modal from './Modal';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { countedQty } from '../utils/countedQty';
 import { loadStorageLocations } from '../utils/useStorageLocations';
@@ -1070,17 +1071,15 @@ function LevelSetupModal({ lineName, lines = [], upMats = [], levels, onHand, re
   const shown = rows.filter(r => !q.trim() || r.mat_no.toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      {/* ⚠️ ไม่ปิดจากการคลิกพื้นหลัง — กรอกตัวเลขหลายสิบช่องแล้วเผลอแตะ = หายทั้งหมด (UI-CONVENTIONS §5) */}
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(820px, 96vw)', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border2)' }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('ตั้งจุดเรียกเติม —')} {lineName}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, lineHeight: 1.6 }}>
-            {tr("เหลือถึง")} <b>min</b> {tr('เมื่อไหร่ ระบบจะเสนอให้เบิก ·')} <b>max</b> {tr("ใช้คำนวณว่าเบิกเท่าไหร่ (เติมให้เต็ม")})
+    <Modal title={<>{tr('ตั้งจุดเรียกเติม —')} {lineName}</>}
+      sub={<>{tr("เหลือถึง")} <b>min</b> {tr('เมื่อไหร่ ระบบจะเสนอให้เบิก ·')} <b>max</b> {tr("ใช้คำนวณว่าเบิกเท่าไหร่ (เติมให้เต็ม")})
             <br />{tr("ไม่กรอก")} min = <b>{tr('ไม่เฝ้าพาร์ทนั้น')}</b> {tr("ระบบจะไม่เตือนเลย — คนที่ยืนหน้าไลน์เป็นคนรู้ว่าควรตั้งเท่าไหร่")}
-            <br />{<><Icon glyph="🏭" size="1em" /> {tr('พาร์ทที่')}</>} <b>{tr('ไลน์นี้ผลิตเอง')}</b> {tr('เทียบกับ')}<b>{tr('ยอดคลัง')}</b> ({tr("เบอร์ 1 = FG WAREHOUSE · เบอร์ 2 = STORE ตามกฎรับเข้า) แล้วเตือนให้")}<b>{tr('ผลิตเติม')}</b> — {tr("ไม่ใช่เบิก · ขั้นต่ำ/สูงสุดของพาร์ทพวกนี้")} <b>{tr('แก้ที่ /planner-sales แท็บ คำนวณ Kanban')}</b> {tr("ที่เดียว (ที่นี่อ่านอย่างเดียว")})
-          </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <br />{<><Icon glyph="🏭" size="1em" /> {tr('พาร์ทที่')}</>} <b>{tr('ไลน์นี้ผลิตเอง')}</b> {tr('เทียบกับ')}<b>{tr('ยอดคลัง')}</b> ({tr("เบอร์ 1 = FG WAREHOUSE · เบอร์ 2 = STORE ตามกฎรับเข้า) แล้วเตือนให้")}<b>{tr('ผลิตเติม')}</b> — {tr("ไม่ใช่เบิก · ขั้นต่ำ/สูงสุดของพาร์ทพวกนี้")} <b>{tr('แก้ที่ /planner-sales แท็บ คำนวณ Kanban')}</b> {tr("ที่เดียว (ที่นี่อ่านอย่างเดียว")})</>} width={820} z={3000} busy={saving} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')}>
+            {tr('บันทึก')}
+          </BusyButton></>}>
+<div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {/* ⚠️ input ใน flex row ต้องกำหนด width เอง — index.css ตั้ง input{width:100%} จะดันปุ่มแตกแถว */}
             <input value={q} onChange={e => setQ(e.target.value)} placeholder={tr('ค้นหารหัสพาร์ท')}
               style={{ width: 200, padding: '5px 10px', borderRadius: 'var(--ctl-r)', fontSize: 12 }} />
@@ -1092,8 +1091,7 @@ function LevelSetupModal({ lineName, lines = [], upMats = [], levels, onHand, re
               onChange={({ mat_no, opt, known }) => { setNewMat(mat_no); setNewMatKnown(!!opt && known !== false); }} />
             <button onClick={addMat} style={{ fontSize: 12, padding: '5px 12px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>{tr('+ เพิ่ม')}</button>
           </div>
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '10px 18px' }}>
+        <div style={{ marginTop: 10 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'left' }}>
               <th style={{ padding: '4px 0' }}>{tr('รหัสพาร์ท')}</th>
@@ -1132,13 +1130,7 @@ function LevelSetupModal({ lineName, lines = [], upMats = [], levels, onHand, re
           </table>
           {!shown.length && <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>{tr('ไม่มีพาร์ทที่ตรงกับคำค้น')}</div>}
         </div>
-        <div style={{ padding: '12px 18px', borderTop: '1px solid var(--border2)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={{ fontSize: 12.5, padding: '7px 16px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', color: 'var(--text2)' }}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} busy={saving} busyLabel={tr('กำลังบันทึก…')} style={{ fontSize: 12.5, fontWeight: 800, padding: '7px 18px', borderRadius: 'var(--r-md)', cursor: 'pointer', background: 'var(--accent)', border: 'none', color: 'var(--accent-ink)' }}>
-            {tr('บันทึก')}
-          </BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

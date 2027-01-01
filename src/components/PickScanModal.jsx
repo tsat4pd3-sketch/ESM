@@ -17,7 +17,8 @@
  *
  * กติกา UI: modal มีช่องกรอก → ไม่ปิดจาก backdrop (§5) · zIndex 2300 (ScanModal ซ้อนบน 2400)
  */
-import InfoBoxes, { MODAL_W } from './InfoBoxes';
+import InfoBoxes from './InfoBoxes';
+import Modal from './Modal';
 import { useState, useCallback } from 'react';
 import ScanModal from './ScanModal';
 import { qtyUnit, isCoilUom } from '../utils/coilUom';
@@ -78,13 +79,7 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
   return (
     <>
       {/* ไม่ปิดจาก backdrop — มีช่องกรอกจำนวน/เหตุผล (UI-CONVENTIONS §5) */}
-      <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, paddingBottom: 'calc(16px + var(--mnav-h, 0px))' }}>
-        <div onClick={e => e.stopPropagation()} className="modal-scroll"
-          style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: MODAL_W, maxHeight: 'calc(92vh - var(--mnav-h, 0px))', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, fontSize: 16, color: 'var(--text)' }}>{tr('เริ่มเตรียม — สแกนยืนยันของที่หยิบ')}</h3>
-            <button onClick={onClose} className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>✕</button>
-          </div>
+      <Modal title={tr('เริ่มเตรียม — สแกนยืนยันของที่หยิบ')} width={560} z={2300} onClose={onClose}>
 
           {/* 📐 08/12 — กล่องข้อมูลมาตรฐาน (InfoBoxes): ชื่อพาร์ทเต็มแถว · จำนวน/ปลายทาง 2 คอลัมน์เท่ากัน */}
           <InfoBoxes style={{ marginTop: 12 }} items={[
@@ -180,8 +175,7 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
               )}
             </div>
           )}
-        </div>
-      </div>
+        </Modal>
 
       {scanOpen && (
         <ScanModal title={tr('สแกนพาร์ทที่หยิบ')} hint={`${tr("ยิงป้าย/บาร์โค้ดบนกล่องหรือบัตร — ใบนี้ต้องการ")} ${request?.mat_no || ''}`}

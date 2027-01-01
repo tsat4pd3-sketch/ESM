@@ -11,9 +11,9 @@
  *
  * กติกา UI: modal มีฟอร์ม → ไม่ปิดจาก backdrop (§5) · zIndex 2300 (ScanModal ซ้อนบนที่ 2400)
  */
-import InfoBoxes, { MODAL_W } from './InfoBoxes';
+import InfoBoxes from './InfoBoxes';
+import Modal from './Modal';
 import { useState, useMemo, useCallback } from 'react';
-import useIsMobile from '../utils/useIsMobile';
 import ScanModal from './ScanModal';
 import { resolveDeliveryPoint } from '../utils/qrCode';
 import { sapPendingFields } from '../utils/sapPending';
@@ -21,15 +21,14 @@ import { pointsForRequest, pointLabel, checkDeliveryPoint, buildDeliverPayload, 
 
 import { tr } from '../utils/i18n';
 import BusyButton from './BusyButton';
+import { storeBtn } from '../utils/storeUi';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
-const btn = (bg, color, border = 'transparent', disabled = false) => ({
-  padding: '9px 16px', borderRadius: 8, border: `1px solid ${border}`, background: bg, color,
-  fontSize: 13, fontWeight: 800, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
-  fontFamily: 'var(--font-body)',
-});
+/* 📐 สัดส่วนปุ่มเดียวกับ <PickScanModal> (01/01) — สูง 44px · ปุ่มสแกนเต็มแถว · ท้าย ปุ่มรอง 1 : ปุ่มหลัก 2 */
+const sideBtn = () => storeBtn('secondary', { flex: '1 1 0', minWidth: 0 });
+const mainBtn = (off, extra = {}) => storeBtn('primary', { flex: '2 1 0', minWidth: 0, ...extra,
+  ...(off ? { background: 'var(--bg3)', color: 'var(--muted)', border: '1px solid var(--border2)', cursor: 'not-allowed', opacity: 1 } : {}) });
 
 export default function DeliverScanModal({ request, points = [], canOverride = false, fullName, busy = false, onConfirm, onLogEvent, onClose }) {
-  const isMobile = useIsMobile();
   const [scanOpen, setScanOpen] = useState(false);
   const [result, setResult]     = useState(null);      // ผล checkDeliveryPoint ล่าสุด (ok หรือที่บล็อก)
   const [overriding, setOverriding] = useState(false);
@@ -84,13 +83,7 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
   return (
     <>
       {/* ไม่ปิดจาก backdrop — โมดัลมีช่องกรอกเหตุผล (UI-CONVENTIONS §5) */}
-      <div style={{ position: 'fixed', inset: 0, zIndex: 2300, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, paddingBottom: 'calc(16px + var(--mnav-h, 0px))' }}>
-        <div onClick={e => e.stopPropagation()} className="modal-scroll"
-          style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: MODAL_W, maxHeight: 'calc(92vh - var(--mnav-h, 0px))', overflowY: 'auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, fontSize: 16, color: 'var(--text)' }}>{tr('ถึงไลน์แล้ว — สแกนจุดส่งก่อนปิดใบ')}</h3>
-            <button onClick={onClose} className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>✕</button>
-          </div>
+      <Modal title={tr('ถึงไลน์แล้ว — สแกนจุดส่งก่อนปิดใบ')} width={560} z={2300} onClose={onClose}>
 
           {/* ใบที่กำลังทำ — พาร์ท + จำนวน + ปลายทาง ต้องเห็นชัด (กันกดผิดใบในลิสต์) */}
           {/* 📐 08/12 — กล่องข้อมูลมาตรฐาน (InfoBoxes): ชื่อพาร์ทเต็มแถว · จำนวน/ปลายทาง 2 คอลัมน์เท่ากัน */}
@@ -129,8 +122,8 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
                 <span style={{ color: 'var(--text2)' }}>{tr('ให้หัวหน้าไลน์ตั้งที่ ⚙️ ตั้งค่าผังไลน์ → 🎯 จุดส่งงาน แล้วพิมพ์ป้ายที่ 🏷️ พิมพ์ป้าย QR')}</span>
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
-                <button onClick={onClose} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('ยกเลิก')}</button>
-                <BusyButton bare onClick={confirmNoPoint} busy={busy} style={{ ...btn('#f59e0b', '#1a1200', 'transparent', busy), flex: isMobile ? '1 1 auto' : undefined }}>{tr('🚚 ส่งแล้ว (ตรวจจุดไม่ได้)')}</BusyButton>
+                <button onClick={onClose} disabled={busy} style={sideBtn()}>{tr('ยกเลิก')}</button>
+                <BusyButton bare onClick={confirmNoPoint} busy={busy} style={mainBtn(false, { background: 'var(--amber)', color: '#1a1200' })}>{tr('🚚 ส่งแล้ว (ตรวจจุดไม่ได้)')}</BusyButton>
               </div>
             </div>
           ) : (
@@ -152,20 +145,18 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
                 </div>
               )}
 
-              {!overriding && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {/* 📱 09/12 มือถือ: ปุ่มสแกนเต็มแถวบน · แถวล่าง ยกเลิกแคบ + ยืนยันยืดเต็ม (user เคาะ) */}
-                  <button onClick={() => setScanOpen(true)} disabled={busy} style={{ ...btn('var(--accent)', 'var(--accent-ink)', 'transparent', busy), flex: isMobile ? '1 1 100%' : undefined }}>
-                    {ok ? tr('สแกนใหม่') : tr('สแกน QR จุดส่ง')}
-                  </button>
-                  {!isMobile && <div style={{ flex: 1 }} />}
-                  <button onClick={onClose} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('ยกเลิก')}</button>
+              {!overriding && (<>
+                <button onClick={() => setScanOpen(true)} disabled={busy} style={storeBtn(ok ? 'secondary' : 'primary', { width: '100%', marginTop: 12 })}>
+                  {ok ? tr('สแกนใหม่') : tr('สแกน QR จุดส่ง')}
+                </button>
+                <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+                  <button onClick={onClose} disabled={busy} style={sideBtn()}>{tr('ยกเลิก')}</button>
                   {/* ปุ่มยืนยัน disabled จนกว่าจะสแกนผ่าน — ไม่ใช่เตือนทีหลัง */}
-                  <BusyButton bare onClick={confirmScanned} disabled={!ok || busy} style={{ ...btn(ok ? '#22c55e' : 'var(--bg3)', ok ? '#04140a' : 'var(--muted)', 'transparent', !ok || busy), flex: isMobile ? '1 1 auto' : undefined }}>
+                  <BusyButton bare onClick={confirmScanned} busy={busy} disabled={!ok} style={mainBtn(!ok)}>
                     {tr('🚚 ยืนยันส่งแล้ว')}
                   </BusyButton>
                 </div>
-              )}
+              </>)}
 
               {/* ทางออกเมื่อสแกนไม่ได้/ถูกบล็อก — ต้องมี ไม่งั้นคนเลี่ยงกลับไป LINE chat · แต่ต้องถูกบันทึก */}
               {!ok && (
@@ -173,7 +164,7 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
                   {canOverride ? (
                     !overriding ? (
                       <button onClick={() => setOverriding(true)} disabled={busy}
-                        style={{ background: 'none', border: 'none', color: 'var(--red)', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 0 }}>
+                        style={storeBtn('secondary', { width: '100%', background: 'transparent', color: 'var(--red)', border: '1px solid var(--red-line)', fontSize: 12.5, fontWeight: 700 })}>
                         {tr('สแกนไม่ได้ / ป้ายหาย → ปลดบล็อกโดยหัวหน้า (บันทึกชื่อ+เหตุผล)')}
                       </button>
                     ) : (
@@ -188,10 +179,10 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
                           placeholder={reasonKey === 'other' ? tr('ระบุเหตุผล (บังคับ)') : tr('รายละเอียดเพิ่มเติม (ไม่บังคับ)')}
                           style={{ width: '100%', marginTop: 6, padding: '8px 10px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 13 }} />
                         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>{tr('ผู้ปลด:')} {fullName || '—'}</div>
-                        <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-end' }}>
-                          <button onClick={() => setOverriding(false)} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('กลับไปสแกน')}</button>
+                        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                          <button onClick={() => setOverriding(false)} disabled={busy} style={sideBtn()}>{tr('กลับไปสแกน')}</button>
                           <BusyButton bare onClick={confirmOverride} disabled={busy || !overrideReasonOk(reasonKey, reasonNote)}
-                            style={btn('#ef4444', '#fff', 'transparent', busy || !overrideReasonOk(reasonKey, reasonNote))}>
+                            style={mainBtn(!overrideReasonOk(reasonKey, reasonNote), { background: 'var(--red)', color: '#fff' })}>
                             {tr('🔓 ปลดบล็อก + ส่งแล้ว')}
                           </BusyButton>
                         </div>
@@ -206,8 +197,7 @@ export default function DeliverScanModal({ request, points = [], canOverride = f
               )}
             </div>
           )}
-        </div>
-      </div>
+        </Modal>
 
       {scanOpen && (
         <ScanModal title={tr('สแกน QR จุดส่งงาน')} hint={`${tr("ยิงป้าย 🎯 ที่ติดหน้าไลน์")} ${request?.line_name || ''} — ${tr("หรือพิมพ์รหัสสั้นบนป้าย")}`}

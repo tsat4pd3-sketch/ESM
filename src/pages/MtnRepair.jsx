@@ -5,6 +5,7 @@
              → 6 รับมอบ/ติดตาม → 7 อนุมัติปิด (Close MO)
    สิทธิ์ (role_permissions): mtn_repair:report/service/qa/approve/manage_master · ดู docs/PERMISSIONS-DESIGN.md */
 import { esc } from '../lib/printHelpers.js';
+import StdModal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import { fmtHourMin as fmtMin } from '../utils/duration';
 import { sortLike } from '../utils/listOrder';
@@ -476,20 +477,11 @@ async function confirmDiscard() {
  *  (30/10 I/O 12 หลัก · 03/11 PR SAP 10 หลัก) เจ้าของค่า = `utils/mtnMoForm.js` */
 const IO_DIGITS = MO_IO_DIGITS;
 
-function ModalShell({ title, onClose, children, wide, dirty }) {
-  const askClose = async () => { if (dirty && !await confirmDiscard()) return; onClose(); };
-  return (
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '4vh 2vw' }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: wide ? 'min(96vw, 1200px)' : 'min(96vw, 640px)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, background: 'var(--card)', zIndex: 1 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{title}</div>
-          <button onClick={askClose} aria-label={trI18n('ปิด')} style={{ background: 'none', border: 'none', fontSize: 22, color: 'var(--muted)', cursor: 'pointer', lineHeight: 1 }}>✕</button>
-        </div>
-        <div style={{ padding: 18 }}>{children}</div>
-      </div>
-    </div>
-  );
-}
+/* กรอบ = `<Modal>` กลาง (UI §6.51) — ตัวนี้แค่ตั้งค่าเริ่มของหน้านี้ */
+const ModalShell = ({ title, onClose, children, wide, dirty }) => (
+  <StdModal title={title} onClose={onClose} width={wide ? 1200 : 640} z={3000} dirty={!!dirty}
+    confirmText={trI18n("ปิดหน้าต่างนี้? ข้อมูลที่กรอกไว้ยังไม่ได้บันทึก — จะหายทั้งหมด")}>{children}</StdModal>
+);
 const Field = ({ label, required, children }) => (
   <div><label style={lbl}>{label}{required && <span style={{ color: 'var(--red)' }}> *</span>}</label>{children}</div>
 );

@@ -13,6 +13,7 @@
   — builder ห้าม import รูปเอง (เหตุผลใน monthlyReviewPptx.js)
 */
 import { sortLike } from '../utils/listOrder';
+import Modal from './Modal';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import { useState, useEffect, useMemo, useContext, useRef } from 'react';
 import { supabase } from '../supabaseClient';
@@ -207,12 +208,11 @@ export default function MonthlyReviewExport({ onClose }) {
   const lb = { fontSize: 12, color: 'var(--muted)', marginBottom: 4, fontWeight: 700 };
   const rowSt = { display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 };
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 640px)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 16, fontWeight: 900 }}>Monthly Performance Review (.pptx)</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal title={'Monthly Performance Review (.pptx)'} width={640} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+            <button type="button" className="pg-btn primary" onClick={handleGenerate} disabled={busy}>
+              {busy ? tr('⏳ กำลังสร้าง…') : <><Icon glyph="📽️" size="1em" /> {tr('สร้างไฟล์ .pptx')}</>}
+            </button></>}>
         <div style={{ display: 'grid', gap: 12 }}>
           <div>
             <div style={lb}>{tr('รูปแบบเด็ค')}</div>
@@ -320,14 +320,8 @@ export default function MonthlyReviewExport({ onClose }) {
             Top Defects → <b>{tr('Loss Analysis (6 Big Losses / 8 Wastes + มูลค่าเป็นบาท)')}</b> →
             Focus {tr("เดือนถัดไป · ไฟล์เปิดแก้/เติม story ต่อใน PowerPoint ได้ก่อนขึ้นประชุม")}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button onClick={onClose} disabled={busy} style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontWeight: 700 }}>{tr('ยกเลิก')}</button>
-            <button onClick={handleGenerate} disabled={busy} style={{ padding: '9px 22px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.7 : 1 }}>
-              {busy ? tr('⏳ กำลังสร้าง…') : <><Icon glyph="📽️" size="1em" /> {tr('สร้างไฟล์ .pptx')}</>}
-            </button>
-          </div>
+
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 }

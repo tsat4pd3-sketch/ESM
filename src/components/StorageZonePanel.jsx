@@ -10,6 +10,7 @@
  * ⚠️ เปลี่ยนชื่อโซน = cascade ชื่อกรอบบนผังรวม (factory_line_regions ฝั่ง Main) — พลาดต้อง toast ห้ามเงียบ
  */
 import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import Modal from './Modal';
 import { useNavigate } from 'react-router-dom';
 import MatLabel from './MatLabel';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -297,10 +298,10 @@ function ZoneFormModal({ zone, initialName, parts, stockByMat, onClose, onSaved 
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      {/* ⚠️ ห้ามเติม onClick={onClose} ที่ backdrop — ฟอร์มมีข้อมูลค้าง เผลอแตะแล้วหาย (UI-CONVENTIONS §5) */}
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: 18, display: 'grid', gap: 10, alignContent: 'start' }}>
-        <b style={{ fontSize: 15 }}>{zone ? `${tr("แก้โซน")}: ${zone.name}` : <><Icon glyph="➕" size="1em" /> {tr("เพิ่มโซนจัดเก็บ")}</>}</b>
+    <Modal title={zone ? `${tr("แก้โซน")}: ${zone.name}` : <><Icon glyph="➕" size="1em" /> {tr("เพิ่มโซนจัดเก็บ")}</>} width={680} z={3000} busy={!!(busy)} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose} disabled={busy}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <label style={lbl}>{tr("ชื่อโซน (= ชื่อกรอบบนผังรวม")})
             <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น FG OUT LANE 1')} />
@@ -351,12 +352,9 @@ function ZoneFormModal({ zone, initialName, parts, stockByMat, onClose, onSaved 
           </label>
         )}
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={btnSec} disabled={busy}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} style={btnPri} busy={busy} busyLabel={tr('กำลังบันทึก…')}><><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</></BusyButton>
-        </div>
+
       </div>
-    </div>
+</Modal>
   );
 }
 

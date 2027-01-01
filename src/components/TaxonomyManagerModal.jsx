@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
+import Modal from './Modal'
 import { supabaseDR } from '../supabaseClient'
 import { toast } from './Toast'
 import { pickUnusedColor } from '../utils/colorPick'
@@ -108,17 +108,13 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
   const lbl = { fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', display: 'block', marginBottom: 4 }
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      {/* modal มีฟอร์มกรอกข้อมูล — ห้ามปิดจากคลิก backdrop (ข้อมูลที่พิมพ์อยู่จะหาย) ปิดจากปุ่ม × เท่านั้น */}
-      <div style={{ position: 'absolute', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)' }} />
-      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}
-        style={{ position: 'relative', zIndex: 10, width: '100%', maxWidth: 480, maxHeight: '88vh', display: 'flex', flexDirection: 'column', borderRadius: 12, background: 'var(--bg2-surf)', border: '1px solid var(--border2)', boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h2 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', margin: 0, fontFamily: 'var(--font-display)' }}>{title}</h2>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>×</button>
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+    /* มีฟอร์มกรอกข้อมูล — ไม่ปิดจากพื้นหลัง (ค่าเริ่มของ <Modal>) */
+    <Modal title={title} onClose={onClose} busy={saving} footer={editing
+      ? <>
+          <button type="button" className="pg-btn" onClick={() => setEditing(null)}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr('บันทึก...')}>{tr('บันทึก')}</BusyButton>
+        </>
+      : <button type="button" className="pg-btn primary" onClick={openNew}>{tr('+ เพิ่มรายการ')}</button>}>
           {loading ? (
             <div style={{ textAlign: 'center', padding: 30, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
           ) : (
@@ -198,20 +194,8 @@ export default function TaxonomyManagerModal({ table, title, extraField = 'color
                   <input type="checkbox" checked={form.is_active} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} /> {tr('ใช้งาน')}
                 </label>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => setEditing(null)} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg2-surf)', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>{tr('ยกเลิก')}</button>
-                <BusyButton bare onClick={save} busy={saving} busyLabel={tr('บันทึก...')} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
-              </div>
             </div>
           )}
-        </div>
-
-        {!editing && (
-          <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)' }}>
-            <button onClick={openNew} style={{ width: '100%', padding: '9px 0', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{tr('+ เพิ่มรายการ')}</button>
-          </div>
-        )}
-      </motion.div>
-    </div>
+    </Modal>
   )
 }

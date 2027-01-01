@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext, useRef } from 'react';
+import Modal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import { PLANNER_SALES_TABS, PLANNER_MOVED_TABS } from '../utils/navSubTabs';
 import SalesGroupDashboard from '../components/SalesGroupDashboard';
@@ -1848,9 +1849,12 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
 
       {/* (#1) Modal จับคู่เลขพาร์ทลูกค้า → เลข SAP ภายใน — ฟอร์มกรอกหลายสิบแถว ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) */}
       {mapModal && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(760px,100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 16, fontWeight: 800, fontFamily: 'var(--font-display)', marginBottom: 4 }}>{tr('จับคู่เลขพาร์ทลูกค้า → เลข SAP ภายใน')}</div>
+        <Modal title={tr('จับคู่เลขพาร์ทลูกค้า → เลข SAP ภายใน')} width={760} onClose={() => setMapModal(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setMapModal(false)}>{tr('ปิด')}</button>
+              <button type="button" className="pg-btn primary" onClick={doMapping} disabled={mapping || Object.values(mapSel).filter(v => v && drMap[v]).length === 0}>
+                {mapping ? '...' : `${tr("จับคู่")} (${Object.values(mapSel).filter(v => v && drMap[v]).length})`}
+              </button></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
               {tr("เลือกเลข SAP ภายในให้แต่ละพาร์ท → ระบบเขียน")} <b>p_no</b> {tr('ให้ Product Master (ใช้ auto-map รอบอัพโหลดถัดไป) และแก้ forecast เดิมให้ชี้เลข SAP ทันที ·')} <b>{Object.values(mapSel).filter(Boolean).length}</b> {tr("เลือกแล้ว · = ระบบแนะนำจาก base part (กดชิปเขียวเพื่อเติม")})
             </div>
@@ -1892,22 +1896,17 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
               </SortTable>
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>{tr('* พาร์ทที่ยังไม่มีเลข SAP ในระบบเลย ต้องไปเพิ่มที่ Product Master ก่อน แล้วค่อยกลับมาจับคู่')}</div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-              <button onClick={() => setMapModal(false)} style={{ ...btn(false) }}>{tr('ปิด')}</button>
-              <button onClick={doMapping} disabled={mapping || Object.values(mapSel).filter(v => v && drMap[v]).length === 0}
-                style={{ ...btn(true), opacity: mapping || Object.values(mapSel).filter(v => v && drMap[v]).length === 0 ? 0.5 : 1 }}>
-                {mapping ? '...' : `${tr("จับคู่")} (${Object.values(mapSel).filter(v => v && drMap[v]).length})`}
-              </button>
-            </div>
+
           </div>
-        </div>
+</Modal>
       )}
 
       {/* Preview & Apply (แสดงอย่างเดียว ปิดจากปุ่ม/นอกกรอบได้) */}
       {preview && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={() => setPreview(null)}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 22, width: 'min(680px,100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 16, fontWeight: 800, fontFamily: 'var(--font-display)', marginBottom: 4 }}>{tr('ยืนยันอัปเดต Kanban —')} {changedRows.length} {tr('รายการ')}</div>
+        <Modal title={<>{tr('ยืนยันอัปเดต Kanban —')} {changedRows.length} {tr('รายการ')}</>} width={680} busy={applying} closeOnBackdrop onClose={() => setPreview(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setPreview(null)}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={doApply} disabled={applying}>{applying ? '...' : `${tr("ยืนยัน")} Apply (${changedRows.length})`}</button></>}>
+<div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
               {tr("เขียนค่า")} Min/Max/Total + <b>{tr('ขนาดล็อต')}</b> {tr("ใหม่เข้า kanban_standards (ระบบดึงทั้งองค์กรใช้ต่อทันที")})
               <div style={{ marginTop: 3 }}>⚠️ <b>{tr('ขนาดล็อต')}</b> {tr("คือตัวที่ระบบใช้ตัดสินว่าสะสมความต้องการครบเมื่อไหร่ถึงออกใบสั่ง — ตั้งเล็กเกินจริง = ใบสั่งพุ่งเป็นร้อยใบ")}</div>
@@ -1935,12 +1934,9 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
                 </tbody>
               </SortTable>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-              <button onClick={() => setPreview(null)} style={{ ...btn(false) }}>{tr('ยกเลิก')}</button>
-              <button onClick={doApply} disabled={applying} style={{ ...btn(true), opacity: applying ? 0.6 : 1 }}>{applying ? '...' : `${tr("ยืนยัน")} Apply (${changedRows.length})`}</button>
-            </div>
+
           </div>
-        </div>
+</Modal>
       )}
     </div>
   );

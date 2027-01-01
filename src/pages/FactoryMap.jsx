@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useContext, useRef, useCallback, useMemo, Fragment } from 'react';
+import Modal from '../components/Modal';
 import { sortLineNames } from '../utils/lineHierarchy';
 import { useNavigate, Link } from 'react-router-dom';
 import { acceptImageFile } from '../utils/acceptImageFile';
@@ -4043,15 +4044,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         const plain = rows.length ? rows.reduce((a, r) => a + r.oee, 0) / rows.length : null;
         const sh = (v) => v === 'day' ? tr("เช้า") : v === 'night' ? tr("ดึก") : (v || '—');
         return (
-          <div onClick={() => setOeeExplain(null)} style={{ position: 'fixed', inset: 0, zIndex: 2100, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: '100%', maxWidth: 660, maxHeight: '90vh', overflowY: 'auto', padding: '20px 22px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 4 }}>
-                <div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)' }}>{oeeExplain.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{tr('ค่าเฉลี่ยถ่วงน้ำหนัก — ไม่ใช่เอา % มาบวกกันแล้วหาร')}</div>
-                </div>
-                <button type="button" className="pg-btn sm pg-btn-icon" onClick={() => setOeeExplain(null)} style={{ width: 30 }}>✕</button>
-              </div>
+          <Modal title={oeeExplain.title} sub={tr('ค่าเฉลี่ยถ่วงน้ำหนัก — ไม่ใช่เอา % มาบวกกันแล้วหาร')} width={660} z={2100} closeOnBackdrop onClose={() => setOeeExplain(null)}>
 
               {/* สูตร */}
               <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 12px', margin: '12px 0 14px', fontSize: 12.5, color: 'var(--text2)', lineHeight: 1.7 }}>
@@ -4106,8 +4099,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 12, lineHeight: 1.7 }}>
                 <b style={{ color: 'var(--text2)' }}>{tr('ทำไมต่างกัน:')}</b> {tr("กะที่เดินเครื่องนานกว่า (หรือไลน์ที่เปิดหลายกะ) มีผลต่อผลงานรวมมากกว่า ถ้าเฉลี่ยเท่าๆ กัน กะสั้นๆ จะถ่วงเท่ากะเต็มวัน — ตัวเลขจะสวยหรือแย่เกินจริง · กะที่ไม่มีผลผลิต (OEE ว่าง) ไม่ถูกนับ")}
               </div>
-            </div>
-          </div>
+            </Modal>
         );
       })()}
 
@@ -4537,15 +4529,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         rows.sort((a, b) => { const ap = a.r.target > 0 ? a.r.actual / a.r.target : 2; const bp = b.r.target > 0 ? b.r.actual / b.r.target : 2; return ap - bp; });
         const ppct = parent.target > 0 ? Math.round(parent.actual / parent.target * 100) : null;
         return (
-          <div onClick={() => setReviewDetail(null)} style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '20px 22px', width: '100%', maxWidth: 620, maxHeight: '90vh', overflowY: 'auto' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                <div>
-                  <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>{reviewDetail}</div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{tr('แยกตามไลน์ย่อย ·')} {fmtThaiDate(reviewDate)} {tr('(ทั้งวัน)')}</div>
-                </div>
-                <button type="button" className="pg-btn sm pg-btn-icon" onClick={() => setReviewDetail(null)} style={{ width: 30 }}>✕</button>
-              </div>
+          <Modal title={reviewDetail} sub={<>{tr('แยกตามไลน์ย่อย ·')} {fmtThaiDate(reviewDate)} {tr('(ทั้งวัน)')}</>} width={620} closeOnBackdrop onClose={() => setReviewDetail(null)}>
               {/* ยอดรวมทั้งกลุ่ม */}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', padding: '10px 12px', margin: '10px 0 14px' }}>
                 <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{tr('รวมทั้งกลุ่ม')}</div>
@@ -4586,22 +4570,14 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 })}
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 12, textAlign: 'center' }}>{tr('แตะไลน์ย่อยเพื่อเปิดผังไลน์พร้อมพนักงาน')}</div>
-            </div>
-          </div>
+            </Modal>
         );
       })()}
 
       {detailLine && (() => {
         const st = stOf(detailLine); const kids = childrenOf[detailLine] || [];
         return (
-          <div onClick={() => setDetailLine(null)} style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '20px 22px', width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>
-                  {st.dtActive && <span className="dt-alarm-icon" style={{ color: 'var(--red)' }}>🔴 </span>}{detailLine}
-                </div>
-                <button type="button" className="pg-btn sm pg-btn-icon" onClick={() => setDetailLine(null)} style={{ width: 30 }}>✕</button>
-              </div>
+          <Modal title={<>{st.dtActive && <span className="dt-alarm-icon" style={{ color: 'var(--red)' }}>🔴 </span>}{detailLine}</>} width={560} closeOnBackdrop onClose={() => setDetailLine(null)}>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>{tr('รายละเอียดทุกมุมมอง — วันงานปัจจุบัน')}{kids.length ? ` · ${tr("รวมยอดไลน์ลูก")} ${kids.length} ${tr("ไลน์")}` : ''}</div>
 
               {/* การ์ดทุก metric */}
@@ -4657,8 +4633,7 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>{tr('* คน/PM มักผูกกับไลน์แม่ (ลูกเป็น 0) · ผลิต/DT/NG อาจอยู่ที่ไลน์ลูก — การ์ดด้านบนรวมให้แล้ว')}</div>
                 </div>
               )}
-            </div>
-          </div>
+            </Modal>
         );
       })()}
 
@@ -4667,14 +4642,11 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
         const z = storeZoneModal; const f = z.fill; const km = zoneKindMeta(z.kind);
         const stColor = { good: 'var(--accent)', ok: 'var(--amber)', bad: 'var(--red)', idle: 'var(--muted)' }[z.cat] || 'var(--muted)';
         return (
-          <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={() => setStoreZoneModal(null)}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: `1px solid ${stColor}`, borderRadius: 'var(--r-lg)', padding: '20px 22px', width: '100%', maxWidth: 640, maxHeight: '88vh', overflowY: 'auto' }}>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 4 }}>
-                <div style={{ fontSize: 16, fontWeight: 800 }}><Icon glyph={km.icon} size="1em" /> {z.name}</div>
-                <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(km.label)}</span>
-                <div style={{ flex: 1 }} />
-                <span style={{ fontSize: 13, fontWeight: 700, color: stColor }}>{zoneHealthText(f)}</span>
-              </div>
+          <Modal title={<><Icon glyph={km.icon} size="1em" /> {z.name}</>}
+            sub={<>{tr(km.label)} · <b style={{ color: stColor }}>{zoneHealthText(f)}</b></>} width={640} closeOnBackdrop onClose={() => setStoreZoneModal(null)}
+            footer={<><button type="button" className="pg-btn" onClick={() => navigate('/line-stock?tab=settings&set=zones')}>{tr('จัดการโซน / ผูก MAT')}</button>
+                <button type="button" className="pg-btn" onClick={() => navigate('/rundown-stock')}>Rundown Stock</button>
+                <button type="button" className="pg-btn" onClick={() => setStoreZoneModal(null)}>{tr('ปิด')}</button></>}>
               <div style={{ fontSize: 12, color: 'var(--text2)', marginBottom: 10 }}>
                 {tr("รวม")} {f.totQty.toLocaleString()} {tr('ชิ้น ·')} {f.unknownPkg ? `${f.totPkgs}+? ${tr("กล่อง (ไม่รู้ขนาดกล่อง")} ${f.unknownPkg} MAT)` : `${f.totPkgs} ${tr("กล่อง")}`}
                 {z.capacity_pkg ? ` · ${tr("ความจุ")} ${z.capacity_pkg} ${tr("กล่อง")}${f.fillPct != null ? ` (${f.fillPct}%)` : ''}` : tr(" · ⚠ ยังไม่กรอกความจุ")}
@@ -4705,22 +4677,19 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8 }}>
                 * {tr("ยอด = สต็อกของ MAT ที่ผูกกับโซน จาก ledger คลังกลาง (FG WAREHOUSE / STORE) — ระบบยังไม่บันทึกยอด \"รายโซน\" จริง (เฟสถัดไป")})
               </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                <button onClick={() => navigate('/line-stock?tab=settings&set=zones')} style={{ flex: 1, padding: '9px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border2)' }}>{tr('จัดการโซน / ผูก MAT')}</button>
-                <button onClick={() => navigate('/rundown-stock')} style={{ flex: 1, padding: '9px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border2)' }}>Rundown Stock</button>
-                <button onClick={() => setStoreZoneModal(null)} style={{ flex: 1, padding: '9px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 800, cursor: 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' }}>{tr('ปิด')}</button>
-              </div>
-            </div>
-          </div>
+
+            </Modal>
         );
       })()}
 
-      {assignFor && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: '22px 24px', width: '100%', maxWidth: 360 }}>
-            {(() => { const okAssign = assignLine === '__new__' ? !!newZone.trim() : !!assignLine; const prodOpts = assignableLines(); const leafOpts = assignableLeafs(); const facOpts = assignableFacility(); const dieOpts = assignableDie(); const storeOpts = assignableStore(); return <>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>{tr('ตีกรอบให้ไลน์/โซนไหน?')}</div>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>{tr('เลือกไลน์ผลิต หรือโซน MTN/facility ที่จะผูกกับรูปที่วาด (')}{assignFor.length} {tr('จุด) · กลุ่มที่ตีรายไลน์ลูกครบแล้วไม่ขึ้นในลิสต์ (ไม่ต้องตีแม่ซ้ำ)')}</div>
+      {assignFor && (() => {
+        const okAssign = assignLine === '__new__' ? !!newZone.trim() : !!assignLine; const prodOpts = assignableLines(); const leafOpts = assignableLeafs(); const facOpts = assignableFacility(); const dieOpts = assignableDie(); const storeOpts = assignableStore();
+        return (
+        <Modal title={tr('ตีกรอบให้ไลน์/โซนไหน?')} sub={<>{tr('เลือกไลน์ผลิต หรือโซน MTN/facility ที่จะผูกกับรูปที่วาด (')}{assignFor.length} {tr('จุด) · กลุ่มที่ตีรายไลน์ลูกครบแล้วไม่ขึ้นในลิสต์ (ไม่ต้องตีแม่ซ้ำ)')}</>} onClose={() => { setAssignFor(null); setNewZone(''); }}
+          footer={<>
+              <button type="button" className="pg-btn" onClick={() => { setAssignFor(null); setNewZone(''); }}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={confirmAssign} disabled={!okAssign}>{tr('ตีกรอบ')}</button>
+          </>}>
             <select value={assignLine} onChange={e => setAssignLine(e.target.value)} autoFocus style={{ width: '100%', padding: '10px 12px', borderRadius: 'var(--ctl-r)', fontSize: 14, marginBottom: newZone !== '' || assignLine === '__new__' ? 8 : 16 }}>
               <option value="">{tr('— เลือกไลน์/โซน —')}</option>
               {prodOpts.length > 0 && <optgroup label={tr('ไลน์ผลิต (ยังไม่มีกรอบ)')}>{prodOpts.map(n => <option key={n} value={n}>{tr(n)}</option>)}</optgroup>}
@@ -4757,14 +4726,9 @@ export default function FactoryMap({ setupMode = false, viewParam = 'view' }) {
                 )}
               </div>
             )}
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => { setAssignFor(null); setNewZone(''); }} style={{ flex: 1, padding: '11px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)' }}>{tr('ยกเลิก')}</button>
-              <button onClick={confirmAssign} disabled={!okAssign} style={{ flex: 2, padding: '11px 0', borderRadius: 'var(--r-md)', fontSize: 13, fontWeight: 800, cursor: okAssign ? 'pointer' : 'not-allowed', background: okAssign ? 'var(--accent)' : 'var(--muted)', color: '#fff', border: 'none' }}>{tr('ตีกรอบ')}</button>
-            </div>
-            </>; })()}
-          </div>
-        </div>
-      )}
+        </Modal>
+        );
+      })()}
     </Page>
   );
 }

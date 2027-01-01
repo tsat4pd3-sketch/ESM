@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useContext, useMemo } from 'react'
+import Modal from './Modal';
 import { supabase, supabaseDR } from '../supabaseClient'
 import { UserContext } from '../App'
 import { can } from '../utils/permissions'
@@ -552,20 +553,16 @@ export default function TransportMapEditor() {
         const m = parseFloat(scaleMeters)
         const ok = m > 0 && unitDist > 1e-6
         return (
-          <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-            <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(94vw, 380px)' }}>
-              <h3 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 900, color: 'var(--text)' }}>{tr('ตั้งมาตราส่วน')}</h3>
+          <Modal title={tr('ตั้งมาตราส่วน')} width={560} hideClose onClose={() => setScalePts([])}
+            footer={<><button type="button" className="pg-btn" onClick={() => setScalePts([])}>{tr('เลือกจุดใหม่')}</button>
+                <button type="button" className="pg-btn primary" onClick={() => ok && saveScale(m / unitDist)} disabled={!ok}>{tr('บันทึก')}</button></>}>
               <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 10 }}>{tr("ระยะ 2 จุดที่เลือก")} = <b style={{ color: 'var(--text2)' }}>{unitDist.toFixed(2)}</b> {tr('หน่วยผัง')}</div>
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{tr('ระยะจริงของ 2 จุดนี้ (เมตร)')}</span>
               <input type="number" min="0" step="0.1" autoFocus value={scaleMeters} onChange={e => setScaleMeters(e.target.value)}
                 placeholder={tr('เช่น 25')} style={inp} />
               {ok && <div style={{ fontSize: 12.5, color: 'var(--accent)', fontWeight: 700, marginTop: 8 }}>{tr('→ 1 หน่วยผัง ≈')} {(m / unitDist).toFixed(2)} {tr('ม. (ทั้งผังกว้าง ≈')} {(m / unitDist * 100).toFixed(0)} {tr("ม.")})</div>}
-              <div style={{ display: 'flex', gap: 10, marginTop: 16, justifyContent: 'flex-end' }}>
-                <button onClick={() => setScalePts([])} style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', cursor: 'pointer', fontSize: 13, background: 'var(--bg2-surf)', color: 'var(--text2)', border: '1px solid var(--border)' }}>{tr('เลือกจุดใหม่')}</button>
-                <button onClick={() => ok && saveScale(m / unitDist)} disabled={!ok} style={{ padding: '8px 18px', borderRadius: 'var(--r-md)', cursor: ok ? 'pointer' : 'not-allowed', fontSize: 13, fontWeight: 700, background: ok ? 'var(--accent)' : 'var(--bg2)', color: ok ? 'var(--accent-ink)' : 'var(--muted)', border: 'none' }}>{tr('บันทึก')}</button>
-              </div>
-            </div>
-          </div>
+
+            </Modal>
         )
       })()}
     </div>

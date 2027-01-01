@@ -1,6 +1,7 @@
 /* 📦 ของกลางของหน้า /qa (แยกจาก `src/pages/QualityControl.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ตัวช่วยที่ใช้มากกว่า 1 ไฟล์ — ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ */
 import { tint } from '../../utils/statusTone';
+import StdModal from '../../components/Modal';
 import { ALL } from '../../utils/filterLabels';
 import { dateLocale } from '../../utils/i18n';
 import Field from '../../components/Field';
@@ -60,28 +61,7 @@ export function KpiCard({ label, value, sub, color = 'var(--text)', unit = '', p
   );
 }
 
-export function Modal({ title, onClose, children, width = 560 }) {
-  return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
-        padding: '5vh 12px', overflowY: 'auto',
-      }}
-      /* ตั้งใจไม่ปิดเมื่อคลิกพื้นหลัง — กันเผลอกดแล้วข้อมูลในฟอร์มหาย ปิดได้จากปุ่ม ✕/ยกเลิกเท่านั้น */
-    >
-      <div style={{
-        background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)',
-        width: `min(${width}px, 96vw)`, boxShadow: 'var(--shadow-lg)', maxHeight: '90vh',
-        display: 'flex', flexDirection: 'column',
-      }}>
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>{title}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        <div style={{ padding: 18, overflowY: 'auto' }}>{children}</div>
-      </div>
-    </div>
-  );
-}
+/* กรอบ = `<Modal>` กลาง (UI §6.51) — ตัวนี้แค่ตั้งค่าเริ่มของหน้านี้ */
+export const Modal = (p) => <StdModal z={3000} {...p} />;
 
 export { Field };   // ช่องกรอกกลาง (UI §6.63)

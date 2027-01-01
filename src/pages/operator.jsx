@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useRef, useMemo, startTransition, lazy, Suspense } from 'react';
+import Modal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import { MoreMark } from '../components/InfoMore';
 import { orgNodeCompare, naturalCompare, sortLike } from '../utils/listOrder';
@@ -1722,9 +1723,13 @@ export default function Operator() {
 
             {/* Edit skill modal */}
             {editingSkill && (
-              <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <div style={{ background: 'var(--card)', borderRadius: 'var(--r-lg)', padding: '24px', width: 'min(480px,94vw)', boxShadow: 'var(--shadow-lg)' }}>
-                  <h3 style={{ margin: '0 0 16px', fontFamily: 'var(--font-display)' }}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขสกิล')}</>}</h3>
+              <Modal title={<><Icon glyph="✏️" size="1em" /> {tr('แก้ไขสกิล')}</>} width={560} z={3000} onClose={() => setEditingSkill(null)}
+                footer={<><button type="button" className="pg-btn" onClick={() => setEditingSkill(null)}>
+                      {tr('ยกเลิก')}
+                    </button>
+          <BusyButton variant="primary" onClick={handleUpdateSkill}>
+                      {tr('บันทึก')}
+                    </BusyButton></>}>
                   <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
                     <div style={{ gridColumn: '1/-1' }}>
                       <label style={labelSt}>{tr('ชื่อสกิล')}</label>
@@ -1776,18 +1781,8 @@ export default function Operator() {
                       <span style={{ fontSize: 13, color: editingSkill.color, fontWeight: 700 }}>● {tr(editingSkill.label) || tr("ตัวอย่าง")}</span>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 10 }}>
-                    <BusyButton bare onClick={handleUpdateSkill}
-                      style={{ flex: 2, padding: 11, background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: 'pointer' }}>
-                      {tr('บันทึก')}
-                    </BusyButton>
-                    <button onClick={() => setEditingSkill(null)}
-                      style={{ flex: 1, padding: 11, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
-                      {tr('ยกเลิก')}
-                    </button>
-                  </div>
-                </div>
-              </div>
+
+                </Modal>
             )}
           </div>
         );
@@ -1975,27 +1970,21 @@ export default function Operator() {
 
           {/* Reject modal */}
           {rejectLuModal && (
-            <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <div style={{ background: 'var(--card)', borderRadius: 'var(--r-lg)', padding: '24px', width: 'min(400px,94vw)' }}>
-                <h3 style={{ margin: '0 0 4px', color: 'var(--red)' }}>{tr('❌ ไม่อนุมัติ Level Up')}</h3>
+            <Modal title={tr('❌ ไม่อนุมัติ Level Up')} width={560} z={3000} onClose={() => { setRejectLuModal(null); setRejectLuReason(''); }}
+              footer={<><button type="button" className="pg-btn" onClick={() => { setRejectLuModal(null); setRejectLuReason(''); }}>
+                    {tr('ยกเลิก')}
+                  </button>
+          <BusyButton variant="danger" onClick={handleRejectLevel}>
+                    {tr('ยืนยัน')}
+                  </BusyButton></>}>
                 <p style={{ color: 'var(--muted)', fontSize: 13, margin: '0 0 12px' }}>
                   {rejectLuModal.employees?.name} · {rejectLuModal.skill_name} → Lv.{rejectLuModal.to_level}
                 </p>
                 <textarea value={rejectLuReason} onChange={e => setRejectLuReason(e.target.value)}
                   placeholder={tr('ระบุเหตุผล...')} rows={3}
                   style={{ width: '100%', borderRadius: 'var(--ctl-r)', padding: '8px 10px', fontSize: 13, resize: 'vertical', boxSizing: 'border-box' }} />
-                <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-                  <BusyButton bare onClick={handleRejectLevel}
-                    style={{ flex: 2, padding: 10, background: 'var(--red)', color: 'var(--accent-ink)', border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: 'pointer' }}>
-                    {tr('ยืนยัน')}
-                  </BusyButton>
-                  <button onClick={() => { setRejectLuModal(null); setRejectLuReason(''); }}
-                    style={{ flex: 1, padding: 10, background: 'var(--bg3-surf)', color: 'var(--text2)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', cursor: 'pointer' }}>
-                    {tr('ยกเลิก')}
-                  </button>
-                </div>
-              </div>
-            </div>
+
+              </Modal>
           )}
         </div>
       )}
@@ -2602,12 +2591,7 @@ function SkillSubItemsModal({ skill, onClose }) {
   const [runMove, moving] = useBusyAction(move);
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2200, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div className="card" style={{ width: 'min(560px, 96vw)', maxHeight: '88vh', overflowY: 'auto', padding: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-          <h3 style={{ margin: 0, fontSize: 16 }}>{tr('หัวข้อการพิจารณา')}</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal title={tr('หัวข้อการพิจารณา')} width={560} z={2200} onClose={onClose}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
           <span style={{ width: 10, height: 10, borderRadius: '50%', background: skill.color, flexShrink: 0 }} />
           <span style={{ fontSize: 13, fontWeight: 700 }}>{tr(skill.label)}</span>
@@ -2660,7 +2644,6 @@ function SkillSubItemsModal({ skill, onClose }) {
             )}
           </>
         )}
-      </div>
-    </div>
+      </Modal>
   );
 }

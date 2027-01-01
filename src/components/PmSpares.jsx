@@ -15,6 +15,7 @@
    ⚠️ สูตรอยู่ `src/utils/pmSpares.js` · ตัวโหลดอยู่ `src/lib/pmSpareData.js` — ห้ามคิดเลขในไฟล์นี้
    ═══════════════════════════════════════════════════════════════════════════ */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import StdModal from './Modal'
 import { supabaseDR } from '../supabaseClient'
 import { toast } from './Toast'
 import SearchSelect from './SearchSelect'
@@ -37,23 +38,8 @@ const th = { padding: '8px 9px', textAlign: 'left', fontSize: 12, fontWeight: 80
 const td = { padding: '7px 9px', fontSize: 12.5, borderTop: '1px solid var(--border)', verticalAlign: 'top' }
 const Chip = ({ c, children }) => <span style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 'var(--r-lg)', fontSize: 11.5, fontWeight: 800, color: c, border: `1px solid ${c}66`, background: `${c}1a`, whiteSpace: 'nowrap' }}>{children}</span>
 
-function Shell({ title, sub, onClose, children, width = 680 }) {
-  return (
-    // ฟอร์มมีข้อมูลที่กรอก — ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) · modal-scroll = เลื่อนถึงปุ่มล่างได้
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: `min(${width}px, 96vw)`, maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{title}</div>
-            {sub && <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>{sub}</div>}
-          </div>
-          <button onClick={onClose} aria-label={tr('ปิด')} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: 'var(--r-md)', padding: '2px 9px', fontSize: 13, cursor: 'pointer' }}>✕</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  )
-}
+/* กรอบ = `<Modal>` กลาง (UI §6.51) — ตัวนี้แค่ตั้งค่าเริ่มของหน้านี้ */
+const Shell = ({ width = 680, ...p }) => <StdModal width={width} {...p} />
 
 /* ── PM 1 ใบ: อะไหล่ที่ใช้ต่อรอบ ─────────────────────────────────────────────── */
 export function PlanSparesModal({ row, canEdit, canIssue, byName, byUid, onClose, onChanged }) {

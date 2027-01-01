@@ -12,6 +12,7 @@
  *      (ไม่เพิ่ม permission key ใหม่ — เลี่ยงกับดัก seed enum_range)
  */
 import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import StdModal from './Modal';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { UserContext } from '../App';
 import { usePerms } from '../utils/usePerms';
@@ -894,16 +895,5 @@ function BomKidsStep({ root, onBack, onClose, onApply }) {
    (UI-CONVENTIONS §5 · คำสั่ง user 2026-07-09: เผลอแตะแล้วข้อมูลที่พิมพ์อยู่หายทั้งฟอร์ม)
    ใบขอเบิก FM-STO-003 มีช่องกรอก ~20 ช่อง + ตารางรายการที่คีย์ทีละแถว = เสียหายจริง
    ส่วน popup เลือกของ (picker) ไม่มีอะไรให้เสีย จึงส่ง dismissable ได้ */
-function Modal({ title, onClose, children, width = 620, dismissable = false }) {
-  return (
-    <div className="modal-scroll" onClick={dismissable ? onClose : undefined} style={{ position: 'fixed', inset: 0, zIndex: 3000, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '3vh 12px', overflowY: 'auto' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: `min(${width}px, 97vw)`, maxHeight: '94vh', overflowY: 'auto', padding: 18 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>{title}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer' }}>✕</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
+/* กรอบ = `<Modal>` กลาง (UI §6.51) — ตัวนี้แค่ตั้งค่าเริ่มของหน้านี้ */
+const Modal = ({ dismissable = false, width = 620, ...p }) => <StdModal width={width} z={3000} closeOnBackdrop={dismissable} {...p} />;

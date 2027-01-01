@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useContext, useCallback, useRef } from 'react';
+import Modal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -48,7 +49,6 @@ loadDocForms(); // ทะเบียนเอกสาร — แถบเล�
 */
 
 const inp = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' };
-const btnPri = { background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer' };
 const btnGhost = { background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
 
 const STATUS_META = {
@@ -541,12 +541,10 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
 
   return (
     // ฟอร์มยาว — ไม่ปิดจาก backdrop (กันเผลอแตะแล้วข้อมูลหายทั้งใบ · UI-CONVENTIONS §5) · z ≥2000 กันกระดิ่งทับปุ่มปิด (§7)
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 'clamp(8px,3vh,40px) 12px', overflow: 'auto' }}>
-      {/* data-align-ok: ฟอร์มกรอก — ช่องกว้างตามชนิดข้อมูล + มีกล่องย่อย (แผนรายวัน) ที่มี padding ของตัวเอง
-          ไม่ใช่ลิสต์ทะเบียนที่ต้องอ่านลงมาเป็นคอลัมน์ ⇒ บอก audit/alignsweep.mjs ให้ข้าม (UI §6.28) */}
-      <div onClick={e => e.stopPropagation()} data-align-ok="ฟอร์มกรอก — ช่องกว้างตามชนิดข้อมูล ไม่ใช่ลิสต์ทะเบียน"
-        style={{ background: 'var(--card-surf)', borderRadius: 'var(--r-lg)', border: '1px solid var(--border)', width: 'min(760px, 100%)', padding: 18 }}>
-        <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>{plan._new ? <><Icon glyph="➕" size="1em" /> {tr('สร้างแผนประสานงาน')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขแผน')}</>}</div>
+    <Modal title={plan._new ? <><Icon glyph="➕" size="1em" /> {tr('สร้างแผนประสานงาน')}</> : <><Icon glyph="✏️" size="1em" /> {tr('แก้ไขแผน')}</>} width={760} busy={busy} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')}>{tr('บันทึก')}</BusyButton></>}>
+<div data-align-ok="ฟอร์มกรอก — ช่องกว้างตามชนิดข้อมูล ไม่ใช่ลิสต์ทะเบียน">
 
         {plan._new && pmPlans.length > 0 && (
           <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 'var(--r-md)', background: 'var(--blue-dim)', border: '1px solid var(--blue-line)' }}>
@@ -619,12 +617,9 @@ function PlanModal({ plan, lines, machines, teams, pmPlans = [], scopeLines, ful
         <label style={{ ...lbl, marginTop: 8 }}>{tr('Remark / หมายเหตุ')}</label>
         <textarea value={f.remark} onChange={e => setF(v => ({ ...v, remark: e.target.value }))} rows={2} placeholder={tr('เช่น รบกวน Production Support เรื่องการปรับคุณภาพ…')} style={{ ...inp, resize: 'vertical' }} />
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} busy={busy} busyLabel={tr('กำลังบันทึก…')} style={btnPri}>{tr('บันทึก')}</BusyButton>
-        </div>
+
       </div>
-    </div>
+</Modal>
   );
 }
 const lbl = { display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', marginBottom: 4 };

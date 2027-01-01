@@ -13,6 +13,7 @@
  * ค่าที่ตัดสินอัตโนมัติมาจาก utils/qaSpec (judgeVariable) — จุดเดียวกับ label สเปค ห้ามเขียนซ้ำ
  */
 import { useState, useMemo, useEffect, useRef } from 'react';
+import Modal from './Modal';
 import { toast } from './Toast';
 import { specLabel, judgeVariable } from '../utils/qaSpec';
 import { pieceResult, seqLabel, SEQ_RULE } from '../utils/qaSequential';
@@ -354,9 +355,9 @@ export default function QaPieceStepper({
 
       {/* ── modal disposition ของชิ้นที่ตก — ฟอร์ม: ไม่ปิดจาก backdrop (UI-CONVENTIONS §5) ── */}
       {dispo && (
-        <div className="modal-scroll" /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 'var(--r-lg)', padding: 16, width: 'min(560px, 100%)' }}>
-            <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 6 }}>{tr('✕ ชิ้นที่')} {seq?.nextPiece} {tr('ตก')} {dispo.payload.failedItems.length} {tr('จุด — จะทำอะไรกับชิ้นนี้')}</div>
+        <Modal title={<>{tr('✕ ชิ้นที่')} {seq?.nextPiece} {tr('ตก')} {dispo.payload.failedItems.length} {tr('จุด — จะทำอะไรกับชิ้นนี้')}</>} width={560} busy={!!(busy)} onClose={() => setDispo(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setDispo(null)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="danger" busy={busy} onClick={submitDispo}>{tr('บันทึกชิ้นที่')} {seq?.nextPiece} {tr('(ตก)')}</BusyButton></>}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10, lineHeight: 1.6 }}>
               {dispo.payload.failedItems.map(f => `#${f.balloon_no} ${f.characteristic}${f.value != null && f.value !== '' ? ` = ${f.value}` : ''} (${f.spec_text})${f.note ? ` — ${f.note}` : ''}`).join(' · ')}
             </div>
@@ -371,12 +372,8 @@ export default function QaPieceStepper({
             {dispo.disposition === 'scrap' && (
               <div style={{ fontSize: 11.5, color: '#ef4444', marginTop: 6 }}>{tr('ระบบจะสร้างรายการ 🔴 ถังแดง 1 ชิ้นผูกกับใบตรวจนี้ให้ทันที')}</div>
             )}
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-              <button onClick={() => setDispo(null)} style={btn('var(--bg3)', 'var(--text2)')}>{tr('ยกเลิก')}</button>
-              <BusyButton bare busy={busy} onClick={submitDispo} style={btn('#ef4444', '#fff', { fontWeight: 800 })}>{tr('บันทึกชิ้นที่')} {seq?.nextPiece} {tr('(ตก)')}</BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   );

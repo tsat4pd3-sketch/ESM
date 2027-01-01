@@ -1,4 +1,5 @@
 import { useState, useContext, useMemo } from 'react';
+import Modal from './Modal';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
 import { toast } from './Toast';
@@ -132,14 +133,18 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
 
   return (
     /* ⚠️ ไม่มี onClick ที่ backdrop โดยตั้งใจ — ฟอร์มกรอกข้อมูลห้ามปิดจากการเผลอแตะ */
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(720px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-          <b style={{ fontSize: 15, color: 'var(--text)' }}>
-            {editing ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไขเหตุการณ์ความปลอดภัย")}</> : <><Icon glyph="🛡️" size="1em" /> {tr("บันทึกเหตุการณ์ความปลอดภัย")}</>}
-          </b>
-          <button onClick={close} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal title={editing ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไขเหตุการณ์ความปลอดภัย")}</> : <><Icon glyph="🛡️" size="1em" /> {tr("บันทึกเหตุการณ์ความปลอดภัย")}</>} width={720} z={3000} onClose={close}
+      footer={<>{editing && (
+            <BusyButton variant="danger" onClick={remove} disabled={busy}>
+              {tr('ซ่อนออกจากบอร์ด')}
+            </BusyButton>
+          )}
+          <button type="button" className="pg-btn" onClick={close} disabled={busy}>
+            {tr('ยกเลิก')}
+          </button>
+          <BusyButton variant="primary" onClick={save} disabled={busy} busyLabel={tr('กำลังบันทึก...')}>
+            <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>
+          </BusyButton></>}>
 
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignContent: 'start' }}>
           <div>
@@ -226,23 +231,7 @@ export default function SafetyEventModal({ init, section, date, lineRows = [], s
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-          {editing && (
-            <BusyButton bare onClick={remove} disabled={busy}
-              style={{ padding: '7px 14px', borderRadius: 'var(--r-md)', border: '1px solid #ef4444', background: 'transparent', color: 'var(--red)', cursor: 'pointer', fontSize: 12.5 }}>
-              {tr('ซ่อนออกจากบอร์ด')}
-            </BusyButton>
-          )}
-          <button onClick={close} disabled={busy}
-            style={{ marginLeft: 'auto', padding: '7px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>
-            {tr('ยกเลิก')}
-          </button>
-          <BusyButton bare onClick={save} disabled={busy} busyLabel={tr('กำลังบันทึก...')}
-            style={{ padding: '7px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, cursor: busy ? 'wait' : 'pointer', fontSize: 13 }}>
-            <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>
-          </BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

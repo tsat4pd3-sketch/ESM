@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import Modal from './Modal';
 import { toast } from './Toast';
 import { isHeicFile, toDecodableImage } from '../utils/heicToJpeg';
 import { looksLikeImage, isGifFile, extOf, GIF_MAX_BYTES } from '../utils/imageFileKind';
@@ -223,9 +224,13 @@ export default function ImageCropModal({
   if (!file) return null;
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 20, width: 'min(380px,100%)' }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)', marginBottom: 12 }}>{title}</div>
+    <Modal title={title} width={560} onClose={onCancel}
+      footer={<>{/* type="button" จำเป็น — modal นี้ถูก render อยู่ใน <form> ของหน้า Register/Operator
+              ถ้าไม่ระบุ ปุ่มจะเป็น submit โดย default ทำให้ฟอร์มถูกบันทึกทันทีก่อนรูปถูกแนบ (รูปหายเงียบๆ) */}
+          <button type="button" className="pg-btn" onClick={onCancel}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" onClick={handleConfirm} disabled={!srcFile || converting}>
+            {converting ? tr('กำลังแปลง…') : tr('✓ ใช้รูปนี้')}
+          </button></>}>
         <div
           onPointerDown={useFull ? undefined : onPointerDown}
           style={{
@@ -283,16 +288,7 @@ export default function ImageCropModal({
               ? (fullHint || tr("เก็บทั้งภาพไว้ ไม่ตัดอะไรทิ้ง"))
               : tr("ลากรูปเพื่อขยับตำแหน่ง • เลื่อนแถบเพื่อซูม — กรอบนี้คือพื้นที่จริงที่จะแสดงผล")}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          {/* type="button" จำเป็น — modal นี้ถูก render อยู่ใน <form> ของหน้า Register/Operator
-              ถ้าไม่ระบุ ปุ่มจะเป็น submit โดย default ทำให้ฟอร์มถูกบันทึกทันทีก่อนรูปถูกแนบ (รูปหายเงียบๆ) */}
-          <button type="button" onClick={onCancel} style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-          <button type="button" onClick={handleConfirm} disabled={!srcFile || converting}
-            style={{ padding: '8px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: (!srcFile || converting) ? 'default' : 'pointer', fontSize: 13, opacity: (!srcFile || converting) ? 0.5 : 1 }}>
-            {converting ? tr('กำลังแปลง…') : tr('✓ ใช้รูปนี้')}
-          </button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

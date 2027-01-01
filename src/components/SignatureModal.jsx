@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import Modal from './Modal';
 import { supabase } from '../supabaseClient';
 import { toast } from '../components/Toast';
 import { saveMyProfileMedia } from '../utils/profileSelf';
@@ -220,33 +221,13 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
   if (!open) return null;
 
   return (
-    <div className="modal-scroll" /* เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/แนวนอน (UI-CONVENTIONS §4) */ style={{
-      position: 'fixed', inset: 0, zIndex: 4000,
-      background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: '16px',
-    }}>
-      <div style={{
-        width: 'min(480px, 100%)',
-        background: 'var(--card)',
-        borderRadius: 'var(--r-lg)',
-        boxShadow: 'var(--shadow-lg)',
-        overflow: 'hidden',
-      }}>
-        {/* Header */}
-        <div style={{
-          padding: '16px 20px',
-          borderBottom: '1px solid var(--border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        }}>
-          <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{title || <><Icon glyph="✍️" size="1em" /> {tr('จัดการลายเซ็น')}</>}</div>
-          <button onClick={onClose} style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--muted)', fontSize: 18, lineHeight: 1, padding: '2px 6px',
-          }}>✕</button>
-        </div>
+    <Modal title={title || <><Icon glyph="✍️" size="1em" /> {tr('จัดการลายเซ็น')}</>} width={560} z={4000} busy={!!(saving)} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')}>
+              <><Icon glyph="💾" size="1em" /> {tr('บันทึกลายเซ็น')}</>
+            </BusyButton></>}>
 
-        <div style={{ padding: '16px 20px 20px' }}>
+        <div>
           {/* Current signature preview */}
           {currentSignatureUrl && (
             <div style={{ marginBottom: 14 }}>
@@ -320,22 +301,8 @@ export default function SignatureModal({ open, onClose, currentSignatureUrl, onS
           )}
 
           {/* Actions */}
-          <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-            <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} style={{
-              flex: 2, padding: '10px 0', background: 'var(--accent)', color: 'var(--accent-ink)',
-              border: 'none', borderRadius: 'var(--r-md)', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer',
-              opacity: saving ? 0.7 : 1, fontSize: 13,
-            }}>
-              <><Icon glyph="💾" size="1em" /> {tr('บันทึกลายเซ็น')}</>
-            </BusyButton>
-            <button onClick={onClose} style={{
-              flex: 1, padding: '10px 0', background: 'var(--bg3-surf)',
-              border: '1px solid var(--border2)', borderRadius: 'var(--r-md)',
-              color: 'var(--text2)', cursor: 'pointer', fontSize: 13,
-            }}>{tr('ยกเลิก')}</button>
-          </div>
+
         </div>
-      </div>
-    </div>
+      </Modal>
   );
 }

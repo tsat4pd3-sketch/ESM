@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useContext, useRef } from 'react';
+import Modal from '../components/Modal';
 import { lineNameCompare } from '../utils/lineHierarchy';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { useSearchParams } from 'react-router-dom';
@@ -573,11 +574,11 @@ export default function RackCenter() {
 
       {/* Request modal */}
       {showForm && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(560px,100%)' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 16, fontFamily: 'var(--font-display)' }}>
-              {tr("เรียกภาชนะ")}
-            </div>
+        <Modal title={tr("เรียกภาชนะ")} width={560} busy={!!(saving)} onClose={() => setShowForm(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowForm(false)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={handleRequest} busy={saving}>
+                {tr('เรียกภาชนะ')}
+              </BusyButton></>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('ไลน์การผลิต *')}</label>
@@ -603,14 +604,8 @@ export default function RackCenter() {
                 <input style={inputSt} value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder={tr('เช่น ด่วน, จุดส่ง...')} />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20 }}>
-              <button onClick={() => setShowForm(false)} style={{ ...btn('var(--bg2)', 'var(--text)'), border: '1px solid var(--border)' }}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleRequest} busy={saving} style={{ ...btn('var(--accent)', 'var(--accent-ink)'), opacity: saving ? 0.6 : 1 }}>
-                {tr('เรียกภาชนะ')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </Page>
   );
@@ -649,12 +644,7 @@ function QrScanModal({ onClose, onResult }) {
   }, [onResult]);
   return (
     /* จอสแกน QR = กล้องอย่างเดียว ไม่มีช่องกรอก → ปิดจาก backdrop ได้ตามกฎ (UI-CONVENTIONS §5) */
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={onClose}>
-      <div style={{ ...card, width: 'min(94vw, 420px)' }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{tr('สแกน QR เรียกภาชนะ')}</span>
-          <button onClick={onClose} style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: 'var(--r-md)', padding: '2px 9px', fontSize: 13, cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal title={tr('สแกน QR เรียกภาชนะ')} width={560} closeOnBackdrop onClose={onClose}>
         {camErr
           ? <div style={{ fontSize: 12.5, color: 'var(--amber)', background: 'var(--amber-dim)', border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '8px 11px', marginBottom: 10 }}>{camErr}</div>
           : <video ref={videoRef} playsInline muted style={{ width: '100%', borderRadius: 10, background: 'var(--bg)', marginBottom: 10 }} />}
@@ -662,8 +652,7 @@ function QrScanModal({ onClose, onResult }) {
         <input autoFocus value={manual} onChange={e => setManual(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && manual.trim()) onResult(manual); }}
           placeholder={tr('ยิงสแกนลงช่องนี้ได้เลย…')} style={inputSt} />
-      </div>
-    </div>
+      </Modal>
   );
 }
 
@@ -678,12 +667,11 @@ function QrLabelModal({ lines, containerTypes, onClose, onPrint }) {
     background: on ? 'var(--accent-dim, var(--green-dim))' : 'var(--bg2)', color: on ? 'var(--accent)' : 'var(--text2)',
     border: `1px solid ${on ? 'var(--accent)' : 'var(--border)'}` });
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ ...card, width: 'min(94vw, 560px)', maxHeight: '86vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)' }}>{tr('พิมพ์ป้าย QR เรียกภาชนะ')}</span>
-          <button onClick={onClose} style={{ background: 'none', border: '1px solid var(--border)', color: 'var(--muted)', borderRadius: 'var(--r-md)', padding: '2px 9px', fontSize: 13, cursor: 'pointer' }}>✕</button>
-        </div>
+    <Modal title={tr('พิมพ์ป้าย QR เรียกภาชนะ')} width={560} onClose={onClose}
+      footer={<><span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('รวม')} {selLines.size * selTypes.size} {tr('ป้าย')}</span>
+          <button type="button" className="pg-btn primary" disabled={printing || !selLines.size || !selTypes.size} onClick={async () => { setPrinting(true); try { await onPrint([...selLines], [...selTypes]); } finally { setPrinting(false); } }}>
+            {printing ? '...' : tr("พิมพ์ป้าย")}
+          </button></>}>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>
           {tr("เลือกไลน์ × ชนิดภาชนะ → ได้แผ่น A4 ป้ายละ 1 คู่ (QR = ลิงก์เปิดฟอร์มกรอกให้ครบ) เอาไปแปะจุดวางภาชนะหน้างาน")}
         </div>
@@ -695,15 +683,7 @@ function QrLabelModal({ lines, containerTypes, onClose, onPrint }) {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 14 }}>
           {containerTypes.map(c => <button key={c.id} onClick={() => tgType(c.id)} style={chip(selTypes.has(c.id))}>{c.code ? `${c.code} · ` : ''}{c.name}</button>)}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('รวม')} {selLines.size * selTypes.size} {tr('ป้าย')}</span>
-          <button disabled={printing || !selLines.size || !selTypes.size}
-            onClick={async () => { setPrinting(true); try { await onPrint([...selLines], [...selTypes]); } finally { setPrinting(false); } }}
-            style={{ ...btn(selLines.size && selTypes.size ? 'var(--accent)' : 'var(--bg2)', selLines.size && selTypes.size ? 'var(--accent-ink)' : 'var(--muted)'), cursor: selLines.size && selTypes.size ? 'pointer' : 'not-allowed' }}>
-            {printing ? '...' : tr("พิมพ์ป้าย")}
-          </button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

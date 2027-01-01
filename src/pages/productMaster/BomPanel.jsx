@@ -2,6 +2,7 @@
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · แท็บสินค้า + สลับแท็บอยู่ที่ ProductMaster.jsx */
 import { wrongFileText, ImportButton, importTool } from '../../components/ImportKit';   // 📥 ปุ่มนำเข้ามาตรฐาน (UI §6.44)
 import { rowsFromText, whichImport, importLabel } from '../../utils/importRegistry';
+import Modal from '../../components/Modal';
 import { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabaseDR } from '../../supabaseClient';
@@ -33,7 +34,7 @@ import { tr, dateLocale } from '../../utils/i18n';
 import { statusColor, tint } from '../../utils/statusTone';
 import { fetchAllPages } from '../../utils/fetchByIds';            // คิวรีที่ต้องการ shape เอง (bom_items)
 import { askConfirm } from '../../utils/askConfirm';
-import { PartsPickModal, TD, TH, btnPrimary, btnSecondary, inputSt } from './shared';
+import { PartsPickModal, TD, TH, btnSecondary, inputSt } from './shared';
 import Icon from '../../components/Icon';
 import BusyButton from '../../components/BusyButton';
 
@@ -1327,15 +1328,20 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
 
       {/* ══ PICKER MODAL — เลือกพาร์ทจาก Material Master ══ */}
       {showPicker && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: 'min(700px,100%)', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}>
-            {/* header */}
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 2 }}>{<><Icon glyph="➕" size="1em" /> {tr('เพิ่มพาร์ทย่อยใน BOM')}</>}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{selProduct?.name} · {tr("เลือกหลายรายการได้ แล้วกรอก QTY ก่อนกด \"เพิ่ม")}"</div>
-              {/* 🌳 เลือกชั้นที่จะเพิ่มเข้าไป — mat เดียวกันอยู่ใต้ตัวแม่คนละตัวได้ (ตรงกับ SAP)
-                  เคสจริง 21/09: คอยล์ 50027085 อยู่ใต้ทั้ง 20058490 (RH) และ 20058491 (LH) ข้างละ 0.321 KG */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        <Modal title={<><Icon glyph="➕" size="1em" /> {tr('เพิ่มพาร์ทย่อยใน BOM')}</>}
+          sub={<>{selProduct?.name} · {tr("เลือกหลายรายการได้ แล้วกรอก QTY ก่อนกด \"เพิ่ม")}"</>} width={700} busy={saving} onClose={() => setShowPicker(false)}
+          footer={<><div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                {pickerSel.length > 0
+                  ? <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('✓ เลือกแล้ว')} {pickerSel.length} {tr('รายการ')}</span>
+                  : tr("คลิกพาร์ทเพื่อเลือก")}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="pg-btn" onClick={() => setShowPicker(false)}>{tr('ยกเลิก')}</button>
+                <BusyButton variant="primary" onClick={handlePickerSave} busy={saving} disabled={!pickerSel.length}>
+                  {`${tr("เพิ่ม")} ${pickerSel.length || ''} ${tr("พาร์ท")}`}
+                </BusyButton>
+              </div></>}>
+<div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text2)' }}>{tr('เพิ่มเข้าไปใต้:')}</span>
                 <select value={pickerParent} onChange={e => { setPickerParent(e.target.value); setPickerSel([]); }}
                   style={{ ...inputSt, width: 260, padding: '5px 8px', fontSize: 12, background: 'var(--bg2)' }}>
@@ -1350,16 +1356,15 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                   </span>
                 )}
               </div>
-            </div>
 
             {/* search */}
-            <div style={{ padding: '10px 20px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
+            <div style={{ margin: '10px 0' }}>
               <SearchInput autoFocus value={pickerQ} onChange={setPickerQ}
                 fields="Part Name / Mat SAP / Part No. / Supplier" inputStyle={{ ...inputSt, background: 'var(--bg2)' }} />
             </div>
 
             {/* list */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {pickerFiltered.length === 0 && (
                 <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
                   {pickerSource.length === 0 ? tr("ยังไม่มีพาร์ทในทะเบียน — ไปเพิ่มที่ แท็บ Material Master ก่อน") : tr("ไม่พบพาร์ทที่ตรงเงื่อนไข")}
@@ -1414,29 +1419,15 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
             </div>
 
             {/* selected summary + action */}
-            <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {pickerSel.length > 0
-                  ? <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{tr('✓ เลือกแล้ว')} {pickerSel.length} {tr('รายการ')}</span>
-                  : tr("คลิกพาร์ทเพื่อเลือก")}
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => setShowPicker(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-                <BusyButton bare onClick={handlePickerSave} busy={saving} disabled={!pickerSel.length}
-                  style={{ ...btnPrimary, opacity: (saving || !pickerSel.length) ? 0.5 : 1 }}>
-                  {`${tr("เพิ่ม")} ${pickerSel.length || ''} ${tr("พาร์ท")}`}
-                </BusyButton>
-              </div>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* ══ EDIT MODAL — แก้ QTY ของ BOM row ══ */}
       {showEdit && editItem && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(380px,100%)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 2 }}>{<><Icon glyph="✏️" size="1em" /> {tr('แก้ไข BOM')}</>}</div>
+        <Modal title={<><Icon glyph="✏️" size="1em" /> {tr('แก้ไข BOM')}</>} width={560} busy={!!(saving)} onClose={() => setShowEdit(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowEdit(false)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="primary" onClick={handleEditSave} busy={saving}>{tr('บันทึก')}</BusyButton></>}>
             {/* ลำดับ ชื่องาน → MAT (UI §6.21) */}
             <div style={{ fontSize: 12, color: 'var(--blue)', fontFamily: 'monospace', marginBottom: 12 }}>MAT {editItem.mat_no}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1541,12 +1532,8 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                 <input style={inputSt} value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-              <button onClick={() => setShowEdit(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <BusyButton bare onClick={handleEditSave} busy={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>{tr('บันทึก')}</BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
 
       {/* ══ COPY BOM MODAL ══ */}
@@ -1563,10 +1550,12 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
         const pkgMissing = [...diff.add, ...diff.update].filter(r => !pkgOf(r.mat_no)).length;
         const pill = (bg, fg, txt) => <span style={{ fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 'var(--r-pill)', background: bg, color: fg, border: `1px solid ${tint(fg, 'dim')}` }}>{txt}</span>;
         return (
-          <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 16 }}
-            onClick={() => !sapBusy && setSapImp(null)}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 880px)', maxHeight: '88vh', overflow: 'auto' }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)' }}><Icon glyph="📥" size="1em" /> {tr(importLabel('sap_bom'))}</div>
+          <Modal title={<><Icon glyph="📥" size="1em" /> {tr(importLabel('sap_bom'))}</>} width={880} busy={sapBusy} closeOnBackdrop onClose={() => setSapImp(null)}
+            footer={<><button type="button" className="pg-btn" onClick={() => setSapImp(null)} disabled={sapBusy}>{tr('ยกเลิก')}</button>
+                <button type="button" className="pg-btn sm primary" onClick={applySapImport} disabled={sapBusy || (!nAdd && !nUpd && !miss.length)}
+                  style={{ opacity: sapBusy ? 0.6 : 1 }}>
+                  {sapBusy ? tr("กำลังนำเข้า…") : `${tr("นำเข้าที่ติ๊ก (เพิ่ม")} ${nAdd} · ${tr("แก้")} ${nUpd})`}
+                </button></>}>
               <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 12px' }}>
                 {tr("หัวใบ")} <b style={{ color: 'var(--text)', fontFamily: 'monospace' }}>{parsed.root.mat_no || '—'}</b> {parsed.root.description}
                 {parsed.root.plant && ` · Plant ${parsed.root.plant}`} {tr('· รูปแบบไฟล์')} {parsed.layout === 'multilevel' ? 'Display Multilevel BOM' : 'BOM & Routing Report'}
@@ -1703,22 +1692,17 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                   </tbody>
                 </table>
               </div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-                <button onClick={() => setSapImp(null)} disabled={sapBusy} style={{ ...btnSecondary, padding: '8px 16px' }}>{tr('ยกเลิก')}</button>
-                <button type="button" className="pg-btn sm primary" onClick={applySapImport} disabled={sapBusy || (!nAdd && !nUpd && !miss.length)}
-                  style={{ opacity: sapBusy ? 0.6 : 1 }}>
-                  {sapBusy ? tr("กำลังนำเข้า…") : `${tr("นำเข้าที่ติ๊ก (เพิ่ม")} ${nAdd} · ${tr("แก้")} ${nUpd})`}
-                </button>
-              </div>
-            </div>
-          </div>
+
+            </Modal>
         );
       })()}
 
       {showCopyBom && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(420px,100%)' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 4 }}>{tr('คัดลอก BOM จาก Product อื่น')}</div>
+        <Modal title={tr('คัดลอก BOM จาก Product อื่น')} width={560} onClose={() => setShowCopyBom(false)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setShowCopyBom(false)}>{tr('ยกเลิก')}</button>
+              <button type="button" className="pg-btn primary" onClick={handleCopyBom} disabled={copying || !copySource}>
+                {copying ? '...' : tr('คัดลอก BOM')}
+              </button></>}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
               {tr("คัดลอกพาร์ทจาก BOM ของ product ที่เลือก เข้ามาใน")} <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{selProduct?.name}</span>
               <br/>({tr("พาร์ทที่มีอยู่แล้วจะถูกข้าม")})
@@ -1734,14 +1718,8 @@ export function BOMPanel({ canCreate, canEdit, mayDelete, fullName, guard }) {
                   </option>
                 ))}
             </select>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button onClick={() => setShowCopyBom(false)} style={btnSecondary}>{tr('ยกเลิก')}</button>
-              <button onClick={handleCopyBom} disabled={copying || !copySource} style={{ ...btnPrimary, opacity: (copying || !copySource) ? 0.5 : 1 }}>
-                {copying ? '...' : tr('คัดลอก BOM')}
-              </button>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   );

@@ -10,6 +10,7 @@
       และเป็นสิ่งที่คนมองไม่เห็นเองเพราะเคลมแต่ละใบมาคนละเดือน */
 
 import { useState, useEffect, useMemo, useCallback, useContext, useImperativeHandle } from 'react';
+import Modal from './Modal';
 import { usePageTools } from './Page';
 import useRowPick from './RowPick';
 import { supabase } from '../supabaseClient';
@@ -304,9 +305,26 @@ function ClaimModal({ fc, detail, setDetail, lines, role, lineId, sections, part
   const set = (k) => (e) => setDetail((f) => ({ ...f, [k]: e.target.value }));
   const ro = !canRecord || detail.status === 'closed' || detail.status === QA_CANCELLED;
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2500, padding: 16 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(980px, 100%)', maxHeight: '92vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ margin: '0 0 14px', fontSize: 16 }}>{detail.id ? detail.claim_no : tr('รับเคลมลูกค้าใหม่')}</h3>
+    <Modal title={detail.id ? detail.claim_no : tr('รับเคลมลูกค้าใหม่')} width={980} z={2500} onClose={() => setDetail(null)}
+      footer={<><button type="button" className="pg-btn" onClick={() => setDetail(null)}>{tr('ปิด')}</button>
+          {/* ❌ เปิดผิด / ใบซ้ำ → ยกเลิกพร้อมเหตุผล (เลขที่ยังอยู่ · ไม่ลบเอกสาร) — ใบที่ผูก 8D แล้วยกเลิกไม่ได้ */}
+          {!ro && detail.id && !detail.capa_id && (
+            <BusyButton disabled={busy} onClick={() => cancel(detail)}>{tr('❌ ยกเลิกใบนี้ (เปิดผิด)')}</BusyButton>
+          )}
+          {!ro && <BusyButton disabled={busy} onClick={() => save()}>{tr('บันทึก')}</BusyButton>}
+          {!ro && detail.id && detail.status !== 'replied' && (
+            <BusyButton disabled={busy} onClick={() => {
+              if (!fc.attempt(['reply_note'])) return;
+              return save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
+            }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</BusyButton>
+          )}
+          {canManage && detail.id && isOpenQaDoc(detail) && (
+            <BusyButton variant="primary" disabled={busy} onClick={() => {
+              /* ⚠️ ปิดเคลมโดยไม่มี 8D = ไม่มีหลักฐานว่าแก้อะไร — auditor จับข้อนี้แน่ */
+              if (!detail.capa_id) { toast.error(tr("ปิดเคลมไม่ได้ — ต้องเปิด 8D และดำเนินการแก้ไขก่อน")); return; }
+              return save({ status: 'closed' }, `${tr("ปิด")} ${detail.claim_no} ${tr("แล้ว")} ✓`);
+            }}>{tr('✅ ปิดเคลม')}</BusyButton>
+          )}</>}>
         {/* 🪜 ถึงขั้นไหน — กฎ claimFlow() (utils/qaDocStatus.js) · UI §6.30 */}
         {detail.id && (() => { const f = claimFlow(detail); return <div style={{ marginBottom: 12 }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
 
@@ -393,28 +411,7 @@ function ClaimModal({ fc, detail, setDetail, lines, role, lineId, sections, part
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16, flexWrap: 'wrap' }}>
-          <button style={ghostBtn} onClick={() => setDetail(null)}>{tr('ปิด')}</button>
-          {/* ❌ เปิดผิด / ใบซ้ำ → ยกเลิกพร้อมเหตุผล (เลขที่ยังอยู่ · ไม่ลบเอกสาร) — ใบที่ผูก 8D แล้วยกเลิกไม่ได้ */}
-          {!ro && detail.id && !detail.capa_id && (
-            <BusyButton bare style={ghostBtn} disabled={busy} onClick={() => cancel(detail)}>{tr('❌ ยกเลิกใบนี้ (เปิดผิด)')}</BusyButton>
-          )}
-          {!ro && <BusyButton bare style={btnSt('#f59e0b')} disabled={busy} onClick={() => save()}>{tr('บันทึก')}</BusyButton>}
-          {!ro && detail.id && detail.status !== 'replied' && (
-            <BusyButton bare style={btnSt('#4d9fff', '#fff')} disabled={busy} onClick={() => {
-              if (!fc.attempt(['reply_note'])) return;
-              return save({ status: 'replied' }, 'บันทึกการตอบลูกค้าแล้ว ✓');
-            }}>{<><Icon glyph="📤" size="1em" /> {tr('บันทึกว่าตอบลูกค้าแล้ว')}</>}</BusyButton>
-          )}
-          {canManage && detail.id && isOpenQaDoc(detail) && (
-            <BusyButton bare style={btnSt('#22c55e')} disabled={busy} onClick={() => {
-              /* ⚠️ ปิดเคลมโดยไม่มี 8D = ไม่มีหลักฐานว่าแก้อะไร — auditor จับข้อนี้แน่ */
-              if (!detail.capa_id) { toast.error(tr("ปิดเคลมไม่ได้ — ต้องเปิด 8D และดำเนินการแก้ไขก่อน")); return; }
-              return save({ status: 'closed' }, `${tr("ปิด")} ${detail.claim_no} ${tr("แล้ว")} ✓`);
-            }}>{tr('✅ ปิดเคลม')}</BusyButton>
-          )}
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

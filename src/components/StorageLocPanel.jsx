@@ -19,6 +19,7 @@
  * ⚠️ production_lines อยู่ Main (supabase) · ทะเบียน/ledger อยู่ DR (supabaseDR) — 2 project
  */
 import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import Modal from './Modal';
 import { supabase, supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { invalidateTable } from '../utils/masterInvalidate';
@@ -384,11 +385,11 @@ function LocForm({ init, isNew, onSave, onClose, rows, lines, noLineMap, role, l
   const submit = async () => { setBusy(true); await onSave(f); setBusy(false); };
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', padding: 24, width: 'min(480px,100%)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', marginBottom: 14 }}>
-          {isNew ? <><Icon glyph="➕" size="1em" /> {tr("เพิ่มรหัสคลัง")}</> : `${tr("แก้ไข")} ${init.code}`}
-        </div>
+    <Modal title={isNew ? <><Icon glyph="➕" size="1em" /> {tr("เพิ่มรหัสคลัง")}</> : `${tr("แก้ไข")} ${init.code}`} width={560} busy={!!(busy)} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={submit} busy={busy} disabled={badFormat}>
+            <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>
+          </BusyButton></>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
             <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>{tr('รหัส *')}</label>
@@ -457,14 +458,7 @@ function LocForm({ init, isNew, onSave, onClose, rows, lines, noLineMap, role, l
             {tr("ใช้งาน (เอาติ๊กออก = ซ่อนจากตัวเลือก + ไลน์ที่ผูกไว้ไม่ถูกแปะรหัสนี้อีก แต่ BOM/ledger เดิมที่อ้างอยู่ยังอ่านได้")})
           </label>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button onClick={onClose} style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-body)' }}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={submit} busy={busy} disabled={badFormat}
-            style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', cursor: busy || badFormat ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'var(--font-body)', opacity: busy || badFormat ? 0.5 : 1 }}>
-            <><Icon glyph="💾" size="1em" /> {tr('บันทึก')}</>
-          </BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

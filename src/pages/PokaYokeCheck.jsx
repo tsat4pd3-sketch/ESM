@@ -483,12 +483,9 @@ export default function PokaYokeCheck() {
 
       {/* modal ทะเบียนอุปกรณ์ */}
       {dEditing && (
-        <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 560px)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{dEditing.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่ม")}</>}{tr('อุปกรณ์ Poka-Yoke —')} {dEditing.line_name}</div>
-              <button onClick={() => setDEditing(null)} style={{ background: 'none', border: 'none', fontSize: 20, color: 'var(--muted)', cursor: 'pointer' }}>✕</button>
-            </div>
+        <Modal title={<>{dEditing.id ? <><Icon glyph="✏️" size="1em" /> {tr("แก้ไข")}</> : <><Icon glyph="➕" size="1em" /> {tr("เพิ่ม")}</>}{tr('อุปกรณ์ Poka-Yoke —')} {dEditing.line_name}</>} width={560} z={3000} onClose={() => setDEditing(null)}
+          footer={<><button type="button" className="pg-btn" onClick={() => setDEditing(null)}>{tr('ยกเลิก')}</button>
+                <BusyButton variant="primary" onClick={saveDevice}>{tr('บันทึก')}</BusyButton></>}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 10 }}>
                 <div><div style={lb}>{tr('รหัส')}</div><input value={dEditing.code || ''} onChange={e => setDEditing(p => ({ ...p, code: e.target.value }))} style={{ width: '100%' }} /></div>
@@ -507,13 +504,9 @@ export default function PokaYokeCheck() {
               <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, color: 'var(--text2)' }}>
                 <input type="checkbox" checked={dEditing.is_active !== false} onChange={e => setDEditing(p => ({ ...p, is_active: e.target.checked }))} style={{ width: 'auto' }} /> {tr('ใช้งาน')}
               </label>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <button onClick={() => setDEditing(null)} style={btnGray}>{tr('ยกเลิก')}</button>
-                <BusyButton bare onClick={saveDevice} style={btnAccent}>{tr('บันทึก')}</BusyButton>
-              </div>
+
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </Page>
   );
@@ -522,8 +515,6 @@ export default function PokaYokeCheck() {
 const emptyBox = { padding: 40, textAlign: 'center', color: 'var(--muted)', background: 'var(--card-surf)', border: '1px dashed var(--border2)', borderRadius: 'var(--r-lg)' };
 const lb = { fontSize: 11, color: 'var(--muted)', marginBottom: 3, fontWeight: 600 };
 const chip = (c) => ({ display: 'inline-flex', alignItems: 'center', gap: 5, color: c, background: `${tint(c, 'dim')}`, border: `1px solid ${tint(c, 'line')}`, padding: '3px 10px', borderRadius: 20 });
-const btnAccent = { padding: '9px 16px', borderRadius: 9, fontSize: 13, fontWeight: 800, cursor: 'pointer', background: 'var(--accent)', color: 'var(--accent-ink)', border: 'none' };
-const btnGray = { padding: '9px 14px', borderRadius: 9, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border2)' };
 const resBtn = (on, color, enabled) => ({
   padding: '7px 12px', borderRadius: 8, fontSize: 12.5, fontWeight: 800, cursor: enabled ? 'pointer' : 'not-allowed',
   border: `1px solid ${on ? color : 'var(--border2)'}`, background: on ? color : 'var(--bg3)', color: on ? '#fff' : 'var(--text2)', opacity: enabled ? 1 : 0.5,

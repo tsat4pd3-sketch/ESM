@@ -1,4 +1,5 @@
 import { urlToDataUrl } from '../lib/printHelpers.js';
+import Modal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import { AttachImage } from '../components/ImageLightbox';
 import { useState, useEffect, useContext, useMemo, useRef, forwardRef, useImperativeHandle } from 'react';
@@ -108,7 +109,6 @@ const SignCanvas = forwardRef(function SignCanvas({ height = 160 }, ref) {
   );
 });
 
-const padBtn = (bg, color, border) => ({ padding: '7px 14px', borderRadius: 8, border: border || '1px solid var(--border2)', background: bg, color, cursor: 'pointer', fontSize: 13 });
 
 /* เซ็นทีละคน (กดจากแถวในตาราง) */
 function SignPadModal({ title, onCancel, onDone }) {
@@ -119,17 +119,13 @@ function SignPadModal({ title, onCancel, onDone }) {
     onDone(b);
   };
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 620px)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 10 }}><Icon glyph="✍️" size="1em" /> {title}</div>
+    <Modal title={<><Icon glyph="✍️" size="1em" /> {title}</>} width={620} z={3200} onClose={onCancel}
+      footer={<><button type="button" className="pg-btn" onClick={() => pad.current?.clear()}>{tr('ล้าง')}</button>
+          <button type="button" className="pg-btn" onClick={onCancel}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" onClick={done}>{tr('ใช้ลายเซ็นนี้')}</button></>}>
         <SignCanvas ref={pad} />
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-          <button onClick={() => pad.current?.clear()} style={padBtn('var(--bg3)', 'var(--text2)')}>{tr('ล้าง')}</button>
-          <button onClick={onCancel} style={padBtn('var(--bg3)', 'var(--text2)')}>{tr('ยกเลิก')}</button>
-          <button onClick={done} style={{ ...padBtn('var(--accent)', 'var(--accent-ink)', 'none'), padding: '7px 18px', fontWeight: 700 }}>{tr('ใช้ลายเซ็นนี้')}</button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }
 
@@ -158,29 +154,22 @@ function SignQueueModal({ queue, onCancel, onDone }) {
   };
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-      <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(96vw, 660px)' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 2 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{<><Icon glyph="✍️" size="1em" /> {tr('ส่งแท็บเล็ตให้เซ็นทีละคน')}</>}</div>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)' }}>{tr('คนที่')} {pos + 1} / {total} {tr('· เซ็นแล้ว')} {done.size}</div>
-        </div>
+    <Modal title={<><Icon glyph="✍️" size="1em" /> {tr('ส่งแท็บเล็ตให้เซ็นทีละคน')}</>} sub={<>{tr('คนที่')} {pos + 1} / {total} {tr('· เซ็นแล้ว')} {done.size}</>}
+      width={660} z={3300} hideClose onClose={() => onDone(done)} footer={<>
+          <button type="button" className="pg-btn" onClick={() => pad.current?.clear()}>{tr('ล้าง')}</button>
+          <button type="button" className="pg-btn" onClick={() => { pad.current?.clear(); go(done); }}>{tr('ข้ามคนนี้')}</button>
+          <button type="button" className="pg-btn" onClick={() => onDone(done)}>
+            {done.size ? `${tr("หยุดแล้วบันทึก")} ${done.size} ${tr("ลายเซ็น")}` : tr("ปิด")}
+          </button>
+          <button type="button" className="pg-btn primary" onClick={async () => { const m = await keep(); if (m) go(m); }}>
+            {pos + 1 < total ? tr("ถัดไป →") : tr("เสร็จสิ้น")}
+          </button>
+      </>}>
         {/* ชื่อใหญ่ — คนที่รับแท็บเล็ตต่อต้องรู้ทันทีว่าช่องนี้ของตัวเองหรือเปล่า */}
         <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text)', lineHeight: 1.25, marginBottom: 2 }}>{cur.name}</div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>{tr('รหัส')} {cur.code || '—'}{cur.hadSign ? tr(" · มีลายเซ็นเดิมอยู่แล้ว (เซ็นใหม่จะทับของเดิม)") : ''}</div>
         <SignCanvas ref={pad} height={190} />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 12 }}>
-          <button onClick={() => pad.current?.clear()} style={padBtn('var(--bg3)', 'var(--text2)')}>{tr('ล้าง')}</button>
-          <button onClick={() => { pad.current?.clear(); go(done); }} style={padBtn('var(--bg3)', 'var(--muted)')}>{tr('ข้ามคนนี้')}</button>
-          <button onClick={() => onDone(done)} style={padBtn('var(--bg3)', 'var(--text2)')}>
-            {done.size ? `${tr("หยุดแล้วบันทึก")} ${done.size} ${tr("ลายเซ็น")}` : tr("ปิด")}
-          </button>
-          <button onClick={async () => { const m = await keep(); if (m) go(m); }}
-            style={{ ...padBtn('var(--accent)', 'var(--accent-ink)', 'none'), padding: '7px 20px', fontWeight: 800 }}>
-            {pos + 1 < total ? tr("ถัดไป →") : tr("เสร็จสิ้น")}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1046,12 +1035,11 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
 
       {/* ── modal ฟอร์ม (มี input — ห้ามปิดจาก backdrop ตาม UI-CONVENTIONS §5) ── */}
       {editing && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: isMobile ? 8 : '3vh 2vw' }}>
-          <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', width: isMobile ? '100%' : 'min(96vw, 1150px)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: isMobile ? '12px 14px' : '14px 18px', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>{editing.isNew ? tr("สร้าง") : tr("แก้ไข")}{tr('ใบอบรมสอนงาน OJT')}</div>
-              <button type="button" onClick={closeEdit} aria-label={tr('ปิด')} style={{ background: 'none', border: 'none', fontSize: 22, color: 'var(--muted)', cursor: 'pointer', lineHeight: 1 }}>✕</button>
-            </div>
+        <Modal title={<>{editing.isNew ? tr("สร้าง") : tr("แก้ไข")}{tr('ใบอบรมสอนงาน OJT')}</>} width={1150} z={3000} busy={!!(saving)} onClose={closeEdit}
+          footer={<><button type="button" className="pg-btn" onClick={closeEdit}>{tr('ยกเลิก')}</button>
+                <BusyButton variant="primary" onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} disabled={!canRecord}>
+                  {tr('บันทึกใบอบรม')}
+                </BusyButton></>}>
             {/* 🪜 ถึงขั้นไหน — กฎ ojtFlow() (utils/stepFlow.js · ตัดสินจากช่องเซ็นจริง) · UI §6.30 */}
             {!editing.isNew && (() => { const f = ojtFlow(editing); return <div style={{ padding: isMobile ? '10px 14px 0' : '10px 18px 0' }}><StepFlow steps={f.steps} waiting={f.waiting} unknown={!f.known} /></div>; })()}
             <div style={{ padding: isMobile ? 14 : 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1291,16 +1279,9 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                 {selfSignBox('hr')}
               </div>
 
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-                <button onClick={closeEdit} style={{ padding: '9px 18px', borderRadius: 'var(--r-md)', border: '1px solid var(--border2)', background: 'var(--bg3-surf)', color: 'var(--text2)', cursor: 'pointer', fontSize: 13 }}>{tr('ยกเลิก')}</button>
-                <BusyButton bare onClick={handleSave} busy={saving} busyLabel={tr('กำลังบันทึก...')} disabled={!canRecord}
-                  style={{ padding: '9px 22px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', fontSize: 13, opacity: saving ? 0.6 : 1 }}>
-                  {tr('บันทึกใบอบรม')}
-                </BusyButton>
-              </div>
+
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {signTarget && <SignPadModal title={signTarget.title} onCancel={() => setSignTarget(null)} onDone={handleSignDone} />}

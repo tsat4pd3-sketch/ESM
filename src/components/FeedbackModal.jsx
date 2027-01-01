@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useRef } from 'react';
+import Modal from './Modal';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -282,21 +283,15 @@ export default function FeedbackModal({ onClose }) {
   );
 
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--bg2-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-lg)', width: '100%', maxWidth: 620, maxHeight: '86vh', display: 'flex', flexDirection: 'column' }}>
+    <>
+<Modal title={tr('แจ้งปัญหา / ข้อเสนอแนะ')} width={620} z={3000} onClose={onClose}>
 
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, flex: 1 }}>{tr('แจ้งปัญหา / ข้อเสนอแนะ')}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>×</button>
-        </div>
-
-        <div style={{ padding: '10px 18px 0', display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
           {tabBtn('send', tr("ส่งเรื่อง"))}
           {tabBtn('list', canManage ? `${tr("กล่องขาเข้า")}${openCount ? ` (${openCount})` : ''}` : tr("เรื่องที่ฉันส่ง"))}
         </div>
 
-        <div style={{ padding: 18, overflowY: 'auto', flex: 1 }}>
-          {notReady && (
+        {notReady && (
             <div style={{ fontSize: 12, color: '#f59e0b', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 'var(--r-md)', padding: '8px 10px', marginBottom: 12 }}>
               ⚠ {tr("ยังใช้งานไม่ได้ — ยังไม่ได้")} apply migration <code>20260814_user_feedback.sql</code> ({tr("แจ้ง")} admin)
             </div>
@@ -449,8 +444,8 @@ export default function FeedbackModal({ onClose }) {
                 })}
             </>
           )}
-        </div>
-      </div>
+      </Modal>
+
 
       {/* ดูรูปเต็มจอ — สกรีนช็อตย่อ 96px อ่านไม่ออกแน่นอน ต้องกดขยายได้
           ⚠️ ซ้อนบนโมดัล feedback (zIndex สูงกว่า) · ปิดจาก backdrop ได้ เพราะไม่ใช่ฟอร์มกรอกข้อมูล */}
@@ -461,6 +456,6 @@ export default function FeedbackModal({ onClose }) {
           <img src={zoom} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 6 }} />
         </div>
       )}
-    </div>
+    </>
   );
 }

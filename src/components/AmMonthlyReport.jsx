@@ -37,6 +37,7 @@ import { loadDocForms } from '../utils/docForms'
 import { xlsxDocName } from '../utils/csvDoc'
 
 import { tr, dateLocale } from '../utils/i18n';
+import Modal from './Modal';
 import { Link } from 'react-router-dom'
 import { inspLink } from '../utils/inspLink'   // 🔗 ช่อง NG กดเปิดใบตรวจ (14/12)
 import BusyButton from './BusyButton';
@@ -513,10 +514,11 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
       {signing && (() => {
         const row = rep?.rows.find(r => r.line_name === signing.line)
         return (
-          <div className="modal-scroll" onClick={() => { if (!busy && !note.trim()) setSigning(null) }}
-            style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-            <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', width: 'min(520px, 100%)', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', padding: 16 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('✍️ ลงนามทบทวน AM รายเดือน')}</div>
+          <Modal title={tr('✍️ ลงนามทบทวน AM รายเดือน')} width={560} busy={!!(busy)} closeOnBackdrop onClose={() => setSigning(null)}
+            footer={<><button type="button" className="pg-btn" disabled={busy} onClick={() => setSigning(null)}>{tr('ยกเลิก')}</button>
+                <BusyButton variant="primary" disabled={!row} busy={busy} busyLabel={tr('⏳ กำลังบันทึก…')} onClick={doSign}>
+                  {tr('✍️ ยืนยันลงนาม')}
+                </BusyButton></>}>
               <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
                 {tr("ไลน์")} <b>{signing.line}</b> {tr('· เดือน')} {month} · {shift === 'day' ? tr("กะเช้า") : tr("กะดึก")}
               </div>
@@ -535,40 +537,25 @@ export default function AmMonthlyReport({ lines = [], scopedLines = [] }) {
               {myRank == null && <div style={{ fontSize: 11, color: 'var(--amber)', marginTop: 4 }}>{amApprovalAssumptionText(['approver'])}</div>}
               <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} placeholder={tr('ความเห็น/ข้อสั่งการ (ถ้ามี)')}
                 style={{ width: '100%', marginTop: 10, fontSize: 12, boxSizing: 'border-box' }} />
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
-                <button type="button" disabled={busy} onClick={() => setSigning(null)}
-                  style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12 }}>{tr('ยกเลิก')}</button>
-                <BusyButton bare type="button" disabled={!row} busy={busy} busyLabel={tr('⏳ กำลังบันทึก…')} onClick={doSign}
-                  style={{ background: 'var(--accent)', border: 'none', color: 'var(--accent-ink)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12, fontWeight: 700 }}>
-                  {tr('✍️ ยืนยันลงนาม')}
-                </BusyButton>
-              </div>
-            </div>
-          </div>
+
+            </Modal>
         )
       })()}
 
       {revoking && (
-        <div className="modal-scroll" onClick={() => { if (!busy && !reason.trim()) setRevoking(null) }}
-          style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)', width: 'min(480px, 100%)', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)', padding: 16 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>{tr('↩ เพิกถอนลายเซ็นทบทวนรายเดือน')}</div>
+        <Modal title={tr('↩ เพิกถอนลายเซ็นทบทวนรายเดือน')} width={560} busy={!!(busy)} closeOnBackdrop onClose={() => setRevoking(null)}
+          footer={<><button type="button" className="pg-btn" disabled={busy} onClick={() => setRevoking(null)}>{tr('ยกเลิก')}</button>
+              <BusyButton variant="danger" disabled={reason.trim().length < AM_REVOKE_REASON_MIN} busy={busy} busyLabel={tr('⏳ กำลังบันทึก…')} onClick={doRevoke}>
+                {tr('ยืนยันเพิกถอน')}
+              </BusyButton></>}>
             <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 4 }}>
               {tr("ไลน์")} <b>{revoking.line_name}</b> · {month} {tr('· ลงนามโดย')} {revoking.signed_by_name || '—'} {tr('เมื่อ')} {fmtWhen(revoking.signed_at)}
             </div>
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{tr('ลายเซ็นไม่ถูกลบ — เก็บไว้เป็นประวัติพร้อมเหตุผล แล้วลงนามใหม่ได้')}</div>
             <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder={`${tr("เหตุผลการเพิกถอน (อย่างน้อย")} ${AM_REVOKE_REASON_MIN} ${tr("ตัวอักษร")})`}
               style={{ width: '100%', marginTop: 10, fontSize: 12, boxSizing: 'border-box' }} />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
-              <button type="button" disabled={busy} onClick={() => setRevoking(null)}
-                style={{ background: 'var(--bg3-surf)', border: '1px solid var(--border)', color: 'var(--text2)', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12 }}>{tr('ยกเลิก')}</button>
-              <BusyButton bare type="button" disabled={reason.trim().length < AM_REVOKE_REASON_MIN} busy={busy} busyLabel={tr('⏳ กำลังบันทึก…')} onClick={doRevoke}
-                style={{ background: 'var(--red)', border: 'none', color: '#fff', borderRadius: 'var(--r-md)', padding: '6px 14px', fontSize: 12, fontWeight: 700 }}>
-                {tr('ยืนยันเพิกถอน')}
-              </BusyButton>
-            </div>
-          </div>
-        </div>
+
+          </Modal>
       )}
     </div>
   )

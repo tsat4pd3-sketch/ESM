@@ -15091,6 +15091,35 @@ test('🛡️ counted-qty-blank-not-zero — ห้ามตรวจจำน�
   assert.deepEqual(bad, [], '\n\n❌ ช่องว่างจะถูกบันทึกเป็น 0:\n   ' + bad.join('\n   ') + '\n   แก้: countedQty() จาก utils/countedQty.js\n');
 });
 
+/* ═══ 🪟 modal-frame-single — ป็อปอัพใหม่ต้องใช้ <Modal> กลาง ห้ามวาดม่าน+กล่องเอง (01/01/2570) ═══
+   กวาด ~110 จุดเข้า <Modal> แล้ว · ที่เหลือ = ตัวดูรูป/เต็มจอ/แผงเฉพาะทาง + ไฟล์ที่ loop อื่นจองอยู่ ⇒ ตรึงจำนวนต่อไฟล์ ห้ามเพิ่ม */
+test('🛡️ modal-frame-single — ม่านป็อปอัพวาดเองต้องไม่เพิ่ม (ใช้ <Modal> · UI §6.51)', () => {
+  const ALLOW = {
+    'src/components/FeedbackModal.jsx': 1,
+    'src/components/ImageLightbox.jsx': 1,
+    'src/components/KpiBaseImportModal.jsx': 1,
+    'src/components/MtnAndonBoard.jsx': 1,
+    'src/components/ObeyaSheet.jsx': 1,
+    'src/components/ParetoAbcChart.jsx': 1,
+    'src/components/PartThumb.jsx': 1,
+    'src/components/QaCheckSheet.jsx': 1,
+    'src/components/SkillRadarPanel.jsx': 1,
+    'src/components/inspect/InspectEditorModal.jsx': 1,
+    'src/pages/FactoryMap.jsx': 1,
+    'src/pages/Management.jsx': 2,
+    'src/pages/MorningMeeting.jsx': 1,
+    'src/pages/PEDocs.jsx': 1,
+  };
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const rel = f.slice(f.replace(/\\/g, '/').lastIndexOf('/src/') + 1).replace(/\\/g, '/');
+    if (rel === 'src/components/Modal.jsx') continue;
+    const n = (readFileSync(f, 'utf8').match(/--scrim\)/g) || []).length;
+    if (n > (ALLOW[rel] || 0)) bad.push(`${rel} (${n} จุด · อนุญาต ${ALLOW[rel] || 0})`);
+  }
+  assert.deepEqual(bad, [], '\n\n❌ วาดกรอบป็อปอัพเอง:\n   ' + bad.join('\n   ') + '\n   แก้: ใช้ <Modal> จาก components/Modal.jsx\n');
+});
+
 /* ═══ 👤 picker-onchange-object — picker กลางส่ง "ก้อนข้อมูล" ไม่ใช่ข้อความ (01/01/2570) ═══
    เก็บทั้งก้อนลง state แล้วส่งกลับเป็น value = "text.trim is not a function" จอพังทั้งหน้า (ตั้ง Action · จองเครื่องทดลอง)
    ⇒ ต้องหยิบช่องที่ใช้ ({ name }) / r.machine_no / r.customer ก่อนเก็บ */

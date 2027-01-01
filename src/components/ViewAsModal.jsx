@@ -10,6 +10,7 @@
  *   - เก็บใน sessionStorage = ต่อแท็บ (เปิดแท็บใหม่ยังเป็น admin ปกติ · refresh คงโหมด)
  */
 import { orgValues } from '../utils/listOrder';
+import Modal from './Modal';
 import { useOrgTeams } from '../utils/useOrgSections';
 import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
@@ -67,12 +68,13 @@ export default function ViewAsModal({ current, onClose, onApply }) {
   };
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', zIndex: 10001, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--card)', border: '1.5px solid #a855f7', borderRadius: 'var(--r-lg)', padding: '20px 24px', maxWidth: 480, width: '100%', maxHeight: '88vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text)' }}>{tr('จำลองมุมมอง role')}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 18, cursor: 'pointer', padding: 4 }}>✕</button>
-        </div>
+    <Modal title={tr('จำลองมุมมอง role')} width={560} z={10001} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>
+            {tr('ยกเลิก')}
+          </button>
+          <button type="button" className="pg-btn primary" onClick={apply}>
+            {tr('เริ่มจำลองเป็น')} {roleLabel(role)}
+          </button></>}>
         <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 12 }}>
           {tr("ดูระบบเหมือนที่ user role นั้นเห็น (เมนู/ปุ่ม/ขอบเขตข้อมูล) — เฉพาะแท็บนี้ · ออกได้จากป้าย ล่างจอ")}
         </div>
@@ -154,17 +156,7 @@ export default function ViewAsModal({ current, onClose, onApply }) {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-          <button onClick={onClose}
-            style={{ flex: 1, padding: '10px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-            {tr('ยกเลิก')}
-          </button>
-          <button onClick={apply}
-            style={{ flex: 1.4, padding: '10px 0', borderRadius: 'var(--r-md)', border: 'none', background: '#a855f7', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
-            {tr('เริ่มจำลองเป็น')} {roleLabel(role)}
-          </button>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }

@@ -76,8 +76,8 @@ export default function TrialBookingModal({ lineName, dies = [], onClose, onAdd 
               ? `${tr("จะจองเวลาเครื่อง")} ${Math.floor(estMin / 60)}:${String(estMin % 60).padStart(2, '0')} ${tr("ชม. ต่อท้ายคิว")}`
               : tr("⚠️ ยังไม่ได้ระบุเวลา — วางลงไทม์ไลน์ไม่ได้")}
           </span>
-          <button onClick={onClose}>{tr('ยกเลิก')}</button>
-          <button onClick={submit} style={{ background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800 }}>
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <button type="button" className="pg-btn primary" onClick={submit}>
             {tr('+ เข้าแผน')}
           </button>
       </>}

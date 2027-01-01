@@ -8,6 +8,7 @@
    กุญแจจับคู่ของ = shelf_code ↔ mtn_spare_parts.shelf (ข้อความตรงกัน ไม่ใช้ FK
    เพราะ 1 ช่องมีอะไหล่ได้หลายตัว) → รหัสชั้นวางต้องนิ่ง (ฟอร์มอะไหล่มี datalist ช่วย) */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import Modal from './Modal';
 import useUndoHistory, { undoBtnStyle } from '../utils/useUndoHistory';
 import { supabaseDR } from '../supabaseClient';
 import { acceptImageFile } from '../utils/acceptImageFile';   // ด่านรับไฟล์รูปจุดเดียว (HEIC + ไม่ใช่รูป + toast)
@@ -551,9 +552,9 @@ function GridModal({ rackId, existing, onClose, onDone, onBeforeSave }) {
 
   const nf = (k, v, o = area, set = setArea) => set({ ...o, [k]: Number(v) || 0 });
   return (
-    <div className="modal-scroll" /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */ /* modal-scroll = เลื่อนถึงปุ่มล่างได้เมื่อจอเตี้ย/คีย์บอร์ดเด้ง (UI-CONVENTIONS §4 · index.css) */ style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(560px, 96vw)', maxHeight: '90vh', overflow: 'auto' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 2 }}>{tr('⊞ สร้างตารางช่องอัตโนมัติ')}</div>
+    <Modal title={tr('⊞ สร้างตารางช่องอัตโนมัติ')} width={560} busy={!!(saving)} onClose={onClose}
+      footer={<><button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={saving} busyLabel={tr("กำลังสร้าง…")}>{`${tr("สร้าง")} ${preview.length - dup} ${tr("ช่อง")}`}</BusyButton></>}>
         <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 14 }}>{tr('ชั้นวางส่วนใหญ่เป็นตาราง — กำหนดจำนวนแถว/คอลัมน์แล้วปรับตำแหน่งทีหลังได้')}</div>
         <div className="mgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 12 }}>
           <div><label style={lbl}>{tr('จำนวนชั้น (แถว)')}</label><input type="number" min="1" max="20" value={rows} onChange={e => setRows(Math.max(1, Number(e.target.value) || 1))} style={inp} /></div>
@@ -579,12 +580,8 @@ function GridModal({ rackId, existing, onClose, onDone, onBeforeSave }) {
             ))}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} busy={saving} busyLabel={tr("กำลังสร้าง…")} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{`${tr("สร้าง")} ${preview.length - dup} ${tr("ช่อง")}`}</BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }
 
@@ -621,9 +618,10 @@ function RackFormModal({ mode, rack, teams, myTeams, secOpts = [], defSection = 
   };
 
   return (
-    <div /* ⚠️ ฟอร์มกรอกข้อมูล — ไม่ปิดจาก backdrop กันเผลอแตะแล้วข้อมูลหาย (UI-CONVENTIONS §5) */  style={{ position: 'fixed', inset: 0, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)', padding: 18, width: 'min(440px, 96vw)' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 14 }}>{mode === 'new' ? <><Icon glyph="➕" size="1em" /> {tr('สร้างผังชั้นวาง')}</> : <><Icon glyph="⚙️" size="1em" /> {tr('แก้ไขผังชั้นวาง')}</>}</div>
+    <Modal title={mode === 'new' ? <><Icon glyph="➕" size="1em" /> {tr('สร้างผังชั้นวาง')}</> : <><Icon glyph="⚙️" size="1em" /> {tr('แก้ไขผังชั้นวาง')}</>} width={560} busy={!!(saving)} onClose={onClose}
+      footer={<>{mode === 'edit' && <button type="button" className="pg-btn danger" onClick={del}>{tr('ลบผัง')}</button>}
+          <button type="button" className="pg-btn" onClick={onClose}>{tr('ยกเลิก')}</button>
+          <BusyButton variant="primary" onClick={save} busy={saving}>{tr('บันทึก')}</BusyButton></>}>
         <div style={{ display: 'grid', gap: 10 }}>
           <div><label style={lbl}>{tr('ชื่อผัง')} <span style={{ color: 'var(--red)' }}>*</span></label>
             <input value={name} onChange={e => setName(e.target.value)} placeholder={tr('เช่น ชั้นวาง A (ห้องอะไหล่ JIG)')} style={inp} /></div>
@@ -642,12 +640,7 @@ function RackFormModal({ mode, rack, teams, myTeams, secOpts = [], defSection = 
             <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>{tr('แต่ละหน่วยงานเก็บของคนละพื้นที่ — ระบุไว้จะได้รู้ว่าผังนี้ของใคร')}</div></div>
           <div><label style={lbl}>{tr('หมายเหตุ')}</label><input value={note} onChange={e => setNote(e.target.value)} style={inp} /></div>
         </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
-          {mode === 'edit' && <button onClick={del} style={{ ...btnGhost, color: 'var(--red)', marginRight: 'auto' }}>{tr('ลบผัง')}</button>}
-          <button onClick={onClose} style={btnGhost}>{tr('ยกเลิก')}</button>
-          <BusyButton bare onClick={save} busy={saving} style={{ ...btnPri, opacity: saving ? 0.5 : 1 }}>{tr('บันทึก')}</BusyButton>
-        </div>
-      </div>
-    </div>
+
+      </Modal>
   );
 }
