@@ -12,6 +12,7 @@
  * ผลลัพธ์ส่งกลับผ่าน onScan(parsed) โดย parsed มาจาก parseQrPayload()
  * หน้าเรียกเป็นคนตัดสินว่า resolve เป็นอะไร (resolveMachine/resolveJig/resolveProduct)
  *
+ * 📐 หน้าตา (01/01/2570 · user "ทำไม scan ไม่เอา UI STD มาใช้"): กรอบ = `<Modal>` กลาง 560px · จอกล้อง = `.scan-box` ตาม STD §13 · ปุ่ม 44px
  * กติกา UI: modal มีช่องกรอก → ห้ามปิดจาก backdrop (UI-CONVENTIONS §5) · zIndex ≥ 2000 (§7)
  * ความเป็นส่วนตัว: ภาพจากกล้องประมวลผลในเครื่องล้วน ไม่ส่งออกที่ไหน (เหมือน GestureCam)
  */
@@ -21,6 +22,8 @@ import useIsMobile from '../utils/useIsMobile';
 
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
+import Modal from './Modal';
+import { storeBtn } from '../utils/storeUi';
 const hasNativeDetector = () => typeof window !== 'undefined' && 'BarcodeDetector' in window;
 
 export default function ScanModal({
@@ -175,82 +178,64 @@ export default function ScanModal({
     inputRef.current?.focus();
   };
 
-  const box = {
-    background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14,
-    padding: 18, width: 'min(440px,96vw)', maxHeight: '92vh', overflowY: 'auto',
-  };
+  const note = (c) => ({ marginTop: 12, fontSize: 13.5, fontWeight: 700, color: `var(--${c})`, background: `var(--${c}-dim)`, border: `1px solid var(--${c}-line)`, borderRadius: 'var(--r-md)', padding: '9px 12px' });
 
   return (
-    <div className="modal-scroll" style={{ position: 'fixed', inset: 0, zIndex: 2400, background: 'var(--scrim)', WebkitBackdropFilter: 'var(--scrim-blur)', backdropFilter: 'var(--scrim-blur)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={box}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-          <h3 style={{ margin: 0, fontSize: 16, color: 'var(--text)' }}>{title}</h3>
-          <button onClick={onClose} className="tbtn" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>✕</button>
+    <Modal title={title} sub={hint} onClose={onClose} z={2400}>
+      {/* กล้อง */}
+      <div className={`scan-box${camOn ? ' is-on' : ''}`}>
+        <video ref={videoRef} playsInline muted style={{ display: camOn ? 'block' : 'none' }} />
+        <div className="scan-status">
+          <span>{camOn ? tr('กล้องกำลังสแกน') : tr('กล้องปิดอยู่')}</span>
+          <span>QR / Barcode</span>
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 12 }}>{hint}</div>
-
-        {/* กล้อง */}
-        <div style={{ position: 'relative', background: '#000', borderRadius: 'var(--r-md)', overflow: 'hidden', aspectRatio: '4 / 3', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <video ref={videoRef} playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', display: camOn ? 'block' : 'none' }} />
-          {!camOn && (
-            <button onClick={startCam} className="tbtn"
-              style={{ padding: '12px 22px', borderRadius: 'var(--r-md)', border: '1.5px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-              {tr('เปิดกล้องสแกน')}
-            </button>
-          )}
-          {camOn && (
-            <>
-              {/* กรอบเล็ง */}
-              <div style={{ position: 'absolute', inset: '18%', border: '3px solid rgba(52,211,153,0.9)', borderRadius: 'var(--r-lg)', pointerEvents: 'none' }} />
-              <button onClick={stopCam} className="tbtn"
-                style={{ position: 'absolute', right: 8, bottom: 8, padding: '6px 12px', borderRadius: 'var(--r-md)', border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: 12, cursor: 'pointer' }}>
-                {tr('ปิดกล้อง')}
-              </button>
-            </>
-          )}
+        <div className="scan-frame">
+          {camOn ? <span className="scan-line" /> : <Icon glyph="🔳" size={44} />}
         </div>
-        {camErr && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--amber)' }}>⚠️ {camErr}</div>}
-
-        {/* เครื่องยิง / พิมพ์เอง */}
-        <div style={{ marginTop: 14 }}>
-          <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>
-            {tr('ยิงด้วยเครื่องสแกน หรือพิมพ์รหัสเอง')}
-          </label>
-          <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-            <input
-              ref={inputRef}
-              value={typed}
-              onChange={e => {
-                const v = e.target.value;
-                // เครื่องยิงต่อท้ายด้วย \n — เจอเมื่อไหร่ = ยิงจบ ส่งเลย (ไม่ต้องรอกดปุ่ม)
-                if (/[\r\n]/.test(v)) { setTyped(''); emit(v); return; }
-                setTyped(v);
-              }}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submitTyped(); } }}
-              placeholder={isMobile && !kbd ? tr('กดปุ่มสแกนข้างเครื่องได้เลย') : tr('เช่น RB-104 หรือ ESM:M:…')}
-              inputMode={isMobile && !kbd ? 'none' : undefined}
-              style={{ flex: 1, minWidth: 0, padding: '9px 11px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontSize: isMobile ? 16 : 14 }}
-            />
-            {isMobile && !kbd && (
-              <button type="button" className="tbtn" onClick={() => { inputRef.current?.blur(); setKbd(true); setTimeout(() => inputRef.current?.focus(), 30); }}
-                style={{ padding: '9px 12px', borderRadius: 'var(--r-md)', border: '1px solid var(--border)', background: 'var(--bg2-surf)', color: 'var(--text)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', flexShrink: 0 }}>
-                {<><Icon glyph="⌨️" size="1em" /> {tr('พิมพ์เอง')}</>}
-              </button>
-            )}
-            <button onClick={submitTyped} className="tbtn"
-              style={{ padding: '9px 16px', borderRadius: 'var(--r-md)', border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', flexShrink: 0 }}>
-              {tr('ตกลง')}
-            </button>
-          </div>
-        </div>
-
-        {busy && <div style={{ marginTop: 10, fontSize: 13.5, fontWeight: 700, color: 'var(--amber)', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '8px 11px' }}>{tr('⏳ กำลังบันทึก…')}</div>}
-        {!busy && err && <div style={{ marginTop: 10, fontSize: 13, color: 'var(--red)', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 'var(--r-md)', padding: '8px 11px' }}>✕ {err}</div>}
-        {footer}
-        {ok && !err && !busy && (okMsg
-          ? <div style={{ marginTop: 10, fontSize: 15, fontWeight: 800, color: 'var(--green)', background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 'var(--r-md)', padding: '8px 11px' }}>{okMsg}</div>
-          : <div style={{ marginTop: 10, fontSize: 13, color: 'var(--green)' }}>{tr('✓ อ่านได้:')} <span style={{ fontFamily: 'monospace' }}>{ok}</span></div>)}
       </div>
-    </div>
+      <button type="button" onClick={camOn ? stopCam : startCam} style={storeBtn(camOn ? 'secondary' : 'primary', { width: '100%', marginTop: 10 })}>
+        {camOn ? tr('ปิดกล้อง') : tr('เปิดกล้องสแกน')}
+      </button>
+      {camErr && <div style={note('amber')}>{camErr}</div>}
+
+      {/* เครื่องยิง / พิมพ์เอง */}
+      <div style={{ marginTop: 16 }}>
+        <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text2)' }}>
+          {tr('ยิงด้วยเครื่องสแกน หรือพิมพ์รหัสเอง')}
+        </label>
+        <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+          <input
+            ref={inputRef}
+            value={typed}
+            onChange={e => {
+              const v = e.target.value;
+              // เครื่องยิงต่อท้ายด้วย \n — เจอเมื่อไหร่ = ยิงจบ ส่งเลย (ไม่ต้องรอกดปุ่ม)
+              if (/[\r\n]/.test(v)) { setTyped(''); emit(v); return; }
+              setTyped(v);
+            }}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submitTyped(); } }}
+            placeholder={isMobile && !kbd ? tr('กดปุ่มสแกนข้างเครื่องได้เลย') : tr('เช่น RB-104 หรือ ESM:M:…')}
+            inputMode={isMobile && !kbd ? 'none' : undefined}
+            style={{ flex: 1, minWidth: 0, minHeight: 44, padding: '9px 12px', borderRadius: 'var(--ctl-r)', border: '1px solid var(--border)', background: 'var(--bg3)', color: 'var(--text)', fontSize: isMobile ? 16 : 14 }}
+          />
+          {isMobile && !kbd && (
+            <button type="button" onClick={() => { inputRef.current?.blur(); setKbd(true); setTimeout(() => inputRef.current?.focus(), 30); }}
+              style={storeBtn('secondary', { padding: '10px 12px', flexShrink: 0 })}>
+              {tr('พิมพ์เอง')}
+            </button>
+          )}
+          <button type="button" onClick={submitTyped} style={storeBtn(camOn ? 'primary' : 'secondary', { flexShrink: 0 })}>
+            {tr('ตกลง')}
+          </button>
+        </div>
+      </div>
+
+      {busy && <div style={note('amber')}>{tr('⏳ กำลังบันทึก…')}</div>}
+      {!busy && err && <div style={note('red')}>✕ {err}</div>}
+      {footer}
+      {ok && !err && !busy && (okMsg
+        ? <div style={{ ...note('green'), fontSize: 15, fontWeight: 800 }}>{okMsg}</div>
+        : <div style={note('green')}>{tr('✓ อ่านได้:')} <span style={{ fontFamily: 'monospace' }}>{ok}</span></div>)}
+    </Modal>
   );
 }
