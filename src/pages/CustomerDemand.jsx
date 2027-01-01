@@ -422,6 +422,8 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     // order จริงจองของก่อน · แผน 862 รอ e-SMART จองทีหลัง (แผนที่อาจไม่ถูกเรียก ห้ามแย่งของจาก order ที่ยืนยันแล้ว)
     [...orders.filter(o => !isPlan(o)), ...orders.filter(isPlan)].forEach(o => {
       if (isClosedOrder(o)) return;   // ยกเลิกแล้วไม่จองของในคลัง
+      /* 01/01/2027: ลูกค้าที่ตัดสต็อกก่อน "ส่งแล้ว" — ใบที่ผ่านขั้นตัดแล้ว ของออกจากยอดคลังไปแล้ว ห้ามจองซ้ำ */
+      if ((SHIP_RANK[o.status] ?? 0) >= (SHIP_RANK[deductStatusOf(o.customer)] ?? 9)) { map[o.id] = { covered: Number(o.qty) || 0, short: 0, tracked: true, unknown: false, offFg: 0 }; return; }
       const sap = matMap[o.mat_no]?.mat ?? null;
       const avail = sap ? (remain[sap] || 0) : 0;
       const use = Math.min(avail, Number(o.qty));
@@ -432,7 +434,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
       map[o.id] = { covered: use, short: Number(o.qty) - use, tracked: !!(sap && fgStock[sap]), unknown: !sap, offFg };
     });
     return map;
-  }, [orders, fgStock, matMap, isPlan]);
+  }, [orders, fgStock, matMap, isPlan, wfSteps]);
 
   const advance = async (o) => {
     const step = nextStep(o);

@@ -355,6 +355,11 @@ export default function ProdLotPlanner({
   }, [partsOfLine, lineName, lots, unplanned]);
 
   /* ── แก้แผนในหน่วยความจำก่อน แล้วค่อยกดบันทึกทีเดียว ────────────────────────── */
+  /* 01/01/2027: สลับไลน์/วันที่ = โหลดแผนใหม่ทับของที่แก้ค้าง ⇒ ถามก่อนทิ้ง (เดิมหายเงียบ) */
+  const leaveDraft = async (go) => {
+    if (dirty && !await askConfirm(tr("มีแผนที่แก้แล้วยังไม่ได้บันทึก — ทิ้งที่แก้ไว้แล้วเปลี่ยนไหม?"))) return;
+    go();
+  };
   const patch = (id, upd) => { setLots(ls => ls.map(l => (l.id === id ? { ...l, ...upd } : l))); setDirty(true); };
   const addLot = (mat, qty) => {
     /* 🔴 เลือกให้เองได้เฉพาะตอน "ทะเบียนชี้ชัดตัวเดียว" — 2 ชุดขึ้นไปทำ MAT เดียวกันมีจริง
@@ -452,8 +457,8 @@ export default function ProdLotPlanner({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <FilterBar style={{ marginBottom: 0 }}>
         {/* ไลน์เดียวที่จะวางคิว = <LineSelect> กลาง (หัวกลุ่มส่วนงาน + แม่→ลูก · 2026-10-02 · เดิม map เองเรียงตัวอักษรแบน) */}
-        <LineSelect lines={lines} value={lineName} onChange={setLineName} placeholder={null} />
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} />
+        <LineSelect lines={lines} value={lineName} onChange={v => leaveDraft(() => setLineName(v))} placeholder={null} />
+        <input type="date" value={date} onChange={e => { const v = e.target.value; leaveDraft(() => setDate(v)); }} />
         {/* 🔗 ไม่ใช่ "ดูกะไหน" อีกต่อไป — คิวไหลข้ามกะเอง ช่องนี้แค่บอกว่า**เริ่มวาง**ที่กะไหน */}
         <Segmented value={shift} onChange={setShift} label={tr('เริ่มที่')} options={[
           { value: 'day', label: tr("กะเช้า") }, { value: 'night', label: tr("กะดึก") },

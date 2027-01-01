@@ -9,6 +9,7 @@ import SortTable from '../../components/SortTable';
 import { Link, useNavigate } from 'react-router-dom';
 import KpiTile from '../../components/KpiTile';
 import NoticeBar from '../../components/NoticeBar';
+import { THRESH, WINDOW } from '../../utils/maintenanceLevels';
 import { loadMaintenanceLevelsRaw, buildLevelsFromRaw } from '../../lib/maintenanceLevelsData';
 import { loadTpmTeamData } from '../../lib/tpmTeamLoad';
 import {
@@ -147,7 +148,7 @@ export function TpmTeamBoard({ tabKey, data, inScope, match }) {
       )}
       <div style={kpiRow}>
         <KpiTile hero label={tr('แย่ลง / เริ่มเสียใหม่')} value={k.worse} unit={tr(t.noun)}
-          note={tr('อัตราหยุดต่อชั่วโมงเดิน ≥ 1.5 เท่าของ 60 วันก่อน')} tone={k.worse ? 'warn' : undefined} />
+          note={`${tr('อัตราหยุดต่อชั่วโมงเดิน ≥')} ${THRESH.worseRatio} ${tr('เท่าของ')} ${WINDOW.baseDays} ${tr('วันก่อน')}`} tone={k.worse ? 'warn' : undefined} />
         <KpiTile label={tr('ใบซ่อม 30 วัน')} value={moNow} unit={tr('ใบ')}
           note={moPrev == null ? tr('อ่านใบซ่อมไม่ได้') : `${tr('30 วันก่อน')} ${fmtN(moPrev)} ${tr('ใบ')}${cls?.unmatchedNow ? ` · ${tr('ไม่ผูกทะเบียน')} ${fmtN(cls.unmatchedNow)}` : ''}`} />
         <KpiTile label={tr('MTBF (มัธยฐาน)')} value={k.mtbfMed == null ? null : fmtDur(k.mtbfMed)}

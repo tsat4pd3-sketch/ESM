@@ -15,6 +15,8 @@ import { usePageTools } from './Page';
 import useRowPick from './RowPick';
 import { supabase } from '../supabaseClient';
 import { toast } from './Toast';
+import { fetchAllPages } from '../utils/fetchByIds';
+import NoticeBar from './NoticeBar';
 import { UserContext } from '../App';
 import { nextDocNo } from '../utils/qaDocNo';
 import { findRepeats } from '../utils/peLink';
@@ -85,15 +87,21 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
   useImperativeHandle(newRef, () => ({ open: () => setDetail(EMPTY()) }), []);
   const fc = useFieldCheck(detail, CLAIM_RULES);
   const [busy, setBusy] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
   const [missing, setMissing] = useState(false);   // ยังไม่ apply migration
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('qa_customer_claims')
-      .select('*, qa_ncr(ncr_no, status), qa_capa(capa_no, status, pe_review_status)')
-      .order('claim_date', { ascending: false }).limit(300);
-    if (error) { setMissing(error.code === '42P01'); setList([]); return; }
-    setMissing(false);
-    setList(data || []);
+    // 01/01/2027: ดึงครบทุกใบ (เดิม 300 ใบล่าสุด) + อ่านไม่ได้ต้องบอก ห้ามกลายเป็น "ไม่มีเคลม"
+    const r = await fetchAllPages(() => supabase.from('qa_customer_claims')
+      .select('*, qa_ncr(ncr_no, status), qa_capa(capa_no, status, pe_review_status)'));
+    if (r.error) {
+      const gone = /does not exist|schema cache/i.test(r.error);
+      setMissing(gone); setList([]);
+      if (!gone) toast.error(`${tr("โหลดรายการเคลมไม่สำเร็จ")}: ${r.error}`);
+      setLoadErr(gone ? '' : r.error); return;
+    }
+    setMissing(false); setLoadErr('');
+    setList(r.rows.sort((a, b) => String(b.claim_date || '').localeCompare(String(a.claim_date || ''))));
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -237,6 +245,7 @@ export default function QaClaims({ newRef, lines = [], scopeNames = null, role, 
         <div style={{ fontSize: 11.5, color: 'var(--muted)', margin: '-4px 0 8px' }}>{tr('ซ่อน')} {hiddenN} {tr('ใบของไลน์นอกขอบเขตของคุณ')}</div>
       )}
 
+      {loadErr && <NoticeBar tone="bad" style={{ marginBottom: 8 }}>{tr('โหลดรายการเคลมไม่สำเร็จ')}: {loadErr}</NoticeBar>}
       <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
         <table className="m-cards rec-list tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>{/* 🗂️ 21/12 ตารางมาตรฐาน (UI §6.25) · แถวกด/Enter เปิดใบ */}
           <thead style={{ background: 'var(--bg2)' }}>

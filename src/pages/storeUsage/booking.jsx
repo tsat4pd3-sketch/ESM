@@ -3,7 +3,7 @@
    · กรอก 2 แบบบนข้อมูลชุดเดียวกัน (`grid`): ตารางกรอกแบบ SAP วางจาก Excel ได้ (`bookGrid.jsx` · ค่าเริ่ม) / รายการของหน่วยงาน
    · 1 ใบต่อหน่วยงานต่อรอบ (`su_bookings`) · ส่งแล้ว = ดูสถานะรายรายการที่หน้านี้ · รายการที่ตีกลับแก้แล้วส่งใหม่ได้ทีละรายการ
    🔒 ด่านจริง = RLS + RPC `su_submit_booking` / `su_resubmit_line` */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 import Modal from '../../components/Modal';
 import BusyButton from '../../components/BusyButton';
@@ -37,6 +37,7 @@ export default function BookingTab({ lead, cc, dept, month, q, tick, can, block,
   const [pop, setPop] = useState(null);       // { type:'add'|'fix', … }
   const [busy, setBusy] = useState(false);
 
+  const saved = useRef({});   // หัวใบที่สร้างไปแล้วแต่รายการยังบันทึกไม่ติด { key, id, at }
   useEffect(() => {
     let alive = true;
     if (!cc) return () => { alive = false; };
@@ -45,6 +46,7 @@ export default function BookingTab({ lead, cc, dept, month, q, tick, can, block,
         supabase.from('su_budgets').select('amount').eq('cost_center', cc).eq('month', month).maybeSingle(), loadOnOrder()]);
       const ln = bk.data ? await loadBookingLines([bk.data.id]) : { rows: [], error: null };
       if (!alive) return;
+      saved.current = {};
       setEdits({}); setTouched(false);
       setGrid(padGrid(ln.rows.filter(l => Number(l.qty) > 0).map(l => ({ mat: l.su_items?.mat_no || '', qty: String(l.qty) }))));
       setState({ key: `${cc}|${month}`, items: it.rows, doc: bk.data || null, lines: ln.rows, onOrder: oo.map, budget: bud.error ? undefined : bud.data?.amount ?? null, err: String(it.error || bk.error?.message || ln.error || oo.error || '') });
@@ -108,16 +110,19 @@ export default function BookingTab({ lead, cc, dept, month, q, tick, can, block,
   /** บันทึกร่าง → id + updated_at ของใบ (null = ไม่สำเร็จ) */
   const saveDraft = async () => {
     if (parsed.bad) { toast.error(BAD_ROWS(parsed.bad)); return null; }
-    let id = doc?.id;
+    /* ใบที่สร้าง/แก้หัวไปแล้วในหน้านี้ — บันทึกรายการล้มแล้วกดซ้ำต้องต่อใบเดิม ไม่ใช่สร้างใบใหม่ชนกัน (01/01/2027) */
+    const cur = saved.current.key === key ? saved.current : { id: doc?.id, at: doc?.updated_at };
+    let id = cur.id;
     if (id) {
       const f = await supabase.from('su_bookings').select('updated_at').eq('id', id).maybeSingle();
       if (f.error || !f.data) { toast.error(`${tr('ตรวจใบเดิมไม่สำเร็จ')}${f.error ? `: ${f.error.message}` : ''}`); return null; }
-      if (f.data.updated_at !== doc.updated_at) { toast.error(tr('มีคนแก้ใบนี้ระหว่างที่คุณเปิดอยู่ — โหลดใบล่าสุดให้แล้ว')); setN(x => x + 1); return null; }
+      if (f.data.updated_at !== cur.at) { toast.error(tr('มีคนแก้ใบนี้ระหว่างที่คุณเปิดอยู่ — โหลดใบล่าสุดให้แล้ว')); setN(x => x + 1); return null; }
     } else {
       const { data: u } = await supabase.auth.getUser();
-      const h = await supabase.from('su_bookings').insert({ month, cost_center: cc, section: homeSection || null, created_by: u?.user?.id, created_by_name: fullName || null }).select('id').single();
+      const h = await supabase.from('su_bookings').insert({ month, cost_center: cc, section: homeSection || null, created_by: u?.user?.id, created_by_name: fullName || null }).select('id, updated_at').single();
       if (!checkWrite(h, tr('สร้างใบจอง'))) return null;
       id = h.data.id;
+      saved.current = { key, id, at: h.data.updated_at };
     }
     const up = all.filter(r => Number(r.qty) > 0 || r.l).map(r => ({ booking_id: id, item_id: r.id, qty: Number(r.qty) || 0, over_reason: r.chk.over > 0 ? String(r.why).trim() || null : null }));
     if (up.length && !checkWriteRows(await supabase.from('su_booking_lines').upsert(up, { onConflict: 'booking_id,item_id' }).select('id'), tr('บันทึกรายการจอง'))) return null;

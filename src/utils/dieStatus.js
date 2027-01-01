@@ -112,7 +112,7 @@ export function dieMarkerState(die, moMap) {
 export async function saveDieStatus({ machineId, status, note, byName }) {
   return supabaseDR.from('equipment_die').upsert({
     machine_id: machineId,
-    die_status: status || null,
+    ...(status === undefined ? {} : { die_status: status || null }),   // ไม่ส่ง status = แก้หมายเหตุอย่างเดียว ห้ามเขียนสถานะเก่าทับของคนอื่น
     status_note: note?.trim() || null,
     status_updated_at: new Date().toISOString(),
     status_updated_by_name: byName || null,

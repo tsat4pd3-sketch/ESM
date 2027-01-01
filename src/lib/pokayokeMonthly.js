@@ -67,6 +67,8 @@ export function buildPokayokeMonthly({ month, shift, devices = [], checks = [], 
       const wd = isWorkingDay ? isWorkingDay(date) : null;
       const state = checkDayState({
         hasResult: !!check, isFuture: notYet(date), isOff: wd === false,
+        // 01/01/2027: วันก่อนขึ้นทะเบียนอุปกรณ์ = ยังไม่ต้องตรวจ (เดิมขึ้นแดง "ไม่ได้ตรวจ" ทั้งต้นเดือน)
+        planned: device.created_at && date < getWorkDate(new Date(device.created_at)) ? false : null,
         ran: ranOn(runs, date, shift),
       });
       return { date, state, check };

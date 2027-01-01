@@ -350,7 +350,7 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
           {noDest && next === 'received' && (
             <div style={{ ...box, borderColor: 'rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.07)',
               fontSize: 12, color: 'var(--text2)', marginBottom: 10 }}>
-              ⚠️ <b style={{ color: 'var(--amber)' }}>{fmt(noDest.slips)} {tr('ใบ ไม่ได้ระบุปลายทางสโตร์')}</b> — {tr("ใบจะถูกเลื่อนเป็นรับเข้า แต่")} <b>{tr('สต็อกส่วนนั้น (')}{fmt(noDest.qty)} {tr("ชิ้น) จะไม่ถูกเติม")}</b> {tr("ต้องไปบันทึกรับเข้าเองที่")} <Icon glyph="📦" size="1em" /> Line Stock
+              ⚠️ <b style={{ color: 'var(--amber)' }}>{fmt(noDest.slips)} {tr('ใบ ไม่ได้ระบุปลายทางสโตร์')}</b> — {tr("ของ")} {fmt(noDest.qty)} {tr("ชิ้นจะเข้าคลัง")} {RECEIPT_LINE} {tr("ตามปกติ ไม่ต้องบันทึกเอง — แค่ยังไม่รู้ว่าไลน์ไหนรอของส่วนนี้")}
             </div>
           )}
 

@@ -1,4 +1,4 @@
-import { urlToDataUrl } from '../lib/printHelpers.js';
+import { esc, urlToDataUrl } from '../lib/printHelpers.js';
 import Modal from '../components/Modal';
 import SortTable from '../components/SortTable';
 import { AttachImage } from '../components/ImageLightbox';
@@ -358,10 +358,14 @@ export default function OjtTraining() {
   });
 
   const openEdit = async (t) => {
-    const [{ data: att }, { data: fls }] = await Promise.all([
+    const [aRes, fRes] = await Promise.all([
       supabase.from('ojt_training_attendees').select('*').eq('training_id', t.id).order('sort_order'),
       supabase.from('ojt_training_files').select('*').eq('training_id', t.id).order('sort_order'),
     ]);
+    /* 🔴 อ่านไม่ได้ = ห้ามเปิดฟอร์ม — เปิดด้วยรายชื่อว่างแล้วกดบันทึก = ลบผู้เข้าอบรม/ไฟล์ทั้งใบ (01/01/2027) */
+    const loadErr = aRes.error || fRes.error;
+    if (loadErr) { toast.error(`${tr("โหลดรายชื่อผู้เข้าอบรมไม่สำเร็จ — ลองเปิดใหม่")}: ${loadErr.message}`); return; }
+    const att = aRes.data, fls = fRes.data;
     // ใบเก่าที่ section ว่างแต่มีแผนกขึ้นตรงฝ่าย → โชว์เป็น sentinel ให้แก้ต่อได้ (pattern Register 2026-08-06)
     setEditing({ ...t, isNew: false, attendees: att || [], files: fls || [], _removedFiles: [],
       section: sectionValueForEdit(t.section, t.department, orgDeptNodes, orgSectionNodes) });
@@ -618,7 +622,10 @@ export default function OjtTraining() {
   };
 
   /* ── Export PDF — layout ตามฟอร์มกระดาษ FM-HRM-004 (A4 แนวนอน) ── */
-  const handlePrint = async (t) => {
+  const handlePrint = async (rawT) => {
+    /* 01/01/2027: ข้อความที่คนพิมพ์ (< > &) ต้อง escape ก่อนลง HTML — เดิมหัวข้อที่มี < ทำใบพิมพ์ขาดหาย · URL ลายเซ็นใช้ค่าดิบ */
+    const escRow = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, typeof v === 'string' ? esc(v) : v]));
+    const t = escRow(rawT);
     setPrinting(t.id);
     try {
       // เลขฟอร์ม/Rev/ช่องลายเซ็น จากทะเบียนเอกสาร (/doc-forms) — fallback ค่าเดิม
@@ -628,7 +635,7 @@ export default function OjtTraining() {
         supabase.from('ojt_training_attendees').select('*').eq('training_id', t.id).order('sort_order'),
         supabase.from('ojt_training_files').select('file_url, file_name').eq('training_id', t.id).order('sort_order'),
       ]);
-      const rows = att || [];
+      const rows = (att || []).map(escRow);
       /* 📎 ไฟล์แนบลงใบพิมพ์ (01/11): รูป = ต่อท้ายเป็นหน้าๆ ให้ auditor เห็นหลักฐานในเล่มเดียวกัน
          ไฟล์ที่พิมพ์ไม่ได้ (PDF/Word/Excel) = ลิสต์ชื่อไว้ท้ายใบ **ห้ามเงียบ** คนอ่านใบกระดาษ
          ต้องรู้ว่ายังมีไฟล์อะไรอยู่ในระบบอีก · เกินเพดานรูปก็เขียนบอกว่าเหลืออีกกี่รูป */
@@ -638,8 +645,8 @@ export default function OjtTraining() {
       const printImgs = attachImgs.slice(0, ATTACH_PRINT_MAX);
       const sigCount = rows.length;
       const [logo, makerSig, apprSig, hrSig, ...rest] = await Promise.all([
-        urlToDataUrl(df.logo_url || tsLogoUrl), urlToDataUrl(t.maker_sig_url), urlToDataUrl(t.approver_sig_url), urlToDataUrl(t.hr_sig_url),
-        ...rows.map(r => urlToDataUrl(r.sign_url)),
+        urlToDataUrl(df.logo_url || tsLogoUrl), urlToDataUrl(rawT.maker_sig_url), urlToDataUrl(rawT.approver_sig_url), urlToDataUrl(rawT.hr_sig_url),
+        ...(att || []).map(r => urlToDataUrl(r.sign_url)),
         ...printImgs.map(f => urlToDataUrl(f.file_url)),
       ]);
       const attSigs = rest.slice(0, sigCount);
@@ -775,11 +782,11 @@ table{border-collapse:collapse}
 </div>
 ${attachAll.length ? `<div style="margin-top:4px;border:1px solid #000;padding:3px 6px;font-size:9px">
   <b>เอกสาร/รูปแนบในระบบ ${attachAll.length} {tr('รายการ')}</b>${attachImgs.length > printImgs.length ? ` (${tr("พิมพ์รูปต่อท้าย")} ${printImgs.length} ${tr("รูป · อีก")} ${attachImgs.length - printImgs.length} ${tr("รูปดูในระบบ")})` : ''}
-  ${attachDocs.length ? `<div>ไฟล์เอกสาร (ดูในระบบ): ${attachDocs.map((f, i) => `${i + 1}. ${f.file_name || attachFileName(f.file_url)}`).join(' &nbsp;·&nbsp; ')}</div>` : ''}
+  ${attachDocs.length ? `<div>ไฟล์เอกสาร (ดูในระบบ): ${attachDocs.map((f, i) => `${i + 1}. ${esc(f.file_name || attachFileName(f.file_url))}`).join(' &nbsp;·&nbsp; ')}</div>` : ''}
 </div>` : ''}
 <div class="docfoot"><span>${fullCode(df)}${df.footer_note ? " · " + df.footer_note : ""}</span><span>${df.effective_date ? "Issue Date : " + String(df.effective_date).slice(0, 10).split('-').reverse().join('/') : ""}</span></div>
 ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;padding-top:4mm">
-  <div style="font-size:10px;margin-bottom:3px"><b>เอกสารแนบ ${i + 1}/${printImgs.length}</b> — ${f.file_name || attachFileName(f.file_url)}
+  <div style="font-size:10px;margin-bottom:3px"><b>เอกสารแนบ ${i + 1}/${printImgs.length}</b> — ${esc(f.file_name || attachFileName(f.file_url))}
     &nbsp;·&nbsp; ใบอบรม OJT ${thDate(t.train_date)} ${t.topic ? `(${(t.topic || '').split('\n')[0]})` : ''}</div>
   <img src="${attachData[i]}" style="max-width:100%;max-height:240mm;object-fit:contain;border:1px solid #000"/>
 </div>` : '').join('')}

@@ -24,6 +24,7 @@ import { filterPlanRows } from '../utils/pmPlanFilter'
 import useTabParam from '../utils/useTabParam'
 import PmUsageBoard from '../components/PmUsageBoard'
 import { urlParam, urlPick, urlBool } from '../utils/urlInit'
+import { addDaysStr } from '../utils/workDate'
 import InfoMore from '../components/InfoMore';
 import Icon from '../components/Icon';   // ⓘ คำอธิบายพับ (UI §6.10)
 import Switch from '../components/Switch';
@@ -106,10 +107,16 @@ export default function PmForecast() {
          ได้ข้อมูลจริงแค่ ~7.6% ⇒ ยอดสะสม/อัตราต่อวัน/buffer ทั้งหน้าต่ำกว่าความจริงหลายเท่า
          (กฎเหล็กข้อ 5 ใน CLAUDE.md) · แก้ด้วยการรวมยอดฝั่ง server: (ไลน์ × วัน) = 575 แถว
          ⚠️ ห้ามกลับไปดึงใบดิบอีก — เพิ่ม limit ก็ยังชนอยู่ดีเมื่อข้อมูลโต */
-      const { data: prodDaily, error: eProd } = await supabaseDR.rpc('pm_usage_daily', { p_days: 120 })
-      setProdErr(eProd ? eProd.message : '')
-      const prodArr = prodDaily || []
-      setDaily(prodArr)
+      /* 01/01/2027: แผนที่ PM ครั้งก่อนนานกว่า 120 วัน ต้องนับยอดตั้งแต่วันนั้น (เดิมตัดที่ 120 วัน = ยอดสะสมต่ำกว่าจริง)
+         · เพดานของ RPC = 730 วัน · แบ่งหน้า เพราะ (ไลน์ × วัน) เกิน 1,000 แถวได้ */
+      const oldest = plans.filter(p => p.usage_threshold != null && p.last_done_at).map(p => p.last_done_at.slice(0, 10)).sort()[0]
+      const needDays = oldest ? Math.ceil((Date.parse(todayStr) - Date.parse(oldest)) / 86400000) + 1 : 0
+      const prodPage = await fetchAllPages(() => supabaseDR.rpc('pm_usage_daily', { p_days: Math.min(730, Math.max(120, needDays)) }), { orderBy: ['work_date', 'line_name'] })
+      const eProd = prodPage.error || (prodPage.truncated ? tr("อ่านได้ไม่ครบ") : null)
+      setProdErr(eProd || '')
+      const prodArr = eProd ? [] : prodPage.rows
+      const from120 = addDaysStr(todayStr, -120)
+      setDaily(prodArr.filter(r => String(r.work_date).slice(0, 10) >= from120))   // บอร์ดยอดใช้งานคงช่วง 120 วันเดิม
       setLineObjs(lineArr)
       /* mat ที่แต่ละไลน์ผลิต — อ่านจาก **ทะเบียนสินค้า** (dr_products) ไม่ใช่จากใบผลิตดิบ
          (RPC คืนยอดรวมรายไลน์/วัน ไม่มี mat_no · และการดึงใบดิบคือต้นเหตุเพดาน 1000 แถว) */

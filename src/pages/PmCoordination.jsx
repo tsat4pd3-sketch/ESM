@@ -338,7 +338,7 @@ function PlanRow({ plan: p, sum, open, onToggle, tasks, canManage, pmPlan, fullN
       if (await askConfirm(tr("PM ของเครื่องนี้ทำเสร็จจริงแล้ว?\nกด OK เพื่ออัพเดท \"วันทำล่าสุด\" ในระบบแผน PM (เลื่อนรอบถัดไปให้อัตโนมัติ)"))) {
         // วันทำ PM = "วันทำงาน" (ก่อน 08:00 = วันก่อนหน้า) — ชุดเดียวกับ PMCheckData (QC 05/10)
         const done = getWorkDate();
-        const patch = { last_done_at: done };
+        const patch = { last_done_at: done, manual_done_at: done };   // 01/01/2027: เก็บแยก — ระบบคำนวณรอบใหม่จะได้ไม่ทับวันที่คนปิดงาน
         // ตามรอบเวลา → เลื่อน next_due = วันทำ + interval_days · ตาม usage → forecast คำนวณเองจาก last_done_at
         // 🔴 run_day (AM นับวันเดินเครื่อง) ไม่มีวันครบกำหนดแบบปฏิทิน — ห้ามเขียนทับ (08/10 audit · reminder cron จะเตือนช่างเรื่อง AM)
         if (!pmPlan.is_usage && pmPlan.interval_days && pmPlan.cycle_basis !== 'run_day') {

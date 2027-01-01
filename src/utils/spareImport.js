@@ -74,6 +74,11 @@ const txt = (v) => {
   return s === '' ? null : s
 }
 
+/** ค่าเริ่มต้นของอะไหล่ **ตัวใหม่** ที่ไฟล์ไม่ได้บอก — ห้ามใช้กับแถวอัพเดท (ทับ Min/Max/หน่วยของจริง) */
+export const newPartDefaults = (data) => ({
+  ...data, unit: data.unit || tr("ชิ้น"), min_qty: data.min_qty ?? 0, max_qty: data.max_qty ?? 0,
+})
+
 /** แปลงตาราง (array of arrays แถวแรก = หัวคอลัมน์) → แถวพร้อมนำเข้า
  *  @param matrix  ผลจาก XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' })
  *  @param opts.teamKeyOf  ฟังก์ชัน normalize ชื่อทีม → mtn_teams.key
@@ -117,15 +122,16 @@ export function parseSpareSheet(matrix = [], opts = {}) {
     const rank = txt(cell('rank_override'))?.toUpperCase()
     const data = {
       code, name,
-      unit: txt(cell('unit')) || tr("ชิ้น"),
+      /* ไฟล์ไม่มีคอลัมน์/ช่องว่าง = null (ไม่แตะของเดิม) · ค่าเริ่มต้นใส่ตอน "เพิ่มใหม่" ที่ newPartDefaults() (01/01/2027) */
+      unit: txt(cell('unit')),
       mat_no: mat,
       part_no: txt(cell('part_no')),
       supplier: txt(cell('supplier')),
       shelf: txt(cell('shelf')),
       used_with: txt(cell('used_with')),
       note: txt(cell('note')),
-      min_qty: numOrNull(cell('min_qty')) ?? 0,
-      max_qty: numOrNull(cell('max_qty')) ?? 0,
+      min_qty: numOrNull(cell('min_qty')),
+      max_qty: numOrNull(cell('max_qty')),
       unit_price: numOrNull(cell('unit_price')),
       lead_time_days: numOrNull(cell('lead_time_days')),
       rank_override: ['A', 'B', 'C'].includes(rank) ? rank : null,

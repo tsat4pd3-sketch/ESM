@@ -85,17 +85,23 @@ export function demandByDay(orders, forecasts, spreadDays = 7) {
      ⚠️ grain ต่างกันตาม source: EDI 830 = ราย 7 วัน · manual = ก้อนทั้งเดือน (period_month = วันที่ 1)
      เดิมเกลี่ยทุกแถวด้วย 7 วัน → ก้อน manual ทั้งเดือนถูกอัดลงสัปดาห์แรก = demand เข้มข้น ~4.3 เท่า
      → simulate ติดลบปลอม ขึ้น "ของจะขาด" ทั้งที่พอ (QC flow-audit D1) */
+  const orderPool = Object.fromEntries(Object.entries(byDay).map(([d, v]) => [d, v.order]));
   (forecasts || []).forEach((f) => {
     const q = Number(f.qty) || 0;
     if (!f.period_month || !(q > 0)) return;
-    const days = forecastSpreadDays(f, spreadDays);
-    const per = q / days;
-    for (let i = 0; i < days; i++) add(addDay(String(f.period_month).slice(0, 10), i), per, 'forecast');
+    const n = forecastSpreadDays(f, spreadDays);
+    const days = Array.from({ length: n }, (_, i) => addDay(String(f.period_month).slice(0, 10), i));
+    /* 01/01/2027: order ในช่วงเดียวกัน = ส่วนหนึ่งของ forecast ก้อนนี้ ⇒ หักก่อนแล้วเกลี่ยที่เหลือลงวันที่ไม่มี order
+       (เดิม order 500 + forecast 700 ของสัปดาห์เดียวกัน = 1,100 · ที่ถูกคือ 700) · order 1 ก้อนหักได้ครั้งเดียว */
+    let rest = q;
+    for (const d of days) { const use = Math.min(rest, orderPool[d] || 0); orderPool[d] = (orderPool[d] || 0) - use; rest -= use; }
+    const free = days.filter((d) => !(byDay[d]?.order > 0));
+    for (const d of free) add(d, rest / free.length, 'forecast');
   });
   return {
     byDay, orderDays,
     hasOrder: Object.values(byDay).some((v) => v.order > 0),
-    hasForecast: Object.values(byDay).some((v) => v.forecast > 0),
+    hasForecast: (forecasts || []).some((f) => f.period_month && Number(f.qty) > 0),
   };
 }
 

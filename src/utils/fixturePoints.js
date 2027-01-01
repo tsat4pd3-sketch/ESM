@@ -113,7 +113,8 @@ export function pointDueStatus(point, ctx = {}) {
   if (iDays != null) {
     const last = point?.last_check_at ? new Date(point.last_check_at).getTime() : null;
     daysLeft = last == null ? -1 // ไม่เคยตรวจเลย = ถึงกำหนดแล้ว (ไม่ใช่ "ไม่รู้")
-      : Math.floor((last + iDays * 86400000 - nowMs) / 86400000);
+      // 01/01/2027: นับเป็นวันปฏิทินไทย — ตรวจบ่าย 15:00 แล้วเช้าวันครบกำหนดต้องขึ้น "ครบวันนี้" ไม่ใช่ขยับตามชั่วโมง
+      : Math.floor((last + 7 * 3600000) / 86400000) + iDays - Math.floor((nowMs + 7 * 3600000) / 86400000);
   }
 
   // แกนการใช้งาน

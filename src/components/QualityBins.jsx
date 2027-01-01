@@ -119,6 +119,9 @@ const BIN_COLS = [
   'defect_log_id', 'from_yellow_id', 'scrap_report_id',
 ].join(', ');
 
+/* 🔒 เขียนผลพิจารณาได้เฉพาะใบที่ผลยังเป็นค่าเดียวกับที่จอเห็น — QA 2 คนกดพร้อมกัน คนหลังได้ 0 แถว + ข้อความเตือน (01/01/2027) */
+const sameDecision = (q, r) => (r.qa_decision ? q.eq('qa_decision', r.qa_decision) : q.is('qa_decision', null));
+
 const BLANK = {
   work_date: today(), line_name: '', mat_no: '', part_name: '', part_no: '', qty: '',
   cause: '', reported_by: '', qa_by: '',
@@ -687,7 +690,7 @@ export default function QualityBins({ mode = 'full' }) {
     setDeciding(r.id);
     /* รับผลใส่ตัวแปรก่อนแล้วค่อยส่งให้ `checkWriteRows` — เขียน `await supabase…` ลอยเป็น statement
        จะถูกด่าน `write-result-discarded` จับ (และของจริงคือล้มแล้วเงียบ) */
-    const res = await supabaseDR.from('quality_bin_records').update(patch).eq('id', r.id).select('id');
+    const res = await sameDecision(supabaseDR.from('quality_bin_records').update(patch).eq('id', r.id), r).select('id');
     const ok = checkWriteRows(res, `${trI18n("บันทึกผลพิจารณา")} "${label}"`,
       { zeroMsg: trI18n("บันทึกผลไม่สำเร็จ (0 แถว — อาจมีคนแก้ไปก่อน) · รีเฟรชแล้วลองใหม่") });
     setDeciding('');
@@ -752,7 +755,7 @@ export default function QualityBins({ mode = 'full' }) {
     setDeciding(r.id);
     const res = await supabaseDR.from('quality_bin_records').update({
       return_date: when, repair_accepted_by: fullName || null, repair_accepted_at: new Date().toISOString(),
-    }).eq('id', r.id).not('repair_date', 'is', null).select('id');
+    }).eq('id', r.id).not('repair_date', 'is', null).is('return_date', null).select('id');
     const ok = checkWriteRows(res, trI18n("ตรวจรับงานซ่อม"), { zeroMsg: trI18n("ตรวจรับไม่สำเร็จ (0 แถว — ผลซ่อมอาจถูกตีกลับ/แก้ไปแล้ว) · รีเฟรชแล้วลองใหม่") });
     setDeciding('');
     if (!ok) return;
@@ -803,9 +806,9 @@ export default function QualityBins({ mode = 'full' }) {
       warn: BIN_SIGN_WARN,
     })) return;
     setDeciding(r.id);
-    const res = await supabaseDR.from('quality_bin_records')
+    const res = await sameDecision(supabaseDR.from('quality_bin_records')
       .update({ qa_decision: 'scrap', qa_decision_at: new Date().toISOString(), qa_by: fullName || null })
-      .eq('id', r.id).select('id');
+      .eq('id', r.id), r).select('id');
     const ok = checkWriteRows(res, trI18n("บันทึกผลพิจารณา \"เสียแน่\""),
       { zeroMsg: trI18n("บันทึกผลไม่สำเร็จ (0 แถว — อาจมีคนแก้ไปก่อน) · รีเฟรชแล้วลองใหม่") });
     setDeciding('');

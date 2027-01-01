@@ -313,7 +313,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
         // ⚠️ key ต้องรวม PO — 2 release ต่าง Purchase Order ที่ part/วัน/เวลาเดียวกันเป็นคนละใบจริง
         //    (เดิมตัวหลังทับ = demand หายเงียบ · QC flow-audit D1) — บรรทัดซ้ำแท้ (ทุกช่องเท่ากัน) ยังถูก dedupe เหมือนเดิม
         const byKey = new Map();
-        ediFiles.forEach(f => f.rows.forEach(r => byKey.set(`${r.shipTo}|${r.part}|${r.date}|${r.time || ''}|${r.po || ''}`, r)));
+        ediFiles.forEach(f => f.rows.forEach(r => byKey.set(`${r.shipTo}|${r.part}|${r.date}|${r.time || ''}|${r.po || ''}|${r.dock || ''}`, r)));
         const rows2 = [...byKey.values()];
         if (!rows2.length) { toast.error(tr("ไม่พบรายการที่มีจำนวน > 0 ในไฟล์ EDI")); return; }
         /* map Part Num ลูกค้า → mat_no ภายใน ผ่าน p_no (normalize ตัด ขีด/ช่องว่าง)
@@ -1110,26 +1110,33 @@ function PlannerTab({ refreshKey, custLabel }) {
   }, [horizon]);
 
   useEffect(() => {
+    let alive = true;
     (async () => {
       const from = months[0];
       const toD = new Date(months[months.length - 1]);
       const to = monthFirst(new Date(toD.getFullYear(), toD.getMonth() + 1, 1));
       // แบ่งหน้า — forecast มี ~1,463 แถวถึง ส.ค. 2027 · ช่วง 12 เดือนทะลุเพดาน 1000 แถวแล้วตัดเงียบ (QC flow-audit D1)
-      const [{ rows: fc }, { rows: od }] = await Promise.all([
+      const [{ rows: fc, error: fcErr }, { rows: od, error: odErr }] = await Promise.all([
         fetchAllPages(() => supabaseDR.from('customer_forecasts').select('*').gte('period_month', from).lt('period_month', to)),
-        fetchAllPages(() => supabaseDR.from('customer_shipping_orders').select('*').gte('due_date', from).lt('due_date', to)),
+        fetchAllPages(() => supabaseDR.from('customer_shipping_orders').select('*').neq('status', 'cancelled').gte('due_date', from).lt('due_date', to)),
       ]);
+      if (!alive) return;
+      if (fcErr || odErr) toast.error(`${tr('โหลดข้อมูลไม่ครบ')}: ${fcErr || odErr}`);
       // dedupe ข้าม source (edi ชนะ manual ต่อ mat×เดือน) — มาตรฐานเดียวกับแท็บ 🎴 (fBySrc เดิม)
       setForecasts(dedupeForecastRows(fc || []));
       setOrders(od || []);
       const mats = [...new Set([...(fc || []), ...(od || [])].map(x => x.mat_no))];
       if (mats.length) {
-        const { data: prods } = await supabaseDR.from('dr_products').select('mat_no, cycle_time_sec').in('mat_no', mats);
+        // 01/01/2027: แบ่งก้อน — .in() ยาวเกินเพดาน URL = CT หายทั้งตารางเงียบๆ
+        const { rows: prods, error: ctErr } = await fetchByIds(mats, c => supabaseDR.from('dr_products').select('id, mat_no, cycle_time_sec').in('mat_no', c));
+        if (!alive) return;
+        if (ctErr) toast.error(`${tr('โหลดรอบเวลาผลิต (CT) ไม่ครบ')}: ${ctErr}`);
         const m = {};
         (prods || []).forEach(p => { m[p.mat_no] = p.cycle_time_sec || 0; });
         setCtByMat(m);
       } else setCtByMat({});
     })();
+    return () => { alive = false; };
   }, [months, refreshKey]);
 
   const chartData = useMemo(() => months.map(m => {

@@ -25,7 +25,7 @@ export async function loadNgHistory(jig) {
     .select('checkpoint_id, action_text, status, value_attribute, inspections!inner(id, jig_id, created_at)')
     .eq('inspections.jig_id', jig.id)
     .or('status.eq.fail,value_attribute.eq.ng')
-    .order('created_at', { foreignTable: 'inspections', ascending: false })
+    .order('inspections(created_at)', { ascending: false })   // 01/01/2027: foreignTable เรียงแค่ในแถวลูก ไม่ได้เรียงผลลัพธ์
     .limit(300);
   if (error) { out.error = error.message; return out; }
 

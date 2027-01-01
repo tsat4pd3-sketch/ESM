@@ -112,7 +112,7 @@ export function buildAmMonthly({ month, shift = 'day', targets = [], jigs = [], 
     const k = `${i.jig_id}|${s.workDate}`
     const at = Date.parse(i.inspected_at)
     const prev = latest.get(k)
-    if (!prev || at > prev.at) latest.set(k, { status: i.status, at })
+    if (!prev || at > prev.at) latest.set(k, { status: i.status, at, id: i.id, department: i.department })
   }
 
   // ไลน์ไหนเดินในแต่ละวัน (นับครอบครัวไลน์) — คำนวณครั้งเดียวต่อวัน

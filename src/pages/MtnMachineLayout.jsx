@@ -9,6 +9,7 @@ import { loadLinesRes } from '../utils/useProductionLines';
 import { lineScope } from '../utils/sectionScope';
 import { UserContext } from '../App'
 import { teamsForUser } from '../utils/mtnTeams'
+import { MO_DONE_STATUSES } from '../utils/mtnStepPerm'
 import { can } from '../utils/permissions'
 import { STATUS_META, DEPT_LABEL, daysUntilDue } from '../lib/pmSchedule'
 import { loadPmTeams, pmTeamsSync } from '../utils/pmTeams'
@@ -290,7 +291,7 @@ export default function MtnMachineLayout({ setupMode = false }) {
     const zoneNos = new Set(zoneJigs.map(j => String(j.jig_no || '').trim().toUpperCase()).filter(Boolean))
     const { data: mos, error: moErr } = await supabaseDR.from('mtn_orders')
       .select('id, mo_no, machine_no, status, report_at')
-      .not('status', 'in', '("closed","rejected")')
+      .not('status', 'in', `(${MO_DONE_STATUSES.join(',')})`)
     setZoneMo(moErr ? [] : (mos || [])
       .filter(o => zoneNos.has(String(o.machine_no || '').trim().toUpperCase()))
       .sort((a, b) => String(a.report_at || '').localeCompare(String(b.report_at || ''))))
@@ -382,15 +383,20 @@ export default function MtnMachineLayout({ setupMode = false }) {
   const movePoint = async (pointId, pct) => {
     if (!editMode) return
     hist.pushHistory()
+    const before = facPoints.find(p => p.id === pointId)
     setFacPoints(prev => prev.map(p => p.id === pointId ? { ...p, pos_top: pct.top, pos_left: pct.left } : p))
     /* นับแถว — จอขยับหมุดไปแล้วบรรทัดบน ถ้าเขียนไม่ติดมันจะเด้งกลับที่เดิมตอนโหลดใหม่ */
-    checkWriteRows(await supabaseDR.from('pm_facility_points').update({ pos_top: pct.top, pos_left: pct.left }).eq('id', pointId).select('id'), tr("บันทึกตำแหน่งบนผัง"));
+    const moved = checkWriteRows(await supabaseDR.from('pm_facility_points').update({ pos_top: pct.top, pos_left: pct.left }).eq('id', pointId).select('id'), tr("บันทึกตำแหน่งบนผัง"));
+    // 01/01/2027: เขียนไม่ติด = หมุดกลับที่เดิม (เดิมจอค้างตำแหน่งที่ไม่มีในฐาน)
+    if (!moved && before) setFacPoints(prev => prev.map(p => p.id === pointId ? { ...p, pos_top: before.pos_top, pos_left: before.pos_left } : p));
   }
   const removePoint = async (pointId) => {
     if (!editMode) return
     hist.pushHistory()
+    const before = facPoints.find(p => p.id === pointId)
     setFacPoints(prev => prev.filter(p => p.id !== pointId))
-    checkWriteRows(await supabaseDR.from('pm_facility_points').delete().eq('id', pointId).select('id'), tr("ถอดอุปกรณ์ออกจากผัง"));
+    const gone = checkWriteRows(await supabaseDR.from('pm_facility_points').delete().eq('id', pointId).select('id'), tr("ถอดอุปกรณ์ออกจากผัง"));
+    if (!gone && before) setFacPoints(prev => prev.some(p => p.id === pointId) ? prev : [...prev, before]);
   }
 
   /* ── enrich markers for the current view + department filter ── */

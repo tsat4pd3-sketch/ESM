@@ -56,7 +56,7 @@ import { closeGate, whyList, preventLabel } from '../utils/tpm';
 import { failureRequired, failureGate, failureLabel } from '../utils/failureModes';
 import { useFailureModes } from '../lib/failureModesData';
 import { teamsForUser, teamForSection, teamForItem, sameTeam, filterByTeam, visibleForTeam, seesEverything, teamKeyOf, deptNameOf, teamOptions, teamRowOwner, teamRowLockNote, canWriteTeam, teamBlockText, moCodeOf, isMoTeam, moTeamsOnly } from '../utils/mtnTeams';
-import { VENDOR_STATUS, canSendVendor, canReceiveVendor, techRepairMin, grossRepairMin, mttrHoldMin, vendorHoldLabel } from '../utils/mtnVendor';
+import { VENDOR_STATUS, canSendVendor, canReceiveVendor, techRepairMin, grossRepairMin, mttrHoldMin, vendorHoldLabel, tripsBeforeResend } from '../utils/mtnVendor';
 import { isAmTeam, loadPmTeams, pmTeamsSync, DEFAULT_TEAMS } from '../utils/pmTeams';
 import { loadDocForms, docFormSync, siteCompanyName } from '../utils/docForms';
 loadDocForms(); // ทะเบียนเอกสาร — printMoReport (sync) อ่านผ่าน docFormSync
@@ -280,7 +280,7 @@ const MO_LIST_COLS = [
         ⇒ มีด่าน `mo-stale-since-cols` เทียบ 2 ชุดนี้ให้ตรงกันตอน build
      egress: 6 คอลัมน์เวลา (ส่วนใหญ่ null) ~25-50 ไบต์/ใบ ⇒ ≤ ~0.3 MB ที่เพดาน 1000 ใบ —
      ยอมจ่ายเพราะไม่ต้องยิงคิวรีชุดที่ 2 และทุกตัวถูกใช้จริง (ห้ามเติมคอลัมน์ที่ไม่มีคนอ่าน) */
-  'repair_start_at', 'check_at', 'qa_at', 'ho_at', 'returned_at', 'vendor_sent_at',
+  'repair_start_at', 'check_at', 'qa_at', 'ho_at', 'returned_at', 'vendor_sent_at', 'vendor_trips',
   // 🛒 Excel export (14/10): ช่างที่มอบหมาย (หลายคน) · เส้นทางงานซ่อม · เลข PR ที่กรอกมือ — ข้อความสั้น ส่วนใหญ่ว่าง
   'assigned_to', 'assigned_techs', 'repair_path', 'pr_no',
   /* 💳 I/O (03/11 · ประชุม 02/11 ข้อ A8 "IO ขึ้นขาด") — Excel export อ่านจากแถวลิสต์ชุดนี้
@@ -3102,6 +3102,8 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
     // compare-and-swap กัน 2 คนกดพร้อมกัน — ใบที่ถูกเปลี่ยนสถานะไปแล้วต้องไม่ถูกทับ
     const { data, error } = await supabaseDR.from('mtn_orders').update({
       status: VENDOR_STATUS, supplier: venSup.trim(), vendor_sent_at: nowIso,
+      // ส่งครั้งแรก = ไม่ต้องแตะ · ส่งซ้ำ = เก็บรอบก่อนไว้ก่อนเขียนเวลาใหม่ทับ
+      ...(o.vendor_sent_at ? { vendor_trips: tripsBeforeResend(o) } : {}),
       vendor_back_at: null, vendor_note: venNote.trim() || null, vendor_sent_by: fullName || '',
       updated_at: nowIso,
     }).eq('id', o.id).eq('status', o.status).select('id, supplier');
@@ -4511,7 +4513,8 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
         if (isMtnForm) {
           const rows = laborRows.filter(r => r.worker_name && (Number(r.rate_per_hour) > 0 || Number(r.hours) > 0));
           // ⚠️ ไม่นับแถว: บันทึกครั้งแรกยังไม่มีค่าแรงเดิม = 0 แถว ถูกต้องแล้ว (ที่ต้องกันคือ error → ห้าม insert ต่อ)
-          const delOk = checkWrite(await supabaseDR.from('mtn_order_labor').delete().eq('order_id', o.id), trI18n("ล้างค่าแรงเดิมของใบนี้"));
+          const delRes = await supabaseDR.from('mtn_order_labor').delete().eq('order_id', o.id).select('id');
+          const delOk = checkWrite(delRes, trI18n("ล้างค่าแรงเดิมของใบนี้"));
           if (delOk) {
             for (let i = 0; i < rows.length; i++) {
               const r = rows[i];
@@ -4526,6 +4529,8 @@ function StepModal({ step, order, editMode, skipQa = false, techs, repairTypes, 
             const tot = sumLabor(rows);
             // นับแถว — ยอดรวมค่าแรงคือตัวเลขเงินบนใบ/รายงานต้นทุน เขียนไม่ติดแล้วเงียบ = ใบกับตารางค่าแรงไม่ตรงกัน
             if (tot != null) checkWriteRows(await supabaseDR.from('mtn_orders').update({ labor_cost: tot }).eq('id', o.id).select('id'), trI18n("อัปเดตยอดรวมค่าแรง"));
+            // 01/01/2027: ลบค่าแรงออกหมดทุกแถว = ยอดรวมต้องว่างด้วย (เดิมใบค้างยอดเงินเก่า)
+            else if (delRes.data?.length) checkWriteRows(await supabaseDR.from('mtn_orders').update({ labor_cost: null }).eq('id', o.id).select('id'), trI18n("อัปเดตยอดรวมค่าแรง"));
           }
         }
         // ตัดสต็อก: รวมยอดต่ออะไหล่ก่อน (กันนับซ้ำเมื่อใส่อะไหล่ตัวเดียวกัน 2 แถวในใบเดียว)

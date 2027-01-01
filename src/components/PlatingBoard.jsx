@@ -186,17 +186,17 @@ export default function PlatingBoard({ q = '', showDone = false, readOnly = fals
         const linkOk = await rpc(`send|${l.key}`, 'plating_setup_route', {
           p_before: i.before, p_after: l.after, p_after_name: null, p_vendor: null, p_process_type: null, p_by: by(),
         }, null);
-        if (!linkOk) { failed.push(l.after); continue; }
+        if (!linkOk) { failed.push(l); continue; }
       }
       const res = await rpc(`send|${l.key}`, 'plating_send', {
         p_vendor: vendor.trim(), p_before: i.before, p_after: l.after, p_qty: Number(l.qty),
         p_from_loc: i.fromLoc, p_doc_no: docNo, p_note: null, p_by: by(),
       }, null);
-      if (res) ok += 1; else failed.push(l.after);
+      if (res) ok += 1; else failed.push(l);
     }
     if (ok) toast.success(`${tr("ส่งไป")} ${vendor.trim()} ${tr("แล้ว")} ${ok} ${tr("รายการ — การ์ดรอรับกลับอยู่ด้านล่าง")}`);
-    if (failed.length) toast.error(`${tr("ส่งไม่สำเร็จ")}: ${failed.join(', ')} — ${tr("รายการนี้ยังค้างในฟอร์ม")}`);
-    setSendLines(ls => { const keep = ls.filter(l => failed.includes(l.after)); return keep.length ? keep : [blankLine()]; });
+    if (failed.length) toast.error(`${tr("ส่งไม่สำเร็จ")}: ${failed.map(l => l.after).join(', ')} — ${tr("รายการนี้ยังค้างในฟอร์ม")}`);
+    setSendLines(ls => { const keep = ls.filter(l => failed.some(x => x.key === l.key)); return keep.length ? keep : [blankLine()]; });
     if (!failed.length) { setDocNo(''); setSendOpen(false); }
     if (infos.some(x => !x.i.linked)) reloadMaster();
     loadLive();

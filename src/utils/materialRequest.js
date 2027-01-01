@@ -61,8 +61,12 @@ export const isPullable = (r) => PULLABLE.includes(r?.status);
  *    ไม่มีค่าที่จ่ายจริง (สโตร์ยังไม่กรอก) ค่อยถอยไปใช้จำนวนที่ขอ
  */
 export const effQty = (it) => {
-  const issued = Number(it?.qty_issued);
-  if (Number.isFinite(issued) && issued > 0) return issued;
+  /* 01/01/2027: สโตร์กรอก 0 = ไม่ได้จ่าย ⇒ 0 · ถอยไปใช้จำนวนที่ขอเฉพาะตอน "ยังไม่กรอก" */
+  const raw = it?.qty_issued;
+  if (raw != null && String(raw).trim() !== '') {
+    const issued = Number(raw);
+    if (Number.isFinite(issued)) return Math.max(0, issued);
+  }
   const req = Number(it?.qty);
   return Number.isFinite(req) && req > 0 ? req : 0;
 };

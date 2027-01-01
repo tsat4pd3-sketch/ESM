@@ -65,17 +65,17 @@ test('🔴 มีของแต่หมดทันทีที่เริ่
   assert.ok(Math.abs(r.parts[0].runoutMs - T0) < 1000);
 });
 
-test('🔴 หัก WIP ด้วยของที่ผลิตไปแล้ววันนี้ (backflush แบบคำนวณ)', () => {
-  // ใบปิดแล้ว 50 ตัว → กิน X ไป 100 · ledger 300 ⇒ เหลือจริง 200
+test('🔴 ใบที่ confirm แล้วถูกหักในยอดไลน์ไปแล้ว — ห้ามหักซ้ำ (01/01/2027)', () => {
+  // ใบปิดแล้ว 50 ตัว → ระบบหัก X 100 ตอน confirm · ledger ที่อ่านได้ 200 = เหลือจริง 200
   const r = forecastRunout(mk({
     orders: [
       { matNo: 'A', qty: 50, qtyOk: 50, confirmed: true, openedAt: '2026-08-31T01:00:00Z' },
       { matNo: 'A', qty: 1000, openedAt: '2026-08-31T02:00:00Z' },
     ],
-    wipOf: () => 300,
+    wipOf: () => 200,
   }));
   const x = r.parts.find(p => p.mat_no === 'X');
-  assert.equal(x.consumedDone, 100);
+  assert.equal(x.consumedDone, 0);
   assert.equal(x.wipNow, 200);
   assert.equal(x.runoutMs, T0 + (200 / 2) * 60 * 1000);   // 100 ตัว × 60 วิ
 });

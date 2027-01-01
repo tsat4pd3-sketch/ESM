@@ -8,11 +8,12 @@ import { isUnreconciled } from './stockTrust.js';
       ลำดับส่งของ = ใครจะขาดก่อน ไม่ใช่ใครนัดไว้ก่อน
 
    ── โมเดล ────────────────────────────────────────────────────────────────────
-   1) หัก WIP ด้วยของที่ผลิตไปแล้ววันนี้  (backflush แบบคำนวณ)
+   1) หัก WIP ด้วยของที่ใบ **ยังไม่ confirm** ผลิตไปแล้ว (ใบที่ confirm ระบบหักในยอดไลน์ให้แล้ว · 01/01/2027)
    2) ไล่ใบผลิตที่ยังไม่ปิด "ตามลำดับที่ไลน์จะทำ" แล้วเดินเวลาไปข้างหน้า
       ระหว่างทำ FG ตัวหนึ่ง พาร์ทลูกถูกกินที่อัตรา  qty_per_unit / CT  ต่อวินาที
    3) พาร์ทไหน WIP หมดตอนไหน = **เวลานั้นคือ runout** → เอาไปพลอตบนไทม์ไลน์
 
+   📌 01/01/2027: ย่อหน้าล่างคือสภาพเดือน ส.ค. 2026 — ตอนนี้ backflush ทำงานแล้ว (7-31 ธ.ค. ใบที่มี BOM 1,558 จาก 1,747 ใบมีแถว consume)
    ⚠️⚠️ ทำไมต้องหักเอง ไม่อ่านยอดคงเหลือจาก ledger ตรงๆ
    `fn_explode_child_demand` หักมินิสโตร์ด้วยชื่อ "ไลน์ที่เปิดกะ" แต่ Store จ่ายของเข้า
    "ไลน์แม่" → หากันไม่เจอ ⇒ **backflush ไม่เคยเกิดจริง** (issue 5,908 แถว : consume 40)
@@ -89,7 +90,10 @@ export function forecastRunout({ orders = [], bomOf, wipOf, ctOf, nowMs = Date.n
   const touch = (mat) => (acc[mat] = acc[mat] || { consumedDone: 0, need: 0, wipLedger: undefined, assumed: false });
 
   // ── 1) หักของที่ผลิตไปแล้ววันนี้ออกจาก WIP (backflush แบบคำนวณ) ──
+  /* 01/01/2027: ใบที่ confirm แล้ว ระบบหักออกจากยอดไลน์ไปแล้วตอน confirm (consume) ⇒ หักเพิ่มเฉพาะใบที่ยังเดินอยู่
+     เดิมหักซ้ำ 2 รอบ = จอบอก "จะขาด" เร็วกว่าจริง */
   orders.forEach(o => {
+    if (o?.confirmed) return;
     const made = producedOf(o);
     if (made <= 0) return;
     (bomOf(o.matNo) || []).forEach(b => {

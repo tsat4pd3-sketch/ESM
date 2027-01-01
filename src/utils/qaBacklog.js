@@ -21,7 +21,9 @@ export function claimRepeatSets(scoped, all) {
 export function nextCalDue(inst) {
   if (!inst.last_calibrated) return null;
   const d = new Date(inst.last_calibrated + 'T00:00:00');
+  const day = d.getDate();
   d.setMonth(d.getMonth() + (inst.cal_freq_months || 12));
+  if (d.getDate() !== day) d.setDate(0);   // 01/01/2027: 31 ส.ค. + 6 เดือน = สิ้น ก.พ. ไม่ใช่ล้นไป 3 มี.ค.
   return localDateStr(d);
 }
 

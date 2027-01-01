@@ -49,6 +49,10 @@ function NgRecheckPanel({ result, cp, onSaved, canRecord = false, deptWrite = nu
         ? teamBlockText(deptWrite, tr("ผลตรวจของทีมนี้"))
         : tr("ไม่มีสิทธิ์บันทึก action / ค่าวัดใหม่ของผลตรวจนี้"))
     }
+    // กรอกค่าวัดใหม่ไม่ครบ = ห้ามบันทึกเงียบ (ค่าที่กรอกหาย แต่ใบขึ้นว่าวัดซ้ำแล้ว) · ไม่กรอกเลย = ลง action อย่างเดียวได้ (01/01/2027)
+    if (cp.type === 'variable' && !cpReadingsFilled(cp, rvRow) && [rv1, rv2, isXyCp(cp) ? '' : rv3].some(v => String(v).trim() !== '')) {
+      return toast.error(tr("กรอกค่าวัดใหม่ให้ครบทุกช่อง หรือเว้นว่างทั้งหมด"))
+    }
     setSaving(true)
     try {
       const patch = { action_text: action.trim() || null, recheck_at: new Date().toISOString() }

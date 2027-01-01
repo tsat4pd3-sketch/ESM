@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import { useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import BusyButton from '../components/BusyButton';
 import { supabase } from '../supabaseClient';
 import { UserContext } from '../App';
@@ -121,20 +121,28 @@ export default function PokaYokeCheck() {
   /* วันนี้/กะนี้ไลน์นี้เปิดกะไหม — `null` ระหว่างโหลด · `{ok:false}` = อ่านไม่ได้ (⇒ เขียนบนจอว่าไม่รู้) */
   const [runs, setRuns] = useState(null);
 
+  const [loadErr, setLoadErr] = useState('');
+  const loadReq = useRef(0);
   const load = useCallback(async () => {
     if (!selLine) { setDevices([]); setChecks({}); setRuns(null); setLoading(false); return; }
-    setLoading(true);
+    const req = ++loadReq.current;
+    setLoading(true); setLoadErr('');
     // กะนี้ไลน์นี้เปิดกะจริงไหม (DR · คนละ project) — ล้ม = "ไม่รู้" ห้ามแปลว่าไม่ได้ผลิต
-    loadRunDays({ lineNames: [selLine], from: selDate, to: selDate }).then(setRuns);
-    const { data: devs } = await supabase.from('pokayoke_devices').select('*').eq('line_name', selLine).order('sort').order('id');
+    loadRunDays({ lineNames: [selLine], from: selDate, to: selDate }).then(r => { if (req === loadReq.current) setRuns(r); });
+    const { data: devs, error: dErr } = await supabase.from('pokayoke_devices').select('*').eq('line_name', selLine).order('sort').order('id');
+    if (req !== loadReq.current) return;
+    /* 01/01/2027: อ่านไม่ได้ ≠ ยังไม่ได้ตรวจ — โชว์ว่าโหลดไม่ได้ ไม่ให้กดลงผลทับ */
+    if (dErr) { setDevices([]); setChecks({}); setLoadErr(dErr.message); setLoading(false); return; }
     const list = devs || [];
-    setDevices(list);
     if (list.length) {
-      const { data: chk } = await supabase.from('pokayoke_checks')
+      const { data: chk, error: cErr } = await supabase.from('pokayoke_checks')
         .select('*').in('device_id', list.map(d => d.id)).eq('check_date', selDate).eq('shift', selShift);
+      if (req !== loadReq.current) return;
+      if (cErr) { setDevices([]); setChecks({}); setLoadErr(cErr.message); setLoading(false); return; }
       const m = {}; (chk || []).forEach(c => { m[c.device_id] = c; });
       setChecks(m);
     } else setChecks({});
+    setDevices(list);
     setLoading(false);
   }, [selLine, selDate, selShift]);
   useEffect(() => { load(); }, [load]);
@@ -329,6 +337,8 @@ export default function PokaYokeCheck() {
           )}
           {loading ? (
             <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
+          ) : loadErr ? (
+            <NoticeBar tone="bad">{tr('โหลดรายการ/ผลทดสอบไม่สำเร็จ — ยังบอกไม่ได้ว่าตรวจแล้วหรือยัง')}: {loadErr}</NoticeBar>
           ) : devices.length === 0 ? (
             <div style={emptyBox}>{tr("ยังไม่มีอุปกรณ์ poka-yoke ของไลน์")} {selLine} — {tr("กด \"เพิ่มอุปกรณ์\"")}</div>
           ) : (
@@ -401,6 +411,8 @@ export default function PokaYokeCheck() {
 
           {loading ? (
             <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div>
+          ) : loadErr ? (
+            <NoticeBar tone="bad">{tr('โหลดรายการ/ผลทดสอบไม่สำเร็จ — ยังบอกไม่ได้ว่าตรวจแล้วหรือยัง')}: {loadErr}</NoticeBar>
           ) : activeDevs.length === 0 ? (
             <div style={emptyBox}>
               {tr("ยังไม่มีอุปกรณ์ poka-yoke ของไลน์")} {selLine} — {canManage ? tr("เพิ่มได้ที่แท็บ \"อุปกรณ์\"") : tr("ให้หัวหน้าลงทะเบียนอุปกรณ์ก่อน")}

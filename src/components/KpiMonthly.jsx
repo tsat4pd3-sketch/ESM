@@ -1076,6 +1076,7 @@ export default function KpiMonthly({ lines, scopeSet, isMobile }) {
         seq: r.seq, name: r.name, formula_text: r.formula_text, scope_text: r.scope_text,
         commitment: r.commitment, target: r.target, target_value: r.target_value,
         direction: r.direction, weight: r.weight, action_plan: r.action_plan, action_owner: r.action_owner,
+        score_by_plan: !!r.score_by_plan,   // KPI สะสมตัดสินด้วยแผน — ไม่คัดลอก = ปีใหม่ตัดสินผิดแบบเงียบๆ (01/01/2027)
       }));
       const { data: ins, error: ie } = await supabase.from('kpi_definitions').insert(payload).select('id');
       if (ie || !ins?.length) { toast.error(tr('คัดลอกไม่สำเร็จ') + (ie ? ': ' + ie.message : tr(" (ไม่มีสิทธิ์ kpi:manage)"))); return; }

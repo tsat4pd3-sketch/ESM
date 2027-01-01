@@ -27,6 +27,9 @@ export function boardFrame(workDate) {
   };
 }
 
+/* ใบที่ไม่ใช่งานบนบอร์ดแล้ว: ยกยอดไปกะหน้า (ต้นทาง) · กะหน้ารับไปแล้ว (`imported` = ต้นทางเหมือนกัน) · ยกเลิก (01/01/2027) */
+const OFF_BOARD = ['carry_over', 'imported', 'cancelled'];
+
 /**
  * ใบผลิตของทุกกะ → การ์ด (ตัดใบ carry_over ต้นทางทิ้ง — ใบใหม่ที่รับยกยอดคืองานเดียวกัน)
  * @param {object[]} sessions  [{ shift, status, line_name, dr_products?, orders: [...] }]
@@ -36,7 +39,7 @@ export function buildBoardCards(sessions = [], { ctByMat = {}, nameByMat = {}, i
   for (const s of sessions) {
     const sessionCtSec = s.dr_products?.cycle_time_sec || 0;
     const sessionStartMs = guessStartFromSession && s.created_at ? new Date(s.created_at).getTime() : null;
-    const sorted = [...(s.orders || [])].filter(o => o.status !== 'carry_over')
+    const sorted = [...(s.orders || [])].filter(o => !OFF_BOARD.includes(o.status))
       .sort((a, b) => new Date(a.opened_at || 0) - new Date(b.opened_at || 0));
     let cumSec = 0;
     for (const o of sorted) {

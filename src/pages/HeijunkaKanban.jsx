@@ -44,7 +44,7 @@ import Segmented from '../components/Segmented';
 import { ALL } from '../utils/filterLabels';
 import useTabParam from '../utils/useTabParam';
 import MatLabel from '../components/MatLabel';
-import { openPlusHistory, fetchByIds } from '../utils/fetchByIds';
+import { openPlusHistory, fetchByIds, fetchAllPages } from '../utils/fetchByIds';
 import { halfDayBreakBands, breakBandName } from '../utils/oee';
 import { SPENT_STATUSES } from '../utils/shiftCapacity';
 import PartCard from '../components/PartCard';
@@ -517,9 +517,9 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
          suggested = ระบบเสนอแต่หัวหน้าไลน์ยังไม่ตัดสิน · hold = หัวหน้าเลือกพักไว้ก่อน
          สโตร์เห็น = ไปหยิบของที่ยังไม่มีใครสั่ง (docs/STORE-PULL-LOOP-DESIGN.md §4.1)
          `received` ก็ตัดออก — ปิดลูปแล้ว สโตร์ไปรายการถัดไป */
-      supabase.from('wip_replenish_requests').select('*')
-        .in('status', ['pending', 'preparing', 'delivered'])
-        .order('requested_at', { ascending: false }).limit(200),
+      /* 01/01/2027: ดึงครบทุกใบที่ยังไม่จบ — เดิม 200 ใบล่าสุด ใบเก่าที่รอนานสุดหายจากคิว */
+      fetchAllPages(() => supabase.from('wip_replenish_requests').select('*').in('status', ['pending', 'preparing', 'delivered']))
+        .then(r => ({ data: r.rows.sort((a, b) => String(b.requested_at || '').localeCompare(String(a.requested_at || ''))), error: r.error ? { message: r.error } : null })),
       loadDeliveryPoints().then(data => ({ data })),   // ทะเบียนจุดส่ง = master → cache กลาง (01/10)
       // ⚠️ อ่านจาก "วิวสรุปรายพาร์ท" ไม่ใช่แถวดิบ — คิวจริง 2,211 ใบแต่เป็นแค่ ~25 พาร์ท
       //    ดึงดิบแล้วตัด limit = ยอดรวมต่อพาร์ทไม่ใช่ยอดจริง (คนเอาไปสั่งซื้อผิด) · ดึงครบ = ~550KB ต่อรอบ poll

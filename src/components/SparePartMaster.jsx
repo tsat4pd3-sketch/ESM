@@ -28,7 +28,7 @@ import { computeSpareRank, safetyStockIssue, stockState, RANK_META, RANK_RULE, m
 import ImageCropModal from './ImageCropModal';
 import { AttachImage } from './ImageLightbox';   // 🔍 รูปแนบกดขยายในหน้า (UI §6.39 · 23/12)
 import { cropStd } from '../utils/imageStd';   // 🖼️ รูปของ 640px 1:1 (มาตรฐานกลาง 08/12)
-import { parseSpareSheet, matchExisting, TEMPLATE_HEADERS } from '../utils/spareImport';
+import { parseSpareSheet, newPartDefaults, matchExisting, TEMPLATE_HEADERS } from '../utils/spareImport';
 import { pickUnusedColor } from '../utils/colorPick';
 import { checkWrite, checkWriteRows } from '../utils/dbWrite';
 // picker กลาง (single-source audit 2026-09-07) — ชั้นวางจากผังคลัง (mtn_rack_cells) · เครื่องจากทะเบียน
@@ -204,7 +204,7 @@ export default function SparePartMaster({ parts = [], reload, fullName, role, my
   const rows = useMemo(() => parts.map(p => {
     const rk = computeSpareRank(p, usage[p.id] || [], { rules: rankRules, rulesLoadFail });
     return { ...p, _rank: rk, _state: stockState(p), _safety: safetyStockIssue(rk.rank, p.min_qty) };
-  }), [parts, usage]);
+  }), [parts, usage, rankRules, rulesLoadFail]);
 
   const filtered = useMemo(() => {
     const kw = q.trim().toLowerCase();
@@ -1045,6 +1045,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
     if (!todo.length) return toast.error(blocked.length ? tr("ทุกแถวเป็นของทีมอื่น — ไม่มีอะไรนำเข้าได้") : tr("ไม่มีแถวที่นำเข้าได้"));
     setBusy(true);
     let created = 0, updated = 0, failed = 0, stockDone = 0;
+    const stockBad = [];   // 01/01/2027: ตั้งยอดไม่สำเร็จต้องบอกรายตัว (เดิมเงียบ)
     for (let i = 0; i < todo.length; i++) {
       const r = todo[i];
       setProgress({ i: i + 1, total: todo.length });
@@ -1061,7 +1062,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
           const { data, error } = await supabaseDR.from('mtn_spare_parts')
             /* ไฟล์ไม่ได้ระบุทีม = ลงเป็นของทีมคนนำเข้า ไม่ใช่ 🌐 ของกลาง
                (ของกลางแก้ทีเดียวกระทบทุกทีม — ไม่ควรเกิดจากการนำเข้าไฟล์โดยไม่ตั้งใจ) */
-            .insert({ ...r.data, team: r.data.team || defTeam || null, section: impSection || null, stock_qty: 0, sort_order: parts.length + i + 1 }).select('id').single();
+            .insert({ ...newPartDefaults(r.data), team: r.data.team || defTeam || null, section: impSection || null, stock_qty: 0, sort_order: parts.length + i + 1 }).select('id').single();
           if (error) throw error;
           pid = data.id; created++;
         }
@@ -1074,7 +1075,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
               p_part_id: pid, p_type: type, p_qty: r.stockQty,
               p_note: `นำเข้าจากไฟล์ ${fileName}`, p_by_name: fullName || null, p_ref_order: null,
             });
-            if (!e2) stockDone++;
+            if (!e2) stockDone++; else stockBad.push(`${r.data.name || r.existing?.name || ''}: ${e2.message}`);
           }
         }
 
@@ -1087,6 +1088,7 @@ function ImportModal({ parts, cats, teams, fullName, ownOf = () => ({ ok: true }
       } catch { failed++; }
     }
     setBusy(false); setProgress(null);
+    if (stockBad.length) toast.error(`${tr("ตั้งยอดคงเหลือไม่สำเร็จ")} ${stockBad.length} ${tr("รายการ")} — ${stockBad.slice(0, 5).join(' · ')}${stockBad.length > 5 ? ' …' : ''}`);
     toast.success(`${tr("นำเข้าเสร็จ — เพิ่ม")} ${created} · ${tr("อัพเดท")} ${updated}${stockDone ? ` · ${tr("ตั้งยอด")} ${stockDone}` : ''}${failed ? ` · ${tr("ไม่สำเร็จ")} ${failed}` : ''}`);
     onDone(); onClose();
   };
