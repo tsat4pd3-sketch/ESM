@@ -19,22 +19,21 @@
  */
 import InfoBoxes, { MODAL_W } from './InfoBoxes';
 import { useState, useCallback } from 'react';
-import useIsMobile from '../utils/useIsMobile';
 import ScanModal from './ScanModal';
 import { qtyUnit, isCoilUom } from '../utils/coilUom';
 import { checkPickPart, checkPickQty, buildPickPayload, validatePickPayload, overrideReasonOk, OVERRIDE_REASONS } from '../utils/replenishGate';
 
 import { tr } from '../utils/i18n';
 import BusyButton from './BusyButton';
+import { storeBtn } from '../utils/storeUi';
 const fmt = (v) => (v == null ? '—' : Number(v).toLocaleString());
-const btn = (bg, color, border = 'transparent', disabled = false) => ({
-  padding: '9px 16px', borderRadius: 8, border: `1px solid ${border}`, background: bg, color,
-  fontSize: 13, fontWeight: 800, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
-  fontFamily: 'var(--font-body)',
-});
+/* 📐 สัดส่วนปุ่ม (01/01/2570 · user): สูงเท่ากัน 44px ทุกปุ่ม · เต็มแถว · ท้ายหน้าต่าง ปุ่มรอง 1 : ปุ่มหลัก 2
+   · มีปุ่มเขียวทึบทีละปุ่ม = ขั้นที่ต้องทำตอนนี้ · กดไม่ได้ยังเห็นเป็นปุ่ม (พื้นเทา+ขอบ) ไม่ใช่ตัวหนังสือลอย */
+const sideBtn = (extra = {}) => storeBtn('secondary', { flex: '1 1 0', minWidth: 0, ...extra });
+const mainBtn = (off, extra = {}) => storeBtn('primary', { flex: '2 1 0', minWidth: 0, ...extra,
+  ...(off ? { background: 'var(--bg3)', color: 'var(--muted)', border: '1px solid var(--border2)', cursor: 'not-allowed', opacity: 1 } : {}) });
 
 export default function PickScanModal({ request, canOverride = false, fullName, busy = false, onConfirm, onLogEvent, onClose }) {
-  const isMobile = useIsMobile();
   const [scanOpen, setScanOpen] = useState(false);
   const [part, setPart]         = useState(null);      // ผล checkPickPart ล่าสุด
   const [qty, setQty]           = useState(String(request?.request_qty ?? ''));
@@ -107,7 +106,7 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
             </div>
           )}
           {!overriding && (
-            <button onClick={() => setScanOpen(true)} disabled={busy} style={{ ...btn('var(--accent)', 'var(--accent-ink)', 'transparent', busy), marginTop: 8 }}>
+            <button onClick={() => setScanOpen(true)} disabled={busy} style={storeBtn(partOk ? 'secondary' : 'primary', { width: '100%', marginTop: 8 })}>
               {partOk ? tr('สแกนใหม่') : tr('สแกนพาร์ท')}
             </button>
           )}
@@ -116,7 +115,7 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
           <div style={{ marginTop: 14, fontSize: 12.5, fontWeight: 800, color: 'var(--text2)' }}>{isCoilUom(request?.uom) ? tr('② น้ำหนักม้วนที่จ่ายจริง (kg)') : tr('② จำนวนที่หยิบได้จริง')}</div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
             <input type="number" min="0" value={qty} onChange={e => { setQty(e.target.value); setShortOk(false); }}
-              style={{ ...inputSt, width: 140, fontSize: 16, fontWeight: 800 }} />
+              style={{ ...inputSt, width: 140, minHeight: 44, fontSize: 18, fontWeight: 800 }} />
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>/ {fmt(request?.request_qty)} {qtyUnit(request?.uom)}</span>
             {(qtyCheck.status !== 'ok' || qtyCheck.coilOver) && (
               <span style={{ fontSize: 12, fontWeight: 700, color: qtyCheck.block ? '#ef4444' : qtyCheck.coilOver ? 'var(--muted)' : '#f59e0b', flex: '1 1 100%' }}>
@@ -139,21 +138,20 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
           </div>
 
           {!overriding && (
-            <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
-              <button onClick={onClose} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('ยกเลิก')}</button>
-              {/* 📱 09/12 มือถือ: ปุ่มหลักยืดเต็มที่เหลือ ปุ่มยกเลิกแคบ (user เคาะ) */}
-              <BusyButton bare onClick={confirmScanned} busy={busy} disabled={!canConfirm} style={{ ...btn(canConfirm ? '#22c55e' : 'var(--bg3)', canConfirm ? '#04140a' : 'var(--muted)', 'transparent', !canConfirm), flex: isMobile ? '1 1 auto' : undefined }}>
-                {tr('🔧 ยืนยัน · เริ่มเตรียม')}
+            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+              <button onClick={onClose} disabled={busy} style={sideBtn()}>{tr('ยกเลิก')}</button>
+              <BusyButton bare onClick={confirmScanned} busy={busy} disabled={!canConfirm} style={mainBtn(!canConfirm)}>
+                {tr('ยืนยัน · เริ่มเตรียม')}
               </BusyButton>
             </div>
           )}
 
           {!partOk && (
-            <div style={{ marginTop: 12, fontSize: 11.5, color: 'var(--muted)', background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
+            <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--muted)', ...(canOverride && !overriding ? {} : { background: 'var(--bg3)', borderRadius: 'var(--r-md)', padding: '10px 12px' }) }}>
               {canOverride ? (
                 !overriding ? (
                   <button onClick={() => setOverriding(true)} disabled={busy}
-                    style={{ background: 'none', border: 'none', color: 'var(--red)', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 0 }}>
+                    style={storeBtn('secondary', { width: '100%', background: 'transparent', color: 'var(--red)', border: '1px solid var(--red-line)', fontSize: 12.5, fontWeight: 700 })}>
                     {tr('สแกนไม่ได้ / ป้ายพาร์ทหาย → ปลดบล็อกโดยหัวหน้า (บันทึกชื่อ+เหตุผล)')}
                   </button>
                 ) : (
@@ -166,11 +164,11 @@ export default function PickScanModal({ request, canOverride = false, fullName, 
                     <input value={reasonNote} onChange={e => setReasonNote(e.target.value)}
                       placeholder={reasonKey === 'other' ? tr('ระบุเหตุผล (บังคับ)') : tr('รายละเอียดเพิ่มเติม (ไม่บังคับ)')} style={{ ...inputSt, marginTop: 6 }} />
                     <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>{tr('ผู้ปลด:')} {fullName || '—'}</div>
-                    <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-end' }}>
-                      <button onClick={() => setOverriding(false)} disabled={busy} style={btn('transparent', 'var(--muted)', 'var(--border2)', busy)}>{tr('กลับไปสแกน')}</button>
+                    <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+                      <button onClick={() => setOverriding(false)} disabled={busy} style={sideBtn()}>{tr('กลับไปสแกน')}</button>
                       <BusyButton bare onClick={confirmOverride} busy={busy} disabled={!qtyOk || !overrideReasonOk(reasonKey, reasonNote)}
-                        style={btn('#ef4444', '#fff', 'transparent', busy || !qtyOk || !overrideReasonOk(reasonKey, reasonNote))}>
-                        {tr('🔓 ปลดบล็อก + เริ่มเตรียม')}
+                        style={mainBtn(!qtyOk || !overrideReasonOk(reasonKey, reasonNote), { background: 'var(--red)', color: '#fff' })}>
+                        {tr('ปลดบล็อก + เริ่มเตรียม')}
                       </BusyButton>
                     </div>
                   </div>
