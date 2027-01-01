@@ -15062,3 +15062,19 @@ test('🛡️ grp-authorization-single-source — migration กรุ๊ปใ�
   assert.deepEqual(bad, [], '\n\n❌ เขียนตาราง Authorization เดิม (เลิกใช้ 24/12):\n   ' + bad.join('\n   ')
     + '\n   แก้: เขียน grp.user_access (level view/edit/admin) แทน · 📄 docs/modules/group-platform.md §4 แกน\n');
 });
+
+/* ═══ 🖱️ no-close-on-click-capture — ห้ามปิดหน้าต่างในจังหวะ capture (01/01/2570) ═══
+   ใบใน Store › จ่ายออก/รับเข้า บนคอม: กล่องครอบใช้ onClickCapture สั่งปิดใบ ⇒ React ถอดปุ่มออกจากจอก่อนถึง onClick ของปุ่ม
+   = กด "เริ่มเตรียม" / "ถึงไลน์แล้ว" / "รับครบ" / "สั่งซื้อแล้ว" แล้วใบปิดเฉยๆ ไม่มีอะไรบันทึก ไม่มี error
+   แก้: ใช้ onClick ที่กล่องครอบ (ทำงานหลังปุ่ม) */
+test('🛡️ no-close-on-click-capture — onClickCapture ห้ามสั่งปิด/ถอดกล่องที่ครอบปุ่ม', () => {
+  const bad = [];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const src = readFileSync(f, 'utf8');
+    src.split('\n').forEach((line, i) => {
+      if (/onClickCapture=\{.*\(\s*(null|false)\s*\)/.test(line)) bad.push(`${f.slice(ROOT.length + 1)}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, [], '\n\n❌ ปิดกล่องใน onClickCapture = ปุ่มข้างในไม่ทำงาน:\n   ' + bad.join('\n   ')
+    + '\n   แก้: เปลี่ยนเป็น onClick\n');
+});
