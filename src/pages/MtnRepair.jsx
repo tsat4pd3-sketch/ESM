@@ -1055,6 +1055,12 @@ const HANDOFF_CAP = 2000;
     setFStatus('open'); setFLine(''); setFShift(''); setFRepairType(''); setFText(''); setFDept(dept, sec);
     mergeSp({ tab: null, step: step || null, rq: rq || null, from: null, to: null, last: null, wait: null, ack: null, sign: null, pr: null, doc: null, q: null });
   }, [setFDept, mergeSp]);
+  /* 🧹 ตัวกรองที่ไม่ได้อยู่ใน URL — ไม่ส่งให้แถบ = ปุ่ม "ล้างตัวกรอง" จางทั้งที่กรองทีม/ไลน์/กะอยู่ (01/01 · user แจ้ง)
+     ล้าง = กลับค่าเริ่มของหน้า: ทุกทีม · ยังไม่ปิด */
+  const stateFiltered = !!(fDept || fLine || fShift || fRepairType || fText) || fStatus !== 'open';
+  const clearStateFilters = useCallback(() => {
+    setFStatus('open'); setFLine(''); setFShift(''); setFRepairType(''); setFText(''); setFDept('');
+  }, [setFDept]);
   const pickTeam = useCallback((v) => { const [d, x = ''] = String(v).split('|'); setFDept(d, x); }, [setFDept]);
   const reqOpts = useMemo(() => [...new Set([...orders.map(secOf), fReq])].filter(Boolean).sort(), [orders, secOf, fReq]);
   const rowOf = useCallback((o) => moStepRow(o, { now: ordersAt || Date.now(), pr: moPrBlocked(o, prsForLabel(o)) }), [ordersAt, prsForLabel]);
@@ -1268,6 +1274,7 @@ const HANDOFF_CAP = 2000;
           onView={fStatus === 'open' ? (v => mergeSp({ from: v.from, to: v.to })) : tr.setView}
           off={dateOff && !prIgnoresDate} onOff={fStatus === 'open' ? () => mergeSp({ from: null, to: null, last: null }) : undefined}
           scales={null} finest="hour"
+          onClear={stateFiltered ? clearStateFilters : undefined}
           note={<InfoMore id="mo-date-rule" label={trI18n('วันของใบ / กะ นับอย่างไร')}>{trI18n("วันของใบ")} = <b>{trI18n('วันทำงาน')}</b> ({trI18n("ก่อน 08:00 นับเป็นวันก่อนหน้า) · กะอนุมานจาก")}
             <b> {trI18n('เวลาที่กดแจ้ง')}</b> {trI18n('(เช้า 08:00–19:59 · ดึก 20:00–07:59) — ใบที่แจ้งย้อนหลังจะตกกะตามเวลาที่กด ไม่ใช่กะที่เครื่องเสียจริง')}</InfoMore>}
         >{(timeCtl) => <>
@@ -1290,9 +1297,8 @@ const HANDOFF_CAP = 2000;
           </select>
           {/* 🧰 18/11 (audit Choice overload — แถบนี้เคยมี 25 control): ตัวกรองหลักที่ใช้ทุกวัน = หน่วยงาน · สถานะ · ค้นหา
               ที่เหลือ (ไลน์ · กะ · ประเภท · รอขั้น · งาน PR · เอกสาร MO) อยู่หลัง "ตัวกรองเพิ่มเติม" — กางเองเมื่อเปิดมาโดยตั้งค่าไว้แล้ว
-              (ลิงก์จากกระดิ่ง/คิวงานส่ง ?pr= ?wait= ?doc=) · สัญญาณเหลืองของ PR/เอกสารค้างย้ายไปอยู่ที่ปุ่ม ไม่หายไปกับการพับ */}
-          <FilterMore id="mo-more-filters" label="ตัวกรอง" defaultOpen={!!(datePicked || fLine || fShift || fRepairType || fWait || fPr || fDoc)}
-            attention={prCounts.waiting && !fPr ? `${trI18n('งาน PR รอ')} ${prCounts.waiting}` : (docPending.known && docPending.n > 0 && !fDoc ? `${trI18n('รอเพิ่มรายละเอียด')} ${docPending.n}` : null)}>
+              (ลิงก์จากกระดิ่ง/คิวงานส่ง ?pr= ?wait= ?doc=) · 01/01 user เลือกปุ่มสีปกติไม่มี ⚠ (เตือนบนปุ่มอ่านเป็น "ระบบเสีย") — ใบรอรายละเอียดมีคำบอกในแถวตาราง ช่องด้านในยังเป็นสีเหลือง */}
+          <FilterMore id="mo-more-filters" defaultOpen={!!(datePicked || fLine || fShift || fRepairType || fWait || fPr || fDoc)}>
           {timeCtl}
           {/* dropdown ไลน์ = <LineSelect> เท่านั้น (UI-CONVENTIONS §5.3 ข้อ 9) — scopedLineObjs กรอง scope ไว้แล้ว · 2026-09-07 */}
           <LineSelect lines={scopedLineObjs} value={fLine} onChange={setFLine} placeholder={ALL.line} />
