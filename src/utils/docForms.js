@@ -57,9 +57,11 @@ export async function loadDocForms(force = false) {
     } catch { siteProfile = null; }
   }
   try {
-    const { data } = await supabase.from('doc_forms').select('*').eq('is_active', true);
+    /* 01/01/2027: อ่านไม่ได้ = ไม่จำ (ใบนี้ใช้ค่าสำรอง ครั้งหน้าลองใหม่) — เดิมเน็ตสะดุดครั้งเดียว เลขฟอร์มผิดทั้งวันจนกว่าจะรีเฟรช */
+    const { data, error } = await supabase.from('doc_forms').select('*').eq('is_active', true);
+    if (error) return cache || new Map();
     cache = new Map((data || []).map(r => [r.doc_key, r]));
-  } catch { cache = cache || new Map(); }
+  } catch { return cache || new Map(); }
   // override รายส่วนงาน — ยังไม่ apply migration = ว่าง ไม่ล้ม (ใบพิมพ์ใช้ฐานกลางเหมือนเดิม)
   try {
     const { data } = await supabase.from('doc_form_scopes').select('*').eq('is_active', true);

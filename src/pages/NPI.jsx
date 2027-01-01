@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import { useState, useEffect, useCallback, useMemo, useContext, useRef } from 'react';
 import SortTable from '../components/SortTable';
 import { useSearchParams, Link } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
+import { fetchByIds } from '../utils/fetchByIds';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { canWriteLine, writeBlockText } from '../utils/writeScope';
 import { npiProjectDeleteBlock } from '../utils/npiScope';
@@ -204,14 +205,17 @@ export default function NPI() {
   useEffect(() => { loadMaster(); loadDocForms(); }, [loadMaster]);
 
   /* ── โหลดข้อมูลโปรเจคที่เลือก ── */
+  const projReq = useRef(0);
   const loadProject = useCallback(async (id) => {
+    const req = ++projReq.current;   // 01/01/2027: สลับโปรเจคเร็ว = คำตอบของโปรเจคเก่าห้ามทับ
     if (!id) { setParts([]); setPhases([]); setDelivs([]); setTasks([]); setDrawings([]); setEcis([]); setTooling([]); setSteps([]); return; }
     const { data: p, error } = await supabase.from('npi_parts').select('*').eq('project_id', id).order('part_no');
+    if (req !== projReq.current) return;
     if (error) { toast.error(`${tr("โหลดพาร์ทไม่ได้")}: ${error.message}`); return; }
     const ids = (p || []).map(x => x.id);
     const [ph, dv, tk, dw, ec, tl] = await Promise.all([
       ids.length ? supabase.from('npi_part_phases').select('*').in('part_id', ids).order('seq') : { data: [] },
-      ids.length ? supabase.from('npi_deliverables').select('*').in('part_id', ids).order('seq') : { data: [] },
+      ids.length ? fetchByIds(ids, c => supabase.from('npi_deliverables').select('*').in('part_id', c)).then(r => ({ data: r.rows.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)), error: r.error })) : { data: [] },
       supabase.from('npi_tasks').select('*').eq('project_id', id).order('due_date', { nullsFirst: false }).order('created_at'),
       ids.length ? supabase.from('npi_drawing_revisions').select('*').in('part_id', ids).order('created_at', { ascending: false }) : { data: [] },
       supabase.from('npi_change_requests').select('*').eq('project_id', id).order('created_at', { ascending: false }),
@@ -219,6 +223,9 @@ export default function NPI() {
     ]);
     const tids = (tl.data || []).map(x => x.id);
     const st = tids.length ? await supabase.from('npi_tooling_steps').select('*').in('tooling_id', tids).order('seq') : { data: [] };
+    if (req !== projReq.current) return;
+    const bad = [["เฟส", ph], ["รายการส่งมอบ", dv], ["งาน", tk], ['Drawing', dw], ['ECI', ec], ['Tooling', tl], ["ขั้นตอน Tooling", st]].filter(([, r]) => r.error);
+    if (bad.length) toast.error(`${tr("โหลดข้อมูลไม่ครบ")}: ${bad.map(([n, r]) => `${tr(n)} (${r.error.message || r.error})`).join(' · ')}`);
     setParts(p || []); setPhases(ph.data || []); setDelivs(dv.data || []); setTasks(tk.data || []);
     setDrawings(dw.data || []); setEcis(ec.data || []); setTooling(tl.data || []); setSteps(st.data || []);
   }, []);

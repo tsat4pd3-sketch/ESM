@@ -73,7 +73,8 @@ export function stockLevel({ qty, pack = null, min = null, max = null } = {}) {
   if (!Number.isFinite(q) || q <= 0) return { ...STOCK_LEVEL.check, ...base };
   if (hasPack && boxes <= 1) return { ...STOCK_LEVEL.one, ...base };
   if (hasMax && toBoxes(q) > base.maxBoxes) return { ...STOCK_LEVEL.over, ...base };
-  if (hasMin && boxes <= base.minBoxes) return { ...STOCK_LEVEL.low, ...base };
+  // 01/01/2027: เทียบเป็นชิ้น — ปัดกล่องขึ้นทำให้ของต่ำกว่า MIN ดูเหมือนยังพอ
+  if (hasMin && q <= mn) return { ...STOCK_LEVEL.low, ...base };
   if (!hasMin && !hasMax) return { ...STOCK_LEVEL.noStd, ...base };
   return { ...STOCK_LEVEL.ok, ...base };
 }

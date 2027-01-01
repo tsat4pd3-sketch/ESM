@@ -150,6 +150,7 @@ export default function StoreTimeChart({
     const map = {};
     const all = rounds.slice().sort((a, b) => (frameMin(a.delivery_time) ?? 9e9) - (frameMin(b.delivery_time) ?? 9e9));
     all.forEach(r => {
+      if (confirmedSet.has(keyOf(r))) return;   // 01/01/2027: รอบที่ส่งแล้ว = ของออกจากสโตร์ไปแล้ว ห้ามจองซ้ำจากยอดปัจจุบัน
       const parts = (roundAlloc?.[r.id]?.parts || []).filter(p => p.netTotal > 0);
       let short = 0, shortMats = 0, untracked = 0, covered = 0;
       parts.forEach(p => {
@@ -164,7 +165,7 @@ export default function StoreTimeChart({
       map[r.id] = { short, shortMats, untracked, covered, need: parts.length };
     });
     return map;
-  }, [rounds, roundAlloc, storeStock]);
+  }, [rounds, roundAlloc, storeStock, confirmedSet]);
 
   /* ── walkback ของรอบส่งเข้าไลน์ ─────────────────────────────────────────────
      4 หมุด แต่มีแค่ 2 ที่เป็น "ด่านที่คนต้องกด" (gate) — อีก 2 เป็นหมุดเวลาเฉยๆ

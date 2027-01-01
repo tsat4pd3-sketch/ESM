@@ -93,8 +93,9 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
   const patchDeliv = async (d, patch) => {
     if (blocked()) return;
     const { error } = await supabase.from('npi_deliverables').update(patch).eq('id', d.id);
-    if (error) return toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${error.message}`);
+    if (error) { toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${error.message}`); return false; }
     onChanged();
+    return true;
   };
   const setStatus = (d, status) => {
     if (status === 'approved') {
@@ -134,8 +135,8 @@ export default function NpiPartPanel({ part, project, template, phases, delivs, 
     if (blocked()) return;    // กันอัปโหลดไฟล์ทิ้งไว้ทั้งที่เขียนแถวไม่ได้
     const url = await uploadNpiFile(`parts/${part.id}/deliv`, file);
     if (!url) return;
-    if (d.file_url) removeNpiFile(d.file_url);
-    await patchDeliv(d, { file_url: url, ref_kind: d.ref_kind || 'file' });
+    const ok = await patchDeliv(d, { file_url: url, ref_kind: d.ref_kind || 'file' });
+    if (ok && d.file_url) removeNpiFile(d.file_url);   // บันทึกแถวติดแล้วค่อยลบไฟล์เก่า (01/01/2027)
   };
 
   /* ── PPAP / PSW ── */

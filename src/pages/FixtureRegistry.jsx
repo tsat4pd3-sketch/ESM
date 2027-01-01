@@ -340,6 +340,8 @@ export default function FixtureRegistry() {
       payload.baseline_by = fullName || null;
       payload.current_shim_mm = payload.baseline_shim_mm;   // เริ่มต้น = baseline
     }
+    /* 01/01/2027: จุดเดิมที่ยังไม่เคยมีค่าปัจจุบัน แล้วเพิ่งใส่ baseline = ตั้งต้นให้เลย (เดิมจุดค้าง "ไม่มีค่า" ตลอด) */
+    if (editing.id && payload.baseline_shim_mm != null && n0(editing.current_shim_mm) == null) payload.current_shim_mm = payload.baseline_shim_mm;
     const q2 = editing.id
       ? supabaseDR.from('fixture_points').update(payload).eq('id', editing.id).select('id')
       : supabaseDR.from('fixture_points').insert(payload).select('id');

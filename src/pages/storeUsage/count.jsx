@@ -10,13 +10,13 @@ import { askConfirm } from '../../utils/askConfirm';
 import { checkWrite } from '../../utils/dbWrite';
 import { fetchAllPages } from '../../utils/fetchByIds';
 import { addMonthsKey } from '../../utils/storeUsage';
-import { monthStock } from '../../utils/suFlow';
+import { monthStock, inTransitByItem } from '../../utils/suFlow';
 import { getWorkDate } from '../../utils/workDate';
 import { monthsShort } from '../../utils/dateFormat';
 import { toneVar } from '../../utils/statusTone';
 import { tr } from '../../utils/i18n';
 import { num, fmt, muted, Notice, ItemTds, ITEM_COLS, Table, QtyInput, SuBar, Body, Blank, useSuTools } from './suUi';
-import { loadCcItems, monthStart, hit } from './suData';
+import { loadCcItems, loadDocs, monthStart, hit } from './suData';
 
 const SHOWN = 300;
 export default function CountTab({ lead, cc, dept, store, q, tick, can, block }) {
@@ -35,15 +35,18 @@ export default function CountTab({ lead, cc, dept, store, q, tick, can, block })
     Promise.all([
       store ? fetchAllPages(() => supabase.from('su_items').select('id, mat_no, name, uom, store_qty, store_max').eq('is_active', true)) : loadCcItems(cc),
       fetchAllPages(() => { const x = supabase.from('su_txns').select('id, item_id, kind, cc_delta, store_delta, note').gte('created_at', monthStart()); return store ? x.neq('store_delta', 0) : x.eq('cost_center', cc); }),
-    ]).then(([it, tx]) => {
+      /* 01/01/2027: ยอดหน่วยงานบวกตั้งแต่สโตร์เตรียมของ ⇒ ของที่ยังมาไม่ถึงอยู่ในยอดระบบแล้ว แต่นับที่หน่วยงานไม่เจอ */
+      store ? { docs: [], error: '' } : loadDocs({ cc, hist: 0 }),
+    ]).then(([it, tx, dc]) => {
       if (!alive) return;
+      const way = inTransitByItem(dc.docs);
       const by = {};
       for (const t of tx.rows) (by[t.item_id] ||= []).push(t);
       const rows = it.rows.map(r => {
         const id = store ? r.id : r.item_id, have = store ? r.store_qty : r.on_hand;
-        return { id, it: store ? r : r.su_items || {}, max: store ? r.store_max : r.max_qty, known: have != null, ...monthStock({ onHand: have, txns: by[id], field: store ? 'store_delta' : 'cc_delta' }) };
+        return { id, coming: way[id] || 0, it: store ? r : r.su_items || {}, max: store ? r.store_max : r.max_qty, known: have != null, ...monthStock({ onHand: have, txns: by[id], field: store ? 'store_delta' : 'cc_delta' }) };
       }).sort((a, b) => String(a.it.name).localeCompare(String(b.it.name), 'th'));
-      setVals({}); setState({ key, rows, err: String(it.error || tx.error || '') });
+      setVals({}); setState({ key, rows, err: String(it.error || tx.error || dc.error || '') });
     });
     return () => { alive = false; };
   }, [key, cc, store, tick, n]);
@@ -53,13 +56,14 @@ export default function CountTab({ lead, cc, dept, store, q, tick, can, block })
   const rows = hitRows.slice(0, SHOWN);
   const filled = ready ? state.rows.filter(r => vals[r.id] !== undefined && vals[r.id] !== '') : [];
   const isBad = (r) => vals[r.id] !== undefined && vals[r.id] !== '' && !(Number(vals[r.id]) >= 0);
-  const changed = filled.filter(r => Number(vals[r.id]) !== r.system || !r.known);
+  const counted = (r) => Number(vals[r.id]) + r.coming;   // ยอดที่ลงระบบ = นับได้ที่หน่วยงาน + ของที่ยังรอรับ
+  const changed = filled.filter(r => counted(r) !== r.system || !r.known);
 
   const save = async () => {
     const same = filled.length - changed.length;
     if (!await askConfirm({ title: `${tr('บันทึกปรับสต๊อก')} · ${store ? tr('สโตร์กลาง') : dept}`, message: `${tr('ยอดเปลี่ยน')} ${changed.length} ${tr('รายการ')}${same ? ` · ${tr('นับได้ตรง')} ${same}` : ''} · ${tr('ช่องที่ไม่ได้กรอกไม่เปลี่ยนยอด')}`, okLabel: tr('บันทึก') })) return;
     setBusy(true);
-    const res = await supabase.rpc('su_count', { p_cc: store ? null : cc, p_lines: changed.map(r => ({ item_id: r.id, qty: Number(vals[r.id]), seen: r.system })), p_note: null });
+    const res = await supabase.rpc('su_count', { p_cc: store ? null : cc, p_lines: changed.map(r => ({ item_id: r.id, qty: counted(r), seen: r.system })), p_note: null });
     setBusy(false);
     if (!checkWrite(res, tr('ปรับสต๊อก'))) return;
     toast.success(`${tr('ปรับสต๊อกแล้ว')} ${res.data?.lines} ${tr('รายการ')}`); setN(x => x + 1);
@@ -80,9 +84,9 @@ export default function CountTab({ lead, cc, dept, store, q, tick, can, block })
         {!ready ? <Blank>{tr('กำลังโหลด…')}</Blank> : !rows.length ? !state.err && <Blank>{tr('ไม่พบรายการ')}</Blank> : (
           <Table cols={[...ITEM_COLS, 'ยกมา', 'รับเข้า', 'ยอดในระบบ', 'นับจริง', 'ใช้ไป', `${tr('ยกไป')} ${mName}`, 'MAX', 'สั่งเพิ่มได้ถึง MAX']}>
             {rows.map(r => {
-              const v = vals[r.id] ?? '', on = v !== '' && !isBad(r), end = on ? Number(v) : r.system, used = r.used + (on ? r.system - Number(v) : 0);
+              const v = vals[r.id] ?? '', on = v !== '' && !isBad(r), end = on ? counted(r) : r.system, used = r.used + (on ? r.system - counted(r) : 0);
               return (
-                <tr key={r.id}><ItemTds it={r.it} unit={r.it.uom || ''} /><td style={num}>{r.known ? fmt(r.opening) : '—'}</td><td style={num}>{fmt(r.received)}</td><td style={{ ...num, fontWeight: 700 }}>{r.known ? fmt(r.system) : '—'}</td>
+                <tr key={r.id}><ItemTds it={r.it} unit={r.it.uom || ''} /><td style={num}>{r.known ? fmt(r.opening) : '—'}</td><td style={num}>{fmt(r.received)}</td><td style={{ ...num, fontWeight: 700 }}>{r.known ? fmt(r.system) : '—'}{r.coming > 0 && <div style={{ ...muted, fontWeight: 400, whiteSpace: 'nowrap' }}>{tr('รวมรอรับ')} {fmt(r.coming)}</div>}</td>
                   <td style={num}>{editable ? <QtyInput bad={isBad(r)} value={v} onChange={e => setVals(x => ({ ...x, [r.id]: e.target.value }))} aria-label={`${tr('นับจริง')} ${r.it.name}`} /> : '—'}</td>
                   <td style={num}>{!r.known ? '—' : used < 0 ? <span style={{ color: toneVar('warn') }}>{tr('นับได้เกิน')} {fmt(-used)}</span> : fmt(used)}</td>
                   <td style={{ ...num, fontWeight: 700 }}>{r.known || on ? fmt(end) : '—'}</td><td style={num}>{fmt(r.max)}</td><td style={num}>{Number(r.max) > 0 && (r.known || on) ? fmt(Math.max(0, Number(r.max) - end)) : '—'}</td></tr>);

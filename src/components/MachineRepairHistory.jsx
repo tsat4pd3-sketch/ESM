@@ -165,7 +165,7 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
             {!sum.total && !sum.rejected && <div style={{ color: 'var(--muted)', fontSize: 13 }}>{tr('ยังไม่มีใบแจ้งซ่อมของเครื่องนี้')}</div>}
             {(sum.total > 0 || sum.rejected > 0) && (<>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, marginBottom: 10, alignContent: 'start' }}>
-                <Card t={tr("ใบแจ้งซ่อมทั้งหมด")} v={`${sum.total} ${tr("ใบ")}`} h={`${sum.open ? `${tr("ยังเปิด")} ${sum.open} · ` : ''}Breakdown ${sum.bm}${sum.rejected ? ` · ${tr("ตีกลับ")} ${sum.rejected} (${tr("ไม่นับ")})` : ''}`} />
+                <Card t={tr("ใบแจ้งซ่อมทั้งหมด")} v={`${sum.total} ${tr("ใบ")}`} h={`${sum.open ? `${tr("ยังเปิด")} ${sum.open} · ` : ''}Breakdown ${sum.bm}${sum.rejected ? ` · ${tr("ตีกลับ/ยกเลิก/โอนทีม")} ${sum.rejected} (${tr("ไม่นับ")})` : ''}`} />
                 <Card t={tr("เวลาซ่อมของช่างเฉลี่ย")} v={fmtMin(sum.techMinAvg)} h={sum.techMinN ? `${tr("หารจาก")} ${sum.techMinN} ${tr("ใบ · หักช่วงอยู่กับ")} supplier` : tr("ยังวัดไม่ได้")} />
                 <Card t={tr("ค่าใช้จ่ายรวม")} v={fmtBaht(sum.costTotal)} h={sum.costN ? `${tr("จาก")} ${sum.costN} ${tr("ใบที่ลงเงิน")}` : tr("ยังไม่มีใบไหนลงเงิน")} />
                 <Card t={tr("ส่งซ่อมภายนอก")} v={`${sum.vendor} ${tr("ใบ")}`} h={sum.lastAt ? `${tr("แจ้งล่าสุด")} ${fmtDateTime(sum.lastAt)}` : null} />
@@ -188,7 +188,7 @@ export default function MachineRepairHistory({ machineNo, onClose, onOpenOrder }
                     {(showAll ? sum.rows : sum.rows.slice(0, ROWS_FIRST)).map(r => {
                       const st = moStatusMeta(r.o);
                       return (
-                        <tr key={r.o.id} style={{ opacity: r.o.status === 'rejected' ? 0.55 : 1 }}>
+                        <tr key={r.o.id} style={{ opacity: ['rejected', 'cancelled', 'transferred'].includes(r.o.status) ? 0.55 : 1 }}>
                           <td style={{ ...td, whiteSpace: 'nowrap' }}>{fmtDateTime(r.at)}</td>
                           <td style={td}>
                             {onOpenOrder

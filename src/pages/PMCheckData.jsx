@@ -178,6 +178,7 @@ export default function PMCheckData({ mode = 'pm' }) {
      ทุก callback ต้องเทียบ `loadReqRef` · บันทึกได้เฉพาะเมื่อ `cpLoad` เป็นของเครื่อง+แผนกที่เปิดอยู่ */
   const loadReqRef = useRef(0)
   const curJigRef = useRef(null)
+  const curDeptRef = useRef(department)   // 01/01/2027: สลับทีมระหว่างโหลด = ประวัติของทีมเก่าห้ามทับ
   const [cpLoad, setCpLoad] = useState({ key: null, status: 'idle', msg: '' }) // status: loading | ok | error
   /* 🚩 ประวัติ NG รายจุด + ใบซ่อม + สถานะเครื่อง (19/11) — ป้อนให้กฎ `carryNgReason()`
      🔴 อ่านไม่ได้ = ไม่ยก (fail-closed) แต่ต้องเขียนบนจอ ห้ามกลืนเป็น "ไม่เคย NG" */
@@ -431,7 +432,7 @@ export default function PMCheckData({ mode = 'pm' }) {
     setShowOther(false); setHistOther([])
     /* ① ทีมเจ้าของทุก checklist ของเครื่องนี้ (ไม่ใช่แค่ของใบที่ดึงมา) */
     const clRes = await supabaseDR.from('checklists').select('id, department').eq('equipment_id', jigId).eq('module', 'mtn')
-    if (curJigRef.current !== jigId) return // เปลี่ยนเครื่องไปแล้ว — คำตอบนี้เป็นของเครื่องก่อน
+    if (curJigRef.current !== jigId || curDeptRef.current !== department) return // เปลี่ยนเครื่องไปแล้ว — คำตอบนี้เป็นของเครื่องก่อน
     const teamsKnown = !clRes.error
     if (clRes.error) toast.error(`${tr("อ่านทีมของใบตรวจไม่สำเร็จ — ประวัติอาจปนทีมอื่น")}: ${clRes.error.message}`)
     const clRows = clRes.data ?? []
@@ -444,7 +445,7 @@ export default function PMCheckData({ mode = 'pm' }) {
     let data = [], eH = null
     if (!teamsKnown) ({ data, error: eH } = await base().eq('jig_id', jigId))
     else if (mineIds.length) ({ data, error: eH } = await base().in('checklist_id', mineIds))
-    if (curJigRef.current !== jigId) return
+    if (curJigRef.current !== jigId || curDeptRef.current !== department) return
     if (eH) toast.error(`${tr("โหลดประวัติการตรวจไม่สำเร็จ")}: ${eH.message}`)
     setInspections(data ?? [])
 
@@ -459,7 +460,7 @@ export default function PMCheckData({ mode = 'pm' }) {
         headCount(otherIds), headCount(mineIds),
         supabaseDR.from('inspections').select('id', { count: 'exact', head: true }).eq('jig_id', jigId),
       ])
-      if (curJigRef.current !== jigId) return
+      if (curJigRef.current !== jigId || curDeptRef.current !== department) return
       const otherN = oRes.error ? null : (oRes.count ?? 0)
       const mineN = mRes.error ? null : (mRes.count ?? 0)
       /* ใบของเครื่องนี้ที่ไม่ได้ผูก checklist ของเครื่องนี้เลย = ชี้ทีมไม่ได้ (วัดจริง 10/11 = 0 ใบ) */
@@ -477,7 +478,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       uids.length ? supabase.from('profiles').select('id, position').in('id', uids) : Promise.resolve({ data: [] }),
       codes.length ? supabase.from('employees').select('id, employee_id_code, position').in('employee_id_code', codes) : Promise.resolve({ data: [] }),
     ])
-    if (curJigRef.current !== jigId) return
+    if (curJigRef.current !== jigId || curDeptRef.current !== department) return
     if (pRes.error) toast.error(`${tr("อ่านตำแหน่งคนตรวจไม่สำเร็จ — ลำดับขั้นอนุมัติ AM จะไม่ถูกตรวจ")}: ${pRes.error.message}`)
     setInspPosById(Object.fromEntries((pRes.data ?? []).filter(p => p.position).map(p => [p.id, p.position])))
     if (eRes.error) toast.error(`${tr("อ่านตำแหน่งผู้ตรวจตามบัตรไม่สำเร็จ — ลำดับขั้นอนุมัติ AM จะไม่ถูกตรวจ")}: ${eRes.error.message}`)
@@ -492,7 +493,7 @@ export default function PMCheckData({ mode = 'pm' }) {
     if (!failIds.length) { setMoByInsp({}); return }
     const { data: mos, error } = await supabaseDR.from('mtn_orders')
       .select(AM_MO_COLS).in('source_inspection_id', failIds)   // คอลัมน์ครบให้ moStatusLabel() ตัดสินได้
-    if (curJigRef.current !== jigId) return
+    if (curJigRef.current !== jigId || curDeptRef.current !== department) return
     if (error) { setMoByInsp({}); return }
     const m = {}; (mos ?? []).forEach(o => { m[o.source_inspection_id] = o })
     setMoByInsp(m)
@@ -644,6 +645,7 @@ export default function PMCheckData({ mode = 'pm' }) {
 
   useEffect(() => {
     curJigRef.current = selectedJig?.id ?? null
+    curDeptRef.current = department
     if (!selectedJig || !userId) return
     const req = ++loadReqRef.current
     const live = () => req === loadReqRef.current
@@ -855,7 +857,7 @@ export default function PMCheckData({ mode = 'pm' }) {
           let okN = 0; const warns = []
           for (const [pt, v] of shimEntries) {
             const res = await recordShimEvent({ point: pt, afterMm: Number(v.mm), action: deriveShimAction(pt.current_shim_mm, Number(v.mm)), reason: 'wear', note: v.note, byName: fullName, shotAtEvent: null, inspectionId: insp.id })
-            if (res.ok) okN++; else warns.push(`${pt.point_no}: ${res.error}`)
+            if (res.ok) { okN++; setShimPoints(ps => ps.map(x => x.id === pt.id ? { ...x, current_shim_mm: res.afterMm } : x)) } else warns.push(`${pt.point_no}: ${res.error}`)
             if (res.warn) warns.push(res.warn)
           }
           if (okN) toast.success(`${tr("บันทึกค่าชิม")} ${okN} ${tr("จุดลงประวัติแล้ว")}`)
@@ -907,7 +909,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       if (pmDraftKey) clearDraft(pmDraftKey)
       const init = {}
       checkpoints.forEach(c => { init[c.id] = { v1: '', v2: '', v3: '', attr: '', note: '', mval: '', reason: '', reasonAccepted: false } })
-      setResults(init); setNotes('')
+      setResults(init); setNotes(''); setShimVals({})   // 01/01/2027: ค่าชิมลงประวัติไปแล้ว — ไม่ล้าง = กดบันทึกรอบหน้าลงซ้ำ
       fetchHistory(selectedJig.id)
       setTab('history')
       /* 🔧 เจอ NG → เสนอเปิดใบแจ้งซ่อมทันที (ตอนนี้แหละที่คนยังอยู่หน้าเครื่องและรู้ว่าเสียยังไง)

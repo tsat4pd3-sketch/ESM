@@ -20,7 +20,7 @@ export const orderQty = orderProducedQty
 
 /** รวมใบผลิตเป็นยอดสะสมต่อ (mat, line) และต่อ mat
  *  orders: [{mat_no, status, qty, qty_ok, qty_actual, opened_at, line_name}]
- *  afterTs (optional, ms): นับเฉพาะใบที่เปิดหลังเวลานี้ (ใช้คู่ baseline นับจริง)
+ *  afterTs (optional, ms): นับเฉพาะใบที่ confirm (ใบที่ยังเดิน = เปิด) หลังเวลานี้ (ใช้คู่ baseline นับจริง)
  *  คืน { byMat: {mat: total}, byMatLine: {mat: {line: total}} } */
 export function sumOrders(orders, afterTs = null) {
   const byMat = {}
@@ -28,7 +28,9 @@ export function sumOrders(orders, afterTs = null) {
   for (const o of orders || []) {
     if (!o.mat_no) continue
     if (afterTs != null) {
-      const t = o.opened_at ? Date.parse(o.opened_at) : null
+      /* 01/01/2027: ใบที่เปิดก่อนนับแต่ confirm หลังนับ = ของเพิ่งเข้ายอดหลังนับ ต้องนับด้วย (เดิมหายจาก WIP) */
+      const at = o.status === 'confirmed' ? (o.confirmed_at || o.opened_at) : o.opened_at
+      const t = at ? Date.parse(at) : null
       if (t == null || t <= afterTs) continue
     }
     const q = orderQty(o)

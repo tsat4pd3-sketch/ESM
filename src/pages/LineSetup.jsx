@@ -33,7 +33,7 @@ import { getWorkDate } from '../utils/workDate';
 import CostCenterSelect from '../components/CostCenterSelect';
 import { invalidateProductionLines } from '../utils/useProductionLines';
 import { notifyEvent } from '../utils/notifyEvent';
-import { checkWrite, checkWriteRows } from '../utils/dbWrite';
+import { checkWrite, checkWriteRows, replaceChildren } from '../utils/dbWrite';
 import { uploadOpts } from '../utils/storageUpload';
 import SearchInput from '../components/SearchInput';
 import useTopSearch from '../utils/useTopSearch';
@@ -928,16 +928,14 @@ export default function LineSetup({ embedded = false } = {}) {
       stationId = data.id;
     }
 
-    const { error: wErr835 } = await supabase.from('station_requirements').delete().eq('station_id', stationId);
-    if (wErr835) { toast.error((tr('ล้างทักษะเดิมของจุดงาน (ยังไม่เขียนชุดใหม่ กันซ้ำ)ไม่สำเร็จ') + ': ') + wErr835.message); return; }
     const reqRows = Object.entries(formData.requirements).map(([skill_name, min_score]) => ({
       station_id: stationId,
       skill_name,
       min_score,
     }));
-    if (reqRows.length > 0) {
-      checkWrite(await supabase.from('station_requirements').insert(reqRows), tr("บันทึกทักษะที่ต้องการของจุดงาน"));
-    }
+    // เขียนชุดใหม่ก่อน แล้วค่อยลบตัวที่เอาออก — ล้มกลางทาง = ทักษะเดิมยังอยู่ครบ
+    const reqErr = await replaceChildren(supabase, 'station_requirements', { parent: 'station_id', parentId: stationId, rows: reqRows, onConflict: 'station_id,skill_name' });
+    if (reqErr) { toast.error(`${tr("บันทึกทักษะที่ต้องการของจุดงานไม่สำเร็จ")}: ${reqErr.message}`); return; }
 
     fetchLineData();
     setTempPos(null);

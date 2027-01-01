@@ -16,10 +16,10 @@ import { dtOpenKind } from '../utils/downtimeRules';
 import { pairAwareTotal, collapseOps } from '../utils/pairTotals';
 import { loadOpInfo, opInfoSync } from '../utils/opItems';
 import { loadPairMap } from '../utils/useProducts';
-import { fetchByIds, fetchAllPages } from '../utils/fetchByIds';
+import { fetchByIds, fetchAllPages, openPlusHistory } from '../utils/fetchByIds';
 import useIsMobile from '../utils/useIsMobile';
 import { scopedLineNames } from '../utils/sectionScope';
-import { isMoOpen, isMoVoid } from '../utils/mtnStepPerm';
+import { isMoOpen, isMoVoid, MO_DONE_STATUSES } from '../utils/mtnStepPerm';
 import { planDueBucket } from '../lib/pmSchedule';
 import { loadPmTeams, isAmTeam } from '../utils/pmTeams';
 import { loadDailyAm, dailyAmLineStatus } from '../lib/dailyAmBoard';
@@ -439,14 +439,17 @@ function ProductionView({ d, ctx, onRetry }) {
 }
 
 /* ═══════════════════════ 2) ซ่อมบำรุง ═════════════════════════════════════════════════ */
+const MO_COLS = 'id, mo_no, status, machine_no, line_name, problem_characteristic, report_at';
 async function loadMaintenance(ctx) {
   const { workDate, inScope } = ctx;
   const d30 = dayAdd(workDate, -29);
   const [{ data: mo, error: eMo }, { data: plans, error: ePlans }, sessPage] = await Promise.all([
     /* ⚠️ คอลัมน์ย่อเท่านั้น — `mtn_orders` มี 116 คอลัมน์ · `select('*')&limit=500` ≈ 800 KB/รอบ
        จอนี้แขวนไว้ทั้งวันหลายเครื่อง (งานลด egress 2026-09-17 · ดู MO_LIST_COLS ใน MtnRepair.jsx) */
-    supabaseDR.from('mtn_orders').select('id, mo_no, status, machine_no, line_name, problem_characteristic, report_at')
-      .order('report_at', { ascending: false }).limit(500),
+    /* 01/01/2027: ใบค้าง = ทุกใบ + ประวัติล่าสุด 500 — เดิมตัด 500 ใบล่าสุด ใบค้างเก่าหายจากยอด */
+    openPlusHistory(
+      () => supabaseDR.from('mtn_orders').select(MO_COLS).not('status', 'in', `(${MO_DONE_STATUSES.join(',')})`),
+      () => supabaseDR.from('mtn_orders').select(MO_COLS).in('status', MO_DONE_STATUSES), 500, 'report_at'),
     supabaseDR.from('pm_plans').select('id, checklist_id, plan_type, next_due_date, last_done_at, interval_days, cycle_basis, deferred_to, deferred_at').eq('is_active', true),
     // `status` = ตัวตัดสินว่าแถว downtime ที่ยังไม่ปิด "เครื่องยังหยุดอยู่" หรือ "ลืมปิดรายการ" (dtOpenKind)
     /* 🔴 เพดาน 1,000 แถว — ทุกสถานะ ทุกไลน์ 30 วัน วัดจริง 11/11/26 = **989 แถว เหลือที่ 11**

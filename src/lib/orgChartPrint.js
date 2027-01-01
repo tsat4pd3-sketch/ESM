@@ -22,6 +22,7 @@ import { getDocForm, fullCode, sigAt } from '../utils/docForms';
 import { divisionOfNode, divisionsSync } from '../utils/orgDivisions';
 import { buildCcIndex } from '../utils/ccScope';
 import { orgNodeCompare } from '../utils/listOrder';
+import { isGranting } from '../utils/orgAssignments';
 import tsLogoUrl from '../assets/TS logo.png';
 
 /** ชั้นที่เป็น "องค์กรจริง" — ต้องตรงกับ ORG_KINDS ใน components/OrgTreeView.jsx */
@@ -32,7 +33,7 @@ const KIND_TH = { section: 'ส่วน', department: 'แผนก', line: '�
 /* ── ข้อมูลที่ใบนี้ต้องใช้ — เลือกเฉพาะคอลัมน์ที่วาดจริง (กฎ egress ข้อ 11) ───────── */
 async function loadChartData() {
   const [asg, emp, prof] = await Promise.all([
-    supabase.from('org_assignments').select('profile_id, org_node_id, kind, ends_on'),
+    supabase.from('org_assignments').select('profile_id, org_node_id, kind, starts_on, ends_on'),
     supabase.from('employees').select('org_node_id, name, position, grade, staff_kind').eq('is_active', true),
     supabase.from('profiles').select('id, full_name, position'),
   ]);
@@ -49,7 +50,7 @@ function buildHeadIndex(assignments, profiles) {
   const byProfile = new Map((profiles || []).map(p => [p.id, p]));
   const m = new Map();   // nodeId → { head, acting }
   (assignments || []).forEach(a => {
-    if (a.ends_on) return;
+    if (!isGranting(a)) return;   // 01/01/2027: มีวันสิ้นสุดในอนาคต = ยังดำรงอยู่ (เดิมตัดทิ้งทุกคนที่ใส่วันจบ)
     const p = byProfile.get(a.profile_id);
     if (!p) return;
     const cur = m.get(a.org_node_id) || {};

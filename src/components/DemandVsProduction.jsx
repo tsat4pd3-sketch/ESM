@@ -73,7 +73,7 @@ export default function DemandVsProduction({ products, prodByDay, today, from: b
          สต็อกโดนตัด = แถวหาย = "🔴 ของจะขาด" ปลอม (QC audit 2026-08-20 · T3-25) */
       const [o, f, s] = await Promise.all([
         fetchAllPages(() => supabaseDR.from('customer_shipping_orders')
-          .select('id, mat_no, customer_part_no, qty, due_date, status').gte('due_date', from).lte('due_date', to)),
+          .select('id, mat_no, customer_part_no, qty, due_date, status').neq('status', 'cancelled').gte('due_date', from).lte('due_date', to)),
         fetchAllPages(() => supabaseDR.from('customer_forecasts')
           .select('id, mat_no, customer_part_no, qty, period_month, source').gte('period_month', from).lte('period_month', to)),
         fetchAllPages(() => supabaseDR.from('line_stock_summary').select('mat_no, line_name, qty_on_hand'),

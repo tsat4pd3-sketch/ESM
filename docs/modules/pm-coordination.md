@@ -37,3 +37,6 @@
 
 ## 🪜 แถบ "ถึงขั้นไหน" (2026-11-12)
 แผน PM — แถบ ✓→○ ในแถวที่กาง (`pmCoordinationFlow()` `utils/stepFlow.js`) · กติกา + ทะเบียนทุกใบ → `docs/modules/step-flow.md` · UI §6.30
+
+## วันทำ PM ที่คนปิดเอง (01/01/2027)
+ปิดแผนประสาน → เขียน `pm_plans.manual_done_at` คู่กับ `last_done_at` · `pm_refresh_plan` ใช้วันที่ใหม่กว่าระหว่างใบตรวจกับ `manual_done_at` (เดิมเอาใบตรวจเก่ามาทับ) · migration `20270101c_…` (DR) ลงก่อนโค้ด

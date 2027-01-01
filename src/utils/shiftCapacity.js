@@ -111,12 +111,19 @@ export function committedMin({ orders = [], ctOf = () => 0, pairOf = () => null,
  * @returns {null | { overMin:number, remainMin:number, newOrderMin:number, basis:string, lanes:number, lane:string|null, unknownCt:number }}
  *          null = ไม่เกิน **หรือ** ตัดสินไม่ได้ (กฎ 3: ไม่รู้ความจุ / ไม่รู้ CT ของใบใหม่ = ไม่เตือน)
  */
-export function checkShiftCapacity({ netAvailMin, newQty, newCtSec, ...rest }) {
+export function checkShiftCapacity({ netAvailMin, newQty, newCtSec, newMat = null, ...rest }) {
   if (netAvailMin == null) return null;                    // กฎ 3
   const ct = num(newCtSec);
   if (!(ct > 0)) return null;                              // ใบใหม่ไม่มี CT = คิดไม่ได้ ห้ามเดา
-  const newOrderMin = num(newQty) * ct / 60;
+  let newOrderMin = num(newQty) * ct / 60;
   const c = committedMin(rest);
+  /* 01/01/2027: งานคู่ RH/LH ปั๊มจังหวะเดียวกัน ⇒ ภาระที่เพิ่ม = ผลต่างหลังใส่ใบใหม่ (เดิมบวกเต็ม = นับเวลาซ้ำ 2 เท่า เตือนเกินกะทั้งที่ไม่เกิน)
+     เครื่องขนานที่ยังไม่เลือกเครื่อง = ใช้ค่าเต็มเหมือนเดิม (ไม่รู้ว่าคู่อยู่เลนไหน) */
+  if (newMat != null && (c.basis === 'line' || c.lane)) {
+    const withNew = [...(rest.orders || []), { mat_no: newMat, qty: newQty, machine_no: rest.machineNo, status: 'open' }];
+    const ctOf = (m) => num(rest.ctOf?.(m)) || (key(m) === key(newMat) ? ct : 0);
+    newOrderMin = Math.max(0, committedMin({ ...rest, ctOf, orders: withNew }).committedMin - c.committedMin);
+  }
   const over = c.committedMin + newOrderMin - num(netAvailMin);
   if (!(over > 0)) return null;
   return {

@@ -240,7 +240,7 @@ export default function MachineDatabase() {
       .filter(inLine)
       .filter(m => !filterType || m.machine_type_id === filterType)
       .filter(m => !search.trim() || [m.machine_no, m.machine_name].some(v => (v || '').toLowerCase().includes(search.trim().toLowerCase())));
-  }, [machines, scopeActive, scopedLineNames, filterCat, showInactive, filterLine, filterType, search, parentChildrenMap]);
+  }, [machines, scopeActive, scopedLineNames, filterKind, filterCat, showInactive, filterLine, filterType, search, parentChildrenMap]);
 
   /* ตารางเรียง ไลน์ → ลำดับเดิมในไลน์ (คิวรีเรียง line_name, sort_order มาแล้ว · sort เสถียร)
      เดิมจัดกลุ่มพับตามไลน์ ⇒ ตอนนี้ไลน์เป็นคอลัมน์ (14/12 · ตารางแบบแท็บคลังอะไหล่) */

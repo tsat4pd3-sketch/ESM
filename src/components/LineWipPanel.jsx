@@ -93,7 +93,7 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
             ⚠️ `status='approved'` เท่านั้น (pending/rejected มีจริง · นับด้วยจะได้ยอดเกิน view) */
       const tRes = await fetchAllPages(
         () => supabaseDR.from('line_stock_transactions')
-          .select('line_name, mat_no, part_name, type, qty, work_date')
+          .select('line_name, mat_no, part_name, type, qty, work_date, note, created_at')
           .in('line_name', [lineName, ...upNames]).eq('status', 'approved'),
         { orderBy: ['work_date', 'mat_no'] },
       );
@@ -112,7 +112,7 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
       if (firstIssue) {
         const oRes = await fetchAllPages(
           () => supabaseDR.from('prod_orders')
-            .select('mat_no, status, qty, qty_ok, qty_actual, production_sessions!inner(line_name, work_date)')
+            .select('mat_no, status, qty, qty_ok, qty_actual, opened_at, confirmed_at, production_sessions!inner(line_name, work_date)')
             .eq('production_sessions.line_name', lineName)
             .gte('production_sessions.work_date', firstIssue),
           { orderBy: 'id' },
@@ -122,7 +122,7 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
         ordRows = oRes.rows.map(o => ({
           matNo: o.mat_no,
           qty: o.qty, qtyOk: o.qty_ok, qtyActual: o.qty_actual,
-          confirmed: o.status === 'confirmed',
+          confirmed: o.status === 'confirmed', openedAt: o.opened_at, confirmedAt: o.confirmed_at,
           workDate: o.production_sessions?.work_date,
         }));
       }

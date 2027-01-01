@@ -62,7 +62,7 @@ export default function PokaYokeMonthly({ visibleLines = [], selLine, onLine }) 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-change มาตรฐาน · มี guard alive
     setLoading(true); setErr(''); setPick(null);
     (async () => {
-      const dRes = await supabase.from('pokayoke_devices').select('id, code, name, station, is_active, sort, line_name')
+      const dRes = await supabase.from('pokayoke_devices').select('id, code, name, station, is_active, sort, line_name, created_at')
         .eq('line_name', selLine).order('sort').order('id');
       if (dRes.error) throw new Error(dRes.error.message);
       const devs = dRes.data || [];

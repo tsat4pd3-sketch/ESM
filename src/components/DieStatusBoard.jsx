@@ -92,7 +92,7 @@ export default function DieStatusBoard({
   const editNote = async (d) => {
     const v = prompt('หมายเหตุสถานะ (เช่น ซ่อมคมตัด OP20 / ส่งบริษัท xxx)', d.ext?.status_note || '');
     if (v === null) return;
-    const { error } = await saveDieStatus({ machineId: d.id, status: d.ext?.die_status, note: v, byName: fullName });
+    const { error } = await saveDieStatus({ machineId: d.id, note: v, byName: fullName });
     if (error) {
       const miss = error.code === '42703' || error.code === '42P01';
       return toast.error(miss ? MIGRATION_HINT : (tr('บันทึกไม่สำเร็จ') + ': ') + error.message);

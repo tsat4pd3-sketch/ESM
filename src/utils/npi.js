@@ -184,6 +184,8 @@ export function partRollup(part, phases, delivs, today) {
   let light = worst(lights);
   if (part?.status === 'completed') light = 'green';
   if (part?.ppap_status === 'rejected') light = 'red';
+  /* 01/01/2027: พาร์ทที่พัก/ยกเลิก = ไม่มีงานค้าง ⇒ ไฟเทา ไม่นับเลยกำหนด (เดิมโปรเจคแดงเพราะพาร์ทที่เลิกทำแล้ว) */
+  if (['on_hold', 'cancelled'].includes(part?.status)) return { current, rolls, total, done, pct: total ? Math.round(done * 100 / total) : 0, overdue: 0, light: 'grey', ppap: ppapProgress(delivs) };
   return { current, rolls, total, done, pct: total ? Math.round(done * 100 / total) : 0, overdue, light, ppap: ppapProgress(delivs) };
 }
 

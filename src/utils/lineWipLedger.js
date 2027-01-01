@@ -7,6 +7,8 @@
      ใช้ไป    = Σ (ยอดผลิต FG × qty_per_unit)        ← **คำนวณ** จากใบผลิต
      ควรเหลือ = รับเข้า − ใช้ไป
 
+   📌 01/01/2027: ตรวจนับแล้ว = เริ่มใหม่จากยอดที่นับ (§0 ใน buildLineWip) · และ backflush ทำงานแล้วกับไลน์ส่วนใหญ่
+      ย่อหน้าล่างคือสภาพเดือน ส.ค. 2026 · จอยังคำนวณเองเพราะใบที่ยังไม่ confirm ไม่มี consume
    ⚠️⚠️ ทำไม "ใช้ไป" ต้องคำนวณเอง ไม่อ่าน `consume` จาก ledger
    `fn_explode_child_demand` หักมินิสโตร์ด้วยชื่อ "ไลน์ที่เปิดกะ" แต่ Store จ่ายเข้า "ไลน์แม่"
    → หากันไม่เจอ ⇒ **backflush ไม่เคยเกิดจริง** (issue 5,908 แถว : consume 40)
@@ -33,6 +35,9 @@ export const TXN_SIGN = { issue: 1, adjust: 1, consume: -1, return: -1 };
 /** ยอดผลิตของใบ 1 ใบ — สูตรบังคับของโปรเจค ห้ามเขียนเอง */
 export const producedOf = (o) =>
   o?.confirmed ? Number(o.qtyOk ?? o.qty ?? 0) : Number(o.qtyActual ?? 0);
+
+/** แถวปรับยอดที่มาจากการนับจริง (หมายเหตุขึ้นต้นด้วยคำของหน้าตรวจนับ) — แถวย้ายยอด/แก้ย้อนหลังไม่ใช่การนับ */
+export const isCountTxn = (t) => t?.type === 'adjust' && /^(ตรวจนับ|ตั้งต้นใหม่)/.test(String(t?.note || ''));
 
 const inRange = (d, from, to) => (!from || d >= from) && (!to || d <= to);
 
@@ -66,6 +71,17 @@ export function buildLineWip({ txns = [], orders = [], bomOf, from = null, to = 
     fgSources: {},                                     // fgMat → ชิ้นที่ถูกกินไป
   });
 
+  /* ── 0) ฐานจากการนับจริงล่าสุดรายพาร์ท (01/01/2027) ──
+     ตรวจนับแล้ว = รู้ยอดจริง ณ เวลานั้น ⇒ เริ่มจากยอดที่นับ แล้วบวก/หักเฉพาะของหลังนับ
+     (เดิมหักการใช้ "ก่อนนับ" ซ้ำอีกรอบ = ควรเหลือติดลบทั้งที่เพิ่งนับเจอของ) */
+  const countAt = {};   // mat → ms ของการนับล่าสุด
+  txns.forEach(t => {
+    const ts = isCountTxn(t) ? Date.parse(t.created_at) : NaN;
+    const mat = String(t?.mat_no ?? '').trim();
+    if (mat && Number.isFinite(ts) && !(countAt[mat] >= ts)) countAt[mat] = ts;
+  });
+  const beforeCount = (mat, at) => countAt[mat] != null && !(Date.parse(at) > countAt[mat]);
+
   // ── 1) ฝั่งรับเข้า: อ่านจาก ledger ตรงๆ (ข้อเท็จจริง) ──
   txns.forEach(t => {
     const mat = String(t?.mat_no ?? '').trim();
@@ -73,6 +89,11 @@ export function buildLineWip({ txns = [], orders = [], bomOf, from = null, to = 
     const q = Number(t.qty) || 0;
     const r = touch(mat);
     if (t.part_name && !r.part_name) r.part_name = t.part_name;
+    if (beforeCount(mat, t.created_at)) {   // รวมของก่อนนับทั้งหมด + ตัวนับเอง = ยอดที่นับได้
+      r.adjQty += (TXN_SIGN[t.type] || 0) * q; r.countedAt = countAt[mat];
+      if (t.type === 'issue' && inRange(t.work_date, from, to)) r.inPeriod += q;
+      return;
+    }
     if (t.type === 'issue')        { r.inQty  += q; if (inRange(t.work_date, from, to)) r.inPeriod += q; }
     else if (t.type === 'adjust')  { r.adjQty += q; }
     else if (t.type === 'return')  { r.retQty += q; }
@@ -91,9 +112,10 @@ export function buildLineWip({ txns = [], orders = [], bomOf, from = null, to = 
       if (!mat) return;
       const r = touch(mat);
       const used = made * per;
+      if (within) r.usedPeriod += used;
+      if (beforeCount(mat, o.confirmed ? (o.confirmedAt || o.openedAt) : o.openedAt)) return;
       r.usedCalc += used;
       r.fgSources[o.matNo] = (r.fgSources[o.matNo] || 0) + used;
-      if (within) r.usedPeriod += used;
     });
   });
 
@@ -122,7 +144,7 @@ export function buildLineWip({ txns = [], orders = [], bomOf, from = null, to = 
     const received = r.inQty + r.adjQty - r.retQty;
     const onHandLedger = received - r.outLedger;      // = qty_on_hand ใน view
     const shouldRemain = received - r.usedCalc;
-    const hasIn = r.inQty !== 0 || r.adjQty !== 0;
+    const hasIn = r.inQty !== 0 || r.adjQty !== 0 || r.countedAt != null;
     const status = !hasIn && r.usedCalc > 0 ? 'never_issued'
       : shouldRemain < 0                    ? 'negative'
       : r.usedCalc <= 0                     ? 'idle'

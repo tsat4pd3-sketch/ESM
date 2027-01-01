@@ -55,7 +55,8 @@ export function summarizeMachineHistory(orders = [], { prsBy = {}, laborBy = nul
     };
   }).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 
-  const live = rows.filter(r => r.o.status !== 'rejected');
+  // 01/01/2027: ใบยกเลิก/ใบที่โอนไปทีมอื่น (มีใบใหม่แทน) ไม่ใช่การซ่อม ⇒ ไม่นับซ้ำ
+  const live = rows.filter(r => !['rejected', 'cancelled', 'transferred'].includes(r.o.status));
   const tm = live.map(r => r.techMin).filter(v => v != null);
   const costs = live.map(r => r.cost).filter(v => v != null);
   const byType = {}; const byProb = {};

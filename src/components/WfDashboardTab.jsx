@@ -333,7 +333,7 @@ function useKpiData(cards, from, to, reload) {
    🔐 สิทธิ์ 2 ชั้น เหมือนหน้าเจ้าของข้อมูล: ① เปิดหน้าเจ้าของไม่ได้ (`canAccessPage`) = ไม่โหลดเลย (การ์ดเขียนว่าไม่มีสิทธิ์)
    ② ขอบเขตไลน์ = ตัวกลางชุดเดียวกับหน้านั้น (MTN = `lineScope()` · Stock = `scopedLineNames()` · QA = `qaViewScope()` ใบไม่ระบุไลน์ยังเห็น)
    โหลดเฉพาะแหล่งที่มีการ์ดใช้ · select เฉพาะคอลัมน์ที่ใช้ (mtn_orders 116 คอลัมน์ — กฎเพดาน egress) */
-const MO_DASH_COLS = 'id, mo_no, status, report_at, accept_at, repair_done_at, machine_no, line_name, problem_group, vendor_sent_at, vendor_back_at, mttr_hold_from, mttr_hold_to';
+const MO_DASH_COLS = 'id, mo_no, status, report_at, accept_at, repair_done_at, machine_no, line_name, problem_group, vendor_sent_at, vendor_back_at, vendor_trips, mttr_hold_from, mttr_hold_to';
 const ST_DASH_COLS = 'id, work_date, line_name, mat_no, type, qty, status';
 const NCR_DASH_COLS = 'id, ncr_no, report_date, line_name, part_no, source, severity, qty_ng, status';
 const CLAIM_DASH_COLS = 'id, claim_no, claim_date, customer, line_name, part_no, severity, qty_claim, status';

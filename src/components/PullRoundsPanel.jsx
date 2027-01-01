@@ -57,7 +57,7 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
       setRows([]); setMissing(error.code === '42P01'); setLoadErr(error.code === '42P01' ? '' : error.message);
       return;
     }
-    setRows(data || []); setMissing(false); setLoadErr(''); setDraft({});
+    setRows(data || []); setMissing(false); setLoadErr('');
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -94,6 +94,8 @@ export default function PullRoundsPanel({ canEdit, shipToMap, fullName }) {
     setBusy(null);
     if (!checkWrite(res, tr("บันทึกรอบรับ"))) return;
     if (!res.data?.length) { toast.error(tr("บันทึกไม่ติด (0 แถว) — ตรวจสิทธิ์แล้วลองใหม่")); return; }
+    // ล้างเฉพาะแถวที่บันทึก — แถวอื่นที่พิมพ์ค้างไว้ต้องไม่หาย (01/01/2027)
+    setDraft(x => { const n = { ...x }; delete n[r.id]; return n; });
     toast.success(tr("บันทึกแล้ว")); await load();
   };
 

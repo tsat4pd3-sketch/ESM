@@ -65,7 +65,7 @@ function headerHtml({ df, logo, sheet, part, shiftOn, sigs, sigImg, inspector })
   </tr>
   <tr>
     <td class="hk">Customer:</td><td class="hv">${esc(part?.customer || '')}<span class="sub">Model: <b>${esc(part?.model || '-')}</b></span></td>
-    <td>${box(rank === 'general')} General part</td><td>${box(kind === 'raw')} Raw material</td>
+    <td>${box(rank === 'general')} General part</td><td>${box(kind === 'raw_material')} Raw material</td>
     <td class="hk">Round: <b>${esc(sheet?.rounds_label ?? sheet?.round_no ?? '')}</b>${sheet?.stage ? ` · ${esc(sheet.stage)}` : ''}</td>
     <td colspan="${sigs.length}" class="hk">INSPECTION DATE: <b>${esc(sheet?.work_date || '')}</b></td>
   </tr></tbody></table>`;

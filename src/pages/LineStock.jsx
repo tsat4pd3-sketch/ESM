@@ -69,6 +69,7 @@ import { visibleInterval } from '../utils/usePolling';
 import { fetchAllPages } from '../utils/fetchByIds';
 import { RATE } from '../utils/refreshRates';
 import { useLiveBoard } from '../utils/useLiveBoard';
+import { getWorkDate } from '../utils/workDate';
 import SearchSelect from '../components/SearchSelect';
 import PartLevelCoveragePanel from '../components/PartLevelCoveragePanel';
 import Segmented from '../components/Segmented';
@@ -1639,21 +1640,16 @@ function DeliveryTimeBoardTab() {
       .then(({ data }) => setBreakPolicies(data || []));
   }, []);
 
-  const workDateNow = () => {
-    const d = new Date(nowMs);
-    if (d.getHours() < 8) d.setDate(d.getDate() - 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-
+  /* 01/01/2027: วันงานเป็น dep ของ load — จอที่เปิดค้างข้าม 08:00 ต้องโหลดของวันใหม่ (เดิมจำ nowMs ตอนเปิดจอตลอด) */
+  const wd = getWorkDate(new Date(nowMs));
   const load = useCallback(async () => {
-    const wd = workDateNow();
     const [{ data: rds }, { data: dlvs }] = await Promise.all([
       supabaseDR.from('kanban_delivery_rounds').select('*').eq('is_active', true).order('line_name').order('round_no'),
       supabaseDR.from('kanban_deliveries').select('*').eq('work_date', wd),
     ]);
     setRounds(rds || []);
     setDeliveries(dlvs || []);
-  }, []);
+  }, [wd]);
   /* 🔴 2026-09-15 — เดิม **poll ล้วน ไม่มี realtime เลย** (ยิงเต็มทุก 20 นาที 24 ชม.
      ไม่ว่ามีอะไรเปลี่ยนหรือไม่) · ตารางเพิ่งถูกใส่ publication ในรอบนี้ realtime จึงเพิ่งใช้ได้จริง
      useLiveBoard = realtime หลัก + เพดาน coalesce + poll ข้ามรอบเมื่อไม่มี event
@@ -1672,7 +1668,6 @@ function DeliveryTimeBoardTab() {
 
   const nowD = new Date(nowMs);
   const nm = frameMin(`${String(nowD.getHours()).padStart(2, '0')}:${String(nowD.getMinutes()).padStart(2, '0')}`);
-  const wd = workDateNow();
   // สถานะรอบส่ง — ใช้ util กลาง (deliveryRounds.js) จุดเดียวกับ Kanban Board · frame-aware ไม่เพี้ยนขอบวันงาน
   const confirmedSet = useMemo(() => new Set(Object.keys(dlvMap)), [dlvMap]);
   const statusOf = (r) => getRoundStatus(r, confirmedSet, dlvMap, wd, nowMs);

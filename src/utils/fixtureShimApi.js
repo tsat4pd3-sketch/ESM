@@ -58,8 +58,11 @@ export async function recordShimEvent(p) {
   }
   if (error) return { ok: false, afterMm: after, warn, error: error.message };
 
-  const patch = { current_shim_mm: after, last_check_at: nowIso, last_check_shot: num(p.shotAtEvent), updated_at: nowIso, updated_by_name: p.byName || null };
-  if (row.action === 'part_replaced') { patch.last_replaced_at = nowIso; patch.last_replaced_shot = num(p.shotAtEvent); }
+  const patch = { current_shim_mm: after, last_check_at: nowIso, updated_at: nowIso, updated_by_name: p.byName || null };
+  /* 01/01/2027: ไม่รู้เลข shot (ใบตรวจ PM) = ไม่แตะ last_check_shot เดิม — เขียน null ทับ = จุดที่นับตาม shot กลายเป็น "ไม่เคยตรวจ" */
+  const shot = num(p.shotAtEvent);
+  if (shot != null) patch.last_check_shot = shot;
+  if (row.action === 'part_replaced') { patch.last_replaced_at = nowIso; if (shot != null) patch.last_replaced_shot = shot; }
   const { error: pErr } = await supabaseDR.from('fixture_points').update(patch).eq('id', point.id).select('id');
   if (pErr) warn = `บันทึกเหตุการณ์แล้ว แต่อัปเดตค่ารวม/วันตรวจของจุดไม่สำเร็จ: ${pErr.message}`;
   return { ok: true, afterMm: after, warn };

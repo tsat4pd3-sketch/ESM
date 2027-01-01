@@ -167,7 +167,8 @@ export function combineBookings({ month, docs = [], lines = [], requests = [], o
     const d = docOf.get(l.booking_id);
     if (!d || n0(l.qty) <= 0 || !['approved', 'issued'].includes(d.status)) continue;
     const left = d.status === 'approved' ? leftQty('booking', l) : 0;
-    if (d.month !== month) { other[l.item_id] = (other[l.item_id] || 0) + left; continue; }
+    /* 01/01/2027: ของที่ค้างจ่ายเฉพาะรอบอื่น/ใบเบิก ต้องมีแถวด้วย — เดิมไม่มีแถว = ไม่มีใครเห็นว่าต้องสั่งซื้อ */
+    if (d.month !== month) { other[l.item_id] = (other[l.item_id] || 0) + left; if (left > 0) at(l.item_id, l.su_items); continue; }
     const a = at(l.item_id, l.su_items);
     if (l.decision !== 'dropped') a.booked += n0(l.qty);
     if (!l.decision) a.wait += n0(l.qty);
@@ -176,7 +177,11 @@ export function combineBookings({ month, docs = [], lines = [], requests = [], o
     a.left += left;
     a.lines.push({ ...l, doc: d });
   }
-  for (const r of requests) other[r.item_id] = (other[r.item_id] || 0) + leftQty('request', r);
+  for (const r of requests) {
+    const left = leftQty('request', r);
+    other[r.item_id] = (other[r.item_id] || 0) + left;
+    if (left > 0) at(r.item_id, r.su_items);
+  }
   for (const o of orderLines) {
     const a = at(o.item_id, o.su_items);
     a.orders.push(o);
@@ -188,7 +193,7 @@ export function combineBookings({ month, docs = [], lines = [], requests = [], o
     a.otherLeft = other[a.item_id] || 0;
     const need = suggestOrderQty({ booked: a.left + a.otherLeft, minQty: 0, stock: a.it.store_qty, onOrder: n0(onOrder[a.item_id]), packQty: a.it.pack_qty });
     return { ...a, onOrder: n0(onOrder[a.item_id]), need };
-  });
+  }).filter(a => a.lines.length || a.orders.length || a.need == null || a.need > 0);   // แถวจากรอบอื่นที่สโตร์มีพอ = ไม่ต้องโชว์ในรอบนี้
 }
 
 /** สถานะสั่งซื้อรายรายการของหน้า รวมสั่งซื้อ (เดิน 5 ขั้น) · plan = จำนวนที่ผู้ดูแลจะสั่งเพิ่ม (ร่างในจอ) */
@@ -205,7 +210,7 @@ export const ORDER_META = Object.freeze({
 export function orderStage(a, plan = a?.need) {
   if (n0(plan) > 0) return 'buy';
   if (n0(a?.out) > 0) return n0(a.received) > 0 ? 'part' : 'incoming';
-  if (a?.need == null && n0(a?.left) > 0) return 'unknown';
+  if (a?.need == null && n0(a?.left) + n0(a?.otherLeft) > 0) return 'unknown';
   if (n0(a?.wait) > 0) return 'check';
   if (n0(a?.received) > 0) return 'done';
   return n0(a?.returned) > 0 && !n0(a?.passed) ? 'back' : 'enough';
@@ -227,6 +232,16 @@ export function monthStock({ onHand, txns = [], field = 'cc_delta' } = {}) {
     else received += d;
   }
   return { opening: n0(onHand) - received + used, received, used, seed, system: n0(onHand) };
+}
+
+/** ของที่สโตร์เตรียม/ส่งแล้วแต่หน่วยงานยังไม่ได้รับ รายสินค้า (ยอดหน่วยงานบวกไปแล้วตั้งแต่ตอนเตรียม) */
+export function inTransitByItem(docs = []) {
+  const m = {};
+  for (const d of docs) for (const l of d.lines || []) {
+    const q = n0(l.issued_qty) - n0(l.received_qty) - n0(l.short_qty);
+    if (q > 0) m[l.item_id] = (m[l.item_id] || 0) + q;
+  }
+  return m;
 }
 
 /** เตรียมครั้งนี้ได้เท่าไร = น้อยกว่าระหว่างค้างกับของในสโตร์ (ไม่รู้ยอดสโตร์ = 0 ห้ามเดา) */

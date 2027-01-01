@@ -79,7 +79,6 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
     if (m._file) {
       const url = await uploadNpiFile(`parts/${m.part_id}/drawings`, m._file);
       if (!url) { setSaving(false); return; }
-      if (m.file_url) removeNpiFile(m.file_url);
       file_url = url; file_name = m._file.name;
     }
     const row = { part_id: m.part_id, kind: m.kind, rev: m.rev.trim(), rev_date: m.rev_date || null, eci_no: m.eci_no?.trim() || null,
@@ -89,6 +88,7 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
     else res = await supabase.from('npi_drawing_revisions').insert({ ...row, status: 'draft', created_by_name: fullName || null });
     setSaving(false);
     if (res.error) return toast.error(`${tr("บันทึกไม่สำเร็จ")}: ${res.error.message}${res.error.code === '23505' ? tr(' (rev นี้มีอยู่แล้วในชนิดเดียวกัน)') : ''}`);
+    if (m._file && m.file_url) removeNpiFile(m.file_url);   // ลบไฟล์เก่าหลังแถวชี้ไฟล์ใหม่แล้วเท่านั้น (01/01/2027)
     toast.success(tr("บันทึกแบบแล้ว")); setDwModal(null); onChanged();
   };
   const releaseDrawing = async (dw) => {
@@ -122,7 +122,9 @@ export default function NpiDrawingsEci({ project, parts, partId, onPickPart, dra
     const missing = eciMissingLinks(m);
     if (m.status === 'implemented' && missing.length) return toast.error(`${tr("ปิดงานไม่ได้ — ยังไม่ผูก")}: ${missing.join(' · ')}`);
     const decided = ['approved', 'rejected', 'implemented'].includes(m.status);
-    if (decided && m.status !== eciModal._orig_status && !canApprove) return toast.error(tr("ตัดสิน ECI ต้องมีสิทธิ์ npi:approve"));
+    // ดึงใบที่ตัดสินแล้วกลับไป "ยังไม่ตัดสิน" = ล้างผลอนุมัติ ⇒ ต้องมีสิทธิ์เดียวกับตอนตัดสิน (01/01/2027)
+    const wasDecided = ['approved', 'rejected', 'implemented'].includes(eciModal._orig_status);
+    if ((decided || wasDecided) && m.status !== eciModal._orig_status && !canApprove) return toast.error(tr("ตัดสิน ECI ต้องมีสิทธิ์ npi:approve"));
     if (rowBlocked({ part_id: m.part_id }, 'ECI ของพาร์ทนี้')) return;
     if (m.id && rowBlocked(ecis.find(x => x.id === m.id), 'ECI ของพาร์ทนี้')) return;
     setSaving(true);

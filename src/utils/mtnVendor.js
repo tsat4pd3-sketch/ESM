@@ -24,6 +24,15 @@ export const VENDOR_STATUS = 'waiting_vendor';
 
 const ms = (v) => { const t = v ? new Date(v).getTime() : NaN; return Number.isFinite(t) ? t : null; };
 
+/** รอบที่ส่งนอกแล้วกลับมาแล้ว ก่อนรอบปัจจุบัน (01/01/2027 · `mtn_orders.vendor_trips`) — ส่งซ้ำรอบ 2 เดิมทับเวลารอบแรกหาย */
+const pastTrips = (o) => (Array.isArray(o?.vendor_trips) ? o.vendor_trips : [])
+  .map(t => [ms(t?.sent), ms(t?.back)]).filter(([a, b]) => a != null && b != null && b > a);
+
+/** รายการรอบที่ต้องเก็บไว้ก่อนเริ่มส่งรอบใหม่ — รอบเดิมที่กลับครบแล้วต่อท้าย */
+export const tripsBeforeResend = (o) => [...(Array.isArray(o?.vendor_trips) ? o.vendor_trips : []),
+  ...(ms(o?.vendor_sent_at) != null && ms(o?.vendor_back_at) != null
+    ? [{ sent: o.vendor_sent_at, back: o.vendor_back_at, supplier: o.supplier || null }] : [])];
+
 /** ใบนี้อยู่ช่วงไหนของการส่งออกนอก — 'none' ไม่เคยส่ง · 'out' ส่งแล้วยังไม่กลับ · 'back' กลับแล้ว */
 export function vendorState(o) {
   if (!ms(o?.vendor_sent_at)) return 'none';
@@ -38,10 +47,10 @@ export function vendorState(o) {
  * เวลาสลับกัน (กลับก่อนส่ง) = ข้อมูลผิด → คืน 0 ห้ามคืนค่าติดลบไปลบ MTTR จนเฟ้อ
  */
 export function vendorHoldMin(o, now = Date.now()) {
+  const trips = pastTrips(o);
   const sent = ms(o?.vendor_sent_at);
-  if (sent == null) return 0;
-  const back = ms(o?.vendor_back_at) ?? now;
-  return Math.max(0, Math.round((back - sent) / 60000));
+  if (sent != null) trips.push([sent, ms(o?.vendor_back_at) ?? now]);
+  return Math.round(trips.reduce((s, [a, b]) => s + Math.max(0, b - a), 0) / 60000);
 }
 
 /* ═══ ช่วงหยุดนับ MTTR ของช่าง (2026-10-20 · คำสั่ง user) ═══════════════════════════════
@@ -57,7 +66,7 @@ export function vendorHoldMin(o, now = Date.now()) {
    · ช่วงข้อมูลสลับ (จบก่อนเริ่ม) = ทิ้ง ห้ามติดลบ
    🔴 downtime ของเครื่องไม่เกี่ยว — นับเต็มเหมือนเดิม (กฎเหล็กหัวไฟล์) */
 export function holdIntervals(o, now = Date.now()) {
-  const out = [];
+  const out = pastTrips(o);
   const vs = ms(o?.vendor_sent_at);
   if (vs != null) out.push([vs, ms(o?.vendor_back_at) ?? now]);
   const hf = ms(o?.mttr_hold_from);

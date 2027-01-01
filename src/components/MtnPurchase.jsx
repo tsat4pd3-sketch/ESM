@@ -55,6 +55,8 @@ const btnGhost = { background: 'var(--bg3)', color: 'var(--text)', border: '1px 
 const box = { padding: '9px 11px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--border)', marginBottom: 10 };
 
 /** คอลัมน์ที่จอใช้ (egress — ห้าม select('*')) */
+/** จำนวนที่ยังไม่ได้รับของแถวนี้ (รับหลายรอบได้ · 01/01/2027) */
+const prLeft = (pr) => Math.max(0, Number(pr.qty || 0) - Number(pr.received_qty || 0));
 export const PR_COLS = 'id, pr_no, source, order_id, part_id, item_name, qty, unit, unit_price, amount, gl_category, gl_code, supplier, team, section, status, note, requested_at, requested_by, ordered_at, ordered_by, po_no, received_at, received_by, received_qty, invoice_no, quote_img, quote_file_name, quote_deleted_at, cancelled_at, cancelled_by, cancel_reason';
 
 /** ทะเบียน GL — คืน { rows, error } (ห้ามแกะเป็นอาร์เรย์ลอยๆ · กฎเหล็ก DB ข้อ 12) */
@@ -217,17 +219,38 @@ function PrRow({ pr, canEdit, fullName, onChanged, showSource, mo = null, own = 
        (ใส่ raise ใน RPC = แท็บที่เปิดค้างบนบันเดิลเก่ากดรับของไม่ได้ทั้งโรงงานตอน deploy) */
     const invNo = inv.trim();
     if (!invNo) return toast.error(tr("ใส่เลข Invoice ที่มากับของ"));
+    /* 01/01/2027: ของมาไม่ครบ — ถามว่ายังรอส่วนที่เหลือไหม (เดิมรับ 4 จาก 10 = ปิดใบ ของอีก 6 รับเข้าไม่ได้) */
+    const left = Math.round((prLeft(pr) - q) * 1000) / 1000;
+    const wait = left > 0 && !await askConfirm({   // กดปิดกล่อง/Esc = ยังรอ (ทางที่แก้ทีหลังได้)
+      title: `${tr("รับ")} ${q} ${tr("ยังขาดอีก")} ${left} ${pr.unit || ''}`,
+      message: tr("ส่วนที่เหลือจะมาทีหลังใช่ไหม? ถ้ายังรออยู่ ใบนี้จะเปิดค้างไว้ให้รับรอบถัดไป"),
+      okLabel: tr("ไม่รอ ปิดใบเลย"), cancelLabel: tr("ยังรอส่วนที่เหลือ"),
+    });
     const { data, error } = await supabaseDR.rpc('mtn_pr_receive',
-      { p_id: pr.id, p_qty: q, p_by_name: fullName || null, p_invoice_no: invNo });
+      { p_id: pr.id, p_qty: q, p_by_name: fullName || null, p_invoice_no: invNo, p_close: !wait });
     if (error) return toast.error(`${tr("รับของไม่สำเร็จ")}: ${error.message}`);
-    toast.success(pr.part_id ? `${tr("รับของแล้ว — สต็อกคงเหลือ")} ${data}` : tr("รับของแล้ว (ไม่ผูกอะไหล่ในทะเบียน — ไม่มีสต็อกให้เข้า)"));
+    if (wait) toast.success(`${tr("รับของแล้ว")} ${q} · ${tr("รออีก")} ${left} ${pr.unit || ''}`);
+    else toast.success(pr.part_id ? `${tr("รับของแล้ว — สต็อกคงเหลือ")} ${data}` : tr("รับของแล้ว (ไม่ผูกอะไหล่ในทะเบียน — ไม่มีสต็อกให้เข้า)"));
     await endHoldIfPartsIn(pr.order_id);
     notifyPrReleased(pr.order_id, fullName);
     setMode(null); setInv(''); onChanged?.();
   });
+  /* รับมาบางส่วนแล้ว ของที่เหลือไม่มาแล้ว → ปิดใบด้วยยอดที่รับจริง (จำนวน 0 = ไม่แตะสต็อก) */
+  const doCloseRest = () => run(async () => {
+    if (ownBlock()) return;
+    if (!await askConfirm({ title: tr("ไม่รอส่วนที่เหลือ?"), message: `${pr.item_name} · ${tr("รับแล้ว")} ${pr.received_qty} ${tr("จาก")} ${pr.qty} ${pr.unit || ''}`, okLabel: tr("ปิดใบ") })) return;
+    const { error } = await supabaseDR.rpc('mtn_pr_receive',
+      { p_id: pr.id, p_qty: 0, p_by_name: fullName || null, p_invoice_no: null, p_close: true });
+    if (error) return toast.error(`${tr("ปิดใบไม่สำเร็จ")}: ${error.message}`);
+    toast.success(tr("ปิดใบขอซื้อแล้ว"));
+    await endHoldIfPartsIn(pr.order_id);
+    notifyPrReleased(pr.order_id, fullName);
+    onChanged?.();
+  });
   const doCancel = () => run(async () => {
     if (ownBlock()) return;
     if (!val.trim()) return toast.error(tr("ใส่เหตุผลที่ยกเลิก"));
+    if (Number(pr.received_qty) > 0) return toast.error(tr("ใบนี้รับของมาแล้วบางส่วน ยกเลิกทั้งใบไม่ได้ — กด \"ไม่รอส่วนที่เหลือ\" แทน"));
     const ok = checkWriteRows(await supabaseDR.from('mtn_purchase_requests')
       .update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: fullName || null, cancel_reason: val.trim(), updated_at: new Date().toISOString() })
       .eq('id', pr.id).in('status', ['requested', 'ordered']).select('id'), tr("ยกเลิก PR"),
@@ -279,8 +302,10 @@ function PrRow({ pr, canEdit, fullName, onChanged, showSource, mo = null, own = 
           <button disabled={busy} onClick={() => { setVal(pr.pr_no || ''); setMode('prno'); }}
             style={waitNo ? { ...btnGhost, color: 'var(--amber)', borderColor: '#f59e0b', fontWeight: 800 } : btnGhost}>{waitNo ? tr('✏️ กรอกเลข PR (SAP)') : tr('✏️ แก้เลข PR')}</button>
           {pr.status === 'requested' && <button disabled={busy} onClick={() => { setVal(''); setMode('order'); }} style={{ ...btnGhost, color: 'var(--blue)', borderColor: '#0ea5e9' }}>{tr('สั่งแล้ว')}</button>}
-          <button disabled={busy} onClick={() => { setVal(String(pr.qty ?? '')); setInv(pr.invoice_no || ''); setMode('receive'); }} style={{ ...btnGhost, color: 'var(--green)', borderColor: '#22c55e' }}>{tr('รับของเข้า')}</button>
-          <button disabled={busy} onClick={() => { setVal(''); setMode('cancel'); }} style={{ ...btnGhost, color: 'var(--muted)' }}>{tr('✖ ยกเลิก')}</button>
+          <button disabled={busy} onClick={() => { setVal(pr.qty == null ? '' : String(prLeft(pr))); setInv(Number(pr.received_qty) > 0 ? '' : pr.invoice_no || ''); setMode('receive'); }} style={{ ...btnGhost, color: 'var(--green)', borderColor: '#22c55e' }}>{tr('รับของเข้า')}</button>
+          {Number(pr.received_qty) > 0
+            ? <button disabled={busy} onClick={doCloseRest} style={{ ...btnGhost, color: 'var(--muted)' }}>{tr('ไม่รอส่วนที่เหลือ')}</button>
+            : <button disabled={busy} onClick={() => { setVal(''); setMode('cancel'); }} style={{ ...btnGhost, color: 'var(--muted)' }}>{tr('✖ ยกเลิก')}</button>}
         </div>
       )}
       {mode && (
@@ -460,7 +485,7 @@ function PrGroupCard({ g, canEdit, mayAdd, fullName, parts, glCodes, orderId, te
     try {
       for (const pr of recvables) {
         const { error } = await supabaseDR.rpc('mtn_pr_receive',
-          { p_id: pr.id, p_qty: Number(pr.qty), p_by_name: fullName || null, p_invoice_no: invNo });
+          { p_id: pr.id, p_qty: prLeft(pr), p_by_name: fullName || null, p_invoice_no: invNo });
         if (error) fails.push(`${pr.item_name}: ${error.message}`); else ok++;
       }
       await endHoldIfPartsIn(orderId);

@@ -8,6 +8,7 @@ import { todayLocal as localToday } from '../utils/dateFormat';
 import ReadOnlyNote from '../components/ReadOnlyNote';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
+import { fetchByIds } from '../utils/fetchByIds';
 import { UserContext } from '../App';
 import { toast } from '../components/Toast';
 import { can } from '../utils/permissions';
@@ -96,6 +97,19 @@ const tdSt = { padding: '7px 9px', fontSize: 12, color: 'var(--text2)', borderTo
 const btnSm = { padding: '3px 9px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg2)', color: 'var(--text)', fontSize: 11, fontWeight: 700, cursor: 'pointer' };
 const btnPrim = { padding: '7px 16px', borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accent-ink)', fontWeight: 800, fontSize: 13, cursor: 'pointer' };
 const multiline = (t) => (t || '').split('\n').filter(Boolean).map((l, i) => <div key={i}>{l}</div>);
+
+/** เรียงแทน .order() ของฐาน (ดึงเป็นก้อนแล้วต้องเรียงรวมเอง) — ค่าว่างไปท้าย เหมือนฐาน */
+const sortBy = (rows, keys) => [...rows].sort((a, b) => {
+  for (const k of keys) {
+    const x = a[k], y = b[k];
+    if (x === y) continue;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+    if (c) return c;
+  }
+  return 0;
+});
 
 export default function PEDocs() {
   const { role, fullName, lineId: userLineId, sections: userSections,
@@ -193,17 +207,23 @@ export default function PEDocs() {
   }, []);
   useEffect(() => { loadMasters(); }, [loadMasters]);
 
+  const detReq = useRef(0);
   const loadDetail = useCallback(async (id) => {
+    const req = ++detReq.current;   // 01/01/2027: สลับชุดเร็ว = คำตอบของชุดเก่าห้ามทับ · อ่านไม่ได้ต้องบอก
     if (!id) { setProcs([]); setFmea([]); setCp([]); setRevs([]); return; }
     setDetailLoading(true);
-    const { data: p } = await supabase.from('pe_processes').select('*').eq('set_id', id).order('seq').order('op_no');
+    const { data: p, error: pErr } = await supabase.from('pe_processes').select('*').eq('set_id', id).order('seq').order('op_no');
     const ids = (p || []).map(x => x.id);
-    const [{ data: f }, { data: c }, { data: r }] = await Promise.all([
-      ids.length ? supabase.from('pe_fmea_items').select('*').in('process_id', ids).order('seq').order('created_at') : { data: [] },
-      ids.length ? supabase.from('pe_cp_items').select('*').in('process_id', ids).order('char_no').order('seq') : { data: [] },
+    const [{ data: f, error: fErr }, { data: c, error: cErr }, { data: r, error: rErr }] = await Promise.all([
+      /* แบ่งหน้า — PFMEA/CP ของชุดใหญ่เกิน 1,000 แถวได้ */
+      ids.length ? fetchByIds(ids, x => supabase.from('pe_fmea_items').select('*').in('process_id', x)).then(q => ({ data: sortBy(q.rows, ['seq', 'created_at']), error: q.error })) : { data: [] },
+      ids.length ? fetchByIds(ids, x => supabase.from('pe_cp_items').select('*').in('process_id', x)).then(q => ({ data: sortBy(q.rows, ['char_no', 'seq']), error: q.error })) : { data: [] },
       // เรียงด้วยวันที่ก่อน (cover จริงไม่ระบุเลข rev รายแถว — seed ใส่ null) แล้วค่อย rev_no
       supabase.from('pe_doc_revisions').select('*').eq('set_id', id).order('rev_date', { ascending: false, nullsFirst: false }).order('rev_no', { ascending: false, nullsFirst: false }),
     ]);
+    if (req !== detReq.current) return;
+    const bad = [['PFC', pErr], ['PFMEA', fErr], ['Control Plan', cErr], ['Revision', rErr]].filter(([, e]) => e);
+    if (bad.length) toast.error(`${tr("โหลดข้อมูลไม่ครบ")}: ${bad.map(([n, e]) => `${n} (${e.message || e})`).join(' · ')}`);
     setProcs(p || []); setFmea(f || []); setCp(c || []); setRevs(r || []);
     setDetailLoading(false);
   }, []);

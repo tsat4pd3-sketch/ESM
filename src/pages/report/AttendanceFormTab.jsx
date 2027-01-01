@@ -302,7 +302,7 @@ export function AttendanceFormTab() {
 
     const empHtml = empRows.map((r, i) => {
       // นับตามน้ำหนักวันลา (ครึ่งวัน 0.5 / รายชั่วโมง ชม.×0.1) ตาม legend ท้ายฟอร์ม — เดิมนับเต็ม 1 เสมอ
-      const cntSick     = sumLeave(r, days, trI18n("ลาป่วย"));
+      const cntSick     = sumLeave(r, days, 'ลาป่วย');
       const cntPersonal = sumLeave(r, days, 'ลากิจ');
       const cntVacation = sumLeave(r, days, 'ลาพักร้อน');
       const cntAbsent   = days.filter(d => { const b=r.byDay[d]; return b && !b.present && !b.leave; }).length;

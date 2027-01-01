@@ -1075,7 +1075,7 @@ export default function QaCheckSheet({ canRecord }) {
           {/* ตรวจทีละชิ้น — แผงหลักของการบันทึก (ถามตัวเดินกฎว่าต่อไปทำอะไร) */}
           {!needMigration && (
             <QaPieceStepper items={items} results={results} pieces={pieces} actions={actions} seq={seq}
-              sheet={sheet} part={part} workDate={workDate} shift={shift}
+              sheet={sheet} part={part} workDate={workDate} shift={shift} roundNo={roundNo}
               canRecord={canRecord && !loading} canAction={canAction} busy={busy} isMobile={isMobile} fullName={fullName}
               onSavePiece={savePiece} onSaveAction={saveAction}
               focusReq={focusReq} rowRef={(id, el) => { if (el) stepRowRefs.current[id] = el; else delete stepRowRefs.current[id]; }} />

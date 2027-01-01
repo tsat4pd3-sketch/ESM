@@ -129,7 +129,9 @@ export function buildStoreStockPlan(sheets = [], cur = {}) {
             /* ช่องว่างในไฟล์ = ไม่แตะค่าเดิม */
             const toMin = fp.min != null ? fp.min : (k.min_qty ?? null);
             const toMax = fp.max != null ? fp.max : (k.max_qty ?? null);
-            if (num(k.min_qty) !== toMin || num(k.max_qty) !== toMax) {
+            /* 01/01/2027: เช็ค MAX < MIN หลังรวมกับค่าเดิมด้วย — ไฟล์ที่กรอกช่องเดียวอาจขัดกับค่าที่มีอยู่ */
+            if (toMin != null && toMax != null && Number(toMax) < Number(toMin)) out.minmaxBad.push({ sloc: p.sloc, mat: fp.mat, name: fp.name, min: toMin, max: toMax });
+            else if (num(k.min_qty) !== toMin || num(k.max_qty) !== toMax) {
               out.minmax.push({ sloc: p.sloc, mat: fp.mat, name: fp.name, fromMin: num(k.min_qty), fromMax: num(k.max_qty), min: toMin, max: toMax });
             }
           }

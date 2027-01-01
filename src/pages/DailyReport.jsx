@@ -2129,7 +2129,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const ctSec  = ctForMatNo(matNo);
 
     // ── Capacity check ── (สูตรอยู่ใน utils/shiftCapacity.js · ไม่รู้ความจุ/ไม่รู้ CT = ไม่เตือน)
-    const cap = checkShiftCapacity({ netAvailMin: calcNetAvailMin(), newQty: qty, newCtSec: ctSec, ...capacityArgs() });
+    const cap = checkShiftCapacity({ netAvailMin: calcNetAvailMin(), newQty: qty, newCtSec: ctSec, newMat: matNo, ...capacityArgs() });
     if (cap) {
       const info = { prodNo, matNo, qty, std };
       /* เลือกไว้แล้วในกะนี้ = ทำตามนั้นเลย ไม่เด้งโมดัลซ้ำ (แต่ toast บอกทุกใบ ห้ามเงียบ) */
@@ -2140,7 +2140,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
            ⇒ เกินเมื่อไหร่ **โยนกะถัดไปให้อัตโนมัติ** แล้วบอกให้ชัดว่าทำไม */
         const otOver = checkOtCapacity({
           netAvailMin: calcNetAvailMin(), shift: selSession?.shift,
-          newQty: qty, newCtSec: ctSec, ...capacityArgs(),
+          newQty: qty, newCtSec: ctSec, newMat: matNo, ...capacityArgs(),
         });
         if (!otOver) { await runOverflowChoice('force', info); return; }
         await runOverflowChoice('carry', info, { otFullMin: otOver.overMin });
@@ -2681,8 +2681,11 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       ? (prodOrders.find(o => o.mat_no === defectForm.mat_no && o.status === 'open')
          || prodOrders.filter(o => o.mat_no === defectForm.mat_no).sort((a, b) => new Date(b.opened_at) - new Date(a.opened_at))[0])
       : null;
+    /* ✏️ แก้ใบเดิมโดยไม่ได้เปลี่ยน MAT = อยู่ใบผลิตเดิม — ห้ามย้ายไปใบอื่นของ MAT เดียวกันเงียบๆ (01/01/2027) */
+    const editedDefect = defectForm.id ? defectLogs.find(d => d.id === defectForm.id) : null;
+    const keepOrderId = editedDefect?.prod_order_id && editedDefect.prod_orders?.mat_no === defectForm.mat_no ? editedDefect.prod_order_id : null;
     const payload = {
-      prod_order_id:    matchedOrder?.id || null,
+      prod_order_id:    keepOrderId || matchedOrder?.id || null,
       defect_type_id:   defectForm.defect_type_id,
       qty_ng:           ng,
       qty_suspect:      suspect,

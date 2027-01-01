@@ -1,3 +1,4 @@
+import { replaceChildren } from '../utils/dbWrite';
 import { urlToDataUrl } from '../lib/printHelpers.js';
 import { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import { MoreMark } from '../components/InfoMore';
@@ -454,14 +455,10 @@ export default function LayerProcessAudit() {
       };
       const { data: saved, error } = await supabase.from('lpa_plans').upsert(row, { onConflict: 'line_name,shift,month_key' }).select().single();
       if (error) throw error;
-      const { error: delErr } = await supabase.from('lpa_plan_days').delete().eq('plan_id', saved.id);
-      if (delErr) throw delErr;
       const rows = Object.values(planDays).filter(d => d.station || d.plan_leader || d.plan_supervisor || d.plan_manager || d.plan_gm)
         .map(d => ({ plan_id: saved.id, day: d.day, station: d.station || null, plan_leader: !!d.plan_leader, plan_supervisor: !!d.plan_supervisor, plan_manager: !!d.plan_manager, plan_gm: !!d.plan_gm }));
-      if (rows.length) {
-        const { error: insErr } = await supabase.from('lpa_plan_days').insert(rows);
-        if (insErr) throw insErr;
-      }
+      const repErr = await replaceChildren(supabase, 'lpa_plan_days', { parent: 'plan_id', parentId: saved.id, rows, onConflict: 'plan_id,day' });
+      if (repErr) throw repErr;
       toast.success(tr("บันทึกแผน LPA เรียบร้อย"));
       loadMonth();
     } catch (e) { toast.error((tr('บันทึกแผนไม่สำเร็จ') + ': ') + e.message); }
@@ -760,11 +757,9 @@ export default function LayerProcessAudit() {
       };
       const { data: saved, error } = await supabase.from('lpa_audits').upsert(row, { onConflict: 'line_name,shift,audit_date,layer' }).select().single();
       if (error) throw error;
-      const { error: delErr } = await supabase.from('lpa_audit_answers').delete().eq('audit_id', saved.id);
-      if (delErr) throw delErr;
       /* 🔴 ต้องเขียนกลับ "ข้อที่ถูกถอดออกจากเช็คลิสต์ไปแล้ว" ด้วย — ของเดิม delete-then-insert
          เฉพาะข้อที่ยังอยู่ ⇒ แค่กดบันทึกซ้ำใบเก่า คำตอบของข้อที่ถูกลบจะหายถาวรรอบสอง */
-      const { error: insErr } = await supabase.from('lpa_audit_answers').insert([
+      const repErr = await replaceChildren(supabase, 'lpa_audit_answers', { parent: 'audit_id', parentId: saved.id, onConflict: 'audit_id,question_id', rows: [
         ...auditQuestions.map(q => ({
           audit_id: saved.id, question_id: q.id, question_text: q.question,
           answer: draft.answers[q.id].answer, note: draft.answers[q.id].note?.trim() || null,
@@ -773,8 +768,8 @@ export default function LayerProcessAudit() {
           audit_id: saved.id, question_id: a.question_id, question_text: a.question_text,
           answer: a.answer, note: a.note?.trim() || null,
         })),
-      ]);
-      if (insErr) throw insErr;
+      ] });
+      if (repErr) throw repErr;
       // แจ้งเฉพาะ "เจอข้อบกพร่อง" (ตอบ N/T) — ตรวจผ่านล้วนไม่ต้องรบกวนใคร
       const finds = auditQuestions.filter(q => ['N', 'T'].includes(draft.answers[q.id]?.answer));
       /* 🔴 N5 (24/11): แจ้งเฉพาะข้อ N/T ที่ "ใหม่" เทียบกับที่บันทึกไว้แล้ว — เดิมกดบันทึกซ้ำ (แก้โน้ต/เซ็น) ยิงซ้ำทุกครั้ง */

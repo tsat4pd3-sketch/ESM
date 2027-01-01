@@ -65,7 +65,7 @@ function effectiveJudge(item, d) {
 }
 
 export default function QaPieceStepper({
-  items, results, pieces, actions, seq, sheet, part, workDate, shift,
+  items, results, pieces, actions, seq, sheet, part, workDate, shift, roundNo,
   canRecord, canAction, busy, isMobile, fullName, onSavePiece, onSaveAction,
   focusReq = null, rowRef = null,   // 🎯 จิ้มบอลลูนบนแบบ → { id, n } เลื่อนมาที่แถวกรอกของจุดนั้น + โฟกัสช่อง (16/11)
 }) {
@@ -84,6 +84,8 @@ export default function QaPieceStepper({
     if (was == null && now != null) return;   // ใบเพิ่งเกิดจากการกดบันทึก — คงค่าที่กรอกไว้
     setDraft({});
   }, [sheet?.id]);
+  /* 01/01/2027: เปลี่ยนพาร์ท/วัน/กะ/รอบ ทั้งที่ยังไม่มีใบ (id ว่างทั้งคู่) ก็ต้องล้าง — เดิมค่าของรอบก่อนติดไปรอบใหม่ */
+  useEffect(() => { setDraft({}); }, [part?.id, workDate, shift, roundNo]);
   useEffect(() => { setDraft({}); }, [seq?.nextPiece]);   // บันทึกชิ้นสำเร็จ → ชิ้นถัดไปเริ่มใหม่
   useEffect(() => { setAct(a => ({ ...a, by: a.by || fullName || '' })); }, [fullName]);
 

@@ -583,7 +583,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
       });
       const loadByDate = Object.fromEntries(
         Object.entries(loadMatByDate).map(([d, byMat]) => [d, pairLoadTotal(byMat, pairOf)]));
-      const hasNight = hasNightShift(viewLines, line.name);
+      const hasNight = hasNightShift(allLines, line.name);
       // ยอดค้างส่งที่เลยดิวของไลน์นี้ = backlog ตั้งต้นวันแรก (convention เดียวกับ Rundown "ค้างเก่ารวมเข้าวันนี้")
       let carryPcs = 0;
       const carryByMat = {};
@@ -607,7 +607,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
       const sd75Stoppable = days.filter(d => d.sd75 && !d.plan.includes('recall75')).length;
       return { line, days, otDays, nightDays, recall75Days, holidayDays, endBacklog, sd75Total, sd75Stoppable, unknownCap, matCount: matSet.size, orderCount: matSet.size, carryPcs };
     }).filter(r => r.orderCount > 0 || r.unknownCap > 0 || r.carryPcs > 0);
-  }, [loading, viewLines, demandPcs, today, capOfMat, lineOfMat, calOf, pairOf]);
+  }, [loading, viewLines, allLines, demandPcs, today, capOfMat, lineOfMat, calOf, pairOf]);
 
   /* ── 🌑 ไลน์ที่ "มีพาร์ทลงทะเบียน แต่ไม่มีความต้องการในระบบเลย" ──
      เดิมถูกกรองทิ้งทั้งไลน์ ⇒ จอว่างเปล่าอ่านได้ว่า "ไลน์นี้ว่าง" ทั้งที่ความจริงคือ
@@ -653,7 +653,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
     return viewLines.map(line => {
       // กะดึกตกทอดจากไลน์แม่ (GOR/LWR BAR ตั้ง std ไว้ที่แม่ ลูกเป็น 0 → เดิม hasNight=false ทั้งกลุ่ม
       // แผนเลยไม่เคยเปิดกะดึกให้ 2 กลุ่มนี้ ทั้งที่ไลน์เดินกะดึกจริง)
-      const hasNight = hasNightShift(viewLines, line.name);
+      const hasNight = hasNightShift(allLines, line.name);
       const rows = months.map(mk => {
         // ความต้องการเดือนนี้ของไลน์นี้ (ชิ้น) — รวมที่ระเบิดจาก BOM มาแล้ว
         const matQty = demandPcs.byMonth[mk] || {};
@@ -686,7 +686,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
       });
       return { line, rows };
     }).filter(r => r.rows.some(x => x.fcCount > 0));
-  }, [loading, viewLines, demandPcs, calMap, today, capOfMat, lineOfMat, pairOf]);
+  }, [loading, viewLines, allLines, demandPcs, calMap, today, capOfMat, lineOfMat, pairOf]);
 
   /* ── styles ── */
   const card = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: 14 };
@@ -1000,7 +1000,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
                 note: `${fmtDate(d.date)}${d.sd75 ? tr(' (ม.75)') : d.holiday ? tr(' (วันหยุด)') : ''}`,
               }))}
               capacity={1}
-              capacityMax={hasNightShift(viewLines, line.name) ? 2 : 1}
+              capacityMax={hasNightShift(allLines, line.name) ? 2 : 1}
             />
             {/* แถบปฏิทินวันต่อวัน — รายละเอียดว่าต้องเปิดอะไรบ้าง (กราฟบอกแค่ "เกินไหม") */}
             {/* ↔️ 18/11 กฎ Closure: ช่องวัน 40px ตัดพอดีขอบบนมือถือ ⇒ ScrollRow วาดขอบจางบอกว่ายังมีวันต่อ */}
@@ -1030,7 +1030,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
         monthly.length === 0 ? <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{tr('ไม่มี forecast สำหรับไลน์ใน scope')}</div> :
         monthly.map(({ line, rows }) => (
           <div key={line.id} style={card}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{line.name} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{line.section}{hasNightShift(viewLines, line.name) ? tr(" · มีกะดึก") : tr(" · กะเช้าอย่างเดียว")}</span></div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>{line.name} <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>{line.section}{hasNightShift(allLines, line.name) ? tr(" · มีกะดึก") : tr(" · กะเช้าอย่างเดียว")}</span></div>
             {/* 📊 เดือนไหนงานล้นกำลัง — เห็นจากกราฟก่อน แล้วค่อยอ่านเลขในตาราง
                 🔴 เดือนที่ไม่มี forecast ต้องไม่กลายเป็นแท่ง 0 (= "ไม่มีงาน") ⇒ กรองออกจากกราฟ
                    แล้วตารางยังโชว์ "—" ให้เห็นว่าเดือนนั้นไม่มีข้อมูล */}
@@ -1039,7 +1039,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
               capacity={rows.find(r => r.fcCount)?.dayShifts ?? null}
               capacityMax={(() => {
                 const ds = rows.find(r => r.fcCount)?.dayShifts;
-                return ds == null ? null : (hasNightShift(viewLines, line.name) ? ds * 2 : ds);
+                return ds == null ? null : (hasNightShift(allLines, line.name) ? ds * 2 : ds);
               })()}
             />
             <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
@@ -1058,7 +1058,7 @@ export default function ProductionPlan({ tabs = PRODUCTION_PLAN_TABS }) {
                       <td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>{r.mk}</td>
                       <td style={td}>{r.fcCount ? Math.round(r.pcs).toLocaleString() : '—'}</td>
                       <td style={td}>{r.fcCount ? r.shiftsNeeded.toFixed(1) : '—'}</td>
-                      <td style={td}>{r.dayShifts}{hasNightShift(viewLines, line.name) ? ` (+${tr("ดึก")} ${r.dayShifts})` : ''}</td>
+                      <td style={td}>{r.dayShifts}{hasNightShift(allLines, line.name) ? ` (+${tr("ดึก")} ${r.dayShifts})` : ''}</td>
                       <td style={{ ...td, textAlign: 'left' }}><span style={chip(r.color)}>{r.verdict}</span>{r.unknownCap > 0 && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--muted)' }}>({r.unknownCap.toLocaleString()} {tr("ชิ้นไม่รู้กำลัง")})</span>}</td>
                     </tr>
                   ))}

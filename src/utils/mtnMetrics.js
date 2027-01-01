@@ -232,6 +232,7 @@ export function operatingMinutesByLine(sessions = [], { breakPolicies = [], line
     if (!cur || min > cur.min) best.set(k, { line, min, s });
   }
   const byLine = new Map();
+  const slots = new Map();   // line → Map("วัน|กะ" → นาที) — ไว้รวมครอบครัวไลน์โดยไม่นับกะเดียวกันซ้ำ
   let breakMin = 0;
   for (const { line, min, s } of best.values()) {
     const brk = breakPolicies.length
@@ -243,8 +244,11 @@ export function operatingMinutesByLine(sessions = [], { breakPolicies = [], line
       : 0;
     breakMin += brk;
     byLine.set(line, (byLine.get(line) ?? 0) + Math.max(0, min - brk));
+    if (!slots.has(line)) slots.set(line, new Map());
+    const sk = `${s?.work_date ?? ''}|${s?.shift ?? ''}`;
+    slots.get(line).set(sk, (slots.get(line).get(sk) ?? 0) + Math.max(0, min - brk));   // ไลน์เดียวกันเปิดกะ 2 ใบ = บวกกันเหมือนเดิม
   }
-  return { byLine, unknownShifts, breakMin: Math.round(breakMin), hasBreakPolicy: breakPolicies.length > 0 };
+  return { byLine, slots, unknownShifts, breakMin: Math.round(breakMin), hasBreakPolicy: breakPolicies.length > 0 };
 }
 
 /**
@@ -279,7 +283,7 @@ export function machineReliability({
   breakPolicies = [], parallelOf = null, includeIdle = true, lineRules = null,
 } = {}) {
   const index = buildEquipIndex(machines);
-  const { byLine, unknownShifts, breakMin, hasBreakPolicy } =
+  const { slots, unknownShifts, breakMin, hasBreakPolicy } =
     operatingMinutesByLine(sessions, { breakPolicies, lineRules });
 
   /* ⚠️ opMin หักเวลาพักไปแล้ว ⇒ นาที downtime ที่ตกอยู่ "ในช่วงพัก" ห้ามหักซ้ำจาก upMin
@@ -383,9 +387,13 @@ export function machineReliability({
     if (!lineName) return null;
     const fam = lineFamilyOf ? lineFamilyOf(lineName) : [lineName];
     const names = fam && fam.length ? fam : [lineName];
-    let sum = 0, hit = false;
-    for (const n of names) { const v = byLine.get(n); if (v != null) { sum += v; hit = true; } }
-    return hit ? sum : null;
+    /* 01/01/2027: กะเดียวกันของแม่+ลูกนับครั้งเดียว (ใบที่ยาวสุด) — เดิมบวกทุกไลน์ในครอบครัว = ชั่วโมงเดินเกินจริง MTBF สวยเกิน */
+    const best = new Map();
+    for (const n of names) for (const [k, v] of slots.get(n) || []) best.set(k, Math.max(best.get(k) ?? 0, v));
+    if (!best.size) return null;
+    let sum = 0;
+    for (const v of best.values()) sum += v;
+    return sum;
   };
 
   const rows = [];

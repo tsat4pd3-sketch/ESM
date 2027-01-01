@@ -455,11 +455,12 @@ export function ExportTab() {
 
   // ── preview data ───────────────────────────────────────────────
   const handlePreview = async (type) => {
+    const span = { from: filter.date_from, to: filter.date_to };   // 01/01/2027: ชื่อไฟล์ = ช่วงของข้อมูลในพรีวิว ไม่ใช่ตัวกรองที่เพิ่งเปลี่ยน
     const sessions = await fetchData();
     if (!sessions) return;
     const builders = { kanban: buildKanban, output: buildOutput, oee: buildOEE, downtime: buildDowntime };
     const rows = builders[type](sessions);
-    setPreview({ type, rows, cols: rows.length ? Object.keys(rows[0]) : [] });
+    setPreview({ type, rows, span, cols: rows.length ? Object.keys(rows[0]) : [] });
   };
 
   const REPORT_TYPES = [
@@ -558,11 +559,11 @@ export function ExportTab() {
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button style={btnSm('var(--green)')} onClick={() => {
-                const fn = `${preview.type}_${filter.date_from}_${filter.date_to}`;
+                const fn = `${preview.type}_${preview.span.from}_${preview.span.to}`;
                 exportCSV(preview.rows, fn, preview.type);
               }}>CSV</button>
               <button style={btnSm('var(--red)')} onClick={async () => {
-                const fn = `${preview.type}_${filter.date_from}_${filter.date_to}`;
+                const fn = `${preview.type}_${preview.span.from}_${preview.span.to}`;
                 await exportPDF(preview.rows, labelFor(preview.type), fn);
               }}>PDF</button>
               <button style={{ ...btnSm('var(--border2)'), background: 'transparent', color: 'var(--muted)', border: '1px solid var(--border)' }} onClick={() => setPreview(null)}>✕</button>

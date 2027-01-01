@@ -61,3 +61,22 @@ export function checkWriteRows(res, label, { min = 1, zeroMsg } = {}) {
   }
   return true;
 }
+
+/**
+ * แทนชุดแถวลูกทั้งชุด **โดยไม่มีช่วงที่ของเดิมหาย** (01/01/2027)
+ * 🔴 ห้าม delete ทั้งชุดก่อนแล้วค่อย insert — insert ล้ม = ข้อมูลเดิมหายถาวร
+ * ลำดับ: upsert ชุดใหม่ด้วยคีย์ unique → สำเร็จแล้วค่อยลบแถวที่ไม่อยู่ในชุดใหม่
+ * @returns error | null
+ */
+export async function replaceChildren(client, table, { parent, parentId, rows = [], onConflict }) {
+  let ids = [];
+  if (rows.length) {
+    const up = await client.from(table).upsert(rows, { onConflict }).select('id');
+    if (up.error) return up.error;
+    ids = (up.data || []).map(r => r.id);
+    if (ids.length < rows.length) return { message: 'เขียนได้ไม่ครบทุกแถว — ยังไม่ได้ลบของเดิม' };
+  }
+  let del = client.from(table).delete().eq(parent, parentId);
+  if (ids.length) del = del.not('id', 'in', `(${ids.join(',')})`);
+  return (await del).error || null;
+}
