@@ -477,8 +477,9 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
     {openedSlip && zl === 'table' && (
       <Modal title={`${tr(SLIP_KIND[openedSlip.kind])} · ${openedSlip.mat || openedSlip.name}`} onClose={() => { setOpenKey(null); setLotDiff(null); }} closeOnBackdrop={!lotDiff}>
         <SlipSteps steps={SLIP_STEPS[openedSlip.kind]} at={openedSlip.step} />
-        {/* ปุ่มบนการ์ดส่วนใหญ่เปิดหน้าต่างต่อ (สแกนหยิบ/สแกนจุดส่ง/รวมใบ) ⇒ ปิดใบนี้ก่อน ไม่ซ้อน 2 ชั้น · ใบล็อตกรอกยอดในใบเลยจึงไม่ปิด */}
-        <div onClickCapture={openedSlip.kind === 'lot' ? undefined : (e) => { if (e.target.closest('button')) setOpenKey(null); }}>{slipCard(openedSlip)}</div>
+        {/* ปุ่มบนการ์ดส่วนใหญ่เปิดหน้าต่างต่อ (สแกนหยิบ/สแกนจุดส่ง/รวมใบ) ⇒ ปิดใบนี้ก่อน ไม่ซ้อน 2 ชั้น · ใบล็อตกรอกยอดในใบเลยจึงไม่ปิด
+            🔴 ต้องเป็น onClick (หลังปุ่มทำงาน) ห้าม onClickCapture — จังหวะ capture ใบถูกถอดออกก่อน ปุ่มจึงไม่ทำงานเลย (01/01/2570) */}
+        <div onClick={openedSlip.kind === 'lot' ? undefined : (e) => { if (e.target.closest('button')) setOpenKey(null); }}>{slipCard(openedSlip)}</div>
       </Modal>
     )}
   </>);
