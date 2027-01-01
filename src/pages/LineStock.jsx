@@ -710,7 +710,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             </div>
           </div>
           <div style={{ overflowX:'auto' }}>
-            <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
+            <SortTable className="m-cards tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--core-head)' }}>
                   {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),'MAT SAP',tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย"), canApprove ? tr("จัดการ") : tr("สถานะ")].map((h, idx, arr) => (
@@ -898,7 +898,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                   {/* 🧾 คอลัมน์ตามใบ Monitor Stock ของทีมวางแผน (13/10): ลำดับ · รูป · ชิ้นงาน · STD/กล่อง · MAX · MIN · คงเหลือ
                       ชื่อชิ้นงานต้องผ่าน <MatLabel> (Part No. → ชื่อ → MAT SAP) — ห้ามเรียงเอง (ด่าน matOrderSweep) */}
                   <div style={{ overflowX:'auto', display: folded ? 'none' : undefined }}>
-                    <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <SortTable className="m-cards tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
                       <thead>
                         <tr style={{ background:'var(--core-head)' }}>
                           {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],['MAT SAP','left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al], idx, arr) => (
@@ -1032,7 +1032,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
             {txnErr && <div style={{ marginTop:8, fontSize:12.5, color:'var(--red)', fontWeight:700 }}>{txnErr}</div>}
           </div>
           <div className="table-sticky" style={{ overflowX:'auto' }}>
-            <SortTable limit={txnShow} className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
+            <SortTable limit={txnShow} className="m-cards tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
               <thead>
                 <tr style={{ background:'var(--core-head)' }}>
                   {[tr("วันที่"),tr("ไลน์"),tr("ชิ้นงาน"),'MAT SAP',tr("ประเภท"),tr("จำนวน"),tr("หมายเหตุ"),tr("โดย")].map((h, idx, arr) => (
@@ -1442,7 +1442,7 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                 <span style={{ fontSize:11, color:'var(--muted)' }}>{rndList.length} {tr('รอบ')}</span>
               </div>
               <div style={{ overflowX:'auto' }}>
-                <SortTable className="tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
+                <SortTable className="m-cards tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
                   <thead>
                     <tr style={{ background:'var(--core-head)' }}>
                       {[tr("กะ"),tr("รอบที่"),tr("ตัดยอด"),tr("เตรียม"),tr("ส่ง"),tr("จุด"),tr("เสร็จ~"),tr("หมายเหตุ")].map((h, idx, arr) => (
@@ -1875,7 +1875,7 @@ function InflowRulesTab({ canEdit }) {
 
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <SortTable className="tbl-line" style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse' }}>
+        <SortTable className="m-cards tbl-line" style={{ width: '100%', minWidth: 560, borderCollapse: 'collapse' }}>
           <thead><tr style={{ background: 'var(--core-head)' }}>
             {[tr("เงื่อนไข MAT No."), tr("ปลายทาง (line_name)"), tr("วิธีรับเข้า"), ...(pick.on ? [] : [''])].map((h, idx, arr) => (
               <th key={h || idx} style={thCore('left', idx === arr.length - 1)}>{tr(h)}</th>

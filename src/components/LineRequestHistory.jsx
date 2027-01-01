@@ -160,7 +160,7 @@ export default function LineRequestHistory() {
         </NoticeBar>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10, margin: '12px 0', alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(170px,46%),1fr))', gap: 10, margin: '12px 0', alignContent: 'start' }}>
         {tiles.map(t => (
           <div key={t.label} style={{ ...card, padding: '12px 16px', borderColor: t.tone ? TONE[t.tone].c : 'var(--border)' }}>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 }}>{tr(t.label)}</div>
@@ -182,7 +182,7 @@ export default function LineRequestHistory() {
 
       <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
         <div className="table-sticky" style={{ overflowX: 'auto' }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <table className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'var(--bg2)' }}>
                 {[tr("ขอเมื่อ"), tr("ไลน์"), tr("พาร์ท"), tr("ที่มา / ผู้ขอ"), tr("ขอ"), tr("สโตร์หยิบ"), tr("ไลน์รับ"), tr("รับ − ขอ"), tr("รับ − ส่ง"), tr("ผล"), tr("ขอ → รับ")].map(h => (

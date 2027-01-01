@@ -112,7 +112,7 @@ export default function StoreTransfer({ unit = '' }) {
         : rows.length === 0 ? <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>{text ? tr('ไม่มีรายการที่ตรงกับตัวกรอง') : `${tr('ยังไม่มีการย้ายของใน')} ${DAYS} ${tr('วันนี้')}`}</div>
           : (
             <TableBox>
-              <SortTable className="tbl-line" limit={300} style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <SortTable className="m-cards tbl-line" limit={300} style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead><tr><th>{tr('วันที่')}</th><th>{tr('พาร์ท')}</th><th>MAT SAP</th><th>{tr('จำนวน')}</th><th>{tr('จาก')}</th><th>{tr('ไป')}</th><th>{tr('หมายเหตุ')}</th><th>{tr('ผู้ทำ')}</th></tr></thead>
                 <tbody>
                   {rows.map(r => {

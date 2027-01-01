@@ -5,6 +5,7 @@ import RowFold, { FoldButton, ROW_FOLD_MAX } from './RowFold';
 import { parseCell, compareCells } from '../utils/cellValue';
 import SortArrows from './SortArrows';
 import TablePager from './TablePager';
+import useIsMobile from '../utils/useIsMobile';
 
 /* 🔤 ตารางที่กดเรียงได้ทุกหัวคอลัมน์ (ui-standard §5 · 2026-12-26 · user เลือก "แก้ตารางให้ตรง UI STD")
    ใช้แทน `<table>` ตรงๆ: `<SortTable className style>` + `<thead>` แถวเดียว + `<tbody>` 1 ตัว เหมือนเดิมทุกอย่าง
@@ -70,20 +71,24 @@ function inspect(table, shown) {
   return { cols, lead, tail };
 }
 
-export default function SortTable({ limit = Infinity, pageSize = 0, pageKey = '', onPage, children, ...props }) {
+const M_PAGE = 25;   // 📱 ตารางการ์ด (`m-cards`) บนมือถือแบ่งหน้าเสมอ — การ์ดสูง ไม่งั้นเลื่อนไม่จบ (UI §6.83)
+
+export default function SortTable({ limit = Infinity, pageSize: askedPageSize = 0, pageKey = '', onPage, children, ...props }) {
   const { tr } = useLang();
+  const cards = useIsMobile() && / m-cards /.test(` ${props.className || ''} `);
   const ref = useRef(null);
   const [sort, setSort] = useState(NO_SORT);
   const [cols, setCols] = useState('');      // '1' = กดเรียงได้ · '0' = ไม่ได้ (ต่อคอลัมน์)
   const [order, setOrder] = useState(null);  // { sig, keys } คีย์แถวตามลำดับที่เรียงแล้ว
 
   const [all, setAll] = useState(false);     // กาง RowFold แล้ว
-  const [size, setSize] = useState(pageSize);
+  const [size, setSize] = useState(askedPageSize || M_PAGE);
   const [at, setAt] = useState({ key: '', page: 0 });   // หน้าที่เปิดอยู่ ผูกกับตัวกรอง+การเรียงชุดนั้น
 
   const kids = Children.toArray(children);
   const body = kids.find((k) => k.type === 'tbody');
   const { rows, fold } = flatten(body ? Children.toArray(body.props.children) : []);
+  const pageSize = askedPageSize || (cards && !fold ? M_PAGE : 0);
   const base = sort.dir ? rows.filter((el) => !isGroup(el)) : rows;
   const max = fold ? (all ? Infinity : fold.max ?? ROW_FOLD_MAX) : pageSize ? size : limit;
   const cut = base.length > max;

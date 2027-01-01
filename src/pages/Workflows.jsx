@@ -216,7 +216,7 @@ function ListTable({ rows: allRows, onOpen, empty, showCreator, showDue, q = '',
   const th = { ...recTh, background: 'var(--core-head)', boxShadow: 'inset 0 -1px 0 var(--border2)' };
   return (
     <div style={{ ...card, padding: 0, overflowX: 'auto' }}>
-      <SortTable className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+      <SortTable className="m-cards rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
         <thead><tr>
           <th style={th}>{tr('เลขที่')}</th><th style={th}>{tr('ใบงาน')}</th><th style={th}>{tr('เรื่อง')}</th>
           {showCreator && <th style={th}>{tr('ผู้เปิด')}</th>}

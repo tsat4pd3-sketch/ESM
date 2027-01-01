@@ -24,6 +24,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import TabBar from '../components/TabBar';   // แถบเลือกมุมมอง = แท็บเส้นใต้มาตรฐาน (UI §6.36 ข้อ 0)
 import { getWorkDate, addDaysStr as shiftDate } from '../utils/workDate';
 import Icon from '../components/Icon';
+import SortTable from '../components/SortTable';
 import EmptyState from '../components/EmptyState';
 
 /* ══ 🏢 ภาพรวมกลุ่มบริษัท TSG (Group Overview) — MOCKUP หลายโรงงาน · 2026-08-05 ══════════
@@ -797,7 +798,7 @@ export default function GroupOverview() {
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>{tr(compNode.name)} · {tr(compNode.region)}</span>
             </div>
             <div className="table-sticky" style={{ overflowX: 'auto' }}>
-              <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 640 }}>
+              <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 640 }}>
                 <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
                   <th style={TH}>{tr('ไลน์')}</th><th style={TH}>{tr('ประเภท')}</th><th style={THR}>{tr('เป้า')}</th><th style={THR}>{tr('ผลิตได้')}</th>
                   <th style={THR}>%</th><th style={THR}>OEE</th><th style={THR}>{tr('DT (น.)')}</th>
@@ -821,7 +822,7 @@ export default function GroupOverview() {
                     );
                   })}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
             {compNode.real && (
               <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8 }}>
@@ -838,7 +839,7 @@ export default function GroupOverview() {
             <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)', marginLeft: 8 }}>{tr('เรียงตามจำนวนชิ้นที่ขาดเป้า (ข้ามบริษัท/กลุ่มธุรกิจ)')}</span>
           </div>
           <div className="table-sticky" style={{ overflowX: 'auto' }}>
-            <table className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 700 }}>
+            <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums', minWidth: 700 }}>
               <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
                 {!compNode && <th style={TH}>{tr('กลุ่มธุรกิจ')}</th>}
                 {!compNode && <th style={TH}>{tr('บริษัท')}</th>}
@@ -872,7 +873,7 @@ export default function GroupOverview() {
                 })}
                 {!hotspots.length && <tr><td style={TD} colSpan={compNode ? 7 : 9}>{tr('✅ ทุกไลน์ทำได้ตามเป้า')}</td></tr>}
               </tbody>
-            </table>
+            </SortTable>
           </div>
           {hotspots.length > 5 && (
             <button onClick={() => setHotAll(v => !v)} style={{ ...btn, marginTop: 8, fontSize: 12.5, padding: '5px 12px' }}>

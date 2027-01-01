@@ -652,7 +652,7 @@ export default function MorningMeeting() {
 <table className="tbl-line"><tr><th style="${td}">${tr('จากวัน')}</th><th style="${td}">${tr('ไลน์')}</th><th style="${td}">${tr('เรื่อง')}</th><th style="${td}">${tr('ผู้รับผิดชอบ')}</th><th style="${td}">${tr('กำหนด')}</th><th style="${td}">${tr('สถานะ')}</th></tr>${actRows || `<tr><td colspan="6" style="${td}">— ไม่มี —</td></tr>`}</table>
 <p style="margin-top:18px;color:#888">พิมพ์จาก ESM Morning Meeting · ${new Date().toLocaleString(dateLocale(), { timeZone: 'Asia/Bangkok' })}</p>
 <script>window.onload = () => window.print();</script></body></html>`;
-    const w = window.open('', '_blank'); w.document.write(withDocFoot(html, 'morning_meeting')); w.document.close();
+    const w = window.open('', '_blank'); if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; } w.document.write(withDocFoot(html, 'morning_meeting')); w.document.close();
   };
 
   /* ═══ ส่วนแสดงผลแต่ละวาระ — ใช้ร่วมกันทั้งโหมดปกติและโหมด TV ═══ */
@@ -686,7 +686,7 @@ export default function MorningMeeting() {
       ].map(k => (
         <div key={k.label} data-tip={k.title || undefined} style={{ ...card, height: '100%', minHeight: 92, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 4, minWidth: 0 }}>
           <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{tr(k.label)}</div>
-          <div style={{ fontSize: 26, fontWeight: 900, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums', color: k.color, lineHeight: 1.1 }}>{k.value}</div>
+          <div style={{ fontSize: String(k.value).length > 7 ? (isMobile ? 18 : 'clamp(18px, 1.9vw, 26px)') : 26, fontWeight: 900, fontFamily: 'var(--font-display)', fontVariantNumeric: 'tabular-nums', color: k.color, lineHeight: 1.1 }}>{k.value}</div>
           <div style={{ fontSize: 11, color: 'var(--muted)', overflowWrap: 'break-word' }}>{k.sub}</div>
         </div>
       ))}
@@ -1189,7 +1189,7 @@ export default function MorningMeeting() {
             </div>
           </div>
           {/* zoom ขยายทั้งวาระให้อ่านจากระยะไกล (จอ TV) — เนื้อหา component เดียวกับโหมดปกติเป๊ะ */}
-          <div ref={tvBodyRef} style={{ flex: 1, overflow: 'auto', padding: 22, zoom: 1.3 }}>
+          <div ref={tvBodyRef} style={{ flex: 1, overflow: 'auto', padding: isMobile ? 12 : 22, zoom: isMobile ? 1 : 1.3 }}>
             {slides[slide].render()}
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 6, padding: '10px 0 16px' }}>

@@ -354,7 +354,7 @@ export default function FlowTower() {
         {!d ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('กำลังโหลด…')}</div>
           : S.blocks.length === 0 ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ทุกพาร์ทตั้งขนาดล็อตครบแล้ว')}</div>
             : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="table-sticky" style={{ overflowX: 'auto' }}>
                 <SortTable limit={12} className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead><tr style={{ background: 'var(--bg2)' }}>
                     {/* ยุบ "ชื่อพาร์ท + MAT" เป็นคอลัมน์เดียว — <MatLabel> ให้ครบ Part No./ชื่อ/MAT (30/09) */}
@@ -396,7 +396,7 @@ export default function FlowTower() {
       {/* ── ตารางข้อต่อ: ใช้เล่าตอนนำเสนอ ── */}
       <div style={{ ...card, padding: '14px 16px' }}>
         <div style={{ fontSize: 14, fontWeight: 900, marginBottom: 10, fontFamily: 'var(--font-display)' }}>{tr('ข้อต่อของสายข้อมูล — ใครส่งให้ใคร ด้วยกลไกอะไร')}</div>
-        <div style={{ overflowX: 'auto' }}>
+        <div className="table-sticky" style={{ overflowX: 'auto' }}>
           <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr style={{ background: 'var(--bg2)' }}>
               {[tr("ช่วง"), tr("กลไก"), tr("สถานะ"), tr("หลักฐานจากข้อมูลจริง")].map(h => (

@@ -144,7 +144,7 @@ export default function TpmAmSteps({ data: t, machines, machinesFailed, inScope,
         </span>
       </div>
       <div style={{ ...panel, padding: 0, overflowX: 'auto' }}>
-        <SortTable limit={LIMIT} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+        <SortTable className="m-cards tbl-line" limit={LIMIT} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
           <thead><tr>
             {[tr('เครื่อง'), tr('ไลน์'), tr('AM รายวัน 30 วัน'), tr('ขั้น AM'), '', tr('ประเมินขั้นล่าสุด'), ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={th}>{h}</th>)}
           </tr></thead>

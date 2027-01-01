@@ -108,7 +108,7 @@ function EquipCell({ it }) {
     <div style={{ minWidth: 150 }}>
       <b style={{ color: 'var(--text)' }}>{k ? `${k.icon} ` : ''}{it.machineNo || '—'}</b>
       {!it.inMaster && <span style={{ marginLeft: 6 }}><Chip color="var(--muted)" title={trI18n('เลขที่คนกรอก ไม่ตรงกับทะเบียนเครื่อง — แก้ที่ทะเบียน/สอนการกรอก')}>{trI18n('นอกทะเบียน')}</Chip></span>}
-      <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{[it.machineName, it.lineName].filter(Boolean).join(' · ') || '—'}</div>
+      <div style={{ fontSize: 11.5, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[it.machineName, it.lineName].filter(Boolean).join(' · ') || '—'}</div>
     </div>
   );
 }
@@ -264,7 +264,7 @@ export default function MaintenanceLevels() {
         </div>
       ) : view === 'todo' ? (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-          <SortTable limit={limit} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+          <SortTable className="m-cards tbl-line" limit={limit} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               {[trI18n("ความด่วน"), trI18n("อุปกรณ์"), trI18n("ควรทำ"), trI18n("เพราะอะไร (ข้อมูลจริง)"), trI18n("ภายใน"), ''].map(h => <th key={h} style={th}>{trI18n(h)}</th>)}
             </tr></thead>
@@ -272,9 +272,9 @@ export default function MaintenanceLevels() {
               {acts.map(a => (
                 <tr key={a.key}>
                   <td style={td}><Chip color={PRIORITY[a.priority].color} title={trI18n(PRIORITY[a.priority].hint)}>{trI18n(PRIORITY[a.priority].label)}</Chip></td>
-                  <td style={td}><EquipCell it={a.item} /></td>
+                  <td style={{ ...td, maxWidth: 480 }}><EquipCell it={a.item} /></td>
                   <td style={{ ...td, fontWeight: 800, color: 'var(--text)', minWidth: 160 }}>{a.action}</td>
-                  <td style={{ ...td, color: 'var(--text2)', lineHeight: 1.55, minWidth: 280 }}>{a.why}</td>
+                  <td style={{ ...td, color: 'var(--text2)', lineHeight: 1.55, minWidth: 280, maxWidth: 480 }}>{a.why}</td>
                   <td style={{ ...td, whiteSpace: 'nowrap', fontWeight: 700 }}>{a.byYmd === todayStr ? trI18n('วันนี้') : fmtYmd(a.byYmd)}</td>
                   <td style={td}>
                     <button onClick={() => navigate(a.link)} style={{ background: 'var(--bg3-surf)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '5px 10px', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -288,7 +288,7 @@ export default function MaintenanceLevels() {
         </div>
       ) : (
         <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-          <SortTable limit={limit} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1080 }}>
+          <SortTable className="m-cards tbl-line" limit={limit} style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1080 }}>
             <thead><tr style={{ background: 'var(--core-head, var(--bg3))' }}>
               {[trI18n("อุปกรณ์"), trI18n("① แผน PM"), trI18n("② เสีย 30 วัน"), trI18n("ต่อ 100 ชม.เดิน"), trI18n("แนวโน้ม"), 'MTBF', trI18n("คาดเสียครั้งถัดไป"), trI18n("เวลาหยุดที่คาด 30 วัน"), trI18n("≈ มูลค่า"), trI18n("③ คำแนะนำ")].map(h => <th key={h} style={th}>{trI18n(h)}</th>)}
             </tr></thead>
@@ -299,7 +299,7 @@ export default function MaintenanceLevels() {
                 const top = it.actions.length ? Math.min(...it.actions.map(a => a.priority)) : null;
                 return (
                   <tr key={it.key}>
-                    <td style={td}><EquipCell it={it} /></td>
+                    <td style={{ ...td, maxWidth: 480 }}><EquipCell it={it} /></td>
                     <td style={td}>
                       <Chip color={pm.color}>{trI18n(pm.label)}</Chip>
                       {it.pv.dueYmd && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>{trI18n('ครบ')} {fmtYmd(it.pv.dueYmd)}</div>}

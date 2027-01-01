@@ -124,7 +124,7 @@ export default function DieStatusBoard({
 
       <div style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', overflow: 'hidden' }}>
         <div className="table-sticky" style={{ maxHeight: 'calc(100vh - 340px)' }}>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
+          <table className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 980 }}>
             <thead>
               <tr>
                 <RegSortTh k="status" sort={sort} onSort={setSort}>{tr('สถานะ')}</RegSortTh>

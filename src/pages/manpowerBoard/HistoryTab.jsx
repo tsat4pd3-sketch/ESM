@@ -115,7 +115,7 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
         <>
           <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('สรุปรายเดือน')}</div>
-            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('เดือน')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('แก้ (ครั้ง)')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{trI18n('ช่องต่อทีม สุทธิ')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('คน/กะของจุด สุทธิ')}</th>
@@ -139,7 +139,7 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
             </div>
           </div>
           <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('เวลา')}</th><th style={th}>{trI18n('คนแก้')}</th><th style={th}>{trI18n('เรื่อง')}</th><th style={th}>{trI18n('ที่ไหน')}</th>
                 <th style={th}>{trI18n('ทีม')}</th><th style={th}>{trI18n('เปลี่ยนเป็น')}</th>
@@ -150,10 +150,10 @@ export function HistoryTab({ section, dept, deptParam, nodes, lines, stations, e
                     <td style={{ ...td, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{fmtAt(c.at)}</td>
                     <td style={td}>{c.actor}</td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>{SLOT_KIND_META[c.kind].icon} {trI18n(SLOT_KIND_META[c.kind].label)}</td>
-                    <td style={td}>{c.where}</td>
+                    <td style={{ ...td, maxWidth: 560 }}>{c.where}</td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>{c.kind === 'team' ? (c.team ? `${trI18n("ทีม")} ${c.team}` : trI18n("ไม่ระบุทีม")) : '–'}</td>
                     {/* ไม่ใส่สีเขียว/แดง — ช่องเพิ่มไม่ได้แปลว่า "ดี" (UI §6.17 สี = ความหมาย) */}
-                    <td style={{ ...td, fontWeight: 700 }}>{c.text}</td>
+                    <td style={{ ...td, fontWeight: 700, maxWidth: 480 }}>{c.text}</td>
                   </tr>
                 ))}
               </tbody>

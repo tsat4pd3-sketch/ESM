@@ -20,6 +20,7 @@ import { acceptImageFile } from '../../utils/acceptImageFile';
 import { urlBool } from '../../utils/urlInit';
 import { isSelfName } from '../../utils/selfSign';
 import { tr as trI18n, dateLocale } from '../../utils/i18n';
+import { toast } from '../../components/Toast';
 import { tint } from '../../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { pinCols } from '../../utils/pinCols';   // คอลัมน์ตรึงซ้ายหลายคอลัมน์ = วัดความกว้างจริง
 import usePageScope from '../../utils/usePageScope';   // 🔗 ขอบเขตของหน้า = URL ที่เดียว ทุกแท็บใช้ร่วม (30/11)
@@ -347,7 +348,7 @@ export function MultiSkillFormTab() {
       urlToDataUrl(docFormSync('multi_skill', {}).logo_url || tsLogoUrl),
     ]);
     const html = buildMultiSkillHtml({ empRows, levelCounts, skillDefs: msVisibleDefs, dept, section, department, headName, maker, checker, approver, totalEmps: empRows.length, makerSigUrl: mSig, checkerSigUrl: cSig, approverSigUrl: aSig, logoUrl: logoData });
-    const w = window.open('', '_blank');
+    const w = window.open('', '_blank'); if (!w) { toast.error(trI18n("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
     w.document.write(html);
     w.document.close();
   };

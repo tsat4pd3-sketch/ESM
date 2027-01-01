@@ -170,7 +170,7 @@ function PaperTab({ model }) {
 
       <div style={{ ...card, overflowX: 'auto' }}>
         <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 8 }}>{tr('รายฟอร์ม — แผ่นต่อเดือน (ในวงเล็บ = ครั้งที่บันทึก)')}</div>
-        <SortTable style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse' }}>
+        <SortTable className="tbl-line" style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse' }}>
           <thead>
             <tr>
               <th style={{ ...th, textAlign: 'left' }}>{tr('ฟอร์ม')}</th>

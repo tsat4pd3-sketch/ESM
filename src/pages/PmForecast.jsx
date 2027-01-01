@@ -282,7 +282,7 @@ export default function PmForecast() {
         : !shown.length ? <div style={{ color: 'var(--muted)', padding: 40, textAlign: 'center' }}>{tr('ยังไม่มีแผน PM ที่คำนวณได้ (ต้องตั้ง usage_threshold หรือรอบเวลา + มียอดผลิต/forecast)')}</div>
         : (
           <div className="table-sticky" style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-lg)' }}>
-            <SortTable className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 860 }}>
+            <SortTable className="m-cards rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, minWidth: 860 }}>
               <thead>
                 <tr style={{ background: 'var(--core-head, var(--bg3))', color: 'var(--muted)', textAlign: 'left' }}>
                   {[tr("ไลน์ / อุปกรณ์"), tr("ชนิด"), tr("ความคืบหน้า"), tr("คาดวัน PM"), tr("อีก"), tr("ระยะ PM (ชม.)"), tr("lead (วัน)"), tr("เผื่อ %"), tr("buffer (ชิ้น)"), ...(canCoord && !pick.on ? [tr("ประสานงาน")] : [])].map(h => <th key={h} style={{ padding: '9px 10px', fontWeight: 700, whiteSpace: 'nowrap' }}>{tr(h)}</th>)}

@@ -148,7 +148,7 @@ export default function StoreCallSiren({ slot = 0, variant = 'float', here = fal
   const fixed = (extra = {}) => (inline
     ? { position: 'static', alignSelf: 'flex-start', marginBottom: 10, ...Object.fromEntries(Object.entries(extra).filter(([k]) => !['top', 'bottom', 'left', 'right', 'transform'].includes(k))) }
     : { position: 'fixed', zIndex: 4000, ...extra });
-  const chipBottom = `calc(${12 + slot * 46}px + var(--mnav-h, 0px))`;
+  const chipBottom = `calc(${12 + slot * 46}px + var(--mnav-h, 0px) + var(--hint-h, 0px))`;
 
   if (!alerts.length) {
     /* อ่านใบไม่ได้ ต้องขึ้นให้เห็น — "เงียบ" กับ "ไม่มีใบ" หน้าตาเหมือนกันจากข้างนอก */

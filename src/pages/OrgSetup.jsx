@@ -895,7 +895,7 @@ function NodeLabel({ node, meta, children }) {
   return (
     <div style={{ minWidth: 0, flex: 1, color: node.is_active ? 'var(--text)' : 'var(--muted)' }}>
       <div style={{ fontSize: 13, textDecoration: node.is_active ? 'none' : 'line-through', display: 'flex', gap: 4 }}>
-        <span data-tip={node.name} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span><span style={{ flexShrink: 0 }}>{meta}</span>
+        <span data-tip={node.name} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span><span className="node-meta" style={{ flexShrink: 0 }}>{meta}</span>
       </div>
       {badges.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>{badges}</div>}
     </div>

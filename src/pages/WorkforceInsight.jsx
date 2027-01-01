@@ -313,11 +313,11 @@ function ManpowerTab({ employees, empById, lines, sectionsList, secFilter, setSe
               : [...daily].reverse().map(d => (
                 <tr key={d.date}>
                   <td style={{ fontWeight: 600 }}>{fmtDate(d.date)}</td>
-                  <td style={{ color: 'var(--accent)', fontWeight: 700 }}>{d.present}</td>
-                  <td style={{ color: 'var(--amber)' }}>{d.leave}</td>
-                  <td style={{ color: d.absent > 0 ? 'var(--red)' : 'var(--muted)' }}>{d.absent}</td>
-                  <td>{d.ot}</td>
-                  <td style={{ color: 'var(--muted)' }}>{d.total}</td>
+                  <td style={{ textAlign: 'right', color: 'var(--accent)', fontWeight: 700 }}>{d.present}</td>
+                  <td style={{ textAlign: 'right', color: 'var(--amber)' }}>{d.leave}</td>
+                  <td style={{ textAlign: 'right', color: d.absent > 0 ? 'var(--red)' : 'var(--muted)' }}>{d.absent}</td>
+                  <td style={{ textAlign: 'right' }}>{d.ot}</td>
+                  <td style={{ textAlign: 'right', color: 'var(--muted)' }}>{d.total}</td>
                 </tr>
               ))}
           </tbody>

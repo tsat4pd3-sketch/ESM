@@ -259,7 +259,7 @@ export default function RackCenter() {
       .ct{font-size:12px;margin-top:1mm}
       .hint{font-size:10px;color:#555;margin-top:1.5mm}
     </style><div class="grid">${cells.join('')}</div>`;
-    const w = window.open('', '_blank');
+    const w = window.open('', '_blank'); if (!w) { toast.error(tr("เบราว์เซอร์บล็อก popup — อนุญาต popup สำหรับเว็บนี้ก่อนพิมพ์")); return; }
     w.document.write(`<html><head><title>ป้าย QR เรียกภาชนะ</title></head><body>${withDocFoot(html, 'rack_qr_labels')}</body></html>`);
     w.document.close();
     setTimeout(() => w.print(), 400);
