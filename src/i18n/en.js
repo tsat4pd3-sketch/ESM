@@ -1443,6 +1443,8 @@ const EN = {
   'ปิด — ดูใบอื่น': 'Close — view another order',
   'ปิด — เลือกสินค้าอื่น': 'Close — pick another product',
   'ปิดกล้อง': 'Close camera',
+  'กล้องกำลังสแกน': 'Camera scanning',
+  'กล้องปิดอยู่': 'Camera off',
   'ปิดข้อนี้': 'Close this item',
   'ปิดงาน': 'Close job',
   'ปิดงาน (implemented)': 'Close (implemented)',

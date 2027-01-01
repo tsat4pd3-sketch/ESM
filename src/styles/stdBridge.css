@@ -219,6 +219,20 @@ table thead th [style*="color: var(--muted)"] {
   --border: var(--border2);
 }
 
+/* 📷 จอกล้องของ <ScanModal> = STD §13 `.ui-m-scan-*` (01/01/2570) — พื้นเข้มทั้ง 2 ธีม · กรอบเล็ง + เส้นกวาดสีแบรนด์ */
+.scan-box { position: relative; height: 184px; border-radius: var(--r-md); background: #14211b; color: #fff; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; }
+.scan-box.is-on { height: auto; aspect-ratio: 4 / 3; }
+.scan-box video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan-frame { position: relative; width: 112px; height: 112px; margin-top: 18px; border: 2px solid #34d399; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; }
+.scan-frame > svg { opacity: 0.5; }
+.scan-box.is-on .scan-frame { width: 64%; height: 64%; margin-top: 0; }
+.scan-line { position: absolute; left: 6px; right: 6px; top: 8%; height: 2px; border-radius: 99px; background: #34d399; animation: scan-sweep 2.2s ease-in-out infinite; }
+@keyframes scan-sweep { 0%, 100% { top: 8%; opacity: 0.55; } 50% { top: 90%; opacity: 1; } }
+.scan-status { position: absolute; top: 8px; left: 12px; right: 12px; z-index: 1; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .scan-line { animation: none; top: 50%; } }
+
 @media (max-width: 640px) {
   .modal {
     border-radius: 16px 16px 0 0;
