@@ -15152,6 +15152,24 @@ test('🛡️ inspect-editor-error-at-footer — ทุกหน้าที่�
   assert.deepEqual(bad, [], '\n\n❌ ไม่ส่ง error ให้ <InspectEditorModal>:\n   ' + bad.join('\n   ') + '\n');
 });
 
+/* ═══ 🔍 one-search-box-per-page — ค้นหาใช้ช่องบนสุดช่องเดียว (01/01/2570 · user "ค้นหามี 2 อันเพื่ออะไร บอกหลายครั้งละใช้อันบนสิ") ═══
+   กฎ UI §6.89 เดิมมีแต่ตัวหนังสือ ไม่มีด่าน ⇒ ช่องเลือกในแถบกรองวาดแว่นขยายซ้ำกับช่องบนสุดหลายหน้า */
+test('🛡️ one-search-box-per-page — ช่องเลือกในแถบกรองต้องใส่ topSearch · ห้ามวาดช่องค้นหาเองในหน้า', () => {
+  const bad = [];
+  const PICK = /<(SearchSelect|CostCenterSelect|ProductSelect|PersonSelect|MachineSelect|CustomerSelect|SupplierSelect)\b(?!\s+topSearch)/g;
+  const OWN = ['components/SearchInput.jsx', 'components/PageHeader.jsx', 'components/TopHeader.jsx'];
+  for (const f of walk(join(ROOT, 'src'), ['.jsx'])) {
+    const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
+    const at = (i, what) => bad.push(`${f.slice(f.lastIndexOf('/src/') + 1)}:${src.slice(0, i).split('\n').length} ${what}`);
+    for (const bar of src.matchAll(/<(FilterBar|TimeRangeBar|StdFilterBar)\b[\s\S]*?<\/\1>/g)) {
+      for (const m of bar[0].matchAll(PICK)) at(bar.index + m.index, m[1]);
+    }
+    if (OWN.some(o => f.endsWith(o))) continue;
+    for (const m of src.matchAll(/<input\b[^>]*type="search"[^>]*>/g)) if (!m[0].includes('data-tool-search')) at(m.index, 'input search');
+  }
+  assert.deepEqual(bad, [], '\n\n❌ ช่องค้นหาที่ 2 ในหน้า:\n   ' + bad.join('\n   ') + '\n   แก้: ใส่ topSearch ที่ช่องเลือก · ช่องค้นหาใช้ <SearchInput topSearch>\n');
+});
+
 /* ═══ 🪟 modal-keeps-input — ป็อปอัพห้ามทำที่กรอกไว้หาย (01/01/2570) ═══
    กล่องหยุด mousedown ⇒ ลิสต์ตัวเลือกไม่ปิด คำค้นค้างกลายเป็นค่าจริง · Esc ปิดรูปขยายแล้วฟอร์มข้างหลังปิดตาม */
 test('🛡️ modal-keeps-input — กรอบ Modal/รูปขยายต้องไม่ทิ้งข้อมูลที่กรอก', () => {

@@ -1611,7 +1611,7 @@ export default function Dashboard({ view = 'timeline' }) {
                     <TabBar size="sm" value={effSel} onChange={setBoardLineSel}
                       tabs={[{ key: '', label: `${tr("ทุกไลน์")} (${lineNames.length})` }, ...lineNames.map(n => ({ key: n, label: n }))]}
                       right={<>
-                        <SearchInput value={boardQuery} onChange={setBoardQuery} fields={tr("พาร์ท / MAT / เลขใบ")} grow={false}
+                        <SearchInput topSearch value={boardQuery} onChange={setBoardQuery} fields={tr("พาร์ท / MAT / เลขใบ")} grow={false}
                           style={{ width: 210 }} inputStyle={{ fontSize: 12.5, background: 'var(--bg2)' }} />
                         {(effSel || boardQuery) && (
                           <button type="button" onClick={() => { setBoardLineSel(''); setBoardQuery(''); }}

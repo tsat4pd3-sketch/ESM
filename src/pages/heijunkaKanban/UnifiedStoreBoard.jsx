@@ -690,7 +690,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
 
           {steps && (areaApplies || leadFilters) ? <FilterMore id="store-more" label="ตัวกรอง" defaultOpen={!!(areaSel || storeSel)}>{moreFilters}</FilterMore> : moreFilters}
           {leadNote}
-          <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
+          <SearchInput topSearch value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
           {steps && <select value={showDone ? 'all' : 'open'} onChange={e => setShowDone(e.target.value === 'all')} aria-label={tr('สถานะ')}>
             <option value="open">{tr('ยังไม่เสร็จ')}</option><option value="all">{tr('ทั้งหมด (รวมที่เสร็จแล้ว)')}</option>
           </select>}
@@ -728,7 +728,7 @@ export function UnifiedStoreBoard({ store, setStore, opsStores = null, readOnly 
 
       {/* ── ค้นหา + สลับงานค้าง/ทั้งหมด (ใช้ได้ทุกแท็บ) ── */}
       <FilterBar bare style={{ marginBottom: 14 }}>
-        <SearchInput value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
+        <SearchInput topSearch value={q} onChange={setQ} fields={tr("รหัส / ชื่อพาร์ท / ไลน์")} grow={false} toToolBar={searchHosted} />
         {direction && (() => {
           const lines = direction === 'out'
             ? [...wipRequests.map(r => r.line_name), ...rounds.map(r => r.line_name), ...lotRequests.map(l => l.source_line)]

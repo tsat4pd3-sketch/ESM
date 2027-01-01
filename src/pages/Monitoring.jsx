@@ -769,7 +769,7 @@ export default function Monitoring({ kinds = null, group = null }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: FS + 1, minWidth: 0, flex: '0 1 380px', maxWidth: 380 }}>
               <span style={{ flexShrink: 0 }}>{tr('บอร์ด')}</span>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <SearchSelect
+                <SearchSelect topSearch
                   options={tabBoards.map(b => ({
                     id: b.id,
                     label: `${BOARD_STAGE_LABEL[b.kind] && subDef.kinds.length > 1 ? `${BOARD_STAGE_LABEL[b.kind]} · ` : ''}${b.name}${b.line_name ? ` — ${b.line_name}` : ''}${b.customer ? ` — ${b.customer}` : ''}`,

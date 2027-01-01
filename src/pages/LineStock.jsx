@@ -655,7 +655,7 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
           labels={{ inbound: 'ของป้อนไลน์', outbound: 'FG รอส่ง' }} />}
         {!showTxn && groupMode === 'sloc' && !areaInBar && (
           <div style={{ width: 150 }}>
-            <SearchSelect
+            <SearchSelect topSearch
               value={areaActive || ''}
               options={[
                 { id: '', label: allOf('พื้นที่ SAP') },

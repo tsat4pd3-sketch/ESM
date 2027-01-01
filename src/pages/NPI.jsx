@@ -354,7 +354,7 @@ export default function NPI() {
 
   /* id ว่าง = กำลังพิมพ์ค้น ไม่ใช่ "เลิกเลือก" — โปรเจคที่เปิดอยู่ต้องไม่หลุดตั้งแต่ตัวอักษรแรก */
   const projectSelect = (
-    <SearchSelect value={projectId} placeholder={tr('— เลือกโปรเจครุ่นใหม่ —')} style={{ width: 420, maxWidth: '100%' }}
+    <SearchSelect topSearch value={projectId} placeholder={tr('— เลือกโปรเจครุ่นใหม่ —')} style={{ width: 420, maxWidth: '100%' }}
       options={[...(projectId ? [{ id: NO_PROJECT, label: tr('— ไม่เลือกโปรเจค —') }] : []), ...projects.map(p => ({ id: p.id, label: `${p.project_code} · ${p.name}`, sub: p.status !== 'active' && p.status !== 'planning' ? tr(PROJECT_STATUS[p.status]?.label) : (p.customer || '') }))]}
       onChange={({ id }) => { if (id) setProject(id === NO_PROJECT ? '' : id); }} />
   );

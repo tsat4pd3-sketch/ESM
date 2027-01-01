@@ -167,7 +167,7 @@ table{border-collapse:collapse;width:100%}
           {teams.map(t => <option key={t} value={t}>Team {t}</option>)}{/* 2026-09-07 ทีมจากผังองค์กร (useOrgTeams) */}
         </select>
         <input type="month" value={month} onChange={e => setMonth(e.target.value)} />
-        <SearchSelect value={String(selected ?? '')} placeholder={trI18n('ค้นหาพนักงาน (รหัส/ชื่อ)…')} style={{ flex: '0 1 320px', minWidth: 240 }}
+        <SearchSelect topSearch value={String(selected ?? '')} placeholder={trI18n('ค้นหาพนักงาน (รหัส/ชื่อ)…')} style={{ flex: '0 1 320px', minWidth: 240 }}
           options={filteredEmployees.map(e => ({ id: String(e.id), label: `${e.employee_id_code} — ${e.name}`, keywords: e.employee_id_code }))}
           onChange={({ id }) => setSelected(filteredEmployees.find(e => String(e.id) === id)?.id ?? id)} />
         <span className="spacer" />

@@ -508,7 +508,7 @@ export default function MtnAnalysis() {
               แท็บด้านล่าง = ชนิดอุปกรณ์ · 2 แกนนี้ตัดกันได้ ไม่ซ้อนกัน
               · UI-STANDARD 2026-09-24: ย้ายจากหัวเพจเข้าแถบเวลา ให้เป็นแถบกรองแถบเดียว */}
           <div style={{ minWidth: 160, maxWidth: 240 }} data-tip={trI18n('แผนกช่างที่รับงาน')}>
-            <SearchSelect
+            <SearchSelect topSearch
               value={team}
               options={[
                 { id: 'all', label: allOf('แผนกช่าง') },

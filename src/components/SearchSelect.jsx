@@ -38,7 +38,7 @@ import useIsMobile from '../utils/useIsMobile';
 import { normSearch } from '../utils/thaiText';
 import { tr } from '../utils/i18n';
 import Icon from './Icon';
-import { CORE_SHELL } from '../utils/coreShell';
+import useTopSearch from '../utils/useTopSearch';
 import { TOP_SEARCH_ID } from '../utils/pageSearch';
 export { normSearch };   // 🔴 ต้อง import เข้ามาด้วย — ไฟล์นี้เรียกใช้เองในตัวกรองลิสต์
 
@@ -83,7 +83,7 @@ export default function SearchSelect({
   topSearch = false,
 }) {
   const isMobile = useIsMobile();
-  const viaTop = topSearch && CORE_SHELL && !isMobile && !allowFree;
+  const viaTop = useTopSearch(topSearch && !allowFree);
   const showScan = !!scan && isMobile && !disabled;
   const [scanOpen, setScanOpen] = useState(false);
   const [open, setOpen] = useState(false);
