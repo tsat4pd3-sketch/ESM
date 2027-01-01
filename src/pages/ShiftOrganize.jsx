@@ -581,7 +581,7 @@ export default function ShiftOrganize() {
 
       {/* Weekly Shift Table — overflowX: ตารางกว้าง ~610px ให้เลื่อนแนวนอนบนมือถือ (desktop ไม่มี scrollbar เพราะพื้นที่พอ) */}
       <div className="card table-sticky" style={{ padding: 0, marginBottom: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <SortTable>
+        <SortTable className="tbl-line">
           <thead>
             <tr>
               <th style={{ ...coreTh, minWidth: 180 }}>{tr('ไลน์ผลิต')}</th>
@@ -696,7 +696,7 @@ export default function ShiftOrganize() {
             {!canEdit && canEditDept && myUnit && <> · <b style={{ color: 'var(--green)' }}>{tr('บัญชีนี้แก้ได้เฉพาะ')} {mySection}</b> {tr('หน่วยงานอื่นดูได้อย่างเดียว')}</>}
           </div>
           <div className="card table-sticky" style={{ padding: 0, marginBottom: 24, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-            <SortTable>
+            <SortTable className="tbl-line">
               <thead>
                 <tr>
                   <th style={{ ...coreTh, minWidth: 180 }}>{tr('หน่วยงาน')}</th>
@@ -808,7 +808,7 @@ export default function ShiftOrganize() {
       </div>
 
       <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-        <SortTable style={{ minWidth: 500 }}>
+        <SortTable className="tbl-line" style={{ minWidth: 500 }}>
           <thead>
             <tr>
               <th style={coreTh}>{tr('วันที่')}</th>
@@ -868,7 +868,7 @@ export default function ShiftOrganize() {
         )}
       </div>
       <div className="card table-sticky" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch', marginBottom: 8 }}>
-        <SortTable style={{ minWidth: 560 }}>
+        <SortTable className="tbl-line" style={{ minWidth: 560 }}>
           <thead>
             <tr>
               <th style={coreTh}>{tr('ขอบเขต')}</th>
@@ -976,7 +976,7 @@ export default function ShiftOrganize() {
                   <LineSelect lines={scopedLines} value={mrgLineId} valueKey="id" placeholder={tr('— เลือกไลน์ —')} onChange={setMrgLineId} includeSupport />
                 </div>
               )}
-              <div style={{ display: 'flex', gap: 10 }}>
+              <div className="row-wrap-m" style={{ display: 'flex', gap: 10 }}>
                 <div style={{ flex: 1 }}>
                   <label style={labelSt}>{tr('วันที่เริ่ม')}</label>
                   <input type="date" value={mrgStart} onChange={e => setMrgStart(e.target.value)} />

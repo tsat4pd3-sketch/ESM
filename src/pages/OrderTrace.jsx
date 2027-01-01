@@ -1195,7 +1195,7 @@ export default function OrderTrace() {
 
           <div style={{ ...card, marginBottom: 16, padding: 0, overflow: 'hidden' }}>
             <div style={{ maxHeight: 'calc(100vh - 330px)', minHeight: 260, overflow: 'auto' }}>
-            <table className="rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <table className="m-cards rec-list table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
               <thead><tr style={{ background: 'var(--core-head)' }}>
                 <th style={thCore}>PROD.NO</th>
                 <th style={thCore}>{trI18n('MAT / ชิ้นงาน')}</th>
@@ -1527,7 +1527,7 @@ export default function OrderTrace() {
                         {ppeN > 0 && <span style={chip('var(--amber-dim)', 'var(--amber)')}>{trI18n('⚠️ PPE ไม่ครบ')} {ppeN}</span>}
                       </div>
                       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                        <table className="table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                        <table className="m-cards table-sticky" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                           <thead><tr style={{ background: 'var(--core-head)' }}>
                             <th style={thCore}>{trI18n('พนักงาน')}</th>
                             <th style={thCore}>{trI18n('จุดที่เข้าวันนั้น')}</th>

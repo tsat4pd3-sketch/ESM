@@ -386,7 +386,7 @@ function FtagBoard({ tags, mos, moErr, typeLabel, q, setQ, canTag, canReportMo, 
       </StdFilterBar>
       {!shown.length && <div style={{ ...card, color: 'var(--muted)', fontSize: 13 }}>{view === 'open' ? tr('ไม่มีแท็กค้าง') : tr('ไม่มีรายการ')}</div>}
       {shown.length > 0 && (
-        <RegTable sortable minWidth={900}>
+        <RegTable cards sortable minWidth={900}>
           <thead><tr>
             <th style={regTh}>{tr('เลขแท็ก')}</th><th style={regTh}>{tr('เครื่อง')}</th><th style={regTh}>{tr('ไลน์')}</th>
             <th style={regTh}>{tr('รายละเอียด')}</th><th style={regTh}>{tr('อายุ')}</th><th style={regTh}>{tr('สถานะ')}</th>{!pick.on && <th style={regTh} />}
@@ -484,7 +484,7 @@ function CritBoard({ machines, critByMachine, factors, th, inScope, match, canAs
         {shown.length > LIMIT ? ` · ${tr('แสดง')} ${LIMIT} ${tr('แรก จาก')} ${shown.length} — ${tr('เลือกไลน์หรือค้นหาเพื่อแคบลง')}` : ''}
       </div>
       <div className="table-sticky" style={{ ...card, padding: 0, overflowX: 'auto' }}>
-        <SortTable limit={LIMIT} className="rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+        <SortTable limit={LIMIT} className="m-cards rec-list" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead><tr style={{ background: 'var(--core-head, var(--bg3))', textAlign: 'left' }}>
             {[tr('เครื่อง'), tr('ไลน์'), tr('เกรด'), tr('ที่มา'), tr('ประเมินโดย'), ...(pick.on ? [] : [''])].map((h, i) => <th key={i} style={{ padding: '8px 10px', fontSize: 12 }}>{h}</th>)}
           </tr></thead>

@@ -171,7 +171,7 @@ export default function DowntimeSiren({ mode = 'open_15min', team = null, lineNa
     /* อ่านรายการไม่ได้ ต้องขึ้นให้เห็น — "เงียบ" กับ "ไม่มีเครื่องหยุด" หน้าตาเหมือนกันจากข้างนอก
        จอ TV ไม่มีใครเฝ้า ถ้าไม่บอกก็จะเข้าใจว่าทุกอย่างปกติดี */
     if (loadErr) return (
-      <div style={{ position: 'fixed', bottom: 'calc(12px + var(--mnav-h, 0px))', right: 12, zIndex: 4000,
+      <div style={{ position: 'fixed', bottom: 'calc(12px + var(--mnav-h, 0px) + var(--hint-h, 0px))', right: 12, zIndex: 4000,
                     display: 'flex', alignItems: 'center', gap: 7, background: 'rgba(28,10,10,0.95)',
                     border: '1px solid rgba(239,68,68,0.6)', borderRadius: 'var(--r-md)', padding: '7px 11px',
                     fontSize: 11.5, fontWeight: 800, color: 'var(--red)', boxShadow: 'var(--shadow-lg)' }}>
@@ -182,7 +182,7 @@ export default function DowntimeSiren({ mode = 'open_15min', team = null, lineNa
       if (!outScope) return null
       /* เครื่องหยุดของไลน์นอกขอบเขตจอนี้ — ไม่ดัง แต่ต้องบอกว่ามี (ห้ามเงียบ) · ชิปเทานิ่ง ไม่ใช่ alarm */
       return (
-        <div style={{ position: 'fixed', bottom: 'calc(12px + var(--mnav-h, 0px))', right: 12, zIndex: 4000,
+        <div style={{ position: 'fixed', bottom: 'calc(12px + var(--mnav-h, 0px) + var(--hint-h, 0px))', right: 12, zIndex: 4000,
                       background: 'var(--card-surf)', border: '1px solid var(--border2)', borderRadius: 'var(--r-md)',
                       padding: '7px 11px', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', boxShadow: 'var(--shadow-sm)' }}>
           {tr("ไม่ดัง")} {outScope} {tr("เครื่องหยุดของไลน์นอกขอบเขตจอนี้")}
@@ -192,7 +192,7 @@ export default function DowntimeSiren({ mode = 'open_15min', team = null, lineNa
     return (
       /* 24/12 ธีมกลาง: เดิมพื้นดำตายตัว rgba(20,16,6) ⇒ ธีมสว่าง --amber (เข้ม) บนดำ = 3.3 · ใช้พื้นการ์ดทึบ + ขอบส้มของธีม */
       <div onClick={unlockNow} data-tip={tr('เบราว์เซอร์บล็อกเสียงจนกว่าจะมีคนแตะจอ 1 ครั้ง — จอที่เปิดทิ้งไว้ต้องแตะทุกครั้งที่หน้าโหลดใหม่')}
-        style={{ position: 'fixed', bottom: 'calc(12px + var(--mnav-h, 0px))', right: 12, zIndex: 4000, cursor: 'pointer',
+        style={{ position: 'fixed', bottom: 'calc(12px + var(--mnav-h, 0px) + var(--hint-h, 0px))', right: 12, zIndex: 4000, cursor: 'pointer',
                  display: 'flex', alignItems: 'center', gap: 7, background: 'var(--card)',
                  border: '1px solid var(--amber-line)', borderRadius: 'var(--r-md)', padding: '7px 11px',
                  fontSize: 11.5, fontWeight: 800, color: 'var(--amber)', boxShadow: 'var(--shadow-lg)' }}>

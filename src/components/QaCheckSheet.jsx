@@ -875,7 +875,7 @@ export default function QaCheckSheet({ canRecord }) {
 
       {/* แถบเลือกใบ */}
       <div style={{ ...cardSt, marginBottom: 12 }}>
-        <div className="mgrid" style={{
+        <div className="mgrid qa-pick" style={{
           display: 'grid', gap: 10,
           gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(220px, 2fr) 150px 130px 110px 1fr',
           alignItems: 'end',

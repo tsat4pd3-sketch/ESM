@@ -47,12 +47,13 @@ export function RegStatRow({ children }) {
   return <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>{children}</div>;
 }
 
-/** `sortable` = ทุกหัวคอลัมน์กดเรียงได้เอง (`<SortTable>`) — ตารางที่ใช้ `RegSortTh` อยู่แล้วไม่ต้องใส่ */
-export function RegTable({ minWidth = 1080, oneLine = true, sortable = false, children }) {
+/** `cards` = มือถือวาดเป็นการ์ดต่อแถว (UI §6.83)
+    `sortable` = ทุกหัวคอลัมน์กดเรียงได้เอง (`<SortTable>`) — ตารางที่ใช้ `RegSortTh` อยู่แล้วไม่ต้องใส่ */
+export function RegTable({ minWidth = 1080, oneLine = true, sortable = false, cards = false, children }) {
   const Table = sortable ? SortTable : 'table';
   return (
     <div className="table-sticky" style={{ background: 'var(--card-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-      <Table className={oneLine ? 'tbl-line' : undefined} style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>{children}</Table>
+      <Table className={[oneLine && 'tbl-line', cards && 'm-cards'].filter(Boolean).join(' ') || undefined} style={{ width: '100%', borderCollapse: 'collapse', minWidth }}>{children}</Table>
     </div>
   );
 }

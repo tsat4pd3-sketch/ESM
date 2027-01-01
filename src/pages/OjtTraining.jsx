@@ -989,7 +989,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
       )}
       {loading ? <div style={{ textAlign: 'center', padding: 40, color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div> : (
         <div className="card table-sticky" style={{ overflowX: 'auto', padding: 0 }}>
-          <SortTable className="tbl-line" style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
+          <SortTable className="m-cards tbl-line" style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse' }}>
             <thead>
               <tr>
                 <th style={{ ...thStd, minWidth: 100, textAlign: 'center' }}>{tr('วันที่')}</th>
@@ -1015,7 +1015,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   </td>
                   <td style={{ ...tdStd, whiteSpace: 'nowrap', fontSize: 12 }}>{[t.section, t.department].filter(Boolean).join(' / ') || '—'}</td>
                   <td style={{ ...tdStd, fontSize: 12 }}>{t.trainer_name || '—'}</td>
-                  <td style={{ ...tdStd, textAlign: 'center', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{t.ojt_training_attendees?.length ?? 0}</td>
+                  <td style={{ ...tdStd, textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{t.ojt_training_attendees?.length ?? 0}</td>
                   {!pick.on && <td style={{ ...tdStdLast, textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <button type="button" onClick={() => handlePrint(t)} disabled={printing === t.id}
                       style={{ padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--blue-line)', marginRight: 6 }}>
@@ -1234,7 +1234,7 @@ ${printImgs.map((f, i) => attachData[i] ? `<div style="page-break-before:always;
                   );
                 })()}
                 <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--r-md)' }}>
-                  <SortTable className="tbl-line" style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse' }}>
+                  <SortTable className="m-cards tbl-line" style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ fontSize: 12 }}>
                         <th style={{ ...thStd, textAlign: 'left' }}>{tr('พนักงาน')}</th>

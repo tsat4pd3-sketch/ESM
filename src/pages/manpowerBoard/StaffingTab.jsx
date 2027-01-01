@@ -130,7 +130,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
         <>
           <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('สรุปต่อแผนก')}</div>
-            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('แผนก')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('กะที่เช็คแล้ว')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n('กะที่ขาดคน')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{trI18n(lineName ? 'ยืนจริง / std' : 'ยืนจริง / ในทะเบียน')}</th><th style={{ ...th, textAlign: 'right' }}>{trI18n(lineName ? 'ขาดจาก std (คน-กะ)' : 'ขาดคน (คน-กะ)')}</th>
@@ -141,7 +141,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
               <tbody>
                 {summary.map(sm => (
                   <tr key={sm.key}>
-                    <td style={{ ...td, fontWeight: 700, whiteSpace: 'normal', minWidth: 140 }}>{sm.name}{sm.noPlanShifts > 0 && <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 400 }}>⚠️ {sm.noPlanShifts} {trI18n('กะมีทีมที่ไม่มีแผนช่อง')}</div>}</td>
+                    <td style={{ ...td, fontWeight: 700, minWidth: 140, maxWidth: 480 }}>{sm.name}{sm.noPlanShifts > 0 && <div style={{ fontSize: 11, color: 'var(--amber)', fontWeight: 400 }}>⚠️ {sm.noPlanShifts} {trI18n('กะมีทีมที่ไม่มีแผนช่อง')}</div>}</td>
                     <td style={num}>{sm.shifts}</td>
                     <td style={num}>{sm.shifts ? `${sm.shortShifts} (${pct(sm.shortShifts / sm.shifts)})` : '–'}</td>
                     <td style={num}>{sm.shifts ? `${sm.onFloor} / ${lineName ? sm.seats : sm.registered} (${pct(sm.fill)})` : '–'}</td>
@@ -176,7 +176,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
 
           <div className="card" style={{ padding: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
             <div style={{ padding: '10px 12px', fontWeight: 800, borderBottom: '1px solid var(--border)' }}>{trI18n('คนมาน้อยแล้ว OEE เป็นอย่างไร')} <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted)' }}>{trI18n('(เทียบกะที่คนมาตามปกติ กับกะที่คนมาน้อยกว่าปกติ ของแผนกเดียวกัน)')}</span></div>
-            <SortTable style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <SortTable className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <th style={th}>{trI18n('แผนก')}</th>
                 <th style={{ ...th, textAlign: 'right' }}>{trI18n('ปกติ (คนยืนจริง/กะ)')}</th>
@@ -189,7 +189,7 @@ export function StaffingTab({ section, deptParam, today, nodes, employees, lines
                   const g = (x) => (x ? `${x.oee ?? '–'}% · ${x.p ?? '–'}% (${x.shifts} ${trI18n("กะ")})` : '–');
                   return (
                     <tr key={c.key}>
-                      <td style={{ ...td, fontWeight: 700, whiteSpace: 'normal', minWidth: 140 }}>{c.name}</td>
+                      <td style={{ ...td, fontWeight: 700, minWidth: 140, maxWidth: 480 }}>{c.name}</td>
                       <td style={num}>{c.normal == null ? '–' : `${Math.round(c.normal * 10) / 10} ${trI18n("คน")}`}</td>
                       <td style={num}>{g(c.usual)}</td>
                       <td style={num}>{g(c.low)}</td>

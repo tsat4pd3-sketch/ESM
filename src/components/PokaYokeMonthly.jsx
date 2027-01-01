@@ -194,7 +194,7 @@ export default function PokaYokeMonthly({ visibleLines = [], selLine, onLine }) 
                   {rep.rows.map(r => (
                     <tr key={r.device.id}>
                       <td style={{ ...cellBase, ...stickyCol }}>
-                        <div style={{ fontWeight: 700, color: r.device.is_active ? 'var(--text)' : 'var(--muted)' }}>
+                        <div style={{ fontWeight: 700, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: r.device.is_active ? 'var(--text)' : 'var(--muted)' }}>
                           {r.device.code ? `${r.device.code} · ` : ''}{r.device.name}{!r.device.is_active ? ` (${tr('ปิดใช้งาน')})` : ''}
                         </div>
                         {r.device.station && <div style={{ fontSize: 11, color: 'var(--muted)' }}><Icon glyph="📍" size="1em" /> {r.device.station}</div>}

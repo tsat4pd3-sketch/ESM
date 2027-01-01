@@ -72,7 +72,7 @@ export function ToastContainer() {
   if (!toasts.length) return null;
 
   return (
-    <div style={{ position: 'fixed', bottom: 'calc(24px + var(--mnav-h, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
+    <div className="toast-box" style={{ position: 'fixed', bottom: 'calc(24px + var(--mnav-h, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', pointerEvents: 'none' }}>
       {toasts.map(t => (
         <div key={t.id} onClick={() => remove(t.id)} title={tr('คลิกเพื่อปิด')}
           role={t.type === 'error' ? 'alert' : 'status'}

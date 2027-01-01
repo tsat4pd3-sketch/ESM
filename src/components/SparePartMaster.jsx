@@ -1329,7 +1329,7 @@ function CategoryModal({ cats, teams = [], onClose, onSaved }) {
         </div>
         <div style={{ display: 'grid', gap: 6 }}>
           {cats.map(c => (
-            <div key={c.key} style={{ display: 'flex', gap: 8, alignItems: 'center', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
+            <div key={c.key} className="row-wrap-m" style={{ display: 'flex', gap: 8, alignItems: 'center', background: 'var(--bg3-surf)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '7px 10px' }}>
               <span style={{ fontWeight: 800, minWidth: 34, color: c.color }}>{c.key}</span>
               <input defaultValue={c.icon || ''} onBlur={e => e.target.value !== (c.icon || '') && upd(c.key, { icon: e.target.value || null })} style={{ ...inp, width: 60 }} />
               <input defaultValue={c.label} onBlur={e => e.target.value !== c.label && upd(c.key, { label: e.target.value })} style={{ ...inp, flex: 1 }} />

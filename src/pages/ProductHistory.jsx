@@ -492,7 +492,7 @@ export default function ProductHistory() {
             {loading ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{trI18n('กำลังโหลด...')}</div> : rows.length === 0 ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>{trI18n('ไม่มีการผลิตในช่วงนี้')}</div> : (
             <div style={{ overflowX: 'auto' }}>
               <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>{trI18n("คลิกวันเพื่อแตกราย \"ไลน์·กะ\" · คลิกกะเพื่อแตกรายใบ")}</div>
-              <table className="rec-list table-sticky" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
+              <table className="m-cards rec-list table-sticky" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
                 <thead><tr>
                   <th style={th}>{trI18n('วัน → ไลน์·กะ → ใบ')}</th>
                   <th style={{ ...th, textAlign: 'right' }}>{trI18n('ใบ')}</th>

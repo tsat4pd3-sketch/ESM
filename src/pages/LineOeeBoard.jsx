@@ -482,7 +482,7 @@ export default function LineOeeBoard() {
         <>
           {/* แถว 1: Overall + เทรนด์ */}
           <div style={rowSt(1.15)}>
-            <div style={{ ...card, flex: tv ? '0 0 380px' : '0 0 250px', display: 'flex', flexDirection: 'column' }}>
+            <div className="oee-side" style={{ ...card, flex: tv ? '0 0 380px' : '0 0 250px', display: 'flex', flexDirection: 'column' }}>
               <div style={capSt}>Overall OEE ({DAYS_KPI} {tr("วัน")})</div>
               <div style={{ fontSize: tv ? 108 : 'clamp(44px,4.5vw,62px)', fontWeight: 900, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums',
                 color: C.overall == null ? 'var(--muted)' : C.overall >= C.tgt ? 'var(--green)' : C.overall >= C.tgt - 10 ? 'var(--amber)' : 'var(--red)' }}>
@@ -508,7 +508,7 @@ export default function LineOeeBoard() {
                 แค่ซ่อนอยู่แถบเล็กท้ายจอ ตัวเลขใหญ่สุดบนจอ (72.0%) คือค่าเฉลี่ย 7 วัน ไม่ใช่ตอนนี้
                 → เพิ่มการ์ด "ตอนนี้ (Live)" ให้เห็นคู่กันชัดๆ ตั้งแต่แถวบนสุด (แถบท้ายจอเดิมยังอยู่
                 เป็นรายละเอียด/เหตุผลกำกับ) — ที่มาข้อมูลเหมือนเดิมทุกอย่าง (C.activeDt/C.hasOpen/C.liveNow) */}
-            <div style={{ ...card, flex: tv ? '0 0 330px' : '0 0 220px', display: 'flex', flexDirection: 'column' }}>
+            <div className="oee-side" style={{ ...card, flex: tv ? '0 0 330px' : '0 0 220px', display: 'flex', flexDirection: 'column' }}>
               <div style={capSt}>{tr('ตอนนี้ (Live)')}</div>
               {C.activeDt.length ? (
                 <>

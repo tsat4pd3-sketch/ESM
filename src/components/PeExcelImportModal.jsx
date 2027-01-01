@@ -217,12 +217,12 @@ export default function PeExcelImportModal({ sets = [], currentSetId = '', onClo
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
           {FILES.map((f) => (
-            <div key={f.key} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 10, background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border)' }}>
+            <div key={f.key} className="row-wrap-m" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 10, background: 'var(--bg2-surf)', borderRadius: 'var(--r-md)', border: '1px solid var(--border)' }}>
               <div style={{ minWidth: 190 }}>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>{tr(f.label)}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{tr(f.hint)}</div>
               </div>
-              <input type="file" accept=".xlsx,.xlsm" style={{ width: 'auto', flex: 1, fontSize: 11.5 }}
+              <input type="file" accept=".xlsx,.xlsm" className="full-m" style={{ width: 'auto', flex: 1, fontSize: 11.5 }}
                 onChange={(e) => setFiles({ ...files, [f.key]: e.target.files?.[0] || null })} />
             </div>
           ))}
