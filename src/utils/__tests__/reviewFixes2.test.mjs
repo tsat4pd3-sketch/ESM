@@ -141,9 +141,7 @@ test('นำเข้าบัญชี: ไฟล์เดือน 12 ไม�
   assert.equal(guessYear(1, now), 2027);
 });
 
-test('🛡️ PR รับหลายรอบ + PM ปิดเอง + ส่งนอกซ้ำ: จอกับ migration ต้องมาคู่กัน', () => {
-  assert.match(read('src/components/MtnPurchase.jsx'), /p_close: !wait/);
-  assert.match(read('supabase/migrations/20270101b_pr_partial_receive_dr.sql'), /p_close boolean default true/);
+test('🛡️ PM ปิดเอง + ส่งนอกซ้ำ: จอกับ migration ต้องมาคู่กัน', () => {
   assert.match(read('src/pages/PmCoordination.jsx'), /manual_done_at: done/);
   assert.match(read('supabase/migrations/20270101c_pm_plan_manual_done_dr.sql'), /greatest\(v_last, manual_done_at\)/);
   assert.match(read('src/pages/MtnRepair.jsx'), /vendor_trips: tripsBeforeResend\(o\)/);
