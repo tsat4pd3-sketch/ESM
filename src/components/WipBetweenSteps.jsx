@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, useCallback, useMemo } from 'react';
+import EqualCols, { eqTable } from './EqualCols';
 import SortTable from './SortTable';
 import { supabaseDR } from '../supabaseClient';
 import { loadProductionLines } from '../utils/useProductionLines';
@@ -217,7 +218,9 @@ export default function WipBetweenSteps() {
               </div>
             )}
             <div style={{ overflowX: 'auto', borderTop: '1px solid var(--border)' }}>
-              <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <SortTable className="m-cards tbl-line" style={{ ...eqTable(950), fontSize: 12.5 }}>
+                {/* บางสายไม่มีช่อง "ต้องทำเพิ่ม" — ยกที่ว่างให้ช่องก่อนหน้า 2 ช่องแรกจึงยังตรงกัน */}
+                <EqualCols w={[32, 30, net ? 20 : 32, net && 12, !pick.on && 10]} />
                 <thead>
                   <tr style={{ color: 'var(--muted)', fontSize: 11, textAlign: 'left' }}>
                     <th style={{ padding: '4px 8px' }}>{tr('ขั้น (OP)')}</th>

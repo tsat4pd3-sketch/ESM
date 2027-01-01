@@ -8,6 +8,7 @@
    กฎการนับทั้งหมดอยู่ใน `src/utils/partLevelCoverage.js` (pure + เทส) — ห้ามนับเองในไฟล์นี้       */
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
+import EqualCols, { eqTable } from './EqualCols';
 import { supabaseDR } from '../supabaseClient';
 import { loadLinesRes } from '../utils/useProductionLines';
 import { loadProductsMaster } from '../utils/useProducts';
@@ -153,7 +154,8 @@ export default function PartLevelCoveragePanel() {
                   </div>
                 </div>
                 <div style={{ display: folded ? 'none' : undefined, overflowX: 'auto' }}>
-                  <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <table className="tbl-line" style={eqTable(680)}>
+                    <EqualCols w={[5, 42, [13, 'mat-col'], 15, 25]} />
                     <thead>
                       <tr style={{ background: 'var(--bg2)' }}>
                         {[['#', 'left'], [tr("ชิ้นงาน"), 'left'], ['MAT SAP', 'left'], [tr("คงเหลือหน้าไลน์"), 'right'], [tr("จุดเรียกเติม"), 'left']].map(([h, al]) => (

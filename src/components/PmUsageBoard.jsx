@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useMemo } from 'react';
+import EqualCols, { eqTable } from './EqualCols';
 import SortTable from './SortTable';
 import { Link } from 'react-router-dom';
 import { supabaseDR } from '../supabaseClient';
@@ -199,7 +200,8 @@ export default function PmUsageBoard({ daily = [], lines = [], plans = [], today
                     <tr style={{ background: 'var(--bg2)', cursor: 'default' }}>
                       <td colSpan={8} style={{ padding: '6px 10px 10px 26px' }}>
                         {!r.eq.length ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>{tr('ไลน์นี้ยังไม่มีอุปกรณ์ลงทะเบียนในระบบ (ตั้งได้ที่ ทะเบียนเครื่องจักร)')}</div> : (
-                          <SortTable style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                          <SortTable style={{ ...eqTable(820), fontSize: 12 }}>
+                            <EqualCols w={[24, 11, 24, 11, 14, 16]} />
                             <thead>
                               <tr style={{ color: 'var(--muted)', textAlign: 'left' }}>
                                 {[tr("อุปกรณ์"), tr("ชนิด"), tr("ยอดตั้งแต่ PM ล่าสุด"), tr("เกณฑ์ PM"), tr("ความคืบหน้า"), tr("คาดถึงเกณฑ์")].map(h => <th key={h} style={{ padding: '4px 8px', fontWeight: 700 }}>{tr(h)}</th>)}

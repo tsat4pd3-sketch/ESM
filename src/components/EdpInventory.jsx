@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import EqualCols, { eqTable } from './EqualCols';
 import { supabaseDR } from '../supabaseClient';
 import { fetchAllPages } from '../utils/fetchByIds';
 import { outstandingByVendor } from '../utils/plating';
@@ -61,7 +62,8 @@ export default function EdpInventory() {
             <b style={{ fontSize: 14 }}>{g.vendor}</b>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{fmt(g.open)} {tr('ชิ้น')} · {g.orders} {tr('ใบ')}{g.leadDays != null ? ` · lead time ${g.leadDays} ${tr('วัน')}` : ''}</span>
           </div>
-          <table className="tbl-line" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+          <table className="tbl-line" style={eqTable(760)}>
+            <EqualCols w={[41, 15, 10, 11, 10, 13]} />
             <thead>
               <tr>
                 <th style={th}>{tr('งานหลังชุบ')}</th>

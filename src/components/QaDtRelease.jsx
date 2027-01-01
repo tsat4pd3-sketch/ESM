@@ -12,6 +12,7 @@
    🔴 อ่านไม่ได้ = เขียนบนจอ ห้ามโชว์ 0 · ชนเพดาน = "อย่างน้อย" · ซ่อนตามขอบเขต = บอกจำนวน
    ด่านจริงฝั่ง DB = trigger `trg_dt_qa_hold` (DR) · migration 20261207b_dt_qa_release_dr.sql */
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import EqualCols, { eqTable } from './EqualCols';
 import SortTable from './SortTable';
 import { Link } from 'react-router-dom';
 import { supabase, supabaseDR } from '../supabaseClient';
@@ -144,7 +145,8 @@ export default function QaDtRelease() {
       {list.length === 0 ? (
         <div style={{ padding: '0 12px 12px', fontSize: 12, color: 'var(--muted)' }}>{tr('ไม่มีรายการ')}</div>
       ) : (
-        <SortTable className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+        <SortTable className="m-cards tbl-line" style={{ ...eqTable(1220), fontSize: 12 }}>
+          <EqualCols w={[21.5, 13, 12.5, 21.5, 15, 6, 10.5]} />
           <thead>
             <tr style={{ background: 'var(--bg2)', textAlign: 'left' }}>
               {[tr('ไลน์ / กะ'), tr('ประเภท'), tr('เครื่อง / ชิ้นงาน'), tr('เวลา'), tr('รายละเอียด'), tr('ผู้ลง'), ''].map((h, i) => (

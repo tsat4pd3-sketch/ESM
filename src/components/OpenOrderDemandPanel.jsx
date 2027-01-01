@@ -5,6 +5,7 @@
    🔴 อ่านอย่างเดียว — ไม่ออกใบเบิก/ใบขอซื้อ (ตอนปิดใบ trigger `fn_explode_child_demand` ยังทำเหมือนเดิม) */
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import EqualCols, { eqTable } from './EqualCols';
 import { supabaseDR } from '../supabaseClient';
 import { loadProductsMaster } from '../utils/useProducts';
 import { fetchAllPages, fetchByIds } from '../utils/fetchByIds';
@@ -121,7 +122,8 @@ export default function OpenOrderDemandPanel({ q = '' }) {
               {line || tr("(ไม่ระบุไลน์)")} <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--muted)' }}>· {rs.length} {tr('ชิ้นส่วน')}</span>
             </div>
             <div style={{ overflowX: 'auto' }}>
-              <table className="m-cards tbl-line" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <table className="m-cards tbl-line" style={eqTable(1100)}>
+                <EqualCols w={[37.5, 8.5, 8.5, 19, 7.5, 19]} />
                 <thead>
                   <tr>
                     {[[tr("ชิ้นส่วน"), 'left'], [tr("ต้องใช้"), 'right'], [tr("หน้าไลน์มี"), 'right'], [tr("ต้องส่งเพิ่ม"), 'right'], [tr("STORE มี"), 'right'], [tr("จากใบผลิต"), 'left']].map(([h, al]) => (

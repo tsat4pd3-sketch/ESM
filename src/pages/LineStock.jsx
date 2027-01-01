@@ -1,4 +1,5 @@
 import useIsMobile from '../utils/useIsMobile';
+import EqualCols, { eqTable } from '../components/EqualCols';
 import useTightRow from '../utils/useTightRow';
 import { createPortal } from 'react-dom';
 import { useState, useEffect, useContext, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
@@ -898,7 +899,8 @@ function StockTab({ role, scope, mat = null, navTab = null, navPath = '/line-sto
                   {/* 🧾 คอลัมน์ตามใบ Monitor Stock ของทีมวางแผน (13/10): ลำดับ · รูป · ชิ้นงาน · STD/กล่อง · MAX · MIN · คงเหลือ
                       ชื่อชิ้นงานต้องผ่าน <MatLabel> (Part No. → ชื่อ → MAT SAP) — ห้ามเรียงเอง (ด่าน matOrderSweep) */}
                   <div style={{ overflowX:'auto', display: folded ? 'none' : undefined }}>
-                    <SortTable className="m-cards tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
+                    <SortTable className="m-cards tbl-line" style={eqTable(1120)}>
+                      <EqualCols w={[4, 6.5, 32, [8.5, 'mat-col'], 8, 5.5, 5.5, 9.5, 15.5, canIssue && 8]} />
                       <thead>
                         <tr style={{ background:'var(--core-head)' }}>
                           {[['#','left'],[tr("รูป"),'left'],[tr("ชิ้นงาน"),'left'],['MAT SAP','left'],[tr("STD/กล่อง"),'right'],['MAX','right'],['MIN','right'],[tr("คงเหลือ (ชิ้น)"),'right'],[tr("สถานะ"),'left']].map(([h, al], idx, arr) => (
@@ -1442,7 +1444,8 @@ function DeliveryRoundsTab({ canEdit, fullName, scope }) {
                 <span style={{ fontSize:11, color:'var(--muted)' }}>{rndList.length} {tr('รอบ')}</span>
               </div>
               <div style={{ overflowX:'auto' }}>
-                <SortTable className="m-cards tbl-line" style={{ width:'100%', borderCollapse:'collapse' }}>
+                <SortTable className="m-cards tbl-line" style={eqTable(860)}>
+                  <EqualCols w={[11, 8, 10, 9, 10, 10, 10, 32, canEdit && !pick.on && 9]} />
                   <thead>
                     <tr style={{ background:'var(--core-head)' }}>
                       {[tr("กะ"),tr("รอบที่"),tr("ตัดยอด"),tr("เตรียม"),tr("ส่ง"),tr("จุด"),tr("เสร็จ~"),tr("หมายเหตุ")].map((h, idx, arr) => (
