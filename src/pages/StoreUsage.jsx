@@ -111,8 +111,8 @@ export default function StoreUsage() {
   const changeTab = (t) => { setTab(t); setQ(''); };
   const refresh = () => { setTick(t => t + 1); toast.success(tr('รีเฟรชข้อมูลแล้ว')); };
 
-  const needCc = tab === 'dashboard' || tab === 'issue' || (tab === 'receive' && sec === 'booking') || (tab === 'stock' && (sec === 'minmax' || (sec === 'count' && !store)));
-  const mustCc = (tab === 'issue' && sec === 'shop') || (tab === 'receive' && sec === 'booking') || (tab === 'stock' && sec === 'count');
+  const needCc = tab === 'dashboard' || (tab === 'issue' && sec !== 'shop') || (tab === 'receive' && sec === 'booking') || (tab === 'stock' && (sec === 'minmax' || (sec === 'count' && !store)));
+  const mustCc = (tab === 'receive' && sec === 'booking') || (tab === 'stock' && sec === 'count');
   const lead = (
     <>
       {secs.length > 0 && <Segmented label={tr('หน้าย่อย')} value={sec} onChange={v => patchSp({ sec: v, req: '', at: '' })} options={secs} />}
@@ -125,6 +125,10 @@ export default function StoreUsage() {
   );
   const dept = cc ? ccLabel(ccRows, cc) : '';
   const c = { lead, cc, dept, q, tick, homeSection, fullName };
+  /* 🛒 เลือกของ: หน่วยงานที่ "เบิกให้ได้" (ตะกร้า) แยกจากหน่วยงานที่ "เปิดดู" (แถบกรองของหน้านั้น) — ใครก็ดูได้ทุกหน่วยงาน */
+  const units = useMemo(() => [...new Set([...(respCostCenters || []), ...(ccRows || []).filter(r => r.is_active !== false).map(r => String(r.code).trim())])].filter(x => canDept(x)), [respCostCenters, ccRows, canDept]);
+  const shopCc = reqId ? cc : (units.includes(cc) && cc) || (respCostCenters || []).find(x => units.includes(x)) || (units.length === 1 ? units[0] : '') || (respCostCenters || [])[0] || '';
+  const shopBlock = shopCc || !canBook ? why(shopCc, canBook, 'หัวหน้ากลุ่มขึ้นไปเท่านั้นที่เบิก/จองได้ (สิทธิ์ su:book)') : units.length ? '' : tr('ยังไม่ได้ตั้งหน่วยงานของคุณ — แจ้งผู้ดูแลระบบให้ตั้ง Cost Center ที่ดูแล');
   const deptBlock = why(cc, canBook, 'หัวหน้ากลุ่มขึ้นไปเท่านั้นที่เบิก/จองได้ (สิทธิ์ su:book)');
   const editDoc = (d) => { setCc(d.cost_center); patchSp({ tab: 'issue', sec: 'shop', req: d.id, cc: '' }); };
 
@@ -136,7 +140,8 @@ export default function StoreUsage() {
         {tab !== 'dashboard' && keepers.err && <Notice tone="warn">{tr('อ่านรายชื่อผู้ดูแลไม่ได้ — ฐานข้อมูลยังตัดสินสิทธิ์ตามปกติ')}</Notice>}
         {tab === 'dashboard' && (cc && !stat ? <DeptView {...c} /> : <StoreDashboard {...c} setCc={pickCc} />)}
 
-        {tab === 'issue' && sec === 'shop' && <ShopTab key={`${cc}|${reqId}`} {...c} reqId={reqId} can={canDept(cc)} block={deptBlock} onSent={() => patchSp({ sec: 'docs', req: '' })} />}
+        {tab === 'issue' && sec === 'shop' && <ShopTab {...c} cc={shopCc} dept={shopCc ? ccLabel(ccRows, shopCc) : ''} units={units} onUnit={pickCc} linkCc={sp.get('cc') || ''} ccRows={ccRows} reqId={reqId}
+          can={shopCc ? canDept(shopCc) : units.length > 0} block={shopBlock} onSent={() => patchSp({ sec: 'docs', req: '' })} />}
         {tab === 'issue' && sec === 'docs' && <DocsTab {...c} ccRows={ccRows} uid={uid} keeper={keeper} canRow={canDept} onEditDoc={editDoc} />}
 
         {tab === 'receive' && sec === 'booking' && <BookingTab {...c} month={month} can={canDept(cc)} block={deptBlock} />}

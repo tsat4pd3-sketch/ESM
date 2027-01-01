@@ -21,7 +21,7 @@ const rl = (id, request_id, k, qty, mv) => ({ ...line(id, k, qty, mv), request_i
 const tx = (id, cost_center, k, kind, cc_delta, store_delta, note, day) => ({ id, cost_center, item_id: `it-${k}`, kind, cc_delta, store_delta, cc_bal: null, store_bal: null, unit_price: IT[k].unit_price, value: kind === 'issue' && IT[k].unit_price != null ? cc_delta * IT[k].unit_price : null, ref_kind: null, note, by_name: P('ผู้บันทึก'), created_at: `2026-12-${day}T03:00:00Z`, su_items: { ...IT[k] } })
 export const SU_ROWS = {
   cost_centers: CC.map(([code, name], i) => ({ id: `cc-${i}`, code, name, is_active: true, sort_order: i })),
-  su_items: Object.entries(IT).map(([k, v]) => ({ id: `it-${k}`, ...v })),
+  su_items: Object.entries(IT).map(([k, v]) => ({ id: `it-${k}`, ...v, su_cc_items: [{ count: CC.filter(([, , o]) => o[k]).length }] })),   // count = embed `su_cc_items(count)` ของหน้าเลือกของ
   su_cc_items: CC.flatMap(([cc, , o]) => Object.entries(o).map(([k, [on_hand, max_qty, min_qty]]) => ({ id: `ci-${cc}-${k}`, cost_center: cc, item_id: `it-${k}`, on_hand, max_qty, min_qty, dept_label: null, su_items: { ...IT[k] } }))),
   su_budgets: [{ cost_center: '214101', month: '2027-02', amount: 2000 }, { cost_center: '214101', month: '2027-01', amount: 9000 }, { cost_center: '214101', month: '2026-12', amount: 8000 }],
   su_bookings: [
