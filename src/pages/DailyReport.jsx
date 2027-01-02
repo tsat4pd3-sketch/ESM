@@ -47,7 +47,7 @@ import { registryFailText } from '../utils/useMasterRows';
 import StoreLotQueue from '../components/StoreLotQueue';
 import LineWipPanel from '../components/LineWipPanel';
 import LinePartCallPanel from '../components/LinePartCallPanel';
-import { breakBandTitle, breakBandName, QBIN_EMBED, sumDefectQty, breakIntervalsIn, ctForMat, overlapMinutesWith, shiftFrameOf, clampWinToShift, policyBreakOverlapMin, affectsLanesMap, computeSessionOee, sumSuspectPending, dtCategoryOf, sessionProducedQty, ngByMatFrom, matRawWindow, sumReworkPending, isTrialDefect, producedTotalCount, shiftStartDate, breakBandsIn, orderCloseMs } from '../utils/oee';
+import { breakBandTitle, breakBandName, QBIN_EMBED, sumDefectQty, breakIntervalsIn, ctForMat, overlapMinutesWith, shiftFrameOf, clampWinToShift, policyBreakOverlapMin, affectsLanesMap, computeSessionOee, sumSuspectPending, dtCategoryOf, sessionProducedQty, ngByMatFrom, matRawWindow, sumReworkPending, isTrialDefect, producedTotalCount, shiftStartDate, breakBandsIn, orderCloseMs, orderPlanQty } from '../utils/oee';
 import { planMatTimeWrites, MAT_TIME_SKIP_OPEN } from '../utils/matTimeEdit';
 import { shiftWindow, resolveShiftTime, checkCloseTime, fmtOffset, checkShiftTime, windowLabel, MAX_SHIFT_MIN, dtCoverMin } from '../utils/shiftWindow';
 import { handoverOf, handoverBlockText, sessionLabel as hoSessionLabel } from '../utils/sessionHandover';
@@ -3895,7 +3895,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
             {/* Per-product breakdown — กะเดียวอาจผลิตหลาย MAT.NO จึงต้องแยกสรุปรายชิ้นงาน ไม่รวมเป็นก้อนเดียว */}
             {(() => {
               // ยอดชิ้นจริงรวม (สำหรับ INPUT/material — ต้องเบิกตามจำนวนชิ้นจริง ไม่ใช่คู่)
-              const totalTargetPieces = prodOrders.reduce((s, o) => s + o.qty, 0);
+              const totalTargetPieces = prodOrders.reduce((s, o) => s + orderPlanQty(o), 0);
               const totalNg = defectLogs.reduce((s, d) => s + (d.qty_ng || 0) + (d.qty_suspect || 0), 0);
               const totalInputNeeded = totalTargetPieces + totalNg;
               /* 🔴 "ยอดผลิต" = ทุกชิ้นที่เครื่องทำออกมา (oee.js §7.2.2 · คำสั่ง user 25/11)
@@ -3908,7 +3908,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
               const productRows = matNos.map(matNo => {
                 const orders    = prodOrders.filter(o => o.mat_no === matNo);
                 const orderIds  = new Set(orders.map(o => o.id));
-                const target    = orders.reduce((s, o) => s + o.qty, 0);
+                const target    = orders.reduce((s, o) => s + orderPlanQty(o), 0);   // เป้า = สูตรกลาง oee §6.1 (ใบที่ยกไปกะอื่นนับเท่าที่ทำในกะนี้)
                 // ใบที่ยังเปิด (manual + สแกนที่กรอกยอดระหว่างทาง) นับยอดที่ทำไปแล้วด้วย —
                 // ต้องนับให้ตรงกับ FactoryMap/OEE/MorningMeeting ที่ใช้สูตร confirmed ? qty_ok : qty_actual อยู่แล้ว
                 // ใบสแกนที่ยังไม่กรอก qty_actual = null → บวก 0 เหมือนเดิม (พฤติกรรมเดิมไม่เปลี่ยน)
@@ -3950,7 +3950,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
               const nullMatProduced = nullMat.filter(o => o.status === 'confirmed').reduce((s, o) => s + o.qty, 0)
                 + nullMat.filter(o => o.status === 'open').reduce((s, o) => s + (o.qty_actual || 0), 0)
                 + nullMat.filter(o => ['carry_over', 'imported'].includes(o.status)).reduce((s, o) => s + (o.qty_actual || 0), 0);
-              const totalTarget    = pt.target + nullMat.reduce((s, o) => s + o.qty, 0);
+              const totalTarget    = pt.target + nullMat.reduce((s, o) => s + orderPlanQty(o), 0);
               const totalConfirmed = pt.produced + nullMatProduced;
               /* 🔴 ยอดผลิต = ยอดดี + ชิ้นที่ยังไม่ใช่ของดี · `pcsNgNoMat` = ของเสียที่ไม่ผูกใบ
                  (ชี้ MAT ไม่ได้ ⇒ เข้า %P ไม่ได้ แต่เครื่องทำมันออกมาจริง ⇒ เข้ายอดผลิต) */
@@ -5521,7 +5521,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   if (!matNos.length) return null;
                   const rows = matNos.map(matNo => {
                     const orders = prodOrders.filter(o => o.mat_no === matNo);
-                    const target = orders.reduce((s, o) => s + o.qty, 0);
+                    const target = orders.reduce((s, o) => s + orderPlanQty(o), 0);
                     // นับยอด confirmed เต็มเป้า + qty_actual ของ carry_over/cancelled (กรอกเองโดย leader ตอนปิดกะ)
                     // ให้ตรงกับยอดรวม selSession.actual_qty ด้านบน ไม่งั้นจะเห็นเป็น 0 ทั้งที่ความจริงผลิตไปแล้ว
                     const qty = orders.reduce((s, o) => s + (o.status === 'confirmed' ? o.qty : (o.qty_actual || 0)), 0);
@@ -6104,7 +6104,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                   if (!matNos.length) return null;
                   const rows = matNos.map(matNo => {
                     const orders = prodOrders.filter(o => o.mat_no === matNo);
-                    const target = orders.reduce((s, o) => s + o.qty, 0);
+                    const target = orders.reduce((s, o) => s + orderPlanQty(o), 0);
                     const confirmedQty = orders.filter(o => o.status === 'confirmed').reduce((s, o) => s + o.qty, 0);
                     const openQty = orders.filter(o => o.status === 'open').reduce((s, o) => s + (parseInt(carryQtyActual[o.id]) || 0), 0);
                     const orderIds = new Set(orders.map(o => o.id));

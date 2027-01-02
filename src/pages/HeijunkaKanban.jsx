@@ -388,12 +388,14 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
     (lineName) => canWriteUnit(opCtx, lineMap[lineName]?.section),
     [opCtx, lineMap]);
   /** ด่านของทุกปุ่มที่สั่งงานในคิว — คืน true = ผ่าน · false = เตือนแล้ว หยุดตรงนั้น */
-  const okToOperate = useCallback((lineName, what) => {
+  const okToOperate = useCallback((lineName, what, { store = false } = {}) => {
     const w = lineWrite(lineName);
     if (w.ok) return true;
+    // `store` = งานที่สโตร์เป็นคนทำ (รับล็อต/สั่งซื้อ/รับของเข้าคลัง) ⇒ คนของหน่วยที่ดูแลคลังทำได้แม้ไม่ใช่ไลน์ตัวเอง
+    if (store && lineMap[RECEIPT_LINE]?.section && lineWrite(RECEIPT_LINE).ok) return true;
     toast.info(writeBlockText(w, { what: what || tr("ใบของไลน์นี้") }));
     return false;
-  }, [lineWrite]);
+  }, [lineWrite, lineMap]);
   const [parentChildrenMap, setParentChildrenMap] = useState({}); // parent → [children]
   // ── ตู้ Kanban รวม: Rack Center (ภาชนะ + packaging) ──
   const [rackRequests, setRackRequests] = useState([]);
@@ -658,7 +660,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       if (recvQty !== lotQty && !String(adj.reason || '').trim()) { toast.error(tr('ยอดไม่ตรงกับขนาดล็อต — ต้องใส่เหตุผล')); return; }
     }
     const diffNote = adj && recvQty !== lotQty ? ` · ${tr("ยอดไม่ตรง")}: ${tr("ล็อต")} ${lotQty} ${tr("นับได้")} ${recvQty} — ${String(adj.reason).trim()}` : '';
-    if (!okToOperate(lot?.line_name, 'ใบล็อตของไลน์นี้')) return;
+    if (!okToOperate(lot?.source_line, 'ใบล็อตของไลน์นี้', { store: true })) return;
     setPullBusy(lot.id);
     try {
       /* compare-and-swap: เดินหน้าได้เฉพาะจากสถานะที่เราเห็นตอนกดเท่านั้น
@@ -773,11 +775,12 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
   const advancePurchase = async (g, next) => {
     if (!opsGuard()) return;   // 🔴 /heijunka = monitor · เขียนได้เฉพาะโหมด ops (/line-stock)
     if (!g?.first_id || g.status === next) return;
-    if (!okToOperate(g?.line_name, 'ใบขอซื้อของไลน์นี้')) return;
     setPullBusy(g.first_id);
     const { data: pr, error: eFetch } = await supabaseDR.from('purchase_requests')
       .select('*').eq('id', g.first_id).maybeSingle();
     if (eFetch || !pr) { toast.error(eFetch?.message || tr("ไม่พบใบสั่งซื้อใบนี้แล้ว")); setPullBusy(null); await loadPull(); return; }
+    // ตัดสินจาก dest_line ของใบจริง — การ์ดรวมหลายใบ ไลน์บนการ์ดเป็นแค่ตัวอย่าง
+    if (!okToOperate(pr.dest_line, 'ใบขอซื้อของไลน์นี้', { store: true })) { setPullBusy(null); return; }
     try {
       const patch = { status: next };
       if (next === 'ordered')  { patch.ordered_by = fullName || 'จัดซื้อ'; patch.ordered_at = new Date().toISOString(); }
@@ -2052,6 +2055,7 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
         <PurchaseBulkModal
           group={bulkBuy.g} next={bulkBuy.next} nextLabel={bulkBuy.label} count={!!bulkBuy.count}
           fullName={fullName} workDate={workDate}
+          okToOperate={line => okToOperate(line, 'ใบขอซื้อของไลน์นี้', { store: true })}
           onClose={() => setBulkBuy(null)}
           onDone={async () => { await loadPull(); await load(); }}
         />

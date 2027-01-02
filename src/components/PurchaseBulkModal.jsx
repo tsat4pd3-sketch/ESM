@@ -43,7 +43,7 @@ import BusyButton from './BusyButton';
 const IN_CHUNK = 120;                       // กฎโปรเจค: .in() แบ่งก้อนละ 120 กัน URL ยาวเกิน
 const fmt = (n) => (Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-export default function PurchaseBulkModal({ group, next, nextLabel, fullName, workDate, onClose, onDone, count = false }) {
+export default function PurchaseBulkModal({ group, next, nextLabel, fullName, workDate, onClose, onDone, okToOperate, count = false }) {
   const [slips, setSlips]   = useState(null);   // null = ยังโหลด
   const [err, setErr]       = useState('');
   const [take, setTake]     = useState('');     // จำนวนใบที่จะเลื่อน (ว่าง = ทั้งหมด)
@@ -187,6 +187,8 @@ export default function PurchaseBulkModal({ group, next, nextLabel, fullName, wo
 
   const run = async () => {
     if (!picked.length || busy) return;
+    // ด่านขอบเขตหน่วยงาน — ทุกไลน์ปลายทางของใบที่เลือกต้องเป็นของเรา (ตัวเตือนอยู่ใน okToOperate ของหน้าแม่)
+    if (okToOperate && ![...new Set(picked.map(s => s.dest_line || ''))].every(d => okToOperate(d))) return;
     if (countMode && (countErr || !alloc)) { toast.error(countErr || tr('ยอดไม่ถูกต้อง')); return; }
     setBusy(true);
     if (countMode) { try { await runCount(); } finally { setBusy(false); } return; }

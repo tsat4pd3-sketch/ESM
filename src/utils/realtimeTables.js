@@ -49,6 +49,7 @@ export const REALTIME_TABLES = {
   meeting_action_items:    'main',
   notifications:           'main',
   qa_fme_obligations:      'main',
+  qa_inspection_sheets:    'main',   // เพิ่ม 02/01/2027 — ป้ายชิ้นแรกไม่ผ่าน · อยู่ใน publication Main แล้ว (ตรวจ 02/01/2027)
   role_permissions:        'main',
   wip_replenish_requests:  'main',   // เพิ่ม 12/10 — จอ TV สโตร์ "ไลน์เรียกของ" · อยู่ใน publication Main แล้ว (ตรวจ 12/10)
 };
