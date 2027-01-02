@@ -35,7 +35,7 @@ import { useFieldCheck } from '../../components/Field';
 /* กฎค่าผิด/ถูก (UI §6.63) — step = บังคับเฉพาะปุ่มของขั้นนั้น (ส่งตรวจ / ปิดใบ) บันทึกระหว่างทางได้ตามเดิม */
 const CAPA_RULES = {
   title: { required: true },
-  d5_corrective: { required: true, step: true, msg: 'กรอก D5 มาตรการแก้ไขถาวรก่อนส่งตรวจ' },
+  d5_corrective: { required: true, step: true, msg: 'กรอก D5 มาตรการแก้ไขถาวรก่อนส่งตรวจหรือปิดใบ' },
   effectiveness: { required: true, step: true, msg: 'กรอกผลตรวจประสิทธิผลก่อนปิด' },
   pe_review_status: { step: true }, pe_review_note: { step: true },
 };
@@ -185,16 +185,17 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
     const newCapaNo = f.id ? null : await nextDocNo('qa_capa', 'capa_no', 'CAPA');
     if (!f.id && !newCapaNo) { toast.error(trI18n("ออกเลขที่ CAPA ไม่สำเร็จ — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง")); return; }
     const write = async (p) => (f.id
-      ? supabase.from('qa_capa').update(p).eq('id', f.id)
+      ? supabase.from('qa_capa').update(p).eq('id', f.id).eq('status', detail.status).select('id')   // สถานะต้องยังเป็นตัวที่เปิดดูอยู่ (กันทับใบที่คนอื่นปิด/ส่งตรวจไปแล้ว)
       : supabase.from('qa_capa').insert({ ...p, capa_no: newCapaNo, created_by: fullName || null }));
-    let { error } = await write(payload);
+    let { data: wrote, error } = await write(payload);
     if (error?.code === '42703' && EFF_COLS.some((c) => c in payload)) {
       const slim = { ...payload };
       EFF_COLS.forEach((c) => delete slim[c]);
-      ({ error } = await write(slim));
-      if (!error) toast.error(trI18n("บันทึกแล้ว แต่ยังเก็บ \"ผลวัดประสิทธิผล\" ไม่ได้ — ยังไม่ได้ apply migration 20260818_capa_effectiveness (แจ้ง admin)"));
+      ({ data: wrote, error } = await write(slim));
+      if (!error && (!f.id || wrote?.length)) toast.error(trI18n("บันทึกแล้ว แต่ยังเก็บ \"ผลวัดประสิทธิผล\" ไม่ได้ — ยังไม่ได้ apply migration 20260818_capa_effectiveness (แจ้ง admin)"));
     }
     if (error) { toast.error(`${trI18n("บันทึกไม่สำเร็จ")}: ${error.message}`); return; }
+    if (f.id && !wrote?.length) { toast.error(trI18n('ยังไม่ได้บันทึก — ใบนี้ถูกคนอื่นเปลี่ยนสถานะไปแล้ว หรือคุณไม่มีสิทธิ์แก้ · ปิดแล้วเปิดใบใหม่')); load(); return; }
     // แจ้งเฉพาะตอน "เปิดใบใหม่" — แก้ระหว่างทาง/ปิดใบไม่ต้องเด้งซ้ำ
     if (!f.id) notifyEvent({
       event: 'qa_capa_opened', type: 'info', ref_table: 'qa_capa',
@@ -398,7 +399,7 @@ export function CAPATab({ newRef, canRecord, canManage, prefill, onPrefillDone, 
               )}
               {canManage && detail.id && (
                 <button style={btnSt('var(--green)')} onClick={async () => {
-                  if (!fc.attempt(['title', 'effectiveness', 'pe_review_status', 'pe_review_note'])) return;
+                  if (!fc.attempt(['title', 'd5_corrective', 'effectiveness', 'pe_review_status', 'pe_review_note'])) return;
                   /* ด่านเรื่องเอกสาร PE — IATF §10.2.3/10.2.4 บังคับให้ทบทวน PFMEA/Control Plan
                      ⚠️ soft gate โดยตั้งใจ: บังคับให้ "ตอบ" ไม่ได้บังคับให้ "แก้เสร็จ"
                         (แข็งเกินไปคนจะเลี่ยงด้วยการไม่เปิด CAPA เลย ซึ่งแย่กว่า) */

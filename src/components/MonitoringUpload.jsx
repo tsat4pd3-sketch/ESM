@@ -19,7 +19,8 @@ import { toast } from './Toast';
 import Modal from './Modal';
 import { checkWrite } from '../utils/dbWrite';
 import fetchAllRows from '../utils/fetchAllRows';
-import { parseMonitoringWorkbook, monitoringToRecords, sheetReport, stockAdjustPlan, stockSeedKept } from '../utils/monitoringSheet';
+import { fetchAllPages } from '../utils/fetchByIds';
+import { parseMonitoringWorkbook, monitoringToRecords, sheetReport, stockAdjustPlan, stockSeedKept, subtractStartedOrders } from '../utils/monitoringSheet';
 import { refStockOf, inflowDestOf } from '../utils/partRefStock';
 import { buildBoardPlan, writeBoardPlan, BoardPlanPreview } from './MonitorImport';
 import MatLabel from './MatLabel';
@@ -170,6 +171,15 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
     const by = fullName || 'Monitoring import';
     let ok = true;
 
+    /* ใบที่จัดส่งเริ่มทำแล้วอยู่ในระบบต่อ ⇒ อ่านก่อนเขียนอะไร เพื่อไม่ใส่ใบเดิมซ้ำ · อ่านไม่ได้ = หยุด */
+    const { rows: startedRows, error: startedErr } = await fetchAllPages(() => supabaseDR.from('customer_shipping_orders')
+      .select('id, mat_no, due_date, customer, qty').eq('source', 'monitoring').not('status', 'in', '(pending,cancelled)').gte('due_date', today));
+    if (startedErr) {
+      setBusy(false);
+      toast.error(`${tr("อ่านออเดอร์ที่เริ่มส่งแล้วไม่สำเร็จ — ยังไม่เขียนอะไร กดยืนยันใหม่ได้เลย")}: ${startedErr}`);
+      return;
+    }
+
     /* ⓪ ตารางบอร์ด 13 ชีท — เขียนก่อน เพราะชั้นนี้ไม่ลบอะไร (ล้ม = หยุด ยังไม่แตะชั้นที่ลบของเก่า) */
     let boardRes = null;
     if (canBoard && board?.made?.length) {
@@ -193,7 +203,8 @@ export default function MonitoringUpload({ canUpload, canBoard = true, fullName,
     }
 
     // ② ออเดอร์ล่วงหน้า — เฉพาะดิวตั้งแต่วันนี้ไป (ดิวเก่าเป็นประวัติ ไม่ใช่ backlog)
-    const future = rec.orders.filter(o => !o.past);
+    const { orders: future, cutRows } = subtractStartedOrders(rec.orders.filter(o => !o.past), startedRows);
+    if (cutRows) toast.info(`${tr("ไม่ใส่ซ้ำ")} ${cutRows} ${tr("ใบที่จัดส่งเริ่มทำไปแล้ว")}`);
     /* 🔴 ลบ+ใส่ ต้องอยู่ใน transaction เดียว ⇒ ผ่าน RPC `fn_monitoring_orders_replace` (16/11)
        เดิมเป็น **2 คำขอแยกกัน**: ถ้าตัวใส่ล้มหลังตัวลบสำเร็จ (เน็ตสะดุด/ไฟล์ใหญ่)
        **ออเดอร์หายทั้งชุด ไม่มีอะไรย้อนให้** — จอขึ้นว่าบันทึกไม่สำเร็จ แต่ของเดิมหายไปแล้ว

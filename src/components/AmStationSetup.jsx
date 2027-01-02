@@ -91,15 +91,19 @@ export default function AmStationSetup({ jigs = [], targets = [], lines = [], ca
       let sid = edit.id
       if (sid) {
         if (!checkWriteRows(await supabaseDR.from('am_stations').update({ name: edit.name.trim(), updated_by_name: actorName || null }).eq('id', sid).select('id'), tr("แก้ชื่อสถานี"))) return
-        // แทนสมาชิกทั้งชุด: ลบของเดิมก่อน — ลบไม่สำเร็จ = หยุด ห้าม insert ต่อ (กฎเขียน DB ข้อ 1)
-        if (!checkWrite(await supabaseDR.from('am_station_members').delete().eq('station_id', sid), tr("ล้างสมาชิกเดิม"))) return
       } else {
         const res = await supabaseDR.from('am_stations').insert({ name: edit.name.trim(), line_name: edit.line_name, created_by: userId, updated_by_name: actorName || null }).select('id').single()
         if (!checkWrite(res, tr("สร้างสถานี"))) return
         sid = res.data.id
       }
-      const rows = edit.jigIds.map((jig_id, i) => ({ station_id: sid, jig_id, sort_order: i + 1, updated_by_name: actorName || null }))
-      const mres = await supabaseDR.from('am_station_members').insert(rows).select('id')
+      /* แก้เฉพาะส่วนต่าง: เพิ่มตัวใหม่ → เรียงลำดับตัวเดิม → ถอดตัวที่เอาออก (ข้อ 116)
+         เดิมลบทั้งชุดก่อนแล้วค่อยเขียนใหม่ ⇒ ขั้นเขียนล้ม = สถานีว่างเปล่า */
+      const before = edit.id ? await supabaseDR.from('am_station_members').select('id, jig_id, sort_order').eq('station_id', sid) : { data: [] }
+      if (before.error) { toast.error(`${tr("อ่านอุปกรณ์เดิมของสถานีไม่สำเร็จ")}: ${before.error.message}`); return }
+      const oldBy = new Map((before.data || []).map(m => [m.jig_id, m]))
+      const want = edit.jigIds.map((jig_id, i) => ({ jig_id, sort_order: i + 1 }))
+      const rows = want.filter(w => !oldBy.has(w.jig_id)).map(w => ({ station_id: sid, ...w, updated_by_name: actorName || null }))
+      const mres = rows.length ? await supabaseDR.from('am_station_members').insert(rows).select('id') : { data: [], error: null }
       if (!checkWriteRows(mres, tr("บันทึกอุปกรณ์ในสถานี"), { min: rows.length })) {
         // สร้างใหม่แล้วใส่สมาชิกไม่ได้ = ปิดสถานีเปล่าทิ้ง (กันสถานีว่างค้างในบอร์ด)
         if (!edit.id) {
@@ -108,6 +112,13 @@ export default function AmStationSetup({ jigs = [], targets = [], lines = [], ca
         }
         return
       }
+      for (const w of want) {
+        const m = oldBy.get(w.jig_id)
+        if (!m || m.sort_order === w.sort_order) continue
+        if (!checkWriteRows(await supabaseDR.from('am_station_members').update({ sort_order: w.sort_order, updated_by_name: actorName || null }).eq('id', m.id).select('id'), tr("เรียงลำดับอุปกรณ์"))) { await load(); return }
+      }
+      const dropIds = [...oldBy.values()].filter(m => !edit.jigIds.includes(m.jig_id)).map(m => m.id)
+      if (dropIds.length && !checkWriteRows(await supabaseDR.from('am_station_members').delete().in('id', dropIds).select('id'), tr("ถอดอุปกรณ์ออกจากสถานี"), { min: dropIds.length })) { await load(); return }
       toast.success(edit.id ? tr('บันทึกสถานีแล้ว') : tr('สร้างสถานีแล้ว'))
       setEdit(null); await load()
     } finally { setBusy(false) }

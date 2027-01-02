@@ -8,6 +8,7 @@ import { useCustomersState } from '../utils/useCustomers';
 import { makeGroupOf, groupList } from '../utils/customerGroups';
 import { useNavSubItems, useDetailBarShown } from '../utils/navSubItems';
 import { getWorkDate, addDaysStr } from '../utils/workDate';
+import { dedupeForecastRows } from '../utils/demandSupply';
 import { monthsShort } from '../utils/dateFormat';
 import FilterBar from './FilterBar';
 import KpiTile from './KpiTile';
@@ -45,14 +46,15 @@ export default function SalesGroupDashboard() {
       const from = `${months[0]}-01`;
       const to = addDaysStr(`${months[N_MONTHS - 1]}-28`, 4);
       const [f, o, s] = await Promise.all([
-        fetchAllPages(() => supabaseDR.from('customer_forecasts').select('id, customer, qty, period_month')
+        fetchAllPages(() => supabaseDR.from('customer_forecasts').select('id, customer, mat_no, source, qty, period_month')
           .gte('period_month', from).lte('period_month', to)),
         fetchAllPages(() => openOnly(supabaseDR.from('customer_shipping_orders').select('id, customer, qty, due_date, status'))),
         supabaseDR.from('ship_to_plants').select('code, customer_name'),
       ]);
       if (!alive) return;
       setData({
-        fcs: f.rows, orders: o.rows, ships: s.data || [],
+        fcs: dedupeForecastRows(f.rows),   // มีทั้ง 830 และแผนยาวของ 862/กรอกมือ = นับ 830 ชุดเดียว (สูตรกลางเดียวกับทุกจอ)
+        orders: o.rows, ships: s.data || [],
         err: f.error || o.error || s.error?.message || null,
         truncated: f.truncated || o.truncated,
       });

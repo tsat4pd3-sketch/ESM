@@ -302,15 +302,20 @@ const [allEquipErr, setAllEquipErr] = useState(null)   // 🔴 โหลดร�
         ...(cps ?? []).map(c => c.image_path),
       ].filter(Boolean))
       if (!cl) { setEditLoadedKey(loadKey); return }
-      const { data: plan } = await supabaseDR.from('pm_plans').select('plan_type, usage_threshold, usage_source_line, interval_days, next_due_date, last_done_at, cycle_basis').eq('checklist_id', cl.id).maybeSingle()
+      const { data: plan, error: planErr } = await supabaseDR.from('pm_plans').select('plan_type, usage_threshold, usage_source_line, interval_days, next_due_date, last_done_at, cycle_basis').eq('checklist_id', cl.id).maybeSingle()
+      if (gone()) return
+      // อ่านแผนไม่ได้ = ห้ามบันทึก ไม่งั้นรอบ/วันครบกำหนดเดิมถูกทับด้วยค่าว่าง (02/01/2027)
+      if (planErr) setCpLoadErr(`${tr('แผน PM')}: ${planErr.message || planErr}`)
       setPlanBasis(plan?.cycle_basis === 'run_day' ? 'run_day' : 'calendar')
       { const d = cycleDaysOf(cl.frequency, plan?.interval_days); setCycleDays(d ? String(d) : ''); setOrigCycle(d || null) }
       {
         // ทำล่าสุด = กติกาเดียวกับ PMSchedule: pm_plans.last_done_at ก่อน · ไม่มี = ผลตรวจล่าสุดที่ไม่ถูก reject
         let last = plan?.last_done_at || null
         if (!last) {
-          const { data: li } = await supabaseDR.from('inspections').select('inspected_at').eq('checklist_id', cl.id)
+          const { data: li, error: liErr } = await supabaseDR.from('inspections').select('inspected_at').eq('checklist_id', cl.id)
             .neq('approval_status', 'rejected').order('inspected_at', { ascending: false }).limit(1)
+          if (gone()) return
+          if (liErr) setCpLoadErr(`${tr('ผลตรวจล่าสุด')}: ${liErr.message || liErr}`)
           last = li?.[0]?.inspected_at || null
         }
         if (gone()) return

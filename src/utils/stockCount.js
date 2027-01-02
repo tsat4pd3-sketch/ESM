@@ -121,9 +121,9 @@ export function pendingShipCuts({ orders, cutIds, counted, fgLine, sapOf, baseli
     const sap = sapOf ? sapOf(o.mat_no) : o.mat_no;
     if (!sap) { unresolved.push({ ...o, sap: null }); return; }
     const own = counted?.[`${fgLine}\u0000${sap}`];
-    const mark = own && (!baselineAt || own > baselineAt) ? own : (baselineAt || own);
-    const at = o.shipped_at || (o.due_date ? `${o.due_date}T23:59:59Z` : null);
-    if (mark && at && at <= mark) { closedByCount.push({ ...o, sap, countedAt: mark }); return; }
+    const mark = own && (!baselineAt || Date.parse(own) > Date.parse(baselineAt)) ? own : (baselineAt || own);
+    const at = o.shipped_at || (o.due_date ? `${o.due_date}T23:59:59+07:00` : null);   // สิ้นวันเวลาไทย
+    if (mark && at && Date.parse(at) <= Date.parse(mark)) { closedByCount.push({ ...o, sap, countedAt: mark }); return; }
     open.push({ ...o, sap });
   });
   return { open, closedByCount, unresolved };

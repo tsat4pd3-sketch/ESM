@@ -90,9 +90,24 @@ export function buildStoreStockPlan(sheets = [], cur = {}) {
   }
   const ksByMat = new Map((cur.ks || []).map(k => [norm(k.mat_no), k]));
   const home = cur.home instanceof Map ? cur.home : new Map();
-  const out = { sheets: [], skipped: [], minmax: [], minmaxNoKs: [], minmaxBad: [], homeFill: [], homeConflict: [], homeNoPm: [], dupAcross: [] };
+  const out = { sheets: [], skipped: [], minmax: [], minmaxNoKs: [], minmaxBad: [], minmaxDup: [], homeFill: [], homeConflict: [], homeNoPm: [], dupAcross: [] };
   const matSheet = new Map();
 
+  /* MAT เดียวอยู่ได้หลายชีท แต่ MIN/MAX มีค่าเดียวต่อ MAT (ทะเบียนคัมบัง) ⇒ รวมก่อนเทียบ
+     เขียนต่างกัน = ไม่เลือกให้ ขึ้นรายการให้คนแก้ไฟล์ (เดิมส่ง 2 แถวซ้ำคีย์ ฐานปฏิเสธทั้งชุด · 02/01/2027) */
+  const mmOf = new Map(), mmDone = new Set();
+  for (const { name, rows } of sheets) {
+    const p = parseStoreStockSheet(name, rows);
+    if (!p.parts.length || !boardByKey.get(boardKeyOfSloc(p.sloc))) continue;
+    for (const fp of p.parts) {
+      if (fp.min == null && fp.max == null) continue;
+      const m = mmOf.get(fp.mat) || { min: null, max: null, src: [], dup: false };
+      if ((fp.min != null && m.min != null && fp.min !== m.min) || (fp.max != null && m.max != null && fp.max !== m.max)) m.dup = true;
+      m.min = m.min ?? fp.min ?? null; m.max = m.max ?? fp.max ?? null;
+      m.src.push({ sloc: p.sloc, min: fp.min ?? null, max: fp.max ?? null });
+      mmOf.set(fp.mat, m);
+    }
+  }
   for (const { name, rows } of sheets) {
     const p = parseStoreStockSheet(name, rows);
     if (!p.parts.length) { out.skipped.push({ name, why: p.why }); continue; }
@@ -116,11 +131,15 @@ export function buildStoreStockPlan(sheets = [], cur = {}) {
     const remove = existing.filter(e => e.is_active !== false && !fileKeys.has(e.row_key || partRowKey(e.mat_no, e.part_no)));
     out.sheets.push({ name, sloc: p.sloc, boardId: board.id, upserts, add, update, same, remove, dupMats: p.dupMats || [] });
 
-    for (const fp of p.parts) {
+    for (const fp0 of p.parts) {
+      const mm = mmOf.get(fp0.mat), first = !!mm && !mmDone.has(fp0.mat);
+      if (mm) mmDone.add(fp0.mat);
+      const fp = mm ? { ...fp0, min: mm.min, max: mm.max } : fp0;
       if (matSheet.has(fp.mat) && matSheet.get(fp.mat) !== p.sloc) out.dupAcross.push({ mat: fp.mat, sheets: [matSheet.get(fp.mat), p.sloc] });
       else matSheet.set(fp.mat, p.sloc);
 
-      if (fp.min != null || fp.max != null) {
+      if (first && mm.dup) out.minmaxDup.push({ mat: fp.mat, name: fp.name, src: mm.src });
+      else if (first) {
         if (fp.min != null && fp.max != null && fp.max < fp.min) out.minmaxBad.push({ sloc: p.sloc, mat: fp.mat, name: fp.name, min: fp.min, max: fp.max });
         else {
           const k = ksByMat.get(fp.mat);

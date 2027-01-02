@@ -473,9 +473,22 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
         const { data: pullRows, error: pullErr } = await supabaseDR.from('customer_pull_rounds')
           .select('ship_to').eq('is_active', true);
         const pullShipTos = [...new Set((pullRows || []).map(x => String(x.ship_to || '').trim()).filter(Boolean))];
-        const catchUp = is862 ? splitCumCatchUp(records, pullShipTos).catchUp : [];
+        /* ขอบเขตของไฟล์ขึ้นกับชนิด (862/830) — คนกดเลือกชนิดเองต้องได้ขอบเขตชุดเดียวกับที่ระบบเดา (02/01/2027)
+           แถวยอด 0 (862 เท่านั้น) — ขยายขอบเขตแทนที่ให้ครอบวัน/ship-to ที่ลูกค้าบอกว่าไม่ต้องส่ง */
+        const zerosAll = ediFiles.flatMap(f => f.zeros || []);
+        const scopeOfKind = (k) => {
+          const isOrd = k === 'orders';
+          const all = isOrd ? [...records, ...zerosAll] : records;
+          return {
+            catchUp: isOrd ? splitCumCatchUp(records, pullShipTos).catchUp : [],
+            zeroRecs: isOrd ? zerosAll : [],
+            shipTos: [...new Set(all.map(r => r.shipTo))].sort(),
+            dateFrom: all.reduce((a, r) => (a < r.date ? a : r.date), all[0].date),
+            dateTo: all.reduce((a, r) => (a > r.date ? a : r.date), all[0].date),
+          };
+        };
         setEdi({
-          pullShipTos, pullErr: pullErr ? pullErr.message : null, catchUp,
+          pullShipTos, pullErr: pullErr ? pullErr.message : null, scopeOfKind, ...scopeOfKind(is862 ? 'orders' : 'forecast'),
           kind: is862 ? 'orders' : 'forecast',
           kindGuess, kindForced: null,          // kindForced = คนกดเลือกเอง (ชนะการเดาเสมอ)
           skipped: ediFiles.reduce((a, f) => a + (f.skipped || 0), 0),
@@ -488,16 +501,6 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
           retiredMaps: [...retiredMaps.values()],
           nonFg: [...nonFgHits.entries()].filter(([part]) => !guessed.has(part)).map(([part, n]) => ({ part, mat: n.mat, name: n.name, shipTos: [...n.shipTos] })),
           sold,
-          /* แถวยอด 0 (862 เท่านั้น) — ขยายขอบเขตแทนที่ให้ครอบวัน/ship-to ที่ลูกค้าบอกว่าไม่ต้องส่ง */
-          zeroRecs: is862 ? ediFiles.flatMap(f => f.zeros || []) : [],
-          ...(() => {
-            const all = is862 ? [...records, ...ediFiles.flatMap(f => f.zeros || [])] : records;
-            return {
-              shipTos: [...new Set(all.map(r => r.shipTo))].sort(),
-              dateFrom: all.reduce((a, r) => (a < r.date ? a : r.date), all[0].date),
-              dateTo: all.reduce((a, r) => (a > r.date ? a : r.date), all[0].date),
-            };
-          })(),
         });
         setHeaders([]); setRows([]); setFileName('');
         toast[kindGuess.sure ? 'success' : 'info'](
@@ -962,7 +965,7 @@ function UploadTab({ canUpload, fullName, onImported, custLabel }) {
                   <span style={{ color: 'var(--muted)' }}>{tr('ไม่ใช่? เลือกเอง:')}</span>
                   {[['orders', tr("862 ใบส่ง")], ['forecast', '830 forecast']].map(([k, label]) => (
                     <button key={k} type="button"
-                      onClick={() => setEdi(e => ({ ...e, kindForced: k }))}
+                      onClick={() => setEdi(e => ({ ...e, ...e.scopeOfKind(k), kindForced: k }))}
                       style={{
                         padding: '4px 10px', borderRadius: 'var(--r-md)', fontSize: 12, cursor: 'pointer',
                         border: `1px solid ${ediKind === k ? 'var(--blue)' : 'var(--border)'}`,
@@ -1299,6 +1302,8 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
   const [drMap, setDrMap]       = useState({});   // mat_no → { cycle_time_sec, customer, line_name, name }
   const [month, setMonth]       = useState(nextMonthKey());
   const [lineFilter, setLineFilter] = useState('');
+  const [loadErr, setLoadErr]   = useState('');   // อ่านไม่ครบ = ห้ามคิด/ห้าม Apply ทับทะเบียน
+  const loadReq = useRef(0);
   const [edits, setEdits]       = useState({});   // mat_no → {field:value} override ชั่วคราว
   const [loading, setLoading]   = useState(false);
   const [preview, setPreview]   = useState(null);  // [{mat_no, ...}] ก่อน apply
@@ -1316,8 +1321,9 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
   }, [month]);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    const [{ data: st }, { data: pr }, { data: ks }, { data: pm }, { data: dr }, { data: fc }] = await Promise.all([
+    const req = ++loadReq.current;
+    setLoading(true); setLoadErr('');
+    const res = await Promise.all([
       supabaseDR.from('kanban_calc_settings').select('*').eq('id', 'default').maybeSingle(),
       supabaseDR.from('kanban_calc_params').select('*'),
       supabaseDR.from('kanban_standards').select('mat_no, part_name, customer, qty_per_kanban, min_qty, max_qty, lot_size, total_kanban').eq('is_active', true),
@@ -1326,6 +1332,10 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
       supabaseDR.from('customer_forecasts').select('mat_no, qty, source').gte('period_month', monthRange.start).lt('period_month', monthRange.end),
       loadCompanyCalendar(),   // ปฏิทินบริษัท (cache กลาง) — ใช้คิดวันทำงานผ่าน util เดียวกันทั้งระบบ
     ]);
+    if (req !== loadReq.current) return;   // สลับเดือนเร็ว = ทิ้งคำตอบเก่า
+    const bad = res.slice(0, 6).find(r => r?.error)?.error;
+    if (bad) { setLoadErr(bad.message || String(bad)); setForecast({}); setPreview(null); setLoading(false); return; }
+    const [{ data: st }, { data: pr }, { data: ks }, { data: pm }, { data: dr }, { data: fc }] = res;
     /* CAP/ชม. ที่กรอกเป็น "กำลังทางทฤษฎี" (3600 ÷ CT) — ไลน์จริงไม่มีทางเดินได้เท่านั้นทั้งกะ
        → ดึง OEE ของกะที่ปิดแล้ว 90 วัน มาเทียบให้เห็นว่า "จริงๆ ออกกี่ชิ้น/ชม."
        ⚠️ เฉลี่ยด้วย `wavg` + `wLoad` เท่านั้น (กฎ OEE: ห้าม mean-of-percentages)
@@ -1339,6 +1349,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
     // แล้วค่า "CAP จริง ~" ที่ planner คลิกใช้จะเพี้ยน (QC flow-audit D1)
     const { rows: sess } = await fetchAllPages(() => supabaseDR.from('production_sessions')
       .select('id, line_name, oee, shift_min').eq('status', 'closed').gte('work_date', oeeFrom).not('oee', 'is', null));
+    if (req !== loadReq.current) return;
     const byLine = {};
     (sess || []).forEach(s => { if (s.line_name) (byLine[s.line_name] = byLine[s.line_name] || []).push(s); });
     setOeeByLine(Object.fromEntries(Object.entries(byLine)
@@ -1752,6 +1763,7 @@ function KanbanCalcTab({ canApply, fullName, custLabel }) {
       )}
 
       {loading ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)' }}>{tr('กำลังโหลด...')}</div> :
+       loadErr ? <div style={{ ...card, textAlign: 'center', color: 'var(--red)' }}>{tr('โหลดข้อมูลไม่สำเร็จ จึงยังไม่คำนวณ')}: {loadErr} <button onClick={load} style={btn(false)}>{tr('ลองใหม่')}</button></div> :
        rows.length === 0 ? <div style={{ ...card, textAlign: 'center', color: 'var(--muted)' }}>{tr('ไม่มี forecast ในเดือน')} {monthLabel(monthRange.start)} {tr('— อัปโหลด forecast ที่แท็บ ก่อน')}</div> : (
         <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
           <div className="table-sticky" style={{ overflowX: 'auto' }}>

@@ -1261,8 +1261,12 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
 
   useEffect(() => { load(); }, [load]);
 
+  const [dlvErr, setDlvErr] = useState('');   // อ่านรอบส่งไม่สำเร็จ
+  const dlvDateRef = useRef(workDate);
+  dlvDateRef.current = workDate;
   const loadDeliveries = useCallback(async () => {
-    const [{ data: rds }, { data: dlvs }, { data: asg }, { data: car }, { data: veh }] = await Promise.all([
+    const reqDate = workDate;
+    const res = await Promise.all([
       supabaseDR.from('kanban_delivery_rounds').select('*').eq('is_active', true).order('line_name').order('round_no'),
       supabaseDR.from('kanban_deliveries').select('*').eq('work_date', workDate),
       // ฝั่ง Transport (มอบหมายคนขับ + ความจุรถ) — ใช้คำนวณ load กี่เที่ยวต่อรอบ (best-effort)
@@ -1270,8 +1274,14 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       supabaseDR.from('transport_carriers').select('id, vehicles').eq('is_active', true),
       supabaseDR.from('transport_vehicles').select('*').eq('is_active', true).order('sort_order'),
     ]);
-    setRounds(rds || []);
-    setDeliveries(dlvs || []);
+    if (dlvDateRef.current !== reqDate) return;   // เปลี่ยนวันระหว่างรอ = ทิ้งผลของวันเก่า
+    /* อ่านไม่ได้ ≠ ไม่มีรอบส่ง (ข้อ 119) — บอกบนจอ + คงรอบเดิมไว้ · เที่ยวของวันอื่นล้าง ห้ามค้าง */
+    const bad = res.find(r => r.error)?.error?.message || '';
+    setDlvErr(bad);
+    const [{ data: rds }, { data: dlvs }, { data: asg }, { data: car }, { data: veh }] = res;
+    if (!res[0].error) setRounds(rds || []);
+    if (!res[1].error) setDeliveries(dlvs || []);
+    else setDeliveries(cur => cur.filter(d => d.work_date === reqDate));
     setTransport({ assigns: asg || [], carriers: car || [], vehicles: veh || [] });
   }, [workDate]);
 
@@ -1863,6 +1873,11 @@ export default function HeijunkaKanban({ mode = 'monitor', opsStores = null, dir
       </div>
       </>)}
 
+      {!loading && dlvErr && (
+        <div style={{ marginBottom: 10 }}>
+          <EmptyState kind="error" error={`${tr('รอบส่งที่โหลดไม่ได้')} — ${dlvErr}`} onRetry={loadDeliveries} />
+        </div>
+      )}
       {!loading && pullErr && (
         <div style={{ marginBottom: 10 }}>
           <EmptyState kind="error" error={`${tr('คิวที่โหลดไม่ได้ (จอแสดงข้อมูลรอบก่อน/ว่าง)')} — ${pullErr}`} onRetry={loadPull} />

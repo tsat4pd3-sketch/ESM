@@ -95,7 +95,7 @@ export default function LineWipPanel({ lineName, workDate, lines = [] }) {
         () => supabaseDR.from('line_stock_transactions')
           .select('line_name, mat_no, part_name, type, qty, work_date, note, created_at')
           .in('line_name', [lineName, ...upNames]).eq('status', 'approved'),
-        { orderBy: ['work_date', 'mat_no'] },
+        { orderBy: ['work_date', 'mat_no', 'id'] },   // ปิดท้ายด้วย id — คีย์ซ้ำข้ามหน้า = แถวหาย/ซ้ำ (ข้อ 121)
       );
       if (tRes.error) throw new Error(tRes.error);
       const all = tRes.rows;

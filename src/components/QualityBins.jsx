@@ -110,7 +110,7 @@ const binDocLabel = (r) => [r?.part_no || r?.mat_no || r?.part_name, r?.work_dat
    (กฎเขียน DB ข้อ 11 · QC audit 09/11) · ชุดนี้ = ทุกคีย์ใน `BLANK` (ฟอร์มแก้ไข) + คีย์ที่ตาราง/ชิปใช้
    🔴 เพิ่มช่องใหม่ในฟอร์ม/ตาราง = ต้องเติมที่นี่ด้วย ไม่งั้นค่าหายเงียบตอนเปิดแก้ไข */
 const BIN_COLS = [
-  'id', 'bin', 'is_active', 'created_at',
+  'id', 'bin', 'is_active', 'created_at', 'updated_at',
   'work_date', 'line_name', 'mat_no', 'part_name', 'part_no', 'qty', 'cause', 'reported_by',
   'qa_by', 'qa_decision', 'qa_decision_at', 'special_use_doc_no',
   'repair_date', 'repair_detail', 'repair_by', 'qty_ok', 'qty_ng', 'return_date',
@@ -469,6 +469,18 @@ export default function QualityBins({ mode = 'full' }) {
     if (!numOrNull(form.qty)) { toast.error(trI18n("กรอกจำนวนชิ้นงาน")); return; }
     if ([form.qty, form.qty_ok, form.qty_ng].some(v => (numOrNull(v) ?? 0) < 0)) { toast.error(trI18n("จำนวนติดลบไม่ได้ — แก้ช่องที่มีเครื่องหมายลบ")); return; }
     if (!form.part_name.trim() && !form.mat_no.trim()) { toast.error(trI18n("ระบุชื่อหรือรหัสชิ้นงาน")); return; }
+    /* ดี + ซ่อมไม่ได้ ต้องเท่าจำนวนในใบ (ข้อ 117) — ไม่เท่า = ของหายจากสาย หรือออกใบรับเข้าเกินของจริง */
+    const okN = numOrNull(form.qty_ok), ngN = numOrNull(form.qty_ng);
+    if (isY && (okN != null || ngN != null) && (okN || 0) + (ngN || 0) !== numOrNull(form.qty)) {
+      toast.error(`${trI18n("จำนวนดี + ซ่อมไม่ได้")} = ${(okN || 0) + (ngN || 0)} ${trI18n("ไม่เท่ากับจำนวนชิ้นงานในใบ")} (${numOrNull(form.qty)}) — ${trI18n("แก้ให้ตรงกันก่อนบันทึก")}`);
+      return;
+    }
+    /* ลงวันกลับเข้ากระบวนการของใบซ่อม = QA ตรวจรับ (ข้อ 118) ⇒ ต้องมีผลซ่อมครบก่อน */
+    const returnNow = isY && form.qa_decision === 'repair' && !!form.return_date && !(editing !== 'new' && editing.return_date);
+    if (returnNow && (!form.repair_date || okN == null)) {
+      toast.error(trI18n("ยังลงวันกลับเข้ากระบวนการไม่ได้ — กรอกวันซ่อมและจำนวนดีหลังซ่อมก่อน"));
+      return;
+    }
     /* ทาง "ขอใช้" ต้องมีใบ FM-QA-042 อนุมัติ (WI §5.4) — ไม่มีเลขใบ = ยังปิดสายงานไม่ได้
        ⚠️ เตือน ไม่บล็อก: เลขใบอาจยังไม่ออกตอนที่ QA ตัดสิน (กติกาเดียวกับ checkStdSelection) */
     if (isY && form.qa_decision === 'use_as_is' && !form.special_use_doc_no.trim()) {
@@ -533,6 +545,10 @@ export default function QualityBins({ mode = 'full' }) {
         return;
       }
       payload.qa_decision = dec;
+      /* 📥 ใบรอรับเข้าคลังออกจาก `repair_accepted_at` (trigger `fn_qbin_return_receipt`) — เดิมฟอร์มนี้ลงแค่วัน
+         ⇒ ใบจบแต่ของไม่เคยเข้าสต็อก (ข้อ 118) · ล้างวัน = ล้างการตรวจรับด้วย */
+      if (returnNow) { payload.repair_accepted_by = fullName || null; payload.repair_accepted_at = new Date().toISOString(); }
+      else if (!form.return_date && editing !== 'new' && editing.return_date) { payload.repair_accepted_by = null; payload.repair_accepted_at = null; }
       payload.special_use_doc_no = dec === 'use_as_is' ? (form.special_use_doc_no.trim() || null) : null;
       const prev = editing === 'new' ? null : (editing.qa_decision || null);
       if (dec && dec !== prev) payload.qa_decision_at = new Date().toISOString();
@@ -549,7 +565,10 @@ export default function QualityBins({ mode = 'full' }) {
       if (res.error) toast.error(res.error.message);
       else savedId = res.data?.id || null;
     } else {
-      const res = await supabaseDR.from('quality_bin_records').update(payload).eq('id', editing.id).select('id');
+      /* 🔒 เขียนได้เฉพาะเมื่อใบยังเหมือนตอนเปิดฟอร์ม (ข้อ 117) — เดิมฟอร์มที่เปิดค้างทับผลที่ QA เพิ่งตัดสิน */
+      let uq = supabaseDR.from('quality_bin_records').update(payload).eq('id', editing.id);
+      if (editing.updated_at) uq = uq.eq('updated_at', editing.updated_at);
+      const res = await uq.select('id');
       ok = checkWriteRows(res, trI18n("แก้ไขรายการในถัง"),
         { zeroMsg: trI18n("แก้ไขไม่สำเร็จ (0 แถว — อาจมีคนลบ/แก้ไปก่อน หรือไม่มีสิทธิ์) · รีเฟรชแล้วลองใหม่") });
     }
@@ -582,6 +601,12 @@ export default function QualityBins({ mode = 'full' }) {
       restampQ([editing.defect_log_id]);
     }
     if (isY && savedId && payload.qa_decision === 'good' && (editing === 'new' || decChanged)) checkReturnReceipt(savedId);
+    if (returnNow && savedId) {
+      if ((okN || 0) > 0) checkReturnReceipt(savedId);
+      if ((ngN || 0) > 0 && !redChildOf.has(savedId)) {
+        await toRed({ ...(editing === 'new' ? {} : editing), ...payload, id: savedId }, { skipConfirm: true });
+      }
+    }
     if (isY && savedId && payload.qa_decision === 'scrap' && !redChildOf.has(savedId)) {
       await toRed({ ...(editing === 'new' ? {} : editing), ...payload, id: savedId });
     }

@@ -120,6 +120,18 @@ async function endHoldIfPartsIn(orderId) {
     .eq('id', orderId).is('mttr_hold_to', null), tr("จบช่วงหยุด MTTR"))) toast.success(tr("อะไหล่ครบแล้ว — เริ่มนับ MTTR ช่างต่อ"));
 }
 
+/** ยกเลิก PR ใบสุดท้าย (ข้อ 126) — มีใบอื่นรับของแล้วและไม่เหลือใบรอ = อะไหล่ครบ ⇒ จบช่วงรออะไหล่เหมือนตอนรับของ
+ *  ยกเลิกหมดโดยไม่มีของเข้าเลย = ไม่รู้ว่าจะซ่อมต่อหรือขอซื้อใหม่ ⇒ ไม่เดา บอกให้คนกดเอง */
+async function afterPrCancelled(orderId) {
+  if (!orderId) return;
+  const { data, error } = await supabaseDR.from('mtn_purchase_requests').select('id, status').eq('order_id', orderId);
+  if (error) { toast.error(`${tr("ตรวจใบขอซื้อที่เหลือของใบ MO ไม่สำเร็จ")}: ${error.message}`); return; }
+  if ((data || []).some(r => r.status === 'received')) { await endHoldIfPartsIn(orderId); return; }
+  if ((data || []).some(r => r.status === 'requested' || r.status === 'ordered')) return;
+  const o = await supabaseDR.from('mtn_orders').select('id, repair_path, mttr_hold_from, mttr_hold_to').eq('id', orderId).maybeSingle();
+  if (!o.error && isMttrHeld(o.data)) toast.info(tr("ใบ MO นี้ไม่เหลือใบขอซื้อแล้ว แต่ยังขึ้นว่ารออะไหล่ — ขอซื้อใหม่ หรือเปิดใบ MO แล้วกดกลับมาซ่อม"));
+}
+
 /** แจ้งแอดมินช่าง (`mtn_pr_waiting` · ผู้รับตั้งที่ /notification-config) — fire-and-forget */
 function notifyPrWaiting({ order, team, why, fullName }) {
   notifyEvent({
@@ -232,7 +244,7 @@ function PrRow({ pr, canEdit, fullName, onChanged, showSource, mo = null, own = 
       .update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: fullName || null, cancel_reason: val.trim(), updated_at: new Date().toISOString() })
       .eq('id', pr.id).in('status', ['requested', 'ordered']).select('id'), tr("ยกเลิก PR"),
       { zeroMsg: tr("ใบนี้รับของ/ยกเลิกไปแล้ว — โหลดใหม่") });
-    if (ok) { notifyPrReleased(pr.order_id, fullName); toast.success(tr("ยกเลิก PR แล้ว")); setMode(null); onChanged?.(); }
+    if (ok) { await afterPrCancelled(pr.order_id); notifyPrReleased(pr.order_id, fullName); toast.success(tr("ยกเลิก PR แล้ว")); setMode(null); onChanged?.(); }
   });
 
   return (
@@ -379,7 +391,9 @@ function NewPrForm({ parts = [], glCodes = [], defaults = {}, fullName, onDone, 
         placeholder={tr('ค้นอะไหล่ — ชื่อ / รหัส / ชั้นวาง หรือพิมพ์รายการเอง')}
         onChange={({ id, text }) => {
           const p = (parts || []).find(x => x.id === id);
-          setF(o => ({ ...o, part_id: id || '', item_name: text || '', unit: p?.unit ?? o.unit, unit_price: p?.unit_price ?? o.unit_price,
+          /* เปลี่ยนอะไหล่ = ราคา/หน่วยของตัวเดิมใช้ไม่ได้ (ข้อ 126) — ทะเบียนไม่มีราคา = ว่างให้กรอก ไม่ใช่ค้างของเก่า */
+          setF(o => ({ ...o, part_id: id || '', item_name: text || '',
+            ...((id || '') !== (o.part_id || '') ? { unit: p?.unit ?? '', unit_price: p?.unit_price ?? '' } : {}),
             supplier: o.supplier || p?.supplier || '', gl_category: glCategoryForPr({ partId: id, repairPath: defaults.repairPath }), gl_code: '' }));
         }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6, marginTop: 6 }}>

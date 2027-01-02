@@ -150,8 +150,22 @@ export default function Tpm() {
     if (moIds.length) {
       const r = await fetchByIds(moIds, c => supabaseDR.from('mtn_orders').select(MO_COLS).in('id', c));
       if (id !== reqId.current) return;
-      setMoErr(r.error ? String(r.error) : '');
-      setMos(Object.fromEntries(r.rows.map(m => [m.id, m])));
+      const byTag = Object.fromEntries(r.rows.map(m => [m.id, m]));
+      let moE = r.error;
+      /* ใบที่ส่งต่อให้ทีมอื่น (transferred) จบที่ทีมเดิม งานจริงอยู่ในใบลูก ⇒ ตามไปใบปลายทาง (ตามไม่ได้ = บอกว่าอ่านไม่ได้) */
+      for (let hop = 0; hop < 6 && !moE; hop++) {
+        const moved = Object.entries(byTag).filter(([, m]) => m?.status === 'transferred');
+        if (!moved.length) break;
+        const ho = await fetchByIds(moved.map(([, m]) => m.id), c => supabaseDR.from('mtn_order_handoffs').select('id, from_order_id, to_order_id, handed_at').in('from_order_id', c));
+        const nextOf = Object.fromEntries([...ho.rows].sort((a, b) => Date.parse(a.handed_at) - Date.parse(b.handed_at)).map(h => [h.from_order_id, h.to_order_id]));
+        const kids = ho.error ? { rows: [], error: ho.error } : await fetchByIds(Object.values(nextOf).filter(Boolean), c => supabaseDR.from('mtn_orders').select(MO_COLS).in('id', c));
+        if (id !== reqId.current) return;
+        moE = ho.error || kids.error;
+        const kidById = Object.fromEntries(kids.rows.map(m => [m.id, m]));
+        moved.forEach(([k, m]) => { byTag[k] = kidById[nextOf[m.id]]; });
+      }
+      setMoErr(moE ? String(moE) : '');
+      setMos(byTag);
     } else { setMos({}); setMoErr(''); }
   }, []);
   useEffect(() => { load(); }, [load]);

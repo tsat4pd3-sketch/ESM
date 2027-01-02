@@ -170,7 +170,7 @@ export function layoutLots({
     const boxEnd = noCt
       ? boxStart + slotMs                            // ช่องนามธรรม กันกล่องทับกัน (ดูหมายเหตุที่ค่าคงที่)
       : stretchOverBreaks(boxStart, boxStart + runMin * 60000, stops);
-    cursor = boxEnd;
+    cursor = Math.max(cursor, boxEnd);   // ล็อตที่ตรึงเวลาไว้ก่อนหน้า ห้ามดึงคิวถอยหลัง (ล็อตถัดไปจะทับใบที่ยังเดินอยู่)
     /* 🔴 คำนวณไม่ได้แม้แต่กล่องเดียว = เวลาของ**ทุกกล่องถัดไป**เชื่อไม่ได้ ต้องติดธงต่อกันไป */
     if (noCt) afterUnknown = true;
 

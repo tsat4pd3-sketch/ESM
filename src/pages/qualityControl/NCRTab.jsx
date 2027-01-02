@@ -334,7 +334,7 @@ export function NCRTab({ newRef, lineObjs, canRecord, canManage, onOpenCapa, par
                       }, 'บันทึก disposition แล้ว ✓');
                     }}>{trI18n('บันทึก Disposition')}</button>
                     <button style={btnSt('var(--green)')} onClick={() => {
-                      if (!detail.disposition && !stepFc.attempt(['disposition'])) return;
+                      if (!stepFc.attempt(['containment', ...(detail.disposition ? [] : ['disposition'])])) return;
                       updateNCR(detail.id, {
                         status: 'closed', closed_at: new Date().toISOString(), closed_by: fullName || null,
                         ...(edit.disposition ? { disposition: edit.disposition, disposition_note: edit.disposition_note.trim() || null, disposition_by: fullName || null } : {}),

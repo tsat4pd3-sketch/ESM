@@ -377,6 +377,27 @@ const isFgMat = (mat) => String(mat ?? '').trim().charAt(0) === '1';
       · seedOnly = ตั้งยอดได้เฉพาะ "คลังนั้นยังไม่มียอดของพาร์ทนี้เลย" ⇒ **ไม่ทับยอดที่สโตร์รับ/นับจริงแล้ว**
       · null = ข้าม (FG → ชีทลูกค้าเป็นเจ้าของยอดคลัง FG) · นับไว้ใน `pressStockSkipped` ห้ามเงียบ
    ไม่ส่งมา = พฤติกรรมเดิม (ลงที่ไลน์ ทับได้) */
+/**
+ * 🔴 ใบของไฟล์ที่ฝ่ายจัดส่งเริ่มทำไปแล้ว (ยืนยัน/เตรียม/ขึ้นรถ/ส่งแล้ว) ห้ามใส่ซ้ำ (02/01/2027)
+ * RPC `fn_monitoring_orders_replace` ล้างเฉพาะใบ pending ⇒ ใบที่เดินแล้วยังอยู่ แล้วไฟล์ใส่เพิ่มอีกใบ = ยอดเบิ้ล
+ * หักด้วยยอดที่เดินไปแล้วของ พาร์ท+วันส่ง+ลูกค้า เดียวกัน · ไฟล์เพิ่มยอด = เหลือเฉพาะส่วนต่าง
+ */
+export function subtractStartedOrders(orders, started) {
+  const n = (v) => String(v ?? '').replace(/[\s-]/g, '').toUpperCase();
+  const keyOf = (o) => `${n(o.mat_no)}|${String(o.due_date || '').slice(0, 10)}|${n(o.customer)}`;
+  const done = new Map();
+  (started || []).forEach((o) => done.set(keyOf(o), (done.get(keyOf(o)) || 0) + (Number(o.qty) || 0)));
+  const keep = []; let cutRows = 0;
+  (orders || []).forEach((o) => {
+    const k = keyOf(o), have = done.get(k) || 0, qty = Number(o.qty) || 0;
+    if (!(have > 0)) { keep.push(o); return; }
+    const use = Math.min(have, qty);
+    done.set(k, have - use); cutRows += 1;
+    if (qty > use) keep.push({ ...o, qty: qty - use });
+  });
+  return { orders: keep, cutRows };
+}
+
 export function monitoringToRecords(parsed, { monthKey, lineOfMat, today, customers = [], stockLocOf } = {}) {
   /* 🔴 ชื่อลูกค้าต้องติดไปกับใบเสมอ (เพิ่ม 24/09) — เดิมไม่เขียนเลย ⇒ ใบทั้ง 232 ใบ customer = null
      จอ 🚚 Delivery จัดกลุ่มตามลูกค้า ⇒ ของจากไฟล์นี้ไปกองรวมใน "— ไม่ระบุลูกค้า —"

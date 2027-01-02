@@ -61,9 +61,10 @@ export default function OrderTab({ lead, month, ccRows, q, tick, uid, fullName, 
     const has = new Set(list.map(a => a.item_id));
     for (const [id, p] of Object.entries(plan)) if (p.it && !has.has(id)) list.push({ item_id: id, it: p.it, booked: 0, wait: 0, returned: 0, passed: 0, left: 0, otherLeft: 0, lines: [], orders: [], ordered: 0, received: 0, out: 0, need: 0, onOrder: data.onOrder[id] || 0, extra: true });
     return list.map(a => {
-      const text = plan[a.item_id]?.qty ?? (a.need > 0 ? String(a.need) : '');
+      const pl = plan[a.item_id], expired = pl?.qty != null && pl.base != null && pl.base !== `${a.onOrder ?? 0}|${a.need ?? ''}`;
+      const text = (expired ? null : pl?.qty) ?? (a.need > 0 ? String(a.need) : '');
       const bad = text !== '' && !(Number(text) >= 0), qty = bad ? 0 : Number(text) || 0;
-      return { ...a, text, bad, qty, stage: orderStage(a, qty), depts: new Set(a.lines.map(l => l.doc.cost_center)).size,
+      return { ...a, text, expired, bad, qty, stage: orderStage(a, qty), depts: new Set(a.lines.map(l => l.doc.cost_center)).size,
         lines: a.lines.map(l => { const c = data.cc.get(`${l.doc.cost_center}|${l.item_id}`); return { ...l, own: c, chk: maxCheck({ onHand: c?.on_hand ?? 0, max: c?.max_qty, qty: l.qty, issued: l.issued_qty }) }; })
           .sort((x, y) => String(x.doc.cost_center).localeCompare(String(y.doc.cost_center), 'en', { numeric: true })) };
     }).sort((x, y) => String(x.it.name).localeCompare(String(y.it.name), 'th'));
@@ -75,7 +76,16 @@ export default function OrderTab({ lead, month, ccRows, q, tick, uid, fullName, 
   const failed = !!data?.err;
   const nWait = all.reduce((s, a) => s + a.lines.filter(l => l.doc.status === 'approved' && !l.decision).length, 0);
   const drafts = (data?.docs || []).filter(d => d.month === month && d.status === 'draft').length;
-  const setQty = (id, o) => setPlan(p => ({ ...p, [id]: { ...p[id], ...o } }));
+  /* ร่างจำนวนจำยอดตอนพิมพ์ไว้ด้วย — มีคนสั่งไปแล้ว/ยอดที่ต้องการเปลี่ยน = ร่างหมดอายุ กลับไปใช้ยอดที่ระบบเสนอ (กันสั่งซ้ำ · 02/01/2027) */
+  const baseOf = (a) => `${a.onOrder ?? 0}|${a.need ?? ''}`;
+  const setQty = (id, o) => { const a = all.find(x => x.item_id === id); setPlan(p => ({ ...p, [id]: { ...p[id], ...o, base: a ? baseOf(a) : `${data?.onOrder?.[id] || 0}|0` } })); };
+  const expired = all.filter(a => a.expired).map(a => a.item_id).join(',');
+  useEffect(() => {
+    if (!expired) return;
+    const ids = expired.split(',');
+    setPlan(p => Object.fromEntries(Object.entries(p).filter(([id]) => !ids.includes(id))));
+    toast.info(`${ids.length} ${tr('รายการมีการสั่งซื้อหรือยอดจองเปลี่ยนหลังจากที่พิมพ์ไว้ — ใช้จำนวนที่ระบบเสนอใหม่')}`);
+  }, [expired]);
 
   const run = async (fn, args, label, done) => {
     setBusy(true);
