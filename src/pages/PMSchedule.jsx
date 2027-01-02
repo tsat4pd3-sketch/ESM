@@ -214,7 +214,8 @@ export default function PMSchedule() {
       fetchByIds(clIds, ids => supabaseDR.from('pm_plans').select('id, checklist_id, interval_days, next_due_date, next_due_reason, last_done_at, health_score, plan_type, cycle_basis, max_idle_days, deferred_to, defer_reason, defer_agreed_with, deferred_by, deferred_at, defer_count').in('checklist_id', ids)),
       /* ยอดผลิตรายไลน์รายวัน — ใช้ตอบ "วันไหนเครื่องเดินจริง" ของแผน cycle_basis='run_day'
          ⚠️ ต้องผ่าน RPC เท่านั้น ห้ามดึงใบผลิตดิบ (120 วัน = 13,073 ใบ ชนเพดาน 1000 แถวเงียบๆ) */
-      supabaseDR.rpc('pm_usage_daily', { p_days: USAGE_WINDOW_DAYS }),
+      // 🔴 02/01/2027 ข้อ 108 — ต้องแบ่งหน้า: (ไลน์ × วัน) เกิน 1,000 แถวแล้ว (วัดจริง 1,377) · อ่านไม่ครบ = ถือว่าอ่านไม่ได้ ห้ามนับวันขาด
+      fetchAllPages(() => supabaseDR.rpc('pm_usage_daily', { p_days: USAGE_WINDOW_DAYS }), { orderBy: ['work_date', 'line_name'] }),
       loadProductionLines(),
     ])
 
@@ -227,8 +228,9 @@ export default function PMSchedule() {
 
     /* 🔴 "โหลดยอดผลิตไม่ได้" ≠ "ไม่ได้ผลิต" — เดาผิดทางนี้ = ข้ามการตรวจที่จำเป็นเงียบๆ
        ⇒ ส่ง null ต่อให้ resolveRunDayDue แล้วมันจะถอยไปใช้รอบปฏิทิน + ติดธงให้จอเขียนบอก */
-    if (prodRes?.error) console.warn('[pm-schedule] โหลดยอดผลิตไม่สำเร็จ:', prodRes.error.message)
-    const prodRows = prodRes?.error ? null : (prodRes?.data ?? null)
+    const prodErr = prodRes.error || (prodRes.truncated ? 'อ่านได้ไม่ครบ' : null)
+    if (prodErr) console.warn('[pm-schedule] โหลดยอดผลิตไม่สำเร็จ:', prodErr)
+    const prodRows = prodErr ? null : prodRes.rows
     const lineArr = lineList || []
     const todayStr = ymd(new Date())
     const windowFromYmd = addDaysYmd(todayStr, -USAGE_WINDOW_DAYS)

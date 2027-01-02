@@ -695,7 +695,8 @@ export function MtnPrBoard({ parts = [], fullName, canEdit = false, onStockChang
       loadMoNos(rows.filter(isPrOpen).map(x => x.order_id)),
       // ใบ MO ที่ช่างเลือกเส้นทาง "ต้องเปิด PR" — ยังไม่มีรายการขอซื้อ = ต้องขึ้นคิว ห้ามตกหล่น (20/10)
       supabaseDR.from('mtn_orders').select('id, mo_no, machine_no, line_name, item_type, status, repair_path, mtn_dept, report_at, dept_section')
-        .in('repair_path', NEEDS_PR_PATHS()).not('status', 'in', `(${MO_DONE_STATUSES.join(',')})`)
+      //   🔴 ใบที่ "ปิดแล้ว" ต้องอยู่ด้วย (ติดป้าย _moClosed) — อะไหล่ยังไม่ได้ซื้อ · ตัดเฉพาะใบที่ไม่ได้ซ่อมจริง (ยกเลิก/โอน/ตีตก)
+        .in('repair_path', NEEDS_PR_PATHS()).not('status', 'in', `(${MO_DONE_STATUSES.filter(s => s !== 'closed').join(',')})`)
         .order('report_at', { ascending: false }).limit(500),
     ]);
     setErr(r.error?.message || m.error || (pm.error ? `${tr("โหลดใบ MO ที่ต้องเปิด PR ไม่สำเร็จ")}: ${pm.error.message}` : null));

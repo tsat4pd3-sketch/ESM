@@ -30,7 +30,7 @@ export default function QaFmeLineBanner({ lineName, workDate, shift }) {
   const load = useCallback(async () => {
     if (!lineName || !workDate || !shift) { setRows([]); return; }
     const { data, error } = await supabase.from('qa_fme_obligations')
-      .select('id, stage, status, product_name, mat_no, triggered_at, due_at, line_name, work_date, shift')
+      .select('id, stage, status, product_name, mat_no, triggered_at, due_at, line_name, work_date, shift, sheet:qa_inspection_sheets(status, seq_state, alarm_count)')
       .eq('line_name', lineName).eq('work_date', workDate).eq('shift', shift).eq('stage', 'first')
       .limit(50);
     // ตารางยังไม่มี (42P01) = ระบบ FME ยังไม่ติดตั้ง → ไม่ต้องเตือนอะไร
@@ -41,7 +41,7 @@ export default function QaFmeLineBanner({ lineName, workDate, shift }) {
     setRows((data || []).filter(o => o.line_name === lineName && o.work_date === workDate && o.shift === shift));
   }, [lineName, workDate, shift]);
 
-  useLiveBoard(load, { tables: ['qa_fme_obligations'], topic: 'qa-fme-line-banner', client: supabase, tier: LIVE.PAGE, rate: RATE.BACKUP });
+  useLiveBoard(load, { tables: ['qa_fme_obligations', 'qa_inspection_sheets'], topic: 'qa-fme-line-banner', client: supabase, tier: LIVE.PAGE, rate: RATE.BACKUP });
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
 
   const warns = useMemo(() => firstWarnings(rows || [], now), [rows, now]);

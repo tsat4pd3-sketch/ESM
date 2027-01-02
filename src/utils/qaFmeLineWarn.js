@@ -13,6 +13,9 @@ export function firstWarnLevel(ob, now = Date.now()) {
   if (!ob || ob.stage !== 'first') return null;
   if (ob.status === 'done_ng') return 'ng';
   if (ob.status !== 'pending' && ob.status !== 'acked') return null;   // done_ok / cancelled
+  /* ใบตรวจทีละชิ้นไม่มีขั้นที่เขียน done_ng — "ไม่ผ่าน" อ่านจากใบตรวจที่ผูกไว้: เคย alarm แล้วและยังไม่ถูกยอมรับ (02/01/2027 ข้อ 112) */
+  const sh = ob.sheet;
+  if (sh && Number(sh.alarm_count) > 0 && sh.seq_state !== 'accepted' && sh.status !== 'done') return 'ng';
   const due = ob.due_at ? new Date(ob.due_at).getTime() : NaN;
   return Number.isFinite(due) && now > due ? 'late' : 'wait';
 }

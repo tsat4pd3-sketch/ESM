@@ -36,7 +36,7 @@ export const ASSUMPTION_MBD = `ตัวหาร "ชั่วโมงที�
 /** KPI ช่างที่ระบบคำนวณให้ได้ — จับคู่กับแถวนิยามด้วยชื่อ (ทะเบียนมาตรฐานสะกดตามนี้) */
 export const MTN_AUTO_KPIS = [
   { key: 'mo_on_target', label: 'MO Closed on target', unit: '%',   match: /mo\s*closed|closed\s*on\s*target/i,
-    formula: '(MO Closed on target ÷ Total MO) × 100', note: 'นับเฉพาะใบประเภท Breakdown (BM) ที่ซ่อมเสร็จในเดือนนั้น — ทุกทีมช่างใช้เกณฑ์เดียวกัน (คำสั่ง user 14/10) · ตรงเป้า = เสร็จไม่เกินกำหนดที่ตั้งในใบ · ใบที่ไม่ได้ตั้งกำหนดนับเป็น "ไม่ตรงเป้า" และบอกจำนวนไว้' },
+    formula: '(MO Closed on target ÷ Total MO) × 100', note: 'นับเฉพาะใบประเภท Breakdown (BM) ที่ซ่อมเสร็จในเดือนนั้น — ทุกทีมช่างใช้เกณฑ์เดียวกัน (คำสั่ง user 14/10) · ตรงเป้า = เสร็จภายในวันกำหนดที่ตั้งในใบ · ไม่นับใบที่ยกเลิกหรือโอนให้ทีมอื่น · ใบที่ไม่ได้ตั้งกำหนดนับเป็น "ไม่ตรงเป้า" และบอกจำนวนไว้' },
   { key: 'mbd',          label: 'Machine Break Down',  unit: '%',   match: /break\s*down/i,
     formula: `(ชม.เครื่องหยุด ÷ (${HOURS_PER_MONTH} × จำนวนเครื่อง)) × 100`, note: ASSUMPTION_MBD },
   { key: 'mtbf',         label: 'MTBF',                unit: 'ชม.', match: /mtbf|between\s*failure/i,
