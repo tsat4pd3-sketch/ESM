@@ -71,6 +71,7 @@ import Page from '../components/Page';
 import Modal from '../components/Modal';   // 🪟 กรอบป็อปอัพกลาง (08/12)
 import OverflowMenu from '../components/OverflowMenu';   // ⋯ คำสั่งอื่นๆ — ปุ่มตายตัว ≤2 (UI §6.35 · 04/11)
 import KpiTile from '../components/KpiTile';             // การ์ดตัวเลขโครงเดียว (UI §6.35)
+import EmptyState from '../components/EmptyState';
 import NoticeBar from '../components/NoticeBar';         // แถบแจ้งบรรทัดเดียว (UI §6.35)
 import useTabParam from '../utils/useTabParam';
 import LineSelect, { scopeLines as pickerLines } from '../components/LineSelect';
@@ -618,6 +619,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
   const [breakPolicies, setBreakPolicies]   = useState([]);
   const [machines, setMachines]             = useState([]);
   // Carry-over step: map of prod_order.id → 'carry' | 'cancel' | null
+  const [sessErr, setSessErr] = useState('');   // อ่านรายการกะไม่สำเร็จ (ข้อ 119)
   const [carryOverDecisions, setCarryOverDecisions] = useState({});
   // Downtime เปิดค้างตอนปิดกะ: ต่อรายการ dtId → 'close' (เครื่องกลับมาแล้ว กรอกเวลาจบ) | 'carry' (ยังซ่อมอยู่ ตัดยอดข้ามกะ)
   const [dtCarryDecisions, setDtCarryDecisions] = useState({});
@@ -735,7 +737,10 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       scopedByLine = true;
     }
 
-    let { data: ss } = await sq;
+    let { data: ss, error: ssErr } = await sq;
+    /* อ่านกะไม่ได้ ≠ ไม่มีกะเปิด (ข้อ 119) — คงของเดิมไว้ + บอกบนจอ ห้ามชวนให้ไปเปิดกะซ้ำ */
+    setSessErr(ssErr?.message || '');
+    if (ssErr) { setLoading(false); return; }
     if (!scopedByLine && scopeSecs.length) {
       // role ที่ถูกจำกัดขอบเขตส่วนงาน (supervisor เดิม + manager/qa ที่กำหนด sections)
       // + หัวหน้ากลุ่มที่ยังชี้ไลน์ตัวเองไม่ได้ (ทะเบียนไลน์ยังไม่มา) — ตาข่ายชั้นสุดท้าย
@@ -1211,6 +1216,14 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         คนกรอก 5ส./ส่งกะ "08:00"/"08:30" ไม่เข้าเงื่อนไข `< 8` → ถูกวางไว้วันเดียวกัน
         = ก่อนเปิดกะ ~12 ชม. (วัดจริง 23/09: 15 แถว 890 นาที เป็นกะดึกล้วน)
      ตัวใหม่เลือก offset วันจาก "กรอบกะของ session นั้น" — ไม่เดาจากเลขชั่วโมง */
+  /* ล้างของที่กรอกค้างในหน้าต่างปิดกะ — ยกเลิก/ปิดหน้าต่าง/บันทึกสำเร็จ ใช้ชุดเดียวกัน
+     (ข้อ 114: เดิมยกเลิกแล้วเวลา/ยอดที่พิมพ์ค้างไว้ติดไปกับกะถัดไปที่เปิดหน้าต่างนี้) */
+  const resetCloseDraft = () => {
+    setCarryOverDecisions({}); setCarryQtyActual({}); setCarryStopTime({});
+    setMatTimeOverride({}); setDtCarryDecisions({}); setDtCloseTimes({});
+  };
+  const cancelCloseShift = () => { setShowCloseShift(false); resetCloseDraft(); };
+
   const buildDT = (timeStr) => {
     if (!timeStr || !selSession) return null;
     const r = resolveShiftTime(timeStr, selSession);
@@ -2558,10 +2571,15 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
     const partner = o?.paired_order_id ? prodOrders.find(x => x.id === o.paired_order_id) : null;
     const plan = pairQtyPlan(o, partner, qty);
     if (!plan) return;
+    /* 🔴 ใบคู่ยืนยันไปแล้ว = สต็อกถูกเขียนตามยอดเดิมแล้ว · แก้ยอดทับตรงๆ สต็อกไม่ขยับตาม (ข้อ 115)
+       ⇒ ไม่เขียน บอกให้ถอยใบคู่ก่อน (ถอยใบ = คืนสต็อกแล้วปิดใหม่ด้วยยอดที่ถูก) */
+    if (plan.locked) {
+      toast.info(`${tr("ใบคู่")} ${plan.partner.prod_no} (${plan.partner.mat_no}) ${tr("ปิดไปแล้วที่ยอด")} ${plan.from} ${tr("ชิ้น ไม่ตรงกับใบนี้")} (${plan.to}) — ${tr("ถ้าต้องแก้ ให้กดถอยใบคู่ก่อน แล้วปิดใหม่ด้วยยอดที่ถูก")}`);
+      return;
+    }
     const ok = await askConfirm(
       `${tr("งานคู่ RH/LH — ใบ")} ${plan.partner.prod_no} (${plan.partner.mat_no}) ${tr("ยอดอยู่ที่")} ${plan.from} ${tr("ชิ้น")}\n` +
       `${tr("ลงยอดเป็น")} ${plan.to} ${tr("ชิ้นให้ด้วยเลยมั้ย")}?` +
-      (plan.locked ? tr("\n\n⚠️ ใบคู่ปิด/ยืนยันไปแล้ว — กดตกลงจะไปทับยอดของใบที่ปิดแล้ว") : '') +
       tr("\n\n(กดยกเลิก = ลงเฉพาะใบนี้ อีกข้างไปลงเอง)"));
     if (!ok) return;
     const nowIso = new Date().toISOString();
@@ -3171,26 +3189,25 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
       }
     }
 
-    // บันทึกเวลาเริ่ม-หยุดจริงที่แก้เองต่อ MAT.NO (เฉพาะ MAT.NO ที่ confirmed ครบแล้ว) — แก้ opened_at ของออเดอร์ที่เปิดก่อนสุด
-    // และ confirmed_at ของออเดอร์ที่ปิดล่าสุด เพื่อให้ช่วงเวลาที่หน้าอื่น (SV review, OEEAnalytics) อ่านย้อนหลังตรงกับที่แก้ไว้
+    /* บันทึกเวลาเริ่ม-จบจริงที่แก้เองต่อ MAT.NO — แผนการเขียนมาจาก `planMatTimeWrites` ที่เดียวกับปุ่ม "แก้เวลา"
+       (ข้อ 114 · 02/01: เดิมขยับแค่ใบแรก/ใบสุดท้าย MAT ที่มีหลายใบจึงไม่ได้เวลาตามที่กรอก) */
+    const closeSkipped = [];
     for (const [matNo, ov] of Object.entries(matTimeOverride)) {
       if (!ov || (!ov.start && !ov.end) || !selSession.work_date) continue;
       const orders = prodOrders.filter(o => o.mat_no === matNo);
-      if (!orders.length || orders.some(o => o.status === 'open')) continue;
-      if (ov.start) {
-        const firstOrder = orders.reduce((a, b) => (!a.opened_at || (b.opened_at && new Date(b.opened_at) < new Date(a.opened_at))) ? b : a);
-        const ms = buildDT(ov.start).getTime();   // กะดึกหลังเที่ยงคืน = วันถัดไป
-        checkWriteRows(await supabaseDR.from('prod_orders').update({ opened_at: new Date(ms).toISOString() }).eq('id', firstOrder.id).select('id'), tr("บันทึกเวลาเริ่ม MAT"));
-      }
-      if (ov.end) {
-        const confirmedOrders = orders.filter(o => o.status === 'confirmed' && o.confirmed_at);
-        if (confirmedOrders.length) {
-          const lastOrder = confirmedOrders.reduce((a, b) => (new Date(b.confirmed_at) > new Date(a.confirmed_at)) ? b : a);
-          const ms = buildDT(ov.end).getTime();
-          checkWriteRows(await supabaseDR.from('prod_orders').update({ confirmed_at: new Date(ms).toISOString() }).eq('id', lastOrder.id).select('id'), tr("บันทึกเวลาปิด MAT"));
-        }
+      if (!orders.length) continue;
+      const sDt = ov.start ? buildDT(ov.start) : null;
+      const eDt = ov.end ? buildDT(ov.end) : null;
+      if ((ov.start && !sDt) || (ov.end && !eDt)) { toast.error(`${tr("อ่านเวลาที่กรอกของ")} ${matNo} ${tr("ไม่ออก — ยังไม่บันทึก")}`); continue; }
+      const { writes, skip } = planMatTimeWrites(orders, { startMs: sDt ? sDt.getTime() : null, endMs: eDt ? eDt.getTime() : null });
+      if (skip === MAT_TIME_SKIP_OPEN) { closeSkipped.push(matNo); continue; }
+      for (const w of writes) {
+        checkWriteRows(await supabaseDR.from('prod_orders')
+          .update({ [w.field]: new Date(w.ms).toISOString() }).eq('id', w.id).select('id'),
+          w.field === 'opened_at' ? tr("บันทึกเวลาเริ่ม MAT") : tr("บันทึกเวลาจบ MAT"));
       }
     }
+    if (closeSkipped.length) toast.error(`${tr("ยังมีใบผลิตเปิดค้าง — ไม่ได้แก้เวลาของ")} ${closeSkipped.join(', ')}`);
 
     // Quality totals from defect_logs
     const totalQtyNg      = defectLogs.reduce((s, d) => s + (d.qty_ng      || 0), 0);
@@ -3363,12 +3380,7 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
         .map(d => ({ machine_no: d.machine_no, type_name: d.dr_downtime_types?.name_th || '' })),
     });
     setShowCloseShift(false);
-    setCarryOverDecisions({});
-    setCarryQtyActual({});
-    setCarryStopTime({});
-    setMatTimeOverride({});
-    setDtCarryDecisions({});
-    setDtCloseTimes({});
+    resetCloseDraft();
     load();
     setSelSession(null);
     setDtLogs([]);
@@ -3878,7 +3890,8 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
           );
         })()}
 
-        {sessions.length === 0 && (
+        {sessErr && <EmptyState kind="error" error={sessErr} onRetry={load} />}
+        {sessions.length === 0 && !sessErr && (
           <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--muted)' }}>
             <div style={{ fontSize: 48, marginBottom: 16 }}><Icon glyph="🏭" size="1em" /></div>
             <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 8 }}>{tr('ยังไม่มีกะที่เปิดอยู่')}</div>
@@ -5906,9 +5919,9 @@ function LiveTab({ role, stale, onGoStale, focusSessionId, onFocusDone }) {
                 )}
                 {selSession.line_name} · {selSession.shift === 'day' ? tr("กะเช้า") : tr("กะดึก")} · {fmtDate(selSession.work_date)} {tr('· เริ่ม')} {selSession.start_time}
               </>}
-              onClose={() => { setShowCloseShift(false); setCarryOverDecisions({}); }}
+              onClose={cancelCloseShift}
               footer={<>
-                  <button onClick={() => { setShowCloseShift(false); setCarryOverDecisions({}); }} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
+                  <button onClick={cancelCloseShift} style={cancelBtnStyle}>{tr('ยกเลิก')}</button>
                   {/* 🔁 ปุ่มปิดกะรอเฉพาะ "ใบที่ทำไปบางส่วน" — ใบที่ยังไม่แตะระบบยกให้เอง (closeShiftOrders.js)
                       เดิมรอทุกใบ ⇒ เปิดคัมบังไว้ 20 ใบแล้วทำไม่ทัน = ต้องกด 20 ครั้งก่อนปิดกะได้
                       (นี่คือเหตุผลที่หน้างานเลือก "ทยอยเปิด" จนบอร์ดดูเหมือนไม่มีออเดอร์) */}

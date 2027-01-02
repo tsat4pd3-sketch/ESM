@@ -98,6 +98,9 @@ export default function DemandVsProduction({ products, prodByDay, today, from: b
       const mine = (rows, f) => rows.filter((r) => normK(r.mat_no) === normK(p.mat_no) && (!f || f(r)));
       // dedupe ข้าม source (edi ชนะ manual ต่อเดือน) ก่อนเกลี่ยรายวัน — กันนับซ้ำ 2 grain
       const D = demandByDay(mine(raw.orders), dedupeForecastRows(mine(raw.fcs)));
+      /* 🔴 122 (02/01/2027): ยอดต้นช่วงคิดย้อนโดยถือว่าของที่ถึงกำหนดแล้ว "ส่งไปหมด" ⇒ ใบเลยกำหนดที่ยังไม่ปิดส่ง
+         ถูกหักซ่อนไว้ · ระบบไม่รู้ว่าค้างจริงหรือแค่ลืมปิดใบ จึงไม่ปรับเลข แต่ต้องเขียนบอกจำนวนบนจอ */
+      const lateQty = mine(raw.orders, (r) => r.due_date < today && r.status !== 'shipped').reduce((a, r) => a + (Number(r.qty) || 0), 0);
       const stRows = raw.stock.filter((r) => normK(r.mat_no) === normK(p.mat_no));
       const stock = stRows.length ? stRows.reduce((a, r) => a + (Number(r.qty_on_hand) || 0), 0) : null;
       const pbd = prodByDay?.[p.mat_no] || {};
@@ -114,7 +117,7 @@ export default function DemandVsProduction({ products, prodByDay, today, from: b
         sim = simulate({ from: start, to: addDay(today, horizon), prodByDay: pbd, demByDay: D.byDay, openingStock: opening, today });
       }
       const rate = prodRate(pbd);
-      return { p, D, stock, unrec: isUnreconciled(stock), pbd, sim, rate, adv: advise(sim, rate), keys };
+      return { p, D, stock, lateQty, unrec: isUnreconciled(stock), pbd, sim, rate, adv: advise(sim, rate), keys };
     });
   }, [raw, mats, prodByDay, today, horizon, backFrom]);
 
@@ -232,6 +235,13 @@ export default function DemandVsProduction({ products, prodByDay, today, from: b
         <div style={{ padding: '11px 13px', borderRadius: 'var(--r-md)', border: `1px solid ${focus.adv.color}66`, background: `${focus.adv.color}14` }}>
           <div style={{ fontSize: 13.5, fontWeight: 900, color: focus.adv.color }}><Icon glyph={focus.adv.icon} size="1em" /> {tr(focus.adv.label)}</div>
           <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 3, lineHeight: 1.6 }}>{focus.adv.text}</div>
+        </div>
+      )}
+
+      {withDemand.some((x) => x.lateQty > 0) && (
+        <div style={{ padding: '8px 11px', borderRadius: 'var(--r-md)', border: '1px dashed var(--amber-line)', fontSize: 11.5, color: 'var(--amber)', lineHeight: 1.7 }}>
+          <Icon glyph="⚠️" size="1em" /> {tr('มีออเดอร์เลยกำหนดที่ยังไม่ปิดส่ง:')} <b>{withDemand.filter((x) => x.lateQty > 0).map((x) => `${x.p.mat_no} ${fmt(x.lateQty)} ${tr('ชิ้น')}${x.unrec || !x.sim ? '' : ` (${tr('ถ้ายังไม่ได้ส่งจริง ปลายช่วงจะเหลือ')} ${fmt(x.sim.endStock - x.lateQty)})`}`).join(' · ')}</b>
+          {' '}— {tr('ตัวเลขในแผงนี้ถือว่าส่งไปแล้ว')}
         </div>
       )}
 

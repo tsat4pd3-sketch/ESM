@@ -1,7 +1,8 @@
 /* 📦 HistoryModal ของหน้า /pm-check (แยกจาก `src/pages/PMCheckData.jsx` · refactor แตกไฟล์ใหญ่ 2026-12-07)
    ย้ายข้อความมาตรงตัว ไม่ได้แก้ตรรกะ · ตัวช่วยร่วมอยู่ `./shared.jsx` · หน้าหลัก + สลับมุมมองอยู่ที่ไฟล์เดิม */
-import { useState, useContext, useEffect } from 'react';
+import { useState, useContext, useEffect, useRef } from 'react';
 import Modal from '../../components/Modal';
+import EmptyState from '../../components/EmptyState';
 import { supabaseDR, supabase } from '../../supabaseClient';
 import { UserContext } from '../../App';
 import { can, isActionSeeded } from '../../utils/permissions';
@@ -130,8 +131,19 @@ export function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClos
   const [rejecting, setRejecting] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
 
-  const fetchResults = () => supabaseDR.from('inspection_results').select('*').eq('inspection_id', inspection.id).then(({ data }) => setResults(data ?? []))
-  useEffect(() => { fetchResults() }, [inspection.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  /* อ่านผลตรวจไม่ได้ = ห้ามอนุมัติ (ข้อ 120) — เดิมจอว่างแล้วยังกดเซ็นรับได้ทั้งที่ไม่เห็นผล */
+  const [resState, setResState] = useState({ id: null, err: '' })   // id = ใบที่โหลดผลเสร็จแล้ว
+  const resReqRef = useRef(0)
+  const fetchResults = () => {
+    const req = ++resReqRef.current, id = inspection.id
+    return supabaseDR.from('inspection_results').select('*').eq('inspection_id', id).then(({ data, error }) => {
+      if (req !== resReqRef.current) return
+      if (error) { setResState(s => ({ id: s.id === id ? id : null, err: error.message })); return }
+      setResults(data ?? []); setResState({ id, err: '' })
+    })
+  }
+  const resReady = resState.id === inspection.id && !resState.err
+  useEffect(() => { setResults([]); setResState({ id: null, err: '' }); fetchResults(); return () => { resReqRef.current++ } }, [inspection.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* 🔴 จุดตรวจของ "ใบนี้" ต้องโหลดจากผลตรวจของใบเอง (20/10 · user: PDF PM JIG ออกมาไม่มีตารางเลย)
      เดิมใช้ checkpoints ของหน้าแม่ = รายการของ "ทีมที่กำลังเปิดดูอยู่" — เปิดประวัติจากแท็บทีมอื่น
@@ -176,6 +188,7 @@ export function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClos
   }
 
   const handleApprove = async () => {
+    if (!resReady) { toast.error(tr("ยังอ่านผลตรวจของใบนี้ไม่ได้ — ยังอนุมัติไม่ได้ กดลองใหม่ก่อน")); return }
     if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("ผลตรวจของทีมนี้"))); return }
     if (lineWrite && !lineWrite.ok) { toast.info(writeBlockText(lineWrite, { what: `${tr("ใบตรวจ AM ของไลน์")} ${jig?.line_name || ''}` })); return }   // A4
     if (amVerdict && !amVerdict.ok) { toast.info(verdictText(amVerdict)); return }   // ด่านซ้ำตอนเขียนจริง (ปุ่มซ่อนอย่างเดียวไม่พอ)
@@ -313,7 +326,7 @@ export function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClos
           )}
           {canApprove && insp.approval_status === 'pending' && !rejecting && (
             <div style={{ display: 'flex', gap: 8 }}>
-              <BusyButton bare onClick={handleApprove} busy={approving} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{(isAm ? tr('อนุมัติ') : tr('ยืนยันผลตรวจ'))}</BusyButton>
+              <BusyButton bare onClick={handleApprove} busy={approving} disabled={!resReady} busyLabel={tr('กำลังบันทึก...')} style={{ flex: 1, padding: '8px 0', borderRadius: 'var(--r-md)', border: '1px solid var(--accent)', background: 'var(--accent-dim)', color: 'var(--accent)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{(isAm ? tr('อนุมัติ') : tr('ยืนยันผลตรวจ'))}</BusyButton>
               <button onClick={() => setRejecting(true)} disabled={approving} style={{ padding: '8px 14px', borderRadius: 'var(--r-md)', border: '1px solid #e05c4a', background: 'rgba(224,92,74,0.08)', color: 'var(--red)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{tr('ตีกลับ')}</button>
             </div>
           )}
@@ -332,6 +345,7 @@ export function HistoryModal({ inspection, checkpoints: cpsFromPage, jig, onClos
           </div>
       </div>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {resState.err && <EmptyState kind="error" error={resState.err} onRetry={fetchResults} />}
           {results.map(r => {
             const cp = cpMap[r.checkpoint_id]
             if (!cp) return null

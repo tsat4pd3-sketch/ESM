@@ -218,7 +218,7 @@ export default function ProdLotPlanner({
     setLoading(true);
     const [lotRes, dieRes, ruleRes, sessRes, brkRes] = await Promise.all([
       supabaseDR.from('production_plan_lots')
-        .select('id, work_date, shift, line_name, seq, mat_no, part_name, qty_plan, machine_no, die_no, status, prod_order_id, due_date, source, setup_min_est, note, cancel_reason, planned_by, start_offset_min')
+        .select('id, work_date, shift, line_name, seq, mat_no, part_name, qty_plan, machine_no, die_no, status, prod_order_id, due_date, source, setup_min_est, note, cancel_reason, planned_by, updated_at, start_offset_min')
         .gte('work_date', date).lte('work_date', lastDate).eq('line_name', lineName),
       supabaseDR.from('die_sets').select('id, set_code, mat_no, mat_no_2, part_name, line_name, equipment_die(die_height_mm)').eq('is_active', true),
       supabaseDR.from('press_setup_rules').select('*').eq('is_active', true),
@@ -405,7 +405,7 @@ export default function ProdLotPlanner({
         const s = planSummary({ lots: [seqd[i - 1], l], orders: [], ctOf, pairOf, dieOf, rule, netShiftMin: netMin });
         est = s.setupMin;
       }
-      const { id, _new, ...rest } = l;
+      const { id, _new, updated_at, ...rest } = l;
       /* 🔗 กะ/วันที่ของล็อต = **ผลลัพธ์ที่คำนวณได้** ไม่ใช่ช่องที่คนเลือก (คิวไหลข้ามกะ/ข้ามวัน)
          🔴 แต่ล็อตที่เวลาเชื่อไม่ได้ (`sure=false` — ไม่มี CT หรือมีใบไม่มี CT อยู่ก่อน) หรือ
             ล้นเลยขอบเขต **ต้องคงกะเดิมไว้** — ย้ายให้ = เดาแทนคน แล้วงานไปโผล่ผิดกะบนจอหน้างาน */
@@ -422,6 +422,7 @@ export default function ProdLotPlanner({
       perShift[k] = (perShift[k] || 0) + 1;
       r.seq = perShift[k];
     });
+    const seenAt = Object.fromEntries(seqd.map(l => [l.id, l.updated_at]));   // เวลาแก้ล่าสุดตอนโหลด — กันทับงานคนอื่น
     const news = rows.filter(r => !r.id);
     const olds = rows.filter(r => r.id);
     let ok = true;
@@ -432,11 +433,11 @@ export default function ProdLotPlanner({
     let zeroRows = 0;   // UPDATE ที่ไม่เจอแถว (ถูกลบ/สิทธิ์) = "สำเร็จ 0 แถว ไม่มี error" — ต้องนับ (กฎเขียน DB ข้อ 2)
     for (const r of olds) {
       const { id, ...upd } = r;
-      const res = await supabaseDR.from('production_plan_lots').update(upd).eq('id', id).select('id');
+      const res = await supabaseDR.from('production_plan_lots').update(upd).match(seenAt[id] ? { id, updated_at: seenAt[id] } : { id }).select('id');
       if (!checkWrite(res, tr("อัพเดทล็อต"))) ok = false;
       else if (!res.data?.length) { zeroRows++; ok = false; }
     }
-    if (zeroRows) toast.error(`${tr("อัพเดทไม่ติด")} ${zeroRows} ${tr("ล็อต (ไม่พบแถวในฐาน — ถูกลบ/ไม่มีสิทธิ์) — โหลดแผนล่าสุดแล้วตรวจอีกครั้ง")}`);
+    if (zeroRows) toast.error(`${tr("อัพเดทไม่ติด")} ${zeroRows} ${tr("ล็อต (มีคนแก้หรือลบไปแล้ว/ไม่มีสิทธิ์) — โหลดแผนล่าสุดแล้วตรวจอีกครั้ง")}`);
     setSaving(false);
     if (ok) {
       const shifts = new Set(rows.map(r => `${r.work_date}|${r.shift}`)).size;

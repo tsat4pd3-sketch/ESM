@@ -693,6 +693,8 @@ function CycleModal({ rows, byName, byUid, deptWrite, onClose, onSaved }) {
           patch.max_idle_days = null
           if (due) { patch.next_due_date = due; patch.next_due_reason = 'time' }
         }
+        /* ตั้งวันครบกำหนดใหม่ (หรือเปลี่ยนเป็นนับวันเดินเครื่อง) = ใบเลื่อนเดิมหมดอายุ ไม่งั้นวันเลื่อนเก่ายังทับวันใหม่ */
+        if (isRunDay || due) Object.assign(patch, { deferred_to: null, defer_reason: null, defer_agreed_with: null, deferred_by: null, deferred_at: null })
         const { data, error } = await supabaseDR.from('pm_plans').upsert(patch, { onConflict: 'checklist_id' }).select('id')
         if (error) throw error
         if (!data?.length) throw new Error('ไม่มีสิทธิ์แก้แผน (บันทึกได้ 0 แถว)')
@@ -804,6 +806,7 @@ function DeferModal({ row, byName, byUid, deptWrite, onClose, onSaved }) {
     /* 🔐 ด่านซ้ำตอนเขียนจริง — เป็นตารางเดียวกับ PMCheckData/PMSetup (QC audit 15/10) */
     if (deptWrite && !deptWrite.ok) { toast.info(teamBlockText(deptWrite, tr("แผน PM ของทีมนี้"))); return }
     if (!toDue) return toast.error(tr("เลือกวันที่เลื่อนไป"))
+    if (toDue < ymd(new Date())) return toast.error(tr("วันที่เลื่อนไปต้องไม่ใช่วันที่ผ่านมาแล้ว"))
     if (!reason.trim()) return toast.error(tr("กรอกเหตุผลการเลื่อน"))
     if (!row.plan?.id) return toast.error(tr("ยังไม่มีแผน (pm_plans) ของรายการนี้"))
     setSaving(true)

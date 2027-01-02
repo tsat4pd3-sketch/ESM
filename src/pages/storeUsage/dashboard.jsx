@@ -70,11 +70,13 @@ export default function StoreDashboard({ lead, cc, setCc, tick, q }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      let rq = supabase.from('su_requests').select('id, cost_center, status, reason, created_by_name, created_at').gte('created_at', `${year}-01-01T00:00:00+07:00`).order('created_at', { ascending: false }).limit(500);
-      let bq = supabase.from('su_bookings').select('id, cost_center, month, status, created_by_name, updated_at').gte('month', `${year}-01`).lte('month', `${year}-12`).limit(1000);
-      if (cc) { rq = rq.eq('cost_center', cc); bq = bq.eq('cost_center', cc); }
-      const [r, b] = await Promise.all([rq, bq]);
-      if (alive) setDocs({ key: hKey, req: r.data || [], bk: b.data || [], err: (r.error || b.error)?.message || '' });
+      const byCc = (x) => (cc ? x.eq('cost_center', cc) : x);
+      const [r, b] = await Promise.all([
+        fetchAllPages(() => byCc(supabase.from('su_requests').select('id, cost_center, status, reason, created_by_name, created_at').gte('created_at', `${year}-01-01T00:00:00+07:00`).lt('created_at', `${Number(year) + 1}-01-01T00:00:00+07:00`))),
+        fetchAllPages(() => byCc(supabase.from('su_bookings').select('id, cost_center, month, status, created_by_name, updated_at').gte('month', `${year}-01`).lte('month', `${year}-12`))),
+      ]);
+      const req = [...r.rows].sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at));   // ใหม่สุดก่อน เหมือนเดิม
+      if (alive) setDocs({ key: hKey, req, bk: b.rows, err: String(r.error || b.error || '') });
     })();
     return () => { alive = false; };
   }, [year, cc, tick, hKey]);

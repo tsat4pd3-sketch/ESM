@@ -610,8 +610,19 @@ export default function MtnRepair() {
     if (!moParam || !orders.length) return;
     const key = String(moParam).trim().toLowerCase();
     const hit = orders.find(o => String(o.id) === moParam || String(o.mo_no || '').trim().toLowerCase() === key);
+    /* ใบที่ไม่อยู่ในช่วงวันที่ที่โหลดไว้ (ใบเก่าที่ปิดแล้ว) — ถามฐานตรงๆ ก่อนบอกว่าไม่พบ (ข้อ 124) */
+    const findInDb = async () => {
+      const raw = String(moParam).trim();
+      const isId = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(raw);
+      const q = supabaseDR.from('mtn_orders').select(MO_LIST_COLS);
+      const { data, error } = await (isId ? q.eq('id', raw) : q.ilike('mo_no', raw.replace(/[%_\\]/g, m => `\\${m}`))).limit(1);
+      if (error) { toast.error(`${trI18n("ค้นใบ")} MO "${raw}" ${trI18n("ไม่สำเร็จ")}: ${error.message}`); return; }
+      const o = data?.[0];
+      if (o && !(scopeLines && knownLineNames.has(o.line_name) && !scopeLines.has(o.line_name))) { setTab('list', { replace: true }); openDetail(o); return; }
+      toast.info(`${trI18n("ไม่พบใบ")} MO "${raw}" ${trI18n("ในรายการที่คุณเห็น (อาจถูกลบ/อยู่นอกขอบเขตของคุณ)")}`);
+    };
     if (hit) { setTab('list', { replace: true }); openDetail(hit); }
-    else toast.info(`${trI18n("ไม่พบใบ")} MO "${moParam}" ${trI18n("ในรายการที่คุณเห็น (อาจถูกปิด/อยู่นอกขอบเขตของคุณ")})`);
+    else findInDb();
     mergeSp({ mo: null }, { replace: true });
     /* ⚠️ ห้ามใส่ `openDetail` ใน deps — มันประกาศ (const) อยู่ **ใต้** effect นี้ และ deps array
        ถูก evaluate ตอน render (ก่อนถึงบรรทัดประกาศ) ⇒ TDZ "Cannot access before initialization"
@@ -727,7 +738,6 @@ export default function MtnRepair() {
 
   /* โหลดใบล้ม / ชนเพดาน 1000 ใบ ต้องเขียนบนจอ (QC 05/10) — เดิม error ถูกกลืนแล้วขึ้น "ไม่มีรายการ"
      และใบเก่ากว่า 1000 ใบล่าสุดหายเงียบ (ตัวนับ "ตัวกรองวันที่ซ่อน" ก็นับไม่เห็น) */
-  const ORDER_CAP = 1000;
 /* 🔗 เพดานแถวโซ่ส่งต่อ — ตารางเล็ก (35 แถวใน 2 เดือน · วัด 11/11) แต่ชนเพดานต้องบอกบนจอ */
 const HANDOFF_CAP = 2000;
   /* 🔴🔴 **ใบที่ยังไม่ปิด ต้องโหลดมาครบเสมอ ห้ามพึ่งหน้าต่าง "1000 ใบล่าสุด"** (05/11 · หน้างานแจ้ง
@@ -1362,17 +1372,11 @@ const HANDOFF_CAP = 2000;
               {trI18n("สลับช่องสถานะเป็น \"ทุกสถานะ\" เพื่อให้ใบที่ปิดแล้วขึ้นมาด้วย")}</InfoMore>
           </NoticeBar>
         )}
-        {orders.length >= ORDER_CAP && (
-          <NoticeBar tone="warn" style={{ marginBottom: 10 }}>
-            {trI18n("ใบที่")}<b>{trI18n('ปิดแล้ว')}</b>{trI18n('แสดงเฉพาะ')} {ORDER_CAP.toLocaleString()} {trI18n('ใบล่าสุด ·')} <b>{trI18n('ใบที่ยังไม่ปิดโหลดมาครบทุกใบ')}</b>
-            <InfoMore id="mo-cap-why" label={trI18n('ที่เก่ากว่านั้น?')}>{trI18n('ที่เก่ากว่านั้นไม่ได้โหลดมา — ค้นด้วยเลข MO ที่หน้าสอบกลับ/ประวัติเครื่อง')}</InfoMore>
-          </NoticeBar>
-        )}
         {/* 🔴 ชุด "ใบยังไม่ปิด" มีปัญหา = ใบค้างอาจหายจากลิสต์ ⇒ ห้ามเงียบ */}
         {(openLoadErr || openCapped) && (
           <NoticeBar tone="warn" style={{ marginBottom: 10 }}>
             {openLoadErr
-              ? `${trI18n("โหลดชุด \"ใบที่ยังไม่ปิด\" ไม่สำเร็จ")} (${openLoadErr}) — ${trI18n("ใบค้างที่เก่ากว่า")} ${ORDER_CAP.toLocaleString()} ${trI18n("ใบล่าสุดอาจไม่อยู่ในลิสต์นี้")}`
+              ? `${trI18n("โหลดชุด \"ใบที่ยังไม่ปิด\" ไม่สำเร็จ")} (${openLoadErr}) — ${trI18n("ใบค้างที่แจ้งนอกช่วงวันที่ที่เลือกอาจไม่อยู่ในลิสต์นี้")}`
               : `${trI18n("ใบที่ยังไม่ปิดชนเพดาน")} ${OPEN_CAP.toLocaleString()} ${trI18n("ใบ — อาจมีใบค้างที่ยังไม่ได้โหลดมา")}`}
           </NoticeBar>
         )}
@@ -1412,7 +1416,7 @@ const HANDOFF_CAP = 2000;
             🔴 ว่างต้องเขียนว่า "ไม่มีใบค้าง" ห้ามซ่อนแผง · โหลดไม่ครบต้องเขียนบนจอ (ส่ง loadErr/partial เข้าไป)
             กดชิป "ขั้น"/"ทีม" = ตั้งตัวกรองของแถบด้านบน (ไม่สร้างตัวกรองชุดที่ 2 — UI-STANDARD) */}
         <MoStalePanel
-          board={staleBoard} loadErr={ordersErr} partial={orders.length >= ORDER_CAP}
+          board={staleBoard} loadErr={ordersErr} partial={openCapped}
           onStage={(stage) => { setFStatus('open'); setFWait(stage); }}
           onTeam={(dept) => { setFStatus('open'); setFDept(dept); }}
           teamName={deptNameOf} statusLabel={moStatusLabel} onOpen={openDetail}
@@ -1922,23 +1926,25 @@ function ReportModal({ lines, lineLoadErr = '', onReloadLines, machines, machine
         const { status: _s, current_step: _cs, report_at: _ra, work_date: _wd,     // eslint-disable-line no-unused-vars
           reported_by_name: _rn, reported_by_uid: _ru, source_downtime_id: _sd,    // eslint-disable-line no-unused-vars
           ...fill } = payload;
-        const done = canClearDetailsFlag(fill, beforeFile ? { before_img: 'pending-upload' } : {});
+        /* 📷 อัปโหลดรูปก่อน แล้วเขียนพร้อมปลดธงในคราวเดียว (ข้อ 125)
+           เดิมปลดธง "รอรายละเอียด" ไปก่อนรูปขึ้น ⇒ รูปล้ม = ใบหลุดคิวทั้งที่ไม่มีรูป */
+        let fillImg = null;
+        if (beforeFile) {
+          try {
+            const blob = await resizeMoImage(beforeFile);
+            fillImg = await uploadMtnImg(blob, `before/${fillOrderId}-${Date.now()}.${imgExt(blob)}`);
+          } catch (e) { toast.error((trI18n('อัปโหลดรูปไม่สำเร็จ') + ': ') + e.message + (' — ' + trI18n('ใบยังติดธงรอรายละเอียด แนบรูปอีกครั้งได้'))); }
+        }
+        const done = canClearDetailsFlag(fill, fillImg ? { before_img: fillImg } : {}) && !(beforeFile && !fillImg);
         /* 🔔 20/11 (หน้างาน MTN แจ้ง): ต้องได้ **แถวจริง** กลับมา ไม่ใช่แค่ `id`
            — ใบที่เติมรายละเอียดครบ = "ใบแจ้งซ่อมใหม่" ของทีมปลายทาง ต้องยิงแจ้งเตือน
              และ payload ต้องเป็นค่าหลังเติม (ทีมปลายทางอาจไม่ใช่ทีมที่ถูกเรียกตอนกด "เรียกช่าง") */
         const fillRes = await supabaseDR.from('mtn_orders')
-          .update({ ...fill, details_pending: done ? false : true })
+          .update({ ...fill, ...(fillImg ? { before_img: fillImg } : {}), details_pending: done ? false : true })
           .eq('id', fillOrderId).select('*');
         const okFill = checkWriteRows(fillRes, trI18n("เพิ่มรายละเอียดใบ MO"));
         if (!okFill) { setSaving(false); return; }
         const fresh = fillRes?.data?.[0] || null;
-        if (beforeFile) {
-          try {
-            const blob = await resizeMoImage(beforeFile);
-            const url = await uploadMtnImg(blob, `before/${fillOrderId}-${Date.now()}.${imgExt(blob)}`);
-            checkWrite(await supabaseDR.from('mtn_orders').update({ before_img: url }).eq('id', fillOrderId), trI18n("ผูกรูปเข้าใบ"));
-          } catch (e) { toast.error((trI18n('อัปโหลดรูปไม่สำเร็จ') + ': ') + e.message + (' — ' + trI18n('ใบยังติดธงรอรายละเอียด แนบรูปใหม่ได้'))); }
-        }
         /* 🔔 ใบจาก Downtime เคยเงียบสนิท (วัดจริง 20/11 · 14 วัน):
            ① เส้นทางนี้ไม่เคยยิง `mtn_reported` เลย — ฐานเปิดใบให้ตอนกด "เรียกช่าง" (trigger
               `trg_dt_call_mtn_opens_mo`) แล้วคนมาเติมรายละเอียดทีหลัง ⇒ ไม่มีจังหวะไหนบอกช่างว่า
@@ -3020,8 +3026,11 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
       accept_at: null, accepted_by: null, repair_type: null, assigned_to: null, assigned_techs: null, assign_note: null, target_done_at: null,
       updated_at: nowIso,
     };
-    const { error } = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id).eq('status', 'returned');
-    if (error) { setResubBusy(false); return toast.error(error.message); }
+    /* นับแถว (ข้อ 123) — มีคนส่งใหม่/ยกเลิกไปก่อน = 0 แถวไม่มี error · เดิมยังแจ้งทีมช่างและขึ้นว่าส่งแล้ว */
+    const resub = await supabaseDR.from('mtn_orders').update(upd).eq('id', o.id).eq('status', 'returned').select('id');
+    if (!checkWriteRows(resub, trI18n("ส่งใบใหม่ให้ทีมช่าง"), { zeroMsg: trI18n("ส่งไม่ได้ — ใบนี้ถูกส่งใหม่หรือเปลี่ยนสถานะไปแล้ว โหลดรายการล่าสุดให้แล้ว") })) {
+      setResubBusy(false); onReload && onReload(); return;
+    }
     const { data: fresh } = await supabaseDR.from('mtn_orders').select('*').eq('id', o.id).single();
     /* ↩️ 18/11 — ใบที่ถูกตีกลับแล้วส่งใหม่ **ไม่ใช่ใบแจ้งซ่อมใหม่** (หน้างานแจ้ง
        "ใบ MO ไม่ได้มีคนเปิด แต่เด้งไปหาช่างเอง") · ข้อความบอกว่าเป็นใบเก่า + ส่งใหม่ครั้งที่เท่าไหร่
@@ -3052,6 +3061,8 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
   const [hoDept, setHoDept] = useState('');
   const [hoReason, setHoReason] = useState('');
   const [hoBusy, setHoBusy] = useState(false);
+  const hoClaimRef = useRef(null);   // updated_at ที่เราเขียนตอนจองใบ — กดซ้ำหลังขั้นถัดไปล้มได้
+  useEffect(() => { hoClaimRef.current = null; }, [o.id, o.updated_at]);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -3155,6 +3166,19 @@ function DetailDrawer({ order, role, allUnits = false, parts = [], machines = nu
         .select('id, to_order_id').eq('from_order_id', o.id).limit(1);
       if (ePrior) { setHoBusy(false); return toast.error((trI18n('ตรวจประวัติการส่งต่อไม่สำเร็จ') + ': ') + ePrior.message); }
       let childId = prior?.[0]?.to_order_id || null;
+
+      /* 0.5) จองใบก่อนเปิดใบลูก (ข้อ 125) — 2 คนกดพร้อมกัน คนที่ 2 เจอ `updated_at` เปลี่ยนไปแล้ว = 0 แถว ⇒ หยุด
+              จองด้วยเวลาแก้ล่าสุด ไม่แตะสถานะ ⇒ ขั้นถัดไปล้ม ใบเดิมยังทำงานต่อได้ ไม่ต้องคืนค่า */
+      if (!childId) {
+        let cq = supabaseDR.from('mtn_orders').update({ updated_at: nowIso }).eq('id', o.id).eq('status', o.status);
+        const seenAt = hoClaimRef.current || o.updated_at;
+        if (seenAt) cq = cq.eq('updated_at', seenAt);
+        const claim = await cq.select('id, updated_at');
+        if (!checkWriteRows(claim, trI18n("ส่งต่อใบ"), { zeroMsg: trI18n("ใบนี้เพิ่งถูกคนอื่นแก้หรือส่งต่อไปแล้ว — โหลดข้อมูลล่าสุดให้แล้ว ตรวจดูก่อนกดใหม่") })) {
+          hoClaimRef.current = null; setHoBusy(false); onReload && onReload(); return;
+        }
+        hoClaimRef.current = claim.data[0].updated_at;
+      }
 
       /* 1) เปิดใบใหม่ให้ทีมปลายทาง — คัดลอก "ตัวปัญหา" ที่ผู้แจ้งกรอกไว้ (ไม่ใช่ผลงานของทีมเดิม)
             · ไม่ออกเลข MO ตรงนี้ — ออกตอนทีมใหม่กดรับงาน (ขั้น 2) จะได้ prefix ของทีมนั้นจริง

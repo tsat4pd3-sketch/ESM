@@ -617,10 +617,22 @@ export default function ScrapReport() {
         return;
       }
     }
-    // replace items ทั้งชุด — เช็ค error ของ delete ก่อน insert ใหม่
-    // (ถ้า delete ล้มแล้วปล่อยผ่าน อาจได้ item ซ้ำ · ถ้า insert ล้มหลัง delete สำเร็จ รายการหายหมด — เตือนให้กดบันทึกใหม่)
-    const { error: eDel } = await supabaseDR.from('scrap_report_items').delete().eq('report_id', repId);
-    if (eDel) { toast.error((tr('ลบรายการเดิมไม่สำเร็จ') + ': ') + eDel.message); return; }
+    /* แทนรายการทั้งชุด — **เขียนชุดใหม่ให้สำเร็จก่อน แล้วค่อยลบชุดเก่า** (ข้อ 116)
+       เดิมลบก่อน ⇒ ขั้นเขียนล้มเมื่อไหร่ รายการทั้งใบหายจากฐานทันที */
+    const { data: oldItems, error: eOld } = await supabaseDR.from('scrap_report_items').select('id').eq('report_id', repId);
+    if (eOld) { toast.error((tr('อ่านรายการเดิมไม่สำเร็จ — ยังไม่ได้บันทึกรายการ') + ': ') + eOld.message); return; }
+    const oldIds = (oldItems || []).map(r => r.id);
+    const dropOldItems = async (newIds) => {
+      if (!oldIds.length) return true;
+      const { data: gone, error: eDel } = await supabaseDR.from('scrap_report_items').delete().in('id', oldIds).select('id');
+      if (!eDel && (gone || []).length) return true;
+      // ลบชุดเก่าไม่ได้ = ถอนชุดใหม่ ให้ใบกลับเป็นเหมือนก่อนกดบันทึก (ไม่งั้นรายการซ้ำ 2 ชุด)
+      const back = newIds.length ? await supabaseDR.from('scrap_report_items').delete().in('id', newIds).select('id') : { data: [] };
+      toast.error(`${tr('ลบรายการเดิมไม่สำเร็จ')}: ${eDel?.message || tr('ไม่มีแถวถูกลบ')}`
+        + (back.error || (back.data || []).length < newIds.length ? ` — ${tr('ใบนี้มีรายการซ้ำ 2 ชุด แจ้งแอดมิน')}` : ` — ${tr('รายการเดิมยังอยู่ครบ')}`));
+      return false;
+    };
+    if (!items2.length && !await dropOldItems([])) return;
     if (items2.length) {
       const rows = items2.map((it, i) => ({
         report_id: repId, seq: i + 1, source: it.source, part_no: it.part_no || null, part_name: it.part_name || null,
@@ -634,12 +646,13 @@ export default function ScrapReport() {
         defect_img: it.defect_img || null,
       }));
       // 42703 = ยังไม่ apply migration ของคอลัมน์ src_op_mat/src_bin_id → ถอยไปชุดเดิม (ห้ามให้ทั้งใบบันทึกไม่ได้)
-      let { error } = await supabaseDR.from('scrap_report_items').insert(rows);
+      let { data: ins, error } = await supabaseDR.from('scrap_report_items').insert(rows).select('id');
       if (error?.code === '42703') {
-        ({ error } = await supabaseDR.from('scrap_report_items')
-          .insert(rows.map(({ src_op_mat, src_bin_id, defect_img, ...r }) => r)));   // eslint-disable-line no-unused-vars
+        ({ data: ins, error } = await supabaseDR.from('scrap_report_items')
+          .insert(rows.map(({ src_op_mat, src_bin_id, defect_img, ...r }) => r)).select('id'));   // eslint-disable-line no-unused-vars
       }
-      if (error) { toast.error(error.message); return; }
+      if (error) { toast.error(`${error.message} — ${tr('รายการเดิมยังอยู่ครบ')}`); return; }
+      if (!await dropOldItems((ins || []).map(r => r.id))) return;
 
       /* 🔴 ผูกใบถังแดงกลับมาที่ใบนี้ (WI-PD3-069 §5.5) — ทำ **หลัง** items บันทึกสำเร็จเท่านั้น
          ไม่งั้นใบถังจะถูกมาร์คว่า "ออกใบแล้ว" ทั้งที่รายการยังไม่เข้าใบ = ของหลุดจากสายขออนุมัติทำลาย

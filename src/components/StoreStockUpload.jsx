@@ -190,6 +190,11 @@ export default function StoreStockUpload({ canEdit, fullName, onClose, onImporte
             <List rows={plan.minmaxBad} render={m => <>{m.sloc} · <b>{m.mat}</b> {m.name || ''} — MAX {fmt(m.max)} · MIN {fmt(m.min)}</>} />
           </Sec>
         )}
+        {plan.minmaxDup.length > 0 && (
+          <Sec title={tr("พาร์ทเดียวกันแต่ MAX/MIN ไม่ตรงกันในไฟล์ — ไม่บันทึก (แก้ในไฟล์ก่อน)")} n={plan.minmaxDup.length} tone="var(--red)">
+            <List rows={plan.minmaxDup} render={m => <><b>{m.mat}</b> {m.name || ''} — {m.src.map(s => `${s.sloc}: MIN ${fmt(s.min)} · MAX ${fmt(s.max)}`).join(' / ')}</>} />
+          </Sec>
+        )}
         {plan.minmaxNoKs.length > 0 && (
           <Sec title={tr("ยังไม่มีทะเบียนคัมบัง — MAX/MIN ไม่ได้บันทึก")} n={plan.minmaxNoKs.length} tone="var(--amber)">
             <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{tr('ระบบไม่สร้างทะเบียนคัมบังให้เอง (จำนวนต่อใบคัมบังยังไม่รู้) — เพิ่มที่ Product Master › Kanban ก่อน แล้วอัพโหลดไฟล์อีกรอบ')}</div>

@@ -67,12 +67,13 @@ export async function loadDailyAm({ now = new Date(), lines = null } = {}) {
   if (amClIds.size > 0) {
     const { data: insp, error: iErr } = await supabaseDR
       .from('inspections')
-      .select('id, jig_id, status, checklist_id, inspected_at, am_part')
+      .select('id, jig_id, status, checklist_id, inspected_at, am_part, approval_status')
       .gte('inspected_at', startISO)
       .order('inspected_at', { ascending: false })
     if (iErr) return { ok: false, error: iErr }
     for (const i of insp ?? []) {
       if (!amClIds.has(i.checklist_id)) continue
+      if (i.approval_status === 'rejected') continue   // ใบถูกตีกลับ = ยังไม่นับว่าตรวจ (02/01/2027)
       if (isTechInsp(i)) continue   // 🔧 ใบช่าง ≠ "พนักงานตรวจเครื่องแล้ว" (01/12 · utils/amChecker.js)
       if (!resultByJig[i.jig_id]) resultByJig[i.jig_id] = { status: i.status, id: i.id, inspected_at: i.inspected_at }
     }

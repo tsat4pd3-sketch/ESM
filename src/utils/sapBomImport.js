@@ -27,7 +27,7 @@ const upper = (s) => norm(s).toUpperCase();
 export function sapNum(v) {
   const s = norm(v).replace(/,/g, '');
   if (!s) return null;
-  const n = Number(s);
+  const n = Number(s.replace(/^([\d.]+)-$/, '-$1'));   // SAP เขียนเครื่องหมายลบไว้ท้าย ("12-")
   return Number.isFinite(n) ? n : null;
 }
 

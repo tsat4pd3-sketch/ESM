@@ -329,7 +329,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       const ws = amShiftInfo().shiftStart
       const clIds = new Set((amCls ?? []).filter(c => isAmTeam(c.department)).map(c => c.id))
       const { data: insp, error: eIn } = await supabaseDR.from('inspections')
-        .select('jig_id, status, checklist_id, am_part')
+        .select('jig_id, status, checklist_id, am_part, approval_status')
         .gte('inspected_at', ws.toISOString())
         .order('inspected_at', { ascending: false })
       if (cancelled) return
@@ -339,6 +339,7 @@ export default function PMCheckData({ mode = 'pm' }) {
       const st = {}
       for (const i of insp ?? []) {
         if (!clIds.has(i.checklist_id) || isTechInsp(i)) continue   // 🔧 ใบช่างไม่ใช่ใบพนักงาน (01/12)
+        if (i.approval_status === 'rejected') continue   // ใบถูกตีกลับ = ยังไม่นับว่าตรวจ (02/01/2027)
         if (!st[i.jig_id]) st[i.jig_id] = i.status // ล่าสุดชนะ (เรียง desc แล้ว)
       }
       // 🔧 ใบงานช่าง: ข้อช่างต่อเครื่อง + ค้างกี่ข้อในรอบนี้ (อ่านไม่ได้ = ถือว่าค้าง + เขียนบอก)

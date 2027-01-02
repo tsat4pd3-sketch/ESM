@@ -39,6 +39,7 @@ import { tr, dateLocale } from '../utils/i18n';
 import { storeBtn } from '../utils/storeUi'; // วันงาน + รอบ → due_date ตามปฏิทิน (16/10)
 import { tint } from '../utils/statusTone';   // สี token ต่อ alpha-hex ไม่ได้ ⇒ ย่อยเป็น -dim/-line (UI §6.17)
 import { askConfirm } from '../utils/askConfirm';
+import EmptyState from '../components/EmptyState';
 import { localDateStr } from '../utils/workDate';
 import Icon from '../components/Icon';
 import BusyButton from '../components/BusyButton';
@@ -234,6 +235,8 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
      **หักสต็อก FG ผิดใบ + มาร์คส่งผิดใบ** ซึ่งย้อนยาก (ต้องไปแก้ ledger เอง)
      → ผูก state ทุกก้อนกับวันที่ที่ยิงคิวรีไป ไม่ตรงกับที่กำลังดู = ทิ้งผลนั้นทั้งชุด */
   const dayRef = useRef(day);
+  const loadedDayRef = useRef(null);          // วันที่ของชุดที่อยู่บนจอ
+  const [loadErr, setLoadErr] = useState('');  // อ่านข้อมูลส่งงานไม่สำเร็จ
   dayRef.current = day;
 
   const load = useCallback(async () => {
@@ -241,7 +244,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
     const stale = () => dayRef.current !== reqDay;
     // วันงาน D = (D, เวลา ≥ 08:00 หรือไม่ระบุเวลา) + (D+1, เวลา < 08:00 = กะดึกข้ามคืน)
     const nd = nextDayOf(day);
-    const [{ data: d1 }, { data: d2 }, { data: wfs }, { rows: past }, { data: inflowRules }] = await Promise.all([
+    const [r1, r2, rW, rP, rI] = await Promise.all([
       supabaseDR.from('customer_shipping_orders').select('*').eq('due_date', day),
       supabaseDR.from('customer_shipping_orders').select('*').eq('due_date', nd).not('ship_time', 'is', null).lt('ship_time', '08:00'),
       supabaseDR.from('shipping_workflow_steps').select('*').eq('is_active', true).order('step_no'),
@@ -256,6 +259,17 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
       // (ของใน STORE/มินิสโตร์ยังไม่ผ่านแพ็ค/รับเข้าคลัง ส่งลูกค้าไม่ได้ — กฎเดียวกับ RundownStock)
       supabaseDR.from('stock_inflow_rules').select('match_type, match_value, dest_line_name, mode, is_active').eq('is_active', true),
     ]);
+    if (!stale()) {
+      /* อ่านไม่ได้ ≠ ไม่มีรอบส่ง (ข้อ 119) — วันเดิมคงของเดิมไว้ · วันใหม่ล้าง (ห้ามโชว์ใบของวันก่อนใต้หัววันใหม่) */
+      const bad = r1.error?.message || r2.error?.message || rW.error?.message || rP.error || rI.error?.message || '';
+      setLoadErr(bad ? String(bad) : '');
+      if (r1.error || r2.error) {
+        if (loadedDayRef.current !== reqDay) { setOrders([]); setPopup(null); }
+        return;
+      }
+      loadedDayRef.current = reqDay;
+    }
+    const { data: d1 } = r1, { data: d2 } = r2, { data: wfs } = rW, { rows: past } = rP, { data: inflowRules } = rI;
     if (stale()) return;   // ผู้ใช้เปลี่ยนวันระหว่างรอผล — ทิ้งทั้งชุด ห้ามเขียนทับของวันที่กำลังดู
     const fgDestName = (inflowRules || []).find(r => r.match_type === 'prefix' && r.match_value === '1')?.dest_line_name || null;
     setFgDest(fgDestName);
@@ -292,7 +306,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
       // ⚠️ ห้ามดึงเฉพาะเลขที่ resolve ได้ — ของบางส่วนถูกบันทึกด้วยเลขลูกค้าตรงๆ
       //    (MB3B 8A297 CB คงเหลือ 2,716) บังคับ resolve จะทำให้เลิกหักทั้งที่เดิมหักได้
       const keys = stockLookupKeys(mats, pnIdx);
-      const { data: st } = keys.length
+      const { data: st, error: stErr } = keys.length
         ? await supabaseDR.from('line_stock_summary').select('line_name, mat_no, qty_on_hand').in('mat_no', keys)
         : { data: [] };
       /* แยก "ของในคลัง FG (ส่งได้จริง)" ออกจาก "ของที่อื่น (STORE/มินิสโตร์ — ยังส่งไม่ได้)"
@@ -300,6 +314,7 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
          สวนกับ Rundown หน้าข้างๆ + ตอนกดส่งหักลง STORE (คลังผิด) เพราะเรียงตาม qty มากสุด
          ไม่รู้จักคลัง FG (rules ว่าง) = ถอยไปนับรวมแบบเดิม (tolerant ห้ามทำจอพังทั้งหน้า) */
       if (stale()) return;
+      if (stErr) setLoadErr(`${tr('ยอดสต็อก')}: ${stErr.message}`);
       const m = {};
       (st || []).forEach(r => {
         const q = parseFloat(r.qty_on_hand) || 0;
@@ -797,7 +812,8 @@ function ShippingTab({ fullName, refreshKey, custLabel, canAdd, shipToCodes, shi
           </Modal>
       )}
 
-      {orders.length === 0 ? (
+      {loadErr && <div style={{ marginBottom: 10 }}><EmptyState kind="error" error={loadErr} onRetry={load} /></div>}
+      {orders.length === 0 ? (loadErr ? null :
         <div style={{ ...card, padding: 40, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
           {tr("ไม่มีรอบส่งงานในวันงาน")} {day} (08:00 → 08:00 {tr("วันถัดไป) — อัพโหลด Order ที่แท็บ อัพโหลด")}
         </div>
